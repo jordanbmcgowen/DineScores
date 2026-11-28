@@ -182,6 +182,16 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+await test('index.html: Dataset JSON-LD carries the fields Search Console asks for', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const block = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1];
+  const ds = JSON.parse(block)['@graph'].find(n => n['@type'] === 'Dataset');
+  assert.ok(ds, 'Dataset node present');
+  assert.equal(ds.license, 'https://dinescores.com/developers/#terms');
+  assert.equal(ds.creator.name, 'DineScores');
+  for (const k of ['name', 'description', 'url']) assert.ok(ds[k], k);
+});
+
 await test('renderPage: one canonical, one title', () => {
   const page = renderPage({ title: 't', description: 'd', path: '/x/', body: '' });
   assert.equal((page.match(/rel="canonical"/g) || []).length, 1);
