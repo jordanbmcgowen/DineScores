@@ -2,55 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
 import LocateControl from '../locateControl.js';
+import { buildBasemapStyle, basemapVisibility, OFM_GLYPHS_URL } from '../basemap/style.js';
+import positronStyle from '../basemap/openfreemap-positron.json';
+import darkStyle from '../basemap/openfreemap-dark.json';
 
-// CARTO has enforced API keys on its basemap tiles since Aug 2026: without
-// one the tiles still load but carry an "API KEY REQUIRED" watermark. The
-// key is read from VITE_CARTO_API_KEY at build time (a Cloudflare Pages
-// environment variable in production, .env.local for `npm run dev`) and
-// baked into the bundle. That's expected for a browser tile key: it is
-// visible in every tile request anyway, and the free tier (5M tiles/month)
-// is bound to the domain given when the key was requested. Keep the
-// CARTO + OpenStreetMap attribution; it is the price of the free tier.
-const CARTO_API_KEY = (import.meta.env.VITE_CARTO_API_KEY || '').trim();
-if (!CARTO_API_KEY) {
-  console.warn('VITE_CARTO_API_KEY is not set: CARTO basemap tiles will show the '
-    + '"API KEY REQUIRED" watermark. Set it in the Cloudflare Pages build '
-    + 'environment (or .env.local for dev) and rebuild.');
-}
-
-// Both basemap flavors live in the style permanently and the theme toggle
-// just flips layer visibility — map.setStyle() would tear down every custom
-// source/layer/marker, and hidden raster layers cost nothing (tiles are only
-// requested for visible layers).
+// Basemap: OpenFreeMap vector tiles, free with no key (see src/basemap/style.js).
+// Keep the OpenFreeMap / OpenMapTiles / OpenStreetMap attribution.
 function basemapStyle(dark) {
-  const keyQuery = CARTO_API_KEY ? `?key=${encodeURIComponent(CARTO_API_KEY)}` : '';
-  const tiles = flavor => ['a', 'b', 'c', 'd'].map(
-    sub => `https://${sub}.basemaps.cartocdn.com/rastertiles/${flavor}/{z}/{x}/{y}@2x.png${keyQuery}`);
-  const source = flavor => ({
-    type: 'raster',
-    tiles: tiles(flavor),
-    tileSize: 256,
-    // CARTO's raster pyramid ends at z20; past it the map scales those tiles
-    // up rather than asking for tiles that do not exist.
-    maxzoom: 20,
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-  });
-  return {
-    version: 8,
-    // Needed for the restaurant-name labels (SDF text). The grade LETTERS
-    // deliberately don't use this — see makeLetterIcon.
-    glyphs: GLYPHS_URL,
-    sources: {
-      'basemap-light': source('light_all'),
-      'basemap-dark': source('dark_all'),
-    },
-    layers: [
-      { id: 'basemap-light', type: 'raster', source: 'basemap-light',
-        layout: { visibility: dark ? 'none' : 'visible' } },
-      { id: 'basemap-dark', type: 'raster', source: 'basemap-dark',
-        layout: { visibility: dark ? 'visible' : 'none' } },
-    ],
-  };
+  return buildBasemapStyle(positronStyle, darkStyle, dark);
 }
 
 // Label/halo colors for the restaurant-name text, per theme
@@ -133,14 +92,14 @@ const NAME_TEXT_SIZE = 11.5;
 
 // Restaurant-name font, in order of preference. A glyph request that fails
 // fails the WHOLE restaurants tile it belongs to, and MapLibre then overzooms
-// the last tile that did load: CARTO stopped serving 'Montserrat Bold'
+// the last tile that did load: CARTO (the basemap until 2026-11-28) stopped serving 'Montserrat Bold'
 // (404, found 2026-11-27), so every tile from z13 up (where names start)
 // errored and the map kept showing z12's clusters at street level (a "34"
 // donut over a block of 10 restaurants, never splitting into pins).
 // pickNameFont probes the candidates once and falls back to no names at all,
 // so a missing font can only ever cost the labels, never the markers.
-const GLYPHS_URL = 'https://tiles.basemaps.cartocdn.com/fonts/{fontstack}/{range}.pbf';
-const NAME_FONT_CANDIDATES = ['Montserrat SemiBold', 'Open Sans Bold', 'Montserrat Regular'];
+const GLYPHS_URL = OFM_GLYPHS_URL;
+const NAME_FONT_CANDIDATES = ['Noto Sans Bold', 'Noto Sans Regular'];
 const NAME_TEXT_FIELD = ['step', ['zoom'], '', 13, ['get', 'name']];
 
 async function pickNameFont() {
@@ -736,9 +695,8 @@ export default function RestaurantMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoaded) return;
-    if (map.getLayer('basemap-light')) {
-      map.setLayoutProperty('basemap-light', 'visibility', dark ? 'none' : 'visible');
-      map.setLayoutProperty('basemap-dark', 'visibility', dark ? 'visible' : 'none');
+    for (const [id, visibility] of basemapVisibility(map.getStyle().layers, dark)) {
+      map.setLayoutProperty(id, 'visibility', visibility);
     }
     const names = NAME_COLORS[dark ? 'dark' : 'light'];
     if (map.getLayer('unclustered-letter')) {
