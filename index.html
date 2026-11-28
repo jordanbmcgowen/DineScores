@@ -23,7 +23,13 @@
     {"@type":"Organization","@id":"https://dinescores.com/#org","name":"DineScores","url":"https://dinescores.com/"},
     {"@type":"Dataset","name":"DineScores restaurant health inspections","url":"https://dinescores.com/inspections/",
      "description":"Restaurant health inspection results from city, county and state health departments in 35 US states, with a 0 to 100 score and an A, B, C or F grade per restaurant. Refreshed weekly.",
-     "creator":{"@id":"https://dinescores.com/#org"},"isAccessibleForFree":true,"spatialCoverage":"United States",
+     "license":"https://dinescores.com/developers/#terms",
+     "creator":{"@type":"Organization","@id":"https://dinescores.com/#org","name":"DineScores","url":"https://dinescores.com/"},
+     "publisher":{"@id":"https://dinescores.com/#org"},
+     "isBasedOn":"Public restaurant inspection records published by US city, county and state health departments",
+     "measurementTechnique":"On-site health department food safety inspections",
+     "variableMeasured":["Inspection score (0 to 100)","Letter grade (A, B, C or F)","Inspection date","Violations cited"],
+     "isAccessibleForFree":true,"spatialCoverage":{"@type":"Place","name":"United States"},
      "keywords":["restaurant health inspections","food safety","health scores","restaurant grades"]}
   ]}
   </script>
