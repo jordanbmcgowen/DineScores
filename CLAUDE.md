@@ -502,6 +502,17 @@ read yet. The ones worth building next:
   `node tests/test_client_load.mjs` fails on any `cursor=` request in
   `src/`. The `cursor` branch of `functions/api/restaurants.js` is unused
   by the site now.
+  The records loaded on demand are capped too (`src/recordPool.js`, `node
+  tests/test_record_pool.mjs`): each record on the map costs the page about
+  6 MB per thousand, and panning across 30 metros reached 170k records and
+  1.2 GB. Past `LAZY_LIMIT` (20,000) `mergeRecords` drops the oldest-loaded
+  down to `LAZY_KEEP` (12,000), keeping what the user is using (the area in
+  view from z9, the box around a GPS fix, the selected city, metro or place,
+  the open card); `LAZY_HARD_LIMIT` (40,000) holds whatever is protected.
+  The embedded records are never dropped. A trim forgets `coveredBoxesRef`
+  and the other areas' `loadedAreasRef` marks so a dropped area loads again
+  on the next visit. Every write to the pool goes through `commitPool`
+  (`poolRef` is the source of truth, `allData` its mirror).
 - **Cloudflare Pages rejects any asset over 25 MiB**, and `public/data.js`
   is the asset that grows. `write_data_js` bounds it (EMBED_BUDGET global
   cap + EMBED_CITY_FLOOR per-city floor, cities keyed by (name, state))
@@ -1192,7 +1203,8 @@ uses captured fixtures under `tests/fixtures/`) and `node
 tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_near_me.mjs`, `node tests/test_area_grid.mjs`, `node tests/test_source_lag.mjs`,
 `node tests/test_search_rank.mjs`, `node tests/test_finding_text.mjs`,
-`node tests/test_client_load.mjs`, `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs` and
+`node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
+`node tests/test_analytics.mjs`, `node tests/test_public_api.mjs` and
 `node tests/test_seo.mjs` for the
 frontend logic and crawlable pages). Run them before
 pushing.
