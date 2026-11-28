@@ -177,6 +177,13 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.match(privacy, /rounded out to a fixed grid/);
   assert.match(privacy, /Global Privacy Control/);
   assert.match(privacy, /tools\.google\.com\/dlpage\/gaoptout/);
+  assert.ok(privacy.includes('mailto:contact@dinescores.com'));
+  // No owner's name or GitHub account on any page the build writes.
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(
+    (e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  for (const f of walk(out)) {
+    assert.ok(!/jordanbmcgowen|mcgowen|github\.com/i.test(fs.readFileSync(f, 'utf8')), f);
+  }
   assert.match(fs.readFileSync(path.join(out, 'llms.txt'), 'utf8'), /\/api\/v1\/openapi\.json/);
   assert.ok(pages.includes('https://dinescores.com/developers/'));
   fs.rmSync(dir, { recursive: true, force: true });

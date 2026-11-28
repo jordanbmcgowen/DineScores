@@ -334,9 +334,9 @@ function privacyPage(generated) {
 <h2>Retention</h2>
 <p>Rate-limit counters last about a minute. Cloudflare keeps standard request logs under its own policy. Google Analytics keeps event data for its default retention period (two months for detailed reports) and its <code>_ga</code> cookie lasts up to two years unless you clear it. Inspection records are public data and are kept as part of each restaurant's history.</p>
 <h2>Restaurants</h2>
-<p>Inspection records come from health departments. If a record is wrong, the health department's report is the source of truth; contact us through the project page below and we will correct anything DineScores displayed in error.</p>
+<p>Inspection records come from health departments. If a record is wrong, the health department's report is the source of truth; email us at the address below and we will correct anything DineScores displayed in error.</p>
 <h2>Contact</h2>
-<p><a href="https://github.com/jordanbmcgowen/DineScores/issues">github.com/jordanbmcgowen/DineScores/issues</a></p>`;
+<p><a href="mailto:contact@dinescores.com">contact@dinescores.com</a></p>`;
   return renderPage({
     title, description, path: '/privacy/', body,
     breadcrumbs: [{ name: 'Home', path: '/' }, { name: 'Privacy', path: '/privacy/' }],
