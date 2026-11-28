@@ -23,14 +23,17 @@ if (!CARTO_API_KEY) {
 // source/layer/marker, and hidden raster layers cost nothing (tiles are only
 // requested for visible layers).
 //
-// The raster tiles are CARTO's *_nolabels flavors: the labels baked into
-// light_all/dark_all are 9-10 px gray on gray (street names were unreadable
-// on a phone at any zoom, 2026-11-28), and a raster label can't be resized
-// or recolored. Street and place names are drawn instead from CARTO's own
-// vector tiles (the source behind its GL styles) by the BASEMAP_LABEL_LAYERS
-// below, larger and with a strong halo, under the restaurant markers. If the
-// vector tiles or their font ever fail, only these labels go; the raster
-// map and the markers stay.
+// Street level (z13 up) uses CARTO's *_nolabels raster with our own street
+// and place names drawn on top from CARTO's vector tiles (the source behind
+// its GL styles): the names baked into light_all/dark_all are 9-10 px gray
+// on gray and were unreadable on a phone at any zoom (2026-11-28), and a
+// raster label can't be resized or recolored. Below z13 the *_all tiles
+// stay: city and state names read fine there. Kept light on purpose after
+// PR #72 (labels-only raster drawn at tileSize 512) crashed iPhone Chrome:
+// the vector source only loads z13-15 tiles (overzoomed past 15, so a
+// street-level view holds a handful of ~5-30 KB tiles), and there are four
+// small symbol layers. If the vector tiles or their font ever fail, only
+// these names go; the map and the markers stay.
 function basemapStyle(dark) {
   const keyQuery = CARTO_API_KEY ? `?key=${encodeURIComponent(CARTO_API_KEY)}` : '';
   const tiles = flavor => ['a', 'b', 'c', 'd'].map(
@@ -45,26 +48,33 @@ function basemapStyle(dark) {
     attribution: '&copy; OpenStreetMap &copy; CARTO',
   });
   const colors = BASEMAP_LABEL_COLORS[dark ? 'dark' : 'light'];
+  const raster = (id, theme, zoomRange) => ({
+    id, type: 'raster', source: id, ...zoomRange,
+    layout: { visibility: (theme === 'dark') === dark ? 'visible' : 'none' },
+  });
   return {
     version: 8,
     // Needed for the restaurant-name labels (SDF text). The grade LETTERS
     // deliberately don't use this — see makeLetterIcon.
     glyphs: GLYPHS_URL,
     sources: {
-      'basemap-light': source('light_nolabels'),
-      'basemap-dark': source('dark_nolabels'),
+      'basemap-light': source('light_all'),
+      'basemap-dark': source('dark_all'),
+      'basemap-light-street': source('light_nolabels'),
+      'basemap-dark-street': source('dark_nolabels'),
       'basemap-labels': {
         type: 'vector',
         tiles: [`https://tiles.basemaps.cartocdn.com/vectortiles/carto.streets/v2/{z}/{x}/{y}.mvt${keyQuery}`],
+        minzoom: LABEL_MIN_ZOOM,
         // The vector pyramid ends at z15; MapLibre overzooms it from there.
         maxzoom: 15,
       },
     },
     layers: [
-      { id: 'basemap-light', type: 'raster', source: 'basemap-light',
-        layout: { visibility: dark ? 'none' : 'visible' } },
-      { id: 'basemap-dark', type: 'raster', source: 'basemap-dark',
-        layout: { visibility: dark ? 'visible' : 'none' } },
+      raster('basemap-light', 'light', { maxzoom: LABEL_MIN_ZOOM }),
+      raster('basemap-dark', 'dark', { maxzoom: LABEL_MIN_ZOOM }),
+      raster('basemap-light-street', 'light', { minzoom: LABEL_MIN_ZOOM }),
+      raster('basemap-dark-street', 'dark', { minzoom: LABEL_MIN_ZOOM }),
       ...BASEMAP_LABEL_LAYERS.map(layer => ({
         ...layer,
         source: 'basemap-labels',
@@ -73,6 +83,9 @@ function basemapStyle(dark) {
     ],
   };
 }
+
+const LABEL_MIN_ZOOM = 13;
+const BASEMAP_RASTERS = { light: ['basemap-light', 'basemap-light-street'], dark: ['basemap-dark', 'basemap-dark-street'] };
 
 // Street/place label colors per theme: near-white on a near-black halo in
 // dark mode, slate-800 on white in light mode (both well past WCAG AA
@@ -111,12 +124,12 @@ const BASEMAP_LABEL_LAYERS = [
       'text-size': ['interpolate', ['linear'], ['zoom'], 15, 11.5, 17, 13, 19, 15],
       'symbol-spacing': 280, 'text-max-angle': 35, 'text-padding': 4,
     } },
-  { id: 'label-road-major', type: 'symbol', 'source-layer': 'roads', minzoom: 12,
+  { id: 'label-road-major', type: 'symbol', 'source-layer': 'roads', minzoom: LABEL_MIN_ZOOM,
     filter: ['all', ['has', 'name'], ['in', ['get', 'kind_detail'], ['literal', MAJOR_ROAD_KINDS]],
       ['any', ['>=', ['zoom'], 14], ['in', ['get', 'kind_detail'], ['literal', MAJOR_ROAD_KINDS.slice(0, 6)]]]],
     layout: {
       'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': LABEL_FONT,
-      'text-size': ['interpolate', ['linear'], ['zoom'], 12, 12, 15, 13.5, 17, 15, 19, 16],
+      'text-size': ['interpolate', ['linear'], ['zoom'], 13, 12.5, 15, 13.5, 17, 15, 19, 16],
       'symbol-spacing': 320, 'text-max-angle': 35, 'text-padding': 4,
     } },
   { id: 'label-place-neighbourhood', type: 'symbol', 'source-layer': 'places', minzoom: 13, maxzoom: 17,
@@ -126,20 +139,13 @@ const BASEMAP_LABEL_LAYERS = [
       'text-size': ['interpolate', ['linear'], ['zoom'], 13, 11, 16, 13],
       'text-letter-spacing': 0.06, 'text-max-width': 8, 'text-padding': 6,
     } },
-  { id: 'label-place-locality', type: 'symbol', 'source-layer': 'places', minzoom: 5, maxzoom: 15,
-    filter: ['all', ['==', ['get', 'kind'], 'locality'], BY_RANK],
+  { id: 'label-place-locality', type: 'symbol', 'source-layer': 'places', minzoom: LABEL_MIN_ZOOM, maxzoom: 16,
+    filter: ['==', ['get', 'kind'], 'locality'],
     layout: {
       'text-field': LABEL_NAME, 'text-font': LABEL_FONT,
-      'text-size': ['interpolate', ['linear'], ['zoom'], 5, 12, 9, 14, 13, 18],
+      'text-size': ['interpolate', ['linear'], ['zoom'], 13, 16, 15, 18],
       'text-max-width': 8, 'text-padding': 6,
       'symbol-sort-key': ['coalesce', ['get', 'min_zoom'], 20],
-    } },
-  { id: 'label-place-region', type: 'symbol', 'source-layer': 'places', minzoom: 3, maxzoom: 8,
-    filter: ['==', ['get', 'kind'], 'region'],
-    layout: {
-      'text-field': LABEL_NAME, 'text-font': LABEL_FONT, 'text-transform': 'uppercase',
-      'text-size': ['interpolate', ['linear'], ['zoom'], 3, 11, 7, 14],
-      'text-letter-spacing': 0.08, 'text-max-width': 8,
     } },
 ];
 
@@ -826,9 +832,10 @@ export default function RestaurantMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoaded) return;
-    if (map.getLayer('basemap-light')) {
-      map.setLayoutProperty('basemap-light', 'visibility', dark ? 'none' : 'visible');
-      map.setLayoutProperty('basemap-dark', 'visibility', dark ? 'visible' : 'none');
+    for (const [theme, ids] of Object.entries(BASEMAP_RASTERS)) {
+      for (const id of ids) {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', (theme === 'dark') === dark ? 'visible' : 'none');
+      }
     }
     const labelColors = BASEMAP_LABEL_COLORS[dark ? 'dark' : 'light'];
     for (const { id } of BASEMAP_LABEL_LAYERS) {
