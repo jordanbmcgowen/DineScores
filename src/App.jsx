@@ -12,6 +12,7 @@ import PreviewCard from './components/PreviewCard.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import NearMeAlert from './components/NearMeAlert.jsx';
 import { lowScoresNear, lowScoreAt, NEAR_RADIUS_M } from './nearMe.js';
+import { LAZY_LIMIT, trimLazy, makeProtector, viewLoadBox, boxAround } from './recordPool.js';
 import { newestByArea } from './sourceLag.js';
 import { track, setUserProperties, restaurantParams, cleanSearchTerm } from './analytics.js';
 
@@ -28,6 +29,12 @@ const LOCATE_MESSAGES = {
 
 export default function App() {
   const [allData, setAllData] = useState([]);
+  // The pool behind `allData`: the embedded records first, then whatever was
+  // loaded on demand, oldest first. Merges and trims work on this ref so two
+  // loads landing in the same tick both see each other (recordPool.js).
+  const poolRef = useRef([]);
+  const embeddedCountRef = useRef(0);
+  const commitPool = useCallback(next => { poolRef.current = next; setAllData(next); }, []);
   // Each area's newest published inspection, from the embedded set only (it
   // keeps every city's newest records); see sourceLag.js.
   const [sourceAreas, setSourceAreas] = useState(null);
@@ -75,6 +82,9 @@ export default function App() {
   const coveredBoxesRef = useRef([]); // boxes fully fetched (not row-capped)
   const inFlightRef = useRef(new Set());
   const loadedAreasRef = useRef(new Set()); // cities/metros fully loaded
+  // The last around-the-user load: where it was asked from, and for which cells
+  const nearFetchRef = useRef(null);
+  const nearCellsRef = useRef(null);
 
   // Open the map on the user's own location (mobile-first): watch the GPS
   // from load, center there when the fix is near covered data, and keep the
@@ -287,7 +297,8 @@ export default function App() {
         if (window.DATA && Array.isArray(window.DATA) && window.DATA.length > 0) {
           const seeded = window.DATA.map(ensureVettedFields);
           for (const r of seeded) if (r.i) knownIdsRef.current.add(r.i);
-          setAllData(seeded);
+          embeddedCountRef.current = seeded.length;
+          commitPool(seeded);
           setSourceAreas(newestByArea(seeded));
           openDeepLink(seeded);
         } else {
@@ -325,7 +336,21 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Merge lazily-loaded viewport records into the pool (dedup by id)
+  // What the user is using right now, read by the pool trim below
+  const poolUseRef = useRef({});
+  poolUseRef.current = {
+    city: cityFilter !== 'all' ? cityFilter : null,
+    metro: metroFilter,
+    place: activePlace,
+    areaKey: metroFilter ? `m:${metroFilter}` : cityFilter !== 'all' ? `c:${cityFilter}`
+      : activePlace ? `p:${activePlace.id}` : null,
+    ids: [preview?.i, selectedRestaurant?.i].filter(Boolean),
+  };
+
+  // Merge lazily-loaded records into the pool (dedup by id). The on-demand
+  // part of the pool is capped (recordPool.js): past the limit the
+  // oldest-loaded records the user is not using are dropped, and the areas
+  // they came from load again on the next visit.
   const mergeRecords = useCallback((records) => {
     const fresh = [];
     for (const r of records) {
@@ -334,8 +359,41 @@ export default function App() {
         fresh.push(ensureVettedFields(r));
       }
     }
-    if (fresh.length) setAllData(prev => [...prev, ...fresh]);
-  }, []);
+    if (!fresh.length) return;
+    let next = [...poolRef.current, ...fresh];
+    if (next.length - embeddedCountRef.current > LAZY_LIMIT) {
+      const use = poolUseRef.current;
+      const view = mapViewRef.current;
+      const { pool, evicted } = trimLazy(next, embeddedCountRef.current, {
+        protect: makeProtector({
+          boxes: [
+            // The area in view, once zoomed in enough for viewport loads (a
+            // nationwide view would protect everything)
+            view && view.zoom >= VIEWPORT_ZOOM ? viewLoadBox(view.bounds) : null,
+            // What the at-restaurant alert and Near me read
+            boxAround(lastPosRef.current, NEAR_RADIUS_M + 300),
+          ],
+          city: use.city,
+          metro: use.metro,
+          inPlace: use.place ? (lat, lng) => placeContains(use.place, lat, lng) : null,
+          ids: new Set(use.ids),
+        }),
+      });
+      if (evicted.length) {
+        next = pool;
+        for (const r of evicted) knownIdsRef.current.delete(r.i);
+        // Dropped areas must load again when revisited
+        coveredBoxesRef.current = [];
+        loadedAreasRef.current = new Set(
+          [...loadedAreasRef.current].filter(k => k === use.areaKey));
+        // The box around the user was kept, the rest of its cells maybe not:
+        // ask again once they move
+        nearFetchRef.current = null;
+        nearCellsRef.current = null;
+      }
+    }
+    commitPool(next);
+  }, [commitPool]);
 
   // Selecting a city or metro eagerly loads its COMPLETE roster (lite records,
   // one time per area) so the view isn't limited to the embedded per-city cap.
@@ -380,8 +438,8 @@ export default function App() {
   // A lite record was opened and its full detail fetched: upgrade it in place.
   const upgradeRecord = useCallback((full) => {
     const rec = ensureVettedFields(full);
-    setAllData(prev => prev.map(x => (x.i === rec.i ? { ...x, ...rec } : x)));
-  }, []);
+    commitPool(poolRef.current.map(x => (x.i === rec.i ? { ...x, ...rec } : x)));
+  }, [commitPool]);
 
   // Shareable deep link: #r/<id> opens that restaurant's full report on load
   // (fetched from the API when it isn't in the embedded dataset).
@@ -453,8 +511,6 @@ export default function App() {
   // Make sure every restaurant around the user is loaded (the embedded file
   // keeps only each city's newest), so neither the alert nor the Near me
   // list misses a low scorer. One ~1 km box per ~300 m of movement.
-  const nearFetchRef = useRef(null);
-  const nearCellsRef = useRef(null);
   useEffect(() => {
     if (!userPos || !apiReady) return;
     const last = nearFetchRef.current;
