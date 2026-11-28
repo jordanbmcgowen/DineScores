@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { ensureVettedFields } from './grading.js';
 import { bboxParam } from './areaGrid.js';
-import { probeApi, fetchBboxFromApi, fetchAreaFromApi, fetchAllFromApi, fetchRestaurantDetail } from './api.js';
+import { probeApi, fetchBboxFromApi, fetchAreaFromApi, fetchRestaurantDetail } from './api.js';
 import { PLACES, PLACE_BY_ID, PLACES_ENVELOPE, inBox, placeContains } from './places.js';
 import GradeBadge from './components/GradeBadge.jsx';
 import RestaurantMap from './components/RestaurantMap.jsx';
@@ -70,8 +70,6 @@ export default function App() {
   const [apiReady, setApiReady] = useState(false);
   const [dbTotal, setDbTotal] = useState(null); // true database size, from the API
   const [loadingArea, setLoadingArea] = useState(null); // city/metro being fetched
-  const [syncCount, setSyncCount] = useState(null); // full-DB sync progress (null = idle)
-  const fullyLoadedRef = useRef(false); // every DB record is in memory
   const apiAvailableRef = useRef(false);
   const knownIdsRef = useRef(new Set());
   const coveredBoxesRef = useRef([]); // boxes fully fetched (not row-capped)
@@ -310,30 +308,19 @@ export default function App() {
     }
     load();
     // Probe the D1 API once; when reachable it reports the true database
-    // size and kicks off the full background sync: the embedded ~50k paint
-    // instantly, then the remaining records stream in page by page so
-    // cluster counts converge to the real database totals within seconds.
+    // size (the search pill's count) and switches on the lazy loaders below:
+    // the area in view, the area around the user, a selected city or place.
+    //
+    // NEVER load the whole database here. Until 2026-11-28 a background sync
+    // streamed every record into memory after the first paint. At 500k
+    // restaurants that was 185 MB of JSON per visit and a 3.8 GB page: every
+    // iPhone browser killed the tab within 20 seconds of opening the site
+    // ("Can't open this page"), with no interaction at all.
     probeApi().then(total => {
       if (!total) return;
       apiAvailableRef.current = true;
       setApiReady(true);
       setDbTotal(total);
-      let merged = 0;
-      setSyncCount(0);
-      // Buffer pages before merging: every merge re-clusters the whole map,
-      // so applying each ~30k page separately makes the donuts churn once
-      // per page. ~60k chunks keep the sync to a few smooth updates.
-      const buffer = [];
-      fetchAllFromApi(batch => {
-        merged += batch.length;
-        buffer.push(...batch);
-        setSyncCount(merged);
-        if (buffer.length >= 60000) mergeRecords(buffer.splice(0));
-      }).then(complete => {
-        if (buffer.length) mergeRecords(buffer.splice(0));
-        fullyLoadedRef.current = complete;
-        setSyncCount(null);
-      });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -354,7 +341,7 @@ export default function App() {
   // one time per area) so the view isn't limited to the embedded per-city cap.
   useEffect(() => {
     const area = metroFilter ? { metro: metroFilter } : (cityFilter !== 'all' ? { city: cityFilter } : null);
-    if (!area || !apiAvailableRef.current || fullyLoadedRef.current) return;
+    if (!area || !apiAvailableRef.current) return;
     const key = metroFilter ? `m:${metroFilter}` : `c:${cityFilter}`;
     if (loadedAreasRef.current.has(key)) return;
     loadedAreasRef.current.add(key);
@@ -374,7 +361,7 @@ export default function App() {
   // small beach town to the API). The box then counts as viewport-covered.
   useEffect(() => {
     const place = activePlace;
-    if (!place || !apiAvailableRef.current || fullyLoadedRef.current) return;
+    if (!place || !apiAvailableRef.current) return;
     const key = `p:${place.id}`;
     if (loadedAreasRef.current.has(key)) return;
     loadedAreasRef.current.add(key);
@@ -434,8 +421,7 @@ export default function App() {
   const handleViewportChange = useCallback(({ zoom, bounds }) => {
     setMapView({ zoom, bounds });
     mapViewRef.current = { zoom, bounds };
-    // Once the full sync has landed, viewport fetches have nothing to add
-    if (!apiAvailableRef.current || fullyLoadedRef.current || zoom < VIEWPORT_ZOOM) return;
+    if (!apiAvailableRef.current || zoom < VIEWPORT_ZOOM) return;
 
     // Pad the box ~18% so small pans don't re-fetch
     const padX = (bounds.e - bounds.w) * 0.18;
@@ -470,7 +456,7 @@ export default function App() {
   const nearFetchRef = useRef(null);
   const nearCellsRef = useRef(null);
   useEffect(() => {
-    if (!userPos || !apiReady || fullyLoadedRef.current) return;
+    if (!userPos || !apiReady) return;
     const last = nearFetchRef.current;
     if (last) {
       const dLat = userPos.lat - last.lat;
@@ -905,12 +891,6 @@ export default function App() {
               <span className="inline-flex items-center gap-1 text-brand-600 dark:text-brand-500 normal-case">
                 <span className="w-3 h-3 border-2 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
                 loading {loadingArea}…
-              </span>
-            )}
-            {!loadingArea && syncCount !== null && (
-              <span className="inline-flex items-center gap-1 text-slate-400 normal-case font-semibold">
-                <span className="w-3 h-3 border-2 border-slate-200 border-t-slate-400 rounded-full animate-spin" />
-                syncing {Math.round((allData.length) / 1000)}k of {Math.round((dbTotal || 0) / 1000)}k…
               </span>
             )}
           </span>
