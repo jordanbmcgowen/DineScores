@@ -94,14 +94,6 @@ Cloudflare Pages builds on deploy, serves public/
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
-  Street and place names from z13 up are our own text, not CARTO's: the
-  raster switches to `*_nolabels` there and symbol layers read CARTO's
-  `carto.streets/v2` vector tiles (`BASEMAP_LABEL_LAYERS`, 12-16 px, strong
-  halo, colors per theme); below z13 the `*_all` tiles keep their baked-in
-  city names. The baked-in street names were 9-10 px gray on gray. PR #72's
-  fix (a labels-only raster at tileSize 512) crashed iPhone Chrome and was
-  reverted, so keep this light: no extra raster layers, vector source only
-  z13-15.
   Data sources, in order: embedded
   `public/data.js` (top 1,000/city, bounded by EMBED_BUDGET and the 24 MB cap), then viewport lazy-loading via
   `src/api.js` → `/api/restaurants?bbox=`, history via
