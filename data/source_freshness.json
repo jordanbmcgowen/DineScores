@@ -498,7 +498,7 @@
     "records": 6250,
     "status": "ok"
    },
-   "latest": "2025-10-31"
+   "latest": "2026-11-25"
   },
   "San Diego County": {
    "last_run": {
@@ -1704,44 +1704,41 @@
    "latest": "2026-11-21"
   },
   "Salt Lake County Health Department": {
+   "given_up": [
+    "2025-11-01|history p16 ctl72",
+    "2025-11-01|history p16 ctl73",
+    "2025-11-01|history p16 ctl74",
+    "2025-11-01|history p16 ctl75",
+    "2025-11-01|history p16 ctl76",
+    "2025-11-01|history p16 ctl77",
+    "2025-11-01|history p16 ctl78",
+    "2025-11-01|history p16 ctl79",
+    "2025-11-01|history p16 ctl80",
+    "2025-11-01|history p16 ctl81",
+    "2025-11-01|history p16 ctl82",
+    "2025-11-01|history p17 ctl55",
+    "2025-11-01|history p17 ctl56",
+    "2025-11-01|history p17 ctl57",
+    "2025-11-01|history p17 ctl58",
+    "2025-11-01|history p17 ctl59",
+    "2025-11-01|history p17 ctl60",
+    "2025-11-01|history p17 ctl61",
+    "2025-11-01|history p17 ctl62",
+    "2025-11-01|history p17 ctl63",
+    "2025-11-01|history p18 ctl61",
+    "2025-11-01|history p18 ctl62",
+    "2025-11-01|history p18 ctl63",
+    "2025-11-01|history p18 ctl64",
+    "2025-11-01|history p18 ctl65",
+    "2025-11-01|history p18 ctl66",
+    "2025-11-01|history p18 ctl67",
+    "2025-11-01|history p18 ctl68",
+    "2025-11-01|history p18 ctl69",
+    "2025-11-01|history p18 ctl70",
+    "2025-11-01|history p18 ctl71"
+   ],
    "group": "Salt Lake County",
-   "hold": {
-    "date": "2025-11-01",
-    "failures": {
-     "2025-11-01|history p16 ctl72": 1,
-     "2025-11-01|history p16 ctl73": 1,
-     "2025-11-01|history p16 ctl74": 1,
-     "2025-11-01|history p16 ctl75": 1,
-     "2025-11-01|history p16 ctl76": 1,
-     "2025-11-01|history p16 ctl77": 1,
-     "2025-11-01|history p16 ctl78": 1,
-     "2025-11-01|history p16 ctl79": 1,
-     "2025-11-01|history p16 ctl80": 1,
-     "2025-11-01|history p16 ctl81": 1,
-     "2025-11-01|history p16 ctl82": 1,
-     "2025-11-01|history p17 ctl55": 1,
-     "2025-11-01|history p17 ctl56": 1,
-     "2025-11-01|history p17 ctl57": 1,
-     "2025-11-01|history p17 ctl58": 1,
-     "2025-11-01|history p17 ctl59": 1,
-     "2025-11-01|history p17 ctl60": 1,
-     "2025-11-01|history p17 ctl61": 1,
-     "2025-11-01|history p17 ctl62": 1,
-     "2025-11-01|history p17 ctl63": 1,
-     "2025-11-01|history p18 ctl61": 1,
-     "2025-11-01|history p18 ctl62": 1,
-     "2025-11-01|history p18 ctl63": 1,
-     "2025-11-01|history p18 ctl64": 1,
-     "2025-11-01|history p18 ctl65": 1,
-     "2025-11-01|history p18 ctl66": 1,
-     "2025-11-01|history p18 ctl67": 1,
-     "2025-11-01|history p18 ctl68": 1,
-     "2025-11-01|history p18 ctl69": 1,
-     "2025-11-01|history p18 ctl70": 1,
-     "2025-11-01|history p18 ctl71": 1
-    }
-   },
-   "latest": "2025-10-31"
+   "latest": "2026-11-25"
   },
   "San Antonio Metro Health": {
    "group": "sanantonio",
