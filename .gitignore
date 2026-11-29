@@ -31,6 +31,8 @@ public/sitemap.xml
 public/sitemap-pages.xml
 public/llms.txt
 public/og-image.png
+public/icon-512.png
+public/.well-known/
 public/google*.html
 
 # Temporary agent worktrees created by Claude Code workflow runs

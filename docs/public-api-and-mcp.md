@@ -46,15 +46,15 @@ terms). Tests: `node tests/test_public_api.mjs` (node:sqlite stands in for D1).
 - A ChatGPT custom GPT can import `https://dinescores.com/api/v1/openapi.json`
   as an Action.
 
-## Directory listings (not submitted; owner decision)
+## Directory listings
 
-Nothing has been submitted anywhere. What each needs:
+Public listings name DineScores only: no personal name and no repository link (`docs/mcp/server.json` carries neither). What each needs:
 
 | Directory | Where | Needs from the owner |
 |---|---|---|
-| Official MCP Registry (feeds many clients) | `mcp-publisher publish docs/mcp/server.json` | Generate an Ed25519 key, serve the public key at `https://dinescores.com/.well-known/mcp-registry-auth`, `mcp-publisher login http --domain dinescores.com` |
-| Claude Connectors Directory | claude.ai/directory/manage > Submit new > MCP connector | Paid Claude plan, icon, support contact; docs URL `/developers/`, privacy URL `/privacy/` |
-| ChatGPT plugin/app directory | OpenAI Platform dashboard > Plugins | Individual or business verification, domain token at `/.well-known/openai-apps-challenge`, terms URL (`/developers/#terms`), 5 positive and 3 negative test prompts, a short walkthrough video |
+| Official MCP Registry (feeds many clients) | `registry.modelcontextprotocol.io`, name `com.dinescores/dinescores` | Nothing personal: the namespace is proven by HTTP, the Ed25519 public key in `static/.well-known/mcp-registry-auth` (served at `/.well-known/mcp-registry-auth`). Publish with `mcp-publisher login http --domain dinescores.com --private-key <hex>` then `mcp-publisher publish docs/mcp/server.json`. The private key is never committed; to publish an update, generate a new pair and replace the file. |
+| Claude Connectors Directory | claude.ai/directory/manage > Submit new > MCP connector | The owner's paid Claude account; icon `https://dinescores.com/icon-512.png`, support contact `contact@dinescores.com`, docs `/developers/`, privacy `/privacy/` |
+| ChatGPT app directory (now "plugins") | OpenAI Platform dashboard > Plugins | Identity verification of the publisher (verify as a business to publish as "DineScores" rather than a person), domain token at the generated well-known URL, terms URL (`/developers/#terms`), test prompts below |
 | Gemini | No consumer directory; Gemini CLI and Gemini Enterprise take the URL directly | Nothing |
 | Smithery, Glama, mcp.so | Indexes; most pick up the official registry | Optional |
 
