@@ -32,6 +32,12 @@ public/sitemap-pages.xml
 public/llms.txt
 public/og-image.png
 public/icon-512.png
+public/icon-192.png
+public/icon-maskable-512.png
+public/apple-touch-icon.png
+public/favicon.ico
+public/favicon.svg
+public/site.webmanifest
 public/.well-known/
 public/google*.html
 
