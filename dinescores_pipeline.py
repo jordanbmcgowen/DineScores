@@ -20043,6 +20043,667 @@ def fetch_pennsylvania(since_date=None, limit=None):
     return results
 
 
+# ─── PHILADELPHIA, PA (Tyler healthinspections.us, facility-history pages) ───
+# The Philadelphia Department of Public Health's Office of Food Protection
+# posts its inspections on a Tyler healthinspections.us portal
+# (philadelphia-pa.healthinspections.us/philadelphia; the city's own page
+# links it). Probed live 2026-11-29:
+#   search.cfm   facilities whose LAST inspection falls in [sd, ed], 20 a
+#                page (start=1, 21, ...), capped at 100 per search, so the
+#                fetcher reads one day at a time (~70 on a weekday) and splits
+#                a capped day by ZIP code.
+#   estab.cfm    one facility's every inspection (about three years): the
+#                date, each cited item as "<form item> <observation>" and the
+#                full report's link. The form is the 2013 FDA inspection form
+#                (items 1-27 risk factors and interventions, 28-54 good retail
+#                practices, 55-56 city ordinances such as the No Smoking sign).
+#   _report_full the printed report: the IN / OUT grid of the form, read only
+#                to prove an inspection with no cited lines really was clean.
+# No score is published. Each cited item's tier is the one the same item of
+# the FDA form carries in Colorado's statewide table (CO_ITEM_TIERS; the 2013
+# form is the 2017 form without its items 2 and 5, so 2013 item n is 2017
+# item n+1 for 2-27 and n+2 for 28-54), an item counts once however many
+# lines cite it, and risk = 100 - 5P - 2PF - C. The ordinance items (55+)
+# are not food safety findings and are left out.
+#
+# A facility page that cannot be read drops its inspections and holds the
+# day it was listed under (key = the facility id); an inspection with no
+# cited lines ships only when its full report shows no OUT item (an unread
+# report drops and holds it). A day whose list cannot be read raises.
+PHL_BASE = 'https://philadelphia-pa.healthinspections.us/philadelphia/'
+PHL_GROUP = 'Philadelphia'
+PHL_SOURCE = 'Philadelphia Dept of Public Health'
+PHL_SEARCH_CAP = 100
+PHL_PAGE_SIZE = 20
+PHL_DELAY = 0.6
+PHL_WORKERS = int(os.environ.get('PHL_WORKERS', '2'))
+PHL_TEST_WINDOW_DAYS = 3
+PHL_HISTORY_DAYS = 400
+PHL_MARGIN_DAYS = 14             # a read facility also ships its inspections this far before the window
+PHL_UNREAD_ERROR_MIN = 25
+PHL_ROW_RE = re.compile(
+    r'<a href="estab\.cfm\?facilityID=([0-9A-F-]+)"><b>(.*?)</b></a>\s*'
+    r'<div style="margin-bottom:10px;">\s*(.*?)<br\s*/?>\s*(.*?)\s*<div[^>]*>\s*'
+    r'Last Inspection Date:\s*<a href="[^"]*inspType=([^"&]*)"[^>]*>(\d{2}/\d{2}/\d{4})</a>', re.S)
+PHL_MATCHED_RE = re.compile(r'<b>\s*(\d+)\s+Facilit(?:y|ies) matched', re.I)
+PHL_NONE_RE = re.compile(r'\b0\s+Facilities matched|No (?:facilities|results) (?:were )?found', re.I)
+PHL_ZIP_OPTION_RE = re.compile(r'<option value="(\d{5})"')
+PHL_BLOCK_SPLIT = '<div style="border:1px solid #003399;width:95%;margin-bottom:10px;">'
+PHL_BLOCK_DATE_RE = re.compile(r'<b>Inspection Date:</b>\s*(\d{2}/\d{2}/\d{4})')
+PHL_BLOCK_LINE_RE = re.compile(r'<div style="background-color:#EFEFEF;padding:5px;">\s*(\d{1,2})\+?\s+(.*?)</div>', re.S)
+PHL_BLOCK_REPORT_RE = re.compile(r'href="\.\./(_templates/\d+/([A-Za-z]+)/_report_full\.cfm\?inspectionID=([0-9A-F-]+)[^"]*)"')
+PHL_CITY_LINE_RE = re.compile(r'^\s*(.*?),\s*([A-Z]{2})\s+(\d{5})')
+PHL_REPORT_ITEM_RE = re.compile(r'<td[^>]*>\s*(\d{1,2})\+?\s*</td>\s*<td[^>]*>\s*(?:<[^>]+>\s*)*(IN|OUT|N/O|N/A)\b', re.I)
+PHL_NON_FOOD_NAME_RE = re.compile(r'\b(?:childcare|child care|day ?care|learning (?:center|academy)|'
+                                  r'head start|nursery|pre-?k\b|school|academy|charter)\b', re.I)
+# 2017-form items Colorado's table has no majority for, with the Food Code tier
+# of the provisions each covers: 7 discharge from eyes/nose (core), 26
+# pasteurized foods for a highly susceptible population (priority), 29
+# variance / HACCP plan (priority foundation), 30 pasteurized eggs
+# (priority), 34 plant food cooked for hot holding (core).
+PHL_BACKFLOW_RE = re.compile(r'backflow|back-?siphon|cross[- ]?connection|air gap|vacuum breaker|sewage|waste ?water', re.I)
+FDA_FORM_EXTRA_TIERS = {7: 'core', 26: 'priority', 29: 'priority_foundation', 30: 'priority', 34: 'core'}
+
+
+def fda2013_item_tier(n):
+    """The usual tier of a 2013 FDA inspection form item (1-54), from the
+    same item's tier on the 2017 form (CO_ITEM_TIERS), or None outside the
+    form."""
+    if n == 1:
+        m = 1
+    elif 2 <= n <= 27:
+        m = n + 1
+    elif 28 <= n <= 54:
+        m = n + 2
+    else:
+        return None
+    return CO_ITEM_TIERS.get(m) or FDA_FORM_EXTRA_TIERS.get(m)
+
+
+def _phl_text(fragment):
+    s = html_lib.unescape(re.sub(r'<[^>]+>', ' ', fragment or ''))
+    return ' '.join(s.replace('\xa0', ' ').split())
+
+
+def _phl_iso(mdy):
+    mo, d, y = mdy.split('/')
+    return f'{y}-{mo}-{d}'
+
+
+def _phl_search_page(session, day, start, zc=''):
+    d = datetime.strptime(day, '%Y-%m-%d').strftime('%m/%d/%Y')
+    q = urlencode([('start', start), ('1', '1'), ('sd', d), ('ed', d), ('kw1', ''), ('kw2', ''),
+                   ('rel1', 'F.organization_facility'), ('rel2', 'F.organization_facility'),
+                   ('zc', zc), ('dtRng', 'YES'), ('pre', 'similar')])
+    r = _tyler_request(session, 'GET', f'{PHL_BASE}search.cfm?{q}', headers={'Referer': PHL_BASE})
+    if r is None:
+        raise RuntimeError(f'Philadelphia search {day} start {start} failed after retries')
+    return r.text
+
+
+def _phl_rows(page):
+    rows = []
+    for fid, name, street, cityline, itype, date in PHL_ROW_RE.findall(page):
+        rows.append({'id': fid, 'name': _phl_text(name), 'street': _phl_text(street),
+                     'cityline': _phl_text(cityline), 'type': itype, 'date': _phl_iso(date)})
+    return rows
+
+
+def _phl_day_rows(session, day, zc=''):
+    """Every facility whose last inspection is `day` (all pages). Raises when
+    the pages do not add up; a capped day is read ZIP by ZIP."""
+    first = _phl_search_page(session, day, 1, zc)
+    m = PHL_MATCHED_RE.search(first)
+    if not m:
+        if PHL_NONE_RE.search(first) or 'Facilities matched' not in first and 'estab.cfm' not in first:
+            return []
+        raise RuntimeError(f'Philadelphia {day}: no result count; the search layout changed')
+    total = int(m.group(1))
+    if total >= PHL_SEARCH_CAP and not zc:
+        zips = sorted(set(PHL_ZIP_OPTION_RE.findall(first)))
+        if not zips:
+            raise RuntimeError(f'Philadelphia {day}: {total} facilities (the cap) and no ZIP list to split by')
+        rows = []
+        for z in zips:
+            rows.extend(_phl_day_rows(session, day, z))
+            time.sleep(PHL_DELAY)
+        return rows
+    if total >= PHL_SEARCH_CAP:
+        raise RuntimeError(f'Philadelphia {day} ZIP {zc}: {total} facilities, the search cap')
+    rows, page, start = [], first, 1
+    while True:
+        got = _phl_rows(page)
+        if page.count('Last Inspection Date:') != len(got):
+            raise RuntimeError(f'Philadelphia {day}: {page.count("Last Inspection Date:")} facilities '
+                               f'listed, {len(got)} parsed; the layout changed')
+        rows.extend(got)
+        start += PHL_PAGE_SIZE
+        if len(rows) >= total or not got:
+            break
+        time.sleep(PHL_DELAY)
+        page = _phl_search_page(session, day, start, zc)
+    ids = {r['id'] for r in rows}
+    if len(rows) != total or len(ids) != total:
+        raise RuntimeError(f'Philadelphia {day}: {total} facilities matched, {len(rows)} read '
+                           f'({len(ids)} distinct); paging unstable')
+    return rows
+
+
+def _phl_parse_facility(page):
+    """[{'date', 'items': {n: [text]}, 'template', 'report', 'inspection_id'}]
+    for every inspection block of a facility page, or None when the page is
+    not a facility page."""
+    if 'Related Reports' not in page:
+        return None
+    out = []
+    for block in page.split(PHL_BLOCK_SPLIT)[1:]:
+        dm = PHL_BLOCK_DATE_RE.search(block)
+        if not dm:
+            continue
+        items = defaultdict(list)
+        for n, text in PHL_BLOCK_LINE_RE.findall(block):
+            t = _phl_text(text)
+            if t:
+                items[int(n)].append(t)
+        rm = PHL_BLOCK_REPORT_RE.search(block)
+        out.append({'date': _phl_iso(dm.group(1)), 'items': dict(items),
+                    'template': rm.group(2) if rm else '', 'report': rm.group(1) if rm else '',
+                    'inspection_id': rm.group(3) if rm else '',
+                    'lines': len(PHL_BLOCK_LINE_RE.findall(block))})
+    return out
+
+
+def _phl_report_outs(page):
+    """The OUT items of a full report's grid, or None when no grid is found."""
+    marks = PHL_REPORT_ITEM_RE.findall(page or '')
+    if len(marks) < 40:
+        return None
+    return sorted({int(n) for n, st in marks if st.upper() == 'OUT'})
+
+
+def _phl_violations(items):
+    """[category, tier, text] per cited form item 1-54 (lines of one item
+    joined), tier from fda2013_item_tier, else the keyword tier."""
+    out = []
+    for n in sorted(items):
+        if not 1 <= n <= 54:
+            continue
+        text = re.sub(r'\s+', ' ', ' '.join(items[n])).strip()[:500]
+        cat, kw_tier, _ = classify_violation(text)
+        tier = fda2013_item_tier(n) or kw_tier
+        if n == 49 and not PHL_BACKFLOW_RE.search(text):
+            tier = 'core'          # plumbing: a leak or a missing mop sink is core; backflow is priority
+        out.append([cat, tier, text])
+    return out
+
+
+def _phl_session():
+    s = requests.Session()
+    s.headers.update({'User-Agent': CHROME_UA})
+    _tyler_request(s, 'GET', PHL_BASE)
+    return s
+
+
+def fetch_philadelphia(since_date=None, limit=None):
+    """
+    Fetch Philadelphia food inspections (see the section notes): every
+    facility whose last inspection is on or after the window start, one
+    single-day search per day, then each facility's page, shipping its
+    inspections dated from PHL_MARGIN_DAYS before the window. Test mode: the
+    last PHL_TEST_WINDOW_DAYS; no since and no limit: PHL_HISTORY_DAYS.
+    """
+    since = str(since_date)[:10] if since_date else (
+        (datetime.now() - timedelta(days=PHL_TEST_WINDOW_DAYS if limit else PHL_HISTORY_DAYS))
+        .strftime('%Y-%m-%d'))
+    until = os.environ.get('PHL_UNTIL_DATE', '')[:10] or datetime.now().strftime('%Y-%m-%d')
+    ship_from = (datetime.strptime(since, '%Y-%m-%d') - timedelta(days=PHL_MARGIN_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Philadelphia data (since={since}, until={until}, limit={limit})")
+    session = _phl_session()
+    listed, day = [], datetime.strptime(since, '%Y-%m-%d')
+    while day.strftime('%Y-%m-%d') <= until:
+        d = day.strftime('%Y-%m-%d')
+        if _past_deadline():
+            _set_group_status(PHL_GROUP, 'skipped', f'fetch deadline reached listing {d}')
+            return []
+        rows = _phl_day_rows(session, d)
+        listed.extend(rows)
+        log.info(f"  Philadelphia {d}: {len(rows)} facilities")
+        day += timedelta(days=1)
+        time.sleep(PHL_DELAY)
+    seen, facilities = set(), []
+    for r in listed:
+        if r['id'] not in seen:
+            seen.add(r['id'])
+            facilities.append(r)
+    skipped, unread = defaultdict(int), []
+    local = threading.local()
+
+    def work(row):
+        if not hasattr(local, 's'):
+            local.s = _phl_session()
+        s = local.s
+        name = _dfw_hole_title(row['name'])
+        cm = PHL_CITY_LINE_RE.match(row['cityline'])
+        if not name or not row['street'] or not cm:
+            return [], 'no usable name or address', None
+        if PHL_NON_FOOD_NAME_RE.search(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+            return [], 'school / child care name', None
+        if _past_deadline():
+            return [], None, 'deadline'
+        time.sleep(PHL_DELAY)
+        r = _tyler_request(s, 'GET', f"{PHL_BASE}estab.cfm?facilityID={row['id']}")
+        blocks = _phl_parse_facility(r.text) if r is not None else None
+        if blocks is None:
+            return [], None, 'facility page did not load'
+        if not any(b['date'] == row['date'] for b in blocks):
+            return [], None, f"the page has no inspection of {row['date']}"
+        street = re.sub(r"'S\b", "'s", _dfw_hole_title(re.sub(r'\s+', ' ', row['street'])))
+        street = ' '.join(w.capitalize() if w.isupper() and len(w) > 1 and not any(c.isdigit() for c in w)
+                          else w for w in street.split())
+        city = _pa_city(cm.group(1))
+        recs, problems = [], []
+        for b in blocks:
+            if b['date'] < ship_from or b['date'] > until:
+                continue
+            if b['template'] and b['template'] != 'RetailFood':
+                continue
+            violations = _phl_violations(b['items'])
+            if not b['lines']:
+                rep = None
+                if b['report']:
+                    time.sleep(PHL_DELAY)
+                    rr = _tyler_request(s, 'GET', 'https://philadelphia-pa.healthinspections.us/' + b['report'])
+                    rep = _phl_report_outs(rr.text) if rr is not None else None
+                if rep is None:
+                    problems.append((b['date'], 'no cited lines and the report did not read'))
+                    continue
+                if any(1 <= n <= 54 for n in rep):
+                    problems.append((b['date'], f'no cited lines but the report marks items {rep[:5]} OUT'))
+                    continue
+            score, pv, pfv, cv = calc_risk_score(violations)
+            recs.append({
+                'name': name, 'address': street, 'city': city, 'state': 'PA',
+                'zip': cm.group(3), 'latitude': None, 'longitude': None,
+                'inspection_date': b['date'], 'original_score': None, 'risk_score': score,
+                'priority_violations': pv, 'priority_foundation_violations': pfv,
+                'core_violations': cv, 'total_violations': len(violations),
+                'violations': violations, 'inspection_type': '', 'results': '',
+                'source': PHL_SOURCE,
+                'source_url': f"{PHL_BASE}estab.cfm?facilityID={row['id']}",
+                'source_id': f"phl_{b['inspection_id'] or row['id'] + '_' + b['date']}",
+                'metro': 'Philadelphia',
+            })
+        return recs, None, problems
+
+    results = []
+    with ThreadPoolExecutor(max_workers=PHL_WORKERS) as pool:
+        futures = {pool.submit(work, f): f for f in facilities}
+        for fut in as_completed(futures):
+            row = futures[fut]
+            recs, skip, problem = fut.result()
+            if skip:
+                skipped[skip] += 1
+            if problem == 'deadline':
+                _hold_freshness(PHL_SOURCE, row['date'], counted=False, key=row['id'])
+                _set_group_status(PHL_GROUP, 'skipped', 'fetch deadline reached during the facility pages')
+            elif isinstance(problem, str):
+                _hold_freshness(PHL_SOURCE, row['date'], key=row['id'])
+                unread.append((row['id'], row['date'], problem))
+            elif problem:
+                for d, why in problem:
+                    _hold_freshness(PHL_SOURCE, d, key=f"{row['id']}_{d}")
+                    unread.append((row['id'], d, why))
+            results.extend(recs)
+    if skipped:
+        log.info(f"  Philadelphia: skipped {dict(skipped)}")
+    if unread:
+        log.warning(f"  Philadelphia: {len(unread)} inspection(s) dropped and held: "
+                    + '; '.join(f'{i} {d}: {w}' for i, d, w in unread[:5]))
+        _GROUP_NOTES[PHL_GROUP] = f"{len(unread)} inspection(s) not read; held for the next run"
+        if len(unread) >= PHL_UNREAD_ERROR_MIN:
+            _set_group_status(PHL_GROUP, 'error', f'{len(unread)} inspections unreadable')
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Philadelphia: {len(results)} inspections from {len(facilities)} facilities")
+    return results
+
+
+# ─── NORTH CAROLINA (county inspections on CDP's statewide public site) ──────
+# North Carolina's county health departments record food inspections in the
+# state's inspection system, and Custom Data Processing publishes them at
+# public.cdpehs.com/NCENVPBL (probed live 2026-11-29). One ASP.NET page per
+# county (ESTTST_CTY = the county's number, 1-100 in alphabetical order:
+# Brunswick 10, Durham 32, Mecklenburg 60, Wake 92): a filter postback by
+# inspection date, then the page's CSV export, which carries every filtered
+# row (Mecklenburg's 13 months: 16,776 rows in one 2 MB file, ~20 s).
+# Each row is one inspection with the state's official 0-100 sanitation
+# score and A/B/C grade (A 90+, B 80-89.5, C 70-79.5, the same cut-offs
+# DineScores uses), the establishment's State ID# and its type. No
+# violations ship (they sit behind one postback per inspection), so the
+# grade is the state's score, as for Alabama.
+# Wake County is left out: it is read from the county's own ArcGIS service
+# (fetch_wake), with violations. Only establishment types 1 Restaurant, 2
+# Food Stand and 30 Meat Market ship (the others are school lunchrooms,
+# nursing homes, mobile units, push carts, lodging, pools, tattoo artists,
+# child care). A county page that cannot be read drops that county for the
+# run (group 'error'); nothing is held: every run re-reads NC_REREAD_DAYS.
+NC_URL = 'https://public.cdpehs.com/NCENVPBL/ESTABLISHMENT/ShowESTABLISHMENTTablePage.aspx'
+NC_GROUP = 'North Carolina'
+NC_SOURCE = 'North Carolina county health departments'
+NC_PAGE = 'ctl00$PageContent$'
+NC_COUNTIES = (
+    'Alamance', 'Alexander', 'Alleghany', 'Anson', 'Ashe', 'Avery', 'Beaufort', 'Bertie', 'Bladen',
+    'Brunswick', 'Buncombe', 'Burke', 'Cabarrus', 'Caldwell', 'Camden', 'Carteret', 'Caswell',
+    'Catawba', 'Chatham', 'Cherokee', 'Chowan', 'Clay', 'Cleveland', 'Columbus', 'Craven',
+    'Cumberland', 'Currituck', 'Dare', 'Davidson', 'Davie', 'Duplin', 'Durham', 'Edgecombe',
+    'Forsyth', 'Franklin', 'Gaston', 'Gates', 'Graham', 'Granville', 'Greene', 'Guilford',
+    'Halifax', 'Harnett', 'Haywood', 'Henderson', 'Hertford', 'Hoke', 'Hyde', 'Iredell', 'Jackson',
+    'Johnston', 'Jones', 'Lee', 'Lenoir', 'Lincoln', 'Macon', 'Madison', 'Martin', 'McDowell',
+    'Mecklenburg', 'Mitchell', 'Montgomery', 'Moore', 'Nash', 'New Hanover', 'Northampton',
+    'Onslow', 'Orange', 'Pamlico', 'Pasquotank', 'Pender', 'Perquimans', 'Person', 'Pitt', 'Polk',
+    'Randolph', 'Richmond', 'Robeson', 'Rockingham', 'Rowan', 'Rutherford', 'Sampson', 'Scotland',
+    'Stanly', 'Stokes', 'Surry', 'Swain', 'Transylvania', 'Tyrrell', 'Union', 'Vance', 'Wake',
+    'Warren', 'Washington', 'Watauga', 'Wayne', 'Wilkes', 'Wilson', 'Yadkin', 'Yancey')
+NC_SKIP_COUNTIES = {'Wake'}           # fetch_wake reads it, with violations
+NC_SHIP_TYPES = {'1': 'Restaurant', '2': 'Food Stand', '30': 'Meat Market'}
+NC_METROS = {'Mecklenburg': 'Charlotte', 'Union': 'Charlotte', 'Cabarrus': 'Charlotte',
+             'Gaston': 'Charlotte', 'Iredell': 'Charlotte', 'Durham': 'Raleigh-Durham',
+             'Orange': 'Raleigh-Durham', 'Johnston': 'Raleigh-Durham', 'Chatham': 'Raleigh-Durham',
+             'Guilford': 'Greensboro', 'Forsyth': 'Winston-Salem', 'Buncombe': 'Asheville',
+             'New Hanover': 'Wilmington', 'Cumberland': 'Fayetteville'}
+NC_REREAD_DAYS = 35
+NC_HISTORY_DAYS = 400
+NC_TEST_WINDOW_DAYS = 7
+NC_DELAY = 1.0
+NC_RETRIES = 3
+NC_TIMEOUT = 300
+NC_MIN_ROWS = 200                     # a statewide read below this many rows raises
+NC_CSV_HEADER = ['Inspection Date', 'Grade', 'Final Score', 'Inspector ID', 'Premises Name',
+                 'Premise Address 1', 'Premise Address 2', 'Premise City', 'Premise State',
+                 'Premise ZIP', 'State ID#']
+
+
+def _nc_county_csv(county_no, start, end):
+    """The CSV export of one county's inspections dated [start, end] (ISO),
+    as parsed rows (header checked), or None when the page could not be read."""
+    url = f'{NC_URL}?ESTTST_CTY={county_no}'
+    a = datetime.strptime(start, '%Y-%m-%d').strftime('%m/%d/%Y')
+    b = datetime.strptime(end, '%Y-%m-%d').strftime('%m/%d/%Y')
+    for attempt in range(1, NC_RETRIES + 1):
+        try:
+            s = requests.Session()
+            s.headers.update({'User-Agent': CHROME_UA})
+            r = s.get(url, timeout=NC_TIMEOUT)
+            if r.status_code != 200 or 'FilterButton' not in r.text:
+                raise requests.RequestException(f'HTTP {r.status_code} on the county page')
+            form = _pa_hidden(r.text)
+            form.update({NC_PAGE + 'INSPECTION_DATEFromFilter': a, NC_PAGE + 'INSPECTION_DATEToFilter': b,
+                         '__EVENTTARGET': NC_PAGE + 'FilterButton$_Button', '__EVENTARGUMENT': ''})
+            time.sleep(NC_DELAY)
+            r = s.post(url, data=form, timeout=NC_TIMEOUT)
+            if r.status_code != 200 or 'CSVButton1' not in r.text:
+                raise requests.RequestException(f'HTTP {r.status_code} on the filter postback')
+            form = _pa_hidden(r.text)
+            form.update({NC_PAGE + 'INSPECTION_DATEFromFilter': a, NC_PAGE + 'INSPECTION_DATEToFilter': b,
+                         NC_PAGE + 'CSVButton1.x': '5', NC_PAGE + 'CSVButton1.y': '5'})
+            time.sleep(NC_DELAY)
+            r = s.post(url, data=form, timeout=NC_TIMEOUT)
+            if r.status_code != 200 or 'csv' not in (r.headers.get('content-disposition') or '').lower():
+                raise requests.RequestException(f'HTTP {r.status_code}: no CSV in the export answer')
+            text = r.content.decode('utf-8-sig', errors='replace')
+            rows = list(csv.reader(io.StringIO(text)))
+            if not rows or [h.strip() for h in rows[0][:len(NC_CSV_HEADER)]] != NC_CSV_HEADER:
+                raise RuntimeError(f'North Carolina county {county_no}: the CSV header changed: {rows[:1]}')
+            return rows[1:]
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if attempt == NC_RETRIES or _past_deadline():
+            break
+        time.sleep(10 * attempt)
+    log.warning(f"  North Carolina county {county_no}: {last}")
+    return None
+
+
+def _nc_title(s):
+    s = ' '.join((s or '').split())
+    return re.sub(r"'S\b", "'s", s.title()) if s.isupper() or s.islower() else s
+
+
+def _nc_record(row, county):
+    """The record for one CSV row, or (None, why)."""
+    try:
+        date = datetime.strptime(row[0].strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return None, 'no date'
+    est_type = (row[11] if len(row) > 11 else '').split('-')[0].strip()
+    if est_type not in NC_SHIP_TYPES:
+        return None, f'establishment type {est_type or "(none)"}'
+    try:
+        score = float(row[2])
+    except ValueError:
+        return None, 'no score'
+    if not 0 < score <= 100:
+        return None, 'no score'
+    name, street, city, zip5, state_id = (row[4].strip(), row[5].strip(), row[7].strip(),
+                                          row[9].strip()[:5], row[10].strip())
+    if not name or not street or not city or not state_id:
+        return None, 'no name, address or id'
+    if DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        return None, 'school / child care name'
+    risk = int(score)          # floor: 89.5 is a B on the state's card, and stays one here
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(street),
+        'city': _nc_title(city),
+        'state': 'NC',
+        'zip': zip5,
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': score,
+        'risk_score': risk,
+        'priority_violations': 0,
+        'priority_foundation_violations': 0,
+        'core_violations': 0,
+        'total_violations': 0,
+        'violations': [],
+        'inspection_type': NC_SHIP_TYPES[est_type],
+        'results': f"Grade {row[1].strip()}" if row[1].strip() in ('A', 'B', 'C') else '',
+        'source': NC_SOURCE,
+        'source_url': NC_URL + f'?ESTTST_CTY={NC_COUNTIES.index(county) + 1}',
+        'source_id': f'nc_{state_id}_{date}',
+        'metro': NC_METROS.get(county, ''),
+    }, None
+
+
+def fetch_north_carolina(since_date=None, limit=None):
+    """
+    Fetch North Carolina food inspections county by county (see the section
+    notes): official scores, no violations. The window starts at since_date,
+    never later than NC_REREAD_DAYS ago; test mode the last
+    NC_TEST_WINDOW_DAYS; no since and no limit NC_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=NC_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=NC_TEST_WINDOW_DAYS if limit else NC_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    until = os.environ.get('NC_UNTIL_DATE', '')[:10] or now.strftime('%Y-%m-%d')
+    log.info(f"Fetching North Carolina data (since={since}, until={until}, limit={limit})")
+    results, skipped, failed, total_rows = [], defaultdict(int), [], 0
+    only = [c.strip() for c in os.environ.get('NC_COUNTIES', '').split(',') if c.strip()]
+    for no, county in enumerate(NC_COUNTIES, start=1):
+        if county in NC_SKIP_COUNTIES or (only and county not in only):
+            continue
+        if _past_deadline():
+            _set_group_status(NC_GROUP, 'skipped', f'fetch deadline reached at {county} County')
+            break
+        rows = _nc_county_csv(no, since, until)
+        if rows is None:
+            failed.append(county)
+            continue
+        total_rows += len(rows)
+        kept = 0
+        for row in rows:
+            rec, why = _nc_record(row, county)
+            if rec is None:
+                skipped[why] += 1
+                continue
+            if rec['inspection_date'] < since:
+                continue
+            results.append(rec)
+            kept += 1
+        log.info(f"  North Carolina {county}: {len(rows)} rows, {kept} shipped")
+        time.sleep(NC_DELAY)
+    if skipped:
+        log.info(f"  North Carolina: skipped {dict(sorted(skipped.items(), key=lambda kv: -kv[1])[:12])}")
+    if failed:
+        _set_group_status(NC_GROUP, 'error', f"{len(failed)} county page(s) unreadable: {', '.join(failed[:8])}")
+    if not only and total_rows < NC_MIN_ROWS and not _past_deadline():
+        raise RuntimeError(f'North Carolina: only {total_rows} rows statewide; the site changed')
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"North Carolina: {len(results)} inspections")
+    return results
+
+
+# ─── MONTGOMERY COUNTY, PA (Tyler publicportals, the Georgia/Louisiana API) ──
+# The Montgomery County Office of Public Health (Norristown, Lower Merion,
+# Abington, King of Prussia ...) publishes on Tyler's publicportals product
+# (pa.healthinspections.us/montgomery), read with the shared _tp_fetch.
+# Probed live 2026-11-29: the search needs the 'municipality' filter ('ANY')
+# and, like Louisiana's, treats both date bounds as exclusive. An
+# inspection's violations are the 2017 FDA form items it cited ("40 -
+# personal cleanliness", "Comments: ..."); there is no score and no
+# inspection type. Each item takes its usual tier on that form
+# (CO_ITEM_TIERS, the same table the Colorado portals use, plus
+# FDA_FORM_EXTRA_TIERS), an item counts once, risk = 100 - 5P - 2PF - C. A
+# visit whose comments say no inspection was done is skipped; one whose
+# comments close the facility is capped at VERDICT_FAIL_RISK_CAP.
+MC_API = 'https://pa.healthinspections.us/montgomery/API/index.cfm/'
+MC_PORTAL = 'https://pa.healthinspections.us/montgomery/'
+MC_GROUP = 'Montgomery County PA'
+MC_SOURCE = 'Montgomery County Office of Public Health'
+MC_HISTORY_START = '2025-09-01'
+MC_ITEM_RE = re.compile(r'^\s*(\d{1,2})\s*-\s*(.*)$')
+MC_NOT_INSPECTED_RE = re.compile(r'no (?:onsite |on-site )?inspection was (?:conducted|performed)', re.I)
+MC_CLOSED_RE = re.compile(r'\b(?:is|was) hereby (?:closed|ordered (?:to )?clos)|ordered to cease (?:all )?operation|'
+                          r'must remain closed', re.I)
+MC_PLUMBING_ITEM = 51          # 2017 form: plumbing installed; proper backflow devices
+
+
+def _mc_violations(viol):
+    """[category, tier, text] per cited form item, or None when an entry is
+    unreadable. viol is the API's {'0': [title, 'Comments: ...'], ...}."""
+    items = {}
+    for k in sorted(viol, key=lambda x: int(x) if str(x).isdigit() else 0):
+        v = viol[k]
+        if not isinstance(v, list) or not v:
+            return None
+        m = MC_ITEM_RE.match(str(v[0] or ''))
+        if not m:
+            return None
+        n = int(m.group(1))
+        title = ' '.join(m.group(2).split())
+        notes = ' '.join(re.sub(r'^\s*Comments:\s*', '', str(x or ''), flags=re.I) for x in v[1:]).strip()
+        notes = _tp_strip_contacts(' '.join(notes.split()))
+        prev = items.get(n)
+        text = f'{title[:1].upper()}{title[1:]}: {notes}' if notes else title[:1].upper() + title[1:]
+        items[n] = text if prev is None else f'{prev} {notes}'.strip()
+    out = []
+    for n in sorted(items):
+        text = items[n][:500]
+        cat, kw_tier, _ = classify_violation(text)
+        tier = CO_ITEM_TIERS.get(n) or FDA_FORM_EXTRA_TIERS.get(n) or kw_tier
+        if n == MC_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(text):
+            tier = 'core'
+        out.append([cat, tier, text])
+    return out
+
+
+def _mc_build(row, hist, ship_from, day):
+    """Records for one Montgomery County facility (see _ga_build's contract)."""
+    name = _tp_title(row.get('name'))
+    parsed = _tp_parse_address(row.get('mapAddress'), 'PA')
+    if not name or not parsed:
+        return [], []
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        return [], []
+    street, city, zip5 = parsed
+    out, holds, listed_seen = [], [], False
+    for insp in hist or []:
+        if not isinstance(insp, dict):
+            continue
+        date = _tp_date(_tp_column(insp, 'Inspection Date:'))
+        if not date:
+            continue
+        if date == day:
+            listed_seen = True
+        if ship_from and date < ship_from:
+            continue
+        comments = _tp_column(insp, 'Comments:')
+        if MC_NOT_INSPECTED_RE.search(comments):
+            continue
+        insp_id = insp.get('inspectionId')
+        viol = insp.get('violations')
+        if not isinstance(insp_id, int) or isinstance(insp_id, bool) or not isinstance(viol, dict):
+            holds.append(date)
+            continue
+        violations = _mc_violations(viol)
+        if violations is None:
+            holds.append(date)
+            continue
+        score, pv, pfv, cv = calc_risk_score(violations)
+        closed = bool(MC_CLOSED_RE.search(comments))
+        out.append({
+            'name': name, 'address': street, 'city': city, 'state': 'PA', 'zip': zip5,
+            'latitude': None, 'longitude': None, 'inspection_date': date,
+            'original_score': None,
+            'risk_score': min(score, VERDICT_FAIL_RISK_CAP) if closed else score,
+            'priority_violations': pv, 'priority_foundation_violations': pfv,
+            'core_violations': cv, 'total_violations': len(violations),
+            'violations': violations, 'inspection_type': '',
+            'results': 'Closed' if closed else '',
+            'source': MC_SOURCE,
+            'source_url': _tp_abs_url(MC_PORTAL, insp.get('printablePath')),
+            'source_id': f'mcpa_{insp_id}',
+            'metro': 'Philadelphia',
+        })
+    if day and not listed_seen:
+        holds.append(day)
+    return out, holds
+
+
+def fetch_montgomery_pa(since_date=None, limit=None):
+    """
+    Fetch Montgomery County, PA food inspections (see the section notes)
+    through the shared Tyler publicportals fetch: one single-day search per
+    day (exclusive bounds), each listed facility's history, inspections
+    scored from the form items' usual tiers.
+    """
+    def day_filters(day):
+        d = datetime.strptime(day, '%Y-%m-%d')
+        return {'keyword': '', 'municipality': 'ANY',
+                'from': (d - timedelta(days=1)).strftime('%Y-%m-%d'),
+                'to': (d + timedelta(days=1)).strftime('%Y-%m-%d')}
+
+    def open_filters(start):
+        d = datetime.strptime(start, '%Y-%m-%d')
+        return {'keyword': '', 'municipality': 'ANY', 'from': (d - timedelta(days=1)).strftime('%Y-%m-%d'),
+                'to': (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d')}
+
+    cfg = {
+        'api': MC_API, 'portal': MC_PORTAL, 'group': MC_GROUP, 'source': MC_SOURCE,
+        'history_start': MC_HISTORY_START,
+        'day_filters': day_filters,
+        'open_filters': open_filters,
+        'build': _mc_build,
+    }
+    return _tp_fetch(cfg, since_date, limit)
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -21435,7 +22096,10 @@ def main():
             (('napa',), NAPA_GROUP, fetch_napa),
             (('sonoma',), SONOMA_GROUP, fetch_sonoma),
             (('alabama',), AL_GROUP, fetch_alabama),
-            (('pennsylvania',), PA_GROUP, fetch_pennsylvania)):
+            (('pennsylvania',), PA_GROUP, fetch_pennsylvania),
+            (('philadelphia',), PHL_GROUP, fetch_philadelphia),
+            (('montgomerypa',), MC_GROUP, fetch_montgomery_pa),
+            (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 
