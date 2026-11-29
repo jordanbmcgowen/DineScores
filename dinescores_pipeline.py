@@ -19605,18 +19605,18 @@ PA_ROW_SPLIT_RE = re.compile(r'<tr class="Grid(?:Alt)?Item" NonFormattedNameAddr
 PA_ROW_RE = re.compile(
     r'^[^"]*">\s*<td[^>]*>\s*(?P<name>.*?)<BR>\s*'
     r'<div[^>]*>(?P<addr>.*?)</div>\s*(?:<div[^>]*>(?P<phone>.*?)</div>)?\s*</td>\s*'
-    r'<td[^>]*>\s*(?P<date>\d{2}/\d{2}/\d{4})\s*</td>\s*'
+    r'<td[^>]*>\s*(?P<date>\d{1,2}/\d{1,2}/\d{4})\s*</td>\s*'
     r'<td[^>]*>(?P<type>.*?)</td>\s*<td[^>]*>(?P<comp>.*?)</td>\s*'
     r'<td[^>]*>(?P<juris>.*?)</td>\s*<td[^>]*>(?P<viol>.*?)</td>', re.S | re.I)
 PA_VIOL_LINK_RE = re.compile(
     r'PostBackOptions\(&quot;(ctl00\$MainContent\$gvInspections\$ctl\d+\$lnkViolations)&quot;'
     r'.*?>\s*Violation\(s\)\s*(\d+)\s*</a>', re.S)
-PA_PAST_ROW_RE = re.compile(r'^[^"]*">\s*<td align="center">\s*\d{2}/\d{2}/\d{4}')
+PA_PAST_ROW_RE = re.compile(r'^[^"]*">\s*<td align="center">\s*\d{1,2}/\d{1,2}/\d{4}')
 PA_TOTAL_RE = re.compile(r'(\d[\d,]*)\s+record\(s\) found')
 PA_NO_ROWS_RE = re.compile(r'There are no records to display|No records? (?:were )?found', re.I)
 PA_ADDR_RE = re.compile(r'^(?P<street>.*\S)\s{2,}(?P<city>[^,]*?),\s*(?P<st>[A-Z]{2})\s*(?P<zip>\d{5})?', re.S)
 PA_ADDR_ONE_SPACE_RE = re.compile(r'^(?P<street>.*\S)\s+(?P<city>[^,\s][^,]*?),\s*(?P<st>[A-Z]{2})\s*(?P<zip>\d{5})?')
-PA_VIOL_HEADER_RE = re.compile(r'lblHeader">\s*Inspection Violations:\s*(\d{2}/\d{2}/\d{4})')
+PA_VIOL_HEADER_RE = re.compile(r'lblHeader">\s*Inspection Violations:\s*(\d{1,2}/\d{1,2}/\d{4})')
 PA_VIOL_FACILITY_RE = re.compile(r'lblFacilityInformation">(.*?)</span>', re.S)
 PA_VIOL_ITEM_RE = re.compile(
     r'rptViolations_lblRegulatorCodeType_(\d+)"[^>]*>(.*?)</span>(.*?)'
@@ -19745,7 +19745,7 @@ def _pa_rows(page):
             rows.append(None)                  # a row the layout no longer matches
             continue
         link = PA_VIOL_LINK_RE.search(m.group('viol'))
-        mo, d, y = m.group('date').split('/')
+        mo, d, y = m.group('date').split('/'); mo, d = mo.zfill(2), d.zfill(2)
         rows.append({
             'name': _pa_text(m.group('name')),
             'address': html_lib.unescape(re.sub(r'<[^>]+>', '', m.group('addr') or '')).replace('\xa0', ' '),
@@ -19766,7 +19766,7 @@ def _pa_parse_violations(page):
     m = PA_VIOL_HEADER_RE.search(page)
     if not m:
         return None
-    mo, d, y = m.group(1).split('/')
+    mo, d, y = m.group(1).split('/'); mo, d = mo.zfill(2), d.zfill(2)
     fac = PA_VIOL_FACILITY_RE.search(page)
     items = []
     start = page.find('wucPublicInspectionViolations_lblHeader')
