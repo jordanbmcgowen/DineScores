@@ -182,7 +182,7 @@ class SaltLakeTest(unittest.TestCase):
         est = dp._sl_establishment(page)
         rec, why = dp._sl_build(est, ['11/20/2026', '01 - Routine', '9', '1', '6'], lines, dp.SL_ROOT)
         self.assertIsNone(why)
-        self.assertEqual((rec['risk_score'], rec['state'], rec['inspection_type']), (91, 'UT', 'Routine'))
+        self.assertEqual((rec['risk_score'], rec['state'], rec['inspection_type'], rec['original_score']), (94, 'UT', 'Routine', 9))
         self.assertEqual((rec['priority_foundation_violations'], rec['core_violations']), (1, 4))
         # the cited lines must add up to the published counts, or the report is unread
         rec, why = dp._sl_build(est, ['11/20/2026', '01 - Routine', '9', '2', '6'], lines, dp.SL_ROOT)

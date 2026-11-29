@@ -1172,9 +1172,11 @@ read yet. The ones worth building next:
   places, 56 pages of 100), then EVERY establishment's history postback
   each run (~45 min at `SL_WORKERS` 3, so it is on the Wednesday run), then
   a report postback for each inspection in the window that cites anything.
-  The county's score is its demerit points and ships as 100 - score; the
-  points per code are the county's own (no fixed weights reproduce them over
-  397 reports), so they are trusted, not recomputed. A report is complete
+  The county marks each code's tier ('*' Priority, '**' Priority
+  Foundation, the rest Core) and risk = 100 - 5P - 2PF - C over the cited
+  lines; the county's own score (`original_score`) is a heavier demerit
+  scale (median 16, a quarter over 30) that would have made 25% of its
+  inspections F's against 12% on the tiers. A report is complete
   when its critical lines' occurrences add up to the history row's critical
   count and the rest to its non-critical count (397 of 397 did); otherwise
   it is unread, dropped and held. Mobile units, schools and temporary events

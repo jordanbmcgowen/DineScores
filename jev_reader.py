@@ -1752,6 +1752,8 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Marin County, CA (2026-11-30): no score; the county's major flag on
     # every cited section (minor split by the CalCode section), placard caps.
     'Marin County Environmental Health Services',
+    # Salt Lake County, UT: the county's '*' / '**' marks on every cited code.
+    'Salt Lake County Health Department',
 })
 # Sources whose per-line tier is stated by the source (a level, points, a
 # demerit band, a critical flag).
@@ -1828,8 +1830,7 @@ SOURCE_TIER_SOURCES = frozenset({
     # item cited (Philadelphia, Montgomery County) fixes the tier.
     'Pennsylvania Dept of Agriculture', 'Philadelphia Dept of Public Health',
     'Montgomery County Office of Public Health',
-    # Marin County: the county's major flag; Salt Lake County: the county's
-    # critical flag, and risk_score is 100 - the county's own points.
+    # Marin County: the county's major flag; Salt Lake County: its '*' / '**'.
     'Marin County Environmental Health Services', 'Salt Lake County Health Department',
 })
 # Sources whose tier was bounded by a per-item rule the stored row no longer

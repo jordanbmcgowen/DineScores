@@ -20587,15 +20587,19 @@ def fetch_north_carolina(since_date=None, limit=None):
 # the date, the inspection type, the county's score (its demerit points)
 # and the critical / non-critical counts; the report postback lists each
 # cited county code with the observation, critical Yes/No and the
-# occurrences. The shipped risk score is 100 - the county's score, its own
-# demerit points, like the Texas form's: the points per code are the
-# county's (a non-critical 4.2.22 is 3, a 4.3.68 can be 0; no fixed weights
-# reproduce them, measured over 397 reports), so they are trusted, not
-# recomputed. A report is complete when its critical lines' occurrences add
+# occurrences. The county marks each code's tier: '*' Priority (cold and
+# hot holding, separation, food-contact cleaning), '**' Priority Foundation
+# (date marking, handwashing sink, hand drying), the rest Core, and the
+# shipped risk score is 100 - 5P - 2PF - C over the cited lines, as for
+# every source that states a tier. The county's own score (kept as
+# original_score) is a heavier demerit scale: its median is 16 points and a
+# quarter of inspections pass 30, so 100 - it made 25% of the county's
+# inspections F's against 12% on the tiers (2026-11-29, 6,250 inspections);
+# its points per code are the county's own (no fixed weights reproduce them
+# over 397 reports). A report is complete when its critical lines' occurrences add
 # up to the history row's critical count and the rest to its non-critical
 # count (397 of 397 did); one that does not is unread, dropped and held.
-# A code ending in '**' is shipped as priority foundation, any other
-# critical line as priority, the rest as core (counts only). Mobile units, schools and temporary events are
+# Mobile units, schools and temporary events are
 # left out by establishment type; pre-opening visits by inspection type.
 SL_ROOT = 'https://public.cdpehs.com/UTENVPBL/'
 SL_GROUP = 'Salt Lake County'
@@ -20699,7 +20703,7 @@ def _sl_build(est, row, lines, url):
         'longitude': None,
         'inspection_date': date,
         'original_score': county,
-        'risk_score': max(0, 100 - county),
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv),
         'priority_violations': pv,
         'priority_foundation_violations': pfv,
         'core_violations': cv,
