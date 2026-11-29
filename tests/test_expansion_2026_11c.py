@@ -36,6 +36,10 @@ class PennsylvaniaTest(unittest.TestCase):
         _, _, one = dp._pa_parse_violations(_read('pennsylvania', 'violations_2026-11-21_ctl05.html'))
         self.assertEqual([c for c, _, _ in one], ['3 - 501.16(A1)'])
         self.assertIsNone(dp._pa_parse_violations('<html>no panel</html>'))
+        # the header prints the date unpadded: 11/3/2025
+        date, fac, items = dp._pa_parse_violations(_read('pennsylvania', 'violations_2025-11-03_unpadded.html'))
+        self.assertEqual((date, len(items)), ('2025-11-03', 1))
+        self.assertIn('BISTRO', fac)
 
     def test_code_tiers(self):
         self.assertEqual(dp._pa_code_tier('3 - 501.16(A1)'), 'priority')
