@@ -394,6 +394,22 @@ middleware.
   regrade that moves scores needs the history; the six Front Range counties
   are 4 MB and 30 seconds). Changes go back as a committed seed, never from
   this workflow.
+- `geocode-backlog.yml` — cron Tuesday and Friday 12:00 UTC, plus manual
+  (a dry run unless `apply`). The weekly only geocodes what it fetches
+  (Census, then 150 OpenStreetMap lookups a run), so a Census miss stayed
+  off the map for good: 32,300 stored places had no pin on 2026-11-29.
+  `scripts/geocode_backlog_d1.py` reads `lat IS NULL` rows from D1 (the
+  `(lat, lng)` index; force it with `INDEXED BY idx_restaurants_geo`, a
+  plain scan times out), asks the Census in 250-row chunks (2,000-row calls
+  hung for 30+ minutes), then Nominatim's STRUCTURED search with the ZIP
+  (the free-text "address, city, state" misses places filed under a postal
+  town), then Photon for Nominatim's misses (a house with the record's
+  number in its ZIP only). A pin ships inside its state and within 40 km of
+  its town's other pins, as a guarded `UPDATE ... AND lat IS NULL` applied
+  with wrangler plus the same fill in data.js (coordinates only, committed
+  in the `data-refresh` concurrency group). Places nothing could place go
+  to `data/geocode_misses.json` and are asked again after 60 days. Tests:
+  `python3 -m unittest tests.test_geocode_backlog`.
 - `probe-sources.yml` — manual. Curls each portal from ubuntu/macOS/windows
   runners, directly and through the relay (with a minted OIDC token) or
   `PORTAL_PROXY_URL`, and prints the HTTP status.
