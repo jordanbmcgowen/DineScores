@@ -19549,6 +19549,500 @@ def geocode_missing_coords(records, nominatim_fallback_cap=None):
                     f"(cap {nominatim_fallback_cap}); they will retry next run")
     log.info(f"Geocoded {geocoded}/{len(missing)} records")
 
+# ─── PENNSYLVANIA (PA Dept of Agriculture "PA Food Safety" public search) ────
+# The Department of Agriculture inspects every eating and drinking place in
+# the 61 counties without their own health department, and about 60 county
+# and municipal health departments post their inspections into the same
+# system (Chester and Delaware counties, Allentown, Bethlehem, Reading,
+# York, Lancaster, Scranton, Wilkes-Barre, Harrisburg, Erie County ...).
+# Philadelphia, Bucks, Montgomery and Allegheny counties keep their own
+# systems. Probed live 2026-11-29: an ASP.NET WebForms page
+# (pafoodsafety.pa.gov/Web/Inspection/PublicInspectionSearch.aspx).
+#
+#   search   a POST with an inspection date range; the grid lists one row per
+#            INSPECTION in the range (name, address, phone, date, type,
+#            In/Out compliance, jurisdiction, "Violation(s) N" when N > 0),
+#            15 rows a page, pages by postback ('Page$N'); a search is capped
+#            at 500 rows, so the fetcher reads one day at a time (~200 rows
+#            on a weekday) and raises on a capped day.
+#   detail   the "Violation(s) N" link is a postback that answers the same
+#            page with the inspection's violations: the Food Code citation
+#            ("3 - 501.16(A1)"), the code's title and the inspector's
+#            comment. A row without the link has no violations.
+#
+# No score is published, only In / Out of compliance (Out: a risk factor not
+# corrected on the spot, or enough other violations to need a follow-up).
+# Each citation's tier is the one the FDA Food Code gives that provision,
+# read from the Colorado state library's table (CO_SECTION_TIERS; Colorado
+# and Pennsylvania both enforce the FDA Food Code); a citation the table
+# does not hold keeps the keyword tier. Risk = 100 - 5P - 2PF - C (one line
+# per citation), and Out of compliance caps it at VERDICT_CONDITIONAL_RISK_CAP
+# (79): the department's own verdict that the visit did not pass as it was.
+#
+# A detail that cannot be read, or reads a different number of violations
+# than the row promised, drops that inspection and holds the day (key = the
+# inspection's id); a day whose pages cannot be read completely raises (the
+# group ships nothing that run, the next re-reads).
+PA_URL = 'https://www.pafoodsafety.pa.gov/Web/Inspection/PublicInspectionSearch.aspx'
+PA_GROUP = 'Pennsylvania'
+PA_SOURCE = 'Pennsylvania Dept of Agriculture'
+PA_MAIN = 'ctl00$MainContent$'
+PA_SEARCH_CAP = 500
+PA_PAGE_SIZE = 15
+PA_DELAY = 0.4
+PA_WORKERS = int(os.environ.get('PA_WORKERS', '3'))
+PA_RETRIES = 4
+PA_TIMEOUT = 120
+PA_TEST_WINDOW_DAYS = 3
+PA_HISTORY_DAYS = 400            # a first run with no window reads this far back
+PA_OUT_RISK_CAP = VERDICT_CONDITIONAL_RISK_CAP
+PA_UNREAD_ERROR_MIN = 25         # this many unread details in one run make it red
+# Inspection types that are not a visit to an operating place.
+PA_SKIP_TYPES = {'opening': 'opening (pre-operational) inspection',
+                 'pre-opening': 'opening (pre-operational) inspection',
+                 'plan review': 'plan review'}
+PA_ROW_SPLIT_RE = re.compile(r'<tr class="Grid(?:Alt)?Item" NonFormattedNameAddress="')
+PA_ROW_RE = re.compile(
+    r'^[^"]*">\s*<td[^>]*>\s*(?P<name>.*?)<BR>\s*'
+    r'<div[^>]*>(?P<addr>.*?)</div>\s*(?:<div[^>]*>(?P<phone>.*?)</div>)?\s*</td>\s*'
+    r'<td[^>]*>\s*(?P<date>\d{2}/\d{2}/\d{4})\s*</td>\s*'
+    r'<td[^>]*>(?P<type>.*?)</td>\s*<td[^>]*>(?P<comp>.*?)</td>\s*'
+    r'<td[^>]*>(?P<juris>.*?)</td>\s*<td[^>]*>(?P<viol>.*?)</td>', re.S | re.I)
+PA_VIOL_LINK_RE = re.compile(
+    r'PostBackOptions\(&quot;(ctl00\$MainContent\$gvInspections\$ctl\d+\$lnkViolations)&quot;'
+    r'.*?>\s*Violation\(s\)\s*(\d+)\s*</a>', re.S)
+PA_PAST_ROW_RE = re.compile(r'^[^"]*">\s*<td align="center">\s*\d{2}/\d{2}/\d{4}')
+PA_TOTAL_RE = re.compile(r'(\d[\d,]*)\s+record\(s\) found')
+PA_NO_ROWS_RE = re.compile(r'There are no records to display|No records? (?:were )?found', re.I)
+PA_ADDR_RE = re.compile(r'^(?P<street>.*\S)\s{2,}(?P<city>[^,]*?),\s*(?P<st>[A-Z]{2})\s*(?P<zip>\d{5})?', re.S)
+PA_ADDR_ONE_SPACE_RE = re.compile(r'^(?P<street>.*\S)\s+(?P<city>[^,\s][^,]*?),\s*(?P<st>[A-Z]{2})\s*(?P<zip>\d{5})?')
+PA_VIOL_HEADER_RE = re.compile(r'lblHeader">\s*Inspection Violations:\s*(\d{2}/\d{2}/\d{4})')
+PA_VIOL_FACILITY_RE = re.compile(r'lblFacilityInformation">(.*?)</span>', re.S)
+PA_VIOL_ITEM_RE = re.compile(
+    r'rptViolations_lblRegulatorCodeType_(\d+)"[^>]*>(.*?)</span>(.*?)'
+    r'(?=rptViolations_lblRegulatorCodeType_\d+"|</table>)', re.S)
+PA_VIOL_EXPLAIN_RE = re.compile(r'lblCodeExplanation_\d+"[^>]*>.*?</span>\s*<div[^>]*>(.*?)</div>', re.S)
+PA_VIOL_COMMENT_RE = re.compile(r'lblCommentsHeader_\d+"[^>]*>.*?</span>\s*(?:<br\s*/?>)?(.*?)</div>', re.S)
+PA_CODE_RE = re.compile(r'^\s*(\d)\s*[-–]\s*(\d{3})\s*\.\s*(\d+)\s*(?:\(\s*([A-Z])(?:\s*\d+)?(?:\s*-\s*([A-Z]))?)?', re.I)
+# Citations the Colorado table does not settle, with the tier the FDA Food
+# Code (or, for 46.1201 / CFM, Pennsylvania's food employee certification
+# rule, which the Food Code's certified-manager provision matches) gives
+# them. Measured 2026-11-29 over one weekday's 236 citations: the Colorado
+# table settled 70%, these another 12%.
+PA_CODE_TIERS = {
+    '46.1201': 'core', 'CFM': 'core',
+    '5-102.13': 'priority_foundation',
+    '4-501.14': 'core', '6-501.16': 'core', '5-501.111': 'core', '6-201.15': 'core',
+    '6-201.17': 'core', '6-501.14': 'core', '6-101.11': 'core', '5-205.12': 'core',
+}
+# A paragraph label in the Colorado library's citation ("(A)", "(A-B)", "(A),(B)").
+_PA_CO_KEY_RE = re.compile(r'^\s*(\d)-(\d{3}\.\d+)\s*(.*)$')
+
+
+def _pa_section_table():
+    """{'3-501.16': [(letters or None, numbers or None, tier), ...]} from
+    CO_SECTION_TIERS: the Food Code tier of each provision the Colorado
+    library lists, keyed by section with the paragraphs it covers."""
+    table = defaultdict(list)
+    for key, tier in CO_SECTION_TIERS.items():
+        m = _PA_CO_KEY_RE.match(key)
+        if not m:
+            continue
+        section, rest = f'{m.group(1)}-{m.group(2)}', m.group(3)
+        letters = set()
+        for a, b in re.findall(r'\(([A-Z])(?:\s*-\s*([A-Z]))?\)', rest):
+            letters.update(chr(c) for c in range(ord(a), ord(b or a) + 1))
+        table[section].append((letters or None, tier))
+    return dict(table)
+
+
+_PA_SECTIONS = None
+
+
+def _pa_code_tier(code):
+    """The Food Code tier of one Pennsylvania citation ('3 - 501.16(A1)'),
+    or None when the Colorado table does not settle it (the caller keeps the
+    keyword tier). A section the table lists with one tier for every
+    paragraph needs no paragraph; otherwise the citation's paragraph letter
+    must match exactly one tier."""
+    global _PA_SECTIONS
+    if _PA_SECTIONS is None:
+        _PA_SECTIONS = _pa_section_table()
+    code = (code or '').strip()
+    flat = re.sub(r'\s+', '', code)
+    for key, tier in PA_CODE_TIERS.items():
+        if flat.upper().startswith(key.upper()) and not flat[len(key):len(key) + 1].isdigit():
+            return tier
+    m = PA_CODE_RE.match(code)
+    if not m:
+        return None
+    entries = _PA_SECTIONS.get(f'{m.group(1)}-{m.group(2)}.{m.group(3)}')
+    if not entries:
+        return None
+    tiers = {t for _, t in entries}
+    if len(tiers) == 1:
+        return tiers.pop()
+    a, b = (m.group(4) or '').upper(), (m.group(5) or '').upper()
+    if not a:
+        return None
+    wanted = {chr(c) for c in range(ord(a), ord(b or a) + 1)}
+    hits = {t for letters, t in entries if letters is None or wanted & letters}
+    return hits.pop() if len(hits) == 1 else None
+
+
+def _pa_text(fragment):
+    s = re.sub(r'<br\s*/?>', ' ', fragment or '', flags=re.I)
+    s = html_lib.unescape(re.sub(r'<[^>]+>', ' ', s))
+    return ' '.join(s.replace('\xa0', ' ').split())
+
+
+def _pa_hidden(page):
+    """The page's hidden form fields (view state, event validation ...)."""
+    out = {}
+    for tag in re.findall(r'<input[^>]*type="hidden"[^>]*>', page):
+        n = re.search(r'name="([^"]+)"', tag)
+        v = re.search(r'value="([^"]*)"', tag)
+        if n:
+            out[n.group(1)] = html_lib.unescape(v.group(1)) if v else ''
+    return out
+
+
+def _pa_parse_address(raw):
+    """'359 SEMINARY ST  CASSVILLE, PA 16623' -> (street, city, zip) or None.
+    The street and city are separated by a run of spaces (two or more)."""
+    raw = html_lib.unescape((raw or '').replace('\xa0', ' ')).strip()
+    m = PA_ADDR_RE.match(raw) or PA_ADDR_ONE_SPACE_RE.match(raw)
+    if not m or m.group('st') != 'PA':
+        return None
+    street = ' '.join(m.group('street').split())
+    city = ' '.join(m.group('city').split())
+    if not street or not city:
+        return None
+    street = re.sub(r"'S\b", "'s", _pa_city(street))
+    return street, _pa_city(city), m.group('zip') or ''
+
+
+def _pa_city(city):
+    """Title-case a city, whatever case the jurisdiction typed it in."""
+    c = ' '.join((city or '').split())
+    return ' '.join(w if (w[:1].isupper() and not w.isupper()) else w.capitalize()
+                    for w in c.split()) if not (c.isupper() or c.islower()) else c.title()
+
+
+def _pa_rows(page):
+    """The grid's inspection rows on one page: dicts with name, address,
+    phone, date (ISO), type, compliance, jurisdiction, link (the violations
+    postback target or None) and count (the violations the row promises)."""
+    rows = []
+    parts = PA_ROW_SPLIT_RE.split(page)
+    for part in parts[1:]:
+        if PA_PAST_ROW_RE.match(part):
+            continue                           # a past inspection nested under the row above
+        cut = part.find('gvPastInspections')
+        head = part if cut < 0 else part[:cut]
+        m = PA_ROW_RE.match(head)
+        if not m:
+            rows.append(None)                  # a row the layout no longer matches
+            continue
+        link = PA_VIOL_LINK_RE.search(m.group('viol'))
+        mo, d, y = m.group('date').split('/')
+        rows.append({
+            'name': _pa_text(m.group('name')),
+            'address': html_lib.unescape(re.sub(r'<[^>]+>', '', m.group('addr') or '')).replace('\xa0', ' '),
+            'phone': _pa_text(m.group('phone') or ''),
+            'date': f'{y}-{mo}-{d}',
+            'type': _pa_text(m.group('type')),
+            'compliance': _pa_text(m.group('comp')),
+            'jurisdiction': _pa_text(m.group('juris')),
+            'link': link.group(1) if link else None,
+            'count': int(link.group(2)) if link else 0,
+        })
+    return rows
+
+
+def _pa_parse_violations(page):
+    """(header date ISO, facility text, [(code, title, comment), ...]) from a
+    violations postback, or None when the page carries no violations panel."""
+    m = PA_VIOL_HEADER_RE.search(page)
+    if not m:
+        return None
+    mo, d, y = m.group(1).split('/')
+    fac = PA_VIOL_FACILITY_RE.search(page)
+    items = []
+    start = page.find('wucPublicInspectionViolations_lblHeader')
+    body = page[start:]
+    for _, code, rest in PA_VIOL_ITEM_RE.findall(body):
+        ex = PA_VIOL_EXPLAIN_RE.search(rest)
+        cm = PA_VIOL_COMMENT_RE.search(rest)
+        items.append((_pa_text(code), _pa_text(ex.group(1)) if ex else '',
+                      _pa_text(cm.group(1)) if cm else ''))
+    return f'{y}-{mo}-{d}', _pa_text(fac.group(1)) if fac else '', items
+
+
+def _pa_violation(code, title, comment):
+    """[category, tier, text] for one citation: the text is the code's title
+    and the inspector's comment; the tier is the Food Code's for the code,
+    else the keyword tier."""
+    comment = re.sub(r'^[-\s]+', '', comment or '')
+    text = f'{title}: {comment}' if title and comment else (title or comment)
+    text = re.sub(r'\s+', ' ', text).strip()[:500]
+    cat, kw_tier, _ = classify_violation(text)
+    tier = _pa_code_tier(code) or kw_tier
+    return [cat, tier, text]
+
+
+class _PaPage:
+    """One ASP.NET session on the search page: posts the search, pages the
+    grid and opens violations, always from the state the last answer left."""
+
+    def __init__(self, day):
+        self.session = requests.Session()
+        self.session.headers.update({'User-Agent': CHROME_UA, 'Accept-Encoding': 'gzip, deflate'})
+        self.mdy = datetime.strptime(day, '%Y-%m-%d').strftime('%m/%d/%Y')
+        self.page = ''
+
+    def _post(self, fields):
+        """POST the form from the last page's state. A search is retried from
+        a fresh page; a postback is not (it needs the search's state): None
+        and the caller reopens the day."""
+        is_postback = '__EVENTTARGET' in fields
+        last = ''
+        for attempt in range(1, PA_RETRIES + 1):
+            try:
+                if not self.page:
+                    r = self.session.get(PA_URL, timeout=PA_TIMEOUT)
+                    if r.status_code != 200:
+                        raise requests.RequestException(f'HTTP {r.status_code} on the search page')
+                    self.page = r.text
+                form = _pa_hidden(self.page)
+                form.update({
+                    PA_MAIN + 'dteInspectionBeginDate$txtDate': self.mdy,
+                    PA_MAIN + 'dteInspectionEndDate$txtDate': self.mdy,
+                    PA_MAIN + 'ddlJurisdiction': '',
+                    PA_MAIN + 'txtEstablistmentName': '', PA_MAIN + 'txtStreetAddress': '',
+                    PA_MAIN + 'txtCity': '', PA_MAIN + 'txtZip': '',
+                })
+                form.update(fields)
+                r = self.session.post(PA_URL, data=form, timeout=PA_TIMEOUT,
+                                      headers={'Referer': PA_URL})
+                if r.status_code == 200 and ('gvInspections' in r.text or PA_NO_ROWS_RE.search(r.text)):
+                    self.page = r.text
+                    return r.text
+                last = f'HTTP {r.status_code}'
+            except requests.RequestException as e:
+                last = str(e)[:100]
+            self.page = ''
+            if is_postback or attempt == PA_RETRIES or _past_deadline():
+                break
+            time.sleep(5 * attempt)
+        log.warning(f"  Pennsylvania {self.mdy}: {last}")
+        return None
+
+    def search(self):
+        self.page = ''
+        return self._post({PA_MAIN + 'btnSearch': 'Search'})
+
+    def postback(self, target, argument=''):
+        if not self.page:
+            return None
+        return self._post({'__EVENTTARGET': target, '__EVENTARGUMENT': argument})
+
+
+def _pa_read_day(day):
+    """Every inspection dated `day` with its violations read: (records' raw
+    rows with 'violations' attached, unread [(row, why)]). Raises when the
+    day's list cannot be read completely."""
+    for attempt in range(3):
+        pg = _PaPage(day)
+        first = pg.search()
+        if first is None:
+            continue
+        if PA_NO_ROWS_RE.search(first) and 'GridItem' not in first:
+            return [], []
+        tm = PA_TOTAL_RE.search(first)
+        if not tm:
+            raise RuntimeError(f'Pennsylvania {day}: the result count is missing; the page layout changed')
+        total = int(tm.group(1).replace(',', ''))
+        if total >= PA_SEARCH_CAP:
+            raise RuntimeError(f'Pennsylvania {day}: {total} rows, the search cap; one day no longer fits')
+        pages = max(1, -(-total // PA_PAGE_SIZE))
+        out, unread, failed = [], [], False
+        page = first
+        for n in range(1, pages + 1):
+            if n > 1:
+                time.sleep(PA_DELAY)
+                page = pg.postback(PA_MAIN.rstrip('$') + '$gvInspections', f'Page${n}')
+                if page is None:
+                    failed = True
+                    break
+            rows = _pa_rows(page)
+            if any(r is None for r in rows):
+                raise RuntimeError(f'Pennsylvania {day}: a grid row did not parse; the layout changed')
+            if len(rows) != (PA_PAGE_SIZE if n < pages else total - PA_PAGE_SIZE * (pages - 1)):
+                failed = True
+                break
+            for row in rows:
+                if row['date'] != day:
+                    raise RuntimeError(f'Pennsylvania {day}: a row dated {row["date"]} in the day\'s list')
+                if not row['link']:
+                    row['violations'] = []
+                    out.append(row)
+                    continue
+                if _past_deadline():
+                    unread.append((row, 'deadline'))
+                    continue
+                time.sleep(PA_DELAY)
+                vp = pg.postback(row['link'])
+                parsed = _pa_parse_violations(vp) if vp else None
+                if parsed is None:
+                    unread.append((row, 'violations did not load'))
+                    if vp is None:                 # the session is lost: reopen it at this page
+                        pg = _PaPage(day)
+                        if pg.search() is None:
+                            failed = True
+                            break
+                        if n > 1 and pg.postback(PA_MAIN.rstrip('$') + '$gvInspections', f'Page${n}') is None:
+                            failed = True
+                            break
+                    continue
+                vdate, fac, items = parsed
+                if vdate != day or (fac and row['name'][:20].lower() not in fac.lower()):
+                    unread.append((row, f'violations of another inspection ({vdate}, {fac[:40]})'))
+                    continue
+                if len(items) != row['count']:
+                    unread.append((row, f"{len(items)} violations read, the row says {row['count']}"))
+                    continue
+                row['violations'] = items
+                out.append(row)
+            if failed:
+                break
+        if not failed:
+            keys = [(r['name'], r['address'], r['type']) for r in out] + \
+                   [(r['name'], r['address'], r['type']) for r, _ in unread]
+            if len(keys) != total:
+                failed = True
+            else:
+                return out, unread
+        log.warning(f"  Pennsylvania {day}: the list did not read completely; re-reading the day")
+        time.sleep(10)
+    raise RuntimeError(f'Pennsylvania {day}: the day\'s list could not be read completely')
+
+
+def _pa_inspection_id(row):
+    key = '|'.join([row['name'].lower(), ' '.join(row['address'].lower().split()), row['date'],
+                    row['type'].lower(), row['jurisdiction'].lower()])
+    return hashlib.sha1(key.encode('utf-8')).hexdigest()[:16]
+
+
+def _pa_build(row):
+    """The record for one read inspection, or (None, why) when it is out of scope."""
+    name = _dfw_hole_title(row['name'])
+    parsed = _pa_parse_address(row['address'])
+    if not name or not parsed:
+        return None, 'no usable name or address'
+    t = row['type'].lower()
+    if t in PA_SKIP_TYPES:
+        return None, PA_SKIP_TYPES[t]
+    if DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        return None, 'school / child care name'
+    street, city, zip5 = parsed
+    violations = [_pa_violation(*v) for v in row['violations']]
+    score, pv, pfv, cv = calc_risk_score(violations)
+    out_of = row['compliance'].lower().startswith('out')
+    risk = min(score, PA_OUT_RISK_CAP) if out_of else score
+    return {
+        'name': name,
+        'address': street,
+        'city': city,
+        'state': 'PA',
+        'zip': zip5,
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': row['date'],
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': row['type'],
+        'results': 'Out of compliance' if out_of else 'In compliance',
+        'source': PA_SOURCE,
+        'source_url': PA_URL,
+        'source_id': f'pa_{_pa_inspection_id(row)}',
+        'metro': '',
+    }, None
+
+
+def fetch_pennsylvania(since_date=None, limit=None):
+    """
+    Fetch Pennsylvania retail food inspections from the Department of
+    Agriculture's public search (the department's own inspections in 61
+    counties plus the ~60 county and municipal health departments that post
+    there; see the section notes). One single-day search per day from the
+    window start (since_date; test mode: the last PA_TEST_WINDOW_DAYS; no
+    since and no limit: PA_HISTORY_DAYS), PA_WORKERS days at a time, every
+    inspection's violations read. A day that cannot be read raises (nothing
+    ships); an inspection whose violations cannot be read drops and holds
+    its day.
+    """
+    since = str(since_date)[:10] if since_date else (
+        (datetime.now() - timedelta(days=PA_TEST_WINDOW_DAYS if limit else PA_HISTORY_DAYS))
+        .strftime('%Y-%m-%d'))
+    until = os.environ.get('PA_UNTIL_DATE', '')[:10] or datetime.now().strftime('%Y-%m-%d')
+    log.info(f"Fetching Pennsylvania data (since={since}, until={until}, limit={limit})")
+    days = []
+    d = datetime.strptime(since, '%Y-%m-%d')
+    while d.strftime('%Y-%m-%d') <= until:
+        days.append(d.strftime('%Y-%m-%d'))
+        d += timedelta(days=1)
+    results, unread_all, skipped = [], [], defaultdict(int)
+    cut = False
+    with ThreadPoolExecutor(max_workers=PA_WORKERS) as pool:
+        futures = {}
+        for day in days:
+            futures[pool.submit(_pa_read_day, day)] = day
+        done = {}
+        for fut in as_completed(futures):
+            day = futures[fut]
+            done[day] = fut.result()          # a day that cannot be read raises: nothing ships
+    for day in days:
+        rows, unread = done[day]
+        for row, why in unread:
+            if why == 'deadline':
+                cut = True
+                _hold_freshness(PA_SOURCE, day, counted=False, key=_pa_inspection_id(row))
+            else:
+                _hold_freshness(PA_SOURCE, day, key=_pa_inspection_id(row))
+            unread_all.append((day, row['name'], why))
+        for row in rows:
+            rec, why = _pa_build(row)
+            if rec is None:
+                skipped[why] += 1
+                continue
+            results.append(rec)
+        log.info(f"  Pennsylvania {day}: {len(rows)} read, {len(unread)} unread")
+        if limit and len(results) >= limit:
+            results = results[:limit]
+            break
+    if skipped:
+        log.info(f"  Pennsylvania: skipped {dict(skipped)}")
+    real = [u for u in unread_all if u[2] != 'deadline']
+    if real:
+        log.warning(f"  Pennsylvania: {len(real)} inspection(s) dropped and held: "
+                    + '; '.join(f'{d} {n}: {w}' for d, n, w in real[:5]))
+        _GROUP_NOTES[PA_GROUP] = (f"{len(real)} inspection(s) whose violations did not read; "
+                                  f"held for the next run")
+        if len(real) >= PA_UNREAD_ERROR_MIN:
+            _set_group_status(PA_GROUP, 'error', f'{len(real)} violation pages unreadable')
+    if cut:
+        _set_group_status(PA_GROUP, 'skipped', 'fetch deadline reached during the violation pages')
+    tiered = sum(1 for r in results for v in r['violations'])
+    log.info(f"Pennsylvania: {len(results)} inspections, {tiered} violation lines")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -20940,7 +21434,8 @@ def main():
             (('abilene',), ABL_GROUP, fetch_abilene),
             (('napa',), NAPA_GROUP, fetch_napa),
             (('sonoma',), SONOMA_GROUP, fetch_sonoma),
-            (('alabama',), AL_GROUP, fetch_alabama)):
+            (('alabama',), AL_GROUP, fetch_alabama),
+            (('pennsylvania',), PA_GROUP, fetch_pennsylvania)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 
