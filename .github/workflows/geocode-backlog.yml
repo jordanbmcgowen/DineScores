@@ -1,0 +1,155 @@
+name: Map pins for unpinned restaurants
+
+# The weekly refresh geocodes what it fetches (Census batch, then at most 150
+# OpenStreetMap lookups a run), so whatever the Census could not place, and
+# every backfill, stayed off the map for good: 32,300 stored restaurants had
+# no coordinates on 2026-11-29. This job reads them back from D1 and asks the
+# Census (both benchmarks), then OpenStreetMap's Nominatim with the ZIP, then
+# Photon (scripts/geocode_backlog_d1.py). A pin ships only inside its state and
+# near its town's other pins, as coordinates only: guarded
+# `UPDATE ... AND lat IS NULL`, so nothing a weekly run set is ever moved.
+#
+# Places no geocoder could place are remembered in data/geocode_misses.json and
+# asked again after 60 days, so each run spends OpenStreetMap's one request a
+# second on places not tried yet. Every run's pins also fill the embedded
+# data.js records that lack them (a small commit, like the Orange County
+# poll's).
+#
+# Manual runs default to a dry run: the pins and the summary are an artifact,
+# nothing is written.
+
+on:
+  schedule:
+    # Tuesday and Friday 12:00 UTC: clear of the Sunday and Wednesday
+    # refreshes and of the 05:00 Orange County poll.
+    - cron: '0 12 * * 2,5'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Write the pins to D1 and data.js (otherwise a dry run)'
+        type: boolean
+        default: false
+      osm_minutes:
+        description: 'Minutes of OpenStreetMap lookups (one a second)'
+        default: '300'
+
+permissions:
+  contents: read
+
+jobs:
+  geocode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      NOMINATIM_USER_AGENT: ${{ vars.NOMINATIM_USER_AGENT }}
+    steps:
+      - name: Check secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN and/or CLOUDFLARE_ACCOUNT_ID repo secrets."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        # the pipeline module imports requests; this script itself is stdlib
+        run: pip install requests
+
+      - name: Geocode the unpinned restaurants
+        env:
+          OSM_MINUTES: ${{ inputs.osm_minutes || '300' }}
+        run: |
+          mkdir -p out
+          cp data/geocode_misses.json out/geocode_misses.json 2>/dev/null || echo '{}' > out/geocode_misses.json
+          python3 scripts/geocode_backlog_d1.py \
+            --sql out/pins.sql --pins-out out/pins.json.gz \
+            --misses out/geocode_misses.json \
+            --osm-minutes "$OSM_MINUTES" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the pins
+        uses: actions/upload-artifact@v4
+        with:
+          name: map-pins
+          path: out/
+          retention-days: 7
+          if-no-files-found: error
+
+  apply:
+    needs: geocode
+    if: github.event_name == 'schedule' || inputs.apply
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Shared with the refresh and the Orange County poll: one job at a time
+    # pushes to main.
+    concurrency:
+      group: data-refresh
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - name: Download the pins
+        uses: actions/download-artifact@v4
+        with:
+          name: map-pins
+          path: out/
+
+      - name: Write the pins to D1
+        run: |
+          N=$(grep -c '^UPDATE' out/pins.sql || true)
+          echo "$N guarded updates"
+          if [ "$N" -gt 0 ]; then
+            npx --yes wrangler@4 d1 execute dinescores --remote -y --file out/pins.sql
+          fi
+
+      - name: Fill embedded data.js records and commit
+        # main's data.js as of NOW (the refresh may have pushed since the
+        # geocode job started), patched with coordinates only.
+        run: |
+          python3 - <<'EOF'
+          import gzip, json, sys
+          sys.path.insert(0, 'scripts/backfill'); sys.path.insert(0, '.')
+          from pins_seed import fill_data_js
+          import dinescores_pipeline as dp
+          pins = {k: tuple(v) for k, v in json.load(gzip.open('out/pins.json.gz', 'rt')).items()}
+          content = open('public/data.js', encoding='utf-8').read()
+          new, filled = fill_data_js(content, pins)
+          print(f'{filled} embedded records gain coordinates')
+          if filled:
+              if len(new) > dp.DATA_JS_MAX_BYTES:
+                  raise SystemExit('data.js would be over the size cap')
+              open('public/data.js', 'w', encoding='utf-8').write(new)
+          EOF
+          cp out/geocode_misses.json data/geocode_misses.json
+          git config --global user.name "DineScores Bot"
+          git config --global user.email "bot@dinescores.com"
+          git add public/data.js data/geocode_misses.json
+          if git diff --staged --quiet; then
+            echo "Nothing to commit"
+          else
+            git commit -m "Map pins: $(date -u '+%Y-%m-%d')"
+            git pull --rebase --autostash origin main
+            git push origin HEAD:main
+          fi
