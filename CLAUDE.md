@@ -103,12 +103,13 @@ Cloudflare Pages builds on deploy, serves public/
   a selected city, metro or place, a picked search result) and NEVER the
   whole database: see the invariant below. Below z9 the donuts therefore
   count the embedded records only; the search pill shows the true total
-  from `/api/cities`. Basemap tiles are CARTO raster tiles, which
-  require an API key since Aug 2026 (`VITE_CARTO_API_KEY`, a Cloudflare
-  Pages build-time variable; `.env.local` for dev). Without it the map still
-  renders but every tile carries an "API KEY REQUIRED" watermark, and the
-  console warns. The key is baked into the bundle at build time, so a key
-  change needs a rebuild, not just a redeploy of the same build.
+  from `/api/cities`. Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
+  key, no quota; `src/basemap/style.js` merges the vendored positron and dark
+  styles into one style and the theme toggle flips layer visibility, `node
+  tests/test_basemap.mjs`). CARTO's raster tiles before that needed a key
+  (`VITE_CARTO_API_KEY`, no longer read) and from 2026-12-01 cost $500/month
+  past 1M commercial tile requests. Vector tiles cost the page about 100 MB
+  more than the raster ones in the iPhone-sized Chromium (611 vs 507 MB peak).
   A separate labels-only raster drawn at tileSize 512 (bigger street names,
   2026-11-28) was blamed for iPhone Chrome's "Can't open this page" and
   reverted, as was a vector-text version (#75/#76); the crash went on, and
