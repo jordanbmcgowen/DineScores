@@ -162,5 +162,68 @@ class NorthCarolinaTest(unittest.TestCase):
         self.assertEqual((rec['risk_score'], rec['metro']), (89, 'Raleigh-Durham'))
 
 
+class SaltLakeTest(unittest.TestCase):
+    def test_list_page(self):
+        page = _read('salt_lake', 'list_food_p1.html')
+        self.assertEqual(dp._sl_page_count(page), 56)
+        self.assertEqual(len(dp._sl_page_rows(page)), 100)
+
+    def test_history(self):
+        page = _read('salt_lake', 'history_23n900w.html')
+        self.assertEqual(dp._sl_establishment(page), ('23 N 900 W SLC', '23 N 900 W', 'SALT LAKE CITY', '84116', 'Commissary'))
+        rows = dp._sl_history_rows(page)
+        self.assertEqual(rows[1], ('ctl01', ['2/26/2025', '01 - Routine', '1', '', '1']))
+
+    def test_report_and_build(self):
+        page = _read('salt_lake', 'report_critical.html')
+        lines = dp._sl_report_lines(page)
+        self.assertEqual(len(lines), 5)
+        self.assertEqual(lines[0][:4], ('4.2.18**', 'Employees personal beverages are not separated from food preparation areas.', True, 1))
+        est = dp._sl_establishment(page)
+        rec, why = dp._sl_build(est, ['11/20/2026', '01 - Routine', '9', '1', '6'], lines, dp.SL_ROOT)
+        self.assertIsNone(why)
+        self.assertEqual((rec['risk_score'], rec['state'], rec['inspection_type']), (91, 'UT', 'Routine'))
+        self.assertEqual((rec['priority_foundation_violations'], rec['core_violations']), (1, 4))
+        # the cited lines must add up to the published counts, or the report is unread
+        rec, why = dp._sl_build(est, ['11/20/2026', '01 - Routine', '9', '2', '6'], lines, dp.SL_ROOT)
+        self.assertIsNone(rec)
+        self.assertIn('counts', why)
+        self.assertIsNone(dp._sl_report_lines('<html>no table</html>'))
+
+    def test_excluded_types(self):
+        self.assertTrue(dp.SL_EXCLUDED_TYPE_RE.search('Mobiles: Mobile Food Units (Trucks)'))
+        self.assertFalse(dp.SL_EXCLUDED_TYPE_RE.search('Restaurants: plated'))
+
+
+class MarinTest(unittest.TestCase):
+    def setUp(self):
+        rows = json.loads(_read('marin', 'rows_sample.json'))
+        self.by = {}
+        for r in rows:
+            self.by.setdefault(r['inspection_id'], []).append(r)
+
+    def test_green_placard_minor_tiers(self):
+        rec, why = dp._marin_build(self.by['73164'])
+        self.assertIsNone(why)
+        self.assertEqual((rec['state'], rec['city'], rec['results']), ('CA', 'Novato', 'Green placard'))
+        self.assertTrue(rec['latitude'])
+        # handwashing (113953) is a food-handling section: minor = priority foundation
+        self.assertEqual([v[1] for v in rec['violations']].count('priority_foundation'), 1)
+        self.assertEqual(rec['risk_score'], 100 - 2 - rec['core_violations'])
+
+    def test_red_placard_caps(self):
+        for iid, rows in self.by.items():
+            if rows[0].get('placard') == 'RED':
+                rec, why = dp._marin_build(rows)
+                if rec:
+                    self.assertLessEqual(rec['risk_score'], dp.MARIN_RED_CAP)
+
+    def test_sections(self):
+        self.assertEqual(dp._marin_section('"CHSC 113953.2"'), '113953.2')
+        self.assertEqual(dp._marin_tier('114130', False), 'core')
+        self.assertEqual(dp._marin_tier('113996', False), 'priority_foundation')
+        self.assertEqual(dp._marin_tier('114130', True), 'priority')
+
+
 if __name__ == '__main__':
     unittest.main()
