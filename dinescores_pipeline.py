@@ -20473,9 +20473,9 @@ def _nc_title(s):
 def _nc_record(row, county):
     """The record for one CSV row, or (None, why)."""
     try:
-        date = datetime.strptime(row[0].strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+        date = datetime.strptime((row[0].split() or [''])[0], '%m/%d/%Y').strftime('%Y-%m-%d')
     except ValueError:
-        return None, 'no date'
+        return None, 'no date'          # '11/25/2026' or '11/25/2026 12:00:00 AM'
     est_type = (row[11] if len(row) > 11 else '').split('-')[0].strip()
     if est_type not in NC_SHIP_TYPES:
         return None, f'establishment type {est_type or "(none)"}'
@@ -20609,15 +20609,17 @@ def _mc_violations(viol):
         title = ' '.join(m.group(2).split())
         notes = ' '.join(re.sub(r'^\s*Comments:\s*', '', str(x or ''), flags=re.I) for x in v[1:]).strip()
         notes = _tp_strip_contacts(' '.join(notes.split()))
-        prev = items.get(n)
-        text = f'{title[:1].upper()}{title[1:]}: {notes}' if notes else title[:1].upper() + title[1:]
-        items[n] = text if prev is None else f'{prev} {notes}'.strip()
+        prev_title, prev_notes = items.get(n, (title, ''))
+        items[n] = (prev_title, f'{prev_notes} {notes}'.strip())
     out = []
     for n in sorted(items):
-        text = items[n][:500]
+        title, notes = items[n]
+        title = title[:1].upper() + title[1:]
+        text = (f'{title}: {notes}' if notes else title)[:500]
         cat, kw_tier, _ = classify_violation(text)
         tier = CO_ITEM_TIERS.get(n) or FDA_FORM_EXTRA_TIERS.get(n) or kw_tier
-        if n == MC_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(text):
+        # the item's title names backflow devices: judge the inspector's words only
+        if n == MC_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(notes):
             tier = 'core'
         out.append([cat, tier, text])
     return out

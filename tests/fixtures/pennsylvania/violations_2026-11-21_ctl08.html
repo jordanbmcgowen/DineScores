@@ -1,0 +1,793 @@
+
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head id="Head1"><title>
+	Food Safety
+</title><link href="../Styles/calendar.css" rel="stylesheet" type="text/css" /><link href="../Styles/Portal.css" rel="stylesheet" type="text/css" /><link href="../Styles/ExternalSite.css" rel="stylesheet" type="text/css" /><link href="../Scripts/Jquery/Styles/TimePicker/jquery.timeentry.css" rel="Stylesheet" type="text/css" /><link href="../Styles/redmond/jquery-ui-1.10.4.custom.css" rel="stylesheet" type="text/css" /><link rel="shortcut icon" href="../images/favicon.ico" /><link href="https://sliver.iowa.gov/sliver.js" type="text/javascript" />
+     
+
+   
+    
+
+<link href="../images/favicon.ico" rel="shortcut icon" /><link href="../Scripts/Jquery/Styles/Colorbox/colorbox.css" rel="stylesheet" type="text/css" media="screen" /><link href="../Scripts/Jquery/Styles/ClueTip/cluetip.css" rel="stylesheet" type="text/css" /></head>
+<body id="theBody">
+    <form method="post" action="./PublicInspectionSearch.aspx" id="theForm" IsRunningDisconnected="False" IsHostedWithVirtualDirectory="True">
+<div class="aspNetHidden">
+<input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" />
+<input type="hidden" name="__EVENTARGUMENT" id="__EVENTARGUMENT" value="" />
+<input type="hidden" name="__LASTFOCUS" id="__LASTFOCUS" value="" />
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="VS" />
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="aspNetHidden">
+
+	<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="ABB0C280" />
+	<input type="hidden" name="__SCROLLPOSITIONX" id="__SCROLLPOSITIONX" value="0" />
+	<input type="hidden" name="__SCROLLPOSITIONY" id="__SCROLLPOSITIONY" value="0" />
+	<input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="EV" />
+</div>
+        
+
+        
+        
+        <div id="portal_container">
+            <table id="portal_header" cellspacing="0" cellpadding="0" border="0" style="background-image:url(/Web/images/agwebsite_header_content_0.jpg);">
+	<tr>
+		<td>
+                            
+                            <span id="lblAjaxError" style="font-size:Small;"></span>
+                        </td>
+	</tr>
+	<tr>
+		<td>
+                            <!--<a title="Agency" id="portal_agency" href="http://www.agriculture.state.pa.us" />-->
+                        </td>
+	</tr>
+	<tr>
+		<td>
+                            <!--<a title="Pennsylvania" id="portal_state" href="http://www.pa.gov/" />-->
+                        </td>
+	</tr>
+	<tr>
+		<td valign="bottom">
+                            <table width="100%" cellspacing="0" cellpadding="0" border="0">
+                                <tr>
+                                    <td id="portal_top_cell" class="portal_header_link">
+                                        <div class="right">
+                                            <strong>
+                                                <a id="lnkAgency" href="https://www.pa.gov/" style="margin-right:15px">PA STATE AGENCIES</a>
+                                                <a id="lnkService" href="https://www.pa.gov/services.html">ONLINE SERVICES</a>
+                                            </strong>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td id="portal_bottom_cell" class="portal_header_link">
+                                        <div class="right">
+                                            <a id="lnkGovernor" href="https://www.governor.pa.gov/" style="margin-right:15px">Josh Shapiro, Governor</a>
+                                            <a id="lnkSecretary" href="https://www.pa.gov/agencies/pda/about-pda/leadership/secretary2.html">Russell Redding, Secretary</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+	</tr>
+</table>
+
+            <table id="portal_body" cellspacing="0" cellpadding="0" border="0">
+                <tbody>
+                    <tr>
+                        <td>
+                            <table cellspacing="0" width="100%" cellpadding="0" class="ContentTable" align="center">
+                                <tr>
+                                    <td height="100%">
+                                        <table width="100%" style="margin: 0px 0px 0px 0px;" border="0" cellspacing="0" cellpadding="0">
+                                            <tr>
+                                                <td colspan="2" align="left">
+                                                    <div class="header" align="right">
+                                                        <font color="white" size="1">Welcome to PA Food Safety&nbsp;</font>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            <tr align="left" valign="top">
+                                                <td id="contentColumn" style="padding: 0 15px 0 12px;" align="left" valign="top">
+                                                    
+    
+    
+    
+
+    <div id="MainContent_pnlPDA">
+	
+        <div class="inputFormGroup" style="border-bottom: solid 2px #D2D5C5; height: 35px">
+            <div class="inputFormItem">
+                <h1 style="border-bottom: 0px">Search for Inspection Results</h1>
+            </div>
+            <div class="inputFormItem" style="padding-top: 6px">
+                <a href="https://www.pa.gov/agencies/pda/contact-us.html">Help</a>
+            </div>
+            <div class="inputFormItem" style="float: right; padding-top: 6px">
+                <a href="https://www.pa.gov/agencies/pda/food-safety.html"
+                    target="_blank">Bureau of Food Safety and Laboratory Services </a>
+            </div>
+        </div>
+        <div class="inputFormGroup" style="border-bottom: solid 2px #D2D5C5">
+            <div class="caption">
+                <b>Disclosure:</b> Please remember that any inspection is a 'snapshot' of the day
+                and time of the inspection. An inspection conducted on any given day may not be
+                representative of the overall, long-term cleanliness of an establishment. Also,
+                at the time of the inspection, violations are recorded but are often corrected on
+                site prior to the inspector leaving the establishment.
+            </div>
+        </div>
+    
+</div>
+    
+    
+    
+    
+    
+    
+    
+    <table width="99%">
+        <colgroup width="100%" />
+        <tr>
+            <td valign="top">
+                <div id="MainContent_vSummary" class="validationSummary" style="display:none;">
+
+</div>
+                <input type="hidden" name="ctl00$MainContent$hfUseRadius" id="MainContent_hfUseRadius" value="true" />
+                <input type="hidden" name="ctl00$MainContent$hfLatitude" id="MainContent_hfLatitude" />
+                <input type="hidden" name="ctl00$MainContent$hfLongitude" id="MainContent_hfLongitude" />
+                <input type="hidden" name="ctl00$MainContent$hfRadiusMiles" id="MainContent_hfRadiusMiles" />
+                <div id="MainContent_upSearchParameters">
+	
+                        <div id="MainContent_pnlControlForm">
+		
+                            <div class="inputFormGroup" style="width: 99%; border: solid 2px #336699;">
+                                <h2 style="width: 100%; margin: 0px 0px 0px 0px; padding: 0px 0px 0px 0px;">Establishment Match By Name/Location</h2>
+                                <div class="inputFormGroup">
+                                    <div class="inputFormItemMedium" style="border: 1; border-color: Blue">
+                                        Establishment Name (Full or Partial Name):<br />
+                                        <input name="ctl00$MainContent$txtEstablistmentName" type="text" maxlength="100" id="MainContent_txtEstablistmentName" style="width:350px;" />
+                                    </div>
+                                    <div id="MainContent_pnlSearchOverallCompliance">
+			
+                                        <div class="inputFormItem">
+                                            Most Recent Inspection:<br />
+                                            &nbsp;
+                                    <input id="MainContent_chkInCompliance" type="checkbox" name="ctl00$MainContent$chkInCompliance" onclick="chkInComplianceType_Click(this);" /><label for="MainContent_chkInCompliance">In Compliance</label>
+                                            &nbsp;
+                                    <input id="MainContent_chkOutOfCompliance" type="checkbox" name="ctl00$MainContent$chkOutOfCompliance" onclick="chkOutComplianceType_Click(this);" /><label for="MainContent_chkOutOfCompliance">Out of Compliance</label>
+                                        </div>
+                                    
+		</div>
+                                    <div id="MainContent_pnlJurisdiction" class="inputFormItemWide">
+			
+                                        Jurisdiction:<br />
+                                        <select name="ctl00$MainContent$ddlJurisdiction" id="MainContent_ddlJurisdiction">
+				<option selected="selected" value=""></option>
+				</select>
+                                    
+		</div>
+                                    
+                                </div>
+                                <div class="inputFormGroup">
+                                    <div class="inputFormItemWide">
+                                        Street Number and Name:<br />
+                                        <input name="ctl00$MainContent$txtStreetAddress" type="text" maxlength="50" id="MainContent_txtStreetAddress" style="width:350px;" />
+                                    </div>
+                                    <div id="cityDIV" class="inputFormItemNoWidth">
+                                        City<br />
+                                        <input name="ctl00$MainContent$txtCity" type="text" maxlength="50" id="MainContent_txtCity" />
+                                    </div>
+                                    
+<span id="MainContent_wucStateCountiesFS_upnlStateCounties">
+
+            <div class="inputFormItemNoWidth">
+                State<br />
+                <select name="ctl00$MainContent$wucStateCountiesFS$ddlState" onchange="javascript:setTimeout(&#39;__doPostBack(\&#39;ctl00$MainContent$wucStateCountiesFS$ddlState\&#39;,\&#39;\&#39;)&#39;, 0)" id="MainContent_wucStateCountiesFS_ddlState">
+			<option selected="selected" value="1">Pennsylvania</option>
+			</select>
+            </div>
+            <div id="MainContent_wucStateCountiesFS_pnlRegion" class="inputFormItemNoWidth">
+			
+             <br />
+                          
+            
+		</div>
+                  
+            <div class="inputFormItemNoWidth">
+                <span id="MainContent_wucStateCountiesFS_lblCounty" class="CountyLabel">County</span><br />
+                <select name="ctl00$MainContent$wucStateCountiesFS$ddlCounty" id="MainContent_wucStateCountiesFS_ddlCounty">
+			</select>                
+            </div>         
+        <!-- List Search Extendors ----------------------------------------------------------------------------------------->
+            <input type="hidden" name="ctl00$MainContent$wucStateCountiesFS$lseState_ClientState" id="MainContent_wucStateCountiesFS_lseState_ClientState" />
+            <input type="hidden" name="ctl00$MainContent$wucStateCountiesFS$lseCountyGroup_ClientState" id="MainContent_wucStateCountiesFS_lseCountyGroup_ClientState" />
+            <input type="hidden" name="ctl00$MainContent$wucStateCountiesFS$lseCounty_ClientState" id="MainContent_wucStateCountiesFS_lseCounty_ClientState" />
+        <!-- List Search Extendors ----------------------------------------------------------------------------------------->
+
+        </span>
+                                    <div class="inputFormItemNoWidth">
+                                        Zip<br />
+                                        <input name="ctl00$MainContent$txtZip" type="text" size="5" id="MainContent_txtZip" />
+                                    </div>
+                                </div>
+                                <div class="inputFormGroup">
+                                    &nbsp;Inspection Date Range<br />
+                                    <div class="inputFormItemNoWidth">
+                                        Start:<br />
+                                        
+
+<input name="ctl00$MainContent$dteInspectionBeginDate$txtDate" type="text" value="11/21/2026" maxlength="10" id="MainContent_dteInspectionBeginDate_txtDate" title="Select Date" class="jQueryDatePicker" style="width:6em;" />
+<!-- Validators -->
+
+
+
+<!-- Validators -->
+<!-- CLAs -->
+
+<!-- END CLAs -->
+
+                                    </div>
+                                    <div class="inputFormItemNoWidth">
+                                        End:<br />
+                                        
+
+<input name="ctl00$MainContent$dteInspectionEndDate$txtDate" type="text" value="11/21/2026" maxlength="10" id="MainContent_dteInspectionEndDate_txtDate" title="Select Date" class="jQueryDatePicker" style="width:6em;" />
+<!-- Validators -->
+
+
+
+<!-- Validators -->
+<!-- CLAs -->
+
+<!-- END CLAs -->
+
+                                    </div>
+                                </div>
+                                <div class="inputFormGroup">
+                                    <div class="inputFormItem">
+                                        <div>
+                                            <input type="submit" name="ctl00$MainContent$btnSearch" value="Search" onclick="btnSearch_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$btnSearch&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" id="MainContent_btnSearch" class="actionBar" />
+                                            <input type="submit" name="ctl00$MainContent$btnClear" value="Clear" onclick="btnClear_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$btnClear&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" id="MainContent_btnClear" class="actionBar" />
+                                        </div>
+                                    </div>
+                                    <div id="MainContent_divMapSelection">
+                                        <div class="inputFormItemNoWidth">
+                                            <input id="MainContent_chkDisplayMap" type="checkbox" name="ctl00$MainContent$chkDisplayMap" /><label for="MainContent_chkDisplayMap">Plot results on Map</label>
+                                        </div>
+                                        &nbsp;
+                                    <div id="divRadiusSelection" class="inputFormItemNoWidth">
+                                        <span title="Street Address, City and Zip are required to use radius"><input id="MainContent_chkRadius" type="checkbox" name="ctl00$MainContent$chkRadius" onclick="chkRadius_Click(this);" /></span>
+                                        Search within&nbsp;
+                                        <select name="ctl00$MainContent$ddlRadiusMiles" id="MainContent_ddlRadiusMiles" title="Street Address, City and Zip are required to use radius">
+			</select>
+                                        &nbsp;mile(s) of the address above.<br />
+                                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(Results sorted by distance from center point.) 
+                                    </div>
+                                    </div>
+                                </div>
+                            </div>
+                        
+	</div>
+                    
+</div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div id="MainContent_upGrid">
+	
+                        <input type="hidden" name="ctl00$MainContent$hfViolationInspectionKey" id="MainContent_hfViolationInspectionKey" value="815724" />
+                        <input type="hidden" name="ctl00$MainContent$hfRebindGridOnPostBack" id="MainContent_hfRebindGridOnPostBack" />
+                        <input type="hidden" name="ctl00$MainContent$hfInspectionSequenceKeysToExpand" id="MainContent_hfInspectionSequenceKeysToExpand" />
+
+
+                        <div id="MainContent_pnlResults" class="inputFormGroup" style="width:100%;">
+		
+                            <div>
+			<table class="Grid" cellspacing="0" rules="all" UseBlockingOnPaging="True" UseBlockingOnSorting="True" border="1" id="MainContent_gvInspections" style="border-collapse:collapse;">
+				<tr class="GridHeader">
+					<th valign="middle" scope="col" abbr="BusinessNameAndAddress"><a ShowModal="False" href="javascript:__doPostBack(&#39;ctl00$MainContent$gvInspections&#39;,&#39;Sort$BusinessNameAndAddress&#39;)">Name / Address</a></th><th valign="middle" scope="col" abbr="MostRecentInspectionDate"><a ShowModal="False" href="javascript:__doPostBack(&#39;ctl00$MainContent$gvInspections&#39;,&#39;Sort$MostRecentInspectionDate&#39;)">Most Recent Inspection</a></th><th valign="middle" scope="col"><a ShowModal="False" href="javascript:__doPostBack(&#39;ctl00$MainContent$gvInspections&#39;,&#39;Sort$MostRecentInspectionReasonType&#39;)">Inspection Type</a></th><th valign="middle" scope="col" abbr="IsOverallComplianceInStatus"><a ShowModal="False" href="javascript:__doPostBack(&#39;ctl00$MainContent$gvInspections&#39;,&#39;Sort$IsOverallComplianceInStatus&#39;)">Compliance</a></th><th valign="middle" scope="col" abbr="Jurisdiction"><a ShowModal="False" href="javascript:__doPostBack(&#39;ctl00$MainContent$gvInspections&#39;,&#39;Sort$OrganizationName&#39;)">Jurisdiction</a></th><th scope="col" abbr="Violations">&nbsp;</th><th scope="col" abbr="CurrentInspectionReport">&nbsp;</th><th scope="col">&nbsp;</th>
+				</tr><tr class="GridItem" NonFormattedNameAddress="BILLY&#39;S HOMEMADE CANDIES 4949 KUTZTOWN  RD  Temple, PA 19560 610-929-1673">
+					<td style="width:20%;">
+                                            BILLY'S HOMEMADE CANDIES<BR><div style="font-size:9px; font-style:italic">4949 KUTZTOWN  RD  Temple, PA 19560 </div> <div style="font-size:9px; font-style:italic">610-929-1673 </div>
+                                        </td><td align="center" style="width:10%;">11/21/2026</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:7%;">
+                                            In
+                                        </td><td style="width:10%;">Muhlenberg Township</td><td align="center" style="width:10%;">
+                                            <a onclick="lnkViolations_OnClientClick(this);" id="MainContent_gvInspections_lnkViolations_0" AccessibleHeaderText="Violations" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl02$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                        </td><td align="center" style="width:3%;">
+                                            <input type="image" name="ctl00$MainContent$gvInspections$ctl02$btnInspectionReport" id="MainContent_gvInspections_btnInspectionReport_0" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl02$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                        </td><td style="width:10%;">
+                                            <a onclick="lnkPastInspections_OnClientClick(this); return false;" id="MainContent_gvInspections_lnkPastInspections_0" Key="815303" InspectionSequenceKey="130763" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl02$lnkPastInspections&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Past Inspection(s)</a>
+                                            <div id="divPastInspections" style="display: none; position: relative; left: 50%; float: left">
+                                                <div>
+						<table class="Grid" cellspacing="0" rules="all" UseBlockingOnPaging="True" UseBlockingOnSorting="True" InspectionSequenceKey="130763" border="1" id="MainContent_gvInspections_gvPastInspections_0" style="width:400px;border-collapse:collapse;">
+							<tr class="GridHeader">
+								<th valign="middle" scope="col">Most Recent Inspection</th><th valign="middle" scope="col">Inspection Type</th><th valign="middle" scope="col" abbr="IsOverallComplianceIn">In Compliance</th><th scope="col" abbr="Violations">&nbsp;</th><th scope="col">&nbsp;</th>
+							</tr><tr class="GridItem" NonFormattedNameAddress="BILLY&#39;S HOMEMADE CANDIES 4949 KUTZTOWN  RD  Temple, PA 19560 610-929-1673">
+								<td align="center">11/29/2025</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_0_lnkViolations_0" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl02$gvPastInspections$ctl02$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl02$gvPastInspections$ctl02$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_0_btnInspectionReport_0" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl02$gvPastInspections$ctl02$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr>
+						</table>
+					</div>
+                                            </div>
+                                        </td>
+				</tr><tr class="GridAltItem" NonFormattedNameAddress="COLD SPRING HOLLOW DISTILLERY LLC 8 FINDLAY DR  Mercersburg, PA 17236 717-498-0770">
+					<td style="width:20%;">
+                                            COLD SPRING HOLLOW DISTILLERY LLC<BR><div style="font-size:9px; font-style:italic">8 FINDLAY DR  Mercersburg, PA 17236 </div> <div style="font-size:9px; font-style:italic">717-498-0770 </div>
+                                        </td><td align="center" style="width:10%;">11/21/2026</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:7%;">
+                                            In
+                                        </td><td style="width:10%;">PENNSYLVANIA DEPARTMENT OF AGRICULTURE</td><td align="center" style="width:10%;">
+                                            <a onclick="lnkViolations_OnClientClick(this);" id="MainContent_gvInspections_lnkViolations_1" AccessibleHeaderText="Violations" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl03$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                        </td><td align="center" style="width:3%;">
+                                            <input type="image" name="ctl00$MainContent$gvInspections$ctl03$btnInspectionReport" id="MainContent_gvInspections_btnInspectionReport_1" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl03$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                        </td><td style="width:10%;">
+                                            <a onclick="lnkPastInspections_OnClientClick(this); return false;" id="MainContent_gvInspections_lnkPastInspections_1" Key="815722" InspectionSequenceKey="111227" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl03$lnkPastInspections&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Past Inspection(s)</a>
+                                            <div id="divPastInspections" style="display: none; position: relative; left: 50%; float: left">
+                                                <div>
+						<table class="Grid" cellspacing="0" rules="all" UseBlockingOnPaging="True" UseBlockingOnSorting="True" InspectionSequenceKey="111227" border="1" id="MainContent_gvInspections_gvPastInspections_1" style="width:400px;border-collapse:collapse;">
+							<tr class="GridHeader">
+								<th valign="middle" scope="col">Most Recent Inspection</th><th valign="middle" scope="col">Inspection Type</th><th valign="middle" scope="col" abbr="IsOverallComplianceIn">In Compliance</th><th scope="col" abbr="Violations">&nbsp;</th><th scope="col">&nbsp;</th>
+							</tr><tr class="GridItem" NonFormattedNameAddress="COLD SPRING HOLLOW DISTILLERY LLC 8 FINDLAY DR  Mercersburg, PA 17236 717-498-0770">
+								<td align="center">05/30/2025</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_1_lnkViolations_0" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl03$gvPastInspections$ctl02$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl03$gvPastInspections$ctl02$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_1_btnInspectionReport_0" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl03$gvPastInspections$ctl02$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr>
+						</table>
+					</div>
+                                            </div>
+                                        </td>
+				</tr><tr class="GridItem" NonFormattedNameAddress="COLD SPRING HOLLOW DISTILLERY LLC 8 FINDLAY DR  Mercersburg, PA 17236 717-498-0770">
+					<td style="width:20%;">
+                                            COLD SPRING HOLLOW DISTILLERY LLC<BR><div style="font-size:9px; font-style:italic">8 FINDLAY DR  Mercersburg, PA 17236 </div> <div style="font-size:9px; font-style:italic">717-498-0770 </div>
+                                        </td><td align="center" style="width:10%;">11/21/2026</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:7%;">
+                                            In
+                                        </td><td style="width:10%;">PENNSYLVANIA DEPARTMENT OF AGRICULTURE</td><td align="center" style="width:10%;">
+                                            <a onclick="lnkViolations_OnClientClick(this);" id="MainContent_gvInspections_lnkViolations_2" AccessibleHeaderText="Violations" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl04$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                        </td><td align="center" style="width:3%;">
+                                            <input type="image" name="ctl00$MainContent$gvInspections$ctl04$btnInspectionReport" id="MainContent_gvInspections_btnInspectionReport_2" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl04$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                        </td><td style="width:10%;">
+                                            <a onclick="lnkPastInspections_OnClientClick(this); return false;" id="MainContent_gvInspections_lnkPastInspections_2" Key="815723" InspectionSequenceKey="122058" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl04$lnkPastInspections&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Past Inspection(s)</a>
+                                            <div id="divPastInspections" style="display: none; position: relative; left: 50%; float: left">
+                                                <div>
+						<table class="Grid" cellspacing="0" rules="all" UseBlockingOnPaging="True" UseBlockingOnSorting="True" InspectionSequenceKey="122058" border="1" id="MainContent_gvInspections_gvPastInspections_2" style="width:400px;border-collapse:collapse;">
+							<tr class="GridHeader">
+								<th valign="middle" scope="col">Most Recent Inspection</th><th valign="middle" scope="col">Inspection Type</th><th valign="middle" scope="col" abbr="IsOverallComplianceIn">In Compliance</th><th scope="col" abbr="Violations">&nbsp;</th><th scope="col">&nbsp;</th>
+							</tr><tr class="GridItem" NonFormattedNameAddress="COLD SPRING HOLLOW DISTILLERY LLC 8 FINDLAY DR  Mercersburg, PA 17236 717-498-0770">
+								<td align="center">05/30/2025</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_2_lnkViolations_0" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl04$gvPastInspections$ctl02$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl04$gvPastInspections$ctl02$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_2_btnInspectionReport_0" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl04$gvPastInspections$ctl02$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr>
+						</table>
+					</div>
+                                            </div>
+                                        </td>
+				</tr><tr class="GridAltItem" NonFormattedNameAddress="EAGLE EVERGREENS FARM 20043 HAMMOND RD  Spring Run, PA 17262 717-349-2302">
+					<td style="width:20%;">
+                                            EAGLE EVERGREENS FARM<BR><div style="font-size:9px; font-style:italic">20043 HAMMOND RD  Spring Run, PA 17262 </div> <div style="font-size:9px; font-style:italic">717-349-2302 </div>
+                                        </td><td align="center" style="width:10%;">11/21/2026</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:7%;">
+                                            In
+                                        </td><td style="width:10%;">PENNSYLVANIA DEPARTMENT OF AGRICULTURE</td><td align="center" style="width:10%;">
+                                            <a onclick="lnkViolations_OnClientClick(this);" id="MainContent_gvInspections_lnkViolations_3" AccessibleHeaderText="Violations" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl05$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Violation(s) 1</a>
+                                        </td><td align="center" style="width:3%;">
+                                            <input type="image" name="ctl00$MainContent$gvInspections$ctl05$btnInspectionReport" id="MainContent_gvInspections_btnInspectionReport_3" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl05$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                        </td><td style="width:10%;">
+                                            <a onclick="lnkPastInspections_OnClientClick(this); return false;" id="MainContent_gvInspections_lnkPastInspections_3" Key="815721" InspectionSequenceKey="134798" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl05$lnkPastInspections&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Past Inspection(s)</a>
+                                            <div id="divPastInspections" style="display: none; position: relative; left: 50%; float: left">
+                                                <div>
+						<table class="Grid" cellspacing="0" rules="all" UseBlockingOnPaging="True" UseBlockingOnSorting="True" InspectionSequenceKey="134798" border="1" id="MainContent_gvInspections_gvPastInspections_3" style="width:400px;border-collapse:collapse;">
+							<tr class="GridHeader">
+								<th valign="middle" scope="col">Most Recent Inspection</th><th valign="middle" scope="col">Inspection Type</th><th valign="middle" scope="col" abbr="IsOverallComplianceIn">In Compliance</th><th scope="col" abbr="Violations">&nbsp;</th><th scope="col">&nbsp;</th>
+							</tr><tr class="GridItem" NonFormattedNameAddress="EAGLE EVERGREENS FARM 20043 HAMMOND RD  Spring Run, PA 17262 717-349-2302">
+								<td align="center">11/20/2025</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_3_lnkViolations_0" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl05$gvPastInspections$ctl02$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl05$gvPastInspections$ctl02$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_3_btnInspectionReport_0" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl05$gvPastInspections$ctl02$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr><tr class="GridAltItem" NonFormattedNameAddress="EAGLE EVERGREENS FARM 20043 HAMMOND RD  Spring Run, PA 17262 717-349-2302">
+								<td align="center">11/19/2024</td><td align="center" style="width:10%;">Opening</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_3_lnkViolations_1" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl05$gvPastInspections$ctl03$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl05$gvPastInspections$ctl03$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_3_btnInspectionReport_1" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl05$gvPastInspections$ctl03$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr>
+						</table>
+					</div>
+                                            </div>
+                                        </td>
+				</tr><tr class="GridItem" NonFormattedNameAddress="Infinito&#39;s Pizza Buffet 3023 N 5th ST  Reading, PA 19605 610-685-5546">
+					<td style="width:20%;">
+                                            Infinito's Pizza Buffet<BR><div style="font-size:9px; font-style:italic">3023 N 5th ST  Reading, PA 19605 </div> <div style="font-size:9px; font-style:italic">610-685-5546 </div>
+                                        </td><td align="center" style="width:10%;">11/21/2026</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:7%;">
+                                            In
+                                        </td><td style="width:10%;">Muhlenberg Township</td><td align="center" style="width:10%;">
+                                            <a onclick="lnkViolations_OnClientClick(this);" id="MainContent_gvInspections_lnkViolations_4" AccessibleHeaderText="Violations" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl06$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Violation(s) 4</a>
+                                        </td><td align="center" style="width:3%;">
+                                            <input type="image" name="ctl00$MainContent$gvInspections$ctl06$btnInspectionReport" id="MainContent_gvInspections_btnInspectionReport_4" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl06$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                        </td><td style="width:10%;">
+                                            <a onclick="lnkPastInspections_OnClientClick(this); return false;" id="MainContent_gvInspections_lnkPastInspections_4" Key="815304" InspectionSequenceKey="88820" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl06$lnkPastInspections&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Past Inspection(s)</a>
+                                            <div id="divPastInspections" style="display: none; position: relative; left: 50%; float: left">
+                                                <div>
+						<table class="Grid" cellspacing="0" rules="all" UseBlockingOnPaging="True" UseBlockingOnSorting="True" InspectionSequenceKey="88820" border="1" id="MainContent_gvInspections_gvPastInspections_4" style="width:400px;border-collapse:collapse;">
+							<tr class="GridHeader">
+								<th valign="middle" scope="col">Most Recent Inspection</th><th valign="middle" scope="col">Inspection Type</th><th valign="middle" scope="col" abbr="IsOverallComplianceIn">In Compliance</th><th scope="col" abbr="Violations">&nbsp;</th><th scope="col">&nbsp;</th>
+							</tr><tr class="GridItem" NonFormattedNameAddress="Infinito&#39;s Pizza Buffet 3023 N 5th ST  Reading, PA 19605 610-685-5546">
+								<td align="center">11/15/2025</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_4_lnkViolations_0" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl06$gvPastInspections$ctl02$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Violation(s) 1</a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl06$gvPastInspections$ctl02$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_4_btnInspectionReport_0" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl06$gvPastInspections$ctl02$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr><tr class="GridAltItem" NonFormattedNameAddress="Infinito&#39;s Pizza Buffet 3023 N 5th ST  Reading, PA 19605 610-685-5546">
+								<td align="center">11/23/2024</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_4_lnkViolations_1" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl06$gvPastInspections$ctl03$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Violation(s) 2</a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl06$gvPastInspections$ctl03$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_4_btnInspectionReport_1" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl06$gvPastInspections$ctl03$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr>
+						</table>
+					</div>
+                                            </div>
+                                        </td>
+				</tr><tr class="GridAltItem" NonFormattedNameAddress="KISSQUEYA GROCERY 2526 walnut ST  Harrisburg, PA 17103 929-448-7479">
+					<td style="width:20%;">
+                                            KISSQUEYA GROCERY<BR><div style="font-size:9px; font-style:italic">2526 walnut ST  Harrisburg, PA 17103 </div> <div style="font-size:9px; font-style:italic">929-448-7479 </div>
+                                        </td><td align="center" style="width:10%;">11/21/2026</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:7%;">
+                                            In
+                                        </td><td style="width:10%;">PENNSYLVANIA DEPARTMENT OF AGRICULTURE</td><td align="center" style="width:10%;">
+                                            <a onclick="lnkViolations_OnClientClick(this);" id="MainContent_gvInspections_lnkViolations_5" AccessibleHeaderText="Violations" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl07$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                        </td><td align="center" style="width:3%;">
+                                            <input type="image" name="ctl00$MainContent$gvInspections$ctl07$btnInspectionReport" id="MainContent_gvInspections_btnInspectionReport_5" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl07$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                        </td><td style="width:10%;">
+                                            <a onclick="lnkPastInspections_OnClientClick(this); return false;" id="MainContent_gvInspections_lnkPastInspections_5" Key="815995" InspectionSequenceKey="131981" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl07$lnkPastInspections&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Past Inspection(s)</a>
+                                            <div id="divPastInspections" style="display: none; position: relative; left: 50%; float: left">
+                                                <div>
+						<table class="Grid" cellspacing="0" rules="all" UseBlockingOnPaging="True" UseBlockingOnSorting="True" InspectionSequenceKey="131981" border="1" id="MainContent_gvInspections_gvPastInspections_5" style="width:400px;border-collapse:collapse;">
+							<tr class="GridHeader">
+								<th valign="middle" scope="col">Most Recent Inspection</th><th valign="middle" scope="col">Inspection Type</th><th valign="middle" scope="col" abbr="IsOverallComplianceIn">In Compliance</th><th scope="col" abbr="Violations">&nbsp;</th><th scope="col">&nbsp;</th>
+							</tr><tr class="GridItem" NonFormattedNameAddress="KISSQUEYA GROCERY 2526 walnut ST  Harrisburg, PA 17103 929-448-7479">
+								<td align="center">11/19/2025</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_5_lnkViolations_0" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl07$gvPastInspections$ctl02$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl07$gvPastInspections$ctl02$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_5_btnInspectionReport_0" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl07$gvPastInspections$ctl02$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr><tr class="GridAltItem" NonFormattedNameAddress="KISSQUEYA GROCERY 2526 walnut ST  Harrisburg, PA 17103 929-448-7479">
+								<td align="center">06/05/2025</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_5_lnkViolations_1" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl07$gvPastInspections$ctl03$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Violation(s) 1</a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl07$gvPastInspections$ctl03$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_5_btnInspectionReport_1" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl07$gvPastInspections$ctl03$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr><tr class="GridItem" NonFormattedNameAddress="KISSQUEYA GROCERY 2526 walnut ST  Harrisburg, PA 17103 929-448-7479">
+								<td align="center">12/02/2024</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_5_lnkViolations_2" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl07$gvPastInspections$ctl04$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))"></a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl07$gvPastInspections$ctl04$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_5_btnInspectionReport_2" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl07$gvPastInspections$ctl04$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr>
+						</table>
+					</div>
+                                            </div>
+                                        </td>
+				</tr><tr class="GridItem" NonFormattedNameAddress="QUE LO QUE SABOR DOMINICANO 93 Crystal ST  East Stroudsburg, PA 18301 570-213-8350">
+					<td style="width:20%;">
+                                            QUE LO QUE SABOR DOMINICANO<BR><div style="font-size:9px; font-style:italic">93 Crystal ST  East Stroudsburg, PA 18301 </div> <div style="font-size:9px; font-style:italic">570-213-8350 </div>
+                                        </td><td align="center" style="width:10%;">11/21/2026</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:7%;">
+                                            In
+                                        </td><td style="width:10%;">East Stroudsburg Borough</td><td align="center" style="width:10%;">
+                                            <a onclick="lnkViolations_OnClientClick(this);" id="MainContent_gvInspections_lnkViolations_6" AccessibleHeaderText="Violations" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl08$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Violation(s) 4</a>
+                                        </td><td align="center" style="width:3%;">
+                                            <input type="image" name="ctl00$MainContent$gvInspections$ctl08$btnInspectionReport" id="MainContent_gvInspections_btnInspectionReport_6" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl08$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                        </td><td style="width:10%;">
+                                            <a onclick="lnkPastInspections_OnClientClick(this); return false;" id="MainContent_gvInspections_lnkPastInspections_6" Key="815724" InspectionSequenceKey="137323" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl08$lnkPastInspections&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Past Inspection(s)</a>
+                                            <div id="divPastInspections" style="display: none; position: relative; left: 50%; float: left">
+                                                <div>
+						<table class="Grid" cellspacing="0" rules="all" UseBlockingOnPaging="True" UseBlockingOnSorting="True" InspectionSequenceKey="137323" border="1" id="MainContent_gvInspections_gvPastInspections_6" style="width:400px;border-collapse:collapse;">
+							<tr class="GridHeader">
+								<th valign="middle" scope="col">Most Recent Inspection</th><th valign="middle" scope="col">Inspection Type</th><th valign="middle" scope="col" abbr="IsOverallComplianceIn">In Compliance</th><th scope="col" abbr="Violations">&nbsp;</th><th scope="col">&nbsp;</th>
+							</tr><tr class="GridItem" NonFormattedNameAddress="QUE LO QUE SABOR DOMINICANO 93 Crystal ST  East Stroudsburg, PA 18301 570-213-8350">
+								<td align="center">06/19/2025</td><td align="center" style="width:10%;">Regular</td><td align="center" style="width:10%;">
+                                                                In
+                                                            </td><td align="center">
+                                                                <a onclick="lnkViolations_OnClientClick(this); ;" id="MainContent_gvInspections_gvPastInspections_6_lnkViolations_0" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl08$gvPastInspections$ctl02$lnkViolations&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Violation(s) 1</a>
+                                                            </td><td align="center">
+                                                                <input type="image" name="ctl00$MainContent$gvInspections$ctl08$gvPastInspections$ctl02$btnInspectionReport" id="MainContent_gvInspections_gvPastInspections_6_btnInspectionReport_0" title="View Inspection Report (application/pdf)" src="../images/report.png" onclick="btnInspectionReport_OnClientClick(this);WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$gvInspections$ctl08$gvPastInspections$ctl02$btnInspectionReport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+                                                            </td>
+							</tr>
+						</table>
+					</div>
+                                            </div>
+                                        </td>
+				</tr>
+			</table>
+		</div><span class="summaryRow"><CENTER>7 record(s) found. </CENTER></span>
+                            <a id="MainContent_lbExport" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$lbExport&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))" style="display:inline-block;width:100%;text-align: right; font-style: italic">Export</a>
+                        
+	</div>
+                        <div style='display: none'>
+                            
+<table id="tbPublicInspectionMain" width="100%">
+    <colgroup width="100%" />
+    <tr>
+        <td>
+            <div>
+                <h1><span id="MainContent_wucPublicInspectionViolations_lblHeader">Inspection Violations: 11/21/2026</span></h1>
+            </div>
+            <div class="inputFormGroup" style="width: 100%">
+                <span id="MainContent_wucPublicInspectionViolations_lblFacilityInformation">QUE LO QUE SABOR DOMINICANO 93 Crystal ST  East Stroudsburg, PA 18301 570-213-8350</span>
+            </div>
+          
+            <div class="inputFormGroup" style="width: 100%">
+                
+                        <table width="100%" border="0">
+                    
+                        <tr>
+                            <td>
+                             <hr />
+
+                                <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblRegulatorCodeType_0" style="font-weight:bold;">6 - 501.11</span>
+                                <a onclick="lnkToggleCodeExplanation_OnClientClick(this); return false;" id="MainContent_wucPublicInspectionViolations_rptViolations_lnkToggleCodeExplanation_0" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl01$lnkToggleCodeExplanation&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Explain Code</a>
+                                <input type="image" name="ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl01$btnToggleCodeExplanation" id="MainContent_wucPublicInspectionViolations_rptViolations_btnToggleCodeExplanation_0" JQID="btnToggleCodeExplanation" src="../images/icon-arrow-down.gif" onclick="btnToggleCodeExplanation_OnClientClick(this); return false;WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl01$btnToggleCodeExplanation&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+
+                                <div id="MainContent_wucPublicInspectionViolations_rptViolations_pnlCodeExplanation_0" JQID="pnlCodeExplanation" style="display: none;">
+		
+                                    <div style="padding-left: 20px">
+                                        <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblCodeExplanation_0" style="font-weight:bold;">Code Explanation</span>
+                                        <div style="padding-left: 10px">
+                                            Repairing-Premises, Structures, Attachments & Fixtures-Methods
+                                        </div>
+                                    </div>
+                                
+	</div>
+                                <div id="MainContent_wucPublicInspectionViolations_rptViolations_pnlComments_0">
+		
+                                    <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblCommentsHeader_0" style="font-weight:bold;">Inspector Comments</span>
+                                    <br />
+                                    --Ceiling tile missing in the food prep area and needs to be replaced.
+                                
+	</div>
+                               
+                            </td>
+                        </tr>
+                    
+                        <tr>
+                            <td>
+                             <hr />
+
+                                <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblRegulatorCodeType_1" style="font-weight:bold;">4 - 501.114</span>
+                                <a onclick="lnkToggleCodeExplanation_OnClientClick(this); return false;" id="MainContent_wucPublicInspectionViolations_rptViolations_lnkToggleCodeExplanation_1" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl02$lnkToggleCodeExplanation&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Explain Code</a>
+                                <input type="image" name="ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl02$btnToggleCodeExplanation" id="MainContent_wucPublicInspectionViolations_rptViolations_btnToggleCodeExplanation_1" JQID="btnToggleCodeExplanation" src="../images/icon-arrow-down.gif" onclick="btnToggleCodeExplanation_OnClientClick(this); return false;WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl02$btnToggleCodeExplanation&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+
+                                <div id="MainContent_wucPublicInspectionViolations_rptViolations_pnlCodeExplanation_1" JQID="pnlCodeExplanation" style="display: none;">
+		
+                                    <div style="padding-left: 20px">
+                                        <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblCodeExplanation_1" style="font-weight:bold;">Code Explanation</span>
+                                        <div style="padding-left: 10px">
+                                            Mechanical or Manual Warewashing Equipment, Chemical Sanitization 
+                                        </div>
+                                    </div>
+                                
+	</div>
+                                <div id="MainContent_wucPublicInspectionViolations_rptViolations_pnlComments_1">
+		
+                                    <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblCommentsHeader_1" style="font-weight:bold;">Inspector Comments</span>
+                                    <br />
+                                    --The quaternary ammonia concentration in the sanitizing solution of the 3-bay ware wash sink was 100 ppm, rather than 200-400 ppm as stated on the manufacturers use directions. Use available test strips to test sanitizer concentration in sanitizing solution as discussed. Corrccted at time of inspection.
+                                
+	</div>
+                               
+                            </td>
+                        </tr>
+                    
+                        <tr>
+                            <td>
+                             <hr />
+
+                                <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblRegulatorCodeType_2" style="font-weight:bold;">6 - 501.16</span>
+                                <a onclick="lnkToggleCodeExplanation_OnClientClick(this); return false;" id="MainContent_wucPublicInspectionViolations_rptViolations_lnkToggleCodeExplanation_2" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl03$lnkToggleCodeExplanation&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Explain Code</a>
+                                <input type="image" name="ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl03$btnToggleCodeExplanation" id="MainContent_wucPublicInspectionViolations_rptViolations_btnToggleCodeExplanation_2" JQID="btnToggleCodeExplanation" src="../images/icon-arrow-down.gif" onclick="btnToggleCodeExplanation_OnClientClick(this); return false;WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl03$btnToggleCodeExplanation&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+
+                                <div id="MainContent_wucPublicInspectionViolations_rptViolations_pnlCodeExplanation_2" JQID="pnlCodeExplanation" style="display: none;">
+		
+                                    <div style="padding-left: 20px">
+                                        <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblCodeExplanation_2" style="font-weight:bold;">Code Explanation</span>
+                                        <div style="padding-left: 10px">
+                                            Drying Mops
+                                        </div>
+                                    </div>
+                                
+	</div>
+                                <div id="MainContent_wucPublicInspectionViolations_rptViolations_pnlComments_2">
+		
+                                    <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblCommentsHeader_2" style="font-weight:bold;">Inspector Comments</span>
+                                    <br />
+                                    --Mops are not being hung to air dry. Install  mop hanger above floor mounted janitor sink, as discussed, and hang mops to air dry between use.
+                                
+	</div>
+                               
+                            </td>
+                        </tr>
+                    
+                        <tr>
+                            <td>
+                             <hr />
+
+                                <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblRegulatorCodeType_3" style="font-weight:bold;">5 - 205.11</span>
+                                <a onclick="lnkToggleCodeExplanation_OnClientClick(this); return false;" id="MainContent_wucPublicInspectionViolations_rptViolations_lnkToggleCodeExplanation_3" href="javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl04$lnkToggleCodeExplanation&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, true))">Explain Code</a>
+                                <input type="image" name="ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl04$btnToggleCodeExplanation" id="MainContent_wucPublicInspectionViolations_rptViolations_btnToggleCodeExplanation_3" JQID="btnToggleCodeExplanation" src="../images/icon-arrow-down.gif" onclick="btnToggleCodeExplanation_OnClientClick(this); return false;WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;ctl00$MainContent$wucPublicInspectionViolations$rptViolations$ctl04$btnToggleCodeExplanation&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))" />
+
+                                <div id="MainContent_wucPublicInspectionViolations_rptViolations_pnlCodeExplanation_3" JQID="pnlCodeExplanation" style="display: none;">
+		
+                                    <div style="padding-left: 20px">
+                                        <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblCodeExplanation_3" style="font-weight:bold;">Code Explanation</span>
+                                        <div style="padding-left: 10px">
+                                            Using a Handwashing Sink-Operation and Maintenance 
+                                        </div>
+                                    </div>
+                                
+	</div>
+                                <div id="MainContent_wucPublicInspectionViolations_rptViolations_pnlComments_3">
+		
+                                    <span id="MainContent_wucPublicInspectionViolations_rptViolations_lblCommentsHeader_3" style="font-weight:bold;">Inspector Comments</span>
+                                    <br />
+                                    --Dirty glassware, ice from drinks observed in hand wash sink is bar area indicating use other than handwashing. Hand wash sinks are exclusively for hand washing. Provide a tub, etc., at bar for dirty glassware, as discussed. Corrected at time of inspection.
+                                
+	</div>
+                               
+                            </td>
+                        </tr>
+                    
+                        </table>
+                    
+            </div>
+        </td>
+    </tr>
+</table>
+
+                        </div>
+                    
+</div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div id="divMap" align="center" style="width: 100%">
+                    
+                </div>
+            </td>
+        </tr>
+
+    </table>
+    
+
+                                                </td>
+
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <table id="portal_footer" cellspacing="0" cellpadding="0" border="0">
+                <tbody>
+                    <tr>
+                        <td>
+                            <img id="imgSP" height="20" width="1" border="0" title="" alt="" />
+                            <a id="lnkFooterAgency" href="https://www.pa.gov/agencies/pda.html"><img id="imgFooter" src="/Web/images/agwebsite_footer_image_2.jpg" /></a>
+                            
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <table id="portal_policy" cellspacing="0" cellpadding="5" border="0">
+                <tbody>
+                    <tr>
+                        <td>
+                            <a id="lnkPrivacy" href="https://www.pa.gov/privacy-policy/">Privacy Policy</a>
+                            &nbsp;|&nbsp;
+                            <a id="lnkSecurity" href="https://www.pa.gov/security-policy/">Security Policy</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <span id="lblAppInfo">PA Food Safety Production - 4.0.2  6/18/2026</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Copyright ©
+                        2026&nbsp;
+                            Commonwealth of Pennsylvania. All Rights Reserved
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    
+
+
+
+
+</form>
+</body>
+</html>

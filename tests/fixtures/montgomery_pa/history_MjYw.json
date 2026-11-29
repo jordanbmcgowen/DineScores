@@ -1,0 +1,151 @@
+[
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1059323&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1059323,
+  "facilityId": "MjYw",
+  "columns": {
+   "0": "Inspection Date: 11-17-2026",
+   "1": "Comments: Facility must correct and maintain all noted violations\r\nFailure to correct and maintain any and all violations may lead to legal action, citations, and/or closure. \r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system."
+  },
+  "violations": {
+   "0": [
+    "40 - personal cleanliness",
+    "Comments: Food handler lacking hair/beard restraint"
+   ],
+   "1": [
+    "52 - sewage & waste water properly disposed",
+    "Comments: Soda gun drip line at bar clogged."
+   ]
+  }
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=960862&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 960862,
+  "facilityId": "MjYw",
+  "columns": {
+   "0": "Inspection Date: 03-27-2026",
+   "1": "Comments: Facility must correct and maintain all noted violations\r\nFailure to correct and maintain any and all violations may lead to legal action, citations, and/or closure. \r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system."
+  },
+  "violations": {
+   "11": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: End caps to several food scoops stored in food in cold wells with food debris build up inside of handle."
+   ],
+   "12": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Interior ceiling of large ice maker observed with coat of white paint that was observed peeling and flaking into ice for consumption. Facility must ensure all surfaces in ice maker are smooth, cleanable and non porous."
+   ],
+   "13": [
+    "49 - non-food contact surfaces clean",
+    "Comments: Mold like growth at undeside of bar above ice well. "
+   ],
+   "14": [
+    "49 - non-food contact surfaces clean",
+    "Comments: Floors under soda fountain in wait staff area unclean."
+   ],
+   "15": [
+    "49 - non-food contact surfaces clean",
+    "Comments: Upper edges of fryers at stacks unclean with grease and food accumulated. "
+   ],
+   "16": [
+    "49 - non-food contact surfaces clean",
+    "Comments: Grease build up on walls and floors at area where fryer vacuum is hung. "
+   ],
+   "17": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: Flooring cove base damaged inside keg walk in refrig. Repair."
+   ],
+   "18": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: One unapproved ceiling tile in rear hall area outside of walk in refrig."
+   ],
+   "0": [
+    "1 - person in charge present, demonstrates knowledge, and performs duties",
+    "Comments: Facility lacking sign stating that The most recent health inspection report is available on request. Sign must be posted conspicuously for the public. EHS supplied one."
+   ],
+   "1": [
+    "16 - food-contact surfaces; cleaned & sanitized",
+    "Comments: Soda gun holder at bar unclean."
+   ],
+   "2": [
+    "28 - toxic substances properly identified, stored, & used",
+    "Comments: Chemical spray bottle lacking label"
+   ],
+   "3": [
+    "37 - food properly labeled; original container",
+    "Comments: Oil in spray bottle at grill lacking label. "
+   ],
+   "4": [
+    "38 - insect, rodents & animals not present",
+    "Comments: Rodent like droppings observed under cooks line counter at electrical panel . Facility must immediately clean and sanitize area. Facility must be treated by professional pest control service for the above mentioned pest. Report must be provided to MCOPH with in ten business days. Fax or email the service report to the contacts provided by the EHS."
+   ],
+   "5": [
+    "40 - personal cleanliness",
+    "Comments: Food handler lacking hair/beard restraint"
+   ],
+   "6": [
+    "45 - single-use & single-service articles; properly stored & used",
+    "Comments: Single service containers stored with food contact surface exposed"
+   ],
+   "7": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Faucet of hand sink at bar with corrosion and calcium build up "
+   ],
+   "8": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Plastic handles on sliding door glass refrig at bar broken. Repair."
+   ],
+   "9": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Lid to ice tea dispenser no longer tight fitting with gaps."
+   ],
+   "10": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Interior of some 2 liter secondary food storage container with degraded surfaces. Replace all worn containers."
+   ]
+  }
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1000163&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1000163,
+  "facilityId": "MjYw",
+  "columns": {
+   "0": "Inspection Date: 01-30-2025",
+   "1": "Comments: Inspection conducted upon receiving customer generated complaint.\r\nFailure to correct and maintain; any and all violations may lead to legal action, citations, and/or closure. \r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" system."
+  },
+  "violations": {
+   "0": [
+    "16 - food-contact surfaces; cleaned & sanitized",
+    "Comments: facility dish machine observed with sanitizer concentration outside of an approved range - 200 ppm Chlorine.  Facility has voluntarily taken unit out of service during time of inspection.  facility contacted repair technician during time of inspection.  adjustment completed by technician and concentration was observed within an approved range - 100pm chlorine.  facility placed unit back into service during time of inspection."
+   ],
+   "1": [
+    "16 - food-contact surfaces; cleaned & sanitized",
+    "Comments: mold like growth and discoloration observed along interior of ice machine. Facility instructed to clean and sanitize effected areas in accordance with manufacturers guidelines."
+   ],
+   "2": [
+    "43 - in-use utensils; properly stored",
+    "Comments: utensils stored in stagnant water in wet well below an approved hot holding temperature - 130F.  facility voluntarily adjusted unit to provide an approved temperature - 166F."
+   ],
+   "3": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: raw wood paneling on wall adjacent to hand sink across from three basin sink in back ware washing area.  facility instructed to remove or provide an approved surface which is smooth, non-porous, easily cleaned and durable - minimum of a semi-gloss finish."
+   ],
+   "4": [
+    "49 - non-food contact surfaces clean",
+    "Comments: ice accumulation observed along interior walls and condenser at walk in freezer.  facility instructed to defrost effected areas and conduct repairs if need."
+   ],
+   "5": [
+    "49 - non-food contact surfaces clean",
+    "Comments: grease accumulation and spillage observed along equipment at multiple prep stations and cooks line. Facility instructed to clean and sanitize effected areas."
+   ],
+   "6": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: cove base damaged at flooring around hand sink in back ware washing area across from three basin sink."
+   ],
+   "7": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: food spillage accumulation observed along walls behind equipment and shelving as well as flooring under shelving and behind equipment at multiple prep stations.  Facility instructed to clean and sanitize effected areas."
+   ]
+  }
+ }
+]

@@ -1,0 +1,199 @@
+[
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1080629&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1080629,
+  "facilityId": "MTI1NA==",
+  "columns": {
+   "0": "Inspection Date: 11-17-2026",
+   "1": "Comments: Facility must correct and maintain all noted violations.\r\n\r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system."
+  },
+  "violations": {
+   "0": [
+    "15 - food separated & protected",
+    "Comments: raw foods over ready to eat food and over animal foods in 1 dr refrig. Reorganized by highest cooking temperature on bottom."
+   ],
+   "1": [
+    "23 - proper date marking & disposition",
+    "Comments: Some items dated with more than seven day shelf life. All products misdated are with in date. \n\n All foods that are TCS, RTE, and held longer than 24hrs must be marked with a discard date not to exceed 7days or the manufacturers sell by date, which ever is shorter. Commercially processed foods must also include an open date. EHS left copy of date marking guidance document at the time of inspection."
+   ],
+   "2": [
+    "37 - food properly labeled; original container",
+    "Comments: white powdery substances lacking labels. "
+   ],
+   "3": [
+    "45 - single-use & single-service articles; properly stored & used",
+    "Comments: catering trays and paper towels in side hall accessible to consumer. moved to kitchen. "
+   ],
+   "4": [
+    "45 - single-use & single-service articles; properly stored & used",
+    "Comments: Facility washing and reusing plastic containers from other foods. Containers are not intended to be washed rinsed and sanitized. Provided lidded food grade containers intended for re-use. "
+   ],
+   "5": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: absorbent towel under cutting board. "
+   ],
+   "6": [
+    "48 - warewashing facilities; installed, maintained, & used; test strips",
+    "Comments: QAC test strips expired. switched to chlorine sanitizer. "
+   ],
+   "7": [
+    "48 - warewashing facilities; installed, maintained, & used; test strips",
+    "Comments: lacking sink stoppers at three basin sink. Facility provided during inspection. "
+   ],
+   "8": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: tools and personal items on shelf over prep surface in rear area. "
+   ]
+  }
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1068674&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1068674,
+  "facilityId": "MTI1NA==",
+  "columns": {
+   "0": "Inspection Date: 04-01-2026",
+   "1": "Comments: Reinspection of violations as noted during routine inspection on 3-17-26.\r\n\r\nAll violations have been corrected. \r\n\r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system.\r\n\r\nFacility has hot and cold water of adequate temperature and pressure. Hand sinks and restrooms are fully stock. Refrigeration operating at appropriate temperatures."
+  },
+  "violations": {}
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1068488&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1068488,
+  "facilityId": "MTI1NA==",
+  "columns": {
+   "0": "Inspection Date: 03-24-2026",
+   "1": "Comments: Follow-up inspection to clarify violations regarding air handler unit in kitchen:\r\n\r\nUnit as foam layer on front and side of unit. remove foam to provide a smooth, non-porous, or easily cleaned surface or other wise provide a smooth non-porous and easily cleaned surface.\r\n\r\nCondensate drain line from air handling unit not shielded when over ware storage. shield or wrap drain line from unit to wall. \r\n\r\nRe-inspection of all violations from 3-17-26 to occur on or after 3-31-26. see original inspection for all violations and notes.\r\n\r\n \r\nFacility has hot and cold water of adequate temperature and pressure. Hand sinks and restrooms are fully stock. Refrigeration operating at appropriate temperatures.\r\n\r\n\r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system."
+  },
+  "violations": {}
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=994174&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 994174,
+  "facilityId": "MTI1NA==",
+  "columns": {
+   "0": "Inspection Date: 03-17-2026",
+   "1": "Comments: Facility has been scheduled for a re-inspection which will take place on or after March 31, 2026.\r\nshould facility not be in compliance at the time of re-inspection facility will be required to attend an administrative conference and will receive an additional re-inspection.  Facility be required to remit a re-inspection fee of $355.00 if given an administrative conference.\r\n\r\nFailure to correct and maintain; any and all violations may lead to legal action, citations, and/or closure. \r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" system.\r\n\r\nNOTE:  EHS spoke with facility about including wall above self service area at dining room as part of the cleaning schedule for food prep areas.\r\n\r\nEHS discussed with facility updated guidelines for thawing product now requiring items to be fully removed from packaging where prior guidance stated only piercing of packaging was required."
+  },
+  "violations": {
+   "22": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: mop stored drying in bucket adjacent to mop sink. facility instructed that approved storage is hanging and inverted."
+   ],
+   "23": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: Water stained ceiling tiles observed in storage hallway/hallway leading to bathroom."
+   ],
+   "24": [
+    "56 - adequate ventilation and lighting; designated areas used",
+    "Comments: Hvac air handler unit observed installed in kitchen with non cleanable surfaces. Unit must be encased in smooth, non porous materials.\n"
+   ],
+   "10": [
+    "29 - compliance with variance/specialized process/haccp",
+    "Comments: facility sushi rice pH observed above an approved level - 4.3.   Facility remixed during time of inspection to an approved concentration 4.1.  Facility stated original prep took place within approximately 1 hour of inception of inspection.  EHS spoke with facility regarding use of sushi rice recipe that yields pH at 4.2 or below."
+   ],
+   "11": [
+    "29 - compliance with variance/specialized process/haccp",
+    "Comments: facility lacking pH log books - PIC stated sushi rice pH log books are not currently being composed.  Facility instructed that pH log books are required.  facility began log books during time of inspection."
+   ],
+   "12": [
+    "36 - thermometers provided & accurate",
+    "Comments: Facility lacking easily readable ambient thermometer at sushi display style case in back prep area.  Facility voluntarily provided during time of inspection."
+   ],
+   "13": [
+    "37 - food properly labeled; original container",
+    "Comments: common name labeling lacking for secondary working and storage containers.  Facility voluntarily provided approved labeling during time of inspection."
+   ],
+   "14": [
+    "39 - contamination prevented during food preparation, storage and display",
+    "Comments: personal use items mixed with retail items at two door reach in cooler at back prep area.  facility instructed to remove or relocate items away from retail service items."
+   ],
+   "15": [
+    "40 - personal cleanliness",
+    "Comments: food handler lacking hair restraint during active prep at stove.  Facility instructed of the need for hair restraints during active prep."
+   ],
+   "16": [
+    "41 - wiping cloths; properly used & stored",
+    "Comments: facility deploying wet wiping cloth as stabilizer under in service cutting board at back prep station.  Facility voluntarily removed during time of inspection."
+   ],
+   "17": [
+    "43 - in-use utensils; properly stored",
+    "Comments: utensils stored in stagnant water at prep station.  Facility voluntarily relocated for storage in an approved manner. "
+   ],
+   "18": [
+    "43 - in-use utensils; properly stored",
+    "Comments: facility storing tongs hanging from handles at oven on cooks line. Facility voluntarily relocated for storage in an approved manner."
+   ],
+   "19": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: facility lining table tops with absorbent towels adjacent to fryer station in back prep area.  Facility voluntarily removed items during time of inspection to provide an approved surface one which is smooth, non-porous, easily cleaned and durable - minimum of a semi-gloss paint."
+   ],
+   "0": [
+    "1 - person in charge present, demonstrates knowledge, and performs duties",
+    "Comments: facility not posting \"inspection reports are available upon request\" conspicuously for public view.  Facility relocated for public view with other required documents."
+   ],
+   "1": [
+    "5 - procedures for responding to vomiting and diarrheal events",
+    "Comments: facility lacking written procedure for clean up of fecal/vomit events.  Facility provided example procedure during time of inspection."
+   ],
+   "2": [
+    "6 - proper eating, tasting, drinking or tobacco use",
+    "Comments: employee beverage lacking lid and straw at back prep station - facility voluntarily removed during time of inspection.  Facility instructed of lid and straw requirements during time of inspection."
+   ],
+   "3": [
+    "10 - adequate handwashing facilities supplied & accessible",
+    "Comments: facility lacking single service paper towels or alternate and approved hand drying provisions at hand sink in back prep area.  Facility provided single use paper towels during time of inspection."
+   ],
+   "4": [
+    "10 - adequate handwashing facilities supplied & accessible",
+    "Comments: facility storing drink/measuring pitcher at hand sink in back prep area.  facility voluntarily removed during time of inspection."
+   ],
+   "5": [
+    "15 - food separated & protected",
+    "Comments: facility storing bulk food items in opened original containers at multiple storage areas.  Facility instructed to relocate items to secured and labeled secondary containers."
+   ],
+   "6": [
+    "15 - food separated & protected",
+    "Comments: raw food items stored above ready to eat food items at multiple food storage stations.  Facility voluntarily relocated items for storage in an approved manner."
+   ],
+   "7": [
+    "16 - food-contact surfaces; cleaned & sanitized",
+    "Comments: facility dish machine adjacent to three basin sink unable to display an approved sanitizer concentration: less than 50ppm Chlorine. Facility has voluntarily taken unit out of service during time of inspection and is not permitted to place back into service without written permission from MCOPH. Facility instructed to provide work/repair order stating new and approved concentration produced by unit. should work order not state new and approved concentration produced by unit, an on site follow up will be needed to validate unit is in good working order prior to placing back into service. failure to comply may result in future and immediate legal actions. EHS provided direct contact to facility during time of inspection."
+   ],
+   "8": [
+    "23 - proper date marking & disposition",
+    "Comments: prepared and opened tcs items lacking approved discard date markings. Facility instructed that prepared or opened TCS food items should include a discard date not to exceed seven days beyond the preparation date or date seal on packaging is broken for items not meant for use within 24hrs.  Facility instructed that opened manufactured/pre-packaged TCS food items should additionally include an opened on date with the discard date not to exceed seven days or the manufacturers use by date - which ever in shorter in duration. "
+   ],
+   "9": [
+    "25 - consumer advisory provided for raw/undercooked foods",
+    "Comments: facility lacking consumer advisory for in-person ordering at menu board as well as consumer advisory on take away menu does not signify which menu items are associated with the consumer advisory.  EHS discussed with facility the use of asterisk or other signifier to associate menu offerings covered under the consumer advisory. "
+   ],
+   "20": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: facility with raw wood (2x4) support at shelving above sushi display/prep case in back prep area.  during time of inspection facility was instructed to provide an approved surface one which is smooth, non-porous, easily cleaned and durable - minimum of a semi-gloss paint."
+   ],
+   "21": [
+    "48 - warewashing facilities; installed, maintained, & used; test strips",
+    "Comments: facility with expired sanitizer test strips for in use sanitizer.  facility instructed to provide compliant strips."
+   ]
+  }
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=959512&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 959512,
+  "facilityId": "MTI1NA==",
+  "columns": {
+   "0": "Inspection Date: 08-19-2025",
+   "1": "Comments: Inspection conducted upon a scheduled appointment. \r\n\r\nFacility was not open or operating at time of inspection. \r\n\r\nFacility requested to switch license type from a catering only permit to a sit down dining permit. \r\n\r\nEhs conducted a full routine inspection to ensure facility still meets MCOPH code requirements for sit down dining. \r\n\r\nAt time of inspection ehs approved facilities sit down dining and conducted a license type change and inspected under new sit down dining permit. \r\n\r\n\r\nFacility must correct and maintain all noted violations\r\nFailure to correct and maintain any and all violations may lead to legal action, citations, and/or closure."
+  },
+  "violations": {
+   "0": [
+    "1 - person in charge present, demonstrates knowledge, and performs duties",
+    "Comments: Facility lacking sign stating that The most recent health inspection report is available on request. Sign must be posted conspicuously for the public. EHS supplied one."
+   ],
+   "1": [
+    "56 - adequate ventilation and lighting; designated areas used",
+    "Comments: Hvac air handler unit observed installed in kitchen with non cleanable surfaces. Unit must be encased in smooth, non porous materials."
+   ]
+  }
+ }
+]

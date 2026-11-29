@@ -1,0 +1,32 @@
+[
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1080863&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1080863,
+  "facilityId": "NzQ=",
+  "columns": {
+   "0": "Inspection Date: 11-27-2026",
+   "1": "Comments: At time of arrival facility was closed for business and had seized all food preparation and food service. \r\n\r\nFacility lost power for less than 4 hours the day prior while closed. Facility had fully restored power. All cold holding units were holding at appropriate temperature. \r\nFacility had hot water under adequate pressure. \r\n\r\nFacility has met the below conditions facility is granted permission to open and operate contingent upon approval from all other agencies. \r\n\r\n1. Power is fully restored to facility. \r\n2. Hot water under adequate pressure and temperature is fully restored. \r\n3. All foods required to be discarded have been discarded and a discard list emailed to EHS. \r\n4. All cold holding unit placed back into service are operating at or below 41 degrees f. \r\n5. Food and non food contact surfaces that were not cleaned and sanitized prior to power outage are cleaned and sanitized. \r\n\r\nFailure to correct and maintain any and all violations may lead to legal action, citations, and/or closure. \r\n\r\n\r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call 610-278-5117 and follow the instructions for the \"on-call\" system."
+  },
+  "violations": {}
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1080859&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1080859,
+  "facilityId": "NzQ=",
+  "columns": {
+   "0": "Inspection Date: 11-26-2026",
+   "1": "Comments: No onsite inspection was conducted for this location.\r\n\r\nEHS notified by Whitemarsh Twp Fire Marshal John Geliebter regarding electrical fire occurring at this shopping center. FM Geliebter stated that power had been turned off for the affected businesses.\r\n\r\nEHS was unable to contact owner via phone. \r\n\r\nFacility is hereby closed and must remain closed until the following conditions are met:\r\n\r\n-All utility services must be restored.\r\n-All hot held foods must be discarded.\r\n-Any foods that require refrigeration and have exceed 41F for more than 4hrs must be discarded and denatured. Facility must provide MCOPH with a list of all discarded foods with amounts. If using dry ice or other means to maintain refrigeration and freezer temperatures the facility must maintain time / temperature logs every hour. Failure to maintain adequate temperature logs may result in all foods being discarded. Receipts need to be provided if using dry ice.\r\n-Facility must have hot running water of at least 85F at handwashing sinks and at least 110F at three basin sink(s)\r\n-Written permission must be granted by MCOPH. Permission to re-open, if granted, will be contingent upon approval from other agencies. \r\n\r\nFailure to comply may lead to legal action and/or closure. Facility instructed to contact MCOPH Norristown Office at 610-278-5117 to request re-opening inspection. If after hours call 610-278-5117 and follow the instructions for the \"on-call\" or emergency system. If facility contacts MCOPH to request re-opening inspection and the above conditions have NOT been met, facility will NOT be granted permission to re-open and will be required to remit a $355.00 re-inspection fee prior to scheduling subsequent inspection."
+  },
+  "violations": {}
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1080609&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1080609,
+  "facilityId": "NzQ=",
+  "columns": {
+   "0": "Inspection Date: 11-17-2026",
+   "1": "Comments: Follow up in regard to adequate hot water under pressure to all sinks in facility.\r\nObservations: Adequate hot water was observed at all sinks. All cold holding was at minimum 41F"
+  },
+  "violations": {}
+ }
+]
