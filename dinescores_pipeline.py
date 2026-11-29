@@ -21448,6 +21448,489 @@ def fetch_mississippi(since_date=None, limit=None):
     return results
 
 
+# ─── OKLAHOMA (OSDH statewide food service inspections) ──────────────────
+# The Oklahoma State Department of Health posts every licensed food
+# establishment in the state, Oklahoma City and Tulsa included, on
+# www.phin.state.ok.us/inspections (probed live 2026-11-29; the two cities'
+# own sites carry PDFs only). One ASP.NET page: a county search answers a
+# grid of 15 establishments a page (name, address, city, ZIP, county), and
+# each row's Details postback the establishment's whole history: every
+# inspection date with the state form items cited under it, or "No
+# violations reported". There is no date filter and no id, so every run
+# walks all 77 counties (~1,800 list pages) and opens every establishment
+# (~26,000 postbacks, each ~0.3 s; a re-posted list page answers any of its
+# rows). The answer must carry the row's own name or it is unread.
+# No score and no inspector text: a cited item ships as its form title and
+# takes the usual Food Code tier of the FDA form item it corresponds to
+# (OK_ITEMS; CO_ITEM_TIERS as Philadelphia and Mississippi), risk = 100 -
+# 5P - 2PF - C. Where the state form splits an FDA item, the half's own
+# provisions decide: "food contact surfaces clean" (4-601.11(A)) is
+# Priority Foundation and "sanitize at ppm/temp" Priority; "plumbing
+# maintained" is Core (as Philadelphia's plumbing item without notes) and
+# "cross-connection, air gaps, sewage disposal" Priority. The site's orange
+# highlight is a fixed property of nine titles (a valid licence among them,
+# cold holding not), so it is not a tier. Titles are shipped in plain
+# wording (the site's are abbreviated and misspelt), and the premises item
+# without its "removal of pests" clause: 19% of inspections cite it for
+# cleaning, and a pest word in a cleaning title must not read as a pest
+# finding. The pest item itself is registered in jev_reader's
+# CITED_PEST_ITEM_TITLES (pest chip, no F). A title not in OK_ITEMS ships
+# as printed on its keyword tier and is logged; older forms' titles are of
+# this kind.
+# The list has no establishment type. Schools, hospitals, jails and other
+# institutions are left out by name (TP_INSTITUTION_RE), as are cannabis
+# dispensaries (the state licenses them as food establishments), mobile
+# units, pushcarts and seasonal stands, churches, dollar stores and
+# pharmacies (OK_EXCLUDED_NAME_RE). The state posts about two weeks late,
+# so every run ships OK_REREAD_DAYS.
+OK_URL = 'https://www.phin.state.ok.us/inspections/'
+OK_GROUP = 'Oklahoma'
+OK_SOURCE = 'Oklahoma State Department of Health'
+OK_WORKERS = int(os.environ.get('OK_WORKERS', '4'))
+OK_DELAY = float(os.environ.get('OK_DELAY', '0.15'))
+OK_RETRIES = 4
+OK_TIMEOUT = 90
+OK_COUNTY_IDS = range(1, 78)
+OK_BIG_COUNTIES = {55: 4, 72: 3}         # Oklahoma and Tulsa counties: list pages shared between workers
+OK_TEST_COUNTIES = (13, 2)               # Cimarron, Alfalfa (56 establishments)
+OK_REREAD_DAYS = 45
+OK_HISTORY_DAYS = 400
+OK_TEST_WINDOW_DAYS = 120
+OK_METROS = {'OKLAHOMA': 'Oklahoma City', 'CLEVELAND': 'Oklahoma City', 'CANADIAN': 'Oklahoma City', 'TULSA': 'Tulsa'}
+OK_MAX_PAGES = 1500                      # runaway guard for one county's list
+OK_MIN_ESTABLISHMENTS = 15000            # a full statewide read below this raises
+OK_UNKNOWN_TITLE_MAX_SHARE = 0.2         # cited lines not in OK_ITEMS that make the run red
+OK_EXCLUDED_NAME_RE = re.compile(
+    r"dispensar|cannabis|cannatopia|marijuana|\bkush\b|ganja|\bdank|\bweed\b|\bthc\b|\bcbd\b|\bhemp\b|releaf|"
+    r"\bomma\b|(?<![#\d-])\b420\b|"
+    r"\bmobile\b|push ?cart|food truck|\btruck\b(?! stop)|\btrailer\b|\bcart\b|\bseasonal\b|"
+    r"\bchurch\b(?!['’]s)|child nutrition|senior nutrition|senior citizens?|early childhood|"
+    r"dollar general|family dollar|dollar tree|walgreens|\bcvs\b|pharmacy", re.I)
+# normalised site title -> (title shipped, tier)
+_OK_ITEM_ROWS = (
+    ('PIC Present, demonstration of knowledge, performs duties',
+     'Person in charge present, demonstrates knowledge, performs duties', 'priority_foundation'),
+    ('Ill workers-PIC & EMP responsibilities: Report symptoms & diagnosis; Restrict/Exclude (removal, retain or adjust)',
+     'Ill workers: reporting, restriction and exclusion', 'priority_foundation'),
+    ('Eating,drink,tobacco use; No discharge from eyes,nose',
+     'Eating, drinking and tobacco use; no discharge from eyes or nose', 'core'),
+    ('Hands clean, washed, maintained; Hand antiseptics', 'Hands clean and properly washed', 'priority'),
+    ('No Bare Hand Contact with Readt-to-Eat foods Or alternate methods; Glove limitations',
+     'No bare hand contact with ready-to-eat foods', 'priority'),
+    ('Adequate hand wash facilities: supplied, accessible; Toilets properly supplied',
+     'Adequate handwashing facilities supplied and accessible', 'priority_foundation'),
+    ('Hand wash sinks:designed, clean,used; Proper signage',
+     'Handwashing sinks: design, cleanliness, use and signage', 'core'),
+    ('Food, water, ice: obtained from approved sources', 'Food, water and ice from approved sources', 'priority'),
+    ('Food in good condition, safe, unadulturated, segregated',
+     'Food in good condition, safe and unadulterated', 'priority_foundation'),
+    ('Required records (shellstock tags, parasite destruction)',
+     'Required records available: shellstock tags, parasite destruction', 'priority_foundation'),
+    ('Food seperated/protected; Proper tasting procedures; Self-serve operations; Single service use when required',
+     'Food separated and protected', 'priority'),
+    ('Food contact surfaces of equipment & utensils clean',
+     'Food-contact surfaces of equipment and utensils clean', 'priority_foundation'),
+    ('Warewashing: Sanitize at ppm/temp', 'Warewashing: sanitizer strength or temperature', 'priority'),
+    ('Disposition of returns, previously served, Reconditioned, unsafe food',
+     'Proper disposition of returned, previously served, reconditioned and unsafe food', 'priority'),
+    ('Cooking time & temperatures; Plant food cooking', 'Proper cooking time and temperatures', 'priority'),
+    ('Non-continuous cooking process / partial cook', 'Non-continuous cooking process', 'priority_foundation'),
+    ('Reheating procedures for hot holding', 'Proper reheating procedures for hot holding', 'priority'),
+    ('Cooling time & temp; cooling methods', 'Proper cooling time and temperature', 'priority'),
+    ('Hot holding temps; received at proper temp', 'Proper hot holding temperatures', 'priority'),
+    ('Cold holding temps; received at proper temp', 'Proper cold holding temperatures', 'priority'),
+    ('Date marking and disposition', 'Proper date marking and disposition', 'priority_foundation'),
+    ('Time as public health control, procedure/records',
+     'Time as a public health control: procedures and records', 'priority_foundation'),
+    ('Consumer advisory, Child menu, Allergen label', 'Consumer advisory and allergen labeling', 'priority_foundation'),
+    ('Pasteurized food used; Prohibited food not offerred Pastuerized eggs used when required',
+     'Pasteurized foods used; prohibited foods not offered', 'priority'),
+    ('Food additives; approved, properly used', 'Food additives approved and properly used', 'priority'),
+    ('Toxic substances properly identified, stored, used',
+     'Toxic substances properly identified, stored and used', 'priority'),
+    ('Special processes (Variance, ROP, shellfish tanks, HACCP',
+     'Special processes: variance, reduced oxygen packaging, HACCP plan', 'priority_foundation'),
+    ('Adequate facilities/equip. to maintain food temps',
+     'Adequate equipment to maintain food temperatures', 'priority_foundation'),
+    ('Approved thaw methods; Active coll containers stored', 'Approved thawing methods', 'priority_foundation'),
+    ('Themometers provided, accurate, conspicuous', 'Thermometers provided and accurate', 'priority_foundation'),
+    ('Probe themometers provided & accurate', 'Probe thermometers provided and accurate', 'priority_foundation'),
+    ('Food properly labeled, original container, honestly presented',
+     'Food properly labeled; original container', 'core'),
+    ('Insects, rodents, & other pests controlled', 'Insects, rodents and other pests controlled', 'core'),
+    ('Prohibited animals; Prohibited food operation locations',
+     'Prohibited animals; prohibited food operation locations', 'core'),
+    ('Contamination prevented during food preparation, storage & display; Washing fruits/vegetables',
+     'Contamination prevented during food preparation, storage and display', 'core'),
+    ('Personnel: clean, jewelry, hair restraints, FH Permits',
+     'Personal cleanliness, jewelry, hair restraints, food handler permits', 'core'),
+    ('Wiping cloths: properly used & stored; Sponges prohibited', 'Wiping cloths properly used and stored', 'core'),
+    ('In-use utensils proper storage,cleaning frequency; Utensils equip & linens: properly stored, dried, '
+     'handled;Linens clean', 'Utensils, equipment and linens properly stored, dried and handled', 'core'),
+    ('Single-use, single-service articles: properly stored, used',
+     'Single-use and single-service articles properly stored and used', 'core'),
+    ('Food & non-food contact surfaces cleanable, design',
+     'Food and non-food contact surfaces cleanable, properly designed and constructed', 'core'),
+    ('Food equipment: improper use, operation (Materials, design)', 'Food equipment properly used and operated', 'core'),
+    ('Warewash,sanitize equipment:Design,supplies, operated; Test strips; Temp guages; Alarms',
+     'Warewashing facilities installed, maintained and used; test strips', 'priority_foundation'),
+    ('Manual/Mechanical warewashing facilities; maintained, operated; Pressure guages, data plates;Use '
+     'limitation,pre-cleaning', 'Warewashing equipment maintained and operated', 'core'),
+    ('Non-food contact surfaces clean; Cleaning frequency', 'Non-food contact surfaces clean', 'core'),
+    ('Water: adequate pressure, sufficient capacity',
+     'Hot and cold water available, adequate pressure', 'priority_foundation'),
+    ('Plumbing sys: maintained, backflow device instal', 'Plumbing system maintained', 'core'),
+    ('Plumbing sewage system: design, approved, installed Cross-connection prohibited air gaps, disposal',
+     'Plumbing and sewage system: cross-connections, air gaps, disposal', 'priority'),
+    ('Toliet facilities: accessible, properly constructed, cleaned Self closures',
+     'Toilet facilities properly constructed, supplied and cleaned', 'core'),
+    ('Garbage/refuse:properly disposed', 'Garbage and refuse properly disposed', 'core'),
+    ('Floors,walls ceilings (premises):clean, free of litter; Removal of pests',
+     'Floors, walls and ceilings clean; premises free of litter', 'core'),
+    ('Floors,walls,ceilings (physical facilities):design, maintained, good repair, Outer openings protect',
+     'Floors, walls and ceilings in good repair; outer openings protected', 'core'),
+    ('Outdoor areas:constructed, maintained clean', 'Outdoor areas maintained and clean', 'core'),
+    ('Ventilation: installed, maintained; Lighting: adequate, shielded',
+     'Adequate ventilation and lighting', 'core'),
+    ('Break/locker areas: used, provided, maintained; Living areas seperated; Laundry facilities',
+     'Employee break and locker areas, laundry facilities', 'core'),
+    ('Service Sinks;Maintenance & cleaning tools', 'Service sinks; maintenance and cleaning tools', 'core'),
+    ('Sinks used for intended purposes', 'Sinks used for their intended purposes', 'core'),
+    ('Valid license to operate; non-transferable', 'Valid license to operate', 'core'),
+    ('Other', 'Other violation', 'core'),
+)
+
+
+def _ok_key(title):
+    return re.sub(r'[^a-z0-9]+', ' ', (title or '').lower()).strip()
+
+
+OK_ITEMS = {_ok_key(raw): (shown, tier) for raw, shown, tier in _OK_ITEM_ROWS}
+OK_CLEAN_KEY = _ok_key('No violations reported')
+OK_ROW_RE = re.compile(
+    r'<tr class="dgText"[^>]*>\s*<td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>\s*'
+    r'<a id="dgRestaurants_lbDetails_\d+" href="javascript:__doPostBack\(&#39;(dgRestaurants\$ctl\d+\$lbDetails)&#39;',
+    re.S)
+OK_PAGER_RE = re.compile(r'<tr class="dgPager"[^>]*>\s*<td[^>]*>(.*?)</td>', re.S)
+OK_PAGER_LINK_RE = re.compile(r'__doPostBack\(&#39;([^&]+)&#39;,&#39;&#39;\)">([^<]+)</a>')
+OK_DETAIL_ROW_RE = re.compile(r'<tr class="dgText"[^>]*>\s*(.*?)</tr>', re.S)
+OK_DATE_RE = re.compile(r'Inspection Date:\s*(\d{1,2}/\d{1,2}/\d{4})')
+
+
+def _ok_text(h):
+    return re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', h or '')).replace('\xa0', ' ')).strip()
+
+
+def _ok_list_rows(page):
+    """[(name, street, city, zip, county, details target), ...] of a grid page."""
+    return [tuple(_ok_text(m.group(k)) for k in range(1, 6)) + (m.group(6),) for m in OK_ROW_RE.finditer(page or '')]
+
+
+def _ok_pager(page):
+    """(current page number or None, [(postback target, label), ...])."""
+    m = OK_PAGER_RE.search(page or '')
+    if not m:
+        return None, []
+    cur = re.search(r'<span>(\d+)</span>', m.group(1))
+    return (int(cur.group(1)) if cur else None), OK_PAGER_LINK_RE.findall(m.group(1))
+
+
+def _ok_next_target(page, p):
+    """The postback target that opens list page p + 1, or None on the last
+    page: the link labelled p + 1, else the trailing '...' of a full block."""
+    _cur, links = _ok_pager(page)
+    for target, label in links:
+        if label.strip() == str(p + 1):
+            return target
+    if links and links[-1][1].strip() == '...':
+        nums = [int(l) for _, l in links if l.strip().isdigit()]
+        if not nums or max(nums) <= p:
+            return links[-1][0]
+    return None
+
+
+def _ok_detail(page):
+    """(name, [(iso date, [(title, note), ...]), ...]) from a Details answer,
+    or None when it is not one. A date with no rows under it, or a row
+    before any date, makes the page unreadable."""
+    i = (page or '').find('id="dgViolations"')
+    name = re.search(r'id="lblRestName">(.*?)</span>', page or '', re.S)
+    if i < 0 or not name:
+        return None
+    end = page.find('</table>', i)
+    inspections = []
+    for m in OK_DETAIL_ROW_RE.finditer(page[i:end if end > 0 else len(page)]):
+        tds = re.findall(r'<td([^>]*)>(.*?)</td>', m.group(1), re.S)
+        if not tds:
+            continue
+        if 'vDates' in tds[0][0]:
+            d = OK_DATE_RE.search(_ok_text(tds[0][1]))
+            if not d:
+                return None
+            try:
+                iso = datetime.strptime(d.group(1), '%m/%d/%Y').strftime('%Y-%m-%d')
+            except ValueError:
+                return None
+            inspections.append((iso, []))
+        else:
+            if not inspections:
+                return None
+            title = _ok_text(tds[0][1])
+            if title:
+                inspections[-1][1].append((title, _ok_text(tds[1][1]) if len(tds) > 1 else ''))
+    if any(not items for _, items in inspections):
+        return None
+    return _ok_text(name.group(1)), inspections
+
+
+def _ok_name(raw):
+    """'OLIVE GARDEN ITALIAN RESTAURANT, THE #1307' -> 'The Olive Garden
+    Italian Restaurant #1307' (the list files a leading article last)."""
+    s = ' '.join((raw or '').split())
+    m = re.match(r'^(.*?),\s*(THE|A|AN)\b\s*(.*)$', s, re.I)
+    if m and m.group(1):
+        s = f'{m.group(2)} {m.group(1)} {m.group(3)}'.strip()
+    return _dfw_hole_title(s)
+
+
+def _ok_violations(items):
+    """([category, tier, text] per cited line, unknown titles) for one
+    inspection's rows; [] for 'No violations reported'."""
+    out, unknown, seen = [], [], set()
+    for title, note in items:
+        key = _ok_key(title)
+        if key == OK_CLEAN_KEY:
+            continue
+        shown, tier = OK_ITEMS.get(key, (None, None))
+        if shown is None:
+            unknown.append(title)
+            shown = title
+            tier = classify_violation(title)[1]
+        body = f'{shown}: {note}'[:500] if note else shown
+        if body in seen:
+            continue
+        seen.add(body)
+        out.append([classify_violation(body)[0], tier, body])
+    return out, unknown
+
+
+def _ok_records(row, detail, since):
+    """The records of one establishment's inspections on or after `since`."""
+    name, street, city, zip5, _county = row[:5]
+    out = []
+    by_date = defaultdict(int)
+    for date, items in detail[1]:
+        if date < since:
+            continue
+        violations, unknown = _ok_violations(items)
+        pv = sum(1 for v in violations if v[1] == 'priority')
+        pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+        cv = len(violations) - pv - pfv
+        by_date[date] += 1
+        rec = {
+            'name': _ok_name(name),
+            'address': _nc_title(street),
+            'city': _nc_title(city),
+            'state': 'OK',
+            'zip': zip5[:5] if re.match(r'\d{5}', zip5 or '') else '',
+            'latitude': None,
+            'longitude': None,
+            'inspection_date': date,
+            'original_score': None,
+            'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv),
+            'priority_violations': pv,
+            'priority_foundation_violations': pfv,
+            'core_violations': cv,
+            'total_violations': len(violations),
+            'violations': violations,
+            'inspection_type': '',
+            'results': '',
+            'source': OK_SOURCE,
+            'source_url': OK_URL,
+            'source_id': 'ok_' + hashlib.md5(f'{name}|{street}|{city}|{date}|{by_date[date]}'.encode()).hexdigest()[:16],
+            'metro': OK_METROS.get((_county or '').upper(), ''),
+        }
+        if unknown:
+            rec['_ok_unknown_titles'] = unknown
+        out.append(rec)
+    return out
+
+
+class _OKSession:
+    """One portal session walking one county's grid."""
+    def __init__(self, county):
+        self.county = str(county)
+        self.s = requests.Session()
+        self.s.headers.update({'User-Agent': CHROME_UA})
+
+    def _post(self, page, extra):
+        form = _pa_hidden(page)
+        form.update({'cmbCounties': self.county, 'txtSearch': ''})
+        form.update(extra)
+        last = ''
+        for attempt in range(1, OK_RETRIES + 1):
+            try:
+                time.sleep(OK_DELAY)
+                r = self.s.post(OK_URL, data=form, timeout=OK_TIMEOUT)
+                if r.status_code == 200:
+                    return r.text
+                last = f'HTTP {r.status_code}'
+            except requests.RequestException as e:
+                last = str(e)[:100]
+            if _past_deadline():
+                break
+            time.sleep(4 * attempt)
+        raise requests.RequestException(last)
+
+    def first_page(self):
+        r = self.s.get(OK_URL, timeout=OK_TIMEOUT)
+        if r.status_code != 200 or 'cmbCounties' not in r.text:
+            raise requests.RequestException(f'HTTP {r.status_code} on the search page')
+        return self._post(r.text, {'cmdSearch': 'Find'})
+
+    def open(self, page, target):
+        return self._post(page, {'__EVENTTARGET': target, '__EVENTARGUMENT': ''})
+
+
+def _ok_county(county, part, parts, since, state):
+    """Walk one county's grid; read the establishments of the list pages
+    that fall to this part. Results and failures go to `state` (under its
+    lock)."""
+    lock = state['lock']
+    label = f'county {county}' + (f' part {part + 1}/{parts}' if parts > 1 else '')
+
+    def fail(why, counted=True):
+        with lock:
+            state['incomplete'].append((county, why, counted))
+        log.warning(f"  Oklahoma: {label}: {why}")
+
+    try:
+        sess = _OKSession(county)
+        page = sess.first_page()
+    except requests.RequestException as e:
+        return fail(f'search unreadable ({e})', counted=not _past_deadline())
+    p = 1
+    while True:
+        rows = _ok_list_rows(page)
+        cur, links = _ok_pager(page)
+        if (cur is not None and cur != p) or (not rows and (p > 1 or 'dgRestaurants' in page)):
+            return fail(f'list page {p} did not open (the grid shows page {cur}, {len(rows)} rows)')
+        if not rows:
+            break                                   # a county with no establishments listed
+        if (p - 1) % parts == part:
+            if _past_deadline():
+                return fail(f'list page {p} onward not read before the deadline', counted=False)
+            for row in rows:
+                with lock:
+                    state['listed'] += 1
+                if _tp_institutional(row[0]) or OK_EXCLUDED_NAME_RE.search(row[0]):
+                    with lock:
+                        state['skipped'] += 1
+                    continue
+                detail, why = None, ''
+                for attempt in (1, 2):
+                    try:
+                        detail = _ok_detail(sess.open(page, row[5]))
+                        why = 'the answer is not a history page'
+                    except requests.RequestException as e:
+                        why = str(e)[:80]
+                    if detail and ' '.join(detail[0].split()).upper() != ' '.join(row[0].split()).upper():
+                        detail, why = None, 'the answer is another establishment'
+                    if detail or _past_deadline():
+                        break
+                    time.sleep(3)
+                if not detail:
+                    with lock:
+                        state['unread'].append((f'{county}|{row[0]}|{row[1]}', why, not _past_deadline()))
+                    continue
+                recs = _ok_records(row, detail, since)
+                with lock:
+                    state['read'] += 1
+                    state['results'].extend(recs)
+        target = _ok_next_target(page, p)
+        if not target:
+            break
+        if p >= OK_MAX_PAGES:
+            return fail(f'more than {OK_MAX_PAGES} list pages')
+        try:
+            page = sess.open(page, target)
+        except requests.RequestException as e:
+            return fail(f'list page {p + 1} unreadable ({e})', counted=not _past_deadline())
+        p += 1
+    with lock:
+        state['pages'] += p if part == 0 else 0
+        state['done'] += 1
+        if state['done'] % 10 == 0:
+            log.info(f"  Oklahoma: {state['done']} county walks done, {state['read']} establishments read, "
+                     f"{len(state['results'])} inspections")
+
+
+def fetch_oklahoma(since_date=None, limit=None):
+    """
+    Fetch Oklahoma food service inspections from the state portal (see the
+    section notes). Window: since_date, never later than OK_REREAD_DAYS ago;
+    test mode two small counties over OK_TEST_WINDOW_DAYS; no since and no
+    limit OK_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=OK_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=OK_TEST_WINDOW_DAYS if limit else OK_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    env = os.environ.get('OK_COUNTIES', '')
+    if env:
+        counties = [int(x) for x in env.split(',') if x.strip().isdigit()]
+    else:
+        counties = list(OK_TEST_COUNTIES) if limit else list(OK_COUNTY_IDS)
+    statewide = sorted(counties) == list(OK_COUNTY_IDS)
+    log.info(f"Fetching Oklahoma data (since={since}, limit={limit}, counties={len(counties)}, workers={OK_WORKERS})")
+    state = {'lock': threading.Lock(), 'results': [], 'unread': [], 'incomplete': [],
+             'listed': 0, 'read': 0, 'skipped': 0, 'pages': 0, 'done': 0}
+    tasks = []
+    for c in sorted(counties, key=lambda c: (-OK_BIG_COUNTIES.get(c, 1), c)):   # the long walks first
+        parts = OK_BIG_COUNTIES.get(c, 1)
+        tasks.extend((c, part, parts) for part in range(parts))
+    with ThreadPoolExecutor(max_workers=OK_WORKERS) as pool:
+        for f in [pool.submit(_ok_county, c, part, parts, since, state) for c, part, parts in tasks]:
+            f.result()
+    results = state['results']
+    unknown = collections_Counter()
+    cited = 0
+    for rec in results:
+        cited += len(rec['violations'])
+        for t in rec.pop('_ok_unknown_titles', []):
+            unknown[t] += 1
+    log.info(f"  Oklahoma: {state['listed']} establishments listed on {state['pages']} pages, {state['read']} read, "
+             f"{state['skipped']} left out by name")
+    if unknown:
+        log.warning(f"  Oklahoma: {sum(unknown.values())} cited lines with a title not in OK_ITEMS "
+                    f"(keyword tier): {dict(unknown.most_common(8))}")
+    for key, _why, counted in state['unread']:
+        _hold_window_start(OK_SOURCE, since, counted=counted, key=key)
+    if state['unread']:
+        why = collections_Counter(w for _, w, _ in state['unread'])
+        log.warning(f"  Oklahoma: {len(state['unread'])} establishments unread, held: {dict(why.most_common(5))}")
+    for county, why, counted in state['incomplete']:
+        _hold_window_start(OK_SOURCE, since, counted=counted, key=f'county {county}')
+    if state['incomplete']:
+        cut = all(not counted for _, _, counted in state['incomplete'])
+        _set_group_status(OK_GROUP, 'skipped' if cut else 'error',
+                          f"{len(state['incomplete'])} county walk(s) not finished: "
+                          + '; '.join(f'{c}: {w}' for c, w, _ in state['incomplete'][:3]))
+    elif state['unread'] and len(state['unread']) * 20 > max(1, state['read']):
+        _set_group_status(OK_GROUP, 'error', f"{len(state['unread'])} establishments unread")
+    if statewide and not state['incomplete'] and state['listed'] < OK_MIN_ESTABLISHMENTS:
+        raise RuntimeError(f"Oklahoma: only {state['listed']} establishments listed statewide; the site changed")
+    if cited >= 50 and sum(unknown.values()) > cited * OK_UNKNOWN_TITLE_MAX_SHARE:
+        raise RuntimeError(f"Oklahoma: {sum(unknown.values())} of {cited} cited lines carry a title the form table "
+                           f"does not know; the form changed")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Oklahoma: {len(results)} inspections from {state['read']} establishments")
+    return results
+
+
 # ─── MONTGOMERY COUNTY, PA (Tyler publicportals, the Georgia/Louisiana API) ──
 # The Montgomery County Office of Public Health (Norristown, Lower Merion,
 # Abington, King of Prussia ...) publishes on Tyler's publicportals product
@@ -22986,7 +23469,8 @@ def main():
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
-            (('mississippi',), MS_GROUP, fetch_mississippi)):
+            (('mississippi',), MS_GROUP, fetch_mississippi),
+            (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 
