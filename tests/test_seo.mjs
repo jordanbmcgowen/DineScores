@@ -156,7 +156,13 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   const tiny = fs.readFileSync(path.join(out, 'inspections/tx/tiny/index.html'), 'utf8');
   assert.ok(tiny.includes('noindex, follow'), 'thin city pages are not indexed');
   assert.ok(tiny.includes('Lone &lt;Diner&gt;'));
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'inspections/tx/cities.json'), 'utf8')), { dallas: 'Dallas', tiny: 'Tiny' });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'inspections/tx/cities.json'), 'utf8')), { dallas: 'Dallas' },
+    'restaurant pages never link a noindex city page');
+  const state = fs.readFileSync(path.join(out, 'inspections/tx/index.html'), 'utf8');
+  assert.ok(state.includes('/inspections/tx/dallas/'));
+  assert.ok(!state.includes('/inspections/tx/tiny/'), 'the state page never links a noindex city page');
+  assert.ok(state.includes('Smaller towns') && state.includes('/restaurant/lone-diner-e000000000000000'),
+    "a small town's restaurants are listed on the state page instead");
   const pages = fs.readFileSync(path.join(out, 'sitemap-pages.xml'), 'utf8');
   assert.ok(pages.includes('https://dinescores.com/inspections/tx/dallas/'));
   assert.ok(!pages.includes('/tiny/'));
