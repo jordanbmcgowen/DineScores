@@ -21077,6 +21077,377 @@ def fetch_marin(since_date=None, limit=None):
     return results
 
 
+# ─── MISSISSIPPI (MSDH statewide food facility inspections) ──────────────
+# The Mississippi State Department of Health posts every food facility
+# inspection in the state on apps.msdh.ms.gov/food (probed live 2026-11-29).
+# FacilityListingDates.aspx lists a date window statewide in one GET (page
+# size in the URL; a month is ~1,800 rows): facility id (PimsID), name,
+# city, street, date, the state's letter and the facility type. A facility's
+# page (FacilityRecord.aspx) carries the ZIP and its inspection numbers, and
+# each inspection's page the state form: 36 items (the FDA risk factors and
+# seven good retail practices), each In Compliance / Not In Compliance / Not
+# Observed / Not Applicable, with a Corrected On Site and a Repeat box.
+# The state's letter: A no item cited; B items cited and corrected during
+# the inspection; C an item left uncorrected (re-inspection). A cited item
+# is one marked Not In Compliance, Corrected On Site or Repeat (a corrected
+# item reads In Compliance with the box ticked). No inspector text is
+# published, so each cited item ships as its form title with its usual Food
+# Code tier (MS_ITEMS: the FDA form item's tier, as Philadelphia) and risk =
+# 100 - 5P - 2PF - C; the state's letter then caps it as Flathead's does
+# (B 89, C 79: a C is the state's own "not corrected, re-inspect"). A page
+# whose items contradict its letter (an A with a cited item, a B or C with
+# none) or that shows fewer than MS_MIN_ITEMS items is unread: dropped and
+# held. Listing rows with no letter or an 'X' are visits the state does not
+# grade (they never appear in a facility's history) and are skipped.
+# Restaurants, fast food, bakeries, bars, snowball stands and seafood
+# markets ship; schools, day care, hospitals, jails, mobile units, events,
+# caterers, processors and warehouses do not (MS_SHIP_TYPES). The pest item
+# is also the form's "no unauthorized persons" item, so it ships under both
+# halves of its title and is never registered as a cited pest item.
+MS_BASE = 'https://apps.msdh.ms.gov/food/'
+MS_GROUP = 'Mississippi'
+MS_SOURCE = 'Mississippi State Department of Health'
+MS_WORKERS = int(os.environ.get('MS_WORKERS', '3'))
+MS_DELAY = float(os.environ.get('MS_DELAY', '0.3'))
+MS_RETRIES = 3
+MS_TIMEOUT = 120
+MS_CHUNK_DAYS = 31               # days per listing request
+MS_REREAD_DAYS = 14              # late entry: every run re-lists this far back
+MS_HISTORY_DAYS = 400
+MS_TEST_WINDOW_DAYS = 3
+MS_MIN_ITEMS = 30                # the form has 36; fewer means the page changed
+MS_UNREAD_ERROR_MIN = 25         # unread inspections in one run that make it red
+MS_SHIP_TYPES = frozenset({
+    'Full Service Restaurant', 'Fast Food or Delicatessen', 'Bakery / Donuts / Coffeeshop',
+    'Full Service Bar', 'Bar with Prepackaged Food', 'Flavored Ice / Snoball', 'Seafood Market',
+})
+MS_GRADE_CAP = {'A': None, 'B': 89, 'C': VERDICT_CONDITIONAL_RISK_CAP}
+# checkbox id of the form row -> (title shipped, tier). Tiers are the FDA
+# form item's usual tier (CO_ITEM_TIERS / FDA_FORM_EXTRA_TIERS; items 17 and
+# 27 from the Food Code provisions they cover); plumbing is core without the
+# inspector's words (as Philadelphia), the permit posting is core.
+MS_ITEMS = {
+    'PersonInChargePresentDemonstratesKnowledgeAndPerformsDuty':
+        ('Person in charge present, demonstrates knowledge and performs duties', 'priority_foundation'),
+    'CertifiedManager': ('Certified food protection manager', 'core'),
+    'ManagementAwarenessPolicyPresent': ('Employee health: management awareness, policy present', 'priority_foundation'),
+    'ProperUseOfReportRestrictionExclusion': ('Proper use of reporting, restriction and exclusion of ill employees', 'priority'),
+    'ProperEatingTastingDrinkingOrTobaccoUse': ('Proper eating, tasting, drinking or tobacco use', 'core'),
+    'NoDischargeFromEyesNoseAndMouth': ('No discharge from eyes, nose and mouth', 'core'),
+    'HandsCleanAndProperlyWashed': ('Hands clean and properly washed', 'priority'),
+    'NoBareHandContactWithReadyToEatFoods': ('No bare hand contact with ready-to-eat foods', 'priority'),
+    'AdequateHandWashingFacilitiesSuppliedAccessible':
+        ('Adequate handwashing facilities supplied and accessible', 'priority_foundation'),
+    'FoodObtainedApprovedFromApprovedSource': ('Food obtained from approved source', 'priority'),
+    'FoodReceivedAtProperTemperature': ('Food received at proper temperature', 'priority'),
+    'FoodInGoodConditionSafeAndUnadulterated': ('Food in good condition, safe and unadulterated', 'priority_foundation'),
+    'RequiredRecordsAvailableShellstockTagsParasiteDestruction':
+        ('Required records available: shellstock tags, parasite destruction', 'priority_foundation'),
+    'FoodSeparatedAndProtected': ('Food separated and protected', 'priority'),
+    'FoodContactSurfaceCleanedSanitized': ('Food-contact surfaces cleaned and sanitized', 'priority'),
+    'ProperDispositionOfReturnedPreServedReconditionedUnsafeFood':
+        ('Proper disposition of returned, previously served, reconditioned and unsafe food', 'priority'),
+    'ProperCookingTimeAndTemperatures': ('Proper cooking time and temperatures', 'priority'),
+    'ProperReheatingProcedureForHotHolding': ('Proper reheating procedures for hot holding', 'priority'),
+    'ProperCoolingTimeAndTemperatures': ('Proper cooling time and temperature', 'priority'),
+    'ProperHotHoldingTemperatures': ('Proper hot holding temperatures', 'priority'),
+    'ProperColdHoldingTemperatures': ('Proper cold holding temperatures', 'priority'),
+    'ProperDateMarkingAndDisposition': ('Proper date marking and disposition', 'priority_foundation'),
+    'TimeAsPublicHealthControlProceduresRecords':
+        ('Time as a public health control: procedures and records', 'priority_foundation'),
+    'ConsumerAdvisoryProvidedForRawOrUndercookedFoods':
+        ('Consumer advisory provided for raw or undercooked foods', 'priority_foundation'),
+    'PasteurizedFoodsUsedProhibitedFoodsNotOffered': ('Pasteurized foods used; prohibited foods not offered', 'priority'),
+    'FoodAdditivesApprovedAndProperlyUsed': ('Food additives approved and properly used', 'priority'),
+    'ToxicSubstanceProperlyIdentifiedStoredUsed': ('Toxic substances properly identified, stored and used', 'priority'),
+    'ComplianceWithVarianceSpecializedProcessAndHaccpPlan':
+        ('Compliance with variance, specialized process and HACCP plan', 'priority_foundation'),
+    'RiskControlPlanAsRequired': ('Risk control plan as required', 'priority_foundation'),
+    'WaterAndIceApprovedFromApprovedSource': ('Water and ice from approved source', 'priority'),
+    'InsectsRodentsAndAnimalsNotPresentNoUnauthorizedPersons':
+        ('Insects, rodents and animals not present; no unauthorized persons', 'core'),
+    'HotAndColdWaterAvaliableAdequatePressure': ('Hot and cold water available, adequate pressure', 'priority_foundation'),
+    'PlumbingInstalledProperBackflowDevices': ('Plumbing installed; proper backflow devices', 'core'),
+    'SewageWasteWaterProperlyDisposed': ('Sewage and waste water properly disposed', 'priority'),
+    'ToiletFacilitesProperlyConstructedSuppliedCleaned':
+        ('Toilet facilities properly constructed, supplied and cleaned', 'core'),
+    'PermitLastInspectionPosted': ('Permit and last inspection posted', 'core'),
+}
+MS_LISTING_ROW_RE = re.compile(
+    r'FacilityRecord\.aspx\?PimsID=(\d+)"[^>]*>Details</a>(?:&nbsp;)?</td>'
+    + r'\s*<td[^>]*>(.*?)</td>' * 7, re.S)
+MS_HISTORY_ROW_RE = re.compile(
+    r'<td class="KnockoutDataTD">(\d+)(?:&nbsp;)?</td>\s*<td class="KnockoutDataTD">(.*?)</td>\s*'
+    r'<td class="KnockoutDataTD">(.*?)</td>\s*<td class="KnockoutDataTD">(\d\d/\d\d/\d{4})(?:&nbsp;)?</td>\s*'
+    r'<td class="KnockoutDataTD">.*?</td>\s*<td class="KnockoutDataTD"><a href="(FacilityRecordDetailsNewInspection\.aspx[^"]+)"',
+    re.S)
+MS_ITEM_BOX_RE = re.compile(r'<input id="Inspections1(\w+?)_(COS|R)" type="checkbox"([^>]*)>')
+
+
+def _ms_text(h):
+    return re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', h or '')).replace('\xa0', ' ')).strip()
+
+
+def _ms_iso(mdy):
+    try:
+        return datetime.strptime((mdy or '').strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _ms_listing_rows(page):
+    """The rows of a FacilityListingDates page, or None when its table is
+    missing (an error page, a changed layout)."""
+    if 'FacListing_FinishedDateSort' not in (page or ''):
+        return None
+    out = []
+    for m in MS_LISTING_ROW_RE.finditer(page):
+        name, _district, city, street, date, result, ftype = (_ms_text(m.group(k)) for k in range(2, 9))
+        out.append({'pims': m.group(1), 'name': name, 'city': city, 'street': street,
+                    'date': _ms_iso(date), 'result': result.upper(), 'type': ftype})
+    return out
+
+
+def _ms_facility(page):
+    """{'name', 'street', 'city', 'zip', 'inspections': [(number, type,
+    letter, iso date, href)]} from a FacilityRecord page, or None."""
+    t = _ms_text(page)
+    m = re.search(r'Name:\s*(.*?)\s*Status:.*?Street:\s*(.*?)\s*City:\s*(.*?)\s*State:\s*(?:[A-Z]{2})?\s*Zip:\s*(\d{5})?', t)
+    if not m:
+        return None
+    hist = [(n, _ms_text(ty), _ms_text(res).upper(), _ms_iso(d), html_lib.unescape(href))
+            for n, ty, res, d, href in MS_HISTORY_ROW_RE.findall(page)]
+    return {'name': m.group(1), 'street': m.group(2), 'city': m.group(3), 'zip': m.group(4) or '',
+            'inspections': hist}
+
+
+def _ms_inspection(page):
+    """{'number', 'grade', 'date', 'items': [(key, status, cos, repeat)]}
+    from an inspection page, or None when it does not read as one."""
+    items = []
+    for tr in re.split(r'<tr[^>]*>', page or ''):
+        boxes = MS_ITEM_BOX_RE.findall(tr)
+        if len(boxes) != 2 or boxes[0][0] != boxes[1][0]:
+            continue
+        tds = re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S)
+        if len(tds) < 4:
+            return None
+        flags = {kind: 'checked' in attrs for _, kind, attrs in boxes}
+        items.append((boxes[0][0], _ms_text(tds[1]), flags.get('COS', False), flags.get('R', False)))
+    head = {_ms_text(k): _ms_text(v) for k, v in re.findall(
+        r'<td class="KnockoutFieldCaptionTD"[^>]*>(.*?)</td>\s*<td class="KnockoutDataTD"[^>]*>(.*?)</td>', page or '', re.S)}
+    number, grade, date = head.get('Inspection Number', ''), head.get('Score', '').upper(), _ms_iso(head.get('Inspection Date', ''))
+    if not number.isdigit() or not date or len(items) < MS_MIN_ITEMS:
+        return None
+    return {'number': number, 'grade': grade, 'date': date, 'items': items}
+
+
+def _ms_build(row, fac, hist_row, insp):
+    """The record for one inspection, or (None, why)."""
+    number, itype, _letter, date, _href = hist_row
+    grade = insp['grade']
+    if grade not in MS_GRADE_CAP:
+        return None, f'letter {grade or "(none)"}'
+    if insp['number'] != number or insp['date'] != date:
+        return None, 'the page is another inspection'
+    violations, unknown = [], []
+    for key, status, cos, repeat in insp['items']:
+        out = status.lower().startswith('not in')
+        if not (out or cos or repeat):
+            continue
+        title, tier = MS_ITEMS.get(key, (None, None))
+        if title is None:
+            unknown.append(key)
+            title = re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', key).capitalize()
+            tier = classify_violation(title)[1]
+        notes = [n for n, on in (('repeat violation', repeat), ('corrected during the inspection', cos and not out),
+                                 ('not corrected', out)) if on]
+        body = f"{title} ({', '.join(notes)})"
+        violations.append([classify_violation(title)[0], tier, body])
+    if (grade == 'A') != (not violations):
+        return None, 'the cited items contradict the letter'
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    cap = MS_GRADE_CAP[grade]
+    if cap is not None:
+        risk = min(risk, cap)
+    name = html_lib.unescape(fac['name'] or row['name'])
+    street = fac['street'] or row['street']
+    city = fac['city'] or row['city']
+    if not name or not street or not city:
+        return None, 'no name or address'
+    rec = {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(street),
+        'city': _nc_title(city),
+        'state': 'MS',
+        'zip': fac['zip'],
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': itype,
+        'results': f'Grade {grade}',
+        'source': MS_SOURCE,
+        'source_url': f"{MS_BASE}FacilityRecord.aspx?PimsID={row['pims']}",
+        'source_id': f'ms_{number}',
+        'metro': '',
+    }
+    if unknown:
+        rec['_ms_unknown_items'] = unknown
+    return rec, None
+
+
+def _ms_get(session, path):
+    """GET one page of the site (latin-1), with the retry ladder."""
+    last = ''
+    for attempt in range(1, MS_RETRIES + 1):
+        try:
+            time.sleep(MS_DELAY)
+            r = session.get(MS_BASE + path, timeout=MS_TIMEOUT)
+            if r.status_code == 200:
+                r.encoding = r.encoding or 'latin-1'
+                return r.text
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if _past_deadline():
+            break
+        time.sleep(5 * attempt)
+    raise requests.RequestException(last)
+
+
+def _ms_listing_path(start, end):
+    f = lambda d: quote(d.strftime('%m/%d/%Y'), safe='')
+    return (f'FacilityListingDates.aspx?Start_Date={f(start)}&End_date={f(end)}'
+            f'&s_ShowToPublic=Y&FacListingPageSize=10000')
+
+
+def fetch_mississippi(since_date=None, limit=None):
+    """
+    Fetch Mississippi food facility inspections from the MSDH site (see the
+    section notes). Window: since_date, never later than MS_REREAD_DAYS ago;
+    test mode the last MS_TEST_WINDOW_DAYS; no since and no limit
+    MS_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=MS_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=MS_TEST_WINDOW_DAYS if limit else MS_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    until = os.environ.get('MS_UNTIL_DATE', '')[:10] or now.strftime('%Y-%m-%d')   # backfill chunks only
+    log.info(f"Fetching Mississippi data (since={since}, until={until}, limit={limit}, workers={MS_WORKERS})")
+    session = requests.Session()
+    session.headers.update({'User-Agent': CHROME_UA})
+    listed, skipped, total_rows = {}, defaultdict(int), 0
+    day = datetime.strptime(since, '%Y-%m-%d')
+    last_day = datetime.strptime(until, '%Y-%m-%d')
+    while day <= last_day:
+        end = min(day + timedelta(days=MS_CHUNK_DAYS - 1), last_day)
+        rows = _ms_listing_rows(_ms_get(session, _ms_listing_path(day, end)))
+        if rows is None:
+            raise RuntimeError(f'Mississippi: the listing for {day:%Y-%m-%d} shows no table; the site changed')
+        if len(rows) >= 10000:
+            raise RuntimeError(f'Mississippi: the listing for {day:%Y-%m-%d} is at the page cap')
+        total_rows += len(rows)
+        for r in rows:
+            if not r['date'] or not (since <= r['date'] <= until):
+                continue
+            if r['type'] not in MS_SHIP_TYPES:
+                skipped['facility type'] += 1
+            elif r['result'] not in MS_GRADE_CAP:
+                skipped['not graded'] += 1
+            elif DFW_HOLE_NON_RESTAURANT_RE.search(r['name']):
+                skipped['school / child care name'] += 1
+            else:
+                listed.setdefault(r['pims'], {})[r['date']] = r
+        day = end + timedelta(days=1)
+    span = (last_day - datetime.strptime(since, '%Y-%m-%d')).days + 1
+    if span >= 7 and total_rows < span * 10:
+        raise RuntimeError(f'Mississippi: only {total_rows} rows in {span} days; the site changed')
+    facilities = sorted(listed.items(), key=lambda kv: min(kv[1]))
+    if limit:
+        facilities = facilities[-max(5, min(limit, 40)):]
+    log.info(f"  Mississippi: {total_rows} rows listed, {len(facilities)} facilities to read")
+    results, unread, unknown = [], [], defaultdict(int)
+    lock = threading.Lock()
+
+    def read(item):
+        pims, dates = item
+        if _past_deadline():
+            return [], [(d, f'{pims}|{d}', 'deadline', False) for d in dates]
+        sess = requests.Session()
+        sess.headers.update({'User-Agent': CHROME_UA})
+        try:
+            fac = _ms_facility(_ms_get(sess, f'FacilityRecord.aspx?PimsID={pims}&inspectionListing1PageSize=100'))
+        except requests.RequestException as e:
+            return [], [(d, f'{pims}|{d}', str(e)[:80], True) for d in dates]
+        if not fac:
+            return [], [(d, f'{pims}|{d}', 'no facility block', True) for d in dates]
+        out, bad = [], []
+        for d, row in sorted(dates.items()):
+            hist = [h for h in fac['inspections'] if h[3] == d and h[2] in MS_GRADE_CAP]
+            if not hist:
+                bad.append((d, f'{pims}|{d}', 'listed, not in the facility history', True))
+                continue
+            for h in hist:
+                try:
+                    insp = _ms_inspection(_ms_get(sess, h[4]))
+                except requests.RequestException as e:
+                    bad.append((d, f'{pims}|{h[0]}', str(e)[:80], True))
+                    continue
+                if not insp:
+                    bad.append((d, f'{pims}|{h[0]}', 'unreadable inspection page', True))
+                    continue
+                rec, why = _ms_build(row, fac, h, insp)
+                if rec is None:
+                    bad.append((d, f'{pims}|{h[0]}', why, True))
+                else:
+                    out.append(rec)
+        return out, bad
+
+    done = 0
+    with ThreadPoolExecutor(max_workers=MS_WORKERS) as pool:
+        for out, bad in pool.map(read, facilities):
+            done += 1
+            for rec in out:
+                for k in rec.pop('_ms_unknown_items', []):
+                    unknown[k] += 1
+                results.append(rec)
+            unread.extend(bad)
+            if done % 500 == 0:
+                log.info(f"  Mississippi: {done}/{len(facilities)} facilities read, {len(results)} inspections")
+    if skipped:
+        log.info(f"  Mississippi: skipped {dict(skipped)}")
+    if unknown:
+        log.warning(f"  Mississippi: form items not in MS_ITEMS (keyword tier): {dict(unknown)}")
+    for date, key, _why, counted in unread:
+        _hold_freshness(MS_SOURCE, date, counted=counted, key=key)
+    if unread:
+        why = collections_Counter(w for _, _, w, _ in unread)
+        log.warning(f"  Mississippi: {len(unread)} inspections unread, held: {dict(why.most_common(6))}")
+        cut = sum(1 for u in unread if not u[3])
+        if cut:
+            _set_group_status(MS_GROUP, 'skipped', f'{cut} inspection(s) not read before the deadline')
+        elif len(unread) >= MS_UNREAD_ERROR_MIN and len(unread) * 2 > len(results):
+            raise RuntimeError(f'Mississippi: {len(unread)} of {len(unread) + len(results)} inspections unread')
+        elif len(unread) >= MS_UNREAD_ERROR_MIN:
+            _set_group_status(MS_GROUP, 'error', f'{len(unread)} inspection(s) unread')
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Mississippi: {len(results)} inspections from {len(facilities)} facilities")
+    return results
+
+
 # ─── MONTGOMERY COUNTY, PA (Tyler publicportals, the Georgia/Louisiana API) ──
 # The Montgomery County Office of Public Health (Norristown, Lower Merion,
 # Abington, King of Prussia ...) publishes on Tyler's publicportals product
@@ -22614,7 +22985,8 @@ def main():
             (('montgomerypa',), MC_GROUP, fetch_montgomery_pa),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
-            (('marin',), MARIN_GROUP, fetch_marin)):
+            (('marin',), MARIN_GROUP, fetch_marin),
+            (('mississippi',), MS_GROUP, fetch_mississippi)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 
