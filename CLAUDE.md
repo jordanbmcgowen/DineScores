@@ -228,7 +228,11 @@ middleware.
   (`scripts/midweek_catchup.py`), so a lost Sunday heals in three days
   instead of seven; a good Sunday adds nothing.
   Pulls the recent window from the chosen sources, merges data.js, applies
-  incremental SQL to D1, commits, and then FAILS the run if any fetch group
+  incremental SQL to D1 (through `scripts/d1_import.sh`, which appends a
+  marker row as the file's last statement: on 2026-11-29 wrangler exited
+  1 with "Not currently importing anything" after the whole file had
+  landed, and the run held back data.js and freshness for nothing; a
+  failed import whose marker is in D1 counts as done), commits, and then FAILS the run if any fetch group
   was blocked, errored or skipped (the last step, after the commit, so a red
   run never costs data). Fetchers are
   failure-tolerant and skip rather than ship partial data (the merge

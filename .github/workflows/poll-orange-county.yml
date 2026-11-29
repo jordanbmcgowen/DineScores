@@ -121,8 +121,7 @@ jobs:
           npx --yes wrangler@4 d1 execute dinescores --remote -y \
             --command "ALTER TABLE inspections ADD COLUMN source_url TEXT" \
             || echo "source_url column already present"
-          npx --yes wrangler@4 d1 execute dinescores --remote -y \
-            --file /tmp/oc.sql
+          bash scripts/d1_import.sh dinescores /tmp/oc.sql
 
       - name: Fail the run if the Orange County poll did not refresh
         # Runs LAST, after whatever shipped is committed and in D1, so a red
