@@ -319,8 +319,9 @@ jobs:
           npx --yes wrangler@4 d1 execute dinescores --remote -y \
             --command "ALTER TABLE inspections ADD COLUMN source_url TEXT" \
             || echo "source_url column already present"
-          npx --yes wrangler@4 d1 execute dinescores --remote -y \
-            --file /tmp/dinescores_weekly.sql
+          # The helper tells a real failure from wrangler losing track of an
+          # import that finished (2026-11-29); see scripts/d1_import.sh.
+          bash scripts/d1_import.sh dinescores /tmp/dinescores_weekly.sql
 
       - name: Commit updated data.js
         env:

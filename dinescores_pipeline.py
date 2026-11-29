@@ -16025,12 +16025,20 @@ def _sonoma_post(path, payload):
             r = requests.post(SONOMA_API + path, json=payload, timeout=180,
                               headers={'User-Agent': CHROME_UA, 'Content-Type': 'application/json'})
             if r.status_code in (429, 500, 502, 503, 504):
-                raise requests.RequestException(f'HTTP {r.status_code}')
+                # the county's own reason, e.g. 2026-11-29: "Could not
+                # establish trust relationship for the SSL/TLS secure
+                # channel" (its web API could not reach its OnBase backend)
+                why = ''
+                try:
+                    why = str((r.json() or {}).get('Message') or '')[:100]
+                except ValueError:
+                    pass
+                raise requests.RequestException(f'HTTP {r.status_code}' + (f' ({why})' if why else ''))
             r.raise_for_status()
             return r.json()
         except (requests.RequestException, ValueError) as e:
             if _past_deadline() or attempt + 1 == TYLER_RETRIES:
-                raise RuntimeError(f'Sonoma County search failed: {str(e)[:120]}')
+                raise RuntimeError(f'Sonoma County search failed: {str(e)[:200]}')
             time.sleep(15 * (attempt + 1))
 
 
