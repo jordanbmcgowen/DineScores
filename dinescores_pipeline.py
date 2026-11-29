@@ -20807,8 +20807,11 @@ STALE_MONTHS = 30          # merged records older than this are pruned
 EMBED_BUDGET = 55000       # global cap on embedded records: Cloudflare Pages
                            # rejects any asset over 25 MiB, and ~62k compact
                            # records ≈ 24 MB. Completeness comes from D1.
-EMBED_CITY_FLOOR = 20      # per-city minimum kept regardless of the global
-                           # budget, so every covered town paints instantly
+EMBED_CITY_FLOOR = 10      # per-city minimum kept regardless of the global
+                           # budget, so every covered town paints instantly.
+                           # 20 until 2026-11-29: Pennsylvania and North
+                           # Carolina added 2,818 towns, and 8,568 towns at
+                           # 20 each (78k records) no longer fit the byte cap
 DATA_JS_MAX_BYTES = 24_000_000  # hard cap on the written file. The record
                            # budget above bounds it only indirectly (the
                            # per-city floors grow with every new town), and
@@ -22373,7 +22376,12 @@ def main():
     
     # Optionally write data.js (client-side embedded fallback)
     if args.output_data_js:
+        # DATA_JS_TOP_PER_CITY: a rebuild that absorbs a backfill caps the
+        # new cities at the depth the kept cities already have, or their
+        # fresh 1,000s take the byte cap from every established metro
+        # (2026-11-29: Chicago 10, Miami 78 of 194).
         write_data_js(all_inspections, args.output_data_js,
+                      top_per_city=int(os.environ.get('DATA_JS_TOP_PER_CITY') or 1000),
                       merge_from=args.merge_existing_data_js)
 
     # Optionally write D1 SQL (schema + upserts) for the Cloudflare database

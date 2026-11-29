@@ -358,7 +358,7 @@
     "records": 8314,
     "status": "ok"
    },
-   "latest": "2026-04-23"
+   "latest": "2026-11-27"
   },
   "NY State": {
    "last_run": {
@@ -438,7 +438,7 @@
     "records": 14015,
     "status": "ok"
    },
-   "latest": "2026-08-30"
+   "latest": "2026-11-25"
   },
   "Pima County": {
    "last_run": {
@@ -1353,17 +1353,14 @@
    "latest": "2026-11-12"
   },
   "Montgomery County Office of Public Health": {
+   "given_up": [
+    "2026-04-24|546",
+    "2026-05-07|586388",
+    "2026-07-29|586051",
+    "2026-08-03|5930"
+   ],
    "group": "Montgomery County PA",
-   "hold": {
-    "date": "2026-04-24",
-    "failures": {
-     "2026-04-24|546": 1,
-     "2026-05-07|586388": 1,
-     "2026-07-29|586051": 1,
-     "2026-08-03|5930": 1
-    }
-   },
-   "latest": "2026-04-23"
+   "latest": "2026-11-27"
   },
   "Montgomery County Open Data": {
    "group": "Montgomery County",
@@ -1409,14 +1406,11 @@
    "latest": "2026-10-21"
   },
   "Philadelphia Dept of Public Health": {
+   "given_up": [
+    "2026-08-31|EDF41199-32DF-4291-98FB-B5D6BB6BE057"
+   ],
    "group": "Philadelphia",
-   "hold": {
-    "date": "2026-08-31",
-    "failures": {
-     "2026-08-31|EDF41199-32DF-4291-98FB-B5D6BB6BE057": 1
-    }
-   },
-   "latest": "2026-08-30"
+   "latest": "2026-11-25"
   },
   "Pima County Health Department": {
    "given_up": [

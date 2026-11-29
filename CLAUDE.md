@@ -1,8 +1,8 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~68k restaurants embedded client-side (the 24 MB cap; each metro's ~610
-newest), ~376k in the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
+~69k restaurants embedded client-side (the 24 MB cap; each city's ~97
+newest since 2026-11-29, 8,588 cities), ~573k in the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
 Raleigh, Miami/Tampa/Orlando, Louisville, Minneapolis, Cincinnati,
 Montgomery County MD, Detroit, Sacramento, Fairfax County, Portland OR
@@ -526,7 +526,13 @@ read yet. The ones worth building next:
   keep the same FRACTION of every city's newest records, never below the
   floor (`_embed_trim`; the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
-  cities: 73% each, New York 610, a new city at the 1,000 cap 730). Dropping the globally
+  cities: 73% each, New York 610, a new city at the 1,000 cap 730). The 2026-11-29
+  rebuild (8,588 cities after Pennsylvania and North Carolina): main's file
+  already held at most 194 a city, so the backfill's new cities were capped
+  at the same 194 (`DATA_JS_TOP_PER_CITY`) and the floor lowered from 20 to
+  10; uncapped, their fresh 1,000s took the cap from every kept metro
+  (Chicago 10, Miami 78) and the floors alone (78k records at 20) did not
+  fit. Every city now keeps about half of its 194, 97. Dropping the globally
   oldest records instead let a few hundred small towns' newest inspections
   push the metros out one record at a time (Dallas would have kept ~150),
   levelling every city to the same COUNT gave each metro ~158, and the

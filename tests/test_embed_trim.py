@@ -60,8 +60,9 @@ class EmbedTrimTests(unittest.TestCase):
         self.assertEqual(sum(1 for r in kept if r['s'] == 'TX'), 50)
 
     def test_write_data_js_keeps_the_floor_of_a_small_town_under_the_budget(self):
-        old_budget = dp.EMBED_BUDGET
+        old_budget, old_floor = dp.EMBED_BUDGET, dp.EMBED_CITY_FLOOR
         dp.EMBED_BUDGET = 40     # plus the floors: 20 (Dallas TX) + 5 (Dallas GA) = 65 records kept
+        dp.EMBED_CITY_FLOOR = 20
         try:
             recs = [_rec('Dallas', 'TX', 1 + k % 12, f'Dallas {k}') for k in range(80)]
             recs += [_rec('Dallas', 'GA', 1 + k % 12, f'Dallas GA {k}') for k in range(5)]
@@ -73,7 +74,7 @@ class EmbedTrimTests(unittest.TestCase):
             self.assertEqual(sum(1 for r in data if r['s'] == 'GA'), 5)
             self.assertEqual(sum(1 for r in data if r['s'] == 'TX'), 60)
         finally:
-            dp.EMBED_BUDGET = old_budget
+            dp.EMBED_BUDGET, dp.EMBED_CITY_FLOOR = old_budget, old_floor
 
 
 class D1LineCutTests(unittest.TestCase):
