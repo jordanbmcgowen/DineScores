@@ -184,6 +184,17 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(out['Pass']['risk_score'], 100)
         self.assertEqual(out['Pass w/ Conditions']['risk_score'], 100)
 
+    def test_austin_zero_is_not_scored(self):
+        def row(fid, score):
+            return {'restaurant_name': f'Place {fid}', 'inspection_date': '2026-04-22T00:00:00.000',
+                    'score': score, 'address': '6506 Decker Ln Bldg 3 Austin', 'facility_id': fid,
+                    'zip_code': '78724-4622', 'process_description': 'Routine Inspection'}
+        rows = [row('1', '0.000000'), row('2', '55.000000'), row('3', '97.000000'), row('4', '')]
+        with mock.patch.object(dp, '_socrata_fetch_pages', return_value=rows), \
+                mock.patch.object(dp.requests, 'get', side_effect=dp.requests.RequestException('offline')):
+            out = dp.fetch_austin(since_date='2026-04-01')
+        self.assertEqual(sorted(r['risk_score'] for r in out), [55, 97])
+
     def test_the_caps_are_an_f_and_a_c(self):
         self.assertEqual(dp.calculate_vetted_grade(dp.VERDICT_FAIL_RISK_CAP), 'F')
         self.assertEqual(dp.calculate_vetted_grade(dp.VERDICT_CONDITIONAL_RISK_CAP), 'C')

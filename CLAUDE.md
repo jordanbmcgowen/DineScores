@@ -871,6 +871,13 @@ read yet. The ones worth building next:
   265 places deleted (257 of them F's: motels, RV parks, camps, and 8 Dallas
   places with only unscored visits), 846 inspections removed, 194 rows
   rebuilt or re-weighted (F's among them 89 to 7, the 7 with a pest line).
+  Austin's Socrata dataset does the same (seven 0 rows, all warehouses or
+  distributors with no violations; its lowest real score is 55):
+  `fetch_austin` skips a score of 0, and
+  `data/d1_seed_2026-11-29_austin_unscored.sql.gz` deleted the five stored
+  places (2026-11-29). A D1 scan that day found no other source with a 0
+  and no violations except Arlington's 'Closed by COA' closures (an F by
+  the verdict rule) and Florida rows whose official counts reach 0.
   A 0 also left a sticky F behind: a kept data.js record never upgrades an F
   without new text (`_apply_grades`), so the cleanup re-reads the latest
   lines' text decision rather than keeping the stored F.
