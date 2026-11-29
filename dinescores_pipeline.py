@@ -21103,7 +21103,9 @@ def fetch_marin(since_date=None, limit=None):
 # markets ship; schools, day care, hospitals, jails, mobile units, events,
 # caterers, processors and warehouses do not (MS_SHIP_TYPES). The pest item
 # is also the form's "no unauthorized persons" item, so it ships under both
-# halves of its title and is never registered as a cited pest item.
+# halves of its title and is never registered as a cited pest item; the
+# sewage item ships as 'Wastewater properly disposed' (a bare sewage title
+# must not read as a sewage finding, as Corpus Christi's and Abilene's).
 MS_BASE = 'https://apps.msdh.ms.gov/food/'
 MS_GROUP = 'Mississippi'
 MS_SOURCE = 'Mississippi State Department of Health'
@@ -21168,7 +21170,7 @@ MS_ITEMS = {
         ('Insects, rodents and animals not present; no unauthorized persons', 'core'),
     'HotAndColdWaterAvaliableAdequatePressure': ('Hot and cold water available, adequate pressure', 'priority_foundation'),
     'PlumbingInstalledProperBackflowDevices': ('Plumbing installed; proper backflow devices', 'core'),
-    'SewageWasteWaterProperlyDisposed': ('Sewage and waste water properly disposed', 'priority'),
+    'SewageWasteWaterProperlyDisposed': ('Wastewater properly disposed', 'priority'),
     'ToiletFacilitesProperlyConstructedSuppliedCleaned':
         ('Toilet facilities properly constructed, supplied and cleaned', 'core'),
     'PermitLastInspectionPosted': ('Permit and last inspection posted', 'core'),
@@ -21473,8 +21475,9 @@ def fetch_mississippi(since_date=None, limit=None):
 # wording (the site's are abbreviated and misspelt), and the premises item
 # without its "removal of pests" clause: 19% of inspections cite it for
 # cleaning, and a pest word in a cleaning title must not read as a pest
-# finding. The pest item itself is registered in jev_reader's
-# CITED_PEST_ITEM_TITLES (pest chip, no F). A title not in OK_ITEMS ships
+# finding; the sewage item says 'wastewater' for the same reason. The pest
+# item itself is registered in jev_reader's CITED_PEST_ITEM_TITLES (pest
+# chip, no F). A title not in OK_ITEMS ships
 # as printed on its keyword tier and is logged; older forms' titles are of
 # this kind.
 # The list has no establishment type. Schools, hospitals, jails and other
@@ -21581,7 +21584,7 @@ _OK_ITEM_ROWS = (
      'Hot and cold water available, adequate pressure', 'priority_foundation'),
     ('Plumbing sys: maintained, backflow device instal', 'Plumbing system maintained', 'core'),
     ('Plumbing sewage system: design, approved, installed Cross-connection prohibited air gaps, disposal',
-     'Plumbing and sewage system: cross-connections, air gaps, disposal', 'priority'),
+     'Plumbing and wastewater system: cross-connections, air gaps, disposal', 'priority'),
     ('Toliet facilities: accessible, properly constructed, cleaned Self closures',
      'Toilet facilities properly constructed, supplied and cleaned', 'core'),
     ('Garbage/refuse:properly disposed', 'Garbage and refuse properly disposed', 'core'),

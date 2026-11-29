@@ -634,6 +634,9 @@ CITED_PEST_ITEM_TITLES = {
     # when the inspector left no note (a title WITH an observation is a
     # different line and stays with Jev)
     'Insects, rodents, and animals not present': 'pests_unspecified',
+    # Oklahoma's state form item, shipped by the fetcher under this wording
+    # (the state site never carries an observation)
+    'Insects, rodents and other pests controlled': 'pests_unspecified',
     # the older TFER form's item 34, which Harris County printed bare before 2025
     'No Evidence of Insect contamination, rodent/other animals': 'pests_unspecified',
     # McKinney's placeholder for item 34 cited with no attributable sentence
@@ -695,6 +698,9 @@ CITED_PEST_ITEM_PREFIXES = {
     # NYC: the city's standard description of violation 04N
     'Filth flies or food/refuse/sewage associated with (FRSA) flies or other nuisance pests in establishment':
         'flies_or_gnats_observed',
+    # Mississippi (MSDH): checklist item 36, shipped with the fixed notes
+    # "(not corrected)" / "(corrected during the inspection)", never an observation
+    'Insects, rodents and animals not present; no unauthorized persons': 'pests_unspecified',
 }
 CITED_ITEM_PHRASES = {
     'pests_unspecified': 'Pests found',
@@ -1754,6 +1760,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Marin County Environmental Health Services',
     # Salt Lake County, UT: the county's '*' / '**' marks on every cited code.
     'Salt Lake County Health Department',
+    # Oklahoma and Mississippi (2026-11-30): no score and no inspector text;
+    # each cited state form item takes the usual tier of the FDA form item it
+    # corresponds to (OK_ITEMS, MS_ITEMS), Mississippi capped by its letter.
+    'Oklahoma State Department of Health', 'Mississippi State Department of Health',
 })
 # Sources whose per-line tier is stated by the source (a level, points, a
 # demerit band, a critical flag).
@@ -1832,6 +1842,8 @@ SOURCE_TIER_SOURCES = frozenset({
     'Montgomery County Office of Public Health',
     # Marin County: the county's major flag; Salt Lake County: its '*' / '**'.
     'Marin County Environmental Health Services', 'Salt Lake County Health Department',
+    # Oklahoma, Mississippi: the state form item cited fixes the tier.
+    'Oklahoma State Department of Health', 'Mississippi State Department of Health',
 })
 # Sources whose tier was bounded by a per-item rule the stored row no longer
 # carries (Chicago's item number, NYC's critical flag): a stored core line

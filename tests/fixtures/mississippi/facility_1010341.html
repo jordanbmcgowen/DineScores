@@ -1,0 +1,588 @@
+<!--ASPX page @1-90AE3020-->
+    
+<html>
+<head>
+<meta http-equiv="cache-control" content="no-cache"><meta http-equiv="expires" content="0"><meta http-equiv="pragma" content="no-cache">
+<title>Facility Inspection Review</title>
+
+
+
+
+<link href="Themes/Knockout/Style.css" type="text/css" rel="stylesheet">
+<script language="JavaScript" type="text/javascript">
+//Begin CCS script
+//End CCS script
+</script>
+
+</head>
+<body class="KnockoutPageBODY" text="#000000" vlink="#000080" alink="#FF0000" link="#000080" bgcolor="#FFFFFF">
+<form name="ctl00" method="post" action="FacilityRecord.aspx?PimsID=1010341&amp;inspectionListing1PageSize=100" id="ctl00">
+<div>
+<input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" />
+<input type="hidden" name="__EVENTARGUMENT" id="__EVENTARGUMENT" value="" />
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="TRIMMED" />
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+var theForm = document.forms['ctl00'];
+if (!theForm) {
+    theForm = document.ctl00;
+}
+function __doPostBack(eventTarget, eventArgument) {
+    if (!theForm.onsubmit || (theForm.onsubmit() != false)) {
+        theForm.__EVENTTARGET.value = eventTarget;
+        theForm.__EVENTARGUMENT.value = eventArgument;
+        theForm.submit();
+    }
+}
+//]]>
+</script>
+
+
+<div>
+
+	<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="A34A4733" />
+	<input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="TRIMMED" />
+</div>
+
+
+<!--ASPX page @1-D9781FD7-->
+    
+<link href="Themes/Knockout/Style.css" type="text/css" rel="stylesheet">
+<p><img id="Image1" src="images/logo.gif" name="Image1"></p>
+
+
+
+
+
+
+
+
+
+<!--End ASPX page-->
+ 
+<table>
+  <tr>
+    <td valign="top">
+      
+  <span id="restaurantsHolder">
+    
+      
+
+        <font class="KnockoutFormHeaderFont">Facility</font> 
+        <table class="KnockoutFormTABLE" style="WIDTH: 653px; HEIGHT: 49px" cellspacing="1" border="0">
+          
+  
+  
+          <tr>
+            <td class="KnockoutDataTD">Name:&nbsp;&nbsp;SONIC&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Status:&nbsp;&nbsp;Open&nbsp;&nbsp;</td> 
+          </tr>
+ 
+          <tr>
+            <td class="KnockoutDataTD">Street:&nbsp;&nbsp;409 E SUNFLOWER&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &nbsp;City:&nbsp;&nbsp;CLEVELAND&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; State:&nbsp;&nbsp;MS&nbsp;&nbsp;&nbsp;&nbsp; &nbsp;Zip:&nbsp;38732&nbsp;</td> 
+          </tr>
+ 
+          <tr>
+            <td class="KnockoutDataTD">Permit Date:&nbsp;09/22/2026&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &nbsp;&nbsp;Expire Date: 09/22/2027&nbsp;&nbsp;&nbsp;&nbsp;</td> 
+          </tr>
+ 
+        </table>
+ 
+      
+
+ 
+  </span>
+  </td> 
+  </tr>
+ 
+  <tr>
+    <td valign="top">&nbsp; 
+      
+
+	<font color="#000000"><font class="KnockoutFormHeaderFont"><font color="#000000">New Inspection From (s) Summary&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</font></font>&nbsp;<a href="FacilityRecordNewDetails.aspx?PimsID=1010341&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl00_inspectionListing1Link2" class="KnockoutDataLink">View All Inspection(s) Details</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</font><font color="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </font> 
+      <table class="KnockoutFormTABLE" style="WIDTH: 662px; HEIGHT: 43px" cellspacing="1" border="0">
+        <tr>
+          <td class="KnockoutColumnTD" nowrap>
+            <a id="inspectionListing1Repeater_ctl00_inspectionListing_InspectionNumberSorter_inspectionListing_InspectionNumberSort" class="KnockoutSorterLink" href="javascript:__doPostBack('inspectionListing1Repeater$ctl00$inspectionListing_InspectionNumberSorter$inspectionListing_InspectionNumberSort','')">Ref. #</a>&nbsp;&nbsp;&nbsp;</td> 
+          <td class="KnockoutColumnTD" nowrap>
+            <a id="inspectionListing1Repeater_ctl00_inspectionListing_PIMSEncounterSorter_inspectionListing_PIMSEncounterSort" class="KnockoutSorterLink" href="javascript:__doPostBack('inspectionListing1Repeater$ctl00$inspectionListing_PIMSEncounterSorter$inspectionListing_PIMSEncounterSort','')">Type</a>&nbsp;&nbsp;&nbsp;</td> 
+          <td class="KnockoutColumnTD" nowrap>
+            <a id="inspectionListing1Repeater_ctl00_inspectionListing_ResultSorter_inspectionListing_ResultSort" class="KnockoutSorterLink" href="javascript:__doPostBack('inspectionListing1Repeater$ctl00$inspectionListing_ResultSorter$inspectionListing_ResultSort','')">Score</a>&nbsp;&nbsp;&nbsp;</td> 
+          <td class="KnockoutColumnTD" nowrap>
+            <a id="inspectionListing1Repeater_ctl00_inspectionListing_FinishedDateSorter_inspectionListing_FinishedDateSort" class="KnockoutSorterLink" href="javascript:__doPostBack('inspectionListing1Repeater$ctl00$inspectionListing_FinishedDateSorter$inspectionListing_FinishedDateSort','')">Date</a>&nbsp;&nbsp;&nbsp;</td> 
+          <td class="KnockoutColumnTD" nowrap>
+            <a id="inspectionListing1Repeater_ctl00_inspectionListing_UserNameSorter_inspectionListing_UserNameSort" class="KnockoutSorterLink" href="javascript:__doPostBack('inspectionListing1Repeater$ctl00$inspectionListing_UserNameSorter$inspectionListing_UserNameSort','')">Inspector</a>&nbsp;&nbsp;&nbsp;</td> 
+          <td class="KnockoutColumnTD" nowrap>&nbsp; <u>Details</u></td> 
+        </tr>
+ 
+        
+  
+        <tr>
+          <td class="KnockoutDataTD">668185&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">10/05/2026&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=668185&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl01_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">639411&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">10/02/2025&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=639411&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl02_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">633752&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">07/09/2025&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=633752&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl03_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">618908&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">11/20/2024&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=618908&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl04_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">581226&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">09/22/2023&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=581226&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl05_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">573655&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">06/14/2023&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=573655&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl06_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">555760&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">10/17/2022&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=555760&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl07_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">526721&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">09/24/2021&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=526721&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl08_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">484000&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">10/05/2020&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=484000&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl09_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">438909&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">09/19/2019&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=438909&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl10_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">411079&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">08/07/2018&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=411079&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl11_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">397827&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">02/21/2018&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=397827&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl12_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">386757&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">08/09/2017&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=386757&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl13_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">371929&nbsp;</td> 
+          <td class="KnockoutDataTD">Complaint&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">01/04/2017&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=371929&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl14_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">364750&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">09/28/2016&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=364750&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl15_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">364516&nbsp;</td> 
+          <td class="KnockoutDataTD">Complaint&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">09/23/2016&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=364516&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl16_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">341740&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">01/24/2016&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=341740&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl17_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">330994&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">09/24/2015&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=330994&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl18_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">316886&nbsp;</td> 
+          <td class="KnockoutDataTD">Corrective Follow-up&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">04/28/2015&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=316886&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl19_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">312792&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">C&nbsp;</td> 
+          <td class="KnockoutDataTD">04/21/2015&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=312792&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl20_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">302910&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">12/08/2014&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=302910&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl21_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">292876&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">09/23/2014&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=292876&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl22_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">288086&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">08/26/2014&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=288086&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl23_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">275549&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">04/25/2014&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=275549&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl24_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">261666&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">12/09/2013&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=261666&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl25_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">253988&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">09/25/2013&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=253988&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl26_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">240979&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">05/24/2013&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=240979&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl27_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">227295&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">01/30/2013&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=227295&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl28_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">216251&nbsp;</td> 
+          <td class="KnockoutDataTD">Permit Type 3&nbsp;</td> 
+          <td class="KnockoutDataTD">B&nbsp;</td> 
+          <td class="KnockoutDataTD">09/24/2012&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=216251&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl29_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">201637&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">A&nbsp;</td> 
+          <td class="KnockoutDataTD">05/31/2012&nbsp;</td> 
+          <td class="KnockoutDataTD">3CE&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsNewInspection.aspx?PimsID=1010341&InspectionNumber=201637&inspectionListing1Dir=Asc&inspectionListing1PageSize=30" id="inspectionListing1Repeater_ctl30_inspectionListing1Link1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+	
+        
+  
+
+      </table>
+ &nbsp;&nbsp;
+  
+</td> 
+  </tr>
+ 
+  <tr>
+    <td valign="top">&nbsp; 
+      
+
+	<font color="#000000"><font class="KnockoutFormHeaderFont"><font color="#000000">Inspection(s) Summary&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</font><a href="FacilityRecordDetails.aspx?PimsID=1010341&inspectionListingPageSize=30&inspectionListing1Dir=Asc&inspectionListing1PageSize=30&inspectionListingDir=Asc" id="inspectionListingRepeater_ctl00_inspectionListingLink2" class="KnockoutDataLink">View All Inspection(s) Details</a></font>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</font><font color="#000000">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </font> 
+      <table class="KnockoutFormTABLE" style="WIDTH: 662px; HEIGHT: 43px" cellspacing="1" border="0">
+        <tr>
+          <td class="KnockoutColumnTD" nowrap>
+            <a id="inspectionListingRepeater_ctl00_inspectionListing_InspectionNumberSorter_inspectionListing_InspectionNumberSort" class="KnockoutSorterLink" href="javascript:__doPostBack('inspectionListingRepeater$ctl00$inspectionListing_InspectionNumberSorter$inspectionListing_InspectionNumberSort','')">Ref. #</a>&nbsp;&nbsp;&nbsp;</td> 
+          <td class="KnockoutColumnTD" nowrap>
+            <a id="inspectionListingRepeater_ctl00_inspectionListing_PIMSEncounterSorter_inspectionListing_PIMSEncounterSort" class="KnockoutSorterLink" href="javascript:__doPostBack('inspectionListingRepeater$ctl00$inspectionListing_PIMSEncounterSorter$inspectionListing_PIMSEncounterSort','')">Type</a>&nbsp;&nbsp;&nbsp;</td> 
+          <td class="KnockoutColumnTD" nowrap>
+            <a id="inspectionListingRepeater_ctl00_inspectionListing_ResultSorter_inspectionListing_ResultSort" class="KnockoutSorterLink" href="javascript:__doPostBack('inspectionListingRepeater$ctl00$inspectionListing_ResultSorter$inspectionListing_ResultSort','')">Result</a>&nbsp;&nbsp;&nbsp;</td> 
+          <td class="KnockoutColumnTD" nowrap>
+            <a id="inspectionListingRepeater_ctl00_inspectionListing_FinishedDateSorter_inspectionListing_FinishedDateSort" class="KnockoutSorterLink" href="javascript:__doPostBack('inspectionListingRepeater$ctl00$inspectionListing_FinishedDateSorter$inspectionListing_FinishedDateSort','')">Date</a>&nbsp;&nbsp;&nbsp;</td> 
+          <td class="KnockoutColumnTD" nowrap>
+            <a id="inspectionListingRepeater_ctl00_inspectionListing_UserNameSorter_inspectionListing_UserNameSort" class="KnockoutSorterLink" href="javascript:__doPostBack('inspectionListingRepeater$ctl00$inspectionListing_UserNameSorter$inspectionListing_UserNameSort','')">Inspector</a>&nbsp;&nbsp;&nbsp;</td> 
+          <td class="KnockoutColumnTD" nowrap>&nbsp; <u>Details</u></td> 
+        </tr>
+ 
+        
+  
+        <tr>
+          <td class="KnockoutDataTD">172324&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">Pass&nbsp;</td> 
+          <td class="KnockoutDataTD">11/23/2004&nbsp;</td> 
+          <td class="KnockoutDataTD">DP3&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsInspection.aspx?PimsID=1010341&InspectionNumber=172324&inspectionListingPageSize=30&inspectionListing1Dir=Asc&inspectionListing1PageSize=30&inspectionListingDir=Asc" id="inspectionListingRepeater_ctl01_inspectionListingLink1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+        <tr>
+          <td class="KnockoutDataTD">137758&nbsp;</td> 
+          <td class="KnockoutDataTD">Scheduled&nbsp;</td> 
+          <td class="KnockoutDataTD">Pass&nbsp;</td> 
+          <td class="KnockoutDataTD">03/09/2004&nbsp;</td> 
+          <td class="KnockoutDataTD">NG3&nbsp;</td> 
+          <td class="KnockoutDataTD"><a href="FacilityRecordDetailsInspection.aspx?PimsID=1010341&InspectionNumber=137758&inspectionListingPageSize=30&inspectionListing1Dir=Asc&inspectionListing1PageSize=30&inspectionListingDir=Asc" id="inspectionListingRepeater_ctl02_inspectionListingLink1" class="KnockoutDataLink">Details</a>&nbsp;</td> 
+        </tr>
+ 
+	
+  
+	
+        
+  
+
+      </table>
+ &nbsp;&nbsp;
+  
+</td> 
+  </tr>
+ 
+  <tr>
+    <td valign="top">&nbsp; 
+      
+
+	<font color="#000000"><font class="KnockoutFormHeaderFont">Complaints / Enforcement</font> </font> 
+      <table class="KnockoutFormTABLE" cellspacing="1" border="0">
+        <tr>
+          <td class="KnockoutDataTD" nowrap>
+            <a id="ComplaintRepeater_ctl00_Complaint_ComplaintIDSorter_Complaint_ComplaintIDSort" class="KnockoutSorterLink" href="javascript:__doPostBack('ComplaintRepeater$ctl00$Complaint_ComplaintIDSorter$Complaint_ComplaintIDSort','')">Complaint ID</a>&nbsp;&nbsp;</td> 
+          <td class="KnockoutDataTD" nowrap>
+            <a id="ComplaintRepeater_ctl00_Complaint_DateOfComplaintSorter_Complaint_DateOfComplaintSort" class="KnockoutSorterLink" href="javascript:__doPostBack('ComplaintRepeater$ctl00$Complaint_DateOfComplaintSorter$Complaint_DateOfComplaintSort','')">Date Of Complaint</a>&nbsp;&nbsp;</td> 
+          <td class="KnockoutDataTD" nowrap>
+            <a id="ComplaintRepeater_ctl00_Complaint_InvestigationStartDateSorter_Complaint_InvestigationStartDateSort" class="KnockoutSorterLink" href="javascript:__doPostBack('ComplaintRepeater$ctl00$Complaint_InvestigationStartDateSorter$Complaint_InvestigationStartDateSort','')">Investigation Start Date</a>&nbsp;&nbsp;</td> 
+          <td class="KnockoutDataTD" nowrap>
+            <a id="ComplaintRepeater_ctl00_Complaint_DateOfResolutionSorter_Complaint_DateOfResolutionSort" class="KnockoutSorterLink" href="javascript:__doPostBack('ComplaintRepeater$ctl00$Complaint_DateOfResolutionSorter$Complaint_DateOfResolutionSort','')">Date Of Resolution</a>&nbsp;&nbsp;</td> 
+        </tr>
+ 
+        
+  
+	
+        
+  
+    
+        <tr>
+          <td class="KnockoutDataTD" colspan="4">No records&nbsp;</td> 
+        </tr>
+ 
+  
+
+        <tr>
+          <td class="KnockoutFooterTD" nowrap colspan="4">
+            
+
+&nbsp; </td> 
+        </tr>
+ 
+      </table>
+ &nbsp;
+  
+&nbsp; </td> 
+  </tr>
+</table>
+&nbsp; <!--ASPX page @1-3AEF61D0-->
+    
+
+<link href="Themes/Knockout/Style.css" type="text/css" rel="stylesheet">
+<table style="WIDTH: 429px; HEIGHT: 100px">
+  <tr>
+    <td><strong>Data Disclaimer<br>
+      </strong>Data in this system come from two very different systems<br>
+      Some inspections in the old system may be missing prior to July 2002<br>
+      Day Care Centers &amp; Youth Camps Inspections prior to June 2005<br>
+      If in doubt about any facility, call the responsible health department<br>
+      Data are for informational purposes, not enforcement<br>
+    </td> 
+  </tr>
+</table>
+
+
+
+
+
+
+
+
+<!--End ASPX page-->
+ 
+
+</form>
+</body>
+</html>
+
+<!--End ASPX page-->
+

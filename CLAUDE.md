@@ -34,7 +34,9 @@ plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
 Allegheny/Pittsburgh), North Carolina (since 2026-11-29: every county but
-Wake, which has its own source), Florida, New York State, Delaware, South Carolina, Alabama
+Wake, which has its own source), Oklahoma (since 2026-11-30: the state's
+site, all 77 counties, Oklahoma City and Tulsa included), Mississippi (since
+2026-11-30: MSDH's statewide letter grades), Florida, New York State, Delaware, South Carolina, Alabama
 (since 2026-11-27: ADPH's statewide scores, 64 of 67 counties; not Birmingham
 or Mobile), Georgia
 (Atlanta: Fulton/DeKalb/Cobb and the other 153 counties; Gwinnett/Newton/
@@ -222,7 +224,10 @@ middleware.
   jacksoncountymo coloradostate pueblo grandjunction broomfield`, ~650 more
   detail pages a week plus ~35 Montana printables at ~20 s each) and the
   three added 2026-11-27 (`hawaii akron placer`, ~750 more detail pages a
-  week; each new jurisdiction's first run reads only the last 8 days). The
+  week; each new jurisdiction's first run reads only the last 8 days), plus
+  `saltlake` and `oklahoma` (2026-11-30: neither site has a date filter, so
+  each re-reads every establishment, ~45 and ~55 minutes, in the pool beside
+  the MHD group). The
   Wednesday run took 54 of its 300 minutes before them. The "Pick the sources for this run"
   step sets `--cities` from the weekday (a manual run takes a `cities`
   input); both runs share the same merge/commit flow and freshness file.
@@ -1194,6 +1199,59 @@ read yet. The ones worth building next:
   <section>" or a title from `MARIN_SECTION_TITLES` (only unambiguous
   sections; never give the vermin section 114259.1 a pest title, which
   would reach the text-F regex). Every run re-reads 45 days (late entry).
+- **Oklahoma is the state's ASP.NET grid: no score, no severity, no date
+  filter, no ids.** `fetch_oklahoma` walks `phin.state.ok.us/inspections`
+  county by county (`OK_COUNTY_IDS` 1-77, 15 rows a page, the pager's
+  numbered links and its trailing '...'; Oklahoma and Tulsa counties are
+  split over several sessions, `OK_BIG_COUNTIES`) and opens every
+  establishment's Details postback: its whole history, each inspection a
+  date row and the form items it cited, or "No violations reported". A
+  Details answer is checked against the row's name (a stale view state
+  answers another establishment) and a date with nothing under it is unread.
+  Every run reads every establishment (~25k postbacks, ~55 minutes at
+  `OK_WORKERS` 4), which is why it is on the Wednesday run; the state posts
+  about two weeks late, so the window never starts later than
+  `OK_REREAD_DAYS` (45) ago. Each item takes its usual tier on the FDA form
+  (`_OK_ITEM_ROWS`, 58 site titles; 100 - 5P - 2PF - C); the site's orange
+  highlight is a fixed property of nine titles, not a severity, and is not
+  read. More than 20% of cited lines with a title the table does not know
+  raises (the form changed), as does a statewide list under
+  `OK_MIN_ESTABLISHMENTS`. Titles ship reworded so none reads as a finding:
+  the plumbing-and-sewage item as "Plumbing and wastewater system ...", the
+  premises item without its "removal of pests" clause, and the pest item
+  ("Insects, rodents and other pests controlled") is registered in
+  `CITED_PEST_ITEM_TITLES` (pest chip, "Pests found", no F); an inspector's
+  note after the title still reaches the text rule. The list has no
+  establishment type: cannabis dispensaries, mobile units, churches, school
+  and senior nutrition sites, dollar stores and pharmacies are left out by
+  name (`OK_EXCLUDED_NAME_RE` plus `_tp_institutional`). There is no
+  inspection id: `source_id` hashes name, address, city, date and the
+  visit's order on that date. An unread establishment or an unfinished
+  county holds the window start (`_hold_window_start`); `metro` is 'Oklahoma
+  City' for Oklahoma, Cleveland and Canadian counties and 'Tulsa' for Tulsa
+  County.
+- **Mississippi's letter is the state's verdict and caps the score.**
+  `fetch_mississippi` reads `apps.msdh.ms.gov/food`: the listing by
+  inspection date (`FacilityListingDates.aspx`, 31-day chunks, one page of
+  up to 10,000 rows), then each listed facility's record (name, address,
+  ZIP and the inspection history) and each inspection's page, a 36-item
+  checklist with the status and the COS / R boxes (`MS_ITEMS`, keyed on the
+  checkbox ids). MSDH's letters: A = nothing cited, B = violations corrected
+  during the inspection, C = critical violations not corrected. An item is
+  cited when it is not in compliance, or corrected on site, or a repeat;
+  each scores at its usual FDA form tier and the letter caps the result
+  (`MS_GRADE_CAP`: B 89, C 79, like Flathead's letters), so a place never
+  shows a better letter than the state gave it (owner to confirm). An A page
+  with a cited item, or a B / C page with none, is unread (dropped and
+  held), as is a page that is another inspection's. Listing results that are
+  blank or 'X' (not graded; they never appear in a facility's history) are
+  skipped. Only `MS_SHIP_TYPES` ship (restaurants, fast food, bakeries,
+  bars, snowball stands, seafood markets): schools, hospitals, groceries,
+  processors and warehouses are other programs' places. The sewage item
+  ships as "Wastewater properly disposed" and the pest item's title is on
+  the negated-title list the text rule already removes. The window never
+  starts later than `MS_REREAD_DAYS` (14) ago; a missing listing table or a
+  window with under 10 rows a day raises.
 
 ## Jev violation reader
 
@@ -1223,7 +1281,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
 - **Policy lives in code.** `F_FORCING_HAZARDS` (vermin, sewage; not flies,
   not `pests_unspecified`), `SCORE_FROM_TIERS_SOURCES` / `SOURCE_TIER_SCORE_SOURCES`
   (score computed from tiers the source states: Boston, Detroit, Louisiana,
-  Maricopa, Pima, the four Paragon portals and the ten Colorado portals) /
+  Maricopa, Pima, the four Paragon portals, the ten Colorado portals,
+  Oklahoma and Mississippi (form items at their usual tier)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
