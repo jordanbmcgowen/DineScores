@@ -2004,6 +2004,14 @@ def fetch_austin(since_date=None, limit=100000):
             score = int(float(rec.get('score')))
         except (TypeError, ValueError):
             continue
+        # A published 0 is "not scored", never a zero: the dataset's lowest
+        # real score is 55 (measured 2026-11-29 over every row), and its seven
+        # zeros are warehouses and distributors (Aramark Refreshment Services,
+        # a tortilla plant, a tea wholesaler) with no violations, which
+        # shipped as F's at 0. With no violation text there is nothing to
+        # grade them from, so they are left out.
+        if score <= 0:
+            continue
 
         raw_addr = (rec.get('address') or '').strip()
         city = 'Austin'
