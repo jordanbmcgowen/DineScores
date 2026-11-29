@@ -300,6 +300,16 @@
    },
    "latest": "2026-09-20"
   },
+  "Marin County": {
+   "last_run": {
+    "at": "2026-11-29",
+    "detail": "",
+    "latest": "2026-11-25",
+    "records": 1635,
+    "status": "ok"
+   },
+   "latest": "2026-11-25"
+  },
   "McKinney": {
    "last_run": {
     "at": "2026-11-22",
@@ -479,6 +489,16 @@
     "status": "ok"
    },
    "latest": "2026-11-21"
+  },
+  "Salt Lake County": {
+   "last_run": {
+    "at": "2026-11-29",
+    "detail": "",
+    "latest": "2026-11-25",
+    "records": 6250,
+    "status": "ok"
+   },
+   "latest": "2025-10-31"
   },
   "San Diego County": {
    "last_run": {
@@ -1316,6 +1336,10 @@
     }
    }
   },
+  "Marin County Environmental Health Services": {
+   "group": "Marin County",
+   "latest": "2026-11-25"
+  },
   "McKinney Health Inspections": {
    "group": "McKinney",
    "latest": "2026-11-19"
@@ -1678,6 +1702,46 @@
   "Sacramento County Open Data": {
    "group": "Sacramento",
    "latest": "2026-11-21"
+  },
+  "Salt Lake County Health Department": {
+   "group": "Salt Lake County",
+   "hold": {
+    "date": "2025-11-01",
+    "failures": {
+     "2025-11-01|history p16 ctl72": 1,
+     "2025-11-01|history p16 ctl73": 1,
+     "2025-11-01|history p16 ctl74": 1,
+     "2025-11-01|history p16 ctl75": 1,
+     "2025-11-01|history p16 ctl76": 1,
+     "2025-11-01|history p16 ctl77": 1,
+     "2025-11-01|history p16 ctl78": 1,
+     "2025-11-01|history p16 ctl79": 1,
+     "2025-11-01|history p16 ctl80": 1,
+     "2025-11-01|history p16 ctl81": 1,
+     "2025-11-01|history p16 ctl82": 1,
+     "2025-11-01|history p17 ctl55": 1,
+     "2025-11-01|history p17 ctl56": 1,
+     "2025-11-01|history p17 ctl57": 1,
+     "2025-11-01|history p17 ctl58": 1,
+     "2025-11-01|history p17 ctl59": 1,
+     "2025-11-01|history p17 ctl60": 1,
+     "2025-11-01|history p17 ctl61": 1,
+     "2025-11-01|history p17 ctl62": 1,
+     "2025-11-01|history p17 ctl63": 1,
+     "2025-11-01|history p18 ctl61": 1,
+     "2025-11-01|history p18 ctl62": 1,
+     "2025-11-01|history p18 ctl63": 1,
+     "2025-11-01|history p18 ctl64": 1,
+     "2025-11-01|history p18 ctl65": 1,
+     "2025-11-01|history p18 ctl66": 1,
+     "2025-11-01|history p18 ctl67": 1,
+     "2025-11-01|history p18 ctl68": 1,
+     "2025-11-01|history p18 ctl69": 1,
+     "2025-11-01|history p18 ctl70": 1,
+     "2025-11-01|history p18 ctl71": 1
+    }
+   },
+   "latest": "2025-10-31"
   },
   "San Antonio Metro Health": {
    "group": "sanantonio",
