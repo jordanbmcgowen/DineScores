@@ -1,0 +1,153 @@
+[
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1080626&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1080626,
+  "facilityId": "OTQ5",
+  "columns": {
+   "0": "Inspection Date: 11-17-2026",
+   "1": "Comments: Facility must correct and maintain all noted violations.\r\n\r\nFailure to correct and maintain any and all violations may lead to legal action, citations, and/or closure. \r\n\r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system."
+  },
+  "violations": {
+   "0": [
+    "16 - food-contact surfaces; cleaned & sanitized",
+    "Comments: Soda nozzles unclean. Facility voluntarily cleaned/sanitized."
+   ],
+   "1": [
+    "16 - food-contact surfaces; cleaned & sanitized",
+    "Comments: Cutting board with deep grooves and heavy discoloration."
+   ],
+   "2": [
+    "25 - consumer advisory provided for raw/undercooked foods",
+    "Comments: Menu has consumer advisory but lacks the reminder to identify applicable menu items. "
+   ],
+   "3": [
+    "43 - in-use utensils; properly stored",
+    "Comments: Bowl/cup used as scoop and stored in dry goods/food items. Facility voluntarily removed."
+   ],
+   "4": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Torn door gasket observed on 1 door bain marie along cooks line. Repair/replace"
+   ],
+   "5": [
+    "53 - toilet facilities; properly constructed, supplied, & cleaned",
+    "Comments: (2xr) Covered waste receptacle lacking in unisex and/or women's restroom."
+   ],
+   "6": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: Plastic lid used to cover hole in wall in men's restroom. Seal plastic lid to wall or remove lid and repair hole."
+   ],
+   "7": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: Dust build-up on ceiling vent in kitchen. "
+   ]
+  }
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1072948&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1072948,
+  "facilityId": "OTQ5",
+  "columns": {
+   "0": "Inspection Date: 05-20-2026",
+   "1": "Comments: Follow up to check on repair of hot water in facility. \r\nFacility was closed upon arrival.\r\nAt time of inspection, hot and cold water is available to all sinks in facility, including 110F at three basin sink and 85F at all hand sinks.\r\nWalk in cooler observed at 31F at time of inspection. Facility has permission to resume use of walk in cooler.\r\nBain marie still out of service. Facility must send proof of repair before use on bain marie unit.\r\nMCOPH grants facility permission to reopen at this time contingent upon all other necessary approvals."
+  },
+  "violations": {}
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1072894&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1072894,
+  "facilityId": "OTQ5",
+  "columns": {
+   "0": "Inspection Date: 05-19-2026",
+   "1": "Comments: Upon arrival facility stated hot water was unavailable to all sinks inside of facility and has voluntarily closed and must remain closed until written permission is given by MCOPH. Contact MCOPH for an opening inspection.\r\nIf after hours call [phone] and follow the instructions for the \"on-call\" or emergency system.\r\nHot water of 85F must be available at all hand washing sinks. Hot water of 110F must be available at 3 bay sink.\r\nFacility must retain copies of all work orders. \r\n\r\nFacility must correct and maintain all noted violations.\r\n\r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system.\r\n\r\nFailure to correct and maintain any and all violations may lead to legal action, citations, and/or closure.\r\n\r\nFacility may be subject to legal action for failure to cease operation and notify MCOPH of an immanent public health hazard."
+  },
+  "violations": {
+   "11": [
+    "53 - toilet facilities; properly constructed, supplied, & cleaned",
+    "Comments: Covered waste receptacle lacking in unisex and/or women's restroom."
+   ],
+   "12": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: Damaged and missing cove base in kitchen."
+   ],
+   "13": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: Damaged plastic lid used to cover hole in men's restroom. Facility removed."
+   ],
+   "0": [
+    "2 - certified food protection manager",
+    "Comments: MCOPH Certified Food Sanitation Manager Certificate not posted at time of inspection. Facility provided."
+   ],
+   "1": [
+    "16 - food-contact surfaces; cleaned & sanitized",
+    "Comments: Soda nozzles unclean. Facility voluntarily cleaned/sanitized."
+   ],
+   "2": [
+    "16 - food-contact surfaces; cleaned & sanitized",
+    "Comments: Cutting board with deep grooves and heavy discoloration."
+   ],
+   "3": [
+    "22 - proper cold holding temperatures",
+    "Comments: Foods with internal temperature of 47-50F in walk in cooler and 2 door bain marie. Facility voluntarily discarded all TCS foods with internal temperature of 48-50F and relocated all TCS foods with internal temperature of up to 47F to a different cold holding unit to rapidly cool. Facility must immediately stop using the unit. Facility may not use the unit until serviced by licensed professional, AND unit is operating at 41F or below, AND written permission is granted by MCOPH. Failure to comply or await permission before using unit may lead to legal action. Email service report showing corrected operating temperature to the contact provided by your EHS."
+   ],
+   "4": [
+    "33 - proper cooling methods used; adequate equipment for temperature control",
+    "Comments: Walk in cooler observed with internal temperature of 61F. Facility voluntarily discarded all TCS foods with internal temperature of 48-50F and relocated all TCS foods with internal temperature of up to 47F to a different cold holding unit to rapidly cool. Facility must immediately stop using the unit. Facility may not use the unit until serviced by licensed professional, AND unit is operating at 41F or below, AND written permission is granted by MCOPH. Failure to comply or await permission before using unit may lead to legal action. Email service report showing corrected operating temperature to the contact provided by your EHS."
+   ],
+   "5": [
+    "33 - proper cooling methods used; adequate equipment for temperature control",
+    "Comments: 2 door bain marie observed with internal temperature of 50F. Facility voluntarily relocated all TCS foods with internal temperature of up to 47F to a different cold holding unit to rapidly cool. Facility must immediately stop using the unit. Facility may not use the unit until serviced by licensed professional, AND unit is operating at 41F or below, AND written permission is granted by MCOPH. Failure to comply or await permission before using unit may lead to legal action. Email service report showing corrected operating temperature to the contact provided by your EHS."
+   ],
+   "6": [
+    "37 - food properly labeled; original container",
+    "Comments: Common name label lacking on secondary dry goods containers and dry goods stored in original containers."
+   ],
+   "7": [
+    "43 - in-use utensils; properly stored",
+    "Comments: Tongs stored on oven door handle along cooks line. Facility removed."
+   ],
+   "8": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Torn door gasket observed on multiple refrigerators. Repair/replace"
+   ],
+   "9": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Aluminum foil lining equipment under cooks-line. Facility removed."
+   ],
+   "10": [
+    "50 - hot & cold water available; adequate pressure",
+    "Comments: Hot water unavailable to all sinks inside of facility.  Facility has voluntarily closed and must remain closed until granted permission to MCOPH."
+   ]
+  }
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1031584&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1031584,
+  "facilityId": "OTQ5",
+  "columns": {
+   "0": "Inspection Date: 11-13-2025",
+   "1": "Comments: Facility must correct and maintain all noted violations"
+  },
+  "violations": {
+   "0": [
+    "2 - certified food protection manager",
+    "Comments: 3XR Facility lacking a Certified Food Sanitation Manager (CFSM) issued by Montgomery County Office of Public Health (MCOPH) or previous certificate has expired. Facility has current Serv-Safe certified employees. Facility must submit reciprocity application within 5 days. EHS emailed copy of reciprocity application and fee schedule."
+   ],
+   "1": [
+    "36 - thermometers provided & accurate",
+    "Comments: Facility lacking visible accurate thermometers in several cold units."
+   ],
+   "2": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Multiple sinks in facility loose from wall.  Re-seal any loose sinks to wall. "
+   ],
+   "3": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Aluminum foil lining equipment under cooks-line. "
+   ],
+   "4": [
+    "53 - toilet facilities; properly constructed, supplied, & cleaned",
+    "Comments: Covered waste receptacle lacking in women's restroom."
+   ]
+  }
+ }
+]

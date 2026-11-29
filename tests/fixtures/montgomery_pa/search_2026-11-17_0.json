@@ -1,0 +1,47 @@
+[
+ {
+  "mapAddress": "323 OLD YORK RD \r\nJENKINTOWN, PA 19046 ",
+  "columns": {
+   "0": "323 OLD YORK RD \r\nJENKINTOWN, PA 19046 ",
+   "1": "Last Inspection Date: 11-17-2026"
+  },
+  "id": "MjYw",
+  "name": "Applebee's Neighborhood Grill & Bar"
+ },
+ {
+  "mapAddress": "858 EASTON RD \r\nHORSHAM, PA 19044 ",
+  "columns": {
+   "0": "858 EASTON RD \r\nHORSHAM, PA 19044 ",
+   "1": "Last Inspection Date: 11-17-2026"
+  },
+  "id": "NDg1",
+  "name": "Lancers Diner"
+ },
+ {
+  "mapAddress": "870 EASTON RD \r\nHORSHAM, PA 19044 ",
+  "columns": {
+   "0": "870 EASTON RD \r\nHORSHAM, PA 19044 ",
+   "1": "Last Inspection Date: 11-17-2026"
+  },
+  "id": "ODk0",
+  "name": "Lee's Hoagie House of Horsham"
+ },
+ {
+  "mapAddress": "708 W Ridge Pike \r\nLimerick, PA 19468",
+  "columns": {
+   "0": "708 W Ridge Pike \r\nLimerick, PA 19468",
+   "1": "Last Inspection Date: 11-17-2026"
+  },
+  "id": "OTQ5",
+  "name": "Craft Ale House"
+ },
+ {
+  "mapAddress": "575 HORSHAM ROAD, UNIT C-25 \r\nHORSHAM, PA 19044 ",
+  "columns": {
+   "0": "575 HORSHAM ROAD, UNIT C-25 \r\nHORSHAM, PA 19044 ",
+   "1": "Last Inspection Date: 11-17-2026"
+  },
+  "id": "MTI1NA==",
+  "name": "Sushiwa"
+ }
+]

@@ -1,0 +1,155 @@
+[
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1080612&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1080612,
+  "facilityId": "NDg1",
+  "columns": {
+   "0": "Inspection Date: 11-17-2026",
+   "1": "Comments: Facility must correct and maintain all noted violations.\r\n\r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system."
+  },
+  "violations": {
+   "0": [
+    "16 - food-contact surfaces; cleaned & sanitized",
+    "Comments: gaps around butcher block cutting board at prep station with accumulation in gaps around board. "
+   ],
+   "1": [
+    "23 - proper date marking & disposition",
+    "Comments: Some foods given 10 or 30 day shelf lifes, all foods with in date. \n\nAll foods that are TCS, RTE, and held longer than 24hrs must be marked with a discard date not to exceed 7days or the manufacturers sell by date, which ever is shorter. Commercially processed foods must also include an open date. EHS left copy of date marking guidance document at the time of inspection."
+   ],
+   "2": [
+    "25 - consumer advisory provided for raw/undercooked foods",
+    "Comments: menu has advisory and asterisks. asterisks lacking on applicable menu items and is used for other purposes."
+   ],
+   "3": [
+    "43 - in-use utensils; properly stored",
+    "Comments: utensils stored in crevices between prep units. "
+   ],
+   "4": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: ensure all sinks and drain boards are sealed to wall. lacking on most sinks. "
+   ],
+   "5": [
+    "48 - warewashing facilities; installed, maintained, & used; test strips",
+    "Comments: Facility does not have at least 2 sink stopper for 3 compartment sink. facility able to supply by end of inspection. "
+   ],
+   "6": [
+    "49 - non-food contact surfaces clean",
+    "Comments: underside of refrigeration door handle with accumulation on walk-in refrig 3, prep refrig. "
+   ],
+   "7": [
+    "56 - adequate ventilation and lighting; designated areas used",
+    "Comments: employee food and beverages in work areas."
+   ],
+   "8": [
+    "56 - adequate ventilation and lighting; designated areas used",
+    "Comments: personal items stored over / on work and storage surfaces. "
+   ]
+  }
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1068477&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1068477,
+  "facilityId": "NDg1",
+  "columns": {
+   "0": "Inspection Date: 03-24-2026",
+   "1": "Comments: Facility must correct and maintain all noted violations.\r\n\r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system."
+  },
+  "violations": {
+   "11": [
+    "56 - adequate ventilation and lighting; designated areas used",
+    "Comments: employee beverages in proper container but stored on prep surface or over storage. "
+   ],
+   "12": [
+    "56 - adequate ventilation and lighting; designated areas used",
+    "Comments: personal items, hats, phones, coats, bags, stored hung from bakery rack, shelves etc.  "
+   ],
+   "0": [
+    "10 - adequate handwashing facilities supplied & accessible",
+    "Comments: lacking hand washing signage at counter Hand sink and cooks line hand sink. "
+   ],
+   "1": [
+    "15 - food separated & protected",
+    "Comments: raw animal food packaged by facility over foods in walk-in freezer and 1 dr freezer by bakery station."
+   ],
+   "2": [
+    "25 - consumer advisory provided for raw/undercooked foods",
+    "Comments: menu has advisory and asterisks. asterisks lacking on applicable menu items and is used for other purposes. "
+   ],
+   "3": [
+    "28 - toxic substances properly identified, stored, & used",
+    "Comments: first aid items stored on top of rear ice machine. "
+   ],
+   "4": [
+    "38 - insect, rodents & animals not present",
+    "Comments: gap at middle of rear double doors. "
+   ],
+   "5": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: three basin prep sink not sealed to wall. "
+   ],
+   "6": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: inside of microwave door not smooth nonporous and easily cleaned. inner door trim broken and missing. "
+   ],
+   "7": [
+    "48 - warewashing facilities; installed, maintained, & used; test strips",
+    "Comments: chlorine test strips on hand have expired. "
+   ],
+   "8": [
+    "49 - non-food contact surfaces clean",
+    "Comments: underside of shake blender heads with dried accumulation. "
+   ],
+   "9": [
+    "49 - non-food contact surfaces clean",
+    "Comments: underside of refrigeration door handle with accumulation on 1 dr refrig at end of cooks line. "
+   ],
+   "10": [
+    "56 - adequate ventilation and lighting; designated areas used",
+    "Comments: light bulb not shielded or shatter resistant on 2 dr freezer at bakery station. "
+   ]
+  }
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=959267&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 959267,
+  "facilityId": "NDg1",
+  "columns": {
+   "0": "Inspection Date: 04-16-2025",
+   "1": "Comments: Facility must correct and maintain all noted violations\r\nFailure to correct and maintain any and all violations may lead to legal action, citations, and/or closure. \r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" system."
+  },
+  "violations": {
+   "0": [
+    "23 - proper date marking & disposition",
+    "Comments: 2XR: Date marking lacking on food containers in refrigeration. All foods that are TCS, RTE, and held longer than 24hrs must be marked with a discard date not to exceed 7days or the manufacturers sell by date, which ever is shorter. Commercially processed foods must also include an open date. EHS left copy of date marking guidance document at the time of inspection."
+   ],
+   "1": [
+    "35 - approved thawing methods used",
+    "Comments: Facility thawing frozen fish in reduced oxygen packaging environment."
+   ],
+   "2": [
+    "38 - insect, rodents & animals not present",
+    "Comments: Rodent like droppings observed on grounds in ware wash room and basement. Facility must immediately clean and sanitize area. Facility must be treated by professional pest control service for the above mentioned pest. Report must be provided to MCOPH with in ten business days. Fax or email the service report to the contacts provided by the EHS."
+   ],
+   "3": [
+    "39 - contamination prevented during food preparation, storage and display",
+    "Comments: Paper towel lining salad greens in drawer refrig."
+   ],
+   "4": [
+    "39 - contamination prevented during food preparation, storage and display",
+    "Comments: Cases of food items not elevated off ground level in walk in refrig. "
+   ],
+   "5": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Rubber sealant observed hanging inside main ice maker."
+   ],
+   "6": [
+    "49 - non-food contact surfaces clean",
+    "Comments: Floors under cooking equipment with debis build up. "
+   ],
+   "7": [
+    "49 - non-food contact surfaces clean",
+    "Comments: Fan guards in walk in coolers unclean."
+   ]
+  }
+ }
+]

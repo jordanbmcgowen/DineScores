@@ -1,8 +1,8 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~68k restaurants embedded client-side (the 24 MB cap; each metro's ~610
-newest), ~376k in the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
+~69k restaurants embedded client-side (the 24 MB cap; each city's ~97
+newest since 2026-11-29, 8,588 cities), ~573k in the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
 Raleigh, Miami/Tampa/Orlando, Louisville, Minneapolis, Cincinnati,
 Montgomery County MD, Detroit, Sacramento, Fairfax County, Portland OR
@@ -26,7 +26,12 @@ Santa Rosa, Petaluma, Healdsburg, Sonoma, Sebastopol, Windsor, Rohnert
 Park, Glen Ellen; and, since 2026-11-27, Hawaii statewide (Honolulu,
 Kailua-Kona, Hilo, Maui, Kauai), Akron/Summit County OH, Placer County CA
 (Roseville, Rocklin, Auburn, Truckee) and Platte County MO (Parkville,
-Platte City, Riverside)) plus all of Florida, New York State, Delaware, South Carolina, Alabama
+Platte City, Riverside); and, since 2026-11-29, Philadelphia and
+Montgomery County PA (King of Prussia, Norristown, Lower Merion)) plus all of
+Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
+also carries the county and town health departments that post there; not
+Allegheny/Pittsburgh), North Carolina (since 2026-11-29: every county but
+Wake, which has its own source), Florida, New York State, Delaware, South Carolina, Alabama
 (since 2026-11-27: ADPH's statewide scores, 64 of 67 counties; not Birmingham
 or Mobile), Georgia
 (Atlanta: Fulton/DeKalb/Cobb and the other 153 counties; Gwinnett/Newton/
@@ -521,7 +526,13 @@ read yet. The ones worth building next:
   keep the same FRACTION of every city's newest records, never below the
   floor (`_embed_trim`; the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
-  cities: 73% each, New York 610, a new city at the 1,000 cap 730). Dropping the globally
+  cities: 73% each, New York 610, a new city at the 1,000 cap 730). The 2026-11-29
+  rebuild (8,588 cities after Pennsylvania and North Carolina): main's file
+  already held at most 194 a city, so the backfill's new cities were capped
+  at the same 194 (`DATA_JS_TOP_PER_CITY`) and the floor lowered from 20 to
+  10; uncapped, their fresh 1,000s took the cap from every kept metro
+  (Chicago 10, Miami 78) and the floors alone (78k records at 20) did not
+  fit. Every city now keeps about half of its 194, 97. Dropping the globally
   oldest records instead let a few hundred small towns' newest inspections
   push the metros out one record at a time (Dallas would have kept ~150),
   levelling every city to the same COUNT gave each metro ~158, and the
@@ -1095,6 +1106,47 @@ read yet. The ones worth building next:
   never shipped. A report with fewer rows than its counters is unread
   (dropped and held), more rows ship. One host for all four databases: one
   shared throttle, 1 request a second; each window starts 14 days early.
+- **Pennsylvania (PDA) is one ASP.NET search page; read it day by day and
+  check every count.** `fetch_pennsylvania` posts a one-day search
+  (`pafoodsafety.pa.gov`, 15 rows a page, `PA_SEARCH_CAP` 500 a search),
+  pages the grid and opens each row's violations postback, whose citations
+  must number the row's "Violation(s) N" or the inspection is unread
+  (dropped, held per day and key). Rows nested under a row are its past
+  inspections (`PA_PAST_ROW_RE`), not rows. A day at the cap or a row the
+  layout no longer matches raises. The site also carries the inspections of
+  the county and town departments that post there (Chester County, Bucks
+  townships, Muhlenberg ...; the row's jurisdiction). Citations are Food
+  Code sections ("3 - 501.16(A1)", PA's own "46.1201"); the tier is the Food
+  Code's for that section (`_pa_code_tier`: `PA_CODE_TIERS`, then
+  `CO_SECTION_TIERS` with the paragraph letter breaking ties, ~86% of
+  citations), else keywords. An "Out" compliance verdict caps the score at
+  79 (`PA_OUT_RISK_CAP`, like San Francisco's conditional pass; owner to
+  confirm). Opening, pre-opening and plan reviews are skipped.
+- **Philadelphia and Montgomery County PA are Tyler portals on the FDA form;
+  score the form items.** Philadelphia (`philadelphia-pa.healthinspections.us`,
+  the search.cfm template) filters on each facility's LAST inspection and
+  caps a search at 100 (a capped day is re-read ZIP by ZIP); each facility
+  page lists every inspection as "<item> <text>" lines on the 2013 form,
+  mapped to the 2017 form's item (`fda2013_item_tier`) and its usual tier
+  (`CO_ITEM_TIERS` + `FDA_FORM_EXTRA_TIERS`). Items 55+ are city ordinances
+  and never score. An inspection citing nothing ships only when its full
+  report's grid shows no OUT item (`_phl_report_outs`), else it is held.
+  Montgomery County is the Georgia/Louisiana publicportals API (needs
+  `municipality: 'ANY'`, exclusive date bounds) on the 2017 form. On both,
+  the plumbing item (2013 49, 2017 51) is core unless the INSPECTOR'S words
+  name backflow, a cross-connection, an air gap or sewage (the 2017 item's
+  title itself says "backflow devices": judge the notes, not the title).
+  Montgomery skips visits whose comments say no inspection was done and caps
+  a closure at 65. Both carry `metro` 'Philadelphia'.
+- **North Carolina is the state's CDP site, one CSV export per county.**
+  `fetch_north_carolina` reads `public.cdpehs.com/NCENVPBL` county by county
+  (`ESTTST_CTY` = the county's alphabetical number), a date-filter postback
+  then the CSV export, header checked. Official 0-100 score only (no
+  violations: those are one postback per inspection), floored, so an 89.5
+  stays the B the state's card shows. Types 1 Restaurant, 2 Food Stand and
+  30 Meat Market ship; Wake County is skipped (`fetch_wake`). No holds: every
+  run re-reads `NC_REREAD_DAYS` (35); an unreadable county makes the group
+  'error'.
 
 ## Jev violation reader
 

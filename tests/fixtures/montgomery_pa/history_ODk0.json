@@ -1,0 +1,189 @@
+[
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1080617&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1080617,
+  "facilityId": "ODk0",
+  "columns": {
+   "0": "Inspection Date: 11-17-2026",
+   "1": "Comments: Facility must correct and maintain all noted violations.\r\n\r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system."
+  },
+  "violations": {
+   "11": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: lacking cove base in broom closet. "
+   ],
+   "12": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: damaged / missing tiles in BIB closet. Restore washable flooring. "
+   ],
+   "0": [
+    "1 - person in charge present, demonstrates knowledge, and performs duties",
+    "Comments: Facility lacking sign stating that The most recent health inspection report is available on request. Sign must be posted conspicuously for the public. "
+   ],
+   "1": [
+    "22 - proper cold holding temperatures",
+    "Comments: mayo in front cold unit at 48F. all other products in top and bottom at temp. Facility voluntarily discarded. "
+   ],
+   "2": [
+    "28 - toxic substances properly identified, stored, & used",
+    "Comments: first aid stored on table with single use items. "
+   ],
+   "3": [
+    "28 - toxic substances properly identified, stored, & used",
+    "Comments: mineral oil squeeze bottle not labelled. "
+   ],
+   "4": [
+    "39 - contamination prevented during food preparation, storage and display",
+    "Comments: condensate drain line not shielded when over food in walk-in refrig."
+   ],
+   "5": [
+    "43 - in-use utensils; properly stored",
+    "Comments: knives stored in crevice between front prep units. "
+   ],
+   "6": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: secure mop sink to wall and seal."
+   ],
+   "7": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: door gasket torn on walk-in refrig "
+   ],
+   "8": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: caulk front hand sink to wall. "
+   ],
+   "9": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: gaps at metal chase under front hand sink, seal in place. "
+   ],
+   "10": [
+    "49 - non-food contact surfaces clean",
+    "Comments: fan guards in walk-in refrig with dust accumulation. "
+   ]
+  }
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1068586&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1068586,
+  "facilityId": "ODk0",
+  "columns": {
+   "0": "Inspection Date: 03-27-2026",
+   "1": "Comments: Follow-up to non-functioning hand sink in rear of kitchen. \r\n\r\nFacility has replaced faucet and hand sink is fully operational and stocked with soap and paper towels.\r\n\r\nFacility has hot and cold water of adequate temperature and pressure. Hand sinks and restrooms are fully stock. Refrigeration operating at appropriate temperatures.\r\n\r\nUnable to sign due to technical issue."
+  },
+  "violations": {}
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=1068503&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 1068503,
+  "facilityId": "ODk0",
+  "columns": {
+   "0": "Inspection Date: 03-24-2026",
+   "1": "Comments: Facility must correct and maintain all noted violations.\r\n\r\nIn the event of an emergency such as power outage, loss of water supply, loss of hot water, fire, flood, sewage leak / back-up or other imminent health hazard; facility MUST cease all operation and notify MCOPH immediately. Failure to comply may result in legal action. If after hours call [phone] and follow the instructions for the \"on-call\" or emergency system."
+  },
+  "violations": {
+   "0": [
+    "10 - adequate handwashing facilities supplied & accessible",
+    "Comments: rear hand sink with faucet broken. Facility provided receipt showing part arriving Thursday. EHS to conduct follow-up inspection Thursday. Failure to comply could lead to legal action. "
+   ],
+   "1": [
+    "13 - food in good condition, safe, & unadulterated",
+    "Comments: can of cheese sauce with dent at side forming corners. Facility set aside for credit. "
+   ],
+   "2": [
+    "23 - proper date marking & disposition",
+    "Comments: Lacking open and discard dates on sliced lunch meats and open loaves. \n\nAll foods that are TCS, RTE, and held longer than 24hrs must be marked with a discard date not to exceed 7days or the manufacturers sell by date, which ever is shorter. Commercially processed foods must also include an open date. EHS left copy of date marking guidance document at the time of inspection."
+   ],
+   "3": [
+    "28 - toxic substances properly identified, stored, & used",
+    "Comments: chemical spray and hand moisturizer on dry storage shelf over foods. "
+   ],
+   "4": [
+    "38 - insect, rodents & animals not present",
+    "Comments: gap at bottom of side door. "
+   ],
+   "5": [
+    "39 - contamination prevented during food preparation, storage and display",
+    "Comments: condensate drain line not shielded when over food in walk-in refrig. "
+   ],
+   "6": [
+    "43 - in-use utensils; properly stored",
+    "Comments: single use souffle cup used as scoop and left in product. If staying in product utensil must have handle. "
+   ],
+   "7": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: gaps between hand sink and wall. caulk sinks to wall."
+   ],
+   "8": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: walk-in refrigerator door gasket torn. "
+   ],
+   "9": [
+    "48 - warewashing facilities; installed, maintained, & used; test strips",
+    "Comments: sanitizer test strips expired. "
+   ],
+   "10": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: Ceiling damaged in basement at area approved for food and single service items to be stored. Repair surface to a smooth, non porous surface"
+   ]
+  }
+ },
+ {
+  "printablePath": "../_templates/629/inspection/_report_full.cfm?inspectionID=959174&parentTableName=tblInspection&dsn=DHD_629&domainid=629&wguid=1367&wgunm=sysuser&wgdmn=629&logintime=\"00:00:00 AM\"&public=1",
+  "inspectionId": 959174,
+  "facilityId": "ODk0",
+  "columns": {
+   "0": "Inspection Date: 02-26-2025",
+   "1": "Comments: Facility must correct and maintain all noted violations\r\nFailure to correct and maintain any and all violations may lead to legal action, citations, and/or closure."
+  },
+  "violations": {
+   "11": [
+    "55 - physical facilities installed, maintained, and clean",
+    "Comments: Ceiling damaged in basement at area approved for food and single service items to be stored. Repair surface to a smooth, non porous surface."
+   ],
+   "0": [
+    "1 - person in charge present, demonstrates knowledge, and performs duties",
+    "Comments: Facility lacking sign stating that The most recent health inspection report is available on request. Sign must be posted conspicuously for the public. EHS supplied one."
+   ],
+   "1": [
+    "6 - proper eating, tasting, drinking or tobacco use",
+    "Comments: Employee beverage stored on food prep surface."
+   ],
+   "2": [
+    "35 - approved thawing methods used",
+    "Comments: Facility observed thawing frozen spinach in standing water at room temperature. Product still frozen and placed under cold water in food sink. "
+   ],
+   "3": [
+    "37 - food properly labeled; original container",
+    "Comments: Product lacking common name/ingredient labels in retail coolers. Deli salads. "
+   ],
+   "4": [
+    "38 - insect, rodents & animals not present",
+    "Comments: Rodent like droppings observed in soda closet and basement. Facility must immediately clean and sanitize area. Facility must be treated by professional pest control service for the above mentioned pest. Report must be provided to MCOPH with in ten business days. Fax or email the service report to the contacts provided by the EHS."
+   ],
+   "5": [
+    "40 - personal cleanliness",
+    "Comments: Food handler lacking hair/beard restraint"
+   ],
+   "6": [
+    "43 - in-use utensils; properly stored",
+    "Comments: Knife stored in space between prep unit and counter."
+   ],
+   "7": [
+    "45 - single-use & single-service articles; properly stored & used",
+    "Comments: Exposed single service items stored in unapproved basement area. "
+   ],
+   "8": [
+    "47 - food & non-food contact surfaces cleanable, properly designed, constructed & used",
+    "Comments: Lid to reach down freezer at cash register observed held together with duct tape. Surfaces must be smooth, non porous and cleanable "
+   ],
+   "9": [
+    "49 - non-food contact surfaces clean",
+    "Comments: Dust build up on ceiling fans and surfaces surrounding fans on main cooks line. Clean."
+   ],
+   "10": [
+    "54 - garbage & refuse properly disposed; facilities maintained",
+    "Comments: Dumpster lids open at time of inspection"
+   ]
+  }
+ }
+]
