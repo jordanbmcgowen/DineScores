@@ -1741,13 +1741,19 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Sonoma County, CA: no score; risk computed from the county's own
     # MAJ / MIN status on every cited item (MIN split by the form's risk
     # factor / good retail practice sections), capped by the placard rule.
-    'Sonoma County Environmental Health',    # Pennsylvania (2026-11-29): no score anywhere. The Department of
+    'Sonoma County Environmental Health',
+    # Pennsylvania (2026-11-29): no score anywhere. The Department of
     # Agriculture's lines cite the Food Code provision, whose tier the
     # pipeline reads from the Colorado state library's table (_pa_code_tier);
     # Philadelphia's and Montgomery County's lines name the FDA form item,
     # which takes that item's usual tier (fda2013_item_tier, CO_ITEM_TIERS).
     'Pennsylvania Dept of Agriculture', 'Philadelphia Dept of Public Health',
     'Montgomery County Office of Public Health',
+    # Marin County, CA (2026-11-30): no score; the county's major flag on
+    # every cited section (minor split by the CalCode section), placard caps.
+    'Marin County Environmental Health Services',
+    # Salt Lake County, UT: the county's '*' / '**' marks on every cited code.
+    'Salt Lake County Health Department',
 })
 # Sources whose per-line tier is stated by the source (a level, points, a
 # demerit band, a critical flag).
@@ -1819,10 +1825,13 @@ SOURCE_TIER_SOURCES = frozenset({
     # never re-tiered or re-scored.
     'Napa County Environmental Health',
     # Sonoma County, CA: every cited item's Status is the county's MAJ / MIN.
-    'Sonoma County Environmental Health',    # Pennsylvania: the Food Code provision cited (the state) or the FDA form
+    'Sonoma County Environmental Health',
+    # Pennsylvania: the Food Code provision cited (the state) or the FDA form
     # item cited (Philadelphia, Montgomery County) fixes the tier.
     'Pennsylvania Dept of Agriculture', 'Philadelphia Dept of Public Health',
     'Montgomery County Office of Public Health',
+    # Marin County: the county's major flag; Salt Lake County: its '*' / '**'.
+    'Marin County Environmental Health Services', 'Salt Lake County Health Department',
 })
 # Sources whose tier was bounded by a per-item rule the stored row no longer
 # carries (Chicago's item number, NYC's critical flag): a stored core line

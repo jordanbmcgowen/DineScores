@@ -20577,6 +20577,498 @@ def fetch_north_carolina(since_date=None, limit=None):
     return results
 
 
+# ─── SALT LAKE COUNTY, UT (CDP public portal) ─────────────────────────────
+# Salt Lake County Health Department publishes on CDP's public site
+# (public.cdpehs.com/UTENVPBL), an ASP.NET app whose session lives in the
+# URL. Probed live 2026-11-29: the establishment list filters on inspection
+# area ('Food Service', ~5,600 places on 56 pages of 100) and nothing else,
+# so every run opens every establishment's history (one postback each; a
+# re-posted list page answers any row, in any order). A history row carries
+# the date, the inspection type, the county's score (its demerit points)
+# and the critical / non-critical counts; the report postback lists each
+# cited county code with the observation, critical Yes/No and the
+# occurrences. The county marks each code's tier: '*' Priority (cold and
+# hot holding, separation, food-contact cleaning), '**' Priority Foundation
+# (date marking, handwashing sink, hand drying), the rest Core, and the
+# shipped risk score is 100 - 5P - 2PF - C over the cited lines, as for
+# every source that states a tier. The county's own score (kept as
+# original_score) is a heavier demerit scale: its median is 16 points and a
+# quarter of inspections pass 30, so 100 - it made 25% of the county's
+# inspections F's against 12% on the tiers (2026-11-29, 6,250 inspections);
+# its points per code are the county's own (no fixed weights reproduce them
+# over 397 reports). A report is complete when its critical lines' occurrences add
+# up to the history row's critical count and the rest to its non-critical
+# count (397 of 397 did); one that does not is unread, dropped and held.
+# Mobile units, schools and temporary events are
+# left out by establishment type; pre-opening visits by inspection type.
+SL_ROOT = 'https://public.cdpehs.com/UTENVPBL/'
+SL_GROUP = 'Salt Lake County'
+SL_SOURCE = 'Salt Lake County Health Department'
+SL_PAGE = 'ctl00$PageContent$'
+SL_AREA = 'Food Service'
+SL_WORKERS = int(os.environ.get('SL_WORKERS', '3'))
+SL_DELAY = float(os.environ.get('SL_DELAY', '0.4'))
+SL_RETRIES = 3
+SL_TIMEOUT = 90
+SL_HISTORY_DAYS = 400
+SL_TEST_WINDOW_DAYS = 10
+SL_MIN_ESTABLISHMENTS = 2000            # a full list below this raises
+SL_EXCLUDED_TYPE_RE = re.compile(r'mobile|school|temporary|seasonal|child ?care|day ?care', re.I)
+SL_SKIP_INSPECTION_RE = re.compile(r'pre-?opening|plan review|consult', re.I)
+SL_METRO = ''                           # like Utah County's records
+
+
+def _sl_text(h):
+    return re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', h or ''))).strip()
+
+
+def _sl_history_rows(page):
+    """[(ctl, [date, type, score, critical, noncritical]), ...] from an
+    establishment's history page."""
+    out = []
+    parts = re.split(r'id="ctl00_PageContent_INSPECTIONTableControlRepeater_(ctl\d+)_ViolButton__Button"', page)
+    for k in range(1, len(parts), 2):
+        tds = re.findall(r'<td[^>]*class="ttc"[^>]*>(.*?)</td>', parts[k + 1], re.S)[:5]
+        out.append((parts[k], [_sl_text(x) for x in tds]))
+    return out
+
+
+def _sl_establishment(page):
+    """(name, street, city, zip, type) from a history or report page, or None."""
+    t = _sl_text(page)
+    m = re.search(r'Establishment Information Name (.*?) Address (.*?) City/State/ZIP (.*?), UT (\d{5})?.*?'
+                  r'Establishment Type (.*?) Rank', t)
+    if not m:
+        return None
+    return m.group(1).strip(), m.group(2).strip(), m.group(3).strip(), m.group(4) or '', m.group(5).strip()
+
+
+def _sl_report_lines(page):
+    """[(code, text, critical, occurrences, title), ...] from a report page,
+    or None when the violation table is missing."""
+    if 'Violation Summary' not in page:
+        return None
+    out = []
+    parts = re.split(r'id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlRepeater_ctl\d+_MyTR"', page)
+    for body in parts[1:]:
+        tds = [_sl_text(x) for x in re.findall(r'<td class="ttc"[^>]*>(.*?)</td>\s*(?=<td class="ttc"|</tr>)',
+                                                  body, re.S)]
+        if len(tds) < 7:
+            return None
+        try:
+            occ = int(tds[4] or '1')
+        except ValueError:
+            return None
+        out.append((tds[0], tds[1], tds[3].lower().startswith('y'), occ, tds[6]))
+    return out
+
+
+def _sl_tier(code, critical):
+    if code.endswith('**'):
+        return 'priority_foundation'
+    if critical:
+        return 'priority'
+    return 'core'
+
+
+def _sl_build(est, row, lines, url):
+    """The record for one inspection, or (None, why)."""
+    name, street, city, zip5, est_type = est
+    date_s, itype, score_s = row[0], row[1], row[2]
+    try:
+        date = datetime.strptime(date_s, '%m/%d/%Y').strftime('%Y-%m-%d')
+        county = int(score_s or 0)
+    except ValueError:
+        return None, 'unreadable row'
+    crit_n, other_n = int(row[3] or 0) if row[3].isdigit() else -1, int(row[4] or 0) if row[4].isdigit() else -1
+    if (row[3] and crit_n < 0) or (row[4] and other_n < 0):
+        return None, 'unreadable counts'
+    if (sum(o for _, _, c, o, _ in lines if c), sum(o for _, _, c, o, _ in lines if not c)) != (max(crit_n, 0), max(other_n, 0)):
+        return None, 'cited lines do not match the published counts'
+    violations = []
+    for code, text, critical, occ, title in lines:
+        tier = _sl_tier(code, critical)
+        body = f"{title.rstrip('*').rstrip('.').strip()}: {text}" if title else text
+        violations.append([classify_violation(body)[0], tier, body[:600]])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(street),
+        'city': _nc_title(city),
+        'state': 'UT',
+        'zip': zip5,
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': county,
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': re.sub(r'^\d+\s*-\s*', '', itype),
+        'results': '',
+        'source': SL_SOURCE,
+        'source_url': url,
+        'source_id': 'sl_' + hashlib.md5(f'{name}|{street}|{city}|{date}|{itype}'.encode()).hexdigest()[:16],
+        'metro': SL_METRO,
+    }, None
+
+
+class _SLSession:
+    """One portal session (the session id is in the URL)."""
+    def __init__(self):
+        self.s = requests.Session()
+        self.s.headers.update({'User-Agent': CHROME_UA})
+        self.url = None
+
+    def _post(self, url, page, target, extra=None):
+        form = _pa_hidden(page)
+        form[SL_PAGE + 'CODE_DESCRIPTIONFilter'] = SL_AREA
+        form.update(extra or {})
+        form.update({'__EVENTTARGET': target, '__EVENTARGUMENT': ''})
+        last = ''
+        for attempt in range(1, SL_RETRIES + 1):
+            try:
+                time.sleep(SL_DELAY)
+                r = self.s.post(url, data=form, timeout=SL_TIMEOUT)
+                if r.status_code == 200 and 'Internal_Server_Error' not in r.url:
+                    return r
+                last = f'HTTP {r.status_code} {r.url[-40:]}'
+            except requests.RequestException as e:
+                last = str(e)[:100]
+            if _past_deadline():
+                break
+            time.sleep(5 * attempt)
+        raise requests.RequestException(last)
+
+    def first_page(self):
+        r = self.s.get(SL_ROOT, timeout=SL_TIMEOUT)
+        if r.status_code != 200 or 'VW_EST_PUBLICSearch' not in r.text:
+            raise requests.RequestException(f'HTTP {r.status_code} on the search page')
+        self.url = r.url
+        return self._post(self.url, r.text, SL_PAGE + 'VW_EST_PUBLICSearch').text
+
+    def next_page(self, page):
+        return self._post(self.url, page, SL_PAGE + 'VW_EST_PUBLICPagination$_NextPage').text
+
+    def history(self, page, ctl):
+        r = self._post(self.url, page, f'{SL_PAGE}VW_EST_PUBLICTableControlRepeater${ctl}$InspButton$_Button')
+        return r.url, r.text
+
+    def report(self, hist_url, hist_page, ctl):
+        return self._post(hist_url, hist_page,
+                          f'{SL_PAGE}INSPECTIONTableControlRepeater${ctl}$ViolButton$_Button').text
+
+
+def _sl_page_rows(page):
+    return re.findall(r'VW_EST_PUBLICTableControlRepeater\$(ctl\d+)\$InspButton\$_Button', page)
+
+
+def _sl_page_count(page):
+    m = re.search(r'of (\d+)\s*Go', _sl_text(page))
+    return int(m.group(1)) if m else None
+
+
+def fetch_salt_lake(since_date=None, limit=None):
+    """
+    Fetch Salt Lake County food inspections from the CDP portal (see the
+    section notes). Window: since_date; test mode the last
+    SL_TEST_WINDOW_DAYS; no since and no limit SL_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    if since_date:
+        since = str(since_date)[:10]
+    else:
+        since = (now - timedelta(days=SL_TEST_WINDOW_DAYS if limit else SL_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Salt Lake County data (since={since}, limit={limit}, workers={SL_WORKERS})")
+    probe = _SLSession()
+    first = probe.first_page()
+    pages = _sl_page_count(first)
+    if not pages:
+        raise RuntimeError('Salt Lake County: the establishment list shows no page count; the site changed')
+    max_pages = int(os.environ.get('SL_MAX_PAGES') or 0) or (2 if limit else pages)
+    results, skipped, types = [], defaultdict(int), defaultdict(int)
+    unread, failed_pages, seen = [], [], [0]
+    lock = threading.Lock()
+
+    def worker(w):
+        sess = _SLSession() if w else probe
+        page = sess.first_page() if w else first
+        for p in range(1, max_pages + 1):
+            if p > 1:
+                try:
+                    page = sess.next_page(page)
+                except requests.RequestException as e:
+                    with lock:
+                        failed_pages.extend(range(p, max_pages + 1))
+                    log.warning(f"  Salt Lake County: list page {p} unreadable ({e}); worker {w} stops")
+                    return
+            if (p - 1) % SL_WORKERS != w:
+                continue
+            if _past_deadline():
+                with lock:
+                    failed_pages.append(p)
+                continue
+            for ctl in _sl_page_rows(page):
+                try:
+                    hurl, hist = sess.history(page, ctl)
+                except requests.RequestException as e:
+                    with lock:
+                        unread.append((since, f'history p{p} {ctl}', str(e)[:80]))
+                    continue
+                est = _sl_establishment(hist)
+                if not est:              # an error page served as 200 (31 of 5,587 on 2026-11-29); once more
+                    time.sleep(5)
+                    try:
+                        hurl, hist = sess.history(page, ctl)
+                        est = _sl_establishment(hist)
+                    except requests.RequestException:
+                        pass
+                with lock:
+                    seen[0] += 1
+                if not est:
+                    with lock:
+                        unread.append((since, f'history p{p} {ctl}', 'no establishment block'))
+                    continue
+                with lock:
+                    types[est[4]] += 1
+                if SL_EXCLUDED_TYPE_RE.search(est[4]) or DFW_HOLE_NON_RESTAURANT_RE.search(est[0]):
+                    with lock:
+                        skipped['establishment type'] += 1
+                    continue
+                for hctl, row in _sl_history_rows(hist):
+                    if len(row) < 5:
+                        continue
+                    try:
+                        date = datetime.strptime(row[0], '%m/%d/%Y').strftime('%Y-%m-%d')
+                    except ValueError:
+                        continue
+                    if date < since:
+                        continue
+                    if SL_SKIP_INSPECTION_RE.search(row[1]):
+                        with lock:
+                            skipped['inspection type'] += 1
+                        continue
+                    if (row[2] or '0') == '0' and not row[3] and not row[4]:
+                        lines = []                       # score 0, nothing cited: a clean report
+                    else:
+                        try:
+                            lines = _sl_report_lines(sess.report(hurl, hist, hctl))
+                        except requests.RequestException as e:
+                            lines, why = None, str(e)[:80]
+                        else:
+                            why = 'no violation table'
+                        if lines is None:
+                            with lock:
+                                unread.append((date, f'{est[0]}|{date}', why))
+                            continue
+                    rec, why = _sl_build(est, row, lines, SL_ROOT)
+                    with lock:
+                        if rec is None:
+                            unread.append((date, f'{est[0]}|{date}', why))
+                        else:
+                            results.append(rec)
+            log.info(f"  Salt Lake County: page {p}/{max_pages} read ({seen[0]} establishments so far)")
+
+    with ThreadPoolExecutor(max_workers=SL_WORKERS) as pool:
+        for f in [pool.submit(worker, w) for w in range(SL_WORKERS)]:
+            f.result()
+    log.info(f"  Salt Lake County: types {dict(sorted(types.items(), key=lambda kv: -kv[1])[:15])}")
+    if skipped:
+        log.info(f"  Salt Lake County: skipped {dict(skipped)}")
+    for date, key, why in sorted(unread):
+        _hold_freshness(SL_SOURCE, date, key=key)
+    if unread:
+        log.warning(f"  Salt Lake County: {len(unread)} unread, held: {sorted(unread)[:5]}")
+    if failed_pages:
+        _set_group_status(SL_GROUP, 'skipped' if _past_deadline() else 'error',
+                          f'{len(set(failed_pages))} list page(s) not read')
+        _hold_freshness(SL_SOURCE, since, counted=False, key='list')
+    if max_pages == pages and seen[0] < SL_MIN_ESTABLISHMENTS and not failed_pages:
+        raise RuntimeError(f'Salt Lake County: only {seen[0]} establishments listed; the site changed')
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Salt Lake County: {len(results)} inspections from {seen[0]} establishments")
+    return results
+
+
+# ─── MARIN COUNTY, CA (Socrata, one row per cited violation) ─────────────
+# Marin County Environmental Health Services publishes every food facility
+# inspection since 2014 on data.marincounty.gov (73zb-z5me), updated daily:
+# one row per cited violation (an inspection citing nothing is one row with
+# no violation_id), each with the CalCode section, is_major_violation and,
+# on about a fifth of rows, the inspector's text. No score: a major
+# violation is priority; a minor one is priority foundation when its
+# section is a food-handling one (CalCode below 114095: employees,
+# handwashing, temperatures, food sources and protection) and core when it
+# is equipment or the physical facility (114095 and up), as Sonoma's MIN
+# follows its form item; risk = 100 - 5P - 2PF - C over distinct sections.
+# The county's placard caps the score: YELLOW (a conditional pass, two or
+# more majors) at 79, RED (closure) at 65. Section titles are given only
+# where the section's subject is unambiguous (MARIN_SECTION_TITLES); the
+# rest read "CalCode <section>". Many recent inspections are entered late,
+# so every run re-reads MARIN_REREAD_DAYS.
+MARIN_URL = 'https://data.marincounty.gov/resource/73zb-z5me.json'
+MARIN_PAGE_URL = 'https://marinfoodinspection.org/FoodInspectionSearch'
+MARIN_GROUP = 'Marin County'
+MARIN_SOURCE = 'Marin County Environmental Health Services'
+MARIN_REREAD_DAYS = 45
+MARIN_HISTORY_DAYS = 400
+MARIN_TEST_WINDOW_DAYS = 14
+MARIN_YELLOW_CAP = 79
+MARIN_RED_CAP = 65
+MARIN_PF_BELOW = 114095
+MARIN_SECTION_TITLES = {
+    '113947.1': 'Food safety certification',
+    '113948': 'Food handler cards',
+    '113953': 'Handwashing facilities',
+    '113953.1': 'Handwashing facilities',
+    '113953.2': 'Handwashing supplies',
+    '113953.3': 'Handwashing',
+    '113953.c': 'Handwashing facilities',
+    '113996': 'Hot and cold holding temperatures',
+    '114000': 'Time as a public health control',
+    '114002': 'Cooling of food',
+    '114002.1': 'Cooling of food',
+    '114004': 'Reheating of food',
+}
+
+
+def _marin_q(s):
+    return ' '.join(str(s or '').strip().strip('"').split())
+
+
+def _marin_section(code):
+    m = re.search(r'(\d{6}(?:\.\w+)?)', _marin_q(code))
+    return m.group(1) if m else ''
+
+
+def _marin_tier(section, major):
+    if major:
+        return 'priority'
+    try:
+        return 'priority_foundation' if int(section[:6]) < MARIN_PF_BELOW else 'core'
+    except ValueError:
+        return 'core'
+
+
+def _marin_text(desc):
+    t = re.sub(r'<[^>]+>', ' ', html_lib.unescape(_marin_q(desc)))
+    return ' '.join(t.split())
+
+
+def _marin_build(rows):
+    """The record for one inspection (its rows), or (None, why)."""
+    head = rows[0]
+    if (head.get('inspection_result') or '').upper() == 'CASE':
+        return None, 'complaint case'
+    try:
+        date = str(head['inspection_date'])[:10]
+        datetime.strptime(date, '%Y-%m-%d')
+    except (KeyError, ValueError):
+        return None, 'no date'
+    addr = head.get('businessaddress') or {}
+    try:
+        human = json.loads(addr.get('human_address') or '{}')
+    except ValueError:
+        human = {}
+    street = _marin_q(human.get('address')) or _marin_q(head.get('formatted_address')).split(',')[0]
+    city = _marin_q(head.get('business_city')) or _marin_q(human.get('city'))
+    name = _marin_q(head.get('business_name'))
+    if not name or not street or not city:
+        return None, 'no name or address'
+    if DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        return None, 'school / child care name'
+    violations, seen = [], set()
+    for r in rows:
+        if not r.get('violation_id'):
+            continue
+        sec = _marin_section(r.get('violation_code'))
+        major = str(r.get('is_major_violation') or '').lower().startswith('y')
+        key = (sec or r.get('violation_id'), major)
+        text = _marin_text(r.get('violation_description'))
+        title = MARIN_SECTION_TITLES.get(sec) or (f'CalCode {sec}' if sec else 'Violation')
+        body = f'{title}: {text}' if text else title
+        if key in seen:
+            continue
+        seen.add(key)
+        violations.append([classify_violation(body)[0], _marin_tier(sec, major), body[:600]])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    placard = _marin_q(head.get('placard')).upper()
+    if placard == 'RED':
+        risk = min(risk, MARIN_RED_CAP)
+    elif placard == 'YELLOW':
+        risk = min(risk, MARIN_YELLOW_CAP)
+    lat = lng = None
+    try:
+        lat, lng = float(addr.get('latitude')), float(addr.get('longitude'))
+    except (TypeError, ValueError):
+        pass
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(street),
+        'city': _nc_title(city),
+        'state': 'CA',
+        'zip': _marin_q(head.get('business_postal_code'))[:5],
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': _marin_q(head.get('inspection_type')) or 'Routine',
+        'results': {'GREEN': 'Green placard', 'YELLOW': 'Yellow placard (conditional pass)',
+                    'RED': 'Red placard (closed)'}.get(placard, _marin_q(head.get('inspection_description'))),
+        'source': MARIN_SOURCE,
+        'source_url': MARIN_PAGE_URL,
+        'source_id': f"marin_{head.get('inspection_id')}",
+        'metro': '',                       # like Napa, Sonoma and San Francisco
+    }, None
+
+
+def fetch_marin(since_date=None, limit=None):
+    """Fetch Marin County food inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=MARIN_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=MARIN_TEST_WINDOW_DAYS if limit else MARIN_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Marin County data (since={since}, limit={limit})")
+    params = {'$where': f"inspection_date >= '{since}T00:00:00'", '$order': 'inspection_id, row_id',
+              '$limit': 5000, '$offset': 0}
+    rows = _socrata_fetch_pages(MARIN_URL, params, None)
+    by_insp = defaultdict(list)
+    for r in rows:
+        if r.get('inspection_id'):
+            by_insp[r['inspection_id']].append(r)
+    results, skipped = [], defaultdict(int)
+    for _, insp_rows in sorted(by_insp.items()):
+        rec, why = _marin_build(insp_rows)
+        if rec is None:
+            skipped[why] += 1
+        else:
+            results.append(rec)
+    if skipped:
+        log.info(f"  Marin County: skipped {dict(skipped)}")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Marin County: {len(results)} inspections from {len(rows)} rows")
+    return results
+
+
 # ─── MONTGOMERY COUNTY, PA (Tyler publicportals, the Georgia/Louisiana API) ──
 # The Montgomery County Office of Public Health (Norristown, Lower Merion,
 # Abington, King of Prussia ...) publishes on Tyler's publicportals product
@@ -22112,7 +22604,9 @@ def main():
             (('pennsylvania',), PA_GROUP, fetch_pennsylvania),
             (('philadelphia',), PHL_GROUP, fetch_philadelphia),
             (('montgomerypa',), MC_GROUP, fetch_montgomery_pa),
-            (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina)):
+            (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
+            (('saltlake',), SL_GROUP, fetch_salt_lake),
+            (('marin',), MARIN_GROUP, fetch_marin)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 

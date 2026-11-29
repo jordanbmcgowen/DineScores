@@ -27,7 +27,10 @@ Park, Glen Ellen; and, since 2026-11-27, Hawaii statewide (Honolulu,
 Kailua-Kona, Hilo, Maui, Kauai), Akron/Summit County OH, Placer County CA
 (Roseville, Rocklin, Auburn, Truckee) and Platte County MO (Parkville,
 Platte City, Riverside); and, since 2026-11-29, Philadelphia and
-Montgomery County PA (King of Prussia, Norristown, Lower Merion)) plus all of
+Montgomery County PA (King of Prussia, Norristown, Lower Merion); and,
+since 2026-11-30, Salt Lake County UT (Salt Lake City, West Valley City,
+Sandy, West Jordan) and Marin County CA (San Rafael, Novato, Mill Valley))
+plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
 Allegheny/Pittsburgh), North Carolina (since 2026-11-29: every county but
@@ -461,8 +464,8 @@ people covered per unit of work:
   department, not on the county portal). Earlier findings stand: Boulder
   County stale, Alameda County quarterly violation rows only, Allegheny
   placards only, Hawaii's Tyler host resets connections, Albuquerque's CSV
-  header-only since 2020; no machine-readable source for Denver, Salt Lake
-  County, Charlotte, Milwaukee, Madison,
+  header-only since 2020; no machine-readable source for Denver,
+  Charlotte, Milwaukee, Madison,
   Philadelphia, Baltimore, Riverside/San Bernardino, Spokane, Tacoma.
   (Kansas City MO turned out to be on Paragon Inspections Online and
   shipped 2026-11-23.)
@@ -1163,6 +1166,30 @@ read yet. The ones worth building next:
   30 Meat Market ship; Wake County is skipped (`fetch_wake`). No holds: every
   run re-reads `NC_REREAD_DAYS` (35); an unreadable county makes the group
   'error'.
+- **Salt Lake County UT is CDP too, but with no date filter.**
+  `fetch_salt_lake` reads `public.cdpehs.com/UTENVPBL` (the session id is
+  in the URL): the establishment list filtered to 'Food Service' (~5,600
+  places, 56 pages of 100), then EVERY establishment's history postback
+  each run (~45 min at `SL_WORKERS` 3, so it is on the Wednesday run), then
+  a report postback for each inspection in the window that cites anything.
+  The county marks each code's tier ('*' Priority, '**' Priority
+  Foundation, the rest Core) and risk = 100 - 5P - 2PF - C over the cited
+  lines; the county's own score (`original_score`) is a heavier demerit
+  scale (median 16, a quarter over 30) that would have made 25% of its
+  inspections F's against 12% on the tiers. A report is complete
+  when its critical lines' occurrences add up to the history row's critical
+  count and the rest to its non-critical count (397 of 397 did); otherwise
+  it is unread, dropped and held. Mobile units, schools and temporary events
+  are left out by establishment type. metro is '' like Utah County's.
+- **Marin County CA is Socrata (73zb-z5me), one row per cited violation,
+  no score.** Major = priority; a minor CalCode section below 114095
+  (employees, handwashing, temperatures, food protection) = priority
+  foundation, 114095 and up (equipment, facility) = core; distinct sections
+  scored 100 - 5P - 2PF - C. The placard caps: YELLOW 79, RED 65. Only a
+  fifth of rows carry the inspector's text; the rest ship as "CalCode
+  <section>" or a title from `MARIN_SECTION_TITLES` (only unambiguous
+  sections; never give the vermin section 114259.1 a pest title, which
+  would reach the text-F regex). Every run re-reads 45 days (late entry).
 
 ## Jev violation reader
 
