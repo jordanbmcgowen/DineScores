@@ -350,6 +350,16 @@
    },
    "latest": "2026-11-21"
   },
+  "Montgomery County PA": {
+   "last_run": {
+    "at": "2026-11-29",
+    "detail": "",
+    "latest": "2026-11-27",
+    "records": 8314,
+    "status": "ok"
+   },
+   "latest": "2026-04-23"
+  },
   "NY State": {
    "last_run": {
     "at": "2026-11-22",
@@ -380,6 +390,16 @@
    },
    "latest": "2026-10-28"
   },
+  "North Carolina": {
+   "last_run": {
+    "at": "2026-11-29",
+    "detail": "",
+    "latest": "2026-11-27",
+    "records": 50645,
+    "status": "ok"
+   },
+   "latest": "2026-11-27"
+  },
   "Omaha": {
    "last_run": {
     "at": "2026-11-22",
@@ -399,6 +419,26 @@
     "status": "ok"
    },
    "latest": "2026-11-20"
+  },
+  "Pennsylvania": {
+   "last_run": {
+    "at": "2026-11-29",
+    "detail": "1 inspection(s) whose violations did not read; held for the next run",
+    "latest": "2026-11-25",
+    "records": 13900,
+    "status": "ok"
+   },
+   "latest": "2026-10-21"
+  },
+  "Philadelphia": {
+   "last_run": {
+    "at": "2026-11-29",
+    "detail": "1 inspection(s) not read; held for the next run",
+    "latest": "2026-11-25",
+    "records": 14015,
+    "status": "ok"
+   },
+   "latest": "2026-08-30"
   },
   "Pima County": {
    "last_run": {
@@ -1312,6 +1352,19 @@
    },
    "latest": "2026-11-12"
   },
+  "Montgomery County Office of Public Health": {
+   "group": "Montgomery County PA",
+   "hold": {
+    "date": "2026-04-24",
+    "failures": {
+     "2026-04-24|546": 1,
+     "2026-05-07|586388": 1,
+     "2026-07-29|586051": 1,
+     "2026-08-03|5930": 1
+    }
+   },
+   "latest": "2026-04-23"
+  },
   "Montgomery County Open Data": {
    "group": "Montgomery County",
    "latest": "2026-11-21"
@@ -1333,6 +1386,10 @@
    "history_from": "2025-01-01",
    "latest": "2026-10-28"
   },
+  "North Carolina county health departments": {
+   "group": "North Carolina",
+   "latest": "2026-11-27"
+  },
   "Orange County Health Care Agency": {
    "group": "Orange County",
    "latest": "2026-11-20"
@@ -1340,6 +1397,26 @@
   "Orange County TX Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-18"
+  },
+  "Pennsylvania Dept of Agriculture": {
+   "group": "Pennsylvania",
+   "hold": {
+    "date": "2026-10-22",
+    "failures": {
+     "2026-10-22|cd1817f3d4dc812d": 1
+    }
+   },
+   "latest": "2026-10-21"
+  },
+  "Philadelphia Dept of Public Health": {
+   "group": "Philadelphia",
+   "hold": {
+    "date": "2026-08-31",
+    "failures": {
+     "2026-08-31|EDF41199-32DF-4291-98FB-B5D6BB6BE057": 1
+    }
+   },
+   "latest": "2026-08-30"
   },
   "Pima County Health Department": {
    "given_up": [
@@ -1850,5 +1927,5 @@
    "latest": "2026-11-13"
   }
  },
- "updated": "2026-11-28"
+ "updated": "2026-11-29"
 }
