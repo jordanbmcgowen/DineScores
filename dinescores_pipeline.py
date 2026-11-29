@@ -20817,6 +20817,13 @@ def fetch_salt_lake(since_date=None, limit=None):
                         unread.append((since, f'history p{p} {ctl}', str(e)[:80]))
                     continue
                 est = _sl_establishment(hist)
+                if not est:              # an error page served as 200 (31 of 5,587 on 2026-11-29); once more
+                    time.sleep(5)
+                    try:
+                        hurl, hist = sess.history(page, ctl)
+                        est = _sl_establishment(hist)
+                    except requests.RequestException:
+                        pass
                 with lock:
                     seen[0] += 1
                 if not est:
