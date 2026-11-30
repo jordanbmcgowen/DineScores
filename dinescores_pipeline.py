@@ -22000,7 +22000,9 @@ MI_TEST_WINDOW_DAYS = 7
 MI_UNKNOWN_TIER_MAX_SHARE = 0.2
 MI_TIERS = {'P': 'priority', 'F': 'priority_foundation', 'C': 'core',
             'N': 'priority'}          # 'N': the page's "Violation (Critical)", pre-2013 codes
-MI_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+# Muskegon County calls its routine visit a FULL EVALUATION (SEASONAL for a
+# place open part of the year); its follow-ups are FOLLOW-UP EVALUATIONs.
+MI_ROUTINE_RE = re.compile(r'^\s*(?:routine\b|(?:full|seasonal) evaluation\b)', re.I)
 MI_EXCLUDED_NAME_RE = re.compile(
     r"\b(?:stfu|mobile|food ?trucks?|push ?carts?|trailers?|concessions?|vending|temporary|"
     r"church(?!'?s\b)|parish|methodist|lutheran|presbyterian|baptist|catholic|"

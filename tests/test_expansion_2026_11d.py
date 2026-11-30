@@ -264,6 +264,12 @@ class MichiganCountiesTest(unittest.TestCase):
                   'New Owner (Application Received)'):
             self.assertFalse(dp._mi_ships({'Name': 'X GRILL', 'IncidentType': t}), t)
         self.assertTrue(dp._mi_ships({'Name': 'X GRILL', 'IncidentType': 'Routine Inspection'}))
+        # Muskegon County's names for the same visits
+        for t in ('FULL EVALUATION', 'SEASONAL EVALUATION'):
+            self.assertTrue(dp._mi_ships({'Name': 'X GRILL', 'IncidentType': t}), t)
+        for t in ('FOLLOW-UP EVALUATION', 'STFU', 'ReInspection', 'Follow Up Critical'):
+            self.assertFalse(dp._mi_ships({'Name': 'X GRILL', 'IncidentType': t}), t)
+        self.assertFalse(dp._mi_ships({'Name': 'OAKRIDGE UPPER ELEMENTARY SCHOOL', 'IncidentType': 'SCHOOL EVALUATION'}))
         self.assertFalse(dp._mi_ships({'Name': 'X GRILL', 'IncidentType': 'Routine', 'IsDeleted': '1'}))
         for name in ('HEAR.SAY BREWING + THEATER (STFU)', 'OUR SAVIOR LUTHERAN CHURCH', 'TACO MOBILE',
                      'CATHOLIC CENTRAL HIGH CONCESSION', 'OAKLEY PARK ELEMENTARY FOOD SERVIC'):
