@@ -22,6 +22,16 @@ def _read(*parts):
         return f.read()
 
 
+def _pipeline_source():
+    with open(os.path.join(os.path.dirname(__file__), '..', 'dinescores_pipeline.py'), encoding='utf-8') as f:
+        return f.read()
+
+
+def _workflow_sunday():
+    with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows', 'refresh-data.yml')) as f:
+        return next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY='))
+
+
 class OklahomaTest(unittest.TestCase):
     def test_list_rows_and_pager(self):
         p1 = _read('oklahoma', 'list_cimarron_p1.html')
@@ -1017,7 +1027,167 @@ class MadisonCountyINTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
                                'refresh-data.yml')) as f:
             sunday = next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY='))
-        self.assertIn(' madisonin"', sunday)
+        self.assertIn(' madisonin ', sunday)
+
+
+class CambridgeTest(unittest.TestCase):
+    def setUp(self):
+        self.by = {}
+        for r in json.loads(_read('cambridge', 'rows_sample.json')):
+            self.by.setdefault(r['id'], []).append(r)
+
+    def test_clean_case_is_a_row_with_no_code(self):
+        rec, why = dp._camb_build(self.by['1335420'])
+        self.assertIsNone(why)
+        self.assertEqual((rec['name'], rec['city'], rec['state'], rec['risk_score'], rec['violations']),
+                         ('Van Leeuwen Ice Cream', 'Cambridge', 'MA', 100, []))
+        self.assertEqual(rec['results'], 'No violations cited')
+        self.assertEqual(rec['source_id'], 'cambridge_1335420')
+        self.assertEqual(len(rec['zip']), 5)
+        self.assertTrue(rec['latitude'] and rec['longitude'])
+
+    def test_printed_tiers_and_several_printed(self):
+        rec, _ = dp._camb_build(self.by['1335863'])
+        tiers = [v[1] for v in rec['violations']]
+        # two (C) lines, a (P, C) plumbing line the citation does not settle, and a provision with no designation
+        self.assertEqual(len(tiers), 4)
+        self.assertEqual(tiers.count('core') + tiers.count('priority'), 4)
+        self.assertEqual(rec['risk_score'], 100 - 5 * rec['priority_violations'] - rec['core_violations'])
+        self.assertEqual(dp._camb_tier('4-302.12', 'Food Temperature Measuring Devices (Pf)', 'x'),
+                         ('priority_foundation', 'Food Temperature Measuring Devices'))
+        self.assertEqual(dp._camb_tier('3-501.16 *', 'Potentially Hazardous Food, Hot and Cold Holding', '')[0], 'priority')
+        self.assertEqual(dp._camb_tier('8-301.11', 'Prerequisite for Operation', 'Renew food permit')[0], 'core')
+        # several printed and nothing settles it: never above what the city printed
+        self.assertIn(dp._camb_tier('6-501.111', 'Controlling Pests (Pf, C)', 'Seal the gap under the door')[0],
+                      ('priority_foundation', 'core'))
+        self.assertIn(dp._camb_tier('5-205.15', 'System Maintained in Good Repair (P, C)', 'Leak under sink')[0],
+                      ('priority', 'core'))
+
+    def test_pest_line_ships_the_inspectors_words(self):
+        rec, _ = dp._camb_build(self.by['1337061'])
+        texts = [v[2] for v in rec['violations']]
+        self.assertTrue(any(t.startswith('Mice droppings observed') for t in texts))
+        self.assertTrue(dp.has_active_pest_or_sewage(' ||| '.join(texts)))
+        self.assertFalse(any('Controlling Pests' in t for t in texts))
+
+    def test_a_provision_cited_twice_scores_once(self):
+        rows = self.by['1337595']
+        rec, _ = dp._camb_build(rows)
+        codes = {re.sub(r'\s+', '', r['code_number']) for r in rows}
+        self.assertLess(len(codes), len(rows))
+        self.assertEqual(rec['total_violations'], len(codes))
+
+    def test_email_addresses_are_removed(self):
+        self.assertIn('@', ' '.join(r.get('inpector_comments') or '' for r in self.by['1339928']))
+        rec, _ = dp._camb_build(self.by['1339928'])
+        self.assertFalse(any('@' in v[2] for v in rec['violations']))
+        self.assertTrue(any(v[2].startswith('Provide the most recent pest control report') for v in rec['violations']))
+
+    def test_a_line_with_no_words_ships_the_title_but_never_a_pest_title(self):
+        rec, _ = dp._camb_build(self.by['1342018'])
+        self.assertIn('Thawing', [v[2] for v in rec['violations']])
+        row = dict(self.by['1337061'][2], inpector_comments='')
+        rec, _ = dp._camb_build([row])
+        self.assertEqual(rec['violations'][0][2], 'Food Code 6-501.111')
+        self.assertFalse(dp.has_active_pest_or_sewage(rec['violations'][0][2]))
+
+    def test_left_out(self):
+        self.assertEqual(dp._camb_build(self.by['1335475']), (None, 'school, church, camp or pharmacy by name'))
+        self.assertEqual(dp._camb_build(self.by['1348099']), (None, 'no name or address'))
+        self.assertEqual(dp._camb_build([dict(self.by['1335420'][0], case_open_date=None)]), (None, 'no date'))
+        for name in ('CVS Pharmacy #240', 'Christ Church Cambridge', 'Challenger Sports Cambridge', 'Peabody School'):
+            self.assertEqual(dp._camb_build([dict(self.by['1335420'][0], business_name=name)])[0], None, name)
+        for name in ('HUDS Lowell', 'Harvard House of Pizza', 'Club Passim'):
+            self.assertIsNotNone(dp._camb_build([dict(self.by['1335420'][0], business_name=name)])[0], name)
+
+    def test_fetch_groups_cases_and_never_holds(self):
+        rows = [r for v in self.by.values() for r in v]
+        with mock.patch.object(dp, '_socrata_fetch_pages', return_value=rows) as fetch, \
+                mock.patch.object(dp, '_hold_freshness') as hold:
+            out = dp.fetch_cambridge(since_date='2026-11-20')
+        where = fetch.call_args[0][1]['$where']
+        # a case is posted up to a month after it opens: the window never starts later than 90 days ago
+        self.assertNotIn('2026-11-20', where)
+        self.assertRegex(where, r"^case_open_date >= '\d{4}-\d\d-\d\dT00:00:00'$")
+        self.assertLessEqual(where[19:29], '2026-09-01')
+        self.assertEqual(len(out), 7)
+        self.assertEqual(len({r['source_id'] for r in out}), 7)
+        hold.assert_not_called()
+        with mock.patch.object(dp, '_socrata_fetch_pages', return_value=rows[:5]):
+            with self.assertRaises(RuntimeError):
+                dp.fetch_cambridge()            # a full read that answers a handful of rows
+
+    def test_registered(self):
+        src = _pipeline_source()
+        self.assertIn("(('cambridge',), CAMB_GROUP, fetch_cambridge)", src)
+        self.assertIn(dp.CAMB_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(dp.CAMB_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(' cambridge ', _workflow_sunday())
+
+
+class BerkeleyTest(unittest.TestCase):
+    def setUp(self):
+        self.rows = json.loads(_read('berkeley', 'rows_sample.json'))
+        self.by = {}
+        for r in self.rows:
+            self.by.setdefault(r['w3alcd'], []).append(r)
+
+    def test_flags_score(self):
+        rec, why = dp._berk_build(self.by['FA0000350'])
+        self.assertIsNone(why)
+        self.assertEqual((rec['name'], rec['address'], rec['city'], rec['state']),
+                         ('La Note', '2377 Shattuck Ave', 'Berkeley', 'CA'))
+        self.assertEqual(rec['risk_score'], 96)
+        self.assertEqual([v[1] for v in rec['violations']], ['priority_foundation', 'priority_foundation'])
+        self.assertEqual(rec['violations'][0][2], 'Improper holding temperature (minor violation)')
+        self.assertEqual(rec['source_id'], 'berkeley_FA0000350_2026-10-29')
+        self.assertIsNone(rec['latitude'])
+        clean, _ = dp._berk_build(self.by['FA0001559'])
+        self.assertEqual((clean['risk_score'], clean['violations']), (100, []))
+        major, _ = dp._berk_build([dict(self.by['FA0001559'][0], major_violation_inadequate='1')])
+        self.assertEqual((major['risk_score'], major['priority_violations']), (95, 1))
+
+    def test_rows_of_one_visit_are_one_inspection(self):
+        rows = self.by['FA0000228']
+        self.assertEqual(len(rows), 3)
+        rec, _ = dp._berk_build(rows)
+        self.assertEqual(rec['risk_score'], 96)             # a flag on any of the rows counts
+        self.assertEqual(rec['total_violations'], 2)
+
+    def test_names_and_rows_left_out(self):
+        self.assertEqual(dp._berk_build(self.by['FA0002786'])[0]['name'], 'Cedar Market')
+        self.assertEqual(dp._berk_build(self.by['FA0000174'])[0]['name'], 'Chevron #306143')
+        for raw, want in (('ISCREAM 1615', 'Iscream'), ("ANDRONICO'S COMMUNITY MARKETS #2451", "Andronico's Community Markets #2451"),
+                          ('SAIGON EXPRESS 2020', 'Saigon Express 2020')):
+            self.assertEqual(dp._berk_build([dict(self.by['FA0001559'][0], doing_business_as=raw)])[0]['name'], want)
+        self.assertEqual(dp._berk_build(self.by['FA0003088']), (None, 'no inspection date'))
+        self.assertEqual(dp._berk_build(self.by['FA0000160']), (None, 'caterer, market stall or school by name'))
+        self.assertEqual(dp._berk_build([dict(self.by['FA0001559'][0], minor_violation_personal='3')]),
+                         (None, 'a flag that is not 0 or 1'))
+
+    def test_fetch_is_a_snapshot(self):
+        filler = [dict(self.by['FA0001559'][0], w3alcd=f'FA9{i:06d}', doing_business_as=f'PLACE {i}',
+                       inspection_date='2020-01-01T00:00:00.000') for i in range(dp.BERK_MIN_ROWS)]
+        with mock.patch.object(dp, '_socrata_fetch_pages', return_value=self.rows + filler), \
+                mock.patch.object(dp, '_hold_freshness') as hold:
+            out = dp.fetch_berkeley(since_date='2026-06-01')
+        hold.assert_not_called()
+        ids = [r['source_id'] for r in out]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertIn('berkeley_FA0000350_2026-10-29', ids)
+        self.assertIn('berkeley_FA0002850_2026-07-16', ids)
+        self.assertNotIn('berkeley_FA0000228_2026-03-23', ids)  # before the window
+        self.assertFalse(any(i.startswith('berkeley_FA9') for i in ids))
+        with mock.patch.object(dp, '_socrata_fetch_pages', return_value=self.rows):
+            with self.assertRaises(RuntimeError):
+                dp.fetch_berkeley()             # a table of a dozen rows is not the dataset
+
+    def test_registered(self):
+        src = _pipeline_source()
+        self.assertIn("(('berkeley',), BERK_GROUP, fetch_berkeley)", src)
+        self.assertIn(dp.BERK_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(dp.BERK_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(' berkeley"', _workflow_sunday() + '"')
 
 
 if __name__ == '__main__':

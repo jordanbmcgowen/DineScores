@@ -1759,6 +1759,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Marin County, CA (2026-11-30): no score; the county's major flag on
     # every cited section (minor split by the CalCode section), placard caps.
     'Marin County Environmental Health Services',
+    # Cambridge MA: no score; the Food Code designation the city prints after
+    # each cited provision. Berkeley CA: no score and no text; the city's
+    # major / minor flag per risk factor.
+    'Cambridge Inspectional Services', 'City of Berkeley Environmental Health',
     # Salt Lake County, UT: the county's '*' / '**' marks on every cited code.
     'Salt Lake County Health Department',
     # Oklahoma and Mississippi (2026-11-30): no score and no inspector text;
@@ -1862,6 +1866,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Madison County IN Health Department',
     # Marin County: the county's major flag; Salt Lake County: its '*' / '**'.
     'Marin County Environmental Health Services', 'Salt Lake County Health Department',
+    # Cambridge MA: the designation printed with the provision; Berkeley CA:
+    # the city's major / minor flags.
+    'Cambridge Inspectional Services', 'City of Berkeley Environmental Health',
     # Oklahoma, Mississippi: the state form item cited fixes the tier.
     'Oklahoma State Department of Health', 'Mississippi State Department of Health',
     # Michigan counties on Sword Solutions (2026-11-30): the county's own

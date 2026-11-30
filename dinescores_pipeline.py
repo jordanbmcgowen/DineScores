@@ -23732,6 +23732,291 @@ def fetch_madison_in(since_date=None, limit=None):
     return _tp_fetch(cfg, since_date, limit)
 
 
+# ─── CAMBRIDGE MA (Socrata, one row per cited violation) ────────────────
+# The city's Inspectional Services Department posts its sanitary
+# inspections on data.cambridgema.gov (ryb9-qzmw, probed 2026-11-30): one
+# row per cited Food Code provision, grouped by the case number, and one row
+# with no code for an inspection that cited nothing (the dataset's own
+# description says so). case_open_date is the day the inspection began; a
+# case is posted once it is complete, up to a month later, so every run
+# re-reads CAMB_REREAD_DAYS and nothing is held. No score is published:
+# each distinct provision scores once, 100 - 5P - 2PF - C. The city prints
+# the Food Code's designation after the provision's title ("... (Pf)");
+# where it prints several ("Controlling Pests (Pf, C)") the tier is the
+# Food Code's for the cited paragraph when the citation names one
+# (_pa_code_tier), else the keyword tier when it is one of those printed,
+# else the least severe printed. A line ships as the inspector's words; the
+# provision's title is the fallback and never when it names pests or sewage.
+# Rows with no name, address or date (about a fifth of the dataset, cases
+# the city never dated) cannot ship. Schools, day care, churches, shelters,
+# camps and pharmacies are left out by name (no type field).
+CAMB_URL = 'https://data.cambridgema.gov/resource/ryb9-qzmw.json'
+CAMB_PAGE_URL = 'https://data.cambridgema.gov/Inspectional-Services/Sanitary-Inspections/ryb9-qzmw'
+CAMB_GROUP = 'Cambridge MA'
+CAMB_SOURCE = 'Cambridge Inspectional Services'
+CAMB_REREAD_DAYS = 90
+CAMB_HISTORY_DAYS = 760              # routine visits are six months or more apart
+CAMB_TEST_WINDOW_DAYS = 60
+CAMB_MIN_ROWS_PER_YEAR = 300         # the dataset carries ~1,500 dated rows a year
+CAMB_TIERS = {'P': 'priority', 'PF': 'priority_foundation', 'C': 'core'}
+CAMB_TIER_SUFFIX_RE = re.compile(r'\s*\(\s*((?:Pf|P|C)(?:\s*,\s*(?:Pf|P|C))*)\s*\)\s*$', re.I)
+CAMB_ADDRESS_RE = re.compile(r'^\s*(.+?),\s*Cambridge,\s*MA\b\s*(\d{5})?', re.I)
+CAMB_EMAIL_RE = re.compile(r'\s*(?:(?:to|at|via email|email)\s+|@\s+)*[\w.+-]+@[\w-]+(?:\.[\w-]+)+', re.I)
+CAMB_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:church|parish|synagogue|temple|mosque|pre-?school|after ?school|children'?s cent(?:er|re)|"
+    r"child ?care|day ?care|montessori|youth cent(?:er|re)|community cent(?:er|re)|camps?|sports|"
+    r"pharmacy|walgreens|cvs|trash area|food truck|mobile)\b", re.I)
+
+
+def _camb_tier(code, description, words):
+    """(tier, title) for one cited provision: the designation the city
+    prints, settled as the section notes say when it prints several."""
+    desc = ' '.join((description or '').split())
+    m = CAMB_TIER_SUFFIX_RE.search(desc)
+    title = desc[:m.start()] if m else desc
+    printed = [CAMB_TIERS[x.strip().upper()] for x in m.group(1).split(',')] if m else []
+    if len(printed) == 1:
+        return printed[0], title
+    if not printed and '*' in (code or ''):
+        return 'priority', title            # the 1999 code's critical mark
+    tier = _pa_code_tier(re.sub(r'\[.*?\]', '', code or ''))
+    if tier and (not printed or tier in printed):
+        return tier, title
+    if not printed:
+        return 'core', title
+    keyword = classify_violation(f'{title}: {words}')[1]
+    if keyword in printed:
+        return keyword, title
+    return min(printed, key=lambda t: {'core': 0, 'priority_foundation': 1, 'priority': 2}[t]), title
+
+
+def _camb_build(rows):
+    """The record for one case (its rows), or (None, why)."""
+    head = rows[0]
+    q = lambda v: ' '.join(str(v or '').split())
+    date = str(head.get('case_open_date') or '')[:10]
+    try:
+        datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return None, 'no date'
+    name = q(head.get('business_name'))
+    m = CAMB_ADDRESS_RE.match(q(head.get('full_address')))
+    if not name or not m:
+        return None, 'no name or address'
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or CAMB_EXCLUDED_NAME_RE.search(name):
+        return None, 'school, church, camp or pharmacy by name'
+    violations, seen = [], set()
+    for r in rows:
+        code = q(r.get('code_number')).replace('\xa0', ' ')
+        if not code:
+            continue
+        words = q(CAMB_EMAIL_RE.sub('', str(r.get('inpector_comments') or '')))    # inspectors sign with their address
+        tier, title = _camb_tier(code, r.get('code_description'), words)
+        key = re.sub(r'\s+', '', code)
+        if key in seen:
+            continue
+        seen.add(key)
+        if not words:
+            words = title
+            if not words or has_active_pest_or_sewage(words) or _mi_title_names_pest(words):
+                words = f'Food Code {code}'
+        violations.append([classify_violation(words)[0], tier, words[:600]])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    lat = lng = None
+    try:
+        lat, lng = float(head.get('latitude')), float(head.get('longitude'))
+    except (TypeError, ValueError):
+        pass
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(m.group(1)),
+        'city': 'Cambridge',
+        'state': 'MA',
+        'zip': m.group(2) or '',
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': 'Sanitary Inspection',
+        'results': 'No violations cited' if not violations else '',
+        'source': CAMB_SOURCE,
+        'source_url': CAMB_PAGE_URL,
+        'source_id': f"cambridge_{head.get('id')}",
+        'metro': '',                       # like Boston's records
+    }, None
+
+
+def fetch_cambridge(since_date=None, limit=None):
+    """Fetch Cambridge MA sanitary inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=CAMB_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=CAMB_TEST_WINDOW_DAYS if limit else CAMB_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Cambridge MA data (since={since}, limit={limit})")
+    params = {'$where': f"case_open_date >= '{since}T00:00:00'", '$order': 'id, unique_identifier',
+              '$limit': 5000, '$offset': 0}
+    rows = _socrata_fetch_pages(CAMB_URL, params, None)
+    days = (now - datetime.strptime(since, '%Y-%m-%d')).days
+    if days >= 365 and len(rows) < CAMB_MIN_ROWS_PER_YEAR:
+        raise RuntimeError(f'Cambridge MA: only {len(rows)} rows since {since}; the dataset changed')
+    by_case = defaultdict(list)
+    for r in rows:
+        if r.get('id'):
+            by_case[str(r['id'])].append(r)
+    results, skipped = [], defaultdict(int)
+    for _, case_rows in sorted(by_case.items()):
+        rec, why = _camb_build(case_rows)
+        if rec is None:
+            skipped[why] += 1
+        else:
+            results.append(rec)
+    if skipped:
+        log.info(f"  Cambridge MA: skipped {dict(skipped)}")
+    results.sort(key=lambda r: r['inspection_date'])
+    if results:
+        _note_source_lag(CAMB_GROUP, results[-1]['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Cambridge MA: {len(results)} inspections from {len(rows)} rows")
+    return results
+
+
+# ─── BERKELEY CA (Socrata snapshot: each facility's last inspection) ─────
+# The city's Environmental Health Division (Berkeley has its own health
+# department; Alameda County does not inspect it) posts one row per food
+# facility on data.cityofberkeley.info (izax-e46a, probed 2026-11-30): the
+# name, the address, the date of the LAST inspection and ten 0/1 flags, a
+# major and a minor one for each of the five CDC risk factors (holding
+# temperatures, cooking, personal hygiene, contaminated equipment, unsafe
+# food source). No score, no inspector text, no other violations. A major
+# flag is priority and a minor one priority foundation (both are risk
+# factor findings): 100 - 5 per major - 2 per minor. The whole table (~750
+# rows) is read every run and rows dated in the window ship; a snapshot
+# holds nothing (a missed week loses the earlier visit of a place inspected
+# twice, like Garland). Rows with no date are not yet inspected. Caterers,
+# commissaries, farmers' markets and schools are left out by name. There is
+# no ZIP and no coordinate: the geocoder places each address.
+BERK_URL = 'https://data.cityofberkeley.info/resource/izax-e46a.json'
+BERK_PAGE_URL = 'https://data.cityofberkeley.info/Health/Restaurant-Inspections/izax-e46a'
+BERK_GROUP = 'Berkeley CA'
+BERK_SOURCE = 'City of Berkeley Environmental Health'
+BERK_REREAD_DAYS = 90
+BERK_HISTORY_DAYS = 760
+BERK_MIN_ROWS = 400                  # the table holds ~750 facilities
+BERK_FLAGS = (
+    ('improper', 'Improper holding temperature'),
+    ('inadequate', 'Inadequate cooking'),
+    ('personal', 'Personal hygiene'),
+    ('contaminated', 'Contaminated equipment'),
+    ('unsafe_food', 'Unsafe food source'),
+)
+BERK_ADDRESS_RE = re.compile(r'^\s*(.+?),\s*([A-Za-z .]+?),\s*CA\s*$')
+# the city's program codes after a name: "CEDAR MARKET - 1642", "... 1099/1615", "ISCREAM 1615"
+BERK_NAME_CODE_RE = re.compile(r'\s*(?:-\s*\d{4}|\b\d{4}/\d{4}|\b16[1-4]\d)\s*$')
+BERK_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:catering|caterers?|commissary|farmers'?\s*-?\s*market|food truck|mobile|church|"
+    r"after ?school|children'?s cent(?:er|re)|medical (?:ctr|center)|care cent(?:er|re)|skilled nursing)\b", re.I)
+
+
+def _berk_build(rows):
+    """The record for one facility's rows of one date (a market's deli,
+    bakery and meat counter are a row each under one id: a flag set on any
+    of them counts), or (None, why)."""
+    q = lambda v: ' '.join(str(v or '').split())
+    row = rows[0]
+    date = str(row.get('inspection_date') or '')[:10]
+    try:
+        datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return None, 'no inspection date'
+    name = BERK_NAME_CODE_RE.sub('', q(row.get('doing_business_as'))).strip(' -')
+    m = BERK_ADDRESS_RE.match(q(row.get('restaurant_address')))
+    fid = q(row.get('w3alcd'))
+    if not name or not m or not fid:
+        return None, 'no name, address or id'
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or BERK_EXCLUDED_NAME_RE.search(name):
+        return None, 'caterer, market stall or school by name'
+    violations = []
+    for key, title in BERK_FLAGS:
+        for level, tier in (('major', 'priority'), ('minor', 'priority_foundation')):
+            raws = {q(r.get(f'{level}_violation_{key}')) for r in rows}
+            if raws - {'', '0', '1'}:
+                return None, 'a flag that is not 0 or 1'
+            if '1' in raws:
+                body = f'{title} ({level} violation)'
+                violations.append([classify_violation(body)[0], tier, body])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = len(violations) - pv
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(m.group(1)),
+        'city': _nc_title(m.group(2)),
+        'state': 'CA',
+        'zip': '',
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': 0,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': 'Routine',
+        'results': '',
+        'source': BERK_SOURCE,
+        'source_url': BERK_PAGE_URL,
+        'source_id': f'berkeley_{fid}_{date}',
+        'metro': '',                       # like San Francisco's and Marin's records
+    }, None
+
+
+def fetch_berkeley(since_date=None, limit=None):
+    """Fetch Berkeley CA food facility inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=BERK_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=BERK_REREAD_DAYS if limit else BERK_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Berkeley CA data (since={since}, limit={limit})")
+    rows = _socrata_fetch_pages(BERK_URL, {'$order': 'w3alcd, inspection_date', '$limit': 5000, '$offset': 0}, None)
+    if len(rows) < BERK_MIN_ROWS:
+        raise RuntimeError(f'Berkeley CA: only {len(rows)} facility rows; the dataset changed')
+    by_visit = defaultdict(list)
+    for r in rows:
+        by_visit[(str(r.get('w3alcd') or ''), str(r.get('inspection_date') or '')[:10])].append(r)
+    results, skipped = [], defaultdict(int)
+    for _, visit_rows in sorted(by_visit.items()):
+        rec, why = _berk_build(visit_rows)
+        if rec is None:
+            skipped[why] += 1
+        elif rec['inspection_date'] < since:
+            skipped['before the window'] += 1
+        else:
+            results.append(rec)
+    if skipped.get('a flag that is not 0 or 1', 0) > len(by_visit) * 0.05:
+        raise RuntimeError('Berkeley CA: the violation flags are no longer 0 / 1; the dataset changed')
+    if skipped:
+        log.info(f"  Berkeley CA: skipped {dict(skipped)}")
+    results.sort(key=lambda r: r['inspection_date'])
+    if results:
+        _note_source_lag(BERK_GROUP, results[-1]['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Berkeley CA: {len(results)} inspections from {len(rows)} facility rows")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -25177,6 +25462,8 @@ def main():
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
+            (('cambridge',), CAMB_GROUP, fetch_cambridge),
+            (('berkeley',), BERK_GROUP, fetch_berkeley),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),

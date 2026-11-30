@@ -39,7 +39,7 @@ County MO (Liberty, Gladstone, Excelsior Springs, Kearney, North Kansas
 City), Lake County IL (Waukegan, Gurnee, Highland Park, Libertyville,
 Mundelein, Vernon Hills), Camden County NJ (Camden, Cherry Hill,
 Pennsauken, Voorhees, Haddonfield) and Madison County IN (Anderson,
-Elwood, Alexandria, Pendleton))
+Elwood, Alexandria, Pendleton), Cambridge MA and Berkeley CA)
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -1424,6 +1424,34 @@ read yet. The ones worth building next:
   from 2025-11-01 (2026-11-30): 907 inspections, 460 places (A 85%, one F,
   a real mouse-droppings line).
 
+- **Cambridge MA and Berkeley CA are Socrata sets that under-report, each
+  in its own way.** `fetch_cambridge` (`ryb9-qzmw`): one row per cited Food
+  Code provision, grouped by case; a case's single row with no code is an
+  inspection that cited nothing (the dataset says so), but only about a
+  tenth of the dated cases are such rows, and a fifth of the dataset's rows
+  carry no name, address or date at all and can never ship. The date is
+  `case_open_date`; a case appears once complete, up to a month later, so
+  every run re-reads 90 days and nothing is held. The tier is the Food Code
+  designation the city prints after the provision's title; where it prints
+  several ("Controlling Pests (Pf, C)", "(P, C)": 17% of lines) the
+  citation's paragraph settles it when it names one (`_pa_code_tier`), else
+  the keyword tier if it is one of those printed, else the least severe
+  printed. The line is the inspector's words with e-mail addresses removed
+  (inspectors sign with theirs); the provision's title is the fallback and
+  never the pest title. Cambridge inspectors write up mouse droppings
+  plainly: 125 of 671 inspections since 2024-11 trip the text rule, so the
+  city is about a fifth F before the 60/30/10 blend (NYC is 17%). Schools,
+  day care, churches, camps and pharmacies go by name; Harvard's dining
+  halls (HUDS) stay. `fetch_berkeley` (`izax-e46a`): a snapshot of ~750
+  facilities, each with the date of its LAST inspection and ten 0/1 flags
+  (major and minor for five risk factors); no text, no score, no ZIP, no
+  coordinates. Major is priority, minor priority foundation; no major flag
+  was set on any row on 2026-11-30, so every Berkeley place is an A (100,
+  98 or 96). A market's deli, bakery and meat counter are a row each under
+  one id and date: `_berk_build` takes them together and a flag on any
+  counts. The city's program codes are stripped from names ("CEDAR MARKET -
+  1642", "... 1099/1615"). Both are `metro` '' and neither holds.
+
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
   facility, reads every food permit (`programs`, then `inspections`: a
@@ -1494,7 +1522,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   Oklahoma and Mississippi (form items at their usual tier), the eight
   Michigan counties, Clay County MO, Lake County IL (the county's P / PF /
   C), Camden County NJ and Madison County IN (form items at their usual
-  tier)) /
+  tier), Cambridge MA (the designation the city prints) and Berkeley CA
+  (major / minor flags)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
