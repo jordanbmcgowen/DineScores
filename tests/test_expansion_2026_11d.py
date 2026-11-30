@@ -1365,6 +1365,10 @@ class AlamedaCountyTest(th._Base):
         self.assertFalse(dp._ala_name_ships("Eddie's Drive In Liquors"))
         self.assertFalse(dp._ala_name_ships('Cvs/Pharmacy #9876'))
         self.assertTrue(dp._ala_name_ships('Robeks Juice'))
+        skipped = collections.defaultdict(int)
+        fac = dp._hh_facility(dp.HH_PORTALS['alameda'],
+                              _ala_fac('t1', 'TYPO HOUSE - Restaurant', '1 E 14TH ST, SAN LENADRO CA 94577'), skipped)
+        self.assertEqual((fac['name'], fac['city'], fac['score']), ('Typo House', 'San Leandro', 91))
 
     def test_the_facility_rows_score_ships_with_the_last_days_visit(self):
         facs = [_ala_fac('f1', 'ROBEKS JUICE - Restaurant', '2300 FIRST ST #116, LIVERMORE CA 94550', score=88),

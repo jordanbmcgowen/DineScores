@@ -12927,6 +12927,7 @@ def _hh_facility(cfg, row, skipped):
     if state != cfg['state']:
         skipped['outside ' + cfg['state']] += 1
         return None
+    city = (cfg.get('city_fixes') or {}).get(city, city)     # a town the agency mistyped
     return {
         'id': fid, 'name': name, 'street': street, 'city': city, 'zip': zip5,
         'lat': _hh_coord(row.get('latitude')), 'lng': _hh_coord(row.get('longitude')),
@@ -24343,6 +24344,7 @@ ALA_RATING_RESULTS = {'Pass/Green': 'Green placard',
                       'Closure/Red': 'Red placard (closed)'}
 ALA_SHIP_TYPES = frozenset({'Restaurant', 'Bakery', 'Coffee House', 'Cocktail Lounge',
                             'Tavern Beer/Wine Only', 'Confectionary'})
+ALA_CITY_FIXES = {'San Lenadro': 'San Leandro', 'Plesanton': 'Pleasanton'}
 ALA_PLACEHOLDER_TITLE_RE = re.compile(r'^note your observations\b', re.I)
 ALA_COTTAGE = 0                  # an item of the cottage food form: not a restaurant
 # (letters of the county's title, lowercased, as a prefix) -> (form item, title)
@@ -24497,7 +24499,7 @@ HH_PORTALS['alameda'] = {
     'dated_list': True, 'official_score': True, 'results': '',
     'title_caps': True,
     'lag_margin_days': 14,
-    'ship_types': ALA_SHIP_TYPES,
+    'ship_types': ALA_SHIP_TYPES, 'city_fixes': ALA_CITY_FIXES,
     'name_fn': _ala_portal_name, 'name_ships': _ala_name_ships,
     'ship_type_re': re.compile(r'^(?:routine|rescore) inspection$', re.I),
     'score_from_facility': True,
