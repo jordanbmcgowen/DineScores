@@ -57,9 +57,11 @@ health departments (Charleston, Huntington, Morgantown, Martinsburg,
 Parkersburg, Clarksburg, Beckley), the parts of Wisconsin the state
 inspects itself (DATCP: Sturgeon Bay, Portage, Shawano and about 120 more
 towns; not Milwaukee or Madison, which inspect as the state's agents),
-Benton-Franklin Health District WA (Kennewick, Pasco, Richland) and San
-Luis Obispo County CA (San Luis Obispo, Paso Robles, Atascadero, Pismo
-Beach))
+Benton-Franklin Health District WA (Kennewick, Pasco, Richland), six more
+Washington counties (Grant: Moses Lake, Ephrata; Clallam: Port Angeles,
+Sequim; Island: Oak Harbor; Walla Walla; Adams: Othello; Okanogan: Omak)
+and San Luis Obispo County CA (San Luis Obispo, Paso Robles, Atascadero,
+Pismo Beach))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -251,13 +253,13 @@ middleware.
 
 - `refresh-data.yml` — three crons, all 09:17 UTC: Sundays run every source
   but the midweek and Thursday groups; Thursdays run `ohio westvirginia
-  wisconsin tricities sanluisobispo`
+  wisconsin tricities washingtoncounties sanluisobispo`
   (the 39 Ohio health districts of 2026-11-30, fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
   then the 18 West Virginia departments, 'MHD West Virginia counties',
   about 300 more, then 'MHD metros (Thursday)': Wisconsin DATCP,
-  Benton-Franklin WA and San Luis Obispo County, about 200; not Tuesday or
-  Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
+  Benton-Franklin and six more Washington counties and San Luis Obispo
+  County, about 250; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
   group alone: `cuyahoga virginia` (Cuyahoga County and the 33 Virginia VDH
   districts, ~1,200 detail pages = ~5 fifteen-minute ban windows, which
   would not fit next to DFW on Sunday) and the fourteen jurisdictions added
@@ -580,10 +582,8 @@ read yet. The ones worth building next:
   enough to call a tenant empty: Allen County OH showed nothing on three
   and lines on seven of the next ten. West Virginia's county departments
   shipped the same day (see their invariant), as did Wisconsin DATCP,
-  Benton-Franklin WA and San Luis Obispo County (theirs). Live and not
-  built: five more Washington counties (the state's violation points: try
-  `'score_scale': 'points'` with the 'wa-form' reader, after sampling
-  each), Yavapai AZ,
+  Benton-Franklin and six more Washington counties and San Luis Obispo
+  County (theirs). Live and not built: Yavapai AZ,
   Bear River UT, Johnson, Christian, Taney and Cass counties and Joplin MO,
   DeKalb and Jackson counties IL. The sampler's `--printables` and
   `--cited-printables` open a tenant's printable reports and write their
@@ -1096,7 +1096,27 @@ read yet. The ones worth building next:
   visits; Pre-Operational visits, school kitchens, mobile units, caterers,
   commissaries and vending go. The district's own follow-up threshold is
   35 red points, an F here. Sample (30 reports): routine A 18, B 2, C 1,
-  F 2.
+  F 2. **Six more Washington counties** share the config
+  (`_mhd_wa_county`, slug `washingtoncounties`: `grant-county`, `clallam`,
+  `wa_islandcounty`, `wa-okanogan`, `adams-wa`, `wa-wallawalla-county`;
+  about 290 rows a month between them before the filters). Each publishes
+  the same points (a 0 had no line on any of 65 sampled reports), and
+  each
+  cites in its own way, all cut by `_wa_line`: Grant, Okanogan and Adams
+  repeat the item ('14: Item #14 WAC 246-215-03306(1a) ...'), Clallam
+  prints the section in brackets ('[06305]'), Island County bare
+  ('05270'), Walla Walla like Benton-Franklin. Grant and Island run the
+  rule restated into the words with no label, so it ships with them.
+  Okanogan's rows carry no `programName` (no `programs` filter there; the
+  `inspectionType` exclude keeps pools out). The shared permit filter
+  drops school and institutional kitchens, satellite kitchens, senior
+  centres, mobile units and push carts, donated-food pantries, caterers
+  and pools; `^temporary` is anchored because Walla Walla's one
+  restaurant permit type is a list ("Restaurants, Bars, Taverns, Wineries,
+  Coffee Shops, Transien...", cut off in the sample). The display name is
+  'Adams County WA': 'Adams County' is the Colorado source. The points
+  are as harsh as King County's: in thirty days Grant County had 15 of 91
+  rows over 30 points, an F.
 - **San Luis Obispo County CA publishes the points it deducted as a
   negative number, and names the visit in `histPurpose`.**
   `ca-san-luis-county` (slug `sanluisobispo`, 'MHD metros (Thursday)',
@@ -1967,8 +1987,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
   Santa Clara, San Diego, Orange County, McKinney, Georgia, Louisiana,
-  Snohomish County, Benton-Franklin WA, San Luis Obispo County,
-  Anchorage, Sioux Falls and Alameda County (the agency's own points or
+  Snohomish County, Benton-Franklin and the six other Washington portal
+  counties, San Luis Obispo County, Anchorage, Sioux Falls and Alameda County (the agency's own points or
   score),
   Maricopa County, Harris County (P/F/C violation groups), the Hedgerow
   portals (Pima County, Lubbock, Mesquite, Wichita Falls, District 10 MI,

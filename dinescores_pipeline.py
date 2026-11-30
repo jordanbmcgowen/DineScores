@@ -374,8 +374,34 @@ def _mhd_wv_district(path, name, default_city):
 
 
 # Single tenants added 2026-11-30 that run on Thursday after Ohio and West
-# Virginia (about 200 detail pages a week between them).
+# Virginia (about 250 detail pages a week between them).
 MHD_THURSDAY_GROUP = 'MHD metros (Thursday)'
+
+# Washington counties on the portal publish the state form's violation
+# points as the score ('points': 100 - points, as King and Snohomish
+# counties ship; 0 is a clean visit). A line's item number says red (1-27)
+# or blue ('wa-form'); _wa_line drops the citation, the rule restated and
+# the corrective actions where a county labels them. Routine visits and
+# their follow-ups ship (a pre-operational visit is the one before a
+# permit); school and institutional kitchens, senior meal sites, mobile
+# units, caterers, commissaries, donated-food pantries and vending go by
+# permit type, pools by inspection type.
+MHD_WA_PERMIT_EXCLUDE_RE = (r'(?i)school|institution|satellite|senior center|\bmobile\b|push ?cart|'
+                            r'donated|^caterer\s*$|catering add-on|commissary|vending|micro ?market|'
+                            r'\bpool|\bspa\b|^\s*temporary')
+
+
+def _mhd_wa_county(name, default_city, programs=('Food',)):
+    cfg = {'display_name': name, 'default_city': default_city, 'state': 'WA',
+           'score_scale': 'points', 'metro': '',
+           'tiers': 'wa-form', 'line_rewrite': 'wa-form',
+           'purpose_allow': ['Routine', 'Follow-Up', 'Reinspection'],
+           'exclude': {'permitType': MHD_WA_PERMIT_EXCLUDE_RE,
+                       'inspectionType': r'(?i)\bpool|\bspa\b|water|camp'},
+           'group': MHD_THURSDAY_GROUP}
+    if programs:
+        cfg['programs'] = list(programs)
+    return cfg
 
 
 MHD_METRO_JURISDICTIONS = {
@@ -870,18 +896,17 @@ MHD_METRO_JURISDICTIONS = {
                                     # a licence holder's out-of-state mailing address
                                     'state': r'(?i)^\s*(?!wi\s*$|wisconsin\s*$)\S'},
                         'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
-    # Benton-Franklin Health District WA (Kennewick, Pasco, Richland): the
-    # district publishes Washington's violation points as the score
-    # ('points': 100 - points, as King and Snohomish counties ship); 35 red
-    # points on a routine visit is the district's own follow-up threshold.
-    # A line's item number says red (1-27) or blue ('wa-form'); _wa_line
-    # drops the WAC citation, the rule restated and the corrective actions.
-    'bfhd': {'display_name': 'Benton-Franklin WA', 'default_city': 'Kennewick', 'state': 'WA',
-             'score_scale': 'points', 'metro': '', 'programs': ['Food'],
-             'tiers': 'wa-form', 'line_rewrite': 'wa-form',
-             'purpose_allow': ['Routine', 'Follow-up'],
-             'exclude': {'permitType': r'(?i)school|\bmobile\b|caterer|vending|micro ?market|commissary'},
-             'group': MHD_THURSDAY_GROUP},
+    # Benton-Franklin Health District WA (Kennewick, Pasco, Richland) and
+    # six more Washington counties (_mhd_wa_county); 35 red points on a
+    # routine visit is Benton-Franklin's own follow-up threshold.
+    'bfhd':                 _mhd_wa_county('Benton-Franklin WA', 'Kennewick'),
+    'grant-county':         _mhd_wa_county('Grant County WA', 'Moses Lake'),
+    'clallam':              _mhd_wa_county('Clallam County WA', 'Port Angeles'),
+    'wa_islandcounty':      _mhd_wa_county('Island County WA', 'Oak Harbor'),
+    # Okanogan's rows carry no programName
+    'wa-okanogan':          _mhd_wa_county('Okanogan County WA', 'Omak', programs=None),
+    'adams-wa':             _mhd_wa_county('Adams County WA', 'Othello'),
+    'wa-wallawalla-county': _mhd_wa_county('Walla Walla County WA', 'Walla Walla'),
     # San Luis Obispo County CA (San Luis Obispo, Paso Robles, Atascadero,
     # Pismo Beach): the county's score is the points it deducted, as a
     # negative number ('neg-points'). The row's `purpose` is empty and the
@@ -960,6 +985,8 @@ MHD_METRO_SLUG_GROUPS = {
     'westvirginia': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_WV_GROUP],
     'wisconsin': ['wisconsin-datcp'],
     'tricities': ['bfhd'],
+    'washingtoncounties': ['grant-county', 'clallam', 'wa_islandcounty', 'wa-okanogan', 'adams-wa',
+                           'wa-wallawalla-county'],
     'sanluisobispo': ['ca-san-luis-county'],
 }
 
@@ -7726,7 +7753,11 @@ def _wi_line(text):
 # the words on some reports and the Rule inside the Corrective Actions on
 # others. Items 1-27 are the form's red (high risk) items, the rest blue.
 WA_ITEM_RE = re.compile(r'^\s*(\d{1,2})[A-Za-z]?\s*:\s*')
-WA_CITATION_RE = re.compile(r'^(?:WAC\s+)?\d{3}-\d{3}-\d{4,6}(?:\s*\([^)]{1,24}\))*[\s,;:.-]*', re.I)
+# Other Washington counties repeat the item ('Item #14') and cite the section
+# of chapter 246-215 on its own: '[02100]' (Clallam), '05270' (Island).
+WA_ITEM_ECHO_RE = re.compile(r'^Item\s*#\s*\d{1,2}[A-Za-z]?\s*', re.I)
+WA_CITATION_RE = re.compile(
+    r'^(?:(?:WAC\s+)?\d{3}-\d{3}-\d{4,6}(?:\s*\([^)]{1,24}\))*|\[0\d{4}\]|0\d{4}\b)[\s,;:.-]*', re.I)
 WA_TAIL_RE = re.compile(r'\s*\b(?:Rule|Corrective Actions?|Correction)\s*:', re.I)
 WA_RED_ITEMS = range(1, 28)
 
@@ -7740,7 +7771,7 @@ def _wa_line(text):
     m = WA_ITEM_RE.match(text)
     if not m:
         return text
-    body = text[m.end():]
+    body = WA_ITEM_ECHO_RE.sub('', text[m.end():], count=1)
     cite = WA_CITATION_RE.match(body)
     citation = cite.group(0).strip(' ,;:.-') if cite else ''
     if cite:
@@ -7750,6 +7781,9 @@ def _wa_line(text):
     head = text[:m.end()].strip()
     if words:
         return f'{head} {words}'
+    bare = re.fullmatch(r'\[?(0\d{4})\]?', citation)
+    if bare:
+        citation = f'WAC 246-215-{bare.group(1)}'
     return f'{head} {citation}' if citation else head
 
 

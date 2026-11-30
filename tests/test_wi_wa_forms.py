@@ -136,6 +136,30 @@ class WashingtonLineTest(unittest.TestCase):
     def test_a_line_with_no_words_ships_its_citation(self):
         self.assertEqual(dp._wa_line(WA_PEST_BARE), '44: WAC 246-215-06550')
         self.assertEqual(dp._wa_line('44: Rule: Pests must be controlled.'), '44:')
+        self.assertEqual(dp._wa_line('34: Item #34 [04565]'), '34: WAC 246-215-04565')
+        self.assertEqual(dp._wa_line('6: 05270'), '6: WAC 246-215-05270')
+
+    def test_the_other_counties_ways_of_citing(self):
+        # Grant, Okanogan and Adams repeat the item before the citation
+        self.assertEqual(dp._wa_line('2B: Item #02 WAC 246-215-02120 Two food workers without a valid food '
+                                     'worker card.'),
+                         '2B: Two food workers without a valid food worker card.')
+        self.assertEqual(dp._wa_line('21A: Item #21 WAC 246-215-08350(1,11) Fry sauce was at 42F in the walk '
+                                     'in cooler'),
+                         '21A: Fry sauce was at 42F in the walk in cooler')
+        # Clallam prints the section in brackets, Island County on its own
+        self.assertEqual(dp._wa_line('06: Item #06 [06305] Soap was not provided at the handwashing sink in '
+                                     'the dishwasher area.'),
+                         '06: Soap was not provided at the handwashing sink in the dishwasher area.')
+        self.assertEqual(dp._wa_line('17: 03525 At time of inspection observed bacon under heat lamp at 110 F.'),
+                         '17: At time of inspection observed bacon under heat lamp at 110 F.')
+        # a count at the start of the observation is not a section
+        self.assertEqual(dp._wa_line('33: 3 scoops stored in the flour.'), '33: 3 scoops stored in the flour.')
+        self.assertEqual(dp._wa_line('33: 12345 is the lot number on the can.'),
+                         '33: 12345 is the lot number on the can.')
+        for line, tier in (('2B: Item #02 WAC 246-215-02120 No cards.', 'priority'),
+                           ('06: Item #06 [06305] No soap.', 'priority'), ('31: 03526 No date marks.', 'core')):
+            self.assertEqual(dp._wa_form_tier(dp._wa_line(line)), (tier, 'item'), line)
 
     def test_the_rule_restated_never_reaches_the_text_rule(self):
         for line in (WA_PEST_RULE, WA_PEST_BARE):
@@ -191,6 +215,68 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(cfg['group'], 'MHD metros (Thursday)')
         self.assertEqual(dp._mhd_metro_keys(['wisconsin']), [self.WI])
         self.assertEqual(dp._mhd_metro_keys(['tricities']), [self.WA])
+        self.assertEqual(dp._mhd_metro_keys(['washingtoncounties']), list(self.WA_COUNTIES))
+
+    WA_COUNTIES = {'grant-county': ('Grant County WA', 'Moses Lake'),
+                   'clallam': ('Clallam County WA', 'Port Angeles'),
+                   'wa_islandcounty': ('Island County WA', 'Oak Harbor'),
+                   'wa-okanogan': ('Okanogan County WA', 'Omak'),
+                   'adams-wa': ('Adams County WA', 'Othello'),
+                   'wa-wallawalla-county': ('Walla Walla County WA', 'Walla Walla')}
+
+    def test_the_washington_counties_share_one_shape(self):
+        import jev_reader as jr
+        names = set()
+        for key, (name, town) in {**self.WA_COUNTIES, self.WA: ('Benton-Franklin WA', 'Kennewick')}.items():
+            cfg = dp.MHD_METRO_JURISDICTIONS[key]
+            self.assertEqual((cfg['display_name'], cfg['default_city'], cfg['state'], cfg['score_scale'],
+                              cfg['tiers'], cfg['line_rewrite'], cfg['metro'], cfg['group']),
+                             (name, town, 'WA', 'points', 'wa-form', 'wa-form', '', 'MHD metros (Thursday)'),
+                             key)
+            # Okanogan's rows carry no programName
+            self.assertEqual(cfg.get('programs'), None if key == 'wa-okanogan' else ['Food'], key)
+            self.assertEqual(jr.tier_policy(name + ' Health Dept'), 'fixed', key)
+            self.assertEqual(jr.score_policy(name + ' Health Dept', 15), 'official', key)
+            names.add(name)
+        # Adams County CO is another source
+        self.assertNotIn('Adams County', names)
+        self.assertEqual(dp.MHD_METRO_JURISDICTIONS['adcogoveh']['display_name'], 'Adams County')
+
+    def test_washington_county_row_filters(self):
+        def row(iid, permit, purpose='Routine', program='Food', itype='Food 2022'):
+            r = self._row(iid, purpose, permit, program=program, state='WA')
+            r['inspectionType'] = itype
+            return r
+        cases = {
+            'grant-county': ([row('A', 'Food Service 3'), row('B', 'Grocery 2'),
+                              row('C', 'Food Service 3 with Catering'), row('FU', 'Food Service 1', 'Follow-Up'),
+                              row('X1', 'School Central Kitchen (School 2)'), row('X2', 'Push Cart Food 1'),
+                              row('X3', 'Mobile 3'),
+                              row('X4', 'Annual Pool/Spa', program='Recreational Water', itype='Pool')],
+                             ['A', 'B', 'C', 'FU']),
+            'clallam': ([row('A', 'FSE Risk Category 3 50+ Seats'), row('RE', 'FSE Risk Category 1', 'Reinspection'),
+                         row('X1', 'FSE Satellite School Kitchen'), row('X2', 'FSE Catering Add-On'),
+                         row('X3', 'Donated Food Distributing Organization')], ['A', 'RE']),
+            'wa-okanogan': ([row('A', 'Restaurant', program=''), row('B', 'Caterer & Restaurant', program=''),
+                             row('X1', 'Institution ', program=''), row('X2', 'Mobile High', program=''),
+                             row('X3', 'Restaurant', program='', itype='Pool Inspection')], ['A', 'B']),
+            'adams-wa': ([row('A', 'CATEGORY 3'), row('B', 'GROCERY W/ DELI'), row('X1', 'SCHOOL KITCHEN'),
+                          row('X2', 'SENIOR CENTER'), row('X3', 'MOBILE FOOD UNIT'),
+                          row('X4', 'CATEGORY 3', 'Pre-Operational')], ['A', 'B']),
+            # the county's one restaurant permit type names everything it covers
+            'wa-wallawalla-county': ([row('A', 'Restaurants, Bars, Taverns, Wineries, Coffee Shops, Transient '
+                                                'Accommodations, Temporary Events'),
+                                      row('X1', 'Institutional Kitchen'),
+                                      row('X2', 'Satellite Kitchen (Service Only)'),
+                                      row('X3', 'Temporary Food Booth')], ['A']),
+        }
+        for key, (rows, kept) in cases.items():
+            cfg = dp.MHD_METRO_JURISDICTIONS[key]
+            progs = {p.lower() for p in cfg.get('programs') or ()}
+            allow = {p.lower() for p in cfg['purpose_allow']}
+            got = [r['inspectionID'] for r in rows
+                   if not dp._mhd_row_rejection(r, progs, (), dp._mhd_exclude_patterns(cfg), (), allow)]
+            self.assertEqual(got, kept, key)
         self.assertEqual(sorted(dp._mhd_metro_groups([self.WA, self.WI])['MHD metros (Thursday)']),
                          [self.WA, self.WI])
 
@@ -201,6 +287,7 @@ class ConfigTest(unittest.TestCase):
         thursday = re.search(r'THURSDAY="([^"]+)"', wf).group(1).split()
         self.assertIn('wisconsin', thursday)
         self.assertIn('tricities', thursday)
+        self.assertIn('washingtoncounties', thursday)
         for line in wf.splitlines():
             if line.strip().startswith(('SUNDAY=', 'MIDWEEK=')):
                 self.assertNotIn('wisconsin', line.split())
