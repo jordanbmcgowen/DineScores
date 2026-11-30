@@ -136,7 +136,7 @@ class WestVirginiaConfigTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
                                'refresh-data.yml'), encoding='utf-8') as f:
             wf = f.read()
-        self.assertIn('THURSDAY="ohio westvirginia"', wf)
+        self.assertRegex(wf, r'THURSDAY="ohio westvirginia[ "]')
         for line in wf.splitlines():
             if line.strip().startswith(('SUNDAY=', 'MIDWEEK=')):
                 self.assertNotIn('westvirginia', line.split())

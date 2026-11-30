@@ -373,6 +373,11 @@ def _mhd_wv_district(path, name, default_city):
             'clean_share_max': 0.9, 'group': MHD_WV_GROUP}
 
 
+# Single tenants added 2026-11-30 that run on Thursday after Ohio and West
+# Virginia (about 200 detail pages a week between them).
+MHD_THURSDAY_GROUP = 'MHD metros (Thursday)'
+
+
 MHD_METRO_JURISDICTIONS = {
     # Portland, OR metro: Multnomah + Washington + Clackamas counties (official
     # OR 0-100 scores) and Clark County WA across the river (pass/fail only).
@@ -846,6 +851,37 @@ MHD_METRO_JURISDICTIONS = {
     'wv:wv-wayne':           _mhd_wv_district('wv-wayne', 'Wayne County WV', 'Wayne'),
     'wv:jackson_wv':         _mhd_wv_district('jackson_wv', 'Jackson County WV', 'Ripley'),
     'wv:hancock':            _mhd_wv_district('hancock', 'Hancock County WV', 'New Cumberland'),
+    # Wisconsin DATCP: the state's own retail food inspections, in the
+    # counties and cities that are not its agents (Sturgeon Bay, Portage,
+    # Shawano, Dodgeville ...). The FDA form with the Food Code section on
+    # each line and no score, as in West Virginia ('wv-form'), the line
+    # reworded by _wi_line. The slug also carries lodging and pools
+    # ('programs') and, under Food, school kitchens, mobile units and
+    # shops that sell prepackaged food only. A Pre-Inspection is the visit
+    # before a licence is issued and an Administrative Follow-Up is
+    # paperwork: neither is an inspection of an operating kitchen.
+    'wisconsin-datcp': {'display_name': 'Wisconsin DATCP', 'default_city': '', 'state': 'WI',
+                        'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                        'tiers': 'wv-form', 'line_rewrite': 'wi-form',
+                        'purpose_allow': ['Routine', 'Re-Inspection', 'Second Re-Inspection',
+                                          'Follow-Up'],
+                        'exclude': {'permitType': (r'(?i)school|\bmobile\b|transient|vending|micro ?-?market|'
+                                                   r'prepackaged|campground|bed (?:and|&) breakfast'),
+                                    # a licence holder's out-of-state mailing address
+                                    'state': r'(?i)^\s*(?!wi\s*$|wisconsin\s*$)\S'},
+                        'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Benton-Franklin Health District WA (Kennewick, Pasco, Richland): the
+    # district publishes Washington's violation points as the score
+    # ('points': 100 - points, as King and Snohomish counties ship); 35 red
+    # points on a routine visit is the district's own follow-up threshold.
+    # A line's item number says red (1-27) or blue ('wa-form'); _wa_line
+    # drops the WAC citation, the rule restated and the corrective actions.
+    'bfhd': {'display_name': 'Benton-Franklin WA', 'default_city': 'Kennewick', 'state': 'WA',
+             'score_scale': 'points', 'metro': '', 'programs': ['Food'],
+             'tiers': 'wa-form', 'line_rewrite': 'wa-form',
+             'purpose_allow': ['Routine', 'Follow-up'],
+             'exclude': {'permitType': r'(?i)school|\bmobile\b|caterer|vending|micro ?market|commissary'},
+             'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -900,6 +936,8 @@ MHD_METRO_SLUG_GROUPS = {
     # 2026-11-30 expansion: every Ohio health district of _mhd_oh_district
     'ohio': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_OHIO_GROUP],
     'westvirginia': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_WV_GROUP],
+    'wisconsin': ['wisconsin-datcp'],
+    'tricities': ['bfhd'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -6796,10 +6834,11 @@ def _mhd_exclude_patterns(config):
 MHD_SORT_INSPECTION_ID = {'field': 'inspectionID', 'direction': 'asc'}
 MHD_DEFAULT_SORT = MHD_SORT_INSPECTION_ID
 # Score scales whose official number is kept as the risk score through the
-# detail pass: '100' (a real 0-100 score) and 'tx-demerit' (the Texas form's
-# demerit total, shipped as 100 - demerits). Every other scale ('demerit',
+# detail pass: '100' (a real 0-100 score), 'tx-demerit' (the Texas form's
+# demerit total, shipped as 100 - demerits) and 'points' (the agency's own
+# violation points, shipped as 100 - points). Every other scale ('demerit',
 # 'none') has its risk recomputed from the scraped observations.
-MHD_TRUSTED_SCORE_SCALES = frozenset({'100', 'tx-demerit'})
+MHD_TRUSTED_SCORE_SCALES = frozenset({'100', 'tx-demerit', 'points'})
 # The Colorado risk-index verdicts, where a portal sends them in scoreDisplay
 # instead of `result` (see _parse_mhd_record).
 MHD_RESULT_DISPLAY_RE = re.compile(r'^(?:pass|closed|re-?inspection required)$', re.I)
@@ -7569,7 +7608,7 @@ WV_ADVICE_RE = re.compile(r'\s*Corrective Actions?\s*:\s*', re.I)
 # text rule as a finding nobody wrote.
 WV_ADVICE_PEST_RE = re.compile(
     r'pest|insect|rodent|roach|vermin|mice\b|mouse|\brats?\b|\bfl(?:y|ies)\b|dropping|sewage|animal', re.I)
-WV_OWN_ITEM_TIERS = {57: 'core'}
+WV_OWN_ITEM_TIERS = {57: 'core', 58: 'core'}     # 58 is Wisconsin's (public toilet rooms)
 WV_PLUMBING_ITEM = 51
 
 
@@ -7620,16 +7659,99 @@ def _wv_form_score(texts):
     return _form_item_once_score(texts, _wv_form_tier)
 
 
+# Wisconsin DATCP (the state's own inspections, where no county or city is
+# its agent) prints the same form with more on each line: 'NN: S-SSS.SS (A) -
+# <the form item's title> Observation: <the inspector's words> Corrective
+# Actions test: <standard advice and what was corrected>'. Items 57 up are
+# Wisconsin's own (58, public toilet rooms).
+WI_LINE_RE = re.compile(r'^\s*(\d{1,2})\s*:\s*(.*?)\s*Observation\s*:\s*(.*)$', re.I | re.S)
+WI_ADVICE_RE = re.compile(r'\s*Corrective Actions?(?:\s+test)?\s*:\s*', re.I)
+WI_SECTION_RE = re.compile(r'^\d\s*-\s*\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*')
+
+
+def _wi_line(text):
+    """One Wisconsin observation as it ships: 'NN: <section> <the inspector's
+    words>'. The form item's title is dropped (item 38's is 'Insects,
+    rodents, & animals not present', which must never reach the text rule
+    as a finding) and so is everything after 'Corrective Actions test:'. A
+    line with no words keeps the title, unless that names a pest or sewage:
+    then 'Food Code <section>'."""
+    text = text or ''
+    m = WI_LINE_RE.match(text)
+    if not m:
+        # no 'Observation:' label: the West Virginia shape, advice cut off
+        return _wv_line(WI_ADVICE_RE.sub(' Corrective Actions: ', text, count=1))
+    item, head = m.group(1), m.group(2).strip()
+    words = WI_ADVICE_RE.split(m.group(3), maxsplit=1)[0].strip()
+    sec = WI_SECTION_RE.match(head)
+    section = sec.group(0) if sec else ''
+    title = head[len(section):].strip(' -\u2013')
+    prefix = f'{item}: {section}'.rstrip()
+    if words:
+        return f'{prefix} {words}'
+    if title and not WV_ADVICE_PEST_RE.search(title):
+        return f'{prefix} {title}'
+    flat = re.sub(r'\s+', '', section)
+    return f'{prefix} Food Code {flat}' if flat else prefix
+
+
+# Washington's food inspection form (Benton-Franklin Health District): the
+# district publishes the form's violation points as the score. A line is
+# 'NN[A]: WAC 246-215-xxxxx(..) <the inspector's words> Rule: <the rule
+# restated> Corrective Actions: <what was done>', with 'Observation:' before
+# the words on some reports and the Rule inside the Corrective Actions on
+# others. Items 1-27 are the form's red (high risk) items, the rest blue.
+WA_ITEM_RE = re.compile(r'^\s*(\d{1,2})[A-Za-z]?\s*:\s*')
+WA_CITATION_RE = re.compile(r'^(?:WAC\s+)?\d{3}-\d{3}-\d{4,6}(?:\s*\([^)]{1,24}\))*[\s,;:.-]*', re.I)
+WA_TAIL_RE = re.compile(r'\s*\b(?:Rule|Corrective Actions?|Correction)\s*:', re.I)
+WA_RED_ITEMS = range(1, 28)
+
+
+def _wa_line(text):
+    """One Washington observation as it ships: 'NN: <the inspector's words>',
+    without the WAC citation, the 'Observation:' label, the rule restated
+    and the corrective actions (the rule text names every pest on the pest
+    item, whatever was seen)."""
+    text = text or ''
+    m = WA_ITEM_RE.match(text)
+    if not m:
+        return text
+    body = text[m.end():]
+    cite = WA_CITATION_RE.match(body)
+    citation = cite.group(0).strip(' ,;:.-') if cite else ''
+    if cite:
+        body = body[cite.end():]
+    body = re.sub(r'^\s*Observation\s*:\s*', '', body, flags=re.I)
+    words = WA_TAIL_RE.split(body, maxsplit=1)[0].strip()
+    head = text[:m.end()].strip()
+    if words:
+        return f'{head} {words}'
+    return f'{head} {citation}' if citation else head
+
+
+def _wa_form_tier(text):
+    """(tier, 'item') for one Washington line: a red item is priority, a
+    blue one core (Snohomish County's rule). The score is the district's
+    own points and never moves on this."""
+    m = WA_ITEM_RE.match(text or '')
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    if not 1 <= n <= 60:
+        return None, None
+    return ('priority' if n in WA_RED_ITEMS else 'core'), 'item'
+
+
 # 'tiers' in a jurisdiction's config → the function that reads a line's tier:
 # text -> (tier, basis) or (None, None).
 MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
-                    'wv-form': _wv_form_tier}
+                    'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier}
 # ... and, for an inspection published without a score, the function that
 # works the score out from its lines (texts -> score or None).
 MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score}
 # 'line_rewrite' in a config → the function that turns an observation line
 # into the line that ships (text -> text), applied before everything else.
-MHD_LINE_REWRITERS = {'wv-form': _wv_line}
+MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
@@ -8490,6 +8612,13 @@ def _parse_mhd_record(rec, path, display_name, default_city, default_state,
             # pass (MHD_TRUSTED_SCORE_SCALES); original_score stays the
             # published demerit total, as McKinney's does.
             risk_score = max(0, min(100, 100 - score))
+        elif score_scale == 'points':
+            # The agency's own violation points, 0 the best: Washington's red
+            # and blue points (Benton-Franklin; King and Snohomish counties
+            # ship 100 - points the same way) and San Luis Obispo County's
+            # negative scale (-22 is 22 points deducted). Trusted like a
+            # 0-100 score; original_score stays the published number.
+            risk_score = max(0, min(100, 100 - abs(score)))
         elif score_scale == 'demerit':
             # Demerit points: lower is better. Rough mapping until the
             # detail scrape recomputes risk from actual violations.

@@ -792,7 +792,7 @@ class GroupTests(unittest.TestCase):
         names = {str(c.get('group') or dp.MHD_DEFAULT_GROUP)
                  for c in dp.MHD_METRO_JURISDICTIONS.values()}
         self.assertEqual(names, {'MHD metros', 'MHD metros (midweek)', 'MHD Ohio counties',
-                                 'MHD West Virginia counties'})
+                                 'MHD West Virginia counties', 'MHD metros (Thursday)'})
         self.assertEqual(dp.MHD_DEFAULT_GROUP, 'MHD metros')
 
     def test_existing_entries_stay_in_mhd_metros(self):
@@ -1460,7 +1460,7 @@ class Nov22FilterTests(unittest.TestCase):
         none = dp._parse_mhd_record(_row('N4', score=None, state='TX'), 'net', 'Smith County TX',
                                     'Tyler', 'TX', 'tx-demerit', '')
         self.assertEqual((none['original_score'], none['risk_score']), (None, 70))
-        self.assertEqual(dp.MHD_TRUSTED_SCORE_SCALES, frozenset({'100', 'tx-demerit'}))
+        self.assertEqual(dp.MHD_TRUSTED_SCORE_SCALES, frozenset({'100', 'tx-demerit', 'points'}))
         # the plain demerit mapping is untouched
         plain = dp._parse_mhd_record(_row('N5', score=22, state='TX'), 'frisco', 'Frisco', 'Frisco',
                                      'TX', 'demerit', 'DFW')
@@ -2066,7 +2066,8 @@ class ColoradoTierTests(unittest.TestCase):
             self.assertEqual(sec, ' '.join(sec.split()), 'keys are matched against whitespace-collapsed lines')
         self.assertEqual(dp.MHD_TIER_READERS, {'colorado': dp._co_tier, 'tx-form': dp._tx_form_tier,
                                                'ohio-form': dp._oh_form_tier,
-                                               'wv-form': dp._wv_form_tier})
+                                               'wv-form': dp._wv_form_tier,
+                                               'wa-form': dp._wa_form_tier})
 
     def test_cdphe_states_the_tier(self):
         self.assertEqual([dp._co_line_tier(t) for t in self.CDPHE],
@@ -2203,7 +2204,7 @@ class ColoradoTierTests(unittest.TestCase):
                             if c.get('tiers') == 'colorado')
         # the only other tier reader on this table is Ohio's form (tests/test_ohio_form.py)
         self.assertEqual({c['tiers'] for c in dp.MHD_METRO_JURISDICTIONS.values() if c.get('tiers')},
-                         {'colorado', 'ohio-form', 'wv-form'})
+                         {'colorado', 'ohio-form', 'wv-form', 'wa-form'})
         self.assertEqual(with_tiers, sorted(['broomfield', 'colorado', 'mesacountyco', 'pueblo', 'acph', 'dchd',
                                              'epcph', 'larimer-county-health', 'weldcounty', 'adcogoveh']))
         self.assertEqual(sorted(k for k, c in dp.DFW_JURISDICTIONS.items() if c.get('tiers')),
