@@ -24456,6 +24456,183 @@ def fetch_alameda(since_date=None, limit=None):
     return results
 
 
+# ─── ANNE ARUNDEL COUNTY MD (the county's open-data inspection table) ─────
+# The Anne Arundel County Department of Health (Annapolis, Glen Burnie,
+# Pasadena, Severna Park, Odenton, BWI airport) published its inspections as
+# an ArcGIS table on 2026-10-26 (probed live 2026-11-30): one row per
+# inspection since 2025-01-02, 8,655 rows, with the date, facility name,
+# street address and ZIP (no town), the inspection type, the business type,
+# a closure / re-opening mark and a Yes on each of Maryland's eleven
+# critical items the visit found out of compliance. Nothing else is
+# published: no score, no other violations, no inspector text, no id.
+# Each critical item is a priority violation (risk = 100 - 5 per item) and
+# a closure caps the inspection at 65 like every closure. The town comes
+# from the ZIP (AA_ZIP_TOWNS; a ZIP outside the county is a typing slip and
+# the row is left out). Comprehensive and monitoring inspections and their
+# re-inspections ship, and any visit that closed the place; openings,
+# complaint visits and 'Other Type' rows are not full inspections and a
+# clean one would read as 100. Restaurants, carry-outs, cafes, bakeries,
+# taverns, food stands, cafeterias, groceries, convenience stores and hotel
+# kitchens ship (AA_SHIP_TYPES); schools, mobile units, caterers, care
+# homes, camps and jails do not. Several rows for one place and day (a
+# terminal's stands under one name) are one inspection: every item marked
+# on any of them counts. The sewage item ships as 'Wastewater properly
+# disposed'. Every run reads the whole table, ships AA_REREAD_DAYS back and
+# holds nothing; the first file ran to 2026-09-30, a month before it was
+# posted, and how often the county will refresh it is not known yet.
+AA_LAYER = ('https://services2.arcgis.com/nUoGCkM6W8Wqdvvh/arcgis/rest/services/'
+            'DOH_Restaurant_Inspection_Dataset_/FeatureServer/0')
+AA_PAGE_URL = 'https://www.arcgis.com/home/item.html?id=e540546f30854288a5279898946f5ba2'
+AA_GROUP = 'Anne Arundel County MD'
+AA_SOURCE = 'Anne Arundel County Department of Health'
+AA_REREAD_DAYS = 150
+AA_HISTORY_DAYS = 760
+AA_TEST_WINDOW_DAYS = 120
+AA_MIN_ROWS = 3000
+AA_CLOSURE_CAP = 65
+AA_ITEMS = (
+    ('critical_item_1', 'Food obtained from an approved source'),
+    ('critical_item_2', 'Food protected from adulteration, spoilage and contamination'),
+    ('critical_item_3', 'Ill food workers restricted'),
+    ('critical_item_4', 'Hands clean and properly washed'),
+    ('critical_item_5', 'Cooling time and temperature'),
+    ('critical_item_6a', 'Cold holding temperature'),
+    ('critical_item_6b', 'Hot holding temperature'),
+    ('critical_item_7a', 'Cooking time and temperature'),
+    ('critical_item_7b', 'Reheating time and temperature'),
+    ('critical_item_8', 'Potable hot and cold running water provided'),
+    ('critical_item_9', 'Wastewater properly disposed'),
+)
+AA_ROUTINE_RE = re.compile(r'^(?:comprehensive|(?:\d+(?:st|nd|rd|th) )?(?:monitoring|reinspection))$', re.I)
+AA_SHIP_TYPES = frozenset({
+    'RESTAURANT', 'CARRY OUT', 'CAFE/COFFEE SHOP', 'BAKERY', 'TAVERN', 'BAR', 'FOOD STAND',
+    'CAFETERIA', 'KITCHEN', 'THEATRE', 'HOTEL', 'GROCERY', 'CONVENIENCE STORE'})
+AA_ZIP_TOWNS = {
+    '20701': 'Annapolis Junction', '20711': 'Lothian', '20714': 'North Beach', '20724': 'Laurel',
+    '20733': 'Churchton', '20751': 'Deale', '20755': 'Fort Meade', '20758': 'Friendship',
+    '20764': 'Shady Side', '20765': 'Galesville', '20776': 'Harwood', '20778': 'West River',
+    '20779': 'Tracys Landing', '20794': 'Jessup', '21012': 'Arnold', '21032': 'Crownsville',
+    '21035': 'Davidsonville', '21037': 'Edgewater', '21054': 'Gambrills', '21056': 'Gibson Island',
+    '21060': 'Glen Burnie', '21061': 'Glen Burnie', '21076': 'Hanover', '21077': 'Harmans',
+    '21090': 'Linthicum Heights', '21106': 'Mayo', '21108': 'Millersville', '21113': 'Odenton',
+    '21114': 'Crofton', '21122': 'Pasadena', '21140': 'Riva', '21144': 'Severn',
+    '21146': 'Severna Park', '21225': 'Brooklyn Park', '21226': 'Curtis Bay', '21240': 'BWI Airport',
+    '21401': 'Annapolis', '21402': 'Annapolis', '21403': 'Annapolis', '21405': 'Annapolis',
+    '21409': 'Annapolis',
+}
+AA_FIELDS = ('date', 'facility_name', 'facility_address', 'zip_code', 'inspection_type',
+             'closure_re_open', 'business_code') + tuple(f for f, _ in AA_ITEMS)
+
+
+def _aa_key(row):
+    """What makes two rows the same place and day."""
+    return (' '.join(str(row.get('facility_name') or '').split()).lower(),
+            ' '.join(str(row.get('facility_address') or '').split()).lower(),
+            str(row.get('zip_code') or ''), str(row.get('date') or '')[:10])
+
+
+def _aa_build(rows):
+    """(record, None) for one place and day's rows, or (None, why)."""
+    head = rows[0]
+    date = str(head.get('date') or '')[:10]
+    try:
+        datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return None, 'no date'
+    name = ' '.join(str(head.get('facility_name') or '').split())
+    street = ' '.join(str(head.get('facility_address') or '').split())
+    if not name or not street:
+        return None, 'no name or address'
+    if str(head.get('business_code') or '').strip().upper() not in AA_SHIP_TYPES:
+        return None, 'not a restaurant by type'
+    town = AA_ZIP_TOWNS.get(str(head.get('zip_code') or '').strip()[:5])
+    if not town:
+        return None, 'a ZIP outside the county'
+    closed = any(str(r.get('closure_re_open') or '').strip().upper() == 'CLOSURE' for r in rows)
+    kept = [r for r in rows if closed or AA_ROUTINE_RE.match(str(r.get('inspection_type') or '').strip())]
+    if not kept:
+        return None, 'not a full inspection'
+    for r in kept:
+        for field, _ in AA_ITEMS:
+            if str(r.get(field) or '').strip().lower() not in ('', 'yes'):
+                return None, 'a mark the fetcher does not know'
+    violations = [[classify_violation(title)[0], 'priority', title] for field, title in AA_ITEMS
+                  if any(str(r.get(field) or '').strip().lower() == 'yes' for r in kept)]
+    risk = max(0, 100 - 5 * len(violations))
+    reopened = any(str(r.get('closure_re_open') or '').strip().upper() == 'RE OPENED' for r in kept)
+    if closed:
+        risk = min(risk, AA_CLOSURE_CAP)
+        results = 'Closed by the health department'
+    elif violations:
+        results = f"{len(violations)} critical violation{'s' if len(violations) > 1 else ''}"
+    else:
+        results = 'Re-opened' if reopened else 'No critical violations'
+    kind = ' '.join(str(kept[0].get('inspection_type') or '').split())
+    digest = hashlib.md5('|'.join(_aa_key(head)).encode('utf-8')).hexdigest()[:16]
+    return {
+        'name': name,
+        'address': street,
+        'city': town,
+        'state': 'MD',
+        'zip': str(head.get('zip_code')).strip()[:5],
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': len(violations),
+        'priority_foundation_violations': 0,
+        'core_violations': 0,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': kind,
+        'results': results,
+        'source': AA_SOURCE,
+        'source_url': AA_PAGE_URL,
+        'source_id': f'annearundel_{digest}',
+        'metro': '',
+    }, None
+
+
+def fetch_anne_arundel(since_date=None, limit=None):
+    """Fetch Anne Arundel County MD inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=AA_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=AA_TEST_WINDOW_DAYS if limit else AA_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Anne Arundel County MD data (since={since}, limit={limit})")
+    rows = [f.get('attributes') or {} for f in _arcgis_query_all(AA_LAYER, object_id_field='FID')]
+    if len(rows) < AA_MIN_ROWS:
+        raise RuntimeError(f'Anne Arundel County MD: only {len(rows)} rows in the table; it changed')
+    missing = [f for f in AA_FIELDS if f not in rows[0]]
+    if missing:
+        raise RuntimeError(f'Anne Arundel County MD: the table lost {missing}')
+    by_visit = defaultdict(list)
+    for r in rows:
+        by_visit[_aa_key(r)].append(r)
+    results, skipped = [], defaultdict(int)
+    for key, visit_rows in sorted(by_visit.items(), key=lambda kv: (kv[0][3], kv[0])):
+        if key[3] < since:
+            continue
+        rec, why = _aa_build(visit_rows)
+        if rec is None:
+            skipped[why] += 1
+        else:
+            results.append(rec)
+    if skipped.get('a mark the fetcher does not know', 0) > max(5, len(results) * 0.02):
+        raise RuntimeError('Anne Arundel County MD: the critical item columns changed')
+    if skipped:
+        log.info(f"  Anne Arundel County MD: skipped {dict(skipped)}")
+    newest = max((k[3] for k in by_visit if k[3]), default='')
+    if newest:
+        _note_source_lag(AA_GROUP, newest)
+    if limit:
+        results = results[-limit:]
+    log.info(f"Anne Arundel County MD: {len(results)} inspections from {len(rows)} rows")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -25905,6 +26082,7 @@ def main():
             (('berkeley',), BERK_GROUP, fetch_berkeley),
             (('boulder', 'longmont'), BOCO_GROUP, fetch_boulder),
             (('alameda',), ALA_GROUP, fetch_alameda),
+            (('annearundel', 'annapolis'), AA_GROUP, fetch_anne_arundel),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),

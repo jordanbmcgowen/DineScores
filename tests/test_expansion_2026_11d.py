@@ -1419,7 +1419,96 @@ class AlamedaCountyTest(unittest.TestCase):
         self.assertIn("(('alameda',), ALA_GROUP, fetch_alameda)", _pipeline_source())
         self.assertIn(dp.ALA_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
         self.assertIn(dp.ALA_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
-        self.assertIn(' alameda"', _workflow_sunday() + '"')
+        self.assertIn(' alameda ', _workflow_sunday())
+
+
+class AnneArundelCountyTest(unittest.TestCase):
+    def setUp(self):
+        self.by = {}
+        for r in json.loads(_read('annearundel', 'rows_sample.json')):
+            self.by.setdefault(r['facility_name'], []).append(r)
+
+    def test_critical_items_are_priority(self):
+        rec, why = dp._aa_build(self.by["Chevy's Fresh Mex"])
+        self.assertIsNone(why)
+        self.assertEqual((rec['name'], rec['address'], rec['city'], rec['state'], rec['zip']),
+                         ("Chevy's Fresh Mex", '2436 Solomons Island Road', 'Annapolis', 'MD', '21401'))
+        self.assertEqual(rec['inspection_date'], '2026-01-20')
+        self.assertEqual([v[1:] for v in rec['violations']],
+                         [['priority', 'Cold holding temperature'], ['priority', 'Hot holding temperature']])
+        self.assertEqual((rec['risk_score'], rec['results']), (90, '2 critical violations'))
+        self.assertIsNone(rec['original_score'])
+        self.assertIsNone(rec['latitude'])                     # the table has no coordinates
+        self.assertTrue(rec['source_id'].startswith('annearundel_'))
+
+    def test_clean_visit_and_town_from_zip(self):
+        rec, _ = dp._aa_build(self.by["Ann's Dari Creme"])
+        self.assertEqual((rec['city'], rec['risk_score'], rec['results'], rec['violations']),
+                         ('Glen Burnie', 100, 'No critical violations', []))
+
+    def test_closure_ships_whatever_the_visit_and_caps(self):
+        rec, _ = dp._aa_build(self.by["Naty's Tex-Mex Cuisine"])
+        self.assertEqual((rec['risk_score'], rec['results']), (dp.AA_CLOSURE_CAP, 'Closed by the health department'))
+        self.assertEqual(rec['inspection_type'], 'Other Type')
+        reopened, _ = dp._aa_build(self.by['Bavarian Brauhaus'])
+        self.assertEqual((reopened['risk_score'], reopened['results']), (100, 'Re-opened'))
+
+    def test_rows_of_one_day_are_one_inspection(self):
+        rows = self.by['El Salto Mexican Restaurant']
+        self.assertEqual(len(rows), 2)
+        rec, _ = dp._aa_build(rows)
+        self.assertEqual((rec['total_violations'], rec['risk_score'], rec['city']), (3, 85, 'Brooklyn Park'))
+        self.assertEqual(dp._aa_build(rows[::-1])[0]['risk_score'], 85)
+
+    def test_left_out(self):
+        self.assertEqual(dp._aa_build(self.by["Harry's Lunch Box"]), (None, 'not a restaurant by type'))
+        self.assertEqual(dp._aa_build(self.by["3B's Bakery & Grill"]), (None, 'not a full inspection'))
+        self.assertEqual(dp._aa_build(self.by["Adepa's Kitchen"]), (None, 'not a full inspection'))
+        self.assertEqual(dp._aa_build(self.by['Hibachi Sushi Supreme Buffet']), (None, 'a ZIP outside the county'))
+        base = self.by["Chevy's Fresh Mex"][0]
+        self.assertEqual(dp._aa_build([dict(base, date=None)]), (None, 'no date'))
+        self.assertEqual(dp._aa_build([dict(base, facility_address=' ')]), (None, 'no name or address'))
+        self.assertEqual(dp._aa_build([dict(base, critical_item_1='Maybe')]), (None, 'a mark the fetcher does not know'))
+        self.assertEqual(dp._aa_build([dict(base, business_code='ROLLER RINK')]), (None, 'not a restaurant by type'))
+
+    def test_titles_never_read_as_findings(self):
+        for _, title in dp.AA_ITEMS:
+            self.assertFalse(dp.has_active_pest_or_sewage(title), title)
+        self.assertNotIn('ewage', ' '.join(t for _, t in dp.AA_ITEMS))
+
+    def _features(self):
+        return [{'attributes': r} for v in self.by.values() for r in v]
+
+    def test_fetch_reads_the_whole_table_and_never_holds(self):
+        with mock.patch.object(dp, 'AA_MIN_ROWS', 5), mock.patch.object(dp, 'AA_REREAD_DAYS', 100000), \
+                mock.patch.object(dp, '_arcgis_query_all', return_value=self._features()) as fetch, \
+                mock.patch.object(dp, '_hold_freshness') as hold:
+            out = dp.fetch_anne_arundel(since_date='2026-11-20')
+        self.assertEqual(fetch.call_args[0], (dp.AA_LAYER,))
+        self.assertEqual(fetch.call_args[1], {'object_id_field': 'FID'})
+        self.assertEqual(len(out), 5)
+        self.assertEqual([r['inspection_date'] for r in out], sorted(r['inspection_date'] for r in out))
+        hold.assert_not_called()
+        with mock.patch.object(dp, 'AA_MIN_ROWS', 5), mock.patch.object(dp, 'AA_REREAD_DAYS', 0), \
+                mock.patch.object(dp, '_arcgis_query_all', return_value=self._features()):
+            self.assertEqual([r['name'] for r in dp.fetch_anne_arundel(since_date='2026-06-01')], ['Bavarian Brauhaus'])
+        with mock.patch.object(dp, '_arcgis_query_all', return_value=self._features()):
+            with self.assertRaises(RuntimeError):                  # a table this small has changed
+                dp.fetch_anne_arundel()
+
+    def test_fetch_raises_when_a_column_goes(self):
+        feats = self._features()
+        for f in feats:
+            f['attributes'] = {k: v for k, v in f['attributes'].items() if k != 'critical_item_9'}
+        with mock.patch.object(dp, 'AA_MIN_ROWS', 5), mock.patch.object(dp, '_arcgis_query_all', return_value=feats):
+            with self.assertRaises(RuntimeError):
+                dp.fetch_anne_arundel(since_date='2025-01-01')
+
+    def test_registered(self):
+        self.assertIn("(('annearundel', 'annapolis'), AA_GROUP, fetch_anne_arundel)", _pipeline_source())
+        self.assertIn(dp.AA_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(dp.AA_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(' annearundel"', _workflow_sunday() + '"')
 
 
 if __name__ == '__main__':
