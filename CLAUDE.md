@@ -294,7 +294,11 @@ middleware.
   landed, and the run held back data.js and freshness for nothing; a
   failed import whose marker is in D1 counts as done), commits, and then FAILS the run if any fetch group
   was blocked, errored or skipped (the last step, after the commit, so a red
-  run never costs data). Fetchers are
+  run never costs data). Since 2026-11-30 only on a group's SECOND failing
+  run in a row, then every sixth (`fail_streak` in the group's freshness
+  entry, `_fail_alert`); a one-off or long-known failure is a warning, so
+  the owner's failure e-mails mean something new (a county outage, MHD ban
+  windows and poison pages had made six red runs in two days). Fetchers are
   failure-tolerant and skip rather than ship partial data (the merge
   preserves existing records). Two guards keep a blocked portal from timing
   out the whole job (which ships nothing): a run-wide MHD circuit breaker
