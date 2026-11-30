@@ -403,11 +403,12 @@
   "MHD West Virginia counties": {
    "last_run": {
     "at": "2026-11-30",
-    "detail": "fetch deadline reached",
-    "latest": "",
-    "records": 0,
-    "status": "skipped"
-   }
+    "detail": "",
+    "latest": "2026-11-30",
+    "records": 3348,
+    "status": "ok"
+   },
+   "latest": "2026-11-30"
   },
   "MHD metros": {
    "last_run": {
@@ -422,11 +423,12 @@
   "MHD metros (Thursday)": {
    "last_run": {
     "at": "2026-11-30",
-    "detail": "fetch deadline reached",
-    "latest": "",
-    "records": 0,
-    "status": "skipped"
-   }
+    "detail": "",
+    "latest": "2026-11-30",
+    "records": 3112,
+    "status": "ok"
+   },
+   "latest": "2026-11-30"
   },
   "MHD metros (midweek)": {
    "last_run": {
@@ -870,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261130T172108Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261130T211620Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -881,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 19349,
-    "regex": 3716
+    "jev": 11715,
+    "regex": 2821
    },
    "summary": {
-    "jev": 20941,
-    "regex": 2124
+    "jev": 12714,
+    "regex": 1822
    }
   },
-  "distinct_texts": 18959,
-  "elapsed_s": 212.2,
+  "distinct_texts": 12476,
+  "elapsed_s": 101.6,
   "f_vs_regex": {
-   "agree": 5298,
-   "jev_only": 19,
-   "regex_only": 39
+   "agree": 3800,
+   "jev_only": 12,
+   "regex_only": 2
   },
-  "lines": 23065,
-  "lines_with_judgment": 23065,
+  "lines": 14536,
+  "lines_with_judgment": 14536,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 40,
-   "hazard_verified_alone": 908,
-   "input_tokens": 66822899,
-   "latency_max": 0.6274311542510986,
-   "latency_total": 678.8589429855347,
-   "lines_asked": 18927,
-   "lines_cached": 32,
+   "hazard_changed_on_verify": 15,
+   "hazard_verified_alone": 238,
+   "input_tokens": 42273669,
+   "latency_max": 0.697155237197876,
+   "latency_total": 270.7950201034546,
+   "lines_asked": 12475,
+   "lines_cached": 1,
    "lines_fallback": 0,
-   "lines_judged": 18927,
+   "lines_judged": 12475,
    "mode": "decide",
-   "output_tokens": 11238819,
+   "output_tokens": 7198226,
    "request_failures": 0,
-   "requests": 2486
+   "requests": 1278
   },
   "record_errors": 0,
-  "records": 7457,
-  "records_with_violations": 5356,
+  "records": 6460,
+  "records_with_violations": 3814,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -932,6 +934,10 @@
   "Adams County Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-25"
+  },
+  "Adams County WA Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-23"
   },
   "Alabama Department of Public Health": {
    "group": "Alabama",
@@ -969,6 +975,24 @@
    "group": "Austin",
    "latest": "2026-11-06"
   },
+  "Beckley-Raleigh WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-25"
+  },
+  "Benton-Franklin WA Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "hold": {
+    "date": "2026-11-20",
+    "failures": {
+     "2026-11-20|B9B4FDE7-947D-4E5D-B4D1-8E2B8D09D2D6": 1
+    }
+   },
+   "latest": "2026-11-19"
+  },
+  "Berkeley County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-30"
+  },
   "Boston Open Data": {
    "group": "Boston",
    "latest": "2026-11-27"
@@ -981,9 +1005,17 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
   },
+  "Bureau County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-30"
+  },
   "Butler County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-24"
+  },
+  "Cabell-Huntington WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-30"
   },
   "Cambridge Inspectional Services": {
    "group": "Cambridge MA",
@@ -1017,6 +1049,10 @@
   "Chicago Open Data": {
    "group": "Chicago",
    "latest": "2026-11-27"
+  },
+  "Christian County MO Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-18"
   },
   "Cincinnati Open Data": {
    "group": "Cincinnati",
@@ -1081,6 +1117,10 @@
    },
    "latest": "2026-11-08"
   },
+  "Clallam County WA Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-24"
+  },
   "Clark County WA Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-25"
@@ -1119,6 +1159,10 @@
   },
   "DataSF": {
    "group": "SF",
+   "latest": "2026-11-25"
+  },
+  "DeKalb County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
    "latest": "2026-11-25"
   },
   "Delaware County OH Health Dept": {
@@ -1161,6 +1205,10 @@
   },
   "Fairfax County Open Data": {
    "group": "Fairfax County",
+   "latest": "2026-11-20"
+  },
+  "Fayette County WV Health Dept": {
+   "group": "MHD West Virginia counties",
    "latest": "2026-11-20"
   },
   "First District ND Health Dept": {
@@ -1238,6 +1286,14 @@
    "group": "Michigan counties",
    "latest": "2026-03-31"
   },
+  "Grant County WA Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-25"
+  },
+  "Greenbrier County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-30"
+  },
   "Gwinnett County Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-25"
@@ -1245,6 +1301,10 @@
   "Hamilton County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
+  },
+  "Hancock County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-24"
   },
   "Harris County Public Health": {
    "given_up": [
@@ -1272,6 +1332,10 @@
    },
    "latest": "2026-11-18"
   },
+  "Harrison-Clarksburg WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-30"
+  },
   "Hawaii Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-27"
@@ -1280,9 +1344,39 @@
    "group": "houston",
    "latest": "2026-11-24"
   },
+  "Island County WA Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-20"
+  },
+  "Jackson County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "hold": {
+    "date": "2026-09-01",
+    "failures": {
+     "2026-09-01|E4DB6DE7-3474-497E-8E59-96BA612EE365": 1
+    }
+   },
+   "latest": "2026-08-31"
+  },
   "Jackson County MO Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
+  },
+  "Jackson County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-24"
+  },
+  "Jefferson County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-18"
+  },
+  "Johnson County MO Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-30"
+  },
+  "Kanawha-Charleston WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-30"
   },
   "Kansas City MO Health Department": {
    "group": "Kansas City",
@@ -1320,6 +1414,10 @@
     }
    },
    "latest": "2026-11-11"
+  },
+  "Lewis County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-24"
   },
   "Lewisville Environmental Health": {
    "group": "Lewisville",
@@ -1828,6 +1926,10 @@
    "group": "Marin County",
    "latest": "2026-11-25"
   },
+  "Marion County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-23"
+  },
   "Marquette County Health Department": {
    "group": "Michigan counties",
    "latest": "2026-10-30"
@@ -1835,6 +1937,10 @@
   "Massillon OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-23"
+  },
+  "McDonough County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-30"
   },
   "McKinney Health Inspections": {
    "group": "McKinney",
@@ -1847,6 +1953,10 @@
   "Mendocino County Environmental Health": {
    "group": "Mendocino County CA",
    "latest": "2026-11-21"
+  },
+  "Mercer County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-24"
   },
   "Mesa County Health Dept": {
    "group": "MHD metros (midweek)",
@@ -1863,6 +1973,10 @@
     "failures": {}
    },
    "latest": "2026-08-31"
+  },
+  "Mid-Ohio Valley WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-25"
   },
   "Middletown OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -1905,6 +2019,10 @@
    "group": "Missoula County",
    "latest": "2026-11-27"
   },
+  "Monongalia County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-24"
+  },
   "Monroe County Health Department (MI)": {
    "group": "Monroe County MI",
    "latest": "2026-11-24"
@@ -1939,6 +2057,10 @@
    "group": "Montgomery County",
    "latest": "2026-11-27"
   },
+  "Morgan County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-23"
+  },
   "Multnomah County Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-16"
@@ -1967,6 +2089,10 @@
   "Oakland County Health Division": {
    "group": "Michigan counties",
    "latest": "2026-11-20"
+  },
+  "Okanogan County WA Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-24"
   },
   "Oklahoma State Department of Health": {
    "group": "Oklahoma",
@@ -2252,6 +2378,10 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
   },
+  "Putnam County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-24"
+  },
   "Richardson Health Dept": {
    "group": "Richardson",
    "latest": "2026-11-24"
@@ -2309,6 +2439,10 @@
    "group": "San Diego County",
    "latest": "2026-11-26"
   },
+  "San Luis Obispo County Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-25"
+  },
   "Santa Clara County Open Data": {
    "group": "Santa Clara County",
    "latest": "2026-10-10"
@@ -2324,6 +2458,10 @@
   "Snohomish County Health Department": {
    "group": "Snohomish County",
    "latest": "2026-11-25"
+  },
+  "Somerset County NJ Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-30"
   },
   "Sonoma County Environmental Health": {
    "group": "Sonoma County",
@@ -2522,6 +2660,10 @@
    "group": "Wake County",
    "latest": "2026-11-25"
   },
+  "Walla Walla County WA Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-19"
+  },
   "Washington County OR Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-16"
@@ -2533,6 +2675,10 @@
   "Wayne County Public Health Division": {
    "group": "Michigan counties",
    "latest": "2026-09-30"
+  },
+  "Wayne County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-24"
   },
   "Weld County Health Dept": {
    "group": "MHD metros",
@@ -2561,6 +2707,14 @@
   "Williamson County and Cities Health District": {
    "group": "Williamson County",
    "latest": "2026-11-20"
+  },
+  "Wisconsin DATCP Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-30"
+  },
+  "Yavapai County Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-24"
   },
   "Yolo County Health Dept": {
    "group": "MHD metros",
