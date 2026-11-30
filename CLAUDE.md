@@ -1271,8 +1271,13 @@ read yet. The ones worth building next:
   during the inspection, C = critical violations not corrected. An item is
   cited when it is not in compliance, or corrected on site, or a repeat;
   each scores at its usual FDA form tier and the letter caps the result
-  (`MS_GRADE_CAP`: B 89, C 79, like Flathead's letters), so a place never
-  shows a better letter than the state gave it (owner to confirm). An A page
+  (`MS_GRADE_CAP`: B 89, C 79, like Flathead's letters), so an inspection
+  never scores above the state's letter (owner to confirm). The site's grade
+  still blends the last three inspections like every source: a state C after
+  two clean visits shows a B (9,925 places on 2026-11-30: A 8,931, B 968,
+  C 26, no F). The facility header prints the state as 'MS', 'Ms', '/M' or
+  '1': the first backfill wanted two capitals and left 749 inspections
+  unread. An A page
   with a cited item, or a B / C page with none, is unread (dropped and
   held), as is a page that is another inspection's. Listing results that are
   blank or 'X' (not graded; they never appear in a facility's history) are
