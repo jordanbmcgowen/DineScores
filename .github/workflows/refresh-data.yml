@@ -19,7 +19,9 @@ on:
     # group, West Virginia's 18 county departments ('MHD West Virginia
     # counties', about 300 more pages) and the single tenants of 'MHD metros
     # (Thursday)': Wisconsin's state program, Benton-Franklin and six more
-    # Washington counties and San Luis Obispo County CA, about 250 pages.
+    # Washington counties, San Luis Obispo County CA, Yavapai County AZ,
+    # four Illinois departments, two Missouri counties and Somerset County
+    # NJ, about 400 pages.
     # Not Tuesday or Friday: the map pins job runs then.
     - cron: '17 9 * * 4'
   workflow_dispatch:  # Allow manual trigger from GitHub Actions UI
@@ -29,7 +31,8 @@ on:
           Space-separated --cities slugs to fetch. Empty = the Sunday list;
           "midweek" = the Wednesday list; "ohio westvirginia wisconsin
           tricities washingtoncounties sanluisobispo yavapai dekalbil
-          johnsoncountymo christiancountymo" = the Thursday list.
+          johnsoncountymo christiancountymo jacksoncountyil mcdonoughil
+          bureauil somersetnj" = the Thursday list.
         required: false
         default: ''
       since_date:
@@ -108,7 +111,8 @@ jobs:
         # the `westvirginia` slug), each its own fetch group, then the
         # single tenants of 'MHD metros (Thursday)' (`wisconsin`,
         # `tricities`, `washingtoncounties`, `sanluisobispo`, `yavapai`,
-        # `dekalbil`, `johnsoncountymo`, `christiancountymo`). A
+        # `dekalbil`, `johnsoncountymo`, `christiancountymo`,
+        # `jacksoncountyil`, `mcdonoughil`, `bureauil`, `somersetnj`). A
         # manual run may pass its own --cities list in the `cities` input
         # ('midweek' = the Wednesday list).
         env:
@@ -117,7 +121,7 @@ jobs:
         run: |
           SUNDAY="chicago nyc sf austin boston seattle florida nys wake vegas la louisville minneapolis cincinnati delaware montgomery detroit sacramento southcarolina fairfax portland coloradosprings larimer weld adams utahcounty yolo santaclara sandiego omaha orangecounty gwinnett nashville memphis knoxville chattanooga houston sanantonio dc dallas plano frisco fort-worth-texas tarrant arlington richardson georgia louisiana maricopa harris pima lubbock mesquite williamson mckinney lewisville denton fortbend arapahoe douglas garland elpaso waco corpuschristi wichitafalls abilene missoula bozeman kalispell kansascity platte clay napa sonoma alabama pennsylvania philadelphia montgomerypa northcarolina marin mississippi michigan snohomish anchorage lakeil camdennj madisonin cambridge berkeley boulder alameda annearundel siouxfalls mendocino columbiamo dhd10 monroemi nevadaca bloomingtonmn"
           MIDWEEK="cuyahoga virginia montana amarillo tyler orangecountytx wyoming minot stlouis jacksoncountymo coloradostate pueblo grandjunction broomfield hawaii akron placer saltlake oklahoma"
-          THURSDAY="ohio westvirginia wisconsin tricities washingtoncounties sanluisobispo yavapai dekalbil johnsoncountymo christiancountymo"
+          THURSDAY="ohio westvirginia wisconsin tricities washingtoncounties sanluisobispo yavapai dekalbil johnsoncountymo christiancountymo jacksoncountyil mcdonoughil bureauil somersetnj"
           if [ -n "$REQUESTED" ] && [ "$REQUESTED" != "midweek" ]; then
             CITIES="$REQUESTED"; RUN_LABEL="manual"
           elif [ "$SCHEDULE" = "17 9 * * 4" ]; then

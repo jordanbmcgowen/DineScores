@@ -996,6 +996,55 @@ MHD_METRO_JURISDICTIONS = {
                   'exclude': {'permitType': r'(?i)school|seasonal|temporary|\bmobile\b',
                               'state': MHD_NOT_MISSOURI_RE},
                   'group': MHD_THURSDAY_GROUP},
+    # Three more Illinois health departments on the state's form (2026-11-30).
+    # Routine visits only on all three: a Bureau County follow-up reprints
+    # the routine visit's lines word for word, and Jackson County's carries
+    # notes on them ("Send pictures to JCHD when corrected").
+    # Jackson County (Carbondale, Murphysboro): 'NN: <the inspector's
+    # words>', no section and no printed tier, so every line takes its form
+    # item's usual tier ('wv-form' reads a line without a section that way).
+    # Permit types are risk categories; non-profit kitchens have their own
+    # type and institutions go by name. 'Monthly' visits (3 of 83 rows) are
+    # not read.
+    'il-jackson': {'display_name': 'Jackson County IL', 'default_city': 'Carbondale', 'state': 'IL',
+                   'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                   'tiers': 'wv-form', 'purpose_allow': ['Routine'],
+                   'exclude': {'permitType': r'(?i)non-?profit|charitable|temporary|seasonal|\bmobile\b',
+                               'establishmentName': MHD_INSTITUTION_NAME_RE},
+                   'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # McDonough and Henderson counties (Macomb, Bushnell; one department,
+    # one program per county): DeKalb's shape, the county's (P) / (Pf) / (C)
+    # after each citation and no advice.
+    'il-msh-county': {'display_name': 'McDonough County IL', 'default_city': 'Macomb', 'state': 'IL',
+                      'score_scale': 'none', 'metro': '',
+                      'programs': ['McDonough - Food', 'Henderson - Food'],
+                      'tiers': 'il-form', 'purpose_allow': ['Routine'],
+                      'exclude': {'permitType': r'(?i)\bmobile\b|satellite|temporary|seasonal',
+                                  'establishmentName': MHD_INSTITUTION_NAME_RE},
+                      'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Bureau, Putnam and Marshall counties (Princeton, Spring Valley,
+    # Granville, Lacon): the same, plus 'Corrective Actions: <what to do and
+    # the rule's text>' after the words, which West Virginia's rewriter cuts
+    # (the rule under a gap in a door says "insects and rodents").
+    'bureau-putnam-marshall': {'display_name': 'Bureau County IL', 'default_city': 'Princeton', 'state': 'IL',
+                               'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                               'tiers': 'il-form', 'line_rewrite': 'wv-form',
+                               'purpose_allow': ['Routine'],
+                               'exclude': {'permitType': r'(?i)school|nursing|\bmobile\b|temporary|seasonal',
+                                           'establishmentName': MHD_INSTITUTION_NAME_RE},
+                               'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Somerset County NJ (the towns the county department inspects:
+    # Somerville, Franklin Township, North Plainfield, Manville, Bound
+    # Brook): a real 0-100 score on every row and no observation on any of
+    # 25 sampled reports, so it ships score only, like North Carolina.
+    # Initial Inspections and Re-Inspections are both scored; a
+    # Pre-Operational visit is the one before a licence. Child care and
+    # school kitchens and vending machines are permit types.
+    'scdoh': {'display_name': 'Somerset County NJ', 'default_city': 'Somerville', 'state': 'NJ',
+              'score_scale': '100', 'metro': '', 'programs': ['Retail Food'],
+              'purpose_allow': ['Initial Inspection', 'Re-Inspection'],
+              'exclude': {'permitType': r'(?i)child ?care|school|vending|temporary|\bmobile\b'},
+              'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1059,6 +1108,10 @@ MHD_METRO_SLUG_GROUPS = {
     'dekalbil': ['dkchd'],
     'johnsoncountymo': ['johnsoncounty'],
     'christiancountymo': ['christian'],
+    'jacksoncountyil': ['il-jackson'],
+    'mcdonoughil': ['il-msh-county'],
+    'bureauil': ['bureau-putnam-marshall'],
+    'somersetnj': ['scdoh'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -7919,9 +7972,14 @@ def _ca_form_tier(text):
 # DeKalb County IL prints its own tier after each citation: 'NN: S-SSS.SS
 # [paragraph] (P)', '(Pf)' or '(C)' ('3-302.11 A (2) (P)', '2-103.11 O (Pf)',
 # once a bare '5-205.15 P'). The county's word wins over the Food Code table;
-# a line without one is read like West Virginia's.
+# a line without one is read like West Virginia's. McDonough / Henderson and
+# Bureau / Putnam / Marshall counties print the same, plus an '&' between
+# paragraphs ('4-602.11 C & D (P)'), a paragraph with a digit ('3-501.19 B4
+# (P)') and a bare 'PF'. A bare C is never read as a tier: it can be a
+# paragraph.
 IL_CITATION_RE = re.compile(
-    r'^\s*\d{1,2}\s*:\s*\d\s*[-.]\s*\d{3}\.\d{1,3}((?:\s*(?:\([A-Za-z0-9]{1,3}\)|[A-Z]\b)){1,5})')
+    r'^\s*\d{1,2}\s*:\s*\d\s*[-.]\s*\d{3}\.\d{1,3}'
+    r'((?:\s*(?:\([A-Za-z0-9]{1,3}\)|PF\b|[A-Z]\d?\b|&)){1,7})')
 IL_PRINTED_TIERS = {'P': 'priority', 'PF': 'priority_foundation', 'C': 'core'}
 
 
@@ -7931,10 +7989,10 @@ def _il_form_tier(text):
     Pf, since a bare C can be a paragraph), else West Virginia's reading."""
     m = IL_CITATION_RE.match(text or '')
     if m:
-        last = re.findall(r'\(([A-Za-z0-9]{1,3})\)|\b([A-Z])\b', m.group(1))[-1]
-        bracketed, bare = last
+        found = re.findall(r'\(([A-Za-z0-9]{1,3})\)|\b(PF|[A-Z])\b', m.group(1))
+        bracketed, bare = found[-1] if found else ('', '')
         word = bracketed or bare
-        if (word in ('P', 'C') or word.upper() == 'PF') and (bracketed or word == 'P'):
+        if (word in ('P', 'C') or word.upper() == 'PF') and (bracketed or word in ('P', 'PF')):
             return IL_PRINTED_TIERS[word.upper()], 'stated'
     return _wv_form_tier(text)
 
