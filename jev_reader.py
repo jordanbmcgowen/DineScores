@@ -1755,6 +1755,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # which takes that item's usual tier (fda2013_item_tier, CO_ITEM_TIERS).
     'Pennsylvania Dept of Agriculture', 'Philadelphia Dept of Public Health',
     'Montgomery County Office of Public Health',
+    'Madison County IN Health Department',
     # Marin County, CA (2026-11-30): no score; the county's major flag on
     # every cited section (minor split by the CalCode section), placard caps.
     'Marin County Environmental Health Services',
@@ -1858,6 +1859,7 @@ SOURCE_TIER_SOURCES = frozenset({
     # item cited (Philadelphia, Montgomery County) fixes the tier.
     'Pennsylvania Dept of Agriculture', 'Philadelphia Dept of Public Health',
     'Montgomery County Office of Public Health',
+    'Madison County IN Health Department',
     # Marin County: the county's major flag; Salt Lake County: its '*' / '**'.
     'Marin County Environmental Health Services', 'Salt Lake County Health Department',
     # Oklahoma, Mississippi: the state form item cited fixes the tier.

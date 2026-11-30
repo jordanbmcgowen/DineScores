@@ -9659,10 +9659,12 @@ def _tp_facility_id(b64_id):
         return None
 
 
-def _tp_order_problem(rows, day=None):
+def _tp_order_problem(rows, day=None, id_order=True):
     """'' when `rows` obey the portal's ordering (dated `day` when given, else
     dates non-increasing; numeric ids strictly ascending within a date and
-    distinct), otherwise a one-line description of the shift."""
+    distinct), otherwise a one-line description of the shift. id_order=False
+    for a tenant that does not sort a date's rows by id (Madison County IN):
+    the ids must still be distinct."""
     seen, prev = set(), None
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
@@ -9679,7 +9681,7 @@ def _tp_order_problem(rows, day=None):
         if prev is not None:
             if d > prev[0]:
                 return f'row {i} ({d}) is newer than the row before it ({prev[0]})'
-            if d == prev[0] and fid <= prev[1]:
+            if id_order and d == prev[0] and fid <= prev[1]:
                 return f'row {i} (id {fid}) is out of id order after {prev[1]}'
         prev = (d, fid)
     return ''
@@ -9705,7 +9707,12 @@ def _tp_day_rows(session, cfg, day, skipped_pages=None):
     still raise."""
     group = cfg['group']
     problem = ''
-    for attempt in range(TP_DAY_REREADS + 1):
+    # A tenant whose list is not in id order cannot show a row lost between
+    # pages by its order, so a day with rows is accepted only when two reads
+    # in a row list the same facilities.
+    unordered = bool(cfg.get('unordered'))
+    confirmed = None
+    for attempt in range(TP_DAY_REREADS + 1 + (1 if unordered else 0)):
         rows, page, skipped = [], 0, []
         while True:
             data = _tp_get_json(session, _tp_search_url(cfg['api'], cfg['day_filters'](day), page),
@@ -9734,7 +9741,15 @@ def _tp_day_rows(session, cfg, day, skipped_pages=None):
             if page > TP_MAX_DAY_PAGES:
                 raise RuntimeError(f'{group}: the {day} list exceeds {TP_MAX_DAY_PAGES} pages')
             time.sleep(TP_DELAY)
-        problem = _tp_order_problem(rows, day)
+        problem = _tp_order_problem(rows, day, id_order=not unordered)
+        if not problem and unordered and rows:
+            ids = {row.get('id') for row in rows}
+            if confirmed is None:
+                confirmed = ids
+                continue
+            if ids != confirmed:
+                confirmed = ids
+                problem = 'two reads listed different facilities'
         if not problem:
             if skipped_pages is not None:
                 skipped_pages.extend(skipped)
@@ -23482,15 +23497,16 @@ MC_CLOSED_RE = re.compile(r'\b(?:is|was) hereby (?:closed|ordered (?:to )?clos)|
 MC_PLUMBING_ITEM = 51          # 2017 form: plumbing installed; proper backflow devices
 
 
-def _mc_violations(viol):
+def _mc_violations(viol, item_re=None):
     """[category, tier, text] per cited form item, or None when an entry is
     unreadable. viol is the API's {'0': [title, 'Comments: ...'], ...}."""
+    item_re = item_re or MC_ITEM_RE
     items = {}
     for k in sorted(viol, key=lambda x: int(x) if str(x).isdigit() else 0):
         v = viol[k]
         if not isinstance(v, list) or not v:
             return None
-        m = MC_ITEM_RE.match(str(v[0] or ''))
+        m = item_re.match(str(v[0] or ''))
         if not m:
             return None
         n = int(m.group(1))
@@ -23590,6 +23606,122 @@ def fetch_montgomery_pa(since_date=None, limit=None):
         'day_filters': day_filters,
         'open_filters': open_filters,
         'build': _mc_build,
+    }
+    return _tp_fetch(cfg, since_date, limit)
+
+
+# ─── MADISON COUNTY, IN (Tyler publicportals) ───────────────────────────────
+# The Madison County Health Department (Anderson, Elwood, Alexandria,
+# Pendleton) publishes on Tyler's publicportals product
+# (madison-in.healthinspections.us), read with the shared _tp_fetch. Probed
+# live 2026-11-30: the search takes a permit type ('Retail Food'; the site
+# lists tattoo parlours too) and a last-inspection date range whose bounds
+# are both INCLUSIVE (Montgomery County PA's and Louisiana's are exclusive).
+# An inspection's violations are the 2017 FDA form items it cited ("23 -
+# proper date marking and disposition", "Violation Code: 214(a)",
+# "Inspector Comments: ..."); there is no score and no verdict. Each item
+# takes its usual tier on that form (_mc_violations), an item counts once,
+# risk = 100 - 5P - 2PF - C. Inspections from before the county adopted the
+# form cite 410 IAC 7-24 section numbers (three digits) in the item's place;
+# those lines fall to the keyword tier. Routine inspections only: a Follow-Up
+# lists nothing when the items were corrected and would read as a clean 100.
+MAD_API = 'https://madison-in.healthinspections.us/API/index.cfm/'
+MAD_PORTAL = 'https://madison-in.healthinspections.us/'
+MAD_GROUP = 'Madison County IN'
+MAD_SOURCE = 'Madison County IN Health Department'
+MAD_HISTORY_START = '2025-11-01'
+MAD_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+MAD_ITEM_RE = re.compile(r'^\s*(\d{1,3})\s*-\s*(.*)$')     # form item, or a rule section before the form
+MAD_EXCLUDED_NAME_RE = re.compile(
+    r"\bmobile\b|\bfood truck\b|\btrailer\b|\bpush ?cart\b|\bconcessions?\b|\btemporary\b|\bcommissary\b|"
+    r"\bchurch\b|\bministr(?:y|ies)\b|\bhead ?start\b|\bnursing\b|\bsenior (?:center|living)\b|"
+    r"\bcorrectional\b|\bjail\b|\bhospital\b", re.I)
+
+
+def _mad_violations(viol):
+    """[category, tier, text] per cited form item, or None when an entry is
+    unreadable: the API's [title, 'Violation Code: ...', 'Inspector
+    Comments: ...'] entries in the shape _mc_violations reads."""
+    if not isinstance(viol, dict):
+        return None
+    shaped = {}
+    for k, v in viol.items():
+        if not isinstance(v, list) or not v:
+            return None
+        notes = [re.sub(r'^\s*Inspector Comments:\s*', '', str(x or ''), flags=re.I) for x in v[1:]
+                 if not re.match(r'\s*Violation Code:', str(x or ''), re.I)]
+        shaped[k] = [v[0]] + notes
+    return _mc_violations(shaped, MAD_ITEM_RE)
+
+
+def _mad_build(row, hist, ship_from, day):
+    """Records for one Madison County facility (see _ga_build's contract)."""
+    name = _tp_title(row.get('name'))
+    parsed = _tp_parse_address(row.get('mapAddress'), 'IN')
+    if not name or not parsed:
+        return [], []
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or MAD_EXCLUDED_NAME_RE.search(name):
+        return [], []
+    street, city, zip5 = parsed
+    out, holds, listed_seen = [], [], False
+    for insp in hist or []:
+        if not isinstance(insp, dict):
+            continue
+        date = _tp_date(_tp_column(insp, 'Inspection Date:'))
+        if not date:
+            continue
+        if date == day:
+            listed_seen = True
+        if ship_from and date < ship_from:
+            continue
+        purpose = _tp_column(insp, 'Inspection Purpose:')
+        if not MAD_ROUTINE_RE.match(purpose):
+            continue
+        insp_id = insp.get('inspectionId')
+        violations = _mad_violations(insp.get('violations'))
+        if not isinstance(insp_id, int) or isinstance(insp_id, bool) or violations is None:
+            holds.append(date)
+            continue
+        score, pv, pfv, cv = calc_risk_score(violations)
+        out.append({
+            'name': name, 'address': street, 'city': city, 'state': 'IN', 'zip': zip5,
+            'latitude': None, 'longitude': None, 'inspection_date': date,
+            'original_score': None, 'risk_score': score,
+            'priority_violations': pv, 'priority_foundation_violations': pfv,
+            'core_violations': cv, 'total_violations': len(violations),
+            'violations': violations, 'inspection_type': purpose,
+            'results': '',
+            'source': MAD_SOURCE,
+            'source_url': _tp_abs_url(MAD_PORTAL, insp.get('printablePath')),
+            'source_id': f'mdin_{insp_id}',
+            'metro': '',
+        })
+    if day and not listed_seen:
+        holds.append(day)
+    return out, holds
+
+
+def fetch_madison_in(since_date=None, limit=None):
+    """
+    Fetch Madison County, IN food inspections (see the section notes) through
+    the shared Tyler publicportals fetch: one single-day search per day
+    (inclusive bounds), each listed facility's history, routine inspections
+    scored from the form items' usual tiers.
+    """
+    def day_filters(day):
+        return {'keyword': '', 'permitType': 'Retail Food', 'from': day, 'to': day}
+
+    def open_filters(start):
+        return {'keyword': '', 'permitType': 'Retail Food', 'from': start,
+                'to': datetime.now().strftime('%Y-%m-%d')}
+
+    cfg = {
+        'api': MAD_API, 'portal': MAD_PORTAL, 'group': MAD_GROUP, 'source': MAD_SOURCE,
+        'history_start': MAD_HISTORY_START,
+        'day_filters': day_filters,
+        'open_filters': open_filters,
+        'build': _mad_build,
+        'unordered': True,      # a day's rows are not in id order: each day is read twice
     }
     return _tp_fetch(cfg, since_date, limit)
 
@@ -25035,6 +25167,7 @@ def main():
             (('pennsylvania',), PA_GROUP, fetch_pennsylvania),
             (('philadelphia',), PHL_GROUP, fetch_philadelphia),
             (('montgomerypa',), MC_GROUP, fetch_montgomery_pa),
+            (('madisonin', 'anderson'), MAD_GROUP, fetch_madison_in),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),

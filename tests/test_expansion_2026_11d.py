@@ -869,7 +869,139 @@ class CamdenCountyNJTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
                                'refresh-data.yml')) as f:
             sunday = next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY='))
-        self.assertIn(' camdennj"', sunday)
+        self.assertIn(' camdennj ', sunday)
+
+
+class MadisonCountyINTest(unittest.TestCase):
+    ROW = {'id': 'OTc=', 'name': "PAT'S HIDEAWAY",
+           'mapAddress': '2017 WEST 8TH STREET \r\nANDERSON, IN 46016 ',
+           'columns': {'0': '2017 WEST 8TH STREET \r\nANDERSON, IN 46016 ',
+                       '1': 'Last Inspection Date: 11-19-2026'}}
+
+    def setUp(self):
+        self.hist = json.loads(_read('madison_in', 'history_97.json'))
+        self.day = (json.loads(_read('madison_in', 'search_2026-10-28_p0.json')) +
+                    json.loads(_read('madison_in', 'search_2026-10-28_p1.json')))
+
+    def test_violations(self):
+        v = dp._mad_violations({
+            '0': ['23 - proper date marking and disposition', 'Violation Code: 214(a),(b),or(c)',
+                  'Inspector Comments: No date marking on chili '],
+            '1': ['53 - toilet facilities: properly constructed, supplied, & cleaned',
+                  'Violation Code: 420(a)or(b)', 'Inspector Comments: No self-closing doors '],
+            '2': ['53 - toilet facilities: properly constructed, supplied, & cleaned',
+                  'Violation Code: 394(a)', "Inspector Comments: No covered trash can "],
+            '3': ['51 - plumbing installed; proper backflow devices', 'Violation Code: 320',
+                  'Inspector Comments: Faucet drips ']})
+        # one line per form item, the code reference dropped, the words kept
+        self.assertEqual(len(v), 3)
+        self.assertEqual(v[0][2], 'Proper date marking and disposition: No date marking on chili')
+        self.assertNotIn('Violation Code', ' '.join(x[2] for x in v))
+        self.assertIn('No self-closing doors No covered trash can', v[2][2])
+        self.assertEqual(v[1][1], 'core')            # plumbing with no backflow in the inspector's words
+        self.assertEqual(v[0][1], dp.CO_ITEM_TIERS[23])
+        # a line from before the county adopted the form (a rule section number) falls to keywords
+        old = dp._mad_violations({'0': ['310 - cleaning ventilation systems', 'Violation Code: 310',
+                                        'Inspector Comments: Vents soiled']})
+        self.assertEqual(len(old), 1)
+        self.assertEqual(dp._mad_violations({}), [])
+        self.assertIsNone(dp._mad_violations({'0': ['not an item line']}))
+        self.assertIsNone(dp._mad_violations(None))
+
+    def test_build_from_fixture(self):
+        recs, holds = dp._mad_build(self.ROW, self.hist, '2025-11-01', '2026-11-19')
+        self.assertEqual(holds, [])
+        self.assertEqual([r['inspection_date'] for r in recs], ['2026-11-19', '2026-06-16', '2025-12-18'])
+        first = recs[0]
+        self.assertEqual((first['name'], first['address'], first['city'], first['state'], first['zip'], first['metro']),
+                         ("Pat's Hideaway", '2017 West 8Th Street', 'Anderson', 'IN', '46016', ''))
+        self.assertEqual(first['source_id'], 'mdin_25526')
+        self.assertTrue(first['source_url'].startswith('https://madison-in.healthinspections.us/_templates/'))
+        self.assertEqual(first['total_violations'], 8)          # nine cited lines, item 53 cited twice
+        self.assertEqual(first['risk_score'], 100 - 5 * first['priority_violations']
+                         - 2 * first['priority_foundation_violations'] - first['core_violations'])
+        for r in recs:
+            self.assertEqual(r['inspection_type'], 'Routine')
+            for cat, tier, text in r['violations']:
+                self.assertIn(tier, ('priority', 'priority_foundation', 'core'))
+                self.assertNotIn('Inspector Comments', text)
+
+    def test_listed_day_must_be_in_the_history(self):
+        # the list says 11-19 and the history does not hold it yet: held, like Georgia's
+        recs, holds = dp._mad_build(self.ROW, self.hist[1:], '2025-11-01', '2026-11-19')
+        self.assertEqual(holds, ['2026-11-19'])
+        self.assertEqual(len(recs), 2)
+
+    def test_follow_ups_and_unreadable_visits(self):
+        hist = json.loads(json.dumps(self.hist[:2]))
+        hist[0]['columns']['1'] = 'Inspection Purpose: Follow-Up'
+        hist[0]['violations'] = {}
+        recs, holds = dp._mad_build(self.ROW, hist, '2025-11-01', '2026-11-19')
+        # a follow-up that lists nothing is not a clean 100
+        self.assertEqual([r['inspection_date'] for r in recs], ['2026-06-16'])
+        self.assertEqual(holds, [])
+        hist[1]['violations'] = {'0': ['no item number here']}
+        recs, holds = dp._mad_build(self.ROW, hist, '2025-11-01', '2026-11-19')
+        self.assertEqual((recs, holds), ([], ['2026-06-16']))
+
+    def test_names_left_out(self):
+        for name in ("ZION BROTHERS SUBS AND PIZZA'S - MOBILE UNIT", 'ELWOOD JR SR HIGH SCHOOL',
+                     'FIRST BAPTIST CHURCH', 'ANDERSON PREPARATORY ACADEMY 6-12 DAYCARE'):
+            row = dict(self.ROW, name=name)
+            self.assertEqual(dp._mad_build(row, self.hist, '2025-11-01', '2026-11-19'), ([], []), name)
+        for name in ('VILLAGE PANTRY #5375 - W. CROSS ST', 'PENDLETON PANTRY', 'AMERICAN LEGION POST #212 - LAPEL'):
+            row = dict(self.ROW, name=name)
+            self.assertEqual(len(dp._mad_build(row, self.hist, '2025-11-01', '2026-11-19')[0]), 3, name)
+
+    def test_day_list_is_not_in_id_order(self):
+        self.assertEqual(len(self.day), 7)
+        self.assertIn('out of id order', dp._tp_order_problem(self.day, '2026-10-28'))
+        self.assertEqual(dp._tp_order_problem(self.day, '2026-10-28', id_order=False), '')
+        self.assertIn('listed twice', dp._tp_order_problem(self.day + self.day[:1], '2026-10-28', id_order=False))
+        self.assertIn('not 2026-10-29', dp._tp_order_problem(self.day, '2026-10-29', id_order=False))
+
+    def _day_rows(self, reads):
+        """Run _tp_day_rows over `reads`, a list of day lists (one per read)."""
+        pages = []
+        for rows in reads:
+            pages += [rows[i:i + 5] for i in range(0, len(rows), 5)] + [[]]
+        calls = iter(pages)
+        cfg = {'api': dp.MAD_API, 'portal': dp.MAD_PORTAL, 'group': dp.MAD_GROUP, 'unordered': True,
+               'day_filters': lambda day: {'keyword': '', 'from': day, 'to': day}}
+        with mock.patch.object(dp, '_tp_get_json', side_effect=lambda *a, **k: next(calls)), \
+                mock.patch.object(dp, 'TP_DELAY', 0):
+            rows = dp._tp_day_rows(None, cfg, '2026-10-28')
+        return rows, len(list(calls))
+
+    def test_unordered_day_is_read_twice(self):
+        rows, left = self._day_rows([self.day, self.day])
+        self.assertEqual((len(rows), left), (7, 0))
+        # a row lost on the first read: the second and third reads agree
+        rows, left = self._day_rows([self.day[:6], self.day, self.day])
+        self.assertEqual((len(rows), left), (7, 0))
+        # an empty day needs no second read
+        rows, left = self._day_rows([[], self.day])
+        self.assertEqual(rows, [])
+        with self.assertRaises(RuntimeError):
+            self._day_rows([self.day[:6], self.day, self.day[:5], self.day])
+
+    def test_fetch_config(self):
+        with mock.patch.object(dp, '_tp_fetch', return_value=[]) as tp:
+            dp.fetch_madison_in(since_date='2026-11-01')
+        cfg = tp.call_args[0][0]
+        # both bounds are inclusive on this tenant: a single day is from = to
+        self.assertEqual(cfg['day_filters']('2026-11-19'),
+                         {'keyword': '', 'permitType': 'Retail Food', 'from': '2026-11-19', 'to': '2026-11-19'})
+        self.assertTrue(cfg['unordered'])
+        self.assertEqual((cfg['group'], cfg['source']), (dp.MAD_GROUP, dp.MAD_SOURCE))
+
+    def test_registered(self):
+        self.assertIn(dp.MAD_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(dp.MAD_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
+                               'refresh-data.yml')) as f:
+            sunday = next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY='))
+        self.assertIn(' madisonin"', sunday)
 
 
 if __name__ == '__main__':

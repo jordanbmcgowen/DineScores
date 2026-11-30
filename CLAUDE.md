@@ -460,16 +460,19 @@ people covered per unit of work:
   IL and **Idaho North Central District** (`il.../kankakee`,
   `il.../tazewell`, `id.../idaho`: the older search.cfm template, Kankakee
   with scores), and the publicportals SPA tenants the `_tp_fetch` family
-  could read with a `build` function each: **Champaign IL** (206k),
-  **Madison County IN** (Anderson), **Howard County IN** (Kokomo),
-  **Mendocino County CA**, **Iroquois IL**, **Wabash IN**, and an **Austin
-  TX** tenant (`tx.../austin`; not examined: it may carry the violations
-  the Socrata dataset lacks). **San Angelo TX** is a publicportals tenant too (`sanangelo-tx.`;
-  freshness not checked). Dead or stale: Bucks County PA (nothing after
+  could read with a `build` function each: **Mendocino County CA** (fresh,
+  but CalCode item titles only, no words or severity, and its list answers
+  one row per inspection and stops at 1,000), **Iroquois IL**, **Wabash
+  IN** and **San Angelo TX** (`sanangelo-tx.`), none of the three checked
+  for freshness. Each tenant names its own search filters: ask
+  `API/index.cfm/filters` first (Madison County IN shipped 2026-11-30 that
+  way, see its invariant). Dead or stale: Champaign IL (nothing after
+  2025-12-30), Howard County IN (nothing in 2026), the Austin TX tenant
+  (`tx.../austin`, newest row June 2025), Bucks County PA (nothing after
   March 2026), Sussex County NJ (1,894 facilities listed, no inspection
-  posted on any), Fargo ND (a placeholder page), Laredo, `salem-nj` (no rows), Buncombe/Johnston/Wake NC
-  (503), `dekalb` (403), Tulsa (covered by Oklahoma's state site),
-  `glendale` (a fire department).
+  posted on any), Fargo ND (a placeholder page), Laredo, `salem-nj` (no
+  rows), Buncombe/Johnston/Wake NC (503), `dekalb` (403), Tulsa (covered by
+  Oklahoma's state site), `glendale` (a fire department).
 - Akron/Summit County OH ('scph') and Placer County CA ('pchd') shipped
   2026-11-27 (see the placard invariant), as did Amarillo ('aaphd')
   2026-11-22. The statewide

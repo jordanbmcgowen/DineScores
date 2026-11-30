@@ -66,8 +66,8 @@ frontend mirror); change both together.
 |---|---|---|
 | A 0-100 score | Use it as is | Dallas, Plano, Austin, Georgia, El Paso, North Carolina, Anchorage |
 | Demerit points | 100 minus the demerits | Fort Worth, Frisco, McKinney, Smith County, Waco, Napa, Seattle / King County and Snohomish County (Washington's violation points) |
-| Violations with a stated severity | 100 − 5 per Priority − 2 per Priority Foundation − 1 per Core | Maricopa, Louisiana, Boston, Detroit, Colorado, Sonoma, Marin, Salt Lake County, Pennsylvania, Philadelphia, the Michigan counties |
-| Inspection form items with no severity | The same formula, each item at the tier the FDA inspection form gives it | Oklahoma, Mississippi (its A / B / C letter also caps the score at 100 / 89 / 79), Montgomery County PA |
+| Violations with a stated severity | 100 − 5 per Priority − 2 per Priority Foundation − 1 per Core | Maricopa, Louisiana, Boston, Detroit, Colorado, Sonoma, Marin, Salt Lake County, Pennsylvania, Philadelphia, the Michigan counties, Lake County IL |
+| Inspection form items with no severity | The same formula, each item at the tier the FDA inspection form gives it | Oklahoma, Mississippi (its A / B / C letter also caps the score at 100 / 89 / 79), Montgomery County PA, Madison County IN, Camden County NJ (its Conditionally Satisfactory / Unsatisfactory evaluation also caps the score at 79 / 65) |
 | Violations with no severity | The same formula, with the severity read from the wording by a keyword classifier | Chicago, NYC, San Francisco, Houston, Cincinnati, Virginia, Cuyahoga |
 | A result only (Pass / Reinspection / Closed) | A fixed score per result | Orange County CA (90 / 75 / 50) |
 
@@ -275,6 +275,7 @@ python dinescores_pipeline.py --mode test
 | Platte County and Clay County, MO (Parkville, Platte City; Liberty, Gladstone, North Kansas City) | Paragon Inspections Online, the same Critical / Non-critical findings as Kansas City, no score. |
 | Lake County, IL (Waukegan, Gurnee, Highland Park, Libertyville) | The county's Tyler site (`il.healthinspections.us/lake`): routine inspection reports on the Illinois form, each cited provision with the county's own Priority / Priority Foundation / Core tier and the inspector's words; no score. |
 | Camden County, NJ (Camden, Cherry Hill, Pennsauken, Voorhees) | The county's Tyler site (`camden-nj.healthinspections.us`): New Jersey's inspection report, the inspector's remark per cited item and the county's Satisfactory / Conditionally Satisfactory / Unsatisfactory evaluation; no score. |
+| Madison County, IN (Anderson, Elwood, Alexandria, Pendleton) | The county's Tyler site (`madison-in.healthinspections.us`): routine inspections, the form items each one cited with the inspector's comments; no score. |
 | Geocoding | Census Bureau batch geocoder (thousands of addresses per request), Nominatim fallback for stragglers. |
 
 ### Emerald Coast backfill
