@@ -35,6 +35,9 @@ on:
       mhd_details:
         description: Detail pages to read per slug
         default: '4'
+      mhd_lines:
+        description: Observation lines to keep per detail page
+        default: '4'
 
 jobs:
   mhd-tenants:
@@ -51,6 +54,7 @@ jobs:
       SLUGS: ${{ inputs.mhd_slugs }}
       DAYS: ${{ inputs.mhd_days }}
       DETAILS: ${{ inputs.mhd_details }}
+      LINES: ${{ inputs.mhd_lines }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -59,7 +63,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install requests
       - name: Sample the tenants
-        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --out mhd_probe.json
+        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --out mhd_probe.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

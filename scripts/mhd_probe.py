@@ -2,7 +2,7 @@
 """Sample MyHealthDepartment tenants before they are configured.
 
     python3 scripts/mhd_probe.py --slugs oh_hamilton,bfhd [--days 10]
-        [--end-offset 4] [--details 4] [--out probe.json]
+        [--end-offset 4] [--details 4] [--lines 4] [--out probe.json]
 
 Read-only. For each portal slug it runs the production search (one-day
 windows sorted on inspectionID, `_mhd_fetch_window`) over the last `--days`
@@ -124,7 +124,7 @@ def probe_slug(session, slug, days, end_offset):
     return out, food_rows
 
 
-def probe_details(session, slug, food_rows, want):
+def probe_details(session, slug, food_rows, want, keep_lines=4):
     """`want` detail pages spread over the sample (first, last, evenly between)."""
     picked, out = [], []
     if food_rows and want:
@@ -141,7 +141,7 @@ def probe_details(session, slug, food_rows, want):
             'inspectionType': str(r.get('inspectionType') or '')[:40],
             'score': r.get('score'), 'scoreDisplay': str(r.get('scoreDisplay') or '')[:40],
             'lines': None if lines is None else len(lines),
-            'sample': [] if not lines else [ln[:260] for ln in lines[:4]],
+            'sample': [] if not lines else [ln[:400] for ln in lines[:keep_lines]],
         })
     return out
 
@@ -152,6 +152,7 @@ def main(argv=None):
     ap.add_argument('--days', type=int, default=10)
     ap.add_argument('--end-offset', type=int, default=4)
     ap.add_argument('--details', type=int, default=4)
+    ap.add_argument('--lines', type=int, default=4, help='observation lines kept per detail page')
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
@@ -170,7 +171,8 @@ def main(argv=None):
             print('portal blocked: stopping the searches', flush=True)
             break
     for res in results:
-        res['details'] = probe_details(session, res['slug'], food.get(res['slug']) or [], args.details)
+        res['details'] = probe_details(session, res['slug'], food.get(res['slug']) or [], args.details,
+                                       args.lines)
         read = [d for d in res['details'] if d.get('lines') is not None]
         print(f"{res['slug']}: details {len(read)} of {len(res['details'])} read, "
               f"lines {[d['lines'] for d in read]}", flush=True)
