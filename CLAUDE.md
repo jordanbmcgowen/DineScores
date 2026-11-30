@@ -37,8 +37,9 @@ Livingston, Muskegon, Allegan, Grand Traverse and Marquette), Snohomish
 County WA (Everett, Lynnwood, Marysville, Edmonds), Anchorage AK, Clay
 County MO (Liberty, Gladstone, Excelsior Springs, Kearney, North Kansas
 City), Lake County IL (Waukegan, Gurnee, Highland Park, Libertyville,
-Mundelein, Vernon Hills) and Camden County NJ (Camden, Cherry Hill,
-Pennsauken, Voorhees, Haddonfield))
+Mundelein, Vernon Hills), Camden County NJ (Camden, Cherry Hill,
+Pennsauken, Voorhees, Haddonfield) and Madison County IN (Anderson,
+Elwood, Alexandria, Pendleton))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -451,7 +452,7 @@ people covered per unit of work:
 
 - Snohomish County WA and Anchorage AK shipped 2026-11-30 (see the
   EnvisionConnect invariant), as did Lake County IL and Camden County NJ
-  (the Tyler "Digital Health Department" invariant).
+  (the Tyler "Digital Health Department" invariant) and Madison County IN.
 - **More Tyler `healthinspections.us` tenants (found 2026-11-30).** A host
   that does not exist has no DNS record and a path that does not exist
   answers 404, so every US county name was tried as `<county>-<st>.` host
@@ -1395,6 +1396,25 @@ read yet. The ones worth building next:
   unread; an item marked out with no remark ships under the form's title
   (never the pest or sewage title). Both are `metro` ''.
 
+- **Madison County IN is a publicportals tenant with its own filters and
+  an unordered list.** `fetch_madison_in` uses the shared `_tp_fetch`
+  (`madison-in.healthinspections.us`): the search takes `permitType`
+  'Retail Food' (the site lists tattoo parlours too) and a last-inspection
+  date range whose bounds are both INCLUSIVE (a day is from = to;
+  Montgomery County PA's and Louisiana's are exclusive). A day's rows are
+  not in id order, which is how the shared reader notices a row lost
+  between pages, so the config says `unordered` and a day with rows is
+  accepted only when two reads in a row list the same facilities. Each
+  inspection lists the 2017 FDA form items it cited with a rule section and
+  the inspector's comments, no score and no verdict: an item counts once at
+  its usual form tier (`_mc_violations`, as Montgomery County PA), 100 - 5P
+  - 2PF - C. Inspections before mid-2025 cite 410 IAC 7-24 section numbers
+  (three digits) in the item's place and fall to the keyword tier. Routine
+  visits only (a Follow-Up lists nothing once the items are corrected);
+  mobile units, schools and churches are left out by name. First backfill
+  from 2025-11-01 (2026-11-30): 907 inspections, 460 places (A 85%, one F,
+  a real mouse-droppings line).
+
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
   facility, reads every food permit (`programs`, then `inspections`: a
@@ -1464,7 +1484,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   Maricopa, Pima, the four Paragon portals, the ten Colorado portals,
   Oklahoma and Mississippi (form items at their usual tier), the eight
   Michigan counties, Clay County MO, Lake County IL (the county's P / PF /
-  C) and Camden County NJ (form items at their usual tier)) /
+  C), Camden County NJ and Madison County IN (form items at their usual
+  tier)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
