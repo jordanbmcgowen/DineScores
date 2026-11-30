@@ -377,6 +377,17 @@ def _mhd_wv_district(path, name, default_city):
 # Virginia (about 250 detail pages a week between them).
 MHD_THURSDAY_GROUP = 'MHD metros (Thursday)'
 
+# A tenant whose permit types are risk classes only (DeKalb County IL:
+# 'Class B No Catering') cannot leave its school, church and care-home
+# kitchens out by type, so they go by name. 'Old School Pizza' stays.
+MHD_INSTITUTION_NAME_RE = (r"(?i)\b(?:(?<!old )schools?|elementary|junior high|preschool|pre-?k|head ?start|"
+                           r"day ?care|child ?care|kinder ?care|montessori|learning cent(?:er|re)|"
+                           r"church(?!'?s\b)|lutheran|methodist|baptist|catholic|presbyterian|"
+                           r"hospital|nursing|rehab(?:ilitation)?|assisted living|senior (?:center|living)|"
+                           r"food pantry|shelter|jail|correctional)\b")
+# a licence holder's out-of-state mailing address
+MHD_NOT_MISSOURI_RE = r'(?i)^\s*(?!mo\s*$|missouri\s*$)\S'
+
 # Washington counties on the portal publish the state form's violation
 # points as the score ('points': 100 - points, as King and Snohomish
 # counties ship; 0 is a clean visit). A line's item number says red (1-27)
@@ -929,6 +940,57 @@ MHD_METRO_JURISDICTIONS = {
                                        'state': r'(?i)^\s*(?!ca\s*$)\S'},
                            'city_map': {'San Luis Obispo': 'San Luis Obispo'},   # 'San  Luis Obispo' on some rows
                            'group': MHD_THURSDAY_GROUP},
+    # Yavapai County AZ (Prescott, Prescott Valley, Chino Valley, the Verde
+    # Valley): West Virginia's form and line shape, no score (0 on every
+    # row). The county's own code ('YCHC (1-6-102)', food worker cards and
+    # temperature logs) has no Food Code section and takes its form item's
+    # tier. Routine visits and their re-inspections; hospitals and care
+    # homes, mobile units, commissaries, caterers, processors, non-profit
+    # institutions, school and day-care kitchens go by permit type, pools
+    # and school grounds are other programs.
+    'az_yavapai': {'display_name': 'Yavapai County', 'default_city': 'Prescott', 'state': 'AZ',
+                   'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                   'tiers': 'wv-form', 'line_rewrite': 'wv-form',
+                   'purpose_allow': ['Routine', 'Re-inspection', 'Repeat Re-inspection'],
+                   'exclude': {'permitType': (r'(?i)health care|\bmobile\b|commissary|non-profit|school|'
+                                              r'day ?care|cater|processor|pool|temporary|vending')},
+                   'city_map': {'Voc': 'Village of Oak Creek', 'Cordes Jct': 'Cordes Junction'},
+                   'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # DeKalb County IL (DeKalb, Sycamore, Genoa, Sandwich): the same form,
+    # with the county's own (P) / (Pf) / (C) printed after each citation
+    # ('il-form'). No score. Permit types are risk classes, so institutions
+    # go by name; food pantries, seasonal and mobile units, vending and
+    # shared kitchens by type; a truck is listed in the city 'Mobile Truck'.
+    'dkchd': {'display_name': 'DeKalb County IL', 'default_city': 'DeKalb', 'state': 'IL',
+              'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+              'tiers': 'il-form', 'line_rewrite': 'wv-form',
+              'purpose_allow': ['Routine', 'Follow-Up'],
+              'exclude': {'permitType': r'(?i)pantry|seasonal|\bmobile\b|vending|shared kitchen',
+                          'city': r'(?i)\bmobile\b|\btruck\b',
+                          'establishmentName': MHD_INSTITUTION_NAME_RE},
+              'city_map': {'Dekalb': 'DeKalb'},
+              'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Johnson County MO (Warrensburg, Knob Noster, Holden) and Christian
+    # County MO (Nixa, Ozark): each publishes its own 0-100 score. Routine
+    # visits only: Johnson's follow-up reprints the routine visit's lines
+    # and score with a 'CORRECTED' note on each, Christian's reinspection
+    # carries no score. School kitchens, temporary and seasonal permits and
+    # fundraisers go by permit type.
+    'johnsoncounty': {'display_name': 'Johnson County MO', 'default_city': 'Warrensburg', 'state': 'MO',
+                      'score_scale': '100', 'metro': '', 'programs': ['Food'],
+                      'inspection_types': ['Food Inspection'],
+                      'purpose_allow': ['Routine'],
+                      'exclude': {'permitType': r'(?i)school|temporary|not-for-profit|fundraiser',
+                                  'state': MHD_NOT_MISSOURI_RE},
+                      'city_map': {'Knob': 'Knob Noster'},
+                      'group': MHD_THURSDAY_GROUP},
+    'christian': {'display_name': 'Christian County MO', 'default_city': 'Ozark', 'state': 'MO',
+                  'score_scale': '100', 'metro': '', 'programs': ['Food'],
+                  'inspection_types': ['Food Inspection Report'],
+                  'purpose_allow': ['Routine'],
+                  'exclude': {'permitType': r'(?i)school|seasonal|temporary|\bmobile\b',
+                              'state': MHD_NOT_MISSOURI_RE},
+                  'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -988,6 +1050,10 @@ MHD_METRO_SLUG_GROUPS = {
     'washingtoncounties': ['grant-county', 'clallam', 'wa_islandcounty', 'wa-okanogan', 'adams-wa',
                            'wa-wallawalla-county'],
     'sanluisobispo': ['ca-san-luis-county'],
+    'yavapai': ['az_yavapai'],
+    'dekalbil': ['dkchd'],
+    'johnsoncountymo': ['johnsoncounty'],
+    'christiancountymo': ['christian'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -7845,13 +7911,43 @@ def _ca_form_tier(text):
     return ('priority_foundation' if n in CA_RISK_FACTOR_ITEMS else 'core'), 'item'
 
 
+# DeKalb County IL prints its own tier after each citation: 'NN: S-SSS.SS
+# [paragraph] (P)', '(Pf)' or '(C)' ('3-302.11 A (2) (P)', '2-103.11 O (Pf)',
+# once a bare '5-205.15 P'). The county's word wins over the Food Code table;
+# a line without one is read like West Virginia's.
+IL_CITATION_RE = re.compile(
+    r'^\s*\d{1,2}\s*:\s*\d\s*[-.]\s*\d{3}\.\d{1,3}((?:\s*(?:\([A-Za-z0-9]{1,3}\)|[A-Z]\b)){1,5})')
+IL_PRINTED_TIERS = {'P': 'priority', 'PF': 'priority_foundation', 'C': 'core'}
+
+
+def _il_form_tier(text):
+    """(tier, basis) for one DeKalb County line: the designation the county
+    prints last in the citation ('stated'; a bare letter counts only as P or
+    Pf, since a bare C can be a paragraph), else West Virginia's reading."""
+    m = IL_CITATION_RE.match(text or '')
+    if m:
+        last = re.findall(r'\(([A-Za-z0-9]{1,3})\)|\b([A-Z])\b', m.group(1))[-1]
+        bracketed, bare = last
+        word = bracketed or bare
+        if (word in ('P', 'C') or word.upper() == 'PF') and (bracketed or word == 'P'):
+            return IL_PRINTED_TIERS[word.upper()], 'stated'
+    return _wv_form_tier(text)
+
+
+def _il_form_score(texts):
+    """Each form item once, at its most severe line, on the county's tiers."""
+    return _form_item_once_score(texts, _il_form_tier)
+
+
 # 'tiers' in a jurisdiction's config → the function that reads a line's tier:
 # text -> (tier, basis) or (None, None).
 MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
-                    'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier, 'ca-form': _ca_form_tier}
+                    'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier, 'ca-form': _ca_form_tier,
+                    'il-form': _il_form_tier}
 # ... and, for an inspection published without a score, the function that
 # works the score out from its lines (texts -> score or None).
-MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score}
+MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score,
+                    'il-form': _il_form_score}
 # 'line_rewrite' in a config → the function that turns an observation line
 # into the line that ships (text -> text), applied before everything else.
 MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,

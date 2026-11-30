@@ -60,8 +60,10 @@ towns; not Milwaukee or Madison, which inspect as the state's agents),
 Benton-Franklin Health District WA (Kennewick, Pasco, Richland), six more
 Washington counties (Grant: Moses Lake, Ephrata; Clallam: Port Angeles,
 Sequim; Island: Oak Harbor; Walla Walla; Adams: Othello; Okanogan: Omak)
-and San Luis Obispo County CA (San Luis Obispo, Paso Robles, Atascadero,
-Pismo Beach))
+San Luis Obispo County CA (San Luis Obispo, Paso Robles, Atascadero,
+Pismo Beach), Yavapai County AZ (Prescott, Prescott Valley, Chino Valley),
+DeKalb County IL (DeKalb, Sycamore, Genoa) and Johnson and Christian
+counties MO (Warrensburg; Nixa, Ozark))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -253,13 +255,15 @@ middleware.
 
 - `refresh-data.yml` — three crons, all 09:17 UTC: Sundays run every source
   but the midweek and Thursday groups; Thursdays run `ohio westvirginia
-  wisconsin tricities washingtoncounties sanluisobispo`
+  wisconsin tricities washingtoncounties sanluisobispo yavapai dekalbil
+  johnsoncountymo christiancountymo`
   (the 39 Ohio health districts of 2026-11-30, fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
   then the 18 West Virginia departments, 'MHD West Virginia counties',
   about 300 more, then 'MHD metros (Thursday)': Wisconsin DATCP,
-  Benton-Franklin and six more Washington counties and San Luis Obispo
-  County, about 250; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
+  Benton-Franklin and six more Washington counties, San Luis Obispo
+  County, Yavapai County AZ, DeKalb County IL and Johnson and Christian
+  counties MO, about 340; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
   group alone: `cuyahoga virginia` (Cuyahoga County and the 33 Virginia VDH
   districts, ~1,200 detail pages = ~5 fifteen-minute ban windows, which
   would not fit next to DFW on Sunday) and the fourteen jurisdictions added
@@ -582,10 +586,20 @@ read yet. The ones worth building next:
   enough to call a tenant empty: Allen County OH showed nothing on three
   and lines on seven of the next ten. West Virginia's county departments
   shipped the same day (see their invariant), as did Wisconsin DATCP,
-  Benton-Franklin and six more Washington counties and San Luis Obispo
-  County (theirs). Live and not built: Yavapai AZ,
-  Bear River UT, Johnson, Christian, Taney and Cass counties and Joplin MO,
-  DeKalb and Jackson counties IL. The sampler's `--printables` and
+  Benton-Franklin and six more Washington counties, San Luis Obispo
+  County, Yavapai County AZ, DeKalb County IL and Johnson and Christian
+  counties MO (theirs). Sampled and NOT built: **Bear River UT** (`brhdut`,
+  Logan and Brigham City: 17 of 25 routine reports showed no line, and
+  where one does it is a library sentence printed after 'Corrective
+  Actions:' ("Food observed holding at temperatures between 42-50 degrees
+  F." on three reports, word for word), so an empty report cannot be told
+  from one nobody typed up; needs a bigger sample) and **Cass County MO**
+  (`mo-cass-county`, Belton, Raymore, Harrisonville: no score, and none of
+  the 75 lines on 21 reports cites a temperature, cross-contamination,
+  sanitizer or chemical section, only floors, walls, leaks and food handler
+  cards, so its priority findings are either elsewhere on the page or not
+  published). Live and not sampled past three pages: Taney County and
+  Joplin MO, Jackson County IL. The sampler's `--printables` and
   `--cited-printables` open a tenant's printable reports and write their
   text with names masked; Ohio's printable endpoint times out (122 s, nine
   of nine), so an Ohio report has no second look.
@@ -1148,6 +1162,58 @@ read yet. The ones worth building next:
   (2026-11-30, 127 reports, before the permit filter): A 88, B 13, C 16,
   F 10 (eight by the
   county's points, over 30 off; two by the rodent lines).
+- **Yavapai County AZ and DeKalb County IL are West Virginia's form;
+  Johnson and Christian counties MO publish their own 0-100 score.** Four
+  more tenants of the MyHealthDepartment portal (2026-11-30, 'MHD metros
+  (Thursday)', slugs `yavapai`, `dekalbil`, `johnsoncountymo`,
+  `christiancountymo`; about 400 rows a month between them before the
+  filters). **Yavapai** (`az_yavapai`: Prescott, Prescott Valley, Chino
+  Valley, the Verde Valley): no score (0 on every row), a line is 'NN:
+  S-SSS.SS (..) <words> Corrective Actions: <standard advice and what staff
+  did>', read by the West Virginia reader as it stands (`'tiers':
+  'wv-form'`, `'line_rewrite': 'wv-form'`, `clean_share_max` 0.9). The
+  county's own code ('YCHC (1-6-102)': food worker cards, temperature
+  logs) has no Food Code section and takes its form item's tier. Routine
+  visits and re-inspections of the `Food` program; hospitals and care
+  homes, mobile units, commissaries, caterers, processors, non-profit
+  institutions and school and day-care kitchens go by permit type. Sample
+  (25 reports, 42 lines: 32 tiered by section, 10 by item): routine A 18,
+  B 3, C 1; 6 of 22 routine reports cite nothing. **DeKalb County IL**
+  (`dkchd`: DeKalb, Sycamore, Genoa, Sandwich): the same form, but the
+  county prints its own tier after each citation ('3-501.17 A (Pf)',
+  '3-302.11 A (2) (P)', '4-602.11 E (C)', once a bare '5-205.15 P'), and
+  `'tiers': 'il-form'` (`_il_form_tier`, `_il_form_score`) takes that word
+  first (40 of 42 sampled lines): the Food Code table would call a dirty
+  ice machine under item 16 priority where the county says core. A bare
+  letter counts only as P or Pf, since a bare C can be a paragraph; a line
+  with no printed tier is read like West Virginia's. Each item once, 100 -
+  5P - 2PF - C. Permit types are risk classes ('Class B No Catering'), so
+  school, church, day-care and care-home kitchens go by NAME
+  (`MHD_INSTITUTION_NAME_RE`, an `exclude` on `establishmentName`; 'Old
+  School Pizza' and Church's Chicken stay); food pantries, seasonal and
+  mobile units, vending and shared kitchens by type; a truck sits in the
+  city 'Mobile Truck'. The portal's 'Dekalb' ships as 'DeKalb' (`city_map`).
+  Display name 'DeKalb County IL': Georgia has one too. Routine and
+  Follow-Up visits. Sample: 15 reports with lines, A 12, B 3; 10 of 25
+  empty, half of them follow-ups and complaints. **Johnson County MO**
+  (`johnsoncounty`: Warrensburg, Knob Noster, Holden) and **Christian
+  County MO** (`christian`: Nixa, Ozark): `'score_scale': '100'`, the
+  county's score shipped as it is (Johnson's is not one point a line: 85
+  on seven lines, 17 on twenty-nine). Routine visits ONLY: Johnson's
+  Follow-Up reprints the routine visit's lines and score with 'CORRECTED
+  <date>' on each (two visits at 17 would weigh a place down twice), and
+  Christian's Reinspection carries no score. Both keep the food form only
+  (`inspection_types`; temporary and seasonal events have their own),
+  drop school, temporary, seasonal and fundraiser permits, and drop a row
+  whose state is not Missouri (a licence holder's mailing address in
+  Kansas; `MHD_NOT_MISSOURI_RE`). Johnson's 'Knob' is Knob Noster. Lines
+  are 'NN: <words>' (Johnson) and 'NN: S-SSS.SS <words>' (Christian, its
+  own item numbers up to 95) and ship as written; tiers are keyword
+  labels, since the score is the county's. "Gap under the door, seal to
+  prevent pest entry" and a can of Raid stored with food do not trip the
+  text rule; recorded mouse droppings do (checked on the 262 sampled
+  lines). Sample of routine visits: Johnson A 13, B 2, C 3, F 2 (the
+  county's 65 and 17); Christian A 14, B 4, C 2.
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and
@@ -1981,8 +2047,9 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   the section cited), the second Hedgerow group (District 10 MI, Monroe
   County MI, Bloomington MN: the severity each citation states) and
   Nevada County CA (the Major / Minor mark by form item) and the Ohio
-  health districts, West Virginia departments and Wisconsin DATCP (form
-  items and Food Code sections, read from the config)) /
+  health districts, West Virginia departments, Wisconsin DATCP, Yavapai
+  County AZ and DeKalb County IL (form items, Food Code sections and
+  DeKalb's printed tier, read from the config)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
