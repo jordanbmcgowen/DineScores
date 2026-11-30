@@ -171,10 +171,6 @@ class PointsScaleTest(unittest.TestCase):
         self.assertEqual(self._risk(38), (62, 38))
         self.assertEqual(self._risk(105), (0, 105))
 
-    def test_a_negative_scale_reads_the_same(self):
-        # San Luis Obispo County publishes the points deducted as -22
-        self.assertEqual(self._risk(-22), (78, -22))
-
     def test_the_points_are_trusted_through_the_detail_pass(self):
         self.assertIn('points', dp.MHD_TRUSTED_SCORE_SCALES)
 

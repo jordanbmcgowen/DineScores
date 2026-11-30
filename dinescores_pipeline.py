@@ -882,6 +882,28 @@ MHD_METRO_JURISDICTIONS = {
              'purpose_allow': ['Routine', 'Follow-up'],
              'exclude': {'permitType': r'(?i)school|\bmobile\b|caterer|vending|micro ?market|commissary'},
              'group': MHD_THURSDAY_GROUP},
+    # San Luis Obispo County CA (San Luis Obispo, Paso Robles, Atascadero,
+    # Pismo Beach): the county's score is the points it deducted, as a
+    # negative number ('neg-points'). The row's `purpose` is empty and the
+    # visit is named in histPurpose: only a Routine Inspection is scored
+    # like one (an Opening Inspection is the visit before a permit, and a
+    # Reinspection looks at what was open). The slug also carries pools and
+    # body art ('programs'), and under food: temporary events, caterers,
+    # host facilities, B&B kitchens, school kitchens and markets with
+    # minimal preparation (packaged food). Items 53 and 54 only point at
+    # other items.
+    'ca-san-luis-county': {'display_name': 'San Luis Obispo County', 'default_city': 'San Luis Obispo',
+                           'state': 'CA', 'score_scale': 'neg-points', 'metro': '',
+                           'programs': ['Retail Food Safety'],
+                           'tiers': 'ca-form', 'line_rewrite': 'ca-form',
+                           'observation_exclude': r'^\s*5[34]\s*:',
+                           'exclude': {'histPurpose': r'(?i)^(?!\s*routine inspection\s*$)',
+                                       'permitType': (r'(?i)temporary|cater|host facility|bed (?:&|and) breakfast|'
+                                                      r'school|quarterly|\bpools?\b|\bspas?\b|body art|'
+                                                      r'retail mkt.*minimal prep'),
+                                       'state': r'(?i)^\s*(?!ca\s*$)\S'},
+                           'city_map': {'San Luis Obispo': 'San Luis Obispo'},   # 'San  Luis Obispo' on some rows
+                           'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -938,6 +960,7 @@ MHD_METRO_SLUG_GROUPS = {
     'westvirginia': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_WV_GROUP],
     'wisconsin': ['wisconsin-datcp'],
     'tricities': ['bfhd'],
+    'sanluisobispo': ['ca-san-luis-county'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -6835,10 +6858,11 @@ MHD_SORT_INSPECTION_ID = {'field': 'inspectionID', 'direction': 'asc'}
 MHD_DEFAULT_SORT = MHD_SORT_INSPECTION_ID
 # Score scales whose official number is kept as the risk score through the
 # detail pass: '100' (a real 0-100 score), 'tx-demerit' (the Texas form's
-# demerit total, shipped as 100 - demerits) and 'points' (the agency's own
-# violation points, shipped as 100 - points). Every other scale ('demerit',
+# demerit total, shipped as 100 - demerits), 'points' (the agency's own
+# violation points, shipped as 100 - points) and 'neg-points' (the points
+# deducted, published as a negative number). Every other scale ('demerit',
 # 'none') has its risk recomputed from the scraped observations.
-MHD_TRUSTED_SCORE_SCALES = frozenset({'100', 'tx-demerit', 'points'})
+MHD_TRUSTED_SCORE_SCALES = frozenset({'100', 'tx-demerit', 'points', 'neg-points'})
 # The Colorado risk-index verdicts, where a portal sends them in scoreDisplay
 # instead of `result` (see _parse_mhd_record).
 MHD_RESULT_DISPLAY_RE = re.compile(r'^(?:pass|closed|re-?inspection required)$', re.I)
@@ -7742,16 +7766,62 @@ def _wa_form_tier(text):
     return ('priority' if n in WA_RED_ITEMS else 'core'), 'item'
 
 
+# San Luis Obispo County CA prints California's form: 'NN[a]: [the CalCode
+# sections cited, comma separated] <the inspector's words and the county's
+# standard advice, in one run>'. Items 53 and 54 are cross-references
+# ('See comments in sections 35 and 36'), dropped by the config's
+# observation_exclude. The county's points are the score; a line's tier is
+# a label only.
+CA_ITEM_RE = re.compile(r'^\s*(\d{1,2})[A-Za-z]?\s*:\s*')
+_CA_SECTION = r'(?:Exception\s+)?11\d{4,5}(?:\.\d{1,2})?\.?(?:\s*\([A-Za-z0-9, -]{1,8}\))?'
+CA_SECTIONS_RE = re.compile(rf'^(?:{_CA_SECTION}\s*(?:,|&|and\b)?\s*)+', re.I)
+CA_RISK_FACTOR_ITEMS = range(1, 24)     # items 1-23 of the form; 24 on are good retail practices
+
+
+def _ca_line(text):
+    """One San Luis Obispo observation as it ships: 'NN: <the words>',
+    without the list of CalCode sections some inspectors paste in front. A
+    line that is only the list ships as 'NN: CalCode <first section>'."""
+    text = text or ''
+    m = CA_ITEM_RE.match(text)
+    if not m:
+        return text
+    head, body = text[:m.end()].strip(), text[m.end():]
+    cite = CA_SECTIONS_RE.match(body)
+    if not cite:
+        return f'{head} {body.strip()}'.strip()
+    words = body[cite.end():].lstrip(' -\u2013.;:').strip()
+    if words:
+        return f'{head} {words}'
+    first = re.search(r'11\d{4,5}(?:\.\d{1,2})?', cite.group(0))
+    return f'{head} CalCode {first.group(0)}' if first else head
+
+
+def _ca_form_tier(text):
+    """(tier, 'item') for one California-form line: a risk-factor item
+    (1-23) is priority foundation, a good-retail-practice item core, as on
+    Sonoma's and Mendocino's minor citations. The form's major / minor mark
+    is not on the portal, so nothing here is ever 'priority'."""
+    m = CA_ITEM_RE.match(text or '')
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    if not 1 <= n <= 54:
+        return None, None
+    return ('priority_foundation' if n in CA_RISK_FACTOR_ITEMS else 'core'), 'item'
+
+
 # 'tiers' in a jurisdiction's config → the function that reads a line's tier:
 # text -> (tier, basis) or (None, None).
 MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
-                    'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier}
+                    'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier, 'ca-form': _ca_form_tier}
 # ... and, for an inspection published without a score, the function that
 # works the score out from its lines (texts -> score or None).
 MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score}
 # 'line_rewrite' in a config → the function that turns an observation line
 # into the line that ships (text -> text), applied before everything else.
-MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line}
+MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,
+                      'ca-form': _ca_line}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
@@ -8615,10 +8685,15 @@ def _parse_mhd_record(rec, path, display_name, default_city, default_state,
         elif score_scale == 'points':
             # The agency's own violation points, 0 the best: Washington's red
             # and blue points (Benton-Franklin; King and Snohomish counties
-            # ship 100 - points the same way) and San Luis Obispo County's
-            # negative scale (-22 is 22 points deducted). Trusted like a
-            # 0-100 score; original_score stays the published number.
-            risk_score = max(0, min(100, 100 - abs(score)))
+            # ship 100 - points the same way). Trusted like a 0-100 score;
+            # original_score stays the published points.
+            risk_score = max(0, min(100, 100 - score))
+        elif score_scale == 'neg-points':
+            # San Luis Obispo County: since May 2025 the score is the points
+            # deducted as a negative number (0 is a perfect inspection, -22
+            # is 22 points off); before that it was an ordinary 0-100 score,
+            # which is what a positive number still is.
+            risk_score = max(0, min(100, 100 + score if score <= 0 else score))
         elif score_scale == 'demerit':
             # Demerit points: lower is better. Rough mapping until the
             # detail scrape recomputes risk from actual violations.

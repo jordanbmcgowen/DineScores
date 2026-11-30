@@ -56,8 +56,10 @@ Bowling Green, Chillicothe, Zanesville and more) and 18 West Virginia
 health departments (Charleston, Huntington, Morgantown, Martinsburg,
 Parkersburg, Clarksburg, Beckley), the parts of Wisconsin the state
 inspects itself (DATCP: Sturgeon Bay, Portage, Shawano and about 120 more
-towns; not Milwaukee or Madison, which inspect as the state's agents) and
-Benton-Franklin Health District WA (Kennewick, Pasco, Richland))
+towns; not Milwaukee or Madison, which inspect as the state's agents),
+Benton-Franklin Health District WA (Kennewick, Pasco, Richland) and San
+Luis Obispo County CA (San Luis Obispo, Paso Robles, Atascadero, Pismo
+Beach))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -249,13 +251,13 @@ middleware.
 
 - `refresh-data.yml` — three crons, all 09:17 UTC: Sundays run every source
   but the midweek and Thursday groups; Thursdays run `ohio westvirginia
-  wisconsin tricities`
+  wisconsin tricities sanluisobispo`
   (the 39 Ohio health districts of 2026-11-30, fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
   then the 18 West Virginia departments, 'MHD West Virginia counties',
-  about 300 more, then 'MHD metros (Thursday)': Wisconsin DATCP and
-  Benton-Franklin WA, about 150; not Tuesday or Friday, when the map pins
-  job runs); Wednesdays run the `MHD metros (midweek)` fetch
+  about 300 more, then 'MHD metros (Thursday)': Wisconsin DATCP,
+  Benton-Franklin WA and San Luis Obispo County, about 200; not Tuesday or
+  Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
   group alone: `cuyahoga virginia` (Cuyahoga County and the 33 Virginia VDH
   districts, ~1,200 detail pages = ~5 fifteen-minute ban windows, which
   would not fit next to DFW on Sunday) and the fourteen jurisdictions added
@@ -577,12 +579,11 @@ read yet. The ones worth building next:
   pages; Somerset County NJ, whose scores are real). Three pages are not
   enough to call a tenant empty: Allen County OH showed nothing on three
   and lines on seven of the next ten. West Virginia's county departments
-  shipped the same day (see their invariant), as did Wisconsin DATCP and
-  Benton-Franklin WA (theirs). Live and not built: five more Washington
-  counties (the state's violation points: try `'score_scale': 'points'`
-  with the 'wa-form' reader, after sampling each), San Luis Obispo CA (114
-  food rows in ten days; the score is the points deducted, as a negative
-  number), Yavapai AZ,
+  shipped the same day (see their invariant), as did Wisconsin DATCP,
+  Benton-Franklin WA and San Luis Obispo County (theirs). Live and not
+  built: five more Washington counties (the state's violation points: try
+  `'score_scale': 'points'` with the 'wa-form' reader, after sampling
+  each), Yavapai AZ,
   Bear River UT, Johnson, Christian, Taney and Cass counties and Joplin MO,
   DeKalb and Jackson counties IL. The sampler's `--printables` and
   `--cited-printables` open a tenant's printable reports and write their
@@ -1091,12 +1092,42 @@ read yet. The ones worth building next:
   before the words on some reports; `_wa_line` ships 'NN: <words>' (the
   rule restated names every pest on the pest item). `'tiers': 'wa-form'`
   only labels the line: items 1-27 are the form's red items (priority),
-  the rest core; nothing recomputes the score. The scale also reads a
-  negative number as points deducted (San Luis Obispo County's, not built
-  yet). Routine and Follow-up visits; Pre-Operational visits, school
-  kitchens, mobile units, caterers, commissaries and vending go. The
-  district's own follow-up threshold is 35 red points, an F here. Sample
-  (30 reports): routine A 18, B 2, C 1, F 2.
+  the rest core; nothing recomputes the score. Routine and Follow-up
+  visits; Pre-Operational visits, school kitchens, mobile units, caterers,
+  commissaries and vending go. The district's own follow-up threshold is
+  35 red points, an F here. Sample (30 reports): routine A 18, B 2, C 1,
+  F 2.
+- **San Luis Obispo County CA publishes the points it deducted as a
+  negative number, and names the visit in `histPurpose`.**
+  `ca-san-luis-county` (slug `sanluisobispo`, 'MHD metros (Thursday)',
+  2026-11-30). `'score_scale': 'neg-points'`: since May 2025 a perfect
+  inspection is 0 and -22 is 22 points off, shipped as 100 + score
+  (trusted, `original_score` the published number; a 0 is a clean visit:
+  42 of 127 sampled, none with a finding except two dented-can notes);
+  before that the county scored out of 100, which is what a positive
+  number still is. The row's `purpose` is EMPTY on every row, so
+  `purpose_allow` cannot be used: the config excludes on `histPurpose`
+  everything but 'Routine Inspection' (an Opening Inspection is the visit
+  before a permit; whether a Reinspection is scored was not established,
+  so it is left out). A line is 'NN[a]: [a list of CalCode sections]
+  <the inspector's words and the county's standard advice in one run>';
+  `_ca_line` cuts the section list (`'line_rewrite': 'ca-form'`) and
+  nothing else, because the advice cannot be told from the observation.
+  That advice says "vermin" under doors propped open, flies and cardboard
+  shelf liners; over the 279 lines of 127 reports the text rule fired on
+  two, both recorded rodent evidence. Re-check that on a new sample if the
+  county changes its wording. Items 53 and 54 are cross-references ("See
+  comments in sections 35 and 36") and are dropped (`observation_exclude`).
+  `'tiers': 'ca-form'` only labels a line (form items 1-23 priority
+  foundation, 24 on core; the form's major / minor mark is not on the
+  portal, so no line is ever 'priority'). Left out by permit type:
+  temporary events, caterers, host facilities, B&B kitchens, schools, the
+  quarterly-inspection facilities and markets with minimal preparation
+  (packaged food); pools and body art are other programs; a row whose
+  state is not CA is a typing slip ('RD'). `metro` is ''. Sample
+  (2026-11-30, 127 reports, before the permit filter): A 88, B 13, C 16,
+  F 10 (eight by the
+  county's points, over 30 off; two by the rodent lines).
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and
@@ -1936,8 +1967,9 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
   Santa Clara, San Diego, Orange County, McKinney, Georgia, Louisiana,
-  Snohomish County, Benton-Franklin WA, Anchorage, Sioux Falls and
-  Alameda County (the agency's own points or score),
+  Snohomish County, Benton-Franklin WA, San Luis Obispo County,
+  Anchorage, Sioux Falls and Alameda County (the agency's own points or
+  score),
   Maricopa County, Harris County (P/F/C violation groups), the Hedgerow
   portals (Pima County, Lubbock, Mesquite, Wichita Falls, District 10 MI,
   Monroe County MI, Bloomington MN, Nevada County CA), Garland, Corpus
