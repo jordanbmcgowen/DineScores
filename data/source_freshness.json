@@ -230,6 +230,16 @@
    },
    "latest": "2026-09-30"
   },
+  "Lake County IL": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "9 reports unread (held)",
+    "latest": "2026-11-25",
+    "records": 6395,
+    "status": "ok"
+   },
+   "latest": "2026-01-07"
+  },
   "Las Vegas": {
    "last_run": {
     "at": "2026-11-22",
@@ -969,6 +979,24 @@
   "LA County Open Data": {
    "group": "LA County",
    "latest": "2026-09-30"
+  },
+  "Lake County IL Health Department": {
+   "group": "Lake County IL",
+   "hold": {
+    "date": "2026-01-08",
+    "failures": {
+     "2026-01-08|5779616": 1,
+     "2026-02-23|5745551": 1,
+     "2026-05-26|5933271": 1,
+     "2026-06-08|5942215": 1,
+     "2026-06-17|5883379": 1,
+     "2026-06-17|5942240": 1,
+     "2026-08-12|5866088": 1,
+     "2026-09-15|5960181": 1,
+     "2026-09-23|5944768": 1
+    }
+   },
+   "latest": "2026-01-07"
   },
   "Larimer County Health Dept": {
    "group": "MHD metros",
