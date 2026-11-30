@@ -24888,8 +24888,10 @@ MENDO_ITEM_TITLES = {22: 'Wastewater properly disposed', 23: 'No rodents, insect
 MENDO_EXCLUDED_NAME_RE = re.compile(
     r"\bchurch\b|\bparish\b|\bUSD\b|\bunified\b|\bK-?8\b|\bcampus\b|\bnutrition (?:program|site)\b|"
     r"\btransition program\b|\bgrange\b|\blions club\b|\bamerican legion\b|\bveterans\b|"
-    r"\bfarmers'? market\b|\bcamp\b|\bcommunity cent(?:er|re)\b|\bhospitality house\b|\bbooth\b|"
-    r"\bevent\b|\bbus garage\b", re.I)
+    r"\bfarmers'? market\b|\bcamp\b|\bcommunity cent(?:er|re)\b|\bhospitality (?:house|cent(?:er|re))\b|"
+    r"\bbooth\b|\bevent\b|\bbus garage\b|\b[A-Z]{1,3}USD\b|\bseniors?\b|\bfuel cent(?:er|re)\b", re.I)
+# The county files a vendor with no premises under '0 General County'.
+MENDO_PLACEHOLDER_ADDRESS_RE = re.compile(r'^0\s|\bgeneral county\b', re.I)
 
 
 def _mendo_report(page):
@@ -24962,6 +24964,8 @@ def _mendo_record(row, insp_id, path, report):
     if not name or not parsed:
         return None
     street, city, zip5 = parsed
+    if MENDO_PLACEHOLDER_ADDRESS_RE.search(street) or city.lower() == 'mendocino county':
+        return None
     violations, suspended = _mendo_lines(report)
     score, pv, pfv, cv = calc_risk_score(violations)
     if suspended:

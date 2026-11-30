@@ -1674,8 +1674,13 @@ class MendocinoCountyTest(unittest.TestCase):
 
     def test_names_left_out(self):
         for name in ('Ukiah High School', 'Mendocino Presbyterian Church', 'Fort Bragg USD - Bus Garage',
-                     'Little Lake Grange #670', 'Camp Navarro', 'Dollar Tree #05853', 'El Cora Mexican Food Truck'):
+                     'Little Lake Grange #670', 'Camp Navarro', 'Dollar Tree #05853', 'El Cora Mexican Food Truck',
+                     'FBUSD Diedrich Center', 'South Coast Seniors, Inc', 'Safeway Fuel Center #965'):
             self.assertFalse(dp._mendo_ships(name), name)
+        # a vendor the county files with no premises has nowhere to be shown
+        rep, _ = dp._mendo_report(self._report('clean'))
+        row = dict(self.by_name["Bernillo's Inc"], mapAddress='0 General County \r\nMendocino County, CA 95482')
+        self.assertIsNone(dp._mendo_record(row, 'ABC', 'x.cfm', rep))
         for name in ("Bernillo's Inc", 'Campbell Bros Confusion Hill LLC', 'The Gualala Hotel & Restaurant'):
             self.assertTrue(dp._mendo_ships(name), name)
 
