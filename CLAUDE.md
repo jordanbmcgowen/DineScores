@@ -39,8 +39,10 @@ County MO (Liberty, Gladstone, Excelsior Springs, Kearney, North Kansas
 City), Lake County IL (Waukegan, Gurnee, Highland Park, Libertyville,
 Mundelein, Vernon Hills), Camden County NJ (Camden, Cherry Hill,
 Pennsauken, Voorhees, Haddonfield) and Madison County IN (Anderson,
-Elwood, Alexandria, Pendleton), Cambridge MA, Berkeley CA and Boulder
-County CO (Boulder, Longmont, Lafayette, Louisville))
+Elwood, Alexandria, Pendleton), Cambridge MA, Berkeley CA, Boulder
+County CO (Boulder, Longmont, Lafayette, Louisville), Alameda County CA
+(Oakland, Fremont, Hayward, San Leandro, Pleasanton, Dublin) and Anne
+Arundel County MD (Annapolis, Glen Burnie, Pasadena, Severna Park))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -505,7 +507,7 @@ people covered per unit of work:
   (letter grades only, no ids or dates), Collin and Denton county programs,
   Hays County TX, Long Beach CA (nothing online), Cleveland proper (own
   department, not on the county portal). Earlier findings stand: Boulder
-  County's old set stale (the new one shipped 2026-11-30), Alameda County quarterly violation rows only, Allegheny
+  County's old set stale (the new one shipped 2026-11-30), Alameda County (shipped 2026-11-30 from its ArcGIS layer, months late), Allegheny
   placards only, Hawaii's Tyler host resets connections, Albuquerque's CSV
   header-only since 2020; no machine-readable source for Denver,
   Charlotte, Milwaukee, Madison,
@@ -1440,8 +1442,8 @@ read yet. The ones worth building next:
   printed. The line is the inspector's words with e-mail addresses removed
   (inspectors sign with theirs); the provision's title is the fallback and
   never the pest title. Cambridge inspectors write up mouse droppings
-  plainly: 125 of 671 inspections since 2024-11 trip the text rule, so the
-  city is about a fifth F before the 60/30/10 blend (NYC is 17%). Schools,
+  plainly: about a fifth of its inspections since 2024-11 trip the text
+  rule, and 90 of the 431 places shipped are F's (NYC is 17%). Schools,
   day care, churches, camps and pharmacies go by name; Harvard's dining
   halls (HUDS) stay. `fetch_berkeley` (`izax-e46a`): a snapshot of ~750
   facilities, each with the date of its LAST inspection and ten 0/1 flags
@@ -1472,6 +1474,45 @@ read yet. The ones worth building next:
   The county posts in batches months late (newest row 2026-09 on
   2026-11-30): every run re-reads 150 days and nothing is held. Schools,
   churches, caterers and mobile units go by name.
+
+- **Alameda County CA is cited form items and a placard, months late.**
+  `fetch_alameda` reads the county's ArcGIS layer (`ALA_LAYER`, found
+  2026-11-30 through ArcGIS Online's search): one row per cited item of the
+  state form, the title cut at 50 characters, with the inspection's placard
+  (G / Y / R) on every row. No score, no major / minor mark, no words, and
+  an inspection that cited nothing has no row, so a clean visit after a
+  yellow one is never seen. Sonoma's rule without the major mark: form
+  items 1-23 are priority foundation, 24 on core, each item once (100 - 2PF
+  - C), and the placard caps (yellow 79, red 65; 186 of 203 red inspections
+  cite the vermin item). Titles ship in full from `ALA_ITEMS`, never the
+  county's cut wording: the sewage item as "Wastewater properly disposed",
+  the vermin item in the wording `CITED_PEST_ITEM_TITLES` registers (pest
+  chip, no F from the title). Over 10% of rows under unknown titles raises;
+  a blank placard (4%) ships on its lines; letters M and C are left out.
+  The layer runs four to five months behind (newest 2026-07-02 on
+  2026-11-30): every run reads all ~40,000 rows, re-ships 300 days and
+  holds nothing. Schools, caterers, mobile units, liquor stores, pharmacies,
+  gas stations and cottage food operations are left out by name (no type
+  field). The slug is `alameda` only: `oakland` is Oakland County MI. First
+  read from 2024-11-24: 6,273 inspections, 4,284 places (A 75%, B 22%,
+  C 1.5%, F 1.3%).
+
+- **Anne Arundel County MD publishes critical items only, and no town.**
+  `fetch_anne_arundel` reads the county's ArcGIS table (`AA_LAYER`, first
+  posted 2026-10-26 with rows from 2025-01-02 to 2026-09-30; how often it
+  will be refreshed is not known, so watch its source-lag note): one row
+  per inspection with a Yes on each of Maryland's eleven critical items, a
+  closure / re-opening mark, the business type and a ZIP. Each critical
+  item is a priority violation (100 - 5 each), a closure caps at 65, and
+  the town is the ZIP's (`AA_ZIP_TOWNS`; 21240 is 'BWI Airport', 21225
+  'Brooklyn Park'; a ZIP outside the county is a typing slip and the row is
+  left out). Comprehensive and monitoring visits and their re-inspections
+  ship, plus any visit that closed the place; complaint, opening and 'Other
+  Type' rows do not (a clean one would read as 100). `AA_SHIP_TYPES` is a
+  whitelist: a new business type ships nothing until it is added. Rows of
+  one place and day are one inspection (a flag on any counts). There is no
+  id: `source_id` hashes name, address, ZIP and date. No coordinates: the
+  geocoder places them. No holds; every run re-ships 150 days.
 
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
@@ -1544,7 +1585,9 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   Michigan counties, Clay County MO, Lake County IL (the county's P / PF /
   C), Camden County NJ and Madison County IN (form items at their usual
   tier), Cambridge MA (the designation the city prints), Berkeley CA
-  (major / minor flags) and Boulder County CO (Colorado's library)) /
+  (major / minor flags), Boulder County CO (Colorado's library), Alameda
+  County CA (form items, capped by the placard) and Anne Arundel County MD
+  (critical items)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
