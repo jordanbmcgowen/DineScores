@@ -22498,7 +22498,8 @@ def _ec_program_ships(program, cfg):
 def _ec_observation(memo, scale):
     """The inspector's own words from a line's memo. Anchorage prints the
     code's text first and the observation after '***'; Snohomish writes
-    paragraphs, one of them the quoted rule '(WAC 246-215-...) ...'."""
+    lines, some of them the quoted rule '(WAC 246-215-...) ...' (which
+    names every pest and must not travel with the observation)."""
     memo = str(memo or '').replace('\r', '')
     if scale == 'score':
         m = re.search(r'\*{2,}', memo)
@@ -22506,8 +22507,14 @@ def _ec_observation(memo, scale):
             return ''
         text = re.sub(r'\*+', ' ', memo[m.end():])
     else:
-        text = ' '.join(p for p in re.split(r'\n\s*\n', memo)
-                        if p.strip() and not re.match(r'\s*\(?\s*WAC\b', p))
+        kept, in_rule = [], False
+        for ln in memo.split('\n'):
+            if re.match(r'\s*\(?\s*WAC\b', ln):
+                in_rule = True                      # the rule, and its '(a) ...' lines
+            elif not (in_rule and re.match(r'\s*\(\w{1,3}\)\s', ln)):
+                in_rule = in_rule and not ln.strip()
+                kept.append(re.sub(r'^\s*-\s+', '', ln))
+        text = ' '.join(kept)
     return _mi_sentence(' '.join(text.split()))
 
 

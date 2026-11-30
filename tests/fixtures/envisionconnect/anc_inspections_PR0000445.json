@@ -1,0 +1,320 @@
+[
+ {
+  "activity_date": "2025-05-29T00:00:00",
+  "service": "Opening",
+  "Oid": "c04ac314-ed9d-478b-94e6-b2ec00c319fb",
+  "FacilityOid": "e837dc1b-ab78-4a40-9ef6-93fecbd48fa5",
+  "score": 100.0,
+  "datescore": "2014-04-01",
+  "attachmentId": null,
+  "servicecode": "006",
+  "Category": "01",
+  "violations": []
+ },
+ {
+  "activity_date": "2025-01-15T00:00:00",
+  "service": "Regular",
+  "Oid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+  "FacilityOid": "e837dc1b-ab78-4a40-9ef6-93fecbd48fa5",
+  "score": 73.0,
+  "datescore": "2014-04-01",
+  "attachmentId": null,
+  "servicecode": "001",
+  "Category": "01",
+  "violations": [
+   {
+    "violation_code": "0002",
+    "violation_description": "EMPLOYEE HEALTH POLICY",
+    "v_memo": "The permit holder shall require food employees to report to the Person In Charge information about their health and activities as they relate to diseases that are transmissible through food. A food employee shall report the information in a manner that allows the Person In Charge to reduce the risk of foodborne disease transmission. AMC 16.60.130(2-201.11.A)\r\nThe Person In Charge shall notify the regulatory authority when a food employee is:\r\n(1) Jaundiced; or\r\n(2) Diagnosed with norovirus, Hepatitis A, Shigella, E. coli, or Salmonella Typhi. AMC 16.60.130(2-201.11.B)\r\nTHE PERSON IN CHARGE IS RESPONSIBLE FOR MAKING FOOD EMPLOYEES AWARE OF THE REQUIREMENT TO REPORT INFORMATION, IN A VERIFIABLE WAY, REGARDING THEIR HEALTH STATUS AS IT RELATES TO DISEASES THAT ARE TRANSMITTED BY FOOD. \r\nCOMPLETION OF A FOOD EMPLOYEES REPORTING AGREEMENT (can be downloaded at   www.muni.org/foodinfo   ) BY ALL FOOD EMPLOYEES IS SATISFACTORY TO MEET THIS REQUIREMENT.\r\nREGULAR REVIEW OF REPORTABLE ILLNESS/SYMPTOMS AND PROPER REPORTING WILL HELP REDUCE THE LIKELIHOOD THAT CERTAIN VIRAL AND BACTERIAL AGENTS WILL BE TRANSMITTED FROM INFECTED FOOD EMPLOYEES INTO FOOD.\r\n***THE REPORTABLE SYMPTOMS AND DIAGNOSED ILLNESS ARE AS FOLLOWS:\r\nVOMITING, DIARRHEA, SORE THROAT WITH A FEVER, OPEN CUTS OR INFECTED WOUNDS, JAUNDICE.\r\nDIAGNOSED (OR A HOUSEHOLD MEMBER THAT HAS BEEN DIAGNOSED) WITH NOROVIRUS, TYPHOID FEVER, SHIGELLOSIS, E.COLI O157:H7 OR OTHER STEC INFECTION, OR HEPATITIS A.\r\n\r\n***FACILITY DID NOT HAVE AN EMPLOYEE HEALTH POLICY THAT ADHERED TO THE ABOVE GUIDELINES. FACILITY NEEDS TO ADOPT OR CREATE AN EMPLOYEE HEALTH POLICY THAT FOLLOWS THE ABOVE GUIDANCE BY THE COMPLIANCE DATE. COPY OF ANCHORAGE HEALTH DEPARTMENT EMPLOYEE HEALTH POLICY WAS LEFT WITH PERSON IN CHARGE.\r\n",
+    "violation_text": null,
+    "points": 5,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "C",
+    "Oid": "536d6569-904e-41b1-9644-b26601047844"
+   },
+   {
+    "violation_code": "0008",
+    "violation_description": "HANDWASHING FACILITIES SUPPLIED, ACCESSIBLE",
+    "v_memo": "A handwashing sink shall be maintained so that it is accessible at all times for employee use. AMC 16.60.160(5-205.11.A)\r\n***Facilities must be maintained in a condition that promotes handwashing and restricted for that use. Convenient accessibility of a handwashing facility encourages timely handwashing which provides a break in the chain of contamination from the hands of food employees to food or food-contact surfaces. Sinks used for food preparation and ware washing can become sources of contamination if used as handwashing facilities by employees returning from the toilet or from duties which have contaminated their hands.\r\n\r\n***OBSERVED MULTIPLE HANDWASHING STATIONS THROUGHOUT FACILITY THAT WERE OBSTRUCTED BY MOPS OR OTHER CUTLERY, UTENSILS, OR EQUIPMENT. ENSURE THAT ALL HANDWASHING STATIONS REMAIN FREE OF OBSTRUCTION AND ARE ONLY USED FOR THE PURPOSE OF HANDWASHING. ADHERE TO THE ABOVE GUIDELINES.",
+    "violation_text": null,
+    "points": 3,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "C",
+    "Oid": "60c65f88-f2c2-464b-bfad-b266010478df"
+   },
+   {
+    "violation_code": "0011",
+    "violation_description": "FOOD IN GOOD CONDITION, SAFE, UNADULTERATED",
+    "v_memo": "Food shall be safe, unadulterated, and honestly presented. AMC 16.60.140(3-101.11)\r\n\r\n***FOOD ITEMS STORED IN WALK-IN COOLER WAS OBSERVED TO HAVE VISIBLE MOLD. FOOD CONSISTING OF IN WHOLE OR PART THAT IS PUTRID OR DECOMPOSED IS UNFIT FOR CONSUMPTION.  FOOD WAS DISCARDED.  ENSURE THAT FOOD WORKERS ARE TRAINED TO STORE FOODS IN A MANNER TO WOULD ENSURE THAT FOODS ARE UTILIZED BEFORE THEY BECOME UNFIT FOR CONSUMPTION. CORRECTED ON SITE.\r\n",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "C",
+    "Oid": "d8c1b29c-106f-411f-b2fd-b2660104788f"
+   },
+   {
+    "violation_code": "0013",
+    "violation_description": "FOOD PROTECTED FROM CONTAMINATION",
+    "v_memo": "Food shall only contact surfaces of equipment and utensils that are cleaned and sanitized. AMC 16.60.140(3-304.11.A)\r\n\r\n***OBSERVED CONDENSATION FROM MOLDY CEILING DRIPPING ONTO COVERED AND UNCOVERED FOODS STORED IN WALK-IN COOLERS. ENSURE THAT FOODS ONLY CONTACT CLEAN AND SANITIZED SURFACES IN HANDLING, STORAGE, AND DURING PREPARATION. ENSURE THAT WALK-IN IS REORGANIZED AND THAT FOODS ARE STORED COVERED SO THAT THEY CANNOT BE CONTAMINATED BY DRIPPAGE.",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "C",
+    "Oid": "2734796e-1256-4516-abef-b26601047852"
+   },
+   {
+    "violation_code": "0014",
+    "violation_description": "FOOD CONTACT SURFACES CLEAN AND SANITIZED",
+    "v_memo": "The temperature of the fresh hot water sanitizing rinse as it enters the manifold may not be more than 194\u00b0F, or less than:\r\n(1) For a stationary rack, single temperature machine, 165\u00b0F; or\r\n(2) For all other machines, 180\u00b0F. AMC 16.60.150(4-501.112.A)\r\n\r\n***OBSERVED WAREWASHING MACHINE IN FACILITY THAT WAS MEASURED AT 153*F AS A FINAL RINSE TEMPERATURE. WAREWASHING MACHINE WAS INDICATED BY THE PERSON IN CHARGE TO BE THE DEFINITIVE METHOD OF SANITIZING FOOD CONTACT SURFACES IN THE FACILITY. ENSURE THAT FACILITY WAREWASHING MACHINE FALLS WITHIN THE ABOVE GUIDELINES. UNTIL THE WAREWASHING MACHINE IS TESTED AND ADHERES TO THE GUIDELINES ABOVE THE FACILITY NEEDS TO ADOPT THE 3 COMPARTMENT SINK METHOD: WASH/RINSE/SANITIZE/AIRDRY.",
+    "violation_text": null,
+    "points": 3,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "C",
+    "Oid": "d9d55531-c3e7-4d4b-a7f4-b2660104785d"
+   },
+   {
+    "violation_code": "0020",
+    "violation_description": "PROPER COLD HOLDING TEMPERATURES",
+    "v_memo": "Potentially hazardous food (time/temperature control for safety food) shall be maintained at 41\u00b0F or below during cold holding. AMC 16.60.140(3-501.16. A.2.a)\r\nBacterial growth and/or toxin production can occur if time/temperature control for safety (TCS) food remains in the temperature \"Danger Zone\" 41*F to 135*F too long. Maintaining TCS foods under the cold temperature control requirements prescribed in this code will limit the growth of pathogens that may be present in or on the food and may help prevent foodborne illness.\r\n\r\n ***OBSERVED MULTIPLE ITEMS (NOTED IN THE MEASURED OBSERVATIONS PORTION OF REPORT) THAT WERE MEASURED ABOVE THE COLD HOLDING THRESHOLD OF 41*F. ITEMS WERE INDICATED TO BE PASSED THE ACCEPTABLE WINDOW FOR COOLING BY FOOD WORKERS. ENSURE THAT FOODS REQUIRING TEMPERATURE CONTROL (COLD HOLDING) ARE MAINTAINED AT THE NECESSARY TEMPERATURE AT ALL TIMES. FOODS IDENTIFIED OUT OF TEMPERATURE CONTROL WERE DISCARDED BY THE PERSON IN CHARGE. CORRECTED ON SITE.\r\n",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "C",
+    "Oid": "e29cbfab-93d3-465c-822c-b2660104789f"
+   },
+   {
+    "violation_code": "0021",
+    "violation_description": "PROPER DATE MARKING AND DISPOSITION",
+    "v_memo": "Refrigerated, ready-to-eat, potentially hazardous food prepared and held in a food establishment for more than 24 hours shall be clearly marked to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded. AMC 16.60.140(3-501.17. A)\r\nPotentially hazardous food prepared and packaged by a food processing plant shall be clearly marked at the time the original container is opened in a food establishment and if the food is held for more than 24 hours, to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded. AMC 16.60.140(3-501.17. B)\r\n\r\n ***OBSERVED MULTIPLE FOODS REQUIRING DATE MARKING THROUGHOUT THE ENTIRE FACILITY WITHOUT NECESSARY MARKING SYSTEM IN PLACE. DID NOT OBSERVE ANY DATE MARKING SYSTEM IN THE FACILITY. ENSURE THAT DATE MARKING SYSTEM IS MAINTAINED AT ALL TIMES IN ACCORDANCE WITH THE ABOVE GUIDANCE.  \r\n",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "C",
+    "Oid": "421b717b-1c68-42ac-b79f-b266010478f3"
+   },
+   {
+    "violation_code": "0022",
+    "violation_description": "TIME AS A CONTROL PROCEDURES AND RECORDS",
+    "v_memo": "When using time as a control, food shall be marked or otherwise identified to indicate the time that the food must be discarded or the time when the food is removed from temperature control. AMC 16.60.140(3-501.19)\r\n\r\n***THERE WAS NO MARKING ON ITEMS INDICATED TO BE USING TIME AS A CONTROL IN THE FACILITY. ENSURE THAT WHEN UTILIZING TIME AS A CONTROL THAT THE ABOVE GUIDANCE IS FOLLOWED. ADOPT A METHOD IN ORDER TO VERIFY THAT TIME AS A CONTROL AS A MECHANISM OF FOODBORNE ILLNESS GROWTH PREVENTION IS EFFECTIVE.\r\n\r\nWritten procedures for time as a public health control shall be prepared in advance, maintained in the food establishment and made available to the regulatory authority upon request. AMC 16.60.140(3-501.19)\r\n\r\n***THERE WERE NO WRITTEN PROCEDURES FOR TIME AS A CONTROL AVAILABLE FOR THE INSPECTION TEAM UPON REQUEST. ENSURE THAT TIME AS A CONTROL PROCEDURES ARE WRITTEN IN ACCORDANCE WITH THE GUIDELINES ABOVE. CREATE OR ADOPT A WRITTEN SOP FOR TIME AS A CONTROL FOR THE FACILITY BY THE COMPLIANCE DATE. OTHERWISE, FACILITY CAN UTILIZE TEMPERATURE AS A MEANS OF FOODBORNE ILLNESS PREVENTION.",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "C",
+    "Oid": "2450db1d-b0fc-483b-b581-b26601047812"
+   },
+   {
+    "violation_code": "0036",
+    "violation_description": "INSECTS, RODENTS, ANIMALS NOT PRESENT",
+    "v_memo": "Outer openings of a food establishment shall be protected against the entry of insects and rodents. AMC 16.60.170(6-202.15)\r\nThe presence of insects, rodents, and other pests shall be controlled to minimize their presence on the premises by routinely inspecting the premises and eliminating conditions that may harbor these pests. AMC 16.60.170(6-501.111)\r\nDead or trapped birds, insects, rodents, and other pests shall be removed from control devices and the premises at a frequency that prevents their accumulation, decomposition, or the attraction of pests. AMC 16.60.170(6-501.112)\r\n\r\n***OBSERVED ROACHES LIKELY NESTING UNDER THE 3 COMPARTMENT SINK/DRAINS/GREASE TRAP/DISHWARE AREA. HOLES IN WALLS THROUGHOUT THE FACILITY PROVIDE HIDING PLACES FOR PESTS, WHILE ACCUMULATED FOOD DEBRIS ON SURFACES, BEHIND, AND UNDER EQUIPMENT SERVES AS A FOOD SOURCE. INSPECTORS DID NOT IDENTIFY SPECIFIC INSTANCES OF FOOD CONTAMINATED BY PESTS; HOWEVER, THE LEVEL OF INFESTATION STRONGLY SUGGESTS THAT CONTAMINATION COULD OCCUR IF NOT CONTROLLED. THE PERSON IN CHARGE STATED THAT A PEST CONTROL COMPANY HAVE NOT RECENTLY SERVICED THE RESTAURANT. THE PERMIT HOLDER MUST PROVIDE THE INSPECTOR WITH A COPY OF A SERVICE AGREEMENT FROM A PROFESSIONAL PEST CONTROL COMPANY BY THE COMPLIANCE DATE NOTED. THIS AGREEMENT MUST INCLUDE AN INTEGRATED PEST MANAGEMENT PLAN THAT EFFECTIVELY CONTROLS THE PRESENCE OF PESTS THROUGHOUT THE FACILITY.\r\nTHE PERMIT HOLDER IS REQUIRED TO TAKE IMMEDIATE CORRECTIVE ACTIONS TO REMOVE FOOD SOURCES, REPAIR DAMAGED WALLS, CEILINGS AND SEAL ENTRY POINTS TO MINIMIZE PEST PRESENCE AND PREVENT FUTURE INFESTATIONS. DEAD INSECTS ARE TO BE REMOVED AS DIRECTED ABOVE.\r\n",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "N",
+    "Oid": "2b75d8f6-7afd-4c30-b0eb-b266010477e0"
+   },
+   {
+    "violation_code": "0039",
+    "violation_description": "WIPING CLOTHS PROPERLY USED AND STORED",
+    "v_memo": "Cloths in-use for wiping counters and other equipment surfaces shall be held between uses in an approved chemical sanitizer solution at the required concentration.  AMC 16.60.140(3-304.14. B)\r\n\r\n***OBSERVED MULTIPLE DAMP IN USE WIPING CLOTHS BEING STORED OUTSIDE OF SANITIZING SOLUTION. ENSURE WHEN STORING WET IN USE RAGS THAT THEY'RE STORED IN SANITIZER TO PREVENT CROSS CONTAMINATION.\r\n",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "N",
+    "Oid": "f0f50c63-2723-4cce-8dfd-b266010478ec"
+   },
+   {
+    "violation_code": "0041",
+    "violation_description": "IN USE UTENSILS PROPERLY STORED",
+    "v_memo": "During pauses in food preparation or dispensing, food preparation and dispensing utensils shall be stored:\r\n- In the food with their handles out;\r\n- On a clean surface if it is cleaned/sanitized (frequency) per AMC 16.60.150(4-602.11);\r\n- In running water of sufficient velocity to flush particulates to the drain;\r\n- In a clean, protected location if only used for non-potentially hazardous foods; or\r\n- In a container of water if the water is maintained at a temperature of at least 135\u00b0F.       \r\nAMC 16.60.140(3-304.12)\r\nPathogens can be transferred to food from utensils that have been stored on surfaces which have not been cleaned and sanitized. They may also be passed on by consumers or employees directly, or indirectly from used tableware or food containers.\r\nOnce a food employee begins to use a utensil such as a ladle, spatula, knife or stem thermometer, that has been previously cleaned and sanitized, it is then considered an in-use utensil. In-use utensils, used on a continuous or intermittent basis during preparation or dispensing, must be cleaned and sanitized on a schedule that precludes the growth of pathogens that may have been introduced onto utensil surfaces. In-use utensils may be safely stored in hot water maintained at 135oF or above during intermittent use because microbial growth is controlled at such temperatures. In-use utensils may not be stored in chemical sanitizer or ice between uses. Ice scoops may be stored handles up in an ice bin except for an ice machine. \r\n\r\n***OBSERVED GIANT PITCHERS BEING USED AS SCOOPS IN LARGE BINS. PITCHER WAS STORED SO THAT THE HANDLE WAS STORED IN THE SOURCE SUBSTANCE. ENSURE THAT THE FACILITY ADHERES TO THE ABOVE GUIDELINES IMMEDIATELY. ",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "N",
+    "Oid": "efde3a6d-e9b1-4490-9fbe-b26601047790"
+   },
+   {
+    "violation_code": "0047",
+    "violation_description": "NONFOOD-CONTACT SURFACES CLEAN",
+    "v_memo": "Nonfood-contact surfaces of equipment shall be kept free of an accumulation of dust, dirt, food residue, and other debris. AMC 16.60.150(4-601.11.C)\r\n\r\n***KITCHEN WALLS ARE COVERED IN GREASE LAIDDEN RESIDUE. OTHER NON-FOOD CONTACT SURFACES (DOOR HANDLES, SOAP DISPENSERS, PAPER TOWEL DISPENSERS, COOLING UNIT DOOR HANDLES, TRASH CANS, FOOD STORAGE BINS, CABINET HANDLES, STOVES, COUNTERS, ETC.) WERE COVERED IN A BUILD UP OF GREASE, GRIME, AND DIRT. THE ACCUMULATION OF SUBSTANCES INDICATES THE FACILITY HAS NOT KEPT UP WITH THE NECESSARY CLEANING FREQUENCY. ENSURE THAT NON-FOOD CONTACT SURFACES ARE CLEANED AND MAINTAINED TO SIGHT AND TOUCH.\r\n",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "N",
+    "Oid": "b431bdf1-0c8b-4472-84a0-b26601047759"
+   },
+   {
+    "violation_code": "0053",
+    "violation_description": "PHYSICAL FACILITIES INSTALLED, MAINTAINED, CLEAN",
+    "v_memo": "Physical facilities shall be maintained in good repair. AMC 16.60.170(6-501.11)\r\n\r\n***OBSERVED LARGE HOLES IN WALLS OF FACILITY NEAR. ENSURE THAT WALLS THROUGHOUT THE FACILITY ARE REPAIRED AND MAINTAINED IN GOOD REPAIR TO PREVENT THE HARBORAGE OF PESTS AND RODENTS. WALLS NEED TO BE SEALED IN A MANNER THAT WILL PREVENT ABSORPTION, BE EASILY CLEANABLE, SMOOTH, AND DURABLE. ADDITIONALLY, MULTIPLE SETS OF TILE APPEAR TO BE BROKEN AND IN POOR REPAIR. PROVIDE A REASONABLE TIME TO THE INSPECTOR FOR REPAIRS TO BE COMPLETED.\r\n",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "N",
+    "Oid": "3e992eca-abb9-4dbe-a8da-b26601047804"
+   },
+   {
+    "violation_code": "0054",
+    "violation_description": "ADEQUATE VENTILATION, LIGHTING, DESIGNATED AREAS",
+    "v_memo": "Heating, ventilating, and air conditioning systems shall be designed and installed so that make-up air intake and exhaust vents do not cause contamination of food, food-contact surfaces, equipment, or utensils. AMC 16.60.170(6-202.12)\r\n\r\n***GRIME BUILDUP ON THE CEILING TILES AROUND THE VENTILATION SYSTEM CEILING DIFFUSER DIRECTLY ABOVE FOOD PREPARATION AREA. ENSURE THAT THE VENTILATION SYSTEM REMAINS IN GOOD REPAIR AND FREE OF GRIME TO PREVENT CONTAMINATION OF FOOD AND FOOD CONTACT SURFACES\r\n",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "fdccdbec-9127-4389-99b6-b26600f3e9a7",
+    "violation_degree": "N",
+    "Oid": "55ff476c-ab93-4872-a840-b26601047795"
+   }
+  ]
+ },
+ {
+  "activity_date": "2025-01-15T00:00:00",
+  "service": "Complaint",
+  "Oid": "8daffd6d-9883-420f-8218-b26600ff4206",
+  "FacilityOid": "e837dc1b-ab78-4a40-9ef6-93fecbd48fa5",
+  "score": 73.0,
+  "datescore": "2014-04-01",
+  "attachmentId": null,
+  "servicecode": "003",
+  "Category": "01",
+  "violations": [
+   {
+    "violation_code": "0002",
+    "violation_description": "EMPLOYEE HEALTH POLICY",
+    "v_memo": "The permit holder shall require food employees to report to the Person In Charge information about their health and activities as they relate to diseases that are transmissible through food. A food employee shall report the information in a manner that allows the Person In Charge to reduce the risk of foodborne disease transmission. AMC 16.60.130(2-201.11.A)\r\nThe Person In Charge shall notify the regulatory authority when a food employee is:\r\n(1) Jaundiced; or\r\n(2) Diagnosed with norovirus, Hepatitis A, Shigella, E. coli, or Salmonella Typhi. AMC 16.60.130(2-201.11.B)\r\nTHE PERSON IN CHARGE IS RESPONSIBLE FOR MAKING FOOD EMPLOYEES AWARE OF THE REQUIREMENT TO REPORT INFORMATION, IN A VERIFIABLE WAY, REGARDING THEIR HEALTH STATUS AS IT RELATES TO DISEASES THAT ARE TRANSMITTED BY FOOD. \r\nCOMPLETION OF A FOOD EMPLOYEES REPORTING AGREEMENT (can be downloaded at   www.muni.org/foodinfo   ) BY ALL FOOD EMPLOYEES IS SATISFACTORY TO MEET THIS REQUIREMENT.\r\nREGULAR REVIEW OF REPORTABLE ILLNESS/SYMPTOMS AND PROPER REPORTING WILL HELP REDUCE THE LIKELIHOOD THAT CERTAIN VIRAL AND BACTERIAL AGENTS WILL BE TRANSMITTED FROM INFECTED FOOD EMPLOYEES INTO FOOD.\r\n***THE REPORTABLE SYMPTOMS AND DIAGNOSED ILLNESS ARE AS FOLLOWS:\r\nVOMITING, DIARRHEA, SORE THROAT WITH A FEVER, OPEN CUTS OR INFECTED WOUNDS, JAUNDICE.\r\nDIAGNOSED (OR A HOUSEHOLD MEMBER THAT HAS BEEN DIAGNOSED) WITH NOROVIRUS, TYPHOID FEVER, SHIGELLOSIS, E.COLI O157:H7 OR OTHER STEC INFECTION, OR HEPATITIS A.\r\n\r\n***FACILITY DID NOT HAVE AN EMPLOYEE HEALTH POLICY THAT ADHERED TO THE ABOVE GUIDELINES. FACILITY NEEDS TO ADOPT OR CREATE AN EMPLOYEE HEALTH POLICY THAT FOLLOWS THE ABOVE GUIDANCE BY THE COMPLIANCE DATE. COPY OF ANCHORAGE HEALTH DEPARTMENT EMPLOYEE HEALTH POLICY WAS LEFT WITH PERSON IN CHARGE.\r\n",
+    "violation_text": null,
+    "points": 5,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "C",
+    "Oid": "cf624bac-dfdd-432a-a986-b2660101cf3a"
+   },
+   {
+    "violation_code": "0008",
+    "violation_description": "HANDWASHING FACILITIES SUPPLIED, ACCESSIBLE",
+    "v_memo": "A handwashing sink shall be maintained so that it is accessible at all times for employee use. AMC 16.60.160(5-205.11.A)\r\n***Facilities must be maintained in a condition that promotes handwashing and restricted for that use. Convenient accessibility of a handwashing facility encourages timely handwashing which provides a break in the chain of contamination from the hands of food employees to food or food-contact surfaces. Sinks used for food preparation and ware washing can become sources of contamination if used as handwashing facilities by employees returning from the toilet or from duties which have contaminated their hands.\r\n\r\n***OBSERVED MULTIPLE HANDWASHING STATIONS THROUGHOUT FACILITY THAT WERE OBSTRUCTED BY MOPS OR OTHER CUTLERY, UTENSILS, OR EQUIPMENT. ENSURE THAT ALL HANDWASHING STATIONS REMAIN FREE OF OBSTRUCTION AND ARE ONLY USED FOR THE PURPOSE OF HANDWASHING. ADHERE TO THE ABOVE GUIDELINES.",
+    "violation_text": null,
+    "points": 3,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "C",
+    "Oid": "2c3b78f9-e0e4-4875-9974-b2660101ba77"
+   },
+   {
+    "violation_code": "0011",
+    "violation_description": "FOOD IN GOOD CONDITION, SAFE, UNADULTERATED",
+    "v_memo": "Food shall be safe, unadulterated, and honestly presented. AMC 16.60.140(3-101.11)\r\n\r\n***FOOD ITEMS STORED IN WALK-IN COOLER WAS OBSERVED TO HAVE VISIBLE MOLD. FOOD CONSISTING OF IN WHOLE OR PART THAT IS PUTRID OR DECOMPOSED IS UNFIT FOR CONSUMPTION.  FOOD WAS DISCARDED.  ENSURE THAT FOOD WORKERS ARE TRAINED TO STORE FOODS IN A MANNER TO WOULD ENSURE THAT FOODS ARE UTILIZED BEFORE THEY BECOME UNFIT FOR CONSUMPTION. CORRECTED ON SITE.\r\n",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "C",
+    "Oid": "7ec272f0-f40c-42b3-8f61-b26601019e0a"
+   },
+   {
+    "violation_code": "0013",
+    "violation_description": "FOOD PROTECTED FROM CONTAMINATION",
+    "v_memo": "Food shall only contact surfaces of equipment and utensils that are cleaned and sanitized. AMC 16.60.140(3-304.11.A)\r\n\r\n***OBSERVED CONDENSATION FROM MOLDY CEILING DRIPPING ONTO COVERED AND UNCOVERED FOODS STORED IN WALK-IN COOLERS. ENSURE THAT FOODS ONLY CONTACT CLEAN AND SANITIZED SURFACES IN HANDLING, STORAGE, AND DURING PREPARATION. ENSURE THAT WALK-IN IS REORGANIZED AND THAT FOODS ARE STORED COVERED SO THAT THEY CANNOT BE CONTAMINATED BY DRIPPAGE.",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "C",
+    "Oid": "3fd0df42-f93e-4b79-b7bf-b26601017e97"
+   },
+   {
+    "violation_code": "0014",
+    "violation_description": "FOOD CONTACT SURFACES CLEAN AND SANITIZED",
+    "v_memo": "The temperature of the fresh hot water sanitizing rinse as it enters the manifold may not be more than 194\u00b0F, or less than:\r\n(1) For a stationary rack, single temperature machine, 165\u00b0F; or\r\n(2) For all other machines, 180\u00b0F. AMC 16.60.150(4-501.112.A)\r\n\r\n***OBSERVED WAREWASHING MACHINE IN FACILITY THAT WAS MEASURED AT 153*F AS A FINAL RINSE TEMPERATURE. WAREWASHING MACHINE WAS INDICATED BY THE PERSON IN CHARGE TO BE THE DEFINITIVE METHOD OF SANITIZING FOOD CONTACT SURFACES IN THE FACILITY. ENSURE THAT FACILITY WAREWASHING MACHINE FALLS WITHIN THE ABOVE GUIDELINES. UNTIL THE WAREWASHING MACHINE IS TESTED AND ADHERES TO THE GUIDELINES ABOVE THE FACILITY NEEDS TO ADOPT THE 3 COMPARTMENT SINK METHOD: WASH/RINSE/SANITIZE/AIRDRY.",
+    "violation_text": null,
+    "points": 3,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "C",
+    "Oid": "a264e4ed-2f4d-45ac-a488-b26601016eeb"
+   },
+   {
+    "violation_code": "0020",
+    "violation_description": "PROPER COLD HOLDING TEMPERATURES",
+    "v_memo": "Potentially hazardous food (time/temperature control for safety food) shall be maintained at 41\u00b0F or below during cold holding. AMC 16.60.140(3-501.16. A.2.a)\r\nBacterial growth and/or toxin production can occur if time/temperature control for safety (TCS) food remains in the temperature \"Danger Zone\" 41*F to 135*F too long. Maintaining TCS foods under the cold temperature control requirements prescribed in this code will limit the growth of pathogens that may be present in or on the food and may help prevent foodborne illness.\r\n\r\n ***OBSERVED MULTIPLE ITEMS (NOTED IN THE MEASURED OBSERVATIONS PORTION OF REPORT) THAT WERE MEASURED ABOVE THE COLD HOLDING THRESHOLD OF 41*F. ITEMS WERE INDICATED TO BE PASSED THE ACCEPTABLE WINDOW FOR COOLING BY FOOD WORKERS. ENSURE THAT FOODS REQUIRING TEMPERATURE CONTROL (COLD HOLDING) ARE MAINTAINED AT THE NECESSARY TEMPERATURE AT ALL TIMES. FOODS IDENTIFIED OUT OF TEMPERATURE CONTROL WERE DISCARDED BY THE PERSON IN CHARGE. CORRECTED ON SITE.\r\n",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "C",
+    "Oid": "f1a82993-1415-43af-baca-b2660101499e"
+   },
+   {
+    "violation_code": "0021",
+    "violation_description": "PROPER DATE MARKING AND DISPOSITION",
+    "v_memo": "Refrigerated, ready-to-eat, potentially hazardous food prepared and held in a food establishment for more than 24 hours shall be clearly marked to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded. AMC 16.60.140(3-501.17. A)\r\nPotentially hazardous food prepared and packaged by a food processing plant shall be clearly marked at the time the original container is opened in a food establishment and if the food is held for more than 24 hours, to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded. AMC 16.60.140(3-501.17. B)\r\n\r\n ***OBSERVED MULTIPLE FOODS REQUIRING DATE MARKING THROUGHOUT THE ENTIRE FACILITY WITHOUT NECESSARY MARKING SYSTEM IN PLACE. DID NOT OBSERVE ANY DATE MARKING SYSTEM IN THE FACILITY. ENSURE THAT DATE MARKING SYSTEM IS MAINTAINED AT ALL TIMES IN ACCORDANCE WITH THE ABOVE GUIDANCE.  \r\n",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "C",
+    "Oid": "40d086dd-7f16-4a00-b91e-b266010141a2"
+   },
+   {
+    "violation_code": "0022",
+    "violation_description": "TIME AS A CONTROL PROCEDURES AND RECORDS",
+    "v_memo": "When using time as a control, food shall be marked or otherwise identified to indicate the time that the food must be discarded or the time when the food is removed from temperature control. AMC 16.60.140(3-501.19)\r\n\r\n***THERE WAS NO MARKING ON ITEMS INDICATED TO BE USING TIME AS A CONTROL IN THE FACILITY. ENSURE THAT WHEN UTILIZING TIME AS A CONTROL THAT THE ABOVE GUIDANCE IS FOLLOWED. ADOPT A METHOD IN ORDER TO VERIFY THAT TIME AS A CONTROL AS A MECHANISM OF FOODBORNE ILLNESS GROWTH PREVENTION IS EFFECTIVE.\r\n\r\nWritten procedures for time as a public health control shall be prepared in advance, maintained in the food establishment and made available to the regulatory authority upon request. AMC 16.60.140(3-501.19)\r\n\r\n***THERE WERE NO WRITTEN PROCEDURES FOR TIME AS A CONTROL AVAILABLE FOR THE INSPECTION TEAM UPON REQUEST. ENSURE THAT TIME AS A CONTROL PROCEDURES ARE WRITTEN IN ACCORDANCE WITH THE GUIDELINES ABOVE. CREATE OR ADOPT A WRITTEN SOP FOR TIME AS A CONTROL FOR THE FACILITY BY THE COMPLIANCE DATE. OTHERWISE, FACILITY CAN UTILIZE TEMPERATURE AS A MEANS OF FOODBORNE ILLNESS PREVENTION.",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "C",
+    "Oid": "f7337844-9361-4ef1-b82e-b266010131b9"
+   },
+   {
+    "violation_code": "0036",
+    "violation_description": "INSECTS, RODENTS, ANIMALS NOT PRESENT",
+    "v_memo": "Outer openings of a food establishment shall be protected against the entry of insects and rodents. AMC 16.60.170(6-202.15)\r\nThe presence of insects, rodents, and other pests shall be controlled to minimize their presence on the premises by routinely inspecting the premises and eliminating conditions that may harbor these pests. AMC 16.60.170(6-501.111)\r\nDead or trapped birds, insects, rodents, and other pests shall be removed from control devices and the premises at a frequency that prevents their accumulation, decomposition, or the attraction of pests. AMC 16.60.170(6-501.112)\r\n\r\n***OBSERVED ROACHES LIKELY NESTING UNDER THE 3 COMPARTMENT SINK/DRAINS/GREASE TRAP/DISHWARE AREA. HOLES IN WALLS THROUGHOUT THE FACILITY PROVIDE HIDING PLACES FOR PESTS, WHILE ACCUMULATED FOOD DEBRIS ON SURFACES, BEHIND, AND UNDER EQUIPMENT SERVES AS A FOOD SOURCE. INSPECTORS DID NOT IDENTIFY SPECIFIC INSTANCES OF FOOD CONTAMINATED BY PESTS; HOWEVER, THE LEVEL OF INFESTATION STRONGLY SUGGESTS THAT CONTAMINATION COULD OCCUR IF NOT CONTROLLED. THE PERSON IN CHARGE STATED THAT A PEST CONTROL COMPANY HAVE NOT RECENTLY SERVICED THE RESTAURANT. THE PERMIT HOLDER MUST PROVIDE THE INSPECTOR WITH A COPY OF A SERVICE AGREEMENT FROM A PROFESSIONAL PEST CONTROL COMPANY BY THE COMPLIANCE DATE NOTED. THIS AGREEMENT MUST INCLUDE AN INTEGRATED PEST MANAGEMENT PLAN THAT EFFECTIVELY CONTROLS THE PRESENCE OF PESTS THROUGHOUT THE FACILITY.\r\nTHE PERMIT HOLDER IS REQUIRED TO TAKE IMMEDIATE CORRECTIVE ACTIONS TO REMOVE FOOD SOURCES, REPAIR DAMAGED WALLS, CEILINGS AND SEAL ENTRY POINTS TO MINIMIZE PEST PRESENCE AND PREVENT FUTURE INFESTATIONS. DEAD INSECTS ARE TO BE REMOVED AS DIRECTED ABOVE.\r\n",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "N",
+    "Oid": "59d44595-3623-4d7e-9af9-b266010114b6"
+   },
+   {
+    "violation_code": "0039",
+    "violation_description": "WIPING CLOTHS PROPERLY USED AND STORED",
+    "v_memo": "Cloths in-use for wiping counters and other equipment surfaces shall be held between uses in an approved chemical sanitizer solution at the required concentration.  AMC 16.60.140(3-304.14. B)\r\n\r\n***OBSERVED MULTIPLE DAMP IN USE WIPING CLOTHS BEING STORED OUTSIDE OF SANITIZING SOLUTION. ENSURE WHEN STORING WET IN USE RAGS THAT THEY'RE STORED IN SANITIZER TO PREVENT CROSS CONTAMINATION.\r\n",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "N",
+    "Oid": "8dbf0ce9-e4d8-4a24-8583-b26601010124"
+   },
+   {
+    "violation_code": "0041",
+    "violation_description": "IN USE UTENSILS PROPERLY STORED",
+    "v_memo": "During pauses in food preparation or dispensing, food preparation and dispensing utensils shall be stored:\r\n- In the food with their handles out;\r\n- On a clean surface if it is cleaned/sanitized (frequency) per AMC 16.60.150(4-602.11);\r\n- In running water of sufficient velocity to flush particulates to the drain;\r\n- In a clean, protected location if only used for non-potentially hazardous foods; or\r\n- In a container of water if the water is maintained at a temperature of at least 135\u00b0F.       \r\nAMC 16.60.140(3-304.12)\r\nPathogens can be transferred to food from utensils that have been stored on surfaces which have not been cleaned and sanitized. They may also be passed on by consumers or employees directly, or indirectly from used tableware or food containers.\r\nOnce a food employee begins to use a utensil such as a ladle, spatula, knife or stem thermometer, that has been previously cleaned and sanitized, it is then considered an in-use utensil. In-use utensils, used on a continuous or intermittent basis during preparation or dispensing, must be cleaned and sanitized on a schedule that precludes the growth of pathogens that may have been introduced onto utensil surfaces. In-use utensils may be safely stored in hot water maintained at 135oF or above during intermittent use because microbial growth is controlled at such temperatures. In-use utensils may not be stored in chemical sanitizer or ice between uses. Ice scoops may be stored handles up in an ice bin except for an ice machine. \r\n\r\n***OBSERVED GIANT PITCHERS BEING USED AS SCOOPS IN LARGE BINS. PITCHER WAS STORED SO THAT THE HANDLE WAS STORED IN THE SOURCE SUBSTANCE. ENSURE THAT THE FACILITY ADHERES TO THE ABOVE GUIDELINES IMMEDIATELY. ",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "N",
+    "Oid": "f8f8b63c-a5c6-4e55-8979-b2660100f444"
+   },
+   {
+    "violation_code": "0047",
+    "violation_description": "NONFOOD-CONTACT SURFACES CLEAN",
+    "v_memo": "Nonfood-contact surfaces of equipment shall be kept free of an accumulation of dust, dirt, food residue, and other debris. AMC 16.60.150(4-601.11.C)\r\n\r\n***KITCHEN WALLS ARE COVERED IN GREASE LAIDDEN RESIDUE. OTHER NON-FOOD CONTACT SURFACES (DOOR HANDLES, SOAP DISPENSERS, PAPER TOWEL DISPENSERS, COOLING UNIT DOOR HANDLES, TRASH CANS, FOOD STORAGE BINS, CABINET HANDLES, STOVES, COUNTERS, ETC.) WERE COVERED IN A BUILD UP OF GREASE, GRIME, AND DIRT. THE ACCUMULATION OF SUBSTANCES INDICATES THE FACILITY HAS NOT KEPT UP WITH THE NECESSARY CLEANING FREQUENCY. ENSURE THAT NON-FOOD CONTACT SURFACES ARE CLEANED AND MAINTAINED TO SIGHT AND TOUCH.",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "N",
+    "Oid": "df18a30b-7f26-4414-abcd-b2660100e0b6"
+   },
+   {
+    "violation_code": "0053",
+    "violation_description": "PHYSICAL FACILITIES INSTALLED, MAINTAINED, CLEAN",
+    "v_memo": "Physical facilities shall be maintained in good repair. AMC 16.60.170(6-501.11)\r\n\r\n***OBSERVED LARGE HOLES IN WALLS OF FACILITY NEAR. ENSURE THAT WALLS THROUGHOUT THE FACILITY ARE REPAIRED AND MAINTAINED IN GOOD REPAIR TO PREVENT THE HARBORAGE OF PESTS AND RODENTS. WALLS NEED TO BE SEALED IN A MANNER THAT WILL PREVENT ABSORPTION, BE EASILY CLEANABLE, SMOOTH, AND DURABLE. ADDITIONALLY, MULTIPLE SETS OF TILE APPEAR TO BE BROKEN AND IN POOR REPAIR. PROVIDE A REASONABLE TIME TO THE INSPECTOR FOR REPAIRS TO BE COMPLETED.\r\n",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "N",
+    "Oid": "5558feec-2996-4dba-82f9-b2660100bfec"
+   },
+   {
+    "violation_code": "0054",
+    "violation_description": "ADEQUATE VENTILATION, LIGHTING, DESIGNATED AREAS",
+    "v_memo": "Heating, ventilating, and air conditioning systems shall be designed and installed so that make-up air intake and exhaust vents do not cause contamination of food, food-contact surfaces, equipment, or utensils. AMC 16.60.170(6-202.12)\r\n\r\n***GRIME BUILDUP ON THE CEILING TILES AROUND THE VENTILATION SYSTEM CEILING DIFFUSER DIRECTLY ABOVE FOOD PREPARATION AREA. ENSURE THAT THE VENTILATION SYSTEM REMAINS IN GOOD REPAIR AND FREE OF GRIME TO PREVENT CONTAMINATION OF FOOD AND FOOD CONTACT SURFACES",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "8daffd6d-9883-420f-8218-b26600ff4206",
+    "violation_degree": "N",
+    "Oid": "af1cdc7b-6533-4cc1-b417-b2660100baeb"
+   }
+  ]
+ }
+]

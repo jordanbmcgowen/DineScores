@@ -1,0 +1,65 @@
+[
+ {
+  "activity_date": "2025-08-28T00:00:00",
+  "service": "Regular",
+  "Oid": "a2006684-207d-44a3-9e6c-b34700cd122f",
+  "FacilityOid": "c9620338-4483-404f-abc8-dd9338616a65",
+  "score": 86.0,
+  "datescore": "2014-04-01",
+  "attachmentId": null,
+  "servicecode": "001",
+  "Category": "01",
+  "violations": [
+   {
+    "violation_code": "0001",
+    "violation_description": "DEMONSTRATION OF KNOWLEDGE",
+    "v_memo": "The operator of a permitted food establishment categorized as F002 or F003 in AMC 16.60.110 shall have at least one certified food protection manager who is an active on-site person responsible for the day to day operation of the establishment. The certificate must be from an accredited program and is valid for 5 years. AMC 16.60.270\r\nTo obtain information on local class schedules for the Certified Food Manager please contact:\r\nAlaska CHARR  (907) 274-8133\r\nAlaska Hospitality Retailers (907) 646-4628\r\nJTAK Food Safety (907) 398-2584\r\nThomson Prometric  1-800-786-3926 X 3416\r\nTraining Achievement Program  1-888-826-5222\r\n\r\n***THE PERSON IN CHARGE WAS NOT ABLE TO PROVIDE A REQUESTED CERTIFIED FOOD PROTECTION MANAGERS CERTIFICATION DURING THIS INSPECTION. ONE PERSON MUST BE ON-SITE AT ALL TIMES WITH A CERTIFIED FOOD PROTECTION MANAGER CERTIFICATION. ENSURE TO FOLLOW THE DIRECTIVES ABOVE AND ALL CARDS WITH CERTIFICATIONS ARE CURRENT AND AVAILABLE DURING INSPECTIONS. FOOD WORKERS THAT HAVE A FOOD PROTECTION MANAGERS CARD ARE NOT REQUIRED TO HAVE A FOOD WORKERS CARD. NOTIFY THIS INSPECTOR BY THE DUE DATE NOTED IN THIS REPORT, WITH A DATE WHEN A FOOD WORKER HAS BEEN ENROLLED IN THE CFPM COURSE.\r\n\r\n",
+    "violation_text": null,
+    "points": 4,
+    "DailyOid": "a2006684-207d-44a3-9e6c-b34700cd122f",
+    "violation_degree": "C",
+    "Oid": "35c23815-5951-40a2-aca8-b34700d6ec5c"
+   },
+   {
+    "violation_code": "0002",
+    "violation_description": "EMPLOYEE HEALTH POLICY",
+    "v_memo": "The person in charge must ensure that all food employees understand their obligation to report health-related information tied to diseases transmissible through food. This reporting must be verifiable.  \r\nA simple way to meet this requirement is for all food employees to complete a Food Employee Reporting Agreement, available for download at www.muni.org/foodinfo. Regularly reviewing reportable illnesses and symptoms with employees\u2014and ensuring proper reporting\u2014helps lower the risk of viral or bacterial contamination from infected staff spreading to food.  \r\nFood employees must report the following:  \r\nSymptoms: Vomiting, diarrhea, sore throat with fever, open cuts or infected wounds, jaundice.  \r\nDiagnosed Illnesses: If they (or a household member) have been diagnosed with Norovirus, Typhoid Fever, Shigellosis, E. coli O157:H7 (or other STEC infections), or Hepatitis A.\r\n\r\n***PERSON IN CHARGE WAS NOT ABLE TO PROVIDE VERIFIABLE INFORMATION INDICATING FOOD WORKERS HAVE BEEN PROPERLY NOTIFIED OF REPORTING REQUIREMENTS AS NOTED ABOVE. AN EMPLOYEE HEALTH AGREEMENT WAS LEFT WITH THE PERSON IN CHARGE AND CORRECTED ON-SITE. ENSURE EMPLOYEE HEALTH AGREEMENT IS MAINTAINED ON SITE AND AVAILABLE TO INSPECTORS WHEN REQUESTED. ",
+    "violation_text": null,
+    "points": 5,
+    "DailyOid": "a2006684-207d-44a3-9e6c-b34700cd122f",
+    "violation_degree": "C",
+    "Oid": "df74b843-e845-4728-ad45-b34700d6ed0f"
+   },
+   {
+    "violation_code": "0020",
+    "violation_description": "PROPER COLD HOLDING TEMPERATURES",
+    "v_memo": "Potentially hazardous food (time/temperature control for safety food) shall be maintained at 41\u00b0F or below during cold holding. AMC 16.60.140(3-501.16.A.2.a)\r\nBacterial growth and/or toxin production can occur if time/temperature control for safety (TCS) food remains in the temperature \"Danger Zone\" 41*F to 135*F too long. Maintaining TCS foods under the cold temperature control requirements prescribed in this code will limit the growth of pathogens that may be present in or on the food and may help prevent foodborne illness.\r\n\r\n***OBSERVED CONTAINER OF EGG SALAD MIX LOCATED IN THE BOTTOM OF THE STANDING COOLER MEASURING AT 45F. PERSON IN CHARGE STATED THAT THE CONTAINER HAD BEEN PLACED IN THE STANDING COOLER OVERNIGHT. THIS EXCEEDS THE REQUIREMENTS FOR PROPER COLD HOLDING. PERSON IN CHARGE VOLUNTARILY DISCARDED THE EGG SALAD MIX TO CORRECT THE VIOLATION ON SITE.***\r\n\r\n***OBSERVED RAW BURGER LOCATED IN THE BOTTOM OF THE STANDING COOLER MEASURING AT 45F. PERSON IN CHARGE STATED THE BURGER HAD BEEN PLACED IN THE STANDING COOLER OVERNIGHT AND AGREED TO COOK THE BURGER BY THE END OF THE DAY.***\r\n\r\n***ENSURE THAT THE BOTTOM SHELF OF THE STANDING COOLER LOCATED IN THE KITCHEN IS PROPERLY HOLDING FOOD ITEMS AT 41F OR BELOW BEFORE STORING COOKED OR READY-TO-EAT TCS FOODS.***",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "a2006684-207d-44a3-9e6c-b34700cd122f",
+    "violation_degree": "C",
+    "Oid": "b820e174-b1c1-4cb9-8f2c-b34700d6ec7a"
+   },
+   {
+    "violation_code": "0021",
+    "violation_description": "PROPER DATE MARKING AND DISPOSITION",
+    "v_memo": "Refridgerated, ready-to-eat, potentially hazardous food prepared and held in a food establishment for more than 24 hours shall be clearly marked to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded. AMC 16.60.140(3-501.17.A)                                                                                                                                                                                                                                           \r\nPotentially hazardous food prepared and packaged by a food processing plant shall be clearly marked at the time the origional container is opened in a food establishment and if the food is held for more than 24 hours, to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded. AMC 16.60.140(3-501.17.B)                                                                                        \r\n\r\n***OBSERVED NO DATE MARKING ON CORN BEEF. ENSURE THAT FOOD WORKERS ARE TRAINED TO PROPERLY DATE MARK ALL FOODS AS DESCRIBED ABOVE. COMPLETE THIS TODAY.",
+    "violation_text": null,
+    "points": 2,
+    "DailyOid": "a2006684-207d-44a3-9e6c-b34700cd122f",
+    "violation_degree": "C",
+    "Oid": "af971731-ecc6-4861-894c-b34700d6ed3d"
+   },
+   {
+    "violation_code": "0054",
+    "violation_description": "ADEQUATE VENTILATION, LIGHTING, DESIGNATED AREAS",
+    "v_memo": "Areas designated for employees to eat, drink, and use tobacco shall be located so that food, equipment, linens, and single-service and single-use articles are protected from contamination. AMC 16.60.170(6-403.11.A)\r\n\r\n***OBSERVED MULTIPLE DRINKS AND FOOD ITEMS ON FOOD PREP COUNTERS AND SHELVES ABOVE 3 COMPARTMENT SINK. PERSON IN CHARGE AGREED TO MOVE AND COVER ITEMS. ENSURE THAT ALL PERSONAL FOOD AND DRINK ITEMS ARE COVERED AND STORED IN A WAY TO PREVENT CONTAMINATION.***",
+    "violation_text": null,
+    "points": 1,
+    "DailyOid": "a2006684-207d-44a3-9e6c-b34700cd122f",
+    "violation_degree": "N",
+    "Oid": "ad69afdc-85f8-4488-8c3f-b34700d6ec44"
+   }
+  ]
+ }
+]

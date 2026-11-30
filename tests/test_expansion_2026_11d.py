@@ -1,8 +1,10 @@
 """Fetchers added 2026-11-30: Oklahoma (the state's inspection search, which
 carries Oklahoma City and Tulsa), Mississippi (MSDH) and eight Michigan
-counties (Sword Solutions). Captured fixtures only, no network."""
+counties (Sword Solutions), then Snohomish County WA and Anchorage AK (Accela
+EnvisionConnect). Captured fixtures only, no network."""
 import json
 import os
+import re
 import sys
 import unittest
 from datetime import date
@@ -376,6 +378,207 @@ class MichiganCountiesTest(unittest.TestCase):
         for _county, label in dp.MI_COUNTIES.values():
             self.assertIn(label, jev_reader.SOURCE_TIER_SCORE_SOURCES)
             self.assertIn(label, jev_reader.SOURCE_TIER_SOURCES)
+
+
+class _FakeSearch:
+    """searchFacilities as the portal answers it: SQL LIKE '<name>%' and
+    '<zip>%' (character classes work), sorted by name, at most `cap` rows."""
+
+    def __init__(self, rows, cap=50):
+        self.rows, self.cap, self.calls = sorted(rows, key=lambda r: r['FacilityName']), cap, 0
+
+    @staticmethod
+    def _like(pattern):
+        out, i = '', 0
+        while i < len(pattern):
+            if pattern[i] == '[':
+                j = pattern.index(']', i)
+                out += pattern[i:j + 1]
+                i = j + 1
+            else:
+                out += re.escape(pattern[i])
+                i += 1
+        return re.compile(out, re.I)
+
+    def __call__(self, site, what, body=None, **query):
+        self.calls += 1
+        name, zp = self._like(body.get('FacilityName', '')), self._like(body.get('Zip', ''))
+        hits = [r for r in self.rows if name.match(r['FacilityName']) and zp.match(r['CityStateZip'].split()[-1])]
+        return hits[:self.cap]
+
+
+class EnvisionConnectTest(unittest.TestCase):
+    """Snohomish County WA and Anchorage AK (Accela EnvisionConnect)."""
+
+    def _json(self, name):
+        return json.loads(_read('envisionconnect', name))
+
+    def _enumerate(self, rows):
+        fake, real = _FakeSearch(rows), dp._ec_call
+        dp._ec_call = fake
+        try:
+            return dp._ec_enumerate('snohomish'), fake
+        finally:
+            dp._ec_call = real
+
+    def test_a_capped_search_is_split_until_every_facility_is_listed(self):
+        rows, n = [], 0
+
+        def add(name, zp='98201'):
+            nonlocal n
+            n += 1
+            rows.append({'FacilityId': f'FA{n:07d}', 'FacilityName': name, 'CityStateZip': f'EVERETT WA {zp}'})
+        for i in range(70):
+            add(f'SUBWAY #{i:05d}')
+        add('SUBWAY')                              # named exactly a prefix 70 others share
+        for i in range(60):
+            add(f'THE {chr(65 + i % 26)}{i} CAFE')
+        for i in range(40):
+            add(f'{chr(65 + i % 26)} DINER {i}')
+        for name in ("7-ELEVEN #1", "A & W", "O'BRIEN'S", 'CAFE [OLD]', 'TACO_TIME', '100% JUICE', 'É CAFE'):
+            add(name)
+        (found, searches), fake = self._enumerate(rows)
+        self.assertEqual(len(found), len(rows))
+        self.assertEqual(searches, fake.calls)
+        self.assertGreater(searches, 100)
+
+    def test_more_than_a_page_of_one_name_is_split_on_the_zip(self):
+        rows = [{'FacilityId': f'FA{i:07d}', 'FacilityName': 'CANTEEN', 'CityStateZip': f'EVERETT WA 982{i % 9:02d}'}
+                for i in range(130)]
+        rows.append({'FacilityId': 'FA9', 'FacilityName': 'CANTEEN', 'CityStateZip': 'EVERETT WA (none)'})
+        (found, _), _fake = self._enumerate(rows)
+        self.assertEqual(len(found), 131)
+        # 60 places of one name in one ZIP cannot be told apart: the list is incomplete, so the run fails
+        stuck = [{'FacilityId': f'FA{i:07d}', 'FacilityName': 'CANTEEN', 'CityStateZip': 'EVERETT WA 98201'}
+                 for i in range(60)]
+        with self.assertRaises(RuntimeError):
+            self._enumerate(stuck)
+
+    def test_place_names_and_addresses(self):
+        sno, anc = dp.EC_SITES['snohomish'], dp.EC_SITES['anchorage']
+        place = lambda a, c, cfg: dp._ec_place({'Address': a, 'CityStateZip': c}, cfg)
+        self.assertEqual(place('617 128TH ST 101 STE ', 'EVERETT WA 98204-6371 ', sno),
+                         ('617 128th St Ste 101', 'Everett', '98204'))
+        self.assertEqual(place('607 SE EVERETT MALL WAY A STE ', 'LYNWOOD WA 98208 ', sno),
+                         ('607 SE Everett Mall Way Ste A', 'Lynnwood', '98208'))
+        self.assertEqual(place('1 MAIN ST', 'MILL CREEK WA 98052-7 ', sno), ('1 Main St', 'Mill Creek', '98052'))
+        rows = {r['FacilityName']: r for r in self._json('anc_search.json')}
+        self.assertEqual(dp._ec_place(rows['JALAPENOS MEXICAN RESTAURANT ANCHORAGE'], anc)[1:], ('Anchorage', '99515'))
+        self.assertEqual(dp._ec_place(rows["MAD MYRNA'S"], anc)[1:], ('Anchorage', '99501'))   # '(none) AK 99501'
+        self.assertEqual(place('403 W NORTHERN LIGHTS BLVD ', 'ANCHORAGE AK 9903 ', anc)[1:], ('Anchorage', ''))
+        self.assertEqual(place('1 A ST', 'FT RICHARDSON AK 99505 ', anc)[1], 'JBER')
+        self.assertEqual(dp._ec_place(rows['CARRS #1807 - DELI'], anc)[1], 'Eagle River')
+
+    def test_what_ships(self):
+        anc, sno = dp.EC_SITES['anchorage'], dp.EC_SITES['snohomish']
+        kept = [r['FacilityName'] for r in self._json('anc_search.json') if dp._ec_facility_ships(r, anc)]
+        # a coffee hut at a fixed address stays; the food truck, the school and the dispensary do not
+        self.assertEqual(kept, ["JUDY'S CAFE", 'JALAPENOS MEXICAN RESTAURANT ANCHORAGE', "MAD MYRNA'S",
+                                'BEAR MOUNTAIN ESPRESSO - FIXED MOBILE', 'CARRS #1807 - DELI'])
+        programs = self._json('sno_programs_FA0000134.json')
+        self.assertEqual([(p['PE_DESCRIPTION'], dp._ec_program_ships(p, sno)) for p in programs],
+                         [('SEATING 51-150 - HIGH RISK', True), ('CATERING ENDORSEMENT', False)])
+        for pe in ('SCHOOL KITCHEN', 'MOBILE FOOD VEHICLE - HIGH RISK', 'VENDING MACHINE', 'HIGH RISK CATERING',
+                   'CAMP/PARK FOOD SERVICE SEASONAL', 'SCHOOL/YOUTH CONCESSION - LOW RISK'):
+            self.assertFalse(dp._ec_program_ships({'ProgramCategory': 'FOOD', 'PE_DESCRIPTION': pe}, sno), pe)
+        for pe in ('SEATING 0-151+ LOW RISK', 'SEATING > 151 - MEDIUM RISK', 'BAKERY'):
+            self.assertTrue(dp._ec_program_ships({'ProgramCategory': 'FOOD', 'PE_DESCRIPTION': pe}, sno), pe)
+        for cat in ('POOL', 'COSMETOLOGY', 'QUASI-INSTITUTIONAL'):
+            self.assertFalse(dp._ec_program_ships({'ProgramCategory': cat}, anc), cat)
+        self.assertTrue(dp._ec_program_ships({'ProgramCategory': 'FOOD'}, anc))
+
+    def test_snohomish_points_and_red_items(self):
+        sno = dp.EC_SITES['snohomish']
+        fac = self._json('sno_search_FA0000134.json')[0]
+        clean = self._json('sno_inspections_PR0006766.json')[0]
+        rec, why = dp._ec_record(sno, fac, clean)
+        self.assertIsNone(why)
+        self.assertEqual((rec['name'], rec['address'], rec['city'], rec['state'], rec['zip']),
+                         ('Delta Hotel By Marriott Seattle Everett', '3105 Pine St', 'Everett', 'WA', '98201'))
+        self.assertEqual((rec['risk_score'], rec['original_score'], rec['violations'], rec['inspection_date']),
+                         (100, 0, [], '2026-04-22'))
+        self.assertEqual((rec['source'], rec['inspection_type'], rec['metro']),
+                         ('Snohomish County Health Department', 'Routine Inspection', ''))
+        self.assertTrue(rec['source_id'].startswith('sno_'))
+        rec, _ = dp._ec_record(sno, fac, self._json('sno_inspection_pest.json')[0])
+        self.assertEqual((rec['original_score'], rec['risk_score']), (23, 77))     # 100 - the county's points
+        # item 11 is red (food safety); 32, 42 and 43 are blue
+        self.assertEqual([v[1] for v in rec['violations']], ['priority', 'core', 'core', 'core'])
+        self.assertEqual((rec['priority_violations'], rec['core_violations']), (1, 3))
+        texts = [v[2] for v in rec['violations']]
+        self.assertTrue(texts[0].startswith('Proper disposition of returned, unsafe, or contaminated; proper date '
+                                            'marking high risk for Listeria: No date marking is taking place.'))
+        # the quoted rule ('(WAC 246-215-06550) ... free of infestations of insects, rodents ...') is not shipped
+        self.assertFalse(any('WAC' in t or 'infestations' in t for t in texts))
+        self.assertTrue(texts[1].startswith('Pests and animals: In the storage area/room there is rat feces'))
+        self.assertTrue(dp.has_active_pest_or_sewage(texts[1]))
+        self.assertFalse(any(dp.has_active_pest_or_sewage(t) for t in texts[:1] + texts[2:]))
+
+    def test_item_titles_alone_are_not_findings(self):
+        for scale, v in (('wa-points', {'violation_code': '32', 'v_memo': '',
+                                        'violation_description': '32 - Insects, rodents, animals not present; '
+                                                                 'entrance controlled'}),
+                         ('wa-points', {'violation_code': '45', 'v_memo': 'Mop water is dumped outside.',
+                                        'violation_description': '45 - Sewage, wastewater properly disposed'}),
+                         ('score', {'violation_code': '0036', 'v_memo': 'Code text with no observation.',
+                                    'violation_description': 'INSECTS, RODENTS, ANIMALS NOT PRESENT',
+                                    'violation_degree': 'N', 'points': 1}),
+                         ('score', {'violation_code': '0050', 'v_memo': None, 'violation_degree': 'C', 'points': 4,
+                                    'violation_description': 'SEWAGE AND WASTE WATER PROPERLY DISPOSED'})):
+            line = dp._ec_line(v, scale)
+            self.assertFalse(dp.has_active_pest_or_sewage(line[2]), line)
+        self.assertEqual(dp._ec_line({'violation_code': '45', 'v_memo': 'Mop water is dumped outside.',
+                                      'violation_description': '45 - Sewage, wastewater properly disposed'},
+                                     'wa-points')[1:], ['core', 'Wastewater properly disposed: Mop water is dumped outside.'])
+        self.assertEqual(dp._ec_line({'violation_code': '21', 'v_memo': '',
+                                      'violation_description': '21 - Proper cold holding temperatures (5 points if '
+                                                               '42F to 45F) '}, 'wa-points')[1:],
+                         ['priority', 'Proper cold holding temperatures'])
+
+    def test_anchorage_score_and_critical_lines(self):
+        anc = dp.EC_SITES['anchorage']
+        fac = self._json('anc_search.json')[0]
+        insp = self._json('anc_inspections_PR0000011.json')[0]
+        rec, why = dp._ec_record(anc, fac, insp)
+        self.assertIsNone(why)
+        self.assertEqual((rec['name'], rec['address'], rec['city'], rec['state'], rec['zip']),
+                         ("Judy's Cafe", '11620 Old Seward Hwy', 'Anchorage', 'AK', '99515'))
+        self.assertEqual((rec['risk_score'], rec['original_score'], rec['inspection_type']), (86, 86, 'Regular'))
+        self.assertEqual(100 - sum(v['points'] for v in insp['violations']), 86)
+        self.assertEqual([v[1] for v in rec['violations']], ['priority'] * 4 + ['core'])
+        # the code's text is left out; the inspector's words after '***' ship, in sentence case
+        first = rec['violations'][0][2]
+        self.assertTrue(first.startswith('Demonstration of knowledge: The person in charge was not able to provide'), first)
+        self.assertNotIn('Alaska CHARR', first)
+        self.assertNotIn('*', ''.join(v[2] for v in rec['violations']))
+
+    def test_anchorage_ships_regular_and_reinspection_visits_only(self):
+        anc = dp.EC_SITES['anchorage']
+        fac = self._json('anc_search.json')[0]
+        out = [(i['service'], dp._ec_record(anc, fac, i)) for i in self._json('anc_inspections_PR0000445.json')]
+        self.assertEqual([(s, why) for s, (rec, why) in out if rec is None],
+                         [('Opening', 'service Opening'), ('Complaint', 'service Complaint')])
+        (rec, _), = [r for _s, r in out if r[0] is not None]
+        self.assertEqual((rec['inspection_type'], rec['risk_score'], rec['total_violations']), ('Regular', 73, 14))
+        pest = [v[2] for v in rec['violations'] if v[2].startswith('Pests and animals: ')]
+        self.assertEqual(len(pest), 1)
+        self.assertTrue(dp.has_active_pest_or_sewage(pest[0]))       # the inspector names live roaches
+        self.assertEqual(dp._ec_record(anc, fac, dict(out[0][1][0] or {}, activity_date=None))[1], 'no date')
+
+    def test_alaska_pins_sit_in_alaska_only(self):
+        self.assertTrue(dp.coords_plausible(61.2181, -149.9003, 'AK'))
+        self.assertTrue(dp.coords_plausible(61.2181, -149.9003, 'Alaska'))
+        self.assertFalse(dp.coords_plausible(32.78, -96.80, 'AK'))
+        self.assertFalse(dp.coords_plausible(21.31, -157.86, 'AK'))
+        self.assertFalse(dp.coords_plausible(61.2181, -149.9003, 'WA'))
+        self.assertTrue(dp.coords_plausible(47.98, -122.20, 'WA'))
+
+    def test_sources_are_registered(self):
+        for site in dp.EC_SITES.values():
+            self.assertIn(site['source'], jev_reader.SOURCE_TIER_SOURCES)
+            self.assertNotIn(site['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
+            self.assertEqual(jev_reader.score_policy(site['source'], 5), 'official')
+        self.assertEqual(dp.fetch_snohomish.__doc__[:16], 'Snohomish County')
 
 
 if __name__ == '__main__':

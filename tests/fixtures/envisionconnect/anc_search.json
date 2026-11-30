@@ -1,0 +1,66 @@
+[
+ {
+  "FacilityId": "FA0000011",
+  "FacilityName": "JUDY'S CAFE",
+  "Address": "11620 OLD SEWARD HWY ",
+  "CityStateZip": "ANCHORAGE AK 99515 ",
+  "LastScore": 86.0,
+  "attachmentId": null
+ },
+ {
+  "FacilityId": "FA0015298",
+  "FacilityName": "JALAPENOS MEXICAN RESTAURANT ANCHORAGE",
+  "Address": "11401 OLD SEWARD HWY ",
+  "CityStateZip": "ANCHORAGE S 99515 ",
+  "LastScore": 89.0,
+  "attachmentId": null
+ },
+ {
+  "FacilityId": "FA0015603",
+  "FacilityName": "MAD MYRNA'S",
+  "Address": "530 E 5TH AVE ",
+  "CityStateZip": "(none) AK 99501 ",
+  "LastScore": 100.0,
+  "attachmentId": null
+ },
+ {
+  "FacilityId": "FA0003471",
+  "FacilityName": "BEAR MOUNTAIN ESPRESSO - FIXED MOBILE",
+  "Address": "19223 OLD GLENN HWY ",
+  "CityStateZip": "CHUGIAK AK 99567 ",
+  "LastScore": 100.0,
+  "attachmentId": null
+ },
+ {
+  "FacilityId": "FA0012785",
+  "FacilityName": "PIKINIKI FOOD TRUCK - MOBILE",
+  "Address": "825 L ST ",
+  "CityStateZip": "ANCHORAGE AK 99508 ",
+  "LastScore": 99.0,
+  "attachmentId": null
+ },
+ {
+  "FacilityId": "FA0000724",
+  "FacilityName": "KLATT ELEMENTARY SCHOOL",
+  "Address": "11900 PUMA ST ",
+  "CityStateZip": "ANCHORAGE AK 99515 ",
+  "LastScore": 95.0,
+  "attachmentId": null
+ },
+ {
+  "FacilityId": "FA0000066",
+  "FacilityName": "CARRS #1807 - DELI",
+  "Address": "11431 BUSINESS BLVD ",
+  "CityStateZip": "EAGLE RIVER AK 99577 ",
+  "LastScore": 89.0,
+  "attachmentId": null
+ },
+ {
+  "FacilityId": "FA0014636",
+  "FacilityName": "CATALYST CANNABIS COMPANY",
+  "Address": "9900 OLD SEWARD HWY ",
+  "CityStateZip": "ANCHORAGE AK 99515 ",
+  "LastScore": 100.0,
+  "attachmentId": null
+ }
+]
