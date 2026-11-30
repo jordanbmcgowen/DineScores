@@ -1,0 +1,48 @@
+[
+ {
+  "activity_date": "2026-03-06T00:00:00",
+  "service": "ROUTINE INSPECTION",
+  "Oid": "d0b135a0-d094-477e-95ea-b40500a6f759",
+  "FacilityOid": "9a224ea4-c32a-e611-bacc-001e4f370369",
+  "score": 23.0,
+  "attachmentId": "76c6f785-c7b1-42ab-92c7-b4250088a650",
+  "violations": [
+   {
+    "violation_description": "11 - Proper disposition of returned, unsafe, or contaminated; proper date marking high risk for Listeria",
+    "v_memo": "- No date marking is taking place.\r\n(WAC 246-215-03527.1) Refrigerated, ready-to-eat, time/temperature control for safety food prepared and held in a food establishment and open, refrigerated, ready-to-eat, time/temperature control for safety food prepared and packaged by a food processing plant held at a temperature of 41\u00b0F (5\u00b0C) or less for a maximum of seven days must be discarded unless it is cooked or reheated to 165\u00b0F (74\u00b0C) prior to service, if it:  \n\n(a) Exceeds a maximum of seven days held at a temperature of 41\u00b0F (5\u00b0C) or less, except time that the product is frozen;  \n(b) Is in a container or package that does not bear a date or day and no ability to validate the opening date; or  \n(c) Is inappropriately marked with a date or day that exceeds a temperature and time combination as specified in 03526(1).  \n\nThe day of preparation or opening date must be counted as day one.\r\n- Discussed date marking everything once it's been in the facility for more than 24 hours and opened from a package or created.  This is especially true for dairy based salad dressings and cut leafy greens.",
+    "violation_text": "Proper disposition of returned, previously served, unsafe, or contaminated food",
+    "DailyOid": "d0b135a0-d094-477e-95ea-b40500a6f759",
+    "violation_degree": null,
+    "violation_code": "11",
+    "Oid": "e1546b35-434b-46d4-96cd-b40500e1f4ce"
+   },
+   {
+    "violation_description": "32 - Insects, rodents, animals not present; entrance controlled",
+    "v_memo": "- In the storage area/room there is rat feces on the ground.\r\n(WAC 246-215-06550) The premises must be maintained free of infestations of insects, rodents, and other pests such that there is not a breeding population of pests in the facility. The presence of insects, rodents, and other pests must be controlled to minimize their presence on the premises by: (1) Routinely inspecting incoming shipments of food and supplies; (2) Routinely inspecting the premises for evidence of pests; (3) Using methods, if pests are found, such as trapping devices or other means of pest control; and (4) Eliminating harborage conditions.\r\n- The owner was present at the end of the inspection and presented reports from their pest control company who are continuing to come on a regular basis.  Discussed safe methods to clean up and remove the rodent droppings.",
+    "violation_text": "Insects, rodents, animals not present; entrance controlled",
+    "DailyOid": "d0b135a0-d094-477e-95ea-b40500a6f759",
+    "violation_degree": null,
+    "violation_code": "32",
+    "Oid": "6ac47a65-1363-449f-b569-b40500e1f50f"
+   },
+   {
+    "violation_description": "42 - Food-contact surfaces maintained, cleaned, sanitized",
+    "v_memo": "- Many food prep areas have build up are in need of deep cleaning.\r\n- No sanitizer was set up at beginning of inspection.\r\n(WAC 246-215-04600.1) Equipment food-contact surfaces and utensils must be clean to sight and touch.\r\n\r\n(WAC 246-215-04705) Utensils and food-contact surfaces of equipment must be sanitized before use after cleaning.\r\n\r\n- Ensure an active sanitizer is set up when you are open for business.  Ensure build up is cleaned on a regular basis.",
+    "violation_text": "Food-contact surfaces maintained, cleaned, sanitized",
+    "DailyOid": "d0b135a0-d094-477e-95ea-b40500a6f759",
+    "violation_degree": null,
+    "violation_code": "42",
+    "Oid": "973157be-db4b-4c5d-8ca7-b40500e1f518"
+   },
+   {
+    "violation_description": "43 - Nonfood-contact surfaces maintained and clean",
+    "v_memo": "- Many areas of the floor, wire shelving, etc have build up and are in need of cleaning.\r\n(WAC 246-215-04600.3) Non-food-contact surfaces of equipment must be kept free of an accumulation of dust, dirt, food residue, and other debris.\r\n- Ensure you are cleaning on a regular basis to avoid build up.",
+    "violation_text": "Non food-contact surfaces maintained and clean",
+    "DailyOid": "d0b135a0-d094-477e-95ea-b40500a6f759",
+    "violation_degree": null,
+    "violation_code": "43",
+    "Oid": "ffb48f2d-bb7f-45d4-95c9-b40500e1f46c"
+   }
+  ]
+ }
+]

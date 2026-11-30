@@ -1448,6 +1448,7 @@ COORD_MARGIN = 0.6  # ° of slack around state boxes (metro suburbs, borders)
 # plausible only inside it. Mirrored in src/grading.js.
 OUTSIDE_CONUS_BOUNDS = {
     'HI': (18.80, 22.35, -160.40, -154.70),
+    'AK': (51.20, 71.50, -180.00, -129.90),
 }
 
 
@@ -1460,6 +1461,8 @@ def coords_plausible(lat, lng, state=None):
         st = 'TX'
     if st == 'HAWAII':
         st = 'HI'
+    if st == 'ALASKA':
+        st = 'AK'
     outside = OUTSIDE_CONUS_BOUNDS.get(st)
     if outside:
         os_, on, ow, oe = outside
@@ -9656,10 +9659,12 @@ def _tp_facility_id(b64_id):
         return None
 
 
-def _tp_order_problem(rows, day=None):
+def _tp_order_problem(rows, day=None, id_order=True):
     """'' when `rows` obey the portal's ordering (dated `day` when given, else
     dates non-increasing; numeric ids strictly ascending within a date and
-    distinct), otherwise a one-line description of the shift."""
+    distinct), otherwise a one-line description of the shift. id_order=False
+    for a tenant that does not sort a date's rows by id (Madison County IN):
+    the ids must still be distinct."""
     seen, prev = set(), None
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
@@ -9676,7 +9681,7 @@ def _tp_order_problem(rows, day=None):
         if prev is not None:
             if d > prev[0]:
                 return f'row {i} ({d}) is newer than the row before it ({prev[0]})'
-            if d == prev[0] and fid <= prev[1]:
+            if id_order and d == prev[0] and fid <= prev[1]:
                 return f'row {i} (id {fid}) is out of id order after {prev[1]}'
         prev = (d, fid)
     return ''
@@ -9702,7 +9707,12 @@ def _tp_day_rows(session, cfg, day, skipped_pages=None):
     still raise."""
     group = cfg['group']
     problem = ''
-    for attempt in range(TP_DAY_REREADS + 1):
+    # A tenant whose list is not in id order cannot show a row lost between
+    # pages by its order, so a day with rows is accepted only when two reads
+    # in a row list the same facilities.
+    unordered = bool(cfg.get('unordered'))
+    confirmed = None
+    for attempt in range(TP_DAY_REREADS + 1 + (1 if unordered else 0)):
         rows, page, skipped = [], 0, []
         while True:
             data = _tp_get_json(session, _tp_search_url(cfg['api'], cfg['day_filters'](day), page),
@@ -9731,7 +9741,15 @@ def _tp_day_rows(session, cfg, day, skipped_pages=None):
             if page > TP_MAX_DAY_PAGES:
                 raise RuntimeError(f'{group}: the {day} list exceeds {TP_MAX_DAY_PAGES} pages')
             time.sleep(TP_DELAY)
-        problem = _tp_order_problem(rows, day)
+        problem = _tp_order_problem(rows, day, id_order=not unordered)
+        if not problem and unordered and rows:
+            ids = {row.get('id') for row in rows}
+            if confirmed is None:
+                confirmed = ids
+                continue
+            if ids != confirmed:
+                confirmed = ids
+                problem = 'two reads listed different facilities'
         if not problem:
             if skipped_pages is not None:
                 skipped_pages.extend(skipped)
@@ -12852,8 +12870,13 @@ def _hh_facility(cfg, row, skipped):
         skipped['malformed row'] += 1
         return None
     fid = str(row.get('id') or '').strip()
-    name = _hh_case(row.get('facilityName'), cfg)
     ftype = ' '.join(str(row.get('facilityType') or '').split())
+    raw_name = row.get('facilityName')
+    if cfg.get('name_fn'):
+        # a portal that types the permit's type or a second name after the
+        # name ('ROBEKS JUICE - Restaurant') has its own rule for cutting it
+        raw_name = cfg['name_fn'](' '.join(str(raw_name or '').split()), ftype)
+    name = _hh_case(raw_name, cfg)
     sep = cfg.get('name_type_sep')
     if sep and not ftype and sep in name:
         # The portal publishes no facilityType; the agency types the permit
@@ -12873,6 +12896,9 @@ def _hh_facility(cfg, row, skipped):
     if ftype in HH_SKIP_TYPES:
         skipped[ftype] += 1
         return None
+    if cfg.get('ship_types') is not None and ftype not in cfg['ship_types']:
+        skipped[f"type '{ftype or 'none'}'"] += 1       # a whitelist: a new type ships nothing until added
+        return None
     if HH_MOBILE_TYPE_RE.search(ftype):
         skipped['mobile unit'] += 1
         return None
@@ -12887,6 +12913,12 @@ def _hh_facility(cfg, row, skipped):
         if rx.search(name):
             skipped[label] += 1
             return None
+    # A portal with no facility type at all leaves schools, churches and
+    # temporary units out by name ('name_ships': a function of the name).
+    ships = cfg.get('name_ships')
+    if ships and not ships(name):
+        skipped['left out by name'] += 1
+        return None
     parts = _hh_split_address(row.get('siteAddress'), cfg)
     if parts is None:
         skipped['no address'] += 1
@@ -12895,12 +12927,21 @@ def _hh_facility(cfg, row, skipped):
     if state != cfg['state']:
         skipped['outside ' + cfg['state']] += 1
         return None
+    city = (cfg.get('city_fixes') or {}).get(city, city)     # a town the agency mistyped
     return {
         'id': fid, 'name': name, 'street': street, 'city': city, 'zip': zip5,
         'lat': _hh_coord(row.get('latitude')), 'lng': _hh_coord(row.get('longitude')),
         'last': str(row.get('lastInspectionDate') or '')[:10],
         'rating': ' '.join(str(row.get('hazardRating') or '').split()),
+        'score': _hh_score(row.get('hazardScore')),
     }
+
+
+def _hh_score(v):
+    try:
+        return int(round(float(v)))
+    except (TypeError, ValueError):
+        return None
 
 
 def _hh_list_body(cfg, page=None):
@@ -13018,12 +13059,22 @@ def _hh_violations(items, cfg=None):
     tier of its checklist category (_hh_category_tier), and one with neither
     raises _HhTierError instead of falling back to the classifier;
     'rule_placeholder_re' — canned comments that are not a rule name ('See
-    violation observations above') never stand in for a missing observation."""
+    violation observations above') never stand in for a missing observation;
+    'severity_map' — the agency's own severity words (Bloomington's P1 / P2 /
+    P3); 'require_severity' — a citation that states none raises
+    _HhTierError (the score is computed from the tiers, so a guessed one is
+    a guessed score); 'title_fn' — the portal's own table of form titles
+    (None = a placeholder row, skipped); 'severity_fn' — (severity word, item)
+    -> tier, None for a word it does not know (raises _HhTierError);
+    'merge_same_observation' — identical lines (one
+    observation cited under several paragraphs) count once, at the most
+    severe tier stated."""
     if not isinstance(items, list):
         raise ValueError(f'unexpected inspectionResults shape: {str(items)[:80]}')
     cfg = cfg or {}
     from_category = bool(cfg.get('tier_from_category'))
     placeholder = cfg.get('rule_placeholder_re')
+    severities = cfg.get('severity_map') or HH_SEVERITY
     out = []
     for item in items:
         if not isinstance(item, dict):
@@ -13031,8 +13082,16 @@ def _hh_violations(items, cfg=None):
         if ' '.join(str(item.get('result') or '').split()) not in HH_VIOLATION_RESULTS:
             continue
         title = _hh_clean(item.get('description')).rstrip(' .:;')
-        if _HH_PEST_TITLE_RE.match(title):
+        if cfg.get('title_fn'):
+            title = cfg['title_fn'](title)       # the portal's own table of form titles
+            if title is None:
+                continue                         # a placeholder row of the form, not a finding
+        elif _HH_PEST_TITLE_RE.match(title):
             title = HH_PEST_TITLE
+        for rx, neutral in cfg.get('title_rewrites', ()):
+            if rx.match(title):
+                title = neutral          # a form title that names pests or sewage, reworded
+                break
         comments = item.get('cannedComments')
         if not isinstance(comments, list) or not comments:
             comments = [{}]
@@ -13053,7 +13112,14 @@ def _hh_violations(items, cfg=None):
             if not text:
                 continue
             cat, sev, _ = classify_violation(text)
-            stated = HH_SEVERITY.get(_hh_clean(c.get('severity')).lower())
+            stated = severities.get(_hh_clean(c.get('severity')).lower())
+            if cfg.get('severity_fn'):
+                stated = cfg['severity_fn'](_hh_clean(c.get('severity')), item)
+                if not stated:
+                    raise _HhTierError(f"citation with a severity the table does not know "
+                                       f"({c.get('severity')!r}), item {title[:60]!r}")
+            if cfg.get('require_severity') and not stated:
+                raise _HhTierError(f"citation without a severity ({c.get('severity')!r}), item {title[:60]!r}")
             if from_category and not stated:
                 stated = _hh_category_tier(cfg, item.get('category'))
                 if not stated:
@@ -13063,6 +13129,19 @@ def _hh_violations(items, cfg=None):
                         f"{(category.get('description') if isinstance(category, dict) else category)!r}, "
                         f"item {title[:60]!r}")
             out.append([cat, stated or sev, text[:500]])
+    if cfg.get('merge_same_observation'):
+        # One observation filed under two paragraphs of a rule (a sink used
+        # for something else: 5-205.11(A) and (B)) prints the same line
+        # twice: it ships and counts once, at the more severe tier.
+        rank = {'priority': 0, 'priority_foundation': 1, 'core': 2}
+        merged = {}
+        for line in out:
+            kept = merged.get(line[2])
+            if kept is None:
+                merged[line[2]] = line
+            elif rank.get(line[1], 3) < rank.get(kept[1], 3):
+                kept[0], kept[1] = line[0], line[1]
+        out = list(merged.values())
     return out
 
 
@@ -13102,16 +13181,25 @@ def _hh_record(cfg, fac, cand, violations):
     score = cand['score']
     rating = cand['rating']
     if cfg['official_score']:
+        cap = (cfg.get('rating_caps') or {}).get(rating)
         if score is None or score <= 0:
-            return None
-        original, risk = score, max(0, min(100, score))
+            if cap is None:
+                return None
+            # a closure the county did not score still ships, as its verdict
+            original, risk = None, cap
+        else:
+            original, risk = score, max(0, min(100, score))
+            if cap is not None:
+                risk = min(risk, cap)    # a conditional pass or a closure, whatever the points say
     else:
         original = None
         risk, pv, pfv, cv = calc_risk_score(violations)
         cap = PIMA_RATING_RISK_CAP.get(rating)
         if cap is not None:
             risk = min(risk, cap)        # the county's verdict is never contradicted upward
-    if cfg['results'] == 'rating':
+    if cfg.get('rating_results'):
+        results = cfg['rating_results'].get(rating, rating)
+    elif cfg['results'] == 'rating':
         results = rating
     elif cfg['results'] == 'grade' and original is not None:
         results = f'Grade {_lbk_grade(original)}'
@@ -13163,13 +13251,17 @@ def _hh_candidates(cfg, fac, inspections, since, skipped):
         if cfg['results'] == 'rating' and rating not in PIMA_SHIP_RATINGS:
             skipped[f"rating '{rating or 'none'}'"] += 1
             continue
-        try:
-            score = int(round(float(insp.get('hazardScore'))))
-        except (TypeError, ValueError):
-            score = None
+        score = _hh_score(insp.get('hazardScore'))
         itype = ' '.join(str(insp.get('inspectionType') or '').split())
         if cfg.get('type_placeholder_re') and cfg['type_placeholder_re'].search(itype):
             itype = ''                   # the form's unanswered drop-down, not a visit type
+        # A portal whose follow-ups and consultations must not ship names the
+        # visits that do, by type ('ship_type_re') or reason ('ship_reason_re').
+        reason = ' '.join(str(insp.get('inspectionReason') or '').split())
+        if ((cfg.get('ship_type_re') and not cfg['ship_type_re'].search(itype))
+                or (cfg.get('ship_reason_re') and not cfg['ship_reason_re'].search(reason))):
+            skipped[f"visit '{itype or 'no type'} / {reason or 'no reason'}'"] += 1
+            continue
         number = ' '.join(str(insp.get('inspectionNumber') or '').split())
         # The row's own word on whether anything was cited (Pima's flag,
         # Lubbock's count of every citation): the cross-check for a checklist
@@ -13190,6 +13282,20 @@ def _hh_candidates(cfg, fac, inspections, since, skipped):
             'key': number if cfg['prefix'] == 'lbk' and number else iid,
             'infractions': flag if isinstance(flag, bool) else None, 'count': count,
         })
+    if cfg.get('score_from_facility'):
+        # The portal hides the score and the rating on inspection rows and
+        # shows the facility's current ones on its list row (Alameda County):
+        # they belong to the visit of the row's last-inspection day, so only
+        # that day's visits ship, with the row's score. An older visit has no
+        # score to ship, and a newer one (posted after the list was read)
+        # waits for the next run's list.
+        last = sane_inspection_date(fac.get('last') or '')
+        kept = [c for c in out if c['date'] == last]
+        if out and not kept:
+            skipped["no scored visit on the facility's last-inspection day"] += 1
+        for c in kept:
+            c['score'], c['rating'] = fac.get('score'), fac.get('rating') or ''
+        out = kept
     return out, newest
 
 
@@ -13353,11 +13459,18 @@ def _fetch_hedgehog(slug, since_date=None, limit=None):
                     unread_checklists.append(cand)
                     continue
                 if not violations and not _hh_clean_is_believable(cfg, cand, got):
-                    log.debug(f"  {group}: inspection {cand['id']} ({cand['date']}): no cited item on a "
-                              f"checklist the inspection row says has infractions — not shipped as clean")
-                    dropped['checklist unpublished'] += 1
-                    unpublished.append(cand)
-                    continue
+                    if cfg.get('score_from_facility'):
+                        # The score and the placard are the county's own and
+                        # do not depend on the checklist: the visit ships
+                        # with them and no lines (a closure left out would be
+                        # worse than a closure shown without its items).
+                        skipped["checklist not published: shipped on the county's score alone"] += 1
+                    else:
+                        log.debug(f"  {group}: inspection {cand['id']} ({cand['date']}): no cited item on a "
+                                  f"checklist the inspection row says has infractions — not shipped as clean")
+                        dropped['checklist unpublished'] += 1
+                        unpublished.append(cand)
+                        continue
                 rec = _hh_record(cfg, cand['fac'], cand, violations)
                 if rec is None:
                     skipped['unscored visit'] += 1
@@ -18930,6 +19043,19 @@ IO_PORTALS = {
         'grade': False, 'chunk_days': 31, 'history_start': '2015-01-01',
         'city_map': {'Parkvilleq': 'Parkville'},  # one facility's typo (2026-11)
     },
+    # Clay County Public Health Center, MO (Liberty, Gladstone, Kearney,
+    # Excelsior Springs, Smithville, North Kansas City: the Northland east
+    # of Platte County). Found 2026-11-30 by asking the host for
+    # <state>/<county><seat>/inspect.nsf over Missouri's and Montana's
+    # counties; ~190 food inspections a month. Same Critical / Non-critical
+    # tiers as Kansas City and Platte County.
+    'clay': {
+        'group': 'Clay County MO', 'source': 'Clay County Public Health Center', 'prefix': 'clay',
+        'db': 'mo/clayliberty/inspect.nsf', 'state': 'MO', 'default_city': 'Liberty', 'metro': '',
+        'grade': False, 'chunk_days': 15, 'history_start': '2015-01-01',
+        'city_map': {'Nkc': 'North Kansas City', 'N Kansas City': 'North Kansas City',
+                     'N. Kansas City': 'North Kansas City'},
+    },
 }
 _IO_COUNT_RE = re.compile(r'<h4>\s*(\d+)\s+documents?\s+(?:returned;\s*(\d+)\s+)?found\s*</h4>', re.I)
 _IO_ROW_SPLIT = "<DIV class='gt row'>"
@@ -19466,6 +19592,13 @@ def fetch_platte(since_date=None, limit=None):
     Paragon Inspections Online: no official score, risk_score from the
     county's Critical / Non-critical tiers."""
     return _fetch_paragon('platte', since_date, limit)
+
+
+def fetch_clay(since_date=None, limit=None):
+    """Clay County, MO (Liberty, Gladstone, Kearney, Excelsior Springs,
+    Smithville) on Paragon Inspections Online: no official score, risk_score
+    from the county's Critical / Non-critical tiers."""
+    return _fetch_paragon('clay', since_date, limit)
 
 
 def geocode_census_batch(records, benchmark='Public_AR_Current'):
@@ -21077,6 +21210,2369 @@ def fetch_marin(since_date=None, limit=None):
     return results
 
 
+# ─── MISSISSIPPI (MSDH statewide food facility inspections) ──────────────
+# The Mississippi State Department of Health posts every food facility
+# inspection in the state on apps.msdh.ms.gov/food (probed live 2026-11-29).
+# FacilityListingDates.aspx lists a date window statewide in one GET (page
+# size in the URL; a month is ~1,800 rows): facility id (PimsID), name,
+# city, street, date, the state's letter and the facility type. A facility's
+# page (FacilityRecord.aspx) carries the ZIP and its inspection numbers, and
+# each inspection's page the state form: 36 items (the FDA risk factors and
+# seven good retail practices), each In Compliance / Not In Compliance / Not
+# Observed / Not Applicable, with a Corrected On Site and a Repeat box.
+# The state's letter: A no item cited; B items cited and corrected during
+# the inspection; C an item left uncorrected (re-inspection). A cited item
+# is one marked Not In Compliance, Corrected On Site or Repeat (a corrected
+# item reads In Compliance with the box ticked). No inspector text is
+# published, so each cited item ships as its form title with its usual Food
+# Code tier (MS_ITEMS: the FDA form item's tier, as Philadelphia) and risk =
+# 100 - 5P - 2PF - C; the state's letter then caps it as Flathead's does
+# (B 89, C 79: a C is the state's own "not corrected, re-inspect"). A page
+# whose items contradict its letter (an A with a cited item, a B or C with
+# none) or that shows fewer than MS_MIN_ITEMS items is unread: dropped and
+# held. Listing rows with no letter or an 'X' are visits the state does not
+# grade (they never appear in a facility's history) and are skipped.
+# Restaurants, fast food, bakeries, bars, snowball stands and seafood
+# markets ship; schools, day care, hospitals, jails, mobile units, events,
+# caterers, processors and warehouses do not (MS_SHIP_TYPES). The pest item
+# is also the form's "no unauthorized persons" item, so it ships under both
+# halves of its title and is never registered as a cited pest item; the
+# sewage item ships as 'Wastewater properly disposed' (a bare sewage title
+# must not read as a sewage finding, as Corpus Christi's and Abilene's).
+MS_BASE = 'https://apps.msdh.ms.gov/food/'
+MS_GROUP = 'Mississippi'
+MS_SOURCE = 'Mississippi State Department of Health'
+MS_WORKERS = int(os.environ.get('MS_WORKERS', '3'))
+MS_DELAY = float(os.environ.get('MS_DELAY', '0.3'))
+MS_RETRIES = 3
+MS_TIMEOUT = 120
+MS_CHUNK_DAYS = 31               # days per listing request
+MS_REREAD_DAYS = 14              # late entry: every run re-lists this far back
+MS_HISTORY_DAYS = 400
+MS_TEST_WINDOW_DAYS = 3
+MS_MIN_ITEMS = 30                # the form has 36; fewer means the page changed
+MS_UNREAD_ERROR_MIN = 25         # unread inspections in one run that make it red
+MS_SHIP_TYPES = frozenset({
+    'Full Service Restaurant', 'Fast Food or Delicatessen', 'Bakery / Donuts / Coffeeshop',
+    'Full Service Bar', 'Bar with Prepackaged Food', 'Flavored Ice / Snoball', 'Seafood Market',
+})
+MS_GRADE_CAP = {'A': None, 'B': 89, 'C': VERDICT_CONDITIONAL_RISK_CAP}
+# checkbox id of the form row -> (title shipped, tier). Tiers are the FDA
+# form item's usual tier (CO_ITEM_TIERS / FDA_FORM_EXTRA_TIERS; items 17 and
+# 27 from the Food Code provisions they cover); plumbing is core without the
+# inspector's words (as Philadelphia), the permit posting is core.
+MS_ITEMS = {
+    'PersonInChargePresentDemonstratesKnowledgeAndPerformsDuty':
+        ('Person in charge present, demonstrates knowledge and performs duties', 'priority_foundation'),
+    'CertifiedManager': ('Certified food protection manager', 'core'),
+    'ManagementAwarenessPolicyPresent': ('Employee health: management awareness, policy present', 'priority_foundation'),
+    'ProperUseOfReportRestrictionExclusion': ('Proper use of reporting, restriction and exclusion of ill employees', 'priority'),
+    'ProperEatingTastingDrinkingOrTobaccoUse': ('Proper eating, tasting, drinking or tobacco use', 'core'),
+    'NoDischargeFromEyesNoseAndMouth': ('No discharge from eyes, nose and mouth', 'core'),
+    'HandsCleanAndProperlyWashed': ('Hands clean and properly washed', 'priority'),
+    'NoBareHandContactWithReadyToEatFoods': ('No bare hand contact with ready-to-eat foods', 'priority'),
+    'AdequateHandWashingFacilitiesSuppliedAccessible':
+        ('Adequate handwashing facilities supplied and accessible', 'priority_foundation'),
+    'FoodObtainedApprovedFromApprovedSource': ('Food obtained from approved source', 'priority'),
+    'FoodReceivedAtProperTemperature': ('Food received at proper temperature', 'priority'),
+    'FoodInGoodConditionSafeAndUnadulterated': ('Food in good condition, safe and unadulterated', 'priority_foundation'),
+    'RequiredRecordsAvailableShellstockTagsParasiteDestruction':
+        ('Required records available: shellstock tags, parasite destruction', 'priority_foundation'),
+    'FoodSeparatedAndProtected': ('Food separated and protected', 'priority'),
+    'FoodContactSurfaceCleanedSanitized': ('Food-contact surfaces cleaned and sanitized', 'priority'),
+    'ProperDispositionOfReturnedPreServedReconditionedUnsafeFood':
+        ('Proper disposition of returned, previously served, reconditioned and unsafe food', 'priority'),
+    'ProperCookingTimeAndTemperatures': ('Proper cooking time and temperatures', 'priority'),
+    'ProperReheatingProcedureForHotHolding': ('Proper reheating procedures for hot holding', 'priority'),
+    'ProperCoolingTimeAndTemperatures': ('Proper cooling time and temperature', 'priority'),
+    'ProperHotHoldingTemperatures': ('Proper hot holding temperatures', 'priority'),
+    'ProperColdHoldingTemperatures': ('Proper cold holding temperatures', 'priority'),
+    'ProperDateMarkingAndDisposition': ('Proper date marking and disposition', 'priority_foundation'),
+    'TimeAsPublicHealthControlProceduresRecords':
+        ('Time as a public health control: procedures and records', 'priority_foundation'),
+    'ConsumerAdvisoryProvidedForRawOrUndercookedFoods':
+        ('Consumer advisory provided for raw or undercooked foods', 'priority_foundation'),
+    'PasteurizedFoodsUsedProhibitedFoodsNotOffered': ('Pasteurized foods used; prohibited foods not offered', 'priority'),
+    'FoodAdditivesApprovedAndProperlyUsed': ('Food additives approved and properly used', 'priority'),
+    'ToxicSubstanceProperlyIdentifiedStoredUsed': ('Toxic substances properly identified, stored and used', 'priority'),
+    'ComplianceWithVarianceSpecializedProcessAndHaccpPlan':
+        ('Compliance with variance, specialized process and HACCP plan', 'priority_foundation'),
+    'RiskControlPlanAsRequired': ('Risk control plan as required', 'priority_foundation'),
+    'WaterAndIceApprovedFromApprovedSource': ('Water and ice from approved source', 'priority'),
+    'InsectsRodentsAndAnimalsNotPresentNoUnauthorizedPersons':
+        ('Insects, rodents and animals not present; no unauthorized persons', 'core'),
+    'HotAndColdWaterAvaliableAdequatePressure': ('Hot and cold water available, adequate pressure', 'priority_foundation'),
+    'PlumbingInstalledProperBackflowDevices': ('Plumbing installed; proper backflow devices', 'core'),
+    'SewageWasteWaterProperlyDisposed': ('Wastewater properly disposed', 'priority'),
+    'ToiletFacilitesProperlyConstructedSuppliedCleaned':
+        ('Toilet facilities properly constructed, supplied and cleaned', 'core'),
+    'PermitLastInspectionPosted': ('Permit and last inspection posted', 'core'),
+}
+MS_LISTING_ROW_RE = re.compile(
+    r'FacilityRecord\.aspx\?PimsID=(\d+)"[^>]*>Details</a>(?:&nbsp;)?</td>'
+    + r'\s*<td[^>]*>(.*?)</td>' * 7, re.S)
+MS_HISTORY_ROW_RE = re.compile(
+    r'<td class="KnockoutDataTD">(\d+)(?:&nbsp;)?</td>\s*<td class="KnockoutDataTD">(.*?)</td>\s*'
+    r'<td class="KnockoutDataTD">(.*?)</td>\s*<td class="KnockoutDataTD">(\d\d/\d\d/\d{4})(?:&nbsp;)?</td>\s*'
+    r'<td class="KnockoutDataTD">.*?</td>\s*<td class="KnockoutDataTD"><a href="(FacilityRecordDetailsNewInspection\.aspx[^"]+)"',
+    re.S)
+MS_ITEM_BOX_RE = re.compile(r'<input id="Inspections1(\w+?)_(COS|R)" type="checkbox"([^>]*)>')
+
+
+def _ms_text(h):
+    return re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', h or '')).replace('\xa0', ' ')).strip()
+
+
+def _ms_iso(mdy):
+    try:
+        return datetime.strptime((mdy or '').strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _ms_listing_rows(page):
+    """The rows of a FacilityListingDates page, or None when its table is
+    missing (an error page, a changed layout)."""
+    if 'FacListing_FinishedDateSort' not in (page or ''):
+        return None
+    out = []
+    for m in MS_LISTING_ROW_RE.finditer(page):
+        name, _district, city, street, date, result, ftype = (_ms_text(m.group(k)) for k in range(2, 9))
+        out.append({'pims': m.group(1), 'name': name, 'city': city, 'street': street,
+                    'date': _ms_iso(date), 'result': result.upper(), 'type': ftype})
+    return out
+
+
+def _ms_facility(page):
+    """{'name', 'street', 'city', 'zip', 'inspections': [(number, type,
+    letter, iso date, href)]} from a FacilityRecord page, or None."""
+    t = _ms_text(page)
+    m = re.search(r'Name:\s*(.*?)\s*Status:.*?Street:\s*(.*?)\s*City:\s*(.*?)\s*State:\s*.{0,20}?\s*Zip:\s*(\d{5})?', t)
+    if not m:
+        return None
+    hist = [(n, _ms_text(ty), _ms_text(res).upper(), _ms_iso(d), html_lib.unescape(href))
+            for n, ty, res, d, href in MS_HISTORY_ROW_RE.findall(page)]
+    return {'name': m.group(1), 'street': m.group(2), 'city': m.group(3), 'zip': m.group(4) or '',
+            'inspections': hist}
+
+
+def _ms_inspection(page):
+    """{'number', 'grade', 'date', 'items': [(key, status, cos, repeat)]}
+    from an inspection page, or None when it does not read as one."""
+    items = []
+    for tr in re.split(r'<tr[^>]*>', page or ''):
+        boxes = MS_ITEM_BOX_RE.findall(tr)
+        if len(boxes) != 2 or boxes[0][0] != boxes[1][0]:
+            continue
+        tds = re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S)
+        if len(tds) < 4:
+            return None
+        flags = {kind: 'checked' in attrs for _, kind, attrs in boxes}
+        items.append((boxes[0][0], _ms_text(tds[1]), flags.get('COS', False), flags.get('R', False)))
+    head = {_ms_text(k): _ms_text(v) for k, v in re.findall(
+        r'<td class="KnockoutFieldCaptionTD"[^>]*>(.*?)</td>\s*<td class="KnockoutDataTD"[^>]*>(.*?)</td>', page or '', re.S)}
+    number, grade, date = head.get('Inspection Number', ''), head.get('Score', '').upper(), _ms_iso(head.get('Inspection Date', ''))
+    if not number.isdigit() or not date or len(items) < MS_MIN_ITEMS:
+        return None
+    return {'number': number, 'grade': grade, 'date': date, 'items': items}
+
+
+def _ms_build(row, fac, hist_row, insp):
+    """The record for one inspection, or (None, why)."""
+    number, itype, _letter, date, _href = hist_row
+    grade = insp['grade']
+    if grade not in MS_GRADE_CAP:
+        return None, f'letter {grade or "(none)"}'
+    if insp['number'] != number or insp['date'] != date:
+        return None, 'the page is another inspection'
+    violations, unknown = [], []
+    for key, status, cos, repeat in insp['items']:
+        out = status.lower().startswith('not in')
+        if not (out or cos or repeat):
+            continue
+        title, tier = MS_ITEMS.get(key, (None, None))
+        if title is None:
+            unknown.append(key)
+            title = re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', key).capitalize()
+            tier = classify_violation(title)[1]
+        notes = [n for n, on in (('repeat violation', repeat), ('corrected during the inspection', cos and not out),
+                                 ('not corrected', out)) if on]
+        body = f"{title} ({', '.join(notes)})"
+        violations.append([classify_violation(title)[0], tier, body])
+    if (grade == 'A') != (not violations):
+        return None, 'the cited items contradict the letter'
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    cap = MS_GRADE_CAP[grade]
+    if cap is not None:
+        risk = min(risk, cap)
+    name = html_lib.unescape(fac['name'] or row['name'])
+    street = fac['street'] or row['street']
+    city = fac['city'] or row['city']
+    if not name or not street or not city:
+        return None, 'no name or address'
+    rec = {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(street),
+        'city': _nc_title(city),
+        'state': 'MS',
+        'zip': fac['zip'],
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': itype,
+        'results': f'Grade {grade}',
+        'source': MS_SOURCE,
+        'source_url': f"{MS_BASE}FacilityRecord.aspx?PimsID={row['pims']}",
+        'source_id': f'ms_{number}',
+        'metro': '',
+    }
+    if unknown:
+        rec['_ms_unknown_items'] = unknown
+    return rec, None
+
+
+def _ms_get(session, path):
+    """GET one page of the site (latin-1), with the retry ladder."""
+    last = ''
+    for attempt in range(1, MS_RETRIES + 1):
+        try:
+            time.sleep(MS_DELAY)
+            r = session.get(MS_BASE + path, timeout=MS_TIMEOUT)
+            if r.status_code == 200:
+                r.encoding = r.encoding or 'latin-1'
+                return r.text
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if _past_deadline():
+            break
+        time.sleep(5 * attempt)
+    raise requests.RequestException(last)
+
+
+def _ms_listing_path(start, end):
+    f = lambda d: quote(d.strftime('%m/%d/%Y'), safe='')
+    return (f'FacilityListingDates.aspx?Start_Date={f(start)}&End_date={f(end)}'
+            f'&s_ShowToPublic=Y&FacListingPageSize=10000')
+
+
+def fetch_mississippi(since_date=None, limit=None):
+    """
+    Fetch Mississippi food facility inspections from the MSDH site (see the
+    section notes). Window: since_date, never later than MS_REREAD_DAYS ago;
+    test mode the last MS_TEST_WINDOW_DAYS; no since and no limit
+    MS_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=MS_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=MS_TEST_WINDOW_DAYS if limit else MS_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    until = os.environ.get('MS_UNTIL_DATE', '')[:10] or now.strftime('%Y-%m-%d')   # backfill chunks only
+    log.info(f"Fetching Mississippi data (since={since}, until={until}, limit={limit}, workers={MS_WORKERS})")
+    session = requests.Session()
+    session.headers.update({'User-Agent': CHROME_UA})
+    listed, skipped, total_rows = {}, defaultdict(int), 0
+    day = datetime.strptime(since, '%Y-%m-%d')
+    last_day = datetime.strptime(until, '%Y-%m-%d')
+    while day <= last_day:
+        end = min(day + timedelta(days=MS_CHUNK_DAYS - 1), last_day)
+        rows = _ms_listing_rows(_ms_get(session, _ms_listing_path(day, end)))
+        if rows is None:
+            raise RuntimeError(f'Mississippi: the listing for {day:%Y-%m-%d} shows no table; the site changed')
+        if len(rows) >= 10000:
+            raise RuntimeError(f'Mississippi: the listing for {day:%Y-%m-%d} is at the page cap')
+        total_rows += len(rows)
+        for r in rows:
+            if not r['date'] or not (since <= r['date'] <= until):
+                continue
+            if r['type'] not in MS_SHIP_TYPES:
+                skipped['facility type'] += 1
+            elif r['result'] not in MS_GRADE_CAP:
+                skipped['not graded'] += 1
+            elif DFW_HOLE_NON_RESTAURANT_RE.search(r['name']):
+                skipped['school / child care name'] += 1
+            else:
+                listed.setdefault(r['pims'], {})[r['date']] = r
+        day = end + timedelta(days=1)
+    span = (last_day - datetime.strptime(since, '%Y-%m-%d')).days + 1
+    if span >= 7 and total_rows < span * 10:
+        raise RuntimeError(f'Mississippi: only {total_rows} rows in {span} days; the site changed')
+    facilities = sorted(listed.items(), key=lambda kv: min(kv[1]))
+    if limit:
+        facilities = facilities[-max(5, min(limit, 40)):]
+    log.info(f"  Mississippi: {total_rows} rows listed, {len(facilities)} facilities to read")
+    results, unread, unknown = [], [], defaultdict(int)
+    lock = threading.Lock()
+
+    def read(item):
+        pims, dates = item
+        if _past_deadline():
+            return [], [(d, f'{pims}|{d}', 'deadline', False) for d in dates]
+        sess = requests.Session()
+        sess.headers.update({'User-Agent': CHROME_UA})
+        try:
+            fac = _ms_facility(_ms_get(sess, f'FacilityRecord.aspx?PimsID={pims}&inspectionListing1PageSize=100'))
+        except requests.RequestException as e:
+            return [], [(d, f'{pims}|{d}', str(e)[:80], True) for d in dates]
+        if not fac:
+            return [], [(d, f'{pims}|{d}', 'no facility block', True) for d in dates]
+        out, bad = [], []
+        for d, row in sorted(dates.items()):
+            hist = [h for h in fac['inspections'] if h[3] == d and h[2] in MS_GRADE_CAP]
+            if not hist:
+                bad.append((d, f'{pims}|{d}', 'listed, not in the facility history', True))
+                continue
+            for h in hist:
+                try:
+                    insp = _ms_inspection(_ms_get(sess, h[4]))
+                except requests.RequestException as e:
+                    bad.append((d, f'{pims}|{h[0]}', str(e)[:80], True))
+                    continue
+                if not insp:
+                    bad.append((d, f'{pims}|{h[0]}', 'unreadable inspection page', True))
+                    continue
+                rec, why = _ms_build(row, fac, h, insp)
+                if rec is None:
+                    bad.append((d, f'{pims}|{h[0]}', why, True))
+                else:
+                    out.append(rec)
+        return out, bad
+
+    done = 0
+    with ThreadPoolExecutor(max_workers=MS_WORKERS) as pool:
+        for out, bad in pool.map(read, facilities):
+            done += 1
+            for rec in out:
+                for k in rec.pop('_ms_unknown_items', []):
+                    unknown[k] += 1
+                results.append(rec)
+            unread.extend(bad)
+            if done % 500 == 0:
+                log.info(f"  Mississippi: {done}/{len(facilities)} facilities read, {len(results)} inspections")
+    if skipped:
+        log.info(f"  Mississippi: skipped {dict(skipped)}")
+    if unknown:
+        log.warning(f"  Mississippi: form items not in MS_ITEMS (keyword tier): {dict(unknown)}")
+    for date, key, _why, counted in unread:
+        _hold_freshness(MS_SOURCE, date, counted=counted, key=key)
+    if unread:
+        why = collections_Counter(w for _, _, w, _ in unread)
+        log.warning(f"  Mississippi: {len(unread)} inspections unread, held: {dict(why.most_common(6))}")
+        cut = sum(1 for u in unread if not u[3])
+        if cut:
+            _set_group_status(MS_GROUP, 'skipped', f'{cut} inspection(s) not read before the deadline')
+        elif len(unread) >= MS_UNREAD_ERROR_MIN and len(unread) * 2 > len(results):
+            raise RuntimeError(f'Mississippi: {len(unread)} of {len(unread) + len(results)} inspections unread')
+        elif len(unread) >= MS_UNREAD_ERROR_MIN:
+            _set_group_status(MS_GROUP, 'error', f'{len(unread)} inspection(s) unread')
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Mississippi: {len(results)} inspections from {len(facilities)} facilities")
+    return results
+
+
+# ─── OKLAHOMA (OSDH statewide food service inspections) ──────────────────
+# The Oklahoma State Department of Health posts every licensed food
+# establishment in the state, Oklahoma City and Tulsa included, on
+# www.phin.state.ok.us/inspections (probed live 2026-11-29; the two cities'
+# own sites carry PDFs only). One ASP.NET page: a county search answers a
+# grid of 15 establishments a page (name, address, city, ZIP, county), and
+# each row's Details postback the establishment's whole history: every
+# inspection date with the state form items cited under it, or "No
+# violations reported". There is no date filter and no id, so every run
+# walks all 77 counties (~1,800 list pages) and opens every establishment
+# (~26,000 postbacks, each ~0.3 s; a re-posted list page answers any of its
+# rows). The answer must carry the row's own name or it is unread.
+# No score and no inspector text: a cited item ships as its form title and
+# takes the usual Food Code tier of the FDA form item it corresponds to
+# (OK_ITEMS; CO_ITEM_TIERS as Philadelphia and Mississippi), risk = 100 -
+# 5P - 2PF - C. Where the state form splits an FDA item, the half's own
+# provisions decide: "food contact surfaces clean" (4-601.11(A)) is
+# Priority Foundation and "sanitize at ppm/temp" Priority; "plumbing
+# maintained" is Core (as Philadelphia's plumbing item without notes) and
+# "cross-connection, air gaps, sewage disposal" Priority. The site's orange
+# highlight is a fixed property of nine titles (a valid licence among them,
+# cold holding not), so it is not a tier. Titles are shipped in plain
+# wording (the site's are abbreviated and misspelt), and the premises item
+# without its "removal of pests" clause: 19% of inspections cite it for
+# cleaning, and a pest word in a cleaning title must not read as a pest
+# finding; the sewage item says 'wastewater' for the same reason. The pest
+# item itself is registered in jev_reader's CITED_PEST_ITEM_TITLES (pest
+# chip, no F). A title not in OK_ITEMS ships
+# as printed on its keyword tier and is logged; older forms' titles are of
+# this kind.
+# The list has no establishment type. Schools, hospitals, jails and other
+# institutions are left out by name (TP_INSTITUTION_RE), as are cannabis
+# dispensaries (the state licenses them as food establishments), mobile
+# units, pushcarts and seasonal stands, churches, dollar stores and
+# pharmacies (OK_EXCLUDED_NAME_RE). The state posts about two weeks late,
+# so every run ships OK_REREAD_DAYS.
+OK_URL = 'https://www.phin.state.ok.us/inspections/'
+OK_GROUP = 'Oklahoma'
+OK_SOURCE = 'Oklahoma State Department of Health'
+OK_WORKERS = int(os.environ.get('OK_WORKERS', '4'))
+OK_DELAY = float(os.environ.get('OK_DELAY', '0.15'))
+OK_RETRIES = 4
+OK_TIMEOUT = 90
+OK_COUNTY_IDS = range(1, 78)
+OK_BIG_COUNTIES = {55: 4, 72: 3}         # Oklahoma and Tulsa counties: list pages shared between workers
+OK_TEST_COUNTIES = (13, 2)               # Cimarron, Alfalfa (56 establishments)
+OK_REREAD_DAYS = 45
+OK_HISTORY_DAYS = 400
+OK_TEST_WINDOW_DAYS = 120
+OK_METROS = {'OKLAHOMA': 'Oklahoma City', 'CLEVELAND': 'Oklahoma City', 'CANADIAN': 'Oklahoma City', 'TULSA': 'Tulsa'}
+OK_MAX_PAGES = 1500                      # runaway guard for one county's list
+OK_MIN_ESTABLISHMENTS = 15000            # a full statewide read below this raises
+OK_UNKNOWN_TITLE_MAX_SHARE = 0.2         # cited lines not in OK_ITEMS that make the run red
+OK_EXCLUDED_NAME_RE = re.compile(
+    r"dispensar|cannabis|cannatopia|marijuana|\bkush\b|ganja|\bdank|\bweed\b|\bthc\b|\bcbd\b|\bhemp\b|releaf|"
+    r"\bomma\b|(?<![#\d-])\b420\b|"
+    r"\bmobile\b|push ?cart|food truck|\btruck\b(?! stop)|\btrailer\b|\bcart\b|\bseasonal\b|"
+    r"\bchurch\b(?!['’]s)|child nutrition|senior nutrition|senior citizens?|early childhood|"
+    r"dollar general|family dollar|dollar tree|walgreens|\bcvs\b|pharmacy|"
+    r"five below|ollie'?s bargain|atwoods|kona ice|general nutrition|\bgnc\b|big lots|tractor supply|"
+    r"hobby lobby|burlington|t\.?j\.? ?maxx|marshalls|home ?goods|ross dress|world market", re.I)
+# normalised site title -> (title shipped, tier)
+_OK_ITEM_ROWS = (
+    ('PIC Present, demonstration of knowledge, performs duties',
+     'Person in charge present, demonstrates knowledge, performs duties', 'priority_foundation'),
+    ('Ill workers-PIC & EMP responsibilities: Report symptoms & diagnosis; Restrict/Exclude (removal, retain or adjust)',
+     'Ill workers: reporting, restriction and exclusion', 'priority_foundation'),
+    ('Eating,drink,tobacco use; No discharge from eyes,nose',
+     'Eating, drinking and tobacco use; no discharge from eyes or nose', 'core'),
+    ('Hands clean, washed, maintained; Hand antiseptics', 'Hands clean and properly washed', 'priority'),
+    ('No Bare Hand Contact with Readt-to-Eat foods Or alternate methods; Glove limitations',
+     'No bare hand contact with ready-to-eat foods', 'priority'),
+    ('Adequate hand wash facilities: supplied, accessible; Toilets properly supplied',
+     'Adequate handwashing facilities supplied and accessible', 'priority_foundation'),
+    ('Hand wash sinks:designed, clean,used; Proper signage',
+     'Handwashing sinks: design, cleanliness, use and signage', 'core'),
+    ('Food, water, ice: obtained from approved sources', 'Food, water and ice from approved sources', 'priority'),
+    ('Food in good condition, safe, unadulturated, segregated',
+     'Food in good condition, safe and unadulterated', 'priority_foundation'),
+    ('Required records (shellstock tags, parasite destruction)',
+     'Required records available: shellstock tags, parasite destruction', 'priority_foundation'),
+    ('Food seperated/protected; Proper tasting procedures; Self-serve operations; Single service use when required',
+     'Food separated and protected', 'priority'),
+    ('Food contact surfaces of equipment & utensils clean',
+     'Food-contact surfaces of equipment and utensils clean', 'priority_foundation'),
+    ('Warewashing: Sanitize at ppm/temp', 'Warewashing: sanitizer strength or temperature', 'priority'),
+    ('Disposition of returns, previously served, Reconditioned, unsafe food',
+     'Proper disposition of returned, previously served, reconditioned and unsafe food', 'priority'),
+    ('Cooking time & temperatures; Plant food cooking', 'Proper cooking time and temperatures', 'priority'),
+    ('Non-continuous cooking process / partial cook', 'Non-continuous cooking process', 'priority_foundation'),
+    ('Reheating procedures for hot holding', 'Proper reheating procedures for hot holding', 'priority'),
+    ('Cooling time & temp; cooling methods', 'Proper cooling time and temperature', 'priority'),
+    ('Hot holding temps; received at proper temp', 'Proper hot holding temperatures', 'priority'),
+    ('Cold holding temps; received at proper temp', 'Proper cold holding temperatures', 'priority'),
+    ('Date marking and disposition', 'Proper date marking and disposition', 'priority_foundation'),
+    ('Time as public health control, procedure/records',
+     'Time as a public health control: procedures and records', 'priority_foundation'),
+    ('Consumer advisory, Child menu, Allergen label', 'Consumer advisory and allergen labeling', 'priority_foundation'),
+    ('Pasteurized food used; Prohibited food not offerred Pastuerized eggs used when required',
+     'Pasteurized foods used; prohibited foods not offered', 'priority'),
+    ('Food additives; approved, properly used', 'Food additives approved and properly used', 'priority'),
+    ('Toxic substances properly identified, stored, used',
+     'Toxic substances properly identified, stored and used', 'priority'),
+    ('Special processes (Variance, ROP, shellfish tanks, HACCP',
+     'Special processes: variance, reduced oxygen packaging, HACCP plan', 'priority_foundation'),
+    ('Adequate facilities/equip. to maintain food temps',
+     'Adequate equipment to maintain food temperatures', 'priority_foundation'),
+    ('Approved thaw methods; Active coll containers stored', 'Approved thawing methods', 'priority_foundation'),
+    ('Themometers provided, accurate, conspicuous', 'Thermometers provided and accurate', 'priority_foundation'),
+    ('Probe themometers provided & accurate', 'Probe thermometers provided and accurate', 'priority_foundation'),
+    ('Food properly labeled, original container, honestly presented',
+     'Food properly labeled; original container', 'core'),
+    ('Insects, rodents, & other pests controlled', 'Insects, rodents and other pests controlled', 'core'),
+    ('Prohibited animals; Prohibited food operation locations',
+     'Prohibited animals; prohibited food operation locations', 'core'),
+    ('Contamination prevented during food preparation, storage & display; Washing fruits/vegetables',
+     'Contamination prevented during food preparation, storage and display', 'core'),
+    ('Personnel: clean, jewelry, hair restraints, FH Permits',
+     'Personal cleanliness, jewelry, hair restraints, food handler permits', 'core'),
+    ('Wiping cloths: properly used & stored; Sponges prohibited', 'Wiping cloths properly used and stored', 'core'),
+    ('In-use utensils proper storage,cleaning frequency; Utensils equip & linens: properly stored, dried, '
+     'handled;Linens clean', 'Utensils, equipment and linens properly stored, dried and handled', 'core'),
+    ('Single-use, single-service articles: properly stored, used',
+     'Single-use and single-service articles properly stored and used', 'core'),
+    ('Food & non-food contact surfaces cleanable, design',
+     'Food and non-food contact surfaces cleanable, properly designed and constructed', 'core'),
+    ('Food equipment: improper use, operation (Materials, design)', 'Food equipment properly used and operated', 'core'),
+    ('Warewash,sanitize equipment:Design,supplies, operated; Test strips; Temp guages; Alarms',
+     'Warewashing facilities installed, maintained and used; test strips', 'priority_foundation'),
+    ('Manual/Mechanical warewashing facilities; maintained, operated; Pressure guages, data plates;Use '
+     'limitation,pre-cleaning', 'Warewashing equipment maintained and operated', 'core'),
+    ('Non-food contact surfaces clean; Cleaning frequency', 'Non-food contact surfaces clean', 'core'),
+    ('Water: adequate pressure, sufficient capacity',
+     'Hot and cold water available, adequate pressure', 'priority_foundation'),
+    ('Plumbing sys: maintained, backflow device instal', 'Plumbing system maintained', 'core'),
+    ('Plumbing sewage system: design, approved, installed Cross-connection prohibited air gaps, disposal',
+     'Plumbing and wastewater system: cross-connections, air gaps, disposal', 'priority'),
+    ('Toliet facilities: accessible, properly constructed, cleaned Self closures',
+     'Toilet facilities properly constructed, supplied and cleaned', 'core'),
+    ('Garbage/refuse:properly disposed', 'Garbage and refuse properly disposed', 'core'),
+    ('Floors,walls ceilings (premises):clean, free of litter; Removal of pests',
+     'Floors, walls and ceilings clean; premises free of litter', 'core'),
+    ('Floors,walls,ceilings (physical facilities):design, maintained, good repair, Outer openings protect',
+     'Floors, walls and ceilings in good repair; outer openings protected', 'core'),
+    ('Outdoor areas:constructed, maintained clean', 'Outdoor areas maintained and clean', 'core'),
+    ('Ventilation: installed, maintained; Lighting: adequate, shielded',
+     'Adequate ventilation and lighting', 'core'),
+    ('Break/locker areas: used, provided, maintained; Living areas seperated; Laundry facilities',
+     'Employee break and locker areas, laundry facilities', 'core'),
+    ('Service Sinks;Maintenance & cleaning tools', 'Service sinks; maintenance and cleaning tools', 'core'),
+    ('Sinks used for intended purposes', 'Sinks used for their intended purposes', 'core'),
+    ('Valid license to operate; non-transferable', 'Valid license to operate', 'core'),
+    ('Other', 'Other violation', 'core'),
+)
+
+
+def _ok_key(title):
+    return re.sub(r'[^a-z0-9]+', ' ', (title or '').lower()).strip()
+
+
+OK_ITEMS = {_ok_key(raw): (shown, tier) for raw, shown, tier in _OK_ITEM_ROWS}
+OK_CLEAN_KEY = _ok_key('No violations reported')
+OK_ROW_RE = re.compile(
+    r'<tr class="dgText"[^>]*>\s*<td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>\s*'
+    r'<a id="dgRestaurants_lbDetails_\d+" href="javascript:__doPostBack\(&#39;(dgRestaurants\$ctl\d+\$lbDetails)&#39;',
+    re.S)
+OK_PAGER_RE = re.compile(r'<tr class="dgPager"[^>]*>\s*<td[^>]*>(.*?)</td>', re.S)
+OK_PAGER_LINK_RE = re.compile(r'__doPostBack\(&#39;([^&]+)&#39;,&#39;&#39;\)">([^<]+)</a>')
+OK_DETAIL_ROW_RE = re.compile(r'<tr class="dgText"[^>]*>\s*(.*?)</tr>', re.S)
+OK_DATE_RE = re.compile(r'Inspection Date:\s*(\d{1,2}/\d{1,2}/\d{4})')
+
+
+def _ok_text(h):
+    return re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', h or '')).replace('\xa0', ' ')).strip()
+
+
+def _ok_list_rows(page):
+    """[(name, street, city, zip, county, details target), ...] of a grid page."""
+    return [tuple(_ok_text(m.group(k)) for k in range(1, 6)) + (m.group(6),) for m in OK_ROW_RE.finditer(page or '')]
+
+
+def _ok_pager(page):
+    """(current page number or None, [(postback target, label), ...])."""
+    m = OK_PAGER_RE.search(page or '')
+    if not m:
+        return None, []
+    cur = re.search(r'<span>(\d+)</span>', m.group(1))
+    return (int(cur.group(1)) if cur else None), OK_PAGER_LINK_RE.findall(m.group(1))
+
+
+def _ok_next_target(page, p):
+    """The postback target that opens list page p + 1, or None on the last
+    page: the link labelled p + 1, else the trailing '...' of a full block."""
+    _cur, links = _ok_pager(page)
+    for target, label in links:
+        if label.strip() == str(p + 1):
+            return target
+    if links and links[-1][1].strip() == '...':
+        nums = [int(l) for _, l in links if l.strip().isdigit()]
+        if not nums or max(nums) <= p:
+            return links[-1][0]
+    return None
+
+
+def _ok_detail(page):
+    """(name, [(iso date, [(title, note), ...]), ...]) from a Details answer,
+    or None when it is not one. A date with no rows under it, or a row
+    before any date, makes the page unreadable."""
+    i = (page or '').find('id="dgViolations"')
+    name = re.search(r'id="lblRestName">(.*?)</span>', page or '', re.S)
+    if i < 0 or not name:
+        return None
+    end = page.find('</table>', i)
+    inspections = []
+    for m in OK_DETAIL_ROW_RE.finditer(page[i:end if end > 0 else len(page)]):
+        tds = re.findall(r'<td([^>]*)>(.*?)</td>', m.group(1), re.S)
+        if not tds:
+            continue
+        if 'vDates' in tds[0][0]:
+            d = OK_DATE_RE.search(_ok_text(tds[0][1]))
+            if not d:
+                return None
+            try:
+                iso = datetime.strptime(d.group(1), '%m/%d/%Y').strftime('%Y-%m-%d')
+            except ValueError:
+                return None
+            inspections.append((iso, []))
+        else:
+            if not inspections:
+                return None
+            title = _ok_text(tds[0][1])
+            if title:
+                inspections[-1][1].append((title, _ok_text(tds[1][1]) if len(tds) > 1 else ''))
+    if any(not items for _, items in inspections):
+        return None
+    return _ok_text(name.group(1)), inspections
+
+
+def _ok_name(raw):
+    """'OLIVE GARDEN ITALIAN RESTAURANT, THE #1307' -> 'The Olive Garden
+    Italian Restaurant #1307' (the list files a leading article last)."""
+    s = ' '.join((raw or '').split())
+    m = re.match(r'^(.*?),\s*(THE|A|AN)\b\s*(.*)$', s, re.I)
+    if m and m.group(1):
+        s = f'{m.group(2)} {m.group(1)} {m.group(3)}'.strip()
+    return _dfw_hole_title(s)
+
+
+def _ok_violations(items):
+    """([category, tier, text] per cited line, unknown titles) for one
+    inspection's rows; [] for 'No violations reported'."""
+    out, unknown, seen = [], [], set()
+    for title, note in items:
+        key = _ok_key(title)
+        if key == OK_CLEAN_KEY:
+            continue
+        shown, tier = OK_ITEMS.get(key, (None, None))
+        if shown is None:
+            unknown.append(title)
+            shown = title
+            tier = classify_violation(title)[1]
+        body = f'{shown}: {note}'[:500] if note else shown
+        if body in seen:
+            continue
+        seen.add(body)
+        out.append([classify_violation(body)[0], tier, body])
+    return out, unknown
+
+
+def _ok_records(row, detail, since):
+    """The records of one establishment's inspections on or after `since`."""
+    name, street, city, zip5, _county = row[:5]
+    raw_city, city = city, ' '.join(re.sub(r'[,.;]+', ' ', city or '').split())       # 'OKLAHOMA,CITY'
+    out = []
+    by_date = defaultdict(int)
+    for date, items in detail[1]:
+        if date < since:
+            continue
+        violations, unknown = _ok_violations(items)
+        pv = sum(1 for v in violations if v[1] == 'priority')
+        pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+        cv = len(violations) - pv - pfv
+        by_date[date] += 1
+        rec = {
+            'name': _ok_name(name),
+            'address': _nc_title(street),
+            'city': _nc_title(city),
+            'state': 'OK',
+            'zip': zip5[:5] if re.match(r'\d{5}', zip5 or '') else '',
+            'latitude': None,
+            'longitude': None,
+            'inspection_date': date,
+            'original_score': None,
+            'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv),
+            'priority_violations': pv,
+            'priority_foundation_violations': pfv,
+            'core_violations': cv,
+            'total_violations': len(violations),
+            'violations': violations,
+            'inspection_type': '',
+            'results': '',
+            'source': OK_SOURCE,
+            'source_url': OK_URL,
+            'source_id': 'ok_' + hashlib.md5(f'{name}|{street}|{raw_city}|{date}|{by_date[date]}'.encode()).hexdigest()[:16],
+            'metro': OK_METROS.get((_county or '').upper(), ''),
+        }
+        if unknown:
+            rec['_ok_unknown_titles'] = unknown
+        out.append(rec)
+    return out
+
+
+class _OKSession:
+    """One portal session walking one county's grid."""
+    def __init__(self, county):
+        self.county = str(county)
+        self.s = requests.Session()
+        self.s.headers.update({'User-Agent': CHROME_UA})
+
+    def _post(self, page, extra):
+        form = _pa_hidden(page)
+        form.update({'cmbCounties': self.county, 'txtSearch': ''})
+        form.update(extra)
+        last = ''
+        for attempt in range(1, OK_RETRIES + 1):
+            try:
+                time.sleep(OK_DELAY)
+                r = self.s.post(OK_URL, data=form, timeout=OK_TIMEOUT)
+                if r.status_code == 200:
+                    return r.text
+                last = f'HTTP {r.status_code}'
+            except requests.RequestException as e:
+                last = str(e)[:100]
+            if _past_deadline():
+                break
+            time.sleep(4 * attempt)
+        raise requests.RequestException(last)
+
+    def first_page(self):
+        r = self.s.get(OK_URL, timeout=OK_TIMEOUT)
+        if r.status_code != 200 or 'cmbCounties' not in r.text:
+            raise requests.RequestException(f'HTTP {r.status_code} on the search page')
+        return self._post(r.text, {'cmdSearch': 'Find'})
+
+    def open(self, page, target):
+        return self._post(page, {'__EVENTTARGET': target, '__EVENTARGUMENT': ''})
+
+
+def _ok_county(county, part, parts, since, state):
+    """Walk one county's grid; read the establishments of the list pages
+    that fall to this part. Results and failures go to `state` (under its
+    lock)."""
+    lock = state['lock']
+    label = f'county {county}' + (f' part {part + 1}/{parts}' if parts > 1 else '')
+
+    def fail(why, counted=True):
+        with lock:
+            state['incomplete'].append((county, why, counted))
+        log.warning(f"  Oklahoma: {label}: {why}")
+
+    try:
+        sess = _OKSession(county)
+        page = sess.first_page()
+    except requests.RequestException as e:
+        return fail(f'search unreadable ({e})', counted=not _past_deadline())
+    p = 1
+    while True:
+        rows = _ok_list_rows(page)
+        cur, links = _ok_pager(page)
+        if (cur is not None and cur != p) or (not rows and (p > 1 or 'dgRestaurants' in page)):
+            return fail(f'list page {p} did not open (the grid shows page {cur}, {len(rows)} rows)')
+        if not rows:
+            break                                   # a county with no establishments listed
+        if (p - 1) % parts == part:
+            if _past_deadline():
+                return fail(f'list page {p} onward not read before the deadline', counted=False)
+            for row in rows:
+                with lock:
+                    state['listed'] += 1
+                if _tp_institutional(row[0]) or OK_EXCLUDED_NAME_RE.search(row[0]):
+                    with lock:
+                        state['skipped'] += 1
+                    continue
+                detail, why = None, ''
+                for attempt in (1, 2):
+                    try:
+                        detail = _ok_detail(sess.open(page, row[5]))
+                        why = 'the answer is not a history page'
+                    except requests.RequestException as e:
+                        why = str(e)[:80]
+                    if detail and ' '.join(detail[0].split()).upper() != ' '.join(row[0].split()).upper():
+                        detail, why = None, 'the answer is another establishment'
+                    if detail or _past_deadline():
+                        break
+                    time.sleep(3)
+                if not detail:
+                    with lock:
+                        state['unread'].append((f'{county}|{row[0]}|{row[1]}', why, not _past_deadline()))
+                    continue
+                recs = _ok_records(row, detail, since)
+                with lock:
+                    state['read'] += 1
+                    state['results'].extend(recs)
+        target = _ok_next_target(page, p)
+        if not target:
+            break
+        if p >= OK_MAX_PAGES:
+            return fail(f'more than {OK_MAX_PAGES} list pages')
+        try:
+            page = sess.open(page, target)
+        except requests.RequestException as e:
+            return fail(f'list page {p + 1} unreadable ({e})', counted=not _past_deadline())
+        p += 1
+    with lock:
+        state['pages'] += p if part == 0 else 0
+        state['done'] += 1
+        if state['done'] % 10 == 0:
+            log.info(f"  Oklahoma: {state['done']} county walks done, {state['read']} establishments read, "
+                     f"{len(state['results'])} inspections")
+
+
+def fetch_oklahoma(since_date=None, limit=None):
+    """
+    Fetch Oklahoma food service inspections from the state portal (see the
+    section notes). Window: since_date, never later than OK_REREAD_DAYS ago;
+    test mode two small counties over OK_TEST_WINDOW_DAYS; no since and no
+    limit OK_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=OK_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=OK_TEST_WINDOW_DAYS if limit else OK_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    env = os.environ.get('OK_COUNTIES', '')
+    if env:
+        counties = [int(x) for x in env.split(',') if x.strip().isdigit()]
+    else:
+        counties = list(OK_TEST_COUNTIES) if limit else list(OK_COUNTY_IDS)
+    statewide = sorted(counties) == list(OK_COUNTY_IDS)
+    log.info(f"Fetching Oklahoma data (since={since}, limit={limit}, counties={len(counties)}, workers={OK_WORKERS})")
+    state = {'lock': threading.Lock(), 'results': [], 'unread': [], 'incomplete': [],
+             'listed': 0, 'read': 0, 'skipped': 0, 'pages': 0, 'done': 0}
+    tasks = []
+    for c in sorted(counties, key=lambda c: (-OK_BIG_COUNTIES.get(c, 1), c)):   # the long walks first
+        parts = OK_BIG_COUNTIES.get(c, 1)
+        tasks.extend((c, part, parts) for part in range(parts))
+    with ThreadPoolExecutor(max_workers=OK_WORKERS) as pool:
+        for f in [pool.submit(_ok_county, c, part, parts, since, state) for c, part, parts in tasks]:
+            f.result()
+    results = state['results']
+    unknown = collections_Counter()
+    cited = 0
+    for rec in results:
+        cited += len(rec['violations'])
+        for t in rec.pop('_ok_unknown_titles', []):
+            unknown[t] += 1
+    log.info(f"  Oklahoma: {state['listed']} establishments listed on {state['pages']} pages, {state['read']} read, "
+             f"{state['skipped']} left out by name")
+    if unknown:
+        log.warning(f"  Oklahoma: {sum(unknown.values())} cited lines with a title not in OK_ITEMS "
+                    f"(keyword tier): {dict(unknown.most_common(8))}")
+    for key, _why, counted in state['unread']:
+        _hold_window_start(OK_SOURCE, since, counted=counted, key=key)
+    if state['unread']:
+        why = collections_Counter(w for _, w, _ in state['unread'])
+        log.warning(f"  Oklahoma: {len(state['unread'])} establishments unread, held: {dict(why.most_common(5))}")
+    for county, why, counted in state['incomplete']:
+        _hold_window_start(OK_SOURCE, since, counted=counted, key=f'county {county}')
+    if state['incomplete']:
+        cut = all(not counted for _, _, counted in state['incomplete'])
+        _set_group_status(OK_GROUP, 'skipped' if cut else 'error',
+                          f"{len(state['incomplete'])} county walk(s) not finished: "
+                          + '; '.join(f'{c}: {w}' for c, w, _ in state['incomplete'][:3]))
+    elif state['unread'] and len(state['unread']) * 20 > max(1, state['read']):
+        _set_group_status(OK_GROUP, 'error', f"{len(state['unread'])} establishments unread")
+    if statewide and not state['incomplete'] and state['listed'] < OK_MIN_ESTABLISHMENTS:
+        raise RuntimeError(f"Oklahoma: only {state['listed']} establishments listed statewide; the site changed")
+    if cited >= 50 and sum(unknown.values()) > cited * OK_UNKNOWN_TITLE_MAX_SHARE:
+        raise RuntimeError(f"Oklahoma: {sum(unknown.values())} of {cited} cited lines carry a title the form table "
+                           f"does not know; the form changed")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Oklahoma: {len(results)} inspections from {state['read']} establishments")
+    return results
+
+
+# ─── MICHIGAN COUNTIES (Sword Solutions: eight county health departments) ────
+# Oakland, Wayne (outside Detroit, which has its own source), Washtenaw
+# (Ann Arbor), Livingston, Muskegon, Allegan, Grand Traverse (Traverse City)
+# and Marquette counties publish their food service inspections on
+# swordsolutions.com/inspections, a WordPress page over JSON calls to
+# admin-ajax.php (robots.txt allows that path). Probed live 2026-11-30:
+#   get_locations  one row per location inspected in [from_date, to_date],
+#                  20 a page, sorted by name. A ONE-DAY range answers that
+#                  day's inspection header for each location (HeaderID,
+#                  IncidentType, IncidentDate, address, coordinates). A longer
+#                  range answers ONE header per location and not the newest
+#                  (a place inspected 11/10 and 11/20 listed once, with the
+#                  11/10 visit), so the fetcher lists day by day.
+#   get_details    one inspection's cited violations: the Food Code section,
+#                  the county's own tier (PfcFlag P / F / C) and the
+#                  inspector's words (Comments; Oakland writes them in
+#                  Problems and leaves Comments empty).
+# No score is published ('Score' and 'CriticalCount' are 0 on every row):
+# risk = 100 - 5P - 2PF - C over the cited lines, tiers as the county states
+# them. Only ROUTINE inspections ship (MI_ROUTINE_RE). A follow-up reprints
+# the routine visit's items with a note on each ("CORRECTED", "PLUMBING
+# REPAIRED"), so its lines are not new citations; Oakland's consultations and
+# complaint investigations carry no lines at all and would each read as a
+# clean 100; 60-day, new-owner and change-of-ownership visits are openings.
+# A line ships as the inspector's words alone. The code's title is used only
+# when there are none, and never when the title itself would read as a pest
+# or sewage finding ("Controlling Pests"): then the line is "Food Code
+# <section>".
+# The list has no establishment type: schools, churches, mobile and
+# transitory units (STFU) and concessions are left out by name.
+# The counties post at very different speeds (2026-11-30: Oakland, Washtenaw,
+# Livingston and Marquette within two weeks; Muskegon and Wayne about two
+# months late; Grand Traverse eight months; Allegan a year), so each county
+# is its own source label with its own window: MI_REREAD_DAYS before its own
+# newest shipped inspection, never more than MI_HISTORY_DAYS back. An
+# inspection posted with a date more than MI_REREAD_DAYS before the county's
+# newest is missed.
+MI_AJAX = 'https://swordsolutions.com/wp-admin/admin-ajax.php'
+MI_PORTAL = 'https://swordsolutions.com/inspections/'
+MI_GROUP = 'Michigan counties'
+MI_COUNTIES = {
+    65: ('Oakland', 'Oakland County Health Division'),
+    33: ('Wayne', 'Wayne County Public Health Division'),
+    28: ('Washtenaw', 'Washtenaw County Health Department'),
+    31: ('Livingston', 'Livingston County Health Department'),
+    32: ('Muskegon', 'Public Health Muskegon County'),
+    38: ('Allegan', 'Allegan County Health Department'),
+    40: ('Grand Traverse', 'Grand Traverse County Health Department'),
+    39: ('Marquette', 'Marquette County Health Department'),
+}
+MI_TEST_COUNTIES = (28, 31)
+MI_WORKERS = int(os.environ.get('MI_WORKERS', '4'))
+MI_DELAY = float(os.environ.get('MI_DELAY', '0.15'))
+MI_RETRIES = 4
+MI_TIMEOUT = 90
+MI_PAGE_ROWS = 20
+MI_MAX_PAGES = 60                     # 1,200 locations in one county on one day: the list changed
+MI_REREAD_DAYS = 30
+MI_HISTORY_DAYS = 400
+MI_TEST_WINDOW_DAYS = 7
+MI_UNKNOWN_TIER_MAX_SHARE = 0.2
+MI_TIERS = {'P': 'priority', 'F': 'priority_foundation', 'C': 'core',
+            'N': 'priority'}          # 'N': the page's "Violation (Critical)", pre-2013 codes
+# Muskegon County calls its routine visit a FULL EVALUATION (SEASONAL for a
+# place open part of the year); its follow-ups are FOLLOW-UP EVALUATIONs.
+MI_ROUTINE_RE = re.compile(r'^\s*(?:routine\b|(?:full|seasonal) evaluation\b)', re.I)
+MI_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:stfu|mobile|food ?trucks?|push ?carts?|trailers?|concessions?|vending|temporary|"
+    r"church(?!'?s\b)|parish|methodist|lutheran|presbyterian|baptist|catholic|"
+    r"food servic\w*|food svc)\b", re.I)
+MI_BOX = (41.6, 48.4, -90.5, -82.3)   # the state, for the portal's own coordinates
+_MI_LOCAL = threading.local()
+
+
+def _mi_call(action, **params):
+    """One admin-ajax call -> the decoded JSON list. Raises RequestException
+    when the answer is not a list (WordPress answers '0' to a failed action)."""
+    s = getattr(_MI_LOCAL, 'session', None)
+    if s is None:
+        s = _MI_LOCAL.session = requests.Session()
+        s.headers.update({'User-Agent': CHROME_UA, 'Referer': MI_PORTAL})
+    q = {'action': action}
+    q.update(params)
+    last = ''
+    for attempt in range(1, MI_RETRIES + 1):
+        try:
+            time.sleep(MI_DELAY)
+            r = s.get(MI_AJAX, params=q, timeout=MI_TIMEOUT)
+            if r.status_code == 200:
+                data = _mi_decode(r.content)
+                if isinstance(data, list):
+                    return data
+                last = 'the answer is not a list'
+            else:
+                last = f'HTTP {r.status_code}'
+        except (requests.RequestException, ValueError) as e:
+            last = str(e)[:100]
+        if attempt == MI_RETRIES or _past_deadline():
+            break
+        time.sleep(4 * attempt)
+    raise requests.RequestException(last)
+
+
+def _mi_decode(raw):
+    """The JSON body. The site sends Windows-1252 bytes inside some comments
+    (a degree sign), which are not UTF-8."""
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        text = raw.decode('cp1252', errors='replace')
+    return json.loads(text)
+
+
+def _mi_day_rows(county, day):
+    """The inspection headers of one county on one day (ISO), every page."""
+    mdy = datetime.strptime(day, '%Y-%m-%d').strftime('%m/%d/%Y')
+    rows, seen = [], set()
+    for page in range(MI_MAX_PAGES):
+        got = _mi_call('get_locations', County=county, Address='', City='', License='', Name='',
+                       from_date=mdy, to_date=mdy, partial='on', page=page, type='sword', total=10)
+        for r in got:
+            if not isinstance(r, dict):
+                raise requests.RequestException('a list row is not an object')
+            hid = str(r.get('HeaderID') or '')
+            if not hid or hid in seen:
+                continue
+            seen.add(hid)
+            rows.append(r)
+        if len(got) < MI_PAGE_ROWS:
+            return rows
+    raise RuntimeError(f'Michigan county {county}: {day} still lists rows after {MI_MAX_PAGES} pages')
+
+
+def _mi_city(raw, county):
+    """'TOWNSHIP OF WEST BLOOMFIELD' -> 'West Bloomfield Township', 'VILLAGE
+    OF MILFORD' -> 'Milford', 'COMMERCE TWP' -> 'Commerce Township', and
+    Oakland's 'Novi City' -> 'Novi' (the county has no town named '... City')."""
+    s = ' '.join((raw or '').split())
+    m = re.match(r'^(?:charter )?township of (.+)$', s, re.I) or re.match(r'^(.+?)\s+twp\.?$', s, re.I)
+    if m:
+        return f'{_nc_title(m.group(1))} Township'
+    s = re.sub(r'^(?:city|village) of ', '', s, flags=re.I)
+    if county == 65:
+        s = re.sub(r'\s+city$', '', s, flags=re.I)
+    return _nc_title(s)
+
+
+def _mi_line(d):
+    """(tier or None, text) for one cited violation."""
+    g = lambda k: ' '.join(str(d.get(k) or '').split())
+    code = g('Violation')
+    title = re.sub(r'^\s*' + re.escape(code) + r'\s*-\s*', '', g('ViolationCategory')).strip(' .') if code else g('ViolationCategory')
+    words = g('Comments')
+    if not words:
+        words = '; '.join(x for x in (g('Items'), g('Problems'), g('Locations')) if x)
+    if not words:
+        words = title
+        if not words or has_active_pest_or_sewage(words) or _mi_title_names_pest(words):
+            words = f'Food Code {code}' if code else 'Violation cited'
+    return MI_TIERS.get(g('PfcFlag').upper()), _mi_sentence(words)[:500]
+
+
+def _mi_sentence(s):
+    """An ALL-CAPS narrative in sentence case (Washtenaw's inspectors write
+    in capitals); anything else as written."""
+    if not s.isupper():
+        return s
+    s = re.sub(r'(^|[.!?:]\s+)([a-z])', lambda m: m.group(1) + m.group(2).upper(), s.lower())
+    s = re.sub(r'\b(tcs|pic|rte|phf)\b', lambda m: m.group(1).upper(), s, flags=re.I)
+    return re.sub(r'(\d\s?)(f|ppm)\b', lambda m: m.group(1) + ('F' if m.group(2) == 'f' else 'ppm'), s)
+
+
+def _mi_title_names_pest(title):
+    return bool(re.search(r'\b(?:pests?|rodents?|insects?|vermin|sewage)\b', title or '', re.I))
+
+
+def _mi_record(row, details, county):
+    """The record for one routine inspection and the lines whose tier the
+    county did not state; None when the header is unusable."""
+    label = MI_COUNTIES[county][1]
+    name = ' '.join(str(row.get('Name') or '').split())
+    street = ' '.join(str(row.get('Address') or '').split())
+    city = _mi_city(row.get('City'), county)
+    date = str(row.get('IncidentDate') or '')[:10]
+    if not name or not street or not city or len(date) != 10:
+        return None, 0
+    violations, unknown = [], 0
+    for d in details:
+        if not isinstance(d, dict):
+            return None, 0
+        tier, text = _mi_line(d)
+        cat, kw_tier, _ = classify_violation(text)
+        if tier is None:
+            unknown += 1
+            tier = kw_tier
+        violations.append([cat, tier, text])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    lat = lng = None
+    try:
+        la, lo = float(row.get('Latitude') or 0), float(row.get('Longitude') or 0)
+        if MI_BOX[0] <= la <= MI_BOX[1] and MI_BOX[2] <= lo <= MI_BOX[3]:
+            lat, lng = la, lo
+    except (TypeError, ValueError):
+        pass
+    verdict = str(row.get('Compliance') or '').strip().lower()
+    zip5 = re.match(r'\d{5}', str(row.get('ZipCode') or '').strip())
+    return {
+        'name': _ok_name(name),
+        'address': _nc_title(street),
+        'city': city,
+        'state': 'MI',
+        'zip': zip5.group(0) if zip5 else '',
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': ' '.join(str(row.get('IncidentType') or '').split()),
+        'results': {'true': 'Compliant', 'false': 'Non-Compliant'}.get(verdict, ''),
+        'source': label,
+        'source_url': MI_PORTAL,
+        'source_id': f"sw_{row.get('HeaderID')}",
+        'metro': '',
+    }, unknown
+
+
+def _mi_ships(row):
+    """True for a routine inspection of a place that is a restaurant by name."""
+    name = str(row.get('Name') or '')
+    if str(row.get('IsDeleted') or '0').strip() == '1':
+        return False
+    if not MI_ROUTINE_RE.match(str(row.get('IncidentType') or '')):
+        return False
+    return not (MI_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
+                or DFW_HOLE_NON_RESTAURANT_RE.search(name))
+
+
+def _mi_window_start(label, since, now):
+    """A county's window start (ISO): `since`, never later than
+    MI_REREAD_DAYS ago, and MI_REREAD_DAYS before the county's own newest
+    shipped inspection (not more than MI_HISTORY_DAYS back)."""
+    fmt = '%Y-%m-%d'
+    start = min(since, (now - timedelta(days=MI_REREAD_DAYS)).strftime(fmt))
+    latest = (((_FRESHNESS or {}).get('sources') or {}).get(label) or {}).get('latest', '')
+    try:
+        own = (datetime.strptime(latest[:10], fmt) - timedelta(days=MI_REREAD_DAYS)).strftime(fmt)
+    except ValueError:
+        return start
+    return min(start, max(own, (now - timedelta(days=MI_HISTORY_DAYS)).strftime(fmt)))
+
+
+def fetch_michigan(since_date=None, limit=None):
+    """
+    Fetch routine food service inspections of the eight Michigan counties on
+    Sword Solutions (see the section notes). Window per county: see
+    _mi_window_start; test mode two counties over MI_TEST_WINDOW_DAYS; no
+    since and no limit MI_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    env = os.environ.get('MI_COUNTIES', '')
+    if env:
+        counties = [int(x) for x in env.split(',') if x.strip().isdigit() and int(x) in MI_COUNTIES]
+    else:
+        counties = list(MI_TEST_COUNTIES) if limit else list(MI_COUNTIES)
+    until = os.environ.get('MI_UNTIL_DATE', '') or now.strftime(fmt)
+    tasks = []
+    for c in counties:
+        label = MI_COUNTIES[c][1]
+        if since_date:
+            start = _mi_window_start(label, str(since_date)[:10], now)
+        elif limit:
+            start = (now - timedelta(days=MI_REREAD_DAYS + MI_TEST_WINDOW_DAYS)).strftime(fmt)
+        else:
+            start = (now - timedelta(days=MI_HISTORY_DAYS)).strftime(fmt)
+        end = until if not (limit and not since_date) else (now - timedelta(days=MI_REREAD_DAYS)).strftime(fmt)
+        d = datetime.strptime(start, fmt)
+        while d.strftime(fmt) <= end:
+            tasks.append((d.strftime(fmt), c))
+            d += timedelta(days=1)
+        log.info(f"  Michigan: {MI_COUNTIES[c][0]} County from {start}")
+    tasks.sort()
+    log.info(f"Fetching Michigan county data ({len(counties)} counties, {len(tasks)} county-days, "
+             f"workers={MI_WORKERS}, limit={limit})")
+
+    def list_day(task):
+        day, c = task
+        if _past_deadline():
+            return task, None, 'deadline'
+        try:
+            return task, _mi_day_rows(c, day), ''
+        except requests.RequestException as e:
+            return task, None, str(e)[:80]
+
+    headers, list_failed, types = [], [], collections_Counter()
+    with ThreadPoolExecutor(max_workers=MI_WORKERS) as pool:
+        for (day, c), rows, why in pool.map(list_day, tasks):
+            if rows is None:
+                list_failed.append((day, c, why))
+                continue
+            for r in rows:
+                if str(r.get('County') or '') != str(c) or str(r.get('IncidentDate') or '')[:10] != day:
+                    continue
+                types[' '.join(str(r.get('IncidentType') or '').split())] += 1
+                if _mi_ships(r):
+                    headers.append((day, c, r))
+    log.info(f"  Michigan: {sum(types.values())} inspections listed, {len(headers)} routine restaurant "
+             f"inspections to read; types {dict(types.most_common(12))}")
+    for day, c, why in list_failed:
+        _hold_freshness(MI_COUNTIES[c][1], day, counted=(why != 'deadline'), key='list')
+    if list_failed:
+        log.warning(f"  Michigan: {len(list_failed)} county-days not listed, held: "
+                    f"{[(d, MI_COUNTIES[c][0], w) for d, c, w in list_failed[:4]]}")
+
+    def read(item):
+        day, c, row = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            return item, _mi_call('get_details', header_id=row.get('HeaderID')), ''
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+
+    results, unread, unknown, cited, done = [], [], 0, 0, 0
+    headers.sort(key=lambda h: (h[0], h[1], str(h[2].get('HeaderID'))))      # oldest first: a cut drops the newest tail
+    if limit:
+        headers = headers[-limit:]
+    with ThreadPoolExecutor(max_workers=MI_WORKERS) as pool:
+        for (day, c, row), details, why in pool.map(read, headers):
+            done += 1
+            if done % 2000 == 0:
+                log.info(f"  Michigan: {done}/{len(headers)} inspections read")
+            rec = None
+            if details is not None:
+                rec, unk = _mi_record(row, details, c)
+                why = why or 'unusable header or line'
+            if rec is None:
+                unread.append((day, c, str(row.get('HeaderID')), why))
+                continue
+            unknown += unk
+            cited += len(rec['violations'])
+            results.append(rec)
+    for day, c, hid, why in unread:
+        _hold_freshness(MI_COUNTIES[c][1], day, counted=(why != 'deadline'), key=hid)
+    if unread:
+        whys = collections_Counter(w for _, _, _, w in unread)
+        log.warning(f"  Michigan: {len(unread)} inspections unread, held: {dict(whys.most_common(4))}")
+    if unknown:
+        log.warning(f"  Michigan: {unknown} of {cited} cited lines state no tier (keyword tier)")
+    if cited >= 50 and unknown > cited * MI_UNKNOWN_TIER_MAX_SHARE:
+        raise RuntimeError(f"Michigan: {unknown} of {cited} cited lines state no tier; the PfcFlag field changed")
+    cut = [1 for _, _, w in list_failed if w == 'deadline'] + [1 for _, _, _, w in unread if w == 'deadline']
+    if list_failed or len(unread) * 20 > max(20, len(headers)):
+        whole = len(cut) == len(list_failed) + len(unread)
+        _set_group_status(MI_GROUP, 'skipped' if whole else 'error',
+                          f"{len(list_failed)} county-days not listed, {len(unread)} inspections unread")
+    by_county = collections_Counter(r['source'] for r in results)
+    newest = {}
+    for r in results:
+        newest[r['source']] = max(newest.get(r['source'], ''), r['inspection_date'])
+    log.info(f"Michigan counties: {len(results)} inspections; "
+             + ', '.join(f"{s.split(' County')[0].replace('Public Health ', '')} {n} (newest {newest[s]})"
+                         for s, n in by_county.most_common()))
+    return results
+
+
+# ─── LAKE COUNTY, IL (Tyler healthinspections.us, letter search + reports) ───
+# The Lake County Health Department (Waukegan, Gurnee, Highland Park,
+# Libertyville, Mundelein, Vernon Hills, Lake Zurich; north of Cook County)
+# publishes on il.healthinspections.us/lake (probed live 2026-11-30):
+#   search.cfm?searchStrLetter=D&first=0&searchStartDate=&searchEndDate=
+#       the facilities under one first letter with ANY inspection in the
+#       range, 25 a page (start=1, 26, ...); the row shows the facility's
+#       LAST inspection, whatever the range. A search without a letter or
+#       with a ZIP and dates answers nothing.
+#   inspections.cfm?permitDetailID=   the facility's whole history: date,
+#       type, report link
+#   ../_templates/132/Food Inspection/_report_full.cfm?inspectionID=
+#       the Illinois form (the FDA 2017 form plus items 57-59): items 1-29
+#       with the compliance mark circled, 30-59 with an X when out, then one
+#       row per cited provision: form item, the county's own tier (P / PF /
+#       C, ', R' for a repeat), the Food Code section, the provision's text
+#       and, in a bold underlined span, the inspector's words.
+# No score is published: 100 - 5P - 2PF - C over the cited provisions, on the
+# county's own tiers. The line that ships is the inspector's words; the
+# provision's text is never shipped (6-501.111 names every pest).
+# Only Routine and Routine/Educational visits ship: a Follow-up or Complaint
+# report that finds its one item corrected cites nothing and would read as a
+# clean 100, an Opening is the pre-opening visit, and 'Closed facility' is
+# the county's note that the place went out of business (a facility whose
+# newest entry is that note ships nothing).
+# A report is complete when the items its rows cite are exactly the items
+# the grid marks OUT / X and the header's risk factor count is the number of
+# OUT items in 1-29; anything else is unread (dropped and held), so a layout
+# change can never read as a clean 100.
+LAKE_BASE = 'https://il.healthinspections.us/lake/'
+LAKE_REPORT_URL = 'https://il.healthinspections.us/_templates/132/Food%20Inspection/_report_full.cfm?inspectionID={}'
+LAKE_GROUP = 'Lake County IL'
+LAKE_SOURCE = 'Lake County IL Health Department'
+LAKE_LETTERS = '123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+LAKE_TEST_LETTERS = 'DK'
+LAKE_PAGE_ROWS = 25
+LAKE_MAX_PAGES = 200                  # 5,000 facilities under one letter: the list changed
+LAKE_WORKERS = int(os.environ.get('LAKE_WORKERS', '3'))
+LAKE_DELAY = float(os.environ.get('LAKE_DELAY', '0.3'))
+LAKE_RETRIES = 4
+LAKE_TIMEOUT = 90
+LAKE_REREAD_DAYS = 14
+LAKE_HISTORY_DAYS = 400
+LAKE_TEST_WINDOW_DAYS = 7
+LAKE_UNREAD_ERROR_MIN = 25
+LAKE_MIN_GRID_MARKS = 20              # circled marks among items 1-29 on a real report
+LAKE_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+LAKE_CLOSED_TYPE_RE = re.compile(r'^\s*closed facility\b', re.I)
+LAKE_TIERS = {'P': 'priority', 'PF': 'priority_foundation', 'C': 'core'}
+LAKE_ROW_RE = re.compile(
+    r'inspections\.cfm\?permitDetailID=(\d+)&search=1"[^>]*>(.*?)</a>\s*</b>\s*<br\s*/?>\s*<i>(.*?)</i>', re.S)
+LAKE_HEADER_RE = re.compile(
+    r'<div class="GEI_Header">\s*(.*?)\s*<div[^>]*>\s*<i>(.*?)</i>', re.S)
+LAKE_HISTORY_RE = re.compile(
+    r'_report_full\.cfm\?inspectionID=(\d+)"[^>]*>\s*(\d{2}/\d{2}/\d{4})\s*</a>\s*</b>\s*</td>\s*'
+    r'<td[^>]*>\s*([^<]*?)\s*</td>', re.S)
+LAKE_CITY_LINE_RE = re.compile(r'^\s*(.*?),\s*IL\b\s*(\d{5})?')        # the ZIP is sometimes missing
+LAKE_GRID_ROW_RE = re.compile(r'<tr[^>]*>\s*<td[^>]*>\s*(\d{1,2})\s*</td>(.*?)</tr>', re.S)
+LAKE_CIRCLED_RE = re.compile(r'border:\s*solid 1px[^>]*>\s*(IN|OUT|N/A|N/O)\s*<', re.I)
+LAKE_X_RE = re.compile(r'^\s*<td[^>]*>\s*(X|&nbsp;|)\s*</td>', re.I)
+LAKE_OBS_RE = re.compile(
+    r'<td[^>]*width:40px[^>]*>\s*(\d{1,2})\s*</td>\s*<td[^>]*width:45px[^>]*>\s*([^<]*?)\s*</td>\s*'
+    r'<td[^>]*width:100px[^>]*>\s*([^<]*?)\s*</td>\s*<td[^>]*>(.*?)</td>', re.S)
+LAKE_WORDS_RE = re.compile(r'<span style="font-weight:\s*bold;\s*text-decoration:\s*underline;?">(.*?)</span>', re.S)
+LAKE_RF_COUNT_RE = re.compile(r'No\. of Risk Factor/Intervention Violations\s*(?:<[^>]+>\s*)*(\d+)', re.S)
+LAKE_DATE_RE = re.compile(r'\bDate\s+(\d{2}/\d{2}/\d{4})\s+Time In')
+LAKE_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:mobile|food ?trucks?|push ?carts?|trailers?|concessions?|vending|temporary|commissary|"
+    r"church(?!'?s\b)|parish|methodist|lutheran|presbyterian|baptist|catholic|synagogue|temple|"
+    r"food pantry|soup kitchen|shelter|foundation|"
+    r"kiddie|kinder ?care|montessori|preschool|pre-school|head ?start|nursery|children'?s house|drop-in|"
+    r"champions @|senior living|"
+    r"dollar (?:tree|general)|family dollar|walgreens|cvs|"
+    r"food servic\w*|food svc)\b", re.I)
+_LAKE_LOCAL = threading.local()
+
+
+def _lake_get(url, referer=None):
+    """One GET -> the page text. Raises RequestException after LAKE_RETRIES.
+    (Camden County NJ, on the same vendor's servers, reads through it too.)"""
+    s = getattr(_LAKE_LOCAL, 'session', None)
+    if s is None:
+        s = _LAKE_LOCAL.session = requests.Session()
+        s.headers.update({'User-Agent': CHROME_UA})
+    last = ''
+    for attempt in range(1, LAKE_RETRIES + 1):
+        try:
+            time.sleep(LAKE_DELAY)
+            r = s.get(url, timeout=LAKE_TIMEOUT, headers={'Referer': referer or LAKE_BASE + 'index.cfm'})
+            if r.status_code == 200 and r.text:
+                return r.text
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if attempt == LAKE_RETRIES or _past_deadline():
+            break
+        time.sleep(5 * attempt)
+    raise requests.RequestException(last)
+
+
+def _lake_mdy(iso):
+    return datetime.strptime(iso, '%Y-%m-%d').strftime('%m/%d/%Y')
+
+
+def _lake_iso(mdy):
+    try:
+        return datetime.strptime(mdy, '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _lake_text(fragment):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', fragment or '')).replace('\xa0', ' ').split())
+
+
+def _lake_rows(page):
+    """[(permit id, name)] of one search page, or None when the page is not
+    a result page (no 'Search Results' heading)."""
+    if 'Search Results' not in page:
+        return None
+    return [(m.group(1), _lake_text(m.group(2))) for m in LAKE_ROW_RE.finditer(page)]
+
+
+def _lake_letter(letter, start, end):
+    """Every facility under `letter` with an inspection in start..end (ISO):
+    {permit id: name}."""
+    out = {}
+    for n in range(LAKE_MAX_PAGES):
+        url = (f'{LAKE_BASE}search.cfm?start={1 + n * LAKE_PAGE_ROWS}&searchStrCuisine=&searchStrFacility='
+               f'&searchStrZip=&searchStrLetter={letter}&first=0&searchStrLetter2=&searchStrAddress='
+               f'&searchStrCity=&searchStartDate={_lake_mdy(start)}&searchEndDate={_lake_mdy(end)}')
+        rows = _lake_rows(_lake_get(url))
+        if rows is None:
+            raise requests.RequestException('not a result page')
+        fresh = [r for r in rows if r[0] not in out]
+        if rows and not fresh:
+            raise requests.RequestException(f'page {n + 1} repeats the page before it')
+        out.update(fresh)
+        if len(rows) < LAKE_PAGE_ROWS:
+            return out
+    raise RuntimeError(f'Lake County IL: letter {letter} still lists rows after {LAKE_MAX_PAGES} pages')
+
+
+def _lake_facility(page):
+    """{'name', 'address', 'city', 'zip', 'inspections': [(id, ISO date,
+    type)]} from a facility page, newest first as printed; None when the
+    page has no header or no inspection. 'city' is '' when the page prints
+    no town (", IL 60047"): the caller leaves that facility out."""
+    m = LAKE_HEADER_RE.search(page)
+    if not m:
+        return None
+    name = _lake_text(m.group(1))
+    parts = re.split(r'<br\s*/?>', m.group(2))
+    street = _lake_text(parts[0])
+    cm = LAKE_CITY_LINE_RE.match(_lake_text(parts[1]) if len(parts) > 1 else '')
+    hist = [(i, _lake_iso(d), ' '.join(t.split())) for i, d, t in LAKE_HISTORY_RE.findall(page)]
+    hist = [h for h in hist if h[1]]
+    if not name or not street or not cm or not hist:
+        return None
+    return {'name': name, 'address': street, 'city': cm.group(1).strip(), 'zip': cm.group(2) or '',
+            'inspections': hist}
+
+
+def _lake_report(page):
+    """{'date', 'out': set of items the grid marks OUT / X, 'lines': [(item,
+    tier or None, code, words)]} from a report, or (None, why)."""
+    text = _lake_text(re.sub(r'<script.*?</script>|<style.*?</style>', ' ', page, flags=re.S | re.I))
+    dm = LAKE_DATE_RE.search(text)
+    cm = LAKE_RF_COUNT_RE.search(page)
+    if not dm or not cm:
+        return None, 'no date or no risk factor count'
+    cut = page.find('OBSERVATIONS AND CORRECTIVE ACTIONS')
+    if cut < 0:
+        return None, 'no observations section'
+    grid, obs = page[:cut], page[cut:]
+    marks, out = 0, set()
+    for num, rest in LAKE_GRID_ROW_RE.findall(grid):
+        n = int(num)
+        if 1 <= n <= 29:
+            c = LAKE_CIRCLED_RE.search(rest)
+            if c:
+                marks += 1
+                if c.group(1).upper() == 'OUT':
+                    out.add(n)
+        elif 30 <= n <= 59:
+            x = LAKE_X_RE.match(rest)
+            if x and x.group(1).upper() == 'X':
+                out.add(n)
+    if marks < LAKE_MIN_GRID_MARKS:
+        return None, f'{marks} compliance marks in the grid'
+    if int(cm.group(1)) != sum(1 for n in out if n <= 29):
+        return None, 'the risk factor count is not the number of OUT items'
+    lines = []
+    for num, tier, code, cell in LAKE_OBS_RE.findall(obs):
+        words = ' '.join(_lake_text(w) for w in LAKE_WORDS_RE.findall(cell)).strip()
+        lines.append((int(num), LAKE_TIERS.get(tier.split(',')[0].strip().upper()), ' '.join(code.split()), words))
+    if {l[0] for l in lines} != out:
+        return None, 'the cited rows are not the items marked out'
+    return {'date': _lake_iso(dm.group(1)), 'out': out, 'lines': lines}, ''
+
+
+def _lake_ships(name):
+    return not (LAKE_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
+                or DFW_HOLE_NON_RESTAURANT_RE.search(name) or PHL_NON_FOOD_NAME_RE.search(name))
+
+
+def _lake_record(fac, insp, report):
+    """The record for one routine inspection and how many of its lines state
+    no tier."""
+    insp_id, date, itype = insp
+    violations, unknown = [], 0
+    for item, tier, code, words in report['lines']:
+        text = _mi_sentence(words)[:500] if words else (f'Food Code {code}' if code else f'Form item {item}')
+        cat, kw_tier, _ = classify_violation(text)
+        if tier is None:
+            unknown += 1
+            tier = CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item) or kw_tier
+        violations.append([cat, tier, text])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    return {
+        'name': _ok_name(fac['name']),
+        'address': _nc_title(fac['address']),
+        'city': _nc_title(fac['city']),
+        'state': 'IL',
+        'zip': fac['zip'],
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': itype,
+        'results': '',
+        'source': LAKE_SOURCE,
+        'source_url': LAKE_REPORT_URL.format(insp_id),
+        'source_id': f'lkil_{insp_id}',
+        'metro': '',
+    }, unknown
+
+
+def fetch_lake_il(since_date=None, limit=None):
+    """
+    Fetch routine food inspections of Lake County, IL (see the section
+    notes). Window: since_date, never later than LAKE_REREAD_DAYS ago; test
+    mode two letters over LAKE_TEST_WINDOW_DAYS; no since and no limit
+    LAKE_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    today = now.strftime(fmt)
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=LAKE_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=LAKE_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=LAKE_HISTORY_DAYS)).strftime(fmt)
+    letters = LAKE_TEST_LETTERS if (limit and not since_date) else LAKE_LETTERS
+    log.info(f"Fetching Lake County IL data (since={start}, {len(letters)} letters, workers={LAKE_WORKERS}, limit={limit})")
+
+    def list_letter(letter):
+        if _past_deadline():
+            return letter, None, 'deadline'
+        try:
+            return letter, _lake_letter(letter, start, today), ''
+        except requests.RequestException as e:
+            return letter, None, str(e)[:80]
+
+    listed, list_failed = {}, []
+    with ThreadPoolExecutor(max_workers=LAKE_WORKERS) as pool:
+        for letter, rows, why in pool.map(list_letter, letters):
+            if rows is None:
+                list_failed.append((letter, why))
+            else:
+                listed.update(rows)
+    for letter, why in list_failed:
+        _hold_window_start(LAKE_SOURCE, start, counted=(why != 'deadline'), key=f'letter:{letter}')
+    if list_failed:
+        log.warning(f"  Lake County IL: {len(list_failed)} letters not listed, held: {list_failed[:5]}")
+    facilities = sorted((pid, name) for pid, name in listed.items() if _lake_ships(name))
+    log.info(f"  Lake County IL: {len(listed)} facilities inspected since {start}, {len(facilities)} read "
+             f"({len(listed) - len(facilities)} left out by name)")
+    if limit:
+        facilities = facilities[:max(5, min(limit, 40))]
+
+    def read_facility(item):
+        pid, name = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            fac = _lake_facility(_lake_get(f'{LAKE_BASE}inspections.cfm?permitDetailID={pid}'))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        return item, fac, '' if fac else 'no header or no inspection on the facility page'
+
+    todo, fac_failed, types, closed, no_town = [], [], collections_Counter(), 0, 0
+    with ThreadPoolExecutor(max_workers=LAKE_WORKERS) as pool:
+        for (pid, name), fac, why in pool.map(read_facility, facilities):
+            if fac is None:
+                fac_failed.append((pid, why))
+                continue
+            if not fac['city']:
+                no_town += 1             # the county's record has no town: nothing to file it under
+                continue
+            if LAKE_CLOSED_TYPE_RE.match(fac['inspections'][0][2]):
+                closed += 1
+                continue
+            for insp in fac['inspections']:
+                if insp[1] < start:
+                    continue
+                types[insp[2]] += 1
+                if LAKE_ROUTINE_RE.match(insp[2]):
+                    todo.append((fac, insp))
+    for pid, why in fac_failed:
+        _hold_window_start(LAKE_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{pid}')
+    if fac_failed:
+        whys = collections_Counter(w for _, w in fac_failed)
+        log.warning(f"  Lake County IL: {len(fac_failed)} facility pages unread, held: {dict(whys.most_common(4))}")
+    todo.sort(key=lambda t: (t[1][1], int(t[1][0])))             # oldest first: a cut drops the newest tail
+    log.info(f"  Lake County IL: {len(todo)} routine inspections to read; types {dict(types.most_common(10))}; "
+             f"{closed} closed facilities left out"
+             f"{f', {no_town} with no town on their page left out' if no_town else ''}")
+
+    def read_report(item):
+        fac, insp = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            report, why = _lake_report(_lake_get(LAKE_REPORT_URL.format(insp[0])))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        if report and report['date'] != insp[1]:
+            return item, None, "the report is another day's"
+        return item, report, why
+
+    results, unread, unknown, cited, done = [], [], 0, 0, 0
+    with ThreadPoolExecutor(max_workers=LAKE_WORKERS) as pool:
+        for (fac, insp), report, why in pool.map(read_report, todo):
+            done += 1
+            if done % 1000 == 0:
+                log.info(f"  Lake County IL: {done}/{len(todo)} reports read")
+            if report is None:
+                unread.append((insp[1], insp[0], why))
+                continue
+            rec, unk = _lake_record(fac, insp, report)
+            unknown += unk
+            cited += len(rec['violations'])
+            results.append(rec)
+    for date, iid, why in unread:
+        _hold_freshness(LAKE_SOURCE, date, counted=(why != 'deadline'), key=iid)
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  Lake County IL: {len(unread)} reports unread, held: {dict(whys.most_common(6))}")
+    if unknown:
+        log.warning(f"  Lake County IL: {unknown} of {cited} cited lines state no tier (form item tier)")
+    if cited >= 50 and unknown * 5 > cited:
+        raise RuntimeError(f"Lake County IL: {unknown} of {cited} cited lines state no tier; the report changed")
+    bad = len(list_failed) + len(fac_failed) + len(unread)
+    cut = (sum(1 for _, w in list_failed if w == 'deadline') + sum(1 for _, w in fac_failed if w == 'deadline')
+           + sum(1 for _, _, w in unread if w == 'deadline'))
+    if len(unread) >= LAKE_UNREAD_ERROR_MIN and len(unread) * 2 > len(results) and not cut:
+        raise RuntimeError(f"Lake County IL: {len(unread)} of {len(todo)} reports unread; the report changed")
+    if list_failed or fac_failed or len(unread) * 20 > max(20, len(todo)):
+        _set_group_status(LAKE_GROUP, 'skipped' if cut == bad else 'error',
+                          f"{len(list_failed)} letters not listed, {len(fac_failed)} facilities and "
+                          f"{len(unread)} reports unread")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"Lake County IL: {len(results)} routine inspections (newest {newest or 'none'})")
+    return results
+
+
+# ─── CAMDEN COUNTY, NJ (Tyler healthinspections.us, New Jersey form F-35) ────
+# The Camden County Department of Health and Human Services (Cherry Hill,
+# Camden, Gloucester Township, Voorhees, Pennsauken, Haddonfield; across the
+# river from Philadelphia) publishes on camden-nj.healthinspections.us/camden
+# (probed live 2026-11-30), the same site template as Philadelphia's:
+#   search.cfm?start=&sd=&ed=&dtRng=YES ...   facilities whose LAST
+#       inspection falls in the range, 10 a page, "N Facilities matched"
+#       (not capped: 309 rows paged to the end)
+#   estab.cfm?permitID=&lastThree=YES         three earlier inspections:
+#       date, the county's rating, report link. The NEWEST inspection is
+#       often missing from it (9 of 112 facilities), so the search row's own
+#       inspection is read as well.
+#   ../_templates/144/Food Inspection/_report_full.cfm?inspectionID=
+#       New Jersey's Retail Food Inspection Report (F-35): Activity Type,
+#       Evaluation, items 1-24 (risk factors: IN / OUT / N.O. / N/A boxes)
+#       and 25-53 (good retail practices: an X when out), then one remark
+#       row per cited item: item number, the N.J.A.C. 8:24 section and the
+#       inspector's words.
+# No score is published. Each cited item takes the usual tier of the FDA
+# form item it corresponds to (CAM_ITEM_FDA, as Oklahoma and Mississippi
+# do): 100 - 5P - 2PF - C. The Evaluation is the state's verdict and caps
+# the result: Conditionally Satisfactory (violations that need a
+# reinspection) at 79, Unsatisfactory (the place is closed until it is
+# corrected) at 65. A cap only lowers.
+# A remark row for an item the grid does not mark out makes the report
+# unread (dropped and held); an item marked out with no remark ships under
+# the form's title. A report with no box marked at all and nothing cited is
+# not a scored inspection (a visit note) and is skipped without a hold, as
+# is one whose Evaluation is not one of the three ratings ('No Posting').
+CAM_BASE = 'https://camden-nj.healthinspections.us/camden/'
+CAM_REPORT_URL = ('https://camden-nj.healthinspections.us/_templates/144/Food%20Inspection/'
+                  '_report_full.cfm?domainID=144&inspectionID={}')
+CAM_GROUP = 'Camden County NJ'
+CAM_SOURCE = 'Camden County NJ Department of Health'
+CAM_PAGE_ROWS = 10
+CAM_MAX_PAGES = 300                   # 3,000 facilities in one chunk: the list changed
+CAM_CHUNK_DAYS = 31
+CAM_WORKERS = int(os.environ.get('CAM_WORKERS', '3'))
+CAM_REREAD_DAYS = 14
+CAM_HISTORY_DAYS = 400
+CAM_TEST_WINDOW_DAYS = 7
+CAM_UNREAD_ERROR_MIN = 25
+CAM_MIN_GRID_MARKS = 12               # boxes marked among items 1-24 on a scored report
+CAM_RATING_CAPS = {'satisfactory': None, 'conditionally satisfactory': VERDICT_CONDITIONAL_RISK_CAP,
+                   'unsatisfactory': VERDICT_FAIL_RISK_CAP}
+CAM_SHIP_ACTIVITY_RE = re.compile(r'^\s*(?:initial inspection|re-?inspection|routine)\b', re.I)
+# New Jersey form item -> the FDA 2017 form item it corresponds to (0: none,
+# a core item). The tier is that FDA item's usual tier.
+CAM_ITEM_FDA = {
+    1: 1, 2: 2, 3: 4, 4: 8, 5: 8, 6: 10, 7: 10, 8: 9, 9: 11, 10: 14, 11: 12, 12: 15, 13: 15, 14: 16,
+    15: 18, 16: 30, 17: 22, 18: 20, 19: 20, 20: 19, 21: 21, 22: 24, 23: 29, 24: 26,
+    25: 50, 26: 37, 27: 39, 28: 46, 29: 42, 30: 41, 31: 28, 32: 38, 33: 40, 34: 36, 35: 36, 36: 0,
+    37: 35, 38: 34, 39: 33, 40: 47, 41: 36, 42: 43, 43: 44, 44: 47, 45: 48, 46: 51, 47: 52, 48: 53,
+    49: 55, 50: 56, 51: 54, 52: 0, 53: 0,
+}
+CAM_PLUMBING_ITEM = 46                # "no potential backflow or backsiphonage": judge the inspector's words
+CAM_MATCHED_RE = re.compile(r'(\d+)\s+Facilit(?:y|ies) matched', re.I)
+CAM_NONE_RE = re.compile(r'\b0\s+Facilities matched|No (?:facilities|results|records) (?:were )?(?:found|matched)', re.I)
+CAM_ROW_RE = re.compile(
+    r'<a href="estab\.cfm\?permitID=(\d+)&inspectionID=(\d+)"><b>(.*?)</b></a>\s*'
+    r'<div[^>]*>\s*<b>Permit Type:</b>\s*([^<]*?)\s*</div>[\s\S]{0,700}?'
+    r'Last Inspection Date:\s*<a[^>]*>\s*(\d{2}/\d{2}/\d{4})\s*</a>', re.S)
+CAM_REPEAT_PREFIX_RE = re.compile(r'^\s*R\s*-\s*')
+CAM_DATE_SLACK_DAYS = 7               # a visit over several days: the report prints its first day, the list its last
+CAM_FACILITY_RE = re.compile(
+    r'<b style="font-size:14px;">(.*?)</b>\s*<br\s*/?>\s*<i>\s*(.*?)<br\s*/?>\s*(.*?)\s*<br', re.S)
+CAM_BLOCK_SPLIT = '<div style="border:1px solid #E6E67C;width:95%;margin-bottom:10px;">'
+CAM_BLOCK_RE = re.compile(
+    r'<b>Permit Type:</b>\s*([^<]*?)\s*<br\s*/?>\s*<b>Inspection Rating:</b>\s*([^<]*?)\s*</div>.*?'
+    r'<b>Date:</b>\s*(\d{2}/\d{2}/\d{4}).*?_report_full\.cfm\?domainID=\d+&inspectionID=(\d+)"', re.S)
+CAM_CITY_LINE_RE = re.compile(r'^\s*(.*?),\s*NJ\s*(\d{5})?')
+CAM_ACTIVITY_RE = re.compile(r'Activity Type\s*<br\s*/?>\s*(.*?)\s*(?:&nbsp;)?\s*</td>', re.S)
+CAM_EVALUATION_RE = re.compile(r'Evaluation\s*<br\s*/?>\s*(.*?)\s*(?:&nbsp;)?\s*</td>', re.S)
+CAM_REPORT_DATE_RE = re.compile(r'Date of Inspection\s*<span[^>]*>\s*(\d{2}/\d{2}/\d{4})\s*</span>')
+CAM_GRID_ROW_RE = re.compile(
+    r'<tr>\s*<td class="left right bottom fs_7pt"[^>]*>\s*(\d{1,2})\s*</td>\s*<td[^>]*>(.*?)</td>(.*?)</tr>', re.S)
+CAM_CELL_RE = re.compile(r'<td[^>]*>(.*?)</td>', re.S)
+CAM_REMARK_RE = re.compile(
+    r'<tr>\s*<td class="left right"[^>]*>\s*(\d{1,2})\s*(?:<br\s*/?>)?\s*</td>\s*'
+    r'<td class="right\s*"[^>]*>(.*?)</td>\s*<td class="right\s*"[^>]*>(.*?)</td>\s*</tr>', re.S)
+
+
+def _cam_city(raw):
+    """'GLOUCESTER TWP.' -> 'Gloucester Township', 'BERLIN BORO' -> 'Berlin',
+    'CHERRY HILL' -> 'Cherry Hill'."""
+    s = ' '.join((raw or '').split())
+    m = re.match(r'^(.+?)\s+(?:twp\.?|township)$', s, re.I)
+    if m:
+        return f'{_nc_title(m.group(1))} Township'
+    return _nc_title(re.sub(r'\s+(?:boro\.?|borough|city)$', '', s, flags=re.I))
+
+
+def _cam_search_url(start, end, first):
+    q = urlencode([('start', first), ('1', '1'), ('sd', _lake_mdy(start)), ('ed', _lake_mdy(end)),
+                   ('kw1', ''), ('kw2', ''), ('rel1', 'F.organization_facility'),
+                   ('rel2', 'F.organization_facility'), ('zc', ''), ('dtRng', 'YES'), ('pre', 'similar')])
+    return f'{CAM_BASE}search.cfm?{q}'
+
+
+def _cam_chunk(start, end):
+    """{permit id: (name, newest inspection id, its ISO date)} of the food
+    facilities whose last inspection falls in start..end (ISO). Raises
+    RequestException when the pages do not add up to the count the site
+    states."""
+    out, total, seen = {}, None, 0
+    for n in range(CAM_MAX_PAGES):
+        page = _lake_get(_cam_search_url(start, end, 1 + n * CAM_PAGE_ROWS), referer=CAM_BASE)
+        m = CAM_MATCHED_RE.search(page)
+        if not m:
+            if n == 0 and CAM_NONE_RE.search(page):
+                return {}
+            raise requests.RequestException('no facility count on the page')
+        total = int(m.group(1))
+        rows = CAM_ROW_RE.findall(page)
+        seen += len(rows)
+        for pid, iid, name, ptype, mdy in rows:
+            if ptype.strip().lower() == 'food':
+                out[pid] = (_lake_text(name), iid, _lake_iso(mdy))
+        if not rows or seen >= total:
+            break
+    else:
+        raise RuntimeError(f'Camden County NJ: {start}..{end} still lists rows after {CAM_MAX_PAGES} pages')
+    if seen != total:
+        raise requests.RequestException(f'{seen} rows for {total} facilities matched')
+    return out
+
+
+def _cam_facility(page):
+    """{'name', 'address', 'city', 'zip', 'inspections': [(id, ISO date,
+    rating)]} from a facility's last-three page; None when unreadable."""
+    m = CAM_FACILITY_RE.search(page)
+    if not m:
+        return None
+    name, street = _lake_text(m.group(1)), _lake_text(m.group(2))
+    cm = CAM_CITY_LINE_RE.match(_lake_text(m.group(3)))
+    hist = []
+    for block in page.split(CAM_BLOCK_SPLIT)[1:]:
+        b = CAM_BLOCK_RE.search(block)
+        if not b:
+            return None
+        if b.group(1).strip().lower() != 'food':
+            continue
+        hist.append((b.group(4), _lake_iso(b.group(3)), ' '.join(b.group(2).split())))
+    if not name or not street or not cm or not cm.group(1) or not hist or not all(h[1] for h in hist):
+        return None
+    return {'name': name, 'address': street, 'city': cm.group(1), 'zip': cm.group(2) or '', 'inspections': hist}
+
+
+def _cam_report(page):
+    """({'date', 'activity', 'evaluation', 'marks', 'out': set, 'lines':
+    [(item, code, words)]}, '') from a report, or (None, why)."""
+    dm = CAM_REPORT_DATE_RE.search(page)
+    am, em = CAM_ACTIVITY_RE.search(page), CAM_EVALUATION_RE.search(page)
+    if not dm or not am or not em:
+        return None, 'no date, activity type or evaluation'
+    cut = page.find('REMARKS')
+    if cut < 0:
+        return None, 'no remarks section'
+    marks, out = 0, {}
+    for num, title, rest in CAM_GRID_ROW_RE.findall(page[:cut]):
+        n = int(num)
+        cells = CAM_CELL_RE.findall(rest)
+        if 1 <= n <= 24 and len(cells) >= 4:
+            is_out = '<strong>' in cells[1]
+            if is_out or any('box_checked' in c for c in (cells[0], cells[2], cells[3])):
+                marks += 1
+            if is_out:
+                out[n] = _lake_text(title)
+        elif 25 <= n <= 53 and cells and '<strong>' in cells[0]:
+            out[n] = _lake_text(title)
+    lines = []
+    for num, code, words in CAM_REMARK_RE.findall(page[cut:]):
+        if int(num) <= 53:
+            lines.append((int(num), _lake_text(code), _lake_text(words)))
+    cited = {l[0] for l in lines}
+    if cited - set(out):
+        return None, 'a remark row cites an item the grid does not mark out'
+    # an item marked out with no remark written (1 report in 70) is cited all
+    # the same: it ships under the form's own title, never a pest or sewage one
+    for n in sorted(set(out) - cited):
+        title = out[n]
+        if not title or _mi_title_names_pest(title) or has_active_pest_or_sewage(title):
+            title = f'Form item {n} marked out'
+        lines.append((n, '', title))
+    lines.sort(key=lambda l: l[0])
+    return {'date': _lake_iso(dm.group(1)), 'activity': _lake_text(am.group(1)),
+            'evaluation': _lake_text(em.group(1)), 'marks': marks, 'out': set(out),
+            'lines': lines}, ''
+
+
+def _cam_item_tier(item, words):
+    fda = CAM_ITEM_FDA.get(item, 0)
+    if item == CAM_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(words or ''):
+        return 'core'
+    return CO_ITEM_TIERS.get(fda) or FDA_FORM_EXTRA_TIERS.get(fda) or 'core'
+
+
+def _cam_same_visit(report_date, listed_date):
+    """True when the report's first day is the listed day or at most
+    CAM_DATE_SLACK_DAYS before it."""
+    try:
+        gap = (datetime.strptime(listed_date, '%Y-%m-%d') - datetime.strptime(report_date, '%Y-%m-%d')).days
+    except ValueError:
+        return False
+    return 0 <= gap <= CAM_DATE_SLACK_DAYS
+
+
+def _cam_record(fac, insp, report):
+    """The record for one inspection, dated the day the county lists it."""
+    insp_id, listed_date = insp[0], insp[1]
+    violations = []
+    for item, code, words in report['lines']:
+        words = CAM_REPEAT_PREFIX_RE.sub('', words)
+        text = _mi_sentence(words)[:500] if words else (f'N.J.A.C. {code}' if code else f'Form item {item}')
+        cat, _kw, _ = classify_violation(text)
+        violations.append([cat, _cam_item_tier(item, words), text])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    score = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    cap = CAM_RATING_CAPS[report['evaluation'].lower()]
+    return {
+        'name': _ok_name(fac['name']),
+        'address': _nc_title(fac['address']),
+        'city': _cam_city(fac['city']),
+        'state': 'NJ',
+        'zip': fac['zip'],
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': listed_date,
+        'original_score': None,
+        'risk_score': score if cap is None else min(score, cap),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': report['activity'],
+        'results': report['evaluation'],
+        'source': CAM_SOURCE,
+        'source_url': CAM_REPORT_URL.format(insp_id),
+        'source_id': f'cmnj_{insp_id}',
+        'metro': '',
+    }
+
+
+def fetch_camden_nj(since_date=None, limit=None):
+    """
+    Fetch food inspections of Camden County, NJ (see the section notes).
+    Window: since_date, never later than CAM_REREAD_DAYS ago; test mode
+    CAM_TEST_WINDOW_DAYS; no since and no limit CAM_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=CAM_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=CAM_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=CAM_HISTORY_DAYS)).strftime(fmt)
+    chunks, d = [], datetime.strptime(start, fmt)
+    while d <= now:
+        e = min(d + timedelta(days=CAM_CHUNK_DAYS - 1), now)
+        chunks.append((d.strftime(fmt), e.strftime(fmt)))
+        d = e + timedelta(days=1)
+    log.info(f"Fetching Camden County NJ data (since={start}, {len(chunks)} chunks, workers={CAM_WORKERS}, limit={limit})")
+
+    def list_chunk(chunk):
+        if _past_deadline():
+            return chunk, None, 'deadline'
+        try:
+            return chunk, _cam_chunk(*chunk), ''
+        except requests.RequestException as e:
+            try:                                  # a facility inspected mid-read moves between pages
+                return chunk, _cam_chunk(*chunk), ''
+            except requests.RequestException:
+                return chunk, None, str(e)[:80]
+
+    listed, list_failed = {}, []
+    with ThreadPoolExecutor(max_workers=CAM_WORKERS) as pool:
+        for chunk, rows, why in pool.map(list_chunk, chunks):
+            if rows is None:
+                list_failed.append((chunk[0], why))
+            else:
+                listed.update(rows)
+    for day, why in list_failed:
+        _hold_window_start(CAM_SOURCE, start, counted=(why != 'deadline'), key=f'list:{day}')
+    if list_failed:
+        log.warning(f"  Camden County NJ: {len(list_failed)} chunks not listed, held: {list_failed[:5]}")
+    facilities = sorted((pid, row) for pid, row in listed.items() if _lake_ships(row[0]))
+    log.info(f"  Camden County NJ: {len(listed)} food facilities last inspected since {start}, {len(facilities)} read "
+             f"({len(listed) - len(facilities)} left out by name)")
+    if limit:
+        facilities = facilities[:max(5, min(limit, 40))]
+
+    def read_facility(item):
+        pid, _row = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            fac = _cam_facility(_lake_get(f'{CAM_BASE}estab.cfm?permitID={pid}&lastThree=YES', referer=CAM_BASE))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        return item, fac, '' if fac else 'unreadable facility page'
+
+    todo, fac_failed = [], []
+    with ThreadPoolExecutor(max_workers=CAM_WORKERS) as pool:
+        for (pid, (_name, row_id, row_date)), fac, why in pool.map(read_facility, facilities):
+            if fac is None:
+                fac_failed.append((pid, why))
+                continue
+            inspections = list(fac['inspections'])
+            if row_date and row_id not in {i[0] for i in inspections}:
+                inspections.append((row_id, row_date, ''))       # the newest visit, not on the page yet
+            todo.extend((fac, insp) for insp in inspections if insp[1] >= start)
+    for pid, why in fac_failed:
+        _hold_window_start(CAM_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{pid}')
+    if fac_failed:
+        whys = collections_Counter(w for _, w in fac_failed)
+        log.warning(f"  Camden County NJ: {len(fac_failed)} facility pages unread, held: {dict(whys.most_common(4))}")
+    todo.sort(key=lambda t: (t[1][1], int(t[1][0])))             # oldest first: a cut drops the newest tail
+    log.info(f"  Camden County NJ: {len(todo)} inspections to read")
+
+    def read_report(item):
+        fac, insp = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            report, why = _cam_report(_lake_get(CAM_REPORT_URL.format(insp[0]), referer=CAM_BASE))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        if report and not _cam_same_visit(report['date'], insp[1]):
+            return item, None, "the report is another day's"
+        return item, report, why
+
+    results, unread, skipped, done = [], [], collections_Counter(), 0
+    with ThreadPoolExecutor(max_workers=CAM_WORKERS) as pool:
+        for (fac, insp), report, why in pool.map(read_report, todo):
+            done += 1
+            if done % 1000 == 0:
+                log.info(f"  Camden County NJ: {done}/{len(todo)} reports read")
+            if report is None:
+                unread.append((insp[1], insp[0], why))
+                continue
+            if not CAM_SHIP_ACTIVITY_RE.match(report['activity']):
+                skipped[f"activity {report['activity'] or 'blank'}"] += 1
+                continue
+            if report['evaluation'].lower() not in CAM_RATING_CAPS:
+                skipped[f"evaluation {report['evaluation'] or 'blank'}"] += 1
+                continue
+            if report['marks'] < CAM_MIN_GRID_MARKS:
+                if not report['lines'] and not report['marks']:
+                    skipped['no box marked, nothing cited'] += 1
+                    continue
+                if not report['lines']:
+                    unread.append((insp[1], insp[0], f"{report['marks']} boxes marked and nothing cited"))
+                    continue
+            results.append(_cam_record(fac, insp, report))
+    for date, iid, why in unread:
+        _hold_freshness(CAM_SOURCE, date, counted=(why != 'deadline'), key=iid)
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  Camden County NJ: {len(unread)} reports unread, held: {dict(whys.most_common(6))}")
+    if skipped:
+        log.info(f"  Camden County NJ: skipped {dict(skipped.most_common(12))}")
+    bad = len(list_failed) + len(fac_failed) + len(unread)
+    cut = (sum(1 for _, w in list_failed if w == 'deadline') + sum(1 for _, w in fac_failed if w == 'deadline')
+           + sum(1 for _, _, w in unread if w == 'deadline'))
+    if len(unread) >= CAM_UNREAD_ERROR_MIN and len(unread) * 2 > len(results) and not cut:
+        raise RuntimeError(f"Camden County NJ: {len(unread)} of {len(todo)} reports unread; the report changed")
+    if list_failed or fac_failed or len(unread) * 20 > max(20, len(todo)):
+        _set_group_status(CAM_GROUP, 'skipped' if cut == bad else 'error',
+                          f"{len(list_failed)} chunks not listed, {len(fac_failed)} facilities and "
+                          f"{len(unread)} reports unread")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"Camden County NJ: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+# ─── ACCELA ENVISIONCONNECT "PRESSAGENT" (Snohomish County WA, Anchorage AK) ──
+# Both health departments publish on the same vendor portal
+# (<agency>online.envisionconnect.com, probed live 2026-11-02 and
+# 2026-11-30). Its public page calls a JSON API with no login:
+#   POST /api/pressAgentClient/searchFacilities   name / street / city / ZIP
+#   GET  .../programs?FacilityId=                 a facility's permits
+#   GET  .../inspections?ProgramId=               a permit's whole history,
+#                                                 violations inline
+# No endpoint has a date filter, so every run lists every facility, reads
+# every permit of the kinds that ship and keeps the inspections inside the
+# window (Snohomish ~9,000 requests, Anchorage ~4,000; each answers in
+# ~0.3 s).
+# Snohomish's search answers at most 50 rows, sorted by name, and matches
+# SQL LIKE '<input>%' (character classes work: '[^A-Z0-9]'). A full answer
+# is split one character deeper (_ec_enumerate); a place named exactly the
+# prefix sorts first, so it is in the 50 rows already read. Anchorage's
+# search answers its whole list in one call.
+# Snohomish publishes Washington violation points like King County (0 is
+# clean; red items, codes 1-27, are the food-safety ones): risk = 100 -
+# points. Anchorage publishes a 0-100 score (100 minus the points of the
+# cited items, checked) and marks each line critical or not. Neither
+# publishes a letter. Anchorage scores Regular and Reinspection visits only
+# (its page draws the score for those two service codes); openings,
+# complaints and ownership changes are not shipped. Snohomish's permit type
+# (PE_DESCRIPTION) leaves out schools, mobile units, caterers and vending
+# machines; Anchorage has no type, so those go by name.
+EC_SITES = {
+    'snohomish': {
+        'base': 'https://snohomishonline.envisionconnect.com',
+        'oid': '0c75a5fa-3183-4b7c-b28e-a72200ed49a9',
+        'group': 'Snohomish County', 'source': 'Snohomish County Health Department',
+        'state': 'WA', 'id_prefix': 'sno', 'scale': 'wa-points', 'search_cap': 50,
+        'min_facilities': 2400, 'reread_days': 30,
+        'program_exclude': re.compile(
+            r'school|mobile|vending|catering|camp/park|donated|plan review|change of ownership', re.I),
+        'city_map': {'Lynwood': 'Lynnwood'},
+    },
+    'anchorage': {
+        'base': 'https://anchorageonline.envisionconnect.com',
+        'oid': 'da0e8f78-b3b3-4401-ab82-a84300964cf7',
+        'group': 'Anchorage', 'source': 'Anchorage Health Department',
+        'state': 'AK', 'id_prefix': 'anc', 'scale': 'score', 'search_cap': None,
+        'min_facilities': 1500, 'reread_days': 180,
+        'service_codes': frozenset({'001', '005'}),      # Regular, Reinspection
+        'default_city': 'Anchorage',
+        'city_map': {'Anchroage': 'Anchorage', 'Ft Richardson': 'JBER', 'Jber': 'JBER'},
+        'name_exclude': re.compile(
+            r'(?<!fixed )mobile\b|push ?cart|\btruck\b|cannabis|marijuana|dispensary|commissary', re.I),
+    },
+}
+EC_WORKERS = int(os.environ.get('EC_WORKERS', '3'))
+EC_DELAY = float(os.environ.get('EC_DELAY', '0.1'))
+EC_RETRIES = 4
+EC_TIMEOUT = 60
+EC_HISTORY_DAYS = 400
+EC_TEST_WINDOW_DAYS = 60
+EC_UNREAD_ERROR_MIN = 10              # unread facilities in one run that make it red
+EC_MAX_DEPTH = 40                     # characters of a name prefix
+EC_NAME_CHARS = list('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') + list(" #&'.+@()/!,:;\"*$-")
+EC_NAME_REST = "[^A-Z0-9 #&'.+@()/!,:;\"*$-]"      # every character not in EC_NAME_CHARS
+EC_WA_RED_CODES = 27                  # Washington's form: items 1-27 are red (food safety)
+EC_SEWAGE_TITLE = 'Wastewater properly disposed'
+_EC_LOCAL = threading.local()
+
+
+def _ec_call(site, what, body=None, **query):
+    """One API call -> the decoded JSON list. Raises RequestException when
+    the retries are spent or the answer is not a list."""
+    cfg = EC_SITES[site]
+    s = getattr(_EC_LOCAL, 'session', None)
+    if s is None:
+        s = _EC_LOCAL.session = requests.Session()
+        s.headers.update({'User-Agent': CHROME_UA, 'Accept': 'application/json'})
+    url = f"{cfg['base']}/api/pressAgentClient/{what}"
+    q = {'PressAgentOid': cfg['oid']}
+    q.update(query)
+    last = ''
+    for attempt in range(1, EC_RETRIES + 1):
+        try:
+            time.sleep(EC_DELAY)
+            if body is None:
+                r = s.get(url, params=q, timeout=EC_TIMEOUT)
+            else:
+                r = s.post(url, params=q, json=body, timeout=EC_TIMEOUT)
+            if r.status_code == 200:
+                data = r.json()
+                if isinstance(data, list):
+                    return data
+                last = 'the answer is not a list'
+            else:
+                last = f'HTTP {r.status_code}'
+        except (requests.RequestException, ValueError) as e:
+            last = str(e)[:100]
+        if attempt == EC_RETRIES or _past_deadline():
+            break
+        time.sleep(3 * attempt)
+    raise requests.RequestException(f'{what}: {last}')
+
+
+def _ec_split(body, rows, cap):
+    """The searches that replace one that came back full (`cap` rows).
+    Names are split one character deeper. When every row carries the same
+    name, more than `cap` places share it and no name prefix can separate
+    them: that name is also split on the ZIP."""
+    name, zp = body.get('FacilityName', ''), body.get('Zip')
+    out = []
+    if zp is None:
+        if len(name) >= EC_MAX_DEPTH:
+            raise RuntimeError(f'a search for {name!r} still answers {cap} rows')
+        out += [{'FacilityName': name + c} for c in EC_NAME_CHARS] + [{'FacilityName': name + EC_NAME_REST}]
+        if len({' '.join(str(r.get('FacilityName') or '').upper().split()) for r in rows}) > 1:
+            return out
+        zp = ''
+    if len(zp) >= 5:
+        raise RuntimeError(f'more than {cap} places named {name!r} in ZIP {zp}')
+    out += [dict(body, Zip=zp + d) for d in '0123456789']
+    if not zp:
+        out.append(dict(body, Zip='[^0-9]'))
+    return out
+
+
+def _ec_enumerate(site):
+    """({FacilityId: search row}, searches made) for every facility of the
+    site. Raises when a search fails or cannot be split: a partial list must
+    never read as closures."""
+    cap = EC_SITES[site]['search_cap']
+    found, level, searches = {}, [{}], 0
+    while level:
+        with ThreadPoolExecutor(max_workers=EC_WORKERS) as pool:
+            answers = list(pool.map(lambda b: _ec_call(site, 'searchFacilities', body=b), level))
+        searches += len(level)
+        nxt = []
+        for body, rows in zip(level, answers):
+            for r in rows:
+                if r.get('FacilityId'):
+                    found[r['FacilityId']] = r
+            if cap and len(rows) >= cap:
+                nxt += _ec_split(body, rows, cap)
+        level = nxt
+    return found, searches
+
+
+def _ec_place(fac, cfg):
+    """(street, city, zip) from a search row, city '' when unreadable.
+    CityStateZip is 'EVERETT WA 98208-5283 ', with a few garbled rows
+    ('ANCHORAGE S 99515', 'ANCHORAGE AK 9501', '(none)')."""
+    street = ' '.join(str(fac.get('Address') or '').split())
+    csz = ' '.join(str(fac.get('CityStateZip') or '').split())
+    m = re.match(r'^(.*?)\s+[A-Z]{1,2}\s+(-?[\d-]*)$', csz)
+    city, tail = (m.group(1), m.group(2)) if m else ('', '')
+    z = re.match(r'(\d{5})(?:-?\d{0,4})$', tail)
+    city = _nc_title(re.sub(r'[^A-Za-z .\'-]', '', city).strip())
+    if city.lower() == 'none':
+        city = ''
+    city = cfg.get('city_map', {}).get(city, city) or cfg.get('default_city', '')
+    # the portal files a suite after its number: '617 128TH ST 101 STE'
+    street = re.sub(r'\s+([\w-]+)\s+(STE|BLDG|UNIT)$', r' \2 \1', street, flags=re.I)
+    return _ec_ordinals(_nc_title(street)), city, (z.group(1) if z else '')
+
+
+def _ec_ordinals(s):
+    """'128Th St Se' -> '128th St SE' (what str.title() does to ordinals
+    and compass points)."""
+    s = re.sub(r'(?<=\d)(St|Nd|Rd|Th)\b', lambda m: m.group().lower(), s)
+    return re.sub(r'\b(Ne|Nw|Se|Sw)\b', lambda m: m.group().upper(), s)
+
+
+def _ec_facility_ships(fac, cfg):
+    name = str(fac.get('FacilityName') or '')
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        return False
+    ex = cfg.get('name_exclude')
+    return not (ex and ex.search(name))
+
+
+def _ec_program_ships(program, cfg):
+    if str(program.get('ProgramCategory') or '').strip().upper() != 'FOOD':
+        return False
+    ex = cfg.get('program_exclude')
+    return not (ex and ex.search(str(program.get('PE_DESCRIPTION') or '')))
+
+
+def _ec_observation(memo, scale):
+    """The inspector's own words from a line's memo. Anchorage prints the
+    code's text first and the observation after '***'; Snohomish writes
+    lines, some of them the quoted rule '(WAC 246-215-...) ...' (which
+    names every pest and must not travel with the observation)."""
+    memo = str(memo or '').replace('\r', '')
+    if scale == 'score':
+        m = re.search(r'\*{2,}', memo)
+        if not m:
+            return ''
+        text = re.sub(r'\*+', ' ', memo[m.end():])
+    else:
+        kept, in_rule = [], False
+        for ln in memo.split('\n'):
+            if re.match(r'\s*\(?\s*WAC\b', ln):
+                in_rule = True                      # the rule, and its '(a) ...' lines
+            elif not (in_rule and re.match(r'\s*\(\w{1,3}\)\s', ln)):
+                in_rule = in_rule and not ln.strip()
+                kept.append(re.sub(r'^\s*-\s+', '', ln))
+        text = ' '.join(kept)
+    return _mi_sentence(' '.join(text.split()))
+
+
+def _ec_line(v, scale):
+    """[category, tier, text] for one cited line."""
+    title = ' '.join(str(v.get('violation_description') or v.get('violation_text') or '').split())
+    code = re.match(r'\d+', str(v.get('violation_code') or '') or title)
+    title = re.sub(r'^\d+\s*-\s*', '', title)
+    title = re.sub(r'\s*\(\d+ points[^)]*\)', '', title)
+    if title.isupper():
+        title = title.capitalize()
+    if scale == 'wa-points':
+        tier = 'priority' if code and 0 < int(code.group()) <= EC_WA_RED_CODES else 'core'
+    else:
+        degree = str(v.get('violation_degree') or '').strip().upper()
+        tier = 'priority' if degree == 'C' or (not degree and (v.get('points') or 0) >= 2) else 'core'
+    category = classify_violation(title)[0]
+    obs = _ec_observation(v.get('v_memo'), scale)
+    # a pest or sewage item's TITLE must not read as a finding (see
+    # CITED_PEST_ITEM_TITLES); the inspector's words still reach the rule
+    if re.search(r'\b(?:insects?|rodents?|pests?|vermin)\b', title, re.I):
+        shown = HH_PEST_TITLE if obs else title
+    elif re.search(r'\bsewage\b', title, re.I):
+        shown = EC_SEWAGE_TITLE
+    else:
+        shown = title
+    return [category, tier, (f'{shown}: {obs}' if obs else shown)[:500]]
+
+
+def _ec_record(cfg, fac, insp):
+    """(record, None) for one inspection, (None, why) when it does not ship."""
+    date = sane_inspection_date(str(insp.get('activity_date') or '')[:10])
+    if not date:
+        return None, 'no date'
+    codes = cfg.get('service_codes')
+    if codes and (str(insp.get('servicecode') or '') not in codes
+                  or str(insp.get('Category') or '01') != '01'):
+        return None, f"service {' '.join(str(insp.get('service') or '').split()) or '(none)'}"
+    try:
+        score = float(insp.get('score'))
+    except (TypeError, ValueError):
+        return None, 'no score'
+    name = ' '.join(str(fac.get('FacilityName') or '').split())
+    street, city, zp = _ec_place(fac, cfg)
+    oid = str(insp.get('Oid') or '')
+    if not name or not street or not city or not oid:
+        return None, 'no name, address or id'
+    lines = insp.get('violations') or []
+    violations = [_ec_line(v, cfg['scale']) for v in lines]
+    if cfg['scale'] == 'wa-points':
+        risk, original = max(0, min(100, 100 - int(round(score)))), int(round(score))
+    else:
+        risk = original = max(0, min(100, int(round(score))))
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    return {
+        'name': re.sub(r'(?<=\d)(St|Nd|Rd|Th)\b', lambda m: m.group().lower(), _ok_name(name)),
+        'address': street,
+        'city': city,
+        'state': cfg['state'],
+        'zip': zp,
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': original,
+        'risk_score': risk,
+        'priority_violations': pv,
+        'priority_foundation_violations': 0,
+        'core_violations': len(violations) - pv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': _nc_title(' '.join(str(insp.get('service') or '').split())),
+        'results': '',
+        'source': cfg['source'],
+        'source_url': f"{cfg['base']}/#/pa1/search",
+        'source_id': f"{cfg['id_prefix']}_{oid}",
+        'metro': '',
+    }, None
+
+
+def _ec_fetch(site, since_date=None, limit=None):
+    """Every inspection of the site's food permits dated inside the window.
+    The window never starts later than the site's reread_days ago (late
+    posting: Anchorage publishes months behind); full mode with no
+    --since-date reads EC_HISTORY_DAYS, test mode EC_TEST_WINDOW_DAYS."""
+    cfg = EC_SITES[site]
+    group, source = cfg['group'], cfg['source']
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=cfg['reread_days'])).strftime(fmt))
+    else:
+        start = (now - timedelta(days=EC_TEST_WINDOW_DAYS if limit else EC_HISTORY_DAYS)).strftime(fmt)
+    log.info(f"Fetching {group} data (since={start}, limit={limit}, workers={EC_WORKERS})")
+    try:
+        facilities, searches = _ec_enumerate(site)
+    except requests.RequestException as e:
+        raise RuntimeError(f'{group}: the facility list could not be read ({e})')
+    if len(facilities) < cfg['min_facilities']:
+        raise RuntimeError(f"{group}: only {len(facilities)} facilities listed "
+                           f"(expected {cfg['min_facilities']}+); the site changed")
+    todo = sorted(fid for fid, fac in facilities.items() if _ec_facility_ships(fac, cfg))
+    log.info(f"  {group}: {len(facilities)} facilities listed in {searches} searches, "
+             f"{len(todo)} to read ({len(facilities) - len(todo)} left out by name)")
+    if limit:
+        todo = todo[-max(10, min(limit * 2, 80)):]
+
+    def read(fid):
+        if _past_deadline():
+            return fid, None, 'deadline'
+        try:
+            programs = [p for p in _ec_call(site, 'programs', FacilityId=fid) if p.get('ProgramId')]
+            return fid, [(p, _ec_call(site, 'inspections', ProgramId=p['ProgramId']))
+                         for p in programs if _ec_program_ships(p, cfg)], ''
+        except requests.RequestException as e:
+            return fid, None, str(e)[:80]
+
+    results, unread, skipped, seen, newest, done = [], [], defaultdict(int), set(), '', 0
+    with ThreadPoolExecutor(max_workers=EC_WORKERS) as pool:
+        for fid, programs, why in pool.map(read, todo):
+            done += 1
+            if done % 500 == 0:
+                log.info(f"  {group}: {done}/{len(todo)} facilities read, {len(results)} inspections")
+            if programs is None:
+                unread.append((fid, why))
+                continue
+            for _program, inspections in programs:
+                for insp in inspections:
+                    rec, reason = _ec_record(cfg, facilities[fid], insp)
+                    if rec is None:
+                        skipped[reason] += 1
+                        continue
+                    newest = max(newest, rec['inspection_date'])
+                    if rec['inspection_date'] < start or rec['source_id'] in seen:
+                        continue
+                    seen.add(rec['source_id'])
+                    results.append(rec)
+    if skipped:
+        log.info(f"  {group}: not shipped {dict(sorted(skipped.items(), key=lambda kv: -kv[1])[:8])}")
+    _note_source_lag(group, newest)
+    for fid, why in unread:
+        _hold_window_start(source, start, counted=(why != 'deadline'), key=fid)
+    if unread:
+        cut = sum(1 for _, why in unread if why == 'deadline')
+        log.warning(f"  {group}: {len(unread)} facilities unread, held: {[u for u in unread[:4]]}")
+        if cut:
+            _set_group_status(group, 'skipped', f'{cut} facilities not read before the deadline')
+        elif len(unread) * 2 > len(todo):
+            raise RuntimeError(f'{group}: {len(unread)} of {len(todo)} facilities unread')
+        elif len(unread) >= EC_UNREAD_ERROR_MIN:
+            _set_group_status(group, 'error', f'{len(unread)} facilities unread')
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"{group}: {len(results)} inspections from {len(todo)} facilities")
+    return results
+
+
+def fetch_snohomish(since_date=None, limit=None):
+    """Snohomish County WA (Everett, Lynnwood, Marysville, Edmonds)."""
+    return _ec_fetch('snohomish', since_date, limit)
+
+
+def fetch_anchorage(since_date=None, limit=None):
+    """Municipality of Anchorage AK (Anchorage, Eagle River, Girdwood)."""
+    return _ec_fetch('anchorage', since_date, limit)
+
+
 # ─── MONTGOMERY COUNTY, PA (Tyler publicportals, the Georgia/Louisiana API) ──
 # The Montgomery County Office of Public Health (Norristown, Lower Merion,
 # Abington, King of Prussia ...) publishes on Tyler's publicportals product
@@ -21102,15 +23598,16 @@ MC_CLOSED_RE = re.compile(r'\b(?:is|was) hereby (?:closed|ordered (?:to )?clos)|
 MC_PLUMBING_ITEM = 51          # 2017 form: plumbing installed; proper backflow devices
 
 
-def _mc_violations(viol):
+def _mc_violations(viol, item_re=None):
     """[category, tier, text] per cited form item, or None when an entry is
     unreadable. viol is the API's {'0': [title, 'Comments: ...'], ...}."""
+    item_re = item_re or MC_ITEM_RE
     items = {}
     for k in sorted(viol, key=lambda x: int(x) if str(x).isdigit() else 0):
         v = viol[k]
         if not isinstance(v, list) or not v:
             return None
-        m = MC_ITEM_RE.match(str(v[0] or ''))
+        m = item_re.match(str(v[0] or ''))
         if not m:
             return None
         n = int(m.group(1))
@@ -21212,6 +23709,1993 @@ def fetch_montgomery_pa(since_date=None, limit=None):
         'build': _mc_build,
     }
     return _tp_fetch(cfg, since_date, limit)
+
+
+# ─── MADISON COUNTY, IN (Tyler publicportals) ───────────────────────────────
+# The Madison County Health Department (Anderson, Elwood, Alexandria,
+# Pendleton) publishes on Tyler's publicportals product
+# (madison-in.healthinspections.us), read with the shared _tp_fetch. Probed
+# live 2026-11-30: the search takes a permit type ('Retail Food'; the site
+# lists tattoo parlours too) and a last-inspection date range whose bounds
+# are both INCLUSIVE (Montgomery County PA's and Louisiana's are exclusive).
+# An inspection's violations are the 2017 FDA form items it cited ("23 -
+# proper date marking and disposition", "Violation Code: 214(a)",
+# "Inspector Comments: ..."); there is no score and no verdict. Each item
+# takes its usual tier on that form (_mc_violations), an item counts once,
+# risk = 100 - 5P - 2PF - C. Inspections from before the county adopted the
+# form cite 410 IAC 7-24 section numbers (three digits) in the item's place;
+# those lines fall to the keyword tier. Routine inspections only: a Follow-Up
+# lists nothing when the items were corrected and would read as a clean 100.
+MAD_API = 'https://madison-in.healthinspections.us/API/index.cfm/'
+MAD_PORTAL = 'https://madison-in.healthinspections.us/'
+MAD_GROUP = 'Madison County IN'
+MAD_SOURCE = 'Madison County IN Health Department'
+MAD_HISTORY_START = '2025-11-01'
+MAD_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+MAD_ITEM_RE = re.compile(r'^\s*(\d{1,3})\s*-\s*(.*)$')     # form item, or a rule section before the form
+MAD_EXCLUDED_NAME_RE = re.compile(
+    r"\bmobile\b|\bfood truck\b|\btrailer\b|\bpush ?cart\b|\bconcessions?\b|\btemporary\b|\bcommissary\b|"
+    r"\bchurch\b|\bministr(?:y|ies)\b|\bhead ?start\b|\bnursing\b|\bsenior (?:center|living)\b|"
+    r"\bcorrectional\b|\bjail\b|\bhospital\b", re.I)
+
+
+def _mad_violations(viol):
+    """[category, tier, text] per cited form item, or None when an entry is
+    unreadable: the API's [title, 'Violation Code: ...', 'Inspector
+    Comments: ...'] entries in the shape _mc_violations reads."""
+    if not isinstance(viol, dict):
+        return None
+    shaped = {}
+    for k, v in viol.items():
+        if not isinstance(v, list) or not v:
+            return None
+        notes = [re.sub(r'^\s*Inspector Comments:\s*', '', str(x or ''), flags=re.I) for x in v[1:]
+                 if not re.match(r'\s*Violation Code:', str(x or ''), re.I)]
+        shaped[k] = [v[0]] + notes
+    return _mc_violations(shaped, MAD_ITEM_RE)
+
+
+def _mad_build(row, hist, ship_from, day):
+    """Records for one Madison County facility (see _ga_build's contract)."""
+    name = _tp_title(row.get('name'))
+    parsed = _tp_parse_address(row.get('mapAddress'), 'IN')
+    if not name or not parsed:
+        return [], []
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or MAD_EXCLUDED_NAME_RE.search(name):
+        return [], []
+    street, city, zip5 = parsed
+    out, holds, listed_seen = [], [], False
+    for insp in hist or []:
+        if not isinstance(insp, dict):
+            continue
+        date = _tp_date(_tp_column(insp, 'Inspection Date:'))
+        if not date:
+            continue
+        if date == day:
+            listed_seen = True
+        if ship_from and date < ship_from:
+            continue
+        purpose = _tp_column(insp, 'Inspection Purpose:')
+        if not MAD_ROUTINE_RE.match(purpose):
+            continue
+        insp_id = insp.get('inspectionId')
+        violations = _mad_violations(insp.get('violations'))
+        if not isinstance(insp_id, int) or isinstance(insp_id, bool) or violations is None:
+            holds.append(date)
+            continue
+        score, pv, pfv, cv = calc_risk_score(violations)
+        out.append({
+            'name': name, 'address': street, 'city': city, 'state': 'IN', 'zip': zip5,
+            'latitude': None, 'longitude': None, 'inspection_date': date,
+            'original_score': None, 'risk_score': score,
+            'priority_violations': pv, 'priority_foundation_violations': pfv,
+            'core_violations': cv, 'total_violations': len(violations),
+            'violations': violations, 'inspection_type': purpose,
+            'results': '',
+            'source': MAD_SOURCE,
+            'source_url': _tp_abs_url(MAD_PORTAL, insp.get('printablePath')),
+            'source_id': f'mdin_{insp_id}',
+            'metro': '',
+        })
+    if day and not listed_seen:
+        holds.append(day)
+    return out, holds
+
+
+def fetch_madison_in(since_date=None, limit=None):
+    """
+    Fetch Madison County, IN food inspections (see the section notes) through
+    the shared Tyler publicportals fetch: one single-day search per day
+    (inclusive bounds), each listed facility's history, routine inspections
+    scored from the form items' usual tiers.
+    """
+    def day_filters(day):
+        return {'keyword': '', 'permitType': 'Retail Food', 'from': day, 'to': day}
+
+    def open_filters(start):
+        return {'keyword': '', 'permitType': 'Retail Food', 'from': start,
+                'to': datetime.now().strftime('%Y-%m-%d')}
+
+    cfg = {
+        'api': MAD_API, 'portal': MAD_PORTAL, 'group': MAD_GROUP, 'source': MAD_SOURCE,
+        'history_start': MAD_HISTORY_START,
+        'day_filters': day_filters,
+        'open_filters': open_filters,
+        'build': _mad_build,
+        'unordered': True,      # a day's rows are not in id order: each day is read twice
+    }
+    return _tp_fetch(cfg, since_date, limit)
+
+
+# ─── CAMBRIDGE MA (Socrata, one row per cited violation) ────────────────
+# The city's Inspectional Services Department posts its sanitary
+# inspections on data.cambridgema.gov (ryb9-qzmw, probed 2026-11-30): one
+# row per cited Food Code provision, grouped by the case number, and one row
+# with no code for an inspection that cited nothing (the dataset's own
+# description says so). case_open_date is the day the inspection began; a
+# case is posted once it is complete, up to a month later, so every run
+# re-reads CAMB_REREAD_DAYS and nothing is held. No score is published:
+# each distinct provision scores once, 100 - 5P - 2PF - C. The city prints
+# the Food Code's designation after the provision's title ("... (Pf)");
+# where it prints several ("Controlling Pests (Pf, C)") the tier is the
+# Food Code's for the cited paragraph when the citation names one
+# (_pa_code_tier), else the keyword tier when it is one of those printed,
+# else the least severe printed. A line ships as the inspector's words; the
+# provision's title is the fallback and never when it names pests or sewage.
+# Rows with no name, address or date (about a fifth of the dataset, cases
+# the city never dated) cannot ship. Schools, day care, churches, shelters,
+# camps and pharmacies are left out by name (no type field), as are the
+# cases the city opens on a building for its dumpsters or loading dock
+# (named by the address or the landlord).
+CAMB_URL = 'https://data.cambridgema.gov/resource/ryb9-qzmw.json'
+CAMB_PAGE_URL = 'https://data.cambridgema.gov/Inspectional-Services/Sanitary-Inspections/ryb9-qzmw'
+CAMB_GROUP = 'Cambridge MA'
+CAMB_SOURCE = 'Cambridge Inspectional Services'
+CAMB_REREAD_DAYS = 90
+CAMB_HISTORY_DAYS = 760              # routine visits are six months or more apart
+CAMB_TEST_WINDOW_DAYS = 60
+CAMB_MIN_ROWS_PER_YEAR = 300         # the dataset carries ~1,500 dated rows a year
+CAMB_TIERS = {'P': 'priority', 'PF': 'priority_foundation', 'C': 'core'}
+CAMB_TIER_SUFFIX_RE = re.compile(r'\s*\(\s*((?:Pf|P|C)(?:\s*,\s*(?:Pf|P|C))*)\s*\)\s*$', re.I)
+CAMB_ADDRESS_RE = re.compile(r'^\s*(.+?),\s*Cambridge,\s*MA\b\s*(\d{5})?', re.I)
+CAMB_EMAIL_RE = re.compile(r'\s*(?:(?:to|at|via email|email)\s+|@\s+)*[\w.+-]+@[\w-]+(?:\.[\w-]+)+', re.I)
+CAMB_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:church|parish|synagogue|temple|mosque|pre-?school|after ?school|children'?s cent(?:er|re)|"
+    r"child ?care|day ?care|montessori|youth cent(?:er|re)|community cent(?:er|re)|camps?|sports|"
+    r"pharmacy|walgreens|cvs|trash area|staircase|food truck|mobile|real estate|property management|"
+    r"condo(?:minium)?s?|bright horizons|ymca|meal program|meals ministry|womanplace|fitness|hardware)\b", re.I)
+# a case opened on a building (its dumpsters, its loading dock), named by its address
+CAMB_ADDRESS_NAME_RE = re.compile(
+    r'^\d+(?:\s*-\s*\d+)?\s+[A-Za-z .]+\b(?:st|street|ave|avenue|sq|square|rd|road|pl|place)\b\.?(?:\s+-\s.*)?$', re.I)
+
+
+def _camb_tier(code, description, words):
+    """(tier, title) for one cited provision: the designation the city
+    prints, settled as the section notes say when it prints several."""
+    desc = ' '.join((description or '').split())
+    m = CAMB_TIER_SUFFIX_RE.search(desc)
+    title = desc[:m.start()] if m else desc
+    printed = [CAMB_TIERS[x.strip().upper()] for x in m.group(1).split(',')] if m else []
+    if len(printed) == 1:
+        return printed[0], title
+    if not printed and '*' in (code or ''):
+        return 'priority', title            # the 1999 code's critical mark
+    tier = _pa_code_tier(re.sub(r'\[.*?\]', '', code or ''))
+    if tier and (not printed or tier in printed):
+        return tier, title
+    if not printed:
+        return 'core', title
+    keyword = classify_violation(f'{title}: {words}')[1]
+    if keyword in printed:
+        return keyword, title
+    return min(printed, key=lambda t: {'core': 0, 'priority_foundation': 1, 'priority': 2}[t]), title
+
+
+def _camb_build(rows):
+    """The record for one case (its rows), or (None, why)."""
+    head = rows[0]
+    q = lambda v: ' '.join(str(v or '').split())
+    date = str(head.get('case_open_date') or '')[:10]
+    try:
+        datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return None, 'no date'
+    name = q(head.get('business_name'))
+    m = CAMB_ADDRESS_RE.match(q(head.get('full_address')))
+    if not name or not m:
+        return None, 'no name or address'
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or CAMB_EXCLUDED_NAME_RE.search(name):
+        return None, 'school, church, camp or pharmacy by name'
+    if CAMB_ADDRESS_NAME_RE.match(name):
+        return None, 'a building, not a food business'
+    violations, seen = [], set()
+    for r in rows:
+        code = q(r.get('code_number')).replace('\xa0', ' ')
+        if not code:
+            continue
+        words = q(CAMB_EMAIL_RE.sub('', str(r.get('inpector_comments') or '')))    # inspectors sign with their address
+        tier, title = _camb_tier(code, r.get('code_description'), words)
+        key = re.sub(r'\s+', '', code)
+        if key in seen:
+            continue
+        seen.add(key)
+        if not words:
+            words = title
+            if not words or has_active_pest_or_sewage(words) or _mi_title_names_pest(words):
+                words = f'Food Code {code}'
+        violations.append([classify_violation(words)[0], tier, words[:600]])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    lat = lng = None
+    try:
+        lat, lng = float(head.get('latitude')), float(head.get('longitude'))
+    except (TypeError, ValueError):
+        pass
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(m.group(1)),
+        'city': 'Cambridge',
+        'state': 'MA',
+        'zip': m.group(2) or '',
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': 'Sanitary Inspection',
+        'results': 'No violations cited' if not violations else '',
+        'source': CAMB_SOURCE,
+        'source_url': CAMB_PAGE_URL,
+        'source_id': f"cambridge_{head.get('id')}",
+        'metro': '',                       # like Boston's records
+    }, None
+
+
+def fetch_cambridge(since_date=None, limit=None):
+    """Fetch Cambridge MA sanitary inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=CAMB_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=CAMB_TEST_WINDOW_DAYS if limit else CAMB_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Cambridge MA data (since={since}, limit={limit})")
+    params = {'$where': f"case_open_date >= '{since}T00:00:00'", '$order': 'id, unique_identifier',
+              '$limit': 5000, '$offset': 0}
+    rows = _socrata_fetch_pages(CAMB_URL, params, None)
+    days = (now - datetime.strptime(since, '%Y-%m-%d')).days
+    if days >= 365 and len(rows) < CAMB_MIN_ROWS_PER_YEAR:
+        raise RuntimeError(f'Cambridge MA: only {len(rows)} rows since {since}; the dataset changed')
+    by_case = defaultdict(list)
+    for r in rows:
+        if r.get('id'):
+            by_case[str(r['id'])].append(r)
+    results, skipped = [], defaultdict(int)
+    for _, case_rows in sorted(by_case.items()):
+        rec, why = _camb_build(case_rows)
+        if rec is None:
+            skipped[why] += 1
+        else:
+            results.append(rec)
+    if skipped:
+        log.info(f"  Cambridge MA: skipped {dict(skipped)}")
+    results.sort(key=lambda r: r['inspection_date'])
+    if results:
+        _note_source_lag(CAMB_GROUP, results[-1]['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Cambridge MA: {len(results)} inspections from {len(rows)} rows")
+    return results
+
+
+# ─── BERKELEY CA (Socrata snapshot: each facility's last inspection) ─────
+# The city's Environmental Health Division (Berkeley has its own health
+# department; Alameda County does not inspect it) posts one row per food
+# facility on data.cityofberkeley.info (izax-e46a, probed 2026-11-30): the
+# name, the address, the date of the LAST inspection and ten 0/1 flags, a
+# major and a minor one for each of the five CDC risk factors (holding
+# temperatures, cooking, personal hygiene, contaminated equipment, unsafe
+# food source). No score, no inspector text, no other violations. A major
+# flag is priority and a minor one priority foundation (both are risk
+# factor findings): 100 - 5 per major - 2 per minor. The whole table (~750
+# rows) is read every run and rows dated in the window ship; a snapshot
+# holds nothing (a missed week loses the earlier visit of a place inspected
+# twice, like Garland). Rows with no date are not yet inspected. Caterers,
+# commissaries, farmers' markets and schools are left out by name. There is
+# no ZIP and no coordinate: the geocoder places each address.
+BERK_URL = 'https://data.cityofberkeley.info/resource/izax-e46a.json'
+BERK_PAGE_URL = 'https://data.cityofberkeley.info/Health/Restaurant-Inspections/izax-e46a'
+BERK_GROUP = 'Berkeley CA'
+BERK_SOURCE = 'City of Berkeley Environmental Health'
+BERK_REREAD_DAYS = 90
+BERK_HISTORY_DAYS = 760
+BERK_MIN_ROWS = 400                  # the table holds ~750 facilities
+BERK_FLAGS = (
+    ('improper', 'Improper holding temperature'),
+    ('inadequate', 'Inadequate cooking'),
+    ('personal', 'Personal hygiene'),
+    ('contaminated', 'Contaminated equipment'),
+    ('unsafe_food', 'Unsafe food source'),
+)
+BERK_ADDRESS_RE = re.compile(r'^\s*(.+?),\s*([A-Za-z .]+?),\s*CA\s*$')
+# the city's program codes after a name: "CEDAR MARKET - 1642", "... 1099/1615", "ISCREAM 1615"
+BERK_NAME_CODE_RE = re.compile(r'\s*(?:-\s*\d{4}|\b\d{4}/\d{4}|\b16[1-4]\d)\s*$')
+BERK_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:catering|caterers?|commissary|farmers'?\s*-?\s*market|food truck|mobile|church|"
+    r"after ?school|children'?s cent(?:er|re)|medical (?:ctr|center)|care cent(?:er|re)|skilled nursing)\b", re.I)
+
+
+def _berk_build(rows):
+    """The record for one facility's rows of one date (a market's deli,
+    bakery and meat counter are a row each under one id: a flag set on any
+    of them counts), or (None, why)."""
+    q = lambda v: ' '.join(str(v or '').split())
+    row = rows[0]
+    date = str(row.get('inspection_date') or '')[:10]
+    try:
+        datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return None, 'no inspection date'
+    name = BERK_NAME_CODE_RE.sub('', q(row.get('doing_business_as'))).strip(' -')
+    m = BERK_ADDRESS_RE.match(q(row.get('restaurant_address')))
+    fid = q(row.get('w3alcd'))
+    if not name or not m or not fid:
+        return None, 'no name, address or id'
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or BERK_EXCLUDED_NAME_RE.search(name):
+        return None, 'caterer, market stall or school by name'
+    violations = []
+    for key, title in BERK_FLAGS:
+        for level, tier in (('major', 'priority'), ('minor', 'priority_foundation')):
+            raws = {q(r.get(f'{level}_violation_{key}')) for r in rows}
+            if raws - {'', '0', '1'}:
+                return None, 'a flag that is not 0 or 1'
+            if '1' in raws:
+                body = f'{title} ({level} violation)'
+                violations.append([classify_violation(body)[0], tier, body])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = len(violations) - pv
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(m.group(1)),
+        'city': _nc_title(m.group(2)),
+        'state': 'CA',
+        'zip': '',
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': 0,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': 'Routine',
+        'results': '',
+        'source': BERK_SOURCE,
+        'source_url': BERK_PAGE_URL,
+        'source_id': f'berkeley_{fid}_{date}',
+        'metro': '',                       # like San Francisco's and Marin's records
+    }, None
+
+
+def fetch_berkeley(since_date=None, limit=None):
+    """Fetch Berkeley CA food facility inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=BERK_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=BERK_REREAD_DAYS if limit else BERK_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Berkeley CA data (since={since}, limit={limit})")
+    rows = _socrata_fetch_pages(BERK_URL, {'$order': 'w3alcd, inspection_date', '$limit': 5000, '$offset': 0}, None)
+    if len(rows) < BERK_MIN_ROWS:
+        raise RuntimeError(f'Berkeley CA: only {len(rows)} facility rows; the dataset changed')
+    by_visit = defaultdict(list)
+    for r in rows:
+        by_visit[(str(r.get('w3alcd') or ''), str(r.get('inspection_date') or '')[:10])].append(r)
+    results, skipped = [], defaultdict(int)
+    for _, visit_rows in sorted(by_visit.items()):
+        rec, why = _berk_build(visit_rows)
+        if rec is None:
+            skipped[why] += 1
+        elif rec['inspection_date'] < since:
+            skipped['before the window'] += 1
+        else:
+            results.append(rec)
+    if skipped.get('a flag that is not 0 or 1', 0) > len(by_visit) * 0.05:
+        raise RuntimeError('Berkeley CA: the violation flags are no longer 0 / 1; the dataset changed')
+    if skipped:
+        log.info(f"  Berkeley CA: skipped {dict(skipped)}")
+    results.sort(key=lambda r: r['inspection_date'])
+    if results:
+        _note_source_lag(BERK_GROUP, results[-1]['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Berkeley CA: {len(results)} inspections from {len(rows)} facility rows")
+    return results
+
+
+# ─── BOULDER COUNTY CO (Socrata, one row per cited item) ────────────────
+# Boulder County Public Health republished its inspections as a new set on
+# data.colorado.gov in 2025 (6ytb-f2cq, "2025-present", probed 2026-11-30;
+# the 2013-2025 set tuvj-xz3m is the one the 2026-11-02 survey found stale):
+# one row per comment of an inspection, each repeating the business, the
+# date and time, the type (Routine / Re-Inspection), the county's risk index
+# (points, lower is better) and its verdict (Pass / Reinspection Required /
+# Closure). An inspection is a business id and a timestamp. The comment is
+# the inspector's line on Colorado's statewide form, written five ways: the
+# library section first ("3-304.12 In-Use Utensils ... (C). Observed ..."),
+# the form item first ("28. Toxic substances ..."; "16 - Food contact
+# surfaces ..."), or the observation alone. The tier is read as on the ten
+# Colorado portals: the designation printed after the provision's title,
+# else the state library's tier for the section the line cites
+# (_pa_code_tier on the first citation), else the form item's usual tier
+# (CO_ITEM_TIERS), else keywords; 100 - 5P - 2PF - C, and a Closure caps
+# the score at 65 like the other Colorado sources (closed_is_f). The
+# county's index is never shipped as a score. Every inspection in the set
+# cites something (a visit with nothing cited is not published), so a visit
+# whose comments are all empty ships only on a Pass with 0 points. Schools,
+# churches, caterers and mobile units go by name. The county posts in batches
+# months late (newest row 2026-09 on 2026-11-30), so every run re-reads
+# BOCO_REREAD_DAYS and nothing is held.
+BOCO_URL = 'https://data.colorado.gov/resource/6ytb-f2cq.json'
+BOCO_PAGE_URL = 'https://data.colorado.gov/Health/Restaurant-Inspections-in-Boulder-County-2025-prese/6ytb-f2cq'
+BOCO_GROUP = 'Boulder County CO'
+BOCO_SOURCE = 'Boulder County Public Health'
+BOCO_REREAD_DAYS = 150
+BOCO_HISTORY_DAYS = 500
+BOCO_TEST_WINDOW_DAYS = 120
+BOCO_MIN_ROWS_PER_YEAR = 500         # the set carries ~2,500 rows a year
+BOCO_PREFIX_RE = re.compile(r'^\s*(?:FV\d+\s+|OBSERVATION:\s*(?:\(Correct By [^)]*\)\s*)?)', re.I)
+BOCO_PRINTED_RE = re.compile(r'\((P|Pf|PF|C)\)')
+BOCO_SECTION_RE = re.compile(r'\b(\d-\d{3}\.\d{2,3}(?:\s*\([A-Za-z0-9]{1,2}\))*)')
+BOCO_ITEM_RE = re.compile(r'^\s*0?(\d{1,2})\s*(?:[.:]|\s-)?\s+(?=[A-Z])')
+# a re-inspection's note that an item is fixed, and the marks inspectors leave on items that are in compliance
+BOCO_NOTE_RE = re.compile(r'^(?:corrected (?:from|since) (?:the )?last inspection|x$|(?:\d+\.\s*)?no\s*[=-]\s*not observed)', re.I)
+BOCO_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:church|parish|synagogue|mosque|pre-?school|child ?care|day ?care|montessori|food truck|mobile|"
+    r"catering|caterers?|commissary|camp)\b", re.I)
+BOCO_HEAD = 160                      # the citation and its title open the line; the rest is the observation
+
+
+def _boco_tier(comment):
+    """(tier, basis) for one comment: 'stated' (a designation printed in the
+    line's head), 'section', 'item' or 'keyword'."""
+    text = BOCO_PREFIX_RE.sub('', ' '.join((comment or '').split()))
+    head = text[:BOCO_HEAD]
+    stated = _co_line_tier(text)
+    if stated:
+        return stated, 'stated'
+    m = BOCO_PRINTED_RE.search(head)
+    sec = BOCO_SECTION_RE.search(head)
+    if m and sec and sec.start() < m.start():
+        return CO_TIER_NAMES[m.group(1).lower()], 'stated'
+    if sec:
+        tier = _pa_code_tier(sec.group(1))
+        if tier:
+            return tier, 'section'
+    item = BOCO_ITEM_RE.match(text)
+    if item and CO_ITEM_TIERS.get(int(item.group(1))):
+        return CO_ITEM_TIERS[int(item.group(1))], 'item'
+    return classify_violation(text)[1], 'keyword'
+
+
+def _boco_build(rows):
+    """(record, {basis: lines}) for one inspection (its rows), or (None, why)."""
+    head = rows[0]
+    q = lambda v: ' '.join(str(v or '').split())
+    stamp = str(head.get('rec_date') or '')
+    date = stamp[:10]
+    try:
+        datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return None, 'no date'
+    name, street, city = q(head.get('name')), q(head.get('address')), q(head.get('b1_situs_city'))
+    if not name or not street or not city or not head.get('business_id'):
+        return None, 'no name or address'
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or BOCO_EXCLUDED_NAME_RE.search(name):
+        return None, 'school or institution by name'
+    verdict = q(head.get('result'))
+    if verdict not in ('Pass', 'Reinspection Required', 'Closure'):
+        return None, 'a verdict the fetcher does not know'
+    violations, seen, basis = [], set(), defaultdict(int)
+    for r in rows:
+        text = q(r.get('comment'))
+        if not text or text in seen or BOCO_NOTE_RE.match(text):
+            continue
+        seen.add(text)
+        tier, how = _boco_tier(text)
+        basis[how] += 1
+        violations.append([classify_violation(text)[0], tier, text[:600]])
+    try:
+        index = int(float(head.get('score')))
+    except (TypeError, ValueError):
+        index = None
+    if not violations and (index or verdict != 'Pass'):
+        return None, 'points or a failed verdict with no comment published'    # never a clean 100
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    if verdict == 'Closure':
+        risk = min(risk, MHD_CLOSED_RISK_CAP)
+    lat = lng = None
+    try:
+        lng, lat = (float(x) for x in head['location']['coordinates'][:2])
+    except (KeyError, TypeError, ValueError):
+        pass
+    points = '' if index is None else f' ({index} points)'
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(street),
+        'city': _nc_title(city),
+        'state': 'CO',
+        'zip': q(head.get('b1_situs_zip'))[:5],
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': None,            # the county's index runs the other way (0 is best)
+        'risk_score': risk,
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': q(head.get('g6_act_typ')) or 'Routine',
+        'results': f'{verdict}{points}',
+        'source': BOCO_SOURCE,
+        'source_url': BOCO_PAGE_URL,
+        'source_id': f"boulder_{head['business_id']}_{re.sub(r'[^0-9]', '', stamp)[:12]}",
+        'metro': '',                       # like the other Front Range counties
+    }, basis
+
+
+def fetch_boulder(since_date=None, limit=None):
+    """Fetch Boulder County CO inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=BOCO_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=BOCO_TEST_WINDOW_DAYS if limit else BOCO_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Boulder County CO data (since={since}, limit={limit})")
+    params = {'$where': f"rec_date >= '{since}T00:00:00'", '$order': 'business_id, rec_date, :id',
+              '$limit': 5000, '$offset': 0}
+    rows = _socrata_fetch_pages(BOCO_URL, params, None)
+    days = (now - datetime.strptime(since, '%Y-%m-%d')).days
+    if days >= 365 and len(rows) < BOCO_MIN_ROWS_PER_YEAR:
+        raise RuntimeError(f'Boulder County CO: only {len(rows)} rows since {since}; the dataset changed')
+    by_visit = defaultdict(list)
+    for r in rows:
+        by_visit[(str(r.get('business_id') or ''), str(r.get('rec_date') or ''))].append(r)
+    results, skipped, basis = [], defaultdict(int), defaultdict(int)
+    for _, visit_rows in sorted(by_visit.items()):
+        rec, info = _boco_build(visit_rows)
+        if rec is None:
+            skipped[info] += 1
+            continue
+        results.append(rec)
+        for how, n in info.items():
+            basis[how] += n
+    if skipped.get('a verdict the fetcher does not know', 0) > max(5, len(by_visit) * 0.05):
+        raise RuntimeError('Boulder County CO: the result column changed')
+    if skipped:
+        log.info(f"  Boulder County CO: skipped {dict(skipped)}")
+    log.info(f"  Boulder County CO: tier from {dict(basis)}")
+    results.sort(key=lambda r: r['inspection_date'])
+    if results:
+        _note_source_lag(BOCO_GROUP, results[-1]['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Boulder County CO: {len(results)} inspections from {len(rows)} rows")
+    return results
+
+
+# ─── ALAMEDA COUNTY CA (the county's own inspection portal, Hedgerow) ─────
+# Alameda County Environmental Health (Oakland, Fremont, Hayward, San
+# Leandro, Pleasanton ...; not Berkeley, which has its own department) runs
+# a Hedgerow portal (ach-portal.hedgerowsoftware.com, found 2026-11-30 in
+# the vendor's certificate log; probed live the same day: 7,814 facilities,
+# 6,484 of them inspected, the newest six days before). It replaced the
+# county's ArcGIS layer of cited violations as this source before anything
+# shipped: the layer ran five months late, carried no score and had no row
+# for a visit that cited nothing.
+# The facility list is one response and each row carries the facility's
+# type, coordinates, the day of its last inspection and the county's own
+# 0-100 score and placard for that inspection (Pass/Green, Conditional
+# Pass/Yellow, Closure/Red). The inspection rows hide both ('INFO_REDACTED'),
+# so the source is a snapshot: a facility ships the visit of its
+# last-inspection day with the list row's score ('score_from_facility'), and
+# a visit before that day ships nothing. Routine and Rescore inspections
+# are the only visit types (526 of 526 sampled). The score ships as the
+# county's; the placard caps it like every placard source (yellow 79, red
+# 65). Each checklist lists the cited items of the state form with the
+# county's mark where it gives one ('Major - 4', 'Minor - 2', 'Closure -
+# 26') and no inspector's words: Major and Closure are priority, Minor
+# priority foundation, an unmarked item priority foundation when the form
+# calls it critical and core otherwise (the tier only labels the line; the
+# score is never recomputed). Titles ship in full from ALA_ITEMS (the form
+# prints two generations of wording, one cut at 50 characters): the sewage
+# item as 'Wastewater properly disposed' and the vermin item in the wording
+# CITED_PEST_ITEM_TITLES registers (pest chip, "Pests found", no F from the
+# title; a closure is an F by its placard). An item cited several times is
+# one line at its most severe mark. A checklist that comes back empty
+# although the inspection row says there were infractions ships on the
+# county's score and placard alone (they do not depend on it); a closure the
+# county did not score ships at the red cap.
+# The name is the facility's: the portal prints '<facility> - <permit's own
+# name> - <type>' ('SAFEWAY #2708 - SAFEWAY #2708 - DELI - Restaurant') and
+# the first part is kept, so a store's counters share the store's id and the
+# worst visit of a day stands for it. Only ALA_SHIP_TYPES ship (a
+# whitelist: markets, vehicles, school cafeterias, commissaries, snack bars
+# and care homes are other kinds of place), less the names
+# ALA_EXCLUDED_NAME_RE and the shared rules leave out.
+ALA_GROUP = 'Alameda County CA'
+ALA_SOURCE = 'Alameda County Environmental Health'
+ALA_YELLOW_CAP = 79
+ALA_RED_CAP = 65
+ALA_RATING_CAPS = {'Conditional Pass/Yellow': ALA_YELLOW_CAP, 'Closure/Red': ALA_RED_CAP}
+ALA_RATING_RESULTS = {'Pass/Green': 'Green placard',
+                      'Conditional Pass/Yellow': 'Yellow placard (conditional pass)',
+                      'Closure/Red': 'Red placard (closed)'}
+ALA_SHIP_TYPES = frozenset({'Restaurant', 'Bakery', 'Coffee House', 'Cocktail Lounge',
+                            'Tavern Beer/Wine Only', 'Confectionary'})
+ALA_CITY_FIXES = {'San Lenadro': 'San Leandro', 'Plesanton': 'Pleasanton'}
+ALA_PLACEHOLDER_TITLE_RE = re.compile(r'^note your observations\b', re.I)
+ALA_COTTAGE = 0                  # an item of the cottage food form: not a restaurant
+# (letters of the county's title, lowercased, as a prefix) -> (form item, title)
+ALA_ITEMS = (
+    ('demonstrationofknowledge', 1, 'Demonstration of knowledge; food manager certification'),
+    ('demonstrationoffoodsafety', 1, 'Demonstration of food safety knowledge'),
+    ('foodsafetycertificate', 1, 'Food safety certificate / food handler card'),
+    ('communicabledisease', 2, 'Communicable disease: reporting, restrictions and exclusions'),
+    ('nodischarge', 3, 'No discharge from eyes, nose and mouth'),
+    ('propereating', 4, 'Proper eating, tasting, drinking or tobacco use'),
+    ('handsclean', 5, 'Hands clean and properly washed; gloves used properly'),
+    ('adequatehandwashing', 6, 'Adequate handwashing facilities supplied and accessible'),
+    ('liquidsoap', 6, 'Adequate handwashing facilities supplied and accessible'),
+    ('properhotandcold', 7, 'Proper hot and cold holding temperatures'),
+    ('timeasapublichealth', 8, 'Time as a public health control: procedures and records'),
+    ('propercooling', 9, 'Proper cooling methods'),
+    ('propercooking', 10, 'Proper cooking time and temperatures'),
+    ('properreheating', 11, 'Proper reheating procedures for hot holding'),
+    ('returnedandreservice', 12, 'Returned and reservice of food'),
+    ('foodingoodcondition', 13, 'Food in good condition, safe and unadulterated'),
+    ('foodcontactsurfaces', 14, 'Food contact surfaces: clean and sanitized'),
+    ('foodobtainedfromapproved', 15, 'Food obtained from approved source'),
+    ('compliancewithshell', 16, 'Compliance with shell stock tags, condition, display'),
+    ('compliancewithgulf', 17, 'Compliance with Gulf Oyster Regulations'),
+    ('compliancewithvariance', 18, 'Compliance with variance, specialized process and HACCP plan'),
+    ('consumeradvisory', 19, 'Consumer advisory provided for raw or undercooked foods'),
+    ('licensedhealthcare', 20, 'Prohibited foods not offered'),
+    ('hotandcoldwater', 21, 'Hot and cold water available'),
+    ('hotofandcoldwater', 21, 'Hot and cold water available'),
+    ('sewageandwastewater', 22, 'Wastewater properly disposed'),
+    ('norodents', 23, 'No rodents, insects, birds or animals'),
+    ('personincharge', 24, 'Person in charge present and performs duties'),
+    ('personalcleanliness', 25, 'Personal cleanliness and hair restraints'),
+    ('approvedthawing', 26, 'Approved thawing methods used'),
+    ('foodseparated', 27, 'Food separated and protected'),
+    ('washingfruits', 28, 'Washing fruits and vegetables'),
+    ('toxicsubstances', 29, 'Toxic substances properly identified, stored, used'),
+    ('foodstorage', 30, 'Food storage; food storage containers identified'),
+    ('adequatestorageforfood', 30, 'Adequate storage for food and related equipment'),
+    ('consumerselfservice', 31, 'Consumer self-service'),
+    ('foodproperlylabeled', 32, 'Food properly labeled and honestly presented'),
+    ('nonfoodcontact', 33, 'Nonfood contact surfaces clean'),
+    ('warewashing', 34, 'Warewashing facilities: installed, maintained, used; test equipment'),
+    ('equipmentutensilsandlinens', 36, 'Equipment, utensils and linens: storage and use'),
+    ('equipmentutensilslinens', 36, 'Equipment, utensils and linens: storage and use'),
+    ('equipmentutensils', 35, 'Equipment and utensils: approved, installed, clean, good repair'),
+    ('vendingmachines', 37, 'Vending machines'),
+    ('adequateventilation', 38, 'Adequate ventilation and lighting; designated areas, use'),
+    ('thermometersprovided', 39, 'Thermometers provided and accurate'),
+    ('foodthermometers', 39, 'Thermometers provided and accurate'),
+    ('wipingcloths', 40, 'Wiping cloths: properly used and stored'),
+    ('plumbing', 41, 'Plumbing: proper backflow devices'),
+    ('garbageandrefuse', 42, 'Garbage and refuse properly disposed; facilities maintained'),
+    ('propergrease', 42, 'Proper grease storage and disposal'),
+    ('toiletfacilities', 43, 'Toilet facilities: properly constructed, supplied, cleaned'),
+    ('premises', 44, 'Premises; personal/cleaning items; vermin-proofing'),
+    ('floorswalls', 45, 'Floors, walls and ceilings: built, maintained, clean'),
+    ('floorwalls', 45, 'Floors, walls and ceilings: built, maintained, clean'),
+    ('nounapprovedprivatehomes', 46, 'No unapproved private homes / living or sleeping quarters'),
+    ('signsposted', 47, 'Signs posted; last inspection report available'),
+    ('planreview', 48, 'Plan review'),
+    ('permitsavailable', 49, 'Permits available'),
+    ('operatingwithvalidpermit', 49, 'Permits available'),
+    ('impoundment', 50, 'Impoundment'),
+    ('permitsuspension', 51, 'Permit suspension'),
+    ('approvedadequateventilation', 38, 'Adequate ventilation and lighting; designated areas, use'),
+    ('signsandpermitsposted', 47, 'Signs and permits posted; last inspection report available'),
+    ('compliancewithplanreview', 48, 'Plan review'),
+    ('facilityoperatingwithvalidpermit', 49, 'Permits available'),
+    ('foodequipmentimpounded', 50, 'Impoundment'),
+    ('nolivingorsleeping', 46, 'No unapproved private homes / living or sleeping quarters'),
+    ('madeinahomekitchen', ALA_COTTAGE, ''),
+    ('registrationorpermitnumberonpackage', ALA_COTTAGE, ''),
+    ('foodpreparedfromapprovedfoodlist', ALA_COTTAGE, ''),
+)
+ALA_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:CATER\w*|COMMISSARY|FOOD TRUCKS?|TRUCKS?|MOBILE|CART|VENDING|LIQUORS?|"
+    r"PHARMACY|CVS|WALGREENS?|RITE AID|GAS(?:OLINE)?|CHEVRON|ARCO|VALERO|"
+    r"UNION 76|DOLLAR TREE|CHILD(?:REN'?S)? (?:CARE|CENTER)|HEAD ?START|"
+    r"SENIOR CENTER|FOOD BANK|PANTRY|CENTRO INFANTIL|CHILD DEVELOPMENT|CFO)\b", re.I)
+
+
+
+
+def _ala_item(title):
+    """(form item, shipped title) for one of the county's titles, or None."""
+    key = re.sub(r'[^a-z]', '', str(title or '').lower())
+    for prefix, item, full in ALA_ITEMS:
+        if key.startswith(prefix):
+            return item, full
+    return None
+
+
+def _ala_portal_title(title):
+    """The line a cited form item ships under, or None for the form's
+    placeholder row. A title the table does not know ships as printed unless
+    it would read as a pest or sewage finding."""
+    if not title or ALA_PLACEHOLDER_TITLE_RE.match(title):
+        return None
+    found = _ala_item(title)
+    if found and found[1]:
+        return found[1]
+    return 'Inspection form item' if has_active_pest_or_sewage(title) else title
+
+
+def _ala_severity(word, item):
+    """The county's mark on a citation -> tier; None for a word not seen
+    before (the checklist is then unread, never guessed)."""
+    w = word.lower()
+    if not w or w == 'none':
+        return 'priority_foundation' if item.get('isCritical') else 'core'
+    if w.startswith(('major', 'closure')):
+        return 'priority'
+    if w.startswith('minor'):
+        return 'priority_foundation'
+    return None
+
+
+def _ala_portal_name(name, ftype):
+    """'ROBEKS JUICE - Restaurant' -> 'ROBEKS JUICE'; 'SAFEWAY #2708 - SAFEWAY
+    #2708 - DELI - Restaurant' -> 'SAFEWAY #2708'. A facility name that holds
+    the separator itself is printed twice ('A - B - A - B') and kept whole."""
+    def key(x):
+        return re.sub(r'[^a-z0-9]', '', x.lower())
+    parts = [part.strip() for part in name.split(' - ')]
+    if len(parts) > 1 and ftype and key(parts[-1]) == key(ftype):
+        parts = parts[:-1]
+    parts = [part for part in parts if part]
+    if not parts:
+        return name
+    half = len(parts) // 2
+    if len(parts) >= 4 and len(parts) % 2 == 0 and ([key(x) for x in parts[:half]]
+                                                    == [key(x) for x in parts[half:]]):
+        return ' - '.join(parts[:half])
+    return parts[0]
+
+
+def _ala_name_ships(name):
+    return not (ALA_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
+                or DFW_HOLE_NON_RESTAURANT_RE.search(name))
+
+
+HH_PORTALS['alameda'] = {
+    'group': ALA_GROUP, 'source': ALA_SOURCE, 'prefix': 'alameda',
+    'base': 'https://ach-portal.hedgerowsoftware.com/api/v0/portal/',
+    'site': 'https://ach-portal.hedgerowsoftware.com/',
+    'program': '97f40f9b-5711-4e68-9d3b-3771c76ac65e',
+    'state': 'CA', 'default_city': 'Oakland',
+    'metro': '',                             # like Marin, Berkeley and San Francisco
+    'history_start': '2024-11-01',           # the first read: every facility's latest visit
+    'list': 'whole', 'list_sort': 'id', 'list_min_rows': 5000,    # 7,814 rows on 2026-11-30
+    'dated_list': True, 'official_score': True, 'results': '',
+    'title_caps': True,
+    'lag_margin_days': 14,
+    'ship_types': ALA_SHIP_TYPES, 'city_fixes': ALA_CITY_FIXES,
+    'name_fn': _ala_portal_name, 'name_ships': _ala_name_ships,
+    'ship_type_re': re.compile(r'^(?:routine|rescore) inspection$', re.I),
+    'score_from_facility': True,
+    'rating_caps': ALA_RATING_CAPS, 'rating_results': ALA_RATING_RESULTS,
+    'title_fn': _ala_portal_title, 'severity_fn': _ala_severity,
+    # no inspector's words on this portal: a citation's only text is the
+    # code it quotes, which never stands in for an observation
+    'rule_placeholder_re': re.compile(r'\S'),
+    'merge_same_observation': True,
+}
+
+
+def fetch_alameda(since_date=None, limit=None):
+    """Fetch Alameda County CA inspections (see the section notes)."""
+    return _fetch_hedgehog('alameda', since_date, limit)
+
+
+# ─── ANNE ARUNDEL COUNTY MD (the county's open-data inspection table) ─────
+# The Anne Arundel County Department of Health (Annapolis, Glen Burnie,
+# Pasadena, Severna Park, Odenton, BWI airport) published its inspections as
+# an ArcGIS table on 2026-10-26 (probed live 2026-11-30): one row per
+# inspection since 2025-01-02, 8,655 rows, with the date, facility name,
+# street address and ZIP (no town), the inspection type, the business type,
+# a closure / re-opening mark and a Yes on each of Maryland's eleven
+# critical items the visit found out of compliance. Nothing else is
+# published: no score, no other violations, no inspector text, no id.
+# Each critical item is a priority violation (risk = 100 - 5 per item) and
+# a closure caps the inspection at 65 like every closure. The town comes
+# from the ZIP (AA_ZIP_TOWNS; a ZIP outside the county is a typing slip and
+# the row is left out). Comprehensive and monitoring inspections and their
+# re-inspections ship, and any visit that closed the place; openings,
+# complaint visits and 'Other Type' rows are not full inspections and a
+# clean one would read as 100. Restaurants, carry-outs, cafes, bakeries,
+# taverns, food stands, cafeterias, groceries, convenience stores and hotel
+# kitchens ship (AA_SHIP_TYPES); schools, mobile units, caterers, care
+# homes, camps and jails do not. Several rows for one place and day (a
+# terminal's stands under one name) are one inspection: every item marked
+# on any of them counts. The sewage item ships as 'Wastewater properly
+# disposed'. Every run reads the whole table, ships AA_REREAD_DAYS back and
+# holds nothing; the first file ran to 2026-09-30, a month before it was
+# posted, and how often the county will refresh it is not known yet.
+AA_LAYER = ('https://services2.arcgis.com/nUoGCkM6W8Wqdvvh/arcgis/rest/services/'
+            'DOH_Restaurant_Inspection_Dataset_/FeatureServer/0')
+AA_PAGE_URL = 'https://www.arcgis.com/home/item.html?id=e540546f30854288a5279898946f5ba2'
+AA_GROUP = 'Anne Arundel County MD'
+AA_SOURCE = 'Anne Arundel County Department of Health'
+AA_REREAD_DAYS = 150
+AA_HISTORY_DAYS = 760
+AA_TEST_WINDOW_DAYS = 120
+AA_MIN_ROWS = 3000
+AA_CLOSURE_CAP = 65
+AA_ITEMS = (
+    ('critical_item_1', 'Food obtained from an approved source'),
+    ('critical_item_2', 'Food protected from adulteration, spoilage and contamination'),
+    ('critical_item_3', 'Ill food workers restricted'),
+    ('critical_item_4', 'Hands clean and properly washed'),
+    ('critical_item_5', 'Cooling time and temperature'),
+    ('critical_item_6a', 'Cold holding temperature'),
+    ('critical_item_6b', 'Hot holding temperature'),
+    ('critical_item_7a', 'Cooking time and temperature'),
+    ('critical_item_7b', 'Reheating time and temperature'),
+    ('critical_item_8', 'Potable hot and cold running water provided'),
+    ('critical_item_9', 'Wastewater properly disposed'),
+)
+AA_ROUTINE_RE = re.compile(r'^(?:comprehensive|(?:\d+(?:st|nd|rd|th) )?(?:monitoring|reinspection))$', re.I)
+AA_SHIP_TYPES = frozenset({
+    'RESTAURANT', 'CARRY OUT', 'CAFE/COFFEE SHOP', 'BAKERY', 'TAVERN', 'BAR', 'FOOD STAND',
+    'CAFETERIA', 'KITCHEN', 'THEATRE', 'HOTEL', 'GROCERY', 'CONVENIENCE STORE'})
+AA_ZIP_TOWNS = {
+    '20701': 'Annapolis Junction', '20711': 'Lothian', '20714': 'North Beach', '20724': 'Laurel',
+    '20733': 'Churchton', '20751': 'Deale', '20755': 'Fort Meade', '20758': 'Friendship',
+    '20764': 'Shady Side', '20765': 'Galesville', '20776': 'Harwood', '20778': 'West River',
+    '20779': 'Tracys Landing', '20794': 'Jessup', '21012': 'Arnold', '21032': 'Crownsville',
+    '21035': 'Davidsonville', '21037': 'Edgewater', '21054': 'Gambrills', '21056': 'Gibson Island',
+    '21060': 'Glen Burnie', '21061': 'Glen Burnie', '21076': 'Hanover', '21077': 'Harmans',
+    '21090': 'Linthicum Heights', '21106': 'Mayo', '21108': 'Millersville', '21113': 'Odenton',
+    '21114': 'Crofton', '21122': 'Pasadena', '21140': 'Riva', '21144': 'Severn',
+    '21146': 'Severna Park', '21225': 'Brooklyn Park', '21226': 'Curtis Bay', '21240': 'BWI Airport',
+    '21401': 'Annapolis', '21402': 'Annapolis', '21403': 'Annapolis', '21405': 'Annapolis',
+    '21409': 'Annapolis',
+}
+AA_FIELDS = ('date', 'facility_name', 'facility_address', 'zip_code', 'inspection_type',
+             'closure_re_open', 'business_code') + tuple(f for f, _ in AA_ITEMS)
+
+
+def _aa_key(row):
+    """What makes two rows the same place and day."""
+    return (' '.join(str(row.get('facility_name') or '').split()).lower(),
+            ' '.join(str(row.get('facility_address') or '').split()).lower(),
+            str(row.get('zip_code') or ''), str(row.get('date') or '')[:10])
+
+
+def _aa_build(rows):
+    """(record, None) for one place and day's rows, or (None, why)."""
+    head = rows[0]
+    date = str(head.get('date') or '')[:10]
+    try:
+        datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return None, 'no date'
+    name = ' '.join(str(head.get('facility_name') or '').split())
+    street = ' '.join(str(head.get('facility_address') or '').split())
+    if not name or not street:
+        return None, 'no name or address'
+    if str(head.get('business_code') or '').strip().upper() not in AA_SHIP_TYPES:
+        return None, 'not a restaurant by type'
+    town = AA_ZIP_TOWNS.get(str(head.get('zip_code') or '').strip()[:5])
+    if not town:
+        return None, 'a ZIP outside the county'
+    closed = any(str(r.get('closure_re_open') or '').strip().upper() == 'CLOSURE' for r in rows)
+    kept = [r for r in rows if closed or AA_ROUTINE_RE.match(str(r.get('inspection_type') or '').strip())]
+    if not kept:
+        return None, 'not a full inspection'
+    for r in kept:
+        for field, _ in AA_ITEMS:
+            if str(r.get(field) or '').strip().lower() not in ('', 'yes'):
+                return None, 'a mark the fetcher does not know'
+    violations = [[classify_violation(title)[0], 'priority', title] for field, title in AA_ITEMS
+                  if any(str(r.get(field) or '').strip().lower() == 'yes' for r in kept)]
+    risk = max(0, 100 - 5 * len(violations))
+    reopened = any(str(r.get('closure_re_open') or '').strip().upper() == 'RE OPENED' for r in kept)
+    if closed:
+        risk = min(risk, AA_CLOSURE_CAP)
+        results = 'Closed by the health department'
+    elif violations:
+        results = f"{len(violations)} critical violation{'s' if len(violations) > 1 else ''}"
+    else:
+        results = 'Re-opened' if reopened else 'No critical violations'
+    kind = ' '.join(str(kept[0].get('inspection_type') or '').split())
+    digest = hashlib.md5('|'.join(_aa_key(head)).encode('utf-8')).hexdigest()[:16]
+    return {
+        'name': name,
+        'address': street,
+        'city': town,
+        'state': 'MD',
+        'zip': str(head.get('zip_code')).strip()[:5],
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': len(violations),
+        'priority_foundation_violations': 0,
+        'core_violations': 0,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': kind,
+        'results': results,
+        'source': AA_SOURCE,
+        'source_url': AA_PAGE_URL,
+        'source_id': f'annearundel_{digest}',
+        'metro': '',
+    }, None
+
+
+def fetch_anne_arundel(since_date=None, limit=None):
+    """Fetch Anne Arundel County MD inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=AA_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=AA_TEST_WINDOW_DAYS if limit else AA_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Anne Arundel County MD data (since={since}, limit={limit})")
+    rows = [f.get('attributes') or {} for f in _arcgis_query_all(AA_LAYER, object_id_field='FID')]
+    if len(rows) < AA_MIN_ROWS:
+        raise RuntimeError(f'Anne Arundel County MD: only {len(rows)} rows in the table; it changed')
+    missing = [f for f in AA_FIELDS if f not in rows[0]]
+    if missing:
+        raise RuntimeError(f'Anne Arundel County MD: the table lost {missing}')
+    by_visit = defaultdict(list)
+    for r in rows:
+        by_visit[_aa_key(r)].append(r)
+    results, skipped = [], defaultdict(int)
+    for key, visit_rows in sorted(by_visit.items(), key=lambda kv: (kv[0][3], kv[0])):
+        if key[3] < since:
+            continue
+        rec, why = _aa_build(visit_rows)
+        if rec is None:
+            skipped[why] += 1
+        else:
+            results.append(rec)
+    if skipped.get('a mark the fetcher does not know', 0) > max(5, len(results) * 0.02):
+        raise RuntimeError('Anne Arundel County MD: the critical item columns changed')
+    if skipped:
+        log.info(f"  Anne Arundel County MD: skipped {dict(skipped)}")
+    newest = max((k[3] for k in by_visit if k[3]), default='')
+    if newest:
+        _note_source_lag(AA_GROUP, newest)
+    if limit:
+        results = results[-limit:]
+    log.info(f"Anne Arundel County MD: {len(results)} inspections from {len(rows)} rows")
+    return results
+
+
+# ─── SIOUX FALLS SD (the city's GIS layers behind its inspections map) ───
+# The Sioux Falls Health Department's public inspections map reads two
+# layers of the city's own ArcGIS server (probed live 2026-11-30, found
+# through data.gov's catalog): 'Restaurant Sites', one row per licensed
+# food service (1,047) with its type, street address, a point, and the
+# date, 0-100 score and control number of its LAST TWO inspections; and
+# 'Service Violations', one row per cited item of the last twelve months
+# with the control number, the form item (South Dakota's 44-item form), a
+# critical Y / N, and the inspector's own words. The city's score ships as
+# the score. A critical item is priority, the rest core; the line is the
+# item's title and the inspector's words. Only scored inspections ship:
+# follow-ups and other visits carry no score (and their lines are notes on
+# what was corrected). 'Comment' rows are the inspector's remarks, not
+# findings. A score under 100 with no line in the table is an inspection
+# whose lines were not read (dropped, counted; more than SXF_UNREAD_MAX of a
+# run raises). The pest item ships as 'Pests and animals: <observation>'
+# and the sewage item as 'Wastewater disposal: ...', so only the
+# inspector's words reach the text rule. Schools, mobile stands, caterers,
+# hospitals and care homes are left out by the city's site type. A
+# snapshot: every run reads both layers, ships SXF_REREAD_DAYS back and
+# holds nothing; a place inspected three times between two runs loses the
+# middle visit.
+SXF_BASE = 'https://gis.siouxfalls.gov/arcgis/rest/services/Data/Safety/MapServer'
+SXF_SITES_LAYER = SXF_BASE + '/17'
+SXF_VIOLATIONS_LAYER = SXF_BASE + '/20'
+SXF_PAGE_URL = 'https://experience.arcgis.com/experience/6213702418e14bb18cd4a65659aded0b'
+SXF_GROUP = 'Sioux Falls SD'
+SXF_SOURCE = 'Sioux Falls Health Department'
+SXF_REREAD_DAYS = 60
+SXF_HISTORY_DAYS = 400
+SXF_TEST_WINDOW_DAYS = 30
+SXF_MIN_SITES = 500
+SXF_UNREAD_MAX = 0.10
+SXF_EXCLUDED_TYPES = frozenset({'SCHL', 'NCS', 'MOB', 'CTR', 'HSFO', 'HOSP', 'RTIR', 'CH', 'POOL', 'LIQ'})
+SXF_ITEM_TITLES = {
+    '44': 'Pests and animals', '36': 'Wastewater disposal',
+    '12': 'Cold and hot storage equipment', '13': 'Thawing', '14': 'Cooking temperatures',
+    '15': 'Food display, service and transport temperature', '16': 'Cooling',
+    '19': 'Date marking of ready-to-eat food', '20': 'Food-contact surfaces: design',
+    '21': 'Non-food-contact surfaces: design', '22': 'Food-contact surfaces: clean',
+    '23': 'Non-food-contact surfaces: clean', '24': 'Ventilation hood system',
+    '30': 'Sanitization of equipment and utensils',
+    '31': 'Storage and handling of clean equipment and utensils',
+    '32': 'Single-use and single-service articles', '37': 'Handwashing sinks and supplies',
+    '40': 'Floors, walls and ceilings', '43': 'Poisons, toxic materials and medicine',
+}
+SXF_SITE_FIELDS = ('SITE_NO', 'SITE_NAME', 'SITE_TYPE', 'FULL_ADDRESS', 'INSP_DATE1', 'SCORE1',
+                  'CONTROL1', 'INSP_DATE2', 'SCORE2', 'CONTROL2')
+SXF_VIOLATION_FIELDS = ('CONTROL', 'CRITICAL', 'VIOLATION', 'DESCRIPTION', 'TXT_VCODE')
+
+
+def _sxf_date(ms):
+    """An ArcGIS date (epoch milliseconds, midnight UTC) as YYYY-MM-DD, or ''."""
+    try:
+        return (datetime(1970, 1, 1) + timedelta(milliseconds=int(ms))).strftime('%Y-%m-%d')
+    except (TypeError, ValueError, OverflowError):
+        return ''
+
+
+def _sxf_control(value):
+    try:
+        return str(int(float(value)))
+    except (TypeError, ValueError):
+        return ''
+
+
+def _sxf_lines(rows):
+    """The findings among one inspection's violation rows."""
+    out, seen = [], set()
+    for r in rows:
+        code = str(r.get('TXT_VCODE') or '').strip()
+        if not code or code.upper().startswith('C'):
+            continue                       # the inspector's remarks, not a finding
+        words = ' '.join(str(r.get('DESCRIPTION') or '').split())
+        title = SXF_ITEM_TITLES.get(code)
+        if title is None:
+            title = ' '.join(str(r.get('VIOLATION') or '').split()).capitalize() or 'Inspection item'
+            if has_active_pest_or_sewage(title):
+                title = 'Inspection item'
+        if (code, words) in seen:
+            continue
+        seen.add((code, words))
+        tier = 'priority' if str(r.get('CRITICAL') or '').strip().upper() == 'Y' else 'core'
+        text = f'{title}: {words}' if words else title
+        out.append([classify_violation(text)[0], tier, text[:600]])
+    return out
+
+
+def _sxf_build(site, slot, lines_by_control):
+    """(record, None) for a site's inspection 1 or 2, or (None, why)."""
+    date = _sxf_date(site.get(f'INSP_DATE{slot}'))
+    if not date:
+        return None, 'no inspection in this slot'
+    name = ' '.join(str(site.get('SITE_NAME') or '').split())
+    street = ' '.join(str(site.get('FULL_ADDRESS') or '').split())
+    if not name or not street:
+        return None, 'no name or address'
+    if str(site.get('SITE_TYPE') or '').strip().upper() in SXF_EXCLUDED_TYPES or '(MOBILE' in name.upper():
+        return None, 'not a restaurant by type'
+    score = site.get(f'SCORE{slot}')
+    if score is None:
+        return None, 'not scored (a follow-up or other visit)'
+    try:
+        score = int(round(float(score)))
+    except (TypeError, ValueError):
+        return None, 'a score the fetcher cannot read'
+    if not 0 < score <= 100:
+        return None, 'a score the fetcher cannot read'
+    control = _sxf_control(site.get(f'CONTROL{slot}'))
+    violations = _sxf_lines(lines_by_control.get(control, []))
+    if score < 100 and not violations:
+        return None, 'a score without its lines'
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    geo = site.get('_geometry') or {}
+    lat, lng = geo.get('y'), geo.get('x')
+    if lat is None or lng is None or not coords_plausible(lat, lng, 'SD'):
+        lat = lng = None
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(street),
+        'city': 'Sioux Falls',
+        'state': 'SD',
+        'zip': '',
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': score,
+        'risk_score': score,
+        'priority_violations': pv,
+        'priority_foundation_violations': 0,
+        'core_violations': len(violations) - pv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': 'Routine',
+        'results': f'Score {score}',
+        'source': SXF_SOURCE,
+        'source_url': SXF_PAGE_URL,
+        'source_id': f'siouxfalls_{control or _sxf_control(site.get("SITE_NO")) + "_" + date}',
+        'metro': '',
+    }, None
+
+
+def fetch_sioux_falls(since_date=None, limit=None):
+    """Fetch Sioux Falls SD inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=SXF_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=SXF_TEST_WINDOW_DAYS if limit else SXF_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Sioux Falls SD data (since={since}, limit={limit})")
+    sites = []
+    for f in _arcgis_query_all(SXF_SITES_LAYER, page_size=1000):
+        row = dict(f.get('attributes') or {})
+        row['_geometry'] = f.get('geometry') or {}
+        sites.append(row)
+    if len(sites) < SXF_MIN_SITES:
+        raise RuntimeError(f'Sioux Falls SD: only {len(sites)} sites in the layer; it changed')
+    lines = [f.get('attributes') or {} for f in _arcgis_query_all(SXF_VIOLATIONS_LAYER, page_size=1000)]
+    if not lines:
+        raise RuntimeError('Sioux Falls SD: the violations table is empty')
+    missing = [f for f in SXF_SITE_FIELDS if f not in sites[0]] + [f for f in SXF_VIOLATION_FIELDS if f not in lines[0]]
+    if missing:
+        raise RuntimeError(f'Sioux Falls SD: the layers lost {missing}')
+    by_control = defaultdict(list)
+    for r in lines:
+        by_control[_sxf_control(r.get('CONTROL'))].append(r)
+    results, skipped, newest = [], defaultdict(int), ''
+    for site in sites:
+        for slot in (1, 2):
+            date = _sxf_date(site.get(f'INSP_DATE{slot}'))
+            newest = max(newest, date)
+            if not date or date < since:
+                continue
+            rec, why = _sxf_build(site, slot, by_control)
+            if rec is None:
+                skipped[why] += 1
+            else:
+                results.append(rec)
+    unread = skipped.get('a score without its lines', 0) + skipped.get('a score the fetcher cannot read', 0)
+    if unread > max(10, (len(results) + unread) * SXF_UNREAD_MAX):
+        raise RuntimeError(f'Sioux Falls SD: {unread} scored inspections without readable lines; the layers changed')
+    if skipped:
+        log.info(f"  Sioux Falls SD: skipped {dict(skipped)}")
+    results.sort(key=lambda r: r['inspection_date'])
+    if newest:
+        _note_source_lag(SXF_GROUP, newest)
+    if limit:
+        results = results[-limit:]
+    log.info(f"Sioux Falls SD: {len(results)} inspections from {len(sites)} sites, {len(lines)} cited lines")
+    return results
+
+
+# ─── MENDOCINO COUNTY CA (Tyler publicportals list, full reports) ───────
+# Mendocino County Environmental Health (Ukiah, Fort Bragg, Willits,
+# Mendocino) runs a Tyler publicportals tenant (probed 2026-11-30) that the
+# shared _tp_fetch cannot read: facility ids are GUIDs, and the search pages
+# OVERLAP (five rows a page, the next page starting about one row further
+# on), so a window costs about one request per facility and is read until an
+# empty page, twice, both reads listing the same facilities. The date filter
+# is on each facility's LAST inspection (bounds inclusive) and the window
+# always runs to today, so every facility inspected since the start is
+# listed. A facility's history lists every program's reports (hazardous
+# materials, pools, temporary events, mobile units); each report in the
+# window is opened and only the "Permanent Food Inspection Report" form's
+# Routine visits ship. The history's own violation list is not used: it
+# names items the report's grid marks In.
+#   An item is cited when the report's grid marks it Out, or when its
+# observation states a Severity (a few inspectors write the finding and
+# leave the box on In). An observation with neither is a note ("dishwasher
+# was repaired since the previous inspection") and never ships. Severity
+# Major is priority; otherwise CalCode form items 1-23 are priority
+# foundation and 24 on core (Sonoma's rule), each item once: 100 - 5P - 2PF
+# - C. No score is published. Item 51 (Permit Suspension) marked Out caps
+# the score at 65. A report whose grid is not filled in, whose date is not
+# the history's, or that cites nothing readable under a marked item's number
+# and has no title for it, is unread: dropped and held. The line is the
+# inspector's words; an item marked Out with no words ships under the form's
+# title (the vermin item in the wording CITED_PEST_ITEM_TITLES registers,
+# the sewage item as "Wastewater properly disposed").
+MENDO_PORTAL = 'https://mendocino-ca.healthinspections.us/'
+MENDO_API = MENDO_PORTAL + 'API/index.cfm/'
+MENDO_GROUP = 'Mendocino County CA'
+MENDO_SOURCE = 'Mendocino County Environmental Health'
+MENDO_REREAD_DAYS = 21          # the window never starts later than this many days ago
+MENDO_HISTORY_DAYS = 400
+MENDO_TEST_WINDOW_DAYS = 10
+MENDO_CHUNK_DAYS = 31
+MENDO_CHUNK_CAP = 900           # the list stops at 1,000 rows: a chunk this full is not trusted
+MENDO_MAX_PAGES = 1500
+MENDO_WORKERS = int(os.environ.get('MENDO_WORKERS', '3'))
+MENDO_FORM = 'Permanent Food Inspection Report'
+MENDO_FORM_ITEMS = 52
+MENDO_MIN_GRID_MARKS = 40       # boxes ticked on a filled-in report (52 on every one sampled)
+MENDO_RISK_FACTOR_MAX = 23
+MENDO_SUSPENSION_ITEM = 51
+MENDO_NOT_SCORED = frozenset({51, 52})      # the suspension caps; "multiple major violations" restates them
+MENDO_SUSPENSION_CAP = 65
+MENDO_UNREAD_ERROR_MIN = 15
+MENDO_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+MENDO_TYPE_RE = re.compile(r'Inspection Type:\s*<span[^>]*>(.*?)</span>', re.S)
+MENDO_DATE_RE = re.compile(r'\bDate:\s*<span[^>]*>\s*(\d{2}/\d{2}/\d{4})')
+MENDO_FORM_RE = re.compile(r'<b>\s*([^<]{3,80}? Inspection Report)\s*</b>')
+MENDO_GRID_ROW_RE = re.compile(r'<tr>\s*<td style="text-align: left;">\s*(\d{1,2})\.\s*(.*?)</td>(.*?)</tr>', re.S)
+MENDO_CELL_RE = re.compile(r'<td[^>]*>(.*?)</td>', re.S)
+MENDO_OBS_ROW_RE = re.compile(
+    r'<tr>\s*<td class="right"[^>]*>\s*(\d{1,2})\s*-\s*</td>\s*<td>(.*?)</td>\s*</tr>', re.S)
+MENDO_OBS_WORDS_RE = re.compile(r'<strong>\s*Observation:\s*</strong>(.*?)(?=<strong>|$)', re.S)
+MENDO_SEVERITY_RE = re.compile(r'<strong>\s*Severity:\s*</strong>\s*(Major|Minor)\b', re.I)
+MENDO_ITEM_TITLES = {22: 'Wastewater properly disposed', 23: 'No rodents, insects, birds or animals'}
+# Kitchens that are not restaurants and that the shared name rules miss
+# (the permanent-food form also covers church halls, granges, service clubs,
+# school district kitchens and nutrition programs).
+MENDO_EXCLUDED_NAME_RE = re.compile(
+    r"\bchurch\b|\bparish\b|\bUSD\b|\bunified\b|\bK-?8\b|\bcampus\b|\bnutrition (?:program|site)\b|"
+    r"\btransition program\b|\bgrange\b|\blions club\b|\bamerican legion\b|\bveterans\b|"
+    r"\bfarmers'? market\b|\bcamp\b|\bcommunity cent(?:er|re)\b|\bhospitality (?:house|cent(?:er|re))\b|"
+    r"\bbooth\b|\bevent\b|\bbus garage\b|\b[A-Z]{1,3}USD\b|\bseniors?\b|\bfuel cent(?:er|re)\b", re.I)
+# The county files a vendor with no premises under '0 General County'.
+MENDO_PLACEHOLDER_ADDRESS_RE = re.compile(r'^0\s|\bgeneral county\b', re.I)
+
+
+def _mendo_report(page):
+    """({'form', 'type', 'date', 'out': {item: title}, 'obs': [(item, words,
+    severity)]}, '') from a report page; ({'form': other}, '') for another
+    program's form; (None, why) when the page cannot be read."""
+    fm = MENDO_FORM_RE.search(page or '')
+    if not fm:
+        return None, 'not a report page'
+    form = _lake_text(fm.group(1))
+    if form != MENDO_FORM:
+        return {'form': form}, ''
+    tm, dm = MENDO_TYPE_RE.search(page), MENDO_DATE_RE.search(page)
+    cut = page.find('OBSERVATIONS AND CORRECTIVE ACTIONS')
+    if not tm or not dm or cut < 0:
+        return None, 'no inspection type, date or observations section'
+    rows = MENDO_GRID_ROW_RE.findall(page[:cut])
+    if len(rows) != MENDO_FORM_ITEMS or [int(r[0]) for r in rows] != list(range(1, MENDO_FORM_ITEMS + 1)):
+        return None, f'the grid has {len(rows)} items, not {MENDO_FORM_ITEMS}'
+    marks, out = 0, {}
+    for num, title, rest in rows:
+        boxes = ['box_checked' in c for c in MENDO_CELL_RE.findall(rest)[:4]]
+        if len(boxes) < 4 or sum(boxes) > 1:
+            return None, f'item {num} has no readable In / Out / N/O / N/A boxes'
+        marks += sum(boxes)
+        if boxes[1]:
+            out[int(num)] = _lake_text(title)
+    if marks < MENDO_MIN_GRID_MARKS:
+        return None, f'only {marks} boxes are ticked on the grid'
+    end = page.find('Additional Comments', cut)
+    obs = []
+    for num, cell in MENDO_OBS_ROW_RE.findall(page[cut:end if end > 0 else len(page)]):
+        wm, sm = MENDO_OBS_WORDS_RE.search(cell), MENDO_SEVERITY_RE.search(cell)
+        obs.append((int(num), _lake_text(wm.group(1)) if wm else '', sm.group(1).title() if sm else ''))
+    return {'form': form, 'type': _lake_text(tm.group(1)), 'date': _lake_iso(dm.group(1)),
+            'out': out, 'obs': obs}, ''
+
+
+def _mendo_lines(report):
+    """([[category, tier, text]], suspended) for a read report: one line per
+    cited item (see the section notes)."""
+    words, major, cited = {}, set(), set(report['out'])
+    for item, text, severity in report['obs']:
+        if item in report['out'] or severity:
+            cited.add(item)
+            if text:
+                words.setdefault(item, []).append(text)
+            if severity == 'Major':
+                major.add(item)
+    violations = []
+    for item in sorted(cited - MENDO_NOT_SCORED):
+        text = _tp_strip_contacts(' '.join(words.get(item, [])))
+        if not text:
+            text = MENDO_ITEM_TITLES.get(item) or report['out'].get(item, '')
+            if not text or (item not in MENDO_ITEM_TITLES
+                            and (_mi_title_names_pest(text) or has_active_pest_or_sewage(text))):
+                text = f'CalCode form item {item} marked out'
+            text = text[:1].upper() + text[1:]
+        tier = ('priority' if item in major
+                else 'priority_foundation' if item <= MENDO_RISK_FACTOR_MAX else 'core')
+        violations.append([classify_violation(text)[0], tier, text[:500]])
+    return violations, MENDO_SUSPENSION_ITEM in report['out']
+
+
+def _mendo_record(row, insp_id, path, report):
+    """The inspection record of a read Routine report, or None when the
+    list row has no usable name or address."""
+    name = _tp_title(row.get('name'))
+    parsed = _tp_parse_address(row.get('mapAddress'), 'CA')
+    if not name or not parsed:
+        return None
+    street, city, zip5 = parsed
+    if MENDO_PLACEHOLDER_ADDRESS_RE.search(street) or city.lower() == 'mendocino county':
+        return None
+    violations, suspended = _mendo_lines(report)
+    score, pv, pfv, cv = calc_risk_score(violations)
+    if suspended:
+        score = min(score, MENDO_SUSPENSION_CAP)
+    return {
+        'name': name, 'address': street, 'city': city, 'state': 'CA', 'zip': zip5,
+        'latitude': None, 'longitude': None, 'inspection_date': report['date'],
+        'original_score': None, 'risk_score': score,
+        'priority_violations': pv, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(violations),
+        'violations': violations, 'inspection_type': report['type'],
+        'results': 'Permit suspended' if suspended else '',
+        'source': MENDO_SOURCE,
+        'source_url': _tp_abs_url(MENDO_PORTAL, path),
+        'source_id': f'mendocino_{str(insp_id).lower()}',
+        'metro': '',
+    }
+
+
+def _mendo_ships(name):
+    return not (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
+                or ALA_EXCLUDED_NAME_RE.search(name) or MENDO_EXCLUDED_NAME_RE.search(name))
+
+
+def _mendo_list(session, start, end):
+    """{facility id: list row} of the Food facilities whose last inspection
+    is dated start..end. The pages overlap, so the chunk is read to its
+    empty page; raises RuntimeError when a page cannot be read or the chunk
+    is too full to trust."""
+    rows, page = {}, 0
+    filters = {'keyword': '', 'program': 'Food', 'from': start, 'to': end}
+    while True:
+        data = _tp_get_json(session, _tp_search_url(MENDO_API, filters, page), MENDO_GROUP, MENDO_PORTAL)
+        if not isinstance(data, list):
+            raise RuntimeError(f'{MENDO_GROUP}: search page {page} for {start}..{end} could not be read')
+        if not data:
+            break
+        for row in data:
+            if not isinstance(row, dict) or not row.get('id'):
+                raise RuntimeError(f'{MENDO_GROUP}: a search row has no id; the list changed')
+            rows.setdefault(row['id'], row)
+        page += 1
+        if len(rows) >= MENDO_CHUNK_CAP or page > MENDO_MAX_PAGES:
+            raise RuntimeError(f'{MENDO_GROUP}: {len(rows)} facilities on {page} pages for {start}..{end}; '
+                               f'the list is capped at 1,000 rows, so the chunk is not trusted')
+        time.sleep(TP_DELAY)
+    return rows
+
+
+def fetch_mendocino(since_date=None, limit=None):
+    """
+    Fetch routine food inspections of Mendocino County, CA (see the section
+    notes). Window: since_date, never later than MENDO_REREAD_DAYS ago; test
+    mode MENDO_TEST_WINDOW_DAYS; no since and no limit MENDO_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    today = now.strftime(fmt)
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=MENDO_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=MENDO_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=MENDO_HISTORY_DAYS)).strftime(fmt)
+    log.info(f"Fetching Mendocino County CA data (since={start}, workers={MENDO_WORKERS}, limit={limit})")
+    with _TP_STATS_LOCK:
+        _TP_STATS[MENDO_GROUP] = {'requests': 0, 'seconds': 0.0}
+    local = threading.local()
+
+    def session():
+        if not hasattr(local, 's'):
+            local.s = requests.Session()
+        return local.s
+
+    # 1. The facilities whose last inspection is in the window, chunk by
+    #    chunk, each chunk read twice (the list has no order to check).
+    listed = {}
+    first = datetime.strptime(start, fmt)
+    while first.strftime(fmt) <= today:
+        last = min(first + timedelta(days=MENDO_CHUNK_DAYS - 1), now)
+        a, b = first.strftime(fmt), last.strftime(fmt)
+        if _past_deadline():
+            _hold_window_start(MENDO_SOURCE, start, counted=False, key='list')
+            _set_group_status(MENDO_GROUP, 'skipped', f'fetch deadline reached while listing {a}')
+            return []
+        rows = _mendo_list(session(), a, b)
+        for _ in range(TP_DAY_REREADS):
+            again = _mendo_list(session(), a, b)
+            if set(again) == set(rows):
+                break
+            log.warning(f"  {MENDO_GROUP}: two reads of {a}..{b} listed different facilities; re-reading")
+            rows = again
+        else:
+            raise RuntimeError(f'{MENDO_GROUP}: the {a}..{b} facility list kept shifting')
+        listed.update(rows)
+        first = last + timedelta(days=1)
+    facilities = sorted((fid, row) for fid, row in listed.items() if _mendo_ships(_tp_title(row.get('name'))))
+    log.info(f"  {MENDO_GROUP}: {len(listed)} facilities inspected since {start}, {len(facilities)} read "
+             f"({len(listed) - len(facilities)} left out by name)")
+    if limit:
+        facilities = facilities[:max(5, min(limit, 40))]
+
+    # 2. Each facility's history: the inspections dated in the window.
+    def read_history(item):
+        fid, row = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        data = _tp_get_json(session(), f'{MENDO_API}inspectionsData/{fid}', MENDO_GROUP, MENDO_PORTAL)
+        time.sleep(TP_DELAY)
+        if not isinstance(data, list):
+            return item, None, 'deadline' if _past_deadline() else 'history not read'
+        return item, data, ''
+
+    todo, fac_failed = [], []
+    with ThreadPoolExecutor(max_workers=MENDO_WORKERS) as pool:
+        for (fid, row), hist, why in pool.map(read_history, facilities):
+            if hist is None:
+                fac_failed.append((fid, why))
+                continue
+            for insp in hist:
+                if not isinstance(insp, dict):
+                    continue
+                date = _tp_date(_tp_column(insp, 'Inspection Date:'))
+                if not date or date < start:
+                    continue
+                if not insp.get('inspectionId') or not insp.get('printablePath'):
+                    fac_failed.append((fid, 'an inspection has no id or report'))
+                    break
+                todo.append((row, str(insp['inspectionId']), date, insp['printablePath']))
+    for fid, why in fac_failed:
+        _hold_window_start(MENDO_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{fid}')
+    todo.sort(key=lambda t: (t[2], t[1]))            # oldest first: a cut drops the newest tail
+
+    # 3. Every report in the window; the form and the visit type decide.
+    def read_report(item):
+        row, insp_id, date, path = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            report, why = _mendo_report(_lake_get(_tp_abs_url(MENDO_PORTAL, path), referer=MENDO_PORTAL))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        if report and report.get('date') and report['date'] != date:
+            return item, None, "the report is another day's"
+        return item, report, why
+
+    results, unread, forms, types = [], [], collections_Counter(), collections_Counter()
+    with ThreadPoolExecutor(max_workers=MENDO_WORKERS) as pool:
+        for (row, insp_id, date, path), report, why in pool.map(read_report, todo):
+            if report is None:
+                unread.append((date, insp_id, why))
+                continue
+            forms[report['form']] += 1
+            if report['form'] != MENDO_FORM:
+                continue
+            types[report['type']] += 1
+            if not MENDO_ROUTINE_RE.match(report['type']):
+                continue
+            rec = _mendo_record(row, insp_id, path, report)
+            if rec:
+                results.append(rec)
+    for date, insp_id, why in unread:
+        _hold_freshness(MENDO_SOURCE, date, counted=(why != 'deadline'), key=insp_id)
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  {MENDO_GROUP}: {len(unread)} reports unread, held: {dict(whys.most_common(6))}")
+    log.info(f"  {MENDO_GROUP}: {len(todo)} reports opened; forms {dict(forms.most_common(8))}; "
+             f"permanent-food visit types {dict(types.most_common(8))}")
+    cut = sum(1 for _, w in fac_failed if w == 'deadline') + sum(1 for _, _, w in unread if w == 'deadline')
+    bad = len(fac_failed) + len(unread)
+    if len(unread) >= MENDO_UNREAD_ERROR_MIN and len(unread) * 2 > len(todo) and not cut:
+        raise RuntimeError(f"{MENDO_GROUP}: {len(unread)} of {len(todo)} reports unread; the report changed")
+    if fac_failed or len(unread) * 20 > max(20, len(todo)):
+        _set_group_status(MENDO_GROUP, 'skipped' if cut == bad else 'error',
+                          f"{len(fac_failed)} facilities and {len(unread)} reports unread")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not bad:
+        _note_source_lag(MENDO_GROUP, newest)
+    stats = _TP_STATS.get(MENDO_GROUP) or {}
+    log.info(f"{MENDO_GROUP}: {len(results)} routine inspections (newest {newest or 'none'}), "
+             f"{stats.get('requests', 0)} list and history requests")
+    return results
+
+
+# ─── COLUMBIA / BOONE COUNTY MO (Tyler publicportals, Food Code citations) ──
+# Columbia/Boone County Public Health and Human Services (Columbia,
+# Centralia, Ashland, Hallsville) runs a Tyler publicportals tenant the
+# shared _tp_fetch reads as it stands (surveyed 2026-11-02, built
+# 2026-11-30): numeric ids, stable paging, a permitType filter ('Retail
+# Food'; the site also lists pools, tattoo parlours and tobacco permits) and
+# a last-inspection date range with both bounds inclusive. Each inspection
+# lists its violations as [form item, 'S-SSS.SS - Food Code title and
+# paragraph', corrected?, repeat?, 'Comments: <observation>']. No score is
+# published and the county's own critical / non-critical split is only in a
+# 500 KB PDF per inspection, which is not read: each line takes the Food
+# Code's tier for the section cited (_pa_code_tier, the paragraph letter
+# taken from the paragraph the county quotes; COMO_CODE_TIERS for sections
+# the Colorado table lacks), else the keyword tier (89% / 11% of 425 lines).
+# The county sometimes rates a citation differently from the Food Code's
+# designation, so this is an estimate, like Pennsylvania's. Every entry is a
+# violation (the PDF's totals equal the entry count), 100 - 5P - 2PF - C.
+# The line is the inspector's comment, which often ends by restating the
+# rule; the citation's title never ships ("Controlling Pests"). Routine
+# inspections only: a re-inspection lists what is still open, and attempts,
+# complaint and emergency visits list nothing. The list's last-inspection
+# date can trail a new inspection by days, so the window never starts later
+# than COMO_REREAD_DAYS ago.
+COMO_API = 'https://columbia-mo.healthinspections.us/API/index.cfm/'
+COMO_PORTAL = 'https://columbia-mo.healthinspections.us/'
+COMO_GROUP = 'Columbia MO'
+COMO_SOURCE = 'Columbia/Boone County Public Health'
+COMO_HISTORY_START = '2025-11-01'
+COMO_REREAD_DAYS = 21
+COMO_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+COMO_CITATION_RE = re.compile(r'^\s*(\d-\d{3}\.\d{2,3})\s*-\s*(.*)$', re.S)
+COMO_PARAGRAPH_RE = re.compile(r'\(([A-Z])\)')
+_COMO_GREEK = (r'(?:alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|omicron|pi|rho|'
+               r'sigma|tau|upsilon|phi|chi|psi|omega)')
+# No establishment type on the list: fraternity and sorority kitchens (two
+# Greek letters), care homes, church and school kitchens, concession stands
+# and staff cafeterias go by name, on top of the shared rules.
+COMO_EXCLUDED_NAME_RE = re.compile(
+    rf"\b{_COMO_GREEK}\s+{_COMO_GREEK}\b|\bfraternity\b|\bsorority\b|\bmanor\b|\b(?:senior|assisted) living\b|"
+    r"\bliving\b|\bprimary\b|\bintermediate\b|\bcareer cent(?:er|re)\b|\bchild dev|\blutheran\b|"
+    r"\bbaptist\b|\bmethodist\b|\bcatholic\b|\bpresbyterian\b|\bfootball field\b|\bball ?field\b|"
+    r"\bconcessions?\b|\bhome loans\b|\binsurance\b|\bcollege\b|\buniversity\b|\bmizzou\b|"
+    r"\bresidence hall\b|\bdining hall\b|"
+    # Schools and child care the shared rules miss ("West Jr High", "Cacc
+    # Battle Hs Culinary", "Gentry Ms Indoor Concessons"), youth sports.
+    # No bare "stadium": Peggy Jean's Pies-Stadium is a pie shop on Stadium
+    # Boulevard. No bare "ms" / "hs": "Ms Pizza".
+    r"\bjr\.? high\b|\b(?:high|middle)$|\bcacc\b|\bconcess|\bkindercare\b|\blearning\b|"
+    r"\bplayschool\b|\bccc$|\bacademic\b|\blittle leagu|\bsoftball\b|\bboys (?:and|&) girls club|"
+    r"\bjuvenile\b|\bindependent$|\blanguage tree\b|\bmary lee johnston\b|\bdulany hall\b|"
+    r"^stephens$|\bhillel\b|"
+    # Care homes, shelters and social-service kitchens.
+    r"\bpost acute\b|\bcedarhurst\b|\barbors\b|\bcolony pointe\b|\bvillages? (?:of|at)\b|"
+    r"\bvillas at\b|\blenoir woods\b|\bsouth hampton place\b|\bbluff creek terrace\b|"
+    r"^bluffs, the$|\btiger place\b|\bsalvation army\b|\bday center\b|\bcrisis center\b|"
+    r"\bfood bank\b|\blow income\b|\bjob point\b|\btraining center\b|\bucp\b|"
+    r"\bgreat circle\b|\bwelcome home\b|\bnew horizons\b|\bmccambridge\b|\bpara project\b|"
+    r"\birts\b|\bphoenix programs\b|"
+    # Shops and workplaces with a food permit and no kitchen to grade.
+    r"\bdollar (?:general|tree)\b|\bfamily dollar\b|\bwalgreens\b|\bmenard|\bcentral bank\b|"
+    r"\bquaker oats\b", re.I)
+# FDA Food Code sections the Colorado library's table does not carry, with
+# the Food Code's own designation (one tier for the whole section).
+COMO_CODE_TIERS = {
+    '4-202.16': 'core',            # nonfood-contact surfaces
+    '4-501.114': 'priority',       # chemical sanitizer concentration
+    '4-603.12': 'core',            # precleaning
+    '5-203.14': 'priority',        # backflow prevention device, when required
+    '6-202.14': 'core',            # toilet rooms, enclosed
+    '6-202.16': 'core',            # exterior walls and roofs, protective barrier
+}
+
+
+def _como_tier(citation, text):
+    """(tier, 'code' | 'keyword') for one cited line."""
+    m = COMO_CITATION_RE.match(str(citation or ''))
+    if m:
+        code = m.group(1)
+        tier = COMO_CODE_TIERS.get(code) or _pa_code_tier(code)
+        if not tier:
+            pm = COMO_PARAGRAPH_RE.search(m.group(2)[:600])
+            tier = _pa_code_tier(f'{code}({pm.group(1)})') if pm else None
+        if tier:
+            return tier, 'code'
+    return classify_violation(text)[1], 'keyword'
+
+
+def _como_violations(viol):
+    """([category, tier, text] per entry, lines tiered by keyword), or
+    (None, 0) when an entry is unreadable."""
+    out, by_keyword = [], 0
+    for k in sorted(viol, key=lambda x: int(x) if str(x).isdigit() else 0):
+        v = viol[k]
+        if not isinstance(v, list) or len(v) < 2 or not v[0]:
+            return None, 0
+        words = ''
+        for x in v[2:]:
+            if re.match(r'\s*Comments:', str(x or ''), re.I):
+                words = re.sub(r'^\s*Comments:\s*', '', str(x), flags=re.I)
+        text = _tp_strip_contacts(' '.join(words.split()))
+        if not text:
+            title = ' '.join(re.sub(r'^\s*\d{1,2}\s*-\s*', '', str(v[0])).split())
+            if not title or _mi_title_names_pest(title) or has_active_pest_or_sewage(title):
+                title = 'Inspection item'
+            text = title
+        tier, how = _como_tier(v[1], text)
+        by_keyword += how == 'keyword'
+        out.append([classify_violation(text)[0], tier, text[:500]])
+    return out, by_keyword
+
+
+def _como_ships(name):
+    return not (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
+                or MAD_EXCLUDED_NAME_RE.search(name) or COMO_EXCLUDED_NAME_RE.search(name))
+
+
+def _como_build(row, hist, ship_from, day):
+    """Records for one Columbia / Boone County facility (see _ga_build's contract)."""
+    name = _tp_title(row.get('name'))
+    parsed = _tp_parse_address(row.get('mapAddress'), 'MO')
+    if not name or not parsed:
+        return [], []
+    if not _como_ships(name):
+        return [], []
+    street, city, zip5 = parsed
+    out, holds, listed_seen = [], [], False
+    for insp in hist or []:
+        if not isinstance(insp, dict):
+            continue
+        date = _tp_date(_tp_column(insp, 'Inspection Date:'))
+        if not date:
+            continue
+        if date == day:
+            listed_seen = True
+        if ship_from and date < ship_from:
+            continue
+        purpose = _tp_column(insp, 'Inspection Purpose:')
+        if not COMO_ROUTINE_RE.match(purpose):
+            continue
+        insp_id = insp.get('inspectionId')
+        viol = insp.get('violations')
+        if viol in (None, [], ''):
+            viol = {}
+        if not isinstance(insp_id, int) or isinstance(insp_id, bool) or insp_id <= 0 or not isinstance(viol, dict):
+            holds.append(date)
+            continue
+        violations, by_keyword = _como_violations(viol)
+        if violations is None:
+            holds.append(date)
+            continue
+        with _COMO_TIER_LOCK:
+            _COMO_TIER_STATS['lines'] += len(violations)
+            _COMO_TIER_STATS['keyword'] += by_keyword
+        score, pv, pfv, cv = calc_risk_score(violations)
+        out.append({
+            'name': name, 'address': street, 'city': city, 'state': 'MO', 'zip': zip5,
+            'latitude': None, 'longitude': None, 'inspection_date': date,
+            'original_score': None, 'risk_score': score,
+            'priority_violations': pv, 'priority_foundation_violations': pfv,
+            'core_violations': cv, 'total_violations': len(violations),
+            'violations': violations, 'inspection_type': purpose,
+            'results': '',
+            'source': COMO_SOURCE,
+            'source_url': _tp_abs_url(COMO_PORTAL, insp.get('printablePath')),
+            'source_id': f'como_{insp_id}',
+            'metro': '',
+        })
+    if day and not listed_seen:
+        holds.append(day)
+    return out, holds
+
+
+_COMO_TIER_STATS = {'lines': 0, 'keyword': 0}
+_COMO_TIER_LOCK = threading.Lock()
+
+
+def fetch_columbia_mo(since_date=None, limit=None):
+    """
+    Fetch Columbia / Boone County, MO routine food inspections (see the
+    section notes) through the shared Tyler publicportals fetch.
+    """
+    def day_filters(day):
+        return {'keyword': '', 'permitType': 'Retail Food', 'from': day, 'to': day}
+
+    def open_filters(start):
+        return {'keyword': '', 'permitType': 'Retail Food', 'from': start,
+                'to': datetime.now().strftime('%Y-%m-%d')}
+
+    cfg = {
+        'api': COMO_API, 'portal': COMO_PORTAL, 'group': COMO_GROUP, 'source': COMO_SOURCE,
+        'history_start': COMO_HISTORY_START,
+        'day_filters': day_filters,
+        'open_filters': open_filters,
+        'build': _como_build,
+    }
+    if since_date:
+        floor = (datetime.now() - timedelta(days=COMO_REREAD_DAYS)).strftime('%Y-%m-%d')
+        since_date = min(str(since_date)[:10], floor)
+    with _COMO_TIER_LOCK:
+        _COMO_TIER_STATS.update(lines=0, keyword=0)
+    records = _tp_fetch(cfg, since_date, limit)
+    lines, by_keyword = _COMO_TIER_STATS['lines'], _COMO_TIER_STATS['keyword']
+    if lines:
+        log.info(f"  {COMO_GROUP}: {lines - by_keyword} of {lines} cited lines tiered by their Food Code "
+                 f"section, {by_keyword} by keyword")
+    if lines >= 100 and by_keyword * 2 > lines:
+        raise RuntimeError(f"{COMO_GROUP}: {by_keyword} of {lines} cited lines carry no readable Food Code "
+                           f"section; the citation format changed")
+    return records
+
+
+# ─── HEDGEROW PORTALS, SECOND GROUP: MICHIGAN DISTRICTS, BLOOMINGTON MN ─────
+# More tenants of the Hedgehog portal the Pima / Lubbock / Mesquite /
+# Wichita Falls client reads (_fetch_hedgehog). Found 2026-11-30 in the
+# certificate transparency log for *.hedgerowsoftware.com (the tenants are
+# abbreviations no county-name guess finds); each portal's siteInfo names
+# its disclosure programs. These publish no score and no rating: the score
+# is 100 - 5P - 2PF - C over the severities the agency states on every
+# citation (Pima's rule), and a citation that states none makes its
+# inspection unread ('require_severity').
+#
+# What decides whether a tenant can ship is the empty checklist. Most
+# tenants list only the cited items, so a checklist with none is either a
+# clean visit or one the agency has not published. Only two kinds of
+# evidence make it a clean visit: the inspection row's hasInfractions flag
+# (District 10, Bloomington) or a checklist that prints the whole form with
+# its In Compliance answers (Monroe County). Barry-Eaton, Calhoun County,
+# District 4 and Jackson County MI state severities too but give neither
+# (and District 2's checklists are all empty): not read.
+#
+# District Health Department #10 MI (Crawford, Kalkaska, Lake, Manistee,
+#   Mason, Mecosta, Missaukee, Newaygo, Oceana and Wexford counties:
+#   Cadillac, Big Rapids, Ludington, Manistee, Grayling, Fremont): every
+#   visit is typed 'Risk Based Inspection' and the reason tells them apart
+#   (Routine / Follow-up). No facility type: schools, churches and temporary
+#   units go by name, as in the other Michigan counties.
+# Monroe County MI (Monroe, Bedford, Dundee, Milan): the visit type tells
+#   routine visits ('Routine Inspection', 'Routine Inspection with Follow
+#   Up') from the follow-ups by e-mail, phone or at the facility, whose
+#   checklists carry notes ("this will be revisited"), not findings.
+#   Temporary units, civic and church kitchens, schools and caterers are
+#   left out by the county's own facility type.
+# Routine visits only on both, the rule of the other Michigan counties: a
+# follow-up re-checks the open items and would read as a near-clean visit.
+# The FDA form's pest and sewage item titles, reworded as on the other
+# sources so that a title never reads as a finding; the inspector's own
+# words after it still reach the text rule.
+HH2_TITLE_REWRITES = (
+    (re.compile(r'^insects,?\s+rodents,?\s*(?:&|and)?\s*animals\s+not\s+present\b.*$', re.I), HH_PEST_TITLE),
+    (re.compile(r'^sewage\b.*\bproperly\s+disposed$', re.I), 'Wastewater properly disposed'),
+)
+# Michigan's portals also cite the state Food Law (manager certification,
+# posting the licence) with the severity 'LAW'; the same provisions carry
+# 'Core' on the citations that state a Food Code tier.
+HH2_MI_SEVERITY = dict(HH_SEVERITY, law='core')
+
+
+# Minnesota's food code ranks an item Priority 1, 2 or 3: the Food Code's
+# Priority, Priority Foundation and Core.
+HH2_MN_SEVERITY = {'p1': 'priority', 'p2': 'priority_foundation', 'p3': 'core',
+                   'priority 1': 'priority', 'priority 2': 'priority_foundation', 'priority 3': 'core'}
+# The licence areas Bloomington types after a name (the empty one included:
+# 'Thai Basil House-'). A suffix outside this list is part of the name.
+HH2_BLOOMINGTON_AREA_RE = re.compile(
+    r'^(?:(?:(?:main|upstairs|downstairs|lobby|prep|support|banquet|coffee|breakfast|memory care|school|'
+    r'[\w ]+ floor|\w+)\s+)?(?:restaurant|grocery|bar(?: front| back)?|kitchen|bakery|deli|sushi|produce|'
+    r'meat(?: market)?|coffee(?: shop)?|sundr(?:y|ies)|micro ?market|school|prepackaged|warehouse|retail|'
+    r'dairy|pizza area|grab (?:and|&) go(?: in lobby)?|mobile food unit|day ?care|concierge lounge|'
+    r'employee cafeteria|candy shop|concession stand|market/sundries|service area|lobby|stem)|type \d)?$',
+    re.I)
+
+
+# Kitchens these portals list beside the restaurants and that no rule above
+# names: summer camps, township halls, senior meal sites, K-12 buildings typed
+# by grade, clinics, ministries and service-club halls. Veterans' and
+# fraternal lodges stay (a bar and a kitchen open most days).
+HH2_EXCLUDED_NAME_RE = re.compile(
+    r"^camp\b|\bcamp$|\btownship\b|\btwp\b|\bsr\.? (?:high|citizens)\b|\bsenior (?:citizens|services|"
+    r"center|living)\b|\bcommission on aging\b|\b(?:jr|junior|senior|sr)\.? high\b|\b(?:k|\d)-\d{1,2}$|"
+    r"\beducational center\b|\bhealth center\b|\bministries\b|\brevival center\b|"
+    r"\bcommunity center\b|\bcenter for the arts\b|\blions club\b", re.I)
+
+
+def _hh2_name_ships(name):
+    """True for a place that is a restaurant by name (a portal with no
+    facility type): the Michigan counties' rule plus HH2_EXCLUDED_NAME_RE."""
+    return not (MI_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
+                or DFW_HOLE_NON_RESTAURANT_RE.search(name) or HH2_EXCLUDED_NAME_RE.search(name))
+
+
+HH_PORTALS.update({
+    'dhd10': {
+        'group': 'District Health Department 10 MI', 'source': 'District Health Department #10 (MI)',
+        'prefix': 'dhd10',
+        'base': 'https://dhd10-portal.hedgerowsoftware.com/api/v0/portal/',
+        'site': 'https://dhd10-portal.hedgerowsoftware.com/',
+        'program': '6d6aae09-5040-47c5-9718-9b36e876cf58',
+        'state': 'MI', 'default_city': 'Cadillac', 'metro': '',
+        'history_start': '2025-11-01',
+        'list': 'whole', 'list_sort': 'id', 'list_min_rows': 1000,    # 1,569 rows on 2026-11-30
+        'dated_list': True, 'official_score': False, 'results': '',
+        'title_caps': False,
+        'lag_margin_days': 14,
+        'ship_reason_re': re.compile(r'^routine\b', re.I),
+        'require_severity': True, 'merge_same_observation': True, 'severity_map': HH2_MI_SEVERITY,
+        'title_rewrites': HH2_TITLE_REWRITES,
+        'name_ships': _hh2_name_ships,
+    },
+    'monroemi': {
+        'group': 'Monroe County MI', 'source': 'Monroe County Health Department (MI)',
+        'prefix': 'monmi',
+        'base': 'https://mon-portal-prod.hedgerowsoftware.com/api/v0/portal/',
+        'site': 'https://mon-portal-prod.hedgerowsoftware.com/',
+        'program': 'd64ab2e4-2e78-4b04-b0ef-ec3eac2d51e2',
+        'state': 'MI', 'default_city': 'Monroe', 'metro': '',
+        'history_start': '2025-11-01',
+        'list': 'whole', 'list_sort': 'id', 'list_min_rows': 450,     # 676 rows on 2026-11-30
+        'dated_list': True, 'official_score': False, 'results': '',
+        'title_caps': False,
+        'lag_margin_days': 14,
+        'ship_type_re': re.compile(r'^routine inspection(?: with follow up)?$', re.I),
+        'require_severity': True, 'merge_same_observation': True, 'severity_map': HH2_MI_SEVERITY,
+        'title_rewrites': HH2_TITLE_REWRITES,
+        'skip_types': ((re.compile(r'\btfu\b|temporary', re.I), 'temporary unit'),
+                       (re.compile(r'civic|church|non-?profit', re.I), 'civic or church kitchen'),
+                       (re.compile(r'school|cater|concession', re.I), 'school, caterer or concession')),
+        'name_ships': _hh2_name_ships,
+    },
+    'bloomingtonmn': {
+        'group': 'Bloomington MN', 'source': 'City of Bloomington Environmental Health (MN)',
+        'prefix': 'blmn',
+        'base': 'https://cob-portal.hedgerowsoftware.com/api/v0/portal/',
+        'site': 'https://cob-portal.hedgerowsoftware.com/',
+        'program': 'ae36b886-480a-43bb-b0e0-cd295e3014d4',
+        'state': 'MN', 'default_city': 'Bloomington', 'metro': 'Minneapolis',
+        'history_start': '2025-11-01',
+        'list': 'whole', 'list_sort': 'id', 'list_min_rows': 700,     # 1,047 rows on 2026-11-30
+        'dated_list': True, 'official_score': False, 'results': '',
+        'title_caps': True,                 # streets and about a third of the names are ALL CAPS
+        'lag_margin_days': 14,
+        'cities': ('Bloomington', 'Richfield'),
+        'ship_reason_re': re.compile(r'^routine\b', re.I),
+        'require_severity': True, 'merge_same_observation': True, 'severity_map': HH2_MN_SEVERITY,
+        'title_rewrites': HH2_TITLE_REWRITES,
+        # No facilityType: the city types each licence's area after the name
+        # ('Benihana-Bar', 'Benihana-sushi', 'Benihana-Restaurant'). The area
+        # is cut off, so a place's licences are one restaurant (one
+        # inspection a day, the worst), and it decides scope.
+        'name_type_sep': '-',
+        'name_class_re': HH2_BLOOMINGTON_AREA_RE,
+        'skip_types': ((re.compile(r'micro ?market', re.I), 'unattended micromarket'),
+                       # a store's shelves and counters of raw goods (Kohl's, a tyre shop and
+                       # Walgreens are 'Grocery'); its deli, bakery and sushi counters stay
+                       (re.compile(r'^(?:grocery|produce|meat(?: market)?|dairy)$', re.I), 'grocery shelves'),
+                       (re.compile(r'school|day ?care|stem\b', re.I), 'school or day care'),
+                       (re.compile(r'prepackaged|warehouse|sundr(?:y|ies)|retail', re.I), 'packaged goods only'),
+                       (re.compile(r'concession|memory care|employee cafeteria', re.I),
+                        'concession, care home or staff cafeteria')),
+        # food trucks are licensed by plate: 'El Jalisquillo -Sticker 141 License Plate number ...'
+        'skip_names': ((re.compile(r'license\s+plate|\bsticker\s+\d', re.I), 'mobile unit'),
+                       # staff cafeterias, care homes and counters in offices and shops
+                       (re.compile(r'\b(?:sodexo|eurest|technology|public accountant|visitor center|nature center|'
+                                   r'progress valley|amira choice|friendship village|senior living|furniture|'
+                                   r'company - \d+ locations)\b', re.I), 'staff cafeteria, care home or shop')),
+        'name_ships': _hh2_name_ships,
+    },
+})
+
+
+def fetch_bloomington_mn(since_date=None, limit=None):
+    """Bloomington and Richfield, Minnesota (the Mall of America's
+    restaurants among them): routine inspections from the city's Hedgehog
+    portal, scored on Minnesota's Priority 1 / 2 / 3 on each citation
+    (5 / 2 / 1 points). A place's licences (bar, kitchen, sushi counter)
+    are one restaurant."""
+    return _fetch_hedgehog('bloomingtonmn', since_date, limit)
+
+
+def fetch_dhd10(since_date=None, limit=None):
+    """District Health Department #10, Michigan (ten north-west counties:
+    Cadillac, Big Rapids, Ludington, Manistee): routine inspections from the
+    district's Hedgehog portal, scored 100 - 5P - 2PF - C on the severity
+    the district states on each citation."""
+    return _fetch_hedgehog('dhd10', since_date, limit)
+
+
+# ─── NEVADA COUNTY CA (the county's inspection portal, Hedgerow) ──────────
+# Grass Valley, Nevada City, Truckee, Penn Valley. The same vendor, program
+# id and California form as Alameda County's portal, but no score: the
+# facility row's hazardScore is 0 and its rating 'Unassessed' on every row.
+# A checklist lists the cited form items; a citation on one of the form's
+# risk-factor items (isCritical) is marked Major or Minor, the good-practice
+# items carry no mark, and nobody writes an observation. Sonoma's rule:
+# Major is priority, any other citation on a risk-factor item priority
+# foundation, the rest core; each item once (100 - 5P - 2PF - C). The inspection
+# row's hasInfractions flag tells a clean visit from an unpublished
+# checklist (46 of the first 332 visits cited nothing). Titles ship from
+# ALA_ITEMS (the same form), so the vermin and sewage items are worded as on
+# Alameda. 'Financially Complaint' [sic] is the county's fee item, not a
+# food safety finding, and is never a line. The portal went live in 2025:
+# the oldest inspection is 2025-02-27 and most places have one visit.
+NEVA_GROUP = 'Nevada County CA'
+NEVA_SOURCE = 'Nevada County Environmental Health (CA)'
+NEVA_SHIP_TYPES = frozenset({'Food Facility', 'Bar', 'Bakery'})
+NEVA_NAME_TYPE_RE = re.compile(r'^(.*\S)\s+-\s+(?:Food Facility|Bar|Bakery)\b.*$', re.I)
+NEVA_ADMIN_TITLE_RE = re.compile(r'^financially\s+compl', re.I)
+# Kitchens the county types 'Food Facility' that are not restaurants: care
+# and treatment homes, a shelter, retreat and conference centers, a gym,
+# senior apartments and gas-station marts (churches, schools and hospitals
+# go by the shared rules).
+NEVA_EXCLUDED_NAME_RE = re.compile(
+    r'\bcare center\b|\bwellness centers?\b|\bhouse of hospitality\b|\byoga farm\b|\bhealth club\b|'
+    r'\bconference center\b|\bfood mart\b|\bsuper mart\b|\bconvalescent\b|\bnursing\b|'
+    # camps and youth programs, a road crew's station, senior apartments, fuel stations
+    r'\bsalvation army\b|\bboy scouts\b|\bcaltrans\b|\bfutures for youth\b|\bconf\. assn\b|'
+    r'\bbrunswick village\b|\bcascades of grass valley\b|\beskaton\b|\bhilltop commons\b|'
+    r'\bstations, llc\b|\bpetroleum\b|\bsierra energy\b|\bfast lane\b', re.I)
+
+
+def _neva_name(name, ftype):
+    """'Pastime Club - Bar' -> 'Pastime Club'; 'Wolf Craft Collective LLC -
+    Food Facility 16-49 seats' -> 'Wolf Craft Collective LLC'."""
+    m = NEVA_NAME_TYPE_RE.match(name or '')
+    return m.group(1) if m else name
+
+
+def _neva_name_ships(name):
+    return bool(_ala_name_ships(name) and _hh2_name_ships(name) and not NEVA_EXCLUDED_NAME_RE.search(name))
+
+
+def _neva_title(title):
+    if title and NEVA_ADMIN_TITLE_RE.match(title):
+        return None
+    return _ala_portal_title(title)
+
+
+def _neva_severity(word, item):
+    """The county's mark on a citation -> tier; None for a word not seen
+    before (the checklist is then unread, never guessed)."""
+    w = word.lower()
+    if w.startswith('major'):
+        return 'priority'
+    if not w or w == 'none' or w.startswith('minor'):
+        return 'priority_foundation' if item.get('isCritical') else 'core'
+    return None
+
+
+HH_PORTALS['nevadaca'] = {
+    'group': NEVA_GROUP, 'source': NEVA_SOURCE, 'prefix': 'nevca',
+    'base': 'https://neva-portal-prod.hedgerowsoftware.com/api/v0/portal/',
+    'site': 'https://neva-portal-prod.hedgerowsoftware.com/',
+    'program': '97f40f9b-5711-4e68-9d3b-3771c76ac65e',
+    'state': 'CA', 'default_city': 'Grass Valley', 'metro': '',
+    'history_start': '2025-01-01',
+    'list': 'whole', 'list_sort': 'id', 'list_min_rows': 1000,    # 1,510 rows on 2026-11-30
+    'dated_list': True, 'official_score': False, 'results': '',
+    'title_caps': False,
+    'lag_margin_days': 14,
+    'ship_types': NEVA_SHIP_TYPES,
+    'name_fn': _neva_name, 'name_ships': _neva_name_ships,
+    'ship_reason_re': re.compile(r'^routine\b', re.I),
+    'title_fn': _neva_title, 'severity_fn': _neva_severity,
+    # no inspector's words on this portal: a citation's only text is the
+    # code it quotes, which never stands in for an observation
+    'rule_placeholder_re': re.compile(r'\S'),
+    'merge_same_observation': True,
+}
+
+
+def fetch_nevada_ca(since_date=None, limit=None):
+    """Nevada County, California (Grass Valley, Nevada City, Truckee):
+    routine inspections from the county's Hedgehog portal, scored on the
+    Major / Minor mark of each cited form item (Sonoma's rule)."""
+    return _fetch_hedgehog('nevadaca', since_date, limit)
+
+
+def fetch_monroe_mi(since_date=None, limit=None):
+    """Monroe County, Michigan: routine inspections from the county's
+    Hedgehog portal, scored on the severity the county states on each
+    citation; the checklist prints the whole form, so a clean visit is
+    read, not assumed."""
+    return _fetch_hedgehog('monroemi', since_date, limit)
 
 
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
@@ -21443,29 +25927,69 @@ def _apply_grades(rec):
         rec['vs'] = summaries
 
 
-def _embed_trim(final, by_city, drop_count):
-    """Drop about drop_count records from final so that every (city, state)
-    keeps the same FRACTION of its newest records, never fewer than
-    EMBED_CITY_FLOOR (or all of them for a town below the floor). by_city
-    maps each city to its records newest-first; final is the embedded
-    subset. Returns the kept records in their current order.
+EMBED_CITY_SIZES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     'data', 'city_sizes.json')
 
-    A common fraction keeps the embedded map an unbiased sample of every
-    city's true density: Houston keeps ~60% of its 1,000 and a 30-restaurant
-    town its floor. Levelling every city to the same COUNT instead gave each
-    metro ~158 records once 3,900 towns were in the file, and dropping the
-    globally oldest records gave them even less (measured 2026-11-03)."""
+
+def load_city_sizes(path=None):
+    """{(city, state): restaurants in the database} from data/city_sizes.json
+    (written by scripts/city_sizes.py from the site's own /api/cities). The
+    embedded file holds a sample of every city, sized on these counts. A
+    missing or unreadable file gives no counts: every city is then sized on
+    what the file itself holds, the rule before 2026-11-30."""
+    sizes = {}
+    try:
+        with open(path or EMBED_CITY_SIZES_FILE) as f:
+            for key, count in (json.load(f).get('sizes') or {}).items():
+                city, _, state = key.rpartition('|')
+                if city and isinstance(count, int) and count > 0:
+                    sizes[(city, state)] = count
+    except (OSError, ValueError, AttributeError) as exc:
+        log.warning(f"city sizes not read ({exc}); the embed is sized on the file's own counts")
+    return sizes
+
+
+def _embed_trim(final, by_city, drop_count, city_sizes=None):
+    """Drop about drop_count records from final so that every (city, state)
+    keeps the same FRACTION of its restaurants, newest first, never fewer
+    than EMBED_CITY_FLOOR (or all of them for a town below the floor).
+    by_city maps each city to its records newest-first; final is the
+    embedded subset. Returns the kept records in their current order.
+
+    The fraction is of the city's TRUE size (city_sizes, the database's count
+    per city, `load_city_sizes`), so the embedded map is an
+    unbiased sample of every city's density: at 3% New York keeps 840 of its
+    28,000 and a 300-restaurant town its floor. A city the counts do not know
+    (and every city when no counts are given) is sized on the records the
+    file holds for it.
+
+    Until 2026-11-30 the fraction was of whatever the FILE held. That only
+    preserved the proportions a file already had, and every expansion broke
+    them: its new cities came in with a full share (up to 194 each) while the
+    established ones had been cut by every earlier trim, and each new town's
+    floor came out of the metros. In a week of three expansions New York went
+    from 835 embedded records to 49, Dallas from 390 to 21, Chicago and Los
+    Angeles to the floor, while Novato held 179. Levelling every city to the
+    same COUNT instead gave each metro ~158 records once 3,900 towns were in
+    the file, and dropping the globally oldest records gave them even less
+    (measured 2026-11-03)."""
+    city_sizes = city_sizes or {}
     keep_ids = {id(r) for r in final}
     pools = {}
     for key, city_recs in by_city.items():
         recs = [r for r in city_recs if id(r) in keep_ids]
         if recs:
             pools[key] = recs
-    sizes = [len(recs) for recs in pools.values()]
+    # (records held, true size): a city never counts as smaller than what
+    # the file holds for it (a count older than the city's newest places).
+    sizes = [(len(recs), max(len(recs), city_sizes.get(key, 0))) for key, recs in pools.items()]
     target = len(final) - drop_count
 
+    def allowed(n, size, fraction):
+        return max(min(n, EMBED_CITY_FLOOR), min(n, int(size * fraction)))
+
     def kept(fraction):
-        return sum(max(min(n, EMBED_CITY_FLOOR), int(n * fraction)) for n in sizes)
+        return sum(allowed(n, size, fraction) for n, size in sizes)
 
     if kept(0.0) >= target:
         fraction = 0.0           # the floors alone fill the budget
@@ -21479,9 +26003,8 @@ def _embed_trim(final, by_city, drop_count):
                 lo = mid
         fraction = lo
     dropped = set()
-    for recs in pools.values():
-        allow = max(min(len(recs), EMBED_CITY_FLOOR), int(len(recs) * fraction))
-        for r in recs[allow:]:
+    for (key, recs), (n, size) in zip(pools.items(), sizes):
+        for r in recs[allowed(n, size, fraction):]:
             dropped.add(id(r))
     if not dropped:
         return final
@@ -21489,7 +26012,7 @@ def _embed_trim(final, by_city, drop_count):
 
 
 def write_data_js(all_inspections, output_path, top_per_city=1000,
-                  summaries_budget=8000, merge_from=None):
+                  summaries_budget=8000, merge_from=None, city_sizes=None):
     """Write a data.js file with window.DATA = [...] for client-side embedding.
 
     data.js is the map's instant first paint and offline fallback — the
@@ -21612,9 +26135,10 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
 
     # Global budget on top of the per-city cap: with statewide sources the
     # long tail of small towns dominates, and Cloudflare Pages rejects any
-    # asset over 25 MiB. Every city keeps the same fraction of its newest
-    # records (`_embed_trim`), never below EMBED_CITY_FLOOR, so every town
-    # keeps instant first paint and the metros keep their relative density.
+    # asset over 25 MiB. Every city keeps the same fraction of its
+    # restaurants, newest first (`_embed_trim`; the city's size is the
+    # database's count when city_sizes has it), never below EMBED_CITY_FLOOR,
+    # so every town keeps instant first paint and the metros their density.
     # Dropping the globally oldest records instead let a few hundred small
     # towns' newest inspections push the metros out one record at a time
     # (measured 2026-11-03: Dallas would have kept ~150 of 1,000). The full
@@ -21624,7 +26148,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     floors_total = sum(min(len(city_recs), EMBED_CITY_FLOOR) for city_recs in by_city.values())
     if len(final) > EMBED_BUDGET + floors_total:
         before = len(final)
-        final = _embed_trim(final, by_city, before - EMBED_BUDGET - floors_total)
+        final = _embed_trim(final, by_city, before - EMBED_BUDGET - floors_total, city_sizes)
         log.info(f"Embed budget: kept {len(final)} records ({before - len(final)} beyond "
                  f"budget live in D1 only)")
 
@@ -21666,7 +26190,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
             if excess <= 0:
                 break
             avg = len(js_content) / max(1, len(final))
-            trimmed = _embed_trim(final, by_city, int(excess / avg * 1.05) + 1)
+            trimmed = _embed_trim(final, by_city, int(excess / avg * 1.05) + 1, city_sizes)
             if len(trimmed) == len(final):
                 break   # every city is at its floor
             final = trimmed
@@ -22354,6 +26878,9 @@ def main():
                         help='Path to existing data.js to merge with (restaurant-level merge: '
                              'restaurants seen in this run are updated, all others are preserved). '
                              'Required for weekly refreshes so partial pulls do not wipe the dataset.')
+    parser.add_argument('--city-sizes', default=None,
+                        help='JSON of restaurants per city in the database (default '
+                             'data/city_sizes.json); sizes each city\'s share of data.js')
     parser.add_argument('--no-dfw-violations', action='store_true',
                         help='Skip scraping DFW inspection detail pages for violation text (faster)')
     parser.add_argument('--since-date', default=None,
@@ -22612,9 +27139,29 @@ def main():
             (('pennsylvania',), PA_GROUP, fetch_pennsylvania),
             (('philadelphia',), PHL_GROUP, fetch_philadelphia),
             (('montgomerypa',), MC_GROUP, fetch_montgomery_pa),
+            (('madisonin', 'anderson'), MAD_GROUP, fetch_madison_in),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
-            (('marin',), MARIN_GROUP, fetch_marin)):
+            (('marin',), MARIN_GROUP, fetch_marin),
+            (('cambridge',), CAMB_GROUP, fetch_cambridge),
+            (('berkeley',), BERK_GROUP, fetch_berkeley),
+            (('boulder', 'longmont'), BOCO_GROUP, fetch_boulder),
+            (('alameda',), ALA_GROUP, fetch_alameda),
+            (('annearundel', 'annapolis'), AA_GROUP, fetch_anne_arundel),
+            (('siouxfalls',), SXF_GROUP, fetch_sioux_falls),
+            (('mendocino',), MENDO_GROUP, fetch_mendocino),
+            (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),
+            (('dhd10',), HH_PORTALS['dhd10']['group'], fetch_dhd10),
+            (('bloomingtonmn',), HH_PORTALS['bloomingtonmn']['group'], fetch_bloomington_mn),
+            (('monroemi',), HH_PORTALS['monroemi']['group'], fetch_monroe_mi),
+            (('nevadaca',), NEVA_GROUP, fetch_nevada_ca),
+            (('mississippi',), MS_GROUP, fetch_mississippi),
+            (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
+            (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),
+            (('snohomish', 'everett'), EC_SITES['snohomish']['group'], fetch_snohomish),
+            (('anchorage',), EC_SITES['anchorage']['group'], fetch_anchorage),
+            (('lakeil', 'waukegan'), LAKE_GROUP, fetch_lake_il),
+            (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 
@@ -22635,13 +27182,14 @@ def main():
         return run
     for slugs, slug in ((('missoula',), 'missoula'), (('bozeman', 'gallatin'), 'gallatin'),
                         (('kalispell', 'flathead'), 'flathead'), (('kansascity',), 'kansascity'),
-                        (('platte',), 'platte')):
+                        (('platte',), 'platte'), (('clay', 'liberty'), 'clay')):
         if any(s in args.cities for s in slugs):
             group = IO_PORTALS[slug]['group']
             socrata_jobs[group] = _paragon_job(group, {'missoula': fetch_missoula, 'gallatin': fetch_gallatin,
                                                        'flathead': fetch_flathead,
                                                        'kansascity': fetch_kansas_city,
-                                                       'platte': fetch_platte}[slug])
+                                                       'platte': fetch_platte,
+                                                       'clay': fetch_clay}[slug])
 
     # The API-class groups run in a pool WHILE the scraped portals (Tyler,
     # Richardson, Arlington, Orange County, the MHD groups) run on this
@@ -22886,13 +27434,15 @@ def main():
     
     # Optionally write data.js (client-side embedded fallback)
     if args.output_data_js:
-        # DATA_JS_TOP_PER_CITY: a rebuild that absorbs a backfill caps the
-        # new cities at the depth the kept cities already have, or their
-        # fresh 1,000s take the byte cap from every established metro
-        # (2026-11-29: Chicago 10, Miami 78 of 194).
+        # Every city's share of the file is sized on its restaurant count in
+        # the database (data/city_sizes.json), so a backfill's new cities no
+        # longer take the byte cap from the established metros and need no
+        # cap of their own. DATA_JS_TOP_PER_CITY is still read, for a rebuild
+        # that wants one.
         write_data_js(all_inspections, args.output_data_js,
                       top_per_city=int(os.environ.get('DATA_JS_TOP_PER_CITY') or 1000),
-                      merge_from=args.merge_existing_data_js)
+                      merge_from=args.merge_existing_data_js,
+                      city_sizes=load_city_sizes(args.city_sizes))
 
     # Optionally write D1 SQL (schema + upserts) for the Cloudflare database
     if args.output_d1_sql:

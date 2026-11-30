@@ -59,6 +59,79 @@ class EmbedTrimTests(unittest.TestCase):
         self.assertEqual(sum(1 for r in kept if r['s'] == 'GA'), 10)
         self.assertEqual(sum(1 for r in kept if r['s'] == 'TX'), 50)
 
+    def test_a_city_is_sized_on_its_true_count_when_one_is_given(self):
+        # The file holds 49 of New York's 28,000 restaurants and all 194 of a
+        # new town's. Sized on the file's own counts both lose the same share;
+        # sized on the true counts the town is cut first and the metro keeps
+        # what it has.
+        metro = self._compact('New York', 'NY', 49)
+        town = self._compact('Novato', 'CA', 194)
+        by_city = {('New York', 'NY'): list(metro), ('Novato', 'CA'): list(town)}
+        final = metro + town
+        plain = dp._embed_trim(final, by_city, 100)
+        self.assertLess(sum(1 for r in plain if r['c'] == 'New York'), 35)
+        sized = dp._embed_trim(final, by_city, 100, {('New York', 'NY'): 28000, ('Novato', 'CA'): 210})
+        self.assertEqual(sum(1 for r in sized if r['c'] == 'New York'), 49)
+        self.assertLessEqual(abs(sum(1 for r in sized if r['c'] == 'Novato') - 94), 2)
+        # the town still keeps its newest
+        kept_ids = {r['i'] for r in sized if r['c'] == 'Novato'}
+        self.assertTrue(all(r['i'] in kept_ids for r in town[:90]))
+
+    def test_two_full_cities_keep_the_same_share_of_their_true_size(self):
+        big = self._compact('Houston', 'TX', 1000)      # 1,000 of 12,000
+        mid = self._compact('Tulsa', 'OK', 1000)        # 1,000 of 2,000
+        by_city = {('Houston', 'TX'): list(big), ('Tulsa', 'OK'): list(mid)}
+        kept = dp._embed_trim(big + mid, by_city, 1300, {('Houston', 'TX'): 12000, ('Tulsa', 'OK'): 2000})
+        houston = sum(1 for r in kept if r['c'] == 'Houston')
+        tulsa = sum(1 for r in kept if r['c'] == 'Tulsa')
+        self.assertLessEqual(abs(houston + tulsa - 700), 2)
+        self.assertLessEqual(abs(houston - 6 * tulsa), 6)
+
+    def test_a_count_smaller_than_the_file_holds_never_shrinks_a_city(self):
+        # a stale count (the town grew since) must not cut it below its peers
+        town = self._compact('Frisco', 'TX', 120)
+        other = self._compact('Plano', 'TX', 120)
+        by_city = {('Frisco', 'TX'): list(town), ('Plano', 'TX'): list(other)}
+        kept = dp._embed_trim(town + other, by_city, 120, {('Frisco', 'TX'): 30})
+        self.assertEqual(sum(1 for r in kept if r['c'] == 'Frisco'), 60)
+        self.assertEqual(sum(1 for r in kept if r['c'] == 'Plano'), 60)
+
+    def test_city_sizes_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'sizes.json')
+            with open(path, 'w') as f:
+                json.dump({'sizes': {'New York|NY': 28011, 'Winston-Salem|NC': 900, 'Bad|TX': 'x', '|TX': 4}}, f)
+            self.assertEqual(dp.load_city_sizes(path), {('New York', 'NY'): 28011, ('Winston-Salem', 'NC'): 900})
+            # a missing or broken file sizes nothing, it never stops a run
+            self.assertEqual(dp.load_city_sizes(os.path.join(d, 'none.json')), {})
+            with open(path, 'w') as f:
+                f.write('not json')
+            self.assertEqual(dp.load_city_sizes(path), {})
+
+    def test_the_committed_city_sizes_know_the_metros(self):
+        sizes = dp.load_city_sizes()
+        self.assertGreater(len(sizes), 2000)
+        self.assertGreater(sizes[('New York', 'NY')], 20000)
+        self.assertGreater(sizes[('Chicago', 'IL')], 5000)
+
+    def test_city_sizes_script_reads_the_index_and_record_files(self):
+        import importlib.util, gzip
+        spec = importlib.util.spec_from_file_location(
+            'city_sizes', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts', 'city_sizes.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(mod.index_sizes({'cities': [
+            {'city': 'Tulsa', 'state': 'OK', 'restaurant_count': 2222},
+            {'city': '', 'state': 'OK', 'restaurant_count': 5},
+            {'city': 'Ada', 'state': 'OK', 'restaurant_count': None}]}), {'Tulsa|OK': 2222})
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'r.json.gz')
+            recs = [_rec('Tulsa', 'Oklahoma', 1, 'A'), _rec('Tulsa', 'Oklahoma', 2, 'A'), _rec('Tulsa', 'OK', 1, 'B')]
+            recs[1]['address'] = recs[0]['address']     # the same place inspected twice
+            with gzip.open(path, 'wt') as f:
+                json.dump(recs, f)
+            self.assertEqual(mod.record_sizes([path]), {'Tulsa|OK': 2})
+
     def test_write_data_js_keeps_the_floor_of_a_small_town_under_the_budget(self):
         old_budget, old_floor = dp.EMBED_BUDGET, dp.EMBED_CITY_FLOOR
         dp.EMBED_BUDGET = 40     # plus the floors: 20 (Dallas TX) + 5 (Dallas GA) = 65 records kept

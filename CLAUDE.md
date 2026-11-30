@@ -1,8 +1,9 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~69k restaurants embedded client-side (the 24 MB cap; each city's ~97
-newest since 2026-11-29, 8,588 cities), ~573k in the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
+~69k restaurants embedded client-side (the 24 MB cap; 10,046 cities since
+2026-11-30, each city's share sized on its true restaurant count), ~637k in
+the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
 Raleigh, Miami/Tampa/Orlando, Louisville, Minneapolis, Cincinnati,
 Montgomery County MD, Detroit, Sacramento, Fairfax County, Portland OR
@@ -29,12 +30,33 @@ Kailua-Kona, Hilo, Maui, Kauai), Akron/Summit County OH, Placer County CA
 Platte City, Riverside); and, since 2026-11-29, Philadelphia and
 Montgomery County PA (King of Prussia, Norristown, Lower Merion); and,
 since 2026-11-30, Salt Lake County UT (Salt Lake City, West Valley City,
-Sandy, West Jordan) and Marin County CA (San Rafael, Novato, Mill Valley))
+Sandy, West Jordan), Marin County CA (San Rafael, Novato, Mill Valley) and
+eight Michigan counties (Oakland: Troy, Novi, Royal Oak, Pontiac; Wayne
+outside Detroit: Dearborn, Livonia, Canton; Washtenaw: Ann Arbor, Ypsilanti;
+Livingston, Muskegon, Allegan, Grand Traverse and Marquette), Snohomish
+County WA (Everett, Lynnwood, Marysville, Edmonds), Anchorage AK, Clay
+County MO (Liberty, Gladstone, Excelsior Springs, Kearney, North Kansas
+City), Lake County IL (Waukegan, Gurnee, Highland Park, Libertyville,
+Mundelein, Vernon Hills), Camden County NJ (Camden, Cherry Hill,
+Pennsauken, Voorhees, Haddonfield) and Madison County IN (Anderson,
+Elwood, Alexandria, Pendleton), Cambridge MA, Berkeley CA, Boulder
+County CO (Boulder, Longmont, Lafayette, Louisville), Alameda County CA
+(Oakland, Fremont, Hayward, San Leandro, Pleasanton, Dublin), Anne
+Arundel County MD (Annapolis, Glen Burnie, Pasadena, Severna Park),
+Sioux Falls SD, Mendocino County CA (Ukiah, Fort Bragg, Willits,
+Mendocino), Columbia / Boone County MO (Columbia, Centralia, Ashland,
+Hallsville), ten north-west Michigan counties (District Health Department
+#10: Cadillac, Ludington, Big Rapids, Manistee, Grayling, Kalkaska,
+Newaygo), Monroe County MI (Monroe, Temperance, Dundee), Bloomington
+and Richfield MN and Nevada County CA (Grass Valley, Nevada City,
+Truckee))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
 Allegheny/Pittsburgh), North Carolina (since 2026-11-29: every county but
-Wake, which has its own source), Florida, New York State, Delaware, South Carolina, Alabama
+Wake, which has its own source), Oklahoma (since 2026-11-30: the state's
+site, all 77 counties, Oklahoma City and Tulsa included), Mississippi (since
+2026-11-30: MSDH's statewide letter grades), Florida, New York State, Delaware, South Carolina, Alabama
 (since 2026-11-27: ADPH's statewide scores, 64 of 67 counties; not Birmingham
 or Mobile), Georgia
 (Atlanta: Fulton/DeKalb/Cobb and the other 153 counties; Gwinnett/Newton/
@@ -158,7 +180,11 @@ Cloudflare Pages builds on deploy, serves public/
   static `/about/`, `/inspections/`, `/inspections/<st>/` and
   `/inspections/<st>/<city>/` pages (city pages under 3 restaurants are
   `noindex`), `robots.txt` (disallows `/api/`), `sitemap.xml`,
-  `sitemap-pages.xml` and `llms.txt` (all gitignored build output).
+  `sitemap-pages.xml` and `llms.txt` (all gitignored build output). The
+  "largest cities" lists rank on `data/city_sizes.json` (the database's
+  count per city), not on the sample data.js holds: ranked on the sample
+  they led with Salt Lake City, Winston Salem and West Valley City
+  (2026-11-30).
   `functions/restaurant/[slug].js` renders `/restaurant/<name>-<id>` from D1
   (a stale name or bare id 301s to the canonical URL; Restaurant JSON-LD,
   no aggregateRating: a grade is not a review), and
@@ -222,7 +248,10 @@ middleware.
   jacksoncountymo coloradostate pueblo grandjunction broomfield`, ~650 more
   detail pages a week plus ~35 Montana printables at ~20 s each) and the
   three added 2026-11-27 (`hawaii akron placer`, ~750 more detail pages a
-  week; each new jurisdiction's first run reads only the last 8 days). The
+  week; each new jurisdiction's first run reads only the last 8 days), plus
+  `saltlake` and `oklahoma` (2026-11-30: neither site has a date filter, so
+  each re-reads every establishment, ~45 and ~55 minutes, in the pool beside
+  the MHD group). The
   Wednesday run took 54 of its 300 minutes before them. The "Pick the sources for this run"
   step sets `--cities` from the weekday (a manual run takes a `cities`
   input); both runs share the same merge/commit flow and freshness file.
@@ -417,7 +446,13 @@ middleware.
   only, committed in the `data-refresh` concurrency group). The `from_run`
   input applies an earlier run's pins artifact (kept 7 days) without
   geocoding: the first apply (2026-11-30) wrote D1 but wrangler's false
-  failure skipped its data.js fill. Places nothing could place go
+  failure skipped its data.js fill. The fill stops at the size cap
+  (`fill_data_js(..., max_bytes=)`, a warning for what did not fit): data.js
+  sits ~1 KB under it and each pin adds eleven bytes, so the second apply
+  (2026-11-30, 2,646 embedded records) failed as "over the size cap" and
+  committed nothing, the misses file included; those pins went in with the
+  same day's rebuild (`BASE_DATA_JS` in `rebuild_data_js.sh`). A pin left out
+  is in D1, which the map reads for the area in view. Places nothing could place go
   to `data/geocode_misses.json` and are asked again after 60 days. Tests:
   `python3 -m unittest tests.test_geocode_backlog`.
 - `probe-sources.yml` — manual. Curls each portal from ubuntu/macOS/windows
@@ -434,14 +469,29 @@ A 28-source live survey (per-source reports under
 in the coverage list above. Still worth building, roughly in order of
 people covered per unit of work:
 
-- **Snohomish County WA (Everett, 864k) and Anchorage AK (290k)**: the same
-  Accela EnvisionConnect "PressAgent" JSON API (`/api/pressAgentClient/`,
-  PressAgentOid in the root HTML); no date filter, so a weekly run re-reads
-  every program's inspection list (~4,700 requests Snohomish, ~2,100
-  Anchorage); search is capped at 50 rows with no paging (adaptive name
-  prefix splitting enumerates facilities); Washington violation points like
-  King County; Anchorage needs an Alaska box in `coords_plausible`, which
-  rejects everything outside CONUS today.
+- Snohomish County WA and Anchorage AK shipped 2026-11-30 (see the
+  EnvisionConnect invariant), as did Lake County IL and Camden County NJ
+  (the Tyler "Digital Health Department" invariant) and Madison County IN.
+- **More Tyler `healthinspections.us` tenants (found 2026-11-30).** A host
+  that does not exist has no DNS record and a path that does not exist
+  answers 404, so every US county name was tried as `<county>-<st>.` host
+  and as a path, and every city over 25,000 people as a host. Live and
+  not built: **Kankakee** and **Tazewell** counties
+  IL and **Idaho North Central District** (`il.../kankakee`,
+  `il.../tazewell`, `id.../idaho`: the older search.cfm template, Kankakee
+  with scores), and the publicportals SPA tenants the `_tp_fetch` family
+  could read with a `build` function each: **Iroquois IL**, **Wabash
+  IN** and **San Angelo TX** (`sanangelo-tx.`), none of the three checked
+  for freshness (Mendocino County CA shipped 2026-11-30 from its full
+  reports, see its invariant). Each tenant names its own search filters: ask
+  `API/index.cfm/filters` first (Madison County IN shipped 2026-11-30 that
+  way, see its invariant). Dead or stale: Champaign IL (nothing after
+  2025-12-30), Howard County IN (nothing in 2026), the Austin TX tenant
+  (`tx.../austin`, newest row June 2025), Bucks County PA (nothing after
+  March 2026), Sussex County NJ (1,894 facilities listed, no inspection
+  posted on any), Fargo ND (a placeholder page), Laredo, `salem-nj` (no
+  rows), Buncombe/Johnston/Wake NC (503), `dekalb` (403), Tulsa (covered by
+  Oklahoma's state site), `glendale` (a fire department).
 - Akron/Summit County OH ('scph') and Placer County CA ('pchd') shipped
   2026-11-27 (see the placard invariant), as did Amarillo ('aaphd')
   2026-11-22. The statewide
@@ -458,10 +508,9 @@ people covered per unit of work:
   portal, a fragile SAIL protocol plus PDFs; **Columbus/Franklin County OH**:
   Columbus Public Health's PressAgent portal was down (522) during the
   survey and Franklin County's Accela carries PDFs only; **Reno/Washoe**:
-  Accela, ~4,000 permit pages per run; **Columbia MO**: Tyler publicportals
-  with severity only in PDFs (the publicportals search does have a
-  server-side last-inspection-date filter at the facility level, as Georgia
-  and Louisiana use; only coordinates are missing).
+  Accela, ~4,000 permit pages per run. (Columbia MO shipped 2026-11-30
+  without its PDFs: the Food Code section each line cites gives the tier,
+  see its invariant.)
 - **Blocked or empty**: Kansas statewide (KDA portal behind reCAPTCHA v3 —
   never work around it; ask KDA for an extract), Irving TX (two abandoned
   ArcGIS snapshots; the live page is behind a Cloudflare challenge),
@@ -469,7 +518,7 @@ people covered per unit of work:
   (letter grades only, no ids or dates), Collin and Denton county programs,
   Hays County TX, Long Beach CA (nothing online), Cleveland proper (own
   department, not on the county portal). Earlier findings stand: Boulder
-  County stale, Alameda County quarterly violation rows only, Allegheny
+  County's old set stale (the new one shipped 2026-11-30), Alameda County (shipped 2026-11-30 from its own Hedgerow portal; the ArcGIS layer is months late), Allegheny
   placards only, Hawaii's Tyler host resets connections, Albuquerque's CSV
   header-only since 2020; no machine-readable source for Denver,
   Charlotte, Milwaukee, Madison,
@@ -549,10 +598,31 @@ read yet. The ones worth building next:
   is the asset that grows. `write_data_js` bounds it (EMBED_BUDGET global
   cap + EMBED_CITY_FLOOR per-city floor, cities keyed by (name, state))
   and then enforces a hard `DATA_JS_MAX_BYTES` (24,000,000); both trims
-  keep the same FRACTION of every city's newest records, never below the
-  floor (`_embed_trim`; the 2026-11-03 rebuild, 4,202 cities: every metro
+  keep the same FRACTION of every city's restaurants, newest first, never
+  below the floor (`_embed_trim`). **Since 2026-11-30 the fraction is of the
+  city's true size**: `data/city_sizes.json` holds the database's count per
+  city (`scripts/city_sizes.py`, from the site's own `/api/cities`; pass a
+  backfill's record files with `--add-records` while its seeds are not
+  loaded), and `main()` hands it to `write_data_js`. Before that the
+  fraction was of whatever the FILE held, which only preserved the
+  proportions a file already had, and every expansion broke them: new cities
+  came in with a full share while the old ones had been cut by every earlier
+  trim, and each new town's floor (10 records) came out of the metros' pool.
+  In a week of three expansions New York went from 835 embedded records to
+  49, Dallas 390 to 21, Chicago and Los Angeles to the floor, while Novato
+  (210 restaurants) held 179; the city pages and the "largest cities" lists
+  `build_seo.mjs` writes from this file followed. A city under its share
+  keeps everything it has, so the weekly refresh refills a depleted metro on
+  its own. While metros are depleted, cap a backfill's new cities at about
+  3% of their size before the rebuild (uncapped they took 18% against New
+  York's 0.2%); once the pools are full no cap is needed. A missing sizes
+  file falls back to the old rule and never stops a run. Refresh the file at
+  every expansion. On 2026-11-30 the floors alone were 58,921 of the ~68,000
+  records that fit (10,046 cities): about 2,000 more towns and the floor has
+  to drop again.
+  History: the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
-  cities: 73% each, New York 610, a new city at the 1,000 cap 730). The 2026-11-29
+  cities: 73% each, New York 610, a new city at the 1,000 cap 730. The 2026-11-29
   rebuild (8,588 cities after Pennsylvania and North Carolina): main's file
   already held at most 194 a city, so the backfill's new cities were capped
   at the same 194 (`DATA_JS_TOP_PER_CITY`) and the floor lowered from 20 to
@@ -824,7 +894,8 @@ read yet. The ones worth building next:
   only the last 45 days of failures and records the rest as given up. The
   2026-11 backfills ran this way, one worktree per vendor family
   (`docs/expansion-2026-11/`), and data.js was then rebuilt once from
-  `main`'s file plus every chunk's records. Do the same at the end of any
+  `main`'s file plus every chunk's records (refresh `data/city_sizes.json`
+  first, see the 25 MiB invariant). Do the same at the end of any
   chunk-by-chunk absorb: each absorb trims every city again, so the
   established metros are squeezed once per chunk and the city absorbed
   last hardly at all (2026-11-23, after 21 absorbs: New York 507, Kansas
@@ -839,7 +910,8 @@ read yet. The ones worth building next:
   state in `OUTSIDE_CONUS_BOUNDS` (HI), which is judged on its own box
   alone, both ways: a Honolulu point is wrong for a Texas record and a
   Dallas point for a Hawaii one. `src/grading.js` mirrors it (the frontend
-  zeroes implausible coordinates too). Anchorage would need an AK entry.
+  zeroes implausible coordinates too). Alaska has its own entry since
+  Anchorage shipped (2026-11-30).
 - **Green / yellow / red placards cap the score** (Hawaii DOH, Placer
   County; `placard_caps` in an MHD config, `_mhd_apply_placards`). Yellow
   is a conditional pass (two or more major violations), capped at 79; red
@@ -1114,8 +1186,9 @@ read yet. The ones worth building next:
   inspections capped at 65) and data.js rebuilt once from `main`'s file
   plus all four record files. Louisiana's history is item titles only (no
   printable notices), scored by the fetcher as usual.
-- **Paragon Inspections Online (Missoula, Gallatin, Flathead MT; Kansas City
-  MO) prints rows that are not findings and a tier that is not a severity.**
+- **Paragon Inspections Online (Missoula, Gallatin, Flathead MT; Kansas City,
+  Platte County and Clay County MO) prints rows that are not findings and a
+  tier that is not a severity.**
   Flathead records its bonus credit for temperature logs as Risk Factor rows
   ("this facility exceeds regulatory requirements"; a third of its
   higher-tier rows): `IO_COMMENDATION_RE` drops them AFTER the report is
@@ -1130,8 +1203,18 @@ read yet. The ones worth building next:
   (`IO_GRADE_RISK_CAP`: B 89, C 79, D and F 69; an unknown letter is an
   unread inspection). The vendor score column the agencies switched off is
   never shipped. A report with fewer rows than its counters is unread
-  (dropped and held), more rows ship. One host for all four databases: one
+  (dropped and held), more rows ship. One host for all six databases: one
   shared throttle, 1 request a second; each window starts 14 days early.
+  Databases live at `<state>/<county><seat>/inspect.nsf`; asking the host for
+  that path over Missouri's and Montana's counties (2026-11-30) found Clay
+  County (`mo/clayliberty`, shipped: 746 places, 2,200 inspections since
+  2025-11-01, A 86%, F 1%), Yellowstone County (`mt/
+  yellowstonebillings`, 100-180 inspections a month until September 2026,
+  then none: it moved to the state portal, which already ships Billings) and
+  Lewis and Clark County (`mt/lewisandclarkhelena`, dwindling since August
+  2026); the last two are not read. Never probe the host's Domino system
+  databases (`names.nsf`, `catalog.nsf`, `log.nsf`): only the public
+  `inspect.nsf` pages are ours to read.
 - **Pennsylvania (PDA) is one ASP.NET search page; read it day by day and
   check every count.** `fetch_pennsylvania` posts a one-day search
   (`pafoodsafety.pa.gov`, 15 rows a page, `PA_SEARCH_CAP` 500 a search),
@@ -1197,6 +1280,471 @@ read yet. The ones worth building next:
   <section>" or a title from `MARIN_SECTION_TITLES` (only unambiguous
   sections; never give the vermin section 114259.1 a pest title, which
   would reach the text-F regex). Every run re-reads 45 days (late entry).
+- **Oklahoma is the state's ASP.NET grid: no score, no severity, no date
+  filter, no ids.** `fetch_oklahoma` walks `phin.state.ok.us/inspections`
+  county by county (`OK_COUNTY_IDS` 1-77, 15 rows a page, the pager's
+  numbered links and its trailing '...'; Oklahoma and Tulsa counties are
+  split over several sessions, `OK_BIG_COUNTIES`) and opens every
+  establishment's Details postback: its whole history, each inspection a
+  date row and the form items it cited, or "No violations reported". A
+  Details answer is checked against the row's name (a stale view state
+  answers another establishment) and a date with nothing under it is unread.
+  Every run reads every establishment (~25k postbacks, ~55 minutes at
+  `OK_WORKERS` 4), which is why it is on the Wednesday run; the state posts
+  about two weeks late, so the window never starts later than
+  `OK_REREAD_DAYS` (45) ago. Each item takes its usual tier on the FDA form
+  (`_OK_ITEM_ROWS`, 58 site titles; 100 - 5P - 2PF - C); the site's orange
+  highlight is a fixed property of nine titles, not a severity, and is not
+  read. More than 20% of cited lines with a title the table does not know
+  raises (the form changed), as does a statewide list under
+  `OK_MIN_ESTABLISHMENTS`. Titles ship reworded so none reads as a finding:
+  the plumbing-and-sewage item as "Plumbing and wastewater system ...", the
+  premises item without its "removal of pests" clause, and the pest item
+  ("Insects, rodents and other pests controlled") is registered in
+  `CITED_PEST_ITEM_TITLES` (pest chip, "Pests found", no F); an inspector's
+  note after the title still reaches the text rule. The list has no
+  establishment type: cannabis dispensaries, mobile units, churches, school
+  and senior nutrition sites, dollar stores and pharmacies are left out by
+  name (`OK_EXCLUDED_NAME_RE` plus `_tp_institutional`). There is no
+  inspection id: `source_id` hashes name, address, city, date and the
+  visit's order on that date. An unread establishment or an unfinished
+  county holds the window start (`_hold_window_start`); `metro` is 'Oklahoma
+  City' for Oklahoma, Cleveland and Canadian counties and 'Tulsa' for Tulsa
+  County. First backfill from 2025-11-01 (2026-11-30): 31,907 inspections,
+  18,791 places (A 88%, F 0.6%).
+- **The Michigan counties (Sword Solutions) are listed one day at a time,
+  and only routine inspections ship.** `fetch_michigan` reads
+  `swordsolutions.com/wp-admin/admin-ajax.php` (robots.txt allows it):
+  `get_locations` answers ONE header per location for any date range, and
+  not the newest (a place inspected 11/10 and 11/20 listed once, with the
+  11/10 visit), so a range longer than a day silently loses inspections;
+  a one-day range answers that day's header for each location, 20 a page.
+  `get_details` answers a header's cited lines: Food Code section, the
+  county's own tier (`PfcFlag` P / F / C; 'N' is the page's "Violation
+  (Critical)") and the inspector's words (Comments; Oakland writes them in
+  Problems). No score is published (the `Score` and `CriticalCount` fields
+  are 0 on every row): 100 - 5P - 2PF - C. A follow-up reprints the routine
+  visit's items with a note on each ("CORRECTED"), Oakland's consultations
+  and complaint investigations list nothing (each would be a clean 100) and
+  60-day / new-owner visits are openings: `MI_ROUTINE_RE` keeps Routine
+  only, which Muskegon County spells FULL EVALUATION (SEASONAL EVALUATION
+  for a place open part of the year; its follow-ups are FOLLOW-UP
+  EVALUATIONs). The first backfill missed all 812 of them. A line ships as the inspector's words; the code title is the
+  fallback and never when it names pests or sewage ("Controlling Pests"
+  becomes "Food Code 6-501.111"). Schools, churches, mobile and transitory
+  units (STFU) and concessions are left out by name (no type field). The
+  site's own coordinates ship when inside Michigan's box. Each county is its
+  own source label with its own window (`_mi_window_start`: 30 days before
+  its own newest shipped inspection, at most 400 back), because they post at
+  very different speeds (2026-11-30: Oakland, Washtenaw, Livingston,
+  Marquette within two weeks; Wayne and Muskegon two months; Grand Traverse
+  eight; Allegan a year), so a group-wide window would either miss Wayne's
+  batches or look stale forever. An unlisted county-day or an unread
+  inspection holds that county's freshness at its date. Some answers carry
+  Windows-1252 bytes (a degree sign): `_mi_decode`. Oakland's listing is
+  empty from 2026-03-02 to at least 04-10 while the other counties answer
+  normally and no location's history shows a March visit: a gap in what
+  the county posted, not a failed read. First backfill from 2025-11-01
+  (2026-11-30): 10,364 routine inspections, 7,313 places (Wayne 3,109,
+  Oakland 1,865, Washtenaw 1,058, Muskegon 471, Livingston 361, Marquette
+  230, Grand Traverse 199, Allegan 21); A 81%, F 1.9%. Jev removed 39 regex
+  F's there (cans of Raid, "air gap to prevent sewage backflow") and added
+  20 (backed-up floor drains).
+- **Mississippi's letter is the state's verdict and caps the score.**
+  `fetch_mississippi` reads `apps.msdh.ms.gov/food`: the listing by
+  inspection date (`FacilityListingDates.aspx`, 31-day chunks, one page of
+  up to 10,000 rows), then each listed facility's record (name, address,
+  ZIP and the inspection history) and each inspection's page, a 36-item
+  checklist with the status and the COS / R boxes (`MS_ITEMS`, keyed on the
+  checkbox ids). MSDH's letters: A = nothing cited, B = violations corrected
+  during the inspection, C = critical violations not corrected. An item is
+  cited when it is not in compliance, or corrected on site, or a repeat;
+  each scores at its usual FDA form tier and the letter caps the result
+  (`MS_GRADE_CAP`: B 89, C 79, like Flathead's letters), so an inspection
+  never scores above the state's letter (owner to confirm). The site's grade
+  still blends the last three inspections like every source: a state C after
+  two clean visits shows a B (9,925 places on 2026-11-30: A 8,931, B 968,
+  C 26, no F). The facility header prints the state as 'MS', 'Ms', '/M' or
+  '1': the first backfill wanted two capitals and left 749 inspections
+  unread. An A page
+  with a cited item, or a B / C page with none, is unread (dropped and
+  held), as is a page that is another inspection's. Listing results that are
+  blank or 'X' (not graded; they never appear in a facility's history) are
+  skipped. Only `MS_SHIP_TYPES` ship (restaurants, fast food, bakeries,
+  bars, snowball stands, seafood markets): schools, hospitals, groceries,
+  processors and warehouses are other programs' places. The sewage item
+  ships as "Wastewater properly disposed" and the pest item's title is on
+  the negated-title list the text rule already removes. The window never
+  starts later than `MS_REREAD_DAYS` (14) ago; a missing listing table or a
+  window with under 10 rows a day raises.
+
+- **Lake County IL and Camden County NJ are Tyler "Digital Health
+  Department" sites, each read from its full reports.** Both live on
+  `healthinspections.us` (found 2026-11-30 by asking the vendor's hosts for
+  every county name; see the candidates list for the tenants not built).
+  **Lake County** (`il.healthinspections.us/lake`, `fetch_lake_il`): the
+  only search that answers is by first letter (`LAKE_LETTERS`, no '0', no
+  punctuation) with a date range, which lists the facilities with ANY
+  inspection in the range, 25 a page; then each facility's history page and
+  one report per routine visit. The report states the county's own tier (P /
+  PF / C, ', R' for a repeat) on every cited provision and the inspector's
+  words in a bold underlined span, which is the line that ships (the
+  provision's text names every pest and never ships). Only Routine and
+  Routine/Educational visits ship: a Follow-up or Complaint report that
+  finds its item corrected cites nothing and would read as a clean 100; a
+  facility whose newest entry is 'Closed facility' (out of business) ships
+  nothing. A report is complete when its rows cite exactly the items the
+  grid marks OUT / X and the header's risk factor count is the number of OUT
+  items in 1-29, else unread (dropped, held). Facility pages answer in ~3 s
+  each (the reports in 0.3 s), so a year of history is ~40 minutes at 4
+  workers. **Camden County** (`camden-nj.healthinspections.us/camden`,
+  `fetch_camden_nj`, Philadelphia's site template): the search filters on
+  each facility's LAST inspection (31-day chunks, 10 a page, the pages must
+  add up to "N Facilities matched"); the facility's last-three page often
+  lacks the NEWEST visit, so the search row's own inspection is read too. New
+  Jersey's form F-35 has no tiers and no score: each cited item takes the
+  usual tier of the FDA form item it corresponds to (`CAM_ITEM_FDA`; the
+  plumbing item is core unless the inspector's words name backflow), and the
+  county's Evaluation caps the result (`CAM_RATING_CAPS`: Conditionally
+  Satisfactory 79, Unsatisfactory 65; owner to confirm). Initial Inspections
+  and Re-Inspections both ship, each under its own Evaluation; 'No Posting'
+  visits are skipped. A visit over several days is listed on its last day
+  and its report prints the first (`CAM_DATE_SLACK_DAYS`); the listed day
+  ships. A remark for an item the grid does not mark out makes the report
+  unread; an item marked out with no remark ships under the form's title
+  (never the pest or sewage title). Both are `metro` ''. First backfills
+  from 2025-11-01 (2026-11-30): Lake County 6,402 routine inspections, 2,738
+  places (A 83%, F 1.8%; 9 reports whose rows and grid disagree given up; a
+  facility page can print no ZIP, and one with no town is left out); Camden
+  County 2,219 inspections, 1,537 places (A 79%, F 1.9%; 7 reports given up,
+  32 visits with no box marked and 31 'No Posting' skipped).
+
+- **Madison County IN is a publicportals tenant with its own filters and
+  an unordered list.** `fetch_madison_in` uses the shared `_tp_fetch`
+  (`madison-in.healthinspections.us`): the search takes `permitType`
+  'Retail Food' (the site lists tattoo parlours too) and a last-inspection
+  date range whose bounds are both INCLUSIVE (a day is from = to;
+  Montgomery County PA's and Louisiana's are exclusive). A day's rows are
+  not in id order, which is how the shared reader notices a row lost
+  between pages, so the config says `unordered` and a day with rows is
+  accepted only when two reads in a row list the same facilities. Each
+  inspection lists the 2017 FDA form items it cited with a rule section and
+  the inspector's comments, no score and no verdict: an item counts once at
+  its usual form tier (`_mc_violations`, as Montgomery County PA), 100 - 5P
+  - 2PF - C. Inspections before mid-2025 cite 410 IAC 7-24 section numbers
+  (three digits) in the item's place and fall to the keyword tier. Routine
+  visits only (a Follow-Up lists nothing once the items are corrected);
+  mobile units, schools and churches are left out by name. First backfill
+  from 2025-11-01 (2026-11-30): 907 inspections, 460 places (A 85%, one F,
+  a real mouse-droppings line).
+
+- **Cambridge MA and Berkeley CA are Socrata sets that under-report, each
+  in its own way.** `fetch_cambridge` (`ryb9-qzmw`): one row per cited Food
+  Code provision, grouped by case; a case's single row with no code is an
+  inspection that cited nothing (the dataset says so), but only about a
+  tenth of the dated cases are such rows, and a fifth of the dataset's rows
+  carry no name, address or date at all and can never ship. The date is
+  `case_open_date`; a case appears once complete, up to a month later, so
+  every run re-reads 90 days and nothing is held. The tier is the Food Code
+  designation the city prints after the provision's title; where it prints
+  several ("Controlling Pests (Pf, C)", "(P, C)": 17% of lines) the
+  citation's paragraph settles it when it names one (`_pa_code_tier`), else
+  the keyword tier if it is one of those printed, else the least severe
+  printed. The line is the inspector's words with e-mail addresses removed
+  (inspectors sign with theirs); the provision's title is the fallback and
+  never the pest title. Cambridge inspectors write up mouse droppings
+  plainly: about a fifth of its inspections since 2024-11 trip the text
+  rule, and 90 of the 431 places shipped are F's (NYC is 17%). Schools,
+  day care, churches, camps and pharmacies go by name; Harvard's dining
+  halls (HUDS) stay. `fetch_berkeley` (`izax-e46a`): a snapshot of ~750
+  facilities, each with the date of its LAST inspection and ten 0/1 flags
+  (major and minor for five risk factors); no text, no score, no ZIP, no
+  coordinates. Major is priority, minor priority foundation; no major flag
+  was set on any row on 2026-11-30, so every Berkeley place is an A (100,
+  98 or 96). A market's deli, bakery and meat counter are a row each under
+  one id and date: `_berk_build` takes them together and a flag on any
+  counts. The city's program codes are stripped from names ("CEDAR MARKET -
+  1642", "... 1099/1615"). Both are `metro` '' and neither holds.
+
+- **Boulder County CO is back, on a new Socrata set.** The 2013-2025 set
+  the survey found stale (`tuvj-xz3m`) was replaced by `6ytb-f2cq`
+  ("2025-present") on data.colorado.gov; `fetch_boulder` reads it. One row
+  per inspector's comment, an inspection being a business id and a
+  timestamp; the county's score is its risk index (points, 0 is best) and is
+  never shipped as a score; the verdict is Pass / Reinspection Required /
+  Closure and a Closure caps at 65 like the other Colorado sources. Comments
+  are written five ways (library section first, form item first as "28." or
+  "16 -", an "FV2" or "OBSERVATION:" prefix, or the observation alone):
+  `_boco_tier` takes the designation printed in the line's first 160
+  characters, else the library's tier for the first section cited
+  (`_pa_code_tier`), else the form item's usual tier, else keywords (53% /
+  24% / 13% / 10% of 2,683 lines). Every inspection in the set cites
+  something (a clean visit is not published), so an inspection whose
+  comments are all empty ships only on a Pass with 0 points. A
+  re-inspection's "Corrected since last inspection" note is not a finding.
+  The county posts in batches months late (newest row 2026-09 on
+  2026-11-30): every run re-reads 150 days and nothing is held. Schools,
+  churches, caterers and mobile units go by name.
+
+- **Alameda County CA is a snapshot: the facility row carries the score.**
+  `fetch_alameda` reads the county's own Hedgerow portal
+  (`ach-portal.hedgerowsoftware.com`, `HH_PORTALS['alameda']`, found
+  2026-11-30 in the vendor's certificate log). It replaced the county's
+  ArcGIS layer of cited violations before anything shipped: the layer ran
+  five months late, had no score and no row for a visit that cited nothing.
+  The facility list is one response; each row has the facility's type,
+  coordinates, last-inspection day and the county's own 0-100 score and
+  placard (Pass/Green, Conditional Pass/Yellow, Closure/Red) for that
+  inspection. Inspection rows hide both (`INFO_REDACTED`), so a facility
+  ships only the visit of its last-inspection day, with the list row's
+  score (`score_from_facility`); an earlier visit has no score to ship and
+  a visit newer than the list read waits for the next run. Routine and
+  Rescore inspections are the only visit types. The score ships as the
+  county's and is never recomputed; the placard caps it (yellow 79, red
+  65). A checklist lists the cited form items with the county's mark where
+  it gives one ('Major - 4', 'Minor - 2', 'Closure - 26') and no words:
+  Major and Closure are priority, Minor priority foundation, an unmarked
+  item priority foundation when the form calls it critical, else core (the
+  tier only labels the line); a mark the table does not know leaves the
+  checklist unread (held). Titles ship in full from `ALA_ITEMS` (the form
+  prints two generations of wording): the sewage item as "Wastewater
+  properly disposed", the vermin item in the wording
+  `CITED_PEST_ITEM_TITLES` registers (pest chip, no F from the title). An
+  item cited several times is one line at its most severe mark; the code
+  text a citation quotes never ships. A checklist that comes back empty
+  although the row says there were infractions ships on the county's score
+  and placard alone (29 of the first read; they do not depend
+  on it), and a closure the county did not score ships at the red cap; a
+  fetch that fails is still dropped and held. The name is the first part of
+  '<facility> - <permit's name> - <type>', so a store's deli, bakery and
+  coffee counter share the store's id (the worst visit of a day stands).
+  `ALA_SHIP_TYPES` is a whitelist (Restaurant, Bakery, Coffee House,
+  Cocktail Lounge, Tavern, Confectionary): markets, vehicles, school
+  cafeterias, commissaries, snack bars and care homes ship nothing, and a
+  new type ships nothing until added; liquor stores, pharmacies and gas
+  stations typed as restaurants go by name. The slug is `alameda` only:
+  `oakland` is Oakland County MI. First read (2026-11-30, every facility's
+  latest visit since 2024-11-01): 3,964 inspections, 3,939
+  places (A 73%, B 25%, C 1.2%, F 0.7%).
+
+- **The second Hedgerow group (District Health Department #10 MI, Monroe
+  County MI, Bloomington MN) publishes no score; each citation states its
+  severity.** Found 2026-11-30 through certificate transparency
+  (`crt.sh/?q=%25.hedgerowsoftware.com`; each tenant's
+  `/api/v0/portal/siteInfo` names its program GUID). Same client as Pima
+  (`_fetch_hedgehog`), configured in a second `HH_PORTALS.update` block:
+  100 - 5P - 2PF - C over the cited lines, the tier being the portal's own
+  word (Michigan: Priority / Priority Foundation / Core, and 'LAW', a
+  Michigan Food Law citation, counts as core; Bloomington: P1 / P2 / P3).
+  A citation with no severity leaves the checklist unread
+  (`require_severity`), never a keyword tier. Routine visits only
+  (`ship_reason_re` / `ship_type_re`): a follow-up reprints or clears the
+  routine visit's items. An empty checklist ships as a clean visit only
+  when the inspection row's `hasInfractions` says so (District 10,
+  Bloomington) or the checklist prints the whole form answered (Monroe);
+  otherwise it is unpublished, dropped and held. One observation cited
+  under two paragraphs of a rule prints the same line twice and counts
+  once, at the more severe tier (`merge_same_observation`; 33 of Monroe's
+  1,089 lines). The pest and sewage form titles are reworded
+  (`HH2_TITLE_REWRITES`); the inspector's words after them still reach the
+  text rule. No facility type on the Michigan portals: churches, schools,
+  camps, township halls, senior meal sites and temporary units go by name
+  (`_hh2_name_ships`; veterans' and fraternal lodges stay). Bloomington
+  types the licence area after the name ('- Restaurant', cut off by
+  `HH2_BLOOMINGTON_AREA_RE`): a place's areas are one restaurant, the
+  'Grocery', produce, meat and dairy areas ship nothing (Kohl's, a tyre
+  shop and Walgreens are 'Grocery'; a store's deli, bakery and sushi
+  counters stay), nor do micromarkets, schools, staff cafeterias and care
+  homes. It is `metro` 'Minneapolis' (the Minneapolis source does not
+  cover it), and its inspectors cite a median of three items a visit, each
+  observation its own line: 9% of its places are an F by score. Tenants found the same day and NOT built:
+  Barry-Eaton, Calhoun County, District 4 and Jackson County MI (a
+  checklist lists cited items only and the row has no infractions flag, so
+  a clean visit cannot be told from an unpublished one), District 2 MI
+  (every checklist empty), El Dorado County CA (newest row 2026-06-01), Houston
+  Health Department (24,503 facilities; already covered by `fetch_houston`,
+  and its ids would not match). First backfills from 2025-11-01
+  (2026-11-30): District 10 972 routine inspections, 602
+  places (A 92%, F 0.8%); Monroe County 458 inspections,
+  297 places (A 81%, F 2%); Bloomington 797
+  inspections, 477 places (A 52%, B 25%, C 15%, F 9%).
+
+
+- **Nevada County CA is Alameda's form without the score.**
+  `fetch_nevada_ca` (`HH_PORTALS['nevadaca']`,
+  `neva-portal-prod.hedgerowsoftware.com`; the same vendor program id and
+  California form as Alameda County, live since 2025: the oldest
+  inspection is 2025-02-27 and most places have one visit). The facility
+  row's `hazardScore` is 0 and its rating 'Unassessed' on every row, so
+  nothing official ships: a citation on one of the form's risk-factor
+  items (`isCritical`) is marked Major or Minor, the good-practice items
+  carry no mark, and nobody writes an observation. Sonoma's rule
+  (`_neva_severity`): Major is priority, any other citation on a
+  risk-factor item priority foundation, the rest core; each item once,
+  100 - 5P - 2PF - C; a mark the table does not know leaves the checklist
+  unread. Titles ship from `ALA_ITEMS`, so the vermin and sewage items are
+  worded as on Alameda. 'Financially Complaint' [sic] is the county's fee
+  item and is never a line. Routine visits only (`ship_reason_re`: the
+  visit TYPE says 'Routine Inspection' on follow-ups too, the REASON tells
+  them apart). An empty checklist is a clean visit only when the row's
+  `hasInfractions` is false. `NEVA_SHIP_TYPES` is a whitelist (Food
+  Facility, Bar, Bakery): retail markets, temporary events, school
+  kitchens, caterers, snack bars, B&B kitchens, pools and body art ship
+  nothing. The county types care homes, camps, senior apartments, a
+  shelter and gas-station marts 'Food Facility' too: they go by name
+  (`NEVA_EXCLUDED_NAME_RE` on top of the Alameda and Michigan rules; a
+  name list this short is tied to this county). The type is cut off the
+  name ('Pastime Club - Bar'). `metro` is ''. First backfill from
+  2025-01-01 (2026-11-30): 261 inspections, 254 places (A 194, B 56, C 4,
+  no F; 31 visits cited nothing).
+- **Anne Arundel County MD publishes critical items only, and no town.**
+  `fetch_anne_arundel` reads the county's ArcGIS table (`AA_LAYER`, first
+  posted 2026-10-26 with rows from 2025-01-02 to 2026-09-30; how often it
+  will be refreshed is not known, so watch its source-lag note): one row
+  per inspection with a Yes on each of Maryland's eleven critical items, a
+  closure / re-opening mark, the business type and a ZIP. Each critical
+  item is a priority violation (100 - 5 each), a closure caps at 65, and
+  the town is the ZIP's (`AA_ZIP_TOWNS`; 21240 is 'BWI Airport', 21225
+  'Brooklyn Park'; a ZIP outside the county is a typing slip and the row is
+  left out). Comprehensive and monitoring visits and their re-inspections
+  ship, plus any visit that closed the place; complaint, opening and 'Other
+  Type' rows do not (a clean one would read as 100). `AA_SHIP_TYPES` is a
+  whitelist: a new business type ships nothing until it is added. Rows of
+  one place and day are one inspection (a flag on any counts). There is no
+  id: `source_id` hashes name, address, ZIP and date. No coordinates: the
+  geocoder places them (233 of the first 2,056 places had no pin, 61 of
+  them stands inside BWI). No holds; every run re-ships 150 days. With
+  critical items alone nearly every place is an A (2,047 of 2,056; 3 F's,
+  all closures).
+
+- **Sioux Falls SD is a snapshot of each place's last two inspections.**
+  `fetch_sioux_falls` reads two layers of the city's own ArcGIS server
+  (`SXF_SITES_LAYER`, `SXF_VIOLATIONS_LAYER`; found 2026-11-30 through
+  data.gov's catalog; constants are `SXF_`, `SF_` is San Francisco): the
+  sites layer carries each food service's type, address, point, and the
+  date, 0-100 score and control number of its last two inspections; the
+  violations table every cited item of the last twelve months by control
+  number, with a critical Y / N and the inspector's words. The city's
+  score ships as the score (critical = priority, the rest core; never
+  re-scored, like Anchorage). Only scored inspections ship: follow-ups
+  carry no score and their lines are notes on what was corrected. Rows
+  whose code starts with C are the inspector's remarks, not findings. A
+  score under 100 with no line in the table is unread (dropped; over 10%
+  raises), and an empty violations table raises: missing lines must never
+  read as clean. The pest item (44) ships as "Pests and animals:
+  <observation>" and the sewage item (36) as "Wastewater disposal". Schools,
+  mobile stands, caterers, hospitals and care homes go by the city's site
+  type. Request the layers with `outSR=4326`: the LAT / LON columns are
+  state-plane feet. No holds; every run re-ships 60 days. First read
+  (2026-11-30): 1,527 scored inspections, 860 places (A 828, B 32).
+
+- **Mendocino County CA is a publicportals tenant the shared reader cannot
+  read; its reports carry the findings.** `fetch_mendocino`
+  (`mendocino-ca.healthinspections.us`; the candidates list had it down as
+  "titles only", which is the history API: the full report prints the
+  inspector's words and a Severity). Facility ids are GUIDs and the
+  search pages OVERLAP (five rows a page, the next page about one row
+  further on), so a window is read to its empty page, about one request per
+  facility, twice, and both reads must list the same facilities
+  (`_mendo_list`, 31-day chunks; a chunk near the list's 1,000-row cap
+  raises). The filter is on each facility's LAST inspection, bounds
+  inclusive, and the window always runs to today. A facility's history
+  lists every program's reports (hazardous materials, pools, temporary
+  events, mobile units, cottage food): every report in the window is opened
+  and only the "Permanent Food Inspection Report" form's Routine visits
+  ship (Re-Inspection, Complaint, Attempted and pre-opening visits do not).
+  The history's own violation list is NOT used: it names items the report's
+  grid marks In. An item is cited when the grid marks it Out, or when its
+  observation states a Severity (a few inspectors write the finding and
+  leave the box on In); an observation with neither is a note ("dishwasher
+  was repaired since the previous inspection") and never ships. Severity
+  Major is priority; otherwise form items 1-23 are priority foundation and
+  24 on core (Sonoma's rule), each item once, 100 - 5P - 2PF - C. Item 51
+  (Permit Suspension) marked Out caps at 65; items 51 and 52 are never
+  lines. A report whose grid is not filled in (under 40 ticked boxes, or
+  not 52 items) or whose date is not the history's is unread: dropped and
+  held on its own. The line is the inspector's words (droppings and roaches
+  written there reach the text rule, as they should); an item marked Out
+  with no words ships under the form's title, the vermin item in the
+  wording `CITED_PEST_ITEM_TITLES` registers and the sewage item as
+  "Wastewater properly disposed". Schools, churches, granges, service
+  clubs, camps and nutrition programs go by name (`MENDO_EXCLUDED_NAME_RE`
+  on top of the shared rules). The window never starts later than 21 days
+  ago. `metro` is ''. First backfill from 2025-01-01 (2026-11-30): 742
+  facilities listed, 862 reports opened (690 permanent-food, 502 of them
+  routine), 494 inspections, 353 places (A 88%, F 24: every one a recorded
+  droppings or roach line; no F by score), 15 without a pin.
+
+- **Columbia / Boone County MO is scored on the Food Code tier of each
+  citation, not on the county's own critical mark.** `fetch_columbia_mo`
+  reads `columbia-mo.healthinspections.us` through the shared `_tp_fetch`
+  as it stands (numeric ids, stable paging; `permitType` 'Retail Food',
+  since the site also lists pools, tattoo parlours and tobacco permits;
+  date bounds inclusive). Each violation is [form item, 'S-SSS.SS - Food
+  Code title and paragraph', corrected?, repeat?, 'Comments: <the
+  inspector's words>']. The county's critical / non-critical split exists
+  only in a 500 KB PDF per inspection, which is never read: a line takes
+  the Food Code's designation for the section cited (`_como_tier`:
+  `COMO_CODE_TIERS` for six sections the Colorado table lacks, then
+  `_pa_code_tier` with the paragraph letter of the text the county quotes),
+  else the keyword tier. The county can rate a citation differently from
+  the Food Code, so the score is an estimate, like Pennsylvania's (owner to
+  confirm). Every entry is a violation (the PDF's totals equal the entry
+  count), 100 - 5P - 2PF - C. The line is the inspector's comment; the
+  citation's title never ships ("Controlling Pests"). Routine inspections
+  only: a Reinspection lists what is still open and the attempt, complaint
+  and emergency visits list nothing. A placeholder entry (inspection id 0)
+  or an unreadable violation entry holds its day. More than half the lines
+  of a run without a readable section raises (the citation format
+  changed). The list's last-inspection date can trail a new inspection by
+  days, so the window never starts later than `COMO_REREAD_DAYS` (21) ago.
+  The list has no establishment type: fraternity and sorority kitchens
+  (two Greek letters), care homes, church and school kitchens, child care,
+  shelters, concession stands, staff cafeterias, dollar stores and
+  pharmacies go by name (`COMO_EXCLUDED_NAME_RE`: 182 of the first
+  backfill's 1,710 inspections; never a bare "stadium" or "ms", which took
+  a pie shop on Stadium Boulevard). No coordinates (geocoded). `metro` is
+  ''. First backfill from 2025-11-01 (2026-11-30): 860 facilities listed,
+  1,528 routine inspections, 651 places; 2,847 of 3,010 cited lines tiered
+  by their section.
+
+- **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
+  client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
+  facility, reads every food permit (`programs`, then `inspections`: a
+  permit's whole history with its lines) and ships what falls in the
+  window, every run (~9,000 requests Snohomish, ~4,000 Anchorage, minutes).
+  Snohomish's search answers at most 50 rows sorted by NAME and matches SQL
+  LIKE '<input>%' with character classes, so a full answer is split one
+  character deeper (`_ec_split`: 36 letters and digits, 19 punctuation
+  marks and one negated class for everything else; 2,311 searches on
+  2026-11-30). A place named exactly a prefix sorts first and is in the 50
+  rows already read; 50 rows of ONE name are also split on the ZIP, and a
+  name that still fills a page inside one ZIP raises (a partial list must
+  never read as closures, like a list under `min_facilities`). Snohomish's
+  score is Washington violation points, shipped as 100 - points like King
+  County; items 1-27 are the red ones (priority), the rest core. Anchorage
+  publishes a 0-100 score (100 minus the cited points on every one of 760
+  checked) and a critical flag per line, and scores Regular and
+  Reinspection visits only: Opening, Complaint, Change of Ownership, Other
+  and Enforcement rows are never shipped (a complaint visit that cites
+  nothing would read as a clean 100). Anchorage posts two to four months
+  late (newest 2026-10-05 on 2026-11-30), so its window never starts later
+  than 180 days ago and the group carries a source-lag note. The line text
+  is the inspector's words: Anchorage prints the code first and the
+  observation after '***', Snohomish quotes the rule in '(WAC ...)' lines
+  that name every pest and are dropped. The pest item ships as 'Pests and
+  animals: <observation>' and the sewage item as 'Wastewater properly
+  disposed'. Snohomish leaves out schools, mobile units, caterers, camps
+  and vending machines by permit type (`program_exclude`); Anchorage has no
+  type, so schools, food trucks ('- MOBILE'; a '- FIXED MOBILE' coffee hut
+  stays), commissaries and cannabis shops go by name, and only FOOD permits
+  are read (it lists pools and salons too). An unread facility holds the
+  window start. Alaska has its own box in `OUTSIDE_CONUS_BOUNDS`, mirrored
+  in `src/grading.js`. First backfills (2026-11-30): Snohomish from
+  2025-11-01, 3,084 facilities listed, 4,387 inspections, 2,358 places
+  (A 74%, F 7%: Washington's points are harsh, as in King County);
+  Anchorage from 2023-11-01 because routine visits are a year or more
+  apart, 1,681 inspections, 998 places (A 83%, F 1%).
 
 ## Jev violation reader
 
@@ -1226,16 +1774,31 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
 - **Policy lives in code.** `F_FORCING_HAZARDS` (vermin, sewage; not flies,
   not `pests_unspecified`), `SCORE_FROM_TIERS_SOURCES` / `SOURCE_TIER_SCORE_SOURCES`
   (score computed from tiers the source states: Boston, Detroit, Louisiana,
-  Maricopa, Pima, the four Paragon portals and the ten Colorado portals) /
+  Maricopa, Pima, the four Paragon portals, the ten Colorado portals,
+  Oklahoma and Mississippi (form items at their usual tier), the eight
+  Michigan counties, Clay County MO, Lake County IL (the county's P / PF /
+  C), Camden County NJ and Madison County IN (form items at their usual
+  tier), Cambridge MA (the designation the city prints), Berkeley CA
+  (major / minor flags), Boulder County CO (Colorado's library), Anne
+  Arundel County MD (critical items), Mendocino County CA (the Severity
+  its reports print), Columbia / Boone County MO (the Food Code tier of
+  the section cited), the second Hedgerow group (District 10 MI, Monroe
+  County MI, Bloomington MN: the severity each citation states) and
+  Nevada County CA (the Major / Minor mark by form item)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
   Santa Clara, San Diego, Orange County, McKinney, Georgia, Louisiana,
+  Snohomish County, Anchorage, Sioux Falls and Alameda County (the
+  agency's own points or score),
   Maricopa County, Harris County (P/F/C violation groups), the Hedgerow
-  portals (Pima County, Lubbock, Mesquite, Wichita Falls), Garland, Corpus
+  portals (Pima County, Lubbock, Mesquite, Wichita Falls, District 10 MI,
+  Monroe County MI, Bloomington MN, Nevada County CA), Garland, Corpus
   Christi and Abilene (Texas-form item points or stated groups), Napa
   County (the county's points per CalCode item), Sonoma County (MAJ/MIN
-  by CalCode item, scored by the fetcher), the Paragon
+  by CalCode item, scored by the fetcher), Mendocino County (Major / Minor
+  by CalCode item, the same way), Columbia / Boone County MO (the Food
+  Code section cited), the Paragon
   portals (tier fixed by `_io_shipped_rows`) and the ten Colorado portals
   (the state library's designation, or the form item's usual tier where a
   line states none: `_co_tier`) included: their agencies state it;

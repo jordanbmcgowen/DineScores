@@ -634,6 +634,9 @@ CITED_PEST_ITEM_TITLES = {
     # when the inspector left no note (a title WITH an observation is a
     # different line and stays with Jev)
     'Insects, rodents, and animals not present': 'pests_unspecified',
+    # Oklahoma's state form item, shipped by the fetcher under this wording
+    # (the state site never carries an observation)
+    'Insects, rodents and other pests controlled': 'pests_unspecified',
     # the older TFER form's item 34, which Harris County printed bare before 2025
     'No Evidence of Insect contamination, rodent/other animals': 'pests_unspecified',
     # McKinney's placeholder for item 34 cited with no attributable sentence
@@ -695,6 +698,9 @@ CITED_PEST_ITEM_PREFIXES = {
     # NYC: the city's standard description of violation 04N
     'Filth flies or food/refuse/sewage associated with (FRSA) flies or other nuisance pests in establishment':
         'flies_or_gnats_observed',
+    # Mississippi (MSDH): checklist item 36, shipped with the fixed notes
+    # "(not corrected)" / "(corrected during the inspection)", never an observation
+    'Insects, rodents and animals not present; no unauthorized persons': 'pests_unspecified',
 }
 CITED_ITEM_PHRASES = {
     'pests_unspecified': 'Pests found',
@@ -1715,12 +1721,17 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Pima's Priority / Priority Foundation / Core tags).
     'Louisiana LDH', 'Maricopa County Environmental Services',
     'Pima County Health Department',
+    # The Hedgerow portals of 2026-11-30: no score published, risk computed
+    # from the severity stated on each citation.
+    'District Health Department #10 (MI)', 'Monroe County Health Department (MI)',
+    'City of Bloomington Environmental Health (MN)',
+    'Nevada County Environmental Health (CA)',
     # Paragon Inspections Online: risk computed from each line's printed
     # tier (Montana's Risk Factor/Intervention, Kansas City's Critical);
     # Flathead's is then capped by the county's letter band.
     'Missoula Public Health', 'Gallatin City-County Health Department',
     'Flathead City-County Health Department', 'Kansas City MO Health Department',
-    'Platte County Health Department',
+    'Platte County Health Department', 'Clay County Public Health Center',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -1738,10 +1749,18 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'El Paso County CO Health Dept', 'Douglas County CO Health Dept', 'Adams County Health Dept',
     'Arapahoe County Health Dept', 'Larimer County Health Dept', 'Weld County Health Dept',
     'Broomfield Health Dept',
+    # Boulder County (Socrata, 2026-11-30): the same statewide form and
+    # library; the designation, section or form item fixes the tier.
+    'Boulder County Public Health',
+    'Anne Arundel County Department of Health',
     # Sonoma County, CA: no score; risk computed from the county's own
     # MAJ / MIN status on every cited item (MIN split by the form's risk
     # factor / good retail practice sections), capped by the placard rule.
     'Sonoma County Environmental Health',
+    # Mendocino County, CA: the same rule on the Severity its reports print.
+    'Mendocino County Environmental Health',
+    # Columbia / Boone County, MO: the Food Code tier of the section cited.
+    'Columbia/Boone County Public Health',
     # Pennsylvania (2026-11-29): no score anywhere. The Department of
     # Agriculture's lines cite the Food Code provision, whose tier the
     # pipeline reads from the Colorado state library's table (_pa_code_tier);
@@ -1749,11 +1768,33 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # which takes that item's usual tier (fda2013_item_tier, CO_ITEM_TIERS).
     'Pennsylvania Dept of Agriculture', 'Philadelphia Dept of Public Health',
     'Montgomery County Office of Public Health',
+    'Madison County IN Health Department',
     # Marin County, CA (2026-11-30): no score; the county's major flag on
     # every cited section (minor split by the CalCode section), placard caps.
     'Marin County Environmental Health Services',
+    # Cambridge MA: no score; the Food Code designation the city prints after
+    # each cited provision. Berkeley CA: no score and no text; the city's
+    # major / minor flag per risk factor.
+    'Cambridge Inspectional Services', 'City of Berkeley Environmental Health',
     # Salt Lake County, UT: the county's '*' / '**' marks on every cited code.
     'Salt Lake County Health Department',
+    # Oklahoma and Mississippi (2026-11-30): no score and no inspector text;
+    # each cited state form item takes the usual tier of the FDA form item it
+    # corresponds to (OK_ITEMS, MS_ITEMS), Mississippi capped by its letter.
+    'Oklahoma State Department of Health', 'Mississippi State Department of Health',
+    # Michigan counties on Sword Solutions (2026-11-30): the county's own
+    # P / F / C flag on every cited line; no score published.
+    'Oakland County Health Division', 'Wayne County Public Health Division',
+    'Washtenaw County Health Department', 'Livingston County Health Department',
+    'Public Health Muskegon County', 'Allegan County Health Department',
+    'Grand Traverse County Health Department', 'Marquette County Health Department',
+    # Lake County, IL (2026-11-30): the county prints P / PF / C on every
+    # cited provision of its report; no score published.
+    'Lake County IL Health Department',
+    # Camden County, NJ (2026-11-30): no score; each cited New Jersey form
+    # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
+    # by the county's Evaluation.
+    'Camden County NJ Department of Health',
 })
 # Sources whose per-line tier is stated by the source (a level, points, a
 # demerit band, a critical flag).
@@ -1780,11 +1821,14 @@ SOURCE_TIER_SOURCES = frozenset({
     'Harris County Public Health', 'Pima County Health Department',
     'Lubbock Environmental Health', 'Mesquite Environmental Health',
     'Wichita Falls Environmental Health',
+    'District Health Department #10 (MI)', 'Monroe County Health Department (MI)',
+    'City of Bloomington Environmental Health (MN)',
+    'Nevada County Environmental Health (CA)',
     # Paragon Inspections Online prints every line's tier (Risk Factor/
     # Intervention or Critical versus the rest).
     'Missoula Public Health', 'Gallatin City-County Health Department',
     'Flathead City-County Health Department', 'Kansas City MO Health Department',
-    'Platte County Health Department',
+    'Platte County Health Department', 'Clay County Public Health Center',
     # Colorado's state designation, printed by CDPHE and carried by the
     # cited section on Pueblo's and Mesa County's lines, printed in brackets
     # on El Paso County's, and read off the form's item number on the lines
@@ -1798,6 +1842,16 @@ SOURCE_TIER_SOURCES = frozenset({
     # score (100 - the city's demerit total, kept in original_score), an
     # official number like Richardson's: never re-scored.
     'McKinney Health Inspections',
+    # Accela EnvisionConnect portals: Snohomish County's Washington form
+    # marks items 1-27 red (its points are the county's score, like King
+    # County's) and Anchorage marks each line critical or not under its own
+    # 0-100 score: never re-tiered or re-scored.
+    'Snohomish County Health Department', 'Anchorage Health Department',
+    # Sioux Falls: the city's own 0-100 score and a critical flag per line.
+    'Sioux Falls Health Department',
+    # Alameda County (its Hedgerow portal): the county's own 0-100 score and
+    # its Major / Minor mark on a citation: never re-tiered or re-scored.
+    'Alameda County Environmental Health',
     # Fort Worth and Frisco (MyHealthDepartment): the same Texas form. The
     # portal's score is the form's demerit total and each line's tier is its
     # form item's weight (items 1-20 three points, 21-33 two, 34-47 one;
@@ -1826,12 +1880,38 @@ SOURCE_TIER_SOURCES = frozenset({
     'Napa County Environmental Health',
     # Sonoma County, CA: every cited item's Status is the county's MAJ / MIN.
     'Sonoma County Environmental Health',
+    # Mendocino County, CA: the Severity (Major / Minor) its reports print.
+    'Mendocino County Environmental Health',
+    # Columbia / Boone County, MO: the Food Code section cited fixes the tier.
+    'Columbia/Boone County Public Health',
     # Pennsylvania: the Food Code provision cited (the state) or the FDA form
     # item cited (Philadelphia, Montgomery County) fixes the tier.
     'Pennsylvania Dept of Agriculture', 'Philadelphia Dept of Public Health',
     'Montgomery County Office of Public Health',
+    'Madison County IN Health Department',
     # Marin County: the county's major flag; Salt Lake County: its '*' / '**'.
     'Marin County Environmental Health Services', 'Salt Lake County Health Department',
+    # Cambridge MA: the designation printed with the provision; Berkeley CA:
+    # the city's major / minor flags.
+    'Cambridge Inspectional Services', 'City of Berkeley Environmental Health',
+    # Boulder County: Colorado's library designation, section or form item.
+    'Boulder County Public Health',
+    'Anne Arundel County Department of Health',
+    # Oklahoma, Mississippi: the state form item cited fixes the tier.
+    'Oklahoma State Department of Health', 'Mississippi State Department of Health',
+    # Michigan counties on Sword Solutions (2026-11-30): the county's own
+    # P / F / C flag on every cited line; no score published.
+    'Oakland County Health Division', 'Wayne County Public Health Division',
+    'Washtenaw County Health Department', 'Livingston County Health Department',
+    'Public Health Muskegon County', 'Allegan County Health Department',
+    'Grand Traverse County Health Department', 'Marquette County Health Department',
+    # Lake County, IL (2026-11-30): the county prints P / PF / C on every
+    # cited provision of its report; no score published.
+    'Lake County IL Health Department',
+    # Camden County, NJ (2026-11-30): no score; each cited New Jersey form
+    # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
+    # by the county's Evaluation.
+    'Camden County NJ Department of Health',
 })
 # Sources whose tier was bounded by a per-item rule the stored row no longer
 # carries (Chicago's item number, NYC's critical flag): a stored core line

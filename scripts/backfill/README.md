@@ -47,6 +47,19 @@ could not place, default 2000, 0 = skip), `PUSH=1` (push after the absorb
 commit), plus any fetcher knobs
 (`MCESD_DETAIL_WORKERS`, `LA_PRINTABLE_MAX_PER_RUN`, ...).
 
+`rebuild_data_js.sh <jev-read record files...>` is the one data.js rebuild
+at the end of an expansion: `main`'s file plus every absorbed record file,
+trimmed once (each absorb trims every city again, and a branch that lived
+across a refresh has to start from `main`'s new file anyway). Run
+`python3 scripts/city_sizes.py --add-records <the same files>` first:
+`write_data_js` sizes every city's share of the file on
+`data/city_sizes.json`, so the new towns cannot take the established
+metros' share. `NEW_CITY_SHARE=0.03` lets each new city in at that share of
+its size while the metros hold less than theirs. `BASE_DATA_JS=<file>`
+starts from that file instead of `main`'s (2026-11-30: `main`'s file with
+the map pins job's coordinates filled in, which did not fit under the size
+cap on their own; the rebuild's trim made the room).
+
 Rules the scripts enforce: a seed statement stays under D1's 100 KB cap;
 data.js stays at or under `DATA_JS_MAX_BYTES`, and is written to a scratch
 path and moved into place only after the checks pass; an existing freshness

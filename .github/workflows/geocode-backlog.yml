@@ -148,10 +148,16 @@ jobs:
           import dinescores_pipeline as dp
           pins = {k: tuple(v) for k, v in json.load(gzip.open('out/pins.json.gz', 'rt')).items()}
           content = open('public/data.js', encoding='utf-8').read()
-          new, filled = fill_data_js(content, pins)
-          print(f'{filled} embedded records gain coordinates')
+          # data.js sits just under the size cap: fill what fits. A pin left
+          # out is in D1 already, which the map reads for the area in view.
+          # Failing here instead (2026-11-30) also lost the misses file.
+          new, filled = fill_data_js(content, pins, max_bytes=dp.DATA_JS_MAX_BYTES)
+          wanted = fill_data_js(content, pins)[1]
+          print(f'{filled} of {wanted} embedded records gain coordinates')
+          if wanted > filled:
+              print(f'::warning::{wanted - filled} embedded records keep no pin: data.js is at its size cap')
           if filled:
-              if len(new) > dp.DATA_JS_MAX_BYTES:
+              if len(new.encode('utf-8')) > dp.DATA_JS_MAX_BYTES:
                   raise SystemExit('data.js would be over the size cap')
               open('public/data.js', 'w', encoding='utf-8').write(new)
           EOF
