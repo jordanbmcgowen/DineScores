@@ -1726,7 +1726,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Flathead's is then capped by the county's letter band.
     'Missoula Public Health', 'Gallatin City-County Health Department',
     'Flathead City-County Health Department', 'Kansas City MO Health Department',
-    'Platte County Health Department',
+    'Platte County Health Department', 'Clay County Public Health Center',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -1770,6 +1770,13 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Washtenaw County Health Department', 'Livingston County Health Department',
     'Public Health Muskegon County', 'Allegan County Health Department',
     'Grand Traverse County Health Department', 'Marquette County Health Department',
+    # Lake County, IL (2026-11-30): the county prints P / PF / C on every
+    # cited provision of its report; no score published.
+    'Lake County IL Health Department',
+    # Camden County, NJ (2026-11-30): no score; each cited New Jersey form
+    # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
+    # by the county's Evaluation.
+    'Camden County NJ Department of Health',
 })
 # Sources whose per-line tier is stated by the source (a level, points, a
 # demerit band, a critical flag).
@@ -1800,7 +1807,7 @@ SOURCE_TIER_SOURCES = frozenset({
     # Intervention or Critical versus the rest).
     'Missoula Public Health', 'Gallatin City-County Health Department',
     'Flathead City-County Health Department', 'Kansas City MO Health Department',
-    'Platte County Health Department',
+    'Platte County Health Department', 'Clay County Public Health Center',
     # Colorado's state designation, printed by CDPHE and carried by the
     # cited section on Pueblo's and Mesa County's lines, printed in brackets
     # on El Paso County's, and read off the form's item number on the lines
@@ -1861,6 +1868,13 @@ SOURCE_TIER_SOURCES = frozenset({
     'Washtenaw County Health Department', 'Livingston County Health Department',
     'Public Health Muskegon County', 'Allegan County Health Department',
     'Grand Traverse County Health Department', 'Marquette County Health Department',
+    # Lake County, IL (2026-11-30): the county prints P / PF / C on every
+    # cited provision of its report; no score published.
+    'Lake County IL Health Department',
+    # Camden County, NJ (2026-11-30): no score; each cited New Jersey form
+    # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
+    # by the county's Evaluation.
+    'Camden County NJ Department of Health',
 })
 # Sources whose tier was bounded by a per-item rule the stored row no longer
 # carries (Chicago's item number, NYC's critical flag): a stored core line

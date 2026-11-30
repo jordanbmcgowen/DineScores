@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 from datetime import date
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
@@ -579,6 +580,296 @@ class EnvisionConnectTest(unittest.TestCase):
             self.assertNotIn(site['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
             self.assertEqual(jev_reader.score_policy(site['source'], 5), 'official')
         self.assertEqual(dp.fetch_snohomish.__doc__[:16], 'Snohomish County')
+
+
+class ClayCountyTest(unittest.TestCase):
+    """Clay County MO (Paragon Inspections Online, like Kansas City and Platte)."""
+
+    def test_config_and_policy(self):
+        cfg = dp.IO_PORTALS['clay']
+        self.assertEqual(cfg['db'], 'mo/clayliberty/inspect.nsf')
+        self.assertEqual((cfg['state'], cfg['default_city']), ('MO', 'Liberty'))
+        self.assertFalse(cfg['grade'])
+        self.assertEqual(cfg['city_map']['Nkc'], 'North Kansas City')
+        self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        prefixes = [c['prefix'] for c in dp.IO_PORTALS.values()]
+        self.assertEqual(len(prefixes), len(set(prefixes)), 'source ids must not collide')
+
+    def test_dispatch_and_weekly_run(self):
+        with mock.patch.object(dp, '_fetch_paragon', return_value=[]) as f:
+            dp.fetch_clay(since_date='2026-11-01')
+        f.assert_called_once_with('clay', '2026-11-01', None)
+        with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
+                               'refresh-data.yml')) as f:
+            sunday = next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY='))
+        self.assertIn(' clay ', sunday)
+
+
+class LakeCountyILTest(unittest.TestCase):
+    """Lake County IL (Tyler healthinspections.us: letter search, facility
+    histories, reports that state each provision's tier)."""
+
+    def setUp(self):
+        dp._FRESHNESS_HOLDS.pop(dp.LAKE_SOURCE, None)
+        dp._GROUP_STATUS.pop(dp.LAKE_GROUP, None)
+
+    tearDown = setUp
+
+    def test_search_rows_and_facility_history(self):
+        rows = dp._lake_rows(_read('lake_il', 'search_D_november.html'))
+        self.assertEqual(len(rows), 24)
+        self.assertEqual(rows[:2], [('59592', "DADA'S SOUL"), ('4345', 'DAIRY QUEEN')])
+        self.assertIsNone(dp._lake_rows('<html>Server Error</html>'))
+        fac = dp._lake_facility(_read('lake_il', 'facility_4345.html'))
+        self.assertEqual((fac['name'], fac['address'], fac['city'], fac['zip']),
+                         ('DAIRY QUEEN', '306 S MAIN ST', 'WAUCONDA', '60084'))
+        self.assertEqual(fac['inspections'][:2], [('5885526', '2026-11-05', 'Routine'),
+                                                  ('5885269', '2026-05-14', 'Routine/Educational')])
+        self.assertEqual(len(fac['inspections']), 5)
+        self.assertIsNone(dp._lake_facility('<html>nothing</html>'))
+
+    def test_only_routine_visits_ship(self):
+        for t in ('Routine', 'Routine/Educational'):
+            self.assertTrue(dp.LAKE_ROUTINE_RE.match(t), t)
+        for t in ('Follow-up', 'Complaint', 'Opening', 'Closed facility', ''):
+            self.assertFalse(dp.LAKE_ROUTINE_RE.match(t), t)
+        self.assertTrue(dp.LAKE_CLOSED_TYPE_RE.match('Closed facility'))
+        self.assertTrue(dp._lake_ships('DAIRY QUEEN'))
+        for name in ('KIDDIE ACADEMY', 'SHARING HANDS SOUP KITCHEN AND FOOD PANTRY', 'DOLLAR TREE #4880',
+                     'GATEWAY HOUSE FOUNDATION'):
+            self.assertFalse(dp._lake_ships(name), name)
+
+    def test_report_states_the_tier_and_ships_the_inspectors_words(self):
+        report, why = dp._lake_report(_read('lake_il', 'report_5885526_routine.html'))
+        self.assertEqual(why, '')
+        self.assertEqual(report['date'], '2026-11-05')
+        self.assertEqual(report['out'], {28, 38, 54, 55})
+        self.assertEqual([(l[0], l[1], l[2]) for l in report['lines']],
+                         [(28, 'priority', '7-204.11'), (38, 'core', '6-501.111 (A) (B) (D)'),
+                          (54, 'core', '5-501.13(A)'), (55, 'core', '6-501.114'), (55, 'core', '6-501.12')])
+        fac = dp._lake_facility(_read('lake_il', 'facility_4345.html'))
+        rec, unknown = dp._lake_record(fac, fac['inspections'][0], report)
+        self.assertEqual(unknown, 0)
+        self.assertEqual((rec['name'], rec['address'], rec['city'], rec['state'], rec['zip']),
+                         ('Dairy Queen', '306 S Main St', 'Wauconda', 'IL', '60084'))
+        self.assertEqual((rec['priority_violations'], rec['priority_foundation_violations'],
+                          rec['core_violations'], rec['risk_score']), (1, 0, 4, 91))
+        self.assertEqual(rec['source_id'], 'lkil_5885526')
+        self.assertIsNone(rec['original_score'])
+        pest = rec['violations'][1][2]
+        self.assertTrue(pest.startswith('Drain flies are observed throughout the facility.'))
+        # the provision's text names every pest and is never shipped
+        self.assertFalse(any('PREMISES shall be maintained free of insects, rodents' in v[2]
+                             for v in rec['violations']))
+        other, why = dp._lake_report(_read('lake_il', 'report_5961263_routine.html'))
+        self.assertEqual(why, '')
+        self.assertEqual(sorted(l[1] for l in other['lines']),
+                         ['core', 'core', 'priority', 'priority_foundation', 'priority_foundation',
+                          'priority_foundation'])
+
+    def test_a_report_that_does_not_add_up_is_unread(self):
+        page = _read('lake_il', 'report_5885526_routine.html')
+        # a note that the place went out of business has no compliance grid
+        closed, why = dp._lake_report(_read('lake_il', 'report_5930202_closed.html'))
+        self.assertIsNone(closed)
+        self.assertIn('compliance marks', why)
+        # one cited row gone: the rows no longer match the grid
+        i = page.index('6-501.111 (A) (B) (D)')
+        start = page.rfind('<table', 0, i)
+        end = page.index('</table>', i) + len('</table>')
+        self.assertEqual(dp._lake_report(page[:start] + page[end:]), (None, 'the cited rows are not the items marked out'))
+        # the header count no longer matches the grid
+        bad = dp.LAKE_RF_COUNT_RE.sub(lambda m: m.group(0)[:-1] + '4', page, count=1)
+        self.assertEqual(dp._lake_report(bad)[1], 'the risk factor count is not the number of OUT items')
+        self.assertEqual(dp._lake_report('<html></html>')[0], None)
+
+    def test_fetch_ships_routine_visits_and_holds_an_unread_report(self):
+        facility = _read('lake_il', 'facility_4345.html')
+        report = _read('lake_il', 'report_5885526_routine.html')
+
+        def get(url):
+            if 'permitDetailID=4345' in url:
+                return facility
+            if 'inspectionID=5885526' in url:
+                return report
+            raise dp.requests.RequestException('HTTP 500')
+
+        def letter(letter, start, end):
+            return {'4345': 'DAIRY QUEEN', '59283': 'KIDDIE ACADEMY'} if letter == 'D' else {}
+
+        with mock.patch.object(dp, '_lake_get', side_effect=get), \
+                mock.patch.object(dp, '_lake_letter', side_effect=letter), \
+                mock.patch.object(dp, 'LAKE_WORKERS', 1):
+            recs = dp.fetch_lake_il(since_date='2026-11-01')
+            self.assertEqual([(r['inspection_date'], r['inspection_type'], r['risk_score']) for r in recs],
+                             [('2026-11-05', 'Routine', 91)])
+            self.assertNotIn(dp.LAKE_SOURCE, dp._FRESHNESS_HOLDS)
+            # a longer window reaches the May visit, whose report cannot be read
+            recs = dp.fetch_lake_il(since_date='2026-05-01')
+        self.assertEqual([r['inspection_date'] for r in recs], ['2026-11-05'])
+        self.assertEqual(list(dp._FRESHNESS_HOLDS[dp.LAKE_SOURCE]), ['2026-05-14|5885269'])
+        # one unread report is held, not a red run; an unread facility page is
+        self.assertNotIn(dp.LAKE_GROUP, dp._GROUP_STATUS)
+        with mock.patch.object(dp, '_lake_get', side_effect=get), \
+                mock.patch.object(dp, '_lake_letter', return_value={'4345': 'DAIRY QUEEN', '777': 'TACO PLACE'}), \
+                mock.patch.object(dp, 'LAKE_WORKERS', 1), mock.patch.object(dp, 'LAKE_LETTERS', 'D'):
+            recs = dp.fetch_lake_il(since_date='2026-11-01')
+        self.assertEqual(len(recs), 1)
+        self.assertEqual(dp._GROUP_STATUS[dp.LAKE_GROUP][0], 'error')
+        self.assertTrue(any(k.endswith('|facility:777') for k in dp._FRESHNESS_HOLDS[dp.LAKE_SOURCE]))
+
+    def test_registered(self):
+        self.assertIn(dp.LAKE_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(dp.LAKE_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertEqual(jev_reader.tier_policy(dp.LAKE_SOURCE), 'fixed')
+        with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
+                               'refresh-data.yml')) as f:
+            sunday = next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY='))
+        self.assertIn(' lakeil ', sunday)
+
+
+class CamdenCountyNJTest(unittest.TestCase):
+    """Camden County NJ (Tyler healthinspections.us, New Jersey form F-35)."""
+
+    def setUp(self):
+        dp._FRESHNESS_HOLDS.pop(dp.CAM_SOURCE, None)
+        dp._GROUP_STATUS.pop(dp.CAM_GROUP, None)
+
+    tearDown = setUp
+
+    def test_search_rows_carry_the_newest_inspection(self):
+        page = _read('camden_nj', 'search_2026-11_p1.html')
+        self.assertEqual(dp.CAM_MATCHED_RE.search(page).group(1), '136')
+        rows = dp.CAM_ROW_RE.findall(page)
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(rows[2], ('1666', '459389', 'ACME MARKETS', 'Food', '11/20/2026'))
+        last = _read('camden_nj', 'search_2026-06_p31.html')
+        self.assertEqual(len(dp.CAM_ROW_RE.findall(last)), 9)
+
+        def get(url, referer=None):
+            return page if 'start=1&' in url else last
+        with mock.patch.object(dp, '_lake_get', side_effect=get):
+            # 19 rows for the 136 the site states: the pages do not add up
+            with mock.patch.object(dp, 'CAM_MAX_PAGES', 2):
+                with self.assertRaises(RuntimeError):
+                    dp._cam_chunk('2026-11-01', '2026-11-30')
+        with mock.patch.object(dp, '_lake_get', return_value=last.replace('309 Facilities matched', '9 Facilities matched')):
+            got = dp._cam_chunk('2026-06-01', '2026-06-30')
+        self.assertEqual(len(got), 9)
+        self.assertTrue(all(len(v) == 3 and v[2].startswith('2026-06-') for v in got.values()))
+        with mock.patch.object(dp, '_lake_get', return_value='<html>0 Facilities matched</html>'):
+            self.assertEqual(dp._cam_chunk('2026-06-01', '2026-06-30'), {})
+        with mock.patch.object(dp, '_lake_get', return_value='<html>Server Error</html>'):
+            with self.assertRaises(dp.requests.RequestException):
+                dp._cam_chunk('2026-06-01', '2026-06-30')
+
+    def test_facility_page(self):
+        fac = dp._cam_facility(_read('camden_nj', 'facility_1666_last_three.html'))
+        self.assertEqual((fac['name'], fac['address'], fac['city'], fac['zip']),
+                         ('ACME MARKETS', '40 WALNUT ST', 'HADDONFIELD', '08033'))
+        self.assertEqual(fac['inspections'], [('459389', '2026-11-20', 'Conditionally Satisfactory'),
+                                              ('444081', '2024-09-04', 'Satisfactory')])
+        self.assertIsNone(dp._cam_facility('<html>nothing</html>'))
+        self.assertEqual(dp._cam_city('GLOUCESTER TWP.'), 'Gloucester Township')
+        self.assertEqual(dp._cam_city('BERLIN BORO'), 'Berlin')
+        self.assertEqual(dp._cam_city('CHERRY HILL'), 'Cherry Hill')
+
+    def test_report_and_the_evaluation_cap(self):
+        page = _read('camden_nj', 'report_459389_initial.html')
+        report, why = dp._cam_report(page)
+        self.assertEqual(why, '')
+        self.assertEqual((report['date'], report['activity'], report['evaluation'], report['marks']),
+                         ('2026-11-20', 'Initial Inspection', 'Conditionally Satisfactory', 24))
+        self.assertEqual(report['out'], {1, 17, 30, 32})
+        self.assertEqual([(l[0], l[1]) for l in report['lines']],
+                         [(1, '8:24-2.1 (b)'), (17, '8:24-3.5(f)2'), (30, '8:24-4.1(e)'), (32, '8:24-6.2(k)2')])
+        fac = dp._cam_facility(_read('camden_nj', 'facility_1666_last_three.html'))
+        rec = dp._cam_record(fac, fac['inspections'][0], report)
+        # item 1 PF, 17 (cold holding) P, 30 and 32 core: 100 - 5 - 2 - 2 = 91, capped at 79 by the evaluation
+        self.assertEqual([v[1] for v in rec['violations']], ['priority_foundation', 'priority', 'core', 'core'])
+        self.assertEqual((rec['risk_score'], rec['results'], rec['inspection_type']),
+                         (79, 'Conditionally Satisfactory', 'Initial Inspection'))
+        self.assertEqual((rec['name'], rec['city'], rec['state'], rec['source_id']),
+                         ('Acme Markets', 'Haddonfield', 'NJ', 'cmnj_459389'))
+        ok = dict(report, evaluation='Satisfactory')
+        self.assertEqual(dp._cam_record(fac, fac['inspections'][0], ok)['risk_score'], 91)
+        closed = dict(report, evaluation='Unsatisfactory')
+        self.assertEqual(dp._cam_record(fac, fac['inspections'][0], closed)['risk_score'], 65)
+        # the visit is dated the day the county lists it, the report's first day may be earlier
+        self.assertEqual(dp._cam_record(fac, ('459389', '2026-11-23', ''), report)['inspection_date'], '2026-11-23')
+        self.assertTrue(dp._cam_same_visit('2026-11-20', '2026-11-23'))
+        self.assertFalse(dp._cam_same_visit('2026-11-20', '2026-11-19'))
+        self.assertFalse(dp._cam_same_visit('2026-10-20', '2026-11-23'))
+
+    def test_item_tiers(self):
+        self.assertEqual(set(dp.CAM_ITEM_FDA), set(range(1, 54)))
+        self.assertEqual(dp._cam_item_tier(17, 'x'), 'priority')              # cold holding
+        self.assertEqual(dp._cam_item_tier(2, 'x'), 'core')                   # certified manager
+        self.assertEqual(dp._cam_item_tier(45, 'x'), 'priority_foundation')   # warewashing, test strips
+        self.assertEqual(dp._cam_item_tier(52, 'x'), 'core')                  # signs
+        self.assertEqual(dp._cam_item_tier(46, 'Leak under the three compartment sink'), 'core')
+        self.assertEqual(dp._cam_item_tier(46, 'No backflow prevention device on the mop sink'), 'priority')
+        self.assertEqual(dp._cam_item_tier(47, 'x'), 'priority')              # sewage
+
+    def test_a_report_that_does_not_add_up_is_unread(self):
+        page = _read('camden_nj', 'report_459389_initial.html')
+        # an item marked out with no remark ships under the form's title
+        i = page.index('8:24-4.1(e)')
+        start, end = page.rfind('<tr>', 0, i), page.index('</tr>', i) + len('</tr>')
+        report, why = dp._cam_report(page[:start] + page[end:])
+        self.assertEqual(why, '')
+        self.assertEqual([(l[0], l[2]) for l in report['lines'] if l[0] == 30],
+                         [(30, 'Wiping cloths properly used & stored')])
+        # the pest item never ships its title ("Presence of insects/rodents minimized ...")
+        i = page.index('8:24-6.2(k)2')
+        start, end = page.rfind('<tr>', 0, i), page.index('</tr>', i) + len('</tr>')
+        report, why = dp._cam_report(page[:start] + page[end:])
+        self.assertEqual([l[2] for l in report['lines'] if l[0] == 32], ['Form item 32 marked out'])
+        # a remark for an item the grid does not mark out: unread
+        bad = page.replace('>\n17<br />', '>\n18<br />', 1)
+        self.assertNotEqual(bad, page)
+        self.assertEqual(dp._cam_report(bad), (None, 'a remark row cites an item the grid does not mark out'))
+        self.assertEqual(dp._cam_report('<html></html>')[0], None)
+
+    def test_fetch_reads_the_search_rows_inspection_too(self):
+        facility = _read('camden_nj', 'facility_1666_last_three.html')
+        report = _read('camden_nj', 'report_459389_initial.html')
+        # the page lists an older visit only; the search row names the newest
+        stale = facility.replace('inspectionID=459389', 'inspectionID=400001').replace('11/20/2026', '11/20/2023')
+
+        def get(url, referer=None):
+            if 'permitID=1666' in url:
+                return stale
+            if 'permitID=9' in url:
+                raise dp.requests.RequestException('HTTP 500')
+            if 'inspectionID=459389' in url:
+                return report
+            raise dp.requests.RequestException('HTTP 404')
+
+        with mock.patch.object(dp, '_lake_get', side_effect=get), mock.patch.object(dp, 'CAM_WORKERS', 1), \
+                mock.patch.object(dp, '_cam_chunk', return_value={
+                    '1666': ('ACME MARKETS', '459389', '2026-11-20'),
+                    '77': ('LITTLE STARS PRESCHOOL', '1', '2026-11-20')}):
+            recs = dp.fetch_camden_nj(since_date='2026-11-01')
+            self.assertEqual([(r['inspection_date'], r['risk_score']) for r in recs], [('2026-11-20', 79)])
+            self.assertNotIn(dp.CAM_SOURCE, dp._FRESHNESS_HOLDS)
+            self.assertNotIn(dp.CAM_GROUP, dp._GROUP_STATUS)
+        with mock.patch.object(dp, '_lake_get', side_effect=get), mock.patch.object(dp, 'CAM_WORKERS', 1), \
+                mock.patch.object(dp, '_cam_chunk', return_value={
+                    '1666': ('ACME MARKETS', '459389', '2026-11-20'), '9': ('TACO PLACE', '5', '2026-11-21')}):
+            recs = dp.fetch_camden_nj(since_date='2026-11-01')
+        self.assertEqual(len(recs), 1)
+        self.assertEqual(dp._GROUP_STATUS[dp.CAM_GROUP][0], 'error')
+        self.assertTrue(any(k.endswith('|facility:9') for k in dp._FRESHNESS_HOLDS[dp.CAM_SOURCE]))
+
+    def test_registered(self):
+        self.assertIn(dp.CAM_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(dp.CAM_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
+                               'refresh-data.yml')) as f:
+            sunday = next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY='))
+        self.assertIn(' camdennj"', sunday)
 
 
 if __name__ == '__main__':

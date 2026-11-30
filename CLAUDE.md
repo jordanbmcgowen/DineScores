@@ -34,7 +34,11 @@ Sandy, West Jordan), Marin County CA (San Rafael, Novato, Mill Valley) and
 eight Michigan counties (Oakland: Troy, Novi, Royal Oak, Pontiac; Wayne
 outside Detroit: Dearborn, Livonia, Canton; Washtenaw: Ann Arbor, Ypsilanti;
 Livingston, Muskegon, Allegan, Grand Traverse and Marquette), Snohomish
-County WA (Everett, Lynnwood, Marysville, Edmonds) and Anchorage AK)
+County WA (Everett, Lynnwood, Marysville, Edmonds), Anchorage AK, Clay
+County MO (Liberty, Gladstone, Excelsior Springs, Kearney, North Kansas
+City), Lake County IL (Waukegan, Gurnee, Highland Park, Libertyville,
+Mundelein, Vernon Hills) and Camden County NJ (Camden, Cherry Hill,
+Pennsauken, Voorhees, Haddonfield))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -446,7 +450,24 @@ in the coverage list above. Still worth building, roughly in order of
 people covered per unit of work:
 
 - Snohomish County WA and Anchorage AK shipped 2026-11-30 (see the
-  EnvisionConnect invariant).
+  EnvisionConnect invariant), as did Lake County IL and Camden County NJ
+  (the Tyler "Digital Health Department" invariant).
+- **More Tyler `healthinspections.us` tenants (found 2026-11-30).** A host
+  that does not exist has no DNS record and a path that does not exist
+  answers 404, so every US county name was tried as `<county>-<st>.` host
+  and as a path. Live and not built: **Sussex County NJ** (`nj.../sussex`,
+  145k people, likely Camden's form), **Kankakee** and **Tazewell** counties
+  IL and **Idaho North Central District** (`il.../kankakee`,
+  `il.../tazewell`, `id.../idaho`: the older search.cfm template, Kankakee
+  with scores), and the publicportals SPA tenants the `_tp_fetch` family
+  could read with a `build` function each: **Champaign IL** (206k),
+  **Madison County IN** (Anderson), **Howard County IN** (Kokomo),
+  **Mendocino County CA**, **Iroquois IL**, **Wabash IN**, and an **Austin
+  TX** tenant (`tx.../austin`; not examined: it may carry the violations
+  the Socrata dataset lacks). Dead or stale: Bucks County PA (nothing after
+  March 2026), Laredo, `salem-nj` (no rows), Buncombe/Johnston/Wake NC
+  (503), `dekalb` (403), Tulsa (covered by Oklahoma's state site),
+  `glendale` (a fire department).
 - Akron/Summit County OH ('scph') and Placer County CA ('pchd') shipped
   2026-11-27 (see the placard invariant), as did Amarillo ('aaphd')
   2026-11-22. The statewide
@@ -1142,8 +1163,9 @@ read yet. The ones worth building next:
   inspections capped at 65) and data.js rebuilt once from `main`'s file
   plus all four record files. Louisiana's history is item titles only (no
   printable notices), scored by the fetcher as usual.
-- **Paragon Inspections Online (Missoula, Gallatin, Flathead MT; Kansas City
-  MO) prints rows that are not findings and a tier that is not a severity.**
+- **Paragon Inspections Online (Missoula, Gallatin, Flathead MT; Kansas City,
+  Platte County and Clay County MO) prints rows that are not findings and a
+  tier that is not a severity.**
   Flathead records its bonus credit for temperature logs as Risk Factor rows
   ("this facility exceeds regulatory requirements"; a third of its
   higher-tier rows): `IO_COMMENDATION_RE` drops them AFTER the report is
@@ -1158,8 +1180,17 @@ read yet. The ones worth building next:
   (`IO_GRADE_RISK_CAP`: B 89, C 79, D and F 69; an unknown letter is an
   unread inspection). The vendor score column the agencies switched off is
   never shipped. A report with fewer rows than its counters is unread
-  (dropped and held), more rows ship. One host for all four databases: one
+  (dropped and held), more rows ship. One host for all six databases: one
   shared throttle, 1 request a second; each window starts 14 days early.
+  Databases live at `<state>/<county><seat>/inspect.nsf`; asking the host for
+  that path over Missouri's and Montana's counties (2026-11-30) found Clay
+  County (`mo/clayliberty`, shipped), Yellowstone County (`mt/
+  yellowstonebillings`, 100-180 inspections a month until September 2026,
+  then none: it moved to the state portal, which already ships Billings) and
+  Lewis and Clark County (`mt/lewisandclarkhelena`, dwindling since August
+  2026); the last two are not read. Never probe the host's Domino system
+  databases (`names.nsf`, `catalog.nsf`, `log.nsf`): only the public
+  `inspect.nsf` pages are ours to read.
 - **Pennsylvania (PDA) is one ASP.NET search page; read it day by day and
   check every count.** `fetch_pennsylvania` posts a one-day search
   (`pafoodsafety.pa.gov`, 15 rows a page, `PA_SEARCH_CAP` 500 a search),
@@ -1323,6 +1354,42 @@ read yet. The ones worth building next:
   starts later than `MS_REREAD_DAYS` (14) ago; a missing listing table or a
   window with under 10 rows a day raises.
 
+- **Lake County IL and Camden County NJ are Tyler "Digital Health
+  Department" sites, each read from its full reports.** Both live on
+  `healthinspections.us` (found 2026-11-30 by asking the vendor's hosts for
+  every county name; see the candidates list for the tenants not built).
+  **Lake County** (`il.healthinspections.us/lake`, `fetch_lake_il`): the
+  only search that answers is by first letter (`LAKE_LETTERS`, no '0', no
+  punctuation) with a date range, which lists the facilities with ANY
+  inspection in the range, 25 a page; then each facility's history page and
+  one report per routine visit. The report states the county's own tier (P /
+  PF / C, ', R' for a repeat) on every cited provision and the inspector's
+  words in a bold underlined span, which is the line that ships (the
+  provision's text names every pest and never ships). Only Routine and
+  Routine/Educational visits ship: a Follow-up or Complaint report that
+  finds its item corrected cites nothing and would read as a clean 100; a
+  facility whose newest entry is 'Closed facility' (out of business) ships
+  nothing. A report is complete when its rows cite exactly the items the
+  grid marks OUT / X and the header's risk factor count is the number of OUT
+  items in 1-29, else unread (dropped, held). Facility pages answer in ~3 s
+  each (the reports in 0.3 s), so a year of history is ~40 minutes at 4
+  workers. **Camden County** (`camden-nj.healthinspections.us/camden`,
+  `fetch_camden_nj`, Philadelphia's site template): the search filters on
+  each facility's LAST inspection (31-day chunks, 10 a page, the pages must
+  add up to "N Facilities matched"); the facility's last-three page often
+  lacks the NEWEST visit, so the search row's own inspection is read too. New
+  Jersey's form F-35 has no tiers and no score: each cited item takes the
+  usual tier of the FDA form item it corresponds to (`CAM_ITEM_FDA`; the
+  plumbing item is core unless the inspector's words name backflow), and the
+  county's Evaluation caps the result (`CAM_RATING_CAPS`: Conditionally
+  Satisfactory 79, Unsatisfactory 65; owner to confirm). Initial Inspections
+  and Re-Inspections both ship, each under its own Evaluation; 'No Posting'
+  visits are skipped. A visit over several days is listed on its last day
+  and its report prints the first (`CAM_DATE_SLACK_DAYS`); the listed day
+  ships. A remark for an item the grid does not mark out makes the report
+  unread; an item marked out with no remark ships under the form's title
+  (never the pest or sewage title). Both are `metro` ''.
+
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
   facility, reads every food permit (`programs`, then `inspections`: a
@@ -1391,7 +1458,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   (score computed from tiers the source states: Boston, Detroit, Louisiana,
   Maricopa, Pima, the four Paragon portals, the ten Colorado portals,
   Oklahoma and Mississippi (form items at their usual tier), the eight
-  Michigan counties) /
+  Michigan counties, Clay County MO, Lake County IL (the county's P / PF /
+  C) and Camden County NJ (form items at their usual tier)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,

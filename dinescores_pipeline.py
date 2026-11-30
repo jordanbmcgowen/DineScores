@@ -18933,6 +18933,19 @@ IO_PORTALS = {
         'grade': False, 'chunk_days': 31, 'history_start': '2015-01-01',
         'city_map': {'Parkvilleq': 'Parkville'},  # one facility's typo (2026-11)
     },
+    # Clay County Public Health Center, MO (Liberty, Gladstone, Kearney,
+    # Excelsior Springs, Smithville, North Kansas City: the Northland east
+    # of Platte County). Found 2026-11-30 by asking the host for
+    # <state>/<county><seat>/inspect.nsf over Missouri's and Montana's
+    # counties; ~190 food inspections a month. Same Critical / Non-critical
+    # tiers as Kansas City and Platte County.
+    'clay': {
+        'group': 'Clay County MO', 'source': 'Clay County Public Health Center', 'prefix': 'clay',
+        'db': 'mo/clayliberty/inspect.nsf', 'state': 'MO', 'default_city': 'Liberty', 'metro': '',
+        'grade': False, 'chunk_days': 15, 'history_start': '2015-01-01',
+        'city_map': {'Nkc': 'North Kansas City', 'N Kansas City': 'North Kansas City',
+                     'N. Kansas City': 'North Kansas City'},
+    },
 }
 _IO_COUNT_RE = re.compile(r'<h4>\s*(\d+)\s+documents?\s+(?:returned;\s*(\d+)\s+)?found\s*</h4>', re.I)
 _IO_ROW_SPLIT = "<DIV class='gt row'>"
@@ -19469,6 +19482,13 @@ def fetch_platte(since_date=None, limit=None):
     Paragon Inspections Online: no official score, risk_score from the
     county's Critical / Non-critical tiers."""
     return _fetch_paragon('platte', since_date, limit)
+
+
+def fetch_clay(since_date=None, limit=None):
+    """Clay County, MO (Liberty, Gladstone, Kearney, Excelsior Springs,
+    Smithville) on Paragon Inspections Online: no official score, risk_score
+    from the county's Critical / Non-critical tiers."""
+    return _fetch_paragon('clay', since_date, limit)
 
 
 def geocode_census_batch(records, benchmark='Public_AR_Current'):
@@ -22313,6 +22333,761 @@ def fetch_michigan(since_date=None, limit=None):
     return results
 
 
+# ─── LAKE COUNTY, IL (Tyler healthinspections.us, letter search + reports) ───
+# The Lake County Health Department (Waukegan, Gurnee, Highland Park,
+# Libertyville, Mundelein, Vernon Hills, Lake Zurich; north of Cook County)
+# publishes on il.healthinspections.us/lake (probed live 2026-11-30):
+#   search.cfm?searchStrLetter=D&first=0&searchStartDate=&searchEndDate=
+#       the facilities under one first letter with ANY inspection in the
+#       range, 25 a page (start=1, 26, ...); the row shows the facility's
+#       LAST inspection, whatever the range. A search without a letter or
+#       with a ZIP and dates answers nothing.
+#   inspections.cfm?permitDetailID=   the facility's whole history: date,
+#       type, report link
+#   ../_templates/132/Food Inspection/_report_full.cfm?inspectionID=
+#       the Illinois form (the FDA 2017 form plus items 57-59): items 1-29
+#       with the compliance mark circled, 30-59 with an X when out, then one
+#       row per cited provision: form item, the county's own tier (P / PF /
+#       C, ', R' for a repeat), the Food Code section, the provision's text
+#       and, in a bold underlined span, the inspector's words.
+# No score is published: 100 - 5P - 2PF - C over the cited provisions, on the
+# county's own tiers. The line that ships is the inspector's words; the
+# provision's text is never shipped (6-501.111 names every pest).
+# Only Routine and Routine/Educational visits ship: a Follow-up or Complaint
+# report that finds its one item corrected cites nothing and would read as a
+# clean 100, an Opening is the pre-opening visit, and 'Closed facility' is
+# the county's note that the place went out of business (a facility whose
+# newest entry is that note ships nothing).
+# A report is complete when the items its rows cite are exactly the items
+# the grid marks OUT / X and the header's risk factor count is the number of
+# OUT items in 1-29; anything else is unread (dropped and held), so a layout
+# change can never read as a clean 100.
+LAKE_BASE = 'https://il.healthinspections.us/lake/'
+LAKE_REPORT_URL = 'https://il.healthinspections.us/_templates/132/Food%20Inspection/_report_full.cfm?inspectionID={}'
+LAKE_GROUP = 'Lake County IL'
+LAKE_SOURCE = 'Lake County IL Health Department'
+LAKE_LETTERS = '123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+LAKE_TEST_LETTERS = 'DK'
+LAKE_PAGE_ROWS = 25
+LAKE_MAX_PAGES = 200                  # 5,000 facilities under one letter: the list changed
+LAKE_WORKERS = int(os.environ.get('LAKE_WORKERS', '3'))
+LAKE_DELAY = float(os.environ.get('LAKE_DELAY', '0.3'))
+LAKE_RETRIES = 4
+LAKE_TIMEOUT = 90
+LAKE_REREAD_DAYS = 14
+LAKE_HISTORY_DAYS = 400
+LAKE_TEST_WINDOW_DAYS = 7
+LAKE_UNREAD_ERROR_MIN = 25
+LAKE_MIN_GRID_MARKS = 20              # circled marks among items 1-29 on a real report
+LAKE_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+LAKE_CLOSED_TYPE_RE = re.compile(r'^\s*closed facility\b', re.I)
+LAKE_TIERS = {'P': 'priority', 'PF': 'priority_foundation', 'C': 'core'}
+LAKE_ROW_RE = re.compile(
+    r'inspections\.cfm\?permitDetailID=(\d+)&search=1"[^>]*>(.*?)</a>\s*</b>\s*<br\s*/?>\s*<i>(.*?)</i>', re.S)
+LAKE_HEADER_RE = re.compile(
+    r'<div class="GEI_Header">\s*(.*?)\s*<div[^>]*>\s*<i>(.*?)</i>', re.S)
+LAKE_HISTORY_RE = re.compile(
+    r'_report_full\.cfm\?inspectionID=(\d+)"[^>]*>\s*(\d{2}/\d{2}/\d{4})\s*</a>\s*</b>\s*</td>\s*'
+    r'<td[^>]*>\s*([^<]*?)\s*</td>', re.S)
+LAKE_CITY_LINE_RE = re.compile(r'^\s*(.*?),\s*IL\s+(\d{5})?')
+LAKE_GRID_ROW_RE = re.compile(r'<tr[^>]*>\s*<td[^>]*>\s*(\d{1,2})\s*</td>(.*?)</tr>', re.S)
+LAKE_CIRCLED_RE = re.compile(r'border:\s*solid 1px[^>]*>\s*(IN|OUT|N/A|N/O)\s*<', re.I)
+LAKE_X_RE = re.compile(r'^\s*<td[^>]*>\s*(X|&nbsp;|)\s*</td>', re.I)
+LAKE_OBS_RE = re.compile(
+    r'<td[^>]*width:40px[^>]*>\s*(\d{1,2})\s*</td>\s*<td[^>]*width:45px[^>]*>\s*([^<]*?)\s*</td>\s*'
+    r'<td[^>]*width:100px[^>]*>\s*([^<]*?)\s*</td>\s*<td[^>]*>(.*?)</td>', re.S)
+LAKE_WORDS_RE = re.compile(r'<span style="font-weight:\s*bold;\s*text-decoration:\s*underline;?">(.*?)</span>', re.S)
+LAKE_RF_COUNT_RE = re.compile(r'No\. of Risk Factor/Intervention Violations\s*(?:<[^>]+>\s*)*(\d+)', re.S)
+LAKE_DATE_RE = re.compile(r'\bDate\s+(\d{2}/\d{2}/\d{4})\s+Time In')
+LAKE_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:mobile|food ?trucks?|push ?carts?|trailers?|concessions?|vending|temporary|commissary|"
+    r"church(?!'?s\b)|parish|methodist|lutheran|presbyterian|baptist|catholic|synagogue|temple|"
+    r"food pantry|soup kitchen|shelter|foundation|"
+    r"kiddie|kinder ?care|montessori|preschool|pre-school|head ?start|nursery|children'?s house|drop-in|"
+    r"champions @|senior living|"
+    r"dollar (?:tree|general)|family dollar|walgreens|cvs|"
+    r"food servic\w*|food svc)\b", re.I)
+_LAKE_LOCAL = threading.local()
+
+
+def _lake_get(url, referer=None):
+    """One GET -> the page text. Raises RequestException after LAKE_RETRIES.
+    (Camden County NJ, on the same vendor's servers, reads through it too.)"""
+    s = getattr(_LAKE_LOCAL, 'session', None)
+    if s is None:
+        s = _LAKE_LOCAL.session = requests.Session()
+        s.headers.update({'User-Agent': CHROME_UA})
+    last = ''
+    for attempt in range(1, LAKE_RETRIES + 1):
+        try:
+            time.sleep(LAKE_DELAY)
+            r = s.get(url, timeout=LAKE_TIMEOUT, headers={'Referer': referer or LAKE_BASE + 'index.cfm'})
+            if r.status_code == 200 and r.text:
+                return r.text
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if attempt == LAKE_RETRIES or _past_deadline():
+            break
+        time.sleep(5 * attempt)
+    raise requests.RequestException(last)
+
+
+def _lake_mdy(iso):
+    return datetime.strptime(iso, '%Y-%m-%d').strftime('%m/%d/%Y')
+
+
+def _lake_iso(mdy):
+    try:
+        return datetime.strptime(mdy, '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _lake_text(fragment):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', fragment or '')).replace('\xa0', ' ').split())
+
+
+def _lake_rows(page):
+    """[(permit id, name)] of one search page, or None when the page is not
+    a result page (no 'Search Results' heading)."""
+    if 'Search Results' not in page:
+        return None
+    return [(m.group(1), _lake_text(m.group(2))) for m in LAKE_ROW_RE.finditer(page)]
+
+
+def _lake_letter(letter, start, end):
+    """Every facility under `letter` with an inspection in start..end (ISO):
+    {permit id: name}."""
+    out = {}
+    for n in range(LAKE_MAX_PAGES):
+        url = (f'{LAKE_BASE}search.cfm?start={1 + n * LAKE_PAGE_ROWS}&searchStrCuisine=&searchStrFacility='
+               f'&searchStrZip=&searchStrLetter={letter}&first=0&searchStrLetter2=&searchStrAddress='
+               f'&searchStrCity=&searchStartDate={_lake_mdy(start)}&searchEndDate={_lake_mdy(end)}')
+        rows = _lake_rows(_lake_get(url))
+        if rows is None:
+            raise requests.RequestException('not a result page')
+        fresh = [r for r in rows if r[0] not in out]
+        if rows and not fresh:
+            raise requests.RequestException(f'page {n + 1} repeats the page before it')
+        out.update(fresh)
+        if len(rows) < LAKE_PAGE_ROWS:
+            return out
+    raise RuntimeError(f'Lake County IL: letter {letter} still lists rows after {LAKE_MAX_PAGES} pages')
+
+
+def _lake_facility(page):
+    """{'name', 'address', 'city', 'zip', 'inspections': [(id, ISO date,
+    type)]} from a facility page, newest first as printed; None when the
+    page has no header or no inspection."""
+    m = LAKE_HEADER_RE.search(page)
+    if not m:
+        return None
+    name = _lake_text(m.group(1))
+    parts = re.split(r'<br\s*/?>', m.group(2))
+    street = _lake_text(parts[0])
+    cm = LAKE_CITY_LINE_RE.match(_lake_text(parts[1]) if len(parts) > 1 else '')
+    hist = [(i, _lake_iso(d), ' '.join(t.split())) for i, d, t in LAKE_HISTORY_RE.findall(page)]
+    hist = [h for h in hist if h[1]]
+    if not name or not street or not cm or not cm.group(1) or not hist:
+        return None
+    return {'name': name, 'address': street, 'city': cm.group(1), 'zip': cm.group(2) or '', 'inspections': hist}
+
+
+def _lake_report(page):
+    """{'date', 'out': set of items the grid marks OUT / X, 'lines': [(item,
+    tier or None, code, words)]} from a report, or (None, why)."""
+    text = _lake_text(re.sub(r'<script.*?</script>|<style.*?</style>', ' ', page, flags=re.S | re.I))
+    dm = LAKE_DATE_RE.search(text)
+    cm = LAKE_RF_COUNT_RE.search(page)
+    if not dm or not cm:
+        return None, 'no date or no risk factor count'
+    cut = page.find('OBSERVATIONS AND CORRECTIVE ACTIONS')
+    if cut < 0:
+        return None, 'no observations section'
+    grid, obs = page[:cut], page[cut:]
+    marks, out = 0, set()
+    for num, rest in LAKE_GRID_ROW_RE.findall(grid):
+        n = int(num)
+        if 1 <= n <= 29:
+            c = LAKE_CIRCLED_RE.search(rest)
+            if c:
+                marks += 1
+                if c.group(1).upper() == 'OUT':
+                    out.add(n)
+        elif 30 <= n <= 59:
+            x = LAKE_X_RE.match(rest)
+            if x and x.group(1).upper() == 'X':
+                out.add(n)
+    if marks < LAKE_MIN_GRID_MARKS:
+        return None, f'{marks} compliance marks in the grid'
+    if int(cm.group(1)) != sum(1 for n in out if n <= 29):
+        return None, 'the risk factor count is not the number of OUT items'
+    lines = []
+    for num, tier, code, cell in LAKE_OBS_RE.findall(obs):
+        words = ' '.join(_lake_text(w) for w in LAKE_WORDS_RE.findall(cell)).strip()
+        lines.append((int(num), LAKE_TIERS.get(tier.split(',')[0].strip().upper()), ' '.join(code.split()), words))
+    if {l[0] for l in lines} != out:
+        return None, 'the cited rows are not the items marked out'
+    return {'date': _lake_iso(dm.group(1)), 'out': out, 'lines': lines}, ''
+
+
+def _lake_ships(name):
+    return not (LAKE_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
+                or DFW_HOLE_NON_RESTAURANT_RE.search(name) or PHL_NON_FOOD_NAME_RE.search(name))
+
+
+def _lake_record(fac, insp, report):
+    """The record for one routine inspection and how many of its lines state
+    no tier."""
+    insp_id, date, itype = insp
+    violations, unknown = [], 0
+    for item, tier, code, words in report['lines']:
+        text = _mi_sentence(words)[:500] if words else (f'Food Code {code}' if code else f'Form item {item}')
+        cat, kw_tier, _ = classify_violation(text)
+        if tier is None:
+            unknown += 1
+            tier = CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item) or kw_tier
+        violations.append([cat, tier, text])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    return {
+        'name': _ok_name(fac['name']),
+        'address': _nc_title(fac['address']),
+        'city': _nc_title(fac['city']),
+        'state': 'IL',
+        'zip': fac['zip'],
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': itype,
+        'results': '',
+        'source': LAKE_SOURCE,
+        'source_url': LAKE_REPORT_URL.format(insp_id),
+        'source_id': f'lkil_{insp_id}',
+        'metro': '',
+    }, unknown
+
+
+def fetch_lake_il(since_date=None, limit=None):
+    """
+    Fetch routine food inspections of Lake County, IL (see the section
+    notes). Window: since_date, never later than LAKE_REREAD_DAYS ago; test
+    mode two letters over LAKE_TEST_WINDOW_DAYS; no since and no limit
+    LAKE_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    today = now.strftime(fmt)
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=LAKE_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=LAKE_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=LAKE_HISTORY_DAYS)).strftime(fmt)
+    letters = LAKE_TEST_LETTERS if (limit and not since_date) else LAKE_LETTERS
+    log.info(f"Fetching Lake County IL data (since={start}, {len(letters)} letters, workers={LAKE_WORKERS}, limit={limit})")
+
+    def list_letter(letter):
+        if _past_deadline():
+            return letter, None, 'deadline'
+        try:
+            return letter, _lake_letter(letter, start, today), ''
+        except requests.RequestException as e:
+            return letter, None, str(e)[:80]
+
+    listed, list_failed = {}, []
+    with ThreadPoolExecutor(max_workers=LAKE_WORKERS) as pool:
+        for letter, rows, why in pool.map(list_letter, letters):
+            if rows is None:
+                list_failed.append((letter, why))
+            else:
+                listed.update(rows)
+    for letter, why in list_failed:
+        _hold_window_start(LAKE_SOURCE, start, counted=(why != 'deadline'), key=f'letter:{letter}')
+    if list_failed:
+        log.warning(f"  Lake County IL: {len(list_failed)} letters not listed, held: {list_failed[:5]}")
+    facilities = sorted((pid, name) for pid, name in listed.items() if _lake_ships(name))
+    log.info(f"  Lake County IL: {len(listed)} facilities inspected since {start}, {len(facilities)} read "
+             f"({len(listed) - len(facilities)} left out by name)")
+    if limit:
+        facilities = facilities[:max(5, min(limit, 40))]
+
+    def read_facility(item):
+        pid, name = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            fac = _lake_facility(_lake_get(f'{LAKE_BASE}inspections.cfm?permitDetailID={pid}'))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        return item, fac, '' if fac else 'no header or no inspection on the facility page'
+
+    todo, fac_failed, types, closed = [], [], collections_Counter(), 0
+    with ThreadPoolExecutor(max_workers=LAKE_WORKERS) as pool:
+        for (pid, name), fac, why in pool.map(read_facility, facilities):
+            if fac is None:
+                fac_failed.append((pid, why))
+                continue
+            if LAKE_CLOSED_TYPE_RE.match(fac['inspections'][0][2]):
+                closed += 1
+                continue
+            for insp in fac['inspections']:
+                if insp[1] < start:
+                    continue
+                types[insp[2]] += 1
+                if LAKE_ROUTINE_RE.match(insp[2]):
+                    todo.append((fac, insp))
+    for pid, why in fac_failed:
+        _hold_window_start(LAKE_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{pid}')
+    if fac_failed:
+        whys = collections_Counter(w for _, w in fac_failed)
+        log.warning(f"  Lake County IL: {len(fac_failed)} facility pages unread, held: {dict(whys.most_common(4))}")
+    todo.sort(key=lambda t: (t[1][1], int(t[1][0])))             # oldest first: a cut drops the newest tail
+    log.info(f"  Lake County IL: {len(todo)} routine inspections to read; types {dict(types.most_common(10))}; "
+             f"{closed} closed facilities left out")
+
+    def read_report(item):
+        fac, insp = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            report, why = _lake_report(_lake_get(LAKE_REPORT_URL.format(insp[0])))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        if report and report['date'] != insp[1]:
+            return item, None, "the report is another day's"
+        return item, report, why
+
+    results, unread, unknown, cited, done = [], [], 0, 0, 0
+    with ThreadPoolExecutor(max_workers=LAKE_WORKERS) as pool:
+        for (fac, insp), report, why in pool.map(read_report, todo):
+            done += 1
+            if done % 1000 == 0:
+                log.info(f"  Lake County IL: {done}/{len(todo)} reports read")
+            if report is None:
+                unread.append((insp[1], insp[0], why))
+                continue
+            rec, unk = _lake_record(fac, insp, report)
+            unknown += unk
+            cited += len(rec['violations'])
+            results.append(rec)
+    for date, iid, why in unread:
+        _hold_freshness(LAKE_SOURCE, date, counted=(why != 'deadline'), key=iid)
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  Lake County IL: {len(unread)} reports unread, held: {dict(whys.most_common(6))}")
+    if unknown:
+        log.warning(f"  Lake County IL: {unknown} of {cited} cited lines state no tier (form item tier)")
+    if cited >= 50 and unknown * 5 > cited:
+        raise RuntimeError(f"Lake County IL: {unknown} of {cited} cited lines state no tier; the report changed")
+    bad = len(list_failed) + len(fac_failed) + len(unread)
+    cut = (sum(1 for _, w in list_failed if w == 'deadline') + sum(1 for _, w in fac_failed if w == 'deadline')
+           + sum(1 for _, _, w in unread if w == 'deadline'))
+    if len(unread) >= LAKE_UNREAD_ERROR_MIN and len(unread) * 2 > len(results) and not cut:
+        raise RuntimeError(f"Lake County IL: {len(unread)} of {len(todo)} reports unread; the report changed")
+    if list_failed or fac_failed or len(unread) * 20 > max(20, len(todo)):
+        _set_group_status(LAKE_GROUP, 'skipped' if cut == bad else 'error',
+                          f"{len(list_failed)} letters not listed, {len(fac_failed)} facilities and "
+                          f"{len(unread)} reports unread")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"Lake County IL: {len(results)} routine inspections (newest {newest or 'none'})")
+    return results
+
+
+# ─── CAMDEN COUNTY, NJ (Tyler healthinspections.us, New Jersey form F-35) ────
+# The Camden County Department of Health and Human Services (Cherry Hill,
+# Camden, Gloucester Township, Voorhees, Pennsauken, Haddonfield; across the
+# river from Philadelphia) publishes on camden-nj.healthinspections.us/camden
+# (probed live 2026-11-30), the same site template as Philadelphia's:
+#   search.cfm?start=&sd=&ed=&dtRng=YES ...   facilities whose LAST
+#       inspection falls in the range, 10 a page, "N Facilities matched"
+#       (not capped: 309 rows paged to the end)
+#   estab.cfm?permitID=&lastThree=YES         three earlier inspections:
+#       date, the county's rating, report link. The NEWEST inspection is
+#       often missing from it (9 of 112 facilities), so the search row's own
+#       inspection is read as well.
+#   ../_templates/144/Food Inspection/_report_full.cfm?inspectionID=
+#       New Jersey's Retail Food Inspection Report (F-35): Activity Type,
+#       Evaluation, items 1-24 (risk factors: IN / OUT / N.O. / N/A boxes)
+#       and 25-53 (good retail practices: an X when out), then one remark
+#       row per cited item: item number, the N.J.A.C. 8:24 section and the
+#       inspector's words.
+# No score is published. Each cited item takes the usual tier of the FDA
+# form item it corresponds to (CAM_ITEM_FDA, as Oklahoma and Mississippi
+# do): 100 - 5P - 2PF - C. The Evaluation is the state's verdict and caps
+# the result: Conditionally Satisfactory (violations that need a
+# reinspection) at 79, Unsatisfactory (the place is closed until it is
+# corrected) at 65. A cap only lowers.
+# A remark row for an item the grid does not mark out makes the report
+# unread (dropped and held); an item marked out with no remark ships under
+# the form's title. A report with no box marked at all and nothing cited is
+# not a scored inspection (a visit note) and is skipped without a hold, as
+# is one whose Evaluation is not one of the three ratings ('No Posting').
+CAM_BASE = 'https://camden-nj.healthinspections.us/camden/'
+CAM_REPORT_URL = ('https://camden-nj.healthinspections.us/_templates/144/Food%20Inspection/'
+                  '_report_full.cfm?domainID=144&inspectionID={}')
+CAM_GROUP = 'Camden County NJ'
+CAM_SOURCE = 'Camden County NJ Department of Health'
+CAM_PAGE_ROWS = 10
+CAM_MAX_PAGES = 300                   # 3,000 facilities in one chunk: the list changed
+CAM_CHUNK_DAYS = 31
+CAM_WORKERS = int(os.environ.get('CAM_WORKERS', '3'))
+CAM_REREAD_DAYS = 14
+CAM_HISTORY_DAYS = 400
+CAM_TEST_WINDOW_DAYS = 7
+CAM_UNREAD_ERROR_MIN = 25
+CAM_MIN_GRID_MARKS = 12               # boxes marked among items 1-24 on a scored report
+CAM_RATING_CAPS = {'satisfactory': None, 'conditionally satisfactory': VERDICT_CONDITIONAL_RISK_CAP,
+                   'unsatisfactory': VERDICT_FAIL_RISK_CAP}
+CAM_SHIP_ACTIVITY_RE = re.compile(r'^\s*(?:initial inspection|re-?inspection|routine)\b', re.I)
+# New Jersey form item -> the FDA 2017 form item it corresponds to (0: none,
+# a core item). The tier is that FDA item's usual tier.
+CAM_ITEM_FDA = {
+    1: 1, 2: 2, 3: 4, 4: 8, 5: 8, 6: 10, 7: 10, 8: 9, 9: 11, 10: 14, 11: 12, 12: 15, 13: 15, 14: 16,
+    15: 18, 16: 30, 17: 22, 18: 20, 19: 20, 20: 19, 21: 21, 22: 24, 23: 29, 24: 26,
+    25: 50, 26: 37, 27: 39, 28: 46, 29: 42, 30: 41, 31: 28, 32: 38, 33: 40, 34: 36, 35: 36, 36: 0,
+    37: 35, 38: 34, 39: 33, 40: 47, 41: 36, 42: 43, 43: 44, 44: 47, 45: 48, 46: 51, 47: 52, 48: 53,
+    49: 55, 50: 56, 51: 54, 52: 0, 53: 0,
+}
+CAM_PLUMBING_ITEM = 46                # "no potential backflow or backsiphonage": judge the inspector's words
+CAM_MATCHED_RE = re.compile(r'(\d+)\s+Facilit(?:y|ies) matched', re.I)
+CAM_NONE_RE = re.compile(r'\b0\s+Facilities matched|No (?:facilities|results|records) (?:were )?(?:found|matched)', re.I)
+CAM_ROW_RE = re.compile(
+    r'<a href="estab\.cfm\?permitID=(\d+)&inspectionID=(\d+)"><b>(.*?)</b></a>\s*'
+    r'<div[^>]*>\s*<b>Permit Type:</b>\s*([^<]*?)\s*</div>[\s\S]{0,700}?'
+    r'Last Inspection Date:\s*<a[^>]*>\s*(\d{2}/\d{2}/\d{4})\s*</a>', re.S)
+CAM_REPEAT_PREFIX_RE = re.compile(r'^\s*R\s*-\s*')
+CAM_DATE_SLACK_DAYS = 7               # a visit over several days: the report prints its first day, the list its last
+CAM_FACILITY_RE = re.compile(
+    r'<b style="font-size:14px;">(.*?)</b>\s*<br\s*/?>\s*<i>\s*(.*?)<br\s*/?>\s*(.*?)\s*<br', re.S)
+CAM_BLOCK_SPLIT = '<div style="border:1px solid #E6E67C;width:95%;margin-bottom:10px;">'
+CAM_BLOCK_RE = re.compile(
+    r'<b>Permit Type:</b>\s*([^<]*?)\s*<br\s*/?>\s*<b>Inspection Rating:</b>\s*([^<]*?)\s*</div>.*?'
+    r'<b>Date:</b>\s*(\d{2}/\d{2}/\d{4}).*?_report_full\.cfm\?domainID=\d+&inspectionID=(\d+)"', re.S)
+CAM_CITY_LINE_RE = re.compile(r'^\s*(.*?),\s*NJ\s*(\d{5})?')
+CAM_ACTIVITY_RE = re.compile(r'Activity Type\s*<br\s*/?>\s*(.*?)\s*(?:&nbsp;)?\s*</td>', re.S)
+CAM_EVALUATION_RE = re.compile(r'Evaluation\s*<br\s*/?>\s*(.*?)\s*(?:&nbsp;)?\s*</td>', re.S)
+CAM_REPORT_DATE_RE = re.compile(r'Date of Inspection\s*<span[^>]*>\s*(\d{2}/\d{2}/\d{4})\s*</span>')
+CAM_GRID_ROW_RE = re.compile(
+    r'<tr>\s*<td class="left right bottom fs_7pt"[^>]*>\s*(\d{1,2})\s*</td>\s*<td[^>]*>(.*?)</td>(.*?)</tr>', re.S)
+CAM_CELL_RE = re.compile(r'<td[^>]*>(.*?)</td>', re.S)
+CAM_REMARK_RE = re.compile(
+    r'<tr>\s*<td class="left right"[^>]*>\s*(\d{1,2})\s*(?:<br\s*/?>)?\s*</td>\s*'
+    r'<td class="right\s*"[^>]*>(.*?)</td>\s*<td class="right\s*"[^>]*>(.*?)</td>\s*</tr>', re.S)
+
+
+def _cam_city(raw):
+    """'GLOUCESTER TWP.' -> 'Gloucester Township', 'BERLIN BORO' -> 'Berlin',
+    'CHERRY HILL' -> 'Cherry Hill'."""
+    s = ' '.join((raw or '').split())
+    m = re.match(r'^(.+?)\s+(?:twp\.?|township)$', s, re.I)
+    if m:
+        return f'{_nc_title(m.group(1))} Township'
+    return _nc_title(re.sub(r'\s+(?:boro\.?|borough|city)$', '', s, flags=re.I))
+
+
+def _cam_search_url(start, end, first):
+    q = urlencode([('start', first), ('1', '1'), ('sd', _lake_mdy(start)), ('ed', _lake_mdy(end)),
+                   ('kw1', ''), ('kw2', ''), ('rel1', 'F.organization_facility'),
+                   ('rel2', 'F.organization_facility'), ('zc', ''), ('dtRng', 'YES'), ('pre', 'similar')])
+    return f'{CAM_BASE}search.cfm?{q}'
+
+
+def _cam_chunk(start, end):
+    """{permit id: (name, newest inspection id, its ISO date)} of the food
+    facilities whose last inspection falls in start..end (ISO). Raises
+    RequestException when the pages do not add up to the count the site
+    states."""
+    out, total, seen = {}, None, 0
+    for n in range(CAM_MAX_PAGES):
+        page = _lake_get(_cam_search_url(start, end, 1 + n * CAM_PAGE_ROWS), referer=CAM_BASE)
+        m = CAM_MATCHED_RE.search(page)
+        if not m:
+            if n == 0 and CAM_NONE_RE.search(page):
+                return {}
+            raise requests.RequestException('no facility count on the page')
+        total = int(m.group(1))
+        rows = CAM_ROW_RE.findall(page)
+        seen += len(rows)
+        for pid, iid, name, ptype, mdy in rows:
+            if ptype.strip().lower() == 'food':
+                out[pid] = (_lake_text(name), iid, _lake_iso(mdy))
+        if not rows or seen >= total:
+            break
+    else:
+        raise RuntimeError(f'Camden County NJ: {start}..{end} still lists rows after {CAM_MAX_PAGES} pages')
+    if seen != total:
+        raise requests.RequestException(f'{seen} rows for {total} facilities matched')
+    return out
+
+
+def _cam_facility(page):
+    """{'name', 'address', 'city', 'zip', 'inspections': [(id, ISO date,
+    rating)]} from a facility's last-three page; None when unreadable."""
+    m = CAM_FACILITY_RE.search(page)
+    if not m:
+        return None
+    name, street = _lake_text(m.group(1)), _lake_text(m.group(2))
+    cm = CAM_CITY_LINE_RE.match(_lake_text(m.group(3)))
+    hist = []
+    for block in page.split(CAM_BLOCK_SPLIT)[1:]:
+        b = CAM_BLOCK_RE.search(block)
+        if not b:
+            return None
+        if b.group(1).strip().lower() != 'food':
+            continue
+        hist.append((b.group(4), _lake_iso(b.group(3)), ' '.join(b.group(2).split())))
+    if not name or not street or not cm or not cm.group(1) or not hist or not all(h[1] for h in hist):
+        return None
+    return {'name': name, 'address': street, 'city': cm.group(1), 'zip': cm.group(2) or '', 'inspections': hist}
+
+
+def _cam_report(page):
+    """({'date', 'activity', 'evaluation', 'marks', 'out': set, 'lines':
+    [(item, code, words)]}, '') from a report, or (None, why)."""
+    dm = CAM_REPORT_DATE_RE.search(page)
+    am, em = CAM_ACTIVITY_RE.search(page), CAM_EVALUATION_RE.search(page)
+    if not dm or not am or not em:
+        return None, 'no date, activity type or evaluation'
+    cut = page.find('REMARKS')
+    if cut < 0:
+        return None, 'no remarks section'
+    marks, out = 0, {}
+    for num, title, rest in CAM_GRID_ROW_RE.findall(page[:cut]):
+        n = int(num)
+        cells = CAM_CELL_RE.findall(rest)
+        if 1 <= n <= 24 and len(cells) >= 4:
+            is_out = '<strong>' in cells[1]
+            if is_out or any('box_checked' in c for c in (cells[0], cells[2], cells[3])):
+                marks += 1
+            if is_out:
+                out[n] = _lake_text(title)
+        elif 25 <= n <= 53 and cells and '<strong>' in cells[0]:
+            out[n] = _lake_text(title)
+    lines = []
+    for num, code, words in CAM_REMARK_RE.findall(page[cut:]):
+        if int(num) <= 53:
+            lines.append((int(num), _lake_text(code), _lake_text(words)))
+    cited = {l[0] for l in lines}
+    if cited - set(out):
+        return None, 'a remark row cites an item the grid does not mark out'
+    # an item marked out with no remark written (1 report in 70) is cited all
+    # the same: it ships under the form's own title, never a pest or sewage one
+    for n in sorted(set(out) - cited):
+        title = out[n]
+        if not title or _mi_title_names_pest(title) or has_active_pest_or_sewage(title):
+            title = f'Form item {n} marked out'
+        lines.append((n, '', title))
+    lines.sort(key=lambda l: l[0])
+    return {'date': _lake_iso(dm.group(1)), 'activity': _lake_text(am.group(1)),
+            'evaluation': _lake_text(em.group(1)), 'marks': marks, 'out': set(out),
+            'lines': lines}, ''
+
+
+def _cam_item_tier(item, words):
+    fda = CAM_ITEM_FDA.get(item, 0)
+    if item == CAM_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(words or ''):
+        return 'core'
+    return CO_ITEM_TIERS.get(fda) or FDA_FORM_EXTRA_TIERS.get(fda) or 'core'
+
+
+def _cam_same_visit(report_date, listed_date):
+    """True when the report's first day is the listed day or at most
+    CAM_DATE_SLACK_DAYS before it."""
+    try:
+        gap = (datetime.strptime(listed_date, '%Y-%m-%d') - datetime.strptime(report_date, '%Y-%m-%d')).days
+    except ValueError:
+        return False
+    return 0 <= gap <= CAM_DATE_SLACK_DAYS
+
+
+def _cam_record(fac, insp, report):
+    """The record for one inspection, dated the day the county lists it."""
+    insp_id, listed_date = insp[0], insp[1]
+    violations = []
+    for item, code, words in report['lines']:
+        words = CAM_REPEAT_PREFIX_RE.sub('', words)
+        text = _mi_sentence(words)[:500] if words else (f'N.J.A.C. {code}' if code else f'Form item {item}')
+        cat, _kw, _ = classify_violation(text)
+        violations.append([cat, _cam_item_tier(item, words), text])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    score = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    cap = CAM_RATING_CAPS[report['evaluation'].lower()]
+    return {
+        'name': _ok_name(fac['name']),
+        'address': _nc_title(fac['address']),
+        'city': _cam_city(fac['city']),
+        'state': 'NJ',
+        'zip': fac['zip'],
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': listed_date,
+        'original_score': None,
+        'risk_score': score if cap is None else min(score, cap),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': report['activity'],
+        'results': report['evaluation'],
+        'source': CAM_SOURCE,
+        'source_url': CAM_REPORT_URL.format(insp_id),
+        'source_id': f'cmnj_{insp_id}',
+        'metro': '',
+    }
+
+
+def fetch_camden_nj(since_date=None, limit=None):
+    """
+    Fetch food inspections of Camden County, NJ (see the section notes).
+    Window: since_date, never later than CAM_REREAD_DAYS ago; test mode
+    CAM_TEST_WINDOW_DAYS; no since and no limit CAM_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=CAM_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=CAM_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=CAM_HISTORY_DAYS)).strftime(fmt)
+    chunks, d = [], datetime.strptime(start, fmt)
+    while d <= now:
+        e = min(d + timedelta(days=CAM_CHUNK_DAYS - 1), now)
+        chunks.append((d.strftime(fmt), e.strftime(fmt)))
+        d = e + timedelta(days=1)
+    log.info(f"Fetching Camden County NJ data (since={start}, {len(chunks)} chunks, workers={CAM_WORKERS}, limit={limit})")
+
+    def list_chunk(chunk):
+        if _past_deadline():
+            return chunk, None, 'deadline'
+        try:
+            return chunk, _cam_chunk(*chunk), ''
+        except requests.RequestException as e:
+            try:                                  # a facility inspected mid-read moves between pages
+                return chunk, _cam_chunk(*chunk), ''
+            except requests.RequestException:
+                return chunk, None, str(e)[:80]
+
+    listed, list_failed = {}, []
+    with ThreadPoolExecutor(max_workers=CAM_WORKERS) as pool:
+        for chunk, rows, why in pool.map(list_chunk, chunks):
+            if rows is None:
+                list_failed.append((chunk[0], why))
+            else:
+                listed.update(rows)
+    for day, why in list_failed:
+        _hold_window_start(CAM_SOURCE, start, counted=(why != 'deadline'), key=f'list:{day}')
+    if list_failed:
+        log.warning(f"  Camden County NJ: {len(list_failed)} chunks not listed, held: {list_failed[:5]}")
+    facilities = sorted((pid, row) for pid, row in listed.items() if _lake_ships(row[0]))
+    log.info(f"  Camden County NJ: {len(listed)} food facilities last inspected since {start}, {len(facilities)} read "
+             f"({len(listed) - len(facilities)} left out by name)")
+    if limit:
+        facilities = facilities[:max(5, min(limit, 40))]
+
+    def read_facility(item):
+        pid, _row = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            fac = _cam_facility(_lake_get(f'{CAM_BASE}estab.cfm?permitID={pid}&lastThree=YES', referer=CAM_BASE))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        return item, fac, '' if fac else 'unreadable facility page'
+
+    todo, fac_failed = [], []
+    with ThreadPoolExecutor(max_workers=CAM_WORKERS) as pool:
+        for (pid, (_name, row_id, row_date)), fac, why in pool.map(read_facility, facilities):
+            if fac is None:
+                fac_failed.append((pid, why))
+                continue
+            inspections = list(fac['inspections'])
+            if row_date and row_id not in {i[0] for i in inspections}:
+                inspections.append((row_id, row_date, ''))       # the newest visit, not on the page yet
+            todo.extend((fac, insp) for insp in inspections if insp[1] >= start)
+    for pid, why in fac_failed:
+        _hold_window_start(CAM_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{pid}')
+    if fac_failed:
+        whys = collections_Counter(w for _, w in fac_failed)
+        log.warning(f"  Camden County NJ: {len(fac_failed)} facility pages unread, held: {dict(whys.most_common(4))}")
+    todo.sort(key=lambda t: (t[1][1], int(t[1][0])))             # oldest first: a cut drops the newest tail
+    log.info(f"  Camden County NJ: {len(todo)} inspections to read")
+
+    def read_report(item):
+        fac, insp = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            report, why = _cam_report(_lake_get(CAM_REPORT_URL.format(insp[0]), referer=CAM_BASE))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        if report and not _cam_same_visit(report['date'], insp[1]):
+            return item, None, "the report is another day's"
+        return item, report, why
+
+    results, unread, skipped, done = [], [], collections_Counter(), 0
+    with ThreadPoolExecutor(max_workers=CAM_WORKERS) as pool:
+        for (fac, insp), report, why in pool.map(read_report, todo):
+            done += 1
+            if done % 1000 == 0:
+                log.info(f"  Camden County NJ: {done}/{len(todo)} reports read")
+            if report is None:
+                unread.append((insp[1], insp[0], why))
+                continue
+            if not CAM_SHIP_ACTIVITY_RE.match(report['activity']):
+                skipped[f"activity {report['activity'] or 'blank'}"] += 1
+                continue
+            if report['evaluation'].lower() not in CAM_RATING_CAPS:
+                skipped[f"evaluation {report['evaluation'] or 'blank'}"] += 1
+                continue
+            if report['marks'] < CAM_MIN_GRID_MARKS:
+                if not report['lines'] and not report['marks']:
+                    skipped['no box marked, nothing cited'] += 1
+                    continue
+                if not report['lines']:
+                    unread.append((insp[1], insp[0], f"{report['marks']} boxes marked and nothing cited"))
+                    continue
+            results.append(_cam_record(fac, insp, report))
+    for date, iid, why in unread:
+        _hold_freshness(CAM_SOURCE, date, counted=(why != 'deadline'), key=iid)
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  Camden County NJ: {len(unread)} reports unread, held: {dict(whys.most_common(6))}")
+    if skipped:
+        log.info(f"  Camden County NJ: skipped {dict(skipped.most_common(12))}")
+    bad = len(list_failed) + len(fac_failed) + len(unread)
+    cut = (sum(1 for _, w in list_failed if w == 'deadline') + sum(1 for _, w in fac_failed if w == 'deadline')
+           + sum(1 for _, _, w in unread if w == 'deadline'))
+    if len(unread) >= CAM_UNREAD_ERROR_MIN and len(unread) * 2 > len(results) and not cut:
+        raise RuntimeError(f"Camden County NJ: {len(unread)} of {len(todo)} reports unread; the report changed")
+    if list_failed or fac_failed or len(unread) * 20 > max(20, len(todo)):
+        _set_group_status(CAM_GROUP, 'skipped' if cut == bad else 'error',
+                          f"{len(list_failed)} chunks not listed, {len(fac_failed)} facilities and "
+                          f"{len(unread)} reports unread")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"Camden County NJ: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── ACCELA ENVISIONCONNECT "PRESSAGENT" (Snohomish County WA, Anchorage AK) ──
 # Both health departments publish on the same vendor portal
 # (<agency>online.envisionconnect.com, probed live 2026-11-02 and
@@ -24267,7 +25042,9 @@ def main():
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),
             (('snohomish', 'everett'), EC_SITES['snohomish']['group'], fetch_snohomish),
-            (('anchorage',), EC_SITES['anchorage']['group'], fetch_anchorage)):
+            (('anchorage',), EC_SITES['anchorage']['group'], fetch_anchorage),
+            (('lakeil', 'waukegan'), LAKE_GROUP, fetch_lake_il),
+            (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 
@@ -24288,13 +25065,14 @@ def main():
         return run
     for slugs, slug in ((('missoula',), 'missoula'), (('bozeman', 'gallatin'), 'gallatin'),
                         (('kalispell', 'flathead'), 'flathead'), (('kansascity',), 'kansascity'),
-                        (('platte',), 'platte')):
+                        (('platte',), 'platte'), (('clay', 'liberty'), 'clay')):
         if any(s in args.cities for s in slugs):
             group = IO_PORTALS[slug]['group']
             socrata_jobs[group] = _paragon_job(group, {'missoula': fetch_missoula, 'gallatin': fetch_gallatin,
                                                        'flathead': fetch_flathead,
                                                        'kansascity': fetch_kansas_city,
-                                                       'platte': fetch_platte}[slug])
+                                                       'platte': fetch_platte,
+                                                       'clay': fetch_clay}[slug])
 
     # The API-class groups run in a pool WHILE the scraped portals (Tyler,
     # Richardson, Arlington, Orange County, the MHD groups) run on this

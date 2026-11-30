@@ -272,6 +272,9 @@ python dinescores_pipeline.py --mode test
 | Wichita Falls, TX | A fourth Hedgerow portal (`wfeh-portal.hedgerowsoftware.com`); the tier is read from each item's category suffix. |
 | Missoula, Gallatin (Bozeman) and Flathead (Kalispell) counties, MT | Paragon Inspections Online (`inspectionsonline.us`), one database per county: observations under the state form's two sections, no score. Flathead's published letter grade caps the computed score. |
 | Kansas City, MO | Paragon Inspections Online: the city's Critical / Non-critical findings with observation text, no score. |
+| Platte County and Clay County, MO (Parkville, Platte City; Liberty, Gladstone, North Kansas City) | Paragon Inspections Online, the same Critical / Non-critical findings as Kansas City, no score. |
+| Lake County, IL (Waukegan, Gurnee, Highland Park, Libertyville) | The county's Tyler site (`il.healthinspections.us/lake`): routine inspection reports on the Illinois form, each cited provision with the county's own Priority / Priority Foundation / Core tier and the inspector's words; no score. |
+| Camden County, NJ (Camden, Cherry Hill, Pennsauken, Voorhees) | The county's Tyler site (`camden-nj.healthinspections.us`): New Jersey's inspection report, the inspector's remark per cited item and the county's Satisfactory / Conditionally Satisfactory / Unsatisfactory evaluation; no score. |
 | Geocoding | Census Bureau batch geocoder (thousands of addresses per request), Nominatim fallback for stragglers. |
 
 ### Emerald Coast backfill
