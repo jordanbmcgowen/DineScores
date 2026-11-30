@@ -1291,11 +1291,39 @@ class BoulderCountyTest(unittest.TestCase):
         self.assertIn(' boulder ', _workflow_sunday())
 
 
-class AlamedaCountyTest(unittest.TestCase):
+def _ala_fac(fid, name, address, ftype='Restaurant', score=91, rating='Pass/Green',
+             last='2026-11-20T10:00:00-08:00'):
+    return {'id': fid, 'facilityName': name, 'siteAddress': address, 'facilityType': ftype,
+            'hazardScore': score, 'hazardRating': rating, 'lastInspectionDate': last,
+            'latitude': 37.68, 'longitude': -121.76}
+
+
+def _ala_insp(iid, when, itype='Routine Inspection', flag=True):
+    return {'id': iid, 'inspectionDate': when, 'inspectionType': itype,
+            'inspectionReason': ' 111-Routine Inspection', 'hasInfractions': flag,
+            'hazardScore': None, 'hazardRating': 'INFO_REDACTED'}
+
+
+def _ala_cited(title, severity=None, critical=False):
+    return {'description': title, 'result': 'Out of Compliance', 'isCritical': critical,
+            'cannedComments': [{'description': 'All food contact surfaces of utensils and equipment shall be '
+                                               'clean and sanitized. (113984(e), 114097, 114099.1)',
+                                'severity': severity, 'observationComment': None, 'locationComment': None}]}
+
+
+class AlamedaCountyTest(th._Base):
+    """The county's own Hedgerow portal: the facility row's score and placard,
+    the last-inspection day's visit only."""
+
     def setUp(self):
-        self.by = {}
-        for r in json.loads(_read('alameda', 'rows_sample.json')):
-            self.by.setdefault(r['Facility_ID'], []).append(r)
+        super().setUp()
+        p = mock.patch.dict(dp.HH_PORTALS['alameda'], {'list_min_rows': 1, 'lag_margin_days': 0})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _run(self, facilities, inspections, checklists, since='2026-11-01'):
+        portal = th.Portal(dp.HH_PORTALS['alameda'], {'result': facilities}, inspections, checklists)
+        return portal, th._run(portal, dp.fetch_alameda, since=since)
 
     def test_items(self):
         item = dp._ala_item
@@ -1315,113 +1343,109 @@ class AlamedaCountyTest(unittest.TestCase):
         for _, _, title in dp.ALA_ITEMS:
             self.assertFalse(dp.has_active_pest_or_sewage(title), title)
 
-    def test_green(self):
-        rec, why = dp._ala_build(self.by['FA0000008'])
-        self.assertIsNone(why)
-        self.assertEqual((rec['name'], rec['city'], rec['state'], rec['zip']),
-                         ("Landmark's Piedmont Theatre", 'Oakland', 'CA', '94618'))
-        self.assertEqual(rec['inspection_date'], '2025-07-25')
-        self.assertEqual(rec['results'], 'Green placard')
-        self.assertEqual((rec['priority_violations'], rec['priority_foundation_violations'], rec['core_violations']),
-                         (0, 2, 3))
-        self.assertEqual(rec['risk_score'], 100 - 2 * 2 - 3)
-        self.assertIsNone(rec['original_score'])
-        self.assertEqual(rec['source_id'], 'alameda_FA0000008_2025-07-25_111')
-        self.assertTrue(rec['latitude'] and rec['longitude'] < 0)
-        self.assertNotIn('_ala_unknown', [v[2] for v in rec['violations']])
+        # the portal's fuller wording of the same items
+        self.assertEqual(item('Approved & adequate ventilation and lighting')[0], 38)
+        self.assertEqual(item('Signs and permits posted; last inspection reports and food safety '
+                              'certificates available')[0], 47)
+        self.assertEqual(item('Facility operating with valid permit')[0], 49)
+        self.assertEqual(item('Food/Equipment Impounded or VCD (1)')[0], 50)
+        self.assertIsNone(dp._ala_portal_title('Note your observations for out of compliance'))
+        self.assertEqual(dp._ala_portal_title('A new item of the form'), 'A new item of the form')
+        self.assertEqual(dp._ala_portal_title('Evidence of rodent droppings observed'), 'Inspection form item')
 
-    def test_placards_cap_and_items_count_once(self):
-        yellow, _ = dp._ala_build(self.by['FA0000005'])
-        self.assertEqual(yellow['total_violations'], 5)           # the floors item is listed twice
-        self.assertEqual(yellow['risk_score'], dp.ALA_YELLOW_CAP)
-        red, _ = dp._ala_build(self.by['FA0000417'])
-        self.assertEqual(red['risk_score'], dp.ALA_RED_CAP)
-        self.assertEqual(red['results'], 'Red placard (closed)')
-        self.assertIn('No rodents, insects, birds or animals', [v[2] for v in red['violations']])
-        # the worst letter on an inspection's rows is its placard
-        mixed = [dict(r) for r in self.by['FA0000008']]
-        mixed[1]['Grade'] = 'y'
-        self.assertEqual(dp._ala_build(mixed)[0]['risk_score'], dp.ALA_YELLOW_CAP)
-        # a cap only lowers
-        many = [dict(self.by['FA0000417'][0], Grade='Y', Violation_Description=t) for t in (
-            'Proper hot and cold holding temperatures', 'Proper cooling methods', 'Hot and cold water available',
-            'Food contact surfaces: clean and sanitized', 'Hands clean and properly washed gloves used prope',
-            'Adequate handwashing facilities supplied & accessi', 'No rodents, insects, birds, or animals',
-            'Food in good condition, safe and unadulterated', 'Proper eating, tasting, drinking or tobacco use',
-            'Demonstration of knowledge food manager certifica', 'Food obtained from approved source',
-            'Consumer advisory provided for raw or undercooked')]
-        self.assertEqual(dp._ala_build(many)[0]['risk_score'], 100 - 2 * 12)
+    def test_names(self):
+        name = dp._ala_portal_name
+        self.assertEqual(name('ROBEKS JUICE - Restaurant', 'Restaurant'), 'ROBEKS JUICE')
+        self.assertEqual(name('SAFEWAY #2708 - SAFEWAY #2708 - DELI - Restaurant', 'Restaurant'), 'SAFEWAY #2708')
+        self.assertEqual(name('PORT OF PERI PERI - LOS CABOS - Restaurant', 'Restaurant'), 'PORT OF PERI PERI')
+        self.assertEqual(name('LA QUINTA - HIGHGATE - LA QUINTA - HIGHGATE - Coffee House', 'Coffee House'),
+                         'LA QUINTA - HIGHGATE')
+        self.assertEqual(name('NEPTUNE CHICKEN', 'Restaurant'), 'NEPTUNE CHICKEN')
+        self.assertEqual(name('Restaurant - Restaurant', 'Restaurant'), 'Restaurant')
+        self.assertFalse(dp._ala_name_ships("Eddie's Drive In Liquors"))
+        self.assertFalse(dp._ala_name_ships('Cvs/Pharmacy #9876'))
+        self.assertTrue(dp._ala_name_ships('Robeks Juice'))
 
-    def test_blank_placard_ships_on_its_lines(self):
-        rows = [dict(r, Facility_Name='TAQUERIA EL SOL') for r in self.by['FA0001126']]
-        rec, _ = dp._ala_build(rows)
-        self.assertEqual(rec['results'], 'No placard recorded')
-        self.assertEqual(rec['risk_score'], 97)
+    def test_the_facility_rows_score_ships_with_the_last_days_visit(self):
+        facs = [_ala_fac('f1', 'ROBEKS JUICE - Restaurant', '2300 FIRST ST #116, LIVERMORE CA 94550', score=88),
+                _ala_fac('f2', 'CLEAN PLATE - CLEAN PLATE CAFE - Coffee House', '1 MAIN ST, PLEASANTON CA 94566',
+                         ftype='Coffee House', score=100, last='2026-11-18T09:00:00-08:00'),
+                _ala_fac('f3', 'AZIZ MARKET - Market', '2 OAK ST, OAKLAND CA 94607', ftype='Market'),
+                _ala_fac('f4', 'TACO TRUCK - Vehicle', '3 OAK ST, OAKLAND CA 94607', ftype='Vehicle'),
+                _ala_fac('f5', 'AM LIQUORS - Restaurant', '4 OAK ST, OAKLAND CA 94607'),
+                _ala_fac('f6', 'NEVER SEEN - Restaurant', '5 OAK ST, OAKLAND CA 94607', score=None, rating=None,
+                         last=None),
+                _ala_fac('f7', 'NEW KIND - Ghost Kitchen', '6 OAK ST, OAKLAND CA 94607', ftype='Ghost Kitchen')]
+        insps = {'f1': [_ala_insp('a2', '2026-11-20T15:10:38-08:00'),
+                        _ala_insp('a1', '2026-03-02T11:00:00-08:00'),          # an earlier visit: no score to ship
+                        _ala_insp('a0', '2025-04-01T11:00:00-07:00')],
+                 'f2': [_ala_insp('b1', '2026-11-18T09:30:00-08:00', itype='Rescore Inspection', flag=False)]}
+        checks = {'a2': [_ala_cited('Food contact surfaces: clean and sanitized', 'Minor - 2 ', critical=True),
+                         _ala_cited('Food contact surfaces: clean and sanitized', 'Major - 4', critical=True),
+                         _ala_cited('Demonstration of food safety knowledge', None, critical=True),
+                         _ala_cited('Nonfood contact surfaces clean'),
+                         _ala_cited('No rodents, insects, birds, or animals', 'Major - 4', critical=True),
+                         _ala_cited('Sewage and wastewater properly disposed', 'Minor - 2', critical=True),
+                         _ala_cited('Note your observations for out of compliance')],
+                  'b1': []}
+        portal, recs = self._run(facs, insps, checks)
+        self.assertEqual(sorted(portal.lists_requested()), ['f1', 'f2'])   # market, truck, liquor store, new type: never read
+        self.assertEqual(sorted(portal.checklists_requested()), ['a2', 'b1'])
+        by = {r['source_id']: r for r in recs}
+        self.assertEqual(sorted(by), ['alameda_a2', 'alameda_b1'])
+        r = by['alameda_a2']
+        self.assertEqual((r['name'], r['address'], r['city'], r['state'], r['zip']),
+                         ('Robeks Juice', '2300 First St #116', 'Livermore', 'CA', '94550'))
+        self.assertEqual((r['original_score'], r['risk_score'], r['results'], r['inspection_date']),
+                         (88, 88, 'Green placard', '2026-11-20'))             # the county's score, never recomputed
+        self.assertEqual([(v[1], v[2]) for v in r['violations']],
+                         [('priority', 'Food contact surfaces: clean and sanitized'),      # cited twice: one line, the major
+                          ('priority_foundation', 'Demonstration of food safety knowledge'),   # unmarked, critical on the form
+                          ('core', 'Nonfood contact surfaces clean'),
+                          ('priority', 'No rodents, insects, birds or animals'),
+                          ('priority_foundation', 'Wastewater properly disposed')])
+        self.assertFalse(any(dp.has_active_pest_or_sewage(v[2]) for v in r['violations']))
+        self.assertEqual((r['source'], r['metro']), ('Alameda County Environmental Health', ''))
+        self.assertIn('/disclosure/facility/f1/inspection/a2', r['source_url'])
+        clean = by['alameda_b1']
+        self.assertEqual((clean['name'], clean['risk_score'], clean['violations'], clean['inspection_type']),
+                         ('Clean Plate', 100, [], 'Rescore Inspection'))
 
-    def test_sewage_title_is_reworded(self):
-        rec, _ = dp._ala_build(self.by['FA0002695'])
-        lines = [v[2] for v in rec['violations']]
-        self.assertIn('Wastewater properly disposed', lines)
-        self.assertFalse(any('ewage' in line for line in lines))
-        self.assertFalse(dp.has_active_pest_or_sewage(' ||| '.join(lines)))
-
-    def test_left_out(self):
-        self.assertEqual(dp._ala_build(self.by['FA0000150']), (None, 'not a restaurant by name'))     # a school
-        self.assertEqual(dp._ala_build(self.by['FA0000002']), (None, 'not a restaurant by name'))     # a liquor store
-        self.assertEqual(dp._ala_build(self.by['FA0001126']), (None, 'not a restaurant by name'))     # child care
-        self.assertEqual(dp._ala_build(self.by['FA0319035']), (None, 'not a restaurant by name'))     # cottage food
-        cottage = [dict(r, Facility_Name='HONEY HOUSE') for r in self.by['FA0319035']]
-        self.assertEqual(dp._ala_build(cottage), (None, 'cottage food operation'))
-        self.assertEqual(dp._ala_build(self.by['FA0330423']),
-                         (None, 'a placard letter the fetcher does not know'))
-        self.assertEqual(dp._ala_build([dict(self.by['FA0000008'][0], Activity_Date=None)]), (None, 'no date'))
-        self.assertEqual(dp._ala_build([dict(self.by['FA0000008'][0], City='')]), (None, 'no name or address'))
-
-    def test_unknown_title_is_core_and_never_a_finding(self):
-        rows = [dict(self.by['FA0000008'][0], Violation_Description='Sewage backing up everywhere')]
-        rec, _ = dp._ala_build(rows)
-        self.assertEqual(rec['violations'], [[rec['violations'][0][0], 'core', 'Inspection form item']])
-        self.assertEqual(rec['_ala_unknown'], 1)
-
-    def _features(self, rows):
-        return [{'attributes': r} for r in rows]
-
-    def test_fetch_reads_the_whole_layer_and_never_holds(self):
-        rows = [r for v in self.by.values() for r in v]
-        with mock.patch.object(dp, 'ALA_MIN_ROWS', 10), mock.patch.object(dp, 'ALA_REREAD_DAYS', 100000), \
-                mock.patch.object(dp, '_arcgis_query_all', return_value=self._features(rows)) as fetch, \
-                mock.patch.object(dp, '_hold_freshness') as hold:
-            out = dp.fetch_alameda(since_date='2026-11-20')
-        self.assertEqual(fetch.call_args[0], (dp.ALA_LAYER,))
-        # the county posts months late: a window that starts last week still re-reads the batches before it
-        self.assertEqual(len(out), 4)
-        hold.assert_not_called()
-        self.assertGreaterEqual(dp.ALA_REREAD_DAYS, 240)
-        with mock.patch.object(dp, 'ALA_MIN_ROWS', 10), mock.patch.object(dp, 'ALA_REREAD_DAYS', 0), \
-                mock.patch.object(dp, '_arcgis_query_all', return_value=self._features(rows)):
-            self.assertEqual(dp.fetch_alameda(since_date='2026-01-01')[0]['inspection_date'], '2026-01-05')
-        with mock.patch.object(dp, 'ALA_MIN_ROWS', 10), \
-                mock.patch.object(dp, '_arcgis_query_all', return_value=self._features(rows)):
-            out = dp.fetch_alameda(since_date='2024-11-01')
-        self.assertEqual(len(out), 4)
-        self.assertFalse(any('_ala_unknown' in r for r in out))
-        with mock.patch.object(dp, '_arcgis_query_all', return_value=self._features(rows)):
-            with self.assertRaises(RuntimeError):                  # a layer this small has changed
-                dp.fetch_alameda()
-
-    def test_fetch_raises_when_the_form_changes(self):
-        rows = [dict(r, Violation_Description='Item ' + str(i)) for i, r in
-                enumerate(r for v in self.by.values() for r in v)]
-        with mock.patch.object(dp, 'ALA_MIN_ROWS', 10), \
-                mock.patch.object(dp, '_arcgis_query_all', return_value=self._features(rows)):
-            with self.assertRaises(RuntimeError):
-                dp.fetch_alameda(since_date='2024-11-01')
+    def test_the_placard_caps_and_an_unreadable_checklist_never_ships(self):
+        facs = [_ala_fac('y1', 'YELLOW HOUSE - Restaurant', '1 A ST, HAYWARD CA 94541', score=84,
+                         rating='Conditional Pass/Yellow'),
+                _ala_fac('r1', 'RED HOUSE - Restaurant', '2 A ST, HAYWARD CA 94541', score=72, rating='Closure/Red'),
+                _ala_fac('r2', 'LOW RED - Restaurant', '3 A ST, HAYWARD CA 94541', score=58, rating='Closure/Red'),
+                _ala_fac('u1', 'UNPUBLISHED - Restaurant', '4 A ST, HAYWARD CA 94541', score=90),
+                _ala_fac('u2', 'NEW WORD - Restaurant', '5 A ST, HAYWARD CA 94541', score=90),
+                _ala_fac('u3', 'NO SCORE - Restaurant', '6 A ST, HAYWARD CA 94541', score=None),
+                _ala_fac('u4', 'LATER VISIT - Restaurant', '7 A ST, HAYWARD CA 94541', score=95)]
+        when = '2026-11-20T10:30:00-08:00'
+        insps = {f: [_ala_insp(f + 'i', when)] for f in ('y1', 'r1', 'r2', 'u1', 'u2', 'u3')}
+        insps['u4'] = [_ala_insp('u4new', '2026-11-27T10:00:00-08:00'),       # posted after the list was read
+                       _ala_insp('u4i', when)]
+        cited = [_ala_cited('Proper hot and cold holding temperatures', 'Major - 4', critical=True)]
+        checks = {'y1i': cited, 'r1i': [_ala_cited('No rodents, insects, birds, or animals', 'Closure - 26', True)],
+                  'r2i': cited, 'u1i': [], 'u2i': [_ala_cited('Wiping cloths: properly used and stored', 'Moderate - 3')],
+                  'u3i': cited, 'u4i': cited, 'u4new': []}
+        portal, recs = self._run(facs, insps, checks)
+        by = {r['name']: r for r in recs}
+        self.assertEqual(sorted(by), ['Later Visit', 'Low Red', 'Red House', 'Yellow House'])
+        self.assertEqual((by['Yellow House']['original_score'], by['Yellow House']['risk_score'],
+                          by['Yellow House']['results']), (84, 79, 'Yellow placard (conditional pass)'))
+        self.assertEqual((by['Red House']['risk_score'], by['Red House']['results']), (65, 'Red placard (closed)'))
+        self.assertEqual(by['Red House']['violations'][0][1], 'priority')
+        self.assertEqual(by['Low Red']['risk_score'], 58)                     # a cap only lowers
+        self.assertEqual((by['Later Visit']['inspection_date'], by['Later Visit']['risk_score']), ('2026-11-20', 95))
+        self.assertNotIn('u4new', portal.checklists_requested())
+        self.assertTrue(dp._FRESHNESS_HOLDS.get(dp.ALA_SOURCE))               # the two unread checklists are held
 
     def test_registered(self):
         self.assertIn("(('alameda',), ALA_GROUP, fetch_alameda)", _pipeline_source())
-        self.assertIn(dp.ALA_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertNotIn(dp.ALA_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)  # the county's score is never recomputed
         self.assertIn(dp.ALA_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
         self.assertIn(' alameda ', _workflow_sunday())
+        self.assertNotIn('Market', dp.ALA_SHIP_TYPES)
 
 
 class AnneArundelCountyTest(unittest.TestCase):
@@ -1963,11 +1987,17 @@ class HedgerowSecondGroupTest(th._Base):
                 _hh2_fac('b6', 'El Jalisquillo -Sticker 141 License Plate number ABC123', '9 A ST, BLOOMINGTON MN 55420'),
                 _hh2_fac('b7', 'TACO BELL #29688', '6500 LYNDALE AVE S, RICHFIELD MN 55423'),
                 _hh2_fac('b8', '7-Eleven', '1 E 66TH ST, RICHFIELD MN 55423'),
-                _hh2_fac('b9', 'Thai Basil House-', '9 W 98TH ST, BLOOMINGTON MN 55420')]
+                _hh2_fac('b9', 'Thai Basil House-', '9 W 98TH ST, BLOOMINGTON MN 55420'),
+                _hh2_fac('b10', "Kohl's #257-Grocery", '1 W 78TH ST, BLOOMINGTON MN 55420'),
+                _hh2_fac('b11', 'Cub Foods #31364-Meat Market', '2 W 78TH ST, BLOOMINGTON MN 55420'),
+                _hh2_fac('b12', 'Cub Foods #31364-Deli', '2 W 78TH ST, BLOOMINGTON MN 55420'),
+                _hh2_fac('b13', 'Seagate Technology -Restaurant', '3 W 78TH ST, BLOOMINGTON MN 55420'),
+                _hh2_fac('b14', 'Friendship Village of Bloomington-Oak Terrace Restaurant', '4 W 78TH ST, BLOOMINGTON MN 55420')]
         cfg, skipped = dp.HH_PORTALS['bloomingtonmn'], collections.defaultdict(int)
         self.assertEqual([(dp._hh_facility(cfg, f, skipped) or {}).get('name') for f in facs],
                          ['Benihana', 'Benihana', "Chevy's Fresh-Mex", None, None, None, 'Taco Bell #29688',
-                          '7-Eleven', 'Thai Basil House'])
+                          '7-Eleven', 'Thai Basil House', None, None, 'Cub Foods #31364', None, None])
+        self.assertEqual((skipped['grocery shelves'], skipped['staff cafeteria, care home or shop']), (2, 2))
         insps = {'b1': [_hh2_insp('k1', '2026-11-12T10:00:00-06:00', itype='Inspection', reason=' Routine Inspection', flag=True)],
                  'b2': [_hh2_insp('k2', '2026-11-12T11:00:00-06:00', itype='Inspection', reason=' Routine Inspection', flag=False)],
                  'b7': [_hh2_insp('k3', '2026-11-13T10:00:00-06:00', itype='Inspection', reason=' Follow-up Inspection', flag=False),
@@ -1988,6 +2018,32 @@ class HedgerowSecondGroupTest(th._Base):
         # the sushi counter is the same restaurant: one id, so the worst visit of the day is the one kept
         self.assertEqual(dp.make_restaurant_id(r['name'], r['address'], r['city']),
                          dp.make_restaurant_id(by['blmn_k2']['name'], by['blmn_k2']['address'], by['blmn_k2']['city']))
+
+    def test_one_observation_cited_under_two_paragraphs_counts_once(self):
+        obs = 'Two of the three handwashing sinks were being used for other purposes'
+        sink = _hh2_item('Handwashing sinks properly supplied and accessible', 'Core', obs, loc='Handwashing Sinks')
+        sink['cannedComments'].append(dict(sink['cannedComments'][0], severity='Priority Foundation'))
+        other = _hh2_item('Handwashing sinks properly supplied and accessible', 'Priority Foundation',
+                          'No paper towels at the bar sink', loc='Bar')
+        got = dp._hh_violations([sink, other], dp.HH_PORTALS['monroemi'])
+        self.assertEqual([(v[1], v[2]) for v in got],
+                         [('priority_foundation', f'Handwashing sinks properly supplied and accessible: {obs} (Handwashing Sinks)'),
+                          ('priority_foundation',
+                           'Handwashing sinks properly supplied and accessible: No paper towels at the bar sink (Bar)')])
+        # Pima keeps a repeated citation as its own line: the county's count is its own.
+        self.assertEqual(len(dp._hh_violations([sink], dp.HH_PORTALS['pima'])), 2)
+
+    def test_kitchens_that_are_not_restaurants_go_by_name(self):
+        for name in ('Camp Henry', 'Little Eden Camp', 'Garfield Township Hall', 'Mason County Central Sr High',
+                     'Mason County Eastern 3-6', 'Luther Senior Citizens Center', 'Newaygo County Commission on Aging',
+                     'Kalkaska Memorial Health Center', 'The Ladder Community Center', 'Onekama Lions Club',
+                     'Monroe County Educational Center/Transition Center Kitchen', 'Harborside Senior Living LLC',
+                     'First Baptist Church', 'Hot Dog Concessions'):
+            self.assertFalse(dp._hh2_name_ships(name), name)
+        for name in ('Campfire Grill at Ludington KOA', 'Best Bear Lodge & Campground', 'VFW Post 4249',
+                     "Olga's Kitchen", 'Schoolhouse Lunchroom', 'West Shore Community College',
+                     'Big Rapids Bowling Center', 'Cadillac Bpo Elks Lodge#680', 'Village Restaurant LLC'):
+            self.assertTrue(dp._hh2_name_ships(name), name)
 
     def test_the_first_group_is_untouched_by_the_new_keys(self):
         item = [_hh2_item('Insects, rodents, & animals not present/outer openings protected', None, 'Gap under the door')]

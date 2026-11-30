@@ -1750,7 +1750,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Broomfield Health Dept',
     # Boulder County (Socrata, 2026-11-30): the same statewide form and
     # library; the designation, section or form item fixes the tier.
-    'Boulder County Public Health', 'Alameda County Environmental Health',
+    'Boulder County Public Health',
     'Anne Arundel County Department of Health',
     # Sonoma County, CA: no score; risk computed from the county's own
     # MAJ / MIN status on every cited item (MIN split by the form's risk
@@ -1847,6 +1847,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Snohomish County Health Department', 'Anchorage Health Department',
     # Sioux Falls: the city's own 0-100 score and a critical flag per line.
     'Sioux Falls Health Department',
+    # Alameda County (its Hedgerow portal): the county's own 0-100 score and
+    # its Major / Minor mark on a citation: never re-tiered or re-scored.
+    'Alameda County Environmental Health',
     # Fort Worth and Frisco (MyHealthDepartment): the same Texas form. The
     # portal's score is the form's demerit total and each line's tier is its
     # form item's weight (items 1-20 three points, 21-33 two, 34-47 one;
@@ -1890,7 +1893,7 @@ SOURCE_TIER_SOURCES = frozenset({
     # the city's major / minor flags.
     'Cambridge Inspectional Services', 'City of Berkeley Environmental Health',
     # Boulder County: Colorado's library designation, section or form item.
-    'Boulder County Public Health', 'Alameda County Environmental Health',
+    'Boulder County Public Health',
     'Anne Arundel County Department of Health',
     # Oklahoma, Mississippi: the state form item cited fixes the tier.
     'Oklahoma State Department of Health', 'Mississippi State Department of Health',

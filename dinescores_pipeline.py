@@ -12870,8 +12870,13 @@ def _hh_facility(cfg, row, skipped):
         skipped['malformed row'] += 1
         return None
     fid = str(row.get('id') or '').strip()
-    name = _hh_case(row.get('facilityName'), cfg)
     ftype = ' '.join(str(row.get('facilityType') or '').split())
+    raw_name = row.get('facilityName')
+    if cfg.get('name_fn'):
+        # a portal that types the permit's type or a second name after the
+        # name ('ROBEKS JUICE - Restaurant') has its own rule for cutting it
+        raw_name = cfg['name_fn'](' '.join(str(raw_name or '').split()), ftype)
+    name = _hh_case(raw_name, cfg)
     sep = cfg.get('name_type_sep')
     if sep and not ftype and sep in name:
         # The portal publishes no facilityType; the agency types the permit
@@ -12890,6 +12895,9 @@ def _hh_facility(cfg, row, skipped):
         return None
     if ftype in HH_SKIP_TYPES:
         skipped[ftype] += 1
+        return None
+    if cfg.get('ship_types') is not None and ftype not in cfg['ship_types']:
+        skipped[f"type '{ftype or 'none'}'"] += 1       # a whitelist: a new type ships nothing until added
         return None
     if HH_MOBILE_TYPE_RE.search(ftype):
         skipped['mobile unit'] += 1
@@ -12924,7 +12932,15 @@ def _hh_facility(cfg, row, skipped):
         'lat': _hh_coord(row.get('latitude')), 'lng': _hh_coord(row.get('longitude')),
         'last': str(row.get('lastInspectionDate') or '')[:10],
         'rating': ' '.join(str(row.get('hazardRating') or '').split()),
+        'score': _hh_score(row.get('hazardScore')),
     }
+
+
+def _hh_score(v):
+    try:
+        return int(round(float(v)))
+    except (TypeError, ValueError):
+        return None
 
 
 def _hh_list_body(cfg, page=None):
@@ -13046,7 +13062,12 @@ def _hh_violations(items, cfg=None):
     'severity_map' — the agency's own severity words (Bloomington's P1 / P2 /
     P3); 'require_severity' — a citation that states none raises
     _HhTierError (the score is computed from the tiers, so a guessed one is
-    a guessed score)."""
+    a guessed score); 'title_fn' — the portal's own table of form titles
+    (None = a placeholder row, skipped); 'severity_fn' — (severity word, item)
+    -> tier, None for a word it does not know (raises _HhTierError);
+    'merge_same_observation' — identical lines (one
+    observation cited under several paragraphs) count once, at the most
+    severe tier stated."""
     if not isinstance(items, list):
         raise ValueError(f'unexpected inspectionResults shape: {str(items)[:80]}')
     cfg = cfg or {}
@@ -13060,7 +13081,11 @@ def _hh_violations(items, cfg=None):
         if ' '.join(str(item.get('result') or '').split()) not in HH_VIOLATION_RESULTS:
             continue
         title = _hh_clean(item.get('description')).rstrip(' .:;')
-        if _HH_PEST_TITLE_RE.match(title):
+        if cfg.get('title_fn'):
+            title = cfg['title_fn'](title)       # the portal's own table of form titles
+            if title is None:
+                continue                         # a placeholder row of the form, not a finding
+        elif _HH_PEST_TITLE_RE.match(title):
             title = HH_PEST_TITLE
         for rx, neutral in cfg.get('title_rewrites', ()):
             if rx.match(title):
@@ -13087,6 +13112,11 @@ def _hh_violations(items, cfg=None):
                 continue
             cat, sev, _ = classify_violation(text)
             stated = severities.get(_hh_clean(c.get('severity')).lower())
+            if cfg.get('severity_fn'):
+                stated = cfg['severity_fn'](_hh_clean(c.get('severity')), item)
+                if not stated:
+                    raise _HhTierError(f"citation with a severity the table does not know "
+                                       f"({c.get('severity')!r}), item {title[:60]!r}")
             if cfg.get('require_severity') and not stated:
                 raise _HhTierError(f"citation without a severity ({c.get('severity')!r}), item {title[:60]!r}")
             if from_category and not stated:
@@ -13098,6 +13128,19 @@ def _hh_violations(items, cfg=None):
                         f"{(category.get('description') if isinstance(category, dict) else category)!r}, "
                         f"item {title[:60]!r}")
             out.append([cat, stated or sev, text[:500]])
+    if cfg.get('merge_same_observation'):
+        # One observation filed under two paragraphs of a rule (a sink used
+        # for something else: 5-205.11(A) and (B)) prints the same line
+        # twice: it ships and counts once, at the more severe tier.
+        rank = {'priority': 0, 'priority_foundation': 1, 'core': 2}
+        merged = {}
+        for line in out:
+            kept = merged.get(line[2])
+            if kept is None:
+                merged[line[2]] = line
+            elif rank.get(line[1], 3) < rank.get(kept[1], 3):
+                kept[0], kept[1] = line[0], line[1]
+        out = list(merged.values())
     return out
 
 
@@ -13140,13 +13183,18 @@ def _hh_record(cfg, fac, cand, violations):
         if score is None or score <= 0:
             return None
         original, risk = score, max(0, min(100, score))
+        cap = (cfg.get('rating_caps') or {}).get(rating)
+        if cap is not None:
+            risk = min(risk, cap)        # a conditional pass or a closure, whatever the points say
     else:
         original = None
         risk, pv, pfv, cv = calc_risk_score(violations)
         cap = PIMA_RATING_RISK_CAP.get(rating)
         if cap is not None:
             risk = min(risk, cap)        # the county's verdict is never contradicted upward
-    if cfg['results'] == 'rating':
+    if cfg.get('rating_results'):
+        results = cfg['rating_results'].get(rating, rating)
+    elif cfg['results'] == 'rating':
         results = rating
     elif cfg['results'] == 'grade' and original is not None:
         results = f'Grade {_lbk_grade(original)}'
@@ -13198,10 +13246,7 @@ def _hh_candidates(cfg, fac, inspections, since, skipped):
         if cfg['results'] == 'rating' and rating not in PIMA_SHIP_RATINGS:
             skipped[f"rating '{rating or 'none'}'"] += 1
             continue
-        try:
-            score = int(round(float(insp.get('hazardScore'))))
-        except (TypeError, ValueError):
-            score = None
+        score = _hh_score(insp.get('hazardScore'))
         itype = ' '.join(str(insp.get('inspectionType') or '').split())
         if cfg.get('type_placeholder_re') and cfg['type_placeholder_re'].search(itype):
             itype = ''                   # the form's unanswered drop-down, not a visit type
@@ -13232,6 +13277,20 @@ def _hh_candidates(cfg, fac, inspections, since, skipped):
             'key': number if cfg['prefix'] == 'lbk' and number else iid,
             'infractions': flag if isinstance(flag, bool) else None, 'count': count,
         })
+    if cfg.get('score_from_facility'):
+        # The portal hides the score and the rating on inspection rows and
+        # shows the facility's current ones on its list row (Alameda County):
+        # they belong to the visit of the row's last-inspection day, so only
+        # that day's visits ship, with the row's score. An older visit has no
+        # score to ship, and a newer one (posted after the list was read)
+        # waits for the next run's list.
+        last = sane_inspection_date(fac.get('last') or '')
+        kept = [c for c in out if c['date'] == last]
+        if out and not kept:
+            skipped["no scored visit on the facility's last-inspection day"] += 1
+        for c in kept:
+            c['score'], c['rating'] = fac.get('score'), fac.get('rating') or ''
+        out = kept
     return out, newest
 
 
@@ -24224,49 +24283,54 @@ def fetch_boulder(since_date=None, limit=None):
     return results
 
 
-# ─── ALAMEDA COUNTY CA (the county's ArcGIS layer of cited violations) ────
+# ─── ALAMEDA COUNTY CA (the county's own inspection portal, Hedgerow) ─────
 # Alameda County Environmental Health (Oakland, Fremont, Hayward, San
-# Leandro, Pleasanton ...; not Berkeley, which has its own department) posts
-# an ArcGIS layer on data.acgov.org (probed live 2026-11-30): one row per
-# cited violation, about 19 months deep, 40,672 rows for 7,356 inspections
-# of 4,867 facilities. A row carries the facility id, name, address, city,
-# ZIP and coordinates, the date, a service code (111 on nine rows in ten,
-# 131 on the rest), the title of the item cited on the state's inspection
-# form, cut at 50 characters, and the placard the inspection earned: G
-# green, Y yellow (conditional pass: two or more major violations), R red
-# (closed; 186 of 203 red inspections cite the vermin item). No score, no
-# major / minor mark, no inspector text, and an inspection that cited
-# nothing has no row at all, so a place's clean visits are not in it.
-# Scoring is Sonoma's rule for the same form with no major mark to read:
-# an item among the form's risk factors (1-23) is priority foundation, a
-# good retail practice (24 on) core, each distinct item once, risk = 100 -
-# 2PF - C, and the placard caps it like every placard source (yellow 79,
-# red 65). A blank placard (4% of inspections) ships on its lines alone; a
-# letter the fetcher does not know (M, C: 13 inspections) is left out.
-# Titles ship in full from ALA_ITEMS, never the county's cut wording: the
-# sewage item as 'Wastewater properly disposed' and the vermin item in the
-# wording CITED_PEST_ITEM_TITLES registers (pest chip, "Pests found", no F
-# from the title; the red placard is what makes a closure an F). More than
-# ALA_UNKNOWN_TITLE_MAX of the rows under titles the table does not know
-# raises. The county posts in batches months late (newest row 2026-07-02 on
-# 2026-11-30), so every run reads the whole layer, ships ALA_REREAD_DAYS
-# back and holds nothing. Schools, churches, caterers, mobile units, liquor
-# stores, pharmacies and gas stations are left out by name (the layer has
-# no facility type), and cottage food operations by their own form's items.
-ALA_LAYER = ('https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/'
-             'Restaurant_Inspections/FeatureServer/0')
-ALA_PAGE_URL = 'https://data.acgov.org/datasets/e95ff2829e9d4ea0b3d8266aac37ff14'
+# Leandro, Pleasanton ...; not Berkeley, which has its own department) runs
+# a Hedgerow portal (ach-portal.hedgerowsoftware.com, found 2026-11-30 in
+# the vendor's certificate log; probed live the same day: 7,814 facilities,
+# 6,484 of them inspected, the newest six days before). It replaced the
+# county's ArcGIS layer of cited violations as this source before anything
+# shipped: the layer ran five months late, carried no score and had no row
+# for a visit that cited nothing.
+# The facility list is one response and each row carries the facility's
+# type, coordinates, the day of its last inspection and the county's own
+# 0-100 score and placard for that inspection (Pass/Green, Conditional
+# Pass/Yellow, Closure/Red). The inspection rows hide both ('INFO_REDACTED'),
+# so the source is a snapshot: a facility ships the visit of its
+# last-inspection day with the list row's score ('score_from_facility'), and
+# a visit before that day ships nothing. Routine and Rescore inspections
+# are the only visit types (526 of 526 sampled). The score ships as the
+# county's; the placard caps it like every placard source (yellow 79, red
+# 65). Each checklist lists the cited items of the state form with the
+# county's mark where it gives one ('Major - 4', 'Minor - 2', 'Closure -
+# 26') and no inspector's words: Major and Closure are priority, Minor
+# priority foundation, an unmarked item priority foundation when the form
+# calls it critical and core otherwise (the tier only labels the line; the
+# score is never recomputed). Titles ship in full from ALA_ITEMS (the form
+# prints two generations of wording, one cut at 50 characters): the sewage
+# item as 'Wastewater properly disposed' and the vermin item in the wording
+# CITED_PEST_ITEM_TITLES registers (pest chip, "Pests found", no F from the
+# title; a closure is an F by its placard). An item cited several times is
+# one line at its most severe mark. A checklist with no cited item ships
+# only when the inspection row says it had no infractions.
+# The name is the facility's: the portal prints '<facility> - <permit's own
+# name> - <type>' ('SAFEWAY #2708 - SAFEWAY #2708 - DELI - Restaurant') and
+# the first part is kept, so a store's counters share the store's id and the
+# worst visit of a day stands for it. Only ALA_SHIP_TYPES ship (a
+# whitelist: markets, vehicles, school cafeterias, commissaries, snack bars
+# and care homes are other kinds of place), less the names
+# ALA_EXCLUDED_NAME_RE and the shared rules leave out.
 ALA_GROUP = 'Alameda County CA'
 ALA_SOURCE = 'Alameda County Environmental Health'
-ALA_REREAD_DAYS = 300            # quarterly batches, four to five months late
-ALA_HISTORY_DAYS = 760
-ALA_TEST_WINDOW_DAYS = 240
-ALA_MIN_ROWS = 10000             # the layer holds ~40,000; fewer means it changed
-ALA_UNKNOWN_TITLE_MAX = 0.10
 ALA_YELLOW_CAP = 79
 ALA_RED_CAP = 65
-ALA_PLACARDS = {'G': 'Green placard', 'Y': 'Yellow placard (conditional pass)',
-                'R': 'Red placard (closed)'}
+ALA_RATING_CAPS = {'Conditional Pass/Yellow': ALA_YELLOW_CAP, 'Closure/Red': ALA_RED_CAP}
+ALA_RATING_RESULTS = {'Pass/Green': 'Green placard',
+                      'Conditional Pass/Yellow': 'Yellow placard (conditional pass)',
+                      'Closure/Red': 'Red placard (closed)'}
+ALA_SHIP_TYPES = frozenset({'Restaurant', 'Bakery', 'Coffee House', 'Cocktail Lounge',
+                            'Tavern Beer/Wine Only', 'Confectionary'})
+ALA_PLACEHOLDER_TITLE_RE = re.compile(r'^note your observations\b', re.I)
 ALA_COTTAGE = 0                  # an item of the cottage food form: not a restaurant
 # (letters of the county's title, lowercased, as a prefix) -> (form item, title)
 ALA_ITEMS = (
@@ -24331,11 +24395,16 @@ ALA_ITEMS = (
     ('operatingwithvalidpermit', 49, 'Permits available'),
     ('impoundment', 50, 'Impoundment'),
     ('permitsuspension', 51, 'Permit suspension'),
+    ('approvedadequateventilation', 38, 'Adequate ventilation and lighting; designated areas, use'),
+    ('signsandpermitsposted', 47, 'Signs and permits posted; last inspection report available'),
+    ('compliancewithplanreview', 48, 'Plan review'),
+    ('facilityoperatingwithvalidpermit', 49, 'Permits available'),
+    ('foodequipmentimpounded', 50, 'Impoundment'),
+    ('nolivingorsleeping', 46, 'No unapproved private homes / living or sleeping quarters'),
     ('madeinahomekitchen', ALA_COTTAGE, ''),
     ('registrationorpermitnumberonpackage', ALA_COTTAGE, ''),
     ('foodpreparedfromapprovedfoodlist', ALA_COTTAGE, ''),
 )
-ALA_RISK_FACTOR_MAX = 23         # form items 1-23 are the risk factors
 ALA_EXCLUDED_NAME_RE = re.compile(
     r"\b(?:CATER\w*|COMMISSARY|FOOD TRUCKS?|TRUCKS?|MOBILE|CART|VENDING|LIQUORS?|"
     r"PHARMACY|CVS|WALGREENS?|RITE AID|GAS(?:OLINE)?|CHEVRON|ARCO|VALERO|"
@@ -24343,8 +24412,10 @@ ALA_EXCLUDED_NAME_RE = re.compile(
     r"SENIOR CENTER|FOOD BANK|PANTRY|CENTRO INFANTIL|CHILD DEVELOPMENT|CFO)\b", re.I)
 
 
+
+
 def _ala_item(title):
-    """(form item, shipped title) for one of the county's cut titles, or None."""
+    """(form item, shipped title) for one of the county's titles, or None."""
     key = re.sub(r'[^a-z]', '', str(title or '').lower())
     for prefix, item, full in ALA_ITEMS:
         if key.startswith(prefix):
@@ -24352,132 +24423,83 @@ def _ala_item(title):
     return None
 
 
-def _ala_build(rows):
-    """(record, None) for one inspection's rows, or (None, why)."""
-    head = rows[0]
-    date = str(head.get('Activity_Date') or '')[:10]
-    try:
-        datetime.strptime(date, '%Y-%m-%d')
-    except ValueError:
-        return None, 'no date'
-    name = ' '.join(str(head.get('Facility_Name') or '').split())
-    street = ' '.join(str(head.get('Address') or '').split())
-    city = ' '.join(str(head.get('City') or '').split())
-    if not name or not street or not city:
-        return None, 'no name or address'
-    if (ALA_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
-            or DFW_HOLE_NON_RESTAURANT_RE.search(name)):
-        return None, 'not a restaurant by name'
-    letters = {str(r.get('Grade') or '').strip().upper() for r in rows} - {''}
-    if letters - set(ALA_PLACARDS):
-        return None, 'a placard letter the fetcher does not know'
-    placard = 'R' if 'R' in letters else 'Y' if 'Y' in letters else 'G' if letters else ''
-    violations, seen, unknown = [], set(), 0
-    for r in rows:
-        found = _ala_item(r.get('Violation_Description'))
-        if found is None:
-            unknown += 1
-            title = ' '.join(str(r.get('Violation_Description') or '').split())
-            if not title or has_active_pest_or_sewage(title):
-                title = 'Inspection form item'
-            item, tier = ('?', title.lower()), 'core'
-        else:
-            item, title = found
-            if item == ALA_COTTAGE:
-                return None, 'cottage food operation'
-            tier = 'priority_foundation' if item <= ALA_RISK_FACTOR_MAX else 'core'
-        if item in seen:
-            continue
-        seen.add(item)
-        violations.append([classify_violation(title)[0], tier, title])
-    if not violations:
-        return None, 'no cited item'
-    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
-    cv = len(violations) - pfv
-    risk = max(0, 100 - 2 * pfv - cv)
-    if placard == 'R':
-        risk = min(risk, ALA_RED_CAP)
-    elif placard == 'Y':
-        risk = min(risk, ALA_YELLOW_CAP)
-    lat = lng = None
-    try:
-        lat, lng = float(head.get('Latitude')), float(head.get('Longitude'))
-    except (TypeError, ValueError):
-        pass
-    if lat is None or not coords_plausible(lat, lng, 'CA'):
-        lat = lng = None
-    service = str(head.get('Service') or '').strip()
-    return {
-        'name': _dfw_hole_title(name),
-        'address': _nc_title(street),
-        'city': _nc_title(city),
-        'state': 'CA',
-        'zip': str(head.get('Zip') or '').strip()[:5],
-        'latitude': lat,
-        'longitude': lng,
-        'inspection_date': date,
-        'original_score': None,
-        'risk_score': risk,
-        'priority_violations': 0,
-        'priority_foundation_violations': pfv,
-        'core_violations': cv,
-        'total_violations': len(violations),
-        'violations': violations,
-        'inspection_type': 'Routine' if service == '111' else 'Inspection',
-        'results': ALA_PLACARDS.get(placard, 'No placard recorded'),
-        'source': ALA_SOURCE,
-        'source_url': ALA_PAGE_URL,
-        'source_id': f"alameda_{head.get('Facility_ID')}_{date}_{service or 'x'}",
-        'metro': '',                       # like Marin, Berkeley and San Francisco
-        '_ala_unknown': unknown,
-    }, None
+def _ala_portal_title(title):
+    """The line a cited form item ships under, or None for the form's
+    placeholder row. A title the table does not know ships as printed unless
+    it would read as a pest or sewage finding."""
+    if not title or ALA_PLACEHOLDER_TITLE_RE.match(title):
+        return None
+    found = _ala_item(title)
+    if found and found[1]:
+        return found[1]
+    return 'Inspection form item' if has_active_pest_or_sewage(title) else title
+
+
+def _ala_severity(word, item):
+    """The county's mark on a citation -> tier; None for a word not seen
+    before (the checklist is then unread, never guessed)."""
+    w = word.lower()
+    if not w or w == 'none':
+        return 'priority_foundation' if item.get('isCritical') else 'core'
+    if w.startswith(('major', 'closure')):
+        return 'priority'
+    if w.startswith('minor'):
+        return 'priority_foundation'
+    return None
+
+
+def _ala_portal_name(name, ftype):
+    """'ROBEKS JUICE - Restaurant' -> 'ROBEKS JUICE'; 'SAFEWAY #2708 - SAFEWAY
+    #2708 - DELI - Restaurant' -> 'SAFEWAY #2708'. A facility name that holds
+    the separator itself is printed twice ('A - B - A - B') and kept whole."""
+    def key(x):
+        return re.sub(r'[^a-z0-9]', '', x.lower())
+    parts = [part.strip() for part in name.split(' - ')]
+    if len(parts) > 1 and ftype and key(parts[-1]) == key(ftype):
+        parts = parts[:-1]
+    parts = [part for part in parts if part]
+    if not parts:
+        return name
+    half = len(parts) // 2
+    if len(parts) >= 4 and len(parts) % 2 == 0 and ([key(x) for x in parts[:half]]
+                                                    == [key(x) for x in parts[half:]]):
+        return ' - '.join(parts[:half])
+    return parts[0]
+
+
+def _ala_name_ships(name):
+    return not (ALA_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
+                or DFW_HOLE_NON_RESTAURANT_RE.search(name))
+
+
+HH_PORTALS['alameda'] = {
+    'group': ALA_GROUP, 'source': ALA_SOURCE, 'prefix': 'alameda',
+    'base': 'https://ach-portal.hedgerowsoftware.com/api/v0/portal/',
+    'site': 'https://ach-portal.hedgerowsoftware.com/',
+    'program': '97f40f9b-5711-4e68-9d3b-3771c76ac65e',
+    'state': 'CA', 'default_city': 'Oakland',
+    'metro': '',                             # like Marin, Berkeley and San Francisco
+    'history_start': '2024-11-01',           # the first read: every facility's latest visit
+    'list': 'whole', 'list_sort': 'id', 'list_min_rows': 5000,    # 7,814 rows on 2026-11-30
+    'dated_list': True, 'official_score': True, 'results': '',
+    'title_caps': True,
+    'lag_margin_days': 14,
+    'ship_types': ALA_SHIP_TYPES,
+    'name_fn': _ala_portal_name, 'name_ships': _ala_name_ships,
+    'ship_type_re': re.compile(r'^(?:routine|rescore) inspection$', re.I),
+    'score_from_facility': True,
+    'rating_caps': ALA_RATING_CAPS, 'rating_results': ALA_RATING_RESULTS,
+    'title_fn': _ala_portal_title, 'severity_fn': _ala_severity,
+    # no inspector's words on this portal: a citation's only text is the
+    # code it quotes, which never stands in for an observation
+    'rule_placeholder_re': re.compile(r'\S'),
+    'merge_same_observation': True,
+}
 
 
 def fetch_alameda(since_date=None, limit=None):
     """Fetch Alameda County CA inspections (see the section notes)."""
-    now = datetime.now()
-    if since_date:
-        since = min(str(since_date)[:10], (now - timedelta(days=ALA_REREAD_DAYS)).strftime('%Y-%m-%d'))
-    else:
-        since = (now - timedelta(days=ALA_TEST_WINDOW_DAYS if limit else ALA_HISTORY_DAYS)).strftime('%Y-%m-%d')
-    log.info(f"Fetching Alameda County CA data (since={since}, limit={limit})")
-    rows = [f.get('attributes') or {} for f in _arcgis_query_all(ALA_LAYER)]
-    if len(rows) < ALA_MIN_ROWS:
-        raise RuntimeError(f'Alameda County CA: only {len(rows)} rows in the layer; it changed')
-    by_visit = defaultdict(list)
-    for r in rows:
-        by_visit[(str(r.get('Facility_ID') or ''), str(r.get('Activity_Date') or '')[:10],
-                  str(r.get('Service') or ''))].append(r)
-    results, skipped, unknown, read = [], defaultdict(int), 0, 0
-    for key, visit_rows in sorted(by_visit.items()):
-        if not key[0] or key[1] < since:
-            continue
-        rec, why = _ala_build(visit_rows)
-        if rec is None:
-            skipped[why] += 1
-            continue
-        unknown += rec.pop('_ala_unknown')
-        read += len(visit_rows)
-        results.append(rec)
-    if read and unknown > read * ALA_UNKNOWN_TITLE_MAX:
-        raise RuntimeError(f'Alameda County CA: {unknown} of {read} rows under titles the '
-                           f'fetcher does not know; the form changed')
-    if skipped.get('a placard letter the fetcher does not know', 0) > max(20, len(results) * 0.05):
-        raise RuntimeError('Alameda County CA: the placard column changed')
-    if results and sum(1 for r in results if r['results'] == 'No placard recorded') > len(results) * 0.5:
-        raise RuntimeError('Alameda County CA: most inspections show no placard; the layer changed')
-    if skipped:
-        log.info(f"  Alameda County CA: skipped {dict(skipped)}")
-    if unknown:
-        log.info(f"  Alameda County CA: {unknown} rows under titles not in the table (core)")
-    results.sort(key=lambda r: r['inspection_date'])
-    newest = max((k[1] for k in by_visit if k[1]), default='')
-    if newest:
-        _note_source_lag(ALA_GROUP, newest)
-    if limit:
-        results = results[-limit:]
-    log.info(f"Alameda County CA: {len(results)} inspections from {len(rows)} rows")
-    return results
+    return _fetch_hedgehog('alameda', since_date, limit)
 
 
 # ─── ANNE ARUNDEL COUNTY MD (the county's open-data inspection table) ─────
@@ -25449,11 +25471,22 @@ HH2_BLOOMINGTON_AREA_RE = re.compile(
     re.I)
 
 
+# Kitchens these portals list beside the restaurants and that no rule above
+# names: summer camps, township halls, senior meal sites, K-12 buildings typed
+# by grade, clinics, ministries and service-club halls. Veterans' and
+# fraternal lodges stay (a bar and a kitchen open most days).
+HH2_EXCLUDED_NAME_RE = re.compile(
+    r"^camp\b|\bcamp$|\btownship\b|\btwp\b|\bsr\.? (?:high|citizens)\b|\bsenior (?:citizens|services|"
+    r"center|living)\b|\bcommission on aging\b|\b(?:jr|junior|senior|sr)\.? high\b|\b(?:k|\d)-\d{1,2}$|"
+    r"\beducational center\b|\bhealth center\b|\bministries\b|\brevival center\b|"
+    r"\bcommunity center\b|\bcenter for the arts\b|\blions club\b", re.I)
+
+
 def _hh2_name_ships(name):
     """True for a place that is a restaurant by name (a portal with no
-    facility type): the Michigan counties' rule."""
+    facility type): the Michigan counties' rule plus HH2_EXCLUDED_NAME_RE."""
     return not (MI_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
-                or DFW_HOLE_NON_RESTAURANT_RE.search(name))
+                or DFW_HOLE_NON_RESTAURANT_RE.search(name) or HH2_EXCLUDED_NAME_RE.search(name))
 
 
 HH_PORTALS.update({
@@ -25470,7 +25503,7 @@ HH_PORTALS.update({
         'title_caps': False,
         'lag_margin_days': 14,
         'ship_reason_re': re.compile(r'^routine\b', re.I),
-        'require_severity': True, 'severity_map': HH2_MI_SEVERITY,
+        'require_severity': True, 'merge_same_observation': True, 'severity_map': HH2_MI_SEVERITY,
         'title_rewrites': HH2_TITLE_REWRITES,
         'name_ships': _hh2_name_ships,
     },
@@ -25487,7 +25520,7 @@ HH_PORTALS.update({
         'title_caps': False,
         'lag_margin_days': 14,
         'ship_type_re': re.compile(r'^routine inspection(?: with follow up)?$', re.I),
-        'require_severity': True, 'severity_map': HH2_MI_SEVERITY,
+        'require_severity': True, 'merge_same_observation': True, 'severity_map': HH2_MI_SEVERITY,
         'title_rewrites': HH2_TITLE_REWRITES,
         'skip_types': ((re.compile(r'\btfu\b|temporary', re.I), 'temporary unit'),
                        (re.compile(r'civic|church|non-?profit', re.I), 'civic or church kitchen'),
@@ -25508,7 +25541,7 @@ HH_PORTALS.update({
         'lag_margin_days': 14,
         'cities': ('Bloomington', 'Richfield'),
         'ship_reason_re': re.compile(r'^routine\b', re.I),
-        'require_severity': True, 'severity_map': HH2_MN_SEVERITY,
+        'require_severity': True, 'merge_same_observation': True, 'severity_map': HH2_MN_SEVERITY,
         'title_rewrites': HH2_TITLE_REWRITES,
         # No facilityType: the city types each licence's area after the name
         # ('Benihana-Bar', 'Benihana-sushi', 'Benihana-Restaurant'). The area
@@ -25517,12 +25550,19 @@ HH_PORTALS.update({
         'name_type_sep': '-',
         'name_class_re': HH2_BLOOMINGTON_AREA_RE,
         'skip_types': ((re.compile(r'micro ?market', re.I), 'unattended micromarket'),
+                       # a store's shelves and counters of raw goods (Kohl's, a tyre shop and
+                       # Walgreens are 'Grocery'); its deli, bakery and sushi counters stay
+                       (re.compile(r'^(?:grocery|produce|meat(?: market)?|dairy)$', re.I), 'grocery shelves'),
                        (re.compile(r'school|day ?care|stem\b', re.I), 'school or day care'),
                        (re.compile(r'prepackaged|warehouse|sundr(?:y|ies)|retail', re.I), 'packaged goods only'),
                        (re.compile(r'concession|memory care|employee cafeteria', re.I),
                         'concession, care home or staff cafeteria')),
         # food trucks are licensed by plate: 'El Jalisquillo -Sticker 141 License Plate number ...'
-        'skip_names': ((re.compile(r'license\s+plate|\bsticker\s+\d', re.I), 'mobile unit'),),
+        'skip_names': ((re.compile(r'license\s+plate|\bsticker\s+\d', re.I), 'mobile unit'),
+                       # staff cafeterias, care homes and counters in offices and shops
+                       (re.compile(r'\b(?:sodexo|eurest|technology|public accountant|visitor center|nature center|'
+                                   r'progress valley|amira choice|friendship village|senior living|furniture|'
+                                   r'company - \d+ locations)\b', re.I), 'staff cafeteria, care home or shop')),
         'name_ships': _hh2_name_ships,
     },
 })
