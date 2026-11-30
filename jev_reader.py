@@ -1752,6 +1752,8 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # MAJ / MIN status on every cited item (MIN split by the form's risk
     # factor / good retail practice sections), capped by the placard rule.
     'Sonoma County Environmental Health',
+    # Mendocino County, CA: the same rule on the Severity its reports print.
+    'Mendocino County Environmental Health',
     # Pennsylvania (2026-11-29): no score anywhere. The Department of
     # Agriculture's lines cite the Food Code provision, whose tier the
     # pipeline reads from the Colorado state library's table (_pa_code_tier);
@@ -1865,6 +1867,8 @@ SOURCE_TIER_SOURCES = frozenset({
     'Napa County Environmental Health',
     # Sonoma County, CA: every cited item's Status is the county's MAJ / MIN.
     'Sonoma County Environmental Health',
+    # Mendocino County, CA: the Severity (Major / Minor) its reports print.
+    'Mendocino County Environmental Health',
     # Pennsylvania: the Food Code provision cited (the state) or the FDA form
     # item cited (Philadelphia, Montgomery County) fixes the tier.
     'Pennsylvania Dept of Agriculture', 'Philadelphia Dept of Public Health',

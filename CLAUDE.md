@@ -42,8 +42,9 @@ Pennsauken, Voorhees, Haddonfield) and Madison County IN (Anderson,
 Elwood, Alexandria, Pendleton), Cambridge MA, Berkeley CA, Boulder
 County CO (Boulder, Longmont, Lafayette, Louisville), Alameda County CA
 (Oakland, Fremont, Hayward, San Leandro, Pleasanton, Dublin), Anne
-Arundel County MD (Annapolis, Glen Burnie, Pasadena, Severna Park) and
-Sioux Falls SD)
+Arundel County MD (Annapolis, Glen Burnie, Pasadena, Severna Park),
+Sioux Falls SD and Mendocino County CA (Ukiah, Fort Bragg, Willits,
+Mendocino))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -468,11 +469,10 @@ people covered per unit of work:
   IL and **Idaho North Central District** (`il.../kankakee`,
   `il.../tazewell`, `id.../idaho`: the older search.cfm template, Kankakee
   with scores), and the publicportals SPA tenants the `_tp_fetch` family
-  could read with a `build` function each: **Mendocino County CA** (fresh,
-  but CalCode item titles only, no words or severity, and its list answers
-  one row per inspection and stops at 1,000), **Iroquois IL**, **Wabash
+  could read with a `build` function each: **Iroquois IL**, **Wabash
   IN** and **San Angelo TX** (`sanangelo-tx.`), none of the three checked
-  for freshness. Each tenant names its own search filters: ask
+  for freshness (Mendocino County CA shipped 2026-11-30 from its full
+  reports, see its invariant). Each tenant names its own search filters: ask
   `API/index.cfm/filters` first (Madison County IN shipped 2026-11-30 that
   way, see its invariant). Dead or stale: Champaign IL (nothing after
   2025-12-30), Howard County IN (nothing in 2026), the Austin TX tenant
@@ -1539,6 +1539,40 @@ read yet. The ones worth building next:
   state-plane feet. No holds; every run re-ships 60 days. First read
   (2026-11-30): 1,527 scored inspections, 860 places (A 828, B 32).
 
+- **Mendocino County CA is a publicportals tenant the shared reader cannot
+  read; its reports carry the findings.** `fetch_mendocino`
+  (`mendocino-ca.healthinspections.us`; the candidates list had it down as
+  "titles only", which is the history API: the full report prints the
+  inspector's words and a Severity). Facility ids are GUIDs and the
+  search pages OVERLAP (five rows a page, the next page about one row
+  further on), so a window is read to its empty page, about one request per
+  facility, twice, and both reads must list the same facilities
+  (`_mendo_list`, 31-day chunks; a chunk near the list's 1,000-row cap
+  raises). The filter is on each facility's LAST inspection, bounds
+  inclusive, and the window always runs to today. A facility's history
+  lists every program's reports (hazardous materials, pools, temporary
+  events, mobile units, cottage food): every report in the window is opened
+  and only the "Permanent Food Inspection Report" form's Routine visits
+  ship (Re-Inspection, Complaint, Attempted and pre-opening visits do not).
+  The history's own violation list is NOT used: it names items the report's
+  grid marks In. An item is cited when the grid marks it Out, or when its
+  observation states a Severity (a few inspectors write the finding and
+  leave the box on In); an observation with neither is a note ("dishwasher
+  was repaired since the previous inspection") and never ships. Severity
+  Major is priority; otherwise form items 1-23 are priority foundation and
+  24 on core (Sonoma's rule), each item once, 100 - 5P - 2PF - C. Item 51
+  (Permit Suspension) marked Out caps at 65; items 51 and 52 are never
+  lines. A report whose grid is not filled in (under 40 ticked boxes, or
+  not 52 items) or whose date is not the history's is unread: dropped and
+  held on its own. The line is the inspector's words (droppings and roaches
+  written there reach the text rule, as they should); an item marked Out
+  with no words ships under the form's title, the vermin item in the
+  wording `CITED_PEST_ITEM_TITLES` registers and the sewage item as
+  "Wastewater properly disposed". Schools, churches, granges, service
+  clubs, camps and nutrition programs go by name (`MENDO_EXCLUDED_NAME_RE`
+  on top of the shared rules). The window never starts later than 21 days
+  ago. `metro` is ''.
+
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
   facility, reads every food permit (`programs`, then `inspections`: a
@@ -1611,8 +1645,9 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   C), Camden County NJ and Madison County IN (form items at their usual
   tier), Cambridge MA (the designation the city prints), Berkeley CA
   (major / minor flags), Boulder County CO (Colorado's library), Alameda
-  County CA (form items, capped by the placard) and Anne Arundel County MD
-  (critical items)) /
+  County CA (form items, capped by the placard), Anne Arundel County MD
+  (critical items) and Mendocino County CA (the Severity its reports
+  print)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
@@ -1623,7 +1658,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   portals (Pima County, Lubbock, Mesquite, Wichita Falls), Garland, Corpus
   Christi and Abilene (Texas-form item points or stated groups), Napa
   County (the county's points per CalCode item), Sonoma County (MAJ/MIN
-  by CalCode item, scored by the fetcher), the Paragon
+  by CalCode item, scored by the fetcher), Mendocino County (Major / Minor
+  by CalCode item, the same way), the Paragon
   portals (tier fixed by `_io_shipped_rows`) and the ten Colorado portals
   (the state library's designation, or the form item's usual tier where a
   line states none: `_co_tier`) included: their agencies state it;

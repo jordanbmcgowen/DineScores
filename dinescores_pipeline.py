@@ -24825,6 +24825,330 @@ def fetch_sioux_falls(since_date=None, limit=None):
     return results
 
 
+# ─── MENDOCINO COUNTY CA (Tyler publicportals list, full reports) ───────
+# Mendocino County Environmental Health (Ukiah, Fort Bragg, Willits,
+# Mendocino) runs a Tyler publicportals tenant (probed 2026-11-30) that the
+# shared _tp_fetch cannot read: facility ids are GUIDs, and the search pages
+# OVERLAP (five rows a page, the next page starting about one row further
+# on), so a window costs about one request per facility and is read until an
+# empty page, twice, both reads listing the same facilities. The date filter
+# is on each facility's LAST inspection (bounds inclusive) and the window
+# always runs to today, so every facility inspected since the start is
+# listed. A facility's history lists every program's reports (hazardous
+# materials, pools, temporary events, mobile units); each report in the
+# window is opened and only the "Permanent Food Inspection Report" form's
+# Routine visits ship. The history's own violation list is not used: it
+# names items the report's grid marks In.
+#   An item is cited when the report's grid marks it Out, or when its
+# observation states a Severity (a few inspectors write the finding and
+# leave the box on In). An observation with neither is a note ("dishwasher
+# was repaired since the previous inspection") and never ships. Severity
+# Major is priority; otherwise CalCode form items 1-23 are priority
+# foundation and 24 on core (Sonoma's rule), each item once: 100 - 5P - 2PF
+# - C. No score is published. Item 51 (Permit Suspension) marked Out caps
+# the score at 65. A report whose grid is not filled in, whose date is not
+# the history's, or that cites nothing readable under a marked item's number
+# and has no title for it, is unread: dropped and held. The line is the
+# inspector's words; an item marked Out with no words ships under the form's
+# title (the vermin item in the wording CITED_PEST_ITEM_TITLES registers,
+# the sewage item as "Wastewater properly disposed").
+MENDO_PORTAL = 'https://mendocino-ca.healthinspections.us/'
+MENDO_API = MENDO_PORTAL + 'API/index.cfm/'
+MENDO_GROUP = 'Mendocino County CA'
+MENDO_SOURCE = 'Mendocino County Environmental Health'
+MENDO_REREAD_DAYS = 21          # the window never starts later than this many days ago
+MENDO_HISTORY_DAYS = 400
+MENDO_TEST_WINDOW_DAYS = 10
+MENDO_CHUNK_DAYS = 31
+MENDO_CHUNK_CAP = 900           # the list stops at 1,000 rows: a chunk this full is not trusted
+MENDO_MAX_PAGES = 1500
+MENDO_WORKERS = int(os.environ.get('MENDO_WORKERS', '3'))
+MENDO_FORM = 'Permanent Food Inspection Report'
+MENDO_FORM_ITEMS = 52
+MENDO_MIN_GRID_MARKS = 40       # boxes ticked on a filled-in report (52 on every one sampled)
+MENDO_RISK_FACTOR_MAX = 23
+MENDO_SUSPENSION_ITEM = 51
+MENDO_NOT_SCORED = frozenset({51, 52})      # the suspension caps; "multiple major violations" restates them
+MENDO_SUSPENSION_CAP = 65
+MENDO_UNREAD_ERROR_MIN = 15
+MENDO_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+MENDO_TYPE_RE = re.compile(r'Inspection Type:\s*<span[^>]*>(.*?)</span>', re.S)
+MENDO_DATE_RE = re.compile(r'\bDate:\s*<span[^>]*>\s*(\d{2}/\d{2}/\d{4})')
+MENDO_FORM_RE = re.compile(r'<b>\s*([^<]{3,80}? Inspection Report)\s*</b>')
+MENDO_GRID_ROW_RE = re.compile(r'<tr>\s*<td style="text-align: left;">\s*(\d{1,2})\.\s*(.*?)</td>(.*?)</tr>', re.S)
+MENDO_CELL_RE = re.compile(r'<td[^>]*>(.*?)</td>', re.S)
+MENDO_OBS_ROW_RE = re.compile(
+    r'<tr>\s*<td class="right"[^>]*>\s*(\d{1,2})\s*-\s*</td>\s*<td>(.*?)</td>\s*</tr>', re.S)
+MENDO_OBS_WORDS_RE = re.compile(r'<strong>\s*Observation:\s*</strong>(.*?)(?=<strong>|$)', re.S)
+MENDO_SEVERITY_RE = re.compile(r'<strong>\s*Severity:\s*</strong>\s*(Major|Minor)\b', re.I)
+MENDO_ITEM_TITLES = {22: 'Wastewater properly disposed', 23: 'No rodents, insects, birds or animals'}
+# Kitchens that are not restaurants and that the shared name rules miss
+# (the permanent-food form also covers church halls, granges, service clubs,
+# school district kitchens and nutrition programs).
+MENDO_EXCLUDED_NAME_RE = re.compile(
+    r"\bchurch\b|\bparish\b|\bUSD\b|\bunified\b|\bK-?8\b|\bcampus\b|\bnutrition (?:program|site)\b|"
+    r"\btransition program\b|\bgrange\b|\blions club\b|\bamerican legion\b|\bveterans\b|"
+    r"\bfarmers'? market\b|\bcamp\b|\bcommunity cent(?:er|re)\b|\bhospitality house\b|\bbooth\b|"
+    r"\bevent\b|\bbus garage\b", re.I)
+
+
+def _mendo_report(page):
+    """({'form', 'type', 'date', 'out': {item: title}, 'obs': [(item, words,
+    severity)]}, '') from a report page; ({'form': other}, '') for another
+    program's form; (None, why) when the page cannot be read."""
+    fm = MENDO_FORM_RE.search(page or '')
+    if not fm:
+        return None, 'not a report page'
+    form = _lake_text(fm.group(1))
+    if form != MENDO_FORM:
+        return {'form': form}, ''
+    tm, dm = MENDO_TYPE_RE.search(page), MENDO_DATE_RE.search(page)
+    cut = page.find('OBSERVATIONS AND CORRECTIVE ACTIONS')
+    if not tm or not dm or cut < 0:
+        return None, 'no inspection type, date or observations section'
+    rows = MENDO_GRID_ROW_RE.findall(page[:cut])
+    if len(rows) != MENDO_FORM_ITEMS or [int(r[0]) for r in rows] != list(range(1, MENDO_FORM_ITEMS + 1)):
+        return None, f'the grid has {len(rows)} items, not {MENDO_FORM_ITEMS}'
+    marks, out = 0, {}
+    for num, title, rest in rows:
+        boxes = ['box_checked' in c for c in MENDO_CELL_RE.findall(rest)[:4]]
+        if len(boxes) < 4 or sum(boxes) > 1:
+            return None, f'item {num} has no readable In / Out / N/O / N/A boxes'
+        marks += sum(boxes)
+        if boxes[1]:
+            out[int(num)] = _lake_text(title)
+    if marks < MENDO_MIN_GRID_MARKS:
+        return None, f'only {marks} boxes are ticked on the grid'
+    end = page.find('Additional Comments', cut)
+    obs = []
+    for num, cell in MENDO_OBS_ROW_RE.findall(page[cut:end if end > 0 else len(page)]):
+        wm, sm = MENDO_OBS_WORDS_RE.search(cell), MENDO_SEVERITY_RE.search(cell)
+        obs.append((int(num), _lake_text(wm.group(1)) if wm else '', sm.group(1).title() if sm else ''))
+    return {'form': form, 'type': _lake_text(tm.group(1)), 'date': _lake_iso(dm.group(1)),
+            'out': out, 'obs': obs}, ''
+
+
+def _mendo_lines(report):
+    """([[category, tier, text]], suspended) for a read report: one line per
+    cited item (see the section notes)."""
+    words, major, cited = {}, set(), set(report['out'])
+    for item, text, severity in report['obs']:
+        if item in report['out'] or severity:
+            cited.add(item)
+            if text:
+                words.setdefault(item, []).append(text)
+            if severity == 'Major':
+                major.add(item)
+    violations = []
+    for item in sorted(cited - MENDO_NOT_SCORED):
+        text = _tp_strip_contacts(' '.join(words.get(item, [])))
+        if not text:
+            text = MENDO_ITEM_TITLES.get(item) or report['out'].get(item, '')
+            if not text or (item not in MENDO_ITEM_TITLES
+                            and (_mi_title_names_pest(text) or has_active_pest_or_sewage(text))):
+                text = f'CalCode form item {item} marked out'
+            text = text[:1].upper() + text[1:]
+        tier = ('priority' if item in major
+                else 'priority_foundation' if item <= MENDO_RISK_FACTOR_MAX else 'core')
+        violations.append([classify_violation(text)[0], tier, text[:500]])
+    return violations, MENDO_SUSPENSION_ITEM in report['out']
+
+
+def _mendo_record(row, insp_id, path, report):
+    """The inspection record of a read Routine report, or None when the
+    list row has no usable name or address."""
+    name = _tp_title(row.get('name'))
+    parsed = _tp_parse_address(row.get('mapAddress'), 'CA')
+    if not name or not parsed:
+        return None
+    street, city, zip5 = parsed
+    violations, suspended = _mendo_lines(report)
+    score, pv, pfv, cv = calc_risk_score(violations)
+    if suspended:
+        score = min(score, MENDO_SUSPENSION_CAP)
+    return {
+        'name': name, 'address': street, 'city': city, 'state': 'CA', 'zip': zip5,
+        'latitude': None, 'longitude': None, 'inspection_date': report['date'],
+        'original_score': None, 'risk_score': score,
+        'priority_violations': pv, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(violations),
+        'violations': violations, 'inspection_type': report['type'],
+        'results': 'Permit suspended' if suspended else '',
+        'source': MENDO_SOURCE,
+        'source_url': _tp_abs_url(MENDO_PORTAL, path),
+        'source_id': f'mendocino_{str(insp_id).lower()}',
+        'metro': '',
+    }
+
+
+def _mendo_ships(name):
+    return not (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
+                or ALA_EXCLUDED_NAME_RE.search(name) or MENDO_EXCLUDED_NAME_RE.search(name))
+
+
+def _mendo_list(session, start, end):
+    """{facility id: list row} of the Food facilities whose last inspection
+    is dated start..end. The pages overlap, so the chunk is read to its
+    empty page; raises RuntimeError when a page cannot be read or the chunk
+    is too full to trust."""
+    rows, page = {}, 0
+    filters = {'keyword': '', 'program': 'Food', 'from': start, 'to': end}
+    while True:
+        data = _tp_get_json(session, _tp_search_url(MENDO_API, filters, page), MENDO_GROUP, MENDO_PORTAL)
+        if not isinstance(data, list):
+            raise RuntimeError(f'{MENDO_GROUP}: search page {page} for {start}..{end} could not be read')
+        if not data:
+            break
+        for row in data:
+            if not isinstance(row, dict) or not row.get('id'):
+                raise RuntimeError(f'{MENDO_GROUP}: a search row has no id; the list changed')
+            rows.setdefault(row['id'], row)
+        page += 1
+        if len(rows) >= MENDO_CHUNK_CAP or page > MENDO_MAX_PAGES:
+            raise RuntimeError(f'{MENDO_GROUP}: {len(rows)} facilities on {page} pages for {start}..{end}; '
+                               f'the list is capped at 1,000 rows, so the chunk is not trusted')
+        time.sleep(TP_DELAY)
+    return rows
+
+
+def fetch_mendocino(since_date=None, limit=None):
+    """
+    Fetch routine food inspections of Mendocino County, CA (see the section
+    notes). Window: since_date, never later than MENDO_REREAD_DAYS ago; test
+    mode MENDO_TEST_WINDOW_DAYS; no since and no limit MENDO_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    today = now.strftime(fmt)
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=MENDO_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=MENDO_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=MENDO_HISTORY_DAYS)).strftime(fmt)
+    log.info(f"Fetching Mendocino County CA data (since={start}, workers={MENDO_WORKERS}, limit={limit})")
+    with _TP_STATS_LOCK:
+        _TP_STATS[MENDO_GROUP] = {'requests': 0, 'seconds': 0.0}
+    local = threading.local()
+
+    def session():
+        if not hasattr(local, 's'):
+            local.s = requests.Session()
+        return local.s
+
+    # 1. The facilities whose last inspection is in the window, chunk by
+    #    chunk, each chunk read twice (the list has no order to check).
+    listed = {}
+    first = datetime.strptime(start, fmt)
+    while first.strftime(fmt) <= today:
+        last = min(first + timedelta(days=MENDO_CHUNK_DAYS - 1), now)
+        a, b = first.strftime(fmt), last.strftime(fmt)
+        if _past_deadline():
+            _hold_window_start(MENDO_SOURCE, start, counted=False, key='list')
+            _set_group_status(MENDO_GROUP, 'skipped', f'fetch deadline reached while listing {a}')
+            return []
+        rows = _mendo_list(session(), a, b)
+        for _ in range(TP_DAY_REREADS):
+            again = _mendo_list(session(), a, b)
+            if set(again) == set(rows):
+                break
+            log.warning(f"  {MENDO_GROUP}: two reads of {a}..{b} listed different facilities; re-reading")
+            rows = again
+        else:
+            raise RuntimeError(f'{MENDO_GROUP}: the {a}..{b} facility list kept shifting')
+        listed.update(rows)
+        first = last + timedelta(days=1)
+    facilities = sorted((fid, row) for fid, row in listed.items() if _mendo_ships(_tp_title(row.get('name'))))
+    log.info(f"  {MENDO_GROUP}: {len(listed)} facilities inspected since {start}, {len(facilities)} read "
+             f"({len(listed) - len(facilities)} left out by name)")
+    if limit:
+        facilities = facilities[:max(5, min(limit, 40))]
+
+    # 2. Each facility's history: the inspections dated in the window.
+    def read_history(item):
+        fid, row = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        data = _tp_get_json(session(), f'{MENDO_API}inspectionsData/{fid}', MENDO_GROUP, MENDO_PORTAL)
+        time.sleep(TP_DELAY)
+        if not isinstance(data, list):
+            return item, None, 'deadline' if _past_deadline() else 'history not read'
+        return item, data, ''
+
+    todo, fac_failed = [], []
+    with ThreadPoolExecutor(max_workers=MENDO_WORKERS) as pool:
+        for (fid, row), hist, why in pool.map(read_history, facilities):
+            if hist is None:
+                fac_failed.append((fid, why))
+                continue
+            for insp in hist:
+                if not isinstance(insp, dict):
+                    continue
+                date = _tp_date(_tp_column(insp, 'Inspection Date:'))
+                if not date or date < start:
+                    continue
+                if not insp.get('inspectionId') or not insp.get('printablePath'):
+                    fac_failed.append((fid, 'an inspection has no id or report'))
+                    break
+                todo.append((row, str(insp['inspectionId']), date, insp['printablePath']))
+    for fid, why in fac_failed:
+        _hold_window_start(MENDO_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{fid}')
+    todo.sort(key=lambda t: (t[2], t[1]))            # oldest first: a cut drops the newest tail
+
+    # 3. Every report in the window; the form and the visit type decide.
+    def read_report(item):
+        row, insp_id, date, path = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            report, why = _mendo_report(_lake_get(_tp_abs_url(MENDO_PORTAL, path), referer=MENDO_PORTAL))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        if report and report.get('date') and report['date'] != date:
+            return item, None, "the report is another day's"
+        return item, report, why
+
+    results, unread, forms, types = [], [], collections_Counter(), collections_Counter()
+    with ThreadPoolExecutor(max_workers=MENDO_WORKERS) as pool:
+        for (row, insp_id, date, path), report, why in pool.map(read_report, todo):
+            if report is None:
+                unread.append((date, insp_id, why))
+                continue
+            forms[report['form']] += 1
+            if report['form'] != MENDO_FORM:
+                continue
+            types[report['type']] += 1
+            if not MENDO_ROUTINE_RE.match(report['type']):
+                continue
+            rec = _mendo_record(row, insp_id, path, report)
+            if rec:
+                results.append(rec)
+    for date, insp_id, why in unread:
+        _hold_freshness(MENDO_SOURCE, date, counted=(why != 'deadline'), key=insp_id)
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  {MENDO_GROUP}: {len(unread)} reports unread, held: {dict(whys.most_common(6))}")
+    log.info(f"  {MENDO_GROUP}: {len(todo)} reports opened; forms {dict(forms.most_common(8))}; "
+             f"permanent-food visit types {dict(types.most_common(8))}")
+    cut = sum(1 for _, w in fac_failed if w == 'deadline') + sum(1 for _, _, w in unread if w == 'deadline')
+    bad = len(fac_failed) + len(unread)
+    if len(unread) >= MENDO_UNREAD_ERROR_MIN and len(unread) * 2 > len(todo) and not cut:
+        raise RuntimeError(f"{MENDO_GROUP}: {len(unread)} of {len(todo)} reports unread; the report changed")
+    if fac_failed or len(unread) * 20 > max(20, len(todo)):
+        _set_group_status(MENDO_GROUP, 'skipped' if cut == bad else 'error',
+                          f"{len(fac_failed)} facilities and {len(unread)} reports unread")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not bad:
+        _note_source_lag(MENDO_GROUP, newest)
+    stats = _TP_STATS.get(MENDO_GROUP) or {}
+    log.info(f"{MENDO_GROUP}: {len(results)} routine inspections (newest {newest or 'none'}), "
+             f"{stats.get('requests', 0)} list and history requests")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -26276,6 +26600,7 @@ def main():
             (('alameda',), ALA_GROUP, fetch_alameda),
             (('annearundel', 'annapolis'), AA_GROUP, fetch_anne_arundel),
             (('siouxfalls',), SXF_GROUP, fetch_sioux_falls),
+            (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),

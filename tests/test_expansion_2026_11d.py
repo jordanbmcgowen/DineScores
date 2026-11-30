@@ -1599,7 +1599,143 @@ class SiouxFallsTest(unittest.TestCase):
         self.assertIn("(('siouxfalls',), SXF_GROUP, fetch_sioux_falls)", _pipeline_source())
         self.assertIn(dp.SXF_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
         self.assertNotIn(dp.SXF_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)     # the city's score is the score
-        self.assertIn(' siouxfalls"', _workflow_sunday() + '"')
+        self.assertIn(' siouxfalls ', _workflow_sunday() + ' ')
+
+
+class MendocinoCountyTest(unittest.TestCase):
+    def setUp(self):
+        data = json.loads(_read('mendocino', 'sample.json'))
+        self.rows, self.histories, self.reports, self.keys = (
+            data['rows'], data['histories'], data['reports'], data['keys'])
+        self.by_name = {r['name']: r for r in self.rows}
+
+    def _report(self, key):
+        return self.reports[self.keys[key]]
+
+    def test_report_grid_and_observations(self):
+        rep, why = dp._mendo_report(self._report('burger_king'))
+        self.assertEqual(why, '')
+        self.assertEqual((rep['form'], rep['type'], rep['date']),
+                         ('Permanent Food Inspection Report', 'Routine', '2026-09-03'))
+        self.assertEqual(sorted(rep['out']), [13, 35, 47, 50])
+        self.assertEqual([(o[0], o[2]) for o in rep['obs']], [(13, 'Major'), (35, 'Minor'), (47, 'Minor'), (50, '')])
+        lines, suspended = dp._mendo_lines(rep)
+        self.assertFalse(suspended)
+        # Major is priority; a minor on items 24 and up is core
+        self.assertEqual([v[1] for v in lines], ['priority', 'core', 'core', 'core'])
+        self.assertTrue(lines[0][2].startswith('The ice machine in rear storage room'))
+
+    def test_minor_risk_factor_items_and_the_inspectors_pest_words(self):
+        rep, _ = dp._mendo_report(self._report('bernillos'))
+        lines, _ = dp._mendo_lines(rep)
+        self.assertEqual([v[1] for v in lines], ['priority_foundation', 'priority_foundation'])
+        self.assertEqual(lines[0][2], 'Hot water measured 113 F after 1 minute.')
+        self.assertTrue(dp.has_active_pest_or_sewage(lines[1][2]))           # recorded droppings
+
+    def test_notes_under_an_item_marked_in_are_not_findings(self):
+        rep, why = dp._mendo_report(self._report('notes_only'))
+        self.assertEqual((why, rep['out']), ('', {}))
+        self.assertEqual([o[0] for o in rep['obs']], [34, 44, 44])
+        self.assertEqual(dp._mendo_lines(rep), ([], False))
+        # ... unless the inspector gave it a Severity and left the box on In
+        page = self._report('notes_only').replace(
+            '<strong>Observation: </strong>Dishwasher was repaired',
+            '<strong>Severity: </strong>Minor<br><strong>Observation: </strong>Dishwasher leaks', 1)
+        lines, _ = dp._mendo_lines(dp._mendo_report(page)[0])
+        self.assertEqual([(v[1], v[2][:16]) for v in lines], [('core', 'Dishwasher leaks')])
+
+    def test_other_forms_and_unreadable_pages(self):
+        self.assertEqual(dp._mendo_report(self._report('mobile')), ({'form': 'Mobile Food Inspection Report'}, ''))
+        self.assertEqual(dp._mendo_report(self._report('other_program'))[0]['form'],
+                         'Other Program Element Inspection Report')
+        self.assertEqual(dp._mendo_report('<html>Server Error</html>'), (None, 'not a report page'))
+        clean = self._report('clean')
+        self.assertEqual(dp._mendo_report(clean)[0]['out'], {})
+        # a grid that is not filled in is never a clean inspection
+        blank = clean.replace('box_checked', 'box_unchecked')
+        self.assertEqual(dp._mendo_report(blank), (None, 'only 0 boxes are ticked on the grid'))
+        short = re.sub(r'<tr>\s*<td style="text-align: left;">\s*52\..*?</tr>', '', clean, flags=re.S)
+        self.assertEqual(dp._mendo_report(short), (None, 'the grid has 51 items, not 52'))
+
+    def test_marked_item_without_words_ships_a_safe_title(self):
+        rep, _ = dp._mendo_report(self._report('bernillos'))
+        rep = dict(rep, obs=[], out={22: 'Sewage and wastewater properly disposed',
+                                     23: 'No rodents, insects, birds, or animals',
+                                     44: 'Premises; personal/cleaning items; vermin-proofing',
+                                     51: 'Permit Suspension', 52: 'Multiple Major Critical Risk Violations'})
+        lines, suspended = dp._mendo_lines(rep)
+        self.assertTrue(suspended)
+        self.assertEqual([v[2] for v in lines][:2], ['Wastewater properly disposed',
+                                                    'No rodents, insects, birds or animals'])
+        self.assertEqual(len(lines), 3)                                     # 51 and 52 are not lines
+        self.assertFalse(dp.has_active_pest_or_sewage(' ||| '.join(v[2] for v in lines)))
+        rec = dp._mendo_record(self.by_name["Bernillo's Inc"], 'ABC', 'x.cfm', rep)
+        self.assertEqual((rec['risk_score'], rec['results']), (65, 'Permit suspended'))
+
+    def test_names_left_out(self):
+        for name in ('Ukiah High School', 'Mendocino Presbyterian Church', 'Fort Bragg USD - Bus Garage',
+                     'Little Lake Grange #670', 'Camp Navarro', 'Dollar Tree #05853', 'El Cora Mexican Food Truck'):
+            self.assertFalse(dp._mendo_ships(name), name)
+        for name in ("Bernillo's Inc", 'Campbell Bros Confusion Hill LLC', 'The Gualala Hotel & Restaurant'):
+            self.assertTrue(dp._mendo_ships(name), name)
+
+    def _json(self, session, url, group, referer):
+        if '/search/' in url:
+            page = int(url.rsplit('/', 1)[1])
+            return self.rows[page:page + 2]                # overlapping pages, as the site answers
+        return self.histories.get(url.rsplit('/', 1)[1])
+
+    def _page(self, url, referer=None):
+        m = re.search(r'inspectionID=([0-9A-F-]+)', url)
+        if not m or m.group(1) not in self.reports:
+            raise dp.requests.RequestException('HTTP 500')
+        return self.reports[m.group(1)]
+
+    def test_fetch_lists_twice_reads_reports_and_holds_the_unread(self):
+        with mock.patch.object(dp, '_tp_get_json', side_effect=self._json) as get, \
+                mock.patch.object(dp, '_lake_get', side_effect=self._page), \
+                mock.patch.object(dp, 'TP_DELAY', 0), mock.patch.object(dp, 'MENDO_WORKERS', 1), \
+                mock.patch.object(dp, 'MENDO_CHUNK_DAYS', 100000), \
+                mock.patch.object(dp, '_hold_freshness') as hold, \
+                mock.patch.object(dp, '_set_group_status') as status:
+            out = dp.fetch_mendocino(since_date='2026-06-01')
+        searches = [c[0][1] for c in get.call_args_list if '/search/' in c[0][1]]
+        self.assertEqual(len(searches), 10)                # two reads of five pages (four rows, then empty)
+        self.assertEqual([(r['name'], r['inspection_date'], r['risk_score']) for r in out],
+                         [('Burger King 7431 WI', '2026-09-03', 92), ('Surf Motel & Gardens', '2026-10-09', 100),
+                          ("Bernillo's Inc", '2026-10-30', 96)])
+        rec = out[0]
+        self.assertEqual((rec['address'], rec['city'], rec['state'], rec['zip']),
+                         ('1355 S Main St', 'Willits', 'CA', '95490'))
+        self.assertEqual(rec['source_id'], 'mendocino_5c53a479-92ab-4635-bb8f-2b672b836134')
+        self.assertIn('_templates/571/_report_full.cfm?inspectionID=5C53A479', rec['source_url'])
+        # Burger King's 10-23 report did not load: dropped and held on its own
+        self.assertEqual([(c[0][1], c[1]['key'][:8], c[1]['counted']) for c in hold.call_args_list],
+                         [('2026-10-23', '4FBEE23A', True)])
+        status.assert_not_called()                         # one unread report is held, not a red run
+
+    def test_fetch_raises_when_the_list_keeps_shifting(self):
+        calls = {'n': 0}
+
+        def shifting(session, url, group, referer):
+            page = int(url.rsplit('/', 1)[1])
+            if page == 0:
+                calls['n'] += 1
+            return self.rows[calls['n'] % 3:][page:page + 2]
+
+        with mock.patch.object(dp, '_tp_get_json', side_effect=shifting), mock.patch.object(dp, 'TP_DELAY', 0), \
+                mock.patch.object(dp, 'MENDO_CHUNK_DAYS', 100000):
+            with self.assertRaises(RuntimeError):
+                dp.fetch_mendocino(since_date='2026-06-01')
+        with mock.patch.object(dp, '_tp_get_json', return_value=None), mock.patch.object(dp, 'TP_DELAY', 0):
+            with self.assertRaises(RuntimeError):                  # an unread list page is never an empty list
+                dp.fetch_mendocino(since_date='2026-06-01')
+
+    def test_registered(self):
+        self.assertIn("(('mendocino',), MENDO_GROUP, fetch_mendocino)", _pipeline_source())
+        self.assertIn(dp.MENDO_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(dp.MENDO_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(' mendocino"', _workflow_sunday() + '"')
 
 
 if __name__ == '__main__':
