@@ -660,6 +660,16 @@
    },
    "latest": "2026-11-19"
   },
+  "Sioux Falls SD": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "",
+    "latest": "2026-11-13",
+    "records": 1527,
+    "status": "ok"
+   },
+   "latest": "2026-11-13"
+  },
   "Snohomish County": {
    "last_run": {
     "at": "2026-11-30",
@@ -2008,6 +2018,10 @@
   "Santa Clara County Open Data": {
    "group": "Santa Clara County",
    "latest": "2026-10-10"
+  },
+  "Sioux Falls Health Department": {
+   "group": "Sioux Falls SD",
+   "latest": "2026-11-13"
   },
   "Smith County TX Health Dept": {
    "group": "MHD metros (midweek)",
