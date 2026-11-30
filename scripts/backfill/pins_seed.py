@@ -88,17 +88,38 @@ def seed_sql(pins):
         for rid, (lat, lng) in sorted(pins.items()))
 
 
-def fill_data_js(content, pins):
-    """(new content, records filled): coordinates for embedded records that have none."""
+def fill_data_js(content, pins, max_bytes=None):
+    """(new content, records filled): coordinates for embedded records that have none.
+
+    data.js sits just under Pages' size cap and every pin adds about eleven
+    bytes. With `max_bytes` the fill stops at the last pin that fits (file
+    order) instead of producing a file too big to deploy: the map pins job
+    failed on exactly that on 2026-11-30 and committed nothing, its misses
+    file included. A pin left out stays in D1, which is what the map reads
+    for the area in view.
+    """
     head, body = content.split('window.DATA = ', 1)
     recs = json.loads(body.rstrip(';\n'))
+
+    def dump(obj):
+        return json.dumps(obj, separators=(',', ':'), default=str)
+
+    room = None
+    if max_bytes is not None:
+        room = max_bytes - len((head + 'window.DATA = ' + dump(recs) + ';\n').encode('utf-8'))
     filled = 0
     for rec in recs:
         hit = pins.get(rec.get('i'))
         if hit and (rec.get('lt') is None or rec.get('ln') is None):
-            rec['lt'], rec['ln'] = round(hit[0], 6), round(hit[1], 6)
+            pinned = dict(rec, lt=round(hit[0], 6), ln=round(hit[1], 6))
+            if room is not None:
+                cost = len(dump(pinned).encode('utf-8')) - len(dump(rec).encode('utf-8'))
+                if cost > room:
+                    continue
+                room -= cost
+            rec['lt'], rec['ln'] = pinned['lt'], pinned['ln']
             filled += 1
-    return head + 'window.DATA = ' + json.dumps(recs, separators=(',', ':'), default=str) + ';\n', filled
+    return head + 'window.DATA = ' + dump(recs) + ';\n', filled
 
 
 def main(argv=None):

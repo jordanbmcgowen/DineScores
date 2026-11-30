@@ -76,6 +76,24 @@ class PinsSeedTests(unittest.TestCase):
         self.assertEqual((got[0]['lt'], got[0]['ln'], got[0]['rs']), (45.8, -108.52, 90))
         self.assertEqual(got[1:], recs[1:])
 
+    def test_fill_stops_at_the_size_cap(self):
+        # data.js sits just under Pages' cap: 2,646 pins added 28 KB to a file
+        # with 1 KB of room and the job failed (2026-11-30).
+        recs = [{'i': f'r{n}', 'n': 'A', 'lt': None, 'ln': None} for n in range(5)]
+        content = 'window.DATA = ' + json.dumps(recs, separators=(',', ':')) + ';\n'
+        pins = {f'r{n}': (45.123456, -108.123456) for n in range(5)}
+        full, filled = ps.fill_data_js(content, pins)
+        self.assertEqual(filled, 5)
+        one = (len(full) - len(content)) // 5
+        cap = len(content) + 2 * one + 3
+        out, filled = ps.fill_data_js(content, pins, max_bytes=cap)
+        self.assertEqual(filled, 2)
+        self.assertLessEqual(len(out.encode('utf-8')), cap)
+        got = json.loads(out.split('window.DATA = ', 1)[1].rstrip(';\n'))
+        self.assertEqual([r['lt'] for r in got], [45.123456, 45.123456, None, None, None])
+        self.assertEqual(ps.fill_data_js(content, pins, max_bytes=len(content))[1], 0)
+        self.assertEqual(ps.fill_data_js(content, pins, max_bytes=len(full)), (full, 5))
+
 
 if __name__ == '__main__':
     unittest.main()

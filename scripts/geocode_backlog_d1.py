@@ -403,9 +403,11 @@ def main(argv=None):
         from backfill.pins_seed import fill_data_js
         with open(args.data_js, encoding='utf-8') as f:
             content = f.read()
-        new_content, filled = fill_data_js(content, pins)
+        # As many as fit under the size cap; the rest stay in D1.
+        new_content, filled = fill_data_js(content, pins, max_bytes=dp.DATA_JS_MAX_BYTES)
         stats['embedded_records_filled'] = filled
-        if len(new_content) > dp.DATA_JS_MAX_BYTES:
+        stats['embedded_records_left_for_the_size_cap'] = fill_data_js(content, pins)[1] - filled
+        if len(new_content.encode('utf-8')) > dp.DATA_JS_MAX_BYTES:
             raise SystemExit(f'data.js would be over {dp.DATA_JS_MAX_BYTES:,} bytes')
         with open(args.data_js, 'w', encoding='utf-8') as f:
             f.write(new_content)

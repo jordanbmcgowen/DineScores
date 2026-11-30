@@ -55,7 +55,10 @@ across a refresh has to start from `main`'s new file anyway). Run
 `write_data_js` sizes every city's share of the file on
 `data/city_sizes.json`, so the new towns cannot take the established
 metros' share. `NEW_CITY_SHARE=0.03` lets each new city in at that share of
-its size while the metros hold less than theirs.
+its size while the metros hold less than theirs. `BASE_DATA_JS=<file>`
+starts from that file instead of `main`'s (2026-11-30: `main`'s file with
+the map pins job's coordinates filled in, which did not fit under the size
+cap on their own; the rebuild's trim made the room).
 
 Rules the scripts enforce: a seed statement stays under D1's 100 KB cap;
 data.js stays at or under `DATA_JS_MAX_BYTES`, and is written to a scratch

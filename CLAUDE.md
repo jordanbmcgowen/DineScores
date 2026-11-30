@@ -1,7 +1,7 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~69k restaurants embedded client-side (the 24 MB cap; 10,019 cities since
+~69k restaurants embedded client-side (the 24 MB cap; 10,046 cities since
 2026-11-30, each city's share sized on its true restaurant count), ~637k in
 the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
@@ -446,7 +446,13 @@ middleware.
   only, committed in the `data-refresh` concurrency group). The `from_run`
   input applies an earlier run's pins artifact (kept 7 days) without
   geocoding: the first apply (2026-11-30) wrote D1 but wrangler's false
-  failure skipped its data.js fill. Places nothing could place go
+  failure skipped its data.js fill. The fill stops at the size cap
+  (`fill_data_js(..., max_bytes=)`, a warning for what did not fit): data.js
+  sits ~1 KB under it and each pin adds eleven bytes, so the second apply
+  (2026-11-30, 2,646 embedded records) failed as "over the size cap" and
+  committed nothing, the misses file included; those pins went in with the
+  same day's rebuild (`BASE_DATA_JS` in `rebuild_data_js.sh`). A pin left out
+  is in D1, which the map reads for the area in view. Places nothing could place go
   to `data/geocode_misses.json` and are asked again after 60 days. Tests:
   `python3 -m unittest tests.test_geocode_backlog`.
 - `probe-sources.yml` — manual. Curls each portal from ubuntu/macOS/windows
@@ -611,8 +617,8 @@ read yet. The ones worth building next:
   3% of their size before the rebuild (uncapped they took 18% against New
   York's 0.2%); once the pools are full no cap is needed. A missing sizes
   file falls back to the old rule and never stops a run. Refresh the file at
-  every expansion. On 2026-11-30 the floors alone were 58,674 of the ~68,000
-  records that fit (10,019 cities): about 2,000 more towns and the floor has
+  every expansion. On 2026-11-30 the floors alone were 58,921 of the ~68,000
+  records that fit (10,046 cities): about 2,000 more towns and the floor has
   to drop again.
   History: the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779

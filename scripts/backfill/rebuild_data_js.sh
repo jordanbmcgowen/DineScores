@@ -18,13 +18,22 @@
 # places: use it while the established metros hold far less than their share
 # (compare a metro's count in the file with its size), or the new cities take
 # what the metros cannot fill yet.
+# BASE_DATA_JS=<file> starts from that file instead of origin/main's (main's
+# file with the map pins job's coordinates filled in, say).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 [ "$#" -ge 1 ] || { echo "usage: $0 <records.json.gz>..."; exit 2; }
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 git fetch -q origin main
-git show origin/main:public/data.js > "$WORK/main.data.js"
-echo "main is $(git rev-parse --short origin/main): $(stat -c %s "$WORK/main.data.js") bytes"
+if [ -n "${BASE_DATA_JS:-}" ]; then
+  # main's file with something applied first (the map pins job's coordinates
+  # when its own fill did not fit under the size cap): the trim below makes room
+  cp "$BASE_DATA_JS" "$WORK/main.data.js"
+  echo "base is $BASE_DATA_JS: $(stat -c %s "$WORK/main.data.js") bytes"
+else
+  git show origin/main:public/data.js > "$WORK/main.data.js"
+  echo "main is $(git rev-parse --short origin/main): $(stat -c %s "$WORK/main.data.js") bytes"
+fi
 FILES=("$@")
 if [ -n "${NEW_CITY_SHARE:-}" ]; then
   python3 - "$NEW_CITY_SHARE" "$WORK/capped.json.gz" "$@" <<'PY'
