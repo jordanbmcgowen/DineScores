@@ -200,6 +200,16 @@
    },
    "latest": "2026-11-05"
   },
+  "District Health Department 10 MI": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "",
+    "latest": "2026-11-29",
+    "records": 1005,
+    "status": "ok"
+   },
+   "latest": "2025-10-19"
+  },
   "El Paso": {
    "last_run": {
     "at": "2026-11-23",
@@ -991,6 +1001,20 @@
   "Detroit Open Data": {
    "group": "Detroit",
    "latest": "2026-11-05"
+  },
+  "District Health Department #10 (MI)": {
+   "group": "District Health Department 10 MI",
+   "hold": {
+    "date": "2025-10-20",
+    "failures": {
+     "2025-10-20|db60f090-806c-4bd2-9a57-2d2f3b259a6f": 1,
+     "2025-11-12|1b9f0296-7dbb-4bd6-9593-51169831dd2c": 1,
+     "2025-11-13|3f647d67-1e62-453d-a678-2829431b9fa3": 1,
+     "2026-01-07|12fdaa42-1ad6-46de-88db-d30190e25dac": 1,
+     "2026-08-21|acc9902d-70da-489b-a4b4-130b78931043": 1
+    }
+   },
+   "latest": "2025-10-19"
   },
   "Douglas County CO Health Dept": {
    "group": "MHD metros",
