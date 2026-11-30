@@ -40,6 +40,16 @@
    },
    "latest": "2026-10-05"
   },
+  "Anne Arundel County MD": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "source's own newest row is 2026-09-30 (61d old); nothing newer published",
+    "latest": "2026-09-30",
+    "records": 5279,
+    "status": "ok"
+   },
+   "latest": "2026-09-30"
+  },
   "Arlington": {
    "last_run": {
     "at": "2026-11-22",
@@ -834,6 +844,10 @@
   "Anchorage Health Department": {
    "group": "Anchorage",
    "latest": "2026-10-05"
+  },
+  "Anne Arundel County Department of Health": {
+   "group": "Anne Arundel County MD",
+   "latest": "2026-09-30"
   },
   "Arapahoe County Health Dept": {
    "group": "MHD metros",
