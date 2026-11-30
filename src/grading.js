@@ -123,16 +123,18 @@ const STATE_BOUNDS = {
   MO: [35.99, 40.62, -95.78, -89.10],
 };
 const COORD_MARGIN = 0.6;
-// Hawaii is outside CONUS: a point inside this box is plausible for an HI
-// record and for nothing else (mirrors OUTSIDE_CONUS_BOUNDS in the pipeline).
+// Hawaii and Alaska are outside CONUS: a point inside a state's box is
+// plausible for that state's records and for nothing else (mirrors OUTSIDE_CONUS_BOUNDS in the pipeline).
 const OUTSIDE_CONUS_BOUNDS = {
   HI: [18.80, 22.35, -160.40, -154.70],
+  AK: [51.20, 71.50, -180.00, -129.90],
 };
 
 function coordsPlausible(lat, lng, state) {
   let st = (state || '').trim().toUpperCase();
   if (st === 'TEXAS') st = 'TX';
   if (st === 'HAWAII') st = 'HI';
+  if (st === 'ALASKA') st = 'AK';
   const outside = OUTSIDE_CONUS_BOUNDS[st];
   if (outside) {
     const [os, on, ow, oe] = outside;

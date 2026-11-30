@@ -1814,6 +1814,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # score (100 - the city's demerit total, kept in original_score), an
     # official number like Richardson's: never re-scored.
     'McKinney Health Inspections',
+    # Accela EnvisionConnect portals: Snohomish County's Washington form
+    # marks items 1-27 red (its points are the county's score, like King
+    # County's) and Anchorage marks each line critical or not under its own
+    # 0-100 score: never re-tiered or re-scored.
+    'Snohomish County Health Department', 'Anchorage Health Department',
     # Fort Worth and Frisco (MyHealthDepartment): the same Texas form. The
     # portal's score is the form's demerit total and each line's tier is its
     # form item's weight (items 1-20 three points, 21-33 two, 34-47 one;

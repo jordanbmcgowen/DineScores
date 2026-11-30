@@ -1448,6 +1448,7 @@ COORD_MARGIN = 0.6  # ° of slack around state boxes (metro suburbs, borders)
 # plausible only inside it. Mirrored in src/grading.js.
 OUTSIDE_CONUS_BOUNDS = {
     'HI': (18.80, 22.35, -160.40, -154.70),
+    'AK': (51.20, 71.50, -180.00, -129.90),
 }
 
 
@@ -1460,6 +1461,8 @@ def coords_plausible(lat, lng, state=None):
         st = 'TX'
     if st == 'HAWAII':
         st = 'HI'
+    if st == 'ALASKA':
+        st = 'AK'
     outside = OUTSIDE_CONUS_BOUNDS.get(st)
     if outside:
         os_, on, ow, oe = outside
@@ -22310,6 +22313,368 @@ def fetch_michigan(since_date=None, limit=None):
     return results
 
 
+# ─── ACCELA ENVISIONCONNECT "PRESSAGENT" (Snohomish County WA, Anchorage AK) ──
+# Both health departments publish on the same vendor portal
+# (<agency>online.envisionconnect.com, probed live 2026-11-02 and
+# 2026-11-30). Its public page calls a JSON API with no login:
+#   POST /api/pressAgentClient/searchFacilities   name / street / city / ZIP
+#   GET  .../programs?FacilityId=                 a facility's permits
+#   GET  .../inspections?ProgramId=               a permit's whole history,
+#                                                 violations inline
+# No endpoint has a date filter, so every run lists every facility, reads
+# every permit of the kinds that ship and keeps the inspections inside the
+# window (Snohomish ~9,000 requests, Anchorage ~4,000; each answers in
+# ~0.3 s).
+# Snohomish's search answers at most 50 rows, sorted by name, and matches
+# SQL LIKE '<input>%' (character classes work: '[^A-Z0-9]'). A full answer
+# is split one character deeper (_ec_enumerate); a place named exactly the
+# prefix sorts first, so it is in the 50 rows already read. Anchorage's
+# search answers its whole list in one call.
+# Snohomish publishes Washington violation points like King County (0 is
+# clean; red items, codes 1-27, are the food-safety ones): risk = 100 -
+# points. Anchorage publishes a 0-100 score (100 minus the points of the
+# cited items, checked) and marks each line critical or not. Neither
+# publishes a letter. Anchorage scores Regular and Reinspection visits only
+# (its page draws the score for those two service codes); openings,
+# complaints and ownership changes are not shipped. Snohomish's permit type
+# (PE_DESCRIPTION) leaves out schools, mobile units, caterers and vending
+# machines; Anchorage has no type, so those go by name.
+EC_SITES = {
+    'snohomish': {
+        'base': 'https://snohomishonline.envisionconnect.com',
+        'oid': '0c75a5fa-3183-4b7c-b28e-a72200ed49a9',
+        'group': 'Snohomish County', 'source': 'Snohomish County Health Department',
+        'state': 'WA', 'id_prefix': 'sno', 'scale': 'wa-points', 'search_cap': 50,
+        'min_facilities': 2400, 'reread_days': 30,
+        'program_exclude': re.compile(
+            r'school|mobile|vending|catering|camp/park|donated|plan review|change of ownership', re.I),
+        'city_map': {'Lynwood': 'Lynnwood'},
+    },
+    'anchorage': {
+        'base': 'https://anchorageonline.envisionconnect.com',
+        'oid': 'da0e8f78-b3b3-4401-ab82-a84300964cf7',
+        'group': 'Anchorage', 'source': 'Anchorage Health Department',
+        'state': 'AK', 'id_prefix': 'anc', 'scale': 'score', 'search_cap': None,
+        'min_facilities': 1500, 'reread_days': 180,
+        'service_codes': frozenset({'001', '005'}),      # Regular, Reinspection
+        'default_city': 'Anchorage',
+        'city_map': {'Anchroage': 'Anchorage', 'Ft Richardson': 'JBER', 'Jber': 'JBER'},
+        'name_exclude': re.compile(
+            r'(?<!fixed )mobile\b|push ?cart|\btruck\b|cannabis|marijuana|dispensary|commissary', re.I),
+    },
+}
+EC_WORKERS = int(os.environ.get('EC_WORKERS', '3'))
+EC_DELAY = float(os.environ.get('EC_DELAY', '0.1'))
+EC_RETRIES = 4
+EC_TIMEOUT = 60
+EC_HISTORY_DAYS = 400
+EC_TEST_WINDOW_DAYS = 60
+EC_UNREAD_ERROR_MIN = 10              # unread facilities in one run that make it red
+EC_MAX_DEPTH = 40                     # characters of a name prefix
+EC_NAME_CHARS = list('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') + list(" #&'.+@()/!,:;\"*$-")
+EC_NAME_REST = "[^A-Z0-9 #&'.+@()/!,:;\"*$-]"      # every character not in EC_NAME_CHARS
+EC_WA_RED_CODES = 27                  # Washington's form: items 1-27 are red (food safety)
+EC_SEWAGE_TITLE = 'Wastewater properly disposed'
+_EC_LOCAL = threading.local()
+
+
+def _ec_call(site, what, body=None, **query):
+    """One API call -> the decoded JSON list. Raises RequestException when
+    the retries are spent or the answer is not a list."""
+    cfg = EC_SITES[site]
+    s = getattr(_EC_LOCAL, 'session', None)
+    if s is None:
+        s = _EC_LOCAL.session = requests.Session()
+        s.headers.update({'User-Agent': CHROME_UA, 'Accept': 'application/json'})
+    url = f"{cfg['base']}/api/pressAgentClient/{what}"
+    q = {'PressAgentOid': cfg['oid']}
+    q.update(query)
+    last = ''
+    for attempt in range(1, EC_RETRIES + 1):
+        try:
+            time.sleep(EC_DELAY)
+            if body is None:
+                r = s.get(url, params=q, timeout=EC_TIMEOUT)
+            else:
+                r = s.post(url, params=q, json=body, timeout=EC_TIMEOUT)
+            if r.status_code == 200:
+                data = r.json()
+                if isinstance(data, list):
+                    return data
+                last = 'the answer is not a list'
+            else:
+                last = f'HTTP {r.status_code}'
+        except (requests.RequestException, ValueError) as e:
+            last = str(e)[:100]
+        if attempt == EC_RETRIES or _past_deadline():
+            break
+        time.sleep(3 * attempt)
+    raise requests.RequestException(f'{what}: {last}')
+
+
+def _ec_split(body, rows, cap):
+    """The searches that replace one that came back full (`cap` rows).
+    Names are split one character deeper. When every row carries the same
+    name, more than `cap` places share it and no name prefix can separate
+    them: that name is also split on the ZIP."""
+    name, zp = body.get('FacilityName', ''), body.get('Zip')
+    out = []
+    if zp is None:
+        if len(name) >= EC_MAX_DEPTH:
+            raise RuntimeError(f'a search for {name!r} still answers {cap} rows')
+        out += [{'FacilityName': name + c} for c in EC_NAME_CHARS] + [{'FacilityName': name + EC_NAME_REST}]
+        if len({' '.join(str(r.get('FacilityName') or '').upper().split()) for r in rows}) > 1:
+            return out
+        zp = ''
+    if len(zp) >= 5:
+        raise RuntimeError(f'more than {cap} places named {name!r} in ZIP {zp}')
+    out += [dict(body, Zip=zp + d) for d in '0123456789']
+    if not zp:
+        out.append(dict(body, Zip='[^0-9]'))
+    return out
+
+
+def _ec_enumerate(site):
+    """({FacilityId: search row}, searches made) for every facility of the
+    site. Raises when a search fails or cannot be split: a partial list must
+    never read as closures."""
+    cap = EC_SITES[site]['search_cap']
+    found, level, searches = {}, [{}], 0
+    while level:
+        with ThreadPoolExecutor(max_workers=EC_WORKERS) as pool:
+            answers = list(pool.map(lambda b: _ec_call(site, 'searchFacilities', body=b), level))
+        searches += len(level)
+        nxt = []
+        for body, rows in zip(level, answers):
+            for r in rows:
+                if r.get('FacilityId'):
+                    found[r['FacilityId']] = r
+            if cap and len(rows) >= cap:
+                nxt += _ec_split(body, rows, cap)
+        level = nxt
+    return found, searches
+
+
+def _ec_place(fac, cfg):
+    """(street, city, zip) from a search row, city '' when unreadable.
+    CityStateZip is 'EVERETT WA 98208-5283 ', with a few garbled rows
+    ('ANCHORAGE S 99515', 'ANCHORAGE AK 9501', '(none)')."""
+    street = ' '.join(str(fac.get('Address') or '').split())
+    csz = ' '.join(str(fac.get('CityStateZip') or '').split())
+    m = re.match(r'^(.*?)\s+[A-Z]{1,2}\s+(-?[\d-]*)$', csz)
+    city, tail = (m.group(1), m.group(2)) if m else ('', '')
+    z = re.match(r'(\d{5})(?:-?\d{0,4})$', tail)
+    city = _nc_title(re.sub(r'[^A-Za-z .\'-]', '', city).strip())
+    if city.lower() == 'none':
+        city = ''
+    city = cfg.get('city_map', {}).get(city, city) or cfg.get('default_city', '')
+    # the portal files a suite after its number: '617 128TH ST 101 STE'
+    street = re.sub(r'\s+([\w-]+)\s+(STE|BLDG|UNIT)$', r' \2 \1', street, flags=re.I)
+    return _ec_ordinals(_nc_title(street)), city, (z.group(1) if z else '')
+
+
+def _ec_ordinals(s):
+    """'128Th St Se' -> '128th St SE' (what str.title() does to ordinals
+    and compass points)."""
+    s = re.sub(r'(?<=\d)(St|Nd|Rd|Th)\b', lambda m: m.group().lower(), s)
+    return re.sub(r'\b(Ne|Nw|Se|Sw)\b', lambda m: m.group().upper(), s)
+
+
+def _ec_facility_ships(fac, cfg):
+    name = str(fac.get('FacilityName') or '')
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        return False
+    ex = cfg.get('name_exclude')
+    return not (ex and ex.search(name))
+
+
+def _ec_program_ships(program, cfg):
+    if str(program.get('ProgramCategory') or '').strip().upper() != 'FOOD':
+        return False
+    ex = cfg.get('program_exclude')
+    return not (ex and ex.search(str(program.get('PE_DESCRIPTION') or '')))
+
+
+def _ec_observation(memo, scale):
+    """The inspector's own words from a line's memo. Anchorage prints the
+    code's text first and the observation after '***'; Snohomish writes
+    paragraphs, one of them the quoted rule '(WAC 246-215-...) ...'."""
+    memo = str(memo or '').replace('\r', '')
+    if scale == 'score':
+        m = re.search(r'\*{2,}', memo)
+        if not m:
+            return ''
+        text = re.sub(r'\*+', ' ', memo[m.end():])
+    else:
+        text = ' '.join(p for p in re.split(r'\n\s*\n', memo)
+                        if p.strip() and not re.match(r'\s*\(?\s*WAC\b', p))
+    return _mi_sentence(' '.join(text.split()))
+
+
+def _ec_line(v, scale):
+    """[category, tier, text] for one cited line."""
+    title = ' '.join(str(v.get('violation_description') or v.get('violation_text') or '').split())
+    code = re.match(r'\d+', str(v.get('violation_code') or '') or title)
+    title = re.sub(r'^\d+\s*-\s*', '', title)
+    title = re.sub(r'\s*\(\d+ points[^)]*\)', '', title)
+    if title.isupper():
+        title = title.capitalize()
+    if scale == 'wa-points':
+        tier = 'priority' if code and 0 < int(code.group()) <= EC_WA_RED_CODES else 'core'
+    else:
+        degree = str(v.get('violation_degree') or '').strip().upper()
+        tier = 'priority' if degree == 'C' or (not degree and (v.get('points') or 0) >= 2) else 'core'
+    category = classify_violation(title)[0]
+    obs = _ec_observation(v.get('v_memo'), scale)
+    # a pest or sewage item's TITLE must not read as a finding (see
+    # CITED_PEST_ITEM_TITLES); the inspector's words still reach the rule
+    if re.search(r'\b(?:insects?|rodents?|pests?|vermin)\b', title, re.I):
+        shown = HH_PEST_TITLE if obs else title
+    elif re.search(r'\bsewage\b', title, re.I):
+        shown = EC_SEWAGE_TITLE
+    else:
+        shown = title
+    return [category, tier, (f'{shown}: {obs}' if obs else shown)[:500]]
+
+
+def _ec_record(cfg, fac, insp):
+    """(record, None) for one inspection, (None, why) when it does not ship."""
+    date = sane_inspection_date(str(insp.get('activity_date') or '')[:10])
+    if not date:
+        return None, 'no date'
+    codes = cfg.get('service_codes')
+    if codes and (str(insp.get('servicecode') or '') not in codes
+                  or str(insp.get('Category') or '01') != '01'):
+        return None, f"service {' '.join(str(insp.get('service') or '').split()) or '(none)'}"
+    try:
+        score = float(insp.get('score'))
+    except (TypeError, ValueError):
+        return None, 'no score'
+    name = ' '.join(str(fac.get('FacilityName') or '').split())
+    street, city, zp = _ec_place(fac, cfg)
+    oid = str(insp.get('Oid') or '')
+    if not name or not street or not city or not oid:
+        return None, 'no name, address or id'
+    lines = insp.get('violations') or []
+    violations = [_ec_line(v, cfg['scale']) for v in lines]
+    if cfg['scale'] == 'wa-points':
+        risk, original = max(0, min(100, 100 - int(round(score)))), int(round(score))
+    else:
+        risk = original = max(0, min(100, int(round(score))))
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    return {
+        'name': re.sub(r'(?<=\d)(St|Nd|Rd|Th)\b', lambda m: m.group().lower(), _ok_name(name)),
+        'address': street,
+        'city': city,
+        'state': cfg['state'],
+        'zip': zp,
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': original,
+        'risk_score': risk,
+        'priority_violations': pv,
+        'priority_foundation_violations': 0,
+        'core_violations': len(violations) - pv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': _nc_title(' '.join(str(insp.get('service') or '').split())),
+        'results': '',
+        'source': cfg['source'],
+        'source_url': f"{cfg['base']}/#/pa1/search",
+        'source_id': f"{cfg['id_prefix']}_{oid}",
+        'metro': '',
+    }, None
+
+
+def _ec_fetch(site, since_date=None, limit=None):
+    """Every inspection of the site's food permits dated inside the window.
+    The window never starts later than the site's reread_days ago (late
+    posting: Anchorage publishes months behind); full mode with no
+    --since-date reads EC_HISTORY_DAYS, test mode EC_TEST_WINDOW_DAYS."""
+    cfg = EC_SITES[site]
+    group, source = cfg['group'], cfg['source']
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=cfg['reread_days'])).strftime(fmt))
+    else:
+        start = (now - timedelta(days=EC_TEST_WINDOW_DAYS if limit else EC_HISTORY_DAYS)).strftime(fmt)
+    log.info(f"Fetching {group} data (since={start}, limit={limit}, workers={EC_WORKERS})")
+    try:
+        facilities, searches = _ec_enumerate(site)
+    except requests.RequestException as e:
+        raise RuntimeError(f'{group}: the facility list could not be read ({e})')
+    if len(facilities) < cfg['min_facilities']:
+        raise RuntimeError(f"{group}: only {len(facilities)} facilities listed "
+                           f"(expected {cfg['min_facilities']}+); the site changed")
+    todo = sorted(fid for fid, fac in facilities.items() if _ec_facility_ships(fac, cfg))
+    log.info(f"  {group}: {len(facilities)} facilities listed in {searches} searches, "
+             f"{len(todo)} to read ({len(facilities) - len(todo)} left out by name)")
+    if limit:
+        todo = todo[-max(10, min(limit * 2, 80)):]
+
+    def read(fid):
+        if _past_deadline():
+            return fid, None, 'deadline'
+        try:
+            programs = [p for p in _ec_call(site, 'programs', FacilityId=fid) if p.get('ProgramId')]
+            return fid, [(p, _ec_call(site, 'inspections', ProgramId=p['ProgramId']))
+                         for p in programs if _ec_program_ships(p, cfg)], ''
+        except requests.RequestException as e:
+            return fid, None, str(e)[:80]
+
+    results, unread, skipped, seen, newest, done = [], [], defaultdict(int), set(), '', 0
+    with ThreadPoolExecutor(max_workers=EC_WORKERS) as pool:
+        for fid, programs, why in pool.map(read, todo):
+            done += 1
+            if done % 500 == 0:
+                log.info(f"  {group}: {done}/{len(todo)} facilities read, {len(results)} inspections")
+            if programs is None:
+                unread.append((fid, why))
+                continue
+            for _program, inspections in programs:
+                for insp in inspections:
+                    rec, reason = _ec_record(cfg, facilities[fid], insp)
+                    if rec is None:
+                        skipped[reason] += 1
+                        continue
+                    newest = max(newest, rec['inspection_date'])
+                    if rec['inspection_date'] < start or rec['source_id'] in seen:
+                        continue
+                    seen.add(rec['source_id'])
+                    results.append(rec)
+    if skipped:
+        log.info(f"  {group}: not shipped {dict(sorted(skipped.items(), key=lambda kv: -kv[1])[:8])}")
+    _note_source_lag(group, newest)
+    for fid, why in unread:
+        _hold_window_start(source, start, counted=(why != 'deadline'), key=fid)
+    if unread:
+        cut = sum(1 for _, why in unread if why == 'deadline')
+        log.warning(f"  {group}: {len(unread)} facilities unread, held: {[u for u in unread[:4]]}")
+        if cut:
+            _set_group_status(group, 'skipped', f'{cut} facilities not read before the deadline')
+        elif len(unread) * 2 > len(todo):
+            raise RuntimeError(f'{group}: {len(unread)} of {len(todo)} facilities unread')
+        elif len(unread) >= EC_UNREAD_ERROR_MIN:
+            _set_group_status(group, 'error', f'{len(unread)} facilities unread')
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"{group}: {len(results)} inspections from {len(todo)} facilities")
+    return results
+
+
+def fetch_snohomish(since_date=None, limit=None):
+    """Snohomish County WA (Everett, Lynnwood, Marysville, Edmonds)."""
+    return _ec_fetch('snohomish', since_date, limit)
+
+
+def fetch_anchorage(since_date=None, limit=None):
+    """Municipality of Anchorage AK (Anchorage, Eagle River, Girdwood)."""
+    return _ec_fetch('anchorage', since_date, limit)
+
+
 # ─── MONTGOMERY COUNTY, PA (Tyler publicportals, the Georgia/Louisiana API) ──
 # The Montgomery County Office of Public Health (Norristown, Lower Merion,
 # Abington, King of Prussia ...) publishes on Tyler's publicportals product
@@ -23850,7 +24215,9 @@ def main():
             (('marin',), MARIN_GROUP, fetch_marin),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
-            (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan)):
+            (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),
+            (('snohomish', 'everett'), EC_SITES['snohomish']['group'], fetch_snohomish),
+            (('anchorage',), EC_SITES['anchorage']['group'], fetch_anchorage)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 
