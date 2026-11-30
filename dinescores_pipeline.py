@@ -21934,6 +21934,377 @@ def fetch_oklahoma(since_date=None, limit=None):
     return results
 
 
+# ─── MICHIGAN COUNTIES (Sword Solutions: eight county health departments) ────
+# Oakland, Wayne (outside Detroit, which has its own source), Washtenaw
+# (Ann Arbor), Livingston, Muskegon, Allegan, Grand Traverse (Traverse City)
+# and Marquette counties publish their food service inspections on
+# swordsolutions.com/inspections, a WordPress page over JSON calls to
+# admin-ajax.php (robots.txt allows that path). Probed live 2026-11-30:
+#   get_locations  one row per location inspected in [from_date, to_date],
+#                  20 a page, sorted by name. A ONE-DAY range answers that
+#                  day's inspection header for each location (HeaderID,
+#                  IncidentType, IncidentDate, address, coordinates). A longer
+#                  range answers ONE header per location and not the newest
+#                  (a place inspected 11/10 and 11/20 listed once, with the
+#                  11/10 visit), so the fetcher lists day by day.
+#   get_details    one inspection's cited violations: the Food Code section,
+#                  the county's own tier (PfcFlag P / F / C) and the
+#                  inspector's words (Comments; Oakland writes them in
+#                  Problems and leaves Comments empty).
+# No score is published ('Score' and 'CriticalCount' are 0 on every row):
+# risk = 100 - 5P - 2PF - C over the cited lines, tiers as the county states
+# them. Only ROUTINE inspections ship (MI_ROUTINE_RE). A follow-up reprints
+# the routine visit's items with a note on each ("CORRECTED", "PLUMBING
+# REPAIRED"), so its lines are not new citations; Oakland's consultations and
+# complaint investigations carry no lines at all and would each read as a
+# clean 100; 60-day, new-owner and change-of-ownership visits are openings.
+# A line ships as the inspector's words alone. The code's title is used only
+# when there are none, and never when the title itself would read as a pest
+# or sewage finding ("Controlling Pests"): then the line is "Food Code
+# <section>".
+# The list has no establishment type: schools, churches, mobile and
+# transitory units (STFU) and concessions are left out by name.
+# The counties post at very different speeds (2026-11-30: Oakland, Washtenaw,
+# Livingston and Marquette within two weeks; Muskegon and Wayne about two
+# months late; Grand Traverse eight months; Allegan a year), so each county
+# is its own source label with its own window: MI_REREAD_DAYS before its own
+# newest shipped inspection, never more than MI_HISTORY_DAYS back. An
+# inspection posted with a date more than MI_REREAD_DAYS before the county's
+# newest is missed.
+MI_AJAX = 'https://swordsolutions.com/wp-admin/admin-ajax.php'
+MI_PORTAL = 'https://swordsolutions.com/inspections/'
+MI_GROUP = 'Michigan counties'
+MI_COUNTIES = {
+    65: ('Oakland', 'Oakland County Health Division'),
+    33: ('Wayne', 'Wayne County Public Health Division'),
+    28: ('Washtenaw', 'Washtenaw County Health Department'),
+    31: ('Livingston', 'Livingston County Health Department'),
+    32: ('Muskegon', 'Public Health Muskegon County'),
+    38: ('Allegan', 'Allegan County Health Department'),
+    40: ('Grand Traverse', 'Grand Traverse County Health Department'),
+    39: ('Marquette', 'Marquette County Health Department'),
+}
+MI_TEST_COUNTIES = (28, 31)
+MI_WORKERS = int(os.environ.get('MI_WORKERS', '4'))
+MI_DELAY = float(os.environ.get('MI_DELAY', '0.15'))
+MI_RETRIES = 4
+MI_TIMEOUT = 90
+MI_PAGE_ROWS = 20
+MI_MAX_PAGES = 60                     # 1,200 locations in one county on one day: the list changed
+MI_REREAD_DAYS = 30
+MI_HISTORY_DAYS = 400
+MI_TEST_WINDOW_DAYS = 7
+MI_UNKNOWN_TIER_MAX_SHARE = 0.2
+MI_TIERS = {'P': 'priority', 'F': 'priority_foundation', 'C': 'core',
+            'N': 'priority'}          # 'N': the page's "Violation (Critical)", pre-2013 codes
+MI_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+MI_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:stfu|mobile|food ?trucks?|push ?carts?|trailers?|concessions?|vending|temporary|"
+    r"church(?!'?s\b)|parish|methodist|lutheran|presbyterian|baptist|catholic|"
+    r"food servic\w*|food svc)\b", re.I)
+MI_BOX = (41.6, 48.4, -90.5, -82.3)   # the state, for the portal's own coordinates
+_MI_LOCAL = threading.local()
+
+
+def _mi_call(action, **params):
+    """One admin-ajax call -> the decoded JSON list. Raises RequestException
+    when the answer is not a list (WordPress answers '0' to a failed action)."""
+    s = getattr(_MI_LOCAL, 'session', None)
+    if s is None:
+        s = _MI_LOCAL.session = requests.Session()
+        s.headers.update({'User-Agent': CHROME_UA, 'Referer': MI_PORTAL})
+    q = {'action': action}
+    q.update(params)
+    last = ''
+    for attempt in range(1, MI_RETRIES + 1):
+        try:
+            time.sleep(MI_DELAY)
+            r = s.get(MI_AJAX, params=q, timeout=MI_TIMEOUT)
+            if r.status_code == 200:
+                data = _mi_decode(r.content)
+                if isinstance(data, list):
+                    return data
+                last = 'the answer is not a list'
+            else:
+                last = f'HTTP {r.status_code}'
+        except (requests.RequestException, ValueError) as e:
+            last = str(e)[:100]
+        if attempt == MI_RETRIES or _past_deadline():
+            break
+        time.sleep(4 * attempt)
+    raise requests.RequestException(last)
+
+
+def _mi_decode(raw):
+    """The JSON body. The site sends Windows-1252 bytes inside some comments
+    (a degree sign), which are not UTF-8."""
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        text = raw.decode('cp1252', errors='replace')
+    return json.loads(text)
+
+
+def _mi_day_rows(county, day):
+    """The inspection headers of one county on one day (ISO), every page."""
+    mdy = datetime.strptime(day, '%Y-%m-%d').strftime('%m/%d/%Y')
+    rows, seen = [], set()
+    for page in range(MI_MAX_PAGES):
+        got = _mi_call('get_locations', County=county, Address='', City='', License='', Name='',
+                       from_date=mdy, to_date=mdy, partial='on', page=page, type='sword', total=10)
+        for r in got:
+            if not isinstance(r, dict):
+                raise requests.RequestException('a list row is not an object')
+            hid = str(r.get('HeaderID') or '')
+            if not hid or hid in seen:
+                continue
+            seen.add(hid)
+            rows.append(r)
+        if len(got) < MI_PAGE_ROWS:
+            return rows
+    raise RuntimeError(f'Michigan county {county}: {day} still lists rows after {MI_MAX_PAGES} pages')
+
+
+def _mi_city(raw, county):
+    """'TOWNSHIP OF WEST BLOOMFIELD' -> 'West Bloomfield Township', 'VILLAGE
+    OF MILFORD' -> 'Milford', 'COMMERCE TWP' -> 'Commerce Township', and
+    Oakland's 'Novi City' -> 'Novi' (the county has no town named '... City')."""
+    s = ' '.join((raw or '').split())
+    m = re.match(r'^(?:charter )?township of (.+)$', s, re.I) or re.match(r'^(.+?)\s+twp\.?$', s, re.I)
+    if m:
+        return f'{_nc_title(m.group(1))} Township'
+    s = re.sub(r'^(?:city|village) of ', '', s, flags=re.I)
+    if county == 65:
+        s = re.sub(r'\s+city$', '', s, flags=re.I)
+    return _nc_title(s)
+
+
+def _mi_line(d):
+    """(tier or None, text) for one cited violation."""
+    g = lambda k: ' '.join(str(d.get(k) or '').split())
+    code = g('Violation')
+    title = re.sub(r'^\s*' + re.escape(code) + r'\s*-\s*', '', g('ViolationCategory')).strip(' .') if code else g('ViolationCategory')
+    words = g('Comments')
+    if not words:
+        words = '; '.join(x for x in (g('Items'), g('Problems'), g('Locations')) if x)
+    if not words:
+        words = title
+        if not words or has_active_pest_or_sewage(words) or _mi_title_names_pest(words):
+            words = f'Food Code {code}' if code else 'Violation cited'
+    return MI_TIERS.get(g('PfcFlag').upper()), _mi_sentence(words)[:500]
+
+
+def _mi_sentence(s):
+    """An ALL-CAPS narrative in sentence case (Washtenaw's inspectors write
+    in capitals); anything else as written."""
+    if not s.isupper():
+        return s
+    s = re.sub(r'(^|[.!?:]\s+)([a-z])', lambda m: m.group(1) + m.group(2).upper(), s.lower())
+    s = re.sub(r'\b(tcs|pic|rte|phf)\b', lambda m: m.group(1).upper(), s)
+    return re.sub(r'(\d\s?)(f|ppm)\b', lambda m: m.group(1) + ('F' if m.group(2) == 'f' else 'ppm'), s)
+
+
+def _mi_title_names_pest(title):
+    return bool(re.search(r'\b(?:pests?|rodents?|insects?|vermin|sewage)\b', title or '', re.I))
+
+
+def _mi_record(row, details, county):
+    """The record for one routine inspection and the lines whose tier the
+    county did not state; None when the header is unusable."""
+    label = MI_COUNTIES[county][1]
+    name = ' '.join(str(row.get('Name') or '').split())
+    street = ' '.join(str(row.get('Address') or '').split())
+    city = _mi_city(row.get('City'), county)
+    date = str(row.get('IncidentDate') or '')[:10]
+    if not name or not street or not city or len(date) != 10:
+        return None, 0
+    violations, unknown = [], 0
+    for d in details:
+        if not isinstance(d, dict):
+            return None, 0
+        tier, text = _mi_line(d)
+        cat, kw_tier, _ = classify_violation(text)
+        if tier is None:
+            unknown += 1
+            tier = kw_tier
+        violations.append([cat, tier, text])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    lat = lng = None
+    try:
+        la, lo = float(row.get('Latitude') or 0), float(row.get('Longitude') or 0)
+        if MI_BOX[0] <= la <= MI_BOX[1] and MI_BOX[2] <= lo <= MI_BOX[3]:
+            lat, lng = la, lo
+    except (TypeError, ValueError):
+        pass
+    verdict = str(row.get('Compliance') or '').strip().lower()
+    zip5 = re.match(r'\d{5}', str(row.get('ZipCode') or '').strip())
+    return {
+        'name': _ok_name(name),
+        'address': _nc_title(street),
+        'city': city,
+        'state': 'MI',
+        'zip': zip5.group(0) if zip5 else '',
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv),
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': ' '.join(str(row.get('IncidentType') or '').split()),
+        'results': {'true': 'Compliant', 'false': 'Non-Compliant'}.get(verdict, ''),
+        'source': label,
+        'source_url': MI_PORTAL,
+        'source_id': f"sw_{row.get('HeaderID')}",
+        'metro': '',
+    }, unknown
+
+
+def _mi_ships(row):
+    """True for a routine inspection of a place that is a restaurant by name."""
+    name = str(row.get('Name') or '')
+    if str(row.get('IsDeleted') or '0').strip() == '1':
+        return False
+    if not MI_ROUTINE_RE.match(str(row.get('IncidentType') or '')):
+        return False
+    return not (MI_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
+                or DFW_HOLE_NON_RESTAURANT_RE.search(name))
+
+
+def _mi_window_start(label, since, now):
+    """A county's window start (ISO): `since`, never later than
+    MI_REREAD_DAYS ago, and MI_REREAD_DAYS before the county's own newest
+    shipped inspection (not more than MI_HISTORY_DAYS back)."""
+    fmt = '%Y-%m-%d'
+    start = min(since, (now - timedelta(days=MI_REREAD_DAYS)).strftime(fmt))
+    latest = (((_FRESHNESS or {}).get('sources') or {}).get(label) or {}).get('latest', '')
+    try:
+        own = (datetime.strptime(latest[:10], fmt) - timedelta(days=MI_REREAD_DAYS)).strftime(fmt)
+    except ValueError:
+        return start
+    return min(start, max(own, (now - timedelta(days=MI_HISTORY_DAYS)).strftime(fmt)))
+
+
+def fetch_michigan(since_date=None, limit=None):
+    """
+    Fetch routine food service inspections of the eight Michigan counties on
+    Sword Solutions (see the section notes). Window per county: see
+    _mi_window_start; test mode two counties over MI_TEST_WINDOW_DAYS; no
+    since and no limit MI_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    env = os.environ.get('MI_COUNTIES', '')
+    if env:
+        counties = [int(x) for x in env.split(',') if x.strip().isdigit() and int(x) in MI_COUNTIES]
+    else:
+        counties = list(MI_TEST_COUNTIES) if limit else list(MI_COUNTIES)
+    until = os.environ.get('MI_UNTIL_DATE', '') or now.strftime(fmt)
+    tasks = []
+    for c in counties:
+        label = MI_COUNTIES[c][1]
+        if since_date:
+            start = _mi_window_start(label, str(since_date)[:10], now)
+        elif limit:
+            start = (now - timedelta(days=MI_REREAD_DAYS + MI_TEST_WINDOW_DAYS)).strftime(fmt)
+        else:
+            start = (now - timedelta(days=MI_HISTORY_DAYS)).strftime(fmt)
+        end = until if not (limit and not since_date) else (now - timedelta(days=MI_REREAD_DAYS)).strftime(fmt)
+        d = datetime.strptime(start, fmt)
+        while d.strftime(fmt) <= end:
+            tasks.append((d.strftime(fmt), c))
+            d += timedelta(days=1)
+        log.info(f"  Michigan: {MI_COUNTIES[c][0]} County from {start}")
+    tasks.sort()
+    log.info(f"Fetching Michigan county data ({len(counties)} counties, {len(tasks)} county-days, "
+             f"workers={MI_WORKERS}, limit={limit})")
+
+    def list_day(task):
+        day, c = task
+        if _past_deadline():
+            return task, None, 'deadline'
+        try:
+            return task, _mi_day_rows(c, day), ''
+        except requests.RequestException as e:
+            return task, None, str(e)[:80]
+
+    headers, list_failed, types = [], [], collections_Counter()
+    with ThreadPoolExecutor(max_workers=MI_WORKERS) as pool:
+        for (day, c), rows, why in pool.map(list_day, tasks):
+            if rows is None:
+                list_failed.append((day, c, why))
+                continue
+            for r in rows:
+                if str(r.get('County') or '') != str(c) or str(r.get('IncidentDate') or '')[:10] != day:
+                    continue
+                types[' '.join(str(r.get('IncidentType') or '').split())] += 1
+                if _mi_ships(r):
+                    headers.append((day, c, r))
+    log.info(f"  Michigan: {sum(types.values())} inspections listed, {len(headers)} routine restaurant "
+             f"inspections to read; types {dict(types.most_common(12))}")
+    for day, c, why in list_failed:
+        _hold_freshness(MI_COUNTIES[c][1], day, counted=(why != 'deadline'), key='list')
+    if list_failed:
+        log.warning(f"  Michigan: {len(list_failed)} county-days not listed, held: "
+                    f"{[(d, MI_COUNTIES[c][0], w) for d, c, w in list_failed[:4]]}")
+
+    def read(item):
+        day, c, row = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            return item, _mi_call('get_details', header_id=row.get('HeaderID')), ''
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+
+    results, unread, unknown, cited, done = [], [], 0, 0, 0
+    headers.sort(key=lambda h: (h[0], h[1], str(h[2].get('HeaderID'))))      # oldest first: a cut drops the newest tail
+    if limit:
+        headers = headers[-limit:]
+    with ThreadPoolExecutor(max_workers=MI_WORKERS) as pool:
+        for (day, c, row), details, why in pool.map(read, headers):
+            done += 1
+            if done % 2000 == 0:
+                log.info(f"  Michigan: {done}/{len(headers)} inspections read")
+            rec = None
+            if details is not None:
+                rec, unk = _mi_record(row, details, c)
+                why = why or 'unusable header or line'
+            if rec is None:
+                unread.append((day, c, str(row.get('HeaderID')), why))
+                continue
+            unknown += unk
+            cited += len(rec['violations'])
+            results.append(rec)
+    for day, c, hid, why in unread:
+        _hold_freshness(MI_COUNTIES[c][1], day, counted=(why != 'deadline'), key=hid)
+    if unread:
+        whys = collections_Counter(w for _, _, _, w in unread)
+        log.warning(f"  Michigan: {len(unread)} inspections unread, held: {dict(whys.most_common(4))}")
+    if unknown:
+        log.warning(f"  Michigan: {unknown} of {cited} cited lines state no tier (keyword tier)")
+    if cited >= 50 and unknown > cited * MI_UNKNOWN_TIER_MAX_SHARE:
+        raise RuntimeError(f"Michigan: {unknown} of {cited} cited lines state no tier; the PfcFlag field changed")
+    cut = [1 for _, _, w in list_failed if w == 'deadline'] + [1 for _, _, _, w in unread if w == 'deadline']
+    if list_failed or len(unread) * 20 > max(20, len(headers)):
+        whole = len(cut) == len(list_failed) + len(unread)
+        _set_group_status(MI_GROUP, 'skipped' if whole else 'error',
+                          f"{len(list_failed)} county-days not listed, {len(unread)} inspections unread")
+    by_county = collections_Counter(r['source'] for r in results)
+    newest = {}
+    for r in results:
+        newest[r['source']] = max(newest.get(r['source'], ''), r['inspection_date'])
+    log.info(f"Michigan counties: {len(results)} inspections; "
+             + ', '.join(f"{s.split(' County')[0].replace('Public Health ', '')} {n} (newest {newest[s]})"
+                         for s, n in by_county.most_common()))
+    return results
+
+
 # ─── MONTGOMERY COUNTY, PA (Tyler publicportals, the Georgia/Louisiana API) ──
 # The Montgomery County Office of Public Health (Norristown, Lower Merion,
 # Abington, King of Prussia ...) publishes on Tyler's publicportals product
@@ -23473,7 +23844,8 @@ def main():
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
             (('mississippi',), MS_GROUP, fetch_mississippi),
-            (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma)):
+            (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
+            (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 

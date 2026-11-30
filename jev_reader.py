@@ -1764,6 +1764,12 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # each cited state form item takes the usual tier of the FDA form item it
     # corresponds to (OK_ITEMS, MS_ITEMS), Mississippi capped by its letter.
     'Oklahoma State Department of Health', 'Mississippi State Department of Health',
+    # Michigan counties on Sword Solutions (2026-11-30): the county's own
+    # P / F / C flag on every cited line; no score published.
+    'Oakland County Health Division', 'Wayne County Public Health Division',
+    'Washtenaw County Health Department', 'Livingston County Health Department',
+    'Public Health Muskegon County', 'Allegan County Health Department',
+    'Grand Traverse County Health Department', 'Marquette County Health Department',
 })
 # Sources whose per-line tier is stated by the source (a level, points, a
 # demerit band, a critical flag).
@@ -1844,6 +1850,12 @@ SOURCE_TIER_SOURCES = frozenset({
     'Marin County Environmental Health Services', 'Salt Lake County Health Department',
     # Oklahoma, Mississippi: the state form item cited fixes the tier.
     'Oklahoma State Department of Health', 'Mississippi State Department of Health',
+    # Michigan counties on Sword Solutions (2026-11-30): the county's own
+    # P / F / C flag on every cited line; no score published.
+    'Oakland County Health Division', 'Wayne County Public Health Division',
+    'Washtenaw County Health Department', 'Livingston County Health Department',
+    'Public Health Muskegon County', 'Allegan County Health Department',
+    'Grand Traverse County Health Department', 'Marquette County Health Department',
 })
 # Sources whose tier was bounded by a per-item rule the stored row no longer
 # carries (Chicago's item number, NYC's critical flag): a stored core line
