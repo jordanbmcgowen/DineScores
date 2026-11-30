@@ -432,8 +432,11 @@ middleware.
   town), then Photon for Nominatim's misses (a house with the record's
   number in its ZIP only). A pin ships inside its state and within 40 km of
   its town's other pins, as a guarded `UPDATE ... AND lat IS NULL` applied
-  with wrangler plus the same fill in data.js (coordinates only, committed
-  in the `data-refresh` concurrency group). Places nothing could place go
+  through `scripts/d1_import.sh` plus the same fill in data.js (coordinates
+  only, committed in the `data-refresh` concurrency group). The `from_run`
+  input applies an earlier run's pins artifact (kept 7 days) without
+  geocoding: the first apply (2026-11-30) wrote D1 but wrangler's false
+  failure skipped its data.js fill. Places nothing could place go
   to `data/geocode_misses.json` and are asked again after 60 days. Tests:
   `python3 -m unittest tests.test_geocode_backlog`.
 - `probe-sources.yml` — manual. Curls each portal from ubuntu/macOS/windows
