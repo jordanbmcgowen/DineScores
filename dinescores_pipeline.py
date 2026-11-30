@@ -304,6 +304,46 @@ def _mhd_va_district(district, default_city, metro=''):
             'group': MHD_VA_GROUP}
 
 
+# Ohio's local health districts on the portal (2026-11-30). Every one prints
+# the state's Standard Inspection Report ('NN: 3717-1-xx.x(...) <code text>
+# <the inspector's words>'), publishes no score (0 or null on every row) and
+# files pools, campgrounds and body art under other programNames. A permit
+# type names the kind of place: 'Commercial FSO' / 'Commercial RFE' are
+# restaurants and food shops; 'Non-Commercial FSO' is a school, church,
+# hospital or care-home kitchen; vending machines, micro-markets and mobile
+# units are not places to eat at a known address.
+MHD_OHIO_GROUP = 'MHD Ohio counties'
+MHD_OH_PERMIT_EXCLUDE_RE = r'(?i)\bmobile\b|vending|micro-?market|non-commercial'
+# purpose is a comma list ('Standard,CCP,Complaint'). A visit that is not a
+# standard inspection or its follow-up (a complaint call, a consultation, a
+# pre-licensing visit) reports on one thing and would read as a clean 100;
+# an empty purpose is kept.
+MHD_OH_PURPOSE_EXCLUDE_RE = (r'(?i)consult|pre-?licens|pre-?op|'
+                             r'^(?!\s*$)(?!.*\b(?:standard|follow)).*$')
+# Spellings the samples showed for one town (the id hashes the city).
+MHD_OH_CITY_MAP = {
+    'West Chester Township': 'West Chester', 'Liberty Townshp': 'Liberty Township',
+    'Liberty Twp': 'Liberty Township', 'N Canton': 'North Canton', 'Aurora City': 'Aurora',
+    'Mt Vernon': 'Mount Vernon', 'Mt Blanchard': 'Mount Blanchard',
+    'S Bloomfield': 'South Bloomfield', 'N College Hl': 'North College Hill',
+}
+
+
+def _mhd_oh_district(name, default_city, metro=''):
+    """MHD_METRO_JURISDICTIONS entry for one Ohio health district. `name` is
+    the county or city it serves ('Hamilton County OH': the source label and
+    the report row); default_city only fills a row with no city. 'tiers':
+    'ohio-form' scores each report on its form items (_oh_form_tier,
+    _oh_form_score) instead of keywords."""
+    return {'display_name': name, 'default_city': default_city,
+            'state': 'OH', 'score_scale': 'none', 'metro': metro,
+            'programs': ['Food'], 'tiers': 'ohio-form',
+            'exclude': {'permitType': MHD_OH_PERMIT_EXCLUDE_RE,
+                        'purpose': MHD_OH_PURPOSE_EXCLUDE_RE},
+            'city_map': MHD_OH_CITY_MAP,
+            'group': MHD_OHIO_GROUP}
+
+
 MHD_METRO_JURISDICTIONS = {
     # Portland, OR metro: Multnomah + Washington + Clackamas counties (official
     # OR 0-100 scores) and Clark County WA across the river (pass/fail only).
@@ -685,9 +725,10 @@ MHD_METRO_JURISDICTIONS = {
     # schools and body art share the slug); 'Consultation' visits and
     # vending machines are not inspections of a place to eat. purpose is a
     # comma list ('Standard,CCP,Complaint'), hence an exclude, not an allow.
+    # 'tiers': 'ohio-form' since 2026-11-30, before its first row shipped.
     'scph':                 {'display_name': 'Summit County OH', 'default_city': 'Akron',
                              'state': 'OH', 'score_scale': 'none', 'metro': '',
-                             'programs': ['Food'],
+                             'programs': ['Food'], 'tiers': 'ohio-form',
                              'exclude': {'permitType': r'(?i)\bmobile\b|^vending',
                                          'purpose': r'(?i)consult|pre-?licens|pre-?op'},
                              'group': MHD_MIDWEEK_GROUP},
@@ -707,6 +748,54 @@ MHD_METRO_JURISDICTIONS = {
                                          'purpose': r'(?i)consult|pre-?licens|pre-?op'},
                              'placard_caps': True, 'placard_field': 'InspectionOutcome',
                              'group': MHD_MIDWEEK_GROUP},
+    # 2026-11-30 expansion: 38 Ohio health districts (see _mhd_oh_district),
+    # sampled through the relay that day with scripts/mhd_probe.py (ten days
+    # of rows and three detail pages each): about 1,000 food inspections a
+    # week together, every one a detail page, so they run in their own group
+    # on Thursdays. Hamilton, Butler and Clermont counties are Cincinnati's
+    # suburbs (the city is the 'cincinnati' source, metro '' like it); Lorain
+    # and Medina are Cleveland's. Stark County, Canton and Massillon are
+    # three departments, as are Butler County and Middletown. Not built:
+    # Lake and Geauga counties (the date filter is ignored: the same rows
+    # answer every day) and Allen County (no observation on any page read).
+    'oh_hamilton':          _mhd_oh_district('Hamilton County OH', 'Cincinnati'),
+    'oh_butler':            _mhd_oh_district('Butler County OH', 'Hamilton'),
+    'oh_middletown':        _mhd_oh_district('Middletown OH', 'Middletown'),
+    'oh_clermont':          _mhd_oh_district('Clermont County OH', 'Batavia'),
+    'oh_lorain':            _mhd_oh_district('Lorain County OH', 'Elyria', 'Cleveland'),
+    'oh_medina':            _mhd_oh_district('Medina County OH', 'Medina', 'Cleveland'),
+    'oh_stark':             _mhd_oh_district('Stark County OH', 'Canton'),
+    'oh_canton':            _mhd_oh_district('Canton OH', 'Canton'),
+    'oh_massillon':         _mhd_oh_district('Massillon OH', 'Massillon'),
+    'oh_delaware':          _mhd_oh_district('Delaware County OH', 'Delaware'),
+    'lchd':                 _mhd_oh_district('Licking County OH', 'Newark'),
+    'oh_miami':             _mhd_oh_district('Miami County OH', 'Troy'),
+    'oh_richland':          _mhd_oh_district('Richland County OH', 'Mansfield'),
+    'oh_wood':              _mhd_oh_district('Wood County OH', 'Bowling Green'),
+    'oh_portage':           _mhd_oh_district('Portage County OH', 'Ravenna'),
+    'oh_hancock':           _mhd_oh_district('Hancock County OH', 'Findlay'),
+    'oh_tuscarawas':        _mhd_oh_district('Tuscarawas County OH', 'New Philadelphia'),
+    'knoxpublichealth':     _mhd_oh_district('Knox County OH', 'Mount Vernon'),
+    'ffhd':                 _mhd_oh_district('Fairfield County OH', 'Lancaster'),
+    'oh_athens':            _mhd_oh_district('Athens County OH', 'Athens'),
+    'oh_huron':             _mhd_oh_district('Huron County OH', 'Norwalk'),
+    'oh_lawrence':          _mhd_oh_district('Lawrence County OH', 'Ironton'),
+    'oh_seneca':            _mhd_oh_district('Seneca County OH', 'Tiffin'),
+    'oh_pickaway':          _mhd_oh_district('Pickaway County OH', 'Circleville'),
+    'oh_rchd':              _mhd_oh_district('Ross County OH', 'Chillicothe'),
+    'marionpublichealth':   _mhd_oh_district('Marion County OH', 'Marion'),
+    'oh-union-county-health-department': _mhd_oh_district('Union County OH', 'Marysville'),
+    'wyandotcounty':        _mhd_oh_district('Wyandot County OH', 'Upper Sandusky'),
+    'oh_clinton':           _mhd_oh_district('Clinton County OH', 'Wilmington'),
+    'oh_carroll':           _mhd_oh_district('Carroll County OH', 'Carrollton'),
+    'oh_coshocton':         _mhd_oh_district('Coshocton County OH', 'Coshocton'),
+    'oh_galioncity':        _mhd_oh_district('Galion OH', 'Galion'),
+    'oh_guernsey':          _mhd_oh_district('Guernsey County OH', 'Cambridge'),
+    'oh_mariettabelpre':    _mhd_oh_district('Marietta and Belpre OH', 'Marietta'),
+    'oh_morrow':            _mhd_oh_district('Morrow County OH', 'Mount Gilead'),
+    'oh_portsmouth':        _mhd_oh_district('Portsmouth OH', 'Portsmouth'),
+    'oh_zanesvillemuskingum': _mhd_oh_district('Muskingum County OH', 'Zanesville'),
+    'harrisoncountyph':     _mhd_oh_district('Harrison County OH', 'Cadiz'),
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -758,6 +847,8 @@ MHD_METRO_SLUG_GROUPS = {
     'hawaii': ['soh'],
     'akron': ['scph'],
     'placer': ['pchd'],
+    # 2026-11-30 expansion: every Ohio health district of _mhd_oh_district
+    'ohio': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_OHIO_GROUP],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -7330,12 +7421,86 @@ def _tx_form_score(texts):
     return max(0, 100 - sum(items.values()))
 
 
+# ── Ohio's Standard Inspection Report: the FDA form with eight items added ──
+# Ohio's counties print '<form item>: <Ohio code section> <its text>
+# **<the inspector's words>' and no severity. The form is the 2017 FDA form
+# renumbered: items 1-29 are the FDA's 1-29; 30-37 are Ohio's own (five
+# "special requirements", critical control point inspection, process
+# review, variance); 38 and 39 are the FDA's 30 and 31; 40-63 its 33-56;
+# 64-66 are existing equipment and the two administrative rules (901:3-4 and
+# 3701-21 OAC: licence display, person-in-charge certification). So a line
+# takes the usual tier of its FDA item (CO_ITEM_TIERS, FDA_FORM_EXTRA_TIERS),
+# the method Philadelphia, Montgomery County PA, Madison County IN and
+# Oklahoma already use. Items 30-36 hold whatever the special process
+# breaks and stay on keywords.
+OH_FORM_OWN_TIERS = {37: 'priority_foundation', 64: 'core', 65: 'core', 66: 'core'}
+OH_PLUMBING_ITEM = 58   # the FDA form's 51: core unless the line names backflow
+_OH_FORM_ITEM_RE = re.compile(r'^\s*(\d{1,2})\s*:')
+
+
+def _oh_fda_item(n):
+    """The 2017 FDA form item an Ohio form item is, or None for Ohio's own."""
+    if 1 <= n <= 29:
+        return n
+    if n in (38, 39):
+        return n - 8
+    if 40 <= n <= 63:
+        return n - 7
+    return None
+
+
+def _oh_form_item_tier(n):
+    if n in OH_FORM_OWN_TIERS:
+        return OH_FORM_OWN_TIERS[n]
+    m = _oh_fda_item(n)
+    return (CO_ITEM_TIERS.get(m) or FDA_FORM_EXTRA_TIERS.get(m)) if m else None
+
+
+def _oh_form_tier(text):
+    """(tier, 'item') from the line's Ohio form item number, else (None, None)."""
+    m = _OH_FORM_ITEM_RE.match(text or '')
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    tier = _oh_form_item_tier(n)
+    if n == OH_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(text):
+        tier = 'core'
+    return (tier, 'item') if tier else (None, None)
+
+
+def _oh_form_score(texts):
+    """100 - 5P - 2PF - C with each form item counted once, at the most
+    severe tier any of its lines carries: an Ohio report repeats an item for
+    every paragraph of the rule it cites ('08:' twice for two handwashing
+    lapses, '62:' once per dirty corner), and a line each would count one
+    finding several times. A line with no item number or an item on keywords
+    counts on its own. None for an inspection with no lines to score on."""
+    rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+    items, loose = {}, []
+    for t in texts:
+        m = _OH_FORM_ITEM_RE.match(t or '')
+        tier, _ = _oh_form_tier(t)
+        if not tier:
+            tier = classify_violation(t)[1]
+            if not m:
+                loose.append(tier)
+                continue
+        n = int(m.group(1))
+        if rank[tier] > rank.get(items.get(n), 0):
+            items[n] = tier
+    tiers = list(items.values()) + loose
+    if not tiers:
+        return None
+    points = {'priority': 5, 'priority_foundation': 2, 'core': 1}
+    return max(0, 100 - sum(points[t] for t in tiers))
+
+
 # 'tiers' in a jurisdiction's config → the function that reads a line's tier:
 # text -> (tier, basis) or (None, None).
-MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier}
+MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier}
 # ... and, for an inspection published without a score, the function that
 # works the score out from its lines (texts -> score or None).
-MHD_FORM_SCORERS = {'tx-form': _tx_form_score}
+MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,

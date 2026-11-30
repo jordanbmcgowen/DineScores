@@ -1937,6 +1937,26 @@ def _mhd_demerit_or_none_jurisdictions():
     return _MHD_DEMERIT
 
 
+_MHD_FORM_TIERS = None
+
+
+def _mhd_form_tier_jurisdictions():
+    """Display names of MyHealthDepartment jurisdictions whose lines take
+    their tier from the form (a config 'tiers': Ohio's Standard Inspection
+    Report items, the Colorado library, the Texas form). The entries listed
+    by name above come first; this covers the ones added as a family (the
+    38 Ohio health districts of 2026-11-30), so a new district can never be
+    re-tiered from a category for want of a line here."""
+    global _MHD_FORM_TIERS
+    if _MHD_FORM_TIERS is None:
+        dp = _pipeline()
+        _MHD_FORM_TIERS = frozenset(
+            cfg['display_name']
+            for cfg in list(dp.DFW_JURISDICTIONS.values()) + list(dp.MHD_METRO_JURISDICTIONS.values())
+            if cfg.get('tiers'))
+    return _MHD_FORM_TIERS
+
+
 def score_policy(source, original_score=None):
     """'computed' (points move with the tiers), 'source_tiers' (computed, but
     from tiers the source stated) or 'official'."""
@@ -1950,7 +1970,9 @@ def score_policy(source, original_score=None):
     if source.endswith(MHD_SOURCE_SUFFIX):
         juris = source[:-len(MHD_SOURCE_SUFFIX)]
         if juris in _mhd_demerit_or_none_jurisdictions() or original_score is None:
-            return 'computed'
+            # computed either way; from the form's tiers where the config
+            # reads them, and then a category must not move the points
+            return 'source_tiers' if juris in _mhd_form_tier_jurisdictions() else 'computed'
         return 'official'
     return 'official'
 
@@ -1962,6 +1984,9 @@ def tier_policy(source):
         return 'fixed'
     if source in BOUNDED_TIER_SOURCES:
         return 'bounded'
+    if (source.endswith(MHD_SOURCE_SUFFIX)
+            and source[:-len(MHD_SOURCE_SUFFIX)] in _mhd_form_tier_jurisdictions()):
+        return 'fixed'
     return 'free'
 
 

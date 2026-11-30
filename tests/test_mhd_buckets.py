@@ -791,7 +791,7 @@ class GroupTests(unittest.TestCase):
     def test_every_entry_runs_in_a_known_group(self):
         names = {str(c.get('group') or dp.MHD_DEFAULT_GROUP)
                  for c in dp.MHD_METRO_JURISDICTIONS.values()}
-        self.assertEqual(names, {'MHD metros', 'MHD metros (midweek)'})
+        self.assertEqual(names, {'MHD metros', 'MHD metros (midweek)', 'MHD Ohio counties'})
         self.assertEqual(dp.MHD_DEFAULT_GROUP, 'MHD metros')
 
     def test_existing_entries_stay_in_mhd_metros(self):
@@ -2063,7 +2063,8 @@ class ColoradoTierTests(unittest.TestCase):
         self.assertEqual(set(dp.CO_SECTION_TIERS.values()), {'priority', 'priority_foundation', 'core'})
         for sec in dp.CO_SECTION_TIERS:
             self.assertEqual(sec, ' '.join(sec.split()), 'keys are matched against whitespace-collapsed lines')
-        self.assertEqual(dp.MHD_TIER_READERS, {'colorado': dp._co_tier, 'tx-form': dp._tx_form_tier})
+        self.assertEqual(dp.MHD_TIER_READERS, {'colorado': dp._co_tier, 'tx-form': dp._tx_form_tier,
+                                               'ohio-form': dp._oh_form_tier})
 
     def test_cdphe_states_the_tier(self):
         self.assertEqual([dp._co_line_tier(t) for t in self.CDPHE],
@@ -2196,7 +2197,11 @@ class ColoradoTierTests(unittest.TestCase):
         self.assertGreaterEqual(sum(1 for t in tiers if t), 8)
 
     def test_the_ten_colorado_portals_ask_for_it(self):
-        with_tiers = sorted(k for k, c in dp.MHD_METRO_JURISDICTIONS.items() if c.get('tiers'))
+        with_tiers = sorted(k for k, c in dp.MHD_METRO_JURISDICTIONS.items()
+                            if c.get('tiers') == 'colorado')
+        # the only other tier reader on this table is Ohio's form (tests/test_ohio_form.py)
+        self.assertEqual({c['tiers'] for c in dp.MHD_METRO_JURISDICTIONS.values() if c.get('tiers')},
+                         {'colorado', 'ohio-form'})
         self.assertEqual(with_tiers, sorted(['broomfield', 'colorado', 'mesacountyco', 'pueblo', 'acph', 'dchd',
                                              'epcph', 'larimer-county-health', 'weldcounty', 'adcogoveh']))
         self.assertEqual(sorted(k for k, c in dp.DFW_JURISDICTIONS.items() if c.get('tiers')),
