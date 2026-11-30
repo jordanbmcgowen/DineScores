@@ -455,8 +455,8 @@ people covered per unit of work:
 - **More Tyler `healthinspections.us` tenants (found 2026-11-30).** A host
   that does not exist has no DNS record and a path that does not exist
   answers 404, so every US county name was tried as `<county>-<st>.` host
-  and as a path. Live and not built: **Sussex County NJ** (`nj.../sussex`,
-  145k people, likely Camden's form), **Kankakee** and **Tazewell** counties
+  and as a path, and every city over 25,000 people as a host. Live and
+  not built: **Kankakee** and **Tazewell** counties
   IL and **Idaho North Central District** (`il.../kankakee`,
   `il.../tazewell`, `id.../idaho`: the older search.cfm template, Kankakee
   with scores), and the publicportals SPA tenants the `_tp_fetch` family
@@ -464,8 +464,10 @@ people covered per unit of work:
   **Madison County IN** (Anderson), **Howard County IN** (Kokomo),
   **Mendocino County CA**, **Iroquois IL**, **Wabash IN**, and an **Austin
   TX** tenant (`tx.../austin`; not examined: it may carry the violations
-  the Socrata dataset lacks). Dead or stale: Bucks County PA (nothing after
-  March 2026), Laredo, `salem-nj` (no rows), Buncombe/Johnston/Wake NC
+  the Socrata dataset lacks). **San Angelo TX** is a publicportals tenant too (`sanangelo-tx.`;
+  freshness not checked). Dead or stale: Bucks County PA (nothing after
+  March 2026), Sussex County NJ (1,894 facilities listed, no inspection
+  posted on any), Fargo ND (a placeholder page), Laredo, `salem-nj` (no rows), Buncombe/Johnston/Wake NC
   (503), `dekalb` (403), Tulsa (covered by Oklahoma's state site),
   `glendale` (a fire department).
 - Akron/Summit County OH ('scph') and Placer County CA ('pchd') shipped
