@@ -47,8 +47,9 @@ Sioux Falls SD, Mendocino County CA (Ukiah, Fort Bragg, Willits,
 Mendocino), Columbia / Boone County MO (Columbia, Centralia, Ashland,
 Hallsville), ten north-west Michigan counties (District Health Department
 #10: Cadillac, Ludington, Big Rapids, Manistee, Grayling, Kalkaska,
-Newaygo), Monroe County MI (Monroe, Temperance, Dundee) and Bloomington
-and Richfield MN)
+Newaygo), Monroe County MI (Monroe, Temperance, Dundee), Bloomington
+and Richfield MN and Nevada County CA (Grass Valley, Nevada City,
+Truckee))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -1554,8 +1555,7 @@ read yet. The ones worth building next:
   Barry-Eaton, Calhoun County, District 4 and Jackson County MI (a
   checklist lists cited items only and the row has no infractions flag, so
   a clean visit cannot be told from an unpublished one), District 2 MI
-  (every checklist empty), Nevada County CA (Major / Minor, needs the
-  CalCode item rule), El Dorado County CA (newest row 2026-06-01), Houston
+  (every checklist empty), El Dorado County CA (newest row 2026-06-01), Houston
   Health Department (24,503 facilities; already covered by `fetch_houston`,
   and its ids would not match). First backfills from 2025-11-01
   (2026-11-30): District 10 972 routine inspections, 602
@@ -1563,6 +1563,34 @@ read yet. The ones worth building next:
   297 places (A 81%, F 2%); Bloomington 797
   inspections, 477 places (A 52%, B 25%, C 15%, F 9%).
 
+
+- **Nevada County CA is Alameda's form without the score.**
+  `fetch_nevada_ca` (`HH_PORTALS['nevadaca']`,
+  `neva-portal-prod.hedgerowsoftware.com`; the same vendor program id and
+  California form as Alameda County, live since 2025: the oldest
+  inspection is 2025-02-27 and most places have one visit). The facility
+  row's `hazardScore` is 0 and its rating 'Unassessed' on every row, so
+  nothing official ships: a citation on one of the form's risk-factor
+  items (`isCritical`) is marked Major or Minor, the good-practice items
+  carry no mark, and nobody writes an observation. Sonoma's rule
+  (`_neva_severity`): Major is priority, any other citation on a
+  risk-factor item priority foundation, the rest core; each item once,
+  100 - 5P - 2PF - C; a mark the table does not know leaves the checklist
+  unread. Titles ship from `ALA_ITEMS`, so the vermin and sewage items are
+  worded as on Alameda. 'Financially Complaint' [sic] is the county's fee
+  item and is never a line. Routine visits only (`ship_reason_re`: the
+  visit TYPE says 'Routine Inspection' on follow-ups too, the REASON tells
+  them apart). An empty checklist is a clean visit only when the row's
+  `hasInfractions` is false. `NEVA_SHIP_TYPES` is a whitelist (Food
+  Facility, Bar, Bakery): retail markets, temporary events, school
+  kitchens, caterers, snack bars, B&B kitchens, pools and body art ship
+  nothing. The county types care homes, camps, senior apartments, a
+  shelter and gas-station marts 'Food Facility' too: they go by name
+  (`NEVA_EXCLUDED_NAME_RE` on top of the Alameda and Michigan rules; a
+  name list this short is tied to this county). The type is cut off the
+  name ('Pastime Club - Bar'). `metro` is ''. First backfill from
+  2025-01-01 (2026-11-30): 261 inspections, 254 places (A 194, B 56, C 4,
+  no F; 31 visits cited nothing).
 - **Anne Arundel County MD publishes critical items only, and no town.**
   `fetch_anne_arundel` reads the county's ArcGIS table (`AA_LAYER`, first
   posted 2026-10-26 with rows from 2025-01-02 to 2026-09-30; how often it
@@ -1748,8 +1776,9 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   (major / minor flags), Boulder County CO (Colorado's library), Anne
   Arundel County MD (critical items), Mendocino County CA (the Severity
   its reports print), Columbia / Boone County MO (the Food Code tier of
-  the section cited) and the second Hedgerow group (District 10 MI, Monroe
-  County MI, Bloomington MN: the severity each citation states)) /
+  the section cited), the second Hedgerow group (District 10 MI, Monroe
+  County MI, Bloomington MN: the severity each citation states) and
+  Nevada County CA (the Major / Minor mark by form item)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
@@ -1758,7 +1787,7 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   agency's own points or score),
   Maricopa County, Harris County (P/F/C violation groups), the Hedgerow
   portals (Pima County, Lubbock, Mesquite, Wichita Falls, District 10 MI,
-  Monroe County MI, Bloomington MN), Garland, Corpus
+  Monroe County MI, Bloomington MN, Nevada County CA), Garland, Corpus
   Christi and Abilene (Texas-form item points or stated groups), Napa
   County (the county's points per CalCode item), Sonoma County (MAJ/MIN
   by CalCode item, scored by the fetcher), Mendocino County (Major / Minor
