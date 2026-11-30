@@ -49,7 +49,10 @@ Hallsville), ten north-west Michigan counties (District Health Department
 #10: Cadillac, Ludington, Big Rapids, Manistee, Grayling, Kalkaska,
 Newaygo), Monroe County MI (Monroe, Temperance, Dundee), Bloomington
 and Richfield MN and Nevada County CA (Grass Valley, Nevada City,
-Truckee))
+Truckee) and 38 Ohio health districts (Hamilton, Butler and Clermont
+counties by Cincinnati, Lorain and Medina by Cleveland, Canton / Stark
+County, Delaware, Licking and Fairfield by Columbus, Mansfield, Findlay,
+Bowling Green, Chillicothe, Zanesville and more))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -239,8 +242,11 @@ middleware.
 
 ## Workflows (.github/workflows/)
 
-- `refresh-data.yml` — two crons, both 09:17 UTC: Sundays run every source
-  but the midweek group; Wednesdays run the `MHD metros (midweek)` fetch
+- `refresh-data.yml` — three crons, all 09:17 UTC: Sundays run every source
+  but the midweek and Ohio groups; Thursdays run `ohio` alone (the 38 Ohio
+  health districts of 2026-11-30, fetch group 'MHD Ohio counties', about
+  1,000 detail pages a week = four or five ban windows; not Tuesday or
+  Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
   group alone: `cuyahoga virginia` (Cuyahoga County and the 33 Virginia VDH
   districts, ~1,200 detail pages = ~5 fifteen-minute ban windows, which
   would not fit next to DFW on Sunday) and the fourteen jurisdictions added
@@ -254,7 +260,7 @@ middleware.
   the MHD group). The
   Wednesday run took 54 of its 300 minutes before them. The "Pick the sources for this run"
   step sets `--cities` from the weekday (a manual run takes a `cities`
-  input); both runs share the same merge/commit flow and freshness file.
+  input); all three runs share the same merge/commit flow and freshness file.
   The Wednesday run also re-fetches a Sunday MHD group (DFW, 'MHD metros')
   whose last run, within five days, was blocked, skipped or errored
   (`scripts/midweek_catchup.py`), so a lost Sunday heals in three days
@@ -548,10 +554,24 @@ read yet. The ones worth building next:
   robots.txt asks AI crawlers to stay out, an owner decision).
 - Hawaii statewide ('soh') and Platte County MO (Paragon,
   `mo/platteplattecity/inspect.nsf`) shipped 2026-11-27.
-- More MHD tenants with live rows: Hamilton County OH and ~35 other Ohio
-  counties (no score, every row a detail page), Benton-Franklin WA, Yavapai
-  AZ, Marin and San Luis Obispo CA, Union County NC, St. Clair County IL,
-  Somerset County NJ, West Virginia counties, Wisconsin DATCP.
+- 38 Ohio health districts shipped 2026-11-30 (see the Ohio form
+  invariant). **Sample a tenant before configuring it:**
+  `scripts/mhd_probe.py` runs the production search over ten recent days,
+  counts the fields a config filters on and reads a few detail pages
+  (`probe-sources.yml`, input `mhd_slugs`; through the relay, never while a
+  refresh is running, since both spend the detail-page ban window). The
+  2026-11-30 sample of 100 tenants found, besides Ohio: tenants whose date
+  filter is ignored, the same rows answering every day, which the one-day
+  windows cannot read (Lake and Geauga counties OH, St. Clair County MI,
+  Grays Harbor and Columbia counties WA); tenants that show no observation
+  on any page read (Allen County OH, Hancock County WV, Somerset County
+  NJ, whose scores are real); and live ones not built: West Virginia's
+  county departments (Kanawha-Charleston, Cabell-Huntington, Monongalia,
+  Berkeley, Mid-Ohio Valley and ~14 more: the FDA form with the Food Code
+  section on each line, no score), Benton-Franklin and five more
+  Washington counties (the state's violation points), San Luis Obispo CA,
+  Yavapai AZ, Wisconsin DATCP, Bear River UT, Johnson, Christian, Taney and
+  Cass counties and Joplin MO, DeKalb and Jackson counties IL.
 - **Blocked, stale or nothing online** (checked 2026-11-22): Laredo (Tyler
   publicportals frozen at 2026-01-30, `inspectionsData` 500s), Odessa,
   Brownsville, McAllen/Hidalgo, Midland, Montgomery County TX, Brazoria
@@ -952,6 +972,36 @@ read yet. The ones worth building next:
   full export; guarded seed and data.js patch). Still keyword-scored:
   Cincinnati, Virginia, Cuyahoga, Houston, Chicago, NYC, San Francisco,
   Delaware, Utah County.
+- **Ohio's Standard Inspection Report is scored on its form items, each
+  item once.** Every Ohio health district on the MyHealthDepartment portal
+  prints the same state form and no score: a line is 'NN: 3717-1-xx.x(...)
+  <code text> <the inspector's words>' (some districts put '**' before the
+  words, some drop the code text). Items 1-29 are the 2017 FDA form's own
+  numbers, 30-37 are Ohio's (special processes, variances), 38-39 are the
+  FDA's 30-31, 40-63 its 33-56 and 64-66 administrative
+  (`_oh_fda_item`). `'tiers': 'ohio-form'` gives a line its item's usual
+  tier (`_oh_form_tier`: `CO_ITEM_TIERS`, `FDA_FORM_EXTRA_TIERS`; items 17,
+  27 and 30-36 stay on keywords; plumbing, item 58, is core unless the line
+  names backflow) and scores the inspection with each item counted once, at
+  its most severe line (`_oh_form_score`): a report repeats an item for
+  every paragraph of the rule cited, and one sampled Richland County report
+  ran to 54 lines. Measured 2026-11-30 on Cuyahoga's stored history (2,302
+  inspections, 7,392 of 7,409 lines carrying an item): F by score on 9.7%
+  of inspections with keywords, 2.3% with form tiers per line, 1.4% with
+  each item once. The 38 districts of 2026-11-30 (`_mhd_oh_district`, slug
+  `ohio`, their own fetch group and Thursday run) and Summit County use it;
+  Cuyahoga's stored rows are still keyword-scored until its regrade is
+  decided. The districts share row filters: `programName` 'Food' only
+  (pools, campgrounds and body art share the slugs), no 'Non-Commercial
+  FSO' (school, church, hospital and care-home kitchens), vending,
+  micro-market or mobile permit, and no visit whose purpose list names
+  neither Standard nor Follow-Up (a complaint, consultation or
+  pre-licensing visit reports on one thing and would read as a clean 100).
+  Hamilton, Butler and Clermont counties are `metro` '' like the Cincinnati
+  source; Lorain and Medina are 'Cleveland' like Cuyahoga. Their source
+  labels reach `jev_reader` through the config (`_mhd_form_tier_jurisdictions`:
+  any MHD entry with 'tiers' is 'fixed' and 'source_tiers'), so a new
+  district needs no line there.
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and
@@ -1784,7 +1834,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   its reports print), Columbia / Boone County MO (the Food Code tier of
   the section cited), the second Hedgerow group (District 10 MI, Monroe
   County MI, Bloomington MN: the severity each citation states) and
-  Nevada County CA (the Major / Minor mark by form item)) /
+  Nevada County CA (the Major / Minor mark by form item) and the Ohio
+  health districts (the state form's items, read from the config)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
