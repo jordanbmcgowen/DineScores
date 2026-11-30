@@ -20,6 +20,16 @@
    },
    "latest": "2026-11-05"
   },
+  "Anchorage": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "source's own newest row is 2026-10-05 (56d old); nothing newer published",
+    "latest": "2026-10-05",
+    "records": 1681,
+    "status": "ok"
+   },
+   "latest": "2026-10-05"
+  },
   "Arlington": {
    "last_run": {
     "at": "2026-11-22",
@@ -712,6 +722,10 @@
   "Amarillo Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
+  },
+  "Anchorage Health Department": {
+   "group": "Anchorage",
+   "latest": "2026-10-05"
   },
   "Arapahoe County Health Dept": {
    "group": "MHD metros",
