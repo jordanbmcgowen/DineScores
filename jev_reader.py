@@ -1721,6 +1721,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Pima's Priority / Priority Foundation / Core tags).
     'Louisiana LDH', 'Maricopa County Environmental Services',
     'Pima County Health Department',
+    # The Hedgerow portals of 2026-11-30: no score published, risk computed
+    # from the severity stated on each citation.
+    'District Health Department #10 (MI)', 'Monroe County Health Department (MI)',
+    'City of Bloomington Environmental Health (MN)',
     # Paragon Inspections Online: risk computed from each line's printed
     # tier (Montana's Risk Factor/Intervention, Kansas City's Critical);
     # Flathead's is then capped by the county's letter band.
@@ -1816,6 +1820,8 @@ SOURCE_TIER_SOURCES = frozenset({
     'Harris County Public Health', 'Pima County Health Department',
     'Lubbock Environmental Health', 'Mesquite Environmental Health',
     'Wichita Falls Environmental Health',
+    'District Health Department #10 (MI)', 'Monroe County Health Department (MI)',
+    'City of Bloomington Environmental Health (MN)',
     # Paragon Inspections Online prints every line's tier (Risk Factor/
     # Intervention or Critical versus the rest).
     'Missoula Public Health', 'Gallatin City-County Health Department',

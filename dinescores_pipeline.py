@@ -12905,6 +12905,12 @@ def _hh_facility(cfg, row, skipped):
         if rx.search(name):
             skipped[label] += 1
             return None
+    # A portal with no facility type at all leaves schools, churches and
+    # temporary units out by name ('name_ships': a function of the name).
+    ships = cfg.get('name_ships')
+    if ships and not ships(name):
+        skipped['left out by name'] += 1
+        return None
     parts = _hh_split_address(row.get('siteAddress'), cfg)
     if parts is None:
         skipped['no address'] += 1
@@ -13036,12 +13042,17 @@ def _hh_violations(items, cfg=None):
     tier of its checklist category (_hh_category_tier), and one with neither
     raises _HhTierError instead of falling back to the classifier;
     'rule_placeholder_re' — canned comments that are not a rule name ('See
-    violation observations above') never stand in for a missing observation."""
+    violation observations above') never stand in for a missing observation;
+    'severity_map' — the agency's own severity words (Bloomington's P1 / P2 /
+    P3); 'require_severity' — a citation that states none raises
+    _HhTierError (the score is computed from the tiers, so a guessed one is
+    a guessed score)."""
     if not isinstance(items, list):
         raise ValueError(f'unexpected inspectionResults shape: {str(items)[:80]}')
     cfg = cfg or {}
     from_category = bool(cfg.get('tier_from_category'))
     placeholder = cfg.get('rule_placeholder_re')
+    severities = cfg.get('severity_map') or HH_SEVERITY
     out = []
     for item in items:
         if not isinstance(item, dict):
@@ -13051,6 +13062,10 @@ def _hh_violations(items, cfg=None):
         title = _hh_clean(item.get('description')).rstrip(' .:;')
         if _HH_PEST_TITLE_RE.match(title):
             title = HH_PEST_TITLE
+        for rx, neutral in cfg.get('title_rewrites', ()):
+            if rx.match(title):
+                title = neutral          # a form title that names pests or sewage, reworded
+                break
         comments = item.get('cannedComments')
         if not isinstance(comments, list) or not comments:
             comments = [{}]
@@ -13071,7 +13086,9 @@ def _hh_violations(items, cfg=None):
             if not text:
                 continue
             cat, sev, _ = classify_violation(text)
-            stated = HH_SEVERITY.get(_hh_clean(c.get('severity')).lower())
+            stated = severities.get(_hh_clean(c.get('severity')).lower())
+            if cfg.get('require_severity') and not stated:
+                raise _HhTierError(f"citation without a severity ({c.get('severity')!r}), item {title[:60]!r}")
             if from_category and not stated:
                 stated = _hh_category_tier(cfg, item.get('category'))
                 if not stated:
@@ -13188,6 +13205,13 @@ def _hh_candidates(cfg, fac, inspections, since, skipped):
         itype = ' '.join(str(insp.get('inspectionType') or '').split())
         if cfg.get('type_placeholder_re') and cfg['type_placeholder_re'].search(itype):
             itype = ''                   # the form's unanswered drop-down, not a visit type
+        # A portal whose follow-ups and consultations must not ship names the
+        # visits that do, by type ('ship_type_re') or reason ('ship_reason_re').
+        reason = ' '.join(str(insp.get('inspectionReason') or '').split())
+        if ((cfg.get('ship_type_re') and not cfg['ship_type_re'].search(itype))
+                or (cfg.get('ship_reason_re') and not cfg['ship_reason_re'].search(reason))):
+            skipped[f"visit '{itype or 'no type'} / {reason or 'no reason'}'"] += 1
+            continue
         number = ' '.join(str(insp.get('inspectionNumber') or '').split())
         # The row's own word on whether anything was cited (Pima's flag,
         # Lubbock's count of every citation): the cross-check for a checklist
@@ -25364,6 +25388,171 @@ def fetch_columbia_mo(since_date=None, limit=None):
     return records
 
 
+# ─── HEDGEROW PORTALS, SECOND GROUP: MICHIGAN DISTRICTS, BLOOMINGTON MN ─────
+# More tenants of the Hedgehog portal the Pima / Lubbock / Mesquite /
+# Wichita Falls client reads (_fetch_hedgehog). Found 2026-11-30 in the
+# certificate transparency log for *.hedgerowsoftware.com (the tenants are
+# abbreviations no county-name guess finds); each portal's siteInfo names
+# its disclosure programs. These publish no score and no rating: the score
+# is 100 - 5P - 2PF - C over the severities the agency states on every
+# citation (Pima's rule), and a citation that states none makes its
+# inspection unread ('require_severity').
+#
+# What decides whether a tenant can ship is the empty checklist. Most
+# tenants list only the cited items, so a checklist with none is either a
+# clean visit or one the agency has not published. Only two kinds of
+# evidence make it a clean visit: the inspection row's hasInfractions flag
+# (District 10, Bloomington) or a checklist that prints the whole form with
+# its In Compliance answers (Monroe County). Barry-Eaton, Calhoun County,
+# District 4 and Jackson County MI state severities too but give neither
+# (and District 2's checklists are all empty): not read.
+#
+# District Health Department #10 MI (Crawford, Kalkaska, Lake, Manistee,
+#   Mason, Mecosta, Missaukee, Newaygo, Oceana and Wexford counties:
+#   Cadillac, Big Rapids, Ludington, Manistee, Grayling, Fremont): every
+#   visit is typed 'Risk Based Inspection' and the reason tells them apart
+#   (Routine / Follow-up). No facility type: schools, churches and temporary
+#   units go by name, as in the other Michigan counties.
+# Monroe County MI (Monroe, Bedford, Dundee, Milan): the visit type tells
+#   routine visits ('Routine Inspection', 'Routine Inspection with Follow
+#   Up') from the follow-ups by e-mail, phone or at the facility, whose
+#   checklists carry notes ("this will be revisited"), not findings.
+#   Temporary units, civic and church kitchens, schools and caterers are
+#   left out by the county's own facility type.
+# Routine visits only on both, the rule of the other Michigan counties: a
+# follow-up re-checks the open items and would read as a near-clean visit.
+# The FDA form's pest and sewage item titles, reworded as on the other
+# sources so that a title never reads as a finding; the inspector's own
+# words after it still reach the text rule.
+HH2_TITLE_REWRITES = (
+    (re.compile(r'^insects,?\s+rodents,?\s*(?:&|and)?\s*animals\s+not\s+present\b.*$', re.I), HH_PEST_TITLE),
+    (re.compile(r'^sewage\b.*\bproperly\s+disposed$', re.I), 'Wastewater properly disposed'),
+)
+# Michigan's portals also cite the state Food Law (manager certification,
+# posting the licence) with the severity 'LAW'; the same provisions carry
+# 'Core' on the citations that state a Food Code tier.
+HH2_MI_SEVERITY = dict(HH_SEVERITY, law='core')
+
+
+# Minnesota's food code ranks an item Priority 1, 2 or 3: the Food Code's
+# Priority, Priority Foundation and Core.
+HH2_MN_SEVERITY = {'p1': 'priority', 'p2': 'priority_foundation', 'p3': 'core',
+                   'priority 1': 'priority', 'priority 2': 'priority_foundation', 'priority 3': 'core'}
+# The licence areas Bloomington types after a name (the empty one included:
+# 'Thai Basil House-'). A suffix outside this list is part of the name.
+HH2_BLOOMINGTON_AREA_RE = re.compile(
+    r'^(?:(?:(?:main|upstairs|downstairs|lobby|prep|support|banquet|coffee|breakfast|memory care|school|'
+    r'[\w ]+ floor|\w+)\s+)?(?:restaurant|grocery|bar(?: front| back)?|kitchen|bakery|deli|sushi|produce|'
+    r'meat(?: market)?|coffee(?: shop)?|sundr(?:y|ies)|micro ?market|school|prepackaged|warehouse|retail|'
+    r'dairy|pizza area|grab (?:and|&) go(?: in lobby)?|mobile food unit|day ?care|concierge lounge|'
+    r'employee cafeteria|candy shop|concession stand|market/sundries|service area|lobby|stem)|type \d)?$',
+    re.I)
+
+
+def _hh2_name_ships(name):
+    """True for a place that is a restaurant by name (a portal with no
+    facility type): the Michigan counties' rule."""
+    return not (MI_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
+                or DFW_HOLE_NON_RESTAURANT_RE.search(name))
+
+
+HH_PORTALS.update({
+    'dhd10': {
+        'group': 'District Health Department 10 MI', 'source': 'District Health Department #10 (MI)',
+        'prefix': 'dhd10',
+        'base': 'https://dhd10-portal.hedgerowsoftware.com/api/v0/portal/',
+        'site': 'https://dhd10-portal.hedgerowsoftware.com/',
+        'program': '6d6aae09-5040-47c5-9718-9b36e876cf58',
+        'state': 'MI', 'default_city': 'Cadillac', 'metro': '',
+        'history_start': '2025-11-01',
+        'list': 'whole', 'list_sort': 'id', 'list_min_rows': 1000,    # 1,569 rows on 2026-11-30
+        'dated_list': True, 'official_score': False, 'results': '',
+        'title_caps': False,
+        'lag_margin_days': 14,
+        'ship_reason_re': re.compile(r'^routine\b', re.I),
+        'require_severity': True, 'severity_map': HH2_MI_SEVERITY,
+        'title_rewrites': HH2_TITLE_REWRITES,
+        'name_ships': _hh2_name_ships,
+    },
+    'monroemi': {
+        'group': 'Monroe County MI', 'source': 'Monroe County Health Department (MI)',
+        'prefix': 'monmi',
+        'base': 'https://mon-portal-prod.hedgerowsoftware.com/api/v0/portal/',
+        'site': 'https://mon-portal-prod.hedgerowsoftware.com/',
+        'program': 'd64ab2e4-2e78-4b04-b0ef-ec3eac2d51e2',
+        'state': 'MI', 'default_city': 'Monroe', 'metro': '',
+        'history_start': '2025-11-01',
+        'list': 'whole', 'list_sort': 'id', 'list_min_rows': 450,     # 676 rows on 2026-11-30
+        'dated_list': True, 'official_score': False, 'results': '',
+        'title_caps': False,
+        'lag_margin_days': 14,
+        'ship_type_re': re.compile(r'^routine inspection(?: with follow up)?$', re.I),
+        'require_severity': True, 'severity_map': HH2_MI_SEVERITY,
+        'title_rewrites': HH2_TITLE_REWRITES,
+        'skip_types': ((re.compile(r'\btfu\b|temporary', re.I), 'temporary unit'),
+                       (re.compile(r'civic|church|non-?profit', re.I), 'civic or church kitchen'),
+                       (re.compile(r'school|cater|concession', re.I), 'school, caterer or concession')),
+        'name_ships': _hh2_name_ships,
+    },
+    'bloomingtonmn': {
+        'group': 'Bloomington MN', 'source': 'City of Bloomington Environmental Health (MN)',
+        'prefix': 'blmn',
+        'base': 'https://cob-portal.hedgerowsoftware.com/api/v0/portal/',
+        'site': 'https://cob-portal.hedgerowsoftware.com/',
+        'program': 'ae36b886-480a-43bb-b0e0-cd295e3014d4',
+        'state': 'MN', 'default_city': 'Bloomington', 'metro': 'Minneapolis',
+        'history_start': '2025-11-01',
+        'list': 'whole', 'list_sort': 'id', 'list_min_rows': 700,     # 1,047 rows on 2026-11-30
+        'dated_list': True, 'official_score': False, 'results': '',
+        'title_caps': True,                 # streets and about a third of the names are ALL CAPS
+        'lag_margin_days': 14,
+        'cities': ('Bloomington', 'Richfield'),
+        'ship_reason_re': re.compile(r'^routine\b', re.I),
+        'require_severity': True, 'severity_map': HH2_MN_SEVERITY,
+        'title_rewrites': HH2_TITLE_REWRITES,
+        # No facilityType: the city types each licence's area after the name
+        # ('Benihana-Bar', 'Benihana-sushi', 'Benihana-Restaurant'). The area
+        # is cut off, so a place's licences are one restaurant (one
+        # inspection a day, the worst), and it decides scope.
+        'name_type_sep': '-',
+        'name_class_re': HH2_BLOOMINGTON_AREA_RE,
+        'skip_types': ((re.compile(r'micro ?market', re.I), 'unattended micromarket'),
+                       (re.compile(r'school|day ?care|stem\b', re.I), 'school or day care'),
+                       (re.compile(r'prepackaged|warehouse|sundr(?:y|ies)|retail', re.I), 'packaged goods only'),
+                       (re.compile(r'concession|memory care|employee cafeteria', re.I),
+                        'concession, care home or staff cafeteria')),
+        # food trucks are licensed by plate: 'El Jalisquillo -Sticker 141 License Plate number ...'
+        'skip_names': ((re.compile(r'license\s+plate|\bsticker\s+\d', re.I), 'mobile unit'),),
+        'name_ships': _hh2_name_ships,
+    },
+})
+
+
+def fetch_bloomington_mn(since_date=None, limit=None):
+    """Bloomington and Richfield, Minnesota (the Mall of America's
+    restaurants among them): routine inspections from the city's Hedgehog
+    portal, scored on Minnesota's Priority 1 / 2 / 3 on each citation
+    (5 / 2 / 1 points). A place's licences (bar, kitchen, sushi counter)
+    are one restaurant."""
+    return _fetch_hedgehog('bloomingtonmn', since_date, limit)
+
+
+def fetch_dhd10(since_date=None, limit=None):
+    """District Health Department #10, Michigan (ten north-west counties:
+    Cadillac, Big Rapids, Ludington, Manistee): routine inspections from the
+    district's Hedgehog portal, scored 100 - 5P - 2PF - C on the severity
+    the district states on each citation."""
+    return _fetch_hedgehog('dhd10', since_date, limit)
+
+
+def fetch_monroe_mi(since_date=None, limit=None):
+    """Monroe County, Michigan: routine inspections from the county's
+    Hedgehog portal, scored on the severity the county states on each
+    citation; the checklist prints the whole form, so a clean visit is
+    read, not assumed."""
+    return _fetch_hedgehog('monroemi', since_date, limit)
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -26817,6 +27006,9 @@ def main():
             (('siouxfalls',), SXF_GROUP, fetch_sioux_falls),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),
+            (('dhd10',), HH_PORTALS['dhd10']['group'], fetch_dhd10),
+            (('bloomingtonmn',), HH_PORTALS['bloomingtonmn']['group'], fetch_bloomington_mn),
+            (('monroemi',), HH_PORTALS['monroemi']['group'], fetch_monroe_mi),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),

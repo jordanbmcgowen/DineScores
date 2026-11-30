@@ -2,6 +2,7 @@
 carries Oklahoma City and Tulsa), Mississippi (MSDH) and eight Michigan
 counties (Sword Solutions), then Snohomish County WA and Anchorage AK (Accela
 EnvisionConnect). Captured fixtures only, no network."""
+import collections
 import json
 import os
 import re
@@ -13,6 +14,7 @@ from datetime import date
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import dinescores_pipeline as dp  # noqa: E402
 import jev_reader  # noqa: E402
+import tests.test_hedgerow as th  # noqa: E402  (the fake portal and the state-saving base class)
 
 FIX = os.path.join(os.path.dirname(__file__), 'fixtures')
 
@@ -1836,7 +1838,179 @@ class ColumbiaMOTest(unittest.TestCase):
         self.assertIn("(('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo)", _pipeline_source())
         self.assertIn(dp.COMO_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
         self.assertIn(dp.COMO_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
-        self.assertIn(' columbiamo"', _workflow_sunday() + '"')
+        self.assertIn(' columbiamo ', _workflow_sunday() + ' ')
+
+# ── Hedgerow portals, second group (District 10 MI, Monroe County MI, Bloomington MN) ──
+
+def _hh2_fac(fid, name, address, last='2026-11-20T10:00:00-05:00', ftype=None):
+    return {'id': fid, 'facilityName': name, 'siteAddress': address, 'facilityType': ftype,
+            'lastInspectionDate': last, 'latitude': 43.9, 'longitude': -85.8,
+            'hazardScore': None, 'hazardRating': 'INFO_REDACTED'}
+
+
+def _hh2_insp(iid, when, itype='Risk Based Inspection', reason=' Routine', flag=None):
+    row = {'id': iid, 'inspectionDate': when, 'inspectionType': itype, 'inspectionReason': reason,
+           'inspectionNumber': 'INSP-' + iid, 'hazardRating': 'INFO_REDACTED'}
+    if flag is not None:
+        row['hasInfractions'] = flag
+    return row
+
+
+def _hh2_item(title, severity, obs='', result='Out of Compliance', loc=None):
+    return {'description': title, 'result': result,
+            'cannedComments': [{'description': '3-501.16 (A) Except during preparation ...',
+                                'severity': severity, 'observationComment': obs, 'locationComment': loc}]}
+
+
+class HedgerowSecondGroupTest(th._Base):
+    def setUp(self):
+        super().setUp()
+        for slug in ('dhd10', 'monroemi', 'bloomingtonmn'):
+            p = mock.patch.dict(dp.HH_PORTALS[slug], {'list_min_rows': 1, 'lag_margin_days': 0})
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _run(self, slug, fetcher, facilities, inspections, checklists, since='2026-11-01'):
+        portal = th.Portal(dp.HH_PORTALS[slug], {'result': facilities}, inspections, checklists)
+        return portal, th._run(portal, fetcher, since=since)
+
+    def test_district_10_ships_routine_visits_scored_on_the_stated_severity(self):
+        facs = [_hh2_fac('f1', 'Village Restaurant LLC', '825 Michigan Ave, Baldwin MI 49304'),
+                _hh2_fac('f2', 'Bear Lake Community Church', '1 Main St, Bear Lake MI 49614'),
+                _hh2_fac('f3', "Big Tuck's Food Truck", ''),
+                _hh2_fac('f4', 'Colley Concessions', '2 Fair St, Hart MI 49420'),
+                _hh2_fac('f5', 'Subway 4252', '9 State St, Big Rapids MI 49307'),
+                _hh2_fac('f6', 'Out Of State Diner', '4 Elm St, Toledo OH 43601')]
+        insps = {'f1': [_hh2_insp('a1', '2026-11-20T12:25:15-05:00', flag=True),
+                        _hh2_insp('a2', '2026-11-29T13:55:56-05:00', reason=' Follow-up', flag=True),
+                        _hh2_insp('a0', '2025-06-11T09:00:00-04:00', flag=True)],
+                 'f5': [_hh2_insp('b1', '2026-11-19T10:43:04-05:00', flag=False)]}
+        checks = {'a1': [_hh2_item('Proper hot holding temperatures', 'Priority', 'Refried beans at 112F', loc='Crockpot'),
+                         _hh2_item('Food-contact surfaces: cleaned and sanitized', 'Priority Foundation', 'Can opener blade soiled',
+                                   result='Corrected During Inspection'),
+                         _hh2_item('Certification of managerial employee', 'LAW', 'No certified food manager on staff'),
+                         _hh2_item('Insects, rodents, & animals not present/outer openings protected', 'Core',
+                                   'Back door has a gap at the bottom'),
+                         _hh2_item('Sewage & waste water properly disposed', 'Core', 'Mop water dumped outside')],
+                  'b1': []}
+        portal, recs = self._run('dhd10', dp.fetch_dhd10, facs, insps, checks)
+        self.assertEqual(sorted(portal.lists_requested()), ['f1', 'f5'])     # church, truck, concessions, Ohio: never read
+        self.assertEqual(sorted(portal.checklists_requested()), ['a1', 'b1'])  # the follow-up and the old visit are not read
+        by = {r['source_id']: r for r in recs}
+        self.assertEqual(sorted(by), ['dhd10_a1', 'dhd10_b1'])
+        r = by['dhd10_a1']
+        self.assertEqual((r['name'], r['address'], r['city'], r['state'], r['zip']),
+                         ('Village Restaurant LLC', '825 Michigan Ave', 'Baldwin', 'MI', '49304'))
+        self.assertEqual([v[1] for v in r['violations']],
+                         ['priority', 'priority_foundation', 'core', 'core', 'core'])   # LAW is core
+        self.assertEqual(r['risk_score'], 100 - 5 - 2 - 3)
+        self.assertIsNone(r['original_score'])
+        self.assertEqual((r['results'], r['metro'], r['source']), ('', '', 'District Health Department #10 (MI)'))
+        texts = [v[2] for v in r['violations']]
+        self.assertEqual(texts[0], 'Proper hot holding temperatures: Refried beans at 112F (Crockpot)')
+        self.assertEqual(texts[3], 'Pests and animals: Back door has a gap at the bottom')
+        self.assertEqual(texts[4], 'Wastewater properly disposed: Mop water dumped outside')
+        self.assertFalse(any(dp.has_active_pest_or_sewage(t) for t in texts))
+        clean = by['dhd10_b1']                      # the row says no infractions: a clean visit
+        self.assertEqual((clean['risk_score'], clean['violations']), (100, []))
+
+    def test_an_empty_checklist_on_a_row_with_infractions_and_a_citation_of_no_severity_never_ship(self):
+        facs = [_hh2_fac('f1', 'Casa Nueva', '7983 US 131 Hwy, Kalkaska MI 49646'),
+                _hh2_fac('f2', 'Murphys Tavern', '1 Lake St, Luther MI 49656')]
+        insps = {'f1': [_hh2_insp('u1', '2026-11-18T10:00:00-05:00', flag=True)],
+                 'f2': [_hh2_insp('u2', '2026-11-17T10:00:00-05:00', flag=True)]}
+        checks = {'u1': [], 'u2': [_hh2_item('Personal cleanliness', None, 'Cook without a hair restraint')]}
+        _, recs = self._run('dhd10', dp.fetch_dhd10, facs, insps, checks)
+        self.assertEqual(recs, [])
+        held = dp._FRESHNESS_HOLDS.get('District Health Department #10 (MI)')
+        self.assertTrue(held)                       # both are held for the next run, neither is a clean 100
+
+    def test_monroe_reads_the_whole_form_and_leaves_follow_ups_out(self):
+        grid = [{'description': f'Item {n}', 'result': 'In Compliance', 'cannedComments': []} for n in range(50)]
+        facs = [_hh2_fac('m1', 'Ida Tavern', '2895 Lewis, Ida MI 48140', ftype='50 Seats or Less'),
+                _hh2_fac('m2', 'Front Street Diner', '9 Front St, Monroe MI 48161', ftype='51 Seats or More'),
+                _hh2_fac('m3', 'Fair Lemonade', '1 Fair Rd, Monroe MI 48161', ftype='TFU (profit)'),
+                _hh2_fac('m4', 'Elks Lodge', '2 Oak, Monroe MI 48161', ftype='Civic Organizations, Churches, other Non-profits'),
+                _hh2_fac('m5', 'Jefferson High', '3 Dixie, Monroe MI 48162', ftype='Low Risk, Catering and Schools'),
+                _hh2_fac('m6', 'Pin Seekers', '15261 S. Dixie Hwy, Monroe MI 48161', ftype='51 Seats or More')]
+        insps = {'m1': [_hh2_insp('r1', '2026-11-24T15:12:45-05:00', itype='Routine Inspection with Follow Up',
+                                  reason=' Follow up, Routine')],
+                 'm2': [_hh2_insp('r2', '2026-11-10T11:00:00-05:00', itype='Routine Inspection'),
+                        _hh2_insp('r3', '2026-11-17T16:12:56-05:00', itype='Email/Phone/Text Follow Up',
+                                  reason=' 1st Follow Up'),
+                        _hh2_insp('r4', '2026-11-20T11:41:01-05:00', itype='Routine Follow Up At Facility',
+                                  reason=' 1st Follow Up')],
+                 'm6': [_hh2_insp('r5', '2026-11-19T09:00:00-05:00', itype='Routine Inspection')]}
+        checks = {'r1': grid + [_hh2_item(' Food separated and protected', 'Priority', 'Beef above ready to eat foods')],
+                  'r2': grid,             # every item answered In Compliance: a clean visit, read not assumed
+                  'r5': []}               # nothing answered: not published, never a clean 100
+        portal, recs = self._run('monroemi', dp.fetch_monroe_mi, facs, insps, checks)
+        self.assertEqual(sorted(portal.lists_requested()), ['m1', 'm2', 'm6'])
+        self.assertEqual(sorted(portal.checklists_requested()), ['r1', 'r2', 'r5'])
+        by = {r['source_id']: r for r in recs}
+        self.assertEqual(sorted(by), ['monmi_r1', 'monmi_r2'])
+        self.assertEqual((by['monmi_r1']['risk_score'], by['monmi_r1']['inspection_type']),
+                         (95, 'Routine Inspection with Follow Up'))
+        self.assertEqual((by['monmi_r2']['risk_score'], by['monmi_r2']['violations']), (100, []))
+        self.assertEqual(by['monmi_r1']['city'], 'Ida')
+
+    def test_bloomington_cuts_the_licence_area_and_reads_minnesota_priorities(self):
+        facs = [_hh2_fac('b1', 'Benihana-Restaurant', '8000 24TH AVE S, BLOOMINGTON MN 55425'),
+                _hh2_fac('b2', 'Benihana-sushi', '8000 24TH AVE S, BLOOMINGTON MN 55425'),
+                _hh2_fac('b3', "Chevy's Fresh-Mex-Bar", '2251 KILLEBREW DR, BLOOMINGTON MN 55425'),
+                _hh2_fac('b4', 'Best Buy HQ-2nd Floor Micromarket', '7601 PENN AVE S, RICHFIELD MN 55423'),
+                _hh2_fac('b5', 'Oak Grove-School Kitchen', '1 OAK ST, BLOOMINGTON MN 55420'),
+                _hh2_fac('b6', 'El Jalisquillo -Sticker 141 License Plate number ABC123', '9 A ST, BLOOMINGTON MN 55420'),
+                _hh2_fac('b7', 'TACO BELL #29688', '6500 LYNDALE AVE S, RICHFIELD MN 55423'),
+                _hh2_fac('b8', '7-Eleven', '1 E 66TH ST, RICHFIELD MN 55423'),
+                _hh2_fac('b9', 'Thai Basil House-', '9 W 98TH ST, BLOOMINGTON MN 55420')]
+        cfg, skipped = dp.HH_PORTALS['bloomingtonmn'], collections.defaultdict(int)
+        self.assertEqual([(dp._hh_facility(cfg, f, skipped) or {}).get('name') for f in facs],
+                         ['Benihana', 'Benihana', "Chevy's Fresh-Mex", None, None, None, 'Taco Bell #29688',
+                          '7-Eleven', 'Thai Basil House'])
+        insps = {'b1': [_hh2_insp('k1', '2026-11-12T10:00:00-06:00', itype='Inspection', reason=' Routine Inspection', flag=True)],
+                 'b2': [_hh2_insp('k2', '2026-11-12T11:00:00-06:00', itype='Inspection', reason=' Routine Inspection', flag=False)],
+                 'b7': [_hh2_insp('k3', '2026-11-13T10:00:00-06:00', itype='Inspection', reason=' Follow-up Inspection', flag=False),
+                        _hh2_insp('k4', '2026-11-05T10:00:00-06:00', itype='Inspection', reason=' Routine Inspection', flag=True)]}
+        checks = {'k1': [_hh2_item('Proper cold holding temperatures', 'P1', 'Guacamole at 42 dF'),
+                         _hh2_item('Certified Food Protection Manager', 'P3', 'Certificate expired'),
+                         _hh2_item('Adequate handwashing sinks properly supplied and accessible', 'P2', 'No soap at the bar sink')],
+                  'k2': [],
+                  'k4': [_hh2_item('Proper hot holding temperatures', 'Critical', 'Nacho cheese at 106 dF')]}
+        _, recs = self._run('bloomingtonmn', dp.fetch_bloomington_mn, facs, insps, checks)
+        by = {r['source_id']: r for r in recs}
+        self.assertEqual(sorted(by), ['blmn_k1', 'blmn_k2'])       # k3 is a follow-up, k4 states no known priority
+        r = by['blmn_k1']
+        self.assertEqual((r['name'], r['address'], r['city'], r['metro']),
+                         ('Benihana', '8000 24th Ave S', 'Bloomington', 'Minneapolis'))
+        self.assertEqual([v[1] for v in r['violations']], ['priority', 'core', 'priority_foundation'])
+        self.assertEqual(r['risk_score'], 92)
+        # the sushi counter is the same restaurant: one id, so the worst visit of the day is the one kept
+        self.assertEqual(dp.make_restaurant_id(r['name'], r['address'], r['city']),
+                         dp.make_restaurant_id(by['blmn_k2']['name'], by['blmn_k2']['address'], by['blmn_k2']['city']))
+
+    def test_the_first_group_is_untouched_by_the_new_keys(self):
+        item = [_hh2_item('Insects, rodents, & animals not present/outer openings protected', None, 'Gap under the door')]
+        got = dp._hh_violations(item, dp.HH_PORTALS['pima'])
+        self.assertEqual(len(got), 1)                               # no severity required, classifier tier
+        self.assertTrue(got[0][2].startswith('Insects, rodents, & animals not present/outer openings'))
+        for slug in ('pima', 'lubbock', 'mesquite', 'wichitafalls'):
+            for key in ('require_severity', 'severity_map', 'title_rewrites', 'ship_type_re', 'ship_reason_re',
+                        'name_ships'):
+                self.assertNotIn(key, dp.HH_PORTALS[slug])
+
+    def test_registered(self):
+        src = _pipeline_source()
+        sunday = _workflow_sunday().replace('"', ' ') + ' '
+        for slug, fn in (('dhd10', 'fetch_dhd10'), ('monroemi', 'fetch_monroe_mi'),
+                         ('bloomingtonmn', 'fetch_bloomington_mn')):
+            cfg = dp.HH_PORTALS[slug]
+            self.assertIn(f"(('{slug}',), HH_PORTALS['{slug}']['group'], {fn})", src)
+            self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SOURCES)
+            self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
+            self.assertIn(f' {slug} ', sunday)
+            self.assertFalse(cfg['official_score'])
+            self.assertTrue(cfg['require_severity'])
 
 
 if __name__ == '__main__':
