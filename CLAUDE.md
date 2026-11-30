@@ -1,8 +1,8 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~69k restaurants embedded client-side (the 24 MB cap; each city's ~97
-newest since 2026-11-29, 8,588 cities), ~573k in the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
+~70k restaurants embedded client-side (the 24 MB cap; 9,702 cities since
+2026-11-30), ~612k in the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
 Raleigh, Miami/Tampa/Orlando, Louisville, Minneapolis, Cincinnati,
 Montgomery County MD, Detroit, Sacramento, Fairfax County, Portland OR
@@ -32,7 +32,8 @@ since 2026-11-30, Salt Lake County UT (Salt Lake City, West Valley City,
 Sandy, West Jordan), Marin County CA (San Rafael, Novato, Mill Valley) and
 eight Michigan counties (Oakland: Troy, Novi, Royal Oak, Pontiac; Wayne
 outside Detroit: Dearborn, Livonia, Canton; Washtenaw: Ann Arbor, Ypsilanti;
-Livingston, Muskegon, Allegan, Grand Traverse and Marquette))
+Livingston, Muskegon, Allegan, Grand Traverse and Marquette), Snohomish
+County WA (Everett, Lynnwood, Marysville, Edmonds) and Anchorage AK)
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -439,14 +440,8 @@ A 28-source live survey (per-source reports under
 in the coverage list above. Still worth building, roughly in order of
 people covered per unit of work:
 
-- **Snohomish County WA (Everett, 864k) and Anchorage AK (290k)**: the same
-  Accela EnvisionConnect "PressAgent" JSON API (`/api/pressAgentClient/`,
-  PressAgentOid in the root HTML); no date filter, so a weekly run re-reads
-  every program's inspection list (~4,700 requests Snohomish, ~2,100
-  Anchorage); search is capped at 50 rows with no paging (adaptive name
-  prefix splitting enumerates facilities); Washington violation points like
-  King County; Anchorage needs an Alaska box in `coords_plausible`, which
-  rejects everything outside CONUS today.
+- Snohomish County WA and Anchorage AK shipped 2026-11-30 (see the
+  EnvisionConnect invariant).
 - Akron/Summit County OH ('scph') and Placer County CA ('pchd') shipped
   2026-11-27 (see the placard invariant), as did Amarillo ('aaphd')
   2026-11-22. The statewide
@@ -844,7 +839,8 @@ read yet. The ones worth building next:
   state in `OUTSIDE_CONUS_BOUNDS` (HI), which is judged on its own box
   alone, both ways: a Honolulu point is wrong for a Texas record and a
   Dallas point for a Hawaii one. `src/grading.js` mirrors it (the frontend
-  zeroes implausible coordinates too). Anchorage would need an AK entry.
+  zeroes implausible coordinates too). Alaska has its own entry since
+  Anchorage shipped (2026-11-30).
 - **Green / yellow / red placards cap the score** (Hawaii DOH, Placer
   County; `placard_caps` in an MHD config, `_mhd_apply_placards`). Yellow
   is a conditional pass (two or more major violations), capped at 79; red
@@ -1232,7 +1228,8 @@ read yet. The ones worth building next:
   visit's order on that date. An unread establishment or an unfinished
   county holds the window start (`_hold_window_start`); `metro` is 'Oklahoma
   City' for Oklahoma, Cleveland and Canadian counties and 'Tulsa' for Tulsa
-  County.
+  County. First backfill from 2025-11-01 (2026-11-30): 31,907 inspections,
+  18,791 places (A 88%, F 0.6%).
 - **The Michigan counties (Sword Solutions) are listed one day at a time,
   and only routine inspections ship.** `fetch_michigan` reads
   `swordsolutions.com/wp-admin/admin-ajax.php` (robots.txt allows it):
@@ -1248,7 +1245,9 @@ read yet. The ones worth building next:
   visit's items with a note on each ("CORRECTED"), Oakland's consultations
   and complaint investigations list nothing (each would be a clean 100) and
   60-day / new-owner visits are openings: `MI_ROUTINE_RE` keeps Routine
-  only. A line ships as the inspector's words; the code title is the
+  only, which Muskegon County spells FULL EVALUATION (SEASONAL EVALUATION
+  for a place open part of the year; its follow-ups are FOLLOW-UP
+  EVALUATIONs). The first backfill missed all 812 of them. A line ships as the inspector's words; the code title is the
   fallback and never when it names pests or sewage ("Controlling Pests"
   becomes "Food Code 6-501.111"). Schools, churches, mobile and transitory
   units (STFU) and concessions are left out by name (no type field). The
@@ -1260,7 +1259,15 @@ read yet. The ones worth building next:
   eight; Allegan a year), so a group-wide window would either miss Wayne's
   batches or look stale forever. An unlisted county-day or an unread
   inspection holds that county's freshness at its date. Some answers carry
-  Windows-1252 bytes (a degree sign): `_mi_decode`.
+  Windows-1252 bytes (a degree sign): `_mi_decode`. Oakland's listing is
+  empty from 2026-03-02 to at least 04-10 while the other counties answer
+  normally and no location's history shows a March visit: a gap in what
+  the county posted, not a failed read. First backfill from 2025-11-01
+  (2026-11-30): 10,364 routine inspections, 7,313 places (Wayne 3,109,
+  Oakland 1,865, Washtenaw 1,058, Muskegon 471, Livingston 361, Marquette
+  230, Grand Traverse 199, Allegan 21); A 81%, F 1.9%. Jev removed 39 regex
+  F's there (cans of Raid, "air gap to prevent sewage backflow") and added
+  20 (backed-up floor drains).
 - **Mississippi's letter is the state's verdict and caps the score.**
   `fetch_mississippi` reads `apps.msdh.ms.gov/food`: the listing by
   inspection date (`FacilityListingDates.aspx`, 31-day chunks, one page of
@@ -1288,6 +1295,44 @@ read yet. The ones worth building next:
   the negated-title list the text rule already removes. The window never
   starts later than `MS_REREAD_DAYS` (14) ago; a missing listing table or a
   window with under 10 rows a day raises.
+
+- **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
+  client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
+  facility, reads every food permit (`programs`, then `inspections`: a
+  permit's whole history with its lines) and ships what falls in the
+  window, every run (~9,000 requests Snohomish, ~4,000 Anchorage, minutes).
+  Snohomish's search answers at most 50 rows sorted by NAME and matches SQL
+  LIKE '<input>%' with character classes, so a full answer is split one
+  character deeper (`_ec_split`: 36 letters and digits, 19 punctuation
+  marks and one negated class for everything else; 2,311 searches on
+  2026-11-30). A place named exactly a prefix sorts first and is in the 50
+  rows already read; 50 rows of ONE name are also split on the ZIP, and a
+  name that still fills a page inside one ZIP raises (a partial list must
+  never read as closures, like a list under `min_facilities`). Snohomish's
+  score is Washington violation points, shipped as 100 - points like King
+  County; items 1-27 are the red ones (priority), the rest core. Anchorage
+  publishes a 0-100 score (100 minus the cited points on every one of 760
+  checked) and a critical flag per line, and scores Regular and
+  Reinspection visits only: Opening, Complaint, Change of Ownership, Other
+  and Enforcement rows are never shipped (a complaint visit that cites
+  nothing would read as a clean 100). Anchorage posts two to four months
+  late (newest 2026-10-05 on 2026-11-30), so its window never starts later
+  than 180 days ago and the group carries a source-lag note. The line text
+  is the inspector's words: Anchorage prints the code first and the
+  observation after '***', Snohomish quotes the rule in '(WAC ...)' lines
+  that name every pest and are dropped. The pest item ships as 'Pests and
+  animals: <observation>' and the sewage item as 'Wastewater properly
+  disposed'. Snohomish leaves out schools, mobile units, caterers, camps
+  and vending machines by permit type (`program_exclude`); Anchorage has no
+  type, so schools, food trucks ('- MOBILE'; a '- FIXED MOBILE' coffee hut
+  stays), commissaries and cannabis shops go by name, and only FOOD permits
+  are read (it lists pools and salons too). An unread facility holds the
+  window start. Alaska has its own box in `OUTSIDE_CONUS_BOUNDS`, mirrored
+  in `src/grading.js`. First backfills (2026-11-30): Snohomish from
+  2025-11-01, 3,084 facilities listed, 4,387 inspections, 2,358 places
+  (A 74%, F 7%: Washington's points are harsh, as in King County);
+  Anchorage from 2023-11-01 because routine visits are a year or more
+  apart, 1,681 inspections, 998 places (A 83%, F 1%).
 
 ## Jev violation reader
 
@@ -1324,6 +1369,7 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
   Santa Clara, San Diego, Orange County, McKinney, Georgia, Louisiana,
+  Snohomish County and Anchorage (the agency's own points or score),
   Maricopa County, Harris County (P/F/C violation groups), the Hedgerow
   portals (Pima County, Lubbock, Mesquite, Wichita Falls), Garland, Corpus
   Christi and Abilene (Texas-form item points or stated groups), Napa
