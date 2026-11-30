@@ -150,6 +150,16 @@
    },
    "latest": "2026-11-25"
   },
+  "Columbia MO": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "",
+    "latest": "2026-11-25",
+    "records": 1710,
+    "status": "ok"
+   },
+   "latest": "2026-11-25"
+  },
   "Corpus Christi": {
    "last_run": {
     "at": "2026-11-23",
@@ -949,6 +959,10 @@
   "Colorado CDPHE Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-23"
+  },
+  "Columbia/Boone County Public Health": {
+   "group": "Columbia MO",
+   "latest": "2026-11-25"
   },
   "Corpus Christi-Nueces County Public Health District": {
    "group": "Corpus Christi",
