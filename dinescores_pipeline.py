@@ -748,16 +748,17 @@ MHD_METRO_JURISDICTIONS = {
                                          'purpose': r'(?i)consult|pre-?licens|pre-?op'},
                              'placard_caps': True, 'placard_field': 'InspectionOutcome',
                              'group': MHD_MIDWEEK_GROUP},
-    # 2026-11-30 expansion: 38 Ohio health districts (see _mhd_oh_district),
+    # 2026-11-30 expansion: 39 Ohio health districts (see _mhd_oh_district),
     # sampled through the relay that day with scripts/mhd_probe.py (ten days
-    # of rows and three detail pages each): about 1,000 food inspections a
+    # of rows and three detail pages each; Allen County ten pages, after
+    # its first three showed nothing): about 1,000 food inspections a
     # week together, every one a detail page, so they run in their own group
     # on Thursdays. Hamilton, Butler and Clermont counties are Cincinnati's
     # suburbs (the city is the 'cincinnati' source, metro '' like it); Lorain
     # and Medina are Cleveland's. Stark County, Canton and Massillon are
     # three departments, as are Butler County and Middletown. Not built:
     # Lake and Geauga counties (the date filter is ignored: the same rows
-    # answer every day) and Allen County (no observation on any page read).
+    # answer every day).
     'oh_hamilton':          _mhd_oh_district('Hamilton County OH', 'Cincinnati'),
     'oh_butler':            _mhd_oh_district('Butler County OH', 'Hamilton'),
     'oh_middletown':        _mhd_oh_district('Middletown OH', 'Middletown'),
@@ -774,6 +775,7 @@ MHD_METRO_JURISDICTIONS = {
     'oh_wood':              _mhd_oh_district('Wood County OH', 'Bowling Green'),
     'oh_portage':           _mhd_oh_district('Portage County OH', 'Ravenna'),
     'oh_hancock':           _mhd_oh_district('Hancock County OH', 'Findlay'),
+    'oh_allen':             _mhd_oh_district('Allen County OH', 'Lima'),
     'oh_tuscarawas':        _mhd_oh_district('Tuscarawas County OH', 'New Philadelphia'),
     'knoxpublichealth':     _mhd_oh_district('Knox County OH', 'Mount Vernon'),
     'ffhd':                 _mhd_oh_district('Fairfield County OH', 'Lancaster'),

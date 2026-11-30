@@ -82,11 +82,11 @@ def _row(iid, purpose='Standard', permit='Commercial FSO < 25000 sq. ft. - Risk 
 
 
 class OhioDistrictConfigTest(unittest.TestCase):
-    """The 38 health districts of 2026-11-30: one shape, their own group and
+    """The 39 health districts of 2026-11-30: one shape, their own group and
     their own Thursday run."""
 
     def test_every_district_has_the_same_shape(self):
-        self.assertEqual(len(OHIO), 38)
+        self.assertEqual(len(OHIO), 39)
         self.assertEqual(dp.MHD_METRO_SLUG_GROUPS['ohio'], OHIO)
         for key in OHIO:
             cfg = dp.MHD_METRO_JURISDICTIONS[key]
@@ -94,8 +94,8 @@ class OhioDistrictConfigTest(unittest.TestCase):
                              ('OH', 'none', 'ohio-form', ['Food']), key)
             self.assertTrue(cfg['display_name'].endswith(' OH'), key)
             self.assertIn(cfg['metro'], ('', 'Cleveland'), key)
-        # the portals whose date filter is ignored or that show no observations are not read
-        for key in ('oh_lake', 'oh_geauga', 'oh_allen'):
+        # the portals whose date filter is ignored are not read
+        for key in ('oh_lake', 'oh_geauga'):
             self.assertNotIn(key, dp.MHD_METRO_JURISDICTIONS)
 
     def test_summit_county_is_scored_on_the_form_too(self):

@@ -2,7 +2,8 @@
 """Sample MyHealthDepartment tenants before they are configured.
 
     python3 scripts/mhd_probe.py --slugs oh_hamilton,bfhd [--days 10]
-        [--end-offset 4] [--details 4] [--lines 4] [--out probe.json]
+        [--end-offset 4] [--details 4] [--lines 4] [--printables 0]
+        [--out probe.json]
 
 Read-only. For each portal slug it runs the production search (one-day
 windows sorted on inspectionID, `_mhd_fetch_window`) over the last `--days`
@@ -12,7 +13,12 @@ scoreDisplay, city, state) and reads `--details` food inspections' detail
 pages through the production parser. That is what a new entry in
 MHD_METRO_JURISDICTIONS is written from: which programs are food, whether
 the score is a real 0-100, what the observation lines look like, how many
-detail pages a week the jurisdiction costs.
+detail pages a week the jurisdiction costs. With `--printables N` it also
+opens the printable PDF of up to N reports per slug that showed no
+observations and counts the compliance grid's IN / OUT / N/A / N/O marks: a
+real clean inspection prints the grid, a report the department never typed
+in prints none (Montana's logged paper reports), and only the first may ship
+as a clean visit.
 
 The portal refuses cloud and GitHub-runner addresses, so this runs in CI
 through the site's relay (probe-sources.yml, input `mhd_slugs`), never while
@@ -25,6 +31,7 @@ import json
 import os
 import re
 import sys
+import time
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -124,7 +131,7 @@ def probe_slug(session, slug, days, end_offset):
     return out, food_rows
 
 
-def probe_details(session, slug, food_rows, want, keep_lines=4):
+def probe_details(session, slug, food_rows, want, keep_lines=4, printables=0):
     """`want` detail pages spread over the sample (first, last, evenly between)."""
     picked, out = [], []
     if food_rows and want:
@@ -143,6 +150,14 @@ def probe_details(session, slug, food_rows, want, keep_lines=4):
             'lines': None if lines is None else len(lines),
             'sample': [] if not lines else [ln[:400] for ln in lines[:keep_lines]],
         })
+        if lines == [] and printables > 0 and not dp._MHD_PORTAL_BLOCKED:
+            # an empty report: does its printable show the compliance grid?
+            printables -= 1
+            t0 = time.time()
+            pdf = dp._mhd_fetch_printable(session, slug, r.get('inspectionID'))
+            out[-1]['printable'] = {
+                'bytes': len(pdf or b''), 'seconds': round(time.time() - t0, 1),
+                'grid_marks': dp._mhd_printable_grid_marks(pdf) if pdf else None}
     return out
 
 
@@ -153,6 +168,8 @@ def main(argv=None):
     ap.add_argument('--end-offset', type=int, default=4)
     ap.add_argument('--details', type=int, default=4)
     ap.add_argument('--lines', type=int, default=4, help='observation lines kept per detail page')
+    ap.add_argument('--printables', type=int, default=0,
+                    help='printable PDFs to open per slug, of reports with no observations')
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
@@ -172,10 +189,13 @@ def main(argv=None):
             break
     for res in results:
         res['details'] = probe_details(session, res['slug'], food.get(res['slug']) or [], args.details,
-                                       args.lines)
+                                       args.lines, args.printables)
         read = [d for d in res['details'] if d.get('lines') is not None]
         print(f"{res['slug']}: details {len(read)} of {len(res['details'])} read, "
-              f"lines {[d['lines'] for d in read]}", flush=True)
+              f"lines {[d['lines'] for d in read]}"
+              + (f"; printables of empty reports (grid marks) "
+                 f"{[d['printable']['grid_marks'] for d in read if d.get('printable')]}"
+                 if any(d.get('printable') for d in read) else ''), flush=True)
         for d in read[:2]:
             for line in d['sample'][:2]:
                 print(f"    {line}", flush=True)

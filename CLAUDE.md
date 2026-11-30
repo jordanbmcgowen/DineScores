@@ -49,7 +49,7 @@ Hallsville), ten north-west Michigan counties (District Health Department
 #10: Cadillac, Ludington, Big Rapids, Manistee, Grayling, Kalkaska,
 Newaygo), Monroe County MI (Monroe, Temperance, Dundee), Bloomington
 and Richfield MN and Nevada County CA (Grass Valley, Nevada City,
-Truckee) and 38 Ohio health districts (Hamilton, Butler and Clermont
+Truckee) and 39 Ohio health districts (Hamilton, Butler and Clermont
 counties by Cincinnati, Lorain and Medina by Cleveland, Canton / Stark
 County, Delaware, Licking and Fairfield by Columbus, Mansfield, Findlay,
 Bowling Green, Chillicothe, Zanesville and more))
@@ -243,7 +243,7 @@ middleware.
 ## Workflows (.github/workflows/)
 
 - `refresh-data.yml` — three crons, all 09:17 UTC: Sundays run every source
-  but the midweek and Ohio groups; Thursdays run `ohio` alone (the 38 Ohio
+  but the midweek and Ohio groups; Thursdays run `ohio` alone (the 39 Ohio
   health districts of 2026-11-30, fetch group 'MHD Ohio counties', about
   1,000 detail pages a week = four or five ban windows; not Tuesday or
   Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
@@ -554,7 +554,7 @@ read yet. The ones worth building next:
   robots.txt asks AI crawlers to stay out, an owner decision).
 - Hawaii statewide ('soh') and Platte County MO (Paragon,
   `mo/platteplattecity/inspect.nsf`) shipped 2026-11-27.
-- 38 Ohio health districts shipped 2026-11-30 (see the Ohio form
+- 39 Ohio health districts shipped 2026-11-30 (see the Ohio form
   invariant). **Sample a tenant before configuring it:**
   `scripts/mhd_probe.py` runs the production search over ten recent days,
   counts the fields a config filters on and reads a few detail pages
@@ -564,8 +564,10 @@ read yet. The ones worth building next:
   filter is ignored, the same rows answering every day, which the one-day
   windows cannot read (Lake and Geauga counties OH, St. Clair County MI,
   Grays Harbor and Columbia counties WA); tenants that show no observation
-  on any page read (Allen County OH, Hancock County WV, Somerset County
-  NJ, whose scores are real); and live ones not built: West Virginia's
+  on any page read (Mineral County and Wheeling-Ohio County WV, sixteen
+  pages; Somerset County NJ, whose scores are real). Three pages are not
+  enough to call a tenant empty: Allen County OH showed nothing on three
+  and lines on seven of the next ten; and live ones not built: West Virginia's
   county departments (Kanawha-Charleston, Cabell-Huntington, Monongalia,
   Berkeley, Mid-Ohio Valley and ~14 more: the FDA form with the Food Code
   section on each line, no score), Benton-Franklin and five more
@@ -988,7 +990,7 @@ read yet. The ones worth building next:
   ran to 54 lines. Measured 2026-11-30 on Cuyahoga's stored history (2,302
   inspections, 7,392 of 7,409 lines carrying an item): F by score on 9.7%
   of inspections with keywords, 2.3% with form tiers per line, 1.4% with
-  each item once. The 38 districts of 2026-11-30 (`_mhd_oh_district`, slug
+  each item once. The 39 districts of 2026-11-30 (`_mhd_oh_district`, slug
   `ohio`, their own fetch group and Thursday run) and Summit County use it;
   Cuyahoga's stored rows are still keyword-scored until its regrade is
   decided. The districts share row filters: `programName` 'Food' only
