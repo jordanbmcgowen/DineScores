@@ -20,6 +20,16 @@
    },
    "latest": "2026-11-05"
   },
+  "Alameda County CA": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "source's own newest row is 2026-07-02 (151d old); nothing newer published",
+    "latest": "2026-07-02",
+    "records": 6273,
+    "status": "ok"
+   },
+   "latest": "2026-07-02"
+  },
   "Anchorage": {
    "last_run": {
     "at": "2026-11-30",
@@ -808,6 +818,10 @@
   "Alabama Department of Public Health": {
    "group": "Alabama",
    "latest": "2026-11-05"
+  },
+  "Alameda County Environmental Health": {
+   "group": "Alameda County CA",
+   "latest": "2026-07-02"
   },
   "Allegan County Health Department": {
    "group": "Michigan counties",
