@@ -23749,7 +23749,9 @@ def fetch_madison_in(since_date=None, limit=None):
 # provision's title is the fallback and never when it names pests or sewage.
 # Rows with no name, address or date (about a fifth of the dataset, cases
 # the city never dated) cannot ship. Schools, day care, churches, shelters,
-# camps and pharmacies are left out by name (no type field).
+# camps and pharmacies are left out by name (no type field), as are the
+# cases the city opens on a building for its dumpsters or loading dock
+# (named by the address or the landlord).
 CAMB_URL = 'https://data.cambridgema.gov/resource/ryb9-qzmw.json'
 CAMB_PAGE_URL = 'https://data.cambridgema.gov/Inspectional-Services/Sanitary-Inspections/ryb9-qzmw'
 CAMB_GROUP = 'Cambridge MA'
@@ -23765,7 +23767,11 @@ CAMB_EMAIL_RE = re.compile(r'\s*(?:(?:to|at|via email|email)\s+|@\s+)*[\w.+-]+@[
 CAMB_EXCLUDED_NAME_RE = re.compile(
     r"\b(?:church|parish|synagogue|temple|mosque|pre-?school|after ?school|children'?s cent(?:er|re)|"
     r"child ?care|day ?care|montessori|youth cent(?:er|re)|community cent(?:er|re)|camps?|sports|"
-    r"pharmacy|walgreens|cvs|trash area|food truck|mobile)\b", re.I)
+    r"pharmacy|walgreens|cvs|trash area|staircase|food truck|mobile|real estate|property management|"
+    r"condo(?:minium)?s?|bright horizons|ymca|meal program|meals ministry|womanplace|fitness|hardware)\b", re.I)
+# a case opened on a building (its dumpsters, its loading dock), named by its address
+CAMB_ADDRESS_NAME_RE = re.compile(
+    r'^\d+(?:\s*-\s*\d+)?\s+[A-Za-z .]+\b(?:st|street|ave|avenue|sq|square|rd|road|pl|place)\b\.?(?:\s+-\s.*)?$', re.I)
 
 
 def _camb_tier(code, description, words):
@@ -23805,6 +23811,8 @@ def _camb_build(rows):
         return None, 'no name or address'
     if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or CAMB_EXCLUDED_NAME_RE.search(name):
         return None, 'school, church, camp or pharmacy by name'
+    if CAMB_ADDRESS_NAME_RE.match(name):
+        return None, 'a building, not a food business'
     violations, seen = [], set()
     for r in rows:
         code = q(r.get('code_number')).replace('\xa0', ' ')

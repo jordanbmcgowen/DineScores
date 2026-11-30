@@ -1097,7 +1097,13 @@ class CambridgeTest(unittest.TestCase):
         self.assertEqual(dp._camb_build([dict(self.by['1335420'][0], case_open_date=None)]), (None, 'no date'))
         for name in ('CVS Pharmacy #240', 'Christ Church Cambridge', 'Challenger Sports Cambridge', 'Peabody School'):
             self.assertEqual(dp._camb_build([dict(self.by['1335420'][0], business_name=name)])[0], None, name)
-        for name in ('HUDS Lowell', 'Harvard House of Pizza', 'Club Passim'):
+        for name in ('16-18 Eliot St', '1780-1793 Mass Ave', '240 Albany Street',
+                     '1280 Mass Ave - Intercontinental Real Estate Corp'):
+            self.assertEqual(dp._camb_build([dict(self.by['1335420'][0], business_name=name)])[1],
+                             'a building, not a food business' if 'Real Estate' not in name
+                             else 'school, church, camp or pharmacy by name', name)
+        for name in ('HUDS Lowell', 'Harvard House of Pizza', 'Club Passim', '100 Main Marketplace', '2nd Street Cafe',
+                     '730 Tavern Kitchen & Patio', '1369 Coffeehouse', 'Montrose Spa'):
             self.assertIsNotNone(dp._camb_build([dict(self.by['1335420'][0], business_name=name)])[0], name)
 
     def test_fetch_groups_cases_and_never_holds(self):
