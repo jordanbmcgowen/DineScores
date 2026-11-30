@@ -1,7 +1,7 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~69k restaurants embedded client-side (the 24 MB cap; 9,892 cities since
+~69k restaurants embedded client-side (the 24 MB cap; 9,915 cities since
 2026-11-30, each city's share sized on its true restaurant count), ~637k in
 the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
@@ -607,8 +607,8 @@ read yet. The ones worth building next:
   3% of their size before the rebuild (uncapped they took 18% against New
   York's 0.2%); once the pools are full no cap is needed. A missing sizes
   file falls back to the old rule and never stops a run. Refresh the file at
-  every expansion. On 2026-11-30 the floors alone were 58,077 of the ~69,000
-  records that fit (9,892 cities): about 2,000 more towns and the floor has
+  every expansion. On 2026-11-30 the floors alone were 58,201 of the ~69,000
+  records that fit (9,915 cities): about 2,000 more towns and the floor has
   to drop again.
   History: the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
@@ -1571,7 +1571,10 @@ read yet. The ones worth building next:
   "Wastewater properly disposed". Schools, churches, granges, service
   clubs, camps and nutrition programs go by name (`MENDO_EXCLUDED_NAME_RE`
   on top of the shared rules). The window never starts later than 21 days
-  ago. `metro` is ''.
+  ago. `metro` is ''. First backfill from 2025-01-01 (2026-11-30): 742
+  facilities listed, 862 reports opened (690 permanent-food, 502 of them
+  routine), 494 inspections, 353 places (A 88%, F 24: every one a recorded
+  droppings or roach line; no F by score), 15 without a pin.
 
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
