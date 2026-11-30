@@ -304,6 +304,117 @@ def _mhd_va_district(district, default_city, metro=''):
             'group': MHD_VA_GROUP}
 
 
+# Ohio's local health districts on the portal (2026-11-30). Every one prints
+# the state's Standard Inspection Report ('NN: 3717-1-xx.x(...) <code text>
+# <the inspector's words>'), publishes no score (0 or null on every row) and
+# files pools, campgrounds and body art under other programNames. A permit
+# type names the kind of place: 'Commercial FSO' / 'Commercial RFE' are
+# restaurants and food shops; 'Non-Commercial FSO' is a school, church,
+# hospital or care-home kitchen; vending machines, micro-markets and mobile
+# units are not places to eat at a known address.
+MHD_OHIO_GROUP = 'MHD Ohio counties'
+MHD_OH_PERMIT_EXCLUDE_RE = r'(?i)\bmobile\b|vending|micro-?market|non-commercial'
+# purpose is a comma list ('Standard,CCP,Complaint'). A visit that is not a
+# standard inspection or its follow-up (a complaint call, a consultation, a
+# pre-licensing visit) reports on one thing and would read as a clean 100;
+# an empty purpose is kept.
+MHD_OH_PURPOSE_EXCLUDE_RE = (r'(?i)consult|pre-?licens|pre-?op|'
+                             r'^(?!\s*$)(?!.*\b(?:standard|follow)).*$')
+# Spellings the samples showed for one town (the id hashes the city).
+MHD_OH_CITY_MAP = {
+    'West Chester Township': 'West Chester', 'Liberty Townshp': 'Liberty Township',
+    'Liberty Twp': 'Liberty Township', 'N Canton': 'North Canton', 'Aurora City': 'Aurora',
+    'Mt Vernon': 'Mount Vernon', 'Mt Blanchard': 'Mount Blanchard',
+    'S Bloomfield': 'South Bloomfield', 'N College Hl': 'North College Hill',
+}
+
+
+def _mhd_oh_district(name, default_city, metro=''):
+    """MHD_METRO_JURISDICTIONS entry for one Ohio health district. `name` is
+    the county or city it serves ('Hamilton County OH': the source label and
+    the report row); default_city only fills a row with no city. 'tiers':
+    'ohio-form' scores each report on its form items (_oh_form_tier,
+    _oh_form_score) instead of keywords. 'clean_share_max': a district whose
+    reports stop showing findings is reported, not shipped as spotless
+    (_mhd_check_clean_share; 26% of Cuyahoga County's stored inspections
+    cite nothing, and Ohio's printable reports time out, so there is no
+    second look at an empty report)."""
+    return {'display_name': name, 'default_city': default_city,
+            'state': 'OH', 'score_scale': 'none', 'metro': metro,
+            'programs': ['Food'], 'tiers': 'ohio-form',
+            'exclude': {'permitType': MHD_OH_PERMIT_EXCLUDE_RE,
+                        'purpose': MHD_OH_PURPOSE_EXCLUDE_RE},
+            'city_map': MHD_OH_CITY_MAP, 'clean_share_max': 0.9,
+            'group': MHD_OHIO_GROUP}
+
+
+# West Virginia's county health departments (2026-11-30): the FDA form with
+# the Food Code section on every line and no score ('tiers': 'wv-form',
+# _wv_form_tier; each form item once), the department's standard advice cut
+# off each line ('line_rewrite', _wv_line). Their slugs carry hotels, child
+# care, tattoo studios, pools and mobile-home parks on other programs
+# ('programs'), and under Food the mobile units, vending machines, school
+# cafeterias, day-care kitchens and the fee-exempt (church, charity, public
+# body) kitchens that the permit type names. Routine and follow-up visits
+# only: an opening, consultation or complaint visit reports on one thing.
+# Keys are 'wv:<portal slug>' with the slug in 'path': 'berkeley' as a bare
+# key would also answer `--cities berkeley`, which is Berkeley CA.
+MHD_WV_GROUP = 'MHD West Virginia counties'
+MHD_WV_PERMIT_EXCLUDE_RE = (r'(?i)\bmobile\b|vending|school|fee[- ]?exempt|day ?care|child ?care|'
+                            r'institution|portable|temporary')
+
+
+def _mhd_wv_district(path, name, default_city):
+    return {'path': path, 'display_name': name, 'default_city': default_city, 'state': 'WV',
+            'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+            'tiers': 'wv-form', 'line_rewrite': 'wv-form',
+            'purpose_allow': ['Routine', 'Follow-Up'],
+            'exclude': {'permitType': MHD_WV_PERMIT_EXCLUDE_RE},
+            'clean_share_max': 0.9, 'group': MHD_WV_GROUP}
+
+
+# Single tenants added 2026-11-30 that run on Thursday after Ohio and West
+# Virginia (about 250 detail pages a week between them).
+MHD_THURSDAY_GROUP = 'MHD metros (Thursday)'
+
+# A tenant whose permit types are risk classes only (DeKalb County IL:
+# 'Class B No Catering') cannot leave its school, church and care-home
+# kitchens out by type, so they go by name. 'Old School Pizza' stays.
+MHD_INSTITUTION_NAME_RE = (r"(?i)\b(?:(?<!old )schools?|elementary|junior high|preschool|pre-?k|head ?start|"
+                           r"day ?care|child ?care|kinder ?care|montessori|learning cent(?:er|re)|"
+                           r"church(?!'?s\b)|lutheran|methodist|baptist|catholic|presbyterian|"
+                           r"hospital|nursing|rehab(?:ilitation)?|assisted living|senior (?:center|living)|"
+                           r"food pantry|shelter|jail|correctional)\b")
+# a licence holder's out-of-state mailing address
+MHD_NOT_MISSOURI_RE = r'(?i)^\s*(?!mo\s*$|missouri\s*$)\S'
+
+# Washington counties on the portal publish the state form's violation
+# points as the score ('points': 100 - points, as King and Snohomish
+# counties ship; 0 is a clean visit). A line's item number says red (1-27)
+# or blue ('wa-form'); _wa_line drops the citation, the rule restated and
+# the corrective actions where a county labels them. Routine visits and
+# their follow-ups ship (a pre-operational visit is the one before a
+# permit); school and institutional kitchens, senior meal sites, mobile
+# units, caterers, commissaries, donated-food pantries and vending go by
+# permit type, pools by inspection type.
+MHD_WA_PERMIT_EXCLUDE_RE = (r'(?i)school|institution|satellite|senior center|\bmobile\b|push ?cart|'
+                            r'donated|^caterer\s*$|catering add-on|commissary|vending|micro ?market|'
+                            r'\bpool|\bspa\b|^\s*temporary')
+
+
+def _mhd_wa_county(name, default_city, programs=('Food',)):
+    cfg = {'display_name': name, 'default_city': default_city, 'state': 'WA',
+           'score_scale': 'points', 'metro': '',
+           'tiers': 'wa-form', 'line_rewrite': 'wa-form',
+           'purpose_allow': ['Routine', 'Follow-Up', 'Reinspection'],
+           'exclude': {'permitType': MHD_WA_PERMIT_EXCLUDE_RE,
+                       'inspectionType': r'(?i)\bpool|\bspa\b|water|camp'},
+           'group': MHD_THURSDAY_GROUP}
+    if programs:
+        cfg['programs'] = list(programs)
+    return cfg
+
+
 MHD_METRO_JURISDICTIONS = {
     # Portland, OR metro: Multnomah + Washington + Clackamas counties (official
     # OR 0-100 scores) and Clark County WA across the river (pass/fail only).
@@ -422,10 +533,15 @@ MHD_METRO_JURISDICTIONS = {
     # **<observation>'). ~200-230 food inspections a week (35-84 a day),
     # history from 2024-11-04. programName 'Food' | 'Schools' | 'Body Art' |
     # 'Pools' | 'Animal Venue'. `state` is null on some rows (default fills
-    # it). Every row is a detail page, hence the midweek group.
+    # it). Every row is a detail page, hence the midweek group. Scored on
+    # the state form's items, each item once, like every Ohio district
+    # ('ohio-form') since 2026-11-30; it shipped on keyword tiers before
+    # that, and its stored rows were regraded the same day
+    # (scripts/oh_regrade.py).
     'ccbh':                 {'display_name': 'Cuyahoga County', 'default_city': 'Parma',
                              'state': 'OH', 'score_scale': 'none', 'metro': 'Cleveland',
-                             'programs': ['Food'], 'group': 'MHD metros (midweek)'},
+                             'programs': ['Food'], 'tiers': 'ohio-form',
+                             'group': 'MHD metros (midweek)'},
     # Virginia (VDH) — the 33 district sub-sites, see _mhd_va_district above.
     # Richmond metro
     'va-richmond':          _mhd_va_district('Richmond City', 'Richmond', 'Richmond'),
@@ -685,9 +801,10 @@ MHD_METRO_JURISDICTIONS = {
     # schools and body art share the slug); 'Consultation' visits and
     # vending machines are not inspections of a place to eat. purpose is a
     # comma list ('Standard,CCP,Complaint'), hence an exclude, not an allow.
+    # 'tiers': 'ohio-form' since 2026-11-30, before its first row shipped.
     'scph':                 {'display_name': 'Summit County OH', 'default_city': 'Akron',
                              'state': 'OH', 'score_scale': 'none', 'metro': '',
-                             'programs': ['Food'],
+                             'programs': ['Food'], 'tiers': 'ohio-form',
                              'exclude': {'permitType': r'(?i)\bmobile\b|^vending',
                                          'purpose': r'(?i)consult|pre-?licens|pre-?op'},
                              'group': MHD_MIDWEEK_GROUP},
@@ -707,6 +824,178 @@ MHD_METRO_JURISDICTIONS = {
                                          'purpose': r'(?i)consult|pre-?licens|pre-?op'},
                              'placard_caps': True, 'placard_field': 'InspectionOutcome',
                              'group': MHD_MIDWEEK_GROUP},
+    # 2026-11-30 expansion: 39 Ohio health districts (see _mhd_oh_district),
+    # sampled through the relay that day with scripts/mhd_probe.py (ten days
+    # of rows and three detail pages each; Allen County ten pages, after
+    # its first three showed nothing): about 1,000 food inspections a
+    # week together, every one a detail page, so they run in their own group
+    # on Thursdays. Hamilton, Butler and Clermont counties are Cincinnati's
+    # suburbs (the city is the 'cincinnati' source, metro '' like it); Lorain
+    # and Medina are Cleveland's. Stark County, Canton and Massillon are
+    # three departments, as are Butler County and Middletown. Not built:
+    # Lake and Geauga counties (the date filter is ignored: the same rows
+    # answer every day).
+    'oh_hamilton':          _mhd_oh_district('Hamilton County OH', 'Cincinnati'),
+    'oh_butler':            _mhd_oh_district('Butler County OH', 'Hamilton'),
+    'oh_middletown':        _mhd_oh_district('Middletown OH', 'Middletown'),
+    'oh_clermont':          _mhd_oh_district('Clermont County OH', 'Batavia'),
+    'oh_lorain':            _mhd_oh_district('Lorain County OH', 'Elyria', 'Cleveland'),
+    'oh_medina':            _mhd_oh_district('Medina County OH', 'Medina', 'Cleveland'),
+    'oh_stark':             _mhd_oh_district('Stark County OH', 'Canton'),
+    'oh_canton':            _mhd_oh_district('Canton OH', 'Canton'),
+    'oh_massillon':         _mhd_oh_district('Massillon OH', 'Massillon'),
+    'oh_delaware':          _mhd_oh_district('Delaware County OH', 'Delaware'),
+    'lchd':                 _mhd_oh_district('Licking County OH', 'Newark'),
+    'oh_miami':             _mhd_oh_district('Miami County OH', 'Troy'),
+    'oh_richland':          _mhd_oh_district('Richland County OH', 'Mansfield'),
+    'oh_wood':              _mhd_oh_district('Wood County OH', 'Bowling Green'),
+    'oh_portage':           _mhd_oh_district('Portage County OH', 'Ravenna'),
+    'oh_hancock':           _mhd_oh_district('Hancock County OH', 'Findlay'),
+    'oh_allen':             _mhd_oh_district('Allen County OH', 'Lima'),
+    'oh_tuscarawas':        _mhd_oh_district('Tuscarawas County OH', 'New Philadelphia'),
+    'knoxpublichealth':     _mhd_oh_district('Knox County OH', 'Mount Vernon'),
+    'ffhd':                 _mhd_oh_district('Fairfield County OH', 'Lancaster'),
+    'oh_athens':            _mhd_oh_district('Athens County OH', 'Athens'),
+    'oh_huron':             _mhd_oh_district('Huron County OH', 'Norwalk'),
+    'oh_lawrence':          _mhd_oh_district('Lawrence County OH', 'Ironton'),
+    'oh_seneca':            _mhd_oh_district('Seneca County OH', 'Tiffin'),
+    'oh_pickaway':          _mhd_oh_district('Pickaway County OH', 'Circleville'),
+    'oh_rchd':              _mhd_oh_district('Ross County OH', 'Chillicothe'),
+    'marionpublichealth':   _mhd_oh_district('Marion County OH', 'Marion'),
+    'oh-union-county-health-department': _mhd_oh_district('Union County OH', 'Marysville'),
+    'wyandotcounty':        _mhd_oh_district('Wyandot County OH', 'Upper Sandusky'),
+    'oh_clinton':           _mhd_oh_district('Clinton County OH', 'Wilmington'),
+    'oh_carroll':           _mhd_oh_district('Carroll County OH', 'Carrollton'),
+    'oh_coshocton':         _mhd_oh_district('Coshocton County OH', 'Coshocton'),
+    'oh_galioncity':        _mhd_oh_district('Galion OH', 'Galion'),
+    'oh_guernsey':          _mhd_oh_district('Guernsey County OH', 'Cambridge'),
+    'oh_mariettabelpre':    _mhd_oh_district('Marietta and Belpre OH', 'Marietta'),
+    'oh_morrow':            _mhd_oh_district('Morrow County OH', 'Mount Gilead'),
+    'oh_portsmouth':        _mhd_oh_district('Portsmouth OH', 'Portsmouth'),
+    'oh_zanesvillemuskingum': _mhd_oh_district('Muskingum County OH', 'Zanesville'),
+    'harrisoncountyph':     _mhd_oh_district('Harrison County OH', 'Cadiz'),
+    # West Virginia (see _mhd_wv_district)
+    'wv:kanawhacharleston':  _mhd_wv_district('kanawhacharleston', 'Kanawha-Charleston WV', 'Charleston'),
+    'wv:cabellhuntington':   _mhd_wv_district('cabellhuntington', 'Cabell-Huntington WV', 'Huntington'),
+    'wv:monongalia':         _mhd_wv_district('monongalia', 'Monongalia County WV', 'Morgantown'),
+    'wv:berkeley':           _mhd_wv_district('berkeley', 'Berkeley County WV', 'Martinsburg'),
+    'wv:midohiovalley':      _mhd_wv_district('midohiovalley', 'Mid-Ohio Valley WV', 'Parkersburg'),
+    'wv:harrisonclarksburg': _mhd_wv_district('harrisonclarksburg', 'Harrison-Clarksburg WV', 'Clarksburg'),
+    'wv:beckleyraleigh':     _mhd_wv_district('beckleyraleigh', 'Beckley-Raleigh WV', 'Beckley'),
+    'wv:putnam':             _mhd_wv_district('putnam', 'Putnam County WV', 'Hurricane'),
+    'wv:fayette':            _mhd_wv_district('fayette', 'Fayette County WV', 'Fayetteville'),
+    'wv:mercer':             _mhd_wv_district('mercer', 'Mercer County WV', 'Princeton'),
+    'wv:marion':             _mhd_wv_district('marion', 'Marion County WV', 'Fairmont'),
+    'wv:greenbrier':         _mhd_wv_district('greenbrier', 'Greenbrier County WV', 'Lewisburg'),
+    'wv:jefferson_wv':       _mhd_wv_district('jefferson_wv', 'Jefferson County WV', 'Charles Town'),
+    'wv:lewis':              _mhd_wv_district('lewis', 'Lewis County WV', 'Weston'),
+    'wv:morgan':             _mhd_wv_district('morgan', 'Morgan County WV', 'Berkeley Springs'),
+    'wv:wv-wayne':           _mhd_wv_district('wv-wayne', 'Wayne County WV', 'Wayne'),
+    'wv:jackson_wv':         _mhd_wv_district('jackson_wv', 'Jackson County WV', 'Ripley'),
+    'wv:hancock':            _mhd_wv_district('hancock', 'Hancock County WV', 'New Cumberland'),
+    # Wisconsin DATCP: the state's own retail food inspections, in the
+    # counties and cities that are not its agents (Sturgeon Bay, Portage,
+    # Shawano, Dodgeville ...). The FDA form with the Food Code section on
+    # each line and no score, as in West Virginia ('wv-form'), the line
+    # reworded by _wi_line. The slug also carries lodging and pools
+    # ('programs') and, under Food, school kitchens, mobile units and
+    # shops that sell prepackaged food only. A Pre-Inspection is the visit
+    # before a licence is issued and an Administrative Follow-Up is
+    # paperwork: neither is an inspection of an operating kitchen.
+    'wisconsin-datcp': {'display_name': 'Wisconsin DATCP', 'default_city': '', 'state': 'WI',
+                        'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                        'tiers': 'wv-form', 'line_rewrite': 'wi-form',
+                        'purpose_allow': ['Routine', 'Re-Inspection', 'Second Re-Inspection',
+                                          'Follow-Up'],
+                        'exclude': {'permitType': (r'(?i)school|\bmobile\b|transient|vending|micro ?-?market|'
+                                                   r'prepackaged|campground|bed (?:and|&) breakfast'),
+                                    # a licence holder's out-of-state mailing address
+                                    'state': r'(?i)^\s*(?!wi\s*$|wisconsin\s*$)\S'},
+                        'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Benton-Franklin Health District WA (Kennewick, Pasco, Richland) and
+    # six more Washington counties (_mhd_wa_county); 35 red points on a
+    # routine visit is Benton-Franklin's own follow-up threshold.
+    'bfhd':                 _mhd_wa_county('Benton-Franklin WA', 'Kennewick'),
+    'grant-county':         _mhd_wa_county('Grant County WA', 'Moses Lake'),
+    'clallam':              _mhd_wa_county('Clallam County WA', 'Port Angeles'),
+    'wa_islandcounty':      _mhd_wa_county('Island County WA', 'Oak Harbor'),
+    # Okanogan's rows carry no programName
+    'wa-okanogan':          _mhd_wa_county('Okanogan County WA', 'Omak', programs=None),
+    'adams-wa':             _mhd_wa_county('Adams County WA', 'Othello'),
+    'wa-wallawalla-county': _mhd_wa_county('Walla Walla County WA', 'Walla Walla'),
+    # San Luis Obispo County CA (San Luis Obispo, Paso Robles, Atascadero,
+    # Pismo Beach): the county's score is the points it deducted, as a
+    # negative number ('neg-points'). The row's `purpose` is empty and the
+    # visit is named in histPurpose: only a Routine Inspection is scored
+    # like one (an Opening Inspection is the visit before a permit, and a
+    # Reinspection looks at what was open). The slug also carries pools and
+    # body art ('programs'), and under food: temporary events, caterers,
+    # host facilities, B&B kitchens, school kitchens and markets with
+    # minimal preparation (packaged food). Items 53 and 54 only point at
+    # other items.
+    'ca-san-luis-county': {'display_name': 'San Luis Obispo County', 'default_city': 'San Luis Obispo',
+                           'state': 'CA', 'score_scale': 'neg-points', 'metro': '',
+                           'programs': ['Retail Food Safety'],
+                           'tiers': 'ca-form', 'line_rewrite': 'ca-form',
+                           'observation_exclude': r'^\s*5[34]\s*:',
+                           'exclude': {'histPurpose': r'(?i)^(?!\s*routine inspection\s*$)',
+                                       'permitType': (r'(?i)temporary|cater|host facility|bed (?:&|and) breakfast|'
+                                                      r'school|quarterly|\bpools?\b|\bspas?\b|body art|'
+                                                      r'retail mkt.*minimal prep'),
+                                       'state': r'(?i)^\s*(?!ca\s*$)\S'},
+                           'city_map': {'San Luis Obispo': 'San Luis Obispo'},   # 'San  Luis Obispo' on some rows
+                           'group': MHD_THURSDAY_GROUP},
+    # Yavapai County AZ (Prescott, Prescott Valley, Chino Valley, the Verde
+    # Valley): West Virginia's form and line shape, no score (0 on every
+    # row). The county's own code ('YCHC (1-6-102)', food worker cards and
+    # temperature logs) has no Food Code section and takes its form item's
+    # tier. Routine visits and their re-inspections; hospitals and care
+    # homes, mobile units, commissaries, caterers, processors, non-profit
+    # institutions, school and day-care kitchens go by permit type, pools
+    # and school grounds are other programs.
+    'az_yavapai': {'display_name': 'Yavapai County', 'default_city': 'Prescott', 'state': 'AZ',
+                   'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                   'tiers': 'wv-form', 'line_rewrite': 'wv-form',
+                   'purpose_allow': ['Routine', 'Re-inspection', 'Repeat Re-inspection'],
+                   'exclude': {'permitType': (r'(?i)health care|\bmobile\b|commissary|non-profit|school|'
+                                              r'day ?care|cater|processor|pool|temporary|vending')},
+                   'city_map': {'Voc': 'Village of Oak Creek', 'Cordes Jct': 'Cordes Junction'},
+                   'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # DeKalb County IL (DeKalb, Sycamore, Genoa, Sandwich): the same form,
+    # with the county's own (P) / (Pf) / (C) printed after each citation
+    # ('il-form'). No score. Permit types are risk classes, so institutions
+    # go by name; food pantries, seasonal and mobile units, vending and
+    # shared kitchens by type; a truck is listed in the city 'Mobile Truck'.
+    'dkchd': {'display_name': 'DeKalb County IL', 'default_city': 'DeKalb', 'state': 'IL',
+              'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+              'tiers': 'il-form', 'line_rewrite': 'wv-form',
+              'purpose_allow': ['Routine', 'Follow-Up'],
+              'exclude': {'permitType': r'(?i)pantry|seasonal|\bmobile\b|vending|shared kitchen',
+                          'city': r'(?i)\bmobile\b|\btruck\b',
+                          'establishmentName': MHD_INSTITUTION_NAME_RE},
+              'city_map': {'Dekalb': 'DeKalb'},
+              'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Johnson County MO (Warrensburg, Knob Noster, Holden) and Christian
+    # County MO (Nixa, Ozark): each publishes its own 0-100 score. Routine
+    # visits only: Johnson's follow-up reprints the routine visit's lines
+    # and score with a 'CORRECTED' note on each, Christian's reinspection
+    # carries no score. School kitchens, temporary and seasonal permits and
+    # fundraisers go by permit type.
+    'johnsoncounty': {'display_name': 'Johnson County MO', 'default_city': 'Warrensburg', 'state': 'MO',
+                      'score_scale': '100', 'metro': '', 'programs': ['Food'],
+                      'inspection_types': ['Food Inspection'],
+                      'purpose_allow': ['Routine'],
+                      'exclude': {'permitType': r'(?i)school|temporary|not-for-profit|fundraiser',
+                                  'state': MHD_NOT_MISSOURI_RE},
+                      'city_map': {'Knob': 'Knob Noster'},
+                      'group': MHD_THURSDAY_GROUP},
+    'christian': {'display_name': 'Christian County MO', 'default_city': 'Ozark', 'state': 'MO',
+                  'score_scale': '100', 'metro': '', 'programs': ['Food'],
+                  'inspection_types': ['Food Inspection Report'],
+                  'purpose_allow': ['Routine'],
+                  'exclude': {'permitType': r'(?i)school|seasonal|temporary|\bmobile\b',
+                              'state': MHD_NOT_MISSOURI_RE},
+                  'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -758,6 +1047,18 @@ MHD_METRO_SLUG_GROUPS = {
     'hawaii': ['soh'],
     'akron': ['scph'],
     'placer': ['pchd'],
+    # 2026-11-30 expansion: every Ohio health district of _mhd_oh_district
+    'ohio': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_OHIO_GROUP],
+    'westvirginia': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_WV_GROUP],
+    'wisconsin': ['wisconsin-datcp'],
+    'tricities': ['bfhd'],
+    'washingtoncounties': ['grant-county', 'clallam', 'wa_islandcounty', 'wa-okanogan', 'adams-wa',
+                           'wa-wallawalla-county'],
+    'sanluisobispo': ['ca-san-luis-county'],
+    'yavapai': ['az_yavapai'],
+    'dekalbil': ['dkchd'],
+    'johnsoncountymo': ['johnsoncounty'],
+    'christiancountymo': ['christian'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -6654,10 +6955,12 @@ def _mhd_exclude_patterns(config):
 MHD_SORT_INSPECTION_ID = {'field': 'inspectionID', 'direction': 'asc'}
 MHD_DEFAULT_SORT = MHD_SORT_INSPECTION_ID
 # Score scales whose official number is kept as the risk score through the
-# detail pass: '100' (a real 0-100 score) and 'tx-demerit' (the Texas form's
-# demerit total, shipped as 100 - demerits). Every other scale ('demerit',
+# detail pass: '100' (a real 0-100 score), 'tx-demerit' (the Texas form's
+# demerit total, shipped as 100 - demerits), 'points' (the agency's own
+# violation points, shipped as 100 - points) and 'neg-points' (the points
+# deducted, published as a negative number). Every other scale ('demerit',
 # 'none') has its risk recomputed from the scraped observations.
-MHD_TRUSTED_SCORE_SCALES = frozenset({'100', 'tx-demerit'})
+MHD_TRUSTED_SCORE_SCALES = frozenset({'100', 'tx-demerit', 'points', 'neg-points'})
 # The Colorado risk-index verdicts, where a portal sends them in scoreDisplay
 # instead of `result` (see _parse_mhd_record).
 MHD_RESULT_DISPLAY_RE = re.compile(r'^(?:pass|closed|re-?inspection required)$', re.I)
@@ -7330,16 +7633,335 @@ def _tx_form_score(texts):
     return max(0, 100 - sum(items.values()))
 
 
+# ── Ohio's Standard Inspection Report: the FDA form with eight items added ──
+# Ohio's counties print '<form item>: <Ohio code section> <its text>
+# **<the inspector's words>' and no severity. The form is the 2017 FDA form
+# renumbered: items 1-29 are the FDA's 1-29; 30-37 are Ohio's own (five
+# "special requirements", critical control point inspection, process
+# review, variance); 38 and 39 are the FDA's 30 and 31; 40-63 its 33-56;
+# 64-66 are existing equipment and the two administrative rules (901:3-4 and
+# 3701-21 OAC: licence display, person-in-charge certification). So a line
+# takes the usual tier of its FDA item (CO_ITEM_TIERS, FDA_FORM_EXTRA_TIERS),
+# the method Philadelphia, Montgomery County PA, Madison County IN and
+# Oklahoma already use. Items 30-36 hold whatever the special process
+# breaks and stay on keywords.
+OH_FORM_OWN_TIERS = {37: 'priority_foundation', 64: 'core', 65: 'core', 66: 'core'}
+OH_PLUMBING_ITEM = 58   # the FDA form's 51: core unless the line names backflow
+_OH_FORM_ITEM_RE = re.compile(r'^\s*(\d{1,2})\s*:')
+
+
+def _oh_fda_item(n):
+    """The 2017 FDA form item an Ohio form item is, or None for Ohio's own."""
+    if 1 <= n <= 29:
+        return n
+    if n in (38, 39):
+        return n - 8
+    if 40 <= n <= 63:
+        return n - 7
+    return None
+
+
+def _oh_form_item_tier(n):
+    if n in OH_FORM_OWN_TIERS:
+        return OH_FORM_OWN_TIERS[n]
+    m = _oh_fda_item(n)
+    return (CO_ITEM_TIERS.get(m) or FDA_FORM_EXTRA_TIERS.get(m)) if m else None
+
+
+def _oh_form_tier(text):
+    """(tier, 'item') from the line's Ohio form item number, else (None, None)."""
+    m = _OH_FORM_ITEM_RE.match(text or '')
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    tier = _oh_form_item_tier(n)
+    if n == OH_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(text):
+        tier = 'core'
+    return (tier, 'item') if tier else (None, None)
+
+
+def _form_item_once_score(texts, tier_of):
+    """100 - 5P - 2PF - C with each form item counted once, at the most
+    severe tier any of its lines carries (tier_of: text -> (tier, basis)).
+    A line with no item number counts on its own; a line tier_of does not
+    settle takes its keyword tier. None for an inspection with no lines."""
+    rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+    items, loose = {}, []
+    for t in texts:
+        m = _OH_FORM_ITEM_RE.match(t or '')
+        tier, _ = tier_of(t)
+        if not tier:
+            tier = classify_violation(t)[1]
+            if not m:
+                loose.append(tier)
+                continue
+        n = int(m.group(1))
+        if rank[tier] > rank.get(items.get(n), 0):
+            items[n] = tier
+    tiers = list(items.values()) + loose
+    if not tiers:
+        return None
+    points = {'priority': 5, 'priority_foundation': 2, 'core': 1}
+    return max(0, 100 - sum(points[t] for t in tiers))
+
+
+def _oh_form_score(texts):
+    """100 - 5P - 2PF - C with each form item counted once, at the most
+    severe tier any of its lines carries: an Ohio report repeats an item for
+    every paragraph of the rule it cites ('08:' twice for two handwashing
+    lapses, '62:' once per dirty corner), and a line each would count one
+    finding several times. A line with no item number or an item on keywords
+    counts on its own. None for an inspection with no lines to score on."""
+    return _form_item_once_score(texts, _oh_form_tier)
+
+
+# West Virginia's county health departments print the FDA form (the portal's
+# "Food Report 2013"; its items are numbered like the 2017 form, plus 57, the
+# state's own permit / food handler card item) and no score. A line is
+# 'NN: S-SSS.SS(x) <the inspector's words> Corrective Actions: <the
+# department's standard advice for that citation>'. Sampled 2026-11-30 over
+# twenty departments (451 lines): the Food Code section settles the tier on
+# 86% of lines, the form item on nearly all the rest.
+WV_LINE_RE = re.compile(r'^\s*(\d{1,2})\s*:\s*(\d\s*-\s*\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*)?\s*')
+WV_ADVICE_RE = re.compile(r'\s*Corrective Actions?\s*:\s*', re.I)
+# Standard advice that names a pest or sewage never ships: "To prevent the
+# entrance of insects and rodents make appropriate repairs" is printed under
+# a gap in a door, and "Clean up all pest activity evidence" would reach the
+# text rule as a finding nobody wrote.
+WV_ADVICE_PEST_RE = re.compile(
+    r'pest|insect|rodent|roach|vermin|mice\b|mouse|\brats?\b|\bfl(?:y|ies)\b|dropping|sewage|animal', re.I)
+WV_OWN_ITEM_TIERS = {57: 'core', 58: 'core'}     # 58 is Wisconsin's (public toilet rooms)
+WV_PLUMBING_ITEM = 51
+
+
+def _wv_line(text):
+    """One West Virginia observation as it ships: the citation and the
+    inspector's words, without the standard advice after 'Corrective
+    Actions:'. A line with no words of its own (17 of 451 sampled) keeps
+    the advice as its wording, unless the advice names a pest or sewage,
+    in which case it ships as 'Food Code <section>'."""
+    text = text or ''
+    parts = WV_ADVICE_RE.split(text, maxsplit=1)
+    head = parts[0].rstrip()
+    advice = parts[1].strip() if len(parts) > 1 else ''
+    m = WV_LINE_RE.match(head)
+    if not m:
+        return head or text
+    if head[m.end():].strip():
+        return head
+    if advice and not WV_ADVICE_PEST_RE.search(advice):
+        return f'{head} {advice}'
+    section = re.sub(r'\s+', '', m.group(2) or '')
+    return f'{head} Food Code {section}' if section else head
+
+
+def _wv_form_tier(text):
+    """(tier, basis) for one West Virginia line: the Food Code's tier for
+    the section cited ('stated': _pa_code_tier, the paragraph letter breaking
+    ties), else the form item's usual tier ('item'), else (None, None) and
+    the keyword tier stands. The plumbing item is core unless the line names
+    backflow or sewage, as on the other FDA-form sources."""
+    m = WV_LINE_RE.match(text or '')
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    tier = _pa_code_tier(m.group(2)) if m.group(2) else None
+    if tier:
+        return tier, 'stated'
+    tier = WV_OWN_ITEM_TIERS.get(n) or CO_ITEM_TIERS.get(n) or FDA_FORM_EXTRA_TIERS.get(n)
+    if n == WV_PLUMBING_ITEM and tier and not PHL_BACKFLOW_RE.search(text):
+        tier = 'core'
+    return (tier, 'item') if tier else (None, None)
+
+
+def _wv_form_score(texts):
+    """Each form item once, at its most severe line (55, physical
+    facilities, is cited twice or more on a quarter of the reports that
+    cite anything: one line for repair, one for cleaning)."""
+    return _form_item_once_score(texts, _wv_form_tier)
+
+
+# Wisconsin DATCP (the state's own inspections, where no county or city is
+# its agent) prints the same form with more on each line: 'NN: S-SSS.SS (A) -
+# <the form item's title> Observation: <the inspector's words> Corrective
+# Actions test: <standard advice and what was corrected>'. Items 57 up are
+# Wisconsin's own (58, public toilet rooms).
+WI_LINE_RE = re.compile(r'^\s*(\d{1,2})\s*:\s*(.*?)\s*Observation\s*:\s*(.*)$', re.I | re.S)
+WI_ADVICE_RE = re.compile(r'\s*Corrective Actions?(?:\s+test)?\s*:\s*', re.I)
+WI_SECTION_RE = re.compile(r'^\d\s*-\s*\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*')
+
+
+def _wi_line(text):
+    """One Wisconsin observation as it ships: 'NN: <section> <the inspector's
+    words>'. The form item's title is dropped (item 38's is 'Insects,
+    rodents, & animals not present', which must never reach the text rule
+    as a finding) and so is everything after 'Corrective Actions test:'. A
+    line with no words keeps the title, unless that names a pest or sewage:
+    then 'Food Code <section>'."""
+    text = text or ''
+    m = WI_LINE_RE.match(text)
+    if not m:
+        # no 'Observation:' label: the West Virginia shape, advice cut off
+        return _wv_line(WI_ADVICE_RE.sub(' Corrective Actions: ', text, count=1))
+    item, head = m.group(1), m.group(2).strip()
+    words = WI_ADVICE_RE.split(m.group(3), maxsplit=1)[0].strip()
+    sec = WI_SECTION_RE.match(head)
+    section = sec.group(0) if sec else ''
+    title = head[len(section):].strip(' -\u2013')
+    prefix = f'{item}: {section}'.rstrip()
+    if words:
+        return f'{prefix} {words}'
+    if title and not WV_ADVICE_PEST_RE.search(title):
+        return f'{prefix} {title}'
+    flat = re.sub(r'\s+', '', section)
+    return f'{prefix} Food Code {flat}' if flat else prefix
+
+
+# Washington's food inspection form (Benton-Franklin Health District): the
+# district publishes the form's violation points as the score. A line is
+# 'NN[A]: WAC 246-215-xxxxx(..) <the inspector's words> Rule: <the rule
+# restated> Corrective Actions: <what was done>', with 'Observation:' before
+# the words on some reports and the Rule inside the Corrective Actions on
+# others. Items 1-27 are the form's red (high risk) items, the rest blue.
+WA_ITEM_RE = re.compile(r'^\s*(\d{1,2})[A-Za-z]?\s*:\s*')
+# Other Washington counties repeat the item ('Item #14') and cite the section
+# of chapter 246-215 on its own: '[02100]' (Clallam), '05270' (Island).
+WA_ITEM_ECHO_RE = re.compile(r'^Item\s*#\s*\d{1,2}[A-Za-z]?\s*', re.I)
+WA_CITATION_RE = re.compile(
+    r'^(?:(?:WAC\s+)?\d{3}-\d{3}-\d{4,6}(?:\s*\([^)]{1,24}\))*|\[0\d{4}\]|0\d{4}\b)[\s,;:.-]*', re.I)
+WA_TAIL_RE = re.compile(r'\s*\b(?:Rule|Corrective Actions?|Correction)\s*:', re.I)
+WA_RED_ITEMS = range(1, 28)
+
+
+def _wa_line(text):
+    """One Washington observation as it ships: 'NN: <the inspector's words>',
+    without the WAC citation, the 'Observation:' label, the rule restated
+    and the corrective actions (the rule text names every pest on the pest
+    item, whatever was seen)."""
+    text = text or ''
+    m = WA_ITEM_RE.match(text)
+    if not m:
+        return text
+    body = WA_ITEM_ECHO_RE.sub('', text[m.end():], count=1)
+    cite = WA_CITATION_RE.match(body)
+    citation = cite.group(0).strip(' ,;:.-') if cite else ''
+    if cite:
+        body = body[cite.end():]
+    body = re.sub(r'^\s*Observation\s*:\s*', '', body, flags=re.I)
+    words = WA_TAIL_RE.split(body, maxsplit=1)[0].strip()
+    head = text[:m.end()].strip()
+    if words:
+        return f'{head} {words}'
+    bare = re.fullmatch(r'\[?(0\d{4})\]?', citation)
+    if bare:
+        citation = f'WAC 246-215-{bare.group(1)}'
+    return f'{head} {citation}' if citation else head
+
+
+def _wa_form_tier(text):
+    """(tier, 'item') for one Washington line: a red item is priority, a
+    blue one core (Snohomish County's rule). The score is the district's
+    own points and never moves on this."""
+    m = WA_ITEM_RE.match(text or '')
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    if not 1 <= n <= 60:
+        return None, None
+    return ('priority' if n in WA_RED_ITEMS else 'core'), 'item'
+
+
+# San Luis Obispo County CA prints California's form: 'NN[a]: [the CalCode
+# sections cited, comma separated] <the inspector's words and the county's
+# standard advice, in one run>'. Items 53 and 54 are cross-references
+# ('See comments in sections 35 and 36'), dropped by the config's
+# observation_exclude. The county's points are the score; a line's tier is
+# a label only.
+CA_ITEM_RE = re.compile(r'^\s*(\d{1,2})[A-Za-z]?\s*:\s*')
+_CA_SECTION = r'(?:Exception\s+)?11\d{4,5}(?:\.\d{1,2})?\.?(?:\s*\([A-Za-z0-9, -]{1,8}\))?'
+CA_SECTIONS_RE = re.compile(rf'^(?:{_CA_SECTION}\s*(?:,|&|and\b)?\s*)+', re.I)
+CA_RISK_FACTOR_ITEMS = range(1, 24)     # items 1-23 of the form; 24 on are good retail practices
+
+
+def _ca_line(text):
+    """One San Luis Obispo observation as it ships: 'NN: <the words>',
+    without the list of CalCode sections some inspectors paste in front. A
+    line that is only the list ships as 'NN: CalCode <first section>'."""
+    text = text or ''
+    m = CA_ITEM_RE.match(text)
+    if not m:
+        return text
+    head, body = text[:m.end()].strip(), text[m.end():]
+    cite = CA_SECTIONS_RE.match(body)
+    if not cite:
+        return f'{head} {body.strip()}'.strip()
+    words = body[cite.end():].lstrip(' -\u2013.;:').strip()
+    if words:
+        return f'{head} {words}'
+    first = re.search(r'11\d{4,5}(?:\.\d{1,2})?', cite.group(0))
+    return f'{head} CalCode {first.group(0)}' if first else head
+
+
+def _ca_form_tier(text):
+    """(tier, 'item') for one California-form line: a risk-factor item
+    (1-23) is priority foundation, a good-retail-practice item core, as on
+    Sonoma's and Mendocino's minor citations. The form's major / minor mark
+    is not on the portal, so nothing here is ever 'priority'."""
+    m = CA_ITEM_RE.match(text or '')
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    if not 1 <= n <= 54:
+        return None, None
+    return ('priority_foundation' if n in CA_RISK_FACTOR_ITEMS else 'core'), 'item'
+
+
+# DeKalb County IL prints its own tier after each citation: 'NN: S-SSS.SS
+# [paragraph] (P)', '(Pf)' or '(C)' ('3-302.11 A (2) (P)', '2-103.11 O (Pf)',
+# once a bare '5-205.15 P'). The county's word wins over the Food Code table;
+# a line without one is read like West Virginia's.
+IL_CITATION_RE = re.compile(
+    r'^\s*\d{1,2}\s*:\s*\d\s*[-.]\s*\d{3}\.\d{1,3}((?:\s*(?:\([A-Za-z0-9]{1,3}\)|[A-Z]\b)){1,5})')
+IL_PRINTED_TIERS = {'P': 'priority', 'PF': 'priority_foundation', 'C': 'core'}
+
+
+def _il_form_tier(text):
+    """(tier, basis) for one DeKalb County line: the designation the county
+    prints last in the citation ('stated'; a bare letter counts only as P or
+    Pf, since a bare C can be a paragraph), else West Virginia's reading."""
+    m = IL_CITATION_RE.match(text or '')
+    if m:
+        last = re.findall(r'\(([A-Za-z0-9]{1,3})\)|\b([A-Z])\b', m.group(1))[-1]
+        bracketed, bare = last
+        word = bracketed or bare
+        if (word in ('P', 'C') or word.upper() == 'PF') and (bracketed or word == 'P'):
+            return IL_PRINTED_TIERS[word.upper()], 'stated'
+    return _wv_form_tier(text)
+
+
+def _il_form_score(texts):
+    """Each form item once, at its most severe line, on the county's tiers."""
+    return _form_item_once_score(texts, _il_form_tier)
+
+
 # 'tiers' in a jurisdiction's config → the function that reads a line's tier:
 # text -> (tier, basis) or (None, None).
-MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier}
+MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
+                    'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier, 'ca-form': _ca_form_tier,
+                    'il-form': _il_form_tier}
 # ... and, for an inspection published without a score, the function that
 # works the score out from its lines (texts -> score or None).
-MHD_FORM_SCORERS = {'tx-form': _tx_form_score}
+MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score,
+                    'il-form': _il_form_score}
+# 'line_rewrite' in a config → the function that turns an observation line
+# into the line that ships (text -> text), applied before everything else.
+MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,
+                      'ca-form': _ca_line}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
-                            drop_lines=None, tier_of=None, form_score_of=None):
+                            drop_lines=None, tier_of=None, form_score_of=None,
+                            rewrite_line=None):
     """
     Fetch violation details for many inspections with a small worker pool.
     Each record with details gets its violations/risk fields updated in place.
@@ -7352,6 +7974,9 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
     observation line it matches is not a violation and is dropped before
     scoring (Cheyenne's '999:' general-comment line). The page still counts
     as read: a page holding only such lines is a clean inspection.
+    rewrite_line: from a config's 'line_rewrite' (MHD_LINE_REWRITERS): text ->
+    the line that ships (West Virginia's standard advice cut off), applied
+    first, so the text rule, the tiers and the stored line all see it.
     tier_of: from a config's 'tiers' (MHD_TIER_READERS): text -> (tier,
     basis). A line it reads a tier from is scored on that tier instead of
     the keyword one, and the category stays the keyword's.
@@ -7384,6 +8009,8 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
         return rec, texts
 
     def apply_texts(rec, texts):
+        if rewrite_line is not None:
+            texts = [rewrite_line(t) for t in texts]
         if drop_lines is not None:
             texts = [t for t in texts if not drop_lines.search(t)]
         violations = [classify_violation(t) for t in texts]
@@ -7553,8 +8180,9 @@ def fetch_dfw(jurisdictions=None, since_date=None, limit_per_jurisdiction=None,
             if display_name in _MHD_DEADLINE_CUT:
                 skipped.append(f"{display_name} (deadline)")
             elif display_name in _MHD_DETAIL_FAILED:
-                n_bad, n_tried = _MHD_DETAIL_FAILED[display_name]
-                skipped.append(f"{display_name} (error: {n_bad}/{n_tried} detail pages unreadable)")
+                n_bad, n_tried, *why = _MHD_DETAIL_FAILED[display_name]
+                skipped.append(f"{display_name} (error: {n_bad}/{n_tried} "
+                               f"{why[0] if why else 'detail pages unreadable'})")
         except Exception as e:
             log.error(f"{display_name} fetch failed: {e}")
             import traceback
@@ -7688,6 +8316,39 @@ def _mhd_prove_clean(path, records, label):
             _MHD_DETAIL_FAILED[label] = (len(unread), len(candidates))
             log.error(f"{label}: {len(unread)}/{len(candidates)} printable reports unreadable "
                       f"— reporting the jurisdiction as failed")
+    return [r for r in records if id(r) not in drop]
+
+
+# 'clean_share_max' in a config: the largest share of a run's detailed
+# inspections that may show no observation at all. A department that logs
+# its visits on the portal without typing in the findings looks exactly like
+# one whose restaurants are all spotless: of the twenty West Virginia tenants
+# sampled 2026-11-30, Mineral County showed no line on any of ten reports and
+# Wheeling-Ohio County none on six, while the others cited something on a
+# quarter to five sixths of theirs. (The printable does not settle it: its
+# violation counts are the detail page's lines counted, 13 of 13 sampled, and
+# some inspectors who do record findings never tick its compliance grid.)
+# Past the limit, with at least MHD_CLEAN_SHARE_MIN read, the empty reports
+# are dropped and held and the jurisdiction is reported failed, so the run
+# goes red; the reports that cite something still ship.
+MHD_CLEAN_SHARE_MIN = 20
+
+
+def _mhd_check_clean_share(records, limit, label):
+    """Apply a config's 'clean_share_max' (see the note above) to `records`,
+    which have been through the detail pass. Returns the records that ship."""
+    read = [r for r in records if r.get('source_id')]
+    clean = [r for r in read if not r.get('violations')]
+    if len(read) < MHD_CLEAN_SHARE_MIN or len(clean) <= limit * len(read):
+        return records
+    log.error(f"{label}: {len(clean)}/{len(read)} inspections show no observation at all, over the "
+              f"{limit:.0%} this jurisdiction may — not shipping them as clean visits; reporting "
+              f"the jurisdiction as failed")
+    for rec in clean:
+        _hold_freshness(rec.get('source'), str(rec['inspection_date'])[:10], True,
+                        key=rec.get('source_id'))
+    _MHD_DETAIL_FAILED[label] = (len(clean), len(read), 'reports show no observation, not shipped')
+    drop = {id(r) for r in clean}
     return [r for r in records if id(r) not in drop]
 
 
@@ -7962,6 +8623,8 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             line_filter['tier_of'] = MHD_TIER_READERS[config['tiers']]
             if config['tiers'] in MHD_FORM_SCORERS:
                 line_filter['form_score_of'] = MHD_FORM_SCORERS[config['tiers']]
+        if config.get('line_rewrite'):
+            line_filter['rewrite_line'] = MHD_LINE_REWRITERS[config['line_rewrite']]
         fetched_violations, unreadable = _mhd_fetch_details_bulk(
             path, inspections_with_id,
             trust_official_score=score_scale in MHD_TRUSTED_SCORE_SCALES, label=display_name,
@@ -7994,6 +8657,9 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             all_records = [r for r in all_records if id(r) not in drop]
         if config.get('clean_proof') == 'printable-grid':
             all_records = _mhd_prove_clean(path, all_records, display_name)
+        if config.get('clean_share_max') is not None:
+            all_records = _mhd_check_clean_share(all_records, float(config['clean_share_max']),
+                                                 display_name)
 
     # A published 0 on a 0-100 scale is a visit the agency did not score, not
     # a zero: Orange County TX sends it on every 'Visit' row and on unscored
@@ -8151,6 +8817,18 @@ def _parse_mhd_record(rec, path, display_name, default_city, default_state,
             # pass (MHD_TRUSTED_SCORE_SCALES); original_score stays the
             # published demerit total, as McKinney's does.
             risk_score = max(0, min(100, 100 - score))
+        elif score_scale == 'points':
+            # The agency's own violation points, 0 the best: Washington's red
+            # and blue points (Benton-Franklin; King and Snohomish counties
+            # ship 100 - points the same way). Trusted like a 0-100 score;
+            # original_score stays the published points.
+            risk_score = max(0, min(100, 100 - score))
+        elif score_scale == 'neg-points':
+            # San Luis Obispo County: since May 2025 the score is the points
+            # deducted as a negative number (0 is a perfect inspection, -22
+            # is 22 points off); before that it was an ordinary 0-100 score,
+            # which is what a positive number still is.
+            risk_score = max(0, min(100, 100 + score if score <= 0 else score))
         elif score_scale == 'demerit':
             # Demerit points: lower is better. Rough mapping until the
             # detail scrape recomputes risk from actual violations.

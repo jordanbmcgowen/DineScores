@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Sample MyHealthDepartment tenants before they are configured.
+
+    python3 scripts/mhd_probe.py --slugs oh_hamilton,bfhd [--days 10]
+        [--end-offset 4] [--details 4] [--lines 4] [--printables 0]
+        [--cited-printables 0]
+        [--out probe.json]
+
+Read-only. For each portal slug it runs the production search (one-day
+windows sorted on inspectionID, `_mhd_fetch_window`) over the last `--days`
+days ending `--end-offset` days ago, counts the values of the fields a
+config filters on (programName, inspectionType, purpose, permitType, score,
+scoreDisplay, city, state) and reads `--details` food inspections' detail
+pages through the production parser. That is what a new entry in
+MHD_METRO_JURISDICTIONS is written from: which programs are food, whether
+the score is a real 0-100, what the observation lines look like, how many
+detail pages a week the jurisdiction costs. With `--printables N` it also
+opens the printable PDF of up to N reports per slug that showed no
+observations and counts the compliance grid's IN / OUT / N/A / N/O marks: a
+real clean inspection prints the grid, a report the department never typed
+in prints none (Montana's logged paper reports), and only the first may ship
+as a clean visit. `--cited-printables N` opens the printable of up to N
+reports per slug that DID show observations, and every sampled printable's
+text is written with whatever is not the form itself masked
+(mask_printables), so a form whose grid is not IN / OUT text can be read.
+
+The portal refuses cloud and GitHub-runner addresses, so this runs in CI
+through the site's relay (probe-sources.yml, input `mhd_slugs`), never while
+a refresh is running: the two share the portal's detail-page ban window.
+Only public fields are kept: no inspector names, no comments field.
+"""
+import argparse
+import collections
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime, timedelta
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import dinescores_pipeline as dp  # noqa: E402
+
+COUNTED = ('programName', 'program', 'inspectionType', 'permitType', 'status',
+           'inspectionStatus', 'scoreDisplay', 'result', 'state')
+KNOWN = set(COUNTED) | {'nick', 'inspectionID', 'inspectionDate', 'score', 'purpose', 'comments',
+                        'permitID', 'establishmentName', 'addressLine1', 'addressLine2', 'city',
+                        'zip', 'name'}
+FOOD_RE = re.compile(r'food|restaurant|retail|rfe|fse', re.I)
+SKIP_ROW_RE = re.compile(r'mobile|temporary|vending|school|pre-?op|pre-?licens|consult', re.I)
+
+
+def score_bucket(value):
+    if value is None or value == '':
+        return 'none'
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return f'text:{str(value)[:20]}'
+    if v == 0:
+        return '0'
+    if v == 100:
+        return '100'
+    if v > 100:
+        return '>100'
+    if v >= 90:
+        return '90-99'
+    if v >= 70:
+        return '70-89'
+    if v >= 30:
+        return '30-69'
+    return '1-29'
+
+
+def top(counter, n=12):
+    return [[k, v] for k, v in counter.most_common(n)]
+
+
+def probe_slug(session, slug, days, end_offset):
+    out = {'slug': slug, 'days': {}, 'rows': 0, 'errors': []}
+    counts = {k: collections.Counter() for k in COUNTED}
+    purposes, cities, scores, extra = (collections.Counter() for _ in range(4))
+    food_scores = collections.Counter()
+    extra_samples, food_rows = {}, []
+    extra_values = collections.defaultdict(collections.Counter)
+    raw_scores = collections.Counter()
+    today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    for back in range(end_offset + days - 1, end_offset - 1, -1):
+        day = today - timedelta(days=back)
+        key = day.strftime('%Y-%m-%d')
+        if dp._MHD_PORTAL_BLOCKED:
+            out['errors'].append(f'{key}: portal blocked')
+            break
+        try:
+            rows = dp._mhd_fetch_window(session, slug, day, day, sort=dp.MHD_DEFAULT_SORT, label=slug)
+        except Exception as e:  # a window that raises is itself a finding
+            out['errors'].append(f'{key}: {type(e).__name__}: {str(e)[:160]}')
+            continue
+        if rows is None:
+            out['errors'].append(f'{key}: no answer')
+            continue
+        seen, day_rows = set(), []
+        for r in rows:
+            if r.get('inspectionID') in seen:
+                continue
+            seen.add(r.get('inspectionID'))
+            day_rows.append(r)
+        out['days'][key] = len(day_rows)
+        out['rows'] += len(day_rows)
+        for r in day_rows:
+            for k in COUNTED:
+                counts[k][str(r.get(k) if r.get(k) is not None else '')[:60]] += 1
+            purposes[dp._mhd_row_purpose(r)[:60]] += 1
+            cities[str(r.get('city') or '')[:40].title()] += 1
+            scores[score_bucket(r.get('score'))] += 1
+            raw_scores[str(r.get('score'))[:12]] += 1
+            for k, v in r.items():
+                if k not in KNOWN and not k.lower().startswith('purpose') and v not in (None, ''):
+                    extra[k] += 1
+                    extra_samples.setdefault(k, str(v)[:80])
+                    if len(extra_values[k]) <= 40:
+                        extra_values[k][str(v)[:60]] += 1
+            row_date = dp._mhd_row_date(r)
+            if row_date and row_date != key:
+                out.setdefault('date_mismatch', 0)
+                out['date_mismatch'] += 1
+            label = ' '.join(str(r.get(k) or '') for k in ('programName', 'inspectionType', 'permitType'))
+            if FOOD_RE.search(label):
+                food_scores[score_bucket(r.get('score'))] += 1
+                if not SKIP_ROW_RE.search(label + ' ' + dp._mhd_row_purpose(r)):
+                    food_rows.append(r)
+    out['fields'] = {k: top(c, 40) for k, c in counts.items() if c and set(c) != {''}}
+    # a field a config might filter on has a handful of values (histPurpose, ActionExecuted,
+    # status); ids, names and times have one per row and are left to extra_fields' one sample
+    out['extra_values'] = {k: top(c, 20) for k, c in extra_values.items() if 1 < len(c) <= 40}
+    out['score_values'] = top(raw_scores, 30)
+    out['purpose'] = top(purposes)
+    out['cities'] = top(cities, 15)
+    out['city_count'] = len(cities)
+    out['score'] = top(scores)
+    out['food_score'] = top(food_scores)
+    out['food_rows'] = len(food_rows)
+    out['extra_fields'] = {k: [extra[k], extra_samples[k]] for k in extra}
+    return out, food_rows
+
+
+_PRINTABLE_ROWS = {}     # (slug, inspection id) -> the printable's text rows, masked before writing
+
+
+def _read_printable(session, slug, inspection_id):
+    t0 = time.time()
+    pdf = dp._mhd_fetch_printable(session, slug, inspection_id)
+    try:
+        _PRINTABLE_ROWS[(slug, str(inspection_id))] = dp._oc_pdf_text_rows(pdf) if pdf else []
+    except Exception:
+        _PRINTABLE_ROWS[(slug, str(inspection_id))] = []
+    return {'bytes': len(pdf or b''), 'seconds': round(time.time() - t0, 1),
+            'grid_marks': dp._mhd_printable_grid_marks(pdf) if pdf else None,
+            'images': len(re.findall(rb'/Subtype\s*/Image\b', pdf or b'')),
+            'key': str(inspection_id)}
+
+
+def mask_printables(results, min_slugs=3, max_rows=260):
+    """Attach each sampled printable's text to its entry as rows of [x, text]
+    with everything that is not the form itself masked: a run is kept when
+    the printables of at least `min_slugs` different tenants print it (form
+    labels and marks; a restaurant's, owner's or inspector's name is not on
+    three counties' reports) or when it has no letters and under seven
+    digits; anything else becomes '~<length>'."""
+    seen = collections.defaultdict(set)
+    for (slug, _), pages in _PRINTABLE_ROWS.items():
+        for rows in pages:
+            for row in rows:
+                for run in row:
+                    seen[str(run[3]).strip()].add(slug)
+    vocab = {t for t, slugs in seen.items() if len(slugs) >= min_slugs}
+
+    def shown(text):
+        text = str(text).strip()
+        if text in vocab:
+            return text[:60]
+        if not re.search(r'[A-Za-z]', text) and len(re.findall(r'\d', text)) < 7:
+            return text[:20]
+        return f'~{len(text)}'
+    for res in results:
+        for det in res.get('details') or []:
+            pr = det.get('printable')
+            if not pr:
+                continue
+            pages = _PRINTABLE_ROWS.get((res['slug'], pr.pop('key', '')), [])
+            pr['pages'] = len(pages)
+            rows = [[[round(run[1]), shown(run[3])] for run in row] for page in pages for row in page]
+            pr['rows'] = rows[:max_rows]
+            pr['row_count'] = len(rows)
+
+
+def probe_details(session, slug, food_rows, want, keep_lines=4, printables=0, cited_printables=0):
+    """`want` detail pages spread over the sample (first, last, evenly between)."""
+    picked, out = [], []
+    if food_rows and want:
+        step = max(1, len(food_rows) // want)
+        picked = food_rows[::step][:want]
+    for r in picked:
+        if dp._MHD_DETAIL_BANNED or dp._MHD_PORTAL_BLOCKED:
+            out.append({'banned': True})
+            break
+        lines = dp._mhd_fetch_inspection_detail(session, slug, r.get('inspectionID'))
+        out.append({
+            'date': dp._mhd_row_date(r), 'purpose': dp._mhd_row_purpose(r)[:40],
+            'permitType': str(r.get('permitType') or '')[:40],
+            'inspectionType': str(r.get('inspectionType') or '')[:40],
+            'score': r.get('score'), 'scoreDisplay': str(r.get('scoreDisplay') or '')[:40],
+            'lines': None if lines is None else len(lines),
+            'sample': [] if not lines else [ln[:400] for ln in lines[:keep_lines]],
+        })
+        if dp._MHD_PORTAL_BLOCKED or lines is None:
+            continue
+        if lines == [] and printables > 0:
+            # an empty report: does its printable show the compliance grid?
+            printables -= 1
+            out[-1]['printable'] = _read_printable(session, slug, r.get('inspectionID'))
+        elif lines and cited_printables > 0:
+            # ... and what does the printable of a report with findings look like?
+            cited_printables -= 1
+            out[-1]['printable'] = _read_printable(session, slug, r.get('inspectionID'))
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('--slugs', required=True, help='comma or space separated portal slugs')
+    ap.add_argument('--days', type=int, default=10)
+    ap.add_argument('--end-offset', type=int, default=4)
+    ap.add_argument('--details', type=int, default=4)
+    ap.add_argument('--lines', type=int, default=4, help='observation lines kept per detail page')
+    ap.add_argument('--printables', type=int, default=0,
+                    help='printable PDFs to open per slug, of reports with no observations')
+    ap.add_argument('--cited-printables', type=int, default=0,
+                    help='printable PDFs to open per slug, of reports with observations (the '
+                         'text of every sampled printable is then written with names masked)')
+    ap.add_argument('--out', default='mhd_probe.json')
+    args = ap.parse_args(argv)
+    slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
+    session = dp._mhd_session()
+    results, food = [], {}
+    for slug in slugs:
+        res, food_rows = probe_slug(session, slug, args.days, args.end_offset)
+        results.append(res)
+        food[slug] = food_rows
+        print(f"{slug}: {res['rows']} rows in {len(res['days'])} days, {res['food_rows']} food; "
+              f"programs {res['fields'].get('programName', [])[:6]}; score {res['score']}; "
+              f"food score {res['food_score']}; states {res['fields'].get('state', [])[:3]}; "
+              f"cities {res['city_count']} {res['cities'][:5]}"
+              + (f"; ERRORS {res['errors'][:2]}" if res['errors'] else ''), flush=True)
+        if dp._MHD_PORTAL_BLOCKED:
+            print('portal blocked: stopping the searches', flush=True)
+            break
+    for res in results:
+        res['details'] = probe_details(session, res['slug'], food.get(res['slug']) or [], args.details,
+                                       args.lines, args.printables, args.cited_printables)
+        read = [d for d in res['details'] if d.get('lines') is not None]
+        print(f"{res['slug']}: details {len(read)} of {len(res['details'])} read, "
+              f"lines {[d['lines'] for d in read]}"
+              + (f"; printables of empty reports (grid marks) "
+                 f"{[d['printable']['grid_marks'] for d in read if d.get('printable')]}"
+                 if any(d.get('printable') for d in read) else ''), flush=True)
+        for d in read[:2]:
+            for line in d['sample'][:2]:
+                print(f"    {line}", flush=True)
+    mask_printables(results)
+    with open(args.out, 'w', encoding='utf-8') as f:
+        json.dump(results, f, separators=(",", ":"))
+    print(f'wrote {args.out}: {len(results)} slugs')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
