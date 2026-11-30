@@ -60,6 +60,16 @@
    },
    "latest": "2026-11-19"
   },
+  "Camden County NJ": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "",
+    "latest": "2026-11-24",
+    "records": 2228,
+    "status": "ok"
+   },
+   "latest": "2026-02-23"
+  },
   "Chicago": {
    "last_run": {
     "at": "2026-11-22",
@@ -800,6 +810,22 @@
   "Broomfield Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
+  },
+  "Camden County NJ Department of Health": {
+   "group": "Camden County NJ",
+   "hold": {
+    "date": "2026-02-24",
+    "failures": {
+     "2026-02-24|451557": 1,
+     "2026-03-12|451749": 1,
+     "2026-03-17|451843": 1,
+     "2026-06-11|453819": 1,
+     "2026-06-29|455241": 1,
+     "2026-07-22|456560": 1,
+     "2026-09-16|457381": 1
+    }
+   },
+   "latest": "2026-02-23"
   },
   "Casper-Natrona County Health Dept": {
    "group": "MHD metros (midweek)",
