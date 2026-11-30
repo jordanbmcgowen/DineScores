@@ -1411,7 +1411,7 @@ class AlamedaCountyTest(th._Base):
         self.assertEqual((clean['name'], clean['risk_score'], clean['violations'], clean['inspection_type']),
                          ('Clean Plate', 100, [], 'Rescore Inspection'))
 
-    def test_the_placard_caps_and_an_unreadable_checklist_never_ships(self):
+    def test_the_placard_caps_and_what_ships_without_a_checklist(self):
         facs = [_ala_fac('y1', 'YELLOW HOUSE - Restaurant', '1 A ST, HAYWARD CA 94541', score=84,
                          rating='Conditional Pass/Yellow'),
                 _ala_fac('r1', 'RED HOUSE - Restaurant', '2 A ST, HAYWARD CA 94541', score=72, rating='Closure/Red'),
@@ -1419,18 +1419,26 @@ class AlamedaCountyTest(th._Base):
                 _ala_fac('u1', 'UNPUBLISHED - Restaurant', '4 A ST, HAYWARD CA 94541', score=90),
                 _ala_fac('u2', 'NEW WORD - Restaurant', '5 A ST, HAYWARD CA 94541', score=90),
                 _ala_fac('u3', 'NO SCORE - Restaurant', '6 A ST, HAYWARD CA 94541', score=None),
-                _ala_fac('u4', 'LATER VISIT - Restaurant', '7 A ST, HAYWARD CA 94541', score=95)]
+                _ala_fac('u4', 'LATER VISIT - Restaurant', '7 A ST, HAYWARD CA 94541', score=95),
+                _ala_fac('u5', 'UNSCORED CLOSURE - Restaurant', '8 A ST, HAYWARD CA 94541', score=0,
+                         rating='Closure/Red')]
         when = '2026-11-20T10:30:00-08:00'
-        insps = {f: [_ala_insp(f + 'i', when)] for f in ('y1', 'r1', 'r2', 'u1', 'u2', 'u3')}
+        insps = {f: [_ala_insp(f + 'i', when)] for f in ('y1', 'r1', 'r2', 'u1', 'u2', 'u3', 'u5')}
         insps['u4'] = [_ala_insp('u4new', '2026-11-27T10:00:00-08:00'),       # posted after the list was read
                        _ala_insp('u4i', when)]
         cited = [_ala_cited('Proper hot and cold holding temperatures', 'Major - 4', critical=True)]
         checks = {'y1i': cited, 'r1i': [_ala_cited('No rodents, insects, birds, or animals', 'Closure - 26', True)],
                   'r2i': cited, 'u1i': [], 'u2i': [_ala_cited('Wiping cloths: properly used and stored', 'Moderate - 3')],
-                  'u3i': cited, 'u4i': cited, 'u4new': []}
+                  'u3i': cited, 'u4i': cited, 'u4new': [], 'u5i': []}
         portal, recs = self._run(facs, insps, checks)
         by = {r['name']: r for r in recs}
-        self.assertEqual(sorted(by), ['Later Visit', 'Low Red', 'Red House', 'Yellow House'])
+        self.assertEqual(sorted(by), ['Later Visit', 'Low Red', 'Red House', 'Unpublished', 'Unscored Closure',
+                                      'Yellow House'])
+        # an empty checklist on a visit with infractions: the county's score ships, with no lines
+        self.assertEqual((by['Unpublished']['risk_score'], by['Unpublished']['violations']), (90, []))
+        # a closure the county did not score is still a closure
+        self.assertEqual((by['Unscored Closure']['original_score'], by['Unscored Closure']['risk_score'],
+                          by['Unscored Closure']['results']), (None, 65, 'Red placard (closed)'))
         self.assertEqual((by['Yellow House']['original_score'], by['Yellow House']['risk_score'],
                           by['Yellow House']['results']), (84, 79, 'Yellow placard (conditional pass)'))
         self.assertEqual((by['Red House']['risk_score'], by['Red House']['results']), (65, 'Red placard (closed)'))
@@ -1438,7 +1446,7 @@ class AlamedaCountyTest(th._Base):
         self.assertEqual(by['Low Red']['risk_score'], 58)                     # a cap only lowers
         self.assertEqual((by['Later Visit']['inspection_date'], by['Later Visit']['risk_score']), ('2026-11-20', 95))
         self.assertNotIn('u4new', portal.checklists_requested())
-        self.assertTrue(dp._FRESHNESS_HOLDS.get(dp.ALA_SOURCE))               # the two unread checklists are held
+        self.assertTrue(dp._FRESHNESS_HOLDS.get(dp.ALA_SOURCE))               # the checklist with an unknown mark is held
 
     def test_registered(self):
         self.assertIn("(('alameda',), ALA_GROUP, fetch_alameda)", _pipeline_source())

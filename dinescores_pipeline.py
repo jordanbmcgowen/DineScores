@@ -13180,12 +13180,16 @@ def _hh_record(cfg, fac, cand, violations):
     score = cand['score']
     rating = cand['rating']
     if cfg['official_score']:
-        if score is None or score <= 0:
-            return None
-        original, risk = score, max(0, min(100, score))
         cap = (cfg.get('rating_caps') or {}).get(rating)
-        if cap is not None:
-            risk = min(risk, cap)        # a conditional pass or a closure, whatever the points say
+        if score is None or score <= 0:
+            if cap is None:
+                return None
+            # a closure the county did not score still ships, as its verdict
+            original, risk = None, cap
+        else:
+            original, risk = score, max(0, min(100, score))
+            if cap is not None:
+                risk = min(risk, cap)    # a conditional pass or a closure, whatever the points say
     else:
         original = None
         risk, pv, pfv, cv = calc_risk_score(violations)
@@ -13454,11 +13458,18 @@ def _fetch_hedgehog(slug, since_date=None, limit=None):
                     unread_checklists.append(cand)
                     continue
                 if not violations and not _hh_clean_is_believable(cfg, cand, got):
-                    log.debug(f"  {group}: inspection {cand['id']} ({cand['date']}): no cited item on a "
-                              f"checklist the inspection row says has infractions — not shipped as clean")
-                    dropped['checklist unpublished'] += 1
-                    unpublished.append(cand)
-                    continue
+                    if cfg.get('score_from_facility'):
+                        # The score and the placard are the county's own and
+                        # do not depend on the checklist: the visit ships
+                        # with them and no lines (a closure left out would be
+                        # worse than a closure shown without its items).
+                        skipped["checklist not published: shipped on the county's score alone"] += 1
+                    else:
+                        log.debug(f"  {group}: inspection {cand['id']} ({cand['date']}): no cited item on a "
+                                  f"checklist the inspection row says has infractions — not shipped as clean")
+                        dropped['checklist unpublished'] += 1
+                        unpublished.append(cand)
+                        continue
                 rec = _hh_record(cfg, cand['fac'], cand, violations)
                 if rec is None:
                     skipped['unscored visit'] += 1
@@ -24311,8 +24322,10 @@ def fetch_boulder(since_date=None, limit=None):
 # item as 'Wastewater properly disposed' and the vermin item in the wording
 # CITED_PEST_ITEM_TITLES registers (pest chip, "Pests found", no F from the
 # title; a closure is an F by its placard). An item cited several times is
-# one line at its most severe mark. A checklist with no cited item ships
-# only when the inspection row says it had no infractions.
+# one line at its most severe mark. A checklist that comes back empty
+# although the inspection row says there were infractions ships on the
+# county's score and placard alone (they do not depend on it); a closure the
+# county did not score ships at the red cap.
 # The name is the facility's: the portal prints '<facility> - <permit's own
 # name> - <type>' ('SAFEWAY #2708 - SAFEWAY #2708 - DELI - Restaurant') and
 # the first part is kept, so a store's counters share the store's id and the
