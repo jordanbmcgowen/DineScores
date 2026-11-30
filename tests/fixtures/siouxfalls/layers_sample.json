@@ -1,0 +1,297 @@
+{
+ "sites": [
+  {
+   "attributes": {
+    "OBJECTID": 171723,
+    "SITE_NO": 4579.0,
+    "INV_NO": "1",
+    "SITE_INV": "4579-1",
+    "INV_TYPE": "20",
+    "INSP_DATE1": 1787356800000,
+    "INSP_DATE2": 1778112000000,
+    "SCORE1": 95.0,
+    "SCORE2": 100.0,
+    "CONTROL1": 8004608.0,
+    "CONTROL2": 8004380.0,
+    "SITE_NAME": "RM DM CONCESSIONS",
+    "SITE_TYPE": "FOOD",
+    "SITE_TYPE_DESC": "Food Facility",
+    "FULL_ADDRESS": "4000 N BOBHALLA DR",
+    "LON": 2235397.53928446,
+    "LAT": 15842092.59186984,
+    "SITE_SEARCH": "RM DM CONCESSIONS-4000 N BOBHALLA DR"
+   },
+   "geometry": {
+    "x": -96.7396,
+    "y": 43.5903
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 171359,
+    "SITE_NO": 170.0,
+    "INV_NO": "1",
+    "SITE_INV": "170-1",
+    "INV_TYPE": "20",
+    "INSP_DATE1": 1784678400000,
+    "INSP_DATE2": 1771977600000,
+    "SCORE1": 100.0,
+    "SCORE2": null,
+    "CONTROL1": 12004141.0,
+    "CONTROL2": 12003931.0,
+    "SITE_NAME": "HAMPTON INN",
+    "SITE_TYPE": "REST",
+    "SITE_TYPE_DESC": "Restaurant",
+    "FULL_ADDRESS": "2417 S CAROLYN AVE",
+    "LON": 2229230.40307517,
+    "LAT": 15818064.89981282,
+    "SITE_SEARCH": "HAMPTON INN-2417 S CAROLYN AVE"
+   },
+   "geometry": {
+    "x": -96.7693,
+    "y": 43.5244
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 171966,
+    "SITE_NO": 611.0,
+    "INV_NO": "1",
+    "SITE_INV": "611-1",
+    "INV_TYPE": "999",
+    "INSP_DATE1": 1790553600000,
+    "INSP_DATE2": 1773014400000,
+    "SCORE1": 100.0,
+    "SCORE2": 100.0,
+    "CONTROL1": 8004661.0,
+    "CONTROL2": 8004251.0,
+    "SITE_NAME": "AXTELL PARK (FLEX STRUCTURE)",
+    "SITE_TYPE": "SCHL",
+    "SITE_TYPE_DESC": "School",
+    "FULL_ADDRESS": "201 N WEST AVE",
+    "LON": 2237443.81511333,
+    "LAT": 15827415.8168459,
+    "SITE_SEARCH": "AXTELL PARK (FLEX STRUCTURE)-201 N WEST AVE"
+   },
+   "geometry": {
+    "x": -96.7499,
+    "y": 43.5475
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 171292,
+    "SITE_NO": 2459.0,
+    "INV_NO": "1",
+    "SITE_INV": "2459-1",
+    "INV_TYPE": "22",
+    "INSP_DATE1": 1793145600000,
+    "INSP_DATE2": 1778544000000,
+    "SCORE1": 96.0,
+    "SCORE2": 95.0,
+    "CONTROL1": 26001074.0,
+    "CONTROL2": 26000709.0,
+    "SITE_NAME": "GOBBLERS ROOST CAFE",
+    "SITE_TYPE": "REST",
+    "SITE_TYPE_DESC": "Restaurant",
+    "FULL_ADDRESS": null,
+    "LON": null,
+    "LAT": null,
+    "SITE_SEARCH": "GOBBLERS ROOST CAFE-"
+   },
+   "geometry": null
+  }
+ ],
+ "violations": [
+  {
+   "attributes": {
+    "OBJECTID": 1276963,
+    "SITE_NO": 4579.0,
+    "INV_NO": "1",
+    "CONTROL": 8004608.0,
+    "DATE": 1787356800000,
+    "VIOL_CODE": null,
+    "CRITICAL": "Y",
+    "VIOLATION": "INSECT RODENT ANIMAL CONTROL",
+    "DESCRIPTION": "Fly strips can not be used in food prep areas in the concessions stands.. Fly strips removed upon request",
+    "SITE_INV": "4579-1",
+    "INV_TYPE": "20 - Restaurant 0-2500 Sq. Ft.",
+    "INSP_TYPE": 1.0,
+    "RANK": null,
+    "TXT_VCODE": "44",
+    "VIOL_LINK": "https://siouxfallssd.prelive.opencities.com/business-permits/permits-licenses-inspections/inspections/food-service/violation/44"
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1276964,
+    "SITE_NO": 4579.0,
+    "INV_NO": "1",
+    "CONTROL": 8004608.0,
+    "DATE": 1787356800000,
+    "VIOL_CODE": null,
+    "CRITICAL": "N",
+    "VIOLATION": "DISHWASHING FACILITIES",
+    "DESCRIPTION": "Sanitizer test kit noted not provided.",
+    "SITE_INV": "4579-1",
+    "INV_TYPE": "20 - Restaurant 0-2500 Sq. Ft.",
+    "INSP_TYPE": 1.0,
+    "RANK": null,
+    "TXT_VCODE": "27",
+    "VIOL_LINK": "https://siouxfallssd.prelive.opencities.com/business-permits/permits-licenses-inspections/inspections/food-service/violation/27"
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1278139,
+    "SITE_NO": 4579.0,
+    "INV_NO": "1",
+    "CONTROL": 8004380.0,
+    "DATE": 1778112000000,
+    "VIOL_CODE": null,
+    "CRITICAL": "N",
+    "VIOLATION": "Comment 5 - Inspector General Comment",
+    "DESCRIPTION": "Only operates in the fall.",
+    "SITE_INV": "4579-1",
+    "INV_TYPE": "20 - Restaurant 0-2500 Sq. Ft.",
+    "INSP_TYPE": 1.0,
+    "RANK": null,
+    "TXT_VCODE": "C5",
+    "VIOL_LINK": "https://siouxfallssd.prelive.opencities.com/business-permits/permits-licenses-inspections/inspections/food-service/violation/C5"
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1278717,
+    "SITE_NO": 170.0,
+    "INV_NO": "1",
+    "CONTROL": 12003931.0,
+    "DATE": 1771977600000,
+    "VIOL_CODE": null,
+    "CRITICAL": "Y",
+    "VIOLATION": "PERSON IN CHARGE",
+    "DESCRIPTION": "The Manager during the course of the inspection did not possess a Certified Manager's Certificate within the appropriate time.",
+    "SITE_INV": "170-1",
+    "INV_TYPE": "20 - Restaurant 0-2500 Sq. Ft.",
+    "INSP_TYPE": 2.0,
+    "RANK": null,
+    "TXT_VCODE": "1",
+    "VIOL_LINK": "https://siouxfallssd.prelive.opencities.com/business-permits/permits-licenses-inspections/inspections/food-service/violation/1"
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1276677,
+    "SITE_NO": 611.0,
+    "INV_NO": "1",
+    "CONTROL": 8004661.0,
+    "DATE": 1790553600000,
+    "VIOL_CODE": null,
+    "CRITICAL": "N",
+    "VIOLATION": "Comment 3 - Overall good",
+    "DESCRIPTION": null,
+    "SITE_INV": "611-1",
+    "INV_TYPE": "999 - School Cafeteria - Fee Exempt",
+    "INSP_TYPE": 1.0,
+    "RANK": null,
+    "TXT_VCODE": "C3",
+    "VIOL_LINK": "https://siouxfallssd.prelive.opencities.com/business-permits/permits-licenses-inspections/inspections/food-service/violation/C3"
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1278602,
+    "SITE_NO": 611.0,
+    "INV_NO": "1",
+    "CONTROL": 8004251.0,
+    "DATE": 1773014400000,
+    "VIOL_CODE": null,
+    "CRITICAL": "N",
+    "VIOLATION": "Comment 3 - Overall good",
+    "DESCRIPTION": null,
+    "SITE_INV": "611-1",
+    "INV_TYPE": "999 - School Cafeteria - Fee Exempt",
+    "INSP_TYPE": 1.0,
+    "RANK": null,
+    "TXT_VCODE": "C3",
+    "VIOL_LINK": "https://siouxfallssd.prelive.opencities.com/business-permits/permits-licenses-inspections/inspections/food-service/violation/C3"
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1276391,
+    "SITE_NO": 2459.0,
+    "INV_NO": "1",
+    "CONTROL": 26001074.0,
+    "DATE": 1793145600000,
+    "VIOL_CODE": null,
+    "CRITICAL": "N",
+    "VIOLATION": "POT HAZ RTE FOOD DATING AND DISPOSITION",
+    "DESCRIPTION": "Ready to eat potentially hazardous food in the form of sausage crumbled bacon in upright freezer and sauces and other ingredients in the upright cooler was noted not being properly dated for disposition",
+    "SITE_INV": "2459-1",
+    "INV_TYPE": "22 - Restaurant 2501 - 5000 Sq. Ft.",
+    "INSP_TYPE": 1.0,
+    "RANK": null,
+    "TXT_VCODE": "19",
+    "VIOL_LINK": "https://siouxfallssd.prelive.opencities.com/business-permits/permits-licenses-inspections/inspections/food-service/violation/19"
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1276392,
+    "SITE_NO": 2459.0,
+    "INV_NO": "1",
+    "CONTROL": 26001074.0,
+    "DATE": 1793145600000,
+    "VIOL_CODE": null,
+    "CRITICAL": "N",
+    "VIOLATION": "DISHWASHING FACILITIES",
+    "DESCRIPTION": "Sanitizer test kit noted not provided for quat sanitizer.",
+    "SITE_INV": "2459-1",
+    "INV_TYPE": "22 - Restaurant 2501 - 5000 Sq. Ft.",
+    "INSP_TYPE": 1.0,
+    "RANK": null,
+    "TXT_VCODE": "27",
+    "VIOL_LINK": "https://siouxfallssd.prelive.opencities.com/business-permits/permits-licenses-inspections/inspections/food-service/violation/27"
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1278069,
+    "SITE_NO": 2459.0,
+    "INV_NO": "1",
+    "CONTROL": 26000709.0,
+    "DATE": 1778544000000,
+    "VIOL_CODE": null,
+    "CRITICAL": "Y",
+    "VIOLATION": "SANITIZATION OF EQUIP. AND UTENSILS",
+    "DESCRIPTION": "An inadequate amount of chlorine sanitizer was noted in the final rinse of the dish machine.  Dish machine sanitizer hose was found to be pinched under chemical storage rack which did not allow sanitizer to flow freely to the dish machine.",
+    "SITE_INV": "2459-1",
+    "INV_TYPE": "22 - Restaurant 2501 - 5000 Sq. Ft.",
+    "INSP_TYPE": 1.0,
+    "RANK": null,
+    "TXT_VCODE": "30",
+    "VIOL_LINK": "https://siouxfallssd.prelive.opencities.com/business-permits/permits-licenses-inspections/inspections/food-service/violation/30"
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1278070,
+    "SITE_NO": 2459.0,
+    "INV_NO": "1",
+    "CONTROL": 26000709.0,
+    "DATE": 1778544000000,
+    "VIOL_CODE": null,
+    "CRITICAL": "N",
+    "VIOLATION": "FLOORS WALLS CEILINGS",
+    "DESCRIPTION": "Vent system in food serving line noted not clean.  Observed heavy debris build up on hvac pipe and on the vents themselves.",
+    "SITE_INV": "2459-1",
+    "INV_TYPE": "22 - Restaurant 2501 - 5000 Sq. Ft.",
+    "INSP_TYPE": 1.0,
+    "RANK": null,
+    "TXT_VCODE": "40",
+    "VIOL_LINK": "https://siouxfallssd.prelive.opencities.com/business-permits/permits-licenses-inspections/inspections/food-service/violation/40"
+   }
+  }
+ ]
+}

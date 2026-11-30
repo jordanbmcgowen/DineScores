@@ -24633,6 +24633,198 @@ def fetch_anne_arundel(since_date=None, limit=None):
     return results
 
 
+# ─── SIOUX FALLS SD (the city's GIS layers behind its inspections map) ───
+# The Sioux Falls Health Department's public inspections map reads two
+# layers of the city's own ArcGIS server (probed live 2026-11-30, found
+# through data.gov's catalog): 'Restaurant Sites', one row per licensed
+# food service (1,047) with its type, street address, a point, and the
+# date, 0-100 score and control number of its LAST TWO inspections; and
+# 'Service Violations', one row per cited item of the last twelve months
+# with the control number, the form item (South Dakota's 44-item form), a
+# critical Y / N, and the inspector's own words. The city's score ships as
+# the score. A critical item is priority, the rest core; the line is the
+# item's title and the inspector's words. Only scored inspections ship:
+# follow-ups and other visits carry no score (and their lines are notes on
+# what was corrected). 'Comment' rows are the inspector's remarks, not
+# findings. A score under 100 with no line in the table is an inspection
+# whose lines were not read (dropped, counted; more than SXF_UNREAD_MAX of a
+# run raises). The pest item ships as 'Pests and animals: <observation>'
+# and the sewage item as 'Wastewater disposal: ...', so only the
+# inspector's words reach the text rule. Schools, mobile stands, caterers,
+# hospitals and care homes are left out by the city's site type. A
+# snapshot: every run reads both layers, ships SXF_REREAD_DAYS back and
+# holds nothing; a place inspected three times between two runs loses the
+# middle visit.
+SXF_BASE = 'https://gis.siouxfalls.gov/arcgis/rest/services/Data/Safety/MapServer'
+SXF_SITES_LAYER = SXF_BASE + '/17'
+SXF_VIOLATIONS_LAYER = SXF_BASE + '/20'
+SXF_PAGE_URL = 'https://experience.arcgis.com/experience/6213702418e14bb18cd4a65659aded0b'
+SXF_GROUP = 'Sioux Falls SD'
+SXF_SOURCE = 'Sioux Falls Health Department'
+SXF_REREAD_DAYS = 60
+SXF_HISTORY_DAYS = 400
+SXF_TEST_WINDOW_DAYS = 30
+SXF_MIN_SITES = 500
+SXF_UNREAD_MAX = 0.10
+SXF_EXCLUDED_TYPES = frozenset({'SCHL', 'NCS', 'MOB', 'CTR', 'HSFO', 'HOSP', 'RTIR', 'CH', 'POOL', 'LIQ'})
+SXF_ITEM_TITLES = {
+    '44': 'Pests and animals', '36': 'Wastewater disposal',
+    '12': 'Cold and hot storage equipment', '13': 'Thawing', '14': 'Cooking temperatures',
+    '15': 'Food display, service and transport temperature', '16': 'Cooling',
+    '19': 'Date marking of ready-to-eat food', '20': 'Food-contact surfaces: design',
+    '21': 'Non-food-contact surfaces: design', '22': 'Food-contact surfaces: clean',
+    '23': 'Non-food-contact surfaces: clean', '24': 'Ventilation hood system',
+    '30': 'Sanitization of equipment and utensils',
+    '31': 'Storage and handling of clean equipment and utensils',
+    '32': 'Single-use and single-service articles', '37': 'Handwashing sinks and supplies',
+    '40': 'Floors, walls and ceilings', '43': 'Poisons, toxic materials and medicine',
+}
+SXF_SITE_FIELDS = ('SITE_NO', 'SITE_NAME', 'SITE_TYPE', 'FULL_ADDRESS', 'INSP_DATE1', 'SCORE1',
+                  'CONTROL1', 'INSP_DATE2', 'SCORE2', 'CONTROL2')
+SXF_VIOLATION_FIELDS = ('CONTROL', 'CRITICAL', 'VIOLATION', 'DESCRIPTION', 'TXT_VCODE')
+
+
+def _sxf_date(ms):
+    """An ArcGIS date (epoch milliseconds, midnight UTC) as YYYY-MM-DD, or ''."""
+    try:
+        return (datetime(1970, 1, 1) + timedelta(milliseconds=int(ms))).strftime('%Y-%m-%d')
+    except (TypeError, ValueError, OverflowError):
+        return ''
+
+
+def _sxf_control(value):
+    try:
+        return str(int(float(value)))
+    except (TypeError, ValueError):
+        return ''
+
+
+def _sxf_lines(rows):
+    """The findings among one inspection's violation rows."""
+    out, seen = [], set()
+    for r in rows:
+        code = str(r.get('TXT_VCODE') or '').strip()
+        if not code or code.upper().startswith('C'):
+            continue                       # the inspector's remarks, not a finding
+        words = ' '.join(str(r.get('DESCRIPTION') or '').split())
+        title = SXF_ITEM_TITLES.get(code)
+        if title is None:
+            title = ' '.join(str(r.get('VIOLATION') or '').split()).capitalize() or 'Inspection item'
+            if has_active_pest_or_sewage(title):
+                title = 'Inspection item'
+        if (code, words) in seen:
+            continue
+        seen.add((code, words))
+        tier = 'priority' if str(r.get('CRITICAL') or '').strip().upper() == 'Y' else 'core'
+        text = f'{title}: {words}' if words else title
+        out.append([classify_violation(text)[0], tier, text[:600]])
+    return out
+
+
+def _sxf_build(site, slot, lines_by_control):
+    """(record, None) for a site's inspection 1 or 2, or (None, why)."""
+    date = _sxf_date(site.get(f'INSP_DATE{slot}'))
+    if not date:
+        return None, 'no inspection in this slot'
+    name = ' '.join(str(site.get('SITE_NAME') or '').split())
+    street = ' '.join(str(site.get('FULL_ADDRESS') or '').split())
+    if not name or not street:
+        return None, 'no name or address'
+    if str(site.get('SITE_TYPE') or '').strip().upper() in SXF_EXCLUDED_TYPES or '(MOBILE' in name.upper():
+        return None, 'not a restaurant by type'
+    score = site.get(f'SCORE{slot}')
+    if score is None:
+        return None, 'not scored (a follow-up or other visit)'
+    try:
+        score = int(round(float(score)))
+    except (TypeError, ValueError):
+        return None, 'a score the fetcher cannot read'
+    if not 0 < score <= 100:
+        return None, 'a score the fetcher cannot read'
+    control = _sxf_control(site.get(f'CONTROL{slot}'))
+    violations = _sxf_lines(lines_by_control.get(control, []))
+    if score < 100 and not violations:
+        return None, 'a score without its lines'
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    geo = site.get('_geometry') or {}
+    lat, lng = geo.get('y'), geo.get('x')
+    if lat is None or lng is None or not coords_plausible(lat, lng, 'SD'):
+        lat = lng = None
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(street),
+        'city': 'Sioux Falls',
+        'state': 'SD',
+        'zip': '',
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': score,
+        'risk_score': score,
+        'priority_violations': pv,
+        'priority_foundation_violations': 0,
+        'core_violations': len(violations) - pv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': 'Routine',
+        'results': f'Score {score}',
+        'source': SXF_SOURCE,
+        'source_url': SXF_PAGE_URL,
+        'source_id': f'siouxfalls_{control or _sxf_control(site.get("SITE_NO")) + "_" + date}',
+        'metro': '',
+    }, None
+
+
+def fetch_sioux_falls(since_date=None, limit=None):
+    """Fetch Sioux Falls SD inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=SXF_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=SXF_TEST_WINDOW_DAYS if limit else SXF_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Sioux Falls SD data (since={since}, limit={limit})")
+    sites = []
+    for f in _arcgis_query_all(SXF_SITES_LAYER, page_size=1000):
+        row = dict(f.get('attributes') or {})
+        row['_geometry'] = f.get('geometry') or {}
+        sites.append(row)
+    if len(sites) < SXF_MIN_SITES:
+        raise RuntimeError(f'Sioux Falls SD: only {len(sites)} sites in the layer; it changed')
+    lines = [f.get('attributes') or {} for f in _arcgis_query_all(SXF_VIOLATIONS_LAYER, page_size=1000)]
+    if not lines:
+        raise RuntimeError('Sioux Falls SD: the violations table is empty')
+    missing = [f for f in SXF_SITE_FIELDS if f not in sites[0]] + [f for f in SXF_VIOLATION_FIELDS if f not in lines[0]]
+    if missing:
+        raise RuntimeError(f'Sioux Falls SD: the layers lost {missing}')
+    by_control = defaultdict(list)
+    for r in lines:
+        by_control[_sxf_control(r.get('CONTROL'))].append(r)
+    results, skipped, newest = [], defaultdict(int), ''
+    for site in sites:
+        for slot in (1, 2):
+            date = _sxf_date(site.get(f'INSP_DATE{slot}'))
+            newest = max(newest, date)
+            if not date or date < since:
+                continue
+            rec, why = _sxf_build(site, slot, by_control)
+            if rec is None:
+                skipped[why] += 1
+            else:
+                results.append(rec)
+    unread = skipped.get('a score without its lines', 0) + skipped.get('a score the fetcher cannot read', 0)
+    if unread > max(10, (len(results) + unread) * SXF_UNREAD_MAX):
+        raise RuntimeError(f'Sioux Falls SD: {unread} scored inspections without readable lines; the layers changed')
+    if skipped:
+        log.info(f"  Sioux Falls SD: skipped {dict(skipped)}")
+    results.sort(key=lambda r: r['inspection_date'])
+    if newest:
+        _note_source_lag(SXF_GROUP, newest)
+    if limit:
+        results = results[-limit:]
+    log.info(f"Sioux Falls SD: {len(results)} inspections from {len(sites)} sites, {len(lines)} cited lines")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -26083,6 +26275,7 @@ def main():
             (('boulder', 'longmont'), BOCO_GROUP, fetch_boulder),
             (('alameda',), ALA_GROUP, fetch_alameda),
             (('annearundel', 'annapolis'), AA_GROUP, fetch_anne_arundel),
+            (('siouxfalls',), SXF_GROUP, fetch_sioux_falls),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),

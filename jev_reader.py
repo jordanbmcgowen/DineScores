@@ -1835,6 +1835,8 @@ SOURCE_TIER_SOURCES = frozenset({
     # County's) and Anchorage marks each line critical or not under its own
     # 0-100 score: never re-tiered or re-scored.
     'Snohomish County Health Department', 'Anchorage Health Department',
+    # Sioux Falls: the city's own 0-100 score and a critical flag per line.
+    'Sioux Falls Health Department',
     # Fort Worth and Frisco (MyHealthDepartment): the same Texas form. The
     # portal's score is the form's demerit total and each line's tier is its
     # form item's weight (items 1-20 three points, 21-33 two, 34-47 one;

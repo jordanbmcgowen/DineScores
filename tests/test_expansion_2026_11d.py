@@ -1508,7 +1508,98 @@ class AnneArundelCountyTest(unittest.TestCase):
         self.assertIn("(('annearundel', 'annapolis'), AA_GROUP, fetch_anne_arundel)", _pipeline_source())
         self.assertIn(dp.AA_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
         self.assertIn(dp.AA_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
-        self.assertIn(' annearundel"', _workflow_sunday() + '"')
+        self.assertIn(' annearundel ', _workflow_sunday())
+
+
+class SiouxFallsTest(unittest.TestCase):
+    def setUp(self):
+        data = json.loads(_read('siouxfalls', 'layers_sample.json'))
+        self.site_features, self.violation_features = data['sites'], data['violations']
+        self.sites = {}
+        for f in self.site_features:
+            self.sites[f['attributes']['SITE_NAME']] = dict(f['attributes'], _geometry=f['geometry'] or {})
+        self.lines = {}
+        for f in self.violation_features:
+            self.lines.setdefault(dp._sxf_control(f['attributes']['CONTROL']), []).append(f['attributes'])
+
+    def test_scored_inspection_with_its_lines(self):
+        rec, why = dp._sxf_build(self.sites['RM DM CONCESSIONS'], 1, self.lines)
+        self.assertIsNone(why)
+        self.assertEqual((rec['name'], rec['address'], rec['city'], rec['state']),
+                         ('Rm Dm Concessions', '4000 N Bobhalla Dr', 'Sioux Falls', 'SD'))
+        self.assertEqual(rec['inspection_date'], '2026-08-22')
+        self.assertEqual((rec['original_score'], rec['risk_score'], rec['results']), (95, 95, 'Score 95'))
+        self.assertEqual((rec['priority_violations'], rec['core_violations']), (1, 1))
+        lines = [v[2] for v in rec['violations']]
+        self.assertTrue(lines[0].startswith('Pests and animals: Fly strips can not be used'))
+        self.assertTrue(lines[1].startswith('Dishwashing facilities: Sanitizer test kit'))
+        self.assertEqual(rec['source_id'], 'siouxfalls_8004608')
+        self.assertTrue(rec['latitude'] > 43 and rec['longitude'] < -96)
+
+    def test_comment_rows_are_not_findings(self):
+        rec, _ = dp._sxf_build(self.sites['RM DM CONCESSIONS'], 2, self.lines)
+        self.assertEqual((rec['risk_score'], rec['violations'], rec['inspection_date']), (100, [], '2026-05-07'))
+
+    def test_unscored_visit_is_left_out(self):
+        site = self.sites['HAMPTON INN']
+        self.assertEqual(dp._sxf_build(site, 1, self.lines)[0]['risk_score'], 100)
+        self.assertEqual(dp._sxf_build(site, 2, self.lines), (None, 'not scored (a follow-up or other visit)'))
+
+    def test_left_out(self):
+        self.assertEqual(dp._sxf_build(self.sites['AXTELL PARK (FLEX STRUCTURE)'], 1, self.lines),
+                         (None, 'not a restaurant by type'))
+        self.assertEqual(dp._sxf_build(self.sites['GOBBLERS ROOST CAFE'], 1, self.lines), (None, 'no name or address'))
+        site = self.sites['RM DM CONCESSIONS']
+        self.assertEqual(dp._sxf_build(dict(site, SITE_NAME='TACO KING (MOBILE)'), 1, self.lines),
+                         (None, 'not a restaurant by type'))
+        self.assertEqual(dp._sxf_build(dict(site, INSP_DATE1=None), 1, self.lines), (None, 'no inspection in this slot'))
+        # a score below 100 whose lines are not in the table is unread, never a guess
+        self.assertEqual(dp._sxf_build(site, 1, {}), (None, 'a score without its lines'))
+        self.assertEqual(dp._sxf_build(dict(site, SCORE1=0), 1, self.lines), (None, 'a score the fetcher cannot read'))
+        self.assertEqual(dp._sxf_build(dict(site, SCORE1=140), 1, self.lines), (None, 'a score the fetcher cannot read'))
+
+    def test_pest_and_sewage_titles_never_reach_the_text_rule(self):
+        rows = [{'TXT_VCODE': '44', 'CRITICAL': 'Y', 'VIOLATION': 'INSECT RODENT ANIMAL CONTROL',
+                 'DESCRIPTION': 'Rear door noted propped open.'},
+                {'TXT_VCODE': '36', 'CRITICAL': 'Y', 'VIOLATION': 'SEWAGE AND WASTE WATER DISPOSAL', 'DESCRIPTION': ''},
+                {'TXT_VCODE': '99', 'CRITICAL': 'N', 'VIOLATION': 'EVIDENCE OF RODENT DROPPINGS', 'DESCRIPTION': 'x'}]
+        lines = dp._sxf_lines(rows)
+        self.assertEqual([v[2] for v in lines], ['Pests and animals: Rear door noted propped open.',
+                                                'Wastewater disposal', 'Inspection item: x'])
+        self.assertEqual([v[1] for v in lines], ['priority', 'priority', 'core'])
+        self.assertFalse(dp.has_active_pest_or_sewage(' ||| '.join(v[2] for v in lines)))
+        # the inspector's own words still do
+        live = dp._sxf_lines([dict(rows[0], DESCRIPTION='Live cockroaches noted under the dish machine.')])
+        self.assertTrue(dp.has_active_pest_or_sewage(live[0][2]))
+        for title in dp.SXF_ITEM_TITLES.values():
+            self.assertFalse(dp.has_active_pest_or_sewage(title), title)
+
+    def _layers(self, layer_url, **kwargs):
+        return self.site_features if layer_url == dp.SXF_SITES_LAYER else self.violation_features
+
+    def test_fetch_reads_both_layers_and_never_holds(self):
+        with mock.patch.object(dp, 'SXF_MIN_SITES', 2), mock.patch.object(dp, 'SXF_REREAD_DAYS', 100000), \
+                mock.patch.object(dp, '_arcgis_query_all', side_effect=self._layers) as fetch, \
+                mock.patch.object(dp, '_hold_freshness') as hold:
+            out = dp.fetch_sioux_falls(since_date='2026-11-20')
+        self.assertEqual([c[0][0] for c in fetch.call_args_list], [dp.SXF_SITES_LAYER, dp.SXF_VIOLATIONS_LAYER])
+        self.assertEqual([(r['name'], r['risk_score']) for r in out],
+                         [('Rm Dm Concessions', 100), ('Hampton Inn', 100), ('Rm Dm Concessions', 95)])
+        hold.assert_not_called()
+        with mock.patch.object(dp, '_arcgis_query_all', side_effect=self._layers):
+            with self.assertRaises(RuntimeError):                  # a layer this small has changed
+                dp.fetch_sioux_falls()
+        with mock.patch.object(dp, 'SXF_MIN_SITES', 2), \
+                mock.patch.object(dp, '_arcgis_query_all',
+                                  side_effect=lambda u, **k: self.site_features if u == dp.SXF_SITES_LAYER else []):
+            with self.assertRaises(RuntimeError):                  # no lines at all is never "all clean"
+                dp.fetch_sioux_falls(since_date='2025-11-01')
+
+    def test_registered(self):
+        self.assertIn("(('siouxfalls',), SXF_GROUP, fetch_sioux_falls)", _pipeline_source())
+        self.assertIn(dp.SXF_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertNotIn(dp.SXF_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)     # the city's score is the score
+        self.assertIn(' siouxfalls"', _workflow_sunday() + '"')
 
 
 if __name__ == '__main__':
