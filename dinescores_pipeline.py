@@ -334,14 +334,43 @@ def _mhd_oh_district(name, default_city, metro=''):
     the county or city it serves ('Hamilton County OH': the source label and
     the report row); default_city only fills a row with no city. 'tiers':
     'ohio-form' scores each report on its form items (_oh_form_tier,
-    _oh_form_score) instead of keywords."""
+    _oh_form_score) instead of keywords. 'clean_share_max': a district whose
+    reports stop showing findings is reported, not shipped as spotless
+    (_mhd_check_clean_share; 26% of Cuyahoga County's stored inspections
+    cite nothing, and Ohio's printable reports time out, so there is no
+    second look at an empty report)."""
     return {'display_name': name, 'default_city': default_city,
             'state': 'OH', 'score_scale': 'none', 'metro': metro,
             'programs': ['Food'], 'tiers': 'ohio-form',
             'exclude': {'permitType': MHD_OH_PERMIT_EXCLUDE_RE,
                         'purpose': MHD_OH_PURPOSE_EXCLUDE_RE},
-            'city_map': MHD_OH_CITY_MAP,
+            'city_map': MHD_OH_CITY_MAP, 'clean_share_max': 0.9,
             'group': MHD_OHIO_GROUP}
+
+
+# West Virginia's county health departments (2026-11-30): the FDA form with
+# the Food Code section on every line and no score ('tiers': 'wv-form',
+# _wv_form_tier; each form item once), the department's standard advice cut
+# off each line ('line_rewrite', _wv_line). Their slugs carry hotels, child
+# care, tattoo studios, pools and mobile-home parks on other programs
+# ('programs'), and under Food the mobile units, vending machines, school
+# cafeterias, day-care kitchens and the fee-exempt (church, charity, public
+# body) kitchens that the permit type names. Routine and follow-up visits
+# only: an opening, consultation or complaint visit reports on one thing.
+# Keys are 'wv:<portal slug>' with the slug in 'path': 'berkeley' as a bare
+# key would also answer `--cities berkeley`, which is Berkeley CA.
+MHD_WV_GROUP = 'MHD West Virginia counties'
+MHD_WV_PERMIT_EXCLUDE_RE = (r'(?i)\bmobile\b|vending|school|fee[- ]?exempt|day ?care|child ?care|'
+                            r'institution|portable|temporary')
+
+
+def _mhd_wv_district(path, name, default_city):
+    return {'path': path, 'display_name': name, 'default_city': default_city, 'state': 'WV',
+            'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+            'tiers': 'wv-form', 'line_rewrite': 'wv-form',
+            'purpose_allow': ['Routine', 'Follow-Up'],
+            'exclude': {'permitType': MHD_WV_PERMIT_EXCLUDE_RE},
+            'clean_share_max': 0.9, 'group': MHD_WV_GROUP}
 
 
 MHD_METRO_JURISDICTIONS = {
@@ -798,6 +827,25 @@ MHD_METRO_JURISDICTIONS = {
     'oh_portsmouth':        _mhd_oh_district('Portsmouth OH', 'Portsmouth'),
     'oh_zanesvillemuskingum': _mhd_oh_district('Muskingum County OH', 'Zanesville'),
     'harrisoncountyph':     _mhd_oh_district('Harrison County OH', 'Cadiz'),
+    # West Virginia (see _mhd_wv_district)
+    'wv:kanawhacharleston':  _mhd_wv_district('kanawhacharleston', 'Kanawha-Charleston WV', 'Charleston'),
+    'wv:cabellhuntington':   _mhd_wv_district('cabellhuntington', 'Cabell-Huntington WV', 'Huntington'),
+    'wv:monongalia':         _mhd_wv_district('monongalia', 'Monongalia County WV', 'Morgantown'),
+    'wv:berkeley':           _mhd_wv_district('berkeley', 'Berkeley County WV', 'Martinsburg'),
+    'wv:midohiovalley':      _mhd_wv_district('midohiovalley', 'Mid-Ohio Valley WV', 'Parkersburg'),
+    'wv:harrisonclarksburg': _mhd_wv_district('harrisonclarksburg', 'Harrison-Clarksburg WV', 'Clarksburg'),
+    'wv:beckleyraleigh':     _mhd_wv_district('beckleyraleigh', 'Beckley-Raleigh WV', 'Beckley'),
+    'wv:putnam':             _mhd_wv_district('putnam', 'Putnam County WV', 'Hurricane'),
+    'wv:fayette':            _mhd_wv_district('fayette', 'Fayette County WV', 'Fayetteville'),
+    'wv:mercer':             _mhd_wv_district('mercer', 'Mercer County WV', 'Princeton'),
+    'wv:marion':             _mhd_wv_district('marion', 'Marion County WV', 'Fairmont'),
+    'wv:greenbrier':         _mhd_wv_district('greenbrier', 'Greenbrier County WV', 'Lewisburg'),
+    'wv:jefferson_wv':       _mhd_wv_district('jefferson_wv', 'Jefferson County WV', 'Charles Town'),
+    'wv:lewis':              _mhd_wv_district('lewis', 'Lewis County WV', 'Weston'),
+    'wv:morgan':             _mhd_wv_district('morgan', 'Morgan County WV', 'Berkeley Springs'),
+    'wv:wv-wayne':           _mhd_wv_district('wv-wayne', 'Wayne County WV', 'Wayne'),
+    'wv:jackson_wv':         _mhd_wv_district('jackson_wv', 'Jackson County WV', 'Ripley'),
+    'wv:hancock':            _mhd_wv_district('hancock', 'Hancock County WV', 'New Cumberland'),
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -851,6 +899,7 @@ MHD_METRO_SLUG_GROUPS = {
     'placer': ['pchd'],
     # 2026-11-30 expansion: every Ohio health district of _mhd_oh_district
     'ohio': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_OHIO_GROUP],
+    'westvirginia': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_WV_GROUP],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -7470,18 +7519,16 @@ def _oh_form_tier(text):
     return (tier, 'item') if tier else (None, None)
 
 
-def _oh_form_score(texts):
+def _form_item_once_score(texts, tier_of):
     """100 - 5P - 2PF - C with each form item counted once, at the most
-    severe tier any of its lines carries: an Ohio report repeats an item for
-    every paragraph of the rule it cites ('08:' twice for two handwashing
-    lapses, '62:' once per dirty corner), and a line each would count one
-    finding several times. A line with no item number or an item on keywords
-    counts on its own. None for an inspection with no lines to score on."""
+    severe tier any of its lines carries (tier_of: text -> (tier, basis)).
+    A line with no item number counts on its own; a line tier_of does not
+    settle takes its keyword tier. None for an inspection with no lines."""
     rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
     items, loose = {}, []
     for t in texts:
         m = _OH_FORM_ITEM_RE.match(t or '')
-        tier, _ = _oh_form_tier(t)
+        tier, _ = tier_of(t)
         if not tier:
             tier = classify_violation(t)[1]
             if not m:
@@ -7497,16 +7544,97 @@ def _oh_form_score(texts):
     return max(0, 100 - sum(points[t] for t in tiers))
 
 
+def _oh_form_score(texts):
+    """100 - 5P - 2PF - C with each form item counted once, at the most
+    severe tier any of its lines carries: an Ohio report repeats an item for
+    every paragraph of the rule it cites ('08:' twice for two handwashing
+    lapses, '62:' once per dirty corner), and a line each would count one
+    finding several times. A line with no item number or an item on keywords
+    counts on its own. None for an inspection with no lines to score on."""
+    return _form_item_once_score(texts, _oh_form_tier)
+
+
+# West Virginia's county health departments print the FDA form (the portal's
+# "Food Report 2013"; its items are numbered like the 2017 form, plus 57, the
+# state's own permit / food handler card item) and no score. A line is
+# 'NN: S-SSS.SS(x) <the inspector's words> Corrective Actions: <the
+# department's standard advice for that citation>'. Sampled 2026-11-30 over
+# twenty departments (451 lines): the Food Code section settles the tier on
+# 86% of lines, the form item on nearly all the rest.
+WV_LINE_RE = re.compile(r'^\s*(\d{1,2})\s*:\s*(\d\s*-\s*\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*)?\s*')
+WV_ADVICE_RE = re.compile(r'\s*Corrective Actions?\s*:\s*', re.I)
+# Standard advice that names a pest or sewage never ships: "To prevent the
+# entrance of insects and rodents make appropriate repairs" is printed under
+# a gap in a door, and "Clean up all pest activity evidence" would reach the
+# text rule as a finding nobody wrote.
+WV_ADVICE_PEST_RE = re.compile(
+    r'pest|insect|rodent|roach|vermin|mice\b|mouse|\brats?\b|\bfl(?:y|ies)\b|dropping|sewage|animal', re.I)
+WV_OWN_ITEM_TIERS = {57: 'core'}
+WV_PLUMBING_ITEM = 51
+
+
+def _wv_line(text):
+    """One West Virginia observation as it ships: the citation and the
+    inspector's words, without the standard advice after 'Corrective
+    Actions:'. A line with no words of its own (17 of 451 sampled) keeps
+    the advice as its wording, unless the advice names a pest or sewage,
+    in which case it ships as 'Food Code <section>'."""
+    text = text or ''
+    parts = WV_ADVICE_RE.split(text, maxsplit=1)
+    head = parts[0].rstrip()
+    advice = parts[1].strip() if len(parts) > 1 else ''
+    m = WV_LINE_RE.match(head)
+    if not m:
+        return head or text
+    if head[m.end():].strip():
+        return head
+    if advice and not WV_ADVICE_PEST_RE.search(advice):
+        return f'{head} {advice}'
+    section = re.sub(r'\s+', '', m.group(2) or '')
+    return f'{head} Food Code {section}' if section else head
+
+
+def _wv_form_tier(text):
+    """(tier, basis) for one West Virginia line: the Food Code's tier for
+    the section cited ('stated': _pa_code_tier, the paragraph letter breaking
+    ties), else the form item's usual tier ('item'), else (None, None) and
+    the keyword tier stands. The plumbing item is core unless the line names
+    backflow or sewage, as on the other FDA-form sources."""
+    m = WV_LINE_RE.match(text or '')
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    tier = _pa_code_tier(m.group(2)) if m.group(2) else None
+    if tier:
+        return tier, 'stated'
+    tier = WV_OWN_ITEM_TIERS.get(n) or CO_ITEM_TIERS.get(n) or FDA_FORM_EXTRA_TIERS.get(n)
+    if n == WV_PLUMBING_ITEM and tier and not PHL_BACKFLOW_RE.search(text):
+        tier = 'core'
+    return (tier, 'item') if tier else (None, None)
+
+
+def _wv_form_score(texts):
+    """Each form item once, at its most severe line (55, physical
+    facilities, is cited twice or more on a quarter of the reports that
+    cite anything: one line for repair, one for cleaning)."""
+    return _form_item_once_score(texts, _wv_form_tier)
+
+
 # 'tiers' in a jurisdiction's config → the function that reads a line's tier:
 # text -> (tier, basis) or (None, None).
-MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier}
+MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
+                    'wv-form': _wv_form_tier}
 # ... and, for an inspection published without a score, the function that
 # works the score out from its lines (texts -> score or None).
-MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score}
+MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score}
+# 'line_rewrite' in a config → the function that turns an observation line
+# into the line that ships (text -> text), applied before everything else.
+MHD_LINE_REWRITERS = {'wv-form': _wv_line}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
-                            drop_lines=None, tier_of=None, form_score_of=None):
+                            drop_lines=None, tier_of=None, form_score_of=None,
+                            rewrite_line=None):
     """
     Fetch violation details for many inspections with a small worker pool.
     Each record with details gets its violations/risk fields updated in place.
@@ -7519,6 +7647,9 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
     observation line it matches is not a violation and is dropped before
     scoring (Cheyenne's '999:' general-comment line). The page still counts
     as read: a page holding only such lines is a clean inspection.
+    rewrite_line: from a config's 'line_rewrite' (MHD_LINE_REWRITERS): text ->
+    the line that ships (West Virginia's standard advice cut off), applied
+    first, so the text rule, the tiers and the stored line all see it.
     tier_of: from a config's 'tiers' (MHD_TIER_READERS): text -> (tier,
     basis). A line it reads a tier from is scored on that tier instead of
     the keyword one, and the category stays the keyword's.
@@ -7551,6 +7682,8 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
         return rec, texts
 
     def apply_texts(rec, texts):
+        if rewrite_line is not None:
+            texts = [rewrite_line(t) for t in texts]
         if drop_lines is not None:
             texts = [t for t in texts if not drop_lines.search(t)]
         violations = [classify_violation(t) for t in texts]
@@ -7720,8 +7853,9 @@ def fetch_dfw(jurisdictions=None, since_date=None, limit_per_jurisdiction=None,
             if display_name in _MHD_DEADLINE_CUT:
                 skipped.append(f"{display_name} (deadline)")
             elif display_name in _MHD_DETAIL_FAILED:
-                n_bad, n_tried = _MHD_DETAIL_FAILED[display_name]
-                skipped.append(f"{display_name} (error: {n_bad}/{n_tried} detail pages unreadable)")
+                n_bad, n_tried, *why = _MHD_DETAIL_FAILED[display_name]
+                skipped.append(f"{display_name} (error: {n_bad}/{n_tried} "
+                               f"{why[0] if why else 'detail pages unreadable'})")
         except Exception as e:
             log.error(f"{display_name} fetch failed: {e}")
             import traceback
@@ -7855,6 +7989,39 @@ def _mhd_prove_clean(path, records, label):
             _MHD_DETAIL_FAILED[label] = (len(unread), len(candidates))
             log.error(f"{label}: {len(unread)}/{len(candidates)} printable reports unreadable "
                       f"— reporting the jurisdiction as failed")
+    return [r for r in records if id(r) not in drop]
+
+
+# 'clean_share_max' in a config: the largest share of a run's detailed
+# inspections that may show no observation at all. A department that logs
+# its visits on the portal without typing in the findings looks exactly like
+# one whose restaurants are all spotless: of the twenty West Virginia tenants
+# sampled 2026-11-30, Mineral County showed no line on any of ten reports and
+# Wheeling-Ohio County none on six, while the others cited something on a
+# quarter to five sixths of theirs. (The printable does not settle it: its
+# violation counts are the detail page's lines counted, 13 of 13 sampled, and
+# some inspectors who do record findings never tick its compliance grid.)
+# Past the limit, with at least MHD_CLEAN_SHARE_MIN read, the empty reports
+# are dropped and held and the jurisdiction is reported failed, so the run
+# goes red; the reports that cite something still ship.
+MHD_CLEAN_SHARE_MIN = 20
+
+
+def _mhd_check_clean_share(records, limit, label):
+    """Apply a config's 'clean_share_max' (see the note above) to `records`,
+    which have been through the detail pass. Returns the records that ship."""
+    read = [r for r in records if r.get('source_id')]
+    clean = [r for r in read if not r.get('violations')]
+    if len(read) < MHD_CLEAN_SHARE_MIN or len(clean) <= limit * len(read):
+        return records
+    log.error(f"{label}: {len(clean)}/{len(read)} inspections show no observation at all, over the "
+              f"{limit:.0%} this jurisdiction may — not shipping them as clean visits; reporting "
+              f"the jurisdiction as failed")
+    for rec in clean:
+        _hold_freshness(rec.get('source'), str(rec['inspection_date'])[:10], True,
+                        key=rec.get('source_id'))
+    _MHD_DETAIL_FAILED[label] = (len(clean), len(read), 'reports show no observation, not shipped')
+    drop = {id(r) for r in clean}
     return [r for r in records if id(r) not in drop]
 
 
@@ -8129,6 +8296,8 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             line_filter['tier_of'] = MHD_TIER_READERS[config['tiers']]
             if config['tiers'] in MHD_FORM_SCORERS:
                 line_filter['form_score_of'] = MHD_FORM_SCORERS[config['tiers']]
+        if config.get('line_rewrite'):
+            line_filter['rewrite_line'] = MHD_LINE_REWRITERS[config['line_rewrite']]
         fetched_violations, unreadable = _mhd_fetch_details_bulk(
             path, inspections_with_id,
             trust_official_score=score_scale in MHD_TRUSTED_SCORE_SCALES, label=display_name,
@@ -8161,6 +8330,9 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             all_records = [r for r in all_records if id(r) not in drop]
         if config.get('clean_proof') == 'printable-grid':
             all_records = _mhd_prove_clean(path, all_records, display_name)
+        if config.get('clean_share_max') is not None:
+            all_records = _mhd_check_clean_share(all_records, float(config['clean_share_max']),
+                                                 display_name)
 
     # A published 0 on a 0-100 scale is a visit the agency did not score, not
     # a zero: Orange County TX sends it on every 'Visit' row and on unscored

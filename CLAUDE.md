@@ -52,7 +52,9 @@ and Richfield MN and Nevada County CA (Grass Valley, Nevada City,
 Truckee) and 39 Ohio health districts (Hamilton, Butler and Clermont
 counties by Cincinnati, Lorain and Medina by Cleveland, Canton / Stark
 County, Delaware, Licking and Fairfield by Columbus, Mansfield, Findlay,
-Bowling Green, Chillicothe, Zanesville and more))
+Bowling Green, Chillicothe, Zanesville and more) and 18 West Virginia
+health departments (Charleston, Huntington, Morgantown, Martinsburg,
+Parkersburg, Clarksburg, Beckley))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -243,10 +245,11 @@ middleware.
 ## Workflows (.github/workflows/)
 
 - `refresh-data.yml` — three crons, all 09:17 UTC: Sundays run every source
-  but the midweek and Ohio groups; Thursdays run `ohio` alone (the 39 Ohio
-  health districts of 2026-11-30, fetch group 'MHD Ohio counties', about
-  1,000 detail pages a week = four or five ban windows; not Tuesday or
-  Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
+  but the midweek and Thursday groups; Thursdays run `ohio westvirginia`
+  (the 39 Ohio health districts of 2026-11-30, fetch group 'MHD Ohio
+  counties', about 1,000 detail pages a week = four or five ban windows,
+  then the 18 West Virginia departments, 'MHD West Virginia counties',
+  about 300 more; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
   group alone: `cuyahoga virginia` (Cuyahoga County and the 33 Virginia VDH
   districts, ~1,200 detail pages = ~5 fifteen-minute ban windows, which
   would not fit next to DFW on Sunday) and the fourteen jurisdictions added
@@ -567,13 +570,18 @@ read yet. The ones worth building next:
   on any page read (Mineral County and Wheeling-Ohio County WV, sixteen
   pages; Somerset County NJ, whose scores are real). Three pages are not
   enough to call a tenant empty: Allen County OH showed nothing on three
-  and lines on seven of the next ten; and live ones not built: West Virginia's
-  county departments (Kanawha-Charleston, Cabell-Huntington, Monongalia,
-  Berkeley, Mid-Ohio Valley and ~14 more: the FDA form with the Food Code
-  section on each line, no score), Benton-Franklin and five more
-  Washington counties (the state's violation points), San Luis Obispo CA,
-  Yavapai AZ, Wisconsin DATCP, Bear River UT, Johnson, Christian, Taney and
-  Cass counties and Joplin MO, DeKalb and Jackson counties IL.
+  and lines on seven of the next ten. West Virginia's county departments
+  shipped the same day (see their invariant). Live and not built:
+  Benton-Franklin and five more Washington counties (the state's violation
+  points), San Luis Obispo CA (114 food rows in ten days; the score is the
+  points deducted, as a negative number), Wisconsin DATCP (the state's own
+  inspections where no county is its agent: item, Food Code section,
+  'Observation:' and 'Corrective Actions test:' on each line), Yavapai AZ,
+  Bear River UT, Johnson, Christian, Taney and Cass counties and Joplin MO,
+  DeKalb and Jackson counties IL. The sampler's `--printables` and
+  `--cited-printables` open a tenant's printable reports and write their
+  text with names masked; Ohio's printable endpoint times out (122 s, nine
+  of nine), so an Ohio report has no second look.
 - **Blocked, stale or nothing online** (checked 2026-11-22): Laredo (Tyler
   publicportals frozen at 2026-01-30, `inspectionsData` 500s), Odessa,
   Brownsville, McAllen/Hidalgo, Midland, Montgomery County TX, Brazoria
@@ -1004,6 +1012,46 @@ read yet. The ones worth building next:
   labels reach `jev_reader` through the config (`_mhd_form_tier_jurisdictions`:
   any MHD entry with 'tiers' is 'fixed' and 'source_tiers'), so a new
   district needs no line there.
+- **West Virginia's reports are scored on the Food Code section each line
+  cites, and their standard advice never ships.** Eighteen county health
+  departments on the MyHealthDepartment portal (`_mhd_wv_district`, slug
+  `westvirginia`, fetch group 'MHD West Virginia counties', Thursdays after
+  Ohio) print the FDA form (the portal's "Food Report 2013", numbered like
+  the 2017 form, plus 57, the state's permit / food handler card item) and
+  no score. A line is 'NN: S-SSS.SS(x) <the inspector's words> Corrective
+  Actions: <the department's standard advice for that citation>'.
+  `'tiers': 'wv-form'` (`_wv_form_tier`) takes the Food Code's tier for the
+  section (`_pa_code_tier`: 380 of 444 sampled lines), else the form item's
+  usual tier (64), and each item counts once at its most severe line
+  (`_wv_form_score`; item 55 is cited twice or more on a quarter of the
+  reports that cite anything). `'line_rewrite': 'wv-form'` (`_wv_line`,
+  `MHD_LINE_REWRITERS`, applied before the text rule, the tiers and
+  storage) cuts the advice off: "To prevent the entrance of insects and
+  rodents make appropriate repairs" is printed under a gap in a door and
+  "Clean up all pest activity evidence" would be a finding nobody wrote. A
+  line with no words of its own (17 of 451) keeps the advice as its
+  wording unless the advice names a pest or sewage; then it ships as 'Food
+  Code <section>'. Keys are 'wv:<portal slug>' with the slug in 'path':
+  the bare key 'berkeley' would also answer `--cities berkeley`, which is
+  Berkeley CA. Routine and Follow-Up visits of the `Food` program only;
+  mobile units, vending, school cafeterias, day care, institutions and
+  fee-exempt kitchens go by permit type. `metro` is ''. Sample
+  (2026-11-30, 174 routine and follow-up reports): A 167, B 3, C 2, F 2
+  (one by score, one a recorded mouse-droppings line).
+- **A portal tenant whose reports almost never show a finding is not
+  publishing its findings.** `'clean_share_max': 0.9` (the West Virginia and
+  Ohio districts; `_mhd_check_clean_share`): when over 90% of at least
+  `MHD_CLEAN_SHARE_MIN` (20) detailed inspections of a run show no
+  observation, the empty ones are dropped and held, the jurisdiction is
+  reported failed (a red run) and only the reports that cite something
+  ship. Mineral County WV showed no line on any of ten reports and
+  Wheeling-Ohio County none on six; neither is configured. The printable
+  report does not settle a single empty report: its violation counts are
+  the detail page's lines counted (13 of 13 sampled), and some inspectors
+  who do record findings never tick its In Compliance list (Marion County's
+  cited report had none), so an empty list is not a paper report as it is
+  in Montana. For comparison, 26% of Cuyahoga County's stored inspections
+  cite nothing and 44% of the West Virginia sample.
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and
@@ -1837,7 +1885,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   the section cited), the second Hedgerow group (District 10 MI, Monroe
   County MI, Bloomington MN: the severity each citation states) and
   Nevada County CA (the Major / Minor mark by form item) and the Ohio
-  health districts (the state form's items, read from the config)) /
+  health districts and West Virginia departments (form items and Food
+  Code sections, read from the config)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,

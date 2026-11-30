@@ -93,6 +93,7 @@ class OhioDistrictConfigTest(unittest.TestCase):
             self.assertEqual((cfg['state'], cfg['score_scale'], cfg['tiers'], cfg['programs']),
                              ('OH', 'none', 'ohio-form', ['Food']), key)
             self.assertTrue(cfg['display_name'].endswith(' OH'), key)
+            self.assertEqual(cfg['clean_share_max'], 0.9, key)
             self.assertIn(cfg['metro'], ('', 'Cleveland'), key)
         # the portals whose date filter is ignored are not read
         for key in ('oh_lake', 'oh_geauga'):
@@ -108,7 +109,7 @@ class OhioDistrictConfigTest(unittest.TestCase):
                                'refresh-data.yml'), encoding='utf-8') as f:
             wf = f.read()
         self.assertIn("- cron: '17 9 * * 4'", wf)
-        self.assertIn('THURSDAY="ohio"', wf)
+        self.assertRegex(wf, r'THURSDAY="ohio[ "]')
         self.assertIn('"$SCHEDULE" = "17 9 * * 4"', wf)
         # and on no other day
         for line in wf.splitlines():
