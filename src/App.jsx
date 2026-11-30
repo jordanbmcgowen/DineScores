@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import { ensureVettedFields } from './grading.js';
+import { ensureVettedFields, coordsPlausible } from './grading.js';
 import { bboxParam } from './areaGrid.js';
 import { probeApi, fetchBboxFromApi, fetchAreaFromApi, fetchRestaurantDetail } from './api.js';
 import { PLACES, PLACE_BY_ID, PLACES_ENVELOPE, inBox, placeContains } from './places.js';
@@ -12,7 +12,7 @@ import PreviewCard from './components/PreviewCard.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import NearMeAlert from './components/NearMeAlert.jsx';
 import { lowScoresNear, lowScoreAt, NEAR_RADIUS_M } from './nearMe.js';
-import { LAZY_LIMIT, trimLazy, makeProtector, viewLoadBox, boxAround } from './recordPool.js';
+import { LAZY_LIMIT, trimLazy, makeProtector, viewLoadBox, boxAround, fillMissingCoords } from './recordPool.js';
 import { newestByArea } from './sourceLag.js';
 import { track, setUserProperties, restaurantParams, cleanSearchTerm } from './analytics.js';
 
@@ -353,14 +353,24 @@ export default function App() {
   // they came from load again on the next visit.
   const mergeRecords = useCallback((records) => {
     const fresh = [];
+    const known = [];
     for (const r of records) {
-      if (r.i && !knownIdsRef.current.has(r.i)) {
+      if (!r.i) continue;
+      if (!knownIdsRef.current.has(r.i)) {
         knownIdsRef.current.add(r.i);
         fresh.push(ensureVettedFields(r));
+      } else if (r.lt && r.ln && coordsPlausible(r.lt, r.ln, r.s)) {
+        known.push(r);
       }
     }
-    if (!fresh.length) return;
-    let next = [...poolRef.current, ...fresh];
+    // A held record with no pin (an embedded one D1 has pinned since) takes
+    // the load's coordinates
+    const pinned = known.length ? fillMissingCoords(poolRef.current, known) : null;
+    if (!fresh.length) {
+      if (pinned) commitPool(pinned);
+      return;
+    }
+    let next = [...(pinned || poolRef.current), ...fresh];
     if (next.length - embeddedCountRef.current > LAZY_LIMIT) {
       const use = poolUseRef.current;
       const view = mapViewRef.current;

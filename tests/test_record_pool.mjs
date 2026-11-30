@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   LAZY_LIMIT, LAZY_KEEP, LAZY_HARD_LIMIT, trimLazy, makeProtector, viewLoadBox, boxAround,
+  fillMissingCoords,
 } from '../src/recordPool.js';
 import { snapBbox } from '../src/areaGrid.js';
 
@@ -112,6 +113,28 @@ test('the box around the user covers the given radius', () => {
   assert.ok(Math.abs((b.n - b.s) / 2 * 111320 - 1100) < 1);
   assert.ok((b.e - b.w) > (b.n - b.s), 'wider in degrees of longitude away from the equator');
   assert.equal(boxAround(null, 1100), null);
+});
+
+test('a held record with no pin takes a later load\'s coordinates, nothing else', () => {
+  const p = [rec('a', { lt: 0, ln: 0, vg: 'B' }), rec('b'), rec('c', { lt: 0, ln: 0 })];
+  const out = fillMissingCoords(p, [
+    { i: 'ra', lt: 33.1, ln: -96.8, vg: 'F' },
+    { i: 'rb', lt: 44, ln: -100 },        // already pinned: left alone
+    { i: 'rz', lt: 33, ln: -96 },         // not held: not added
+  ]);
+  assert.notEqual(out, p);
+  assert.equal(out.length, 3);
+  assert.deepEqual(out[0], { i: 'ra', lt: 33.1, ln: -96.8, vg: 'B' });
+  assert.equal(out[1], p[1]);
+  assert.equal(out[2], p[2]);
+  assert.equal(p[0].lt, 0, 'the old pool is not changed');
+});
+
+test('nothing to fill returns null', () => {
+  const p = [rec('a', { lt: 0, ln: 0 }), rec('b')];
+  assert.equal(fillMissingCoords(p, [{ i: 'rb', lt: 1, ln: 2 }]), null);
+  assert.equal(fillMissingCoords(p, [{ i: 'ra', lt: 0, ln: 0 }]), null);
+  assert.equal(fillMissingCoords(p, []), null);
 });
 
 console.log(`test_record_pool: ${tests} tests passed`);
