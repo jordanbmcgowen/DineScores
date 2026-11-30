@@ -1,8 +1,8 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~69k restaurants embedded client-side (the 24 MB cap; 9,838 cities since
-2026-11-30, each city's share sized on its true restaurant count), ~630k in
+~69k restaurants embedded client-side (the 24 MB cap; 9,891 cities since
+2026-11-30, each city's share sized on its true restaurant count), ~636k in
 the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
 Raleigh, Miami/Tampa/Orlando, Louisville, Minneapolis, Cincinnati,
@@ -606,8 +606,8 @@ read yet. The ones worth building next:
   3% of their size before the rebuild (uncapped they took 18% against New
   York's 0.2%); once the pools are full no cap is needed. A missing sizes
   file falls back to the old rule and never stops a run. Refresh the file at
-  every expansion. On 2026-11-30 the floors alone were 57,614 of the ~69,000
-  records that fit (9,838 cities): about 2,000 more towns and the floor has
+  every expansion. On 2026-11-30 the floors alone were 58,067 of the ~69,000
+  records that fit (9,891 cities): about 2,000 more towns and the floor has
   to drop again.
   History: the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
@@ -1512,7 +1512,10 @@ read yet. The ones worth building next:
   whitelist: a new business type ships nothing until it is added. Rows of
   one place and day are one inspection (a flag on any counts). There is no
   id: `source_id` hashes name, address, ZIP and date. No coordinates: the
-  geocoder places them. No holds; every run re-ships 150 days.
+  geocoder places them (233 of the first 2,056 places had no pin, 61 of
+  them stands inside BWI). No holds; every run re-ships 150 days. With
+  critical items alone nearly every place is an A (2,047 of 2,056; 3 F's,
+  all closures).
 
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
