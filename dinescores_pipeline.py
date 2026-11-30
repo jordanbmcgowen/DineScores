@@ -25600,6 +25600,96 @@ def fetch_dhd10(since_date=None, limit=None):
     return _fetch_hedgehog('dhd10', since_date, limit)
 
 
+# ─── NEVADA COUNTY CA (the county's inspection portal, Hedgerow) ──────────
+# Grass Valley, Nevada City, Truckee, Penn Valley. The same vendor, program
+# id and California form as Alameda County's portal, but no score: the
+# facility row's hazardScore is 0 and its rating 'Unassessed' on every row.
+# A checklist lists the cited form items; a citation on one of the form's
+# risk-factor items (isCritical) is marked Major or Minor, the good-practice
+# items carry no mark, and nobody writes an observation. Sonoma's rule:
+# Major is priority, any other citation on a risk-factor item priority
+# foundation, the rest core; each item once (100 - 5P - 2PF - C). The inspection
+# row's hasInfractions flag tells a clean visit from an unpublished
+# checklist (46 of the first 332 visits cited nothing). Titles ship from
+# ALA_ITEMS (the same form), so the vermin and sewage items are worded as on
+# Alameda. 'Financially Complaint' [sic] is the county's fee item, not a
+# food safety finding, and is never a line. The portal went live in 2025:
+# the oldest inspection is 2025-02-27 and most places have one visit.
+NEVA_GROUP = 'Nevada County CA'
+NEVA_SOURCE = 'Nevada County Environmental Health (CA)'
+NEVA_SHIP_TYPES = frozenset({'Food Facility', 'Bar', 'Bakery'})
+NEVA_NAME_TYPE_RE = re.compile(r'^(.*\S)\s+-\s+(?:Food Facility|Bar|Bakery)\b.*$', re.I)
+NEVA_ADMIN_TITLE_RE = re.compile(r'^financially\s+compl', re.I)
+# Kitchens the county types 'Food Facility' that are not restaurants: care
+# and treatment homes, a shelter, retreat and conference centers, a gym,
+# senior apartments and gas-station marts (churches, schools and hospitals
+# go by the shared rules).
+NEVA_EXCLUDED_NAME_RE = re.compile(
+    r'\bcare center\b|\bwellness centers?\b|\bhouse of hospitality\b|\byoga farm\b|\bhealth club\b|'
+    r'\bconference center\b|\bfood mart\b|\bsuper mart\b|\bconvalescent\b|\bnursing\b|'
+    # camps and youth programs, a road crew's station, senior apartments, fuel stations
+    r'\bsalvation army\b|\bboy scouts\b|\bcaltrans\b|\bfutures for youth\b|\bconf\. assn\b|'
+    r'\bbrunswick village\b|\bcascades of grass valley\b|\beskaton\b|\bhilltop commons\b|'
+    r'\bstations, llc\b|\bpetroleum\b|\bsierra energy\b|\bfast lane\b', re.I)
+
+
+def _neva_name(name, ftype):
+    """'Pastime Club - Bar' -> 'Pastime Club'; 'Wolf Craft Collective LLC -
+    Food Facility 16-49 seats' -> 'Wolf Craft Collective LLC'."""
+    m = NEVA_NAME_TYPE_RE.match(name or '')
+    return m.group(1) if m else name
+
+
+def _neva_name_ships(name):
+    return bool(_ala_name_ships(name) and _hh2_name_ships(name) and not NEVA_EXCLUDED_NAME_RE.search(name))
+
+
+def _neva_title(title):
+    if title and NEVA_ADMIN_TITLE_RE.match(title):
+        return None
+    return _ala_portal_title(title)
+
+
+def _neva_severity(word, item):
+    """The county's mark on a citation -> tier; None for a word not seen
+    before (the checklist is then unread, never guessed)."""
+    w = word.lower()
+    if w.startswith('major'):
+        return 'priority'
+    if not w or w == 'none' or w.startswith('minor'):
+        return 'priority_foundation' if item.get('isCritical') else 'core'
+    return None
+
+
+HH_PORTALS['nevadaca'] = {
+    'group': NEVA_GROUP, 'source': NEVA_SOURCE, 'prefix': 'nevca',
+    'base': 'https://neva-portal-prod.hedgerowsoftware.com/api/v0/portal/',
+    'site': 'https://neva-portal-prod.hedgerowsoftware.com/',
+    'program': '97f40f9b-5711-4e68-9d3b-3771c76ac65e',
+    'state': 'CA', 'default_city': 'Grass Valley', 'metro': '',
+    'history_start': '2025-01-01',
+    'list': 'whole', 'list_sort': 'id', 'list_min_rows': 1000,    # 1,510 rows on 2026-11-30
+    'dated_list': True, 'official_score': False, 'results': '',
+    'title_caps': False,
+    'lag_margin_days': 14,
+    'ship_types': NEVA_SHIP_TYPES,
+    'name_fn': _neva_name, 'name_ships': _neva_name_ships,
+    'ship_reason_re': re.compile(r'^routine\b', re.I),
+    'title_fn': _neva_title, 'severity_fn': _neva_severity,
+    # no inspector's words on this portal: a citation's only text is the
+    # code it quotes, which never stands in for an observation
+    'rule_placeholder_re': re.compile(r'\S'),
+    'merge_same_observation': True,
+}
+
+
+def fetch_nevada_ca(since_date=None, limit=None):
+    """Nevada County, California (Grass Valley, Nevada City, Truckee):
+    routine inspections from the county's Hedgehog portal, scored on the
+    Major / Minor mark of each cited form item (Sonoma's rule)."""
+    return _fetch_hedgehog('nevadaca', since_date, limit)
+
+
 def fetch_monroe_mi(since_date=None, limit=None):
     """Monroe County, Michigan: routine inspections from the county's
     Hedgehog portal, scored on the severity the county states on each
@@ -27064,6 +27154,7 @@ def main():
             (('dhd10',), HH_PORTALS['dhd10']['group'], fetch_dhd10),
             (('bloomingtonmn',), HH_PORTALS['bloomingtonmn']['group'], fetch_bloomington_mn),
             (('monroemi',), HH_PORTALS['monroemi']['group'], fetch_monroe_mi),
+            (('nevadaca',), NEVA_GROUP, fetch_nevada_ca),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),

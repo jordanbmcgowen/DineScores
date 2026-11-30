@@ -2081,5 +2081,105 @@ class HedgerowSecondGroupTest(th._Base):
             self.assertTrue(cfg['require_severity'])
 
 
+
+# ── Nevada County CA (Hedgerow portal, no score: Major / Minor marks) ──
+
+def _neva_fac(fid, name, address, ftype='Food Facility', last='2026-11-16T10:00:00-08:00'):
+    return {'id': fid, 'facilityName': name, 'siteAddress': address, 'facilityType': ftype,
+            'hazardScore': 0, 'hazardRating': 'Unassessed', 'lastInspectionDate': last,
+            'latitude': 39.22, 'longitude': -121.06}
+
+
+def _neva_insp(iid, when, reason=' Routine Inspection', flag=True):
+    return {'id': iid, 'inspectionDate': when, 'inspectionType': 'Routine Inspection',
+            'inspectionReason': reason, 'hasInfractions': flag,
+            'hazardScore': None, 'hazardRating': 'INFO_REDACTED'}
+
+
+class NevadaCountyTest(th._Base):
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.dict(dp.HH_PORTALS['nevadaca'], {'list_min_rows': 1, 'lag_margin_days': 0})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _run(self, facilities, inspections, checklists, since='2026-11-01'):
+        portal = th.Portal(dp.HH_PORTALS['nevadaca'], {'result': facilities}, inspections, checklists)
+        return portal, th._run(portal, dp.fetch_nevada_ca, since=since)
+
+    def test_routine_visits_scored_on_the_major_minor_mark(self):
+        facs = [_neva_fac('f1', 'Sunrise Cafe - Food Facility', '216 Broad St, Nevada City CA 95959'),
+                _neva_fac('f2', 'Pastime Club - Bar', '10096 Donner Pass Rd, Truckee CA 96161', ftype='Bar'),
+                _neva_fac('f3', 'Rainbow Market - Retail Market', '1 Main St, Grass Valley CA 95945',
+                          ftype='Retail Market'),
+                _neva_fac('f4', 'Camp Gold Hollow - Food Facility', '2 Lake Rd, Nevada City CA 95959'),
+                _neva_fac('f5', 'Wolf Creek Care Center - Food Facility', '3 Elm St, Grass Valley CA 95945'),
+                _neva_fac('f6', 'Union Hill School - School Kitchen', '4 Oak St, Grass Valley CA 95945',
+                          ftype='School Kitchen')]
+        insps = {'f1': [_neva_insp('a1', '2026-11-16T12:25:15-08:00'),
+                        _neva_insp('a2', '2026-11-20T09:00:00-08:00', reason=' Follow-up Inspection')],
+                 'f2': [_neva_insp('b1', '2026-11-13T10:43:04-08:00', flag=False)]}
+        checks = {'a1': [_ala_cited('Proper hot and cold holding temperatures', 'Major', critical=True),
+                         _ala_cited('Adequate handwashing facilities supplied & accessible', 'Minor', critical=True),
+                         _ala_cited('No rodents, insects, birds, or animals', 'Minor', critical=True),
+                         _ala_cited('Floors, walls and ceilings: built, maintained, and clean'),
+                         _ala_cited('Floors, walls and ceilings: built, maintained, and clean'),
+                         _ala_cited('Financially Complaint')],
+                  'b1': []}
+        portal, recs = self._run(facs, insps, checks)
+        self.assertEqual(sorted(portal.lists_requested()), ['f1', 'f2'])     # market, camp, care home, school: never read
+        self.assertEqual(sorted(portal.checklists_requested()), ['a1', 'b1'])  # the follow-up is not read
+        by = {r['source_id']: r for r in recs}
+        cafe = by['nevca_a1']
+        self.assertEqual((cafe['name'], cafe['city'], cafe['state']), ('Sunrise Cafe', 'Nevada City', 'CA'))
+        self.assertEqual([(v[1], v[2]) for v in cafe['violations']], [
+            ('priority', 'Proper hot and cold holding temperatures'),
+            ('priority_foundation', 'Adequate handwashing facilities supplied and accessible'),
+            ('priority_foundation', 'No rodents, insects, birds or animals'),
+            ('core', 'Floors, walls and ceilings: built, maintained, clean')])   # once; the fee item is no line
+        self.assertEqual(cafe['risk_score'], 100 - 5 - 2 - 2 - 1)
+        self.assertIsNone(cafe['original_score'])
+        self.assertFalse(dp.has_active_pest_or_sewage(' ||| '.join(v[2] for v in cafe['violations'])))
+        bar = by['nevca_b1']
+        self.assertEqual((bar['name'], bar['risk_score'], bar['violations']), ('Pastime Club', 100, []))
+
+    def test_an_unknown_mark_or_an_unpublished_checklist_is_not_shipped(self):
+        facs = [_neva_fac('f1', 'Sunrise Cafe - Food Facility', '216 Broad St, Nevada City CA 95959'),
+                _neva_fac('f2', 'Meze Eatery - Food Facility', '106 Mill St, Grass Valley CA 95945')]
+        insps = {'f1': [_neva_insp('a1', '2026-11-16T12:25:15-08:00')],
+                 'f2': [_neva_insp('b1', '2026-11-13T10:43:04-08:00', flag=True)]}
+        checks = {'a1': [_ala_cited('Proper cooling methods', 'Severe', critical=True)],
+                  'b1': []}                      # the row says there were infractions
+        _, recs = self._run(facs, insps, checks)
+        self.assertEqual(recs, [])
+        sev = dp._neva_severity
+        self.assertEqual(sev('Major', {'isCritical': True}), 'priority')
+        self.assertEqual(sev('Minor', {'isCritical': True}), 'priority_foundation')
+        self.assertEqual(sev('Minor', {'isCritical': False}), 'core')
+        self.assertEqual(sev('', {'isCritical': False}), 'core')
+        self.assertIsNone(sev('Severe', {'isCritical': True}))
+
+    def test_names(self):
+        self.assertEqual(dp._neva_name('Wolf Craft Collective LLC - Food Facility 16-49 seats', 'Food Facility'),
+                         'Wolf Craft Collective LLC')
+        self.assertEqual(dp._neva_name('Lake of the Pines Association- Clubhouse - Food Facility', 'Food Facility'),
+                         'Lake of the Pines Association- Clubhouse')
+        self.assertEqual(dp._neva_name('Smoked at The Owl Tavern', 'Bar'), 'Smoked at The Owl Tavern')
+        for name in ('Eskaton Village - Grass Valley', 'HASCO Stations, LLC #8089', 'Grass Valley Chevron',
+                     'Sierra Nevada Memorial Hospital', 'Bear Ridge Youth Camp'):
+            self.assertFalse(dp._neva_name_ships(name), name)
+        for name in ('Grass Valley Elks Lodge #538', 'Northridge Of Nevada City', 'Back Porch Market'):
+            self.assertTrue(dp._neva_name_ships(name), name)
+
+    def test_registered(self):
+        cfg = dp.HH_PORTALS['nevadaca']
+        self.assertIn("(('nevadaca',), NEVA_GROUP, fetch_nevada_ca)", _pipeline_source())
+        self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(' nevadaca ', _workflow_sunday().replace('"', ' ') + ' ')
+        self.assertFalse(cfg['official_score'])
+        self.assertNotIn('score_from_facility', cfg)
+
+
 if __name__ == '__main__':
     unittest.main()

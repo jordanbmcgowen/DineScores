@@ -1725,6 +1725,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # from the severity stated on each citation.
     'District Health Department #10 (MI)', 'Monroe County Health Department (MI)',
     'City of Bloomington Environmental Health (MN)',
+    'Nevada County Environmental Health (CA)',
     # Paragon Inspections Online: risk computed from each line's printed
     # tier (Montana's Risk Factor/Intervention, Kansas City's Critical);
     # Flathead's is then capped by the county's letter band.
@@ -1822,6 +1823,7 @@ SOURCE_TIER_SOURCES = frozenset({
     'Wichita Falls Environmental Health',
     'District Health Department #10 (MI)', 'Monroe County Health Department (MI)',
     'City of Bloomington Environmental Health (MN)',
+    'Nevada County Environmental Health (CA)',
     # Paragon Inspections Online prints every line's tier (Risk Factor/
     # Intervention or Critical versus the rest).
     'Missoula Public Health', 'Gallatin City-County Health Department',
