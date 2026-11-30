@@ -50,6 +50,16 @@
    },
    "latest": "2026-10-23"
   },
+  "Berkeley CA": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "source's own newest row is 2026-11-05 (25d old); nothing newer published",
+    "latest": "2026-11-05",
+    "records": 677,
+    "status": "ok"
+   },
+   "latest": "2026-11-05"
+  },
   "Boston": {
    "last_run": {
     "at": "2026-11-22",
@@ -853,6 +863,10 @@
   "Cincinnati Open Data": {
    "group": "Cincinnati",
    "latest": "2026-11-19"
+  },
+  "City of Berkeley Environmental Health": {
+   "group": "Berkeley CA",
+   "latest": "2026-11-05"
   },
   "City of El Paso Public Health": {
    "group": "El Paso",
