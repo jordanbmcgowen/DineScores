@@ -6,7 +6,7 @@ import path from 'node:path';
 import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage } from '../functions/_lib/seo.js';
 import { handleGet as restaurantGet, renderRestaurant } from '../functions/restaurant/[slug].js';
 import { handleGet as sitemapGet, renderSitemap } from '../functions/sitemaps/[file].js';
-import { buildSeo, groupCities, MIN_INDEXED_CITY } from '../scripts/seo/build_seo.mjs';
+import { buildSeo, groupCities, loadCitySizes, MIN_INDEXED_CITY } from '../scripts/seo/build_seo.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -121,6 +121,44 @@ await test('restaurant sitemaps: one hex shard, a primary-key range, valid XML',
   assert.equal(last.status, 200);
   assert.equal((await sitemapGet({ params: { file: 'restaurants-g.xml' }, env: { DB: fakeDb() } })).status, 404);
   assert.ok(renderSitemap([]).includes('<urlset'));
+});
+
+await test('a city is ranked on its size in the database, not on the sample data.js holds', () => {
+  const recs = [];
+  for (let k = 0; k < 5; k++) recs.push({ i: `n${k}`, n: `N${k}`, c: 'New York', s: 'NY', d: '2026-11-01', vg: 'A', ws: 95 });
+  for (let k = 0; k < 9; k++) recs.push({ i: `s${k}`, n: `S${k}`, c: 'Salt Lake City', s: 'UT', d: '2026-11-01', vg: 'A', ws: 95 });
+  recs.push({ i: 'l1', n: 'L1', c: 'St. Louis', s: 'MO', d: '2026-11-01', vg: 'A', ws: 95 });
+  recs.push({ i: 'l2', n: 'L2', c: 'St Louis', s: 'MO', d: '2026-11-01', vg: 'A', ws: 95 });
+  const sizes = { 'New York|NY': 28011, 'Salt Lake City|UT': 1356, 'St. Louis|MO': 900, 'St Louis|MO': 40 };
+  const sized = groupCities(recs, sizes);
+  assert.equal(sized.get('NY').get('new-york').size, 28011);
+  assert.equal(sized.get('UT').get('salt-lake-city').size, 1356);
+  assert.equal(sized.get('MO').get('st-louis').size, 940, 'both spellings count');
+  // no counts: the sample is the size, as before
+  const plain = groupCities(recs);
+  assert.equal(plain.get('NY').get('new-york').size, 5);
+  assert.equal(plain.get('UT').get('salt-lake-city').size, 9);
+  // a count below what the file holds never shrinks a city
+  assert.equal(groupCities(recs, { 'New York|NY': 2 }).get('NY').get('new-york').size, 5);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sizes-'));
+  const file = path.join(dir, 'sizes.json');
+  fs.writeFileSync(file, JSON.stringify({ sizes }));
+  assert.equal(loadCitySizes(file)['New York|NY'], 28011);
+  assert.deepEqual(loadCitySizes(path.join(dir, 'missing.json')), {});
+  fs.writeFileSync(file, 'not json');
+  assert.deepEqual(loadCitySizes(file), {});
+
+  const data = path.join(dir, 'data.js');
+  fs.writeFileSync(data, `/* auto-generated 2026-11-30 */\nwindow.DATA = ${JSON.stringify(recs)};\n`);
+  fs.writeFileSync(file, JSON.stringify({ sizes }));
+  buildSeo({ dataFile: data, out: dir, sizesFile: file });
+  const index = fs.readFileSync(path.join(dir, 'inspections', 'index.html'), 'utf8');
+  assert.ok(index.indexOf('New York, NY') > -1 && index.indexOf('New York, NY') < index.indexOf('Salt Lake City, UT'),
+    'New York leads the largest-cities list');
+  buildSeo({ dataFile: data, out: dir });
+  const before = fs.readFileSync(path.join(dir, 'inspections', 'index.html'), 'utf8');
+  assert.ok(before.indexOf('Salt Lake City, UT') < before.indexOf('New York, NY'), 'without counts the sample ranks');
 });
 
 await test('cities merge spellings that slug alike and keep the common one', () => {

@@ -73,7 +73,21 @@ function pct(n, total) {
 }
 
 /** Group records into states -> cities keyed by slug (spellings that slug alike merge). */
-export function groupCities(records) {
+// Restaurants per city in the database (data/city_sizes.json, written by
+// scripts/city_sizes.py). data.js is a sample: on 2026-11-30 it held 49 of
+// New York's 28,000 restaurants and 179 of Salt Lake City's 1,356, and the
+// "largest cities" lists, ranked on the sample, led with Salt Lake City,
+// Winston Salem and West Valley City. A missing file ranks on the sample.
+export function loadCitySizes(file) {
+  try {
+    const sizes = JSON.parse(fs.readFileSync(file, 'utf8')).sizes;
+    return sizes && typeof sizes === 'object' ? sizes : {};
+  } catch {
+    return {};
+  }
+}
+
+export function groupCities(records, sizes = {}) {
   const states = new Map();
   for (const r of records) {
     const st = String(r.s || '').toUpperCase();
@@ -94,6 +108,11 @@ export function groupCities(records) {
       city.records.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
       city.latest = city.records[0]?.d || '';
       city.indexed = city.records.length >= MIN_INDEXED_CITY;
+      // spellings that slug alike are one city here and several in the index
+      const counted = new Set(city.records.map(r => r.c));
+      let size = 0;
+      for (const name of counted) size += Number(sizes[`${name}|${city.state}`]) || 0;
+      city.size = Math.max(city.records.length, size);
     }
   }
   return states;
@@ -180,7 +199,7 @@ function statePage(state, cities, generated) {
   const sn = stateName(state);
   const list = [...cities.values()];
   const total = list.reduce((n, c) => n + c.records.length, 0);
-  const big = list.filter(c => c.indexed).sort((a, b) => b.records.length - a.records.length).slice(0, 12);
+  const big = list.filter(c => c.indexed).sort((a, b) => b.size - a.size || b.records.length - a.records.length).slice(0, 12);
   const all = list.filter(c => c.indexed).sort((a, b) => a.name.localeCompare(b.name));
   const small = list.filter(c => !c.indexed).sort((a, b) => a.name.localeCompare(b.name));
   const path = statePath(state);
@@ -210,7 +229,7 @@ function indexPage(states, generated, total) {
   const codes = [...states.keys()].sort((a, b) => stateName(a).localeCompare(stateName(b)));
   const top = [];
   for (const cities of states.values()) top.push(...cities.values());
-  top.sort((a, b) => b.records.length - a.records.length);
+  top.sort((a, b) => b.size - a.size || b.records.length - a.records.length);
   const title = 'Restaurant Health Inspection Scores by State and City | DineScores';
   const description = `Look up restaurant health inspection scores and A to F grades from official health department records in ${codes.length} states and ${top.length} cities. Updated weekly.`;
   const body = `
@@ -386,7 +405,7 @@ ${urls.map(([p, d]) => `<url><loc>${esc(SITE + p)}</loc><lastmod>${d}</lastmod><
 function llmsTxt(states, generated, total) {
   const top = [];
   for (const cities of states.values()) top.push(...cities.values());
-  top.sort((a, b) => b.records.length - a.records.length);
+  top.sort((a, b) => b.size - a.size || b.records.length - a.records.length);
   const codes = [...states.keys()].sort((a, b) => stateName(a).localeCompare(stateName(b)));
   return `# DineScores
 
@@ -430,9 +449,9 @@ function write(out, rel, content) {
   fs.writeFileSync(file, body);
 }
 
-export function buildSeo({ dataFile, out }) {
+export function buildSeo({ dataFile, out, sizesFile }) {
   const { records, generated } = loadData(dataFile);
-  const states = groupCities(records);
+  const states = groupCities(records, sizesFile ? loadCitySizes(sizesFile) : {});
   const total = [...states.values()].reduce((n, cs) => n + [...cs.values()].reduce((m, c) => m + c.records.length, 0), 0);
 
   fs.rmSync(path.join(out, 'inspections'), { recursive: true, force: true });
@@ -462,6 +481,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const summary = buildSeo({
     dataFile: arg('--data', 'public/data.js'),
     out: arg('--out', 'public'),
+    sizesFile: arg('--sizes', 'data/city_sizes.json'),
   });
   console.log(`SEO pages: ${summary.states} states, ${summary.cities} cities, ${summary.records} records`);
 }

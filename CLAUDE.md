@@ -165,7 +165,11 @@ Cloudflare Pages builds on deploy, serves public/
   static `/about/`, `/inspections/`, `/inspections/<st>/` and
   `/inspections/<st>/<city>/` pages (city pages under 3 restaurants are
   `noindex`), `robots.txt` (disallows `/api/`), `sitemap.xml`,
-  `sitemap-pages.xml` and `llms.txt` (all gitignored build output).
+  `sitemap-pages.xml` and `llms.txt` (all gitignored build output). The
+  "largest cities" lists rank on `data/city_sizes.json` (the database's
+  count per city), not on the sample data.js holds: ranked on the sample
+  they led with Salt Lake City, Winston Salem and West Valley City
+  (2026-11-30).
   `functions/restaurant/[slug].js` renders `/restaurant/<name>-<id>` from D1
   (a stale name or bare id 301s to the canonical URL; Restaurant JSON-LD,
   no aggregateRating: a grade is not a review), and
