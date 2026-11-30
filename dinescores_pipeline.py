@@ -21508,7 +21508,9 @@ OK_EXCLUDED_NAME_RE = re.compile(
     r"\bomma\b|(?<![#\d-])\b420\b|"
     r"\bmobile\b|push ?cart|food truck|\btruck\b(?! stop)|\btrailer\b|\bcart\b|\bseasonal\b|"
     r"\bchurch\b(?!['’]s)|child nutrition|senior nutrition|senior citizens?|early childhood|"
-    r"dollar general|family dollar|dollar tree|walgreens|\bcvs\b|pharmacy", re.I)
+    r"dollar general|family dollar|dollar tree|walgreens|\bcvs\b|pharmacy|"
+    r"five below|ollie'?s bargain|atwoods|kona ice|general nutrition|\bgnc\b|big lots|tractor supply|"
+    r"hobby lobby|burlington|t\.?j\.? ?maxx|marshalls|home ?goods|ross dress|world market", re.I)
 # normalised site title -> (title shipped, tier)
 _OK_ITEM_ROWS = (
     ('PIC Present, demonstration of knowledge, performs duties',
@@ -21720,6 +21722,7 @@ def _ok_violations(items):
 def _ok_records(row, detail, since):
     """The records of one establishment's inspections on or after `since`."""
     name, street, city, zip5, _county = row[:5]
+    raw_city, city = city, ' '.join(re.sub(r'[,.;]+', ' ', city or '').split())       # 'OKLAHOMA,CITY'
     out = []
     by_date = defaultdict(int)
     for date, items in detail[1]:
@@ -21750,7 +21753,7 @@ def _ok_records(row, detail, since):
             'results': '',
             'source': OK_SOURCE,
             'source_url': OK_URL,
-            'source_id': 'ok_' + hashlib.md5(f'{name}|{street}|{city}|{date}|{by_date[date]}'.encode()).hexdigest()[:16],
+            'source_id': 'ok_' + hashlib.md5(f'{name}|{street}|{raw_city}|{date}|{by_date[date]}'.encode()).hexdigest()[:16],
             'metro': OK_METROS.get((_county or '').upper(), ''),
         }
         if unknown:
