@@ -62,8 +62,11 @@ Washington counties (Grant: Moses Lake, Ephrata; Clallam: Port Angeles,
 Sequim; Island: Oak Harbor; Walla Walla; Adams: Othello; Okanogan: Omak)
 San Luis Obispo County CA (San Luis Obispo, Paso Robles, Atascadero,
 Pismo Beach), Yavapai County AZ (Prescott, Prescott Valley, Chino Valley),
-DeKalb County IL (DeKalb, Sycamore, Genoa) and Johnson and Christian
-counties MO (Warrensburg; Nixa, Ozark))
+DeKalb County IL (DeKalb, Sycamore, Genoa), Johnson and Christian
+counties MO (Warrensburg; Nixa, Ozark), three more Illinois departments
+(Jackson County: Carbondale, Murphysboro; McDonough / Henderson: Macomb;
+Bureau / Putnam / Marshall: Princeton, Spring Valley) and Somerset County
+NJ (Somerville, Franklin Township, North Plainfield))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -256,14 +259,16 @@ middleware.
 - `refresh-data.yml` — three crons, all 09:17 UTC: Sundays run every source
   but the midweek and Thursday groups; Thursdays run `ohio westvirginia
   wisconsin tricities washingtoncounties sanluisobispo yavapai dekalbil
-  johnsoncountymo christiancountymo`
+  johnsoncountymo christiancountymo jacksoncountyil mcdonoughil bureauil
+  somersetnj`
   (the 39 Ohio health districts of 2026-11-30, fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
   then the 18 West Virginia departments, 'MHD West Virginia counties',
   about 300 more, then 'MHD metros (Thursday)': Wisconsin DATCP,
   Benton-Franklin and six more Washington counties, San Luis Obispo
-  County, Yavapai County AZ, DeKalb County IL and Johnson and Christian
-  counties MO, about 340; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
+  County, Yavapai County AZ, DeKalb County IL, Johnson and Christian
+  counties MO, three more Illinois departments and Somerset County NJ,
+  about 400; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
   group alone: `cuyahoga virginia` (Cuyahoga County and the 33 Virginia VDH
   districts, ~1,200 detail pages = ~5 fifteen-minute ban windows, which
   would not fit next to DFW on Sunday) and the fourteen jurisdictions added
@@ -582,7 +587,8 @@ read yet. The ones worth building next:
   windows cannot read (Lake and Geauga counties OH, St. Clair County MI,
   Grays Harbor and Columbia counties WA); tenants that show no observation
   on any page read (Mineral County and Wheeling-Ohio County WV, sixteen
-  pages; Somerset County NJ, whose scores are real). Three pages are not
+  pages; Somerset County NJ, whose scores are real and which ships on
+  them). Three pages are not
   enough to call a tenant empty: Allen County OH showed nothing on three
   and lines on seven of the next ten. West Virginia's county departments
   shipped the same day (see their invariant), as did Wisconsin DATCP,
@@ -598,8 +604,25 @@ read yet. The ones worth building next:
   the 75 lines on 21 reports cites a temperature, cross-contamination,
   sanitizer or chemical section, only floors, walls, leaks and food handler
   cards, so its priority findings are either elsewhere on the page or not
-  published). Live and not sampled past three pages: Taney County and
-  Joplin MO, Jackson County IL. The sampler's `--printables` and
+  published). Jackson County IL, McDonough / Henderson and Bureau /
+  Putnam / Marshall counties IL and Somerset County NJ were sampled and
+  built the same day (their invariant). Sampled then and NOT built yet:
+  **Taney County MO** (`taneycounty`, Branson and Hollister, 59 food rows
+  a month): no score, lines 'NN:S-SSS.SS (..) - <Food Code title>. <the
+  inspector's words>' on the 2013 form's numbers (20 is cold holding, 36
+  pests), a Revisit reprints the routine visit's lines with '(CORRECTED
+  ...)' notes, and the row carries the county's verdict (`InspectionOutcome`
+  Pass / Fail / Fail with Closure / Fail without Closure, `followUpRequired`
+  YES on every Fail). It needs a rewriter that cuts the title ("Controlling
+  Pests.", "Removing Dead or Trapped Birds, Insects, Rodents, and Other
+  Pests." sit on cobweb and door-gap lines; some titles end without a full
+  stop, so cut only a Title Case run), section tiers with the 2013 item as
+  the fallback, and a sample that shows the verdict beside each report
+  before deciding what Fail caps (its inspectors cite up to 39 lines a
+  visit). **Joplin MO** (`jhd`): 'Violation Code: S-SSS.SS – Core|Priority
+  – <title> <observation> Comments: <the observation again> Corrective
+  Actions: <advice>', two tiers only, 11 of 25 reports empty; its own
+  reader, lowest priority. The sampler's `--printables` and
   `--cited-printables` open a tenant's printable reports and write their
   text with names masked; Ohio's printable endpoint times out (122 s, nine
   of nine), so an Ohio report has no second look.
@@ -1222,6 +1245,49 @@ read yet. The ones worth building next:
   text rule; recorded mouse droppings do (checked on the 262 sampled
   lines). Sample of routine visits: Johnson A 13, B 2, C 3, F 2 (the
   county's 65 and 17); Christian A 14, B 4, C 2.
+- **Three more Illinois departments read like DeKalb or by form item;
+  Somerset County NJ ships its score alone.** Four tenants of the
+  MyHealthDepartment portal (2026-11-30, 'MHD metros (Thursday)', slugs
+  `jacksoncountyil`, `mcdonoughil`, `bureauil`, `somersetnj`; never
+  `jacksoncounty...mo`, which is the Paragon source). All three Illinois
+  ones ship ROUTINE visits only: a Bureau County Follow-Up reprints the
+  routine visit's lines word for word (the same two lines under a routine
+  visit of 11-03 and its follow-up of 11-13) and Jackson County's carries
+  notes on them ("Send pictures to JCHD when corrected"); DeKalb's
+  follow-ups, which cite nothing or little, still ship. **Jackson County**
+  (`il-jackson`: Carbondale, Murphysboro): 'NN: <the inspector's words>',
+  no section and no tier, so `'tiers': 'wv-form'` gives every line its
+  form item's usual tier (72 of 72 sampled) and each item counts once; no
+  rewriter. Non-profit and charitable kitchens are a permit type,
+  institutions go by name, 'Monthly' visits are not read. Sample of 15
+  routine reports: A 10, B 3, C 1, one empty. **McDonough and Henderson
+  counties** (`il-msh-county`: Macomb, Bushnell; programs 'McDonough -
+  Food' and 'Henderson - Food', display name 'McDonough County IL'):
+  DeKalb's line with the county's (P) / (Pf) / (C) and no advice
+  (`'tiers': 'il-form'`, 51 of 52 lines stated). Mobile and satellite
+  permits and institutions by name are left out. Sample of 21 routine
+  reports: A 20, B 1, four empty. **Bureau, Putnam and Marshall counties**
+  (`bureau-putnam-marshall`: Princeton, Spring Valley, Granville, Lacon;
+  display name 'Bureau County IL'): the same plus 'Corrective Actions:
+  <what to do and the rule's text>', cut by `'line_rewrite': 'wv-form'`
+  (the rule under a door gap says "protected against the entry of insects
+  and rodents"). 140 of 143 lines state a tier. School, nursing-home and
+  mobile permits go by type. Its inspectors cite a median of seven lines a
+  visit: sample of 20 routine reports A 12, B 5, C 1 (two cut by the
+  sampler's line cap). `IL_CITATION_RE` reads three more shapes for these:
+  '4-602.11 C & D (P)', '3-501.19 B4 (P)' and a bare '3-602.11 PF'. Item
+  59 (Illinois's allergen notice) is not on the FDA form and takes a
+  keyword tier. **Somerset County NJ** (`scdoh`: Somerville, Franklin
+  Township, North Plainfield, Manville, the towns the county department
+  inspects): `'score_scale': '100'`, the county's own score, and no
+  observation on any of 25 sampled reports, so a record has a score and no
+  lines, like North Carolina's. Initial Inspections and Re-Inspections are
+  both scored (88, 76, 91 on re-inspections); a Pre-Operational visit is
+  the one before a licence. Child-care and school kitchens and vending
+  machines are permit types. Thirty days of rows: 100 on 33 of 126, 90-99
+  on 62, 70-89 on 28, under 70 on 3. If its reports ever start showing
+  lines they ship as written with keyword labels, since the score is the
+  county's.
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and
@@ -2056,8 +2122,9 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   County MI, Bloomington MN: the severity each citation states) and
   Nevada County CA (the Major / Minor mark by form item) and the Ohio
   health districts, West Virginia departments, Wisconsin DATCP, Yavapai
-  County AZ and DeKalb County IL (form items, Food Code sections and
-  DeKalb's printed tier, read from the config)) /
+  County AZ, DeKalb County IL and the three Illinois departments of
+  2026-11-30 (form items, Food Code sections and the printed Illinois
+  tier, read from the config)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
