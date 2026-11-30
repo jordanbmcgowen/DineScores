@@ -1746,7 +1746,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Broomfield Health Dept',
     # Boulder County (Socrata, 2026-11-30): the same statewide form and
     # library; the designation, section or form item fixes the tier.
-    'Boulder County Public Health',
+    'Boulder County Public Health', 'Alameda County Environmental Health',
     # Sonoma County, CA: no score; risk computed from the county's own
     # MAJ / MIN status on every cited item (MIN split by the form's risk
     # factor / good retail practice sections), capped by the placard rule.
@@ -1873,7 +1873,7 @@ SOURCE_TIER_SOURCES = frozenset({
     # the city's major / minor flags.
     'Cambridge Inspectional Services', 'City of Berkeley Environmental Health',
     # Boulder County: Colorado's library designation, section or form item.
-    'Boulder County Public Health',
+    'Boulder County Public Health', 'Alameda County Environmental Health',
     # Oklahoma, Mississippi: the state form item cited fixes the tier.
     'Oklahoma State Department of Health', 'Mississippi State Department of Health',
     # Michigan counties on Sword Solutions (2026-11-30): the county's own

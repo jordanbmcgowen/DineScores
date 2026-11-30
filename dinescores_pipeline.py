@@ -24200,6 +24200,262 @@ def fetch_boulder(since_date=None, limit=None):
     return results
 
 
+# ─── ALAMEDA COUNTY CA (the county's ArcGIS layer of cited violations) ────
+# Alameda County Environmental Health (Oakland, Fremont, Hayward, San
+# Leandro, Pleasanton ...; not Berkeley, which has its own department) posts
+# an ArcGIS layer on data.acgov.org (probed live 2026-11-30): one row per
+# cited violation, about 19 months deep, 40,672 rows for 7,356 inspections
+# of 4,867 facilities. A row carries the facility id, name, address, city,
+# ZIP and coordinates, the date, a service code (111 on nine rows in ten,
+# 131 on the rest), the title of the item cited on the state's inspection
+# form, cut at 50 characters, and the placard the inspection earned: G
+# green, Y yellow (conditional pass: two or more major violations), R red
+# (closed; 186 of 203 red inspections cite the vermin item). No score, no
+# major / minor mark, no inspector text, and an inspection that cited
+# nothing has no row at all, so a place's clean visits are not in it.
+# Scoring is Sonoma's rule for the same form with no major mark to read:
+# an item among the form's risk factors (1-23) is priority foundation, a
+# good retail practice (24 on) core, each distinct item once, risk = 100 -
+# 2PF - C, and the placard caps it like every placard source (yellow 79,
+# red 65). A blank placard (4% of inspections) ships on its lines alone; a
+# letter the fetcher does not know (M, C: 13 inspections) is left out.
+# Titles ship in full from ALA_ITEMS, never the county's cut wording: the
+# sewage item as 'Wastewater properly disposed' and the vermin item in the
+# wording CITED_PEST_ITEM_TITLES registers (pest chip, "Pests found", no F
+# from the title; the red placard is what makes a closure an F). More than
+# ALA_UNKNOWN_TITLE_MAX of the rows under titles the table does not know
+# raises. The county posts in batches months late (newest row 2026-07-02 on
+# 2026-11-30), so every run reads the whole layer, ships ALA_REREAD_DAYS
+# back and holds nothing. Schools, churches, caterers, mobile units, liquor
+# stores, pharmacies and gas stations are left out by name (the layer has
+# no facility type), and cottage food operations by their own form's items.
+ALA_LAYER = ('https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/'
+             'Restaurant_Inspections/FeatureServer/0')
+ALA_PAGE_URL = 'https://data.acgov.org/datasets/e95ff2829e9d4ea0b3d8266aac37ff14'
+ALA_GROUP = 'Alameda County CA'
+ALA_SOURCE = 'Alameda County Environmental Health'
+ALA_REREAD_DAYS = 300            # quarterly batches, four to five months late
+ALA_HISTORY_DAYS = 760
+ALA_TEST_WINDOW_DAYS = 240
+ALA_MIN_ROWS = 10000             # the layer holds ~40,000; fewer means it changed
+ALA_UNKNOWN_TITLE_MAX = 0.10
+ALA_YELLOW_CAP = 79
+ALA_RED_CAP = 65
+ALA_PLACARDS = {'G': 'Green placard', 'Y': 'Yellow placard (conditional pass)',
+                'R': 'Red placard (closed)'}
+ALA_COTTAGE = 0                  # an item of the cottage food form: not a restaurant
+# (letters of the county's title, lowercased, as a prefix) -> (form item, title)
+ALA_ITEMS = (
+    ('demonstrationofknowledge', 1, 'Demonstration of knowledge; food manager certification'),
+    ('demonstrationoffoodsafety', 1, 'Demonstration of food safety knowledge'),
+    ('foodsafetycertificate', 1, 'Food safety certificate / food handler card'),
+    ('communicabledisease', 2, 'Communicable disease: reporting, restrictions and exclusions'),
+    ('nodischarge', 3, 'No discharge from eyes, nose and mouth'),
+    ('propereating', 4, 'Proper eating, tasting, drinking or tobacco use'),
+    ('handsclean', 5, 'Hands clean and properly washed; gloves used properly'),
+    ('adequatehandwashing', 6, 'Adequate handwashing facilities supplied and accessible'),
+    ('liquidsoap', 6, 'Adequate handwashing facilities supplied and accessible'),
+    ('properhotandcold', 7, 'Proper hot and cold holding temperatures'),
+    ('timeasapublichealth', 8, 'Time as a public health control: procedures and records'),
+    ('propercooling', 9, 'Proper cooling methods'),
+    ('propercooking', 10, 'Proper cooking time and temperatures'),
+    ('properreheating', 11, 'Proper reheating procedures for hot holding'),
+    ('returnedandreservice', 12, 'Returned and reservice of food'),
+    ('foodingoodcondition', 13, 'Food in good condition, safe and unadulterated'),
+    ('foodcontactsurfaces', 14, 'Food contact surfaces: clean and sanitized'),
+    ('foodobtainedfromapproved', 15, 'Food obtained from approved source'),
+    ('compliancewithshell', 16, 'Compliance with shell stock tags, condition, display'),
+    ('compliancewithgulf', 17, 'Compliance with Gulf Oyster Regulations'),
+    ('compliancewithvariance', 18, 'Compliance with variance, specialized process and HACCP plan'),
+    ('consumeradvisory', 19, 'Consumer advisory provided for raw or undercooked foods'),
+    ('licensedhealthcare', 20, 'Prohibited foods not offered'),
+    ('hotandcoldwater', 21, 'Hot and cold water available'),
+    ('hotofandcoldwater', 21, 'Hot and cold water available'),
+    ('sewageandwastewater', 22, 'Wastewater properly disposed'),
+    ('norodents', 23, 'No rodents, insects, birds or animals'),
+    ('personincharge', 24, 'Person in charge present and performs duties'),
+    ('personalcleanliness', 25, 'Personal cleanliness and hair restraints'),
+    ('approvedthawing', 26, 'Approved thawing methods used'),
+    ('foodseparated', 27, 'Food separated and protected'),
+    ('washingfruits', 28, 'Washing fruits and vegetables'),
+    ('toxicsubstances', 29, 'Toxic substances properly identified, stored, used'),
+    ('foodstorage', 30, 'Food storage; food storage containers identified'),
+    ('adequatestorageforfood', 30, 'Adequate storage for food and related equipment'),
+    ('consumerselfservice', 31, 'Consumer self-service'),
+    ('foodproperlylabeled', 32, 'Food properly labeled and honestly presented'),
+    ('nonfoodcontact', 33, 'Nonfood contact surfaces clean'),
+    ('warewashing', 34, 'Warewashing facilities: installed, maintained, used; test equipment'),
+    ('equipmentutensilsandlinens', 36, 'Equipment, utensils and linens: storage and use'),
+    ('equipmentutensilslinens', 36, 'Equipment, utensils and linens: storage and use'),
+    ('equipmentutensils', 35, 'Equipment and utensils: approved, installed, clean, good repair'),
+    ('vendingmachines', 37, 'Vending machines'),
+    ('adequateventilation', 38, 'Adequate ventilation and lighting; designated areas, use'),
+    ('thermometersprovided', 39, 'Thermometers provided and accurate'),
+    ('foodthermometers', 39, 'Thermometers provided and accurate'),
+    ('wipingcloths', 40, 'Wiping cloths: properly used and stored'),
+    ('plumbing', 41, 'Plumbing: proper backflow devices'),
+    ('garbageandrefuse', 42, 'Garbage and refuse properly disposed; facilities maintained'),
+    ('propergrease', 42, 'Proper grease storage and disposal'),
+    ('toiletfacilities', 43, 'Toilet facilities: properly constructed, supplied, cleaned'),
+    ('premises', 44, 'Premises; personal/cleaning items; vermin-proofing'),
+    ('floorswalls', 45, 'Floors, walls and ceilings: built, maintained, clean'),
+    ('floorwalls', 45, 'Floors, walls and ceilings: built, maintained, clean'),
+    ('nounapprovedprivatehomes', 46, 'No unapproved private homes / living or sleeping quarters'),
+    ('signsposted', 47, 'Signs posted; last inspection report available'),
+    ('planreview', 48, 'Plan review'),
+    ('permitsavailable', 49, 'Permits available'),
+    ('operatingwithvalidpermit', 49, 'Permits available'),
+    ('impoundment', 50, 'Impoundment'),
+    ('permitsuspension', 51, 'Permit suspension'),
+    ('madeinahomekitchen', ALA_COTTAGE, ''),
+    ('registrationorpermitnumberonpackage', ALA_COTTAGE, ''),
+    ('foodpreparedfromapprovedfoodlist', ALA_COTTAGE, ''),
+)
+ALA_RISK_FACTOR_MAX = 23         # form items 1-23 are the risk factors
+ALA_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:CATER\w*|COMMISSARY|FOOD TRUCKS?|TRUCKS?|MOBILE|CART|VENDING|LIQUORS?|"
+    r"PHARMACY|CVS|WALGREENS?|RITE AID|GAS(?:OLINE)?|CHEVRON|ARCO|VALERO|"
+    r"UNION 76|DOLLAR TREE|CHILD(?:REN'?S)? (?:CARE|CENTER)|HEAD ?START|"
+    r"SENIOR CENTER|FOOD BANK|PANTRY|CENTRO INFANTIL|CHILD DEVELOPMENT|CFO)\b", re.I)
+
+
+def _ala_item(title):
+    """(form item, shipped title) for one of the county's cut titles, or None."""
+    key = re.sub(r'[^a-z]', '', str(title or '').lower())
+    for prefix, item, full in ALA_ITEMS:
+        if key.startswith(prefix):
+            return item, full
+    return None
+
+
+def _ala_build(rows):
+    """(record, None) for one inspection's rows, or (None, why)."""
+    head = rows[0]
+    date = str(head.get('Activity_Date') or '')[:10]
+    try:
+        datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return None, 'no date'
+    name = ' '.join(str(head.get('Facility_Name') or '').split())
+    street = ' '.join(str(head.get('Address') or '').split())
+    city = ' '.join(str(head.get('City') or '').split())
+    if not name or not street or not city:
+        return None, 'no name or address'
+    if (ALA_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
+            or DFW_HOLE_NON_RESTAURANT_RE.search(name)):
+        return None, 'not a restaurant by name'
+    letters = {str(r.get('Grade') or '').strip().upper() for r in rows} - {''}
+    if letters - set(ALA_PLACARDS):
+        return None, 'a placard letter the fetcher does not know'
+    placard = 'R' if 'R' in letters else 'Y' if 'Y' in letters else 'G' if letters else ''
+    violations, seen, unknown = [], set(), 0
+    for r in rows:
+        found = _ala_item(r.get('Violation_Description'))
+        if found is None:
+            unknown += 1
+            title = ' '.join(str(r.get('Violation_Description') or '').split())
+            if not title or has_active_pest_or_sewage(title):
+                title = 'Inspection form item'
+            item, tier = ('?', title.lower()), 'core'
+        else:
+            item, title = found
+            if item == ALA_COTTAGE:
+                return None, 'cottage food operation'
+            tier = 'priority_foundation' if item <= ALA_RISK_FACTOR_MAX else 'core'
+        if item in seen:
+            continue
+        seen.add(item)
+        violations.append([classify_violation(title)[0], tier, title])
+    if not violations:
+        return None, 'no cited item'
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pfv
+    risk = max(0, 100 - 2 * pfv - cv)
+    if placard == 'R':
+        risk = min(risk, ALA_RED_CAP)
+    elif placard == 'Y':
+        risk = min(risk, ALA_YELLOW_CAP)
+    lat = lng = None
+    try:
+        lat, lng = float(head.get('Latitude')), float(head.get('Longitude'))
+    except (TypeError, ValueError):
+        pass
+    if lat is None or not coords_plausible(lat, lng, 'CA'):
+        lat = lng = None
+    service = str(head.get('Service') or '').strip()
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(street),
+        'city': _nc_title(city),
+        'state': 'CA',
+        'zip': str(head.get('Zip') or '').strip()[:5],
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': 0,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': 'Routine' if service == '111' else 'Inspection',
+        'results': ALA_PLACARDS.get(placard, 'No placard recorded'),
+        'source': ALA_SOURCE,
+        'source_url': ALA_PAGE_URL,
+        'source_id': f"alameda_{head.get('Facility_ID')}_{date}_{service or 'x'}",
+        'metro': '',                       # like Marin, Berkeley and San Francisco
+        '_ala_unknown': unknown,
+    }, None
+
+
+def fetch_alameda(since_date=None, limit=None):
+    """Fetch Alameda County CA inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=ALA_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=ALA_TEST_WINDOW_DAYS if limit else ALA_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Alameda County CA data (since={since}, limit={limit})")
+    rows = [f.get('attributes') or {} for f in _arcgis_query_all(ALA_LAYER)]
+    if len(rows) < ALA_MIN_ROWS:
+        raise RuntimeError(f'Alameda County CA: only {len(rows)} rows in the layer; it changed')
+    by_visit = defaultdict(list)
+    for r in rows:
+        by_visit[(str(r.get('Facility_ID') or ''), str(r.get('Activity_Date') or '')[:10],
+                  str(r.get('Service') or ''))].append(r)
+    results, skipped, unknown, read = [], defaultdict(int), 0, 0
+    for key, visit_rows in sorted(by_visit.items()):
+        if not key[0] or key[1] < since:
+            continue
+        rec, why = _ala_build(visit_rows)
+        if rec is None:
+            skipped[why] += 1
+            continue
+        unknown += rec.pop('_ala_unknown')
+        read += len(visit_rows)
+        results.append(rec)
+    if read and unknown > read * ALA_UNKNOWN_TITLE_MAX:
+        raise RuntimeError(f'Alameda County CA: {unknown} of {read} rows under titles the '
+                           f'fetcher does not know; the form changed')
+    if skipped.get('a placard letter the fetcher does not know', 0) > max(20, len(results) * 0.05):
+        raise RuntimeError('Alameda County CA: the placard column changed')
+    if results and sum(1 for r in results if r['results'] == 'No placard recorded') > len(results) * 0.5:
+        raise RuntimeError('Alameda County CA: most inspections show no placard; the layer changed')
+    if skipped:
+        log.info(f"  Alameda County CA: skipped {dict(skipped)}")
+    if unknown:
+        log.info(f"  Alameda County CA: {unknown} rows under titles not in the table (core)")
+    results.sort(key=lambda r: r['inspection_date'])
+    newest = max((k[1] for k in by_visit if k[1]), default='')
+    if newest:
+        _note_source_lag(ALA_GROUP, newest)
+    if limit:
+        results = results[-limit:]
+    log.info(f"Alameda County CA: {len(results)} inspections from {len(rows)} rows")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -25648,6 +25904,7 @@ def main():
             (('cambridge',), CAMB_GROUP, fetch_cambridge),
             (('berkeley',), BERK_GROUP, fetch_berkeley),
             (('boulder', 'longmont'), BOCO_GROUP, fetch_boulder),
+            (('alameda',), ALA_GROUP, fetch_alameda),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),

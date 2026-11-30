@@ -1286,7 +1286,140 @@ class BoulderCountyTest(unittest.TestCase):
         self.assertIn("(('boulder', 'longmont'), BOCO_GROUP, fetch_boulder)", _pipeline_source())
         self.assertIn(dp.BOCO_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
         self.assertIn(dp.BOCO_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
-        self.assertIn(' boulder"', _workflow_sunday() + '"')
+        self.assertIn(' boulder ', _workflow_sunday())
+
+
+class AlamedaCountyTest(unittest.TestCase):
+    def setUp(self):
+        self.by = {}
+        for r in json.loads(_read('alameda', 'rows_sample.json')):
+            self.by.setdefault(r['Facility_ID'], []).append(r)
+
+    def test_items(self):
+        item = dp._ala_item
+        self.assertEqual(item('Proper hot and cold holding temperatures')[0], 7)
+        self.assertEqual(item('Adequate handwashing facilities supplied & accessi')[0], 6)
+        self.assertEqual(item('Equipment, utensils and linens: storage and use')[0], 36)
+        self.assertEqual(item('Equipment, utensils, linens: storage & use')[0], 36)
+        self.assertEqual(item('Equipment/Utensils - approved installed clean g')[0], 35)
+        self.assertEqual(item('Hot (120oF) and Cold water available Temp')[0], 21)
+        self.assertEqual(item('Floor, walls, and ceilings are maintained /    clean')[0], 45)
+        self.assertEqual(item('“Made in a Home Kitchen” on package / ad')[0], dp.ALA_COTTAGE)
+        self.assertIsNone(item('Ingredients listed on package'))
+        # the titles that ship never read as a finding on their own
+        self.assertEqual(item('Sewage and wastewater properly disposed'), (22, 'Wastewater properly disposed'))
+        pest = item('No rodents, insects, birds, or animals')[1]
+        self.assertIn(jev_reader._item_key(pest), jev_reader._CITED_TITLE_KEYS)
+        for _, _, title in dp.ALA_ITEMS:
+            self.assertFalse(dp.has_active_pest_or_sewage(title), title)
+
+    def test_green(self):
+        rec, why = dp._ala_build(self.by['FA0000008'])
+        self.assertIsNone(why)
+        self.assertEqual((rec['name'], rec['city'], rec['state'], rec['zip']),
+                         ("Landmark's Piedmont Theatre", 'Oakland', 'CA', '94618'))
+        self.assertEqual(rec['inspection_date'], '2025-07-25')
+        self.assertEqual(rec['results'], 'Green placard')
+        self.assertEqual((rec['priority_violations'], rec['priority_foundation_violations'], rec['core_violations']),
+                         (0, 2, 3))
+        self.assertEqual(rec['risk_score'], 100 - 2 * 2 - 3)
+        self.assertIsNone(rec['original_score'])
+        self.assertEqual(rec['source_id'], 'alameda_FA0000008_2025-07-25_111')
+        self.assertTrue(rec['latitude'] and rec['longitude'] < 0)
+        self.assertNotIn('_ala_unknown', [v[2] for v in rec['violations']])
+
+    def test_placards_cap_and_items_count_once(self):
+        yellow, _ = dp._ala_build(self.by['FA0000005'])
+        self.assertEqual(yellow['total_violations'], 5)           # the floors item is listed twice
+        self.assertEqual(yellow['risk_score'], dp.ALA_YELLOW_CAP)
+        red, _ = dp._ala_build(self.by['FA0000417'])
+        self.assertEqual(red['risk_score'], dp.ALA_RED_CAP)
+        self.assertEqual(red['results'], 'Red placard (closed)')
+        self.assertIn('No rodents, insects, birds or animals', [v[2] for v in red['violations']])
+        # the worst letter on an inspection's rows is its placard
+        mixed = [dict(r) for r in self.by['FA0000008']]
+        mixed[1]['Grade'] = 'y'
+        self.assertEqual(dp._ala_build(mixed)[0]['risk_score'], dp.ALA_YELLOW_CAP)
+        # a cap only lowers
+        many = [dict(self.by['FA0000417'][0], Grade='Y', Violation_Description=t) for t in (
+            'Proper hot and cold holding temperatures', 'Proper cooling methods', 'Hot and cold water available',
+            'Food contact surfaces: clean and sanitized', 'Hands clean and properly washed gloves used prope',
+            'Adequate handwashing facilities supplied & accessi', 'No rodents, insects, birds, or animals',
+            'Food in good condition, safe and unadulterated', 'Proper eating, tasting, drinking or tobacco use',
+            'Demonstration of knowledge food manager certifica', 'Food obtained from approved source',
+            'Consumer advisory provided for raw or undercooked')]
+        self.assertEqual(dp._ala_build(many)[0]['risk_score'], 100 - 2 * 12)
+
+    def test_blank_placard_ships_on_its_lines(self):
+        rows = [dict(r, Facility_Name='TAQUERIA EL SOL') for r in self.by['FA0001126']]
+        rec, _ = dp._ala_build(rows)
+        self.assertEqual(rec['results'], 'No placard recorded')
+        self.assertEqual(rec['risk_score'], 97)
+
+    def test_sewage_title_is_reworded(self):
+        rec, _ = dp._ala_build(self.by['FA0002695'])
+        lines = [v[2] for v in rec['violations']]
+        self.assertIn('Wastewater properly disposed', lines)
+        self.assertFalse(any('ewage' in line for line in lines))
+        self.assertFalse(dp.has_active_pest_or_sewage(' ||| '.join(lines)))
+
+    def test_left_out(self):
+        self.assertEqual(dp._ala_build(self.by['FA0000150']), (None, 'not a restaurant by name'))     # a school
+        self.assertEqual(dp._ala_build(self.by['FA0000002']), (None, 'not a restaurant by name'))     # a liquor store
+        self.assertEqual(dp._ala_build(self.by['FA0001126']), (None, 'not a restaurant by name'))     # child care
+        self.assertEqual(dp._ala_build(self.by['FA0319035']), (None, 'not a restaurant by name'))     # cottage food
+        cottage = [dict(r, Facility_Name='HONEY HOUSE') for r in self.by['FA0319035']]
+        self.assertEqual(dp._ala_build(cottage), (None, 'cottage food operation'))
+        self.assertEqual(dp._ala_build(self.by['FA0330423']),
+                         (None, 'a placard letter the fetcher does not know'))
+        self.assertEqual(dp._ala_build([dict(self.by['FA0000008'][0], Activity_Date=None)]), (None, 'no date'))
+        self.assertEqual(dp._ala_build([dict(self.by['FA0000008'][0], City='')]), (None, 'no name or address'))
+
+    def test_unknown_title_is_core_and_never_a_finding(self):
+        rows = [dict(self.by['FA0000008'][0], Violation_Description='Sewage backing up everywhere')]
+        rec, _ = dp._ala_build(rows)
+        self.assertEqual(rec['violations'], [[rec['violations'][0][0], 'core', 'Inspection form item']])
+        self.assertEqual(rec['_ala_unknown'], 1)
+
+    def _features(self, rows):
+        return [{'attributes': r} for r in rows]
+
+    def test_fetch_reads_the_whole_layer_and_never_holds(self):
+        rows = [r for v in self.by.values() for r in v]
+        with mock.patch.object(dp, 'ALA_MIN_ROWS', 10), mock.patch.object(dp, 'ALA_REREAD_DAYS', 100000), \
+                mock.patch.object(dp, '_arcgis_query_all', return_value=self._features(rows)) as fetch, \
+                mock.patch.object(dp, '_hold_freshness') as hold:
+            out = dp.fetch_alameda(since_date='2026-11-20')
+        self.assertEqual(fetch.call_args[0], (dp.ALA_LAYER,))
+        # the county posts months late: a window that starts last week still re-reads the batches before it
+        self.assertEqual(len(out), 4)
+        hold.assert_not_called()
+        self.assertGreaterEqual(dp.ALA_REREAD_DAYS, 240)
+        with mock.patch.object(dp, 'ALA_MIN_ROWS', 10), mock.patch.object(dp, 'ALA_REREAD_DAYS', 0), \
+                mock.patch.object(dp, '_arcgis_query_all', return_value=self._features(rows)):
+            self.assertEqual(dp.fetch_alameda(since_date='2026-01-01')[0]['inspection_date'], '2026-01-05')
+        with mock.patch.object(dp, 'ALA_MIN_ROWS', 10), \
+                mock.patch.object(dp, '_arcgis_query_all', return_value=self._features(rows)):
+            out = dp.fetch_alameda(since_date='2024-11-01')
+        self.assertEqual(len(out), 4)
+        self.assertFalse(any('_ala_unknown' in r for r in out))
+        with mock.patch.object(dp, '_arcgis_query_all', return_value=self._features(rows)):
+            with self.assertRaises(RuntimeError):                  # a layer this small has changed
+                dp.fetch_alameda()
+
+    def test_fetch_raises_when_the_form_changes(self):
+        rows = [dict(r, Violation_Description='Item ' + str(i)) for i, r in
+                enumerate(r for v in self.by.values() for r in v)]
+        with mock.patch.object(dp, 'ALA_MIN_ROWS', 10), \
+                mock.patch.object(dp, '_arcgis_query_all', return_value=self._features(rows)):
+            with self.assertRaises(RuntimeError):
+                dp.fetch_alameda(since_date='2024-11-01')
+
+    def test_registered(self):
+        self.assertIn("(('alameda',), ALA_GROUP, fetch_alameda)", _pipeline_source())
+        self.assertIn(dp.ALA_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(dp.ALA_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(' alameda"', _workflow_sunday() + '"')
 
 
 if __name__ == '__main__':
