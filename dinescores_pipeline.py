@@ -21214,7 +21214,7 @@ def _ms_facility(page):
     """{'name', 'street', 'city', 'zip', 'inspections': [(number, type,
     letter, iso date, href)]} from a FacilityRecord page, or None."""
     t = _ms_text(page)
-    m = re.search(r'Name:\s*(.*?)\s*Status:.*?Street:\s*(.*?)\s*City:\s*(.*?)\s*State:\s*(?:[A-Z]{2})?\s*Zip:\s*(\d{5})?', t)
+    m = re.search(r'Name:\s*(.*?)\s*Status:.*?Street:\s*(.*?)\s*City:\s*(.*?)\s*State:\s*[A-Za-z. ]{0,20}?\s*Zip:\s*(\d{5})?', t)
     if not m:
         return None
     hist = [(n, _ms_text(ty), _ms_text(res).upper(), _ms_iso(d), html_lib.unescape(href))

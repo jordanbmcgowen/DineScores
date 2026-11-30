@@ -164,6 +164,13 @@ class MississippiTest(unittest.TestCase):
         self.assertEqual(fac['inspections'][0][:4], ('668185', 'Permit Type 3', 'A', '2026-10-05'))
         self.assertTrue(fac['inspections'][0][4].startswith('FacilityRecordDetailsNewInspection.aspx?PimsID=1010341'))
         self.assertIsNone(dp._ms_facility('<html>Server Error</html>'))
+        # 5% of the state's pages spell the state 'Ms' or leave it out; the
+        # first backfill left every one of their inspections unread
+        page = _read('mississippi', 'facility_1010341.html')
+        self.assertIn('State:&nbsp;&nbsp;MS&nbsp;', page)
+        for other in ('Ms', '', 'Miss.'):
+            alt = page.replace('State:&nbsp;&nbsp;MS&nbsp;', 'State:&nbsp;&nbsp;' + other + '&nbsp;')
+            self.assertEqual(dp._ms_facility(alt)['zip'], '38732', other)
 
     def test_grade_b_caps_at_89(self):
         row, fac, hist, insp = self._case('996442', '670570', 'B')
