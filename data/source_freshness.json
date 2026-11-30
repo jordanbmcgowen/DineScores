@@ -480,6 +480,16 @@
    },
    "latest": "2026-11-20"
   },
+  "Monroe County MI": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "",
+    "latest": "2026-11-24",
+    "records": 463,
+    "status": "ok"
+   },
+   "latest": "2026-11-24"
+  },
   "Montgomery County": {
    "last_run": {
     "at": "2026-11-22",
@@ -1628,6 +1638,10 @@
   "Missoula Public Health": {
    "group": "Missoula County",
    "latest": "2026-11-20"
+  },
+  "Monroe County Health Department (MI)": {
+   "group": "Monroe County MI",
+   "latest": "2026-11-24"
   },
   "Montana Health Dept": {
    "given_up": [
