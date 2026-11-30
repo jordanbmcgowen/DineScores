@@ -628,6 +628,15 @@ class LakeCountyILTest(unittest.TestCase):
                                                   ('5885269', '2026-05-14', 'Routine/Educational')])
         self.assertEqual(len(fac['inspections']), 5)
         self.assertIsNone(dp._lake_facility('<html>nothing</html>'))
+        # five pages of the first backfill printed no ZIP ("MUNDELEIN, IL") or
+        # no town (", IL 60047"): the first still reads, the second has no
+        # town to be filed under and is left out by the fetch, not held
+        page = _read('lake_il', 'facility_4345.html')
+        self.assertIn('WAUCONDA, IL 60084</i>', page)
+        no_zip = dp._lake_facility(page.replace('WAUCONDA, IL 60084</i>', 'WAUCONDA, IL </i>'))
+        self.assertEqual((no_zip['city'], no_zip['zip']), ('WAUCONDA', ''))
+        no_town = dp._lake_facility(page.replace('WAUCONDA, IL 60084</i>', ', IL 60084</i>'))
+        self.assertEqual((no_town['city'], no_town['zip']), ('', '60084'))
 
     def test_only_routine_visits_ship(self):
         for t in ('Routine', 'Routine/Educational'):
@@ -705,6 +714,13 @@ class LakeCountyILTest(unittest.TestCase):
             self.assertEqual([(r['inspection_date'], r['inspection_type'], r['risk_score']) for r in recs],
                              [('2026-11-05', 'Routine', 91)])
             self.assertNotIn(dp.LAKE_SOURCE, dp._FRESHNESS_HOLDS)
+            # a facility whose page prints no town is left out: no hold, no red run
+            no_town = facility.replace('WAUCONDA, IL 60084</i>', ', IL 60084</i>')
+            with mock.patch.object(dp, '_lake_get', side_effect=lambda url: no_town
+                                   if 'permitDetailID' in url else get(url)):
+                self.assertEqual(dp.fetch_lake_il(since_date='2026-11-01'), [])
+            self.assertNotIn(dp.LAKE_SOURCE, dp._FRESHNESS_HOLDS)
+            self.assertNotIn(dp.LAKE_GROUP, dp._GROUP_STATUS)
             # a longer window reaches the May visit, whose report cannot be read
             recs = dp.fetch_lake_il(since_date='2026-05-01')
         self.assertEqual([r['inspection_date'] for r in recs], ['2026-11-05'])

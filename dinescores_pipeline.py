@@ -22404,7 +22404,7 @@ LAKE_HEADER_RE = re.compile(
 LAKE_HISTORY_RE = re.compile(
     r'_report_full\.cfm\?inspectionID=(\d+)"[^>]*>\s*(\d{2}/\d{2}/\d{4})\s*</a>\s*</b>\s*</td>\s*'
     r'<td[^>]*>\s*([^<]*?)\s*</td>', re.S)
-LAKE_CITY_LINE_RE = re.compile(r'^\s*(.*?),\s*IL\s+(\d{5})?')
+LAKE_CITY_LINE_RE = re.compile(r'^\s*(.*?),\s*IL\b\s*(\d{5})?')        # the ZIP is sometimes missing
 LAKE_GRID_ROW_RE = re.compile(r'<tr[^>]*>\s*<td[^>]*>\s*(\d{1,2})\s*</td>(.*?)</tr>', re.S)
 LAKE_CIRCLED_RE = re.compile(r'border:\s*solid 1px[^>]*>\s*(IN|OUT|N/A|N/O)\s*<', re.I)
 LAKE_X_RE = re.compile(r'^\s*<td[^>]*>\s*(X|&nbsp;|)\s*</td>', re.I)
@@ -22494,7 +22494,8 @@ def _lake_letter(letter, start, end):
 def _lake_facility(page):
     """{'name', 'address', 'city', 'zip', 'inspections': [(id, ISO date,
     type)]} from a facility page, newest first as printed; None when the
-    page has no header or no inspection."""
+    page has no header or no inspection. 'city' is '' when the page prints
+    no town (", IL 60047"): the caller leaves that facility out."""
     m = LAKE_HEADER_RE.search(page)
     if not m:
         return None
@@ -22504,9 +22505,10 @@ def _lake_facility(page):
     cm = LAKE_CITY_LINE_RE.match(_lake_text(parts[1]) if len(parts) > 1 else '')
     hist = [(i, _lake_iso(d), ' '.join(t.split())) for i, d, t in LAKE_HISTORY_RE.findall(page)]
     hist = [h for h in hist if h[1]]
-    if not name or not street or not cm or not cm.group(1) or not hist:
+    if not name or not street or not cm or not hist:
         return None
-    return {'name': name, 'address': street, 'city': cm.group(1), 'zip': cm.group(2) or '', 'inspections': hist}
+    return {'name': name, 'address': street, 'city': cm.group(1).strip(), 'zip': cm.group(2) or '',
+            'inspections': hist}
 
 
 def _lake_report(page):
@@ -22646,11 +22648,14 @@ def fetch_lake_il(since_date=None, limit=None):
             return item, None, str(e)[:80]
         return item, fac, '' if fac else 'no header or no inspection on the facility page'
 
-    todo, fac_failed, types, closed = [], [], collections_Counter(), 0
+    todo, fac_failed, types, closed, no_town = [], [], collections_Counter(), 0, 0
     with ThreadPoolExecutor(max_workers=LAKE_WORKERS) as pool:
         for (pid, name), fac, why in pool.map(read_facility, facilities):
             if fac is None:
                 fac_failed.append((pid, why))
+                continue
+            if not fac['city']:
+                no_town += 1             # the county's record has no town: nothing to file it under
                 continue
             if LAKE_CLOSED_TYPE_RE.match(fac['inspections'][0][2]):
                 closed += 1
@@ -22668,7 +22673,8 @@ def fetch_lake_il(since_date=None, limit=None):
         log.warning(f"  Lake County IL: {len(fac_failed)} facility pages unread, held: {dict(whys.most_common(4))}")
     todo.sort(key=lambda t: (t[1][1], int(t[1][0])))             # oldest first: a cut drops the newest tail
     log.info(f"  Lake County IL: {len(todo)} routine inspections to read; types {dict(types.most_common(10))}; "
-             f"{closed} closed facilities left out")
+             f"{closed} closed facilities left out"
+             f"{f', {no_town} with no town on their page left out' if no_town else ''}")
 
     def read_report(item):
         fac, insp = item
