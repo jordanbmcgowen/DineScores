@@ -300,6 +300,16 @@
    },
    "latest": "2026-11-27"
   },
+  "Madison County IN": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "",
+    "latest": "2026-11-19",
+    "records": 909,
+    "status": "ok"
+   },
+   "latest": "2026-11-19"
+  },
   "Maricopa County": {
    "last_run": {
     "at": "2026-11-22",
@@ -999,6 +1009,10 @@
     "2026-07-02|541acdfd-2d61-4168-8444-aea5652cf85d"
    ],
    "group": "Lubbock",
+   "latest": "2026-11-19"
+  },
+  "Madison County IN Health Department": {
+   "group": "Madison County IN",
    "latest": "2026-11-19"
   },
   "Maricopa County Environmental Services": {
