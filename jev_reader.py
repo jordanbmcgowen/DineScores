@@ -1754,6 +1754,8 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Sonoma County Environmental Health',
     # Mendocino County, CA: the same rule on the Severity its reports print.
     'Mendocino County Environmental Health',
+    # Columbia / Boone County, MO: the Food Code tier of the section cited.
+    'Columbia/Boone County Public Health',
     # Pennsylvania (2026-11-29): no score anywhere. The Department of
     # Agriculture's lines cite the Food Code provision, whose tier the
     # pipeline reads from the Colorado state library's table (_pa_code_tier);
@@ -1869,6 +1871,8 @@ SOURCE_TIER_SOURCES = frozenset({
     'Sonoma County Environmental Health',
     # Mendocino County, CA: the Severity (Major / Minor) its reports print.
     'Mendocino County Environmental Health',
+    # Columbia / Boone County, MO: the Food Code section cited fixes the tier.
+    'Columbia/Boone County Public Health',
     # Pennsylvania: the Food Code provision cited (the state) or the FDA form
     # item cited (Philadelphia, Montgomery County) fixes the tier.
     'Pennsylvania Dept of Agriculture', 'Philadelphia Dept of Public Health',

@@ -25153,6 +25153,199 @@ def fetch_mendocino(since_date=None, limit=None):
     return results
 
 
+# ─── COLUMBIA / BOONE COUNTY MO (Tyler publicportals, Food Code citations) ──
+# Columbia/Boone County Public Health and Human Services (Columbia,
+# Centralia, Ashland, Hallsville) runs a Tyler publicportals tenant the
+# shared _tp_fetch reads as it stands (surveyed 2026-11-02, built
+# 2026-11-30): numeric ids, stable paging, a permitType filter ('Retail
+# Food'; the site also lists pools, tattoo parlours and tobacco permits) and
+# a last-inspection date range with both bounds inclusive. Each inspection
+# lists its violations as [form item, 'S-SSS.SS - Food Code title and
+# paragraph', corrected?, repeat?, 'Comments: <observation>']. No score is
+# published and the county's own critical / non-critical split is only in a
+# 500 KB PDF per inspection, which is not read: each line takes the Food
+# Code's tier for the section cited (_pa_code_tier, the paragraph letter
+# taken from the paragraph the county quotes; COMO_CODE_TIERS for sections
+# the Colorado table lacks), else the keyword tier (89% / 11% of 425 lines).
+# The county sometimes rates a citation differently from the Food Code's
+# designation, so this is an estimate, like Pennsylvania's. Every entry is a
+# violation (the PDF's totals equal the entry count), 100 - 5P - 2PF - C.
+# The line is the inspector's comment, which often ends by restating the
+# rule; the citation's title never ships ("Controlling Pests"). Routine
+# inspections only: a re-inspection lists what is still open, and attempts,
+# complaint and emergency visits list nothing. The list's last-inspection
+# date can trail a new inspection by days, so the window never starts later
+# than COMO_REREAD_DAYS ago.
+COMO_API = 'https://columbia-mo.healthinspections.us/API/index.cfm/'
+COMO_PORTAL = 'https://columbia-mo.healthinspections.us/'
+COMO_GROUP = 'Columbia MO'
+COMO_SOURCE = 'Columbia/Boone County Public Health'
+COMO_HISTORY_START = '2025-11-01'
+COMO_REREAD_DAYS = 21
+COMO_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+COMO_CITATION_RE = re.compile(r'^\s*(\d-\d{3}\.\d{2,3})\s*-\s*(.*)$', re.S)
+COMO_PARAGRAPH_RE = re.compile(r'\(([A-Z])\)')
+_COMO_GREEK = (r'(?:alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|omicron|pi|rho|'
+               r'sigma|tau|upsilon|phi|chi|psi|omega)')
+# No establishment type on the list: fraternity and sorority kitchens (two
+# Greek letters), care homes, church and school kitchens, concession stands
+# and staff cafeterias go by name, on top of the shared rules.
+COMO_EXCLUDED_NAME_RE = re.compile(
+    rf"\b{_COMO_GREEK}\s+{_COMO_GREEK}\b|\bfraternity\b|\bsorority\b|\bmanor\b|\b(?:senior|assisted) living\b|"
+    r"\bliving\b|\bprimary\b|\bintermediate\b|\bcareer cent(?:er|re)\b|\bchild dev|\blutheran\b|"
+    r"\bbaptist\b|\bmethodist\b|\bcatholic\b|\bpresbyterian\b|\bfootball field\b|\bball ?field\b|"
+    r"\bconcessions?\b|\bstadium\b|\bhome loans\b|\binsurance\b|\bcollege\b|\buniversity\b|\bmizzou\b|"
+    r"\bresidence hall\b|\bdining hall\b", re.I)
+# FDA Food Code sections the Colorado library's table does not carry, with
+# the Food Code's own designation (one tier for the whole section).
+COMO_CODE_TIERS = {
+    '4-202.16': 'core',            # nonfood-contact surfaces
+    '4-501.114': 'priority',       # chemical sanitizer concentration
+    '4-603.12': 'core',            # precleaning
+    '5-203.14': 'priority',        # backflow prevention device, when required
+    '6-202.14': 'core',            # toilet rooms, enclosed
+    '6-202.16': 'core',            # exterior walls and roofs, protective barrier
+}
+
+
+def _como_tier(citation, text):
+    """(tier, 'code' | 'keyword') for one cited line."""
+    m = COMO_CITATION_RE.match(str(citation or ''))
+    if m:
+        code = m.group(1)
+        tier = COMO_CODE_TIERS.get(code) or _pa_code_tier(code)
+        if not tier:
+            pm = COMO_PARAGRAPH_RE.search(m.group(2)[:600])
+            tier = _pa_code_tier(f'{code}({pm.group(1)})') if pm else None
+        if tier:
+            return tier, 'code'
+    return classify_violation(text)[1], 'keyword'
+
+
+def _como_violations(viol):
+    """([category, tier, text] per entry, lines tiered by keyword), or
+    (None, 0) when an entry is unreadable."""
+    out, by_keyword = [], 0
+    for k in sorted(viol, key=lambda x: int(x) if str(x).isdigit() else 0):
+        v = viol[k]
+        if not isinstance(v, list) or len(v) < 2 or not v[0]:
+            return None, 0
+        words = ''
+        for x in v[2:]:
+            if re.match(r'\s*Comments:', str(x or ''), re.I):
+                words = re.sub(r'^\s*Comments:\s*', '', str(x), flags=re.I)
+        text = _tp_strip_contacts(' '.join(words.split()))
+        if not text:
+            title = ' '.join(re.sub(r'^\s*\d{1,2}\s*-\s*', '', str(v[0])).split())
+            if not title or _mi_title_names_pest(title) or has_active_pest_or_sewage(title):
+                title = 'Inspection item'
+            text = title
+        tier, how = _como_tier(v[1], text)
+        by_keyword += how == 'keyword'
+        out.append([classify_violation(text)[0], tier, text[:500]])
+    return out, by_keyword
+
+
+def _como_ships(name):
+    return not (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
+                or MAD_EXCLUDED_NAME_RE.search(name) or COMO_EXCLUDED_NAME_RE.search(name))
+
+
+def _como_build(row, hist, ship_from, day):
+    """Records for one Columbia / Boone County facility (see _ga_build's contract)."""
+    name = _tp_title(row.get('name'))
+    parsed = _tp_parse_address(row.get('mapAddress'), 'MO')
+    if not name or not parsed:
+        return [], []
+    if not _como_ships(name):
+        return [], []
+    street, city, zip5 = parsed
+    out, holds, listed_seen = [], [], False
+    for insp in hist or []:
+        if not isinstance(insp, dict):
+            continue
+        date = _tp_date(_tp_column(insp, 'Inspection Date:'))
+        if not date:
+            continue
+        if date == day:
+            listed_seen = True
+        if ship_from and date < ship_from:
+            continue
+        purpose = _tp_column(insp, 'Inspection Purpose:')
+        if not COMO_ROUTINE_RE.match(purpose):
+            continue
+        insp_id = insp.get('inspectionId')
+        viol = insp.get('violations')
+        if viol in (None, [], ''):
+            viol = {}
+        if not isinstance(insp_id, int) or isinstance(insp_id, bool) or insp_id <= 0 or not isinstance(viol, dict):
+            holds.append(date)
+            continue
+        violations, by_keyword = _como_violations(viol)
+        if violations is None:
+            holds.append(date)
+            continue
+        with _COMO_TIER_LOCK:
+            _COMO_TIER_STATS['lines'] += len(violations)
+            _COMO_TIER_STATS['keyword'] += by_keyword
+        score, pv, pfv, cv = calc_risk_score(violations)
+        out.append({
+            'name': name, 'address': street, 'city': city, 'state': 'MO', 'zip': zip5,
+            'latitude': None, 'longitude': None, 'inspection_date': date,
+            'original_score': None, 'risk_score': score,
+            'priority_violations': pv, 'priority_foundation_violations': pfv,
+            'core_violations': cv, 'total_violations': len(violations),
+            'violations': violations, 'inspection_type': purpose,
+            'results': '',
+            'source': COMO_SOURCE,
+            'source_url': _tp_abs_url(COMO_PORTAL, insp.get('printablePath')),
+            'source_id': f'como_{insp_id}',
+            'metro': '',
+        })
+    if day and not listed_seen:
+        holds.append(day)
+    return out, holds
+
+
+_COMO_TIER_STATS = {'lines': 0, 'keyword': 0}
+_COMO_TIER_LOCK = threading.Lock()
+
+
+def fetch_columbia_mo(since_date=None, limit=None):
+    """
+    Fetch Columbia / Boone County, MO routine food inspections (see the
+    section notes) through the shared Tyler publicportals fetch.
+    """
+    def day_filters(day):
+        return {'keyword': '', 'permitType': 'Retail Food', 'from': day, 'to': day}
+
+    def open_filters(start):
+        return {'keyword': '', 'permitType': 'Retail Food', 'from': start,
+                'to': datetime.now().strftime('%Y-%m-%d')}
+
+    cfg = {
+        'api': COMO_API, 'portal': COMO_PORTAL, 'group': COMO_GROUP, 'source': COMO_SOURCE,
+        'history_start': COMO_HISTORY_START,
+        'day_filters': day_filters,
+        'open_filters': open_filters,
+        'build': _como_build,
+    }
+    if since_date:
+        floor = (datetime.now() - timedelta(days=COMO_REREAD_DAYS)).strftime('%Y-%m-%d')
+        since_date = min(str(since_date)[:10], floor)
+    with _COMO_TIER_LOCK:
+        _COMO_TIER_STATS.update(lines=0, keyword=0)
+    records = _tp_fetch(cfg, since_date, limit)
+    lines, by_keyword = _COMO_TIER_STATS['lines'], _COMO_TIER_STATS['keyword']
+    if lines:
+        log.info(f"  {COMO_GROUP}: {lines - by_keyword} of {lines} cited lines tiered by their Food Code "
+                 f"section, {by_keyword} by keyword")
+    if lines >= 100 and by_keyword * 2 > lines:
+        raise RuntimeError(f"{COMO_GROUP}: {by_keyword} of {lines} cited lines carry no readable Food Code "
+                           f"section; the citation format changed")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -26605,6 +26798,7 @@ def main():
             (('annearundel', 'annapolis'), AA_GROUP, fetch_anne_arundel),
             (('siouxfalls',), SXF_GROUP, fetch_sioux_falls),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
+            (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),

@@ -1740,7 +1740,97 @@ class MendocinoCountyTest(unittest.TestCase):
         self.assertIn("(('mendocino',), MENDO_GROUP, fetch_mendocino)", _pipeline_source())
         self.assertIn(dp.MENDO_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
         self.assertIn(dp.MENDO_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
-        self.assertIn(' mendocino"', _workflow_sunday() + '"')
+        self.assertIn(' mendocino ', _workflow_sunday() + ' ')
+
+
+class ColumbiaMOTest(unittest.TestCase):
+    def setUp(self):
+        data = json.loads(_read('columbiamo', 'sample.json'))
+        self.rows = {r['name']: r for r in data['rows']}
+        self.histories = data['histories']
+
+    def _build(self, name, ship_from=None, day=None):
+        row = self.rows[name]
+        return dp._como_build(row, self.histories[row['id']], ship_from, day)
+
+    def test_routine_inspections_only_scored_on_the_food_code_tier(self):
+        recs, holds = self._build('PAPPOS PIZZAERIA AND PUB', day='2026-11-20')
+        self.assertEqual(holds, [])                          # the listed day (a re-inspection) is in the history
+        self.assertEqual([(r['inspection_date'], r['inspection_type'], r['risk_score']) for r in recs],
+                         [('2026-11-13', 'Routine', 84), ('2026-04-15', 'Routine', 89)])
+        rec = recs[0]
+        self.assertEqual((rec['name'], rec['address'], rec['city'], rec['state'], rec['zip']),
+                         ('Pappos Pizzaeria And Pub', '10 W Nifong Blvd Ste 125', 'Columbia', 'MO', '65203'))
+        self.assertEqual((rec['priority_violations'], rec['priority_foundation_violations'], rec['core_violations']),
+                         (0, 6, 4))
+        self.assertEqual(rec['source_id'], 'como_105735')
+        self.assertTrue(rec['violations'][0][2].startswith('Dented cans in dry storage area.'))
+        # every line is the inspector's comment, never the citation's title
+        self.assertFalse(any('PREMISES shall' in v[2] or v[2].startswith('3-') for v in rec['violations']))
+
+    def test_attempts_and_clean_routines(self):
+        recs, _ = self._build('SHORTWAVE COFFEE')
+        self.assertEqual([(r['inspection_date'], r['risk_score']) for r in recs], [('2026-11-18', 99)])
+        recs, _ = self._build('COTTONWOODS RV PARK')
+        self.assertEqual([(r['inspection_date'], r['risk_score'], r['violations']) for r in recs],
+                         [('2026-11-25', 100, []), ('2026-05-08', 100, [])])
+        # the window's start and a listed day missing from the history
+        recs, holds = self._build('COTTONWOODS RV PARK', ship_from='2026-06-01', day='2026-11-27')
+        self.assertEqual(([r['inspection_date'] for r in recs], holds), (['2026-11-25'], ['2026-11-27']))
+
+    def test_tier_from_the_section_the_paragraph_or_keywords(self):
+        self.assertEqual(dp._como_tier('4-202.16 - Nonfood-contact surfaces. ...', 'x'), ('core', 'code'))
+        self.assertEqual(dp._como_tier('4-501.114 - Chemical Sanitization. ...', 'x'), ('priority', 'code'))
+        whole = dp._como_tier('6-501.12 - Cleaning, Frequency and Restrictions. (A) PHYSICAL FACILITIES shall', 'x')
+        self.assertEqual(whole, ('core', 'code'))
+        self.assertEqual(dp._como_tier('99-999.99 - A local rule', 'Dust on the ceiling vent')[1], 'keyword')
+        self.assertEqual(dp._como_tier(None, 'Dust on the ceiling vent')[1], 'keyword')
+
+    def test_unreadable_entries_hold_and_titles_are_safe(self):
+        self.assertEqual(dp._como_violations({'0': 'not a list'}), (None, 0))
+        lines, by_keyword = dp._como_violations({'0': [
+            '18 - Physical Facilities', '6-501.111 - Controlling Pests. The PREMISES shall be maintained free of '
+            'insects, rodents and other pests.', 'Corrected during inspection?: No', 'Repeat: No', 'Comments: ']})
+        self.assertEqual([v[2] for v in lines], ['Physical Facilities'])
+        self.assertFalse(dp.has_active_pest_or_sewage(lines[0][2]))
+        row = self.rows['COTTONWOODS RV PARK']
+        hist = [dict(self.histories[row['id']][0], violations={'0': 'not a list'})]
+        self.assertEqual(dp._como_build(row, hist, None, None), ([], ['2026-11-25']))
+        placeholder = [dict(self.histories[row['id']][0], inspectionId=0)]
+        self.assertEqual(dp._como_build(row, placeholder, None, None), ([], ['2026-11-25']))
+
+    def test_names_left_out(self):
+        self.assertEqual(self._build('SOLSTICE SENIOR LIVING'), ([], []))
+        for name in ('Alpha Gamma Rho Kitchen', 'Columbia Manor', 'Hallsville Primary', 'Trinity Lutheran',
+                     'Harrisburg Football Field', 'Rockbridge Child Dev. Ctr', 'Shelter Insurance',
+                     'Columbia Career Center', 'Kona Ice Mobile'):
+            self.assertFalse(dp._como_ships(name), name)
+        for name in ("Shakespeare's Pizza", 'Pi Pizzeria', 'Flatbranch Pub & Brewery', 'Hy-Vee Bakery/Deli'):
+            self.assertTrue(dp._como_ships(name), name)
+
+    def test_fetch_filters_floor_and_format_guard(self):
+        with mock.patch.object(dp, '_tp_fetch', return_value=[]) as tp:
+            dp.fetch_columbia_mo(since_date='2999-01-01')
+        cfg, since = tp.call_args[0][0], tp.call_args[0][1]
+        self.assertLess(since, date.today().isoformat())             # never later than three weeks ago
+        self.assertEqual(cfg['day_filters']('2026-11-20'),
+                         {'keyword': '', 'permitType': 'Retail Food', 'from': '2026-11-20', 'to': '2026-11-20'})
+        self.assertNotIn('unordered', cfg)
+        self.assertEqual((cfg['group'], cfg['source']), ('Columbia MO', 'Columbia/Boone County Public Health'))
+
+        def no_sections(cfg, since, limit):
+            dp._COMO_TIER_STATS.update(lines=200, keyword=150)
+            return []
+
+        with mock.patch.object(dp, '_tp_fetch', side_effect=no_sections):
+            with self.assertRaises(RuntimeError):                    # the citations lost their sections
+                dp.fetch_columbia_mo(since_date='2026-11-01')
+
+    def test_registered(self):
+        self.assertIn("(('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo)", _pipeline_source())
+        self.assertIn(dp.COMO_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(dp.COMO_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(' columbiamo"', _workflow_sunday() + '"')
 
 
 if __name__ == '__main__':

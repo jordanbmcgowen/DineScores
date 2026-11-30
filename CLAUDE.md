@@ -43,8 +43,9 @@ Elwood, Alexandria, Pendleton), Cambridge MA, Berkeley CA, Boulder
 County CO (Boulder, Longmont, Lafayette, Louisville), Alameda County CA
 (Oakland, Fremont, Hayward, San Leandro, Pleasanton, Dublin), Anne
 Arundel County MD (Annapolis, Glen Burnie, Pasadena, Severna Park),
-Sioux Falls SD and Mendocino County CA (Ukiah, Fort Bragg, Willits,
-Mendocino))
+Sioux Falls SD, Mendocino County CA (Ukiah, Fort Bragg, Willits,
+Mendocino) and Columbia / Boone County MO (Columbia, Centralia, Ashland,
+Hallsville))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -497,10 +498,9 @@ people covered per unit of work:
   portal, a fragile SAIL protocol plus PDFs; **Columbus/Franklin County OH**:
   Columbus Public Health's PressAgent portal was down (522) during the
   survey and Franklin County's Accela carries PDFs only; **Reno/Washoe**:
-  Accela, ~4,000 permit pages per run; **Columbia MO**: Tyler publicportals
-  with severity only in PDFs (the publicportals search does have a
-  server-side last-inspection-date filter at the facility level, as Georgia
-  and Louisiana use; only coordinates are missing).
+  Accela, ~4,000 permit pages per run. (Columbia MO shipped 2026-11-30
+  without its PDFs: the Food Code section each line cites gives the tier,
+  see its invariant.)
 - **Blocked or empty**: Kansas statewide (KDA portal behind reCAPTCHA v3 —
   never work around it; ask KDA for an extract), Irving TX (two abandoned
   ArcGIS snapshots; the live page is behind a Cloudflare challenge),
@@ -1576,6 +1576,34 @@ read yet. The ones worth building next:
   routine), 494 inspections, 353 places (A 88%, F 24: every one a recorded
   droppings or roach line; no F by score), 15 without a pin.
 
+- **Columbia / Boone County MO is scored on the Food Code tier of each
+  citation, not on the county's own critical mark.** `fetch_columbia_mo`
+  reads `columbia-mo.healthinspections.us` through the shared `_tp_fetch`
+  as it stands (numeric ids, stable paging; `permitType` 'Retail Food',
+  since the site also lists pools, tattoo parlours and tobacco permits;
+  date bounds inclusive). Each violation is [form item, 'S-SSS.SS - Food
+  Code title and paragraph', corrected?, repeat?, 'Comments: <the
+  inspector's words>']. The county's critical / non-critical split exists
+  only in a 500 KB PDF per inspection, which is never read: a line takes
+  the Food Code's designation for the section cited (`_como_tier`:
+  `COMO_CODE_TIERS` for six sections the Colorado table lacks, then
+  `_pa_code_tier` with the paragraph letter of the text the county quotes),
+  else the keyword tier. The county can rate a citation differently from
+  the Food Code, so the score is an estimate, like Pennsylvania's (owner to
+  confirm). Every entry is a violation (the PDF's totals equal the entry
+  count), 100 - 5P - 2PF - C. The line is the inspector's comment; the
+  citation's title never ships ("Controlling Pests"). Routine inspections
+  only: a Reinspection lists what is still open and the attempt, complaint
+  and emergency visits list nothing. A placeholder entry (inspection id 0)
+  or an unreadable violation entry holds its day. More than half the lines
+  of a run without a readable section raises (the citation format
+  changed). The list's last-inspection date can trail a new inspection by
+  days, so the window never starts later than `COMO_REREAD_DAYS` (21) ago.
+  The list has no establishment type: fraternity and sorority kitchens
+  (two Greek letters), care homes, church and school kitchens, concession
+  stands and staff cafeterias go by name (`COMO_EXCLUDED_NAME_RE`). No
+  coordinates (geocoded). `metro` is ''.
+
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
   facility, reads every food permit (`programs`, then `inspections`: a
@@ -1649,8 +1677,9 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   tier), Cambridge MA (the designation the city prints), Berkeley CA
   (major / minor flags), Boulder County CO (Colorado's library), Alameda
   County CA (form items, capped by the placard), Anne Arundel County MD
-  (critical items) and Mendocino County CA (the Severity its reports
-  print)) /
+  (critical items), Mendocino County CA (the Severity its reports
+  print) and Columbia / Boone County MO (the Food Code tier of the section
+  cited)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
@@ -1662,7 +1691,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   Christi and Abilene (Texas-form item points or stated groups), Napa
   County (the county's points per CalCode item), Sonoma County (MAJ/MIN
   by CalCode item, scored by the fetcher), Mendocino County (Major / Minor
-  by CalCode item, the same way), the Paragon
+  by CalCode item, the same way), Columbia / Boone County MO (the Food
+  Code section cited), the Paragon
   portals (tier fixed by `_io_shipped_rows`) and the ten Colorado portals
   (the state library's designation, or the form item's usual tier where a
   line states none: `_co_tier`) included: their agencies state it;

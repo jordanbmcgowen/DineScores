@@ -12,7 +12,7 @@ southern suburbs, Atlanta and all of Georgia, New Orleans and all of
 Louisiana, all of Virginia, Florida, Delaware, South Carolina, Alabama,
 Pennsylvania (Philadelphia included) and North Carolina, Salt Lake County,
 Marin County, Berkeley, Oakland and Alameda County, Cambridge MA, Boulder County,
-Annapolis and Anne Arundel County MD, Sioux Falls, Mendocino County, all of Oklahoma (Oklahoma City and Tulsa included) and
+Annapolis and Anne Arundel County MD, Sioux Falls, Mendocino County, Columbia MO, all of Oklahoma (Oklahoma City and Tulsa included) and
 Mississippi, Detroit's suburbs and Ann Arbor, Everett and Snohomish County,
 Anchorage, and more
 (see *Data sources* below).
@@ -67,7 +67,7 @@ frontend mirror); change both together.
 |---|---|---|
 | A 0-100 score | Use it as is | Dallas, Plano, Austin, Georgia, El Paso, North Carolina, Anchorage |
 | Demerit points | 100 minus the demerits | Fort Worth, Frisco, McKinney, Smith County, Waco, Napa, Seattle / King County and Snohomish County (Washington's violation points) |
-| Violations with a stated severity | 100 − 5 per Priority − 2 per Priority Foundation − 1 per Core | Maricopa, Louisiana, Boston, Detroit, Colorado, Sonoma, Mendocino, Marin, Salt Lake County, Pennsylvania, Philadelphia, the Michigan counties, Lake County IL, Cambridge MA, Berkeley (a major / minor flag per risk factor), Alameda County (form items, capped by the placard), Anne Arundel County MD (critical items only) |
+| Violations with a stated severity | 100 − 5 per Priority − 2 per Priority Foundation − 1 per Core | Maricopa, Louisiana, Boston, Detroit, Colorado, Sonoma, Mendocino, Marin, Salt Lake County, Pennsylvania, Philadelphia, Columbia MO (the Food Code tier of each cited section), the Michigan counties, Lake County IL, Cambridge MA, Berkeley (a major / minor flag per risk factor), Alameda County (form items, capped by the placard), Anne Arundel County MD (critical items only) |
 | Inspection form items with no severity | The same formula, each item at the tier the FDA inspection form gives it | Oklahoma, Mississippi (its A / B / C letter also caps the score at 100 / 89 / 79), Montgomery County PA, Madison County IN, Camden County NJ (its Conditionally Satisfactory / Unsatisfactory evaluation also caps the score at 79 / 65) |
 | Violations with no severity | The same formula, with the severity read from the wording by a keyword classifier | Chicago, NYC, San Francisco, Houston, Cincinnati, Virginia, Cuyahoga |
 | A result only (Pass / Reinspection / Closed) | A fixed score per result | Orange County CA (90 / 75 / 50) |
@@ -281,6 +281,7 @@ python dinescores_pipeline.py --mode test
 | Missoula, Gallatin (Bozeman) and Flathead (Kalispell) counties, MT | Paragon Inspections Online (`inspectionsonline.us`), one database per county: observations under the state form's two sections, no score. Flathead's published letter grade caps the computed score. |
 | Kansas City, MO | Paragon Inspections Online: the city's Critical / Non-critical findings with observation text, no score. |
 | Platte County and Clay County, MO (Parkville, Platte City; Liberty, Gladstone, North Kansas City) | Paragon Inspections Online, the same Critical / Non-critical findings as Kansas City, no score. |
+| Columbia / Boone County, MO (Columbia, Centralia, Ashland, Hallsville) | The county's inspection site `columbia-mo.healthinspections.us`: each routine inspection's cited Food Code sections with the inspector's comments. No score is published; each line takes the Food Code's tier for its section. |
 | Lake County, IL (Waukegan, Gurnee, Highland Park, Libertyville) | The county's Tyler site (`il.healthinspections.us/lake`): routine inspection reports on the Illinois form, each cited provision with the county's own Priority / Priority Foundation / Core tier and the inspector's words; no score. |
 | Camden County, NJ (Camden, Cherry Hill, Pennsauken, Voorhees) | The county's Tyler site (`camden-nj.healthinspections.us`): New Jersey's inspection report, the inspector's remark per cited item and the county's Satisfactory / Conditionally Satisfactory / Unsatisfactory evaluation; no score. |
 | Madison County, IN (Anderson, Elwood, Alexandria, Pendleton) | The county's Tyler site (`madison-in.healthinspections.us`): routine inspections, the form items each one cited with the inspector's comments; no score. |

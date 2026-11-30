@@ -1,0 +1,432 @@
+{
+"_note": "Captured 2026-11-30 from columbia-mo.healthinspections.us: four list rows and their 2026 inspections; inspector names, phone numbers and the free inspection comments removed.",
+"rows": [
+{
+"mapAddress": "10 W NIFONG BLVD STE 125 \r\nCOLUMBIA, MO 65203 ",
+"columns": {
+"0": "10 W NIFONG BLVD STE 125 \r\nCOLUMBIA, MO 65203 ",
+"1": "Phone Number: NA",
+"2": "Permit Type: Retail Food",
+"3": "Last Inspection Date: 11-20-2026"
+},
+"id": "OTc2",
+"name": "PAPPOS PIZZAERIA AND PUB"
+},
+{
+"mapAddress": "915 A 0 \r\nColumbia, MO 65201",
+"columns": {
+"0": "915 A 0 \r\nColumbia, MO 65201",
+"1": "Phone Number: NA",
+"2": "Permit Type: Retail Food",
+"3": "Last Inspection Date: 11-18-2026"
+},
+"id": "NjQ5",
+"name": "SHORTWAVE COFFEE"
+},
+{
+"mapAddress": "5170 N OAKLAND GRAVEL \r\nColumbia, MO 65202",
+"columns": {
+"0": "5170 N OAKLAND GRAVEL \r\nColumbia, MO 65202",
+"1": "Phone Number: NA",
+"2": "Permit Type: Retail Food",
+"3": "Last Inspection Date: 11-25-2026"
+},
+"id": "NDQw",
+"name": "COTTONWOODS RV PARK"
+},
+{
+"mapAddress": "109 N KEENE \r\nColumbia, MO 65201",
+"columns": {
+"0": "109 N KEENE \r\nColumbia, MO 65201",
+"1": "Phone Number: NA",
+"2": "Permit Type: Retail Food",
+"3": "Last Inspection Date: 11-24-2026"
+},
+"id": "MjMy",
+"name": "SOLSTICE SENIOR LIVING"
+}
+],
+"histories": {
+"OTc2": [
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=105827&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 105827,
+"facilityId": "OTc2",
+"columns": {
+"1": "Inspection Date: 11-20-2026",
+"2": "Inspection Purpose: Reinspection",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=105735&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 105735,
+"facilityId": "OTc2",
+"columns": {
+"1": "Inspection Date: 11-13-2026",
+"2": "Inspection Purpose: Routine",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {
+"0": [
+"4 - Approved Source",
+"3-202.15 - Package Integrity. FOOD packages shall be in good condition and protect the integrity of the contents so that the FOOD is not exposed to adulteration or potential contaminants.",
+"Corrected during inspection?: Yes",
+"Repeat: No",
+"Comments: Dented cans in dry storage area. Food from dented cans is not able to be served to prevent botulism. Dented cans must be discarded or returned to distributor. Corrected on site.\n"
+],
+"1": [
+"5 - Protection from Contamination",
+"3-305.11 - Food Storage. (A) Except as specified in \u00b6\u00b6 (B) and (C) of this section, FOOD shall be protected from contamination by storing the FOOD: (1) In a clean, dry location; (2) Where it is not exposed to splash, dust, or other contamination; and (3) At least six inches (6?) above the floor. (B) FOOD in packages and working containers may be stored less than six inches (6?) above the floor on case lot handling EQUIPMENT, such as dollies, pallets, racks and skids. (C) Pressurized BEVERAGE containers, cased FOOD in waterproof containers, such as bottles or cans, and milk containers in plastic crates, may be stored on a floor that is clean and not exposed to floor moisture.",
+"Corrected during inspection?: Yes",
+"Repeat: No",
+"Comments: Food product stored on floor in (location of food stored on floor), all food product must be stored 6 inches above the floor to prevent contamination of product and to ensure cleanliness of floor. Corrected on site.\n"
+],
+"2": [
+"10 - Food and Non-food Contact surfaces cleanable, properly designed, constructed, and used",
+"4-601.11 - Equipment, Food-contact surfaces, Nonfood-contact surfaces, and Utensils. Equipment, Food-Contact Surfaces, NonFood-Contact Surfaces, and Utensils. (A) EQUIPMENT FOOD-CONTACT SURFACES and UTENSILS shall be clean to sight and touch.(B) The FOOD-CONTACT SURFACES of cooking EQUIPMENT and pans shall be kept free of encrustedgrease deposits and other soil accumulations. (C) NonFOOD-CONTACT SURFACES of EQUIPMENT shall be kept free of an accumulation of dust, dirt, FOOD residue, and other debris.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Ice machine soiled. All food contact surfaces must be clean to prevent contamination of food. Drain ice machine and wash, rinse, sanitize by reinspection "
+],
+"3": [
+"10 - Food and Non-food Contact surfaces cleanable, properly designed, constructed, and used",
+"4-601.11 - Equipment, Food-contact surfaces, Nonfood-contact surfaces, and Utensils. Equipment, Food-Contact Surfaces, NonFood-Contact Surfaces, and Utensils. (A) EQUIPMENT FOOD-CONTACT SURFACES and UTENSILS shall be clean to sight and touch.(B) The FOOD-CONTACT SURFACES of cooking EQUIPMENT and pans shall be kept free of encrustedgrease deposits and other soil accumulations. (C) NonFOOD-CONTACT SURFACES of EQUIPMENT shall be kept free of an accumulation of dust, dirt, FOOD residue, and other debris.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Ice scoop holder soiled. All food contact surfaces must be clean to prevent contamination of food. Wash, rinse, sanitize by reinspection "
+],
+"4": [
+"10 - Food and Non-food Contact surfaces cleanable, properly designed, constructed, and used",
+"4-601.11 - Equipment, Food-contact surfaces, Nonfood-contact surfaces, and Utensils. Equipment, Food-Contact Surfaces, NonFood-Contact Surfaces, and Utensils. (A) EQUIPMENT FOOD-CONTACT SURFACES and UTENSILS shall be clean to sight and touch.(B) The FOOD-CONTACT SURFACES of cooking EQUIPMENT and pans shall be kept free of encrustedgrease deposits and other soil accumulations. (C) NonFOOD-CONTACT SURFACES of EQUIPMENT shall be kept free of an accumulation of dust, dirt, FOOD residue, and other debris.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Nozzles on soda machine are soiled, all food contact surfaces must be clean to prevent contamination of food. Clean and sanitize soda nozzles by reinspection"
+],
+"5": [
+"11 - Thermometers provided, accurate, and calibrated Chemical/ Thermal test strips",
+"4-302.14 - Sanitizing Solutions, Testing Devices. A test kit or other device that accurately measures the concentration in MG/L of sanitizing solutions shall be provided.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: 4-302.14 No test strips on site for sanitizers. Test strips must be on site at all times to accurately measure the concentration of sanitizing solution. Correct by reinspection.\n"
+],
+"6": [
+"12 - Equipment",
+"4-501.11 - Good Repair and Proper Adjustment. (A) EQUIPMENT shall be maintained in a state of repair and condition that meets the requirements specified under Parts 4-1 and 4-2. (B) EQUIPMENT components such as doors, seals, hinges, fasteners, and kick plates shall bekept intact, tight, and adjusted in accordance with manufacturers specifications. (C) Cutting or piercing parts of can openers shall be kept sharp to minimize the creation of metal fragments that can contaminate FOOD when the container is opened.",
+"Corrected during inspection?: No",
+"Repeat: Yes",
+"Comments: REPEAT Gaskets torn in coolers throughout establishment. All equipment must be maintained in a state of good repair. Replace by reinspection \n"
+],
+"7": [
+"15 - Water",
+"5-103.11 - Capacity. (A) The water source and system shall be of sufficient capacity to meet the peak water demands of the FOOD ESTABLISHMENT.(B) Hot water generation and distribution systems shall be sufficient to meet the peak hot water demands throughout the FOOD ESTABLISHMENT.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Establishment does not have hot running water at all handwashing sinks. Hot water must be left on at all times. \n"
+],
+"8": [
+"18 - Physical Facilities",
+"6-201.13 - Floor and Wall Junctures, Coved, and Enclosed or Sealed. (A) In FOOD ESTABLISHMENTS in which cleaning methods other than water flushing are used for cleaning floors, the floor and wall junctures shall be coved and closed to no larger than one thirty-second inch (1/32?). (B) The floors in FOOD ESTABLISHMENTS in which water flush cleaning methods are used shall be provided with drains and be graded to drain, and the floor and wall junctures shall be covered and SEALED.",
+"Corrected during inspection?: No",
+"Repeat: Yes",
+"Comments: REPEAT Floor and wall juncture has no coving or coving in disrepair in several areas. Floor and wall junctures must have coving to protect from absorption of water which could lead to mold growth. Install coving by reinspection."
+],
+"9": [
+"18 - Physical Facilities",
+"6-501.12 - Cleaning, Frequency and Restrictions. (A) PHYSICAL FACILITIES shall be cleaned as often as necessary to keep them clean. (B) Except for cleaning that is necessary due to a spill or other accident, cleaning shall be done during periods when the least amount of FOOD is exposed such as after closing.",
+"Corrected during inspection?: No",
+"Repeat: Yes",
+"Comments: REPEAT Multiple areas throughout the establishment are coated in buildups. All areas of the restaurant must be cleaned as often as necessary to keep them clean. Correct by"
+]
+}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=99060&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 99060,
+"facilityId": "OTc2",
+"columns": {
+"1": "Inspection Date: 04-21-2026",
+"2": "Inspection Purpose: Reinspection",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=98999&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 98999,
+"facilityId": "OTc2",
+"columns": {
+"1": "Inspection Date: 04-15-2026",
+"2": "Inspection Purpose: Routine",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {
+"0": [
+"10 - Food and Non-food Contact surfaces cleanable, properly designed, constructed, and used",
+"4-602.13 - Nonfood-contact surfaces. NonFood-Contact Surfaces. NonFOOD-CONTACT SURFACES of EQUIPMENT shall be cleaned at a frequency necessary to preclude accumulation of soil residues.",
+"Corrected during inspection?: No",
+"Repeat: Yes",
+"Comments: Dust buildup on ceiling tiles and light covers. Clean to remove build up and then continue to clean regularly to prevent build up. REPEAT VIOLATION, Correct by reinspection "
+],
+"1": [
+"12 - Equipment",
+"4-501.11 - Good Repair and Proper Adjustment. (A) EQUIPMENT shall be maintained in a state of repair and condition that meets the requirements specified under Parts 4-1 and 4-2. (B) EQUIPMENT components such as doors, seals, hinges, fasteners, and kick plates shall bekept intact, tight, and adjusted in accordance with manufacturers specifications. (C) Cutting or piercing parts of can openers shall be kept sharp to minimize the creation of metal fragments that can contaminate FOOD when the container is opened.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Gaskets torn on reach-in coolers throughout establishment. All equipment must be maintained in a state of good repair. Replace by next routine inspection. "
+],
+"2": [
+"18 - Physical Facilities",
+"6-201.13 - Floor and Wall Junctures, Coved, and Enclosed or Sealed. (A) In FOOD ESTABLISHMENTS in which cleaning methods other than water flushing are used for cleaning floors, the floor and wall junctures shall be coved and closed to no larger than one thirty-second inch (1/32?). (B) The floors in FOOD ESTABLISHMENTS in which water flush cleaning methods are used shall be provided with drains and be graded to drain, and the floor and wall junctures shall be covered and SEALED.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Floor and wall juncture has no coving or coving in disrepair in several areas. Floor and wall junctures must have coving to protect from absorption of water which could lead to mold growth. Install coving by next routine inspection\n"
+],
+"3": [
+"18 - Physical Facilities",
+"6-301.12 - Hand Drying Provision. Each HANDWASHING SINK or group of adjacent HANDWASHING SINKS shall be provided with: (A) Individual, disposable towels;(B) A continuous towel system that supplies the user with a clean towel; or(C) A heated-air hand drying device; or(D) A hand drying device that employs an air-knife system that delivers high velocity, pressurized air at ambient temperatures.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: No hand drying method available at bar hand sink. All hand sinks must have an approved hand drying method available. Correct by reinspection"
+],
+"4": [
+"18 - Physical Facilities",
+"6-501.12 - Cleaning, Frequency and Restrictions. (A) PHYSICAL FACILITIES shall be cleaned as often as necessary to keep them clean. (B) Except for cleaning that is necessary due to a spill or other accident, cleaning shall be done during periods when the least amount of FOOD is exposed such as after closing.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Multiple areas throughout the establishment are have buildup and are generally disorganized. All areas of the restaurant must be cleaned as often as necessary to keep them clean. Correct by next routine inspection"
+],
+"5": [
+"19 - Poisonous or Toxic Materials",
+"7-201.11 - SEPARATION. Separation.POISONOUS OR TOXIC MATERIALS shall be stored so they cannot contaminate FOOD, EQUIPMENT, UTENSILS, LINENS, and single-service and SINGLE-USE ARTICLES by: (A) Separating the poisonous or toxic materials by spacing or partitioning; and (B) Locating the poisonous or toxic materials in an area that is not above FOOD, EQUIPMENT, UTENSILS, LINENS, and single-service or SINGLE-USE ARTICLES. This paragraph does not apply to EQUIPMENT and UTENSIL cleaners and sanitizers that are stored in WAREWASHING areas for availability and convenience if the materials are stored to prevent contamination of FOOD, EQUIPMENT, UTENSILS, LINENS, and single-service and SINGLE-USE ARTICLES.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Chemical bottles stored above or on same shelf as food items, all chemical bottles must be stored below food, equipment and packaging to prevent contamination. Correct by reinspection"
+]
+}
+}
+],
+"NjQ5": [
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=105792&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 105792,
+"facilityId": "NjQ5",
+"columns": {
+"1": "Inspection Date: 11-18-2026",
+"2": "Inspection Purpose: Routine",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {
+"0": [
+"10 - Food and Non-food Contact surfaces cleanable, properly designed, constructed, and used",
+"4-602.13 - Nonfood-contact surfaces. NonFood-Contact Surfaces. NonFOOD-CONTACT SURFACES of EQUIPMENT shall be cleaned at a frequency necessary to preclude accumulation of soil residues.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Exterior of ice machine soiled.  Wash, rinse and sanitize to remove build up and then clean regularly to prevent build up. Correct by next routine inspection "
+]
+}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=105620&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 105620,
+"facilityId": "NjQ5",
+"columns": {
+"1": "Inspection Date: 11-04-2026",
+"2": "Inspection Purpose: attempt",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=105558&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 105558,
+"facilityId": "NjQ5",
+"columns": {
+"1": "Inspection Date: 10-30-2026",
+"2": "Inspection Purpose: attempt",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=99245&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 99245,
+"facilityId": "NjQ5",
+"columns": {
+"1": "Inspection Date: 05-08-2026",
+"2": "Inspection Purpose: attempt",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {}
+}
+],
+"NDQw": [
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=105863&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 105863,
+"facilityId": "NDQw",
+"columns": {
+"1": "Inspection Date: 11-25-2026",
+"2": "Inspection Purpose: Routine",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=99246&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 99246,
+"facilityId": "NDQw",
+"columns": {
+"1": "Inspection Date: 05-08-2026",
+"2": "Inspection Purpose: Routine",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=98948&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 98948,
+"facilityId": "NDQw",
+"columns": {
+"1": "Inspection Date: 04-10-2026",
+"2": "Inspection Purpose: Attempt",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {}
+}
+],
+"MjMy": [
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=105847&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 105847,
+"facilityId": "MjMy",
+"columns": {
+"1": "Inspection Date: 11-24-2026",
+"2": "Inspection Purpose: Reinspection with Fee",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=105768&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 105768,
+"facilityId": "MjMy",
+"columns": {
+"1": "Inspection Date: 11-17-2026",
+"2": "Inspection Purpose: Reinspection",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {
+"0": [
+"10 - Food and Non-food Contact surfaces cleanable, properly designed, constructed, and used",
+"4-601.11 - Equipment, Food-contact surfaces, Nonfood-contact surfaces, and Utensils. Equipment, Food-Contact Surfaces, NonFood-Contact Surfaces, and Utensils. (A) EQUIPMENT FOOD-CONTACT SURFACES and UTENSILS shall be clean to sight and touch.(B) The FOOD-CONTACT SURFACES of cooking EQUIPMENT and pans shall be kept free of encrustedgrease deposits and other soil accumulations. (C) NonFOOD-CONTACT SURFACES of EQUIPMENT shall be kept free of an accumulation of dust, dirt, FOOD residue, and other debris.",
+"Corrected during inspection?: No",
+"Repeat: Yes",
+"Comments: Ice machine soiled. See below"
+]
+}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=105664&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 105664,
+"facilityId": "MjMy",
+"columns": {
+"1": "Inspection Date: 11-09-2026",
+"2": "Inspection Purpose: Routine",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {
+"0": [
+"6 - Food Time / Temperature",
+"3-501.17 - Ready-to-Eat, Potentially hazardous food, Date Marking. Ready-to-Eat, Potentially Hazardous Food, Date Marking. (A) Except when packaging FOOD using a REDUCED OXYGEN PACKAGING method as specifiedunder \u00a7 3-502.12, and except as specified in \u00b6\u00b6 (E) and (F) of this section, refrigerated, ready-to-eat, POTENTIALLY HAZARDOUS FOOD, prepared and held in a FOOD ESTABLISHMENT for more than twenty-four (24) hours shall be clearly marked to indicate the date or day by which the FOOD shall be consumed on the PREMISES, sold, or discarded when held at a temperature of forty-one degrees Fahrenheit (41\u00b0F) or less for a maximum of seven (7) days.(B) Except as specified in \u00b6\u00b6 (E) (G) of this section, refrigerated, ready-to-eat, POTENTIALLY HAZARDOUS FOOD, prepared and packaged by a FOOD PROCESSING PLANT shall be clearlymarked, at the time the original container is opened in a FOOD ESTABLISHMENT and if the FOOD is held for more than twenty four (24) hours, to indicate the date or day by which the FOOD shall be consumed on the PREMISES, sold, or discarded, based on the temperature and time combinations specified in \u00b6 (A) of this section and:(1) The day the original container is opened in the FOOD ESTABLISHMENT shall be counted as Day 1;and (2) The day or date marked by the FOOD ESTABLISHMENT may not exceed a manufacturerS use-by-date if the manufacturer determined the use-by date based on FOOD safety.(C) Except as specified in \u00b6\u00b6 (E) (G) of this section, a ready-to-eat, POTENTIALLY HAZARDOUS FOOD prepared in a FOOD ESTABLISHMENT and subsequently frozen or a ready-to-eat, POTENTIALLY HAZARDOUS FOOD prepared in a FOOD PROCESSING PLANT and subsequently opened and frozen in a FOOD ESTABLISHMENT, shall be clearly marked:(1) As required based on the temperature and time combinations specified in \u00b6 (A) of this section; P and (2) When the FOOD is placed into the freezer, to indicate the length of time before freezing that the FOOD is held refrigerated and which is, including the day of preparation;and (3) When the FOOD is removed from the freezer and is to be consumed within twenty-four (24) hours, mark the FOOD with the next day as the date with which the FOODs shall be consumed, sold or discarded;or (4) When the FOOD is removed from the freezer, to indicate the date by which the FOOD shall be consumed on the PREMISES, sold or discarded which is:(a) Seven (7) days or less after the FOOD is removed from the freezer, minus the time before freezing, that the FOOD is held refrigerated, if the FOOD is maintained at forty-one degrees Fahrenheit (41\u00b0F) or less before and after freezing,or (D) A refrigerated, ready-to-eat, POTENTIALLY HAZARDOUS FOOD ingredient or a portion of a refrigerated, ready-to-eat, POTENTIALLY HAZARDOUS FOOD that is subsequently combined with additional ingredients or portions of FOOD shall retain the date marking of the earliest- prepared or first-prepared ingredient. (E) A date marking system that meets the criteria stated in \u00b6\u00b6 (A) - (C) of this section may include: (1) Using a method APPROVED by the REGULATORY AUTHORITY for refrigerated, ready-to-eat POTENTIALLY HAZARDOUS FOOD that is frequently rewrapped, such as lunchmeat or a roast, or for which date marking is impractical, such as soft serve mix or milk in a dispensing machine; (2) Marking the date or day of preparation, with a procedure to discard the FOOD on or before the last date or day by which the FOOD must be consumed on the PREMISES, sold, or discarded as specified under \u00b6 (A) of this section; (3) Marking the date or day the original container is opened in a FOOD ESTABLISHMENT, with a procedure to discard the FOOD on or before the last date or day by which the FOOD must be consumed on the PREMISES, sold, or discarded as specified under \u00b6 (B) of this section; or(4) Using calendar dates, days of the week, color-coded marks, or other effective marking methods, provided that the marking system is disclosed to the REGULATORY AUTHORITY upon request. (F) Paragraphs (A) - (C) of this section do not apply to individual meal portions served orrepackaged for sale from a bulk container upon a CONSUMERS request. (G) Paragraph (B) of this section does not apply to the following FOODs prepared and packaged by a FOOD PROCESSING PLANT inspected by a REGULATORY AUTHORITY: (1) Deli salads, such as ham salad, seafood salad, chicken salad, EGG salad, pasta salad, potato salad, and macaroni salad, manufactured in accordance with 21 CFR 110Current good manufacturing practice in manufacturing, packing, or holding human FOOD; (2) Hard cheeses containing not more than thirty-nine percent (39 percent) moisture as defined in 21 CFR 133 Cheeses and related cheese products, such as cheddar, gruyere, parmesan and reggiano, and romano; (3) Semi-soft cheeses containing more than 39 percent moisture, but not more than fifty percent (50 percent) moisture, as defined in 21 CFR 133 Cheeses and related cheese products, such as blue, edam, gorgonzola, gouda, and monterey jack; (4) Cultured dairy products as defined in 21 CFR 131 Milk and cream, such as yogurt, sour cream, and buttermilk; (5) Preserved FISH products, such as pickled herring and dried or salted cod, and other acidified FISH products defined in 21 CFR 114 Acidified FOODs; (6) Shelf stable, dry fermented sausages, such as pepperoni and Genoa salami that are not labeled \u0153Keep Refrigerated? as specified in 9 CFR 317 Labeling, marking devices, and containers, and which retain the original CASING on the product; (7) Shelf stable salt-cured products such as prosciutto and Parma (ham) that are not labeled \u0153Keep Refrigerated? as specified in 9 CFR 317 Labeling, marking devices, and containers; and (8) Unsliced portions of ready-to-eat fermented sausages and salt-cured products such as cooked bologna and cooked salami with the original CASING maintained on the remaining portion.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Multiple ready to eat potentially hazardous items in coolers missing date labels. All ready to eat potentially hazardous items must have date mark indicating the day the item was prepared/opened. Correct by 11/17/26. "
+],
+"1": [
+"10 - Food and Non-food Contact surfaces cleanable, properly designed, constructed, and used",
+"4-601.11 - Equipment, Food-contact surfaces, Nonfood-contact surfaces, and Utensils. Equipment, Food-Contact Surfaces, NonFood-Contact Surfaces, and Utensils. (A) EQUIPMENT FOOD-CONTACT SURFACES and UTENSILS shall be clean to sight and touch.(B) The FOOD-CONTACT SURFACES of cooking EQUIPMENT and pans shall be kept free of encrustedgrease deposits and other soil accumulations. (C) NonFOOD-CONTACT SURFACES of EQUIPMENT shall be kept free of an accumulation of dust, dirt, FOOD residue, and other debris.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Microwave soiled. All food contact surfaces must be clean to prevent contamination of the food. Correct by 11/17/26. "
+],
+"2": [
+"10 - Food and Non-food Contact surfaces cleanable, properly designed, constructed, and used",
+"4-601.11 - Equipment, Food-contact surfaces, Nonfood-contact surfaces, and Utensils. Equipment, Food-Contact Surfaces, NonFood-Contact Surfaces, and Utensils. (A) EQUIPMENT FOOD-CONTACT SURFACES and UTENSILS shall be clean to sight and touch.(B) The FOOD-CONTACT SURFACES of cooking EQUIPMENT and pans shall be kept free of encrustedgrease deposits and other soil accumulations. (C) NonFOOD-CONTACT SURFACES of EQUIPMENT shall be kept free of an accumulation of dust, dirt, FOOD residue, and other debris.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Ice machine soiled and cleaning logs were missing. All food contact surfaces must be clean to prevent contamination of the food. Drain ice, then wash, rinse and sanitize by 11/17/26. Cleaning logs must be filled out and posted by 11/17/26. "
+],
+"3": [
+"10 - Food and Non-food Contact surfaces cleanable, properly designed, constructed, and used",
+"4-602.13 - Nonfood-contact surfaces. NonFood-Contact Surfaces. NonFOOD-CONTACT SURFACES of EQUIPMENT shall be cleaned at a frequency necessary to preclude accumulation of soil residues.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Build up on walk in cooler floor. All non-food contact surfaces must be cleaned as often as necessary to prevent build up. "
+],
+"4": [
+"16 - Plumbing",
+"5-202.11 - Approved System and Cleanable Fixtures. (A) A plumbing system shall be designed, constructed, and installed according to LAW.(B) A plumbing fixture such as a HANDWASHING SINK, toilet, or urinal shall be EASILY CLEANABLE.",
+"Corrected during inspection?: No",
+"Repeat: No",
+"Comments: Caulking soiled around dishwashing area. Soiled caulk must be removed, area shall be thoroughly cleaned and new caulk applied. "
+],
+"5": [
+"18 - Physical Facilities",
+"6-403.11 - Designated Areas. (A) Areas designated for employees to eat, drink, and use tobacco shall be located so that FOOD, EQUIPMENT, LINENS, and single-service and SINGLE-USE ARTICLES are protected from contamination. (B) Lockers or other suitable facilities shall be located in a designated room or area where contamination of FOOD, EQUIPMENT, UTENSILS, LINENS, and single-service and single-use articles cannot occur.",
+"Corrected during inspection?: Yes",
+"Repeat: No",
+"Comments: Multiple employee drinks stored in food preparation areas. Employee drinks must be stored in a designated area where contamination cannot occur. Corrected on site. "
+]
+}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=99148&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 99148,
+"facilityId": "MjMy",
+"columns": {
+"1": "Inspection Date: 04-29-2026",
+"2": "Inspection Purpose: Reinspection",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {}
+},
+{
+"printablePath": "../../_templates/638/1/inspections/_report_full.cfm?inspectionID=99094&parentTableName=tblInspection&dsn=dhd_638_1&domainid=638",
+"inspectionId": 99094,
+"facilityId": "MjMy",
+"columns": {
+"1": "Inspection Date: 04-24-2026",
+"2": "Inspection Purpose: Reinspection",
+"3": "Inspector: [name]",
+"4": "Inspection Comments: "
+},
+"violations": {
+"0": [
+"11 - Thermometers provided, accurate, and calibrated Chemical/ Thermal test strips",
+"4-302.14 - Sanitizing Solutions, Testing Devices. A test kit or other device that accurately measures the concentration in MG/L of sanitizing solutions shall be provided.",
+"Corrected during inspection?: No",
+"Repeat: Yes",
+"Comments: No test strips on site for quaternary ammonia based sanitizer. See below. "
+]
+}
+}
+]
+}
+}
