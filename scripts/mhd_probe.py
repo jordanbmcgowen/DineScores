@@ -82,6 +82,8 @@ def probe_slug(session, slug, days, end_offset):
     purposes, cities, scores, extra = (collections.Counter() for _ in range(4))
     food_scores = collections.Counter()
     extra_samples, food_rows = {}, []
+    extra_values = collections.defaultdict(collections.Counter)
+    raw_scores = collections.Counter()
     today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     for back in range(end_offset + days - 1, end_offset - 1, -1):
         day = today - timedelta(days=back)
@@ -111,10 +113,13 @@ def probe_slug(session, slug, days, end_offset):
             purposes[dp._mhd_row_purpose(r)[:60]] += 1
             cities[str(r.get('city') or '')[:40].title()] += 1
             scores[score_bucket(r.get('score'))] += 1
+            raw_scores[str(r.get('score'))[:12]] += 1
             for k, v in r.items():
                 if k not in KNOWN and not k.lower().startswith('purpose') and v not in (None, ''):
                     extra[k] += 1
                     extra_samples.setdefault(k, str(v)[:80])
+                    if len(extra_values[k]) <= 40:
+                        extra_values[k][str(v)[:60]] += 1
             row_date = dp._mhd_row_date(r)
             if row_date and row_date != key:
                 out.setdefault('date_mismatch', 0)
@@ -124,7 +129,11 @@ def probe_slug(session, slug, days, end_offset):
                 food_scores[score_bucket(r.get('score'))] += 1
                 if not SKIP_ROW_RE.search(label + ' ' + dp._mhd_row_purpose(r)):
                     food_rows.append(r)
-    out['fields'] = {k: top(c) for k, c in counts.items() if c and set(c) != {''}}
+    out['fields'] = {k: top(c, 40) for k, c in counts.items() if c and set(c) != {''}}
+    # a field a config might filter on has a handful of values (histPurpose, ActionExecuted,
+    # status); ids, names and times have one per row and are left to extra_fields' one sample
+    out['extra_values'] = {k: top(c, 20) for k, c in extra_values.items() if 1 < len(c) <= 40}
+    out['score_values'] = top(raw_scores, 30)
     out['purpose'] = top(purposes)
     out['cities'] = top(cities, 15)
     out['city_count'] = len(cities)
