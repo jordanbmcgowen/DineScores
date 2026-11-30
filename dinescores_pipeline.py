@@ -25194,8 +25194,26 @@ COMO_EXCLUDED_NAME_RE = re.compile(
     rf"\b{_COMO_GREEK}\s+{_COMO_GREEK}\b|\bfraternity\b|\bsorority\b|\bmanor\b|\b(?:senior|assisted) living\b|"
     r"\bliving\b|\bprimary\b|\bintermediate\b|\bcareer cent(?:er|re)\b|\bchild dev|\blutheran\b|"
     r"\bbaptist\b|\bmethodist\b|\bcatholic\b|\bpresbyterian\b|\bfootball field\b|\bball ?field\b|"
-    r"\bconcessions?\b|\bstadium\b|\bhome loans\b|\binsurance\b|\bcollege\b|\buniversity\b|\bmizzou\b|"
-    r"\bresidence hall\b|\bdining hall\b", re.I)
+    r"\bconcessions?\b|\bhome loans\b|\binsurance\b|\bcollege\b|\buniversity\b|\bmizzou\b|"
+    r"\bresidence hall\b|\bdining hall\b|"
+    # Schools and child care the shared rules miss ("West Jr High", "Cacc
+    # Battle Hs Culinary", "Gentry Ms Indoor Concessons"), youth sports.
+    # No bare "stadium": Peggy Jean's Pies-Stadium is a pie shop on Stadium
+    # Boulevard. No bare "ms" / "hs": "Ms Pizza".
+    r"\bjr\.? high\b|\b(?:high|middle)$|\bcacc\b|\bconcess|\bkindercare\b|\blearning\b|"
+    r"\bplayschool\b|\bccc$|\bacademic\b|\blittle leagu|\bsoftball\b|\bboys (?:and|&) girls club|"
+    r"\bjuvenile\b|\bindependent$|\blanguage tree\b|\bmary lee johnston\b|\bdulany hall\b|"
+    r"^stephens$|\bhillel\b|"
+    # Care homes, shelters and social-service kitchens.
+    r"\bpost acute\b|\bcedarhurst\b|\barbors\b|\bcolony pointe\b|\bvillages? (?:of|at)\b|"
+    r"\bvillas at\b|\blenoir woods\b|\bsouth hampton place\b|\bbluff creek terrace\b|"
+    r"^bluffs, the$|\btiger place\b|\bsalvation army\b|\bday center\b|\bcrisis center\b|"
+    r"\bfood bank\b|\blow income\b|\bjob point\b|\btraining center\b|\bucp\b|"
+    r"\bgreat circle\b|\bwelcome home\b|\bnew horizons\b|\bmccambridge\b|\bpara project\b|"
+    r"\birts\b|\bphoenix programs\b|"
+    # Shops and workplaces with a food permit and no kitchen to grade.
+    r"\bdollar (?:general|tree)\b|\bfamily dollar\b|\bwalgreens\b|\bmenard|\bcentral bank\b|"
+    r"\bquaker oats\b", re.I)
 # FDA Food Code sections the Colorado library's table does not carry, with
 # the Food Code's own designation (one tier for the whole section).
 COMO_CODE_TIERS = {

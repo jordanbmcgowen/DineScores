@@ -1803,9 +1803,15 @@ class ColumbiaMOTest(unittest.TestCase):
         self.assertEqual(self._build('SOLSTICE SENIOR LIVING'), ([], []))
         for name in ('Alpha Gamma Rho Kitchen', 'Columbia Manor', 'Hallsville Primary', 'Trinity Lutheran',
                      'Harrisburg Football Field', 'Rockbridge Child Dev. Ctr', 'Shelter Insurance',
-                     'Columbia Career Center', 'Kona Ice Mobile'):
+                     'Columbia Career Center', 'Kona Ice Mobile', 'West Jr High', 'Southern Boone Middle',
+                     'Cacc Hickman Culinary', 'Gentry Ms Indoor Concessons', 'Kindercare',
+                     'Lenoir Woods Slater Kitchen', 'The Villas At Blue Ridge', 'Bluffs, The',
+                     'Dollar General #10546', 'Walgreens', 'CENTRAL BANK OF BOONE County',
+                     'Salvation Army - Harbor H', 'Columbia Independent', 'Stephens'):
             self.assertFalse(dp._como_ships(name), name)
-        for name in ("Shakespeare's Pizza", 'Pi Pizzeria', 'Flatbranch Pub & Brewery', 'Hy-Vee Bakery/Deli'):
+        for name in ("Shakespeare's Pizza", 'Pi Pizzeria', 'Flatbranch Pub & Brewery', 'Hy-Vee Bakery/Deli',
+                     "Peggy Jean's Pies-Stadium", 'Ms Pizza', 'Highball', "Stephen's/ Star Cafe",
+                     'Elk\'s Lodge', 'Breaktime #3001'):
             self.assertTrue(dp._como_ships(name), name)
 
     def test_fetch_filters_floor_and_format_guard(self):

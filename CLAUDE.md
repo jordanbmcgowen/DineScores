@@ -1600,9 +1600,14 @@ read yet. The ones worth building next:
   changed). The list's last-inspection date can trail a new inspection by
   days, so the window never starts later than `COMO_REREAD_DAYS` (21) ago.
   The list has no establishment type: fraternity and sorority kitchens
-  (two Greek letters), care homes, church and school kitchens, concession
-  stands and staff cafeterias go by name (`COMO_EXCLUDED_NAME_RE`). No
-  coordinates (geocoded). `metro` is ''.
+  (two Greek letters), care homes, church and school kitchens, child care,
+  shelters, concession stands, staff cafeterias, dollar stores and
+  pharmacies go by name (`COMO_EXCLUDED_NAME_RE`: 182 of the first
+  backfill's 1,710 inspections; never a bare "stadium" or "ms", which took
+  a pie shop on Stadium Boulevard). No coordinates (geocoded). `metro` is
+  ''. First backfill from 2025-11-01 (2026-11-30): 860 facilities listed,
+  1,528 routine inspections, 651 places; 2,847 of 3,010 cited lines tiered
+  by their section.
 
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
