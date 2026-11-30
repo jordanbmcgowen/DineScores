@@ -863,7 +863,8 @@ class ExpansionConfigTests(unittest.TestCase):
         cfg = dp.MHD_METRO_JURISDICTIONS['ccbh']
         self.assertEqual(cfg, {'display_name': 'Cuyahoga County', 'default_city': 'Parma',
                                'state': 'OH', 'score_scale': 'none', 'metro': 'Cleveland',
-                               'programs': ['Food'], 'group': 'MHD metros (midweek)'})
+                               'programs': ['Food'], 'tiers': 'ohio-form',
+                               'group': 'MHD metros (midweek)'})
         self.assertNotIn('window_days', cfg, 'one-day windows: a 2-day window collapses re-inspections')
         self.assertEqual(dp.MHD_METRO_SLUG_GROUPS['cuyahoga'], ['ccbh'])
 

@@ -533,10 +533,15 @@ MHD_METRO_JURISDICTIONS = {
     # **<observation>'). ~200-230 food inspections a week (35-84 a day),
     # history from 2024-11-04. programName 'Food' | 'Schools' | 'Body Art' |
     # 'Pools' | 'Animal Venue'. `state` is null on some rows (default fills
-    # it). Every row is a detail page, hence the midweek group.
+    # it). Every row is a detail page, hence the midweek group. Scored on
+    # the state form's items, each item once, like every Ohio district
+    # ('ohio-form') since 2026-11-30; it shipped on keyword tiers before
+    # that, and its stored rows were regraded the same day
+    # (scripts/oh_regrade.py).
     'ccbh':                 {'display_name': 'Cuyahoga County', 'default_city': 'Parma',
                              'state': 'OH', 'score_scale': 'none', 'metro': 'Cleveland',
-                             'programs': ['Food'], 'group': 'MHD metros (midweek)'},
+                             'programs': ['Food'], 'tiers': 'ohio-form',
+                             'group': 'MHD metros (midweek)'},
     # Virginia (VDH) — the 33 district sub-sites, see _mhd_va_district above.
     # Richmond metro
     'va-richmond':          _mhd_va_district('Richmond City', 'Richmond', 'Richmond'),

@@ -1001,8 +1001,8 @@ read yet. The ones worth building next:
   `BOSTON_NOT_INSPECTED`. Stored rows were regraded the same day with
   `scripts/grading_regrade.py` (history export of the eight sources plus the
   full export; guarded seed and data.js patch). Still keyword-scored:
-  Cincinnati, Virginia, Cuyahoga, Houston, Chicago, NYC, San Francisco,
-  Delaware, Utah County.
+  Cincinnati, Virginia, Houston, Chicago, NYC, San Francisco, Delaware,
+  Utah County (Cuyahoga moved to Ohio's form items on 2026-11-30, below).
 - **Ohio's Standard Inspection Report is scored on its form items, each
   item once.** Every Ohio health district on the MyHealthDepartment portal
   prints the same state form and no score: a line is 'NN: 3717-1-xx.x(...)
@@ -1020,9 +1020,17 @@ read yet. The ones worth building next:
   inspections, 7,392 of 7,409 lines carrying an item): F by score on 9.7%
   of inspections with keywords, 2.3% with form tiers per line, 1.4% with
   each item once. The 39 districts of 2026-11-30 (`_mhd_oh_district`, slug
-  `ohio`, their own fetch group and Thursday run) and Summit County use it;
-  Cuyahoga's stored rows are still keyword-scored until its regrade is
-  decided. The districts share row filters: `programName` 'Food' only
+  `ohio`, their own fetch group and Thursday run), Summit County and, by
+  the owner's decision of 2026-11-30, Cuyahoga County use it. Cuyahoga's
+  stored rows were regraded the same day (`scripts/oh_regrade.py` on a
+  per-source D1 export with every inspection; guarded seed
+  `data/d1_seed_2026-11-30_cuyahoga_regrade.sql.gz` plus the same change in
+  data.js): 1,519 inspections and 1,373 of 2,097 restaurants moved, A 1,240
+  to 1,644, B 470 to 344, C 206 to 60, F 181 to 49; 6 places went down a
+  letter (A to B). An F the text rule gave stays: only an F the old score
+  alone explained is lifted. Re-run it the same way if the form table
+  changes: export with `sources`, dry run, then `--seed` and
+  `--write-data-js`. The districts share row filters: `programName` 'Food' only
   (pools, campgrounds and body art share the slugs), no 'Non-Commercial
   FSO' (school, church, hospital and care-home kitchens), vending,
   micro-market or mobile permit, and no visit whose purpose list names
