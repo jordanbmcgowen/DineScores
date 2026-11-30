@@ -60,6 +60,16 @@
    },
    "latest": "2026-11-19"
   },
+  "Cambridge MA": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "source's own newest row is 2026-11-02 (28d old); nothing newer published",
+    "latest": "2026-11-02",
+    "records": 671,
+    "status": "ok"
+   },
+   "latest": "2026-11-02"
+  },
   "Camden County NJ": {
    "last_run": {
     "at": "2026-11-30",
@@ -810,6 +820,10 @@
   "Broomfield Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
+  },
+  "Cambridge Inspectional Services": {
+   "group": "Cambridge MA",
+   "latest": "2026-11-02"
   },
   "Camden County NJ Department of Health": {
    "given_up": [
