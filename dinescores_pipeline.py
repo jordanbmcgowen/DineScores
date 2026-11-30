@@ -27358,6 +27358,37 @@ _FRESHNESS_HOLD_LOCK = threading.Lock()
 # over several runs is never given up. No age limit.
 FRESHNESS_HOLD_GIVE_UP_RUNS = 3
 
+# A failed fetch group turns the run red (which e-mails the owner) only when
+# it starts to look persistent: on its FAIL_ALERT_STREAK-th failing run in a
+# row, then every FAIL_REMIND_EVERY failing runs after that. Every failure is
+# still a warning in the run summary. Before this every run that met a county
+# server outage, an MHD ban window or a known poison page went red, so the
+# e-mails said nothing (2026-11-29/30: six red runs in two days, all known).
+FAILED_GROUP_STATUSES = ('error', 'blocked', 'skipped')
+FAIL_ALERT_STREAK = 2
+FAIL_REMIND_EVERY = 6
+
+
+def _fail_streak(prev_group, status):
+    """This run's count of failing runs in a row for a group, from its
+    freshness entry before this run. A group that was already failing when
+    the count was introduced starts past the alert, not at it."""
+    if status not in FAILED_GROUP_STATUSES:
+        return 0
+    if 'fail_streak' in prev_group:
+        before = int(prev_group.get('fail_streak') or 0)
+    else:
+        prev_status = (prev_group.get('last_run') or {}).get('status')
+        before = FAIL_ALERT_STREAK if prev_status in FAILED_GROUP_STATUSES else 0
+    return before + 1
+
+
+def _fail_alert(streak):
+    """Whether a group failing `streak` runs in a row should fail the run."""
+    if streak < FAIL_ALERT_STREAK:
+        return False
+    return (streak - FAIL_ALERT_STREAK) % FAIL_REMIND_EVERY == 0
+
 # A fetcher that shipped only PART of its window (a breaker tripped, the
 # deadline cut its detail phase) reports the group's real status here, since
 # it ships records and _record_group would otherwise call the run 'ok'.
@@ -27454,6 +27485,13 @@ def _record_group(group, records, status=None, detail=''):
         else:
             source_state.pop('pending_details', None)
     g = _FRESHNESS['groups'].setdefault(group, {})
+    streak = _fail_streak(g, status)
+    if streak:
+        g['fail_streak'] = streak
+        outcome['fail_streak'] = streak
+        outcome['alert'] = _fail_alert(streak)
+    else:
+        g.pop('fail_streak', None)
     g['last_run'] = outcome
     by_source = defaultdict(str)
     for r in records:
