@@ -22100,7 +22100,7 @@ def _mi_sentence(s):
     if not s.isupper():
         return s
     s = re.sub(r'(^|[.!?:]\s+)([a-z])', lambda m: m.group(1) + m.group(2).upper(), s.lower())
-    s = re.sub(r'\b(tcs|pic|rte|phf)\b', lambda m: m.group(1).upper(), s)
+    s = re.sub(r'\b(tcs|pic|rte|phf)\b', lambda m: m.group(1).upper(), s, flags=re.I)
     return re.sub(r'(\d\s?)(f|ppm)\b', lambda m: m.group(1) + ('F' if m.group(2) == 'f' else 'ppm'), s)
 
 
