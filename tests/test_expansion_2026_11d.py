@@ -1193,7 +1193,100 @@ class BerkeleyTest(unittest.TestCase):
         self.assertIn("(('berkeley',), BERK_GROUP, fetch_berkeley)", src)
         self.assertIn(dp.BERK_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
         self.assertIn(dp.BERK_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
-        self.assertIn(' berkeley"', _workflow_sunday() + '"')
+        self.assertIn(' berkeley ', _workflow_sunday())
+
+
+class BoulderCountyTest(unittest.TestCase):
+    def setUp(self):
+        self.by = {}
+        for r in json.loads(_read('boulder', 'rows_sample.json')):
+            self.by.setdefault(r['business_id'], []).append(r)
+
+    def test_tier_bases(self):
+        t = dp._boco_tier
+        self.assertEqual(t('3-304.12 In-Use Utensils, Between-Use Storage (C).Observed ice scoop stored in the ice.'),
+                         ('core', 'stated'))
+        self.assertEqual(t('3-501.16(A)(1) Time/Temperature Control for Safety Food, Hot and Cold Holding (P), Observed'
+                           ' hot hold taquitos at 125*F')[0], 'priority')
+        # the state library's tier for the section the line opens with
+        self.assertEqual(t('6-301.12 Hand Drying Provisions. The hand sink does not have paper towels.')[0],
+                         'priority_foundation')
+        self.assertEqual(t('2-102.12(A) Certified Food Protection Manager - The facility does not have one on site.')[0],
+                         'core')
+        self.assertEqual(t('Observed no soap. 6-301.11 Handwashing Cleanser, Availability.'), ('priority_foundation', 'section'))
+        self.assertEqual(t('23. Proper date marking and disposition Observed a container of cooked beans dated 11/4'),
+                         ('priority_foundation', 'item'))
+        self.assertEqual(t('08 - Hands clean & properly washed  Observed employee handling soiled equipment'),
+                         ('priority', 'item'))
+        self.assertEqual(t('FV2 2-102.12(A) Comment: Proof of a Certified Food Protection Manager was not provided.')[0],
+                         'core')
+        self.assertEqual(t('Observed the back door propped open.')[1], 'keyword')
+        # a designation in the observation, far from the citation, is not the line's tier
+        self.assertEqual(t('Keep the cooler closed. ' + 'x' * 300 + ' 3-304.12 In-Use Utensils (P).')[1], 'keyword')
+
+    def test_build(self):
+        rec, basis = dp._boco_build(self.by['FA0000103'])
+        self.assertEqual((rec['name'], rec['city'], rec['state'], rec['zip']), ('7-Eleven 1610-39738', 'Lafayette', 'CO', '80026'))
+        self.assertEqual(len(rec['zip']), 5)
+        self.assertEqual(rec['inspection_date'], '2026-04-06')
+        self.assertEqual(rec['results'], 'Reinspection Required (55 points)')
+        self.assertIsNone(rec['original_score'])            # the county's index runs the other way
+        self.assertEqual(rec['total_violations'], 4)
+        self.assertEqual(rec['risk_score'], 100 - 5 * rec['priority_violations']
+                         - 2 * rec['priority_foundation_violations'] - rec['core_violations'])
+        self.assertEqual(sum(basis.values()), 4)
+        self.assertEqual(rec['source_id'], 'boulder_FA0000103_202604061137')
+        self.assertTrue(rec['latitude'] and rec['longitude'] < 0)
+
+    def test_repeated_rows_count_once(self):
+        rows = self.by['FA0000101']
+        self.assertEqual(len(rows), 4)
+        rec, _ = dp._boco_build(rows)
+        self.assertEqual(rec['total_violations'], 2)
+
+    def test_closure_caps(self):
+        rec, _ = dp._boco_build(self.by['FA0000534'])
+        self.assertEqual(rec['risk_score'], dp.MHD_CLOSED_RISK_CAP)
+        self.assertTrue(rec['results'].startswith('Closure'))
+        again = [dict(r, result='Pass') for r in self.by['FA0000534']]
+        self.assertGreater(dp._boco_build(again)[0]['risk_score'], dp.MHD_CLOSED_RISK_CAP)
+
+    def test_notes_are_not_findings_and_no_clean_guess(self):
+        base = self.by['FA0000103']
+        note = dict(base[0], comment='Corrected since last inspection. PIC performing duties.', g6_act_typ='Re-Inspection')
+        rec, _ = dp._boco_build([note, base[1]])
+        self.assertEqual(rec['total_violations'], 1)
+        # points or a failed verdict with nothing published is never a clean 100
+        self.assertEqual(dp._boco_build([dict(base[0], comment='')])[0], None)
+        self.assertEqual(dp._boco_build([dict(base[0], comment='', score='0', result='Reinspection Required')])[0], None)
+        clean, _ = dp._boco_build([dict(base[0], comment='', score='0', result='Pass')])
+        self.assertEqual((clean['risk_score'], clean['violations']), (100, []))
+
+    def test_left_out(self):
+        self.assertEqual(dp._boco_build(self.by['FA0000213']), (None, 'school or institution by name'))
+        self.assertEqual(dp._boco_build(self.by['FA0000826']), (None, 'school or institution by name'))    # a church
+        self.assertEqual(dp._boco_build(self.by['FA0000703']), (None, 'no name or address'))
+        self.assertEqual(dp._boco_build([dict(self.by['FA0000103'][0], result='Voluntary Closure')]),
+                         (None, 'a verdict the fetcher does not know'))
+        self.assertEqual(dp._boco_build([dict(self.by['FA0000103'][0], rec_date=None)]), (None, 'no date'))
+
+    def test_fetch_groups_by_business_and_time_and_never_holds(self):
+        rows = [r for v in self.by.values() for r in v]
+        with mock.patch.object(dp, '_socrata_fetch_pages', return_value=rows) as fetch, \
+                mock.patch.object(dp, '_hold_freshness') as hold:
+            out = dp.fetch_boulder(since_date='2026-11-20')
+        self.assertNotIn('2026-11-20', fetch.call_args[0][1]['$where'])     # the county posts months late
+        self.assertEqual(len(out), 5)
+        hold.assert_not_called()
+        with mock.patch.object(dp, '_socrata_fetch_pages', return_value=rows):
+            with self.assertRaises(RuntimeError):
+                dp.fetch_boulder()
+
+    def test_registered(self):
+        self.assertIn("(('boulder', 'longmont'), BOCO_GROUP, fetch_boulder)", _pipeline_source())
+        self.assertIn(dp.BOCO_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(dp.BOCO_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(' boulder"', _workflow_sunday() + '"')
 
 
 if __name__ == '__main__':

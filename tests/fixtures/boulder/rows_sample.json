@@ -1,0 +1,404 @@
+[
+ {
+  "business_id": "FA0000101",
+  "name": "7-ELEVEN #13164B",
+  "address": "2605 VALMONT ROAD",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80304",
+  "rec_date": "2026-01-06T15:57:00.000",
+  "score": "15",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "3-501.16(A)(1) Time/Temperature Control for Safety Food, Hot and Cold Holding (P), Observed hot hold taquitos at 125*F,  hot hold hamburgers at 118*F. All cooked foods being held for service need to be held at a temperature of 135 degrees or hotter. Education provided to owner.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.26273,
+    40.02953
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000101",
+  "name": "7-ELEVEN #13164B",
+  "address": "2605 VALMONT ROAD",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80304",
+  "rec_date": "2026-01-06T15:57:00.000",
+  "score": "15",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "3-501.19 Time as a Public Health Control. Case with cooked chicken sandwiches and hamburgers was at 118*F, but facility uses TPHC and discards items after 2 hours. At the time of inspection this establishment was not following its own written procedures for using TPHC.  In order to use time as a temperature control written procedures need to be on site and available for the Department to review. Additionally, the food shall be marked or otherwise identified to indicate the time that is 4 hours past the point in time when the food is removed from temperature control; Also, the food shall be cooked and served, served at any temperature if ready to eat, or discarded, within 4 hours from the point in time when the food is removed from temperature control. Food discarded by owner.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.26273,
+    40.02953
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000101",
+  "name": "7-ELEVEN #13164B",
+  "address": "2605 VALMONT ROAD",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80304",
+  "rec_date": "2026-01-06T15:57:00.000",
+  "score": "15",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "3-501.16(A)(1) Time/Temperature Control for Safety Food, Hot and Cold Holding (P), Observed hot hold taquitos at 125*F,  hot hold hamburgers at 118*F. All cooked foods being held for service need to be held at a temperature of 135 degrees or hotter. Education provided to owner.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.26273,
+    40.02953
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000101",
+  "name": "7-ELEVEN #13164B",
+  "address": "2605 VALMONT ROAD",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80304",
+  "rec_date": "2026-01-06T15:57:00.000",
+  "score": "15",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "3-501.19 Time as a Public Health Control. Case with cooked chicken sandwiches and hamburgers was at 118*F, but facility uses TPHC and discards items after 2 hours. At the time of inspection this establishment was not following its own written procedures for using TPHC.  In order to use time as a temperature control written procedures need to be on site and available for the Department to review. Additionally, the food shall be marked or otherwise identified to indicate the time that is 4 hours past the point in time when the food is removed from temperature control; Also, the food shall be cooked and served, served at any temperature if ready to eat, or discarded, within 4 hours from the point in time when the food is removed from temperature control. Food discarded by owner.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.26273,
+    40.02953
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000103",
+  "name": "7-ELEVEN 1610-39738",
+  "address": "1285 W BASELINE ROAD",
+  "b1_situs_city": "LAFAYETTE",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80026",
+  "rec_date": "2026-04-06T11:37:00.000",
+  "score": "55",
+  "result": "Reinspection Required",
+  "g6_act_typ": "Routine",
+  "comment": "6-301.12 Hand Drying Provisions. The hand sink by the 3 compartment sink does not have paper towels available.  Each hand washing sink or group of adjacent hand washing sink shall be provided with: individual, disposable towels.  PIC supplied paper towels to the hand sink.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.10469,
+    40.00066
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000103",
+  "name": "7-ELEVEN 1610-39738",
+  "address": "1285 W BASELINE ROAD",
+  "b1_situs_city": "LAFAYETTE",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80026",
+  "rec_date": "2026-04-06T11:37:00.000",
+  "score": "55",
+  "result": "Reinspection Required",
+  "g6_act_typ": "Routine",
+  "comment": "3-501.16 Hot holding. Chicken nuggets in the hot hold unit were found at 112\u00b0F. PIC showed label that the food had been there for approximately an hour. PIC removed the food and reheated it to 165\u00b0F. Provided handouts with proper reheating, cold and hot holding temperatures.   Time/temperature control for safety food shall be maintained at 135\u00b0F or above at all times during hot holding.   Talked to the PIC and he immediately reheated foods to 165\u00b0F and will ensure to maintain foods at 135\u00b0F or above at all times during hot holding.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.10469,
+    40.00066
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000103",
+  "name": "7-ELEVEN 1610-39738",
+  "address": "1285 W BASELINE ROAD",
+  "b1_situs_city": "LAFAYETTE",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80026",
+  "rec_date": "2026-04-06T11:37:00.000",
+  "score": "55",
+  "result": "Reinspection Required",
+  "g6_act_typ": "Routine",
+  "comment": "2-102.11 Demonstration of knowledge. Person in charge (PIC) didn't know the proper cooking or reheating temperatures.  Based on the risks inherent to the food operation, during inspections and upon request the person in charge (PIC) shall demonstrate to the regulatory authority knowledge of foodborne disease prevention,  The PIC should be knowledgeable in the basic food safety practices. Provided handouts",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.10469,
+    40.00066
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000103",
+  "name": "7-ELEVEN 1610-39738",
+  "address": "1285 W BASELINE ROAD",
+  "b1_situs_city": "LAFAYETTE",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80026",
+  "rec_date": "2026-04-06T11:37:00.000",
+  "score": "55",
+  "result": "Reinspection Required",
+  "g6_act_typ": "Routine",
+  "comment": "2-102.12 Certified Food Protection Manager  (CFPM) The facility does not have a CFPM on site during operating hours.   The PIC shall be a certified food protection manager who has shown proficiency of required information through passing a test that is part of an accredited program.  A CFPM shall be present all times during operating hours.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.10469,
+    40.00066
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000126",
+  "name": "A SPICE OF LIFE",
+  "address": "2108 55TH STREET",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80301",
+  "rec_date": "2025-11-17T18:09:00.000",
+  "score": "27",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "08 - Hands clean & properly washed  Observed employee handeling soiled equipment, taking equiment to the dish washing area, removed gloves, entered walk in unit to gather raw vegetables for prep, return to food prep area and donned new gloves without washing hands prior to doning gloves or when changing tasks.   2-301.14 When to Wash  Food employees shall wash their hands immediately before engaging in food preparation and after handling soiled equipment or utensils, during food preparation, as often as necessary to remove soil and contamination when changing tasks and before donning gloves to prepare ready to eat foods.  Person in charge spoke to employee, instructing employee  to wash hands before doning gloves to prep food, and when removing gloves and changing tasks.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.22479,
+    40.02128
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000126",
+  "name": "A SPICE OF LIFE",
+  "address": "2108 55TH STREET",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80301",
+  "rec_date": "2025-11-17T18:09:00.000",
+  "score": "27",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "05 - Procedures for responding to vomiting and diarrheal events No written procedures for responding to vomiting or diarrheal events available in establishment.  2-501.11 Clean-up of Vomiting and Diarrheal Events; A food establishment shall have written procedures for employees to follow when responding to vomiting or diarrheal events.  Inspector provided copy of written procedure via email. Education provided",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.22479,
+    40.02128
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000126",
+  "name": "A SPICE OF LIFE",
+  "address": "2108 55TH STREET",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80301",
+  "rec_date": "2025-11-17T18:09:00.000",
+  "score": "27",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "23. Proper date marking and disposition Observed a container of cooked beans and corn date marked 11/4, a container of red salsa and a medley of cooked zucchini, yellow squash and carrot with no date mark in the walk in refrigerator.  3-501.17(A) Ready-to-Eat, Time/Temperature Control for Safety Food, Date Marking. (A) ... refrigerated, READY-TO-EAT, TIME/TEMPERATURE CONTROL FOR SAFETY FOOD prepared and held in a FOOD ESTABLISHMENT for more than 24 hours shall be clearly marked to indicate the date or day by which the FOOD shall be consumed on the PREMISES, sold, or discarded when held at a temperature of 41\u00baF or less for a maximum of 7 days. The day of preparation shall be counted as Day 1  3-501.18 (A) (2) Ready-to-Eat, Time/Temperature Control for Safety Food, Disposition. (A) A FOOD specified in 3-501.17(A)  shall be discarded if it Is in a container or PACKAGE that does not bear a date.  Person in charge discarded items. Education provided.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.22479,
+    40.02128
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000126",
+  "name": "A SPICE OF LIFE",
+  "address": "2108 55TH STREET",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80301",
+  "rec_date": "2025-11-17T18:09:00.000",
+  "score": "27",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "41. Wiping cloths; properly used and stored  Obseved wet wiping cloths on food prep counter, being used and held on the counter.   3-304.14 Wiping Cloths, Use Limitation. Cloths in-use for wiping counters and other equipment surfaces shall be held between uses in a chemical sanitizer solution at a concentration specified under \u00a7 4-501.114  Food employee filled sanitizer bucket with appropriate sanitizer solution (quaternary ammonia reading at 300-400 PPM)  and placed wiping clothes in bucket. Education provided.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.22479,
+    40.02128
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000213",
+  "name": "ANGEVINE MIDDLE SCHOOL",
+  "address": "11150 SOUTH",
+  "b1_situs_city": "LAFAYETTE",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "800262744",
+  "rec_date": "2025-10-06T08:20:00.000",
+  "score": "20",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "3-501.16 Time/temperature control for food safety. Observed cooked chicken drums in the steam table at temperatures ranging from 112\u00b0F to 120\u00b0F, while other foods were found at 135\u00b0F.   Time/temperature control for food safety shall be maintained at 135\u00b0F at all times during hot holding.   Talked to the kitchen manager, and she states she cooked the chicken drums to a minimum temperature of 165\u00b0F. The chicken had been cooked for less than an hour and a half, so it was safe to serve."
+ },
+ {
+  "business_id": "FA0000534",
+  "name": "BUTTON ROCK BAKERY & DELI",
+  "address": "400 W SOUTH BOULDER ROAD",
+  "b1_situs_city": "LAFAYETTE",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80026",
+  "rec_date": "2026-03-06T14:19:00.000",
+  "score": "20",
+  "result": "Closure",
+  "g6_act_typ": "Routine",
+  "comment": "8-404.11 Ceasing Operations and Reporting. The facility's drainage by the dishwashing machine has sewage overflow.   Permit holder shall immediately discontinue operations and notify the regulatory authority if an imminent health hazard may exist because of an emergency such as a fire, flood, extended interruption of electrical or water service, SEWAGE backup, misuse of poisonous or toxic materials, onset of an apparent foodborne illness outbreak, gross insanitary occurrence or condition, or other circumstance that may endanger public health.  After discussing with supervisor, it was decided to close the facility until the sewage overflow is completely fixed. Talked to staff and owners and the facility was immediately closed to the public. The owner will reach out to BCPH for a reopening inspection.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.09496,
+    39.98599
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000703",
+  "name": "DANNYS TACOS",
+  "rec_date": "2026-01-12T17:22:00.000",
+  "score": "5",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "7-102.11 Common Name- Working Containers (Pf)  Observation: A sanitizer spray bottle, unlabeled, is located next to the 3-compartment sink.  Code Citation: Working containers used for storing cleaners and sanitizers taken from bulk supplies shall be clearly and individually identified with  the common name of the material.  7-204.11 Sanitizers, Criteria-Chemicals (P)  Observation: Observed sanitizer buckets with chlorine concentration above 200 ppm.  Code Citation: Chlorine sanitizer solutions shall be 50-200 ppm for sanitizing purposes.  COS: Education provided. Sanitizer remixed and bottle label upon request."
+ },
+ {
+  "business_id": "FA0000826",
+  "name": "FIRST UNITED METHODIST CHURCH OF BOULDER",
+  "address": "1421 SPRUCE STREET",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80302",
+  "rec_date": "2026-08-04T16:32:00.000",
+  "score": "20",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "4-501.114 Manual and Mechanical Warewashing Equipment, Chemical Sanitization-Temperature, pH, Concentration and Hardness (P) The chlorine residual at the dish machine was tested at zero ppm then at 25ppm. All food contact surfaces shall be washed, rinsed, and sanitized using heat or approved chemicals (chlorine for this facility). Building manager will work on restoring proper chlorine level before next church meal.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.27716,
+    40.01957
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000826",
+  "name": "FIRST UNITED METHODIST CHURCH OF BOULDER",
+  "address": "1421 SPRUCE STREET",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80302",
+  "rec_date": "2026-08-04T16:32:00.000",
+  "score": "20",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "6-501.111 Controlling Pests (C).Observed mouse droppings in the kitchen. Pests need to be controlled in the retail food facility. Education provided and facility does have mouse pest control.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.27716,
+    40.01957
+   ]
+  }
+ },
+ {
+  "business_id": "FA0000826",
+  "name": "FIRST UNITED METHODIST CHURCH OF BOULDER",
+  "address": "1421 SPRUCE STREET",
+  "b1_situs_city": "BOULDER",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80302",
+  "rec_date": "2026-08-04T16:32:00.000",
+  "score": "20",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "3-501.16(A)(2) Time/Temperature Control for Safety Food, Hot and Cold Holding (P). All items in white refrigerator at 50*F-60*F. Except during preparation, cooking, cooling, hot holding, or when time is used as the public health control time/temperature control for safety food shall be maintained at 41 degrees f or less.Items moved to separate cooler or iced. Building             manager to discard all items and not have it used.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.27716,
+    40.01957
+   ]
+  }
+ },
+ {
+  "business_id": "FA0001214",
+  "name": "LONGMONT PROTOS PIZZA",
+  "address": "600 S AIRPORT ROAD",
+  "b1_situs_city": "LONGMONT",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80503",
+  "rec_date": "2025-11-14T15:47:00.000",
+  "score": "5",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "2-102.12 - Certified Food Protection Manager - The facility does not have a certified food protection manager on site.   The person in charge shall be a certified food protection manager who has shown proficiency in the required information through passing a test that is part of an accredited program.  The owner is in the middle of taking the class",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.15419,
+    40.15113
+   ]
+  }
+ },
+ {
+  "business_id": "FA0001214",
+  "name": "LONGMONT PROTOS PIZZA",
+  "address": "600 S AIRPORT ROAD",
+  "b1_situs_city": "LONGMONT",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80503",
+  "rec_date": "2025-11-14T15:47:00.000",
+  "score": "5",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "3-501.17 - The facility has ready-to-eat time/temperature controlf food in the reach-in cooling unit without the proper date mark.  refrigerated, ready-to-eat, time/temperature control for food safety prepared and held in a food establishment for more than 24 hours shall be clearly marked to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded when held at a temperature of 41\u00baF or less for a maximum of 7 days. The day of preparation shall be counted as Day 1.  Talked to the owner, and they will be date-marking food with the month and date.",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.15419,
+    40.15113
+   ]
+  }
+ },
+ {
+  "business_id": "FA0001214",
+  "name": "LONGMONT PROTOS PIZZA",
+  "address": "600 S AIRPORT ROAD",
+  "b1_situs_city": "LONGMONT",
+  "b1_situs_state": "CO",
+  "b1_situs_zip": "80503",
+  "rec_date": "2025-11-14T15:47:00.000",
+  "score": "5",
+  "result": "Pass",
+  "g6_act_typ": "Routine",
+  "comment": "2-102.12 - Certified Food Protection Manager - The facility does not have a certified food protection manager on site.   The person in charge shall be a certified food protection manager who has shown proficiency in the required information through passing a test that is part of an accredited program.  The owner is in the middle of taking the class",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    -105.15419,
+    40.15113
+   ]
+  }
+ }
+]

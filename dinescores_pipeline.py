@@ -24025,6 +24025,181 @@ def fetch_berkeley(since_date=None, limit=None):
     return results
 
 
+# ─── BOULDER COUNTY CO (Socrata, one row per cited item) ────────────────
+# Boulder County Public Health republished its inspections as a new set on
+# data.colorado.gov in 2025 (6ytb-f2cq, "2025-present", probed 2026-11-30;
+# the 2013-2025 set tuvj-xz3m is the one the 2026-11-02 survey found stale):
+# one row per comment of an inspection, each repeating the business, the
+# date and time, the type (Routine / Re-Inspection), the county's risk index
+# (points, lower is better) and its verdict (Pass / Reinspection Required /
+# Closure). An inspection is a business id and a timestamp. The comment is
+# the inspector's line on Colorado's statewide form, written five ways: the
+# library section first ("3-304.12 In-Use Utensils ... (C). Observed ..."),
+# the form item first ("28. Toxic substances ..."; "16 - Food contact
+# surfaces ..."), or the observation alone. The tier is read as on the ten
+# Colorado portals: the designation printed after the provision's title,
+# else the state library's tier for the section the line cites
+# (_pa_code_tier on the first citation), else the form item's usual tier
+# (CO_ITEM_TIERS), else keywords; 100 - 5P - 2PF - C, and a Closure caps
+# the score at 65 like the other Colorado sources (closed_is_f). The
+# county's index is never shipped as a score. Every inspection in the set
+# cites something (a visit with nothing cited is not published), so a visit
+# whose comments are all empty ships only on a Pass with 0 points. Schools,
+# churches, caterers and mobile units go by name. The county posts in batches
+# months late (newest row 2026-09 on 2026-11-30), so every run re-reads
+# BOCO_REREAD_DAYS and nothing is held.
+BOCO_URL = 'https://data.colorado.gov/resource/6ytb-f2cq.json'
+BOCO_PAGE_URL = 'https://data.colorado.gov/Health/Restaurant-Inspections-in-Boulder-County-2025-prese/6ytb-f2cq'
+BOCO_GROUP = 'Boulder County CO'
+BOCO_SOURCE = 'Boulder County Public Health'
+BOCO_REREAD_DAYS = 150
+BOCO_HISTORY_DAYS = 500
+BOCO_TEST_WINDOW_DAYS = 120
+BOCO_MIN_ROWS_PER_YEAR = 500         # the set carries ~2,500 rows a year
+BOCO_PREFIX_RE = re.compile(r'^\s*(?:FV\d+\s+|OBSERVATION:\s*(?:\(Correct By [^)]*\)\s*)?)', re.I)
+BOCO_PRINTED_RE = re.compile(r'\((P|Pf|PF|C)\)')
+BOCO_SECTION_RE = re.compile(r'\b(\d-\d{3}\.\d{2,3}(?:\s*\([A-Za-z0-9]{1,2}\))*)')
+BOCO_ITEM_RE = re.compile(r'^\s*0?(\d{1,2})\s*(?:[.:]|\s-)?\s+(?=[A-Z])')
+# a re-inspection's note that an item is fixed, and the marks inspectors leave on items that are in compliance
+BOCO_NOTE_RE = re.compile(r'^(?:corrected (?:from|since) (?:the )?last inspection|x$|(?:\d+\.\s*)?no\s*[=-]\s*not observed)', re.I)
+BOCO_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:church|parish|synagogue|mosque|pre-?school|child ?care|day ?care|montessori|food truck|mobile|"
+    r"catering|caterers?|commissary|camp)\b", re.I)
+BOCO_HEAD = 160                      # the citation and its title open the line; the rest is the observation
+
+
+def _boco_tier(comment):
+    """(tier, basis) for one comment: 'stated' (a designation printed in the
+    line's head), 'section', 'item' or 'keyword'."""
+    text = BOCO_PREFIX_RE.sub('', ' '.join((comment or '').split()))
+    head = text[:BOCO_HEAD]
+    stated = _co_line_tier(text)
+    if stated:
+        return stated, 'stated'
+    m = BOCO_PRINTED_RE.search(head)
+    sec = BOCO_SECTION_RE.search(head)
+    if m and sec and sec.start() < m.start():
+        return CO_TIER_NAMES[m.group(1).lower()], 'stated'
+    if sec:
+        tier = _pa_code_tier(sec.group(1))
+        if tier:
+            return tier, 'section'
+    item = BOCO_ITEM_RE.match(text)
+    if item and CO_ITEM_TIERS.get(int(item.group(1))):
+        return CO_ITEM_TIERS[int(item.group(1))], 'item'
+    return classify_violation(text)[1], 'keyword'
+
+
+def _boco_build(rows):
+    """(record, {basis: lines}) for one inspection (its rows), or (None, why)."""
+    head = rows[0]
+    q = lambda v: ' '.join(str(v or '').split())
+    stamp = str(head.get('rec_date') or '')
+    date = stamp[:10]
+    try:
+        datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return None, 'no date'
+    name, street, city = q(head.get('name')), q(head.get('address')), q(head.get('b1_situs_city'))
+    if not name or not street or not city or not head.get('business_id'):
+        return None, 'no name or address'
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or BOCO_EXCLUDED_NAME_RE.search(name):
+        return None, 'school or institution by name'
+    verdict = q(head.get('result'))
+    if verdict not in ('Pass', 'Reinspection Required', 'Closure'):
+        return None, 'a verdict the fetcher does not know'
+    violations, seen, basis = [], set(), defaultdict(int)
+    for r in rows:
+        text = q(r.get('comment'))
+        if not text or text in seen or BOCO_NOTE_RE.match(text):
+            continue
+        seen.add(text)
+        tier, how = _boco_tier(text)
+        basis[how] += 1
+        violations.append([classify_violation(text)[0], tier, text[:600]])
+    try:
+        index = int(float(head.get('score')))
+    except (TypeError, ValueError):
+        index = None
+    if not violations and (index or verdict != 'Pass'):
+        return None, 'points or a failed verdict with no comment published'    # never a clean 100
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    if verdict == 'Closure':
+        risk = min(risk, MHD_CLOSED_RISK_CAP)
+    lat = lng = None
+    try:
+        lng, lat = (float(x) for x in head['location']['coordinates'][:2])
+    except (KeyError, TypeError, ValueError):
+        pass
+    points = '' if index is None else f' ({index} points)'
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _nc_title(street),
+        'city': _nc_title(city),
+        'state': 'CO',
+        'zip': q(head.get('b1_situs_zip'))[:5],
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': None,            # the county's index runs the other way (0 is best)
+        'risk_score': risk,
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': q(head.get('g6_act_typ')) or 'Routine',
+        'results': f'{verdict}{points}',
+        'source': BOCO_SOURCE,
+        'source_url': BOCO_PAGE_URL,
+        'source_id': f"boulder_{head['business_id']}_{re.sub(r'[^0-9]', '', stamp)[:12]}",
+        'metro': '',                       # like the other Front Range counties
+    }, basis
+
+
+def fetch_boulder(since_date=None, limit=None):
+    """Fetch Boulder County CO inspections (see the section notes)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=BOCO_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=BOCO_TEST_WINDOW_DAYS if limit else BOCO_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Boulder County CO data (since={since}, limit={limit})")
+    params = {'$where': f"rec_date >= '{since}T00:00:00'", '$order': 'business_id, rec_date, :id',
+              '$limit': 5000, '$offset': 0}
+    rows = _socrata_fetch_pages(BOCO_URL, params, None)
+    days = (now - datetime.strptime(since, '%Y-%m-%d')).days
+    if days >= 365 and len(rows) < BOCO_MIN_ROWS_PER_YEAR:
+        raise RuntimeError(f'Boulder County CO: only {len(rows)} rows since {since}; the dataset changed')
+    by_visit = defaultdict(list)
+    for r in rows:
+        by_visit[(str(r.get('business_id') or ''), str(r.get('rec_date') or ''))].append(r)
+    results, skipped, basis = [], defaultdict(int), defaultdict(int)
+    for _, visit_rows in sorted(by_visit.items()):
+        rec, info = _boco_build(visit_rows)
+        if rec is None:
+            skipped[info] += 1
+            continue
+        results.append(rec)
+        for how, n in info.items():
+            basis[how] += n
+    if skipped.get('a verdict the fetcher does not know', 0) > max(5, len(by_visit) * 0.05):
+        raise RuntimeError('Boulder County CO: the result column changed')
+    if skipped:
+        log.info(f"  Boulder County CO: skipped {dict(skipped)}")
+    log.info(f"  Boulder County CO: tier from {dict(basis)}")
+    results.sort(key=lambda r: r['inspection_date'])
+    if results:
+        _note_source_lag(BOCO_GROUP, results[-1]['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    log.info(f"Boulder County CO: {len(results)} inspections from {len(rows)} rows")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -25472,6 +25647,7 @@ def main():
             (('marin',), MARIN_GROUP, fetch_marin),
             (('cambridge',), CAMB_GROUP, fetch_cambridge),
             (('berkeley',), BERK_GROUP, fetch_berkeley),
+            (('boulder', 'longmont'), BOCO_GROUP, fetch_boulder),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),

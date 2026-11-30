@@ -39,7 +39,8 @@ County MO (Liberty, Gladstone, Excelsior Springs, Kearney, North Kansas
 City), Lake County IL (Waukegan, Gurnee, Highland Park, Libertyville,
 Mundelein, Vernon Hills), Camden County NJ (Camden, Cherry Hill,
 Pennsauken, Voorhees, Haddonfield) and Madison County IN (Anderson,
-Elwood, Alexandria, Pendleton), Cambridge MA and Berkeley CA)
+Elwood, Alexandria, Pendleton), Cambridge MA, Berkeley CA and Boulder
+County CO (Boulder, Longmont, Lafayette, Louisville))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -504,7 +505,7 @@ people covered per unit of work:
   (letter grades only, no ids or dates), Collin and Denton county programs,
   Hays County TX, Long Beach CA (nothing online), Cleveland proper (own
   department, not on the county portal). Earlier findings stand: Boulder
-  County stale, Alameda County quarterly violation rows only, Allegheny
+  County's old set stale (the new one shipped 2026-11-30), Alameda County quarterly violation rows only, Allegheny
   placards only, Hawaii's Tyler host resets connections, Albuquerque's CSV
   header-only since 2020; no machine-readable source for Denver,
   Charlotte, Milwaukee, Madison,
@@ -1452,6 +1453,26 @@ read yet. The ones worth building next:
   counts. The city's program codes are stripped from names ("CEDAR MARKET -
   1642", "... 1099/1615"). Both are `metro` '' and neither holds.
 
+- **Boulder County CO is back, on a new Socrata set.** The 2013-2025 set
+  the survey found stale (`tuvj-xz3m`) was replaced by `6ytb-f2cq`
+  ("2025-present") on data.colorado.gov; `fetch_boulder` reads it. One row
+  per inspector's comment, an inspection being a business id and a
+  timestamp; the county's score is its risk index (points, 0 is best) and is
+  never shipped as a score; the verdict is Pass / Reinspection Required /
+  Closure and a Closure caps at 65 like the other Colorado sources. Comments
+  are written five ways (library section first, form item first as "28." or
+  "16 -", an "FV2" or "OBSERVATION:" prefix, or the observation alone):
+  `_boco_tier` takes the designation printed in the line's first 160
+  characters, else the library's tier for the first section cited
+  (`_pa_code_tier`), else the form item's usual tier, else keywords (53% /
+  24% / 13% / 10% of 2,683 lines). Every inspection in the set cites
+  something (a clean visit is not published), so an inspection whose
+  comments are all empty ships only on a Pass with 0 points. A
+  re-inspection's "Corrected since last inspection" note is not a finding.
+  The county posts in batches months late (newest row 2026-09 on
+  2026-11-30): every run re-reads 150 days and nothing is held. Schools,
+  churches, caterers and mobile units go by name.
+
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
   facility, reads every food permit (`programs`, then `inspections`: a
@@ -1522,8 +1543,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   Oklahoma and Mississippi (form items at their usual tier), the eight
   Michigan counties, Clay County MO, Lake County IL (the county's P / PF /
   C), Camden County NJ and Madison County IN (form items at their usual
-  tier), Cambridge MA (the designation the city prints) and Berkeley CA
-  (major / minor flags)) /
+  tier), Cambridge MA (the designation the city prints), Berkeley CA
+  (major / minor flags) and Boulder County CO (Colorado's library)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
