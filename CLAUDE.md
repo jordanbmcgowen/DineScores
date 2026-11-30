@@ -1,8 +1,8 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~69k restaurants embedded client-side (the 24 MB cap; 9,702 cities since
-2026-11-30, each city's share sized on its true restaurant count), ~624k in
+~69k restaurants embedded client-side (the 24 MB cap; 9,836 cities since
+2026-11-30, each city's share sized on its true restaurant count), ~629k in
 the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
 Raleigh, Miami/Tampa/Orlando, Louisville, Minneapolis, Cincinnati,
@@ -600,8 +600,8 @@ read yet. The ones worth building next:
   3% of their size before the rebuild (uncapped they took 18% against New
   York's 0.2%); once the pools are full no cap is needed. A missing sizes
   file falls back to the old rule and never stops a run. Refresh the file at
-  every expansion. On 2026-11-30 the floors alone were 56,587 of the ~70,000
-  records that fit (9,702 cities): about 2,000 more towns and the floor has
+  every expansion. On 2026-11-30 the floors alone were 57,594 of the ~69,000
+  records that fit (9,836 cities): about 2,000 more towns and the floor has
   to drop again.
   History: the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
@@ -1190,7 +1190,8 @@ read yet. The ones worth building next:
   shared throttle, 1 request a second; each window starts 14 days early.
   Databases live at `<state>/<county><seat>/inspect.nsf`; asking the host for
   that path over Missouri's and Montana's counties (2026-11-30) found Clay
-  County (`mo/clayliberty`, shipped), Yellowstone County (`mt/
+  County (`mo/clayliberty`, shipped: 746 places, 2,200 inspections since
+  2025-11-01, A 86%, F 1%), Yellowstone County (`mt/
   yellowstonebillings`, 100-180 inspections a month until September 2026,
   then none: it moved to the state portal, which already ships Billings) and
   Lewis and Clark County (`mt/lewisandclarkhelena`, dwindling since August
@@ -1394,7 +1395,12 @@ read yet. The ones worth building next:
   and its report prints the first (`CAM_DATE_SLACK_DAYS`); the listed day
   ships. A remark for an item the grid does not mark out makes the report
   unread; an item marked out with no remark ships under the form's title
-  (never the pest or sewage title). Both are `metro` ''.
+  (never the pest or sewage title). Both are `metro` ''. First backfills
+  from 2025-11-01 (2026-11-30): Lake County 6,402 routine inspections, 2,738
+  places (A 83%, F 1.8%; 9 reports whose rows and grid disagree given up; a
+  facility page can print no ZIP, and one with no town is left out); Camden
+  County 2,219 inspections, 1,537 places (A 79%, F 1.9%; 7 reports given up,
+  32 visits with no box marked and 31 'No Posting' skipped).
 
 - **Madison County IN is a publicportals tenant with its own filters and
   an unordered list.** `fetch_madison_in` uses the shared `_tp_fetch`
