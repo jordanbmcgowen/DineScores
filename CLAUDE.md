@@ -1,7 +1,7 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~69k restaurants embedded client-side (the 24 MB cap; 9,915 cities since
+~69k restaurants embedded client-side (the 24 MB cap; 9,923 cities since
 2026-11-30, each city's share sized on its true restaurant count), ~637k in
 the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
@@ -607,8 +607,8 @@ read yet. The ones worth building next:
   3% of their size before the rebuild (uncapped they took 18% against New
   York's 0.2%); once the pools are full no cap is needed. A missing sizes
   file falls back to the old rule and never stops a run. Refresh the file at
-  every expansion. On 2026-11-30 the floors alone were 58,201 of the ~69,000
-  records that fit (9,915 cities): about 2,000 more towns and the floor has
+  every expansion. On 2026-11-30 the floors alone were 58,255 of the ~69,000
+  records that fit (9,923 cities): about 2,000 more towns and the floor has
   to drop again.
   History: the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
