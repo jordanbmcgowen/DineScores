@@ -23048,29 +23048,69 @@ def _apply_grades(rec):
         rec['vs'] = summaries
 
 
-def _embed_trim(final, by_city, drop_count):
-    """Drop about drop_count records from final so that every (city, state)
-    keeps the same FRACTION of its newest records, never fewer than
-    EMBED_CITY_FLOOR (or all of them for a town below the floor). by_city
-    maps each city to its records newest-first; final is the embedded
-    subset. Returns the kept records in their current order.
+EMBED_CITY_SIZES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     'data', 'city_sizes.json')
 
-    A common fraction keeps the embedded map an unbiased sample of every
-    city's true density: Houston keeps ~60% of its 1,000 and a 30-restaurant
-    town its floor. Levelling every city to the same COUNT instead gave each
-    metro ~158 records once 3,900 towns were in the file, and dropping the
-    globally oldest records gave them even less (measured 2026-11-03)."""
+
+def load_city_sizes(path=None):
+    """{(city, state): restaurants in the database} from data/city_sizes.json
+    (written by scripts/city_sizes.py from the site's own /api/cities). The
+    embedded file holds a sample of every city, sized on these counts. A
+    missing or unreadable file gives no counts: every city is then sized on
+    what the file itself holds, the rule before 2026-11-30."""
+    sizes = {}
+    try:
+        with open(path or EMBED_CITY_SIZES_FILE) as f:
+            for key, count in (json.load(f).get('sizes') or {}).items():
+                city, _, state = key.rpartition('|')
+                if city and isinstance(count, int) and count > 0:
+                    sizes[(city, state)] = count
+    except (OSError, ValueError, AttributeError) as exc:
+        log.warning(f"city sizes not read ({exc}); the embed is sized on the file's own counts")
+    return sizes
+
+
+def _embed_trim(final, by_city, drop_count, city_sizes=None):
+    """Drop about drop_count records from final so that every (city, state)
+    keeps the same FRACTION of its restaurants, newest first, never fewer
+    than EMBED_CITY_FLOOR (or all of them for a town below the floor).
+    by_city maps each city to its records newest-first; final is the
+    embedded subset. Returns the kept records in their current order.
+
+    The fraction is of the city's TRUE size (city_sizes, the database's count
+    per city, `load_city_sizes`), so the embedded map is an
+    unbiased sample of every city's density: at 3% New York keeps 840 of its
+    28,000 and a 300-restaurant town its floor. A city the counts do not know
+    (and every city when no counts are given) is sized on the records the
+    file holds for it.
+
+    Until 2026-11-30 the fraction was of whatever the FILE held. That only
+    preserved the proportions a file already had, and every expansion broke
+    them: its new cities came in with a full share (up to 194 each) while the
+    established ones had been cut by every earlier trim, and each new town's
+    floor came out of the metros. In a week of three expansions New York went
+    from 835 embedded records to 49, Dallas from 390 to 21, Chicago and Los
+    Angeles to the floor, while Novato held 179. Levelling every city to the
+    same COUNT instead gave each metro ~158 records once 3,900 towns were in
+    the file, and dropping the globally oldest records gave them even less
+    (measured 2026-11-03)."""
+    city_sizes = city_sizes or {}
     keep_ids = {id(r) for r in final}
     pools = {}
     for key, city_recs in by_city.items():
         recs = [r for r in city_recs if id(r) in keep_ids]
         if recs:
             pools[key] = recs
-    sizes = [len(recs) for recs in pools.values()]
+    # (records held, true size): a city never counts as smaller than what
+    # the file holds for it (a count older than the city's newest places).
+    sizes = [(len(recs), max(len(recs), city_sizes.get(key, 0))) for key, recs in pools.items()]
     target = len(final) - drop_count
 
+    def allowed(n, size, fraction):
+        return max(min(n, EMBED_CITY_FLOOR), min(n, int(size * fraction)))
+
     def kept(fraction):
-        return sum(max(min(n, EMBED_CITY_FLOOR), int(n * fraction)) for n in sizes)
+        return sum(allowed(n, size, fraction) for n, size in sizes)
 
     if kept(0.0) >= target:
         fraction = 0.0           # the floors alone fill the budget
@@ -23084,9 +23124,8 @@ def _embed_trim(final, by_city, drop_count):
                 lo = mid
         fraction = lo
     dropped = set()
-    for recs in pools.values():
-        allow = max(min(len(recs), EMBED_CITY_FLOOR), int(len(recs) * fraction))
-        for r in recs[allow:]:
+    for (key, recs), (n, size) in zip(pools.items(), sizes):
+        for r in recs[allowed(n, size, fraction):]:
             dropped.add(id(r))
     if not dropped:
         return final
@@ -23094,7 +23133,7 @@ def _embed_trim(final, by_city, drop_count):
 
 
 def write_data_js(all_inspections, output_path, top_per_city=1000,
-                  summaries_budget=8000, merge_from=None):
+                  summaries_budget=8000, merge_from=None, city_sizes=None):
     """Write a data.js file with window.DATA = [...] for client-side embedding.
 
     data.js is the map's instant first paint and offline fallback — the
@@ -23217,9 +23256,10 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
 
     # Global budget on top of the per-city cap: with statewide sources the
     # long tail of small towns dominates, and Cloudflare Pages rejects any
-    # asset over 25 MiB. Every city keeps the same fraction of its newest
-    # records (`_embed_trim`), never below EMBED_CITY_FLOOR, so every town
-    # keeps instant first paint and the metros keep their relative density.
+    # asset over 25 MiB. Every city keeps the same fraction of its
+    # restaurants, newest first (`_embed_trim`; the city's size is the
+    # database's count when city_sizes has it), never below EMBED_CITY_FLOOR,
+    # so every town keeps instant first paint and the metros their density.
     # Dropping the globally oldest records instead let a few hundred small
     # towns' newest inspections push the metros out one record at a time
     # (measured 2026-11-03: Dallas would have kept ~150 of 1,000). The full
@@ -23229,7 +23269,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     floors_total = sum(min(len(city_recs), EMBED_CITY_FLOOR) for city_recs in by_city.values())
     if len(final) > EMBED_BUDGET + floors_total:
         before = len(final)
-        final = _embed_trim(final, by_city, before - EMBED_BUDGET - floors_total)
+        final = _embed_trim(final, by_city, before - EMBED_BUDGET - floors_total, city_sizes)
         log.info(f"Embed budget: kept {len(final)} records ({before - len(final)} beyond "
                  f"budget live in D1 only)")
 
@@ -23271,7 +23311,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
             if excess <= 0:
                 break
             avg = len(js_content) / max(1, len(final))
-            trimmed = _embed_trim(final, by_city, int(excess / avg * 1.05) + 1)
+            trimmed = _embed_trim(final, by_city, int(excess / avg * 1.05) + 1, city_sizes)
             if len(trimmed) == len(final):
                 break   # every city is at its floor
             final = trimmed
@@ -23959,6 +23999,9 @@ def main():
                         help='Path to existing data.js to merge with (restaurant-level merge: '
                              'restaurants seen in this run are updated, all others are preserved). '
                              'Required for weekly refreshes so partial pulls do not wipe the dataset.')
+    parser.add_argument('--city-sizes', default=None,
+                        help='JSON of restaurants per city in the database (default '
+                             'data/city_sizes.json); sizes each city\'s share of data.js')
     parser.add_argument('--no-dfw-violations', action='store_true',
                         help='Skip scraping DFW inspection detail pages for violation text (faster)')
     parser.add_argument('--since-date', default=None,
@@ -24496,13 +24539,15 @@ def main():
     
     # Optionally write data.js (client-side embedded fallback)
     if args.output_data_js:
-        # DATA_JS_TOP_PER_CITY: a rebuild that absorbs a backfill caps the
-        # new cities at the depth the kept cities already have, or their
-        # fresh 1,000s take the byte cap from every established metro
-        # (2026-11-29: Chicago 10, Miami 78 of 194).
+        # Every city's share of the file is sized on its restaurant count in
+        # the database (data/city_sizes.json), so a backfill's new cities no
+        # longer take the byte cap from the established metros and need no
+        # cap of their own. DATA_JS_TOP_PER_CITY is still read, for a rebuild
+        # that wants one.
         write_data_js(all_inspections, args.output_data_js,
                       top_per_city=int(os.environ.get('DATA_JS_TOP_PER_CITY') or 1000),
-                      merge_from=args.merge_existing_data_js)
+                      merge_from=args.merge_existing_data_js,
+                      city_sizes=load_city_sizes(args.city_sizes))
 
     # Optionally write D1 SQL (schema + upserts) for the Cloudflare database
     if args.output_d1_sql:

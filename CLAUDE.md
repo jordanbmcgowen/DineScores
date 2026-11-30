@@ -1,8 +1,9 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~70k restaurants embedded client-side (the 24 MB cap; 9,702 cities since
-2026-11-30), ~612k in the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
+~69k restaurants embedded client-side (the 24 MB cap; 9,702 cities since
+2026-11-30, each city's share sized on its true restaurant count), ~624k in
+the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
 Raleigh, Miami/Tampa/Orlando, Louisville, Minneapolis, Cincinnati,
 Montgomery County MD, Detroit, Sacramento, Fairfax County, Portland OR
@@ -549,10 +550,31 @@ read yet. The ones worth building next:
   is the asset that grows. `write_data_js` bounds it (EMBED_BUDGET global
   cap + EMBED_CITY_FLOOR per-city floor, cities keyed by (name, state))
   and then enforces a hard `DATA_JS_MAX_BYTES` (24,000,000); both trims
-  keep the same FRACTION of every city's newest records, never below the
-  floor (`_embed_trim`; the 2026-11-03 rebuild, 4,202 cities: every metro
+  keep the same FRACTION of every city's restaurants, newest first, never
+  below the floor (`_embed_trim`). **Since 2026-11-30 the fraction is of the
+  city's true size**: `data/city_sizes.json` holds the database's count per
+  city (`scripts/city_sizes.py`, from the site's own `/api/cities`; pass a
+  backfill's record files with `--add-records` while its seeds are not
+  loaded), and `main()` hands it to `write_data_js`. Before that the
+  fraction was of whatever the FILE held, which only preserved the
+  proportions a file already had, and every expansion broke them: new cities
+  came in with a full share while the old ones had been cut by every earlier
+  trim, and each new town's floor (10 records) came out of the metros' pool.
+  In a week of three expansions New York went from 835 embedded records to
+  49, Dallas 390 to 21, Chicago and Los Angeles to the floor, while Novato
+  (210 restaurants) held 179; the city pages and the "largest cities" lists
+  `build_seo.mjs` writes from this file followed. A city under its share
+  keeps everything it has, so the weekly refresh refills a depleted metro on
+  its own. While metros are depleted, cap a backfill's new cities at about
+  3% of their size before the rebuild (uncapped they took 18% against New
+  York's 0.2%); once the pools are full no cap is needed. A missing sizes
+  file falls back to the old rule and never stops a run. Refresh the file at
+  every expansion. On 2026-11-30 the floors alone were 56,587 of the ~70,000
+  records that fit (9,702 cities): about 2,000 more towns and the floor has
+  to drop again.
+  History: the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
-  cities: 73% each, New York 610, a new city at the 1,000 cap 730). The 2026-11-29
+  cities: 73% each, New York 610, a new city at the 1,000 cap 730. The 2026-11-29
   rebuild (8,588 cities after Pennsylvania and North Carolina): main's file
   already held at most 194 a city, so the backfill's new cities were capped
   at the same 194 (`DATA_JS_TOP_PER_CITY`) and the floor lowered from 20 to
@@ -824,7 +846,8 @@ read yet. The ones worth building next:
   only the last 45 days of failures and records the rest as given up. The
   2026-11 backfills ran this way, one worktree per vendor family
   (`docs/expansion-2026-11/`), and data.js was then rebuilt once from
-  `main`'s file plus every chunk's records. Do the same at the end of any
+  `main`'s file plus every chunk's records (refresh `data/city_sizes.json`
+  first, see the 25 MiB invariant). Do the same at the end of any
   chunk-by-chunk absorb: each absorb trims every city again, so the
   established metros are squeezed once per chunk and the city absorbed
   last hardly at all (2026-11-23, after 21 absorbs: New York 507, Kansas
