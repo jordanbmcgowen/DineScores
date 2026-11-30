@@ -80,6 +80,16 @@
    },
    "latest": "2026-11-19"
   },
+  "Clay County MO": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "",
+    "latest": "2026-11-25",
+    "records": 2247,
+    "status": "ok"
+   },
+   "latest": "2026-11-25"
+  },
   "Corpus Christi": {
    "last_run": {
     "at": "2026-11-23",
@@ -818,6 +828,10 @@
   "Clark County WA Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-14"
+  },
+  "Clay County Public Health Center": {
+   "group": "Clay County MO",
+   "latest": "2026-11-25"
   },
   "Colorado CDPHE Health Dept": {
    "group": "MHD metros (midweek)",
