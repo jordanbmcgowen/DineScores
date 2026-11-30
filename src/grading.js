@@ -130,7 +130,7 @@ const OUTSIDE_CONUS_BOUNDS = {
   AK: [51.20, 71.50, -180.00, -129.90],
 };
 
-function coordsPlausible(lat, lng, state) {
+export function coordsPlausible(lat, lng, state) {
   let st = (state || '').trim().toUpperCase();
   if (st === 'TEXAS') st = 'TX';
   if (st === 'HAWAII') st = 'HI';

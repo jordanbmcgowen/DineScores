@@ -111,3 +111,30 @@ export function trimLazy(pool, embeddedCount, {
   }
   return { pool: next, evicted };
 }
+
+/**
+ * Gives a record already in the pool the coordinates a later load carries
+ * when it has none. An embedded data.js record can lack a pin that D1 has
+ * since gained (the map-pins job fills D1 first, and data.js only while it
+ * has room under the 24 MB cap), and a load skips every id it already holds,
+ * so without this the place would stay off the map. Coordinates only: the
+ * pool's record is otherwise kept as it is. Returns the new pool, or null
+ * when nothing changed. Run: node tests/test_record_pool.mjs
+ */
+export function fillMissingCoords(pool, records) {
+  const want = new Map();
+  for (const r of records) {
+    if (r && r.i && r.lt && r.ln) want.set(r.i, r);
+  }
+  if (!want.size) return null;
+  let next = null;
+  for (let k = 0; k < pool.length; k++) {
+    const p = pool[k];
+    if (p.lt && p.ln) continue;
+    const r = want.get(p.i);
+    if (!r) continue;
+    if (!next) next = pool.slice();
+    next[k] = { ...p, lt: r.lt, ln: r.ln };
+  }
+  return next;
+}
