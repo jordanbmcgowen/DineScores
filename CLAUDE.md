@@ -41,8 +41,9 @@ Mundelein, Vernon Hills), Camden County NJ (Camden, Cherry Hill,
 Pennsauken, Voorhees, Haddonfield) and Madison County IN (Anderson,
 Elwood, Alexandria, Pendleton), Cambridge MA, Berkeley CA, Boulder
 County CO (Boulder, Longmont, Lafayette, Louisville), Alameda County CA
-(Oakland, Fremont, Hayward, San Leandro, Pleasanton, Dublin) and Anne
-Arundel County MD (Annapolis, Glen Burnie, Pasadena, Severna Park))
+(Oakland, Fremont, Hayward, San Leandro, Pleasanton, Dublin), Anne
+Arundel County MD (Annapolis, Glen Burnie, Pasadena, Severna Park) and
+Sioux Falls SD)
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -1517,6 +1518,27 @@ read yet. The ones worth building next:
   critical items alone nearly every place is an A (2,047 of 2,056; 3 F's,
   all closures).
 
+- **Sioux Falls SD is a snapshot of each place's last two inspections.**
+  `fetch_sioux_falls` reads two layers of the city's own ArcGIS server
+  (`SXF_SITES_LAYER`, `SXF_VIOLATIONS_LAYER`; found 2026-11-30 through
+  data.gov's catalog; constants are `SXF_`, `SF_` is San Francisco): the
+  sites layer carries each food service's type, address, point, and the
+  date, 0-100 score and control number of its last two inspections; the
+  violations table every cited item of the last twelve months by control
+  number, with a critical Y / N and the inspector's words. The city's
+  score ships as the score (critical = priority, the rest core; never
+  re-scored, like Anchorage). Only scored inspections ship: follow-ups
+  carry no score and their lines are notes on what was corrected. Rows
+  whose code starts with C are the inspector's remarks, not findings. A
+  score under 100 with no line in the table is unread (dropped; over 10%
+  raises), and an empty violations table raises: missing lines must never
+  read as clean. The pest item (44) ships as "Pests and animals:
+  <observation>" and the sewage item (36) as "Wastewater disposal". Schools,
+  mobile stands, caterers, hospitals and care homes go by the city's site
+  type. Request the layers with `outSR=4326`: the LAT / LON columns are
+  state-plane feet. No holds; every run re-ships 60 days. First read
+  (2026-11-30): 1,527 scored inspections, 860 places (A 828, B 32).
+
 - **Snohomish County WA and Anchorage AK are one Accela EnvisionConnect
   client with no date filter.** `_ec_fetch` (`EC_SITES`) lists every
   facility, reads every food permit (`programs`, then `inspections`: a
@@ -1595,7 +1617,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
   Santa Clara, San Diego, Orange County, McKinney, Georgia, Louisiana,
-  Snohomish County and Anchorage (the agency's own points or score),
+  Snohomish County, Anchorage and Sioux Falls (the agency's own points or
+  score),
   Maricopa County, Harris County (P/F/C violation groups), the Hedgerow
   portals (Pima County, Lubbock, Mesquite, Wichita Falls), Garland, Corpus
   Christi and Abilene (Texas-form item points or stated groups), Napa
