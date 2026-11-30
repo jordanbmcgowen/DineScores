@@ -15,11 +15,58 @@ name: Probe data sources
 # a Montana printable that the portal took 23 s to build came back through
 # the relay as a PDF.
 
+# With the `mhd_slugs` input it samples MyHealthDepartment tenants instead
+# (scripts/mhd_probe.py: the production search over ten recent days, the
+# values a config filters on, a few detail pages), through the relay, and
+# keeps the answer as a 7-day artifact. Run it only while no refresh is
+# running: both spend the portal's detail-page ban window.
+
 on:
   workflow_dispatch:
+    inputs:
+      mhd_slugs:
+        description: >-
+          MyHealthDepartment slugs to sample (space or comma separated).
+          Empty = the reachability probe.
+        default: ''
+      mhd_days:
+        description: Days to read per slug
+        default: '10'
+      mhd_details:
+        description: Detail pages to read per slug
+        default: '4'
 
 jobs:
+  mhd-tenants:
+    if: inputs.mhd_slugs != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write   # the pipeline mints the OIDC token the relay accepts
+    env:
+      PORTAL_PROXY_URL: ${{ secrets.PORTAL_PROXY_URL }}
+      PORTAL_RELAY_URL: ${{ secrets.PORTAL_RELAY_URL || 'https://dinescores.com/api/relay' }}
+      PORTAL_RELAY_TOKEN: ${{ secrets.PORTAL_RELAY_TOKEN }}
+      SLUGS: ${{ inputs.mhd_slugs }}
+      DAYS: ${{ inputs.mhd_days }}
+      DETAILS: ${{ inputs.mhd_details }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Sample the tenants
+        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --out mhd_probe.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mhd-probe
+          path: mhd_probe.json
+          retention-days: 7
+
   probe:
+    if: inputs.mhd_slugs == ''
     strategy:
       fail-fast: false
       matrix:

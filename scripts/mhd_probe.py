@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Sample MyHealthDepartment tenants before they are configured.
+
+    python3 scripts/mhd_probe.py --slugs oh_hamilton,bfhd [--days 10]
+        [--end-offset 4] [--details 4] [--out probe.json]
+
+Read-only. For each portal slug it runs the production search (one-day
+windows sorted on inspectionID, `_mhd_fetch_window`) over the last `--days`
+days ending `--end-offset` days ago, counts the values of the fields a
+config filters on (programName, inspectionType, purpose, permitType, score,
+scoreDisplay, city, state) and reads `--details` food inspections' detail
+pages through the production parser. That is what a new entry in
+MHD_METRO_JURISDICTIONS is written from: which programs are food, whether
+the score is a real 0-100, what the observation lines look like, how many
+detail pages a week the jurisdiction costs.
+
+The portal refuses cloud and GitHub-runner addresses, so this runs in CI
+through the site's relay (probe-sources.yml, input `mhd_slugs`), never while
+a refresh is running: the two share the portal's detail-page ban window.
+Only public fields are kept: no inspector names, no comments field.
+"""
+import argparse
+import collections
+import json
+import os
+import re
+import sys
+from datetime import datetime, timedelta
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import dinescores_pipeline as dp  # noqa: E402
+
+COUNTED = ('programName', 'program', 'inspectionType', 'permitType', 'status',
+           'inspectionStatus', 'scoreDisplay', 'result', 'state')
+KNOWN = set(COUNTED) | {'nick', 'inspectionID', 'inspectionDate', 'score', 'purpose', 'comments',
+                        'permitID', 'establishmentName', 'addressLine1', 'addressLine2', 'city',
+                        'zip', 'name'}
+FOOD_RE = re.compile(r'food|restaurant|retail|rfe|fse', re.I)
+SKIP_ROW_RE = re.compile(r'mobile|temporary|vending|school|pre-?op|pre-?licens|consult', re.I)
+
+
+def score_bucket(value):
+    if value is None or value == '':
+        return 'none'
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return f'text:{str(value)[:20]}'
+    if v == 0:
+        return '0'
+    if v == 100:
+        return '100'
+    if v > 100:
+        return '>100'
+    if v >= 90:
+        return '90-99'
+    if v >= 70:
+        return '70-89'
+    if v >= 30:
+        return '30-69'
+    return '1-29'
+
+
+def top(counter, n=12):
+    return [[k, v] for k, v in counter.most_common(n)]
+
+
+def probe_slug(session, slug, days, end_offset):
+    out = {'slug': slug, 'days': {}, 'rows': 0, 'errors': []}
+    counts = {k: collections.Counter() for k in COUNTED}
+    purposes, cities, scores, extra = (collections.Counter() for _ in range(4))
+    food_scores = collections.Counter()
+    extra_samples, food_rows = {}, []
+    today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    for back in range(end_offset + days - 1, end_offset - 1, -1):
+        day = today - timedelta(days=back)
+        key = day.strftime('%Y-%m-%d')
+        if dp._MHD_PORTAL_BLOCKED:
+            out['errors'].append(f'{key}: portal blocked')
+            break
+        try:
+            rows = dp._mhd_fetch_window(session, slug, day, day, sort=dp.MHD_DEFAULT_SORT, label=slug)
+        except Exception as e:  # a window that raises is itself a finding
+            out['errors'].append(f'{key}: {type(e).__name__}: {str(e)[:160]}')
+            continue
+        if rows is None:
+            out['errors'].append(f'{key}: no answer')
+            continue
+        seen, day_rows = set(), []
+        for r in rows:
+            if r.get('inspectionID') in seen:
+                continue
+            seen.add(r.get('inspectionID'))
+            day_rows.append(r)
+        out['days'][key] = len(day_rows)
+        out['rows'] += len(day_rows)
+        for r in day_rows:
+            for k in COUNTED:
+                counts[k][str(r.get(k) if r.get(k) is not None else '')[:60]] += 1
+            purposes[dp._mhd_row_purpose(r)[:60]] += 1
+            cities[str(r.get('city') or '')[:40].title()] += 1
+            scores[score_bucket(r.get('score'))] += 1
+            for k, v in r.items():
+                if k not in KNOWN and not k.lower().startswith('purpose') and v not in (None, ''):
+                    extra[k] += 1
+                    extra_samples.setdefault(k, str(v)[:80])
+            row_date = dp._mhd_row_date(r)
+            if row_date and row_date != key:
+                out.setdefault('date_mismatch', 0)
+                out['date_mismatch'] += 1
+            label = ' '.join(str(r.get(k) or '') for k in ('programName', 'inspectionType', 'permitType'))
+            if FOOD_RE.search(label):
+                food_scores[score_bucket(r.get('score'))] += 1
+                if not SKIP_ROW_RE.search(label + ' ' + dp._mhd_row_purpose(r)):
+                    food_rows.append(r)
+    out['fields'] = {k: top(c) for k, c in counts.items() if c and set(c) != {''}}
+    out['purpose'] = top(purposes)
+    out['cities'] = top(cities, 15)
+    out['city_count'] = len(cities)
+    out['score'] = top(scores)
+    out['food_score'] = top(food_scores)
+    out['food_rows'] = len(food_rows)
+    out['extra_fields'] = {k: [extra[k], extra_samples[k]] for k in extra}
+    return out, food_rows
+
+
+def probe_details(session, slug, food_rows, want):
+    """`want` detail pages spread over the sample (first, last, evenly between)."""
+    picked, out = [], []
+    if food_rows and want:
+        step = max(1, len(food_rows) // want)
+        picked = food_rows[::step][:want]
+    for r in picked:
+        if dp._MHD_DETAIL_BANNED or dp._MHD_PORTAL_BLOCKED:
+            out.append({'banned': True})
+            break
+        lines = dp._mhd_fetch_inspection_detail(session, slug, r.get('inspectionID'))
+        out.append({
+            'date': dp._mhd_row_date(r), 'purpose': dp._mhd_row_purpose(r)[:40],
+            'permitType': str(r.get('permitType') or '')[:40],
+            'inspectionType': str(r.get('inspectionType') or '')[:40],
+            'score': r.get('score'), 'scoreDisplay': str(r.get('scoreDisplay') or '')[:40],
+            'lines': None if lines is None else len(lines),
+            'sample': [] if not lines else [ln[:260] for ln in lines[:4]],
+        })
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('--slugs', required=True, help='comma or space separated portal slugs')
+    ap.add_argument('--days', type=int, default=10)
+    ap.add_argument('--end-offset', type=int, default=4)
+    ap.add_argument('--details', type=int, default=4)
+    ap.add_argument('--out', default='mhd_probe.json')
+    args = ap.parse_args(argv)
+    slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
+    session = dp._mhd_session()
+    results, food = [], {}
+    for slug in slugs:
+        res, food_rows = probe_slug(session, slug, args.days, args.end_offset)
+        results.append(res)
+        food[slug] = food_rows
+        print(f"{slug}: {res['rows']} rows in {len(res['days'])} days, {res['food_rows']} food; "
+              f"programs {res['fields'].get('programName', [])[:6]}; score {res['score']}; "
+              f"food score {res['food_score']}; states {res['fields'].get('state', [])[:3]}; "
+              f"cities {res['city_count']} {res['cities'][:5]}"
+              + (f"; ERRORS {res['errors'][:2]}" if res['errors'] else ''), flush=True)
+        if dp._MHD_PORTAL_BLOCKED:
+            print('portal blocked: stopping the searches', flush=True)
+            break
+    for res in results:
+        res['details'] = probe_details(session, res['slug'], food.get(res['slug']) or [], args.details)
+        read = [d for d in res['details'] if d.get('lines') is not None]
+        print(f"{res['slug']}: details {len(read)} of {len(res['details'])} read, "
+              f"lines {[d['lines'] for d in read]}", flush=True)
+        for d in read[:2]:
+            for line in d['sample'][:2]:
+                print(f"    {line}", flush=True)
+    with open(args.out, 'w', encoding='utf-8') as f:
+        json.dump(results, f, separators=(",", ":"))
+    print(f'wrote {args.out}: {len(results)} slugs')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
