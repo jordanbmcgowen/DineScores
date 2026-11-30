@@ -390,6 +390,25 @@
    },
    "latest": "2026-11-19"
   },
+  "MHD Ohio counties": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "MHD portal blocked this run: not fetched \u2014 Richland County OH (portal blocked), Wood County OH (portal blocked), Portage County OH (portal blocked), Hancock County OH (portal blocked), Allen County OH (portal blocked), Tuscarawas County OH (portal blocked), Knox County OH (portal blocked), Fairfield",
+    "latest": "2026-11-30",
+    "records": 5221,
+    "status": "blocked"
+   },
+   "latest": "2026-11-30"
+  },
+  "MHD West Virginia counties": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "fetch deadline reached",
+    "latest": "",
+    "records": 0,
+    "status": "skipped"
+   }
+  },
   "MHD metros": {
    "last_run": {
     "at": "2026-11-30",
@@ -400,12 +419,21 @@
    },
    "latest": "2026-11-29"
   },
+  "MHD metros (Thursday)": {
+   "last_run": {
+    "at": "2026-11-30",
+    "detail": "fetch deadline reached",
+    "latest": "",
+    "records": 0,
+    "status": "skipped"
+   }
+  },
   "MHD metros (midweek)": {
    "last_run": {
-    "at": "2026-11-28",
+    "at": "2026-11-30",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 2620,
+    "latest": "2026-11-25",
+    "records": 2236,
     "status": "ok"
    },
    "latest": "2026-11-27"
@@ -842,7 +870,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261130T090002Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261130T172108Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -853,45 +881,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 95717,
-    "regex": 16892
+    "jev": 19349,
+    "regex": 3716
    },
    "summary": {
-    "jev": 97462,
-    "regex": 15147
+    "jev": 20941,
+    "regex": 2124
    }
   },
-  "distinct_texts": 50764,
-  "elapsed_s": 127.3,
+  "distinct_texts": 18959,
+  "elapsed_s": 212.2,
   "f_vs_regex": {
-   "agree": 29362,
-   "jev_only": 162,
-   "regex_only": 126
+   "agree": 5298,
+   "jev_only": 19,
+   "regex_only": 39
   },
-  "lines": 112609,
-  "lines_with_judgment": 112609,
+  "lines": 23065,
+  "lines_with_judgment": 23065,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_verified_alone": 6,
-   "input_tokens": 456529,
-   "latency_max": 0.3844897747039795,
-   "latency_total": 4.149949073791504,
-   "lines_asked": 128,
-   "lines_cached": 50636,
+   "hazard_changed_on_verify": 40,
+   "hazard_verified_alone": 908,
+   "input_tokens": 66822899,
+   "latency_max": 0.6274311542510986,
+   "latency_total": 678.8589429855347,
+   "lines_asked": 18927,
+   "lines_cached": 32,
    "lines_fallback": 0,
-   "lines_judged": 128,
+   "lines_judged": 18927,
    "mode": "decide",
-   "output_tokens": 75925,
+   "output_tokens": 11238819,
    "request_failures": 0,
-   "requests": 17
+   "requests": 2486
   },
   "record_errors": 0,
-  "records": 65500,
-  "records_with_violations": 29650,
+  "records": 7457,
+  "records_with_violations": 5356,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -953,6 +981,10 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
   },
+  "Butler County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-24"
+  },
   "Cambridge Inspectional Services": {
    "group": "Cambridge MA",
    "latest": "2026-11-02"
@@ -969,6 +1001,10 @@
    ],
    "group": "Camden County NJ",
    "latest": "2026-11-24"
+  },
+  "Canton OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-25"
   },
   "Casper-Natrona County Health Dept": {
    "group": "MHD metros (midweek)",
@@ -1053,6 +1089,10 @@
    "group": "Clay County MO",
    "latest": "2026-11-25"
   },
+  "Clermont County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-25"
+  },
   "Colorado CDPHE Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-23"
@@ -1079,6 +1119,10 @@
   },
   "DataSF": {
    "group": "SF",
+   "latest": "2026-11-25"
+  },
+  "Delaware County OH Health Dept": {
+   "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
   "Delaware Open Data": {
@@ -1198,6 +1242,10 @@
    "group": "MHD metros",
    "latest": "2026-11-25"
   },
+  "Hamilton County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-25"
+  },
   "Harris County Public Health": {
    "given_up": [
     "2026-03-11|667b425a-4f68-4756-9823-51b301fb3045",
@@ -1277,9 +1325,17 @@
    "group": "Lewisville",
    "latest": "2026-11-24"
   },
+  "Licking County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-25"
+  },
   "Livingston County Health Department": {
    "group": "Michigan counties",
    "latest": "2026-10-29"
+  },
+  "Lorain County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-24"
   },
   "Louisiana LDH": {
    "given_up": [
@@ -1776,8 +1832,16 @@
    "group": "Michigan counties",
    "latest": "2026-10-30"
   },
+  "Massillon OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-23"
+  },
   "McKinney Health Inspections": {
    "group": "McKinney",
+   "latest": "2026-11-25"
+  },
+  "Medina County OH Health Dept": {
+   "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
   "Mendocino County Environmental Health": {
@@ -1790,6 +1854,18 @@
   },
   "Mesquite Environmental Health": {
    "group": "Mesquite",
+   "latest": "2026-11-25"
+  },
+  "Miami County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "hold": {
+    "date": "2026-09-01",
+    "failures": {}
+   },
+   "latest": "2026-08-31"
+  },
+  "Middletown OH Health Dept": {
+   "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
   "Minneapolis Open Data": {
@@ -2156,6 +2232,10 @@
    },
    "latest": "2026-11-01"
   },
+  "Placer County Health Dept": {
+   "group": "MHD metros (midweek)",
+   "latest": "2026-11-25"
+  },
   "Plano Health Dept": {
    "group": "DFW",
    "latest": "2026-11-27"
@@ -2256,6 +2336,14 @@
   "St. Louis Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
+  },
+  "Stark County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-30"
+  },
+  "Summit County OH Health Dept": {
+   "group": "MHD metros (midweek)",
+   "latest": "2026-11-25"
   },
   "Tarrant County Health Dept": {
    "group": "DFW",
