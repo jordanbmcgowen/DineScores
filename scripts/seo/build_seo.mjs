@@ -33,8 +33,12 @@ import {
   statePath, cityPath, gradeBadge, formatDate, renderPage, withAnalytics,
 } from '../../functions/_lib/seo.js';
 
-// Pages with fewer restaurants than this are kept (links resolve) but marked
-// noindex and left out of the sitemap: a page about one taco truck is thin.
+// Pages with fewer restaurants than this are kept (a URL Google already found
+// still resolves) but marked noindex, left out of the sitemap and NOT linked
+// from anywhere: the state page lists their restaurants itself under "Smaller
+// towns", and cities.json leaves them out so restaurant pages do not link them
+// either. Linked, Google crawled ~2,900 of them after the 2026-11-29 expansion
+// and reported "Excluded by 'noindex' tag". A page about one taco truck is thin.
 export const MIN_INDEXED_CITY = 3;
 export const RESTAURANT_SITEMAP_SHARDS = '0123456789abcdef'.split('');
 const RECENT_ROWS = 60;
@@ -176,8 +180,9 @@ function statePage(state, cities, generated) {
   const sn = stateName(state);
   const list = [...cities.values()];
   const total = list.reduce((n, c) => n + c.records.length, 0);
-  const big = [...list].sort((a, b) => b.records.length - a.records.length).slice(0, 12);
-  const all = [...list].sort((a, b) => a.name.localeCompare(b.name));
+  const big = list.filter(c => c.indexed).sort((a, b) => b.records.length - a.records.length).slice(0, 12);
+  const all = list.filter(c => c.indexed).sort((a, b) => a.name.localeCompare(b.name));
+  const small = list.filter(c => !c.indexed).sort((a, b) => a.name.localeCompare(b.name));
   const path = statePath(state);
   const title = `${sn} Restaurant Health Inspections by City | DineScores`;
   const description = `Restaurant health inspection scores and A to F grades in ${list.length} ${sn} cities and towns, from official health department records. Updated ${formatDate(generated)}.`;
@@ -188,6 +193,8 @@ function statePage(state, cities, generated) {
 <ul class="cols">${big.map(c => `<li><a href="${esc(cityPath(state, c.slug))}">${esc(c.name)}</a> <span class="mut">(${c.records.length})</span></li>`).join('')}</ul>
 <h2>All ${esc(sn)} cities and towns</h2>
 <ul class="cols">${all.map(c => `<li><a href="${esc(cityPath(state, c.slug))}">${esc(c.name)}</a></li>`).join('')}</ul>
+${small.length ? `<h2>Smaller towns</h2>
+<ul class="cols">${small.map(c => `<li>${esc(c.name)}: ${c.records.map(r => `<a href="${esc(restaurantPath(r.i, r.n))}">${esc(displayName(r.n))}</a>`).join(', ')}</li>`).join('')}</ul>` : ''}
 ${FAQ_HTML}`;
   return renderPage({
     title, description, path, body,
@@ -435,7 +442,7 @@ export function buildSeo({ dataFile, out }) {
     const index = {};
     for (const c of cities.values()) {
       write(out, `${cityPath(st, c.slug)}index.html`, cityPage(c, generated));
-      index[c.slug] = c.name;
+      if (c.indexed) index[c.slug] = c.name;
       pages += 1;
     }
     write(out, `${statePath(st)}cities.json`, JSON.stringify(index));
