@@ -12,7 +12,7 @@ southern suburbs, Atlanta and all of Georgia, New Orleans and all of
 Louisiana, all of Virginia, Florida, Delaware, South Carolina, Alabama,
 Pennsylvania (Philadelphia included) and North Carolina, Salt Lake County,
 Marin County, Berkeley, Oakland and Alameda County, Cambridge MA, Boulder County,
-Annapolis and Anne Arundel County MD, Sioux Falls, Mendocino County, Columbia MO, all of Oklahoma (Oklahoma City and Tulsa included) and
+Annapolis and Anne Arundel County MD, Sioux Falls, Mendocino County, Columbia MO, ten north-west Michigan counties (Cadillac, Ludington, Big Rapids), Monroe County MI, Bloomington MN, all of Oklahoma (Oklahoma City and Tulsa included) and
 Mississippi, Detroit's suburbs and Ann Arbor, Everett and Snohomish County,
 Anchorage, and more
 (see *Data sources* below).
@@ -65,9 +65,9 @@ frontend mirror); change both together.
 
 | The agency publishes | What we do | Examples |
 |---|---|---|
-| A 0-100 score | Use it as is | Dallas, Plano, Austin, Georgia, El Paso, North Carolina, Anchorage |
+| A 0-100 score | Use it as is | Dallas, Plano, Austin, Georgia, El Paso, North Carolina, Anchorage, Alameda County (its yellow / red placard also caps the score at 79 / 65) |
 | Demerit points | 100 minus the demerits | Fort Worth, Frisco, McKinney, Smith County, Waco, Napa, Seattle / King County and Snohomish County (Washington's violation points) |
-| Violations with a stated severity | 100 − 5 per Priority − 2 per Priority Foundation − 1 per Core | Maricopa, Louisiana, Boston, Detroit, Colorado, Sonoma, Mendocino, Marin, Salt Lake County, Pennsylvania, Philadelphia, Columbia MO (the Food Code tier of each cited section), the Michigan counties, Lake County IL, Cambridge MA, Berkeley (a major / minor flag per risk factor), Alameda County (form items, capped by the placard), Anne Arundel County MD (critical items only) |
+| Violations with a stated severity | 100 − 5 per Priority − 2 per Priority Foundation − 1 per Core | Maricopa, Louisiana, Boston, Detroit, Colorado, Sonoma, Mendocino, Marin, Salt Lake County, Pennsylvania, Philadelphia, Columbia MO (the Food Code tier of each cited section), the Michigan counties, Lake County IL, Cambridge MA, Berkeley (a major / minor flag per risk factor), Anne Arundel County MD (critical items only), District Health Department #10 and Monroe County MI, Bloomington MN |
 | Inspection form items with no severity | The same formula, each item at the tier the FDA inspection form gives it | Oklahoma, Mississippi (its A / B / C letter also caps the score at 100 / 89 / 79), Montgomery County PA, Madison County IN, Camden County NJ (its Conditionally Satisfactory / Unsatisfactory evaluation also caps the score at 79 / 65) |
 | Violations with no severity | The same formula, with the severity read from the wording by a keyword classifier | Chicago, NYC, San Francisco, Houston, Cincinnati, Virginia, Cuyahoga |
 | A result only (Pass / Reinspection / Closed) | A fixed score per result | Orange County CA (90 / 75 / 50) |
@@ -260,7 +260,7 @@ python dinescores_pipeline.py --mode test
 | Cambridge MA | Socrata `ryb9-qzmw` on data.cambridgema.gov, one row per cited Food Code provision with the inspector's comments; a case with no code is an inspection that cited nothing. The city prints the provision's Priority / Priority Foundation / Core designation. |
 | Berkeley CA | Socrata `izax-e46a` on data.cityofberkeley.info, one row per food facility: the date of its last inspection and a major and a minor flag for each of five risk factors. No inspector text. |
 | Boulder County CO | Socrata `6ytb-f2cq` on data.colorado.gov (the county's 2025-present set), one row per inspector's comment with the county's verdict (a Closure caps at an F). Tiers as on the other Colorado sources. |
-| Alameda County CA | The county's ArcGIS layer `Restaurant_Inspections` on data.acgov.org, one row per cited form item with the inspection's green / yellow / red placard (yellow caps at a C, red at an F). No score, no severity mark, no inspector text; an inspection that cited nothing is not published. Posted in batches, months late. |
+| Alameda County CA (Oakland, Fremont, Hayward, San Leandro, Livermore, Pleasanton) | The county's own inspection portal `ach-portal.hedgerowsoftware.com`: each facility's latest inspection with the county's 0-100 score, its green / yellow / red placard (yellow caps at a C, red at an F) and the form items cited, marked Major or Minor where the county marks them. Restaurants, bakeries, coffee houses and bars; markets, trucks and school cafeterias are left out. |
 | Anne Arundel County MD | The county's ArcGIS table `DOH Restaurant Inspection Dataset` (first posted 2026-10-26), one row per inspection with a mark on each of Maryland's critical items and a closure mark. Critical items only; the town comes from the ZIP. |
 | Sioux Falls SD | The city's ArcGIS layers behind its inspections map: each food service's last two inspections with the city's 0-100 score, and every cited item of the last twelve months with a critical flag and the inspector's words. |
 | Mendocino County CA (Ukiah, Fort Bragg, Willits, Mendocino) | The county's inspection site `mendocino-ca.healthinspections.us`: the facilities inspected in the window, then each routine inspection's full report with the items marked out of compliance, the inspector's words and a Major / Minor severity. No score is published; a permit suspension caps at an F. |
@@ -282,6 +282,9 @@ python dinescores_pipeline.py --mode test
 | Kansas City, MO | Paragon Inspections Online: the city's Critical / Non-critical findings with observation text, no score. |
 | Platte County and Clay County, MO (Parkville, Platte City; Liberty, Gladstone, North Kansas City) | Paragon Inspections Online, the same Critical / Non-critical findings as Kansas City, no score. |
 | Columbia / Boone County, MO (Columbia, Centralia, Ashland, Hallsville) | The county's inspection site `columbia-mo.healthinspections.us`: each routine inspection's cited Food Code sections with the inspector's comments. No score is published; each line takes the Food Code's tier for its section. |
+| District Health Department #10, MI (Crawford, Kalkaska, Lake, Manistee, Mason, Mecosta, Missaukee, Newaygo, Oceana and Wexford counties: Cadillac, Ludington, Big Rapids, Manistee) | The district's Hedgerow portal `dhd10-portal.hedgerowsoftware.com`: routine inspections, each citation with the district's Priority / Priority Foundation / Core mark and the inspector's words. No score is published. |
+| Monroe County, MI (Monroe, Temperance, Lambertville, Dundee) | The county's Hedgerow portal `mon-portal-prod.hedgerowsoftware.com`, read the same way. |
+| Bloomington and Richfield, MN | The city's Hedgerow portal `cob-portal.hedgerowsoftware.com`: routine inspections, each citation marked Priority 1 / 2 / 3 with the inspector's words. No score is published. |
 | Lake County, IL (Waukegan, Gurnee, Highland Park, Libertyville) | The county's Tyler site (`il.healthinspections.us/lake`): routine inspection reports on the Illinois form, each cited provision with the county's own Priority / Priority Foundation / Core tier and the inspector's words; no score. |
 | Camden County, NJ (Camden, Cherry Hill, Pennsauken, Voorhees) | The county's Tyler site (`camden-nj.healthinspections.us`): New Jersey's inspection report, the inspector's remark per cited item and the county's Satisfactory / Conditionally Satisfactory / Unsatisfactory evaluation; no score. |
 | Madison County, IN (Anderson, Elwood, Alexandria, Pendleton) | The county's Tyler site (`madison-in.healthinspections.us`): routine inspections, the form items each one cited with the inspector's comments; no score. |

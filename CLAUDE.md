@@ -1,7 +1,7 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~69k restaurants embedded client-side (the 24 MB cap; 9,923 cities since
+~69k restaurants embedded client-side (the 24 MB cap; 10,019 cities since
 2026-11-30, each city's share sized on its true restaurant count), ~637k in
 the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
@@ -44,8 +44,11 @@ County CO (Boulder, Longmont, Lafayette, Louisville), Alameda County CA
 (Oakland, Fremont, Hayward, San Leandro, Pleasanton, Dublin), Anne
 Arundel County MD (Annapolis, Glen Burnie, Pasadena, Severna Park),
 Sioux Falls SD, Mendocino County CA (Ukiah, Fort Bragg, Willits,
-Mendocino) and Columbia / Boone County MO (Columbia, Centralia, Ashland,
-Hallsville))
+Mendocino), Columbia / Boone County MO (Columbia, Centralia, Ashland,
+Hallsville), ten north-west Michigan counties (District Health Department
+#10: Cadillac, Ludington, Big Rapids, Manistee, Grayling, Kalkaska,
+Newaygo), Monroe County MI (Monroe, Temperance, Dundee) and Bloomington
+and Richfield MN)
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -508,7 +511,7 @@ people covered per unit of work:
   (letter grades only, no ids or dates), Collin and Denton county programs,
   Hays County TX, Long Beach CA (nothing online), Cleveland proper (own
   department, not on the county portal). Earlier findings stand: Boulder
-  County's old set stale (the new one shipped 2026-11-30), Alameda County (shipped 2026-11-30 from its ArcGIS layer, months late), Allegheny
+  County's old set stale (the new one shipped 2026-11-30), Alameda County (shipped 2026-11-30 from its own Hedgerow portal; the ArcGIS layer is months late), Allegheny
   placards only, Hawaii's Tyler host resets connections, Albuquerque's CSV
   header-only since 2020; no machine-readable source for Denver,
   Charlotte, Milwaukee, Madison,
@@ -607,8 +610,8 @@ read yet. The ones worth building next:
   3% of their size before the rebuild (uncapped they took 18% against New
   York's 0.2%); once the pools are full no cap is needed. A missing sizes
   file falls back to the old rule and never stops a run. Refresh the file at
-  every expansion. On 2026-11-30 the floors alone were 58,255 of the ~69,000
-  records that fit (9,923 cities): about 2,000 more towns and the floor has
+  every expansion. On 2026-11-30 the floors alone were 58,674 of the ~68,000
+  records that fit (10,019 cities): about 2,000 more towns and the floor has
   to drop again.
   History: the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
@@ -1476,27 +1479,89 @@ read yet. The ones worth building next:
   2026-11-30): every run re-reads 150 days and nothing is held. Schools,
   churches, caterers and mobile units go by name.
 
-- **Alameda County CA is cited form items and a placard, months late.**
-  `fetch_alameda` reads the county's ArcGIS layer (`ALA_LAYER`, found
-  2026-11-30 through ArcGIS Online's search): one row per cited item of the
-  state form, the title cut at 50 characters, with the inspection's placard
-  (G / Y / R) on every row. No score, no major / minor mark, no words, and
-  an inspection that cited nothing has no row, so a clean visit after a
-  yellow one is never seen. Sonoma's rule without the major mark: form
-  items 1-23 are priority foundation, 24 on core, each item once (100 - 2PF
-  - C), and the placard caps (yellow 79, red 65; 186 of 203 red inspections
-  cite the vermin item). Titles ship in full from `ALA_ITEMS`, never the
-  county's cut wording: the sewage item as "Wastewater properly disposed",
-  the vermin item in the wording `CITED_PEST_ITEM_TITLES` registers (pest
-  chip, no F from the title). Over 10% of rows under unknown titles raises;
-  a blank placard (4%) ships on its lines; letters M and C are left out.
-  The layer runs four to five months behind (newest 2026-07-02 on
-  2026-11-30): every run reads all ~40,000 rows, re-ships 300 days and
-  holds nothing. Schools, caterers, mobile units, liquor stores, pharmacies,
-  gas stations and cottage food operations are left out by name (no type
-  field). The slug is `alameda` only: `oakland` is Oakland County MI. First
-  read from 2024-11-24: 6,273 inspections, 4,284 places (A 75%, B 22%,
-  C 1.5%, F 1.3%).
+- **Alameda County CA is a snapshot: the facility row carries the score.**
+  `fetch_alameda` reads the county's own Hedgerow portal
+  (`ach-portal.hedgerowsoftware.com`, `HH_PORTALS['alameda']`, found
+  2026-11-30 in the vendor's certificate log). It replaced the county's
+  ArcGIS layer of cited violations before anything shipped: the layer ran
+  five months late, had no score and no row for a visit that cited nothing.
+  The facility list is one response; each row has the facility's type,
+  coordinates, last-inspection day and the county's own 0-100 score and
+  placard (Pass/Green, Conditional Pass/Yellow, Closure/Red) for that
+  inspection. Inspection rows hide both (`INFO_REDACTED`), so a facility
+  ships only the visit of its last-inspection day, with the list row's
+  score (`score_from_facility`); an earlier visit has no score to ship and
+  a visit newer than the list read waits for the next run. Routine and
+  Rescore inspections are the only visit types. The score ships as the
+  county's and is never recomputed; the placard caps it (yellow 79, red
+  65). A checklist lists the cited form items with the county's mark where
+  it gives one ('Major - 4', 'Minor - 2', 'Closure - 26') and no words:
+  Major and Closure are priority, Minor priority foundation, an unmarked
+  item priority foundation when the form calls it critical, else core (the
+  tier only labels the line); a mark the table does not know leaves the
+  checklist unread (held). Titles ship in full from `ALA_ITEMS` (the form
+  prints two generations of wording): the sewage item as "Wastewater
+  properly disposed", the vermin item in the wording
+  `CITED_PEST_ITEM_TITLES` registers (pest chip, no F from the title). An
+  item cited several times is one line at its most severe mark; the code
+  text a citation quotes never ships. A checklist that comes back empty
+  although the row says there were infractions ships on the county's score
+  and placard alone (29 of the first read; they do not depend
+  on it), and a closure the county did not score ships at the red cap; a
+  fetch that fails is still dropped and held. The name is the first part of
+  '<facility> - <permit's name> - <type>', so a store's deli, bakery and
+  coffee counter share the store's id (the worst visit of a day stands).
+  `ALA_SHIP_TYPES` is a whitelist (Restaurant, Bakery, Coffee House,
+  Cocktail Lounge, Tavern, Confectionary): markets, vehicles, school
+  cafeterias, commissaries, snack bars and care homes ship nothing, and a
+  new type ships nothing until added; liquor stores, pharmacies and gas
+  stations typed as restaurants go by name. The slug is `alameda` only:
+  `oakland` is Oakland County MI. First read (2026-11-30, every facility's
+  latest visit since 2024-11-01): 3,964 inspections, 3,939
+  places (A 73%, B 25%, C 1.2%, F 0.7%).
+
+- **The second Hedgerow group (District Health Department #10 MI, Monroe
+  County MI, Bloomington MN) publishes no score; each citation states its
+  severity.** Found 2026-11-30 through certificate transparency
+  (`crt.sh/?q=%25.hedgerowsoftware.com`; each tenant's
+  `/api/v0/portal/siteInfo` names its program GUID). Same client as Pima
+  (`_fetch_hedgehog`), configured in a second `HH_PORTALS.update` block:
+  100 - 5P - 2PF - C over the cited lines, the tier being the portal's own
+  word (Michigan: Priority / Priority Foundation / Core, and 'LAW', a
+  Michigan Food Law citation, counts as core; Bloomington: P1 / P2 / P3).
+  A citation with no severity leaves the checklist unread
+  (`require_severity`), never a keyword tier. Routine visits only
+  (`ship_reason_re` / `ship_type_re`): a follow-up reprints or clears the
+  routine visit's items. An empty checklist ships as a clean visit only
+  when the inspection row's `hasInfractions` says so (District 10,
+  Bloomington) or the checklist prints the whole form answered (Monroe);
+  otherwise it is unpublished, dropped and held. One observation cited
+  under two paragraphs of a rule prints the same line twice and counts
+  once, at the more severe tier (`merge_same_observation`; 33 of Monroe's
+  1,089 lines). The pest and sewage form titles are reworded
+  (`HH2_TITLE_REWRITES`); the inspector's words after them still reach the
+  text rule. No facility type on the Michigan portals: churches, schools,
+  camps, township halls, senior meal sites and temporary units go by name
+  (`_hh2_name_ships`; veterans' and fraternal lodges stay). Bloomington
+  types the licence area after the name ('- Restaurant', cut off by
+  `HH2_BLOOMINGTON_AREA_RE`): a place's areas are one restaurant, the
+  'Grocery', produce, meat and dairy areas ship nothing (Kohl's, a tyre
+  shop and Walgreens are 'Grocery'; a store's deli, bakery and sushi
+  counters stay), nor do micromarkets, schools, staff cafeterias and care
+  homes. It is `metro` 'Minneapolis' (the Minneapolis source does not
+  cover it), and its inspectors cite a median of three items a visit, each
+  observation its own line: 9% of its places are an F by score. Tenants found the same day and NOT built:
+  Barry-Eaton, Calhoun County, District 4 and Jackson County MI (a
+  checklist lists cited items only and the row has no infractions flag, so
+  a clean visit cannot be told from an unpublished one), District 2 MI
+  (every checklist empty), Nevada County CA (Major / Minor, needs the
+  CalCode item rule), El Dorado County CA (newest row 2026-06-01), Houston
+  Health Department (24,503 facilities; already covered by `fetch_houston`,
+  and its ids would not match). First backfills from 2025-11-01
+  (2026-11-30): District 10 972 routine inspections, 602
+  places (A 92%, F 0.8%); Monroe County 458 inspections,
+  297 places (A 81%, F 2%); Bloomington 797
+  inspections, 477 places (A 52%, B 25%, C 15%, F 9%).
 
 - **Anne Arundel County MD publishes critical items only, and no town.**
   `fetch_anne_arundel` reads the county's ArcGIS table (`AA_LAYER`, first
@@ -1680,19 +1745,20 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   Michigan counties, Clay County MO, Lake County IL (the county's P / PF /
   C), Camden County NJ and Madison County IN (form items at their usual
   tier), Cambridge MA (the designation the city prints), Berkeley CA
-  (major / minor flags), Boulder County CO (Colorado's library), Alameda
-  County CA (form items, capped by the placard), Anne Arundel County MD
-  (critical items), Mendocino County CA (the Severity its reports
-  print) and Columbia / Boone County MO (the Food Code tier of the section
-  cited)) /
+  (major / minor flags), Boulder County CO (Colorado's library), Anne
+  Arundel County MD (critical items), Mendocino County CA (the Severity
+  its reports print), Columbia / Boone County MO (the Food Code tier of
+  the section cited) and the second Hedgerow group (District 10 MI, Monroe
+  County MI, Bloomington MN: the severity each citation states)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
   Santa Clara, San Diego, Orange County, McKinney, Georgia, Louisiana,
-  Snohomish County, Anchorage and Sioux Falls (the agency's own points or
-  score),
+  Snohomish County, Anchorage, Sioux Falls and Alameda County (the
+  agency's own points or score),
   Maricopa County, Harris County (P/F/C violation groups), the Hedgerow
-  portals (Pima County, Lubbock, Mesquite, Wichita Falls), Garland, Corpus
+  portals (Pima County, Lubbock, Mesquite, Wichita Falls, District 10 MI,
+  Monroe County MI, Bloomington MN), Garland, Corpus
   Christi and Abilene (Texas-form item points or stated groups), Napa
   County (the county's points per CalCode item), Sonoma County (MAJ/MIN
   by CalCode item, scored by the fetcher), Mendocino County (Major / Minor
