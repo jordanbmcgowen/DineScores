@@ -32,12 +32,16 @@ on:
       osm_minutes:
         description: 'Minutes of OpenStreetMap lookups (one a second)'
         default: '300'
+      from_run:
+        description: 'Optional: apply the pins of an earlier run (its run id) instead of geocoding'
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   geocode:
+    if: ${{ !inputs.from_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     env:
@@ -86,7 +90,8 @@ jobs:
 
   apply:
     needs: geocode
-    if: github.event_name == 'schedule' || inputs.apply
+    # always() so a from_run apply runs although the geocode job is skipped
+    if: ${{ always() && (github.event_name == 'schedule' || inputs.apply) && (needs.geocode.result == 'success' || (inputs.from_run && needs.geocode.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Shared with the refresh and the Orange County poll: one job at a time
@@ -96,6 +101,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
+      actions: read   # download an earlier run's artifact (from_run)
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -115,13 +121,20 @@ jobs:
         with:
           name: map-pins
           path: out/
+          # this run's artifact, or an earlier run's (from_run)
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Write the pins to D1
+        # Through scripts/d1_import.sh: wrangler can exit 1 ("Not currently
+        # importing anything") after an import that landed (2026-11-29, this
+        # job's first apply). Re-applying is harmless: every update is
+        # guarded by lat IS NULL.
         run: |
           N=$(grep -c '^UPDATE' out/pins.sql || true)
           echo "$N guarded updates"
           if [ "$N" -gt 0 ]; then
-            npx --yes wrangler@4 d1 execute dinescores --remote -y --file out/pins.sql
+            bash scripts/d1_import.sh dinescores out/pins.sql
           fi
 
       - name: Fill embedded data.js records and commit
