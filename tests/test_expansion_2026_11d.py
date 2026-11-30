@@ -1,6 +1,7 @@
 """Fetchers added 2026-11-30: Oklahoma (the state's inspection search, which
-carries Oklahoma City and Tulsa) and Mississippi (MSDH). Captured fixtures
-only, no network."""
+carries Oklahoma City and Tulsa), Mississippi (MSDH) and eight Michigan
+counties (Sword Solutions). Captured fixtures only, no network."""
+import json
 import os
 import sys
 import unittest
@@ -226,6 +227,142 @@ class MississippiTest(unittest.TestCase):
             dp._ms_listing_path(date(2026, 10, 1), date(2026, 10, 31)),
             'FacilityListingDates.aspx?Start_Date=10%2F01%2F2026&End_date=10%2F31%2F2026'
             '&s_ShowToPublic=Y&FacListingPageSize=10000')
+
+
+class MichiganCountiesTest(unittest.TestCase):
+    def _rows(self, *names):
+        out = []
+        for n in names:
+            out += json.loads(_read('michigan', n))
+        return out
+
+    def _details(self, header_id):
+        return dp._mi_decode(_read('michigan', f'details_{header_id}.json').encode('utf-8'))
+
+    def test_only_routine_inspections_of_restaurants_ship(self):
+        rows = self._rows('locations_washtenaw_2026-10-27.json')
+        self.assertEqual(len(rows), 18)
+        kept = [r['Name'] for r in rows if dp._mi_ships(r)]
+        # 13 routine visits, five of them schools; the five follow-ups stay out
+        self.assertEqual(len(kept), 8)
+        self.assertIn('ARK, THE', kept)
+        self.assertFalse(any('SCHOOL' in n for n in kept))
+        oakland = self._rows('locations_oakland_2026-10-28_p0.json', 'locations_oakland_2026-10-28_p1.json')
+        self.assertEqual(len(oakland), 28)
+        types = {r['IncidentType'] for r in oakland if dp._mi_ships(r)}
+        self.assertEqual(types, {'Routine'})
+        # a consultation or a complaint investigation carries no lines: never a clean 100
+        for t in ('Consultation', 'Complaint Investigation', 'Enforcement Follow-Up', 'Follow-Up', '60 Day',
+                  'Follow Up Inspection', 'Priority Follow Up', 'Change of Ownership',
+                  'New Owner (Application Received)'):
+            self.assertFalse(dp._mi_ships({'Name': 'X GRILL', 'IncidentType': t}), t)
+        self.assertTrue(dp._mi_ships({'Name': 'X GRILL', 'IncidentType': 'Routine Inspection'}))
+        self.assertFalse(dp._mi_ships({'Name': 'X GRILL', 'IncidentType': 'Routine', 'IsDeleted': '1'}))
+        for name in ('HEAR.SAY BREWING + THEATER (STFU)', 'OUR SAVIOR LUTHERAN CHURCH', 'TACO MOBILE',
+                     'CATHOLIC CENTRAL HIGH CONCESSION', 'OAKLEY PARK ELEMENTARY FOOD SERVIC'):
+            self.assertFalse(dp._mi_ships({'Name': name, 'IncidentType': 'Routine'}), name)
+        self.assertTrue(dp._mi_ships({'Name': "CHURCH'S CHICKEN", 'IncidentType': 'Routine'}))
+
+    def test_record_scores_the_countys_own_tiers(self):
+        row = [r for r in self._rows('locations_washtenaw_2026-10-27.json') if r['HeaderID'] == '882581'][0]
+        rec, unknown = dp._mi_record(row, self._details(882581), 28)
+        self.assertEqual(unknown, 0)
+        self.assertEqual((rec['name'], rec['address'], rec['city'], rec['state'], rec['zip']),
+                         ('La Marsa', '7049 Dexter Ann Arbor Rd', 'Dexter', 'MI', '48130'))
+        self.assertEqual((rec['latitude'], rec['longitude']), (42.3261, -83.87))
+        self.assertEqual([v[1] for v in rec['violations']], ['priority', 'priority_foundation', 'core', 'core'])
+        self.assertEqual(rec['risk_score'], 91)                      # 100 - 5 - 2 - 1 - 1
+        self.assertEqual((rec['source'], rec['source_id'], rec['inspection_date'], rec['inspection_type']),
+                         ('Washtenaw County Health Department', 'sw_882581', '2026-10-27', 'Routine Inspection'))
+        # the inspector's words ship, not the truncated code title
+        self.assertTrue(rec['violations'][0][2].startswith('Observed chicken shawarma at 101'))
+        clean_row = [r for r in self._rows('locations_washtenaw_2026-10-27.json') if r['HeaderID'] == '882462'][0]
+        clean, _ = dp._mi_record(clean_row, self._details(882462), 28)
+        self.assertEqual((clean['name'], clean['risk_score'], clean['violations']), ('The Ark', 100, []))
+
+    def test_oakland_writes_the_observation_in_problems(self):
+        rows = self._rows('locations_oakland_2026-10-28_p0.json', 'locations_oakland_2026-10-28_p1.json')
+        row = [r for r in rows if r['HeaderID'] == '882119'][0]
+        rec, _ = dp._mi_record(row, self._details(882119), 65)
+        self.assertEqual((rec['city'], rec['risk_score'], rec['source']),
+                         ('Farmington Hills', 86, 'Oakland County Health Division'))
+        pest = rec['violations'][3]
+        self.assertEqual(pest[1], 'priority_foundation')
+        self.assertTrue(pest[2].startswith('Observed 6 live roaches on glue boards'))
+        # a real observation still reaches the text rule
+        self.assertTrue(dp.has_active_pest_or_sewage(pest[2]))
+        row = [r for r in rows if r['HeaderID'] == '882118'][0]
+        rec, _ = dp._mi_record(row, self._details(882118), 65)
+        self.assertEqual((rec['city'], rec['risk_score'], len(rec['violations'])), ('Novi', 80, 7))
+
+    def test_line_falls_back_to_a_neutral_title(self):
+        base = {'Violation': '6-501.111', 'PfcFlag': 'C', 'Comments': '', 'Items': '', 'Problems': '', 'Locations': ''}
+        # a pest title on its own is never shipped as the finding's text
+        self.assertEqual(dp._mi_line(dict(base, ViolationCategory='6-501.111 - Controlling Pests.')),
+                         ('core', 'Food Code 6-501.111'))
+        self.assertEqual(dp._mi_line(dict(base, Violation='4-601.11', ViolationCategory='4-601.11 - Equipment Clean.')),
+                         ('core', 'Equipment Clean'))
+        self.assertEqual(dp._mi_line(dict(base, Items='Cold food item(s)', Problems='Stored above 41 degrees F',
+                                          Locations='cooler', PfcFlag='P')),
+                         ('priority', 'Cold food item(s); Stored above 41 degrees F; cooler'))
+        self.assertEqual(dp._mi_line(dict(base, PfcFlag='F', Comments='NO PAPER TOWELS AT THE HAND SINK. PIC CORRECTED.')),
+                         ('priority_foundation', 'No paper towels at the hand sink. PIC corrected.'))
+        self.assertEqual(dp._mi_line(dict(base, PfcFlag='', Comments='Mop stored in the bucket'))[0], None)
+        rec, unknown = dp._mi_record(
+            {'HeaderID': '1', 'Name': 'X GRILL', 'Address': '1 MAIN ST', 'City': 'TROY', 'ZipCode': '480831234',
+             'IncidentDate': '2026-10-01 00:00:00', 'Latitude': '0', 'Longitude': '0', 'Compliance': 'False'},
+            [dict(base, PfcFlag='', Comments='Mop stored in the bucket')], 65)
+        self.assertEqual((unknown, rec['zip'], rec['latitude'], rec['results']), (1, '48083', None, 'Non-Compliant'))
+
+    def test_cities(self):
+        self.assertEqual(dp._mi_city('TOWNSHIP OF WEST BLOOMFIELD', 65), 'West Bloomfield Township')
+        self.assertEqual(dp._mi_city('COMMERCE TWP', 65), 'Commerce Township')
+        self.assertEqual(dp._mi_city('VILLAGE OF MILFORD', 65), 'Milford')
+        self.assertEqual(dp._mi_city('Novi City', 65), 'Novi')
+        self.assertEqual(dp._mi_city('TRAVERSE CITY', 40), 'Traverse City')
+        self.assertEqual(dp._mi_city('GARDEN CITY', 33), 'Garden City')
+
+    def test_decode_accepts_windows_1252_bytes(self):
+        self.assertEqual(dp._mi_decode(b'[{"Comments": "HELD AT 105\xb0F"}]'), [{'Comments': 'HELD AT 105\u00b0F'}])
+        self.assertEqual(dp._mi_decode('[{"Comments": "105\u00b0F"}]'.encode('utf-8')), [{'Comments': '105\u00b0F'}])
+
+    def test_day_rows_pages_until_a_short_page(self):
+        pages = [json.loads(_read('michigan', f'locations_oakland_2026-10-28_p{i}.json')) for i in (0, 1)]
+        calls = []
+
+        def fake(action, **params):
+            calls.append((action, params['County'], params['from_date'], params['to_date'], params['page']))
+            return pages[params['page']]
+        real, dp._mi_call = dp._mi_call, fake
+        try:
+            rows = dp._mi_day_rows(65, '2026-10-28')
+        finally:
+            dp._mi_call = real
+        self.assertEqual(len(rows), 28)
+        self.assertEqual(calls, [('get_locations', 65, '10/28/2026', '10/28/2026', 0),
+                                 ('get_locations', 65, '10/28/2026', '10/28/2026', 1)])
+
+    def test_each_county_has_its_own_window(self):
+        now = dp.datetime(2026, 11, 30)
+        saved = dp._FRESHNESS
+        dp._FRESHNESS = {'sources': {'Allegan County Health Department': {'latest': '2025-12-09'},
+                                     'Oakland County Health Division': {'latest': '2026-11-18'}}, 'groups': {}}
+        try:
+            # a county a year behind is read from 30 days before its own newest inspection
+            self.assertEqual(dp._mi_window_start('Allegan County Health Department', '2026-11-17', now), '2025-11-09')
+            self.assertEqual(dp._mi_window_start('Oakland County Health Division', '2026-11-17', now), '2026-10-19')
+            # a county with no record yet: the group's window, never later than 30 days ago
+            self.assertEqual(dp._mi_window_start('Wayne County Public Health Division', '2026-11-17', now), '2026-10-31')
+            self.assertEqual(dp._mi_window_start('Wayne County Public Health Division', '2025-11-01', now), '2025-11-01')
+            dp._FRESHNESS['sources']['Allegan County Health Department']['latest'] = '2024-01-01'
+            self.assertEqual(dp._mi_window_start('Allegan County Health Department', '2026-11-17', now), '2025-10-26')
+        finally:
+            dp._FRESHNESS = saved
+
+    def test_sources_are_registered(self):
+        for _county, label in dp.MI_COUNTIES.values():
+            self.assertIn(label, jev_reader.SOURCE_TIER_SCORE_SOURCES)
+            self.assertIn(label, jev_reader.SOURCE_TIER_SOURCES)
 
 
 if __name__ == '__main__':

@@ -29,7 +29,10 @@ Kailua-Kona, Hilo, Maui, Kauai), Akron/Summit County OH, Placer County CA
 Platte City, Riverside); and, since 2026-11-29, Philadelphia and
 Montgomery County PA (King of Prussia, Norristown, Lower Merion); and,
 since 2026-11-30, Salt Lake County UT (Salt Lake City, West Valley City,
-Sandy, West Jordan) and Marin County CA (San Rafael, Novato, Mill Valley))
+Sandy, West Jordan), Marin County CA (San Rafael, Novato, Mill Valley) and
+eight Michigan counties (Oakland: Troy, Novi, Royal Oak, Pontiac; Wayne
+outside Detroit: Dearborn, Livonia, Canton; Washtenaw: Ann Arbor, Ypsilanti;
+Livingston, Muskegon, Allegan, Grand Traverse and Marquette))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -1230,6 +1233,34 @@ read yet. The ones worth building next:
   county holds the window start (`_hold_window_start`); `metro` is 'Oklahoma
   City' for Oklahoma, Cleveland and Canadian counties and 'Tulsa' for Tulsa
   County.
+- **The Michigan counties (Sword Solutions) are listed one day at a time,
+  and only routine inspections ship.** `fetch_michigan` reads
+  `swordsolutions.com/wp-admin/admin-ajax.php` (robots.txt allows it):
+  `get_locations` answers ONE header per location for any date range, and
+  not the newest (a place inspected 11/10 and 11/20 listed once, with the
+  11/10 visit), so a range longer than a day silently loses inspections;
+  a one-day range answers that day's header for each location, 20 a page.
+  `get_details` answers a header's cited lines: Food Code section, the
+  county's own tier (`PfcFlag` P / F / C; 'N' is the page's "Violation
+  (Critical)") and the inspector's words (Comments; Oakland writes them in
+  Problems). No score is published (the `Score` and `CriticalCount` fields
+  are 0 on every row): 100 - 5P - 2PF - C. A follow-up reprints the routine
+  visit's items with a note on each ("CORRECTED"), Oakland's consultations
+  and complaint investigations list nothing (each would be a clean 100) and
+  60-day / new-owner visits are openings: `MI_ROUTINE_RE` keeps Routine
+  only. A line ships as the inspector's words; the code title is the
+  fallback and never when it names pests or sewage ("Controlling Pests"
+  becomes "Food Code 6-501.111"). Schools, churches, mobile and transitory
+  units (STFU) and concessions are left out by name (no type field). The
+  site's own coordinates ship when inside Michigan's box. Each county is its
+  own source label with its own window (`_mi_window_start`: 30 days before
+  its own newest shipped inspection, at most 400 back), because they post at
+  very different speeds (2026-11-30: Oakland, Washtenaw, Livingston,
+  Marquette within two weeks; Wayne and Muskegon two months; Grand Traverse
+  eight; Allegan a year), so a group-wide window would either miss Wayne's
+  batches or look stale forever. An unlisted county-day or an unread
+  inspection holds that county's freshness at its date. Some answers carry
+  Windows-1252 bytes (a degree sign): `_mi_decode`.
 - **Mississippi's letter is the state's verdict and caps the score.**
   `fetch_mississippi` reads `apps.msdh.ms.gov/food`: the listing by
   inspection date (`FacilityListingDates.aspx`, 31-day chunks, one page of
@@ -1282,7 +1313,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   not `pests_unspecified`), `SCORE_FROM_TIERS_SOURCES` / `SOURCE_TIER_SCORE_SOURCES`
   (score computed from tiers the source states: Boston, Detroit, Louisiana,
   Maricopa, Pima, the four Paragon portals, the ten Colorado portals,
-  Oklahoma and Mississippi (form items at their usual tier)) /
+  Oklahoma and Mississippi (form items at their usual tier), the eight
+  Michigan counties) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
