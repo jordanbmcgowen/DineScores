@@ -3,6 +3,7 @@
 
     python3 scripts/mhd_probe.py --slugs oh_hamilton,bfhd [--days 10]
         [--end-offset 4] [--details 4] [--lines 4] [--printables 0]
+        [--cited-printables 0]
         [--out probe.json]
 
 Read-only. For each portal slug it runs the production search (one-day
@@ -18,7 +19,10 @@ opens the printable PDF of up to N reports per slug that showed no
 observations and counts the compliance grid's IN / OUT / N/A / N/O marks: a
 real clean inspection prints the grid, a report the department never typed
 in prints none (Montana's logged paper reports), and only the first may ship
-as a clean visit.
+as a clean visit. `--cited-printables N` opens the printable of up to N
+reports per slug that DID show observations, and every sampled printable's
+text is written with whatever is not the form itself masked
+(mask_printables), so a form whose grid is not IN / OUT text can be read.
 
 The portal refuses cloud and GitHub-runner addresses, so this runs in CI
 through the site's relay (probe-sources.yml, input `mhd_slugs`), never while
@@ -131,7 +135,57 @@ def probe_slug(session, slug, days, end_offset):
     return out, food_rows
 
 
-def probe_details(session, slug, food_rows, want, keep_lines=4, printables=0):
+_PRINTABLE_ROWS = {}     # (slug, inspection id) -> the printable's text rows, masked before writing
+
+
+def _read_printable(session, slug, inspection_id):
+    t0 = time.time()
+    pdf = dp._mhd_fetch_printable(session, slug, inspection_id)
+    try:
+        _PRINTABLE_ROWS[(slug, str(inspection_id))] = dp._oc_pdf_text_rows(pdf) if pdf else []
+    except Exception:
+        _PRINTABLE_ROWS[(slug, str(inspection_id))] = []
+    return {'bytes': len(pdf or b''), 'seconds': round(time.time() - t0, 1),
+            'grid_marks': dp._mhd_printable_grid_marks(pdf) if pdf else None,
+            'images': len(re.findall(rb'/Subtype\s*/Image\b', pdf or b'')),
+            'key': str(inspection_id)}
+
+
+def mask_printables(results, min_slugs=3, max_rows=260):
+    """Attach each sampled printable's text to its entry as rows of [x, text]
+    with everything that is not the form itself masked: a run is kept when
+    the printables of at least `min_slugs` different tenants print it (form
+    labels and marks; a restaurant's, owner's or inspector's name is not on
+    three counties' reports) or when it has no letters and under seven
+    digits; anything else becomes '~<length>'."""
+    seen = collections.defaultdict(set)
+    for (slug, _), pages in _PRINTABLE_ROWS.items():
+        for rows in pages:
+            for row in rows:
+                for run in row:
+                    seen[str(run[3]).strip()].add(slug)
+    vocab = {t for t, slugs in seen.items() if len(slugs) >= min_slugs}
+
+    def shown(text):
+        text = str(text).strip()
+        if text in vocab:
+            return text[:60]
+        if not re.search(r'[A-Za-z]', text) and len(re.findall(r'\d', text)) < 7:
+            return text[:20]
+        return f'~{len(text)}'
+    for res in results:
+        for det in res.get('details') or []:
+            pr = det.get('printable')
+            if not pr:
+                continue
+            pages = _PRINTABLE_ROWS.get((res['slug'], pr.pop('key', '')), [])
+            pr['pages'] = len(pages)
+            rows = [[[round(run[1]), shown(run[3])] for run in row] for page in pages for row in page]
+            pr['rows'] = rows[:max_rows]
+            pr['row_count'] = len(rows)
+
+
+def probe_details(session, slug, food_rows, want, keep_lines=4, printables=0, cited_printables=0):
     """`want` detail pages spread over the sample (first, last, evenly between)."""
     picked, out = [], []
     if food_rows and want:
@@ -150,14 +204,16 @@ def probe_details(session, slug, food_rows, want, keep_lines=4, printables=0):
             'lines': None if lines is None else len(lines),
             'sample': [] if not lines else [ln[:400] for ln in lines[:keep_lines]],
         })
-        if lines == [] and printables > 0 and not dp._MHD_PORTAL_BLOCKED:
+        if dp._MHD_PORTAL_BLOCKED or lines is None:
+            continue
+        if lines == [] and printables > 0:
             # an empty report: does its printable show the compliance grid?
             printables -= 1
-            t0 = time.time()
-            pdf = dp._mhd_fetch_printable(session, slug, r.get('inspectionID'))
-            out[-1]['printable'] = {
-                'bytes': len(pdf or b''), 'seconds': round(time.time() - t0, 1),
-                'grid_marks': dp._mhd_printable_grid_marks(pdf) if pdf else None}
+            out[-1]['printable'] = _read_printable(session, slug, r.get('inspectionID'))
+        elif lines and cited_printables > 0:
+            # ... and what does the printable of a report with findings look like?
+            cited_printables -= 1
+            out[-1]['printable'] = _read_printable(session, slug, r.get('inspectionID'))
     return out
 
 
@@ -170,6 +226,9 @@ def main(argv=None):
     ap.add_argument('--lines', type=int, default=4, help='observation lines kept per detail page')
     ap.add_argument('--printables', type=int, default=0,
                     help='printable PDFs to open per slug, of reports with no observations')
+    ap.add_argument('--cited-printables', type=int, default=0,
+                    help='printable PDFs to open per slug, of reports with observations (the '
+                         'text of every sampled printable is then written with names masked)')
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
@@ -189,7 +248,7 @@ def main(argv=None):
             break
     for res in results:
         res['details'] = probe_details(session, res['slug'], food.get(res['slug']) or [], args.details,
-                                       args.lines, args.printables)
+                                       args.lines, args.printables, args.cited_printables)
         read = [d for d in res['details'] if d.get('lines') is not None]
         print(f"{res['slug']}: details {len(read)} of {len(res['details'])} read, "
               f"lines {[d['lines'] for d in read]}"
@@ -199,6 +258,7 @@ def main(argv=None):
         for d in read[:2]:
             for line in d['sample'][:2]:
                 print(f"    {line}", flush=True)
+    mask_printables(results)
     with open(args.out, 'w', encoding='utf-8') as f:
         json.dump(results, f, separators=(",", ":"))
     print(f'wrote {args.out}: {len(results)} slugs')
