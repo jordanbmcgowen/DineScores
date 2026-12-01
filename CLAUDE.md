@@ -65,8 +65,9 @@ Pismo Beach), Yavapai County AZ (Prescott, Prescott Valley, Chino Valley),
 DeKalb County IL (DeKalb, Sycamore, Genoa), Johnson and Christian
 counties MO (Warrensburg; Nixa, Ozark), three more Illinois departments
 (Jackson County: Carbondale, Murphysboro; McDonough / Henderson: Macomb;
-Bureau / Putnam / Marshall: Princeton, Spring Valley) and Somerset County
-NJ (Somerville, Franklin Township, North Plainfield))
+Bureau / Putnam / Marshall: Princeton, Spring Valley), Somerset County
+NJ (Somerville, Franklin Township, North Plainfield) and, since
+2026-12-01, Taney County MO (Branson, Hollister, Forsyth))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -260,15 +261,15 @@ middleware.
   but the midweek and Thursday groups; Thursdays run `ohio westvirginia
   wisconsin tricities washingtoncounties sanluisobispo yavapai dekalbil
   johnsoncountymo christiancountymo jacksoncountyil mcdonoughil bureauil
-  somersetnj`
+  somersetnj taneycountymo`
   (the 39 Ohio health districts of 2026-11-30, fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
   then the 18 West Virginia departments, 'MHD West Virginia counties',
   about 300 more, then 'MHD metros (Thursday)': Wisconsin DATCP,
   Benton-Franklin and six more Washington counties, San Luis Obispo
   County, Yavapai County AZ, DeKalb County IL, Johnson and Christian
-  counties MO, three more Illinois departments and Somerset County NJ,
-  about 400; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
+  counties MO, three more Illinois departments, Somerset County NJ and
+  Taney County MO, about 450; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
   group alone: `cuyahoga virginia` (Cuyahoga County and the 33 Virginia VDH
   districts, ~1,200 detail pages = ~5 fifteen-minute ban windows, which
   would not fit next to DFW on Sunday) and the fourteen jurisdictions added
@@ -610,20 +611,9 @@ read yet. The ones worth building next:
   cards, so its priority findings are either elsewhere on the page or not
   published). Jackson County IL, McDonough / Henderson and Bureau /
   Putnam / Marshall counties IL and Somerset County NJ were sampled and
-  built the same day (their invariant). Sampled then and NOT built yet:
-  **Taney County MO** (`taneycounty`, Branson and Hollister, 59 food rows
-  a month): no score, lines 'NN:S-SSS.SS (..) - <Food Code title>. <the
-  inspector's words>' on the 2013 form's numbers (20 is cold holding, 36
-  pests), a Revisit reprints the routine visit's lines with '(CORRECTED
-  ...)' notes, and the row carries the county's verdict (`InspectionOutcome`
-  Pass / Fail / Fail with Closure / Fail without Closure, `followUpRequired`
-  YES on every Fail). It needs a rewriter that cuts the title ("Controlling
-  Pests.", "Removing Dead or Trapped Birds, Insects, Rodents, and Other
-  Pests." sit on cobweb and door-gap lines; some titles end without a full
-  stop, so cut only a Title Case run), section tiers with the 2013 item as
-  the fallback, and a sample that shows the verdict beside each report
-  before deciding what Fail caps (its inspectors cite up to 39 lines a
-  visit). **Joplin MO** (`jhd`): 'Violation Code: S-SSS.SS – Core|Priority
+  built the same day (their invariant), Taney County MO (Branson) on
+  2026-12-01 (its own). Sampled and NOT built yet:
+  **Joplin MO** (`jhd`): 'Violation Code: S-SSS.SS – Core|Priority
   – <title> <observation> Comments: <the observation again> Corrective
   Actions: <advice>', two tiers only, 11 of 25 reports empty; its own
   reader, lowest priority. The sampler's `--printables` and
@@ -1314,6 +1304,46 @@ read yet. The ones worth building next:
   on 62, 70-89 on 28, under 70 on 3. If its reports ever start showing
   lines they ship as written with keyword labels, since the score is the
   county's.
+- **Taney County MO (Branson) prints the Food Code section's title on
+  every line; the title is cut and the county's verdict caps the score.**
+  `taneycounty` (slug `taneycountymo`, 'MHD metros (Thursday)', 2026-12-01;
+  Branson, Hollister, Forsyth, about 60 food rows a month). No score (0 on
+  every row). A line is 'NN:S-SSS.SS (paragraphs) - <the section's title>[.]
+  <the inspector's words>' on the 2013 FDA form's numbers (20 is cold
+  holding, 36 pests, 49 plumbing). `'line_rewrite': 'mo13-form'`
+  (`_mo13_line`) ships 'NN: S-SSS.SS(paragraphs) <words>': "Controlling
+  Pests." and "Removing Dead or Trapped Birds, Insects, Rodents, and Other
+  Pests." sit on cobweb and door-gap lines. Most titles end with a full
+  stop, some run straight into the words ("Before Use After Cleaning There
+  were no sanitizer ..."), two hold ' - ' themselves and the 4-602 ones are
+  in lower case (`MO13_PLAIN_TITLE_RE`); `_food_code_title_cut` reads the
+  rest by Title Case. Checked on all 294 sampled lines (74 titles). A line
+  with no words keeps a harmless title, else 'Food Code <section>'.
+  `'tiers': 'mo13-form'` (`_mo13_form_tier`): the Food Code's tier for the
+  section and paragraphs (`MO13_CODE_TIERS` for the county's own paragraph
+  groups, such as '3-302.11(A)(1)(a-b),(A)(2)', raw over ready-to-eat,
+  priority, against '(A)(1)(c),(A)(3-8)', covering and storage, core; then
+  `_pa_code_tier`), else the 2013 item's usual tier (`fda2013_item_tier`);
+  310 of 322 sampled lines by section. Each item once, 100 - 5P - 2PF - C
+  (one report cites 39 lines). Routine visits ONLY: a Revisit reprints the
+  routine visit's lines with '(CORRECTED ...)' notes and a Complaint visit
+  reports on one thing (9 of 12 sampled cite nothing). The row carries the
+  county's verdict in `InspectionOutcome`, which goes to `results` and caps
+  the score (`verdict_field`, `verdict_caps`, `_mhd_apply_verdicts`,
+  `MHD_VERDICT_CEILINGS`): Fail (a revisit is due), Fail without Closure
+  and Fail with Closure are failed inspections and cap at 65, an F, the
+  owner's rule of 2026-11-27 as for Chicago's Fail and Waco's FAILED; a
+  cap only lowers. On their own lines the nine sampled routine Fails
+  scored 59 to 85 (five under 70; the sampler keeps 14 lines a report, so
+  the long ones score lower still) and the 27 Passes 81 to 100; no sampled
+  FOOD row was a closure (those were pools and lodging). When most rows of a run
+  carry no verdict the field is gone and the fetch raises. Fee-exempt
+  permits (schools, churches, non-profit kitchens), temporary, seasonal
+  and mobile ones go by type, institutions by name, pools, lodging and
+  massage by program. The text rule fired on three of the 294 lines, all
+  real (two live cockroaches, rodent droppings), with the titles in or out.
+  `metro` is ''. Sample of 36 routine reports: 6 with nothing cited, A 20,
+  B 6, F 10 (the nine Fails and a Pass with a rodent droppings line).
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and
@@ -2148,9 +2178,9 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   County MI, Bloomington MN: the severity each citation states) and
   Nevada County CA (the Major / Minor mark by form item) and the Ohio
   health districts, West Virginia departments, Wisconsin DATCP, Yavapai
-  County AZ, DeKalb County IL and the three Illinois departments of
-  2026-11-30 (form items, Food Code sections and the printed Illinois
-  tier, read from the config)) /
+  County AZ, DeKalb County IL, the three Illinois departments of
+  2026-11-30 and Taney County MO (form items, Food Code sections and the
+  printed Illinois tier, read from the config)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,

@@ -1045,6 +1045,28 @@ MHD_METRO_JURISDICTIONS = {
               'purpose_allow': ['Initial Inspection', 'Re-Inspection'],
               'exclude': {'permitType': r'(?i)child ?care|school|vending|temporary|\bmobile\b'},
               'group': MHD_THURSDAY_GROUP},
+    # Taney County MO (Branson, Hollister, Forsyth; 2026-12-01): the 2013
+    # FDA form with the Food Code section and its TITLE on every line and no
+    # score ('mo13-form': the title is cut, the section gives the tier, each
+    # item counts once). Routine visits only: a Revisit reprints the routine
+    # visit's lines with '(CORRECTED ...)' notes and a Complaint visit reports
+    # on one thing (9 of 12 sampled cite nothing). The row carries the
+    # county's verdict (InspectionOutcome): Fail (a revisit is due), Fail
+    # without Closure and Fail with Closure are failed inspections and cap
+    # at an F, like Chicago's Fail and Waco's FAILED; on their own lines the
+    # nine sampled routine Fails scored 59-85 and the 27 Passes 81-100.
+    # Pools, lodging and massage are other programs; fee-exempt permits are
+    # schools, churches and non-profit kitchens.
+    'taneycounty': {'display_name': 'Taney County MO', 'default_city': 'Branson', 'state': 'MO',
+                    'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                    'tiers': 'mo13-form', 'line_rewrite': 'mo13-form',
+                    'purpose_allow': ['Routine'],
+                    'verdict_field': 'InspectionOutcome',
+                    'verdict_caps': ((r'(?i)^fail', 'failed'),),
+                    'exclude': {'permitType': r'(?i)fee exempt|school|temporary|seasonal|\bmobile\b',
+                                'establishmentName': MHD_INSTITUTION_NAME_RE,
+                                'state': MHD_NOT_MISSOURI_RE},
+                    'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1112,6 +1134,7 @@ MHD_METRO_SLUG_GROUPS = {
     'mcdonoughil': ['il-msh-county'],
     'bureauil': ['bureau-putnam-marshall'],
     'somersetnj': ['scdoh'],
+    'taneycountymo': ['taneycounty'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -7039,6 +7062,10 @@ MHD_CLOSED_RISK_CAP = 65
 # one, from the detail page ('Placard Issued: <strong>Yellow</strong>',
 # Hawaii), and goes to `results` either way.
 MHD_PLACARD_CAPS = {'yellow': 79, 'red': 65}
+# 'verdict_caps' in a config names one of these for each verdict it caps:
+# the owner's rule of 2026-11-27, a failed or closed inspection is an F and
+# a conditional pass a C at best (Taney County MO: every Fail is 'failed').
+MHD_VERDICT_CEILINGS = {'failed': MHD_CLOSED_RISK_CAP, 'conditional': MHD_PLACARD_CAPS['yellow']}
 MHD_PLACARD_RE = re.compile(r'\b(green|yellow|red)\b', re.I)
 MHD_PAGE_PLACARD_RE = re.compile(
     r'Placard\s+Issued:\s*(?:<[^>]*>\s*)*(Green|Yellow|Red)\b', re.I)
@@ -8002,19 +8029,158 @@ def _il_form_score(texts):
     return _form_item_once_score(texts, _il_form_tier)
 
 
+# Taney County MO (Branson, Hollister) prints the 2013 FDA form's item, the
+# Food Code section with its paragraphs, the SECTION'S TITLE and then the
+# inspector's words: '36:6-501.111 (A-B), (D) - Controlling Pests. Observed
+# cobwebs present underneath the shelves.' The title has to go before
+# anything reads the line: "Controlling Pests." and "Removing Dead or Trapped
+# Birds, Insects, Rodents, and Other Pests." sit on cobweb and door-gap
+# lines. Most titles end with a full stop; some run straight into the words
+# ("4-702.11 - Before Use After Cleaning There were no sanitizer solutions
+# ..."), a few are not in Title Case ("Dry cleaning methods.") and two
+# contain ' - ' themselves. Sampled 2026-12-01: 294 distinct lines, 74
+# titles, every one cut where the words begin.
+MO13_LINE_RE = re.compile(
+    r'^\s*(\d{1,2})\s*:\s*(\d\s*-\s*\d{3}\.\d{1,3})\s*((?:\([^)]*\)|[,\s])*?)\s+[-–]\s+(.*)$', re.S)
+MO13_SHIPPED_RE = re.compile(r'^\s*(\d{1,2})\s*:\s*(\d-\d{3}\.\d{1,3})((?:\([^)\s]*\)|,)*)')
+MO13_PLUMBING_ITEM = 49
+# Citations the shared table does not settle, as the county writes them,
+# with the Food Code's own designation: the county splits 3-302.11 into
+# the raw-over-ready-to-eat paragraphs (P) and the covering and storage
+# ones (core; that group also names (A)(1)(c), which the sampled lines
+# never use: uncovered ice, open bags of salt), and 3-501.19(B) into the
+# time limits (P) and the marking (Pf).
+MO13_CODE_TIERS = {
+    '3-302.11(A)(1)(a-b),(A)(2)': 'priority', '3-302.11(A)(1)(c),(A)(3-8)': 'core',
+    '3-306.13(B)': 'priority_foundation',
+    '3-501.19(B)(1,3-4)': 'priority', '3-501.19(B)(2)': 'priority_foundation',
+    '4-101.11(A)': 'priority', '4-101.11(B-E)': 'core',
+    '4-602.12': 'core',
+}
+# The 4-602 titles the portal prints in lower case, which no Title Case
+# test can tell from the words when the full stop is missing ("Food contact
+# surfaces All 3 microwaves ...").
+MO13_PLAIN_TITLE_RE = re.compile(
+    r'^(Food[- ]contact surfaces(?: and utensils)?|Nonfood[- ]contact surfaces|Dry cleaning methods)'
+    r'(?:\.\s*|\s+)(?=\S)', re.I)
+_FC_TITLE_SMALL_WORDS = frozenset(
+    'a an and or of the to with in for that are not from by as is on at ph otherwise'.split())
+_FC_WORDS_START_RE = re.compile(
+    r'^(?:observed?|no|there|the|facility|upon|during|did|inside|an?|one|two|three|several|inspector|'
+    r'employees?|\d+[.)]?)$', re.I)
+_FC_VERB_RE = re.compile(r'\b(?:observed?|was|were|is|did|had|has|no|there)\b', re.I)
+
+
+def _fc_title_word(word):
+    return (word in ('-', '–', '&') or word[:1].isupper() or word[:1] == '('
+            or word.lower().strip(',') in _FC_TITLE_SMALL_WORDS)
+
+
+def _food_code_title_cut(rest):
+    """(title, words) of '<Food Code section title>[.] <the inspector's
+    words>'. A first sentence is the title when it is in Title Case, or is
+    short with no verb and no number ("Dry cleaning methods."); with no full
+    stop after the title, the words begin at the last capitalised word
+    before the first plain lower-case one ("... After Cleaning | There were
+    no ..."), or at a list number ("Nonfood-Contact Surfaces | 1. Observed
+    ...")."""
+    rest = (rest or '').strip()
+    if '. ' in rest or rest.endswith('.'):
+        cand, _, tail = rest.partition('. ')
+        cand = cand.rstrip('.')
+        words = cand.split()
+        if words and not _FC_WORDS_START_RE.match(words[0]):
+            number = ''
+            if re.fullmatch(r'\d+', words[-1]):
+                number, words = words[-1] + '. ', words[:-1]
+            if words and (all(_fc_title_word(w) for w in words)
+                          or (len(words) <= 6 and not _FC_VERB_RE.search(cand)
+                              and not re.search(r'\d', cand))):
+                return ' '.join(words), (number + tail).strip()
+    words = rest.split()
+    for j, word in enumerate(words):
+        if re.fullmatch(r'\d+[.)]', word):
+            return ' '.join(words[:j]), ' '.join(words[j:])
+        if not _fc_title_word(word) or word[:1].isdigit():
+            k = j - 1
+            while k > 0 and not words[k][:1].isupper():
+                k -= 1
+            k = max(k, 0)
+            return ' '.join(words[:k]), ' '.join(words[k:])
+    return rest, ''
+
+
+def _mo13_line(text):
+    """One Taney County observation as it ships: 'NN: S-SSS.SS(X)(n) <the
+    inspector's words>', the citation without its spaces and the section's
+    title gone. A line
+    with no words keeps the title, unless that names a pest or sewage: then
+    'Food Code <section>'."""
+    text = text or ''
+    m = MO13_LINE_RE.match(text)
+    if not m:
+        return text
+    section = re.sub(r'\s+', '', m.group(2))
+    prefix = f"{int(m.group(1))}: {section}{re.sub(r'[^()A-Za-z0-9,-]', '', m.group(3) or '').strip(',')}"
+    plain = MO13_PLAIN_TITLE_RE.match(m.group(4).strip())
+    if plain:
+        title, words = plain.group(1), m.group(4).strip()[plain.end():]
+    else:
+        title, words = _food_code_title_cut(m.group(4))
+    if words:
+        return f'{prefix} {words}'
+    if title and not WV_ADVICE_PEST_RE.search(title):
+        return f'{prefix} {title}'
+    return f'{prefix} Food Code {section}'
+
+
+def _mo13_form_tier(text):
+    """(tier, basis) for one shipped Taney County line: the Food Code's tier
+    for the section and paragraphs cited ('stated': MO13_CODE_TIERS, then
+    the shared table on each capital-letter paragraph, the most severe when
+    they differ), else the 2013 form item's
+    usual tier ('item'; plumbing, item 49, is core unless the words name
+    backflow or sewage), else (None, None) and the keyword tier stands."""
+    rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+    m = MO13_SHIPPED_RE.match(text or '')
+    if not m:
+        return None, None
+    n, section = int(m.group(1)), m.group(2)
+    tier = MO13_CODE_TIERS.get(section + m.group(3))
+    if tier:
+        return tier, 'stated'
+    groups = re.findall(r'\(([A-Z](?:-[A-Z])?)\)', m.group(3)) or ['']
+    found = [_pa_code_tier(f'{section}({g})' if g else section) for g in groups]
+    if all(found):
+        return max(found, key=rank.get), 'stated'
+    tier = fda2013_item_tier(n)
+    if n == MO13_PLUMBING_ITEM and tier and not PHL_BACKFLOW_RE.search(text[m.end():]):
+        tier = 'core'
+    settled = [t for t in found if t]
+    if tier and settled:
+        tier = max(settled + [tier], key=rank.get)
+    return (tier, 'item') if tier else (None, None)
+
+
+def _mo13_form_score(texts):
+    """Each form item once, at its most severe line (a Taney County report
+    cites item 1 three times and item 13 three times; one ran to 39 lines)."""
+    return _form_item_once_score(texts, _mo13_form_tier)
+
+
 # 'tiers' in a jurisdiction's config → the function that reads a line's tier:
 # text -> (tier, basis) or (None, None).
 MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
                     'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier, 'ca-form': _ca_form_tier,
-                    'il-form': _il_form_tier}
+                    'il-form': _il_form_tier, 'mo13-form': _mo13_form_tier}
 # ... and, for an inspection published without a score, the function that
 # works the score out from its lines (texts -> score or None).
 MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score,
-                    'il-form': _il_form_score}
+                    'il-form': _il_form_score, 'mo13-form': _mo13_form_score}
 # 'line_rewrite' in a config → the function that turns an observation line
 # into the line that ships (text -> text), applied before everything else.
 MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,
-                      'ca-form': _ca_line}
+                      'ca-form': _ca_line, 'mo13-form': _mo13_line}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
@@ -8581,6 +8747,8 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
                                        default_state, score_scale, metro)
             if parsed and config.get('placard_field'):
                 parsed['_placard'] = str(rec.get(config['placard_field']) or '')
+            if parsed and config.get('verdict_field'):
+                parsed['_verdict'] = str(rec.get(config['verdict_field']) or '').strip()
             if parsed and city_map:
                 # One town, one spelling: the id hashes the city and the
                 # city index is keyed on it ('Saint Louis' / 'St Louis' /
@@ -8754,11 +8922,38 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     if config.get('placard_caps'):
         _mhd_apply_placards(all_records, display_name)
 
+    if config.get('verdict_field'):
+        _mhd_apply_verdicts(all_records, config.get('verdict_caps') or (), display_name)
+
     if stopped_early:
         log.warning(f"{display_name}: scrape stopped early — run again to get remaining data")
 
     log.info(f"{display_name}: {len(all_records)} total inspection records")
     return all_records
+
+
+def _mhd_apply_verdicts(records, caps, display_name):
+    """The agency's own verdict on the row ('verdict_field': Taney County's
+    InspectionOutcome) goes to `results`, and 'verdict_caps', (regex, level)
+    pairs read in order (MHD_VERDICT_CEILINGS), caps the risk: a cap only ever lowers a score. A
+    record with no verdict keeps its score and is counted; when most carry
+    none the field is gone, a closure could read as an A, and that raises."""
+    counts, capped, missing = defaultdict(int), 0, 0
+    for r in records:
+        verdict = r.pop('_verdict', '') or ''
+        if not verdict:
+            missing += 1
+            continue
+        counts[verdict] += 1
+        r['results'] = verdict
+        cap = next((MHD_VERDICT_CEILINGS[level] for pattern, level in caps if re.search(pattern, verdict)), None)
+        if cap is not None and (r.get('risk_score') or 0) > cap:
+            r['risk_score'] = cap
+            capped += 1
+    if records and missing >= DFW_HOLE_UNSCORED_MIN and missing * 2 > len(records):
+        raise RuntimeError(f"{display_name}: {missing} of {len(records)} inspections carry no verdict "
+                           f"— the portal's verdict field has changed")
+    log.info(f"{display_name}: verdicts {dict(counts)}; {capped} capped, {missing} without one")
 
 
 def _mhd_apply_placards(records, display_name):
