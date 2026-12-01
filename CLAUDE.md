@@ -1,8 +1,8 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~69k restaurants embedded client-side (the 24 MB cap; 10,046 cities since
-2026-11-30, each city's share sized on its true restaurant count), ~637k in
+~65k restaurants embedded client-side (the 24 MB cap; 10,947 cities since
+2026-12-01, each city's share sized on its true restaurant count), ~655k in
 the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
 Raleigh, Miami/Tampa/Orlando, Louisville, Minneapolis, Cincinnati,
@@ -697,7 +697,18 @@ read yet. The ones worth building next:
   file falls back to the old rule and never stops a run. Refresh the file at
   every expansion. On 2026-11-30 the floors alone were 58,921 of the ~68,000
   records that fit (10,046 cities): about 2,000 more towns and the floor has
-  to drop again.
+  to drop again. It dropped on 2026-12-01, from 10 to 5, after 900 more: the
+  Ohio / West Virginia backfill ran in CI, three runs that each merged and
+  trimmed main's file, and with 62,281 of 68,079 records pinned by floors
+  the new towns' tens came out of the few cities that held more (Atlanta
+  432 to 175, Charlotte 261 to 106, Phoenix 194 to 79; New York's 274 are
+  under its share and were never touched). At 5 the floors are 38,700
+  records. A town the city index does not list (under 25 pinned places) is
+  sized on the records the file holds, so it is the first to give: the
+  rebuild took such towns from 10 to about 7 and gave the metros theirs
+  back (`scripts/backfill/union_rebuild.py`, below). The trim lands in
+  steps (every town of ten loses a record at the same fraction), which is
+  why that file is 23.4 MB and not 24.
   History: the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
   cities: 73% each, New York 610, a new city at the 1,000 cap 730. The 2026-11-29
@@ -983,6 +994,17 @@ read yet. The ones worth building next:
   and groups). Seeds in one push load in path
   order, so a chunk that must win (Louisiana's narratives over the
   titles-only history) needs a tag that sorts last.
+  **A backfill of portal tenants runs in CI instead** (the portal refuses
+  this kind of container): `refresh-data.yml` by hand with `cities` and
+  `since_date`, about 7,500 inspections a run before the ban windows and
+  the deadline end it, then again with only the keys the freshness file
+  shows unfinished (2026-11-30: 76 tenants from 2026-09-01 in three runs,
+  17,500 inspections). CI keeps no record files, so the one rebuild at the
+  end is `scripts/backfill/union_rebuild.py --before <data.js from before
+  the backfill>`: the union of that file and main's by restaurant id (main's
+  record wins), trimmed once with fresh city sizes. Never queue a run
+  behind a running one (a newer pending run cancels the older pending one
+  in the `data-refresh` group).
 - **Hawaii is outside CONUS; its box is the only place its pins may sit.**
   `coords_plausible` rejects everything outside the continental box except a
   state in `OUTSIDE_CONUS_BOUNDS` (HI), which is judged on its own box

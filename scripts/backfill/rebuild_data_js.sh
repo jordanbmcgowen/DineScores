@@ -14,8 +14,8 @@
 #   scripts/backfill/rebuild_data_js.sh <the same files>
 #
 # Every city's share is sized on data/city_sizes.json. NEW_CITY_SHARE (say
-# 0.03) keeps only that share of each city in the record files, at least 10
-# places: use it while the established metros hold far less than their share
+# 0.03) keeps only that share of each city in the record files, at least the
+# floor (EMBED_CITY_FLOOR): use it while the established metros hold far less than their share
 # (compare a metro's count in the file with its size), or the new cities take
 # what the metros cannot fill yet.
 # BASE_DATA_JS=<file> starts from that file instead of origin/main's (main's

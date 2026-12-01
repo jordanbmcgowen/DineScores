@@ -26535,11 +26535,15 @@ STALE_MONTHS = 30          # merged records older than this are pruned
 EMBED_BUDGET = 55000       # global cap on embedded records: Cloudflare Pages
                            # rejects any asset over 25 MiB, and ~62k compact
                            # records ≈ 24 MB. Completeness comes from D1.
-EMBED_CITY_FLOOR = 10      # per-city minimum kept regardless of the global
+EMBED_CITY_FLOOR = 5       # per-city minimum kept regardless of the global
                            # budget, so every covered town paints instantly.
                            # 20 until 2026-11-29: Pennsylvania and North
                            # Carolina added 2,818 towns, and 8,568 towns at
-                           # 20 each (78k records) no longer fit the byte cap
+                           # 20 each (78k records) no longer fit the byte cap.
+                           # 10 until 2026-12-01: at 10,739 cities the floors
+                           # were 62,281 of the 68,079 records that fit, so
+                           # each new town's ten came out of the metros
+                           # (Atlanta 432 to 175 in one backfill)
 DATA_JS_MAX_BYTES = 24_000_000  # hard cap on the written file. The record
                            # budget above bounds it only indirectly (the
                            # per-city floors grow with every new town), and
