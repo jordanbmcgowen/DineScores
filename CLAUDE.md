@@ -1305,7 +1305,7 @@ read yet. The ones worth building next:
   lines they ship as written with keyword labels, since the score is the
   county's.
 - **Taney County MO (Branson) prints the Food Code section's title on
-  every line; the title is cut and the county's verdict caps the score.**
+  every line; the title is cut and the county's Fail is a C at best.**
   `taneycounty` (slug `taneycountymo`, 'MHD metros (Thursday)', 2026-12-01;
   Branson, Hollister, Forsyth, about 60 food rows a month). No score (0 on
   every row). A line is 'NN:S-SSS.SS (paragraphs) - <the section's title>[.]
@@ -1330,20 +1330,26 @@ read yet. The ones worth building next:
   reports on one thing (9 of 12 sampled cite nothing). The row carries the
   county's verdict in `InspectionOutcome`, which goes to `results` and caps
   the score (`verdict_field`, `verdict_caps`, `_mhd_apply_verdicts`,
-  `MHD_VERDICT_CEILINGS`): Fail (a revisit is due), Fail without Closure
-  and Fail with Closure are failed inspections and cap at 65, an F, the
-  owner's rule of 2026-11-27 as for Chicago's Fail and Waco's FAILED; a
-  cap only lowers. On their own lines the nine sampled routine Fails
-  scored 59 to 85 (five under 70; the sampler keeps 14 lines a report, so
-  the long ones score lower still) and the 27 Passes 81 to 100; no sampled
-  FOOD row was a closure (those were pools and lodging). When most rows of a run
+  `MHD_VERDICT_CEILINGS`), but the letter comes from the report's lines
+  (owner, 2026-12-01, asked when every Fail was first an F: the county
+  fails a quarter of routine visits, 'a revisit is due', and the sample had
+  no C at all). Fail and Fail without Closure cap at 79, a C at best, so a
+  failed visit never reads as an A or B; Fail with Closure caps at 65, an
+  F, like every closure. The first pattern that matches wins, so the
+  closure is listed first. A cap only lowers. On their own lines the nine
+  sampled routine Fails scored 59 to 85 (five under 70, three in the 70s;
+  the sampler keeps 14 lines a report, so the long ones score lower still)
+  and the 27 Passes 81 to 100; no sampled FOOD row was a closure (those
+  were pools and lodging). When most rows of a run
   carry no verdict the field is gone and the fetch raises. Fee-exempt
   permits (schools, churches, non-profit kitchens), temporary, seasonal
   and mobile ones go by type, institutions by name, pools, lodging and
   massage by program. The text rule fired on three of the 294 lines, all
   real (two live cockroaches, rodent droppings), with the titles in or out.
   `metro` is ''. Sample of 36 routine reports: 6 with nothing cited, A 20,
-  B 6, F 10 (the nine Fails and a Pass with a rodent droppings line).
+  B 6, C 4 (Fails scoring 70, 73 and 76, and one at 85 the cap lowered),
+  F 6 (five Fails under 70 on their own lines and a Pass with a rodent
+  droppings line).
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and

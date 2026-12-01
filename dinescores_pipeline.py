@@ -1051,10 +1051,13 @@ MHD_METRO_JURISDICTIONS = {
     # item counts once). Routine visits only: a Revisit reprints the routine
     # visit's lines with '(CORRECTED ...)' notes and a Complaint visit reports
     # on one thing (9 of 12 sampled cite nothing). The row carries the
-    # county's verdict (InspectionOutcome): Fail (a revisit is due), Fail
-    # without Closure and Fail with Closure are failed inspections and cap
-    # at an F, like Chicago's Fail and Waco's FAILED; on their own lines the
-    # nine sampled routine Fails scored 59-85 and the 27 Passes 81-100.
+    # county's verdict (InspectionOutcome), which only keeps a failed visit
+    # from reading better than its lines say (owner, 2026-12-01: the letter
+    # comes from the detailed report): Fail (a revisit is due; a quarter of
+    # routine visits) and Fail without Closure cap at a C, Fail with Closure
+    # at an F like every closure. On their own lines the nine sampled routine
+    # Fails scored 59-85 (five of them an F by score) and the 27 Passes
+    # 81-100.
     # Pools, lodging and massage are other programs; fee-exempt permits are
     # schools, churches and non-profit kitchens.
     'taneycounty': {'display_name': 'Taney County MO', 'default_city': 'Branson', 'state': 'MO',
@@ -1062,7 +1065,8 @@ MHD_METRO_JURISDICTIONS = {
                     'tiers': 'mo13-form', 'line_rewrite': 'mo13-form',
                     'purpose_allow': ['Routine'],
                     'verdict_field': 'InspectionOutcome',
-                    'verdict_caps': ((r'(?i)^fail', 'failed'),),
+                    'verdict_caps': ((r'(?i)^fail with closure', 'failed'),
+                                     (r'(?i)^fail', 'conditional')),
                     'exclude': {'permitType': r'(?i)fee exempt|school|temporary|seasonal|\bmobile\b',
                                 'establishmentName': MHD_INSTITUTION_NAME_RE,
                                 'state': MHD_NOT_MISSOURI_RE},
@@ -7063,8 +7067,10 @@ MHD_CLOSED_RISK_CAP = 65
 # Hawaii), and goes to `results` either way.
 MHD_PLACARD_CAPS = {'yellow': 79, 'red': 65}
 # 'verdict_caps' in a config names one of these for each verdict it caps:
-# the owner's rule of 2026-11-27, a failed or closed inspection is an F and
-# a conditional pass a C at best (Taney County MO: every Fail is 'failed').
+# 'failed' is an F (a closure, or a failed inspection under the owner's rule
+# of 2026-11-27), 'conditional' a C at best. The first pattern that matches
+# wins, so list the narrower verdict first (Taney County MO: Fail with
+# Closure is 'failed', any other Fail 'conditional').
 MHD_VERDICT_CEILINGS = {'failed': MHD_CLOSED_RISK_CAP, 'conditional': MHD_PLACARD_CAPS['yellow']}
 MHD_PLACARD_RE = re.compile(r'\b(green|yellow|red)\b', re.I)
 MHD_PAGE_PLACARD_RE = re.compile(

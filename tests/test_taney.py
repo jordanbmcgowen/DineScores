@@ -227,20 +227,21 @@ class VerdictTest(unittest.TestCase):
         dp._mhd_apply_verdicts(records, caps, 'Taney County MO')
         return records
 
-    def test_every_fail_is_an_f(self):
+    def test_a_fail_is_a_c_at_best_and_a_closure_an_f(self):
         recs = self._apply([{'_verdict': 'Pass', 'risk_score': 95, 'results': ''},
                             {'_verdict': 'Fail', 'risk_score': 85, 'results': ''},
                             {'_verdict': 'Fail without Closure', 'risk_score': 92, 'results': ''},
                             {'_verdict': 'Fail with Closure', 'risk_score': 90, 'results': ''}])
-        self.assertEqual([r['risk_score'] for r in recs], [95, 65, 65, 65])
+        self.assertEqual([r['risk_score'] for r in recs], [95, 79, 79, 65])
         self.assertEqual([r['results'] for r in recs],
                          ['Pass', 'Fail', 'Fail without Closure', 'Fail with Closure'])
         self.assertTrue(all('_verdict' not in r for r in recs))
 
     def test_a_cap_only_lowers(self):
         recs = self._apply([{'_verdict': 'Fail', 'risk_score': 62, 'results': ''},
+                            {'_verdict': 'Fail', 'risk_score': 74, 'results': ''},
                             {'_verdict': 'Fail with Closure', 'risk_score': 40, 'results': ''}])
-        self.assertEqual([r['risk_score'] for r in recs], [62, 40])
+        self.assertEqual([r['risk_score'] for r in recs], [62, 74, 40])
 
     def test_a_conditional_verdict_would_cap_at_a_c(self):
         recs = self._apply([{'_verdict': 'Conditional Pass', 'risk_score': 93, 'results': ''}],
@@ -313,13 +314,14 @@ class FetchTest(unittest.TestCase):
                          ('Branson', 'MO', '', 'Taney County MO Health Dept'))
 
         self.assertEqual((recs['CLEAN']['risk_score'], recs['CLEAN']['results']), (100, 'Pass'))
-        # 97 on its lines; the county failed it, and a failed inspection is an F
-        self.assertEqual((recs['FAIL']['risk_score'], recs['FAIL']['results']), (65, 'Fail'))
+        # 97 on its lines; the county failed it, so it reads no better than a C
+        self.assertEqual((recs['FAIL']['risk_score'], recs['FAIL']['results']), (79, 'Fail'))
         # nine lines on eight items: 100 - 5 (13) - 5 (14) - 5 (20) - 2 (23) - 2 (8) - 34 - 1 (53)
         worse = recs['WORSE']
         own = dp._mo13_form_score([v[2] for v in worse['violations']])
         self.assertTrue(70 <= own < 80, own)
-        self.assertEqual((worse['risk_score'], worse['results'], worse['city']), (65, 'Fail', 'Forsyth'))
+        # a Fail already under the cap keeps the score its own lines give
+        self.assertEqual((worse['risk_score'], worse['results'], worse['city']), (own, 'Fail', 'Forsyth'))
         self.assertEqual((recs['SHUT']['risk_score'], recs['SHUT']['results']), (65, 'Fail with Closure'))
         # a recorded live roach is still a finding once the title is gone
         self.assertTrue(dp._text_forces_f(' ||| '.join(v[2] for v in recs['ROACH']['violations'])))
