@@ -392,11 +392,11 @@
   },
   "MHD Ohio counties": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "MHD portal blocked this run: not fetched \u2014 Richland County OH (portal blocked), Wood County OH (portal blocked), Portage County OH (portal blocked), Hancock County OH (portal blocked), Allen County OH (portal blocked), Tuscarawas County OH (portal blocked), Knox County OH (portal blocked), Fairfield",
+    "at": "2026-12-01",
+    "detail": "",
     "latest": "2026-11-30",
-    "records": 5221,
-    "status": "blocked"
+    "records": 3545,
+    "status": "ok"
    },
    "latest": "2026-11-30"
   },
@@ -872,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261130T211620Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261201T041435Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -883,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 11715,
-    "regex": 2821
+    "jev": 10488,
+    "regex": 1877
    },
    "summary": {
-    "jev": 12714,
-    "regex": 1822
+    "jev": 11198,
+    "regex": 1167
    }
   },
-  "distinct_texts": 12476,
-  "elapsed_s": 101.6,
+  "distinct_texts": 10895,
+  "elapsed_s": 104.5,
   "f_vs_regex": {
-   "agree": 3800,
-   "jev_only": 12,
-   "regex_only": 2
+   "agree": 2427,
+   "jev_only": 9,
+   "regex_only": 13
   },
-  "lines": 14536,
-  "lines_with_judgment": 14536,
+  "lines": 12365,
+  "lines_with_judgment": 12365,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 15,
-   "hazard_verified_alone": 238,
-   "input_tokens": 42273669,
-   "latency_max": 0.697155237197876,
-   "latency_total": 270.7950201034546,
-   "lines_asked": 12475,
-   "lines_cached": 1,
+   "hazard_changed_on_verify": 14,
+   "hazard_verified_alone": 268,
+   "input_tokens": 36100361,
+   "latency_max": 0.5832433700561523,
+   "latency_total": 298.0324125289917,
+   "lines_asked": 10491,
+   "lines_cached": 404,
    "lines_fallback": 0,
-   "lines_judged": 12475,
+   "lines_judged": 10491,
    "mode": "decide",
-   "output_tokens": 7198226,
+   "output_tokens": 6091863,
    "request_failures": 0,
-   "requests": 1278
+   "requests": 1143
   },
   "record_errors": 0,
-  "records": 6460,
-  "records_with_violations": 3814,
+  "records": 3545,
+  "records_with_violations": 2449,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -951,6 +951,10 @@
    "group": "Michigan counties",
    "latest": "2025-12-09"
   },
+  "Allen County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-30"
+  },
   "Amarillo Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
@@ -969,6 +973,10 @@
   },
   "Arlington Open Data": {
    "group": "Arlington",
+   "latest": "2026-11-25"
+  },
+  "Athens County OH Health Dept": {
+   "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
   "Austin Open Data": {
@@ -1037,6 +1045,10 @@
   "Canton OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
+  },
+  "Carroll County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-18"
   },
   "Casper-Natrona County Health Dept": {
    "group": "MHD metros (midweek)",
@@ -1133,6 +1145,10 @@
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
+  "Clinton County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-30"
+  },
   "Colorado CDPHE Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-23"
@@ -1143,6 +1159,10 @@
   },
   "Corpus Christi-Nueces County Public Health District": {
    "group": "Corpus Christi",
+   "latest": "2026-11-25"
+  },
+  "Coshocton County OH Health Dept": {
+   "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
   "Cuyahoga County Health Dept": {
@@ -1207,6 +1227,10 @@
    "group": "Fairfax County",
    "latest": "2026-11-20"
   },
+  "Fairfield County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-30"
+  },
   "Fayette County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-20"
@@ -1238,6 +1262,10 @@
   "Frisco Health Dept": {
    "group": "DFW",
    "latest": "2026-11-25"
+  },
+  "Galion OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-20"
   },
   "Gallatin City-County Health Department": {
    "group": "Gallatin County",
@@ -1294,11 +1322,19 @@
    "group": "MHD West Virginia counties",
    "latest": "2026-11-30"
   },
+  "Guernsey County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-19"
+  },
   "Gwinnett County Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-25"
   },
   "Hamilton County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-25"
+  },
+  "Hancock County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
@@ -1332,6 +1368,10 @@
    },
    "latest": "2026-11-18"
   },
+  "Harrison County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-19"
+  },
   "Harrison-Clarksburg WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-30"
@@ -1343,6 +1383,10 @@
   "Houston Health Dept": {
    "group": "houston",
    "latest": "2026-11-24"
+  },
+  "Huron County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-30"
   },
   "Island County WA Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -1386,6 +1430,16 @@
    "group": "Seattle",
    "latest": "2026-11-25"
   },
+  "Knox County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "hold": {
+    "date": "2026-11-18",
+    "failures": {
+     "2026-11-18|912874E9-2ABC-4A95-BC9E-40AFD3FB274B": 1
+    }
+   },
+   "latest": "2026-11-17"
+  },
   "LA County Open Data": {
    "group": "LA County",
    "latest": "2026-09-30"
@@ -1414,6 +1468,10 @@
     }
    },
    "latest": "2026-11-11"
+  },
+  "Lawrence County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-25"
   },
   "Lewis County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -1922,8 +1980,16 @@
     }
    }
   },
+  "Marietta and Belpre OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-25"
+  },
   "Marin County Environmental Health Services": {
    "group": "Marin County",
+   "latest": "2026-11-25"
+  },
+  "Marion County OH Health Dept": {
+   "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
   "Marion County WV Health Dept": {
@@ -1968,11 +2034,7 @@
   },
   "Miami County OH Health Dept": {
    "group": "MHD Ohio counties",
-   "hold": {
-    "date": "2026-09-01",
-    "failures": {}
-   },
-   "latest": "2026-08-31"
+   "latest": "2026-11-30"
   },
   "Mid-Ohio Valley WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -2061,9 +2123,23 @@
    "group": "MHD West Virginia counties",
    "latest": "2026-11-23"
   },
+  "Morrow County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "hold": {
+    "date": "2026-09-12",
+    "failures": {
+     "2026-09-12|1128B025-B9BB-4EB2-BFE7-080584DA3D1A": 1
+    }
+   },
+   "latest": "2026-09-11"
+  },
   "Multnomah County Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-16"
+  },
+  "Muskingum County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-24"
   },
   "NYC Open Data": {
    "group": "NYC",
@@ -2116,6 +2192,16 @@
    ],
    "group": "Philadelphia",
    "latest": "2026-11-25"
+  },
+  "Pickaway County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "hold": {
+    "date": "2026-11-24",
+    "failures": {
+     "2026-11-24|BB48A726-6A2C-4D41-82A6-130B29FAD590": 1
+    }
+   },
+   "latest": "2026-11-23"
   },
   "Pima County Health Department": {
    "given_up": [
@@ -2370,6 +2456,14 @@
    "group": "Platte County MO",
    "latest": "2026-11-23"
   },
+  "Portage County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-25"
+  },
+  "Portsmouth OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-23"
+  },
   "Public Health Muskegon County": {
    "group": "Michigan counties",
    "latest": "2026-10-09"
@@ -2385,6 +2479,14 @@
   "Richardson Health Dept": {
    "group": "Richardson",
    "latest": "2026-11-24"
+  },
+  "Richland County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-30"
+  },
+  "Ross County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-30"
   },
   "SC DPH Food Grades": {
    "group": "South Carolina",
@@ -2446,6 +2548,10 @@
   "Santa Clara County Open Data": {
    "group": "Santa Clara County",
    "latest": "2026-10-10"
+  },
+  "Seneca County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-30"
   },
   "Sioux Falls Health Department": {
    "group": "Sioux Falls SD",
@@ -2509,6 +2615,14 @@
    ],
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
+  },
+  "Tuscarawas County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-30"
+  },
+  "Union County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-25"
   },
   "Utah County Health Dept": {
    "group": "MHD metros",
@@ -2712,6 +2826,20 @@
    "group": "MHD metros (Thursday)",
    "latest": "2026-11-30"
   },
+  "Wood County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-25"
+  },
+  "Wyandot County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "hold": {
+    "date": "2026-11-17",
+    "failures": {
+     "2026-11-17|1FD51808-4558-4A70-9AE8-DE5AB750AEAD": 1
+    }
+   },
+   "latest": "2026-11-16"
+  },
   "Yavapai County Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-11-24"
@@ -2721,5 +2849,5 @@
    "latest": "2026-11-25"
   }
  },
- "updated": "2026-11-30"
+ "updated": "2026-12-01"
 }
