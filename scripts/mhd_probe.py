@@ -194,6 +194,9 @@ def mask_printables(results, min_slugs=3, max_rows=260):
             pr['row_count'] = len(rows)
 
 
+VERDICT_FIELD_RE = re.compile(r'outcome|follow.?up|result|placard|grade|rating', re.I)
+
+
 def probe_details(session, slug, food_rows, want, keep_lines=4, printables=0, cited_printables=0):
     """`want` detail pages spread over the sample (first, last, evenly between)."""
     picked, out = [], []
@@ -210,6 +213,10 @@ def probe_details(session, slug, food_rows, want, keep_lines=4, printables=0, ci
             'permitType': str(r.get('permitType') or '')[:40],
             'inspectionType': str(r.get('inspectionType') or '')[:40],
             'score': r.get('score'), 'scoreDisplay': str(r.get('scoreDisplay') or '')[:40],
+            # the agency's own verdict, where the row carries one (Taney County MO:
+            # InspectionOutcome Pass / Fail ..., followUpRequired)
+            'verdict': {k: str(v)[:40] for k, v in sorted(r.items())
+                        if VERDICT_FIELD_RE.search(k) and v not in (None, '')},
             'lines': None if lines is None else len(lines),
             'sample': [] if not lines else [ln[:400] for ln in lines[:keep_lines]],
         })
