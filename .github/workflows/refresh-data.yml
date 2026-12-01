@@ -396,7 +396,10 @@ jobs:
         # exception, "blocked" the portal refusing us, "skipped" the fetch
         # deadline. A source that answered but has published nothing new
         # ("empty", flagged STALE above with the fetcher's note) is not a
-        # failure of this job.
+        # failure of this job. Since 2026-11-30 a failing group turns the run
+        # red only on its second failing run in a row and every sixth after
+        # (`_fail_alert` in the pipeline): a county outage or an MHD ban
+        # window e-mailed the owner every run. The rest are warnings.
         env:
           D1_OUTCOME: ${{ steps.d1.outcome }}
         run: |
@@ -408,13 +411,23 @@ jobs:
           except (OSError, ValueError):
               data = {}
           today = date.today().isoformat()
-          bad = []
+          bad, quiet = [], []
           if not data.get('groups'):
               bad.append('pipeline: no source outcomes recorded (it did not reach its output phase)')
           for group, g in sorted(data.get('groups', {}).items()):
               run = g.get('last_run') or {}
               if run.get('at') == today and run.get('status') in ('error', 'blocked', 'skipped'):
-                  bad.append(f"{group}: {run['status']} - {run.get('detail') or 'no records shipped'}")
+                  line = f"{group}: {run['status']} - {run.get('detail') or 'no records shipped'}"
+                  streak = run.get('fail_streak')
+                  # The pipeline decides (`_fail_alert`): red on the second
+                  # failing run in a row, then every sixth. An outcome with
+                  # no 'alert' (no freshness file) is red as before.
+                  if run.get('alert', True):
+                      bad.append(f"{line} (failing {streak} runs in a row)" if streak else line)
+                  else:
+                      quiet.append(f"{line} (failing {streak} run(s) in a row; not alerting this run)")
+          for q in quiet:
+              print(f'::warning title=Source did not refresh (known)::{q}')
           if os.environ.get('D1_OUTCOME') == 'failure':
               bad.append('D1 update failed: data.js and freshness were held back, next week refetches this window')
           for b in bad:
@@ -422,5 +435,8 @@ jobs:
           if bad:
               print(f'{len(bad)} source group(s) did not refresh this run; data that did ship is already committed.')
               sys.exit(1)
-          print('Every source group refreshed.')
+          if quiet:
+              print(f'{len(quiet)} known failing group(s), warned above; nothing new to alert on.')
+          else:
+              print('Every source group refreshed.')
           EOF

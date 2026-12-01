@@ -690,3 +690,46 @@ class VegasHoldTests(unittest.TestCase):
             out = dp.fetch_vegas(since_date=self._recent(8))
         self.assertEqual(sorted(r['inspection_date'] for r in out),
                          [self._recent(12), self._recent(3)])
+
+
+class FailAlertTests(unittest.TestCase):
+    """A failing group turns the run red on its second failing run in a row
+    and every sixth after, not on every run (2026-11-30: the owner got an
+    e-mail for every county outage and MHD ban window)."""
+
+    def setUp(self):
+        self._saved = (dp._FRESHNESS, dict(dp._GROUP_STATUS), dict(dp._RUN_GROUPS))
+        dp._FRESHNESS = {'groups': {}, 'sources': {}}
+        dp._GROUP_STATUS.clear()
+
+    def tearDown(self):
+        dp._FRESHNESS = self._saved[0]
+        dp._GROUP_STATUS.clear(); dp._GROUP_STATUS.update(self._saved[1])
+        dp._RUN_GROUPS.clear(); dp._RUN_GROUPS.update(self._saved[2])
+
+    def _run(self, status):
+        dp._record_group('Sonoma County', [], status=status, detail='HTTP 500')
+        return dp._FRESHNESS['groups']['Sonoma County']['last_run']
+
+    def test_alerts_on_second_run_then_every_sixth(self):
+        alerts = [self._run('error').get('alert') for _ in range(15)]
+        self.assertEqual([i + 1 for i, a in enumerate(alerts) if a], [2, 8, 14])
+        self.assertEqual(dp._FRESHNESS['groups']['Sonoma County']['fail_streak'], 15)
+
+    def test_success_resets_the_streak(self):
+        self._run('blocked')
+        self.assertTrue(self._run('skipped')['alert'])
+        ok = self._run(None)
+        self.assertNotIn('alert', ok)
+        self.assertNotIn('fail_streak', dp._FRESHNESS['groups']['Sonoma County'])
+        self.assertFalse(self._run('error')['alert'])
+
+    def test_group_already_failing_before_the_count_is_past_the_alert(self):
+        dp._FRESHNESS['groups']['Sonoma County'] = {'last_run': {'status': 'error'}}
+        run = self._run('error')
+        self.assertEqual(run['fail_streak'], dp.FAIL_ALERT_STREAK + 1)
+        self.assertFalse(run['alert'])
+
+    def test_empty_source_is_not_a_failure(self):
+        dp._record_group('Sonoma County', [])
+        self.assertNotIn('alert', dp._FRESHNESS['groups']['Sonoma County']['last_run'])
