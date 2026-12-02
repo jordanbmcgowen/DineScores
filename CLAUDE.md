@@ -74,7 +74,10 @@ Montgomery County IL (Hillsboro, Litchfield), Tehama County CA (Red
 Bluff, Corning), Monroe County WI (Sparta, Tomah), Central Utah
 (Richfield, Manti), Pike, Hancock and Clinton counties IL (Pittsfield,
 Carthage, Carlyle), Jasper-Newton TX (Jasper, Newton) and Monroe County
-WV (Union, Peterstown))
+WV (Union, Peterstown), and five tenants that were empty in November:
+Henry and Stark counties IL (Geneseo, Kewanee), Navajo County AZ (Show
+Low, Holbrook, Winslow) and Madison, Henry and Highland counties OH
+(London, Napoleon, Hillsboro))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -270,15 +273,17 @@ middleware.
   johnsoncountymo christiancountymo jacksoncountyil mcdonoughil bureauil
   somersetnj taneycountymo santacruzaz chathamct oakparkil
   montgomerycountyil tehama monroecountywi centralutah pikecountyil
-  hancockcountyil clintoncountyil jaspernewtontx`
-  (the 39 Ohio health districts of 2026-11-30, fetch group 'MHD Ohio
+  hancockcountyil clintoncountyil jaspernewtontx henrycountyil
+  navajocountyaz`
+  (the 39 Ohio health districts of 2026-11-30 and three of 2026-12-02,
+  fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
   then the 19 West Virginia departments, 'MHD West Virginia counties',
   about 300 more, then 'MHD metros (Thursday)': Wisconsin DATCP,
   Benton-Franklin and six more Washington counties, San Luis Obispo
   County, Yavapai County AZ, DeKalb County IL, Johnson and Christian
   counties MO, three more Illinois departments, Somerset County NJ,
-  Taney County MO and the eleven small tenants of 2026-12-02, about 500; a
+  Taney County MO and the thirteen small tenants of 2026-12-02, about 525; a
   manual run with `cities=thursday` runs this list; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
   group alone: `cuyahoga virginia` (Cuyahoga County and the 33 Virginia VDH
   districts, ~1,200 detail pages = ~5 fifteen-minute ban windows, which
@@ -1433,6 +1438,43 @@ read yet. The ones worth building next:
   10, B 2; Hancock A 7; Clinton A 12; Jasper-Newton A 7, F 1 (rodent
   droppings in a shop); Monroe WV A 8. Tests:
   `tests/test_small_portals_2026_12.py` and `..._12b.py`.
+- **Tenants that were empty in November can start publishing: re-run the
+  search-only recheck now and then.** On 2026-12-02 the 125 slugs that
+  answered no rows on 2026-11-22 were searched again (ten days each,
+  `mhd_details` 0, ten minutes; searches alone are not banned): nine had
+  food rows, the Oregon counties, the Georgia districts and the Wisconsin
+  agent counties still none. Built that day (`tests/..._12c.py`):
+  **Henry and Stark counties IL** (`henry-stark`, slug `henrycountyil`,
+  display name 'Henry County IL': Geneseo, Kewanee, Colona; about 48 food
+  rows a month). A line is 'NN: S-SSS.SS (paragraphs) <the section's
+  TITLE>: *P|*Pf|C <the inspector's words> Corrective Actions: <the rule's
+  text>'. `_hs_line` (`'line_rewrite': 'hs-form'`) cuts the title and the
+  rule (6-202.15's says "the entry of insects and rodents") and writes the
+  tier in the brackets DeKalb County prints, so `'tiers': 'il-form'` reads
+  it as stated: '23: 3-501.17 (A) (Pf) <words>'. A line with no words
+  ships as its citation, a county ordinance item (58, allergen training,
+  no section) as '58: <words>' at the item's tier. All 44 sampled lines
+  matched; a line with no tier marker keeps its head as printed. Routine
+  visits; food pantries, day care, schools, nursing and long-term-care
+  homes, rented rooms and caterers are permit types. Sample: 25 reports,
+  3 empty, all A. **Navajo County AZ** (`navajo`, `navajocountyaz`: Show
+  Low, Holbrook, Snowflake, Winslow, Pinetop-Lakeside; about 54 a month):
+  'NN: S-SSS.SS (paragraph) <the words and the rule restated in one
+  run>', no label between them, so the line ships as written (like San
+  Luis Obispo's) with `'tiers': 'wv-form'`; none of its 27 sampled lines
+  trips the text rule (re-check on a new sample if the wording changes).
+  `purpose_allow` 'Regular' (its routine visit; a Follow-Up restates what
+  is open); program 'Food Establishment'; permit types are risk types, so
+  institutions go by name. Sample: 23 regular reports, 5 empty, all A.
+  **Madison, Henry and Highland counties OH** (`oh_madison`, `oh_henry`,
+  `oh_highland`: London, Napoleon, Hillsboro) are ordinary
+  `_mhd_oh_district` entries in the Ohio group (42 districts now); 'Mc
+  Clure' and 'Mcclure' are one town (`MHD_OH_CITY_MAP`). Samples: Madison
+  14 read, 6 empty; Henry 16 A; Highland A 5, B 2. `il_kankakee` showed
+  one row in thirty days (not built). A probe run that reads more than
+  about 110 report pages inside half an hour is cut by the portal's ban
+  (the 13:33 UTC run got 43 pages after runs of 114 and 70): split
+  samples into runs of 50 to 60 pages, 15 minutes apart.
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and

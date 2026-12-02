@@ -252,6 +252,14 @@ directory was read again that day (`scripts/mhd_probe.py --slugs
 @directory`): 342 links, one new tenant since this survey, `nv_carsoncity`
 (one row in thirty days, not built).
 
+The slugs in the last paragraph of this page (no rows on 2026-11-22) were
+searched again on 2026-12-02, ten days each: `henry-stark`, `navajo`,
+`oh_madison`, `oh_henry` and `oh_highland` publish now and were built;
+`il_kankakee` showed one row; `wchd` and `eauclairecountydsps` only body
+art and pools; `virginia` is the capped statewide slug (the `va-*`
+districts are what ships); the rest, every Oregon county and Georgia
+district among them, still answer nothing.
+
 One search each, 2026-11-16..19, first page only (25+ means the page was full).
 The score column is a guess from that page's values, not a verified scale.
 Already covered by another source: `san-francisco`, `sacramento`, `boston`
