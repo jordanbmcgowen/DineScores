@@ -7649,6 +7649,36 @@ _MHD_INSPECTION_PAGE_RE = re.compile(
     r'observations-(?:text|header)|itemNum\s*=\s*"\d+"', re.I)
 
 
+class _MHDObservations(list):
+    """Retain only the public verdict, never the raw comments (which can contain PII)."""
+    reopening = False
+    followup = False
+
+
+_MHD_FOLLOWUP_RE = re.compile(r'\b(?:follow[ -]?up|re[ -]?inspection)\b', re.I)
+_MHD_REOPENING_RE = re.compile(
+    r'^(?:(?:the )?(?:facility|establishment|restaurant) (?:is )?)?'
+    r'(?:ok(?:ay)?|cleared|approved|allowed|authorized|permitted) '
+    r'to (?:re[ -]?open(?: and resume operations)?|resume operations)$', re.I)
+
+
+def _mhd_reopening_verdict(html):
+    """Only an explicit, standalone affirmative sentence in inspector comments."""
+    m = re.search(r'<h[1-6]\b[^>]*>\s*Additional\s+Comments\s*</h[1-6]>\s*'
+                  r'<p\b[^>]*>(.*?)</p>', html, re.I | re.S)
+    if not m:
+        return False
+    block = re.sub(r'<(?:script|style)\b[^>]*>.*?</(?:script|style)>', '', m[1], flags=re.I | re.S)
+    block = html_lib.unescape(re.sub(r'<[^>]*>', ' ', block))
+    block = ' '.join(block.split())
+    # Fail closed on conditional, negative, or not-yet-effective instructions.
+    if re.search(r'\b(?:not|cannot|can.t|may not|denied|remain(?:s)? closed|'
+                 r'pending|provided that|subject to|until|if|after approval)\b', block, re.I):
+        return False
+    return any(_MHD_REOPENING_RE.fullmatch(part.strip())
+               for part in re.split(r'[.!?;]+', block))
+
+
 def _mhd_is_inspection_page(html):
     """True when `html` carries the observations block (or the itemNum JS)
     the detail parser reads — i.e. is an inspection page, clean or not."""
@@ -7706,7 +7736,11 @@ def _mhd_fetch_inspection_detail(session, path, inspection_id, retry_count=0):
         if placard:
             with _MHD_PAGE_PLACARD_LOCK:
                 _MHD_PAGE_PLACARDS[str(inspection_id)] = placard.group(1).lower()
-        return _mhd_parse_detail_html(r.text)
+        texts = _MHDObservations(_mhd_parse_detail_html(r.text))
+        texts.reopening = _mhd_reopening_verdict(r.text)
+        texts.followup = any(_MHD_FOLLOWUP_RE.search(html_lib.unescape(heading))
+                             for heading in re.findall(r'<h1\b[^>]*>(.*?)</h1>', r.text, re.I | re.S))
+        return texts
     except Exception as e:
         log.debug(f"  Detail fetch failed for {inspection_id}: {e}")
         return None
@@ -8505,6 +8539,9 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
         return rec, texts
 
     def apply_texts(rec, texts):
+        if getattr(texts, 'reopening', False) and (
+                getattr(texts, 'followup', False) or rec.get('_mhd_followup')):
+            rec['_mhd_reopening'] = True
         if rewrite_line is not None:
             texts = [rewrite_line(t) for t in texts]
         if drop_lines is not None:
@@ -9038,6 +9075,8 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
                         parsed['original_score'] = None
                         parsed['risk_score'] = 70
                         unscored_zero.add(id(parsed))
+                        parsed['_mhd_followup'] = bool(
+                            _MHD_FOLLOWUP_RE.search(parsed.get('purpose', '')))
                     all_records.append(parsed)
                     new_count += 1
         dropped_by_program += win_program
@@ -9165,9 +9204,8 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     # the Portland-metro counties on lodging visits (Extended Stay, Motel 6,
     # Holiday Inn Express: 40 embedded restaurants were F's at risk 0 with
     # nothing cited when this was found, 2026-11-23). With observations it
-    # is graded from them, as a row without a score always was; with none
-    # there is nothing to grade and it does not ship (it would otherwise be
-    # an F at 0, or a 100 from a visit that inspected nothing). A window
+    # is graded from them as before. Empty placeholders are dropped; an
+    # explicitly documented reopening on a follow-up ships ungraded. A window
     # that is mostly zeros is a jurisdiction that stopped publishing scores:
     # that raises, so the group goes red instead of losing its clean rows.
     zeros = [r for r in all_records if id(r) in unscored_zero]
@@ -9175,11 +9213,21 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
         if len(zeros) >= DFW_HOLE_UNSCORED_MIN and len(zeros) * 2 > len(all_records):
             raise RuntimeError(f"{display_name}: {len(zeros)} of {len(all_records)} inspections carry a "
                                f"published score of 0 — the portal's score field has changed")
-        empty = {id(r) for r in zeros if not r.get('violations')}
+        empty = set()
+        reopened = 0
+        for r in zeros:
+            if r.get('violations'):
+                continue
+            if not r.get('_mhd_reopening'):
+                empty.add(id(r))
+                continue
+            r['followup_status'] = 'cleared_to_reopen'
+            r['risk_score'] = None
+            reopened += 1
         all_records = [r for r in all_records if id(r) not in empty]
-        log.info(f"{display_name}: {len(zeros)} inspections published with a score of 0 (not scored): "
-                 f"{len(empty)} with nothing cited left out, {len(zeros) - len(empty)} graded from "
-                 f"their observations")
+        log.info(f"{display_name}: {len(zeros)} unscored inspections: {len(empty)} placeholders "
+                 f"left out, {reopened} ungraded reopening clearances, "
+                 f"{len(zeros) - len(empty) - reopened} graded from observations")
 
     if config.get('closed_is_f'):
         # After the detail pass, which recomputes the risk from the lines.
@@ -26909,6 +26957,8 @@ def save_to_json(all_inspections, output_path):
     # Group by restaurant, keep most recent inspection per restaurant
     restaurants = defaultdict(list)
     for insp in all_inspections:
+        if insp.get('followup_status'):
+            continue
         rest_id = make_restaurant_id(insp['name'], insp['address'], insp['city'])
         restaurants[rest_id].append(insp)
     
@@ -27239,6 +27289,8 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
 
     restaurants = _dd(list)
     for insp in all_inspections:
+        if insp.get('followup_status'):
+            continue
         rest_id = make_restaurant_id(insp['name'], insp['address'], insp['city'])
         restaurants[rest_id].append(insp)
 
@@ -27422,6 +27474,32 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
 # INSERT OR IGNORE, and inspection_count is recomputed from the inspections
 # table so history builds up across runs.
 
+D1_FOLLOWUP_SCHEMA_SQL = """\
+CREATE TABLE IF NOT EXISTS inspection_followups (
+  id TEXT PRIMARY KEY,
+  restaurant_id TEXT NOT NULL,
+  inspection_date TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status = 'cleared_to_reopen'),
+  source_url TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_followups_restaurant
+  ON inspection_followups(restaurant_id, inspection_date DESC, id);
+"""
+
+
+def _d1_followup_row(rest_id, record):
+    url, day = record.get('source_url', ''), record.get('inspection_date', '')
+    if (record.get('followup_status') != 'cleared_to_reopen'
+            or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day or '')
+            or not re.fullmatch(r'https://inspections\.myhealthdepartment\.com/'
+                                r'[a-z0-9_-]+/inspection/\?inspectionID='
+                                r'[a-fA-F0-9-]{36}', url or '')):
+        return None
+    follow_id = hashlib.sha256(f'{rest_id}|{url.lower()}'.encode()).hexdigest()[:24]
+    return '(' + ','.join(_sql_quote(x) for x in
+                          (follow_id, rest_id, day, record['followup_status'], url)) + ')'
+
+
 D1_SCHEMA_SQL = """\
 CREATE TABLE IF NOT EXISTS restaurants (
   id TEXT PRIMARY KEY,
@@ -27554,9 +27632,15 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
     restaurants in this file only.
     """
     restaurants = defaultdict(list)
+    followups = []
     for insp in all_inspections:
         rest_id = insp.get('_id') or make_restaurant_id(
             insp['name'], insp['address'], insp['city'])
+        if insp.get('followup_status'):
+            row = _d1_followup_row(rest_id, insp)
+            if row:
+                followups.append(row)
+            continue
         restaurants[rest_id].append(insp)
 
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -27652,6 +27736,14 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
     with open(output_path, 'w') as f:
         if include_schema:
             f.write(D1_SCHEMA_SQL)
+        if followups:
+            f.write(D1_FOLLOWUP_SCHEMA_SQL)
+        for batch in _d1_row_batches(followups):
+            f.write("INSERT INTO inspection_followups "
+                    "(id,restaurant_id,inspection_date,status,source_url) VALUES\n"
+                    + ',\n'.join(batch) +
+                    " ON CONFLICT(id) DO UPDATE SET inspection_date=excluded.inspection_date, "
+                    "status=excluded.status, source_url=excluded.source_url;\n")
         for batch in _d1_row_batches(insp_rows):
             # Upsert (not INSERT OR IGNORE) so a re-fetch that recovers
             # violation details heals an inspection row ingested during a

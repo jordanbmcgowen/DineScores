@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { handleGet as restaurantPage } from '../functions/restaurant/[slug].js';
+import { handleGet as followupApi } from '../functions/api/restaurants/[id]/followups.js';
+import { getRestaurant } from '../functions/_lib/public_api.js';
+import { restaurantPath } from '../functions/_lib/seo.js';
+
+const id = '14b5d092c3831980';
+const followup = 'a'.repeat(24);
+const report = 'https://inspections.myhealthdepartment.com/orangecotx/inspection/?inspectionID=8C182CE3-DA66-47BE-87B9-1EC6CC4D254A';
+const row = { id, name: 'Mongolian Grill And Sushi', state: 'TX', city: 'Orange',
+  address: '3104 Edgar Brown Dr', inspection_date: '2026-11-10', original_score: 61,
+  risk_score: 61, weighted_score: 61, vetted_grade: 'F', inspection_count: 1 };
+const path = restaurantPath(id, row.name);
+const entry = { id: followup, inspection_date: '2026-11-16',
+  status: 'cleared_to_reopen', source_url: report };
+const routine = { inspection_date: '2026-11-10', risk_score: 61, inspection_type: 'Routine' };
+
+function database({ list = [entry], missing = false } = {}) {
+  return { prepare: sql => ({ bind: (...args) => ({
+    first: async () => args[0] === id ? row : null,
+    all: async () => {
+      if (sql.includes('inspection_followups')) {
+        if (missing) throw new Error('D1_ERROR: no such table: inspection_followups');
+        return { results: args.length === 3 ? [entry].filter(f => f.id === args[1]) : list };
+      }
+      if (sql.includes('FROM inspections')) return { results: [routine] };
+      throw new Error('Unexpected query: ' + sql);
+    },
+  }) }) };
+}
+
+async function open(query = '', db = database(), pathname = path) {
+  return restaurantPage({ request: new Request('https://dinescores.com' + pathname + query),
+    params: { slug: pathname.split('/')[2] }, env: { DB: db } });
+}
+
+test('public HTML preserves grade, shows ungraded clearance and links to original', async () => {
+  const res = await open();
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /Cleared to reopen on Nov(?:ember)? 16, 2026/);
+  assert.match(html, /Last scored inspection Nov(?:ember)? 10, 2026/);
+  assert.match(html, /id="followup-aaaaaaaaaaaaaaaaaaaaaaaa"/);
+  assert.ok(html.includes(report));
+  assert.ok(html.includes('Grade F'));
+  assert.ok(html.includes('?followup=' + followup));
+});
+
+test('deep link renders records outside recent list, rejects wrong ID and preserves redirect query', async () => {
+  const explicit = await open('?followup=' + followup, database({ list: [] }));
+  assert.equal(explicit.status, 200);
+  assert.ok((await explicit.text()).includes(report));
+  assert.equal((await open('?followup=' + 'b'.repeat(24))).status, 404);
+  const redirect = await open('?followup=' + followup, database(), '/restaurant/' + id);
+  assert.equal(redirect.status, 301);
+  assert.ok(redirect.headers.get('Location').endsWith('?followup=' + followup));
+});
+
+test('the public and map APIs label the follow-up without changing scored history', async () => {
+  const { restaurant } = await getRestaurant(database(), id);
+  assert.equal(restaurant.latest_inspection_score, 61);
+  assert.equal(restaurant.inspection_history.length, 1);
+  assert.equal(restaurant.ungraded_followups[0].score, null);
+  assert.equal(restaurant.ungraded_followups[0].report_url, report);
+  const res = await followupApi({ params: { id }, env: { DB: database() } });
+  const [f] = await res.json();
+  assert.equal(f.report_url, report);
+  assert.equal(f.path, path + '?followup=' + followup + '#followup-' + followup);
+});
+
+test('pre-migration schema and foreign or unsafe entries do not reset restaurant pages', async () => {
+  const noTable = await open('', database({ missing: true }));
+  assert.equal(noTable.status, 200);
+  assert.doesNotMatch(await noTable.text(), /Cleared to reopen/);
+  const unsafe = await open('', database({ list: [{ ...entry, source_url: 'javascript:alert(1)' }] }));
+  assert.doesNotMatch(await unsafe.text(), /Cleared to reopen|javascript:alert/);
+});

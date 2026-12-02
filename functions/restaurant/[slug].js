@@ -14,6 +14,8 @@ import {
   slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
 } from '../_lib/seo.js';
 
+import { readFollowups } from '../_lib/followups.js';
+
 const MAX_AGE = 21600; // six hours; data changes weekly
 const HISTORY_ROWS = 20;
 const VIOLATION_ROWS = 25;
@@ -66,26 +68,32 @@ export async function handleGet({ request, params, env }) {
 
   const canonical = restaurantPath(row.id, row.name);
   const url = new URL(request.url);
+  const requestedFollowup = url.searchParams.get('followup');
+  const focus = /^[a-f0-9]{24}$/.test(requestedFollowup || '') ? requestedFollowup : null;
   if (url.pathname !== canonical) {
     return new Response(null, {
       status: 301,
-      headers: { Location: canonical, 'Cache-Control': `public, max-age=${MAX_AGE}` },
+      headers: { Location: canonical + (focus ? '?followup=' + focus : ''), 'Cache-Control': `public, max-age=${MAX_AGE}` },
     });
   }
 
-  const [{ results: history }, cities] = await Promise.all([
+  const [{ results: history }, cities, followups, requested] = await Promise.all([
     env.DB.prepare(
       `SELECT inspection_date, risk_score, inspection_type, results, source_url
          FROM inspections WHERE restaurant_id = ?
         ORDER BY inspection_date DESC LIMIT ${HISTORY_ROWS}`
     ).bind(id).all(),
     cityIndex(env, request, row.state),
+    readFollowups(env.DB, id, canonical),
+    focus ? readFollowups(env.DB, id, canonical, 1, focus) : [],
   ]);
 
-  return html(withAnalytics(renderRestaurant(row, history || [], cities), env.VITE_GA_MEASUREMENT_ID));
+  if (focus && !requested.length) return notFound('That inspection follow-up could not be found.');
+  const entries = [...new Map([...followups, ...requested].map(f => [f.id, f])).values()];
+  return html(withAnalytics(renderRestaurant(row, history || [], cities, entries), env.VITE_GA_MEASUREMENT_ID));
 }
 
-export function renderRestaurant(row, history, cities) {
+export function renderRestaurant(row, history, cities, followups = []) {
   const name = displayName(row.name);
   const state = String(row.state || '').toUpperCase();
   const sn = stateName(state);
@@ -101,28 +109,39 @@ export function renderRestaurant(row, history, cities) {
 
   const title = `${name}${place ? `, ${place}` : ''} Health Inspection${grade ? `: Grade ${grade}` : ''} | DineScores`;
   const description = grade
-    ? `${name} at ${row.address || place} has a DineScores grade of ${grade} (${score}/100) from official health inspection records. Last inspected ${date}${summaries.length ? `, ${summaries.length} violation${summaries.length === 1 ? '' : 's'} noted` : ', no violations noted'}.`
+    ? `${name} at ${row.address || place} has a DineScores grade of ${grade} (${score}/100) from official health inspection records. Last scored inspection ${date}${summaries.length ? `, ${summaries.length} violation${summaries.length === 1 ? '' : 's'} noted` : ', no violations noted'}.`
     : `Health inspection history for ${name}${place ? ` in ${place}` : ''} from official health department records.`;
 
   const violations = summaries.length
     ? `<ul>${summaries.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
-    : '<p>No violations were recorded at the latest inspection.</p>';
+    : '<p>No violations were recorded at the last scored inspection.</p>';
 
   const historyTable = history.length
     ? `<table><thead><tr><th>Date</th><th>Score</th><th>Type</th><th>Result</th></tr></thead><tbody>${history.map(h => `<tr><td>${esc(formatDate(h.inspection_date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener">report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
     : '<p class="mut">No earlier inspections on file.</p>';
 
+  const recentFollowup = followups.find(f => f.date >= (row.inspection_date || ''));
+  const followupHistory = followups.length
+    ? `<h2>Ungraded follow-up inspections</h2><ul>${followups.map(f =>
+        `<li id="followup-${esc(f.id)}"><strong>${esc(formatDate(f.date))}: ${esc(f.label)}</strong>.
+         No new score issued. <a href="${esc(f.report_url)}" rel="nofollow noopener">Official follow-up report</a>
+         &middot; <a href="${esc(f.path)}">Link to this follow-up</a></li>`).join('')}</ul>`
+    : '';
+
   const body = `
 <h1>${esc(name)} health inspection</h1>
 <p class="mut">${esc(row.address || '')}${row.address ? ', ' : ''}${esc(place)}${row.zip ? ` ${esc(row.zip)}` : ''}</p>
+${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on ${esc(formatDate(recentFollowup.date))}</strong>.
+This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener">View the official follow-up report</a>.</aside>` : ''}
 <div class="card">
 <div class="big">${gradeBadge(grade, score)}</div>
-<p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, ${(row.inspection_count || 1) > 1 ? `a blend of the last ${Math.min(row.inspection_count, 3)} inspections` : 'from its latest inspection'}.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} Latest inspection ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
+<p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, ${(row.inspection_count || 1) > 1 ? `a blend of the last ${Math.min(row.inspection_count, 3)} inspections` : 'from its last scored inspection'}.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} Last scored inspection ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
 <p><a href="/#r/${esc(row.id)}">Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener">Official inspection report</a>` : ''}</p>
 </div>
-<h2>Violations at the latest inspection</h2>
+<h2>Violations at the last scored inspection</h2>
 ${violations}
-<h2>Inspection history</h2>
+${followupHistory}
+<h2>Scored inspection history</h2>
 ${historyTable}
 <p class="mut"><a href="/about/">How DineScores grades work</a>${cityLink ? ` &middot; <a href="${esc(cityLink)}">More ${esc(city)} restaurants</a>` : ''}</p>`;
 
@@ -146,7 +165,7 @@ ${historyTable}
     additionalProperty: [
       grade && { '@type': 'PropertyValue', name: 'DineScores health inspection grade', value: grade },
       Number.isFinite(score) && { '@type': 'PropertyValue', name: 'DineScores health inspection score', value: score, minValue: 0, maxValue: 100 },
-      row.inspection_date && { '@type': 'PropertyValue', name: 'Latest health inspection date', value: row.inspection_date },
+      row.inspection_date && { '@type': 'PropertyValue', name: 'Latest scored health inspection date', value: row.inspection_date },
     ].filter(Boolean),
   }];
 

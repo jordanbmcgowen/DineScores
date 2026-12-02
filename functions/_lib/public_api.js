@@ -1,3 +1,4 @@
+import { readFollowups } from './followups.js';
 /**
  * The public, read-only DineScores API (/api/v1/*) and the logic the MCP
  * server (/mcp) calls. One place for the queries and the public record shape,
@@ -196,12 +197,16 @@ export async function getRestaurant(db, id) {
   if (!clean) throw bad('invalid_id', 'id is the 16-character DineScores restaurant id');
   const row = await db.prepare('SELECT * FROM restaurants WHERE id = ?').bind(clean[1]).first();
   if (!row) throw new ApiError(404, 'not_found', 'No restaurant with that id');
-  const { results } = await db.prepare(
+  const [{ results }, followups] = await Promise.all([db.prepare(
     `SELECT inspection_date, risk_score, inspection_type, results, source_url
        FROM inspections WHERE restaurant_id = ?
       ORDER BY inspection_date DESC LIMIT ${LIMITS.history}`
-  ).bind(row.id).all();
-  return { restaurant: publicRestaurant(row, { history: results || [] }) };
+  ).bind(row.id).all(), readFollowups(db, row.id, restaurantPath(row.id, row.name))]);
+  const restaurant = publicRestaurant(row, { history: results || [] });
+  restaurant.ungraded_followups = followups.map(({ path, ...f }) => ({
+    ...f, dinescores_url: SITE + path,
+  }));
+  return { restaurant };
 }
 
 export async function searchRestaurants(db, { name, city, state, limit }) {
