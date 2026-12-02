@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { fetchHistoryFromApi, fetchRestaurantDetail } from '../api.js';
+import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } from '../api.js';
 import { gradeMeta } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
 import { sourceLag } from '../sourceLag.js';
@@ -63,7 +63,7 @@ function trendInfo(history) {
     return { label: 'Consistently clean', tone: 'A', sentence: `Rated A on all ${n} inspections on file.` };
   }
   if (latest === 'F') {
-    return { label: 'Failed latest inspection', tone: 'F', sentence: `${aCount} of ${n} inspections rated A.` };
+    return { label: 'Failed last scored inspection', tone: 'F', sentence: `${aCount} of ${n} inspections rated A.` };
   }
   if (latest === 'A' && prior.length > 0 && prior[0] !== 'A') {
     return { label: 'Improving', tone: 'A', sentence: 'Latest inspection passed after earlier issues.' };
@@ -89,6 +89,16 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [followupResult, setFollowupResult] = useState(null);
+  const restaurantId = r?.i;
+  useEffect(() => {
+    if (!restaurantId) return;
+    let active = true;
+    fetchFollowupsFromApi(restaurantId).then(items => {
+      if (active) setFollowupResult({ restaurantId, items });
+    });
+    return () => { active = false; };
+  }, [restaurantId]);
 
   // Lite records (bulk-loaded from the API) omit the `vs` key entirely.
   // Fetch the full record before showing findings, so we never display
@@ -144,6 +154,8 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const grade = r.vg;
   const meta = gradeMeta(grade);
   const officialUrl = detail?.url ?? r.url;
+  const followups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
+  const latestClearance = followups.find(f => f.date >= (r.d || ''));
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     `${r.n} ${r.a} ${r.c}`)}`;
 
@@ -167,8 +179,8 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
     : summaries.length === 0
       ? 'No violations listed'
       : serious > 0
-        ? `Last visit: ${plural(serious, 'serious issue')}`
-        : `Last visit: ${plural(summaries.length, 'issue')}, none serious`;
+        ? `Last scored visit: ${plural(serious, 'serious issue')}`
+        : `Last scored visit: ${plural(summaries.length, 'issue')}, none serious`;
   const tiles = infractions.filter(cat => ISSUE_TILES[cat]);
   const inspections = r.ic || history.length || 1;
 
@@ -239,7 +251,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               {r.a}, {r.c}{r.z ? ` ${r.z}` : ''}
             </a>
             <p className="relative mt-0.5 text-[13px] font-medium opacity-80 tabular-nums">
-              Inspected {formatDate(r.d)} · {plural(inspections, 'inspection')} on file
+              Last scored {formatDate(r.d)} · {plural(inspections, 'inspection')} on file
             </p>
           </header>
 
@@ -252,7 +264,22 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               </p>
             )}
 
-            {/* Summary of the last visit, issues grouped by type */}
+            {followups.length > 0 && (
+              <Panel>
+                <h3 className="font-display font-bold text-[19px] tracking-tight">
+                  {latestClearance ? 'Cleared to reopen' : 'Earlier reopening clearances'}
+                </h3>
+                <p className="text-sm mt-1">These follow-ups did not issue a new score. The grade reflects scored inspections.</p>
+                <ul className="mt-2 space-y-2">
+                  {followups.map(f => <li key={f.id} className="text-sm">
+                    <strong>{formatDate(f.date)}</strong>{' · '}
+                    <a className="underline" href={f.report_url} target="_blank" rel="noopener noreferrer">Official follow-up report</a>
+                    {' · '}<a className="underline" href={f.path}>Link to follow-up</a>
+                  </li>)}
+                </ul>
+              </Panel>
+            )}
+            {/* Summary of the last scored visit, issues grouped by type */}
             <Panel>
               {headline ? (
                 <h3 className="font-display font-bold text-[19px] tracking-tight">{headline}</h3>
