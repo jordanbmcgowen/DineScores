@@ -43,10 +43,12 @@ test('public HTML preserves grade, shows ungraded clearance and links to origina
   assert.match(html, /Cleared to reopen on Nov(?:ember)? 16, 2026/);
   assert.match(html, /Last scored inspection Nov(?:ember)? 10, 2026/);
   assert.match(html, /id="followup-aaaaaaaaaaaaaaaaaaaaaaaa"/);
-  const table = html.match(/<h2>Every inspection<\/h2>(<table>[\s\S]*?<\/table>)/)?.[1] ?? '';
+  const table = html.match(/<h2>Every inspection<\/h2>\s*(<table>[\s\S]*?<\/table>)/)?.[1] ?? '';
   assert.ok(table.includes(report));
   assert.match(table, /Ungraded<\/td><td>Follow-up/);
-  assert.ok(table.indexOf('Nov 16, 2026') < table.indexOf('Nov 10, 2026'));
+  const latest = table.indexOf('Nov 16, 2026');
+  const earlier = table.indexOf('Nov 10, 2026');
+  assert.ok(latest >= 0 && earlier > latest);
   assert.ok(html.includes(report));
   assert.ok(html.includes('Grade F'));
   assert.ok(html.includes('?followup=' + followup));
