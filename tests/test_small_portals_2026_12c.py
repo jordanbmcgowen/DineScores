@@ -1,6 +1,8 @@
 """Portal tenants that answered no rows on 2026-11-22 and publish on
 2026-12-02: Henry and Stark counties IL (the section's title, then the
-county's tier after a colon) and Madison County OH (Ohio's state form)."""
+county's tier after a colon), Navajo County AZ (the words and the rule in
+one run, scored on the section) and Madison, Henry and Highland counties OH
+(Ohio's state form)."""
 import os
 import re
 import sys
@@ -11,7 +13,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 import dinescores_pipeline as dp  # noqa: E402
 import test_small_portals_2026_12 as first  # noqa: E402
 
-HEN, MAD = 'henry-stark', 'oh_madison'
+HEN, MAD, NAV = 'henry-stark', 'oh_madison', 'navajo'
+OHIO_NEW = (('oh_madison', 'Madison County OH', 'London'), ('oh_henry', 'Henry County OH', 'Napoleon'),
+            ('oh_highland', 'Highland County OH', 'Hillsboro'))
 
 # Lines as the portal prints them (sampled 2026-12-02).
 RULE = ('Corrective Actions: Outer openings of a FOOD ESTABLISHMENT shall be protected against the entry of '
@@ -38,6 +42,18 @@ H_ALLERGEN = ('58: Henry & Stark County Food Ordinance Section P - Training 3. A
               'Two Certified Food Protection Managers did not have documentation of current allergen '
               'awareness training. Corrective Actions: All CFPMs are required to complete accredited '
               'allergen awareness training within 30 days of employment.')
+
+N_SOAP = ('10: 5-205.11 (B) The handwashing sink had no soap or paper towels. Employee replaced the soap and '
+          'paper towels. All handwashing sinks shall be properly supplied with soap.')
+N_WATER = ('10: 5-205.11 (B) The hand wash sink had no hot water at time of inspection. A HANDWASHING SINK shall '
+           'be equipped to provide water at a temperature of at least 38oC (100oF).')
+N_HANDS = ('8: 2-301.14 Several food employees were not washing hands after changing gloves and doing other '
+           'tasks. FOOD EMPLOYEES shall clean their hands and exposed portions of their arms.')
+N_FLOOR = ('55: 6-201.11 Accumulated food debris and dirt on floors underneath the shake machines. The manager '
+           'has employees begin to sweep and mop. All floors throughout the establishment shall be cleaned on '
+           'a routine basis to prevent pests and other hazards.')
+N_CARDS = ('58: 58 Reg. 1-5-103 Display of Food Worker Certificate and Manager Certification. In every food '
+           'establishment the manager certification must be prominently posted.')
 
 O_SOAP = '10: 3717-1-06.2(B) No soap at handwashing sinks (neither cookline sink and the server hand sink by the tea)'
 O_TOWELS = '10: 3717-1-06.2(C) No towels or drying device at the handwashing sinks'
@@ -117,13 +133,41 @@ class ConfigTest(unittest.TestCase):
                 row('CATER', 'Catering'), row('CALL', 'Restaurant', purpose='Complaint')]
         self.assertEqual(self._kept(HEN, rows), ['A', 'BAR', 'STORE', 'HOTEL', 'OTHER', 'BAKERY'])
 
-    def test_madison_county_is_one_more_ohio_district(self):
-        self.assertEqual(dp.MHD_METRO_JURISDICTIONS[MAD], dp._mhd_oh_district('Madison County OH', 'London'))
-        self.assertIn(MAD, dp._mhd_metro_keys(['ohio']))
+    def test_three_more_ohio_districts(self):
+        for key, name, seat in OHIO_NEW:
+            self.assertEqual(dp.MHD_METRO_JURISDICTIONS[key], dp._mhd_oh_district(name, seat))
+            self.assertIn(key, dp._mhd_metro_keys(['ohio']))
+        # one town, two spellings on the portal
+        self.assertEqual(dp.MHD_OH_CITY_MAP['Mc Clure'], 'Mcclure')
+
+    def test_navajo_shape_and_row_filters(self):
+        cfg = dp.MHD_METRO_JURISDICTIONS[NAV]
+        self.assertEqual((cfg['display_name'], cfg['state'], cfg['score_scale'], cfg['tiers'],
+                          cfg.get('line_rewrite'), cfg['metro'], cfg['group'], cfg['clean_share_max'],
+                          cfg['purpose_allow']),
+                         ('Navajo County AZ', 'AZ', 'none', 'wv-form', None, '', 'MHD metros (Thursday)', 0.9,
+                          ['Regular']))
+        self.assertEqual(dp._mhd_metro_keys(['navajocountyaz']), [NAV])
+        self.assertIn('navajocountyaz', re.search(r'THURSDAY="([^"]+)"', first._workflow()).group(1).split())
+        row = lambda iid, permit, **kw: self._row(iid, permit, **{'state': 'AZ', 'program': 'Food Establishment',   # noqa: E731
+                                                                 'purpose': 'Regular', 'itype': 'NEW Food', **kw})
+        rows = [row('T1', 'EH-01 Type 1'), row('T3', 'EH-05 Type 3'),
+                row('AGAIN', 'EH-03 Type 2', purpose='Follow-Up'),
+                row('POOL', 'EH-14 Swimming Pool / Spa', program='Bathing Places'),
+                row('HOTEL', 'EH-10 Hotel/Motel, 31+ rooms (Complex)', program='Hotels'),
+                row('SCHOOL', 'EH-03 Type 2', name='Show Low High School')]
+        self.assertEqual(self._kept(NAV, rows), ['T1', 'T3'])
+
+    def test_navajo_lines_take_the_food_codes_tier_and_the_rule_is_no_finding(self):
+        self.assertEqual([dp._wv_form_tier(t)[0] for t in (N_HANDS, N_SOAP, N_FLOOR, N_CARDS)],
+                         ['priority', 'priority_foundation', 'core', 'core'])
+        # "to prevent pests" is the rule restated, not something seen
+        self.assertFalse(dp._text_forces_f(N_FLOOR))
 
     def test_the_reader_never_moves_these_tiers(self):
         import jev_reader as jr
-        for name in ('Henry County IL Health Dept', 'Madison County OH Health Dept'):
+        for name in ('Henry County IL Health Dept', 'Madison County OH Health Dept', 'Henry County OH Health Dept',
+                     'Highland County OH Health Dept', 'Navajo County AZ Health Dept'):
             self.assertEqual(jr.tier_policy(name), 'fixed', name)
             self.assertEqual(jr.score_policy(name, None), 'source_tiers', name)
 
@@ -148,6 +192,23 @@ class FetchTest(unittest.TestCase):
         self.assertTrue(all('Corrective Actions' not in v[2] and 'shall be' not in v[2] for v in a['violations']))
         self.assertEqual((a['city'], a['state'], a['metro'], a['source']),
                          ('Geneseo', 'IL', '', 'Henry County IL Health Dept'))
+        self.assertEqual(recs['CLEAN']['risk_score'], 100)
+
+    def test_a_day_of_navajo_county(self):
+        row = lambda *a, **kw: self._row(*a, **{'state': 'AZ', 'program': 'Food Establishment',   # noqa: E731
+                                                'itype': 'NEW Food', **kw})
+        rows = [row('A', 'EH-05 Type 3', 'Regular', 0, 'SHOW LOW'),
+                row('CLEAN', 'EH-01 Type 1', 'Regular', None, 'Holbrook'),
+                row('AGAIN', 'EH-03 Type 2', 'Follow-Up', 0, 'Snowflake'),
+                row('POOL', 'EH-14 Swimming Pool / Spa', 'Regular', 0, 'Show Low', program='Bathing Places')]
+        recs = self._fetch(NAV, rows, {'A': [N_HANDS, N_SOAP, N_WATER, N_FLOOR, N_CARDS], 'CLEAN': []})
+        self.assertEqual(sorted(recs), ['A', 'CLEAN'])
+        a = recs['A']
+        # items 8 (P), 10 (Pf, twice, once), 55 (C), 58 (C)
+        self.assertEqual((a['risk_score'], a['original_score']), (100 - 5 - 2 - 1 - 1, None))
+        self.assertEqual(a['violations'][0][2], N_HANDS)
+        self.assertEqual((a['city'], a['state'], a['metro'], a['source']),
+                         ('Show Low', 'AZ', '', 'Navajo County AZ Health Dept'))
         self.assertEqual(recs['CLEAN']['risk_score'], 100)
 
     def test_a_day_of_madison_county(self):

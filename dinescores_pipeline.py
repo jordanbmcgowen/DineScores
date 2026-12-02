@@ -324,7 +324,7 @@ MHD_OH_PURPOSE_EXCLUDE_RE = (r'(?i)consult|pre-?licens|pre-?op|'
 MHD_OH_CITY_MAP = {
     'West Chester Township': 'West Chester', 'Liberty Townshp': 'Liberty Township',
     'Liberty Twp': 'Liberty Township', 'N Canton': 'North Canton', 'Aurora City': 'Aurora',
-    'Mt Vernon': 'Mount Vernon', 'Mt Blanchard': 'Mount Blanchard',
+    'Mt Vernon': 'Mount Vernon', 'Mt Blanchard': 'Mount Blanchard', 'Mc Clure': 'Mcclure',
     'S Bloomfield': 'South Bloomfield', 'N College Hl': 'North College Hill',
 }
 
@@ -874,8 +874,11 @@ MHD_METRO_JURISDICTIONS = {
     'oh_portsmouth':        _mhd_oh_district('Portsmouth OH', 'Portsmouth'),
     'oh_zanesvillemuskingum': _mhd_oh_district('Muskingum County OH', 'Zanesville'),
     'harrisoncountyph':     _mhd_oh_district('Harrison County OH', 'Cadiz'),
-    # 2026-12-02: empty on 2026-11-22, publishing now (London, West Jefferson)
+    # 2026-12-02: empty on 2026-11-22, publishing now (London, West
+    # Jefferson; Napoleon; Hillsboro, Greenfield)
     'oh_madison':           _mhd_oh_district('Madison County OH', 'London'),
+    'oh_henry':             _mhd_oh_district('Henry County OH', 'Napoleon'),
+    'oh_highland':          _mhd_oh_district('Highland County OH', 'Hillsboro'),
     # West Virginia (see _mhd_wv_district)
     'wv:kanawhacharleston':  _mhd_wv_district('kanawhacharleston', 'Kanawha-Charleston WV', 'Charleston'),
     'wv:cabellhuntington':   _mhd_wv_district('cabellhuntington', 'Cabell-Huntington WV', 'Huntington'),
@@ -1232,6 +1235,22 @@ MHD_METRO_JURISDICTIONS = {
                                                r'rental|cater|temporary|seasonal|\bmobile\b|vending'),
                                 'establishmentName': MHD_INSTITUTION_NAME_RE},
                     'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Navajo County AZ (Holbrook, Show Low, Snowflake, Winslow,
+    # Pinetop-Lakeside; about 54 food rows a month): empty on 2026-11-22
+    # too. No score; 'NN: S-SSS.SS (paragraph) <the inspector's words and
+    # the rule restated in one run>', no label between them, so the line
+    # ships as written (like San Luis Obispo's) and takes the Food Code's
+    # tier for the section. Its 27 sampled lines did not trip the text rule
+    # ("cleaned on a routine basis to prevent pests" is the rule talking).
+    # 'Regular' is its routine visit; a Follow-Up restates what is still
+    # open. Permit types are risk types (EH-01 Type 1 ...), so institutions
+    # go by name; pools and hotels are other programs.
+    'navajo': {'display_name': 'Navajo County AZ', 'default_city': 'Holbrook', 'state': 'AZ',
+               'score_scale': 'none', 'metro': '', 'programs': ['Food Establishment'],
+               'tiers': 'wv-form', 'purpose_allow': ['Regular'],
+               'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending|school|pool|hotel',
+                           'establishmentName': MHD_INSTITUTION_NAME_RE},
+               'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1313,6 +1332,7 @@ MHD_METRO_SLUG_GROUPS = {
     'clintoncountyil': ['il-clinton-county'],
     'jaspernewtontx': ['tx_jaspernewton'],
     'henrycountyil': ['henry-stark'],
+    'navajocountyaz': ['navajo'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
