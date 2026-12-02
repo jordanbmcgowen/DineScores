@@ -9,7 +9,7 @@ import re
 import sys
 import unittest
 from unittest import mock
-from datetime import date
+from datetime import date, timedelta
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import dinescores_pipeline as dp  # noqa: E402
@@ -1112,12 +1112,14 @@ class CambridgeTest(unittest.TestCase):
         rows = [r for v in self.by.values() for r in v]
         with mock.patch.object(dp, '_socrata_fetch_pages', return_value=rows) as fetch, \
                 mock.patch.object(dp, '_hold_freshness') as hold:
-            out = dp.fetch_cambridge(since_date='2026-11-20')
+            recent = (date.today() - timedelta(days=10)).isoformat()
+            out = dp.fetch_cambridge(since_date=recent)
         where = fetch.call_args[0][1]['$where']
         # a case is posted up to a month after it opens: the window never starts later than 90 days ago
-        self.assertNotIn('2026-11-20', where)
+        # (the bound is today's, read after the call: a fixed date here failed from 2026-12-01 on)
+        self.assertNotIn(recent, where)
         self.assertRegex(where, r"^case_open_date >= '\d{4}-\d\d-\d\dT00:00:00'$")
-        self.assertLessEqual(where[19:29], '2026-09-01')
+        self.assertLessEqual(where[19:29], (date.today() - timedelta(days=dp.CAMB_REREAD_DAYS)).isoformat())
         self.assertEqual(len(out), 7)
         self.assertEqual(len({r['source_id'] for r in out}), 7)
         hold.assert_not_called()

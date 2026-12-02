@@ -60,6 +60,14 @@ starts from that file instead of `main`'s (2026-11-30: `main`'s file with
 the map pins job's coordinates filled in, which did not fit under the size
 cap on their own; the rebuild's trim made the room).
 
+`union_rebuild.py --before <data.js from before the backfill>` is the same
+rebuild for a backfill that ran in CI (`refresh-data.yml` by hand with
+`since_date`; the portal tenants, which refuse this kind of container) and
+so left no record files: the union of the old file and `main`'s by
+restaurant id (`main`'s record wins), trimmed once. Refresh the city sizes
+first (`python3 scripts/city_sizes.py`, no `--add-records`: the places are
+in the database already).
+
 Rules the scripts enforce: a seed statement stays under D1's 100 KB cap;
 data.js stays at or under `DATA_JS_MAX_BYTES`, and is written to a scratch
 path and moved into place only after the checks pass; an existing freshness

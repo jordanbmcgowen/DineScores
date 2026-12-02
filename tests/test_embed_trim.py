@@ -27,14 +27,14 @@ class EmbedTrimTests(unittest.TestCase):
     def test_every_city_keeps_the_same_share_never_below_the_floor(self):
         big = self._compact('Dallas', 'TX', 300)
         mid = self._compact('Plano', 'TX', 100)
-        town = self._compact('Rome', 'GA', 25)
+        town = self._compact('Rome', 'GA', 2 * dp.EMBED_CITY_FLOOR)
         by_city = {('Dallas', 'TX'): list(big), ('Plano', 'TX'): list(mid), ('Rome', 'GA'): list(town)}
         final = big + mid + town
         kept = dp._embed_trim(final, by_city, 250)
         counts = {}
         for r in kept:
             counts[r['c']] = counts.get(r['c'], 0) + 1
-        self.assertLessEqual(abs(len(kept) - (425 - 250)), 2)
+        self.assertLessEqual(abs(len(kept) - (len(final) - 250)), 2)
         # a common fraction: Dallas keeps ~3x Plano; Rome, below the share, keeps its floor
         self.assertEqual(counts['Rome'], dp.EMBED_CITY_FLOOR)
         self.assertLessEqual(abs(counts['Dallas'] - 3 * counts['Plano']), 3)
@@ -53,10 +53,11 @@ class EmbedTrimTests(unittest.TestCase):
 
     def test_same_named_towns_in_two_states_have_their_own_floor(self):
         dallas_tx = self._compact('Dallas', 'TX', 200)
-        dallas_ga = self._compact('Dallas', 'GA', 10)
+        floor = dp.EMBED_CITY_FLOOR
+        dallas_ga = self._compact('Dallas', 'GA', floor)
         by_city = {('Dallas', 'TX'): list(dallas_tx), ('Dallas', 'GA'): list(dallas_ga)}
         kept = dp._embed_trim(dallas_tx + dallas_ga, by_city, 150)
-        self.assertEqual(sum(1 for r in kept if r['s'] == 'GA'), 10)
+        self.assertEqual(sum(1 for r in kept if r['s'] == 'GA'), floor)
         self.assertEqual(sum(1 for r in kept if r['s'] == 'TX'), 50)
 
     def test_a_city_is_sized_on_its_true_count_when_one_is_given(self):
@@ -160,6 +161,24 @@ class D1LineCutTests(unittest.TestCase):
         self.assertEqual(cut[0], ['y', 'priority', 'p1'])
         self.assertEqual(cut[1], ['z', 'priority_foundation', 'pf1'])
         self.assertEqual([v[2] for v in cut[2:]], [f'c{k}' for k in range(18)])   # stable within a tier
+
+
+class UnionRebuildTest(unittest.TestCase):
+    """scripts/backfill/union_rebuild.py: what a CI backfill's trims dropped
+    comes back, and the current record of a restaurant always wins."""
+
+    def test_union_keeps_current_and_restores_dropped(self):
+        import importlib.util
+        import os
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            'scripts', 'backfill', 'union_rebuild.py')
+        spec = importlib.util.spec_from_file_location('union_rebuild', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        before = [{'i': 'a', 'rs': 70}, {'i': 'b', 'rs': 90}]
+        current = [{'i': 'a', 'rs': 95}, {'i': 'c', 'rs': 88}]
+        union = mod.union_records(before, current)
+        self.assertEqual([(r['i'], r['rs']) for r in union], [('a', 95), ('c', 88), ('b', 90)])
 
 
 if __name__ == '__main__':

@@ -2071,7 +2071,8 @@ class ColoradoTierTests(unittest.TestCase):
                                                'wv-form': dp._wv_form_tier,
                                                'wa-form': dp._wa_form_tier,
                                                'ca-form': dp._ca_form_tier,
-                                               'il-form': dp._il_form_tier})
+                                               'il-form': dp._il_form_tier,
+                                               'mo13-form': dp._mo13_form_tier})
 
     def test_cdphe_states_the_tier(self):
         self.assertEqual([dp._co_line_tier(t) for t in self.CDPHE],
@@ -2208,7 +2209,7 @@ class ColoradoTierTests(unittest.TestCase):
                             if c.get('tiers') == 'colorado')
         # the only other tier reader on this table is Ohio's form (tests/test_ohio_form.py)
         self.assertEqual({c['tiers'] for c in dp.MHD_METRO_JURISDICTIONS.values() if c.get('tiers')},
-                         {'colorado', 'ohio-form', 'wv-form', 'wa-form', 'ca-form', 'il-form'})
+                         {'colorado', 'ohio-form', 'wv-form', 'wa-form', 'ca-form', 'il-form', 'mo13-form'})
         self.assertEqual(with_tiers, sorted(['broomfield', 'colorado', 'mesacountyco', 'pueblo', 'acph', 'dchd',
                                              'epcph', 'larimer-county-health', 'weldcounty', 'adcogoveh']))
         self.assertEqual(sorted(k for k, c in dp.DFW_JURISDICTIONS.items() if c.get('tiers')),
