@@ -424,11 +424,11 @@
    "last_run": {
     "at": "2026-12-02",
     "detail": "",
-    "latest": "2026-12-01",
-    "records": 72,
+    "latest": "2026-12-02",
+    "records": 299,
     "status": "ok"
    },
-   "latest": "2026-12-01"
+   "latest": "2026-12-02"
   },
   "MHD metros (midweek)": {
    "last_run": {
@@ -872,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261202T225032Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261202T232955Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -883,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 296494,
-    "regex": 51140
+    "jev": 699,
+    "regex": 95
    },
    "summary": {
-    "jev": 319831,
-    "regex": 27803
+    "jev": 717,
+    "regex": 77
    }
   },
-  "distinct_texts": 121926,
-  "elapsed_s": 1008.5,
+  "distinct_texts": 771,
+  "elapsed_s": 23.7,
   "f_vs_regex": {
-   "agree": 85570,
-   "jev_only": 333,
-   "regex_only": 2585
+   "agree": 204,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 347634,
-  "lines_with_judgment": 347634,
+  "lines": 794,
+  "lines_with_judgment": 794,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 240,
-   "hazard_verified_alone": 6765,
-   "input_tokens": 338345447,
-   "latency_max": 2.7403483390808105,
-   "latency_total": 2388.5457785129547,
-   "lines_asked": 93599,
-   "lines_cached": 28327,
+   "hazard_changed_on_verify": 0,
+   "hazard_verified_alone": 19,
+   "input_tokens": 2601984,
+   "latency_max": 0.7188000679016113,
+   "latency_total": 28.2384033203125,
+   "lines_asked": 762,
+   "lines_cached": 9,
    "lines_fallback": 0,
-   "lines_judged": 93599,
+   "lines_judged": 762,
    "mode": "decide",
-   "output_tokens": 56847276,
+   "output_tokens": 442357,
    "request_failures": 0,
-   "requests": 14565
+   "requests": 83
   },
   "record_errors": 0,
-  "records": 114257,
-  "records_with_violations": 88488,
+  "records": 299,
+  "records_with_violations": 204,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1053,6 +1053,10 @@
   "Casper-Natrona County Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-21"
+  },
+  "Chatham District CT Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
   },
   "Cheyenne-Laramie County Health Dept": {
    "group": "MHD metros (midweek)",
@@ -2089,6 +2093,10 @@
    "group": "Monroe County MI",
    "latest": "2026-11-24"
   },
+  "Monroe County WI Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
+  },
   "Montana Health Dept": {
    "given_up": [
     "2026-08-18|BCA78AAF-2C73-4ACF-89E7-1E2E18E1D675"
@@ -2104,6 +2112,10 @@
     }
    },
    "latest": "2026-11-12"
+  },
+  "Montgomery County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
   },
   "Montgomery County Office of Public Health": {
    "given_up": [
@@ -2161,6 +2173,10 @@
   "North Carolina county health departments": {
    "group": "North Carolina",
    "latest": "2026-11-27"
+  },
+  "Oak Park IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-30"
   },
   "Oakland County Health Division": {
    "group": "Michigan counties",
@@ -2549,6 +2565,10 @@
    "group": "Santa Clara County",
    "latest": "2026-10-10"
   },
+  "Santa Cruz County AZ Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
+  },
   "Seneca County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-30"
@@ -2596,6 +2616,10 @@
   "Tarrant County Health Dept": {
    "group": "DFW",
    "latest": "2026-11-14"
+  },
+  "Tehama County CA Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
   },
   "Tennessee DOH (Chattanooga) Health Dept": {
    "group": "MHD metros",
