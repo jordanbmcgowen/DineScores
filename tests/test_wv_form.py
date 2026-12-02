@@ -125,7 +125,8 @@ class WestVirginiaConfigTest(unittest.TestCase):
 
     def test_the_tenants_that_show_no_findings_are_not_read(self):
         paths = {c['path'] for c in dp.MHD_METRO_JURISDICTIONS.values() if c.get('group') == dp.MHD_WV_GROUP}
-        self.assertEqual(len(paths), 18)
+        # 18 of 2026-11-30; Monroe, Nicholas, Boone and Taylor counties of 2026-12-02
+        self.assertEqual(len(paths), 22)
         self.assertFalse(paths & {'wv-mineral', 'wv-wheeling-ohio'})
 
     def test_a_california_city_slug_does_not_reach_them(self):

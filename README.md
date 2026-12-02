@@ -14,14 +14,17 @@ Pennsylvania (Philadelphia included) and North Carolina, Salt Lake County,
 Marin County, Berkeley, Oakland and Alameda County, Cambridge MA, Boulder County,
 Annapolis and Anne Arundel County MD, Sioux Falls, Mendocino County, Columbia MO, ten north-west Michigan counties (Cadillac, Ludington, Big Rapids), Monroe County MI, Bloomington MN, Nevada County CA (Grass Valley, Truckee), all of Oklahoma (Oklahoma City and Tulsa included) and
 Mississippi, Detroit's suburbs and Ann Arbor, Everett and Snohomish County,
-Anchorage, 39 Ohio health districts (Cincinnati's and Cleveland's suburbs, Canton,
-Mansfield, the counties around Columbus), 18 West Virginia health departments
+Anchorage, 42 Ohio health districts (Cincinnati's and Cleveland's suburbs, Canton,
+Mansfield, the counties around Columbus), 22 West Virginia health departments
 (Charleston, Huntington, Morgantown, Martinsburg, Parkersburg), the parts of
 Wisconsin the state inspects itself, the Tri-Cities (Kennewick, Pasco,
 Richland) and six more Washington counties (Moses Lake, Port Angeles, Oak
 Harbor, Walla Walla), San Luis Obispo County, Prescott and Yavapai County AZ,
 DeKalb County IL, Warrensburg, Nixa and Ozark MO, Carbondale, Macomb and
-Princeton IL, Somerset County NJ, Branson MO, and more
+Princeton IL, Somerset County NJ, Branson MO, twenty small departments
+added 2026-12-02 (Nogales, Show Low and Holbrook AZ, Red Bluff CA, Oak Park,
+Geneseo and Kewanee IL, Sparta and Tomah WI, Richfield UT, Jasper TX,
+Summersville and Grafton WV and more), and more
 (see *Data sources* below).
 
 ---
@@ -72,10 +75,10 @@ frontend mirror); change both together.
 
 | The agency publishes | What we do | Examples |
 |---|---|---|
-| A 0-100 score | Use it as is | Dallas, Plano, Austin, Georgia, El Paso, North Carolina, Anchorage, Johnson and Christian counties MO, Somerset County NJ, Alameda County (its yellow / red placard also caps the score at 79 / 65) |
+| A 0-100 score | Use it as is | Dallas, Plano, Austin, Georgia, El Paso, North Carolina, Anchorage, Johnson and Christian counties MO, Somerset County NJ, Santa Cruz County AZ, Central Utah, Alameda County (its yellow / red placard also caps the score at 79 / 65) |
 | Demerit points | 100 minus the demerits | Fort Worth, Frisco, McKinney, Smith County, Waco, Napa, Seattle / King County, Snohomish County, Benton-Franklin Health District and six more Washington counties (Washington's violation points), San Luis Obispo County (the points the county deducts) |
 | Violations with a stated severity | 100 − 5 per Priority − 2 per Priority Foundation − 1 per Core | Maricopa, Louisiana, Boston, Detroit, Colorado, Sonoma, Mendocino, Marin, Salt Lake County, Pennsylvania, Philadelphia, Columbia MO (the Food Code tier of each cited section), the Michigan counties, Lake County IL, Cambridge MA, Berkeley (a major / minor flag per risk factor), Anne Arundel County MD (critical items only), District Health Department #10 and Monroe County MI, Bloomington MN, Nevada County CA (Major / Minor marks) |
-| Inspection form items with no severity | The same formula, each item at the tier the FDA inspection form gives it | Oklahoma, Mississippi (its A / B / C letter also caps the score at 100 / 89 / 79), Montgomery County PA, Madison County IN, Camden County NJ (its Conditionally Satisfactory / Unsatisfactory evaluation also caps the score at 79 / 65), the Ohio health districts and Cuyahoga County (Ohio's state form; each form item counts once however many lines cite it), the West Virginia health departments, Wisconsin's state program and Yavapai County AZ (the Food Code's own tier for the section each line cites, else the form item's; each item once), DeKalb County IL (the tier the county prints after each citation; each item once), Taney County MO (Branson: the Food Code's tier for each cited section; each item once) |
+| Inspection form items with no severity | The same formula, each item at the tier the FDA inspection form gives it | Oklahoma, Mississippi (its A / B / C letter also caps the score at 100 / 89 / 79), Montgomery County PA, Madison County IN, Camden County NJ (its Conditionally Satisfactory / Unsatisfactory evaluation also caps the score at 79 / 65), the Ohio health districts and Cuyahoga County (Ohio's state form; each form item counts once however many lines cite it), the West Virginia health departments, Wisconsin's state program and Yavapai County AZ (the Food Code's own tier for the section each line cites, else the form item's; each item once), DeKalb County IL (the tier the county prints after each citation; each item once), Taney County MO (Branson: the Food Code's tier for each cited section; each item once), Chatham Health District CT, Monroe County WI, Hancock County IL, Monroe County WV, Jasper-Newton TX and Navajo County AZ (the Food Code's tier for the section, else the form item's; each item once), Oak Park and Montgomery County IL (the form item's tier; each item once), Pike, Clinton, Henry and Stark counties IL (the tier the county prints; each item once), Tehama County CA (California's form: 2 points for a risk-factor item, 1 for a good-practice item, each item once) |
 | Violations with no severity | The same formula, with the severity read from the wording by a keyword classifier | Chicago, NYC, San Francisco, Houston, Cincinnati, Virginia |
 | A result only (Pass / Reinspection / Closed) | A fixed score per result | Orange County CA (90 / 75 / 50) |
 
@@ -292,6 +295,19 @@ python dinescores_pipeline.py --mode test
 | McDonough and Henderson counties, IL (Macomb, Bushnell) and Bureau, Putnam and Marshall counties, IL (Princeton, Spring Valley, Granville, Lacon) | MyHealthDepartment portal, slugs `il-msh-county` (`mcdonoughil`) and `bureau-putnam-marshall` (`bureauil`), Thursdays. The same form as DeKalb County: the county prints its own (P) / (Pf) / (C) after each citation and that is the tier; each item counts once. Bureau's standard advice and rule text after each line are cut. Routine visits only (a follow-up reprints the routine visit's lines); school, nursing-home, mobile and satellite permits and institutions by name are left out. |
 | Somerset County, NJ (Somerville, Franklin Township, North Plainfield, Manville) | MyHealthDepartment portal, slug `scdoh` (`somersetnj`), Thursdays. The county's own 0-100 score, used as is; its reports show no findings online, so a record is a score with no lines. Initial inspections and re-inspections; pre-opening visits, child-care and school kitchens and vending machines are left out. |
 | Taney County, MO (Branson, Hollister, Forsyth) | MyHealthDepartment portal, slug `taneycounty` (`taneycountymo`), Thursdays. The 2013 FDA form and no score; every line carries the Food Code section and that section's title, which is cut so only the inspector's words ship. The section gives each line its tier and each form item counts once. Routine visits only (a revisit reprints the routine visit's lines). The grade comes from those lines; the county's own verdict only caps it: a Fail (a revisit is due) is a C at best (79), a Fail with Closure an F (65). Fee-exempt, temporary and mobile permits, pools and lodging are left out. |
+| Santa Cruz County, AZ (Nogales, Rio Rico) | MyHealthDepartment portal, slug `az-santa-cruz` (`santacruzaz`), Thursdays. The county's own 0-100 score, used as is, with the inspector's lines (the standard advice after each is cut). Routine visits and follow-ups; mobile units, temporary events, schools and pools are left out. |
+| Chatham Health District, CT (Colchester, East Hampton, Portland, Hebron, Marlborough, East Haddam) | MyHealthDepartment portal, slug `chd` (`chathamct`), Thursdays. The FDA form and no score; each line takes the Food Code's tier for the section it cites, else its form item's, and each item counts once. Routine visits only; temporary, seasonal, mobile and itinerant permits and institutions by name are left out. |
+| Oak Park, IL and Montgomery County, IL (Hillsboro, Litchfield) | MyHealthDepartment portal, slugs `il_oakparkdph` (`oakparkil`) and `il-montgomery-county` (`montgomerycountyil`), Thursdays. Jackson County's shape: the form item and the inspector's words, each line at its item's usual tier, each item once. Routine visits only; school, church, day-care and care-home kitchens, temporary and mobile permits are left out. |
+| Tehama County, CA (Red Bluff, Corning) | MyHealthDepartment portal, slug `ca_tehama` (`tehama`), Thursdays. California's form and no score: the CalCode section list is cut from each line, items 1-23 (risk factors) count 2 points and the rest 1, each item once. Routine visits only; schools, senior meal sites, vehicles, carts, prepackaged-only markets, caterers and commissaries are left out. |
+| Monroe County, WI (Sparta, Tomah) | MyHealthDepartment portal, slug `wisconsin-monroe` (`monroecountywi`), Thursdays. One of the counties that inspect as the state's agent (not in the DATCP source). West Virginia's line: Food Code section tier, else the form item's, each item once; the standard advice is cut. Routine visits only; school kitchens, mobile and transient units, vending, micro markets and campgrounds are left out. |
+| Central Utah Public Health (Richfield, Manti, Gunnison, Loa) | MyHealthDepartment portal, slug `utah-centralutah-county` (`centralutah`), Thursdays. The district's own 0-100 score, used as is; the list of rules printed before each line is cut. Routine visits; temporary and mobile permits, schools and pools are left out. |
+| Pike County, IL (Pittsfield), Clinton County, IL (Carlyle, Breese, Trenton) and Hancock County, IL (Carthage, Nauvoo) | MyHealthDepartment portal, slugs `il-pike-county` (`pikecountyil`), `il-clinton-county` (`clintoncountyil`) and `il-hancock` (`hancockcountyil`), Thursdays. Pike and Clinton print the county's (P) / (Pf) / (C) after each citation and that is the tier (Pike's standard advice is cut); Hancock cites the section alone, which takes the Food Code's tier. Each item once. Routine visits only; non-profit and fee-exempt kitchens, temporary and mobile permits and institutions by name are left out. |
+| Jasper-Newton County Public Health District, TX (Jasper, Newton, Kirbyville) | MyHealthDepartment portal, slug `tx_jaspernewton` (`jaspernewtontx`), Thursdays. No score; a line is the FDA form item, sometimes a section, and the inspector's words, each at the section's or item's tier, each item once. Routine visits; processors, mobile and temporary permits and schools are left out. |
+| Monroe County, WV (Union, Peterstown) | MyHealthDepartment portal, slug `mchd_wv` (in `westvirginia`), Thursdays. One more West Virginia department, read like the other eighteen. |
+| Nicholas, Boone and Taylor counties, WV (Summersville, Danville, Grafton) | MyHealthDepartment portal, slugs `nicholas`, `boone` and `wv-grafton-taylor` (in `westvirginia`), Thursdays. Three more West Virginia departments on the same form and reader. |
+| Henry and Stark counties, IL (Geneseo, Kewanee, Colona) | MyHealthDepartment portal, slug `henry-stark` (`henrycountyil`), Thursdays. No score; each line prints the Food Code section's title and the county's own tier, so the title and the rule text are cut and the county's tier is the tier, each item once. Routine visits; food pantries, day care, schools, nursing homes, rented rooms and caterers are left out. |
+| Navajo County, AZ (Show Low, Holbrook, Snowflake, Winslow, Pinetop-Lakeside) | MyHealthDepartment portal, slug `navajo` (`navajocountyaz`), Thursdays. No score; each line takes the Food Code's tier for the section it cites, else its form item's, each item once. Regular (routine) visits; pools, hotels and institutions by name are left out. |
+| Madison, Henry and Highland counties, OH (London, Napoleon, Hillsboro) | MyHealthDepartment portal, slugs `oh_madison`, `oh_henry`, `oh_highland` (in `ohio`), Thursdays. Three more Ohio health districts on the state form, read like the other 39. |
 | El Paso, TX (city and county) | City form at `foodscores.elpasotexas.gov`: one POST per window returns every row. Official 0-100 score only (no violations); `source_id` is the permit plus the date. Behind Cloudflare: a refusal reports the group blocked. |
 | Waco / McLennan County, TX | ArcGIS Feature Service `foodScoresView`: demerit total and a status, no violations. `risk = 100 - demerits`, and a FAILED inspection (the district's re-inspection-required verdict) is capped at 65, an F. |
 | Garland, TX | City ArcGIS MapServer (`maps2.garlandtx.gov`): official 0-100 score, Texas item points and observation text, coordinates. A snapshot (each permit's latest inspection only): every run re-reads 90 days. |
@@ -323,12 +339,13 @@ statewide refresh window. See [coverage, limitations and safe review commands](d
 The refresh workflow (Sundays for every source except the midweek and Ohio
 groups, Wednesdays for the midweek group: Cuyahoga County, the Virginia VDH
 districts and the fourteen MyHealthDepartment jurisdictions added 2026-11-22,
-Salt Lake County and Oklahoma; Thursdays for the 39 Ohio health districts,
-the 18 West Virginia health departments, Wisconsin's state program,
+Salt Lake County and Oklahoma; Thursdays for the 42 Ohio health districts,
+the 22 West Virginia health departments, Wisconsin's state program,
 Benton-Franklin and six more Washington counties, San Luis Obispo County,
 Yavapai County AZ, DeKalb County IL, Johnson and Christian counties MO,
 Jackson, McDonough / Henderson and Bureau / Putnam / Marshall counties IL,
-Somerset County NJ and Taney County MO) is
+Somerset County NJ, Taney County MO and the twenty small departments
+of 2026-12-02) is
 failure-tolerant: a source that errors, blocks the runner, or misses the time
 budget is skipped and keeps its existing records.
 Three things keep those gaps visible and self-healing:

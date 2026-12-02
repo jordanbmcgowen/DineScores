@@ -233,6 +233,35 @@ def probe_details(session, slug, food_rows, want, keep_lines=4, printables=0, ci
     return out
 
 
+DIRECTORY = '@directory'
+DIRECTORY_HTML_BYTES = 900_000
+
+
+def probe_directory(session):
+    """The portal's root page lists every tenant (341 on 2026-11-22: that
+    list, not a web search, is where most of the portal's jurisdictions were
+    found). Returns the page's status, every path it links to and the page
+    itself, cut at DIRECTORY_HTML_BYTES, so new tenants can be told from the
+    ones already read or already sampled. `--slugs @directory`."""
+    out = {'status': None, 'links': [], 'html': ''}
+    try:
+        r = session.get(dp.MHD_BASE_URL, timeout=90, headers={'Accept': 'text/html,*/*'})
+    except Exception as e:
+        out['error'] = f'{type(e).__name__}: {str(e)[:200]}'
+        return out
+    out['status'] = r.status_code
+    r.encoding = 'utf-8'
+    html = r.text or ''
+    out['bytes'] = len(html)
+    links = collections.OrderedDict()
+    for m in re.finditer(r'href=["\'](?:https?://inspections\.myhealthdepartment\.com)?/([^"\'?#/][^"\'?#]*)["\']',
+                         html, re.I):
+        links.setdefault(m.group(1).strip('/'), None)
+    out['links'] = list(links)
+    out['html'] = html[:DIRECTORY_HTML_BYTES]
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--slugs', required=True, help='comma or space separated portal slugs')
@@ -249,6 +278,14 @@ def main(argv=None):
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
     session = dp._mhd_session()
+    if slugs == [DIRECTORY]:
+        listing = probe_directory(session)
+        print(f"directory: HTTP {listing['status']}, {listing.get('bytes', 0)} bytes, "
+              f"{len(listing['links'])} links" + (f"; {listing['error']}" if listing.get('error') else ''),
+              flush=True)
+        with open(args.out, 'w', encoding='utf-8') as f:
+            json.dump({'directory': listing}, f, separators=(",", ":"))
+        return 0
     results, food = [], {}
     for slug in slugs:
         res, food_rows = probe_slug(session, slug, args.days, args.end_offset)

@@ -324,7 +324,7 @@ MHD_OH_PURPOSE_EXCLUDE_RE = (r'(?i)consult|pre-?licens|pre-?op|'
 MHD_OH_CITY_MAP = {
     'West Chester Township': 'West Chester', 'Liberty Townshp': 'Liberty Township',
     'Liberty Twp': 'Liberty Township', 'N Canton': 'North Canton', 'Aurora City': 'Aurora',
-    'Mt Vernon': 'Mount Vernon', 'Mt Blanchard': 'Mount Blanchard',
+    'Mt Vernon': 'Mount Vernon', 'Mt Blanchard': 'Mount Blanchard', 'Mc Clure': 'Mcclure',
     'S Bloomfield': 'South Bloomfield', 'N College Hl': 'North College Hill',
 }
 
@@ -874,6 +874,11 @@ MHD_METRO_JURISDICTIONS = {
     'oh_portsmouth':        _mhd_oh_district('Portsmouth OH', 'Portsmouth'),
     'oh_zanesvillemuskingum': _mhd_oh_district('Muskingum County OH', 'Zanesville'),
     'harrisoncountyph':     _mhd_oh_district('Harrison County OH', 'Cadiz'),
+    # 2026-12-02: empty on 2026-11-22, publishing now (London, West
+    # Jefferson; Napoleon; Hillsboro, Greenfield)
+    'oh_madison':           _mhd_oh_district('Madison County OH', 'London'),
+    'oh_henry':             _mhd_oh_district('Henry County OH', 'Napoleon'),
+    'oh_highland':          _mhd_oh_district('Highland County OH', 'Hillsboro'),
     # West Virginia (see _mhd_wv_district)
     'wv:kanawhacharleston':  _mhd_wv_district('kanawhacharleston', 'Kanawha-Charleston WV', 'Charleston'),
     'wv:cabellhuntington':   _mhd_wv_district('cabellhuntington', 'Cabell-Huntington WV', 'Huntington'),
@@ -893,6 +898,16 @@ MHD_METRO_JURISDICTIONS = {
     'wv:wv-wayne':           _mhd_wv_district('wv-wayne', 'Wayne County WV', 'Wayne'),
     'wv:jackson_wv':         _mhd_wv_district('jackson_wv', 'Jackson County WV', 'Ripley'),
     'wv:hancock':            _mhd_wv_district('hancock', 'Hancock County WV', 'New Cumberland'),
+    # 2026-12-02 (Union, Peterstown, Lindside; nine of twelve sampled reports empty)
+    'wv:mchd_wv':            _mhd_wv_district('mchd_wv', 'Monroe County WV', 'Union'),
+    # Three that answered no rows on 2026-11-22 (sampled 2026-12-02, eleven
+    # food rows a month each): Nicholas County writes long observations,
+    # Grafton-Taylor cites '02: 2-102.12' with no words on some reports, Boone
+    # County showed a line on two of eleven reports (the rest are grocery and
+    # convenience stores with nothing cited).
+    'wv:nicholas':           _mhd_wv_district('nicholas', 'Nicholas County WV', 'Summersville'),
+    'wv:boone':              _mhd_wv_district('boone', 'Boone County WV', 'Danville'),
+    'wv:wv-grafton-taylor':  _mhd_wv_district('wv-grafton-taylor', 'Grafton-Taylor WV', 'Grafton'),
     # Wisconsin DATCP: the state's own retail food inspections, in the
     # counties and cities that are not its agents (Sturgeon Bay, Portage,
     # Shawano, Dodgeville ...). The FDA form with the Food Code section on
@@ -1071,6 +1086,179 @@ MHD_METRO_JURISDICTIONS = {
                                 'establishmentName': MHD_INSTITUTION_NAME_RE,
                                 'state': MHD_NOT_MISSOURI_RE},
                     'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Small tenants sampled 2026-12-02 (thirty days, every report read),
+    # each on a reader an earlier tenant already uses.
+    # Santa Cruz County AZ (Nogales, Rio Rico): the county's own 0-100
+    # score on every food row (79 to 99 on eleven reports) and West
+    # Virginia's line, 'NN: S-SSS.SS <words> [Corrective Actions: ...]'. A
+    # Follow-Up is scored again by the county (90 after a 79) and ships.
+    # Mobile food units have their own permit types; the slug also carries
+    # pools and septic haulers ('programs').
+    'az-santa-cruz': {'display_name': 'Santa Cruz County AZ', 'default_city': 'Nogales', 'state': 'AZ',
+                      'score_scale': '100', 'metro': '', 'programs': ['Food'],
+                      'tiers': 'wv-form', 'line_rewrite': 'wv-form',
+                      'purpose_allow': ['Routine', 'Follow-Up'],
+                      'exclude': {'permitType': r'(?i)\bmobile\b|temporary|vending|school|pool|splash',
+                                  'establishmentName': MHD_INSTITUTION_NAME_RE},
+                      'group': MHD_THURSDAY_GROUP},
+    # Chatham Health District CT (Colchester, East Hampton, Portland,
+    # Hebron, Marlborough, East Haddam): the 2022 FDA form, 'NN: S-SSS.SS
+    # (paragraph) <words>', no score and no advice. '2-103.11 (P)' there is
+    # paragraph P of the section, not a printed tier, so the lines are read
+    # like West Virginia's (the Food Code's tier for the section), never
+    # like DeKalb's. Permit types are Connecticut's classes II to IV, so
+    # institutions go by name; salons are another program.
+    'chd': {'display_name': 'Chatham District CT', 'default_city': 'Colchester', 'state': 'CT',
+            'score_scale': 'none', 'metro': '', 'programs': ['Retail Food'],
+            'tiers': 'wv-form', 'purpose_allow': ['Routine'],
+            'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending|itinerant',
+                        'establishmentName': MHD_INSTITUTION_NAME_RE},
+            'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Oak Park IL (the village's own health department, beside Chicago) and
+    # Montgomery County IL (Hillsboro, Litchfield): Jackson County's shape,
+    # 'NN: <the inspector's words>' on the Illinois form, so every line
+    # takes its form item's usual tier. Routine visits only: Montgomery's
+    # Follow-Up reprints the routine visit's lines word for word.
+    'il_oakparkdph': {'display_name': 'Oak Park IL', 'default_city': 'Oak Park', 'state': 'IL',
+                      'score_scale': 'none', 'metro': '', 'programs': ['Retail Food'],
+                      'tiers': 'wv-form', 'purpose_allow': ['Routine'],
+                      'exclude': {'permitType': (r'(?i)school|day ?care|child ?care|church|nursing|hospital|'
+                                                 r'temporary|seasonal|\bmobile\b|vending|pantry'),
+                                  'establishmentName': MHD_INSTITUTION_NAME_RE},
+                      'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    'il-montgomery-county': {'display_name': 'Montgomery County IL', 'default_city': 'Hillsboro', 'state': 'IL',
+                             'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                             'tiers': 'wv-form', 'purpose_allow': ['Routine'],
+                             'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending|non-?profit',
+                                         'establishmentName': MHD_INSTITUTION_NAME_RE},
+                             'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Tehama County CA (Red Bluff, Corning): San Luis Obispo's line, 'NN:
+    # <a list of CalCode sections> <words>', on the California form, but no
+    # score (0 on every row) and no major / minor mark, so each cited item
+    # counts once at the form's tier ('ca-form-items': a risk-factor item 2
+    # points, a good-practice item 1; nothing is ever 'priority', so an F
+    # here comes from the text rule alone). Routine visits only. The slug
+    # also carries storage tanks, water systems and body art ('programs',
+    # 'inspection_types'); school and senior-meal kitchens, food vehicles,
+    # markets selling packaged food only and rented commercial kitchens go
+    # by permit type.
+    'ca_tehama': {'display_name': 'Tehama County CA', 'default_city': 'Red Bluff', 'state': 'CA',
+                  'score_scale': 'none', 'metro': '', 'programs': ['FOOD'],
+                  'inspection_types': ['Food'],
+                  'tiers': 'ca-form-items', 'line_rewrite': 'ca-form',
+                  'purpose_allow': ['Routine'],
+                  'exclude': {'permitType': (r'(?i)school|senior|vehicle|\bcart\b|market.*prepackaged|'
+                                             r'commercial kitchen|temporary|cater|vending|cottage|commissary'),
+                              'state': r'(?i)^\s*(?!ca\s*$)\S'},
+                  'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Monroe County WI (Sparta, Tomah): one of the counties that inspect as
+    # the state's agent, so not in the DATCP tenant. West Virginia's line
+    # with the standard advice after 'Corrective Actions:'. Routine visits
+    # only: the three sampled Follow-Ups cite nothing. Permit types are
+    # DATCP's (school kitchens, mobile and transient units, micro markets,
+    # vending, shops selling prepackaged food only).
+    'wisconsin-monroe': {'display_name': 'Monroe County WI', 'default_city': 'Sparta', 'state': 'WI',
+                         'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                         'tiers': 'wv-form', 'line_rewrite': 'wv-form',
+                         'purpose_allow': ['Routine'],
+                         'exclude': {'permitType': (r'(?i)school|\bmobile\b|transient|vending|micro ?-?market|'
+                                                    r'prepackaged|campground|bed (?:and|&) breakfast'),
+                                     'state': r'(?i)^\s*(?!wi\s*$|wisconsin\s*$)\S'},
+                         'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Five more small tenants sampled the same day (thirty days, every
+    # report read; about 60 food rows a month between them).
+    # Central Utah Public Health (Richfield, Manti, Gunnison, Loa,
+    # Bicknell): a real 0-100 score on every row (90-100 on twelve; a 100
+    # had no line on any of six), so the district's score ships and the
+    # lines only label. A line is 'NN: <words>' or 'NN: R392-100-4;
+    # 4-501.111; ... <words>' (the rules cited, then the words; `_ut_line`
+    # cuts the list). The form's item numbers are the district's own (19 is
+    # food-contact surfaces, 31 the thermometer), so no form-item tier:
+    # lines carry keyword labels. Pools are the 'Recreational Water' program.
+    'utah-centralutah-county': {'display_name': 'Central Utah', 'default_city': 'Richfield', 'state': 'UT',
+                                'score_scale': '100', 'metro': '', 'programs': ['Food'],
+                                'line_rewrite': 'ut-form', 'purpose_allow': ['Routine'],
+                                'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending|school',
+                                            'establishmentName': MHD_INSTITUTION_NAME_RE},
+                                'group': MHD_THURSDAY_GROUP},
+    # Pike County IL (Pittsfield, Pleasant Hill): Bureau County's shape,
+    # the county's (P) / (Pf) / (C) after each citation and 'Corrective
+    # Actions: <advice>' after the words, cut by West Virginia's rewriter
+    # (the portal prints the word 'undefined' before that label on some
+    # lines; WV_ADVICE_RE takes it too). One permit type ('Food Permit'),
+    # so institutions go by name. Seven of twelve sampled reports empty.
+    'il-pike-county': {'display_name': 'Pike County IL', 'default_city': 'Pittsfield', 'state': 'IL',
+                       'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                       'tiers': 'il-form', 'line_rewrite': 'wv-form',
+                       'purpose_allow': ['Routine'],
+                       'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending',
+                                   'establishmentName': MHD_INSTITUTION_NAME_RE},
+                       'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Hancock County IL (Carthage, Nauvoo, Warsaw): 'NN: S-SSS.SS <words>',
+    # no printed tier and no advice, so the Food Code's tier for the
+    # section. Permit types are classes; 'Class B - Fee Exempt' is the
+    # school, church and non-profit kitchens.
+    'il-hancock': {'display_name': 'Hancock County IL', 'default_city': 'Carthage', 'state': 'IL',
+                   'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                   'tiers': 'wv-form', 'purpose_allow': ['Routine'],
+                   'exclude': {'permitType': r'(?i)fee exempt|temporary|seasonal|\bmobile\b|vending',
+                               'establishmentName': MHD_INSTITUTION_NAME_RE},
+                   'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Clinton County IL (Trenton, New Baden, Breese, Carlyle): McDonough
+    # County's shape, the county's (P) / (Pf) / (C) and no advice. Routine
+    # visits only: both sampled Follow-ups reprint the routine visit's
+    # lines. Non-profit kitchens are a permit type.
+    'il-clinton-county': {'display_name': 'Clinton County IL', 'default_city': 'Carlyle', 'state': 'IL',
+                          'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                          'tiers': 'il-form', 'purpose_allow': ['Routine'],
+                          'exclude': {'permitType': r'(?i)non-?profit|temporary|seasonal|\bmobile\b|vending',
+                                      'establishmentName': MHD_INSTITUTION_NAME_RE},
+                          'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Jasper-Newton County Public Health District TX (Jasper, Newton,
+    # Kirbyville): no score (0 or nothing on every row) and 'NN: [section]
+    # <words>' on the FDA form's item numbers (2 the certified manager, 10
+    # the hand sink, 38 pests, 55 the premises), not the Texas form's 47.
+    # Each item once at its usual tier. Processors have their own permit
+    # type. Some lines end 'Corrective Actions: COS', cut by West Virginia's
+    # rewriter. Four of nine sampled reports empty.
+    'tx_jaspernewton': {'display_name': 'Jasper-Newton TX', 'default_city': 'Jasper', 'state': 'TX',
+                        'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                        'tiers': 'wv-form', 'line_rewrite': 'wv-form',
+                        'purpose_allow': ['Routine'],
+                        'exclude': {'permitType': r'(?i)processor|temporary|seasonal|\bmobile\b|vending|school',
+                                    'establishmentName': MHD_INSTITUTION_NAME_RE},
+                        'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Henry and Stark counties IL (Geneseo, Kewanee, Colona; about 48 food
+    # rows a month): empty on 2026-11-22, publishing on 2026-12-02. The
+    # county's tier follows the section's TITLE ('...: *Pf <words>'), so
+    # `_hs_line` cuts the title and the rule's text and writes the tier the
+    # way DeKalb County prints it. Routine visits (the only other purpose
+    # sampled is Complaint). Food pantries, day care, schools, nursing and
+    # long-term-care homes, rented rooms and caterers are permit types.
+    'henry-stark': {'display_name': 'Henry County IL', 'default_city': 'Kewanee', 'state': 'IL',
+                    'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                    'tiers': 'il-form', 'line_rewrite': 'hs-form',
+                    'purpose_allow': ['Routine'],
+                    'exclude': {'permitType': (r'(?i)pantry|exempt|day ?care|school|long term care|nursing|'
+                                               r'rental|cater|temporary|seasonal|\bmobile\b|vending'),
+                                'establishmentName': MHD_INSTITUTION_NAME_RE},
+                    'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Navajo County AZ (Holbrook, Show Low, Snowflake, Winslow,
+    # Pinetop-Lakeside; about 54 food rows a month): empty on 2026-11-22
+    # too. No score; 'NN: S-SSS.SS (paragraph) <the inspector's words and
+    # the rule restated in one run>', no label between them, so the line
+    # ships as written (like San Luis Obispo's) and takes the Food Code's
+    # tier for the section. Its 27 sampled lines did not trip the text rule
+    # ("cleaned on a routine basis to prevent pests" is the rule talking).
+    # 'Regular' is its routine visit; a Follow-Up restates what is still
+    # open. Permit types are risk types (EH-01 Type 1 ...), so institutions
+    # go by name; pools and hotels are other programs.
+    'navajo': {'display_name': 'Navajo County AZ', 'default_city': 'Holbrook', 'state': 'AZ',
+               'score_scale': 'none', 'metro': '', 'programs': ['Food Establishment'],
+               'tiers': 'wv-form', 'purpose_allow': ['Regular'],
+               'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending|school|pool|hotel',
+                           'establishmentName': MHD_INSTITUTION_NAME_RE},
+               'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1139,6 +1327,20 @@ MHD_METRO_SLUG_GROUPS = {
     'bureauil': ['bureau-putnam-marshall'],
     'somersetnj': ['scdoh'],
     'taneycountymo': ['taneycounty'],
+    # 2026-12-02
+    'santacruzaz': ['az-santa-cruz'],
+    'chathamct': ['chd'],
+    'oakparkil': ['il_oakparkdph'],
+    'montgomerycountyil': ['il-montgomery-county'],
+    'tehama': ['ca_tehama'],
+    'monroecountywi': ['wisconsin-monroe'],
+    'centralutah': ['utah-centralutah-county'],
+    'pikecountyil': ['il-pike-county'],
+    'hancockcountyil': ['il-hancock'],
+    'clintoncountyil': ['il-clinton-county'],
+    'jaspernewtontx': ['tx_jaspernewton'],
+    'henrycountyil': ['henry-stark'],
+    'navajocountyaz': ['navajo'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -7809,7 +8011,7 @@ def _oh_form_score(texts):
 # twenty departments (451 lines): the Food Code section settles the tier on
 # 86% of lines, the form item on nearly all the rest.
 WV_LINE_RE = re.compile(r'^\s*(\d{1,2})\s*:\s*(\d\s*-\s*\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*)?\s*')
-WV_ADVICE_RE = re.compile(r'\s*Corrective Actions?\s*:\s*', re.I)
+WV_ADVICE_RE = re.compile(r'\s*(?:\bundefined\s+)?Corrective Actions?\s*:\s*', re.I)
 # Standard advice that names a pest or sewage never ships: "To prevent the
 # entrance of insects and rodents make appropriate repairs" is printed under
 # a gap in a door, and "Clean up all pest activity evidence" would reach the
@@ -8002,6 +8204,13 @@ def _ca_form_tier(text):
     return ('priority_foundation' if n in CA_RISK_FACTOR_ITEMS else 'core'), 'item'
 
 
+def _ca_form_score(texts):
+    """Each California form item once, at its tier (Tehama County, which
+    publishes no score: 100 - 2 for a risk-factor item, - 1 for a
+    good-practice item)."""
+    return _form_item_once_score(texts, _ca_form_tier)
+
+
 # DeKalb County IL prints its own tier after each citation: 'NN: S-SSS.SS
 # [paragraph] (P)', '(Pf)' or '(C)' ('3-302.11 A (2) (P)', '2-103.11 O (Pf)',
 # once a bare '5-205.15 P'). The county's word wins over the Food Code table;
@@ -8010,8 +8219,10 @@ def _ca_form_tier(text):
 # paragraphs ('4-602.11 C & D (P)'), a paragraph with a digit ('3-501.19 B4
 # (P)') and a bare 'PF'. A bare C is never read as a tier: it can be a
 # paragraph.
+# Pike County writes a section with a hyphen now and then ('4-204-112 B&C
+# (C)').
 IL_CITATION_RE = re.compile(
-    r'^\s*\d{1,2}\s*:\s*\d\s*[-.]\s*\d{3}\.\d{1,3}'
+    r'^\s*\d{1,2}\s*:\s*\d\s*[-.]\s*\d{3}[-.]\d{1,3}'
     r'((?:\s*(?:\([A-Za-z0-9]{1,3}\)|PF\b|[A-Z]\d?\b|&)){1,7})')
 IL_PRINTED_TIERS = {'P': 'priority', 'PF': 'priority_foundation', 'C': 'core'}
 
@@ -8033,6 +8244,39 @@ def _il_form_tier(text):
 def _il_form_score(texts):
     """Each form item once, at its most severe line, on the county's tiers."""
     return _form_item_once_score(texts, _il_form_tier)
+
+
+# Henry and Stark counties IL (Geneseo, Kewanee, Colona) print the Food Code
+# section, the SECTION'S TITLE, a colon and the county's tier as '*P', '*Pf'
+# or 'C', then the inspector's words and the rule's text: '23: 3-501.17 (A)
+# Date marking - On-premises Preparation of RTE, TCS Food: *Pf Observed
+# absence of date labels on frozen fish. Corrective Actions: Refrigerated,
+# READY-TO-EAT ... FOOD shall be ...'. The title and the rule go (6-202.15's
+# rule says "the entry of insects and rodents") and the tier moves into the
+# brackets DeKalb County prints, so 'il-form' reads it: '23: 3-501.17 (A)
+# (Pf) Observed absence ...'. A county ordinance item cites no section ('58:
+# Henry & Stark County Food Ordinance Section P - Training 3. Allergen
+# Awareness Training: C ...') and ships as '58: <words>'. A line with no
+# words after the tier ships as its citation alone.
+HS_LINE_RE = re.compile(r'^\s*(\d{1,2})\s*:\s*(.*?)\s*:\s*\*?(Pf|P|C)(?=\s|$)\s*(.*)$', re.S)
+HS_SECTION_RE = re.compile(r'^\d\s*-\s*\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*')
+
+
+def _hs_line(text):
+    """One Henry / Stark observation as it ships: 'NN: S-SSS.SS (paragraphs)
+    (tier) <the inspector's words>'."""
+    head = WV_ADVICE_RE.split(text or '', maxsplit=1)[0].rstrip()
+    m = HS_LINE_RE.match(head)
+    if not m:
+        return head or text
+    item, cited, tier, words = m.groups()
+    section = HS_SECTION_RE.match(cited)
+    parts = [f'{item}:']
+    if section:
+        parts.append(f'{section.group(0)} ({tier})')
+    if words.strip():
+        parts.append(words.strip())
+    return ' '.join(parts) if len(parts) > 1 else head
 
 
 # Taney County MO (Branson, Hollister) prints the 2013 FDA form's item, the
@@ -8174,19 +8418,41 @@ def _mo13_form_score(texts):
     return _form_item_once_score(texts, _mo13_form_tier)
 
 
+# Central Utah Public Health prints the rules an item cites before the
+# words: 'NN: R392-100-4; 4-501.111; ...; 4-703.11 <words>' (up to eleven
+# sections). The list goes; a line that is only the list stays as printed.
+UT_RULE_LIST_RE = re.compile(
+    r'^\s*(\d{1,2})\s*:\s*R\d{3}-\d+(?:-\d+)*\s*;'
+    r'(?:\s*\d-\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*(?:\s+and\s+\([A-Za-z0-9]{1,3}\))*\s*;?)+\s*')
+
+
+def _ut_line(text):
+    """One Central Utah observation as it ships: 'NN: <words>'."""
+    m = UT_RULE_LIST_RE.match(text or '')
+    if not m:
+        return text
+    words = text[m.end():].strip()
+    return f'{m.group(1)}: {words}' if words else text
+
+
 # 'tiers' in a jurisdiction's config → the function that reads a line's tier:
 # text -> (tier, basis) or (None, None).
 MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
                     'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier, 'ca-form': _ca_form_tier,
-                    'il-form': _il_form_tier, 'mo13-form': _mo13_form_tier}
+                    'il-form': _il_form_tier, 'mo13-form': _mo13_form_tier,
+                    # the California form where the county publishes no score
+                    # (Tehama): the same tiers, and the score from them
+                    'ca-form-items': _ca_form_tier}
 # ... and, for an inspection published without a score, the function that
 # works the score out from its lines (texts -> score or None).
 MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score,
-                    'il-form': _il_form_score, 'mo13-form': _mo13_form_score}
+                    'il-form': _il_form_score, 'mo13-form': _mo13_form_score,
+                    'ca-form-items': _ca_form_score}
 # 'line_rewrite' in a config → the function that turns an observation line
 # into the line that ships (text -> text), applied before everything else.
 MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,
-                      'ca-form': _ca_line, 'mo13-form': _mo13_line}
+                      'ca-form': _ca_line, 'mo13-form': _mo13_line, 'ut-form': _ut_line,
+                      'hs-form': _hs_line}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
