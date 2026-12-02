@@ -92,13 +92,13 @@
   },
   "Boston": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 149,
+    "latest": "2026-12-01",
+    "records": 24291,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-12-01"
   },
   "Boulder County CO": {
    "last_run": {
@@ -132,20 +132,20 @@
   },
   "Chicago": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 81,
+    "latest": "2026-12-01",
+    "records": 20198,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-12-01"
   },
   "Cincinnati": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
     "latest": "2026-11-23",
-    "records": 52,
+    "records": 8048,
     "status": "ok"
    },
    "latest": "2026-11-23"
@@ -582,13 +582,13 @@
   },
   "NYC": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 563,
+    "latest": "2026-11-30",
+    "records": 49460,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-11-30"
   },
   "Napa County": {
    "last_run": {
@@ -702,13 +702,13 @@
   },
   "SF": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 60,
+    "latest": "2026-12-01",
+    "records": 12260,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-01"
   },
   "Sacramento": {
    "last_run": {
@@ -872,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261202T115832Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261202T225032Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -883,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 424,
-    "regex": 84
+    "jev": 296494,
+    "regex": 51140
    },
    "summary": {
-    "jev": 456,
-    "regex": 52
+    "jev": 319831,
+    "regex": 27803
    }
   },
-  "distinct_texts": 508,
-  "elapsed_s": 18.8,
+  "distinct_texts": 121926,
+  "elapsed_s": 1008.5,
   "f_vs_regex": {
-   "agree": 59,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 85570,
+   "jev_only": 333,
+   "regex_only": 2585
   },
-  "lines": 508,
-  "lines_with_judgment": 508,
+  "lines": 347634,
+  "lines_with_judgment": 347634,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_verified_alone": 16,
-   "input_tokens": 1752579,
-   "latency_max": 1.4589581489562988,
-   "latency_total": 17.73951244354248,
-   "lines_asked": 508,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 240,
+   "hazard_verified_alone": 6765,
+   "input_tokens": 338345447,
+   "latency_max": 2.7403483390808105,
+   "latency_total": 2388.5457785129547,
+   "lines_asked": 93599,
+   "lines_cached": 28327,
    "lines_fallback": 0,
-   "lines_judged": 508,
+   "lines_judged": 93599,
    "mode": "decide",
-   "output_tokens": 296975,
+   "output_tokens": 56847276,
    "request_failures": 0,
-   "requests": 59
+   "requests": 14565
   },
   "record_errors": 0,
-  "records": 72,
-  "records_with_violations": 59,
+  "records": 114257,
+  "records_with_violations": 88488,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1003,7 +1003,7 @@
   },
   "Boston Open Data": {
    "group": "Boston",
-   "latest": "2026-11-27"
+   "latest": "2026-12-01"
   },
   "Boulder County Public Health": {
    "group": "Boulder County CO",
@@ -1060,7 +1060,7 @@
   },
   "Chicago Open Data": {
    "group": "Chicago",
-   "latest": "2026-11-27"
+   "latest": "2026-12-01"
   },
   "Christian County MO Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -1179,7 +1179,7 @@
   },
   "DataSF": {
    "group": "SF",
-   "latest": "2026-11-25"
+   "latest": "2026-12-01"
   },
   "DeKalb County IL Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -2143,7 +2143,7 @@
   },
   "NYC Open Data": {
    "group": "NYC",
-   "latest": "2026-11-25"
+   "latest": "2026-11-30"
   },
   "NYS Department of Health": {
    "group": "NY State",
