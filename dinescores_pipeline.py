@@ -1071,6 +1071,85 @@ MHD_METRO_JURISDICTIONS = {
                                 'establishmentName': MHD_INSTITUTION_NAME_RE,
                                 'state': MHD_NOT_MISSOURI_RE},
                     'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Small tenants sampled 2026-12-02 (thirty days, every report read),
+    # each on a reader an earlier tenant already uses.
+    # Santa Cruz County AZ (Nogales, Rio Rico): the county's own 0-100
+    # score on every food row (79 to 99 on eleven reports) and West
+    # Virginia's line, 'NN: S-SSS.SS <words> [Corrective Actions: ...]'. A
+    # Follow-Up is scored again by the county (90 after a 79) and ships.
+    # Mobile food units have their own permit types; the slug also carries
+    # pools and septic haulers ('programs').
+    'az-santa-cruz': {'display_name': 'Santa Cruz County AZ', 'default_city': 'Nogales', 'state': 'AZ',
+                      'score_scale': '100', 'metro': '', 'programs': ['Food'],
+                      'tiers': 'wv-form', 'line_rewrite': 'wv-form',
+                      'purpose_allow': ['Routine', 'Follow-Up'],
+                      'exclude': {'permitType': r'(?i)\bmobile\b|temporary|vending|school|pool|splash',
+                                  'establishmentName': MHD_INSTITUTION_NAME_RE},
+                      'group': MHD_THURSDAY_GROUP},
+    # Chatham Health District CT (Colchester, East Hampton, Portland,
+    # Hebron, Marlborough, East Haddam): the 2022 FDA form, 'NN: S-SSS.SS
+    # (paragraph) <words>', no score and no advice. '2-103.11 (P)' there is
+    # paragraph P of the section, not a printed tier, so the lines are read
+    # like West Virginia's (the Food Code's tier for the section), never
+    # like DeKalb's. Permit types are Connecticut's classes II to IV, so
+    # institutions go by name; salons are another program.
+    'chd': {'display_name': 'Chatham District CT', 'default_city': 'Colchester', 'state': 'CT',
+            'score_scale': 'none', 'metro': '', 'programs': ['Retail Food'],
+            'tiers': 'wv-form', 'purpose_allow': ['Routine'],
+            'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending|itinerant',
+                        'establishmentName': MHD_INSTITUTION_NAME_RE},
+            'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Oak Park IL (the village's own health department, beside Chicago) and
+    # Montgomery County IL (Hillsboro, Litchfield): Jackson County's shape,
+    # 'NN: <the inspector's words>' on the Illinois form, so every line
+    # takes its form item's usual tier. Routine visits only: Montgomery's
+    # Follow-Up reprints the routine visit's lines word for word.
+    'il_oakparkdph': {'display_name': 'Oak Park IL', 'default_city': 'Oak Park', 'state': 'IL',
+                      'score_scale': 'none', 'metro': '', 'programs': ['Retail Food'],
+                      'tiers': 'wv-form', 'purpose_allow': ['Routine'],
+                      'exclude': {'permitType': (r'(?i)school|day ?care|child ?care|church|nursing|hospital|'
+                                                 r'temporary|seasonal|\bmobile\b|vending|pantry'),
+                                  'establishmentName': MHD_INSTITUTION_NAME_RE},
+                      'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    'il-montgomery-county': {'display_name': 'Montgomery County IL', 'default_city': 'Hillsboro', 'state': 'IL',
+                             'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                             'tiers': 'wv-form', 'purpose_allow': ['Routine'],
+                             'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending|non-?profit',
+                                         'establishmentName': MHD_INSTITUTION_NAME_RE},
+                             'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Tehama County CA (Red Bluff, Corning): San Luis Obispo's line, 'NN:
+    # <a list of CalCode sections> <words>', on the California form, but no
+    # score (0 on every row) and no major / minor mark, so each cited item
+    # counts once at the form's tier ('ca-form-items': a risk-factor item 2
+    # points, a good-practice item 1; nothing is ever 'priority', so an F
+    # here comes from the text rule alone). Routine visits only. The slug
+    # also carries storage tanks, water systems and body art ('programs',
+    # 'inspection_types'); school and senior-meal kitchens, food vehicles,
+    # markets selling packaged food only and rented commercial kitchens go
+    # by permit type.
+    'ca_tehama': {'display_name': 'Tehama County CA', 'default_city': 'Red Bluff', 'state': 'CA',
+                  'score_scale': 'none', 'metro': '', 'programs': ['FOOD'],
+                  'inspection_types': ['Food'],
+                  'tiers': 'ca-form-items', 'line_rewrite': 'ca-form',
+                  'purpose_allow': ['Routine'],
+                  'exclude': {'permitType': (r'(?i)school|senior|vehicle|\bcart\b|market.*prepackaged|'
+                                             r'commercial kitchen|temporary|cater|vending|cottage|commissary'),
+                              'state': r'(?i)^\s*(?!ca\s*$)\S'},
+                  'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Monroe County WI (Sparta, Tomah): one of the counties that inspect as
+    # the state's agent, so not in the DATCP tenant. West Virginia's line
+    # with the standard advice after 'Corrective Actions:'. Routine visits
+    # only: the three sampled Follow-Ups cite nothing. Permit types are
+    # DATCP's (school kitchens, mobile and transient units, micro markets,
+    # vending, shops selling prepackaged food only).
+    'wisconsin-monroe': {'display_name': 'Monroe County WI', 'default_city': 'Sparta', 'state': 'WI',
+                         'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                         'tiers': 'wv-form', 'line_rewrite': 'wv-form',
+                         'purpose_allow': ['Routine'],
+                         'exclude': {'permitType': (r'(?i)school|\bmobile\b|transient|vending|micro ?-?market|'
+                                                    r'prepackaged|campground|bed (?:and|&) breakfast'),
+                                     'state': r'(?i)^\s*(?!wi\s*$|wisconsin\s*$)\S'},
+                         'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1139,6 +1218,13 @@ MHD_METRO_SLUG_GROUPS = {
     'bureauil': ['bureau-putnam-marshall'],
     'somersetnj': ['scdoh'],
     'taneycountymo': ['taneycounty'],
+    # 2026-12-02
+    'santacruzaz': ['az-santa-cruz'],
+    'chathamct': ['chd'],
+    'oakparkil': ['il_oakparkdph'],
+    'montgomerycountyil': ['il-montgomery-county'],
+    'tehama': ['ca_tehama'],
+    'monroecountywi': ['wisconsin-monroe'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -8002,6 +8088,13 @@ def _ca_form_tier(text):
     return ('priority_foundation' if n in CA_RISK_FACTOR_ITEMS else 'core'), 'item'
 
 
+def _ca_form_score(texts):
+    """Each California form item once, at its tier (Tehama County, which
+    publishes no score: 100 - 2 for a risk-factor item, - 1 for a
+    good-practice item)."""
+    return _form_item_once_score(texts, _ca_form_tier)
+
+
 # DeKalb County IL prints its own tier after each citation: 'NN: S-SSS.SS
 # [paragraph] (P)', '(Pf)' or '(C)' ('3-302.11 A (2) (P)', '2-103.11 O (Pf)',
 # once a bare '5-205.15 P'). The county's word wins over the Food Code table;
@@ -8178,11 +8271,15 @@ def _mo13_form_score(texts):
 # text -> (tier, basis) or (None, None).
 MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
                     'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier, 'ca-form': _ca_form_tier,
-                    'il-form': _il_form_tier, 'mo13-form': _mo13_form_tier}
+                    'il-form': _il_form_tier, 'mo13-form': _mo13_form_tier,
+                    # the California form where the county publishes no score
+                    # (Tehama): the same tiers, and the score from them
+                    'ca-form-items': _ca_form_tier}
 # ... and, for an inspection published without a score, the function that
 # works the score out from its lines (texts -> score or None).
 MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score,
-                    'il-form': _il_form_score, 'mo13-form': _mo13_form_score}
+                    'il-form': _il_form_score, 'mo13-form': _mo13_form_score,
+                    'ca-form-items': _ca_form_score}
 # 'line_rewrite' in a config → the function that turns an observation line
 # into the line that ships (text -> text), applied before everything else.
 MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,
