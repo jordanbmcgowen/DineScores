@@ -14,6 +14,7 @@ import {
   slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
 } from '../_lib/seo.js';
 
+import { inspectionTimeline } from '../../src/inspectionTimeline.js';
 import { readFollowups } from '../_lib/followups.js';
 
 const MAX_AGE = 21600; // six hours; data changes weekly
@@ -116,17 +117,16 @@ export function renderRestaurant(row, history, cities, followups = []) {
     ? `<ul>${summaries.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
     : '<p>No violations were recorded at the last scored inspection.</p>';
 
-  const historyTable = history.length
-    ? `<table><thead><tr><th>Date</th><th>Score</th><th>Type</th><th>Result</th></tr></thead><tbody>${history.map(h => `<tr><td>${esc(formatDate(h.inspection_date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener">report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
+  const timeline = inspectionTimeline(history, followups);
+  const historyTable = timeline.length
+    ? `<table><thead><tr><th>Date</th><th>Score</th><th>Type</th><th>Result</th></tr></thead><tbody>${timeline.map(h => h.ungraded
+      ? `<tr id="followup-${esc(h.id)}"><td>${esc(formatDate(h.date))}</td><td>Ungraded</td><td>Follow-up</td><td><strong>${esc(h.label)}</strong>
+         <a href="${esc(h.report_url)}" rel="nofollow noopener">Official follow-up report</a>
+         &middot; <a href="${esc(h.path)}">Link to this follow-up</a></td></tr>`
+      : `<tr><td>${esc(formatDate(h.date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener">report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
     : '<p class="mut">No earlier inspections on file.</p>';
 
-  const recentFollowup = followups.find(f => f.date >= (row.inspection_date || ''));
-  const followupHistory = followups.length
-    ? `<h2>Ungraded follow-up inspections</h2><ul>${followups.map(f =>
-        `<li id="followup-${esc(f.id)}"><strong>${esc(formatDate(f.date))}: ${esc(f.label)}</strong>.
-         No new score issued. <a href="${esc(f.report_url)}" rel="nofollow noopener">Official follow-up report</a>
-         &middot; <a href="${esc(f.path)}">Link to this follow-up</a></li>`).join('')}</ul>`
-    : '';
+  const recentFollowup = timeline[0]?.ungraded && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
 
   const body = `
 <h1>${esc(name)} health inspection</h1>
@@ -140,8 +140,7 @@ This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_u
 </div>
 <h2>Violations at the last scored inspection</h2>
 ${violations}
-${followupHistory}
-<h2>Scored inspection history</h2>
+<h2>Every inspection</h2>
 ${historyTable}
 <p class="mut"><a href="/about/">How DineScores grades work</a>${cityLink ? ` &middot; <a href="${esc(cityLink)}">More ${esc(city)} restaurants</a>` : ''}</p>`;
 
