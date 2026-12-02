@@ -15,7 +15,7 @@ Marin County, Berkeley, Oakland and Alameda County, Cambridge MA, Boulder County
 Annapolis and Anne Arundel County MD, Sioux Falls, Mendocino County, Columbia MO, ten north-west Michigan counties (Cadillac, Ludington, Big Rapids), Monroe County MI, Bloomington MN, Nevada County CA (Grass Valley, Truckee), all of Oklahoma (Oklahoma City and Tulsa included) and
 Mississippi, Detroit's suburbs and Ann Arbor, Everett and Snohomish County,
 Anchorage, 39 Ohio health districts (Cincinnati's and Cleveland's suburbs, Canton,
-Mansfield, the counties around Columbus), 18 West Virginia health departments
+Mansfield, the counties around Columbus), 19 West Virginia health departments
 (Charleston, Huntington, Morgantown, Martinsburg, Parkersburg), the parts of
 Wisconsin the state inspects itself, the Tri-Cities (Kennewick, Pasco,
 Richland) and six more Washington counties (Moses Lake, Port Angeles, Oak
