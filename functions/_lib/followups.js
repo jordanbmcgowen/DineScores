@@ -25,3 +25,27 @@ export async function readFollowups(db, id, restaurantPath, limit = 30, followup
     throw error;
   }
 }
+
+// `ro` on area records: the newest reopening clearance per restaurant, so a
+// pin can say "Reopened" (display only; never a grade). The table holds one
+// row per clearance and stays small, so one grouped read per uncached area
+// request is cheaper than a bound IN list over thousands of ids. Fails soft:
+// records go out unchanged if the table is missing or the read fails.
+export async function attachReopened(db, records) {
+  if (!records.length) return records;
+  let rows;
+  try {
+    ({ results: rows } = await db.prepare(
+      `SELECT restaurant_id, MAX(inspection_date) AS d FROM inspection_followups
+        WHERE status = 'cleared_to_reopen' GROUP BY restaurant_id`
+    ).all());
+  } catch {
+    return records;
+  }
+  const latest = new Map((rows || []).map(row => [row.restaurant_id, row.d]));
+  for (const rec of records) {
+    const d = latest.get(rec.i);
+    if (d && d >= String(rec.d || '')) rec.ro = d;
+  }
+  return records;
+}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { reopenedLabel } from '../reopened.js';
 import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
 import LocateControl from '../locateControl.js';
@@ -100,7 +101,7 @@ const NAME_TEXT_SIZE = 11.5;
 // so a missing font can only ever cost the labels, never the markers.
 const GLYPHS_URL = OFM_GLYPHS_URL;
 const NAME_FONT_CANDIDATES = ['Noto Sans Bold', 'Noto Sans Regular'];
-const NAME_TEXT_FIELD = ['step', ['zoom'], '', 13, ['get', 'name']];
+const NAME_TEXT_FIELD = ['step', ['zoom'], '', 13, ['get', 'label']];
 
 async function pickNameFont() {
   for (const font of NAME_FONT_CANDIDATES) {
@@ -388,6 +389,8 @@ export default function RestaurantMap({
           properties: {
             id: r.i,
             name: r.n || '',
+            // The pin's name label; a reopening clearance adds a second line.
+            label: reopenedLabel(r) ? `${r.n || ''}\n${reopenedLabel(r)}` : (r.n || ''),
             grade: GRADE_LETTERS.includes(r.vg) ? r.vg : '?',
             color: gradeMeta(r.vg).dot,
             priority: GRADE_PRIORITY[GRADE_LETTERS.includes(r.vg) ? r.vg : '?'],
