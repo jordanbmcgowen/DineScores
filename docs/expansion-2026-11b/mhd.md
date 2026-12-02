@@ -254,7 +254,8 @@ directory was read again that day (`scripts/mhd_probe.py --slugs
 
 The slugs in the last paragraph of this page (no rows on 2026-11-22) were
 searched again on 2026-12-02, ten days each: `henry-stark`, `navajo`,
-`oh_madison`, `oh_henry` and `oh_highland` publish now and were built;
+`oh_madison`, `oh_henry`, `oh_highland`, `nicholas`, `boone` and
+`wv-grafton-taylor` publish now and were built;
 `il_kankakee` showed one row; `wchd` and `eauclairecountydsps` only body
 art and pools; `virginia` is the capped statewide slug (the `va-*`
 districts are what ships); the rest, every Oregon county and Georgia

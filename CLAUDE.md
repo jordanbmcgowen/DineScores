@@ -52,7 +52,7 @@ and Richfield MN and Nevada County CA (Grass Valley, Nevada City,
 Truckee) and 39 Ohio health districts (Hamilton, Butler and Clermont
 counties by Cincinnati, Lorain and Medina by Cleveland, Canton / Stark
 County, Delaware, Licking and Fairfield by Columbus, Mansfield, Findlay,
-Bowling Green, Chillicothe, Zanesville and more) and 19 West Virginia
+Bowling Green, Chillicothe, Zanesville and more) and 22 West Virginia
 health departments (Charleston, Huntington, Morgantown, Martinsburg,
 Parkersburg, Clarksburg, Beckley), the parts of Wisconsin the state
 inspects itself (DATCP: Sturgeon Bay, Portage, Shawano and about 120 more
@@ -74,10 +74,11 @@ Montgomery County IL (Hillsboro, Litchfield), Tehama County CA (Red
 Bluff, Corning), Monroe County WI (Sparta, Tomah), Central Utah
 (Richfield, Manti), Pike, Hancock and Clinton counties IL (Pittsfield,
 Carthage, Carlyle), Jasper-Newton TX (Jasper, Newton) and Monroe County
-WV (Union, Peterstown), and five tenants that were empty in November:
+WV (Union, Peterstown), and eight tenants that were empty in November:
 Henry and Stark counties IL (Geneseo, Kewanee), Navajo County AZ (Show
-Low, Holbrook, Winslow) and Madison, Henry and Highland counties OH
-(London, Napoleon, Hillsboro))
+Low, Holbrook, Winslow), Madison, Henry and Highland counties OH
+(London, Napoleon, Hillsboro) and Nicholas, Boone and Taylor counties WV
+(Summersville, Danville, Grafton))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -278,8 +279,8 @@ middleware.
   (the 39 Ohio health districts of 2026-11-30 and three of 2026-12-02,
   fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
-  then the 19 West Virginia departments, 'MHD West Virginia counties',
-  about 300 more, then 'MHD metros (Thursday)': Wisconsin DATCP,
+  then the 22 West Virginia departments, 'MHD West Virginia counties',
+  about 330 more, then 'MHD metros (Thursday)': Wisconsin DATCP,
   Benton-Franklin and six more Washington counties, San Luis Obispo
   County, Yavapai County AZ, DeKalb County IL, Johnson and Christian
   counties MO, three more Illinois departments, Somerset County NJ,
@@ -1110,7 +1111,7 @@ read yet. The ones worth building next:
   any MHD entry with 'tiers' is 'fixed' and 'source_tiers'), so a new
   district needs no line there.
 - **West Virginia's reports are scored on the Food Code section each line
-  cites, and their standard advice never ships.** Nineteen county health
+  cites, and their standard advice never ships.** Twenty-two county health
   departments on the MyHealthDepartment portal (`_mhd_wv_district`, slug
   `westvirginia`, fetch group 'MHD West Virginia counties', Thursdays after
   Ohio) print the FDA form (the portal's "Food Report 2013", numbered like
@@ -1470,7 +1471,17 @@ read yet. The ones worth building next:
   `oh_highland`: London, Napoleon, Hillsboro) are ordinary
   `_mhd_oh_district` entries in the Ohio group (42 districts now); 'Mc
   Clure' and 'Mcclure' are one town (`MHD_OH_CITY_MAP`). Samples: Madison
-  14 read, 6 empty; Henry 16 A; Highland A 5, B 2. `il_kankakee` showed
+  14 read, 6 empty; Henry 16 A; Highland A 5, B 2. **Nicholas, Boone and
+  Taylor counties WV** (`wv:nicholas`, `wv:boone`, `wv:wv-grafton-taylor`:
+  Summersville, Danville, Grafton; eleven food rows a month each) are
+  ordinary `_mhd_wv_district` entries (22 departments now). Nicholas's
+  inspector writes long observations (9 of 11 reports cite something),
+  Grafton-Taylor cites '02: 2-102.12' with no words on some reports
+  (ships as 'Food Code 2-102.12') and its follow-ups can reprint a
+  routine line; Boone showed a line on 2 of 11 reports, the rest grocery
+  and convenience stores, so watch its share (`clean_share_max` needs 20
+  reports in a run, which a weekly run of three never has). All 32
+  sampled reports grade A. `il_kankakee` showed
   one row in thirty days (not built). A probe run that reads more than
   about 110 report pages inside half an hour is cut by the portal's ban
   (the 13:33 UTC run got 43 pages after runs of 114 and 70): split

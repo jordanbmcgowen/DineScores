@@ -900,6 +900,14 @@ MHD_METRO_JURISDICTIONS = {
     'wv:hancock':            _mhd_wv_district('hancock', 'Hancock County WV', 'New Cumberland'),
     # 2026-12-02 (Union, Peterstown, Lindside; nine of twelve sampled reports empty)
     'wv:mchd_wv':            _mhd_wv_district('mchd_wv', 'Monroe County WV', 'Union'),
+    # Three that answered no rows on 2026-11-22 (sampled 2026-12-02, eleven
+    # food rows a month each): Nicholas County writes long observations,
+    # Grafton-Taylor cites '02: 2-102.12' with no words on some reports, Boone
+    # County showed a line on two of eleven reports (the rest are grocery and
+    # convenience stores with nothing cited).
+    'wv:nicholas':           _mhd_wv_district('nicholas', 'Nicholas County WV', 'Summersville'),
+    'wv:boone':              _mhd_wv_district('boone', 'Boone County WV', 'Danville'),
+    'wv:wv-grafton-taylor':  _mhd_wv_district('wv-grafton-taylor', 'Grafton-Taylor WV', 'Grafton'),
     # Wisconsin DATCP: the state's own retail food inspections, in the
     # counties and cities that are not its agents (Sturgeon Bay, Portage,
     # Shawano, Dodgeville ...). The FDA form with the Food Code section on

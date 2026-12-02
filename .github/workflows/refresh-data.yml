@@ -16,12 +16,12 @@ on:
     # Thursday: the Ohio health districts added 2026-11-30 ('MHD Ohio
     # counties', 39 portals, about 1,000 detail pages a week = four or five
     # fifteen-minute ban windows), which would not fit beside the Wednesday
-    # group, West Virginia's 19 county departments ('MHD West Virginia
-    # counties', about 300 more pages) and the single tenants of 'MHD metros
+    # group, West Virginia's 22 county departments ('MHD West Virginia
+    # counties', about 330 more pages) and the single tenants of 'MHD metros
     # (Thursday)': Wisconsin's state program, Benton-Franklin and six more
     # Washington counties, San Luis Obispo County CA, Yavapai County AZ,
     # four Illinois departments, three Missouri counties, Somerset County
-    # NJ and the eleven small tenants of 2026-12-02, about 500 pages.
+    # NJ and the thirteen small tenants of 2026-12-02, about 525 pages.
     # Not Tuesday or Friday: the map pins job runs then.
     - cron: '17 9 * * 4'
   workflow_dispatch:  # Allow manual trigger from GitHub Actions UI

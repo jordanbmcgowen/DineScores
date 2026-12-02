@@ -1,8 +1,9 @@
 """Portal tenants that answered no rows on 2026-11-22 and publish on
 2026-12-02: Henry and Stark counties IL (the section's title, then the
 county's tier after a colon), Navajo County AZ (the words and the rule in
-one run, scored on the section) and Madison, Henry and Highland counties OH
-(Ohio's state form)."""
+one run, scored on the section), Madison, Henry and Highland counties OH
+(Ohio's state form) and Nicholas, Boone and Taylor counties WV (West
+Virginia's)."""
 import os
 import re
 import sys
@@ -14,6 +15,25 @@ import dinescores_pipeline as dp  # noqa: E402
 import test_small_portals_2026_12 as first  # noqa: E402
 
 HEN, MAD, NAV = 'henry-stark', 'oh_madison', 'navajo'
+WV_NEW = (('nicholas', 'Nicholas County WV', 'Summersville'), ('boone', 'Boone County WV', 'Danville'),
+          ('wv-grafton-taylor', 'Grafton-Taylor WV', 'Grafton'))
+# West Virginia lines as these three print them
+W_HOT = ('21: 3-501.16 (Hot) Based on inspection and observations, noted the heating temperature control '
+         'for French Toast Sticks was note being met - the temperature at the time of inspection was 102.5. '
+         'I asked that all products be discarded.')
+W_STRIPS = ('48: 4-302.14 Based on inspection and observations, noted that the Chlorine sanitizing tabs and '
+            'test strips were both out of date/had expired.')
+W_VENTS = ("55: 6-501.12 Based on inspection and observations, noted that the men's and women's bathroom "
+           'exhaust vents are not being maintained with a regular cleaning regiment. Corrective Actions: '
+           'Clean the physical facilities at a frequency necessary to keep them clean.')
+W_HANDLE = ('55: 6-501.11 Based on inspection and observations, noted that the handle for safety exit from '
+            'the walk-in cooler was missing and or broken. Corrective Actions: Maintain the physical '
+            'facilities so they are in good repair at all times.')
+W_DOOR = ('38: 6-202.15 The back door needs a weather strip to protect the opening to the exterior '
+          'Corrective Actions: To prevent the entrance of insects and rodents make appropriate repairs.')
+W_BARE = '02: 2-102.12'
+W_MOPS = ('55: 6-501.16 Mops stored in bucket Corrective Actions: Store mops to allow them to air dry '
+          'without soiling walls, equipment and supplies.')
 OHIO_NEW = (('oh_madison', 'Madison County OH', 'London'), ('oh_henry', 'Henry County OH', 'Napoleon'),
             ('oh_highland', 'Highland County OH', 'Hillsboro'))
 
@@ -225,6 +245,69 @@ class FetchTest(unittest.TestCase):
         # item 10 once (Pf), 21 (P), 60 (plumbing, core)
         self.assertEqual(a['risk_score'], 100 - 2 - 5 - 1)
         self.assertEqual((a['city'], a['state'], a['source']), ('London', 'OH', 'Madison County OH Health Dept'))
+
+    def test_a_day_of_nicholas_county(self):
+        row = lambda *a, **kw: self._row(*a, **{'state': 'WV', 'itype': 'Food Report 2013', **kw})   # noqa: E731
+        rows = [row('A', 'Food Establishment (0 to 20 seats)', 'Routine', 0, 'SUMMERSVILLE'),
+                row('STORE', 'Retail Food Establishment (2 checkouts)', 'Routine', 0, 'Craigsville'),
+                row('CLEAN', 'Food Establishment (21 to 50 seats)', 'Routine', 0, 'Mount Nebo'),
+                row('HOTEL', 'Hotel/Motel 51-80 Rooms', 'Routine', 0, 'Summersville',
+                    program='Hotel', itype='Hotel Report')]
+        recs = self._fetch('wv:nicholas', rows, {'A': [W_HOT, W_STRIPS], 'STORE': [W_VENTS, W_HANDLE],
+                                                 'CLEAN': []})
+        self.assertEqual(sorted(recs), ['A', 'CLEAN', 'STORE'])
+        a = recs['A']
+        # hot holding (P), test strips (Pf)
+        self.assertEqual((a['risk_score'], a['original_score']), (100 - 5 - 2, None))
+        self.assertEqual([v[1] for v in a['violations']], ['priority', 'priority_foundation'])
+        # item 55 twice counts once, and the advice is cut
+        self.assertEqual(recs['STORE']['risk_score'], 99)
+        self.assertTrue(all('Corrective Actions' not in v[2] for v in recs['STORE']['violations']))
+        self.assertEqual((a['city'], a['state'], a['metro'], a['source']),
+                         ('Summersville', 'WV', '', 'Nicholas County WV Health Dept'))
+        self.assertEqual(recs['CLEAN']['risk_score'], 100)
+
+    def test_a_day_of_boone_and_taylor_counties(self):
+        row = lambda *a, **kw: self._row(*a, **{'state': 'WV', 'itype': 'Food Report 2013', **kw})   # noqa: E731
+        rows = [row('A', 'Food Service Establishment', 'Routine', None, 'DANVILLE'),
+                row('SPELT', 'Retail Food Store', 'Routine', None, 'Danville', state='West Virginia'),
+                row('PARK', 'Manufactured Home Community 1-10', 'Routine', None, 'Sylvester',
+                    program='Manufactured Home Community', itype='Mobile Home Park')]
+        recs = self._fetch('wv:boone', rows, {'A': [W_DOOR], 'SPELT': []})
+        self.assertEqual(sorted(recs), ['A', 'SPELT'])
+        # the advice under a door gap names insects and rodents and never ships
+        self.assertEqual(recs['A']['violations'][0][2],
+                         '38: 6-202.15 The back door needs a weather strip to protect the opening to the exterior')
+        self.assertFalse(dp._text_forces_f('|||'.join(v[2] for v in recs['A']['violations'])))
+        self.assertEqual((recs['A']['risk_score'], recs['A']['city'], recs['A']['source']),
+                         (99, 'Danville', 'Boone County WV Health Dept'))
+
+        rows = [row('B', 'Food Service Establishment (0 - 20 Seating)', 'Routine', None, 'Grafton'),
+                row('AGAIN', 'Food Service Establishment (Seating 51-80 Seats)', 'Follow-Up', None, 'Grafton'),
+                row('CALL', 'Retail Food Store (3 Checkout)', 'Complaint', None, 'Grafton'),
+                row('CARE', 'Day Care Center (13-25)', 'Routine', None, 'Grafton',
+                    program='Childcare', itype='Childcare Report')]
+        recs = self._fetch('wv:wv-grafton-taylor', rows, {'B': [W_BARE, W_MOPS], 'AGAIN': [W_MOPS]})
+        self.assertEqual(sorted(recs), ['AGAIN', 'B'])
+        b = recs['B']
+        # a citation with no words ships as its section
+        self.assertEqual([v[2] for v in b['violations']],
+                         ['02: 2-102.12 Food Code 2-102.12', '55: 6-501.16 Mops stored in bucket'])
+        self.assertEqual((b['risk_score'], b['source']), (98, 'Grafton-Taylor WV Health Dept'))
+
+
+class WestVirginiaNewTest(unittest.TestCase):
+    def test_three_more_departments(self):
+        cfg = dp.MHD_METRO_JURISDICTIONS
+        for path, name, town in WV_NEW:
+            self.assertEqual(cfg['wv:' + path], dp._mhd_wv_district(path, name, town), path)
+            self.assertIn('wv:' + path, dp._mhd_metro_keys(['westvirginia']))
+            # the bare slug is never a key: 'boone' must not answer for Boone County MO
+            self.assertNotIn(path, cfg)
+            self.assertNotIn(path, dp.MHD_METRO_SLUG_GROUPS)
+        names = [c['display_name'] for c in list(cfg.values()) + list(dp.DFW_JURISDICTIONS.values())]
+        for _, name, _ in WV_NEW:
+            self.assertEqual(names.count(name), 1, name)
 
 
 if __name__ == '__main__':

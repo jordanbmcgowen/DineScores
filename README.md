@@ -15,16 +15,16 @@ Marin County, Berkeley, Oakland and Alameda County, Cambridge MA, Boulder County
 Annapolis and Anne Arundel County MD, Sioux Falls, Mendocino County, Columbia MO, ten north-west Michigan counties (Cadillac, Ludington, Big Rapids), Monroe County MI, Bloomington MN, Nevada County CA (Grass Valley, Truckee), all of Oklahoma (Oklahoma City and Tulsa included) and
 Mississippi, Detroit's suburbs and Ann Arbor, Everett and Snohomish County,
 Anchorage, 42 Ohio health districts (Cincinnati's and Cleveland's suburbs, Canton,
-Mansfield, the counties around Columbus), 19 West Virginia health departments
+Mansfield, the counties around Columbus), 22 West Virginia health departments
 (Charleston, Huntington, Morgantown, Martinsburg, Parkersburg), the parts of
 Wisconsin the state inspects itself, the Tri-Cities (Kennewick, Pasco,
 Richland) and six more Washington counties (Moses Lake, Port Angeles, Oak
 Harbor, Walla Walla), San Luis Obispo County, Prescott and Yavapai County AZ,
 DeKalb County IL, Warrensburg, Nixa and Ozark MO, Carbondale, Macomb and
-Princeton IL, Somerset County NJ, Branson MO, seventeen small departments
+Princeton IL, Somerset County NJ, Branson MO, twenty small departments
 added 2026-12-02 (Nogales, Show Low and Holbrook AZ, Red Bluff CA, Oak Park,
-Geneseo and Kewanee IL, Sparta and Tomah WI, Richfield UT, Jasper TX and
-more), and more
+Geneseo and Kewanee IL, Sparta and Tomah WI, Richfield UT, Jasper TX,
+Summersville and Grafton WV and more), and more
 (see *Data sources* below).
 
 ---
@@ -304,6 +304,7 @@ python dinescores_pipeline.py --mode test
 | Pike County, IL (Pittsfield), Clinton County, IL (Carlyle, Breese, Trenton) and Hancock County, IL (Carthage, Nauvoo) | MyHealthDepartment portal, slugs `il-pike-county` (`pikecountyil`), `il-clinton-county` (`clintoncountyil`) and `il-hancock` (`hancockcountyil`), Thursdays. Pike and Clinton print the county's (P) / (Pf) / (C) after each citation and that is the tier (Pike's standard advice is cut); Hancock cites the section alone, which takes the Food Code's tier. Each item once. Routine visits only; non-profit and fee-exempt kitchens, temporary and mobile permits and institutions by name are left out. |
 | Jasper-Newton County Public Health District, TX (Jasper, Newton, Kirbyville) | MyHealthDepartment portal, slug `tx_jaspernewton` (`jaspernewtontx`), Thursdays. No score; a line is the FDA form item, sometimes a section, and the inspector's words, each at the section's or item's tier, each item once. Routine visits; processors, mobile and temporary permits and schools are left out. |
 | Monroe County, WV (Union, Peterstown) | MyHealthDepartment portal, slug `mchd_wv` (in `westvirginia`), Thursdays. One more West Virginia department, read like the other eighteen. |
+| Nicholas, Boone and Taylor counties, WV (Summersville, Danville, Grafton) | MyHealthDepartment portal, slugs `nicholas`, `boone` and `wv-grafton-taylor` (in `westvirginia`), Thursdays. Three more West Virginia departments on the same form and reader. |
 | Henry and Stark counties, IL (Geneseo, Kewanee, Colona) | MyHealthDepartment portal, slug `henry-stark` (`henrycountyil`), Thursdays. No score; each line prints the Food Code section's title and the county's own tier, so the title and the rule text are cut and the county's tier is the tier, each item once. Routine visits; food pantries, day care, schools, nursing homes, rented rooms and caterers are left out. |
 | Navajo County, AZ (Show Low, Holbrook, Snowflake, Winslow, Pinetop-Lakeside) | MyHealthDepartment portal, slug `navajo` (`navajocountyaz`), Thursdays. No score; each line takes the Food Code's tier for the section it cites, else its form item's, each item once. Regular (routine) visits; pools, hotels and institutions by name are left out. |
 | Madison, Henry and Highland counties, OH (London, Napoleon, Hillsboro) | MyHealthDepartment portal, slugs `oh_madison`, `oh_henry`, `oh_highland` (in `ohio`), Thursdays. Three more Ohio health districts on the state form, read like the other 39. |
@@ -339,11 +340,11 @@ The refresh workflow (Sundays for every source except the midweek and Ohio
 groups, Wednesdays for the midweek group: Cuyahoga County, the Virginia VDH
 districts and the fourteen MyHealthDepartment jurisdictions added 2026-11-22,
 Salt Lake County and Oklahoma; Thursdays for the 42 Ohio health districts,
-the 19 West Virginia health departments, Wisconsin's state program,
+the 22 West Virginia health departments, Wisconsin's state program,
 Benton-Franklin and six more Washington counties, San Luis Obispo County,
 Yavapai County AZ, DeKalb County IL, Johnson and Christian counties MO,
 Jackson, McDonough / Henderson and Bureau / Putnam / Marshall counties IL,
-Somerset County NJ, Taney County MO and the seventeen small departments
+Somerset County NJ, Taney County MO and the twenty small departments
 of 2026-12-02) is
 failure-tolerant: a source that errors, blocks the runner, or misses the time
 budget is skipped and keeps its existing records.
