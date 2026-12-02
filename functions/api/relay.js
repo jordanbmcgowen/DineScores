@@ -24,6 +24,9 @@
 const ALLOWED_HOSTS = new Set([
   'inspections.myhealthdepartment.com',
   'www.southernnevadahealthdistrict.org',
+  // Columbus OH's inspections (Decade's older site): it resets connections
+  // from cloud containers and from GitHub's runners alike (2026-12-02).
+  'www.decadeonline.com',
 ]);
 
 // The GitHub Actions OIDC issuer and the audience the pipeline asks for

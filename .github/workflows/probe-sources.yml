@@ -44,6 +44,12 @@ on:
       mhd_cited_printables:
         description: Printable PDFs to open per slug, of reports with observations
         default: '0'
+      relay_url:
+        description: >-
+          Reachability probe only: another deployment's relay to go through
+          (a Pages preview, https://<branch>.dinescores.pages.dev/api/relay),
+          to try a host before it joins the live relay's allowlist.
+        default: ''
 
 jobs:
   mhd-tenants:
@@ -93,9 +99,19 @@ jobs:
       PORTAL_PROXY_URL: ${{ secrets.PORTAL_PROXY_URL }}
       # The site's relay function is the default (see refresh-data.yml); the
       # secrets only override it.
-      PORTAL_RELAY_URL: ${{ secrets.PORTAL_RELAY_URL || 'https://dinescores.com/api/relay' }}
+      PORTAL_RELAY_URL: ${{ inputs.relay_url || secrets.PORTAL_RELAY_URL || 'https://dinescores.com/api/relay' }}
       PORTAL_RELAY_TOKEN: ${{ secrets.PORTAL_RELAY_TOKEN }}
     steps:
+      - name: Only the site's own deployments may be the relay
+        if: inputs.relay_url != ''
+        shell: bash
+        env:
+          RELAY_INPUT: ${{ inputs.relay_url }}
+        run: |
+          # the relay credential goes to this address: nowhere but the site
+          if ! [[ "$RELAY_INPUT" =~ ^https://([a-z0-9-]+\.)?dinescores\.pages\.dev/api/relay$ ]]; then
+            echo "relay_url must be https://<deployment>.dinescores.pages.dev/api/relay"; exit 1
+          fi
       - name: Mint a relay credential (GitHub OIDC) when no static token is set
         if: env.PORTAL_RELAY_TOKEN == ''
         shell: bash
@@ -191,6 +207,10 @@ jobs:
             # which the portal builds on request (~20 s the first time): this
             # is the one relayed request that slow. Expect HTTP 200 and %PDF.
             relay "MHD Montana printable via relay" 'https://inspections.myhealthdepartment.com/montana/print/?task=getPrintable&path=montana&pKey=A8098F4F-EFE4-4ADC-9476-35A4870FA27C,A8098F4F-EFE4-4ADC-9476-35A4870FA27C'
+            # Columbus OH (Decade's older site) resets a runner's connection;
+            # the relay's allowlist names it.
+            relay "DecadeOnline (Columbus) via relay" 'https://www.decadeonline.com/main.phtml?agency=COL'
+            relay "DecadeOnline results (Columbus) via relay" 'https://www.decadeonline.com/results.phtml?agency=COL&offset=0&businessname=pizza&businessstreet=&city=&zip=&facilityid=&FTS=&soundslike=&sort=FACILITY_NAME'
             echo "A 403 here with a 200 direct from a non-GitHub host means the"
             echo "portal refused Cloudflare's TLS fingerprint, not the IP."
           else
