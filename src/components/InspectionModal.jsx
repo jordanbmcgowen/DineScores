@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } from '../api.js';
+import { inspectionTimeline } from '../inspectionTimeline.js';
 import { gradeMeta } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
 import { sourceLag } from '../sourceLag.js';
@@ -183,6 +184,8 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
         : `Last scored visit: ${plural(summaries.length, 'issue')}, none serious`;
   const tiles = infractions.filter(cat => ISSUE_TILES[cat]);
   const inspections = r.ic || history.length || 1;
+  const timeline = inspectionTimeline(history, followups);
+  const latestScoredIndex = timeline.findIndex(insp => !insp.ungraded);
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-end md:items-center justify-center">
@@ -378,38 +381,42 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
             {/* Inspection history */}
             <Panel>
               <h3 className="font-display font-bold text-[19px] tracking-tight">Every inspection</h3>
-              {loadingHistory && history.length === 0 && (
+              {loadingHistory && timeline.length === 0 && (
                 <div className="flex items-center gap-2 text-slate-400 text-sm py-3">
                   <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
                   Loading history…
                 </div>
               )}
               <div className="mt-2 -mx-1">
-                {history.map((insp, idx) => {
-                  const g = gradeForScore(insp.rs || 0);
-                  const gm = gradeMeta(g);
+                {timeline.map((insp, idx) => {
+                  const g = insp.ungraded ? null : gradeForScore(insp.rs || 0);
+                  const tile = g ? gradeMeta(g).tile : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300';
                   // Per-inspection official record when the API provides one;
                   // otherwise the restaurant-level source link still applies.
-                  const recordUrl = insp.url || officialUrl;
+                  const recordUrl = insp.ungraded ? insp.report_url : (insp.url || officialUrl);
                   return (
                     <div
-                      key={insp.id || idx}
+                      key={`${insp.ungraded ? 'followup' : 'scored'}-${insp.id || idx}`}
                       className="flex items-center justify-between gap-2 px-1 py-2 border-t first:border-t-0 border-slate-100 dark:border-slate-800"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-base ${gm.tile}`}>
-                          {g}
+                        <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-base ${tile}`} aria-label={insp.ungraded ? 'Ungraded' : undefined}>
+                          {g || '–'}
                         </span>
                         <div className="min-w-0">
                           <div className="font-semibold text-sm tabular-nums">
                             {formatDate(insp.date)}
-                            {idx === 0 && (
+                            {(idx === 0 || idx === latestScoredIndex) && (
                               <span className="ml-2 align-middle text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full">
-                                Latest
+                                {idx === 0 ? 'Latest' : 'Last scored'}
                               </span>
                             )}
                           </div>
-                          {insp.type && (
+                          {insp.ungraded ? (
+                            <div className="text-[11.5px] text-slate-600 dark:text-slate-300">
+                              Follow-up · {insp.label} · Ungraded
+                            </div>
+                          ) : insp.type && (
                             <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">{insp.type}</div>
                           )}
                         </div>
@@ -420,7 +427,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => track('official_record', { ...restaurantParams(r), via: 'history' })}
-                          aria-label={`Official record for the ${formatDate(insp.date)} inspection`}
+                          aria-label={`Official ${insp.ungraded ? 'follow-up report' : 'inspection record'} for ${formatDate(insp.date)}`}
                           className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
                         >
                           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -432,7 +439,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                     </div>
                   );
                 })}
-                {!loadingHistory && history.length === 0 && (
+                {!loadingHistory && timeline.length === 0 && (
                   <div className="text-slate-400 py-3 px-1 text-sm">No history available.</div>
                 )}
               </div>

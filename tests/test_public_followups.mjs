@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { handleGet as restaurantPage } from '../functions/restaurant/[slug].js';
 import { handleGet as followupApi } from '../functions/api/restaurants/[id]/followups.js';
 import { getRestaurant } from '../functions/_lib/public_api.js';
+import { inspectionTimeline } from '../src/inspectionTimeline.js';
 import { restaurantPath } from '../functions/_lib/seo.js';
 
 const id = '14b5d092c3831980';
@@ -42,6 +43,10 @@ test('public HTML preserves grade, shows ungraded clearance and links to origina
   assert.match(html, /Cleared to reopen on Nov(?:ember)? 16, 2026/);
   assert.match(html, /Last scored inspection Nov(?:ember)? 10, 2026/);
   assert.match(html, /id="followup-aaaaaaaaaaaaaaaaaaaaaaaa"/);
+  const table = html.match(/<h2>Every inspection<\/h2>(<table>[\s\S]*?<\/table>)/)?.[1] ?? '';
+  assert.ok(table.includes(report));
+  assert.match(table, /Ungraded<\/td><td>Follow-up/);
+  assert.ok(table.indexOf('Nov 16, 2026') < table.indexOf('Nov 10, 2026'));
   assert.ok(html.includes(report));
   assert.ok(html.includes('Grade F'));
   assert.ok(html.includes('?followup=' + followup));
@@ -75,4 +80,16 @@ test('pre-migration schema and foreign or unsafe entries do not reset restaurant
   assert.doesNotMatch(await noTable.text(), /Cleared to reopen/);
   const unsafe = await open('', database({ list: [{ ...entry, source_url: 'javascript:alert(1)' }] }));
   assert.doesNotMatch(await unsafe.text(), /Cleared to reopen|javascript:alert/);
+});
+
+test('map timeline sorts ungraded rows with scored visits without changing the inputs', () => {
+  const scored = [{ date: '2026-11-10', rs: 61 }, { date: '2026-11-18', rs: 96 }];
+  const ungraded = [{ id: followup, date: '2026-11-16', score: null, report_url: report }];
+  const timeline = inspectionTimeline(scored, ungraded);
+  assert.deepEqual(timeline.map(e => [e.date, e.ungraded]), [
+    ['2026-11-18', false], ['2026-11-16', true], ['2026-11-10', false],
+  ]);
+  assert.equal(timeline[1].report_url, report);
+  assert.equal(timeline[1].rs, undefined);
+  assert.equal(scored[0].ungraded, undefined);
 });
