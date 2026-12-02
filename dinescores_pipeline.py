@@ -4943,6 +4943,17 @@ def _strip_wrapping_quotes(s):
     return (s or '').strip().strip('"').strip()
 
 
+# Cincinnati closes an inspection's case 'Closed - Out of Business' when the
+# business shut before the case was settled: the row carries real findings,
+# but it is the place's last word, not a grade of an operating restaurant
+# (owner, 2026-12-02: remove it or say so). Three such inspections since 2024
+# (Habanero, Bourbon St Bistro & Grille, both licences Closed; The Dukester 2,
+# a later owner inspected under the same licence). Skipped like Boston's
+# HE_OutBus; the two closed places were deleted by
+# data/d1_seed_2026-12-02_cincinnati_out_of_business.sql.gz.
+CINCINNATI_OUT_OF_BUSINESS = frozenset({'closed - out of business'})
+
+
 def fetch_cincinnati(since_date=None, limit=None):
     log.info(f"Fetching Cincinnati data (since={since_date}, limit={limit})")
     since = str(since_date)[:10] if since_date else '2024-01-01'
@@ -4967,6 +4978,8 @@ def fetch_cincinnati(since_date=None, limit=None):
         insp_date = sane_inspection_date(str(rec.get('action_date', ''))[:10])
         name = _strip_wrapping_quotes(rec.get('business_name'))
         if not insp_date or not name:
+            continue
+        if (rec.get('action_status') or '').strip().lower() in CINCINNATI_OUT_OF_BUSINESS:
             continue
 
         violations = []
@@ -27288,8 +27301,16 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     from collections import defaultdict as _dd
 
     restaurants = _dd(list)
+    # Newest reopening clearance per restaurant: shown as a "Reopened" tag
+    # (`ro`), never graded (owner decision 2026-12-02).
+    reopened = {}
     for insp in all_inspections:
         if insp.get('followup_status'):
+            if insp['followup_status'] == 'cleared_to_reopen':
+                rid = insp.get('_id') or make_restaurant_id(insp['name'], insp['address'], insp['city'])
+                day = str(insp.get('inspection_date') or '')[:10]
+                if day > reopened.get(rid, ''):
+                    reopened[rid] = day
             continue
         rest_id = make_restaurant_id(insp['name'], insp['address'], insp['city'])
         restaurants[rest_id].append(insp)
@@ -27360,6 +27381,9 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                         rec[k] = (old if rec is new else new)[k]
                 rec['h'] = [[d, s] for d, s in combined]
                 rec['ic'] = (old.get('ic') or 1) + new_dates_added
+                ro = max(old.get('ro') or '', new.get('ro') or '')
+                if ro:
+                    rec['ro'] = ro
                 by_id[new['i']] = rec
                 updated += 1
             merged = list(by_id.values())
@@ -27375,6 +27399,12 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     # take effect dataset-wide on the next run rather than only for
     # restaurants that happen to be refetched.
     for rec in records:
+        # A clearance stands until a scored visit on or after its day.
+        ro = max(str(rec.get('ro') or ''), reopened.get(rec.get('i'), ''))
+        if ro and ro >= str(rec.get('d') or ''):
+            rec['ro'] = ro
+        else:
+            rec.pop('ro', None)
         _apply_grades(rec)
         if rec.get('s'):
             rec['s'] = state_code(rec['s'])   # heals spelled-out states kept from earlier runs
@@ -27805,6 +27835,17 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
 # and the 21-day portal cap would have abandoned every MHD week older than
 # three weeks the moment the portal became reachable again.
 FRESHNESS_LOOKBACK_API_DAYS = 400     # open-data APIs/CSVs: cheap to re-read
+# Open-data feeds that post visits late, out of date order: a re-inspection
+# dated before the window but posted after it was never read, so a place
+# stayed on its failed or closed visit. Measured 2026-12-02 against the
+# agencies' own data: Boston 128 of 173 places whose latest stored visit was a
+# fail had a newer one upstream (123 passes, median 15 days later), Chicago 99
+# of 143 F's (re-inspection passes, median 8 days), NYC 19 of 134 closures
+# ('Establishment re-opened by DOHMH'), San Francisco 8 of 66; Cincinnati
+# missed a whole routine visit. These groups re-read this many days every
+# week (the upserts and the data.js merge are idempotent).
+LATE_POSTING_REREAD_DAYS = 45
+LATE_POSTING_GROUPS = frozenset({'Chicago', 'NYC', 'SF', 'Boston', 'Cincinnati'})
 FRESHNESS_LOOKBACK_PORTAL_DAYS = 90   # scraped portals: each day costs detail pages;
                                       # the fetch deadline bounds a run, dropped
                                       # (undetailed) days are refetched next time, and
@@ -28338,7 +28379,8 @@ def main():
         # Open-data sources: the mode default (None in test mode), widened
         # per group in weekly mode.
         if args.mode == 'weekly':
-            return weekly_since(group, FRESHNESS_LOOKBACK_API_DAYS, '%Y-%m-%dT00:00:00')
+            days = LATE_POSTING_REREAD_DAYS if group in LATE_POSTING_GROUPS else 8
+            return weekly_since(group, FRESHNESS_LOOKBACK_API_DAYS, '%Y-%m-%dT00:00:00', days=days)
         return since_date
 
     all_inspections = []

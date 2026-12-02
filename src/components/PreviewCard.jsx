@@ -1,5 +1,6 @@
 import React from 'react';
 import GradeBadge, { gradeMeta } from './GradeBadge.jsx';
+import { reopenedLabel } from '../reopened.js';
 
 const TAG_STYLE = {
   pests: 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400',
@@ -64,6 +65,11 @@ export default function PreviewCard({ restaurant: r, userPos, formatDate, onClos
               <span className="text-[11px] text-slate-400 tabular-nums">
                 Inspected {formatDate(r.d)}
               </span>
+              {reopenedLabel(r) && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                  {reopenedLabel(r)}
+                </span>
+              )}
               {(r.inf || []).filter(cat => TAG_STYLE[cat]).slice(0, 2).map(cat => (
                 <span key={cat} className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold ${TAG_STYLE[cat]}`}>
                   {TAG_LABEL[cat]}

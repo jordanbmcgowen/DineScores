@@ -92,8 +92,12 @@ class PublicFollowupTests(unittest.TestCase):
                              [('2026-11-16', 'cleared_to_reopen', REPORT)])
             self.assertEqual(db.execute('SELECT COUNT(*) FROM inspections').fetchone(), (1,))
             dp.write_data_js([routine, followup], data)
-            self.assertNotIn('2026-11-16', data.read_text())
-            self.assertIn('2026-11-10', data.read_text())
+            text = data.read_text()
+            record = json.loads(text[text.index('['):text.rstrip().rindex(';')])[0]
+            # Ungraded: not in the score history, the date or the grade; only
+            # the "Reopened" tag (owner decision 2026-12-02).
+            self.assertEqual((record['d'], record['h'], record['vg']), ('2026-11-10', [['2026-11-10', 61]], 'F'))
+            self.assertEqual(record['ro'], '2026-11-16')
             with gzip.open('data/d1_seed_2026-12-02_orange_tx_reopening_followup.sql.gz', 'rt') as f:
                 db.executescript(f.read())
             self.assertEqual(db.execute('SELECT COUNT(*) FROM inspection_followups').fetchone(), (1,))

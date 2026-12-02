@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } from '../api.js';
+import { reopenedLabel } from '../reopened.js';
 import { inspectionTimeline } from '../inspectionTimeline.js';
 import { gradeMeta } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
@@ -157,6 +158,8 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const officialUrl = detail?.url ?? r.url;
   const followups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
   const latestClearance = followups.find(f => f.date >= (r.d || ''));
+  // The header tag: the fetched clearance, else the record's own `ro`.
+  const reopenTag = reopenedLabel(latestClearance ? { d: r.d, ro: latestClearance.date } : r);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     `${r.n} ${r.a} ${r.c}`)}`;
 
@@ -241,6 +244,11 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               </span>
               {meta.label}
             </div>
+            {reopenTag && (
+              <span className="relative ml-2 inline-flex items-center rounded-full bg-white/80 dark:bg-black/25 text-emerald-800 dark:text-emerald-200 px-3 py-1 text-[13px] font-bold align-middle">
+                {reopenTag}
+              </span>
+            )}
             <h2 className="relative font-display font-extrabold text-[30px] md:text-[34px] leading-[1.05] tracking-tight mt-3 pr-16 line-clamp-3">
               {r.n}
             </h2>

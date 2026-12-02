@@ -28,4 +28,5 @@ jobs:
       - run: python -m unittest discover -s tests
       - run: node tests/test_relay.mjs
       - run: node tests/test_places.mjs
+      - run: node tests/test_reopened.mjs
       - run: python -m py_compile dinescores_pipeline.py jev_reader.py

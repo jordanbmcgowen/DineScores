@@ -23,6 +23,7 @@ import {
   jsonResponse, dbUnavailable, toCompactRecord, toLiteRecord, LITE_COLUMNS,
   edgeCached,
 } from './_utils.js';
+import { attachReopened } from '../_lib/followups.js';
 
 const MAX_LIMIT_FULL = 5000;
 const MAX_LIMIT_LITE = 30000;
@@ -108,5 +109,5 @@ async function handleGet({ request, env }) {
   binds.push(limit);
 
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
-  return jsonResponse(results.map(lite ? toLiteRecord : toCompactRecord));
+  return jsonResponse(await attachReopened(env.DB, results.map(lite ? toLiteRecord : toCompactRecord)));
 }

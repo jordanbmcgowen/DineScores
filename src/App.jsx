@@ -14,6 +14,7 @@ import NearMeAlert from './components/NearMeAlert.jsx';
 import { lowScoresNear, lowScoreAt, NEAR_RADIUS_M } from './nearMe.js';
 import { LAZY_LIMIT, trimLazy, makeProtector, viewLoadBox, boxAround, fillMissingCoords } from './recordPool.js';
 import { newestByArea } from './sourceLag.js';
+import { reopenedLabel } from './reopened.js';
 import { track, setUserProperties, restaurantParams, cleanSearchTerm } from './analytics.js';
 
 // Below this zoom the embedded overview is enough; above it, lazy-load the
@@ -1126,6 +1127,11 @@ function RestaurantCard({ restaurant: r, formatDate, onClick, selected }) {
           <span className="text-[11px] text-slate-400 tabular-nums">
             Inspected {formatDate(r.d)}
           </span>
+          {reopenedLabel(r) && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+              {reopenedLabel(r)}
+            </span>
+          )}
           {(r.inf || []).filter(cat => CARD_TAGS[cat]).slice(0, 3).map(cat => (
             <span key={cat} className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold ${CARD_TAGS[cat]}`}>
               {CARD_TAG_LABELS[cat]}
