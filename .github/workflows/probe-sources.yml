@@ -161,6 +161,11 @@ jobs:
           probe "Wichita Falls Hedgerow portal" 'https://wfeh-portal.hedgerowsoftware.com/'
           probe "Paragon Inspections Online (Missoula)" 'https://www.inspectionsonline.us/foodsafety/mtmissoulamissoula/search.htm'
           probe "MHD Montana page" 'https://inspections.myhealthdepartment.com/montana'
+          # Columbus OH's inspections live on Decade's older site, which
+          # resets connections from a cloud container (2026-11-30). A 200
+          # here means a runner can read it; a reset means the relay.
+          probe "DecadeOnline (Columbus)" 'https://www.decadeonline.com/main.phtml?agency=COL'
+          probe "DecadeOnline results (Columbus)" 'https://www.decadeonline.com/results.phtml?agency=COL&offset=0&businessname=pizza&businessstreet=&city=&zip=&facilityid=&FTS=&soundslike=&sort=FACILITY_NAME'
           if [ -n "$PORTAL_PROXY_URL" ]; then
             echo "PORTAL_PROXY_URL is configured — repeating the blocked-portal probes through it"
             mhd_search " via proxy" -x "$PORTAL_PROXY_URL"
