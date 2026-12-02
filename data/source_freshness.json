@@ -422,13 +422,13 @@
   },
   "MHD metros (Thursday)": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
-    "latest": "2026-11-30",
-    "records": 3112,
+    "latest": "2026-12-01",
+    "records": 72,
     "status": "ok"
    },
-   "latest": "2026-11-30"
+   "latest": "2026-12-01"
   },
   "MHD metros (midweek)": {
    "last_run": {
@@ -872,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261201T041435Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261202T115832Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -883,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 10488,
-    "regex": 1877
+    "jev": 424,
+    "regex": 84
    },
    "summary": {
-    "jev": 11198,
-    "regex": 1167
+    "jev": 456,
+    "regex": 52
    }
   },
-  "distinct_texts": 10895,
-  "elapsed_s": 104.5,
+  "distinct_texts": 508,
+  "elapsed_s": 18.8,
   "f_vs_regex": {
-   "agree": 2427,
-   "jev_only": 9,
-   "regex_only": 13
+   "agree": 59,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 12365,
-  "lines_with_judgment": 12365,
+  "lines": 508,
+  "lines_with_judgment": 508,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 14,
-   "hazard_verified_alone": 268,
-   "input_tokens": 36100361,
-   "latency_max": 0.5832433700561523,
-   "latency_total": 298.0324125289917,
-   "lines_asked": 10491,
-   "lines_cached": 404,
+   "hazard_changed_on_verify": 1,
+   "hazard_verified_alone": 16,
+   "input_tokens": 1752579,
+   "latency_max": 1.4589581489562988,
+   "latency_total": 17.73951244354248,
+   "lines_asked": 508,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 10491,
+   "lines_judged": 508,
    "mode": "decide",
-   "output_tokens": 6091863,
+   "output_tokens": 296975,
    "request_failures": 0,
-   "requests": 1143
+   "requests": 59
   },
   "record_errors": 0,
-  "records": 3545,
-  "records_with_violations": 2449,
+  "records": 72,
+  "records_with_violations": 59,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2589,6 +2589,10 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-11-25"
   },
+  "Taney County MO Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-01"
+  },
   "Tarrant County Health Dept": {
    "group": "DFW",
    "latest": "2026-11-14"
@@ -2849,5 +2853,5 @@
    "latest": "2026-11-25"
   }
  },
- "updated": "2026-12-01"
+ "updated": "2026-12-02"
 }
