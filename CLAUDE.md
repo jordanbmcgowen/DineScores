@@ -637,7 +637,10 @@ read yet. The ones worth building next:
   of nine), so an Ohio report has no second look. `--slugs @directory`
   (`mhd_slugs` '@directory' in `probe-sources.yml`) saves the portal's
   root page, the list of every tenant: on 2026-12-02 it held 342 links
-  and one tenant that was not there on 2026-11-22, `nv_carsoncity`.
+  and one tenant that was not there on 2026-11-22, `nv_carsoncity`
+  (Carson City NV, which also inspects Douglas County: one row in thirty
+  days on 2026-12-02, a follow-up with no line and a score of 0, so it
+  has only just started; sample it again in a month).
   HealthSpace's legacy county sites answer with an expired certificate
   (never read past it) and InspectHub tenants have opaque keys that cannot
   be listed.

@@ -249,7 +249,8 @@ every report read and built: `az-santa-cruz`, `chd`, `il_oakparkdph`,
 `utah-centralutah-county`, `il-pike-county`, `il-hancock`,
 `il-clinton-county`, `tx_jaspernewton` and `mchd_wv`. The portal's
 directory was read again that day (`scripts/mhd_probe.py --slugs
-@directory`): 342 links, one new tenant since this survey, `nv_carsoncity`.
+@directory`): 342 links, one new tenant since this survey, `nv_carsoncity`
+(one row in thirty days, not built).
 
 One search each, 2026-11-16..19, first page only (25+ means the page was full).
 The score column is a guess from that page's values, not a verified scale.
