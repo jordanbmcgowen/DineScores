@@ -874,6 +874,8 @@ MHD_METRO_JURISDICTIONS = {
     'oh_portsmouth':        _mhd_oh_district('Portsmouth OH', 'Portsmouth'),
     'oh_zanesvillemuskingum': _mhd_oh_district('Muskingum County OH', 'Zanesville'),
     'harrisoncountyph':     _mhd_oh_district('Harrison County OH', 'Cadiz'),
+    # 2026-12-02: empty on 2026-11-22, publishing now (London, West Jefferson)
+    'oh_madison':           _mhd_oh_district('Madison County OH', 'London'),
     # West Virginia (see _mhd_wv_district)
     'wv:kanawhacharleston':  _mhd_wv_district('kanawhacharleston', 'Kanawha-Charleston WV', 'Charleston'),
     'wv:cabellhuntington':   _mhd_wv_district('cabellhuntington', 'Cabell-Huntington WV', 'Huntington'),
@@ -1215,6 +1217,21 @@ MHD_METRO_JURISDICTIONS = {
                         'exclude': {'permitType': r'(?i)processor|temporary|seasonal|\bmobile\b|vending|school',
                                     'establishmentName': MHD_INSTITUTION_NAME_RE},
                         'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Henry and Stark counties IL (Geneseo, Kewanee, Colona; about 48 food
+    # rows a month): empty on 2026-11-22, publishing on 2026-12-02. The
+    # county's tier follows the section's TITLE ('...: *Pf <words>'), so
+    # `_hs_line` cuts the title and the rule's text and writes the tier the
+    # way DeKalb County prints it. Routine visits (the only other purpose
+    # sampled is Complaint). Food pantries, day care, schools, nursing and
+    # long-term-care homes, rented rooms and caterers are permit types.
+    'henry-stark': {'display_name': 'Henry County IL', 'default_city': 'Kewanee', 'state': 'IL',
+                    'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                    'tiers': 'il-form', 'line_rewrite': 'hs-form',
+                    'purpose_allow': ['Routine'],
+                    'exclude': {'permitType': (r'(?i)pantry|exempt|day ?care|school|long term care|nursing|'
+                                               r'rental|cater|temporary|seasonal|\bmobile\b|vending'),
+                                'establishmentName': MHD_INSTITUTION_NAME_RE},
+                    'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1295,6 +1312,7 @@ MHD_METRO_SLUG_GROUPS = {
     'hancockcountyil': ['il-hancock'],
     'clintoncountyil': ['il-clinton-county'],
     'jaspernewtontx': ['tx_jaspernewton'],
+    'henrycountyil': ['henry-stark'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -8200,6 +8218,39 @@ def _il_form_score(texts):
     return _form_item_once_score(texts, _il_form_tier)
 
 
+# Henry and Stark counties IL (Geneseo, Kewanee, Colona) print the Food Code
+# section, the SECTION'S TITLE, a colon and the county's tier as '*P', '*Pf'
+# or 'C', then the inspector's words and the rule's text: '23: 3-501.17 (A)
+# Date marking - On-premises Preparation of RTE, TCS Food: *Pf Observed
+# absence of date labels on frozen fish. Corrective Actions: Refrigerated,
+# READY-TO-EAT ... FOOD shall be ...'. The title and the rule go (6-202.15's
+# rule says "the entry of insects and rodents") and the tier moves into the
+# brackets DeKalb County prints, so 'il-form' reads it: '23: 3-501.17 (A)
+# (Pf) Observed absence ...'. A county ordinance item cites no section ('58:
+# Henry & Stark County Food Ordinance Section P - Training 3. Allergen
+# Awareness Training: C ...') and ships as '58: <words>'. A line with no
+# words after the tier ships as its citation alone.
+HS_LINE_RE = re.compile(r'^\s*(\d{1,2})\s*:\s*(.*?)\s*:\s*\*?(Pf|P|C)(?=\s|$)\s*(.*)$', re.S)
+HS_SECTION_RE = re.compile(r'^\d\s*-\s*\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*')
+
+
+def _hs_line(text):
+    """One Henry / Stark observation as it ships: 'NN: S-SSS.SS (paragraphs)
+    (tier) <the inspector's words>'."""
+    head = WV_ADVICE_RE.split(text or '', maxsplit=1)[0].rstrip()
+    m = HS_LINE_RE.match(head)
+    if not m:
+        return head or text
+    item, cited, tier, words = m.groups()
+    section = HS_SECTION_RE.match(cited)
+    parts = [f'{item}:']
+    if section:
+        parts.append(f'{section.group(0)} ({tier})')
+    if words.strip():
+        parts.append(words.strip())
+    return ' '.join(parts) if len(parts) > 1 else head
+
+
 # Taney County MO (Branson, Hollister) prints the 2013 FDA form's item, the
 # Food Code section with its paragraphs, the SECTION'S TITLE and then the
 # inspector's words: '36:6-501.111 (A-B), (D) - Controlling Pests. Observed
@@ -8372,7 +8423,8 @@ MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-
 # 'line_rewrite' in a config → the function that turns an observation line
 # into the line that ships (text -> text), applied before everything else.
 MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,
-                      'ca-form': _ca_line, 'mo13-form': _mo13_line, 'ut-form': _ut_line}
+                      'ca-form': _ca_line, 'mo13-form': _mo13_line, 'ut-form': _ut_line,
+                      'hs-form': _hs_line}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
