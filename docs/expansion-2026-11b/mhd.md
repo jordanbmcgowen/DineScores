@@ -240,6 +240,17 @@ Notes from reading them:
 
 ## Jurisdictions that answered rows and were not added
 
+This table is the state of 2026-11-22. Many of its rows have shipped since
+(Ohio, West Virginia, Wisconsin, Washington, Illinois and Missouri tenants
+on 2026-11-30 and 2026-12-01; CLAUDE.md has each one's invariant). On
+2026-12-02 twelve of the small ones were sampled over thirty days with
+every report read and built: `az-santa-cruz`, `chd`, `il_oakparkdph`,
+`il-montgomery-county`, `ca_tehama`, `wisconsin-monroe`,
+`utah-centralutah-county`, `il-pike-county`, `il-hancock`,
+`il-clinton-county`, `tx_jaspernewton` and `mchd_wv`. The portal's
+directory was read again that day (`scripts/mhd_probe.py --slugs
+@directory`): 342 links, one new tenant since this survey, `nv_carsoncity`.
+
 One search each, 2026-11-16..19, first page only (25+ means the page was full).
 The score column is a guess from that page's values, not a verified scale.
 Already covered by another source: `san-francisco`, `sacramento`, `boston`

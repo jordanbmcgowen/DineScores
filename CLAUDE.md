@@ -52,7 +52,7 @@ and Richfield MN and Nevada County CA (Grass Valley, Nevada City,
 Truckee) and 39 Ohio health districts (Hamilton, Butler and Clermont
 counties by Cincinnati, Lorain and Medina by Cleveland, Canton / Stark
 County, Delaware, Licking and Fairfield by Columbus, Mansfield, Findlay,
-Bowling Green, Chillicothe, Zanesville and more) and 18 West Virginia
+Bowling Green, Chillicothe, Zanesville and more) and 19 West Virginia
 health departments (Charleston, Huntington, Morgantown, Martinsburg,
 Parkersburg, Clarksburg, Beckley), the parts of Wisconsin the state
 inspects itself (DATCP: Sturgeon Bay, Portage, Shawano and about 120 more
@@ -67,7 +67,14 @@ counties MO (Warrensburg; Nixa, Ozark), three more Illinois departments
 (Jackson County: Carbondale, Murphysboro; McDonough / Henderson: Macomb;
 Bureau / Putnam / Marshall: Princeton, Spring Valley), Somerset County
 NJ (Somerville, Franklin Township, North Plainfield) and, since
-2026-12-01, Taney County MO (Branson, Hollister, Forsyth))
+2026-12-01, Taney County MO (Branson, Hollister, Forsyth) and, since
+2026-12-02, twelve small departments: Santa Cruz County AZ (Nogales),
+Chatham Health District CT (Colchester, East Hampton), Oak Park IL,
+Montgomery County IL (Hillsboro, Litchfield), Tehama County CA (Red
+Bluff, Corning), Monroe County WI (Sparta, Tomah), Central Utah
+(Richfield, Manti), Pike, Hancock and Clinton counties IL (Pittsfield,
+Carthage, Carlyle), Jasper-Newton TX (Jasper, Newton) and Monroe County
+WV (Union, Peterstown))
 plus all of
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
@@ -261,15 +268,18 @@ middleware.
   but the midweek and Thursday groups; Thursdays run `ohio westvirginia
   wisconsin tricities washingtoncounties sanluisobispo yavapai dekalbil
   johnsoncountymo christiancountymo jacksoncountyil mcdonoughil bureauil
-  somersetnj taneycountymo`
+  somersetnj taneycountymo santacruzaz chathamct oakparkil
+  montgomerycountyil tehama monroecountywi centralutah pikecountyil
+  hancockcountyil clintoncountyil jaspernewtontx`
   (the 39 Ohio health districts of 2026-11-30, fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
-  then the 18 West Virginia departments, 'MHD West Virginia counties',
+  then the 19 West Virginia departments, 'MHD West Virginia counties',
   about 300 more, then 'MHD metros (Thursday)': Wisconsin DATCP,
   Benton-Franklin and six more Washington counties, San Luis Obispo
   County, Yavapai County AZ, DeKalb County IL, Johnson and Christian
-  counties MO, three more Illinois departments, Somerset County NJ and
-  Taney County MO, about 450; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
+  counties MO, three more Illinois departments, Somerset County NJ,
+  Taney County MO and the eleven small tenants of 2026-12-02, about 500; a
+  manual run with `cities=thursday` runs this list; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
   group alone: `cuyahoga virginia` (Cuyahoga County and the 33 Virginia VDH
   districts, ~1,200 detail pages = ~5 fifteen-minute ban windows, which
   would not fit next to DFW on Sunday) and the fourteen jurisdictions added
@@ -540,7 +550,12 @@ people covered per unit of work:
   permits + SSRS PDF reports; **Iowa statewide**: the new SAFHER (Appian)
   portal, a fragile SAIL protocol plus PDFs; **Columbus/Franklin County OH**:
   Columbus Public Health's PressAgent portal was down (522) during the
-  survey and Franklin County's Accela carries PDFs only; **Reno/Washoe**:
+  survey and Franklin County's Accela carries PDFs only; its inspection
+  site on decadeonline.com resets connections from a cloud container and
+  from all three GitHub runner types and answers 522 through the site's
+  relay (tried 2026-12-02 from a branch preview; the host was never added
+  to the relay's allowlist on main), so only a machine on an ordinary
+  network could read it; **Reno/Washoe**:
   Accela, ~4,000 permit pages per run. (Columbia MO shipped 2026-11-30
   without its PDFs: the Food Code section each line cites gives the tier,
   see its invariant.)
@@ -619,7 +634,13 @@ read yet. The ones worth building next:
   reader, lowest priority. The sampler's `--printables` and
   `--cited-printables` open a tenant's printable reports and write their
   text with names masked; Ohio's printable endpoint times out (122 s, nine
-  of nine), so an Ohio report has no second look.
+  of nine), so an Ohio report has no second look. `--slugs @directory`
+  (`mhd_slugs` '@directory' in `probe-sources.yml`) saves the portal's
+  root page, the list of every tenant: on 2026-12-02 it held 342 links
+  and one tenant that was not there on 2026-11-22, `nv_carsoncity`.
+  HealthSpace's legacy county sites answer with an expired certificate
+  (never read past it) and InspectHub tenants have opaque keys that cannot
+  be listed.
 - **Blocked, stale or nothing online** (checked 2026-11-22): Laredo (Tyler
   publicportals frozen at 2026-01-30, `inspectionsData` 500s), Odessa,
   Brownsville, McAllen/Hidalgo, Midland, Montgomery County TX, Brazoria
@@ -1081,7 +1102,7 @@ read yet. The ones worth building next:
   any MHD entry with 'tiers' is 'fixed' and 'source_tiers'), so a new
   district needs no line there.
 - **West Virginia's reports are scored on the Food Code section each line
-  cites, and their standard advice never ships.** Eighteen county health
+  cites, and their standard advice never ships.** Nineteen county health
   departments on the MyHealthDepartment portal (`_mhd_wv_district`, slug
   `westvirginia`, fetch group 'MHD West Virginia counties', Thursdays after
   Ohio) print the FDA form (the portal's "Food Report 2013", numbered like
@@ -1350,6 +1371,65 @@ read yet. The ones worth building next:
   B 6, C 4 (Fails scoring 70, 73 and 76, and one at 85 the cap lowered),
   F 6 (five Fails under 70 on their own lines and a Pass with a rodent
   droppings line).
+- **The twelve small tenants of 2026-12-02 each sit on a reader an earlier
+  tenant uses; sample before trusting the shape.** Two samples that day
+  (thirty days, every report read, `mhd_probe.py` through the relay) of
+  MyHealthDepartment tenants with 6 to 42 food rows a month; eleven are in
+  'MHD metros (Thursday)' and Monroe County WV (`wv:mchd_wv`, Union,
+  Peterstown; nine of twelve reports empty) is one more
+  `_mhd_wv_district`. **Santa Cruz County AZ** (`az-santa-cruz`, slug
+  `santacruzaz`: Nogales, Rio Rico): a real 0-100 score (79-99 sampled),
+  shipped as it is; West Virginia's line and rewriter only label; Routine
+  and Follow-Up visits. **Central Utah** (`utah-centralutah-county`,
+  `centralutah`: Richfield, Manti, Gunnison, Loa): the district's 0-100
+  score (a 100 had no line on any of six); a line is 'NN: <words>' or 'NN:
+  R392-100-4; 4-501.111; ... <words>', the rules cut by `_ut_line`
+  (`'line_rewrite': 'ut-form'`; the card's cleaner cannot strip that
+  list). Its item numbers are the district's own (19 is food-contact
+  surfaces, 31 the thermometer), so NO form-item tier: keyword labels.
+  **Chatham Health District CT** (`chd`, `chathamct`: Colchester, East
+  Hampton, Portland) and **Hancock County IL** (`il-hancock`,
+  `hancockcountyil`: Carthage, Nauvoo): 'NN: S-SSS.SS (paragraph) <words>',
+  no advice, `'tiers': 'wv-form'`. Chatham's '(P)' after a section is a
+  PARAGRAPH (2-103.11 (P)), never a tier, which is why it is not
+  'il-form'. Hancock's 'Class B - Fee Exempt' permits are the school and
+  church kitchens. **Oak Park IL** (`il_oakparkdph`, `oakparkil`) and
+  **Montgomery County IL** (`il-montgomery-county`, `montgomerycountyil`:
+  Hillsboro, Litchfield): Jackson County's 'NN: <words>', the form item's
+  tier (item 59, Illinois's allergen notice, on keywords); Montgomery's
+  follow-ups reprint the routine lines. **Pike County IL**
+  (`il-pike-county`, `pikecountyil`: Pittsfield) and **Clinton County IL**
+  (`il-clinton-county`, `clintoncountyil`: Carlyle, Breese, Trenton): the
+  county's printed (P) / (Pf) / (C), `'tiers': 'il-form'`. Pike adds
+  'Corrective Actions: <advice>' (cut by 'wv-form') and the portal prints
+  the word 'undefined' before that label on some lines, which
+  `WV_ADVICE_RE` takes with it; `IL_CITATION_RE` also reads a section
+  typed with a hyphen ('4-204-112 B&C (C)'). Clinton's follow-ups reprint
+  the routine lines and 'Non-Profit Organization' is a permit type.
+  **Tehama County CA** (`ca_tehama`, `tehama`: Red Bluff, Corning): San
+  Luis Obispo's line ('NN: <CalCode sections> <words>', `_ca_line`) but NO
+  score, so `'tiers': 'ca-form-items'` scores it: items 1-23 two points,
+  24 on one, each item once (`_ca_form_score`). 'ca-form' itself stays
+  out of `MHD_FORM_SCORERS`: San Luis Obispo's county score is never
+  recomputed. Nothing there is ever 'priority', so an F comes from the
+  text rule alone. The slug also carries storage tanks, water systems and
+  body art (`programs` 'FOOD', `inspection_types` 'Food'). **Monroe
+  County WI** (`wisconsin-monroe`,
+  `monroecountywi`: Sparta, Tomah): a county that inspects as the state's
+  agent, West Virginia's line with advice; its follow-ups cite nothing.
+  **Jasper-Newton TX** (`tx_jaspernewton`, `jaspernewtontx`: Jasper,
+  Newton, Kirbyville): score 0 or nothing on every row, 'NN: [section]
+  <words>' on the FDA form's numbers (38 pests, 55 premises; NOT the
+  Texas form's 47 items, so never 'tx-form'), some ending 'Corrective
+  Actions: COS'. Routine visits only everywhere but Santa Cruz. All with
+  no score carry `clean_share_max` 0.9; between a third and three
+  quarters of their sampled reports cite nothing. Samples: Santa Cruz A
+  8, B 1, C 2 (one C from "Dead roaches were found near traps"); Chatham
+  A 15, B 7, C 1; Oak Park A 4, F 1 (67 on twelve lines); Montgomery A
+  21; Tehama A 18; Monroe WI A 10, B 1, C 1; Central Utah A 12; Pike A
+  10, B 2; Hancock A 7; Clinton A 12; Jasper-Newton A 7, F 1 (rodent
+  droppings in a shop); Monroe WV A 8. Tests:
+  `tests/test_small_portals_2026_12.py` and `..._12b.py`.
 - **MHD jurisdictions carry their own row filters; do not loosen them.**
   Besides `programs` and `exclude`: `inspection_types` (Amarillo's vended
   water and farmers-market forms share the food program on other scales and
