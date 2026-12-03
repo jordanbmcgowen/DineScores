@@ -83,7 +83,8 @@ Marion County IN and fifty-odd Wisconsin local health departments on
 HealthSpace (Milwaukee and its suburbs, Waukesha, Kenosha, Racine, Green
 Bay, Appleton, Oshkosh, Eau Claire, La Crosse, Wausau and more), Eastern
 Idaho (Idaho Falls, Rexburg, Salmon) and Southwest District Health ID
-(Nampa, Caldwell, Emmett, Payette, Weiser))
+(Nampa, Caldwell, Emmett, Payette, Weiser) and Grand Island NE (Central
+District Health Department: Hall, Hamilton and Merrick counties))
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -1779,8 +1780,8 @@ read yet. The ones worth building next:
   plus all four record files. Louisiana's history is item titles only (no
   printable notices), scored by the fetcher as usual.
 - **Paragon Inspections Online (Missoula, Gallatin, Flathead MT; Kansas City,
-  Platte County and Clay County MO) prints rows that are not findings and a
-  tier that is not a severity.**
+  Platte County and Clay County MO; Grand Island NE) prints rows that are
+  not findings and a tier that is not a severity.**
   Flathead records its bonus credit for temperature logs as Risk Factor rows
   ("this facility exceeds regulatory requirements"; a third of its
   higher-tier rows): `IO_COMMENDATION_RE` drops them AFTER the report is
@@ -1790,7 +1791,13 @@ read yet. The ones worth building next:
   (provisions the FDA Food Code marks Pf at most) ship as
   priority_foundation; scored 5 points each they made 11% of Missoula's
   inspections F while the county's own letters had none below C. An unknown
-  title stays priority. Kansas City's Critical is the city's own severity
+  title stays priority. Central District NE (Grand Island, 2026-12-03) is
+  the same: its risk-factor column holds Pf provisions ('Demonstration', the
+  sanitizer test kit), re-tiered by `IO_NE_PF_TITLES` through the portal's
+  `pf_titles` key (226 inspections from 2026-09: F 8 to 1). A sweep of the
+  host over every county and place of sixteen states found only it and
+  Buffalo County NE (`ne/buffalokearney`, two rows from 2025, not read).
+  Kansas City's Critical is the city's own severity
   and is never re-tiered. Flathead's published letter only caps
   (`IO_GRADE_RISK_CAP`: B 89, C 79, D and F 69; an unknown letter is an
   unread inspection). The vendor score column the agencies switched off is
