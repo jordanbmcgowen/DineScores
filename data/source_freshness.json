@@ -424,8 +424,8 @@
    "last_run": {
     "at": "2026-12-03",
     "detail": "",
-    "latest": "2026-12-02",
-    "records": 178,
+    "latest": "2026-11-25",
+    "records": 444,
     "status": "ok"
    },
    "latest": "2026-12-02"
@@ -872,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261203T001739Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261203T002617Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -883,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 215,
-    "regex": 30
+    "jev": 570,
+    "regex": 31
    },
    "summary": {
-    "jev": 220,
-    "regex": 25
+    "jev": 580,
+    "regex": 21
    }
   },
-  "distinct_texts": 226,
-  "elapsed_s": 17.3,
+  "distinct_texts": 499,
+  "elapsed_s": 17.2,
   "f_vs_regex": {
-   "agree": 94,
+   "agree": 268,
    "jev_only": 0,
-   "regex_only": 0
+   "regex_only": 1
   },
-  "lines": 245,
-  "lines_with_judgment": 245,
+  "lines": 601,
+  "lines_with_judgment": 601,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 2,
-   "hazard_verified_alone": 6,
-   "input_tokens": 720992,
-   "latency_max": 0.35082364082336426,
-   "latency_total": 6.028051137924194,
-   "lines_asked": 211,
-   "lines_cached": 15,
+   "hazard_changed_on_verify": 1,
+   "hazard_verified_alone": 13,
+   "input_tokens": 1719892,
+   "latency_max": 0.2890791893005371,
+   "latency_total": 10.127031564712524,
+   "lines_asked": 499,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 211,
+   "lines_judged": 499,
    "mode": "decide",
-   "output_tokens": 122909,
+   "output_tokens": 289792,
    "request_failures": 0,
-   "requests": 24
+   "requests": 55
   },
   "record_errors": 0,
-  "records": 207,
-  "records_with_violations": 94,
+  "records": 444,
+  "records_with_violations": 269,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1395,6 +1395,10 @@
   "Hawaii Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-27"
+  },
+  "Henry County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-25"
   },
   "Houston Health Dept": {
    "group": "houston",
@@ -2185,6 +2189,10 @@
    "group": "Napa County",
    "history_from": "2025-01-01",
    "latest": "2026-10-28"
+  },
+  "Navajo County AZ Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-20"
   },
   "Nevada County Environmental Health (CA)": {
    "group": "Nevada County CA",
