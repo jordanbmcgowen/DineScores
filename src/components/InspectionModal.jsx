@@ -158,8 +158,10 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const officialUrl = detail?.url ?? r.url;
   const followups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
   const latestClearance = followups.find(f => f.date >= (r.d || ''));
-  // The header tag: the fetched clearance, else the record's own `ro`.
-  const reopenTag = reopenedLabel(latestClearance ? { d: r.d, ro: latestClearance.date } : r);
+  // The header tag: the fetched follow-up, else the record's own `ro` / `fx`.
+  const reopenTag = reopenedLabel(latestClearance
+    ? { d: r.d, [latestClearance.status === 'violations_corrected' ? 'fx' : 'ro']: latestClearance.date }
+    : r);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     `${r.n} ${r.a} ${r.c}`)}`;
 
@@ -278,7 +280,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
             {followups.length > 0 && (
               <Panel>
                 <h3 className="font-display font-bold text-[19px] tracking-tight">
-                  {latestClearance ? 'Cleared to reopen' : 'Earlier reopening clearances'}
+                  {latestClearance ? latestClearance.label : 'Earlier follow-ups'}
                 </h3>
                 <p className="text-sm mt-1">These follow-ups did not issue a new score. The grade reflects scored inspections.</p>
                 <ul className="mt-2 space-y-2">

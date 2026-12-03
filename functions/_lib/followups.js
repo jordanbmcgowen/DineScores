@@ -4,8 +4,17 @@ const OFFICIAL_URL = /^https:\/\/inspections\.myhealthdepartment\.com\/[a-z0-9_-
 // (FOLLOWUP_DATASET_URLS in the pipeline).
 const DATASET_URLS = new Set([
   'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about',
+  'https://swordsolutions.com/inspections/',
 ]);
-const officialUrl = url => OFFICIAL_URL.test(url) || DATASET_URLS.has(url);
+// Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
+// and the area-record field that carries the newest one's date.
+const KINDS = {
+  cleared_to_reopen: { label: 'Cleared to reopen', field: 'ro' },
+  violations_corrected: { label: 'Violations corrected', field: 'fx' },
+};
+// Lake County IL's per-inspection report (LAKE_REPORT_URL in the pipeline).
+const LAKE_REPORT = /^https:\/\/il\.healthinspections\.us\/_templates\/132\/Food%20Inspection\/_report_full\.cfm\?inspectionID=\d+$/;
+const officialUrl = url => OFFICIAL_URL.test(url) || LAKE_REPORT.test(url) || DATASET_URLS.has(url);
 
 export async function readFollowups(db, id, restaurantPath, limit = 30, followupId = null) {
   const where = followupId ? 'restaurant_id = ? AND id = ?' : 'restaurant_id = ?';
@@ -16,11 +25,11 @@ export async function readFollowups(db, id, restaurantPath, limit = 30, followup
     );
     query = followupId ? query.bind(id, followupId, limit) : query.bind(id, limit);
     const { results } = await query.all();
-    return (results || []).filter(row => row.status === 'cleared_to_reopen' &&
+    return (results || []).filter(row => Object.hasOwn(KINDS, row.status) &&
         /^[a-f0-9]{24}$/.test(row.id) && officialUrl(row.source_url))
       .map(row => ({
         id: row.id, date: row.inspection_date, status: row.status, score: null,
-        label: 'Cleared to reopen', report_url: row.source_url,
+        label: KINDS[row.status].label, report_url: row.source_url,
         // A query parameter ensures an older follow-up is still rendered even
         // when it is no longer among the most recent history entries.
         path: `${restaurantPath}?followup=${row.id}#followup-${row.id}`,
@@ -32,8 +41,9 @@ export async function readFollowups(db, id, restaurantPath, limit = 30, followup
   }
 }
 
-// `ro` on area records: the newest reopening clearance per restaurant, so a
-// pin can say "Reopened" (display only; never a grade). The table holds one
+// `ro` / `fx` on area records: the newest reopening clearance / corrected
+// follow-up per restaurant, so a pin can say "Reopened" or "Corrected"
+// (display only; never a grade). The table holds one
 // row per clearance and stays small, so one grouped read per uncached area
 // request is cheaper than a bound IN list over thousands of ids. Fails soft:
 // records go out unchanged if the table is missing or the read fails.
@@ -42,16 +52,22 @@ export async function attachReopened(db, records) {
   let rows;
   try {
     ({ results: rows } = await db.prepare(
-      `SELECT restaurant_id, MAX(inspection_date) AS d FROM inspection_followups
-        WHERE status = 'cleared_to_reopen' GROUP BY restaurant_id`
+      `SELECT restaurant_id, status, MAX(inspection_date) AS d FROM inspection_followups
+        GROUP BY restaurant_id, status`
     ).all());
   } catch {
     return records;
   }
-  const latest = new Map((rows || []).map(row => [row.restaurant_id, row.d]));
+  const latest = new Map();
+  for (const row of rows || []) {
+    const kind = KINDS[row.status];
+    if (kind) latest.set(`${kind.field}|${row.restaurant_id}`, row.d);
+  }
   for (const rec of records) {
-    const d = latest.get(rec.i);
-    if (d && d >= String(rec.d || '')) rec.ro = d;
+    for (const { field } of Object.values(KINDS)) {
+      const d = latest.get(`${field}|${rec.i}`);
+      if (d && d >= String(rec.d || '')) rec[field] = d;
+    }
   }
   return records;
 }

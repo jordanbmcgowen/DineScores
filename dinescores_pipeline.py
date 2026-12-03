@@ -23447,6 +23447,18 @@ MI_TIERS = {'P': 'priority', 'F': 'priority_foundation', 'C': 'core',
 # Muskegon County calls its routine visit a FULL EVALUATION (SEASONAL for a
 # place open part of the year); its follow-ups are FOLLOW-UP EVALUATIONs.
 MI_ROUTINE_RE = re.compile(r'^\s*(?:routine\b|(?:full|seasonal) evaluation\b)', re.I)
+# A follow-up visit lists the routine visit's open items again; Wayne's and
+# Washtenaw's inspectors write on each line whether it was corrected
+# ("Violation Corrected.", "ITEM CORRECTED.", "Corrected: ..."), Oakland's
+# reprint the routine words and say nothing. A follow-up whose every line says
+# corrected ships as an ungraded "violations corrected" event (a tag on the
+# place, never a grade; owner decision 2026-12-03); any other follow-up ships
+# nothing.
+MI_FOLLOWUP_RE = re.compile(r'\bfollow[\s-]?up\b', re.I)
+MI_CORRECTED_RE = re.compile(r'\bcorrected\b', re.I)
+MI_NOT_CORRECTED_RE = re.compile(
+    r"\b(?:not|n't|never|be|being|partially|partly|un)\W+(?:\w+\W+){0,2}?corrected\b"
+    r"|\buncorrected\b|\bcorrected\W+(?:by|within|before|no later)\b", re.I)
 MI_EXCLUDED_NAME_RE = re.compile(
     r"\b(?:stfu|mobile|food ?trucks?|push ?carts?|trailers?|concessions?|vending|temporary|"
     r"church(?!'?s\b)|parish|methodist|lutheran|presbyterian|baptist|catholic|"
@@ -23625,6 +23637,47 @@ def _mi_ships(row):
                 or DFW_HOLE_NON_RESTAURANT_RE.search(name))
 
 
+def _mi_followup_ships(row):
+    """True for a follow-up visit of a place that is a restaurant by name."""
+    name = str(row.get('Name') or '')
+    if str(row.get('IsDeleted') or '0').strip() == '1':
+        return False
+    if not MI_FOLLOWUP_RE.search(str(row.get('IncidentType') or '')):
+        return False
+    return not (MI_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
+                or DFW_HOLE_NON_RESTAURANT_RE.search(name))
+
+
+def _mi_all_corrected(details):
+    """True when a follow-up lists at least one line and every line's own
+    words say it was corrected (a follow-up that lists nothing proves
+    nothing)."""
+    if not details:
+        return False
+    for d in details:
+        if not isinstance(d, dict):
+            return False
+        words = ' '.join(' '.join(str(d.get(k) or '').split())
+                         for k in ('Comments', 'Problems', 'Items'))
+        if not MI_CORRECTED_RE.search(words) or MI_NOT_CORRECTED_RE.search(words):
+            return False
+    return True
+
+
+def _mi_followup_record(row, details, county):
+    """The ungraded 'violations corrected' event of a follow-up whose every
+    line says corrected, else None."""
+    if not _mi_all_corrected(details):
+        return None
+    rec, _ = _mi_record(row, [], county)
+    if rec is None:
+        return None
+    rec.update(risk_score=None, original_score=None, violations=[], total_violations=0,
+               priority_violations=0, priority_foundation_violations=0, core_violations=0,
+               results='Violations corrected', followup_status='violations_corrected')
+    return rec
+
+
 def _mi_window_start(label, since, now):
     """A county's window start (ISO): `since`, never later than
     MI_REREAD_DAYS ago, and MI_REREAD_DAYS before the county's own newest
@@ -23682,7 +23735,7 @@ def fetch_michigan(since_date=None, limit=None):
         except requests.RequestException as e:
             return task, None, str(e)[:80]
 
-    headers, list_failed, types = [], [], collections_Counter()
+    headers, followup_headers, list_failed, types = [], [], [], collections_Counter()
     with ThreadPoolExecutor(max_workers=MI_WORKERS) as pool:
         for (day, c), rows, why in pool.map(list_day, tasks):
             if rows is None:
@@ -23694,8 +23747,10 @@ def fetch_michigan(since_date=None, limit=None):
                 types[' '.join(str(r.get('IncidentType') or '').split())] += 1
                 if _mi_ships(r):
                     headers.append((day, c, r))
+                elif _mi_followup_ships(r):
+                    followup_headers.append((day, c, r))
     log.info(f"  Michigan: {sum(types.values())} inspections listed, {len(headers)} routine restaurant "
-             f"inspections to read; types {dict(types.most_common(12))}")
+             f"inspections and {len(followup_headers)} follow-ups to read; types {dict(types.most_common(12))}")
     for day, c, why in list_failed:
         _hold_freshness(MI_COUNTIES[c][1], day, counted=(why != 'deadline'), key='list')
     if list_failed:
@@ -23730,6 +23785,20 @@ def fetch_michigan(since_date=None, limit=None):
             unknown += unk
             cited += len(rec['violations'])
             results.append(rec)
+    # Follow-ups are display-only: one that cannot be read is simply not shown
+    # (never held), and it never changes a grade.
+    corrected = 0
+    if limit:
+        followup_headers = followup_headers[-limit:]
+    with ThreadPoolExecutor(max_workers=MI_WORKERS) as pool:
+        for (day, c, row), details, why in pool.map(read, followup_headers):
+            rec = _mi_followup_record(row, details, c) if details is not None else None
+            if rec:
+                corrected += 1
+                results.append(rec)
+    if followup_headers:
+        log.info(f"  Michigan: {corrected} of {len(followup_headers)} follow-ups show every item corrected "
+                 f"(ungraded 'violations corrected' events)")
     for day, c, hid, why in unread:
         _hold_freshness(MI_COUNTIES[c][1], day, counted=(why != 'deadline'), key=hid)
     if unread:
@@ -23744,11 +23813,12 @@ def fetch_michigan(since_date=None, limit=None):
         whole = len(cut) == len(list_failed) + len(unread)
         _set_group_status(MI_GROUP, 'skipped' if whole else 'error',
                           f"{len(list_failed)} county-days not listed, {len(unread)} inspections unread")
-    by_county = collections_Counter(r['source'] for r in results)
+    scored = [r for r in results if not r.get('followup_status')]
+    by_county = collections_Counter(r['source'] for r in scored)
     newest = {}
-    for r in results:
+    for r in scored:
         newest[r['source']] = max(newest.get(r['source'], ''), r['inspection_date'])
-    log.info(f"Michigan counties: {len(results)} inspections; "
+    log.info(f"Michigan counties: {len(scored)} inspections; "
              + ', '.join(f"{s.split(' County')[0].replace('Public Health ', '')} {n} (newest {newest[s]})"
                          for s, n in by_county.most_common()))
     return results
@@ -23801,6 +23871,11 @@ LAKE_TEST_WINDOW_DAYS = 7
 LAKE_UNREAD_ERROR_MIN = 25
 LAKE_MIN_GRID_MARKS = 20              # circled marks among items 1-29 on a real report
 LAKE_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+# A follow-up report whose grid marks nothing OUT found every item corrected:
+# it ships as an ungraded 'violations_corrected' event, the "Corrected" tag
+# (owner decision 2026-12-03); any other follow-up ships nothing, and an
+# unread one is never held (a tag, not a grade).
+LAKE_FOLLOWUP_RE = re.compile(r'\bfollow[\s-]?up\b|\bre-?inspection\b', re.I)
 LAKE_CLOSED_TYPE_RE = re.compile(r'^\s*closed facility\b', re.I)
 LAKE_TIERS = {'P': 'priority', 'PF': 'priority_foundation', 'C': 'core'}
 LAKE_ROW_RE = re.compile(
@@ -24054,7 +24129,7 @@ def fetch_lake_il(since_date=None, limit=None):
             return item, None, str(e)[:80]
         return item, fac, '' if fac else 'no header or no inspection on the facility page'
 
-    todo, fac_failed, types, closed, no_town = [], [], collections_Counter(), 0, 0
+    todo, followups, fac_failed, types, closed, no_town = [], [], [], collections_Counter(), 0, 0
     with ThreadPoolExecutor(max_workers=LAKE_WORKERS) as pool:
         for (pid, name), fac, why in pool.map(read_facility, facilities):
             if fac is None:
@@ -24072,6 +24147,8 @@ def fetch_lake_il(since_date=None, limit=None):
                 types[insp[2]] += 1
                 if LAKE_ROUTINE_RE.match(insp[2]):
                     todo.append((fac, insp))
+                elif LAKE_FOLLOWUP_RE.search(insp[2]):
+                    followups.append((fac, insp))
     for pid, why in fac_failed:
         _hold_window_start(LAKE_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{pid}')
     if fac_failed:
@@ -24107,6 +24184,19 @@ def fetch_lake_il(since_date=None, limit=None):
             unknown += unk
             cited += len(rec['violations'])
             results.append(rec)
+    corrected = 0
+    with ThreadPoolExecutor(max_workers=LAKE_WORKERS) as pool:
+        for (fac, insp), report, why in pool.map(read_report, followups):
+            if report is None or report['out'] or report['lines']:
+                continue
+            rec, _ = _lake_record(fac, insp, report)
+            rec.update(risk_score=None, results='Violations corrected',
+                       followup_status='violations_corrected')
+            results.append(rec)
+            corrected += 1
+    if followups:
+        log.info(f"  Lake County IL: {corrected} of {len(followups)} follow-ups found every item corrected "
+                 f"(ungraded 'violations corrected' events)")
     for date, iid, why in unread:
         _hold_freshness(LAKE_SOURCE, date, counted=(why != 'deadline'), key=iid)
     if unread:
@@ -24129,7 +24219,8 @@ def fetch_lake_il(since_date=None, limit=None):
     if limit:
         results = results[-limit:]
     newest = max((r['inspection_date'] for r in results), default='')
-    log.info(f"Lake County IL: {len(results)} routine inspections (newest {newest or 'none'})")
+    log.info(f"Lake County IL: {len(results) - corrected} routine inspections and {corrected} corrected "
+             f"follow-ups (newest {newest or 'none'})")
     return results
 
 
@@ -27348,16 +27439,20 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     from collections import defaultdict as _dd
 
     restaurants = _dd(list)
-    # Newest reopening clearance per restaurant: shown as a "Reopened" tag
-    # (`ro`), never graded (owner decision 2026-12-02).
-    reopened = {}
+    # Newest ungraded follow-up per restaurant and kind: a reopening clearance
+    # is the "Reopened" tag (`ro`, owner decision 2026-12-02), a follow-up
+    # that found every item corrected the "Corrected" tag (`fx`, 2026-12-03).
+    # Neither is ever graded.
+    tag_keys = {'cleared_to_reopen': 'ro', 'violations_corrected': 'fx'}
+    followup_tags = {k: {} for k in tag_keys.values()}
     for insp in all_inspections:
         if insp.get('followup_status'):
-            if insp['followup_status'] == 'cleared_to_reopen':
+            key = tag_keys.get(insp['followup_status'])
+            if key:
                 rid = insp.get('_id') or make_restaurant_id(insp['name'], insp['address'], insp['city'])
                 day = str(insp.get('inspection_date') or '')[:10]
-                if day > reopened.get(rid, ''):
-                    reopened[rid] = day
+                if day > followup_tags[key].get(rid, ''):
+                    followup_tags[key][rid] = day
             continue
         rest_id = make_restaurant_id(insp['name'], insp['address'], insp['city'])
         restaurants[rest_id].append(insp)
@@ -27428,9 +27523,10 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                         rec[k] = (old if rec is new else new)[k]
                 rec['h'] = [[d, s] for d, s in combined]
                 rec['ic'] = (old.get('ic') or 1) + new_dates_added
-                ro = max(old.get('ro') or '', new.get('ro') or '')
-                if ro:
-                    rec['ro'] = ro
+                for key in followup_tags:
+                    tag = max(old.get(key) or '', new.get(key) or '')
+                    if tag:
+                        rec[key] = tag
                 by_id[new['i']] = rec
                 updated += 1
             merged = list(by_id.values())
@@ -27446,12 +27542,13 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     # take effect dataset-wide on the next run rather than only for
     # restaurants that happen to be refetched.
     for rec in records:
-        # A clearance stands until a scored visit on or after its day.
-        ro = max(str(rec.get('ro') or ''), reopened.get(rec.get('i'), ''))
-        if ro and ro >= str(rec.get('d') or ''):
-            rec['ro'] = ro
-        else:
-            rec.pop('ro', None)
+        # A follow-up tag stands until a scored visit on or after its day.
+        for key, days in followup_tags.items():
+            tag = max(str(rec.get(key) or ''), days.get(rec.get('i'), ''))
+            if tag and tag >= str(rec.get('d') or ''):
+                rec[key] = tag
+            else:
+                rec.pop(key, None)
         _apply_grades(rec)
         if rec.get('s'):
             rec['s'] = state_code(rec['s'])   # heals spelled-out states kept from earlier runs
@@ -27556,7 +27653,7 @@ CREATE TABLE IF NOT EXISTS inspection_followups (
   id TEXT PRIMARY KEY,
   restaurant_id TEXT NOT NULL,
   inspection_date TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status = 'cleared_to_reopen'),
+  status TEXT NOT NULL CHECK (status IN ('cleared_to_reopen', 'violations_corrected')),
   source_url TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_followups_restaurant
@@ -27566,20 +27663,28 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 
 # Sources whose reopening rows have no page of their own: the follow-up links
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
-FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL})
+FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL})
+# Ungraded follow-up events (inspection_followups.status): a reopening after a
+# closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
+# every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
+FOLLOWUP_STATUSES = ('cleared_to_reopen', 'violations_corrected')
 
 
 def _d1_followup_row(rest_id, record):
     url, day = record.get('source_url', ''), record.get('inspection_date', '')
-    if (record.get('followup_status') != 'cleared_to_reopen'
+    if (record.get('followup_status') not in FOLLOWUP_STATUSES
             or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day or '')):
         return None
     if re.fullmatch(r'https://inspections\.myhealthdepartment\.com/'
                     r'[a-z0-9_-]+/inspection/\?inspectionID='
-                    r'[a-fA-F0-9-]{36}', url or ''):
+                    r'[a-fA-F0-9-]{36}', url or '') or re.fullmatch(
+                        r'https://il\.healthinspections\.us/_templates/132/Food%20Inspection/'
+                        r'_report_full\.cfm\?inspectionID=\d+', url or ''):
         key = f'{rest_id}|{url.lower()}'
     elif url in FOLLOWUP_DATASET_URLS:
         key = f'{rest_id}|{url.lower()}|{day}'
+        if record['followup_status'] != 'cleared_to_reopen':
+            key += '|' + record['followup_status']
     else:
         return None
     follow_id = hashlib.sha256(key.encode()).hexdigest()[:24]
@@ -28547,9 +28652,18 @@ def main():
     # (the group name is the report row and the freshness key). Records the
     # source published without coordinates are geocoded the usual way; a
     # source whose rows all carry coordinates has nothing to fill.
+    # These fetchers read `limit` as "test run": a few counties, letters or
+    # facilities (Michigan's two test counties, Oklahoma's two, Salt Lake's two
+    # list pages, 40 facilities in Mississippi, Lake County, Camden County and
+    # Mendocino, 80 in Snohomish and Anchorage). Weekly mode's 50,000 record
+    # cap is for the Socrata $limit, so they get no limit outside test mode;
+    # the 2026-12-02 Wednesday run read two of Oklahoma's 77 counties and two
+    # of Salt Lake County's 56 list pages this way.
+    expansion_limit = record_limit if args.mode == 'test' else None
+
     def _expansion_job(group, fetcher):
         def run():
-            data = fetcher(since_date=api_since(group), limit=record_limit)
+            data = fetcher(since_date=api_since(group), limit=expansion_limit)
             geocode_missing_coords(data)
             return data
         return run
