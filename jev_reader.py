@@ -1738,6 +1738,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Missoula Public Health', 'Gallatin City-County Health Department',
     'Flathead City-County Health Department', 'Kansas City MO Health Department',
     'Platte County Health Department', 'Clay County Public Health Center',
+    'Eastern Idaho Public Health',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -1797,6 +1798,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Lake County, IL (2026-11-30): the county prints P / PF / C on every
     # cited provision of its report; no score published.
     'Lake County IL Health Department',
+    # Maine and Southwest District Health ID (2026-12-03): no score; the
+    # state's critical mark / the severity each citation states.
+    'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
     # Camden County, NJ (2026-11-30): no score; each cited New Jersey form
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.
@@ -1841,6 +1845,7 @@ SOURCE_TIER_SOURCES = frozenset({
     'Missoula Public Health', 'Gallatin City-County Health Department',
     'Flathead City-County Health Department', 'Kansas City MO Health Department',
     'Platte County Health Department', 'Clay County Public Health Center',
+    'Eastern Idaho Public Health',
     # Colorado's state designation, printed by CDPHE and carried by the
     # cited section on Pueblo's and Mesa County's lines, printed in brackets
     # on El Paso County's, and read off the form's item number on the lines
@@ -1923,6 +1928,12 @@ SOURCE_TIER_SOURCES = frozenset({
     # Lake County, IL (2026-11-30): the county prints P / PF / C on every
     # cited provision of its report; no score published.
     'Lake County IL Health Department',
+    # Maine and Southwest District Health ID (2026-12-03): no score; the
+    # state's critical mark / the severity each citation states.
+    'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
+    # Vermont (2026-12-03): the state's own Rating Score; its critical mark
+    # labels the line.
+    'Vermont Department of Health',
     # Camden County, NJ (2026-11-30): no score; each cited New Jersey form
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.

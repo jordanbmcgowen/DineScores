@@ -20367,6 +20367,19 @@ IO_PORTALS = {
         'city_map': {'Nkc': 'North Kansas City', 'N Kansas City': 'North Kansas City',
                      'N. Kansas City': 'North Kansas City'},
     },
+    # Eastern Idaho Public Health (Bonneville, Jefferson, Madison, Fremont,
+    # Teton, Clark, Custer and Lemhi counties: Idaho Falls, Ammon, Rexburg,
+    # Rigby, Driggs, Salmon). Linked from the district's own site
+    # (inspectionsonline.us/foodsafety/idbonnevilleidahofalls, which frames
+    # id/bonnevilleidahofalls/inspect.nsf). Read 2026-12-03 for 2026-11-01..
+    # 12-03: 221 food inspections (134 routine, 85 follow-ups), A 198, B 21,
+    # C 2. Its lines print the Food Code section and the rule's text; the
+    # Critical marks are Idaho's (the 2017 Food Code's P / Pf items).
+    'eiph': {
+        'group': 'Eastern Idaho', 'source': 'Eastern Idaho Public Health', 'prefix': 'eiph',
+        'db': 'id/bonnevilleidahofalls/inspect.nsf', 'state': 'ID', 'default_city': 'Idaho Falls', 'metro': '',
+        'grade': False, 'chunk_days': 15, 'history_start': '2025-11-01',
+    },
 }
 _IO_COUNT_RE = re.compile(r'<h4>\s*(\d+)\s+documents?\s+(?:returned;\s*(\d+)\s+)?found\s*</h4>', re.I)
 _IO_ROW_SPLIT = "<DIV class='gt row'>"
@@ -20903,6 +20916,13 @@ def fetch_platte(since_date=None, limit=None):
     Paragon Inspections Online: no official score, risk_score from the
     county's Critical / Non-critical tiers."""
     return _fetch_paragon('platte', since_date, limit)
+
+
+def fetch_eastern_idaho(since_date=None, limit=None):
+    """Eastern Idaho Public Health (Idaho Falls, Rexburg, Rigby, Driggs,
+    Salmon) on Paragon Inspections Online: no official score, risk_score
+    from the district's Critical / Non-critical tiers."""
+    return _fetch_paragon('eiph', since_date, limit)
 
 
 def fetch_clay(since_date=None, limit=None):
@@ -25229,6 +25249,592 @@ def fetch_madison_in(since_date=None, limit=None):
     return _tp_fetch(cfg, since_date, limit)
 
 
+# ─── MAINE (Health Inspection Program, statewide) ───────────────────────────
+# Maine CDC's Health Inspection Program licenses and inspects eating places
+# statewide except in the towns that run their own program, and posts
+# every inspection of the last three years on apps.web.maine.gov/online/
+# hip_search (probed 2026-12-03). The search is a form (a CSRF token from
+# the search page, then a POST that redirects to the results page) taking
+# an inspection date range; the results list one row per establishment
+# ('<licence no> - <name>', 'STREET, TOWN, ME ZIP', the county, the licence
+# type and a link per inspection in the range) and print the row count.
+# Each inspection's page gives the purpose, the state's Pass / Fail, its
+# Critical and Non-critical counts and the cited Food Code sections with
+# the state's standard wording, the critical ones marked in red. No score
+# is published: a critical line is priority, the rest core (Louisiana's
+# rule), 100 - 5C - NC. The lines must number C + NC or the inspection is
+# unread (dropped and held). The wording is the state's, not the
+# inspector's: 'Pests found on premises due to not ...' names no pest and
+# carries the pest chip without an F. REGULAR visits only (NEWOWNER is the
+# opening visit of a new owner, FOLLOW_UP_FULL restates what was open);
+# eating-place licences only (school kitchens, mobile, temporary and
+# caterer-only licences, lodging and camps are left out). The state posts
+# about a month late, so the window never starts later than
+# ME_REREAD_DAYS ago.
+ME_BASE = 'https://apps.web.maine.gov/online/hip_search/'
+ME_GROUP = 'Maine'
+ME_SOURCE = 'Maine CDC Health Inspection Program'
+ME_HISTORY_START = '2024-12-01'      # routine visits are biennial
+ME_REREAD_DAYS = 75
+ME_CHUNK_DAYS = 31
+ME_WORKERS = 2
+ME_REREAD_PAUSE = 60
+ME_DELAY = 0.3
+ME_TIMEOUT = 120
+ME_RETRIES = 3
+ME_SHIP_TYPE_RE = re.compile(
+    r'^(?:MUN - )?EATING (?:PLACE TIER \d|PLACE - TAKEOUT|PLACE - LIMITED MENU|AND (?:CATERING|LODGING|CAMPGROUND))\s*$')
+ME_ROUTINE = 'REGULAR'
+ME_ROW_RE = re.compile(r'<tr>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>', re.S)
+ME_FOUND_RE = re.compile(r'<strong>\s*(\d+) inspections? found\s*</strong>', re.I)
+ME_LINK_RE = re.compile(r'detail-(\d+)\.html">\s*(\d{4}-\d{2}-\d{2})\s*<')
+ME_ADDR_RE = re.compile(r'^(.*),\s*([^,]+),\s*ME\s+(\d{5})(?:-\d{4})?\s*$', re.I)
+ME_FOOD_CODE_RE = re.compile(r'^\d-\d{3}')
+ME_COUNTS_RE = re.compile(r'(\d+) Critical</span>\s*,\s*(\d+) Non-critical', re.I)
+ME_EXCLUDED_NAME_RE = re.compile(
+    r"\bmobile\b|\bfood truck\b|\btrailer\b|\bconcessions?\b|\bcommissary\b|\bchurch\b|\bparish\b|"
+    r"\bnursing\b|\brehab\b|\bassisted living\b|\bsenior (?:center|living|citizens)\b|\bcorrectional\b|"
+    r"\bjail\b|\bhospital\b|\bsummer camp\b|\bgrange\b|\blegion\b|\bvfw\b", re.I)
+
+
+def _me_text(fragment):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', fragment or '')).replace('\xa0', ' ').split())
+
+
+def _me_request(session, method, url, **kw):
+    for attempt in range(ME_RETRIES):
+        if attempt and _past_deadline():
+            break
+        try:
+            r = session.request(method, url, timeout=ME_TIMEOUT,
+                                headers={'User-Agent': CHROME_UA, 'Referer': ME_BASE + 'health-inspection-search.html'},
+                                **kw)
+            if r.status_code == 200:
+                return r.text
+            if r.status_code in (400, 404, 410):
+                return None
+        except requests.RequestException:
+            pass
+        time.sleep(5 * (attempt + 1))
+    return None
+
+
+def _me_search(start, end):
+    """Rows of one date-range search: [(licence, name, address, type,
+    [(detail id, date)])]. Raises when the page cannot be read or its row
+    count disagrees with the count it prints."""
+    s = requests.Session()
+    page = _me_request(s, 'GET', ME_BASE + 'health-inspection-search.html?clear=true')
+    m = re.search(r'name="_csrf" value="([^"]+)"', page or '')
+    if not m:
+        raise RuntimeError(f'{ME_GROUP}: search form unreadable')
+    form = {'_csrf': m.group(1), 'name': '', 'startDate': start, 'endDate': end, 'street': '', 'city': '',
+            'zip': '', 'county': '', 'licenseType': '', 'inspectionType': ''}
+    page = _me_request(s, 'POST', ME_BASE + 'health-inspection-search.html', data=form)
+    if page is None or 'Search Results' not in page:
+        page = _me_request(s, 'GET', ME_BASE + 'health-inspection-search-results.html')
+    return _me_parse_results(page, start, end)
+
+
+def _me_parse_results(page, start, end):
+    found = ME_FOUND_RE.search(page or '')
+    if not found:
+        raise RuntimeError(f'{ME_GROUP}: results for {start}..{end} unreadable')
+    body = page[page.find('<tbody>'):page.find('</tbody>')]
+    rows = []
+    for c1, c2, c3, _ in ME_ROW_RE.findall(body):
+        parts = [p.strip() for p in re.split(r'<br\s*/?>', c1)]
+        head = _me_text(parts[0]) if parts else ''
+        hm = re.match(r'^(\d+)\s*-\s*(.*)$', head)
+        if not hm:
+            raise RuntimeError(f'{ME_GROUP}: a result row has no licence number: {head[:60]!r}')
+        rows.append((hm.group(1), hm.group(2), _me_text(parts[1]) if len(parts) > 1 else '',
+                     _me_text(c2), ME_LINK_RE.findall(c3)))
+    if len(rows) != int(found.group(1)):
+        raise RuntimeError(f'{ME_GROUP}: {start}..{end} lists {len(rows)} rows, the page says {found.group(1)}')
+    return rows
+
+
+def _me_detail(page):
+    """(purpose, date, status, [(critical?, line)], other) of an inspection
+    page (the Food Code lines, and how many lines cite other rules),
+    or None when it cannot be read or its lines do not add up."""
+    if not page or 'Inspection Purpose:' not in page:
+        return None
+    pm = re.search(r'Inspection Purpose:\s*<span[^>]*>([^<]*)', page)
+    dm = re.search(r'Inspection Date:\s*(\d{2})/(\d{2})/(\d{4})', page)
+    sm = re.search(r'Status:\s*([A-Za-z]+)', page)
+    if not pm or not dm:
+        return None
+    date = sane_inspection_date(f'{dm.group(3)}-{dm.group(1)}-{dm.group(2)}')
+    lines = []
+    i = page.find('Violations:')
+    if i >= 0:
+        for frag in re.findall(r'<tr>\s*<td>(.*?)</td>\s*</tr>', page[i:], re.S):
+            text = _me_text(frag)
+            if text:
+                lines.append(('class="error"' in frag, text))
+    cm = ME_COUNTS_RE.search(page)
+    if cm:
+        c, nc = int(cm.group(1)), int(cm.group(2))
+    elif re.search(r'No Violations Noted', page, re.I):
+        c = nc = 0
+    else:
+        return None
+    food = [(crit, t) for crit, t in lines if ME_FOOD_CODE_RE.match(t)]
+    # A licence that is also a campground or lodging cites those rules on the
+    # same page ('8.A.4 - Plans submitted ...', '10-A.(1).a - Guest register
+    # ...'), and the counts take them in on some pages and not on others.
+    # Either way only the Food Code lines ship.
+    if not any(len(ls) == c + nc and sum(1 for crit, _ in ls if crit) == c
+               for ls in (lines, food)):
+        return None
+    return pm.group(1).strip().upper(), date, (sm.group(1) if sm else ''), food, len(lines) - len(food)
+
+
+def _me_violations(lines):
+    """[category, tier, text] per line: the state's critical mark is
+    priority, the rest core. The section prefix stays ('3-501.16.(A).(2) -
+    PHF not maintained at 41 F or less.')."""
+    out = []
+    for crit, text in lines:
+        text = text[:500]
+        cat = classify_violation(text)[0]
+        out.append([cat, 'priority' if crit else 'core', text])
+    return out
+
+
+def fetch_maine(since_date=None, limit=None):
+    """
+    Fetch Maine eating-place inspections from the Health Inspection
+    Program's search (see the section notes): date-range searches in
+    ME_CHUNK_DAYS chunks, then each routine inspection's page, scored on
+    the state's critical / non-critical marks.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    if since_date:
+        floor = (datetime.now() - timedelta(days=ME_REREAD_DAYS)).strftime('%Y-%m-%d')
+        start = min(str(since_date)[:10], floor)
+    else:
+        start = (datetime.now() - timedelta(days=ME_REREAD_DAYS)).strftime('%Y-%m-%d')
+    start = max(start, ME_HISTORY_START) if since_date else start
+    log.info(f"Fetching {ME_GROUP} data (since={start}, limit={limit})")
+    started = time.time()
+    # 1. The listing, chunk by chunk (any unreadable chunk raises: ships nothing).
+    wanted, newest, skipped = {}, '', defaultdict(int)
+    d0 = datetime.strptime(start, '%Y-%m-%d')
+    end_d = datetime.strptime(today, '%Y-%m-%d')
+    while d0 <= end_d:
+        d1 = min(d0 + timedelta(days=ME_CHUNK_DAYS - 1), end_d)
+        a, b = d0.strftime('%Y-%m-%d'), d1.strftime('%Y-%m-%d')
+        if _past_deadline():
+            _hold_freshness(ME_SOURCE, a, counted=False)
+            _set_group_status(ME_GROUP, 'skipped', f'fetch deadline reached while listing {a}')
+            break
+        for lic, name, addr, ltype, links in _me_search(a, b):
+            for did, date in links:
+                newest = max(newest, date)
+                if not (a <= date <= b):
+                    continue
+                if not ME_SHIP_TYPE_RE.match(ltype):
+                    skipped[ltype or '(no type)'] += 1
+                    continue
+                wanted[did] = (lic, name, addr, ltype, date)
+        time.sleep(ME_DELAY)
+        d0 = d1 + timedelta(days=1)
+    order = sorted(wanted, key=lambda k: (wanted[k][4], int(k)))
+    if limit:
+        order = order[-limit:]
+    log.info(f"  {ME_GROUP}: {len(wanted)} eating-place inspections listed since {start}; "
+             f"{sum(skipped.values())} of other licence types left out")
+
+    # 2. Each inspection's page.
+    local = threading.local()
+
+    def work(did):
+        if _past_deadline():
+            return did, 'deadline'
+        if not hasattr(local, 's'):
+            local.s = requests.Session()
+        page = _me_request(local.s, 'GET', f'{ME_BASE}detail-{did}.html')
+        time.sleep(ME_DELAY)
+        return did, page
+
+    pages = {}
+    with ThreadPoolExecutor(max_workers=ME_WORKERS) as pool:
+        for did, page in pool.map(work, order):
+            pages[did] = page
+    # The site drops a burst of requests now and then (23 pages in a row on
+    # the first test run, every one of them readable a minute later): read
+    # each failed page once more, one at a time, after a pause.
+    retry = [did for did in order if pages.get(did) is None]
+    if retry and not _past_deadline():
+        time.sleep(ME_REREAD_PAUSE)
+        s = requests.Session()
+        for did in retry:
+            if _past_deadline():
+                break
+            pages[did] = _me_request(s, 'GET', f'{ME_BASE}detail-{did}.html')
+            time.sleep(ME_DELAY * 2)
+        log.info(f"  {ME_GROUP}: {sum(1 for d in retry if pages.get(d))} of {len(retry)} failed pages read on a second try")
+    records, unread, cut, not_routine = [], 0, 0, 0
+    for did in order:
+        lic, name, addr, ltype, date = wanted[did]
+        page = pages.get(did)
+        if page == 'deadline':
+            cut += 1
+            _hold_freshness(ME_SOURCE, date, counted=False, key=did)
+            continue
+        det = _me_detail(page)
+        if det is None or det[1] != date:
+            unread += 1
+            _hold_freshness(ME_SOURCE, date, counted=True, key=did)
+            continue
+        purpose, _, status, lines, other = det
+        if purpose != ME_ROUTINE:
+            not_routine += 1
+            continue
+        if other and not lines:
+            # Cites only campground or lodging rules: that licence's visit.
+            skipped['campground or lodging visit'] += 1
+            continue
+        nm = _tp_title(name)
+        am = ME_ADDR_RE.match(addr)
+        if not nm or not am or _tp_institutional(nm) or ME_EXCLUDED_NAME_RE.search(nm) \
+                or DFW_HOLE_NON_RESTAURANT_RE.search(nm):
+            skipped['name or address out of scope'] += 1
+            continue
+        violations = _me_violations(lines)
+        score, pv, pfv, cv = calc_risk_score(violations)
+        records.append({
+            'name': nm, 'address': _tp_title(am.group(1)).strip(' ,'), 'city': _tp_title(am.group(2)),
+            'state': 'ME', 'zip': am.group(3),
+            'latitude': None, 'longitude': None, 'inspection_date': date,
+            'original_score': None, 'risk_score': score,
+            'priority_violations': pv, 'priority_foundation_violations': pfv,
+            'core_violations': cv, 'total_violations': len(violations),
+            'violations': violations, 'inspection_type': 'Regular',
+            'results': 'Failed' if status.lower().startswith('fail') else 'Passed',
+            'source': ME_SOURCE, 'source_url': f'{ME_BASE}detail-{did}.html',
+            'source_id': f'me_{did}', 'metro': '',
+        })
+    if cut:
+        _set_group_status(ME_GROUP, 'skipped', f'fetch deadline reached; {cut} inspections not read')
+    if unread >= 10 and unread * 10 > len(order):
+        _set_group_status(ME_GROUP, 'error', f'{unread} of {len(order)} inspection pages unread (held)')
+    if not cut:
+        _note_source_lag(ME_GROUP, newest)
+    log.info(f"{ME_GROUP}: {len(records)} routine inspections from {len(order)} pages read "
+             f"({not_routine} not routine, {unread} unread, {cut} cut); skipped {dict(skipped)}; "
+             f"{time.time() - started:.0f}s")
+    return records
+
+# ─── VERMONT (Department of Health, safefoodinspection.com) ─────────────
+# vtdoh.safefoodinspection.com/Inspection/PublicInspectionSearch.aspx
+# (probed 2026-12-03) is an ASP.NET WebForms search over every licence the
+# Food and Lodging program inspects. The date range filters on each
+# establishment's MOST RECENT inspection (so a range [start, today] lists
+# every establishment with any visit since start); a row carries the name,
+# address, that inspection's date, type and the state's 0-100 Rating Score,
+# and a hidden list of the establishment's past inspections, each with a
+# report button. A report is an ASP.NET postback answering a script that
+# opens /Common/ExternalFileViewer.aspx?ID=..&Key=.., a one-page-or-more PDF
+# (the state form: 44 items, the critical ones starred, debit points per
+# item, "Total Debit Points" and "Rating Score" = 100 - debits; then each
+# cited item as item number, Vermont rule (5-2xx.yy), 'C' when critical,
+# the standard sentence and the inspector's words, and a correct-by date or
+# COS). The official score ships as it is; a critical line is priority, the
+# rest core (labels only). A report is read only when the score equals 100
+# - debits, the grid's score and date agree, and a report with debits cites
+# at least one line (and one with none cites nothing): otherwise it is
+# unread, dropped and held. Licence types come from the report: a
+# restaurant, commercial caterer (store delis and coffee shops are licensed
+# as caterers) or commercial bakery ships; school, home caterer, home
+# bakery, fair stand and lodging licences do not, and schools and churches
+# holding a caterer licence go by name. Routine visits only (Opening, Change
+# of Owner and Follow-up are not routine). The standard sentence of the pest
+# item ("Insects, rodents and vermin inadequately prevented from entering
+# ...") does not trip the text rule; a recorded "rodent excreta pellets"
+# line does.
+VT_URL = 'https://vtdoh.safefoodinspection.com/Inspection/PublicInspectionSearch.aspx'
+VT_HOST = 'https://vtdoh.safefoodinspection.com'
+VT_GROUP = 'Vermont'
+VT_SOURCE = 'Vermont Department of Health'
+VT_HISTORY_START = '2025-12-01'
+VT_REREAD_DAYS = 30
+VT_CHUNK_DAYS = 31
+VT_TIMEOUT = 120
+VT_RETRIES = 3
+VT_DELAY = 0.3
+VT_FIELD_PREFIX = 'ctl00$MainContent$'
+VT_SHIP_LICENSE_RE = re.compile(r'\b(?:Restaurant|Caterer - Commercial|Bakery - (?:Small )?Commercial)', re.I)
+VT_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:U?HSD|USD|SU|SCHOOLS?|SCH|ACADEMY|TECH(?:NICAL)? CENTER|CAREER CENTER|MEETING OF FRIENDS|'
+    r'CHURCH|PARISH|SENIOR CENTER|MEALS ON WHEELS|DAY ?CARE|CHILD ?CARE|PRESCHOOL|CAMP)\b', re.I)
+VT_ROW_RE = re.compile(
+    r'<tr class="Grid(?:Alt)?Item" NonFormattedNameAddress="[^"]*">\s*<td style="width:20%;">(.*?)</td>'
+    r'<td align="center" style="width:10%;">([^<]*)</td><td align="center" style="width:10%;">([^<]*)</td>'
+    r'<td align="center" style="width:10%;">([^<]*)</td>\s*<td align="center" style="width:3%;">\s*'
+    r'<input type="image" name="([^"]+)"(.*?)(?=<tr class="Grid(?:Alt)?Item" NonFormattedNameAddress="[^"]*">\s*<td style="width:20%;">|$)',
+    re.S)
+VT_PAST_RE = re.compile(
+    r'<td align="center">(\d{1,2}/\d{1,2}/\d{4})</td><td align="center" style="width:10%;">([^<]*)</td>'
+    r'<td align="center">\s*<input type="image" name="([^"]+gvPastInspections[^"]+)"')
+VT_FOUND_RE = re.compile(r'(\d+) record\(s\) found')
+VT_ITEM_RE = re.compile(r'^\*?(\d{1,2}(?:\([a-z]\))?)$')
+VT_CODE_RE = re.compile(r'^5-\d{3}\.\d+')
+VT_BOILER = ('Vermont Department of Health', 'State Drive', 'Waterbury', '802-863-7221')
+VT_CSZ_RE = re.compile(r'^(.*?)/\s*VT\s*/\s*(\d{5})', re.I)
+
+
+def _vt_fields(page):
+    """The form's fields as a browser would post them (no buttons)."""
+    f = {}
+    for m in re.finditer(r'<input([^>]*)>', page):
+        a = m.group(1)
+        n = re.search(r'name="([^"]+)"', a)
+        if not n:
+            continue
+        ty = (re.search(r'type="([^"]+)"', a) or [None, 'text'])[1]
+        if ty in ('submit', 'image', 'button') or (ty == 'checkbox' and 'checked' not in a):
+            continue
+        v = re.search(r'value="([^"]*)"', a)
+        f[n.group(1)] = html_lib.unescape(v.group(1)) if v else ''
+    for m in re.finditer(r'<select[^>]*name="([^"]+)"[^>]*>(.*?)</select>', page, re.S):
+        o = re.search(r'<option[^>]*selected="selected"[^>]*value="([^"]*)"', m.group(2)) \
+            or re.search(r'<option[^>]*value="([^"]*)"', m.group(2))
+        f[m.group(1)] = o.group(1) if o else ''
+    f.pop(VT_FIELD_PREFIX + 'btnSearch', None)
+    return f
+
+
+def _vt_post(session, data, binary=False, url=VT_URL):
+    for attempt in range(VT_RETRIES):
+        if attempt and _past_deadline():
+            break
+        try:
+            if data is None:
+                r = session.get(url, timeout=VT_TIMEOUT, headers={'User-Agent': CHROME_UA})
+            else:
+                r = session.post(url, data=data, timeout=VT_TIMEOUT,
+                                 headers={'User-Agent': CHROME_UA, 'Referer': VT_URL})
+            if r.status_code == 200:
+                return r.content if binary else r.text
+        except requests.RequestException:
+            pass
+        time.sleep(5 * (attempt + 1))
+    return None
+
+
+def _vt_join(toks, lo=-1, hi=10 ** 4):
+    return re.sub(r'\s+', ' ', ''.join(t for x, t in toks if lo <= x < hi)).strip()
+
+
+def _vt_report(pdf_bytes):
+    """The report's header, score and cited lines, or None when the PDF
+    cannot be read. Rows come from the stdlib PDF reader as
+    (y, x, bold, text) runs; the columns are told apart by x."""
+    try:
+        pages = _oc_pdf_text_rows(pdf_bytes)
+    except Exception:
+        return None
+    rows = []
+    for pg in pages or []:
+        for row in pg:
+            toks = [(x, t) for (y, x, b, t) in row if x >= 25 and t.strip()]   # x < 25: watermark
+            if toks:
+                rows.append(toks)
+    texts = [_vt_join(r) for r in rows]
+    find = lambda pred: next((k for k, t in enumerate(texts) if pred(t)), None)
+    i = find(lambda t: t.startswith('Establishment'))
+    j = find(lambda t: t.startswith('Physical Address'))
+    k = find(lambda t: t.startswith('Date') and 'Purpose of Inspection' in t)
+    if i is None or j is None or k is None or j <= i or k + 1 >= len(rows):
+        return None
+    rep = {
+        'name': _vt_join(rows[i + 1], 0, 330),
+        'licenses': ' '.join(_vt_join(rows[n], 330) for n in range(i + 1, j)),
+        'street': _vt_join(rows[j + 1], 0, 330),
+        'csz': _vt_join(rows[j + 1], 330),
+        'date': _vt_join(rows[k + 1], 0, 110),
+        'purpose': _vt_join(rows[k + 1], 330),
+    }
+    for label, key in (('Rating Score:', 'score'), ('Total Debit Points:', 'debit')):
+        m = next((re.search(re.escape(label) + r'\s*(\d+)', t) for t in texts if label in t), None)
+        rep[key] = int(m.group(1)) if m else None
+    s = find(lambda t: t.startswith('Number') and 'Code' in t)
+    e = find(lambda t: t.startswith('Inspection Published Comment'))
+    lines = []
+    if s is not None:
+        for r, t in zip(rows[s + 1:e], texts[s + 1:e]):
+            if any(b in t for b in VT_BOILER) or t.startswith(('Page ', 'Item ', 'Number', 'Violations cited',
+                                                               'Observations and Corrective')):
+                continue
+            item, code = _vt_join(r, 0, 60), _vt_join(r, 60, 125)
+            level, words = _vt_join(r, 125, 175), _vt_join(r, 175, 500)
+            if VT_ITEM_RE.match(item) and VT_CODE_RE.match(code):
+                lines.append({'item': VT_ITEM_RE.match(item).group(1), 'code': code,
+                              'critical': level.upper() == 'C', 'words': words})
+            elif lines and not item and not code:
+                lines[-1]['words'] = (lines[-1]['words'] + ' ' + words).strip()
+            else:
+                return None          # a row the layout does not explain
+    rep['lines'] = lines
+    return rep
+
+
+def _vt_violations(lines):
+    """[category, tier, 'NN: rule words'] per cited line."""
+    out = []
+    for ln in lines:
+        text = f"{ln['item']}: {ln['code']} {ln['words']}".strip()[:500]
+        out.append([classify_violation(text)[0], 'priority' if ln['critical'] else 'core', text])
+    return out
+
+
+def _vt_date(mdy):
+    m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{4})$', (mdy or '').strip())
+    return sane_inspection_date(f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}') if m else None
+
+
+def _vt_rows(page):
+    """(name, address text, [(date, type, grid score or None, button)]) per
+    establishment row of a result page: its latest inspection, then its
+    past ones (no score on those)."""
+    out = []
+    for cell, date, typ, score, btn, rest in VT_ROW_RE.findall(page):
+        name = _me_text(cell.split('<BR>')[0] if '<BR>' in cell else cell)
+        divs = re.findall(r'<div[^>]*>(.*?)</div>', cell, re.S)
+        addr = _me_text(divs[0]) if divs else ''
+        visits = [(_vt_date(date), typ.strip(), int(score) if score.strip().isdigit() else None, btn)]
+        for d, t, b in VT_PAST_RE.findall(rest):
+            visits.append((_vt_date(d), t.strip(), None, b))
+        out.append((name, addr, visits))
+    return out
+
+
+def fetch_vermont(since_date=None, limit=None):
+    """
+    Fetch Vermont's routine food inspections (see the section notes): a
+    search on the latest-inspection date, page by page, then each routine
+    visit's report PDF since the window start.
+    """
+    today = datetime.now()
+    floor = (today - timedelta(days=VT_REREAD_DAYS)).strftime('%Y-%m-%d')
+    start = min(str(since_date)[:10], floor) if since_date else floor
+    start = max(start, VT_HISTORY_START)
+    log.info(f"Fetching {VT_GROUP} data (since={start}, limit={limit})")
+    started = time.time()
+    s = requests.Session()
+    records, stats = [], defaultdict(int)
+    newest = ''
+    d0 = datetime.strptime(start, '%Y-%m-%d')
+    # One search over the whole window: the filter is on the latest visit,
+    # so chunking would only split the same establishments differently.
+    first = _vt_post(s, None)
+    if not first or '__VIEWSTATE' not in first:
+        raise RuntimeError('Vermont: search page unreadable')
+    f = _vt_fields(first)
+    f[VT_FIELD_PREFIX + 'dteInspectionBeginDate$txtDate'] = d0.strftime('%m/%d/%Y')
+    f[VT_FIELD_PREFIX + 'dteInspectionEndDate$txtDate'] = today.strftime('%m/%d/%Y')
+    f[VT_FIELD_PREFIX + 'btnSearch'] = 'Search'
+    page = _vt_post(s, f)
+    m = VT_FOUND_RE.search(page or '')
+    if not m:
+        raise RuntimeError('Vermont: search answered no result count')
+    total = int(m.group(1))
+    seen, pn = 0, 1
+    while page:
+        rows = _vt_rows(page)
+        seen += len(rows)
+        fields = _vt_fields(page)
+        for name, addr, visits in rows:
+            for date, typ, grid_score, btn in visits:
+                if not date or date < start:
+                    continue
+                newest = max(newest, date)
+                if typ.lower() != 'routine':
+                    stats['not routine'] += 1
+                    continue
+                if _tp_institutional(name) or VT_EXCLUDED_NAME_RE.search(name):
+                    stats['institution by name'] += 1
+                    continue
+                if limit and len(records) >= limit:
+                    continue
+                if _past_deadline():
+                    stats['cut'] += 1
+                    _hold_freshness(VT_SOURCE, date, counted=False, key=btn)
+                    continue
+                data = dict(fields)
+                data[btn + '.x'], data[btn + '.y'] = '5', '5'
+                ans = _vt_post(s, data)
+                mm = re.search(r"window\.open\('([^']+)'", ans or '')
+                pdf = _vt_post(s, None, binary=True, url=VT_HOST + html_lib.unescape(mm.group(1))) if mm else None
+                time.sleep(VT_DELAY)
+                rep = _vt_report(pdf) if pdf else None
+                key = f'{name}|{date}'
+                if rep is None or _vt_date(rep['date']) != date or rep['score'] is None \
+                        or rep['debit'] is None or rep['score'] != 100 - rep['debit'] \
+                        or (grid_score is not None and rep['score'] != grid_score) \
+                        or (rep['debit'] == 0) != (not rep['lines']):
+                    stats['unread'] += 1
+                    _hold_freshness(VT_SOURCE, date, counted=True, key=key)
+                    continue
+                if not VT_SHIP_LICENSE_RE.search(rep['licenses']):
+                    stats['licence not shipped'] += 1
+                    continue
+                cm = VT_CSZ_RE.match(rep['csz'])
+                city = cm.group(1).strip() if cm else ''
+                zip5 = cm.group(2) if cm else ''
+                street = rep['street']
+                if not city and street and addr.upper().startswith(street.upper()):
+                    city = re.sub(r',\s*VT\b.*$', '', addr[len(street):]).strip()
+                if city and not street:
+                    # The report leaves the street out when it sits on the
+                    # licence rows; the grid has 'street City, VT zip'.
+                    am = re.match(r'^(.*\S)\s+' + re.escape(city) + r',\s*VT\b', addr, re.I)
+                    street = am.group(1) if am else ''
+                nm = _tp_title(name or rep['name'])
+                if not nm or not street or not city:
+                    stats['no name or address'] += 1
+                    continue
+                violations = _vt_violations(rep['lines'])
+                _, pv, pfv, cv = calc_risk_score(violations)
+                records.append({
+                    'name': nm, 'address': _tp_title(street), 'city': _tp_title(city),
+                    'state': 'VT', 'zip': zip5, 'latitude': None, 'longitude': None,
+                    'inspection_date': date, 'original_score': rep['score'],
+                    'risk_score': rep['score'],
+                    'priority_violations': pv, 'priority_foundation_violations': pfv,
+                    'core_violations': cv, 'total_violations': len(violations),
+                    'violations': violations, 'inspection_type': 'Routine', 'results': '',
+                    'source': VT_SOURCE, 'source_url': VT_URL,
+                    'source_id': f"vt_{make_restaurant_id(nm, street, city)}_{date}", 'metro': '',
+                })
+        if _past_deadline():
+            break
+        nxt = re.search(r"__doPostBack\(&#39;ctl00\$MainContent\$gvInspections&#39;,&#39;(Page\$%d)&#39;\)" % (pn + 1), page)
+        if not nxt:
+            break
+        data = dict(fields)
+        data['__EVENTTARGET'] = VT_FIELD_PREFIX + 'gvInspections'
+        data['__EVENTARGUMENT'] = nxt.group(1)
+        page = _vt_post(s, data)
+        pn += 1
+        if page is None:
+            raise RuntimeError(f'Vermont: result page {pn} unreadable')
+    if stats['cut']:
+        _set_group_status(VT_GROUP, 'skipped', f"fetch deadline reached; {stats['cut']} reports not read")
+    elif seen != total:
+        raise RuntimeError(f'Vermont: {seen} rows read of {total} found')
+    if stats['unread'] >= 10 and stats['unread'] * 10 > len(records) + stats['unread']:
+        _set_group_status(VT_GROUP, 'error', f"{stats['unread']} reports unread (held)")
+    if not stats['cut']:
+        _note_source_lag(VT_GROUP, newest)
+    log.info(f"{VT_GROUP}: {len(records)} routine inspections from {total} establishments "
+             f"({pn} pages); {dict(stats)}; {time.time() - started:.0f}s")
+    return records
+
 # ─── RHODE ISLAND (RIDOH, Tyler publicportals, statewide) ───────────────────
 # The Rhode Island Department of Health's Center for Food Protection inspects
 # every food business in the state; it publishes on Tyler's publicportals
@@ -27375,6 +27981,54 @@ def fetch_nevada_ca(since_date=None, limit=None):
     routine inspections from the county's Hedgehog portal, scored on the
     Major / Minor mark of each cited form item (Sonoma's rule)."""
     return _fetch_hedgehog('nevadaca', since_date, limit)
+
+
+# Southwest District Health, Idaho (Canyon, Payette, Washington, Gem,
+# Owyhee and Adams counties: Nampa, Caldwell, Emmett, Weiser, Payette;
+# found 2026-12-03 from the district's 'Environmental Health Portal' link,
+# program 'Food Inspection Results'). The same Hedgehog client as District
+# 10 MI. No score: each citation states Priority / Priority Foundation /
+# Core, 100 - 5P - 2PF - C. hasInfractions is null on every row, but each
+# inspection row carries criticalInfractionCount (Priority and Priority
+# Foundation citations) and nonCriticalInfractionCount (Core): together
+# they are the cross-check for an empty checklist ('count_fields'). Routine
+# visits are 'Standard Frequency Inspection'; follow-ups and pre-opening
+# visits do not ship. The type list is a whitelist: restaurants, cafes,
+# bakeries, taverns, delis, ice cream shops and a supermarket's deli and
+# bakery counters; 'Low Risk' (1,111 permits: farm stands, packaged goods,
+# a garlic farm), markets, convenience stores, schools, mobile units and
+# temporary licences ship nothing.
+SWDH_SHIP_TYPES = frozenset({
+    'Restaurant - Quick Service', 'Restaurant - Full Service', 'Restaurant - Cafeteria', 'Café',
+    'Bakery', 'Tavern', 'Delicatessen', 'Ice Cream/Confectionary',
+    'Supermarket - Deli', 'Supermarket - Bakery',
+})
+HH_PORTALS['swdhid'] = {
+    'group': 'Southwest District Health ID', 'source': 'Southwest District Health (ID)',
+    'prefix': 'swdh',
+    'base': 'https://swdh3.hedgerowsoftware.com/api/v0/portal/',
+    'site': 'https://swdh3.hedgerowsoftware.com/',
+    'program': '740ffdbb-3436-43c6-ace5-eb107c5061e7',
+    'state': 'ID', 'default_city': 'Nampa', 'metro': '',
+    'history_start': '2025-11-01',
+    'list': 'whole', 'list_sort': 'id', 'list_min_rows': 2000,    # 3,013 rows on 2026-12-03
+    'dated_list': True, 'official_score': False, 'results': '',
+    'title_caps': False,
+    'lag_margin_days': 14,
+    'ship_types': SWDH_SHIP_TYPES,
+    'ship_type_re': re.compile(r'^standard frequency inspection$', re.I),
+    'count_fields': ('criticalInfractionCount', 'nonCriticalInfractionCount'),
+    'require_severity': True, 'merge_same_observation': True, 'severity_map': HH_SEVERITY,
+    'title_rewrites': HH2_TITLE_REWRITES,
+    'name_ships': _hh2_name_ships,
+}
+
+
+def fetch_swdh_id(since_date=None, limit=None):
+    """Southwest District Health, Idaho (Nampa, Caldwell, Emmett, Weiser):
+    routine inspections from the district's Hedgehog portal, scored on the
+    severity each citation states."""
+    return _fetch_hedgehog('swdhid', since_date, limit)
 
 
 def fetch_monroe_mi(since_date=None, limit=None):
@@ -30432,6 +31086,8 @@ def main():
             (('philadelphia',), PHL_GROUP, fetch_philadelphia),
             (('montgomerypa',), MC_GROUP, fetch_montgomery_pa),
             (('madisonin', 'anderson'), MAD_GROUP, fetch_madison_in),
+            (('maine', 'portlandme'), ME_GROUP, fetch_maine),
+            (('vermont', 'burlingtonvt'), VT_GROUP, fetch_vermont),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
@@ -30447,6 +31103,7 @@ def main():
             (('bloomingtonmn',), HH_PORTALS['bloomingtonmn']['group'], fetch_bloomington_mn),
             (('monroemi',), HH_PORTALS['monroemi']['group'], fetch_monroe_mi),
             (('nevadaca',), NEVA_GROUP, fetch_nevada_ca),
+            (('swdhid', 'nampa'), HH_PORTALS['swdhid']['group'], fetch_swdh_id),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),
@@ -30479,14 +31136,16 @@ def main():
         return run
     for slugs, slug in ((('missoula',), 'missoula'), (('bozeman', 'gallatin'), 'gallatin'),
                         (('kalispell', 'flathead'), 'flathead'), (('kansascity',), 'kansascity'),
-                        (('platte',), 'platte'), (('clay', 'liberty'), 'clay')):
+                        (('platte',), 'platte'), (('clay', 'liberty'), 'clay'),
+                        (('easternidaho', 'idahofalls'), 'eiph')):
         if any(s in args.cities for s in slugs):
             group = IO_PORTALS[slug]['group']
             socrata_jobs[group] = _paragon_job(group, {'missoula': fetch_missoula, 'gallatin': fetch_gallatin,
                                                        'flathead': fetch_flathead,
                                                        'kansascity': fetch_kansas_city,
                                                        'platte': fetch_platte,
-                                                       'clay': fetch_clay}[slug])
+                                                       'clay': fetch_clay,
+                                                       'eiph': fetch_eastern_idaho}[slug])
 
     # The API-class groups run in a pool WHILE the scraped portals (Tyler,
     # Richardson, Arlington, Orange County, the MHD groups) run on this

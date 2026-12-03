@@ -81,8 +81,11 @@ Low, Holbrook, Winslow), Madison, Henry and Highland counties OH
 (Summersville, Danville, Grafton); and, since 2026-12-03, Indianapolis /
 Marion County IN and fifty-odd Wisconsin local health departments on
 HealthSpace (Milwaukee and its suburbs, Waukesha, Kenosha, Racine, Green
-Bay, Appleton, Oshkosh, Eau Claire, La Crosse, Wausau and more))
+Bay, Appleton, Oshkosh, Eau Claire, La Crosse, Wausau and more), Eastern
+Idaho (Idaho Falls, Rexburg, Salmon) and Southwest District Health ID
+(Nampa, Caldwell, Emmett, Payette, Weiser))
 plus all of
+Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
 health inspects every food business there),
 Kentucky (since 2026-12-03: the state's CDP list, every county but
@@ -2413,6 +2416,81 @@ read yet. The ones worth building next:
   A 186, B 47, C 26, F 20 (its inspectors cite many core items; the F's by
   score have 4+ priority items or a dozen lines).
 
+- **Maine (CDC Health Inspection Program) is scored on the state's
+  critical mark; Vermont ships the state's Rating Score.** Both statewide,
+  Sundays (2026-12-03). **Maine** (`fetch_maine`, `apps.web.maine.gov/
+  online/hip_search`, group 'Maine'): a date-range search (CSRF form, then
+  the results page; the row count must equal "N inspections found", 31-day
+  chunks) lists every licence's inspections with the licence TYPE; only
+  eating places ship (`ME_SHIP_TYPE_RE`: tiers, takeout, limited menu,
+  eating and catering / lodging / campground, 'MUN - ' municipal ones),
+  not schools, mobile, temporary, catering-only, lodging, pools or tattoo
+  licences. Each inspection page prints the purpose, the state's
+  Passed / Failed, "N Critical, N Non-critical" and the cited lines (a
+  critical line in a red span). REGULAR visits only. A line is the Food
+  Code section and the state's standard sentence ("6-501.111.(C) - Pests
+  found on premises due to not using proper methods ..." is that sentence,
+  not a recorded pest: the text rule does not fire on it). A licence that
+  is also a campground or lodging cites those rules on the same page
+  (`8.A.4`, `10-A.(1).a`), counted on some pages and not others: only Food
+  Code lines (`ME_FOOD_CODE_RE`) ship, the counts must match either all
+  lines or the food lines, and a visit citing only the other rules is that
+  licence's and is skipped. No score: critical = priority, the rest core,
+  100 - 5P - C. Failed caps nothing (owner to decide). The site dropped a
+  burst of 23 page reads on the first run, all readable a minute later:
+  failed pages are read once more after `ME_REREAD_PAUSE`. Every run
+  re-reads `ME_REREAD_DAYS` (75; the state posts about a month late).
+  Sample (2026-09-19 on): 197 routine inspections, A 134, B 46, C 8, F 9.
+  **Vermont** (`fetch_vermont`, `vtdoh.safefoodinspection.com`, group
+  'Vermont'): an ASP.NET search on each establishment's MOST RECENT
+  inspection date (so [start, today] lists everyone with a visit since
+  start), 15 rows a page, each row carrying its past inspections; every
+  routine visit in the window (latest or past) has its report opened (a
+  postback answering `ExternalFileViewer.aspx?ID=..&Key=..`, a PDF read by
+  the stdlib reader, `_vt_report`). The report gives the licence types,
+  the state's 44-item form with the critical items starred, "Total Debit
+  Points" and "Rating Score" (100 - debits), and each cited line as item,
+  rule (5-2xx.yy), 'C' when critical, the standard sentence and the
+  inspector's words. The Rating Score ships as the score
+  (`original_score` too); the 'C' only labels the line. A report is unread
+  (dropped, held) unless score = 100 - debits, the grid's score and date
+  agree and debits and lines are both zero or both not. Restaurant,
+  commercial caterer (store delis, coffee shops) and commercial bakery
+  licences ship; school, home, fair-stand and lodging licences do not, and
+  schools and a Friends meeting house licensed as caterers go by name
+  (`VT_EXCLUDED_NAME_RE`). The report can leave the street out; the grid's
+  'street City, VT zip' supplies it. The pest item's standard sentence
+  ("Insects, rodents and vermin inadequately prevented from entering ...")
+  does not trip the text rule; inspectors write the finding after it, and
+  recorded droppings do (9 of 163 sampled, all real). Every run reads the
+  last `VT_REREAD_DAYS` (30). Sample (2026-11-03 on): 163 routine
+  inspections, A 133, B 28, C 2 by score, 9 F's by recorded mice.
+- **Idaho: Eastern Idaho Public Health is a Paragon database; Southwest
+  District Health a Hedgehog portal whose inspection rows count the
+  citations.** Sundays (2026-12-03). **Eastern Idaho** (`IO_PORTALS['eiph']`,
+  `id/bonnevilleidahofalls/inspect.nsf`, slug `easternidaho`): the Paragon
+  client as for Clay County MO, no grade; routine and follow-up visits ship
+  as the client does elsewhere. Sample (2026-11-01 on): 221 records, A 198,
+  B 21, C 2. **Southwest District Health** (`HH_PORTALS['swdhid']`,
+  `swdh3.hedgerowsoftware.com`, program 'Food Inspection Results', slug
+  `swdhid`): Canyon, Payette, Washington, Gem, Owyhee and Adams counties.
+  No score: each citation states Priority / Priority Foundation / Core,
+  100 - 5P - 2PF - C. `hasInfractions` is null on every row, but each row
+  carries criticalInfractionCount (P and PF) and nonCriticalInfractionCount
+  (Core), the cross-check for an empty checklist (`count_fields`). Routine
+  visits are 'Standard Frequency Inspection'. `SWDH_SHIP_TYPES` is a
+  whitelist (restaurants, cafes, bakeries, taverns, delis, ice cream, a
+  supermarket's deli and bakery): 'Low Risk' (1,111 permits), markets,
+  convenience stores, schools, mobile units and temporary licences ship
+  nothing. Sample (2026-10-01 on): 193 inspections, A 179, B 13, C 1. Not
+  built: Central District Health (Boise) moved its results to Accela
+  Citizen Access (`aca-prod.accela.com/CDH`); its old LicenseBrowser
+  timed out from a cloud container. South Central (PHD5,
+  `info.phd5.id.gov/HedgehogPortal`): checklists list cited items only and
+  the rows carry no count or flag, so a clean visit cannot be told from an
+  unpublished one. New Mexico publishes nothing online but Albuquerque's
+  weekly PDF; New Hampshire's state portal and Boise's page answer 403 to a
+  cloud container.
 - **Arkansas shows risk-factor items only; Rhode Island's words are in the
   full report.** `fetch_arkansas` (`AR_`, group 'Arkansas', Sundays) reads
   ADH's public search (`foodserviceprod.adh.arkansas.gov`, the ASP.NET page
