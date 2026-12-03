@@ -74,3 +74,41 @@ class CincinnatiOutOfBusinessTests(unittest.TestCase):
     def test_late_posting_groups_reread_a_margin(self):
         self.assertGreaterEqual(dp.LATE_POSTING_REREAD_DAYS, 30)
         self.assertTrue({'Chicago', 'NYC', 'SF', 'Boston', 'Cincinnati'} | {'Montgomery County'} <= dp.LATE_POSTING_GROUPS)
+
+
+class ArlingtonReopeningTests(unittest.TestCase):
+    def rows(self):
+        def row(oid, attempt, score, day, typ='Food Establishment Follow-Up'):
+            return {'attributes': {'OBJECTID': oid, 'FacilityName': 'Gyro and wings ',
+                                   'PropertyAddress': '3811 S COOPER ST  SUITE 2142',
+                                   'Inspection': typ, 'Attempt': attempt,
+                                   'InspectionScore': score, 'InspectionDateText': day},
+                    'geometry': {'x': -97.13, 'y': 32.68}}
+        return [row(1, 'Closed by COA', '76', '3/30/2026', 'Food Establishment Inspection'),
+                row(2, 'Reopened by COA', ' ', '4/1/2026'),
+                row(3, 'Non Scored Followup', ' ', '4/8/2026')]
+
+    def fetch(self):
+        from unittest import mock
+        resp = mock.Mock()
+        resp.json.return_value = {'features': self.rows()}
+        resp.raise_for_status.return_value = None
+        with mock.patch.object(dp.requests, 'get', return_value=resp), \
+                mock.patch.object(dp.time, 'sleep'):
+            return dp.fetch_arlington()
+
+    def test_reopened_row_ships_ungraded_and_other_unscored_rows_do_not(self):
+        out = self.fetch()
+        self.assertEqual([(r['inspection_date'], r.get('followup_status')) for r in out],
+                         [('2026-03-30', None), ('2026-04-01', 'cleared_to_reopen')])
+        self.assertIsNone(out[1]['risk_score'])
+
+    def test_d1_followup_row_keys_dataset_rows_by_date(self):
+        out = self.fetch()
+        rid = dp.make_restaurant_id(out[1]['name'], out[1]['address'], out[1]['city'])
+        a = dp._d1_followup_row(rid, out[1])
+        b = dp._d1_followup_row(rid, dict(out[1], inspection_date='2026-05-01'))
+        self.assertIsNotNone(a)
+        self.assertNotEqual(a.split(',')[0], b.split(',')[0])
+        self.assertIsNone(dp._d1_followup_row(rid, dict(out[1], source_url='https://example.com/x')))
+        self.assertIn('Arlington', dp.LATE_POSTING_GROUPS)

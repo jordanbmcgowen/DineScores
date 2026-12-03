@@ -1,5 +1,11 @@
 // Non-scoring regulatory decisions never enter the grade or score history.
 const OFFICIAL_URL = /^https:\/\/inspections\.myhealthdepartment\.com\/[a-z0-9_-]+\/inspection\/\?inspectionID=[a-f0-9-]{36}$/i;
+// Sources whose reopening rows have no page of their own link to the dataset
+// (FOLLOWUP_DATASET_URLS in the pipeline).
+const DATASET_URLS = new Set([
+  'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about',
+]);
+const officialUrl = url => OFFICIAL_URL.test(url) || DATASET_URLS.has(url);
 
 export async function readFollowups(db, id, restaurantPath, limit = 30, followupId = null) {
   const where = followupId ? 'restaurant_id = ? AND id = ?' : 'restaurant_id = ?';
@@ -11,7 +17,7 @@ export async function readFollowups(db, id, restaurantPath, limit = 30, followup
     query = followupId ? query.bind(id, followupId, limit) : query.bind(id, limit);
     const { results } = await query.all();
     return (results || []).filter(row => row.status === 'cleared_to_reopen' &&
-        /^[a-f0-9]{24}$/.test(row.id) && OFFICIAL_URL.test(row.source_url))
+        /^[a-f0-9]{24}$/.test(row.id) && officialUrl(row.source_url))
       .map(row => ({
         id: row.id, date: row.inspection_date, status: row.status, score: null,
         label: 'Cleared to reopen', report_url: row.source_url,
