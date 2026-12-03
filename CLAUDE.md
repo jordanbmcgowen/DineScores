@@ -84,7 +84,8 @@ HealthSpace (Milwaukee and its suburbs, Waukesha, Kenosha, Racine, Green
 Bay, Appleton, Oshkosh, Eau Claire, La Crosse, Wausau and more), Eastern
 Idaho (Idaho Falls, Rexburg, Salmon) and Southwest District Health ID
 (Nampa, Caldwell, Emmett, Payette, Weiser) and Grand Island NE (Central
-District Health Department: Hall, Hamilton and Merrick counties))
+District Health Department: Hall, Hamilton and Merrick counties) and
+Lincoln NE (Lincoln-Lancaster County))
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -2477,6 +2478,21 @@ read yet. The ones worth building next:
   recorded droppings do (9 of 163 sampled, all real). Every run reads the
   last `VT_REREAD_DAYS` (30). Sample (2026-11-03 on): 163 routine
   inspections, A 133, B 28, C 2 by score, 9 F's by recorded mice.
+- **Lincoln NE is a Hedgehog tenant on the city's own host.**
+  `HH_PORTALS['lincoln']` (`ephportal.lincoln.ne.gov`, program 'Food
+  Inspections', slug `lincolnne`, Sundays, 2026-12-03): read like
+  Southwest District Health ID below, each citation's stated Priority /
+  Priority Foundation / Core, 100 - 5P - 2PF - C. No inspector's words are
+  published, so a line is the form item's title (`rule_placeholder_re`
+  keeps the code text out; the pest and sewage titles are reworded).
+  `hasInfractions` is set on every row. Routine visits only (reason
+  'Routine Regular'; 'Routine AMC' managerial reviews, follow-ups and
+  complaints do not ship). The name's ' - <location>' tail is cut
+  (`_lnk_name`). `LNK_SHIP_TYPES` is a whitelist (full service, fast food,
+  limited food service, bakery). Its inspectors cite a median of four
+  items: sample (2026-09-17 on) 281 inspections, A 180, B 64, C 26, F 11
+  (all by score). Other Hedgehog tenants may sit on their own hosts too:
+  a host answering `/api/v0/portal/siteInfo` is one.
 - **Idaho: Eastern Idaho Public Health is a Paragon database; Southwest
   District Health a Hedgehog portal whose inspection rows count the
   citations.** Sundays (2026-12-03). **Eastern Idaho** (`IO_PORTALS['eiph']`,
