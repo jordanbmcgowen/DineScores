@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <!--  Force IE to use the latest version of its rendering engine -->
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCPHD - Food Inspections</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+    <link href="/Content/css?v=am4rJRfa4UoG0StRQrJdv5OiDIitAk4iP61kXMiVED81" rel="stylesheet"/>
+
+    <script src="/bundles/modernizr?v=inCVuEFe6J4Q07A0AcRsbJic_UE5MwpRMNGcOtk94TE1"></script>
+
+    <script src="/Scripts/jquery-3.4.1.min.js"></script>
+    <script src="/bundles/bootstrap?v=Rc0g6GDBha0U2Ue5txisObdTUK1i4R1sOhOsbTe7GyM1"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <link href="/Content/jquery.dataTables.min.css" rel="stylesheet" />
+    <script src="/Scripts/jquery.dataTables.min.js"></script>
+    <script src="/Scripts/dataTables.buttons.min.js"></script>
+    <script src="/Scripts/jszip.min.js"></script>
+    <script src="/Scripts/pdfmake.min.js"></script>
+    <script src="/Scripts/vfs_fonts.js"></script>
+    <script src="/Scripts/buttons.html5.min.js"></script>
+    <script src="/Scripts/moment.min.js"></script>
+    <script src="/Scripts/datetime-moment.js"></script>
+    <link href="/Content/dataTables.bootstrap4.min.css" rel="stylesheet" />
+    <script src="/Scripts/dataTables.bootstrap4.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin="" />
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    
+</head>
+
+<body>
+<nav class="navbar navbar-dark bg-dark fixed-top">
+    <div class="container">
+        <!--
+        <a class="navbar-brand" href="http://marionhealth.org/">
+            <img src="~/Content/mcphd-logo.jpg" width="30" height="30" alt="">
+        </a>
+        -->
+        
+        <a class="navbar-brand" href="/default.aspx">Food Establishment Inspections</a>
+    </div>
+</nav>
+<div id="bodyDiv" class="container">
+    
+
+
+<script type="text/javascript">
+    $(document).ready(function () {
+        var violations = JSON.parse('[]');
+        var dtConfig = {
+            dom: 'Brtilp',
+            responsive: true,
+            buttons: [
+                {
+                    extend: 'excelHtml5',
+                    title: 'x_Inspections',
+                    exportOptions: {
+                        columns: ':not(.notexport)'
+                    }
+                },
+                {
+                    extend: 'csvHtml5',
+                    title: 'x_Inspections',
+                    exportOptions: {
+                        columns: ':not(.notexport)'
+                    }
+                }
+            ]
+        };
+
+        $('#violationResults').removeClass('d-none');
+
+        if ($('#violationTable')) {
+            $('#violationTable').DataTable(dtConfig);
+        }
+
+        console.log(violations);
+    });
+</script>
+<div class="container">
+    <div class="row">
+        <a href="/Inspection/Index?id=MCPHD-05HIS-00000-003D1&name=x">Return to Inspections</a>
+    </div>
+    <div class="d-flex justify-content-center">
+        <h2>Violations - x - 33299362</h2>
+    </div>
+</div>
+
+<div id="violationResults" class="d-none row table table-striped">
+                <table id="violationTable">
+                    <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Description</th>
+                        <th>Severity</th>
+                        <th>Violation Description</th>
+                    </tr>
+                    </thead>
+                    <tbody id="inspectionTableBody">
+                        <tr>
+                                    <td></td>
+                                    <td>Section 260 - Function of temperature measuring devices</td>
+                                    <td>Core</td>
+                                    <td>No visible thermometer inside truce refrigerator near drive through line. COS manager corrected. </td>
+                                </tr>
+                        <tr>
+                                    <td></td>
+                                    <td>Section 189 - Food storage</td>
+                                    <td>Core</td>
+                                    <td>Observed boxes of food on floor in walk-in freezer. </td>
+                                </tr>
+                        <tr>
+                                    <td></td>
+                                    <td>Section 363 - Plumbing system maintained in good repair</td>
+                                    <td>Core</td>
+                                    <td>Leak at second faucet. COS manager corrected </td>
+                                </tr>
+                        <tr>
+                                    <td></td>
+                                    <td>Section 449 - Cleaning of plumbing fixtures</td>
+                                    <td>Core</td>
+                                    <td>Inside hand sink near proofer is soiled. COS manager corrected. </td>
+                                </tr>
+                        <tr>
+                                    <td></td>
+                                    <td>Section 443 - Physical structures; restrictions and frequency of cleaning</td>
+                                    <td>Core</td>
+                                    <td>1.Floors in back area are soiled.
+</td>
+                                </tr>
+                    </tbody>
+                </table>
+
+</div>
+
+
+    <!--
+    <div class="container site_footer">
+        <div class="row">
+            <hr/>
+            <footer>
+                <p>&copy; 2026 - Pool Sites</p>
+            </footer>
+        </div>
+    </div>
+    -->
+</div>
+</body>
+</html>

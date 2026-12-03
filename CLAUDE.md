@@ -78,8 +78,13 @@ WV (Union, Peterstown), and eight tenants that were empty in November:
 Henry and Stark counties IL (Geneseo, Kewanee), Navajo County AZ (Show
 Low, Holbrook, Winslow), Madison, Henry and Highland counties OH
 (London, Napoleon, Hillsboro) and Nicholas, Boone and Taylor counties WV
-(Summersville, Danville, Grafton))
+(Summersville, Danville, Grafton); and, since 2026-12-03, Indianapolis /
+Marion County IN and fifty-odd Wisconsin local health departments on
+HealthSpace (Milwaukee and its suburbs, Waukesha, Kenosha, Racine, Green
+Bay, Appleton, Oshkosh, Eau Claire, La Crosse, Wausau and more))
 plus all of
+Kentucky (since 2026-12-03: the state's CDP list, every county but
+Louisville's Jefferson, which has its own source),
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
 also carries the county and town health departments that post there; not
 Allegheny/Pittsburgh), North Carolina (since 2026-11-29: every county but
@@ -275,7 +280,7 @@ middleware.
   somersetnj taneycountymo santacruzaz chathamct oakparkil
   montgomerycountyil tehama monroecountywi centralutah pikecountyil
   hancockcountyil clintoncountyil jaspernewtontx henrycountyil
-  navajocountyaz`
+  navajocountyaz healthspacewi`
   (the 39 Ohio health districts of 2026-11-30 and three of 2026-12-02,
   fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
@@ -284,7 +289,8 @@ middleware.
   Benton-Franklin and six more Washington counties, San Luis Obispo
   County, Yavapai County AZ, DeKalb County IL, Johnson and Christian
   counties MO, three more Illinois departments, Somerset County NJ,
-  Taney County MO and the thirteen small tenants of 2026-12-02, about 525; a
+  Taney County MO and the thirteen small tenants of 2026-12-02, about 525,
+  then 'HealthSpace Wisconsin' in the pool beside them; a
   manual run with `cities=thursday` runs this list; not Tuesday or Friday, when the map pins job runs); Wednesdays run the `MHD metros (midweek)` fetch
   group alone: `cuyahoga virginia` (Cuyahoga County and the 33 Virginia VDH
   districts, ~1,200 detail pages = ~5 fifteen-minute ban windows, which
@@ -2338,6 +2344,72 @@ read yet. The ones worth building next:
   (A 74%, F 7%: Washington's points are harsh, as in King County);
   Anchorage from 2023-11-01 because routine visits are a year or more
   apart, 1,681 inspections, 998 places (A 83%, F 1%).
+
+- **Wisconsin's local health departments on HealthSpace are scored on the
+  tier each line states, each code counted once.** `fetch_healthspace_wi`
+  (`HSP_CLIENTS`, group 'HealthSpace Wisconsin', slug `healthspacewi`,
+  Thursdays; found 2026-12-03 by asking
+  `healthinspection.healthspace.com/clients/wi/<name>/web.nsf` for every
+  Wisconsin county and place: an unknown client is a 404; the same sweep
+  over Indiana, Minnesota, New Jersey, Massachusetts and Kentucky found
+  none). These are the agents DATCP leaves the inspecting to, so they do not
+  overlap the MHD `wisconsin` source. Per client: the Food module's facility
+  list (50 rows a page, the XPages pager is a form POST naming the Next
+  link), the page of each facility whose last inspection is in the window
+  (its history: date, type and 'N priority, N priority foundation, N core',
+  plus a 'N repeat' that is not a tier), then each Routine or 30 Day Routine
+  report. A report's lines carry the department's tier word; the history
+  counts each cited CODE once (Brown County writes one cold-holding code up
+  for three foods: three lines, one count), and a report whose distinct
+  (item, code, tier) do not add up to the history is unread (dropped,
+  held). No score: each form item once at its most severe line, 100 - 5P -
+  2PF - C, as for DATCP. The line is 'NN: <section> <observation>' with the
+  tier word some inspectors type first removed; the title is cut (the pest
+  and sewage titles), the correction advice never ships, and a line with no
+  observation ships its title unless it names pests or sewage ('Food Code
+  <section>' then). Only 'Serving Meals' types that are not mobile,
+  transient, school (DPI) or 'Not Serving Meals' ship, institutions by name;
+  Milwaukee's licence numbers are cut off the name (`_hsp_name`). Each
+  department is its own source label (`HSP_SOURCES`, '<department> (WI)');
+  `jev_reader` treats the whole family as source-tiered. Every run re-reads
+  `HSP_REREAD_DAYS` (21). Sample (2026-11-12 on, eight departments): 152
+  routine inspections, A 97, B 41, C 11, F 3.
+- **Kentucky is a snapshot list with the state's score and the cited
+  items' titles, mixed with every other program.** `fetch_kentucky`
+  (`public.cdpehs.com/KYEnvPBL`, `?COUNTY=<alphabetical number>`, one GET
+  for the session URL and one POST setting the page size to 5,000; group
+  'Kentucky', Sundays): one row per permit with its LAST inspection's date
+  and official score ('98' or '98/A'), a follow-up score with no date (not
+  shipped) and the cited items' titles in a hover box. No ZIP, no type, no
+  id. Pools, lodging, mobile home parks, tattoo studios, school sanitation
+  and septic installers share the list: a row ships only when every title
+  it cites is on the food form (`KY_FOOD_ITEMS`, two generations of FDA
+  form wording, any case), or, citing nothing, when its name is none of
+  those (`KY_NONFOOD_NAME_RE`). The score ships as the state's; the item's
+  usual FDA form tier only labels the line (`SOURCE_TIER_SOURCES`). The
+  sewage item ships as 'Wastewater properly disposed' and the pest item in
+  the wording `CITED_PEST_ITEM_TITLES` registers. Jefferson County is
+  skipped (`fetch_louisville`). A county list whose rows do not number its
+  'N Items' is unread (group red); a statewide read under `KY_MIN_ROWS`
+  raises. Every run ships `KY_REREAD_DAYS` (45) back, no holds. First full
+  read (2026-12-03): 28,098 rows, 17,305 inspections in the year, A 97%,
+  F 6 (Kentucky's scores are lenient: a deduction per item).
+- **Marion County IN (Indianapolis) states a severity per citation and no
+  score.** `fetch_marion_in` (`hhcwebfood.hhcorp.org`, group 'Marion
+  County IN', slugs `indianapolis`, Sundays): `/Accela/GetMapRecords` is
+  every licence as GeoJSON (type, status, point, ZIP, last inspection),
+  `/Inspection/Index?id=MCPHD-<id1>-<id2>-<id3>` a licence's visits and
+  `/Violations/Index?id=<visit>` the cited 410 IAC 7-26 sections with the
+  department's Priority / Priority Foundation / Core ('Non-Critical', a
+  county ordinance line, is core) and the inspector's words. Each section
+  once at its most severe, 100 - 5P - 2PF - C; Routine visits only. A
+  routine visit 'In Violation' whose page lists nothing is unread (dropped,
+  held). 'Food Establishment License' records of `MARI_SHIP_TYPES` only:
+  'Type 1-3' are mobile units, and groceries, schools, stadium vendors,
+  pantries and hotel breakfasts are left out. The constants are `MARI_`:
+  `MC_` is Montgomery County PA. Sample (2026-11-03 on): 279 inspections,
+  A 186, B 47, C 26, F 20 (its inspectors cite many core items; the F's by
+  score have 4+ priority items or a dozen lines).
 
 ## Jev violation reader
 
