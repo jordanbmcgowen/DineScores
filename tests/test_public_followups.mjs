@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { handleGet as restaurantPage } from '../functions/restaurant/[slug].js';
 import { handleGet as followupApi } from '../functions/api/restaurants/[id]/followups.js';
 import { getRestaurant } from '../functions/_lib/public_api.js';
+import { attachReopened } from '../functions/_lib/followups.js';
 import { inspectionTimeline } from '../src/inspectionTimeline.js';
 import { restaurantPath } from '../functions/_lib/seo.js';
 
@@ -104,4 +105,22 @@ test('a dataset-linked clearance (Arlington) is shown; another dataset page is n
   assert.ok(html.includes(dataset));
   const other = await open('', database({ list: [{ ...entry, source_url: 'https://example.com/data' }] }));
   assert.doesNotMatch(await other.text(), /Cleared to reopen/);
+});
+
+test('a corrected follow-up (Michigan) is labelled as such and tags area records with fx', async () => {
+  const portal = 'https://swordsolutions.com/inspections/';
+  const fixed = { ...entry, status: 'violations_corrected', source_url: portal };
+  const html = await (await open('', database({ list: [fixed] }))).text();
+  assert.match(html, /Violations corrected on Nov(?:ember)? 16, 2026/);
+  assert.doesNotMatch(html, /Cleared to reopen/);
+  const rows = [{ restaurant_id: id, status: 'violations_corrected', d: '2026-11-16' },
+    { restaurant_id: 'other', status: 'cleared_to_reopen', d: '2026-11-16' },
+    { restaurant_id: id, status: 'something_else', d: '2026-11-20' }];
+  const db = { prepare: () => ({ all: async () => ({ results: rows }) }) };
+  const [tagged, untouched, newer] = await attachReopened(db, [
+    { i: id, d: '2026-11-10' }, { i: 'none', d: '2026-11-10' }, { i: id, d: '2026-11-20' }]);
+  assert.equal(tagged.fx, '2026-11-16');
+  assert.equal(tagged.ro, undefined);
+  assert.equal(untouched.fx, undefined);
+  assert.equal(newer.fx, undefined);
 });

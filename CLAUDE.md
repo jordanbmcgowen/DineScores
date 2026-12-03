@@ -744,6 +744,15 @@ read yet. The ones worth building next:
   record budget alone let the file creep to 24.8 MB as new towns added
   floors. A deploy that fails with no error on the commit is usually this.
   The full dataset lives in D1.
+- **Weekly mode's 50,000 record cap is not a test-run limit.** Many
+  fetchers read `limit` as "test run" (two counties, two list pages, the
+  first 40 facilities), so the expansion jobs get `expansion_limit`, None
+  outside test mode. Until 2026-12-03 they got 50,000: the 2026-12-02
+  Wednesday run read two of Oklahoma's 77 counties and two of Salt Lake
+  County's 56 list pages, and Mississippi, Lake County IL, Camden County,
+  Mendocino, Snohomish, Anchorage and Michigan would have read 40 to 80
+  facilities or two counties on their first Sunday.
+  `tests/test_weekly_limits.py`.
 - **D1 rejects any SQL statement over 100KB** (`SQLITE_TOOBIG`), and its
   file imports are atomic. `write_d1_sql` caps multi-row INSERTs at 40 rows
   AND 80KB (`_d1_row_batches`) — keep both caps on anything that emits SQL.
@@ -828,7 +837,10 @@ read yet. The ones worth building next:
 - **data.js compact field names**: `n`ame, `a`ddress, `c`ity, `s`tate,
   `z`ip, `lt`/`ln` coords, `d`ate, `os` official score, `rs` risk score,
   `ws` weighted, `vg` grade, `inf` infraction chips, `vs` violation
-  summaries, `h` score history, `i` restaurant id, `ic` inspection count.
+  summaries, `h` score history, `i` restaurant id, `ic` inspection count,
+  `ro` / `fx` the date of an ungraded follow-up newer than `d` (a reopening
+  clearance / a follow-up that found every cited item corrected; tags,
+  never a grade).
   `make_restaurant_id(name, address, city)` is the stable join key across
   data.js, D1, and the API — don't change its inputs.
 - **One inspection per restaurant per day: the worst.** Several permits can
@@ -1913,7 +1925,16 @@ read yet. The ones worth building next:
   Windows-1252 bytes (a degree sign): `_mi_decode`. Oakland's listing is
   empty from 2026-03-02 to at least 04-10 while the other counties answer
   normally and no location's history shows a March visit: a gap in what
-  the county posted, not a failed read. First backfill from 2025-11-01
+  the county posted, not a failed read. Follow-ups ship as tags only (owner
+  decision 2026-12-03): a follow-up whose every line's own words say it
+  was corrected (Wayne: "Violation Corrected.", Washtenaw: "ITEM
+  CORRECTED.") is an ungraded `violations_corrected` event, the
+  "Corrected <date>" tag (`fx`) until the next routine visit; any other
+  follow-up, Oakland's included (they reprint the routine words and say
+  nothing), ships nothing, and an unread one is never held.
+  `inspection_followups` takes both statuses since
+  `data/d1_seed_2026-12-03_followup_statuses.sql.gz` (a CHECK cannot change
+  in place, so the seed copies the table). First backfill from 2025-11-01
   (2026-11-30): 10,364 routine inspections, 7,313 places (Wayne 3,109,
   Oakland 1,865, Washtenaw 1,058, Muskegon 471, Livingston 361, Marquette
   230, Grand Traverse 199, Allegan 21); A 81%, F 1.9%. Jev removed 39 regex
@@ -1962,7 +1983,10 @@ read yet. The ones worth building next:
   Routine/Educational visits ship: a Follow-up or Complaint report that
   finds its item corrected cites nothing and would read as a clean 100; a
   facility whose newest entry is 'Closed facility' (out of business) ships
-  nothing. A report is complete when its rows cite exactly the items the
+  nothing. A Follow-up report whose grid marks nothing OUT ships as
+  an ungraded `violations_corrected` event (the "Corrected" tag, never a
+  grade; 633 of 2,608 follow-ups since 2025-11-01); any other follow-up
+  ships nothing and an unread one is never held. A report is complete when its rows cite exactly the items the
   grid marks OUT / X and the header's risk factor count is the number of OUT
   items in 1-29, else unread (dropped, held). Facility pages answer in ~3 s
   each (the reports in 0.3 s), so a year of history is ~40 minutes at 4
