@@ -392,20 +392,20 @@
   },
   "MHD Ohio counties": {
    "last_run": {
-    "at": "2026-12-01",
+    "at": "2026-12-03",
     "detail": "",
-    "latest": "2026-11-30",
-    "records": 3545,
+    "latest": "2026-12-01",
+    "records": 128,
     "status": "ok"
    },
-   "latest": "2026-11-30"
+   "latest": "2026-12-01"
   },
   "MHD West Virginia counties": {
    "last_run": {
     "at": "2026-12-03",
     "detail": "",
-    "latest": "2026-12-02",
-    "records": 29,
+    "latest": "2026-11-24",
+    "records": 122,
     "status": "ok"
    },
    "latest": "2026-12-02"
@@ -872,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261203T002617Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261203T010028Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -883,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 570,
-    "regex": 31
+    "jev": 399,
+    "regex": 50
    },
    "summary": {
-    "jev": 580,
-    "regex": 21
+    "jev": 392,
+    "regex": 57
    }
   },
-  "distinct_texts": 499,
-  "elapsed_s": 17.2,
+  "distinct_texts": 410,
+  "elapsed_s": 19.8,
   "f_vs_regex": {
-   "agree": 268,
+   "agree": 144,
    "jev_only": 0,
-   "regex_only": 1
+   "regex_only": 0
   },
-  "lines": 601,
-  "lines_with_judgment": 601,
+  "lines": 449,
+  "lines_with_judgment": 449,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_verified_alone": 13,
-   "input_tokens": 1719892,
-   "latency_max": 0.2890791893005371,
-   "latency_total": 10.127031564712524,
-   "lines_asked": 499,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 0,
+   "hazard_verified_alone": 3,
+   "input_tokens": 1293455,
+   "latency_max": 0.32385683059692383,
+   "latency_total": 8.231019735336304,
+   "lines_asked": 385,
+   "lines_cached": 25,
    "lines_fallback": 0,
-   "lines_judged": 499,
+   "lines_judged": 385,
    "mode": "decide",
-   "output_tokens": 289792,
+   "output_tokens": 219492,
    "request_failures": 0,
-   "requests": 55
+   "requests": 36
   },
   "record_errors": 0,
-  "records": 444,
-  "records_with_violations": 269,
+  "records": 250,
+  "records_with_violations": 144,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1000,6 +1000,10 @@
   "Berkeley County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-30"
+  },
+  "Boone County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-21"
   },
   "Boston Open Data": {
    "group": "Boston",
@@ -1322,6 +1326,10 @@
    },
    "latest": "2026-11-09"
   },
+  "Grafton-Taylor WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-23"
+  },
   "Grand Traverse County Health Department": {
    "group": "Michigan counties",
    "latest": "2026-03-31"
@@ -1399,6 +1407,14 @@
   "Henry County IL Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-11-25"
+  },
+  "Henry County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-12-01"
+  },
+  "Highland County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-23"
   },
   "Houston Health Dept": {
    "group": "houston",
@@ -1556,6 +1572,10 @@
   "Madison County IN Health Department": {
    "group": "Madison County IN",
    "latest": "2026-11-19"
+  },
+  "Madison County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-12-01"
   },
   "Maricopa County Environmental Services": {
    "group": "Maricopa County",
@@ -2197,6 +2217,10 @@
   "Nevada County Environmental Health (CA)": {
    "group": "Nevada County CA",
    "latest": "2026-11-16"
+  },
+  "Nicholas County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-24"
   },
   "North Carolina county health departments": {
    "group": "North Carolina",
