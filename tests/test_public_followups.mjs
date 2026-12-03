@@ -95,3 +95,13 @@ test('map timeline sorts ungraded rows with scored visits without changing the i
   assert.equal(timeline[1].rs, undefined);
   assert.equal(scored[0].ungraded, undefined);
 });
+
+test('a dataset-linked clearance (Arlington) is shown; another dataset page is not', async () => {
+  const dataset = 'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about';
+  const ok = await open('', database({ list: [{ ...entry, source_url: dataset }] }));
+  const html = await ok.text();
+  assert.match(html, /Cleared to reopen/);
+  assert.ok(html.includes(dataset));
+  const other = await open('', database({ list: [{ ...entry, source_url: 'https://example.com/data' }] }));
+  assert.doesNotMatch(await other.text(), /Cleared to reopen/);
+});

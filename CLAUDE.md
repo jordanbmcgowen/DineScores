@@ -1052,6 +1052,17 @@ read yet. The ones worth building next:
   data.js); a record holding several CAMIS (one address, several permits) is
   never merged. Re-run it on a fresh `export-d1.yml` (`sources` 'NYC Open
   Data') when new splits pile up.
+- **Arlington TX's layer is its whole year, and its reopenings ship
+  ungraded.** The ArcGIS layer (not a snapshot, ~3,900 rows) lists every
+  visit; follow-ups carry no score. `fetch_arlington` ships a blank-score
+  'Reopened by COA' row as a `cleared_to_reopen` follow-up (the "Reopened"
+  tag, never a grade); 'Non Scored Followup' rows still ship nothing. Such
+  rows have no page of their own: the follow-up links to the dataset
+  (`FOLLOWUP_DATASET_URLS`, mirrored in `functions/_lib/followups.js`) and
+  is keyed by restaurant and date. Arlington is in `LATE_POSTING_GROUPS`
+  (a 2026-11-18 pass was posted after the window moved on; ~140 of a
+  year's 3,400 scored visits were missing until
+  `data/d1_seed_2026-12-03_arlington_reread.sql.gz`).
 - **States are two-letter codes on output.** Portals sometimes spell the
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
   (city, state) buckets and skipped the state's coordinate box;

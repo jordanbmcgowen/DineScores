@@ -10471,6 +10471,10 @@ ARLINGTON_LAYER_URL = ('https://gis2.arlingtontx.gov/agsext2/rest/services/'
                        'OpenData/OD_Community/MapServer/7')
 
 
+ARLINGTON_SOURCE_URL = 'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about'
+ARLINGTON_REOPENED_RE = re.compile(r'^\s*reopened by coa\s*$', re.I)
+
+
 def fetch_arlington(since_date=None, limit=None):
     """
     Fetch Arlington, TX food establishment inspections from the city's ArcGIS
@@ -10518,10 +10522,30 @@ def fetch_arlington(since_date=None, limit=None):
                 continue
             if since_date and date_str < str(since_date)[:10]:
                 continue
-            # Score is a string; blank for non-scored follow-ups (skip those)
+            # Score is a string; blank for non-scored follow-ups (skip those),
+            # except the city's reopening after a closure ('Reopened by COA'),
+            # which ships ungraded as a "Reopened" tag (owner decision
+            # 2026-12-02): it never changes the grade.
             try:
                 score = int(str(a.get('InspectionScore', '')).strip())
             except ValueError:
+                if ARLINGTON_REOPENED_RE.match(str(a.get('Attempt') or '')):
+                    results.append({
+                        'name': name.title(),
+                        'address': (a.get('PropertyAddress') or '').strip().title(),
+                        'city': 'Arlington', 'state': 'TX', 'zip': '',
+                        'latitude': geo.get('y'), 'longitude': geo.get('x'),
+                        'inspection_date': date_str,
+                        'original_score': None, 'risk_score': None,
+                        'violations': [],
+                        'inspection_type': a.get('Inspection', ''),
+                        'results': a.get('Attempt', ''),
+                        'followup_status': 'cleared_to_reopen',
+                        'source': 'Arlington Open Data',
+                        'source_url': ARLINGTON_SOURCE_URL,
+                        'source_id': f"arlington_{a.get('OBJECTID', '')}",
+                        'metro': 'DFW',
+                    })
                 continue
             results.append({
                 'name': name.title(),
@@ -10542,7 +10566,7 @@ def fetch_arlington(since_date=None, limit=None):
                 'inspection_type': a.get('Inspection', ''),
                 'results': a.get('Attempt', ''),
                 'source': 'Arlington Open Data',
-                'source_url': 'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about',
+                'source_url': ARLINGTON_SOURCE_URL,
                 'source_id': f"arlington_{a.get('OBJECTID', '')}",
                 'metro': 'DFW',
             })
@@ -10552,7 +10576,9 @@ def fetch_arlington(since_date=None, limit=None):
             break
         offset += page_size
         time.sleep(0.5)
-    log.info(f"Arlington: {len(results)} scored food inspections")
+    reopened = sum(1 for r in results if r.get('followup_status'))
+    log.info(f"Arlington: {len(results) - reopened} scored food inspections, "
+             f"{reopened} ungraded reopenings")
     return results
 
 
@@ -27522,15 +27548,25 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 """
 
 
+# Sources whose reopening rows have no page of their own: the follow-up links
+# to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
+FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL})
+
+
 def _d1_followup_row(rest_id, record):
     url, day = record.get('source_url', ''), record.get('inspection_date', '')
     if (record.get('followup_status') != 'cleared_to_reopen'
-            or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day or '')
-            or not re.fullmatch(r'https://inspections\.myhealthdepartment\.com/'
-                                r'[a-z0-9_-]+/inspection/\?inspectionID='
-                                r'[a-fA-F0-9-]{36}', url or '')):
+            or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day or '')):
         return None
-    follow_id = hashlib.sha256(f'{rest_id}|{url.lower()}'.encode()).hexdigest()[:24]
+    if re.fullmatch(r'https://inspections\.myhealthdepartment\.com/'
+                    r'[a-z0-9_-]+/inspection/\?inspectionID='
+                    r'[a-fA-F0-9-]{36}', url or ''):
+        key = f'{rest_id}|{url.lower()}'
+    elif url in FOLLOWUP_DATASET_URLS:
+        key = f'{rest_id}|{url.lower()}|{day}'
+    else:
+        return None
+    follow_id = hashlib.sha256(key.encode()).hexdigest()[:24]
     return '(' + ','.join(_sql_quote(x) for x in
                           (follow_id, rest_id, day, record['followup_status'], url)) + ')'
 
@@ -27847,11 +27883,12 @@ FRESHNESS_LOOKBACK_API_DAYS = 400     # open-data APIs/CSVs: cheap to re-read
 # fail had a newer one upstream (123 passes, median 15 days later), Chicago 99
 # of 143 F's (re-inspection passes, median 8 days), NYC 19 of 134 closures
 # ('Establishment re-opened by DOHMH'), San Francisco 8 of 66; Cincinnati
-# missed a whole routine visit. These groups re-read this many days every
+# missed a whole routine visit; Arlington's layer (its whole history) posted a
+# 2026-11-18 pass after the window had moved past it. These groups re-read this many days every
 # week (the upserts and the data.js merge are idempotent).
 LATE_POSTING_REREAD_DAYS = 45
 LATE_POSTING_GROUPS = frozenset({'Chicago', 'NYC', 'SF', 'Boston', 'Cincinnati',
-                                 'Montgomery County'})
+                                 'Montgomery County', 'Arlington'})
 FRESHNESS_LOOKBACK_PORTAL_DAYS = 90   # scraped portals: each day costs detail pages;
                                       # the fetch deadline bounds a run, dropped
                                       # (undetailed) days are refetched next time, and
