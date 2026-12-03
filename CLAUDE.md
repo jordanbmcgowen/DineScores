@@ -1052,6 +1052,15 @@ read yet. The ones worth building next:
   data.js); a record holding several CAMIS (one address, several permits) is
   never merged. Re-run it on a fresh `export-d1.yml` (`sources` 'NYC Open
   Data') when new splits pile up.
+- **Houston posts weeks late; every weekly run re-reads 35 days.**
+  Searched 2026-12-02: October listed 500+ visits a week (the search cap),
+  Nov 5-11 302, Nov 12-18 six, Nov 19-25 one. The weekly window started the
+  day before the latest SHIPPED row, so a few early-posted rows carried it
+  past the backlog: the 2026-11-30 run shipped 7 records, and D1 held about
+  850 of October's 2,000+ (backfilled 2026-12-03 from 2026-07-01). Houston
+  now runs in the open-data pool (`socrata_jobs['houston']`, about half an
+  hour of detail pages) with `HOUSTON_REREAD_DAYS`, and skips inspections
+  in the known list before reading their detail pages.
 - **Arlington TX's layer is its whole year, and its reopenings ship
   ungraded.** The ArcGIS layer (not a snapshot, ~3,900 rows) lists every
   visit; follow-ups carry no score. `fetch_arlington` ships a blank-score
