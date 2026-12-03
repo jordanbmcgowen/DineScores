@@ -41,6 +41,13 @@ class MaineTest(unittest.TestCase):
         self.assertNotIn('HOLLIS ELEMENTARY SCHOOL', ships)       # EATING - SCHOOL
         self.assertNotIn('ARTIST, ONE', ships)                    # body piercer
         self.assertNotIn('LOON RIDGE', ships)                     # lodging only
+        # the towns that license their own (Portland, Lewiston) type 'MUN - ...'
+        for typ in ('MUN - EATING PLACE', 'MUN - EATING PLACE TAKEOUT', 'MUN - EATING PLACE - LIMITED MENU',
+                    'EATING PLACE TIER 2'):
+            self.assertTrue(dp.ME_SHIP_TYPE_RE.match(typ), typ)
+        for typ in ('MUN - EATING PLACE - MOBILE', 'MUN - EATING PLACE - TEMPORARY', 'MUN - EATING - SCHOOL',
+                    'EATING PLACE - MOBILE STICK BUILT', 'MUN - CATERING'):
+            self.assertFalse(dp.ME_SHIP_TYPE_RE.match(typ), typ)
         # a row count that disagrees with the printed count raises
         page = _load('maine', 'results_2026-10-22.html').replace('29 inspections found', '30 inspections found')
         with self.assertRaises(RuntimeError):
@@ -128,6 +135,11 @@ class IdahoTest(unittest.TestCase):
         with mock.patch.object(dp, '_fetch_paragon', return_value=[]) as f:
             dp.fetch_eastern_idaho(since_date='2026-11-01')
         f.assert_called_once_with('eiph', '2026-11-01', None)
+        cfg = dp.IO_PORTALS['seiph']
+        self.assertEqual((cfg['db'], cfg['state']), ('id/bannockpocatello/inspect.nsf', 'ID'))
+        with mock.patch.object(dp, '_fetch_paragon', return_value=[]) as f:
+            dp.fetch_southeastern_idaho(since_date='2026-11-01')
+        f.assert_called_once_with('seiph', '2026-11-01', None)
 
     def test_swdh_counts_tell_a_clean_visit(self):
         cfg = dp.HH_PORTALS['swdhid']
@@ -155,14 +167,15 @@ class IdahoTest(unittest.TestCase):
 
 class PolicyTest(unittest.TestCase):
     def test_jev_policy_and_weekly_run(self):
-        for src in (dp.ME_SOURCE, dp.HH_PORTALS['swdhid']['source'], dp.IO_PORTALS['eiph']['source']):
+        for src in (dp.ME_SOURCE, dp.HH_PORTALS['swdhid']['source'], dp.IO_PORTALS['eiph']['source'],
+                    dp.IO_PORTALS['seiph']['source']):
             self.assertIn(src, jev_reader.SOURCE_TIER_SCORE_SOURCES)
             self.assertIn(src, jev_reader.SOURCE_TIER_SOURCES)
         # Vermont's score is the state's own: never re-scored
         self.assertIn(dp.VT_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
         self.assertNotIn(dp.VT_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)
         sunday = _sunday()
-        for slug in ('maine', 'vermont', 'easternidaho', 'swdhid'):
+        for slug in ('maine', 'vermont', 'easternidaho', 'swdhid', 'southeasternidaho'):
             self.assertIn(f' {slug} ', sunday.replace('"', ' '))
 
 

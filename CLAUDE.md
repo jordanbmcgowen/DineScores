@@ -82,7 +82,8 @@ Low, Holbrook, Winslow), Madison, Henry and Highland counties OH
 Marion County IN and fifty-odd Wisconsin local health departments on
 HealthSpace (Milwaukee and its suburbs, Waukesha, Kenosha, Racine, Green
 Bay, Appleton, Oshkosh, Eau Claire, La Crosse, Wausau and more), Eastern
-Idaho (Idaho Falls, Rexburg, Salmon) and Southwest District Health ID
+Idaho (Idaho Falls, Rexburg, Salmon), Southeastern Idaho (Pocatello,
+Chubbuck, Blackfoot, Preston) and Southwest District Health ID
 (Nampa, Caldwell, Emmett, Payette, Weiser) and Grand Island NE (Central
 District Health Department: Hall, Hamilton and Merrick counties) and
 Lincoln NE (Lincoln-Lancaster County) and San Bernardino County CA
@@ -2572,7 +2573,13 @@ read yet. The ones worth building next:
   `id/bonnevilleidahofalls/inspect.nsf`, slug `easternidaho`): the Paragon
   client as for Clay County MO, no grade; routine and follow-up visits ship
   as the client does elsewhere. Sample (2026-11-01 on): 221 records, A 198,
-  B 21, C 2. **Southwest District Health** (`HH_PORTALS['swdhid']`,
+  B 21, C 2. **Southeastern Idaho** (`IO_PORTALS['seiph']`,
+  `id/bannockpocatello/inspect.nsf`, slug `southeasternidaho`) is the same
+  client: 82 records 2026-10-27 on, A 77, B 5. Asking the host for every
+  other Idaho county seat found nothing more. Idaho North Central District
+  (`id.healthinspections.us/idaho`, Lewiston, Moscow) ignores its date
+  filter and the newest visit sampled was 2026-06: not built.
+  **Southwest District Health** (`HH_PORTALS['swdhid']`,
   `swdh3.hedgerowsoftware.com`, program 'Food Inspection Results', slug
   `swdhid`): Canyon, Payette, Washington, Gem, Owyhee and Adams counties.
   No score: each citation states Priority / Priority Foundation / Core,
