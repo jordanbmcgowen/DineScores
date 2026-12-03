@@ -22044,6 +22044,222 @@ def fetch_san_bernardino(since_date=None, limit=None):
     return results
 
 
+# ─── SPRINGFIELD / GREENE COUNTY, MO (the department's own food site) ─────
+# www1.springfieldmo.gov/foodpermits (probed 2026-12-03), an ASP.NET site
+# behind Cloudflare. rss.aspx lists every inspection of the last seven days:
+# the title is 'NAME - street TOWN', the link the establishment's page
+# (EstInsp.aspx?est=<id>), the description '<date> - <type>; Result:
+# <result>', the public notes and 'Priority Violations Found: N <o><li>...
+# </li></o><br>Nonpriority Violations Found: N<o>...</o>'. The establishment
+# pages hold years of history, but the only list of establishments is a name
+# search of postbacks, and the site answers 429 after a few requests a
+# minute (42 establishment pages took twelve minutes on 2026-12-03): a
+# history read would take six hours, so the source ships from the feed
+# alone, one request a run, on the Sunday AND Thursday lists (three or four
+# days apart, inside the feed's seven). A run whose window starts before the
+# feed's reach reports the days it could not see. Each <li> is one
+# violation: 'Observed: <the inspector's words>' then the department's
+# 'Required:' / 'Education Provided:' / 'Corrective Action:' text, which
+# never ships. No score: priority is priority, nonpriority core (100 - 5P -
+# C, as for Maine). A detail whose <li> count is not the count it states is
+# unread (dropped, held). Routine inspections only: a Re-Inspection notes
+# what was corrected. A suspended, revoked or closed permit caps at 65.
+SGF_BASE = 'https://www1.springfieldmo.gov/foodpermits/'
+SGF_GROUP = 'Springfield-Greene County MO'
+SGF_SOURCE = 'Springfield-Greene County Health Department'
+SGF_FEED_DAYS = 7
+SGF_TIMEOUT = 90
+SGF_RETRIES = 4
+SGF_429_WAIT = 90
+SGF_MIN_ITEMS = 5                   # 43 items on a Thursday (2026-12-03)
+SGF_SUSPENDED_RISK_CAP = 65
+SGF_UA = 'DineScores/1.0 (+https://dinescores.com)'
+# Greene County's towns as the department writes them after the street.
+SGF_TOWNS = ('SPRINGFIELD', 'REPUBLIC', 'BATTLEFIELD', 'WILLARD', 'STRAFFORD', 'ASH GROVE',
+             'FAIR GROVE', 'WALNUT GROVE', 'ROGERSVILLE', "BOIS D'ARC", 'BOIS D ARC',
+             'BROOKLINE', 'CAVE SPRING', 'PLEASANT HOPE', 'BILLINGS', 'CLEVER', 'NIXA',
+             'OZARK', 'MARSHFIELD', 'EVERTON', 'MORRISVILLE', 'BRIGHTON', 'HALLTOWN',
+             'GALLOWAY', 'ELWOOD', 'NOBLE HILL')
+SGF_HEAD_RE = re.compile(
+    r'^\s*[A-Za-z]{3}, (?P<date>\d{2} [A-Za-z]{3} \d{4}) [\d:]+ [A-Z]{3}\s*-\s*'
+    r'(?P<type>[^;<]*);\s*Result:\s*(?P<result>[^<]*)')
+SGF_COUNTS_RE = re.compile(
+    r'Priority Violations Found:\s*(\d+)\s*<o>(.*?)</o>\s*<br\s*/?>\s*'
+    r'Nonpriority Violations Found:\s*(\d+)\s*<o>(.*?)</o>\s*$', re.S)
+SGF_ADVICE_RE = re.compile(r'\s*\b(?:Required|Education Provided|Corrective Action|Correction)\s*:.*$',
+                           re.I | re.S)
+SGF_EST_RE = re.compile(r'EstInsp\.aspx\?est=(\d+)')
+
+
+class _SgfError(Exception):
+    pass
+
+
+def _sgf_get(url):
+    last = ''
+    for attempt in range(1, SGF_RETRIES + 1):
+        try:
+            r = requests.get(url, timeout=SGF_TIMEOUT, headers={'User-Agent': SGF_UA})
+            if r.status_code == 200:
+                return r.content.decode('utf-8-sig', 'replace')
+            last = f'HTTP {r.status_code}'
+            if r.status_code == 429 and attempt < SGF_RETRIES and not _past_deadline():
+                time.sleep(SGF_429_WAIT)
+                continue
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if attempt < SGF_RETRIES and not _past_deadline():
+            time.sleep(5 * attempt)
+    raise _SgfError(f'{url}: {last}')
+
+
+def _sgf_text(fragment):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', fragment or '')).split())
+
+
+def _sgf_line(li):
+    """The inspector's words of one <li>, without the department's advice."""
+    t = _sgf_text(li)
+    t = re.sub(r'^Observed\s*:?\s*', '', t, flags=re.I)
+    t = SGF_ADVICE_RE.sub('', t).strip(' .')
+    return t[:500]
+
+
+def _sgf_split_addr(addr):
+    """('Street', 'Town') or None when the town is not one of Greene
+    County's (or the street is empty)."""
+    a = ' '.join(html_lib.unescape(addr or '').split()).upper()
+    for town in sorted(SGF_TOWNS, key=len, reverse=True):
+        if a.endswith(' ' + town):
+            street = a[:-len(town)].strip(' ,')
+            if street:
+                t = "Bois D'Arc" if town.startswith('BOIS D') else town.title()
+                return _dfw_hole_title(street), t
+    return None
+
+
+def _sgf_split_title(title):
+    """(name, street, town) from 'NAME - street TOWN', or None. A name can
+    hold ' - ' itself, so the split is the first one whose right side reads
+    as a numbered street in a county town."""
+    t = ' '.join(html_lib.unescape(title or '').split())
+    parts = t.split(' - ')
+    for i in range(1, len(parts)):
+        right = ' - '.join(parts[i:])
+        addr = _sgf_split_addr(right)
+        if addr and re.match(r'\d', right):
+            return ' - '.join(parts[:i]).strip(), addr[0], addr[1]
+    return None
+
+
+def _sgf_item(item):
+    """One feed item as a dict (est, name, street, town, date, type,
+    result, detail), detail None when its counts do not hold; None when the
+    item does not read at all."""
+    title = re.search(r'<title>(.*?)</title>', item, re.S)
+    link = SGF_EST_RE.search(item)
+    desc = re.search(r'<description>(.*?)</description>', item, re.S)
+    if not (title and link and desc):
+        return None
+    d = html_lib.unescape(desc.group(1))
+    head = SGF_HEAD_RE.match(d)
+    if not head:
+        return None
+    detail = None
+    cm = SGF_COUNTS_RE.search(d)
+    if cm:
+        p_items = re.findall(r'<li>(.*?)</li>', cm.group(2), re.S)
+        n_items = re.findall(r'<li>(.*?)</li>', cm.group(4), re.S)
+        if len(p_items) == int(cm.group(1)) and len(n_items) == int(cm.group(3)):
+            detail = ([_sgf_line(x) for x in p_items], [_sgf_line(x) for x in n_items])
+    split = _sgf_split_title(title.group(1))
+    return {
+        'est': link.group(1), 'split': split, 'title': _sgf_text(title.group(1)),
+        'date': datetime.strptime(head.group('date'), '%d %b %Y').strftime('%Y-%m-%d'),
+        'type': ' '.join(head.group('type').split()), 'result': ' '.join(head.group('result').split()),
+        'detail': detail,
+    }
+
+
+def _sgf_record(e):
+    prio, nonprio = e['detail']
+    violations = []
+    for tier, lines in (('priority', prio), ('core', nonprio)):
+        for line in lines:
+            text = line or 'Violation (no description published)'
+            violations.append([classify_violation(text)[0], tier, text])
+    score, pv, pfv, cv = calc_risk_score(violations)
+    if re.search(r'suspend|closed|revok', e['result'], re.I):
+        score = min(score, SGF_SUSPENDED_RISK_CAP)
+    name, street, town = e['split']
+    return {
+        'name': _dfw_hole_title(name), 'address': street, 'city': town,
+        'state': 'MO', 'zip': '', 'latitude': None, 'longitude': None,
+        'inspection_date': e['date'], 'original_score': None, 'risk_score': score,
+        'priority_violations': pv, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(violations),
+        'violations': violations, 'inspection_type': 'Routine',
+        'results': e['result'],
+        'source': SGF_SOURCE, 'source_url': f"{SGF_BASE}EstInsp.aspx?est={e['est']}",
+        'source_id': f"sgf_{e['est']}_{e['date']}", 'metro': '',
+    }
+
+
+def fetch_springfield_mo(since_date=None, limit=None):
+    """Springfield-Greene County, Missouri: the last seven days' routine
+    inspections from the department's feed (see the section notes)."""
+    now = datetime.now()
+    reach = (now - timedelta(days=SGF_FEED_DAYS)).strftime('%Y-%m-%d')
+    since = str(since_date)[:10] if since_date else reach
+    log.info(f"Fetching {SGF_GROUP} data (since={since}, limit={limit})")
+    try:
+        feed = _sgf_get(f'{SGF_BASE}rss.aspx')
+    except _SgfError as e:
+        raise RuntimeError(f'{SGF_GROUP}: feed failed: {e}') from e
+    items = re.findall(r'<item>(.*?)</item>', feed, re.S)
+    if '<rss' not in feed or len(items) < SGF_MIN_ITEMS:
+        raise RuntimeError(f'{SGF_GROUP}: the feed has {len(items)} items; it changed')
+    results, skipped, unread, seen = [], defaultdict(int), 0, set()
+    for item in items:
+        e = _sgf_item(item)
+        if e is None:
+            unread += 1
+            continue
+        if e['date'] < since:
+            continue
+        if not re.fullmatch(r'routine inspection', e['type'], re.I):
+            skipped['not routine'] += 1
+            continue
+        if not e['split']:
+            skipped['town outside the county list'] += 1
+            log.info(f"  {SGF_GROUP}: no Greene County address in {e['title']!r}")
+            continue
+        name = e['split'][0]
+        if not name or _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+            skipped['institution or not a restaurant'] += 1
+            continue
+        if e['detail'] is None:
+            unread += 1
+            _hold_freshness(SGF_SOURCE, e['date'], key=f"{e['est']}|{e['date']}")
+            continue
+        if (e['est'], e['date']) in seen:
+            continue
+        seen.add((e['est'], e['date']))
+        results.append(_sgf_record(e))
+    if unread:
+        _GROUP_NOTES[SGF_GROUP] = f'{unread} feed item(s) unread'
+        if unread * 5 > len(items):
+            _set_group_status(SGF_GROUP, 'error', f'{unread} of {len(items)} feed items unread')
+    elif since < reach:
+        _GROUP_NOTES[SGF_GROUP] = (f'window starts {since}; the feed reaches back to {reach} only, '
+                                   'so earlier days are not available')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[:limit]
+    log.info(f"{SGF_GROUP}: {len(results)} routine inspections from {len(items)} feed items "
+             f"({unread} unread); skipped {dict(skipped)}")
+    return results
+
 # ─── PHILADELPHIA, PA (Tyler healthinspections.us, facility-history pages) ───
 # The Philadelphia Department of Public Health's Office of Food Protection
 # posts its inspections on a Tyler healthinspections.us portal
@@ -31750,6 +31966,7 @@ def main():
             (('swdhid', 'nampa'), HH_PORTALS['swdhid']['group'], fetch_swdh_id),
             (('lincolnne',), HH_PORTALS['lincoln']['group'], fetch_lincoln_ne),
             (('sanbernardino',), SB_GROUP, fetch_san_bernardino),
+            (('springfieldmo', 'greenecountymo'), SGF_GROUP, fetch_springfield_mo),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),
