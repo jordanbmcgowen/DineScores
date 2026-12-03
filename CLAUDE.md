@@ -86,7 +86,8 @@ Idaho (Idaho Falls, Rexburg, Salmon) and Southwest District Health ID
 (Nampa, Caldwell, Emmett, Payette, Weiser) and Grand Island NE (Central
 District Health Department: Hall, Hamilton and Merrick counties) and
 Lincoln NE (Lincoln-Lancaster County) and San Bernardino County CA
-(San Bernardino, Fontana, Ontario, Rancho Cucamonga, Victorville))
+(San Bernardino, Fontana, Ontario, Rancho Cucamonga, Victorville) and
+Ventura County CA (Oxnard, Thousand Oaks, Simi Valley, Ventura))
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -2479,6 +2480,28 @@ read yet. The ones worth building next:
   recorded droppings do (9 of 163 sampled, all real). Every run reads the
   last `VT_REREAD_DAYS` (30). Sample (2026-11-03 on): 163 routine
   inspections, A 133, B 28, C 2 by score, 9 F's by recorded mice.
+- **Ventura County CA is an EnvisionConnect site whose name search is a
+  substring match.** `EC_SITES['ventura']` (`eco.vcrma.org`, the 'Food
+  Facility Inspections' press agent, slug `ventura`, Sundays, 2026-12-03),
+  read by `_ec_fetch` like Snohomish and Anchorage. `searchFacilities`
+  answers names that CONTAIN the input, 50 rows sorted by name, with no
+  paging, so `_ec_split_contains` reads ZIP by ZIP (`zip_prefixes` 930 and
+  913, narrowed to five digits) and lengthens a full answer's name input
+  by one character (`EC_CONTAINS_CHARS`). On Oxnard's 93030 also
+  lengthening at the front found nothing more (512 of 512, 3,487
+  searches). No score (100 on every row): each line has a degree, 4 major
+  (priority), 3 minor (the keyword tier, never above priority
+  foundation), scored 100 - 5P - 2PF - C (`scale` 'ca-degree'). Codes
+  99xx are the inspector's status notes and never lines; 9998 PERMIT
+  SUSPENDED caps at 65. The line is the inspector's memo. Routine
+  inspections only (`service_re`): follow-ups restate the routine visit.
+  Programs are FinDescriptions ('RESTAURANT 1-49 SEATS'): mobile units,
+  commissaries, remote storage, vendors, markets and the like go by
+  `program_exclude`. The full read is ~21,500 searches (12 minutes at
+  6 workers) plus every facility's programs and inspections (4 more).
+  Sample (2026-11-03 to 12-02): 4,393 facilities listed, 444 routine
+  inspections, A 342, B 64, C 13, F 25 (nine permit suspensions, the rest
+  recorded roaches, droppings or sewage, or 13+ lines).
 - **San Bernardino County CA publishes its score and no lines.**
   `fetch_san_bernardino` (`SB_`, group 'San Bernardino County', slug
   `sanbernardino`, Sundays, 2026-12-03) reads the county's Customer

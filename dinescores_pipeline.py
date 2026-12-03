@@ -25196,6 +25196,29 @@ EC_SITES = {
         'name_exclude': re.compile(
             r'(?<!fixed )mobile\b|push ?cart|\btruck\b|cannabis|marijuana|dispensary|commissary', re.I),
     },
+    # Ventura County CA (2026-12-03; eco.vcrma.org, the 'Food Facility
+    # Inspections' press agent): no score (100 on every row), each line a
+    # degree: 4 is a major violation (cold holding, no hot water, an active
+    # cockroach infestation), 3 a minor one. Codes 99xx are the inspector's
+    # status notes (no violations observed, previous violations corrected,
+    # repeated violations, permit suspended / reinstated, impound notices).
+    'ventura': {
+        'base': 'https://eco.vcrma.org',
+        'oid': 'fc6f4cff-629e-4caa-a7b9-aa7200df7bed',
+        'group': 'Ventura County', 'source': 'Ventura County Environmental Health Division',
+        'state': 'CA', 'id_prefix': 'vc', 'scale': 'ca-degree', 'search_cap': 50,
+        'min_facilities': 3000, 'reread_days': 30,
+        # the search matches names that CONTAIN the input (LIKE '%x%') and
+        # answers 50 rows sorted by name: read ZIP by ZIP, a full answer
+        # split one character longer (`_ec_split_contains`)
+        'match': 'contains', 'zip_prefixes': ('930', '913'),
+        'workers': 6,
+        'service_re': re.compile(r'^INSPECTION, ROUTINE$', re.I),
+        'program_exclude': re.compile(
+            r'mobile|commissary|remote storage|vendor|\btff\b|temporary|cottage|school|caterer|'
+            r'farmers|certified|vending|swap meet|host facility|plan check|wholesale|warehouse|'
+            r'water|pool|\bspa\b|body art|\bmarket\b|liquor|swim', re.I),
+    },
 }
 EC_WORKERS = int(os.environ.get('EC_WORKERS', '3'))
 EC_DELAY = float(os.environ.get('EC_DELAY', '0.1'))
@@ -25207,8 +25230,10 @@ EC_UNREAD_ERROR_MIN = 10              # unread facilities in one run that make i
 EC_MAX_DEPTH = 40                     # characters of a name prefix
 EC_NAME_CHARS = list('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') + list(" #&'.+@()/!,:;\"*$-")
 EC_NAME_REST = "[^A-Z0-9 #&'.+@()/!,:;\"*$-]"      # every character not in EC_NAME_CHARS
+EC_CONTAINS_CHARS = list('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') + list(" &'.-#")
 EC_WA_RED_CODES = 27                  # Washington's form: items 1-27 are red (food safety)
 EC_SEWAGE_TITLE = 'Wastewater properly disposed'
+EC_SUSPENDED_CODE = '9998'            # Ventura's 'PERMIT SUSPENDED' note
 _EC_LOCAL = threading.local()
 
 
@@ -25268,14 +25293,33 @@ def _ec_split(body, rows, cap):
     return out
 
 
+def _ec_split_contains(body, cap):
+    """The searches that replace a full one on a site whose name search is
+    a substring match: the ZIP is narrowed to five digits first, then the
+    name input is lengthened by one character. A facility is found when any
+    run of its own name's characters reaches an answer under the cap, so
+    it is missed only if every such run stays full to the name's end.
+    Checked on Oxnard's 93030 (2026-12-03): also lengthening the inputs at
+    the front found nothing more (512 of 512 places, 3,487 searches)."""
+    name, zp = body.get('FacilityName', ''), body.get('Zip', '')
+    if len(zp) < 5:
+        return [dict(body, Zip=zp + d) for d in '0123456789']
+    if len(name) >= EC_MAX_DEPTH:
+        raise RuntimeError(f'a search for {name!r} in ZIP {zp} still answers {cap} rows')
+    return [dict(body, FacilityName=name + c) for c in EC_CONTAINS_CHARS]
+
+
 def _ec_enumerate(site):
     """({FacilityId: search row}, searches made) for every facility of the
     site. Raises when a search fails or cannot be split: a partial list must
     never read as closures."""
-    cap = EC_SITES[site]['search_cap']
-    found, level, searches = {}, [{}], 0
+    cfg = EC_SITES[site]
+    cap = cfg['search_cap']
+    contains = cfg.get('match') == 'contains'
+    found, searches = {}, 0
+    level = [{'Zip': z} for z in cfg['zip_prefixes']] if contains else [{}]
     while level:
-        with ThreadPoolExecutor(max_workers=EC_WORKERS) as pool:
+        with ThreadPoolExecutor(max_workers=cfg.get('workers', EC_WORKERS)) as pool:
             answers = list(pool.map(lambda b: _ec_call(site, 'searchFacilities', body=b), level))
         searches += len(level)
         nxt = []
@@ -25284,7 +25328,7 @@ def _ec_enumerate(site):
                 if r.get('FacilityId'):
                     found[r['FacilityId']] = r
             if cap and len(rows) >= cap:
-                nxt += _ec_split(body, rows, cap)
+                nxt += _ec_split_contains(body, cap) if contains else _ec_split(body, rows, cap)
         level = nxt
     return found, searches
 
@@ -25323,10 +25367,11 @@ def _ec_facility_ships(fac, cfg):
 
 
 def _ec_program_ships(program, cfg):
-    if str(program.get('ProgramCategory') or '').strip().upper() != 'FOOD':
+    if str(program.get('ProgramCategory') or '').strip().upper() not in ('FOOD', 'FOOD PROGRAM'):
         return False
     ex = cfg.get('program_exclude')
-    return not (ex and ex.search(str(program.get('PE_DESCRIPTION') or '')))
+    desc = str(program.get('PE_DESCRIPTION') or program.get('FinDescription') or '')
+    return not (ex and ex.search(desc))
 
 
 def _ec_observation(memo, scale):
@@ -25335,6 +25380,8 @@ def _ec_observation(memo, scale):
     lines, some of them the quoted rule '(WAC 246-215-...) ...' (which
     names every pest and must not travel with the observation)."""
     memo = str(memo or '').replace('\r', '')
+    if scale == 'ca-degree':                        # the memo is the inspector's words
+        return _mi_sentence(' '.join(memo.split()))
     if scale == 'score':
         m = re.search(r'\*{2,}', memo)
         if not m:
@@ -25362,6 +25409,11 @@ def _ec_line(v, scale):
         title = title.capitalize()
     if scale == 'wa-points':
         tier = 'priority' if code and 0 < int(code.group()) <= EC_WA_RED_CODES else 'core'
+    elif scale == 'ca-degree':
+        # major = priority; a minor never weighs more than priority foundation
+        kw = classify_violation(title)[1]
+        tier = 'priority' if str(v.get('violation_degree')).strip() == '4' else (
+            'priority_foundation' if kw in ('priority', 'priority_foundation') else 'core')
     else:
         degree = str(v.get('violation_degree') or '').strip().upper()
         tier = 'priority' if degree == 'C' or (not degree and (v.get('points') or 0) >= 2) else 'core'
@@ -25383,6 +25435,9 @@ def _ec_record(cfg, fac, insp):
     date = sane_inspection_date(str(insp.get('activity_date') or '')[:10])
     if not date:
         return None, 'no date'
+    svc_re = cfg.get('service_re')
+    if svc_re and not svc_re.match(' '.join(str(insp.get('service') or '').split())):
+        return None, f"service {' '.join(str(insp.get('service') or '').split()) or '(none)'}"
     codes = cfg.get('service_codes')
     if codes and (str(insp.get('servicecode') or '') not in codes
                   or str(insp.get('Category') or '01') != '01'):
@@ -25397,12 +25452,26 @@ def _ec_record(cfg, fac, insp):
     if not name or not street or not city or not oid:
         return None, 'no name, address or id'
     lines = insp.get('violations') or []
+    closed = False
+    if cfg['scale'] == 'ca-degree':
+        notes = [v for v in lines if re.match(r'99\d\d$', str(v.get('violation_code') or ''))]
+        closed = any(str(v.get('violation_code')) == EC_SUSPENDED_CODE for v in notes)
+        lines = [v for v in lines if v not in notes
+                 and str(v.get('violation_degree') or '').strip() in ('3', '4')]
     violations = [_ec_line(v, cfg['scale']) for v in lines]
-    if cfg['scale'] == 'wa-points':
+    if cfg['scale'] == 'ca-degree':
+        pv_ = sum(1 for v in violations if v[1] == 'priority')
+        pf_ = sum(1 for v in violations if v[1] == 'priority_foundation')
+        risk = max(0, 100 - 5 * pv_ - 2 * pf_ - (len(violations) - pv_ - pf_))
+        if closed:
+            risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        original = None
+    elif cfg['scale'] == 'wa-points':
         risk, original = max(0, min(100, 100 - int(round(score)))), int(round(score))
     else:
         risk = original = max(0, min(100, int(round(score))))
     pv = sum(1 for v in violations if v[1] == 'priority')
+    pf = sum(1 for v in violations if v[1] == 'priority_foundation')
     return {
         'name': re.sub(r'(?<=\d)(St|Nd|Rd|Th)\b', lambda m: m.group().lower(), _ok_name(name)),
         'address': street,
@@ -25415,12 +25484,12 @@ def _ec_record(cfg, fac, insp):
         'original_score': original,
         'risk_score': risk,
         'priority_violations': pv,
-        'priority_foundation_violations': 0,
-        'core_violations': len(violations) - pv,
+        'priority_foundation_violations': pf,
+        'core_violations': len(violations) - pv - pf,
         'total_violations': len(violations),
         'violations': violations,
         'inspection_type': _nc_title(' '.join(str(insp.get('service') or '').split())),
-        'results': '',
+        'results': 'Permit suspended' if closed else '',
         'source': cfg['source'],
         'source_url': f"{cfg['base']}/#/pa1/search",
         'source_id': f"{cfg['id_prefix']}_{oid}",
@@ -25441,7 +25510,8 @@ def _ec_fetch(site, since_date=None, limit=None):
         start = min(str(since_date)[:10], (now - timedelta(days=cfg['reread_days'])).strftime(fmt))
     else:
         start = (now - timedelta(days=EC_TEST_WINDOW_DAYS if limit else EC_HISTORY_DAYS)).strftime(fmt)
-    log.info(f"Fetching {group} data (since={start}, limit={limit}, workers={EC_WORKERS})")
+    workers = cfg.get('workers', EC_WORKERS)
+    log.info(f"Fetching {group} data (since={start}, limit={limit}, workers={workers})")
     try:
         facilities, searches = _ec_enumerate(site)
     except requests.RequestException as e:
@@ -25466,7 +25536,7 @@ def _ec_fetch(site, since_date=None, limit=None):
             return fid, None, str(e)[:80]
 
     results, unread, skipped, seen, newest, done = [], [], defaultdict(int), set(), '', 0
-    with ThreadPoolExecutor(max_workers=EC_WORKERS) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         for fid, programs, why in pool.map(read, todo):
             done += 1
             if done % 500 == 0:
@@ -25514,6 +25584,11 @@ def fetch_snohomish(since_date=None, limit=None):
 def fetch_anchorage(since_date=None, limit=None):
     """Municipality of Anchorage AK (Anchorage, Eagle River, Girdwood)."""
     return _ec_fetch('anchorage', since_date, limit)
+
+
+def fetch_ventura(since_date=None, limit=None):
+    """Ventura County CA (Oxnard, Thousand Oaks, Simi Valley, Ventura)."""
+    return _ec_fetch('ventura', since_date, limit)
 
 
 # ─── MONTGOMERY COUNTY, PA (Tyler publicportals, the Georgia/Louisiana API) ──
@@ -31680,6 +31755,7 @@ def main():
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),
             (('snohomish', 'everett'), EC_SITES['snohomish']['group'], fetch_snohomish),
             (('anchorage',), EC_SITES['anchorage']['group'], fetch_anchorage),
+            (('ventura', 'oxnard'), EC_SITES['ventura']['group'], fetch_ventura),
             (('lakeil', 'waukegan'), LAKE_GROUP, fetch_lake_il),
             (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj),
             (('healthspacewi', 'milwaukee', 'waukesha', 'greenbay'), HSP_GROUP, fetch_healthspace_wi),

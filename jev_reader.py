@@ -1804,6 +1804,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # state's critical mark / the severity each citation states.
     'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
     'Lincoln-Lancaster County Health Department',
+    # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
+    # 3 minor).
+    'Ventura County Environmental Health Division',
     # Camden County, NJ (2026-11-30): no score; each cited New Jersey form
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.
@@ -1937,6 +1940,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # state's critical mark / the severity each citation states.
     'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
     'Lincoln-Lancaster County Health Department',
+    # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
+    # 3 minor).
+    'Ventura County Environmental Health Division',
     # Vermont (2026-12-03): the state's own Rating Score; its critical mark
     # labels the line.
     'Vermont Department of Health',
