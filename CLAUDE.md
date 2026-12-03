@@ -83,6 +83,8 @@ Marion County IN and fifty-odd Wisconsin local health departments on
 HealthSpace (Milwaukee and its suburbs, Waukesha, Kenosha, Racine, Green
 Bay, Appleton, Oshkosh, Eau Claire, La Crosse, Wausau and more))
 plus all of
+Arkansas and Rhode Island (since 2026-12-03: each state's department of
+health inspects every food business there),
 Kentucky (since 2026-12-03: the state's CDP list, every county but
 Louisville's Jefferson, which has its own source),
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
@@ -2410,6 +2412,45 @@ read yet. The ones worth building next:
   `MC_` is Montgomery County PA. Sample (2026-11-03 on): 279 inspections,
   A 186, B 47, C 26, F 20 (its inspectors cite many core items; the F's by
   score have 4+ priority items or a dozen lines).
+
+- **Arkansas shows risk-factor items only; Rhode Island's words are in the
+  full report.** `fetch_arkansas` (`AR_`, group 'Arkansas', Sundays) reads
+  ADH's public search (`foodserviceprod.adh.arkansas.gov`, the ASP.NET page
+  Pennsylvania uses, through its own `_ArPage`: the form must post the
+  county and state dropdowns' selected values, and PA's `ddlJurisdiction`
+  field makes it answer 500) one day at a time, one row per inspection, and
+  each routine row's "Observation(s) N" postback, whose lines must number
+  N. A citation '20 CAR 19C-SSS' is Food Code subpart (C+1)-SSS, mapped to
+  its FDA form item (`AR_SUBPART_ITEMS`; 3-501, 2-103 and 3-304 by title
+  words) at the item's usual tier, each item once. The public page lists
+  the form's risk factor items only (no pest, floor or plumbing citation
+  in 1,300 sampled lines), so an Arkansas F comes from the score alone.
+  No type: groceries ship, institutions, mobile units ('... Mobi', the name
+  is cut), pantries and caterers go by name. No id: `source_id` hashes
+  name, address, date and type. The window never starts later than
+  `AR_REREAD_DAYS` (10) ago; a day whose list does not read completely
+  raises, an unread observation page drops and holds its day. Sample
+  (2026-11-30 to 12-02): 346 routine inspections, A 311, B 28, C 6, F 1.
+  `fetch_rhode_island` (`RI_`, group 'Rhode Island', Sundays) is RIDOH's
+  Tyler publicportals tenant (`ri.healthinspections.us/ri`) through
+  `_tp_fetch` (inclusive one-day bounds, id order). The address is one
+  line and the town is read off its end (`RI_PLACES`, longest match, 'N
+  PROVIDENCE' read both ways); a line ending in no known town is skipped
+  and logged. Only 'Seats' licences ship ('Cash Registers' are markets);
+  routine visits only. The history lists the 2017 form items cited, one
+  entry per observation: each item once at its usual tier. `_ri_enrich`
+  reads each cited inspection's full report (`printablePath` from the
+  site root, ~0.5 s) and ships the inspector's words when its item numbers
+  are the history's, else the item titles (same score; never a hold). The
+  report's continuation pages lay the item cell out differently
+  (`RI_OBS_RE` takes both). RIDOH's pest sentence ('The presence of
+  rodents is not controlled as evidenced by rodent droppings') reads as a
+  negation to the text rule, so it ships as '... not controlled.
+  Evidence: rodent droppings' (`RI_NOT_CONTROLLED_RE`). Item 38 ships in
+  the registered pest wording, 52 as 'Wastewater properly disposed'.
+  Licensed care homes ('AdviniaCare', 'The Bridge at Cherry Hill') hold
+  'Seats' licences too; names catch some. `metro` 'Providence'. Sample
+  (2026-11-24 on): 60 routine inspections, A 41, B 13, C 4, F 2.
 
 ## Jev violation reader
 
