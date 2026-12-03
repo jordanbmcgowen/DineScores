@@ -1729,6 +1729,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Marion County IN (Indianapolis, 2026-12-03): no score published; the
     # department's Priority / Priority Foundation / Core on each citation.
     'Marion County Public Health (IN)',
+    # Arkansas and Rhode Island (2026-12-03): no score published; each cited
+    # Food Code provision or form item at its FDA form item's usual tier.
+    'Arkansas Department of Health', 'Rhode Island Department of Health',
     # Paragon Inspections Online: risk computed from each line's printed
     # tier (Montana's Risk Factor/Intervention, Kansas City's Critical);
     # Flathead's is then capped by the county's letter band.
@@ -1834,6 +1837,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Marion County IN (Indianapolis, 2026-12-03): no score published; the
     # department's Priority / Priority Foundation / Core on each citation.
     'Marion County Public Health (IN)',
+    # Arkansas and Rhode Island (2026-12-03): no score published; each cited
+    # Food Code provision or form item at its FDA form item's usual tier.
+    'Arkansas Department of Health', 'Rhode Island Department of Health',
     # Paragon Inspections Online prints every line's tier (Risk Factor/
     # Intervention or Critical versus the rest).
     'Missoula Public Health', 'Gallatin City-County Health Department',

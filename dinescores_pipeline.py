@@ -25835,6 +25835,291 @@ def fetch_vermont(since_date=None, limit=None):
              f"({pn} pages); {dict(stats)}; {time.time() - started:.0f}s")
     return records
 
+# ─── RHODE ISLAND (RIDOH, Tyler publicportals, statewide) ───────────────────
+# The Rhode Island Department of Health's Center for Food Protection inspects
+# every food business in the state; it publishes on Tyler's publicportals
+# product (ri.healthinspections.us/ri), read with the shared _tp_fetch
+# (probed 2026-12-03). The search takes only a last-inspection date range,
+# both bounds INCLUSIVE, rows in id order. A row's address is one line,
+# 'STREET CITY RI ZIP', so the town is read off its end (RI_PLACES: the 39
+# municipalities and the postal villages). The row's 'License Type' is the
+# licence class: 'Seats - ...' licences are restaurants (take-out included)
+# and the only ones that ship; 'Cash Registers' are retail markets, and
+# non-profit kitchens, caterers, mobile units, processors and shippers are
+# other licences.
+#
+# An inspection lists the 2017 FDA form items it cited ('38 - insects,
+# rodents & animals not present'), one entry per observation, no score and
+# no verdict: each item counts once at its usual form tier (_mc_violations),
+# 100 - 5P - 2PF - C. The inspector's words are only in the full report
+# (`printablePath`, ~0.5 s each): 'Violation of Code: <section> <words>
+# New|Repeat Violation. Correct By: <date>' per observation. A report whose
+# item numbers are the history's ships the words; a report that does not load
+# or does not agree ships the item titles (Louisiana's rule: the score is the
+# same either way, never a hold). The pest item ships in the wording
+# CITED_PEST_ITEM_TITLES registers, the sewage item as 'Wastewater properly
+# disposed'. Routine inspections only: a Re-Inspection lists what is still
+# open, complaint visits look at one thing, Opening visits come before the
+# licence. Schools, churches and institutions go by name.
+RI_API = 'https://ri.healthinspections.us/ri/API/index.cfm/'
+RI_PORTAL = 'https://ri.healthinspections.us/ri/'
+RI_GROUP = 'Rhode Island'
+RI_SOURCE = 'Rhode Island Department of Health'
+RI_HISTORY_START = '2025-11-01'
+RI_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+RI_SHIP_LICENCE_RE = re.compile(r'^\s*seats\b', re.I)
+RI_REPORT_WORKERS = 3
+RI_REPORT_DELAY = 0.3
+RI_ITEM_TITLES = {
+    38: 'Insects, rodents, and animals not present',
+    52: 'Wastewater properly disposed',
+}
+RI_OBS_RE = re.compile(
+    r'<td[^>]*class="ten(?: center)?"[^>]*>\s*(\d{1,2})\s*</td>\s*<td[^>]*>\s*Violation of Code:\s*'
+    r'(?:<span[^>]*>(.*?)</span>)?(.*?)(?:<b[^>]*>\s*Correct By:[^<]*</b>)?\s*</td>', re.S | re.I)
+RI_NOT_CONTROLLED_RE = re.compile(r'\b(is|are) not controlled,? as evidenced by\b', re.I)
+RI_OBS_TAIL_RE = re.compile(r'\s*(?:New|Repeat|Corrected)(?: Violation)?\.?\s*$', re.I)
+RI_EXCLUDED_NAME_RE = re.compile(
+    r"\bschool\b|\bacademy\b|\bchurch\b|\bparish\b|\bnursing\b|\brehab|\bhospital\b|assisted living|"
+    r"\bsenior\b|day ?care|child ?care|\bcamp\b|\bmobile\b|\bfood truck\b|\bconcessions?\b|\bjail\b|"
+    r"correctional|\bACI\b|care\b|\bassisted\b|\bmemory\b", re.I)
+RI_PLACES = (
+    'Barrington', 'Bristol', 'Burrillville', 'Central Falls', 'Charlestown', 'Coventry', 'Cranston',
+    'Cumberland', 'East Greenwich', 'East Providence', 'Exeter', 'Foster', 'Glocester', 'Hopkinton',
+    'Jamestown', 'Johnston', 'Lincoln', 'Little Compton', 'Middletown', 'Narragansett', 'Newport',
+    'New Shoreham', 'North Kingstown', 'North Providence', 'North Smithfield', 'Pawtucket', 'Portsmouth',
+    'Providence', 'Richmond', 'Scituate', 'Smithfield', 'South Kingstown', 'Tiverton', 'Warren', 'Warwick',
+    'West Greenwich', 'West Warwick', 'Westerly', 'Woonsocket',
+    # postal towns and villages
+    'Block Island', 'Wakefield', 'Peace Dale', 'Kingston', 'West Kingston', 'Saunderstown', 'Wickford',
+    'North Scituate', 'Hope', 'Riverside', 'Rumford', 'Pascoag', 'Harrisville', 'Chepachet', 'Greenville',
+    'Harmony', 'Esmond', 'Slatersville', 'Forestdale', 'Manville', 'Albion', 'Ashaway', 'Hope Valley',
+    'Wyoming', 'Carolina', 'Shannock', 'Bradford', 'Wood River Junction', 'Clayville', 'Fiskeville',
+    'Prudence Island', 'Adamsville', 'Mapleville', 'Oakland', 'Narragansett Pier', 'Galilee', 'Charlestown',
+    'Misquamicut', 'Watch Hill', 'Quonset', 'North Kingston', 'South Kingston', 'Pawtuxet', 'Apponaug',
+    'Conimicut', 'Lonsdale', 'Valley Falls', 'Weekapaug', 'Kenyon', 'Usquepaug', 'Matunuck',
+)
+_RI_PLACE_KEYS = sorted({' '.join(p.upper().split()) for p in RI_PLACES}, key=len, reverse=True)
+_RI_PLACE_NAMES = {' '.join(p.upper().split()): p for p in RI_PLACES}
+_RI_PLACE_NAMES.update({'NORTH KINGSTON': 'North Kingstown', 'SOUTH KINGSTON': 'South Kingstown'})
+_RI_DIRECTION_RE = re.compile(r'\b(N|S|E|W)\.?\s+(?=[A-Z])')
+_RI_DIRECTIONS = {'N': 'NORTH', 'S': 'SOUTH', 'E': 'EAST', 'W': 'WEST'}
+
+
+def _ri_parse_address(map_address):
+    """'170 MAIN STREET NORTH KINGSTOWN RI 02852' -> (street, city, zip5), or
+    None when the line is not a Rhode Island address or ends in no known town.
+    The longest town name the line ends with wins ('... ROAD EAST GREENWICH'
+    is East Greenwich, '... AVE WARWICK' Warwick); 'N PROVIDENCE' reads as
+    North Providence."""
+    m = _TP_ADDR_ONE_LINE_RE.match(' '.join(str(map_address or '').split()))
+    if not m or m.group(2).upper() != 'RI':
+        return None
+    head = m.group(1).upper().rstrip(' ,')
+    best = None
+    # an abbreviated direction ('N PROVIDENCE', 'W. WARWICK') is read both ways
+    expanded = _RI_DIRECTION_RE.sub(lambda d: _RI_DIRECTIONS[d.group(1)] + ' ', head)
+    for line in {head, expanded}:
+        for key in _RI_PLACE_KEYS:
+            if line == key or line.endswith(' ' + key) or line.endswith(',' + key):
+                # the street as printed: the town is the line's last words
+                street = ' '.join(head.replace(',', ' ').split()[:-len(key.split())])
+                if street and (best is None or len(key) > len(best[1])):
+                    best = (street, key)
+                break
+    if best is None:
+        return None
+    return _tp_title(best[0]), _RI_PLACE_NAMES[best[1]], m.group(3)
+
+
+def _ri_violations(viol, words=None):
+    """[category, tier, text] per cited form item from the history's
+    {'0': ['NN - title'], ...} (one entry per observation), with the
+    report's words per item when `words` ({item: [words, ...]}) is given;
+    None when an entry is unreadable."""
+    if not isinstance(viol, dict):
+        return None
+    shaped = {}
+    for k, v in viol.items():
+        if not isinstance(v, list) or not v:
+            return None
+        m = MC_ITEM_RE.match(str(v[0] or ''))
+        if not m:
+            return None
+        n = int(m.group(1))
+        title = RI_ITEM_TITLES.get(n, m.group(2))
+        shaped[k] = [f'{n} - {title}']
+    if words:
+        firsts = {}
+        for k in sorted(shaped, key=lambda x: int(x) if str(x).isdigit() else 0):
+            n = int(MC_ITEM_RE.match(shaped[k][0]).group(1))
+            if n not in firsts:
+                firsts[n] = k
+                shaped[k] = shaped[k] + [' '.join(words.get(n, []))]
+    return _mc_violations(shaped)
+
+
+def _ri_report_words(html_text):
+    """{item: [the inspector's words, ...]} from a full report, or None when
+    the page has no observations table."""
+    if 'OBSERVATIONS AND CORRECTIVE ACTIONS' not in str(html_text or ''):
+        return None
+    out = {}
+    for m in RI_OBS_RE.finditer(html_text):
+        words = html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group(3) or ''))
+        words = RI_OBS_TAIL_RE.sub('', ' '.join(words.replace('\xa0', ' ').split()))
+        # RIDOH's pest sentence ('The presence of rodents is not controlled as
+        # evidenced by rodent droppings ...') puts a negation in the clause
+        # before the droppings, which the text rule reads as negated
+        words = RI_NOT_CONTROLLED_RE.sub(r'\1 not controlled. Evidence:', words)
+        out.setdefault(int(m.group(1)), []).append(_tp_strip_contacts(words))
+    return out
+
+
+def _ri_items_of(viol):
+    """Sorted item numbers of the history's entries (one per observation)."""
+    return sorted(int(MC_ITEM_RE.match(str(v[0])).group(1)) for v in viol.values())
+
+
+def _ri_build(row, hist, ship_from, day):
+    """Records for one Rhode Island facility (see _ga_build's contract)."""
+    licence = _tp_column(row, 'License Type:')
+    if not RI_SHIP_LICENCE_RE.match(licence):
+        return [], []
+    name = _tp_title(row.get('name'))
+    parsed = _ri_parse_address(row.get('mapAddress'))
+    if not name or not parsed:
+        if name:
+            log.info(f"  {RI_GROUP}: no town read from {row.get('mapAddress')!r}; skipped")
+        return [], []
+    if (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
+            or RI_EXCLUDED_NAME_RE.search(name)):
+        return [], []
+    street, city, zip5 = parsed
+    out, holds, listed_seen = [], [], False
+    for insp in hist or []:
+        if not isinstance(insp, dict):
+            continue
+        date = _tp_date(_tp_column(insp, 'Inspection Date:'))
+        if not date:
+            continue
+        if date == day:
+            listed_seen = True
+        if ship_from and date < ship_from:
+            continue
+        purpose = _tp_column(insp, 'Inspection Purpose:')
+        if not RI_ROUTINE_RE.match(purpose):
+            continue
+        insp_id = insp.get('inspectionId')
+        viol = insp.get('violations')
+        if viol == [] or viol is None:
+            viol = {}
+        violations = _ri_violations(viol)
+        if not isinstance(insp_id, int) or isinstance(insp_id, bool) or violations is None:
+            holds.append(date)
+            continue
+        score, pv, pfv, cv = calc_risk_score(violations)
+        out.append({
+            'name': name, 'address': street, 'city': city, 'state': 'RI', 'zip': zip5,
+            'latitude': None, 'longitude': None, 'inspection_date': date,
+            'original_score': None, 'risk_score': score,
+            'priority_violations': pv, 'priority_foundation_violations': pfv,
+            'core_violations': cv, 'total_violations': len(violations),
+            'violations': violations, 'inspection_type': purpose,
+            'results': '',
+            'source': RI_SOURCE,
+            'source_url': _ri_report_url(insp.get('printablePath')),
+            'source_id': f'ri_{insp_id}',
+            'metro': 'Providence',
+            '_ri_viol': viol,
+        })
+    if day and not listed_seen:
+        holds.append(day)
+    return out, holds
+
+
+def _ri_report_url(path):
+    """The full report's URL: the printablePath is relative to the site root
+    ('../_templates/62/Restaurant/_report_full.cfm?...')."""
+    return _tp_abs_url(RI_PORTAL, path) if path else RI_PORTAL
+
+
+def _ri_enrich(session, records):
+    """Replace each cited inspection's item titles with the inspector's words
+    from its full report when the report's item numbers are the history's."""
+    group = RI_GROUP
+    todo = [r for r in records if r.get('_ri_viol')]
+
+    def work(rec):
+        if _past_deadline():
+            return rec, None
+        for attempt in range(1, TP_RETRIES + 1):
+            t0 = time.time()
+            try:
+                resp = session().get(rec['source_url'], headers=dict(TP_HEADERS, Referer=RI_PORTAL),
+                                     timeout=TP_TIMEOUT)
+                _tp_count(group, time.time() - t0)
+                if resp.status_code == 200:
+                    time.sleep(RI_REPORT_DELAY)
+                    return rec, resp.text
+                if resp.status_code not in (429, 500, 502, 503, 504):
+                    return rec, None
+            except Exception:  # noqa: BLE001 - a report is optional
+                _tp_count(group, time.time() - t0)
+            time.sleep(2 * attempt)
+        return rec, None
+
+    read = agreed = 0
+    if todo:
+        with ThreadPoolExecutor(max_workers=RI_REPORT_WORKERS) as pool:
+            for future in as_completed([pool.submit(work, r) for r in todo]):
+                rec, page = future.result()
+                words = _ri_report_words(page) if page else None
+                if words is None:
+                    continue
+                read += 1
+                listed = sorted(n for n, ws in words.items() for _ in ws)
+                if listed != _ri_items_of(rec['_ri_viol']):
+                    continue
+                violations = _ri_violations(rec['_ri_viol'], words)
+                if violations is None:
+                    continue
+                agreed += 1
+                score, pv, pfv, cv = calc_risk_score(violations)
+                rec.update({'violations': violations, 'risk_score': score, 'priority_violations': pv,
+                            'priority_foundation_violations': pfv, 'core_violations': cv,
+                            'total_violations': len(violations)})
+    for r in records:
+        r.pop('_ri_viol', None)
+    log.info(f"  {group}: {len(todo)} cited inspections, {read} reports read, {agreed} agreed with the "
+             f"history and ship the inspector's words (the rest ship the item titles)")
+
+
+def fetch_rhode_island(since_date=None, limit=None):
+    """
+    Fetch Rhode Island food inspections (see the section notes) through the
+    shared Tyler publicportals fetch: one single-day search per day
+    (inclusive bounds), each listed facility's history, routine inspections
+    of restaurant licences scored from the form items' usual tiers, then the
+    inspector's words from each cited inspection's full report.
+    """
+    def day_filters(day):
+        return {'keyword': '', 'from': day, 'to': day}
+
+    def open_filters(start):
+        return {'keyword': '', 'from': start, 'to': datetime.now().strftime('%Y-%m-%d')}
+
+    cfg = {
+        'api': RI_API, 'portal': RI_PORTAL, 'group': RI_GROUP, 'source': RI_SOURCE,
+        'history_start': RI_HISTORY_START,
+        'day_filters': day_filters,
+        'open_filters': open_filters,
+        'build': _ri_build,
+        'enrich': _ri_enrich,
+    }
+    return _tp_fetch(cfg, since_date, limit)
+
+
 # ─── CAMBRIDGE MA (Socrata, one row per cited violation) ────────────────
 # The city's Inspectional Services Department posts its sanitary
 # inspections on data.cambridgema.gov (ryb9-qzmw, probed 2026-11-30): one
@@ -28792,6 +29077,423 @@ def fetch_marion_in(since_date=None, limit=None):
     return records
 
 
+# ─── ARKANSAS (ADH Food Protection public inspection search, statewide) ──────
+# The Arkansas Department of Health inspects every food establishment in the
+# state (no local health departments do). Its public search
+# (foodserviceprod.adh.arkansas.gov/Web/inspection/publicinspectionsearch.aspx)
+# is the same ASP.NET page as Pennsylvania's (probed 2026-12-03): a POST with
+# an inspection date range lists one row per INSPECTION in the range (name,
+# address, phone, date, type, "Observation(s) N" when N > 0; 15 a page,
+# 'Page$N' postbacks; "N record(s) found"), and the Observation(s) link is a
+# postback answering the inspection's cited lines: the Arkansas Food Code
+# citation ('20 CAR 192-501 (a)'), its title and the inspector's comment.
+# A row without the link cited nothing. ~150-220 inspections a weekday.
+#
+# The public page lists the RISK FACTOR items only (the FDA form's items
+# 1-29: person in charge, employee health, handwashing, approved source,
+# contamination, temperatures, date marking, toxic materials). Over 1,300
+# cited lines from five days (2026-11-16 to 11-24) no pest, floor, plumbing
+# or equipment-design citation appeared. So no Arkansas F ever comes from a
+# pest line, and the score counts priority and priority foundation items
+# almost only; an A here means no risk factor was out.
+#
+# '20 CAR 19C-SSS' is the FDA Food Code subpart C+1 - SSS (192-501 is
+# 3-501, cold and hot holding, date marking, cooling, time as a control),
+# the title names the provision. Each citation is mapped to its FDA form
+# item (AR_SUBPART_ITEMS, title words for the subparts that hold several)
+# and takes that item's usual tier (CO_ITEM_TIERS); each item counts once
+# at its most severe line, 100 - 5P - 2PF - C. An unknown subpart keeps the
+# keyword tier. No score or verdict is published.
+#
+# Routine inspections only: a Follow-up reprints or clears the routine
+# visit's lines, a Complaint looks at one thing, an Opening is before the
+# permit. The list has no establishment type: schools, day cares, jails,
+# hospitals and care homes, churches, mobile units, dollar stores and
+# pharmacies go by name. An observation page that does not load, is another
+# inspection's or reads a different number of lines than the row promised
+# drops that inspection and holds its day (key = the inspection's hash); a
+# day whose list cannot be read completely raises.
+AR_URL = 'https://foodserviceprod.adh.arkansas.gov/Web/inspection/publicinspectionsearch.aspx'
+AR_GROUP = 'Arkansas'
+AR_SOURCE = 'Arkansas Department of Health'
+AR_MAIN = 'ctl00$MainContent$'
+AR_SEARCH_CAP = 500
+AR_PAGE_SIZE = 15
+AR_DELAY = 0.4
+AR_WORKERS = int(os.environ.get('AR_WORKERS', '3'))
+AR_RETRIES = 4
+AR_TIMEOUT = 120
+AR_TEST_WINDOW_DAYS = 3
+AR_HISTORY_DAYS = 400
+AR_REREAD_DAYS = 10              # inspections are entered a few days late
+AR_UNREAD_ERROR_MIN = 25
+AR_SHIP_TYPES = {'routine'}
+AR_ROW_RE = re.compile(
+    r'^[^"]*">\s*<td[^>]*>\s*(?P<name>.*?)<BR>\s*'
+    r'<div[^>]*>(?P<addr>.*?)</div>\s*(?:<div[^>]*>(?P<phone>.*?)</div>)?\s*</td>\s*'
+    r'<td[^>]*>\s*(?P<date>\d{1,2}/\d{1,2}/\d{4})\s*</td>\s*'
+    r'<td[^>]*>(?P<type>.*?)</td>\s*<td[^>]*>(?P<viol>.*?)</td>', re.S | re.I)
+AR_VIOL_LINK_RE = re.compile(
+    r'PostBackOptions\(&quot;(ctl00\$MainContent\$gvInspections\$ctl\d+\$lnkViolations)&quot;'
+    r'.*?>\s*Observation\(s\)\s*(\d+)\s*</a>', re.S)
+AR_VIOL_HEADER_RE = re.compile(r'lblHeader">\s*Inspection Observation\(s\):\s*(\d{1,2}/\d{1,2}/\d{4})')
+AR_CODE_RE = re.compile(r'^\s*20\s*CAR\s*19(\d)\s*-\s*(\d{3})', re.I)
+# FDA subpart -> form item, for subparts that hold one item's provisions.
+AR_SUBPART_ITEMS = {
+    '2-101': 1, '2-102': 2, '2-103': 1, '2-201': 3, '2-301': 8, '2-401': 6, '2-501': 5,
+    '3-101': 13, '3-201': 11, '3-202': 13, '3-203': 14, '3-301': 9, '3-302': 15, '3-401': 18,
+    '3-402': 18, '3-403': 19, '3-502': 29, '3-503': 29, '3-603': 25, '3-701': 13, '3-801': 26,
+    '4-501': 16, '4-601': 16, '4-602': 16, '4-702': 16, '4-703': 16,
+    '5-202': 10, '5-203': 10, '5-204': 10, '5-205': 10, '6-301': 10,
+    '7-101': 28, '7-102': 28, '7-201': 28, '7-202': 28, '7-203': 28, '7-204': 28, '7-206': 28,
+    '7-207': 28, '7-208': 28, '7-209': 28,
+}
+# 3-501 (time / temperature control) and 2-103 / 3-304 by the provision's title.
+AR_TITLE_ITEMS = (
+    (re.compile(r'hot holding', re.I), 21),
+    (re.compile(r'cold holding', re.I), 22),
+    (re.compile(r'cool', re.I), 20),
+    (re.compile(r'date mark|disposition', re.I), 23),
+    (re.compile(r'time as a public health control', re.I), 24),
+    (re.compile(r'thaw', re.I), 20),
+    (re.compile(r'report|inform', re.I), 3),
+    (re.compile(r'glove', re.I), 9),
+    (re.compile(r'food contact with equipment|wiping cloth|in-use', re.I), 15),
+)
+AR_EXCLUDED_NAME_RE = re.compile(
+    r"\bjail\b|detention|sheriff|correction|\bschool\b|schoo$|elementary|\bacademy\b|pre-?k\b|preschool|"
+    r"day ?care|child ?care|learning cent|kids? academy|kiddie|head start|hospital|medical center|"
+    r"health ?care|healthca|baptist health|\bchi st\b|nursing|rehab|retirement|assisted living|"
+    r"senior|\bmanor\b|concession|\bconce\b|fraternity|sorority|community center|\bmobi(?:le)?\b|\bpantry\b|\bcater(?:ing|er)\b", re.I)
+
+
+def _ar_rows(page):
+    """The grid's inspection rows on one page (past inspections nested under
+    a row are skipped): dicts with name, address, date (ISO), type, link (the
+    observations postback or None) and count; None for a row the layout no
+    longer matches."""
+    rows = []
+    for part in PA_ROW_SPLIT_RE.split(page)[1:]:
+        if PA_PAST_ROW_RE.match(part):
+            continue
+        cut = part.find('gvPastInspections')
+        head = part if cut < 0 else part[:cut]
+        m = AR_ROW_RE.match(head)
+        if not m:
+            rows.append(None)
+            continue
+        link = AR_VIOL_LINK_RE.search(m.group('viol'))
+        mo, d, y = m.group('date').split('/')
+        rows.append({
+            'name': _pa_text(m.group('name')),
+            'address': html_lib.unescape(re.sub(r'<[^>]+>', '', m.group('addr') or '')).replace('\xa0', ' '),
+            'date': f'{y}-{mo.zfill(2)}-{d.zfill(2)}',
+            'type': _pa_text(m.group('type')),
+            'link': link.group(1) if link else None,
+            'count': int(link.group(2)) if link else 0,
+        })
+    return rows
+
+
+def _ar_parse_violations(page):
+    """(date ISO, facility text, [(code, title, comment)]) from an
+    observations postback, or None when it carries no observations panel."""
+    m = AR_VIOL_HEADER_RE.search(page or '')
+    if not m:
+        return None
+    return _pa_parse_violations(page[:m.start()] + page[m.start():].replace(
+        'Inspection Observation(s):', 'Inspection Violations:', 1))
+
+
+def _ar_parse_address(raw):
+    """'8801 Geyer Springs Rd    Little Rock, AR 72209' -> (street, city, zip)."""
+    raw = html_lib.unescape((raw or '').replace('\xa0', ' ')).strip()
+    m = PA_ADDR_RE.match(raw) or PA_ADDR_ONE_SPACE_RE.match(raw)
+    if not m or m.group('st') != 'AR':
+        return None
+    street, city = ' '.join(m.group('street').split()), ' '.join(m.group('city').split())
+    if not street or not city:
+        return None
+    return re.sub(r"'S\b", "'s", _pa_city(street)), _pa_city(city), m.group('zip') or ''
+
+
+def _ar_item(code, title):
+    """The FDA form item an Arkansas citation stands for, or None."""
+    m = AR_CODE_RE.match(code or '')
+    if not m:
+        return None
+    sub = f'{int(m.group(1)) + 1}-{m.group(2)}'
+    if sub in ('3-501', '2-103', '3-304'):
+        for rx, item in AR_TITLE_ITEMS:
+            if rx.search(title or ''):
+                return item
+        return 1 if sub == '2-103' else None
+    return AR_SUBPART_ITEMS.get(sub)
+
+
+def _ar_violations(items):
+    """[category, tier, text] per citation, and the score with each form item
+    counted once at its most severe line."""
+    out, by_item = [], {}
+    for code, title, comment in items:
+        comment = re.sub(r'^[-\s]+', '', comment or '')
+        text = re.sub(r'\s+', ' ', f'{title}: {comment}' if title and comment else (title or comment)).strip()[:500]
+        cat, kw_tier, _ = classify_violation(text)
+        item = _ar_item(code, title)
+        tier = (CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item)) if item else None
+        tier = tier or kw_tier
+        out.append([cat, tier, text])
+        key = item if item else f'line{len(out)}'
+        rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+        if rank.get(tier, 0) > rank.get(by_item.get(key), 0):
+            by_item[key] = tier
+    tiers = list(by_item.values())
+    p, pf, c = tiers.count('priority'), tiers.count('priority_foundation'), tiers.count('core')
+    return out, max(0, 100 - 5 * p - 2 * pf - c), p, pf, c
+
+
+class _ArPage:
+    """One ASP.NET session on the search page (see _PaPage): the search, the
+    grid's pages and the observations postbacks, each from the state the last
+    answer left."""
+
+    def __init__(self, day):
+        self.session = requests.Session()
+        self.session.headers.update({'User-Agent': CHROME_UA, 'Accept-Encoding': 'gzip, deflate'})
+        self.mdy = datetime.strptime(day, '%Y-%m-%d').strftime('%m/%d/%Y')
+        self.page = ''
+
+    def _post(self, fields):
+        is_postback = '__EVENTTARGET' in fields
+        last = ''
+        for attempt in range(1, AR_RETRIES + 1):
+            try:
+                if not self.page:
+                    r = self.session.get(AR_URL, timeout=AR_TIMEOUT)
+                    if r.status_code != 200:
+                        raise requests.RequestException(f'HTTP {r.status_code} on the search page')
+                    self.page = r.text
+                form = _pa_hidden(self.page)
+                form.update({
+                    AR_MAIN + 'dteInspectionBeginDate$txtDate': self.mdy,
+                    AR_MAIN + 'dteInspectionEndDate$txtDate': self.mdy,
+                    AR_MAIN + 'txtEstablistmentName': '', AR_MAIN + 'txtStreetAddress': '',
+                    AR_MAIN + 'txtCity': '', AR_MAIN + 'txtZip': '',
+                })
+                for k in ('wucStateCountiesFS$ddlState', 'wucStateCountiesFS$ddlCountyGroup',
+                          'wucStateCountiesFS$ddlCounty', 'ddlRadiusMiles'):
+                    sel = re.search(r'name="' + re.escape(AR_MAIN + k) +
+                                    r'".*?<option selected="selected" value="([^"]*)"', self.page, re.S)
+                    form[AR_MAIN + k] = sel.group(1) if sel else ''
+                form.update(fields)
+                r = self.session.post(AR_URL, data=form, timeout=AR_TIMEOUT, headers={'Referer': AR_URL})
+                if r.status_code == 200 and ('gvInspections' in r.text or PA_NO_ROWS_RE.search(r.text)):
+                    self.page = r.text
+                    return r.text
+                last = f'HTTP {r.status_code}'
+            except requests.RequestException as e:
+                last = str(e)[:100]
+            self.page = ''
+            if is_postback or attempt == AR_RETRIES or _past_deadline():
+                break
+            time.sleep(5 * attempt)
+        log.warning(f"  Arkansas {self.mdy}: {last}")
+        return None
+
+    def search(self):
+        self.page = ''
+        return self._post({AR_MAIN + 'btnSearch': 'Search'})
+
+    def postback(self, target, argument=''):
+        if not self.page:
+            return None
+        return self._post({'__EVENTTARGET': target, '__EVENTARGUMENT': argument})
+
+
+def _ar_wanted(row):
+    return row['type'].lower() in AR_SHIP_TYPES
+
+
+def _ar_read_day(day):
+    """Every inspection dated `day`, the routine ones with their observations
+    read: (rows with 'violations' attached, unread [(row, why)]). Raises when
+    the day's list cannot be read completely."""
+    grid = AR_MAIN.rstrip('$') + '$gvInspections'
+    for attempt in range(3):
+        pg = _ArPage(day)
+        first = pg.search()
+        if first is None:
+            continue
+        if PA_NO_ROWS_RE.search(first) and 'GridItem' not in first:
+            return [], []
+        tm = PA_TOTAL_RE.search(first)
+        if not tm:
+            raise RuntimeError(f'Arkansas {day}: the result count is missing; the page layout changed')
+        total = int(tm.group(1).replace(',', ''))
+        if total >= AR_SEARCH_CAP:
+            raise RuntimeError(f'Arkansas {day}: {total} rows, the search cap; one day no longer fits')
+        pages = max(1, -(-total // AR_PAGE_SIZE))
+        out, unread, seen, failed = [], [], 0, False
+        page = first
+        for n in range(1, pages + 1):
+            if n > 1:
+                time.sleep(AR_DELAY)
+                page = pg.postback(grid, f'Page${n}')
+                if page is None:
+                    failed = True
+                    break
+            rows = _ar_rows(page)
+            if any(r is None for r in rows):
+                raise RuntimeError(f'Arkansas {day}: a grid row did not parse; the layout changed')
+            if len(rows) != (AR_PAGE_SIZE if n < pages else total - AR_PAGE_SIZE * (pages - 1)):
+                failed = True
+                break
+            seen += len(rows)
+            for row in rows:
+                if row['date'] != day:
+                    raise RuntimeError(f"Arkansas {day}: a row dated {row['date']} in the day's list")
+                if not _ar_wanted(row):
+                    continue
+                if not row['link']:
+                    row['violations'] = []
+                    out.append(row)
+                    continue
+                if _past_deadline():
+                    unread.append((row, 'deadline'))
+                    continue
+                time.sleep(AR_DELAY)
+                vp = pg.postback(row['link'])
+                parsed = _ar_parse_violations(vp) if vp else None
+                if parsed is None:
+                    unread.append((row, 'observations did not load'))
+                    if vp is None:
+                        pg = _ArPage(day)
+                        if pg.search() is None or (n > 1 and pg.postback(grid, f'Page${n}') is None):
+                            failed = True
+                            break
+                    continue
+                vdate, fac, items = parsed
+                if vdate != day or (fac and row['name'][:20].lower() not in fac.lower()):
+                    unread.append((row, f'observations of another inspection ({vdate}, {fac[:40]})'))
+                    continue
+                if len(items) != row['count']:
+                    unread.append((row, f"{len(items)} observations read, the row says {row['count']}"))
+                    continue
+                row['violations'] = items
+                out.append(row)
+            if failed:
+                break
+        if not failed and seen == total:
+            return out, unread
+        log.warning(f"  Arkansas {day}: the list did not read completely; re-reading the day")
+        time.sleep(10)
+    raise RuntimeError(f"Arkansas {day}: the day's list could not be read completely")
+
+
+def _ar_inspection_id(row):
+    key = '|'.join([row['name'].lower(), ' '.join(row['address'].lower().split()), row['date'],
+                    row['type'].lower()])
+    return hashlib.sha1(key.encode('utf-8')).hexdigest()[:16]
+
+
+def _ar_build(row):
+    """The record for one read inspection, or (None, why) when out of scope."""
+    name = _dfw_hole_title(row['name'])
+    parsed = _ar_parse_address(row['address'])
+    if not name or not parsed:
+        return None, 'no usable name or address'
+    if (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
+            or OK_EXCLUDED_NAME_RE.search(name) or AR_EXCLUDED_NAME_RE.search(name)):
+        return None, 'institution, mobile unit or shop by name'
+    street, city, zip5 = parsed
+    violations, risk, pv, pfv, cv = _ar_violations(row['violations'])
+    return {
+        'name': name, 'address': street, 'city': city, 'state': 'AR', 'zip': zip5,
+        'latitude': None, 'longitude': None,
+        'inspection_date': row['date'],
+        'original_score': None, 'risk_score': risk,
+        'priority_violations': pv, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': row['type'],
+        'results': '',
+        'source': AR_SOURCE,
+        'source_url': AR_URL,
+        'source_id': f'ar_{_ar_inspection_id(row)}',
+        'metro': AR_METROS.get(city, ''),
+    }, None
+
+
+AR_METROS = {'Little Rock': 'Little Rock', 'North Little Rock': 'Little Rock', 'Sherwood': 'Little Rock',
+             'Jacksonville': 'Little Rock', 'Maumelle': 'Little Rock', 'Conway': 'Little Rock',
+             'Benton': 'Little Rock', 'Bryant': 'Little Rock', 'Cabot': 'Little Rock',
+             'Fayetteville': 'Northwest Arkansas', 'Springdale': 'Northwest Arkansas',
+             'Rogers': 'Northwest Arkansas', 'Bentonville': 'Northwest Arkansas',
+             'Lowell': 'Northwest Arkansas', 'Bella Vista': 'Northwest Arkansas',
+             'Siloam Springs': 'Northwest Arkansas', 'Centerton': 'Northwest Arkansas'}
+
+
+def fetch_arkansas(since_date=None, limit=None):
+    """
+    Fetch Arkansas routine food inspections statewide from the Department of
+    Health's public search (see the section notes): one single-day search per
+    day from the window start, AR_WORKERS days at a time, every routine
+    inspection's observations read. The window never starts later than
+    AR_REREAD_DAYS ago. A day that cannot be read raises (nothing ships); an
+    inspection whose observations cannot be read drops and holds its day.
+    """
+    if since_date:
+        floor = (datetime.now() - timedelta(days=AR_REREAD_DAYS)).strftime('%Y-%m-%d')
+        since = min(str(since_date)[:10], floor)
+    else:
+        since = (datetime.now() - timedelta(days=AR_TEST_WINDOW_DAYS if limit else AR_HISTORY_DAYS)
+                 ).strftime('%Y-%m-%d')
+    until = os.environ.get('AR_UNTIL_DATE', '')[:10] or datetime.now().strftime('%Y-%m-%d')
+    log.info(f"Fetching Arkansas data (since={since}, until={until}, limit={limit})")
+    days, d = [], datetime.strptime(since, '%Y-%m-%d')
+    while d.strftime('%Y-%m-%d') <= until:
+        days.append(d.strftime('%Y-%m-%d'))
+        d += timedelta(days=1)
+    done = {}
+    with ThreadPoolExecutor(max_workers=AR_WORKERS) as pool:
+        futures = {pool.submit(_ar_read_day, day): day for day in days}
+        for fut in as_completed(futures):
+            done[futures[fut]] = fut.result()      # a day that cannot be read raises
+    results, unread_all, skipped, cut = [], [], defaultdict(int), False
+    for day in days:
+        rows, unread = done[day]
+        for row, why in unread:
+            if why == 'deadline':
+                cut = True
+                _hold_freshness(AR_SOURCE, day, counted=False, key=_ar_inspection_id(row))
+            else:
+                _hold_freshness(AR_SOURCE, day, key=_ar_inspection_id(row))
+            unread_all.append((day, row['name'], why))
+        for row in rows:
+            rec, why = _ar_build(row)
+            if rec is None:
+                skipped[why] += 1
+                continue
+            results.append(rec)
+        if limit and len(results) >= limit:
+            results = results[:limit]
+            break
+    if skipped:
+        log.info(f"  Arkansas: skipped {dict(skipped)}")
+    real = [u for u in unread_all if u[2] != 'deadline']
+    if real:
+        log.warning(f"  Arkansas: {len(real)} inspection(s) dropped and held: "
+                    + '; '.join(f'{d} {n}: {w}' for d, n, w in real[:5]))
+        _GROUP_NOTES[AR_GROUP] = f"{len(real)} inspection(s) whose observations did not read; held"
+        if len(real) >= AR_UNREAD_ERROR_MIN:
+            _set_group_status(AR_GROUP, 'error', f'{len(real)} observation pages unreadable')
+    if cut:
+        _set_group_status(AR_GROUP, 'skipped', 'fetch deadline reached during the observation pages')
+    log.info(f"Arkansas: {len(results)} routine inspections, "
+             f"{sum(len(r['violations']) for r in results)} cited lines")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -30384,8 +31086,8 @@ def main():
             (('philadelphia',), PHL_GROUP, fetch_philadelphia),
             (('montgomerypa',), MC_GROUP, fetch_montgomery_pa),
             (('madisonin', 'anderson'), MAD_GROUP, fetch_madison_in),
-                (('maine', 'portlandme'), ME_GROUP, fetch_maine),
-        (('vermont', 'burlingtonvt'), VT_GROUP, fetch_vermont),
+            (('maine', 'portlandme'), ME_GROUP, fetch_maine),
+            (('vermont', 'burlingtonvt'), VT_GROUP, fetch_vermont),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
@@ -30411,7 +31113,9 @@ def main():
             (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj),
             (('healthspacewi', 'milwaukee', 'waukesha', 'greenbay'), HSP_GROUP, fetch_healthspace_wi),
             (('kentucky', 'lexington'), KY_GROUP, fetch_kentucky),
-            (('indianapolis', 'marioncountyin'), MARI_GROUP, fetch_marion_in)):
+            (('indianapolis', 'marioncountyin'), MARI_GROUP, fetch_marion_in),
+            (('arkansas', 'littlerock'), AR_GROUP, fetch_arkansas),
+            (('rhodeisland', 'providence'), RI_GROUP, fetch_rhode_island)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 

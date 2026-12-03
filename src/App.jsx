@@ -8,7 +8,6 @@ import RestaurantMap from './components/RestaurantMap.jsx';
 import InspectionModal from './components/InspectionModal.jsx';
 import FilterBar from './components/FilterBar.jsx';
 import BottomSheet from './components/BottomSheet.jsx';
-import PreviewCard from './components/PreviewCard.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import NearMeAlert from './components/NearMeAlert.jsx';
 import { lowScoresNear, lowScoreAt, NEAR_RADIUS_M } from './nearMe.js';
@@ -43,8 +42,9 @@ export default function App() {
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  // Two-tier selection: `preview` is the light card floating over the live
-  // map; `selectedRestaurant` is the full-report modal (one more tap).
+  // `preview` is the restaurant picked on the map or list (its pin keeps a
+  // halo); `selectedRestaurant` is the full-report modal, which every pick
+  // opens at once. Closing the report clears both.
   const [preview, setPreview] = useState(null);
   const [selectedRestaurant, setSelectedRestaurant] = useState(null);
   // Co-located stack (one address, many restaurants): the list temporarily
@@ -704,12 +704,21 @@ export default function App() {
   const areaLabel = activePlace ? activePlace.label : (metroFilter || (cityFilter !== 'all' ? cityFilter : null));
   const narrowSignal = `${gradeFilter.join('')}|${infractionFilter.join('')}|${debouncedSearch}`;
 
-  // Marker tap → light preview over the live map (report is one more tap)
+  // Full report, with where it was opened from
+  const openReport = useCallback((rec, via) => {
+    if (!rec) return;
+    track('view_report', { ...restaurantParams(rec), via });
+    setSelectedRestaurant(rec);
+  }, []);
+
+  // Marker tap → straight to the full report (2026-12-03: the preview card
+  // that asked for one more tap is gone). `preview` still marks the pin.
   const handleMarkerClick = useCallback((restaurant) => {
     track('select_restaurant', { ...restaurantParams(restaurant), via: 'map' });
     setPreview(restaurant);
     setSheetCollapseKey(k => k + 1); // free up the map on mobile
-  }, []);
+    openReport(restaurant, 'map');
+  }, [openReport]);
 
   const handleBackgroundClick = useCallback(() => {
     setPreview(prev => (prev ? null : prev));
@@ -726,24 +735,25 @@ export default function App() {
     setSheetExpandKey(k => k + 1);
   }, []);
 
-  // List card / search suggestion → preview + glide the camera there
+  // List card / search suggestion → full report + glide the camera there
   const focusRestaurant = useCallback((restaurant, { fly = true, via = 'list' } = {}) => {
     const rec = ensureVettedFields(restaurant);
     track('select_restaurant', { ...restaurantParams(rec), via });
     mergeRecords([rec]); // no-op if already loaded
     setPreview(rec);
     setSheetCollapseKey(k => k + 1);
+    openReport(rec, via);
     if (fly && rec.lt && rec.ln) {
       // Deep enough that only same-address stacks remain grouped; a target
-      // inside such a stack stays in its counted donut (the docked preview
-      // still identifies it), otherwise it shows individually with a halo.
+      // inside such a stack stays in its counted donut (the report
+      // identifies it), otherwise it shows individually with a halo.
       setFlyTo(prev => ({
         lng: rec.ln, lat: rec.lt,
         zoom: Math.max(16.5, mapViewRef.current?.zoom || 0),
         key: Date.now(),
       }));
     }
-  }, [mergeRecords]);
+  }, [mergeRecords, openReport]);
 
   // Esc dismisses the preview, then the stack (the modal handles its own Esc)
   useEffect(() => {
@@ -779,13 +789,6 @@ export default function App() {
       track('filter_issue', { issue: cat, action: on ? 'on' : 'off' });
       return on ? [...prev, cat] : prev.filter(c => c !== cat);
     });
-  }, []);
-
-  // Full report, with where it was opened from
-  const openReport = useCallback((rec, via) => {
-    if (!rec) return;
-    track('view_report', { ...restaurantParams(rec), via });
-    setSelectedRestaurant(rec);
   }, []);
 
   // Small footer at the end of the results list: the static pages the map
@@ -938,18 +941,8 @@ export default function App() {
         />
       </div>
 
-      {/* Desktop results panel (also hosts the docked selection preview) */}
+      {/* Desktop results panel */}
       <aside className="hidden md:flex flex-col absolute left-4 top-[118px] bottom-4 w-[400px] z-10 rounded-[28px] bg-white/95 dark:bg-slate-900/95 backdrop-blur shadow-2xl ring-1 ring-slate-900/5 dark:ring-white/10 overflow-hidden">
-        {preview && !selectedRestaurant && (
-          <PreviewCard
-            docked
-            restaurant={allData.find(x => x.i === preview.i) || preview}
-            userPos={userPos}
-            formatDate={formatDate}
-            onClose={() => setPreview(null)}
-            onFullReport={() => openReport(preview, 'preview')}
-          />
-        )}
         {stackBanner}
         <div className="px-4 h-11 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums flex items-center gap-2">
@@ -1013,24 +1006,13 @@ export default function App() {
         {siteLinks}
       </BottomSheet>
 
-      {/* Mobile-only floating preview (desktop docks it in the sidebar).
-          Hidden while searching so it doesn't cover the suggestions. */}
-      {preview && !selectedRestaurant && !searchOpen && (
-        <PreviewCard
-          restaurant={allData.find(x => x.i === preview.i) || preview}
-          userPos={userPos}
-          formatDate={formatDate}
-          onClose={() => setPreview(null)}
-          onFullReport={() => openReport(preview, 'preview')}
-        />
-      )}
 
       {/* You appear to be in (or beside) a recent low scorer */}
       {atAlert && !selectedRestaurant && !searchOpen && (
         <NearMeAlert
           alert={atAlert}
           formatDate={formatDate}
-          onOpen={() => { focusRestaurant(atAlert.r, { via: 'alert' }); openReport(atAlert.r, 'alert'); }}
+          onOpen={() => focusRestaurant(atAlert.r, { via: 'alert' })}
           onDismiss={() => { track('near_me_alert_dismiss', restaurantParams(atAlert.r)); dismissAlert(atAlert.r.i); }}
         />
       )}
@@ -1039,7 +1021,7 @@ export default function App() {
       {selectedRestaurant && (
         <InspectionModal
           restaurant={selectedRestaurant}
-          onClose={() => setSelectedRestaurant(null)}
+          onClose={() => { setSelectedRestaurant(null); setPreview(null); }}
           formatDate={formatDate}
           onUpgrade={upgradeRecord}
           sourceAreas={sourceAreas}
