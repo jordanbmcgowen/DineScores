@@ -589,6 +589,9 @@ class EnvisionConnectTest(unittest.TestCase):
     def test_sources_are_registered(self):
         for site in dp.EC_SITES.values():
             self.assertIn(site['source'], jev_reader.SOURCE_TIER_SOURCES)
+            if site['scale'] == 'ca-degree':        # no published score: ours, from the degrees
+                self.assertIn(site['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
+                continue
             self.assertNotIn(site['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
             self.assertEqual(jev_reader.score_policy(site['source'], 5), 'official')
         self.assertEqual(dp.fetch_snohomish.__doc__[:16], 'Snohomish County')
