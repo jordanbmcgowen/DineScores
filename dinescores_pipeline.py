@@ -2904,6 +2904,14 @@ def fetch_seattle(since_date=None, limit=None):
 HOUSTON_BASE = 'https://houston-tx.healthinspections.us/media/'
 HOUSTON_DELAY = 1.2
 HOUSTON_MAXROWS = 500
+# Houston posts inspections weeks late, and a few early rows used to carry the
+# recorded latest past the rest: searched 2026-12-02, Nov 5-11 listed 302
+# visits, Nov 12-18 six, Nov 19-25 one, while October listed 500+ a week (the
+# search cap). The weekly run read from the day before its latest shipped row
+# (2026-11-24) and shipped 7 records; October reached D1 at about 850 of
+# 2,000+. Every weekly run re-reads this many days (detail pages already in
+# data.js are skipped via SKIP_KNOWN_INSPECTIONS; upserts are idempotent).
+HOUSTON_REREAD_DAYS = 35
 TYLER_DETAIL_WORKERS = 2   # Tyler portals rate-limit hard — go gently
 TYLER_DETAIL_DELAY = 0.7
 TYLER_RETRIES = 5
@@ -3136,6 +3144,14 @@ def fetch_houston(since_date=None, until_date=None, limit=None, fetch_violations
             'metro': '',
             '_hou_ids': (f_id, i_id, date_str),
         })
+
+    if SKIP_KNOWN_INSPECTIONS and results:
+        before = len(results)
+        results = [r for r in results
+                   if (make_restaurant_id(r['name'], r['address'], r['city']),
+                       r['inspection_date']) not in SKIP_KNOWN_INSPECTIONS]
+        if before - len(results):
+            log.info(f"Houston: {before - len(results)}/{before} inspections already shipped, not re-read")
 
     if fetch_violations and results and _past_deadline():
         # Search-only records default to risk 100 with no violations — they
@@ -28621,14 +28637,35 @@ def main():
     # member took ~13 minutes); since 2026-11 it holds Maricopa (~2.5 h) and
     # Louisiana (~1 h), which would have pushed the MHD groups into the
     # deadline's tail every Sunday.
+    # Houston re-reads HOUSTON_REREAD_DAYS (about an hour of detail pages):
+    # it runs in the pool, beside the open-data sources, not ahead of the MHD
+    # groups on this thread.
+    if 'houston' in args.cities:
+        def _houston():
+            if args.since_date:
+                hou_since = args.since_date
+            elif args.mode == 'weekly':
+                hou_since = weekly_since('houston', FRESHNESS_LOOKBACK_PORTAL_DAYS,
+                                         days=HOUSTON_REREAD_DAYS)
+            elif args.mode == 'full':
+                hou_since = '2026-01-01'
+            else:
+                hou_since = None
+            data = fetch_houston(since_date=hou_since, until_date=args.until_date,
+                                 limit=record_limit,
+                                 fetch_violations=not args.no_dfw_violations)
+            geocode_missing_coords(data)
+            return data
+        socrata_jobs['houston'] = _houston
+
     pool, pool_futures = None, {}
     if socrata_jobs:
         pool = ThreadPoolExecutor(max_workers=len(socrata_jobs))
         pool_futures = {pool.submit(fn): city for city, fn in socrata_jobs.items()}
 
-    # Houston, San Antonio and DC use the Tyler healthinspections.us portals (scraped)
-    for slug, fetcher in (('houston', fetch_houston), ('sanantonio', fetch_san_antonio),
-                          ('dc', fetch_dc)):
+    # San Antonio and DC use the Tyler healthinspections.us portals (scraped;
+    # Houston, the third, runs in the pool above)
+    for slug, fetcher in (('sanantonio', fetch_san_antonio), ('dc', fetch_dc)):
         if slug in args.cities:
             if _past_deadline():
                 log.warning(f"{slug}: skipped — pipeline fetch deadline reached")
