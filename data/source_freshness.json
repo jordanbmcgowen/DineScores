@@ -92,13 +92,13 @@
   },
   "Boston": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 149,
+    "latest": "2026-12-01",
+    "records": 24291,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-12-01"
   },
   "Boulder County CO": {
    "last_run": {
@@ -132,20 +132,20 @@
   },
   "Chicago": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 81,
+    "latest": "2026-12-01",
+    "records": 20198,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-12-01"
   },
   "Cincinnati": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
     "latest": "2026-11-23",
-    "records": 52,
+    "records": 8048,
     "status": "ok"
    },
    "latest": "2026-11-23"
@@ -392,23 +392,23 @@
   },
   "MHD Ohio counties": {
    "last_run": {
-    "at": "2026-12-01",
+    "at": "2026-12-03",
     "detail": "",
-    "latest": "2026-11-30",
-    "records": 3545,
+    "latest": "2026-12-01",
+    "records": 128,
     "status": "ok"
    },
-   "latest": "2026-11-30"
+   "latest": "2026-12-01"
   },
   "MHD West Virginia counties": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-03",
     "detail": "",
-    "latest": "2026-11-30",
-    "records": 3348,
+    "latest": "2026-11-24",
+    "records": 122,
     "status": "ok"
    },
-   "latest": "2026-11-30"
+   "latest": "2026-12-02"
   },
   "MHD metros": {
    "last_run": {
@@ -422,13 +422,13 @@
   },
   "MHD metros (Thursday)": {
    "last_run": {
-    "at": "2026-12-02",
+    "at": "2026-12-03",
     "detail": "",
-    "latest": "2026-12-01",
-    "records": 72,
+    "latest": "2026-11-25",
+    "records": 444,
     "status": "ok"
    },
-   "latest": "2026-12-01"
+   "latest": "2026-12-02"
   },
   "MHD metros (midweek)": {
    "last_run": {
@@ -582,13 +582,13 @@
   },
   "NYC": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 563,
+    "latest": "2026-11-30",
+    "records": 49460,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-11-30"
   },
   "Napa County": {
    "last_run": {
@@ -702,13 +702,13 @@
   },
   "SF": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-02",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 60,
+    "latest": "2026-12-01",
+    "records": 12260,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-01"
   },
   "Sacramento": {
    "last_run": {
@@ -872,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261202T115832Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261203T010028Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -883,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 424,
-    "regex": 84
+    "jev": 399,
+    "regex": 50
    },
    "summary": {
-    "jev": 456,
-    "regex": 52
+    "jev": 392,
+    "regex": 57
    }
   },
-  "distinct_texts": 508,
-  "elapsed_s": 18.8,
+  "distinct_texts": 410,
+  "elapsed_s": 19.8,
   "f_vs_regex": {
-   "agree": 59,
+   "agree": 144,
    "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 508,
-  "lines_with_judgment": 508,
+  "lines": 449,
+  "lines_with_judgment": 449,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_verified_alone": 16,
-   "input_tokens": 1752579,
-   "latency_max": 1.4589581489562988,
-   "latency_total": 17.73951244354248,
-   "lines_asked": 508,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 0,
+   "hazard_verified_alone": 3,
+   "input_tokens": 1293455,
+   "latency_max": 0.32385683059692383,
+   "latency_total": 8.231019735336304,
+   "lines_asked": 385,
+   "lines_cached": 25,
    "lines_fallback": 0,
-   "lines_judged": 508,
+   "lines_judged": 385,
    "mode": "decide",
-   "output_tokens": 296975,
+   "output_tokens": 219492,
    "request_failures": 0,
-   "requests": 59
+   "requests": 36
   },
   "record_errors": 0,
-  "records": 72,
-  "records_with_violations": 59,
+  "records": 250,
+  "records_with_violations": 144,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1001,9 +1001,13 @@
    "group": "MHD West Virginia counties",
    "latest": "2026-11-30"
   },
+  "Boone County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-21"
+  },
   "Boston Open Data": {
    "group": "Boston",
-   "latest": "2026-11-27"
+   "latest": "2026-12-01"
   },
   "Boulder County Public Health": {
    "group": "Boulder County CO",
@@ -1054,13 +1058,21 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-11-21"
   },
+  "Central Utah Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-01"
+  },
+  "Chatham District CT Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
+  },
   "Cheyenne-Laramie County Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-11-20"
   },
   "Chicago Open Data": {
    "group": "Chicago",
-   "latest": "2026-11-27"
+   "latest": "2026-12-01"
   },
   "Christian County MO Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -1145,6 +1157,10 @@
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
+  "Clinton County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-01"
+  },
   "Clinton County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-30"
@@ -1179,7 +1195,7 @@
   },
   "DataSF": {
    "group": "SF",
-   "latest": "2026-11-25"
+   "latest": "2026-12-01"
   },
   "DeKalb County IL Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -1310,6 +1326,10 @@
    },
    "latest": "2026-11-09"
   },
+  "Grafton-Taylor WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-23"
+  },
   "Grand Traverse County Health Department": {
    "group": "Michigan counties",
    "latest": "2026-03-31"
@@ -1333,6 +1353,10 @@
   "Hamilton County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
+  },
+  "Hancock County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-19"
   },
   "Hancock County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -1380,6 +1404,18 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-11-27"
   },
+  "Henry County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-25"
+  },
+  "Henry County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-12-01"
+  },
+  "Highland County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-11-23"
+  },
   "Houston Health Dept": {
    "group": "houston",
    "latest": "2026-11-24"
@@ -1409,6 +1445,10 @@
   "Jackson County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-24"
+  },
+  "Jasper-Newton TX Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
   },
   "Jefferson County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -1532,6 +1572,10 @@
   "Madison County IN Health Department": {
    "group": "Madison County IN",
    "latest": "2026-11-19"
+  },
+  "Madison County OH Health Dept": {
+   "group": "MHD Ohio counties",
+   "latest": "2026-12-01"
   },
   "Maricopa County Environmental Services": {
    "group": "Maricopa County",
@@ -2089,6 +2133,14 @@
    "group": "Monroe County MI",
    "latest": "2026-11-24"
   },
+  "Monroe County WI Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
+  },
+  "Monroe County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-12-02"
+  },
   "Montana Health Dept": {
    "given_up": [
     "2026-08-18|BCA78AAF-2C73-4ACF-89E7-1E2E18E1D675"
@@ -2104,6 +2156,10 @@
     }
    },
    "latest": "2026-11-12"
+  },
+  "Montgomery County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
   },
   "Montgomery County Office of Public Health": {
    "given_up": [
@@ -2143,7 +2199,7 @@
   },
   "NYC Open Data": {
    "group": "NYC",
-   "latest": "2026-11-25"
+   "latest": "2026-11-30"
   },
   "NYS Department of Health": {
    "group": "NY State",
@@ -2154,13 +2210,25 @@
    "history_from": "2025-01-01",
    "latest": "2026-10-28"
   },
+  "Navajo County AZ Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-20"
+  },
   "Nevada County Environmental Health (CA)": {
    "group": "Nevada County CA",
    "latest": "2026-11-16"
   },
+  "Nicholas County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-11-24"
+  },
   "North Carolina county health departments": {
    "group": "North Carolina",
    "latest": "2026-11-27"
+  },
+  "Oak Park IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-30"
   },
   "Oakland County Health Division": {
    "group": "Michigan counties",
@@ -2202,6 +2270,10 @@
     }
    },
    "latest": "2026-11-23"
+  },
+  "Pike County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-25"
   },
   "Pima County Health Department": {
    "given_up": [
@@ -2549,6 +2621,10 @@
    "group": "Santa Clara County",
    "latest": "2026-10-10"
   },
+  "Santa Cruz County AZ Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
+  },
   "Seneca County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-30"
@@ -2596,6 +2672,10 @@
   "Tarrant County Health Dept": {
    "group": "DFW",
    "latest": "2026-11-14"
+  },
+  "Tehama County CA Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
   },
   "Tennessee DOH (Chattanooga) Health Dept": {
    "group": "MHD metros",
@@ -2853,5 +2933,5 @@
    "latest": "2026-11-25"
   }
  },
- "updated": "2026-12-02"
+ "updated": "2026-12-03"
 }

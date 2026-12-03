@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { fetchHistoryFromApi, fetchRestaurantDetail } from '../api.js';
+import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } from '../api.js';
+import { reopenedLabel } from '../reopened.js';
+import { inspectionTimeline } from '../inspectionTimeline.js';
 import { gradeMeta } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
 import { sourceLag } from '../sourceLag.js';
@@ -63,7 +65,7 @@ function trendInfo(history) {
     return { label: 'Consistently clean', tone: 'A', sentence: `Rated A on all ${n} inspections on file.` };
   }
   if (latest === 'F') {
-    return { label: 'Failed latest inspection', tone: 'F', sentence: `${aCount} of ${n} inspections rated A.` };
+    return { label: 'Failed last scored inspection', tone: 'F', sentence: `${aCount} of ${n} inspections rated A.` };
   }
   if (latest === 'A' && prior.length > 0 && prior[0] !== 'A') {
     return { label: 'Improving', tone: 'A', sentence: 'Latest inspection passed after earlier issues.' };
@@ -89,6 +91,16 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const [detail, setDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [followupResult, setFollowupResult] = useState(null);
+  const restaurantId = r?.i;
+  useEffect(() => {
+    if (!restaurantId) return;
+    let active = true;
+    fetchFollowupsFromApi(restaurantId).then(items => {
+      if (active) setFollowupResult({ restaurantId, items });
+    });
+    return () => { active = false; };
+  }, [restaurantId]);
 
   // Lite records (bulk-loaded from the API) omit the `vs` key entirely.
   // Fetch the full record before showing findings, so we never display
@@ -144,6 +156,10 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const grade = r.vg;
   const meta = gradeMeta(grade);
   const officialUrl = detail?.url ?? r.url;
+  const followups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
+  const latestClearance = followups.find(f => f.date >= (r.d || ''));
+  // The header tag: the fetched clearance, else the record's own `ro`.
+  const reopenTag = reopenedLabel(latestClearance ? { d: r.d, ro: latestClearance.date } : r);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     `${r.n} ${r.a} ${r.c}`)}`;
 
@@ -167,10 +183,12 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
     : summaries.length === 0
       ? 'No violations listed'
       : serious > 0
-        ? `Last visit: ${plural(serious, 'serious issue')}`
-        : `Last visit: ${plural(summaries.length, 'issue')}, none serious`;
+        ? `Last scored visit: ${plural(serious, 'serious issue')}`
+        : `Last scored visit: ${plural(summaries.length, 'issue')}, none serious`;
   const tiles = infractions.filter(cat => ISSUE_TILES[cat]);
   const inspections = r.ic || history.length || 1;
+  const timeline = inspectionTimeline(history, followups);
+  const latestScoredIndex = timeline.findIndex(insp => !insp.ungraded);
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-end md:items-center justify-center">
@@ -226,6 +244,11 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               </span>
               {meta.label}
             </div>
+            {reopenTag && (
+              <span className="relative ml-2 inline-flex items-center rounded-full bg-white/80 dark:bg-black/25 text-emerald-800 dark:text-emerald-200 px-3 py-1 text-[13px] font-bold align-middle">
+                {reopenTag}
+              </span>
+            )}
             <h2 className="relative font-display font-extrabold text-[30px] md:text-[34px] leading-[1.05] tracking-tight mt-3 pr-16 line-clamp-3">
               {r.n}
             </h2>
@@ -239,7 +262,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               {r.a}, {r.c}{r.z ? ` ${r.z}` : ''}
             </a>
             <p className="relative mt-0.5 text-[13px] font-medium opacity-80 tabular-nums">
-              Inspected {formatDate(r.d)} · {plural(inspections, 'inspection')} on file
+              Last scored {formatDate(r.d)} · {plural(inspections, 'inspection')} on file
             </p>
           </header>
 
@@ -252,7 +275,22 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               </p>
             )}
 
-            {/* Summary of the last visit, issues grouped by type */}
+            {followups.length > 0 && (
+              <Panel>
+                <h3 className="font-display font-bold text-[19px] tracking-tight">
+                  {latestClearance ? 'Cleared to reopen' : 'Earlier reopening clearances'}
+                </h3>
+                <p className="text-sm mt-1">These follow-ups did not issue a new score. The grade reflects scored inspections.</p>
+                <ul className="mt-2 space-y-2">
+                  {followups.map(f => <li key={f.id} className="text-sm">
+                    <strong>{formatDate(f.date)}</strong>{' · '}
+                    <a className="underline" href={f.report_url} target="_blank" rel="noopener noreferrer">Official follow-up report</a>
+                    {' · '}<a className="underline" href={f.path}>Link to follow-up</a>
+                  </li>)}
+                </ul>
+              </Panel>
+            )}
+            {/* Summary of the last scored visit, issues grouped by type */}
             <Panel>
               {headline ? (
                 <h3 className="font-display font-bold text-[19px] tracking-tight">{headline}</h3>
@@ -351,38 +389,42 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
             {/* Inspection history */}
             <Panel>
               <h3 className="font-display font-bold text-[19px] tracking-tight">Every inspection</h3>
-              {loadingHistory && history.length === 0 && (
+              {loadingHistory && timeline.length === 0 && (
                 <div className="flex items-center gap-2 text-slate-400 text-sm py-3">
                   <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
                   Loading history…
                 </div>
               )}
               <div className="mt-2 -mx-1">
-                {history.map((insp, idx) => {
-                  const g = gradeForScore(insp.rs || 0);
-                  const gm = gradeMeta(g);
+                {timeline.map((insp, idx) => {
+                  const g = insp.ungraded ? null : gradeForScore(insp.rs || 0);
+                  const tile = g ? gradeMeta(g).tile : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300';
                   // Per-inspection official record when the API provides one;
                   // otherwise the restaurant-level source link still applies.
-                  const recordUrl = insp.url || officialUrl;
+                  const recordUrl = insp.ungraded ? insp.report_url : (insp.url || officialUrl);
                   return (
                     <div
-                      key={insp.id || idx}
+                      key={`${insp.ungraded ? 'followup' : 'scored'}-${insp.id || idx}`}
                       className="flex items-center justify-between gap-2 px-1 py-2 border-t first:border-t-0 border-slate-100 dark:border-slate-800"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-base ${gm.tile}`}>
-                          {g}
+                        <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-base ${tile}`} aria-label={insp.ungraded ? 'Ungraded' : undefined}>
+                          {g || '–'}
                         </span>
                         <div className="min-w-0">
                           <div className="font-semibold text-sm tabular-nums">
                             {formatDate(insp.date)}
-                            {idx === 0 && (
+                            {(idx === 0 || idx === latestScoredIndex) && (
                               <span className="ml-2 align-middle text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full">
-                                Latest
+                                {idx === 0 ? 'Latest' : 'Last scored'}
                               </span>
                             )}
                           </div>
-                          {insp.type && (
+                          {insp.ungraded ? (
+                            <div className="text-[11.5px] text-slate-600 dark:text-slate-300">
+                              Follow-up · {insp.label} · Ungraded
+                            </div>
+                          ) : insp.type && (
                             <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">{insp.type}</div>
                           )}
                         </div>
@@ -393,7 +435,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => track('official_record', { ...restaurantParams(r), via: 'history' })}
-                          aria-label={`Official record for the ${formatDate(insp.date)} inspection`}
+                          aria-label={`Official ${insp.ungraded ? 'follow-up report' : 'inspection record'} for ${formatDate(insp.date)}`}
                           className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
                         >
                           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -405,7 +447,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                     </div>
                   );
                 })}
-                {!loadingHistory && history.length === 0 && (
+                {!loadingHistory && timeline.length === 0 && (
                   <div className="text-slate-400 py-3 px-1 text-sm">No history available.</div>
                 )}
               </div>

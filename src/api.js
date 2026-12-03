@@ -111,3 +111,13 @@ export async function probeApi() {
     return null;
   }
 }
+
+/** Official ungraded follow-ups, separate from scored inspection history. */
+export async function fetchFollowupsFromApi(restaurantId) {
+  try {
+    const rows = await getJson(`/api/restaurants/${encodeURIComponent(restaurantId)}/followups`);
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
