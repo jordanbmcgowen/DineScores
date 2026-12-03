@@ -176,7 +176,12 @@ class ConfigTest(unittest.TestCase):
                 row('POOL', 'EH-14 Swimming Pool / Spa', program='Bathing Places'),
                 row('HOTEL', 'EH-10 Hotel/Motel, 31+ rooms (Complex)', program='Hotels'),
                 row('SCHOOL', 'EH-03 Type 2', name='Show Low High School')]
-        self.assertEqual(self._kept(NAV, rows), ['T1', 'T3'])
+        # a food truck: an ordinary permit type, the unit's class where the street goes
+        for iid, addr in (('TRUCK3', 'Mobile Type III'), ('TRUCK1', 'MOBILE FOOD UNIT TYPE I'),
+                          ('STREET', '12 Mobile Home Park Rd')):
+            rows.append(row(iid, 'EH-05 Type 3'))
+            rows[-1]['addressLine1'] = addr
+        self.assertEqual(self._kept(NAV, rows), ['T1', 'T3', 'STREET'])
 
     def test_navajo_lines_take_the_food_codes_tier_and_the_rule_is_no_finding(self):
         self.assertEqual([dp._wv_form_tier(t)[0] for t in (N_HANDS, N_SOAP, N_FLOOR, N_CARDS)],
