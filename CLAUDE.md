@@ -1475,7 +1475,13 @@ read yet. The ones worth building next:
   trips the text rule (re-check on a new sample if the wording changes).
   `purpose_allow` 'Regular' (its routine visit; a Follow-Up restates what
   is open); program 'Food Establishment'; permit types are risk types, so
-  institutions go by name. Sample: 23 regular reports, 5 empty, all A.
+  institutions go by name and a food truck by its ADDRESS: the county
+  writes the unit's class there ('Mobile Type III', 'Mobile Food Unit Type
+  I') with no town or ZIP, and the first backfill shipped 32 of them in
+  Holbrook with no pin (`exclude` on `addressLine1`; deleted by
+  `data/d1_seed_2026-12-03_navajo_mobile_units.sql.gz`). After a tenant's
+  first backfill, list its places with no ZIP or no pin: that is how
+  these showed. Sample: 23 regular reports, 5 empty, all A.
   **Madison, Henry and Highland counties OH** (`oh_madison`, `oh_henry`,
   `oh_highland`: London, Napoleon, Hillsboro) are ordinary
   `_mhd_oh_district` entries in the Ohio group (42 districts now); 'Mc
