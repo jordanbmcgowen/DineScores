@@ -89,7 +89,11 @@ Lincoln NE (Lincoln-Lancaster County) and San Bernardino County CA
 (San Bernardino, Fontana, Ontario, Rancho Cucamonga, Victorville) and
 Ventura County CA (Oxnard, Thousand Oaks, Simi Valley, Ventura) and
 Springfield / Greene County MO (Springfield, Republic, Willard, Ash
-Grove; from the department's seven-day feed, no history))
+Grove; from the department's seven-day feed, no history) and, since
+2026-12-03, Oregon outside Portland: 26 county departments on the
+MyHealthDepartment portal (Eugene, Salem, Medford, Bend, Albany,
+Corvallis, Roseburg, Grants Pass, Klamath Falls, the coast, eastern
+Oregon))
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -318,7 +322,8 @@ middleware.
   week; each new jurisdiction's first run reads only the last 8 days), plus
   `saltlake` and `oklahoma` (2026-11-30: neither site has a date filter, so
   each re-reads every establishment, ~45 and ~55 minutes, in the pool beside
-  the MHD group). The
+  the MHD group), and since 2026-12-03 `oregoncounties` ('MHD Oregon
+  counties', about 2,000 rows a month before the filters). The
   Wednesday run took 54 of its 300 minutes before them. The "Pick the sources for this run"
   step sets `--cities` from the weekday (a manual run takes a `cities`
   input); all three runs share the same merge/commit flow and freshness file.
@@ -2504,6 +2509,16 @@ read yet. The ones worth building next:
   Sample (2026-11-03 to 12-02): 4,393 facilities listed, 444 routine
   inspections, A 342, B 64, C 13, F 25 (nine permit suspensions, the rest
   recorded roaches, droppings or sewage, or 13+ lines).
+- **Oregon's counties post in batches about two weeks late.** The 26
+  county slugs outside Portland (`_mhd_or_county`, fetch group 'MHD
+  Oregon counties', slug `oregoncounties`, Wednesdays, 2026-12-03) carry
+  the state's official 0-100 score like Multnomah's, `lag_days` 21. On
+  2026-12-03 every county's newest row was 2026-11-19 and on 2026-11-22 the
+  same slugs answered nothing: a batch had not posted yet, which is why the
+  November sweeps listed them as empty. Program 'Food' only; mobile units,
+  warehouses, commissaries, fee-exempt kitchens, B&Bs and pool / spa /
+  camp permits go by permit type. Grant, Lake, Wallowa and Wheeler
+  counties answered no rows in forty days and are not configured.
 - **Springfield-Greene County MO ships from a seven-day feed, twice a
   week.** `fetch_springfield_mo` (`SGF_`, group 'Springfield-Greene County
   MO', slug `springfieldmo`, on the Sunday AND Thursday lists, 2026-12-03)
