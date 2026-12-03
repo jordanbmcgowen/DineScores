@@ -21838,6 +21838,212 @@ def fetch_north_dakota(since_date=None, limit=None):
     return _fetch_sfi('northdakota', since_date, limit)
 
 
+# ─── SAN BERNARDINO COUNTY, CA (the county's Customer Service Portal) ───
+# ehscsp.dph.sbcounty.gov (found 2026-12-03 from ehs.sbcounty.gov): ASP.NET
+# page methods answering JSON.
+#   FacilityList.aspx/getFacilityList  the Food module's facilities ('Permit'
+#     16), 50 a page, sorted 'inspection desc' on each facility's newest
+#     inspection: the read stops at the first page whose last row is older
+#     than the window. The answer is '<rows html>|page|total|sort|suggest'.
+#   Permit.aspx/getPermitSummary  a facility's name, full address, ZIP, its
+#     permits (AllPE, AllPEDesc: 'Public Eating Pl (25-99 Seats)',
+#     'Prepackaged ...', 'Micromarket', pools) and every permit's
+#     inspections side by side ('|'-joined RecordID, Service, InspectionDate,
+#     Score): '001 Inspection - Routine' and '033 Re-score Grade Inspection'
+#     carry the county's 0-100 score (its A/B/C card is DineScores' bands),
+#     follow-ups and complaints 'N violations'. About 6 s an answer.
+# getViolations answers nothing for a public session, so a record has the
+# county's score and no lines, like North Carolina's. Only 'Public Eating
+# Pl' permits ship (markets, prepackaged, micromarkets, ice cream machines
+# and pools do not), and only routine and re-score visits with a numeric
+# score. Every run re-reads SB_REREAD_DAYS; an unread facility holds
+# freshness at its newest listed inspection (key = its facility id).
+SB_BASE = 'https://ehscsp.dph.sbcounty.gov/'
+SB_GROUP = 'San Bernardino County'
+SB_SOURCE = 'San Bernardino County Environmental Health Services'
+SB_REREAD_DAYS = 30
+SB_HISTORY_DAYS = 400
+SB_TEST_WINDOW_DAYS = 7
+SB_WORKERS = int(os.environ.get('SB_WORKERS', '6'))
+SB_TIMEOUT = 90
+SB_RETRIES = 3
+SB_MIN_TOTAL = 3000                 # 9,628 food facilities listed on 2026-12-03
+SB_UNREAD_ERROR_MIN = 25
+SB_SHIP_PERMIT_RE = re.compile(r'^public eating pl\b', re.I)
+SB_SHIP_SERVICE_RE = re.compile(r'^(?:001 inspection - routine|033 re-score grade inspection)$', re.I)
+SB_ROW_RE = re.compile(
+    r"ViewFacInfo\(\"(?P<fid>FA\w+)\"\).*?Facility: &nbsp;</span>(?P<name>[^<]*)</div>.*?"
+    r"Inspection: &nbsp;</span>(?P<date>\d{1,2}/\d{1,2}/\d{4})", re.S)
+
+
+class _SbError(Exception):
+    pass
+
+
+def _sb_post(path, body):
+    last = ''
+    for attempt in range(1, SB_RETRIES + 1):
+        try:
+            r = requests.post(SB_BASE + path, json=body, timeout=SB_TIMEOUT,
+                              headers={'User-Agent': CHROME_UA, 'Accept': 'application/json'})
+            if r.status_code == 200:
+                d = r.json().get('d')
+                if d is not None:
+                    return d
+                last = 'no d in the answer'
+            else:
+                last = f'HTTP {r.status_code}'
+        except (requests.RequestException, ValueError) as e:
+            last = str(e)[:100]
+        if attempt < SB_RETRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise _SbError(f'{path}: {last}')
+
+
+def _sb_mdy(s):
+    try:
+        return datetime.strptime(s.strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _sb_list_page(page):
+    """(rows [(facility id, name, newest date ISO)], total) of one list page."""
+    d = _sb_post('FacilityList.aspx/getFacilityList', {
+        'mdl': {'Page': page, 'latitude': 0, 'longitude': 0, 'Score': '', 'Permit': '16',
+                'Sort': 'inspection desc'}, 'searchFor': ''})
+    parts = str(d).split('|')
+    if len(parts) < 3:
+        raise _SbError(f'list page {page} has an unexpected shape')
+    rows = [(m.group('fid'), html_lib.unescape(m.group('name')).strip(), _sb_mdy(m.group('date')))
+            for m in SB_ROW_RE.finditer(parts[0])]
+    if parts[0].count("ViewFacInfo(") != len(rows):
+        raise _SbError(f'list page {page}: a row did not parse; the layout changed')
+    return rows, int(parts[2] or 0)
+
+
+def _sb_split(d, key):
+    return str(d.get(key) or '').split('|')
+
+
+def _sb_inspections(d):
+    """[(permit, service, date ISO, score or None)] from a getPermitSummary
+    answer, which lists every permit's inspections side by side."""
+    out = []
+    for pe, sv, dt, sc in zip(_sb_split(d, 'RecordID'), _sb_split(d, 'Service'),
+                              _sb_split(d, 'InspectionDate'), _sb_split(d, 'Score')):
+        m = re.fullmatch(r'\s*(\d{1,3})(?:\.\d+)?\s*', sc or '')
+        out.append((pe.strip(), ' '.join(sv.split()), _sb_mdy(dt), int(m.group(1)) if m else None))
+    return out
+
+
+def _sb_record(fac, permit_desc, service, date, score):
+    return {
+        'name': fac['name'],
+        'address': fac['address'],
+        'city': fac['city'],
+        'state': 'CA',
+        'zip': fac['zip'],
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': date,
+        'original_score': score,
+        'risk_score': max(0, min(100, score)),
+        'priority_violations': 0,
+        'priority_foundation_violations': 0,
+        'core_violations': 0,
+        'total_violations': 0,
+        'violations': [],
+        'inspection_type': re.sub(r'^\d+\s+(?:inspection - )?', '', service, flags=re.I),
+        'results': permit_desc,
+        'source': SB_SOURCE,
+        'source_url': f"{SB_BASE}Permits/{fac['permit']}",
+        'source_id': f"sbc_{fac['permit']}_{date}",
+        'metro': '',
+    }
+
+
+def _sb_facility(fid, since):
+    """The records of one facility's eating-place permits in the window, and
+    the reason it ships nothing ('' when it ships)."""
+    s = _sb_post('Permit.aspx/getPermitSummary', {'mdl': {'FacilityID': fid}})
+    # names arrive with escaped apostrophes ("DALIA\\'S PIZZA")
+    name = _dfw_hole_title(' '.join(str(s.get('FacilityName') or '').replace("\\'", "'").split()))
+    street = _pa_city(' '.join(str(s.get('Address') or '').split()))
+    city = _pa_city(' '.join(str(s.get('City') or '').split()))
+    zip5 = (str(s.get('Zip') or '').strip()[:5])
+    if not name or not street or not city or city.lower() == 'out of county':
+        return [], 'no usable name or address'
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        return [], 'institution by name'
+    permits = {pe.strip(): ds.strip() for pe, ds in zip(_sb_split(s, 'AllPE'), _sb_split(s, 'AllPEDesc'))
+               if pe.strip() and SB_SHIP_PERMIT_RE.match(ds.strip())}
+    if not permits:
+        return [], 'no eating-place permit'
+    out = []
+    for pe, service, date, score in _sb_inspections(s):
+        if pe in permits and date and date >= since and score is not None \
+                and SB_SHIP_SERVICE_RE.match(service):
+            fac = {'name': name, 'address': street, 'city': city, 'zip': zip5, 'permit': pe}
+            out.append(_sb_record(fac, permits[pe], service, date, score))
+    return out, ''
+
+
+def fetch_san_bernardino(since_date=None, limit=None):
+    """San Bernardino County, California: routine and re-score inspections of
+    eating places with the county's 0-100 score (no violation lines)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=SB_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=SB_TEST_WINDOW_DAYS if limit else SB_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching San Bernardino County data (since={since}, limit={limit})")
+    facilities, page, total = {}, 1, 0
+    while True:
+        try:
+            rows, total = _sb_list_page(page)
+        except _SbError as e:
+            raise RuntimeError(f'{SB_GROUP}: facility list failed: {e}') from e
+        if page == 1 and total < SB_MIN_TOTAL:
+            raise RuntimeError(f'{SB_GROUP}: only {total} facilities listed; the list changed')
+        for fid, name, newest in rows:
+            if newest and newest >= since:
+                facilities.setdefault(fid, newest)
+        if not rows or not rows[-1][2] or rows[-1][2] < since or page * 50 >= total:
+            break
+        page += 1
+        if limit and len(facilities) >= limit:
+            break
+    log.info(f"  {SB_GROUP}: {len(facilities)} facilities inspected since {since} ({page} list pages)")
+    results, skipped, unread = [], defaultdict(int), []
+    with ThreadPoolExecutor(max_workers=SB_WORKERS) as pool:
+        futures = {pool.submit(_sb_facility, fid, since): fid for fid in facilities}
+        for fut in as_completed(futures):
+            fid = futures[fut]
+            try:
+                recs, why = fut.result()
+            except _SbError as e:
+                unread.append((fid, str(e)))
+                _hold_freshness(SB_SOURCE, facilities[fid], key=fid)
+                continue
+            if why:
+                skipped[why] += 1
+            results.extend(recs)
+    if skipped:
+        log.info(f"  {SB_GROUP}: skipped {dict(skipped)}")
+    if unread:
+        log.warning(f"  {SB_GROUP}: {len(unread)} facilities unread: "
+                    + '; '.join(f'{f}: {w}' for f, w in unread[:5]))
+        _GROUP_NOTES[SB_GROUP] = f'{len(unread)} facility page(s) unread; held for the next run'
+        if len(unread) >= SB_UNREAD_ERROR_MIN:
+            _set_group_status(SB_GROUP, 'error', f'{len(unread)} facility pages unreadable')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[:limit]
+    log.info(f"{SB_GROUP}: {len(results)} scored inspections")
+    return results
+
+
 # ─── PHILADELPHIA, PA (Tyler healthinspections.us, facility-history pages) ───
 # The Philadelphia Department of Public Health's Office of Food Protection
 # posts its inspections on a Tyler healthinspections.us portal
@@ -31468,6 +31674,7 @@ def main():
             (('nevadaca',), NEVA_GROUP, fetch_nevada_ca),
             (('swdhid', 'nampa'), HH_PORTALS['swdhid']['group'], fetch_swdh_id),
             (('lincolnne',), HH_PORTALS['lincoln']['group'], fetch_lincoln_ne),
+            (('sanbernardino',), SB_GROUP, fetch_san_bernardino),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),
