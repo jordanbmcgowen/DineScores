@@ -1256,7 +1256,12 @@ MHD_METRO_JURISDICTIONS = {
     'navajo': {'display_name': 'Navajo County AZ', 'default_city': 'Holbrook', 'state': 'AZ',
                'score_scale': 'none', 'metro': '', 'programs': ['Food Establishment'],
                'tiers': 'wv-form', 'purpose_allow': ['Regular'],
+               # A food truck's permit type is its risk type like any kitchen's; the
+               # county writes the unit's class where the street address goes ('Mobile
+               # Type III', 'Mobile Food Unit Type I') and no town or ZIP, so each
+               # landed in Holbrook with no pin (32 of the first backfill's 244 places).
                'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending|school|pool|hotel',
+                           'addressLine1': r'(?i)^\W*mobile\b',
                            'establishmentName': MHD_INSTITUTION_NAME_RE},
                'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
 }
