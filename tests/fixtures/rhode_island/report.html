@@ -1,0 +1,2299 @@
+
+
+<script language="javascript">
+function linkify(inputText) {
+    var replacedText, replacePattern1, replacePattern2, replacePattern3;
+
+    //URLs starting with http://, https://, or ftp://
+    replacePattern1 = /(\b(https?|ftp):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|])/gim;
+    replacedText = inputText.replace(replacePattern1, '<a href="$1" target="_blank">$1</a>');
+
+    //URLs starting with "www." (without // before it, or it'd re-link the ones done above).
+    replacePattern2 = /(^|[^\/])(www\.[\S]+(\b|$))/gim;
+    replacedText = replacedText.replace(replacePattern2, '$1<a href="http://$2" target="_blank">$2</a>');
+
+    //Change email addresses to mailto:: links.
+    replacePattern3 = /(([a-zA-Z0-9\-\_\.])+@[a-zA-Z\_]+?(\.[a-zA-Z]{2,6})+)/gim;
+    replacedText = replacedText.replace(replacePattern3, '<a href="mailto:$1">$1</a>');
+
+    return replacedText;
+}
+window.onload = function() {
+	document.getElementById("observation").innerHTML = linkify(document.getElementById("observation").innerHTML);
+}
+</script>
+
+
+
+<!DOCTYPE html>
+<html>
+
+<head>
+	<title>Food Establishment Inspection</title>
+	<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+	<style type="text/css">
+	<!--
+	.center {text-align: center;}
+	.bold {font-weight: bold;}	
+	.bb {border-bottom: 1px solid black;}
+	.rt {border-right: 1px solid black;}
+	.lt {border-left: 1px solid black;}
+	.t {border-top: 1px solid black;}	
+	.eight {
+		font-family: Arial, Helvetica, sans-serif;
+		font-size: 8px;
+	}
+	.nine {
+		font-family: Arial, Helvetica, sans-serif;
+		font-size: 9px;
+	}
+	.ten {
+		font-family: Arial, Helvetica, sans-serif;
+		font-size: 10px;
+		color: ##000000;
+	}
+	.eleven {
+		font-family: Arial, Helvetica, sans-serif;
+		font-size: 11px;
+		color: ##000000;
+	}
+	.title {
+		font-family: Arial, Helvetica, sans-serif;
+		font-size: 20px;
+		font-weight: bold;
+		color: ##000000;
+		text-align: center;
+	}
+	.whitetitle {
+		font-family: Arial, Helvetica, sans-serif;
+		font-size: 12px;
+		font-weight: bold;
+		color: ##FFFFFF;
+		text-align: center;
+		border-bottom: 1px solid black;
+		border-right: 1px solid black;
+		border-left: 1px solid black;
+	}
+	.hdr  td{
+		font-family: Arial, Helvetica, sans-serif;
+		font-size: 9px;
+		color: ##000000;
+		border-bottom: 1px solid black;
+		border-right: 1px solid black;
+		height: 28px;
+		vertical-align: top;
+	}	
+	.vtbl  {
+		border-left: 1px solid black;
+	}	
+	.vtbl  td{
+		border-bottom: 1px solid black;
+		border-right: 1px solid black;
+	}		
+	a:link {
+		color: black; 
+		background-color: transparent; 
+		text-decoration: none;
+	}
+
+	 a:visited {
+		color: black;
+		background-color: transparent;
+		text-decoration: none;
+	}
+
+	a:hover {
+		color: purple;
+		background-color: transparent;
+		text-decoration: underline;
+	}
+
+	 a:active {
+		color: purple;
+		background-color: transparent;
+		text-decoration: underline;
+	}
+	-->
+	</style>
+</head>
+
+<body style="margin-bottom:0px;margin-top:0px;">
+
+
+
+
+<table cellspacing="0" cellpadding="0" style="width:750px;">
+	<tr>
+		<td style="border:1px solid;border-color:black;" class="title">
+			
+			<table width="100%" cellpadding="0" cellspacing="0" border="0">
+				<tr>
+					<td class="title">
+						<span style="display: inline-block;width: 130px;">&nbsp;</span>
+						Food Establishment Inspection Report
+						<span style="display: inline-block;width: 70px;">&nbsp;</span>
+						<span style="font-size:13px;">
+						Page
+						<span class="bb center bold" style="display: inline-block;width: 30px;">1</span>
+						
+						</span>
+					</td>
+				</tr>
+			</table>
+			
+		</td>
+	</tr>
+	
+	<tr>
+		<td>
+			<table  border="0" cellpadding="2" cellspacing="0" style="border-top: 1px solid black;border-left: 1px solid black;width:100%;">
+				<tr>
+					<td class="ten bold bb" style="width:240px; vertical-align: top;">
+						As Governed by 216-RICR-50-10-1<br />
+						Rhode Island Department of Health,<br />Center for Food Protection<br />
+						3 Capitol Hill, Room 203 Providence, RI 02908<br />
+						Phone: (401) 222-2750 Fax:(401) 222-4775<br />
+						<a href="http://health.ri.gov/food/about/resourcelibrary/" target="_blank" style="color:#1778D3;">http://health.ri.gov/food/about/resourcelibrary/</a><br />
+					</td>
+					<td class="bb rt" style="width:90px; vertical-align: top;">
+						<img src="https://ri.healthinspections.us//_templates/62/images/stateRI_logo.png" width="70" height="70" />
+					</td>
+					<td class="nine bb rt" style="width:230px; vertical-align: top;">
+						<strong>Number of foodborne illness risk factors:</strong><br />4<br /><br />
+						<strong>Number of repeat foodborne illness risk factors: </strong><br />0<br /><br />
+					</td>
+					<td class="nine bb rt" style="width:80px; vertical-align: top;">
+						&nbsp;
+					</td>
+					<td class="nine bb rt" style="width:110px; vertical-align: top;">
+						<strong>Date: &nbsp;</strong><span class="bb" style="display: inline-block;width: 70px;">11/24/2026</span><br /><br />
+						<strong>Time In: &nbsp;</strong><span class="bb" style="display: inline-block;width: 50px;">11:00 AM</span><br /><br />
+						<strong>Time Out: &nbsp;</strong><span class="bb" style="display: inline-block;width: 50px;">1:20 PM</span>
+					</td>
+				</tr>	
+			</table>
+		</td>
+	</tr>
+	<tr>
+		<td>
+			<table class="hdr"  border="0" cellpadding="2" cellspacing="0" style="border-top: 1px solid black;border-left: 1px solid black;width:750px;">
+				<tr>
+					<td style=""><strong>Establishment</strong><br>BRIDGE AT CHERRY HILL THE</td>
+					<td style="width:200px;"><strong>Address</strong><br>1 CHERRY HILL ROAD&nbsp;&nbsp;</td>
+					<td style="width:120px;"><strong>City/State</strong><br>JOHNSTON, RI</td>
+					<td style="width:110px;"><strong>Zip Code</strong><br>02919</td>
+					<td style="width:95px;"><strong>Telephone</strong><br>(401)&nbsp;233-2880</td>
+				</tr>
+				<tr>
+					<td style=""><strong>License/Permit #</strong><br>FSV15699</td>
+					<td style=""><strong>Permit Holder</strong><br>BRIDGE AT CHERRY HILL THE</td>
+					<td style=""><strong>Purpose of Inspection</strong><br>Routine</td>
+					<td style=""><strong>Est. Type</strong><br>Seats - 50 or More</td>
+					<td style=""><strong>Risk Category</strong><br>High Risk Population</td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+	
+	<tr>
+		<td>
+			<table class="" width="100%" border="0" cellpadding="0" cellspacing="0">
+				<tr>
+					<td bgcolor="#CCCCCC" class="whitetitle">
+						FOODBORNE ILLNESS RISK FACTORS AND PUBLIC HEALTH INTERVENTIONS
+					</td>
+				</tr>
+				<tr>
+					<td>
+						<table class="lt bb rt" width="100%" border="0" cellspacing="0" cellpadding="0">
+							<tr class="nine">
+								<td>
+									<div align="center">
+										Select designated compliance status (IN, OUT, NO, N/A) for each numbered item.<br>
+										<strong>IN</strong>=in compliance&nbsp;&nbsp;&nbsp;
+										<strong>OUT</strong>=not in compliance&nbsp;&nbsp;&nbsp;
+										<strong>N/O</strong>=not observed&nbsp;&nbsp;&nbsp;
+										<strong>N/A</strong>=not applicable
+									</div>
+								</td>
+								<td>&nbsp;&nbsp;</td>
+								<td>
+									<div align="center">
+										Mark &quot;X&quot; in appropriate box for COS and/or R<br>
+										<strong>COS</strong>=corrected on-site during inspection&nbsp;&nbsp;&nbsp;
+										<strong>R</strong>=repeat violation (2 addl pts deducted)
+									</div>
+								</td>
+							</tr>
+						</table>
+					</td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+	<tr>
+		<td>
+			<table width="100%" border="0" cellspacing="0" cellpadding="0">
+				<tr>
+					<td style="width:355px; vertical-align: top;">
+						
+							<table class="vtbl" width="100%" border="0" cellpadding="0" cellspacing="0" style="height: 377px;">
+								<tr>
+									<td colspan="6" class="ten bold" style="height:15px;padding-left:2px;">Compliance Status</td>
+									<td width="20" class="eight bold" align="center">COS</td>
+									<td width="20" class="eight bold" align="center">R</td>
+									<td width="20" class="eight bold" align="center">&nbsp;</td>
+								</tr>
+								
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Supervision</td>
+									</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">1</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="padding-left:2px;">Person in charge present, demonstrates knowledge, and performs duties</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">2</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="padding-left:2px;">Certified Food Protection Manager</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Employee Health</td>
+									</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">3</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="padding-left:2px;">Management, food employee and conditional employee knowledge, responsibilities and reporting</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">4</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="padding-left:2px;">Proper use of restriction and exclusion</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">5</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="padding-left:2px;">Procedures for responding to vomiting and diarrheal events</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Good Hygienic Practices</td>
+									</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">6</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+											<td style="padding-left:2px;">Proper eating, tasting, drinking, or tobacco product use</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">7</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+											<td style="padding-left:2px;">No discharge from eyes, nose, and mouth</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Preventing Contamination by Hands</td>
+									</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">8</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+											<td style="padding-left:2px;">Hands clean & properly washed</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">9</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+											<td style="padding-left:2px;">No bare hand contact with RTE food or a pre-approved alternative procedure properly allowed</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">10</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="padding-left:2px;">Adequate handwashing sinks properly supplied and accessible</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Approved Source</td>
+									</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">11</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="padding-left:2px;">Food obtained from approved source</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">12</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">N/O</span></td>
+											<td style="padding-left:2px;">Food received at proper temperature</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">13</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+											<td style="padding-left:2px;">Food in good condition, safe, & unadulterated</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+
+										<tr class="nine">
+											<td class="center" style="padding:1px;width:15px;">14</td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">IN</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px; ">N/A</span></td>
+											<td style="height:16.5px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+											<td style="padding-left:2px;">Required records available; molluscan shellfish identification, parasite destruction</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+											<td class="center" style="">&nbsp;</td>
+										</tr>
+									
+							</table>
+					</td>
+					<td style="width:5px;">&nbsp;</td>
+					<td style="width:355px; vertical-align: top;">
+						
+							<table class="vtbl" width="100%" border="0" cellpadding="0" cellspacing="0" style="height: 377px;">
+								<tr>
+									<td colspan="6" class="ten bold" style="height:15px;padding-left:2px;">Compliance Status</td>
+									<td width="20" class="eight bold" align="center">COS</td>
+									<td width="20" class="eight bold" align="center">R</td>
+									<td width="20" class="eight bold" align="center">&nbsp;</td>
+								</tr>
+								
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Protection from Contamination</td>
+									</tr>
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">15</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px red;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+										<td style="padding-left:2px;">Food separated and protected</td>
+										<td class="center" style="">X</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">16</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px red;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+										<td style="padding-left:2px;">Food-contact surfaces; cleaned & sanitized</td>
+										<td class="center" style="">X</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">17</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+										<td style="padding-left:2px;">Proper disposition of returned, previously served, reconditioned & unsafe food</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Time/Temperature Control for Safety</td>
+									</tr>
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">18</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+										<td style="padding-left:2px;">Proper cooking time & temperatures</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">19</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">N/O</span></td>
+										<td style="padding-left:2px;">Proper reheating procedures for hot holding</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">20</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+										<td style="padding-left:2px;">Proper cooling time and temperature</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">21</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px red;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+										<td style="padding-left:2px;">Proper hot holding temperatures</td>
+										<td class="center" style="">X</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">22</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+										<td style="padding-left:2px;">Proper cold holding temperatures</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">23</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+										<td style="padding-left:2px;">Proper date marking and disposition</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">24</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px; ">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">N/O</span></td>
+										<td style="padding-left:2px;">Time as a Public health Control; procedures & records</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Consumer Advisory</td>
+									</tr>
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">25</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px; ">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+										<td style="padding-left:2px;">Consumer advisory provided for raw/undercooked food</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Highly Susceptible Population</td>
+									</tr>
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">26</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+										<td style="padding-left:2px;">Pasteurized foods used; prohibited foods not offered</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Food/Color Additives and Toxic Substances</td>
+									</tr>
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">27</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px; ">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+										<td style="padding-left:2px;">Food additives: approved & properly stored</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">28</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+										<td style="padding-left:2px;">Toxic substances properly identified, stored, & used</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Conformance with Approved Procedures</td>
+									</tr>
+									
+
+									<tr class="nine">
+										<td class="center" style="padding:1px;width:15px;">29</td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">IN</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;">OUT</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right: none;"><span style="padding-left:3px;padding-right:3px;border:solid 1px blue;-webkit-border-radius: 25px;-moz-border-radius: 25px;border-radius: 25px; ">N/A</span></td>
+										<td style="height:16px;width:.2in;border-bottom:1px solid;border-right:1px solid;"><span style="padding-left:3px;padding-right:3px;">&nbsp;</span></td>
+										<td style="padding-left:2px;">Compliance with variance/specialized process/HACCCP</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+							</table>
+					</td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+	<tr>
+		<td style="padding-top:1px;">
+			<table class="vtbl" width="100%" border="0" cellpadding="0" cellspacing="0">
+				<tr>
+					<td bgcolor="#CCCCCC" class="whitetitle t">
+						GOOD RETAIL PRACTICES
+					</td>
+				</tr>
+				<tr>
+					<td class="nine center">
+						Good Retail Practices are preventative measures to control the addition of pathogens,
+						chemicals, and physical objects into foods.<br />
+						<span  style="line-height:15px;">Mark &quot;X&quot; in box if numbered item is <strong>not</strong> in compliance. &nbsp;
+						Mark &quot;X&quot; in appropriate box for COS (corrected on-site during inspection) and/or R (repeat violation; 2 additional pts deducted)</span>
+					</td>
+				</tr>
+			</table>
+		</td>		
+	</tr>
+	<tr>
+		<td>
+			<table width="100%" border="0" cellspacing="0" cellpadding="0">
+				<tr>
+					<td style="width:355px; vertical-align: top;">
+							
+							<table class="vtbl" width="100%" border="0" cellpadding="0" cellspacing="0" style="height:287px;">
+								<tr>
+									<td colspan="3" class="ten bold" style="height:15px;padding-left:2px;">Compliance Status</td>
+									<td width="20" class="eight bold" align="center">COS</td>
+									<td width="20" class="eight bold" align="center">R</td>
+									<td width="20" class="eight bold" align="center">&nbsp;</td>
+								</tr>
+								
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Safe Food and Water</td>
+									</tr>
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">30</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Pasteurized eggs used where required</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">31</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Water & ice from approved source</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">32</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Variance obtained for specialized processing methods</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Food Temperature Control</td>
+									</tr>
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">33</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Proper cooling methods used; adequate equipment for temperature control</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">34</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Plant food properly cooked for hot holding</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">35</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Approved thawing methods used</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">36</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Thermometers provided & accurate</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Food Identification</td>
+									</tr>
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">37</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Food properly labeled; original container</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Prevention of Food Contamination</td>
+									</tr>
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">38</td>
+										<td class="center" style="width:20px;">X</td>
+										<td style="padding-left:2px;">Insects, rodents & animals not present</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">39</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Contamination prevented during food preparation, storage, & display</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">40</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Personal Cleanliness</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">41</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Wiping Cloths: properly used & stored</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">42</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Washing fruits & vegetables</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+							</table>
+					</td>
+					<td style="width:5px;">&nbsp;</td>
+					<td style="width:355px; vertical-align: top;">
+						
+							<table class="vtbl" width="100%" border="0" cellpadding="0" cellspacing="0" style="height:287px;">
+								<tr>
+									<td colspan="3" class="ten bold" style="height:15px;padding-left:2px;">Compliance Status</td>
+									<td width="20" class="eight bold" align="center">COS</td>
+									<td width="20" class="eight bold" align="center">R</td>
+									<td width="20" class="eight bold" align="center">&nbsp;</td>
+								</tr>
+								
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Proper Use of Utensils</td>
+									</tr>
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">43</td>
+										<td class="center" style="width:20px;">X</td>
+										<td style="padding-left:2px;">In-use utensils: properly stored</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">44</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Utensils, equipment & linens; properly stored, dried, & handled</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">45</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Single-use/Single-service articles; properly stored & used</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">46</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Gloves used properly</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Utensils, Equipment and Vending</td>
+									</tr>
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">47</td>
+										<td class="center" style="width:20px;">X</td>
+										<td style="padding-left:2px;">Food & non-food contact surfaces cleanable, properly designed, constructed, & used</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">48</td>
+										<td class="center" style="width:20px;">X</td>
+										<td style="padding-left:2px;">Warewashing facilities; installed maintained, & used; test strips</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">49</td>
+										<td class="center" style="width:20px;">X</td>
+										<td style="padding-left:2px;">Non-food contact surfaces clean</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+									<tr bgcolor="#cccccc">
+										<td colspan="9" class="ten bold center" style="padding-top:1px;padding-bottom: 1px;">Physical Facilities</td>
+									</tr>
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">50</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Hot & cold water available; adequate pressure</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">51</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Plumbing installed: proper backflow device</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">52</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Sewage & waste water properly disposed</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">53</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Toilet facilities: properly constructed, supplied, & cleaned</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">54</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Garbage & refuse properly disposed: facilities maintained</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">55</td>
+										<td class="center" style="width:20px;">X</td>
+										<td style="padding-left:2px;">Physical facilities installed, maintained, & clean</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+
+									<tr bgcolor="#FFFFFF" class="nine">
+										<td class="center" style="padding:2px;width:15px;">56</td>
+										<td class="center" style="width:20px;">&nbsp;</td>
+										<td style="padding-left:2px;">Adequate ventilation & lighting; designated areas used</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+										<td class="center" style="">&nbsp;</td>
+									</tr>
+
+									
+							</table>
+					</td>
+				</tr>
+				
+			</table>
+		</td>
+	</tr>
+	
+	
+</table>
+
+<div style="page-break-after: always;height:0px;font-size:0px;"></div>
+
+
+
+<table cellspacing="0" cellpadding="0" style="width:750px;">
+	
+	
+	<tr>
+		<td style="border:1px solid;border-color:black;" class="title">
+			
+			<table width="100%" cellpadding="0" cellspacing="0" border="0">
+				<tr>
+					<td class="title">
+						<span style="display: inline-block;width: 130px;">&nbsp;</span>
+						Food Establishment Inspection Report
+						<span style="display: inline-block;width: 70px;">&nbsp;</span>
+						<span style="font-size:13px;">
+						Page
+						<span class="bb center bold" style="display: inline-block;width: 30px;">2</span>
+						
+						</span>
+					</td>
+				</tr>
+			</table>
+			
+		</td>
+	</tr>
+	
+	<tr>
+		<td>
+			<table  border="0" cellpadding="2" cellspacing="0" style="border-top: 1px solid black;border-left: 1px solid black;width:100%;">
+				<tr>
+					<td class="ten bold bb" style="width:240px; vertical-align: top;">
+						As Governed by 216-RICR-50-10-1<br />
+						Rhode Island Department of Health,<br />Center for Food Protection<br />
+						3 Capitol Hill, Room 203 Providence, RI 02908<br />
+						Phone: (401) 222-2750 Fax:(401) 222-4775
+					</td>
+					<td class="bb rt" style="width:90px; vertical-align: top;">
+						<img src="https://ri.healthinspections.us//_templates/62/images/stateRI_logo.png" width="70" height="70" />
+					</td>
+					<td class="ten bb rt" style="width:290px;">
+						<strong>License/Permit #</strong> &nbsp; FSV15699
+					</td>
+					
+					<td class="ten bb rt" style="width:130px;">
+						<strong>Date: &nbsp;</strong><span class="bb" style="display: inline-block;width: 80px;">11/24/2026</span><br /><br />
+						<strong>Time In: &nbsp;</strong><span class="bb" style="display: inline-block;width: 50px;">11:00 AM</span><br /><br />
+						<strong>Time Out: &nbsp;</strong><span class="bb" style="display: inline-block;width: 50px;">1:20 PM</span>
+					</td>
+				</tr>	
+			</table>
+		</td>
+	</tr>
+	<tr>
+		<td>
+			<table class="hdr"  border="0" cellpadding="2" cellspacing="0" style="border-top: 1px solid black;border-left: 1px solid black;width:750px;">
+				<tr>
+					<td style=""><strong>Establishment</strong><br>BRIDGE AT CHERRY HILL THE</td>
+					<td style="width:200px;"><strong>Address</strong><br>1 CHERRY HILL ROAD&nbsp;&nbsp;</td>
+					<td style="width:120px;"><strong>City/State</strong><br>JOHNSTON, RI</td>
+					<td style="width:110px;"><strong>Zip Code</strong><br>02919</td>
+					<td style="width:95px;"><strong>Telephone</strong><br>(401)&nbsp;233-2880</td>
+				</tr>
+				
+			</table>
+		</td>
+	</tr>
+	
+	<tr>
+		<td>
+			<table class="vtbl" width="100%" cellpadding="0" cellspacing="0" border="0">
+				<tr>
+					<td bgcolor="#CCCCCC" class="whitetitle" colspan="6">
+						TEMPERATURE OBSERVATIONS
+					</td>
+				</tr>
+				<tr>
+					<td class="ten" align="center" width="190"><b>Item/Location</b></td>
+					<td class="ten" align="center" width="60"><b>Temp</b></td>
+					<td class="ten" align="center" width="190"><b>Item/Location</b></td>
+					<td class="ten" align="center" width="60"><b>Temp</b></td>
+					<td class="ten" align="center" width="190"><b>Item/Location</b></td>
+					<td class="ten" align="center" width="60"><b>Temp</b></td>
+				</tr>
+
+
+				
+					<tr>
+						<td align="center" class="ten" >
+							Sausage(Container near fryer)
+						</td>
+						<td align="center" class="ten" >
+							72.00&deg;F
+						</td>
+						<td align="center" class="ten" >
+							Vegetable soup(Cooked)
+						</td>
+						<td align="center" class="ten" >
+							192.00&deg;F
+						</td>
+						<td align="center" class="ten" >
+							Tomato Cut(Prep Unit)
+						</td>
+						<td align="center" class="ten" >
+							39.00&deg;F
+						</td>
+					</tr>
+					
+					<tr>
+						<td align="center" class="ten" >
+							Deli Meat(Prep Unit)
+						</td>
+						<td align="center" class="ten" >
+							41.00&deg;F
+						</td>
+						<td align="center" class="ten" >
+							Beef Stew(Steam Table)
+						</td>
+						<td align="center" class="ten" >
+							155.00&deg;F
+						</td>
+						<td align="center" class="ten" >
+							Carrots(Steam Table)
+						</td>
+						<td align="center" class="ten" >
+							205.00&deg;F
+						</td>
+					</tr>
+					
+					<tr>
+						<td align="center" class="ten" >
+							Final Rinse(Dishwasher)
+						</td>
+						<td align="center" class="ten" >
+							160.00&deg;F
+						</td>
+						<td align="center" class="ten" >
+							Milk(2 Door)
+						</td>
+						<td align="center" class="ten" >
+							34.00&deg;F
+						</td>
+						<td align="center" class="ten" >
+							Chicken Salad(Walk-In Cooler)
+						</td>
+						<td align="center" class="ten" >
+							42.00&deg;F
+						</td>
+					</tr>
+					
+					<tr>
+						<td align="center" class="ten" >
+							Tomato Sauce(Walk-In Cooler)
+						</td>
+						<td align="center" class="ten" >
+							43.00&deg;F
+						</td>
+						<td align="center" class="ten" >
+							Corned Beef Hash(Walk-In Cooler)
+						</td>
+						<td align="center" class="ten" >
+							42.00&deg;F
+						</td>
+						<td align="center" class="ten" >
+							Stuffed Pepper Filling(Walk-In Cooler)
+						</td>
+						<td align="center" class="ten" >
+							42.00&deg;F
+						</td>
+					</tr>
+					
+					<tr>
+						<td align="center" class="ten" >
+							Soup(Hot-Hold (Dining Area))
+						</td>
+						<td align="center" class="ten" >
+							165.00&deg;F
+						</td>
+						<td align="center" class="ten" >
+							Salad(On Ice)
+						</td>
+						<td align="center" class="ten" >
+							43.00&deg;F
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+					</tr>
+					
+					<tr>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+					</tr>
+					
+					<tr>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+					</tr>
+					
+					<tr>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+						<td align="center" class="ten" >
+							&nbsp;
+						</td>
+					</tr>
+					
+			</table>
+		</td>
+	</tr>
+						
+
+	<tr>
+		<td>
+			<table class="vtbl" style="width:750px;" border="0" cellpadding="0" cellspacing="0">
+				<tr>
+					<td class="whitetitle" colspan="2" style="background-color: #CCCCCC;">OBSERVATIONS AND CORRECTIVE ACTIONS</td>
+				</tr>
+				<tr>
+					<td class="ten center" style="width:60px;">Item<br>Number</td>
+					<td class="ten" style="padding-left:1px;">
+						<div class="center" style="border-bottom: 1px solid black;">
+							Violations cited in this report must be corrected within the time frames below, or as stated
+							in section 8-405.11 of the food code.<br />If the licensee fails to correct a violation on or before the correction date, an administrative fine may be imposed.
+						</div>
+						The licensee has 30 days from the date of this inspection report to request an appeal of any violation cited in the inspection report.  A written request for an appeal must be addressed to the Director, Rhode Island Department of Health, 3 Capitol Hill, Room 401, Providence RI 02908.  Failure to request an appeal within 30 days constitutes an admission of the violation and a waiver of all legal rights to contest any violation.  A hearing on the appeal will be held in accordance with the provisions of Chapter 35 of Title 42 of the Rhode Island General Laws and Practices and Procedures before the Rhode Island Department of Health, available at https://rules.sos.ri.gov/regulations/216-10-05-4 or by request from this office.  
+					</td>
+				</tr>
+
+				
+				
+				<!-- Insert General Comments -->
+				
+
+					<!-- Insert Spacer -->
+					
+					<!-- Insert Spacer -->
+
+				
+
+				<!-- Insert General Comments -->
+
+
+				<!-- Insert Inactive License Message -->
+				
+				<!-- Insert Inactive License Message -->
+
+
+				
+						<tr height="22">
+							<td class="ten center" width="60">
+								15 
+							</td>
+							<td class="ten" style="padding-left:1px;">
+							Violation of Code: <span style="color:red;">3-302.11</span> Raw animal foods (such as raw fish/beef/turkey) were observed stored above ready-to-eat foods (such as cooked foods and produce) in the walk-in refrigerator. Raw animal foods must be separated from raw ready-to-eat food such as vegetables during storage. PIC relocated cooler items. &nbsp;Corrected On-Site. &nbsp;New Violation. <b style="color:red;">Correct By: 11/24/2026</b>
+							</td>
+						</tr>
+					
+						<tr height="22">
+							<td class="ten center" width="60">
+								15 
+							</td>
+							<td class="ten" style="padding-left:1px;">
+							Violation of Code: <span style="color:red;">3-302.11</span> Raw animal foods were not stored properly to prevent cross-contamination (raw ground beef was observed stored above raw shrimp). Except when combined as ingredients, different types of raw animal foods must be separated from each other during storage by using separate equipment or arranging each type of food in equipment so that cross contamination of one type with another is prevented. PIC rearranged items. &nbsp;Corrected On-Site. &nbsp;New Violation. <b style="color:red;">Correct By: 11/24/2026</b>
+							</td>
+						</tr>
+					
+						<tr height="22">
+							<td class="ten center" width="60">
+								16 
+							</td>
+							<td class="ten" style="padding-left:1px;">
+							Violation of Code: <span style="color:red;">4-601.11(A)</span> The following food contact surfaces of equipment/utensils were observed with an accumulation of food and debris. <br>  - slicer <br>  - can opener <br>  - food processor <br>  - mixer bowl and shield <br> The food contact surfaces of equipment must be clean to sight and touch. PIC washed/sanitized or too items out of service to be washed/sanitized. &nbsp;Corrected On-Site. &nbsp;New Violation. <b style="color:red;">Correct By: 11/24/2026</b>
+							</td>
+						</tr>
+					
+						<tr height="22">
+							<td class="ten center" width="60">
+								21 
+							</td>
+							<td class="ten" style="padding-left:1px;">
+							Violation of Code: <span style="color:red;">3-501.16(A)(1)</span> Sausage patties was observed held at 72 degrees Fahrenheit. Time/temperature control for safety (TCS) food must be maintained at 135 degrees Fahrenheit or above except during preparation, cooking, or cooling. PIC decided to discard sausage. &nbsp;Corrected On-Site. &nbsp;New Violation. <b style="color:red;">Correct By: 11/24/2026</b>
+							</td>
+						</tr>
+					
+						<tr height="22">
+							<td class="ten center" width="60">
+								38 
+							</td>
+							<td class="ten" style="padding-left:1px;">
+							Violation of Code: <span style="color:red;">6-501.111</span> The presence of rodents are not controlled as evidenced by rodent droppings in the dishwasher area AND food storage. The presence of insects, rodents, and other pests must be controlled  by routinely  inspecting the premises for evidence of pests, using acceptable methods to control pests, eliminating harborage conditions, and routinely inspecting incoming shipments of food and supplies. &nbsp;New Violation. <b style="color:red;">Correct By: 11/24/2026</b>
+							</td>
+						</tr>
+					
+						<tr height="22">
+							<td class="ten center" width="60">
+								43 
+							</td>
+							<td class="ten" style="padding-left:1px;">
+							Violation of Code: <span style="color:red;">3-304.12</span> Bowls are being used as scoops in containers of dry ingredients. Utensils used to dispense non-time/temperature control for safety (TCS) foods such as sugar and flour must be stored in the food item with their handles above the top of the food within the container. &nbsp;New Violation. <b style="color:red;">Correct By: 11/24/2026</b>
+							</td>
+						</tr>
+					
+						<tr height="22">
+							<td class="ten center" width="60">
+								47 
+							</td>
+							<td class="ten" style="padding-left:1px;">
+							Violation of Code: <span style="color:red;">4-501.11</span> The quat sanitizer dispenser located at the 3 bay sink was not in good repair (not dispensing enough sanitizer). 3 bay sink was not in use during inspection. Per PIC, establishment uses dishwasher to wash/sanitizer dishes/equipment. PIC called for service during inspection. &nbsp;New Violation. <b style="color:red;">Correct By: 11/24/2026</b>
+							</td>
+						</tr>
+					
+						<tr height="22">
+							<td class="ten center" width="60">
+								48 
+							</td>
+							<td class="ten" style="padding-left:1px;">
+							Violation of Code: <span style="color:red;">4-302.14</span> The facility is lacking test strips to measure the concentration of the quat sanitizing solution for the 3 bay sink. &nbsp;New Violation. <b style="color:red;">Correct By: 11/24/2026</b>
+							</td>
+						</tr>
+					
+						<tr height="22">
+							<td class="ten center" width="60">
+								49 
+							</td>
+							<td class="ten" style="padding-left:1px;">
+							Violation of Code: <span style="color:red;">4-602.13</span> The following non-food contact surfaces have an accumulation of dust, dirt, food residue, and other debris: <br>  - table under flattop grill <br>  - shelves under steam table <br>  - shelf under prep table <br>  - sides of fryer <br>  - food cart &nbsp;New Violation. <b style="color:red;">Correct By: 11/24/2026</b>
+							</td>
+						</tr>
+					
+			</table>
+		</td>
+	</tr>
+						
+						
+		
+</table>
+
+
+
+		
+		<div style="page-break-after:always;height: 0px;font-size: 0px;"></div>
+		
+		
+			<table cellspacing="0" cellpadding="0" style="width:750px;">
+				
+				<tr>
+					<td style="border:1px solid;border-color:black;" class="title">
+						
+						<table width="100%" cellpadding="0" cellspacing="0" border="0">
+							<tr>
+								<td class="title">
+									<span style="display: inline-block;width: 130px;">&nbsp;</span>
+									Food Establishment Inspection Report
+									<span style="display: inline-block;width: 70px;">&nbsp;</span>
+									<span style="font-size:13px;">
+									Page
+									<span class="bb center bold" style="display: inline-block;width: 30px;">3</span>
+									
+									</span>
+								</td>
+							</tr>
+						</table>
+						
+					</td>
+				</tr>
+				
+	<tr>
+		<td>
+			<table  border="0" cellpadding="2" cellspacing="0" style="border-top: 1px solid black;border-left: 1px solid black;width:100%;">
+				<tr>
+					<td class="ten bold bb" style="width:240px; vertical-align: top;">
+						As Governed by 216-RICR-50-10-1<br />
+						Rhode Island Department of Health,<br />Center for Food Protection<br />
+						3 Capitol Hill, Room 203 Providence, RI 02908<br />
+						Phone: (401) 222-2750 Fax:(401) 222-4775
+					</td>
+					<td class="bb rt" style="width:90px; vertical-align: top;">
+						<img src="https://ri.healthinspections.us//_templates/62/images/stateRI_logo.png" width="70" height="70" />
+					</td>
+					<td class="ten bb rt" style="width:290px;">
+						<strong>License/Permit #</strong> &nbsp; FSV15699
+					</td>
+					
+					<td class="ten bb rt" style="width:130px;">
+						<strong>Date: &nbsp;</strong><span class="bb" style="display: inline-block;width: 80px;">11/24/2026</span><br /><br />
+						<strong>Time In: &nbsp;</strong><span class="bb" style="display: inline-block;width: 50px;">11:00 AM</span><br /><br />
+						<strong>Time Out: &nbsp;</strong><span class="bb" style="display: inline-block;width: 50px;">1:20 PM</span>
+					</td>
+				</tr>	
+			</table>
+		</td>
+	</tr>
+	<tr>
+		<td>
+			<table class="hdr"  border="0" cellpadding="2" cellspacing="0" style="border-top: 1px solid black;border-left: 1px solid black;width:750px;">
+				<tr>
+					<td style=""><strong>Establishment</strong><br>BRIDGE AT CHERRY HILL THE</td>
+					<td style="width:200px;"><strong>Address</strong><br>1 CHERRY HILL ROAD&nbsp;&nbsp;</td>
+					<td style="width:120px;"><strong>City/State</strong><br>JOHNSTON, RI</td>
+					<td style="width:110px;"><strong>Zip Code</strong><br>02919</td>
+					<td style="width:95px;"><strong>Telephone</strong><br>(401)&nbsp;233-2880</td>
+				</tr>
+				
+			</table>
+		</td>
+	</tr>
+	
+				
+				<tr>
+					<td>
+						<table class="vtbl" style="width:750px;" border="0" cellspacing="0" cellpadding="0">
+							<tr>
+								<td class="whitetitle" colspan="2" style="background-color: #CCCCCC;">OBSERVATIONS AND CORRECTIVE ACTIONS</td>
+							</tr>
+							<tr>
+								<td class="ten center" style="width:60px;">Item<br>Number</td>
+								<td class="ten center">
+									Violations cited in this report must be corrected within the time frames below, or as stated
+									in section 8-405.11 of the food code.
+								</td>
+							</tr>
+						
+							<tr height="22">
+								<td class="ten" width="60" align="center">
+									55 
+								</td>
+								<td class="ten" style="padding-left:1px;">
+								Violation of Code: <span style="color:red;">6-501.12</span> The fan covers in the walk-in cooler has an accumulation of soil residue.<br><br>The floors in the dishwasher area and dry storage has an accumulation of small rodent droppings.<br><br>The physical facilities shall be cleaned as often as necessary to keep them clean. &nbsp;New Violation. <b style="color:red;">Correct By: 11/24/2026</b>
+								</td>
+							</tr>
+						
+
+						
+							<tr height="22">
+								<td class="ten" width="60" align="center">
+									
+								</td>
+								<td class="ten" style="padding-left:1px;">
+								
+								</td>
+							</tr>
+						
+
+						
+							<tr height="22">
+								<td class="ten" width="60" align="center">
+									
+										Remarks
+									
+								</td>
+								<td class="ten" style="padding-left:1px;">
+								
+								</td>
+							</tr>
+						
+
+	
+		</table>
+					</td>
+				</tr>
+				
+			</table>
+		
+	
+	<div style="page-break-before:always;height: 0px;font-size: 0px;"></div> 
+	
+<html>
+<head>
+<title>DIVISION OF FOOD PROTECTION &amp; SANITATION</title>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+<style type="text/css">
+
+.eight {
+	font-family: Arial, Helvetica, sans-serif;
+	font-size: 8px;
+}
+.nine {
+	font-family: Arial, Helvetica, sans-serif;
+	font-size: 9px;
+}
+.ten {
+	font-family: Arial, Helvetica, sans-serif;
+	font-size: 10px;
+	color: #000000;
+}
+.eleven {
+	font-family: Arial, Helvetica, sans-serif;
+	font-size: 11px;
+	color: #000000;
+}
+.title {
+	font-family: Arial, Helvetica, sans-serif;
+	font-size: 18px;
+	font-weight: bolder;
+	color: #000000;
+}
+.whitetitle {
+	font-family: Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-weight: bold;
+	color: #FFFFFF;
+}
+
+</style>
+</head>
+
+<body>
+	<table border="0" cellspacing="0" cellpadding="0">
+		 <tr>
+			<td width="500" align="center" style="font-size:13px;font-weight:bold;font-family:Arial;">
+				DIVISION OF FOOD PROTECTION &amp; SANITATION <br />
+				RHODE ISLAND DEPARTMENT OF HEALTH<br />
+				<span style="font-size:9px;">Providence, Rhode Island 02903</span>
+			</td>
+			<td width="200">
+				<table border="0" cellpadding="0" cellspacing="0" width="200">
+					<tr>
+						<td class="eight">
+							FPS: 569/4
+						</td>
+					</tr>
+				</table>
+				<table border="0" cellpadding="0" cellspacing="0" width="200">
+					<tr>
+						<td class="ten" width="65" style="font-weight:bold;">
+							Embargo No.
+						</td>
+						<td class="ten" style="border-bottom:1px solid black;">
+							&nbsp;1405204
+						</td>
+					</tr>
+				</table>
+				<table border="0" cellpadding="0" cellspacing="0" style="font-size:11px;font-family:Arial;" width="200">
+					<tr>
+						<td class="ten" width="50" style="font-weight:bold;">
+							Date
+						</td>
+						<td class="ten" style="border-bottom:1px solid black;">
+							&nbsp;12/08/2026
+						</td>
+					</tr>
+				</table>
+				<table border="0" cellpadding="0" cellspacing="0" style="font-size:11px;font-family:Arial;" width="200">
+					<tr>
+						<td class="ten" width="65" style="font-weight:bold;">
+							Field Office
+						</td>
+						<td class="ten" style="border-bottom:1px solid black;">
+							&nbsp;Metro
+						</td>
+					</tr>
+				</table>
+			</td>
+		 </tr>
+	</table>
+	<br /><br />
+	<table border="0" cellpading="0" cellspacing="0" class="eleven" style="font-size:12px;">
+		<tr>
+			<td width="30" valign="top" align="left">
+				<div style="border:1px solid black;height:20px;width:20px;font-size:14px;font-weight:bold; margin-top: 38px;" align="center">
+					X
+				</div>
+			</td>
+			<td width="670" valign="top">
+				VOLUNTARY DISPOSAL: I,
+				<span style="width:120px;border-bottom:1px solid black;display: inline-block;">
+					
+				</span>
+				have this day voluntarily destroyed, or caused to be destroyed, the merchandise described below and hereby release
+				the R. I. Dept. of Health, Div. of Food Protection &amp; Sanitation and its members, agents, and representatives from
+				any and all liability.  Said merchandise found in my possession was unfit for human consumption, or otherwise unlawful.
+				<br /><br />
+			</td>
+		</tr>
+		<tr>
+			<td width="30" valign="top" align="left">
+				<div style="border:1px solid black;height:20px;width:20px;font-size:14px;font-weight:bold;" align="center">
+					&nbsp;
+				</div>
+			</td>
+			<td width="670" valign="top">
+				EMBARGO: The following items are hereby declared to be "EMBARGOED" under Sec. 21-31-6(a) of
+				the R. I. Food, Drug and Cosmetics Act. It shall be UNLAWFUL FOR ANY PERSON TO REMOVE or DISPOSE
+				or SELL SUCH DETAINED or EMBARGOED MERCHANDISE UNTIL PERMISSION FOR REMOVAL or DISPOSAL IS GIVEN BY
+				A DULY AUTHORIZED AGENT of the R. I. Dept. of Health, or the COURT.<br />
+				I,
+				<span style="width:120px;border-bottom:1px solid black;display: inline-block;">
+					
+					&nbsp;
+				</span>
+				agree that the following inventory is true &amp; accurate and understand the conditions of the preceeding paragraph.
+				<br /><br />
+			</td>
+		</tr>
+		<tr>
+			<td width="30" valign="top" align="left">
+				<div style="border:1px solid black;height:20px;width:20px;font-size:14px;font-weight:bold;" align="center">
+					&nbsp;
+				</div>
+			</td>
+			<td width="670" valign="top">
+				CONDEMNATION: DISPOSAL and or DESTRUCTION: The following items are hereby declared to be a "NUISANCE" under
+				Sec. 21-31-6(d) of the R. I. Food, Drug and Cosmetics Act and are therefore CONDEMNED
+				<br /><br />
+			</td>
+		</tr>
+		<tr>
+			<td width="30" valign="top" align="left">
+				<div style="border:1px solid black;height:20px;width:20px;font-size:14px;font-weight:bold;" align="center">
+					&nbsp;
+				</div>
+			</td>
+			<td width="670" valign="top">
+				EMBARGO RELEASE: The products listed on EMBARGO No.
+				<span style="width:60px;border-bottom:1px solid black;">
+					&nbsp;1405204
+				</span>
+				Dated
+				<span style="width:75px;border-bottom:1px solid black;">
+					&nbsp;12/08/2026
+				</span>
+				are hereby released from detention.
+				<br /><br />
+			</td>
+		</tr>
+		<tr>
+			<td width="30" valign="top" align="left">
+				<div style="border:1px solid black;height:20px;width:20px;font-size:14px;font-weight:bold;" align="center">
+					&nbsp;
+				</div>
+			</td>
+			<td width="670" valign="top">
+				RECEIPT FOR DISPOSAL: I hereby acknowledge the receipt of the goods listed below for disposal.
+				Method &amp; Place of Destruction and/or Disposal<br />
+				<div style="width:670px;border:1px solid black;background-color: #fcfcfc; height: 40px;">
+					&nbsp;
+				</div>
+			</td>
+		</tr>
+	</table>
+	<br />
+	
+	<table border="0" cellpadding="0" cellspacing="0" class="eleven">
+		<tr>
+			<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">&nbsp;
+				
+			</td>
+			<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">
+				Quantity
+			</td>
+			<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">
+				Inventory Description Codes
+			</td>
+			<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">
+				Reason for Action
+			</td>
+			<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">
+				Size
+			</td>
+			<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">
+				Wgt.
+			</td>
+			<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">
+				Value
+			</td>
+			<td style="border-bottom:1px solid black;" width="100" align="center">
+				Method
+			</td>
+		</tr>
+		
+			<tr>
+				<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+					1.
+				</td>
+				<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">
+					8
+				</td>
+				<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">
+					Sausage
+				</td>
+				<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">
+					Time/Temp (PIC decided to dispose)
+				</td>
+				<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">
+					&nbsp;
+				</td>
+				<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">
+					oz
+				</td>
+				<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">
+					&nbsp;
+				</td>
+				<td style="border-bottom:1px solid black;" width="100" align="center">
+					Voluntary Disposal
+				</td>
+			</tr>
+			
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						2.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						3.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						4.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						5.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						6.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						7.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						8.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						9.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						10.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						11.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						12.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						13.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						14.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						15.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+				<tr>
+					<td style="border-bottom:1px solid black;border-right:1px solid black;" width="15" align="center">
+						16.
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="225" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="115" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-right:1px solid black;border-bottom:1px solid black;" width="40" align="center">&nbsp;
+						
+					</td>
+					<td style="border-bottom:1px solid black;" width="100" align="center">&nbsp;
+						
+					</td>
+				</tr>
+				
+	</table>
+	<br /><br />
+	<table border="0" cellpadding="0" cellspacing="0" class="eleven" style="width:720px;">
+		<tr>
+			<td width="65" valign="bottom">
+				Firm Name
+			</td>
+			<td width="250" valign="bottom" style="border-bottom:1px solid black;">
+				&nbsp;BRIDGE AT CHERRY HILL THE
+			</td>
+			<td width="50" valign="bottom" style="padding-left: 3px;">
+				Address
+			</td>
+			<td valign="bottom" style="border-bottom:1px solid black;">
+				&nbsp;1 CHERRY HILL ROAD JOHNSTON RI 02919
+			</td>
+		</tr>
+	</table>
+	<table border="0" cellpadding="0" cellspacing="0" class="eleven" style="width:720px;margin-top:3px;">
+		<tr>
+			<td width="95" valign="bottom">
+				License Number
+			</td>
+			<td width="150" valign="bottom" style="border-bottom:1px solid black;">
+				&nbsp;FSV15699
+			</td>
+
+
+			<td width="140" valign="bottom" style="text-align: center;">
+				
+					&nbsp;
+				
+			</td>
+			<td valign="bottom"  >
+				
+					&nbsp;
+				
+			</td>
+		</tr>
+	</table>
+	<table border="0" cellpadding="0" cellspacing="0" class="ten" style="width:720px;margin-top:5px;">
+		<tr>
+			<td width="45" valign="bottom">
+				
+					&nbsp;
+				
+			</td>
+			<td width="245" valign="bottom" align="center"  >
+				
+					&nbsp;
+				
+			</td>
+			<td valign="bottom" style="padding-left: 25px;">
+				<b>DIV. of FOOD PROTECTION &amp; SANITATION</b>
+			</td>
+		</tr>
+	</table>
+</body>
+</html>
+
+</body>
+</html>
+
