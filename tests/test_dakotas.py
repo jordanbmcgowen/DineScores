@@ -109,3 +109,28 @@ class NorthDakotaTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LincolnTest(unittest.TestCase):
+    """Lincoln-Lancaster County NE (Hedgehog on the city's host)."""
+
+    def test_config(self):
+        cfg = dp.HH_PORTALS['lincoln']
+        self.assertEqual((cfg['state'], cfg['default_city']), ('NE', 'Lincoln'))
+        self.assertIn('Food Full Service', cfg['ship_types'])
+        self.assertNotIn('Convenience Store', cfg['ship_types'])
+        self.assertTrue(cfg['ship_reason_re'].search('Routine Regular'))
+        self.assertFalse(cfg['ship_reason_re'].search('Routine AMC'))
+        self.assertFalse(cfg['ship_reason_re'].search('Follow-up Regular'))
+        self.assertEqual(dp._lnk_name('AMIGOS #251 - 2631 E ST LINCOLN'), 'AMIGOS #251')
+        self.assertEqual(dp._lnk_name('COUNTRY CLUB OF LINCOLN - 2'), 'COUNTRY CLUB OF LINCOLN')
+        self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SOURCES)
+        prefixes = [c['prefix'] for c in dp.HH_PORTALS.values()]
+        self.assertEqual(len(prefixes), len(set(prefixes)))
+        # an item with no observation ships its title, never the code text
+        items = [{'description': 'Food separated & protected', 'result': 'Out of Compliance',
+                  'cannedComments': [{'description': '3-302.11(A)(4) FOOD shall be protected ...',
+                                      'severity': 'Priority', 'observationComment': None}]}]
+        self.assertEqual(dp._hh_violations(items, cfg), [['cross_contamination', 'priority',
+                                                         'Food separated & protected']])

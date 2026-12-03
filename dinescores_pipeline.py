@@ -28339,6 +28339,54 @@ HH_PORTALS['swdhid'] = {
 }
 
 
+# Lincoln-Lancaster County Health Department, NE (found 2026-12-03: the
+# city's 'Environmental Public Health Portal', ephportal.lincoln.ne.gov, is a
+# Hedgehog tenant on the city's own host; program 'Food Inspections'). Read
+# like Southwest District Health ID: no score, each citation states Priority
+# / Priority Foundation / Core, 100 - 5P - 2PF - C; the inspector's words are
+# not published (observationComment is empty), so a line is the form item's
+# title and the code text never stands in. hasInfractions is set on every
+# row, the cross-check for an empty checklist. Routine visits only (reason
+# 'Routine Regular'; follow-ups, complaints and the 'Routine AMC' managerial
+# reviews do not ship). The name carries the location after ' - '
+# ('AMIGOS #251 - 2631 E ST LINCOLN', 'COUNTRY CLUB OF LINCOLN - 2'), cut
+# off. Types are a whitelist.
+LNK_SHIP_TYPES = frozenset({'Food Full Service', 'Fast Food Service', 'Limited Food Service', 'Bakery'})
+
+
+def _lnk_name(name, ftype=''):
+    """'AMIGOS #251 - 2631 E ST LINCOLN' -> 'AMIGOS #251'."""
+    head = name.split(' - ', 1)[0].strip()
+    return head or name
+
+
+HH_PORTALS['lincoln'] = {
+    'group': 'Lincoln NE', 'source': 'Lincoln-Lancaster County Health Department',
+    'prefix': 'lnk',
+    'base': 'https://ephportal.lincoln.ne.gov/api/v0/portal/',
+    'site': 'https://ephportal.lincoln.ne.gov/',
+    'program': '97f40f9b-5711-4e68-9d3b-3771c76ac65e',
+    'state': 'NE', 'default_city': 'Lincoln', 'metro': '',
+    'history_start': '2025-11-01',
+    'list': 'whole', 'list_sort': 'id', 'list_min_rows': 1500,    # 2,623 rows on 2026-12-03
+    'dated_list': True, 'official_score': False, 'results': '',
+    'title_caps': False,
+    'lag_margin_days': 14,
+    'ship_types': LNK_SHIP_TYPES,
+    'ship_reason_re': re.compile(r'^routine regular$', re.I),
+    'require_severity': True, 'merge_same_observation': True, 'severity_map': HH_SEVERITY,
+    'title_rewrites': HH2_TITLE_REWRITES,
+    'rule_placeholder_re': re.compile(r'\S'),
+    'name_fn': _lnk_name, 'name_ships': _hh2_name_ships,
+}
+
+
+def fetch_lincoln_ne(since_date=None, limit=None):
+    """Lincoln-Lancaster County, Nebraska: routine inspections from the
+    county's Hedgehog portal, scored on the severity each citation states."""
+    return _fetch_hedgehog('lincoln', since_date, limit)
+
+
 def fetch_swdh_id(since_date=None, limit=None):
     """Southwest District Health, Idaho (Nampa, Caldwell, Emmett, Weiser):
     routine inspections from the district's Hedgehog portal, scored on the
@@ -31419,6 +31467,7 @@ def main():
             (('monroemi',), HH_PORTALS['monroemi']['group'], fetch_monroe_mi),
             (('nevadaca',), NEVA_GROUP, fetch_nevada_ca),
             (('swdhid', 'nampa'), HH_PORTALS['swdhid']['group'], fetch_swdh_id),
+            (('lincolnne',), HH_PORTALS['lincoln']['group'], fetch_lincoln_ne),
             (('mississippi',), MS_GROUP, fetch_mississippi),
             (('oklahoma', 'oklahomacity', 'tulsa'), OK_GROUP, fetch_oklahoma),
             (('michigan', 'oakland', 'annarbor'), MI_GROUP, fetch_michigan),
