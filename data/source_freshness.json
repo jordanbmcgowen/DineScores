@@ -402,13 +402,13 @@
   },
   "MHD West Virginia counties": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-03",
     "detail": "",
-    "latest": "2026-11-30",
-    "records": 3348,
+    "latest": "2026-12-02",
+    "records": 29,
     "status": "ok"
    },
-   "latest": "2026-11-30"
+   "latest": "2026-12-02"
   },
   "MHD metros": {
    "last_run": {
@@ -422,10 +422,10 @@
   },
   "MHD metros (Thursday)": {
    "last_run": {
-    "at": "2026-12-02",
+    "at": "2026-12-03",
     "detail": "",
     "latest": "2026-12-02",
-    "records": 299,
+    "records": 178,
     "status": "ok"
    },
    "latest": "2026-12-02"
@@ -872,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261202T232955Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261203T001739Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -883,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 699,
-    "regex": 95
+    "jev": 215,
+    "regex": 30
    },
    "summary": {
-    "jev": 717,
-    "regex": 77
+    "jev": 220,
+    "regex": 25
    }
   },
-  "distinct_texts": 771,
-  "elapsed_s": 23.7,
+  "distinct_texts": 226,
+  "elapsed_s": 17.3,
   "f_vs_regex": {
-   "agree": 204,
+   "agree": 94,
    "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 794,
-  "lines_with_judgment": 794,
+  "lines": 245,
+  "lines_with_judgment": 245,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_verified_alone": 19,
-   "input_tokens": 2601984,
-   "latency_max": 0.7188000679016113,
-   "latency_total": 28.2384033203125,
-   "lines_asked": 762,
-   "lines_cached": 9,
+   "hazard_changed_on_verify": 2,
+   "hazard_verified_alone": 6,
+   "input_tokens": 720992,
+   "latency_max": 0.35082364082336426,
+   "latency_total": 6.028051137924194,
+   "lines_asked": 211,
+   "lines_cached": 15,
    "lines_fallback": 0,
-   "lines_judged": 762,
+   "lines_judged": 211,
    "mode": "decide",
-   "output_tokens": 442357,
+   "output_tokens": 122909,
    "request_failures": 0,
-   "requests": 83
+   "requests": 24
   },
   "record_errors": 0,
-  "records": 299,
-  "records_with_violations": 204,
+  "records": 207,
+  "records_with_violations": 94,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1054,6 +1054,10 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-11-21"
   },
+  "Central Utah Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-01"
+  },
   "Chatham District CT Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-02"
@@ -1148,6 +1152,10 @@
   "Clermont County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
+  },
+  "Clinton County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-01"
   },
   "Clinton County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -1338,6 +1346,10 @@
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
+  "Hancock County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-19"
+  },
   "Hancock County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
@@ -1413,6 +1425,10 @@
   "Jackson County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-24"
+  },
+  "Jasper-Newton TX Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-02"
   },
   "Jefferson County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -2097,6 +2113,10 @@
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-02"
   },
+  "Monroe County WV Health Dept": {
+   "group": "MHD West Virginia counties",
+   "latest": "2026-12-02"
+  },
   "Montana Health Dept": {
    "given_up": [
     "2026-08-18|BCA78AAF-2C73-4ACF-89E7-1E2E18E1D675"
@@ -2218,6 +2238,10 @@
     }
    },
    "latest": "2026-11-23"
+  },
+  "Pike County IL Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-11-25"
   },
   "Pima County Health Department": {
    "given_up": [
@@ -2877,5 +2901,5 @@
    "latest": "2026-11-25"
   }
  },
- "updated": "2026-12-02"
+ "updated": "2026-12-03"
 }
