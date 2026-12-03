@@ -158,6 +158,44 @@ The full review behind these rules: `docs/grading-review-2026-11-27.md`.
 
 ---
 
+## What it costs to build and run
+
+Short version: the data is free public records, so running the site costs
+about $5 a month plus the domain. The real cost was building it, and that
+was AI tokens, not infrastructure. Numbers below are measured where the repo
+or CI history shows them; everything else is labelled as an estimate with
+its basis.
+
+### Building it (one time)
+
+| Item | Amount | Basis |
+|---|---|---|
+| AI coding tokens (Claude Code) | **~1 to 3 billion tokens** processed, ~95% of them cached context re-reads | Estimate. 350 commits and 108 pull requests over Feb to Dec 2026, about 75k lines of code (the pipeline alone is 31k) plus the survey and regrade docs. Long agentic sessions re-read 100k to 400k tokens of context every turn, so each working session processes roughly 5 to 20 million tokens, almost all from cache; about 150 sessions. Output (code and docs actually written) is the small part, ~20 to 40 million tokens. |
+| Same tokens at API list prices | **~$1,500 to $4,000** | Estimate, at Opus-class rates ($4 to $5 per million input, $20 to $25 output, $0.20 to $0.50 cache reads). On a flat-rate Claude plan the actual cost is the plan fee. |
+| Violation reader (Jev) on every stored line | **~$41** | Measured rate: $0.000162 per line, 250,447 distinct lines (`docs/jev-shadow-report.md`). The shadow and pilot runs that set it up cost $5.81. |
+| Initial scrape and history backfills | **$0** | Every source is a free public portal or open-data API. The backfills ran on GitHub Actions, which is free for public repositories: 292 workflow runs, about 180 runner hours since March 2026 (measured from the Actions history). |
+| Geocoding the first ~650k places | **$0** | Census geocoder, OpenStreetMap Nominatim and Photon, all free (rate-limited to about one lookup a second). |
+
+### Running it (ongoing)
+
+| Item | Per month | Basis |
+|---|---|---|
+| Cloudflare Workers Paid (Pages, Functions, D1) | **$5** | Actual plan since Sept 2026, when the database outgrew the free tier's 500 MB. D1 storage, reads and writes stay inside the plan's included 5 GB, 25 billion rows read and 50 million rows written. |
+| GitHub Actions (weekly refresh, daily Orange County poll, twice-weekly map pins) | **$0** | About 4,000 runner minutes a month (measured: three refreshes a week of 2 to 5 hours each). Free on a public repo; on a private one this would be roughly $25 a month (estimate at GitHub's per-minute Linux rate). |
+| Jev violation reader | **~$3** | Measured: ~3,970 new distinct lines a week, $0.64 a week. Already-read lines come from a committed cache and are never re-asked. |
+| Geocoding new places | **$0** | Same free services as above. |
+| Map tiles | **$0** | OpenFreeMap vector tiles, no key or quota (CARTO would have been up to $500 a month past 1M tile requests). |
+| Analytics, Search Console | **$0** | Google Analytics 4 and Search Console are free. |
+| Domain | **~$1** | Estimate, ~$12 a year for a .com. |
+| **Total** | **~$9 a month** | Plus any AI coding time spent adding new sources. |
+
+Adding a new city or county is where money goes now: each one is a Claude
+Code session (typically a few to tens of millions of tokens) to survey the
+source, write and test the fetcher and run its backfill. Keeping the
+existing ~100 metros and states fresh costs almost nothing.
+
+---
+
 ## Tech Stack
 
 - **Backend**: Python pipeline → Cloudflare D1 (full dataset + history) + embedded `data.js` (map paint)
