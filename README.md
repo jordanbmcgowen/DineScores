@@ -158,6 +158,45 @@ The full review behind these rules: `docs/grading-review-2026-11-27.md`.
 
 ---
 
+## What it costs to build and run
+
+Short version: the data is free public records, so running the site costs
+about $9 a month. The real cost was building it, and that was AI tokens, not
+infrastructure. The token numbers are measured: Claude Code records each cloud
+session's token counts and their price at API list rates, and the table adds
+them up.
+
+### Building it (one time)
+
+| Item | Amount | Basis |
+|---|---|---|
+| AI coding tokens (Claude Code) | **3.76 billion tokens** | Measured over the 49 Claude Code cloud sessions since August 2026 that record a token split: 3.61 billion cached context re-reads, 121 million written to cache, 6.2 million fresh input and 22.2 million output (the code and docs actually written). Five July sessions record only a cost ($244, included in the dollar figure below). |
+| Same tokens at API list prices | **$3,361** | Measured: the sum of the recorded cost of all 54 DineScores sessions, July to December 2026. The three biggest (the late-October source expansion, the October weekly-refresh rebuild, the November Texas and Montana expansion) are $1,920 of it. On a flat-rate Claude plan the actual spend is the plan fee. Not counted: February to June 2026 (the first 102 of 353 commits), when sessions recorded no usage or the work was done outside Claude Code. Estimate for those months: roughly 300 million tokens and $300 (range 200 to 500 million, $200 to $500), scaled from the measured months by lines of code changed (13.5k then against 174k since July, about 8%). |
+| Violation reader (Jev): reading each distinct violation sentence once | **~$41** | Measured rate: $0.000162 per sentence, 250,447 distinct inspector sentences (`docs/jev-shadow-report.md`). A sentence that repeats, on another inspection or in a later week, comes from a committed cache and is never paid for again. The shadow and pilot runs that set it up cost $5.81. |
+| Initial scrape and history backfills | **$0** | Every source is a free public portal or open-data API. The backfills ran on GitHub Actions, which is free for public repositories: 292 workflow runs, about 180 runner hours since March 2026 (measured from the Actions history). |
+| Geocoding the first ~650k places | **$0** | Census geocoder, OpenStreetMap Nominatim and Photon, all free (rate-limited to about one lookup a second). |
+
+### Running it (ongoing)
+
+| Item | Per month | Basis |
+|---|---|---|
+| Cloudflare Workers Paid (Pages, Functions, D1) | **$5** | Actual plan since Sept 2026, when the database outgrew the free tier's 500 MB. D1 storage, reads and writes stay inside the plan's included 5 GB, 25 billion rows read and 50 million rows written. |
+| GitHub Actions (weekly refresh, daily Orange County poll, twice-weekly map pins) | **$0** | About 4,000 runner minutes a month (measured: three refreshes a week of 2 to 5 hours each). Free on a public repo; on a private one this would be roughly $25 a month (estimate at GitHub's per-minute Linux rate). |
+| Jev violation reader | **~$3** | Measured: ~3,970 new distinct sentences a week, $0.64 a week. Sentences already read come from the cache. |
+| Geocoding new places | **$0** | Same free services as above. |
+| Map tiles | **$0** | OpenFreeMap vector tiles, no key or quota (CARTO would have been up to $500 a month past 1M tile requests). |
+| Analytics, Search Console | **$0** | Google Analytics 4 and Search Console are free. |
+| Domain | **~$1** | Estimate, ~$12 a year for a .com. |
+| **Total** | **~$9 a month** | Plus any AI coding time spent adding new sources. |
+
+Adding a new city or county is where money goes now: each batch of sources
+is a Claude Code session to survey them, write and test the fetchers and run
+the backfills, measured at $25 to $390 at API list prices (a small fix is $2
+to $15). Keeping the
+existing ~100 metros and states fresh costs almost nothing.
+
+---
+
 ## Tech Stack
 
 - **Backend**: Python pipeline → Cloudflare D1 (full dataset + history) + embedded `data.js` (map paint)
