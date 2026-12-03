@@ -262,6 +262,49 @@ def probe_directory(session):
     return out
 
 
+def probe_terms(session, slug, terms, purposes, days, end_offset):
+    """Bucket-mode coverage: for each day and each search term x purpose, the
+    rows the production bucket search answers (one row per permit), whether
+    the query reached the cap, and the cities and ZIP prefixes of the rows.
+    This is how a statewide portal that caps a plain date search (Tennessee)
+    is split into buckets that each stay under the cap."""
+    out = {'slug': slug, 'terms': {}, 'union_by_day': {}}
+    end = datetime.now() - timedelta(days=end_offset)
+    for i in range(days):
+        day = end - timedelta(days=i)
+        date_range = f"{day:%Y-%m-%d} to {day:%Y-%m-%d}"
+        union = {}
+        for term in terms:
+            for purpose in purposes:
+                rows = dp._mhd_search_all_pages(session, dp._mhd_path(slug, {}), date_range,
+                                                search_str=term, purpose=purpose, label=slug)
+                key = f'{term}|{purpose}'
+                t = out['terms'].setdefault(key, {'rows': [], 'capped': 0, 'cities': collections.Counter(),
+                                                  'zips': collections.Counter(), 'programs': collections.Counter()})
+                if rows is None:
+                    t['rows'].append(None)
+                    continue
+                t['rows'].append(len(rows))
+                t['capped'] += len(rows) >= dp.MHD_QUERY_CAP
+                for r in rows:
+                    t['cities'][str(r.get('city') or '')] += 1
+                    t['zips'][str(r.get('zip') or '')[:3]] += 1
+                    t['programs'][str(r.get('programName') or '')] += 1
+                    union[str(r.get('inspectionID'))] = r
+                time.sleep(dp.MHD_DELAY)
+                if dp._MHD_PORTAL_BLOCKED:
+                    return out
+        out['union_by_day'][f'{day:%Y-%m-%d}'] = len(union)
+        print(f"{slug} {day:%Y-%m-%d}: {len(union)} distinct rows over {len(terms)} terms", flush=True)
+    for key, t in out['terms'].items():
+        t['cities'] = t['cities'].most_common(40)
+        t['zips'] = t['zips'].most_common(20)
+        t['programs'] = t['programs'].most_common(8)
+        print(f"  '{key}': rows {t['rows']} capped {t['capped']} zips {t['zips'][:6]} "
+              f"cities {t['cities'][:6]}", flush=True)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--slugs', required=True, help='comma or space separated portal slugs')
@@ -274,10 +317,20 @@ def main(argv=None):
     ap.add_argument('--cited-printables', type=int, default=0,
                     help='printable PDFs to open per slug, of reports with observations (the '
                          'text of every sampled printable is then written with names masked)')
+    ap.add_argument('--terms', default='',
+                    help='bucket-mode search terms to measure instead of sampling (space separated)')
+    ap.add_argument('--purposes', default='Routine,Follow-Up')
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
     session = dp._mhd_session()
+    if args.terms.strip():
+        terms = [t for t in args.terms.split() if t]
+        purposes = [p for p in args.purposes.split(',')] or ['']
+        res = [probe_terms(session, slug, terms, purposes, args.days, args.end_offset) for slug in slugs]
+        with open(args.out, 'w', encoding='utf-8') as f:
+            json.dump(res, f, separators=(",", ":"))
+        return 0
     if slugs == [DIRECTORY]:
         listing = probe_directory(session)
         print(f"directory: HTTP {listing['status']}, {listing.get('bytes', 0)} bytes, "

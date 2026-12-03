@@ -2416,3 +2416,28 @@ class GeocoderIdentityTests(unittest.TestCase):
     def test_the_default_names_the_site(self):
         if not os.environ.get('NOMINATIM_USER_AGENT'):
             self.assertEqual(dp.NOMINATIM_USER_AGENT, 'DineScores/1.0 (+https://dinescores.com)')
+
+
+class TennesseeRestTests(unittest.TestCase):
+    """The rest of Tennessee: ZIP-prefix buckets, metro cities left out."""
+
+    def test_config(self):
+        cfg = dp.MHD_METRO_JURISDICTIONS['tennessee:rest']
+        self.assertEqual(dp.MHD_METRO_SLUG_GROUPS['tennesseerest'], ['tennessee:rest'])
+        self.assertEqual(cfg['path'], 'tennessee')
+        self.assertEqual(cfg['search_terms'], dp.TN_ZIP_PREFIXES)
+        self.assertEqual(cfg['city_allow'], [])
+        self.assertEqual(cfg['group'], dp.MHD_THURSDAY_GROUP)
+        self.assertEqual(cfg['metro'], '')
+        for metro, cities in dp.TN_METRO_CITIES.items():
+            self.assertEqual(dp.MHD_METRO_JURISDICTIONS[f'tennessee:{metro.lower()}']['city_allow'], cities)
+            for city in cities:
+                self.assertIn(city, cfg['city_deny'])
+
+    def test_city_deny(self):
+        deny = {dp._mhd_norm_city(c) for c in dp.MHD_METRO_JURISDICTIONS['tennessee:rest']['city_deny']}
+        self.assertEqual(dp._mhd_row_rejection({'city': 'Mt Juliet'}, city_deny=deny), 'city')
+        self.assertEqual(dp._mhd_row_rejection({'city': 'MEMPHIS '}, city_deny=deny), 'city')
+        self.assertEqual(dp._mhd_row_rejection({'city': 'Clarksville'}, city_deny=deny), '')
+        exclude = dp._mhd_exclude_patterns(dp.MHD_METRO_JURISDICTIONS['tennessee:rest'])
+        self.assertEqual(dp._mhd_row_rejection({'city': ' '}, exclude=exclude), 'excluded')
