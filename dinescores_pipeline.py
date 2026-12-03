@@ -20418,7 +20418,45 @@ IO_PORTALS = {
         'db': 'id/bonnevilleidahofalls/inspect.nsf', 'state': 'ID', 'default_city': 'Idaho Falls', 'metro': '',
         'grade': False, 'chunk_days': 15, 'history_start': '2025-11-01',
     },
+    # Central District Health Department, NE (Hall, Hamilton and Merrick
+    # counties: Grand Island, Aurora, Central City, Wood River). Found
+    # 2026-12-03 by asking the host for <state>/<county><place>/inspect.nsf
+    # over every county and incorporated place of sixteen states: the only
+    # other hit, Buffalo County (ne/buffalokearney), holds two rows from
+    # 2025. Read 2026-09-01..12-02: 226 inspections (203 routine), A 187,
+    # B 26, C 12, F 1. The higher tier is Nebraska's risk factor column,
+    # which holds Pf provisions too, as Montana's does (IO_NE_PF_TITLES).
+    'grandisland': {
+        'group': 'Central District NE', 'source': 'Central District Health Department (NE)',
+        'prefix': 'cdhd', 'db': 'ne/hallgrandisland/inspect.nsf', 'state': 'NE',
+        'default_city': 'Grand Island', 'metro': '', 'grade': False, 'chunk_days': 31,
+        'history_start': '2015-01-01',
+        'city_map': {'Grand Islan D': 'Grand Island', 'Walback': 'Wolbach'},
+    },
 }
+# Central District NE's standard titles that print in the risk-factor column
+# although the FDA Food Code marks the provision Priority Foundation at most
+# (counted 2026-12-03 over 226 inspections: Demonstration, 2-102.11, alone was
+# 61 of 349 higher-tier rows; the test kit 43). Unknown titles stay priority.
+IO_NE_PF_TITLES = frozenset({
+    'demonstration',
+    'test kit for measuring sanitizer concentration provided',
+    'food contact clean to sight and touch',
+    'rte phf, date marking',
+    'common name, working containers',
+    'using a handwashing facility',
+    'handwashing cleanser, availability',
+    'proper cooling methods used for tcs foods',
+    'food-contact surfaces smooth & easily accessible for cleaning',
+    'food packaged in the food facility labeled as specified in law',
+    'water temperature 100°f @ handwashing sink; flow of metered faucet at least 15 seconds',
+    'hand drying provision',
+    'handwashing facilities (nos./capacities)',
+    'a temperature measuring device shall be on warewashing machine',
+    'consumer advisory for raw or undercooked food',
+    'water capacity adequate to meet facility demands',
+})
+IO_PORTALS['grandisland']['pf_titles'] = IO_NE_PF_TITLES
 _IO_COUNT_RE = re.compile(r'<h4>\s*(\d+)\s+documents?\s+(?:returned;\s*(\d+)\s+)?found\s*</h4>', re.I)
 _IO_ROW_SPLIT = "<DIV class='gt row'>"
 _IO_ROW_RE = re.compile(
@@ -20726,15 +20764,17 @@ def _io_parse_report(page, iso_date):
 def _io_shipped_rows(cfg, violations):
     """The rows of a report that ship, once the report has been checked
     against its counters: a commendation is dropped (IO_COMMENDATION_RE), and
-    a Montana Risk Factor row whose standard title is a Priority Foundation
-    provision becomes priority_foundation (IO_MT_PF_TITLES)."""
+    a Montana or Nebraska Risk Factor row whose standard title is a Priority
+    Foundation provision becomes priority_foundation (IO_MT_PF_TITLES,
+    IO_NE_PF_TITLES through the portal's 'pf_titles')."""
     out = []
     for cat, sev, text in violations:
         if IO_COMMENDATION_RE.search(text):
             continue
-        if sev == 'priority' and cfg['state'] == 'MT':
+        pf_titles = cfg.get('pf_titles', IO_MT_PF_TITLES if cfg['state'] == 'MT' else ())
+        if sev == 'priority' and pf_titles:
             title = ' '.join(text.split(': ', 1)[0].split()).lower()
-            if title in IO_MT_PF_TITLES:
+            if title in pf_titles:
                 sev = 'priority_foundation'
         out.append([cat, sev, text])
     return out
@@ -20961,6 +21001,13 @@ def fetch_eastern_idaho(since_date=None, limit=None):
     Salmon) on Paragon Inspections Online: no official score, risk_score
     from the district's Critical / Non-critical tiers."""
     return _fetch_paragon('eiph', since_date, limit)
+
+
+def fetch_grand_island(since_date=None, limit=None):
+    """Central District Health Department, NE (Grand Island) on Paragon
+    Inspections Online: no official score, risk_score from the department's
+    risk-factor / other tiers."""
+    return _fetch_paragon('grandisland', since_date, limit)
 
 
 def fetch_clay(since_date=None, limit=None):
@@ -31175,7 +31222,8 @@ def main():
     for slugs, slug in ((('missoula',), 'missoula'), (('bozeman', 'gallatin'), 'gallatin'),
                         (('kalispell', 'flathead'), 'flathead'), (('kansascity',), 'kansascity'),
                         (('platte',), 'platte'), (('clay', 'liberty'), 'clay'),
-                        (('easternidaho', 'idahofalls'), 'eiph')):
+                        (('easternidaho', 'idahofalls'), 'eiph'),
+                        (('grandisland', 'nebraska'), 'grandisland')):
         if any(s in args.cities for s in slugs):
             group = IO_PORTALS[slug]['group']
             socrata_jobs[group] = _paragon_job(group, {'missoula': fetch_missoula, 'gallatin': fetch_gallatin,
@@ -31183,7 +31231,8 @@ def main():
                                                        'kansascity': fetch_kansas_city,
                                                        'platte': fetch_platte,
                                                        'clay': fetch_clay,
-                                                       'eiph': fetch_eastern_idaho}[slug])
+                                                       'eiph': fetch_eastern_idaho,
+                                                       'grandisland': fetch_grand_island}[slug])
 
     # The API-class groups run in a pool WHILE the scraped portals (Tyler,
     # Richardson, Arlington, Orange County, the MHD groups) run on this
