@@ -282,7 +282,7 @@ middleware.
   somersetnj taneycountymo santacruzaz chathamct oakparkil
   montgomerycountyil tehama monroecountywi centralutah pikecountyil
   hancockcountyil clintoncountyil jaspernewtontx henrycountyil
-  navajocountyaz healthspacewi`
+  navajocountyaz healthspacewi tennesseerest`
   (the 39 Ohio health districts of 2026-11-30 and three of 2026-12-02,
   fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
@@ -2451,6 +2451,19 @@ read yet. The ones worth building next:
   Licensed care homes ('AdviniaCare', 'The Bridge at Cherry Hill') hold
   'Seats' licences too; names catch some. `metro` 'Providence'. Sample
   (2026-11-24 on): 60 routine inspections, A 41, B 13, C 4, F 2.
+
+- **The rest of Tennessee is searched by ZIP prefix.** The statewide
+  'tennessee' slug caps a plain date search (a 'TN' search hit 225 rows on
+  2026-11-24), so the four metros read it by city name (bucket mode).
+  `tennessee:rest` (`_mhd_tn_rest_bucket`, CLI `tennesseerest`, Thursdays,
+  display name 'Tennessee DOH (statewide)') searches the three-digit ZIP
+  prefixes 370-385 instead: a searchStr also matches the ZIP, the largest
+  prefix answered 45 rows a day, and the prefixes together answered every
+  row the 'TN' search did (`probe-sources.yml` with `mhd_terms`, which
+  `scripts/mhd_probe.py --terms` measures). Rows from a city a metro bucket
+  reads are dropped (`city_deny`, the reverse of `city_allow`, built from
+  `TN_METRO_CITIES`) and rows with no city too. About 1,200 detail pages a
+  week. `metro` is ''.
 
 ## Jev violation reader
 

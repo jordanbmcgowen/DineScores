@@ -256,6 +256,43 @@ def _mhd_tn_bucket(metro, cities):
             'search_terms': list(cities), 'city_allow': list(cities)}
 
 
+# The rest of Tennessee (2026-12-03). A searchStr also matches the ZIP
+# code, so the state's three-digit ZIP prefixes are buckets that stay far
+# under the cap: probed 2026-11-24/25 (probe-sources.yml, mhd_terms), the
+# largest prefix bucket answered 45 rows a day (372, Nashville) against a
+# 'TN' search that hit the 225 cap; the prefixes together answered every row
+# 'TN' did. A prefix also matches a street number or a name ('1370 Main
+# St'), which only adds rows that are unioned by inspectionID and filtered
+# by city like any other. Cities a metro bucket reads are left out
+# (city_deny), so a restaurant is fetched once; a row with no city is
+# dropped (default_city would place it wrongly). Detail pages cost about
+# 1,200 a week, so the bucket runs on Thursdays.
+TN_ZIP_PREFIXES = ['370', '371', '372', '373', '374', '375', '376', '377', '378', '379',
+                   '380', '381', '382', '383', '384', '385']
+
+
+TN_METRO_CITIES = {
+    'Nashville': ['Nashville', 'Antioch', 'Hermitage', 'Madison', 'Goodlettsville',
+                  'Old Hickory', 'Brentwood', 'Franklin', 'Hendersonville', 'Murfreesboro',
+                  'Smyrna', 'La Vergne', 'Mt. Juliet', 'Lebanon', 'Gallatin'],
+    'Memphis': ['Memphis', 'Germantown', 'Collierville', 'Bartlett', 'Cordova',
+                'Millington', 'Arlington', 'Lakeland'],
+    'Knoxville': ['Knoxville', 'Farragut', 'Powell', 'Maryville', 'Alcoa', 'Oak Ridge'],
+    'Chattanooga': ['Chattanooga', 'Hixson', 'East Ridge', 'Ooltewah', 'Red Bank',
+                    'Soddy Daisy', 'Signal Mountain'],
+}
+
+
+def _mhd_tn_rest_bucket():
+    metro_cities = [c for cities in TN_METRO_CITIES.values() for c in cities]
+    cfg = _mhd_tn_bucket('Tennessee', [])
+    cfg.update({'display_name': 'Tennessee DOH (statewide)', 'default_city': '', 'metro': '',
+                'search_terms': list(TN_ZIP_PREFIXES), 'city_allow': [],
+                'city_deny': metro_cities, 'exclude': {'city': r'^\s*$'},
+                'group': MHD_THURSDAY_GROUP})
+    return cfg
+
+
 # Virginia Department of Health publishes every district on this portal
 # (verified 2026-11-02/03). The statewide 'virginia' slug is unusable — it
 # is capped at 225 rows on busy days and its unsorted pages re-serve rows —
@@ -471,18 +508,14 @@ MHD_METRO_JURISDICTIONS = {
     # Tennessee DOH metros — bucket mode on the statewide 'tennessee' slug
     # (see the note above the table). Each gets a metro chip because its
     # records span suburbs.
-    'tennessee:nashville':  _mhd_tn_bucket('Nashville', [
-        'Nashville', 'Antioch', 'Hermitage', 'Madison', 'Goodlettsville',
-        'Old Hickory', 'Brentwood', 'Franklin', 'Hendersonville', 'Murfreesboro',
-        'Smyrna', 'La Vergne', 'Mt. Juliet', 'Lebanon', 'Gallatin']),
-    'tennessee:memphis':    _mhd_tn_bucket('Memphis', [
-        'Memphis', 'Germantown', 'Collierville', 'Bartlett', 'Cordova',
-        'Millington', 'Arlington', 'Lakeland']),
-    'tennessee:knoxville':  _mhd_tn_bucket('Knoxville', [
-        'Knoxville', 'Farragut', 'Powell', 'Maryville', 'Alcoa', 'Oak Ridge']),
-    'tennessee:chattanooga': _mhd_tn_bucket('Chattanooga', [
-        'Chattanooga', 'Hixson', 'East Ridge', 'Ooltewah', 'Red Bank',
-        'Soddy Daisy', 'Signal Mountain']),
+    'tennessee:nashville':  _mhd_tn_bucket('Nashville', TN_METRO_CITIES['Nashville']),
+    'tennessee:memphis':    _mhd_tn_bucket('Memphis', TN_METRO_CITIES['Memphis']),
+    'tennessee:knoxville':  _mhd_tn_bucket('Knoxville', TN_METRO_CITIES['Knoxville']),
+    'tennessee:chattanooga': _mhd_tn_bucket('Chattanooga', TN_METRO_CITIES['Chattanooga']),
+    # The rest of the state (2026-12-03): the same statewide slug searched
+    # by ZIP prefix (see the note above the table), every city the four
+    # metro buckets read left out.
+    'tennessee:rest':       _mhd_tn_rest_bucket(),
     # 'orange-county' (CA) is capped AND ignores the date filter, so it is not
     # a jurisdiction here at all: fetch_orange_county polls its newest 225
     # daily into a sidecar instead (see that section).
@@ -1286,6 +1319,7 @@ MHD_METRO_SLUG_GROUPS = {
     # convenience: all four Tennessee metros
     'tennessee': ['tennessee:nashville', 'tennessee:memphis',
                   'tennessee:knoxville', 'tennessee:chattanooga'],
+    'tennesseerest': ['tennessee:rest'],
     # 2026-11 expansion
     'fortbend': ['fbceh'],
     'arapahoe': ['acph'],
@@ -7215,7 +7249,7 @@ def _mhd_row_purpose(rec):
 
 
 def _mhd_row_rejection(rec, programs=(), city_allow=(), exclude=(), inspection_types=(),
-                       purpose_allow=()):
+                       purpose_allow=(), city_deny=()):
     """Why a raw search row falls outside a jurisdiction config ('' = keep):
     'program' when the config lists programs and the row's programName is not
     one of them, 'type' when it lists inspection_types and the row's
@@ -7225,7 +7259,8 @@ def _mhd_row_rejection(rec, programs=(), city_allow=(), exclude=(), inspection_t
     when one of the config's exclude patterns ((row field, compiled regex)
     pairs from _mhd_exclude_patterns) matches the row's field. The sets
     arrive pre-normalised (lower-case programs, types and purposes,
-    _mhd_norm_city cities); an empty set means "no filter"."""
+    _mhd_norm_city cities); an empty set means "no filter". city_deny is
+    the reverse of city_allow: 'city' when the row's city is one of them."""
     if programs and str(rec.get('programName') or '').strip().lower() not in programs:
         return 'program'
     if (inspection_types
@@ -7234,6 +7269,8 @@ def _mhd_row_rejection(rec, programs=(), city_allow=(), exclude=(), inspection_t
     if purpose_allow and _mhd_row_purpose(rec).lower() not in purpose_allow:
         return 'purpose'
     if city_allow and _mhd_norm_city(rec.get('city')) not in city_allow:
+        return 'city'
+    if city_deny and _mhd_norm_city(rec.get('city')) in city_deny:
         return 'city'
     for field, pattern in exclude:
         if pattern.search(str(rec.get(field) or '')):
@@ -8957,6 +8994,7 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     purposes = [str(p) for p in (config.get('purposes') or [''])]
     programs = {str(p).strip().lower() for p in (config.get('programs') or [])}
     city_allow = {_mhd_norm_city(c) for c in (config.get('city_allow') or [])}
+    city_deny = {_mhd_norm_city(c) for c in (config.get('city_deny') or [])}
     inspection_types = {str(t).strip().lower() for t in (config.get('inspection_types') or [])}
     purpose_allow = {str(p).strip().lower() for p in (config.get('purpose_allow') or [])}
     city_map = {_mhd_norm_city(k): str(v) for k, v in (config.get('city_map') or {}).items()}
@@ -9070,7 +9108,7 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
         for rec in raw_records:
             newest_seen = max(newest_seen, _mhd_row_date(rec))
             why = _mhd_row_rejection(rec, programs, city_allow, exclude,
-                                     inspection_types, purpose_allow)
+                                     inspection_types, purpose_allow, city_deny)
             if why == 'program':
                 win_program += 1
                 continue
