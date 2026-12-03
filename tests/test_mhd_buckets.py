@@ -792,7 +792,8 @@ class GroupTests(unittest.TestCase):
         names = {str(c.get('group') or dp.MHD_DEFAULT_GROUP)
                  for c in dp.MHD_METRO_JURISDICTIONS.values()}
         self.assertEqual(names, {'MHD metros', 'MHD metros (midweek)', 'MHD Ohio counties',
-                                 'MHD West Virginia counties', 'MHD metros (Thursday)'})
+                                 'MHD West Virginia counties', 'MHD metros (Thursday)',
+                                 'MHD Oregon counties'})
         self.assertEqual(dp.MHD_DEFAULT_GROUP, 'MHD metros')
 
     def test_existing_entries_stay_in_mhd_metros(self):
@@ -1663,7 +1664,8 @@ class Nov22ConfigTests(unittest.TestCase):
         self.assertEqual(set(dp._mhd_metro_keys(sunday)) & set(NOV22_KEYS), set())
         mid_keys = dp._mhd_metro_keys(midweek)
         self.assertEqual({k for k, c in dp.MHD_METRO_JURISDICTIONS.items()
-                          if c.get('group') == 'MHD metros (midweek)'}, set(mid_keys))
+                          if c.get('group') in ('MHD metros (midweek)', 'MHD Oregon counties')},
+                         set(mid_keys))
 
 
 class Nov22ParseTests(unittest.TestCase):

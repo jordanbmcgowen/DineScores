@@ -452,6 +452,30 @@ def _mhd_wa_county(name, default_city, programs=('Food',)):
     return cfg
 
 
+# The Oregon counties outside Portland (2026-12-03). Every Oregon county's
+# inspections post to its own slug through the state's system, in batches
+# about two weeks late (on 2026-12-03 every county's newest row was
+# 2026-11-19, which is why the 2026-11-22 sweep found them empty). Oregon's
+# official score is the Portland counties' (100 less 5 a priority and 3 a
+# priority foundation item, core items free), shipped as it is. Program
+# 'Food' only (pools, spas, RV parks and camps share the slugs); mobile
+# units, warehouses, commissaries, fee-exempt kitchens (schools, churches)
+# and B&Bs go by permit type. Their own fetch group on Wednesdays.
+MHD_OREGON_GROUP = 'MHD Oregon counties'
+MHD_OR_PERMIT_EXCLUDE_RE = (r"(?i)\bmobile\b|warehouse|commissary|fee exempt|bed and breakfast|"
+                            r"\bb&b\b|vending|pool|\bspa\b|recreational|camp|temporary")
+
+
+def _mhd_or_county(name, default_city):
+    return {'display_name': name, 'default_city': default_city,
+            'state': 'OR', 'metro': '', 'lag_days': 21, 'programs': ['Food'],
+            'city_map': {'Prneville': 'Prineville', 'Mcdermitt': 'McDermitt',
+                         'St Helens': 'St. Helens'},
+            'exclude': {'inspectionType': MHD_OR_NON_FOOD_TYPE_RE,
+                        'permitType': MHD_OR_PERMIT_EXCLUDE_RE},
+            'group': MHD_OREGON_GROUP}
+
+
 MHD_METRO_JURISDICTIONS = {
     # Portland, OR metro: Multnomah + Washington + Clackamas counties (official
     # OR 0-100 scores) and Clark County WA across the river (pass/fail only).
@@ -467,6 +491,33 @@ MHD_METRO_JURISDICTIONS = {
                              'exclude': {'inspectionType': MHD_OR_NON_FOOD_TYPE_RE}},
     'clarkcountywa':        {'display_name': 'Clark County WA', 'default_city': 'Vancouver',
                              'state': 'WA', 'score_scale': 'none', 'metro': 'Portland', 'lag_days': 21},
+    # Oregon outside Portland: see _mhd_or_county.
+    'or-lane-county':       _mhd_or_county('Lane County OR', 'Eugene'),
+    'or-marion-county':     _mhd_or_county('Marion County OR', 'Salem'),
+    'or-jackson-county':    _mhd_or_county('Jackson County OR', 'Medford'),
+    'or-deschutes-county':  _mhd_or_county('Deschutes County OR', 'Bend'),
+    'or-linn-county':       _mhd_or_county('Linn County OR', 'Albany'),
+    'or-benton-county':     _mhd_or_county('Benton County OR', 'Corvallis'),
+    'or-yamhill-county':    _mhd_or_county('Yamhill County OR', 'McMinnville'),
+    'or-douglas-county':    _mhd_or_county('Douglas County OR', 'Roseburg'),
+    'or-josephine-county':  _mhd_or_county('Josephine County OR', 'Grants Pass'),
+    'or-klamath-county':    _mhd_or_county('Klamath County OR', 'Klamath Falls'),
+    'or-polk-county':       _mhd_or_county('Polk County OR', 'Dallas'),
+    'or-umatilla-morrow-county': _mhd_or_county('Umatilla County OR', 'Pendleton'),
+    'or-lincoln-county':    _mhd_or_county('Lincoln County OR', 'Newport'),
+    'or-coos-county':       _mhd_or_county('Coos County OR', 'Coos Bay'),
+    'or-clatsop-county':    _mhd_or_county('Clatsop County OR', 'Astoria'),
+    'or-columbia-county':   _mhd_or_county('Columbia County OR', 'St. Helens'),
+    'or-curry-county':      _mhd_or_county('Curry County OR', 'Brookings'),
+    'or-malheur-county':    _mhd_or_county('Malheur County OR', 'Ontario'),
+    'or-hood-river-county': _mhd_or_county('Hood River County OR', 'Hood River'),
+    'or-north-central-public-health': _mhd_or_county('North Central Public Health OR', 'The Dalles'),
+    'or-tillamook-county':  _mhd_or_county('Tillamook County OR', 'Tillamook'),
+    'or-jefferson-county':  _mhd_or_county('Jefferson County OR', 'Madras'),
+    'or-crook-county':      _mhd_or_county('Crook County OR', 'Prineville'),
+    'or-union-county':      _mhd_or_county('Union County OR', 'La Grande'),
+    'or-baker-county':      _mhd_or_county('Baker County OR', 'Baker City'),
+    'or-harney-county':     _mhd_or_county('Harney County OR', 'Burns'),
     # Colorado Front Range (demerit points, lower better). programName
     # 'Retail Food' only: the same slugs carry 'Child Care', 'Body Art',
     # 'Waste Tire' and 'Recreational Pools' (probed 2026-11-25), and until
@@ -1352,6 +1403,7 @@ MHD_METRO_SLUG_GROUPS = {
     # 2026-11-30 expansion: every Ohio health district of _mhd_oh_district
     'ohio': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_OHIO_GROUP],
     'westvirginia': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_WV_GROUP],
+    'oregoncounties': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_OREGON_GROUP],
     'wisconsin': ['wisconsin-datcp'],
     'tricities': ['bfhd'],
     'washingtoncounties': ['grant-county', 'clallam', 'wa_islandcounty', 'wa-okanogan', 'adams-wa',
