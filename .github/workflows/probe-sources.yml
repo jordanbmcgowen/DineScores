@@ -44,6 +44,9 @@ on:
       mhd_cited_printables:
         description: Printable PDFs to open per slug, of reports with observations
         default: '0'
+      mhd_end_offset:
+        description: The sampled days end this many days ago
+        default: '4'
       mhd_terms:
         description: >-
           Bucket-mode search terms to measure on the slugs instead of
@@ -69,6 +72,7 @@ jobs:
       PRINTABLES: ${{ inputs.mhd_printables }}
       CITED_PRINTABLES: ${{ inputs.mhd_cited_printables }}
       TERMS: ${{ inputs.mhd_terms }}
+      END_OFFSET: ${{ inputs.mhd_end_offset }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -77,7 +81,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install requests
       - name: Sample the tenants
-        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --out mhd_probe.json
+        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" --out mhd_probe.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
