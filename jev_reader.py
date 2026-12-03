@@ -1807,6 +1807,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
     # 3 minor).
     'Ventura County Environmental Health Division',
+    # Springfield-Greene County MO (2026-12-03): no score; the department's
+    # priority / nonpriority split of each observation.
+    'Springfield-Greene County Health Department',
     # Camden County, NJ (2026-11-30): no score; each cited New Jersey form
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.
@@ -1943,6 +1946,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
     # 3 minor).
     'Ventura County Environmental Health Division',
+    # Springfield-Greene County MO (2026-12-03): no score; the department's
+    # priority / nonpriority split of each observation.
+    'Springfield-Greene County Health Department',
     # Vermont (2026-12-03): the state's own Rating Score; its critical mark
     # labels the line.
     'Vermont Department of Health',

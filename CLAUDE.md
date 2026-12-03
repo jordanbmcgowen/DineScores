@@ -87,7 +87,9 @@ Idaho (Idaho Falls, Rexburg, Salmon) and Southwest District Health ID
 District Health Department: Hall, Hamilton and Merrick counties) and
 Lincoln NE (Lincoln-Lancaster County) and San Bernardino County CA
 (San Bernardino, Fontana, Ontario, Rancho Cucamonga, Victorville) and
-Ventura County CA (Oxnard, Thousand Oaks, Simi Valley, Ventura))
+Ventura County CA (Oxnard, Thousand Oaks, Simi Valley, Ventura) and
+Springfield / Greene County MO (Springfield, Republic, Willard, Ash
+Grove; from the department's seven-day feed, no history))
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -2502,6 +2504,21 @@ read yet. The ones worth building next:
   Sample (2026-11-03 to 12-02): 4,393 facilities listed, 444 routine
   inspections, A 342, B 64, C 13, F 25 (nine permit suspensions, the rest
   recorded roaches, droppings or sewage, or 13+ lines).
+- **Springfield-Greene County MO ships from a seven-day feed, twice a
+  week.** `fetch_springfield_mo` (`SGF_`, group 'Springfield-Greene County
+  MO', slug `springfieldmo`, on the Sunday AND Thursday lists, 2026-12-03)
+  reads `www1.springfieldmo.gov/foodpermits/rss.aspx`: every inspection of
+  the last seven days with the department's priority / nonpriority counts
+  and one `<li>` per violation ('Observed: <words>' then 'Required:' /
+  'Education Provided:' / 'Corrective Action:' advice, which is cut). The
+  establishment pages hold years of history, but the only list of
+  establishments is a name search of postbacks and Cloudflare answers 429
+  after a few requests a minute (42 pages took twelve minutes), so there is
+  no backfill: history builds from the first run. No score: 100 - 5P - C;
+  a `<li>` count that is not the stated count is unread (held); a
+  suspended, revoked or closed permit caps at 65. Routine inspections only.
+  The town is the end of 'street TOWN' (`SGF_TOWNS`); no ZIP, geocoded. A
+  window older than the feed's reach is a note, not a failure.
 - **San Bernardino County CA publishes its score and no lines.**
   `fetch_san_bernardino` (`SB_`, group 'San Bernardino County', slug
   `sanbernardino`, Sundays, 2026-12-03) reads the county's Customer
