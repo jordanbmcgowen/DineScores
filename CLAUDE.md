@@ -1043,6 +1043,15 @@ read yet. The ones worth building next:
   placard the template changed and the fetch raises: a closure must never
   read as an A. Hawaii's clean reports print the whole IN/OUT grid, so an
   empty observation block there is a real clean read.
+- **NYC places split when the city re-spells them.** The id hashes name and
+  address, so "55 Water St" becoming "55 Water Street" files a new record
+  and leaves the old one on the map with its last grade (1,208 CAMIS over
+  2,434 records on 2026-12-03, 233 of the old copies F's).
+  `scripts/nyc_dedupe.py` folds every copy into the one with the newest
+  inspection by CAMIS (seed `data/d1_seed_2026-12-03_nyc_dedupe.sql.gz` plus
+  data.js); a record holding several CAMIS (one address, several permits) is
+  never merged. Re-run it on a fresh `export-d1.yml` (`sources` 'NYC Open
+  Data') when new splits pile up.
 - **States are two-letter codes on output.** Portals sometimes spell the
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
   (city, state) buckets and skipped the state's coordinate box;

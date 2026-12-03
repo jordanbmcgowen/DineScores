@@ -27850,7 +27850,8 @@ FRESHNESS_LOOKBACK_API_DAYS = 400     # open-data APIs/CSVs: cheap to re-read
 # missed a whole routine visit. These groups re-read this many days every
 # week (the upserts and the data.js merge are idempotent).
 LATE_POSTING_REREAD_DAYS = 45
-LATE_POSTING_GROUPS = frozenset({'Chicago', 'NYC', 'SF', 'Boston', 'Cincinnati'})
+LATE_POSTING_GROUPS = frozenset({'Chicago', 'NYC', 'SF', 'Boston', 'Cincinnati',
+                                 'Montgomery County'})
 FRESHNESS_LOOKBACK_PORTAL_DAYS = 90   # scraped portals: each day costs detail pages;
                                       # the fetch deadline bounds a run, dropped
                                       # (undetailed) days are refetched next time, and

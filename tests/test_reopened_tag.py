@@ -73,4 +73,4 @@ class CincinnatiOutOfBusinessTests(unittest.TestCase):
 
     def test_late_posting_groups_reread_a_margin(self):
         self.assertGreaterEqual(dp.LATE_POSTING_REREAD_DAYS, 30)
-        self.assertTrue({'Chicago', 'NYC', 'SF', 'Boston', 'Cincinnati'} <= dp.LATE_POSTING_GROUPS)
+        self.assertTrue({'Chicago', 'NYC', 'SF', 'Boston', 'Cincinnati'} | {'Montgomery County'} <= dp.LATE_POSTING_GROUPS)

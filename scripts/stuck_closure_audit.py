@@ -133,12 +133,27 @@ def check_chicago(rows):
     return len(_socrata_newer(url, 'license_', 'inspection_date', latest))
 
 
+def check_montgomery(rows):
+    # moco_<inspection number>; a place's visits share its registration number
+    url = 'https://data.montgomerycountymd.gov/resource/dkrp-gr48.json'
+    by_insp = {r['source_id'][5:]: r['inspection_date'] for r in rows}
+    latest = {}
+    for chunk in _chunks(by_insp):
+        for row in _get(url, {'$select': 'inspection_number,registration_number',
+                              '$where': f'inspection_number in ({_quoted(chunk)})',
+                              '$group': 'inspection_number,registration_number'}):
+            if row.get('registration_number'):
+                latest[row['registration_number']] = by_insp[row['inspection_number']]
+    return len(_socrata_newer(url, 'registration_number', 'inspection_start_date', latest))
+
+
 CHECKERS = {
     'Boston Open Data': check_boston,
     'Chicago Open Data': check_chicago,
     'NYC Open Data': check_nyc,
     'DataSF': check_sf,
     'Cincinnati Open Data': check_cincinnati,
+    'Montgomery County Open Data': check_montgomery,
 }
 
 
