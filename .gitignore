@@ -39,6 +39,7 @@ public/favicon.ico
 public/favicon.svg
 public/site.webmanifest
 public/.well-known/
+public/review/
 public/google*.html
 
 # Temporary agent worktrees created by Claude Code workflow runs
