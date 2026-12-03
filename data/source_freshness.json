@@ -552,13 +552,13 @@
   },
   "Montgomery County": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-03",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 139,
+    "latest": "2026-11-30",
+    "records": 12690,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-11-30"
   },
   "Montgomery County PA": {
    "last_run": {
@@ -872,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261203T010028Z_weekly.jsonl.gz",
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -883,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 399,
-    "regex": 50
+    "jev": 3895,
+    "regex": 608
    },
    "summary": {
-    "jev": 392,
-    "regex": 57
+    "jev": 2039,
+    "regex": 2464
    }
   },
-  "distinct_texts": 410,
-  "elapsed_s": 19.8,
+  "distinct_texts": 16,
+  "elapsed_s": 21.1,
   "f_vs_regex": {
-   "agree": 144,
+   "agree": 1148,
    "jev_only": 0,
-   "regex_only": 0
+   "regex_only": 2422
   },
-  "lines": 449,
-  "lines_with_judgment": 449,
+  "lines": 4503,
+  "lines_with_judgment": 4503,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_verified_alone": 3,
-   "input_tokens": 1293455,
-   "latency_max": 0.32385683059692383,
-   "latency_total": 8.231019735336304,
-   "lines_asked": 385,
-   "lines_cached": 25,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 16,
    "lines_fallback": 0,
-   "lines_judged": 385,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 219492,
+   "output_tokens": 0,
    "request_failures": 0,
-   "requests": 36
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 250,
-  "records_with_violations": 144,
+  "records": 12690,
+  "records_with_violations": 3570,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2173,7 +2173,7 @@
   },
   "Montgomery County Open Data": {
    "group": "Montgomery County",
-   "latest": "2026-11-27"
+   "latest": "2026-11-30"
   },
   "Morgan County WV Health Dept": {
    "group": "MHD West Virginia counties",
