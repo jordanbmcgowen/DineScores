@@ -21294,7 +21294,7 @@ def _pa_city(city):
                     for w in c.split()) if not (c.isupper() or c.islower()) else c.title()
 
 
-def _pa_rows(page):
+def _pa_rows(page, row_re=None):
     """The grid's inspection rows on one page: dicts with name, address,
     phone, date (ISO), type, compliance, jurisdiction, link (the violations
     postback target or None) and count (the violations the row promises)."""
@@ -21305,7 +21305,7 @@ def _pa_rows(page):
             continue                           # a past inspection nested under the row above
         cut = part.find('gvPastInspections')
         head = part if cut < 0 else part[:cut]
-        m = PA_ROW_RE.match(head)
+        m = (row_re or PA_ROW_RE).match(head)
         if not m:
             rows.append(None)                  # a row the layout no longer matches
             continue
@@ -21317,7 +21317,7 @@ def _pa_rows(page):
             'phone': _pa_text(m.group('phone') or ''),
             'date': f'{y}-{mo}-{d}',
             'type': _pa_text(m.group('type')),
-            'compliance': _pa_text(m.group('comp')),
+            'compliance': _pa_text(m.groupdict().get('comp') or ''),
             'jurisdiction': _pa_text(m.group('juris')),
             'link': link.group(1) if link else None,
             'count': int(link.group(2)) if link else 0,
@@ -21360,11 +21360,13 @@ class _PaPage:
     """One ASP.NET session on the search page: posts the search, pages the
     grid and opens violations, always from the state the last answer left."""
 
-    def __init__(self, day):
+    def __init__(self, day, site=None):
         self.session = requests.Session()
         self.session.headers.update({'User-Agent': CHROME_UA, 'Accept-Encoding': 'gzip, deflate'})
         self.mdy = datetime.strptime(day, '%Y-%m-%d').strftime('%m/%d/%Y')
         self.page = ''
+        self.url = site['url'] if site else PA_URL
+        self.label = site['label'] if site else 'Pennsylvania'
 
     def _post(self, fields):
         """POST the form from the last page's state. A search is retried from
@@ -21375,7 +21377,7 @@ class _PaPage:
         for attempt in range(1, PA_RETRIES + 1):
             try:
                 if not self.page:
-                    r = self.session.get(PA_URL, timeout=PA_TIMEOUT)
+                    r = self.session.get(self.url, timeout=PA_TIMEOUT)
                     if r.status_code != 200:
                         raise requests.RequestException(f'HTTP {r.status_code} on the search page')
                     self.page = r.text
@@ -21388,8 +21390,8 @@ class _PaPage:
                     PA_MAIN + 'txtCity': '', PA_MAIN + 'txtZip': '',
                 })
                 form.update(fields)
-                r = self.session.post(PA_URL, data=form, timeout=PA_TIMEOUT,
-                                      headers={'Referer': PA_URL})
+                r = self.session.post(self.url, data=form, timeout=PA_TIMEOUT,
+                                      headers={'Referer': self.url})
                 if r.status_code == 200 and ('gvInspections' in r.text or PA_NO_ROWS_RE.search(r.text)):
                     self.page = r.text
                     return r.text
@@ -21400,7 +21402,7 @@ class _PaPage:
             if is_postback or attempt == PA_RETRIES or _past_deadline():
                 break
             time.sleep(5 * attempt)
-        log.warning(f"  Pennsylvania {self.mdy}: {last}")
+        log.warning(f"  {self.label} {self.mdy}: {last}")
         return None
 
     def search(self):
@@ -21413,12 +21415,14 @@ class _PaPage:
         return self._post({'__EVENTTARGET': target, '__EVENTARGUMENT': argument})
 
 
-def _pa_read_day(day):
+def _pa_read_day(day, site=None):
     """Every inspection dated `day` with its violations read: (records' raw
     rows with 'violations' attached, unread [(row, why)]). Raises when the
     day's list cannot be read completely."""
+    label = site['label'] if site else 'Pennsylvania'
+    row_re = site.get('row_re') if site else None
     for attempt in range(3):
-        pg = _PaPage(day)
+        pg = _PaPage(day, site)
         first = pg.search()
         if first is None:
             continue
@@ -21426,10 +21430,10 @@ def _pa_read_day(day):
             return [], []
         tm = PA_TOTAL_RE.search(first)
         if not tm:
-            raise RuntimeError(f'Pennsylvania {day}: the result count is missing; the page layout changed')
+            raise RuntimeError(f'{label} {day}: the result count is missing; the page layout changed')
         total = int(tm.group(1).replace(',', ''))
         if total >= PA_SEARCH_CAP:
-            raise RuntimeError(f'Pennsylvania {day}: {total} rows, the search cap; one day no longer fits')
+            raise RuntimeError(f'{label} {day}: {total} rows, the search cap; one day no longer fits')
         pages = max(1, -(-total // PA_PAGE_SIZE))
         out, unread, failed = [], [], False
         page = first
@@ -21440,15 +21444,15 @@ def _pa_read_day(day):
                 if page is None:
                     failed = True
                     break
-            rows = _pa_rows(page)
+            rows = _pa_rows(page, row_re)
             if any(r is None for r in rows):
-                raise RuntimeError(f'Pennsylvania {day}: a grid row did not parse; the layout changed')
+                raise RuntimeError(f'{label} {day}: a grid row did not parse; the layout changed')
             if len(rows) != (PA_PAGE_SIZE if n < pages else total - PA_PAGE_SIZE * (pages - 1)):
                 failed = True
                 break
             for row in rows:
                 if row['date'] != day:
-                    raise RuntimeError(f'Pennsylvania {day}: a row dated {row["date"]} in the day\'s list')
+                    raise RuntimeError(f'{label} {day}: a row dated {row["date"]} in the day\'s list')
                 if not row['link']:
                     row['violations'] = []
                     out.append(row)
@@ -21462,7 +21466,7 @@ def _pa_read_day(day):
                 if parsed is None:
                     unread.append((row, 'violations did not load'))
                     if vp is None:                 # the session is lost: reopen it at this page
-                        pg = _PaPage(day)
+                        pg = _PaPage(day, site)
                         if pg.search() is None:
                             failed = True
                             break
@@ -21488,9 +21492,9 @@ def _pa_read_day(day):
                 failed = True
             else:
                 return out, unread
-        log.warning(f"  Pennsylvania {day}: the list did not read completely; re-reading the day")
+        log.warning(f"  {label} {day}: the list did not read completely; re-reading the day")
         time.sleep(10)
-    raise RuntimeError(f'Pennsylvania {day}: the day\'s list could not be read completely')
+    raise RuntimeError(f'{label} {day}: the day\'s list could not be read completely')
 
 
 def _pa_inspection_id(row):
@@ -21606,6 +21610,232 @@ def fetch_pennsylvania(since_date=None, limit=None):
     tiered = sum(1 for r in results for v in r['violations'])
     log.info(f"Pennsylvania: {len(results)} inspections, {tiered} violation lines")
     return results
+
+
+# ─── SOUTH DAKOTA AND NORTH DAKOTA (the Pennsylvania search page) ───
+# Both states post on the same vendor's ASP.NET public search that
+# Pennsylvania and Arkansas use (found 2026-12-03 from the states' own
+# food-and-lodging pages), read day by day through _pa_read_day with a site
+# config: one-day searches, every cited line read, the row's "Violation(s)
+# N" checked against the lines.
+#   South Dakota (sddoh.safefoodinspection.com): the Department of Health's
+#     food service AND lodging, campground and vacation-home inspections. A
+#     food service row carries the state's own 0-100 score; a lodging row's
+#     score is blank, which is how they are told apart (lodging rows cite
+#     44:02:02 / :05 / :08 and fire codes). The score ships as the state's;
+#     each 44:02:07 (food service) or 44:02:35 line takes a keyword tier that
+#     only labels it. Sioux Falls inspects its own restaurants (fetch_sioux_
+#     falls); a Sioux Falls row here is skipped.
+#   North Dakota (fims.doh.nd.gov): Health & Human Services' own licences
+#     and five local health units (Central Valley, Grand Forks, Southwestern,
+#     Upper Missouri, Western Plains). No score column; each line cites a
+#     Food Code section, so the tier is the Food Code's (_pa_code_tier, as
+#     Pennsylvania), else keywords, and 100 - 5P - 2PF - C. Lodging lines
+#     (N.D.A.C. 33-39, fire codes) never ship; a row citing only those is a
+#     lodging inspection and ships nothing, and a row citing nothing ships
+#     only when its name is not a motel, school, child care or institution.
+#     Fargo, Bismarck and Minot's First District post elsewhere (Minot is the
+#     MHD source).
+# Routine visits only (a follow-up re-checks open items). Every run re-reads
+# SFI_REREAD_DAYS; an unread line page drops and holds its day.
+SFI_SITES = {
+    'southdakota': {
+        'url': 'https://sddoh.safefoodinspection.com/Inspection/publicinspectionsearch.aspx',
+        'label': 'South Dakota', 'state': 'SD', 'group': 'South Dakota',
+        'source': 'South Dakota Department of Health', 'prefix': 'sd',
+        'scored': True,
+        'food_code_re': re.compile(r'^\s*44:02:(?:07|35):'),
+        'skip_cities': {'sioux falls'},
+    },
+    'northdakota': {
+        'url': 'https://fims.doh.nd.gov/Web/Inspection/PublicInspectionSearch.aspx',
+        'label': 'North Dakota', 'state': 'ND', 'group': 'North Dakota',
+        'source': 'North Dakota Health & Human Services', 'prefix': 'nd',
+        'scored': False,
+        'food_code_re': re.compile(r'^\s*(?:\d\s*-\s*\d{3}\s*\.\s*\d+|N\.?D\.?A\.?C\.?\s*§?\s*33-33-04)', re.I),
+        'skip_cities': set(),
+        # no score column: name, date, type, jurisdiction, violations
+        'row_re': re.compile(
+            r'^[^"]*">\s*<td[^>]*>\s*(?P<name>.*?)<BR>\s*'
+            r'<div[^>]*>(?P<addr>.*?)</div>\s*(?:<div[^>]*>(?P<phone>.*?)</div>)?\s*</td>\s*'
+            r'<td[^>]*>\s*(?P<date>\d{1,2}/\d{1,2}/\d{4})\s*</td>\s*'
+            r'<td[^>]*>(?P<type>.*?)</td>\s*'
+            r'<td[^>]*>(?P<juris>.*?)</td>\s*<td[^>]*>(?P<viol>.*?)</td>', re.S | re.I),
+    },
+}
+SFI_REREAD_DAYS = 14
+SFI_HISTORY_DAYS = 400
+SFI_TEST_WINDOW_DAYS = 3
+SFI_WORKERS = int(os.environ.get('SFI_WORKERS', '3'))
+SFI_UNREAD_ERROR_MIN = 25
+SFI_SHIP_TYPES = {'routine'}
+SFI_NONFOOD_NAME_RE = re.compile(
+    r"\b(?:motel|hotel|inn|suites|lodge|lodging|cabins?|cottage|vacation home|rentals?|resort|"
+    r"campgrounds?|camp|rv park|outfitters?|guide service|getaway|bungalow|estates|apartments?|"
+    r"church|lutheran|catholic|senior|golden age|community cent(?:er|re))\b", re.I)
+
+
+def _sfi_inspection_id(row):
+    key = '|'.join([row['name'].lower(), ' '.join(row['address'].lower().split()), row['date'],
+                    row['type'].lower(), row['jurisdiction'].lower()])
+    return hashlib.sha1(key.encode('utf-8')).hexdigest()[:16]
+
+
+def _sfi_parse_address(raw, state):
+    raw = html_lib.unescape((raw or '').replace('\xa0', ' ')).strip()
+    m = PA_ADDR_RE.match(raw) or PA_ADDR_ONE_SPACE_RE.match(raw)
+    if not m or m.group('st') != state:
+        return None
+    street, city = ' '.join(m.group('street').split()), ' '.join(m.group('city').split())
+    if not PA_ADDR_RE.match(raw):
+        # one space before the town: a suite number ends the street
+        # ('1129 W OMAHA ST STE 104 Rapid City'), the town's first words
+        # follow it
+        unit = SFI_UNIT_TAIL_RE.match(street)
+        if unit:
+            street, city = unit.group(1), f"{unit.group(2)} {city}"
+    if not street or not city:
+        return None
+    return re.sub(r"'S\b", "'s", _pa_city(street)), _pa_city(city), m.group('zip') or ''
+
+
+SFI_UNIT_TAIL_RE = re.compile(r'^(.*\b(?:ste|suite|unit|apt|bldg|lot|#)\s*[\w-]+)\s+([A-Za-z][A-Za-z .]*)$', re.I)
+
+
+def _sfi_name(name):
+    """'KELLEN VACATION HOME:' / 'BASHFUL BISON LLC ^' -> the name without
+    the trailing marks the departments type."""
+    return _dfw_hole_title(re.sub(r'[\s:^~*#]+$', '', name or '').strip())
+
+
+def _sfi_violation(site, code, title, comment):
+    comment = re.sub(r'^[-\s]+', '', comment or '')
+    comment = re.sub(r'^Observation:\s*', '', comment)
+    text = re.sub(r'\s+', ' ', f'{title}: {comment}' if title and comment else (title or comment)).strip()[:500]
+    cat, kw_tier, _ = classify_violation(text)
+    tier = kw_tier if site['scored'] else (_pa_code_tier(code) or kw_tier)
+    return [cat, tier, text]
+
+
+def _sfi_build(site, row):
+    """(record, None) or (None, why) for one read inspection row."""
+    if row['type'].lower() not in SFI_SHIP_TYPES:
+        return None, 'not a routine inspection'
+    name = _sfi_name(row['name'])
+    parsed = _sfi_parse_address(row['address'], site['state'])
+    if not name or not parsed:
+        return None, 'no usable name or address'
+    street, city, zip5 = parsed
+    if city.lower() in site['skip_cities']:
+        return None, 'city inspects its own restaurants'
+    score = None
+    if site['scored']:
+        if not re.fullmatch(r'\d{1,3}', row['compliance'] or ''):
+            return None, 'no score (lodging or campground)'
+        score = int(row['compliance'])
+    food = [v for v in row['violations'] if site['food_code_re'].match(v[0] or '')]
+    if row['violations'] and not food:
+        return None, 'lodging inspection (no food code cited)'
+    if not food and SFI_NONFOOD_NAME_RE.search(name):
+        return None, 'lodging or institution by name'
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        return None, 'institution by name'
+    violations = [_sfi_violation(site, *v) for v in food]
+    risk, pv, pfv, cv = calc_risk_score(violations)
+    if score is not None:
+        risk = max(0, min(100, score))
+    return {
+        'name': name,
+        'address': street,
+        'city': city,
+        'state': site['state'],
+        'zip': zip5,
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': row['date'],
+        'original_score': score,
+        'risk_score': risk,
+        'priority_violations': pv,
+        'priority_foundation_violations': pfv,
+        'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': row['type'],
+        'results': '',
+        'source': site['source'],
+        'source_url': site['url'],
+        'source_id': f"{site['prefix']}_{_sfi_inspection_id(row)}",
+        'metro': '',
+    }, None
+
+
+def _fetch_sfi(key, since_date=None, limit=None):
+    site = SFI_SITES[key]
+    floor = (datetime.now() - timedelta(days=SFI_REREAD_DAYS)).strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10], floor)
+    else:
+        since = (datetime.now() - timedelta(days=SFI_TEST_WINDOW_DAYS if limit else SFI_HISTORY_DAYS)
+                 ).strftime('%Y-%m-%d')
+    until = datetime.now().strftime('%Y-%m-%d')
+    log.info(f"Fetching {site['label']} data (since={since}, until={until}, limit={limit})")
+    days = []
+    d = datetime.strptime(since, '%Y-%m-%d')
+    while d.strftime('%Y-%m-%d') <= until:
+        days.append(d.strftime('%Y-%m-%d'))
+        d += timedelta(days=1)
+    done = {}
+    with ThreadPoolExecutor(max_workers=SFI_WORKERS) as pool:
+        futures = {pool.submit(_pa_read_day, day, site): day for day in days}
+        for fut in as_completed(futures):
+            done[futures[fut]] = fut.result()      # a day that cannot be read raises
+    results, unread_all, skipped, cut = [], [], defaultdict(int), False
+    for day in days:
+        rows, unread = done[day]
+        for row, why in unread:
+            if row['type'].lower() not in SFI_SHIP_TYPES:
+                continue
+            if why == 'deadline':
+                cut = True
+                _hold_freshness(site['source'], day, counted=False, key=_sfi_inspection_id(row))
+            else:
+                _hold_freshness(site['source'], day, key=_sfi_inspection_id(row))
+            unread_all.append((day, row['name'], why))
+        for row in rows:
+            rec, why = _sfi_build(site, row)
+            if rec is None:
+                skipped[why] += 1
+                continue
+            results.append(rec)
+        if limit and len(results) >= limit:
+            results = results[:limit]
+            break
+    if skipped:
+        log.info(f"  {site['label']}: skipped {dict(skipped)}")
+    real = [u for u in unread_all if u[2] != 'deadline']
+    if real:
+        log.warning(f"  {site['label']}: {len(real)} inspection(s) dropped and held: "
+                    + '; '.join(f'{d} {n}: {w}' for d, n, w in real[:5]))
+        _GROUP_NOTES[site['group']] = f"{len(real)} inspection(s) whose lines did not read; held"
+        if len(real) >= SFI_UNREAD_ERROR_MIN:
+            _set_group_status(site['group'], 'error', f'{len(real)} violation pages unreadable')
+    if cut:
+        _set_group_status(site['group'], 'skipped', 'fetch deadline reached during the violation pages')
+    log.info(f"{site['label']}: {len(results)} routine inspections, "
+             f"{sum(len(r['violations']) for r in results)} cited lines")
+    return results
+
+
+def fetch_south_dakota(since_date=None, limit=None):
+    """South Dakota Department of Health food service inspections (statewide
+    but Sioux Falls), with the state's own score."""
+    return _fetch_sfi('southdakota', since_date, limit)
+
+
+def fetch_north_dakota(since_date=None, limit=None):
+    """North Dakota Health & Human Services and five local health units'
+    food inspections, scored on the Food Code tier of each citation."""
+    return _fetch_sfi('northdakota', since_date, limit)
 
 
 # ─── PHILADELPHIA, PA (Tyler healthinspections.us, facility-history pages) ───
@@ -31200,7 +31430,9 @@ def main():
             (('kentucky', 'lexington'), KY_GROUP, fetch_kentucky),
             (('indianapolis', 'marioncountyin'), MARI_GROUP, fetch_marion_in),
             (('arkansas', 'littlerock'), AR_GROUP, fetch_arkansas),
-            (('rhodeisland', 'providence'), RI_GROUP, fetch_rhode_island)):
+            (('rhodeisland', 'providence'), RI_GROUP, fetch_rhode_island),
+            (('southdakota', 'rapidcity'), SFI_SITES['southdakota']['group'], fetch_south_dakota),
+            (('northdakota', 'grandforks'), SFI_SITES['northdakota']['group'], fetch_north_dakota)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 

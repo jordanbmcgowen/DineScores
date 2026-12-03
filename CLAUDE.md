@@ -89,6 +89,11 @@ plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
 health inspects every food business there),
+South Dakota (since 2026-12-03: the Department of Health's food service
+inspections, every town but Sioux Falls, which has its own source) and
+North Dakota (since 2026-12-03: Health & Human Services and five local
+units, Grand Forks and Jamestown among them; not Fargo or Bismarck, which
+post nowhere readable, nor Minot, the MHD source),
 Kentucky (since 2026-12-03: the state's CDP list, every county but
 Louisville's Jefferson, which has its own source),
 Pennsylvania (since 2026-11-29: the Department of Agriculture's site, which
@@ -2498,6 +2503,26 @@ read yet. The ones worth building next:
   unpublished one. New Mexico publishes nothing online but Albuquerque's
   weekly PDF; New Hampshire's state portal and Boise's page answer 403 to a
   cloud container.
+- **South Dakota and North Dakota are Pennsylvania's search page; tell
+  food from lodging before shipping.** `SFI_SITES`, `_fetch_sfi` (groups
+  'South Dakota' and 'North Dakota', Sundays) read the vendor's ASP.NET
+  search through `_pa_read_day(day, site)` (`_PaPage` and `_pa_rows` take
+  the site's URL and row pattern; North Dakota's grid has no score column,
+  hence its own `row_re`). Both states list lodging, campgrounds and
+  vacation homes beside food. **South Dakota**: a food service row carries
+  the state's 0-100 score and a lodging row none, which is the filter; the
+  score ships as the state's (`SOURCE_TIER_SOURCES` only), and only
+  44:02:07 / 44:02:35 lines ship. Sioux Falls rows are skipped
+  (`fetch_sioux_falls`). **North Dakota**: no score; a line citing a Food
+  Code section takes its tier (`_pa_code_tier`), 100 - 5P - 2PF - C; lines
+  citing N.D.A.C. 33-39 (lodging) or fire codes never ship, a row citing
+  only those ships nothing, and a row citing nothing ships only when its
+  name is no motel, lodge, cabin, school, child care or institution
+  (`SFI_NONFOOD_NAME_RE`, `_tp_institutional`). Routine visits only. No
+  ids: `source_id` hashes name, address, date, type and jurisdiction.
+  Every run re-reads `SFI_REREAD_DAYS` (14); an unread line page drops and
+  holds its day. Samples (2026-11-19 to 12-03): North Dakota 82 routine
+  inspections, A 70, B 8, C 3, F 1; South Dakota 182, A 165, B 16, C 1.
 - **Arkansas shows risk-factor items only; Rhode Island's words are in the
   full report.** `fetch_arkansas` (`AR_`, group 'Arkansas', Sundays) reads
   ADH's public search (`foodserviceprod.adh.arkansas.gov`, the ASP.NET page
