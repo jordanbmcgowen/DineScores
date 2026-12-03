@@ -1940,6 +1940,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Vermont (2026-12-03): the state's own Rating Score; its critical mark
     # labels the line.
     'Vermont Department of Health',
+    # San Bernardino County, CA (2026-12-03): the county's own 0-100 score;
+    # no lines are published.
+    'San Bernardino County Environmental Health Services',
     # Camden County, NJ (2026-11-30): no score; each cited New Jersey form
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.

@@ -85,7 +85,8 @@ Bay, Appleton, Oshkosh, Eau Claire, La Crosse, Wausau and more), Eastern
 Idaho (Idaho Falls, Rexburg, Salmon) and Southwest District Health ID
 (Nampa, Caldwell, Emmett, Payette, Weiser) and Grand Island NE (Central
 District Health Department: Hall, Hamilton and Merrick counties) and
-Lincoln NE (Lincoln-Lancaster County))
+Lincoln NE (Lincoln-Lancaster County) and San Bernardino County CA
+(San Bernardino, Fontana, Ontario, Rancho Cucamonga, Victorville))
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -2478,6 +2479,23 @@ read yet. The ones worth building next:
   recorded droppings do (9 of 163 sampled, all real). Every run reads the
   last `VT_REREAD_DAYS` (30). Sample (2026-11-03 on): 163 routine
   inspections, A 133, B 28, C 2 by score, 9 F's by recorded mice.
+- **San Bernardino County CA publishes its score and no lines.**
+  `fetch_san_bernardino` (`SB_`, group 'San Bernardino County', slug
+  `sanbernardino`, Sundays, 2026-12-03) reads the county's Customer
+  Service Portal (`ehscsp.dph.sbcounty.gov`), ASP.NET page methods
+  answering JSON: `FacilityList.aspx/getFacilityList` (Food module,
+  'Permit' 16, 50 a page sorted on each facility's newest inspection, so
+  the read stops at the window), then per facility `getPermitSummary`
+  (name, address, ZIP, every permit) and `getInspections` per permit.
+  Only 'Public Eating Pl' permits ship (markets, prepackaged food,
+  micromarkets and pools do not) and only '001 Inspection - Routine' and
+  '033 Re-score Grade Inspection' rows with a numeric score (follow-ups and
+  complaints print 'N violations'). The county's 0-100 score ships as it
+  is (its A/B/C card uses DineScores' bands); `getViolations` answers
+  nothing to a public session, so a record has no lines, like North
+  Carolina's. A list page whose rows do not all parse, or a list under
+  `SB_MIN_TOTAL`, raises; an unread facility holds at its newest date.
+  Every run re-reads `SB_REREAD_DAYS` (30). `metro` is ''.
 - **Lincoln NE is a Hedgehog tenant on the city's own host.**
   `HH_PORTALS['lincoln']` (`ephportal.lincoln.ne.gov`, program 'Food
   Inspections', slug `lincolnne`, Sundays, 2026-12-03): read like
