@@ -624,11 +624,11 @@
    "last_run": {
     "at": "2026-12-03",
     "detail": "",
-    "latest": "2026-11-30",
-    "records": 14,
+    "latest": "2026-12-03",
+    "records": 1725,
     "status": "ok"
    },
-   "latest": "2026-11-30"
+   "latest": "2026-12-03"
   },
   "Omaha": {
    "last_run": {
@@ -724,11 +724,11 @@
    "last_run": {
     "at": "2026-12-03",
     "detail": "",
-    "latest": "2026-12-02",
-    "records": 4,
+    "latest": "2026-12-03",
+    "records": 150,
     "status": "ok"
    },
-   "latest": "2026-12-02"
+   "latest": "2026-12-03"
   },
   "San Diego County": {
    "last_run": {
@@ -872,7 +872,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261203T155157Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261203T183851Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -883,45 +883,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 8901,
-    "regex": 1387
+    "jev": 5015,
+    "regex": 1178
    },
    "summary": {
-    "jev": 9384,
-    "regex": 904
+    "jev": 4433,
+    "regex": 1760
    }
   },
-  "distinct_texts": 9630,
-  "elapsed_s": 73.4,
+  "distinct_texts": 585,
+  "elapsed_s": 23.8,
   "f_vs_regex": {
-   "agree": 2365,
-   "jev_only": 6,
-   "regex_only": 10
+   "agree": 1288,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 10288,
-  "lines_with_judgment": 10288,
+  "lines": 6193,
+  "lines_with_judgment": 6193,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 5,
-   "hazard_verified_alone": 218,
-   "input_tokens": 19803582,
-   "latency_max": 0.589425802230835,
-   "latency_total": 176.58216404914856,
-   "lines_asked": 5669,
-   "lines_cached": 3961,
+   "hazard_changed_on_verify": 0,
+   "hazard_verified_alone": 1,
+   "input_tokens": 478220,
+   "latency_max": 0.36628007888793945,
+   "latency_total": 3.6672394275665283,
+   "lines_asked": 143,
+   "lines_cached": 442,
    "lines_fallback": 0,
-   "lines_judged": 5669,
+   "lines_judged": 143,
    "mode": "decide",
-   "output_tokens": 3333674,
+   "output_tokens": 81499,
    "request_failures": 0,
-   "requests": 691
+   "requests": 13
   },
   "record_errors": 0,
-  "records": 3318,
-  "records_with_violations": 2381,
+  "records": 1875,
+  "records_with_violations": 1288,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2233,7 +2233,7 @@
   },
   "Oklahoma State Department of Health": {
    "group": "Oklahoma",
-   "latest": "2026-11-30"
+   "latest": "2026-12-03"
   },
   "Orange County Health Care Agency": {
    "group": "Orange County",
@@ -2596,7 +2596,7 @@
     "2025-11-01|history p18 ctl71"
    ],
    "group": "Salt Lake County",
-   "latest": "2026-12-02"
+   "latest": "2026-12-03"
   },
   "San Antonio Metro Health": {
    "group": "sanantonio",
