@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Inspection report</title>
+<link rel="SHORTCUT ICON" href="/clients/wi/Brown/web.nsf/%24icon">
+<script type="text/javascript">var dojoConfig = {locale: 'en'};</script>
+<script type="text/javascript" src="/xsp/.ibmxspres/dojoroot-1.9.7/dojo/dojo.js"></script>
+<script type="text/javascript" src="/xsp/.ibmxspres/dojoroot-1.9.7/ibm/xsp/widget/layout/layers/xspClientDojo.js"></script>
+<link rel="stylesheet" type="text/css" href="/clients/wi/Brown/web.nsf/css/bootstrap.min.css">
+<link rel="stylesheet" type="text/css" href="/clients/wi/Brown/web.nsf/bootstrapDropdownsNavs.css">
+<link rel="stylesheet" type="text/css" href="/clients/wi/Brown/web.nsf/bootstrap-switch.min.css">
+<script type="text/javascript" src="/clients/wi/Brown/web.nsf/js/jquery-2.1.0.min.js"></script>
+<script type="text/javascript" src="/clients/wi/Brown/web.nsf/js/bootstrap.min.js"></script>
+<script type="text/javascript" src="/clients/wi/Brown/web.nsf/bootstrap3-typeahead.min.js"></script>
+<script type="text/javascript" src="/clients/wi/Brown/web.nsf/bloodhound.min.js"></script>
+<script type="text/javascript" src="/clients/wi/Brown/web.nsf/bootstrap-switch.min.js"></script>
+<script type="text/javascript" src="/clients/wi/Brown/web.nsf/bootstrap-datepicker.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" type="text/css" href="/clients/wi/Brown/web.nsf/ei4bs_e.css">
+<link rel="stylesheet" type="text/css" href="/clients/wi/Brown/web.nsf/bootswatch/darkly.min.css">
+<link rel="stylesheet" type="text/css" href="/clients/wi/Brown/web.nsf/hs.bootstrap.modal.fix.css">
+<link rel="stylesheet" type="text/css" href="/clients/wi/Brown/web.nsf/bootswatch.darkly.patch.css">
+<script type="text/javascript" src="/clients/wi/Brown/web.nsf/hs_inspectionCSCode_t.js"></script>
+<script type="text/javascript" src="/clients/wi/Brown/web.nsf/hs_timeTrackingCs_b.js"></script>
+<script type="text/javascript" src="/clients/wi/Brown/web.nsf/ei4xpbs_e.js"></script>
+<script type="text/javascript" src="/clients/wi/Brown/web.nsf/x%24function.js"></script>
+<link rel="apple-touch-icon" href="https://healthinspection.healthspace.com/clients/wi/Brown/web.nsf/HS_Files/icon 57/$FILE/hsicon-57.png">
+<link rel="apple-touch-icon" href="https://healthinspection.healthspace.com/clients/wi/Brown/web.nsf/HS_Files/icon 72/$FILE/hsicon-72.png" sizes="72x72">
+<link rel="apple-touch-icon" href="https://healthinspection.healthspace.com/clients/wi/Brown/web.nsf/HS_Files/icon 114/$FILE/hsicon-114.png" sizes="114x114">
+<link rel="apple-touch-icon" href="https://healthinspection.healthspace.com/clients/wi/Brown/web.nsf/HS_Files/icon 144/$FILE/hsicon-144.png" sizes="144x144">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body>
+<script type="text/javascript">XSP.submitLatency=60.0*1000;</script>
+<form id="view:_id1" method="post" action="/clients/wi/Brown/web.nsf/formInspection.xsp?databaseName=Agate/HealthSpace%21%21Clients/WI/Brown/Brown_County_EHS_Live.nsf&amp;documentId=B41FDF9A6A05B30386258EB1005E673F&amp;id=4e358c21324cbde985257eb4005f133c&amp;action=openDocument" enctype="multipart/form-data">
+<script type="text/javascript">
+$(document).ready(function() {
+	try {
+		if(pageController) {
+			if (pageController.datePickerOptions.format == "") {
+				pageController.datePickerOptions.format = "dd-M-yyyy";
+				// console.log("set pageController.datePickerOptions.format to:[" + pageController.datePickerOptions.format + "] from lookup.");
+				// pageController.datePickerOptions.format = "M d, yyyy";
+				// console.log("set pageController.datePickerOptions.format to:[" + pageController.datePickerOptions.format + "] HARD CODED!.");
+			}
+			if (pageController.datePickerOptions.format == "") {
+				pageController.datePickerOptions.format = "d-M-yyyy";
+			}
+		}
+	} catch(e) {
+		// do nothing...
+	}
+})
+</script>
+<div role="navigation" class="navbar navbar-default navbar-fixed-top"><div class="container-fluid"><div class="navbar-header"><button class="navbar-toggle" data-target=".navbar-collapse" data-toggle="collapse" type="button"><span class="sr-only">Toggle navigation</span><span class="icon-bar"></span><span class="icon-bar"></span><span class="icon-bar"></span></button><a id="view:_id1:_id4:_id7:_id13" href="/clients/wi/Brown/web.nsf/splash.xsp" class="navbar-brand hidden-xs hidden-sm hidden-md">LAMBEAU FIELD STADIUM CONCESSIONS - 472 - 15-Nov-2026</a><a id="view:_id1:_id4:_id7:_id14" href="/clients/wi/Brown/web.nsf/splash.xsp" class="navbar-brand hidden-lg hidden-xl">idate</a></div>
+<div style="padding-right:10.0px" class="collapse navbar-collapse"><ul class="nav navbar-nav navbar-right"><li id="view:_id1:_id4:_id15:homeLinkLI">
+<a id="view:_id1:_id4:_id15:homeLink1" href="/clients/wi/Brown/web.nsf/home.xsp"><i class="glyphicon glyphicon-home"></i>&nbsp; Home</a></li>
+<li id="view:_id1:_id4:_id15:InsectionsLI" class="dropdown hidden-xs">
+<a class="dropdown-toggle" data-toggle="dropdown" href="#">Inspections&nbsp;<b class="caret"></b></a><ul aria-labelledby="dropdownMenu" class="dropdown-menu" role="menu"><li id="view:_id1:_id4:_id15:appmoduleRepeat1:0:moduleOerviewLI">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat1:0:moduleOverviewLink" href="module_overview.xsp?module=Food">Food Overview</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat1:0:moduleFacilitiesLI">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat1:0:moduleFacilitiesLink" href="module_facilities.xsp?module=Food">Food Facilities</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat1:1:moduleOerviewLI">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat1:1:moduleOverviewLink" href="module_overview.xsp?module=Agriculture">Retail Food Establishments Not Serving Meals Overview</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat1:1:moduleFacilitiesLI">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat1:1:moduleFacilitiesLink" href="module_facilities.xsp?module=Agriculture">Retail Food Establishments Not Serving Meals Facilities</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat1:2:moduleOerviewLI">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat1:2:moduleOverviewLink" href="module_overview.xsp?module=Camps">Campgrounds Overview</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat1:2:moduleFacilitiesLI">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat1:2:moduleFacilitiesLink" href="module_facilities.xsp?module=Camps">Campgrounds Facilities</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat1:3:moduleOerviewLI">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat1:3:moduleOverviewLink" href="module_overview.xsp?module=HotelMotel">Hotel-Motel Facility Overview</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat1:3:moduleFacilitiesLI">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat1:3:moduleFacilitiesLink" href="module_facilities.xsp?module=HotelMotel">Hotel-Motel Facility Facilities</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat1:4:moduleOerviewLI">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat1:4:moduleOverviewLink" href="module_overview.xsp?module=Recreational%20Water">Recreational Water Overview</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat1:4:moduleFacilitiesLI">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat1:4:moduleFacilitiesLink" href="module_facilities.xsp?module=RecreationalWater">Recreational Water Facilities</a></li>
+</ul></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat2:0:moduleOverviewLI2" class="visible-xs">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat2:0:moduleOverviewLink2" href="module_overview.xsp?module=Food">Food Overview</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat2:0:moduleFacilitiesLI2" class="visible-xs">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat2:0:moduleFacilitiesLink2" href="module_facilities.xsp?module=Food">Food Facilities</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat2:1:moduleOverviewLI2" class="visible-xs">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat2:1:moduleOverviewLink2" href="module_overview.xsp?module=Agriculture">Retail Food Establishments Not Serving Meals Overview</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat2:1:moduleFacilitiesLI2" class="visible-xs">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat2:1:moduleFacilitiesLink2" href="module_facilities.xsp?module=Agriculture">Retail Food Establishments Not Serving Meals Facilities</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat2:2:moduleOverviewLI2" class="visible-xs">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat2:2:moduleOverviewLink2" href="module_overview.xsp?module=Camps">Campgrounds Overview</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat2:2:moduleFacilitiesLI2" class="visible-xs">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat2:2:moduleFacilitiesLink2" href="module_facilities.xsp?module=Camps">Campgrounds Facilities</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat2:3:moduleOverviewLI2" class="visible-xs">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat2:3:moduleOverviewLink2" href="module_overview.xsp?module=HotelMotel">Hotel-Motel Facility Overview</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat2:3:moduleFacilitiesLI2" class="visible-xs">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat2:3:moduleFacilitiesLink2" href="module_facilities.xsp?module=HotelMotel">Hotel-Motel Facility Facilities</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat2:4:moduleOverviewLI2" class="visible-xs">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat2:4:moduleOverviewLink2" href="module_overview.xsp?module=Recreational%20Water">Recreational Water Overview</a></li>
+<li id="view:_id1:_id4:_id15:appmoduleRepeat2:4:moduleFacilitiesLI2" class="visible-xs">
+<a id="view:_id1:_id4:_id15:appmoduleRepeat2:4:moduleFacilitiesLink2" href="module_facilities.xsp?module=Recreational%20Water">Recreational Water Facilities</a></li>
+<li id="view:_id1:_id4:_id15:contactLI">
+<a id="view:_id1:_id4:_id15:link3" href="landing_contact.xsp"><i class="glyphicon glyphicon-earphone"></i>&nbsp;Contact</a></li>
+<li id="view:_id1:_id4:_id15:otherLI">
+<a class="dropdown-toggle" data-toggle="dropdown" href="#">Other&nbsp;<b class="caret"></b></a><ul class="dropdown-menu dropdown-menu-right"><li id="view:_id1:_id4:_id15:logonLI1" role="presentation">
+<a id="view:_id1:_id4:_id15:loginStandardLink" href="/clients/wi/Brown/web.nsf/formInspection.xsp?open&amp;login&amp;redirectto=/Clients/WI/Brown/Web.nsf"><i class="glyphicon glyphicon-log-in"></i>&nbsp;Login</a></li>
+<li id="view:_id1:_id4:_id15:divider1" class="divider" role="presentation">
+</li>
+<li id="view:_id1:_id4:_id15:selectedThemeLI1" class="dropdown-header" role="presentation">Current theme: none</li><li id="view:_id1:_id4:_id15:alternateThemeHeader1" role="presentation">
+<a id="view:_id1:_id4:_id15:adminThemsLink1" href="/clients/wi/Brown/web.nsf/formAdminThemes.xsp"><i class="glyphicon glyphicon-picture"></i>&nbsp;Themes</a></li>
+</ul></li>
+</ul></div>
+</div>
+</div>
+<div id="view:_id1:_id4:_id168:breadCrumbContainerDiv" style="margin-top: -6px;" class="container hidden-xs"><ol class="breadcrumb" style="margin-bottom: 5px; padding: 2px 10px 5px 8px;"><li id="view:_id1:_id4:_id168:breadcrumbRepeat1:0:breadcrumbLiPanel">
+<a id="view:_id1:_id4:_id168:breadcrumbRepeat1:0:breadcrumbLink" href="https://healthinspection.healthspace.com/clients/wi/Brown/web.nsf/home.xsp" style="font-size:8pt">Home</a></li>
+<li id="view:_id1:_id4:_id168:breadcrumbRepeat1:1:breadcrumbLiPanel">
+<a id="view:_id1:_id4:_id168:breadcrumbRepeat1:1:breadcrumbLink" href="https://healthinspection.healthspace.com/clients/wi/Brown/web.nsf/module_facilities.xsp?module=Food" style="font-size:8pt">Food Facilities</a></li>
+<li id="view:_id1:_id4:_id168:breadcrumbRepeat1:2:breadcrumbLiPanel">
+<a id="view:_id1:_id4:_id168:breadcrumbRepeat1:2:breadcrumbLink" href="https://healthinspection.healthspace.com/clients/wi/Brown/web.nsf/formFacility.xsp?id=4E358C21324CBDE985257EB4005F133C&amp;module=Food" style="font-size:8pt">LAMBEAU FIELD STADIUM CONCESSIONS - 472</a></li>
+<li id="view:_id1:_id4:_id168:breadcrumbRepeat1:3:breadcrumbLiPanel" class="active">
+<a id="view:_id1:_id4:_id168:breadcrumbRepeat1:3:breadcrumbLink" href="#" style="font-size:8pt">15-Nov-2026</a></li>
+</ol></div>
+<div id="view:_id1:uiContainer" class="container"><div class="col-md-8"><div class="row"><div id="view:_id1:_id200:_id202:disclaimerPanelDiv" class="panel panel-warning"><div class="panel-heading"><div class="panel-title">Disclaimer<span id="view:_id1:_id200:_id202:disclaimerActions" class="btn-group pull-right">
+<button id="view:_id1:_id200:_id202:disclaimerClose" class="btn btn-warning btn-xs" type="button" onclick="x$(&quot;view:_id1:_id200:_id202:disclaimerPanelDiv&quot;).hide();">
+<i class="glyphicon glyphicon-remove"></i></button>
+</span>
+</div></div>
+<div id="view:_id1:_id200:_id202:inspDemoDisclaimerCF1" class="panel-body"><center>All violations not requiring a reinspection must be corrected by the next Routine inspection. </center></div></div>
+</div>
+<div class="row"><ul class="nav nav-tabs nav-justified"><li id="view:_id1:_id200:inspMainTabLinkPanel" class="active">
+<a id="view:_id1:_id200:inspMainTabLink" href="#">Main</a></li>
+<li id="view:_id1:_id200:inspViolationsTabLinkPanel">
+<a id="view:_id1:_id200:inspViolationsTabLink" href="#" onclick="hs_inspDivs.show('violations')">Violations</a></li>
+<li id="view:_id1:_id200:inspTemperaturesTabLinkPanel">
+<a id="view:_id1:_id200:inspTemperaturesTabLink" href="#">Temperatures</a></li>
+<li id="view:_id1:_id200:inspImagesTabLinkPanel" class="hide">
+<a id="view:_id1:_id200:imagesTabLink" href="#">Images</a></li>
+</ul></div></div>
+<div id="view:_id1:_id200:_id213:inspActionRead" class="col-md-4"><div class="row"><div class="btn-group"><div id="view:_id1:_id200:_id213:inspection_actions_read_repeat1">
+<button class="btn btn-sm btn-default btn-sm" type="button" onclick="console.debug(&quot;button clicked&quot;);
+// databaseName=Henry1!!Clients\Michigan\Genesee\Genesee_County_EHS_Testing.nsf
+// &amp;documentId=059AC2ECCADBCCB788257CB8007B76D3
+// &amp;action=editDocument
+var facunid = &quot;4E358C21324CBDE985257EB4005F133C&quot;;
+var inspunid = &quot;2201C23974CEF7C886258D64004FDA0A&quot;;
+var bangstr = &quot;Agate/HealthSpace%21%21Clients/WI/Brown/Brown_County_EHS_Live.nsf&quot;;
+//console.debug(&quot;bangstr:[&quot; + bangstr + &quot;]&quot;);
+var turl = &quot;formInspection.xsp?databaseName=&quot; + bangstr;
+turl += &quot;&amp;documentId=&quot; + inspunid;
+turl += &quot;&amp;id=&quot; + facunid;
+turl += &quot;&amp;action=openDocument&quot;;
+console.debug(&quot;turl:[&quot; + turl + &quot;]&quot;);
+location = turl;">
+<span id="view:_id1:_id200:_id213:inspection_actions_read_repeat1:0:previousIconCF1" class="glyphicon glyphicon-chevron-left"></span></button>
+</div>
+</div></div></div>
+<span id="view:_id1:_id200:_id213:inspectionUnlockCF1" style="display:none">nothing to do</span><script type="text/javascript">
+$(document).ready(function () {
+	hs_inspectionCSCode.id_inspActionRead="view:_id1:_id200:_id213:inspActionRead";
+});
+</script>
+<div class="row"><div class="container"><div id="view:_id1:_id200:inspCreatePanelMain" class="col-md-8"><div class="row"><div class="panel panel-default"><div class="panel-heading"><div class="panel-title">General information<span id="view:_id1:_id200:_id224:_id227:panelHeaderActions" class="btn-group pull-right">
+<button id="view:_id1:_id200:_id224:_id227:panelHeaderToggleButton" class="btn btn-default btn-sm" type="button" onclick="x$(&quot;view:_id1:_id200:_id224:generalInfoPanelBody&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id224:_id227:panelHeaderMinusPanel&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id224:_id227:panelHeaderPlusPanel&quot;).toggle();">
+<span id="view:_id1:_id200:_id224:_id227:panelHeaderMinusPanel" class="glyphicon glyphicon-minus">
+</span>
+<span id="view:_id1:_id200:_id224:_id227:panelHeaderPlusPanel" style="display:none;" class="glyphicon glyphicon-plus">
+</span>
+</button>
+</span>
+</div></div><div id="view:_id1:_id200:_id224:generalInfoPanelBody" class="panel-body"><table role="presentation" class="table table-striped table-condensed"><tr><td class="col-md-3"><label id="view:_id1:_id200:_id224:label1" for="view:_id1:_id200:_id224:facilityLink1">Facility name</label></td>
+<td id="view:_id1:_id200:_id224:td1" style="cursor:pointer;" class="col-md-5"><a id="view:_id1:_id200:_id224:facilityLink1" href="https://healthinspection.healthspace.com/clients/wi/Brown/web.nsf/formFacility.xsp?id=4e358c21324cbde985257eb4005f133c">LAMBEAU FIELD STADIUM CONCESSIONS - 472</a></td>
+</tr>
+<tr><td><label id="view:_id1:_id200:_id224:label2" for="view:_id1:_id200:_id224:inspectionDateCF1">Inspection date</label></td>
+<td><span id="view:_id1:_id200:_id224:inspectionDateCF1">Nov 15, 2026</span></td>
+</tr>
+<tr><td><label id="view:_id1:_id200:_id224:label3" for="view:_id1:_id200:_id224:facilityTypeCF1">Facility type</label></td>
+<td><span id="view:_id1:_id200:_id224:facilityTypeCF1">Retail Food - Serving Meals</span></td>
+</tr>
+<tr><td><label id="view:_id1:_id200:_id224:label4" for="view:_id1:_id200:_id224:allYearRoundCF1">Year round facility</label></td>
+<td><span id="view:_id1:_id200:_id224:allYearRoundCF1">Yes</span></td>
+</tr>
+<tr id="view:_id1:_id200:_id224:riskRatingRow"><td><label id="view:_id1:_id200:_id224:riskRatingLabel" for="view:_id1:_id200:_id224:riskRatingEB1">Complexity rating</label></td>
+<td><span id="view:_id1:_id200:_id224:riskRatingEB1">Satellite</span></td>
+</tr>
+<tr id="view:_id1:_id200:_id224:inspTypeRow"><td><label id="view:_id1:_id200:_id224:inspTypeLabel" for="view:_id1:_id200:_id224:inspTypeCF1" class="control-label">Inspection type</label></td>
+<td><span id="view:_id1:_id200:_id224:inspTypeCF1">Routine</span></td>
+</tr>
+<tr><td><label id="view:_id1:_id200:_id224:followUpInspLabel" for="view:_id1:_id200:_id224:followUpInspCB1" class="control-label">Re-inspection required</label></td>
+<td><span id="view:_id1:_id200:_id224:fuiReqCF1">No</span><span id="view:_id1:_id200:_id224:newFollowUpInspectionCF1" style="display:none;"></span></td>
+</tr>
+</table>
+</div>
+</div>
+</div><div id="view:_id1:_id200:_id224:LicenseStatusRow" class="row"><div class="panel panel-default"><div class="panel-heading"><div class="panel-title">License status<span id="view:_id1:_id200:_id224:_id270:panelHeaderActions" class="btn-group pull-right">
+<button id="view:_id1:_id200:_id224:_id270:panelHeaderToggleButton" class="btn btn-default btn-sm" type="button" onclick="x$(&quot;view:_id1:_id200:_id224:licenseStatusPanelBody&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id224:_id270:panelHeaderMinusPanel&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id224:_id270:panelHeaderPlusPanel&quot;).toggle();">
+<span id="view:_id1:_id200:_id224:_id270:panelHeaderMinusPanel" style="display:none;" class="glyphicon glyphicon-minus">
+</span>
+<span id="view:_id1:_id200:_id224:_id270:panelHeaderPlusPanel" class="glyphicon glyphicon-plus">
+</span>
+</button>
+</span>
+</div></div><script type="text/javascript">
+$(document).ready(function(){x$('view:_id1:_id200:_id224:licenseStatusPanelBody').hide();})
+</script>
+<div id="view:_id1:_id200:_id224:licenseStatusPanelBody" class="panel-body"><table role="presentation" class="table table-striped"><tr><td class="col-md-3"><label id="view:_id1:_id200:_id224:label9" for="view:_id1:_id200:_id224:inspectionEnforcementCF1">License status</label></td>
+<td class="col-md-5"><span id="view:_id1:_id200:_id224:inspectionEnforcementCF1">Operational</span></td>
+</tr>
+</table>
+</div>
+</div>
+</div>
+<div id="view:_id1:_id200:_id224:certifiedManagerRow" class="row"><div class="panel panel-default"><div class="panel-heading"><div class="panel-title">Certified manager<span id="view:_id1:_id200:_id224:_id279:_id281:panelHeaderActions" class="btn-group pull-right">
+<button id="view:_id1:_id200:_id224:_id279:_id281:panelHeaderToggleButton" class="btn btn-default btn-sm" type="button" onclick="x$(&quot;view:_id1:_id200:_id224:_id279:certMgrPanelBody&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id224:_id279:_id281:panelHeaderMinusPanel&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id224:_id279:_id281:panelHeaderPlusPanel&quot;).toggle();">
+<span id="view:_id1:_id200:_id224:_id279:_id281:panelHeaderMinusPanel" style="display:none;" class="glyphicon glyphicon-minus">
+</span>
+<span id="view:_id1:_id200:_id224:_id279:_id281:panelHeaderPlusPanel" class="glyphicon glyphicon-plus">
+</span>
+</button>
+</span>
+</div></div><script type="text/javascript">
+$(document).ready(function(){x$('view:_id1:_id200:_id224:_id279:certMgrPanelBody').hide();})
+</script>
+<div id="view:_id1:_id200:_id224:_id279:certMgrPanelBody" class="panel-body"><table role="presentation" class="HS_TemperatureTable table table-striped"><tr><th class="first col-md-2">Name</th><th id="view:_id1:_id200:_id224:_id279:addressThCF1" class="col-md-2">
+Address</th>
+<th class="col-md-2" style="text-align:center;">Certificate #</th><th class="col-md-2" style="text-align:center;">Certificate Expiration</th><th id="view:_id1:_id200:_id224:_id279:panel1">
+</th>
+</tr>
+<div id="view:_id1:_id200:_id224:_id279:managerRepeat1">
+</div>
+</table>
+</div>
+</div>
+</div>
+<div id="view:_id1:_id200:_id224:foodSafetyRow" class="row"><div class="panel panel-default"><div class="panel-heading"><div class="panel-title">Food safety / seating<span id="view:_id1:_id200:_id224:_id301:_id303:panelHeaderActions" class="btn-group pull-right">
+<button id="view:_id1:_id200:_id224:_id301:_id303:panelHeaderToggleButton" class="btn btn-default btn-sm" type="button" onclick="x$(&quot;foodSafteyPanelBody&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id224:_id301:_id303:panelHeaderMinusPanel&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id224:_id301:_id303:panelHeaderPlusPanel&quot;).toggle();">
+<span id="view:_id1:_id200:_id224:_id301:_id303:panelHeaderMinusPanel" style="display:none;" class="glyphicon glyphicon-minus">
+</span>
+<span id="view:_id1:_id200:_id224:_id301:_id303:panelHeaderPlusPanel" class="glyphicon glyphicon-plus">
+</span>
+</button>
+</span>
+</div></div><script type="text/javascript">
+$(document).ready(function(){x$('foodSafteyPanelBody').hide();})
+</script>
+<div class="panel-body" id="foodSafteyPanelBody"><table role="presentation" class="HS_TemperatureTable table table-striped"><tr><td class="col-md-4"><label id="view:_id1:_id200:_id224:_id301:label5" for="view:_id1:_id200:_id224:_id301:foodSafetyPlanEB1">Food safety plan in place?</label></td>
+<td class="col-md-4"><span id="view:_id1:_id200:_id224:_id301:foodSafetyPlanEB1"></span></td>
+</tr>
+<tr><td><label id="view:_id1:_id200:_id224:_id301:label1" for="view:_id1:_id200:_id224:_id301:inspectionCertifiedManagerCF1">Certified manager?</label></td>
+<td><span id="view:_id1:_id200:_id224:_id301:inspectionCertifiedManagerCF1"></span></td>
+</tr>
+<tr style="display:none;"><td><label id="view:_id1:_id200:_id224:_id301:label2" for="view:_id1:_id200:_id224:_id301:inspectionChokingPosterCF1">Choking poster?</label></td>
+<td><span id="view:_id1:_id200:_id224:_id301:inspectionChokingPosterCF1"></span></td>
+</tr>
+<tr style="display:none;"><td><label id="view:_id1:_id200:_id224:_id301:label3" for="view:_id1:_id200:_id224:_id301:inspectionSmokingCF1">Smoking (Meets PA 188)?</label></td>
+<td><span id="view:_id1:_id200:_id224:_id301:inspectionSmokingCF1">Smoking Not Observed</span></td>
+</tr>
+<tr><td><label id="view:_id1:_id200:_id224:_id301:label4" for="view:_id1:_id200:_id224:_id301:inspectionObservedSeatingEB1">Observed seating capacity</label></td>
+<td><label for="view:_id1:_id200:_id224:_id301:inspectionObservedSeatingEB1"><span id="view:_id1:_id200:_id224:_id301:inspectionObservedSeatingEB1" for="view:_id1:_id200:_id224:_id301:inspectionObservedSeatingEB1"></span></label></td>
+</tr>
+<tr style="display:none;"><td><label id="view:_id1:_id200:_id224:_id301:licenseDisplayedLlabel" for="view:_id1:_id200:_id224:_id301:licenseDisplayedCF1">License displayed?</label></td>
+<td><span id="view:_id1:_id200:_id224:_id301:licenseDisplayedCF1"></span></td>
+</tr>
+</table>
+</div></div>
+</div>
+</div>
+<div id="view:_id1:_id200:inspCreatePanelViolations" style="display:none;" class="col-md-12"><div class="row"><div id="view:_id1:_id200:_id339:inspCreatePanelViolationsInside" class="panel panel-default"><div class="panel-heading"><div class="panel-title">Observed violations</div></div><div class="panel-body"><div id="view:_id1:_id200:_id339:repeat1">
+<div class="violation-panel panel panel-danger">
+<div class="violation-heading panel-heading violation-heading-danger">
+<span id="view:_id1:_id200:_id339:repeat1:0:_id345:violationSectionCF1" class="danger">15</span>&nbsp;-&nbsp;<span id="view:_id1:_id200:_id339:repeat1:0:_id345:violationCodeCF1" class="danger">3-304.15 (A)</span>&nbsp;-&nbsp;<span id="view:_id1:_id200:_id339:repeat1:0:_id345:violationDescriptionCF1" style="font-weight:bold" class="danger">GLOVES, USE LIMITATION - SINGLE-USE GLOVES</span><div style="padding-right:0;text-align:right;" class="pull-right"><div>
+<a id="view:_id1:_id200:_id339:repeat1:0:_id345:violationCritSetLink1" href="#" style="padding-right: 0px; margin-top: -5px; margin-right: -4px;" class="btn btn-xs btn-danger">Priority</a></div>
+</div>
+</div>
+<div class="violation-body panel-body">
+<div><span id="view:_id1:_id200:_id339:repeat1:0:_id345:violationCF3" style="font-size:larger; padding-bottom:3px;" class="label label-primary">Observation&nbsp;(REPEAT):</span>&nbsp;&nbsp;<span id="view:_id1:_id200:_id339:repeat1:0:_id345:violationCF4">PRIORITY: Single-use gloves are not discarded between touching cooler door, hot holding unit door, bag of taco meat, and then handling buns, cheese, French fried onions.</span></div><div style="padding-top:15px;"><span id="view:_id1:_id200:_id339:repeat1:0:_id345:violationCF5" style="font-size:larger; padding-bottom:3px;" class="label label-primary">Correction:</span>&nbsp;&nbsp;<span id="view:_id1:_id200:_id339:repeat1:0:_id345:violationCF9">Single-use gloves shall be discarded between tasks such as working with ready-to-eat foods or raw animal foods, when they become damaged or soiled or when interruptions occur in the operation. Discard potentially contaminated food items. Correct By: 23-Nov-2026</span></div></div>
+</div>
+<div class="violation-panel panel panel-danger">
+<div class="violation-heading panel-heading violation-heading-danger">
+<span id="view:_id1:_id200:_id339:repeat1:1:_id345:violationSectionCF1" class="danger">21</span>&nbsp;-&nbsp;<span id="view:_id1:_id200:_id339:repeat1:1:_id345:violationCodeCF1" class="danger">3-501.16 (A) (1)</span>&nbsp;-&nbsp;<span id="view:_id1:_id200:_id339:repeat1:1:_id345:violationDescriptionCF1" style="font-weight:bold" class="danger">TCS FOOD - HOT HOLDING</span><div style="padding-right:0;text-align:right;" class="pull-right"><div>
+<a id="view:_id1:_id200:_id339:repeat1:1:_id345:violationCritSetLink1" href="#" style="padding-right: 0px; margin-top: -5px; margin-right: -4px;" class="btn btn-xs btn-danger">Priority</a></div>
+</div>
+</div>
+<div class="violation-body panel-body">
+<div><span id="view:_id1:_id200:_id339:repeat1:1:_id345:violationCF3" style="font-size:larger; padding-bottom:3px;" class="label label-primary">Observation&nbsp;(REPEAT):</span>&nbsp;&nbsp;<span id="view:_id1:_id200:_id339:repeat1:1:_id345:violationCF4">PRIORITY: Nacho cheese in the dispenser is hot held at 131&deg;F</span></div><div style="padding-top:15px;"><span id="view:_id1:_id200:_id339:repeat1:1:_id345:violationCF5" style="font-size:larger; padding-bottom:3px;" class="label label-primary">Correction:</span>&nbsp;&nbsp;<span id="view:_id1:_id200:_id339:repeat1:1:_id345:violationCF9">Maintain time/temperature control for safety food at or above 135&deg;F. Discard unsafe food items. Correct By: 23-Nov-2026</span></div></div>
+</div>
+<div class="violation-panel panel panel-danger">
+<div class="violation-heading panel-heading violation-heading-danger">
+<span id="view:_id1:_id200:_id339:repeat1:2:_id345:violationSectionCF1" class="danger">22</span>&nbsp;-&nbsp;<span id="view:_id1:_id200:_id339:repeat1:2:_id345:violationCodeCF1" class="danger">3-501.16 (A) (2) AND (B)</span>&nbsp;-&nbsp;<span id="view:_id1:_id200:_id339:repeat1:2:_id345:violationDescriptionCF1" style="font-weight:bold" class="danger">TCS FOOD - COLD HOLDING</span><div style="padding-right:0;text-align:right;" class="pull-right"><div>
+<a id="view:_id1:_id200:_id339:repeat1:2:_id345:violationCritSetLink1" href="#" style="padding-right: 0px; margin-top: -5px; margin-right: -4px;" class="btn btn-xs btn-danger">Priority</a></div>
+</div>
+</div>
+<div class="violation-body panel-body">
+<div><span id="view:_id1:_id200:_id339:repeat1:2:_id345:violationCF3" style="font-size:larger; padding-bottom:3px;" class="label label-primary">Observation:</span>&nbsp;&nbsp;<span id="view:_id1:_id200:_id339:repeat1:2:_id345:violationCF4">PRIORITY: Sliced tomato in the condiment bar is cold held at 45F. Tomatoes are filled above the container fill line.</span></div><div style="padding-top:15px;"><span id="view:_id1:_id200:_id339:repeat1:2:_id345:violationCF5" style="font-size:larger; padding-bottom:3px;" class="label label-primary">Correction:</span>&nbsp;&nbsp;<span id="view:_id1:_id200:_id339:repeat1:2:_id345:violationCF9">Maintain cold time/temperature control for safety food at or below 41&deg;F. Discard unsafe food items. Correct By: 23-Nov-2026</span></div></div>
+</div>
+<div class="violation-panel panel panel-danger">
+<div class="violation-heading panel-heading violation-heading-danger">
+<span id="view:_id1:_id200:_id339:repeat1:3:_id345:violationSectionCF1" class="danger">22</span>&nbsp;-&nbsp;<span id="view:_id1:_id200:_id339:repeat1:3:_id345:violationCodeCF1" class="danger">3-501.16 (A) (2) AND (B)</span>&nbsp;-&nbsp;<span id="view:_id1:_id200:_id339:repeat1:3:_id345:violationDescriptionCF1" style="font-weight:bold" class="danger">TCS FOOD - COLD HOLDING</span><div style="padding-right:0;text-align:right;" class="pull-right"><div>
+<a id="view:_id1:_id200:_id339:repeat1:3:_id345:violationCritSetLink1" href="#" style="padding-right: 0px; margin-top: -5px; margin-right: -4px;" class="btn btn-xs btn-danger">Priority</a></div>
+</div>
+</div>
+<div class="violation-body panel-body">
+<div><span id="view:_id1:_id200:_id339:repeat1:3:_id345:violationCF3" style="font-size:larger; padding-bottom:3px;" class="label label-primary">Observation:</span>&nbsp;&nbsp;<span id="view:_id1:_id200:_id339:repeat1:3:_id345:violationCF4">PRIORITY: Beer mustard on the counter is cold held at 60&deg;F.</span></div><div style="padding-top:15px;"><span id="view:_id1:_id200:_id339:repeat1:3:_id345:violationCF5" style="font-size:larger; padding-bottom:3px;" class="label label-primary">Correction:</span>&nbsp;&nbsp;<span id="view:_id1:_id200:_id339:repeat1:3:_id345:violationCF9">Maintain cold time/temperature control for safety food at or below 41&deg;F. Discard unsafe food items. Correct By: 23-Nov-2026</span></div></div>
+</div>
+<div class="violation-panel panel panel-danger">
+<div class="violation-heading panel-heading violation-heading-danger">
+<span id="view:_id1:_id200:_id339:repeat1:4:_id345:violationSectionCF1" class="danger">22</span>&nbsp;-&nbsp;<span id="view:_id1:_id200:_id339:repeat1:4:_id345:violationCodeCF1" class="danger">3-501.16 (A) (2) AND (B)</span>&nbsp;-&nbsp;<span id="view:_id1:_id200:_id339:repeat1:4:_id345:violationDescriptionCF1" style="font-weight:bold" class="danger">TCS FOOD - COLD HOLDING</span><div style="padding-right:0;text-align:right;" class="pull-right"><div>
+<a id="view:_id1:_id200:_id339:repeat1:4:_id345:violationCritSetLink1" href="#" style="padding-right: 0px; margin-top: -5px; margin-right: -4px;" class="btn btn-xs btn-danger">Priority</a></div>
+</div>
+</div>
+<div class="violation-body panel-body">
+<div><span id="view:_id1:_id200:_id339:repeat1:4:_id345:violationCF3" style="font-size:larger; padding-bottom:3px;" class="label label-primary">Observation:</span>&nbsp;&nbsp;<span id="view:_id1:_id200:_id339:repeat1:4:_id345:violationCF4">PRIORITY: French onion dip, sliced cheese in the prep cooler is cold held at 49F, 46F, respectively.</span></div><div style="padding-top:15px;"><span id="view:_id1:_id200:_id339:repeat1:4:_id345:violationCF5" style="font-size:larger; padding-bottom:3px;" class="label label-primary">Correction:</span>&nbsp;&nbsp;<span id="view:_id1:_id200:_id339:repeat1:4:_id345:violationCF9">Maintain cold time/temperature control for safety food at or below 41&deg;F. Discard unsafe food items. Correct By: 23-Nov-2026</span></div></div>
+</div>
+</div>
+</div></div>
+</div><div class="row"></div><div class="row"></div><div id="view:_id1:_id200:_id339:_id391:violTypeModal" role="dialog" class="modal fade" tabindex="-1" aria-labelledby="myModalLabel" aria-hidden="true"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><button class="btn btn-default btn" type="button" name="view:_id1:_id200:_id339:_id391:violTypeModalCloseButton" id="view:_id1:_id200:_id339:_id391:violTypeModalCloseButton" data-dismiss="modal"><i class="glyphicon glyphicon-remove"></i> Close </button></div><div id="view:_id1:_id200:_id339:_id391:violTypeModalBody" class="modal-body"><h1>Coming soon..</h1></div>
+</div></div></div>
+<script type="text/javascript">
+if(!hs_violTypeModal) {
+	var hs_violTypeModal = {
+		modalId : "",
+		modalBodyId : "",
+		contentKey : "",
+		inspdate : "2014-07-01",
+		debug : true,
+		
+		show : function(ckey) {
+			if("" == this.modalId) return;
+			if("" == ckey) ckey = "non-critical";
+			if(this.debug) console.log('hs_violTypeModal.show for key:[' + ckey + ']');
+			if(ckey != this.contentKey) {
+				var rurl = this.buildRestUrl(ckey, this.inspdate);
+				if(this.debug) console.log('hs_violTypeModal.show for key:[' + ckey + '] rurl:[' + rurl + "]");
+				$.getJSON(rurl, function(result){
+					if(hs_violTypeModal.debug == "true") console.log('hs_violTypeModal.show: got result:[' + result.title + '] - key:[' + result.key + ']'); 
+					var outHtml = '<h3>' + result.title + '</h3>';
+					outHtml += result.body;
+					x$(hs_violTypeModal.modalBodyId).html(outHtml);
+					hs_violTypeModal.contentKey = result.key;
+					x$(hs_violTypeModal.modalId).modal({
+						keyboard: false,
+						show : true
+					});
+				});
+			} else {
+				x$(hs_violTypeModal.modalId).modal({
+					keyboard: false,
+					show : true
+				});
+			}
+		},
+		close : function() {
+			x$(this.modalId).modal({
+				show : false
+			})
+		},
+		buildRestUrl : function(ckey, idate) {
+			var turl = location.pathname;
+			var pos = turl.toLowerCase().indexOf(".nsf");
+			turl = turl.substring(0, pos+4) + "/lookupViolTypeDescriptions.xsp/violTypesV2";
+			turl += (ckey) ? "?contentKey=" + escape(ckey) : "";
+			//turl += "&moduletype=" + escape("Foodservice");
+			turl += "&moduletype=" + escape("Food Code 2018");
+			turl += "&inspectiondate=" + escape(idate);
+			//turl += "&debug=" + this.debug;
+			//turl += "&debug=true";
+			turl += "&_t=" + new Date().getTime();
+			if(this.debug) console.log("rest url:[" + turl + "]");
+			return turl;
+		}
+	}
+}
+
+hs_violTypeModal.modalId = "view:_id1:_id200:_id339:_id391:violTypeModal";
+hs_violTypeModal.modalBodyId = "view:_id1:_id200:_id339:_id391:violTypeModalBody";
+hs_violTypeModal.inspdate = "2026-11-15";
+hs_violTypeModal.debug = "false";
+</script>
+</div>
+<div id="view:_id1:_id200:inspPanelTemperaturesDisplay" style="display:none;" class="col-md-12"><div class="row"><div id="view:_id1:_id200:_id399:inspPanelTemperaturesDisplayInside1" class="panel panel-default"><div class="panel-heading"><div class="panel-title">Equipment temperatures<span id="view:_id1:_id200:_id399:_id401:panelHeaderActions" class="btn-group pull-right">
+<button id="view:_id1:_id200:_id399:_id401:panelHeaderToggleButton" class="btn btn-default btn-sm" type="button" onclick="x$(&quot;view:_id1:_id200:_id399:equipTempPanelBody&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id399:_id401:panelHeaderMinusPanel&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id399:_id401:panelHeaderPlusPanel&quot;).toggle();">
+<span id="view:_id1:_id200:_id399:_id401:panelHeaderMinusPanel" class="glyphicon glyphicon-minus">
+</span>
+<span id="view:_id1:_id200:_id399:_id401:panelHeaderPlusPanel" style="display:none;" class="glyphicon glyphicon-plus">
+</span>
+</button>
+</span>
+</div></div><div id="view:_id1:_id200:_id399:equipTempPanelBody" class="panel-body"><table id="view:_id1:_id200:_id399:equipmentTempTable" role="presentation" class="table table-striped"><tr><th style="width:200px;">Description</th><th style="width:100px;text-align:right;">Temperature</th><th>&nbsp;</th></tr>
+<div id="view:_id1:_id200:_id399:equipmentRepeat1">
+<tr><td><span id="view:_id1:_id200:_id399:equipmentRepeat1:0:equipDescripEBx">Prep Cooler</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:equipmentRepeat1:0:equipTempEBx" style="margin-right:5.0px">47</span>&nbsp;<span id="view:_id1:_id200:_id399:equipmentRepeat1:0:ForC_1">&ordm;F</span></td>
+<td></td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:equipmentRepeat1:1:equipDescripEBx">Chef Drawers- Raw Meat</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:equipmentRepeat1:1:equipTempEBx" style="margin-right:5.0px">37</span>&nbsp;<span id="view:_id1:_id200:_id399:equipmentRepeat1:1:ForC_1">&ordm;F</span></td>
+<td></td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:equipmentRepeat1:2:equipDescripEBx">UC Freezer</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:equipmentRepeat1:2:equipTempEBx" style="margin-right:5.0px">Frozen</span>&nbsp;<span id="view:_id1:_id200:_id399:equipmentRepeat1:2:ForC_1">&ordm;F</span></td>
+<td></td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:equipmentRepeat1:3:equipDescripEBx">Retail RIC</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:equipmentRepeat1:3:equipTempEBx" style="margin-right:5.0px">38</span>&nbsp;<span id="view:_id1:_id200:_id399:equipmentRepeat1:3:ForC_1">&ordm;F</span></td>
+<td></td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:equipmentRepeat1:4:equipDescripEBx">UC Cooler</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:equipmentRepeat1:4:equipTempEBx" style="margin-right:5.0px">40</span>&nbsp;<span id="view:_id1:_id200:_id399:equipmentRepeat1:4:ForC_1">&ordm;F</span></td>
+<td></td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:equipmentRepeat1:5:equipDescripEBx">1 Door Reach In Cooler</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:equipmentRepeat1:5:equipTempEBx" style="margin-right:5.0px">38</span>&nbsp;<span id="view:_id1:_id200:_id399:equipmentRepeat1:5:ForC_1">&ordm;F</span></td>
+<td></td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:equipmentRepeat1:6:equipDescripEBx">Condiment Bar Hallway</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:equipmentRepeat1:6:equipTempEBx" style="margin-right:5.0px">41</span>&nbsp;<span id="view:_id1:_id200:_id399:equipmentRepeat1:6:ForC_1">&ordm;F</span></td>
+<td></td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:equipmentRepeat1:7:equipDescripEBx">Reach In Freezer- Front</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:equipmentRepeat1:7:equipTempEBx" style="margin-right:5.0px">Frozen</span>&nbsp;<span id="view:_id1:_id200:_id399:equipmentRepeat1:7:ForC_1">&ordm;F</span></td>
+<td></td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:equipmentRepeat1:8:equipDescripEBx">UC Cooler- Garnish</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:equipmentRepeat1:8:equipTempEBx" style="margin-right:5.0px">43</span>&nbsp;<span id="view:_id1:_id200:_id399:equipmentRepeat1:8:ForC_1">&ordm;F</span></td>
+<td></td>
+</tr>
+</div>
+</table>
+</div>
+</div>
+</div><div class="row"><div id="view:_id1:_id200:_id399:inspPanelTemperaturesDisplayInside2" class="panel panel-default"><div class="panel-heading"><div class="panel-title">Food temperatures<span id="view:_id1:_id200:_id399:_id419:panelHeaderActions" class="btn-group pull-right">
+<button id="view:_id1:_id200:_id399:_id419:panelHeaderToggleButton" class="btn btn-default btn-sm" type="button" onclick="x$(&quot;view:_id1:_id200:_id399:foodTempPanelBody&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id399:_id419:panelHeaderMinusPanel&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id399:_id419:panelHeaderPlusPanel&quot;).toggle();">
+<span id="view:_id1:_id200:_id399:_id419:panelHeaderMinusPanel" class="glyphicon glyphicon-minus">
+</span>
+<span id="view:_id1:_id200:_id399:_id419:panelHeaderPlusPanel" style="display:none;" class="glyphicon glyphicon-plus">
+</span>
+</button>
+</span>
+</div></div><div id="view:_id1:_id200:_id399:foodTempPanelBody" class="panel-body"><table id="view:_id1:_id200:_id399:foodTempTable" role="presentation" class="table table-striped"><tr><th style="width:200px">Description</th><th style="text-align:right;width:100px">Temperature</th><th style="text-align:center;width:100px">State</th><th>&nbsp;</th></tr>
+<div id="view:_id1:_id200:_id399:repeat1">
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:0:computedField3">Beer Mustard (CH) On Counter</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:0:computedField4">60</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:0:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:0:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:1:computedField3">Sliced Cheese (CH) Prep Cooler</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:1:computedField4">46</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:1:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:1:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:2:computedField3">French Onion Dip (CH) Prep Cooler</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:2:computedField4">49</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:2:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:2:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:3:computedField3">Cooked Onion (HH) Steam Warmer</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:3:computedField4">152</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:3:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:3:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:4:computedField3">Sliced Tomato (CH) Condiment Bar</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:4:computedField4">41-45</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:4:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:4:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:5:computedField3">Chili (HH) Steam Warmer</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:5:computedField4">150</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:5:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:5:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:6:computedField3">Sliced Tomato (CH) UC Cooler</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:6:computedField4">40</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:6:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:6:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:7:computedField3">Brat (HH) Alto Shaam</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:7:computedField4">140</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:7:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:7:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:8:computedField3">Brat (HH) Flat Top</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:8:computedField4">200</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:8:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:8:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:9:computedField3">French Fries (HH) Crisp &amp; Hold</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:9:computedField4">184</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:9:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:9:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:10:computedField3">Chicken Tender (HH) Crisp &amp; Hold</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:10:computedField4">156</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:10:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:10:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:11:computedField3">Nacho Cheese (HH) Dispenser</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:11:computedField4">131</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:11:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:11:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat1:12:computedField3">Sweet &amp; Spicy Ranch (CH) UC Cooler</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat1:12:computedField4">42</span>&nbsp;<span id="view:_id1:_id200:_id399:repeat1:12:ForC_2">&ordm;F</span></td>
+<td style="text-align:center"><span id="view:_id1:_id200:_id399:repeat1:12:computedField5"> </span></td>
+<td>&nbsp;</td>
+</tr>
+</div>
+</table>
+</div>
+</div>
+</div><div class="row"><div id="view:_id1:_id200:_id399:inspPanelTemperaturesDisplayInside3" class="panel panel-default"><div class="panel-heading"><div class="panel-title">Warewashing temperatures<span id="view:_id1:_id200:_id399:_id441:panelHeaderActions" class="btn-group pull-right">
+<button id="view:_id1:_id200:_id399:_id441:panelHeaderToggleButton" class="btn btn-default btn-sm" type="button" onclick="x$(&quot;view:_id1:_id200:_id399:wareWashTempPanelBody&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id399:_id441:panelHeaderMinusPanel&quot;).toggle();
+x$(&quot;view:_id1:_id200:_id399:_id441:panelHeaderPlusPanel&quot;).toggle();">
+<span id="view:_id1:_id200:_id399:_id441:panelHeaderMinusPanel" class="glyphicon glyphicon-minus">
+</span>
+<span id="view:_id1:_id200:_id399:_id441:panelHeaderPlusPanel" style="display:none;" class="glyphicon glyphicon-plus">
+</span>
+</button>
+</span>
+</div></div><div id="view:_id1:_id200:_id399:wareWashTempPanelBody" class="panel-body"><table id="view:_id1:_id200:_id399:warewashigTempTable" role="presentation" class="table table-striped"><tr><th style="width:150px">Machine name</th><th>Sanitization method</th><th>Thermo label</th><th style="text-align:right">PPM</th><th>Sanitizer name</th><th>Sanitizer type</th><th>&nbsp;</th></tr>
+<div id="view:_id1:_id200:_id399:repeat2">
+<tr><td><span id="view:_id1:_id200:_id399:repeat2:0:wwMachineNameEBx">3 Compartment Sink</span></td>
+<td><span id="view:_id1:_id200:_id399:repeat2:0:wwSaniMethodEBx">Manual</span></td>
+<td><span id="view:_id1:_id200:_id399:repeat2:0:wwThermoLabelCF1">N/A</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat2:0:wwPpmEBx">300</span></td>
+<td><span id="view:_id1:_id200:_id399:repeat2:0:wwSaniNameEBx">Oasis</span></td>
+<td><span id="view:_id1:_id200:_id399:repeat2:0:wwSaniTypeEBx">Quaternary Ammonium</span></td>
+<td>&nbsp;</td>
+</tr>
+<tr><td><span id="view:_id1:_id200:_id399:repeat2:1:wwMachineNameEBx">Sanitizer Wipe</span></td>
+<td><span id="view:_id1:_id200:_id399:repeat2:1:wwSaniMethodEBx">Manual</span></td>
+<td><span id="view:_id1:_id200:_id399:repeat2:1:wwThermoLabelCF1">N/A</span></td>
+<td style="text-align:right"><span id="view:_id1:_id200:_id399:repeat2:1:wwPpmEBx">N/O</span></td>
+<td><span id="view:_id1:_id200:_id399:repeat2:1:wwSaniNameEBx">Sani Wipe</span></td>
+<td><span id="view:_id1:_id200:_id399:repeat2:1:wwSaniTypeEBx"></span></td>
+<td>&nbsp;</td>
+</tr>
+</div>
+</table>
+</div>
+</div>
+</div></div>
+<div id="view:_id1:_id200:inspCreatePanelImages" style="display:none;" class="col-md-12"><div id="view:_id1:_id200:_id472:imagesUiContainer" class="container">
+<div id="view:_id1:_id200:_id472:displayImagesRowPanel1" class="row col-md-12">
+<div class="panel panel-default"><div class="panel-heading"><div class="panel-title">Uploaded images</div></div><div id="view:_id1:_id200:_id472:displayImagesDiv" class="panel-body col-md-12 col-sm-12"></div>
+</div></div>
+</div>
+<div id="view:_id1:_id200:_id472:imageModal" role="dialog" class="modal fade" tabindex="-1" aria-labelledby="myModalLabel" aria-hidden="true"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><button class="btn btn-default btn" type="button" name="view:_id1:_id200:_id472:button1" id="view:_id1:_id200:_id472:button1" data-dismiss="modal"><i class="glyphicon glyphicon-remove"></i> Close </button><button class="btn btn-default btn" type="button" name="view:_id1:_id200:_id472:button2" id="view:_id1:_id200:_id472:button2"><i class="glyphicon glyphicon-zoom-in"></i></button><button class="btn btn-default btn" type="button" name="view:_id1:_id200:_id472:button3" id="view:_id1:_id200:_id472:button3"><i class="glyphicon glyphicon-zoom-out"></i></button></div><div id="view:_id1:_id200:_id472:modalImageBody" class="modal-body">Coming soon..</div>
+</div></div></div>
+</div>
+</div></div><script type="text/javascript">
+hs_inspDivs.btnids.main = "view:_id1:_id200:inspMainTabLinkPanel";
+hs_inspDivs.btnids.violations = "view:_id1:_id200:inspViolationsTabLinkPanel";
+hs_inspDivs.btnids.violedit = "";
+hs_inspDivs.btnids.temperatures = "view:_id1:_id200:inspTemperaturesTabLinkPanel";
+hs_inspDivs.btnids.timerpt = "";
+hs_inspDivs.btnids.images = "view:_id1:_id200:inspImagesTabLinkPanel";
+hs_inspDivs.btnids.debug = "";
+
+hs_inspDivs.ids.main = "view:_id1:_id200:inspCreatePanelMain";
+hs_inspDivs.ids.violations = "view:_id1:_id200:inspCreatePanelViolations";
+hs_inspDivs.ids.violedit = "";
+hs_inspDivs.ids.temperatures = "view:_id1:_id200:inspPanelTemperaturesDisplay";
+hs_inspDivs.ids.timerpt = "";
+hs_inspDivs.ids.images = "view:_id1:_id200:inspCreatePanelImages";
+hs_inspDivs.ids.debug = "";
+</script>
+</div>
+<script type="text/javascript">
+document.title = 'Report for LAMBEAU FIELD STADIUM CONCESSIONS - 472 - 15-Nov-2026'
+</script>
+
+<input type="hidden" name="$$viewid" id="view:_id1__VUID" value="!e9deb6blq7tqr3sgipmn6w9cd!">
+<input type="hidden" name="$$xspsubmitid">
+<input type="hidden" name="$$xspexecid">
+<input type="hidden" name="$$xspsubmitvalue">
+<input type="hidden" name="$$xspsubmitscroll">
+<input type="hidden" name="view:_id1" value="view:_id1"></form>
+<script type="text/javascript">
+
+function view__id1__id200__id210_clientSide_onclick(thisEvent) {
+hs_inspDivs.show("main");
+
+}
+
+function view__id1__id200__id211_clientSide_onclick(thisEvent) {
+hs_inspDivs.show("temperatures");
+
+}
+
+function view__id1__id200__id212_clientSide_onclick(thisEvent) {
+hs_inspDivs.show("images");
+
+}
+
+function view__id1__id200__id339_repeat1_0__id345__id352_clientSide_onclick(thisEvent) {
+if(hs_violTypeModal) {
+	// hs_violTypeModal.show("priority item");
+	var cset = "Priority";
+	console.log("Showing dialog for:[" + cset.toLowerCase() + "].");
+	hs_violTypeModal.show(cset.toLowerCase());
+} else {
+	//alert("violation type description coming soon");
+}
+
+}
+
+function view__id1__id200__id339_repeat1_1__id345__id352_clientSide_onclick(thisEvent) {
+if(hs_violTypeModal) {
+	// hs_violTypeModal.show("priority item");
+	var cset = "Priority";
+	console.log("Showing dialog for:[" + cset.toLowerCase() + "].");
+	hs_violTypeModal.show(cset.toLowerCase());
+} else {
+	//alert("violation type description coming soon");
+}
+
+}
+
+function view__id1__id200__id339_repeat1_2__id345__id352_clientSide_onclick(thisEvent) {
+if(hs_violTypeModal) {
+	// hs_violTypeModal.show("priority item");
+	var cset = "Priority";
+	console.log("Showing dialog for:[" + cset.toLowerCase() + "].");
+	hs_violTypeModal.show(cset.toLowerCase());
+} else {
+	//alert("violation type description coming soon");
+}
+
+}
+
+function view__id1__id200__id339_repeat1_3__id345__id352_clientSide_onclick(thisEvent) {
+if(hs_violTypeModal) {
+	// hs_violTypeModal.show("priority item");
+	var cset = "Priority";
+	console.log("Showing dialog for:[" + cset.toLowerCase() + "].");
+	hs_violTypeModal.show(cset.toLowerCase());
+} else {
+	//alert("violation type description coming soon");
+}
+
+}
+
+function view__id1__id200__id339_repeat1_4__id345__id352_clientSide_onclick(thisEvent) {
+if(hs_violTypeModal) {
+	// hs_violTypeModal.show("priority item");
+	var cset = "Priority";
+	console.log("Showing dialog for:[" + cset.toLowerCase() + "].");
+	hs_violTypeModal.show(cset.toLowerCase());
+} else {
+	//alert("violation type description coming soon");
+}
+
+}
+
+function view__id1__id200__id472__id491_clientSide_onclick(thisEvent) {
+var w = x$("view:_id1:_id200:_id472:modalImageBody").find("img").css('width');
+var wint = (parseInt(w.substring(0, (w.length-2))) * 1.25);
+console.log("zoom-in requested - w:[" + w + "] wint:[" + wint + "]");
+var w = x$("view:_id1:_id200:_id472:modalImageBody").find("img").css('width', wint + 'px');
+
+}
+
+function view__id1__id200__id472__id493_clientSide_onclick(thisEvent) {
+var w = x$("view:_id1:_id200:_id472:modalImageBody").find("img").css('width');
+var wint = (parseInt(w.substring(0, (w.length-2))) / 1.25);
+console.log("zoom-out requested - w:[" + w + "] wint:[" + wint + "]");
+var w = x$("view:_id1:_id200:_id472:modalImageBody").find("img").css('width', wint + 'px');
+
+}
+
+XSP.addOnLoad(function() {
+XSP.attachEvent("view:_id1:_id200:_id210", "view:_id1:_id200:inspMainTabLink", "onclick", view__id1__id200__id210_clientSide_onclick, false, 2);
+XSP.attachEvent("view:_id1:_id200:_id211", "view:_id1:_id200:inspTemperaturesTabLink", "onclick", view__id1__id200__id211_clientSide_onclick, false, 2);
+XSP.attachEvent("view:_id1:_id200:_id212", "view:_id1:_id200:imagesTabLink", "onclick", view__id1__id200__id212_clientSide_onclick, false, 2);
+XSP.attachEvent("view:_id1:_id200:_id339:repeat1:0:_id345:_id352", "view:_id1:_id200:_id339:repeat1:0:_id345:violationCritSetLink1", "onclick", view__id1__id200__id339_repeat1_0__id345__id352_clientSide_onclick, false, 2);
+XSP.attachEvent("view:_id1:_id200:_id339:repeat1:1:_id345:_id352", "view:_id1:_id200:_id339:repeat1:1:_id345:violationCritSetLink1", "onclick", view__id1__id200__id339_repeat1_1__id345__id352_clientSide_onclick, false, 2);
+XSP.attachEvent("view:_id1:_id200:_id339:repeat1:2:_id345:_id352", "view:_id1:_id200:_id339:repeat1:2:_id345:violationCritSetLink1", "onclick", view__id1__id200__id339_repeat1_2__id345__id352_clientSide_onclick, false, 2);
+XSP.attachEvent("view:_id1:_id200:_id339:repeat1:3:_id345:_id352", "view:_id1:_id200:_id339:repeat1:3:_id345:violationCritSetLink1", "onclick", view__id1__id200__id339_repeat1_3__id345__id352_clientSide_onclick, false, 2);
+XSP.attachEvent("view:_id1:_id200:_id339:repeat1:4:_id345:_id352", "view:_id1:_id200:_id339:repeat1:4:_id345:violationCritSetLink1", "onclick", view__id1__id200__id339_repeat1_4__id345__id352_clientSide_onclick, false, 2);
+XSP.attachEvent("view:_id1:_id200:_id472:_id491", "view:_id1:_id200:_id472:button2", "onclick", view__id1__id200__id472__id491_clientSide_onclick, false, 2);
+XSP.attachEvent("view:_id1:_id200:_id472:_id493", "view:_id1:_id200:_id472:button3", "onclick", view__id1__id200__id472__id493_clientSide_onclick, false, 2);
+}); 
+
+</script>
+</body>
+</html>

@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 from collections import Counter as collections_Counter
-from urllib.parse import urlencode, quote
+from urllib.parse import urlencode, quote, urljoin
 
 import requests
 
@@ -27100,6 +27100,1044 @@ def fetch_monroe_mi(since_date=None, limit=None):
     return _fetch_hedgehog('monroemi', since_date, limit)
 
 
+# ─── HEALTHSPACE (Wisconsin's local health departments) ──────────────────────
+# Wisconsin's restaurants are inspected by DATCP (the MHD 'wisconsin' source)
+# or by the local health departments that inspect as the state's agents:
+# Milwaukee, Waukesha County, Madison / Dane County and about seventy more.
+# Fifty-three of those agents publish on HealthSpace
+# (healthinspection.healthspace.com/clients/wi/<client>/web.nsf, an IBM
+# Domino XPages site; found 2026-12-03 by asking the host for every Wisconsin
+# county and incorporated place: a client that does not exist answers 404,
+# and paths are case-blind). The older www.healthspace.com host refuses or
+# answers with an expired certificate; this one verifies.
+#
+# Per client: the Food module's facility list, 50 a page through the XPages
+# pager (a form POST that names the pager's Next link; each row prints the
+# facility's name, 'STREET, CITY WI ZIP', 'Last inspection: Mon D, YYYY' and
+# 'Type: ...'), then the page of every facility whose last inspection falls
+# in the window (its whole history: date, inspection type and the counts
+# 'N priority, N priority foundation, N core' or 'No items found'), then the
+# report of every Routine visit in the window. A report prints each cited
+# line as '<form item> - <Food Code section> - <the item's title>', the
+# department's tier word (Priority / Priority Foundation / Core), the
+# inspector's 'Observation:' and the standard 'Correction:' advice. A report
+# is read when its lines' tiers add up to the history's counts; otherwise it
+# is unread (dropped and held). No score is published: each form item counts
+# once at its most severe line, 100 - 5P - 2PF - C, as for DATCP. The line
+# that ships is 'NN: <section> <observation>': the title is cut because the
+# pest and sewage items' titles name pests and sewage on every line cited
+# under them, and the correction advice because it is the department's
+# boilerplate. Since 2024 Wisconsin licenses every retail food business on
+# one form, so the Food module carries groceries and gas stations ('Not
+# Serving Meals'), schools ('DPI'), mobile units and transient stands; only
+# 'Serving Meals' types that are none of those ship. A follow-up
+# ('Re-inspection') lists what is still open or nothing, so Routine visits
+# only, as for DATCP.
+HSP_HOST = 'https://healthinspection.healthspace.com'
+HSP_SOURCE_SUFFIX = ' (WI)'
+HSP_GROUP = 'HealthSpace Wisconsin'
+# client path -> (department, metro). Kenosha's database has its own name.
+HSP_CLIENTS = {
+    'wi/Milwaukee/Web.nsf': ('City of Milwaukee Health Department', 'Milwaukee'),
+    'wi/WaukeshaCounty/web.nsf': ('Waukesha County Environmental Health', 'Milwaukee'),
+    'wi/Wauwatosa/Web.nsf': ('Wauwatosa Health Department', 'Milwaukee'),
+    'wi/WestAllis/web.nsf': ('West Allis Health Department', 'Milwaukee'),
+    'wi/Greenfield/web.nsf': ('Greenfield Health Department', 'Milwaukee'),
+    'wi/OakCreek/web.nsf': ('Oak Creek Health Department', 'Milwaukee'),
+    'wi/Greendale/web.nsf': ('Greendale Health Department', 'Milwaukee'),
+    'wi/HalesCorners/web.nsf': ('Hales Corners Health Department', 'Milwaukee'),
+    'wi/WestMilwaukee/web.nsf': ('West Milwaukee Health Department', 'Milwaukee'),
+    'wi/Washington/web.nsf': ('Washington Ozaukee Public Health', 'Milwaukee'),
+    'wi/Kenosha/KenoshaWeb.nsf': ('Kenosha County Division of Health', ''),
+    'wi/Racine/web.nsf': ('City of Racine Public Health Department', ''),
+    'wi/Central_Racine/web.nsf': ('Racine County Public Health', ''),
+    'wi/RockCounty/web.nsf': ('Rock County Public Health', ''),
+    'wi/Brown/web.nsf': ('Brown County Public Health', 'Green Bay'),
+    'wi/DePere/web.nsf': ('De Pere Health Department', 'Green Bay'),
+    'wi/Outagamie/web.nsf': ('Outagamie County Public Health', 'Appleton'),
+    'wi/Appleton/web.nsf': ('Appleton Health Department', 'Appleton'),
+    'wi/Menasha/web.nsf': ('Menasha Health Department', 'Appleton'),
+    'wi/Winnebago/web.nsf': ('Winnebago County Health Department', 'Appleton'),
+    'wi/FondduLac/web.nsf': ('Fond du Lac County Health Department', ''),
+    'wi/Sheboygan/web.nsf': ('Sheboygan County Health and Human Services', ''),
+    'wi/Manitowoc/web.nsf': ('Manitowoc County Health Department', ''),
+    'wi/Marathon/web.nsf': ('Marathon County Health Department', ''),
+    'wi/Portage/web.nsf': ('Portage County Health and Human Services', ''),
+    'wi/Wood/web.nsf': ('Wood County Health Department', ''),
+    'wi/Waupaca/web.nsf': ('Waupaca County Health Services', ''),
+    'wi/Waushara/web.nsf': ('Waushara County Health Department', ''),
+    'wi/Adams/web.nsf': ('Adams County Health and Human Services', ''),
+    'wi/Juneau/web.nsf': ('Juneau County Health Department', ''),
+    'wi/LaCrosse/web.nsf': ('La Crosse County Health Department', ''),
+    'wi/Vernon/web.nsf': ('Vernon County Health Department', ''),
+    'wi/Trempealeau/web.nsf': ('Trempealeau County Health Department', ''),
+    'wi/Buffalo/web.nsf': ('Buffalo County Health Department', ''),
+    'wi/Pepin/web.nsf': ('Pepin County Health Department', ''),
+    'wi/Pierce/web.nsf': ('Pierce County Public Health', ''),
+    'wi/StCroixCounty/web.nsf': ('St. Croix County Public Health', ''),
+    'wi/PolkCounty/web.nsf': ('Polk County Health Department', ''),
+    'wi/DunnCounty/web.nsf': ('Dunn County Health Department', ''),
+    'wi/EauClaire/web.nsf': ('Eau Claire City-County Health Department', ''),
+    'wi/Chippewa/Web.nsf': ('Chippewa County Department of Public Health', ''),
+    'wi/Clark/web.nsf': ('Clark County Health Department', ''),
+    'wi/Taylor/web.nsf': ('Taylor County Health Department', ''),
+    'wi/Rusk/web.nsf': ('Rusk County Health and Human Services', ''),
+    'wi/Barron/web.nsf': ('Barron County Department of Health and Human Services', ''),
+    'wi/Sawyer/web.nsf': ('Sawyer County Health and Human Services', ''),
+    'wi/Douglas/web.nsf': ('Douglas County Department of Health and Human Services', ''),
+    'wi/Bayfield/web.nsf': ('Bayfield County Health Department', ''),
+    'wi/Ashland/web.nsf': ('Ashland County Health and Human Services', ''),
+    'wi/Iron/web.nsf': ('Iron County Health Department', ''),
+    'wi/Vilas/web.nsf': ('Vilas County Public Health', ''),
+    'wi/Oneida/web.nsf': ('Oneida County Health Department', ''),
+    'wi/Lincoln/web.nsf': ('Lincoln County Health Department', ''),
+    'wi/Langlade/web.nsf': ('Langlade County Health Department', ''),
+    'wi/Florence/web.nsf': ('Florence County Health Department', ''),
+    'wi/REHA/Web.nsf': ('Rural Environmental Health Alliance', ''),
+}
+HSP_SOURCES = frozenset(dept + HSP_SOURCE_SUFFIX for dept, _ in HSP_CLIENTS.values())
+HSP_TIMEOUT = 60
+HSP_RETRIES = 3
+HSP_DELAY = 0.4
+HSP_WORKERS = 4
+HSP_MAX_PAGES = 400                 # 20,000 facilities: no client is near it
+HSP_REREAD_DAYS = 21                # the departments post up to ~2 weeks late
+HSP_HISTORY_DAYS = 400
+HSP_TEST_CLIENTS = ('wi/Wauwatosa/Web.nsf',)
+HSP_TEST_WINDOW_DAYS = 30
+HSP_SHIP_TYPE_RE = re.compile(r'serving meals', re.I)
+HSP_EXCLUDED_TYPE_RE = re.compile(r'not serving|mobile|transient|\bdpi\b|school|temporary|vending|'
+                                 r'micro ?market|special organization|\bSO\b|commissary|base\b', re.I)
+HSP_ROUTINE_RE = re.compile(r'^(?:30\s*day\s+)?routine\b', re.I)
+HSP_COUNTS_RE = re.compile(r'(\d+)\s+(priority foundation|priority|core)\b', re.I)
+HSP_EXTRA_COUNTS_RE = re.compile(r'\b\d+\s+(?:repeat|corrected(?: on site)?)\b', re.I)   # not tiers
+HSP_PEST_OR_SEWAGE_RE = re.compile(r'insect|rodent|pest|animal|vermin|sewage|waste ?water', re.I)
+HSP_TIER_WORDS = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core'}
+HSP_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
+_HSP_ROW_RE = re.compile(
+    r'repeatFacilities:(\d+):facilityNameLink"[^>]*>(.*?)</span>.*?'
+    r'repeatFacilities:\1:detailCF1">(.*?)</span>.*?'
+    r'repeatFacilities:\1:lastInspectionCF2">(.*?)</span>.*?'
+    r'repeatFacilities:\1:detailSubTypeCF2">(.*?)</span>', re.S)
+_HSP_ROW_ID_RE = re.compile(r'repeatFacilities_(\d+)__id\d+_clientSide_onclick\(thisEvent\)\s*\{\s*'
+                           r'location\s*=\s*"formFacility\.xsp\?id=([0-9A-Fa-f]{32})"')
+_HSP_NEXT_RE = re.compile(r'id="(view:_id1:_id\d+:pager\d+__Next)__lnk"')
+_HSP_FORM_RE = re.compile(r'<form[^>]*id="view:_id1"[^>]*action="([^"]*)"')
+_HSP_INPUT_RE = re.compile(r'<input[^>]+>')
+_HSP_HIST_RE = re.compile(
+    r'repeatInspections:(\d+):inspectionSummaryCF1">(.*?)</span>\s*<br>\s*'
+    r'<span[^>]*repeatInspections:\1:inspectionTestCF1">(.*?)</span>', re.S)
+_HSP_HIST_LINK_RE = re.compile(
+    r'repeatInspections_(\d+)__id\d+_clientSide_onclick\(thisEvent\)\s*\{.*?'
+    r'var inspunid = "([0-9A-Fa-f]{32})";\s*var bangstr = "([^"]+)";', re.S)
+_HSP_VIOL_RE = re.compile(
+    r'repeat1:(\d+):_id\d+:violationSectionCF1"[^>]*>(.*?)</span>.*?'
+    r'repeat1:\1:_id\d+:violationCodeCF1"[^>]*>(.*?)</span>.*?'
+    r'repeat1:\1:_id\d+:violationDescriptionCF1"[^>]*>(.*?)</span>.*?'
+    r'repeat1:\1:_id\d+:violationCritSetLink1"[^>]*>(.*?)</a>(.*?)'
+    r'(?=repeat1:\d+:_id\d+:violationSectionCF1|</div>\s*</div>\s*</div>\s*</div>\s*<div[^>]*inspCreatePanel|$)',
+    re.S)
+_HSP_OBS_RE = re.compile(r'violationCF3"[^>]*>(.*?)</span>\s*(?:&nbsp;)*\s*<span[^>]*violationCF4"[^>]*>(.*?)</span>', re.S)
+_HSP_ADDR_RE = re.compile(r'^(.*),\s*([^,]+?)\s+WI\s+(\d{5})(?:-\d{4})?\s*$', re.I)
+_HSP_STATS_LOCK = threading.Lock()
+
+
+class _HspUnread(RuntimeError):
+    """A page that could not be read (network, a changed layout)."""
+
+
+def _hsp_text(raw):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', raw or '')).split())
+
+
+def _hsp_date(s):
+    """'Jul 13, 2026' or '13-Jul-2026' -> ISO, else ''."""
+    s = ' '.join(str(s or '').replace('\xa0', ' ').split())
+    for fmt in ('%b %d, %Y', '%d-%b-%Y'):
+        try:
+            return sane_inspection_date(datetime.strptime(s, fmt).strftime('%Y-%m-%d')) or ''
+        except ValueError:
+            continue
+    return ''
+
+
+def _hsp_request(session, method, url, data=None, referer=None):
+    last = ''
+    for attempt in range(1, HSP_RETRIES + 1):
+        try:
+            r = session.request(method, url, data=data, timeout=HSP_TIMEOUT,
+                                headers={'User-Agent': CHROME_UA, 'Referer': referer or url})
+        except requests.exceptions.SSLError as e:
+            raise _HspUnread(f'TLS verification failed: {e}')
+        except requests.RequestException as e:
+            last, r = f'{type(e).__name__}', None
+        if r is not None:
+            if r.status_code == 200:
+                time.sleep(HSP_DELAY)
+                return r.text
+            last = f'HTTP {r.status_code}'
+            if r.status_code not in DFW_HOLE_RETRY_STATUSES:
+                break
+        if attempt >= HSP_RETRIES or _past_deadline():
+            break
+        time.sleep(3 * attempt)
+    raise _HspUnread(last)
+
+
+def _hsp_form_fields(page):
+    fields = {}
+    for tag in _HSP_INPUT_RE.findall(page):
+        n = re.search(r'name="([^"]+)"', tag)
+        if not n:
+            continue
+        t = re.search(r'type="([^"]+)"', tag)
+        if t and t.group(1).lower() not in ('hidden', 'text'):
+            continue
+        v = re.search(r'value="([^"]*)"', tag)
+        fields[html_lib.unescape(n.group(1))] = html_lib.unescape(v.group(1)) if v else ''
+    return fields
+
+
+def _hsp_list_rows(page):
+    """[dict(id, name, address, last, type)] of one facility list page.
+    RAISES _HspUnread when a row has no id (the layout changed)."""
+    ids = dict(_HSP_ROW_ID_RE.findall(page))
+    rows = []
+    for idx, name, addr, last, ftype in _HSP_ROW_RE.findall(page):
+        if idx not in ids:
+            raise _HspUnread(f'facility row {idx} has no link')
+        rows.append({'id': ids[idx].upper(), 'name': _hsp_text(name), 'address': _hsp_text(addr),
+                     'last': _hsp_date(_hsp_text(last).replace('Last inspection:', '')),
+                     'type': _hsp_text(ftype).replace('Type:', '').strip()})
+    return rows
+
+
+def _hsp_list(session, base):
+    """Every facility of the client's Food module: {id: row}. RAISES _HspUnread
+    when a page cannot be read or the pager never ends."""
+    url = f'{base}/module_facilities.xsp?module=Food'
+    page = _hsp_request(session, 'GET', url)
+    rows = {}
+    for n in range(HSP_MAX_PAGES):
+        got = _hsp_list_rows(page)
+        if not got and n == 0 and 'repeatFacilities' not in page:
+            if 'Food Facilities' in page or 'module=Food' in page:
+                return rows                  # a client with no Food facilities listed
+            raise _HspUnread('the facility list did not load')
+        new = 0
+        for row in got:
+            if row['id'] not in rows:
+                rows[row['id']] = row
+                new += 1
+        nxt = _HSP_NEXT_RE.search(page)
+        if not nxt or not new:
+            return rows
+        form = _HSP_FORM_RE.search(page)
+        if not form:
+            raise _HspUnread('the pager form is missing')
+        fields = _hsp_form_fields(page)
+        fields.update({'$$xspsubmitid': nxt.group(1), '$$xspexecid': '', '$$xspsubmitvalue': '',
+                       '$$xspsubmitscroll': '0|0', 'view:_id1': 'view:_id1'})
+        page = _hsp_request(session, 'POST', urljoin(url, html_lib.unescape(form.group(1))),
+                           data=fields, referer=url)
+    raise _HspUnread(f'the facility list runs past {HSP_MAX_PAGES} pages')
+
+
+def _hsp_history(page):
+    """[dict(date, type, counts, unid, bang)] of one facility page, newest
+    first as printed. counts is (P, PF, C), or None when unreadable."""
+    links = {idx: (unid, bang) for idx, unid, bang in _HSP_HIST_LINK_RE.findall(page)}
+    out = []
+    for idx, summary, test in _HSP_HIST_RE.findall(page):
+        summary = _hsp_text(summary)
+        date_s, _, itype = summary.partition(' - ')
+        test = _hsp_text(test)
+        if re.fullmatch(r'no items found\.?', test, re.I):
+            counts = (0, 0, 0)
+        else:
+            found = {w.lower(): int(c) for c, w in HSP_COUNTS_RE.findall(test)}
+            rest = HSP_EXTRA_COUNTS_RE.sub('', HSP_COUNTS_RE.sub('', test)).replace(',', '').strip()
+            counts = None if (not found or rest) else (
+                found.get('priority', 0), found.get('priority foundation', 0), found.get('core', 0))
+        unid, bang = links.get(idx, ('', ''))
+        out.append({'date': _hsp_date(date_s), 'type': itype.strip(), 'counts': counts,
+                    'unid': unid.upper(), 'bang': bang})
+    return out
+
+
+def _hsp_report_lines(page):
+    """[(item, section, title, tier, observation)] of one report, or RAISES
+    _HspUnread when the report did not load or a line's tier is not a known
+    word."""
+    if 'Observed violations' not in page and 'violationSectionCF1' not in page:
+        if 'General information' in page:
+            return []
+        raise _HspUnread('the report did not load')
+    lines = []
+    for _idx, item, code, title, tier, body in _HSP_VIOL_RE.findall(page):
+        tier_word = _hsp_text(tier).lower()
+        if tier_word not in HSP_TIER_WORDS:
+            raise _HspUnread(f'a line states the tier {tier_word!r}')
+        obs = ''
+        for label, text in _HSP_OBS_RE.findall(body):
+            if _hsp_text(label).lower().startswith('observation'):
+                obs = re.sub(r'^(?:priority foundation|priority|core)\s*[:\-]\s*', '', _hsp_text(text), flags=re.I)
+        lines.append((_hsp_text(item), _hsp_text(code), _hsp_text(title), HSP_TIER_WORDS[tier_word], obs))
+    return lines
+
+
+def _hsp_violations(lines):
+    """The shipped lines and the score: each form item once at its most
+    severe line (100 - 5P - 2PF - C over the items)."""
+    worst = {}
+    for item, _code, _title, tier, _obs in lines:
+        key = item or f'line{len(worst)}'
+        if key not in worst or HSP_TIER_RANK[tier] > HSP_TIER_RANK[worst[key]]:
+            worst[key] = tier
+    violations = []
+    for item, code, title, tier, obs in lines:
+        head = f'{item}: {code}'.strip(': ') if item else code
+        if obs:
+            text = f'{head} {obs}'.strip()
+        elif title and not HSP_PEST_OR_SEWAGE_RE.search(title):
+            text = f'{head} {title.capitalize()}'.strip()
+        else:
+            text = f'Food Code {code}'.strip() if code else 'Food Code violation'
+        violations.append([classify_violation(text)[0], tier, text[:500]])
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    return violations, max(0, 100 - 5 * pv - 2 * pfv - cv), (pv, pfv, cv)
+
+
+def _hsp_ships(row):
+    ftype = row.get('type') or ''
+    name = row.get('name') or ''
+    if not HSP_SHIP_TYPE_RE.search(ftype) or HSP_EXCLUDED_TYPE_RE.search(ftype):
+        return False
+    return not (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
+                or ALA_EXCLUDED_NAME_RE.search(name))
+
+
+def _hsp_name(raw):
+    """The public name: Milwaukee appends licence numbers and ATCP notes
+    ('A&J CATALANO FRUIT & LEMONADE #1 - NFRY-A3W4VE - ATCP 6020', 'BABES N
+    BREW #M1104')."""
+    s = re.split(r'\s+-\s+[A-Z]{4}-[A-Z0-9]{6}\b', raw or '')[0]
+    s = re.sub(r'\s*#\s*[A-Z]?\d{3,}\s*$', '', s)
+    s = re.sub(r'\s*\((?:ADDL\.?|ADDITIONAL)[^)]*\)\s*$', '', s, flags=re.I)
+    return _tp_title(s.strip(' -'))
+
+
+def _hsp_client(path, start, end, stats):
+    """(records, problem or '') for one client."""
+    dept, metro = HSP_CLIENTS[path]
+    source = dept + HSP_SOURCE_SUFFIX
+    base = f'{HSP_HOST}/clients/{path}'
+    session = requests.Session()
+    try:
+        facilities = _hsp_list(session, base)
+    except _HspUnread as e:
+        _hold_window_start(source, start, counted=not _past_deadline(), key='list')
+        return [], f'{dept}: facility list unread ({e})'
+    records, unread = [], 0
+    for fid, row in sorted(facilities.items(), key=lambda kv: kv[1]['last'] or ''):
+        with _HSP_STATS_LOCK:
+            stats['facilities'] += 1
+        if not row['last'] or row['last'] < start:
+            continue
+        if not _hsp_ships(row):
+            with _HSP_STATS_LOCK:
+                stats['not a restaurant'] += 1
+            continue
+        m = _HSP_ADDR_RE.match(row['address'])
+        if not m:
+            with _HSP_STATS_LOCK:
+                stats['address not in Wisconsin'] += 1
+            continue
+        if _past_deadline():
+            _hold_window_start(source, start, counted=False, key=f'facility:{fid}')
+            return records, f'{dept}: fetch deadline reached'
+        try:
+            fpage = _hsp_request(session, 'GET', f'{base}/formFacility.xsp?id={fid}&module=Food')
+        except _HspUnread as e:
+            unread += 1
+            _hold_window_start(source, start, key=f'facility:{fid}')
+            log.warning(f"  HealthSpace {dept}: facility {fid} unread ({e})")
+            continue
+        street = _wm_title(' '.join(m.group(1).split()), road_codes=True)
+        city = _wm_title(m.group(2))
+        name = _hsp_name(row['name'])
+        for insp in _hsp_history(fpage):
+            if not insp['date'] or not (start <= insp['date'] <= end):
+                continue
+            if not HSP_ROUTINE_RE.match(insp['type']):
+                with _HSP_STATS_LOCK:
+                    stats['not a routine visit'] += 1
+                continue
+            if not insp['unid'] or insp['counts'] is None:
+                unread += 1
+                _hold_freshness(source, insp['date'], key=insp['unid'] or fid)
+                continue
+            url = (f"{base}/formInspection.xsp?databaseName={insp['bang']}&documentId={insp['unid']}"
+                   f"&id={fid.lower()}&action=openDocument")
+            try:
+                lines = _hsp_report_lines(_hsp_request(session, 'GET', url))
+            except _HspUnread as e:
+                unread += 1
+                _hold_freshness(source, insp['date'], key=insp['unid'])
+                log.warning(f"  HealthSpace {dept}: report {insp['unid']} unread ({e})")
+                continue
+            # The history counts each cited code once: a code written up for
+            # three foods is three lines and one count.
+            cited = {(ln[0], ln[1], ln[3]) for ln in lines}
+            got = (sum(1 for c in cited if c[2] == 'priority'),
+                   sum(1 for c in cited if c[2] == 'priority_foundation'),
+                   sum(1 for c in cited if c[2] == 'core'))
+            if got != insp['counts']:
+                unread += 1
+                _hold_freshness(source, insp['date'], key=insp['unid'])
+                log.warning(f"  HealthSpace {dept}: report {insp['unid']} has {got} lines, "
+                            f"the history says {insp['counts']}")
+                continue
+            violations, score, (pv, pfv, cv) = _hsp_violations(lines)
+            records.append({
+                'name': name, 'address': street, 'city': city, 'state': 'WI', 'zip': m.group(3),
+                'latitude': None, 'longitude': None, 'inspection_date': insp['date'],
+                'original_score': None, 'risk_score': score,
+                'priority_violations': pv, 'priority_foundation_violations': pfv,
+                'core_violations': cv, 'total_violations': len(violations),
+                'violations': violations, 'inspection_type': insp['type'], 'results': '',
+                'source': source, 'source_url': f'{base}/formFacility.xsp?id={fid}&module=Food',
+                'source_id': f"hs_{insp['unid'].lower()}", 'metro': metro,
+            })
+            with _HSP_STATS_LOCK:
+                stats['inspections'] += 1
+    problem = f'{dept}: {unread} facilities or reports unread' if unread else ''
+    return records, problem
+
+
+def fetch_healthspace_wi(since_date=None, limit=None):
+    """
+    Fetch routine food inspections of the Wisconsin local health departments
+    on HealthSpace (see the section notes). Window: since_date, never later
+    than HSP_REREAD_DAYS ago; test mode (limit) one client over
+    HSP_TEST_WINDOW_DAYS; no since and no limit HSP_HISTORY_DAYS. The
+    HSP_CLIENTS environment variable (comma-separated client paths) narrows a
+    run.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    end = now.strftime(fmt)
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=HSP_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=HSP_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=HSP_HISTORY_DAYS)).strftime(fmt)
+    env = [p.strip() for p in os.environ.get('HSP_CLIENTS', '').split(',') if p.strip()]
+    clients = [p for p in HSP_CLIENTS if p in env] if env else (list(HSP_TEST_CLIENTS) if limit else list(HSP_CLIENTS))
+    log.info(f"Fetching HealthSpace Wisconsin data ({len(clients)} departments, since={start}, limit={limit})")
+    stats = defaultdict(int)
+    records, problems = [], []
+    with ThreadPoolExecutor(max_workers=HSP_WORKERS) as pool:
+        futures = {pool.submit(_hsp_client, p, start, end, stats): p for p in clients}
+        for fut in as_completed(futures):
+            try:
+                recs, problem = fut.result()
+            except Exception as e:                       # noqa: BLE001 - one client must not sink the rest
+                recs, problem = [], f'{HSP_CLIENTS[futures[fut]][0]}: {type(e).__name__}: {e}'
+            records.extend(recs)
+            if problem:
+                problems.append(problem)
+    if problems:
+        cut = all('deadline' in p for p in problems)
+        _set_group_status(HSP_GROUP, 'skipped' if cut else 'error', '; '.join(sorted(problems)[:5]))
+        for p in problems:
+            log.warning(f"  HealthSpace: {p}")
+    log.info(f"  HealthSpace: {dict(stats)}")
+    records.sort(key=lambda r: r['inspection_date'])
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif records:
+        _note_source_lag(HSP_GROUP, max(r['inspection_date'] for r in records))
+    log.info(f"HealthSpace Wisconsin: {len(records)} routine inspections")
+    return records
+
+
+# ─── KENTUCKY (the state's CDP public inspection list) ────────────────────────
+# Every Kentucky county health department but Louisville's (Jefferson, its own
+# source) files its inspections in the state's CDP system, which publishes a
+# list per county (public.cdpehs.com/KYEnvPBL, ?COUNTY=<the county's
+# alphabetical number>; found 2026-12-03). It is a snapshot: one row per
+# permit with its LAST inspection's date and the official 0-100 score, the
+# follow-up's score when there was one (no date), and the titles of the
+# items cited at the last inspection in a hover box. No ZIP, no type, no id.
+# Pools, spas, hotels, mobile home parks, tattoo studios, schools and septic
+# installers share the list, each on its own form; a row ships only when
+# every item it cites is on the food form (`KY_FOOD_ITEMS`), or, citing
+# nothing, when its name is not a pool, lodging, park or studio. The
+# score ships as the state's and is never recomputed; the item's usual tier
+# on the FDA form only labels the line. The follow-up score is not shipped:
+# it has no date. Each run reads every county again (page size 5,000, one
+# POST each; ~20-60 s a county) and ships the rows dated in the window, which
+# never starts later than KY_REREAD_DAYS ago.
+KY_BASE = 'https://public.cdpehs.com/KYEnvPBL/VW_PUBLIC_EST_INSP/ShowVW_PUBLIC_EST_INSPTable.aspx'
+KY_GROUP = 'Kentucky'
+KY_SOURCE = 'Kentucky local health departments'
+KY_COUNTIES = (
+    'Adair', 'Allen', 'Anderson', 'Ballard', 'Barren', 'Bath', 'Bell', 'Boone', 'Bourbon', 'Boyd',
+    'Boyle', 'Bracken', 'Breathitt', 'Breckinridge', 'Bullitt', 'Butler', 'Caldwell', 'Calloway',
+    'Campbell', 'Carlisle', 'Carroll', 'Carter', 'Casey', 'Christian', 'Clark', 'Clay', 'Clinton',
+    'Crittenden', 'Cumberland', 'Daviess', 'Edmonson', 'Elliott', 'Estill', 'Fayette', 'Fleming',
+    'Floyd', 'Franklin', 'Fulton', 'Gallatin', 'Garrard', 'Grant', 'Graves', 'Grayson', 'Green',
+    'Greenup', 'Hancock', 'Hardin', 'Harlan', 'Harrison', 'Hart', 'Henderson', 'Henry', 'Hickman',
+    'Hopkins', 'Jackson', 'Jefferson', 'Jessamine', 'Johnson', 'Kenton', 'Knott', 'Knox', 'Larue',
+    'Laurel', 'Lawrence', 'Lee', 'Leslie', 'Letcher', 'Lewis', 'Lincoln', 'Livingston', 'Logan',
+    'Lyon', 'McCracken', 'McCreary', 'McLean', 'Madison', 'Magoffin', 'Marion', 'Marshall', 'Martin',
+    'Mason', 'Meade', 'Menifee', 'Mercer', 'Metcalfe', 'Monroe', 'Montgomery', 'Morgan', 'Muhlenberg',
+    'Nelson', 'Nicholas', 'Ohio', 'Oldham', 'Owen', 'Owsley', 'Pendleton', 'Perry', 'Pike', 'Powell',
+    'Pulaski', 'Robertson', 'Rockcastle', 'Rowan', 'Russell', 'Scott', 'Shelby', 'Simpson', 'Spencer',
+    'Taylor', 'Todd', 'Trigg', 'Trimble', 'Union', 'Warren', 'Washington', 'Wayne', 'Webster',
+    'Whitley', 'Wolfe', 'Woodford',
+)
+KY_SKIP_COUNTIES = frozenset({'Jefferson'})          # Louisville: fetch_louisville
+KY_METROS = {'Fayette': 'Lexington', 'Boone': 'Cincinnati', 'Campbell': 'Cincinnati', 'Kenton': 'Cincinnati'}
+KY_TEST_COUNTIES = ('Carlisle', 'Elliott')
+KY_REREAD_DAYS = 45
+KY_HISTORY_DAYS = 400
+KY_WORKERS = 4
+KY_TIMEOUT = 240
+KY_RETRIES = 3
+KY_MIN_ROWS = 15000                   # a full statewide read below this raises
+KY_PAGE_SIZE = '5000'
+_KY_PAGER = 'ctl00$PageContent$VW_PUBLIC_EST_INSPPagination$'
+
+
+def _ky_key(title):
+    return re.sub(r'[^a-z0-9]+', ' ', html_lib.unescape(title or '').lower()).strip()
+
+
+# The food form's items as the counties print them (two generations of
+# wording, any case) -> (title shipped, the FDA form item's usual tier). The
+# pest and sewage items ship in wording the text rule does not read as a
+# finding (the pest title is registered in CITED_PEST_ITEM_TITLES).
+_KY_FOOD_ROWS = (
+    ('Person in charge present, demonstrates knowledge, and performs duties', None, 'priority_foundation'),
+    ('Certified food protection manager', None, 'priority_foundation'),
+    ('Management, food employee and conditional employee; knowledge, responsibiliites and reporting',
+     'Management and food employee knowledge, responsibilities and reporting', 'priority_foundation'),
+    ('Proper use of restriction and exclusion', None, 'priority'),
+    ('Response procedures for vomiting and diarrheal events', None, 'priority_foundation'),
+    ('Proper eating, tasting, drinking, or tobacco use', None, 'core'),
+    ('No discharge from eyes, nose, and mouth', None, 'core'),
+    ('Hands clean and properly washed', None, 'priority'),
+    ('No bare hand contact with ready-to-eat foods or approved alternate method followed', None, 'priority'),
+    ('Adequate hand washing facilities supplied and accessible', None, 'priority_foundation'),
+    ('Adequate handwashing sinks properly supplied and accessible', None, 'priority_foundation'),
+    ('Food obtained from approved source', None, 'priority'),
+    ('Food received at proper temperature', None, 'priority'),
+    ('Food in good condition, safe and unadulterated', None, 'priority_foundation'),
+    ('Required records, shellstock tags, parasite destruction', 'Required records: shellstock tags, parasite destruction',
+     'priority_foundation'),
+    ('Required records available: shellstock tags, parasite destruction', None, 'priority_foundation'),
+    ('Food separated and protected', None, 'priority'),
+    ('Food-contact surfaces cleaned and sanitized', None, 'priority'),
+    ('Food contact surfaces: cleaned and sanitized', None, 'priority'),
+    ('Proper disposition of returned, previously served, reconditioned, and unsafe food', None, 'priority'),
+    ('Proper cooking time and temperature', None, 'priority'),
+    ('Proper cooking time and temperatures', None, 'priority'),
+    ('Proper reheating procedures for hot holding', None, 'priority'),
+    ('Proper cooling time and temperature', None, 'priority'),
+    ('Proper cooling time and temperatures', None, 'priority'),
+    ('Proper hot holding temperatures', None, 'priority'),
+    ('Proper cold holding temperatures', None, 'priority'),
+    ('Proper date marking and disposition', None, 'priority_foundation'),
+    ('Time as a public health control; procedures and records', None, 'priority_foundation'),
+    ('Consumer advisory provided for raw/undercooked foods', None, 'priority_foundation'),
+    ('Pasteurized foods used; prohibited foods not offered', None, 'priority'),
+    ('Pasteurized food used; prohibited foods not offered', None, 'priority'),
+    ('Pasteurized egg and milk products used when required', None, 'priority'),
+    ('Food additives: approved and properly used', None, 'priority'),
+    ('Toxic substances properly identified, stored, used', None, 'priority'),
+    ('Compliance with variance, specialized process, and HACCP plan', None, 'priority_foundation'),
+    ('Compliance with variance, specialized process, HACCP plan', None, 'priority_foundation'),
+    ('Variance obtained for specialized processing methods', None, 'priority_foundation'),
+    ('Pasteurized eggs used where required', None, 'priority'),
+    ('Water and ice from an approved source', None, 'priority'),
+    ('Proper cooling methods used; adequate equipment for temperature control', None, 'priority_foundation'),
+    ('Plant food properly cooked for hot holding', None, 'core'),
+    ('Approved thawing methods used', None, 'core'),
+    ('Thermometers provided and accurate', None, 'priority_foundation'),
+    ('Food properly labeled; original container', None, 'core'),
+    ('Food stored covered', None, 'core'),
+    ('Insects, rodents, and animals not present', 'Insects, rodents, and animals not present', 'core'),
+    ('Contamination prevented during food preparation, storage and display', None, 'core'),
+    ('Personal cleanliness; hair restraints', None, 'core'),
+    ('Personal cleanliness', None, 'core'),
+    ('Wiping cloths: properly used and stored', None, 'core'),
+    ('Washing fruits and vegetables', None, 'core'),
+    ('In-use utensils: properly stored', None, 'core'),
+    ('Utensil, equipment and linens: properly stored, dried, handled', None, 'core'),
+    ('Single-use/single-service articles: properly stored, used', None, 'core'),
+    ('Gloves used properly', None, 'core'),
+    ('Food and nonfood-contact surfaces cleanable, properly designed, constructed, and used', None, 'core'),
+    ('Ware washing facilities: installed, maintained, used; test strips', None, 'priority_foundation'),
+    ('Warewashing facilities: installed, maintained, used; test strips', None, 'priority_foundation'),
+    ('Nonfood-contact surfaces clean', None, 'core'),
+    ('Hot and cold water available; adequate pressure', None, 'priority_foundation'),
+    ('Hot and cold water available; adequate pressure; plumbing maintained', None, 'priority_foundation'),
+    ('Plumbing installed; proper backflow devices', None, 'core'),
+    ('Sewage and wastewater properly disposed', 'Wastewater properly disposed', 'core'),
+    ('Toilet facilities: properly constructed, supplied, cleaned', None, 'core'),
+    ('Garbage/refuse properly disposed; facilities maintained', None, 'core'),
+    ('Physical facilities installed, maintained and clean', None, 'core'),
+    ('Adequate ventilation and lighting; designated areas used', None, 'core'),
+    ('Adequate ventilation and lighting', None, 'core'),
+    ('Posted: permit, inspection, hand washing', None, 'core'),
+    ('Ice properly dispensed from approved equipment or individually packaged; equipment clean, good repair',
+     None, 'core'),
+)
+KY_FOOD_ITEMS = {_ky_key(raw): ((shown or raw), tier) for raw, shown, tier in _KY_FOOD_ROWS}
+# A row that cites nothing has no form to tell its program by; these names are
+# another program's (pools, lodging, parks, studios, septic and plumbing).
+KY_NONFOOD_NAME_RE = re.compile(
+    r"\bpools?\b|\bspas?\b|\bswim|splash pad|\bwading\b|\btattoo|\bink\b|piercing|body art|"
+    r"mobile home|\bm\.?h\.?p\b|\bmh park\b|trailer|\brv\b|campground|\bkoa\b|\bcamp\b|"
+    r"\bapts?\b|apartments|\bmotel\b|\bhotel\b|\binn\b|\bsuites\b|lodg|\bresort\b|"
+    r"septic|sewage|plumbing|excavat|pumping|portable toilet|\bestates\b|\bvillage\b", re.I)
+
+
+class _KyUnread(RuntimeError):
+    """A county list that could not be read (network, a changed layout)."""
+
+
+def _ky_fields(page):
+    fields = {}
+    for tag in re.findall(r'<input[^>]+>', page):
+        n = re.search(r'name="([^"]+)"', tag)
+        t = re.search(r'type="([^"]+)"', tag)
+        if not n or (t and t.group(1).lower() in ('image', 'submit', 'button', 'checkbox')):
+            continue
+        v = re.search(r'value="([^"]*)"', tag)
+        fields[html_lib.unescape(n.group(1))] = html_lib.unescape(v.group(1)) if v else ''
+    return fields
+
+
+def _ky_rows(page):
+    """[dict(name, street, city, date, score, items)] of one county list, or
+    RAISES _KyUnread when the item count does not match the rows read."""
+    m = re.search(r'([\d,]+)(?:&nbsp;|\s)*Items', re.sub(r'<[^>]+>', ' ', page))
+    if not m:
+        if re.search(r'No records found', page, re.I):
+            return []
+        raise _KyUnread('no item count on the page')
+    rows = []
+    for raw in re.findall(r'<tr><td class="ttc">(.*?)</tr>', page, flags=re.S):
+        cells = re.split(r'</td><td[^>]*>', raw)
+        if len(cells) < 6:
+            raise _KyUnread('a row has fewer than six cells')
+        text = [' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', c)).split()) for c in cells[:4]]
+        pop = re.search(r"detailRolloverPopup\('(?:[^'\\]|\\.)*',\s*'[^']*',\s*'(.*?)',\s*true", cells[4], re.S)
+        score = re.search(r'>\s*([^<>]*?)\s*</a>', cells[4])
+        items = [' '.join(html_lib.unescape(li).split()) for li in re.findall(r'<li>(.*?)</li>', pop.group(1))] if pop else []
+        rows.append({'name': text[0], 'street': text[1], 'city': text[2], 'date': text[3],
+                     'score': score.group(1) if score else '', 'items': items})
+    total = int(m.group(1).replace(',', ''))
+    if total != len(rows):
+        raise _KyUnread(f'{len(rows)} rows read, the page says {total}')
+    return rows
+
+
+def _ky_county(number):
+    """The county's whole list: one GET (the site answers with a session URL)
+    and one POST that sets the page size."""
+    last = ''
+    for attempt in range(1, KY_RETRIES + 1):
+        session = requests.Session()
+        try:
+            r = session.get(f'{KY_BASE}?COUNTY={number}', timeout=KY_TIMEOUT, headers={'User-Agent': CHROME_UA})
+            if r.status_code != 200:
+                raise _KyUnread(f'HTTP {r.status_code}')
+            if not re.search(r'([\d,]+)(?:&nbsp;|\s)*Items', re.sub(r'<[^>]+>', ' ', r.text)):
+                return _ky_rows(r.text)          # an empty county (or a changed page: raises)
+            fields = _ky_fields(r.text)
+            fields.update({_KY_PAGER + '_PageSize': KY_PAGE_SIZE, _KY_PAGER + '_PageSizeButton.x': '1',
+                           _KY_PAGER + '_PageSizeButton.y': '1', '__EVENTTARGET': _KY_PAGER + '_PageSizeButton'})
+            p = session.post(r.url, data=fields, timeout=KY_TIMEOUT,
+                             headers={'User-Agent': CHROME_UA, 'Referer': r.url})
+            if p.status_code != 200:
+                raise _KyUnread(f'HTTP {p.status_code}')
+            return _ky_rows(p.text)
+        except requests.exceptions.SSLError as e:
+            raise _KyUnread(f'TLS verification failed: {e}')
+        except (requests.RequestException, _KyUnread) as e:
+            last = str(e) if isinstance(e, _KyUnread) else type(e).__name__
+        if attempt < KY_RETRIES and not _past_deadline():
+            time.sleep(5 * attempt)
+    raise _KyUnread(last)
+
+
+def _ky_record(county, row, skipped):
+    """The record a row ships, or None (counted in skipped)."""
+    m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', row['date'])
+    insp_date = sane_inspection_date(f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}') if m else None
+    sm = re.fullmatch(r'(\d{1,3})(?:\s*/\s*[A-F])?', row['score'])
+    score = int(sm.group(1)) if sm else None
+    if not insp_date or score is None or not 0 < score <= 100:
+        skipped['no inspection, or no readable date or score'] += 1
+        return None
+    keys = [_ky_key(t) for t in row['items']]
+    if any(k not in KY_FOOD_ITEMS for k in keys):
+        skipped['another program (an item not on the food form)'] += 1
+        return None
+    name = _tp_title(' '.join(row['name'].split()))
+    if not keys and KY_NONFOOD_NAME_RE.search(name):
+        skipped['another program (by name)'] += 1
+        return None
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or ALA_EXCLUDED_NAME_RE.search(name):
+        skipped['institutional, mobile or not a restaurant'] += 1
+        return None
+    street = _wm_title(' '.join(row['street'].split()), road_codes=True)
+    if not street or re.match(r'p\.?\s*o\.?\s*box', street, re.I):
+        skipped['no street address'] += 1
+        return None
+    city = _wm_title(row['city'])
+    violations = []
+    for k in keys:
+        shown, tier = KY_FOOD_ITEMS[k]
+        violations.append([classify_violation(shown)[0], tier, shown])
+    rid = make_restaurant_id(name, street, city)
+    return {
+        'name': name, 'address': street, 'city': city, 'state': 'KY', 'zip': '',
+        'latitude': None, 'longitude': None, 'inspection_date': insp_date,
+        'original_score': score, 'risk_score': score,        # the state's official score
+        'priority_violations': sum(1 for v in violations if v[1] == 'priority'),
+        'priority_foundation_violations': sum(1 for v in violations if v[1] == 'priority_foundation'),
+        'core_violations': sum(1 for v in violations if v[1] == 'core'),
+        'total_violations': len(violations), 'violations': violations,
+        'inspection_type': '', 'results': '', 'source': KY_SOURCE,
+        'source_url': f'{KY_BASE}?COUNTY={KY_COUNTIES.index(county) + 1}',
+        'source_id': f"ky_{rid}_{insp_date.replace('-', '')}", 'metro': KY_METROS.get(county, ''),
+    }
+
+
+def fetch_kentucky(since_date=None, limit=None):
+    """
+    Fetch Kentucky's food inspections statewide but Louisville (see the
+    section notes): every county's list, each permit's latest inspection.
+    Ships the rows dated from since_date, never later than KY_REREAD_DAYS
+    ago; with no since_date the last KY_HISTORY_DAYS. Test mode (limit)
+    reads KY_TEST_COUNTIES only. A county that cannot be read is dropped
+    (group 'error'); a statewide read below KY_MIN_ROWS raises. The
+    KY_COUNTIES environment variable (comma-separated names) narrows a run.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        ship_from = min(str(since_date)[:10], (now - timedelta(days=KY_REREAD_DAYS)).strftime(fmt))
+    else:
+        ship_from = (now - timedelta(days=KY_HISTORY_DAYS)).strftime(fmt)
+    env = {c.strip().lower() for c in os.environ.get('KY_COUNTIES', '').split(',') if c.strip()}
+    if env:
+        counties = [c for c in KY_COUNTIES if c.lower() in env]
+    elif limit:
+        counties = list(KY_TEST_COUNTIES)
+    else:
+        counties = [c for c in KY_COUNTIES if c not in KY_SKIP_COUNTIES]
+    log.info(f"Fetching Kentucky data ({len(counties)} counties, ships from {ship_from}, limit={limit})")
+    skipped = defaultdict(int)
+    records, failed = [], []
+    rows_read, newest = 0, ''
+    with ThreadPoolExecutor(max_workers=KY_WORKERS) as pool:
+        futures = {pool.submit(_ky_county, KY_COUNTIES.index(c) + 1): c for c in counties}
+        for fut in as_completed(futures):
+            county = futures[fut]
+            try:
+                rows = fut.result()
+            except _KyUnread as e:
+                failed.append(f'{county} County: {e}')
+                continue
+            rows_read += len(rows)
+            for row in rows:
+                rec = _ky_record(county, row, skipped)
+                if not rec:
+                    continue
+                newest = max(newest, rec['inspection_date'])
+                if rec['inspection_date'] < ship_from:
+                    skipped['before the window'] += 1
+                    continue
+                records.append(rec)
+    log.info(f"  Kentucky: {rows_read} rows read; skipped {dict(skipped)}")
+    if failed:
+        _set_group_status(KY_GROUP, 'error', '; '.join(sorted(failed)[:6]))
+        for f in failed:
+            log.warning(f"  Kentucky: {f}")
+    if not env and not limit and rows_read < KY_MIN_ROWS:
+        raise RuntimeError(f'Kentucky: only {rows_read} rows read statewide (expected {KY_MIN_ROWS}+)')
+    # Several permits at one address under one name (a store's deli and
+    # bakery) share an id: keep the worst of a day.
+    best = {}
+    for rec in records:
+        key = (make_restaurant_id(rec['name'], rec['address'], rec['city']), rec['inspection_date'])
+        if key not in best or rec['risk_score'] < best[key]['risk_score']:
+            best[key] = rec
+    records = sorted(best.values(), key=lambda r: (r['inspection_date'], r['risk_score'], r['source_id']))
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    log.info(f"Kentucky: {len(records)} inspections (newest {newest or 'none'})")
+    return records
+
+
+# ─── MARION COUNTY IN (Indianapolis) ─────────────────────────────────────────
+# Marion County Public Health publishes its food inspections on its own site
+# (hhcwebfood.hhcorp.org, an Accela front end; found 2026-12-03). One GET
+# answers every licence as GeoJSON (`/Accela/GetMapRecords`, ~7,500 features,
+# 8 MB): name, address, ZIP, point, record type, establishment type, status
+# and the date of the last inspection. Each licence's inspection list
+# (`/Inspection/Index?id=MCPHD-<id1>-<id2>-<id3>`) gives every visit's type
+# (Routine / Recheck / Complaint ...), date and result, and each visit's
+# violation page lists the cited Indiana code sections (410 IAC 7-26) with
+# the department's own severity (Priority / Priority Foundation / Core; a
+# county ordinance line is 'Non-Critical' and counts as core) and the
+# inspector's words. No score is published: each section counts once at its
+# most severe line, 100 - 5P - 2PF - C. Routine visits only (a recheck lists
+# what is still open or nothing). A routine visit 'In Violation' whose page
+# lists nothing, or a page that did not load, is unread (dropped and held).
+# Restaurant, tavern, bakery and brewery licences of the 'Food Establishment
+# License' record type ship; mobile units ('Type 1-3'), groceries, schools,
+# stadium vendors, pantries, caterers, commissaries and hotel breakfasts do
+# not. The line is 'Section NNN: <words>'; a line with no words ships as the
+# section's title unless the title names pests or sewage ('Food Code section
+# NNN' then).
+MARI_BASE = 'https://hhcwebfood.hhcorp.org'
+MARI_GROUP = 'Marion County IN'
+MARI_SOURCE = 'Marion County Public Health (IN)'
+MARI_SHIP_TYPES = frozenset({
+    'Restaurant', 'Restaurant-Fast Food', 'Restaurant-Full Service', 'Restaurant-Limited Service',
+    'Restaurant-Event Center', 'Tavern', 'Bakery', 'Brewery',
+})
+MARI_REREAD_DAYS = 30
+MARI_HISTORY_DAYS = 400
+MARI_TEST_LICENCES = 25
+MARI_WORKERS = 4
+MARI_TIMEOUT = 60
+MARI_RETRIES = 3
+MARI_DELAY = 0.3
+MARI_MIN_FEATURES = 3000              # a licence list below this is a changed or broken answer
+MARI_SEVERITY = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core',
+               'non-critical': 'core', 'noncritical': 'core'}
+MARI_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
+MARI_PEST_OR_SEWAGE_RE = re.compile(r'insect|rodent|pest|animal|vermin|sewage|waste ?water', re.I)
+_MARI_INSP_ROW_RE = re.compile(
+    r'<tr>\s*<td>([^<]*)</td>\s*<td>(\d{4}-\d{2}-\d{2})</td>\s*<td>([^<]*)</td>.*?'
+    r'href="/Violations/Index\?id=(\d+)', re.S)
+_MARI_VIOL_ROW_RE = re.compile(
+    r'<tr>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*</tr>', re.S)
+
+
+class _MariUnread(RuntimeError):
+    """A page that could not be read (network, a changed layout)."""
+
+
+def _mari_get(session, path):
+    last = ''
+    for attempt in range(1, MARI_RETRIES + 1):
+        try:
+            r = session.get(MARI_BASE + path, timeout=MARI_TIMEOUT, headers={'User-Agent': CHROME_UA})
+        except requests.exceptions.SSLError as e:
+            raise _MariUnread(f'TLS verification failed: {e}')
+        except requests.RequestException as e:
+            last, r = type(e).__name__, None
+        if r is not None:
+            if r.status_code == 200:
+                time.sleep(MARI_DELAY)
+                return r.text
+            last = f'HTTP {r.status_code}'
+            if r.status_code not in DFW_HOLE_RETRY_STATUSES:
+                break
+        if attempt < MARI_RETRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise _MariUnread(last)
+
+
+def _mari_text(raw):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', raw or '')).split())
+
+
+def _mari_inspections(page):
+    """[(type, date, result, violation page id)] of a licence's list, or
+    RAISES _MariUnread when the table is missing."""
+    if 'inspectionTable' not in page:
+        raise _MariUnread('no inspection table')
+    body = page.split('inspectionTableBody', 1)[-1]
+    return [(_mari_text(t), d, _mari_text(res), vid) for t, d, res, vid in _MARI_INSP_ROW_RE.findall(body)]
+
+
+def _mari_violations(page):
+    """[(section title, tier, words)] of one visit, or RAISES _MariUnread."""
+    if 'No Violations were found' in page:
+        return []
+    if 'violationTable' not in page:
+        raise _MariUnread('no violation table')
+    body = page.split('inspectionTableBody', 1)[-1].split('</tbody>', 1)[0]
+    out = []
+    for _code, desc, sev, words in _MARI_VIOL_ROW_RE.findall(body):
+        tier = MARI_SEVERITY.get(_mari_text(sev).lower())
+        if not tier:
+            raise _MariUnread(f'unknown severity {_mari_text(sev)!r}')
+        out.append((_mari_text(desc), tier, _mari_text(words)))
+    if not out:
+        raise _MariUnread('an empty violation table')
+    return out
+
+
+def _mari_build(lines):
+    """(violations, score, (P, PF, C)): each section once at its most severe."""
+    worst = {}
+    violations = []
+    for desc, tier, words in lines:
+        sec = re.match(r'Section\s+(\d+[A-Za-z.\d]*)\s*-\s*(.*)', desc)
+        key = sec.group(1) if sec else desc.lower()
+        if key not in worst or MARI_TIER_RANK[tier] > MARI_TIER_RANK[worst[key]]:
+            worst[key] = tier
+        head = f'Section {sec.group(1)}:' if sec else ''
+        if words:
+            text = f'{head} {words}'.strip()
+        elif sec and not MARI_PEST_OR_SEWAGE_RE.search(sec.group(2)):
+            text = f'{head} {sec.group(2)}'
+        else:
+            text = f'Food Code section {sec.group(1)}' if sec else 'Food Code violation'
+        violations.append([classify_violation(text)[0], tier, text[:500]])
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    return violations, max(0, 100 - 5 * pv - 2 * pfv - cv), (pv, pfv, cv)
+
+
+def _mari_licence(session, props, start, end, stats):
+    """(records, unread count) for one licence."""
+    lic = f"MCPHD-{props['b1_per_id1']}-{props['b1_per_id2']}-{props['b1_per_id3']}"
+    try:
+        visits = _mari_inspections(_mari_get(session, f'/Inspection/Index?id={lic}&filterStart=&filterEnd=&name=x&licenseType=x'))
+    except _MariUnread as e:
+        _hold_window_start(MARI_SOURCE, start, key=lic)
+        log.warning(f"  Marion County: {lic} inspection list unread ({e})")
+        return [], 1
+    name = _tp_title(' '.join((props.get('b1_special_text') or '').split()))
+    full = ' '.join((props.get('b1_full_address') or '').split())
+    city = _wm_title(props.get('b1_situs_city') or 'Indianapolis')
+    zip_code = str(props.get('b1_situs_zip') or '')[:5]
+    street = re.sub(rf"\s+{re.escape((props.get('b1_situs_city') or '').strip())}\s+IN\s+\d{{5}}(?:-\d{{4}})?$", '',
+                    full, flags=re.I)
+    street = _wm_title(street, road_codes=True)
+    lat, lon = props.get('lat'), props.get('lon')
+    records, unread = [], 0
+    for vtype, vdate, result, vid in visits:
+        if not (start <= vdate <= end):
+            continue
+        if not re.fullmatch(r'routine', vtype, re.I):
+            stats['not a routine visit'] += 1
+            continue
+        try:
+            lines = _mari_violations(_mari_get(session, f'/Violations/Index?id={vid}&name=x&licenseId={lic}'))
+        except _MariUnread as e:
+            unread += 1
+            _hold_freshness(MARI_SOURCE, vdate, key=vid)
+            log.warning(f"  Marion County: visit {vid} unread ({e})")
+            continue
+        if not lines and re.search(r'violation', result, re.I) and not re.search(r'compliance', result, re.I):
+            unread += 1
+            _hold_freshness(MARI_SOURCE, vdate, key=vid)
+            continue
+        violations, score, (pv, pfv, cv) = _mari_build(lines)
+        records.append({
+            'name': name, 'address': street, 'city': city, 'state': 'IN', 'zip': zip_code,
+            'latitude': lat if isinstance(lat, (int, float)) else None,
+            'longitude': lon if isinstance(lon, (int, float)) else None,
+            'inspection_date': vdate, 'original_score': None, 'risk_score': score,
+            'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+            'total_violations': len(violations), 'violations': violations,
+            'inspection_type': vtype, 'results': result, 'source': MARI_SOURCE,
+            'source_url': f'{MARI_BASE}/Inspection/Index?id={lic}&filterStart=&filterEnd=&name=x&licenseType=x',
+            'source_id': f'mc_{vid}', 'metro': 'Indianapolis',
+        })
+        stats['inspections'] += 1
+    return records, unread
+
+
+def fetch_marion_in(since_date=None, limit=None):
+    """
+    Fetch Marion County IN (Indianapolis) routine food inspections (see the
+    section notes). Window: since_date, never later than MARI_REREAD_DAYS ago;
+    no since_date MARI_HISTORY_DAYS. Test mode (limit) reads MARI_TEST_LICENCES
+    licences inspected in the last 60 days.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    end = now.strftime(fmt)
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=MARI_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=60)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=MARI_HISTORY_DAYS)).strftime(fmt)
+    log.info(f"Fetching Marion County IN data (since={start}, limit={limit})")
+    session = requests.Session()
+    try:
+        features = json.loads(_mari_get(session, '/Accela/GetMapRecords')).get('features') or []
+    except (_MariUnread, ValueError) as e:
+        _hold_window_start(MARI_SOURCE, start, key='licence-list')
+        _set_group_status(MARI_GROUP, 'error', f'licence list unread ({e})')
+        return []
+    if len(features) < MARI_MIN_FEATURES:
+        raise RuntimeError(f'Marion County IN: only {len(features)} licences listed (expected {MARI_MIN_FEATURES}+)')
+    stats = defaultdict(int)
+    todo = []
+    for f in features:
+        p = f.get('properties') or {}
+        if p.get('recordtype') != 'Food Establishment License' or p.get('establishmenttype') not in MARI_SHIP_TYPES:
+            stats['not a restaurant licence'] += 1
+            continue
+        last = p.get('lastinspectiondate')
+        if not isinstance(last, (int, float)):
+            stats['never inspected'] += 1
+            continue
+        # The list's date is a UTC midnight, sometimes a day off the visit's.
+        last_day = (datetime.fromtimestamp(last / 1000, tz=timezone.utc) + timedelta(days=2)).strftime(fmt)
+        if last_day < start:
+            continue
+        name = p.get('b1_special_text') or ''
+        if not name.strip() or _tp_institutional(name) or ALA_EXCLUDED_NAME_RE.search(name):
+            stats['institutional or not a restaurant (name)'] += 1
+            continue
+        todo.append(p)
+    if limit:
+        todo = todo[:MARI_TEST_LICENCES]
+    records, unread = [], 0
+    with ThreadPoolExecutor(max_workers=MARI_WORKERS) as pool:
+        futures = [pool.submit(_mari_licence, requests.Session(), p, start, end, stats) for p in todo]
+        for fut in as_completed(futures):
+            recs, bad = fut.result()
+            records.extend(recs)
+            unread += bad
+            if _past_deadline():
+                break
+    log.info(f"  Marion County: {len(todo)} licences read; {dict(stats)}")
+    if unread:
+        _set_group_status(MARI_GROUP, 'error', f'{unread} inspection lists or visits unread')
+    best = {}
+    for rec in records:
+        key = (make_restaurant_id(rec['name'], rec['address'], rec['city']), rec['inspection_date'])
+        if key not in best or rec['risk_score'] < best[key]['risk_score']:
+            best[key] = rec
+    records = sorted(best.values(), key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    log.info(f"Marion County IN: {len(records)} routine inspections")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -28713,7 +29751,10 @@ def main():
             (('snohomish', 'everett'), EC_SITES['snohomish']['group'], fetch_snohomish),
             (('anchorage',), EC_SITES['anchorage']['group'], fetch_anchorage),
             (('lakeil', 'waukegan'), LAKE_GROUP, fetch_lake_il),
-            (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj)):
+            (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj),
+            (('healthspacewi', 'milwaukee', 'waukesha', 'greenbay'), HSP_GROUP, fetch_healthspace_wi),
+            (('kentucky', 'lexington'), KY_GROUP, fetch_kentucky),
+            (('indianapolis', 'marioncountyin'), MARI_GROUP, fetch_marion_in)):
         if any(s in args.cities for s in slugs):
             socrata_jobs[group] = _expansion_job(group, fetcher)
 

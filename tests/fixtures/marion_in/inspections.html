@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <!--  Force IE to use the latest version of its rendering engine -->
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCPHD - Food Inspections</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+    <link href="/Content/css?v=am4rJRfa4UoG0StRQrJdv5OiDIitAk4iP61kXMiVED81" rel="stylesheet"/>
+
+    <script src="/bundles/modernizr?v=inCVuEFe6J4Q07A0AcRsbJic_UE5MwpRMNGcOtk94TE1"></script>
+
+    <script src="/Scripts/jquery-3.4.1.min.js"></script>
+    <script src="/bundles/bootstrap?v=Rc0g6GDBha0U2Ue5txisObdTUK1i4R1sOhOsbTe7GyM1"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <link href="/Content/jquery.dataTables.min.css" rel="stylesheet" />
+    <script src="/Scripts/jquery.dataTables.min.js"></script>
+    <script src="/Scripts/dataTables.buttons.min.js"></script>
+    <script src="/Scripts/jszip.min.js"></script>
+    <script src="/Scripts/pdfmake.min.js"></script>
+    <script src="/Scripts/vfs_fonts.js"></script>
+    <script src="/Scripts/buttons.html5.min.js"></script>
+    <script src="/Scripts/moment.min.js"></script>
+    <script src="/Scripts/datetime-moment.js"></script>
+    <link href="/Content/dataTables.bootstrap4.min.css" rel="stylesheet" />
+    <script src="/Scripts/dataTables.bootstrap4.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin="" />
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    
+</head>
+
+<body>
+<nav class="navbar navbar-dark bg-dark fixed-top">
+    <div class="container">
+        <!--
+        <a class="navbar-brand" href="http://marionhealth.org/">
+            <img src="~/Content/mcphd-logo.jpg" width="30" height="30" alt="">
+        </a>
+        -->
+        
+        <a class="navbar-brand" href="/default.aspx">Food Establishment Inspections</a>
+    </div>
+</nav>
+<div id="bodyDiv" class="container">
+    
+
+
+<script type="text/javascript">
+    $(document).ready(function () {
+        var inspections = [{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"33453086","ResultType":"APPROVED","ResultComment":"A recheck inspection was conducted. All previous violations have been corrected.\r\nAt the time of the inspection, the establishment was in the process of resetting the walk-in cooler and walk-in freezer. Employees were reinstalling shelving units in both walk-ins, and they are expected to be fully set up and ready for use by 06/30/2026.\r\nThe store manager will contact the inspector once the walk-in cooler and freezer are fully operational and ready for final verification","RequestorLastName":"Sanders","RequestorFirstName":"Maiesha","InspectorFullName":"Maiesha Sanders","CommentDisplay":"Y","Status":{"Value":"In Compliance","Text":"In Compliance"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Recheck","Type":null,"Category":null,"SubType":null,"Text":"Recheck","Group":"FS_GENERAL","Alias":null,"Id":"84026516"},"PublicVisible":"Y","SubmitTime":"8:14","RequestAmpm":null,"RequestTime":null,"SubmitAmpm":"AM","ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"MSANDERS","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2026-06-22","SubmitDate":"2026-06-30","ScheduleDate":"2026-06-29","CompletedDate":"2026-06-29","CommentPublicVisible":["All"],"RequestComment":"Scheduled via Script","CarryoverFlag":"A","HasDocuments":true},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"33299362","ResultType":"DENIED","ResultComment":"Conducted a risk-based routine inspection. Discussed approved food sources, pest control, and employee health with management.\r\nSpoke with the manager regarding the exterior walk-in freezer and walk-in refrigerator. The manager stated that the establishment is currently remodeling both units. All proofers are being removed, and new walls are being installed due to mold-like substance concerns identified during a recent audit. According to management, the auditor required replacement of the walls, installation of new walk-in units, and electrical upgrades. Construction is expected to be completed by June 26, 2026.\r\nAdditionally, the establishment stated that it uses time as a public health control for food items. Management indicated that food is date marked using a \"first used\" system and that any food not used within 24 hours is discarded. A recheck has been scheduled.","RequestorLastName":"Voller","RequestorFirstName":"Richard","InspectorFullName":"Maiesha Sanders","CommentDisplay":"Y","Status":{"Value":"In Violation","Text":"In Violation"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Routine","Type":null,"Category":null,"SubType":null,"Text":"Routine","Group":"FS_GENERAL","Alias":null,"Id":"84026512"},"PublicVisible":"Y","SubmitTime":"12:31","RequestAmpm":null,"RequestTime":null,"SubmitAmpm":"PM","ServiceProviderCode":"MCPHD","Category":"Insp Cancelled","InspectorId":"MSANDERS","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2026-02-12","SubmitDate":"2026-06-22","ScheduleDate":"2026-03-14","CompletedDate":"2026-06-22","CommentPublicVisible":["All"],"RequestComment":"Originally Scheduled: 2026-03-14 15:04:00.0","CarryoverFlag":"A","HasDocuments":true},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"33038821","ResultType":"DENIED","ResultComment":"At the time of the routine inspection, I reviewed the retail food code Title 410 IAC 7-26 Sections 7-26-92, 7-26-93, 7-26-25,7-26-125,7-26-153,7-26-432 with the person in charge. The food code can be found on the Marion County Public Health department website at Maronhealth.org, under programs, environmental health, food and consumer safety. I reviewed additional changes such as cut leafy vegetables and cut tomatoes are now time temperature controlled for safety, and I reviewed the 6 major illnesses that must be reported, and Sec 7-26-137 – 139 of code.  I provided a letter stating that the Health and Hospital Code Chapter 8 Food Safety had updates passed on 10-15-24 with an effective date of 11/1/24.  I provided two printed placards with a QR code that will need to be posted along with your routine inspection report 10 days after the inspection date.  Follow instructions on letter for posting placard and report.","RequestorLastName":"Voller","RequestorFirstName":"Richard","InspectorFullName":"David Lebrock","CommentDisplay":"Y","Status":{"Value":"In Violation","Text":"In Violation"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Routine","Type":null,"Category":null,"SubType":null,"Text":"Routine","Group":"FS_GENERAL","Alias":null,"Id":"84026512"},"PublicVisible":"Y","SubmitTime":"3:10","RequestAmpm":null,"RequestTime":null,"SubmitAmpm":"PM","ServiceProviderCode":"MCPHD","Category":"Insp Cancelled","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2025-07-05","SubmitDate":"2025-09-15","ScheduleDate":"2025-08-04","CompletedDate":"2025-09-15","CommentPublicVisible":["All"],"RequestComment":"Originally Scheduled: 2025-08-04 14:53:00.0","CarryoverFlag":"A","HasDocuments":true},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"32926126","ResultType":"APPROVED","ResultComment":"No violations at time of inspection.","RequestorLastName":"Voller","RequestorFirstName":"Richard","InspectorFullName":"David LeBrock","CommentDisplay":"Y","Status":{"Value":"In Compliance","Text":"In Compliance"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Routine","Type":null,"Category":null,"SubType":null,"Text":"Routine","Group":"FS_GENERAL","Alias":null,"Id":"84026512"},"PublicVisible":"Y","SubmitTime":"3:00","RequestAmpm":null,"RequestTime":null,"SubmitAmpm":"PM","ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2024-12-18","SubmitDate":"2025-02-05","ScheduleDate":"2024-12-18","CompletedDate":"2025-02-05","CommentPublicVisible":["All"],"RequestComment":"Originally Scheduled: 2024-12-18 16:00:01.017","CarryoverFlag":"A","HasDocuments":true},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"32701605","ResultType":"DENIED","ResultComment":"At time of inspection all hot and cold food items were held at proper temperature.  All cooking equipment was in proper working condition. There was no direct contact with ready-to-eat food items.  No cross contamination was observed. All chemicals and cleaning supplies were stored in approved manner. All food comes from approved source. I reviewed employee health and restrictions and proper hand washing, and glove use at time of inspection. ","RequestorLastName":"Voller","RequestorFirstName":"Richard","InspectorFullName":"David LeBrock","CommentDisplay":"Y","Status":{"Value":"Non-Compliance/Case Closed","Text":"Non-Compliance/Case Closed"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Routine","Type":null,"Category":null,"SubType":null,"Text":"Routine","Group":"FS_GENERAL","Alias":null,"Id":"84026512"},"PublicVisible":"Y","SubmitTime":"7:30","RequestAmpm":null,"RequestTime":null,"SubmitAmpm":"AM","ServiceProviderCode":"MCPHD","Category":"Insp Cancelled","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2023-10-27","SubmitDate":"2024-03-27","ScheduleDate":"2023-11-26","CompletedDate":"2024-03-26","CommentPublicVisible":["All"],"RequestComment":"Originally Scheduled: 2023-11-26 01:00:00.0","CarryoverFlag":"A","HasDocuments":true},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"32582064","ResultType":"DENIED","ResultComment":"At time of inspection all hot and cold food items were held at proper temperature.  All cooking equipment was in proper working condition. There was no direct contact with ready-to-eat food items.  All hand sinks were supplied with hot and cold running water, soap, and towels. No cross contamination was observed. All chemicals and cleaning supplies were stored in approved manner. All food comes from approved source. I reviewed employee health and restrictions, hot and cold holding temperatures, and proper hand washing, and glove use at time of inspection. ","RequestorLastName":"LeBrock","RequestorFirstName":"David","InspectorFullName":"David LeBrock","CommentDisplay":"N","Status":{"Value":"Non-Compliance/Case Closed","Text":"Non-Compliance/Case Closed"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Routine","Type":null,"Category":null,"SubType":null,"Text":"Routine","Group":"FS_GENERAL","Alias":null,"Id":"84026512"},"PublicVisible":"Y","SubmitTime":"8:51","RequestAmpm":"AM","RequestTime":"8:51","SubmitAmpm":"AM","ServiceProviderCode":"MCPHD","Category":"Insp Cancelled","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2023-05-25","SubmitDate":"2023-05-25","ScheduleDate":"2023-06-30","CompletedDate":"2023-05-30","CommentPublicVisible":null,"RequestComment":"Inspection Contact: GRAY ROBINSON, P.A.\r\nInspection Contact Number: 3149841000\r\n","CarryoverFlag":"A","HasDocuments":true},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"32446020","ResultType":"APPROVED","ResultComment":"At time of inspection all hot and cold food items were held at proper temperature.  All cooking equipment was in proper working condition. There was no direct contact with ready-to-eat food items.  All hand sinks were supplied with hot and cold running water, soap, and towels. No cross contamination was observed. All chemicals and cleaning supplies were stored in approved manner. All food comes from approved source. I reviewed employee health and restrictions, hot and cold holding temperatures, and proper hand washing, and glove use at time of inspection. ","RequestorLastName":"LeBrock","RequestorFirstName":"David","InspectorFullName":"David LeBrock","CommentDisplay":"N","Status":{"Value":"In Compliance","Text":"In Compliance"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Routine","Type":null,"Category":null,"SubType":null,"Text":"Routine","Group":"FS_GENERAL","Alias":null,"Id":"84026512"},"PublicVisible":"Y","SubmitTime":"9:03","RequestAmpm":"AM","RequestTime":"9:03","SubmitAmpm":"AM","ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2022-08-09","SubmitDate":"2022-08-09","ScheduleDate":"2022-09-30","CompletedDate":"2022-11-01","CommentPublicVisible":null,"RequestComment":"Inspection Contact: PANERA, LLC    ATT. LICENSE COORDINATOR\r\nInspection Contact Number: 3149843489\r\n","CarryoverFlag":"A","HasDocuments":true},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"32321926","ResultType":"DENIED","ResultComment":"At time of inspection, I reviewed the menu with the manager. All hot and cold food items were held at proper\ntemperature. All cooking equipment was in proper working condition. All hand sinks were supplied with hot and\ncold running water, soap and towels. In place sanitizer was set up at 200ppm. There was no direct contact with\nready-to-eat food items. No cross contamination was observed. All chemicals and cleaning supplies were\nstored in approved manner. All food comes from approved source. All food and single service items were\nstored in approved manner. I reviewed employee health and restrictions. I reviewed hot and cold holding\ntemperatures, proper cooling methods, reheating procedures, and proper hand washing and glove use at time\nof inspection.","RequestorLastName":"LeBrock","RequestorFirstName":"David","InspectorFullName":"David LeBrock","CommentDisplay":"N","Status":{"Value":"In Violation","Text":"In Violation"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Routine","Type":null,"Category":null,"SubType":null,"Text":"Routine","Group":"FS_GENERAL","Alias":null,"Id":"84026512"},"PublicVisible":"Y","SubmitTime":"8:32","RequestAmpm":"AM","RequestTime":"8:32","SubmitAmpm":"AM","ServiceProviderCode":"MCPHD","Category":"Insp Cancelled","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2021-11-29","SubmitDate":"2021-11-29","ScheduleDate":"2021-12-31","CompletedDate":"2022-01-31","CommentPublicVisible":null,"RequestComment":"Inspection Contact: PANERA, LLC\r\nInspection Contact Number: 8003015566\r\n","CarryoverFlag":"A","HasDocuments":true},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"32109947","ResultType":"APPROVED","ResultComment":"At time of inspection I reviewed the menu with the manager. All hot and cold food items were held at proper temperature. All cooking equipment was in proper working condition. All hand sinks were supplied with hot and cold running water, soap and towels. In place sanitizer was at 200 ppm. The dish machine was supplied with all necessary chemicals and was sanitizing at final rinse.  Proper hand washing was observed. There was no direct contact with ready-to-eat food items. No cross contamination was observed. All chemicals and cleaning supplies were stored in approved manner. All food comes from approved source.  All food and single service items were stored in approved manner. All foods appeared fresh and wholesome. I reviewed employee health and restrictions, hot and cold holding temperatures, proper cooling methods and times, proper reheating temperatures for left over foods, and proper hand washing and glove use at time of inspection. All employees were wearing face coverings at time of inspection.  No violations were noted at time of inspection. General sanitation was very good at time of inspection.","RequestorLastName":"Kaufman","RequestorFirstName":"Janelle","InspectorFullName":"David LeBrock","CommentDisplay":"N","Status":{"Value":"In Compliance","Text":"In Compliance"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Routine","Type":null,"Category":null,"SubType":null,"Text":"Routine","Group":"FS_GENERAL","Alias":null,"Id":"84026512"},"PublicVisible":"Y","SubmitTime":"8:21","RequestAmpm":"AM","RequestTime":"11:13","SubmitAmpm":"AM","ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2021-03-04","SubmitDate":"2021-03-10","ScheduleDate":"2021-03-04","CompletedDate":"2021-03-09","CommentPublicVisible":null,"RequestComment":"Inspection Contact: PANERA, LLC\r\nInspection Contact Number: 800-301-5566","CarryoverFlag":"A","HasDocuments":true},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"32009263","ResultType":"DENIED","ResultComment":"At time of inspection I reviewed the menu with the manager. All hot and cold food items were held at proper temperature. All cooking equipment was in proper working condition. All hand sinks were supplied with hot and cold running water, soap and towels. In place sanitizer was at 200 ppm. The dish machine was supplied with all necessary chemicals and was sanitizing at final rinse.  Proper hand washing was observed. There was no direct contact with ready-to-eat food items. No cross contamination was observed. All chemicals and cleaning supplies were stored in approved manner. All food comes from approved source.  All food and single service items were stored in approved manner. All foods appeared fresh and wholesome. I reviewed employee health and restrictions, hot and cold holding temperatures, proper cooling methods and times, proper reheating temperatures for left over foods, and proper hand washing and glove use at time of inspection. All employees were wearing face coverings at time of inspection. General sanitation was very good at time of inspection.","RequestorLastName":"Cox","RequestorFirstName":"Anthony","InspectorFullName":"David LeBrock","CommentDisplay":"Y","Status":{"Value":"In Violation","Text":"In Violation"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Routine","Type":null,"Category":null,"SubType":null,"Text":"Routine","Group":"FS_GENERAL","Alias":null,"Id":"84026512"},"PublicVisible":"Y","SubmitTime":"8:07","RequestAmpm":null,"RequestTime":null,"SubmitAmpm":"AM","ServiceProviderCode":"MCPHD","Category":"Insp Cancelled","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2020-08-01","SubmitDate":"2020-12-31","ScheduleDate":"2020-07-31","CompletedDate":"2020-12-30","CommentPublicVisible":["All"],"RequestComment":"Scheduled via Script","CarryoverFlag":"A","HasDocuments":true},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":105378,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"1465954","ResultType":"APPROVED","ResultComment":"ADVISED OF BOIL ORDER FOR 48 HOURS, ISSUED 3/28/20. DUE TO PRECAUTIONARY BOIL ORDER BY CITIZENS ENERGY, DISCONTINUE THE USE OF WATER WITHOUT FIRST BOILING. HANDOUT PROVIDED FOR PROPER BOILING INSTRUCTIONS.DO NOT SELL TEA, COFFEE OR FOUNTAIN DRINKS. DISPOSE OF ALL ICE IN ICE BINS AND ICE MACHINE. ENSURE TO BOIL WATER PRIOR TO WASHING DISHES, AND LET COOL.CONTINUE TO WASH HANDS FREQUENTLY AT THE HAND SINKS. CHECK STATUS OF WHEN ORDER IS LIFTED TOMORROW.","RequestorLastName":null,"RequestorFirstName":null,"InspectorFullName":"Kimberly Wolfla","CommentDisplay":null,"Status":{"Value":"No Violations Found","Text":"No Violations Found"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Emergency","Type":null,"Category":null,"SubType":null,"Text":"Emergency","Group":"FS_GENERAL","Alias":null,"Id":"84026519"},"PublicVisible":null,"SubmitTime":null,"RequestAmpm":null,"RequestTime":null,"SubmitAmpm":null,"ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"KWOLFLA","RecordId":{"Id":"MCPHD-05HIS-00000-003D1","CapClass":"COMPLETE","CustomId":"FOOD05-108634","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"05HIS-00000-003D1"},"IsAutoAssign":"N","RequestDate":"2020-03-30","SubmitDate":"2020-03-29","ScheduleDate":"2020-03-29","CompletedDate":"2020-03-29","CommentPublicVisible":null,"RequestComment":null,"CarryoverFlag":null,"HasDocuments":false}];
+        var relatedRecords = [{"Id":"MCPHD-13HIS-00000-01S9D","Type":{"Module":null,"Value":"EnvHealth/Food/Complaint/NA","Type":"Food","Category":"NA","SubType":"Complaint","Text":"Food Consumer Safety Complaint","Group":"EnvHealth","Alias":"Food Consumer Safety Complaint","Id":"EnvHealth-Food-Complaint-NA"},"Relationship":"child","ServProvCode":"MCPHD","TrackingId":"0","CustomId":"FCS-CMP13-403245","CustomForm":{"status":200,"result":[{"id":"FOOD_FBICMPL-PACKAGED.cFOOD.cINFORMATION","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-FREQUENT.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SUSPECT.cMEAL.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ORIGIN.cOF.cCOMPLAINT","NonIllnessComplaintDescription":"ROACHES SEEN IN THE BACK STORAGE ROOM.  FOOD IS STORED ON THE FLOOR."},{"id":"FOOD_FBICMPL-FOOD.cITEM.cCATEGORIES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cEXPOSURES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-NON.1ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-CLINICAL.cDATA","NonIllnessComplaintDescription":null}]},"Inspections":[{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":68798,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"991284","ResultType":"APPROVED","ResultComment":"Went to establishment on following complaint. ROACHES SEEN IN THE BACK STORAGE ROOM.  FOOD IS STORED ON THE FLOOR.  At time of inspection no roaches were observed, There was a catering order of food on floor of walk in cooler. Violaton writting for food on floor of walk in cooler.","RequestorLastName":null,"RequestorFirstName":null,"InspectorFullName":"David LeBrock","CommentDisplay":null,"Status":{"Value":"Violations Found","Text":"Violations Found"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Non-illness Complaint","Type":null,"Category":null,"SubType":null,"Text":"Non-illness Complaint","Group":"FS_GENERAL","Alias":null,"Id":"84026515"},"PublicVisible":null,"SubmitTime":null,"RequestAmpm":null,"RequestTime":null,"SubmitAmpm":null,"ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-13HIS-00000-01S9D","CapClass":"COMPLETE","CustomId":"FCS-CMP13-403245","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"13HIS-00000-01S9D"},"IsAutoAssign":"N","RequestDate":"2013-03-26","SubmitDate":"2013-03-27","ScheduleDate":"2013-03-27","CompletedDate":"2013-03-27","CommentPublicVisible":null,"RequestComment":null,"CarryoverFlag":null,"HasDocuments":false}]},{"Id":"MCPHD-14HIS-00000-017AM","Type":{"Module":null,"Value":"EnvHealth/Food/Complaint/NA","Type":"Food","Category":"NA","SubType":"Complaint","Text":"Food Consumer Safety Complaint","Group":"EnvHealth","Alias":"Food Consumer Safety Complaint","Id":"EnvHealth-Food-Complaint-NA"},"Relationship":"child","ServProvCode":"MCPHD","TrackingId":"0","CustomId":"FCS-CMP14-429884","CustomForm":{"status":200,"result":[{"id":"FOOD_FBICMPL-PACKAGED.cFOOD.cINFORMATION","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-FREQUENT.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SUSPECT.cMEAL.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ORIGIN.cOF.cCOMPLAINT","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-FOOD.cITEM.cCATEGORIES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cEXPOSURES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-CLINICAL.cDATA","NonIllnessComplaintDescription":null}]},"Inspections":[{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":70265,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"1221652","ResultType":"APPROVED","ResultComment":null,"RequestorLastName":null,"RequestorFirstName":null,"InspectorFullName":"David LeBrock","CommentDisplay":null,"Status":{"Value":"No Violations Found","Text":"No Violations Found"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Recheck","Type":null,"Category":null,"SubType":null,"Text":"Recheck","Group":"FS_GENERAL","Alias":null,"Id":"84026516"},"PublicVisible":null,"SubmitTime":null,"RequestAmpm":null,"RequestTime":null,"SubmitAmpm":null,"ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-14HIS-00000-017AM","CapClass":"COMPLETE","CustomId":"FCS-CMP14-429884","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"14HIS-00000-017AM"},"IsAutoAssign":"N","RequestDate":"2014-05-29","SubmitDate":"2014-06-04","ScheduleDate":"2014-06-04","CompletedDate":"2014-06-04","CommentPublicVisible":null,"RequestComment":null,"CarryoverFlag":null,"HasDocuments":false},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":70265,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"1229870","ResultType":"APPROVED","ResultComment":"\u003e\u003e\u003e WENT TO ESTABLSHMENT ON FOLLOWING COMPLAINT.    Consumers purchased a meal on 5/17 about 12:15 pm.  Primary symptoms were nausea, followed by vomiting and diarrhea.  First person became ill about 60 minutes after eating meal; second approximately 90 minutes later; third person about 4 hours later.  Fourth person  had nausea only and did not provide onset time.  Illness lasted up to 48 hours.  One person still ill after 4 days.  Those ill ate from the following items:  black bean soup; medium veggie sandwich (no cheese); smokehouse turkey sandwich; southwest chicken flat bread; mac and cheese; salad with chicken; chips and drinks.  \u003e\u003e\u003e AT TIME OF INSPECTION I SPOKE  WITH MANAGER ( MARK SIPKEMA ) HE STATED THAT THEY HAD NOT RECEIVED ANY OTHER COMPLAINTS FORM CUSTOMERS ABOUT BECOMIING ILL. NO EMOLOYEES WENT HOME ILL DURING TIME FRAME OF COMPLAINT. AT TIME OF COMPLAINT INVESTIGATION A ROUTINE INSPECTION WAS DONE. SEE ROUTINE DATED 5-28-14. AT TIME OF INSPECTION ALL COOLING AND FREEZING UNITS WERE CHECKED. ALL HOT AND COLD FOODS BEING HELD WERE CHECKED. DISH MACHINE OPERATION WAS CHECKED, IN PLACE SANITIZER BUCKETS WERE CHECKED. ALL HAND SINKS WERE CHECKED FOR PROPER OPERATION , SOAP AND TOWELS. \u003e\u003e\u003e\u003e ALL VIOLATOINS NOTED IN COMPLAINT ARE NOTED IN ROUTINE INSPECTION.","RequestorLastName":null,"RequestorFirstName":null,"InspectorFullName":"David LeBrock","CommentDisplay":null,"Status":{"Value":"Violations Found","Text":"Violations Found"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Illness Complaint","Type":null,"Category":null,"SubType":null,"Text":"Illness Complaint","Group":"FS_GENERAL","Alias":null,"Id":"84026514"},"PublicVisible":null,"SubmitTime":null,"RequestAmpm":null,"RequestTime":null,"SubmitAmpm":null,"ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-14HIS-00000-017AM","CapClass":"COMPLETE","CustomId":"FCS-CMP14-429884","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"14HIS-00000-017AM"},"IsAutoAssign":"N","RequestDate":"2014-05-23","SubmitDate":"2014-05-28","ScheduleDate":"2014-05-29","CompletedDate":"2014-05-28","CommentPublicVisible":null,"RequestComment":null,"CarryoverFlag":null,"HasDocuments":false}]},{"Id":"MCPHD-15HIS-00000-000WX","Type":{"Module":null,"Value":"EnvHealth/Food/Complaint/NA","Type":"Food","Category":"NA","SubType":"Complaint","Text":"Food Consumer Safety Complaint","Group":"EnvHealth","Alias":"Food Consumer Safety Complaint","Id":"EnvHealth-Food-Complaint-NA"},"Relationship":"child","ServProvCode":"MCPHD","TrackingId":"0","CustomId":"FCS-CMP15-460171","CustomForm":{"status":200,"result":[{"id":"FOOD_FBICMPL-PACKAGED.cFOOD.cINFORMATION","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-FREQUENT.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SUSPECT.cMEAL.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ORIGIN.cOF.cCOMPLAINT","NonIllnessComplaintDescription":"COMPLAINANT STATES THAT THEY PURCHASED A CHICKEN FRONTEGA SANDWICH AND THE CHICKEN APPEARED UNDER COOKED OR RAW."},{"id":"FOOD_FBICMPL-FOOD.cITEM.cCATEGORIES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cEXPOSURES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-NON.1ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-CLINICAL.cDATA","NonIllnessComplaintDescription":null}]},"Inspections":[{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":74779,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"1655585","ResultType":"APPROVED","ResultComment":"\u003e\u003e\u003e\u003e  WENT TO ESTABLISHMENT ON COMPOLAINT ABOUT CHICKEN ON A FRONTEGA CHICKEN PANINI SANDWICH THAT WAS RAW / UNDERCOOKED. AT TIME OF INSPECTION I SPOKE WITH MANAGER. HE STATED THAT CHICKEN THAT IS USED FOR THE FRONTEGA CHICKEN PANINI IS A SMOKED PRE COOKED PRODUCT THAT COMES CRYOVACED. THE CHICKEN HAS A PINK APPEARANCE FROM SMOKING PROCESS. CHICKEN WAS STORED AT PROPER TEMPERATURE, DATE MARKED  AND STORED IN APPROVED MANNER AT TIME OF INSPECTION. NO VIOLATIONS NOTED AT TIME OF INSPECTION.","RequestorLastName":null,"RequestorFirstName":null,"InspectorFullName":"David LeBrock","CommentDisplay":null,"Status":{"Value":"No Violations Found","Text":"No Violations Found"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Non-illness Complaint","Type":null,"Category":null,"SubType":null,"Text":"Non-illness Complaint","Group":"FS_GENERAL","Alias":null,"Id":"84026515"},"PublicVisible":null,"SubmitTime":null,"RequestAmpm":null,"RequestTime":null,"SubmitAmpm":null,"ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"DLEBROCK","RecordId":{"Id":"MCPHD-15HIS-00000-000WX","CapClass":"COMPLETE","CustomId":"FCS-CMP15-460171","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"15HIS-00000-000WX"},"IsAutoAssign":"N","RequestDate":"2015-12-30","SubmitDate":"2015-12-30","ScheduleDate":"2015-12-31","CompletedDate":"2015-12-30","CommentPublicVisible":null,"RequestComment":null,"CarryoverFlag":null,"HasDocuments":false}]},{"Id":"MCPHD-17HIS-00000-01N5U","Type":{"Module":null,"Value":"EnvHealth/Food/Complaint/NA","Type":"Food","Category":"NA","SubType":"Complaint","Text":"Food Consumer Safety Complaint","Group":"EnvHealth","Alias":"Food Consumer Safety Complaint","Id":"EnvHealth-Food-Complaint-NA"},"Relationship":"child","ServProvCode":"MCPHD","TrackingId":"0","CustomId":"FCS-CMP17-485271","CustomForm":{"status":200,"result":[{"id":"FOOD_FBICMPL-PACKAGED.cFOOD.cINFORMATION","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-FREQUENT.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SUSPECT.cMEAL.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ORIGIN.cOF.cCOMPLAINT","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-FOOD.cITEM.cCATEGORIES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cEXPOSURES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-CLINICAL.cDATA","NonIllnessComplaintDescription":null}]},"Inspections":[{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":72443,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"398761","ResultType":"APPROVED","ResultComment":"Walked through the establishment with Jason Adams the General Manager. GM said that he was aware of the complaint and that he was going through their temperature logs and the production line for that day. He said that 43 Ceaser Salads were sold on the date in question and that 200+ salads were sold the same day using various ingrediants that would  have also been used in the Ceaser Salad. All managers are ServSafe Certified. 2 hank sinks present, by 3bay and drive thru area.Employee Health Policy is in place, management talkes about the Big 5 with employees. Whenver employees call in with an illness they are mandated to be off for 72 hours and they have to be 24hrs symptom free before they are allowed to return to work. If the employee still has symptoms after 72 hrs then they have to go to the doctor and cannot return to work without a release from a doctor.Chemical sanitizer is used in the dish machine and it read at 50ppm. Sanitizer bucket in the dine in prep area read at less then 150ppm, the sanitizer was replaced and read at 200-400ppm. The sanitizer bucket in the drive thru area read at 200ppm. Ecosure is their private auditor and the last score they recieved was 97.5. They complany uses a Ecolab labeling system that states a use by date, shelf life, and date generated for all products. All the protein arrives at the facility pre cooked. Temperature Logs for Salad area were provided. The temperatures were checked at 5:27am, 2:01pm, and 5:02pm by 3 different managers. All temperatures were in the correct range.Walk in cooler:Temperature read at 36.7*FLettuce comes from Freshway Foods in Sydney, OH. It comes processed and pre chopped and bagged.Chicken comes from Fieldale Farms and it comes pre-cooked, pre-cut, and individually bagged.Ceaser dressing come from the Panera Company in big containers. The dressing is then poured into smaller containers and bins. Each container and bin has a label to match it back to the origonal container.All products have a use-by date.Salad Line Dine In:Cooler drawers temperature read 37-41*FCeaser dressing temperature read at 34.7*FCitris Chicken temperature read at 36.7*FSalad bowls and tongs are reused, they are stored by salad dressing flavor. The bowls are cleaned every 2 hours and tongs cleaned every 4 hours.Probe thermometer provided.Gloved hand uses a measuring cup to scoop the salad out of the drawer. The lettuce is stored in the drawer over night and discarded if it reaches its use by date.Salad Line Drive Thru:Cooler Drawers temperatrue read 33-41*FCitris Chicken temperature read at 36.3*FLettuce temperature read at 34-46*FCeaser Dressing temperature read 33-41*FCashier hands out food and takes orders, never touches any food.Good use of glove changing and hand washing observed.","RequestorLastName":null,"RequestorFirstName":null,"InspectorFullName":"Brandace Robinson","CommentDisplay":null,"Status":{"Value":"Violations Found","Text":"Violations Found"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Illness Complaint","Type":null,"Category":null,"SubType":null,"Text":"Illness Complaint","Group":"FS_GENERAL","Alias":null,"Id":"84026514"},"PublicVisible":null,"SubmitTime":null,"RequestAmpm":null,"RequestTime":null,"SubmitAmpm":null,"ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"BROBINSO","RecordId":{"Id":"MCPHD-17HIS-00000-01N5U","CapClass":"COMPLETE","CustomId":"FCS-CMP17-485271","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"17HIS-00000-01N5U"},"IsAutoAssign":"N","RequestDate":"2017-07-12","SubmitDate":"2017-07-13","ScheduleDate":"2017-07-13","CompletedDate":"2017-07-13","CommentPublicVisible":null,"RequestComment":null,"CarryoverFlag":null,"HasDocuments":false}]},{"Id":"MCPHD-18HIS-00000-01P4I","Type":{"Module":null,"Value":"EnvHealth/Food/Complaint/NA","Type":"Food","Category":"NA","SubType":"Complaint","Text":"Food Consumer Safety Complaint","Group":"EnvHealth","Alias":"Food Consumer Safety Complaint","Id":"EnvHealth-Food-Complaint-NA"},"Relationship":"child","ServProvCode":"MCPHD","TrackingId":"0","CustomId":"FCS-CMP18-495006","CustomForm":{"status":200,"result":[{"id":"FOOD_FBICMPL-PACKAGED.cFOOD.cINFORMATION","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-FREQUENT.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SUSPECT.cMEAL.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ORIGIN.cOF.cCOMPLAINT","NonIllnessComplaintDescription":"COMPLAINANT STATES THAT THE MEN\u0027S RESTROOM DID NOT HAVE HOT WATER."},{"id":"FOOD_FBICMPL-FOOD.cITEM.cCATEGORIES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cEXPOSURES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-NON.1ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-CLINICAL.cDATA","NonIllnessComplaintDescription":null}]},"Inspections":[{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":72125,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"398512","ResultType":"APPROVED","ResultComment":"Hand sinks were 100F or more.3 bay sink was 110F or more.Facility may resume operations (approval given over the phone at 3:00 pm prior to this follow up).","RequestorLastName":null,"RequestorFirstName":null,"InspectorFullName":"Jeff Sonnefield","CommentDisplay":null,"Status":{"Value":"No Violations Found","Text":"No Violations Found"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Recheck","Type":null,"Category":null,"SubType":null,"Text":"Recheck","Group":"FS_GENERAL","Alias":null,"Id":"84026516"},"PublicVisible":null,"SubmitTime":null,"RequestAmpm":null,"RequestTime":null,"SubmitAmpm":null,"ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"JSONNEFI","RecordId":{"Id":"MCPHD-18HIS-00000-01P4I","CapClass":"COMPLETE","CustomId":"FCS-CMP18-495006","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"18HIS-00000-01P4I"},"IsAutoAssign":"N","RequestDate":"2018-03-20","SubmitDate":"2018-03-19","ScheduleDate":"2018-03-19","CompletedDate":"2018-03-19","CommentPublicVisible":null,"RequestComment":null,"CarryoverFlag":null,"HasDocuments":false},{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":72125,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"401312","ResultType":"APPROVED","ResultComment":"There is no hot water in this facility due to a reapair issue. The plumber is out to acquire the needed part to complete repairs. This facility must remain closed until repairs have been completed. You may call 317-373-2706 when hot water has been restored. Be sure hot water reaches at least 100F at handsinks and 110F or more at the 3 bay sink before calling to open.","RequestorLastName":null,"RequestorFirstName":null,"InspectorFullName":"Jeff Sonnefield","CommentDisplay":null,"Status":{"Value":"Violations Found","Text":"Violations Found"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Non-illness Complaint","Type":null,"Category":null,"SubType":null,"Text":"Non-illness Complaint","Group":"FS_GENERAL","Alias":null,"Id":"84026515"},"PublicVisible":null,"SubmitTime":null,"RequestAmpm":null,"RequestTime":null,"SubmitAmpm":null,"ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"JSONNEFI","RecordId":{"Id":"MCPHD-18HIS-00000-01P4I","CapClass":"COMPLETE","CustomId":"FCS-CMP18-495006","TrackingId":0,"ServiceProviderCode":"MCPHD","Value":"18HIS-00000-01P4I"},"IsAutoAssign":"N","RequestDate":"2018-03-16","SubmitDate":"2018-03-19","ScheduleDate":"2018-03-19","CompletedDate":"2018-03-19","CommentPublicVisible":null,"RequestComment":null,"CarryoverFlag":null,"HasDocuments":false}]},{"Id":"MCPHD-REC20-00000-00IN8","Type":{"Module":null,"Value":"EnvHealth/Food/Complaint/NA","Type":"Food","Category":"NA","SubType":"Complaint","Text":"Food Consumer Safety Complaint","Group":"EnvHealth","Alias":"Food Consumer Safety Complaint","Id":"EnvHealth-Food-Complaint-NA"},"Relationship":"child","ServProvCode":"MCPHD","TrackingId":"256543695","CustomId":"FCS-CMP20-00991","CustomForm":{"status":200,"result":[{"id":"FOOD_FBICMPL-PACKAGED.cFOOD.cINFORMATION","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-FREQUENT.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SUSPECT.cMEAL.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ORIGIN.cOF.cCOMPLAINT","NonIllnessComplaintDescription":"Overheard someone say that the hot water had been shut off.  Went to the women\u0027s restroom and there was no hot water."},{"id":"FOOD_FBICMPL-FOOD.cITEM.cCATEGORIES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cEXPOSURES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-CLINICAL.cDATA","NonIllnessComplaintDescription":null}]},"Inspections":[{"Address":{"YCoordinate":0,"XCoordinate":0,"StreetStart":5335,"Id":1011271730,"StreetName":"SOUTHPORT","StreetAddress":"5335 E SOUTHPORT RD  INDIANAPOLIS IN 46237","County":"MARION","IsPrimary":"Y","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":{"Value":"US","Text":"United States"},"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"32022061","ResultType":"APPROVED","ResultComment":"The hot water was out this morning but was restored by noon.\nThe hot water today was 111-112F.\nNote: Anytime hot water is interrupted you must close until the hot water is restored.","RequestorLastName":"Trackwell","RequestorFirstName":"Derek","InspectorFullName":"Jeff Sonnefield","CommentDisplay":"Y","Status":{"Value":"In Compliance","Text":"In Compliance"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Non-illness Complaint","Type":null,"Category":null,"SubType":null,"Text":"Non-illness Complaint","Group":"FS_GENERAL","Alias":null,"Id":"84026515"},"PublicVisible":"Y","SubmitTime":"08:08","RequestAmpm":null,"RequestTime":null,"SubmitAmpm":"AM","ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"JSONNEFI","RecordId":{"Id":"MCPHD-REC20-00000-00IN8","CapClass":"COMPLETE","CustomId":"FCS-CMP20-00991","TrackingId":256543695,"ServiceProviderCode":"MCPHD","Value":"REC20-00000-00IN8"},"IsAutoAssign":"N","RequestDate":"2020-08-13","SubmitDate":"2020-08-14","ScheduleDate":"2020-08-14","CompletedDate":"2020-08-13","CommentPublicVisible":["All"],"RequestComment":"Scheduled via Script","CarryoverFlag":"A","HasDocuments":true}]},{"Id":"MCPHD-REC26-00000-0015M","Type":{"Module":null,"Value":"EnvHealth/Food/Complaint/NA","Type":"Food","Category":"NA","SubType":"Complaint","Text":"Food Consumer Safety Complaint","Group":"EnvHealth","Alias":"Food Consumer Safety Complaint","Id":"EnvHealth-Food-Complaint-NA"},"Relationship":"child","ServProvCode":"MCPHD","TrackingId":"206614495","CustomId":"FCS-CMP26-00034","CustomForm":{"status":200,"result":[{"id":"FOOD_FBICMPL-PACKAGED.cFOOD.cINFORMATION","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-FREQUENT.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SUSPECT.cMEAL.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ORIGIN.cOF.cCOMPLAINT","NonIllnessComplaintDescription":"THE COMPLAINANT VISITED THIS FACILITY ON 01/05/2026 AND REPORTS THAT THEY FOUND A FOREIGN OBJECT IN THEIR CHILI."},{"id":"FOOD_FBICMPL-FOOD.cITEM.cCATEGORIES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cEXPOSURES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-CLINICAL.cDATA","NonIllnessComplaintDescription":null}]},"Inspections":[{"Address":{"YCoordinate":null,"XCoordinate":null,"StreetStart":5335,"Id":1011672374,"StreetName":"SOUTHPORT","StreetAddress":null,"County":null,"IsPrimary":"N","City":"INDIANAPOLIS","PostalCode":"46237","ServiceProviderCode":"MCPHD","Country":null,"Status":{"Value":"A","Text":"Active"},"State":{"Value":"IN","Text":"IN"},"Suffix":{"Value":"RD","Text":"RD"}},"Priority":"0.0","Id":"33269118","ResultType":"APPROVED","ResultComment":"I reviewed the complaint with the manager. The manager explained the process from beginning from freezer to finished at service line of the procedure for cooking soups. During the visit I did not observe any violations.","RequestorLastName":"Kinslow","RequestorFirstName":"Amanda","InspectorFullName":"Michael Ellyson","CommentDisplay":"Y","Status":{"Value":"In Compliance","Text":"In Compliance"},"RequiredInspection":"N","Type":{"Module":null,"Value":"Non-illness Complaint","Type":null,"Category":null,"SubType":null,"Text":"Non-illness Complaint","Group":"FS_GENERAL","Alias":null,"Id":"84026515"},"PublicVisible":"Y","SubmitTime":"12:59","RequestAmpm":null,"RequestTime":null,"SubmitAmpm":"PM","ServiceProviderCode":"MCPHD","Category":"Insp Completed","InspectorId":"MELLYSON","RecordId":{"Id":"MCPHD-REC26-00000-0015M","CapClass":"COMPLETE","CustomId":"FCS-CMP26-00034","TrackingId":206614495,"ServiceProviderCode":"MCPHD","Value":"REC26-00000-0015M"},"IsAutoAssign":"N","RequestDate":"2026-01-13","SubmitDate":"2026-01-13","ScheduleDate":"2026-01-14","CompletedDate":"2026-01-13","CommentPublicVisible":["All"],"RequestComment":"Scheduled via Script","CarryoverFlag":"A","HasDocuments":true}]},{"Id":"MCPHD-REC26-00000-00IVU","Type":{"Module":null,"Value":"EnvHealth/Food/Complaint/NA","Type":"Food","Category":"NA","SubType":"Complaint","Text":"Food Consumer Safety Complaint","Group":"EnvHealth","Alias":"Food Consumer Safety Complaint","Id":"EnvHealth-Food-Complaint-NA"},"Relationship":"child","ServProvCode":"MCPHD","TrackingId":"252812374","CustomId":"FCS-CMP26-00312","CustomForm":{"status":200,"result":[{"id":"FOOD_FBICMPL-PACKAGED.cFOOD.cINFORMATION","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-FREQUENT.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-SUSPECT.cMEAL.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cSIGNS.cAND.cSYMPTOMS","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ORIGIN.cOF.cCOMPLAINT","NonIllnessComplaintDescription":"CONSUMER REPORTED THAT MOLD IS COMING UNDER THE WALL AT THE NEIGHBORING BUSINESS.   THERE IS A TEMPORARY FREEZER IN THE PARKING LOT AND CONSTRUCTION OCCURING IN THE ESTABLISHMENT."},{"id":"FOOD_FBICMPL-FOOD.cITEM.cCATEGORIES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-OTHER.cEXPOSURES","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-ILLNESS.cDATA","NonIllnessComplaintDescription":null},{"id":"FOOD_FBICMPL-CLINICAL.cDATA","NonIllnessComplaintDescription":null}]},"Inspections":null}];
+        var licenseType = "x";
+
+        var dtConfig = {
+            dom: 'Brtilp',
+            order: [[1, "desc"]],
+            responsive: true,
+            language: {
+                emptyTable: "No inspections found for selected record"
+            },
+            buttons: [
+                {
+                    extend: 'excelHtml5',
+                    title: 'x_Inspections',
+                    exportOptions: {
+                        columns: ':not(.notexport)'
+                    }
+                },
+                {
+                    extend: 'csvHtml5',
+                    title: 'x_Inspections',
+                    exportOptions: {
+                        columns: ':not(.notexport)'
+                    }
+                }
+            ]
+        };
+
+        $('#inspectionTableBody').on('click', '.btn-complaint', function () {
+            var complaint = relatedRecords.filter(i => {
+                return i.Id == $(this).attr("data-complaint");
+            });
+
+            var complaintText = "";
+
+            if (complaint[0].CustomForm) {
+                if (complaint[0].CustomForm.result) {
+                    for (var j in complaint[0].CustomForm.result) {
+                        if (complaint[0].CustomForm.result[j].NonIllnessComplaintDescription && complaint[0].CustomForm.result[j].NonIllnessComplaintDescription != '') {
+                            complaintText = complaint[0].CustomForm.result[j].NonIllnessComplaintDescription;
+                        }
+                    }
+                }
+            }
+
+            if (complaint) {
+                var inspection = complaint[0].Inspections.filter(o => {
+                    return o.Id == $(this).attr("data-id");
+                });
+                displayComplaint(inspection[0], complaintText);
+            }
+        });
+
+        $('.btn-report').click(function () {
+            var $btn = $(this);
+            getInspectionReport(
+                $btn.attr("data-id"),
+                $btn.attr("data-type"),
+                $btn.attr("data-date")
+            );
+        });
+
+        $('#inspectionResults').removeClass('d-none');
+
+        console.log("");
+        console.log("");
+
+        $('#FilterStart').val("");
+        $('#FilterEnd').val("");
+
+        $('#filterBtn').click(function () {
+            var start = $('#FilterStart').val();
+            var end = $('#FilterEnd').val();
+
+            console.log(start + " - " + end);
+
+            if (start != null && end != null) {
+                var url = "/Inspection/Index?id=" + "MCPHD-05HIS-00000-003D1" + "&filterStart=" + start + "&filterEnd=" + end + "&name=" + "x" + "&licenseType=" + encodeURIComponent(licenseType);
+                window.location.href = url;
+            }
+        });
+
+        $.fn.dataTable.moment('MM-DD-YYYY');
+        $('#inspectionTable').DataTable(dtConfig);
+
+        function getInspections() {
+            for (var i in relatedRecords) {
+                var complaintText = "No Complaint Reason Found";
+                var customForm = relatedRecords[i].CustomForm;
+
+                for (var j in customForm.result) {
+                    if (customForm.result[j].hasOwnProperty('Non-Illness Complaint Description')) {
+                        if (customForm.result[j]["Non-Illness Complaint Description"]) {
+                            complaintText = customForm.result[j]["Non-Illness Complaint Description"];
+                        }
+                    }
+                }
+                if (relatedRecords[i].hasOwnProperty('Inspections')) {
+                    for (var q in relatedRecords[i].Inspections) {
+                        if (relatedRecords[i].Inspections[q].hasOwnProperty('requestComment')) {
+                            relatedRecords[i].Inspections[q].requestComment = complaintText;
+                            inspections.push(relatedRecords[i].Inspections[q]);
+                        }
+                    }
+                }
+            }
+        }
+
+        function displayComplaint(inspection, complaintText) {
+            var comment = complaintText.replace("\\r\\n", " ");
+            $('#commentModalTitle').html(inspection.Type.Value + ' - Comments');
+            $('#commentModalBody').html(complaintText);
+            $('#commentModal').modal('show');
+        }
+
+        function unencoded(input) {
+            var binary = atob(input.replace(/\s/g, ''));
+            var len = binary.length;
+            var buffer = new ArrayBuffer(len);
+            var output = new Uint8Array(buffer);
+            for (var i = 0; i < len; i++) {
+                output[i] = binary.charCodeAt(i);
+            }
+            return output;
+        }
+
+        getInspections();
+
+        function showFile(data) {
+            var blob = new Blob([data], { type: "application/pdf" });
+
+            if (blob) {
+                var tab = window.open();
+                var objectUrl = URL.createObjectURL(blob);
+                if (window.navigator && window.navigator.msSaveOrOpenBlob) { // for IE
+                    var iframe = document.createElement("iframe");
+                    tab.document.body.appendChild(iframe);
+                    iframe.src = objectUrl;
+                    iframe.setAttribute("style", "width:100%;height:100%");
+                } else { // for Chrome
+                    tab.location.href = objectUrl;
+                }
+            }
+        }
+
+        /* The controller decides which report template to run based on
+           inspection type and license type. */
+        function getInspectionReport(inspectionId, inspectionType, completedDate) {
+            $.ajax({
+                url: "/Accela/GetInspectionReport",
+                method: "POST",
+                contentType: "application/JSON",
+                data: JSON.stringify({
+                    inspectionId: inspectionId,
+                    inspectionType: inspectionType,
+                    licenseType: licenseType,
+                    completedDate: completedDate
+                }),
+                success: function (result) {
+                    if (!result) {
+                        alert('No report is available for this inspection.');
+                        return;
+                    }
+                    showFile(unencoded(result));
+                },
+                error: function (error) {
+                    alert('Unable to retrieve the inspection report. Please try again.');
+                }
+            });
+        }
+    });
+</script>
+<div class="container">
+    <div class="row">
+        <a href="/Home/Index">Return to Establishments</a>
+    </div>
+    <div class="d-flex justify-content-center">
+        <h2>Inspections - x</h2>
+    </div>
+
+    <div class="col-md-8 offset-md-2 border p-3 mb-2">
+        <h5>Filter By Inspection Date</h5>
+        <div class="form-group d-flex justify-content-around">
+            <div>
+                <label for="FilterStart">From</label>
+                <input id="FilterStart" type="date" class="form-control" />
+            </div>
+            <div>
+                <label for="FilterEnd">To</label>
+                <input id="FilterEnd" type="date" class="form-control" />
+            </div>
+        </div>
+        <button class="btn btn-sm btn-primary" id="filterBtn">Filter</button>
+    </div>
+</div>
+
+<div id="inspectionResults" class="d-none row table table-striped">
+    <table id="inspectionTable">
+        <thead>
+            <tr>
+                <th>Type</th>
+                <th>Date</th>
+                <th>Result</th>
+                <th class="d-none">Comment</th>
+                <th class="notexport">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="inspectionTableBody">
+                    <tr>
+                        <td>Recheck</td>
+                        <td>2026-06-29</td>
+                        <td>In Compliance</td>
+                        <td class="d-none">A recheck inspection was conducted. All previous violations have been corrected.
+At the time of the inspection, the establishment was in the process of resetting the walk-in cooler and walk-in freezer. Employees were reinstalling shelving units in both walk-ins, and they are expected to be fully set up and ready for use by 06/30/2026.
+The store manager will contact the inspector once the walk-in cooler and freezer are fully operational and ready for final verification</td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=33453086&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                <a class="btn btn-secondary btn-report" data-id="33453086" data-type="Recheck" data-date="2026-06-29" href="#">Report</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Routine</td>
+                        <td>2026-06-22</td>
+                        <td>In Violation</td>
+                        <td class="d-none">Conducted a risk-based routine inspection. Discussed approved food sources, pest control, and employee health with management.
+Spoke with the manager regarding the exterior walk-in freezer and walk-in refrigerator. The manager stated that the establishment is currently remodeling both units. All proofers are being removed, and new walls are being installed due to mold-like substance concerns identified during a recent audit. According to management, the auditor required replacement of the walls, installation of new walk-in units, and electrical upgrades. Construction is expected to be completed by June 26, 2026.
+Additionally, the establishment stated that it uses time as a public health control for food items. Management indicated that food is date marked using a &quot;first used&quot; system and that any food not used within 24 hours is discarded. A recheck has been scheduled.</td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=33299362&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                <a class="btn btn-secondary btn-report" data-id="33299362" data-type="Routine" data-date="2026-06-22" href="#">Report</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Routine</td>
+                        <td>2025-09-15</td>
+                        <td>In Violation</td>
+                        <td class="d-none">At the time of the routine inspection, I reviewed the retail food code Title 410 IAC 7-26 Sections 7-26-92, 7-26-93, 7-26-25,7-26-125,7-26-153,7-26-432 with the person in charge. The food code can be found on the Marion County Public Health department website at Maronhealth.org, under programs, environmental health, food and consumer safety. I reviewed additional changes such as cut leafy vegetables and cut tomatoes are now time temperature controlled for safety, and I reviewed the 6 major illnesses that must be reported, and Sec 7-26-137 – 139 of code.  I provided a letter stating that the Health and Hospital Code Chapter 8 Food Safety had updates passed on 10-15-24 with an effective date of 11/1/24.  I provided two printed placards with a QR code that will need to be posted along with your routine inspection report 10 days after the inspection date.  Follow instructions on letter for posting placard and report.</td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=33038821&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                <a class="btn btn-secondary btn-report" data-id="33038821" data-type="Routine" data-date="2025-09-15" href="#">Report</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Routine</td>
+                        <td>2025-02-05</td>
+                        <td>In Compliance</td>
+                        <td class="d-none">No violations at time of inspection.</td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=32926126&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                <a class="btn btn-secondary btn-report" data-id="32926126" data-type="Routine" data-date="2025-02-05" href="#">Report</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Routine</td>
+                        <td>2024-03-26</td>
+                        <td>Non-Compliance/Case Closed</td>
+                        <td class="d-none">At time of inspection all hot and cold food items were held at proper temperature.  All cooking equipment was in proper working condition. There was no direct contact with ready-to-eat food items.  No cross contamination was observed. All chemicals and cleaning supplies were stored in approved manner. All food comes from approved source. I reviewed employee health and restrictions and proper hand washing, and glove use at time of inspection. </td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=32701605&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                <a class="btn btn-secondary btn-report" data-id="32701605" data-type="Routine" data-date="2024-03-26" href="#">Report</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Routine</td>
+                        <td>2023-05-30</td>
+                        <td>Non-Compliance/Case Closed</td>
+                        <td class="d-none">At time of inspection all hot and cold food items were held at proper temperature.  All cooking equipment was in proper working condition. There was no direct contact with ready-to-eat food items.  All hand sinks were supplied with hot and cold running water, soap, and towels. No cross contamination was observed. All chemicals and cleaning supplies were stored in approved manner. All food comes from approved source. I reviewed employee health and restrictions, hot and cold holding temperatures, and proper hand washing, and glove use at time of inspection. </td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=32582064&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                <a class="btn btn-secondary btn-report" data-id="32582064" data-type="Routine" data-date="2023-05-30" href="#">Report</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Routine</td>
+                        <td>2022-11-01</td>
+                        <td>In Compliance</td>
+                        <td class="d-none">At time of inspection all hot and cold food items were held at proper temperature.  All cooking equipment was in proper working condition. There was no direct contact with ready-to-eat food items.  All hand sinks were supplied with hot and cold running water, soap, and towels. No cross contamination was observed. All chemicals and cleaning supplies were stored in approved manner. All food comes from approved source. I reviewed employee health and restrictions, hot and cold holding temperatures, and proper hand washing, and glove use at time of inspection. </td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=32446020&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                <a class="btn btn-secondary btn-report" data-id="32446020" data-type="Routine" data-date="2022-11-01" href="#">Report</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Routine</td>
+                        <td>2022-01-31</td>
+                        <td>In Violation</td>
+                        <td class="d-none">At time of inspection, I reviewed the menu with the manager. All hot and cold food items were held at proper
+temperature. All cooking equipment was in proper working condition. All hand sinks were supplied with hot and
+cold running water, soap and towels. In place sanitizer was set up at 200ppm. There was no direct contact with
+ready-to-eat food items. No cross contamination was observed. All chemicals and cleaning supplies were
+stored in approved manner. All food comes from approved source. All food and single service items were
+stored in approved manner. I reviewed employee health and restrictions. I reviewed hot and cold holding
+temperatures, proper cooling methods, reheating procedures, and proper hand washing and glove use at time
+of inspection.</td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=32321926&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                <a class="btn btn-secondary btn-report" data-id="32321926" data-type="Routine" data-date="2022-01-31" href="#">Report</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Routine</td>
+                        <td>2021-03-09</td>
+                        <td>In Compliance</td>
+                        <td class="d-none">At time of inspection I reviewed the menu with the manager. All hot and cold food items were held at proper temperature. All cooking equipment was in proper working condition. All hand sinks were supplied with hot and cold running water, soap and towels. In place sanitizer was at 200 ppm. The dish machine was supplied with all necessary chemicals and was sanitizing at final rinse.  Proper hand washing was observed. There was no direct contact with ready-to-eat food items. No cross contamination was observed. All chemicals and cleaning supplies were stored in approved manner. All food comes from approved source.  All food and single service items were stored in approved manner. All foods appeared fresh and wholesome. I reviewed employee health and restrictions, hot and cold holding temperatures, proper cooling methods and times, proper reheating temperatures for left over foods, and proper hand washing and glove use at time of inspection. All employees were wearing face coverings at time of inspection.  No violations were noted at time of inspection. General sanitation was very good at time of inspection.</td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=32109947&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                <a class="btn btn-secondary btn-report" data-id="32109947" data-type="Routine" data-date="2021-03-09" href="#">Report</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Routine</td>
+                        <td>2020-12-30</td>
+                        <td>In Violation</td>
+                        <td class="d-none">At time of inspection I reviewed the menu with the manager. All hot and cold food items were held at proper temperature. All cooking equipment was in proper working condition. All hand sinks were supplied with hot and cold running water, soap and towels. In place sanitizer was at 200 ppm. The dish machine was supplied with all necessary chemicals and was sanitizing at final rinse.  Proper hand washing was observed. There was no direct contact with ready-to-eat food items. No cross contamination was observed. All chemicals and cleaning supplies were stored in approved manner. All food comes from approved source.  All food and single service items were stored in approved manner. All foods appeared fresh and wholesome. I reviewed employee health and restrictions, hot and cold holding temperatures, proper cooling methods and times, proper reheating temperatures for left over foods, and proper hand washing and glove use at time of inspection. All employees were wearing face coverings at time of inspection. General sanitation was very good at time of inspection.</td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=32009263&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                <a class="btn btn-secondary btn-report" data-id="32009263" data-type="Routine" data-date="2020-12-30" href="#">Report</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Emergency</td>
+                        <td>2020-03-29</td>
+                        <td>No Violations Found</td>
+                        <td class="d-none">ADVISED OF BOIL ORDER FOR 48 HOURS, ISSUED 3/28/20. DUE TO PRECAUTIONARY BOIL ORDER BY CITIZENS ENERGY, DISCONTINUE THE USE OF WATER WITHOUT FIRST BOILING. HANDOUT PROVIDED FOR PROPER BOILING INSTRUCTIONS.DO NOT SELL TEA, COFFEE OR FOUNTAIN DRINKS. DISPOSE OF ALL ICE IN ICE BINS AND ICE MACHINE. ENSURE TO BOIL WATER PRIOR TO WASHING DISHES, AND LET COOL.CONTINUE TO WASH HANDS FREQUENTLY AT THE HAND SINKS. CHECK STATUS OF WHEN ORDER IS LIFTED TOMORROW.</td>
+                        <td>
+                            <a class="btn btn-secondary" href="/Violations/Index?id=1465954&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                        </td>
+                    </tr>
+                                            <tr>
+                                    <td>Non-illness Complaint</td>
+                                    <td>2013-03-27</td>
+                                    <td>Violations Found</td>
+                                    <td class="d-none">Went to establishment on following complaint. ROACHES SEEN IN THE BACK STORAGE ROOM.  FOOD IS STORED ON THE FLOOR.  At time of inspection no roaches were observed, There was a catering order of food on floor of walk in cooler. Violaton writting for food on floor of walk in cooler.</td>
+                                    <td>
+                                        <a class="btn btn-secondary" href="/Violations/Index?id=991284&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                            <a class="btn btn-secondary btn-complaint" data-id="991284" data-complaint="MCPHD-13HIS-00000-01S9D" href="#">Complaint</a>
+                                                                            </td>
+                                </tr>
+                                <tr>
+                                    <td>Recheck</td>
+                                    <td>2014-06-04</td>
+                                    <td>No Violations Found</td>
+                                    <td class="d-none"></td>
+                                    <td>
+                                        <a class="btn btn-secondary" href="/Violations/Index?id=1221652&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                                                            </td>
+                                </tr>
+                                <tr>
+                                    <td>Illness Complaint</td>
+                                    <td>2014-05-28</td>
+                                    <td>Violations Found</td>
+                                    <td class="d-none">&gt;&gt;&gt; WENT TO ESTABLSHMENT ON FOLLOWING COMPLAINT.    Consumers purchased a meal on 5/17 about 12:15 pm.  Primary symptoms were nausea, followed by vomiting and diarrhea.  First person became ill about 60 minutes after eating meal; second approximately 90 minutes later; third person about 4 hours later.  Fourth person  had nausea only and did not provide onset time.  Illness lasted up to 48 hours.  One person still ill after 4 days.  Those ill ate from the following items:  black bean soup; medium veggie sandwich (no cheese); smokehouse turkey sandwich; southwest chicken flat bread; mac and cheese; salad with chicken; chips and drinks.  &gt;&gt;&gt; AT TIME OF INSPECTION I SPOKE  WITH MANAGER ( MARK SIPKEMA ) HE STATED THAT THEY HAD NOT RECEIVED ANY OTHER COMPLAINTS FORM CUSTOMERS ABOUT BECOMIING ILL. NO EMOLOYEES WENT HOME ILL DURING TIME FRAME OF COMPLAINT. AT TIME OF COMPLAINT INVESTIGATION A ROUTINE INSPECTION WAS DONE. SEE ROUTINE DATED 5-28-14. AT TIME OF INSPECTION ALL COOLING AND FREEZING UNITS WERE CHECKED. ALL HOT AND COLD FOODS BEING HELD WERE CHECKED. DISH MACHINE OPERATION WAS CHECKED, IN PLACE SANITIZER BUCKETS WERE CHECKED. ALL HAND SINKS WERE CHECKED FOR PROPER OPERATION , SOAP AND TOWELS. &gt;&gt;&gt;&gt; ALL VIOLATOINS NOTED IN COMPLAINT ARE NOTED IN ROUTINE INSPECTION.</td>
+                                    <td>
+                                        <a class="btn btn-secondary" href="/Violations/Index?id=1229870&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                            <a class="btn btn-secondary btn-complaint" data-id="1229870" data-complaint="MCPHD-14HIS-00000-017AM" href="#">Complaint</a>
+                                                                            </td>
+                                </tr>
+                                <tr>
+                                    <td>Non-illness Complaint</td>
+                                    <td>2015-12-30</td>
+                                    <td>No Violations Found</td>
+                                    <td class="d-none">&gt;&gt;&gt;&gt;  WENT TO ESTABLISHMENT ON COMPOLAINT ABOUT CHICKEN ON A FRONTEGA CHICKEN PANINI SANDWICH THAT WAS RAW / UNDERCOOKED. AT TIME OF INSPECTION I SPOKE WITH MANAGER. HE STATED THAT CHICKEN THAT IS USED FOR THE FRONTEGA CHICKEN PANINI IS A SMOKED PRE COOKED PRODUCT THAT COMES CRYOVACED. THE CHICKEN HAS A PINK APPEARANCE FROM SMOKING PROCESS. CHICKEN WAS STORED AT PROPER TEMPERATURE, DATE MARKED  AND STORED IN APPROVED MANNER AT TIME OF INSPECTION. NO VIOLATIONS NOTED AT TIME OF INSPECTION.</td>
+                                    <td>
+                                        <a class="btn btn-secondary" href="/Violations/Index?id=1655585&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                            <a class="btn btn-secondary btn-complaint" data-id="1655585" data-complaint="MCPHD-15HIS-00000-000WX" href="#">Complaint</a>
+                                                                            </td>
+                                </tr>
+                                <tr>
+                                    <td>Illness Complaint</td>
+                                    <td>2017-07-13</td>
+                                    <td>Violations Found</td>
+                                    <td class="d-none">Walked through the establishment with Jason Adams the General Manager. GM said that he was aware of the complaint and that he was going through their temperature logs and the production line for that day. He said that 43 Ceaser Salads were sold on the date in question and that 200+ salads were sold the same day using various ingrediants that would  have also been used in the Ceaser Salad. All managers are ServSafe Certified. 2 hank sinks present, by 3bay and drive thru area.Employee Health Policy is in place, management talkes about the Big 5 with employees. Whenver employees call in with an illness they are mandated to be off for 72 hours and they have to be 24hrs symptom free before they are allowed to return to work. If the employee still has symptoms after 72 hrs then they have to go to the doctor and cannot return to work without a release from a doctor.Chemical sanitizer is used in the dish machine and it read at 50ppm. Sanitizer bucket in the dine in prep area read at less then 150ppm, the sanitizer was replaced and read at 200-400ppm. The sanitizer bucket in the drive thru area read at 200ppm. Ecosure is their private auditor and the last score they recieved was 97.5. They complany uses a Ecolab labeling system that states a use by date, shelf life, and date generated for all products. All the protein arrives at the facility pre cooked. Temperature Logs for Salad area were provided. The temperatures were checked at 5:27am, 2:01pm, and 5:02pm by 3 different managers. All temperatures were in the correct range.Walk in cooler:Temperature read at 36.7*FLettuce comes from Freshway Foods in Sydney, OH. It comes processed and pre chopped and bagged.Chicken comes from Fieldale Farms and it comes pre-cooked, pre-cut, and individually bagged.Ceaser dressing come from the Panera Company in big containers. The dressing is then poured into smaller containers and bins. Each container and bin has a label to match it back to the origonal container.All products have a use-by date.Salad Line Dine In:Cooler drawers temperature read 37-41*FCeaser dressing temperature read at 34.7*FCitris Chicken temperature read at 36.7*FSalad bowls and tongs are reused, they are stored by salad dressing flavor. The bowls are cleaned every 2 hours and tongs cleaned every 4 hours.Probe thermometer provided.Gloved hand uses a measuring cup to scoop the salad out of the drawer. The lettuce is stored in the drawer over night and discarded if it reaches its use by date.Salad Line Drive Thru:Cooler Drawers temperatrue read 33-41*FCitris Chicken temperature read at 36.3*FLettuce temperature read at 34-46*FCeaser Dressing temperature read 33-41*FCashier hands out food and takes orders, never touches any food.Good use of glove changing and hand washing observed.</td>
+                                    <td>
+                                        <a class="btn btn-secondary" href="/Violations/Index?id=398761&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                            <a class="btn btn-secondary btn-complaint" data-id="398761" data-complaint="MCPHD-17HIS-00000-01N5U" href="#">Complaint</a>
+                                                                            </td>
+                                </tr>
+                                <tr>
+                                    <td>Recheck</td>
+                                    <td>2018-03-19</td>
+                                    <td>No Violations Found</td>
+                                    <td class="d-none">Hand sinks were 100F or more.3 bay sink was 110F or more.Facility may resume operations (approval given over the phone at 3:00 pm prior to this follow up).</td>
+                                    <td>
+                                        <a class="btn btn-secondary" href="/Violations/Index?id=398512&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                                                            </td>
+                                </tr>
+                                <tr>
+                                    <td>Non-illness Complaint</td>
+                                    <td>2018-03-19</td>
+                                    <td>Violations Found</td>
+                                    <td class="d-none">There is no hot water in this facility due to a reapair issue. The plumber is out to acquire the needed part to complete repairs. This facility must remain closed until repairs have been completed. You may call 317-373-2706 when hot water has been restored. Be sure hot water reaches at least 100F at handsinks and 110F or more at the 3 bay sink before calling to open.</td>
+                                    <td>
+                                        <a class="btn btn-secondary" href="/Violations/Index?id=401312&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                            <a class="btn btn-secondary btn-complaint" data-id="401312" data-complaint="MCPHD-18HIS-00000-01P4I" href="#">Complaint</a>
+                                                                            </td>
+                                </tr>
+                                <tr>
+                                    <td>Non-illness Complaint</td>
+                                    <td>2020-08-13</td>
+                                    <td>In Compliance</td>
+                                    <td class="d-none">The hot water was out this morning but was restored by noon.
+The hot water today was 111-112F.
+Note: Anytime hot water is interrupted you must close until the hot water is restored.</td>
+                                    <td>
+                                        <a class="btn btn-secondary" href="/Violations/Index?id=32022061&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                            <a class="btn btn-secondary btn-complaint" data-id="32022061" data-complaint="MCPHD-REC20-00000-00IN8" href="#">Complaint</a>
+                                                                                    <a class="btn btn-secondary btn-report" data-id="32022061" data-type="Non-illness Complaint" data-date="2020-08-13" data-complaint="MCPHD-REC20-00000-00IN8" href="#">Report</a>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Non-illness Complaint</td>
+                                    <td>2026-01-13</td>
+                                    <td>In Compliance</td>
+                                    <td class="d-none">I reviewed the complaint with the manager. The manager explained the process from beginning from freezer to finished at service line of the procedure for cooking soups. During the visit I did not observe any violations.</td>
+                                    <td>
+                                        <a class="btn btn-secondary" href="/Violations/Index?id=33269118&name=x&licenseId=MCPHD-05HIS-00000-003D1">Violations</a>
+                                            <a class="btn btn-secondary btn-complaint" data-id="33269118" data-complaint="MCPHD-REC26-00000-0015M" href="#">Complaint</a>
+                                                                                    <a class="btn btn-secondary btn-report" data-id="33269118" data-type="Non-illness Complaint" data-date="2026-01-13" data-complaint="MCPHD-REC26-00000-0015M" href="#">Report</a>
+                                    </td>
+                                </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="commentModal" tabindex="-1" role="dialog" aria-labelledby="commentModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="commentModalTitle">Modal title</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div id="commentModalBody" class="modal-body">
+
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+    <!--
+    <div class="container site_footer">
+        <div class="row">
+            <hr/>
+            <footer>
+                <p>&copy; 2026 - Pool Sites</p>
+            </footer>
+        </div>
+    </div>
+    -->
+</div>
+</body>
+</html>

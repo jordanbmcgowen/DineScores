@@ -1726,6 +1726,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'District Health Department #10 (MI)', 'Monroe County Health Department (MI)',
     'City of Bloomington Environmental Health (MN)',
     'Nevada County Environmental Health (CA)',
+    # Marion County IN (Indianapolis, 2026-12-03): no score published; the
+    # department's Priority / Priority Foundation / Core on each citation.
+    'Marion County Public Health (IN)',
     # Paragon Inspections Online: risk computed from each line's printed
     # tier (Montana's Risk Factor/Intervention, Kansas City's Critical);
     # Flathead's is then capped by the county's letter band.
@@ -1824,6 +1827,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'District Health Department #10 (MI)', 'Monroe County Health Department (MI)',
     'City of Bloomington Environmental Health (MN)',
     'Nevada County Environmental Health (CA)',
+    # Marion County IN (Indianapolis, 2026-12-03): no score published; the
+    # department's Priority / Priority Foundation / Core on each citation.
+    'Marion County Public Health (IN)',
     # Paragon Inspections Online prints every line's tier (Risk Factor/
     # Intervention or Critical versus the rest).
     'Missoula Public Health', 'Gallatin City-County Health Department',
@@ -1849,6 +1855,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Snohomish County Health Department', 'Anchorage Health Department',
     # Sioux Falls: the city's own 0-100 score and a critical flag per line.
     'Sioux Falls Health Department',
+    # Kentucky (2026-12-03): the state's official 0-100 score; each cited
+    # food-form item only carries its FDA form tier as a label.
+    'Kentucky local health departments',
     # Alameda County (its Hedgerow portal): the county's own 0-100 score and
     # its Major / Minor mark on a citation: never re-tiered or re-scored.
     'Alameda County Environmental Health',
@@ -1957,13 +1966,20 @@ def _mhd_form_tier_jurisdictions():
     return _MHD_FORM_TIERS
 
 
+def _healthspace_source(source):
+    """The Wisconsin HealthSpace departments (one source label each, from
+    the pipeline's HSP_CLIENTS): no score published, risk computed from the
+    tier each department states on a line, so never re-tiered."""
+    return source in _pipeline().HSP_SOURCES
+
+
 def score_policy(source, original_score=None):
     """'computed' (points move with the tiers), 'source_tiers' (computed, but
     from tiers the source stated) or 'official'."""
     source = source or ''
     if source in SCORE_FROM_TIERS_SOURCES:
         return 'computed'
-    if source in SOURCE_TIER_SCORE_SOURCES:
+    if source in SOURCE_TIER_SCORE_SOURCES or _healthspace_source(source):
         return 'source_tiers'
     if source in SOURCE_TIER_SOURCES:
         return 'official'
@@ -1980,7 +1996,7 @@ def score_policy(source, original_score=None):
 def tier_policy(source):
     """'fixed' (source-stated, never re-tiered), 'bounded' (Chicago, NYC) or 'free'."""
     source = source or ''
-    if source in SOURCE_TIER_SOURCES:
+    if source in SOURCE_TIER_SOURCES or _healthspace_source(source):
         return 'fixed'
     if source in BOUNDED_TIER_SOURCES:
         return 'bounded'
