@@ -20485,6 +20485,17 @@ IO_PORTALS = {
         'history_start': '2015-01-01',
         'city_map': {'Grand Islan D': 'Grand Island', 'Walback': 'Wolbach'},
     },
+    # Southeastern Idaho Public Health (Pocatello, Chubbuck, Blackfoot,
+    # Preston, Montpelier, Soda Springs, Malad, Arco): the same Paragon
+    # template (id/bannockpocatello/inspect.nsf, found 2026-12-03 by asking
+    # the host for each Idaho county seat). Sample 2026-10-27..12-03: 136
+    # food inspections listed, 82 shipped (schools by establishment type),
+    # A 77, B 5; one report with fewer rows than its counters was dropped.
+    'seiph': {
+        'group': 'Southeastern Idaho', 'source': 'Southeastern Idaho Public Health', 'prefix': 'seiph',
+        'db': 'id/bannockpocatello/inspect.nsf', 'state': 'ID', 'default_city': 'Pocatello', 'metro': '',
+        'grade': False, 'chunk_days': 15, 'history_start': '2025-11-01',
+    },
 }
 # Central District NE's standard titles that print in the risk-factor column
 # although the FDA Food Code marks the provision Priority Foundation at most
@@ -21060,6 +21071,13 @@ def fetch_grand_island(since_date=None, limit=None):
     Inspections Online: no official score, risk_score from the department's
     risk-factor / other tiers."""
     return _fetch_paragon('grandisland', since_date, limit)
+
+
+def fetch_southeastern_idaho(since_date=None, limit=None):
+    """Southeastern Idaho Public Health (Pocatello, Chubbuck, Blackfoot,
+    Preston, Soda Springs) on Paragon Inspections Online, read like Eastern
+    Idaho."""
+    return _fetch_paragon('seiph', since_date, limit)
 
 
 def fetch_clay(since_date=None, limit=None):
@@ -26147,7 +26165,7 @@ ME_DELAY = 0.3
 ME_TIMEOUT = 120
 ME_RETRIES = 3
 ME_SHIP_TYPE_RE = re.compile(
-    r'^(?:MUN - )?EATING (?:PLACE TIER \d|PLACE - TAKEOUT|PLACE - LIMITED MENU|AND (?:CATERING|LODGING|CAMPGROUND))\s*$')
+    r'^(?:MUN - )?EATING (?:PLACE(?: TIER \d| - TAKEOUT| TAKEOUT| - LIMITED MENU)?|AND (?:CATERING|LODGING|CAMPGROUND))\s*$')
 ME_ROUTINE = 'REGULAR'
 ME_ROW_RE = re.compile(r'<tr>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>', re.S)
 ME_FOUND_RE = re.compile(r'<strong>\s*(\d+) inspections? found\s*</strong>', re.I)
@@ -26589,114 +26607,127 @@ def fetch_vermont(since_date=None, limit=None):
     start = max(start, VT_HISTORY_START)
     log.info(f"Fetching {VT_GROUP} data (since={start}, limit={limit})")
     started = time.time()
-    s = requests.Session()
     records, stats = [], defaultdict(int)
     newest = ''
+    # The filter is on each establishment's LATEST visit, so the window is
+    # read in VT_CHUNK_DAYS chunks that partition the establishments: a
+    # search over months answers nothing within two minutes (2026-12-03).
     d0 = datetime.strptime(start, '%Y-%m-%d')
-    # One search over the whole window: the filter is on the latest visit,
-    # so chunking would only split the same establishments differently.
-    first = _vt_post(s, None)
-    if not first or '__VIEWSTATE' not in first:
-        raise RuntimeError('Vermont: search page unreadable')
-    f = _vt_fields(first)
-    f[VT_FIELD_PREFIX + 'dteInspectionBeginDate$txtDate'] = d0.strftime('%m/%d/%Y')
-    f[VT_FIELD_PREFIX + 'dteInspectionEndDate$txtDate'] = today.strftime('%m/%d/%Y')
-    f[VT_FIELD_PREFIX + 'btnSearch'] = 'Search'
-    page = _vt_post(s, f)
-    m = VT_FOUND_RE.search(page or '')
-    if not m:
-        raise RuntimeError('Vermont: search answered no result count')
-    total = int(m.group(1))
-    seen, pn = 0, 1
-    while page:
-        rows = _vt_rows(page)
-        seen += len(rows)
-        fields = _vt_fields(page)
-        for name, addr, visits in rows:
-            for date, typ, grid_score, btn in visits:
-                if not date or date < start:
-                    continue
-                newest = max(newest, date)
-                if typ.lower() != 'routine':
-                    stats['not routine'] += 1
-                    continue
-                if _tp_institutional(name) or VT_EXCLUDED_NAME_RE.search(name):
-                    stats['institution by name'] += 1
-                    continue
-                if limit and len(records) >= limit:
-                    continue
-                if _past_deadline():
-                    stats['cut'] += 1
-                    _hold_freshness(VT_SOURCE, date, counted=False, key=btn)
-                    continue
-                data = dict(fields)
-                data[btn + '.x'], data[btn + '.y'] = '5', '5'
-                ans = _vt_post(s, data)
-                mm = re.search(r"window\.open\('([^']+)'", ans or '')
-                pdf = _vt_post(s, None, binary=True, url=VT_HOST + html_lib.unescape(mm.group(1))) if mm else None
-                time.sleep(VT_DELAY)
-                rep = _vt_report(pdf) if pdf else None
-                key = f'{name}|{date}'
-                if rep is None or _vt_date(rep['date']) != date or rep['score'] is None \
-                        or rep['debit'] is None or rep['score'] != 100 - rep['debit'] \
-                        or (grid_score is not None and rep['score'] != grid_score) \
-                        or (rep['debit'] == 0) != (not rep['lines']):
-                    stats['unread'] += 1
-                    _hold_freshness(VT_SOURCE, date, counted=True, key=key)
-                    continue
-                if not VT_SHIP_LICENSE_RE.search(rep['licenses']):
-                    stats['licence not shipped'] += 1
-                    continue
-                cm = VT_CSZ_RE.match(rep['csz'])
-                city = cm.group(1).strip() if cm else ''
-                zip5 = cm.group(2) if cm else ''
-                street = rep['street']
-                if not city and street and addr.upper().startswith(street.upper()):
-                    city = re.sub(r',\s*VT\b.*$', '', addr[len(street):]).strip()
-                if city and not street:
-                    # The report leaves the street out when it sits on the
-                    # licence rows; the grid has 'street City, VT zip'.
-                    am = re.match(r'^(.*\S)\s+' + re.escape(city) + r',\s*VT\b', addr, re.I)
-                    street = am.group(1) if am else ''
-                nm = _tp_title(name or rep['name'])
-                if not nm or not street or not city:
-                    stats['no name or address'] += 1
-                    continue
-                violations = _vt_violations(rep['lines'])
-                _, pv, pfv, cv = calc_risk_score(violations)
-                records.append({
-                    'name': nm, 'address': _tp_title(street), 'city': _tp_title(city),
-                    'state': 'VT', 'zip': zip5, 'latitude': None, 'longitude': None,
-                    'inspection_date': date, 'original_score': rep['score'],
-                    'risk_score': rep['score'],
-                    'priority_violations': pv, 'priority_foundation_violations': pfv,
-                    'core_violations': cv, 'total_violations': len(violations),
-                    'violations': violations, 'inspection_type': 'Routine', 'results': '',
-                    'source': VT_SOURCE, 'source_url': VT_URL,
-                    'source_id': f"vt_{make_restaurant_id(nm, street, city)}_{date}", 'metro': '',
-                })
+    total = seen = pages = 0
+    cs = d0
+    while cs <= today:
+        ce = min(cs + timedelta(days=VT_CHUNK_DAYS - 1), today)
         if _past_deadline():
+            stats['cut'] += 1
+            _hold_freshness(VT_SOURCE, cs.strftime('%Y-%m-%d'), counted=False, key=f'chunk:{cs:%Y-%m-%d}')
             break
-        nxt = re.search(r"__doPostBack\(&#39;ctl00\$MainContent\$gvInspections&#39;,&#39;(Page\$%d)&#39;\)" % (pn + 1), page)
-        if not nxt:
-            break
-        data = dict(fields)
-        data['__EVENTTARGET'] = VT_FIELD_PREFIX + 'gvInspections'
-        data['__EVENTARGUMENT'] = nxt.group(1)
-        page = _vt_post(s, data)
-        pn += 1
-        if page is None:
-            raise RuntimeError(f'Vermont: result page {pn} unreadable')
+        s = requests.Session()
+        first = _vt_post(s, None)
+        if not first or '__VIEWSTATE' not in first:
+            raise RuntimeError('Vermont: search page unreadable')
+        f = _vt_fields(first)
+        f[VT_FIELD_PREFIX + 'dteInspectionBeginDate$txtDate'] = cs.strftime('%m/%d/%Y')
+        f[VT_FIELD_PREFIX + 'dteInspectionEndDate$txtDate'] = ce.strftime('%m/%d/%Y')
+        f[VT_FIELD_PREFIX + 'btnSearch'] = 'Search'
+        page = _vt_post(s, f)
+        m = VT_FOUND_RE.search(page or '')
+        if not m:
+            raise RuntimeError(f'Vermont: search {cs:%Y-%m-%d}..{ce:%Y-%m-%d} answered no result count')
+        ctotal = int(m.group(1))
+        total += ctotal
+        cseen, pn = 0, 1
+        while page:
+            rows = _vt_rows(page)
+            cseen += len(rows)
+            fields = _vt_fields(page)
+            for name, addr, visits in rows:
+                for date, typ, grid_score, btn in visits:
+                    if not date or date < start:
+                        continue
+                    newest = max(newest, date)
+                    if typ.lower() != 'routine':
+                        stats['not routine'] += 1
+                        continue
+                    if _tp_institutional(name) or VT_EXCLUDED_NAME_RE.search(name):
+                        stats['institution by name'] += 1
+                        continue
+                    if limit and len(records) >= limit:
+                        continue
+                    if _past_deadline():
+                        stats['cut'] += 1
+                        _hold_freshness(VT_SOURCE, date, counted=False, key=btn)
+                        continue
+                    data = dict(fields)
+                    data[btn + '.x'], data[btn + '.y'] = '5', '5'
+                    ans = _vt_post(s, data)
+                    mm = re.search(r"window\.open\('([^']+)'", ans or '')
+                    pdf = _vt_post(s, None, binary=True, url=VT_HOST + html_lib.unescape(mm.group(1))) if mm else None
+                    time.sleep(VT_DELAY)
+                    rep = _vt_report(pdf) if pdf else None
+                    key = f'{name}|{date}'
+                    if rep is None or _vt_date(rep['date']) != date or rep['score'] is None \
+                            or rep['debit'] is None or rep['score'] != 100 - rep['debit'] \
+                            or (grid_score is not None and rep['score'] != grid_score) \
+                            or (rep['debit'] == 0) != (not rep['lines']):
+                        stats['unread'] += 1
+                        _hold_freshness(VT_SOURCE, date, counted=True, key=key)
+                        continue
+                    if not VT_SHIP_LICENSE_RE.search(rep['licenses']):
+                        stats['licence not shipped'] += 1
+                        continue
+                    cm = VT_CSZ_RE.match(rep['csz'])
+                    city = cm.group(1).strip() if cm else ''
+                    zip5 = cm.group(2) if cm else ''
+                    street = rep['street']
+                    if not city and street and addr.upper().startswith(street.upper()):
+                        city = re.sub(r',\s*VT\b.*$', '', addr[len(street):]).strip()
+                    if city and not street:
+                        # The report leaves the street out when it sits on the
+                        # licence rows; the grid has 'street City, VT zip'.
+                        am = re.match(r'^(.*\S)\s+' + re.escape(city) + r',\s*VT\b', addr, re.I)
+                        street = am.group(1) if am else ''
+                    nm = _tp_title(name or rep['name'])
+                    if not nm or not street or not city:
+                        stats['no name or address'] += 1
+                        continue
+                    violations = _vt_violations(rep['lines'])
+                    _, pv, pfv, cv = calc_risk_score(violations)
+                    records.append({
+                        'name': nm, 'address': _tp_title(street), 'city': _tp_title(city),
+                        'state': 'VT', 'zip': zip5, 'latitude': None, 'longitude': None,
+                        'inspection_date': date, 'original_score': rep['score'],
+                        'risk_score': rep['score'],
+                        'priority_violations': pv, 'priority_foundation_violations': pfv,
+                        'core_violations': cv, 'total_violations': len(violations),
+                        'violations': violations, 'inspection_type': 'Routine', 'results': '',
+                        'source': VT_SOURCE, 'source_url': VT_URL,
+                        'source_id': f"vt_{make_restaurant_id(nm, street, city)}_{date}", 'metro': '',
+                    })
+            if _past_deadline():
+                break
+            nxt = re.search(r"__doPostBack\(&#39;ctl00\$MainContent\$gvInspections&#39;,&#39;(Page\$%d)&#39;\)" % (pn + 1), page)
+            if not nxt:
+                break
+            data = dict(fields)
+            data['__EVENTTARGET'] = VT_FIELD_PREFIX + 'gvInspections'
+            data['__EVENTARGUMENT'] = nxt.group(1)
+            page = _vt_post(s, data)
+            pn += 1
+            if page is None:
+                raise RuntimeError(f'Vermont: result page {pn} unreadable')
+        pages += pn
+        seen += cseen
+        if not stats['cut'] and cseen != ctotal:
+            raise RuntimeError(f'Vermont: {cseen} rows read of {ctotal} found ({cs:%Y-%m-%d}..{ce:%Y-%m-%d})')
+        cs = ce + timedelta(days=1)
     if stats['cut']:
         _set_group_status(VT_GROUP, 'skipped', f"fetch deadline reached; {stats['cut']} reports not read")
-    elif seen != total:
-        raise RuntimeError(f'Vermont: {seen} rows read of {total} found')
     if stats['unread'] >= 10 and stats['unread'] * 10 > len(records) + stats['unread']:
         _set_group_status(VT_GROUP, 'error', f"{stats['unread']} reports unread (held)")
     if not stats['cut']:
         _note_source_lag(VT_GROUP, newest)
     log.info(f"{VT_GROUP}: {len(records)} routine inspections from {total} establishments "
-             f"({pn} pages); {dict(stats)}; {time.time() - started:.0f}s")
+             f"({pages} pages); {dict(stats)}; {time.time() - started:.0f}s")
     return records
 
 # ─── RHODE ISLAND (RIDOH, Tyler publicportals, statewide) ───────────────────
@@ -32056,7 +32087,8 @@ def main():
                         (('kalispell', 'flathead'), 'flathead'), (('kansascity',), 'kansascity'),
                         (('platte',), 'platte'), (('clay', 'liberty'), 'clay'),
                         (('easternidaho', 'idahofalls'), 'eiph'),
-                        (('grandisland', 'nebraska'), 'grandisland')):
+                        (('grandisland', 'nebraska'), 'grandisland'),
+                        (('southeasternidaho', 'pocatello'), 'seiph')):
         if any(s in args.cities for s in slugs):
             group = IO_PORTALS[slug]['group']
             socrata_jobs[group] = _paragon_job(group, {'missoula': fetch_missoula, 'gallatin': fetch_gallatin,
@@ -32065,7 +32097,8 @@ def main():
                                                        'platte': fetch_platte,
                                                        'clay': fetch_clay,
                                                        'eiph': fetch_eastern_idaho,
-                                                       'grandisland': fetch_grand_island}[slug])
+                                                       'grandisland': fetch_grand_island,
+                                                       'seiph': fetch_southeastern_idaho}[slug])
 
     # The API-class groups run in a pool WHILE the scraped portals (Tyler,
     # Richardson, Arlington, Orange County, the MHD groups) run on this
