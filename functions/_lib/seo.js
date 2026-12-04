@@ -116,17 +116,46 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mut);margin-t
 `;
 
 /**
+ * Attributes that make a link send a GA4 event when it is clicked (the
+ * listener is in withAnalytics's tag, so nothing is sent where the tag does
+ * not load). Parameters are public facts only, as on the map: a restaurant's
+ * name, grade, city and state and where on the page the link sits. Never a
+ * position or a distance.
+ */
+export function evAttrs(event, params = {}) {
+  if (!/^[a-z_]{1,40}$/.test(event || '')) return '';
+  const p = {};
+  for (const [k, v] of Object.entries(params || {})) {
+    if (!/^[a-z_]{1,40}$/.test(k)) continue;
+    if (typeof v === 'string' && v) p[k] = v.slice(0, 100);
+    else if (typeof v === 'number' && Number.isFinite(v)) p[k] = v;
+  }
+  return ` data-ev="${event}" data-evp="${esc(JSON.stringify(p))}"`;
+}
+
+/** A restaurant row's public facts as event parameters (the map's restaurantParams). */
+export function restaurantEvParams(r) {
+  if (!r) return {};
+  return {
+    restaurant_name: r.name || '',
+    grade: ['A', 'B', 'C', 'F'].includes(r.vetted_grade) ? r.vetted_grade : '',
+    city: r.city || '',
+    state: String(r.state || '').toUpperCase(),
+  };
+}
+
+/**
  * Google Analytics 4 tag for a server-rendered or static page, inserted
  * before </head>. `id` overrides the default stream (VITE_GA_MEASUREMENT_ID,
  * as for the map in src/analytics.js); anything that is not a G- id adds
  * nothing. The tag loads only on the live hosts, so a Pages preview reports
  * nothing. Same settings as the map: no Google signals, no ad
- * personalisation.
+ * personalisation. Links marked with evAttrs send their event on click.
  */
 export function withAnalytics(html, id = DEFAULT_GA_ID) {
   const ga = String(id || DEFAULT_GA_ID).trim();
   if (!/^G-[A-Z0-9]{4,}$/.test(ga)) return html;
-  const tag = `<script>(function(){if(${JSON.stringify(LIVE_HOSTS)}.indexOf(location.hostname)<0)return;var n=navigator;if(n.globalPrivacyControl===true||n.doNotTrack==='1'||n.doNotTrack==='yes')return;window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};gtag('js',new Date());gtag('config','${ga}',{allow_google_signals:false,allow_ad_personalization_signals:false});var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${ga}';document.head.appendChild(s);})();</script>
+  const tag = `<script>(function(){if(${JSON.stringify(LIVE_HOSTS)}.indexOf(location.hostname)<0)return;var n=navigator;if(n.globalPrivacyControl===true||n.doNotTrack==='1'||n.doNotTrack==='yes')return;window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};gtag('js',new Date());gtag('config','${ga}',{allow_google_signals:false,allow_ad_personalization_signals:false});var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${ga}';document.head.appendChild(s);document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[data-ev]'):null;if(!a)return;var v=a.getAttribute('data-ev');if(!/^[a-z_]{1,40}$/.test(v))return;var p={};try{p=JSON.parse(a.getAttribute('data-evp')||'{}')||{};}catch(x){}gtag('event',v,p);},true);})();</script>
 `;
   return html.replace('</head>', `${tag}</head>`);
 }
@@ -180,7 +209,7 @@ ${noindex ? '<meta name="robots" content="noindex, follow">\n' : ''}<meta proper
 ${ld.map(d => `<script type="application/ld+json">${jsonLd(d)}</script>`).join('\n')}
 </head>
 <body>
-<header><a class="brand" href="/">DineScores</a><a class="cta" href="${esc(mapLink)}">Open the map</a></header>
+<header><a class="brand" href="/">DineScores</a><a class="cta" href="${esc(mapLink)}"${evAttrs('open_map', { via: 'header' })}>Open the map</a></header>
 <main>
 ${crumbs}
 ${body}

@@ -31,6 +31,7 @@ import vm from 'node:vm';
 import {
   SITE, STATE_NAMES, stateName, esc, slugify, displayName, restaurantPath,
   statePath, cityPath, gradeBadge, formatDate, renderPage, withAnalytics,
+  evAttrs, restaurantEvParams,
 } from '../../functions/_lib/seo.js';
 
 // Pages with fewer restaurants than this are kept (a URL Google already found
@@ -124,9 +125,16 @@ function gradeCounts(records) {
   return c;
 }
 
-function rowsTable(records, { showCity = false } = {}) {
+// A data.js record's public facts for a click event (name, grade, city, state)
+function recordEv(r, via) {
+  return evAttrs('select_restaurant', {
+    ...restaurantEvParams({ name: r.n, vetted_grade: r.vg, city: r.c, state: r.s }), via,
+  });
+}
+
+function rowsTable(records, { showCity = false, via = 'city_page' } = {}) {
   if (!records.length) return '<p class="mut">None in this set.</p>';
-  const rows = records.map(r => `<tr><td><a href="${esc(restaurantPath(r.i, r.n))}">${esc(displayName(r.n))}</a><br><span class="mut">${esc(r.a || '')}${showCity ? `, ${esc(r.c)}` : ''}</span></td><td>${gradeBadge(r.vg, score(r))}</td><td>${esc(formatDate(r.d))}</td></tr>`).join('\n');
+  const rows = records.map(r => `<tr><td><a href="${esc(restaurantPath(r.i, r.n))}"${recordEv(r, via)}>${esc(displayName(r.n))}</a><br><span class="mut">${esc(r.a || '')}${showCity ? `, ${esc(r.c)}` : ''}</span></td><td>${gradeBadge(r.vg, score(r))}</td><td>${esc(formatDate(r.d))}</td></tr>`).join('\n');
   return `<table><thead><tr><th>Restaurant</th><th>Grade</th><th>Inspected</th></tr></thead><tbody>\n${rows}\n</tbody></table>`;
 }
 
@@ -159,14 +167,14 @@ function cityPage(city, generated) {
 <p class="mut">Updated ${esc(formatDate(generated))}${sources.length ? ` &middot; Source: ${sources.map(esc).join(', ')}` : ''}</p>
 <div class="card">
 <p>DineScores has ${total} recently inspected restaurants in ${esc(name)}, ${esc(sn)}, inspected between ${esc(formatDate(oldest))} and ${esc(formatDate(city.latest))}. ${counts.A} (${pct(counts.A, total)}%) earned an A, ${counts.B + counts.C} (${pct(counts.B + counts.C, total)}%) a B or C, and ${counts.F} (${pct(counts.F, total)}%) an F.</p>
-<p><a href="/">Open the map</a> to see every ${esc(name)} restaurant, including older inspections, and filter by grade.</p>
+<p><a href="/"${evAttrs('open_map', { via: 'city_page' })}>Open the map</a> to see every ${esc(name)} restaurant, including older inspections, and filter by grade.</p>
 </div>
 <h2>Lowest recent scores in ${esc(name)}</h2>
-${rowsTable(lowest)}
+${rowsTable(lowest, { via: 'city_lowest' })}
 <h2>Perfect recent scores in ${esc(name)}</h2>
-${rowsTable(best)}
+${rowsTable(best, { via: 'city_perfect' })}
 <h2>Most recent inspections in ${esc(name)}</h2>
-${rowsTable(recent)}
+${rowsTable(recent, { via: 'city_recent' })}
 ${FAQ_HTML}`;
   const structured = [{
     '@context': 'https://schema.org',
@@ -213,7 +221,7 @@ function statePage(state, cities, generated) {
 <h2>All ${esc(sn)} cities and towns</h2>
 <ul class="cols">${all.map(c => `<li><a href="${esc(cityPath(state, c.slug))}">${esc(c.name)}</a></li>`).join('')}</ul>
 ${small.length ? `<h2>Smaller towns</h2>
-<ul class="cols">${small.map(c => `<li>${esc(c.name)}: ${c.records.map(r => `<a href="${esc(restaurantPath(r.i, r.n))}">${esc(displayName(r.n))}</a>`).join(', ')}</li>`).join('')}</ul>` : ''}
+<ul class="cols">${small.map(c => `<li>${esc(c.name)}: ${c.records.map(r => `<a href="${esc(restaurantPath(r.i, r.n))}"${recordEv(r, 'state_page')}>${esc(displayName(r.n))}</a>`).join(', ')}</li>`).join('')}</ul>` : ''}
 ${FAQ_HTML}`;
   return renderPage({
     title, description, path, body,
@@ -349,7 +357,7 @@ function privacyPage(generated) {
 <h2>What we collect</h2>
 <ul>
 <li><strong>Your location on the map.</strong> If you allow location, or tap the location button or "Low scores near me", your device's position stays in your browser: centring the map, sorting by distance and finding nearby low grades all happen there. To load the restaurants around you or around the part of the map you are looking at, the map asks our server for an area rounded out to a fixed grid at least about 3 miles (5 km) across, so a request shows roughly which part of town is on the map, never your position. Your position is never stored, and it is never sent to us or to Google Analytics.</li>
-<li><strong>How the site is used (Google Analytics).</strong> On dinescores.com we use Google Analytics 4 to count visits and see which features people use. It sets first-party cookies (named <code>_ga</code>) to tell return visits from new ones and records pages viewed, your approximate city or region (worked out by Google from your IP address, which Google Analytics does not store), device and browser type, and how you arrived. We also record actions on the map: searches, the area you pick, grade and issue filters, turning "Low scores near me" on or off, opening a restaurant or its full report, sorting, switching light or dark mode, and taps on share, directions or the official record. A restaurant action records only the restaurant's public name, grade, city and state. A search is recorded only when it looks like a restaurant, food or place name: anything containing an email address, a phone number or a street address is dropped before it leaves your browser. Google signals and ad personalisation are turned off, and the data is not used for advertising.</li>
+<li><strong>How the site is used (Google Analytics).</strong> On dinescores.com we use Google Analytics 4 to count visits and see which features people use. It sets first-party cookies (named <code>_ga</code>) to tell return visits from new ones and records pages viewed, your approximate city or region (worked out by Google from your IP address, which Google Analytics does not store), device and browser type, and how you arrived. We also record actions on the map: searches, the area you pick, grade and issue filters, turning "Low scores near me" on or off, opening a restaurant or its full report, sorting, switching light or dark mode, and taps on share, directions or the official record. On the restaurant, city and state pages we record clicks on a restaurant, on "Open the map" and on the official inspection report. A restaurant action records only the restaurant's public name, grade, city and state. A search is recorded only when it looks like a restaurant, food or place name: anything containing an email address, a phone number or a street address is dropped before it leaves your browser. Google signals and ad personalisation are turned off, and the data is not used for advertising.</li>
 <li><strong>Requests to the site, the API and the MCP server.</strong> Like any website, our host (Cloudflare) receives your IP address and the page or API request. We use the IP address only for a short time, in memory, to apply rate limits. We do not build profiles.</li>
 <li><strong>What an AI assistant sends.</strong> When an assistant uses the DineScores MCP server, it sends the search you asked for (a restaurant name, a city, coordinates or an address). We do not receive your conversation, your name or your account.</li>
 </ul>

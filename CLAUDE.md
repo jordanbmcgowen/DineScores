@@ -273,8 +273,17 @@ Cloudflare Pages builds on deploy, serves public/
   `near_me`, `near_me_alert_shown/_dismiss`, `locate`, `select_restaurant`
   and `view_report` (with `via`), `open_stack`, `sort_change`,
   `theme_toggle` (plus a `theme` user property), `share`, `directions`,
-  `official_record`, `finding_expand`. Restaurant events carry only the
-  public name, grade, city and state. Never send the user's coordinates or
+  `official_record`, `finding_expand`. The restaurant, city and state pages
+  send events too, from links marked with `evAttrs` (`functions/_lib/seo.js`;
+  one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
+  `restaurant_page`, `city_page`), `official_record` (via `page`,
+  `page_history`, `page_followup`) and `select_restaurant` (via `nearby`,
+  `city_lowest`, `city_perfect`, `city_recent`, `state_page`); the map's
+  `view_report` from a `#r/` link says `restaurant_page`, `site_page` or
+  `shared_link` (`deepLinkVia`, from the referrer's host and path). Key
+  events (set in GA4 on 2026-12-04): `view_report`, `select_restaurant`,
+  `search`, `near_me`, `directions`, `share`, `official_record`.
+  Restaurant events carry only the public name, grade, city and state. Never send the user's coordinates or
   distances. Google signals and ad personalisation are off, and a browser sending
   Global Privacy Control or Do Not Track loads nothing (`optedOut`, and the
   same check in the static tag). `/privacy/` (`privacyPage` in
