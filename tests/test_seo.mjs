@@ -320,7 +320,7 @@ await test('restaurant page: lists nearby restaurants with grades, distance and 
   assert.ok(body.includes(`href="${restaurantPath(places[0].id, '<Bad> Taco')}"`));
   assert.ok(body.includes('&lt;Bad&gt; Taco') && !body.includes('<Bad>'));
   assert.ok(body.includes('g-C') && body.includes('0.1 mi'));
-  assert.ok(body.includes('Same address'), 'a place at the same point says so');
+  assert.ok(body.includes('Under 0.1 mi'), 'a place a few doors away reads as under 0.1 mi, never as the same address');
   assert.ok(body.includes('2 Elm St, Highland Park'), 'another town is named; the page\'s own town is not');
   assert.ok(body.indexOf('Every inspection') < body.indexOf('Nearby restaurants'));
 });

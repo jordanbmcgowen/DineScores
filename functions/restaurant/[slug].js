@@ -143,7 +143,7 @@ export async function nearbyRestaurants(db, row) {
 }
 
 function formatMiles(miles) {
-  if (!Number.isFinite(miles) || miles < 0.05) return 'Same address';
+  if (!Number.isFinite(miles) || miles < 0.05) return 'Under 0.1 mi';
   return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
 }
 
