@@ -71,6 +71,18 @@ class MatchStack(unittest.TestCase):
         self.assertEqual(m['a'][:2], (32.895127, -96.802132))
         self.assertEqual(m['e'][2], "TJ's Seafood")
 
+    def test_venue_shared_by_several_restaurants_moves_none(self):
+        pois = POIS + [{'name': 'Bellagio', 'lat': 32.8955, 'lng': -96.8025, 'housenumber': ''}]
+        m = sp.match_stack(STACK, [rest('x', 'Bellagio Service Bar 3'),
+                                   rest('y', 'Bellagio Harvest Bar'), rest('g', 'Shake Shack')], pois)
+        self.assertEqual(set(m), {'g'})
+
+    def test_query_box_is_the_reach_of_the_stacks(self):
+        s, w, n, e = sp.cell_bbox(sp.cell_of(*STACK), [STACK])
+        self.assertLess(sp.distance_m(s, w, n, e), 2 * sp.MAX_MOVE_M * 1.5)
+        self.assertTrue(s < STACK[0] < n and w < STACK[1] < e)
+        self.assertIn('fast_food', sp.overpass_query((s, w, n, e)))
+
     def test_two_far_apart_namesakes_are_ambiguous(self):
         pois = POIS + [{'name': 'Starbucks', 'lat': 32.8935, 'lng': -96.8031, 'housenumber': ''}]
         self.assertNotIn('f', sp.match_stack(STACK, [rest('f', 'Starbucks')], pois))

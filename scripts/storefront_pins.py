@@ -57,6 +57,7 @@ import os
 import re
 import sys
 import time
+import threading
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -71,9 +72,17 @@ sys.path.insert(0, HERE)
 
 OVERPASS_URLS = (
     'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
     'https://overpass.private.coffee/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
 )
+WORKERS = 3              # one query at a time per worker, each worker its own server first
+# Only places that sell food: a casino, hotel or arena named like the
+# restaurants inside it ("Bellagio Service Bar 3") is not their storefront.
+FOOD_AMENITIES = 'restaurant|cafe|fast_food|bar|pub|ice_cream|food_court|biergarten'
+FOOD_SHOPS = ('supermarket|convenience|bakery|deli|butcher|confectionery|coffee|tea|'
+              'greengrocer|seafood|pastry|beverages|wine|alcohol|chocolate|cheese|'
+              'frozen_food|health_food|ice_cream|spices|nuts|food')
 CELL_DEG = 0.02          # one Overpass query per cell holding a stack
 CELL_MARGIN_DEG = 0.004  # ~400 m beyond the cell, so a stack near its edge sees its centre
 MAX_MOVE_M = 350.0       # a pin never moves farther than this from its stack
@@ -184,7 +193,12 @@ def match_stack(point, restaurants, pois):
         # the closest of the equally good ones (all within TIE_SPREAD_M)
         p = min(top, key=lambda p: distance_m(lat0, lng0, p['lat'], p['lng']))
         out[r['id']] = (round(p['lat'], 6), round(p['lng'], 6), p['name'], best)
-    return out
+    # Several restaurants of one stack on the same place: that place is the
+    # building or venue they share, not a storefront; moving them restacks them.
+    per_point = defaultdict(int)
+    for lat, lng, _, _ in out.values():
+        per_point[(lat, lng)] += 1
+    return {rid: v for rid, v in out.items() if per_point[(v[0], v[1])] == 1}
 
 
 def find_stacks(restaurants, done=()):
@@ -203,7 +217,16 @@ def cell_of(lat, lng):
     return f'{math.floor(lat / CELL_DEG)}:{math.floor(lng / CELL_DEG)}'
 
 
-def cell_bbox(cell):
+def cell_bbox(cell, points=None):
+    """The cell plus a margin, or, given the cell's stack points, only the box
+    around them that a match can reach (MAX_MOVE_M): a lone stack asks about
+    ~700 m, not the whole 2 km cell."""
+    if points:
+        m = MAX_MOVE_M / 111000.0
+        lat_m = max(abs(p[0]) for p in points)
+        ml = m / max(0.2, math.cos(math.radians(lat_m)))
+        return (min(p[0] for p in points) - m, min(p[1] for p in points) - ml,
+                max(p[0] for p in points) + m, max(p[1] for p in points) + ml)
     i, j = (int(x) for x in cell.split(':'))
     return (i * CELL_DEG - CELL_MARGIN_DEG, j * CELL_DEG - CELL_MARGIN_DEG,
             (i + 1) * CELL_DEG + CELL_MARGIN_DEG, (j + 1) * CELL_DEG + CELL_MARGIN_DEG)
@@ -212,8 +235,10 @@ def cell_bbox(cell):
 def overpass_query(bbox):
     s, w, n, e = bbox
     b = f'{s:.5f},{w:.5f},{n:.5f},{e:.5f}'
-    return (f'[out:json][timeout:90];('
-            f'nwr["name"]["amenity"]({b});nwr["name"]["shop"]({b});nwr["name"]["cuisine"]({b});'
+    return (f'[out:json][timeout:60];('
+            f'nwr["name"]["amenity"~"^({FOOD_AMENITIES})$"]({b});'
+            f'nwr["name"]["shop"~"^({FOOD_SHOPS})$"]({b});'
+            f'nwr["name"]["cuisine"]({b});'
             f');out center tags;')
 
 
@@ -232,10 +257,10 @@ def parse_overpass(payload):
     return pois
 
 
-def fetch_cell(cell, user_agent, tries=4):
-    body = urllib.parse.urlencode({'data': overpass_query(cell_bbox(cell))}).encode()
+def fetch_cell(cell, user_agent, tries=4, points=None, first=0):
+    body = urllib.parse.urlencode({'data': overpass_query(cell_bbox(cell, points))}).encode()
     for attempt in range(tries):
-        url = OVERPASS_URLS[attempt % len(OVERPASS_URLS)]
+        url = OVERPASS_URLS[(first + attempt) % len(OVERPASS_URLS)]
         req = urllib.request.Request(url, data=body, method='POST',
                                      headers={'User-Agent': user_agent})
         try:
@@ -249,7 +274,7 @@ def fetch_cell(cell, user_agent, tries=4):
             return parse_overpass(payload)
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
             print(f'  overpass {cell} try {attempt + 1}: {type(e).__name__}: {str(e)[:120]}', flush=True)
-            time.sleep(10 * (attempt + 1))
+            time.sleep(5 * (attempt + 1))
     return None
 
 
@@ -348,27 +373,50 @@ def main(argv=None):
           f'{len(todo)} cells to ask', flush=True)
 
     deadline = time.time() + args.minutes * 60
-    moves, report, asked, failed = {}, [], 0, 0
-    for cell in todo:
-        if time.time() > deadline:
-            break
-        pois = fetch_cell(cell, agent)
-        asked += 1
-        if pois is None:
-            failed += 1
-            continue
-        tried[cell] = date.today().isoformat()
-        for pt in cells[cell]:
-            rs = stacks[pt]
-            for rid, (lat, lng, poi, score) in match_stack(pt, rs, pois).items():
-                r = next(x for x in rs if x['id'] == rid)
-                if not dp.coords_plausible(lat, lng, r.get('state')):
+    moves, report = {}, []
+    counts = {'asked': 0, 'failed': 0}
+    lock = threading.Lock()
+    queue = list(todo)
+
+    def worker(n):
+        while True:
+            with lock:
+                if not queue or time.time() > deadline:
+                    return
+                cell = queue.pop(0)
+            pois = fetch_cell(cell, agent, points=cells[cell], first=n)
+            with lock:
+                counts['asked'] += 1
+                if pois is None:
+                    counts['failed'] += 1
+                    # '!date' (sorts before any date) is asked again next run; a
+                    # cell that fails twice in a row waits out the retry period
+                    # like an answered one, so a few heavy cells cannot eat
+                    # every run.
+                    once = tried.get(cell, '').startswith('!')
+                    tried[cell] = ('' if once else '!') + date.today().isoformat()
                     continue
-                moves[rid] = (lat, lng, pt[0], pt[1])
-                pins[rid] = (lat, lng)
-                report.append([rid, r['name'], r.get('address', ''), r.get('city', ''), poi,
-                               score, round(distance_m(pt[0], pt[1], lat, lng))])
-        time.sleep(QUERY_PAUSE)
+                tried[cell] = date.today().isoformat()
+                for pt in cells[cell]:
+                    rs = stacks[pt]
+                    for rid, (lat, lng, poi, score) in match_stack(pt, rs, pois).items():
+                        r = next(x for x in rs if x['id'] == rid)
+                        if not dp.coords_plausible(lat, lng, r.get('state')):
+                            continue
+                        moves[rid] = (lat, lng, pt[0], pt[1])
+                        pins[rid] = (lat, lng)
+                        report.append([rid, r['name'], r.get('address', ''), r.get('city', ''),
+                                       poi, score, round(distance_m(pt[0], pt[1], lat, lng))])
+                if counts['asked'] % 200 == 0:
+                    print(f"  {counts['asked']} cells asked, {len(moves)} moves", flush=True)
+            time.sleep(QUERY_PAUSE)
+
+    threads = [threading.Thread(target=worker, args=(n,)) for n in range(WORKERS)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    asked, failed = counts['asked'], counts['failed']
 
     write_pins(args.pins, pins)
     with open(args.tried, 'w', encoding='utf-8') as f:
@@ -388,7 +436,8 @@ def main(argv=None):
         new, moved_js = move_data_js(content, pins, max_bytes=dp.DATA_JS_MAX_BYTES)
         if moved_js:
             open(args.data_js, 'w', encoding='utf-8').write(new)
-    in_stacks = sum(len(rs) for pt, rs in stacks.items() if cell_of(*pt) in tried)
+    in_stacks = sum(len(rs) for pt, rs in stacks.items()
+                    if tried.get(cell_of(*pt), '!').startswith(date.today().isoformat()))
     msg = (f'Asked OpenStreetMap about {asked} of {len(todo)} cells ({failed} failed). '
            f'Moved {len(moves)} of {in_stacks} stacked restaurants in the cells read '
            f'to their storefronts; {moved_js} embedded records moved. '
