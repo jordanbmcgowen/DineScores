@@ -13,6 +13,7 @@ import { edgeCached, parseJson } from '../api/_utils.js';
 import {
   SITE, esc, displayName, restaurantPath, statePath, cityPath, stateName,
   slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
+  evAttrs, restaurantEvParams,
 } from '../_lib/seo.js';
 
 import { inspectionTimeline } from '../../src/inspectionTimeline.js';
@@ -123,7 +124,7 @@ export async function nearbyRestaurants(db, row) {
       const dLat = r / MILES_PER_DEG_LAT;
       const dLng = r / (MILES_PER_DEG_LAT * Math.max(Math.cos((lat * Math.PI) / 180), 0.05));
       const { results } = await db.prepare(
-        `SELECT id, name, address, city, lat, lng, vetted_grade, weighted_score, risk_score
+        `SELECT id, name, address, city, state, lat, lng, vetted_grade, weighted_score, risk_score
            FROM restaurants
           WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? AND id != ?
           LIMIT ${NEARBY_SCAN_ROWS}`
@@ -147,13 +148,14 @@ function formatMiles(miles) {
   return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
 }
 
-export function nearbySection(nearby, city) {
+export function nearbySection(nearby, city, state = '') {
   if (!nearby || !nearby.length) return '';
   const rows = nearby.map(n => {
     const g = ['A', 'B', 'C', 'F'].includes(n.vetted_grade) ? n.vetted_grade : '';
     const s = Number.isFinite(n.weighted_score) ? n.weighted_score : n.risk_score;
     const where = [n.address, n.city && n.city !== city ? n.city : ''].filter(Boolean).join(', ');
-    return `<tr><td><a href="${esc(restaurantPath(n.id, n.name))}">${esc(displayName(n.name))}</a>${where ? `<br><span class="mut">${esc(where)}</span>` : ''}</td><td>${gradeBadge(g, s)}</td><td>${esc(formatMiles(n.miles))}</td></tr>`;
+    const ev = evAttrs('select_restaurant', { ...restaurantEvParams({ state, ...n }), via: 'nearby' });
+    return `<tr><td><a href="${esc(restaurantPath(n.id, n.name))}"${ev}>${esc(displayName(n.name))}</a>${where ? `<br><span class="mut">${esc(where)}</span>` : ''}</td><td>${gradeBadge(g, s)}</td><td>${esc(formatMiles(n.miles))}</td></tr>`;
   }).join('');
   return `<h2>Nearby restaurants</h2>
 <table><thead><tr><th>Restaurant</th><th>Grade</th><th>Distance</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -182,13 +184,16 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
     ? `<ul>${summaries.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
     : '<p>No violations were recorded at the last scored inspection.</p>';
 
+  const evp = restaurantEvParams(row);
+  const official = via => evAttrs('official_record', { ...evp, via });
+
   const timeline = inspectionTimeline(history, followups);
   const historyTable = timeline.length
     ? `<table><thead><tr><th>Date</th><th>Score</th><th>Type</th><th>Result</th></tr></thead><tbody>${timeline.map(h => h.ungraded
       ? `<tr id="followup-${esc(h.id)}"><td>${esc(formatDate(h.date))}</td><td>Ungraded</td><td>Follow-up</td><td><strong>${esc(h.label)}</strong>
-         <a href="${esc(h.report_url)}" rel="nofollow noopener">Official follow-up report</a>
+         <a href="${esc(h.report_url)}" rel="nofollow noopener"${official('page_followup')}>Official follow-up report</a>
          &middot; <a href="${esc(h.path)}">Link to this follow-up</a></td></tr>`
-      : `<tr><td>${esc(formatDate(h.date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener">report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
+      : `<tr><td>${esc(formatDate(h.date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
     : '<p class="mut">No earlier inspections on file.</p>';
 
   const recentFollowup = timeline[0]?.ungraded && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
@@ -197,17 +202,17 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
 <h1>${esc(name)} health inspection</h1>
 <p class="mut">${esc(row.address || '')}${row.address ? ', ' : ''}${esc(place)}${row.zip ? ` ${esc(row.zip)}` : ''}</p>
 ${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on ${esc(formatDate(recentFollowup.date))}</strong>.
-This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener">View the official follow-up report</a>.</aside>` : ''}
+This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener"${official('page_followup')}>View the official follow-up report</a>.</aside>` : ''}
 <div class="card">
 <div class="big">${gradeBadge(grade, score)}</div>
 <p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, ${(row.inspection_count || 1) > 1 ? `a blend of the last ${Math.min(row.inspection_count, 3)} inspections` : 'from its last scored inspection'}.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} Last scored inspection ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
-<p><a href="/#r/${esc(row.id)}">Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener">Official inspection report</a>` : ''}</p>
+<p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>Official inspection report</a>` : ''}</p>
 </div>
 <h2>Violations at the last scored inspection</h2>
 ${violations}
 <h2>Every inspection</h2>
 ${historyTable}
-${nearbySection(nearby, city)}
+${nearbySection(nearby, city, state)}
 <p class="mut"><a href="/about/">How DineScores grades work</a>${cityLink ? ` &middot; <a href="${esc(cityLink)}">More ${esc(city)} restaurants</a>` : ''}</p>`;
 
   const structured = [{

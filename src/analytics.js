@@ -90,6 +90,20 @@ export function setUserProperties(props) {
   try { window.gtag('set', 'user_properties', cleanParams(props)); } catch { /* ignore */ }
 }
 
+// How a #r/<id> link reached the map: a restaurant page's "Open on the map"
+// (or its header button), another page of the site, or anything else (a
+// link someone shared, a bookmark). Reads only the referring page's host and
+// path.
+export function deepLinkVia(referrer, host) {
+  try {
+    const u = new URL(referrer);
+    if (!host || u.host !== host) return 'shared_link';
+    return u.pathname.startsWith('/restaurant/') ? 'restaurant_page' : 'site_page';
+  } catch {
+    return 'shared_link';
+  }
+}
+
 // A restaurant record's public facts, for event parameters
 export function restaurantParams(r) {
   if (!r) return {};

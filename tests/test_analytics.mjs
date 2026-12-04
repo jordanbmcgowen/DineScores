@@ -1,8 +1,9 @@
 // node tests/test_analytics.mjs
 import assert from 'node:assert/strict';
-import { cleanSearchTerm, cleanParams, restaurantParams, GA_ID, track, initAnalytics, isLiveHost, analyticsEnabled, optedOut } from '../src/analytics.js';
+import vm from 'node:vm';
+import { cleanSearchTerm, cleanParams, restaurantParams, GA_ID, track, initAnalytics, isLiveHost, analyticsEnabled, optedOut, deepLinkVia } from '../src/analytics.js';
 import { DEFAULT_GA_ID } from '../functions/_lib/analytics_id.js';
-import { withAnalytics } from '../functions/_lib/seo.js';
+import { withAnalytics, evAttrs, restaurantEvParams } from '../functions/_lib/seo.js';
 
 let tests = 0;
 const test = (name, fn) => { fn(); tests++; };
@@ -74,6 +75,79 @@ test('Global Privacy Control and Do Not Track opt out', () => {
   assert.equal(optedOut({}), false);
   assert.equal(optedOut(undefined), false);
   assert.match(withAnalytics('<head></head>'), /globalPrivacyControl===true\|\|n\.doNotTrack==='1'/);
+});
+
+// Runs the page tag the way a browser would and returns what it queued
+function runTag(html, { hostname = 'dinescores.com', nav = {} } = {}) {
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const listeners = [];
+  const ctx = {
+    location: { hostname },
+    navigator: nav,
+    document: {
+      createElement: () => ({}),
+      head: { appendChild() {} },
+      addEventListener: (type, fn) => listeners.push({ type, fn }),
+    },
+  };
+  ctx.window = ctx;
+  vm.runInNewContext(script, ctx);
+  return { ctx, listeners };
+}
+
+// An attribute value as the browser hands it to getAttribute
+function attr(html, name) {
+  const m = html.match(new RegExp(` ${name}="([^"]*)"`));
+  return m && m[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+function clickLink(listeners, linkHtml) {
+  const link = { getAttribute: n => attr(linkHtml, n) };
+  const target = { closest: sel => (sel === 'a[data-ev]' && attr(linkHtml, 'data-ev') !== null ? link : null) };
+  for (const l of listeners) if (l.type === 'click') l.fn({ target });
+}
+
+test('a marked link sends its event with its public parameters', () => {
+  const { ctx, listeners } = runTag(withAnalytics('<head></head>'));
+  assert.equal(listeners.filter(l => l.type === 'click').length, 1);
+  const row = { name: `Joe's "Grill" </script> & Bar`, vetted_grade: 'B', city: 'Dallas', state: 'tx', lat: 32.7, lng: -96.8 };
+  const link = `<a href="/#r/1"${evAttrs('open_map', { ...restaurantEvParams(row), via: 'restaurant_page' })}>Open</a>`;
+  assert.ok(!link.includes('</script>') && link.split('"').length === 7, 'the attribute is escaped: three attributes, six quotes');
+  clickLink(listeners, link);
+  const sent = ctx.dataLayer.filter(a => a[0] === 'event');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0][1], 'open_map');
+  assert.deepEqual({ ...sent[0][2] }, {
+    restaurant_name: `Joe's "Grill" </script> & Bar`, grade: 'B', city: 'Dallas', state: 'TX', via: 'restaurant_page',
+  });
+  assert.ok(!('lat' in sent[0][2]) && !('lng' in sent[0][2]), 'never a position');
+  clickLink(listeners, '<a href="/about/">About</a>');
+  assert.equal(ctx.dataLayer.filter(a => a[0] === 'event').length, 1, 'an unmarked link sends nothing');
+});
+
+test('event attributes refuse bad names and keep only short public values', () => {
+  assert.equal(evAttrs('Open-Map', { via: 'x' }), '');
+  assert.equal(evAttrs('', {}), '');
+  const a = evAttrs('official_record', { via: 'page', 'bad key': 'x', n: 3, o: { x: 1 }, long: 'y'.repeat(150), empty: '' });
+  const p = JSON.parse(attr(a, 'data-evp'));
+  assert.deepEqual(Object.keys(p).sort(), ['long', 'n', 'via']);
+  assert.equal(p.long.length, 100);
+  assert.deepEqual(restaurantEvParams({ name: 'X', vetted_grade: 'Z', city: 'Waco', state: 'tx' }),
+    { restaurant_name: 'X', grade: '', city: 'Waco', state: 'TX' });
+});
+
+test('no listener where the tag does not run (preview host, GPC)', () => {
+  assert.equal(runTag(withAnalytics('<head></head>'), { hostname: 'abc.dinescores.pages.dev' }).listeners.length, 0);
+  assert.equal(runTag(withAnalytics('<head></head>'), { nav: { globalPrivacyControl: true } }).listeners.length, 0);
+});
+
+test('a map deep link says where it came from', () => {
+  assert.equal(deepLinkVia('https://dinescores.com/restaurant/joes-grill-0123456789abcdef', 'dinescores.com'), 'restaurant_page');
+  assert.equal(deepLinkVia('https://dinescores.com/inspections/tx/dallas/', 'dinescores.com'), 'site_page');
+  assert.equal(deepLinkVia('https://www.google.com/', 'dinescores.com'), 'shared_link');
+  assert.equal(deepLinkVia('', 'dinescores.com'), 'shared_link');
+  assert.equal(deepLinkVia(undefined, 'dinescores.com'), 'shared_link');
+  assert.equal(deepLinkVia('https://dinescores.com/restaurant/x', ''), 'shared_link');
 });
 
 console.log(`test_analytics: ${tests} tests passed`);

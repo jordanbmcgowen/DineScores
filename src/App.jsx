@@ -14,7 +14,7 @@ import { lowScoresNear, lowScoreAt, NEAR_RADIUS_M } from './nearMe.js';
 import { LAZY_LIMIT, trimLazy, makeProtector, viewLoadBox, boxAround, fillMissingCoords } from './recordPool.js';
 import { newestByArea } from './sourceLag.js';
 import { reopenedLabel } from './reopened.js';
-import { track, setUserProperties, restaurantParams, cleanSearchTerm } from './analytics.js';
+import { track, setUserProperties, restaurantParams, cleanSearchTerm, deepLinkVia } from './analytics.js';
 
 // Below this zoom the embedded overview is enough; above it, lazy-load the
 // uncapped records for whatever is in view from the D1 API.
@@ -460,7 +460,7 @@ export default function App() {
     const openRec = (rec) => {
       setPreview(rec);
       setSelectedRestaurant(rec);
-      track('view_report', { ...restaurantParams(rec), via: 'shared_link' });
+      track('view_report', { ...restaurantParams(rec), via: deepLinkVia(document.referrer, window.location.host) });
       if (rec.lt && rec.ln) setFlyTo({ lng: rec.ln, lat: rec.lt, zoom: 16, key: Date.now() });
     };
     const rec = seeded.find(x => x.i === m[1]);

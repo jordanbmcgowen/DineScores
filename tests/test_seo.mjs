@@ -190,6 +190,8 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   const dallas = fs.readFileSync(path.join(out, 'inspections/tx/dallas/index.html'), 'utf8');
   assert.ok(dallas.includes('<h1>Dallas, TX restaurant health inspections</h1>'));
   assert.ok(dallas.includes('/restaurant/place-0-d000000000000000'));
+  assert.ok(dallas.includes('data-ev="select_restaurant"') && dallas.includes('&quot;via&quot;:&quot;city_lowest&quot;'));
+  assert.ok(dallas.includes('data-ev="open_map" data-evp="{&quot;via&quot;:&quot;city_page&quot;}"'));
   assert.ok(!dallas.includes('noindex'));
   const tiny = fs.readFileSync(path.join(out, 'inspections/tx/tiny/index.html'), 'utf8');
   assert.ok(tiny.includes('noindex, follow'), 'thin city pages are not indexed');
@@ -201,6 +203,7 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.ok(!state.includes('/inspections/tx/tiny/'), 'the state page never links a noindex city page');
   assert.ok(state.includes('Smaller towns') && state.includes('/restaurant/lone-diner-e000000000000000'),
     "a small town's restaurants are listed on the state page instead");
+  assert.ok(state.includes('&quot;via&quot;:&quot;state_page&quot;'));
   const pages = fs.readFileSync(path.join(out, 'sitemap-pages.xml'), 'utf8');
   assert.ok(pages.includes('https://dinescores.com/inspections/tx/dallas/'));
   assert.ok(!pages.includes('/tiny/'));
@@ -323,6 +326,24 @@ await test('restaurant page: lists nearby restaurants with grades, distance and 
   assert.ok(body.includes('Under 0.1 mi'), 'a place a few doors away reads as under 0.1 mi, never as the same address');
   assert.ok(body.includes('2 Elm St, Highland Park'), 'another town is named; the page\'s own town is not');
   assert.ok(body.indexOf('Every inspection') < body.indexOf('Nearby restaurants'));
+  const nearbyLink = body.match(new RegExp(`<a href="${restaurantPath(places[0].id, '<Bad> Taco').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"([^>]*)>`))[1];
+  assert.ok(nearbyLink.includes('data-ev="select_restaurant"') && nearbyLink.includes('&quot;via&quot;:&quot;nearby&quot;'));
+  assert.ok(nearbyLink.includes('&quot;grade&quot;:&quot;C&quot;') && nearbyLink.includes('&quot;state&quot;:&quot;TX&quot;'));
+});
+
+await test('restaurant page: the map, official report and header links send events, with no position', () => {
+  const followups = [];
+  const history = [{ inspection_date: '2026-10-01', risk_score: 80, inspection_type: 'Routine', results: 'Pass', source_url: 'https://example.gov/r/0' }];
+  const page = renderRestaurant(ROW, history, null, followups, []);
+  const evs = [...page.matchAll(/ data-ev="([a-z_]+)" data-evp="([^"]*)"/g)]
+    .map(m => [m[1], JSON.parse(m[2].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))]);
+  const vias = evs.map(([e, p]) => `${e}:${p.via}`);
+  assert.deepEqual(vias.sort(), ['official_record:page', 'official_record:page_history', 'open_map:header', 'open_map:restaurant_page'].sort());
+  const map = evs.find(([e, p]) => e === 'open_map' && p.via === 'restaurant_page')[1];
+  assert.deepEqual(map, { restaurant_name: ROW.name, grade: 'F', city: 'Dallas', state: 'TX', via: 'restaurant_page' });
+  for (const [, p] of evs) {
+    assert.ok(!Object.keys(p).some(k => /lat|lng|mile|dist|zip|address/.test(k)), 'public facts only');
+  }
 });
 
 console.log(`test_seo: ${passed} passed`);
