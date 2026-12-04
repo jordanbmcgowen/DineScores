@@ -6,7 +6,7 @@ import path from 'node:path';
 import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage } from '../functions/_lib/seo.js';
 import { handleGet as restaurantGet, renderRestaurant, nearbyRestaurants, NEARBY_COUNT } from '../functions/restaurant/[slug].js';
 import { handleGet as sitemapGet, renderSitemap } from '../functions/sitemaps/[file].js';
-import { buildSeo, groupCities, loadCitySizes, MIN_INDEXED_CITY } from '../scripts/seo/build_seo.mjs';
+import { buildSeo, groupCities, loadCitySizes, loadDatabaseTotal, aboutCount, MIN_INDEXED_CITY } from '../scripts/seo/build_seo.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -159,6 +159,25 @@ await test('a city is ranked on its size in the database, not on the sample data
   buildSeo({ dataFile: data, out: dir });
   const before = fs.readFileSync(path.join(dir, 'inspections', 'index.html'), 'utf8');
   assert.ok(before.indexOf('Salt Lake City, UT') < before.indexOf('New York, NY'), 'without counts the sample ranks');
+});
+
+await test('the restaurant count in the copy is the database total, rounded', () => {
+  assert.equal(aboutCount(735680), 'about 736,000');
+  assert.equal(aboutCount(1499), 'about 1,000');
+  assert.equal(aboutCount(0), 'hundreds of thousands of');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'total-'));
+  const file = path.join(dir, 'sizes.json');
+  fs.writeFileSync(file, JSON.stringify({ total: 735680, sizes: { 'Dallas|TX': 3 } }));
+  assert.equal(loadDatabaseTotal(file), 735680);
+  assert.equal(loadDatabaseTotal(path.join(dir, 'missing.json')), 0);
+  const data = path.join(dir, 'data.js');
+  fs.writeFileSync(data, `window.DATA = ${JSON.stringify([{ i: '1', n: 'A', c: 'Dallas', s: 'TX', d: '2026-11-01', vg: 'A', ws: 95 }])};\n`);
+  buildSeo({ dataFile: data, out: dir, sizesFile: file });
+  for (const f of ['inspections/index.html', 'llms.txt']) {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.ok(/about 736,000/i.test(text), `${f} carries the database total`);
+    assert.ok(!text.includes('376,000'), `${f} drops the old count`);
+  }
 });
 
 await test('cities merge spellings that slug alike and keep the common one', () => {

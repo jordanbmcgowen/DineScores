@@ -88,6 +88,26 @@ export function loadCitySizes(file) {
   }
 }
 
+// The database's restaurant count (the same file's `total`), rounded for
+// copy: "about 736,000". The pages said "about 376,000" from 2026-11 until
+// the count had doubled. 0 when the file is missing.
+export function loadDatabaseTotal(file) {
+  try {
+    const total = Number(JSON.parse(fs.readFileSync(file, 'utf8')).total);
+    return Number.isFinite(total) && total > 0 ? total : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function aboutCount(total) {
+  if (!(total >= 1000)) return 'hundreds of thousands of';
+  const rounded = String(Math.round(total / 1000) * 1000).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `about ${rounded}`;
+}
+
+const upperFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export function groupCities(records, sizes = {}) {
   const states = new Map();
   for (const r of records) {
@@ -233,7 +253,7 @@ ${FAQ_HTML}`;
   });
 }
 
-function indexPage(states, generated, total) {
+function indexPage(states, generated, total, dbTotal = 0) {
   const codes = [...states.keys()].sort((a, b) => stateName(a).localeCompare(stateName(b)));
   const top = [];
   for (const cities of states.values()) top.push(...cities.values());
@@ -242,7 +262,7 @@ function indexPage(states, generated, total) {
   const description = `Look up restaurant health inspection scores and A to F grades from official health department records in ${codes.length} states and ${top.length} cities. Updated weekly.`;
   const body = `
 <h1>Restaurant health inspections by state and city</h1>
-<p class="mut">Updated ${esc(formatDate(generated))} &middot; ${total} recently inspected restaurants listed here, and about 376,000 on the map</p>
+<p class="mut">Updated ${esc(formatDate(generated))} &middot; ${total} recently inspected restaurants listed here, and ${aboutCount(dbTotal)} on the map</p>
 <h2>States</h2>
 <ul class="cols">${codes.map(st => `<li><a href="${esc(statePath(st))}">${esc(stateName(st))}</a> <span class="mut">(${states.get(st).size} cities)</span></li>`).join('')}</ul>
 <h2>Popular cities</h2>
@@ -410,14 +430,14 @@ ${urls.map(([p, d]) => `<url><loc>${esc(SITE + p)}</loc><lastmod>${d}</lastmod><
 `;
 }
 
-function llmsTxt(states, generated, total) {
+function llmsTxt(states, generated, total, dbTotal = 0) {
   const top = [];
   for (const cities of states.values()) top.push(...cities.values());
   top.sort((a, b) => b.size - a.size || b.records.length - a.records.length);
   const codes = [...states.keys()].sort((a, b) => stateName(a).localeCompare(stateName(b)));
   return `# DineScores
 
-> DineScores (${SITE}) shows restaurant health inspection results from official city, county and state health department records across the United States, with an A, B, C or F grade for each restaurant. About 376,000 restaurants in ${codes.length} states, refreshed weekly (last update ${generated}).
+> DineScores (${SITE}) shows restaurant health inspection results from official city, county and state health department records across the United States, with an A, B, C or F grade for each restaurant. ${upperFirst(aboutCount(dbTotal))} restaurants in ${codes.length} states, refreshed weekly (last update ${generated}).
 
 Each restaurant has a page at ${SITE}/restaurant/<name>-<id> with its grade, latest inspection date, the violations recorded and its inspection history, plus a link to the health department's own report. City pages list a city's lowest and highest recent scores.
 
@@ -461,6 +481,7 @@ export function buildSeo({ dataFile, out, sizesFile }) {
   const { records, generated } = loadData(dataFile);
   const states = groupCities(records, sizesFile ? loadCitySizes(sizesFile) : {});
   const total = [...states.values()].reduce((n, cs) => n + [...cs.values()].reduce((m, c) => m + c.records.length, 0), 0);
+  const dbTotal = sizesFile ? loadDatabaseTotal(sizesFile) : 0;
 
   fs.rmSync(path.join(out, 'inspections'), { recursive: true, force: true });
   let pages = 0;
@@ -474,14 +495,14 @@ export function buildSeo({ dataFile, out, sizesFile }) {
     }
     write(out, `${statePath(st)}cities.json`, JSON.stringify(index));
   }
-  write(out, 'inspections/index.html', indexPage(states, generated, total));
+  write(out, 'inspections/index.html', indexPage(states, generated, total, dbTotal));
   write(out, 'about/index.html', aboutPage(generated, states));
   write(out, 'developers/index.html', developersPage(generated));
   write(out, 'privacy/index.html', privacyPage(generated));
   write(out, 'robots.txt', robotsTxt());
   write(out, 'sitemap.xml', sitemapIndex(generated));
   write(out, 'sitemap-pages.xml', pagesSitemap(states, generated));
-  write(out, 'llms.txt', llmsTxt(states, generated, total));
+  write(out, 'llms.txt', llmsTxt(states, generated, total, dbTotal));
   return { states: states.size, cities: pages, records: total };
 }
 
