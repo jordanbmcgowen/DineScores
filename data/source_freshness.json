@@ -464,16 +464,14 @@
    "latest": "2026-12-01"
   },
   "MHD Oregon counties": {
-   "fail_streak": 2,
    "last_run": {
-    "alert": true,
     "at": "2026-12-04",
-    "detail": "MHD portal blocked this run: not fetched \u2014 Lane County OR (portal blocked), Marion County OR (portal blocked), Jackson County OR (portal blocked), Deschutes County OR (portal blocked), Linn County OR (portal blocked), Benton County OR (portal blocked), Yamhill County OR (portal blocked), Douglas Cou",
-    "fail_streak": 2,
-    "latest": "",
-    "records": 0,
-    "status": "blocked"
-   }
+    "detail": "",
+    "latest": "2026-11-20",
+    "records": 3633,
+    "status": "ok"
+   },
+   "latest": "2026-11-20"
   },
   "MHD West Virginia counties": {
    "last_run": {
@@ -1056,7 +1054,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261204T104531Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261204T155027Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1067,45 +1065,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 10945,
-    "regex": 3530
+    "jev": 7050,
+    "regex": 936
    },
    "summary": {
-    "jev": 12716,
-    "regex": 1759
+    "jev": 7401,
+    "regex": 585
    }
   },
-  "distinct_texts": 12393,
-  "elapsed_s": 105.8,
+  "distinct_texts": 6984,
+  "elapsed_s": 77.4,
   "f_vs_regex": {
-   "agree": 3869,
-   "jev_only": 16,
-   "regex_only": 1
+   "agree": 2434,
+   "jev_only": 6,
+   "regex_only": 34
   },
-  "lines": 14475,
-  "lines_with_judgment": 14475,
+  "lines": 7986,
+  "lines_with_judgment": 7986,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 14,
-   "hazard_verified_alone": 411,
-   "input_tokens": 42259793,
-   "latency_max": 0.6145923137664795,
-   "latency_total": 259.8958728313446,
-   "lines_asked": 12306,
-   "lines_cached": 87,
+   "hazard_changed_on_verify": 9,
+   "hazard_verified_alone": 366,
+   "input_tokens": 25218838,
+   "latency_max": 1.2936437129974365,
+   "latency_total": 168.85634469985962,
+   "lines_asked": 6977,
+   "lines_cached": 7,
    "lines_fallback": 0,
-   "lines_judged": 12306,
+   "lines_judged": 6977,
    "mode": "decide",
-   "output_tokens": 7204195,
+   "output_tokens": 4161335,
    "request_failures": 0,
-   "requests": 1437
+   "requests": 948
   },
   "record_errors": 0,
-  "records": 7696,
-  "records_with_violations": 3886,
+  "records": 3633,
+  "records_with_violations": 2474,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1189,6 +1187,10 @@
    "group": "Austin",
    "latest": "2026-11-06"
   },
+  "Baker County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-09"
+  },
   "Barron County Department of Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
    "hold": {
@@ -1206,6 +1208,10 @@
   "Beckley-Raleigh WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-25"
+  },
+  "Benton County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
   },
   "Benton-Franklin WA Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -1470,6 +1476,10 @@
    "group": "MHD metros",
    "latest": "2026-11-25"
   },
+  "Clatsop County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
+  },
   "Clay County Public Health Center": {
    "group": "Clay County MO",
    "latest": "2026-11-25"
@@ -1490,9 +1500,17 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-12-02"
   },
+  "Columbia County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
+  },
   "Columbia/Boone County Public Health": {
    "group": "Columbia MO",
    "latest": "2026-11-25"
+  },
+  "Coos County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
   },
   "Corpus Christi-Nueces County Public Health District": {
    "group": "Corpus Christi",
@@ -1501,6 +1519,14 @@
   "Coshocton County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
+  },
+  "Crook County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-16"
+  },
+  "Curry County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
   },
   "Cuyahoga County Health Dept": {
    "group": "MHD metros (midweek)",
@@ -1538,6 +1564,16 @@
    "group": "Denton",
    "latest": "2026-11-25"
   },
+  "Deschutes County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "hold": {
+    "date": "2026-10-14",
+    "failures": {
+     "2026-10-14|DB19D786-9D15-4338-B6C8-40B33F1183D5": 1
+    }
+   },
+   "latest": "2026-10-13"
+  },
   "Detroit Open Data": {
    "group": "Detroit",
    "latest": "2026-11-13"
@@ -1563,6 +1599,10 @@
   "Douglas County Health Dept": {
    "group": "Omaha",
    "latest": "2026-11-25"
+  },
+  "Douglas County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
   },
   "Dunn County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -1736,6 +1776,10 @@
    "group": "MHD West Virginia counties",
    "latest": "2026-11-24"
   },
+  "Harney County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-12"
+  },
   "Harris County Public Health": {
    "given_up": [
     "2026-03-11|667b425a-4f68-4756-9823-51b301fb3045",
@@ -1786,6 +1830,16 @@
    "group": "MHD Ohio counties",
    "latest": "2026-11-23"
   },
+  "Hood River County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "hold": {
+    "date": "2026-09-01",
+    "failures": {
+     "2026-09-01|AAF1978F-9949-4FE6-9CCC-DB0A77C7C118": 1
+    }
+   },
+   "latest": "2026-08-31"
+  },
   "Houston Health Dept": {
    "group": "houston",
    "latest": "2026-11-24"
@@ -1816,6 +1870,10 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-12-02"
   },
+  "Jackson County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
+  },
   "Jackson County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-24"
@@ -1824,6 +1882,10 @@
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-02"
   },
+  "Jefferson County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
+  },
   "Jefferson County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-18"
@@ -1831,6 +1893,10 @@
   "Johnson County MO Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-11-30"
+  },
+  "Josephine County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
   },
   "Juneau County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -1855,6 +1921,10 @@
   "King County Open Data": {
    "group": "Seattle",
    "latest": "2026-11-25"
+  },
+  "Klamath County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
   },
   "Knox County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -1888,6 +1958,10 @@
    ],
    "group": "Lake County IL",
    "latest": "2026-11-25"
+  },
+  "Lane County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
   },
   "Langlade County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -1923,6 +1997,10 @@
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-02"
   },
+  "Lincoln County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
+  },
   "Lincoln-Lancaster County Health Department": {
    "group": "Lincoln NE",
    "hold": {
@@ -1937,6 +2015,10 @@
     }
    },
    "latest": "2025-12-02"
+  },
+  "Linn County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
   },
   "Livingston County Health Department": {
    "group": "Michigan counties",
@@ -2000,6 +2082,10 @@
    ],
    "group": "Maine",
    "latest": "2026-10-23"
+  },
+  "Malheur County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-19"
   },
   "Manitowoc County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -2474,6 +2560,10 @@
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
   },
+  "Marion County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
+  },
   "Marion County Public Health (IN)": {
    "group": "Marion County IN",
    "hold": {
@@ -2676,6 +2766,10 @@
   "North Carolina county health departments": {
    "group": "North Carolina",
    "latest": "2026-11-27"
+  },
+  "North Central Public Health OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-19"
   },
   "North Dakota Health & Human Services": {
    "group": "North Dakota",
@@ -3006,6 +3100,10 @@
   "Polk County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-18"
+  },
+  "Polk County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
   },
   "Portage County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -3352,6 +3450,10 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-12-02"
   },
+  "Tillamook County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
+  },
   "Trempealeau County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-25"
@@ -3360,9 +3462,17 @@
    "group": "MHD Ohio counties",
    "latest": "2026-11-30"
   },
+  "Umatilla County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
+  },
   "Union County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-11-25"
+  },
+  "Union County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-19"
   },
   "Utah County Health Dept": {
    "group": "MHD metros",
@@ -3631,6 +3741,10 @@
     }
    },
    "latest": "2026-11-16"
+  },
+  "Yamhill County OR Health Dept": {
+   "group": "MHD Oregon counties",
+   "latest": "2026-11-20"
   },
   "Yavapai County Health Dept": {
    "group": "MHD metros (Thursday)",
