@@ -29,6 +29,12 @@ def _sunday():
 
 
 class MaineTest(unittest.TestCase):
+    def test_failed_caps_at_c(self):
+        self.assertEqual(dp.ME_FAILED_RISK_CAP, 79)
+        self.assertEqual(dp._me_capped(84, True), 79)     # a failed visit is never an A or B
+        self.assertEqual(dp._me_capped(62, True), 62)     # a cap only lowers
+        self.assertEqual(dp._me_capped(84, False), 84)
+
     def test_results_page(self):
         rows = dp._me_parse_results(_load('maine', 'results_2026-10-22.html'), '2026-10-22', '2026-10-22')
         self.assertEqual(len(rows), 29)
