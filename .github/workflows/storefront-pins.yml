@@ -32,6 +32,9 @@ on:
       minutes:
         description: 'Minutes of OpenStreetMap queries (one a second)'
         default: '240'
+      near:
+        description: "Optional 'lat,lng,km': ask the cells near this point first (e.g. '32.90,-96.80,60' for Dallas)"
+        default: ''
 
 permissions:
   contents: read
@@ -67,6 +70,7 @@ jobs:
       - name: Match stacked restaurants to OpenStreetMap storefronts
         env:
           MINUTES: ${{ inputs.minutes || '240' }}
+          NEAR: ${{ inputs.near || '' }}
         run: |
           mkdir -p out
           cp data/storefront_pins.json out/storefront_pins.json 2>/dev/null || echo '{}' > out/storefront_pins.json
@@ -74,7 +78,8 @@ jobs:
           python3 scripts/storefront_pins.py \
             --pins out/storefront_pins.json --tried out/storefront_tried.json \
             --sql out/storefronts.sql --report out/storefront_moves.csv \
-            --minutes "$MINUTES" --summary "$GITHUB_STEP_SUMMARY"
+            --minutes "$MINUTES" --summary "$GITHUB_STEP_SUMMARY" \
+            ${NEAR:+--near "$NEAR"}
 
       - name: Upload the moves
         uses: actions/upload-artifact@v4
