@@ -213,7 +213,11 @@ Cloudflare Pages builds on deploy, serves public/
   at 500k rows and failed uncached requests with Worker error 1101
   (2026-11-28). Responses carry `X-Edge-Cache: HIT|MISS`; only 2xx responses with a
   positive max-age are stored (a 503 while D1 is down must never be pinned
-  for an hour), and a fresh deploy or an hour clears them.
+  for an hour). A deploy does NOT clear them: the key is the URL alone, so
+  each datacenter keeps its copy for the response's max-age (an hour for the
+  API, six hours for `/restaurant/` pages). On 2026-12-04 the new "Nearby
+  restaurants" table reached a cached page only once its copy expired; a
+  query string (`?v=1`) is a new key and shows the deployed code at once.
 - **Public API and MCP server (for AI assistants)**: `/api/v1/*`
   (`functions/api/v1/[[path]].js`, queries and the public record shape in
   `functions/_lib/public_api.js`, OpenAPI at `/api/v1/openapi.json`) and a
