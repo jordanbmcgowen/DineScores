@@ -5,8 +5,9 @@
 // Needs `npm install` (the fonts come from @fontsource-variable) and
 // Playwright with Chromium. Run from the repository root:
 //   node scripts/brand/render_social_cards.cjs
-// The restaurant and state counts are written in social-card.html; update
-// them there (data/city_sizes.json has the database total).
+// The restaurant count is written in social-card.html; update it there
+// (data/city_sizes.json has the database total). No state count on the card:
+// coverage is heading for all 50 (Jordan, 2026-12-04).
 const path = require('path');
 const { chromium } = require('playwright');
 
