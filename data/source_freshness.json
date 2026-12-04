@@ -341,17 +341,17 @@
    "latest": "2026-11-18"
   },
   "HealthSpace Wisconsin": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-03",
-    "detail": "Barron County Department of Health and Human Services: 1 facilities or reports unread; City of Milwaukee Health Department: 56 facilities or reports unread; City of Racine Public Health Department: 1 facilities or reports unread; Dunn County Health Department: 1 facilities or reports unread; Hales C",
-    "fail_streak": 1,
-    "latest": "2026-12-02",
-    "records": 10980,
+    "alert": true,
+    "at": "2026-12-04",
+    "detail": "City of Milwaukee Health Department: 2 facilities or reports unread; Rock County Public Health: 1 facilities or reports unread",
+    "fail_streak": 2,
+    "latest": "2026-12-04",
+    "records": 395,
     "status": "error"
    },
-   "latest": "2026-12-02"
+   "latest": "2026-12-04"
   },
   "Kansas City": {
    "last_run": {
@@ -454,12 +454,15 @@
    "latest": "2026-11-19"
   },
   "MHD Ohio counties": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-03",
-    "detail": "",
-    "latest": "2026-12-01",
-    "records": 128,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-04",
+    "detail": "MHD portal blocked this run: not fetched \u2014 Morrow County OH (portal blocked), Wyandot County OH (portal blocked), Knox County OH (portal blocked), Carroll County OH (portal blocked), Guernsey County OH (portal blocked), Harrison County OH (portal blocked), Galion OH (portal blocked), Massillon OH (p",
+    "fail_streak": 1,
+    "latest": "",
+    "records": 0,
+    "status": "blocked"
    },
    "latest": "2026-12-01"
   },
@@ -474,12 +477,15 @@
    "latest": "2026-11-20"
   },
   "MHD West Virginia counties": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-03",
-    "detail": "",
-    "latest": "2026-11-24",
-    "records": 122,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-04",
+    "detail": "MHD portal blocked this run: not fetched \u2014 Jefferson County WV (portal blocked), Fayette County WV (portal blocked), Boone County WV (portal blocked), Marion County WV (portal blocked), Morgan County WV (portal blocked), Grafton-Taylor WV (portal blocked), Monongalia County WV (portal blocked), Putn",
+    "fail_streak": 1,
+    "latest": "",
+    "records": 0,
+    "status": "blocked"
    },
    "latest": "2026-12-02"
   },
@@ -494,17 +500,17 @@
    "latest": "2026-11-29"
   },
   "MHD metros (Thursday)": {
-   "fail_streak": 2,
+   "fail_streak": 3,
    "last_run": {
-    "alert": true,
+    "alert": false,
     "at": "2026-12-04",
-    "detail": "MHD portal blocked this run",
-    "fail_streak": 2,
-    "latest": "2026-11-03",
-    "records": 6164,
+    "detail": "MHD portal blocked this run: not fetched \u2014 Christian County MO (portal blocked), Benton-Franklin WA (portal blocked), Walla Walla County WA (portal blocked), Hancock County IL (portal blocked), Island County WA (portal blocked), Navajo County AZ (portal blocked), Adams County WA (portal blocked), Cl",
+    "fail_streak": 3,
+    "latest": "2026-12-03",
+    "records": 4039,
     "status": "blocked"
    },
-   "latest": "2026-12-02"
+   "latest": "2026-12-03"
   },
   "MHD metros (midweek)": {
    "last_run": {
@@ -962,6 +968,16 @@
    },
    "latest": "2026-12-03"
   },
+  "Springfield-Greene County MO": {
+   "last_run": {
+    "at": "2026-12-04",
+    "detail": "window starts 2026-11-26; the feed reaches back to 2026-11-27 only, so earlier days are not available",
+    "latest": "2026-12-04",
+    "records": 42,
+    "status": "ok"
+   },
+   "latest": "2026-12-04"
+  },
   "Ventura County": {
    "last_run": {
     "at": "2026-12-04",
@@ -1054,7 +1070,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261204T155027Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261204T224323Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1065,45 +1081,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 7050,
-    "regex": 936
+    "jev": 8734,
+    "regex": 2461
    },
    "summary": {
-    "jev": 7401,
-    "regex": 585
+    "jev": 9770,
+    "regex": 1425
    }
   },
-  "distinct_texts": 6984,
-  "elapsed_s": 77.4,
+  "distinct_texts": 9921,
+  "elapsed_s": 29.5,
   "f_vs_regex": {
-   "agree": 2434,
-   "jev_only": 6,
-   "regex_only": 34
+   "agree": 2896,
+   "jev_only": 11,
+   "regex_only": 0
   },
-  "lines": 7986,
-  "lines_with_judgment": 7986,
+  "lines": 11195,
+  "lines_with_judgment": 11195,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 9,
-   "hazard_verified_alone": 366,
-   "input_tokens": 25218838,
-   "latency_max": 1.2936437129974365,
-   "latency_total": 168.85634469985962,
-   "lines_asked": 6977,
-   "lines_cached": 7,
+   "hazard_changed_on_verify": 0,
+   "hazard_verified_alone": 2,
+   "input_tokens": 600291,
+   "latency_max": 0.5088574886322021,
+   "latency_total": 4.913079023361206,
+   "lines_asked": 179,
+   "lines_cached": 9742,
    "lines_fallback": 0,
-   "lines_judged": 6977,
+   "lines_judged": 179,
    "mode": "decide",
-   "output_tokens": 4161335,
+   "output_tokens": 102540,
    "request_failures": 0,
-   "requests": 948
+   "requests": 17
   },
   "record_errors": 0,
-  "records": 3633,
-  "records_with_violations": 2474,
+  "records": 4476,
+  "records_with_violations": 2907,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1193,13 +1209,7 @@
   },
   "Barron County Department of Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
-   "hold": {
-    "date": "2026-03-09",
-    "failures": {
-     "2026-03-09|41283F518B0420E086258DB5006AC572": 1
-    }
-   },
-   "latest": "2026-03-08"
+   "latest": "2026-11-24"
   },
   "Bayfield County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -1382,77 +1392,17 @@
   "City of Milwaukee Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "hold": {
-    "date": "2025-12-04",
+    "date": "2026-11-17",
     "failures": {
-     "2025-12-04|B7B16D32CEC6192986258D56005B3A50": 1,
-     "2025-12-05|DBB035086E3E6CD986258D570071C74B": 1,
-     "2026-01-06|5DD201BA1F89AE0086258D77006FE9DE": 1,
-     "2026-01-07|19C3F8E0822FAF1586258D780071C437": 1,
-     "2026-01-08|E88A3ED8661D167186258D7900714350": 1,
-     "2026-01-13|9B141C4D7F17814186258D7F005B7A23": 1,
-     "2026-01-20|37ECF455E3B0AE3B86258D86004D2353": 1,
-     "2026-02-16|DB83BABF394EB24186258DA0006FE2FB": 1,
-     "2026-02-17|0BBFC25F411FFB8686258DA10062CDEA": 1,
-     "2026-03-09|74D6C8D02A4568BE86258DB500758643": 1,
-     "2026-03-17|3444F95EC5DE8BF686258DBE004CEE79": 1,
-     "2026-04-06|ED4A033039BCE48286258DD1006587BC": 1,
-     "2026-04-08|8652DD517FD1BBB486258DD30054A802": 1,
-     "2026-04-16|C9D701C86D1B5AE786258DDB006B8C0A": 1,
-     "2026-04-17|E830221AFB87171486258DDF004F565F": 1,
-     "2026-04-20|530ED8E2A753F4CE86258DDF004E03BB": 1,
-     "2026-04-21|535A81B4FB79C8F886258DE0007C18FB": 1,
-     "2026-04-21|C3867E3D9CF4005286258DE0006186CB": 1,
-     "2026-05-04|3954D4D11AD8D90C86258DED0070D545": 1,
-     "2026-05-11|67AC5FA86E82C5BE86258DF4005DD0B1": 1,
-     "2026-05-12|23057815410ED10E86258DF5006D7012": 1,
-     "2026-05-14|F82DEB003EE4139486258DF80060F584": 1,
-     "2026-05-20|2B67A2FEFDB9CD2C86258DFD00707434": 1,
-     "2026-05-28|FBEB3337C9A3456D86258E05005C6788": 1,
-     "2026-06-10|E483FE371CAD16AA86258E12005F9B9D": 1,
-     "2026-06-23|0B66D32FCA48DAF586258E200045BDDE": 1,
-     "2026-06-23|6A47823B40062C3686258E1F005D3318": 1,
-     "2026-06-29|878114E3CD94D36D86258E25005CDA0C": 1,
-     "2026-07-14|F356D8F5E8A67C8786258E34005F5A3E": 1,
-     "2026-07-15|A07C25AF84B1138E86258E35006554F8": 1,
-     "2026-07-15|C86474AF69A64DAD86258E3500793BED": 1,
-     "2026-07-16|2290F2767DD38E5F86258E360080FA22": 1,
-     "2026-07-16|2F468AFCCDF5EE0F86258E3600815168": 1,
-     "2026-07-16|538014D75E3C443886258E36008161AD": 1,
-     "2026-07-16|5504205A9BC1CE6D86258E370000606A": 1,
-     "2026-07-16|60AF7F8A167A9BB086258E3600829C82": 1,
-     "2026-07-16|A1612706ACBAAE3286258E360083AF52": 1,
-     "2026-07-16|AAD886A8C733309286258E36008159F6": 1,
-     "2026-07-20|35E29F15E049CC3186258E3A006C43AC": 1,
-     "2026-07-28|7995824B212AB24F86258E4200726EA7": 1,
-     "2026-08-04|BFDC09A5E177FF3086258E4900675126": 1,
-     "2026-08-24|E4D6273AE0C4153186258E5D006E1942": 1,
-     "2026-08-24|EA032ED11588183C86258E5D0072AAC7": 1,
-     "2026-09-01|0A710A94DB0CB7E486258E65005EE111": 1,
-     "2026-09-01|3E79A49C53772F2586258E65005958D7": 1,
-     "2026-09-17|B6956C43B6B7507786258E7500610A96": 1,
-     "2026-09-24|C4EF40E925B70FCD86258E7C00737D28": 1,
-     "2026-10-01|79519796966966C386258E8300752468": 1,
-     "2026-10-12|5F5E2182A9C6CBF686258E8E007629EC": 1,
-     "2026-10-12|AE541871CC1FA8E186258E8E006B1496": 1,
-     "2026-10-13|9835BC852505F30686258E8F006BB6C7": 1,
-     "2026-10-13|D1A3D79C84194E0286258E8F00623522": 1,
-     "2026-10-28|DC6A2AC7F013605D86258E9E006119DD": 1,
-     "2026-11-09|E4BFF679410F26FE86258EAA006CFB3E": 1,
-     "2026-11-17|580A71433A7D2B9286258EB20072DAEE": 1,
-     "2026-11-18|EC714FFB6D404DFF86258EB300724C00": 1
+     "2026-11-17|580A71433A7D2B9286258EB20072DAEE": 2,
+     "2026-11-18|EC714FFB6D404DFF86258EB300724C00": 2
     }
    },
-   "latest": "2025-12-03"
+   "latest": "2026-11-16"
   },
   "City of Racine Public Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "hold": {
-    "date": "2026-11-03",
-    "failures": {
-     "2026-11-03|F9D467B4D1EAD48486258EA4007380EF": 1
-    }
-   },
-   "latest": "2026-11-02"
+   "latest": "2026-11-23"
   },
   "Clackamas County Health Dept": {
    "group": "MHD metros",
@@ -1606,13 +1556,7 @@
   },
   "Dunn County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "hold": {
-    "date": "2026-01-09",
-    "failures": {
-     "2026-01-09|0D24B018AB8EDB9086258D7A0061F1A3": 1
-    }
-   },
-   "latest": "2026-01-08"
+   "latest": "2026-11-19"
   },
   "Eastern Idaho Public Health": {
    "group": "Eastern Idaho",
@@ -1751,14 +1695,7 @@
   },
   "Hales Corners Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "hold": {
-    "date": "2025-12-02",
-    "failures": {
-     "2025-12-02|C9E25ED0F7FEB80786258D5400768362": 1,
-     "2026-03-24|D67BC5D41A03547E86258DC4005DD32A": 1
-    }
-   },
-   "latest": "2025-12-01"
+   "latest": "2026-11-24"
   },
   "Hamilton County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -1858,13 +1795,7 @@
   },
   "Jackson County IL Health Dept": {
    "group": "MHD metros (Thursday)",
-   "hold": {
-    "date": "2026-09-01",
-    "failures": {
-     "2026-09-01|E4DB6DE7-3474-497E-8E59-96BA612EE365": 1
-    }
-   },
-   "latest": "2026-08-31"
+   "latest": "2026-12-03"
   },
   "Jackson County MO Health Dept": {
    "group": "MHD metros (midweek)",
@@ -2089,17 +2020,11 @@
   },
   "Manitowoc County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "hold": {
-    "date": "2025-12-18",
-    "failures": {
-     "2025-12-18|C8FCC618C65F5EA986258D640076EC64": 1
-    }
-   },
-   "latest": "2025-12-17"
+   "latest": "2026-11-25"
   },
   "Marathon County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
-   "latest": "2026-12-02"
+   "latest": "2026-12-04"
   },
   "Maricopa County Environmental Services": {
    "group": "Maricopa County",
@@ -3223,13 +3148,12 @@
   "Rock County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
    "hold": {
-    "date": "2026-09-22",
+    "date": "2026-11-18",
     "failures": {
-     "2026-09-22|64FA8C13AAA1758B86258E7A005A1023": 1,
-     "2026-11-18|D4915AB0533208C086258EB3005C40AD": 1
+     "2026-11-18|D4915AB0533208C086258EB3005C40AD": 2
     }
    },
-   "latest": "2026-09-21"
+   "latest": "2026-11-17"
   },
   "Ross County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3237,13 +3161,7 @@
   },
   "Rural Environmental Health Alliance (WI)": {
    "group": "HealthSpace Wisconsin",
-   "hold": {
-    "date": "2026-01-06",
-    "failures": {
-     "2026-01-06|C58C94E3F6DAA43C86258D77005E2F67": 1
-    }
-   },
-   "latest": "2026-01-05"
+   "latest": "2026-11-24"
   },
   "Rusk County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -3375,15 +3293,13 @@
    "group": "Southwest District Health ID",
    "latest": "2026-12-03"
   },
+  "Springfield-Greene County Health Department": {
+   "group": "Springfield-Greene County MO",
+   "latest": "2026-12-04"
+  },
   "St. Croix County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
-   "hold": {
-    "date": "2026-08-27",
-    "failures": {
-     "2026-08-27|41BAF857392B92BA86258E60006B1FE7": 1
-    }
-   },
-   "latest": "2026-08-26"
+   "latest": "2026-11-24"
   },
   "St. Louis Health Dept": {
    "group": "MHD metros (midweek)",
@@ -3438,10 +3354,10 @@
   "Tennessee DOH (statewide) Health Dept": {
    "group": "MHD metros (Thursday)",
    "hold": {
-    "date": "2026-09-03",
+    "date": "2026-09-10",
     "failures": {}
    },
-   "latest": "2026-09-02"
+   "latest": "2026-09-09"
   },
   "Teton County WY Health Dept": {
    "given_up": [
