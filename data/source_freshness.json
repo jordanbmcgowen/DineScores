@@ -464,15 +464,15 @@
    "latest": "2026-12-01"
   },
   "MHD Oregon counties": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
+    "alert": true,
     "at": "2026-12-04",
-    "detail": "fetch deadline reached",
-    "fail_streak": 1,
+    "detail": "MHD portal blocked this run: not fetched \u2014 Lane County OR (portal blocked), Marion County OR (portal blocked), Jackson County OR (portal blocked), Deschutes County OR (portal blocked), Linn County OR (portal blocked), Benton County OR (portal blocked), Yamhill County OR (portal blocked), Douglas Cou",
+    "fail_streak": 2,
     "latest": "",
     "records": 0,
-    "status": "skipped"
+    "status": "blocked"
    }
   },
   "MHD West Virginia counties": {
@@ -496,15 +496,15 @@
    "latest": "2026-11-29"
   },
   "MHD metros (Thursday)": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
+    "alert": true,
     "at": "2026-12-04",
-    "detail": "fetch deadline reached: not fetched \u2014 Tennessee DOH (statewide) (deadline)",
-    "fail_streak": 1,
-    "latest": "",
-    "records": 0,
-    "status": "skipped"
+    "detail": "MHD portal blocked this run",
+    "fail_streak": 2,
+    "latest": "2026-11-03",
+    "records": 6164,
+    "status": "blocked"
    },
    "latest": "2026-12-02"
   },
@@ -854,6 +854,16 @@
    },
    "latest": "2026-12-03"
   },
+  "San Bernardino County": {
+   "last_run": {
+    "at": "2026-12-04",
+    "detail": "",
+    "latest": "2026-12-03",
+    "records": 1532,
+    "status": "ok"
+   },
+   "latest": "2026-12-03"
+  },
   "San Diego County": {
    "last_run": {
     "at": "2026-11-30",
@@ -1046,7 +1056,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261204T045728Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261204T104531Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1057,45 +1067,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 86824,
-    "regex": 6836
+    "jev": 10945,
+    "regex": 3530
    },
    "summary": {
-    "jev": 86309,
-    "regex": 7351
+    "jev": 12716,
+    "regex": 1759
    }
   },
-  "distinct_texts": 76189,
-  "elapsed_s": 658.9,
+  "distinct_texts": 12393,
+  "elapsed_s": 105.8,
   "f_vs_regex": {
-   "agree": 31992,
-   "jev_only": 80,
-   "regex_only": 35
+   "agree": 3869,
+   "jev_only": 16,
+   "regex_only": 1
   },
-  "lines": 93660,
-  "lines_with_judgment": 93660,
+  "lines": 14475,
+  "lines_with_judgment": 14475,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 86,
-   "hazard_verified_alone": 1909,
-   "input_tokens": 262097553,
-   "latency_max": 2.7150795459747314,
-   "latency_total": 1763.8571231365204,
-   "lines_asked": 76153,
-   "lines_cached": 36,
+   "hazard_changed_on_verify": 14,
+   "hazard_verified_alone": 411,
+   "input_tokens": 42259793,
+   "latency_max": 0.6145923137664795,
+   "latency_total": 259.8958728313446,
+   "lines_asked": 12306,
+   "lines_cached": 87,
    "lines_fallback": 0,
-   "lines_judged": 76153,
+   "lines_judged": 12306,
    "mode": "decide",
-   "output_tokens": 44202930,
+   "output_tokens": 7204195,
    "request_failures": 0,
-   "requests": 8256
+   "requests": 1437
   },
   "record_errors": 0,
-  "records": 46557,
-  "records_with_violations": 32107,
+  "records": 7696,
+  "records_with_violations": 3886,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3190,6 +3200,10 @@
    "group": "sanantonio",
    "latest": "2026-11-10"
   },
+  "San Bernardino County Environmental Health Services": {
+   "group": "San Bernardino County",
+   "latest": "2026-12-03"
+  },
   "San Diego County DEH": {
    "group": "San Diego County",
    "latest": "2026-11-26"
@@ -3322,6 +3336,14 @@
   "Tennessee DOH (Nashville) Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-29"
+  },
+  "Tennessee DOH (statewide) Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "hold": {
+    "date": "2026-09-03",
+    "failures": {}
+   },
+   "latest": "2026-09-02"
   },
   "Teton County WY Health Dept": {
    "given_up": [
