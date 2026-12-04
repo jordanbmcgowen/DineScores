@@ -532,16 +532,21 @@ middleware.
   is in D1, which the map reads for the area in view. Places nothing could place go
   to `data/geocode_misses.json` and are asked again after 60 days. Tests:
   `python3 -m unittest tests.test_geocode_backlog`.
-- `storefront-pins.yml` — cron Monday 12:00 UTC, plus manual (a dry run
+- `storefront-pins.yml` — cron daily 12:00 UTC during the first pass
+  (back to Mondays once `data/storefront_tried.json` covers the ~25,000
+  cells; a run asks ~1,000-1,500, three workers on the public Overpass
+  servers), plus manual (a dry run
   unless `apply`). Every shop of a shopping centre files under the centre's
   one street address, so the geocoders stack them on one point (ten
   Preston Royal restaurants in one donut, 2026-12-04).
   `scripts/storefront_pins.py` reads every stored restaurant from D1, finds
   the points two or more share, asks OpenStreetMap's Overpass API for the
   named places in each ~2 km cell holding one (one query a second) and
-  moves a restaurant to the place bearing its name within 350 m
-  (`name_score`; generic names never match by their words, two equally good
-  namesakes over 40 m apart match neither). A restaurant OpenStreetMap does
+  moves a restaurant to the food place (restaurant, cafe, bar, food shop)
+  bearing its name within 350 m (`name_score`; generic names never match by
+  their words, two equally good namesakes over 40 m apart match neither,
+  and several restaurants of one stack matching one place move none: that
+  place is their casino or arena, 178 Las Vegas bars matched 'Bellagio'). A restaurant OpenStreetMap does
   not name stays put. Moves are kept in `data/storefront_pins.json`, which
   the pipeline applies to every record it ships (`apply_storefront_pins`,
   after `drop_implausible_coords`), so the weekly geocoding of a re-fetched

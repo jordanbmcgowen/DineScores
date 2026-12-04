@@ -18,9 +18,11 @@ name: Storefront pins for shopping centres
 
 on:
   schedule:
-    # Monday 12:00 UTC: clear of the refreshes (Sun/Wed/Thu), the map pins job
-    # (Tue/Fri) and the 05:00 Orange County poll.
-    - cron: '0 12 * * 1'
+    # Daily 12:00 UTC while the first pass works through ~25,000 cells
+    # (~1,000-1,500 a run; Overpass is slow on dense cities). Once
+    # data/storefront_tried.json covers them, Mondays alone are enough:
+    # '0 12 * * 1'. The apply job waits its turn in the data-refresh group.
+    - cron: '0 12 * * *'
   workflow_dispatch:
     inputs:
       apply:
