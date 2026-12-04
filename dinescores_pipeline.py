@@ -26286,6 +26286,16 @@ def _me_violations(lines):
     return out
 
 
+# The state's Failed verdict caps the inspection at a C (owner decision
+# 2026-12-04, like Taney County MO's Fail): a failed visit never reads as an
+# A or B, and the letter below that still comes from the cited lines.
+ME_FAILED_RISK_CAP = VERDICT_CONDITIONAL_RISK_CAP
+
+
+def _me_capped(score, failed):
+    return min(score, ME_FAILED_RISK_CAP) if failed else score
+
+
 def fetch_maine(since_date=None, limit=None):
     """
     Fetch Maine eating-place inspections from the Health Inspection
@@ -26388,6 +26398,8 @@ def fetch_maine(since_date=None, limit=None):
             continue
         violations = _me_violations(lines)
         score, pv, pfv, cv = calc_risk_score(violations)
+        failed = status.lower().startswith('fail')
+        score = _me_capped(score, failed)
         records.append({
             'name': nm, 'address': _tp_title(am.group(1)).strip(' ,'), 'city': _tp_title(am.group(2)),
             'state': 'ME', 'zip': am.group(3),
@@ -26396,7 +26408,7 @@ def fetch_maine(since_date=None, limit=None):
             'priority_violations': pv, 'priority_foundation_violations': pfv,
             'core_violations': cv, 'total_violations': len(violations),
             'violations': violations, 'inspection_type': 'Regular',
-            'results': 'Failed' if status.lower().startswith('fail') else 'Passed',
+            'results': 'Failed' if failed else 'Passed',
             'source': ME_SOURCE, 'source_url': f'{ME_BASE}detail-{did}.html',
             'source_id': f'me_{did}', 'metro': '',
         })

@@ -2459,7 +2459,8 @@ read yet. The ones worth building next:
   Code lines (`ME_FOOD_CODE_RE`) ship, the counts must match either all
   lines or the food lines, and a visit citing only the other rules is that
   licence's and is skipped. No score: critical = priority, the rest core,
-  100 - 5P - C. Failed caps nothing (owner to decide). The site dropped a
+  100 - 5P - C. The state's Failed caps the inspection at 79, a C at best
+  (`ME_FAILED_RISK_CAP`, owner decision 2026-12-04, like Taney County's Fail). The site dropped a
   burst of 23 page reads on the first run, all readable a minute later:
   failed pages are read once more after `ME_REREAD_PAUSE`. Every run
   re-reads `ME_REREAD_DAYS` (75; the state posts about a month late).
