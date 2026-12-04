@@ -50,6 +50,16 @@
    },
    "latest": "2026-09-30"
   },
+  "Arkansas": {
+   "last_run": {
+    "at": "2026-12-04",
+    "detail": "",
+    "latest": "2026-12-03",
+    "records": 26477,
+    "status": "ok"
+   },
+   "latest": "2026-12-03"
+  },
   "Arlington": {
    "last_run": {
     "at": "2026-11-30",
@@ -129,6 +139,16 @@
     "status": "ok"
    },
    "latest": "2026-11-24"
+  },
+  "Central District NE": {
+   "last_run": {
+    "at": "2026-12-04",
+    "detail": "",
+    "latest": "2026-12-03",
+    "records": 1033,
+    "status": "ok"
+   },
+   "latest": "2026-04-29"
   },
   "Chicago": {
    "last_run": {
@@ -393,6 +413,16 @@
    },
    "latest": "2026-11-24"
   },
+  "Lincoln NE": {
+   "last_run": {
+    "at": "2026-12-04",
+    "detail": "",
+    "latest": "2026-12-03",
+    "records": 1437,
+    "status": "ok"
+   },
+   "latest": "2025-12-02"
+  },
   "Louisiana": {
    "last_run": {
     "at": "2026-11-30",
@@ -433,6 +463,18 @@
    },
    "latest": "2026-12-01"
   },
+  "MHD Oregon counties": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-04",
+    "detail": "fetch deadline reached",
+    "fail_streak": 1,
+    "latest": "",
+    "records": 0,
+    "status": "skipped"
+   }
+  },
   "MHD West Virginia counties": {
    "last_run": {
     "at": "2026-12-03",
@@ -454,12 +496,15 @@
    "latest": "2026-11-29"
   },
   "MHD metros (Thursday)": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-03",
-    "detail": "",
-    "latest": "2026-11-25",
-    "records": 444,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-04",
+    "detail": "fetch deadline reached: not fetched \u2014 Tennessee DOH (statewide) (deadline)",
+    "fail_streak": 1,
+    "latest": "",
+    "records": 0,
+    "status": "skipped"
    },
    "latest": "2026-12-02"
   },
@@ -676,6 +721,16 @@
    },
    "latest": "2026-11-27"
   },
+  "North Dakota": {
+   "last_run": {
+    "at": "2026-12-04",
+    "detail": "",
+    "latest": "2026-12-01",
+    "records": 3972,
+    "status": "ok"
+   },
+   "latest": "2026-12-01"
+  },
   "Oklahoma": {
    "last_run": {
     "at": "2026-12-03",
@@ -745,6 +800,19 @@
     "status": "ok"
    },
    "latest": "2026-11-23"
+  },
+  "Rhode Island": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-04",
+    "detail": "search page(s) that error on every try were skipped and held: 2026-01-13 page 1, 2026-03-17 page 2",
+    "fail_streak": 1,
+    "latest": "2026-12-02",
+    "records": 2317,
+    "status": "error"
+   },
+   "latest": "2025-11-02"
   },
   "Richardson": {
    "last_run": {
@@ -856,6 +924,16 @@
    },
    "latest": "2026-11-25"
   },
+  "South Dakota": {
+   "last_run": {
+    "at": "2026-12-04",
+    "detail": "",
+    "latest": "2026-12-02",
+    "records": 4978,
+    "status": "ok"
+   },
+   "latest": "2026-12-02"
+  },
   "Southeastern Idaho": {
    "last_run": {
     "at": "2026-12-03",
@@ -872,6 +950,16 @@
     "detail": "",
     "latest": "2026-12-03",
     "records": 705,
+    "status": "ok"
+   },
+   "latest": "2026-12-03"
+  },
+  "Ventura County": {
+   "last_run": {
+    "at": "2026-12-04",
+    "detail": "",
+    "latest": "2026-12-03",
+    "records": 6343,
     "status": "ok"
    },
    "latest": "2026-12-03"
@@ -958,7 +1046,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261203T232748Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261204T045728Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -969,45 +1057,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 73765,
-    "regex": 17381
+    "jev": 86824,
+    "regex": 6836
    },
    "summary": {
-    "jev": 78981,
-    "regex": 12165
+    "jev": 86309,
+    "regex": 7351
    }
   },
-  "distinct_texts": 56147,
-  "elapsed_s": 416.0,
+  "distinct_texts": 76189,
+  "elapsed_s": 658.9,
   "f_vs_regex": {
-   "agree": 21559,
-   "jev_only": 48,
-   "regex_only": 13
+   "agree": 31992,
+   "jev_only": 80,
+   "regex_only": 35
   },
-  "lines": 91146,
-  "lines_with_judgment": 91146,
+  "lines": 93660,
+  "lines_with_judgment": 93660,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 58,
-   "hazard_verified_alone": 1391,
-   "input_tokens": 191024249,
-   "latency_max": 0.6451034545898438,
-   "latency_total": 1268.4455604553223,
-   "lines_asked": 55991,
-   "lines_cached": 156,
+   "hazard_changed_on_verify": 86,
+   "hazard_verified_alone": 1909,
+   "input_tokens": 262097553,
+   "latency_max": 2.7150795459747314,
+   "latency_total": 1763.8571231365204,
+   "lines_asked": 76153,
+   "lines_cached": 36,
    "lines_fallback": 0,
-   "lines_judged": 55991,
+   "lines_judged": 76153,
    "mode": "decide",
-   "output_tokens": 32504510,
+   "output_tokens": 44202930,
    "request_failures": 0,
-   "requests": 6057
+   "requests": 8256
   },
   "record_errors": 0,
-  "records": 32458,
-  "records_with_violations": 21620,
+  "records": 46557,
+  "records_with_violations": 32107,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1070,6 +1158,10 @@
   "Arapahoe County Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-25"
+  },
+  "Arkansas Department of Health": {
+   "group": "Arkansas",
+   "latest": "2026-12-03"
   },
   "Arlington Open Data": {
    "group": "Arlington",
@@ -1183,6 +1275,16 @@
   "Casper-Natrona County Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-12-02"
+  },
+  "Central District Health Department (NE)": {
+   "group": "Central District NE",
+   "hold": {
+    "date": "2026-04-30",
+    "failures": {
+     "2026-04-30|D4DF41FC8472D1F186258DE9007831F5": 1
+    }
+   },
+   "latest": "2026-04-29"
   },
   "Central Utah Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -1810,6 +1912,21 @@
   "Lincoln County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-02"
+  },
+  "Lincoln-Lancaster County Health Department": {
+   "group": "Lincoln NE",
+   "hold": {
+    "date": "2025-12-03",
+    "failures": {
+     "2025-12-03|58b3b273-8b93-4631-9977-d935ff170d03": 1,
+     "2026-01-12|fc9e04f2-02d4-4291-bec5-936baad1284a": 1,
+     "2026-04-17|7e3df145-101f-4223-9d59-4fa38719e7fe": 1,
+     "2026-05-22|3f9d2df3-e451-4050-93c3-72c63145720e": 1,
+     "2026-06-12|97a58f71-05d5-49df-a62c-5e179b23f835": 1,
+     "2026-09-09|e79b5a51-a211-496f-93f7-9f609b76e451": 1
+    }
+   },
+   "latest": "2025-12-02"
   },
   "Livingston County Health Department": {
    "group": "Michigan counties",
@@ -2550,6 +2667,10 @@
    "group": "North Carolina",
    "latest": "2026-11-27"
   },
+  "North Dakota Health & Human Services": {
+   "group": "North Dakota",
+   "latest": "2026-12-01"
+  },
   "Oak Creek Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-20"
@@ -2904,6 +3025,85 @@
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-25"
   },
+  "Rhode Island Department of Health": {
+   "group": "Rhode Island",
+   "hold": {
+    "date": "2025-11-03",
+    "failures": {
+     "2025-11-03|264109": 1,
+     "2025-11-10|254985": 1,
+     "2025-11-19|857567": 1,
+     "2025-11-24|262958": 1,
+     "2025-11-26|414008": 1,
+     "2025-12-02|264431": 1,
+     "2025-12-08|790155": 1,
+     "2026-01-07|789684": 1,
+     "2026-01-08|856906": 1,
+     "2026-01-09|937125": 1,
+     "2026-01-12|245026": 1,
+     "2026-01-13|list-page:2026-01-13": 1,
+     "2026-01-14|857171": 1,
+     "2026-01-19|790515": 1,
+     "2026-01-27|857291": 1,
+     "2026-01-31|251359": 1,
+     "2026-02-04|938711": 1,
+     "2026-02-17|264341": 1,
+     "2026-02-27|263321": 1,
+     "2026-03-04|857479": 1,
+     "2026-03-10|938812": 1,
+     "2026-03-17|list-page:2026-03-17": 1,
+     "2026-04-08|246278": 1,
+     "2026-04-10|865838": 1,
+     "2026-04-23|936768": 1,
+     "2026-04-25|771098": 1,
+     "2026-05-24|414552": 1,
+     "2026-05-28|258917": 1,
+     "2026-06-08|789942": 1,
+     "2026-06-09|866371": 1,
+     "2026-06-15|937976": 1,
+     "2026-06-23|612054": 1,
+     "2026-06-24|245550": 1,
+     "2026-07-08|265281": 1,
+     "2026-07-09|244738": 1,
+     "2026-07-28|246812": 1,
+     "2026-07-29|938567": 1,
+     "2026-07-30|264317": 1,
+     "2026-08-03|265579": 1,
+     "2026-08-04|252950": 1,
+     "2026-08-05|714352": 1,
+     "2026-08-18|245329": 1,
+     "2026-08-19|245092": 1,
+     "2026-08-19|252074": 1,
+     "2026-08-19|856899": 1,
+     "2026-08-19|866212": 1,
+     "2026-08-19|938679": 1,
+     "2026-08-20|951582": 1,
+     "2026-08-21|260134": 1,
+     "2026-08-25|938077": 1,
+     "2026-08-27|264191": 1,
+     "2026-09-01|252504": 1,
+     "2026-09-02|790184": 1,
+     "2026-09-12|261209": 1,
+     "2026-09-14|239716": 1,
+     "2026-09-15|937375": 1,
+     "2026-09-19|259642": 1,
+     "2026-09-21|414598": 1,
+     "2026-09-30|938465": 1,
+     "2026-10-07|857545": 1,
+     "2026-10-08|790063": 1,
+     "2026-10-14|245764": 1,
+     "2026-10-14|251334": 1,
+     "2026-10-26|938191": 1,
+     "2026-11-12|254429": 1,
+     "2026-11-12|937530": 1,
+     "2026-11-14|857370": 1,
+     "2026-11-16|414971": 1,
+     "2026-11-17|771366": 1,
+     "2026-11-18|865604": 1
+    }
+   },
+   "latest": "2025-11-02"
+  },
   "Richardson Health Dept": {
    "group": "Richardson",
    "latest": "2026-11-24"
@@ -3037,6 +3237,10 @@
   "Sonoma County Environmental Health": {
    "group": "Sonoma County",
    "latest": "2026-11-20"
+  },
+  "South Dakota Department of Health": {
+   "group": "South Dakota",
+   "latest": "2026-12-02"
   },
   "Southeastern Idaho Public Health": {
    "group": "Southeastern Idaho",
@@ -3274,6 +3478,10 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-11-25"
   },
+  "Ventura County Environmental Health Division": {
+   "group": "Ventura County",
+   "latest": "2026-12-03"
+  },
   "Vermont Department of Health": {
    "group": "Vermont",
    "latest": "2026-12-02"
@@ -3411,5 +3619,5 @@
    "latest": "2026-11-25"
   }
  },
- "updated": "2026-12-03"
+ "updated": "2026-12-04"
 }
