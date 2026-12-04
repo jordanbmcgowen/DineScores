@@ -217,6 +217,15 @@ def cell_of(lat, lng):
     return f'{math.floor(lat / CELL_DEG)}:{math.floor(lng / CELL_DEG)}'
 
 
+def near_first(todo, cells, near):
+    """Put the cells with a stack within km of 'lat,lng,km' first, nearest
+    first; the rest keep their order."""
+    lat, lng, km = (float(x) for x in near.split(','))
+    dist = {c: min(distance_m(lat, lng, *pt) for pt in cells[c]) for c in todo}
+    close = sorted((c for c in todo if dist[c] <= km * 1000), key=dist.get)
+    return close + [c for c in todo if dist[c] > km * 1000]
+
+
 def cell_bbox(cell, points=None):
     """The cell plus a margin, or, given the cell's stack points, only the box
     around them that a match can reach (MAX_MOVE_M): a lone stack asks about
@@ -345,6 +354,7 @@ def main(argv=None):
     ap.add_argument('--data-js', help='move the embedded records in this data.js too')
     ap.add_argument('--report', help='CSV of every move, for review')
     ap.add_argument('--summary', help='append a Markdown summary here')
+    ap.add_argument('--near', help="'lat,lng,km': ask the cells within km of this point first")
     args = ap.parse_args(argv)
 
     import dinescores_pipeline as dp
@@ -368,6 +378,8 @@ def main(argv=None):
     cutoff = (date.today() - timedelta(days=args.retry_days)).isoformat()
     todo = sorted((c for c in cells if tried.get(c, '') < cutoff),
                   key=lambda c: -sum(len(stacks[pt]) for pt in cells[c]))
+    if args.near:
+        todo = near_first(todo, cells, args.near)
     print(f'{len(restaurants)} restaurants, {len(stacks)} stacks '
           f'({sum(len(v) for v in stacks.values())} restaurants) in {len(cells)} cells, '
           f'{len(todo)} cells to ask', flush=True)

@@ -83,6 +83,13 @@ class MatchStack(unittest.TestCase):
         self.assertTrue(s < STACK[0] < n and w < STACK[1] < e)
         self.assertIn('fast_food', sp.overpass_query((s, w, n, e)))
 
+    def test_near_puts_close_cells_first(self):
+        far = (40.0, -100.0)
+        cells = {sp.cell_of(*STACK): [STACK], sp.cell_of(*far): [far]}
+        todo = [sp.cell_of(*far), sp.cell_of(*STACK)]
+        self.assertEqual(sp.near_first(todo, cells, '32.89,-96.80,40'), todo[::-1])
+        self.assertEqual(sp.near_first(todo, cells, '0,0,1'), todo)
+
     def test_two_far_apart_namesakes_are_ambiguous(self):
         pois = POIS + [{'name': 'Starbucks', 'lat': 32.8935, 'lng': -96.8031, 'housenumber': ''}]
         self.assertNotIn('f', sp.match_stack(STACK, [rest('f', 'Starbucks')], pois))
