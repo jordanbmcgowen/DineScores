@@ -6,7 +6,8 @@
  * they index (listed in /sitemaps/restaurants-<h>.xml).
  *
  * A bare id, or a stale name slug, 301s to the canonical URL. Edge cached like
- * the API (edgeCached): two indexed reads per miss.
+ * the API (edgeCached): two indexed reads per miss, plus one or two small
+ * lat/lng boxes for the nearby restaurants.
  */
 import { edgeCached, parseJson } from '../api/_utils.js';
 import {
@@ -16,10 +17,23 @@ import {
 
 import { inspectionTimeline } from '../../src/inspectionTimeline.js';
 import { readFollowups } from '../_lib/followups.js';
+import { distanceMiles } from '../_lib/public_api.js';
 
 const MAX_AGE = 21600; // six hours; data changes weekly
 const HISTORY_ROWS = 20;
 const VIOLATION_ROWS = 25;
+// "Nearby restaurants": the closest places with their grades, so a visitor
+// from a search for one restaurant has a next click and every page links its
+// neighbours (Google had crawled 49.7k of these pages and left them out of
+// its index on 2026-11-29). A small box on idx_restaurants_geo, widened
+// while it holds too few; each box read is capped. The index narrows on
+// lat only, so a box reads its whole latitude band: 989 rows for Times
+// Square's 0.5-mile box, 8,425 for a 3-mile box at 40 N (5 ms), at D1's
+// $0.001 per million rows read.
+export const NEARBY_COUNT = 10;
+const NEARBY_RADII_MILES = [0.15, 0.6, 3];
+const NEARBY_SCAN_ROWS = 400;
+const MILES_PER_DEG_LAT = 69.0;
 
 export const onRequestGet = context => edgeCached(context, handleGet);
 
@@ -78,7 +92,7 @@ export async function handleGet({ request, params, env }) {
     });
   }
 
-  const [{ results: history }, cities, followups, requested] = await Promise.all([
+  const [{ results: history }, cities, followups, requested, nearby] = await Promise.all([
     env.DB.prepare(
       `SELECT inspection_date, risk_score, inspection_type, results, source_url
          FROM inspections WHERE restaurant_id = ?
@@ -87,14 +101,65 @@ export async function handleGet({ request, params, env }) {
     cityIndex(env, request, row.state),
     readFollowups(env.DB, id, canonical),
     focus ? readFollowups(env.DB, id, canonical, 1, focus) : [],
+    nearbyRestaurants(env.DB, row),
   ]);
 
   if (focus && !requested.length) return notFound('That inspection follow-up could not be found.');
   const entries = [...new Map([...followups, ...requested].map(f => [f.id, f])).values()];
-  return html(withAnalytics(renderRestaurant(row, history || [], cities, entries), env.VITE_GA_MEASUREMENT_ID));
+  return html(withAnalytics(renderRestaurant(row, history || [], cities, entries, nearby), env.VITE_GA_MEASUREMENT_ID));
 }
 
-export function renderRestaurant(row, history, cities, followups = []) {
+/**
+ * The NEARBY_COUNT closest other restaurants, nearest first, each with its
+ * distance in miles. Fails soft: a page without the section beats no page.
+ */
+export async function nearbyRestaurants(db, row) {
+  const lat = Number(row?.lat);
+  const lng = Number(row?.lng);
+  if (!db || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return [];
+  try {
+    let near = [];
+    for (const r of NEARBY_RADII_MILES) {
+      const dLat = r / MILES_PER_DEG_LAT;
+      const dLng = r / (MILES_PER_DEG_LAT * Math.max(Math.cos((lat * Math.PI) / 180), 0.05));
+      const { results } = await db.prepare(
+        `SELECT id, name, address, city, lat, lng, vetted_grade, weighted_score, risk_score
+           FROM restaurants
+          WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? AND id != ?
+          LIMIT ${NEARBY_SCAN_ROWS}`
+      ).bind(lat - dLat, lat + dLat, lng - dLng, lng + dLng, row.id).all();
+      near = (results || [])
+        .filter(x => x && x.id !== row.id && Number.isFinite(x.lat) && Number.isFinite(x.lng))
+        .map(x => ({ ...x, miles: distanceMiles(lat, lng, x.lat, x.lng) }))
+        .filter(x => x.miles <= r)
+        .sort((a, b) => a.miles - b.miles)
+        .slice(0, NEARBY_COUNT);
+      if (near.length >= NEARBY_COUNT) break;
+    }
+    return near;
+  } catch {
+    return [];
+  }
+}
+
+function formatMiles(miles) {
+  if (!Number.isFinite(miles) || miles < 0.05) return 'Under 0.1 mi';
+  return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
+}
+
+export function nearbySection(nearby, city) {
+  if (!nearby || !nearby.length) return '';
+  const rows = nearby.map(n => {
+    const g = ['A', 'B', 'C', 'F'].includes(n.vetted_grade) ? n.vetted_grade : '';
+    const s = Number.isFinite(n.weighted_score) ? n.weighted_score : n.risk_score;
+    const where = [n.address, n.city && n.city !== city ? n.city : ''].filter(Boolean).join(', ');
+    return `<tr><td><a href="${esc(restaurantPath(n.id, n.name))}">${esc(displayName(n.name))}</a>${where ? `<br><span class="mut">${esc(where)}</span>` : ''}</td><td>${gradeBadge(g, s)}</td><td>${esc(formatMiles(n.miles))}</td></tr>`;
+  }).join('');
+  return `<h2>Nearby restaurants</h2>
+<table><thead><tr><th>Restaurant</th><th>Grade</th><th>Distance</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+export function renderRestaurant(row, history, cities, followups = [], nearby = []) {
   const name = displayName(row.name);
   const state = String(row.state || '').toUpperCase();
   const sn = stateName(state);
@@ -142,6 +207,7 @@ This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_u
 ${violations}
 <h2>Every inspection</h2>
 ${historyTable}
+${nearbySection(nearby, city)}
 <p class="mut"><a href="/about/">How DineScores grades work</a>${cityLink ? ` &middot; <a href="${esc(cityLink)}">More ${esc(city)} restaurants</a>` : ''}</p>`;
 
   const structured = [{

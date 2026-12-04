@@ -29,4 +29,6 @@ jobs:
       - run: node tests/test_relay.mjs
       - run: node tests/test_places.mjs
       - run: node tests/test_reopened.mjs
+      - run: node tests/test_seo.mjs
+      - run: node tests/test_indexnow.mjs
       - run: python -m py_compile dinescores_pipeline.py jev_reader.py
