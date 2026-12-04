@@ -2170,6 +2170,38 @@ def drop_implausible_coords(records):
         log.info(f"Coordinate sanity: dropped {dropped} implausible pairs")
 
 
+# Storefront pins (scripts/storefront_pins.py): restaurants that shared one
+# geocoded point with others (every shop of a shopping centre files under the
+# centre's street address) moved to the OpenStreetMap place bearing their
+# name. Applied to every record a run ships, before both outputs, so the
+# weekly geocoding of a re-fetched restaurant cannot put it back on the
+# shared point. Restaurant id -> [lat, lng].
+STOREFRONT_PINS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                    'data', 'storefront_pins.json')
+
+
+def apply_storefront_pins(records, path=STOREFRONT_PINS_PATH):
+    try:
+        with open(path, encoding='utf-8') as f:
+            pins = json.load(f)
+    except FileNotFoundError:
+        return 0
+    except (OSError, ValueError) as e:
+        log.warning(f"Storefront pins not read ({type(e).__name__}); records keep their geocoded points")
+        return 0
+    moved = 0
+    for r in records:
+        if not r.get('name') or r.get('address') is None or r.get('city') is None:
+            continue
+        hit = pins.get(make_restaurant_id(r['name'], r['address'], r['city']))
+        if hit and len(hit) == 2:
+            r['latitude'], r['longitude'] = float(hit[0]), float(hit[1])
+            moved += 1
+    if moved:
+        log.info(f"Storefront pins: {moved} records placed at their storefronts")
+    return moved
+
+
 # ─── GEOCODING ───────────────────────────────────────────────────────────────
 
 _GEOCODE_CACHE = {}
@@ -32345,6 +32377,7 @@ def main():
 
     # Drop coordinates that are obviously wrong before any output is written
     drop_implausible_coords(all_inspections)
+    apply_storefront_pins(all_inspections)
 
     # Jev violation reading (JEV_MODE=shadow|decide; off by default). Runs
     # after the fetch phase on its own budget and can only ever leave a line

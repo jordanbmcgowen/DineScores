@@ -1,0 +1,153 @@
+name: Storefront pins for shopping centres
+
+# Every shop of a shopping centre files under the centre's one street address,
+# so the geocoders put all of them on one point and the map showed them as a
+# single donut (ten Preston Royal restaurants on Royal Lane, 2026-12-04). This
+# job finds the points two or more stored restaurants share, asks
+# OpenStreetMap's Overpass API for the named places around each (one query per
+# ~2 km cell, one a second) and moves a restaurant to the place bearing its
+# name, within 350 m (scripts/storefront_pins.py). A restaurant OpenStreetMap
+# does not name stays where it is.
+#
+# Moves are remembered in data/storefront_pins.json, which the pipeline applies
+# to every record it ships, so the weekly geocoding never puts a moved
+# restaurant back on the shared point. Cells asked are remembered in
+# data/storefront_tried.json and asked again after 90 days.
+#
+# Manual runs default to a dry run: the moves and the summary are an artifact.
+
+on:
+  schedule:
+    # Monday 12:00 UTC: clear of the refreshes (Sun/Wed/Thu), the map pins job
+    # (Tue/Fri) and the 05:00 Orange County poll.
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Write the moves to D1, data.js and the pins file (otherwise a dry run)'
+        type: boolean
+        default: false
+      minutes:
+        description: 'Minutes of OpenStreetMap queries (one a second)'
+        default: '240'
+
+permissions:
+  contents: read
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      NOMINATIM_USER_AGENT: ${{ vars.NOMINATIM_USER_AGENT }}
+    steps:
+      - name: Check secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN and/or CLOUDFLARE_ACCOUNT_ID repo secrets."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        # the pipeline module imports requests; this script itself is stdlib
+        run: pip install requests
+
+      - name: Match stacked restaurants to OpenStreetMap storefronts
+        env:
+          MINUTES: ${{ inputs.minutes || '240' }}
+        run: |
+          mkdir -p out
+          cp data/storefront_pins.json out/storefront_pins.json 2>/dev/null || echo '{}' > out/storefront_pins.json
+          cp data/storefront_tried.json out/storefront_tried.json 2>/dev/null || echo '{}' > out/storefront_tried.json
+          python3 scripts/storefront_pins.py \
+            --pins out/storefront_pins.json --tried out/storefront_tried.json \
+            --sql out/storefronts.sql --report out/storefront_moves.csv \
+            --minutes "$MINUTES" --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the moves
+        uses: actions/upload-artifact@v4
+        with:
+          name: storefront-pins
+          path: out/
+          retention-days: 7
+          if-no-files-found: error
+
+  apply:
+    needs: match
+    if: ${{ github.event_name == 'schedule' || inputs.apply }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Shared with the refresh, the map pins job and the Orange County poll:
+    # one job at a time pushes to main.
+    concurrency:
+      group: data-refresh
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - name: Download the moves
+        uses: actions/download-artifact@v4
+        with:
+          name: storefront-pins
+          path: out/
+
+      - name: Write the moves to D1
+        # Each update is guarded on the restaurant's old point, so re-applying
+        # changes nothing and a row the weekly moved meanwhile is left alone.
+        # d1_import.sh treats wrangler's false failure after a landed import.
+        run: |
+          N=$(grep -c '^UPDATE' out/storefronts.sql || true)
+          echo "$N guarded updates"
+          if [ "$N" -gt 0 ]; then
+            bash scripts/d1_import.sh dinescores out/storefronts.sql
+          fi
+
+      - name: Move embedded data.js records and commit
+        run: |
+          cp out/storefront_pins.json data/storefront_pins.json
+          cp out/storefront_tried.json data/storefront_tried.json
+          python3 - <<'EOF'
+          import sys
+          sys.path.insert(0, 'scripts'); sys.path.insert(0, '.')
+          import storefront_pins as sp
+          import dinescores_pipeline as dp
+          pins = sp.read_pins('data/storefront_pins.json')
+          content = open('public/data.js', encoding='utf-8').read()
+          new, moved = sp.move_data_js(content, pins, max_bytes=dp.DATA_JS_MAX_BYTES)
+          print(f'{moved} embedded records moved to their storefronts')
+          if moved:
+              open('public/data.js', 'w', encoding='utf-8').write(new)
+          EOF
+          git config --global user.name "DineScores Bot"
+          git config --global user.email "bot@dinescores.com"
+          git add public/data.js data/storefront_pins.json data/storefront_tried.json
+          if git diff --staged --quiet; then
+            echo "Nothing to commit"
+          else
+            git commit -m "Storefront pins: $(date -u '+%Y-%m-%d')"
+            git pull --rebase --autostash origin main
+            git push origin HEAD:main
+          fi
