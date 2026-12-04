@@ -242,9 +242,17 @@ Cloudflare Pages builds on deploy, serves public/
   (2026-11-30).
   `functions/restaurant/[slug].js` renders `/restaurant/<name>-<id>` from D1
   (a stale name or bare id 301s to the canonical URL; Restaurant JSON-LD,
-  no aggregateRating: a grade is not a review), and
+  no aggregateRating: a grade is not a review; a "Nearby restaurants" table
+  of the ten closest places with grades, from widening 0.15 / 0.6 / 3 mile
+  boxes on `idx_restaurants_geo`, each capped at 400 rows, added 2026-12-04
+  because restaurant pages held Google visitors 19 s and Google had left
+  49.7k crawled pages out of its index), and
   `functions/sitemaps/[file].js` lists them in 16 shards by the id's first
-  hex digit. Shared template: `functions/_lib/seo.js`. `index.html` carries
+  hex digit. After each refresh whose D1 update succeeded, `scripts/indexnow.mjs`
+  sends the state and city pages and the restaurants the run shipped (50,000
+  at most) to IndexNow (Bing, Yandex; Bing's index feeds ChatGPT search);
+  its key is public by design, served from `static/<key>.txt`. Tests: `node
+  tests/test_indexnow.mjs`. Shared template: `functions/_lib/seo.js`. `index.html` carries
   the meta/OG/JSON-LD and a crawlable summary inside `#root` that React
   replaces on mount. Tests: `node tests/test_seo.mjs`.
 - **Usage analytics**: Google Analytics 4, account "DineScores", property
@@ -2832,8 +2840,8 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_near_me.mjs`, `node tests/test_area_grid.mjs`, `node tests/test_source_lag.mjs`,
 `node tests/test_search_rank.mjs`, `node tests/test_finding_text.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
-`node tests/test_analytics.mjs`, `node tests/test_public_api.mjs` and
-`node tests/test_seo.mjs` for the
+`node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
+`node tests/test_indexnow.mjs` and `node tests/test_seo.mjs` for the
 frontend logic and crawlable pages). Run them before
 pushing.
 

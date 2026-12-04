@@ -394,6 +394,18 @@ jobs:
             echo "Successfully pushed updated data.js"
           fi
 
+      - name: Tell search engines which pages changed (IndexNow)
+        # One POST to api.indexnow.org reaches Bing, Yandex, Seznam and Naver;
+        # Bing's index is what ChatGPT search reads, and Bing had shown the
+        # site 159 times in the week to 2026-12-02. Sends the state and city
+        # pages, then the restaurants this run shipped (newest first, 50,000
+        # at most). Restaurant pages read D1, so only after a good D1 update.
+        # The key is public (static/<key>.txt). Never fails the run: the
+        # script turns a refusal into a warning.
+        if: steps.d1.outcome == 'success'
+        continue-on-error: true
+        run: node scripts/indexnow.mjs --records /tmp/dinescores_data.json
+
       - name: Fail the run if any source did not refresh
         # Runs LAST, after everything that did ship is committed and in D1,
         # so a red run never costs data. For weeks a blocked portal shipped

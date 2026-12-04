@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage } from '../functions/_lib/seo.js';
-import { handleGet as restaurantGet, renderRestaurant } from '../functions/restaurant/[slug].js';
+import { handleGet as restaurantGet, renderRestaurant, nearbyRestaurants, NEARBY_COUNT } from '../functions/restaurant/[slug].js';
 import { handleGet as sitemapGet, renderSitemap } from '../functions/sitemaps/[file].js';
 import { buildSeo, groupCities, loadCitySizes, MIN_INDEXED_CITY } from '../scripts/seo/build_seo.mjs';
 
@@ -247,6 +247,82 @@ await test('renderPage: one canonical, one title', () => {
   const page = renderPage({ title: 't', description: 'd', path: '/x/', body: '' });
   assert.equal((page.match(/rel="canonical"/g) || []).length, 1);
   assert.equal((page.match(/<title>/g) || []).length, 1);
+});
+
+// A D1 stand-in for the nearby box: answers every 'lat BETWEEN' read with the
+// places inside the box it was given, like the real index would.
+function boxDb(places, { row = ROW } = {}) {
+  const calls = [];
+  return {
+    calls,
+    prepare(sql) {
+      return {
+        bind(...args) {
+          calls.push({ sql, args });
+          return {
+            first: async () => (args[0] === row?.id ? row : null),
+            all: async () => {
+              if (!/lat BETWEEN/.test(sql)) return { results: /FROM inspections/.test(sql) ? [] : [] };
+              const [la0, la1, lo0, lo1, self] = args;
+              return { results: places.filter(p => p.lat >= la0 && p.lat <= la1 && p.lng >= lo0 && p.lng <= lo1 && p.id !== self) };
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+function place(i, dLat, dLng, extra = {}) {
+  return { id: `b${String(i).padStart(15, '0')}`, name: `Place ${i}`, address: `${i} Elm St`, city: 'Dallas',
+    lat: ROW.lat + dLat, lng: ROW.lng + dLng, vetted_grade: 'A', weighted_score: 95, risk_score: 95, ...extra };
+}
+
+await test('nearby: nearest first, never itself, at most NEARBY_COUNT, widens when the box is thin', async () => {
+  const places = [
+    { ...ROW },                                   // the restaurant itself
+    place(1, 0.0005, 0), place(2, 0.0001, 0), place(3, 0, 0.0003),
+    place(4, 0.03, 0),                            // ~2 miles: only the widest box
+    place(5, 0.5, 0),                             // ~35 miles: never
+    place(6, null, null, { lat: null, lng: null }),
+  ];
+  const db = boxDb(places);
+  const near = await nearbyRestaurants(db, ROW);
+  assert.deepEqual(near.map(n => n.name), ['Place 2', 'Place 3', 'Place 1', 'Place 4']);
+  assert.ok(near[0].miles < near[1].miles);
+  assert.equal(db.calls.length, 3, 'three boxes when the small ones hold too few');
+  assert.ok(db.calls.every(c => /LIMIT \d+/.test(c.sql) && c.args[4] === ROW.id));
+
+  const dense = Array.from({ length: 30 }, (_, i) => place(10 + i, 0.0001 * (i + 1), 0));
+  const db2 = boxDb(dense);
+  const near2 = await nearbyRestaurants(db2, ROW);
+  assert.equal(near2.length, NEARBY_COUNT);
+  assert.equal(near2[0].name, 'Place 10');
+  assert.equal(db2.calls.length, 1, 'a full first box stops the search');
+});
+
+await test('nearby: no coordinates or a failing D1 means no section, never an error', async () => {
+  assert.deepEqual(await nearbyRestaurants(boxDb([place(1, 0, 0)]), { ...ROW, lat: null, lng: null }), []);
+  assert.deepEqual(await nearbyRestaurants(boxDb([place(1, 0, 0)]), { ...ROW, lat: 0, lng: 0 }), []);
+  const broken = { prepare() { throw new Error('D1 down'); } };
+  assert.deepEqual(await nearbyRestaurants(broken, ROW), []);
+  assert.ok(!renderRestaurant(ROW, [], null, [], []).includes('Nearby restaurants'));
+});
+
+await test('restaurant page: lists nearby restaurants with grades, distance and escaped links', async () => {
+  const canonical = restaurantPath(ROW.id, ROW.name);
+  const places = [place(1, 0.001, 0, { name: '<Bad> Taco', vetted_grade: 'C', weighted_score: 74 }),
+    place(2, 0, 0, { city: 'Highland Park' })];
+  const env = { DB: boxDb(places), ASSETS: assets({ dallas: 'Dallas' }) };
+  const res = await restaurantGet({ request: new Request(`https://dinescores.com${canonical}`), params: { slug: canonical.split('/').pop() }, env });
+  const body = await res.text();
+  assert.ok(body.includes('<h2>Nearby restaurants</h2>'));
+  assert.ok(body.includes(`href="${restaurantPath(places[0].id, '<Bad> Taco')}"`));
+  assert.ok(body.includes('&lt;Bad&gt; Taco') && !body.includes('<Bad>'));
+  assert.ok(body.includes('g-C') && body.includes('0.1 mi'));
+  assert.ok(body.includes('Same address'), 'a place at the same point says so');
+  assert.ok(body.includes('2 Elm St, Highland Park'), 'another town is named; the page\'s own town is not');
+  assert.ok(body.indexOf('Every inspection') < body.indexOf('Nearby restaurants'));
 });
 
 console.log(`test_seo: ${passed} passed`);
