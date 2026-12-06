@@ -88,7 +88,7 @@
     "records": 701,
     "status": "ok"
    },
-   "latest": "2026-10-06"
+   "latest": "2026-12-03"
   },
   "Berkeley CA": {
    "last_run": {
@@ -278,7 +278,7 @@
     "records": 403,
     "status": "ok"
    },
-   "latest": "2025-11-12"
+   "latest": "2026-12-03"
   },
   "Eastern Idaho": {
    "last_run": {
@@ -1282,14 +1282,11 @@
    "latest": "2026-11-24"
   },
   "Barry-Eaton District Health Department (MI)": {
+   "given_up": [
+    "2026-10-07|740b9938-02af-4da2-bebd-7d9d80bc8c3d"
+   ],
    "group": "Barry-Eaton District MI",
-   "hold": {
-    "date": "2026-10-07",
-    "failures": {
-     "2026-10-07|740b9938-02af-4da2-bebd-7d9d80bc8c3d": 1
-    }
-   },
-   "latest": "2026-10-06"
+   "latest": "2026-12-03"
   },
   "Bayfield County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -1623,14 +1620,11 @@
    "latest": "2026-11-29"
   },
   "District Health Department #4 (MI)": {
+   "given_up": [
+    "2025-11-13|3c84ccf4-4e0f-476e-8e51-1ba48875b7b2"
+   ],
    "group": "District Health Department 4 MI",
-   "hold": {
-    "date": "2025-11-13",
-    "failures": {
-     "2025-11-13|3c84ccf4-4e0f-476e-8e51-1ba48875b7b2": 1
-    }
-   },
-   "latest": "2025-11-12"
+   "latest": "2026-12-03"
   },
   "Douglas County CO Health Dept": {
    "group": "MHD metros",
