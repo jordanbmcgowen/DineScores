@@ -353,6 +353,16 @@
    },
    "latest": "2026-12-04"
   },
+  "Jefferson County AL": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-03",
+    "records": 5773,
+    "status": "ok"
+   },
+   "latest": "2026-03-29"
+  },
   "Kankakee County IL": {
    "last_run": {
     "at": "2026-12-06",
@@ -1080,7 +1090,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261206T044535Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261206T051523Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1091,45 +1101,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 3081,
-    "regex": 635
+    "jev": 14201,
+    "regex": 4650
    },
    "summary": {
-    "jev": 3437,
-    "regex": 279
+    "jev": 16525,
+    "regex": 2326
    }
   },
-  "distinct_texts": 3508,
-  "elapsed_s": 45.1,
+  "distinct_texts": 14848,
+  "elapsed_s": 133.6,
   "f_vs_regex": {
-   "agree": 640,
-   "jev_only": 1,
-   "regex_only": 2
+   "agree": 5132,
+   "jev_only": 12,
+   "regex_only": 3
   },
-  "lines": 3716,
-  "lines_with_judgment": 3716,
+  "lines": 18851,
+  "lines_with_judgment": 18851,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_verified_alone": 46,
-   "input_tokens": 11820332,
-   "latency_max": 0.4924452304840088,
-   "latency_total": 68.3984317779541,
-   "lines_asked": 3508,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 15,
+   "hazard_verified_alone": 304,
+   "input_tokens": 50332016,
+   "latency_max": 1.3574249744415283,
+   "latency_total": 370.50775146484375,
+   "lines_asked": 14847,
+   "lines_cached": 1,
    "lines_fallback": 0,
-   "lines_judged": 3508,
+   "lines_judged": 14847,
    "mode": "decide",
-   "output_tokens": 2011952,
+   "output_tokens": 8578253,
    "request_failures": 0,
-   "requests": 339
+   "requests": 1542
   },
   "record_errors": 0,
-  "records": 712,
-  "records_with_violations": 643,
+  "records": 5773,
+  "records_with_violations": 5147,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1822,6 +1832,17 @@
   "Jasper-Newton TX Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-02"
+  },
+  "Jefferson County AL Department of Health": {
+   "group": "Jefferson County AL",
+   "hold": {
+    "date": "2026-03-30",
+    "failures": {
+     "2026-03-30|29756": 1,
+     "2026-04-24|25303": 1
+    }
+   },
+   "latest": "2026-03-29"
   },
   "Jefferson County OR Health Dept": {
    "group": "MHD Oregon counties",
