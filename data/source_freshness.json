@@ -2,83 +2,86 @@
  "groups": {
   "Abilene": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 80,
+    "latest": "2026-12-04",
+    "records": 97,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Alabama": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "source's own newest row is 2026-11-05 (25d old); nothing newer published",
-    "latest": "2026-11-05",
-    "records": 5477,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-06",
+    "detail": "1 county searches unread: St.Clair County: HTTP 500",
+    "fail_streak": 1,
+    "latest": "2026-11-18",
+    "records": 6482,
+    "status": "error"
    },
-   "latest": "2026-11-05"
+   "latest": "2026-11-18"
   },
   "Alameda County CA": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-24",
-    "records": 4105,
+    "latest": "2026-12-04",
+    "records": 256,
     "status": "ok"
    },
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "Anchorage": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "source's own newest row is 2026-10-05 (56d old); nothing newer published",
+    "at": "2026-12-06",
+    "detail": "source's own newest row is 2026-10-05 (62d old); nothing newer published",
     "latest": "2026-10-05",
-    "records": 1681,
+    "records": 150,
     "status": "ok"
    },
    "latest": "2026-10-05"
   },
   "Anne Arundel County MD": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "source's own newest row is 2026-09-30 (61d old); nothing newer published",
+    "at": "2026-12-06",
+    "detail": "source's own newest row is 2026-09-30 (67d old); nothing newer published",
     "latest": "2026-09-30",
-    "records": 5279,
+    "records": 724,
     "status": "ok"
    },
    "latest": "2026-09-30"
   },
   "Arkansas": {
    "last_run": {
-    "at": "2026-12-04",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-03",
-    "records": 26477,
+    "latest": "2026-12-05",
+    "records": 611,
     "status": "ok"
    },
-   "latest": "2026-12-03"
+   "latest": "2026-12-05"
   },
   "Arlington": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 43,
+    "latest": "2026-12-04",
+    "records": 50,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Austin": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "source's own newest row is 2026-11-06 (24d old); nothing newer published",
-    "latest": "2026-11-06",
-    "records": 186,
+    "at": "2026-12-06",
+    "detail": "source's own newest row is 2026-11-10 (26d old); nothing newer published",
+    "latest": "2026-11-10",
+    "records": 49,
     "status": "ok"
    },
-   "latest": "2026-11-06"
+   "latest": "2026-11-10"
   },
   "Baltimore City MD": {
    "fail_streak": 1,
@@ -98,47 +101,47 @@
     "at": "2026-12-06",
     "detail": "",
     "latest": "2026-12-03",
-    "records": 701,
+    "records": 39,
     "status": "ok"
    },
    "latest": "2026-12-03"
   },
   "Berkeley CA": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "source's own newest row is 2026-11-05 (25d old); nothing newer published",
+    "at": "2026-12-06",
+    "detail": "source's own newest row is 2026-11-05 (31d old); nothing newer published",
     "latest": "2026-11-05",
-    "records": 677,
+    "records": 96,
     "status": "ok"
    },
    "latest": "2026-11-05"
   },
   "Bloomington MN": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 1223,
+    "latest": "2026-12-04",
+    "records": 154,
     "status": "ok"
    },
-   "latest": "2026-10-27"
+   "latest": "2026-10-29"
   },
   "Boston": {
    "last_run": {
-    "at": "2026-12-02",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-01",
-    "records": 24291,
+    "latest": "2026-12-02",
+    "records": 1407,
     "status": "ok"
    },
-   "latest": "2026-12-01"
+   "latest": "2026-12-02"
   },
   "Boulder County CO": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "source's own newest row is 2026-09-08 (83d old); nothing newer published",
+    "at": "2026-12-06",
+    "detail": "source's own newest row is 2026-09-08 (89d old); nothing newer published",
     "latest": "2026-09-08",
-    "records": 680,
+    "records": 142,
     "status": "ok"
    },
    "latest": "2026-09-08"
@@ -148,240 +151,240 @@
     "at": "2026-12-06",
     "detail": "",
     "latest": "2026-12-04",
-    "records": 769,
+    "records": 42,
     "status": "ok"
    },
    "latest": "2026-12-04"
   },
   "Cambridge MA": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "source's own newest row is 2026-11-02 (28d old); nothing newer published",
+    "at": "2026-12-06",
+    "detail": "source's own newest row is 2026-11-02 (34d old); nothing newer published",
     "latest": "2026-11-02",
-    "records": 652,
+    "records": 37,
     "status": "ok"
    },
    "latest": "2026-11-02"
   },
   "Camden County NJ": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
     "latest": "2026-11-24",
-    "records": 2228,
+    "records": 9,
     "status": "ok"
    },
    "latest": "2026-11-24"
   },
   "Central District NE": {
    "last_run": {
-    "at": "2026-12-04",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-03",
-    "records": 1033,
+    "latest": "2026-12-06",
+    "records": 212,
     "status": "ok"
    },
-   "latest": "2026-04-29"
+   "latest": "2026-12-06"
   },
   "Chicago": {
    "last_run": {
-    "at": "2026-12-02",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-01",
-    "records": 20198,
+    "latest": "2026-12-03",
+    "records": 706,
     "status": "ok"
    },
-   "latest": "2026-12-01"
+   "latest": "2026-12-03"
   },
   "Cincinnati": {
    "last_run": {
-    "at": "2026-12-02",
+    "at": "2026-12-06",
     "detail": "",
     "latest": "2026-11-23",
-    "records": 8048,
+    "records": 397,
     "status": "ok"
    },
    "latest": "2026-11-23"
   },
   "Clay County MO": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 2247,
+    "latest": "2026-12-04",
+    "records": 99,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Columbia MO": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 1710,
+    "latest": "2026-12-04",
+    "records": 81,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Corpus Christi": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "",
-    "latest": "2026-11-25",
-    "records": 121,
-    "status": "ok"
-   },
-   "latest": "2026-11-25"
-  },
-  "DFW": {
-   "last_run": {
-    "at": "2026-12-03",
+    "at": "2026-12-06",
     "detail": "",
     "latest": "2026-12-03",
-    "records": 1299,
+    "records": 94,
     "status": "ok"
    },
    "latest": "2026-12-03"
   },
-  "Delaware": {
+  "DFW": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-24",
-    "records": 10,
+    "latest": "2026-12-05",
+    "records": 383,
     "status": "ok"
    },
-   "latest": "2026-11-24"
+   "latest": "2026-12-05"
+  },
+  "Delaware": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-07",
+    "records": 79,
+    "status": "ok"
+   },
+   "latest": "2026-12-07"
   },
   "Denton": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
     "latest": "2026-11-25",
-    "records": 10,
+    "records": 5,
     "status": "ok"
    },
    "latest": "2026-11-25"
   },
   "Detroit": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-13",
-    "records": 98,
+    "latest": "2026-11-19",
+    "records": 99,
     "status": "ok"
    },
-   "latest": "2026-11-13"
+   "latest": "2026-11-19"
   },
   "District Health Department 10 MI": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-29",
-    "records": 1005,
+    "latest": "2026-12-03",
+    "records": 53,
     "status": "ok"
    },
-   "latest": "2026-11-29"
+   "latest": "2026-12-03"
   },
   "District Health Department 4 MI": {
    "last_run": {
     "at": "2026-12-06",
     "detail": "",
     "latest": "2026-12-03",
-    "records": 403,
+    "records": 18,
     "status": "ok"
    },
    "latest": "2026-12-03"
   },
   "Eastern Idaho": {
    "last_run": {
-    "at": "2026-12-03",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-03",
-    "records": 2129,
+    "latest": "2026-12-04",
+    "records": 67,
     "status": "ok"
    },
-   "latest": "2026-12-03"
+   "latest": "2026-12-04"
   },
   "El Paso": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 695,
+    "latest": "2026-12-06",
+    "records": 684,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-06"
   },
   "Fairfax County": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "",
-    "latest": "2026-11-20",
-    "records": 212,
-    "status": "ok"
-   },
-   "latest": "2026-11-20"
-  },
-  "Flathead County": {
-   "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
     "latest": "2026-11-25",
-    "records": 48,
+    "records": 157,
     "status": "ok"
    },
    "latest": "2026-11-25"
   },
+  "Flathead County": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 56,
+    "status": "ok"
+   },
+   "latest": "2026-12-04"
+  },
   "Florida": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "1 inspections have unusable official counts (1 new); re-checked every run",
-    "latest": "2026-11-28",
-    "records": 5768,
-    "status": "error"
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-05",
+    "records": 3239,
+    "status": "ok"
    },
-   "latest": "2026-11-28"
+   "latest": "2026-12-05"
   },
   "Gallatin County": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-24",
-    "records": 7,
+    "latest": "2026-12-04",
+    "records": 31,
     "status": "ok"
    },
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "Garland": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-24",
-    "records": 341,
+    "latest": "2026-12-04",
+    "records": 322,
     "status": "ok"
    },
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "Georgia": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 9012,
+    "latest": "2026-12-04",
+    "records": 3382,
     "status": "ok"
    },
    "latest": "2026-11-09"
   },
   "Harris County": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 1420,
+    "latest": "2026-12-05",
+    "records": 1644,
     "status": "ok"
    },
-   "latest": "2026-11-18"
+   "latest": "2026-12-05"
   },
   "HealthSpace Wisconsin": {
    "fail_streak": 2,
@@ -401,18 +404,21 @@
     "at": "2026-12-06",
     "detail": "",
     "latest": "2026-12-04",
-    "records": 117,
+    "records": 29,
     "status": "ok"
    },
    "latest": "2026-12-04"
   },
   "Jefferson County AL": {
+   "fail_streak": 1,
    "last_run": {
+    "alert": false,
     "at": "2026-12-06",
-    "detail": "",
-    "latest": "2026-12-03",
-    "records": 5773,
-    "status": "ok"
+    "detail": "Jefferson County AL: the score list is not newest first; the page changed",
+    "fail_streak": 1,
+    "latest": "",
+    "records": 0,
+    "status": "error"
    },
    "latest": "2026-12-03"
   },
@@ -421,45 +427,45 @@
     "at": "2026-12-06",
     "detail": "",
     "latest": "2026-11-25",
-    "records": 712,
+    "records": 42,
     "status": "ok"
    },
    "latest": "2026-11-03"
   },
   "Kansas City": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 360,
+    "latest": "2026-12-05",
+    "records": 488,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-12-05"
   },
   "Kent County MI": {
    "last_run": {
     "at": "2026-12-06",
     "detail": "",
     "latest": "2026-12-04",
-    "records": 4082,
+    "records": 300,
     "status": "ok"
    },
    "latest": "2026-11-15"
   },
   "Kentucky": {
    "last_run": {
-    "at": "2026-12-03",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-03",
-    "records": 17156,
+    "latest": "2026-12-04",
+    "records": 3396,
     "status": "ok"
    },
-   "latest": "2026-12-03"
+   "latest": "2026-12-04"
   },
   "LA County": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "source's own newest row is 2026-09-30 (61d old); nothing newer published",
+    "at": "2026-12-06",
+    "detail": "source's own newest row is 2026-09-30 (67d old); nothing newer published",
     "latest": "2026-09-30",
     "records": 159,
     "status": "ok"
@@ -468,73 +474,76 @@
   },
   "Lake County IL": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "9 reports unread (held)",
-    "latest": "2026-11-25",
-    "records": 6395,
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-03",
+    "records": 172,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "Las Vegas": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 233,
+    "latest": "2026-12-04",
+    "records": 461,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-12-04"
   },
   "Lewisville": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-24",
-    "records": 14,
+    "latest": "2026-12-04",
+    "records": 24,
     "status": "ok"
    },
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "Lincoln NE": {
    "last_run": {
-    "at": "2026-12-04",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-03",
-    "records": 1437,
+    "latest": "2026-12-04",
+    "records": 1358,
     "status": "ok"
    },
    "latest": "2025-12-02"
   },
   "Louisiana": {
+   "fail_streak": 3,
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "search page(s) that error on every try were skipped and held: 2026-11-05 page 55, 2026-11-10 page 68",
-    "latest": "2026-11-23",
-    "records": 11888,
+    "alert": false,
+    "at": "2026-12-06",
+    "detail": "search page(s) that error on every try were skipped and held: 2026-11-05 page 55, 2026-11-10 page 65",
+    "fail_streak": 3,
+    "latest": "2026-11-25",
+    "records": 12620,
     "status": "error"
    },
-   "latest": "2026-09-28"
+   "latest": "2026-10-05"
   },
   "Louisville": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-20",
-    "records": 285,
+    "latest": "2026-11-25",
+    "records": 153,
     "status": "ok"
    },
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Lubbock": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-19",
-    "records": 18,
+    "latest": "2026-12-05",
+    "records": 53,
     "status": "ok"
    },
-   "latest": "2026-11-19"
+   "latest": "2026-12-05"
   },
   "MHD Ohio counties": {
    "fail_streak": 1,
@@ -574,13 +583,13 @@
   },
   "MHD metros": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-29",
-    "records": 3024,
+    "latest": "2026-12-05",
+    "records": 1931,
     "status": "ok"
    },
-   "latest": "2026-11-29"
+   "latest": "2026-12-05"
   },
   "MHD metros (Thursday)": {
    "fail_streak": 3,
@@ -607,216 +616,219 @@
   },
   "Madison County IN": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-19",
-    "records": 909,
+    "latest": "2026-11-25",
+    "records": 33,
     "status": "ok"
    },
-   "latest": "2026-11-19"
+   "latest": "2026-11-25"
   },
   "Maine": {
    "last_run": {
-    "at": "2026-12-03",
-    "detail": "source's own newest row is 2026-10-23 (41d old); nothing newer published",
+    "at": "2026-12-06",
+    "detail": "source's own newest row is 2026-10-23 (44d old); nothing newer published",
     "latest": "2026-10-23",
-    "records": 4296,
+    "records": 215,
     "status": "ok"
    },
    "latest": "2026-10-23"
   },
   "Maricopa County": {
+   "fail_streak": 3,
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "21 detail pages answered but gave no inspection (4 not readable, 0 'Inspection Not Available', 16 missing published tiers, 1 'Data Not Currently Available'); 21 pending; ids in the log; new this run: FD-85720/INSP-143219-2026, FD-07879/INSP-201975-2026, FD-90324/INSP-090483-2026",
-    "latest": "2026-11-25",
-    "records": 8858,
+    "alert": false,
+    "at": "2026-12-06",
+    "detail": "27 detail pages answered but gave no inspection (5 not readable, 0 'Inspection Not Available', 21 missing published tiers, 1 'Data Not Currently Available'); 27 pending; ids in the log; new this run: FD2602973/INSP-225287-2026, FD-23-03178/INSP-116456-2026, FD-81379/INSP-129487-2026, FD-86289/INSP-1",
+    "fail_streak": 3,
+    "latest": "2026-12-03",
+    "records": 1735,
     "status": "error"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "Marin County": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 113,
+    "latest": "2026-12-04",
+    "records": 134,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Marion County IN": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-03",
-    "detail": "9 inspection lists or visits unread",
-    "fail_streak": 1,
-    "latest": "2026-11-23",
-    "records": 4322,
+    "alert": true,
+    "at": "2026-12-06",
+    "detail": "10 inspection lists or visits unread",
+    "fail_streak": 2,
+    "latest": "2026-11-25",
+    "records": 4344,
     "status": "error"
    },
    "latest": "2025-11-30"
   },
   "McKinney": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 27,
+    "latest": "2026-12-04",
+    "records": 44,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Mendocino County CA": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-21",
-    "records": 501,
+    "latest": "2026-12-02",
+    "records": 4,
     "status": "ok"
    },
-   "latest": "2026-11-21"
+   "latest": "2026-12-02"
   },
   "Mesquite": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 31,
+    "latest": "2026-12-04",
+    "records": 57,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Michigan counties": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-23",
-    "records": 10364,
+    "latest": "2026-11-30",
+    "records": 1964,
     "status": "ok"
    },
-   "latest": "2026-11-23"
+   "latest": "2026-11-30"
   },
   "Minneapolis": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-20",
-    "records": 52,
+    "latest": "2026-12-01",
+    "records": 53,
     "status": "ok"
    },
-   "latest": "2026-11-20"
+   "latest": "2026-12-01"
   },
   "Mississippi": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "23 inspection(s) unread (the cited items contradict the letter)",
-    "latest": "2026-11-27",
-    "records": 13783,
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 429,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-12-04"
   },
   "Missoula County": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 24,
+    "latest": "2026-12-04",
+    "records": 29,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-12-04"
   },
   "Monroe County MI": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-24",
-    "records": 463,
+    "latest": "2026-12-04",
+    "records": 33,
     "status": "ok"
    },
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "Montgomery County": {
    "last_run": {
-    "at": "2026-12-03",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-30",
-    "records": 12690,
+    "latest": "2026-12-04",
+    "records": 1067,
     "status": "ok"
    },
-   "latest": "2026-11-30"
+   "latest": "2026-12-04"
   },
   "Montgomery County PA": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 195,
+    "status": "ok"
+   },
+   "latest": "2026-12-04"
+  },
+  "NY State": {
+   "last_run": {
+    "at": "2026-12-06",
     "detail": "",
     "latest": "2026-11-27",
-    "records": 103,
+    "records": 402,
     "status": "ok"
    },
    "latest": "2026-11-27"
   },
-  "NY State": {
-   "last_run": {
-    "at": "2026-11-30",
-    "detail": "",
-    "latest": "2026-11-20",
-    "records": 805,
-    "status": "ok"
-   },
-   "latest": "2026-11-20"
-  },
   "NYC": {
    "last_run": {
-    "at": "2026-12-02",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-30",
-    "records": 49460,
+    "latest": "2026-12-02",
+    "records": 2879,
     "status": "ok"
    },
-   "latest": "2026-11-30"
+   "latest": "2026-12-02"
   },
   "Napa County": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "source's own newest row is 2026-10-28 (33d old); nothing newer published; 1 inspection(s) not shipped until their report reads completely (1334708); re-read next run",
+    "at": "2026-12-06",
+    "detail": "source's own newest row is 2026-10-28 (39d old); nothing newer published",
     "latest": "2026-10-28",
-    "records": 207,
+    "records": 186,
     "status": "ok"
    },
    "latest": "2026-10-28"
   },
   "Nevada County CA": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-16",
-    "records": 265,
+    "latest": "2026-11-30",
+    "records": 15,
     "status": "ok"
    },
-   "latest": "2026-11-16"
+   "latest": "2026-11-30"
   },
   "North Carolina": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 4796,
+    "latest": "2026-12-05",
+    "records": 4398,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-12-05"
   },
   "North Dakota": {
    "last_run": {
-    "at": "2026-12-04",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-01",
-    "records": 3972,
+    "latest": "2026-12-03",
+    "records": 99,
     "status": "ok"
    },
-   "latest": "2026-12-01"
+   "latest": "2026-12-03"
   },
   "Oklahoma": {
    "last_run": {
@@ -830,106 +842,106 @@
   },
   "Omaha": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 64,
+    "latest": "2026-12-07",
+    "records": 107,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-07"
   },
   "Orange County": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-27",
-    "records": 688,
+    "latest": "2026-12-04",
+    "records": 762,
     "status": "ok"
    },
-   "latest": "2026-11-27"
+   "latest": "2026-12-04"
   },
   "Pennsylvania": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 4071,
+    "latest": "2026-12-05",
+    "records": 789,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-05"
   },
   "Philadelphia": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 147,
+    "latest": "2026-12-05",
+    "records": 399,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-05"
   },
   "Pima County": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-14",
-    "records": 656,
+    "latest": "2026-11-21",
+    "records": 645,
     "status": "ok"
    },
-   "latest": "2026-11-01"
+   "latest": "2026-11-11"
   },
   "Platte County MO": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-23",
-    "records": 9,
+    "latest": "2026-12-04",
+    "records": 14,
     "status": "ok"
    },
-   "latest": "2026-11-23"
+   "latest": "2026-12-04"
   },
   "Rhode Island": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-04",
+    "alert": true,
+    "at": "2026-12-06",
     "detail": "search page(s) that error on every try were skipped and held: 2026-01-13 page 1, 2026-03-17 page 2",
-    "fail_streak": 1,
+    "fail_streak": 2,
     "latest": "2026-12-02",
-    "records": 2317,
+    "records": 2322,
     "status": "error"
    },
    "latest": "2025-11-02"
   },
   "Richardson": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-24",
-    "records": 19,
+    "latest": "2026-12-03",
+    "records": 18,
     "status": "ok"
    },
-   "latest": "2026-11-24"
+   "latest": "2026-12-03"
   },
   "SF": {
    "last_run": {
-    "at": "2026-12-02",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-01",
-    "records": 12260,
+    "latest": "2026-12-04",
+    "records": 578,
     "status": "ok"
    },
-   "latest": "2026-12-01"
+   "latest": "2026-12-04"
   },
   "Sacramento": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-28",
-    "records": 152,
+    "latest": "2026-12-04",
+    "records": 286,
     "status": "ok"
    },
-   "latest": "2026-11-28"
+   "latest": "2026-12-04"
   },
   "Salt Lake County": {
    "last_run": {
@@ -943,208 +955,208 @@
   },
   "San Bernardino County": {
    "last_run": {
-    "at": "2026-12-04",
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 605,
+    "status": "ok"
+   },
+   "latest": "2026-12-04"
+  },
+  "San Diego County": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-05",
+    "records": 848,
+    "status": "ok"
+   },
+   "latest": "2026-12-05"
+  },
+  "Santa Clara County": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-05",
+    "records": 1515,
+    "status": "ok"
+   },
+   "latest": "2026-12-05"
+  },
+  "Seattle": {
+   "last_run": {
+    "at": "2026-12-06",
     "detail": "",
     "latest": "2026-12-03",
-    "records": 1532,
+    "records": 383,
     "status": "ok"
    },
    "latest": "2026-12-03"
   },
-  "San Diego County": {
-   "last_run": {
-    "at": "2026-11-30",
-    "detail": "",
-    "latest": "2026-11-26",
-    "records": 1174,
-    "status": "ok"
-   },
-   "latest": "2026-11-26"
-  },
-  "Santa Clara County": {
-   "last_run": {
-    "at": "2026-11-30",
-    "detail": "source's own newest row is 2026-10-10 (51d old); nothing newer published",
-    "latest": "2026-10-10",
-    "records": 21,
-    "status": "ok"
-   },
-   "latest": "2026-10-10"
-  },
-  "Seattle": {
-   "last_run": {
-    "at": "2026-11-30",
-    "detail": "",
-    "latest": "2026-11-25",
-    "records": 456,
-    "status": "ok"
-   },
-   "latest": "2026-11-25"
-  },
   "Sioux Falls SD": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-13",
-    "records": 1527,
+    "latest": "2026-11-20",
+    "records": 242,
     "status": "ok"
-   },
-   "latest": "2026-11-13"
-  },
-  "Snohomish County": {
-   "last_run": {
-    "at": "2026-11-30",
-    "detail": "",
-    "latest": "2026-11-25",
-    "records": 4387,
-    "status": "ok"
-   },
-   "latest": "2026-11-25"
-  },
-  "Sonoma County": {
-   "last_run": {
-    "at": "2026-11-30",
-    "detail": "Sonoma County search failed: HTTP 500 (The underlying connection was closed: Could not establish trust relationship for the SSL/TLS secure )",
-    "latest": "",
-    "records": 0,
-    "status": "error"
    },
    "latest": "2026-11-20"
   },
-  "South Carolina": {
+  "Snohomish County": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 953,
+    "latest": "2026-12-04",
+    "records": 324,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
-  "South Dakota": {
+  "Sonoma County": {
    "last_run": {
-    "at": "2026-12-04",
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-01",
+    "records": 157,
+    "status": "ok"
+   },
+   "latest": "2026-12-01"
+  },
+  "South Carolina": {
+   "last_run": {
+    "at": "2026-12-06",
     "detail": "",
     "latest": "2026-12-02",
-    "records": 4978,
+    "records": 561,
     "status": "ok"
    },
    "latest": "2026-12-02"
   },
+  "South Dakota": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-05",
+    "records": 187,
+    "status": "ok"
+   },
+   "latest": "2026-12-05"
+  },
   "Southeastern Idaho": {
    "last_run": {
-    "at": "2026-12-03",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-03",
-    "records": 1070,
+    "latest": "2026-12-04",
+    "records": 37,
     "status": "ok"
    },
    "latest": "2026-12-01"
   },
   "Southwest District Health ID": {
    "last_run": {
-    "at": "2026-12-03",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-12-03",
-    "records": 705,
+    "latest": "2026-12-04",
+    "records": 83,
     "status": "ok"
    },
-   "latest": "2026-12-03"
+   "latest": "2026-12-04"
   },
   "Springfield-Greene County MO": {
    "last_run": {
-    "at": "2026-12-04",
-    "detail": "window starts 2026-11-26; the feed reaches back to 2026-11-27 only, so earlier days are not available",
+    "at": "2026-12-06",
+    "detail": "window starts 2026-11-28; the feed reaches back to 2026-11-29 only, so earlier days are not available",
     "latest": "2026-12-04",
-    "records": 42,
+    "records": 49,
     "status": "ok"
    },
    "latest": "2026-12-04"
   },
   "Ventura County": {
    "last_run": {
-    "at": "2026-12-04",
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 367,
+    "status": "ok"
+   },
+   "latest": "2026-12-04"
+  },
+  "Vermont": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 156,
+    "status": "ok"
+   },
+   "latest": "2026-12-04"
+  },
+  "Waco": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-11-25",
+    "records": 327,
+    "status": "ok"
+   },
+   "latest": "2026-11-25"
+  },
+  "Wake County": {
+   "last_run": {
+    "at": "2026-12-06",
     "detail": "",
     "latest": "2026-12-03",
-    "records": 6343,
+    "records": 119,
     "status": "ok"
    },
    "latest": "2026-12-03"
   },
-  "Vermont": {
-   "last_run": {
-    "at": "2026-12-03",
-    "detail": "",
-    "latest": "2026-12-02",
-    "records": 2626,
-    "status": "ok"
-   },
-   "latest": "2026-12-02"
-  },
-  "Waco": {
-   "last_run": {
-    "at": "2026-11-30",
-    "detail": "",
-    "latest": "2026-11-20",
-    "records": 340,
-    "status": "ok"
-   },
-   "latest": "2026-11-20"
-  },
-  "Wake County": {
-   "last_run": {
-    "at": "2026-11-30",
-    "detail": "",
-    "latest": "2026-11-25",
-    "records": 156,
-    "status": "ok"
-   },
-   "latest": "2026-11-25"
-  },
   "Wichita Falls": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 55,
+    "latest": "2026-12-04",
+    "records": 58,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Williamson County": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
     "latest": "2026-11-20",
-    "records": 297,
+    "records": 285,
     "status": "ok"
    },
    "latest": "2026-11-20"
   },
   "dc": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-18",
-    "records": 6,
+    "latest": "2026-11-24",
+    "records": 11,
     "status": "ok"
    },
-   "latest": "2026-11-18"
+   "latest": "2026-11-24"
   },
   "houston": {
    "last_run": {
-    "at": "2026-11-30",
+    "at": "2026-12-06",
     "detail": "",
-    "latest": "2026-11-24",
-    "records": 7,
+    "latest": "2026-11-10",
+    "records": 586,
     "status": "ok"
    },
    "latest": "2026-11-24"
   },
   "sanantonio": {
    "last_run": {
-    "at": "2026-11-30",
-    "detail": "",
+    "at": "2026-12-06",
+    "detail": "source's own newest row is 2026-11-10 (26d old); nothing newer published",
     "latest": "2026-11-10",
     "records": 88,
     "status": "ok"
@@ -1153,7 +1165,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261206T083749Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261206T215605Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1164,45 +1176,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 23059,
-    "regex": 4572
+    "jev": 137382,
+    "regex": 42597
    },
    "summary": {
-    "jev": 25388,
-    "regex": 2243
+    "jev": 155460,
+    "regex": 24519
    }
   },
-  "distinct_texts": 17073,
-  "elapsed_s": 154.7,
+  "distinct_texts": 85813,
+  "elapsed_s": 357.6,
   "f_vs_regex": {
-   "agree": 3333,
-   "jev_only": 2,
-   "regex_only": 14
+   "agree": 40583,
+   "jev_only": 293,
+   "regex_only": 446
   },
-  "lines": 27631,
-  "lines_with_judgment": 27631,
+  "lines": 179979,
+  "lines_with_judgment": 179979,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 18,
-   "hazard_verified_alone": 1006,
-   "input_tokens": 60418153,
-   "latency_max": 3.34210467338562,
-   "latency_total": 421.47070837020874,
-   "lines_asked": 17073,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 103,
+   "hazard_not_asked": 14503,
+   "hazard_verified_alone": 1094,
+   "input_tokens": 28980918,
+   "latency_max": 0.5286576747894287,
+   "latency_total": 481.1830983161926,
+   "lines_asked": 19465,
+   "lines_cached": 66348,
    "lines_fallback": 0,
-   "lines_judged": 17073,
+   "lines_judged": 19465,
    "mode": "decide",
-   "output_tokens": 10244941,
+   "output_tokens": 7517414,
+   "questions_asked": {
+    "category": 0,
+    "hazard": 4962,
+    "summary": 19465
+   },
    "request_failures": 0,
-   "requests": 2429
+   "requests": 2717
   },
   "record_errors": 0,
-  "records": 3689,
-  "records_with_violations": 3349,
+  "records": 74562,
+  "records_with_violations": 41322,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1210,11 +1228,11 @@
  "sources": {
   "Abilene Environmental Health": {
    "group": "Abilene",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Adams County Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Adams County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -1226,11 +1244,11 @@
   },
   "Alabama Department of Public Health": {
    "group": "Alabama",
-   "latest": "2026-11-05"
+   "latest": "2026-11-18"
   },
   "Alameda County Environmental Health": {
    "group": "Alameda County CA",
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "Allegan County Health Department": {
    "group": "Michigan counties",
@@ -1264,15 +1282,15 @@
   },
   "Arapahoe County Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Arkansas Department of Health": {
    "group": "Arkansas",
-   "latest": "2026-12-03"
+   "latest": "2026-12-05"
   },
   "Arlington Open Data": {
    "group": "Arlington",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Ashland County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -1284,7 +1302,7 @@
   },
   "Austin Open Data": {
    "group": "Austin",
-   "latest": "2026-11-06"
+   "latest": "2026-11-10"
   },
   "Baker County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -1802,7 +1820,7 @@
   },
   "Boston Open Data": {
    "group": "Boston",
-   "latest": "2026-12-01"
+   "latest": "2026-12-02"
   },
   "Boulder County Public Health": {
    "group": "Boulder County CO",
@@ -1867,13 +1885,7 @@
   },
   "Central District Health Department (NE)": {
    "group": "Central District NE",
-   "hold": {
-    "date": "2026-04-30",
-    "failures": {
-     "2026-04-30|D4DF41FC8472D1F186258DE9007831F5": 1
-    }
-   },
-   "latest": "2026-04-29"
+   "latest": "2026-12-06"
   },
   "Central Utah Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -1889,7 +1901,7 @@
   },
   "Chicago Open Data": {
    "group": "Chicago",
-   "latest": "2026-12-01"
+   "latest": "2026-12-03"
   },
   "Chippewa County Department of Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -1940,17 +1952,16 @@
    ],
    "group": "Bloomington MN",
    "hold": {
-    "date": "2026-10-28",
+    "date": "2026-10-30",
     "failures": {
-     "2026-10-28|375142d5-9ed7-4abc-b0d2-0908f7e97ba9": 1,
-     "2026-10-30|735f242e-c04e-4e6a-b45f-101556c4986f": 1
+     "2026-10-30|735f242e-c04e-4e6a-b45f-101556c4986f": 2
     }
    },
-   "latest": "2026-10-27"
+   "latest": "2026-10-29"
   },
   "City of El Paso Public Health": {
    "group": "El Paso",
-   "latest": "2026-11-25"
+   "latest": "2026-12-06"
   },
   "City of Milwaukee Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -1969,13 +1980,7 @@
   },
   "Clackamas County Health Dept": {
    "group": "MHD metros",
-   "hold": {
-    "date": "2026-11-09",
-    "failures": {
-     "2026-11-09|7189DBCF-9618-412C-A6DA-1196196EF680": 1
-    }
-   },
-   "latest": "2026-11-08"
+   "latest": "2026-11-21"
   },
   "Clallam County WA Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -1987,7 +1992,7 @@
   },
   "Clark County WA Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-25"
+   "latest": "2026-12-05"
   },
   "Clatsop County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -1995,7 +2000,7 @@
   },
   "Clay County Public Health Center": {
    "group": "Clay County MO",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Clermont County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -2019,7 +2024,7 @@
   },
   "Columbia/Boone County Public Health": {
    "group": "Columbia MO",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Coos County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -2027,7 +2032,7 @@
   },
   "Corpus Christi-Nueces County Public Health District": {
    "group": "Corpus Christi",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "Coshocton County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -2047,15 +2052,15 @@
   },
   "DC Health": {
    "group": "dc",
-   "latest": "2026-11-18"
+   "latest": "2026-11-24"
   },
   "Dallas Health Dept": {
    "group": "DFW",
-   "latest": "2026-12-02"
+   "latest": "2026-12-05"
   },
   "DataSF": {
    "group": "SF",
-   "latest": "2026-12-01"
+   "latest": "2026-12-04"
   },
   "De Pere Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -2071,7 +2076,7 @@
   },
   "Delaware Open Data": {
    "group": "Delaware",
-   "latest": "2026-11-24"
+   "latest": "2026-12-07"
   },
   "Denton Open Data": {
    "group": "Denton",
@@ -2089,7 +2094,7 @@
   },
   "Detroit Open Data": {
    "group": "Detroit",
-   "latest": "2026-11-13"
+   "latest": "2026-11-19"
   },
   "District Health Department #10 (MI)": {
    "given_up": [
@@ -2099,7 +2104,7 @@
     "2026-08-21|acc9902d-70da-489b-a4b4-130b78931043"
    ],
    "group": "District Health Department 10 MI",
-   "latest": "2026-11-29"
+   "latest": "2026-12-03"
   },
   "District Health Department #4 (MI)": {
    "given_up": [
@@ -2110,7 +2115,13 @@
   },
   "Douglas County CO Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-24"
+   "hold": {
+    "date": "2026-11-30",
+    "failures": {
+     "2026-11-30|CEC31E4F-25D4-48BF-8001-4A29E80CD8E0": 1
+    }
+   },
+   "latest": "2026-11-29"
   },
   "Douglas County Department of Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -2118,7 +2129,7 @@
   },
   "Douglas County Health Dept": {
    "group": "Omaha",
-   "latest": "2026-11-25"
+   "latest": "2026-12-07"
   },
   "Douglas County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -2130,7 +2141,7 @@
   },
   "Eastern Idaho Public Health": {
    "group": "Eastern Idaho",
-   "latest": "2026-12-03"
+   "latest": "2026-12-04"
   },
   "Eau Claire City-County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -2138,11 +2149,11 @@
   },
   "El Paso County CO Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Fairfax County Open Data": {
    "group": "Fairfax County",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Fairfield County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -2158,7 +2169,7 @@
   },
   "Flathead City-County Health Department": {
    "group": "Flathead County",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Florence County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -2166,7 +2177,7 @@
   },
   "Florida DBPR": {
    "group": "Florida",
-   "latest": "2026-11-28"
+   "latest": "2026-12-05"
   },
   "Fond du Lac County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -2174,15 +2185,15 @@
   },
   "Fort Bend County Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Fort Worth Health Dept": {
    "group": "DFW",
-   "latest": "2026-12-02"
+   "latest": "2026-12-04"
   },
   "Frisco Health Dept": {
    "group": "DFW",
-   "latest": "2026-12-02"
+   "latest": "2026-12-04"
   },
   "Galion OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -2190,11 +2201,11 @@
   },
   "Gallatin City-County Health Department": {
    "group": "Gallatin County",
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "Garland Health Inspections": {
    "group": "Garland",
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "Georgia DPH": {
    "given_up": [
@@ -2212,21 +2223,25 @@
    "hold": {
     "date": "2026-11-10",
     "failures": {
-     "2026-11-10|3122323": 1,
-     "2026-11-12|12997264": 1,
-     "2026-11-21|12985509": 1,
-     "2026-11-21|12985798": 1,
-     "2026-11-21|13000112": 1,
-     "2026-11-21|13009038": 1,
-     "2026-11-21|13009039": 1,
-     "2026-11-21|13009042": 1,
-     "2026-11-21|13009044": 1,
-     "2026-11-21|13009049": 1,
-     "2026-11-21|13009055": 1,
-     "2026-11-21|13012595": 1,
-     "2026-11-21|13012599": 1,
-     "2026-11-21|13012600": 1,
-     "2026-11-21|9489809": 1
+     "2026-11-10|3122323": 2,
+     "2026-11-21|12985509": 2,
+     "2026-11-21|12985794": 1,
+     "2026-11-21|12985798": 2,
+     "2026-11-21|13009044": 2,
+     "2026-11-21|13009050": 1,
+     "2026-11-21|13009054": 1,
+     "2026-11-21|13012599": 2,
+     "2026-11-21|9489807": 1,
+     "2026-11-24|3131066": 1,
+     "2026-11-28|13000112": 1,
+     "2026-11-28|13009039": 1,
+     "2026-11-28|13009042": 1,
+     "2026-11-28|13009049": 1,
+     "2026-11-28|13009055": 1,
+     "2026-11-28|13012594": 1,
+     "2026-11-28|13012595": 1,
+     "2026-11-28|13012600": 1,
+     "2026-11-28|9489809": 1
     }
    },
    "latest": "2026-11-09"
@@ -2261,7 +2276,7 @@
   },
   "Gwinnett County Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-25"
+   "latest": "2026-12-05"
   },
   "Hales Corners Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -2302,16 +2317,11 @@
     "2026-10-06|8429d55d-29b0-47ae-b2f9-8d01ceed7b75",
     "2026-10-06|8becd8ad-66d5-4111-afa0-07a6efa62aed",
     "2026-10-16|b37c9c8d-7fc0-4c27-981d-cd736e495a4b",
-    "2026-11-02|b5ed770c-f51c-4081-b518-c28e63bea297"
+    "2026-11-02|b5ed770c-f51c-4081-b518-c28e63bea297",
+    "2026-11-19|17494873-3d08-4830-865b-1884adadd91f"
    ],
    "group": "Harris County",
-   "hold": {
-    "date": "2026-11-19",
-    "failures": {
-     "2026-11-19|17494873-3d08-4830-865b-1884adadd91f": 2
-    }
-   },
-   "latest": "2026-11-18"
+   "latest": "2026-12-05"
   },
   "Harrison County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -2435,15 +2445,15 @@
    "hold": {
     "date": "2026-11-04",
     "failures": {
-     "2026-11-04|450294": 1,
-     "2026-11-12|433721": 1
+     "2026-11-04|450294": 2,
+     "2026-11-12|433721": 2
     }
    },
    "latest": "2026-11-03"
   },
   "Kansas City MO Health Department": {
    "group": "Kansas City",
-   "latest": "2026-11-27"
+   "latest": "2026-12-05"
   },
   "Kenosha County Division of Health (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -2468,18 +2478,18 @@
    "hold": {
     "date": "2026-11-16",
     "failures": {
-     "2026-11-16|5a6c6d2c-a6fb-49ee-9951-2706080562ef": 1
+     "2026-11-16|5a6c6d2c-a6fb-49ee-9951-2706080562ef": 2
     }
    },
    "latest": "2026-11-15"
   },
   "Kentucky local health departments": {
    "group": "Kentucky",
-   "latest": "2026-12-03"
+   "latest": "2026-12-04"
   },
   "King County Open Data": {
    "group": "Seattle",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "Klamath County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -2516,7 +2526,7 @@
     "2026-09-23|5944768"
    ],
    "group": "Lake County IL",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "Lane County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -2528,13 +2538,7 @@
   },
   "Larimer County Health Dept": {
    "group": "MHD metros",
-   "hold": {
-    "date": "2026-11-12",
-    "failures": {
-     "2026-11-12|D34C973B-D8E8-4466-95F7-F94EB0B06DB7": 1
-    }
-   },
-   "latest": "2026-11-11"
+   "latest": "2026-12-04"
   },
   "Lawrence County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -2546,7 +2550,7 @@
   },
   "Lewisville Environmental Health": {
    "group": "Lewisville",
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "Licking County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -2565,12 +2569,12 @@
    "hold": {
     "date": "2025-12-03",
     "failures": {
-     "2025-12-03|58b3b273-8b93-4631-9977-d935ff170d03": 1,
-     "2026-01-12|fc9e04f2-02d4-4291-bec5-936baad1284a": 1,
-     "2026-04-17|7e3df145-101f-4223-9d59-4fa38719e7fe": 1,
-     "2026-05-22|3f9d2df3-e451-4050-93c3-72c63145720e": 1,
-     "2026-06-12|97a58f71-05d5-49df-a62c-5e179b23f835": 1,
-     "2026-09-09|e79b5a51-a211-496f-93f7-9f609b76e451": 1
+     "2025-12-03|58b3b273-8b93-4631-9977-d935ff170d03": 2,
+     "2026-01-12|fc9e04f2-02d4-4291-bec5-936baad1284a": 2,
+     "2026-04-17|7e3df145-101f-4223-9d59-4fa38719e7fe": 2,
+     "2026-05-22|3f9d2df3-e451-4050-93c3-72c63145720e": 2,
+     "2026-06-12|97a58f71-05d5-49df-a62c-5e179b23f835": 2,
+     "2026-09-09|e79b5a51-a211-496f-93f7-9f609b76e451": 2
     }
    },
    "latest": "2025-12-02"
@@ -2581,7 +2585,7 @@
   },
   "Livingston County Health Department": {
    "group": "Michigan counties",
-   "latest": "2026-10-29"
+   "latest": "2026-11-30"
   },
   "Lorain County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -2589,43 +2593,42 @@
   },
   "Louisiana LDH": {
    "given_up": [
+    "2026-09-29|10531351",
+    "2026-10-12|11271113",
+    "2026-10-15|11501321",
+    "2026-10-16|56461",
+    "2026-10-16|59142",
     "2026-10-20|52293",
     "2026-10-22|11514233"
    ],
    "group": "Louisiana",
    "hold": {
-    "date": "2026-09-29",
+    "date": "2026-10-06",
     "failures": {
-     "2026-09-29|10531351": 2,
-     "2026-10-12|11271113": 2,
-     "2026-10-15|11501321": 2,
-     "2026-10-16|56461": 2,
-     "2026-10-16|59142": 2,
-     "2026-11-02|23978": 1,
-     "2026-11-05|9300321": 1,
-     "2026-11-05|list-page:2026-11-05": 1,
-     "2026-11-10|list-page:2026-11-10": 1,
-     "2026-11-18|4082": 1,
-     "2026-11-23|4849178": 1,
-     "2026-11-23|75767": 1
+     "2026-11-02|23978": 2,
+     "2026-11-05|9300321": 2,
+     "2026-11-05|list-page:2026-11-05": 2,
+     "2026-11-10|list-page:2026-11-10": 2,
+     "2026-11-16|57809": 1,
+     "2026-11-18|4082": 2
     }
    },
-   "latest": "2026-09-28"
+   "latest": "2026-10-05"
   },
   "Louisville Metro Open Data": {
    "group": "Louisville",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Lubbock Environmental Health": {
    "given_up": [
     "2026-07-02|541acdfd-2d61-4168-8444-aea5652cf85d"
    ],
    "group": "Lubbock",
-   "latest": "2026-11-19"
+   "latest": "2026-12-05"
   },
   "Madison County IN Health Department": {
    "group": "Madison County IN",
-   "latest": "2026-11-19"
+   "latest": "2026-11-25"
   },
   "Madison County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -2656,7 +2659,7 @@
   },
   "Maricopa County Environmental Services": {
    "group": "Maricopa County",
-   "latest": "2026-11-25",
+   "latest": "2026-12-03",
    "pending_details": {
     "FD-02366/INSP-128983-2026": {
      "date": "2026-10-08",
@@ -2700,6 +2703,48 @@
       "status": "Re-Inspection Completed"
      }
     },
+    "FD-12278/INSP-160962-2026": {
+     "date": "2026-12-03",
+     "permit": {
+      "address": "9397 E Shea Blvd",
+      "city": "Scottsdale",
+      "name": "Ling & Louie's",
+      "permit": "FD-12278",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85258"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "12/3/2026",
+      "grade": "Not Participating",
+      "inspection": "INSP-160962-2026",
+      "permit": "FD-12278",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-15337/INSP-166786-2026": {
+     "date": "2026-12-03",
+     "permit": {
+      "address": "4740 E Warner Rd",
+      "city": "Phoenix",
+      "name": "Hillside Spot",
+      "permit": "FD-15337",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85044"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "12/3/2026",
+      "grade": "Not Participating",
+      "inspection": "INSP-166786-2026",
+      "permit": "FD-15337",
+      "priority": "2",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
     "FD-15627/INSP-137700-2026": {
      "date": "2026-11-06",
      "permit": {
@@ -2740,6 +2785,27 @@
       "priority": "4",
       "purpose": "Re-Inspection",
       "status": "Re-Inspection Completed"
+     }
+    },
+    "FD-23-03178/INSP-116456-2026": {
+     "date": "2026-12-01",
+     "permit": {
+      "address": "16737 E Parkview Ave",
+      "city": "Fountain Hills",
+      "name": "Skybox",
+      "permit": "FD-23-03178",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85268"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "12/1/2026",
+      "grade": "Not Participating",
+      "inspection": "INSP-116456-2026",
+      "permit": "FD-23-03178",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
      }
     },
     "FD-23-05901/INSP-040251-2026": {
@@ -2868,6 +2934,27 @@
       "status": "Re-inspection required"
      }
     },
+    "FD-81379/INSP-129487-2026": {
+     "date": "2026-12-01",
+     "permit": {
+      "address": "1050 E Ray Rd",
+      "city": "Chandler",
+      "name": "Hot Wok Fengs",
+      "permit": "FD-81379",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85225"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "12/1/2026",
+      "grade": "Not Participating",
+      "inspection": "INSP-129487-2026",
+      "permit": "FD-81379",
+      "priority": "1",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
     "FD-81600/INSP-103737-2026": {
      "date": "2026-10-07",
      "permit": {
@@ -2927,6 +3014,27 @@
       "inspection": "INSP-143219-2026",
       "permit": "FD-85720",
       "priority": "2",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-86289/INSP-111218-2026": {
+     "date": "2026-12-01",
+     "permit": {
+      "address": "17224 E Shea Blvd",
+      "city": "Fountain Hills",
+      "name": "Rainbow Donuts",
+      "permit": "FD-86289",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85268"
+     },
+     "reason": "unread",
+     "row": {
+      "date": "12/1/2026",
+      "grade": "D",
+      "inspection": "INSP-111218-2026",
+      "permit": "FD-86289",
+      "priority": "3",
       "purpose": "Food Routine Inspection",
       "status": "Completed"
      }
@@ -3057,6 +3165,27 @@
       "status": "Re-inspection required"
      }
     },
+    "FD2602973/INSP-225287-2026": {
+     "date": "2026-11-30",
+     "permit": {
+      "address": "3213 S Mill Ave",
+      "city": "Tempe",
+      "name": "Dutch Bros Coffee",
+      "permit": "FD2602973",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85282"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "11/30/2026",
+      "grade": "R",
+      "inspection": "INSP-225287-2026",
+      "permit": "FD2602973",
+      "priority": "0",
+      "purpose": "Re-Inspection",
+      "status": "Completed"
+     }
+    },
     "FD2603598/INSP-190207-2026": {
      "date": "2026-10-06",
      "permit": {
@@ -3107,7 +3236,7 @@
   },
   "Marin County Environmental Health Services": {
    "group": "Marin County",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Marion County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3122,15 +3251,16 @@
    "hold": {
     "date": "2025-12-01",
     "failures": {
-     "2025-12-01|33127038": 1,
-     "2025-12-02|32957517": 1,
-     "2025-12-17|32929116": 1,
-     "2025-12-18|33209180": 1,
-     "2026-01-05|33241577": 1,
-     "2026-01-09|33075348": 1,
-     "2026-01-27|33252061": 1,
-     "2026-06-02|33294855": 1,
-     "2026-10-23|33299365": 1
+     "2025-12-01|33127038": 2,
+     "2025-12-02|32957517": 2,
+     "2025-12-17|32929116": 2,
+     "2025-12-18|33209180": 2,
+     "2026-01-05|33241577": 2,
+     "2026-01-09|33075348": 2,
+     "2026-01-27|33252061": 2,
+     "2026-02-04|33150218": 1,
+     "2026-06-02|33294855": 2,
+     "2026-10-23|33299365": 2
     }
    },
    "latest": "2025-11-30"
@@ -3141,7 +3271,7 @@
   },
   "Marquette County Health Department": {
    "group": "Michigan counties",
-   "latest": "2026-10-30"
+   "latest": "2026-11-25"
   },
   "Massillon OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3153,7 +3283,7 @@
   },
   "McKinney Health Inspections": {
    "group": "McKinney",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Medina County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3165,7 +3295,7 @@
   },
   "Mendocino County Environmental Health": {
    "group": "Mendocino County CA",
-   "latest": "2026-11-21"
+   "latest": "2026-12-02"
   },
   "Mercer County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -3177,7 +3307,7 @@
   },
   "Mesquite Environmental Health": {
    "group": "Mesquite",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Miami County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3193,7 +3323,7 @@
   },
   "Minneapolis Open Data": {
    "group": "Minneapolis",
-   "latest": "2026-11-20"
+   "latest": "2026-12-01"
   },
   "Mississippi State Department of Health": {
    "given_up": [
@@ -3222,11 +3352,11 @@
     "2026-09-16|6236697|668941"
    ],
    "group": "Mississippi",
-   "latest": "2026-11-27"
+   "latest": "2026-12-04"
   },
   "Missoula Public Health": {
    "group": "Missoula County",
-   "latest": "2026-11-27"
+   "latest": "2026-12-04"
   },
   "Monongalia County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -3234,7 +3364,7 @@
   },
   "Monroe County Health Department (MI)": {
    "group": "Monroe County MI",
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "Monroe County WI Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -3263,11 +3393,11 @@
     "2026-08-03|5930"
    ],
    "group": "Montgomery County PA",
-   "latest": "2026-11-27"
+   "latest": "2026-12-04"
   },
   "Montgomery County Open Data": {
    "group": "Montgomery County",
-   "latest": "2026-11-30"
+   "latest": "2026-12-04"
   },
   "Morgan County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -3285,7 +3415,7 @@
   },
   "Multnomah County Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-16"
+   "latest": "2026-11-21"
   },
   "Muskingum County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3293,11 +3423,11 @@
   },
   "NYC Open Data": {
    "group": "NYC",
-   "latest": "2026-11-30"
+   "latest": "2026-12-02"
   },
   "NYS Department of Health": {
    "group": "NY State",
-   "latest": "2026-11-20"
+   "latest": "2026-11-27"
   },
   "Napa County Environmental Health": {
    "group": "Napa County",
@@ -3310,7 +3440,7 @@
   },
   "Nevada County Environmental Health (CA)": {
    "group": "Nevada County CA",
-   "latest": "2026-11-16"
+   "latest": "2026-11-30"
   },
   "Nicholas County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -3318,7 +3448,7 @@
   },
   "North Carolina county health departments": {
    "group": "North Carolina",
-   "latest": "2026-11-27"
+   "latest": "2026-12-05"
   },
   "North Central Public Health OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -3326,7 +3456,7 @@
   },
   "North Dakota Health & Human Services": {
    "group": "North Dakota",
-   "latest": "2026-12-01"
+   "latest": "2026-12-03"
   },
   "Oak Creek Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -3338,7 +3468,7 @@
   },
   "Oakland County Health Division": {
    "group": "Michigan counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Okanogan County WA Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -3354,7 +3484,7 @@
   },
   "Orange County Health Care Agency": {
    "group": "Orange County",
-   "latest": "2026-11-27"
+   "latest": "2026-12-04"
   },
   "Orange County TX Health Dept": {
    "group": "MHD metros (midweek)",
@@ -3366,7 +3496,7 @@
   },
   "Pennsylvania Dept of Agriculture": {
    "group": "Pennsylvania",
-   "latest": "2026-11-25"
+   "latest": "2026-12-05"
   },
   "Pepin County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -3377,7 +3507,7 @@
     "2026-08-31|EDF41199-32DF-4291-98FB-B5D6BB6BE057"
    ],
    "group": "Philadelphia",
-   "latest": "2026-11-25"
+   "latest": "2026-12-05"
   },
   "Pickaway County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3399,14 +3529,6 @@
   },
   "Pima County Health Department": {
    "given_up": [
-    "2025-10-27|183587f9-6bbd-4d87-8433-2864fcb82a8d",
-    "2025-10-27|71795b9d-ca41-454a-8ec1-285dfe053bb7",
-    "2025-10-27|ab6a414c-f298-48bc-aee1-7c6f97b9afa7",
-    "2025-10-28|85b13be7-242e-4428-bed2-e2157300ae7f",
-    "2025-10-28|c724cd86-f09b-49b3-9da3-4fdb4ad3db51",
-    "2025-10-31|00ad3348-0c47-4ff0-a529-1add933df7d7",
-    "2025-10-31|908d517f-fd8b-4201-aea6-736a7a37b008",
-    "2025-10-31|e02d51d2-34b9-4048-8472-af84add57be7",
     "2025-11-03|1fd7b59c-f6e7-4b1c-ae72-f53d5b763dd4",
     "2025-11-03|8c110145-4d24-4380-90bb-0e8b43e5aeea",
     "2025-11-03|bb9543df-60a6-4914-9b93-8bf0592db68b",
@@ -3625,18 +3747,21 @@
     "2026-10-20|4ceedaa9-6631-486a-ba6d-3b5143d8b88e",
     "2026-10-24|b0495a08-0e40-4859-96be-c194859a03a5",
     "2026-10-27|60db0be7-e38f-4834-9979-01af9b65ee58",
-    "2026-10-28|be406edb-5f59-4bda-8a67-377b695272cf"
+    "2026-10-28|be406edb-5f59-4bda-8a67-377b695272cf",
+    "2026-11-02|30261c94-ff62-46c8-beac-0d88c8dca05b",
+    "2026-11-03|2a1eb688-f065-4419-86df-8e10bb7dd4fd"
    ],
    "group": "Pima County",
    "hold": {
-    "date": "2026-11-02",
+    "date": "2026-11-12",
     "failures": {
-     "2026-11-02|30261c94-ff62-46c8-beac-0d88c8dca05b": 2,
-     "2026-11-03|2a1eb688-f065-4419-86df-8e10bb7dd4fd": 2,
-     "2026-11-12|54802e0b-5b38-4861-9a3e-6005f0d33073": 1
+     "2026-11-12|54802e0b-5b38-4861-9a3e-6005f0d33073": 2,
+     "2026-11-16|1e4882fe-e985-4e56-86ae-e0a5f24d8f45": 1,
+     "2026-11-16|be63ca15-fd64-45e2-8193-30984d86a83e": 1,
+     "2026-11-19|7f76f299-1e5b-45d0-ad22-1b2cc5c143d7": 1
     }
    },
-   "latest": "2026-11-01"
+   "latest": "2026-11-11"
   },
   "Placer County Health Dept": {
    "group": "MHD metros (midweek)",
@@ -3644,11 +3769,17 @@
   },
   "Plano Health Dept": {
    "group": "DFW",
-   "latest": "2026-12-03"
+   "hold": {
+    "date": "2026-12-03",
+    "failures": {
+     "2026-12-03|69FA0A87-484D-4A52-9620-1E47601FA7C4": 1
+    }
+   },
+   "latest": "2026-12-02"
   },
   "Platte County Health Department": {
    "group": "Platte County MO",
-   "latest": "2026-11-23"
+   "latest": "2026-12-04"
   },
   "Polk County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -3672,7 +3803,7 @@
   },
   "Public Health Muskegon County": {
    "group": "Michigan counties",
-   "latest": "2026-10-09"
+   "latest": "2026-11-25"
   },
   "Pueblo County Health Dept": {
    "group": "MHD metros (midweek)",
@@ -3691,83 +3822,84 @@
    "hold": {
     "date": "2025-11-03",
     "failures": {
-     "2025-11-03|264109": 1,
-     "2025-11-10|254985": 1,
-     "2025-11-19|857567": 1,
-     "2025-11-24|262958": 1,
-     "2025-11-26|414008": 1,
-     "2025-12-02|264431": 1,
-     "2025-12-08|790155": 1,
-     "2026-01-07|789684": 1,
-     "2026-01-08|856906": 1,
-     "2026-01-09|937125": 1,
-     "2026-01-12|245026": 1,
-     "2026-01-13|list-page:2026-01-13": 1,
-     "2026-01-14|857171": 1,
-     "2026-01-19|790515": 1,
-     "2026-01-27|857291": 1,
-     "2026-01-31|251359": 1,
-     "2026-02-04|938711": 1,
-     "2026-02-17|264341": 1,
-     "2026-02-27|263321": 1,
-     "2026-03-04|857479": 1,
-     "2026-03-10|938812": 1,
-     "2026-03-17|list-page:2026-03-17": 1,
-     "2026-04-08|246278": 1,
-     "2026-04-10|865838": 1,
-     "2026-04-23|936768": 1,
-     "2026-04-25|771098": 1,
-     "2026-05-24|414552": 1,
-     "2026-05-28|258917": 1,
-     "2026-06-08|789942": 1,
-     "2026-06-09|866371": 1,
-     "2026-06-15|937976": 1,
-     "2026-06-23|612054": 1,
-     "2026-06-24|245550": 1,
-     "2026-07-08|265281": 1,
-     "2026-07-09|244738": 1,
-     "2026-07-28|246812": 1,
-     "2026-07-29|938567": 1,
-     "2026-07-30|264317": 1,
-     "2026-08-03|265579": 1,
-     "2026-08-04|252950": 1,
-     "2026-08-05|714352": 1,
-     "2026-08-18|245329": 1,
-     "2026-08-19|245092": 1,
-     "2026-08-19|252074": 1,
-     "2026-08-19|856899": 1,
-     "2026-08-19|866212": 1,
-     "2026-08-19|938679": 1,
-     "2026-08-20|951582": 1,
-     "2026-08-21|260134": 1,
-     "2026-08-25|938077": 1,
-     "2026-08-27|264191": 1,
-     "2026-09-01|252504": 1,
-     "2026-09-02|790184": 1,
-     "2026-09-12|261209": 1,
-     "2026-09-14|239716": 1,
-     "2026-09-15|937375": 1,
-     "2026-09-19|259642": 1,
-     "2026-09-21|414598": 1,
-     "2026-09-30|938465": 1,
-     "2026-10-07|857545": 1,
-     "2026-10-08|790063": 1,
-     "2026-10-14|245764": 1,
-     "2026-10-14|251334": 1,
-     "2026-10-26|938191": 1,
-     "2026-11-12|254429": 1,
-     "2026-11-12|937530": 1,
-     "2026-11-14|857370": 1,
-     "2026-11-16|414971": 1,
-     "2026-11-17|771366": 1,
-     "2026-11-18|865604": 1
+     "2025-11-03|264109": 2,
+     "2025-11-10|254985": 2,
+     "2025-11-19|857567": 2,
+     "2025-11-24|262958": 2,
+     "2025-11-26|414008": 2,
+     "2025-12-02|264431": 2,
+     "2025-12-08|790155": 2,
+     "2026-01-07|789684": 2,
+     "2026-01-08|856906": 2,
+     "2026-01-09|937125": 2,
+     "2026-01-12|245026": 2,
+     "2026-01-13|list-page:2026-01-13": 2,
+     "2026-01-14|857171": 2,
+     "2026-01-16|790482": 1,
+     "2026-01-19|790515": 2,
+     "2026-01-27|857291": 2,
+     "2026-01-31|251359": 2,
+     "2026-02-04|938711": 2,
+     "2026-02-17|264341": 2,
+     "2026-02-27|263321": 2,
+     "2026-03-04|857479": 2,
+     "2026-03-10|938812": 2,
+     "2026-03-17|list-page:2026-03-17": 2,
+     "2026-04-08|246278": 2,
+     "2026-04-10|865838": 2,
+     "2026-04-23|936768": 2,
+     "2026-04-25|771098": 2,
+     "2026-05-24|414552": 2,
+     "2026-05-28|258917": 2,
+     "2026-06-08|789942": 2,
+     "2026-06-09|866371": 2,
+     "2026-06-15|937976": 2,
+     "2026-06-23|612054": 2,
+     "2026-06-24|245550": 2,
+     "2026-07-08|265281": 2,
+     "2026-07-09|244738": 2,
+     "2026-07-28|246812": 2,
+     "2026-07-29|938567": 2,
+     "2026-07-30|264317": 2,
+     "2026-08-03|265579": 2,
+     "2026-08-04|252950": 2,
+     "2026-08-05|714352": 2,
+     "2026-08-18|245329": 2,
+     "2026-08-19|245092": 2,
+     "2026-08-19|252074": 2,
+     "2026-08-19|856899": 2,
+     "2026-08-19|866212": 2,
+     "2026-08-19|938679": 2,
+     "2026-08-20|951582": 2,
+     "2026-08-21|260134": 2,
+     "2026-08-25|938077": 2,
+     "2026-08-27|264191": 2,
+     "2026-09-01|252504": 2,
+     "2026-09-02|790184": 2,
+     "2026-09-12|261209": 2,
+     "2026-09-14|239716": 2,
+     "2026-09-15|937375": 2,
+     "2026-09-19|259642": 2,
+     "2026-09-21|414598": 2,
+     "2026-09-30|938465": 2,
+     "2026-10-07|857545": 2,
+     "2026-10-08|790063": 2,
+     "2026-10-14|245764": 2,
+     "2026-10-14|251334": 2,
+     "2026-10-26|938191": 2,
+     "2026-11-12|254429": 2,
+     "2026-11-12|937530": 2,
+     "2026-11-14|857370": 2,
+     "2026-11-16|414971": 2,
+     "2026-11-17|771366": 2,
+     "2026-11-18|865604": 2
     }
    },
    "latest": "2025-11-02"
   },
   "Richardson Health Dept": {
    "group": "Richardson",
-   "latest": "2026-11-24"
+   "latest": "2026-12-03"
   },
   "Richland County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3797,11 +3929,11 @@
   },
   "SC DPH Food Grades": {
    "group": "South Carolina",
-   "latest": "2026-11-25"
+   "latest": "2026-12-02"
   },
   "Sacramento County Open Data": {
    "group": "Sacramento",
-   "latest": "2026-11-28"
+   "latest": "2026-12-04"
   },
   "Salt Lake County Health Department": {
    "given_up": [
@@ -3846,11 +3978,11 @@
   },
   "San Bernardino County Environmental Health Services": {
    "group": "San Bernardino County",
-   "latest": "2026-12-03"
+   "latest": "2026-12-04"
   },
   "San Diego County DEH": {
    "group": "San Diego County",
-   "latest": "2026-11-26"
+   "latest": "2026-12-05"
   },
   "San Luis Obispo County Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -3858,7 +3990,7 @@
   },
   "Santa Clara County Open Data": {
    "group": "Santa Clara County",
-   "latest": "2026-10-10"
+   "latest": "2026-12-05"
   },
   "Santa Cruz County AZ Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -3878,7 +4010,7 @@
   },
   "Sioux Falls Health Department": {
    "group": "Sioux Falls SD",
-   "latest": "2026-11-13"
+   "latest": "2026-11-20"
   },
   "Smith County TX Health Dept": {
    "group": "MHD metros (midweek)",
@@ -3886,7 +4018,7 @@
   },
   "Snohomish County Health Department": {
    "group": "Snohomish County",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Somerset County NJ Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -3894,32 +4026,32 @@
   },
   "Sonoma County Environmental Health": {
    "group": "Sonoma County",
-   "latest": "2026-11-20"
+   "latest": "2026-12-01"
   },
   "South Dakota Department of Health": {
    "group": "South Dakota",
-   "latest": "2026-12-02"
+   "latest": "2026-12-05"
   },
   "Southeastern Idaho Public Health": {
    "group": "Southeastern Idaho",
    "hold": {
     "date": "2026-12-02",
     "failures": {
-     "2026-12-02|707BD629B275068286258EC10078C970": 1
+     "2026-12-02|707BD629B275068286258EC10078C970": 2
     }
    },
    "latest": "2026-12-01"
   },
   "Southern Nevada Health District": {
    "group": "Las Vegas",
-   "latest": "2026-11-27"
+   "latest": "2026-12-04"
   },
   "Southwest District Health (ID)": {
    "given_up": [
     "2026-08-28|09924fd5-4aa8-412f-b9f6-1e27c813865b"
    ],
    "group": "Southwest District Health ID",
-   "latest": "2026-12-03"
+   "latest": "2026-12-04"
   },
   "Springfield-Greene County Health Department": {
    "group": "Springfield-Greene County MO",
@@ -3947,13 +4079,7 @@
   },
   "Tarrant County Health Dept": {
    "group": "DFW",
-   "hold": {
-    "date": "2026-12-01",
-    "failures": {
-     "2026-12-01|4589435B-02DB-4B9E-9CFE-2FCFE8AA9318": 1
-    }
-   },
-   "latest": "2026-11-30"
+   "latest": "2026-12-04"
   },
   "Taylor County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -3965,19 +4091,19 @@
   },
   "Tennessee DOH (Chattanooga) Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Tennessee DOH (Knoxville) Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Tennessee DOH (Memphis) Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Tennessee DOH (Nashville) Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-29"
+   "latest": "2026-12-04"
   },
   "Tennessee DOH (statewide) Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -4020,7 +4146,7 @@
   },
   "Utah County Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-28"
+   "latest": "2026-12-04"
   },
   "VDH Alexandria Health Dept": {
    "group": "MHD metros (midweek)",
@@ -4156,11 +4282,11 @@
   },
   "Ventura County Environmental Health Division": {
    "group": "Ventura County",
-   "latest": "2026-12-03"
+   "latest": "2026-12-04"
   },
   "Vermont Department of Health": {
    "group": "Vermont",
-   "latest": "2026-12-02"
+   "latest": "2026-12-04"
   },
   "Vernon County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -4172,11 +4298,11 @@
   },
   "Waco-McLennan County Public Health District": {
    "group": "Waco",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Wake County Open Data": {
    "group": "Wake County",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "Walla Walla County WA Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -4184,7 +4310,7 @@
   },
   "Washington County OR Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-16"
+   "latest": "2026-11-21"
   },
   "Washington Ozaukee Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -4218,7 +4344,7 @@
   },
   "Wayne County Public Health Division": {
    "group": "Michigan counties",
-   "latest": "2026-09-30"
+   "latest": "2026-10-30"
   },
   "Wayne County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -4226,7 +4352,7 @@
   },
   "Weld County Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-24"
+   "latest": "2026-12-04"
   },
   "West Allis Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -4254,7 +4380,7 @@
     "2026-07-10|153fb04c-3c9b-423f-a5d5-45ec20639074"
    ],
    "group": "Wichita Falls",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   },
   "Williamson County and Cities Health District": {
    "group": "Williamson County",
@@ -4296,7 +4422,7 @@
   },
   "Yolo County Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-11-25"
+   "latest": "2026-12-04"
   }
  },
  "updated": "2026-12-06"
