@@ -211,15 +211,18 @@ STRONG_HAZARD_WORD_RE = re.compile(
 # COST: the hazard question is asked only about a line that could be about
 # pests or sewage. A line naming no pest or animal, pest-control product,
 # sewage, drain or plumbing word, or pest entry point (gap, door, screen ...)
-# is not asked it, and today's regex answers its hazard, as when Jev declines.
+# is not asked it, and decide() reads its hazard as `none`; a line the regex
+# reads as an F is always asked, so a filled-in `none` never removes an F.
 # Every hazard option but `none` needs one of these words: the criteria list
-# them. Measured 2026-12-06 on the 1,019,707 cached lines: 23% match; on a
-# sample of 60,000 that do not, Jev's own hazard answer changed the public
-# reading (the F, the summary phrase and its level, the chips) on
-# docs/jev-cost-2026-12.md's count of lines. Each question is about a third
-# of a request, so this and dropping the unused category question cut the
-# input per line by about 63%. Widen it rather than narrow it: a word left
-# out costs a line its hazard answer, a word too many costs a question.
+# them. Measured 2026-12-06 on the 1,019,707 cached lines: 76.6% are not
+# asked; Jev had answered `none` on 82.7% of those, too unsure to count on
+# 14.1%, conditions_only on 3.3% and a pest or sewage hazard on 14 lines. On
+# 150,000 of them the public reading changed on 2.8% (chips 2.7%, the summary
+# phrase's level 0.7%, the phrase itself 0.002%, the F never). Each question
+# is about a third of a request, so this and dropping the unused category
+# question cut the input per line by about 60% (docs/jev-cost-2026-12.md).
+# Widen it rather than narrow it: a word left out costs a line its hazard
+# answer, a word too many costs a question.
 HAZARD_GATE_RE = re.compile(
     r"pest|insect|rodent|roach|r[oa]+ch|cock\w*ch|\bmice\b|\bmouse|\brats?\b|(?:\b|house|fruit|drain)fl(?:y|ies|ys)\b"
     r"|gnat|knat|midge|mosquito|\bants?\b|dropp?ing|\breps?\b|excreta|fec(?:es|al)|excre|urine|gnaw|chew(?:ed|ing)? ?mark"
