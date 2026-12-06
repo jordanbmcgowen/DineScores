@@ -14151,6 +14151,21 @@ def _hh_blocked(slug):
         return _HH_BLOCKED.get(slug, '')
 
 
+def _hh_verify(slug):
+    """verify= for a portal's requests: True, or the CA bundle a portal
+    whose chain the default store cannot build names ('ca_bundle', a path
+    under data/certs/, like Lewisville's). Verification is never disabled;
+    a bundle missing from the checkout falls back to the default store."""
+    name = HH_PORTALS[slug].get('ca_bundle')
+    if not name:
+        return True
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'certs', name)
+    if os.path.exists(path):
+        return path
+    log.warning(f"{HH_PORTALS[slug]['group']}: CA bundle {path} missing; using the default trust store")
+    return True
+
+
 def _hh_json(slug, path, body=None, timeout=HH_TIMEOUT):
     """GET (or POST `body` as JSON) one Hedgehog endpoint and return the
     decoded JSON. Transient failures are retried HH_RETRIES times with
@@ -14164,15 +14179,17 @@ def _hh_json(slug, path, body=None, timeout=HH_TIMEOUT):
     if reason:
         raise _HhError(f'portal breaker tripped: {reason}', blocked=True)
     url = HH_PORTALS[slug]['base'] + path
+    verify = _hh_verify(slug)
+    tls = {} if verify is True else {'verify': verify}
     last, exhausted = None, False
     for attempt in range(1, HH_RETRIES + 1):
         with _HH_REQUESTS_LOCK:
             _HH_REQUESTS[slug] += 1
         try:
             if body is None:
-                r = requests.get(url, headers=HH_HEADERS, timeout=timeout)
+                r = requests.get(url, headers=HH_HEADERS, timeout=timeout, **tls)
             else:
-                r = requests.post(url, json=body, headers=HH_POST_HEADERS, timeout=timeout)
+                r = requests.post(url, json=body, headers=HH_POST_HEADERS, timeout=timeout, **tls)
         except requests.RequestException as e:
             last = _HhError(f'{type(e).__name__}: {str(e)[:120]}')
         else:
@@ -14590,6 +14607,13 @@ def _hh_clean_is_believable(cfg, cand, items):
         return not cand['infractions']
     if cand.get('count') is not None:
         return cand['count'] == 0
+    if cfg.get('empty_is_clean'):
+        # A portal whose checklist lists cited items only and whose rows
+        # carry no flag or count (Kent County MI): the empty list is the
+        # clean visit, unless a follow-up came within 'followup_days' (a
+        # visit whose findings were not published); the run's share of
+        # empty checklists is checked after the read.
+        return not cand.get('followup_soon')
     if cfg['official_score']:
         return True
     return any(' '.join(str(i.get('result') or '').split()) in HH_ANSWERED_RESULTS
@@ -14668,6 +14692,13 @@ def _hh_candidates(cfg, fac, inspections, since, skipped):
     if not isinstance(inspections, list):
         raise _HhError(f'inspection list has an unexpected shape: {str(inspections)[:80]}')
     out, newest = [], ''
+    followups = []
+    if cfg.get('followup_reason_re'):
+        followups = sorted(
+            d for d in (sane_inspection_date(str(i.get('inspectionDate') or '')[:10])
+                        for i in inspections if isinstance(i, dict)
+                        and cfg['followup_reason_re'].search(' '.join(str(i.get('inspectionReason') or '').split())))
+            if d)
     for insp in inspections:
         if not isinstance(insp, dict):
             continue
@@ -14714,6 +14745,10 @@ def _hh_candidates(cfg, fac, inspections, since, skipped):
             'type': itype or ' '.join(str(insp.get('inspectionReason') or '').split()),
             'key': number if cfg['prefix'] == 'lbk' and number else iid,
             'infractions': flag if isinstance(flag, bool) else None, 'count': count,
+            'followup_soon': bool(followups) and any(
+                date < f <= (datetime.strptime(date, '%Y-%m-%d')
+                             + timedelta(days=cfg.get('followup_days', 14))).strftime('%Y-%m-%d')
+                for f in followups),
         })
     if cfg.get('score_from_facility'):
         # The portal hides the score and the rating on inspection rows and
@@ -14909,6 +14944,23 @@ def _fetch_hedgehog(slug, since_date=None, limit=None):
                     skipped['unscored visit'] += 1
                     continue
                 results.append(rec)
+    # A portal whose empty checklists ship as clean visits ('empty_is_clean')
+    # is checked as a whole: when over 'empty_share_max' of at least
+    # HH_MASS_FAILURE_MIN shipped visits cited nothing, the county is not
+    # publishing its findings and the empty ones are held, not shipped.
+    empty_share_cut = 0
+    if cfg.get('empty_share_max') and len(results) >= HH_MASS_FAILURE_MIN:
+        empties = [r for r in results if not r['total_violations']]
+        if len(empties) > cfg['empty_share_max'] * len(results):
+            gone = {r['source_id'] for r in empties}
+            by_sid = {f"{cfg['prefix']}_{c['key']}": c for c in candidates}
+            results = [r for r in results if r['source_id'] not in gone]
+            for sid in gone:
+                cand = by_sid.get(sid)
+                if cand:
+                    unpublished.append(cand)
+            empty_share_cut = len(gone)
+            dropped['empty checklist (most of the run cited nothing)'] += len(gone)
     blocked = bool(_hh_blocked(slug))
     for cand in unread_checklists + unpublished:
         _hold_freshness(source, cand['date'], counted=not blocked, key=cand['id'])
@@ -14936,6 +14988,10 @@ def _fetch_hedgehog(slug, since_date=None, limit=None):
         _set_group_status(group, 'error', f"{len(unpublished)} of {len(read_cands)} checklists show no cited "
                                           f"item although their inspection rows say there were infractions "
                                           f"(held); a portal change?")
+    elif empty_share_cut:
+        _set_group_status(group, 'error', f"{empty_share_cut} of {len(results) + empty_share_cut} shipped visits "
+                                          f"cited nothing (over {cfg['empty_share_max']:.0%}); the empty ones are "
+                                          f"held: is the county publishing its findings?")
     elif cut:
         _set_group_status(group, 'skipped', f"fetch deadline reached; {not_read} facility lists/checklists "
                                             f"not read (held for the next run)")
@@ -29677,6 +29733,63 @@ HH_PORTALS['lincoln'] = {
 }
 
 
+# Kent County Health Department, MI (Grand Rapids, Wyoming, Kentwood,
+# Walker, Grandville, Rockford; found 2026-12-06): a Hedgehog tenant on the
+# county's own host, inspections.kentcountyhealth.org, program 'Food Safety
+# Inspections'. The host's chain ends at "GoDaddy TLS Root CA - R1", which
+# certifi does not carry yet: requests are verified against
+# data/certs/kent_county_ca_bundle.pem (certifi plus GoDaddy's published
+# cross-certificate, provenance in the file header). No score: each
+# citation states Priority / Priority Foundation / Core and the inspector's
+# words, 100 - 5P - 2PF - C. No facility type (schools, pantries and
+# churches go by name, the Michigan rule). The checklist lists cited items
+# only and the inspection rows carry no flag or count, so an empty
+# checklist is a clean routine visit ('empty_is_clean'; 66 of 129 sampled
+# routine visits since 2025-11) unless a follow-up came within 14 days (2 of
+# 21 sampled follow-ups came after an empty routine visit), and a run in
+# which over 80% of shipped visits cite nothing holds the empty ones.
+# Routine visits only ('Risk Based Inspection' / reason 'Routine'):
+# follow-ups list what is still open, pre-opening and partial visits are
+# not ratings.
+HH_PORTALS['kentmi'] = {
+    'group': 'Kent County MI', 'source': 'Kent County Health Department (MI)',
+    'prefix': 'kentmi',
+    'base': 'https://inspections.kentcountyhealth.org/api/v0/portal/',
+    'site': 'https://inspections.kentcountyhealth.org/',
+    'program': 'c30994af-9380-428f-bf48-418387974f31',
+    'ca_bundle': 'kent_county_ca_bundle.pem',
+    'state': 'MI', 'default_city': 'Grand Rapids', 'metro': '',
+    'history_start': '2025-11-01',
+    'list': 'whole', 'list_sort': 'id', 'list_min_rows': 2000,    # 2,809 rows on 2026-12-06
+    'dated_list': True, 'official_score': False, 'results': '',
+    'title_caps': False,
+    'lag_margin_days': 14,
+    'ship_reason_re': re.compile(r'^routine$', re.I),
+    'followup_reason_re': re.compile(r'^follow ?up\b', re.I), 'followup_days': 14,
+    'empty_is_clean': True, 'empty_share_max': 0.8,
+    'require_severity': True, 'merge_same_observation': True, 'severity_map': HH2_MI_SEVERITY,
+    'title_rewrites': HH2_TITLE_REWRITES,
+    'name_ships': _hh2_name_ships,
+    # The portal cuts a town's last letter off on a few dozen rows ('Grand
+    # Rapid MI'), and a handful carry a word too many; the id hashes the city.
+    'city_fixes': {
+        'Grand Rapid': 'Grand Rapids', 'Rand Rapids': 'Grand Rapids', '400 Grand Rapids': 'Grand Rapids',
+        'Grand Rapids United State': 'Grand Rapids', 'Ne Grand Rapids': 'Grand Rapids',
+        'Se Grand Rapids': 'Grand Rapids', 'Ad': 'Ada', 'Belmon': 'Belmont', 'Byron Cente': 'Byron Center',
+        'Caledoni': 'Caledonia', 'Cedar Spring': 'Cedar Springs', 'Comstock Par': 'Comstock Park',
+        'Grandvill': 'Grandville', 'Spce 2154 Grandville': 'Grandville', 'Kentwoo': 'Kentwood',
+        'Lowel': 'Lowell', 'Lowell Michigan': 'Lowell', 'Sand Lak': 'Sand Lake', 'Walke': 'Walker',
+        'Wyomin': 'Wyoming',
+    },
+}
+
+
+def fetch_kent_mi(since_date=None, limit=None):
+    """Kent County, Michigan (Grand Rapids): routine inspections from the
+    county's Hedgehog portal, scored on the severity each citation states."""
+    return _fetch_hedgehog('kentmi', since_date, limit)
+
+
 def fetch_lincoln_ne(since_date=None, limit=None):
     """Lincoln-Lancaster County, Nebraska: routine inspections from the
     county's Hedgehog portal, scored on the severity each citation states."""
@@ -32764,6 +32877,7 @@ def main():
             (('nevadaca',), NEVA_GROUP, fetch_nevada_ca),
             (('swdhid', 'nampa'), HH_PORTALS['swdhid']['group'], fetch_swdh_id),
             (('lincolnne',), HH_PORTALS['lincoln']['group'], fetch_lincoln_ne),
+            (('kentmi', 'grandrapids'), HH_PORTALS['kentmi']['group'], fetch_kent_mi),
             (('sanbernardino',), SB_GROUP, fetch_san_bernardino),
             (('springfieldmo', 'greenecountymo'), SGF_GROUP, fetch_springfield_mo),
             (('mississippi',), MS_GROUP, fetch_mississippi),

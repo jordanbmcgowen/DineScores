@@ -1,0 +1,112 @@
+"""Kent County MI (Grand Rapids): a Hedgehog tenant on the county's own host
+whose checklists list cited items only. Fixtures captured 2026-12-06."""
+import json
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+
+import dinescores_pipeline as dp  # noqa: E402
+import jev_reader  # noqa: E402
+
+FIX = os.path.join(os.path.dirname(__file__), 'fixtures', 'kent_mi')
+CFG = dp.HH_PORTALS['kentmi']
+CROSS_SHA256 = '7BCB0F2F2D1031A6AF8D61BAA835D2835A3B8BCC26D94A3B048B1655FB81298C'
+
+
+def _portal():
+    with open(os.path.join(FIX, 'portal.json'), encoding='utf-8') as f:
+        return json.load(f)
+
+
+class KentCountyMITest(unittest.TestCase):
+
+    def setUp(self):
+        self._saved = (dict(dp._FRESHNESS_HOLDS), dict(dp._GROUP_STATUS), dict(dp._GROUP_NOTES),
+                       dp._FETCH_DEADLINE, dict(dp._HH_STREAK), dict(dp._HH_BLOCKED))
+        dp._FRESHNESS_HOLDS.clear()
+        dp._GROUP_STATUS.clear()
+        dp._FETCH_DEADLINE = None
+
+    def tearDown(self):
+        (holds, status, notes, dp._FETCH_DEADLINE, streak, blocked) = self._saved
+        for target, saved in ((dp._FRESHNESS_HOLDS, holds), (dp._GROUP_STATUS, status),
+                              (dp._GROUP_NOTES, notes), (dp._HH_STREAK, streak), (dp._HH_BLOCKED, blocked)):
+            target.clear()
+            target.update(saved)
+
+    def _run(self, portal, since='2026-05-01'):
+        def fake(slug, path, body=None, timeout=None):
+            self.assertEqual(slug, 'kentmi')
+            if path == 'disclosure/program/facilities':
+                return {'result': portal['list'] * 600}   # the size check wants a whole county
+            if '/inspectionDetails/' in path:
+                return portal['details'][path.split('/facility/')[1].split('/')[0]]
+            return portal['checks'][path.rsplit('/', 1)[1]]
+        with mock.patch.object(dp, '_hh_json', side_effect=fake), mock.patch.object(dp, 'HH_DELAY', 0):
+            return dp.fetch_kent_mi(since_date=since)
+
+    def test_fetch(self):
+        out = self._run(_portal())
+        got = sorted((r['name'], r['inspection_date'], r['risk_score'], r['total_violations']) for r in out)
+        self.assertEqual(got, [
+            ('China Buffet and Grill', '2026-05-04', 70, 14),
+            ('China Buffet and Grill', '2026-11-12', 88, 6),
+            ('Long John Silvers #70153', '2026-06-04', 100, 0),
+            ('Long John Silvers #70153', '2026-12-01', 100, 0),
+            ('Westside Social', '2026-05-11', 99, 1),
+            ('Westside Social', '2026-12-01', 92, 3),
+        ])
+        rec = next(r for r in out if r['name'] == 'Westside Social' and r['inspection_date'] == '2026-12-01')
+        self.assertEqual((rec['state'], rec['source']), ('MI', 'Kent County Health Department (MI)'))
+        self.assertEqual(rec['priority_violations'], 1)
+        self.assertTrue(rec['source_id'].startswith('kentmi_'))
+        # China Buffet's empty routine visit of 2026-05-14 had a follow-up a
+        # week later: not a clean visit, held. The school ships nothing.
+        hold = str(dp._FRESHNESS_HOLDS.get(CFG['source']))
+        self.assertIn('2026-05-14', hold)
+        self.assertFalse(any('Elementary' in r['name'] for r in out))
+
+    def test_most_visits_empty_holds_the_empty_ones(self):
+        portal = _portal()
+        # every visit's checklist comes back empty
+        portal['checks'] = {k: [] for k in portal['checks']}
+        many = dict(portal)
+        fac = portal['list'][0]
+        many['list'], many['details'] = [], {}
+        for n in range(25):
+            f = dict(fac, id=f'f{n}', facilityName=f'Diner {n}', lastInspectionDate='2026-11-20T10:00:00-05:00')
+            many['list'].append(f)
+            many['details'][f'f{n}'] = [{'id': f'i{n}', 'inspectionDate': '2026-11-20T10:00:00-05:00',
+                                         'inspectionType': 'Risk Based Inspection', 'inspectionReason': ' Routine'}]
+            many['checks'][f'i{n}'] = []
+        out = self._run(many, since='2026-11-01')
+        self.assertEqual(out, [])
+        self.assertEqual(dp._GROUP_STATUS[CFG['group']][0], 'error')
+
+    def test_ca_bundle(self):
+        path = dp._hh_verify('kentmi')
+        self.assertTrue(path.endswith(os.path.join('data', 'certs', 'kent_county_ca_bundle.pem')))
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        self.assertIn('gd_tls_root-r1-cross-g2.crt', text)
+        self.assertIn(':'.join(CROSS_SHA256[i:i + 2] for i in range(0, 64, 2))[:47], text.replace('\n# ', ''))
+        self.assertIs(dp._hh_verify('lincoln'), True)
+        with mock.patch.object(dp.requests, 'get') as get:
+            get.return_value = mock.Mock(status_code=200, json=lambda: [])
+            dp._hh_json('kentmi', 'x/')
+        self.assertEqual(get.call_args.kwargs['verify'], path)
+
+    def test_registered(self):
+        self.assertIn(CFG['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(CFG['source'], jev_reader.SOURCE_TIER_SOURCES)
+        with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
+                               'refresh-data.yml')) as f:
+            sunday = next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY='))
+        self.assertIn('kentmi', sunday.replace('"', ' ').split())
+
+
+if __name__ == '__main__':
+    unittest.main()

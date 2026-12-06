@@ -96,7 +96,8 @@ MyHealthDepartment portal (Eugene, Salem, Medford, Bend, Albany,
 Corvallis, Roseburg, Grants Pass, Klamath Falls, the coast, eastern
 Oregon) and, since 2026-12-06, Kankakee County IL (Kankakee, Bourbonnais,
 Bradley, Manteno, Momence) and Birmingham / Jefferson County AL (Hoover,
-Bessemer, Homewood, Vestavia Hills, Mountain Brook, Trussville))
+Bessemer, Homewood, Vestavia Hills, Mountain Brook, Trussville) and Grand
+Rapids / Kent County MI (Wyoming, Kentwood, Walker, Grandville, Rockford))
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -2615,6 +2616,27 @@ read yet. The ones worth building next:
   items: sample (2026-09-17 on) 281 inspections, A 180, B 64, C 26, F 11
   (all by score). Other Hedgehog tenants may sit on their own hosts too:
   a host answering `/api/v0/portal/siteInfo` is one.
+- **Kent County MI (Grand Rapids) is a Hedgehog tenant whose chain
+  certifi cannot build, and whose empty checklists are clean visits.**
+  `HH_PORTALS['kentmi']` (`inspections.kentcountyhealth.org`, program
+  'Food Safety Inspections', slug `kentmi`, Sundays, 2026-12-06). The host
+  chains to "GoDaddy TLS Root CA - R1", not in certifi yet: requests are
+  verified against `data/certs/kent_county_ca_bundle.pem` (certifi plus
+  GoDaddy's published R1-by-G2 cross-certificate, provenance in the file
+  header; `ca_bundle` in a portal config, `_hh_verify`), never unverified.
+  Each citation states Priority / Priority Foundation / Core and the
+  inspector's words, 100 - 5P - 2PF - C. The checklist lists cited items
+  only and rows carry no `hasInfractions` or count, the shape that kept
+  Barry-Eaton and Calhoun County out; here an empty checklist ships as a
+  clean visit (`empty_is_clean`) because the sample backs it: 66 of 129
+  routine visits since 2025-11 cited nothing and only 2 of 21 follow-ups
+  came after an empty visit. An empty routine visit with a follow-up
+  within 14 days (`followup_reason_re`, `followup_days`) is held as
+  unpublished, and a run in which over 80% of shipped visits cite nothing
+  (`empty_share_max`) holds the empty ones and goes red. Routine visits
+  only (reason 'Routine'); no facility type, so schools, churches and
+  pantries go by name (`_hh2_name_ships`). `metro` is ''. Tests:
+  `tests/test_kent_mi.py`.
 - **Idaho: Eastern Idaho Public Health is a Paragon database; Southwest
   District Health a Hedgehog portal whose inspection rows count the
   citations.** Sundays (2026-12-03). **Eastern Idaho** (`IO_PORTALS['eiph']`,
