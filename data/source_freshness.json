@@ -383,6 +383,16 @@
    },
    "latest": "2026-11-27"
   },
+  "Kent County MI": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 4082,
+    "status": "ok"
+   },
+   "latest": "2025-11-09"
+  },
   "Kentucky": {
    "last_run": {
     "at": "2026-12-03",
@@ -1090,7 +1100,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261206T051523Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261206T061629Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1101,45 +1111,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 14201,
-    "regex": 4650
+    "jev": 5434,
+    "regex": 546
    },
    "summary": {
-    "jev": 16525,
-    "regex": 2326
+    "jev": 5497,
+    "regex": 483
    }
   },
-  "distinct_texts": 14848,
-  "elapsed_s": 133.6,
+  "distinct_texts": 5903,
+  "elapsed_s": 63.5,
   "f_vs_regex": {
-   "agree": 5132,
-   "jev_only": 12,
-   "regex_only": 3
+   "agree": 2446,
+   "jev_only": 4,
+   "regex_only": 6
   },
-  "lines": 18851,
-  "lines_with_judgment": 18851,
+  "lines": 5980,
+  "lines_with_judgment": 5980,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 15,
-   "hazard_verified_alone": 304,
-   "input_tokens": 50332016,
-   "latency_max": 1.3574249744415283,
-   "latency_total": 370.50775146484375,
-   "lines_asked": 14847,
-   "lines_cached": 1,
+   "hazard_changed_on_verify": 3,
+   "hazard_verified_alone": 134,
+   "input_tokens": 20141292,
+   "latency_max": 0.5354983806610107,
+   "latency_total": 125.56263875961304,
+   "lines_asked": 5900,
+   "lines_cached": 3,
    "lines_fallback": 0,
-   "lines_judged": 14847,
+   "lines_judged": 5900,
    "mode": "decide",
-   "output_tokens": 8578253,
+   "output_tokens": 3417624,
    "request_failures": 0,
-   "requests": 1542
+   "requests": 626
   },
   "record_errors": 0,
-  "records": 5773,
-  "records_with_violations": 5147,
+  "records": 4082,
+  "records_with_violations": 2456,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1894,6 +1904,28 @@
   "Kenosha County Division of Health (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-20"
+  },
+  "Kent County Health Department (MI)": {
+   "group": "Kent County MI",
+   "hold": {
+    "date": "2025-11-10",
+    "failures": {
+     "2025-11-10|c807e451-c924-41b3-a978-da3e14f30474": 1,
+     "2025-12-17|06207da3-b984-4431-aa85-f0e4b477b0f3": 1,
+     "2025-12-23|bee223d1-3a5a-4ec2-a6b5-52257089ab75": 1,
+     "2026-01-07|e4fce495-ec56-4b9f-a44b-0e223df207c4": 1,
+     "2026-01-15|8f87e6d6-a2f6-4c7f-b981-5336fe2e887e": 1,
+     "2026-02-02|61cebc26-f857-4d21-a3dc-7b074ac1cce5": 1,
+     "2026-02-09|62a7d279-7385-4957-8834-9191a1d665e7": 1,
+     "2026-03-13|183c1a48-45d3-486f-bb27-f5ea51b4d076": 1,
+     "2026-03-25|9aa8799c-53e8-460e-a42b-70f81554b50e": 1,
+     "2026-05-05|4ecce100-cc9b-4080-adb8-862022dda254": 1,
+     "2026-05-14|9228b18f-ed38-4a6f-b924-9f6f85d23190": 1,
+     "2026-08-28|5bb939d4-3426-47cb-85e0-0b52d839c659": 1,
+     "2026-11-16|5a6c6d2c-a6fb-49ee-9951-2706080562ef": 1
+    }
+   },
+   "latest": "2025-11-09"
   },
   "Kentucky local health departments": {
    "group": "Kentucky",
