@@ -584,6 +584,10 @@ middleware.
   Preston Royal's 29 stacked places matched. Overpass resets connections
   from a cloud container; it answers runners. Tests:
   `python3 -m unittest tests.test_storefront_pins`.
+- `jev-probe.yml` — manual. `scripts/jev_probe.py` asks TypeSafe's Jev a
+  sample of cached lines three ways and writes the agreement table to the
+  run summary (about $0.0004 a line, nothing cached). Run it before
+  changing which questions a run asks or the pinned model.
 - `probe-sources.yml` — manual. Curls each portal from ubuntu/macOS/windows
   runners, directly and through the relay (with a minted OIDC token) or
   `PORTAL_PROXY_URL`, and prints the HTTP status.
@@ -2847,9 +2851,34 @@ leaves the SCORING in code: `SEVERITY_MAP`, the 5/2/1 points, the A/B/C/F
 cutoffs and `F_FORCING_HAZARDS` never move because of an answer. The
 weekly workflow runs it with `JEV_MODE=decide` and `JEV_DECIDE=hazard,summary`:
 Jev decides the text-forced F and the public summary phrases; category
-(which moves points on the computed-score sources) stays in shadow, asked
-and cached but not applied. `docs/jev-shadow-report.md` has the measured
+(which moves points on the computed-score sources) is not decided and, since
+2026-12-06, not asked either. `docs/jev-shadow-report.md` has the measured
 impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
+
+- **Ask only what is decided; the price is per input token.** TypeSafe bills
+  $0.042 per million input tokens and nothing for output, and every question
+  in a request carries its criteria and option list, so a request's cost is
+  roughly the questions in it times the lines. On 2026-12-06 a line cost
+  about 3,500 input tokens ($0.000149) with all three questions; most of the
+  month's spend was backfills (about 600k new lines Nov 29 to Dec 6), not
+  weekly runs (about 10k new lines a week). Since then a decide-mode run asks
+  only `JEV_DECIDE`'s questions, and the hazard question only of a line that
+  matches `hazard_question_applies` (`HAZARD_GATE_RE`: pest and animal words,
+  pest-control products, sewage, drain and plumbing words, entry points, or
+  a regex F); on the other 77% of lines decide() reads the hazard as `none`
+  (`used` 'not_asked'), never removing an F. `JEV_HAZARD_GATE=off` asks every
+  line. Together about 60% less input per line; grades did not move on 1M
+  cached lines (`docs/jev-cost-2026-12.md`). A cache record lists the
+  questions it was asked in `n` (a record without `n` holds all three); a
+  line missing a question a run needs is asked only that question and the
+  answers are merged into a new record. Before changing which questions are
+  asked or which model is pinned, run `jev-probe.yml` (manual,
+  `scripts/jev_probe.py`): it asks a sample of cached lines with all three
+  questions, with two and with all three again, and reports agreement next
+  to Jev's own run-to-run noise. Bigger batches save nothing: the questions
+  repeat per line. Cheaper models were weighed (Claude Haiku would cost
+  less per line but gives no calibrated confidence and would break
+  consistency with a million Jev-read lines); see the doc.
 
 - **One pass, after the fetch phase.** `_run_jev_pass` in `main()` calls
   `jev_reader.apply_to_inspections` over every fetched record on its own

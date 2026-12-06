@@ -179,7 +179,12 @@ CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'je
 
 REQUEST_TIMEOUT = 20.0        # seconds per request
 MAX_IN_FLIGHT = 4             # concurrent requests
-LINES_PER_REQUEST = 20        # cap on lines per request; shrunk from usage.input_tokens
+# Cap on lines per request; shrunk from usage.input_tokens. The price is per
+# input token and every line carries its own questions, so a bigger batch
+# saves nothing. With three questions a line the 48k budget held about 12
+# lines (17,073 lines in 1,423 batches on 2026-12-06), and the neighbouring-
+# line check below was measured on batches of that size: keep them there.
+LINES_PER_REQUEST = 12
 MAX_LINES_PER_REQUEST = 40
 TOKEN_BUDGET = 48000          # per request; the API caps a request at 64k tokens
 MAX_RETRIES = 4               # on 429/529/5xx/timeouts: 1s, 2s, 4s, 8s (+jitter)
@@ -202,6 +207,41 @@ PEST_OR_SEWAGE_HAZARDS = frozenset({'vermin_observed', 'pests_unspecified',
 STRONG_HAZARD_WORD_RE = re.compile(
     r'roach|rodent|\bmice\b|\bmouse\b|\brats?\b|dropping|infest|maggot|larva|vermin|'
     r'\bflies\b|\bfly\b|gnat|\bants\b|sewage|sewer|septic', re.I)
+
+# COST: the hazard question is asked only about a line that could be about
+# pests or sewage. A line naming no pest or animal, pest-control product,
+# sewage, drain or plumbing word, or pest entry point (gap, door, screen ...)
+# is not asked it, and decide() reads its hazard as `none`; a line the regex
+# reads as an F is always asked, so a filled-in `none` never removes an F.
+# Every hazard option but `none` needs one of these words: the criteria list
+# them. Measured 2026-12-06 on the 1,019,707 cached lines: 76.6% are not
+# asked; Jev had answered `none` on 82.7% of those, too unsure to count on
+# 14.1%, conditions_only on 3.3% and a pest or sewage hazard on 14 lines. On
+# 150,000 of them the public reading changed on 2.8% (chips 2.7%, the summary
+# phrase's level 0.7%, the phrase itself 0.002%, the F never). Each question
+# is about a third of a request, so this and dropping the unused category
+# question cut the input per line by about 60% (docs/jev-cost-2026-12.md).
+# Widen it rather than narrow it: a word left out costs a line its hazard
+# answer, a word too many costs a question.
+HAZARD_GATE_RE = re.compile(
+    r"pest|insect|rodent|roach|r[oa]+ch|cock\w*ch|\bmice\b|\bmouse|\brats?\b|(?:\b|house|fruit|drain)fl(?:y|ies|ys)\b"
+    r"|gnat|knat|midge|mosquito|\bants?\b|dropp?ing|\breps?\b|excreta|fec(?:es|al)|excre|urine|gnaw|chew(?:ed|ing)? ?mark"
+    r"|paw ?print|rub(?:bing)? ?mark|burrow|nymph|maggot|larva|weevil|beetle|earwig|grasshopper|\bbees?\b|wasp|hornet"
+    r"|\bmoths?\b|squirrel|vermin|\bbugs?\b|infest|harbor|harbour|nest|spider|cricket|termite|silverfish|\bbirds?\b"
+    r"|pigeon|sparrow|\bbats?\b|lizard|gecko|snake|raccoon|possum|opossum|animal|critter|\bworms?\b|\bmites?\b|flea|\blice\b"
+    r"|\btraps?\b|trapped|bait|poison|glue|sticky|raid\b|pesticide|insecticide|exterminat|fly ?strip|zapper|bug ?light|insect ?light"
+    r"|sewage|sewer|septic|waste[- ]?water|gr[ea]y[- ]?water|black[- ]?water|effluent|sludge|liquid waste|raw waste|human waste"
+    r"|drain|toilet|urinal|backflow|back-flow|back flow|backup|backed|back(?:ing)? up|overflow|air ?gap|air-gap|siphon"
+    r"|plumb|cesspool|lift station|grease (?:trap|interceptor)|interceptor|clog|stagnant|standing water|pool(?:ing|ed)? of|puddl"
+    r"|\bgaps?\b|\bholes?\b|opening|door|screen|sweep|crack|crevice|\bseal|weather ?strip|propped|entry|entrance|outer open", re.I)
+
+
+def hazard_question_applies(text):
+    """True when the hazard question is worth asking about this line: it
+    names a word above, or today's regex reads it as an F (so a hazard
+    answer the code fills in can never take an F away)."""
+    text = text or ''
+    return bool(HAZARD_GATE_RE.search(text)) or bool(_pipeline().has_active_pest_or_sewage(text))
 
 # Chips (data.js `inf`) from code maps over category and hazard, never from
 # word fragments again ("WAREWASHING" set hygiene, "prep cooler" set temp).
@@ -747,8 +787,12 @@ def category_options():
     return list(_pipeline().VIOLATION_CATEGORIES) + ['unclassified']
 
 
-def build_questions(indices):
-    """The three questions for every `line_<i>` in indices. Pure."""
+def build_questions(indices, asked=None):
+    """The questions for every `line_<i>` in indices: all three, or for each
+    i only the questions asked[i] names (asked: {i: iterable}). The wording
+    of a question never depends on which others are asked: TypeSafe answers
+    each question on its own against the same state, so an answer to a
+    question asked alone is the answer it gets beside the others. Pure."""
     cats = category_options()
     missing = [c for c in cats if c not in CATEGORY_CRITERIA]
     if missing:
@@ -756,33 +800,38 @@ def build_questions(indices):
     questions = {}
     for i in indices:
         line = f'line_{i}'
-        questions[f'category_{i}'] = {
-            'type': 'choice',
-            'instructions': {k: v.format(line=line) for k, v in CATEGORY_INSTRUCTIONS.items()},
-            'criteria': {c: CATEGORY_CRITERIA[c] for c in cats},
-        }
-        questions[f'hazard_{i}'] = {
-            'type': 'choice',
-            'instructions': {k: v.format(line=line) for k, v in HAZARD_INSTRUCTIONS.items()},
-            'criteria': {h: HAZARD_CRITERIA[h] for h in HAZARD_OPTIONS},
-        }
-        questions[f'summary_{i}'] = {
-            'type': 'choice',
-            'instructions': {k: v.format(line=line) for k, v in SUMMARY_INSTRUCTIONS.items()},
-            'criteria': {p: SUMMARY_CRITERIA[p] for p in SUMMARY_PHRASES + (SUMMARY_NO_MATCH,)},
-        }
+        want = set(QUESTIONS) if asked is None else set(asked[i])
+        if 'category' in want:
+            questions[f'category_{i}'] = {
+                'type': 'choice',
+                'instructions': {k: v.format(line=line) for k, v in CATEGORY_INSTRUCTIONS.items()},
+                'criteria': {c: CATEGORY_CRITERIA[c] for c in cats},
+            }
+        if 'hazard' in want:
+            questions[f'hazard_{i}'] = {
+                'type': 'choice',
+                'instructions': {k: v.format(line=line) for k, v in HAZARD_INSTRUCTIONS.items()},
+                'criteria': {h: HAZARD_CRITERIA[h] for h in HAZARD_OPTIONS},
+            }
+        if 'summary' in want:
+            questions[f'summary_{i}'] = {
+                'type': 'choice',
+                'instructions': {k: v.format(line=line) for k, v in SUMMARY_INSTRUCTIONS.items()},
+                'criteria': {p: SUMMARY_CRITERIA[p] for p in SUMMARY_PHRASES + (SUMMARY_NO_MATCH,)},
+            }
     return questions
 
 
 _Q_CHARS = None
 
 
-def _question_chars_per_line():
-    """JSON size of the three questions for one line (cached)."""
+def _question_chars(questions=QUESTIONS):
+    """JSON size of the given questions for one line (sizes cached)."""
     global _Q_CHARS
     if _Q_CHARS is None:
-        _Q_CHARS = len(json.dumps(build_questions([0]), separators=(',', ':')))
-    return _Q_CHARS
+        _Q_CHARS = {q: len(json.dumps(build_questions([0], {0: (q,)}), separators=(',', ':')))
+                    for q in QUESTIONS}
+    return sum(_Q_CHARS[q] for q in questions)
 
 
 def question_set_fingerprint():
@@ -1125,6 +1174,13 @@ class JudgmentCache:
         return path
 
 
+def record_questions(rec):
+    """The questions a cache record was asked: its 'n', or all three for the
+    records written before 2026-12-06, which were always asked all three."""
+    n = (rec or {}).get('n')
+    return set(n) & set(QUESTIONS) if isinstance(n, list) else set(QUESTIONS)
+
+
 def judgment_from_record(rec):
     """Cache record -> judgment dict {question: {'choice','confidence','probabilities'}}."""
     out = {}
@@ -1145,7 +1201,8 @@ class JevReader:
 
     def __init__(self, mode='off', client=None, cache=None, floors=None,
                  lines_per_request=LINES_PER_REQUEST, max_in_flight=MAX_IN_FLIGHT,
-                 token_budget=TOKEN_BUDGET, deadline=None, decide=None, time_fn=time.time):
+                 token_budget=TOKEN_BUDGET, deadline=None, decide=None, time_fn=time.time,
+                 ask=None, gate_hazard=False):
         self.mode = mode if mode in MODES else 'off'
         self.client = client or JevClient(deadline=deadline)
         self.cache = cache if cache is not None else JudgmentCache()
@@ -1158,25 +1215,37 @@ class JevReader:
         self.token_budget = token_budget
         self.deadline = deadline
         self.decide_set = set(QUESTIONS) if decide is None else set(decide)
+        # The questions asked about a line not yet in the cache. In decide
+        # mode only the ones decided: a shadow answer costs as much as one
+        # that is used (the category question alone was 41% of every request
+        # and moved nothing). Shadow mode asks all three; it exists to measure.
+        if ask is not None:
+            self.ask_set = set(ask) & set(QUESTIONS)
+        else:
+            self.ask_set = set(self.decide_set) if self.mode == 'decide' else set(QUESTIONS)
+        self.gate_hazard = bool(gate_hazard)
         self._time = time_fn
         self._disabled = None     # reason string once Jev is switched off for the run
         self._lock = threading.Lock()
-        self._tokens_per_line = None
+        self._tokens_per_char = None
         self.stats = {
             'mode': self.mode, 'requests': 0, 'request_failures': 0, 'lines_asked': 0,
             'lines_judged': 0, 'lines_cached': 0, 'lines_fallback': 0,
             'fallback_reasons': {}, 'input_tokens': 0, 'output_tokens': 0,
             'latency_total': 0.0, 'latency_max': 0.0, 'cache_files_written': [],
             'hazard_verified_alone': 0, 'hazard_changed_on_verify': 0,
+            'questions_asked': {q: 0 for q in QUESTIONS}, 'hazard_not_asked': 0,
         }
 
     @classmethod
     def from_env(cls, env=None, deadline=None, cache_dir=None):
         env = os.environ if env is None else env
         mode = jev_mode(env)
+        gate = (env.get('JEV_HAZARD_GATE') or 'on').strip().lower() not in ('off', '0', 'false', 'no')
         reader = cls(mode=mode, client=JevClient(api_key=env.get('TYPESAFE_API_KEY'), deadline=deadline),
                      cache=JudgmentCache(cache_dir or CACHE_DIR), deadline=deadline,
-                     decide=decide_questions(env) if mode == 'decide' else set())
+                     decide=decide_questions(env) if mode == 'decide' else set(),
+                     gate_hazard=mode == 'decide' and gate)
         if mode != 'off' and not reader.client.configured:
             log.warning(f'JEV_MODE={mode} but TYPESAFE_API_KEY is not set: Jev is off for this run')
             reader._disabled = 'no key'
@@ -1207,17 +1276,30 @@ class JevReader:
         misses = []
         for nt, key in wanted.items():
             rec = self.cache.get(key)
-            if rec is not None:
+            need = self.questions_for(nt)
+            lacking = tuple(q for q in need if rec is None or q not in record_questions(rec))
+            if rec is not None and not lacking:
                 results[nt] = judgment_from_record(rec)
                 self.stats['lines_cached'] += 1
+            elif not lacking:
+                results[nt] = None              # nothing worth asking: today's regex reads it
             else:
-                results[nt] = None
-                misses.append(nt)
+                # a cached line asked fewer questions than this run needs keeps
+                # its answers and is asked only the ones it lacks
+                results[nt] = judgment_from_record(rec) if rec is not None else None
+                misses.append((nt, lacking, rec))
         if misses and self.active:
             self._ask_all(misses, results)
         elif misses:
             self._count_fallback(len(misses), self._disabled or 'jev inactive')
         return results
+
+    def questions_for(self, nt):
+        """The questions this reader asks about a line, in QUESTIONS order."""
+        asked = set(self.ask_set)
+        if 'hazard' in asked and self.gate_hazard and not hazard_question_applies(nt):
+            asked.discard('hazard')
+        return tuple(q for q in QUESTIONS if q in asked)
 
     def flush_cache(self, label='run'):
         path = self.cache.flush(label)
@@ -1235,6 +1317,10 @@ class JevReader:
                  f"{s['input_tokens']} input tokens, {s['output_tokens']} output tokens"]
         if s['requests']:
             lines.append(f"  latency: mean {s['latency_total'] / s['requests']:.2f}s, max {s['latency_max']:.2f}s")
+        if s['lines_asked']:
+            asked = ', '.join(f"{q} {s['questions_asked'][q]}" for q in QUESTIONS if s['questions_asked'][q])
+            lines.append(f"  questions asked: {asked}; hazard not asked (no pest or sewage word): "
+                         f"{s['hazard_not_asked']}")
         if s['hazard_verified_alone']:
             lines.append(f"  hazards re-asked alone: {s['hazard_verified_alone']}, "
                          f"answer changed on {s['hazard_changed_on_verify']}")
@@ -1255,9 +1341,10 @@ class JevReader:
         return self.deadline is not None and self._time() > self.deadline
 
     def _ask_all(self, misses, results):
-        """Batch the misses and run up to max_in_flight requests at once.
-        Batches are formed up front at the current size; the size adapts
-        from usage.input_tokens for later batches."""
+        """Batch the misses ((text, questions, cached record or None)) and run
+        up to max_in_flight requests at once. Batches are formed up front at
+        the current size; the size adapts from usage.input_tokens for later
+        batches."""
         pending = list(misses)
         pos = 0
         with ThreadPoolExecutor(max_workers=self.max_in_flight) as pool:
@@ -1278,35 +1365,39 @@ class JevReader:
                 except Exception as e:          # belt and braces: never raise out
                     log.error(f'Jev: unexpected {type(e).__name__} judging a batch; falling back')
                     judged = {}
-                for nt in batch:
+                for nt, _, _ in batch:
                     if nt in judged:
                         results[nt] = judged[nt]
             if pos < len(pending):
                 reason = self._disabled or ('deadline reached' if self._past_deadline() else 'stopped')
                 self._count_fallback(len(pending) - pos, reason)
 
+    @staticmethod
+    def _request_chars(item):
+        nt, qs, _ = item
+        return _question_chars(qs) + len(nt) + 20
+
     def _batch_size(self, upcoming):
-        """Lines for the next request: from measured usage.input_tokens once
-        we have a response, else from the real JSON size of the questions
-        (CHARS_PER_TOKEN is deliberately conservative)."""
-        n = self.lines_per_request                      # configured cap
-        if self._tokens_per_line:
-            n = min(n, int(self.token_budget / self._tokens_per_line))
-        n = max(1, min(MAX_LINES_PER_REQUEST, n, len(upcoming)))
-        per_line_q = _question_chars_per_line() / CHARS_PER_TOKEN
-        while n > 1 and sum(per_line_q + (len(t) + 20) / CHARS_PER_TOKEN
-                            for t in upcoming[:n]) > self.token_budget:
+        """Lines for the next request: within the configured cap and the token
+        budget, estimated from the real JSON size of each line's questions at
+        the measured tokens per character once a response has come back
+        (CHARS_PER_TOKEN, deliberately conservative, until then and as a
+        floor)."""
+        n = max(1, min(self.lines_per_request, MAX_LINES_PER_REQUEST, len(upcoming)))
+        per_char = max(1.0 / CHARS_PER_TOKEN, self._tokens_per_char or 0.0)
+        while n > 1 and sum(self._request_chars(x) for x in upcoming[:n]) * per_char > self.token_budget:
             n -= 1
         return n
 
     def _ask_batch(self, batch, depth=0):
-        """One request for `batch` (normalized texts). Returns {text:
-        judgment} for the lines that came back well-formed. Fallback lines
-        are counted, never raised. A 422 on a multi-line batch splits it."""
+        """One request for `batch` ((normalized text, questions, cached record
+        or None) each). Returns {text: judgment} for the lines that came back
+        well-formed. Fallback lines are counted, never raised. A 422 on a
+        multi-line batch splits it."""
         if not batch:
             return {}
-        state = {f'line_{i}': t for i, t in enumerate(batch)}
-        questions = build_questions(range(len(batch)))
+        state = {f'line_{i}': t for i, (t, _, _) in enumerate(batch)}
+        questions = build_questions(range(len(batch)), {i: qs for i, (_, qs, _) in enumerate(batch)})
         t0 = self._time()
         try:
             data = self.client.system_one(state, questions)
@@ -1343,17 +1434,23 @@ class JevReader:
             self.stats['latency_total'] += latency
             self.stats['latency_max'] = max(self.stats['latency_max'], latency)
             self.stats['lines_asked'] += len(batch)
-            if in_tok and len(batch):
-                per_line = in_tok / len(batch)
-                self._tokens_per_line = per_line if self._tokens_per_line is None \
-                    else 0.7 * self._tokens_per_line + 0.3 * per_line
+            for nt, qs, _ in batch:
+                for q in qs:
+                    self.stats['questions_asked'][q] += 1
+                if 'hazard' in self.ask_set and 'hazard' not in qs:
+                    self.stats['hazard_not_asked'] += 1
+            chars = sum(self._request_chars(x) for x in batch)
+            if in_tok and chars:
+                per_char = in_tok / chars
+                self._tokens_per_char = per_char if self._tokens_per_char is None \
+                    else 0.7 * self._tokens_per_char + 0.3 * per_char
         model = data.get('model') or self.client.model
         if model != self.client.model:
             log.warning(f'Jev answered with model {model!r}, not the pinned {self.client.model!r}')
         answers = data['answers']
         out = {}
-        for i, nt in enumerate(batch):
-            judgment, rec_answers, bad = self._parse_line(answers, i)
+        for i, (nt, qs, prior) in enumerate(batch):
+            judgment, rec_answers, bad = self._parse_line(answers, i, qs)
             if bad:
                 # A malformed answer is a fallback for that question only; the
                 # record is cached without it, so the line is not re-asked
@@ -1363,7 +1460,7 @@ class JevReader:
                 self._count_fallback(1, 'no usable answers')
                 continue
             if VERIFY_HAZARDS_ALONE and len(batch) > 1 and self._needs_verification(nt, judgment):
-                verified = self._verify_alone(nt)
+                verified = self._verify_alone(nt, qs)
                 if verified is None:
                     # the single-line request failed: keep nothing for this
                     # line (not cached), today's regex answers it this run
@@ -1373,13 +1470,15 @@ class JevReader:
                     with self._lock:
                         self.stats['hazard_changed_on_verify'] += 1
                 judgment, rec_answers = verified
+            if prior is not None:
+                judgment = {**judgment_from_record(prior), **judgment}
             out[nt] = judgment
-            self._store(nt, rec_answers)
+            self._store(nt, rec_answers, qs, prior)
         return out
 
-    def _parse_line(self, answers, i):
+    def _parse_line(self, answers, i, questions=QUESTIONS):
         judgment, rec_answers, bad = {}, {}, []
-        for q in QUESTIONS:
+        for q in questions:
             parsed = _parse_choice(answers.get(f'{q}_{i}'), _options_for(q))
             if parsed is None:
                 bad.append(q)
@@ -1390,10 +1489,17 @@ class JevReader:
                                      if v >= 0.005}}
         return judgment, rec_answers, bad
 
-    def _store(self, nt, rec_answers):
+    def _store(self, nt, rec_answers, asked=QUESTIONS, prior=None):
+        """Cache this run's answers, merged over a cached record that was
+        asked fewer questions. 'n' names every question the record was asked
+        (a malformed answer is left out of 'a' but counts as asked, so it is
+        not re-asked every run); records without it were asked all three."""
         key = judgment_key(nt, QUESTION_SET_VERSION, self.client.model)
+        answers = dict((prior or {}).get('a') or {})
+        answers.update(rec_answers)
+        n = set(asked) | (record_questions(prior) if prior is not None else set())
         self.cache.put(key, {'k': key, 'm': self.client.model, 'q': QUESTION_SET_VERSION, 't': nt,
-                             'a': rec_answers,
+                             'n': [q for q in QUESTIONS if q in n], 'a': answers,
                              'ts': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')})
         with self._lock:
             self.stats['lines_judged'] += 1
@@ -1405,14 +1511,15 @@ class JevReader:
             return True
         return hz == 'none' and bool(STRONG_HAZARD_WORD_RE.search(nt))
 
-    def _verify_alone(self, nt):
-        """Ask about one line by itself. Returns (judgment, rec_answers) or
-        None when the request failed or the answers were unusable."""
+    def _verify_alone(self, nt, questions=QUESTIONS):
+        """Ask about one line by itself (the same questions it was asked in
+        its batch). Returns (judgment, rec_answers) or None when the request
+        failed or the answers were unusable."""
         with self._lock:
             self.stats['hazard_verified_alone'] += 1
         t0 = self._time()
         try:
-            data = self.client.system_one({'line_0': nt}, build_questions([0]))
+            data = self.client.system_one({'line_0': nt}, build_questions([0], {0: questions}))
         except JevAuthError as e:
             self._disable(f'auth error: {e}')
             return None
@@ -1429,7 +1536,7 @@ class JevReader:
             latency = self._time() - t0
             self.stats['latency_total'] += latency
             self.stats['latency_max'] = max(self.stats['latency_max'], latency)
-        judgment, rec_answers, bad = self._parse_line(data.get('answers') or {}, 0)
+        judgment, rec_answers, bad = self._parse_line(data.get('answers') or {}, 0, questions)
         if bad:
             self._count_fallback(len(bad), 'malformed answer')
         return (judgment, rec_answers) if judgment else None
@@ -1574,6 +1681,13 @@ def decide(text, judgment=None, source_severity=None, floors=None, use=None, for
     forcing = F_FORCING_HAZARDS if forcing is None else forcing
     jhaz = confident_answer(judgment, 'hazard', floors) if 'hazard' in use else None
     used['hazard'] = 'jev' if jhaz else 'regex'
+    if ('hazard' in use and judgment and 'hazard' not in judgment
+            and not hazard_question_applies(text)):
+        # not asked: the line names no pest, sewage or entry word and the
+        # regex reads no F in it. Jev answered `none` on 80% of such lines
+        # and something else with confidence on 3% (2026-12-06), so the
+        # code answers `none` for it, the way Jev usually does.
+        jhaz, used['hazard'] = 'none', 'not_asked'
     unnamed_vermin = jhaz == 'vermin_observed' and not names_vermin(text)
     if unnamed_vermin:
         jhaz, used['hazard'] = None, 'unnamed_vermin'   # today's regex answers the line
@@ -1605,7 +1719,7 @@ def decide(text, judgment=None, source_severity=None, floors=None, use=None, for
         used['summary'] = 'hazard_override'
         jsum = None
 
-    any_jev = any(v in ('jev', 'form_title', 'cited_item') for v in used.values())
+    any_jev = any(v in ('jev', 'form_title', 'cited_item', 'not_asked') for v in used.values())
     if any_jev:
         phrase = jsum if (jsum and jsum != SUMMARY_NO_MATCH) else (summary if summary in SUMMARY_LEVEL_BY_PHRASE else None)
         sum_sev, sum_cat = summary_level(jhaz, phrase, category)
