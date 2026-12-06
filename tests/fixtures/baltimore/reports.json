@@ -1,0 +1,5631 @@
+{
+"closure": [
+[
+[
+179.35,
+-37.5,
+"BALTIMORE CITY HEALTH DEPARTMENT"
+],
+[
+186.25,
+-46.55,
+"Authority: Baltimore City Health Code, Title 6; Maryland Code Annotated,"
+],
+[
+227.25,
+-55.25,
+"Health-General \u00a7\u00a7 21-211, 21-313, and 21-314"
+],
+[
+224.05,
+-65.45,
+"Food Service Facility Inspection Report"
+],
+[
+503.45,
+-84.55,
+"Priority Circle One"
+],
+[
+40.95,
+-85.85,
+"Date"
+],
+[
+438.4,
+-85.85,
+"Complaint"
+],
+[
+264.4,
+-85.85,
+"Comprehensive"
+],
+[
+165.6,
+-85.95,
+"Purpose of Inspection"
+],
+[
+252.65,
+-88.05,
+"X"
+],
+[
+165.05,
+-96.45,
+"(Check All That Apply)"
+],
+[
+485.85,
+-101.05,
+"High"
+],
+[
+517.15,
+-101.7,
+"Moderate"
+],
+[
+564.8,
+-101.7,
+"Low"
+],
+[
+264.4,
+-103.25,
+"Monitoring"
+],
+[
+339.8,
+-103.25,
+"Follow-up"
+],
+[
+438.5,
+-103.35,
+"Other"
+],
+[
+30.0,
+-106.0,
+"12/03/2026"
+],
+[
+87.4,
+-106.5,
+"11:12"
+],
+[
+124.85,
+-106.5,
+"13:11"
+],
+[
+28.6,
+-120.9,
+"Establishment"
+],
+[
+236.7,
+-120.9,
+"Address"
+],
+[
+429.0,
+-120.9,
+"City/State"
+],
+[
+22.35,
+-131.15,
+"7-ELEVEN"
+],
+[
+232.9,
+-133.15,
+"55 MARKET PL"
+],
+[
+528.3,
+-133.15,
+"21202"
+],
+[
+424.0,
+-134.2,
+"Baltimore, MD"
+],
+[
+390.65,
+-147.1,
+"Telephone"
+],
+[
+470.4,
+-147.1,
+"# of Seat"
+],
+[
+24.0,
+-148.1,
+"License Number/Exp Date"
+],
+[
+519.6,
+-158.5,
+"Yes"
+],
+[
+566.0,
+-158.5,
+"No"
+],
+[
+30.0,
+-159.05,
+"19674 - 2027-11-22"
+],
+[
+33.25,
+-173.2,
+"Certified Manager Name (34)"
+],
+[
+20.25,
+-185.2,
+"Based on an inspection this date, the items marked below identify violations of COMAR 10.15.03, regulations governing Food Service Facilities. Failure to remedy a violation within stated time limits may result in suspension or "
+],
+[
+20.25,
+-192.7,
+"revocation of your Food Service Facility license and may subject you to other penalties specified in Maryland Code Annotated, Health-General \u00a7\u00a7 21-1214 and 21-1215."
+],
+[
+410.45,
+-202.6,
+"Mark \"X\" in appropriate box for COS and R"
+],
+[
+267.15,
+-206.35,
+"CRITICAL ITEMS"
+],
+[
+29.6,
+-215.05,
+"IN"
+],
+[
+39.05,
+-215.05,
+"= in compliance"
+],
+[
+110.8,
+-215.05,
+"OUT"
+],
+[
+127.95,
+-215.05,
+"= not in compliance"
+],
+[
+409.35,
+-215.05,
+"COS"
+],
+[
+426.9,
+-215.05,
+"= corrected on-site during inspection"
+],
+[
+206.5,
+-217.1,
+"Critical Items are food safety requirements which must be followed to "
+],
+[
+206.5,
+-224.6,
+"reduce the incidence of food-related illness and injury"
+],
+[
+542.8,
+-225.65,
+"COS"
+],
+[
+573.0,
+-225.65,
+"R"
+],
+[
+29.6,
+-226.65,
+"N/O"
+],
+[
+44.45,
+-226.65,
+"= not observed"
+],
+[
+110.8,
+-226.65,
+"N/A"
+],
+[
+125.25,
+-226.65,
+"= not applicable"
+],
+[
+437.3,
+-226.65,
+"R"
+],
+[
+444.8,
+-226.65,
+"= repeat violation"
+],
+[
+273.25,
+-239.35,
+"Food Source and Protection (1-2):"
+],
+[
+67.4,
+-239.8,
+"Compliance Status"
+],
+[
+47.95,
+-250.5,
+"IN"
+],
+[
+21.85,
+-250.55,
+"1"
+],
+[
+155.25,
+-250.55,
+"Food obtained from approved source"
+],
+[
+47.95,
+-262.1,
+"OUT"
+],
+[
+21.85,
+-262.15,
+"2"
+],
+[
+155.25,
+-262.15,
+"Food separated and protected from adulteration, spoilage, and contamination"
+],
+[
+256.0,
+-275.6,
+"Employee Health and Hand Washing (3-4):"
+],
+[
+47.95,
+-286.75,
+"IN"
+],
+[
+21.85,
+-286.8,
+"3"
+],
+[
+155.25,
+-286.8,
+"Food workers with infection or diarrhea restricted in accordance with 10.06.01.06E"
+],
+[
+47.95,
+-298.35,
+"IN"
+],
+[
+21.85,
+-298.4,
+"4"
+],
+[
+155.25,
+-298.4,
+"Hands clean and properly washed"
+],
+[
+274.25,
+-311.85,
+"Potentially Hazardous Food (5-7):"
+],
+[
+47.95,
+-323.0,
+"N/A"
+],
+[
+21.85,
+-323.05,
+"5"
+],
+[
+155.25,
+-323.05,
+"Cooling time and temperature."
+],
+[
+47.95,
+-334.6,
+"IN"
+],
+[
+21.85,
+-334.65,
+"6a"
+],
+[
+155.25,
+-334.65,
+"Cold holding temperature"
+],
+[
+47.95,
+-346.2,
+"IN"
+],
+[
+21.85,
+-346.25,
+"6b"
+],
+[
+155.25,
+-346.25,
+"Hot holding temperature"
+],
+[
+47.95,
+-357.8,
+"IN"
+],
+[
+21.85,
+-357.85,
+"7a"
+],
+[
+155.25,
+-357.85,
+"Cooking time and temperature"
+],
+[
+47.95,
+-369.4,
+"N/O"
+],
+[
+21.85,
+-369.45,
+"7b"
+],
+[
+155.25,
+-369.45,
+"Reheating time and temperature"
+],
+[
+293.25,
+-382.9,
+"Water and Sewage (8-9):"
+],
+[
+47.95,
+-394.05,
+"IN"
+],
+[
+21.85,
+-394.1,
+"8"
+],
+[
+155.25,
+-394.1,
+"Potable hot and cold running water provided"
+],
+[
+47.95,
+-405.65,
+"IN"
+],
+[
+21.85,
+-405.7,
+"9"
+],
+[
+155.25,
+-405.7,
+"Sewage discharged in accordance with all applicable State and local codes"
+],
+[
+235.5,
+-419.65,
+"GOOD RETAIL PRACTICES"
+],
+[
+61.35,
+-428.95,
+"Mark \""
+],
+[
+76.75,
+-428.95,
+"X"
+],
+[
+80.2,
+-428.95,
+"\" in box if numbered item is "
+],
+[
+146.6,
+-428.95,
+"not"
+],
+[
+154.75,
+-428.95,
+" in compliance"
+],
+[
+424.75,
+-428.95,
+"Mark \""
+],
+[
+440.15,
+-428.95,
+"X"
+],
+[
+443.6,
+-428.95,
+"\" in appropriate box for COS and/or R"
+],
+[
+222.45,
+-430.4,
+"Good Retail Practices are preventative measures to control the "
+],
+[
+222.45,
+-437.9,
+"introduction of pathogens, chemicals, and physical objects into "
+],
+[
+72.95,
+-442.85,
+"COS"
+],
+[
+90.5,
+-442.85,
+"= corrected on-site during inspection"
+],
+[
+454.7,
+-442.85,
+"R"
+],
+[
+462.2,
+-442.85,
+"= repeat violation"
+],
+[
+222.45,
+-445.4,
+"foods"
+],
+[
+272.05,
+-452.4,
+"COS"
+],
+[
+290.5,
+-452.4,
+"R"
+],
+[
+552.75,
+-452.4,
+"COS"
+],
+[
+572.5,
+-452.4,
+"R"
+],
+[
+87.05,
+-462.5,
+"Food Temperature Control (10-13):"
+],
+[
+330.25,
+-463.35,
+"Utensils and Equipment- Design, Installation and Storage "
+],
+[
+49.9,
+-472.45,
+"Thawing methods."
+],
+[
+412.65,
+-473.85,
+"(23-26):"
+],
+[
+20.8,
+-474.45,
+"10"
+],
+[
+330.7,
+-482.95,
+"Single-use/single-service articles : use, storage, dispensing"
+],
+[
+301.6,
+-484.95,
+"23"
+],
+[
+317.25,
+-485.1,
+"X"
+],
+[
+49.9,
+-485.5,
+"Cooling methods"
+],
+[
+20.8,
+-487.5,
+"11"
+],
+[
+330.7,
+-496.0,
+"Food-contact surfaces and equipment : cleaned and sanitized, storage"
+],
+[
+301.6,
+-498.0,
+"24"
+],
+[
+49.9,
+-498.55,
+"Time-only: procedures and record keeping"
+],
+[
+20.8,
+-500.55,
+"12"
+],
+[
+330.7,
+-509.05,
+"Food-contact surfaces and equipment : properly designed, constructed, and used"
+],
+[
+301.6,
+-511.05,
+"25"
+],
+[
+317.25,
+-511.2,
+"X"
+],
+[
+49.9,
+-511.6,
+"Thermometers provided and accurate."
+],
+[
+20.8,
+-513.6,
+"13"
+],
+[
+330.7,
+-522.1,
+"Ware washing facilities : installed, maintained, used, test strips"
+],
+[
+301.6,
+-524.1,
+"26"
+],
+[
+99.75,
+-525.95,
+"Food Identification (14-15):"
+],
+[
+49.9,
+-535.9,
+"Labeling accurate, truthful, date."
+],
+[
+382.85,
+-536.45,
+"Physical Facilities (27-31)"
+],
+[
+20.8,
+-537.9,
+"14"
+],
+[
+330.7,
+-546.4,
+"Garbage/refuse properly disposed : facilities maintained"
+],
+[
+301.6,
+-548.4,
+"27"
+],
+[
+49.9,
+-548.95,
+"Required records available : shellfish tags, egg records"
+],
+[
+20.8,
+-550.95,
+"15"
+],
+[
+330.7,
+-559.45,
+"Plumbing installed : proper backflow device"
+],
+[
+301.6,
+-561.45,
+"28"
+],
+[
+67.4,
+-564.15,
+"Prevention of Food Adulteration, Spoilage and "
+],
+[
+330.7,
+-572.5,
+"Toilet facilities : properly constructed, supplied, clean"
+],
+[
+301.6,
+-574.5,
+"29"
+],
+[
+107.7,
+-574.65,
+"Contamination (16-22)"
+],
+[
+49.9,
+-584.4,
+"Adulteration spoilage and contamination prevention practices during food preparation, "
+],
+[
+330.7,
+-585.55,
+"Physical facilities and non-food-contact surfaces installed, maintained, and clean"
+],
+[
+20.8,
+-585.75,
+"16"
+],
+[
+301.6,
+-587.55,
+"30"
+],
+[
+317.25,
+-587.7,
+"X"
+],
+[
+49.9,
+-591.9,
+"storage, and display"
+],
+[
+330.7,
+-598.6,
+"Adequate ventilation and lighting"
+],
+[
+49.9,
+-600.5,
+"Personal cleanliness"
+],
+[
+301.6,
+-600.6,
+"31"
+],
+[
+317.25,
+-600.75,
+"X"
+],
+[
+20.8,
+-602.5,
+"17"
+],
+[
+389.05,
+-612.95,
+"Miscellaneous (32-38)"
+],
+[
+49.9,
+-613.55,
+"Bare hand contact with ready-to-eat food prevention practices & proper utensil use."
+],
+[
+20.8,
+-615.55,
+"18"
+],
+[
+330.7,
+-622.9,
+"Required postings : license, choking poster, consumer advisory, food allergy poster"
+],
+[
+301.6,
+-624.9,
+"32"
+],
+[
+49.9,
+-626.6,
+"Adequate hand washing facilities supplied and accessible"
+],
+[
+20.8,
+-628.6,
+"19"
+],
+[
+330.7,
+-635.95,
+"HACCP plan complies with requirements in 10.15.03"
+],
+[
+301.6,
+-637.95,
+"33"
+],
+[
+49.9,
+-639.65,
+"Toxic substance, use, storage, labeling"
+],
+[
+20.8,
+-641.65,
+"20"
+],
+[
+316.3,
+-650.35,
+"Critical items must be corrected immediately. Good Retail Practice items must "
+],
+[
+49.9,
+-652.7,
+"Wiping clothsproperly used and stored"
+],
+[
+20.8,
+-654.7,
+"21"
+],
+[
+316.3,
+-659.35,
+"be corrected within 30 days or as specified in written compliance schedule. "
+],
+[
+49.9,
+-665.75,
+"Insects, rodents, and animals : not present, control means"
+],
+[
+20.8,
+-667.75,
+"22"
+],
+[
+36.45,
+-667.9,
+"X"
+],
+[
+316.3,
+-668.35,
+"Temporary Facilities must correct Good Retail Practice items within 24 hours."
+],
+[
+31.05,
+-720.5,
+"BCHD Form #1217 - 1/2009;"
+]
+],
+[
+[
+158.8,
+-56.0,
+"BALTIMORE CITY HEALTH DEPARTMENT"
+],
+[
+136.1,
+-80.45,
+"Food Service Facility Monitoring and Observation Report"
+],
+[
+30.2,
+-98.2,
+"Purpose of Inspection"
+],
+[
+471.45,
+-98.2,
+"Date"
+],
+[
+346.3,
+-98.3,
+"License Number/Exp Date"
+],
+[
+300.8,
+-98.9,
+"Complaint"
+],
+[
+127.9,
+-99.6,
+"Comprehensive"
+],
+[
+116.15,
+-102.5,
+"X"
+],
+[
+29.65,
+-108.7,
+"(Check All That Apply)"
+],
+[
+345.55,
+-112.35,
+"19674 - 2027-11-22"
+],
+[
+501.65,
+-113.4,
+"12/03/2026"
+],
+[
+127.9,
+-116.4,
+"Monitoring"
+],
+[
+202.8,
+-116.4,
+"Follow-up"
+],
+[
+300.8,
+-116.4,
+"Other"
+],
+[
+28.2,
+-134.6,
+"Establishment"
+],
+[
+215.4,
+-134.6,
+"Address"
+],
+[
+368.05,
+-134.6,
+"City/State"
+],
+[
+522.15,
+-134.6,
+"Telephone"
+],
+[
+20.8,
+-147.55,
+"7-ELEVEN"
+],
+[
+212.6,
+-147.55,
+"55 MARKET PL"
+],
+[
+449.2,
+-147.55,
+"21202"
+],
+[
+364.5,
+-148.6,
+"Baltimore, MD"
+],
+[
+234.0,
+-165.6,
+"TEMPERATURE OBSERVATIONS"
+],
+[
+74.45,
+-176.9,
+"Item / Location"
+],
+[
+171.95,
+-176.9,
+"Temperature"
+],
+[
+264.2,
+-176.9,
+"Item / Location"
+],
+[
+361.65,
+-176.9,
+"Temperature"
+],
+[
+454.25,
+-176.9,
+"Item / Location"
+],
+[
+552.1,
+-176.9,
+"Temperature"
+],
+[
+18.0,
+-186.75,
+"AMBIENT / 2 DOOR FREEZER"
+],
+[
+207.95,
+-186.75,
+"HOT DOG / ROLLERS HH"
+],
+[
+397.9,
+-186.75,
+"PIZZA / WALK-IN REFRIGERATOR"
+],
+[
+192.45,
+-188.25,
+" 0"
+],
+[
+378.4,
+-188.25,
+" 142"
+],
+[
+570.35,
+-188.25,
+" 41"
+],
+[
+18.0,
+-198.65,
+"PIZZA / 2 DOOR FREEZER"
+],
+[
+207.95,
+-198.65,
+"TAQUITO / ROLLERS HH"
+],
+[
+397.9,
+-198.65,
+"MILK / WALK-IN REFRIGERATOR"
+],
+[
+192.45,
+-200.15,
+" 0"
+],
+[
+378.4,
+-200.15,
+" 145"
+],
+[
+570.35,
+-200.15,
+" 41"
+],
+[
+18.0,
+-210.55,
+"EGGS / DISPLAY REFRIGERATOR"
+],
+[
+207.95,
+-210.55,
+"CHICKEN / 1 DOOR LOWBOY FREEZER"
+],
+[
+397.9,
+-210.55,
+"ICE CREAM / ICE CREAM CHEST FREEZER"
+],
+[
+190.45,
+-212.05,
+" 40"
+],
+[
+382.4,
+-212.05,
+" 0"
+],
+[
+572.35,
+-212.05,
+" 0"
+],
+[
+18.0,
+-222.45,
+"YOGURT / DISPLAY REFRIGERATOR"
+],
+[
+207.95,
+-222.45,
+"PIZZA / 1 DOOR LOWBOY REFRIGERATOR"
+],
+[
+397.9,
+-222.45,
+"CHICKEN / 2 DOOR FREEZER"
+],
+[
+190.45,
+-223.95,
+" 39"
+],
+[
+380.4,
+-223.95,
+" 47"
+],
+[
+572.35,
+-223.95,
+" 0"
+],
+[
+18.0,
+-234.35,
+"HOT DOGS / PREP TABLE CH"
+],
+[
+207.95,
+-234.35,
+"STEAK SANDWICH  / 1 DOOR LOWBOY REFRIGERATOR"
+],
+[
+397.9,
+-234.35,
+"ICE CREAM / DIPPIN DOTS FREEZER"
+],
+[
+190.45,
+-235.85,
+" 37"
+],
+[
+380.4,
+-235.85,
+" 47"
+],
+[
+572.35,
+-235.85,
+" 0"
+],
+[
+18.0,
+-246.25,
+"TAQUITO / 1 DOOR LOWBOY REFRIGERATOR"
+],
+[
+207.95,
+-246.25,
+"CHICKEN SANDWICH  / 1 DOOR LOWBOY REFRIGERATOR"
+],
+[
+190.45,
+-247.75,
+" 36"
+],
+[
+380.4,
+-247.75,
+" 47"
+],
+[
+18.0,
+-258.15,
+"SAUSAGE / ROLLERS HH"
+],
+[
+207.95,
+-258.15,
+"CHICKEN / HH CABINET"
+],
+[
+188.45,
+-259.65,
+" 138"
+],
+[
+378.4,
+-259.65,
+" 136"
+],
+[
+18.0,
+-270.05,
+"ROLLER / ROLLERS HH"
+],
+[
+207.95,
+-270.05,
+"WINGS / HH CABINET"
+],
+[
+188.45,
+-271.55,
+" 140"
+],
+[
+378.4,
+-271.55,
+" 139"
+],
+[
+207.05,
+-288.25,
+"OBSERVATIONS AND CORRECTIVE ACTIONS"
+],
+[
+105.15,
+-298.1,
+"Repeat "
+],
+[
+27.75,
+-298.8,
+"Item "
+],
+[
+62.25,
+-304.1,
+"Corrected"
+],
+[
+189.7,
+-304.55,
+"Violations cited in this report must be corrected within the specified time frame."
+],
+[
+102.15,
+-305.6,
+"Violations"
+],
+[
+23.4,
+-306.3,
+"Number"
+],
+[
+34.65,
+-315.45,
+"2"
+],
+[
+135.75,
+-320.0,
+"The person-in-charge shall ensure that food served to the public is wholesome and free from "
+],
+[
+135.75,
+-332.0,
+"contamination [10.15.03.04A(1)]. Discontinue selling/serving food not in sound condition, spoiled, or "
+],
+[
+135.75,
+-344.0,
+"contaminated. [Health Code Title 6-501(c)]. BAGS OF CHIPS, SOUPS, ETC. CHEWED INTO BY "
+],
+[
+135.75,
+-356.0,
+"RODENTS MUST BE DISCARDED not wholesome and free from contamination. Corrected On Site: []"
+],
+[
+32.65,
+-367.45,
+"22"
+],
+[
+135.75,
+-372.0,
+"The person-in-charge shall ensure that openings into the building are effectively protected against the "
+],
+[
+135.75,
+-384.0,
+"entrance of insects and rodents [10.15.03.20E(3)(a)]. Provide and use tight fitting and self-closing doors "
+],
+[
+135.75,
+-396.0,
+"to the exterior to protect against vermin Door to exterior is not tight fitting GAP UNDER FRONT DOOR "
+],
+[
+135.75,
+-408.0,
+"MUST BE CLOSED SO NO LIGHT CAN BE SEEN SHINING THROUGH TO PREVENT PEST "
+],
+[
+135.75,
+-420.0,
+"ACCESS. Corrected On Site: []"
+],
+[
+32.65,
+-431.45,
+"22"
+],
+[
+135.75,
+-436.0,
+"The person-in-charge shall ensure that effective control measures are used to eliminate rodents, flies, "
+],
+[
+135.75,
+-448.0,
+"roaches, and other vermin from the building [10.15.03.20E(1)]. Evidence of rodent infestation RODENT "
+],
+[
+135.75,
+-460.0,
+"DROPPINGS FOUND ON SHELVES THROUGHOUT FACILITY. Corrected On Site: []"
+],
+[
+32.65,
+-471.45,
+"22"
+],
+[
+135.75,
+-476.0,
+"The person-in-charge shall ensure that openings into the building are effectively protected against the "
+],
+[
+135.75,
+-488.0,
+"entrance of insects and rodents [10.15.03.20E(3)]. Seal all holes, cracks, and crevices where needed.  "
+],
+[
+135.75,
+-500.0,
+"Holes, cracks and/or crevices providing entrance of insects and/or rodents ALL POTENTIAL RODENT "
+],
+[
+135.75,
+-512.0,
+"HARBORAGE AREAS (HOLES, CRACKS, GAPS IN WALLS, SHELVES, CEILINGS AND ALL "
+],
+[
+135.75,
+-524.0,
+"EQUIPMENT) MUST BE IDENTIFIED AND ELIMINATED. Corrected On Site: []"
+],
+[
+32.65,
+-535.45,
+"23"
+],
+[
+135.75,
+-540.0,
+"The person-in-charge shall ensure that single service articles are handled and dispensed in a manner "
+],
+[
+135.75,
+-552.0,
+"that prevents contamination of surfaces that come into contact with food or the mouth of the user "
+],
+[
+135.75,
+-564.0,
+"[10.15.03.17H(2)]. Store all single service containers upside down during display and dispensing. "
+],
+[
+135.75,
+-576.0,
+"Single-service containers stored with open end up SINGLE USE CONTAINERS STORED WITH FOOD "
+],
+[
+135.75,
+-588.0,
+"CONTACT SURFACES FACE UP, MUSST BE STORED INVERTED TO PREVENT POTENTIAL "
+],
+[
+135.75,
+-600.0,
+"CONTAMINATION. Corrected On Site: []"
+],
+[
+32.65,
+-611.45,
+"25"
+],
+[
+135.75,
+-616.0,
+"The person-in-charge shall ensure that equipment is maintained [10.15.03.15A(3)]. Maintain all "
+],
+[
+135.75,
+-628.0,
+"equipment so that it functions properly. Refrigeration unit not maintaining proper temperature because "
+],
+[
+135.75,
+-640.0,
+"thermostat is improperly set 1 DOOR LOWBOY REFRIGERATOR HOLDING 47F. REPAOR UNIT AND "
+],
+[
+135.75,
+-652.0,
+"DO NOT STOCK WITH POTENTIALLY HAZARDOUS FOODS UNTIL UNIT HOLDS <41F. Corrected On "
+],
+[
+135.75,
+-664.0,
+"Site: []"
+],
+[
+31.05,
+-724.35,
+"BCHD Form #1217 - 1/2009;"
+]
+],
+[
+[
+32.65,
+-27.2,
+"30"
+],
+[
+135.75,
+-31.75,
+"The person-in-charge shall ensure that a wall, ceiling, door, window, skylight, and similar closure is kept "
+],
+[
+135.75,
+-43.75,
+"clean [10.15.03.21K(1)]. Ceiling not kept clean as required DUST ACCUMULATION ON CEILING TILES "
+],
+[
+135.75,
+-55.75,
+"MUST BE CLEANED. Corrected On Site: []"
+],
+[
+32.65,
+-67.2,
+"30"
+],
+[
+135.75,
+-71.75,
+"The person-in-charge shall ensure that equipment and utensils are designed, constructed and "
+],
+[
+135.75,
+-83.75,
+"maintained to accomplish the intended and required functions [10.15.03.15A(3)(a)]. Equipment not "
+],
+[
+135.75,
+-95.75,
+"maintained so that it functions properly ICE BUILDUP IN 1 DOOR LOWBOY REFRIGERATOR, HAVE "
+],
+[
+135.75,
+-107.75,
+"UNIT SERVICED. Corrected On Site: []"
+],
+[
+32.65,
+-119.2,
+"30"
+],
+[
+135.75,
+-123.75,
+"The person-in-charge shall ensure that a floor and floor covering is kept clean [10.15.03.21A(1)]. Clean "
+],
+[
+135.75,
+-135.75,
+"floors under, around, behind and between all equipment where needed, throughout. Clean floor DEBRIS "
+],
+[
+135.75,
+-147.75,
+"ON FLOORS UNDER EQUIPMENT MUST BE CLEANED. Corrected On Site: []"
+],
+[
+32.65,
+-159.2,
+"30"
+],
+[
+135.75,
+-163.75,
+"The person-in-charge shall ensure that a floor and floor covering is kept clean [10.15.03.21A(1)]. Clean "
+],
+[
+135.75,
+-175.75,
+"floors under, around, behind and between all equipment where needed, throughout. Clean floor MOUSE "
+],
+[
+135.75,
+-187.75,
+"DROPPINGS ON FLOOR UNDER SHELVES MUST BE REMOVED AND FLOOR SANITIZED. "
+],
+[
+135.75,
+-199.75,
+"Corrected On Site: []"
+],
+[
+32.65,
+-211.2,
+"30"
+],
+[
+135.75,
+-215.75,
+"The person-in-charge shall ensure that equipment and utensils are designed, constructed and "
+],
+[
+135.75,
+-227.75,
+"maintained to accomplish the intended and required functions [10.15.03.15A(3)(a)]. Freezer not "
+],
+[
+135.75,
+-239.75,
+"maintained, ice build-up inside freezer ICE BUILDUP IN ICE CREAM CHEST FREEZER MUST BE "
+],
+[
+135.75,
+-251.75,
+"REMPVED. Corrected On Site: []"
+],
+[
+32.65,
+-263.2,
+"30"
+],
+[
+135.75,
+-267.75,
+"The person-in-charge shall ensure that a wall, ceiling, door, window, skylight, and similar closure is kept "
+],
+[
+135.75,
+-279.75,
+"clean [10.15.03.21K(1)]. Wall not kept clean as required SPLATTER/DEBRIS ON WALLS BEHIND "
+],
+[
+135.75,
+-291.75,
+"BAG-IN-BOX SODA AREA MISR BE CLEANED. Corrected On Site: []"
+],
+[
+32.65,
+-303.2,
+"31"
+],
+[
+135.75,
+-307.75,
+"The person-in-charge shall ensure that light fixtures, decorative material, and similar equipment and "
+],
+[
+135.75,
+-319.75,
+"material attached to walls or ceilings are kept clean [10.15.03.22A]. Light fixtures are not clean "
+],
+[
+135.75,
+-331.75,
+"DUST/DEBRIS ON LIGHT SHIELDS MUST BE CLEANED. Corrected On Site: []"
+],
+[
+32.65,
+-343.2,
+"40"
+],
+[
+135.75,
+-347.75,
+"The facility may not sell, prepare, give away or receive any food until approved by the Baltimore City "
+],
+[
+135.75,
+-359.75,
+"Health Department. To be approved to reopen, the facility must[Health Code Title 6-507(10)] Correct all "
+],
+[
+135.75,
+-371.75,
+"violations indicated on this report CORRECT ALL VIOLATIONS IN THIS REPORT. ALL ITEMS OF "
+],
+[
+135.75,
+-383.75,
+"FOOD CHEWED INTO BY RODENTS MUST BE DISCARDED. EVERY PRODUCT MUST BE "
+],
+[
+135.75,
+-395.75,
+"INSPECTED FOR ANY SIGNS OF ACCESS BY RODENTS. Corrected On Site: []"
+],
+[
+32.65,
+-407.2,
+"40"
+],
+[
+135.75,
+-411.75,
+"The facility may not sell, prepare, give away or receive any food until approved by the Baltimore City "
+],
+[
+135.75,
+-423.75,
+"Health Department. To be approved to reopen, the facility must[Health Code Title 6-507(10)] Obtain "
+],
+[
+135.75,
+-435.75,
+"service from a licensed pest control company with a receipt of service dated today\u2019s date or later for the "
+],
+[
+135.75,
+-447.75,
+"treatment of AFTER ALL FOOD ITEMS ASSESSED/CHEWED INTO BY RODENTS HAVE BEEN "
+],
+[
+135.75,
+-459.75,
+"DISCARDED, ALL RODENT DROPPINGS REMOVED, AND ALL SHELVES AND SURFACES HAVE "
+],
+[
+135.75,
+-471.75,
+"BEEN CLEANED AND SANITIZED, FACILITY MUST HAVE EMERGENCY PEST CONTROL SERVICE "
+],
+[
+135.75,
+-483.75,
+"TARGETING RODENTS, IDENTIFYING AND ELIMINATING ANY POTENTIAL RODENT HARBORAGE "
+],
+[
+135.75,
+-495.75,
+"AREAS, ENTRY POINTS, ETC. INSPECTION REPORT MUST BE PROVIDED TO THE BALTIMORE "
+],
+[
+135.75,
+-507.75,
+"CITY HEALTH DEPARTMENT. Corrected On Site: []"
+],
+[
+32.65,
+-519.2,
+"40"
+],
+[
+135.75,
+-523.75,
+"The facility may not sell, prepare, give away or receive any food until approved by the Baltimore City "
+],
+[
+135.75,
+-535.75,
+"Health Department. To be approved to reopen, the facility must[Health Code Title 6-507(10)] Write a "
+],
+[
+135.75,
+-547.75,
+"letter of abatement stating how the violations have been corrected and how the facility operator will work "
+],
+[
+135.75,
+-559.75,
+"to prevent them from happening again WRITE A LETTER OF ABATEMENT STATING HOW ALL "
+],
+[
+135.75,
+-571.75,
+"VIOLATIONS HAVE BEEN CORRECTED AND HOW FACILITY WILL ENSURE THEY WILL NEVER "
+],
+[
+135.75,
+-583.75,
+"OCCUR AGAIN. Corrected On Site: []"
+],
+[
+31.05,
+-724.35,
+"BCHD Form #1217 - 1/2009;"
+]
+],
+[
+[
+32.65,
+-27.2,
+"40"
+],
+[
+135.75,
+-31.75,
+"The facility may not sell, prepare, give away or receive any food until approved by the Baltimore City "
+],
+[
+135.75,
+-43.75,
+"Health Department. To be approved to reopen, the facility must[Health Code Title 6-507(10)] Owner or "
+],
+[
+135.75,
+-55.75,
+"person with power of attorney must attend a conference to discuss the closure of the facility. "
+],
+[
+135.75,
+-67.75,
+"Conference is located at 1001 East Fayette Street, Baltimore, Maryland 21202 by appointment only, "
+],
+[
+135.75,
+-79.75,
+"Monday through Friday ONCE ALL ITEMS ON THIS REPORT ARE COMPLETE, OWNER OR POWER "
+],
+[
+135.75,
+-91.75,
+"OF ATTORNEY MUST HAVE A CONFERENCE WITH BALTIMORE CITY HEALTH DEPARTMENT "
+],
+[
+135.75,
+-103.75,
+"FOOD CONTROL SUPERVISOR. CALL BCHD AT 410-396-4424 TO SCHEDULE.  Corrected On Site: []"
+],
+[
+32.65,
+-115.2,
+"40"
+],
+[
+135.75,
+-119.75,
+"The facility may not sell, prepare, give away or receive any food until approved by the Baltimore City "
+],
+[
+135.75,
+-131.75,
+"Health Department. To be approved to reopen, the facility must[Health Code Title 6-507(10)] Pay a "
+],
+[
+135.75,
+-143.75,
+"re-inspection fee, check or money order, made payable to \u201cthe Director of Finance\u201d for:  $100 FACILITY "
+],
+[
+135.75,
+-155.75,
+"MUST PAY $100 REINSPECTION FEE. Corrected On Site: []"
+],
+[
+32.65,
+-167.2,
+"40"
+],
+[
+135.75,
+-171.75,
+"The facility may not sell, prepare, give away or receive any food until approved by the Baltimore City "
+],
+[
+135.75,
+-183.75,
+"Health Department. To be approved to reopen, the facility must[Health Code Title 6-507(10)] Remain "
+],
+[
+135.75,
+-195.75,
+"closed until the facility passes a re-inspection FACILITY MUST REMAIN CLOSED UNTIL IT PASSES "
+],
+[
+135.75,
+-207.75,
+"REINSPECTION AND IS APPROVED TO OPERATE BY THE BALTIMORE CITY HEALTH "
+],
+[
+135.75,
+-219.75,
+"DEPARTMENT. Corrected On Site: []"
+],
+[
+60.65,
+-233.75,
+"Any person aggrieved by this notice or other action of the Baltimore City Health Department may request a hearing on the "
+],
+[
+61.05,
+-245.75,
+"matter. The request must be in writing; state the grounds on which the person is contesting the notice or other action; and "
+],
+[
+51.1,
+-257.75,
+"unless a different time is specified, be filed with the Commissioner within 10 days of the notice, decision, order, or other action. "
+],
+[
+256.5,
+-269.75,
+"[Health Code 2-302(b)]"
+],
+[
+31.05,
+-724.35,
+"BCHD Form #1217 - 1/2009;"
+]
+]
+],
+"monitoring": [
+[
+[
+179.35,
+-37.5,
+"BALTIMORE CITY HEALTH DEPARTMENT"
+],
+[
+186.25,
+-46.55,
+"Authority: Baltimore City Health Code, Title 6; Maryland Code Annotated,"
+],
+[
+227.25,
+-55.25,
+"Health-General \u00a7\u00a7 21-211, 21-313, and 21-314"
+],
+[
+224.05,
+-65.45,
+"Food Service Facility Inspection Report"
+],
+[
+503.45,
+-84.55,
+"Priority Circle One"
+],
+[
+40.95,
+-85.85,
+"Date"
+],
+[
+438.4,
+-85.85,
+"Complaint"
+],
+[
+264.4,
+-85.85,
+"Comprehensive"
+],
+[
+165.6,
+-85.95,
+"Purpose of Inspection"
+],
+[
+165.05,
+-96.45,
+"(Check All That Apply)"
+],
+[
+485.85,
+-101.05,
+"High"
+],
+[
+517.15,
+-101.7,
+"Moderate"
+],
+[
+564.8,
+-101.7,
+"Low"
+],
+[
+264.4,
+-103.25,
+"Monitoring"
+],
+[
+339.8,
+-103.25,
+"Follow-up"
+],
+[
+438.5,
+-103.35,
+"Other"
+],
+[
+253.0,
+-105.55,
+"X"
+],
+[
+30.0,
+-106.0,
+"05/08/2026"
+],
+[
+87.4,
+-106.5,
+"11:03"
+],
+[
+124.85,
+-106.5,
+"12:22"
+],
+[
+28.6,
+-120.9,
+"Establishment"
+],
+[
+236.7,
+-120.9,
+"Address"
+],
+[
+429.0,
+-120.9,
+"City/State"
+],
+[
+22.35,
+-131.15,
+"& PIZZA"
+],
+[
+232.9,
+-133.15,
+"1201 S CHARLES ST"
+],
+[
+528.3,
+-133.15,
+"21230"
+],
+[
+424.0,
+-134.2,
+"Baltimore, MD"
+],
+[
+390.65,
+-147.1,
+"Telephone"
+],
+[
+470.4,
+-147.1,
+"# of Seat"
+],
+[
+24.0,
+-148.1,
+"License Number/Exp Date"
+],
+[
+519.6,
+-158.5,
+"Yes"
+],
+[
+566.0,
+-158.5,
+"No"
+],
+[
+30.0,
+-159.05,
+"67397 - 2026-05-24"
+],
+[
+33.25,
+-173.2,
+"Certified Manager Name (34)"
+],
+[
+20.25,
+-185.2,
+"Based on an inspection this date, the items marked below identify violations of COMAR 10.15.03, regulations governing Food Service Facilities. Failure to remedy a violation within stated time limits may result in suspension or "
+],
+[
+20.25,
+-192.7,
+"revocation of your Food Service Facility license and may subject you to other penalties specified in Maryland Code Annotated, Health-General \u00a7\u00a7 21-1214 and 21-1215."
+],
+[
+410.45,
+-202.6,
+"Mark \"X\" in appropriate box for COS and R"
+],
+[
+267.15,
+-206.35,
+"CRITICAL ITEMS"
+],
+[
+29.6,
+-215.05,
+"IN"
+],
+[
+39.05,
+-215.05,
+"= in compliance"
+],
+[
+110.8,
+-215.05,
+"OUT"
+],
+[
+127.95,
+-215.05,
+"= not in compliance"
+],
+[
+409.35,
+-215.05,
+"COS"
+],
+[
+426.9,
+-215.05,
+"= corrected on-site during inspection"
+],
+[
+206.5,
+-217.1,
+"Critical Items are food safety requirements which must be followed to "
+],
+[
+206.5,
+-224.6,
+"reduce the incidence of food-related illness and injury"
+],
+[
+542.8,
+-225.65,
+"COS"
+],
+[
+573.0,
+-225.65,
+"R"
+],
+[
+29.6,
+-226.65,
+"N/O"
+],
+[
+44.45,
+-226.65,
+"= not observed"
+],
+[
+110.8,
+-226.65,
+"N/A"
+],
+[
+125.25,
+-226.65,
+"= not applicable"
+],
+[
+437.3,
+-226.65,
+"R"
+],
+[
+444.8,
+-226.65,
+"= repeat violation"
+],
+[
+273.25,
+-239.35,
+"Food Source and Protection (1-2):"
+],
+[
+67.4,
+-239.8,
+"Compliance Status"
+],
+[
+47.95,
+-250.5,
+"IN"
+],
+[
+21.85,
+-250.55,
+"1"
+],
+[
+155.25,
+-250.55,
+"Food obtained from approved source"
+],
+[
+47.95,
+-262.1,
+"IN"
+],
+[
+21.85,
+-262.15,
+"2"
+],
+[
+155.25,
+-262.15,
+"Food separated and protected from adulteration, spoilage, and contamination"
+],
+[
+256.0,
+-275.6,
+"Employee Health and Hand Washing (3-4):"
+],
+[
+47.95,
+-286.75,
+"IN"
+],
+[
+21.85,
+-286.8,
+"3"
+],
+[
+155.25,
+-286.8,
+"Food workers with infection or diarrhea restricted in accordance with 10.06.01.06E"
+],
+[
+47.95,
+-298.35,
+"IN"
+],
+[
+21.85,
+-298.4,
+"4"
+],
+[
+155.25,
+-298.4,
+"Hands clean and properly washed"
+],
+[
+274.25,
+-311.85,
+"Potentially Hazardous Food (5-7):"
+],
+[
+47.95,
+-323.0,
+"N/O"
+],
+[
+21.85,
+-323.05,
+"5"
+],
+[
+155.25,
+-323.05,
+"Cooling time and temperature."
+],
+[
+547.25,
+-334.45,
+"X"
+],
+[
+47.95,
+-334.6,
+"OUT"
+],
+[
+21.85,
+-334.65,
+"6a"
+],
+[
+155.25,
+-334.65,
+"Cold holding temperature"
+],
+[
+47.95,
+-346.2,
+"N/A"
+],
+[
+21.85,
+-346.25,
+"6b"
+],
+[
+155.25,
+-346.25,
+"Hot holding temperature"
+],
+[
+47.95,
+-357.8,
+"N/O"
+],
+[
+21.85,
+-357.85,
+"7a"
+],
+[
+155.25,
+-357.85,
+"Cooking time and temperature"
+],
+[
+47.95,
+-369.4,
+"N/A"
+],
+[
+21.85,
+-369.45,
+"7b"
+],
+[
+155.25,
+-369.45,
+"Reheating time and temperature"
+],
+[
+293.25,
+-382.9,
+"Water and Sewage (8-9):"
+],
+[
+47.95,
+-394.05,
+"IN"
+],
+[
+21.85,
+-394.1,
+"8"
+],
+[
+155.25,
+-394.1,
+"Potable hot and cold running water provided"
+],
+[
+47.95,
+-405.65,
+"IN"
+],
+[
+21.85,
+-405.7,
+"9"
+],
+[
+155.25,
+-405.7,
+"Sewage discharged in accordance with all applicable State and local codes"
+],
+[
+235.5,
+-419.65,
+"GOOD RETAIL PRACTICES"
+],
+[
+61.35,
+-428.95,
+"Mark \""
+],
+[
+76.75,
+-428.95,
+"X"
+],
+[
+80.2,
+-428.95,
+"\" in box if numbered item is "
+],
+[
+146.6,
+-428.95,
+"not"
+],
+[
+154.75,
+-428.95,
+" in compliance"
+],
+[
+424.75,
+-428.95,
+"Mark \""
+],
+[
+440.15,
+-428.95,
+"X"
+],
+[
+443.6,
+-428.95,
+"\" in appropriate box for COS and/or R"
+],
+[
+222.45,
+-430.4,
+"Good Retail Practices are preventative measures to control the "
+],
+[
+222.45,
+-437.9,
+"introduction of pathogens, chemicals, and physical objects into "
+],
+[
+72.95,
+-442.85,
+"COS"
+],
+[
+90.5,
+-442.85,
+"= corrected on-site during inspection"
+],
+[
+454.7,
+-442.85,
+"R"
+],
+[
+462.2,
+-442.85,
+"= repeat violation"
+],
+[
+222.45,
+-445.4,
+"foods"
+],
+[
+272.05,
+-452.4,
+"COS"
+],
+[
+290.5,
+-452.4,
+"R"
+],
+[
+552.75,
+-452.4,
+"COS"
+],
+[
+572.5,
+-452.4,
+"R"
+],
+[
+87.05,
+-462.5,
+"Food Temperature Control (10-13):"
+],
+[
+330.25,
+-463.35,
+"Utensils and Equipment- Design, Installation and Storage "
+],
+[
+49.9,
+-472.45,
+"Thawing methods."
+],
+[
+412.65,
+-473.85,
+"(23-26):"
+],
+[
+20.8,
+-474.45,
+"10"
+],
+[
+330.7,
+-482.95,
+"Single-use/single-service articles : use, storage, dispensing"
+],
+[
+301.6,
+-484.95,
+"23"
+],
+[
+49.9,
+-485.5,
+"Cooling methods"
+],
+[
+20.8,
+-487.5,
+"11"
+],
+[
+330.7,
+-496.0,
+"Food-contact surfaces and equipment : cleaned and sanitized, storage"
+],
+[
+301.6,
+-498.0,
+"24"
+],
+[
+49.9,
+-498.55,
+"Time-only: procedures and record keeping"
+],
+[
+20.8,
+-500.55,
+"12"
+],
+[
+330.7,
+-509.05,
+"Food-contact surfaces and equipment : properly designed, constructed, and used"
+],
+[
+301.6,
+-511.05,
+"25"
+],
+[
+317.25,
+-511.2,
+"X"
+],
+[
+557.75,
+-511.2,
+"X"
+],
+[
+49.9,
+-511.6,
+"Thermometers provided and accurate."
+],
+[
+20.8,
+-513.6,
+"13"
+],
+[
+36.45,
+-513.75,
+"X"
+],
+[
+330.7,
+-522.1,
+"Ware washing facilities : installed, maintained, used, test strips"
+],
+[
+301.6,
+-524.1,
+"26"
+],
+[
+99.75,
+-525.95,
+"Food Identification (14-15):"
+],
+[
+49.9,
+-535.9,
+"Labeling accurate, truthful, date."
+],
+[
+382.85,
+-536.45,
+"Physical Facilities (27-31)"
+],
+[
+20.8,
+-537.9,
+"14"
+],
+[
+330.7,
+-546.4,
+"Garbage/refuse properly disposed : facilities maintained"
+],
+[
+301.6,
+-548.4,
+"27"
+],
+[
+49.9,
+-548.95,
+"Required records available : shellfish tags, egg records"
+],
+[
+20.8,
+-550.95,
+"15"
+],
+[
+330.7,
+-559.45,
+"Plumbing installed : proper backflow device"
+],
+[
+301.6,
+-561.45,
+"28"
+],
+[
+67.4,
+-564.15,
+"Prevention of Food Adulteration, Spoilage and "
+],
+[
+330.7,
+-572.5,
+"Toilet facilities : properly constructed, supplied, clean"
+],
+[
+301.6,
+-574.5,
+"29"
+],
+[
+107.7,
+-574.65,
+"Contamination (16-22)"
+],
+[
+49.9,
+-584.4,
+"Adulteration spoilage and contamination prevention practices during food preparation, "
+],
+[
+330.7,
+-585.55,
+"Physical facilities and non-food-contact surfaces installed, maintained, and clean"
+],
+[
+20.8,
+-585.75,
+"16"
+],
+[
+301.6,
+-587.55,
+"30"
+],
+[
+317.25,
+-587.7,
+"X"
+],
+[
+49.9,
+-591.9,
+"storage, and display"
+],
+[
+330.7,
+-598.6,
+"Adequate ventilation and lighting"
+],
+[
+49.9,
+-600.5,
+"Personal cleanliness"
+],
+[
+301.6,
+-600.6,
+"31"
+],
+[
+20.8,
+-602.5,
+"17"
+],
+[
+389.05,
+-612.95,
+"Miscellaneous (32-38)"
+],
+[
+49.9,
+-613.55,
+"Bare hand contact with ready-to-eat food prevention practices & proper utensil use."
+],
+[
+20.8,
+-615.55,
+"18"
+],
+[
+330.7,
+-622.9,
+"Required postings : license, choking poster, consumer advisory, food allergy poster"
+],
+[
+301.6,
+-624.9,
+"32"
+],
+[
+49.9,
+-626.6,
+"Adequate hand washing facilities supplied and accessible"
+],
+[
+20.8,
+-628.6,
+"19"
+],
+[
+36.45,
+-628.75,
+"X"
+],
+[
+330.7,
+-635.95,
+"HACCP plan complies with requirements in 10.15.03"
+],
+[
+301.6,
+-637.95,
+"33"
+],
+[
+49.9,
+-639.65,
+"Toxic substance, use, storage, labeling"
+],
+[
+20.8,
+-641.65,
+"20"
+],
+[
+316.3,
+-650.35,
+"Critical items must be corrected immediately. Good Retail Practice items must "
+],
+[
+49.9,
+-652.7,
+"Wiping clothsproperly used and stored"
+],
+[
+20.8,
+-654.7,
+"21"
+],
+[
+316.3,
+-659.35,
+"be corrected within 30 days or as specified in written compliance schedule. "
+],
+[
+49.9,
+-665.75,
+"Insects, rodents, and animals : not present, control means"
+],
+[
+20.8,
+-667.75,
+"22"
+],
+[
+316.3,
+-668.35,
+"Temporary Facilities must correct Good Retail Practice items within 24 hours."
+],
+[
+31.05,
+-720.5,
+"BCHD Form #1217 - 1/2009;"
+]
+],
+[
+[
+158.8,
+-56.0,
+"BALTIMORE CITY HEALTH DEPARTMENT"
+],
+[
+136.1,
+-80.45,
+"Food Service Facility Monitoring and Observation Report"
+],
+[
+30.2,
+-98.2,
+"Purpose of Inspection"
+],
+[
+471.45,
+-98.2,
+"Date"
+],
+[
+346.3,
+-98.3,
+"License Number/Exp Date"
+],
+[
+300.8,
+-98.9,
+"Complaint"
+],
+[
+127.9,
+-99.6,
+"Comprehensive"
+],
+[
+29.65,
+-108.7,
+"(Check All That Apply)"
+],
+[
+345.55,
+-112.35,
+"67397 - 2026-05-24"
+],
+[
+501.65,
+-113.4,
+"05/08/2026"
+],
+[
+127.9,
+-116.4,
+"Monitoring"
+],
+[
+202.8,
+-116.4,
+"Follow-up"
+],
+[
+300.8,
+-116.4,
+"Other"
+],
+[
+116.15,
+-119.3,
+"X"
+],
+[
+28.2,
+-134.6,
+"Establishment"
+],
+[
+215.4,
+-134.6,
+"Address"
+],
+[
+368.05,
+-134.6,
+"City/State"
+],
+[
+522.15,
+-134.6,
+"Telephone"
+],
+[
+20.8,
+-147.55,
+"& PIZZA"
+],
+[
+212.6,
+-147.55,
+"1201 S CHARLES ST"
+],
+[
+518.5,
+-147.55,
+"(240) 344-0395"
+],
+[
+449.2,
+-147.55,
+"21230"
+],
+[
+364.5,
+-148.6,
+"Baltimore, MD"
+],
+[
+234.0,
+-165.6,
+"TEMPERATURE OBSERVATIONS"
+],
+[
+74.45,
+-176.9,
+"Item / Location"
+],
+[
+171.95,
+-176.9,
+"Temperature"
+],
+[
+264.2,
+-176.9,
+"Item / Location"
+],
+[
+361.65,
+-176.9,
+"Temperature"
+],
+[
+454.25,
+-176.9,
+"Item / Location"
+],
+[
+552.1,
+-176.9,
+"Temperature"
+],
+[
+18.0,
+-186.75,
+"ONIONS  / PREP TABLE"
+],
+[
+207.95,
+-186.75,
+"AMBIENT  / WALK IN REFRIGERATOR"
+],
+[
+190.45,
+-188.25,
+" 37"
+],
+[
+380.4,
+-188.25,
+" 36"
+],
+[
+18.0,
+-198.65,
+"CHERRY TOMATOES  / PREP TABLE 2"
+],
+[
+207.95,
+-198.65,
+"MARINARA SAUCE  / UPSTAIRS PREP TABLE"
+],
+[
+190.45,
+-200.15,
+" 38"
+],
+[
+380.4,
+-200.15,
+" 44"
+],
+[
+18.0,
+-210.55,
+"GRILLED ONIONS  / PREP TABLE 2"
+],
+[
+207.95,
+-210.55,
+"AMBIENT  / UPSTAIRS PREP TABLE"
+],
+[
+190.45,
+-212.05,
+" 37"
+],
+[
+380.4,
+-212.05,
+" 50"
+],
+[
+18.0,
+-222.45,
+"AMBIENT  / PREP TABLE 3"
+],
+[
+190.45,
+-223.95,
+" 55"
+],
+[
+18.0,
+-234.35,
+"RANCH / PREP TABLE 3"
+],
+[
+190.45,
+-235.85,
+" 47"
+],
+[
+18.0,
+-246.25,
+"MARINERA SAUCE  / PREP TABLE 3"
+],
+[
+190.45,
+-247.75,
+" 48"
+],
+[
+18.0,
+-258.15,
+"GRILLED CHICKEN  / WALK IN REFRIGERATOR"
+],
+[
+190.45,
+-259.65,
+" 34"
+],
+[
+18.0,
+-270.05,
+"GRILLED ONIONS  / WALK IN REFRIGERATOR"
+],
+[
+190.45,
+-271.55,
+" 34"
+],
+[
+207.05,
+-288.25,
+"OBSERVATIONS AND CORRECTIVE ACTIONS"
+],
+[
+105.15,
+-298.1,
+"Repeat "
+],
+[
+27.75,
+-298.8,
+"Item "
+],
+[
+62.25,
+-304.1,
+"Corrected"
+],
+[
+189.7,
+-304.55,
+"Violations cited in this report must be corrected within the specified time frame."
+],
+[
+102.15,
+-305.6,
+"Violations"
+],
+[
+23.4,
+-306.3,
+"Number"
+],
+[
+32.65,
+-315.45,
+"6a"
+],
+[
+69.9,
+-315.75,
+"\u00fc"
+],
+[
+135.75,
+-320.0,
+"The person-in-charge shall ensure that when storing and holding food the internal temperature of a "
+],
+[
+135.75,
+-332.0,
+"potentially hazardous food is kept at 41 \u00b0F or less [10.15.03.06B(7)]. Potentially hazardous cold food "
+],
+[
+135.75,
+-344.0,
+"item not kept at 41 \u00b0F or less RANCH, MARINARA  held at 45,48 \u00b0F. Corrected On Site: [Quick chilled "
+],
+[
+135.75,
+-356.0,
+"food.]"
+],
+[
+32.65,
+-367.45,
+"13"
+],
+[
+135.75,
+-372.0,
+"The person-in-charge shall ensure that food temperature measuring devices are used to monitor the "
+],
+[
+135.75,
+-384.0,
+"temperature of potentially hazardous foods; graduated and accurate within plus or minus 2\u00b0F; calibrated "
+],
+[
+135.75,
+-396.0,
+"annually or more frequently; and cleaned and sanitized between uses indifferent foods to prevent "
+],
+[
+135.75,
+-408.0,
+"cross-contamination [10.15.03.09A]. Thermometer provided but not used THERMOMETER WAS "
+],
+[
+135.75,
+-420.0,
+"READING OUT OF RANGE. Corrected On Site: []"
+],
+[
+32.65,
+-431.45,
+"19"
+],
+[
+135.75,
+-436.0,
+"The person-in-charge shall ensure that hand washing facilities are to be kept clean and in good repair "
+],
+[
+135.75,
+-448.0,
+"[10.15.03.18K(6)]. Hand sink is being used to place soiled utensils in OBSERVED CUP INSIDE OF "
+],
+[
+135.75,
+-460.0,
+"HAND SINK.. Corrected On Site: []"
+],
+[
+32.65,
+-471.45,
+"25"
+],
+[
+69.9,
+-471.75,
+"\u00fc"
+],
+[
+135.75,
+-476.0,
+"The person-in-charge shall ensure that equipment and utensils are designed, constructed, and "
+],
+[
+135.75,
+-488.0,
+"maintained to accomplish the intended and required functions [10.15.03.15A(3)(a)]. Discontinue using "
+],
+[
+135.75,
+-500.0,
+"inadequate equipment for storage, thawing, cooling, reheating, or holding food. Equipment and/or utensil "
+],
+[
+135.75,
+-512.0,
+"not designed, constructed and/or maintained to accomplish the intended and required function  "
+],
+[
+135.75,
+-524.0,
+"OBSERVED PREP TABLE 3 AND UPSTAIRS PREP TABLE NOT HOLDING PROPER "
+],
+[
+135.75,
+-536.0,
+"TEMPERATURE.. Corrected On Site: [SAUCES WERE MOVED TO A IN TEMPERATURE UNIT.]"
+],
+[
+32.65,
+-547.45,
+"30"
+],
+[
+135.75,
+-552.0,
+"The person-in-charge shall ensure that equipment and utensils are designed, constructed and "
+],
+[
+135.75,
+-564.0,
+"maintained to accomplish the intended and required functions [10.15.03.15A(3)(a)]. Refrigeration unit not "
+],
+[
+135.75,
+-576.0,
+"holding at 41 \u00b0F or below, unit holding at 55 F, PREP TABLE 3AND UPSTAIRS PREP TABLE. "
+],
+[
+135.75,
+-588.0,
+"Discontinue using 55 F, PREP TABLE 3AND UPSTAIRS PREP TABLE until it is repaired and "
+],
+[
+135.75,
+-600.0,
+"functioning properly. Corrected On Site: []"
+],
+[
+32.65,
+-611.45,
+"46"
+],
+[
+135.75,
+-616.0,
+"  The facility is recommended to do the following to avoid potential violations from the Health Department "
+],
+[
+135.75,
+-628.0,
+"or another Agency: OBSERVED FACILITY HEALTH DEPARTMENT FOOD PERMIT IS DUE TO "
+],
+[
+135.75,
+-640.0,
+"EXPIRE ON 5/24/2026. PROMPTLY RENEW AT 1001 E FAYETTE ST TO AVIOD ANY PENALTIES.. "
+],
+[
+135.75,
+-652.0,
+"Corrected On Site: []"
+],
+[
+31.05,
+-724.35,
+"BCHD Form #1217 - 1/2009;"
+]
+],
+[
+[
+60.65,
+-27.75,
+"Any person aggrieved by this notice or other action of the Baltimore City Health Department may request a hearing on the "
+],
+[
+61.05,
+-39.75,
+"matter. The request must be in writing; state the grounds on which the person is contesting the notice or other action; and "
+],
+[
+51.1,
+-51.75,
+"unless a different time is specified, be filed with the Commissioner within 10 days of the notice, decision, order, or other action. "
+],
+[
+256.5,
+-63.75,
+"[Health Code 2-302(b)]"
+],
+[
+31.05,
+-724.35,
+"BCHD Form #1217 - 1/2009;"
+]
+]
+],
+"opening": [
+[
+[
+179.35,
+-37.5,
+"BALTIMORE CITY HEALTH DEPARTMENT"
+],
+[
+186.25,
+-46.55,
+"Authority: Baltimore City Health Code, Title 6; Maryland Code Annotated,"
+],
+[
+227.25,
+-55.25,
+"Health-General \u00a7\u00a7 21-211, 21-313, and 21-314"
+],
+[
+224.05,
+-65.45,
+"Food Service Facility Inspection Report"
+],
+[
+503.45,
+-84.55,
+"Priority Circle One"
+],
+[
+40.95,
+-85.85,
+"Date"
+],
+[
+438.4,
+-85.85,
+"Complaint"
+],
+[
+264.4,
+-85.85,
+"Comprehensive"
+],
+[
+165.6,
+-85.95,
+"Purpose of Inspection"
+],
+[
+165.05,
+-96.45,
+"(Check All That Apply)"
+],
+[
+485.85,
+-101.05,
+"High"
+],
+[
+517.15,
+-101.7,
+"Moderate"
+],
+[
+564.8,
+-101.7,
+"Low"
+],
+[
+264.4,
+-103.25,
+"Monitoring"
+],
+[
+339.8,
+-103.25,
+"Follow-up"
+],
+[
+438.5,
+-103.35,
+"Other"
+],
+[
+30.0,
+-106.0,
+"05/21/2026"
+],
+[
+87.4,
+-106.5,
+"12:02"
+],
+[
+124.85,
+-106.5,
+"12:22"
+],
+[
+28.6,
+-120.9,
+"Establishment"
+],
+[
+236.7,
+-120.9,
+"Address"
+],
+[
+429.0,
+-120.9,
+"City/State"
+],
+[
+22.35,
+-131.15,
+"ADMIRAL FELL INN"
+],
+[
+232.9,
+-133.15,
+"818 S BROADWAY"
+],
+[
+528.3,
+-133.15,
+"21231"
+],
+[
+424.0,
+-134.2,
+"Baltimore, MD"
+],
+[
+390.65,
+-147.1,
+"Telephone"
+],
+[
+470.4,
+-147.1,
+"# of Seat"
+],
+[
+24.0,
+-148.1,
+"License Number/Exp Date"
+],
+[
+519.6,
+-158.5,
+"Yes"
+],
+[
+566.0,
+-158.5,
+"No"
+],
+[
+30.0,
+-159.05,
+"10224 - 2027-03-05"
+],
+[
+33.25,
+-173.2,
+"Certified Manager Name (34)"
+],
+[
+20.25,
+-185.2,
+"Based on an inspection this date, the items marked below identify violations of COMAR 10.15.03, regulations governing Food Service Facilities. Failure to remedy a violation within stated time limits may result in suspension or "
+],
+[
+20.25,
+-192.7,
+"revocation of your Food Service Facility license and may subject you to other penalties specified in Maryland Code Annotated, Health-General \u00a7\u00a7 21-1214 and 21-1215."
+],
+[
+410.45,
+-202.6,
+"Mark \"X\" in appropriate box for COS and R"
+],
+[
+267.15,
+-206.35,
+"CRITICAL ITEMS"
+],
+[
+29.6,
+-215.05,
+"IN"
+],
+[
+39.05,
+-215.05,
+"= in compliance"
+],
+[
+110.8,
+-215.05,
+"OUT"
+],
+[
+127.95,
+-215.05,
+"= not in compliance"
+],
+[
+409.35,
+-215.05,
+"COS"
+],
+[
+426.9,
+-215.05,
+"= corrected on-site during inspection"
+],
+[
+206.5,
+-217.1,
+"Critical Items are food safety requirements which must be followed to "
+],
+[
+206.5,
+-224.6,
+"reduce the incidence of food-related illness and injury"
+],
+[
+542.8,
+-225.65,
+"COS"
+],
+[
+573.0,
+-225.65,
+"R"
+],
+[
+29.6,
+-226.65,
+"N/O"
+],
+[
+44.45,
+-226.65,
+"= not observed"
+],
+[
+110.8,
+-226.65,
+"N/A"
+],
+[
+125.25,
+-226.65,
+"= not applicable"
+],
+[
+437.3,
+-226.65,
+"R"
+],
+[
+444.8,
+-226.65,
+"= repeat violation"
+],
+[
+273.25,
+-239.35,
+"Food Source and Protection (1-2):"
+],
+[
+67.4,
+-239.8,
+"Compliance Status"
+],
+[
+47.95,
+-250.5,
+"N/O"
+],
+[
+21.85,
+-250.55,
+"1"
+],
+[
+155.25,
+-250.55,
+"Food obtained from approved source"
+],
+[
+47.95,
+-262.1,
+"N/O"
+],
+[
+21.85,
+-262.15,
+"2"
+],
+[
+155.25,
+-262.15,
+"Food separated and protected from adulteration, spoilage, and contamination"
+],
+[
+256.0,
+-275.6,
+"Employee Health and Hand Washing (3-4):"
+],
+[
+47.95,
+-286.75,
+"N/O"
+],
+[
+21.85,
+-286.8,
+"3"
+],
+[
+155.25,
+-286.8,
+"Food workers with infection or diarrhea restricted in accordance with 10.06.01.06E"
+],
+[
+47.95,
+-298.35,
+"N/O"
+],
+[
+21.85,
+-298.4,
+"4"
+],
+[
+155.25,
+-298.4,
+"Hands clean and properly washed"
+],
+[
+274.25,
+-311.85,
+"Potentially Hazardous Food (5-7):"
+],
+[
+47.95,
+-323.0,
+"N/O"
+],
+[
+21.85,
+-323.05,
+"5"
+],
+[
+155.25,
+-323.05,
+"Cooling time and temperature."
+],
+[
+47.95,
+-334.6,
+"N/O"
+],
+[
+21.85,
+-334.65,
+"6a"
+],
+[
+155.25,
+-334.65,
+"Cold holding temperature"
+],
+[
+47.95,
+-346.2,
+"N/O"
+],
+[
+21.85,
+-346.25,
+"6b"
+],
+[
+155.25,
+-346.25,
+"Hot holding temperature"
+],
+[
+47.95,
+-357.8,
+"N/O"
+],
+[
+21.85,
+-357.85,
+"7a"
+],
+[
+155.25,
+-357.85,
+"Cooking time and temperature"
+],
+[
+47.95,
+-369.4,
+"N/O"
+],
+[
+21.85,
+-369.45,
+"7b"
+],
+[
+155.25,
+-369.45,
+"Reheating time and temperature"
+],
+[
+293.25,
+-382.9,
+"Water and Sewage (8-9):"
+],
+[
+47.95,
+-394.05,
+"IN"
+],
+[
+21.85,
+-394.1,
+"8"
+],
+[
+155.25,
+-394.1,
+"Potable hot and cold running water provided"
+],
+[
+47.95,
+-405.65,
+"IN"
+],
+[
+21.85,
+-405.7,
+"9"
+],
+[
+155.25,
+-405.7,
+"Sewage discharged in accordance with all applicable State and local codes"
+],
+[
+235.5,
+-419.65,
+"GOOD RETAIL PRACTICES"
+],
+[
+61.35,
+-428.95,
+"Mark \""
+],
+[
+76.75,
+-428.95,
+"X"
+],
+[
+80.2,
+-428.95,
+"\" in box if numbered item is "
+],
+[
+146.6,
+-428.95,
+"not"
+],
+[
+154.75,
+-428.95,
+" in compliance"
+],
+[
+424.75,
+-428.95,
+"Mark \""
+],
+[
+440.15,
+-428.95,
+"X"
+],
+[
+443.6,
+-428.95,
+"\" in appropriate box for COS and/or R"
+],
+[
+222.45,
+-430.4,
+"Good Retail Practices are preventative measures to control the "
+],
+[
+222.45,
+-437.9,
+"introduction of pathogens, chemicals, and physical objects into "
+],
+[
+72.95,
+-442.85,
+"COS"
+],
+[
+90.5,
+-442.85,
+"= corrected on-site during inspection"
+],
+[
+454.7,
+-442.85,
+"R"
+],
+[
+462.2,
+-442.85,
+"= repeat violation"
+],
+[
+222.45,
+-445.4,
+"foods"
+],
+[
+272.05,
+-452.4,
+"COS"
+],
+[
+290.5,
+-452.4,
+"R"
+],
+[
+552.75,
+-452.4,
+"COS"
+],
+[
+572.5,
+-452.4,
+"R"
+],
+[
+87.05,
+-462.5,
+"Food Temperature Control (10-13):"
+],
+[
+330.25,
+-463.35,
+"Utensils and Equipment- Design, Installation and Storage "
+],
+[
+49.9,
+-472.45,
+"Thawing methods."
+],
+[
+412.65,
+-473.85,
+"(23-26):"
+],
+[
+20.8,
+-474.45,
+"10"
+],
+[
+330.7,
+-482.95,
+"Single-use/single-service articles : use, storage, dispensing"
+],
+[
+301.6,
+-484.95,
+"23"
+],
+[
+49.9,
+-485.5,
+"Cooling methods"
+],
+[
+20.8,
+-487.5,
+"11"
+],
+[
+330.7,
+-496.0,
+"Food-contact surfaces and equipment : cleaned and sanitized, storage"
+],
+[
+301.6,
+-498.0,
+"24"
+],
+[
+49.9,
+-498.55,
+"Time-only: procedures and record keeping"
+],
+[
+20.8,
+-500.55,
+"12"
+],
+[
+330.7,
+-509.05,
+"Food-contact surfaces and equipment : properly designed, constructed, and used"
+],
+[
+301.6,
+-511.05,
+"25"
+],
+[
+49.9,
+-511.6,
+"Thermometers provided and accurate."
+],
+[
+20.8,
+-513.6,
+"13"
+],
+[
+330.7,
+-522.1,
+"Ware washing facilities : installed, maintained, used, test strips"
+],
+[
+301.6,
+-524.1,
+"26"
+],
+[
+99.75,
+-525.95,
+"Food Identification (14-15):"
+],
+[
+49.9,
+-535.9,
+"Labeling accurate, truthful, date."
+],
+[
+382.85,
+-536.45,
+"Physical Facilities (27-31)"
+],
+[
+20.8,
+-537.9,
+"14"
+],
+[
+330.7,
+-546.4,
+"Garbage/refuse properly disposed : facilities maintained"
+],
+[
+301.6,
+-548.4,
+"27"
+],
+[
+49.9,
+-548.95,
+"Required records available : shellfish tags, egg records"
+],
+[
+20.8,
+-550.95,
+"15"
+],
+[
+330.7,
+-559.45,
+"Plumbing installed : proper backflow device"
+],
+[
+301.6,
+-561.45,
+"28"
+],
+[
+67.4,
+-564.15,
+"Prevention of Food Adulteration, Spoilage and "
+],
+[
+330.7,
+-572.5,
+"Toilet facilities : properly constructed, supplied, clean"
+],
+[
+301.6,
+-574.5,
+"29"
+],
+[
+107.7,
+-574.65,
+"Contamination (16-22)"
+],
+[
+49.9,
+-584.4,
+"Adulteration spoilage and contamination prevention practices during food preparation, "
+],
+[
+330.7,
+-585.55,
+"Physical facilities and non-food-contact surfaces installed, maintained, and clean"
+],
+[
+20.8,
+-585.75,
+"16"
+],
+[
+301.6,
+-587.55,
+"30"
+],
+[
+49.9,
+-591.9,
+"storage, and display"
+],
+[
+330.7,
+-598.6,
+"Adequate ventilation and lighting"
+],
+[
+49.9,
+-600.5,
+"Personal cleanliness"
+],
+[
+301.6,
+-600.6,
+"31"
+],
+[
+20.8,
+-602.5,
+"17"
+],
+[
+389.05,
+-612.95,
+"Miscellaneous (32-38)"
+],
+[
+49.9,
+-613.55,
+"Bare hand contact with ready-to-eat food prevention practices & proper utensil use."
+],
+[
+20.8,
+-615.55,
+"18"
+],
+[
+330.7,
+-622.9,
+"Required postings : license, choking poster, consumer advisory, food allergy poster"
+],
+[
+301.6,
+-624.9,
+"32"
+],
+[
+49.9,
+-626.6,
+"Adequate hand washing facilities supplied and accessible"
+],
+[
+20.8,
+-628.6,
+"19"
+],
+[
+330.7,
+-635.95,
+"HACCP plan complies with requirements in 10.15.03"
+],
+[
+301.6,
+-637.95,
+"33"
+],
+[
+49.9,
+-639.65,
+"Toxic substance, use, storage, labeling"
+],
+[
+20.8,
+-641.65,
+"20"
+],
+[
+316.3,
+-650.35,
+"Critical items must be corrected immediately. Good Retail Practice items must "
+],
+[
+49.9,
+-652.7,
+"Wiping clothsproperly used and stored"
+],
+[
+20.8,
+-654.7,
+"21"
+],
+[
+316.3,
+-659.35,
+"be corrected within 30 days or as specified in written compliance schedule. "
+],
+[
+49.9,
+-665.75,
+"Insects, rodents, and animals : not present, control means"
+],
+[
+20.8,
+-667.75,
+"22"
+],
+[
+316.3,
+-668.35,
+"Temporary Facilities must correct Good Retail Practice items within 24 hours."
+],
+[
+31.05,
+-720.5,
+"BCHD Form #1217 - 1/2009;"
+]
+],
+[
+[
+158.8,
+-56.0,
+"BALTIMORE CITY HEALTH DEPARTMENT"
+],
+[
+136.1,
+-80.45,
+"Food Service Facility Monitoring and Observation Report"
+],
+[
+30.2,
+-98.2,
+"Purpose of Inspection"
+],
+[
+471.45,
+-98.2,
+"Date"
+],
+[
+346.3,
+-98.3,
+"License Number/Exp Date"
+],
+[
+300.8,
+-98.9,
+"Complaint"
+],
+[
+127.9,
+-99.6,
+"Comprehensive"
+],
+[
+29.65,
+-108.7,
+"(Check All That Apply)"
+],
+[
+345.55,
+-112.35,
+"10224 - 2027-03-05"
+],
+[
+501.65,
+-113.4,
+"05/21/2026"
+],
+[
+127.9,
+-116.4,
+"Monitoring"
+],
+[
+202.8,
+-116.4,
+"Follow-up"
+],
+[
+300.8,
+-116.4,
+"Other"
+],
+[
+28.2,
+-134.6,
+"Establishment"
+],
+[
+215.4,
+-134.6,
+"Address"
+],
+[
+368.05,
+-134.6,
+"City/State"
+],
+[
+522.15,
+-134.6,
+"Telephone"
+],
+[
+20.8,
+-147.55,
+"ADMIRAL FELL INN"
+],
+[
+212.6,
+-147.55,
+"818 S BROADWAY"
+],
+[
+449.2,
+-147.55,
+"21231"
+],
+[
+364.5,
+-148.6,
+"Baltimore, MD"
+],
+[
+234.0,
+-165.6,
+"TEMPERATURE OBSERVATIONS"
+],
+[
+74.45,
+-176.9,
+"Item / Location"
+],
+[
+171.95,
+-176.9,
+"Temperature"
+],
+[
+264.2,
+-176.9,
+"Item / Location"
+],
+[
+361.65,
+-176.9,
+"Temperature"
+],
+[
+454.25,
+-176.9,
+"Item / Location"
+],
+[
+552.1,
+-176.9,
+"Temperature"
+],
+[
+207.05,
+-288.25,
+"OBSERVATIONS AND CORRECTIVE ACTIONS"
+],
+[
+105.15,
+-298.1,
+"Repeat "
+],
+[
+27.75,
+-298.8,
+"Item "
+],
+[
+62.25,
+-304.1,
+"Corrected"
+],
+[
+189.7,
+-304.55,
+"Violations cited in this report must be corrected within the specified time frame."
+],
+[
+102.15,
+-305.6,
+"Violations"
+],
+[
+23.4,
+-306.3,
+"Number"
+],
+[
+32.65,
+-315.45,
+"39"
+],
+[
+135.75,
+-320.0,
+"Equipment provided at time of inspection The following equipment was observed during the final "
+],
+[
+135.75,
+-332.0,
+"inspection and is approved for use CAMBRI CONTAINERS (3) Corrected On Site: []"
+],
+[
+32.65,
+-343.45,
+"39"
+],
+[
+135.75,
+-348.0,
+"Facility Menue Facility\u2019s menu at time of final inspection includes COLD SANDWICHES, GRILLED "
+],
+[
+135.75,
+-360.0,
+"CHICKEN, GRILLED FISH, SIDE DISHES Corrected On Site: []"
+],
+[
+32.65,
+-371.45,
+"39"
+],
+[
+135.75,
+-376.0,
+"Facility is APPROVED to obtain a food license Bring the following items to the Baltimore City Health "
+],
+[
+135.75,
+-388.0,
+"Department to obtain your food license Approval notice from the Health Inspector., A check or money "
+],
+[
+135.75,
+-400.0,
+"order in the ammount of $625 payable to Director of Finance., List of all food equipment., Submit menu "
+],
+[
+135.75,
+-412.0,
+"and HACCP., Bill of Sale/Deed of building or Lease Agreement. Bring original document, which will be "
+],
+[
+135.75,
+-424.0,
+"returned., Certified copy of the Articles of Incorporation if owner is a corporation. It should have the "
+],
+[
+135.75,
+-436.0,
+"Charter/Trade name from the State Department of Assessments at 301 W. Preston St., Room 809; "
+],
+[
+135.75,
+-448.0,
+"Baltimore, MD 21201 (Tel: 410-767-1330.) Corrected On Site: []"
+],
+[
+31.05,
+-724.35,
+"BCHD Form #1217 - 1/2009;"
+]
+],
+[
+[
+60.65,
+-27.75,
+"Any person aggrieved by this notice or other action of the Baltimore City Health Department may request a hearing on the "
+],
+[
+61.05,
+-39.75,
+"matter. The request must be in writing; state the grounds on which the person is contesting the notice or other action; and "
+],
+[
+51.1,
+-51.75,
+"unless a different time is specified, be filed with the Commissioner within 10 days of the notice, decision, order, or other action. "
+],
+[
+256.5,
+-63.75,
+"[Health Code 2-302(b)]"
+],
+[
+31.05,
+-724.35,
+"BCHD Form #1217 - 1/2009;"
+]
+]
+],
+"followup": [
+[
+[
+179.35,
+-37.5,
+"BALTIMORE CITY HEALTH DEPARTMENT"
+],
+[
+186.25,
+-46.55,
+"Authority: Baltimore City Health Code, Title 6; Maryland Code Annotated,"
+],
+[
+227.25,
+-55.25,
+"Health-General \u00a7\u00a7 21-211, 21-313, and 21-314"
+],
+[
+224.05,
+-65.45,
+"Food Service Facility Inspection Report"
+],
+[
+503.45,
+-84.55,
+"Priority Circle One"
+],
+[
+40.95,
+-85.85,
+"Date"
+],
+[
+438.4,
+-85.85,
+"Complaint"
+],
+[
+264.4,
+-85.85,
+"Comprehensive"
+],
+[
+165.6,
+-85.95,
+"Purpose of Inspection"
+],
+[
+165.05,
+-96.45,
+"(Check All That Apply)"
+],
+[
+485.85,
+-101.05,
+"High"
+],
+[
+517.15,
+-101.7,
+"Moderate"
+],
+[
+564.8,
+-101.7,
+"Low"
+],
+[
+264.4,
+-103.25,
+"Monitoring"
+],
+[
+339.8,
+-103.25,
+"Follow-up"
+],
+[
+438.5,
+-103.35,
+"Other"
+],
+[
+328.25,
+-105.55,
+"X"
+],
+[
+30.0,
+-106.0,
+"11/20/2026"
+],
+[
+87.4,
+-106.5,
+"13:40"
+],
+[
+124.85,
+-106.5,
+"14:25"
+],
+[
+28.6,
+-120.9,
+"Establishment"
+],
+[
+236.7,
+-120.9,
+"Address"
+],
+[
+429.0,
+-120.9,
+"City/State"
+],
+[
+22.35,
+-131.15,
+"7-ELEVEN #22575F"
+],
+[
+232.9,
+-133.15,
+"4918 HARFORD RD"
+],
+[
+528.3,
+-133.15,
+"21214"
+],
+[
+424.0,
+-134.2,
+"BALTIMORE, MD"
+],
+[
+390.65,
+-147.1,
+"Telephone"
+],
+[
+470.4,
+-147.1,
+"# of Seat"
+],
+[
+24.0,
+-148.1,
+"License Number/Exp Date"
+],
+[
+519.6,
+-158.5,
+"Yes"
+],
+[
+566.0,
+-158.5,
+"No"
+],
+[
+30.0,
+-159.05,
+"91802 - 2027-02-20"
+],
+[
+33.25,
+-173.2,
+"Certified Manager Name (34)"
+],
+[
+20.25,
+-185.2,
+"Based on an inspection this date, the items marked below identify violations of COMAR 10.15.03, regulations governing Food Service Facilities. Failure to remedy a violation within stated time limits may result in suspension or "
+],
+[
+20.25,
+-192.7,
+"revocation of your Food Service Facility license and may subject you to other penalties specified in Maryland Code Annotated, Health-General \u00a7\u00a7 21-1214 and 21-1215."
+],
+[
+410.45,
+-202.6,
+"Mark \"X\" in appropriate box for COS and R"
+],
+[
+267.15,
+-206.35,
+"CRITICAL ITEMS"
+],
+[
+29.6,
+-215.05,
+"IN"
+],
+[
+39.05,
+-215.05,
+"= in compliance"
+],
+[
+110.8,
+-215.05,
+"OUT"
+],
+[
+127.95,
+-215.05,
+"= not in compliance"
+],
+[
+409.35,
+-215.05,
+"COS"
+],
+[
+426.9,
+-215.05,
+"= corrected on-site during inspection"
+],
+[
+206.5,
+-217.1,
+"Critical Items are food safety requirements which must be followed to "
+],
+[
+206.5,
+-224.6,
+"reduce the incidence of food-related illness and injury"
+],
+[
+542.8,
+-225.65,
+"COS"
+],
+[
+573.0,
+-225.65,
+"R"
+],
+[
+29.6,
+-226.65,
+"N/O"
+],
+[
+44.45,
+-226.65,
+"= not observed"
+],
+[
+110.8,
+-226.65,
+"N/A"
+],
+[
+125.25,
+-226.65,
+"= not applicable"
+],
+[
+437.3,
+-226.65,
+"R"
+],
+[
+444.8,
+-226.65,
+"= repeat violation"
+],
+[
+273.25,
+-239.35,
+"Food Source and Protection (1-2):"
+],
+[
+67.4,
+-239.8,
+"Compliance Status"
+],
+[
+47.95,
+-250.5,
+"IN"
+],
+[
+21.85,
+-250.55,
+"1"
+],
+[
+155.25,
+-250.55,
+"Food obtained from approved source"
+],
+[
+47.95,
+-262.1,
+"IN"
+],
+[
+21.85,
+-262.15,
+"2"
+],
+[
+155.25,
+-262.15,
+"Food separated and protected from adulteration, spoilage, and contamination"
+],
+[
+256.0,
+-275.6,
+"Employee Health and Hand Washing (3-4):"
+],
+[
+47.95,
+-286.75,
+"IN"
+],
+[
+21.85,
+-286.8,
+"3"
+],
+[
+155.25,
+-286.8,
+"Food workers with infection or diarrhea restricted in accordance with 10.06.01.06E"
+],
+[
+47.95,
+-298.35,
+"IN"
+],
+[
+21.85,
+-298.4,
+"4"
+],
+[
+155.25,
+-298.4,
+"Hands clean and properly washed"
+],
+[
+274.25,
+-311.85,
+"Potentially Hazardous Food (5-7):"
+],
+[
+47.95,
+-323.0,
+"N/A"
+],
+[
+21.85,
+-323.05,
+"5"
+],
+[
+155.25,
+-323.05,
+"Cooling time and temperature."
+],
+[
+47.95,
+-334.6,
+"N/O"
+],
+[
+21.85,
+-334.65,
+"6a"
+],
+[
+155.25,
+-334.65,
+"Cold holding temperature"
+],
+[
+47.95,
+-346.2,
+"N/O"
+],
+[
+21.85,
+-346.25,
+"6b"
+],
+[
+155.25,
+-346.25,
+"Hot holding temperature"
+],
+[
+47.95,
+-357.8,
+"N/O"
+],
+[
+21.85,
+-357.85,
+"7a"
+],
+[
+155.25,
+-357.85,
+"Cooking time and temperature"
+],
+[
+47.95,
+-369.4,
+"N/A"
+],
+[
+21.85,
+-369.45,
+"7b"
+],
+[
+155.25,
+-369.45,
+"Reheating time and temperature"
+],
+[
+293.25,
+-382.9,
+"Water and Sewage (8-9):"
+],
+[
+47.95,
+-394.05,
+"IN"
+],
+[
+21.85,
+-394.1,
+"8"
+],
+[
+155.25,
+-394.1,
+"Potable hot and cold running water provided"
+],
+[
+47.95,
+-405.65,
+"IN"
+],
+[
+21.85,
+-405.7,
+"9"
+],
+[
+155.25,
+-405.7,
+"Sewage discharged in accordance with all applicable State and local codes"
+],
+[
+235.5,
+-419.65,
+"GOOD RETAIL PRACTICES"
+],
+[
+61.35,
+-428.95,
+"Mark \""
+],
+[
+76.75,
+-428.95,
+"X"
+],
+[
+80.2,
+-428.95,
+"\" in box if numbered item is "
+],
+[
+146.6,
+-428.95,
+"not"
+],
+[
+154.75,
+-428.95,
+" in compliance"
+],
+[
+424.75,
+-428.95,
+"Mark \""
+],
+[
+440.15,
+-428.95,
+"X"
+],
+[
+443.6,
+-428.95,
+"\" in appropriate box for COS and/or R"
+],
+[
+222.45,
+-430.4,
+"Good Retail Practices are preventative measures to control the "
+],
+[
+222.45,
+-437.9,
+"introduction of pathogens, chemicals, and physical objects into "
+],
+[
+72.95,
+-442.85,
+"COS"
+],
+[
+90.5,
+-442.85,
+"= corrected on-site during inspection"
+],
+[
+454.7,
+-442.85,
+"R"
+],
+[
+462.2,
+-442.85,
+"= repeat violation"
+],
+[
+222.45,
+-445.4,
+"foods"
+],
+[
+272.05,
+-452.4,
+"COS"
+],
+[
+290.5,
+-452.4,
+"R"
+],
+[
+552.75,
+-452.4,
+"COS"
+],
+[
+572.5,
+-452.4,
+"R"
+],
+[
+87.05,
+-462.5,
+"Food Temperature Control (10-13):"
+],
+[
+330.25,
+-463.35,
+"Utensils and Equipment- Design, Installation and Storage "
+],
+[
+49.9,
+-472.45,
+"Thawing methods."
+],
+[
+412.65,
+-473.85,
+"(23-26):"
+],
+[
+20.8,
+-474.45,
+"10"
+],
+[
+330.7,
+-482.95,
+"Single-use/single-service articles : use, storage, dispensing"
+],
+[
+301.6,
+-484.95,
+"23"
+],
+[
+49.9,
+-485.5,
+"Cooling methods"
+],
+[
+20.8,
+-487.5,
+"11"
+],
+[
+330.7,
+-496.0,
+"Food-contact surfaces and equipment : cleaned and sanitized, storage"
+],
+[
+301.6,
+-498.0,
+"24"
+],
+[
+49.9,
+-498.55,
+"Time-only: procedures and record keeping"
+],
+[
+20.8,
+-500.55,
+"12"
+],
+[
+330.7,
+-509.05,
+"Food-contact surfaces and equipment : properly designed, constructed, and used"
+],
+[
+301.6,
+-511.05,
+"25"
+],
+[
+49.9,
+-511.6,
+"Thermometers provided and accurate."
+],
+[
+20.8,
+-513.6,
+"13"
+],
+[
+330.7,
+-522.1,
+"Ware washing facilities : installed, maintained, used, test strips"
+],
+[
+301.6,
+-524.1,
+"26"
+],
+[
+99.75,
+-525.95,
+"Food Identification (14-15):"
+],
+[
+49.9,
+-535.9,
+"Labeling accurate, truthful, date."
+],
+[
+382.85,
+-536.45,
+"Physical Facilities (27-31)"
+],
+[
+20.8,
+-537.9,
+"14"
+],
+[
+330.7,
+-546.4,
+"Garbage/refuse properly disposed : facilities maintained"
+],
+[
+301.6,
+-548.4,
+"27"
+],
+[
+49.9,
+-548.95,
+"Required records available : shellfish tags, egg records"
+],
+[
+20.8,
+-550.95,
+"15"
+],
+[
+330.7,
+-559.45,
+"Plumbing installed : proper backflow device"
+],
+[
+301.6,
+-561.45,
+"28"
+],
+[
+67.4,
+-564.15,
+"Prevention of Food Adulteration, Spoilage and "
+],
+[
+330.7,
+-572.5,
+"Toilet facilities : properly constructed, supplied, clean"
+],
+[
+301.6,
+-574.5,
+"29"
+],
+[
+107.7,
+-574.65,
+"Contamination (16-22)"
+],
+[
+49.9,
+-584.4,
+"Adulteration spoilage and contamination prevention practices during food preparation, "
+],
+[
+330.7,
+-585.55,
+"Physical facilities and non-food-contact surfaces installed, maintained, and clean"
+],
+[
+20.8,
+-585.75,
+"16"
+],
+[
+301.6,
+-587.55,
+"30"
+],
+[
+317.25,
+-587.7,
+"X"
+],
+[
+569.25,
+-587.7,
+"X"
+],
+[
+49.9,
+-591.9,
+"storage, and display"
+],
+[
+330.7,
+-598.6,
+"Adequate ventilation and lighting"
+],
+[
+49.9,
+-600.5,
+"Personal cleanliness"
+],
+[
+301.6,
+-600.6,
+"31"
+],
+[
+20.8,
+-602.5,
+"17"
+],
+[
+389.05,
+-612.95,
+"Miscellaneous (32-38)"
+],
+[
+49.9,
+-613.55,
+"Bare hand contact with ready-to-eat food prevention practices & proper utensil use."
+],
+[
+20.8,
+-615.55,
+"18"
+],
+[
+330.7,
+-622.9,
+"Required postings : license, choking poster, consumer advisory, food allergy poster"
+],
+[
+301.6,
+-624.9,
+"32"
+],
+[
+49.9,
+-626.6,
+"Adequate hand washing facilities supplied and accessible"
+],
+[
+20.8,
+-628.6,
+"19"
+],
+[
+330.7,
+-635.95,
+"HACCP plan complies with requirements in 10.15.03"
+],
+[
+301.6,
+-637.95,
+"33"
+],
+[
+49.9,
+-639.65,
+"Toxic substance, use, storage, labeling"
+],
+[
+20.8,
+-641.65,
+"20"
+],
+[
+316.3,
+-650.35,
+"Critical items must be corrected immediately. Good Retail Practice items must "
+],
+[
+49.9,
+-652.7,
+"Wiping clothsproperly used and stored"
+],
+[
+20.8,
+-654.7,
+"21"
+],
+[
+316.3,
+-659.35,
+"be corrected within 30 days or as specified in written compliance schedule. "
+],
+[
+49.9,
+-665.75,
+"Insects, rodents, and animals : not present, control means"
+],
+[
+20.8,
+-667.75,
+"22"
+],
+[
+36.45,
+-667.9,
+"X"
+],
+[
+288.45,
+-667.9,
+"X"
+],
+[
+316.3,
+-668.35,
+"Temporary Facilities must correct Good Retail Practice items within 24 hours."
+],
+[
+31.05,
+-720.5,
+"BCHD Form #1217 - 1/2009;"
+]
+],
+[
+[
+158.8,
+-56.0,
+"BALTIMORE CITY HEALTH DEPARTMENT"
+],
+[
+136.1,
+-80.45,
+"Food Service Facility Monitoring and Observation Report"
+],
+[
+30.2,
+-98.2,
+"Purpose of Inspection"
+],
+[
+471.45,
+-98.2,
+"Date"
+],
+[
+346.3,
+-98.3,
+"License Number/Exp Date"
+],
+[
+300.8,
+-98.9,
+"Complaint"
+],
+[
+127.9,
+-99.6,
+"Comprehensive"
+],
+[
+29.65,
+-108.7,
+"(Check All That Apply)"
+],
+[
+345.55,
+-112.35,
+"91802 - 2027-02-20"
+],
+[
+501.65,
+-113.4,
+"11/20/2026"
+],
+[
+127.9,
+-116.4,
+"Monitoring"
+],
+[
+202.8,
+-116.4,
+"Follow-up"
+],
+[
+300.8,
+-116.4,
+"Other"
+],
+[
+191.4,
+-118.6,
+"X"
+],
+[
+28.2,
+-134.6,
+"Establishment"
+],
+[
+215.4,
+-134.6,
+"Address"
+],
+[
+368.05,
+-134.6,
+"City/State"
+],
+[
+522.15,
+-134.6,
+"Telephone"
+],
+[
+20.8,
+-147.55,
+"7-ELEVEN #22575F"
+],
+[
+212.6,
+-147.55,
+"4918 HARFORD RD"
+],
+[
+518.5,
+-147.55,
+"(410) 444-1513"
+],
+[
+449.2,
+-147.55,
+"21214"
+],
+[
+364.5,
+-148.6,
+"BALTIMORE, MD"
+],
+[
+234.0,
+-165.6,
+"TEMPERATURE OBSERVATIONS"
+],
+[
+74.45,
+-176.9,
+"Item / Location"
+],
+[
+171.95,
+-176.9,
+"Temperature"
+],
+[
+264.2,
+-176.9,
+"Item / Location"
+],
+[
+361.65,
+-176.9,
+"Temperature"
+],
+[
+454.25,
+-176.9,
+"Item / Location"
+],
+[
+552.1,
+-176.9,
+"Temperature"
+],
+[
+207.05,
+-288.25,
+"OBSERVATIONS AND CORRECTIVE ACTIONS"
+],
+[
+105.15,
+-298.1,
+"Repeat "
+],
+[
+27.75,
+-298.8,
+"Item "
+],
+[
+62.25,
+-304.1,
+"Corrected"
+],
+[
+189.7,
+-304.55,
+"Violations cited in this report must be corrected within the specified time frame."
+],
+[
+102.15,
+-305.6,
+"Violations"
+],
+[
+23.4,
+-306.3,
+"Number"
+],
+[
+32.65,
+-315.45,
+"22"
+],
+[
+108.75,
+-315.75,
+"\u00fc"
+],
+[
+135.75,
+-320.0,
+"The person-in-charge shall ensure that effective control measures are used to eliminate rodents, flies, "
+],
+[
+135.75,
+-332.0,
+"roaches, and other vermin from the building [10.15.03.20E(1)]. Evidence of rodent infestation "
+],
+[
+135.75,
+-344.0,
+"OBSERVED EVIDENCE OF MICE GNAWING OF CHIPS  AND MICE DROPPINGS. FACILITY "
+],
+[
+135.75,
+-356.0,
+"RECEIVED PEST CONTROL SERVICE ON 11/14/26. COMPLIANCE NOTICE FOR PEST CONTROL "
+],
+[
+135.75,
+-368.0,
+"WAS ISSUED DURING THE LAST VISIT . Corrected On Site: []"
+],
+[
+32.65,
+-379.45,
+"30"
+],
+[
+108.75,
+-379.75,
+"\u00fc"
+],
+[
+135.75,
+-384.0,
+"The person-in-charge shall ensure that a floor and floor covering is kept clean [10.15.03.21A(1)]. Clean "
+],
+[
+135.75,
+-396.0,
+"floors under, around, behind and between all equipment where needed, throughout. Clean floor FLOOR "
+],
+[
+135.75,
+-408.0,
+"UNDER SOME EQUIPMENT STILL NEED CLEANING. OBSERVED UNUSED ITEMS IN SOME "
+],
+[
+135.75,
+-420.0,
+"LOCATIONS. . Corrected On Site: []"
+],
+[
+32.65,
+-431.45,
+"30"
+],
+[
+108.75,
+-431.75,
+"\u00fc"
+],
+[
+135.75,
+-436.0,
+"The person-in-charge shall ensure that non-food contact surfaces of equipment are cleaned frequently "
+],
+[
+135.75,
+-448.0,
+"enough to preclude the accumulation of soil residues [10.15.03.16M]. Non-food contact surfaces not "
+],
+[
+135.75,
+-460.0,
+"cleaned as required SOME DISPLAY SHELVES NEED CLEANING .. Corrected On Site: []"
+],
+[
+32.65,
+-471.45,
+"46"
+],
+[
+135.75,
+-476.0,
+"  The facility is recommended to do the following to avoid potential violations from the Health Department "
+],
+[
+135.75,
+-488.0,
+"or another Agency: MOST OS THE VIOLATIONS THAT NECESSITATED THIS FOLLOW UP VISIT "
+],
+[
+135.75,
+-500.0,
+"WERE CORRECTED BUT SOME CORRECTIVE ACTIONS ARE STILL NEEDED. FACILITY MUST BE "
+],
+[
+135.75,
+-512.0,
+"MAINTAINED WITHINTHE HEALTH CODES AT ALL TIMES. Corrected On Site: []"
+],
+[
+31.05,
+-724.35,
+"BCHD Form #1217 - 1/2009;"
+]
+],
+[
+[
+60.65,
+-27.75,
+"Any person aggrieved by this notice or other action of the Baltimore City Health Department may request a hearing on the "
+],
+[
+61.05,
+-39.75,
+"matter. The request must be in writing; state the grounds on which the person is contesting the notice or other action; and "
+],
+[
+51.1,
+-51.75,
+"unless a different time is specified, be filed with the Commissioner within 10 days of the notice, decision, order, or other action. "
+],
+[
+256.5,
+-63.75,
+"[Health Code 2-302(b)]"
+],
+[
+31.05,
+-724.35,
+"BCHD Form #1217 - 1/2009;"
+]
+]
+]
+}
