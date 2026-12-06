@@ -765,6 +765,176 @@ class ModeTests(unittest.TestCase):
         self.assertFalse(d2['forces_f'])
 
 
+def asked_answers(choices=None, conf=0.9):
+    """A fake /systemone that answers exactly the questions in the request,
+    and records which were asked. choices: {question: choice}."""
+    choices = dict({'category': 'general_cleanliness', 'hazard': 'none',
+                    'summary': jr.SUMMARY_NO_MATCH}, **(choices or {}))
+    seen = []
+
+    def fn(body):
+        seen.append(sorted(body['questions']))
+        answers = {}
+        for name in body['questions']:
+            q = name.split('_')[0]
+            answers[name] = {'type': 'choice', 'choice': choices[q], 'confidence': conf,
+                             'probabilities': {choices[q]: conf}}
+        return {'model': jr.JEV_MODEL, 'answers': answers,
+                'usage': {'input_tokens': 900 * len(body['questions']), 'output_tokens': 5}}
+    return fn, seen
+
+
+FLOOR = 'Floors soiled under the fryer and behind the cook line'
+
+
+class CostTests(unittest.TestCase):
+    """The questions a decide-mode run asks (2026-12-06): only the decided
+    ones, and the hazard question only on a line that could be about pests
+    or sewage. The wording, the cache key and the answers do not change."""
+
+    def env_reader(self, steps, **env):
+        opener = ScriptedOpener(steps)
+        base = {'JEV_MODE': 'decide', 'JEV_DECIDE': 'hazard,summary', 'TYPESAFE_API_KEY': SECRET}
+        base.update(env)
+        reader = jr.JevReader.from_env(base, cache_dir=tempfile.mkdtemp())
+        reader.client = jr.JevClient(api_key=SECRET, open_fn=opener, sleep_fn=lambda s: None)
+        return reader, opener
+
+    def test_decide_mode_asks_only_the_decided_questions(self):
+        fn, seen = asked_answers({'hazard': 'conditions_only', 'summary': 'Gaps/Openings (Risk of entry)'})
+        reader, _ = self.env_reader([('ok_fn', fn)])
+        res = reader.judge_texts([GOLDEN_GAP])
+        self.assertEqual(seen, [['hazard_0', 'summary_0']])
+        j = res[jr.normalize_text(GOLDEN_GAP)]
+        self.assertEqual(set(j), {'hazard', 'summary'})
+        d = jr.decide(GOLDEN_GAP, j, use={'hazard', 'summary'})
+        self.assertFalse(d['forces_f'])
+        self.assertEqual(d['used']['category'], 'regex')
+
+    def test_hazard_is_not_asked_of_a_line_with_no_pest_or_sewage_word(self):
+        fn, seen = asked_answers({'hazard': 'conditions_only', 'summary': 'Floors/Walls dirty or damaged'})
+        reader, _ = self.env_reader([('ok_fn', fn)])
+        res = reader.judge_texts([FLOOR, GOLDEN_GAP])
+        self.assertEqual(seen, [['hazard_1', 'summary_0', 'summary_1']])
+        self.assertEqual(reader.stats['hazard_not_asked'], 1)
+        self.assertEqual(reader.stats['questions_asked'], {'category': 0, 'hazard': 1, 'summary': 2})
+        d = jr.decide(FLOOR, res[jr.normalize_text(FLOOR)], use={'hazard', 'summary'})
+        self.assertEqual(d['used']['hazard'], 'regex')         # today's regex answers the hazard
+        self.assertFalse(d['forces_f'])
+        self.assertEqual(d['summary'], 'Floors/Walls dirty or damaged')
+        self.assertTrue(any('hazard not asked' in l for l in reader.summary_lines()))
+
+    def test_the_gate_can_be_switched_off(self):
+        fn, seen = asked_answers()
+        reader, _ = self.env_reader([('ok_fn', fn)], JEV_HAZARD_GATE='off')
+        reader.judge_texts([FLOOR])
+        self.assertEqual(seen, [['hazard_0', 'summary_0']])
+
+    def test_shadow_mode_still_asks_all_three(self):
+        reader = jr.JevReader.from_env({'JEV_MODE': 'shadow', 'TYPESAFE_API_KEY': SECRET},
+                                       cache_dir=tempfile.mkdtemp())
+        self.assertEqual(reader.questions_for(FLOOR), ('category', 'hazard', 'summary'))
+
+    def test_gate_reads_every_hazard_word(self):
+        for text in (GOLDEN_GAP, GOLDEN_ROACH, GOLDEN_BACKFLOW, 'Fruit flies near the bar sink',
+                     'Mouse droppings on the dry storage shelf', 'Floor drain backed up in the kitchen',
+                     'Door sweep missing on rear exit', 'Raid can stored over prep table',
+                     'Glue boards with dead insects behind the oven', 'Sewage odor at the floor sink',
+                     'Ants on the window sill', 'Live cockroach under dish machine'):
+            self.assertTrue(jr.hazard_question_applies(text), text)
+        for text in (FLOOR, 'Cold holding: milk at 48F in the reach-in cooler',
+                     'Employee without hair restraint', 'No sanitizer test strips'):
+            self.assertFalse(jr.hazard_question_applies(text), text)
+        # every word the hazard criteria build an answer on, and every word the
+        # verification re-ask looks for, opens the gate
+        for word in ('roach', 'rodent', 'mice', 'rats', 'droppings', 'infestation', 'maggots', 'larvae',
+                     'vermin', 'flies', 'gnats', 'ants', 'sewage', 'sewer', 'septic', 'insects', 'pests',
+                     'bugs', 'weevils', 'gnaw marks', 'burrows', 'nesting', 'harborage', 'bait', 'poison',
+                     'glue boards', 'traps', 'fly strips', 'backflow', 'air gap', 'grey water', 'drain',
+                     'toilet', 'gaps', 'holes', 'openings', 'screens', 'door sweeps', 'pesticide'):
+            self.assertTrue(jr.hazard_question_applies(f'Observed {word} in the kitchen'), word)
+            if jr.STRONG_HAZARD_WORD_RE.search(word):
+                self.assertTrue(jr.HAZARD_GATE_RE.search(word))
+
+    def test_a_cached_line_with_all_three_answers_is_not_asked_again(self):
+        cache_dir = tempfile.mkdtemp()
+        key = jr.judgment_key(GOLDEN_ROACH)
+        legacy = {'k': key, 'm': jr.JEV_MODEL, 'q': jr.QUESTION_SET_VERSION, 't': GOLDEN_ROACH,
+                  'a': {'category': {'c': 'pest_control', 'p': 0.9, 'pr': {}},
+                        'hazard': {'c': 'vermin_observed', 'p': 0.95, 'pr': {}},
+                        'summary': {'c': 'Live roaches found', 'p': 0.9, 'pr': {}}}}
+        with gzip.open(os.path.join(cache_dir, 'jev_old.jsonl.gz'), 'wt') as f:
+            f.write(json.dumps(legacy) + '\n')
+        reader = jr.JevReader.from_env({'JEV_MODE': 'decide', 'JEV_DECIDE': 'hazard,summary',
+                                        'TYPESAFE_API_KEY': SECRET}, cache_dir=cache_dir)
+        reader.client = jr.JevClient(api_key=SECRET, open_fn=ScriptedOpener([]), sleep_fn=lambda s: None)
+        res = reader.judge_texts([GOLDEN_ROACH])
+        self.assertEqual(res[jr.normalize_text(GOLDEN_ROACH)]['hazard']['choice'], 'vermin_observed')
+        self.assertEqual(reader.stats['lines_cached'], 1)
+
+    def test_a_line_asked_without_hazard_is_asked_only_hazard_later(self):
+        cache_dir = tempfile.mkdtemp()
+        fn, seen = asked_answers({'summary': 'Floors/Walls dirty or damaged'})
+        reader = jr.JevReader.from_env({'JEV_MODE': 'decide', 'JEV_DECIDE': 'hazard,summary',
+                                        'TYPESAFE_API_KEY': SECRET}, cache_dir=cache_dir)
+        reader.client = jr.JevClient(api_key=SECRET, open_fn=ScriptedOpener([('ok_fn', fn)]),
+                                     sleep_fn=lambda s: None)
+        reader.judge_texts([FLOOR])
+        reader.flush_cache('first')
+        # a later run with the gate off (or a wider gate) asks the hazard alone
+        # and keeps the summary it already has
+        fn2, seen2 = asked_answers({'hazard': 'none', 'summary': 'Plumbing leaks'})
+        reader2 = jr.JevReader.from_env({'JEV_MODE': 'decide', 'JEV_DECIDE': 'hazard,summary',
+                                         'TYPESAFE_API_KEY': SECRET, 'JEV_HAZARD_GATE': 'off'},
+                                        cache_dir=cache_dir)
+        reader2.client = jr.JevClient(api_key=SECRET, open_fn=ScriptedOpener([('ok_fn', fn2)]),
+                                      sleep_fn=lambda s: None)
+        res = reader2.judge_texts([FLOOR])
+        self.assertEqual(seen2, [['hazard_0']])
+        j = res[jr.normalize_text(FLOOR)]
+        self.assertEqual((j['hazard']['choice'], j['summary']['choice']), ('none', 'Floors/Walls dirty or damaged'))
+        path = reader2.flush_cache('second')
+        with gzip.open(path, 'rt') as f:
+            rec = json.loads(f.readline())
+        self.assertEqual(rec['n'], ['hazard', 'summary'])
+        self.assertEqual(set(rec['a']), {'hazard', 'summary'})
+        # and a third run asks nothing
+        reader3 = jr.JevReader.from_env({'JEV_MODE': 'decide', 'JEV_DECIDE': 'hazard,summary',
+                                         'TYPESAFE_API_KEY': SECRET, 'JEV_HAZARD_GATE': 'off'},
+                                        cache_dir=cache_dir)
+        reader3.client = jr.JevClient(api_key=SECRET, open_fn=ScriptedOpener([]), sleep_fn=lambda s: None)
+        reader3.judge_texts([FLOOR])
+        self.assertEqual(reader3.stats['lines_cached'], 1)
+
+    def test_a_malformed_answer_is_not_reasked_every_run(self):
+        cache_dir = tempfile.mkdtemp()
+        fn, _ = asked_answers({'hazard': 'not-an-option', 'summary': 'Live roaches found'})
+        reader, _ = self.env_reader([('ok_fn', fn)])
+        reader.cache = jr.JudgmentCache(cache_dir)
+        reader.judge_texts(['Live cockroach under dish machine'])
+        reader.flush_cache('t')
+        reader2 = jr.JevReader.from_env({'JEV_MODE': 'decide', 'JEV_DECIDE': 'hazard,summary',
+                                         'TYPESAFE_API_KEY': SECRET}, cache_dir=cache_dir)
+        reader2.client = jr.JevClient(api_key=SECRET, open_fn=ScriptedOpener([]), sleep_fn=lambda s: None)
+        reader2.judge_texts(['Live cockroach under dish machine'])
+        self.assertEqual(reader2.stats['lines_cached'], 1)
+
+    def test_verification_asks_the_same_questions_alone(self):
+        fn, seen = asked_answers({'hazard': 'vermin_observed', 'summary': 'Live roaches found'})
+        reader, _ = self.env_reader([('ok_fn', fn), ('ok_fn', fn)])
+        reader.judge_texts([GOLDEN_ROACH, 'Mouse droppings on the dry storage shelf'])
+        self.assertEqual(seen[0], ['hazard_0', 'hazard_1', 'summary_0', 'summary_1'])
+        self.assertEqual(seen[1], ['hazard_0', 'summary_0'])      # no category on the re-ask either
+
+    def test_wording_and_cache_key_are_unchanged(self):
+        self.assertEqual(jr.question_set_fingerprint(), jr.PINNED_QUESTION_SET_FINGERPRINT)
+        both = jr.build_questions([2])
+        part = jr.build_questions([2], {2: ('summary', 'hazard')})
+        self.assertEqual(set(part), {'hazard_2', 'summary_2'})
+        self.assertEqual(part['hazard_2'], both['hazard_2'])
+        self.assertEqual(part['summary_2'], both['summary_2'])
+
+
 GAP = GOLDEN_GAP      # "...: Observed a gap under the back door large enough for vermin to enter.": the regex forces an F
 ROACH = GOLDEN_ROACH
 COLD = 'PROPER COLD HOLDING TEMPERATURES: OBSERVED MILK AT 48F IN THE REACH-IN COOLER.'

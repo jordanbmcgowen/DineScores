@@ -1,0 +1,35 @@
+name: Jev probe
+
+# Manual. Asks TypeSafe's Jev a sample of cached violation lines with all
+# three questions, with only the two a weekly run decides, and with all three
+# again, and writes the comparison to the run summary (scripts/jev_probe.py).
+# Run it before changing which questions a run asks or which model it pins.
+# About $0.0004 a line; nothing is written to the cache.
+
+on:
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: 'How many cached lines to ask about'
+        default: '240'
+  push:
+    branches: ['claude/project-thread-vl172f']
+    paths: ['scripts/jev_probe.py', '.github/workflows/jev-probe.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Ask Jev the sample three ways
+        env:
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          LINES: ${{ inputs.lines || '240' }}
+        run: python3 scripts/jev_probe.py --lines "$LINES"
