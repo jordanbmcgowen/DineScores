@@ -14693,11 +14693,14 @@ def _hh_candidates(cfg, fac, inspections, since, skipped):
         raise _HhError(f'inspection list has an unexpected shape: {str(inspections)[:80]}')
     out, newest = [], ''
     followups = []
-    if cfg.get('followup_reason_re'):
+    if cfg.get('followup_re'):
+        # a follow-up is named by the visit's type (District 4) or its
+        # reason (Kent County): both are read together
         followups = sorted(
             d for d in (sane_inspection_date(str(i.get('inspectionDate') or '')[:10])
                         for i in inspections if isinstance(i, dict)
-                        and cfg['followup_reason_re'].search(' '.join(str(i.get('inspectionReason') or '').split())))
+                        and cfg['followup_re'].search(' '.join(
+                            f"{i.get('inspectionType') or ''} {i.get('inspectionReason') or ''}".split())))
             if d)
     for insp in inspections:
         if not isinstance(insp, dict):
@@ -29733,6 +29736,9 @@ HH_PORTALS['lincoln'] = {
 }
 
 
+HH_FOLLOWUP_RE = re.compile(r'\bfollow[ -]?up\b', re.I)
+
+
 # Kent County Health Department, MI (Grand Rapids, Wyoming, Kentwood,
 # Walker, Grandville, Rockford; found 2026-12-06): a Hedgehog tenant on the
 # county's own host, inspections.kentcountyhealth.org, program 'Food Safety
@@ -29765,7 +29771,7 @@ HH_PORTALS['kentmi'] = {
     'title_caps': False,
     'lag_margin_days': 14,
     'ship_reason_re': re.compile(r'^routine$', re.I),
-    'followup_reason_re': re.compile(r'^follow ?up\b', re.I), 'followup_days': 14,
+    'followup_re': HH_FOLLOWUP_RE, 'followup_days': 14,
     'empty_is_clean': True, 'empty_share_max': 0.8,
     'require_severity': True, 'merge_same_observation': True, 'severity_map': HH2_MI_SEVERITY,
     'title_rewrites': HH2_TITLE_REWRITES,
@@ -29788,6 +29794,106 @@ def fetch_kent_mi(since_date=None, limit=None):
     """Kent County, Michigan (Grand Rapids): routine inspections from the
     county's Hedgehog portal, scored on the severity each citation states."""
     return _fetch_hedgehog('kentmi', since_date, limit)
+
+
+# Four more Michigan Hedgehog tenants with Kent County's shape (sampled
+# 2026-12-06: checklists list cited items only, rows carry no flag or count;
+# none of 50 sampled facilities per tenant had an empty routine visit
+# followed by a follow-up within 14 days). Found 2026-11-30 through the
+# vendor's certificate log and left out then for that shape; they ship on
+# Kent County's rules ('empty_is_clean' with the follow-up and run-share
+# guards). Each citation states Priority / Priority Foundation / Core
+# ('LAW', a Michigan Food Law citation, is core); 100 - 5P - 2PF - C.
+#   Barry-Eaton District (Charlotte, Hastings, Eaton Rapids, Grand Ledge,
+#     the Delta Township side of Lansing): 'Risk Based Inspection' visits,
+#     reason Routine / Follow-up; no facility type (names decide).
+#   Calhoun County (Battle Creek, Marshall, Albion): every visit is a
+#     'Standard Frequency Inspection' with no reason; school, seasonal and
+#     mobile commissary permits and the minimal-operation service sites go
+#     by facility type.
+#   District Health Department #4 (Alpena, Cheboygan, Montmorency and
+#     Presque Isle counties): the visit TYPE says Routine / Follow Up /
+#     Pre-Opening / Complaint; transitory units, mobile and concession
+#     permits go by type.
+#   Jackson County (Jackson, Brooklyn, Michigan Center): Barry-Eaton's
+#     shape ('TFU' visits are temporary units); most facilities show no
+#     inspection yet (the portal is new in 2026).
+HH_MI_TENANT_BASE = {
+    'state': 'MI', 'metro': '', 'history_start': '2025-11-01',
+    'list': 'whole', 'list_sort': 'id',
+    'dated_list': True, 'official_score': False, 'results': '',
+    'title_caps': True, 'lag_margin_days': 14,
+    'followup_re': HH_FOLLOWUP_RE, 'followup_days': 14,
+    'empty_is_clean': True, 'empty_share_max': 0.8,
+    'require_severity': True, 'merge_same_observation': True, 'severity_map': HH2_MI_SEVERITY,
+    'title_rewrites': HH2_TITLE_REWRITES,
+    'name_ships': _hh2_name_ships,
+}
+HH_PORTALS.update({
+    'bedhd': dict(HH_MI_TENANT_BASE, **{
+        'group': 'Barry-Eaton District MI', 'source': 'Barry-Eaton District Health Department (MI)',
+        'prefix': 'bedhd',
+        'base': 'https://bedhd-portal.hedgerowsoftware.com/api/v0/portal/',
+        'site': 'https://bedhd-portal.hedgerowsoftware.com/',
+        'program': '7ad6fa8e-00da-4724-aa65-b809dbb8ceb7',
+        'default_city': 'Charlotte', 'list_min_rows': 400,         # 574 rows on 2026-12-06
+        'ship_reason_re': re.compile(r'^routine$', re.I),
+        'city_fixes': {'Hastlett': 'Haslett', 'Street Eaton Rapids': 'Eaton Rapids'},
+    }),
+    'calhounmi': dict(HH_MI_TENANT_BASE, **{
+        'group': 'Calhoun County MI', 'source': 'Calhoun County Public Health Department (MI)',
+        'prefix': 'ccphd',
+        'base': 'https://ccphd-portal.hedgerowsoftware.com/api/v0/portal/',
+        'site': 'https://ccphd-portal.hedgerowsoftware.com/',
+        'program': 'c6dc5c4c-642d-456c-8d88-67aaaf58c057',
+        'default_city': 'Battle Creek', 'list_min_rows': 300,      # 435 rows on 2026-12-06
+        'ship_type_re': re.compile(r'^standard frequency inspection$', re.I),
+        'skip_types': ((re.compile(r'school', re.I), 'school kitchen'),
+                       (re.compile(r'seasonal', re.I), 'seasonal permit'),
+                       (re.compile(r'mobile|commissary', re.I), 'mobile unit or commissary'),
+                       (re.compile(r'minimal operation|service site', re.I), 'minimal operation or service site')),
+        'city_fixes': {'Drive Battle Creek': 'Battle Creek'},
+    }),
+    'dhd4': dict(HH_MI_TENANT_BASE, **{
+        'group': 'District Health Department 4 MI', 'source': 'District Health Department #4 (MI)',
+        'prefix': 'dhd4',
+        'base': 'https://dhd4-portal-prod.hedgerowsoftware.com/api/v0/portal/',
+        'site': 'https://dhd4-portal-prod.hedgerowsoftware.com/',
+        'program': '61fa619b-b067-4ecd-8da3-81c54911613f',
+        'default_city': 'Alpena', 'list_min_rows': 300,            # 468 rows on 2026-12-06
+        'ship_type_re': re.compile(r'^routine$', re.I),
+        'skip_types': ((re.compile(r'transitory|mobile', re.I), 'transitory or mobile unit'),
+                       (re.compile(r'concession', re.I), 'concession stand')),
+        'city_fixes': {'Indian River Mi`': 'Indian River', 'Walmart Cheboygan': 'Cheboygan',
+                       'Hillman Twp': 'Hillman', 'Mackinaw': 'Mackinaw City'},
+    }),
+    'jacksonmi': dict(HH_MI_TENANT_BASE, **{
+        'group': 'Jackson County MI', 'source': 'Jackson County Health Department (MI)',
+        'prefix': 'jchd',
+        'base': 'https://jchd-portal-prod.hedgerowsoftware.com/api/v0/portal/',
+        'site': 'https://jchd-portal-prod.hedgerowsoftware.com/',
+        'program': '7ad6fa8e-00da-4724-aa65-b809dbb8ceb7',
+        'default_city': 'Jackson', 'list_min_rows': 300,           # 441 rows on 2026-12-06
+        'ship_reason_re': re.compile(r'^routine$', re.I),
+        'city_fixes': {'Clarklake': 'Clark Lake'},
+    }),
+})
+
+
+def fetch_barry_eaton_mi(since_date=None, limit=None):
+    return _fetch_hedgehog('bedhd', since_date, limit)
+
+
+def fetch_calhoun_mi(since_date=None, limit=None):
+    return _fetch_hedgehog('calhounmi', since_date, limit)
+
+
+def fetch_dhd4_mi(since_date=None, limit=None):
+    return _fetch_hedgehog('dhd4', since_date, limit)
+
+
+def fetch_jackson_mi(since_date=None, limit=None):
+    return _fetch_hedgehog('jacksonmi', since_date, limit)
 
 
 def fetch_lincoln_ne(since_date=None, limit=None):
@@ -32878,6 +32984,10 @@ def main():
             (('swdhid', 'nampa'), HH_PORTALS['swdhid']['group'], fetch_swdh_id),
             (('lincolnne',), HH_PORTALS['lincoln']['group'], fetch_lincoln_ne),
             (('kentmi', 'grandrapids'), HH_PORTALS['kentmi']['group'], fetch_kent_mi),
+            (('barryeaton',), HH_PORTALS['bedhd']['group'], fetch_barry_eaton_mi),
+            (('calhounmi', 'battlecreek'), HH_PORTALS['calhounmi']['group'], fetch_calhoun_mi),
+            (('dhd4',), HH_PORTALS['dhd4']['group'], fetch_dhd4_mi),
+            (('jacksonmi',), HH_PORTALS['jacksonmi']['group'], fetch_jackson_mi),
             (('sanbernardino',), SB_GROUP, fetch_san_bernardino),
             (('springfieldmo', 'greenecountymo'), SGF_GROUP, fetch_springfield_mo),
             (('mississippi',), MS_GROUP, fetch_mississippi),
