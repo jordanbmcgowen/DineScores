@@ -2826,7 +2826,9 @@ read yet. The ones worth building next:
   cited), each item once; item 40 (closure order) caps at 65. Comprehensive
   and Monitoring visits ship; follow-up, complaint and outbreak visits do
   not, and a report with no purpose box citing only items 35+ is an opening
-  approval. A report whose date is not the listed one, or whose critical
+  approval. About one report in ten has no purpose box ticked at all,
+  its grid and observations filled in: the visit type is unknown (a
+  follow-up fills the grid too), so it is left out, never held. A report whose date is not the listed one, or whose critical
   grid does not read, is unread (dropped and held). The line is the
   inspector's words: the regulation's sentence before the first citation
   ("... eliminate rodents, flies, roaches, and other vermin ...") is cut, so
