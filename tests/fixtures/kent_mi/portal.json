@@ -1,0 +1,1448 @@
+{
+"list": [
+{
+"id": "a41eb6de-c6ec-49dd-834f-7da908e49111",
+"facilityName": "Westside Social",
+"siteAddress": "2802 Lake Michigan Dr NW, Grand Rapids MI 49504",
+"latitude": 42.9714082,
+"longitude": -85.73754,
+"lastInspectionDate": "2026-12-01T13:17:41-05:00",
+"facilityType": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"community": "Grand Rapids City 0600"
+},
+{
+"id": "bb7116f7-2ab2-4357-89ef-4c1166bddc47",
+"facilityName": "Long John Silvers #70153",
+"siteAddress": "2542 Alpine Ave NW, Grand Rapids MI 49544",
+"latitude": 43.0098906,
+"longitude": -85.6883126,
+"lastInspectionDate": "2026-12-01T15:05:49.9040974-05:00",
+"facilityType": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"community": "Walker City 1405"
+},
+{
+"id": "f0f053d4-dea4-47b0-99d8-d9d59d04029d",
+"facilityName": "Kent City Elementary School",
+"siteAddress": "35  Muskegon St E, Kent City MI 49330",
+"latitude": 43.2196787,
+"longitude": -85.750547,
+"lastInspectionDate": "2026-11-17T10:45:43.8858423-05:00",
+"facilityType": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"community": "Kent City Village 0900"
+},
+{
+"id": "a4e3808a-7286-45a4-a443-91f595b03207",
+"facilityName": "China Buffet and Grill ",
+"siteAddress": "1038 28th St SW, Wyoming MI 49509",
+"latitude": 42.9124546,
+"longitude": -85.6914302,
+"lastInspectionDate": "2026-11-19T11:05:48.0120217-05:00",
+"facilityType": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"community": "Wyoming City 1600"
+}
+],
+"details": {
+"a41eb6de-c6ec-49dd-834f-7da908e49111": [
+{
+"id": "b02d86a7-2e76-407b-897c-1fa02a1b2c5e",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-12-01T13:17:41-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "a16d7910-b121-495e-b94a-1faa96115e29",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-05-11T13:38:07.8406474-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "7c431866-58da-47e6-b7b7-e9dbfea58327",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2025-12-02T10:54:31.6584436-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Follow Up",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "efcb7b6d-a402-45bc-879f-f5dc11e839e9",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2025-11-05T13:47:31.3105395-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "74f30982-8a55-4209-ad00-4e6ef6d4deed",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2025-05-06T14:31:29-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "19d62a0f-a164-4aab-a476-0ed47f2a6abc",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2024-11-07T14:28:44-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "6f697a72-449f-41a4-becf-56a6917a8549",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2024-05-07T10:45:42.6397197-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "81a9b78b-4ba6-4f0c-9942-9ad547a01e7e",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2023-10-25T10:43:43.8970424-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "a0b5f92a-ea55-42d7-8c84-72e846039ee0",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2023-04-12T14:19:51-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "ab722b7d-3a86-471b-8572-8cb60ccc8d67",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2022-10-04T13:20:04-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "9dd0b523-5d78-4193-94f0-cdb82c97251d",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2022-04-13T10:24:09-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+}
+],
+"bb7116f7-2ab2-4357-89ef-4c1166bddc47": [
+{
+"id": "7c56cb89-d478-4560-9a80-fc7554389e96",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-12-01T15:05:49.9040974-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "f65e1371-645d-46b2-ac66-b170b0d0d4ba",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-06-04T10:06:56.9379796-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "5bb850cd-a311-489f-9f88-7e5845f3d403",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2025-12-04T15:21:42-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "e432ae08-472d-4e34-b818-a7ce5dbc44aa",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2025-06-16T13:09:13.0532802-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Follow Up",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "76e32e34-72e8-4c8c-8bb0-49d5a0530a70",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2025-06-05T13:46:20-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "96f28d80-a44f-4b20-964b-77cc2d0a9b1c",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2024-12-10T14:31:11-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "e452a397-39cd-4733-b038-cf8374030662",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2024-06-17T11:36:56.4570198-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "5954bfae-de65-41df-aa68-c8ed3c1c99c3",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2023-12-20T10:43:50-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "2773198b-a04d-47aa-a391-858fbaba66f9",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2023-06-15T13:08:34-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "9d4a610c-7849-45e8-ba04-6804df6aba76",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2023-01-03T13:17:14-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Follow Up",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "9d8cec13-bd31-4a11-bf20-2e3e744a06b1",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2022-12-21T12:45:11-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "863f9f31-5d8f-4a60-8948-1025da0a0dfc",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2022-06-27T13:08:55-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "e52494e2-60b3-4a7e-8b59-15707988c43d",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2021-12-14T13:37:57-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+}
+],
+"f0f053d4-dea4-47b0-99d8-d9d59d04029d": [
+{
+"id": "8a619ef3-f248-44c8-8267-a540673f0bd3",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-11-17T10:45:43.8858423-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "b4fddfa6-0476-480a-877a-8220871c6e17",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-05-04T12:45:19.0923285-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+}
+],
+"a4e3808a-7286-45a4-a443-91f595b03207": [
+{
+"id": "6516f0ec-629a-4fb8-94a9-839979c33587",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-11-19T11:05:48.0120217-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Follow Up",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "bc56a471-d6a3-4f0e-a152-470cb3e39508",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-11-12T11:00:23.1298942-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "0aaced38-c748-4f1c-bb4e-e3ea0862c60a",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-05-21T16:00:27.2138408-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Follow Up",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "9228b18f-ed38-4a6f-b924-9f6f85d23190",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-05-14T10:15:40.8099639-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "ad1be87c-638b-47c3-9785-8520ae8f4804",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2026-05-04T14:30:43.6290881-04:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+},
+{
+"id": "e0492197-8aa5-4c76-aa7f-11b089d91a22",
+"programAreaId": "515f37ef-710b-4ad2-980c-e49e7cc8d81f",
+"facilityName": null,
+"closingComments": null,
+"hasInfractions": null,
+"inspectionDate": "2025-11-04T13:00:41.3413113-05:00",
+"openingComments": null,
+"inspectionType": "Risk Based Inspection",
+"inspectionReason": " Routine",
+"inspector": null,
+"criticalInfractionCount": null,
+"inspectionNumber": null,
+"nonCriticalInfractionCount": null,
+"hazardScore": null,
+"hazardRating": "INFO_REDACTED",
+"hazardRatingModelElementId": null,
+"actionsTaken": null,
+"actionsTakenList": null,
+"showInspectionDisclaimer": false,
+"inspectionDisclaimer": null,
+"groupingOption": null,
+"documentId": null
+}
+]
+},
+"checks": {
+"b02d86a7-2e76-407b-897c-1fa02a1b2c5e": [
+{
+"id": "9d1dad30-ddf1-479b-8d3a-eaa6221d6958",
+"description": "Cooked PHF/TCS Food shall be cooled: ",
+"result": "Corrected During Inspection",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "ccb19f5d-8669-464e-8279-98708f39e2fd",
+"description": "Potentially Hazardous Food Time/Temperature Control for Safety"
+},
+"cannedComments": [
+{
+"id": "1a844934-2c21-4ed4-ab1e-d1dec3bfe8b9",
+"description": "3-501.14 (A) Cooling. (A) Cooked PHF/TCS food shall be cooled: \n(1) Within 2 hours from 57\u00baC (135\u00baF) to 21\u00baC (70\u00b0F); P and \n(2) Within a total of 6 hours from 57\u00baC (135\u00baF) to 5\u00baC (41\u00b0F) or less. P",
+"severity": "Priority",
+"locationComment": "Walk in cooler",
+"observationComment": "Observed cheeses sauce that was cooling for more then 2 hours at 80F",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "9cafb150-69da-4300-b2e7-d1d1f0688b5f",
+"description": "Poisonous or toxic materials, chemicals, lubricants, pesticides, medicines, first aid supplies, and other personal care items properly identified, stored, and used",
+"result": "Corrected During Inspection",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "60e18bce-ae25-454f-a731-c74f9e02ecea",
+"description": "Food/Color Additives and Toxic Substances"
+},
+"cannedComments": [
+{
+"id": "3833af3f-d5b1-4fc9-9d44-9d34edd74bb4",
+"description": "7-102.11 Common Name. Working containers used for storing poisonous or toxic materials such as cleaners and sanitizers taken from bulk supplies shall be clearly and individually identified with the common name of the material. Pf",
+"severity": "Priority Foundation",
+"locationComment": "Kitchen",
+"observationComment": "Observed chemical spray bottles without labels",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "8f58a878-0ef7-4ec3-86c8-3b7039d9fdb5",
+"description": "Physical facilities installed, maintained, & clean",
+"result": "Out of Compliance",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "feecec81-0796-49bb-8622-531b3a2fbb3d",
+"description": "Physical Facilities"
+},
+"cannedComments": [
+{
+"id": "c16db3bc-2a03-4d04-a88d-d3307a336119",
+"description": "6-201.11 Floors, Walls, and Ceilings. Except as specified under 6-201.14 and except for antislip floor coverings or applications that may be used for safety reasons, floors, floor coverings, walls, wall coverings, and ceilings shall be designed, constructed, and installed so they are smooth and easily cleanable.",
+"severity": "Core",
+"locationComment": "Cook line",
+"observationComment": "Wall tiles under the hood are missing/falling off",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+}
+],
+"7c56cb89-d478-4560-9a80-fc7554389e96": [],
+"8a619ef3-f248-44c8-8267-a540673f0bd3": [],
+"6516f0ec-629a-4fb8-94a9-839979c33587": [],
+"bc56a471-d6a3-4f0e-a152-470cb3e39508": [
+{
+"id": "be7768d3-c76c-4910-b1b4-35aeebc15725",
+"description": "Food-contact surfaces: cleaned and sanitized",
+"result": "Corrected During Inspection",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "f4e90c07-6018-4c8a-8632-add27edd7bb6",
+"description": "Protection from Contaminant"
+},
+"cannedComments": [
+{
+"id": "111ff524-e9cc-4032-a49c-9d34b83e4eaf",
+"description": "4-601.11 (A) Equipment, Food-Contact Surfaces, Nonfood-Contact Surfaces, and Utensils. (A) Equipment food-contact surfaces and utensils shall be clean to sight and touch. Pf",
+"severity": "Priority Foundation",
+"locationComment": "cookline",
+"observationComment": "Observed utensils that were stored soiled. Person in charge stated they are rarely used and were not used yet this morning.",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "27b0f7ad-6334-4a14-9ca7-6c8022d8fdaf",
+"description": "PHF/TCS Food maintained at 57\u00b0C (135\u00b0F) or above, except during preparation, cooking, or cooling, or when time is used as a public control",
+"result": "Out of Compliance",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "ccb19f5d-8669-464e-8279-98708f39e2fd",
+"description": "Potentially Hazardous Food Time/Temperature Control for Safety"
+},
+"cannedComments": [
+{
+"id": "fc5b0dff-e597-41b0-aaac-457a143a85bb",
+"description": "3-501.16 (A)(1) PHF/TCS food Hot and Cold Holding. (A) Except during preparation, cooking, or cooling, or when time is used as the public health control as specified under 3-501.19, and except as specified under (B) and in (C ) of this section, PHF/TCS food shall be maintained:\n(1) At 57\u00b0C (135\u00b0F) or above, except that roasts cooked to a temperature and for a time specified in 3-401.11(B) or reheated as specified in 3-403.11(E) may be held at a temperature of 54\u00b0C (130\u00b0F) or above; P\n",
+"severity": "Priority",
+"locationComment": "buffet line",
+"observationComment": "Food that was cooked 40 minutes earlier (teriyaki chicken, coconut chicken) was measured between 95 and 110 degrees F. Person in charge stated they were cooked to 165 degrees F prior to being put on the line.\n\nPerson in charge turned up temperature on buffet line and had food reheated to 165 degrees F. ",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "22d361c8-a333-432a-ac91-50fb2091a781",
+"description": "Date marking for RTE, PHF/TCS Food prepared on-site or opened commercial container held for more that 24 hours",
+"result": "Out of Compliance",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "ccb19f5d-8669-464e-8279-98708f39e2fd",
+"description": "Potentially Hazardous Food Time/Temperature Control for Safety"
+},
+"cannedComments": [
+{
+"id": "2117997f-e9f0-413a-8429-d7e4b02b2599",
+"description": "3-501.17 Ready-to-Eat, PHF/TCS food Date Marking. (A) Except when packaging food using a reduced oxygen packaging method as specified under 3-502.12, and except as specified in (D) and (E) of this section, refrigerated, ready-to-eat, PHF/TCS food prepared and held in a food establishment for more than 24 hours shall be clearly marked to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded when held at a temperature of 5\u00baC (41\u00baF) or less for a maximum of 7 days. Pf\n(B) Except as specified in (D) - (F) of this section, refrigerated, ready-to-eat, PHF/TCS food prepared and packaged by a food processing plant shall be clearly marked, at the time the original container is opened in a food establishment and if the food is held for more than 24 hours, to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded, based on the temperature and time combinations specified in (A) of this section and: Pf\n(1) The day the original container is opened in the food establishment shall be counted as Day 1; Pf and\n(2) The day or date marked by the food establishment may not exceed a manufacturer\u2019s use-by date if the manufacturer determined the use-by date based on food safety. Pf\n(C) A refrigerated, ready-to-eat, PHF/TCS food ingredient or a portion of a refrigerated, ready-to-eat, PHF/TCS food that is subsequently combined with additional ingredients or portions of food shall retain the date marking of the earliest-prepared or first-prepared ingredient. Pf",
+"severity": "Priority Foundation",
+"locationComment": "pantry cooler",
+"observationComment": "Observed multiple foods (cooked squid, cooked hard boiled eggs, housemade sauces) made 1-3 days prior to not be datemarked. Person in charge appropriately datemarked food.",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "77d7f742-d397-4728-a669-523d24d91ca2",
+"description": "In-use utensils; properly stored",
+"result": "Out of Compliance",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "1fc96847-d0fa-4c72-87c4-eec98f4671b9",
+"description": "Proper Use of Utensils"
+},
+"cannedComments": [
+{
+"id": "2ab3c291-c049-40ef-80ff-3ab5d74b39b0",
+"description": "3-304.12 In-Use Utensils, Between-Use Storage. During pauses in food preparation or dispensing, food preparation and dispensing utensils shall be stored:\n(A) Except as specified under (B) of this section, in the food with their handles above the top of the food and the container;\n(B) In food that is not PHF/TCS food with their handles above the top of the food within containers or equipment that can be closed, such as bins of sugar, flour, or cinnamon;\n(C) On a clean portion of the food preparation table or cooking equipment only if the in-use utensil and the food contact surface of the food preparation table or cooking equipment are cleaned and sanitized at a frequency specified under 4-602.11 and 4-702.11;\n(D) In running water of sufficient velocity to flush particulates to the drain, if used with moist food such as ice cream or mashed potatoes;\n(E) In a clean, protected location if the utensils, such as ice scoops, are used only with a food that is not PHF/TCS food; or\n(F) In a container of water if the water is maintained at a temperature of at least 57\u00b0C (135\u00b0F) and the container is cleaned at a frequency specified under Subparagraph 4-602.11(D)(7).",
+"severity": "Core",
+"locationComment": "dry storage bins",
+"observationComment": "Observed bowls being used for scoops in dry-storage bins (rice, beans, sugar)",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "4fc42052-fe2f-4774-98a4-ce661279e9a8",
+"description": "Non-food contact surfaces clean",
+"result": "Out of Compliance",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "998b69e1-b1c7-4370-8964-a3a623cf775f",
+"description": "Utensils, Equipment and Vending"
+},
+"cannedComments": [
+{
+"id": "3e935f1d-d260-4eb1-b106-c378868bd2a1",
+"description": "4-602.13 Nonfood-Contact Surfaces. Nonfood-contact surfaces of equipment shall be cleaned at a frequency necessary to preclude accumulation of soil residues.",
+"severity": "Core",
+"locationComment": "1) hibachi line, 2) kitchen",
+"observationComment": "1) Observed a buildup of debris and residue on the ground next to the grill on the hibachi line\n2) Observed kitchen floor drains to be soiled with old food and debris",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "5d2ff958-e12a-40ed-8b7b-c044aab9534d",
+"description": "Adequate ventilation & lighting; designed areas used",
+"result": "Out of Compliance",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "feecec81-0796-49bb-8622-531b3a2fbb3d",
+"description": "Physical Facilities"
+},
+"cannedComments": [
+{
+"id": "2a30b551-8dc6-4fa4-a2d8-1c65cb481c83",
+"description": "6-501.14 Cleaning Ventilation Systems, Nuisance and Discharge Prohibition. (A) Intake and exhaust air ducts shall be cleaned and filters changed so they are not a source of contamination by dust, dirt, and other materials. \n(B) If vented to the outside, ventilation systems may not create a public health hazard or nuisance or unlawful discharge.",
+"severity": "Core",
+"locationComment": "cookline",
+"observationComment": "Observed hood filters to be heavily soiled with grease",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+}
+],
+"0aaced38-c748-4f1c-bb4e-e3ea0862c60a": [],
+"9228b18f-ed38-4a6f-b924-9f6f85d23190": [],
+"ad1be87c-638b-47c3-9785-8520ae8f4804": [
+{
+"id": "7f34574c-f190-4166-a7d6-f1cf114da5db",
+"description": "Handwashing sinks conveniently located and accessible for employees",
+"result": "Corrected During Inspection",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "304420d6-024d-4265-ab8d-28c3b688d1fa",
+"description": "Control of Hands as a Vehicle of Contamination"
+},
+"cannedComments": [
+{
+"id": "2a6b2935-ea39-44e0-aa06-41aef9939ae0",
+"description": "5-205.11 Using a Handwashing Sink. (A) A handwashing sink shall be maintained so that it is accessible at all times for employee use. Pf\n(B) A handwashing sink may not be used for purposes other than handwashing. Pf\n(C) An automatic handwashing facility shall be used in accordance with manufacturer\u2019s instructions. Pf",
+"severity": "Priority Foundation",
+"locationComment": "Handwashing sinks",
+"observationComment": "Observed several handwashing sinks blocked by carts, equipment, or utensils stored inside. ",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "c4090850-8258-49b7-991e-76c2447ebe1d",
+"description": "Food protected from environmental contamination",
+"result": "Out of Compliance",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "904175a8-83d3-4fb6-beb1-8034ed886ddb",
+"description": "Protection from Contaminant"
+},
+"cannedComments": [
+{
+"id": "da078392-b15a-4911-a554-deca5fbf5fda",
+"description": "3-302.11 (A)(3-8) Packaged and Unpackaged Food - Separation, Packaging, and Segregation. (A) Food shall be protected from cross contamination by:\n(3) Cleaning equipment and utensils as specified under 4-602.11(A) and sanitizing as specified under 4-703.11;\n(4) Except as specified under Subparagraph 3-501.15(B)(2) and in (B) of this section, storing the food in packages, covered containers, or wrappings;\n(5) Cleaning hermetically sealed containers of food of visible soil before opening;\n(6) Protecting food containers that are received packaged together in a case or overwrap from cuts when the case or overwrap is opened;\n(7) Storing damaged, spoiled, or recalled food being held in the food establishment as specified under 6-404.11; and\n(8) Separating fruits and vegetables, before they are washed as specified under 3-302.15 from ready-to-eat food.",
+"severity": "Core",
+"locationComment": "Facility",
+"observationComment": "Observed open containers of food throughout the facility, not in the process of cooling without coverings on.",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "51cc6c0c-8280-43db-860b-269d1ae5382c",
+"description": "Food-contact surfaces: cleaned and sanitized",
+"result": "Out of Compliance",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "904175a8-83d3-4fb6-beb1-8034ed886ddb",
+"description": "Protection from Contaminant"
+},
+"cannedComments": [
+{
+"id": "7772be0f-b3b9-43ca-856c-581a2d8f97d2",
+"description": "4-602.11 (E) Equipment Food-Contact Surfaces and Utensils. (E) Except when dry cleaning methods are used as specified under 4-603.11, surfaces of utensils and equipment contacting food that is not PHF/TCS food shall be cleaned:\n(1) At any time when contamination may have occurred;\n(2) At least every 24 hours for iced tea dispensers and consumer self-service utensils such as tongs, scoops, or ladles;\n(3) Before restocking consumer self-service equipment and utensils such as condiment dispensers and display containers; and\n(4) In equipment such as ice bins and beverage dispensing nozzles and enclosed components of equipment such as ice makers, cooking oil storage tanks and distribution lines, beverage and syrup dispensing lines or tubes, coffee bean grinders, and water vending equipment:\n(a) At a frequency specified by the manufacturer, or\n(b) Absent manufacturer specifications, at a frequency necessary to preclude accumulation of soil or mold.",
+"severity": "Core",
+"locationComment": "Ice machine",
+"observationComment": "Observed black build-up on the inside of the ice machine.",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "51cc6c0c-8280-43db-860b-269d1ae5382c",
+"description": "Food-contact surfaces: cleaned and sanitized",
+"result": "Out of Compliance",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "904175a8-83d3-4fb6-beb1-8034ed886ddb",
+"description": "Protection from Contaminant"
+},
+"cannedComments": [
+{
+"id": "0c40d166-37e6-4eb6-b0cc-15d9dd89afcc",
+"description": "4-601.11 (A) Equipment, Food-Contact Surfaces, Nonfood-Contact Surfaces, and Utensils. (A) Equipment food-contact surfaces and utensils shall be clean to sight and touch. Pf",
+"severity": "Priority Foundation",
+"locationComment": "Preparation area",
+"observationComment": "(1) Observed meat grinder with accumulation of food build-up and debris. (2). Observed dumpling machine and mixer with accumulation of food build-up. ",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "aaf2faf7-0e10-48ca-af43-9ac561645001",
+"description": "PHF/TCS Food maintained at 57\u00b0C (135\u00b0F) or above, except during preparation, cooking, or cooling, or when time is used as a public control",
+"result": "Out of Compliance",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "6e7e045a-b18d-4131-9e53-4c7ef2b45b00",
+"description": "Potentially Hazardous Food Time/Temperature Control for Safety"
+},
+"cannedComments": [
+{
+"id": "28564e2c-936d-4870-9937-f1e50eba60d9",
+"description": "3-501.16 (A)(1) PHF/TCS food Hot and Cold Holding. (A) Except during preparation, cooking, or cooling, or when time is used as the public health control as specified under 3-501.19, and except as specified under (B) and in (C ) of this section, PHF/TCS food shall be maintained:\n(1) At 57\u00b0C (135\u00b0F) or above, except that roasts cooked to a temperature and for a time specified in 3-401.11(B) or reheated as specified in 3-403.11(E) may be held at a temperature of 54\u00b0C (130\u00b0F) or above; P\n",
+"severity": "Priority",
+"locationComment": "Taco buffet",
+"observationComment": "Observed potentially hazardous foods, steak and chicken at 99F being hot held at the taco buffet.",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "b5fe0dd6-23e7-4975-8f9e-8d34898c3e4f",
+"description": "PHF/TCS Food maintained at 5\u00b0C (41\u00b0F) or below, except during cooking, cooling, or when time is used as a public health control",
+"result": "Out of Compliance",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "6e7e045a-b18d-4131-9e53-4c7ef2b45b00",
+"description": "Potentially Hazardous Food Time/Temperature Control for Safety"
+},
+"cannedComments": [
+{
+"id": "334c0e02-613f-4532-a5fb-c7d3441f9efc",
+"description": "3-501.16 (A)(2) PHF/TCS Food Hot and Cold Holding. (A) Except during preparation, cooking, or cooling, or when time is used as the public health control as specified under 3-501.19, and except as specified under (B) and in (C ) of this section, PHF/TCS food shall be maintained:\n (2) At 5\u00baC (41\u00baF) or less. P",
+"severity": "Priority",
+"locationComment": "Facility",
+"observationComment": "(1) Observed potentially hazardous foods, sushi at 62F. According to the person in charge the sushi had been made within 30 minutes and placed on top of ice at the sushi buffet. (2) Observed potentially hazardous foods, chicken and dumplings in the prep cooler by the cookline. ",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "5722d0b4-5a2a-4d3b-aaa8-b0fb53d83b12",
+"description": "Date marking for RTE, PHF/TCS Food prepared on-site or opened commercial container held for more that 24 hours",
+"result": "Out of Compliance",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "6e7e045a-b18d-4131-9e53-4c7ef2b45b00",
+"description": "Potentially Hazardous Food Time/Temperature Control for Safety"
+},
+"cannedComments": [
+{
+"id": "d31c2642-d300-4b21-90b6-8301a380721d",
+"description": "3-501.17 Ready-to-Eat, PHF/TCS food Date Marking. (A) Except when packaging food using a reduced oxygen packaging method as specified under 3-502.12, and except as specified in (D) and (E) of this section, refrigerated, ready-to-eat, PHF/TCS food prepared and held in a food establishment for more than 24 hours shall be clearly marked to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded when held at a temperature of 5\u00baC (41\u00baF) or less for a maximum of 7 days. Pf\n(B) Except as specified in (D) - (F) of this section, refrigerated, ready-to-eat, PHF/TCS food prepared and packaged by a food processing plant shall be clearly marked, at the time the original container is opened in a food establishment and if the food is held for more than 24 hours, to indicate the date or day by which the food shall be consumed on the premises, sold, or discarded, based on the temperature and time combinations specified in (A) of this section and: Pf\n(1) The day the original container is opened in the food establishment shall be counted as Day 1; Pf and\n(2) The day or date marked by the food establishment may not exceed a manufacturer\u2019s use-by date if the manufacturer determined the use-by date based on food safety. Pf\n(C) A refrigerated, ready-to-eat, PHF/TCS food ingredient or a portion of a refrigerated, ready-to-eat, PHF/TCS food that is subsequently combined with additional ingredients or portions of food shall retain the date marking of the earliest-prepared or first-prepared ingredient. Pf",
+"severity": "Priority Foundation",
+"locationComment": "Facility",
+"observationComment": "Observed potentially hazardous foods, salsas, hard boiled eggs, cooked chicken, mac and cheese, sauces, and more prepared more than 24 hours prior without date marking. ",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "3c74fbd0-5c1f-4e16-98cd-0e72e704cef1",
+"description": "Poisonous or toxic materials, chemicals, lubricants, pesticides, medicines, first aid supplies, and other personal care items properly identified, stored, and used",
+"result": "Out of Compliance",
+"isCritical": true,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "46786e04-def3-4b71-920d-b376437a74a6",
+"description": "Food/Color Additives and Toxic Substances"
+},
+"cannedComments": [
+{
+"id": "6002ebb6-ecd1-4c8c-86f6-9f91010d07bd",
+"description": " 7-207.11 (B) Restriction and Storage. (B) Medicines that are in a food establishment for the employees' use shall be labeled as specified under 7-101.11 and located to prevent the contamination of food, equipment, utensils, linens, and single-service and single-use articles. P",
+"severity": "Priority",
+"locationComment": "Facility",
+"observationComment": "Observed employee medicines, nail clippers, and other personal items stored above and around food, preparation areas, and food storage. ",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "deecca41-54b3-40e9-a4af-e9df58e3dcec",
+"description": "Proper cooling methods used; adequate equipment for temperature control",
+"result": "Corrected During Inspection",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "8548fc77-1c48-4277-8ad3-470888ddfc06",
+"description": "Food Temperature Control"
+},
+"cannedComments": [
+{
+"id": "5753807f-92f7-4c51-8972-22312dab6a17",
+"description": "3-501.15 (A) Cooling Methods. (A) Cooling shall be accomplished in accordance with the time and temperature criteria specified under 3-501.14 by using one or more of the following methods based on the type of food being cooled:\n(1) Placing the food in shallow pans; Pf\n(2) Separating the food into smaller or thinner portions; Pf\n(3) Using rapid cooling equipment; Pf\n(4) Stirring the food in a container placed in an ice water bath; Pf\n(5) Using containers that facilitate heat transfer; Pf\n(6) Adding ice as an ingredient; Pf or\n(7) Other effective methods. Pf",
+"severity": "Priority Foundation",
+"locationComment": "Prep cooler",
+"observationComment": "Observed a deep container of potentially hazardous food, steak at 83F in the process of cooling for 90 minutes. ",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "1614b352-c7a6-4217-947f-090753cc6e9d",
+"description": "Food properly labeled; original container",
+"result": "Out of Compliance",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "ff42aed8-732b-418f-8e3d-be3b28c89347",
+"description": "Food Identification"
+},
+"cannedComments": [
+{
+"id": "6a0837fe-bdc5-43d3-a1a9-55b081b7f3ef",
+"description": "3-302.12 Food Storage Containers, Identified with Common Name of Food.  Except for containers holding food that can be readily and unmistakably recognized such as dry pasta, working containers holding food or food ingredients that are removed from their original packages for use in the food establishment, such as cooking oils, flour, herbs, potato flakes, salt, spices, and sugar shall be identified with the common name of the food.",
+"severity": "Core",
+"locationComment": "Facility",
+"observationComment": "Observed containers of sauces and other foods stored in soy sauce squeeze bottles and large gallon(s) containers throughout the facility that are not labeled.",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "0efca46b-fb1e-4e5e-aebe-ac66dad46e5c",
+"description": "Contamination prevention during food preparation, storage & display",
+"result": "Out of Compliance",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "bdf32670-0218-4bad-b20f-b72c51a0f806",
+"description": "Prevention of Food Contamination"
+},
+"cannedComments": [
+{
+"id": "04a7f4f7-3fe4-4813-8760-6c5282c1b487",
+"description": "3-305.11 Food Storage. (A) Except as specified in (B) and (C) of this section, food shall be protected from contamination by storing the food:\n(1) In a clean, dry location;\n(2) Where it is not exposed to splash, dust, or other contamination; and\n(3) At least 15 cm (6 inches) above the floor. ",
+"severity": "Core",
+"locationComment": "Walk-in coolers, walk-in freezer, preparation area",
+"observationComment": "Observed boxes of food stored directly on the floor.",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "1ddbf486-16b8-424a-972e-9242d32fbfe5",
+"description": "Utensils, equipment & linens; properly stored, dried, & handled",
+"result": "Out of Compliance",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "96c8a4c4-5093-4570-9c54-24cbd44a6684",
+"description": "Proper Use of Utensils"
+},
+"cannedComments": [
+{
+"id": "82945db5-5d7d-479d-b596-4d618500bdd2",
+"description": "4-903.11 (A)(B) Equipment, Utensils, Linens, and Single-Service and Single-Use Articles. (A) Except as specified in (D) of this section, cleaned equipment and utensils, laundered linens, and single-service and single-use articles shall be stored:\n(1) In a clean, dry location;\n(2) Where they are not exposed to splash, dust, or other contamination; and\n(3) At least 15 cm (6 inches) above the floor.\n(B) Clean equipment and utensils shall be stored as specified under (A) of this section and shall be stored:\n(1) In a self-draining position that allows air drying; and\n(2) Covered or inverted.",
+"severity": "Core",
+"locationComment": null,
+"observationComment": "Observed several knifes stored between prep tables throughout the kitchen.\n",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "a8b851ad-dafa-4814-baec-cd40d574cf17",
+"description": "Non-food contact surfaces clean",
+"result": "Out of Compliance",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "903b7896-e280-4cca-b9db-2ac5d5f9a4d5",
+"description": "Utensils, Equipment and Vending"
+},
+"cannedComments": [
+{
+"id": "dea13035-40ee-4864-b34f-1f865aa8b546",
+"description": "4-602.13 Nonfood-Contact Surfaces. Nonfood-contact surfaces of equipment shall be cleaned at a frequency necessary to preclude accumulation of soil residues.",
+"severity": "Core",
+"locationComment": "Facility",
+"observationComment": "Observed touch points of coolers and the outer surfaces of working containers holding food soiled with accumulation of food debris and build-up.",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+},
+{
+"id": "08adb403-08e1-4cb6-b76b-5acdfa94d94c",
+"description": "Toilet facilities: properly constructed, supplied, & cleaned",
+"result": "Out of Compliance",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "f0792803-f5c4-4098-b9bd-f9ab0ff9cf4b",
+"description": "Physical Facilities"
+},
+"cannedComments": [
+{
+"id": "af4e0d7f-aa0c-4ba7-95fe-5c710e69ece7",
+"description": "6-501.18 Cleaning of Plumbing Fixtures. Plumbing fixtures such as handwashing sinks, toilets, and urinals shall be cleaned as often as necessary to keep them clean.",
+"severity": "Core",
+"locationComment": "Handwashing sinks",
+"observationComment": "Observed handwashing sinks soiled with accumulation of build-up and debris.",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+}
+],
+"e0492197-8aa5-4c76-aa7f-11b089d91a22": [],
+"b4fddfa6-0476-480a-877a-8220871c6e17": [],
+"a16d7910-b121-495e-b94a-1faa96115e29": [
+{
+"id": "deecca41-54b3-40e9-a4af-e9df58e3dcec",
+"description": "Proper cooling methods used; adequate equipment for temperature control",
+"result": "Corrected During Inspection",
+"isCritical": false,
+"writtenComment": null,
+"responseComment": null,
+"followUpDate": null,
+"category": {
+"id": "8548fc77-1c48-4277-8ad3-470888ddfc06",
+"description": "Food Temperature Control"
+},
+"cannedComments": [
+{
+"id": "55a1524f-b24e-48db-ac2b-681990376119",
+"description": "3-501.15 (B) Cooling Methods. (B) When placed in cooling or cold holding equipment, food containers in which food is being cooled shall be:\n(1) Arranged in the equipment to provide maximum heat transfer through the container walls; and\n(2) Loosely covered, or uncovered if protected from overhead contamination as specified under Subparagraph 3-305.11(A)(2), during the cooling period to facilitate heat transfer from the surface of the food.",
+"severity": "Core",
+"locationComment": "Walk in cooler",
+"observationComment": "Observed covered short ribs at 53F and cooked onions at 65F",
+"responseComment": null,
+"readings": null,
+"followUpDate": null
+}
+]
+}
+],
+"f65e1371-645d-46b2-ac66-b170b0d0d4ba": []
+}
+}

@@ -361,7 +361,7 @@
     "records": 5773,
     "status": "ok"
    },
-   "latest": "2026-03-29"
+   "latest": "2026-12-03"
   },
   "Kankakee County IL": {
    "last_run": {
@@ -1834,15 +1834,12 @@
    "latest": "2026-12-02"
   },
   "Jefferson County AL Department of Health": {
+   "given_up": [
+    "2026-03-30|29756",
+    "2026-04-24|25303"
+   ],
    "group": "Jefferson County AL",
-   "hold": {
-    "date": "2026-03-30",
-    "failures": {
-     "2026-03-30|29756": 1,
-     "2026-04-24|25303": 1
-    }
-   },
-   "latest": "2026-03-29"
+   "latest": "2026-12-03"
   },
   "Jefferson County OR Health Dept": {
    "group": "MHD Oregon counties",

@@ -1807,7 +1807,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Maine and Southwest District Health ID (2026-12-03): no score; the
     # state's critical mark / the severity each citation states.
     'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
-    'Lincoln-Lancaster County Health Department',
+    'Lincoln-Lancaster County Health Department', 'Kent County Health Department (MI)',
     # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
     # 3 minor).
     'Ventura County Environmental Health Division',
@@ -1953,7 +1953,7 @@ SOURCE_TIER_SOURCES = frozenset({
     # Maine and Southwest District Health ID (2026-12-03): no score; the
     # state's critical mark / the severity each citation states.
     'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
-    'Lincoln-Lancaster County Health Department',
+    'Lincoln-Lancaster County Health Department', 'Kent County Health Department (MI)',
     # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
     # 3 minor).
     'Ventura County Environmental Health Division',
