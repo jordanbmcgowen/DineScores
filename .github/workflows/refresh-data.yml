@@ -178,9 +178,11 @@ jobs:
           # from this variable; it is scrubbed from logs and exceptions and
           # request bodies are never logged. With the secret unset the reader
           # switches itself off and the regex reads every line as before.
-          # JEV_DECIDE names the questions Jev decides; anything not listed
-          # stays in shadow (asked and cached, regex decides). Category stays
-          # shadow for now: it moves points on the computed-score sources.
+          # JEV_DECIDE names the questions Jev decides, and in decide mode
+          # only those are asked (the price is per input token). Category is
+          # not decided: it moves points on the computed-score sources. The
+          # hazard question is skipped on lines with no pest or sewage word
+          # (JEV_HAZARD_GATE=off asks it of every line).
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           JEV_MODE: decide
           JEV_DECIDE: hazard,summary

@@ -819,7 +819,8 @@ class CostTests(unittest.TestCase):
         self.assertEqual(reader.stats['hazard_not_asked'], 1)
         self.assertEqual(reader.stats['questions_asked'], {'category': 0, 'hazard': 1, 'summary': 2})
         d = jr.decide(FLOOR, res[jr.normalize_text(FLOOR)], use={'hazard', 'summary'})
-        self.assertEqual(d['used']['hazard'], 'regex')         # today's regex answers the hazard
+        self.assertEqual(d['used']['hazard'], 'not_asked')     # read as no hazard
+        self.assertEqual(d['hazard'], 'none')
         self.assertFalse(d['forces_f'])
         self.assertEqual(d['summary'], 'Floors/Walls dirty or damaged')
         self.assertTrue(any('hazard not asked' in l for l in reader.summary_lines()))

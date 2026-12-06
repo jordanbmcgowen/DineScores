@@ -12,9 +12,6 @@ on:
       lines:
         description: 'How many cached lines to ask about'
         default: '240'
-  push:
-    branches: ['claude/project-thread-vl172f']
-    paths: ['scripts/jev_probe.py', '.github/workflows/jev-probe.yml']
 
 permissions:
   contents: read
