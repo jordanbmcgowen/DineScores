@@ -25366,6 +25366,395 @@ def fetch_kankakee(since_date=None, limit=None):
     return results
 
 
+# ─── JEFFERSON COUNTY, AL (Birmingham; the county's own score pages) ────────
+# The Jefferson County Department of Health inspects every food service in
+# the county (Birmingham, Hoover, Bessemer, Homewood, Vestavia Hills ...);
+# ADPH's statewide site leaves the county out (AL_SKIP_COUNTIES). Found
+# 2026-12-06. Two ASP.NET pages on www.jcdh.org: FoodServScores.aspx, a grid
+# of every SCORED inspection of the last year (50 a page; ~7,200 rows,
+# ~4,000 permits), sortable by date with a postback, and
+# FoodServScoreDetails.aspx?PermitNbr=, one tab per scored inspection of the
+# permit's year (whatever InspNbr says): the county's 0-100 score, the
+# inspection type and date, and the deducted lines, each with its points, a
+# critical mark (a 'Critical' Yes / No column, or the row printed in red on
+# the older layout) and the remark: one or more citations 'code standard
+# text.// the inspector's words[//COS]'. Alternative (non-scored) visits are
+# not published. The score ships as the county's: 100 minus the deducted
+# points on 560 of 569 sampled inspections, and the county's number stands
+# where it is not (a few are a point or two off either way). A critical
+# line is priority, the rest core; the tier only labels the line. A line
+# ships as '<code> <the inspector's words>'; the standard text never ships
+# with them ("Control pests" is printed under any 6-501.111 citation), and
+# a citation with no words of its own ships its standard text unless that
+# names a pest or sewage ('Food Code <code>' then). A score under 100 with
+# no deducted line, or a listed inspection missing from its permit's page,
+# is unread (dropped, held per permit). No type field: schools, child care,
+# care homes, senior centres, churches, caterers, trucks, concessions,
+# dollar stores and pharmacies go by name. The town is the end of the
+# address ('3103 ENSLEY AVE BIRMINGHAM 35208', JCDH_TOWNS). Every run reads
+# the list newest first down to the window (which never starts later than
+# JCDH_REREAD_DAYS ago) and the page of every permit listed in it.
+JCDH_BASE = 'https://www.jcdh.org/SitePages/Programs-Services/Scores-Lists/Food/'
+JCDH_LIST_URL = JCDH_BASE + 'FoodServScores.aspx'
+JCDH_DETAIL_URL = JCDH_BASE + 'FoodServScoreDetails.aspx?PermitNbr={}&InspNbr={}'
+JCDH_GROUP = 'Jefferson County AL'
+JCDH_SOURCE = 'Jefferson County AL Department of Health'
+JCDH_UA = 'DineScores/1.0 (+https://dinescores.com)'
+JCDH_GRID = 'ctl00$MainContent$gvFoodScores'
+JCDH_WORKERS = 3
+JCDH_DELAY = 0.3
+JCDH_TIMEOUT = 90
+JCDH_RETRIES = 3
+JCDH_REREAD_DAYS = 21
+JCDH_HISTORY_DAYS = 400
+JCDH_TEST_WINDOW_DAYS = 14
+JCDH_MIN_ROWS = 3000          # the year's scored inspections (7,167 on 2026-12-06)
+JCDH_MAX_PAGES = 400
+JCDH_UNREAD_ERROR_MIN = 20
+JCDH_TOWNS = ('VESTAVIA HILLS', 'MOUNTAIN BROOK', 'CENTER POINT', 'PLEASANT GROVE', 'MOUNT OLIVE',
+              'SYLVAN SPRINGS', 'NORTH JOHNS', 'WEST JEFFERSON')
+JCDH_ROW_RE = re.compile(
+    r'<td>(\d+)</td><td><a[^>]*InspNbr=(\d+)">(\d+)</a></td><td>.*?searchScoreBusName">([^<]*)</span>'
+    r'.*?searchAddressBus">([^<]*)</span>.*?<td class="hiddencol">([^<]*)</td>', re.S)
+JCDH_HIDDEN_RE = re.compile(r'<input type="hidden" name="([^"]+)" id="[^"]*" value="([^"]*)"')
+JCDH_PANEL_RE = re.compile(r'<div id="MainContent_TabContainer1_TabPanel\d+" class="ajax__tab_panel"[^>]*>')
+JCDH_CODE_RE = re.compile(
+    r'^\s*((?:\d-\d{3}[.-]\d+[A-Z]?(?:\s*\([A-Za-z0-9]{1,4}\))*)'
+    r'|(?:ADPH\s+)?420-3-22[-.\d]*(?:\([0-9a-z]{1,3}\))*'
+    r'|JCDH\s+[\d.]*\d[A-Za-z]?)', re.I)
+JCDH_COS_RE = re.compile(r'(?:[\s;,.-]*\bCOS\b\.?)+\s*$', re.I)
+JCDH_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:child(?:ren'?s?)?\s*(?:dev\w*|care|cent\w*|ctr|ministry|village|lighthouse)|childcare|"
+    r"learning (?:center|ctr|and development)|early learning|"
+    r"senior(?: citizens?)?(?: activity)?\s+(?:center|ctr|building|garden)|senior citizens?|"
+    r"retirement|assisted living|health (?:services|center of)|rehab\w*|"
+    r"catering|caterers?|truck|stadium|concession)\b", re.I)
+_JCDH_LOCAL = threading.local()
+
+
+def _jcdh_session():
+    s = getattr(_JCDH_LOCAL, 'session', None)
+    if s is None:
+        s = _JCDH_LOCAL.session = requests.Session()
+        s.headers.update({'User-Agent': JCDH_UA})
+    return s
+
+
+def _jcdh_request(url, data=None, session=None):
+    """One GET (or POST with data) -> the page text. Raises RequestException
+    after JCDH_RETRIES."""
+    s = session or _jcdh_session()
+    last = ''
+    for attempt in range(1, JCDH_RETRIES + 1):
+        try:
+            time.sleep(JCDH_DELAY)
+            if data is None:
+                r = s.get(url, timeout=JCDH_TIMEOUT)
+            else:
+                r = s.post(url, data=data, timeout=JCDH_TIMEOUT, headers={'Referer': url})
+            if r.status_code == 200 and r.text:
+                return r.text
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if attempt == JCDH_RETRIES or _past_deadline():
+            break
+        time.sleep(5 * attempt)
+    raise requests.RequestException(last)
+
+
+def _jcdh_iso(s):
+    """'12/03/26' or '12/3/2026' -> '2026-12-03', or ''."""
+    m = re.match(r'\s*(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})\s*$', str(s or ''))
+    if not m:
+        return ''
+    mo, d, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    y = y + 2000 if y < 100 else y
+    try:
+        return datetime(y, mo, d).strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _jcdh_rows(page):
+    """The list page's rows: dicts with permit, insp, score, name, address, date."""
+    out = []
+    for permit, insp, score, name, addr, date in JCDH_ROW_RE.findall(page):
+        out.append({'permit': permit, 'insp': insp, 'score': int(score),
+                    'name': ' '.join(html_lib.unescape(name).split()),
+                    'address': ' '.join(html_lib.unescape(addr).split()), 'date': _jcdh_iso(date)})
+    return out
+
+
+def _jcdh_postback(session, page, argument):
+    fields = {k: html_lib.unescape(v) for k, v in JCDH_HIDDEN_RE.findall(page)}
+    if '__VIEWSTATE' not in fields:
+        raise RuntimeError('Jefferson County AL: the score list has no view state; the page changed')
+    fields.update({'__EVENTTARGET': JCDH_GRID, '__EVENTARGUMENT': argument})
+    return _jcdh_request(JCDH_LIST_URL, fields, session)
+
+
+def _jcdh_list(start):
+    """Every listed scored inspection on or after start, newest first.
+    Returns (rows, complete): complete is False when the list was cut."""
+    session = requests.Session()
+    session.headers.update({'User-Agent': JCDH_UA})
+    page = _jcdh_request(JCDH_LIST_URL, session=session)
+    page = _jcdh_postback(session, page, 'Sort$BeginDateTime')
+    page = _jcdh_postback(session, page, 'Sort$BeginDateTime')        # the second sort is newest first
+    rows, n = [], 1
+    while True:
+        got = _jcdh_rows(page)
+        if not got:
+            if n == 1:
+                raise RuntimeError('Jefferson County AL: the score list shows no rows; the page changed')
+            break
+        if any(a['date'] < b['date'] for a, b in zip(got, got[1:])) or not all(r['date'] for r in got):
+            raise RuntimeError('Jefferson County AL: the score list is not newest first; the page changed')
+        rows.extend(r for r in got if r['date'] >= start)
+        if got[-1]['date'] < start:
+            return rows, True
+        pages = {int(p) for p in re.findall(r"Page\$(\d+)", page)}
+        later = sorted(p for p in pages if p > n)
+        if not later:
+            return rows, True
+        if n >= JCDH_MAX_PAGES or _past_deadline():
+            return rows, False
+        n = later[0]
+        page = _jcdh_postback(session, page, f'Page${n}')
+
+
+def _jcdh_text(fragment):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', fragment)).split())
+
+
+def _jcdh_citations(remark):
+    """A remark cell's citations: [(code, words, standard text)]. A line that
+    does not start with a code continues the citation before it."""
+    raw = html_lib.unescape(re.sub(r'<br\s*/?>', '\n', re.sub(r'</?(?:font|b)[^>]*>', '', remark)))
+    raw = re.sub(r'<[^>]+>', ' ', raw).replace('\r', '\n')
+    cits = []
+    for line in raw.split('\n'):
+        line = ' '.join(line.split())
+        if not line:
+            continue
+        m = JCDH_CODE_RE.match(line)
+        if m or not cits:
+            cits.append(line)
+        else:
+            cits[-1] += ' ' + line
+    out = []
+    for c in cits:
+        m = JCDH_CODE_RE.match(c)
+        code = ' '.join(m.group(1).split()) if m else ''
+        body = c[m.end():].strip() if m else c
+        parts = [p.strip() for p in body.split('//')]
+        standard = parts[0]
+        words = '; '.join(p for p in (JCDH_COS_RE.sub('', p).strip(' ;,.') for p in parts[1:]) if p)
+        out.append((code, words, standard))
+    return out
+
+
+def _jcdh_line(code, words, standard):
+    if words:
+        return f'{code} {words}'.strip() if code else words
+    if standard and not has_active_pest_or_sewage(standard) and not re.search(
+            r'\b(?:pests?|rodents?|insects?|roach\w*|vermin|sewage|droppings)\b', standard, re.I):
+        return f'{code} {standard}'.strip() if code and not standard.startswith(code) else standard
+    return f'Food Code {code}' if code else 'Inspection item'
+
+
+def _jcdh_detail(page):
+    """A permit page -> {'name', 'address', 'inspections': [{'date', 'score',
+    'type', 'deducted', 'violations'}]}, or None when it shows no inspection."""
+    name = re.search(r'id="MainContent_lblCompanyName">([^<]*)<', page)
+    addr = re.search(r'id="MainContent_lblAddress">([^<]*)<', page)
+    starts = [m.end() for m in JCDH_PANEL_RE.finditer(page)]
+    inspections = []
+    for i, at in enumerate(starts):
+        body = page[at:starts[i + 1] if i + 1 < len(starts) else len(page)]
+        score = re.search(r'_lblScore" class="detailsScore">\s*(\d+)\s*<', body)
+        if not score:
+            continue
+        itype = re.search(r'_lblInspectionType" class="detailsText">([^<]*)<', body)
+        date = re.search(r'_lblInspectionDate" class="detailsText">([^<]*)<', body)
+        table = re.search(r'<table class="scoresTable".*?</table>', body, re.S)
+        violations, deducted, unread = [], 0, False
+        if table:
+            trs = re.findall(r'<tr>(.*?)</tr>', table.group(0), re.S)
+            head = [_jcdh_text(h) for h in re.findall(r'<th[^>]*>(.*?)</th>', trs[0], re.S)] if trs else []
+            if 'Deducted' not in head or 'Remarks' not in head:
+                unread = True
+            for tr in trs[1:]:
+                cells = dict(zip(head, re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S)))
+                if not cells:
+                    continue
+                pts = _jcdh_text(cells.get('Deducted', ''))
+                if pts.isdigit():
+                    deducted += int(pts)
+                elif pts:
+                    unread = True
+                if 'Critical' in cells:
+                    critical = _jcdh_text(cells['Critical']).lower().startswith('y')
+                else:
+                    critical = 'color="Red"' in tr
+                tier = 'priority' if critical else 'core'
+                for code, words, standard in _jcdh_citations(cells.get('Remarks', '')):
+                    text = _jcdh_line(code, words, standard)[:600]
+                    violations.append([classify_violation(text)[0], tier, text])
+        inspections.append({'date': _jcdh_iso(date.group(1)) if date else '', 'score': int(score.group(1)),
+                            'type': ' '.join((itype.group(1) if itype else '').split()),
+                            'deducted': deducted, 'violations': violations,
+                            'unread': unread or (int(score.group(1)) < 100 and not violations)})
+    if not inspections:
+        return None
+    return {'name': ' '.join(html_lib.unescape(name.group(1)).split()) if name else '',
+            'address': ' '.join(html_lib.unescape(addr.group(1)).split()) if addr else '',
+            'inspections': inspections}
+
+
+def _jcdh_split_address(addr):
+    """'3103 ENSLEY AVE BIRMINGHAM 35208' -> (street, town, zip), or None."""
+    m = re.match(r'(.*?)\s+(\d{5})(?:-\d{4})?\s*$', addr or '')
+    if not m:
+        return None
+    rest, zip5 = m.group(1).strip(), m.group(2)
+    up = rest.upper()
+    town = next((t for t in JCDH_TOWNS if up.endswith(' ' + t)), None)
+    if town is None:
+        words = rest.split()
+        if len(words) < 2:
+            return None
+        town = words[-1].upper()
+    street = rest[:len(rest) - len(town)].strip(' ,')
+    if not street:
+        return None
+    return street, town.title().replace('Mccalla', 'McCalla').replace('Mcadory', 'McAdory'), zip5
+
+
+def _jcdh_ships(name):
+    return not JCDH_EXCLUDED_NAME_RE.search(name) and _lake_ships(name)
+
+
+def _jcdh_record(permit, listed, insp, fac):
+    parts = _jcdh_split_address(fac['address'] or listed['address'])
+    street, town, zip5 = parts
+    pv = sum(1 for v in insp['violations'] if v[1] == 'priority')
+    return {
+        'name': _wm_title(fac['name'] or listed['name']),
+        'address': _wm_title(street, road_codes=True),
+        'city': town,
+        'state': 'AL',
+        'zip': zip5,
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': insp['date'],
+        'original_score': insp['score'],
+        'risk_score': insp['score'],
+        'priority_violations': pv,
+        'priority_foundation_violations': 0,
+        'core_violations': len(insp['violations']) - pv,
+        'total_violations': len(insp['violations']),
+        'violations': insp['violations'],
+        'inspection_type': 'Routine' if insp['type'].lower() == 'regular' else (insp['type'] or 'Routine'),
+        'results': f"Score {insp['score']}",
+        'source': JCDH_SOURCE,
+        'source_url': JCDH_DETAIL_URL.format(permit, listed['insp']),
+        'source_id': f"jcdh_{permit}_{insp['date']}",
+        'metro': 'Birmingham',
+    }
+
+
+def fetch_jefferson_al(since_date=None, limit=None):
+    """
+    Fetch scored food inspections of Jefferson County, AL (see the section
+    notes). Window: since_date, never later than JCDH_REREAD_DAYS ago; test
+    mode JCDH_TEST_WINDOW_DAYS; no since and no limit JCDH_HISTORY_DAYS (the
+    list holds one year).
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=JCDH_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=JCDH_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=JCDH_HISTORY_DAYS)).strftime(fmt)
+    log.info(f"Fetching Jefferson County AL data (since={start}, workers={JCDH_WORKERS}, limit={limit})")
+    rows, complete = _jcdh_list(start)
+    if not complete:
+        _hold_window_start(JCDH_SOURCE, start, counted=False, key='list')
+    if complete and start <= (now - timedelta(days=360)).strftime(fmt) and len(rows) < JCDH_MIN_ROWS:
+        raise RuntimeError(f"Jefferson County AL: only {len(rows)} scored inspections in the year; the list changed")
+    by_permit = defaultdict(list)
+    for r in rows:
+        by_permit[r['permit']].append(r)
+    left_out = {p for p, rs in by_permit.items() if not _jcdh_ships(rs[0]['name'])}
+    permits = sorted((p for p in by_permit if p not in left_out),
+                     key=lambda p: min(r['date'] for r in by_permit[p]))     # oldest first
+    if limit:
+        permits = permits[-max(5, min(limit, 60)):]
+    log.info(f"  Jefferson County AL: {len(rows)} scored inspections listed since {start}, "
+             f"{len(by_permit)} permits ({len(left_out)} left out by name), {len(permits)} to read")
+
+    def read(permit):
+        if _past_deadline():
+            return permit, None, 'deadline'
+        first = by_permit[permit][0]
+        try:
+            fac = _jcdh_detail(_jcdh_request(JCDH_DETAIL_URL.format(permit, first['insp'])))
+        except requests.RequestException as e:
+            return permit, None, str(e)[:80]
+        return permit, fac, '' if fac else 'the permit page shows no inspection'
+
+    results, unread, mismatched, no_town = [], [], 0, 0
+    with ThreadPoolExecutor(max_workers=JCDH_WORKERS) as pool:
+        for permit, fac, why in pool.map(read, permits):
+            listed = by_permit[permit]
+            if fac is None:
+                unread.append((min(r['date'] for r in listed), permit, why))
+                continue
+            if not _jcdh_split_address(fac['address'] or listed[0]['address']):
+                no_town += 1
+                continue
+            shown = {(i['date'], i['score']): i for i in fac['inspections']}
+            for r in listed:
+                insp = shown.get((r['date'], r['score']))
+                if insp is None or insp['unread']:
+                    unread.append((r['date'], permit, 'not on the permit page' if insp is None else 'lines unread'))
+                    continue
+                if 100 - insp['deducted'] != insp['score']:
+                    mismatched += 1
+                results.append(_jcdh_record(permit, r, insp, fac))
+    for date, permit, why in unread:
+        _hold_freshness(JCDH_SOURCE, date, counted=(why != 'deadline'), key=permit)
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  Jefferson County AL: {len(unread)} inspections unread, held: {dict(whys.most_common(5))}")
+    if mismatched:
+        log.info(f"  Jefferson County AL: {mismatched} of {len(results)} scores are not 100 minus the deducted "
+                 f"points (the county's score ships)")
+    if no_town:
+        log.warning(f"  Jefferson County AL: {no_town} permits with an address the fetcher cannot split")
+    cut = sum(1 for _, _, w in unread if w == 'deadline')
+    if len(unread) >= JCDH_UNREAD_ERROR_MIN and len(unread) * 2 > len(results) and not cut:
+        raise RuntimeError(f"Jefferson County AL: {len(unread)} inspections unread; the pages changed")
+    if len(results) >= 50 and mismatched * 4 > len(results):
+        raise RuntimeError(f"Jefferson County AL: {mismatched} of {len(results)} scores do not match their lines")
+    if not complete or len(unread) * 20 > max(20, len(results)):
+        _set_group_status(JCDH_GROUP, 'skipped' if (cut == len(unread) and not complete) or
+                          (cut and cut == len(unread)) else 'error',
+                          f"{'list cut, ' if not complete else ''}{len(unread)} inspections unread")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if newest:
+        _note_source_lag(JCDH_GROUP, newest)
+    log.info(f"Jefferson County AL: {len(results)} scored inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── CAMDEN COUNTY, NJ (Tyler healthinspections.us, New Jersey form F-35) ────
 # The Camden County Department of Health and Human Services (Cherry Hill,
 # Camden, Gloucester Township, Voorhees, Pennsauken, Haddonfield; across the
@@ -32386,6 +32775,7 @@ def main():
             (('lakeil', 'waukegan'), LAKE_GROUP, fetch_lake_il),
             (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj),
             (('kankakee', 'kankakeeil'), KK_GROUP, fetch_kankakee),
+            (('birmingham', 'jeffersoncountyal'), JCDH_GROUP, fetch_jefferson_al),
             (('healthspacewi', 'milwaukee', 'waukesha', 'greenbay'), HSP_GROUP, fetch_healthspace_wi),
             (('kentucky', 'lexington'), KY_GROUP, fetch_kentucky),
             (('indianapolis', 'marioncountyin'), MARI_GROUP, fetch_marion_in),

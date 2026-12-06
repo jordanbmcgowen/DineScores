@@ -95,7 +95,8 @@ Grove; from the department's seven-day feed, no history) and, since
 MyHealthDepartment portal (Eugene, Salem, Medford, Bend, Albany,
 Corvallis, Roseburg, Grants Pass, Klamath Falls, the coast, eastern
 Oregon) and, since 2026-12-06, Kankakee County IL (Kankakee, Bourbonnais,
-Bradley, Manteno, Momence))
+Bradley, Manteno, Momence) and Birmingham / Jefferson County AL (Hoover,
+Bessemer, Homewood, Vestavia Hills, Mountain Brook, Trussville))
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -113,8 +114,8 @@ Allegheny/Pittsburgh), North Carolina (since 2026-11-29: every county but
 Wake, which has its own source), Oklahoma (since 2026-11-30: the state's
 site, all 77 counties, Oklahoma City and Tulsa included), Mississippi (since
 2026-11-30: MSDH's statewide letter grades), Florida, New York State, Delaware, South Carolina, Alabama
-(since 2026-11-27: ADPH's statewide scores, 64 of 67 counties; not Birmingham
-or Mobile), Georgia
+(since 2026-11-27: ADPH's statewide scores, 64 of 67 counties; not Birmingham, which
+has its own source since 2026-12-06, or Mobile), Georgia
 (Atlanta: Fulton/DeKalb/Cobb and the other 153 counties; Gwinnett/Newton/
 Rockdale on the MHD `gwinnett` slug), Louisiana (New Orleans, Baton Rouge,
 Shreveport, Lafayette) and Virginia (33 VDH districts; Fairfax County is
@@ -2741,6 +2742,33 @@ read yet. The ones worth building next:
   (2026-09-01 on): 177 routine inspections, A 120, B 35, C 13, F 9 (all by
   score: inspectors cite a median of five rows). Tests:
   `tests/test_kankakee_il.py`.
+
+- **Jefferson County AL (Birmingham) ships the county's own score; its
+  list is every scored inspection of the last year.** `fetch_jefferson_al`
+  (`JCDH_`, group 'Jefferson County AL', slug `birmingham`, Sundays,
+  2026-12-06) reads www.jcdh.org: `FoodServScores.aspx` (an ASP.NET grid,
+  50 a page, sorted newest first by two `Sort$BeginDateTime` postbacks and
+  paged with `Page$N` until the window) and `FoodServScoreDetails.aspx?
+  PermitNbr=`, one tab per scored inspection of the permit's year whatever
+  InspNbr says. Each tab has the 0-100 score, the type ('Regular') and the
+  deducted lines with points, a critical mark (a 'Critical' column, or the
+  row in red on the older layout) and the remark: citations 'code standard
+  text.// the inspector's words[//COS]', a line with no code continuing the
+  one before. The score ships as the county's (100 minus the points on 560
+  of 569 sampled; the county's number stands); critical is priority, the
+  rest core, labels only. A line ships as '<code> <words>'; the standard
+  text never ships beside them ("Control pests" sits on every 6-501.111),
+  and a citation with no words ships its standard text unless it names a
+  pest or sewage ('Food Code <code>'). A score under 100 with no line, or a
+  listed inspection missing from its page, is unread (held per permit).
+  Alternative (non-scored) visits are not published. No type field:
+  schools, child care, care homes, senior centres, caterers, trucks,
+  stadiums and concessions go by name (`JCDH_EXCLUDED_NAME_RE` on top of
+  Lake County's rules). The town is the address's end (`JCDH_TOWNS` for
+  the two-word ones). Window never later than `JCDH_REREAD_DAYS` (21) ago.
+  Sample (2026-11-01 on): 505 inspections, A 432, B 67, C 3, F 3 (roaches
+  and droppings). ADPH's statewide source still skips the county.
+  Tests: `tests/test_jefferson_al.py`.
 
 ## Jev violation reader
 

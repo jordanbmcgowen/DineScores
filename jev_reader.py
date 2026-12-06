@@ -1882,6 +1882,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Snohomish County Health Department', 'Anchorage Health Department',
     # Sioux Falls: the city's own 0-100 score and a critical flag per line.
     'Sioux Falls Health Department',
+    # Jefferson County AL (Birmingham, 2026-12-06): the county's own 0-100
+    # score and its critical mark per line.
+    'Jefferson County AL Department of Health',
     # Kentucky (2026-12-03): the state's official 0-100 score; each cited
     # food-form item only carries its FDA form tier as a label.
     'Kentucky local health departments',
