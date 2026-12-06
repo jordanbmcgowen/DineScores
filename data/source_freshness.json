@@ -353,6 +353,16 @@
    },
    "latest": "2026-12-04"
   },
+  "Kankakee County IL": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-11-25",
+    "records": 712,
+    "status": "ok"
+   },
+   "latest": "2025-11-11"
+  },
   "Kansas City": {
    "last_run": {
     "at": "2026-11-30",
@@ -1070,7 +1080,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261204T224323Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261206T044535Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1081,45 +1091,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 8734,
-    "regex": 2461
+    "jev": 3081,
+    "regex": 635
    },
    "summary": {
-    "jev": 9770,
-    "regex": 1425
+    "jev": 3437,
+    "regex": 279
    }
   },
-  "distinct_texts": 9921,
-  "elapsed_s": 29.5,
+  "distinct_texts": 3508,
+  "elapsed_s": 45.1,
   "f_vs_regex": {
-   "agree": 2896,
-   "jev_only": 11,
-   "regex_only": 0
+   "agree": 640,
+   "jev_only": 1,
+   "regex_only": 2
   },
-  "lines": 11195,
-  "lines_with_judgment": 11195,
+  "lines": 3716,
+  "lines_with_judgment": 3716,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_verified_alone": 2,
-   "input_tokens": 600291,
-   "latency_max": 0.5088574886322021,
-   "latency_total": 4.913079023361206,
-   "lines_asked": 179,
-   "lines_cached": 9742,
+   "hazard_changed_on_verify": 1,
+   "hazard_verified_alone": 46,
+   "input_tokens": 11820332,
+   "latency_max": 0.4924452304840088,
+   "latency_total": 68.3984317779541,
+   "lines_asked": 3508,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 179,
+   "lines_judged": 3508,
    "mode": "decide",
-   "output_tokens": 102540,
+   "output_tokens": 2011952,
    "request_failures": 0,
-   "requests": 17
+   "requests": 339
   },
   "record_errors": 0,
-  "records": 4476,
-  "records_with_violations": 2907,
+  "records": 712,
+  "records_with_violations": 643,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1836,6 +1846,26 @@
   "Kanawha-Charleston WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-30"
+  },
+  "Kankakee County IL Health Department": {
+   "group": "Kankakee County IL",
+   "hold": {
+    "date": "2025-11-12",
+    "failures": {
+     "2025-11-12|428267": 1,
+     "2025-11-17|414474": 1,
+     "2025-12-03|428298": 1,
+     "2025-12-30|426353": 1,
+     "2025-12-30|426355": 1,
+     "2026-02-10|414718": 1,
+     "2026-02-10|451186": 1,
+     "2026-03-04|414568": 1,
+     "2026-07-10|451172": 1,
+     "2026-11-04|450294": 1,
+     "2026-11-12|433721": 1
+    }
+   },
+   "latest": "2025-11-11"
   },
   "Kansas City MO Health Department": {
    "group": "Kansas City",
@@ -3671,5 +3701,5 @@
    "latest": "2026-11-25"
   }
  },
- "updated": "2026-12-04"
+ "updated": "2026-12-06"
 }
