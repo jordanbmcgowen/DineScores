@@ -1810,6 +1810,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Lincoln-Lancaster County Health Department', 'Kent County Health Department (MI)',
     'Barry-Eaton District Health Department (MI)', 'Calhoun County Public Health Department (MI)',
     'District Health Department #4 (MI)', 'Jackson County Health Department (MI)',
+    # Baltimore City MD (2026-12-06): no score; the report's critical items
+    # (priority) and good retail items (core), each item once.
+    'Baltimore City Health Department',
     # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
     # 3 minor).
     'Ventura County Environmental Health Division',
@@ -1958,6 +1961,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Lincoln-Lancaster County Health Department', 'Kent County Health Department (MI)',
     'Barry-Eaton District Health Department (MI)', 'Calhoun County Public Health Department (MI)',
     'District Health Department #4 (MI)', 'Jackson County Health Department (MI)',
+    # Baltimore City MD (2026-12-06): no score; the report's critical items
+    # (priority) and good retail items (core), each item once.
+    'Baltimore City Health Department',
     # Ventura County CA (2026-12-03): no score; each line's degree (4 major,
     # 3 minor).
     'Ventura County Environmental Health Division',

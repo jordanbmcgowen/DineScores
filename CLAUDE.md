@@ -100,7 +100,8 @@ Bessemer, Homewood, Vestavia Hills, Mountain Brook, Trussville) and Grand
 Rapids / Kent County MI (Wyoming, Kentwood, Walker, Grandville, Rockford)
 and four more Michigan departments: Barry-Eaton (Charlotte, Hastings, Eaton
 Rapids, Grand Ledge), Calhoun County (Battle Creek, Marshall, Albion),
-District #4 (Alpena, Cheboygan, Rogers City) and Jackson County)
+District #4 (Alpena, Cheboygan, Rogers City) and Jackson County) and
+Baltimore City MD (the Health Department's own reports)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -2805,6 +2806,36 @@ read yet. The ones worth building next:
   Sample (2026-11-01 on): 505 inspections, A 432, B 67, C 3, F 3 (roaches
   and droppings). ADPH's statewide source still skips the county.
   Tests: `tests/test_jefferson_al.py`.
+
+- **Baltimore City MD is read from one PDF report per inspection, and its
+  portal has no date filter.** `fetch_baltimore` (`BAL_`, group 'Baltimore
+  City MD', slug `baltimore`, Thursdays, 2026-12-06) reads
+  baltimoreportal.jadian.com (ASP.NET WebForms; the view state carries the
+  whole result set). Every run lists every facility ZIP by ZIP (21200-21299,
+  about 4,200 rows, ~16 minutes at `BAL_LIST_WORKERS` 6; an unread ZIP or a
+  list under `BAL_MIN_FACILITIES` raises), then opens each shipped
+  facility by a narrow search (street number and street word, then name;
+  the row must match name and address exactly): the row click puts the
+  facility in the SESSION and Detail.aspx lists its report dates; a report
+  postback redirects to a PDF of BCHD form 1217 (COMAR 10.15.03). The PDF is
+  read by position (`_bal_pdf_runs`, one run per Tj): the purpose box, the
+  eleven critical items' IN / OUT / N/O / N/A, the good-retail X marks
+  (items 10-33, two columns; the COS / R columns are other x positions) and
+  page 2's observations by item. No score is published: 100 - 5 per
+  critical item OUT - 1 per good-retail item marked (and item 34 when
+  cited), each item once; item 40 (closure order) caps at 65. Comprehensive
+  and Monitoring visits ship; follow-up, complaint and outbreak visits do
+  not, and a report with no purpose box citing only items 35+ is an opening
+  approval. A report whose date is not the listed one, or whose critical
+  grid does not read, is unread (dropped and held). The line is the
+  inspector's words: the regulation's sentence before the first citation
+  ("... eliminate rodents, flies, roaches, and other vermin ...") is cut, so
+  the text rule reads only what was recorded. `BAL_SHIP_CODES` is a
+  whitelist of the city's licence codes (restaurants, carryouts, bars,
+  taverns, cafes, delis, bakeries, ice cream, groceries, convenience and
+  corner stores); stadium stands, market stalls, caterers, trucks, schools,
+  programs and care homes ship nothing. Every run re-reads
+  `BAL_REREAD_DAYS` (30). Tests: `tests/test_baltimore.py`.
 
 ## Jev violation reader
 
