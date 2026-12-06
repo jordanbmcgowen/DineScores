@@ -108,5 +108,36 @@ class KentCountyMITest(unittest.TestCase):
         self.assertIn('kentmi', sunday.replace('"', ' ').split())
 
 
+class MichiganTenantsTest(unittest.TestCase):
+    """Barry-Eaton, Calhoun, District 4 and Jackson County MI: Kent County's rules."""
+
+    def test_configs(self):
+        slugs = ('bedhd', 'calhounmi', 'dhd4', 'jacksonmi')
+        for slug in slugs:
+            cfg = dp.HH_PORTALS[slug]
+            self.assertTrue(cfg['empty_is_clean'], slug)
+            self.assertEqual(cfg['state'], 'MI')
+            self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        prefixes = [c['prefix'] for c in dp.HH_PORTALS.values()]
+        self.assertEqual(len(prefixes), len(set(prefixes)))
+        # a follow-up is named by the type on District 4, by the reason elsewhere
+        self.assertTrue(dp.HH_FOLLOWUP_RE.search('Follow Up'))
+        self.assertTrue(dp.HH_FOLLOWUP_RE.search('Risk Based Inspection Follow-up'))
+        self.assertFalse(dp.HH_FOLLOWUP_RE.search('Risk Based Inspection Routine'))
+        self.assertTrue(dp.HH_PORTALS['dhd4']['ship_type_re'].search('Routine'))
+        self.assertFalse(dp.HH_PORTALS['dhd4']['ship_type_re'].search('Pre-Opening'))
+        cand, _ = dp._hh_candidates(dp.HH_PORTALS['dhd4'], {'id': 'f'}, [
+            {'id': 'a', 'inspectionDate': '2026-10-01T10:00:00-04:00', 'inspectionType': 'Routine'},
+            {'id': 'b', 'inspectionDate': '2026-10-08T10:00:00-04:00', 'inspectionType': 'Follow Up'},
+            {'id': 'c', 'inspectionDate': '2026-11-20T10:00:00-05:00', 'inspectionType': 'Routine'},
+        ], '2026-09-01', __import__('collections').Counter())
+        self.assertEqual([(c['id'], c['followup_soon']) for c in cand], [('a', True), ('c', False)])
+        with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
+                               'refresh-data.yml')) as f:
+            sunday = next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY=')).replace('"', ' ')
+        for slug in ('barryeaton', 'calhounmi', 'dhd4', 'jacksonmi'):
+            self.assertIn(slug, sunday.split())
+
+
 if __name__ == '__main__':
     unittest.main()

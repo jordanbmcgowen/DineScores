@@ -97,7 +97,10 @@ Corvallis, Roseburg, Grants Pass, Klamath Falls, the coast, eastern
 Oregon) and, since 2026-12-06, Kankakee County IL (Kankakee, Bourbonnais,
 Bradley, Manteno, Momence) and Birmingham / Jefferson County AL (Hoover,
 Bessemer, Homewood, Vestavia Hills, Mountain Brook, Trussville) and Grand
-Rapids / Kent County MI (Wyoming, Kentwood, Walker, Grandville, Rockford))
+Rapids / Kent County MI (Wyoming, Kentwood, Walker, Grandville, Rockford)
+and four more Michigan departments: Barry-Eaton (Charlotte, Hastings, Eaton
+Rapids, Grand Ledge), Calhoun County (Battle Creek, Marshall, Albion),
+District #4 (Alpena, Cheboygan, Rogers City) and Jackson County)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -2636,7 +2639,18 @@ read yet. The ones worth building next:
   (`empty_share_max`) holds the empty ones and goes red. Routine visits
   only (reason 'Routine'); no facility type, so schools, churches and
   pantries go by name (`_hh2_name_ships`). `metro` is ''. Tests:
-  `tests/test_kent_mi.py`.
+  `tests/test_kent_mi.py`. **Barry-Eaton, Calhoun County, District #4
+  and Jackson County MI** (`bedhd`, `calhounmi`, `dhd4`, `jacksonmi`,
+  `HH_MI_TENANT_BASE`, 2026-12-06) are the same shape and ship on the same
+  rules: 50 sampled facilities each, no empty routine visit followed by a
+  follow-up. A follow-up is named by the visit's type or reason
+  (`HH_FOLLOWUP_RE` over both); Calhoun's visits are all 'Standard
+  Frequency Inspection' with no reason, District #4 puts Routine / Follow
+  Up in the type. Calhoun and District #4 have facility types (schools,
+  seasonal, mobile, transitory and service sites go by `skip_types`), the
+  other two go by name. Ottawa County (`odph`) answered but showed an
+  inspection on 7 of 928 facilities: re-check later. District 2
+  (`mid2`) is still empty.
 - **Idaho: Eastern Idaho Public Health is a Paragon database; Southwest
   District Health a Hedgehog portal whose inspection rows count the
   citations.** Sundays (2026-12-03). **Eastern Idaho** (`IO_PORTALS['eiph']`,
