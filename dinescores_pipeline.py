@@ -25083,6 +25083,289 @@ def fetch_lake_il(since_date=None, limit=None):
     return results
 
 
+# ─── KANKAKEE COUNTY, IL (Tyler healthinspections.us, older template) ───────
+# The Kankakee County Health Department (Kankakee, Bourbonnais, Bradley,
+# Manteno, Momence; about 110,000 people, an hour south of Chicago)
+# publishes on kankakee-il.healthinspections.us/kankakee (probed live
+# 2026-12-06), the older site template: the search's date range is IGNORED
+# (every range answers the same 100 facilities), so the facility list comes
+# from the first-letter browse (search.cfm?searchType=letter&srchLetter=X,
+# 10 a page, "N Facilities matched"; 665 facilities in all, no letter near
+# the 100 a search answers at most), then each facility's page
+# (estab.cfm?facilityID=) lists EVERY report: date and a link to
+#   _templates/76/Food Inspection/_report_full.cfm?fssiID=&domainID=76
+# the 2017 FDA form: the purpose ('ORIGINAL INSPECTION', follow-ups), the
+# risk factor count, items 1-29 circled IN / OUT / N/O / N/A, 30-56 an X
+# when out, then one row per cited provision: item, the county's own
+# severity (P / PF / C), the Food Code section and its text, and after the
+# first line break the inspector's words. That is the line that ships (the
+# provision's text names every pest). No score is published: 100 - 5P - 2PF
+# - C over the cited rows, the tier being the county's. A report is
+# complete when its rows cite exactly the items the grid marks out;
+# otherwise it is unread (dropped and held). The header's risk factor count
+# is not kept in step with the grid (a count of 1 over two OUT items) and
+# is not checked. Routine visits ('ORIGINAL INSPECTION') only: a
+# re-inspection restates what is still open. Every run lists every facility
+# (about 70 list pages and 665 facility pages, ten minutes) and opens the
+# reports in the window, which never starts later than KK_REREAD_DAYS ago.
+KK_BASE = 'https://kankakee-il.healthinspections.us/kankakee/'
+KK_REPORT_URL = ('https://kankakee-il.healthinspections.us/_templates/76/Food%20Inspection/'
+                 '_report_full.cfm?fssiID={}&domainID=76')
+KK_GROUP = 'Kankakee County IL'
+KK_SOURCE = 'Kankakee County IL Health Department'
+KK_LETTERS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+KK_TEST_LETTERS = 'BK'
+KK_PAGE_ROWS = 10
+KK_SEARCH_CAP = 100                    # a search answers at most this many facilities
+KK_MIN_FACILITIES = 300                # the whole county lists ~665
+KK_WORKERS = int(os.environ.get('KK_WORKERS', '3'))
+KK_REREAD_DAYS = 30
+KK_HISTORY_DAYS = 400
+KK_TEST_WINDOW_DAYS = 30
+KK_UNREAD_ERROR_MIN = 25
+KK_ROUTINE_RE = re.compile(r'^\s*original\b|^\s*routine\b', re.I)
+KK_COUNT_RE = re.compile(r'(\d+)\s+Facilities matched')
+KK_ROW_RE = re.compile(r'estab\.cfm\?facilityID=(\d+)')
+KK_BLOCK_RE = re.compile(
+    r'padding-left:5px;"><b>(.*?)</b></div>\s*<div[^>]*>(.*?)</div>\s*<div[^>]*>\s*<b>Date:</b>\s*'
+    r'(\d{2}/\d{2}/\d{4}).*?_report_full\.cfm\?fssiID=(\d+)', re.S)
+KK_CITY_LINE_RE = re.compile(r'^\s*(.*?),\s*([A-Z]{2})\b\s*(\d{5})?')
+KK_PURPOSE_RE = re.compile(r'Purpose of Inspection\s+(.*?)\s+FOODBORNE ILLNESS', re.S)
+KK_OBS_RE = re.compile(
+    r'<td[^>]*width:45px"[^>]*>\s*(\d{1,2})\s*</td>\s*<td[^>]*width:30px;[^>]*>\s*([A-Za-z, ]*?)\s*</td>\s*'
+    r'<td style="padding-left:2px;[^>]*>(.*?)</td>', re.S)
+KK_COS_RE = re.compile(r'\s*(?:-\s*)?\(Correct By:[^)]*\)\s*$|\s*\bCOS\.?\s*$', re.I)
+KK_DBA_RE = re.compile(r'^.*?\bD/?B/?A\b\.?\s+', re.I)
+KK_CODE_RE = re.compile(r'^\s*(\d-\d{3}\.\d+[A-Z]?(?:\s*\([^)]*\))*)')
+
+
+def _kk_letter(letter):
+    """{facility id: True} of every facility under one first letter."""
+    url = f'{KK_BASE}search.cfm?searchType=letter&srchLetter={letter}'
+    first = _lake_get(url)
+    m = KK_COUNT_RE.search(_lake_text(first))
+    if not m:
+        if 'Browse by First Letter' in first and 'matched' not in first:
+            return {}                       # nothing under this letter
+        raise requests.RequestException('not a result page')
+    total = int(m.group(1))
+    if total >= KK_SEARCH_CAP:
+        raise RuntimeError(f'Kankakee County IL: letter {letter} lists {total} facilities, the search cap')
+    out = dict.fromkeys(KK_ROW_RE.findall(first), True)
+    for start in range(1 + KK_PAGE_ROWS, total + 1, KK_PAGE_ROWS):
+        out.update(dict.fromkeys(KK_ROW_RE.findall(_lake_get(f'{url}&start={start}')), True))
+    if len(out) < total:
+        raise requests.RequestException(f'letter {letter}: {len(out)} of {total} facilities listed')
+    return out
+
+
+def _kk_facility(page):
+    """{'name', 'address', 'city', 'zip', 'inspections': [(report id, ISO
+    date)]} from a facility page; None when it lists no report. 'city' is ''
+    when the page prints no Illinois town."""
+    blocks = KK_BLOCK_RE.findall(page)
+    if not blocks:
+        return None
+    name = KK_DBA_RE.sub('', _lake_text(blocks[0][0]))      # 'CHICAGOLAND COMMISSARY DBA DUNKIN DONUTS'
+    parts = re.split(r'<br\s*/?>', blocks[0][1])
+    street = _lake_text(parts[0])
+    cm = KK_CITY_LINE_RE.match(_lake_text(parts[1]) if len(parts) > 1 else '')
+    hist = [(rid, _lake_iso(d)) for _, _, d, rid in blocks]
+    hist = [h for h in hist if h[1]]
+    city = cm.group(1).strip() if cm and cm.group(2) == 'IL' else ''
+    return {'name': name, 'address': street, 'city': city, 'zip': (cm.group(3) or '') if cm else '',
+            'inspections': hist}
+
+
+def _kk_report(page):
+    """{'date', 'purpose', 'out', 'lines': [(item, tier, code, words)]} from
+    a report, or (None, why)."""
+    text = _lake_text(re.sub(r'<script.*?</script>|<style.*?</style>', ' ', page, flags=re.S | re.I))
+    dm = LAKE_DATE_RE.search(text)
+    pm = KK_PURPOSE_RE.search(text)
+    if not dm or not pm:
+        return None, 'no date or purpose'
+    purpose = ' '.join(pm.group(1).split())
+    date = _lake_iso(dm.group(1))
+    if not KK_ROUTINE_RE.match(purpose):
+        return {'date': date, 'purpose': purpose, 'out': set(), 'lines': []}, ''   # not read further
+    cut = page.find('OBSERVATIONS AND CORRECTIVE ACTIONS')
+    if cut < 0:
+        return None, 'no observations section'
+    grid, obs = page[:cut], page[cut:]
+    marks, out = 0, set()
+    for num, rest in LAKE_GRID_ROW_RE.findall(grid):
+        n = int(num)
+        if 1 <= n <= 29:
+            c = LAKE_CIRCLED_RE.search(rest)
+            if c:
+                marks += 1
+                if c.group(1).upper() == 'OUT':
+                    out.add(n)
+        elif 30 <= n <= 59:
+            x = LAKE_X_RE.match(rest)
+            if x and x.group(1).upper() == 'X':
+                out.add(n)
+    if marks < LAKE_MIN_GRID_MARKS:
+        return None, f'{marks} compliance marks in the grid'
+    # The header's risk factor count is not kept in step with the grid here
+    # (one count for an OUT 10 and an OUT 15, measured 2026-12-06): the rows
+    # matching the marked items is the completeness check.
+    lines = []
+    for num, sev, cell in KK_OBS_RE.findall(obs):
+        tier = LAKE_TIERS.get(sev.split(',')[0].strip().upper())
+        parts = re.split(r'<br\s*/?>', cell, maxsplit=1)
+        code_m = KK_CODE_RE.match(_lake_text(parts[0]))
+        words = KK_COS_RE.sub('', _lake_text(parts[1]) if len(parts) > 1 else '').strip()
+        lines.append((int(num), tier, ' '.join(code_m.group(1).split()) if code_m else '', words))
+    if {l[0] for l in lines} != out:
+        return None, 'the cited rows are not the items marked out'
+    return {'date': date, 'purpose': purpose, 'out': out, 'lines': lines}, ''
+
+
+def _kk_ships(name):
+    return _lake_ships(name)
+
+
+def _kk_record(fac, rid, report):
+    """The record for one routine inspection and how many of its lines state
+    no tier (Lake County's record, Kankakee's source)."""
+    rec, unknown = _lake_record(fac, (rid, report['date'], report['purpose'].title()), report)
+    rec.update(source=KK_SOURCE, source_url=KK_REPORT_URL.format(rid), source_id=f'kkil_{rid}')
+    return rec, unknown
+
+
+def fetch_kankakee(since_date=None, limit=None):
+    """
+    Fetch routine food inspections of Kankakee County, IL (see the section
+    notes). Window: since_date, never later than KK_REREAD_DAYS ago; test
+    mode two letters over KK_TEST_WINDOW_DAYS; no since and no limit
+    KK_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=KK_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=KK_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=KK_HISTORY_DAYS)).strftime(fmt)
+    test = bool(limit and not since_date)
+    letters = KK_TEST_LETTERS if test else KK_LETTERS
+    log.info(f"Fetching Kankakee County IL data (since={start}, {len(letters)} letters, workers={KK_WORKERS}, "
+             f"limit={limit})")
+
+    def list_letter(letter):
+        if _past_deadline():
+            return letter, None, 'deadline'
+        try:
+            return letter, _kk_letter(letter), ''
+        except requests.RequestException as e:
+            return letter, None, str(e)[:80]
+
+    listed, list_failed = {}, []
+    with ThreadPoolExecutor(max_workers=KK_WORKERS) as pool:
+        for letter, rows, why in pool.map(list_letter, letters):
+            if rows is None:
+                list_failed.append((letter, why))
+            else:
+                listed.update(rows)
+    for letter, why in list_failed:
+        _hold_window_start(KK_SOURCE, start, counted=(why != 'deadline'), key=f'letter:{letter}')
+    if list_failed:
+        log.warning(f"  Kankakee County IL: {len(list_failed)} letters not listed, held: {list_failed[:5]}")
+    if not test and not list_failed and len(listed) < KK_MIN_FACILITIES:
+        raise RuntimeError(f"Kankakee County IL: only {len(listed)} facilities listed; the site changed")
+    ids = sorted(listed, key=int)
+    log.info(f"  Kankakee County IL: {len(ids)} facilities listed")
+
+    def read_facility(fid):
+        if _past_deadline():
+            return fid, None, 'deadline'
+        try:
+            fac = _kk_facility(_lake_get(f'{KK_BASE}estab.cfm?facilityID={fid}'))
+        except requests.RequestException as e:
+            return fid, None, str(e)[:80]
+        return fid, fac, '' if fac else 'no report on the facility page'
+
+    todo, fac_failed, left_out, no_town = [], [], 0, 0
+    with ThreadPoolExecutor(max_workers=KK_WORKERS) as pool:
+        for fid, fac, why in pool.map(read_facility, ids):
+            if fac is None:
+                if why != 'no report on the facility page':
+                    fac_failed.append((fid, why))
+                continue
+            if not _kk_ships(fac['name']):
+                left_out += 1
+                continue
+            if not fac['city']:
+                no_town += 1
+                continue
+            for rid, date in fac['inspections']:
+                if date >= start:
+                    todo.append((fac, rid, date))
+    for fid, why in fac_failed:
+        _hold_window_start(KK_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{fid}')
+    if fac_failed:
+        log.warning(f"  Kankakee County IL: {len(fac_failed)} facility pages unread, held: {fac_failed[:5]}")
+    todo.sort(key=lambda t: (t[2], int(t[1])))                  # oldest first: a cut drops the newest tail
+    if limit:
+        todo = todo[-max(5, min(limit, 60)):]
+    log.info(f"  Kankakee County IL: {len(todo)} reports since {start} to read; {left_out} facilities left out "
+             f"by name{f', {no_town} with no Illinois town' if no_town else ''}")
+
+    def read_report(item):
+        fac, rid, date = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            report, why = _kk_report(_lake_get(KK_REPORT_URL.format(rid)))
+        except requests.RequestException as e:
+            return item, None, str(e)[:80]
+        if report and report['date'] != date:
+            return item, None, "the report is another day's"
+        return item, report, why
+
+    results, unread, unknown, cited, purposes = [], [], 0, 0, collections_Counter()
+    with ThreadPoolExecutor(max_workers=KK_WORKERS) as pool:
+        for (fac, rid, date), report, why in pool.map(read_report, todo):
+            if report is None:
+                unread.append((date, rid, why))
+                continue
+            purposes[report['purpose']] += 1
+            if not KK_ROUTINE_RE.match(report['purpose']):
+                continue
+            rec, unk = _kk_record(fac, rid, report)
+            unknown += unk
+            cited += len(rec['violations'])
+            results.append(rec)
+    log.info(f"  Kankakee County IL: purposes {dict(purposes.most_common(8))}")
+    for date, rid, why in unread:
+        _hold_freshness(KK_SOURCE, date, counted=(why != 'deadline'), key=rid)
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  Kankakee County IL: {len(unread)} reports unread, held: {dict(whys.most_common(6))}")
+    if unknown:
+        log.warning(f"  Kankakee County IL: {unknown} of {cited} cited lines state no tier (form item tier)")
+    if cited >= 50 and unknown * 5 > cited:
+        raise RuntimeError(f"Kankakee County IL: {unknown} of {cited} cited lines state no tier; the report changed")
+    cut = (sum(1 for _, w in list_failed if w == 'deadline') + sum(1 for _, w in fac_failed if w == 'deadline')
+           + sum(1 for _, _, w in unread if w == 'deadline'))
+    bad = len(list_failed) + len(fac_failed) + len(unread)
+    if len(unread) >= KK_UNREAD_ERROR_MIN and len(unread) * 2 > len(results) and not cut:
+        raise RuntimeError(f"Kankakee County IL: {len(unread)} of {len(todo)} reports unread; the report changed")
+    if list_failed or fac_failed or len(unread) * 20 > max(20, len(todo)):
+        _set_group_status(KK_GROUP, 'skipped' if cut == bad else 'error',
+                          f"{len(list_failed)} letters not listed, {len(fac_failed)} facilities and "
+                          f"{len(unread)} reports unread")
+    results.sort(key=lambda r: r['inspection_date'])
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"Kankakee County IL: {len(results)} routine inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── CAMDEN COUNTY, NJ (Tyler healthinspections.us, New Jersey form F-35) ────
 # The Camden County Department of Health and Human Services (Cherry Hill,
 # Camden, Gloucester Township, Voorhees, Pennsauken, Haddonfield; across the
@@ -32102,6 +32385,7 @@ def main():
             (('ventura', 'oxnard'), EC_SITES['ventura']['group'], fetch_ventura),
             (('lakeil', 'waukegan'), LAKE_GROUP, fetch_lake_il),
             (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj),
+            (('kankakee', 'kankakeeil'), KK_GROUP, fetch_kankakee),
             (('healthspacewi', 'milwaukee', 'waukesha', 'greenbay'), HSP_GROUP, fetch_healthspace_wi),
             (('kentucky', 'lexington'), KY_GROUP, fetch_kentucky),
             (('indianapolis', 'marioncountyin'), MARI_GROUP, fetch_marion_in),

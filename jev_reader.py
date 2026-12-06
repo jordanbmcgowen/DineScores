@@ -1801,6 +1801,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Lake County, IL (2026-11-30): the county prints P / PF / C on every
     # cited provision of its report; no score published.
     'Lake County IL Health Department',
+    # Kankakee County, IL (2026-12-06): the same vendor's report, the
+    # county's P / PF / C on every cited provision; no score published.
+    'Kankakee County IL Health Department',
     # Maine and Southwest District Health ID (2026-12-03): no score; the
     # state's critical mark / the severity each citation states.
     'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
@@ -1941,6 +1944,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Lake County, IL (2026-11-30): the county prints P / PF / C on every
     # cited provision of its report; no score published.
     'Lake County IL Health Department',
+    # Kankakee County, IL (2026-12-06): the same vendor's report, the
+    # county's P / PF / C on every cited provision; no score published.
+    'Kankakee County IL Health Department',
     # Maine and Southwest District Health ID (2026-12-03): no score; the
     # state's critical mark / the severity each citation states.
     'Maine CDC Health Inspection Program', 'Southwest District Health (ID)',
