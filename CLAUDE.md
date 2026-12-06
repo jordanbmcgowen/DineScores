@@ -94,7 +94,8 @@ Grove; from the department's seven-day feed, no history) and, since
 2026-12-03, Oregon outside Portland: 26 county departments on the
 MyHealthDepartment portal (Eugene, Salem, Medford, Bend, Albany,
 Corvallis, Roseburg, Grants Pass, Klamath Falls, the coast, eastern
-Oregon))
+Oregon) and, since 2026-12-06, Kankakee County IL (Kankakee, Bourbonnais,
+Bradley, Manteno, Momence))
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -598,13 +599,13 @@ people covered per unit of work:
   that does not exist has no DNS record and a path that does not exist
   answers 404, so every US county name was tried as `<county>-<st>.` host
   and as a path, and every city over 25,000 people as a host. Live and
-  not built: **Kankakee** and **Tazewell** counties
-  IL and **Idaho North Central District** (`il.../kankakee`,
+  not built: **Tazewell** county IL (newest report June 2026 on
+  2026-12-06) and **Idaho North Central District** (`il.../kankakee`,
   `il.../tazewell`, `id.../idaho`: the older search.cfm template, Kankakee
-  with scores), and the publicportals SPA tenants the `_tp_fetch` family
-  could read with a `build` function each: **Iroquois IL**, **Wabash
-  IN** and **San Angelo TX** (`sanangelo-tx.`), none of the three checked
-  for freshness (Mendocino County CA shipped 2026-11-30 from its full
+  with scores), and the publicportals SPA tenants **Iroquois IL**, **Wabash IN**
+  and **San Angelo TX**: all three stale (newest rows 2024-06, 2025-04,
+  2026-05 on 2026-12-06); Kankakee County shipped 2026-12-06 (its
+  invariant) (Mendocino County CA shipped 2026-11-30 from its full
   reports, see its invariant). Each tenant names its own search filters: ask
   `API/index.cfm/filters` first (Madison County IN shipped 2026-11-30 that
   way, see its invariant). Dead or stale: Champaign IL (nothing after
@@ -2716,6 +2717,30 @@ read yet. The ones worth building next:
   reads are dropped (`city_deny`, the reverse of `city_allow`, built from
   `TN_METRO_CITIES`) and rows with no city too. About 1,200 detail pages a
   week. `metro` is ''.
+
+- **Kankakee County IL is the older Tyler template: its date filter is
+  ignored.** `fetch_kankakee` (`KK_`, group 'Kankakee County IL', Sundays,
+  2026-12-06) reads `kankakee-il.healthinspections.us/kankakee`: every range
+  answers the same 100 facilities, so each run lists every facility by
+  first letter (`search.cfm?searchType=letter&srchLetter=`, 10 a page; a
+  letter at the 100 cap raises), opens every facility page (665, about
+  eight minutes at 3 workers; each lists EVERY report) and reads the
+  reports in the window (`_kk_report`). The report is Lake County's 2017
+  FDA form with the county's P / PF / C on each cited row and the
+  inspector's words after the provision's text (the text never ships; a
+  trailing 'COS' or '(Correct By: ...)' is cut). 100 - 5P - 2PF - C over
+  the rows (`_lake_record`). A report is complete when its rows cite
+  exactly the items the grid marks out; the header's risk factor count is
+  NOT kept in step with the grid (1 over two OUT items) and is not checked.
+  'ORIGINAL INSPECTION' only: follow-ups, complaints, pre-opening and
+  'OTHER' visits (risk assessments) are not read further. A name filed as
+  '<company> DBA <trade name>' ships the trade name (`KK_DBA_RE`: the
+  Dunkin' stores sit under their franchisee's commissary). Schools, child
+  care, pantries, dollar stores, trucks and care homes go by name (Lake's
+  rule). Window never later than `KK_REREAD_DAYS` (30) ago. Sample
+  (2026-09-01 on): 177 routine inspections, A 120, B 35, C 13, F 9 (all by
+  score: inspectors cite a median of five rows). Tests:
+  `tests/test_kankakee_il.py`.
 
 ## Jev violation reader
 
