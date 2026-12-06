@@ -80,6 +80,16 @@
    },
    "latest": "2026-11-06"
   },
+  "Barry-Eaton District MI": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-03",
+    "records": 701,
+    "status": "ok"
+   },
+   "latest": "2026-10-06"
+  },
   "Berkeley CA": {
    "last_run": {
     "at": "2026-11-30",
@@ -119,6 +129,16 @@
     "status": "ok"
    },
    "latest": "2026-09-08"
+  },
+  "Calhoun County MI": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 769,
+    "status": "ok"
+   },
+   "latest": "2026-12-04"
   },
   "Cambridge MA": {
    "last_run": {
@@ -250,6 +270,16 @@
    },
    "latest": "2026-11-29"
   },
+  "District Health Department 4 MI": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-03",
+    "records": 403,
+    "status": "ok"
+   },
+   "latest": "2025-11-12"
+  },
   "Eastern Idaho": {
    "last_run": {
     "at": "2026-12-03",
@@ -350,6 +380,16 @@
     "latest": "2026-12-04",
     "records": 395,
     "status": "error"
+   },
+   "latest": "2026-12-04"
+  },
+  "Jackson County MI": {
+   "last_run": {
+    "at": "2026-12-06",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 117,
+    "status": "ok"
    },
    "latest": "2026-12-04"
   },
@@ -1100,7 +1140,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261206T061629Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261206T064047Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1111,45 +1151,45 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 5434,
-    "regex": 546
+    "jev": 2343,
+    "regex": 356
    },
    "summary": {
-    "jev": 5497,
-    "regex": 483
+    "jev": 2368,
+    "regex": 331
    }
   },
-  "distinct_texts": 5903,
-  "elapsed_s": 63.5,
+  "distinct_texts": 856,
+  "elapsed_s": 28.0,
   "f_vs_regex": {
-   "agree": 2446,
-   "jev_only": 4,
-   "regex_only": 6
+   "agree": 1098,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 5980,
-  "lines_with_judgment": 5980,
+  "lines": 2699,
+  "lines_with_judgment": 2699,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 3,
-   "hazard_verified_alone": 134,
-   "input_tokens": 20141292,
-   "latency_max": 0.5354983806610107,
-   "latency_total": 125.56263875961304,
-   "lines_asked": 5900,
-   "lines_cached": 3,
+   "hazard_changed_on_verify": 7,
+   "hazard_verified_alone": 43,
+   "input_tokens": 2829093,
+   "latency_max": 0.4265735149383545,
+   "latency_total": 19.940850973129272,
+   "lines_asked": 806,
+   "lines_cached": 50,
    "lines_fallback": 0,
-   "lines_judged": 5900,
+   "lines_judged": 806,
    "mode": "decide",
-   "output_tokens": 3417624,
+   "output_tokens": 481149,
    "request_failures": 0,
-   "requests": 626
+   "requests": 111
   },
   "record_errors": 0,
-  "records": 4082,
-  "records_with_violations": 2456,
+  "records": 1990,
+  "records_with_violations": 1098,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1241,6 +1281,16 @@
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-24"
   },
+  "Barry-Eaton District Health Department (MI)": {
+   "group": "Barry-Eaton District MI",
+   "hold": {
+    "date": "2026-10-07",
+    "failures": {
+     "2026-10-07|740b9938-02af-4da2-bebd-7d9d80bc8c3d": 1
+    }
+   },
+   "latest": "2026-10-06"
+  },
   "Bayfield County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-20"
@@ -1302,6 +1352,10 @@
   "Cabell-Huntington WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-30"
+  },
+  "Calhoun County Public Health Department (MI)": {
+   "group": "Calhoun County MI",
+   "latest": "2026-12-04"
   },
   "Cambridge Inspectional Services": {
    "group": "Cambridge MA",
@@ -1568,6 +1622,16 @@
    "group": "District Health Department 10 MI",
    "latest": "2026-11-29"
   },
+  "District Health Department #4 (MI)": {
+   "group": "District Health Department 4 MI",
+   "hold": {
+    "date": "2025-11-13",
+    "failures": {
+     "2025-11-13|3c84ccf4-4e0f-476e-8e51-1ba48875b7b2": 1
+    }
+   },
+   "latest": "2025-11-12"
+  },
   "Douglas County CO Health Dept": {
    "group": "MHD metros",
    "latest": "2026-11-24"
@@ -1822,6 +1886,10 @@
   "Island County WA Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-11-20"
+  },
+  "Jackson County Health Department (MI)": {
+   "group": "Jackson County MI",
+   "latest": "2026-12-04"
   },
   "Jackson County IL Health Dept": {
    "group": "MHD metros (Thursday)",
