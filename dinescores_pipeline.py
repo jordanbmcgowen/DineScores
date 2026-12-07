@@ -21957,6 +21957,14 @@ def geocode_missing_coords(records, nominatim_fallback_cap=None):
     if not missing:
         log.info("All records have coordinates, no geocoding needed")
         return
+    if _backfill_until():
+        # A history chunk re-reads stored restaurants: both merge paths keep
+        # their coordinates, and a new one without a pin is the
+        # geocode-backlog job's (lat IS NULL), so tens of thousands of Census
+        # lookups would buy nothing here.
+        log.info(f"Backfill chunk: {len(missing)} records without coordinates left to the stored "
+                 f"pins and the geocode backlog")
+        return
     log.info(f"Geocoding {len(missing)} records missing coordinates (Census batch)...")
     geocoded = geocode_census_batch(missing)
 
@@ -34673,8 +34681,10 @@ def main():
         socrata_jobs['Seattle'] = _seattle
     if 'florida' in args.cities or 'miami' in args.cities:
         def _florida():
+            # an explicit --since-date backfill is uncapped (weekly mode's
+            # 50,000 would cut a fiscal year short and skip the archives)
             data = fetch_florida(since_date=(str(api_since('Florida'))[:10] if since_date else None),
-                                 limit=record_limit)
+                                 limit=None if args.since_date and args.mode != 'test' else record_limit)
             geocode_missing_coords(data)
             return data
         socrata_jobs['Florida'] = _florida
@@ -34716,7 +34726,8 @@ def main():
             since_date=api_since('Montgomery County'), limit=record_limit)
     if 'sc' in args.cities or 'southcarolina' in args.cities:
         socrata_jobs['South Carolina'] = lambda: fetch_sc(
-            since_date=api_since('South Carolina'), limit=record_limit)
+            since_date=api_since('South Carolina'),
+            limit=None if args.since_date and args.mode != 'test' else record_limit)
     if 'fairfax' in args.cities:
         socrata_jobs['Fairfax County'] = lambda: fetch_fairfax(
             since_date=api_since('Fairfax County'), limit=record_limit)
