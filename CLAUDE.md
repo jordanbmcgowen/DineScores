@@ -916,7 +916,11 @@ read yet. The ones worth building next:
   'skipped' (`_MHD_DEADLINE_CUT`). Fetchers that ship part of their window
   report it with `_set_group_status` so the run goes red.
   MHD details run oldest-first so a ban or deadline cut drops the newest
-  tail. Register every new fetch group with `_record_group`.
+  tail; a page that failed on two passes with no ban in force is held
+  COUNTED even in a banned run (`_mhd_hold_unreadable`, at most
+  `MHD_OWN_FAILURE_MAX` per jurisdiction), or one bad page pins the window
+  at its date for good (Tennessee's ZIP-prefix search sat at 2026-09-10 for
+  three Thursdays). Register every new fetch group with `_record_group`.
 - **MHD history backfills need score calibration.** Search-only backfills
   (no detail pages) are safe ONLY where the portal's `score` field is a
   real 0-100 score (Dallas, Plano, Frisco, Fort Worth, Portland-metro OR,
