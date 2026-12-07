@@ -177,6 +177,13 @@ Cloudflare Pages builds on deploy, serves public/
   (CRITICAL / WARNING / INFO) with plain wording from `src/findingText.js`
   (code citations and item numbers stripped from the verbatim; pure, `node
   tests/test_finding_text.mjs`); the inspector's full text opens on tap.
+  Since 2026-12-07 every inspection is selectable (the date chips, the
+  "Every inspection" rows, the track-record bars) and "What they found"
+  shows that inspection's own lines from `/history`, newest by default
+  (`src/findings.js`, `node tests/test_findings.mjs`): every line, with its
+  severity, not only the summary phrases, so an A that cited eight items
+  shows eight findings. An inspection with no line says whether it was a
+  clean 100 or a department that publishes no detail (`emptyFindingsNote`).
   Headings, names and grade letters use Bricolage Grotesque (`font-display`,
   self-hosted via @fontsource), body text Inter. Every surface has a dark
   variant (the moon/sun toggle, `html.dark`).
@@ -300,7 +307,8 @@ Cloudflare Pages builds on deploy, serves public/
   `near_me`, `near_me_alert_shown/_dismiss`, `locate`, `select_restaurant`
   and `view_report` (with `via`), `open_stack`, `sort_change`,
   `theme_toggle` (plus a `theme` user property), `share`, `directions`,
-  `official_record`, `finding_expand`. The restaurant, city and state pages
+  `official_record`, `finding_expand`, `select_inspection` (with `via` and
+  `latest`). The restaurant, city and state pages
   send events too, from links marked with `evAttrs` (`functions/_lib/seo.js`;
   one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
   `restaurant_page`, `city_page`), `official_record` (via `page`,
@@ -1965,15 +1973,66 @@ read yet. The ones worth building next:
   title itself says "backflow devices": judge the notes, not the title).
   Montgomery skips visits whose comments say no inspection was done and caps
   a closure at 65. Both carry `metro` 'Philadelphia'.
-- **North Carolina is the state's CDP site, one CSV export per county.**
-  `fetch_north_carolina` reads `public.cdpehs.com/NCENVPBL` county by county
-  (`ESTTST_CTY` = the county's alphabetical number), a date-filter postback
-  then the CSV export, header checked. Official 0-100 score only (no
-  violations: those are one postback per inspection), floored, so an 89.5
-  stays the B the state's card shows. Types 1 Restaurant, 2 Food Stand and
-  30 Meat Market ship; Wake County is skipped (`fetch_wake`). No holds: every
-  run re-reads `NC_REREAD_DAYS` (35); an unreadable county makes the group
-  'error'.
+- **North Carolina is the state's CDP site; each inspection's cited items
+  are one postback away.** `fetch_north_carolina` reads
+  `public.cdpehs.com/NCENVPBL` county by county (`ESTTST_CTY` = the county's
+  alphabetical number), a date-filter postback then the page as an HTML
+  table (`_NcTable`). The official 0-100 score ships floored, so an 89.5
+  stays the B the state's card shows. Since 2026-12-07 every row's
+  "Violation Details" postback is followed to its report
+  (`_nc_violation_page`): each cited 2017 FDA form item, its demerits and
+  the inspector's comment, read only when name, date and score are the
+  row's and the demerits add up to 100 - score (220 of 220 sampled). Until
+  then the score shipped alone and a Charlotte Pizza Hut at 94 with eight
+  cited items read "No violations listed" (the owner's example).
+  `_nc_comment` keeps what was seen and what was corrected and drops the
+  citation, title, tier mark, rule text and contacts; a line with nothing
+  else ships the item's title (the pest and sewage items in the registered
+  wording). The tier is the county's printed mark, else the Food Code's,
+  else the item's usual one, and only labels the line. Types 1 Restaurant, 2
+  Food Stand and 30 Meat Market ship; Wake County is skipped (`fetch_wake`).
+  An unread report drops and holds its inspection; given up, it ships the
+  score alone. Every run re-reads `NC_REREAD_DAYS` (35); an unreadable
+  county makes the group 'error'. Tests: `tests/test_nc_findings.py`.
+- **Florida's and South Carolina's cited lines (2026-12-07).** Florida
+  (`_fl_details`): each inspection with a violation has its own page,
+  `inspectionDetail.asp?InspVisitID=<visit>&id=<licence>` (both ids are in
+  the extract), listing every cited row with the state's tier word and the
+  inspector's words; a page is read only when its date and High Priority /
+  Intermediate / Basic counts are the extract's and its rows match the
+  extract's per-item counts (122 of 122 live pages, about 0.1 s each at
+  `FL_DETAIL_WORKERS` 10). The state's standard sentence for the code is
+  kept (it says what was wrong), its boilerplate (training vendors, plan
+  review links, phone numbers) is not. An unread page drops and holds;
+  given up, the counts ship alone. Earlier fiscal years come from DBPR's
+  workbooks (`FL_ARCHIVE_URL`, read when a window starts before July 1).
+  South Carolina (`_sc_details`): every inspection's PDF report
+  (`pubdoc.dhec.sc.gov/inspection/<AuditResultGlobalID>.pdf`, the Department
+  of Agriculture's form, read by `_oc_pdf_text_rows`): the state's Points
+  are the score now, capped by the posted letter (`SC_GRADE_CAP`: B 89, C
+  79), so the old 95/85/75 per letter is gone and an A the state gave at 88
+  reads as a B; each section in the "Fail Notes Summary" is a line at the
+  tier it prints (chapter 8 / 9 rules print none: core), the inspector's
+  words with the state's "(Not) Corrected - Verification Required" and
+  "Consecutive Violation ... Enforcement" tags turned into "Corrected
+  during inspection." and "Repeat violation."; 8-404.11 (a voluntary
+  closure) caps at 65. A report is read only when its date and letter are
+  the row's and the form's cited sections are the summary's (84 of 84
+  sampled). A follow-up keeps the routine visit's letter; one at 100 ships
+  no line (it can reprint a corrected finding). Unread: dropped and held,
+  given up the letter alone. `FL_DETAILS=0` / `SC_DETAILS=0` skip the
+  reads. Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+- **A history backfill chunk ends at `until_date` and never touches
+  holds.** `refresh-data.yml`'s `until_date` input sets
+  `BACKFILL_UNTIL_DATE` (`_backfill_until`; `NC_`, `FL_`, `SC_UNTIL_DATE`
+  per source), which North Carolina, Florida and South Carolina honour.
+  While it is set `_hold_freshness` and `_hold_given_up` do nothing and
+  `_record_group` clears no hold, so an old window can neither pull a
+  source's latest back months nor clear a weekly hold; an unread record is
+  only dropped and its stored row stays. `fetch_minutes` and `jev_minutes`
+  (at most 320 together) give a chunk whose lines all need Jev more time to
+  read them. The three states' history backfill (started 2026-12-07,
+  in chunks through Jev) runs this way.
 - **Salt Lake County UT is CDP too, but with no date filter.**
   `fetch_salt_lake` reads `public.cdpehs.com/UTENVPBL` (the session id is
   in the URL): the establishment list filtered to 'Food Service' (~5,600

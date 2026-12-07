@@ -2094,6 +2094,12 @@ SOURCE_TIER_SOURCES = frozenset({
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.
     'Camden County NJ Department of Health',
+    # 2026-12-07: the three statewide sources that publish each inspection's
+    # cited lines beside the official score: North Carolina (the county's
+    # (P) / (Pf) / (C) and demerits per item), Florida (High Priority /
+    # Intermediate / Basic per line, matching the extract's counts) and South
+    # Carolina (the tier the report prints per cited section, its Points).
+    'North Carolina county health departments', 'Florida DBPR', 'SC DPH Food Grades',
 })
 # Sources whose tier was bounded by a per-item rule the stored row no longer
 # carries (Chicago's item number, NYC's critical flag): a stored core line

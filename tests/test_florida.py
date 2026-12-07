@@ -20,8 +20,15 @@ class FloridaTests(unittest.TestCase):
     def setUp(self):
         self.rows = list(csv.reader(io.StringIO(FIXTURE.read_text())))
         self.header = [c.strip() for c in self.rows[0]]
+        # the inspection pages have their own tests (test_florida_findings)
+        patcher = mock.patch.dict(dp.os.environ, {'FL_DETAILS': '0'})
+        patcher.start()
+        self.addCleanup(patcher.stop)
     def parse(self, rows=None, **kwargs):
-        return dp._parse_florida_rows(iter(self.rows if rows is None else rows), 'fixture', **kwargs)
+        out = dp._parse_florida_rows(iter(self.rows if rows is None else rows), 'fixture', **kwargs)
+        for r in out:
+            r.pop('_fl_ids', None); r.pop('_fl_items', None)
+        return out
     def test_county_scope_and_score_identity(self):
         coast = self.parse(counties=bf.COUNTIES)
         self.assertGreater(len(self.parse()), len(coast))
