@@ -105,6 +105,8 @@ Baltimore City MD (the Health Department's own reports) and, since
 2026-12-07, Albuquerque NM (the city's Environmental Health scores) and New
 Hampshire statewide (DHHS Food Protection; not the 15 self-inspecting
 towns: Manchester, Nashua, Concord, Portsmouth, Dover, Keene ...)
+and Fresno County CA (Fresno, Clovis, Sanger, Selma, Reedley; the
+county's inspection report PDFs)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -2986,14 +2988,53 @@ read yet. The ones worth building next:
   care homes, churches and dairy-farm licences ('DFA - ') go by name, a
   licence outside NH by state. No holds; `NH_REREAD_DAYS` (60) back.
   Tests: `tests/test_albuquerque_nh.py`.
+- **Fresno County CA is read from one text PDF per inspection.**
+  `fetch_fresno` (`FRES_`, slug `fresno`, Sundays, 2026-12-07) reads the
+  county's Environmental Health Document Portal
+  (www.fresnohealthinspections.com, ASP.NET Core and Kendo): the search
+  form (anti-forgery token, POST `/search-results/inspection` with
+  `searchDocType` 'Inspection Reports' and `searchStartDate` M/D/YYYY)
+  answers every facility with a report filed since that day, embedded in
+  the page as JSON (the embedded count must equal the stated total), then
+  `/search-results/inspection/facility?id=FA...` lists each facility's
+  documents, and every 'FOOD Facility Routine Inspection' in the window is
+  downloaded (`/return-document?id=`; a transient 500 "Document not found"
+  is retried). The report (`_fres_report`, read by position with
+  `_oc_pdf_text_rows`) has the header, "Violations / Not in compliance"
+  (each item 'NN. title', 'Violation:' code text, 'Comments:' the
+  inspector's words, 'Remedy:' advice), the temperature log, "Observed and
+  in Compliance" and General Comments. Items are keyed with their letter
+  ('1a', '1b'). No score and no major / minor mark is printed, so it is
+  scored like Tehama County: each form item once, 1-23 priority foundation,
+  the rest core; item 51 (an imminent health hazard) cited caps at 65. A
+  line is 'NN: <the words>' without the corrective sentences inspectors
+  start with '*'; an item with no words ships its title (vermin and sewage
+  in the registered wording). Unread and held: pages missing (the footers'
+  'Page N of M' against the pages read), an item both cited and in
+  compliance, no date. About one report in twelve prints its first page's
+  visit row, Time In and permit type in a font the reader cannot decode:
+  the footer dates it, but with no permit type it cannot be told from a
+  school or jail kitchen and ships nothing (not held). Only 'Permanent
+  Food Facility - ' types ship, not school cafeterias, commissaries,
+  markets, satellite or CalCode-water permits. A report with neither
+  section (a business found closed) ships nothing. No holds on the window;
+  every run re-reads `FRES_REREAD_DAYS` (30). The site is slow at times (a
+  search once took over 180 s; it is tried `FRES_SEARCH_TRIES` times): a
+  week took 13 minutes on 2026-12-07 (222 facilities, 176 reports; A 89,
+  B 10 of 99 shipped). Tests:
+  `tests/test_fresno.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail
   endpoints are not used either). Iowa's SAFHER (Appian) portal answers
   again, with no reCAPTCHA key; violations are only in a PDF per
-  inspection since 2026-10-20. Connecticut: town and district sites only;
+  inspection since 2026-10-20, and the public inspection list trails the
+  facilities' "most recent inspection" dates by months (re-checked the same
+  day). Connecticut: Chatham Health District is the only readable source;
   Fairfield publishes monthly scanned PDFs (183 pages of images for
-  November), a candidate for Jev's image reading, not for the text reader.
+  November), Naugatuck Valley a scanned PDF per report and the Northeast
+  District a LogicalDoc archive of scans: candidates for Jev's image
+  reading, not for the text reader.
 
 ## Jev violation reader
 
