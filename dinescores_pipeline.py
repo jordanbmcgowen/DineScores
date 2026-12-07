@@ -26246,14 +26246,13 @@ def _bal_build(fac, date, rep):
         if rep['obs'] and all(int(re.sub(r'\D', '', i)) >= 35 for i, _ in rep['obs']):
             return None, 'an opening approval or note, not an inspection'
         # The inspector ticked no purpose (about one report in ten, with
-        # the grid and observations filled in): a follow-up reprints the
-        # grid too, so the visit cannot be told from a routine one. Left
-        # out, never held: a re-read finds the same blank box.
-        return None, 'no purpose ticked (visit type unknown)'
+        # the grid and observations filled in). Owner decision 2026-12-07:
+        # such a report ships when its whole critical grid reads, graded
+        # like any other; the visit type is simply not known.
     if len(rep['critical']) != len(BAL_CRITICAL_ITEMS):
         return None, 'unread: the critical items were not read'
-    if not rep['purposes'] & BAL_SHIP_PURPOSES or rep['purposes'] & {'Follow-up', 'Complaint',
-                                                                     'Outbreak Investigation'}:
+    if rep['purposes'] and (not rep['purposes'] & BAL_SHIP_PURPOSES
+                            or rep['purposes'] & {'Follow-up', 'Complaint', 'Outbreak Investigation'}):
         return None, 'not a comprehensive or monitoring visit'
     closed = any(item == '40' for item, _ in rep['obs'])
     cited = {i for i, s in rep['critical'].items() if s == 'OUT'} | set(rep['grp'])
