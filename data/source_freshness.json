@@ -816,8 +816,8 @@
    "last_run": {
     "at": "2026-12-07",
     "detail": "1 report(s) not read; held for the next run",
-    "latest": "2026-12-07",
-    "records": 30548,
+    "latest": "2026-05-30",
+    "records": 31161,
     "status": "ok"
    },
    "latest": "2026-12-07"
@@ -1023,12 +1023,15 @@
    "latest": "2026-12-01"
   },
   "South Carolina": {
+   "fail_streak": 1,
    "last_run": {
+    "alert": false,
     "at": "2026-12-07",
-    "detail": "35 inspection report(s) not read, held",
-    "latest": "2026-12-03",
-    "records": 22990,
-    "status": "ok"
+    "detail": "13606 inspection reports unreadable; 13606 inspection report(s) not read, held",
+    "fail_streak": 1,
+    "latest": "2026-05-31",
+    "records": 11440,
+    "status": "error"
    },
    "latest": "2026-12-03"
   },
@@ -1164,7 +1167,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261207T220528Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261207T234456Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1175,51 +1178,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 35929,
-    "regex": 188833
+    "jev": 25429,
+    "regex": 147543
    },
    "summary": {
-    "jev": 197311,
-    "regex": 27451
+    "jev": 151559,
+    "regex": 21413
    }
   },
-  "distinct_texts": 203386,
-  "elapsed_s": 1913.1,
+  "distinct_texts": 161308,
+  "elapsed_s": 1188.4,
   "f_vs_regex": {
-   "agree": 44686,
-   "jev_only": 191,
-   "regex_only": 67
+   "agree": 32968,
+   "jev_only": 122,
+   "regex_only": 41
   },
-  "lines": 224762,
-  "lines_with_judgment": 224762,
+  "lines": 172972,
+  "lines_with_judgment": 172972,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 164,
-   "hazard_not_asked": 160010,
-   "hazard_verified_alone": 6678,
-   "input_tokens": 281362564,
-   "latency_max": 2.3005428314208984,
-   "latency_total": 5306.475482463837,
-   "lines_asked": 203336,
-   "lines_cached": 50,
+   "hazard_changed_on_verify": 99,
+   "hazard_not_asked": 121025,
+   "hazard_verified_alone": 3423,
+   "input_tokens": 205745858,
+   "latency_max": 1.3039307594299316,
+   "latency_total": 2740.3637166023254,
+   "lines_asked": 151787,
+   "lines_cached": 9521,
    "lines_fallback": 0,
-   "lines_judged": 203336,
+   "lines_judged": 151787,
    "mode": "decide",
-   "output_tokens": 75820803,
+   "output_tokens": 55779806,
    "questions_asked": {
     "category": 0,
-    "hazard": 43326,
-    "summary": 203336
+    "hazard": 30762,
+    "summary": 151787
    },
    "request_failures": 0,
-   "requests": 23623
+   "requests": 16072
   },
   "record_errors": 0,
-  "records": 53538,
-  "records_with_violations": 44944,
+  "records": 42601,
+  "records_with_violations": 33131,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
