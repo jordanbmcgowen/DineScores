@@ -84,17 +84,14 @@
    "latest": "2026-11-10"
   },
   "Baltimore City MD": {
-   "fail_streak": 1,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-06",
-    "detail": "479 reports or facilities unread (held)",
-    "fail_streak": 1,
+    "at": "2026-12-07",
+    "detail": "",
     "latest": "2026-12-03",
-    "records": 3689,
-    "status": "error"
+    "records": 4109,
+    "status": "ok"
    },
-   "latest": "2026-10-21"
+   "latest": "2026-11-08"
   },
   "Barry-Eaton District MI": {
    "last_run": {
@@ -1165,7 +1162,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261206T215605Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261207T131106Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1176,51 +1173,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 137382,
-    "regex": 42597
+    "jev": 23646,
+    "regex": 5615
    },
    "summary": {
-    "jev": 155460,
-    "regex": 24519
+    "jev": 26890,
+    "regex": 2371
    }
   },
-  "distinct_texts": 85813,
-  "elapsed_s": 357.6,
+  "distinct_texts": 18246,
+  "elapsed_s": 53.0,
   "f_vs_regex": {
-   "agree": 40583,
-   "jev_only": 293,
-   "regex_only": 446
+   "agree": 3700,
+   "jev_only": 3,
+   "regex_only": 14
   },
-  "lines": 179979,
-  "lines_with_judgment": 179979,
+  "lines": 29261,
+  "lines_with_judgment": 29261,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 103,
-   "hazard_not_asked": 14503,
-   "hazard_verified_alone": 1094,
-   "input_tokens": 28980918,
-   "latency_max": 0.5286576747894287,
-   "latency_total": 481.1830983161926,
-   "lines_asked": 19465,
-   "lines_cached": 66348,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 691,
+   "hazard_verified_alone": 33,
+   "input_tokens": 1860555,
+   "latency_max": 0.4319450855255127,
+   "latency_total": 18.471491813659668,
+   "lines_asked": 1191,
+   "lines_cached": 17055,
    "lines_fallback": 0,
-   "lines_judged": 19465,
+   "lines_judged": 1191,
    "mode": "decide",
-   "output_tokens": 7517414,
+   "output_tokens": 461377,
    "questions_asked": {
     "category": 0,
-    "hazard": 4962,
-    "summary": 19465
+    "hazard": 500,
+    "summary": 1191
    },
    "request_failures": 0,
-   "requests": 2717
+   "requests": 133
   },
   "record_errors": 0,
-  "records": 74562,
-  "records_with_violations": 41322,
+  "records": 4109,
+  "records_with_violations": 3717,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1741,41 +1738,13 @@
    ],
    "group": "Baltimore City MD",
    "hold": {
-    "date": "2026-10-22",
+    "date": "2026-11-09",
     "failures": {
-     "2026-10-22|A1 CONVENIENCE|2012 DENISON ST|2026-10-22": 1,
-     "2026-10-26|DJ GROCERY LLC|1742 W NORTH AVE|2026-10-26": 1,
-     "2026-10-27|HIP HOP FISH AND CHICKEN HALAL|535 DUNDALK AVE|2026-10-27": 1,
-     "2026-10-28|CALIFORNIA GROCERY LLC|923 N EDEN ST|2026-10-28": 1,
-     "2026-10-28|LA ISLA TAVERN|3230 E FAIRMOUNT AVE|2026-10-28": 1,
-     "2026-10-28|NIHAO|2322 BOSTON ST|2026-10-28": 1,
-     "2026-10-29|CALIFORNIA GROCERY LLC|923 N EDEN ST|2026-10-29": 1,
-     "2026-11-02|KUKU'S ADDIS FUSION|416-418 E 30TH ST|2026-11-02": 1,
-     "2026-11-02|SANJIDA MINI MART LLC|219 N HOWARD ST|2026-11-02": 1,
-     "2026-11-04|ALAMEDA CARRYOUT|5668 THE ALAMEDA|2026-11-04": 1,
-     "2026-11-05|GARIBALDI'S PIZZA|4100 FALLS RD|2026-11-05": 1,
-     "2026-11-09|HYATT REGENCY BALTIMORE (MARKET)|300 LIGHT ST|2026-11-09": 1,
-     "2026-11-09|LIDL|1504 HAVENWOOD RD|2026-11-09": 1,
-     "2026-11-09|LIDL|5950 BELAIR RD|2026-11-09": 1,
-     "2026-11-10|BIG BOYS CARRYOUT 3|1539 BUSH ST|2026-11-10": 1,
-     "2026-11-10|SUBWAY #11606|55 MARKET PL|2026-11-10": 1,
-     "2026-11-12|BIG BROTHER MINI MART|2401 JEFFERSON ST|2026-11-12": 1,
-     "2026-11-13|TASTE OF THE CARIBBEAN [STALL #105]|1400 W PATAPSCO AVE|2026-11-13": 1,
-     "2026-11-16|ZELLA'S PIZZERIA|1145 HOLLINS ST|2026-11-16": 1,
-     "2026-11-17|G & G SUPERMARKET INC.|2344 ANNAPOLIS RD|2026-11-17": 1,
-     "2026-11-17|THE BEE GEE'S LOUNGE|4528 HARFORD RD|2026-11-17": 1,
-     "2026-11-18|LIDL|1504 HAVENWOOD RD|2026-11-18": 1,
-     "2026-11-18|LIDL|5950 BELAIR RD|2026-11-18": 1,
-     "2026-11-19|SUPER DISCOUNT MART|3113-15 W NORTH AVE|2026-11-19": 1,
-     "2026-11-20|EASTERN PIZZA|4616 EASTERN AVE|2026-11-20": 1,
-     "2026-11-20|MOUNT EVEREST RESTAURANT|1011 W 36TH ST|2026-11-20": 1,
-     "2026-11-20|MOUNT EVEREST RESTAURANT|4907 FRANKFORD AVE|2026-11-20": 1,
-     "2026-11-23|AMERICAN BEST WINGS|3411 CLIFTON AVE|2026-11-23": 1,
-     "2026-12-01|ODYSSEY LOUNGE|1323 PRESSTMAN ST|2026-12-01": 1,
-     "2026-12-02|SPECIAL P'S|2738 BAKER ST|2026-12-02": 1
+     "2026-11-09|HYATT REGENCY BALTIMORE (MARKET)|300 LIGHT ST|2026-11-09": 2,
+     "2026-11-17|THE BEE GEE'S LOUNGE|4528 HARFORD RD|2026-11-17": 2
     }
    },
-   "latest": "2026-10-21"
+   "latest": "2026-11-08"
   },
   "Barron County Department of Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -4425,5 +4394,5 @@
    "latest": "2026-12-04"
   }
  },
- "updated": "2026-12-06"
+ "updated": "2026-12-07"
 }
