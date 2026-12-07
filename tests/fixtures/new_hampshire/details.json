@@ -1,0 +1,266 @@
+{
+ "BACKCOUNTRY BAR & GRILL": {
+  "activeSections": [
+   "0Z5cs000000qAg1CAE",
+   "0Z5cs000000nOkECAU"
+  ],
+  "city": "PLYMOUTH",
+  "id": "0cEcs000001m5AMEAY",
+  "licenseStatus": "Final Issued",
+  "name": "BACKCOUNTRY BAR & GRILL",
+  "ownerName": "TENNEY RESORT & RECREATION, LLC",
+  "permittedProgram": "FPS",
+  "postalCode": "03264",
+  "state": "NH",
+  "street": "151 TENNEY MOUNTAIN RD",
+  "validFrom": "Feb 01, 2026",
+  "validTo": "Jan 31, 2027",
+  "visits": [
+   {
+    "id": "0Z5cs000000qAg1CAE",
+    "inspectionHeader": "Observation Inspection: Jan 28, 2026 - Priority Violations (0)",
+    "inspectionTitle": "",
+    "inspectionType": "Observation Inspection",
+    "name": "00013179",
+    "numPriorityViolations": 0,
+    "violations": [],
+    "visitDate": "Jan 28, 2026"
+   },
+   {
+    "id": "0Z5cs000000nOkECAU",
+    "inspectionHeader": "Full Inspection: Jan 14, 2026 - Priority Violations (1)",
+    "inspectionTitle": "",
+    "inspectionType": "Full Inspection",
+    "name": "00011814",
+    "numPriorityViolations": 1,
+    "violations": [
+     {
+      "body": "4-501.114 -P",
+      "codePriority": "02 - P",
+      "compliedOn": "Jan 28, 2026",
+      "id": "0fvcs000000oqUrAAI",
+      "name": "RCV-00000405",
+      "status": "Corrected",
+      "violationDate": "Jan 13, 2026"
+     }
+    ],
+    "visitDate": "Jan 14, 2026"
+   }
+  ]
+ },
+ "clean": {
+  "activeSections": [
+   "0Z5cs000000xn37CAA"
+  ],
+  "city": "AMHERST",
+  "id": "0cEcs000001m4cPEAQ",
+  "licenseStatus": "Final Issued",
+  "name": "(INACTIVE) PUNKS BURGERS AND WINGS",
+  "ownerName": "PUNKS BURGERS AND WINGS LLC",
+  "permittedProgram": "FPS",
+  "postalCode": "03031",
+  "state": "NH",
+  "street": "120 NH-101A",
+  "validFrom": "Dec 01, 2025",
+  "validTo": "Nov 30, 2026",
+  "visits": [
+   {
+    "id": "0Z5cs000000xn37CAA",
+    "inspectionHeader": "Full Inspection: Apr 08, 2026 - Priority Violations (0)",
+    "inspectionTitle": "",
+    "inspectionType": "Full Inspection",
+    "name": "00014486",
+    "numPriorityViolations": 0,
+    "violations": [],
+    "visitDate": "Apr 08, 2026"
+   }
+  ]
+ },
+ "dfa": {
+  "activeSections": [],
+  "city": "CONCORD",
+  "id": "0cEcs000004CDiJEAW",
+  "licenseStatus": "Final Issued",
+  "name": "DFA - Burkett Houghton",
+  "ownerName": "DFA NORTHEAST LOGISTICS INC.",
+  "permittedProgram": "FPS",
+  "postalCode": "03301",
+  "state": "NH",
+  "street": "254 N STATE ST",
+  "validFrom": "Feb 01, 2026",
+  "validTo": "Jan 31, 2028",
+  "visits": []
+ },
+ "future": {
+  "activeSections": [
+   "0Z5cs000000pnt7CAA",
+   "0Z5cs000000oAyfCAE",
+   "0Z5cs000000o4mnCAA"
+  ],
+  "city": "AMHERST",
+  "id": "0cEcs000001m3RWEAY",
+  "licenseStatus": "Final Issued",
+  "name": "O'SHEA'S CAIFE & TAE",
+  "ownerName": "O'SHEA'S CAIFE & TAE LLC",
+  "permittedProgram": "FPS",
+  "postalCode": "03031",
+  "state": "NH",
+  "street": "135 RTE 101 HWY STE 1A",
+  "validFrom": "Nov 01, 2025",
+  "validTo": "Oct 31, 2026",
+  "visits": [
+   {
+    "id": "0Z5cs000000pnt7CAA",
+    "inspectionHeader": "Observation Inspection: Jan 27, 2026 - Priority Violations (0)",
+    "inspectionTitle": "",
+    "inspectionType": "Observation Inspection",
+    "name": "00013116",
+    "numPriorityViolations": 0,
+    "violations": [],
+    "visitDate": "Jan 27, 2026"
+   },
+   {
+    "id": "0Z5cs000000oAyfCAE",
+    "inspectionHeader": "Observation Inspection: Jan 12, 2026 - Priority Violations (0)",
+    "inspectionTitle": "",
+    "inspectionType": "Observation Inspection",
+    "name": "00013034",
+    "numPriorityViolations": 0,
+    "violations": [],
+    "visitDate": "Jan 12, 2026"
+   },
+   {
+    "id": "0Z5cs000000o4mnCAA",
+    "inspectionHeader": "Full Inspection: Dec 30, 2026 - Priority Violations (4)",
+    "inspectionTitle": "",
+    "inspectionType": "Full Inspection",
+    "name": "00013027",
+    "numPriorityViolations": 4,
+    "violations": [
+     {
+      "body": "2-301.14 -P",
+      "codePriority": "02 - P",
+      "compliedOn": "Jan 12, 2026",
+      "id": "0fvcs000000lYcXAAU",
+      "name": "RCV-00000071",
+      "status": "Corrected",
+      "violationDate": "Dec 29, 2026"
+     },
+     {
+      "body": "3-302.11(A)(1a) -P",
+      "codePriority": "02 - P",
+      "compliedOn": "Dec 30, 2026",
+      "id": "0fvcs000000lYnpAAE",
+      "name": "RCV-00000074",
+      "status": "Corrected On Site",
+      "violationDate": "Dec 29, 2026"
+     },
+     {
+      "body": "3-302.11(A)(2a) -P",
+      "codePriority": "02 - P",
+      "compliedOn": "Dec 30, 2026",
+      "id": "0fvcs000000lYnqAAE",
+      "name": "RCV-00000075",
+      "status": "Corrected On Site",
+      "violationDate": "Dec 29, 2026"
+     },
+     {
+      "body": "7-201.11 -P",
+      "codePriority": "02 - P",
+      "compliedOn": "Dec 30, 2026",
+      "id": "0fvcs000000lYr3AAE",
+      "name": "RCV-00000077",
+      "status": "Corrected On Site",
+      "violationDate": "Dec 29, 2026"
+     }
+    ],
+    "visitDate": "Dec 30, 2026"
+   }
+  ]
+ },
+ "five": {
+  "activeSections": [
+   "0Z5cs0000019M0jCAE",
+   "0Z5cs000000nO2QCAU"
+  ],
+  "city": "AMHERST",
+  "id": "0cEcs000001m4WSEAY",
+  "licenseStatus": "Final Issued",
+  "name": "SMOKE HAUS BARBEQUE",
+  "ownerName": "SMOKE HAUS LLC",
+  "permittedProgram": "FPS",
+  "postalCode": "03031",
+  "state": "NH",
+  "street": "278 RTE 101",
+  "validFrom": "May 01, 2025",
+  "validTo": "Apr 30, 2026",
+  "visits": [
+   {
+    "id": "0Z5cs0000019M0jCAE",
+    "inspectionHeader": "Observation Inspection: Aug 05, 2026 - Priority Violations (0)",
+    "inspectionTitle": "",
+    "inspectionType": "Observation Inspection",
+    "name": "00020890",
+    "numPriorityViolations": 0,
+    "violations": [],
+    "visitDate": "Aug 05, 2026"
+   },
+   {
+    "id": "0Z5cs000000nO2QCAU",
+    "inspectionHeader": "Full Inspection: Jul 29, 2026 - Priority Violations (5)",
+    "inspectionTitle": "",
+    "inspectionType": "Full Inspection",
+    "name": "00009253",
+    "numPriorityViolations": 5,
+    "violations": [
+     {
+      "body": "7-204.11 -P",
+      "codePriority": "02 - P",
+      "compliedOn": "Jul 29, 2026",
+      "id": "0fvcs000001DiYwAAK",
+      "name": "RCV-00006428",
+      "status": "Corrected On Site",
+      "violationDate": "Jul 29, 2026"
+     },
+     {
+      "body": "4-501.114 -P",
+      "codePriority": "02 - P",
+      "compliedOn": "Aug 05, 2026",
+      "id": "0fvcs000001DilpAAC",
+      "name": "RCV-00006424",
+      "status": "Corrected",
+      "violationDate": "Jul 29, 2026"
+     },
+     {
+      "body": "3-501.16(A)(2) -P",
+      "codePriority": "02 - P",
+      "compliedOn": "Aug 05, 2026",
+      "id": "0fvcs000001Dip3AAC",
+      "name": "RCV-00006426",
+      "status": "Corrected",
+      "violationDate": "Jul 29, 2026"
+     },
+     {
+      "body": "7-201.11 -P",
+      "codePriority": "02 - P",
+      "compliedOn": "Jul 29, 2026",
+      "id": "0fvcs000001DiqfAAC",
+      "name": "RCV-00006427",
+      "status": "Corrected On Site",
+      "violationDate": "Jul 29, 2026"
+     },
+     {
+      "body": "3-502.12 -P",
+      "codePriority": "02 - P",
+      "compliedOn": "Jul 29, 2026",
+      "id": "0fvcs000001Dix7AAC",
+      "name": "RCV-00006429",
+      "status": "Corrected On Site",
+      "violationDate": "Jul 29, 2026"
+     }
+    ],
+    "visitDate": "Jul 29, 2026"
+   }
+  ]
+ }
+}
