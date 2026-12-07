@@ -101,7 +101,10 @@ Rapids / Kent County MI (Wyoming, Kentwood, Walker, Grandville, Rockford)
 and four more Michigan departments: Barry-Eaton (Charlotte, Hastings, Eaton
 Rapids, Grand Ledge), Calhoun County (Battle Creek, Marshall, Albion),
 District #4 (Alpena, Cheboygan, Rogers City) and Jackson County) and
-Baltimore City MD (the Health Department's own reports)
+Baltimore City MD (the Health Department's own reports) and, since
+2026-12-07, Albuquerque NM (the city's Environmental Health scores) and New
+Hampshire statewide (DHHS Food Protection; not the 15 self-inspecting
+towns: Manchester, Nashua, Concord, Portsmouth, Dover, Keene ...)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -2880,6 +2883,50 @@ read yet. The ones worth building next:
   corner stores); stadium stands, market stalls, caterers, trucks, schools,
   programs and care homes ship nothing. Every run re-reads
   `BAL_REREAD_DAYS` (30). Tests: `tests/test_baltimore.py`.
+
+- **Albuquerque NM ships the city's score and verdict; New Hampshire
+  publishes priority violations only.** Sundays (2026-12-07).
+  **Albuquerque** (`fetch_albuquerque`, `ABQ_`, slug `albuquerque`): the
+  city's EnerGov inspections are a Socrata dataset (`tjav-xdn8`) that
+  answers only a signed-in user; the city's public Info Connect site
+  (`albuquerquenm-cc.connect.socrata.com/api/download_dataset.json`)
+  serves the same rows as one ~27 MB CSV, read whole every run. 'Routine
+  Food Establishment Inspection' rows only (retail food, pools, mobile,
+  processors, temporary events and pre-opening visits are other types);
+  the city's 0-100 `violationscore` ships, capped by its verdict
+  (Conditional Approved 79, Unsatisfactory and Closure 65: settled
+  policy). No lines are published (the row's `eh_vio_count` is the
+  count). Scheduled / Requested rows are visits not made yet. Name is the
+  `dba` when set, else `companyname`; care and senior services by name.
+  No holds, `ABQ_REREAD_DAYS` (60) back; under `ABQ_MIN_ROWS` or a lost
+  column raises. Sample (2026-12-07, routine since 2025-12): about 150 a
+  month. **New Hampshire** (`fetch_new_hampshire`, `NH_`, slug
+  `newhampshire`): DHHS's Salesforce Experience site (`nh-dhhs.my.site.com/
+  fsre`, results since 2025-12-15) answers its guest user's Apex calls
+  through `/s/sfsites/aura` (`_nh_apex`; the Aura framework id and app hash
+  are read from the page each run, `_nh_context`). The search matches the
+  postal code from its start and stops at 4,000, so licences are listed by
+  ZIP prefix ('0300'-'0389' and '300'-'389' for ZIPs typed without the
+  zero; a full prefix raises), then every licence's `getDetail` (~9,700
+  calls, ~6 min). 'Full Inspection' visits ship ('Observation Inspection'
+  is a follow-up or spot check). Only PRIORITY violations are published
+  ('4-501.114 -P'), so the score is 100 - 5 per distinct priority section,
+  like Anne Arundel's critical items; the header count must equal the
+  lines or the visit is unread. Lines are `NH_SECTION_TITLES` wording plus
+  the section (none names pests or sewage), else 'Food Code <section>'. A
+  few visits are typed a year ahead ('Dec 30, 2026' on 2026-12-07): a date
+  after today ships nothing. No type field: schools, hospitals, camps,
+  care homes, churches and dairy-farm licences ('DFA - ') go by name, a
+  licence outside NH by state. No holds; `NH_REREAD_DAYS` (60) back.
+  Tests: `tests/test_albuquerque_nh.py`.
+- **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
+  portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
+  map and export behind reCAPTCHA v3: never worked around (its detail
+  endpoints are not used either). Iowa's SAFHER (Appian) portal answers
+  again, with no reCAPTCHA key; violations are only in a PDF per
+  inspection since 2026-10-20. Connecticut: town and district sites only;
+  Fairfield publishes monthly scanned PDFs (183 pages of images for
+  November), a candidate for Jev's image reading, not for the text reader.
 
 ## Jev violation reader
 

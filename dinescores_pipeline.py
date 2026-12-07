@@ -26,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 from collections import Counter as collections_Counter
 from urllib.parse import urlencode, quote, urljoin
+from urllib.parse import unquote as urllib_unquote
 
 import requests
 
@@ -29518,6 +29519,483 @@ def fetch_sioux_falls(since_date=None, limit=None):
     return results
 
 
+# ─── ALBUQUERQUE NM (the city's Environmental Health inspections) ─────────
+# The City of Albuquerque Environmental Health Department (the city only;
+# Bernalillo County outside it and the rest of New Mexico, which the state
+# Environment Department inspects, publish nothing readable) keeps its
+# inspections in Tyler EnerGov and publishes them as a Socrata dataset
+# (cityofalbuquerque.data.socrata.com, `tjav-xdn8`) that answers only to a
+# signed-in user; the city's public "Info Connect" site serves the same
+# dataset as one CSV (`/api/download_dataset.json`, ~27 MB, ~62,000 rows,
+# found 2026-12-07). One row per inspection: type, the establishment's name
+# (`companyname`, `dba` when the city records one), street, ZIP, point, the
+# city's 0-100 score (`violationscore`) and its verdict (`statusname`).
+# No violation lines are published, so a record has the score alone, like
+# San Bernardino's. Only 'Routine Food Establishment Inspection' rows ship
+# (retail food, pools, mobile units, processors, temporary events, cannabis
+# and pre-opening visits are other types; a complaint visit reports on one
+# thing). The verdict caps the score as every agency's does: Conditional
+# Approved (the yellow sticker, 75-84) at 79, Unsatisfactory and Closure at
+# 65. Scheduled and Requested rows are visits not yet made. Institutions
+# (senior services, schools, day care) go by name. A snapshot: every run
+# reads the whole file, ships ABQ_REREAD_DAYS back and holds nothing; a
+# file with fewer than ABQ_MIN_ROWS rows, or without its columns, raises.
+ABQ_CSV_URL = 'https://albuquerquenm-cc.connect.socrata.com/api/download_dataset.json'
+ABQ_CSV_PARAMS = {'dataset_domain': 'cityofalbuquerque.data.socrata.com',
+                  'dataset_id': 'tjav-xdn8', 'dataset_name': 'Environmental Health Inspections'}
+ABQ_PAGE_URL = 'https://www.cabq.gov/environmentalhealth/food-safety/restaurant-inspection-results'
+ABQ_GROUP = 'Albuquerque NM'
+ABQ_SOURCE = 'City of Albuquerque Environmental Health Department'
+ABQ_REREAD_DAYS = 60
+ABQ_HISTORY_DAYS = 400
+ABQ_TEST_WINDOW_DAYS = 30
+ABQ_MIN_ROWS = 20000
+ABQ_TIMEOUT = 300
+ABQ_SHIP_TYPE = 'Routine Food Establishment Inspection'
+ABQ_COLUMNS = ('iminspectionid', 'ehi_type', 'companyname', 'dba', 'ehi_address_line1', 'ehi_address_line2',
+               'violationscore', 'statusname', 'actualstartdate', 'actualenddate', 'city', 'state',
+               'postalcode', 'geocoded_column', 'eh_vio_count')
+# statusname -> the most the score may be (None = no cap); anything else is
+# not a finished inspection and ships nothing.
+ABQ_VERDICT_CAPS = {
+    'approved': None,
+    'conditional approved': 79,
+    'unsatisfactory re-inspection required': 65,
+    'closure re-inspection required': 65,
+}
+ABQ_EXCLUDED_NAME_RE = re.compile(
+    r'\bsenior (?:services|center|living)\b|\bassisted living\b|\bnursing\b|\bhospice\b|\bhospital\b|'
+    r'\bdetention\b|\bjail\b|\bshelter\b|\bcommissary\b', re.I)
+ABQ_POINT_RE = re.compile(r'POINT\s*\(\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s*\)')
+ABQ_LINE2_RE = re.compile(r'^\s*(.*?),\s*([A-Z]{2})\s+(\d{5})')
+
+
+def _abq_date(s):
+    """'2026 Jan 09 01:00:00 PM' as YYYY-MM-DD, or ''."""
+    try:
+        d = datetime.strptime(' '.join(str(s or '').split()[:3]), '%Y %b %d')
+    except ValueError:
+        return ''
+    return d.strftime('%Y-%m-%d') if d.year >= 2000 else ''
+
+
+def _abq_build(row):
+    """(record, None) for one row, or (None, why)."""
+    if (row.get('ehi_type') or '').strip() != ABQ_SHIP_TYPE:
+        return None, 'not a routine food establishment inspection'
+    verdict = ' '.join(str(row.get('statusname') or '').split()).lower()
+    if verdict not in ABQ_VERDICT_CAPS:
+        return None, 'not a finished inspection'
+    date = _abq_date(row.get('actualenddate')) or _abq_date(row.get('actualstartdate'))
+    if not date:
+        return None, 'no inspection date'
+    try:
+        score = int(round(float(row.get('violationscore') or '')))
+    except ValueError:
+        return None, 'no score'
+    if not 0 <= score <= 100:
+        return None, 'no score'
+    name = ' '.join(str(row.get('dba') or '').split()) or ' '.join(str(row.get('companyname') or '').split())
+    street = ' '.join(str(row.get('ehi_address_line1') or '').split())
+    street = re.sub(r',\s*([A-Z0-9-]{1,6})$', r' #\1', street)        # '933 SAN MATEO BLVD NE, 103'
+    m = ABQ_LINE2_RE.match(str(row.get('ehi_address_line2') or '').upper())
+    city = ' '.join(str(row.get('city') or '').split()) or (m.group(1) if m else '')
+    state = (str(row.get('state') or '').strip().upper() or (m.group(2) if m else ''))
+    zip5 = (str(row.get('postalcode') or '').strip()[:5] or (m.group(3) if m else ''))
+    if not name or not street or not city:
+        return None, 'no name or address'
+    if state != 'NM':
+        return None, 'not in New Mexico'
+    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or ABQ_EXCLUDED_NAME_RE.search(name):
+        return None, 'institution by name'
+    cap = ABQ_VERDICT_CAPS[verdict]
+    risk = score if cap is None else min(score, cap)
+    lat = lng = None
+    pm = ABQ_POINT_RE.search(str(row.get('geocoded_column') or ''))
+    if pm:
+        lng, lat = float(pm.group(1)), float(pm.group(2))
+        if not coords_plausible(lat, lng, 'NM'):
+            lat = lng = None
+    try:
+        cited = max(0, int(row.get('eh_vio_count') or 0))
+    except ValueError:
+        cited = 0
+    iid = str(row.get('iminspectionid') or '').strip().lower()
+    return {
+        'name': _dfw_hole_title(name),
+        'address': _dfw_hole_title(street),
+        'city': _dfw_hole_title(city),
+        'state': 'NM',
+        'zip': zip5 if re.fullmatch(r'\d{5}', zip5 or '') else '',
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': date,
+        'original_score': score,
+        'risk_score': risk,
+        'priority_violations': 0,
+        'priority_foundation_violations': 0,
+        'core_violations': 0,
+        'total_violations': cited,
+        'violations': [],
+        'inspection_type': 'Routine',
+        'results': ' '.join(str(row.get('statusname') or '').split()),
+        'source': ABQ_SOURCE,
+        'source_url': ABQ_PAGE_URL,
+        'source_id': f'abq_{iid or hashlib.sha1((name + street + date).encode()).hexdigest()[:16]}',
+        'metro': 'Albuquerque',
+    }, None
+
+
+def _abq_rows():
+    """Every row of the city's inspection file (raises when it cannot be read)."""
+    last = ''
+    for attempt in range(1, 4):
+        try:
+            r = requests.get(ABQ_CSV_URL, params=ABQ_CSV_PARAMS, timeout=ABQ_TIMEOUT,
+                             headers={'User-Agent': CHROME_UA, 'Accept': 'text/csv'})
+            if r.status_code == 200 and 'csv' in (r.headers.get('content-type') or '').lower():
+                rows = list(csv.DictReader(io.StringIO(r.content.decode('utf-8', errors='replace'))))
+                missing = [c for c in ABQ_COLUMNS if rows and c not in rows[0]]
+                if missing:
+                    raise RuntimeError(f'{ABQ_GROUP}: the file lost {missing}')
+                if len(rows) < ABQ_MIN_ROWS:
+                    raise RuntimeError(f'{ABQ_GROUP}: only {len(rows)} rows in the file; it changed')
+                return rows
+            last = f"HTTP {r.status_code} ({r.headers.get('content-type')})"
+        except requests.RequestException as e:
+            last = str(e)[:120]
+        if attempt < 3 and not _past_deadline():
+            time.sleep(10 * attempt)
+    raise RuntimeError(f'{ABQ_GROUP}: the inspection file could not be read: {last}')
+
+
+def fetch_albuquerque(since_date=None, limit=None):
+    """Albuquerque NM: routine food establishment inspections with the
+    city's 0-100 score and verdict (no violation lines)."""
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=ABQ_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=ABQ_TEST_WINDOW_DAYS if limit else ABQ_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching Albuquerque NM data (since={since}, limit={limit})")
+    rows = _abq_rows()
+    results, skipped, newest = [], defaultdict(int), ''
+    for row in rows:
+        rec, why = _abq_build(row)
+        if rec is None:
+            skipped[why] += 1
+            continue
+        newest = max(newest, rec['inspection_date'])
+        if rec['inspection_date'] < since or rec['inspection_date'] > now.strftime('%Y-%m-%d'):
+            continue
+        results.append(rec)
+    log.info(f"  {ABQ_GROUP}: skipped {dict(skipped)}")
+    if newest:
+        _note_source_lag(ABQ_GROUP, newest)
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    log.info(f"{ABQ_GROUP}: {len(results)} scored inspections from {len(rows)} rows")
+    return results
+
+# ─── NEW HAMPSHIRE (DHHS Food Protection, statewide) ─────────────────────
+# NH DHHS Food Protection licenses and inspects about 5,000 food service
+# establishments everywhere but the 15 self-inspecting towns (Manchester,
+# Nashua, Concord, Portsmouth, Dover, Keene and others, which publish
+# nothing readable). Since 2025-12-15 its results are on a Salesforce
+# Experience site (nh-dhhs.my.site.com/fsre, found 2026-12-07) whose guest
+# user calls two Apex methods through the Aura endpoint:
+#   BusinessLicenseSearchService.search  licences by name / city / street /
+#     postal code, up to 2,000 a page and 4,000 a search; the postal code
+#     matches from its start, so the ZIP prefixes '0300'-'0389' (and '300'-
+#     '389' for the ZIPs typed without their leading zero) list every
+#     licence (9,688 on 2026-12-07). A prefix that fills 4,000 raises.
+#   BusinessLicenseDetailService.getDetail  one licence: name, street,
+#     town, ZIP and its visits: 'Full Inspection' (the routine one) and
+#     'Observation Inspection' (a follow-up or spot check), each with the
+#     PRIORITY violations cited ('2-301.14 -P', code priority '02 - P',
+#     status Corrected On Site / Corrected / Open). Priority foundation and
+#     core items are not published, so a record is scored 100 - 5 per
+#     distinct priority section, like Anne Arundel County's critical items:
+#     an A unless the place had three or more priority violations. The
+#     visit header's count must equal the lines listed, else the visit is
+#     unread (dropped). A few visits are typed a year ahead ('Dec 30, 2026'
+#     on 2026-12-07, its violation corrected 'Jan 12, 2026'): a date after
+#     today ships nothing and is logged.
+# No type field: schools, hospitals, camps, churches, care homes and
+# dairy farm licences ('DFA - <name>') go by name; a licence outside New
+# Hampshire (importers) by its state. Every run reads every licence
+# (~9,700 detail calls, ~6 minutes at NH_WORKERS 6), ships NH_REREAD_DAYS
+# back and holds nothing (the next run reads it all again); unread licences
+# or visits are a note, and NH_UNREAD_ERROR_MIN of them turn the run red.
+NH_SITE = 'https://nh-dhhs.my.site.com/fsre/'
+NH_PAGE_URL = NH_SITE + 's/search-license-permit-holder'
+NH_AURA_URL = NH_SITE + 's/sfsites/aura'
+NH_GROUP = 'New Hampshire'
+NH_SOURCE = 'NH DHHS Food Protection'
+NH_REREAD_DAYS = 60
+NH_HISTORY_DAYS = 400
+NH_TEST_WINDOW_DAYS = 30
+NH_WORKERS = int(os.environ.get('NH_WORKERS', '6'))
+NH_TIMEOUT = 60
+NH_RETRIES = 3
+NH_PAGE_SIZE = 2000
+NH_SEARCH_CAP = 4000
+NH_MIN_LICENCES = 5000
+NH_UNREAD_ERROR_MIN = 50
+NH_ZIP_PREFIXES = tuple('03%02d' % i for i in range(0, 90)) + tuple('3%02d' % i for i in range(0, 90))
+NH_SECTION_RE = re.compile(r'^\s*(\d-\d{3}\.\d{2,3})(\([^)]*\))*')
+NH_EXCLUDED_NAME_RE = re.compile(
+    r'^DFA\b|\bschool\b|\bacademy\b|\bhospital\b|\bmedical cent(?:er|re)\b|\bhealth ?care\b|'
+    r'\brehab|\bnursing\b|\bassisted living\b|\bretirement\b|\bsenior\b|\bcamp\b|\bchurch\b|'
+    r'\bparish\b|\bcorrectional\b|\bjail\b|\bprison\b|\bhouse of corrections\b|\bshelter\b|'
+    r'\bfood (?:bank|pantry)\b|\bsoup kitchen\b|\bcommissary\b|\bwarehouse\b|\bdistribut', re.I)
+# Plain wording for the sections cited most (none names a pest or sewage).
+NH_SECTION_TITLES = {
+    '2-301.14': 'Hands not washed when required',
+    '2-401.11': 'Eating, drinking or tobacco use in a food area',
+    '3-101.11': 'Food from an unsafe or unapproved source',
+    '3-301.11': 'Bare hand contact with ready-to-eat food',
+    '3-302.11': 'Raw and ready-to-eat food not separated',
+    '3-306.11': 'Food on display not protected',
+    '3-401.11': 'Food not cooked to the required temperature',
+    '3-403.11': 'Food not reheated to the required temperature',
+    '3-501.14': 'Cooked food not cooled properly',
+    '3-501.16': 'Food held at the wrong temperature',
+    '3-501.17': 'Ready-to-eat food not date marked',
+    '3-501.18': 'Food kept past its use-by date',
+    '3-501.19': 'Time used as a control without procedures',
+    '3-502.12': 'Reduced oxygen packaging without a plan',
+    '3-603.11': 'No consumer advisory for raw or undercooked food',
+    '4-501.114': 'Sanitizer at the wrong concentration',
+    '4-601.11': 'Food-contact surfaces not clean',
+    '4-602.11': 'Food-contact surfaces not cleaned often enough',
+    '4-703.11': 'Equipment not sanitized properly',
+    '5-202.11': 'Plumbing not approved or not installed properly',
+    '5-202.13': 'No air gap on a water supply',
+    '5-402.11': 'Backflow from a drain line not prevented',
+    '5-402.13': 'Drain not connected properly',
+    '7-102.11': 'Chemical containers not labeled',
+    '7-201.11': 'Chemicals stored near food',
+    '7-202.11': 'Chemical not approved for use in a food area',
+    '7-204.11': 'Sanitizer not approved or at the wrong strength',
+}
+
+
+class _NhError(Exception):
+    pass
+
+
+_NH_CTX = {}
+_NH_CTX_LOCK = threading.Lock()
+
+
+def _nh_context(refresh=False):
+    """The Aura context (framework id and app hash) read from the site's page."""
+    with _NH_CTX_LOCK:
+        if _NH_CTX and not refresh:
+            return _NH_CTX['ctx']
+        try:
+            r = requests.get(NH_PAGE_URL, timeout=NH_TIMEOUT, headers={'User-Agent': CHROME_UA})
+        except requests.RequestException as e:
+            raise _NhError(f'page: {e}') from e
+        page = urllib_unquote(r.text or '')
+        fw = re.search(r'"fwuid":"([^"]+)"', page)
+        app = re.search(r'"APPLICATION@markup://siteforce:communityApp":"([^"]+)"', page)
+        if r.status_code != 200 or not fw or not app:
+            raise _NhError(f'page: HTTP {r.status_code}, no Aura context')
+        _NH_CTX['ctx'] = json.dumps({
+            'mode': 'PROD', 'fwuid': fw.group(1), 'app': 'siteforce:communityApp',
+            'loaded': {'APPLICATION@markup://siteforce:communityApp': app.group(1)},
+            'dn': [], 'globals': {}, 'uad': True})
+        return _NH_CTX['ctx']
+
+
+def _nh_apex(cls, method, params):
+    last = ''
+    for attempt in range(1, NH_RETRIES + 1):
+        msg = {'actions': [{'id': '1;a', 'descriptor': 'aura://ApexActionController/ACTION$execute',
+                            'callingDescriptor': 'UNKNOWN',
+                            'params': {'namespace': '', 'classname': cls, 'method': method, 'params': params,
+                                       'cacheable': False, 'isContinuation': False}}]}
+        try:
+            r = requests.post(NH_AURA_URL + '?r=1&aura.ApexAction.execute=1', timeout=NH_TIMEOUT,
+                              data={'message': json.dumps(msg), 'aura.context': _nh_context(refresh=attempt > 1),
+                                    'aura.pageURI': '/fsre/s/search-license-permit-holder', 'aura.token': 'null'},
+                              headers={'User-Agent': CHROME_UA})
+            if r.status_code == 200:
+                body = r.text or ''
+                if body.startswith('*/'):           # Aura's prefix on some answers
+                    body = body[2:]
+                action = (json.loads(body).get('actions') or [{}])[0]
+                if action.get('state') == 'SUCCESS':
+                    rv = (action.get('returnValue') or {}).get('returnValue')
+                    if isinstance(rv, dict):
+                        return rv
+                    last = 'no return value'
+                else:
+                    last = f"{action.get('state')}: {str(action.get('error'))[:120]}"
+            else:
+                last = f'HTTP {r.status_code}'
+        except (requests.RequestException, ValueError) as e:
+            last = str(e)[:120]
+        if attempt < NH_RETRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise _NhError(f'{method}: {last}')
+
+
+def _nh_search_prefix(prefix):
+    """Every licence whose postal code starts with prefix."""
+    out = []
+    for page in range(1, NH_SEARCH_CAP // NH_PAGE_SIZE + 2):
+        rv = _nh_apex('BusinessLicenseSearchService', 'search', {
+            'requestString': json.dumps({'businessName': '', 'city': '', 'street': '', 'postalCode': prefix,
+                                         'pageSize': NH_PAGE_SIZE, 'pageNumber': page}),
+            'orderBy': 'NAME_ASC'})
+        rows = rv.get('records') or []
+        out.extend(rows)
+        if len(rows) < NH_PAGE_SIZE:
+            return out
+    raise _NhError(f'postal code {prefix}: {len(out)} licences fill the search; split it further')
+
+
+def _nh_date(s):
+    try:
+        return datetime.strptime(' '.join(str(s or '').split()), '%b %d, %Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _nh_line(v):
+    """[category, 'priority', text] for one cited violation, or None."""
+    body = ' '.join(str(v.get('body') or '').split())
+    m = NH_SECTION_RE.match(body)
+    if not m:
+        return None
+    section = body[:m.end()].strip()
+    title = NH_SECTION_TITLES.get(m.group(1))
+    text = f'{title} (Food Code {section})' if title else f'Food Code {section}'
+    if str(v.get('status') or '').strip().lower() == 'corrected on site':
+        text += ', corrected on site'
+    return [classify_violation(text)[0], 'priority', text]
+
+
+def _nh_records(lic, since, today):
+    """(records, why-skipped counter, unread visits) of one licence."""
+    skipped, unread = defaultdict(int), 0
+    name = re.sub(r'^\s*\((?:INACTIVE|DNRWOI|[A-Z]{2,8})\)\s*', '', ' '.join(str(lic.get('name') or '').split()))
+    street = ' '.join(str(lic.get('street') or '').split())
+    city = ' '.join(str(lic.get('city') or '').split())
+    zip5 = re.sub(r'\D', '', str(lic.get('postalCode') or ''))[:5].zfill(5) if lic.get('postalCode') else ''
+    if not name or not street or not city:
+        skipped['no name or address'] += 1
+        return [], skipped, 0
+    if str(lic.get('state') or '').strip().upper() != 'NH':
+        skipped['not in New Hampshire'] += 1
+        return [], skipped, 0
+    if NH_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        skipped['not a restaurant by name'] += 1
+        return [], skipped, 0
+    out = []
+    for visit in lic.get('visits') or []:
+        if str(visit.get('inspectionType') or '').strip().lower() != 'full inspection':
+            skipped['not a full inspection'] += 1
+            continue
+        date = _nh_date(visit.get('visitDate'))
+        if not date:
+            skipped['no visit date'] += 1
+            continue
+        if date > today:
+            skipped['dated after today (a typing slip)'] += 1
+            continue
+        if date < since:
+            continue
+        cited = visit.get('violations') or []
+        lines = [ln for ln in (_nh_line(v) for v in cited) if ln]
+        if len(lines) != len(cited) or int(visit.get('numPriorityViolations') or 0) != len(cited):
+            unread += 1
+            continue
+        sections = {NH_SECTION_RE.match(' '.join(str(v.get('body') or '').split())).group(1) for v in cited}
+        risk = max(0, 100 - 5 * len(sections))
+        out.append({
+            'name': _dfw_hole_title(name),
+            'address': _dfw_hole_title(street),
+            'city': _dfw_hole_title(city),
+            'state': 'NH',
+            'zip': zip5 if len(zip5) == 5 and zip5.startswith('03') else '',
+            'latitude': None,
+            'longitude': None,
+            'inspection_date': date,
+            'original_score': None,
+            'risk_score': risk,
+            'priority_violations': len(lines),
+            'priority_foundation_violations': 0,
+            'core_violations': 0,
+            'total_violations': len(lines),
+            'violations': lines,
+            'inspection_type': 'Routine',
+            'results': f'{len(lines)} priority violation(s)',
+            'source': NH_SOURCE,
+            'source_url': NH_PAGE_URL,
+            'source_id': f"nh_{visit.get('id') or lic.get('id')}",
+            'metro': '',
+        })
+    return out, skipped, unread
+
+
+def fetch_new_hampshire(since_date=None, limit=None):
+    """New Hampshire statewide (DHHS Food Protection): full inspections,
+    scored on the priority violations the state publishes."""
+    now = datetime.now()
+    today = now.strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=NH_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = (now - timedelta(days=NH_TEST_WINDOW_DAYS if limit else NH_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    log.info(f"Fetching New Hampshire data (since={since}, limit={limit})")
+    licences = {}
+    prefixes = NH_ZIP_PREFIXES[:3] if limit else NH_ZIP_PREFIXES
+    with ThreadPoolExecutor(max_workers=NH_WORKERS) as pool:
+        for prefix, rows in zip(prefixes, pool.map(_nh_search_prefix, prefixes)):
+            for r in rows:
+                if r.get('id'):
+                    licences[r['id']] = r
+    if not limit and len(licences) < NH_MIN_LICENCES:
+        raise RuntimeError(f'{NH_GROUP}: only {len(licences)} licences listed; the search changed')
+    log.info(f"  {NH_GROUP}: {len(licences)} licences listed")
+    results, skipped, unread_lic, unread_visits = [], defaultdict(int), 0, 0
+
+    def detail(lid):
+        return _nh_apex('BusinessLicenseDetailService', 'getDetail', {'licenseId': lid})
+    with ThreadPoolExecutor(max_workers=NH_WORKERS) as pool:
+        futures = {pool.submit(detail, lid): lid for lid in licences}
+        for fut in as_completed(futures):
+            try:
+                lic = fut.result()
+            except _NhError:
+                unread_lic += 1
+                continue
+            recs, why, unread = _nh_records(lic, since, today)
+            results.extend(recs)
+            unread_visits += unread
+            for k, n in why.items():
+                skipped[k] += n
+    if skipped:
+        log.info(f"  {NH_GROUP}: skipped {dict(skipped)}")
+    if unread_lic or unread_visits:
+        log.warning(f"  {NH_GROUP}: {unread_lic} licence(s) and {unread_visits} visit(s) unread")
+        _GROUP_NOTES[NH_GROUP] = f'{unread_lic} licence(s), {unread_visits} visit(s) unread; held'
+        if unread_lic + unread_visits >= NH_UNREAD_ERROR_MIN:
+            _set_group_status(NH_GROUP, 'error', f'{unread_lic} licences, {unread_visits} visits unread')
+    newest = max((r['inspection_date'] for r in results), default='')
+    if newest:
+        _note_source_lag(NH_GROUP, newest)
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    log.info(f"{NH_GROUP}: {len(results)} full inspections")
+    return results
+
 # ─── MENDOCINO COUNTY CA (Tyler publicportals list, full reports) ───────
 # Mendocino County Environmental Health (Ukiah, Fort Bragg, Willits,
 # Mendocino) runs a Tyler publicportals tenant (probed 2026-11-30) that the
@@ -33672,6 +34150,8 @@ def main():
             (('alameda',), ALA_GROUP, fetch_alameda),
             (('annearundel', 'annapolis'), AA_GROUP, fetch_anne_arundel),
             (('siouxfalls',), SXF_GROUP, fetch_sioux_falls),
+            (('albuquerque', 'abq'), ABQ_GROUP, fetch_albuquerque),
+            (('newhampshire',), NH_GROUP, fetch_new_hampshire),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),
             (('dhd10',), HH_PORTALS['dhd10']['group'], fetch_dhd10),
