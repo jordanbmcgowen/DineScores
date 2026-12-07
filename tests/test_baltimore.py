@@ -71,13 +71,12 @@ class BaltimoreReportTest(unittest.TestCase):
         rec, why = dp._bal_build(FAC, rep['date'], rep)
         self.assertIsNone(rec)
         self.assertIn('opening', why)
-        # a report with no purpose ticked is left out, not held
+        # a report with no purpose ticked ships when its grid reads
         rep = dp._bal_report_pages(_pages('closure'))
         rep['purposes'] = set()
         rec, why = dp._bal_build(FAC, '2026-12-03', rep)
-        self.assertIsNone(rec)
-        self.assertIn('no purpose', why)
-        self.assertFalse(why.startswith('unread'))
+        self.assertIsNotNone(rec, why)
+        self.assertEqual(rec['risk_score'], dp._bal_build(FAC, '2026-12-03', dp._bal_report_pages(_pages('closure')))[0]['risk_score'])
         # a report of another day is unread
         rep = dp._bal_report_pages(_pages('closure'))
         self.assertTrue(dp._bal_build(FAC, '2026-12-02', rep)[1].startswith('unread'))
