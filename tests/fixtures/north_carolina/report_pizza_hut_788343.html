@@ -1,0 +1,416 @@
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+    <head id="ctl00_Head1"><meta http-equiv="X-UA-Compatible" content="IE=edge" /><meta name="keywords" content="NCENVPBL" /><title>
+	Inspection Violation
+</title><link href="../App_Themes/Mount%20Redmond/BaseStyles.css" type="text/css" rel="stylesheet" /><link href="../App_Themes/Mount%20Redmond/CDPStyles.css" type="text/css" rel="stylesheet" /><link href="../App_Themes/Mount%20Redmond/Styles.css" type="text/css" rel="stylesheet" /></head>
+    <body id="ctl00_Body1" class="pBack">
+        <form name="aspnetForm" method="post" action="./ShowVIOLATIONTable.aspx?ESTABLISHMENT=378704&amp;INSPECTION=5934245&amp;ESTTST_CTY=60" id="aspnetForm">
+<div>
+<input type="hidden" name="ctl00_scriptManager1_HiddenField" id="ctl00_scriptManager1_HiddenField" value="" />
+<input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" />
+<input type="hidden" name="__EVENTARGUMENT" id="__EVENTARGUMENT" value="" />
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="" />
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+var theForm = document.forms['aspnetForm'];
+if (!theForm) {
+    theForm = document.aspnetForm;
+}
+function __doPostBack(eventTarget, eventArgument) {
+    if (!theForm.onsubmit || (theForm.onsubmit() != false)) {
+        theForm.__EVENTTARGET.value = eventTarget;
+        theForm.__EVENTARGUMENT.value = eventArgument;
+        theForm.submit();
+    }
+}
+//]]>
+</script>
+
+
+<script src="/NCEnvPbl/WebResource.axd?d=c9Va9L7GTwGTHFi77pcyFO5wP_rcz44W-XiQAtF5XBK-02RwwxZOj-Znl5bBFFeHDPRFApv3oOxUuvSd0&amp;t=639059940641563550" type="text/javascript"></script>
+
+<script language="javascript"  type="text/javascript" src="/NCEnvPbl/ApplicationWebForm.js"></script><script language="javascript"  type="text/javascript" src="/NCEnvPbl/SetFocus.js"></script><script language="javascript"  type="text/javascript" src="/NCEnvPbl/ApplicationWebUIValidation.js"></script><script language="javascript"  type="text/javascript" src="/NCEnvPbl/JQuery.js"></script><script language="javascript"  type="text/javascript" src="/NCEnvPbl/LegacyFunctions.js"></script>
+<script src="/NCEnvPbl/ScriptResource.axd?d=4kgL_WhFOowo4x5_qw-IenoyQ2Vs9rj1o4bCJ2LBaAJW8lYs7rd8X2n6FAkUY891lEpOaDZP9kuffscH_eHElkwzLXRaa6OmtkkEXGWmYOZP1uwH0&amp;t=ffffffffdc32f924" type="text/javascript"></script>
+<script src="/NCEnvPbl/ScriptResource.axd?d=VhHQ-biTU5AQzQfSM6qR3iegLK3lgyLr65m61DxtRIFyCRc7vYvW8hq4AdhCrdo8HMV6OLTdxt6ufMp8gfnNSraVjuxYWcEAthd4ODCnzITK_xU18tfrr5tJeT81&amp;t=ffffffffdc32f924" type="text/javascript"></script>
+<script type="text/javascript">
+//<![CDATA[
+var PageMethods = function() {
+PageMethods.initializeBase(this);
+this._timeout = 0;
+this._userContext = null;
+this._succeeded = null;
+this._failed = null;
+}
+PageMethods.prototype = {
+_get_path:function() {
+ var p = this.get_path();
+ if (p) return p;
+ else return PageMethods._staticInstance.get_path();},
+SortListItems:function(str,succeededCallback, failedCallback, userContext) {
+return this._invoke(this._get_path(), 'SortListItems',false,{str:str},succeededCallback,failedCallback,userContext); },
+GetImage:function(tableName,recordID,columnName,title,closeBtnText,persist,popupWindowHeight,popupWindowWidth,popupWindowScrollBar,succeededCallback, failedCallback, userContext) {
+return this._invoke(this._get_path(), 'GetImage',false,{tableName:tableName,recordID:recordID,columnName:columnName,title:title,closeBtnText:closeBtnText,persist:persist,popupWindowHeight:popupWindowHeight,popupWindowWidth:popupWindowWidth,popupWindowScrollBar:popupWindowScrollBar},succeededCallback,failedCallback,userContext); },
+GetRecordFieldValue:function(tableName,recordID,columnName,fieldName,title,closeBtnText,persist,popupWindowHeight,popupWindowWidth,popupWindowScrollBar,succeededCallback, failedCallback, userContext) {
+return this._invoke(this._get_path(), 'GetRecordFieldValue',false,{tableName:tableName,recordID:recordID,columnName:columnName,fieldName:fieldName,title:title,closeBtnText:closeBtnText,persist:persist,popupWindowHeight:popupWindowHeight,popupWindowWidth:popupWindowWidth,popupWindowScrollBar:popupWindowScrollBar},succeededCallback,failedCallback,userContext); }}
+PageMethods.registerClass('PageMethods',Sys.Net.WebServiceProxy);
+PageMethods._staticInstance = new PageMethods();
+PageMethods.set_path = function(value) { PageMethods._staticInstance.set_path(value); }
+PageMethods.get_path = function() { return PageMethods._staticInstance.get_path(); }
+PageMethods.set_timeout = function(value) { PageMethods._staticInstance.set_timeout(value); }
+PageMethods.get_timeout = function() { return PageMethods._staticInstance.get_timeout(); }
+PageMethods.set_defaultUserContext = function(value) { PageMethods._staticInstance.set_defaultUserContext(value); }
+PageMethods.get_defaultUserContext = function() { return PageMethods._staticInstance.get_defaultUserContext(); }
+PageMethods.set_defaultSucceededCallback = function(value) { PageMethods._staticInstance.set_defaultSucceededCallback(value); }
+PageMethods.get_defaultSucceededCallback = function() { return PageMethods._staticInstance.get_defaultSucceededCallback(); }
+PageMethods.set_defaultFailedCallback = function(value) { PageMethods._staticInstance.set_defaultFailedCallback(value); }
+PageMethods.get_defaultFailedCallback = function() { return PageMethods._staticInstance.get_defaultFailedCallback(); }
+PageMethods.set_enableJsonp = function(value) { PageMethods._staticInstance.set_enableJsonp(value); }
+PageMethods.get_enableJsonp = function() { return PageMethods._staticInstance.get_enableJsonp(); }
+PageMethods.set_jsonpCallbackParameter = function(value) { PageMethods._staticInstance.set_jsonpCallbackParameter(value); }
+PageMethods.get_jsonpCallbackParameter = function() { return PageMethods._staticInstance.get_jsonpCallbackParameter(); }
+PageMethods.set_path("ShowVIOLATIONTable.aspx");
+PageMethods.SortListItems= function(str,onSuccess,onFailed,userContext) {PageMethods._staticInstance.SortListItems(str,onSuccess,onFailed,userContext); }
+PageMethods.GetImage= function(tableName,recordID,columnName,title,closeBtnText,persist,popupWindowHeight,popupWindowWidth,popupWindowScrollBar,onSuccess,onFailed,userContext) {PageMethods._staticInstance.GetImage(tableName,recordID,columnName,title,closeBtnText,persist,popupWindowHeight,popupWindowWidth,popupWindowScrollBar,onSuccess,onFailed,userContext); }
+PageMethods.GetRecordFieldValue= function(tableName,recordID,columnName,fieldName,title,closeBtnText,persist,popupWindowHeight,popupWindowWidth,popupWindowScrollBar,onSuccess,onFailed,userContext) {PageMethods._staticInstance.GetRecordFieldValue(tableName,recordID,columnName,fieldName,title,closeBtnText,persist,popupWindowHeight,popupWindowWidth,popupWindowScrollBar,onSuccess,onFailed,userContext); }
+//]]>
+</script>
+
+            <input name="ctl00$pageLeftCoordinate" type="hidden" id="ctl00_pageLeftCoordinate" /><input name="ctl00$pageTopCoordinate" type="hidden" id="ctl00_pageTopCoordinate" />
+            <span id="ctl00_PageSettings"></span>
+            <script language="JavaScript" type="text/javascript">clearRTL()</script>
+<script type="text/javascript">
+//<![CDATA[
+Sys.WebForms.PageRequestManager._initialize('ctl00$scriptManager1', 'aspnetForm', ['tctl00$PageContent$UpdatePanel1',''], [], [], 90, 'ctl00');
+//]]>
+</script>
+
+<input type="hidden" name="isd_geo_location" id="isd_geo_location" value="<location>
+<latitude>0</latitude>
+<longitude>0</longitude>
+<unit>meters</unit>
+<error>LOCATION_ERROR_DISABLED</error>
+</location>
+" />
+<script type="text/javascript">
+<!--
+ISD_GeolocationInit();
+//-->
+</script>
+          <script language="JavaScript" type="text/javascript">avoidTabFocused();</script>
+<script language="javascript" type="text/javascript" src="../Scripts/CDP_WCAG.js?12/7/2026"></script>
+<span id="SearchHelp" class="visuallyHidden">Select your filters and click the Search button to search for data, or click Clear to clear all filters</span><table cellpadding="0" cellspacing="0" border="0" class="pWrapper"><tr><td colspan="3"><table border="0" cellpadding="0" cellspacing="0" style="width:100%;"><tr><td class="pageTL"><img src="../Images/space.gif" class="pageTLSpace" alt="" /></td><td class="pageT"><img src="../Images/space.gif" class="pageTSpace" alt="" /></td><td class="pageTR"><img src="../Images/space.gif" class="pageTRSpace" alt="" /></td></tr></table>
+</td></tr><tr><td class="pageL"><img src="../Images/space.gif" class="pageLSpace" alt="" /></td><td class="pageC"><table border="0" cellpadding="0" cellspacing="0" style="width: 100%"><tr><td class="marginTL">&nbsp;</td><td class="pcT" colspan="2"><header>
+	<table cellpadding="0" cellspacing="0" border="0" width="100%" class="logoBG"><tr><td style="vertical-align:top;"></td></tr><tr><td><div class="cdpHeader">     
+	<img height="50" src="../images/CDPLogo.jpg" alt="Logo Main Menu">
+	<div class="cdpHeaderP_SubTitle">
+		Mecklenburg County Health Dept
+    </div>	
+	<div class="cdpHeaderP_Title">
+		<span>Public Health Inspections</span>
+    </div>	
+    <div class="cdpHeaderP_LinkTitle">
+	  
+	</div>
+</div> 
+<span id="ctl00__PageHeader__SearchHelp" class="visuallyHidden">Select your filters and click the Search button to search for data, or click Clear to clear all filters</span></td></tr></table>
+</header>
+</td><td class="marginTR">&nbsp;</td></tr><tr><td class="marginmL">&nbsp;</td><td class="pcmL"></td><td class="pcmC"></td><td class="marginmR">&nbsp;</td></tr><tr><td class="marginL">&nbsp;</td><td class="pcL"></td><td class="pcC">
+    <a id="StartOfPageContent"></a>
+    <div id="scrollRegion" class="scrollRegion"><div id="ctl00_PageContent_UpdatePanel1_UpdateProgress1" style="display:none;">
+	
+				<div class="ajaxUpdatePanel">
+				</div>
+				<div style="position:absolute; padding:30px;" class="updatingContainer">
+					<img src="../Images/updating.gif" alt="Updating" />
+				</div>
+			
+</div>
+		<div id="ctl00_PageContent_UpdatePanel1">
+	
+
+                <table cellpadding="0" cellspacing="0" border="0"><tr><td>
+
+
+
+
+	<table class="dv" cellpadding="0" cellspacing="0" border="0"><tr><td class="panelTL"><img src="../Images/space.gif" class="panelTLSpace" alt="" /></td><td class="panelT"></td><td class="panelTR"><img src="../Images/space.gif" class="panelTRSpace" alt="" /></td></tr><tr><td class="panelHeaderL"></td><td>
+                  <table cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="dhel"><img src="../Images/space.gif" alt="" /></td><td class="dhb"><table cellpadding="0" cellspacing="0" border="0"><tr><td class="dht" valign="middle"><h1>Premises Information</h1></td></tr></table>
+</td><td class="dher"><img src="../Images/space.gif" alt="" /></td><td style="width:150px"><table cellspacing="2" cellpadding="0" border="0">
+<tr>
+<td><table class="buttonPadding" cellspacing="0" cellpadding="0" border="0" onmouseover="this.style.cursor='pointer'; return true;" onclick="clickLinkButtonText(this, event);"><tr><td class="bTL"><img src="../Images/space.gif" alt="" class="bTLSpace" /></td><td class="bT"><img src="../Images/space.gif" alt="" class="bTSpace" /></td><td class="bTR"><img src="../Images/space.gif" alt="" class="bTRSpace" /></td></tr><tr><td class="bLs"><img src="../Images/space.gif" alt="" class="bLSpace" /></td><td class="bCs"><a id="ctl00_PageContent_Button__Button" title="Return to Inspections" class="button_link" aria-label="Return to Inspections" href="javascript:__doPostBack(&#39;ctl00$PageContent$Button$_Button&#39;,&#39;&#39;)">Return to Inspections</a></td><td class="bRs"><img src="../Images/space.gif" alt="" class="bRSpace" /></td></tr><tr><td class="bBL"><img src="../Images/space.gif" alt="" class="bBLSpace" /></td><td class="bB"><img src="../Images/space.gif" alt="" class="bBSpace" /></td><td class="bBR"><img src="../Images/space.gif" alt="" class="bBRSpace" /></td></tr></table></td>
+</tr>
+</table></td></tr></table>
+
+                </td><td class="panelHeaderR"></td></tr><tr><td class="panelL"></td><td>
+                  <div id="ctl00_PageContent_ESTABLISHMENTRecordControlCollapsibleRegion">
+		<table class="dBody" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td><div id="ctl00_PageContent_ESTABLISHMENTRecordControlPanel">
+			<table cellpadding="0" cellspacing="0" border="0"><tr><td class="fls">Name</td><td class="dfv">PIZZA HUT # 788343 </td></tr><tr><td class="fls">Address</td><td class="dfv">9614 MONROE RD  
+</td></tr><tr><td class="fls"></td><td class="dfv">&nbsp;</td></tr><tr><td class="fls">City/State/ZIP</td><td><table cellspacing="0" cellpadding="0" border="0"> <tr> 
+<td class="dfv">CHARLOTTE </td> 
+<td class="dfv">NC </td>
+<td class="dfv">28270</td>
+</tr></table></td></tr><tr><td class="fls">Premise Type</td><td class="dfv">2 - Food Stands</td></tr><tr><td class="fls">County</td><td class="dfv">Mecklenburg</td></tr><tr><td class="fls"><span id="ctl00_PageContent_Label9">Inspection Date</span> 
+</td><td class="dfv">9/18/2026</td></tr><tr><td class="fls"><span id="ctl00_PageContent_Label10">Final Score @ Grade</span></td><td><table cellspacing="0" cellpadding="0" border="0"> <tr> 
+<td class="dfv">94 </td>
+<td class="dfv">A</td>
+</tr></table></td></tr><tr><td class="fls"><span id="ctl00_PageContent_INSPECTION_COMMENTSLabel">General Comments</span></td><td class="dfv" style="width:300px"></td></tr></table>
+		</div>
+</td></tr></table>
+
+	</div>
+                </td><td class="panelR"></td></tr></table>
+	<input type="hidden" name="ctl00$PageContent$ESTABLISHMENTRecordControl_PostbackTracker" id="ctl00_PageContent_ESTABLISHMENTRecordControl_PostbackTracker" />
+
+
+
+
+
+
+</td></tr><tr><td>
+                        	<table class="dv" cellpadding="0" cellspacing="0" border="0"><tr><td class="panelTL"><img src="../Images/space.gif" class="panelTLSpace" alt="" /></td><td class="panelT"></td><td class="panelTR"><img src="../Images/space.gif" class="panelTRSpace" alt="" /></td></tr><tr><td class="panelHeaderL"></td><td class="dh">
+                  <table cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="dhel"><img src="../Images/space.gif" alt="" /></td><td class="dhb"><table cellpadding="0" cellspacing="0" border="0"><tr><td class="dht" valign="middle"><h2>Violations</h2></td><td class="dht" valign="middle" style="color:Red;text-align:right;width:200px;">&nbsp;</td></tr></table>
+</td><td class="dher"><img src="../Images/space.gif" alt="" /></td></tr></table>
+
+                </td><td class="panelHeaderR"></td></tr><tr><td class="panelL"></td><td>
+                  <div id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlCollapsibleRegion">
+		<table class="dBody" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td>
+                        <table cellpadding="0" cellspacing="0" border="0"></table>
+
+                        </td></tr><tr><td class="pr" style="vertical-align: top">
+                      <table cellpadding="0" cellspacing="0" border="0" style="width: 100%;"><tr><td style="text-align:left;"><table>
+	<tr>
+             <td class="fls" style="text-align:left;color:black;font-weight:bold;">CDI=Corrected During Inspection</td><td>&nbsp;</td>
+			<td class="fls" style="text-align:left;color:black;font-weight:bold;">R=Repeat Violation</td><td>&nbsp;</td>
+			<td class="fls" style="text-align:left;color:black;font-weight:bold;">VR=Verification Required</td><td>&nbsp;</td>
+	</tr>
+</table></td></tr></table>
+</td></tr><tr><td class="tre"><table id="INSPECTION_VIOLATIONTableControlGrid" cellpadding="0" cellspacing="0" border="0" width="100%" onkeydown="captureUpDownKey(this, event)"><tr class="tch"><th class="thc" scope="col" style="text-align:center;vertical-align:bottom;"><span id="ctl00_PageContent_VIOLATIONLabel">Violation Item</span>
+                        </th><th class="thc" scope="col" style="text-align:center;vertical-align:bottom;"><span id="ctl00_PageContent_WEIGHTLabel">Demerits</span>
+                        </th><th class="thc" scope="col" style="vertical-align:bottom;"><span id="ctl00_PageContent_VIOLATION_IDLabel">Violation Description</span>
+                        </th><th class="thc" scope="col" style="vertical-align:bottom;"><a id="ctl00_PageContent_COS_YNLabel" title="Sort by COS_YN" aria-label="Sort by COS_YN" href="javascript:__doPostBack(&#39;ctl00$PageContent$COS_YNLabel&#39;,&#39;&#39;)">CDI</a></th><th class="thc" scope="col" style="vertical-align:bottom;"><a id="ctl00_PageContent_GC_REPEAT_IDLabel" title="Sort by GC_REPEAT_ID" aria-label="Sort by GC_REPEAT_ID" href="javascript:__doPostBack(&#39;ctl00$PageContent$GC_REPEAT_IDLabel&#39;,&#39;&#39;)">R</a></th><th class="thc" scope="col" style="vertical-align:bottom;"><a id="ctl00_PageContent_VR_YNLabel" title="Sort by VR_YN" aria-label="Sort by VR_YN" href="javascript:__doPostBack(&#39;ctl00$PageContent$VR_YNLabel&#39;,&#39;&#39;)">VR</a></th><th class="thc" scope="col" style="vertical-align:bottom;"><span id="ctl00_PageContent_COMMENTSLabel">Comments</span>
+                        </th></tr>		
+<tr id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlRepeater_ctl00_critvio">
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+3</span>
+ </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+1</span>
+ </td>
+			<td class="ttc" style="text-align:left;font-weight:bold;">Management, food &amp; conditional employee; knowledge, responsibilities &amp; reporting </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">Yes</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+No</span>
+</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="font-weight:bold;text-align:left;">2-103.11(O)  Ensure food employees are informed of their responsibility to report required symptoms, illnesses and exposure.-PF. Observed an incomplete employee health policy in the facility during inspection. CDI. PIC was provided a new copy and education provided on the changes. 
+
+
+
+
+For more information on employee health policy, please visit: www.mecknc.gov/foodsafety</td>
+		</tr>
+		
+		
+<tr id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlRepeater_ctl01_critvio">
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+16</span>
+ </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+1.50</span>
+ </td>
+			<td class="ttc" style="text-align:left;font-weight:bold;">Food-contact surfaces: cleaned &amp; sanitized </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+No</span>
+</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">Yes</td>
+			<td class="ttc" style="font-weight:bold;text-align:left;">4-501.114 Maintain sanitizer at correct concentrations when being used to sanitize. -P. Observed sanitizer at 0ppm at sink and dish machine. Unit was not dispensing. PIC placed a work order. 
+Will be back Monday to check on the unit 
+
+
+
+For more information please visit: https://health.mecknc.gov/envhealth/food-and-facilities-sanitation or view our training videos at the following weblinks: Sanitizing Solutions - https://youtu.be/ykP2mr9CtRg and How to Test Sanitizer  https://youtu.be/y0SjmnabFaY</td>
+		</tr>
+		
+		
+<tr id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlRepeater_ctl02_critvio">
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+38</span>
+ </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+0</span>
+ </td>
+			<td class="ttc" style="text-align:left;font-weight:bold;">Insects &amp; rodents not present; no unauthorized animals </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+No</span>
+</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="font-weight:bold;text-align:left;">6-501.111 Keep the premises free of insects, rodents, and other pests. Observed flies around the kitchen area during inspection.</td>
+		</tr>
+		
+		
+<tr id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlRepeater_ctl03_critvio">
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+40</span>
+ </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+0</span>
+ </td>
+			<td class="ttc" style="text-align:left;font-weight:bold;">Personal cleanliness </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+No</span>
+</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="font-weight:bold;text-align:left;">2-402.11 Use head coverings, beard guards and clothing to restrain body hair from contacting exposed food, equipment, and utensils. Observed employees working with food without hair covers.</td>
+		</tr>
+		
+		
+<tr id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlRepeater_ctl04_critvio">
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+41</span>
+ </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+0.50</span>
+ </td>
+			<td class="ttc" style="text-align:left;font-weight:bold;">Wiping cloths: properly used &amp; stored </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">Yes</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+No</span>
+</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="font-weight:bold;text-align:left;">3-304.14(B) Hold in-use wiping cloths in properly concentrated sanitizer between uses. Observed in use wet wiping cloths held in solution at 0ppm quat. CDI. PIC replaced the solution.</td>
+		</tr>
+		
+		
+<tr id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlRepeater_ctl05_critvio">
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+49</span>
+ </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+1</span>
+ </td>
+			<td class="ttc" style="text-align:left;font-weight:bold;">Non-food contact surfaces clean </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+Yes</span>
+</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="font-weight:bold;text-align:left;">4-601.11(C ) Keep non food contact surfaces of  equipment clean to avoid build up of dust, food residue or debris.4-602.13 Non food contact surfaces of equipment shall be cleaned frequently to preclude accumulation of soil residues.
+Observed oil buildup/debris on shelving units throughout the facility. Observed soiled handles in multiple cold holding units, leaving sticky residue on hands. Observed accumulation of food debris on interior and exterior surfaces of reach-in cooler 1.
+Increase cleaning frequency. Repeat</td>
+		</tr>
+		
+		
+<tr id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlRepeater_ctl06_critvio">
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+51</span>
+ </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+1</span>
+ </td>
+			<td class="ttc" style="text-align:left;font-weight:bold;">Plumbing installed; proper backflow devices </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+Yes</span>
+</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="font-weight:bold;text-align:left;">5-205.15 Maintain a plumbing system in good repair.
+Observed small water leak from the "wash" basin at the 3-compartment sink and sanitizer dispenser. 
+Also observed cracks on dish machine pipes. Needs to be repaired. 
+Repeat</td>
+		</tr>
+		
+		
+<tr id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlRepeater_ctl07_critvio">
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+55</span>
+ </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+1</span>
+ </td>
+			<td class="ttc" style="text-align:left;font-weight:bold;">Physical facilities installed, maintained &amp; clean </td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;"><span style="white-space:nowrap;">
+Yes</span>
+</td>
+			<td class="ttc" style="text-align:center;font-weight:bold;">No</td>
+			<td class="ttc" style="font-weight:bold;text-align:left;">6-501.12 Floors, walls, ceilings including the attachments such as soap, towel dispensers; light fixtures; and heat/ac vent covers shall be clean.  Caution should be used to minimize food exposure.
+Observed heavy dust buildup on floors under equipment and wall by cooker and prep table. Repeat
+Increase cleaning frequency. Repeat</td>
+		</tr>
+		
+
+</table>
+</td></tr></table>
+
+	</div>
+                </td><td class="panelR"></td></tr></table>
+	<input type="hidden" name="ctl00$PageContent$INSPECTION_VIOLATIONTableControl_PostbackTracker" id="ctl00_PageContent_INSPECTION_VIOLATIONTableControl_PostbackTracker" />
+
+
+            </td></tr></table>
+    
+</div>
+</div>
+    <div id="detailPopup" class="detailRolloverPopup" onmouseout="detailRolloverPopupClose();" onmouseover="clearTimeout(gPopupTimer);"></div>
+    <div class="QDialog" id="dialog" style="display:none;"><iframe id="QuickPopupIframe" style="width:100%;height:100%;border:none"></iframe></div>  <div id="ctl00_PageContent_ValidationSummary1" style="color:Red;display:none;">
+
+</div>
+</td><td class="marginR">&nbsp;</td></tr><tr><td class="marginBL">&nbsp;</td><td class="pcB" colspan="2"><footer>
+	<table cellpadding="0" cellspacing="0" border="0"><tr><td class="footer"><table cellspacing="0" cellpadding="0" border="0">
+<tr>
+<td id="_Footer1">Copyright ©&nbsp;<script type="text/javascript">
+document.write(new Date().getFullYear());
+</script> </td>
+<td>&nbsp;<a id="ctl00__PageFooter__Hyperlink" href="https://www.cdpehs.com" target="NewWindow">Custom Data Processing,
+Inc.</a>&nbsp;</td>
+<td><span id="ctl00__PageFooter__Label">All rights reserved.</span>
+ (Version 2026.14 10/12/2026 isd12.2.0)</td></tr></table></td></tr></table>
+</footer></td><td class="marginBR">&nbsp;</td></tr></table>
+</td><td class="pageR"><img src="../Images/space.gif" class="pageRSpace" alt="" /></td></tr><tr><td colspan="3"><table cellpadding="0" cellspacing="0" border="0"><tr><td class="pageBL"><img src="../Images/space.gif" class="pageBLSpace" alt="" /></td><td class="pageB"><img src="../Images/space.gif" class="pageBSpace" alt="" /></td><td class="pageBR"><img src="../Images/space.gif" class="pageBRSpace" alt="" /></td></tr></table>
+</td></tr></table>
+<script type="text/javascript">
+//<![CDATA[
+var Page_ValidationSummaries =  new Array(document.getElementById("ctl00_PageContent_ValidationSummary1"));
+//]]>
+</script>
+
+<script type="text/javascript">
+//<![CDATA[
+var ctl00_PageContent_ValidationSummary1 = document.all ? document.all["ctl00_PageContent_ValidationSummary1"] : document.getElementById("ctl00_PageContent_ValidationSummary1");
+ctl00_PageContent_ValidationSummary1.headertext = "Please correct the following errors:";
+ctl00_PageContent_ValidationSummary1.showmessagebox = "True";
+ctl00_PageContent_ValidationSummary1.showsummary = "False";
+//]]>
+</script>
+
+<div>
+
+	<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="F91124B4" />
+</div>
+<script language="javascript" type="text/javascript">var ctrl = ""; function pageLoadedHandler1(sender, args) { setTimeout("setTimeoutFocus()", 1000); }function setTimeoutFocus() { setFocus(ctrl); }Sys.WebForms.PageRequestManager.getInstance().add_pageLoaded(pageLoadedHandler1);</script>
+<script type="text/javascript">
+//<![CDATA[
+openPopupPage('QPageSize');
+(function(id) {
+    var e = document.getElementById(id);
+    if (e) {
+        e.dispose = function() {
+            Array.remove(Page_ValidationSummaries, document.getElementById(id));
+        }
+        e = null;
+    }
+})('ctl00_PageContent_ValidationSummary1');
+Sys.Application.add_init(function() {
+    $create(Sys.UI._UpdateProgress, {"associatedUpdatePanelId":"ctl00_PageContent_UpdatePanel1","displayAfter":500,"dynamicLayout":true}, null, null, $get("ctl00_PageContent_UpdatePanel1_UpdateProgress1"));
+});
+//]]>
+</script>
+</form>
+    </body>
+</html>

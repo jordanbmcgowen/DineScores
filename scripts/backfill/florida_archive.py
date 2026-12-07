@@ -59,6 +59,8 @@ def main():
     rows = dp._parse_florida_rows(renamed(workbook_rows(response.content)), 'FY2526', rejected=rejected)
     unique = {}
     for r in rows:
+        r.pop('_fl_ids', None)
+        r.pop('_fl_items', None)
         if r['inspection_date'] >= args.before:
             continue
         prev = unique.get(r['source_id'])

@@ -78,6 +78,9 @@ def fetch_records(include_archive=True, rejected=None):
         response.raise_for_status()
         records.extend(dp._parse_florida_rows(workbook_rows(response.content),
                                               'FY2526', counties=COUNTIES, rejected=rejected))
+    for record in records:          # the parser's page ids; fetch_florida drops them too
+        record.pop('_fl_ids', None)
+        record.pop('_fl_items', None)
     records.extend(dp.fetch_florida(district_files=['6fdinspi.csv'], counties=COUNTIES, rejected=rejected))
     # Archive/current overlap must not weight an inspection twice. Identical
     # source IDs have the same meaning as in the statewide importer.

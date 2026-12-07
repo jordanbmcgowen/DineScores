@@ -4145,6 +4145,68 @@ FL_DOWNLOAD_BACKOFF = 3.0
 # 4: Orlando/Space Coast/Volusia, 5: Jacksonville/Gainesville,
 # 6: Panhandle (Pensacola/Tallahassee), 7: Southwest (Ft Myers/Sarasota/Naples)
 FL_DISTRICT_FILES = [f'{i}fdinspi.csv' for i in range(1, 8)]
+# Earlier fiscal years: DBPR's statewide workbook per year (FY2025-26 is
+# fdinspi_2526.xlsx), read only by a backfill whose window starts before the
+# current fiscal year. Its header is the database's column names.
+FL_ARCHIVE_URL = 'https://www2.myfloridalicense.com/hr/inspections/fdinspi_{a:02d}{b:02d}.xlsx'
+FL_WORKBOOK_COLUMNS = {
+    'DISTRICT': 'District', 'COUNTYCODE': 'County Number', 'CNTY_DESC': 'County Name',
+    'PROFESSION': 'License Type Code', 'LICENSE_NO': 'License Number',
+    'DBA_NAME': 'Business (DBA-Does Business As) Name', 'LOC_ADDRESS': 'Location Address',
+    'LOC_CITY': 'Location City', 'LOC_ZIP': 'Location Zip Code', 'INSP_NO': 'Inspection Number',
+    'VISIT_NO': 'Visit Number', 'INSPCLASS': 'Inspection Class', 'INSPTYPE': 'Inspection Type',
+    'DISPOSITION': 'Inspection Disposition', 'INSP_DATE': 'Inspection Date',
+    'CRIT_VIOL': 'Number of Critical Violations', 'NONCRIT_VIOL': 'Number of Noncritical Violations',
+    'VIOLATIONS': 'Number of Total Violations', 'HIGH_VIOL': 'Number of High Priority Violations',
+    'INTERMED_VIOL': 'Number of Intermediate Violations', 'BASIC_VIOL': 'Number of Basic Violations',
+    'PDA': 'PDA Status', 'LIC_ID': 'License ID', 'INSP_VST_ID': 'Inspection Visit ID',
+}
+
+
+def _xlsx_rows(content):
+    """The first worksheet of an .xlsx file as lists of cell texts, streamed
+    (DBPR's statewide workbook expands to hundreds of MB). Cell positions
+    are kept: an empty cell is ''. Stdlib only."""
+    import io
+    import zipfile
+    import xml.etree.ElementTree as ET
+    ns = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
+    with zipfile.ZipFile(io.BytesIO(content)) as book:
+        strings = []
+        if 'xl/sharedStrings.xml' in book.namelist():
+            with book.open('xl/sharedStrings.xml') as source:
+                for _, el in ET.iterparse(source, events=('end',)):
+                    if el.tag == ns + 'si':
+                        strings.append(''.join(t.text or '' for t in el.iter(ns + 't')))
+                        el.clear()
+        with book.open('xl/worksheets/sheet1.xml') as source:
+            sheet_data = None
+            for event, el in ET.iterparse(source, events=('start', 'end')):
+                if event == 'start' and el.tag == ns + 'sheetData':
+                    sheet_data = el
+                if event != 'end' or el.tag != ns + 'row':
+                    continue
+                row = []
+                for cell in el:
+                    col = 0
+                    for ch in cell.get('r', ''):
+                        if not ch.isalpha():
+                            break
+                        col = col * 26 + ord(ch.upper()) - 64
+                    if not col:
+                        raise ValueError('workbook cell has no column reference')
+                    row.extend([''] * max(0, col - len(row)))
+                    v = cell.find(ns + 'v')
+                    text = (v.text or '') if v is not None else ''
+                    if cell.get('t') == 's':
+                        text = strings[int(text)]
+                    elif cell.get('t') == 'inlineStr':
+                        text = ''.join(t.text or '' for t in cell.iter(ns + 't'))
+                    row[col - 1] = text
+                yield row
+                el.clear()
+                if sheet_data is not None:
+                    sheet_data.clear()
 
 
 def _parse_florida_rows(reader, fname, since_date=None, limit=None, counties=None, rejected=None,
@@ -4233,6 +4295,10 @@ def _parse_florida_rows(reader, fname, since_date=None, limit=None, counties=Non
                 'source_url': 'https://www2.myfloridalicense.com/hotels-restaurants/public-records/inspection-records/',
                 'source_id': f"fl_{row[idx['Inspection Number']]}_{row[idx['Visit Number']]}",
                 'metro': '',
+                # the inspection's own page (_fl_details) and the count of
+                # cited lines per form item, the page's cross-check
+                '_fl_ids': (_fl_cell(row, idx, 'License ID'), _fl_cell(row, idx, 'Inspection Visit ID')),
+                '_fl_items': _fl_item_counts(row, idx),
             })
             kept += 1
             if limit and kept >= limit:
@@ -4243,6 +4309,28 @@ def _parse_florida_rows(reader, fname, since_date=None, limit=None, counties=Non
             continue
     log.info(f"  Florida {fname}: {kept} inspections kept")
     return results
+
+
+def _fl_cell(row, idx, column):
+    """A cell's text, '' when the file has no such column or the row stops short."""
+    i = idx.get(column)
+    return row[i].strip() if i is not None and i < len(row) else ''
+
+
+def _fl_item_counts(row, idx):
+    """{form item: cited lines} from the extract's 'Violation NN' columns,
+    or None when the file has none (the cross-check is then the tiers)."""
+    cols = [(int(c.split()[1]), i) for c, i in idx.items() if re.fullmatch(r'Violation \d\d', c)]
+    if not cols:
+        return None
+    out = {}
+    for item, i in cols:
+        v = row[i].strip() if i < len(row) else ''
+        if v and v != '0':
+            if not v.isdigit():
+                return None
+            out[item] = int(v)
+    return out
 
 
 def _fl_download(fname):
@@ -4266,19 +4354,261 @@ def _fl_download(fname):
             time.sleep(wait)
 
 
-def fetch_florida(since_date=None, limit=None, district_files=None, counties=None, rejected=None):
+# Each inspection's own page lists what was cited (2026-12-07). The
+# extracts carry the counts only, so until then every Florida inspection
+# showed "No violations listed" however many items it cited. The page,
+# inspectionDetail.asp?InspVisitID=<visit>&id=<licence> (both ids are in the
+# extracts and the archive workbooks, from FY2025-26 on), lists one row per
+# cited line: '<code> <tier> - <the state's standard sentence for that
+# code>[ <the inspector's words>][ **<status>**]', code '03A-02-5' = form item
+# 3. Checked on 35 pages: the High Priority / Intermediate / Basic rows match
+# the extract's counts and the rows per item its 'Violation NN' columns, every
+# time. The standard sentence is itself the finding ('Roach activity present
+# as evidenced by live roaches found.', 'Food-contact surface soiled with
+# food debris ...'), so it ships with the inspector's words; only its
+# boilerplate (where to order training material, a URL) is cut. The score is
+# still the official counts; a line's tier is the state's word and only
+# labels it. A follow-up (visit 2) repeats an open item as '- From initial
+# inspection : <tier> - <sentence>'. Pages answer in ~1.3 s.
+FL_DETAIL_URL = 'https://www.myfloridalicense.com/inspectionDetail.asp?InspVisitID={visit}&id={licence}'
+FL_DETAIL_WORKERS = int(os.environ.get('FL_DETAIL_WORKERS', '10'))
+FL_DETAIL_ATTEMPTS = 3
+FL_REREAD_PAUSE = 60          # seconds before failed pages are read once more
+FL_UNREAD_ERROR_MIN = 25
+FL_TIERS = {'High Priority': 'priority', 'Intermediate': 'priority_foundation', 'Basic': 'core'}
+_FL_ROW_RE = re.compile(
+    r"""showList\('\d+'\)"><u>\s*([0-9]{1,2}[A-Z]?-[0-9A-Z]+(?:-[0-9A-Z]+)?)\s*</u></a></font>\s*</td>\s*"""
+    r"""<td>&nbsp;&nbsp;</td>\s*<td>\s*<font face='arial' size='-1'>(.*?)</font>""", re.S | re.I)
+_FL_TIER_RE = re.compile(r'^(High Priority|Intermediate|Basic)\s*-\s*', re.I)
+_FL_FROM_INITIAL_RE = re.compile(r'^-?\s*From initial inspection\s*:\s*(?:(High Priority|Intermediate|Basic)\s*-\s*)?',
+                                 re.I)
+_FL_STATUS_RE = re.compile(r'\*\*\s*([^*]{2,40}?)\s*\*\*')
+_FL_CORRECTED_RE = re.compile(r'^(?:corrected on-?site|corrective action taken)$', re.I)
+# The state's boilerplate after some sentences: where to order training
+# material or find exam providers. Never a finding.
+_FL_BOILERPLATE_RE = re.compile(
+    r'\s*(?:To order approved program[^.]*?(?:\d{3}[-.]\d{4}|\.)|A list of [^.]*? can be found at\s*\S+'
+    r'|Must submit plans .*?\bFL \d{5}(?:-\d{4})?|Plans must be submitted AND approved within \d+ days'
+    r'|The direct link to [^.]*? is\s*\S+|(?:Visit|See|go to)\s+(?:https?://|www\.)\S+)\.?', re.I)
+_FL_URL_RE = re.compile(r'\s*\(?(?:https?://|www\.)\S+\)?')
+
+
+def _fl_line(code, text):
+    """One cited row -> [category, tier, plain text], or None when it has no
+    tier word (the page's layout changed: the caller treats it as unread)."""
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', str(text or '')))
+    t = re.sub(r'\s+', ' ', t).strip()
+    m = _FL_TIER_RE.match(t)
+    if not m:
+        return None
+    tier = FL_TIERS[next(k for k in FL_TIERS if k.lower() == m.group(1).lower())]
+    t = t[m.end():]
+    m2 = _FL_FROM_INITIAL_RE.match(t)
+    if m2:
+        t = t[m2.end():]
+    t = _FL_TIER_RE.sub('', t, count=1)    # 'Intermediate - Basic - <sentence>': the first word counts
+    flags = [f.strip() for f in _FL_STATUS_RE.findall(t)]
+    t = _FL_STATUS_RE.sub(' ', t).replace('*', ' ')
+    t = _FL_BOILERPLATE_RE.sub(' ', t)
+    t = _FL_URL_RE.sub(' ', t)
+    t = _tp_strip_contacts(t).replace('[phone]', '').replace('[email]', '')
+    t = re.sub(r'\s+([.,;:])', r'\1', re.sub(r'\s+', ' ', t)).strip(' -;,')
+    t = re.sub(r'([a-z0-9)])\.(?=[A-Za-z])', r'\1. ', t)          # 'license.Establishment'
+    if t and t[-1] not in '.!?':
+        t += '.'
+    if any(_FL_CORRECTED_RE.match(f) for f in flags):
+        t += ' Corrected during inspection.'
+    if any(f.lower() == 'repeat violation' for f in flags):
+        t += ' Repeat violation.'
+    t = t.strip()
+    if not t:
+        return None
+    category, _, _ = classify_violation(t)
+    return [category, tier, t[:600]]
+
+
+def _fl_detail_page(page):
+    """{'date', 'counts': (high, intermediate, basic), 'rows': [(code, item,
+    line or None)]} from an inspection page, or None when it shows no
+    inspection (a missing visit answers the licence page's shell)."""
+    i = page.find('Basic Violations')
+    if i < 0:
+        return None
+    head = re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', page[i:i + 4000])))
+    m = re.search(r'(\d{2})/(\d{2})/(\d{4}).*?(\d+) (\d+) (\d+) Violations:', head)
+    if not m:
+        m = re.search(r'(\d{2})/(\d{2})/(\d{4}).*?(\d+) (\d+) (\d+)\s*$', head)
+    if not m:
+        return None
+    rows = []
+    for code, text in _FL_ROW_RE.findall(page):
+        item = int(re.match(r'\d+', code).group(0))
+        rows.append((code, item, _fl_line(code, text)))
+    return {'date': f'{m.group(3)}-{m.group(1)}-{m.group(2)}',
+            'counts': (int(m.group(4)), int(m.group(5)), int(m.group(6))), 'rows': rows}
+
+
+def _fl_check(rec, page):
+    """None when the page is this inspection, complete; else why not."""
+    if page is None:
+        return 'no inspection on the page'
+    if page['date'] != rec['inspection_date']:
+        return 'the page is another inspection'
+    want = (rec['priority_violations'], rec['priority_foundation_violations'], rec['core_violations'])
+    if page['counts'] != want:
+        return 'the page is another inspection'
+    if any(line is None for _, _, line in page['rows']):
+        return 'a cited row has no tier'
+    got = collections_Counter(line[1] for _, _, line in page['rows'])
+    if (got['priority'], got['priority_foundation'], got['core']) != want:
+        return 'cited rows do not add up to the counts'
+    items = rec.get('_fl_items')
+    if items is not None and dict(collections_Counter(item for _, item, _ in page['rows'])) != items:
+        return "cited rows do not match the extract's items"
+    return None
+
+
+def _fl_read(rec, session=None):
+    """(page, None) for a record's inspection page, or (None, why)."""
+    licence, visit = rec.get('_fl_ids') or ('', '')
+    if not (licence and visit):
+        return None, 'no inspection ids'
+    url = FL_DETAIL_URL.format(visit=visit, licence=licence)
+    why = 'page not answered'
+    for attempt in range(FL_DETAIL_ATTEMPTS):
+        if attempt:
+            time.sleep(2 * attempt)
+        try:
+            r = (session or requests).get(url, headers={'User-Agent': CHROME_UA}, timeout=60)
+        except requests.RequestException as e:
+            why = f'page not answered ({type(e).__name__})'
+            continue
+        if r.status_code != 200:
+            why = f'page answered {r.status_code}'
+            continue
+        page = _fl_detail_page(r.text)
+        why = _fl_check(rec, page)
+        if why is None:
+            return page, None
+        if why != 'no inspection on the page':
+            break                 # a layout or count mismatch does not heal on a retry
+    return None, why
+
+
+def _fl_fill(rec, page):
+    rec['violations'] = [line for _, _, line in page['rows']]
+
+
+def _fl_details(results):
+    """Read the page of every inspection that cited something; fill its
+    lines. Returns the records that ship: an inspection whose page could not
+    be read is dropped and held (the next run reads it again), unless it has
+    failed often enough to be given up, when it ships its counts alone, as
+    every Florida inspection did before."""
+    for rec in results:
+        licence, visit = rec.get('_fl_ids') or ('', '')
+        if licence and visit:
+            rec['source_url'] = FL_DETAIL_URL.format(visit=visit, licence=licence)
+    todo = [r for r in results if r.get('total_violations')]
+    if not todo:
+        return results
+    local = threading.local()
+
+    def one(rec):
+        if _past_deadline():
+            return rec, None, 'fetch deadline reached'
+        s = getattr(local, 's', None)
+        if s is None:
+            s = local.s = requests.Session()
+        page, why = _fl_read(rec, s)
+        return rec, page, why
+
+    def run(batch):
+        failed = []
+        with ThreadPoolExecutor(max_workers=max(1, FL_DETAIL_WORKERS)) as pool:
+            for rec, page, why in pool.map(one, batch):
+                if page is not None:
+                    _fl_fill(rec, page)
+                else:
+                    failed.append((rec, why))
+        return failed
+
+    t0 = time.time()
+    failed = run(todo)
+    log.info(f"  Florida: {len(todo) - len(failed)}/{len(todo)} inspection pages read "
+             f"in {time.time() - t0:.0f}s")
+    def retry(why):
+        return why.startswith('page') or why == 'no inspection on the page'
+
+    transient = [rec for rec, why in failed if retry(why)]
+    if transient and not _past_deadline():
+        log.info(f"  Florida: reading {len(transient)} failed pages once more in {FL_REREAD_PAUSE}s")
+        time.sleep(FL_REREAD_PAUSE)
+        failed = [(rec, why) for rec, why in failed if not retry(why)] + run(transient)
+    if not failed:
+        return results
+    drop, shipped_bare = set(), 0
+    for rec, why in failed:
+        counted = why != 'fetch deadline reached'
+        _hold_freshness('Florida DBPR', rec['inspection_date'], counted=counted, key=rec['source_id'])
+        if counted and _hold_given_up('Florida DBPR', rec['inspection_date'], rec['source_id']):
+            shipped_bare += 1                  # given up: the official counts alone
+        else:
+            drop.add(id(rec))
+    reasons = collections_Counter(why for _, why in failed)
+    log.warning(f"  Florida: {len(failed)} inspection page(s) not read ({dict(reasons)}); "
+                f"{len(drop)} held for the next run, {shipped_bare} shipped with the counts alone")
+    counted = sum(1 for _, why in failed if why != 'fetch deadline reached')
+    _GROUP_NOTES['Florida'] = '; '.join(x for x in (
+        _GROUP_NOTES.get('Florida', ''), f"{len(failed)} inspection page(s) not read, held") if x)
+    if counted >= FL_UNREAD_ERROR_MIN and counted > 0.05 * len(todo):
+        _set_group_status('Florida', 'error', f'{counted} inspection pages unreadable')
+    if 'fetch deadline reached' in reasons:
+        _set_group_status('Florida', 'skipped', f"fetch deadline reached ({reasons['fetch deadline reached']} "
+                                                 f"inspection pages not read)")
+    return [r for r in results if id(r) not in drop]
+
+
+def _fl_fy_start(day):
+    """The first day of the Florida fiscal year holding `day` (July 1)."""
+    year = day.year if day.month >= 7 else day.year - 1
+    return f'{year}-07-01'
+
+
+def _fl_archive_rows(year):
+    """The rows of DBPR's statewide workbook for the fiscal year starting
+    July 1 of `year`, its header renamed to the district CSVs' column names
+    (the workbook uses the database's: LIC_ID, INSP_VST_ID, V_01 ...)."""
+    url = FL_ARCHIVE_URL.format(a=year % 100, b=(year + 1) % 100)
+    r = requests.get(url, headers={'User-Agent': CHROME_UA}, timeout=600)
+    r.raise_for_status()
+    rows = _xlsx_rows(r.content)
+    header = next(rows, None)
+    if header is None:
+        raise RuntimeError(f'Florida archive {url}: empty workbook')
+    yield [FL_WORKBOOK_COLUMNS.get(c.strip(), re.sub(r'^V_(\d\d)$', r'Violation \1', c.strip()))
+           for c in header]
+    yield from rows
+
+
+def fetch_florida(since_date=None, limit=None, district_files=None, counties=None, rejected=None,
+                  details=None):
     """
     Fetch Florida DBPR statewide food inspections (current-fiscal-year CSV
     extracts for all seven districts, updated continuously).
     Florida publishes OFFICIAL High Priority / Intermediate / Basic violation
     counts per inspection, which map directly to priority / priority
-    foundation / core. No violation text or coordinates in the extracts —
-    records are Census-geocoded downstream.
+    foundation / core, and each inspection's cited lines on its own page
+    (_fl_details; FL_DETAILS=0 or details=False skips them). No coordinates
+    in the extracts: records are Census-geocoded downstream.
 
-    NOTE: the extracts roll over each July 1 with the state fiscal year, so
-    history accumulates from FY start; the weekly refresh keeps it growing.
+    NOTE: the extracts roll over each July 1 with the state fiscal year. A
+    window that starts before the current fiscal year (a backfill) reads the
+    earlier years' archive workbooks too; BACKFILL_UNTIL_DATE (or
+    FL_UNTIL_DATE) ends the window early.
     """
-    log.info(f"Fetching Florida DBPR data (since={since_date}, limit={limit})")
+    until = _backfill_until('FL')
+    log.info(f"Fetching Florida DBPR data (since={since_date}, until={until or 'today'}, limit={limit})")
     import csv as csv_mod
     import io
 
@@ -4290,7 +4620,10 @@ def fetch_florida(since_date=None, limit=None, district_files=None, counties=Non
     state = (_FRESHNESS['sources'].setdefault('Florida DBPR', {'group': 'Florida'})
              if _FRESHNESS is not None else {})
     known = dict(state.get('pending_rejected') or {})
+    fy_start = _fl_fy_start(datetime.now())
     files = list(FL_DISTRICT_FILES if district_files is None else district_files)
+    if until and until < fy_start and district_files is None:
+        files = []                  # a backfill chunk that ends before this fiscal year
     for fname in files:
         r = _fl_download(fname)
         reader = csv_mod.reader(io.StringIO(r.content.decode('latin-1')))
@@ -4299,6 +4632,23 @@ def fetch_florida(since_date=None, limit=None, district_files=None, counties=Non
                                            recheck=set(known)))
         if limit and len(results) >= limit:
             break
+    since = str(since_date or '')[:10]
+    if since and since < fy_start and district_files is None and not limit:
+        # earlier fiscal years: the archive workbooks (rows the state could
+        # not count are logged, never queued for the weekly re-check)
+        for year in range(int(since[:4]) - 1, int(fy_start[:4])):
+            lo, hi = f'{year}-07-01', f'{year + 1}-07-01'
+            if hi <= since or (until and lo > until):
+                continue
+            archive_rejected = []
+            rows = [r for r in _parse_florida_rows(_fl_archive_rows(year), f'FY{year % 100:02d}{(year + 1) % 100:02d}',
+                                                   since_date, None, counties, archive_rejected)
+                    if r['inspection_date'] < hi]
+            log.info(f"  Florida FY{year}-{year + 1} archive: {len(rows)} inspections in the window, "
+                     f"{len(archive_rejected)} with unusable counts")
+            results.extend(rows)
+    if until:
+        results = [r for r in results if r['inspection_date'] <= until]
     current_rejected = rejected[rejected_start:]
     # Missing official counts can be corrected later. The row is never
     # scored as clean and never sinks the statewide refresh; it waits in
@@ -4328,7 +4678,14 @@ def fetch_florida(since_date=None, limit=None, district_files=None, counties=Non
         else:
             _GROUP_NOTES['Florida'] = detail
         log.warning(f"Florida: {detail}: {ids}")
-    log.info(f"Florida: {len(results)} inspections")
+    if details is None:
+        details = os.environ.get('FL_DETAILS', '1') != '0'
+    if details:
+        results = _fl_details(results)
+    for rec in results:
+        rec.pop('_fl_ids', None)
+        rec.pop('_fl_items', None)
+    log.info(f"Florida: {len(results)} inspections, {sum(1 for r in results if r['violations'])} with cited lines")
     return results
 
 
@@ -6138,20 +6495,296 @@ def fetch_santa_clara(since_date=None, limit=None):
     return results
 
 
-# ─── SOUTH CAROLINA (statewide, SC DPH ArcGIS) ───────────────────────────────
+# ─── SOUTH CAROLINA (statewide, SC DPH ArcGIS + each inspection's PDF) ──────
 # Two-layer join like Wake: a points layer with coordinates and an
-# inspections table with dates and POSTED_GRADE (A/B/C — no numeric score
-# and no violation text; the full report is only a PDF). Grades map onto
-# representative risk scores so the A/B/C/F scheme carries through.
+# inspections table with dates, the posted letter (A/B/C) and the id of the
+# inspection's report. The report is a PDF on pubdoc.dhec.sc.gov
+# (`AuditResultGlobalID`, about half a second each): the SC Department of
+# Agriculture's "Retail Food Establishment Inspection Report" with the
+# state's Points (its own 100-point scale, about 100 - 3P - 2PF - C by
+# item), the Results letter and a "Fail Notes Summary" listing every cited
+# Food Code section under its form item, with the tier the state prints
+# ("Priority; ...", "Priority Foundation; ...", "Core; ...") and the
+# inspector's words ("Addl Notes: [...]"). Since 2026-12-07 the Points are
+# the score, capped by the posted letter (SC_GRADE_CAP: a C is a C at best;
+# the state grades A from 88, so an A at 88 or 89 reads as a B here), and
+# each cited section is a line. A report that does not read (no Points, a
+# date or letter that is not the row's, the form's cited sections not the
+# summary's) is dropped and held; given up, it ships the letter alone as
+# every SC inspection did before (SC_GRADE_RISK). A follow-up keeps the
+# routine visit's letter and reports what it found itself; one that scored
+# 100 ships no lines (it can reprint a corrected finding). SC_DETAILS=0
+# skips the reports.
 
 SC_BASE = ('https://services5.arcgis.com/G4BLIH7rTQoIjCFv/arcgis/rest/'
            'services/Restaurants/FeatureServer')
-SC_GRADE_RISK = {'A': 95, 'B': 85, 'C': 75}
+SC_SOURCE = 'SC DPH Food Grades'
+SC_REPORT_URL = 'https://pubdoc.dhec.sc.gov/inspection/{gid}.pdf'
+SC_GRADE_RISK = {'A': 95, 'B': 85, 'C': 75}      # the letter alone (no report read)
+SC_GRADE_CAP = {'A': 100, 'B': 89, 'C': 79}
+SC_CLOSURE_RISK_CAP = 65                          # 8-404.11, ceasing operations
+SC_DETAIL_WORKERS = int(os.environ.get('SC_DETAIL_WORKERS', '6'))
+SC_DETAIL_ATTEMPTS = 3
+SC_REREAD_PAUSE = 60
+SC_UNREAD_ERROR_MIN = 25
+SC_TIERS = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core'}
+_SC_TIER_RE = re.compile(r'^(Priority Foundation|Priority|Core)\s*;', re.I)
+_SC_ITEM_RE = re.compile(r'^(\d{1,2})\.\s+(\S.*)$')
+_SC_CODE_RE = re.compile(r'^\d{1,2}-\d')
+_SC_NOISE_RE = re.compile(r'^(?:Retail Food Establishment Inspection Report|Page \d+ of \d+|Code Text)$')
+_SC_FOOTNOTE_RE = re.compile(r'^Footnote \d+\b')
+_SC_HEAD_KEYS = ('Insp Date:', 'Points:', 'Results:', 'Reason:')
+_SC_CLOSURE_CODE_RE = re.compile(r'^8-404\.11')
+# The state's standard tags inside the bracketed note
+_SC_ENFORCEMENT_RE = re.compile(r'[^.\[\]*]*\b(?:referred|sent)\s+to\s+(?:the\s+)?enforcement\b[^.\]]*\.?', re.I)
+_SC_CONSECUTIVE_RE = re.compile(
+    r'\**\s*(?:this is a\s+)?consecutive\s+violation\s*\**\s*(?:[-–\x96]\s*(?:violations?\s+(?:marked|observed)'
+    r'\s+(?:as\s+)?consecutive\b[^.\]]*)?)?\.?', re.I)
+_SC_STATUS_RE = re.compile(
+    r'[(*]*\s*(?:(?:violation|item)\s+)?(not\s+)?corrected\s*[-–\x96.,/]?\s*verification\s+required\s*[*)]*\.?',
+    re.I)
+SC_TITLE_LINES = {
+    36: 'Insects, rodents, and animals not present',   # CITED_PEST_ITEM_TITLES: pest chip, no F
+    50: 'Wastewater properly disposed',
+}
 
 
-def fetch_sc(since_date=None, limit=None):
+def _sc_code(s):
+    return re.sub(r'\s+', '', s or '')
+
+
+def _sc_report(data):
+    """The report PDF -> {'date', 'points', 'result', 'reason', 'grid': a
+    Counter of the sections the form cites, 'items': [[item, title, [[code,
+    tier word or None, notes or None], ...]], ...]} from its Fail Notes
+    Summary}, or None when it does not read (not a PDF, or a summary row
+    this reader does not know: the layout changed)."""
+    pages = _oc_pdf_text_rows(data)
+    if not pages:
+        return None
+    head, grid, items = {}, collections_Counter(), []
+    summary, code = False, None
+    for rows in pages:
+        for row in rows:
+            runs = [(x, t.strip()) for (_, x, _, t) in row if t.strip()]
+            if not runs:
+                continue
+            x0, t0 = runs[0]
+            text = re.sub(r'\s+', ' ', ' '.join(t for _, t in runs))
+            if not summary:
+                for i, (_, t) in enumerate(runs[:-1]):
+                    if t in _SC_HEAD_KEYS and t not in head:
+                        head[t] = runs[i + 1][1].strip()
+                if t0 == 'Fail Notes' and len(runs) > 1:
+                    grid[_sc_code(runs[1][1])] += 1
+                elif 100 <= x0 < 160 and len(runs) > 1 and _SC_CODE_RE.match(t0):
+                    grid[_sc_code(t0)] += 1               # a second section under one item
+                summary = any(t == 'Fail Notes Summary' for _, t in runs)
+                continue
+            if _SC_FOOTNOTE_RE.match(t0):
+                break
+            if _SC_NOISE_RE.match(text):
+                continue
+            if t0.startswith('This item has') or t0.startswith('[Unlabeled section'):
+                code = None                               # a footnote pointer, a photo, a blank section
+                continue
+            m = _SC_ITEM_RE.match(text) if x0 < 60 else None
+            if m:
+                items.append([int(m.group(1)), m.group(2).strip(), []])
+                code = None
+                continue
+            if x0 < 60 and len(runs) > 1 and items and _SC_CODE_RE.match(t0):
+                tm = _SC_TIER_RE.match(runs[1][1])
+                code = [_sc_code(t0), tm.group(1).lower() if tm else None, None]
+                items[-1][2].append(code)
+                continue
+            if t0.startswith('Addl Notes') and code is not None:
+                code[2] = ' '.join(t for _, t in runs[1:])
+                continue
+            if x0 >= 90 and code is not None:
+                if code[2] is not None:
+                    code[2] += ' ' + text
+                continue                                  # the section's title runs on
+            if x0 < 60 and items and not items[-1][2] and code is None:
+                items[-1][1] += ' ' + text                # a long item title
+                continue
+            return None
+        else:
+            continue
+        break
+    m = re.match(r'(\d{1,2})/(\d{1,2})/(\d{4})$', head.get('Insp Date:', ''))
+    points = head.get('Points:', '')
+    if not m or not re.fullmatch(r'\d{1,3}', points):
+        return None
+    return {'date': f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}', 'points': int(points),
+            'result': head.get('Results:', '').strip().upper(), 'reason': head.get('Reason:', ''),
+            'grid': grid, 'items': items, 'summary': summary}
+
+
+def _sc_line(item, title, tier_word, notes):
+    """One cited section -> [category, tier, plain text]: the inspector's
+    words with the state's tags turned into the card's wording."""
+    t = re.sub(r'\s+', ' ', notes or '').strip()
+    repeat = bool(re.search(r'consecutive', t, re.I))
+    t = _SC_ENFORCEMENT_RE.sub(' ', t)
+    t = _SC_CONSECUTIVE_RE.sub(' ', t)
+    flags = [bool(m.group(1)) for m in _SC_STATUS_RE.finditer(t)]
+    t = _SC_STATUS_RE.sub(' ', t)
+    t = t.replace('[', ' ').replace(']', ' ').replace('*', ' ')
+    t = re.sub(r'\s+([.,;:])', r'\1', re.sub(r'\s+', ' ', t)).strip(' -;,–\x96')
+    t = re.sub(r'\.{2,}', '.', t)
+    if not t:
+        t = SC_TITLE_LINES.get(item) or title
+    elif t[-1] not in '.!?':
+        t += '.'
+    if flags and not any(flags):
+        t += ' Corrected during inspection.'
+    if repeat:
+        t += ' Repeat violation.'
+    t = t.strip()
+    tier = SC_TIERS.get(tier_word or '', 'core')          # chapter 8 / 9 rules print no tier
+    category, _, _ = classify_violation(t)
+    return [category, tier, t[:600]]
+
+
+def _sc_check(rec, rep):
+    """None when the report is this inspection, complete; else why not."""
+    if rep is None:
+        return 'the report does not read'
+    if not rep['summary'] and rep['grid']:
+        return 'the report has no summary'
+    if rep['date'] != rec['inspection_date'] or rep['result'] != rec['results']:
+        return 'the report is another inspection'
+    codes = collections_Counter(c[0] for _, _, cs in rep['items'] for c in cs)
+    if codes != rep['grid']:
+        return 'the summary and the form disagree'
+    if rep['points'] < 100 and not codes:
+        return 'points without a cited section'
+    if rep['points'] == 100 and codes and not re.search(r'follow', rep['reason'], re.I):
+        return 'a cited section on a perfect score'
+    return None
+
+
+def _sc_read(rec, session=None):
+    """(report, None) for a record's PDF, or (None, why)."""
+    gid = rec.get('_sc_gid')
+    if not gid:
+        return None, 'no report id'
+    url = SC_REPORT_URL.format(gid=gid)
+    why = 'report not answered'
+    for attempt in range(SC_DETAIL_ATTEMPTS):
+        if attempt:
+            time.sleep(2 * attempt)
+        try:
+            r = (session or requests).get(url, headers={'User-Agent': CHROME_UA}, timeout=60)
+        except requests.RequestException as e:
+            why = f'report not answered ({type(e).__name__})'
+            continue
+        if r.status_code != 200:
+            why = f'report answered {r.status_code}'
+            continue
+        rep = _sc_report(r.content)
+        why = _sc_check(rec, rep)
+        if why is None:
+            return rep, None
+        if why != 'the report does not read':
+            break                 # another inspection or a mismatch does not heal on a retry
+    return None, why
+
+
+def _sc_fill(rec, rep):
+    """The report's score and lines on the record."""
+    letter = rec['results']
+    risk = min(rep['points'], SC_GRADE_CAP.get(letter, 100))
+    lines, closed = [], False
+    if rep['points'] < 100:                              # a follow-up at 100 can reprint a corrected finding
+        for item, title, codes in rep['items']:
+            for code, tier_word, notes in codes:
+                lines.append(_sc_line(item, title, tier_word, notes))
+                closed = closed or bool(_SC_CLOSURE_CODE_RE.match(code))
+    if closed:
+        risk = min(risk, SC_CLOSURE_RISK_CAP)
+    tiers = collections_Counter(v[1] for v in lines)
+    rec.update({
+        'original_score': float(rep['points']),
+        'risk_score': risk,
+        'priority_violations': tiers['priority'],
+        'priority_foundation_violations': tiers['priority_foundation'],
+        'core_violations': tiers['core'],
+        'total_violations': len(lines),
+        'violations': lines,
+    })
+
+
+def _sc_details(results):
+    """Read every inspection's report; fill its score and lines. Returns the
+    records that ship: a report that could not be read is dropped and held
+    (the next run reads it again), unless it has failed often enough to be
+    given up, when it ships the letter alone, as every SC inspection did
+    before."""
+    todo = [r for r in results if r.get('_sc_gid')]
+    if not todo:
+        return results
+    local = threading.local()
+
+    def one(rec):
+        if _past_deadline():
+            return rec, None, 'fetch deadline reached'
+        s = getattr(local, 's', None)
+        if s is None:
+            s = local.s = requests.Session()
+        rep, why = _sc_read(rec, s)
+        return rec, rep, why
+
+    def run(batch):
+        failed = []
+        with ThreadPoolExecutor(max_workers=max(1, SC_DETAIL_WORKERS)) as pool:
+            for rec, rep, why in pool.map(one, batch):
+                if rep is not None:
+                    _sc_fill(rec, rep)
+                else:
+                    failed.append((rec, why))
+        return failed
+
+    def retry(why):
+        return why.startswith('report not answered') or why.startswith('report answered 5')
+
+    t0 = time.time()
+    failed = run(todo)
+    log.info(f"  SC: {len(todo) - len(failed)}/{len(todo)} inspection reports read in {time.time() - t0:.0f}s")
+    transient = [rec for rec, why in failed if retry(why)]
+    if transient and not _past_deadline():
+        log.info(f"  SC: reading {len(transient)} failed reports once more in {SC_REREAD_PAUSE}s")
+        time.sleep(SC_REREAD_PAUSE)
+        failed = [(rec, why) for rec, why in failed if not retry(why)] + run(transient)
+    if not failed:
+        return results
+    drop, shipped_bare = set(), 0
+    for rec, why in failed:
+        counted = why != 'fetch deadline reached'
+        _hold_freshness(SC_SOURCE, rec['inspection_date'], counted=counted, key=rec['source_id'])
+        if counted and _hold_given_up(SC_SOURCE, rec['inspection_date'], rec['source_id']):
+            shipped_bare += 1                  # given up: the letter alone
+        else:
+            drop.add(id(rec))
+    reasons = collections_Counter(why for _, why in failed)
+    log.warning(f"  SC: {len(failed)} inspection report(s) not read ({dict(reasons)}); "
+                f"{len(drop)} held for the next run, {shipped_bare} shipped with the letter alone")
+    counted = sum(1 for _, why in failed if why != 'fetch deadline reached')
+    _GROUP_NOTES['South Carolina'] = '; '.join(x for x in (
+        _GROUP_NOTES.get('South Carolina', ''), f"{len(failed)} inspection report(s) not read, held") if x)
+    if counted >= SC_UNREAD_ERROR_MIN and counted > 0.05 * len(todo):
+        _set_group_status('South Carolina', 'error', f'{counted} inspection reports unreadable')
+    if 'fetch deadline reached' in reasons:
+        _set_group_status('South Carolina', 'skipped', f"fetch deadline reached "
+                                                        f"({reasons['fetch deadline reached']} reports not read)")
+    return [r for r in results if id(r) not in drop]
+
+
+def fetch_sc(since_date=None, limit=None, details=None):
     log.info(f"Fetching South Carolina data (since={since_date}, limit={limit})")
     since = str(since_date)[:10] if since_date else '2024-01-01'
+    until = _backfill_until('SC')
 
     fac_rows = _arcgis_query_all(
         f'{SC_BASE}/0', out_fields='PERMIT_ID,FACILITY,ADDRESS,CITY,STATE,ZIPCODE',
@@ -6165,11 +6798,15 @@ def fetch_sc(since_date=None, limit=None):
             facilities[str(a['PERMIT_ID']).strip()] = a
     log.info(f"  SC: {len(facilities)} facilities")
 
+    where = f"INSP_DATE >= DATE '{since}'"
+    if until:
+        nxt = (datetime.strptime(until, '%Y-%m-%d') + timedelta(days=1)).strftime('%Y-%m-%d')
+        where += f" AND INSP_DATE < DATE '{nxt}'"
     insp_rows = _arcgis_query_all(
-        f'{SC_BASE}/4', where=f"INSP_DATE >= DATE '{since}'",
-        out_fields='PERMIT_ID,POSTED_GRADE,INSP_DATE,AC_CODE,Active',
+        f'{SC_BASE}/4', where=where,
+        out_fields='PERMIT_ID,POSTED_GRADE,INSP_DATE,AC_CODE,Active,AuditResultGlobalID',
         page_size=2000)
-    log.info(f"  SC: {len(insp_rows)} inspections since {since}")
+    log.info(f"  SC: {len(insp_rows)} inspections since {since}" + (f" through {until}" if until else ''))
 
     results = []
     for f in insp_rows:
@@ -6184,6 +6821,7 @@ def fetch_sc(since_date=None, limit=None):
         name = (fac.get('FACILITY') or '').strip()
         if not insp_date or not name:
             continue
+        gid = str(a.get('AuditResultGlobalID') or '').strip().strip('{}').lower()
         results.append({
             'name': name.title() if name.isupper() else name,
             'address': (fac.get('ADDRESS') or '').strip().title(),
@@ -6193,7 +6831,7 @@ def fetch_sc(since_date=None, limit=None):
             'latitude': fac.get('_lat'),
             'longitude': fac.get('_lng'),
             'inspection_date': insp_date,
-            'original_score': None,  # SC publishes only letter grades
+            'original_score': None,  # the letter alone until the report is read
             'risk_score': SC_GRADE_RISK[grade],
             'priority_violations': 0,
             'priority_foundation_violations': 0,
@@ -6202,14 +6840,22 @@ def fetch_sc(since_date=None, limit=None):
             'violations': [],
             'inspection_type': (a.get('AC_CODE') or '').strip(),
             'results': grade,
-            'source': 'SC DPH Food Grades',
-            'source_url': 'https://dataviz.dph.sc.gov/foodgrades/',
+            'source': SC_SOURCE,
+            'source_url': SC_REPORT_URL.format(gid=gid) if gid else 'https://dataviz.dph.sc.gov/foodgrades/',
             'source_id': f"sc_{a.get('PERMIT_ID')}_{insp_date}",
             'metro': '',
+            '_sc_gid': gid,
         })
         if limit and len(results) >= limit:
             break
-    log.info(f"South Carolina: {len(results)} inspections")
+    if details is None:
+        details = os.environ.get('SC_DETAILS', '1') != '0'
+    if details:
+        results = _sc_details(results)
+    for rec in results:
+        rec.pop('_sc_gid', None)
+    log.info(f"South Carolina: {len(results)} inspections, "
+             f"{sum(1 for r in results if r['violations'])} with cited lines")
     return results
 
 
@@ -9751,7 +10397,9 @@ _OC_LAST_POLL = {}           # this run's poll outcome, read by main() for _reco
 # --- stdlib PDF text extraction (enough for the portal's printables) ---------
 
 _PDF_OBJ_RE = re.compile(rb'(\d+)\s+0\s+obj\b(.*?)endobj', re.S)
-_PDF_STREAM_RE = re.compile(rb'stream\r?\n(.*?)\r?\nendstream', re.S)
+# The line end before 'endstream' is optional: South Carolina's reports
+# (ComponentOne PDF Generator) end each stream's data right at the keyword.
+_PDF_STREAM_RE = re.compile(rb'stream\r?\n(.*?)\r?\n?endstream', re.S)
 _PDF_REF_RE = re.compile(rb'(\d+)\s+0\s+R')
 _PDF_NAME_REF_RE = re.compile(rb'/([^\s/\[\]<>()]+)\s+(\d+)\s+0\s+R')
 _PDF_TEXT_OP_RE = re.compile(
@@ -22815,15 +23463,34 @@ def fetch_philadelphia(since_date=None, limit=None):
 # row (Mecklenburg's 13 months: 16,776 rows in one 2 MB file, ~20 s).
 # Each row is one inspection with the state's official 0-100 sanitation
 # score and A/B/C grade (A 90+, B 80-89.5, C 70-79.5, the same cut-offs
-# DineScores uses), the establishment's State ID# and its type. No
-# violations ship (they sit behind one postback per inspection), so the
-# grade is the state's score, as for Alabama.
+# DineScores uses), the establishment's State ID# and its type. The score
+# ships as it is.
+# The findings (since 2026-12-07; until then the score shipped alone and a
+# 94 read "no violations listed"): the same page as an HTML table, 100 rows
+# a page, gives each row a "Violation Details" postback that answers a 302
+# to ShowVIOLATIONTable.aspx?ESTABLISHMENT=..&INSPECTION=.. (the ids are on
+# no page), and that page reads without a session. It lists every cited
+# item of the 2017 FDA form: item number, demerits, the item's title, CDI /
+# R / VR and the inspector's comment. A page is read only when its name,
+# date and score are the row's and its demerits add up to 100 - the score
+# (220 of 220 sampled restaurant reports did; the child-care and lodging
+# forms do not, and are not shipped). The comment mixes the Food Code
+# citation, the section's title, the county's tier mark, the rule's text,
+# what the inspector saw and what was done about it; `_nc_comment` keeps
+# what was seen and the correction (checked on 993 lines from 19 counties,
+# one left with nothing but rule text, which then ships the item's title).
+# The tier is the one the county printed, else the Food Code's for the
+# section cited, else the form item's usual tier; it only labels the line,
+# since the score is the state's. About 6,000 inspections in a weekly
+# window, ~0.6 s each, read three counties and three reports at a time.
+# A report that cannot be read drops its inspection and holds the source's
+# freshness at its date (every run re-reads NC_REREAD_DAYS anyway).
 # Wake County is left out: it is read from the county's own ArcGIS service
 # (fetch_wake), with violations. Only establishment types 1 Restaurant, 2
 # Food Stand and 30 Meat Market ship (the others are school lunchrooms,
 # nursing homes, mobile units, push carts, lodging, pools, tattoo artists,
 # child care). A county page that cannot be read drops that county for the
-# run (group 'error'); nothing is held: every run re-reads NC_REREAD_DAYS.
+# run (group 'error').
 NC_URL = 'https://public.cdpehs.com/NCENVPBL/ESTABLISHMENT/ShowESTABLISHMENTTablePage.aspx'
 NC_GROUP = 'North Carolina'
 NC_SOURCE = 'North Carolina county health departments'
@@ -22858,6 +23525,25 @@ NC_MIN_ROWS = 200                     # a statewide read below this many rows ra
 NC_CSV_HEADER = ['Inspection Date', 'Grade', 'Final Score', 'Inspector ID', 'Premises Name',
                  'Premise Address 1', 'Premise Address 2', 'Premise City', 'Premise State',
                  'Premise ZIP', 'State ID#']
+NC_HOST = 'https://public.cdpehs.com'
+NC_VIOLATION_PATH_RE = re.compile(
+    r'^/NCENVPBL/INSPECTION_VIOLATION/ShowVIOLATIONTable\.aspx\?ESTABLISHMENT=\d+&INSPECTION=\d+&ESTTST_CTY=\d+$')
+NC_PAGE_SIZE = 100
+NC_COUNTY_WORKERS = int(os.environ.get('NC_COUNTY_WORKERS', '3'))
+NC_DETAIL_WORKERS = int(os.environ.get('NC_DETAIL_WORKERS', '3'))
+NC_UNREAD_ERROR_MIN = 25              # unread reports in a run that make the group red (and > 5%)
+NC_TABLE_ROW_RE = re.compile(r'Repeater_(ctl\d+)_ViolationDetails".*?</tr>', re.S)
+NC_TD_RE = re.compile(r'<td[^>]*>(.*?)</td>', re.S)
+NC_VIOL_ROW_RE = re.compile(r'<tr id="ctl00_PageContent_INSPECTION_VIOLATIONTableControlRepeater_ctl\d+_\w+">(.*?)</tr>', re.S)
+NC_PAGE_NAME_RE = re.compile(r'<td class="fls">Name</td>\s*<td class="dfv">([^<]*)</td>')
+NC_PAGE_DATE_RE = re.compile(r'Inspection Date</span>\s*</td>\s*<td class="dfv">([^<]*)</td>')
+NC_PAGE_SCORE_RE = re.compile(r'Final Score @ Grade</span></td>\s*<td>\s*<table[^>]*>\s*<tr>\s*<td class="dfv">([^<]*)</td>')
+# the item ships under this wording when the comment says nothing of its own:
+# the pest item in the form CITED_PEST_ITEM_TITLES registers (pest chip, no F
+# from a bare title), the sewage item without the word
+NC_ITEM_TITLES = {38: 'Insects, rodents, and animals not present', 52: 'Wastewater properly disposed'}
+NC_PLUMBING_ITEM = 51
+_NC_TIER_RANK = {'priority': 3, 'priority_foundation': 2, 'core': 1}
 
 
 def _nc_county_csv(county_no, start, end):
@@ -22950,58 +23636,482 @@ def _nc_record(row, county):
         'source_url': NC_URL + f'?ESTTST_CTY={NC_COUNTIES.index(county) + 1}',
         'source_id': f'nc_{state_id}_{date}',
         'metro': NC_METROS.get(county, ''),
+        '_nc_state_id': state_id,        # the report's match keys; popped before shipping
+        '_nc_name': name,
     }, None
+
+
+# One NC comment cell, cut down to what the inspector saw (_nc_comment).
+# A Food Code citation with its paragraphs ("3-501.16 (A) (2)",
+# "4-101.19/4-202.16", "3.501.14") or a state rule ("15A NCAC 18A .2807(h)").
+_NC_PARA = r'(?:\s*\(\s*[A-Za-z0-9]{1,4}\s*\))'
+_NC_CODE = r'\d\s?[-.]\s?\d{3}\.\d{1,3}[A-Za-z]?'
+NC_CITATION_RE = re.compile(
+    r'(?:\b' + _NC_CODE + _NC_PARA + r'*'
+    r'(?:\s*(?:/|,|&|and|-|–)\s*(?:' + _NC_CODE + r')?' + _NC_PARA + r'+)*'
+    r'(?:\s*/\s*' + _NC_CODE + _NC_PARA + r'*)*'
+    r'|(?:\b15A\s*)?NCAC\s*18A\s*\.?\s*\d{4}' + _NC_PARA + r'*|(?<![\w.])\.\d{4}' + _NC_PARA + r'*)')
+NC_SECTION_RE = re.compile(r'\b(\d)\s?[-.]\s?(\d{3})\.(\d{1,3})(?:\s*\(\s*([A-Za-z])\s*\))?')
+NC_TIER_WORDS = {'p': 'priority', 'priority': 'priority', 'pf': 'priority_foundation',
+                 'priority foundation': 'priority_foundation', 'c': 'core', 'core': 'core'}
+_NC_TIER = r'(Priority Foundation|Priority|Core|Pf|P|C)'
+# the tier a county prints: '(Pf)', '; Priority Foundation;', 'Priority:',
+# '-P', or a bare 'P' / 'Pf' / 'C' after the rule sentence it marks
+NC_TIER_MARK_RE = re.compile(
+    r'\(\s*' + _NC_TIER + r'\s*\)'
+    r'|;\s*(Priority Foundation|Priority|Core)\s*;'
+    r'|\b(Priority Foundation|Priority|Core)\s*:'
+    r'|(?<=[\s.])-\s?(Pf|P|C)\b-?'
+    r'|(?<=[.;:)])\s+(Pf|P|C)\.?(?=\s+(?:[A-Z*"(\-]|CDI)|\s*$)'
+    r'|\s(Pf|P|C)\s*$', re.I)
+NC_TIER_PAREN_RE = re.compile(r'\(\s*' + _NC_TIER + r'\s*\)', re.I)
+NC_POINTS_RE = re.compile(
+    r'\(\s*-?\s*\d+(?:\.\d+)?\s*(?:points?|pts?)?\s*\)|\bCOMMENT\s*\*?\s*NO POINTS TAKEN\s*\*?'
+    r'|\bno escalation (?:of points )?due to improvement\.?|\bno escalation of points[^.]*\.?'
+    r'|\bpoints? (?:held|taken) at half credit\.?|\bonly half points taken today\.?', re.I)
+NC_REPEAT_RE = re.compile(r'[\[(]?\bREPEAT(?: VIOLATION)?\b[\])]?[.:,]?-?|\bRepeat violation\.?', re.I)
+# Mecklenburg's training-video links, e-mail and web addresses
+NC_INFO_RE = re.compile(r'\bFor more information\b.*$|\bhttps?://\S+|\bwww\.\S+|\S+@\S+\.\w+', re.I | re.S)
+NC_DOTS_RE = re.compile(r'(?:\s*\.\s*){3,}')
+NC_CDI_RE = re.compile(r'\bCDI\b\s*(?:-+|:|\.|by\b)?\s*', re.I)
+NC_LABEL_RE = re.compile(r'(?:^|(?<=[\s.]))-?\s*Observations?\s*[:-]\s*', re.I)
+# 'Please contact REHS ... at (704) ...': the inspector's own contact details never ship
+NC_CONTACT_RE = re.compile(r'\b(?:contact|call|e-?mail|reach)\b[^.]*\b(?:REHS|EHS|inspector|specialist|me|office|'
+                           r'department)\b|\[phone\]|\[email\]', re.I)
+NC_RULE_RE = re.compile(r'\b(?:shall|must|may not|should|are required|is required)\b', re.I)
+NC_OBSERVED_RE = re.compile(
+    r'\b(?:observ\w*|found|noted|saw|seen|measured|was|were|is not|are not|did not|does not|'
+    r'had|has no|have no|there (?:is|are|was|were)|today|at (?:the )?time of (?:the )?inspection|'
+    r'during (?:the )?inspection|PIC (?:stated|states|said|indicated))\b', re.I)
+NC_IMPERATIVE_RE = re.compile(
+    r'^(?:maintain|store|keep|hold|use|label|date[ -]?mark|provide|quickly|cool|reheat|ensure|always|'
+    r'repair|replace|clean|discard|wash|cover|protect|thaw|monitor|remove|install|post|place|make sure|'
+    r'please|recommend\w*|continue|do not|don\'t|separate|air[ -]dry|train|prevent|limit|obtain|'
+    r'except|all\b|each\b)\b', re.I)
+# the Food Code's defined terms, which it prints in capitals: a sentence with
+# two of them is the rule's text, not the inspector's
+NC_CAPS_TERM_RE = re.compile(r'\b(?:FOOD|EQUIPMENT|UTENSILS?|PREMISES|LINENS|PHYSICAL FACILITIES|'
+                             r'READY-TO-EAT|TIME/TEMPERATURE|PERSON IN CHARGE|EMPLOYEES?|SANITIZ\w*|'
+                             r'PLUMBING|SINGLE-SERVICE|CONTACT SURFACES?|ACCREDITED|ESTABLISHMENT|'
+                             r'CORROSION-RESISTANT|SMOOTH|EASILY CLEANABLE)\b')
+_NC_TITLE_SMALL = frozenset('a an and or of the to with in for that are not from by as is on at ph otherwise'.split())
+
+
+def _nc_title_like(s):
+    words = [w.strip('(),:;') for w in re.split(r'[\s/]+', s.strip(' -–:,.')) if w.strip('(),:;-–')]
+    if not words or len(words) > 20:
+        return False
+    return all(w[:1].isupper() or w[:1].isdigit() or w.lower() in _NC_TITLE_SMALL or w == '&'
+               for w in words)
+
+
+def _nc_title_skip(rest):
+    """How much of `rest` (the text after a citation) is the section's
+    title: up to a printed tier mark, else up to the first ':', '. ' or
+    ' - ', when the words before it read as a title."""
+    lead = len(re.match(r'[\s\-–:,.]*', rest).group(0))
+    body = rest[lead:]
+    m = NC_TIER_PAREN_RE.search(body[:180])
+    if m and _nc_title_like(body[:m.start()]):
+        return lead + m.start()          # the mark stays, for the tier
+    m = re.search(r':|\.(?=\s)| [-–] ', body[:160])
+    if m and _nc_title_like(body[:m.start()]):
+        return lead + m.end()
+    return lead
+
+
+def _nc_sentences(s):
+    parts = re.split(r'(?<=[.!?])\s+(?=[A-Z0-9*"(\[\-])|(?<=\.)-\s*|\s+-\s*(?=[A-Z])', s)
+    return [p.strip(' -–*') for p in parts if p.strip(' .;:-–*')]
+
+
+def _nc_comment(comment):
+    """One NC comment as (seen, instructions, corrections, printed tiers,
+    Food Code sections): the inspector's sentences about what was seen; the
+    imperative ones ('Repair faucets.'), used only when nothing was seen;
+    the 'Corrected during inspection: ...' notes (the county's CDI). The
+    citation, the section's title, the tier mark, the points note, 'REPEAT'
+    and the rule's text are cut."""
+    s = ' '.join((comment or '').replace('\xa0', ' ').replace('*', ' ').split())
+    s = _tp_strip_contacts(NC_INFO_RE.sub('', s))
+    s = NC_DOTS_RE.sub('. ', s)
+    s = re.sub(r'\b(Observed)\s*[-–:]\s*', r'\1 ', s, flags=re.I)
+    sections = [m.group(0).strip() for m in NC_SECTION_RE.finditer(s)]
+    s = NC_POINTS_RE.sub(' ', s)
+    s = NC_REPEAT_RE.sub(' ', s)
+    out, pos = [], 0
+    for m in NC_CITATION_RE.finditer(s):
+        if m.start() < pos:
+            continue
+        out.append(s[pos:m.start()])
+        out.append(' . ')
+        pos = m.end() + _nc_title_skip(s[m.end():])
+    out.append(s[pos:])
+    s = ''.join(out)
+    tiers = []
+
+    def tier_mark(m):
+        tiers.append(NC_TIER_WORDS[next(g for g in m.groups() if g).lower()])
+        return ' . '
+    s = NC_TIER_MARK_RE.sub(tier_mark, s)
+    s = NC_LABEL_RE.sub(' . ', s)
+    s = NC_CDI_RE.sub(' . Corrected during inspection: ', s)
+    s = re.sub(r'\s+', ' ', s)
+    s = re.sub(r'\s*\.(?:\s*\.)+', '.', s).strip(' .;:-')
+    seen, imperatives, notes = [], [], []
+    for sent in _nc_sentences(s):
+        plain = sent.strip(' .;:-')
+        if not plain:
+            continue
+        if plain.startswith('Corrected during inspection'):
+            if plain.rstrip(': ') != 'Corrected during inspection':
+                notes.append(plain)
+            continue
+        if NC_CONTACT_RE.search(plain):
+            continue
+        observed = bool(NC_OBSERVED_RE.search(plain))
+        caps_terms = 0 if plain.isupper() else len(NC_CAPS_TERM_RE.findall(plain))
+        if (NC_RULE_RE.search(plain) and not observed) or caps_terms >= 2:
+            continue
+        plain = plain[:1].upper() + plain[1:]
+        (imperatives if NC_IMPERATIVE_RE.match(plain) and not observed else seen).append(plain)
+    return seen, imperatives, notes, tiers, sections
+
+
+def _nc_join(sentences):
+    text = '. '.join(x.rstrip('.') for x in sentences)
+    text = re.sub(r'\s+([.,;:])', r'\1', text).strip()
+    return text + '.' if text and not text.endswith(('.', '!', '?', ')')) else text
+
+
+def _nc_line(item, title, comment):
+    """[category, tier, text] for one cited item. The text is what the
+    inspector saw and the correction; with nothing seen, the instructions;
+    with no words of the inspector's at all, the item's title (the pest and
+    sewage items in the wording of NC_ITEM_TITLES, never a rule sentence
+    naming every pest)."""
+    seen, imperatives, notes, tiers, sections = _nc_comment(comment)
+    if seen:
+        text = _nc_join(seen + notes)
+    elif item in NC_ITEM_TITLES:
+        text = NC_ITEM_TITLES[item]
+    elif imperatives:
+        text = _nc_join(imperatives + notes)
+    else:
+        text = _nc_join([' '.join((title or '').split()) or f'Item {item}'] + notes)
+    cat, kw_tier, _ = classify_violation(text)
+    tier = max(tiers, key=_NC_TIER_RANK.get) if tiers else None
+    if not tier and sections:
+        m = NC_SECTION_RE.match(sections[0])
+        tier = _pa_code_tier(f'{m.group(1)}-{m.group(2)}.{m.group(3)}' + (f'({m.group(4)})' if m.group(4) else ''))
+    if not tier and 1 <= item <= 56:
+        tier = CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item)
+        # the item's title names backflow devices: judge the inspector's words
+        if item == NC_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(text):
+            tier = 'core'
+    return [cat, tier or kw_tier, text[:600]]
+
+
+def _nc_score(text):
+    try:
+        return round(float(str(text).strip()), 2)
+    except ValueError:
+        return None
+
+
+def _nc_violation_page(page):
+    """{'name', 'date', 'score', 'rows': [(item, demerits, title, comment)]}
+    of one ShowVIOLATIONTable page, or None when it is not one."""
+    name, date, score = NC_PAGE_NAME_RE.search(page), NC_PAGE_DATE_RE.search(page), NC_PAGE_SCORE_RE.search(page)
+    if not (name and date and score) or 'Violation Item' not in page:
+        return None
+    try:
+        day = datetime.strptime(date.group(1).strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return None
+    rows = []
+    for m in NC_VIOL_ROW_RE.finditer(page):
+        tds = [_pa_text(x) for x in NC_TD_RE.findall(m.group(1))]
+        if len(tds) < 7 or not tds[0].isdigit():
+            return None
+        demerits = _nc_score(tds[1] or '0')
+        if demerits is None:
+            return None
+        rows.append((int(tds[0]), demerits, tds[2], tds[6]))
+    return {'name': ' '.join(html_lib.unescape(name.group(1)).split()).upper(), 'date': day,
+            'score': _nc_score(score.group(1)), 'rows': rows}
+
+
+class _NcTable:
+    """One county's inspection table filtered to [start, end], 100 rows a
+    page, and each row's 'Violation Details' postback (a 302 to the report's
+    own address)."""
+
+    def __init__(self, county_no, start, end):
+        self.url = f'{NC_URL}?ESTTST_CTY={county_no}'
+        self.a = datetime.strptime(start, '%Y-%m-%d').strftime('%m/%d/%Y')
+        self.b = datetime.strptime(end, '%Y-%m-%d').strftime('%m/%d/%Y')
+        self.s = requests.Session()
+        self.s.headers.update({'User-Agent': CHROME_UA})
+        self.page, self.number, self.pages, self.total = '', 0, 0, 0
+
+    def _form(self, extra):
+        form = _pa_hidden(self.page)
+        form.update({NC_PAGE + 'INSPECTION_DATEFromFilter': self.a, NC_PAGE + 'INSPECTION_DATEToFilter': self.b})
+        if self.number:
+            form.update({NC_PAGE + 'Pagination$_PageSize': str(NC_PAGE_SIZE),
+                         NC_PAGE + 'Pagination$_CurrentPage': str(self.number)})
+        form.update(extra)
+        return form
+
+    def _post(self, extra):
+        time.sleep(NC_DELAY)
+        r = self.s.post(self.url, data=self._form(extra), timeout=NC_TIMEOUT)
+        if r.status_code != 200 or 'VW_PUBLIC_ESTINSPTableControl' not in r.text:
+            raise requests.RequestException(f'HTTP {r.status_code} on a table postback')
+        return r.text
+
+    def _counts(self):
+        cur = re.search(r'name="ctl00\$PageContent\$Pagination\$_CurrentPage" type="text" value="(\d+)"', self.page)
+        tot = re.search(r'_TotalItems">\s*(\d+)', self.page)
+        pages = re.search(r'_TotalPages">\s*(\d+)', self.page)
+        size = re.search(r'name="ctl00\$PageContent\$Pagination\$_PageSize" type="text" value="(\d+)"', self.page)
+        if not (cur and tot and pages and size) or int(size.group(1)) != NC_PAGE_SIZE:
+            raise RuntimeError('North Carolina: the inspection table pager changed')
+        return int(cur.group(1)), int(tot.group(1)), int(pages.group(1))
+
+    def open(self):
+        r = self.s.get(self.url, timeout=NC_TIMEOUT)
+        if r.status_code != 200 or 'FilterButton' not in r.text:
+            raise requests.RequestException(f'HTTP {r.status_code} on the county page')
+        self.page = r.text
+        self.page = self._post({'__EVENTTARGET': NC_PAGE + 'FilterButton$_Button', '__EVENTARGUMENT': ''})
+        self.number = 1
+        self.page = self._post({'__EVENTTARGET': NC_PAGE + 'Pagination$_PageSizeButton', '__EVENTARGUMENT': ''})
+        cur, self.total, self.pages = self._counts()
+        if cur != 1:
+            raise RuntimeError('North Carolina: the inspection table did not open on page 1')
+
+    def next(self):
+        """Move to the next page; False after the last."""
+        if self.number >= self.pages:
+            return False
+        page = self._post({NC_PAGE + 'Pagination$_NextPage.x': '5', NC_PAGE + 'Pagination$_NextPage.y': '5'})
+        prev, self.page = self.page, page
+        cur, _, _ = self._counts()
+        if cur != self.number + 1:
+            self.page = prev
+            raise requests.RequestException(f'the next page answered page {cur}, not {self.number + 1}')
+        self.number = cur
+        return True
+
+    def rows(self):
+        """[(postback control, (state id, date, score))] of the current page."""
+        out = []
+        for m in NC_TABLE_ROW_RE.finditer(self.page):
+            tds = [_pa_text(x) for x in NC_TD_RE.findall(m.group(0))]
+            if len(tds) < 6:
+                continue
+            try:
+                day = datetime.strptime(tds[0].split()[0], '%m/%d/%Y').strftime('%Y-%m-%d')
+            except (ValueError, IndexError):
+                continue
+            out.append((m.group(1), (tds[3].strip(), day, _nc_score(tds[5]))))
+        return out
+
+    def report_url(self, ctl):
+        form = self._form({'__EVENTTARGET': NC_PAGE + f'VW_PUBLIC_ESTINSPTableControlRepeater${ctl}$ViolationDetails',
+                           '__EVENTARGUMENT': ''})
+        r = self.s.post(self.url, data=form, timeout=NC_TIMEOUT, allow_redirects=False)
+        loc = r.headers.get('location') or ''
+        if r.status_code != 302 or not NC_VIOLATION_PATH_RE.match(loc):
+            raise requests.RequestException(f'HTTP {r.status_code} on a Violation Details postback')
+        return NC_HOST + loc
+
+
+def _nc_read_report(table, ctl, rec, viewer):
+    """(report url, parsed page) of one table row, or (None, why). The page
+    must be the record's (name, date, score) and its demerits must add up."""
+    why = 'not read'
+    for attempt in range(3):
+        if attempt:
+            time.sleep(3 * attempt)
+        try:
+            url = table.report_url(ctl)
+            r = viewer.get(url, timeout=NC_TIMEOUT)
+            if r.status_code != 200:
+                raise requests.RequestException(f'HTTP {r.status_code} on a report')
+        except requests.RequestException as e:
+            why = str(e)[:80]
+            continue
+        page = _nc_violation_page(r.text)
+        if page is None:
+            why = 'report layout'
+            continue
+        if (page['date'] != rec['inspection_date'] or page['score'] != round(rec['original_score'], 2)
+                or page['name'] != ' '.join(rec['_nc_name'].split()).upper()):
+            why = 'the report is another inspection'
+            continue
+        if abs(100 - sum(d for _, d, _, _ in page['rows']) - page['score']) > 0.01:
+            return None, 'demerits do not add up to the score'
+        return (url, page), None
+    return None, why
+
+
+def _nc_fill(rec, url, page):
+    lines = [_nc_line(item, title, comment) for item, _, title, comment in page['rows']]
+    rec['violations'] = lines
+    rec['priority_violations'] = sum(1 for v in lines if v[1] == 'priority')
+    rec['priority_foundation_violations'] = sum(1 for v in lines if v[1] == 'priority_foundation')
+    rec['core_violations'] = sum(1 for v in lines if v[1] == 'core')
+    rec['total_violations'] = len(lines)
+    rec['source_url'] = url
+
+
+def _nc_county(no, county, since, until):
+    """One county: (records with their findings, skipped reasons, unreadable
+    county?, CSV rows, unread [(record, why, counted)], cut by the deadline?)."""
+    skipped = defaultdict(int)
+    rows = _nc_county_csv(no, since, until)
+    if rows is None:
+        return [], skipped, True, 0, [], False
+    pending = defaultdict(list)          # (state id, date, score) -> records
+    for row in rows:
+        rec, why = _nc_record(row, county)
+        if rec is None:
+            skipped[why] += 1
+            continue
+        if rec['inspection_date'] < since:
+            continue
+        pending[(rec['_nc_state_id'], rec['inspection_date'], round(rec['original_score'], 2))].append(rec)
+    if not pending:
+        return [], skipped, False, len(rows), [], False
+    shipped, unread, cut = [], [], False
+    table = _NcTable(no, since, until)
+    viewer = requests.Session()
+    viewer.headers.update({'User-Agent': CHROME_UA})
+    try:
+        table.open()
+        if table.total != len(rows):
+            log.info(f"  North Carolina {county}: the table lists {table.total} rows, the CSV {len(rows)}")
+        with ThreadPoolExecutor(max_workers=max(1, NC_DETAIL_WORKERS)) as pool:
+            while True:
+                jobs = []
+                for ctl, key in table.rows():
+                    recs = pending.pop(key, None)
+                    if recs:
+                        jobs.append((ctl, recs))
+                futures = {pool.submit(_nc_read_report, table, ctl, recs[0], viewer): recs for ctl, recs in jobs}
+                for fut in as_completed(futures):
+                    recs = futures[fut]
+                    got, why = fut.result()
+                    for rec in recs:
+                        if got:
+                            _nc_fill(rec, *got)
+                            shipped.append(rec)
+                        else:
+                            unread.append((rec, why, True))
+                if not pending:
+                    break
+                if _past_deadline():
+                    cut = True
+                    break
+                for attempt in range(2):
+                    try:
+                        moved = table.next()
+                        break
+                    except requests.RequestException:
+                        if attempt:
+                            raise
+                        time.sleep(10)
+                if not moved:
+                    break
+    except (requests.RequestException, RuntimeError) as e:
+        log.warning(f"  North Carolina {county}: the inspection table stopped at page {table.number}: {str(e)[:100]}")
+    for recs in pending.values():
+        for rec in recs:
+            unread.append((rec, 'deadline' if cut else 'not in the inspection table', not cut))
+    return shipped, skipped, False, len(rows), unread, cut
 
 
 def fetch_north_carolina(since_date=None, limit=None):
     """
     Fetch North Carolina food inspections county by county (see the section
-    notes): official scores, no violations. The window starts at since_date,
-    never later than NC_REREAD_DAYS ago; test mode the last
-    NC_TEST_WINDOW_DAYS; no since and no limit NC_HISTORY_DAYS.
+    notes): official scores and every cited item. The window starts at
+    since_date, never later than NC_REREAD_DAYS ago; test mode the last
+    NC_TEST_WINDOW_DAYS; no since and no limit NC_HISTORY_DAYS. NC_UNTIL_DATE
+    (or BACKFILL_UNTIL_DATE) ends it early (a backfill in chunks), NC_COUNTIES names the counties.
     """
     now = datetime.now()
     if since_date:
         since = min(str(since_date)[:10], (now - timedelta(days=NC_REREAD_DAYS)).strftime('%Y-%m-%d'))
     else:
         since = (now - timedelta(days=NC_TEST_WINDOW_DAYS if limit else NC_HISTORY_DAYS)).strftime('%Y-%m-%d')
-    until = os.environ.get('NC_UNTIL_DATE', '')[:10] or now.strftime('%Y-%m-%d')
+    until = _backfill_until('NC') or now.strftime('%Y-%m-%d')
     log.info(f"Fetching North Carolina data (since={since}, until={until}, limit={limit})")
-    results, skipped, failed, total_rows = [], defaultdict(int), [], 0
     only = [c.strip() for c in os.environ.get('NC_COUNTIES', '').split(',') if c.strip()]
-    for no, county in enumerate(NC_COUNTIES, start=1):
-        if county in NC_SKIP_COUNTIES or (only and county not in only):
-            continue
+    counties = [(no, county) for no, county in enumerate(NC_COUNTIES, start=1)
+                if county not in NC_SKIP_COUNTIES and (not only or county in only)]
+    results, skipped, failed, total_rows, unread, cut = [], defaultdict(int), [], 0, [], []
+
+    def one(no, county):
         if _past_deadline():
-            _set_group_status(NC_GROUP, 'skipped', f'fetch deadline reached at {county} County')
-            break
-        rows = _nc_county_csv(no, since, until)
-        if rows is None:
-            failed.append(county)
-            continue
-        total_rows += len(rows)
-        kept = 0
-        for row in rows:
-            rec, why = _nc_record(row, county)
-            if rec is None:
-                skipped[why] += 1
+            return county, None
+        return county, _nc_county(no, county, since, until)
+
+    with ThreadPoolExecutor(max_workers=max(1, NC_COUNTY_WORKERS)) as pool:
+        for fut in as_completed([pool.submit(one, no, county) for no, county in counties]):
+            county, got = fut.result()
+            if got is None:
+                cut.append(county)
                 continue
-            if rec['inspection_date'] < since:
+            recs, why_skipped, county_failed, n_rows, county_unread, county_cut = got
+            for why, n in why_skipped.items():
+                skipped[why] += n
+            if county_failed:
+                failed.append(county)
                 continue
-            results.append(rec)
-            kept += 1
-        log.info(f"  North Carolina {county}: {len(rows)} rows, {kept} shipped")
-        time.sleep(NC_DELAY)
+            if county_cut:
+                cut.append(county)
+            total_rows += n_rows
+            results.extend(recs)
+            unread.extend(county_unread)
+            log.info(f"  North Carolina {county}: {n_rows} rows, {len(recs)} shipped with findings, "
+                     f"{len(county_unread)} reports unread")
+    for rec in results:
+        rec.pop('_nc_state_id', None)
+        rec.pop('_nc_name', None)
     if skipped:
         log.info(f"  North Carolina: skipped {dict(sorted(skipped.items(), key=lambda kv: -kv[1])[:12])}")
+    if unread:
+        reasons = collections_Counter(why for _, why, _ in unread)
+        log.warning(f"  North Carolina: {len(unread)} inspection(s) dropped, report not read: {dict(reasons)}")
+        bare = []
+        for rec, why, counted in unread:
+            _hold_freshness(NC_SOURCE, rec['inspection_date'], counted=counted, key=rec['source_id'])
+            if counted and _hold_given_up(NC_SOURCE, rec['inspection_date'], rec['source_id']):
+                bare.append(rec)              # given up: the official score alone, as before
+        if bare:
+            log.warning(f"  North Carolina: {len(bare)} given-up inspection(s) shipped with the score alone")
+            for rec in bare:
+                rec.pop('_nc_state_id', None)
+                rec.pop('_nc_name', None)
+            results.extend(bare)
+        counted = sum(1 for _, _, c in unread if c)
+        _GROUP_NOTES[NC_GROUP] = f"{len(unread)} report(s) not read; held for the next run"
+        if counted >= NC_UNREAD_ERROR_MIN and counted > 0.05 * (len(results) + len(unread)):
+            _set_group_status(NC_GROUP, 'error', f'{counted} inspection reports unreadable')
+    if cut:
+        _set_group_status(NC_GROUP, 'skipped', f"fetch deadline reached ({len(cut)} counties not finished)")
     if failed:
-        _set_group_status(NC_GROUP, 'error', f"{len(failed)} county page(s) unreadable: {', '.join(failed[:8])}")
-    if not only and total_rows < NC_MIN_ROWS and not _past_deadline():
+        _set_group_status(NC_GROUP, 'error', f"{len(failed)} county page(s) unreadable: {', '.join(sorted(failed)[:8])}")
+    if not only and not cut and total_rows < NC_MIN_ROWS and not _past_deadline():
         raise RuntimeError(f'North Carolina: only {total_rows} rows statewide; the site changed')
     results.sort(key=lambda r: r['inspection_date'])
     if limit:
         results = results[-limit:]
-    log.info(f"North Carolina: {len(results)} inspections")
+    log.info(f"North Carolina: {len(results)} inspections, "
+             f"{sum(1 for r in results if r['violations'])} with cited items")
     return results
 
 
@@ -33132,6 +34242,14 @@ def _fail_alert(streak):
 _GROUP_STATUS = {}               # group -> (status, detail)
 
 
+def _backfill_until(prefix=''):
+    """The last day a backfill chunk reads ('YYYY-MM-DD'), or '': the
+    source's own <PREFIX>_UNTIL_DATE, else BACKFILL_UNTIL_DATE (the refresh
+    workflow's `until_date` input)."""
+    own = os.environ.get(f'{prefix}_UNTIL_DATE', '')[:10] if prefix else ''
+    return own or os.environ.get('BACKFILL_UNTIL_DATE', '')[:10]
+
+
 def _hold_freshness(source, inspection_date, counted=True, key='', advance=False):
     """Keep `source`'s recorded latest at or before the day before
     `inspection_date` this run (see _FRESHNESS_HOLDS). `key` names the
@@ -33143,6 +34261,12 @@ def _hold_freshness(source, inspection_date, counted=True, key='', advance=False
     before it, so the next window starts there and not a day earlier."""
     d = str(inspection_date or '')[:10]
     if not source or len(d) != 10:
+        return
+    if _backfill_until():
+        # A backfill chunk reads an old window: a hold there would pull the
+        # source's recorded latest back months and make the next weekly
+        # run re-read all of it. The record is only dropped (the fetcher
+        # logs it); the stored row it would have replaced stays.
         return
     k = f'{d}|{key or ""}'
     with _FRESHNESS_HOLD_LOCK:
@@ -33171,7 +34295,7 @@ def _hold_given_up(source, inspection_date, key=''):
     reaches the give-up count with this run's failure. Lets a fetcher stop
     turning the run red for a record it has failed on often enough to write
     off, while still trying it (a record that heals ships as usual)."""
-    if _FRESHNESS is None:
+    if _FRESHNESS is None or _backfill_until():
         return False
     k = f'{str(inspection_date or "")[:10]}|{key or ""}'
     e = _FRESHNESS['sources'].get(source) or {}
@@ -33287,8 +34411,8 @@ def _record_group(group, records, status=None, detail=''):
         if d > (e.get('latest') or ''):
             e['latest'] = d
         e['group'] = group
-        if s not in caps and s not in dropped:
-            e.pop('hold', None)          # read cleanly this run
+        if s not in caps and s not in dropped and not _backfill_until():
+            e.pop('hold', None)          # read cleanly this run (a backfill chunk reads another window)
     for s, cap in caps.items():
         e = _FRESHNESS['sources'][s]
         if s in advance or (e.get('latest') or '') > cap:

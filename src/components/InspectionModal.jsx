@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } from '../api.js';
 import { reopenedLabel } from '../reopened.js';
 import { inspectionTimeline } from '../inspectionTimeline.js';
 import { gradeMeta } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
+import { inspectionFindings, defaultInspectionId, emptyFindingsNote } from '../findings.js';
 import { sourceLag } from '../sourceLag.js';
 import { track, restaurantParams } from '../analytics.js';
 
@@ -92,6 +93,9 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [copied, setCopied] = useState(false);
   const [followupResult, setFollowupResult] = useState(null);
+  // The inspection "What they found" shows; null = the latest scored visit.
+  const [selectedId, setSelectedId] = useState(null);
+  const findingsRef = useRef(null);
   const restaurantId = r?.i;
   useEffect(() => {
     if (!restaurantId) return;
@@ -129,6 +133,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   useEffect(() => {
     if (!r) return;
     setExpandedSummary(null);
+    setSelectedId(null);
     setLoadingHistory(true);
     const embeddedHistory = () =>
       (Array.isArray(r.h) ? r.h : [])
@@ -178,19 +183,43 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
     }
   };
 
-  const serious = summaries.filter(v => v.severity === 'CRITICAL').length;
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const headline = !summariesReady
-    ? null
-    : summaries.length === 0
-      ? 'No violations listed'
-      : serious > 0
-        ? `Last scored visit: ${plural(serious, 'serious issue')}`
-        : `Last scored visit: ${plural(summaries.length, 'issue')}, none serious`;
   const tiles = infractions.filter(cat => ISSUE_TILES[cat]);
   const inspections = r.ic || history.length || 1;
   const timeline = inspectionTimeline(history, followups);
   const latestScoredIndex = timeline.findIndex(insp => !insp.ungraded);
+  const scored = timeline.filter(insp => !insp.ungraded);
+  const latestId = defaultInspectionId(timeline);
+  const selected = scored.find(insp => insp.id === selectedId) || scored[0] || null;
+  const selectedIsLatest = !selected || selected.id === latestId;
+  // Every line cited on the selected visit, from the history API's stored
+  // lines; the record's summaries (latest visit, at most five) stand in
+  // while history loads, when it cannot load, or for embedded-only history.
+  const latestLines = scored[0] && Array.isArray(scored[0].v) ? scored[0].v : null;
+  const findings = selected && Array.isArray(selected.v)
+    ? inspectionFindings(selected.v, selectedIsLatest ? summaries : [])
+    : selectedIsLatest ? summaries : null;
+  const latestFindings = latestLines ? inspectionFindings(latestLines, summaries) : summaries;
+  const latestNote = scored[0] && latestLines && latestLines.length === 0
+    ? emptyFindingsNote(scored[0])
+    : summaries.length === 0 && Number(r.rs) < 100 ? 'unpublished' : 'clean';
+  const serious = latestFindings.filter(v => v.severity === 'CRITICAL').length;
+  const headline = !summariesReady
+    ? null
+    : latestFindings.length === 0
+      ? latestNote === 'unpublished' ? 'Findings not itemized online' : 'No violations listed'
+      : serious > 0
+        ? `Last scored visit: ${plural(serious, 'serious issue')}`
+        : `Last scored visit: ${plural(latestFindings.length, 'issue')}, none serious`;
+  const selectInspection = (id, via) => {
+    if (id === (selected && selected.id)) return;
+    setSelectedId(id);
+    setExpandedSummary(null);
+    track('select_inspection', { ...restaurantParams(r), via, latest: id === latestId ? 1 : 0 });
+    if (via === 'history' && findingsRef.current) {
+      findingsRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-end md:items-center justify-center">
@@ -323,19 +352,56 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
             </Panel>
 
             {/* Track record */}
-            {history.length >= 2 && <TrackRecord history={history} formatShort={formatShort} />}
+            {history.length >= 2 && <TrackRecord history={history} formatShort={formatShort} selectedId={selectedId} onSelect={id => selectInspection(id, 'track_record')} />}
 
-            {/* What the inspector found */}
+            {/* What the inspector found, for the visit picked below (the
+                latest scored one by default) */}
+            <div ref={findingsRef} className="scroll-mt-3">
             <Panel>
-              <h3 className="font-display font-bold text-[19px] tracking-tight">What they found</h3>
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="font-display font-bold text-[19px] tracking-tight">What they found</h3>
+                {selected && (
+                  <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                    {formatDate(selected.date)}
+                  </span>
+                )}
+              </div>
+              {scored.length > 1 && (
+                <div className="mt-3 -mx-1 px-1 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Pick an inspection">
+                  {scored.map(insp => {
+                    const g = gradeForScore(insp.rs || 0);
+                    const on = selected && insp.id === selected.id;
+                    return (
+                      <button
+                        key={insp.id}
+                        role="tab"
+                        aria-selected={on}
+                        onClick={() => selectInspection(insp.id, 'chips')}
+                        className={`shrink-0 h-8 pl-1 pr-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-bold tabular-nums transition-colors ${on
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`}
+                      >
+                        <span className={`w-6 h-6 rounded-full flex items-center justify-center font-display font-extrabold text-[11px] ${gradeMeta(g).tile}`}>{g}</span>
+                        {formatShort(insp.date)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {selected && (selected.type || selected.os != null) && (
+                <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400 truncate">
+                  {[selected.type, selected.os != null && selected.os !== '' ? `Official score ${selected.os}` : '']
+                    .filter(Boolean).join(' · ')}
+                </p>
+              )}
               <div className="mt-2 -mx-1">
-                {summaries.length > 0 ? (
-                  summaries.map((item, idx) => {
+                {findings && findings.length > 0 ? (
+                  findings.map((item, idx) => {
                     const sev = SEVERITY_PILL[item.severity] || SEVERITY_PILL.INFO;
                     const isExpanded = expandedSummary === idx;
                     return (
                       <button
-                        key={idx}
+                        key={`${selected ? selected.id : 'latest'}-${idx}`}
                         onClick={() => {
                           if (expandedSummary !== idx) track('finding_expand', restaurantParams(r));
                           setExpandedSummary(prev => (prev === idx ? null : idx));
@@ -361,12 +427,12 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                       </button>
                     );
                   })
-                ) : loadingDetail ? (
+                ) : loadingDetail || (loadingHistory && !findings) ? (
                   <div className="flex items-center gap-2 text-slate-400 text-sm py-3 px-1">
                     <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
                     Loading findings…
                   </div>
-                ) : !summariesReady ? (
+                ) : !summariesReady && selectedIsLatest ? (
                   <div className="py-4 px-1">
                     <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
                       Couldn't load the inspection findings.
@@ -375,18 +441,48 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                       Check your connection and reopen this restaurant.
                     </p>
                   </div>
+                ) : !findings ? (
+                  <div className="py-4 px-1">
+                    <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                      Couldn't load this visit's findings.
+                    </p>
+                    <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                      Check your connection and reopen this restaurant.
+                    </p>
+                  </div>
+                ) : (selected ? emptyFindingsNote(selected) : latestNote) === 'clean' ? (
+                  <div className="py-4 px-1">
+                    <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                      No violations cited on this visit.
+                    </p>
+                  </div>
                 ) : (
                   <div className="py-4 px-1">
                     <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
-                      No violation details on file for the latest inspection.
+                      This visit lost points, but the health department doesn't list what for online.
                     </p>
                     <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                      Some health departments publish scores without itemized violations.
+                      Its own record may have more detail.
+                      {((selected && selected.url) || officialUrl) && (
+                        <>
+                          {' '}
+                          <a
+                            className="underline font-semibold"
+                            href={(selected && selected.url) || officialUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => track('official_record', { ...restaurantParams(r), via: 'findings' })}
+                          >
+                            Open the official record ↗
+                          </a>
+                        </>
+                      )}
                     </p>
                   </div>
                 )}
               </div>
             </Panel>
+            </div>
 
             {/* Inspection history */}
             <Panel>
@@ -404,12 +500,21 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                   // Per-inspection official record when the API provides one;
                   // otherwise the restaurant-level source link still applies.
                   const recordUrl = insp.ungraded ? insp.report_url : (insp.url || officialUrl);
+                  const isSelected = !insp.ungraded && selected && insp.id === selected.id;
+                  // A scored visit opens its findings above; a follow-up has none.
+                  const Left = insp.ungraded ? 'div' : 'button';
+                  const leftProps = insp.ungraded ? {} : {
+                    type: 'button',
+                    onClick: () => selectInspection(insp.id, 'history'),
+                    'aria-pressed': isSelected,
+                    'aria-label': `Show what they found on ${formatDate(insp.date)}`,
+                  };
                   return (
                     <div
                       key={`${insp.ungraded ? 'followup' : 'scored'}-${insp.id || idx}`}
-                      className="flex items-center justify-between gap-2 px-1 py-2 border-t first:border-t-0 border-slate-100 dark:border-slate-800"
+                      className={`flex items-center justify-between gap-2 px-1 py-2 border-t first:border-t-0 border-slate-100 dark:border-slate-800 rounded-xl transition-colors ${isSelected && selectedId != null ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
+                      <Left {...leftProps} className="flex flex-1 items-center gap-3 min-w-0 text-left">
                         <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-base ${tile}`} aria-label={insp.ungraded ? 'Ungraded' : undefined}>
                           {g || '–'}
                         </span>
@@ -426,11 +531,15 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                             <div className="text-[11.5px] text-slate-600 dark:text-slate-300">
                               Follow-up · {insp.label} · Ungraded
                             </div>
-                          ) : insp.type && (
-                            <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">{insp.type}</div>
+                          ) : (
+                            <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
+                              {[insp.type, Array.isArray(insp.v)
+                                ? (insp.v.length ? plural(insp.v.length, 'finding') : emptyFindingsNote(insp) === 'clean' ? 'No findings' : '')
+                                : ''].filter(Boolean).join(' · ')}
+                            </div>
                           )}
                         </div>
-                      </div>
+                      </Left>
                       {recordUrl && (
                         <a
                           href={recordUrl}
@@ -499,7 +608,7 @@ function Panel({ children }) {
 
 const BAR_HEIGHT = { A: 72, B: 56, C: 42, F: 28 };
 
-function TrackRecord({ history, formatShort }) {
+function TrackRecord({ history, formatShort, selectedId, onSelect }) {
   const { label, sentence } = trendInfo(history);
   const chron = [...history].reverse().slice(-8); // oldest → newest
   return (
@@ -511,15 +620,20 @@ function TrackRecord({ history, formatShort }) {
       <div className="flex items-end gap-2 mt-3 h-[96px]" aria-label="Grade history, oldest to newest">
         {chron.map((h, i) => {
           const g = gradeForScore(h.rs || 0);
+          const on = h.id != null && h.id === selectedId;
           return (
             <div key={h.id || i} className="flex-1 min-w-0 flex flex-col items-center gap-1.5">
-              <div
-                className={`w-full rounded-xl flex items-start justify-center pt-1 font-display font-extrabold text-[14px] ${gradeMeta(g).tile}`}
+              <button
+                type="button"
+                onClick={() => h.id != null && onSelect(h.id)}
+                aria-label={`Show what they found on ${h.date}`}
+                aria-pressed={on}
+                className={`w-full rounded-xl flex items-start justify-center pt-1 font-display font-extrabold text-[14px] transition-shadow ${gradeMeta(g).tile} ${on ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900' : ''}`}
                 style={{ height: BAR_HEIGHT[g] }}
                 title={h.date}
               >
                 {g}
-              </div>
+              </button>
               <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums truncate max-w-full">
                 {formatShort(h.date)}
               </span>

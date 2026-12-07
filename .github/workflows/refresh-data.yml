@@ -46,6 +46,27 @@ on:
           the fetch deadline still bounds it.
         required: false
         default: ''
+      until_date:
+        description: >-
+          Optional YYYY-MM-DD: with since_date, the last day a backfill chunk
+          reads (sources that honour BACKFILL_UNTIL_DATE: North Carolina,
+          Florida, South Carolina). A chunk never holds or pulls back a
+          source's freshness. Manual runs only.
+        required: false
+        default: ''
+      fetch_minutes:
+        description: >-
+          Optional: the fetch deadline in minutes (default 300). Fetch plus
+          Jev minutes must stay at or under 320 (the job stops at 350).
+        required: false
+        default: ''
+      jev_minutes:
+        description: >-
+          Optional: minutes the Jev reading pass may take (default 20). A
+          history backfill whose lines all need reading can raise it and
+          lower fetch_minutes.
+        required: false
+        default: ''
 
 # Shared with poll-orange-county.yml, storefront-pins.yml and
 # geocode-backlog.yml so no two jobs push at once. `queue: max` (GitHub, May
@@ -200,6 +221,9 @@ jobs:
           JEV_MODE: decide
           JEV_DECIDE: hazard,summary
           SINCE_DATE: ${{ inputs.since_date }}
+          BACKFILL_UNTIL_DATE: ${{ inputs.until_date }}
+          FETCH_MINUTES: ${{ inputs.fetch_minutes || '300' }}
+          JEV_MINUTES: ${{ inputs.jev_minutes || '20' }}
           # Louisiana's notice budget (minutes); a manual catch-up may raise it.
           LA_PRINTABLE_MAX_MINUTES: ${{ inputs.louisiana_notice_minutes || '90' }}
         run: |
@@ -208,6 +232,12 @@ jobs:
             [[ "$SINCE_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "since_date must be YYYY-MM-DD"; exit 1; }
             SINCE_ARGS=(--since-date "$SINCE_DATE")
           fi
+          if [ -n "$BACKFILL_UNTIL_DATE" ]; then
+            [[ "$BACKFILL_UNTIL_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "until_date must be YYYY-MM-DD"; exit 1; }
+            [ -n "$SINCE_DATE" ] || { echo "until_date needs since_date"; exit 1; }
+          fi
+          [[ "$FETCH_MINUTES" =~ ^[0-9]+$ && "$JEV_MINUTES" =~ ^[0-9]+$ ]] || { echo "fetch_minutes and jev_minutes are whole minutes"; exit 1; }
+          (( FETCH_MINUTES + JEV_MINUTES <= 320 )) || { echo "fetch_minutes + jev_minutes must be at most 320"; exit 1; }
           python3 dinescores_pipeline.py \
             --mode weekly \
             "${SINCE_ARGS[@]}" \
@@ -218,8 +248,8 @@ jobs:
             --output-d1-sql /tmp/dinescores_weekly.sql \
             --freshness-file data/source_freshness.json \
             --skip-known-inspections /tmp/known_inspections.tsv \
-            --deadline-minutes 300 \
-            --jev-deadline-minutes 20
+            --deadline-minutes "$FETCH_MINUTES" \
+            --jev-deadline-minutes "$JEV_MINUTES"
         # --jev-deadline-minutes bounds the Jev reading pass that runs after
         # the fetch phase (300 + 20 + outputs and the D1 upload, measured at a
         # few minutes, stay inside the 350-minute job; GitHub caps a job at
