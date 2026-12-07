@@ -18333,7 +18333,8 @@ AL_GROUP = 'Alabama'
 AL_EXCLUDED_TYPES = ('Camp', 'Daycare Food Service', 'Insitutional Food Service', 'Mobile Food Service',
                      'Nursing Home Food Service', 'School Lunchroom - Public')
 AL_SKIP_COUNTIES = {'37': 'Jefferson', '49': 'Mobile'}      # their own health departments
-AL_KNOWN_BROKEN = {'62': 'Tallapoosa'}                         # 500 on every request since 2026-11
+AL_KNOWN_BROKEN = {'62': 'Tallapoosa',                        # 500 on every request since 2026-11
+                   '58': 'St.Clair'}                          # every type and town, since 2026-12-06
 AL_COUNTY_COUNT = 67
 AL_REREAD_DAYS = 60
 AL_HISTORY_DAYS = 730

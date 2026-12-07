@@ -129,6 +129,13 @@ class AlabamaParseTests(unittest.TestCase):
 
 
 class AlabamaFetchTests(unittest.TestCase):
+    def test_st_clair_500_is_a_note(self):
+        def broken(county, etype):
+            return RUNTIME_ERROR if county == '58' else _madison_only(county, etype)
+        records, fake, status = run_fetch(broken)
+        self.assertNotIn(dp.AL_GROUP, status)            # every search 500s at the source (2026-12-07)
+        self.assertEqual([t for c, t in fake.posts if c == '58'], ['All'] * dp.AL_RETRIES)
+
     def test_sweep(self):
         records, fake, status = run_fetch()
         posted_counties = {c for c, _ in fake.posts}
@@ -138,6 +145,7 @@ class AlabamaFetchTests(unittest.TestCase):
         self.assertEqual({t for c, t in fake.posts if c == '1'}, {'All', *dp.AL_EXCLUDED_TYPES})
         self.assertEqual([t for c, t in fake.posts if c == '62'], ['All'] * dp.AL_RETRIES)
         self.assertNotIn(dp.AL_GROUP, status)            # Tallapoosa's 500 is a note, not a failure
+        self.assertEqual([t for c, t in fake.posts if c == '58'][0], 'All')   # St. Clair is still asked
         names = [r['name'] for r in records]
         self.assertNotIn('Crestwood Medical Center-Cafeteria', names)     # an institutional type
         self.assertIn('Phuket Thai Restaurant at Providence', names)

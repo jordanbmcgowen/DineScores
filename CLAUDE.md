@@ -1854,8 +1854,9 @@ read yet. The ones worth building next:
   ('Limited Retail' answers the 'Limited Food' rows too, the two School
   types the same rows), so Limited stays in. A row of an excluded type missing from the
   All list makes the county unread (dropped, group red; nothing is held: the
-  next run reads the whole state again). Tallapoosa County 500s on every
-  search (`AL_KNOWN_BROKEN`, a note, not a failure); Jefferson and Mobile
+  next run reads the whole state again). Tallapoosa County (since 2026-11)
+  and St. Clair County (since 2026-12-06, every type and town) 500 on every
+  search (`AL_KNOWN_BROKEN`: still asked each run, a note, not a failure); Jefferson and Mobile
   are never asked. Names are 'Owner LLC dba Trade Name' in either order:
   `_al_name` keeps the side that does not read as a company. Score only,
   so 99% of Alabama is an A (the site never lists below 60).
