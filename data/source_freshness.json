@@ -814,13 +814,13 @@
   },
   "North Carolina": {
    "last_run": {
-    "at": "2026-12-06",
-    "detail": "",
-    "latest": "2026-12-05",
-    "records": 4398,
+    "at": "2026-12-07",
+    "detail": "1 report(s) not read; held for the next run",
+    "latest": "2026-12-07",
+    "records": 30548,
     "status": "ok"
    },
-   "latest": "2026-12-05"
+   "latest": "2026-12-07"
   },
   "North Dakota": {
    "last_run": {
@@ -1024,13 +1024,13 @@
   },
   "South Carolina": {
    "last_run": {
-    "at": "2026-12-06",
-    "detail": "",
-    "latest": "2026-12-02",
-    "records": 561,
+    "at": "2026-12-07",
+    "detail": "35 inspection report(s) not read, held",
+    "latest": "2026-12-03",
+    "records": 22990,
     "status": "ok"
    },
-   "latest": "2026-12-02"
+   "latest": "2026-12-03"
   },
   "South Dakota": {
    "last_run": {
@@ -1164,7 +1164,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261207T201716Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261207T220528Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1175,51 +1175,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 10,
-    "regex": 203
+    "jev": 35929,
+    "regex": 188833
    },
    "summary": {
-    "jev": 156,
-    "regex": 57
+    "jev": 197311,
+    "regex": 27451
    }
   },
-  "distinct_texts": 48,
-  "elapsed_s": 18.8,
+  "distinct_texts": 203386,
+  "elapsed_s": 1913.1,
   "f_vs_regex": {
-   "agree": 93,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 44686,
+   "jev_only": 191,
+   "regex_only": 67
   },
-  "lines": 213,
-  "lines_with_judgment": 213,
+  "lines": 224762,
+  "lines_with_judgment": 224762,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 42,
-   "hazard_verified_alone": 0,
-   "input_tokens": 58367,
-   "latency_max": 0.19031763076782227,
-   "latency_total": 0.5959672927856445,
-   "lines_asked": 48,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 164,
+   "hazard_not_asked": 160010,
+   "hazard_verified_alone": 6678,
+   "input_tokens": 281362564,
+   "latency_max": 2.3005428314208984,
+   "latency_total": 5306.475482463837,
+   "lines_asked": 203336,
+   "lines_cached": 50,
    "lines_fallback": 0,
-   "lines_judged": 48,
+   "lines_judged": 203336,
    "mode": "decide",
-   "output_tokens": 16872,
+   "output_tokens": 75820803,
    "questions_asked": {
     "category": 0,
-    "hazard": 6,
-    "summary": 48
+    "hazard": 43326,
+    "summary": 203336
    },
    "request_failures": 0,
-   "requests": 4
+   "requests": 23623
   },
   "record_errors": 0,
-  "records": 294,
-  "records_with_violations": 93,
+  "records": 53538,
+  "records_with_violations": 44944,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3413,7 +3413,7 @@
   },
   "North Carolina county health departments": {
    "group": "North Carolina",
-   "latest": "2026-12-05"
+   "latest": "2026-12-07"
   },
   "North Central Public Health OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -3888,7 +3888,7 @@
   },
   "SC DPH Food Grades": {
    "group": "South Carolina",
-   "latest": "2026-12-02"
+   "latest": "2026-12-03"
   },
   "Sacramento County Open Data": {
    "group": "Sacramento",
