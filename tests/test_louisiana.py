@@ -580,7 +580,7 @@ class NoticeTests(LouisianaTestCase):
         portal = _portal(day=YESTERDAY)
         with mock.patch.object(dp, 'LA_PRINTABLE_MAX_PER_RUN', 1):
             records = _fetch(portal, since=YESTERDAY)
-        # the last two weeks newest first, then the rest oldest first
+        # newest first
         self.assertEqual([u for u in portal.calls if '/paper/' in u], [PRINTABLE.format(151712900)])
         self.assertEqual(len(records), 6)
         self.assertEqual(dp._FRESHNESS_HOLDS, {})                           # an operator's cap: no hold
@@ -592,19 +592,19 @@ class NoticeTests(LouisianaTestCase):
         self.assertFalse(any('/paper/' in u for u in portal.calls))
         self.assertNotIn('Louisiana', dp._GROUP_STATUS)                      # every inspection still shipped...
         holds = dp._FRESHNESS_HOLDS['Louisiana LDH']                        # ...on its items, held for next run
-        self.assertEqual(len(holds), 6)
+        self.assertEqual(len(holds), 4)                                     # only the last two weeks hold
         self.assertEqual(set(holds.values()), {(False, False)})
         self.assertIn(f'{YESTERDAY}|lald_151712897', holds)
-        self.assertIn(f'{_days_before(YESTERDAY, 14)}|lald_{MEAT_RT}', holds)
+        self.assertNotIn(f'{_days_before(YESTERDAY, 14)}|lald_{MEAT_RT}', holds)
         self.assertEqual(_by_id(records)[f'lald_{MEAT_RT}']['risk_score'], 71)
 
-    def test_recent_notices_are_read_first_then_the_backlog_oldest_first(self):
+    def test_notices_are_read_newest_first(self):
         portal = _portal(day=YESTERDAY)
         _fetch(portal, since=YESTERDAY)
         order = [u for u in portal.calls if '/paper/' in u]
         recent = [151712900, 151712897, MEAT_FU, GROCERY_FU]     # yesterday, newest id first
-        backlog = [DELI_RT, MEAT_RT]                            # 15 days ago, oldest first
-        self.assertEqual(order, [PRINTABLE.format(i) for i in recent + backlog])
+        older = [MEAT_RT, DELI_RT]                              # 15 days ago
+        self.assertEqual(order, [PRINTABLE.format(i) for i in recent + older])
 
     def test_the_notice_budget_holds_the_unread_tail_without_counting(self):
         portal = _portal(day=YESTERDAY)
@@ -615,7 +615,7 @@ class NoticeTests(LouisianaTestCase):
         self.assertFalse(any('/paper/' in u for u in portal.calls))
         self.assertTrue(any('notice budget' in line for line in logs.output))
         self.assertEqual(set(dp._FRESHNESS_HOLDS['Louisiana LDH'].values()), {(False, False)})
-        self.assertEqual(len(dp._FRESHNESS_HOLDS['Louisiana LDH']), 6)
+        self.assertEqual(len(dp._FRESHNESS_HOLDS['Louisiana LDH']), 4)      # the two 15-day-old ones do not hold
         self.assertNotIn('Louisiana', dp._GROUP_STATUS)
 
 

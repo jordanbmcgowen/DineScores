@@ -10937,10 +10937,15 @@ LA_SKIP_PURPOSES = frozenset({'Summer Feeding'})
 # skips without holding.
 LA_PRINTABLE_MAX_PER_RUN = int(os.environ.get('LA_PRINTABLE_MAX_PER_RUN', '6000'))
 LA_PRINTABLE_MAX_MINUTES = float(os.environ.get('LA_PRINTABLE_MAX_MINUTES', '90'))
-# Notices of the last two weeks are read first, newest first; the rest after
-# them, oldest first, so a backlog drains from its oldest end (where the hold
-# sits) without leaving this week's inspections on their item titles.
-LA_NOTICE_RECENT_DAYS = 14
+# Notices are read newest first, and one the budget or the deadline leaves
+# unread holds the window only when its inspection is from the last
+# LA_NOTICE_HOLD_DAYS; an older one ships on its item titles like one past the
+# per-run cap. Every run re-reads every notice in its window, so a hold on the
+# oldest unread notice kept the window two months long (2026-12: 10,500
+# histories, 140 minutes of listing before the first notice) and the budget
+# never caught up. A window that reads all its notices is not held, and the
+# next starts a day before the newest shipped inspection.
+LA_NOTICE_HOLD_DAYS = 14
 # The /paper/ endpoint is rate-limited like a small token bucket (measured
 # 2026-11-03: about four requests, then paired instant IIS 503s with
 # Retry-After: 3 that clear within five seconds; the JSON API is not), so the
@@ -11827,26 +11832,22 @@ def _la_build_factory(aux):
 
 
 def _la_enrich_factory(aux):
-    """Notice pass: GET each shipped inspection's printable notice (the
-    last LA_NOTICE_RECENT_DAYS newest first, then the rest oldest first;
-    LA_PRINTABLE_WORKERS workers, within the fetch deadline,
+    """Notice pass: GET each shipped inspection's printable notice (newest
+    first; LA_PRINTABLE_WORKERS workers, within the fetch deadline,
     LA_PRINTABLE_MAX_MINUTES and LA_PRINTABLE_MAX_PER_RUN) and rebuild its
     violations, counts and score from the notice's rows: the tier from the
     table, the JSON's item title plus the inspector's narrative. An
-    inspection the budget or the deadline left unread ships on its items and
-    holds the window (uncounted) so the next run completes it; a notice that
-    failed keeps the items for good."""
+    inspection the budget or the deadline left unread ships on its items; one
+    from the last LA_NOTICE_HOLD_DAYS also holds the window (uncounted) so
+    the next run completes it. A notice that failed keeps the items for
+    good."""
     def enrich(session, records):
         started = time.time()
         todo = [r for r in records if r['violations'] and aux.get(r['source_id'], ('', {}))[0]]
-        # The last LA_NOTICE_RECENT_DAYS first, newest first, then the rest
-        # oldest first: a backlog (2026-11: nine weeks behind, the budget
-        # reading about one week a run) must not leave the inspections that
-        # set today's grades on their item titles for months.
-        recent_from = (datetime.now() - timedelta(days=LA_NOTICE_RECENT_DAYS)).strftime('%Y-%m-%d')
-        todo.sort(key=lambda r: (r['inspection_date'], r['source_id']))
-        todo = ([r for r in reversed(todo) if r['inspection_date'] >= recent_from]
-                + [r for r in todo if r['inspection_date'] < recent_from])
+        # Newest first: the inspections that set today's grades get their
+        # narratives before a backlog does.
+        hold_from = (datetime.now() - timedelta(days=LA_NOTICE_HOLD_DAYS)).strftime('%Y-%m-%d')
+        todo.sort(key=lambda r: (r['inspection_date'], r['source_id']), reverse=True)
         skipped = max(0, len(todo) - LA_PRINTABLE_MAX_PER_RUN)
         todo = todo[:LA_PRINTABLE_MAX_PER_RUN]
         if not todo:
@@ -11889,7 +11890,10 @@ def _la_enrich_factory(aux):
                 rec, parsed = future.result()
                 if parsed in ('deadline', 'budget'):
                     counts[parsed] += 1
-                    _hold_freshness(LA_SOURCE, rec['inspection_date'], counted=False, key=rec['source_id'])
+                    if rec['inspection_date'] >= hold_from:
+                        _hold_freshness(LA_SOURCE, rec['inspection_date'], counted=False, key=rec['source_id'])
+                    else:
+                        counts['older, not held'] += 1
                     continue
                 if not isinstance(parsed, dict):
                     counts[parsed] += 1
@@ -11919,8 +11923,9 @@ def _la_enrich_factory(aux):
             why = ' and '.join(w for w, n in (('the fetch deadline', counts.get('deadline')),
                                               (f'the {LA_PRINTABLE_MAX_MINUTES:g}-minute notice budget',
                                                counts.get('budget'))) if n)
+            held = unread - counts.get('older, not held', 0)
             log.warning(f"  Louisiana: {unread} notices not read ({why}) — those inspections ship on their "
-                        f"item titles and are held for the next run")
+                        f"item titles; {held} from the last {LA_NOTICE_HOLD_DAYS} days are held for the next run")
         log.info("  Louisiana: notices " + ', '.join(f"{n} {why}" for why, n in sorted(counts.items())))
     return enrich
 
