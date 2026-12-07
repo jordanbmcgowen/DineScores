@@ -33205,6 +33205,14 @@ INSERT INTO city_index SELECT city, state, COUNT(*), SUM(vetted_grade = 'A'),
   HAVING COUNT(*) >= 25;
 INSERT OR REPLACE INTO city_index_meta (id, total, built_at)
   SELECT 1, COUNT(*), datetime('now') FROM restaurants;
+CREATE TABLE IF NOT EXISTS state_index (
+  state TEXT PRIMARY KEY, restaurants INTEGER, cities INTEGER,
+  latest_inspection TEXT
+);
+DELETE FROM state_index;
+INSERT INTO state_index SELECT state, COUNT(*), COUNT(DISTINCT city),
+  MAX(inspection_date) FROM restaurants
+  WHERE state IS NOT NULL AND state != '' GROUP BY state;
 """
 
 D1_BATCH_ROWS = 40       # max rows per multi-row INSERT

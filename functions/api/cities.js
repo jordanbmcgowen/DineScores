@@ -36,11 +36,29 @@ export async function readCityIndex(db) {
                          south, north, west, east, latest_inspection
                     FROM city_index ORDER BY restaurant_count DESC`).all(),
     ]);
-    if (meta.length && cities.length) return { total: meta[0].total ?? 0, cities };
+    if (meta.length && cities.length) {
+      return { total: meta[0].total ?? 0, cities, states: await readStateIndex(db) };
+    }
   } catch {
     // no index tables yet: fall through to the live query
   }
   return null;
+}
+
+/**
+ * Every state's count over ALL restaurants (`state_index`, rebuilt with the
+ * city index). The city index lists cities with 25+ pinned places only, so a
+ * state made of small towns (Connecticut's Chatham district) was missing from
+ * /api/v1/coverage altogether. Undefined when the table is not there yet.
+ */
+async function readStateIndex(db) {
+  try {
+    const { results } = await db.prepare(
+      'SELECT state, restaurants, cities, latest_inspection FROM state_index ORDER BY restaurants DESC').all();
+    return results.length ? results : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function handleGet({ env }) {

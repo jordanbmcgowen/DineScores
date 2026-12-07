@@ -311,7 +311,8 @@ export async function lowestInCity(db, { city, state, limit, now }) {
   };
 }
 
-/** Coverage from the /api/cities index (cities with 25+ mapped restaurants). */
+/** Coverage from the /api/cities index (cities with 25+ mapped restaurants;
+ * per-state totals from its `states`, which count every restaurant). */
 export function coverageFrom(index, { state } = {}) {
   const st = normalizeState(state);
   if (st === null) throw bad('invalid_state', 'state must be a US state name or two-letter code');
@@ -323,6 +324,16 @@ export function coverageFrom(index, { state } = {}) {
     s.cities += 1;
     if ((c.latest_inspection || '') > s.latest_inspection) s.latest_inspection = c.latest_inspection;
     byState.set(c.state, s);
+  }
+  // The state index counts every restaurant, small towns included; the
+  // per-city sums above are the fallback when it is missing.
+  for (const s of index.states || []) {
+    if (!s || !s.state) continue;
+    byState.set(s.state, {
+      state: s.state, state_name: STATE_NAMES[s.state] || s.state,
+      restaurants: s.restaurants || 0, cities: s.cities || 0,
+      latest_inspection: s.latest_inspection || '',
+    });
   }
   const shown = st ? cities : cities.slice(0, 100);
   return {
