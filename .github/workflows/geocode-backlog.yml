@@ -105,6 +105,7 @@ jobs:
     concurrency:
       group: data-refresh
       cancel-in-progress: false
+      queue: max        # keep pending runs; see refresh-data.yml
     permissions:
       contents: write
       actions: read   # download an earlier run's artifact (from_run)

@@ -39,11 +39,24 @@ on:
           Manual runs only; leave empty for a normal run.
         required: false
         default: ''
+      louisiana_notice_minutes:
+        description: >-
+          Optional: minutes Louisiana may spend reading printable notices
+          (default 90). A catch-up run for a notice backlog can raise it;
+          the fetch deadline still bounds it.
+        required: false
+        default: ''
 
-# Shared with poll-orange-county.yml so the two jobs never push at once.
+# Shared with poll-orange-county.yml, storefront-pins.yml and
+# geocode-backlog.yml so no two jobs push at once. `queue: max` (GitHub, May
+# 2026) keeps every pending run: with the default queue of one, a run that
+# queued behind a running one cancelled the run already waiting, which is how
+# the scheduled Thursday refresh of 2026-12-04 was lost (a storefront-pins
+# apply job queued behind a manual backfill and replaced it).
 concurrency:
   group: data-refresh
   cancel-in-progress: false
+  queue: max
 
 jobs:
   refresh-data:
@@ -187,6 +200,8 @@ jobs:
           JEV_MODE: decide
           JEV_DECIDE: hazard,summary
           SINCE_DATE: ${{ inputs.since_date }}
+          # Louisiana's notice budget (minutes); a manual catch-up may raise it.
+          LA_PRINTABLE_MAX_MINUTES: ${{ inputs.louisiana_notice_minutes || '90' }}
         run: |
           SINCE_ARGS=()
           if [ -n "$SINCE_DATE" ]; then

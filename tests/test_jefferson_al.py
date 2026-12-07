@@ -123,6 +123,33 @@ class JeffersonCountyALTest(unittest.TestCase):
         self.assertEqual(rec['inspection_type'], 'Routine')
         self.assertIn('2026-11-20|29966', str(dp._FRESHNESS_HOLDS.get(dp.JCDH_SOURCE)))
 
+    def test_list_sorts_until_newest_first(self):
+        """The date sort toggles and the page's starting order changed on
+        2026-12-06: whatever order page 1 opens in, the list is read newest
+        first, and an order that never turns raises."""
+        def page(dates):
+            rows = ''.join(
+                f'<tr><td>{i}</td><td><a href="x?InspNbr={i}">9{i}</a></td><td>'
+                f'<span class="searchScoreBusName">P{i}</span><span class="searchAddressBus">'
+                f'1 MAIN ST BIRMINGHAM 35203</span></td><td class="hiddencol">{d}</td></tr>'
+                for i, d in enumerate(dates))
+            return f'<input type="hidden" name="__VIEWSTATE" id="v" value="x" />{rows}'
+        today = dp.datetime.now()
+        new = [(today - dp.timedelta(days=d)).strftime('%m/%d/%Y') for d in (1, 2, 3)]
+        old = [(today - dp.timedelta(days=d)).strftime('%m/%d/%Y') for d in (365, 364, 363)]
+        for opening, sorts in ((page(new), []), (page(old), [page(new)]),
+                               (page(new[::-1]), [page(old), page(new)])):
+            calls = iter([opening] + sorts)
+            with mock.patch.object(dp, '_jcdh_request', side_effect=lambda *a, **k: next(calls)):
+                rows, complete = dp._jcdh_list((today - dp.timedelta(days=10)).strftime('%Y-%m-%d'))
+            self.assertTrue(complete)
+            self.assertEqual(len(rows), 3)
+            self.assertGreater(rows[0]['date'], rows[-1]['date'])
+        calls = iter([page(old)] * 5)
+        with mock.patch.object(dp, '_jcdh_request', side_effect=lambda *a, **k: next(calls)):
+            with self.assertRaisesRegex(RuntimeError, 'not newest first'):
+                dp._jcdh_list('2026-01-01')
+
     def test_registered(self):
         self.assertIn(dp.JCDH_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
         self.assertNotIn(dp.JCDH_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)   # the county's score ships

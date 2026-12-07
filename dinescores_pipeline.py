@@ -10925,8 +10925,9 @@ LA_SKIP_PURPOSES = frozenset({'Summer Feeding'})
 # from the items. So when the notice is read, the violations, their tiers and
 # the score are rebuilt from its rows; the JSON's distinct items (tag
 # duplicates merged) are the titles-only fallback, which can only undercount.
-# One notice per shipped inspection with items, oldest first, within the
-# fetch deadline and LA_PRINTABLE_MAX_MINUTES (the pass runs inside the API
+# One notice per shipped inspection with items (the last two weeks newest
+# first, then the rest oldest first), within the fetch deadline and
+# LA_PRINTABLE_MAX_MINUTES (the pass runs inside the API
 # pool, and every minute of it delays the sequential portal groups): an
 # inspection the budget or the deadline left unread ships on its items and
 # holds the window without counting, so the next run completes it; one whose
@@ -10936,6 +10937,10 @@ LA_SKIP_PURPOSES = frozenset({'Summer Feeding'})
 # skips without holding.
 LA_PRINTABLE_MAX_PER_RUN = int(os.environ.get('LA_PRINTABLE_MAX_PER_RUN', '6000'))
 LA_PRINTABLE_MAX_MINUTES = float(os.environ.get('LA_PRINTABLE_MAX_MINUTES', '90'))
+# Notices of the last two weeks are read first, newest first; the rest after
+# them, oldest first, so a backlog drains from its oldest end (where the hold
+# sits) without leaving this week's inspections on their item titles.
+LA_NOTICE_RECENT_DAYS = 14
 # The /paper/ endpoint is rate-limited like a small token bucket (measured
 # 2026-11-03: about four requests, then paired instant IIS 503s with
 # Retry-After: 3 that clear within five seconds; the JSON API is not), so the
@@ -11822,8 +11827,9 @@ def _la_build_factory(aux):
 
 
 def _la_enrich_factory(aux):
-    """Notice pass: GET each shipped inspection's printable notice (oldest
-    first, LA_PRINTABLE_WORKERS workers, within the fetch deadline,
+    """Notice pass: GET each shipped inspection's printable notice (the
+    last LA_NOTICE_RECENT_DAYS newest first, then the rest oldest first;
+    LA_PRINTABLE_WORKERS workers, within the fetch deadline,
     LA_PRINTABLE_MAX_MINUTES and LA_PRINTABLE_MAX_PER_RUN) and rebuild its
     violations, counts and score from the notice's rows: the tier from the
     table, the JSON's item title plus the inspector's narrative. An
@@ -11833,7 +11839,14 @@ def _la_enrich_factory(aux):
     def enrich(session, records):
         started = time.time()
         todo = [r for r in records if r['violations'] and aux.get(r['source_id'], ('', {}))[0]]
+        # The last LA_NOTICE_RECENT_DAYS first, newest first, then the rest
+        # oldest first: a backlog (2026-11: nine weeks behind, the budget
+        # reading about one week a run) must not leave the inspections that
+        # set today's grades on their item titles for months.
+        recent_from = (datetime.now() - timedelta(days=LA_NOTICE_RECENT_DAYS)).strftime('%Y-%m-%d')
         todo.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+        todo = ([r for r in reversed(todo) if r['inspection_date'] >= recent_from]
+                + [r for r in todo if r['inspection_date'] < recent_from])
         skipped = max(0, len(todo) - LA_PRINTABLE_MAX_PER_RUN)
         todo = todo[:LA_PRINTABLE_MAX_PER_RUN]
         if not todo:
@@ -25470,6 +25483,8 @@ JCDH_TEST_WINDOW_DAYS = 14
 JCDH_MIN_ROWS = 3000          # the year's scored inspections (7,167 on 2026-12-06)
 JCDH_MAX_PAGES = 400
 JCDH_UNREAD_ERROR_MIN = 20
+JCDH_SORT_TRIES = 3           # date-sort postbacks tried until page 1 reads newest first
+JCDH_SORT_RECENT_DAYS = 60    # a newest-first page 1 starts within this many days of today
 JCDH_TOWNS = ('VESTAVIA HILLS', 'MOUNTAIN BROOK', 'CENTER POINT', 'PLEASANT GROVE', 'MOUNT OLIVE',
               'SYLVAN SPRINGS', 'NORTH JOHNS', 'WEST JEFFERSON')
 JCDH_ROW_RE = re.compile(
@@ -25545,6 +25560,18 @@ def _jcdh_rows(page):
     return out
 
 
+def _jcdh_newest_first(rows):
+    """Whether a list page reads newest first: dates never rise down the
+    page and the first is recent (an oldest-first page 1 starts a year ago,
+    and a page of one day alone cannot say which way it runs)."""
+    if not rows or not all(r['date'] for r in rows):
+        return False
+    if any(a['date'] < b['date'] for a, b in zip(rows, rows[1:])):
+        return False
+    recent = (datetime.now() - timedelta(days=JCDH_SORT_RECENT_DAYS)).strftime('%Y-%m-%d')
+    return rows[0]['date'] >= recent
+
+
 def _jcdh_postback(session, page, argument):
     fields = {k: html_lib.unescape(v) for k, v in JCDH_HIDDEN_RE.findall(page)}
     if '__VIEWSTATE' not in fields:
@@ -25559,8 +25586,14 @@ def _jcdh_list(start):
     session = requests.Session()
     session.headers.update({'User-Agent': JCDH_UA})
     page = _jcdh_request(JCDH_LIST_URL, session=session)
-    page = _jcdh_postback(session, page, 'Sort$BeginDateTime')
-    page = _jcdh_postback(session, page, 'Sort$BeginDateTime')        # the second sort is newest first
+    # The date sort toggles, and the page's own starting order has changed:
+    # on 2026-12-06 at 05:00 UTC two sorts gave newest first, by 17:00 the
+    # page opened newest first and two sorts gave oldest first (the Sunday
+    # run shipped nothing). Sort until page 1 reads newest first.
+    for _ in range(JCDH_SORT_TRIES):
+        if _jcdh_newest_first(_jcdh_rows(page)):
+            break
+        page = _jcdh_postback(session, page, 'Sort$BeginDateTime')
     rows, n = [], 1
     while True:
         got = _jcdh_rows(page)
