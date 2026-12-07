@@ -931,8 +931,12 @@ read yet. The ones worth building next:
   other 500 is. An MHD jurisdiction the deadline cut is reported
   'skipped' (`_MHD_DEADLINE_CUT`). Fetchers that ship part of their window
   report it with `_set_group_status` so the run goes red.
-  MHD details run oldest-first so a ban or deadline cut drops the newest
-  tail; a page that failed on two passes with no ban in force is held
+  MHD details run oldest-first, and every retry pass keeps that order (in
+  the order pages failed, a page that hung until its timeout finished after
+  the ban's no-ops, went to the back of every pass and held Tennessee's
+  ZIP-prefix search at 2026-09-11: 91 days and 7,121 detail pages a run,
+  Ohio and West Virginia skipped, 2026-12-07), so a ban or deadline cut
+  drops the newest tail; a page that failed on two passes with no ban in force is held
   COUNTED even in a banned run (`_mhd_hold_unreadable`, at most
   `MHD_OWN_FAILURE_MAX` per jurisdiction), or one bad page pins the window
   at its date for good (Tennessee's ZIP-prefix search sat at 2026-09-10 for

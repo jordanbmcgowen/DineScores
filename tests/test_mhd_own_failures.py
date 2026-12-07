@@ -77,6 +77,42 @@ class OwnFailureTest(unittest.TestCase):
         self.assertEqual([r['source_id'] for r in failed], ['F'])
         self.assertFalse(flaky.get('_mhd_own_failure'))
 
+    def test_retry_passes_keep_the_oldest_first_order(self):
+        """A page that hangs until its timeout finishes after the ban's
+        instant no-ops. Requeued in completion order it went to the back of
+        every later pass and held the window at its old date (Tennessee,
+        2026-09-11, 2026-12-07); requeued oldest first it is retried first,
+        and a cut drops only the newest tail."""
+        slow, a, b, c, d = (_rec('S', '2026-09-11'), _rec('A', '2026-09-12'),
+                            _rec('B', '2026-09-13'), _rec('C', '2026-09-14'),
+                            _rec('D', '2026-09-15'))
+        tries = {}
+
+        def detail(session, path, sid):
+            if dp._MHD_DETAIL_BANNED:
+                return None                 # the breaker's instant no-op
+            tries[sid] = tries.get(sid, 0) + 1
+            if sid == 'S' and tries[sid] == 1:
+                return None                 # a timeout, once
+            if sid in ('B', 'C') and tries[sid] == 1:
+                dp._MHD_DETAIL_BANNED = True    # B trips pass 1's ban, C pass 2's
+                return None
+            return []
+
+        def slow_last(futures):
+            # the hung page completes after everything else of its pass
+            dp_futures = list(futures)
+            for f in dp_futures:
+                f.result()
+            return sorted(dp_futures, key=lambda f: (f.result()[0]['source_id'] == 'S'
+                                                     and f.result()[1] is None))
+        with mock.patch.object(dp, 'as_completed', side_effect=slow_last):
+            fetched, failed, blocked = self._bulk([slow, a, b, c, d], detail)
+        self.assertTrue(blocked)
+        self.assertEqual(fetched, 3, 'A, then S and B on the second pass')
+        self.assertEqual([r['source_id'] for r in failed], ['C', 'D'])
+        self.assertIsNotNone(slow.get('violations'))
+
     def _holds(self, unreadable, counted):
         with mock.patch.object(dp, '_hold_freshness') as hold:
             n = dp._mhd_hold_unreadable(unreadable, counted, 'Test MHD')
