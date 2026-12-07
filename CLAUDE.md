@@ -1026,12 +1026,14 @@ read yet. The ones worth building next:
   `keyword` key and treats both date bounds as strictly exclusive (one day =
   from day-1, to day+1); its printable notices are a ~4-request token bucket
   (one worker, Retry-After, `LA_PRINTABLE_MAX_PER_RUN`, `LA_PRINTABLE_MAX_MINUTES`;
-  a failed printable ships the item titles, never a hold). Notices of the
-  last `LA_NOTICE_RECENT_DAYS` (14) are read first, newest first, then the
-  backlog oldest first: read oldest first only, the 90-minute budget ended
-  each run in the same September weeks and Louisiana's latest sat at
-  2026-09-28 for a month. A manual refresh's `louisiana_notice_minutes`
-  input raises the budget for a catch-up. A Georgia row has no county: the
+  a failed printable ships the item titles, never a hold). Notices are read
+  newest first, and one the budget or deadline leaves unread holds the
+  window only when its inspection is from the last `LA_NOTICE_HOLD_DAYS`
+  (14); an older one ships on its titles. Every run re-reads every notice in
+  its window, so holding the oldest unread one kept the window two months
+  long (140 minutes of listing before the first notice) and Louisiana's
+  latest sat at 2026-09-28 for a month. A manual refresh's
+  `louisiana_notice_minutes` input raises the budget for a catch-up. A Georgia row has no county: the
   county EH phone (`GA_ATLANTA_EH_PHONES`) is the only 'Atlanta' signal, and
   Gwinnett/Newton/Rockdale are re-checked by county filter every run so they
   stay on the MHD `gwinnett` slug. **A list page that 500s on every try while
