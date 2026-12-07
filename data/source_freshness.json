@@ -4059,11 +4059,7 @@
   },
   "Tennessee DOH (statewide) Health Dept": {
    "group": "MHD metros (Thursday)",
-   "hold": {
-    "date": "2026-09-11",
-    "failures": {}
-   },
-   "latest": "2026-09-10"
+   "latest": "2026-11-29"
   },
   "Teton County WY Health Dept": {
    "given_up": [

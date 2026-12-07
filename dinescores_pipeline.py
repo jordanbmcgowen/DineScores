@@ -8736,6 +8736,20 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
 
     fetched = 0
     pending = list(records)
+    # Every retry pass keeps the callers' order (oldest first), never the
+    # order the pages failed in: a page that hangs until its timeout fails
+    # AFTER the ban's instant no-ops, so in completion order it slid to the
+    # back of every later pass, was never reached again, and failed only
+    # while a ban was in force (never counted as its own). Tennessee's
+    # ZIP-prefix search held its window at one 2026-09-11 page that way and
+    # re-read 91 days (7,121 detail pages) on 2026-12-07, which spent every
+    # ban window and left Ohio and West Virginia skipped. In order, a cut
+    # drops the newest tail and a bad old page is retried first each pass.
+    order = {id(rec): i for i, rec in enumerate(records)}
+
+    def in_order(recs):
+        return sorted(recs, key=lambda rec: order.get(id(rec), len(order)))
+
     still_failed = []
     plain_retries = 0
     own_failures = {}       # id(rec) -> passes in which its own page failed (no ban in force)
@@ -8766,7 +8780,7 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
         if not failed:
             break
         if _MHD_PORTAL_BLOCKED:
-            still_failed = failed
+            still_failed = in_order(failed)
             break
         if _MHD_DETAIL_BANNED:
             if can_wait_out_ban():
@@ -8779,7 +8793,7 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
                 with _MHD_BLOCK_LOCK:
                     _MHD_DETAIL_BANNED = False
                     _MHD_DETAIL_BLOCK_STREAK = 0
-                pending = failed
+                pending = in_order(failed)
                 continue
             # The ban outlives this run's budget: every later jurisdiction's
             # detail phase would ban instantly too, so trip the run-wide
@@ -8789,15 +8803,15 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
                       f"({_MHD_COOLDOWNS_USED}/{MHD_BAN_COOLDOWNS} used, deadline "
                       f"{'set' if _FETCH_DEADLINE else 'none'}) — skipping the "
                       f"portal's remaining fetches this run")
-            still_failed = failed
+            still_failed = in_order(failed)
             break
         # Failures without a ban (timeouts, odd pages): one more pass.
         if plain_retries >= 1 or _past_deadline():
-            still_failed = failed
+            still_failed = in_order(failed)
             break
         plain_retries += 1
         log.warning(f"  {label}: retrying {len(failed)} failed detail fetches")
-        pending = failed
+        pending = in_order(failed)
     if tier_of is not None and tier_lines:
         total = sum(tier_lines.values())
         log.info(f"  {label}: {total} observation lines: {tier_lines.get('stated', 0)} scored on the "
