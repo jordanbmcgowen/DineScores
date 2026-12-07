@@ -188,6 +188,19 @@ await test('coverage: from the cities index, filtered by state', () => {
   assert.equal(coverageFrom(index, { state: 'nevada' }).cities.length, 1);
 });
 
+await test('coverage: the state index lists states of small towns', () => {
+  const index = { total: 950, cities: [
+    { city: 'Dallas', state: 'TX', restaurant_count: 500, grade_a: 400, grade_f: 10, latest_inspection: '2026-11-20' },
+  ], states: [
+    { state: 'TX', restaurants: 900, cities: 40, latest_inspection: '2026-11-21' },
+    { state: 'CT', restaurants: 50, cities: 6, latest_inspection: '2026-12-02' },
+  ] };
+  const all = coverageFrom(index);
+  assert.deepEqual(all.states.map(s => [s.state, s.restaurants]), [['TX', 900], ['CT', 50]]);
+  assert.equal(all.states[1].state_name, 'Connecticut');
+  assert.equal(all.cities.length, 1);
+});
+
 await test('database down: 503, not cached', async () => {
   const res = await apiGet(ctx('/api/v1/restaurants/search?name=pizza', { env: {} }));
   assert.equal(res.status, 503);

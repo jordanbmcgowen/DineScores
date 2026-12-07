@@ -221,7 +221,11 @@ Cloudflare Pages builds on deploy, serves public/
   `city_index_meta` tables, rebuilt at the end of every SQL file
   `write_d1_sql` emits (`D1_CITY_INDEX_SQL`): the live GROUP BY took ~3 s
   at 500k rows and failed uncached requests with Worker error 1101
-  (2026-11-28). Responses carry `X-Edge-Cache: HIT|MISS`; only 2xx responses with a
+  (2026-11-28). The same SQL rebuilds `state_index` (every restaurant
+  per state), which `/api/cities` returns as `states` and
+  `/api/v1/coverage` counts from: the city index lists cities with 25+
+  pinned places only, so Connecticut (Chatham's small towns) was missing
+  from coverage on 2026-12-07 while its restaurants were live. Responses carry `X-Edge-Cache: HIT|MISS`; only 2xx responses with a
   positive max-age are stored (a 503 while D1 is down must never be pinned
   for an hour). A deploy does NOT clear them: the key is the URL alone, so
   each datacenter keeps its copy for the response's max-age (an hour for the

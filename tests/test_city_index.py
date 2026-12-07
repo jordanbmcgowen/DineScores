@@ -37,6 +37,9 @@ class CityIndexTest(unittest.TestCase):
         # cities under 25 pinned restaurants stay out, unpinned rows are not counted
         self.assertEqual(db.execute('SELECT city, restaurant_count FROM city_index').fetchall(),
                          [('Dallas', 30)])
+        # the state index counts every restaurant, small towns and unpinned rows too
+        self.assertEqual(db.execute('SELECT state, restaurants, cities FROM state_index').fetchall(),
+                         [('TX', 34, 2)])
 
     def test_rebuild_replaces_not_appends(self):
         rows = [record(f'Place {i}', 'Dallas', 32.7, 95) for i in range(30)]
@@ -44,6 +47,7 @@ class CityIndexTest(unittest.TestCase):
         db.executescript(sql)
         self.assertEqual(db.execute('SELECT COUNT(*) FROM city_index').fetchone()[0], 1)
         self.assertEqual(db.execute('SELECT COUNT(*) FROM city_index_meta').fetchone()[0], 1)
+        self.assertEqual(db.execute('SELECT COUNT(*) FROM state_index').fetchone()[0], 1)
 
     def test_statements_stay_under_the_d1_cap(self):
         for statement in dp.D1_CITY_INDEX_SQL.split(';'):
