@@ -1,0 +1,62 @@
+# Weekly scraper health check
+
+Every Monday morning (Central time), after the Sunday refresh, a Claude
+session runs `scripts/refresh_health.py --logs` and works through what it
+finds with this playbook. Anyone can run the same report by hand:
+
+```
+python3 scripts/refresh_health.py --logs            # Markdown to stdout
+python3 scripts/refresh_health.py --no-github       # freshness file only, no API
+```
+
+It reads `data/source_freshness.json`, the file's last eight versions from
+refresh commits (`git log`), and the last eight days of Actions runs (with
+`GITHUB_TOKEN`/`GH_TOKEN`, else the `gh` CLI). The "Needs a look" list at
+the top is the work queue. Tests: `python3 -m unittest tests.test_refresh_health`.
+
+## Rules for acting on it
+
+- **Never touch `data/source_freshness.json` or `public/data.js` while a
+  `data-refresh` run is in progress.** The report lists what is running.
+  Every refresh commits both with `git pull --rebase --autostash`; a merged
+  edit underneath it is lost or conflicts.
+- **The `data-refresh` group keeps every pending run** (`queue: max`, since
+  2026-12-07). Before that a newly queued run cancelled the pending one,
+  which is how the scheduled Thursday run of 2026-12-04 was lost behind a
+  manual run. A dispatch can wait in the queue now; still prefer a quiet
+  queue, and never dispatch two runs that read the same MyHealthDepartment
+  sources back to back (they share the portal's ban windows).
+- **One MHD probe per 15 minutes** (`probe-sources.yml`, `mhd_probe.py`),
+  never while a refresh is reading MHD.
+- **Fix PRs merge on green tests** (owner's standing instruction): a
+  fetcher fix needs a test built from the live page, as the existing
+  fetcher tests are.
+- Owner decisions (grading rules, dropping a source, anything that changes
+  what a grade means) are asked, not made.
+
+## What each finding means and the usual fix
+
+| Finding | Usual cause | Do |
+|---|---|---|
+| Refresh run **crashed** (a step other than "Fail the run if any source did not refresh" failed) | D1 import, merge or commit step broke; data may not have shipped | Read the failed step's log. A D1 import that "fails" after the marker row landed is wrangler's false failure (see `scripts/d1_import.sh`). Re-dispatch the day's list once fixed. |
+| **source-alert** only | Designed: data shipped, some group failed twice in a row | Work through the failing groups below. |
+| Scheduled refresh **cancelled, never started** | Replaced in the queue (before `queue: max`) or GitHub dropped it | Re-dispatch that day's list: `gh api -X POST repos/<repo>/actions/workflows/refresh-data.yml/dispatches -f ref=main -f inputs[cities]=thursday` (`midweek` for the Wednesday list; an empty `cities` is the Sunday list). |
+| Scheduled run **timed out** (~350 min) | A slow source ate the deadline | Find it in the log digest's slowest sources; cap its per-run budget or move it to a quieter day. |
+| A workflow fired fewer times than its cron says | GitHub skips or delays crons (this repo's start 9-11 h late) | Usually nothing. Two misses in a row: dispatch it by hand. |
+| Group **error, 0 records** | The page or API changed | Capture the live page, fix the fetcher, add a test, merge, dispatch the source alone (`cities=<slug>`). Jefferson County AL's sort order flipped on 2026-12-06 this way. |
+| Group **blocked** (MHD) | The portal's ban windows ran out, often after a manual MHD run the same day | Re-run the day list when nothing else reads MHD. Repeated every week: the day reads too many detail pages, split it. |
+| **Poison page** ("errors on every try") | One list page 500s | Gives itself up after 3 runs. Check it is one page, not a whole day. |
+| Records **unread and held** | Per-record failures | Counted holds give up after 3 runs. Look at the reason in the log; a whole class of records failing is a parser bug. |
+| **Old hold** (over 45 days) | Usually a backfill's first unread record, kept as a hold | `python3 scripts/backfill/trim_holds.py "<group>"` (keeps the last 45 days of failures, gives up the rest), PR, merge between refreshes. |
+| **Uncounted hold** that never moves | A deadline, budget or breaker cut, which never gives up | The source needs more time in a run: a catch-up dispatch with only that source, or a bigger budget. A backfill hold on a source that is otherwise current can be trimmed with `trim_holds.py --source "<label>" --newest <latest>`. |
+| **Latest not moving** over 3 shipping runs (treadmill) | The run reads the window but never gets past its oldest day | Find the budget or cap that cuts it (Louisiana's printable notices, 2026-12). Fix the order or raise the budget; a catch-up dispatch drains the backlog (`louisiana_notice_minutes` for Louisiana). |
+| Source **older than 21 days** with no lag note | Stale source or stuck window | If the source's own site is behind, add a `_note_source_lag` note so the report stops flagging it; else treat as a treadmill. |
+| **Pending queue** (Maricopa, Florida) | Designed retry queues | Only a new entry is news. |
+| **Jev** fell back on over 20% of lines | TypeSafe outage, quota or key | Check `TYPESAFE_API_KEY` and the jev block; the refresh fails open, so grades still ship on the regex. |
+
+## The Monday report
+
+Post a short note in the project thread: what was fixed and merged, what was
+dispatched, what is left and why (waiting on a give-up, an owner decision,
+or the source itself). Keep it under 120 words, no em dashes. Save anything a
+later week needs to know to project memory (`refresh-health-check.md`).

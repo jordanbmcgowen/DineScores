@@ -580,7 +580,8 @@ class NoticeTests(LouisianaTestCase):
         portal = _portal(day=YESTERDAY)
         with mock.patch.object(dp, 'LA_PRINTABLE_MAX_PER_RUN', 1):
             records = _fetch(portal, since=YESTERDAY)
-        self.assertEqual([u for u in portal.calls if '/paper/' in u], [PRINTABLE.format(DELI_RT)])   # oldest first
+        # the last two weeks newest first, then the rest oldest first
+        self.assertEqual([u for u in portal.calls if '/paper/' in u], [PRINTABLE.format(151712900)])
         self.assertEqual(len(records), 6)
         self.assertEqual(dp._FRESHNESS_HOLDS, {})                           # an operator's cap: no hold
         portal = _portal(day=YESTERDAY)
@@ -596,6 +597,14 @@ class NoticeTests(LouisianaTestCase):
         self.assertIn(f'{YESTERDAY}|lald_151712897', holds)
         self.assertIn(f'{_days_before(YESTERDAY, 14)}|lald_{MEAT_RT}', holds)
         self.assertEqual(_by_id(records)[f'lald_{MEAT_RT}']['risk_score'], 71)
+
+    def test_recent_notices_are_read_first_then_the_backlog_oldest_first(self):
+        portal = _portal(day=YESTERDAY)
+        _fetch(portal, since=YESTERDAY)
+        order = [u for u in portal.calls if '/paper/' in u]
+        recent = [151712900, 151712897, MEAT_FU, GROCERY_FU]     # yesterday, newest id first
+        backlog = [DELI_RT, MEAT_RT]                            # 15 days ago, oldest first
+        self.assertEqual(order, [PRINTABLE.format(i) for i in recent + backlog])
 
     def test_the_notice_budget_holds_the_unread_tail_without_counting(self):
         portal = _portal(day=YESTERDAY)

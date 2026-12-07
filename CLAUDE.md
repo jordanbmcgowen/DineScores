@@ -488,6 +488,14 @@ middleware.
       read. Holding at the window start slid it back two days a run (the
       lookback reaches a day past the cap), and folding every unread permit
       into one hold froze a backlog. A breaker trip reports 'blocked'.
+- **Weekly health check** (2026-12-07): every Monday morning Central time
+  a scheduled Claude session runs `scripts/refresh_health.py --logs` (missed
+  or crashed scheduled runs, failing groups, old and uncounted holds,
+  windows that stopped moving, a log digest) and acts on it with
+  `docs/refresh-health.md`. Every `data-refresh` concurrency block carries
+  `queue: max` (GitHub, May 2026): with the default queue of one, a newly
+  queued run cancelled the pending one, and the scheduled Thursday run of
+  2026-12-04 was lost behind a manual run that way.
 - `poll-orange-county.yml` — cron, 05:00 UTC Monday-Saturday. Orange
   County's MHD jurisdiction ignores every date filter and returns only its
   newest 225 inspections (~1.7 days; measured 2026-10-10, see
@@ -1017,8 +1025,13 @@ read yet. The ones worth building next:
   inspections are deduped by id. Louisiana's search answers 500 without the
   `keyword` key and treats both date bounds as strictly exclusive (one day =
   from day-1, to day+1); its printable notices are a ~4-request token bucket
-  (one worker, Retry-After, `LA_PRINTABLE_MAX_PER_RUN`; a failed printable
-  ships the item titles, never a hold). A Georgia row has no county: the
+  (one worker, Retry-After, `LA_PRINTABLE_MAX_PER_RUN`, `LA_PRINTABLE_MAX_MINUTES`;
+  a failed printable ships the item titles, never a hold). Notices of the
+  last `LA_NOTICE_RECENT_DAYS` (14) are read first, newest first, then the
+  backlog oldest first: read oldest first only, the 90-minute budget ended
+  each run in the same September weeks and Louisiana's latest sat at
+  2026-09-28 for a month. A manual refresh's `louisiana_notice_minutes`
+  input raises the budget for a catch-up. A Georgia row has no county: the
   county EH phone (`GA_ATLANTA_EH_PHONES`) is the only 'Atlanta' signal, and
   Gwinnett/Newton/Rockdale are re-checked by county filter every run so they
   stay on the MHD `gwinnett` slug. **A list page that 500s on every try while
@@ -2788,7 +2801,9 @@ read yet. The ones worth building next:
   list is every scored inspection of the last year.** `fetch_jefferson_al`
   (`JCDH_`, group 'Jefferson County AL', slug `birmingham`, Sundays,
   2026-12-06) reads www.jcdh.org: `FoodServScores.aspx` (an ASP.NET grid,
-  50 a page, sorted newest first by two `Sort$BeginDateTime` postbacks and
+  50 a page, sorted newest first by `Sort$BeginDateTime` postbacks until
+  page 1 reads newest first (`_jcdh_newest_first`: the page's own starting
+  order flipped on 2026-12-06 and two fixed sorts read it oldest first) and
   paged with `Page$N` until the window) and `FoodServScoreDetails.aspx?
   PermitNbr=`, one tab per scored inspection of the permit's year whatever
   InspNbr says. Each tab has the 0-100 score, the type ('Regular') and the

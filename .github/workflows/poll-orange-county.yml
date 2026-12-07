@@ -17,6 +17,7 @@ on:
 concurrency:
   group: data-refresh
   cancel-in-progress: false
+  queue: max          # keep pending runs; see refresh-data.yml
 
 jobs:
   poll:
