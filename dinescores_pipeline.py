@@ -31456,6 +31456,418 @@ def fetch_mendocino(since_date=None, limit=None):
     return results
 
 
+# ─── FRESNO COUNTY CA (document portal, one text PDF per inspection) ───────
+# Fresno County's Environmental Health Document Portal
+# (www.fresnohealthinspections.com, ASP.NET Core + Kendo, built 2026-12-07)
+# answers a search form (anti-forgery token, then POST
+# /search-results/inspection) with every matching facility embedded in the
+# page as JSON (no paging request: 3,600 rows for a month came in one
+# answer). With searchDocType 'Inspection Reports' and searchStartDate
+# MM/DD/YYYY it lists the facilities with an inspection report filed since
+# that day. /search-results/inspection/facility?id=FA... lists the
+# facility's documents (date, type, title, URL); a 'FOOD Facility Routine
+# Inspection' document is a text PDF of the county's "Official Consumer Food
+# Protection Inspection Report": a header (facility id, name, street,
+# 'TOWN CA ZIP', Time In date, the visit type and the permit type), then
+# "Violations / Not in compliance" (each cited item 'NN. title', the code
+# text after 'Violation:', the inspector's words after 'Comments:', the
+# county's advice after 'Remedy:'), the temperature log, "Observed and in
+# Compliance" (the items checked and found in) and General Comments. The
+# report carries no score and no major / minor mark, so it is scored like
+# Tehama County's: each California form item once, a risk-factor item (1-23)
+# priority foundation, the rest core (100 - 2 - 1); item 51 cited (an
+# imminent health hazard) caps at 65. The line is 'NN: <the inspector's
+# words>' without the corrective lines the inspectors start with '*'; a
+# cited item with no words ships its title, the vermin and sewage items in
+# the wording CITED_PEST_ITEM_TITLES registers. A report is read only when
+# its pages are all there and none of its cited items is also listed in
+# compliance; a report with neither section (an attempted visit, a business
+# found closed) ships nothing. Routine inspections only (reinspections
+# restate the routine visit). Only 'Permanent Food Facility' permit types
+# ship, not school cafeterias, commissaries, mobile units or markets.
+FRES_BASE = 'https://www.fresnohealthinspections.com'
+FRES_GROUP = 'Fresno County CA'
+FRES_SOURCE = 'Fresno County Department of Public Health'
+FRES_REREAD_DAYS = 30
+FRES_HISTORY_DAYS = 120
+FRES_TEST_WINDOW_DAYS = 10
+FRES_WORKERS = 4
+FRES_DELAY = 0.3
+FRES_ROUTINE_TITLE = 'FOOD Facility Routine Inspection'
+FRES_UNREAD_ERROR_MIN = 15
+FRES_MIN_FACILITIES = 20          # a window of a week or more always lists dozens
+FRES_SEARCH_TRIES = 3
+FRES_SEARCH_TIMEOUT = 420
+FRES_IMMINENT_ITEM = 51
+FRES_IMMINENT_CAP = 65
+FRES_TOKEN_RE = re.compile(r'__RequestVerificationToken" type="hidden" value="([^"]+)')
+FRES_FACILITIES_RE = re.compile(r'"data":\{"Data":(\[.*?\]),"Total":(\d+)', re.S)
+FRES_DOCS_RE = re.compile(r'"Data":(\[.*?\]),"Total"', re.S)
+FRES_GLYPH_RE = re.compile(r'^[!"#$>]+$')     # check boxes and the degree sign in a symbol font
+FRES_ITEM_RE = re.compile(r'^(\d{1,2}[a-z]?)\.\s+(.*)$')
+FRES_PAGE_RE = re.compile(r'\bPage (\d+) of (\d+)$')
+FRES_CITY_RE = re.compile(r'^(.*?)\s+CA\s+(\d{5})\b')
+FRES_DATE_RE = re.compile(r'Time In:\s*(\d{2})/(\d{2})/(\d{4})')
+FRES_SHIP_TYPE_RE = re.compile(r'^Permanent Food Facility - ', re.I)
+FRES_SKIP_TYPE_RE = re.compile(
+    r'School|Commissary|Mobile|Market|Certified Farmers|Catering|Caterer|Cottage|Temporary|'
+    r'Vending|Warehouse|Processing|Host Facility|Child|Health Care|Hospital|Detention|Jail', re.I)
+# Item titles shipped when a cited item has no words of its own: the vermin
+# and sewage items in safe wording, the rest as Alameda's form prints them.
+FRES_ITEM_TITLES = {22: 'Wastewater properly disposed', 23: '23. No rodents, insects, birds or animals'}
+
+
+def _fres_rows(pdf):
+    """[(kind, x, bold, text, runs)] per text row of the report: kind 'FOOT'
+    for the page footers, else 'TXT'; glyph-only runs (check boxes) dropped."""
+    out = []
+    pages = _oc_pdf_text_rows(pdf)
+    for rows in pages:
+        for row in rows:
+            runs = [(x, b, t.strip()) for (_y, x, b, t) in row
+                    if t.strip() and not FRES_GLYPH_RE.match(t.strip())]
+            if not runs:
+                continue
+            text = ' '.join(t for _, _, t in runs)
+            text = re.sub(r'\s+', ' ', text).strip()
+            kind = 'FOOT' if (FRES_PAGE_RE.search(text) or re.match(r'^FA\d+ / ', text)) else 'TXT'
+            out.append((kind, round(runs[0][0]), runs[0][1], text, runs))
+    return out, len(pages)
+
+
+def _fres_report(pdf, listed_title=''):
+    """(report, '') for a readable inspection report, (None, why) otherwise.
+    report: {'facility_id', 'name', 'street', 'city', 'zip', 'date', 'visit',
+    'ptype', 'cited': {item: {'title', 'words': [..]}}, 'ok': {item}}."""
+    rows, npages = _fres_rows(pdf)
+    if not rows:
+        return None, 'not a readable PDF'
+    totals = {int(m.group(2)) for m in (FRES_PAGE_RE.search(t) for k, _, _, t, _ in rows if k == 'FOOT') if m}
+    if len(totals) != 1 or totals.pop() != npages:
+        return None, 'pages missing'
+    foot_date = next((m.group(1) for m in (re.search(r'(\d{2}/\d{2}/\d{4}) Page \d', t)
+                                           for k, _, _, t, _ in rows if k == 'FOOT') if m), '')
+    rep = {'cited': {}, 'ok': set(), 'visit': '', 'ptype': '', 'date': '', 'facility_id': ''}
+    head = []
+    section, item, field = 'head', None, None
+    for kind, x, bold, text, runs in rows:
+        if kind == 'FOOT':
+            continue
+        if section == 'head':
+            if text.startswith('FACILITY ID:'):
+                m = re.search(r'FACILITY ID:\s*(FA\d+)', text)
+                rep['facility_id'] = m.group(1) if m else ''
+                section = 'addr'
+            continue
+        m = FRES_DATE_RE.search(text)
+        if m and not rep['date']:
+            rep['date'] = f'{m.group(3)}-{m.group(1)}-{m.group(2)}'
+            if x > 300:
+                continue
+        if section == 'addr' and not (bold and re.match(r'(?:Violations / Not|Observed and in|General Comments)', text)):
+            if x <= 45 and len(runs) >= 2 and re.search(r'inspection\b', runs[0][2], re.I):
+                rep['visit'], rep['ptype'] = runs[0][2], runs[1][2]
+                section = 'body'
+            elif x <= 40 and len(head) < 4:
+                head.append(re.sub(r'\s*Reinspection Date:.*$', '', text).strip())
+            continue
+        if bold and text.startswith('Violations / Not in compliance'):
+            section, item, field = 'viol', None, None
+            continue
+        if bold and text.startswith('Observed and in Compliance'):
+            section, item, field = 'ok', None, None
+            continue
+        if bold and text.startswith('TEMPERATURE CONTROL'):
+            section, item, field = 'temp', None, None
+            continue
+        if bold and text.startswith('General Comments'):
+            section, item, field = 'gen', None, None
+            continue
+        if bold and (text.startswith('NOTICE:') or text.startswith('Received By')):
+            section, item, field = 'end', None, None
+            continue
+        if section == 'viol':
+            im = FRES_ITEM_RE.match(text) if x <= 40 and not bold else None
+            if im:
+                item, field = im.group(1), 'title'
+                rep['cited'].setdefault(item, {'title': im.group(2).strip(), 'words': []})
+                continue
+            if item is None:
+                continue
+            if bold and runs[0][2].rstrip(':') in ('Violation', 'Comments', 'Remedy'):
+                field = runs[0][2].rstrip(':').lower()
+                rest = ' '.join(t for _, _, t in runs[1:]).strip()
+            else:
+                rest = text
+            if field == 'title' and x <= 40:
+                rep['cited'][item]['title'] += ' ' + rest
+            elif field == 'comments' and rest:
+                rep['cited'][item]['words'].append(rest)
+        elif section == 'ok':
+            im = FRES_ITEM_RE.match(text) if x <= 40 else None
+            if im:
+                rep['ok'].add(im.group(1))
+    at = next((i for i, h in enumerate(head) if FRES_CITY_RE.match(h)), None)
+    if at is None or at < 1:
+        return None, 'no town line'
+    cm = FRES_CITY_RE.match(head[at])
+    rep['street'] = head[at - 1]
+    rep['name'] = head[at - 2] if at >= 2 else ''      # some reports print no name: the list's is used
+    rep['city'], rep['zip'] = cm.group(1).strip(), cm.group(2)
+    if not rep['date'] and foot_date:          # a header printed without its Time In
+        mm, dd, yy = foot_date.split('/')
+        rep['date'] = f'{yy}-{mm}-{dd}'
+    if not rep['visit'] and rep['date']:
+        # about one report in twelve prints its first page's visit row and
+        # Time In in a font the reader cannot decode: the listing names the
+        # visit, the footer dates it, and the permit type stays unknown
+        rep['visit'] = listed_title
+    if not rep['date'] or not rep['visit']:
+        return None, 'no date or visit type'
+    if set(rep['cited']) & rep['ok']:
+        return None, 'an item is both cited and in compliance'
+    return rep, ''
+
+
+def _fres_words(words):
+    """The inspector's observation: the comment lines without the corrective
+    ones the inspectors start with '*' (all of them when nothing else is left)."""
+    text = ' '.join(words)
+    parts = [p.strip(' -') for p in re.split(r'(?=\*)', text)]
+    obs = ' '.join(p for p in parts if p and not p.startswith('*'))
+    obs = re.sub(r'\s+', ' ', obs or text.replace('*', '')).strip()
+    obs = re.sub(r'^[\s.,;:-]+|[\s,;:-]+$', '', obs)
+    return obs if re.search(r'[A-Za-z]{2}', obs) else ''
+
+
+def _fres_item_no(key):
+    return int(re.match(r'\d+', key).group(0))
+
+
+def _fres_record(rep, doc_id, listed_name=''):
+    """The inspection record of a read routine report."""
+    violations = []
+    for key in sorted(rep['cited'], key=lambda k: (_fres_item_no(k), k)):
+        item = _fres_item_no(key)
+        if item == FRES_IMMINENT_ITEM:
+            continue
+        c = rep['cited'][key]
+        words = _tp_strip_contacts(_fres_words(c['words']))
+        if words:
+            text = f'{item}: {words}'
+        else:
+            title = FRES_ITEM_TITLES.get(item) or c['title']
+            if item not in FRES_ITEM_TITLES and (_mi_title_names_pest(title) or has_active_pest_or_sewage(title)):
+                title = f'CalCode form item {item} marked out'
+            text = title
+        tier = 'priority_foundation' if item in CA_RISK_FACTOR_ITEMS else 'core'
+        violations.append([classify_violation(text)[0], tier, text[:500]])
+    score, pv, pfv, cv = calc_risk_score(violations)
+    imminent = any(_fres_item_no(k) == FRES_IMMINENT_ITEM for k in rep['cited'])
+    if imminent:
+        score = min(score, FRES_IMMINENT_CAP)
+    return {
+        'name': _tp_title(rep['name'] or listed_name), 'address': _tp_title(rep['street']),
+        'city': _tp_title(rep['city']), 'state': 'CA', 'zip': rep['zip'],
+        'latitude': None, 'longitude': None, 'inspection_date': rep['date'],
+        'original_score': None, 'risk_score': score,
+        'priority_violations': pv, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(violations),
+        'violations': violations, 'inspection_type': 'Routine',
+        'results': 'Imminent health hazard' if imminent else '',
+        'source': FRES_SOURCE,
+        'source_url': f'{FRES_BASE}/search-results/inspection/facility?id={rep["facility_id"]}',
+        'source_id': f'fresno_{doc_id}',
+        'metro': '',
+    }
+
+
+def _fres_ships(name, ptype):
+    """A permanent food facility that is not a school, market, commissary...
+    A report whose permit type could not be read (about one in twelve: its
+    first page is in a font the reader cannot decode, and the facility lines
+    shift) ships nothing: it cannot be told from a school or a jail kitchen."""
+    return bool(FRES_SHIP_TYPE_RE.match(ptype or '')) and not FRES_SKIP_TYPE_RE.search(ptype or '') \
+        and not (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
+                 or ALA_EXCLUDED_NAME_RE.search(name))
+
+
+def _fres_session():
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    return s
+
+
+def _fres_get(session, url, tries=3):
+    for i in range(tries):
+        try:
+            r = session.get(url, timeout=90)
+            if r.status_code == 200:
+                return r
+            if r.status_code in (403, 404):
+                return None
+        except requests.RequestException:
+            pass
+        time.sleep(2 * (i + 1))
+    return None
+
+
+def _fres_list(session, start):
+    """[facility row] of the facilities with an inspection report filed since
+    `start` (YYYY-MM-DD). Raises RuntimeError when the page cannot be read."""
+    y, m, d = start.split('-')
+    fm, why = None, 'not tried'
+    # The site is slow at times (the home page took 62 s and a search timed out
+    # at 180 s on 2026-12-07, both answering in seconds an hour earlier).
+    for attempt in range(FRES_SEARCH_TRIES):
+        if attempt:
+            time.sleep(30 * attempt)
+        try:
+            home = _fres_get(session, FRES_BASE + '/')
+            tok = FRES_TOKEN_RE.search(home.text) if home is not None else None
+            if not tok:
+                why = 'the search form could not be read'
+                continue
+            r = session.post(FRES_BASE + '/search-results/inspection', timeout=FRES_SEARCH_TIMEOUT, data={
+                '__RequestVerificationToken': tok.group(1), 'searchName': '', 'searchAddress': '',
+                'searchCity': '', 'searchZip': '', 'searchAPN': '', 'searchDocType': 'Inspection Reports',
+                'searchStartDate': f'{int(m)}/{int(d)}/{y}'})
+        except requests.exceptions.RequestException as e:
+            why = f'search failed ({type(e).__name__})'
+            log.warning(f'{FRES_GROUP}: {why}, attempt {attempt + 1}')
+            continue
+        fm = FRES_FACILITIES_RE.search(r.text) if r.status_code == 200 else None
+        if fm:
+            break
+        why = f'the search answered no facility list (HTTP {r.status_code})'
+    if not fm:
+        raise RuntimeError(f'{FRES_GROUP}: {why}')
+    rows = json.loads(fm.group(1))
+    if len(rows) != int(fm.group(2)):
+        raise RuntimeError(f'{FRES_GROUP}: {len(rows)} facilities embedded of {fm.group(2)} found')
+    return rows
+
+
+def fetch_fresno(since_date=None, limit=None):
+    """
+    Fetch routine food inspections of Fresno County, CA (see the section
+    notes). Window: since_date, never later than FRES_REREAD_DAYS ago; test
+    mode FRES_TEST_WINDOW_DAYS; no since and no limit FRES_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=FRES_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=FRES_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=FRES_HISTORY_DAYS)).strftime(fmt)
+    log.info(f"Fetching {FRES_GROUP} data (since={start}, limit={limit})")
+    facilities = _fres_list(_fres_session(), start)
+    if len(facilities) < FRES_MIN_FACILITIES and not limit:
+        raise RuntimeError(f'{FRES_GROUP}: only {len(facilities)} facilities listed since {start}')
+    facilities = [f for f in facilities if isinstance(f, dict) and f.get('ID')
+                  and str(f.get('State') or 'CA').upper() == 'CA']
+    if limit:
+        facilities = facilities[:max(5, min(limit, 40))]
+    local = threading.local()
+
+    def session():
+        if not hasattr(local, 's'):
+            local.s = _fres_session()
+        return local.s
+
+    def read_docs(f):
+        if _past_deadline():
+            return f, None, 'deadline'
+        r = _fres_get(session(), f'{FRES_BASE}/search-results/inspection/facility?id={f["ID"]}')
+        time.sleep(FRES_DELAY)
+        m = FRES_DOCS_RE.search(r.text) if r is not None else None
+        if not m:
+            return f, None, 'deadline' if _past_deadline() else 'documents not read'
+        try:
+            return f, json.loads(m.group(1)), ''
+        except ValueError:
+            return f, None, 'documents not read'
+
+    todo, fac_failed = [], []
+    with ThreadPoolExecutor(max_workers=FRES_WORKERS) as pool:
+        for f, docs, why in pool.map(read_docs, facilities):
+            if docs is None:
+                fac_failed.append((f['ID'], why))
+                continue
+            for d in docs:
+                if not isinstance(d, dict) or d.get('Type') != 'Inspection Reports':
+                    continue
+                if (d.get('DocumentTitle') or '').strip() != FRES_ROUTINE_TITLE:
+                    continue
+                date = str(d.get('Date') or '')[:10]
+                if date < start or not d.get('URL') or not d.get('ID'):
+                    continue
+                todo.append((date, str(d['ID']), d['URL'], str(f.get('Name') or '')))
+    for fid, why in fac_failed:
+        _hold_window_start(FRES_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{fid}')
+    todo = sorted(set(todo))                      # oldest first: a cut drops the newest tail
+
+    def read_report(item):
+        date, doc_id, url, _name = item
+        if _past_deadline():
+            return item, None, 'deadline'
+        r = _fres_get(session(), FRES_BASE + url)
+        time.sleep(FRES_DELAY)
+        if r is None:
+            return item, None, 'deadline' if _past_deadline() else 'report not downloaded'
+        rep, why = _fres_report(r.content, FRES_ROUTINE_TITLE)
+        return item, rep, why
+
+    results, unread, skipped, ptypes = [], [], collections_Counter(), collections_Counter()
+    with ThreadPoolExecutor(max_workers=FRES_WORKERS) as pool:
+        for (date, doc_id, url, listed), rep, why in pool.map(read_report, todo):
+            if rep is None:
+                if why in ('pages missing', 'not a readable PDF', 'report not downloaded', 'deadline',
+                           'an item is both cited and in compliance', 'no date or visit type'):
+                    unread.append((date, doc_id, why))
+                else:
+                    skipped[why] += 1
+                continue
+            if rep['visit'] != FRES_ROUTINE_TITLE:
+                skipped['not a routine inspection'] += 1
+                continue
+            if not rep['cited'] and not rep['ok']:
+                skipped['no inspection recorded (closed or not open)'] += 1
+                continue
+            ptypes[rep['ptype']] += 1
+            if not rep['ptype']:
+                skipped['permit type not printed'] += 1
+                continue
+            if not _fres_ships(rep['name'] or listed, rep['ptype']):
+                skipped['not a restaurant by permit type or name'] += 1
+                continue
+            results.append(_fres_record(rep, doc_id, listed))
+    for date, doc_id, why in unread:
+        _hold_freshness(FRES_SOURCE, date, counted=(why != 'deadline'), key=doc_id)
+    log.info(f"  {FRES_GROUP}: {len(facilities)} facilities listed, {len(todo)} routine reports; "
+             f"skipped {dict(skipped)}; permit types {dict(ptypes.most_common(12))}")
+    cut = sum(1 for _, w in fac_failed if w == 'deadline') + sum(1 for _, _, w in unread if w == 'deadline')
+    bad = len(fac_failed) + len(unread)
+    if unread:
+        log.warning(f"  {FRES_GROUP}: {len(unread)} reports unread, held: "
+                    f"{dict(collections_Counter(w for _, _, w in unread).most_common(6))}")
+    if len(unread) >= FRES_UNREAD_ERROR_MIN and len(unread) * 2 > len(todo) and not cut:
+        raise RuntimeError(f"{FRES_GROUP}: {len(unread)} of {len(todo)} reports unread; the report changed")
+    if fac_failed or len(unread) * 20 > max(20, len(todo)):
+        _set_group_status(FRES_GROUP, 'skipped' if cut == bad else 'error',
+                          f"{len(fac_failed)} facilities and {len(unread)} reports unread")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not bad:
+        _note_source_lag(FRES_GROUP, newest)
+    log.info(f"{FRES_GROUP}: {len(results)} routine inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── COLUMBIA / BOONE COUNTY MO (Tyler publicportals, Food Code citations) ──
 # Columbia/Boone County Public Health and Human Services (Columbia,
 # Centralia, Ashland, Hallsville) runs a Tyler publicportals tenant the
@@ -35309,6 +35721,7 @@ def main():
             (('siouxfalls',), SXF_GROUP, fetch_sioux_falls),
             (('albuquerque', 'abq'), ABQ_GROUP, fetch_albuquerque),
             (('newhampshire',), NH_GROUP, fetch_new_hampshire),
+            (('fresno',), FRES_GROUP, fetch_fresno),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),
             (('dhd10',), HH_PORTALS['dhd10']['group'], fetch_dhd10),
