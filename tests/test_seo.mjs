@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage } from '../functions/_lib/seo.js';
-import { handleGet as restaurantGet, renderRestaurant, nearbyRestaurants, NEARBY_COUNT } from '../functions/restaurant/[slug].js';
-import { handleGet as sitemapGet, renderSitemap } from '../functions/sitemaps/[file].js';
-import { buildSeo, groupCities, loadCitySizes, loadDatabaseTotal, aboutCount, MIN_INDEXED_CITY } from '../scripts/seo/build_seo.mjs';
+import { handleGet as restaurantGet, renderRestaurant, nearbyRestaurants, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT } from '../functions/restaurant/[slug].js';
+import { handleGet as sitemapGet, renderSitemap, shardEnd } from '../functions/sitemaps/[file].js';
+import { buildSeo, groupCities, loadCitySizes, loadDatabaseTotal, aboutCount, MIN_INDEXED_CITY, RESTAURANT_SITEMAP_SHARDS } from '../scripts/seo/build_seo.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -107,6 +107,91 @@ await test('restaurant page: no city link when the city page does not exist; 503
   const res = await restaurantGet({ request: new Request('https://dinescores.com/restaurant/a-0123456789abcdef'), params: { slug: 'a-0123456789abcdef' }, env: {} });
   assert.equal(res.status, 503);
   assert.equal(res.headers.get('Cache-Control'), 'no-store');
+  assert.equal(res.headers.get('Retry-After'), '300');
+});
+
+// A D1 that fails the first `failures` reads, then answers like fakeDb.
+function flakyDb(failures, opts) {
+  const db = fakeDb(opts);
+  let left = failures;
+  return {
+    calls: db.calls,
+    prepare(sql) {
+      const stmt = db.prepare(sql);
+      return {
+        bind(...args) {
+          const bound = stmt.bind(...args);
+          const maybeFail = fn => async () => {
+            if (left > 0) { left -= 1; throw new Error('D1_ERROR: Network connection lost.'); }
+            return fn();
+          };
+          return { first: maybeFail(bound.first), all: maybeFail(bound.all) };
+        },
+      };
+    },
+  };
+}
+
+await test('restaurant page: a failed D1 read is tried again; two failures answer 503, never a crash', async () => {
+  const canonical = restaurantPath(ROW.id, ROW.name);
+  const req = () => ({ request: new Request(`https://dinescores.com${canonical}`), params: { slug: canonical.split('/').pop() } });
+  const once = await restaurantGet({ ...req(), env: { DB: flakyDb(1), ASSETS: assets({}) } });
+  assert.equal(once.status, 200, 'one dropped read is retried');
+  const down = await restaurantGet({ ...req(), env: { DB: flakyDb(99), ASSETS: assets({}) } });
+  assert.equal(down.status, 503);
+  assert.equal(down.headers.get('Retry-After'), '300');
+  assert.equal(down.headers.get('Cache-Control'), 'no-store');
+});
+
+// A D1 that holds no restaurant but a restaurant_redirects row.
+function movedDb(redirects, keeper) {
+  return {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          return {
+            first: async () => {
+              if (/restaurant_redirects/.test(sql)) {
+                if (redirects === 'missing') throw new Error('D1_ERROR: no such table: restaurant_redirects');
+                return redirects[args[0]] === keeper.id ? keeper : null;
+              }
+              return null;
+            },
+            all: async () => ({ results: [] }),
+          };
+        },
+      };
+    },
+  };
+}
+
+await test('restaurant page: a merged record 301s to the one it went into; no table means a 404', async () => {
+  const keeper = { id: 'abcdefabcdef0001', name: 'Joe & Sons' };
+  const old = 'ffffffffffff0001';
+  const res = await restaurantGet({ request: new Request(`https://dinescores.com/restaurant/joe-${old}`), params: { slug: `joe-${old}` }, env: { DB: movedDb({ [old]: keeper.id }, keeper) } });
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get('Location'), restaurantPath(keeper.id, keeper.name));
+  const gone = await restaurantGet({ request: new Request('https://dinescores.com/restaurant/x-eeeeeeeeeeee0001'), params: { slug: 'x-eeeeeeeeeeee0001' }, env: { DB: movedDb({ [old]: keeper.id }, keeper) } });
+  assert.equal(gone.status, 404);
+  const noTable = await restaurantGet({ request: new Request(`https://dinescores.com/restaurant/joe-${old}`), params: { slug: `joe-${old}` }, env: { DB: movedDb('missing', keeper) } });
+  assert.equal(noTable.status, 404);
+});
+
+await test('restaurant sitemaps: 256 two-digit shards, each a primary-key range', async () => {
+  assert.equal(RESTAURANT_SITEMAP_SHARDS.length, 256);
+  assert.equal(new Set(RESTAURANT_SITEMAP_SHARDS).size, 256);
+  assert.deepEqual([shardEnd('a'), shardEnd('f'), shardEnd('00'), shardEnd('0f'), shardEnd('a9'), shardEnd('ff')], ['b', 'g', '01', '10', 'aa', 'g']);
+  for (const [file, range] of [['restaurants-3c.xml', ['3c', '3d']], ['restaurants-ff.xml', ['ff', 'g']], ['restaurants-09.xml', ['09', '0a']]]) {
+    const db = fakeDb();
+    assert.equal((await sitemapGet({ params: { file }, env: { DB: db } })).status, 200);
+    assert.deepEqual(db.calls[0].args, range);
+  }
+  for (const file of ['restaurants-g0.xml', 'restaurants-abc.xml', 'restaurants-.xml', 'restaurants-A.xml']) {
+    assert.equal((await sitemapGet({ params: { file }, env: { DB: fakeDb() } })).status, 404, file);
+  }
+  const down = await sitemapGet({ params: { file: 'restaurants-3c.xml' }, env: { DB: flakyDb(99) } });
+  assert.equal(down.status, 503);
+  assert.equal((await sitemapGet({ params: { file: 'restaurants-3c.xml' }, env: { DB: flakyDb(1) } })).status, 200);
 });
 
 await test('restaurant sitemaps: one hex shard, a primary-key range, valid XML', async () => {
@@ -227,7 +312,9 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.ok(pages.includes('https://dinescores.com/inspections/tx/dallas/'));
   assert.ok(!pages.includes('/tiny/'));
   const index = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
-  assert.equal((index.match(/<sitemap>/g) || []).length, 17);
+  assert.equal((index.match(/<sitemap>/g) || []).length, 257);
+  assert.ok(index.includes('<loc>https://dinescores.com/sitemaps/restaurants-00.xml</loc>'));
+  assert.ok(index.includes('<loc>https://dinescores.com/sitemaps/restaurants-ff.xml</loc>'));
   const robots = fs.readFileSync(path.join(out, 'robots.txt'), 'utf8');
   assert.match(robots, /Disallow: \/api\//);
   assert.match(robots, /Sitemap: https:\/\/dinescores.com\/sitemap.xml/);
@@ -363,6 +450,45 @@ await test('restaurant page: the map, official report and header links send even
   for (const [, p] of evs) {
     assert.ok(!Object.keys(p).some(k => /lat|lng|mile|dist|zip|address/.test(k)), 'public facts only');
   }
+});
+
+await test('restaurant page: a place with no pin lists its town instead of nearby places', async () => {
+  const unpinned = { ...ROW, lat: null, lng: null };
+  const others = [];
+  for (let k = 0; k < 14; k++) {
+    others.push({ id: `c${String(k).padStart(15, '0')}`, name: `Spot ${k}`, address: `${k} Oak St`, city: 'Dallas', state: 'TX',
+      vetted_grade: 'B', weighted_score: 85, inspection_date: `2026-10-${String(10 + k).padStart(2, '0')}` });
+  }
+  others.push({ id: unpinned.id, name: 'Itself', city: 'Dallas', state: 'TX', inspection_date: '2026-12-01' });
+  const db = fakeDb({ row: unpinned, rows: others });
+  const list = await sameCityRestaurants(db, unpinned);
+  assert.equal(list.length, SAME_CITY_COUNT);
+  assert.equal(list[0].name, 'Spot 13', 'newest inspection first');
+  assert.ok(!list.some(x => x.id === unpinned.id), 'never itself');
+  const read = db.calls.find(c => /WHERE city = \? AND state = \?/.test(c.sql));
+  assert.deepEqual(read.args, ['Dallas', 'TX', unpinned.id]);
+  assert.match(read.sql, /LIMIT \d+/);
+
+  const canonical = restaurantPath(ROW.id, ROW.name);
+  const res = await restaurantGet({ request: new Request(`https://dinescores.com${canonical}`), params: { slug: canonical.split('/').pop() }, env: { DB: fakeDb({ row: unpinned, rows: others }), ASSETS: assets({}) } });
+  const body = await res.text();
+  assert.ok(body.includes('<h2>More restaurants in Dallas</h2>'));
+  assert.ok(!body.includes('Nearby restaurants'));
+  assert.ok(body.includes('&quot;via&quot;:&quot;same_city&quot;'));
+  assert.ok(body.includes(restaurantPath(others[13].id, 'Spot 13')));
+
+  const pinned = renderRestaurant(ROW, [], null, [], [{ ...others[0], lat: ROW.lat, lng: ROW.lng, miles: 0.1 }], others);
+  assert.ok(pinned.includes('Nearby restaurants') && !pinned.includes('More restaurants in'), 'nearby wins when there is a pin');
+
+  const failing = { prepare() { throw new Error('D1 down'); } };
+  assert.deepEqual(await sameCityRestaurants(failing, unpinned), []);
+  assert.deepEqual(await sameCityRestaurants(db, { ...unpinned, city: '' }), []);
+});
+
+await test('restaurant page: a clean report reads as a finding, not an empty page', () => {
+  const page = renderRestaurant({ ...ROW, summaries: '[]', vetted_grade: 'A', weighted_score: 98 }, [], null);
+  assert.ok(page.includes('A clean report: the inspector cited nothing'));
+  assert.ok(!/No violations were recorded/.test(page));
 });
 
 console.log(`test_seo: ${passed} passed`);

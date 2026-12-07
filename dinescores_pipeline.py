@@ -32636,6 +32636,34 @@ CREATE INDEX IF NOT EXISTS idx_inspections_restaurant
   ON inspections(restaurant_id, inspection_date DESC);
 """
 
+# A record folded into another (a duplicate merge) keeps its old URL alive:
+# /restaurant/<old id> 301s to the record it went into, which Google then
+# indexes in its place (functions/restaurant/[slug].js, redirectTarget). The
+# NYC merge of 2026-12-03 deleted 1,212 records outright and Google reported
+# their URLs as 404s within days. Any script that merges records writes a row
+# here with d1_redirect_sql, in the same seed as the merge.
+D1_REDIRECTS_SCHEMA_SQL = """\
+CREATE TABLE IF NOT EXISTS restaurant_redirects (
+  old_id TEXT PRIMARY KEY,
+  new_id TEXT NOT NULL,
+  reason TEXT,
+  created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_redirects_new ON restaurant_redirects(new_id);
+"""
+
+
+def d1_redirect_sql(old_id, new_id, reason):
+    """Point old_id at new_id, guarded on new_id existing; earlier redirects
+    to old_id follow it, so a merged record never leaves a two-hop chain."""
+    q = _sql_quote
+    alive = f"EXISTS (SELECT 1 FROM restaurants WHERE id = {q(new_id)})"
+    return (f"INSERT OR REPLACE INTO restaurant_redirects (old_id, new_id, reason, created_at) "
+            f"SELECT {q(old_id)}, {q(new_id)}, {q(reason)}, datetime('now') WHERE {alive};\n"
+            f"UPDATE restaurant_redirects SET new_id = {q(new_id)} "
+            f"WHERE new_id = {q(old_id)} AND {alive};")
+
+
 # /api/cities reads this precomputed index instead of grouping the whole
 # restaurants table per request: at 500k rows the GROUP BY took ~3 s and
 # ~1M rows read, and uncached requests failed with Worker error 1101

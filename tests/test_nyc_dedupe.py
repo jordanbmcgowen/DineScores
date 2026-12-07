@@ -75,6 +75,42 @@ class NycDedupeTest(unittest.TestCase):
                                (f'{NEW}_20260901', 'ok')])
         self.assertEqual(db.execute('SELECT inspection_count, weighted_score, vetted_grade FROM '
                                     'restaurants WHERE id = ?', (NEW,)).fetchone(), (2, 80, 'B'))
+        # the old URL 301s to the record it went into
+        self.assertEqual(db.execute('SELECT old_id, new_id, reason FROM restaurant_redirects').fetchall(),
+                         [(OLD, NEW, 'nyc_dedupe')])
+
+
+class RedirectSqlTest(unittest.TestCase):
+    def db(self, ids):
+        db = sqlite3.connect(':memory:')
+        db.executescript(dp.D1_SCHEMA_SQL)
+        db.executescript(dp.D1_REDIRECTS_SCHEMA_SQL)
+        db.executemany('INSERT INTO restaurants (id, name, city) VALUES (?, ?, ?)',
+                       [(i, 'x', 'y') for i in ids])
+        return db
+
+    def test_chains_collapse_and_a_missing_target_writes_nothing(self):
+        db = self.db([NEW, HALL])
+        db.executescript(dp.d1_redirect_sql(OLD, NEW, 'merge'))
+        # NEW is later merged into HALL: OLD must point straight at HALL
+        db.executescript(dp.d1_redirect_sql(NEW, HALL, 'merge'))
+        db.executescript(dp.d1_redirect_sql('eeeeeeeeeeeeeeee', 'ffffffffffffffff', 'merge'))
+        self.assertEqual(sorted(db.execute('SELECT old_id, new_id FROM restaurant_redirects')),
+                         [(OLD, HALL), (NEW, HALL)])
+
+    def test_backfill_seed_loads(self):
+        import gzip
+        path = os.path.join(os.path.dirname(HERE), 'data', 'd1_seed_2026-12-07_restaurant_redirects.sql.gz')
+        with gzip.open(path, 'rt', encoding='utf-8') as f:
+            sql = f.read()
+        db = self.db(['08f6110b8e390b16'])
+        for _ in range(2):
+            db.executescript(sql)
+        self.assertEqual(db.execute('SELECT new_id FROM restaurant_redirects WHERE old_id = ?',
+                                    ('0205f52aed231cf8',)).fetchone(), ('08f6110b8e390b16',))
+        self.assertEqual(db.execute('SELECT COUNT(*) FROM restaurant_redirects').fetchone()[0], 1)
+        for stmt in sql.split(';\n'):
+            self.assertLess(len(stmt.encode()), 100_000)
 
 
 if __name__ == '__main__':

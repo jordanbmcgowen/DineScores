@@ -257,9 +257,22 @@ Cloudflare Pages builds on deploy, serves public/
   of the ten closest places with grades, from widening 0.15 / 0.6 / 3 mile
   boxes on `idx_restaurants_geo`, each capped at 400 rows, added 2026-12-04
   because restaurant pages held Google visitors 19 s and Google had left
-  49.7k crawled pages out of its index), and
-  `functions/sitemaps/[file].js` lists them in 16 shards by the id's first
-  hex digit. After each refresh whose D1 update succeeded, `scripts/indexnow.mjs`
+  49.7k crawled pages out of its index; a place with no pin lists ten
+  newest-inspected places of its town instead, "More restaurants in <city>",
+  since Google filed two thin pages as Soft 404 on 2026-12-06), and
+  `functions/sitemaps/[file].js` lists them in 256 shards by the id's first
+  two hex digits (16 one-digit shards held ~46,850 of the protocol's 50,000
+  URLs each at 736k restaurants on 2026-12-07; the one-digit form still
+  answers). A merged record's old id 301s to the record it went into
+  (`restaurant_redirects`, `d1_redirect_sql` in the pipeline: any script
+  that merges records writes the redirect in the same seed; the NYC merge of
+  2026-12-03 deleted 1,212 ids and Google reported their URLs as 404s). A
+  deleted non-restaurant (Chicago's not-inspected rows, 2026-11-27) stays a
+  plain 404, which is right. A D1 read that fails is retried once, then the
+  page or sitemap answers 503 with Retry-After, never an uncaught 500
+  (`retryOnce` in `functions/api/_utils.js`). Small-town pages (under 3
+  restaurants) are noindex on purpose: Search Console's "Excluded by
+  'noindex' tag" for them is expected. After each refresh whose D1 update succeeded, `scripts/indexnow.mjs`
   sends the state and city pages and the restaurants the run shipped (50,000
   at most) to IndexNow (Bing, Yandex; Bing's index feeds ChatGPT search);
   its key is public by design, served from `static/<key>.txt`. Tests: `node
@@ -285,7 +298,7 @@ Cloudflare Pages builds on deploy, serves public/
   one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
   `restaurant_page`, `city_page`), `official_record` (via `page`,
   `page_history`, `page_followup`) and `select_restaurant` (via `nearby`,
-  `city_lowest`, `city_perfect`, `city_recent`, `state_page`); the map's
+  `same_city`, `city_lowest`, `city_perfect`, `city_recent`, `state_page`); the map's
   `view_report` from a `#r/` link says `restaurant_page`, `site_page` or
   `shared_link` (`deepLinkVia`, from the referrer's host and path). Key
   events (set in GA4 on 2026-12-04): `view_report`, `select_restaurant`,
@@ -1162,7 +1175,10 @@ read yet. The ones worth building next:
   inspection by CAMIS (seed `data/d1_seed_2026-12-03_nyc_dedupe.sql.gz` plus
   data.js); a record holding several CAMIS (one address, several permits) is
   never merged. Re-run it on a fresh `export-d1.yml` (`sources` 'NYC Open
-  Data') when new splits pile up.
+  Data') when new splits pile up. Its seed also writes each old id's
+  `restaurant_redirects` row, so the old URL 301s to the merged record
+  (`data/d1_seed_2026-12-07_restaurant_redirects.sql.gz` added them for the
+  2026-12-03 merge).
 - **Houston posts weeks late; every weekly run re-reads 35 days.**
   Searched 2026-12-02: October listed 500+ visits a week (the search cap),
   Nov 5-11 302, Nov 12-18 six, Nov 19-25 one. The weekly window started the

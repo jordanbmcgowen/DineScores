@@ -133,7 +133,7 @@ def _q(v):
 
 
 def seed_sql(merges):
-    parts = []
+    parts = [dp.D1_REDIRECTS_SCHEMA_SQL.strip()]
     cols = ('inspection_date, risk_score, original_score, inspection_type, results, '
             'violations, source_id, source_url')
     for m in merges:
@@ -149,6 +149,7 @@ def seed_sql(merges):
                          f"WHERE restaurant_id = {_q(oid)} AND {alive};")
             parts.append(f"DELETE FROM inspection_followups WHERE restaurant_id = {_q(oid)} AND {alive};")
             parts.append(f"DELETE FROM inspections WHERE restaurant_id = {_q(oid)} AND {alive};")
+            parts.append(dp.d1_redirect_sql(oid, k, 'nyc_dedupe'))
             parts.append(f"DELETE FROM restaurants WHERE id = {_q(oid)} AND {alive};")
         r = m['regrade']
         if r:
