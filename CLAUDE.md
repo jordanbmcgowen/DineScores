@@ -929,7 +929,11 @@ read yet. The ones worth building next:
   'skipped' (`_MHD_DEADLINE_CUT`). Fetchers that ship part of their window
   report it with `_set_group_status` so the run goes red.
   MHD details run oldest-first so a ban or deadline cut drops the newest
-  tail. Register every new fetch group with `_record_group`.
+  tail; a page that failed on two passes with no ban in force is held
+  COUNTED even in a banned run (`_mhd_hold_unreadable`, at most
+  `MHD_OWN_FAILURE_MAX` per jurisdiction), or one bad page pins the window
+  at its date for good (Tennessee's ZIP-prefix search sat at 2026-09-10 for
+  three Thursdays). Register every new fetch group with `_record_group`.
 - **MHD history backfills need score calibration.** Search-only backfills
   (no detail pages) are safe ONLY where the portal's `score` field is a
   real 0-100 score (Dallas, Plano, Frisco, Fort Worth, Portland-metro OR,
@@ -1866,8 +1870,9 @@ read yet. The ones worth building next:
   ('Limited Retail' answers the 'Limited Food' rows too, the two School
   types the same rows), so Limited stays in. A row of an excluded type missing from the
   All list makes the county unread (dropped, group red; nothing is held: the
-  next run reads the whole state again). Tallapoosa County 500s on every
-  search (`AL_KNOWN_BROKEN`, a note, not a failure); Jefferson and Mobile
+  next run reads the whole state again). Tallapoosa County (since 2026-11)
+  and St. Clair County (since 2026-12-06, every type and town) 500 on every
+  search (`AL_KNOWN_BROKEN`: still asked each run, a note, not a failure); Jefferson and Mobile
   are never asked. Names are 'Owner LLC dba Trade Name' in either order:
   `_al_name` keeps the side that does not read as a company. Score only,
   so 99% of Alabama is an A (the site never lists below 60).

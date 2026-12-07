@@ -8688,10 +8688,13 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
 
     def fetch_one(rec):
         texts = _mhd_fetch_inspection_detail(get_session(), path, rec['source_id'])
+        # A page that failed while no ban or block was in force failed on
+        # its own (an error page, a timeout, a 403 on that page alone).
+        own = texts is None and not (_MHD_PORTAL_BLOCKED or _MHD_DETAIL_BANNED)
         if not (_MHD_PORTAL_BLOCKED or _MHD_DETAIL_BANNED):
             # no pacing needed for the breaker's instant no-op returns
             time.sleep(MHD_DETAIL_DELAY)
-        return rec, texts
+        return rec, texts, own
 
     def apply_texts(rec, texts):
         if getattr(texts, 'reopening', False) and (
@@ -8734,6 +8737,7 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
     pending = list(records)
     still_failed = []
     plain_retries = 0
+    own_failures = {}       # id(rec) -> passes in which its own page failed (no ban in force)
     tier_lines = {}         # basis ('stated', 'item', 'keyword') -> observation lines scored on it
     while pending:
         failed = []
@@ -8741,12 +8745,14 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
         with ThreadPoolExecutor(max_workers=MHD_DETAIL_WORKERS) as pool:
             futures = [pool.submit(fetch_one, rec) for rec in pending]
             for future in as_completed(futures):
-                rec, texts = future.result()
+                rec, texts, own = future.result()
                 done += 1
                 if texts is None:
                     # Blocked/failed fetch — queue for retry; never record the
                     # inspection as violation-free on the strength of a 403.
                     failed.append(rec)
+                    if own:
+                        own_failures[id(rec)] = own_failures.get(id(rec), 0) + 1
                 else:
                     # An EMPTY list is a successfully-read clean inspection —
                     # apply it so no-score jurisdictions get risk 100, not the
@@ -8796,7 +8802,42 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
         log.info(f"  {label}: {total} observation lines: {tier_lines.get('stated', 0)} scored on the "
                  f"tier the line states, {tier_lines.get('item', 0)} on the form item's usual tier, "
                  f"{tier_lines.get('keyword', 0)} on keywords")
+    for rec in still_failed:
+        if own_failures.get(id(rec), 0) >= 2:
+            # failed on two passes with no ban in force: tried, not merely
+            # left unread by a ban (see _mhd_hold_unreadable)
+            rec['_mhd_own_failure'] = True
     return fetched, still_failed
+
+
+# A run that ends banned or past its deadline holds its unread inspections
+# without counting them, so a backlog is never given up. But a page that
+# fails on its own on every pass (seen on Tennessee's ZIP-prefix search: an
+# uncounted hold at the window start, 2026-09-10, for three Thursdays while
+# the details run oldest-first) would then hold the window at its date
+# forever, and each run re-reads the whole window behind it. Such a record
+# (failed on two passes with no ban in force) is counted like any page that
+# was tried and failed, and is given up after FRESHNESS_HOLD_GIVE_UP_RUNS.
+# More than MHD_OWN_FAILURE_MAX of them in one jurisdiction looks like the
+# portal, not the pages, and stays uncounted.
+MHD_OWN_FAILURE_MAX = 10
+
+
+def _mhd_hold_unreadable(unreadable, counted, label):
+    """Hold each unread inspection; returns how many were counted."""
+    own = [r for r in unreadable if r.get('_mhd_own_failure')]
+    count_own = not counted and 0 < len(own) <= MHD_OWN_FAILURE_MAX
+    if count_own:
+        log.warning(f"{label}: {len(own)} of the unread pages failed on their own on two "
+                    f"passes; holding them counted so they are given up after "
+                    f"{FRESHNESS_HOLD_GIVE_UP_RUNS} runs")
+    n = 0
+    for r in unreadable:
+        c = counted or (count_own and bool(r.get('_mhd_own_failure')))
+        n += c
+        _hold_freshness(r.get('source'), str(r['inspection_date'])[:10], c,
+                        key=r.get('source_id'))
+    return n
 
 
 def fetch_dfw(jurisdictions=None, since_date=None, limit_per_jurisdiction=None,
@@ -9333,9 +9374,7 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             # A block or the deadline left them unread: hold without
             # counting. Otherwise they were tried twice and failed.
             counted = not (_MHD_PORTAL_BLOCKED or _past_deadline())
-            for r in unreadable:
-                _hold_freshness(r.get('source'), str(r['inspection_date'])[:10], counted,
-                                key=r.get('source_id'))
+            _mhd_hold_unreadable(unreadable, counted, display_name)
             if _past_deadline():
                 _MHD_DEADLINE_CUT.add(display_name)
             elif counted and _mhd_detail_mass_failure(len(unreadable), len(inspections_with_id)):
@@ -18294,7 +18333,8 @@ AL_GROUP = 'Alabama'
 AL_EXCLUDED_TYPES = ('Camp', 'Daycare Food Service', 'Insitutional Food Service', 'Mobile Food Service',
                      'Nursing Home Food Service', 'School Lunchroom - Public')
 AL_SKIP_COUNTIES = {'37': 'Jefferson', '49': 'Mobile'}      # their own health departments
-AL_KNOWN_BROKEN = {'62': 'Tallapoosa'}                         # 500 on every request since 2026-11
+AL_KNOWN_BROKEN = {'62': 'Tallapoosa',                        # 500 on every request since 2026-11
+                   '58': 'St.Clair'}                          # every type and town, since 2026-12-06
 AL_COUNTY_COUNT = 67
 AL_REREAD_DAYS = 60
 AL_HISTORY_DAYS = 730
