@@ -33,6 +33,16 @@
    },
    "latest": "2026-12-04"
   },
+  "Albuquerque NM": {
+   "last_run": {
+    "at": "2026-12-07",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 153,
+    "status": "ok"
+   },
+   "latest": "2026-12-04"
+  },
   "Anchorage": {
    "last_run": {
     "at": "2026-12-06",
@@ -792,6 +802,16 @@
    },
    "latest": "2026-11-30"
   },
+  "New Hampshire": {
+   "last_run": {
+    "at": "2026-12-07",
+    "detail": "",
+    "latest": "2026-12-04",
+    "records": 141,
+    "status": "ok"
+   },
+   "latest": "2026-12-04"
+  },
   "North Carolina": {
    "last_run": {
     "at": "2026-12-06",
@@ -1144,7 +1164,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261207T200804Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261207T201716Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1155,51 +1175,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1533,
-    "regex": 3691
+    "jev": 10,
+    "regex": 203
    },
    "summary": {
-    "jev": 4691,
-    "regex": 533
+    "jev": 156,
+    "regex": 57
    }
   },
-  "distinct_texts": 4898,
-  "elapsed_s": 57.8,
+  "distinct_texts": 48,
+  "elapsed_s": 18.8,
   "f_vs_regex": {
-   "agree": 1238,
-   "jev_only": 4,
-   "regex_only": 6
+   "agree": 93,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 5224,
-  "lines_with_judgment": 5224,
+  "lines": 213,
+  "lines_with_judgment": 213,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 2821,
-   "hazard_verified_alone": 108,
-   "input_tokens": 4844931,
-   "latency_max": 0.46981167793273926,
-   "latency_total": 64.55547189712524,
-   "lines_asked": 3523,
-   "lines_cached": 1375,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 42,
+   "hazard_verified_alone": 0,
+   "input_tokens": 58367,
+   "latency_max": 0.19031763076782227,
+   "latency_total": 0.5959672927856445,
+   "lines_asked": 48,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 3523,
+   "lines_judged": 48,
    "mode": "decide",
-   "output_tokens": 1305800,
+   "output_tokens": 16872,
    "questions_asked": {
     "category": 0,
-    "hazard": 702,
-    "summary": 3523
+    "hazard": 6,
+    "summary": 48
    },
    "request_failures": 0,
-   "requests": 402
+   "requests": 4
   },
   "record_errors": 0,
-  "records": 1955,
-  "records_with_violations": 1248,
+  "records": 294,
+  "records_with_violations": 93,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1859,6 +1879,10 @@
   "Cincinnati Open Data": {
    "group": "Cincinnati",
    "latest": "2026-11-23"
+  },
+  "City of Albuquerque Environmental Health Department": {
+   "group": "Albuquerque NM",
+   "latest": "2026-12-04"
   },
   "City of Berkeley Environmental Health": {
    "group": "Berkeley CA",
@@ -3357,6 +3381,10 @@
   "Muskingum County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-03"
+  },
+  "NH DHHS Food Protection": {
+   "group": "New Hampshire",
+   "latest": "2026-12-04"
   },
   "NYC Open Data": {
    "group": "NYC",
