@@ -50,8 +50,8 @@ const FLOAT_BUTTON = 'bg-black/25 text-white hover:bg-black/40 backdrop-blur-md'
 const gradeForScore = s => (s >= 90 ? 'A' : s >= 80 ? 'B' : s >= 70 ? 'C' : 'F');
 
 /**
- * Turn the raw inspection history into a one-glance story: a chronological
- * strip of grade chips plus a plain-English verdict. Pure presentation —
+ * Turn the raw inspection history into a one-glance story: a trend label
+ * and a plain-English verdict for the grade bars. Pure presentation —
  * grading itself is unchanged.
  */
 function trendInfo(history) {
@@ -351,135 +351,134 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               )}
             </Panel>
 
-            {/* Track record */}
-            {history.length >= 2 && <TrackRecord history={history} formatShort={formatShort} selectedId={selectedId} onSelect={id => selectInspection(id, 'track_record')} />}
-
-            {/* What the inspector found, for the visit picked below (the
-                latest scored one by default) */}
+            {/* Track record and what they found, in one panel: the bars pick
+                the visit (the latest scored one by default) and its findings
+                list below them */}
             <div ref={findingsRef} className="scroll-mt-3">
             <Panel>
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-display font-bold text-[19px] tracking-tight">What they found</h3>
-                {selected && (
+                {history.length >= 2 ? (
+                  <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 shrink-0">{trendInfo(history).label}</span>
+                ) : selected && (
                   <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                     {formatDate(selected.date)}
                   </span>
                 )}
               </div>
-              {scored.length > 1 && (
-                <div className="mt-3 -mx-1 px-1 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Pick an inspection">
-                  {scored.map(insp => {
-                    const g = gradeForScore(insp.rs || 0);
-                    const on = selected && insp.id === selected.id;
-                    return (
-                      <button
-                        key={insp.id}
-                        role="tab"
-                        aria-selected={on}
-                        onClick={() => selectInspection(insp.id, 'chips')}
-                        className={`shrink-0 h-8 pl-1 pr-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-bold tabular-nums transition-colors ${on
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`}
-                      >
-                        <span className={`w-6 h-6 rounded-full flex items-center justify-center font-display font-extrabold text-[11px] ${gradeMeta(g).tile}`}>{g}</span>
-                        {formatShort(insp.date)}
-                      </button>
-                    );
-                  })}
-                </div>
+              {history.length >= 2 && (
+                <GradeBars
+                  history={history}
+                  formatShort={formatShort}
+                  selectedId={selected ? selected.id : null}
+                  onSelect={id => selectInspection(id, 'track_record')}
+                />
               )}
-              {selected && (selected.type || selected.os != null) && (
-                <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400 truncate">
-                  {[selected.type, selected.os != null && selected.os !== '' ? `Official score ${selected.os}` : '']
-                    .filter(Boolean).join(' · ')}
-                </p>
+              {history.length >= 2 && (
+                <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-2">{trendInfo(history).sentence}</p>
               )}
-              <div className="mt-2 -mx-1">
-                {findings && findings.length > 0 ? (
-                  findings.map((item, idx) => {
-                    const sev = SEVERITY_PILL[item.severity] || SEVERITY_PILL.INFO;
-                    const isExpanded = expandedSummary === idx;
-                    return (
-                      <button
-                        key={`${selected ? selected.id : 'latest'}-${idx}`}
-                        onClick={() => {
-                          if (expandedSummary !== idx) track('finding_expand', restaurantParams(r));
-                          setExpandedSummary(prev => (prev === idx ? null : idx));
-                        }}
-                        aria-expanded={isExpanded}
-                        className="w-full text-left px-1 py-2.5 border-t first:border-t-0 border-slate-100 dark:border-slate-800"
-                      >
-                        <div className="flex items-start gap-3">
-                          <span className={`mt-0.5 shrink-0 text-[10.5px] font-bold uppercase tracking-wide px-2 py-1 rounded-lg ${sev}`}>
-                            {severityLabel(item.severity)}
-                          </span>
-                          <p className="flex-1 min-w-0 text-[14.5px] font-semibold leading-snug">{findingTitle(item)}</p>
-                          <svg className={`w-4 h-4 mt-1 shrink-0 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="none">
-                            <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                          </svg>
-                        </div>
-                        {isExpanded && (
-                          <div className="mt-2 p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl text-[12.5px] text-slate-600 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap animate-fade-in">
-                            <span className="font-bold text-slate-400 uppercase tracking-wider text-[10px] block mb-1">Inspector's report</span>
-                            {item.verbatim || item.text}
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })
-                ) : loadingDetail || (loadingHistory && !findings) ? (
-                  <div className="flex items-center gap-2 text-slate-400 text-sm py-3 px-1">
-                    <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
-                    Loading findings…
-                  </div>
-                ) : !summariesReady && selectedIsLatest ? (
-                  <div className="py-4 px-1">
-                    <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
-                      Couldn't load the inspection findings.
-                    </p>
-                    <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                      Check your connection and reopen this restaurant.
-                    </p>
-                  </div>
-                ) : !findings ? (
-                  <div className="py-4 px-1">
-                    <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
-                      Couldn't load this visit's findings.
-                    </p>
-                    <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                      Check your connection and reopen this restaurant.
-                    </p>
-                  </div>
-                ) : (selected ? emptyFindingsNote(selected) : latestNote) === 'clean' ? (
-                  <div className="py-4 px-1">
-                    <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
-                      No violations cited on this visit.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="py-4 px-1">
-                    <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
-                      This visit lost points, but the health department doesn't list what for online.
-                    </p>
-                    <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                      Its own record may have more detail.
-                      {((selected && selected.url) || officialUrl) && (
-                        <>
-                          {' '}
-                          <a
-                            className="underline font-semibold"
-                            href={(selected && selected.url) || officialUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => track('official_record', { ...restaurantParams(r), via: 'findings' })}
-                          >
-                            Open the official record ↗
-                          </a>
-                        </>
-                      )}
-                    </p>
-                  </div>
+              <div className={history.length >= 2 ? 'mt-3 pt-3 border-t border-slate-100 dark:border-slate-800' : 'mt-1'}>
+                {selected && history.length >= 2 && (
+                  <p className="text-[13px] font-bold tabular-nums">
+                    {formatDate(selected.date)}
+                    {selectedIsLatest && (
+                      <span className="ml-2 align-middle text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full">Latest</span>
+                    )}
+                  </p>
                 )}
+                {selected && (selected.type || selected.os != null) && (
+                  <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400 truncate">
+                    {[selected.type, selected.os != null && selected.os !== '' ? `Official score ${selected.os}` : '']
+                      .filter(Boolean).join(' · ')}
+                  </p>
+                )}
+                <div className="mt-1 -mx-1">
+                  {findings && findings.length > 0 ? (
+                    findings.map((item, idx) => {
+                      const sev = SEVERITY_PILL[item.severity] || SEVERITY_PILL.INFO;
+                      const isExpanded = expandedSummary === idx;
+                      return (
+                        <button
+                          key={`${selected ? selected.id : 'latest'}-${idx}`}
+                          onClick={() => {
+                            if (expandedSummary !== idx) track('finding_expand', restaurantParams(r));
+                            setExpandedSummary(prev => (prev === idx ? null : idx));
+                          }}
+                          aria-expanded={isExpanded}
+                          className="w-full text-left px-1 py-2.5 border-t first:border-t-0 border-slate-100 dark:border-slate-800"
+                        >
+                          <div className="flex items-start gap-3">
+                            <span className={`mt-0.5 shrink-0 text-[10.5px] font-bold uppercase tracking-wide px-2 py-1 rounded-lg ${sev}`}>
+                              {severityLabel(item.severity)}
+                            </span>
+                            <p className="flex-1 min-w-0 text-[14.5px] font-semibold leading-snug">{findingTitle(item)}</p>
+                            <svg className={`w-4 h-4 mt-1 shrink-0 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="none">
+                              <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                            </svg>
+                          </div>
+                          {isExpanded && (
+                            <div className="mt-2 p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl text-[12.5px] text-slate-600 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap animate-fade-in">
+                              <span className="font-bold text-slate-400 uppercase tracking-wider text-[10px] block mb-1">Inspector's report</span>
+                              {item.verbatim || item.text}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })
+                  ) : loadingDetail || (loadingHistory && !findings) ? (
+                    <div className="flex items-center gap-2 text-slate-400 text-sm py-3 px-1">
+                      <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
+                      Loading findings…
+                    </div>
+                  ) : !summariesReady && selectedIsLatest ? (
+                    <div className="py-4 px-1">
+                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                        Couldn't load the inspection findings.
+                      </p>
+                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                        Check your connection and reopen this restaurant.
+                      </p>
+                    </div>
+                  ) : !findings ? (
+                    <div className="py-4 px-1">
+                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                        Couldn't load this visit's findings.
+                      </p>
+                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                        Check your connection and reopen this restaurant.
+                      </p>
+                    </div>
+                  ) : (selected ? emptyFindingsNote(selected) : latestNote) === 'clean' ? (
+                    <div className="py-4 px-1">
+                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                        No violations cited on this visit.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="py-4 px-1">
+                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                        This visit lost points, but the health department doesn't list what for online.
+                      </p>
+                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                        Its own record may have more detail.
+                        {((selected && selected.url) || officialUrl) && (
+                          <>
+                            {' '}
+                            <a
+                              className="underline font-semibold"
+                              href={(selected && selected.url) || officialUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => track('official_record', { ...restaurantParams(r), via: 'findings' })}
+                            >
+                              Open the official record ↗
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
             </Panel>
             </div>
@@ -607,41 +606,47 @@ function Panel({ children }) {
 }
 
 const BAR_HEIGHT = { A: 72, B: 56, C: 42, F: 28 };
+const BAR_LIMIT = 8;                  // the newest eight visits get a bar
 
-function TrackRecord({ history, formatShort, selectedId, onSelect }) {
-  const { label, sentence } = trendInfo(history);
-  const chron = [...history].reverse().slice(-8); // oldest → newest
+const barsOf = history => [...history].reverse().slice(-BAR_LIMIT); // oldest → newest
+
+// The grade of each recent visit as a bar; tapping one shows its findings.
+function GradeBars({ history, formatShort, selectedId, onSelect }) {
+  const chron = barsOf(history);
   return (
-    <Panel>
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="font-display font-bold text-[19px] tracking-tight">Track record</h3>
-        <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400">{label}</span>
-      </div>
-      <div className="flex items-end gap-2 mt-3 h-[96px]" aria-label="Grade history, oldest to newest">
-        {chron.map((h, i) => {
-          const g = gradeForScore(h.rs || 0);
-          const on = h.id != null && h.id === selectedId;
-          return (
-            <div key={h.id || i} className="flex-1 min-w-0 flex flex-col items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => h.id != null && onSelect(h.id)}
-                aria-label={`Show what they found on ${h.date}`}
-                aria-pressed={on}
-                className={`w-full rounded-xl flex items-start justify-center pt-1 font-display font-extrabold text-[14px] transition-shadow ${gradeMeta(g).tile} ${on ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900' : ''}`}
-                style={{ height: BAR_HEIGHT[g] }}
-                title={h.date}
-              >
-                {g}
-              </button>
-              <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums truncate max-w-full">
-                {formatShort(h.date)}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-2">{sentence}</p>
-    </Panel>
+    <div className="flex items-end gap-2 mt-3 h-[110px]" role="tablist" aria-label="Inspections, oldest to newest">
+      {chron.map((h, i) => {
+        // Month under every bar, the year only where it changes: "May 25"
+        // under a bar reads as a day, and "May '25" does not fit eight bars.
+        const t = new Date(`${String(h.date || '').slice(0, 10)}T12:00:00`);
+        const ok = !isNaN(t);
+        const year = ok ? t.getFullYear() : null;
+        const prev = i > 0 ? new Date(`${String(chron[i - 1].date || '').slice(0, 10)}T12:00:00`).getFullYear() : null;
+        const showYear = ok && (i === 0 || year !== prev);
+        const g = gradeForScore(h.rs || 0);
+        const on = h.id != null && h.id === selectedId;
+        return (
+          <div key={h.id || i} className="flex-1 min-w-0 flex flex-col items-center gap-1">
+            <button
+              type="button"
+              role="tab"
+              onClick={() => h.id != null && onSelect(h.id)}
+              aria-label={`Show what they found on ${h.date}`}
+              aria-selected={on}
+              className={`w-full rounded-xl flex items-start justify-center pt-1 font-display font-extrabold text-[14px] transition-all ${gradeMeta(g).tile} ${on ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900' : 'opacity-70 hover:opacity-100'}`}
+              style={{ height: BAR_HEIGHT[g] }}
+              title={h.date}
+            >
+              {g}
+            </button>
+            <span className={`text-[10.5px] leading-tight tabular-nums text-center max-w-full ${on ? 'font-extrabold text-slate-900 dark:text-white' : 'font-semibold text-slate-500 dark:text-slate-400'}`}>
+              {ok ? t.toLocaleDateString('en-US', { month: 'short' }) : formatShort(h.date)}
+              <span className={`block text-[9.5px] font-medium text-slate-400 dark:text-slate-500 ${showYear ? '' : 'invisible'}`}>{year || ' '}</span>
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
+

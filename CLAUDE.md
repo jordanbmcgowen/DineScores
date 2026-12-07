@@ -175,12 +175,15 @@ Cloudflare Pages builds on deploy, serves public/
   from the embedded set only, which keeps every city's newest records.
   The restaurant card (`InspectionModal.jsx`) is design "B" from
   2026-11-27: a header in the grade's color, issue-type tiles from `inf`,
-  a track-record bar chart, then findings tagged Serious / Moderate / Minor
+  then one "What they found" panel: a bar per recent visit in its grade's
+  color and height (month under each bar, the year where it changes), then
+  that visit's findings tagged Serious / Moderate / Minor
   (CRITICAL / WARNING / INFO) with plain wording from `src/findingText.js`
   (code citations and item numbers stripped from the verbatim; pure, `node
   tests/test_finding_text.mjs`); the inspector's full text opens on tap.
-  Since 2026-12-07 every inspection is selectable (the date chips, the
-  "Every inspection" rows, the track-record bars) and "What they found"
+  The track record and the findings were one panel from 2026-12-07 (owner's
+  ask; no date chips). Every inspection is selectable (the bars, the
+  "Every inspection" rows) and "What they found"
   shows that inspection's own lines from `/history`, newest by default
   (`src/findings.js`, `node tests/test_findings.mjs`): every line, with its
   severity, not only the summary phrases, so an A that cited eight items
