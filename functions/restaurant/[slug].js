@@ -3,13 +3,20 @@
  * rendered from D1: grade, latest inspection, violations, history and a link
  * to the health department's own report. The map itself is a client-rendered
  * SPA that search engines and AI crawlers cannot read; these pages are what
- * they index (listed in /sitemaps/restaurants-<h>.xml).
+ * they index (listed in /sitemaps/restaurants-<hh>.xml).
  *
- * A bare id, or a stale name slug, 301s to the canonical URL. Edge cached like
- * the API (edgeCached): two indexed reads per miss, plus one or two small
- * lat/lng boxes for the nearby restaurants.
+ * A bare id, or a stale name slug, 301s to the canonical URL, and so does the
+ * id of a record merged into another (restaurant_redirects: the NYC duplicate
+ * merge of 2026-12-03 folded 1,212 records, and Google reported 14 of their
+ * URLs as 404s within days). Edge cached like the API (edgeCached): two
+ * indexed reads per miss, plus one or two small lat/lng boxes for the nearby
+ * restaurants (or, for a place with no pin, one read of its city).
+ *
+ * A D1 read that fails is tried once more; a second failure answers 503 with
+ * Retry-After, never an uncaught exception (Cloudflare's 500), which Google
+ * reported as "Server error (5xx)" on five pages that load fine.
  */
-import { edgeCached, parseJson } from '../api/_utils.js';
+import { edgeCached, parseJson, retryOnce } from '../api/_utils.js';
 import {
   SITE, esc, displayName, restaurantPath, statePath, cityPath, stateName,
   slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
@@ -21,6 +28,7 @@ import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
 
 const MAX_AGE = 21600; // six hours; data changes weekly
+const RETRY_AFTER = '300';
 const HISTORY_ROWS = 20;
 const VIOLATION_ROWS = 25;
 // "Nearby restaurants": the closest places with their grades, so a visitor
@@ -35,6 +43,12 @@ export const NEARBY_COUNT = 10;
 const NEARBY_RADII_MILES = [0.15, 0.6, 3];
 const NEARBY_SCAN_ROWS = 400;
 const MILES_PER_DEG_LAT = 69.0;
+// A place with no pin has no nearby box: it lists the newest-inspected other
+// places of its town instead, so no page is just a name and one inspection
+// (Google filed two such thin pages as "Soft 404" on 2026-12-06). One read on
+// idx_restaurants_city, capped like the nearby boxes.
+export const SAME_CITY_COUNT = 10;
+const SAME_CITY_SCAN_ROWS = 400;
 
 export const onRequestGet = context => edgeCached(context, handleGet);
 
@@ -46,6 +60,12 @@ function html(body, status = 200, maxAge = MAX_AGE) {
       'Cache-Control': maxAge > 0 ? `public, max-age=${maxAge}` : 'no-store',
     },
   });
+}
+
+function unavailable() {
+  const res = html('<!DOCTYPE html><title>DineScores</title><p>Temporarily unavailable. Please try again shortly.</p>', 503, 0);
+  res.headers.set('Retry-After', RETRY_AFTER);
+  return res;
 }
 
 function notFound(message) {
@@ -70,17 +90,47 @@ async function cityIndex(env, request, state) {
   }
 }
 
-export async function handleGet({ request, params, env }) {
+/**
+ * The record an old id was merged into ({ id, name }), or null. Fails soft:
+ * a database without the table (or a failing read) means a plain 404.
+ */
+export async function redirectTarget(db, id) {
+  try {
+    return await db.prepare(
+      `SELECT r.id AS id, r.name AS name FROM restaurant_redirects x
+         JOIN restaurants r ON r.id = x.new_id WHERE x.old_id = ?`
+    ).bind(id).first() || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function handleGet(context) {
+  if (!context.env?.DB) return unavailable();
+  try {
+    return await renderGet(context);
+  } catch {
+    return unavailable();
+  }
+}
+
+async function renderGet({ request, params, env }) {
   const slug = String(params.slug || '');
   const m = slug.match(/(?:^|-)([a-f0-9]{16})$/);
   if (!m) return notFound('That link does not point to a restaurant.');
   const id = m[1];
-  if (!env.DB) {
-    return html('<!DOCTYPE html><title>DineScores</title><p>Temporarily unavailable. Please try again shortly.</p>', 503, 0);
-  }
 
-  const row = await env.DB.prepare('SELECT * FROM restaurants WHERE id = ?').bind(id).first();
-  if (!row) return notFound('We could not find that restaurant. It may have closed or been renamed.');
+  const row = await retryOnce(() => env.DB.prepare('SELECT * FROM restaurants WHERE id = ?').bind(id).first());
+  if (!row) {
+    const moved = await redirectTarget(env.DB, id);
+    if (moved && moved.id && moved.id !== id) {
+      return new Response(null, {
+        status: 301,
+        headers: { Location: restaurantPath(moved.id, moved.name), 'Cache-Control': `public, max-age=${MAX_AGE}` },
+      });
+    }
+    return notFound('We could not find that restaurant. It may have closed or been renamed.');
+  }
 
   const canonical = restaurantPath(row.id, row.name);
   const url = new URL(request.url);
@@ -94,20 +144,56 @@ export async function handleGet({ request, params, env }) {
   }
 
   const [{ results: history }, cities, followups, requested, nearby] = await Promise.all([
-    env.DB.prepare(
+    retryOnce(() => env.DB.prepare(
       `SELECT inspection_date, risk_score, inspection_type, results, source_url
          FROM inspections WHERE restaurant_id = ?
         ORDER BY inspection_date DESC LIMIT ${HISTORY_ROWS}`
-    ).bind(id).all(),
+    ).bind(id).all()),
     cityIndex(env, request, row.state),
-    readFollowups(env.DB, id, canonical),
-    focus ? readFollowups(env.DB, id, canonical, 1, focus) : [],
+    retryOnce(() => readFollowups(env.DB, id, canonical)),
+    focus ? retryOnce(() => readFollowups(env.DB, id, canonical, 1, focus)) : [],
     nearbyRestaurants(env.DB, row),
   ]);
 
   if (focus && !requested.length) return notFound('That inspection follow-up could not be found.');
   const entries = [...new Map([...followups, ...requested].map(f => [f.id, f])).values()];
-  return html(withAnalytics(renderRestaurant(row, history || [], cities, entries, nearby), env.VITE_GA_MEASUREMENT_ID));
+  const sameCity = nearby.length ? [] : await sameCityRestaurants(env.DB, row);
+  return html(withAnalytics(
+    renderRestaurant(row, history || [], cities, entries, nearby, sameCity), env.VITE_GA_MEASUREMENT_ID));
+}
+
+/**
+ * Up to SAME_CITY_COUNT other places of the row's city and state, newest
+ * inspection first. Fails soft like the nearby boxes.
+ */
+export async function sameCityRestaurants(db, row) {
+  if (!db || !row?.city || !row?.state) return [];
+  try {
+    const { results } = await db.prepare(
+      `SELECT id, name, address, city, state, vetted_grade, weighted_score, risk_score, inspection_date
+         FROM restaurants
+        WHERE city = ? AND state = ? AND id != ?
+        LIMIT ${SAME_CITY_SCAN_ROWS}`
+    ).bind(row.city, row.state, row.id).all();
+    return (results || [])
+      .filter(x => x && x.id && x.id !== row.id && x.name)
+      .sort((a, b) => String(b.inspection_date || '').localeCompare(String(a.inspection_date || '')))
+      .slice(0, SAME_CITY_COUNT);
+  } catch {
+    return [];
+  }
+}
+
+export function sameCitySection(places, city, state = '') {
+  if (!places || !places.length || !city) return '';
+  const rows = places.map(n => {
+    const g = ['A', 'B', 'C', 'F'].includes(n.vetted_grade) ? n.vetted_grade : '';
+    const s = Number.isFinite(n.weighted_score) ? n.weighted_score : n.risk_score;
+    const ev = evAttrs('select_restaurant', { ...restaurantEvParams({ state, ...n }), via: 'same_city' });
+    return `<tr><td><a href="${esc(restaurantPath(n.id, n.name))}"${ev}>${esc(displayName(n.name))}</a>${n.address ? `<br><span class="mut">${esc(n.address)}</span>` : ''}</td><td>${gradeBadge(g, s)}</td><td>${esc(formatDate(n.inspection_date))}</td></tr>`;
+  }).join('');
+  return `<h2>More restaurants in ${esc(city)}</h2>
+<table><thead><tr><th>Restaurant</th><th>Grade</th><th>Inspected</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /**
@@ -161,7 +247,7 @@ export function nearbySection(nearby, city, state = '') {
 <table><thead><tr><th>Restaurant</th><th>Grade</th><th>Distance</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-export function renderRestaurant(row, history, cities, followups = [], nearby = []) {
+export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = []) {
   const name = displayName(row.name);
   const state = String(row.state || '').toUpperCase();
   const sn = stateName(state);
@@ -182,7 +268,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
 
   const violations = summaries.length
     ? `<ul>${summaries.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
-    : '<p>No violations were recorded at the last scored inspection.</p>';
+    : '<p>A clean report: the inspector cited nothing at the last scored inspection.</p>';
 
   const evp = restaurantEvParams(row);
   const official = via => evAttrs('official_record', { ...evp, via });
@@ -212,7 +298,7 @@ This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_u
 ${violations}
 <h2>Every inspection</h2>
 ${historyTable}
-${nearbySection(nearby, city, state)}
+${nearbySection(nearby, city, state) || sameCitySection(sameCity, city, state)}
 <p class="mut"><a href="/about/">How DineScores grades work</a>${cityLink ? ` &middot; <a href="${esc(cityLink)}">More ${esc(city)} restaurants</a>` : ''}</p>`;
 
   const structured = [{

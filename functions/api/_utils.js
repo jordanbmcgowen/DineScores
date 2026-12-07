@@ -56,6 +56,20 @@ export async function edgeCached(context, handler) {
   return response;
 }
 
+/**
+ * Run a D1 read; on an error wait a moment and run it once more (a second
+ * error throws). D1 drops the odd query ("Network connection lost"), and an
+ * uncaught one answers Cloudflare's 500, which crawlers count against a page.
+ */
+export async function retryOnce(read, waitMs = 250) {
+  try {
+    return await read();
+  } catch {
+    await new Promise(resolve => setTimeout(resolve, waitMs));
+    return read();
+  }
+}
+
 export function dbUnavailable() {
   return jsonResponse(
     { error: 'database_unavailable' },

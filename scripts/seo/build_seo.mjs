@@ -41,7 +41,11 @@ import {
 // either. Linked, Google crawled ~2,900 of them after the 2026-11-29 expansion
 // and reported "Excluded by 'noindex' tag". A page about one taco truck is thin.
 export const MIN_INDEXED_CITY = 3;
-export const RESTAURANT_SITEMAP_SHARDS = '0123456789abcdef'.split('');
+// Two hex digits of the restaurant id: 256 shards of ~2,900 URLs at 736k
+// restaurants (functions/sitemaps/[file].js; 16 one-digit shards were at
+// 46,850 of the protocol's 50,000 on 2026-12-07).
+const HEX = '0123456789abcdef'.split('');
+export const RESTAURANT_SITEMAP_SHARDS = HEX.flatMap(a => HEX.map(b => a + b));
 const RECENT_ROWS = 60;
 const LIST_ROWS = 15;
 
