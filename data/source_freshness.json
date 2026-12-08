@@ -344,12 +344,15 @@
    "latest": "2026-12-04"
   },
   "Florida": {
+   "fail_streak": 1,
    "last_run": {
+    "alert": false,
     "at": "2026-12-08",
-    "detail": "43 inspection page(s) not read, held",
-    "latest": "2026-02-28",
-    "records": 100136,
-    "status": "ok"
+    "detail": "Florida 1fdinspi.csv download failed after 1 attempt(s): HTTPError: 403 Client Error: Forbidden for url: https://www2.myfloridalicense.com/sto/file_download/extracts/1fdinspi.csv; refusing a partial extract",
+    "fail_streak": 1,
+    "latest": "",
+    "records": 0,
+    "status": "error"
    },
    "latest": "2026-12-06"
   },
@@ -1177,7 +1180,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261208T124930Z_weekly.jsonl.gz",
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -1188,51 +1191,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 83422,
-    "regex": 397338
+    "jev": 0,
+    "regex": 0
    },
    "summary": {
-    "jev": 440469,
-    "regex": 40291
+    "jev": 0,
+    "regex": 0
    }
   },
-  "distinct_texts": 373677,
-  "elapsed_s": 1063.4,
+  "distinct_texts": 0,
+  "elapsed_s": 0.3,
   "f_vs_regex": {
-   "agree": 82664,
-   "jev_only": 136,
-   "regex_only": 38
+   "agree": 0,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 480760,
-  "lines_with_judgment": 480760,
+  "lines": 0,
+  "lines_with_judgment": 0,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 15,
-   "hazard_not_asked": 20153,
-   "hazard_verified_alone": 1461,
-   "input_tokens": 38879160,
-   "latency_max": 11.461260318756104,
-   "latency_total": 535.4806175231934,
-   "lines_asked": 26349,
-   "lines_cached": 347328,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 26349,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 10126341,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 6196,
-    "summary": 26349
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 3657
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 100136,
-  "records_with_violations": 82838,
+  "records": 0,
+  "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
