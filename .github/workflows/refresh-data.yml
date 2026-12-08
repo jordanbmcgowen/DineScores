@@ -49,8 +49,9 @@ on:
       until_date:
         description: >-
           Optional YYYY-MM-DD: with since_date, the last day a backfill chunk
-          reads (sources that honour BACKFILL_UNTIL_DATE: North Carolina,
-          Florida, South Carolina). A chunk never holds or pulls back a
+          reads (North Carolina, Florida, South Carolina, the
+          MyHealthDepartment tenants, Houston, San Antonio, DC and
+          Richardson honour it). A chunk never holds or pulls back a
           source's freshness. Manual runs only.
         required: false
         default: ''
