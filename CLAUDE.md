@@ -162,6 +162,25 @@ Cloudflare Pages builds on deploy, serves public/
   months), an "at" radius of 30-60 m from the fix's accuracy, no alert on a
   fix worse than 100 m, "Next door" when a better-graded place is closer.
   Location is read only while the page is open; nothing is stored or sent.
+  On open the map asks once for a quick fix (Wi-Fi or cell tower, or one
+  under two minutes old; one retry), then watches precisely; until
+  2026-12-08 it was a single high-accuracy watch whose errors were dropped,
+  and an iPhone that answered "unavailable" or never prompted stayed on the
+  whole country (Jordan's phone). Now when nothing comes back within 12 s
+  the map offers "Show restaurants near me" (a tap is a GPS-button tap,
+  through `locateRef`), and the outcome is a `locate` event with `via`
+  'load' (or 'prompt' / 'button'). The GPS button retries a failed ask once
+  with low accuracy before saying it failed.
+  **Zoomed out, the donuts and the list header count the database, not the
+  sample** (`src/mapCells.js`, `node tests/test_map_cells.mjs`):
+  `/api/map-cells` (`functions/api/map-cells.js`) serves ~7,500 grid cells
+  0.2 degrees square (count, A/B/C/F mix, mean position), rebuilt with the
+  city index (`D1_MAP_CELLS_SQL`). While the records in view are not
+  complete (below z9 always; z9-z11 until a viewport load covers the view
+  uncut) and no area, issue, search or Near me narrows the map, it draws
+  cell donuts (their own clustered source, the records' layers hidden) and
+  the header sums the cells in view; the grade filter applies to the cells.
+  Before this the whole country read "60,347 restaurants" (2026-12-07).
   Every area request (`fetchBboxFromApi`, the search box's nearby `bbox`)
   is snapped outward to a grid of at least 0.05 degrees (`src/areaGrid.js`,
   `node tests/test_area_grid.mjs`), so the box around a GPS fix never
@@ -208,9 +227,9 @@ Cloudflare Pages builds on deploy, serves public/
   works even if D1 is down. The browser holds the embedded file plus what
   the user looks at (the area in view from z9, the cells around a GPS fix,
   a selected city, metro or place, a picked search result) and NEVER the
-  whole database: see the invariant below. Below z9 the donuts therefore
-  count the embedded records only; the search pill shows the true total
-  from `/api/cities`. Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
+  whole database: see the invariant below. Below z9 the donuts count the
+  database through `/api/map-cells` (above), never by loading more
+  records; the search pill shows the true total from `/api/cities`. Basemap tiles are OpenFreeMap vector tiles since 2026-11-28 (free, no
   key, no quota; `src/basemap/style.js` merges the vendored positron and dark
   styles into one style and the theme toggle flips layer visibility, `node
   tests/test_basemap.mjs`). CARTO's raster tiles before that needed a key
@@ -3206,6 +3225,7 @@ uses captured fixtures under `tests/fixtures/`) and `node
 tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_near_me.mjs`, `node tests/test_area_grid.mjs`, `node tests/test_source_lag.mjs`,
 `node tests/test_search_rank.mjs`, `node tests/test_finding_text.mjs`,
+`node tests/test_map_cells.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs` and `node tests/test_seo.mjs` for the

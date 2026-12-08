@@ -112,6 +112,20 @@ export async function probeApi() {
   }
 }
 
+/**
+ * The zoomed-out map's true totals: ~7,500 grid cells with each one's
+ * restaurant count and grade mix (src/mapCells.js). Null when the API or
+ * the table is not there, so the map keeps counting its loaded records.
+ */
+export async function fetchMapCells() {
+  try {
+    const body = await getJson('/api/map-cells');
+    return body && Array.isArray(body.cells) && body.cells.length ? body.cells : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Official ungraded follow-ups, separate from scored inspection history. */
 export async function fetchFollowupsFromApi(restaurantId) {
   try {

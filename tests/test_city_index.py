@@ -7,10 +7,10 @@ from pathlib import Path
 import dinescores_pipeline as dp
 
 
-def record(name, city, lat, score, date='2026-11-01'):
+def record(name, city, lat, score, date='2026-11-01', lng=-96.8):
     return {
         'name': name, 'address': f'{len(name)} Main St', 'city': city, 'state': 'TX',
-        'zip': '75201', 'latitude': lat, 'longitude': -96.8 if lat else None,
+        'zip': '75201', 'latitude': lat, 'longitude': lng if lat else None,
         'inspection_date': date, 'original_score': score, 'risk_score': score,
         'violations': [], 'inspection_type': 'Routine', 'results': '',
         'source': 'Test', 'source_url': '', 'source_id': f'{name}-{date}', 'metro': '',
@@ -48,6 +48,32 @@ class CityIndexTest(unittest.TestCase):
         self.assertEqual(db.execute('SELECT COUNT(*) FROM city_index').fetchone()[0], 1)
         self.assertEqual(db.execute('SELECT COUNT(*) FROM city_index_meta').fetchone()[0], 1)
         self.assertEqual(db.execute('SELECT COUNT(*) FROM state_index').fetchone()[0], 1)
+
+    def test_map_cells_count_every_pinned_restaurant_by_grade(self):
+        rows = [record(f'Place {i}', 'Dallas', 32.71 + i / 1000, 95, lng=-96.79) for i in range(5)]
+        rows += [record(f'Low {i}', 'Dallas', 32.72, 60, lng=-96.79) for i in range(2)]
+        rows += [record('Far', 'Austin', 30.27, 82, lng=-97.74)]
+        rows.append(record('No Pin', 'Dallas', None, 60))
+        rows.append(record('Stray', 'Dallas', 13.8, 90, lng=-103.76))  # in the Pacific
+        db, _ = self.build(rows)
+        cells = db.execute('SELECT gy, gx, n, a, b, c, f FROM map_cells ORDER BY gy').fetchall()
+        # 0.2-degree cells, floored: -96.79 is in cell -484 (CAST alone gives -483)
+        self.assertEqual(cells, [(151, -489, 1, 0, 1, 0, 0), (163, -484, 7, 5, 0, 0, 2)])
+        lat, lng = db.execute('SELECT lat, lng FROM map_cells WHERE gy = 163').fetchone()
+        self.assertAlmostEqual(lat, (sum(32.71 + i / 1000 for i in range(5)) + 2 * 32.72) / 7, places=3)
+        self.assertAlmostEqual(lng, -96.79)
+        self.assertEqual(1 / dp.MAP_CELL_DEG, 5)  # the SQL's '* 5'
+
+    def test_map_cells_keep_hawaii_and_alaska(self):
+        rows = [record('Poke', 'Honolulu', 21.3, 95, lng=-157.85), record('Moose', 'Anchorage', 61.2, 95, lng=-149.9)]
+        db, _ = self.build(rows)
+        self.assertEqual(db.execute('SELECT SUM(n), COUNT(*) FROM map_cells').fetchone(), (2, 2))
+
+    def test_map_cells_rebuild_replaces_not_appends(self):
+        rows = [record(f'Place {i}', 'Dallas', 32.7, 95) for i in range(3)]
+        db, sql = self.build(rows)
+        db.executescript(sql)
+        self.assertEqual(db.execute('SELECT COUNT(*), SUM(n) FROM map_cells').fetchone(), (1, 3))
 
     def test_statements_stay_under_the_d1_cap(self):
         for statement in dp.D1_CITY_INDEX_SQL.split(';'):

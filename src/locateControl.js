@@ -45,6 +45,7 @@ export default class LocateControl {
     this._watchId = null;
     this._last = null; // latest GeolocationPosition
     this._recenter = false; // the next fix answers a tap
+    this._retried = false; // a failed tap gets one more, coarser ask
   }
 
   onAdd(map) {
@@ -86,6 +87,7 @@ export default class LocateControl {
       return;
     }
     this._recenter = true;
+    this._retried = false;
     this._setState('waiting');
     this._watchId = navigator.geolocation.watchPosition(this._onPosition, this._onPositionError, {
       enableHighAccuracy: true,
@@ -93,6 +95,11 @@ export default class LocateControl {
       timeout: 20000,
     });
   };
+
+  /** The same as a tap on the button (the map's "Show restaurants near me" prompt). */
+  locate() {
+    this._onClick();
+  }
 
   _onPosition = pos => {
     if (!this._map) return;
@@ -114,6 +121,19 @@ export default class LocateControl {
     // alarm: keep the watch and the last fix.
     if (!denied && this._last) return;
     this._clearWatch();
+    // iPhones answer POSITION_UNAVAILABLE or a timeout now and then where a
+    // second ask a moment later works, and a precise (GPS) fix indoors can
+    // take longer than the timeout: ask once more for any fix, Wi-Fi or
+    // cell tower included, before saying it failed.
+    if (!denied && !this._retried) {
+      this._retried = true;
+      this._watchId = navigator.geolocation.watchPosition(this._onPosition, this._onPositionError, {
+        enableHighAccuracy: false,
+        maximumAge: 600000,
+        timeout: 15000,
+      });
+      return;
+    }
     this._last = null;
     this._setState('off');
     this._report(denied ? 'denied' : 'unavailable');
