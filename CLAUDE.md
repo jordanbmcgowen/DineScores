@@ -1026,6 +1026,9 @@ read yet. The ones worth building next:
   day, so the MHD and Houston reads re-read a known day whole when they
   list it twice for one restaurant (`_drop_known`): Twisted Oaks,
   Dowelltown TN, lost its same-day follow-up of 2026-10-29 that way.
+  The card and the history order tell a follow-up by its type, so an MHD
+  row whose purpose is a follow-up or re-inspection ships its type as
+  '<inspectionType> (<purpose>)' (`MHD_FOLLOWUP_PURPOSE_RE`).
 - **A snapshot source re-reads instead of holding.** Williamson County's
   zip is one GET holding the whole history, and a pre-opening inspection
   appears in it months before its business row, so the fetcher drops the

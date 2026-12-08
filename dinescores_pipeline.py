@@ -8076,6 +8076,9 @@ def _mhd_norm_city(value):
     return ' '.join(str(value or '').lower().replace('-', ' ').replace('.', '').split())
 
 
+MHD_FOLLOWUP_PURPOSE_RE = re.compile(r'follow[\s-]*up|re[\s-]*inspect', re.I)
+
+
 def _mhd_row_purpose(rec):
     """A raw search row's inspection purpose. Most portals carry it in
     `purpose`; some split it by program and leave `purpose` empty (NET
@@ -10385,6 +10388,14 @@ def _parse_mhd_record(rec, path, display_name, default_city, default_state,
         # 'Re-Inspection Required', 'Closed'; most portals have no field)
         purpose = _mhd_row_purpose(rec)
         insp_type = (rec.get('inspectionType') or '').strip() or purpose
+        # Most tenants name the FORM in inspectionType ('Food Service
+        # Establishment Inspection') and the visit in purpose. The card, the
+        # history order and /api/v1 tell a follow-up by its type, so a
+        # same-day routine visit and follow-up (Twisted Oaks, Dowelltown TN,
+        # 2026-10-29) read as two identical inspections without this.
+        if (MHD_FOLLOWUP_PURPOSE_RE.search(purpose)
+                and not MHD_FOLLOWUP_PURPOSE_RE.search(insp_type)):
+            insp_type = f'{insp_type} ({purpose})'
         result = str(rec.get('result') or '').strip()
         if not result:
             # CDPHE, Pueblo and Mesa County put the same verdict in

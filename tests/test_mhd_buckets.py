@@ -186,6 +186,12 @@ class BucketModeTests(unittest.TestCase):
         self.assertEqual(dp.make_restaurant_id(rec['name'], rec['address'], rec['city']),
                          dp.make_restaurant_id('Degthai', '1 Main St', 'Testville'))
 
+    def test_a_follow_up_says_so_in_its_type(self):
+        by_id = {r['source_id']: r for r in self.records}
+        self.assertEqual(by_id['X4']['inspection_type'],
+                         'Food Service Establishment Inspection (Follow-Up)')
+        self.assertEqual(by_id['X1']['inspection_type'], 'Food Service Establishment Inspection')
+
     def test_bucket_mode_never_bisects(self):
         with mock.patch.object(dp, '_mhd_fetch_window') as fw:
             _run('tennessee:testville', self.cfg, FakeSearch(self.table),
