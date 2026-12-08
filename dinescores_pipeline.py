@@ -4371,6 +4371,15 @@ def _fl_download(fname):
 # still the official counts; a line's tier is the state's word and only
 # labels it. A follow-up (visit 2) repeats an open item as '- From initial
 # inspection : <tier> - <sentence>'. Pages answer in ~1.3 s.
+# Two kinds of row carry no tier word in front (2026-12-08: about 2% of the
+# backfill's pages, every one unread until then): the fire-safety items
+# (45-48, 'Marked exit ... blocked. For reporting purposes only.'), which are
+# in the extract's item counts but in no tier count and are not a food
+# finding, so they never ship; and an item the state cited but did not count
+# (a follow-up's carried item, one line of a complaint visit), whose tier is
+# printed after it as 'Priority: <tier>'. That one ships at that tier and
+# stays out of the tier sums the page is checked against. Newer pages print
+# 'Priority: <tier>' after counted rows too; it never ships.
 FL_DETAIL_URL = 'https://www.myfloridalicense.com/inspectionDetail.asp?InspVisitID={visit}&id={licence}'
 FL_DETAIL_WORKERS = int(os.environ.get('FL_DETAIL_WORKERS', '10'))
 FL_DETAIL_ATTEMPTS = 3
@@ -4384,7 +4393,12 @@ _FL_TIER_RE = re.compile(r'^(High Priority|Intermediate|Basic)\s*-\s*', re.I)
 _FL_FROM_INITIAL_RE = re.compile(r'^-?\s*From initial inspection\s*:\s*(?:(High Priority|Intermediate|Basic)\s*-\s*)?',
                                  re.I)
 _FL_STATUS_RE = re.compile(r'\*\*\s*([^*]{2,40}?)\s*\*\*')
-_FL_CORRECTED_RE = re.compile(r'^(?:corrected on-?site|corrective action taken)$', re.I)
+_FL_CORRECTED_RE = re.compile(r'^(?:corrected on-?\s*site|corrective action taken)$', re.I)
+_FL_PRINTED_TIER_RE = re.compile(r'\s*\bPriority:\s*(High Priority|Intermediate|Basic)\b\s*-?', re.I)
+_FL_REPORTING_ONLY_RE = re.compile(r'\s*\bFor reporting purposes only\b\.?', re.I)
+_FL_FOLLOWUP_RE = re.compile(r'\s*-?\s*From follow-up inspection (\d{4})-(\d{2})-(\d{2})\s*:\s*', re.I)
+FL_REPORTING_ONLY = 'reporting only'     # a fire-safety row: in the item counts, never a line
+_FL_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
 # The state's boilerplate after some sentences: where to order training
 # material or find exam providers. Never a finding.
 _FL_BOILERPLATE_RE = re.compile(
@@ -4394,25 +4408,50 @@ _FL_BOILERPLATE_RE = re.compile(
 _FL_URL_RE = re.compile(r'\s*\(?(?:https?://|www\.)\S+\)?')
 
 
+def _fl_tier(word):
+    return FL_TIERS[next(k for k in FL_TIERS if k.lower() == word.lower())]
+
+
+def _fl_followup(m):
+    return f" Follow-up {_FL_MONTHS[int(m.group(2)) - 1]} {int(m.group(3))}, {m.group(1)}: "
+
+
 def _fl_line(code, text):
-    """One cited row -> [category, tier, plain text], or None when it has no
-    tier word (the page's layout changed: the caller treats it as unread)."""
+    """One cited row -> (line, kind): line [category, tier, plain text], kind
+    'counted' (a tier word in front: the state counted it) or 'uncounted' (the
+    tier printed after it as 'Priority: <tier>'); (None, FL_REPORTING_ONLY) for
+    a fire-safety row; None when it states no tier at all (the page's layout
+    changed: the caller treats it as unread)."""
     t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', str(text or '')))
     t = re.sub(r'\s+', ' ', t).strip()
     m = _FL_TIER_RE.match(t)
-    if not m:
-        return None
-    tier = FL_TIERS[next(k for k in FL_TIERS if k.lower() == m.group(1).lower())]
-    t = t[m.end():]
+    if m:
+        tier, kind = _fl_tier(m.group(1)), 'counted'
+        t = t[m.end():]
+    else:
+        if _FL_REPORTING_ONLY_RE.search(t):
+            return None, FL_REPORTING_ONLY
+        printed = _FL_PRINTED_TIER_RE.search(t)
+        if not printed:
+            return None
+        tier, kind = _fl_tier(printed.group(1)), 'uncounted'
     m2 = _FL_FROM_INITIAL_RE.match(t)
     if m2:
         t = t[m2.end():]
     t = _FL_TIER_RE.sub('', t, count=1)    # 'Intermediate - Basic - <sentence>': the first word counts
+    t = _FL_PRINTED_TIER_RE.sub(' ', t)
+    t = _FL_REPORTING_ONLY_RE.sub(' ', t)
     flags = [f.strip() for f in _FL_STATUS_RE.findall(t)]
     t = _FL_STATUS_RE.sub(' ', t).replace('*', ' ')
     t = _FL_BOILERPLATE_RE.sub(' ', t)
     t = _FL_URL_RE.sub(' ', t)
     t = _tp_strip_contacts(t).replace('[phone]', '').replace('[email]', '')
+    t = re.sub(r'\s+', ' ', t)
+    # a callback's note: 'Follow-up Dec 2, 2026: <words>'; one with no words goes
+    t = re.sub(r'\s*-?\s*From follow-up inspection \d{4}-\d{2}-\d{2}\s*:[\s.]*(?=-?\s*From follow-up|$)', '',
+               t, flags=re.I)
+    t = re.sub(r'([^.!?\s-])(?=\s*-?\s*From follow-up inspection)', r'\1.', t)
+    t = _FL_FOLLOWUP_RE.sub(_fl_followup, t)
     t = re.sub(r'\s+([.,;:])', r'\1', re.sub(r'\s+', ' ', t)).strip(' -;,')
     t = re.sub(r'([a-z0-9)])\.(?=[A-Za-z])', r'\1. ', t)          # 'license.Establishment'
     if t and t[-1] not in '.!?':
@@ -4425,13 +4464,15 @@ def _fl_line(code, text):
     if not t:
         return None
     category, _, _ = classify_violation(t)
-    return [category, tier, t[:600]]
+    return [category, tier, t[:600]], kind
 
 
 def _fl_detail_page(page):
     """{'date', 'counts': (high, intermediate, basic), 'rows': [(code, item,
-    line or None)]} from an inspection page, or None when it shows no
-    inspection (a missing visit answers the licence page's shell)."""
+    line or None, kind)]} from an inspection page, or None when it shows no
+    inspection (a missing visit answers the licence page's shell). A row's
+    line is None when it states no tier (kind None) or is a fire-safety row
+    (kind FL_REPORTING_ONLY)."""
     i = page.find('Basic Violations')
     if i < 0:
         return None
@@ -4444,7 +4485,8 @@ def _fl_detail_page(page):
     rows = []
     for code, text in _FL_ROW_RE.findall(page):
         item = int(re.match(r'\d+', code).group(0))
-        rows.append((code, item, _fl_line(code, text)))
+        line, kind = _fl_line(code, text) or (None, None)
+        rows.append((code, item, line, kind))
     return {'date': f'{m.group(3)}-{m.group(1)}-{m.group(2)}',
             'counts': (int(m.group(4)), int(m.group(5)), int(m.group(6))), 'rows': rows}
 
@@ -4458,13 +4500,13 @@ def _fl_check(rec, page):
     want = (rec['priority_violations'], rec['priority_foundation_violations'], rec['core_violations'])
     if page['counts'] != want:
         return 'the page is another inspection'
-    if any(line is None for _, _, line in page['rows']):
+    if any(kind is None for _, _, _, kind in page['rows']):
         return 'a cited row has no tier'
-    got = collections_Counter(line[1] for _, _, line in page['rows'])
+    got = collections_Counter(line[1] for _, _, line, kind in page['rows'] if kind == 'counted')
     if (got['priority'], got['priority_foundation'], got['core']) != want:
         return 'cited rows do not add up to the counts'
     items = rec.get('_fl_items')
-    if items is not None and dict(collections_Counter(item for _, item, _ in page['rows'])) != items:
+    if items is not None and dict(collections_Counter(item for _, item, _, _ in page['rows'])) != items:
         return "cited rows do not match the extract's items"
     return None
 
@@ -4497,7 +4539,7 @@ def _fl_read(rec, session=None):
 
 
 def _fl_fill(rec, page):
-    rec['violations'] = [line for _, _, line in page['rows']]
+    rec['violations'] = [line for _, _, line, _ in page['rows'] if line is not None]
 
 
 def _fl_details(results):

@@ -31,11 +31,11 @@ class PageTest(unittest.TestCase):
         page = dp._fl_detail_page(_page('13792052'))
         self.assertEqual(page['date'], '2026-12-04')
         self.assertEqual(page['counts'], (1, 3, 7))
-        self.assertEqual([code for code, _, _ in page['rows']][:3], ['23-24-4', '36-34-5', '36-11-4'])
-        self.assertEqual([item for _, item, _ in page['rows']][-4:], [3, 22, 53, 53])
+        self.assertEqual([code for code, _, _, _ in page['rows']][:3], ['23-24-4', '36-34-5', '36-11-4'])
+        self.assertEqual([item for _, item, _, _ in page['rows']][-4:], [3, 22, 53, 53])
 
     def test_lines_are_the_finding_in_plain_words(self):
-        lines = [line for _, _, line in dp._fl_detail_page(_page('13792052'))['rows']]
+        lines = [line for _, _, line, _ in dp._fl_detail_page(_page('13792052'))['rows']]
         texts = [t for _, _, t in lines]
         self.assertIn('Time/temperature control for safety food cold held at greater than 41 degrees '
                       'Fahrenheit. Iced: American cheese 47F', texts[7])
@@ -50,23 +50,64 @@ class PageTest(unittest.TestCase):
             self.assertNotRegex(t, r'https?://|www\.|\*|\d{3}-\d{4}|^(?:Basic|Intermediate|High Priority) -')
 
     def test_live_roaches_ship_as_written(self):
-        lines = [line for _, _, line in dp._fl_detail_page(_page('13892474'))['rows']]
+        lines = [line for _, _, line, _ in dp._fl_detail_page(_page('13892474'))['rows']]
         self.assertEqual(lines[1][1], 'priority')
         self.assertTrue(lines[1][2].startswith('Roach activity present as evidenced by live roaches found. '
                                                'Observed 7 live roaches around the grease trap'))
         self.assertTrue(dp.has_active_pest_or_sewage(lines[1][2]))
 
     def test_follow_up_and_boilerplate(self):
-        lines = [line for _, _, line in dp._fl_detail_page(_page('13928304'))['rows']]
+        lines = [line for _, _, line, _ in dp._fl_detail_page(_page('13928304'))['rows']]
         self.assertTrue(lines[2][2].startswith('No proof of required state approved employee training provided '
-                                               'for any employees. - From follow-up inspection 2026-10-20:'))
-        lines = [line for _, _, line in dp._fl_detail_page(_page('13878697'))['rows']]
+                                               'for any employees. Follow-up Oct 20, 2026:'))
+        lines = [line for _, _, line, _ in dp._fl_detail_page(_page('13878697'))['rows']]
         self.assertTrue(lines[1][2].startswith('No plan review submitted and approved - renovations were made or '
                                                'are in progress. Establishment does not match'))
         # 'Intermediate - Basic - <sentence>': the first tier word is the state's
         line = dp._fl_detail_page(_page('13786162'))['rows'][0][2]
         self.assertEqual(line[1], 'priority_foundation')
         self.assertTrue(line[2].startswith('Establishment charging operational charges'))
+
+    def test_rows_with_no_tier_in_front(self):
+        # 2026-12-08: about 2% of pages were unread for these rows.
+        # A fire-safety item is in the extract's item counts, in no tier
+        # count, and never a line.
+        page = dp._fl_detail_page(_page('13743651'))
+        self.assertEqual(page['rows'][-1][1:], (46, None, dp.FL_REPORTING_ONLY))
+        rec = _records()['13743651']
+        self.assertIsNone(dp._fl_check(rec, page))
+        dp._fl_fill(rec, page)
+        self.assertEqual(len(rec['violations']), 7)
+        self.assertFalse(any('exit' in t.lower() for _, _, t in rec['violations']))
+        # A complaint visit's line the state did not count: its printed
+        # 'Priority: Basic' is the tier; the counts are the other four lines.
+        page = dp._fl_detail_page(_page('13981522'))
+        code, item, line, kind = page['rows'][-1]
+        self.assertEqual((code, item, kind, line[1]), ('06-01-05', 6, 'uncounted', 'core'))
+        self.assertTrue(line[2].startswith('Observed: Time/temperature control for safety food thawed'))
+        self.assertTrue(line[2].endswith('Corrected during inspection.'))
+        rec = _records()['13981522']
+        self.assertIsNone(dp._fl_check(rec, page))
+        dp._fl_fill(rec, page)
+        self.assertEqual(len(rec['violations']), 5)
+        for _, _, t in rec['violations']:
+            self.assertNotIn('Priority:', t)
+        # 'On- Site' is the same flag
+        self.assertTrue(rec['violations'][0][2].endswith('Corrected during inspection.'))
+        # A licensing visit's carried item: tier after it, a follow-up with
+        # no words of its own leaves nothing behind.
+        page = dp._fl_detail_page(_page('13983613'))
+        self.assertEqual([k for _, _, _, k in page['rows']], ['counted', 'uncounted'])
+        line = page['rows'][1][2]
+        self.assertEqual(line[1], 'priority')
+        self.assertEqual(line[2], 'Observed: Vacuum breaker missing at splitter added to mop sink and black '
+                                  'spray hose is attached.')
+        self.assertIsNone(dp._fl_check(_records()['13983613'], page))
+
+    def test_a_row_with_no_tier_anywhere_is_unread(self):
+        page = dp._fl_detail_page(_page('13792052').replace('Basic - ', '', 1))
+        self.assertIn(None, [k for _, _, _, k in page['rows']])
+        self.assertEqual(dp._fl_check(_records()['13792052'], page), 'a cited row has no tier')
 
     def test_shell_page_is_no_inspection(self):
         self.assertIsNone(dp._fl_detail_page('<html><body>Licensee Details</body></html>'))
@@ -75,7 +116,7 @@ class PageTest(unittest.TestCase):
 class CheckTest(unittest.TestCase):
     def test_every_fixture_page_matches_its_counts(self):
         recs = _records()
-        self.assertEqual(len(recs), 5)
+        self.assertEqual(len(recs), 8)
         for visit, rec in recs.items():
             self.assertIsNone(dp._fl_check(rec, dp._fl_detail_page(_page(visit))), visit)
 
@@ -128,9 +169,12 @@ class DetailsTest(unittest.TestCase):
     def test_lines_fill_and_the_page_is_the_record(self):
         recs = list(_records().values())
         out = dp._fl_details(recs)
-        self.assertEqual(len(out), 5)
+        self.assertEqual(len(out), 8)
         for rec in out:
-            self.assertEqual(len(rec['violations']), rec['total_violations'])
+            # one line per counted row; the complaint and licensing visits
+            # have one more each that the state did not count
+            extra = 1 if any(f'InspVisitID={v}&' in rec['source_url'] for v in ('13981522', '13983613')) else 0
+            self.assertEqual(len(rec['violations']), rec['total_violations'] + extra)
             self.assertIn('inspectionDetail.asp?InspVisitID=', rec['source_url'])
         self.assertEqual(dp._FRESHNESS_HOLDS, {})
 
@@ -138,7 +182,7 @@ class DetailsTest(unittest.TestCase):
         recs = list(_records().values())
         _Session.down = {'13892474'}
         out = dp._fl_details(recs)
-        self.assertEqual(len(out), 4)
+        self.assertEqual(len(out), 7)
         self.assertNotIn('13892474', [r['source_url'].split('=')[1].split('&')[0] for r in out])
         held = dp._FRESHNESS_HOLDS['Florida DBPR']
         self.assertEqual(list(held), ['2026-08-27|fl_3770620_1'])
@@ -147,7 +191,7 @@ class DetailsTest(unittest.TestCase):
         dp._FRESHNESS['sources']['Florida DBPR'] = {
             'hold': {'date': '2026-08-27', 'failures': {'2026-08-27|fl_3770620_1': 2}}}
         out = dp._fl_details(list(_records().values()))
-        self.assertEqual(len(out), 5)
+        self.assertEqual(len(out), 8)
         bare = [r for r in out if 'InspVisitID=13892474' in r['source_url']][0]
         self.assertEqual(bare['violations'], [])
         self.assertEqual(bare['risk_score'], _records()['13892474']['risk_score'])   # the counts' score
@@ -156,7 +200,7 @@ class DetailsTest(unittest.TestCase):
         _Session.down = {'13892474'}
         with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': '2026-09-30'}):
             out = dp._fl_details(list(_records().values()))
-        self.assertEqual(len(out), 4)
+        self.assertEqual(len(out), 7)
         self.assertEqual(dp._FRESHNESS_HOLDS, {})
 
     def test_deadline_drops_without_counting(self):
