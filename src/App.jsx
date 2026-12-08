@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { ensureVettedFields, coordsPlausible } from './grading.js';
 import { bboxParam } from './areaGrid.js';
-import { probeApi, fetchBboxFromApi, fetchAreaFromApi, fetchRestaurantDetail } from './api.js';
+import { probeApi, fetchBboxFromApi, fetchAreaFromApi, fetchRestaurantDetail, fetchMapCells } from './api.js';
+import { showCells, filterCells, countInBounds, boxCovered } from './mapCells.js';
 import { PLACES, PLACE_BY_ID, PLACES_ENVELOPE, inBox, placeContains } from './places.js';
 import GradeBadge from './components/GradeBadge.jsx';
 import RestaurantMap from './components/RestaurantMap.jsx';
@@ -22,7 +23,7 @@ const VIEWPORT_ZOOM = 9;
 
 // What the GPS button says when a tap finds no location (see locateControl.js)
 const LOCATE_MESSAGES = {
-  denied: 'Location access is off for this site. Turn it on in your browser or phone settings, then tap the location button again.',
+  denied: 'Location is blocked for this site. On an iPhone: Settings, Privacy & Security, Location Services, then your browser (Safari Websites or Chrome): While Using. Then tap the location button again.',
   unavailable: "Couldn't find your location. Make sure Location Services is on, then try again.",
   unsupported: "This browser can't share your location.",
 };
@@ -81,6 +82,10 @@ export default function App() {
   const apiAvailableRef = useRef(false);
   const knownIdsRef = useRef(new Set());
   const coveredBoxesRef = useRef([]); // boxes fully fetched (not row-capped)
+  // Bumped whenever coveredBoxesRef changes, so "is the view complete?" recomputes
+  const [coverTick, setCoverTick] = useState(0);
+  // The database's true totals per grid cell, for the zoomed-out map (mapCells.js)
+  const [mapCells, setMapCells] = useState(null);
   const inFlightRef = useRef(new Set());
   const loadedAreasRef = useRef(new Set()); // cities/metros fully loaded
   // The last around-the-user load: where it was asked from, and for which cells
@@ -95,6 +100,14 @@ export default function App() {
   // Set when a fix came from the map's own GPS button — that control moves
   // the camera itself, so the auto-center effect must stand down.
   const gpsFromControlRef = useRef(false);
+  // The on-open location ask: 'asking', 'found', or 'failed' (denied, no fix,
+  // or no answer at all), which offers "Show restaurants near me" instead
+  const [openLocate, setOpenLocate] = useState('asking');
+  const [locatePromptClosed, setLocatePromptClosed] = useState(false);
+  // Where the next GPS-button result came from, for the 'locate' event
+  const locateViaRef = useRef('button');
+  // RestaurantMap fills this with "do what a tap on the GPS button does"
+  const locateRef = useRef(null);
 
   // Theme: 'auto' follows the OS until the user flips the header toggle,
   // after which their choice is persisted. index.html applies the same
@@ -166,18 +179,61 @@ export default function App() {
     setUserPos(pos);
   }, []);
 
+  // On open: ask for the location once, quickly, then watch it precisely.
+  // Until 2026-12-08 this was a single high-accuracy watch whose errors were
+  // dropped: an iPhone that answered "unavailable" (they do, now and then, on
+  // a first ask), timed out on a GPS fix indoors, or never showed the prompt
+  // left the map on the whole country with no word and no way back but the
+  // small GPS button (Jordan's phone, 2026-12-07). Now a coarse fix (Wi-Fi or
+  // cell tower, or one from the last two minutes) centers the map, a failed
+  // ask is retried once, the precise watch follows for the at-restaurant
+  // alert, and when nothing works within twelve seconds the map offers
+  // "Show restaurants near me" (a tap re-asks, which re-prompts where the
+  // browser allows it, and explains a block). Each outcome is a 'locate'
+  // event with via 'load': whether a fix was found, never where.
   useEffect(() => {
-    if (!navigator.geolocation) return;
-    const watchId = navigator.geolocation.watchPosition(
-      pos => applyUserPos({
-        lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy,
-      }),
-      () => {}, // denied/unavailable — keep the default framing
-      // High accuracy so the low-score alert can tell neighbours apart. The
-      // watch only runs while the page is open.
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    let settled = false;
+    const settle = result => {
+      if (settled) return;
+      settled = true;
+      track('locate', { result, via: 'load' });
+      setOpenLocate(result === 'found' ? 'found' : 'failed');
+    };
+    if (!navigator.geolocation) { settle('unsupported'); return undefined; }
+    let watchId = null;
+    let retryTimer = null;
+    let tries = 0;
+    const onPos = pos => {
+      settle('found');
+      applyUserPos({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy });
+    };
+    // High accuracy so the low-score alert can tell neighbours apart. The
+    // watch only runs while the page is open.
+    const startWatch = () => {
+      if (watchId !== null) return;
+      watchId = navigator.geolocation.watchPosition(onPos, err => {
+        if (err && err.code === 1) settle('denied');
+      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+    };
+    const quick = () => navigator.geolocation.getCurrentPosition(
+      pos => { onPos(pos); startWatch(); },
+      err => {
+        if (err && err.code === 1) { settle('denied'); return; }
+        tries += 1;
+        if (tries < 2) { retryTimer = setTimeout(quick, 1500); return; }
+        startWatch(); // a slow GPS may still answer the watch
+        settle(err && err.code === 3 ? 'timeout' : 'unavailable');
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 },
     );
-    return () => navigator.geolocation.clearWatch(watchId);
+    quick();
+    // A prompt nobody answered, or a browser that never asked
+    const noAnswer = setTimeout(() => settle('no_answer'), 12000);
+    return () => {
+      clearTimeout(noAnswer);
+      clearTimeout(retryTimer);
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    };
   }, [applyUserPos]);
 
   // Once we know where the user is, "nearest first" is the most useful
@@ -190,7 +246,7 @@ export default function App() {
   // there itself, so just record the position (it powers the you-are-here
   // dot, "Nearest first" sorting, and the distance on preview cards).
   const handleGeolocate = useCallback(pos => {
-    if (!gpsFromControlRef.current) track('locate', { result: 'found' });
+    if (!gpsFromControlRef.current) track('locate', { result: 'found', via: locateViaRef.current });
     gpsFromControlRef.current = true;
     applyUserPos(pos);
   }, [applyUserPos]);
@@ -199,14 +255,23 @@ export default function App() {
   // stays live, so the fix is a settings change and one more tap away.
   const [locateNotice, setLocateNotice] = useState(null); // { text, key }
   const handleGeolocateError = useCallback(kind => {
-    track('locate', { result: kind || 'unavailable' });
+    track('locate', { result: kind || 'unavailable', via: locateViaRef.current });
+    locateViaRef.current = 'button';
     setLocateNotice({ text: LOCATE_MESSAGES[kind] || LOCATE_MESSAGES.unavailable, key: Date.now() });
   }, []);
   useEffect(() => {
     if (!locateNotice) return;
-    const timer = setTimeout(() => setLocateNotice(null), 8000);
+    const timer = setTimeout(() => setLocateNotice(null), 12000);
     return () => clearTimeout(timer);
   }, [locateNotice]);
+  // "Show restaurants near me" (offered when the on-open ask found nothing):
+  // the same as a tap on the GPS button, called inside the tap itself so
+  // the browser sees the user asking
+  const locateFromPrompt = useCallback(() => {
+    setLocatePromptClosed(true);
+    locateViaRef.current = 'prompt';
+    if (locateRef.current) locateRef.current();
+  }, []);
 
   // "Near me": the list and map show only recent C/F grades within half a
   // mile of the user, nearest first. Location is read only while the page
@@ -333,6 +398,8 @@ export default function App() {
       apiAvailableRef.current = true;
       setApiReady(true);
       setDbTotal(total);
+      // The zoomed-out map's true totals (one small, edge-cached request)
+      fetchMapCells().then(cells => { if (cells) setMapCells(cells); });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -393,8 +460,13 @@ export default function App() {
       if (evicted.length) {
         next = pool;
         for (const r of evicted) knownIdsRef.current.delete(r.i);
-        // Dropped areas must load again when revisited
-        coveredBoxesRef.current = [];
+        // Dropped areas must load again when revisited. The area in view
+        // was protected (viewLoadBox), so a view that was complete stays
+        // complete: the map keeps its pins instead of going back to cells.
+        coveredBoxesRef.current = view && view.zoom >= VIEWPORT_ZOOM
+          && boxCovered(coveredBoxesRef.current, view.bounds)
+          ? [view.bounds] : [];
+        setCoverTick(t => t + 1);
         loadedAreasRef.current = new Set(
           [...loadedAreasRef.current].filter(k => k === use.areaKey));
         // The box around the user was kept, the rest of its cells maybe not:
@@ -438,7 +510,7 @@ export default function App() {
     fetchBboxFromApi(place.bbox).then(({ records, truncated }) => {
       mergeRecords(records);
       setLoadingArea(prev => (prev === place.label ? null : prev));
-      if (!truncated) coveredBoxesRef.current.push(place.bbox);
+      if (!truncated) { coveredBoxesRef.current.push(place.bbox); setCoverTick(t => t + 1); }
       if (records.length === 0) loadedAreasRef.current.delete(key); // allow retry
     }).catch(() => {
       loadedAreasRef.current.delete(key);
@@ -515,6 +587,7 @@ export default function App() {
       if (!truncated) {
         coveredBoxesRef.current.push(asked || box);
         if (coveredBoxesRef.current.length > 60) coveredBoxesRef.current.shift();
+        setCoverTick(t => t + 1);
       }
     }).catch(() => { inFlightRef.current.delete(key); });
   }, [mergeRecords]);
@@ -693,6 +766,29 @@ export default function App() {
       : !!debouncedSearch);
   }, [filtered, mapView, debouncedSearch, nearList]);
 
+  // Zoomed out, the records in view are only a sample (data.js keeps each
+  // city's newest; the area in view loads from z9 and up to 5,000 rows a
+  // box), so the map draws its donuts and the header counts from the
+  // database's per-cell totals instead (mapCells.js), until every record in
+  // view has loaded or the map is at street level. A question the cells
+  // cannot answer (an area, an issue, a search, Near me) stays on records.
+  const viewComplete = useMemo(
+    () => !!mapView && boxCovered(coveredBoxesRef.current, mapView.bounds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mapView, coverTick]);
+  const narrowed = !!nearList || cityFilter !== 'all' || !!metroFilter || !!activePlace
+    || infractionFilter.length > 0 || !!debouncedSearch;
+  const cellsOn = showCells({
+    cells: mapCells, zoom: mapView ? mapView.zoom : null, viewComplete, narrowed,
+    viewportZoom: VIEWPORT_ZOOM,
+  });
+  const shownCells = useMemo(
+    () => (cellsOn ? filterCells(mapCells, gradeFilter) : null),
+    [cellsOn, mapCells, gradeFilter]);
+  const cellCount = useMemo(
+    () => (shownCells ? countInBounds(shownCells, mapView ? mapView.bounds : null) : null),
+    [shownCells, mapView]);
+
   // Camera signals: a city/metro/place change re-frames the map to that area
   // (fitSignal — a place fits to its own bounding box, so it frames correctly
   // even before any of its records have loaded); grade/issue/search changes
@@ -816,9 +912,14 @@ export default function App() {
 
   // Banner + scoped items while a co-located stack is open
   const listItems = stack ? stack.records : visible;
+  // Zoomed out, the count is the database's (cells), not the sample's
+  const shownTotal = !stack && cellCount != null ? cellCount : listItems.length;
   const countLabel = nearList
     ? `${listItems.length.toLocaleString()} low ${listItems.length === 1 ? 'score' : 'scores'} within ½ mi`
-    : `${listItems.length.toLocaleString()} restaurants`;
+    : `${shownTotal.toLocaleString()} ${shownTotal === 1 ? 'restaurant' : 'restaurants'}`;
+  const showLocatePrompt = openLocate === 'failed' && !userPos && !locatePromptClosed
+    && !selectedRestaurant && !searchOpen && !nearMe && !locateNotice
+    && cityFilter === 'all' && !metroFilter && !activePlace;
   const emptyState = nearList
     ? <NearMeEmpty locating={!userPos} />
     : <EmptyState areaLabel={areaLabel} />;
@@ -874,6 +975,8 @@ export default function App() {
           onGeolocate={handleGeolocate}
           onGeolocateError={handleGeolocateError}
           userPos={userPos}
+          cells={shownCells}
+          locateRef={locateRef}
         />
       </div>
 
@@ -966,9 +1069,9 @@ export default function App() {
               selected={preview?.i === r.i || selectedRestaurant?.i === r.i}
             />
           ))}
-          {listItems.length > 100 && (
+          {shownTotal > 100 && listItems.length > 0 && (
             <p className="p-4 text-center text-xs text-slate-400">
-              Showing 100 of {listItems.length.toLocaleString()} — zoom in or search to narrow.
+              Showing {Math.min(100, listItems.length)} of {shownTotal.toLocaleString()}. Zoom in or search to narrow.
             </p>
           )}
           {listItems.length === 0 && emptyState}
@@ -1026,6 +1129,36 @@ export default function App() {
           onUpgrade={upgradeRecord}
           sourceAreas={sourceAreas}
         />
+      )}
+
+      {/* The on-open location ask found nothing: offer it as a tap */}
+      {showLocatePrompt && (
+        <div className="fixed inset-x-0 md:left-[416px] top-[calc(env(safe-area-inset-top)+132px)] md:top-[124px] z-30 flex justify-center pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-white dark:bg-slate-800 shadow-xl shadow-slate-900/20 ring-1 ring-slate-900/5 dark:ring-white/10 animate-fade-in">
+          <button
+            type="button"
+            onClick={locateFromPrompt}
+            className="flex items-center gap-2 h-11 pl-4 pr-2 text-[15px] font-bold text-slate-900 dark:text-white whitespace-nowrap"
+          >
+            <svg className="w-5 h-5 text-brand-600 dark:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+              <circle cx="12" cy="12" r="7.5" />
+            </svg>
+            Show restaurants near me
+          </button>
+          <button
+            type="button"
+            onClick={() => setLocatePromptClosed(true)}
+            aria-label="Not now"
+            className="h-11 w-10 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+          >
+            <svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true">
+              <path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+            </svg>
+          </button>
+        </div>
+        </div>
       )}
 
       {/* GPS button notice (location blocked or unavailable); tap to dismiss */}

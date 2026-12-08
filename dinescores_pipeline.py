@@ -34817,6 +34817,37 @@ def d1_redirect_sql(old_id, new_id, reason):
             f"WHERE new_id = {q(old_id)} AND {alive};")
 
 
+# The zoomed-out map's true totals (/api/map-cells): every pinned restaurant
+# counted into a grid cell MAP_CELL_DEG degrees square (0.2, about 20 km;
+# ~7,500 cells at 753k restaurants on 2026-12-08), with the cell's grade mix
+# and the mean position of its restaurants, where its donut is drawn. Below
+# street level the browser holds only data.js's sample (about 65k) and what
+# it loads for the area in view, so before these the donuts and the list
+# header said "60,347 restaurants" for the whole country. floor() written
+# with CAST so it needs no SQLite math functions (negative longitudes).
+# Only points inside the boxes the map accepts count (the lower 48, Hawaii,
+# Alaska: CONUS_BOUNDS and OUTSIDE_CONUS_BOUNDS in src/grading.js); one
+# stray pin in the Pacific off Mexico made a cell of its own.
+MAP_CELL_DEG = 0.2
+D1_MAP_CELLS_SQL = """\
+CREATE TABLE IF NOT EXISTS map_cells (
+  gy INTEGER, gx INTEGER, lat REAL, lng REAL, n INTEGER, a INTEGER,
+  b INTEGER, c INTEGER, f INTEGER, PRIMARY KEY (gy, gx)
+);
+DELETE FROM map_cells;
+INSERT INTO map_cells SELECT gy, gx, ROUND(AVG(lat), 4), ROUND(AVG(lng), 4),
+  COUNT(*), SUM(vetted_grade = 'A'), SUM(vetted_grade = 'B'),
+  SUM(vetted_grade = 'C'), SUM(vetted_grade = 'F')
+  FROM (SELECT lat, lng, vetted_grade,
+          CAST(lat * 5 AS INTEGER) - (lat * 5 < CAST(lat * 5 AS INTEGER)) AS gy,
+          CAST(lng * 5 AS INTEGER) - (lng * 5 < CAST(lng * 5 AS INTEGER)) AS gx
+        FROM restaurants
+        WHERE (lat BETWEEN 24.3 AND 49.5 AND lng BETWEEN -125.5 AND -66.5)
+           OR (lat BETWEEN 18.8 AND 22.35 AND lng BETWEEN -160.4 AND -154.7)
+           OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9))
+  GROUP BY gy, gx;
+"""
+
 # /api/cities reads this precomputed index instead of grouping the whole
 # restaurants table per request: at 500k rows the GROUP BY took ~3 s and
 # ~1M rows read, and uncached requests failed with Worker error 1101
@@ -34848,7 +34879,7 @@ DELETE FROM state_index;
 INSERT INTO state_index SELECT state, COUNT(*), COUNT(DISTINCT city),
   MAX(inspection_date) FROM restaurants
   WHERE state IS NOT NULL AND state != '' GROUP BY state;
-"""
+""" + D1_MAP_CELLS_SQL
 
 D1_BATCH_ROWS = 40       # max rows per multi-row INSERT
 D1_RECOUNT_IDS = 500     # restaurant ids per inspection_count recount statement

@@ -3,6 +3,7 @@ import { reopenedLabel } from '../reopened.js';
 import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
 import LocateControl from '../locateControl.js';
+import { cellsGeojson, cellDonutProps } from '../mapCells.js';
 import { buildBasemapStyle, basemapVisibility, OFM_GLYPHS_URL } from '../basemap/style.js';
 import positronStyle from '../basemap/openfreemap-positron.json';
 import darkStyle from '../basemap/openfreemap-dark.json';
@@ -34,6 +35,9 @@ const DONUT_KEYS = ['safe', 'good', 'caution', 'avoid'];
 // renders the raw splat, and the GeoJSON source's own maxzoom must be above
 // CLUSTER_MAX_ZOOM or clustering stops at the source's last tile.
 const CLUSTER_MAX_ZOOM = 19;
+
+// The records' layers, hidden while the map shows cells (src/mapCells.js)
+const RECORD_LAYERS = ['clusters', 'selected-halo', 'unclustered-point', 'unclustered-letter'];
 const MAP_MAX_ZOOM = 19.9;
 
 /**
@@ -252,11 +256,16 @@ function createDonutChart(props, dark, minR) {
  * `userPos` ({ lat, lng }) places the pulsing you-are-here dot — a custom
  * marker, so it shows for the automatic on-load fix too.
  * `dark` switches the basemap flavor, label colors, and donut centers live.
+ * `cells` (src/mapCells.js, or null) switches the map to the database's
+ * true totals: donuts drawn from grid cells, the records' pins and donuts
+ * hidden. App passes them while the records in view are only a sample.
+ * `locateRef` (a ref) receives a function that does what a tap on the GPS
+ * button does, for App's "Show restaurants near me" prompt.
  */
 export default function RestaurantMap({
   restaurants, onMarkerClick, onBackgroundClick, onStackClick, onViewportChange,
   fitSignal, fitBox = null, narrowSignal, flyTo, selectedId, dark = false,
-  onGeolocate, onGeolocateError, userPos,
+  onGeolocate, onGeolocateError, userPos, cells = null, locateRef = null,
 }) {
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
@@ -278,6 +287,8 @@ export default function RestaurantMap({
   const darkRef = useRef(dark); // read live by donut redraws (closures below)
   darkRef.current = dark;
   const gpsCenteredRef = useRef(false);
+  const cellsModeRef = useRef(false); // donuts from `cells`, not the records
+  const syncDonutsRef = useRef(null);
   const userMarkerRef = useRef(null);
   const didInitialFitRef = useRef(false);
   const narrowInitRef = useRef(true);
@@ -314,7 +325,7 @@ export default function RestaurantMap({
     // GPS button: zooms to the user and follows them live until they pan.
     // It draws no dot of its own; the userPos marker (below) is the single
     // you-are-here dot, fed by both the on-load watch and this control.
-    map.addControl(new LocateControl({
+    const locateControl = new LocateControl({
       onFix: pos => {
         // Every fix moves the dot at once (App only re-sorts the list after
         // ~25m of movement, so userPos alone would lag the followed camera).
@@ -331,7 +342,9 @@ export default function RestaurantMap({
           ? [(inset.left - inset.right) / 2, (inset.top - inset.bottom) / 2]
           : [0, 0];
       },
-    }), 'bottom-right');
+    });
+    map.addControl(locateControl, 'bottom-right');
+    if (locateRef) locateRef.current = () => locateControl.locate();
 
     map.on('load', () => setMapLoaded(true));
 
@@ -543,19 +556,26 @@ export default function RestaurantMap({
       const cache = donutsRef.current.byPos;
       const seen = {};
       const seenClusters = {};
+      // Cells mode: every rendered cell feature is a donut, a cluster of
+      // cells or a lone cell (src/mapCells.js); records mode: clusters only
+      const cellsMode = cellsModeRef.current && !!map.getLayer('cell-anchor');
       let feats = [];
       try {
-        feats = map.queryRenderedFeatures({ layers: ['clusters'] });
+        feats = map.queryRenderedFeatures({ layers: [cellsMode ? 'cell-anchor' : 'clusters'] });
       } catch (e) { return; }
       const zb = Math.round(map.getZoom());
       // Donuts must read as ≥ the individual markers beside them
       const minR = radiusAtZoom(map.getZoom(), densityRef.current) + 3;
       for (const f of feats) {
-        const props = f.properties;
-        if (!props.cluster || seenClusters[props.cluster_id]) continue;
-        seenClusters[props.cluster_id] = true;
+        const raw = f.properties;
+        // A lone cell is a feature, not a cluster; a tile buffer can return
+        // the same one twice
+        const fid = raw.cluster ? `c${raw.cluster_id}` : `k${raw.k}`;
+        if ((!cellsMode && !raw.cluster) || seenClusters[fid]) continue;
+        seenClusters[fid] = true;
+        const props = cellsMode ? { ...cellDonutProps(raw), cluster_id: raw.cluster_id } : raw;
         const coords = f.geometry.coordinates;
-        const key = donutPosKey(coords, zb, seen);
+        const key = (cellsMode ? 'g' : 'r') + donutPosKey(coords, zb, seen);
         const sig = `${props.point_count}|${props.safe || 0}|${props.good || 0}|${props.caution || 0}|` +
           `${props.avoid || 0}|${donutRadius(props.point_count, minR)}`;
         let entry = cache[key];
@@ -580,6 +600,18 @@ export default function RestaurantMap({
           };
           const ent = entry; // click reads LIVE cluster id/coords from the entry
           el.addEventListener('click', () => {
+            if (ent.cells) {
+              // A cells donut: zoom toward it. A lone cell has no expansion
+              // zoom; its records take over once they are complete in view.
+              if (ent.clusterId == null) {
+                map.easeTo({ center: ent.coords, zoom: Math.min(Math.max(map.getZoom() + 2, 9), 12) });
+                return;
+              }
+              Promise.resolve(map.getSource('cells').getClusterExpansionZoom(ent.clusterId))
+                .then(zoom => map.easeTo({ center: ent.coords, zoom: Math.min(zoom, 12) }))
+                .catch(() => {});
+              return;
+            }
             const src = map.getSource('restaurants');
             const id = ent.clusterId;
             // v4 returns Promises (the callback forms are gone)
@@ -609,6 +641,7 @@ export default function RestaurantMap({
         }
         entry.clusterId = props.cluster_id;
         entry.coords = coords;
+        entry.cells = cellsMode;
         seen[key] = true;
       }
       for (const key of Object.keys(cache)) {
@@ -641,13 +674,15 @@ export default function RestaurantMap({
     // cover cluster recomposition. ('render' alone misses source loads that
     // complete while the map is idle — it stops firing between frames.)
     const syncDonuts = () => {
-      if (map.getSource('restaurants') && map.isSourceLoaded('restaurants')) {
+      const srcId = cellsModeRef.current && map.getSource('cells') ? 'cells' : 'restaurants';
+      if (map.getSource(srcId) && map.isSourceLoaded(srcId)) {
         updateDonuts();
         updateDensity();
       }
     };
+    syncDonutsRef.current = syncDonuts;
     map.on('sourcedata', e => {
-      if (e.sourceId === 'restaurants' && e.isSourceLoaded) syncDonuts();
+      if ((e.sourceId === 'restaurants' || e.sourceId === 'cells') && e.isSourceLoaded) syncDonuts();
     });
     map.on('move', syncDonuts);
     map.on('moveend', syncDonuts);
@@ -677,6 +712,55 @@ export default function RestaurantMap({
     map.on('mouseenter', 'unclustered-point', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'unclustered-point', () => { map.getCanvas().style.cursor = ''; });
   }, [restaurants, mapLoaded, onMarkerClick]);
+
+  // Cells mode (src/mapCells.js): the database's true totals while the
+  // records in view are only a sample. The cells have their own clustered
+  // source, summed per cluster; the records' layers hide, so no pin or donut
+  // of the sample shows beside them. Runs after the data effect above, which
+  // creates the records' layers on the same first pass.
+  const shownCellsRef = useRef(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoaded || !map.getSource('restaurants')) return;
+    const on = !!(cells && cells.length);
+    if (on && shownCellsRef.current !== cells) {
+      shownCellsRef.current = cells;
+      const data = cellsGeojson(cells);
+      if (map.getSource('cells')) {
+        map.getSource('cells').setData(data);
+      } else {
+        map.addSource('cells', {
+          type: 'geojson',
+          data,
+          cluster: true,
+          clusterRadius: 45,
+          clusterMaxZoom: 12,
+          maxzoom: 13,
+          clusterProperties: {
+            total: ['+', ['get', 'n']],
+            safe: ['+', ['get', 'a']],
+            good: ['+', ['get', 'b']],
+            caution: ['+', ['get', 'c']],
+            avoid: ['+', ['get', 'f']],
+          },
+        });
+        // Invisible anchor, like 'clusters': rendered so queryRenderedFeatures
+        // returns exactly this zoom's cells and clusters of cells
+        map.addLayer({
+          id: 'cell-anchor',
+          type: 'circle',
+          source: 'cells',
+          paint: { 'circle-radius': 1, 'circle-opacity': 0.01 },
+        });
+      }
+    }
+    cellsModeRef.current = on;
+    if (map.getLayer('cell-anchor')) map.setLayoutProperty('cell-anchor', 'visibility', on ? 'visible' : 'none');
+    for (const id of RECORD_LAYERS) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'none' : 'visible');
+    }
+    if (syncDonutsRef.current) syncDonutsRef.current();
+  }, [cells, mapLoaded]);
 
   // Selection follows whichever restaurant is previewed/open: halo behind
   // its disc, and its letter jumps to top collision priority so the marker
