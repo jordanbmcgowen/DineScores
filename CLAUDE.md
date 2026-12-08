@@ -358,7 +358,8 @@ Cloudflare Pages builds on deploy, serves public/
   A/B/C/F (`calculate_vetted_grade`; an F can be forced by severe violation
   text regardless of score). `write_data_js` merges into the existing
   data.js at restaurant level; `write_d1_sql` emits idempotent SQL
-  (INSERT-upserts; inspections keyed by restaurant+date).
+  (INSERT-upserts; inspections keyed by restaurant, date and the source's
+  visit key, see the same-day invariant).
 
 ## Deploy model
 
@@ -995,12 +996,31 @@ read yet. The ones worth building next:
   never a grade).
   `make_restaurant_id(name, address, city)` is the stable join key across
   data.js, D1, and the API — don't change its inputs.
-- **One inspection per restaurant per day: the worst.** Several permits can
-  share a name and an address (Disneyland's food stands, a grocery's deli and
-  bakery counters), so they share a restaurant id, and D1 keys inspections by
-  restaurant + date. `_same_day_rank` picks the worst of that day (an F
-  first, then the lowest score) in both output paths, so the pick no longer
-  depends on fetch order. Records kept from earlier runs keep their history
+- **Every report of a day is stored; the grade counts each day once, at its
+  worst** (since 2026-12-08). Several permits can share a name and an address
+  (Disneyland's food stands, a grocery's deli and bakery counters), so they
+  share a restaurant id, and a routine visit and a same-day follow-up are two
+  reports. D1 keys an inspection by restaurant, date and the source's own
+  visit key (`_d1_report_identity`: `<restaurant>_<YYYYMMDD>_<hash>` of the
+  source_id, plus the inspection type when the source_id is a made-up
+  place-and-day key ending in the date); a row stored under the old
+  restaurant + date id is kept and updated when it is the same report (same
+  source_id; same type too for a made-up key). The grade, `h` and the
+  weighting still take one report per date, the worst (`_same_day_rank`: an
+  F first, then the lowest score), and across runs a cleaner report of the
+  same day never replaces a worse one (D1's restaurant upsert;
+  `_compact_day_rank` in the data.js merge, where a record built this run
+  has no `vg` yet), while a re-read of the SAME report (same source_url /
+  `url`) does. Before, a follow-up shipped a week after its routine visit
+  overwrote it (Tennessee, found 2026-12-08). **A source_id must be stable
+  across runs**: one that changes for the same visit files a new row every
+  run. Arlington's layer renumbers its OBJECTIDs on every reload, so its key
+  is place and day (`_arlington_visit_key`; the 3,444 stored rows were
+  re-keyed by `data/d1_seed_2026-12-08_arlington_source_ids.sql.gz`). The
+  history API, restaurant pages and `/api/v1` list a day's follow-ups first
+  (`functions/_lib/inspection_order.js`); the card's summary describes the
+  report its grade came from (`inspectionForGrade`). `inspection_count` in D1
+  counts stored reports. Records kept from earlier runs keep their history
   until the restaurant is fetched again.
 - **A snapshot source re-reads instead of holding.** Williamson County's
   zip is one GET holding the whole history, and a pre-opening inspection

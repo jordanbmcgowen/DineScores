@@ -180,6 +180,37 @@ class SameDayTests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT inspection_type FROM inspections ORDER BY inspection_type')
                              .fetchall(), [('Follow-Up',), ('Routine',)])
 
+    def _merge_week(self, new_rec, old_url='https://example.test/ROUTINE', old_vg='B'):
+        """An earlier data.js holding a B 86 for 2026-10-07, then this run's record."""
+        d = tempfile.mkdtemp()
+        rid = dp.make_restaurant_id(new_rec['name'], new_rec['address'], new_rec['city'])
+        old = [{'n': new_rec['name'], 'a': new_rec['address'], 'c': new_rec['city'], 's': 'CA',
+                'd': '2026-10-07', 'rs': 86, 'vg': old_vg, 'h': [['2026-10-07', 86]], 'i': rid,
+                'lt': 33.81, 'ln': -117.92}]
+        if old_url:
+            old[0]['url'] = old_url
+        with open(f'{d}/old.js', 'w') as f:
+            f.write('window.DATA = ' + json.dumps(old) + ';\n')
+        dp.write_data_js([new_rec], f'{d}/new.js', merge_from=f'{d}/old.js')
+        return read_js(f'{d}/new.js')[0]
+
+    def test_data_js_a_later_cleaner_report_of_the_day_does_not_replace_the_worse(self):
+        for old_url in ('https://example.test/ROUTINE', None):      # url dropped past the budget
+            r = self._merge_week(inspection(DEBRIS, 95, 'RECHECK'), old_url=old_url)
+            self.assertEqual((r['rs'], r['vg'], r['h']), (86, 'B', [['2026-10-07', 86]]))
+
+    def test_data_js_a_later_f_report_of_the_day_replaces_a_cleaner_one(self):
+        # A record built this run has no grade yet: its F is read from its lines.
+        live = inspection('Observed live cockroaches in the kitchen.', 95, 'COMPLAINT')
+        for old_url in ('https://example.test/ROUTINE', None):
+            r = self._merge_week(dict(live), old_url=old_url)
+            self.assertEqual((r['rs'], r['vg'], r['h']), (95, 'F', [['2026-10-07', 95]]))
+
+    def test_data_js_a_re_read_of_the_same_report_still_replaces_it(self):
+        fixed = inspection(DEBRIS, 95, 'ROUTINE')                  # same url as the stored record
+        r = self._merge_week(fixed)
+        self.assertEqual((r['rs'], r['h']), (95, [['2026-10-07', 95]]))
+
     def test_records_kept_from_earlier_runs_keep_their_history(self):
         # The rule needs the inspections themselves; an older record's history
         # is left as it is until the restaurant is fetched again, so its card
@@ -225,3 +256,51 @@ class KeptRecordGradeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ArlingtonKeyTests(unittest.TestCase):
+    """Arlington's layer renumbers its OBJECTIDs on every reload: a visit is
+    keyed by place and day, and the stored rows were re-keyed to match."""
+
+    SEED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        'data', 'd1_seed_2026-12-08_arlington_source_ids.sql.gz')
+
+    def row(self, oid, score=80):
+        return {'OBJECTID': oid, 'FacilityName': 'TAQUERIA ACAPULQUITO BAR & GRILL',
+                'PropertyAddress': '505 E ABRAM ST  SUITE B', 'InspectionScore': str(score)}
+
+    def record(self, attrs, date='2026-06-23'):
+        name = attrs['FacilityName'].strip()
+        return {'name': name.title(), 'address': attrs['PropertyAddress'].strip().title(),
+                'city': 'Arlington', 'state': 'TX', 'zip': '', 'latitude': 32.73, 'longitude': -97.1,
+                'inspection_date': date, 'original_score': int(attrs['InspectionScore']),
+                'risk_score': int(attrs['InspectionScore']), 'violations': [],
+                'inspection_type': 'Food Establishment Inspection', 'results': 'Pass with Followup',
+                'source': 'Arlington Open Data', 'source_url': dp.ARLINGTON_SOURCE_URL,
+                'source_id': dp._arlington_visit_key(name, attrs, date), 'metro': 'DFW'}
+
+    def test_the_key_survives_a_reload(self):
+        a, b = self.record(self.row(1296)), self.record(self.row(4410))
+        self.assertEqual(a['source_id'], b['source_id'])
+        rid = dp.make_restaurant_id(a['name'], a['address'], a['city'])
+        self.assertEqual(a['source_id'], f'arlington_{rid}_20260623')
+
+    def test_stored_rows_are_re_keyed_and_the_next_run_updates_them(self):
+        rec = self.record(self.row(1296))
+        rid = dp.make_restaurant_id(rec['name'], rec['address'], rec['city'])
+        legacy = dp.make_inspection_id(rid, rec['inspection_date'])
+        with sqlite3.connect(':memory:') as db, tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'run.sql')
+            dp.write_d1_sql([dict(rec, source_id='arlington_1296')], path)   # what the old code stored
+            db.executescript(open(path).read())
+            db.execute('UPDATE inspections SET id = ?', (legacy,))
+            seed = gzip.open(self.SEED, 'rt').read()
+            db.executescript(seed)
+            db.executescript(seed)                                            # idempotent
+            self.assertEqual(db.execute('SELECT source_id FROM inspections').fetchall(),
+                             [(rec['source_id'],)])
+            for oid in (4410, 977):                                           # two later reloads
+                dp.write_d1_sql([self.record(self.row(oid))], path)
+                db.executescript(open(path).read())
+            self.assertEqual(db.execute('SELECT id FROM inspections').fetchall(), [(legacy,)])
+            self.assertEqual(db.execute('SELECT inspection_count FROM restaurants').fetchone(), (1,))

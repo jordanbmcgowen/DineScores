@@ -11406,6 +11406,18 @@ ARLINGTON_SOURCE_URL = 'https://opendata.arlingtontx.gov/datasets/arlingtontx::f
 ARLINGTON_REOPENED_RE = re.compile(r'^\s*reopened by coa\s*$', re.I)
 
 
+def _arlington_visit_key(name, attrs, date_str):
+    """The layer has no inspection id, and its OBJECTIDs are renumbered on
+    every reload (all 17 sampled stored ids differed from the live layer on
+    2026-12-08), so the key is the place and the day. It ends with the date,
+    so D1 tells two visits of one day apart by their type
+    (`_d1_report_identity`); stored rows were re-keyed the same way by
+    data/d1_seed_2026-12-08_arlington_source_ids.sql.gz."""
+    rid = make_restaurant_id(name.title(), (attrs.get('PropertyAddress') or '').strip().title(),
+                             'Arlington')
+    return f"arlington_{rid}_{date_str.replace('-', '')}"
+
+
 def fetch_arlington(since_date=None, limit=None):
     """
     Fetch Arlington, TX food establishment inspections from the city's ArcGIS
@@ -11474,7 +11486,7 @@ def fetch_arlington(since_date=None, limit=None):
                         'followup_status': 'cleared_to_reopen',
                         'source': 'Arlington Open Data',
                         'source_url': ARLINGTON_SOURCE_URL,
-                        'source_id': f"arlington_{a.get('OBJECTID', '')}",
+                        'source_id': _arlington_visit_key(name, a, date_str),
                         'metro': 'DFW',
                     })
                 continue
@@ -11498,7 +11510,7 @@ def fetch_arlington(since_date=None, limit=None):
                 'results': a.get('Attempt', ''),
                 'source': 'Arlington Open Data',
                 'source_url': ARLINGTON_SOURCE_URL,
-                'source_id': f"arlington_{a.get('OBJECTID', '')}",
+                'source_id': _arlington_visit_key(name, a, date_str),
                 'metro': 'DFW',
             })
             if limit and len(results) >= limit:
@@ -34300,6 +34312,21 @@ def _same_day_rank(insp):
             insp.get('total_violations') or 0, str(insp.get('source_id') or ''))
 
 
+def _compact_day_rank(rec):
+    """_same_day_rank for a compact data.js record, as D1's restaurant upsert
+    compares two reports of one day: (F, -score), higher = worse. A record
+    built this run has no 'vg' yet, so its F is read from its own lines and
+    Jev reading; one loaded back from data.js has only its stored grade."""
+    rs = rec.get('rs')
+    rs = rs if isinstance(rs, (int, float)) else 100
+    if rec.get('v') is not None:
+        cap = _text_cap(build_violation_text([tuple(v) for v in rec.get('v') or []]),
+                        rec.get('_jev') or {})
+    else:
+        cap = 'F' if rec.get('vg') == 'F' else None
+    return (calculate_vetted_grade(rs) == 'F' or cap == 'F', -rs)
+
+
 def _one_per_day(inspections):
     """Newest first, one inspection per date (the worst of that day)."""
     ordered = sorted(inspections, key=lambda i: (i.get('inspection_date') or '', _same_day_rank(i)),
@@ -34560,11 +34587,14 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                     continue
                 older = old.get('d') or ''
                 newer = new.get('d') or ''
+                # Another report of the same day (a follow-up posted a week
+                # later) never replaces a worse one; a re-read of the SAME
+                # report does. The url tells them apart where both records
+                # still carry one (data.js drops it past the summaries
+                # budget); without it the worse report stands, as in D1.
                 same_report = bool(new.get('url')) and new.get('url') == old.get('url')
                 keep_prior = (newer == older and not same_report
-                              and ((old.get('vg') == 'F' and new.get('vg') != 'F')
-                                   or (new.get('rs', 0) > old.get('rs', 0)
-                                       and not (new.get('vg') == 'F' and old.get('vg') != 'F'))))
+                              and _compact_day_rank(old) > _compact_day_rank(new))
                 # Combine score histories (dedupe by date, newest first)
                 hist = {d: s for d, s in (old.get('h') or [[old.get('d', ''), old.get('rs', 0)]]) if d}
                 new_dates_added = 0
