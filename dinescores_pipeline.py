@@ -10363,8 +10363,8 @@ def _parse_mhd_record(rec, path, display_name, default_city, default_state,
         # Inspection type / purpose / the county's own result where it
         # publishes one (Arapahoe and Douglas County CO: 'Pass',
         # 'Re-Inspection Required', 'Closed'; most portals have no field)
-        insp_type = (rec.get('inspectionType') or '').strip()
         purpose = _mhd_row_purpose(rec)
+        insp_type = (rec.get('inspectionType') or '').strip() or purpose
         result = str(rec.get('result') or '').strip()
         if not result:
             # CDPHE, Pueblo and Mesa County put the same verdict in
@@ -34558,17 +34558,24 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                     by_id[new['i']] = new
                     added += 1
                     continue
+                older = old.get('d') or ''
+                newer = new.get('d') or ''
+                same_report = bool(new.get('url')) and new.get('url') == old.get('url')
+                keep_prior = (newer == older and not same_report
+                              and ((old.get('vg') == 'F' and new.get('vg') != 'F')
+                                   or (new.get('rs', 0) > old.get('rs', 0)
+                                       and not (new.get('vg') == 'F' and old.get('vg') != 'F'))))
                 # Combine score histories (dedupe by date, newest first)
                 hist = {d: s for d, s in (old.get('h') or [[old.get('d', ''), old.get('rs', 0)]]) if d}
                 new_dates_added = 0
                 for d, s in (new.get('h') or []):
                     if d and d not in hist:
                         new_dates_added += 1
-                    if d:
+                    if d and not (keep_prior and d == older):
                         hist[d] = s
                 combined = sorted(hist.items(), reverse=True)[:MAX_HISTORY]
                 # Keep whichever record reflects the most recent inspection
-                rec = new if new.get('d', '') >= old.get('d', '') else old
+                rec = new if newer >= older and not keep_prior else old
                 # Never lose coordinates: a re-fetch during a geocoder outage
                 # produces records without lat/lng, but the old record's
                 # coordinates are still valid for the same restaurant id.
@@ -34906,12 +34913,27 @@ def _d1_violation_lines(violations):
     return lines[:D1_VIOLATION_LINES]
 
 
+def _d1_report_identity(rest_id, insp):
+    """Use the source's visit key, not score, findings, or fetch order.
+
+    Some feeds synthesize facility+date keys; those can distinguish a
+    routine and reinspection by type, but not two otherwise identical
+    visits without separate report IDs. Do not invent separate reports.
+    """
+    date = insp['inspection_date']
+    source_id = str(insp.get('source_id') or '').strip()
+    type_disambiguates = not source_id or source_id.endswith((date, date.replace('-', '')))
+    report_type = str(insp.get('inspection_type') or '').strip().lower() if type_disambiguates else ''
+    day_id = make_inspection_id(rest_id, date)
+    key = json.dumps([source_id, report_type], ensure_ascii=True, separators=(',', ':'))
+    return f"{day_id}_{hashlib.sha256(key.encode()).hexdigest()[:20]}", day_id, type_disambiguates
+
+
 def write_d1_sql(all_inspections, output_path, include_schema=True):
     """
-    Write idempotent D1 SQL for this run's inspections: inspection rows first
-    (upserts), then restaurant upserts where the newest inspection wins, and
-    finally inspection_count recomputed from the inspections table for the
-    restaurants in this file only.
+    Write idempotent D1 SQL: retain each source report and count each date
+    once for the grade. Recount the stored reports for affected restaurants.
+    No schema or existing-row rewrite is needed before the next data refresh.
     """
     restaurants = defaultdict(list)
     followups = []
@@ -34932,24 +34954,27 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
     seen_insp_ids = set()
 
     for rest_id, inspections in restaurants.items():
-        # One per date, newest first: the worst of that day (_same_day_rank)
-        by_date = {}
-        for i in sorted(inspections, key=_same_day_rank, reverse=True):
-            d = i.get('inspection_date', '')
-            if d and (d not in by_date):
-                by_date[d] = i
-        ordered = [by_date[d] for d in sorted(by_date, reverse=True)]
+        reports = sorted((i for i in inspections if i.get('inspection_date')),
+                         key=lambda i: (i['inspection_date'], _same_day_rank(i)), reverse=True)
+        # The history stores each visit, but the grade still uses the worst
+        # report of each date, with exactly one weight per calendar day.
+        daily = {}
+        for report in reports:
+            daily.setdefault(report['inspection_date'], report)
+        ordered = list(daily.values())
         if not ordered:
             continue
         latest = ordered[0]
 
-        for i in ordered:
-            insp_id = make_inspection_id(rest_id, i['inspection_date'])
+        for i in reports:
+            insp_id, day_id, type_disambiguates = _d1_report_identity(rest_id, i)
             if insp_id in seen_insp_ids:
                 continue
             seen_insp_ids.add(insp_id)
             insp_rows.append('(' + ','.join([
                 _sql_quote(insp_id),
+                _sql_quote(day_id),
+                _sql_quote(type_disambiguates),
                 _sql_quote(rest_id),
                 _sql_quote(i.get('inspection_date')),
                 _sql_quote(i.get('risk_score', 0)),
@@ -34958,7 +34983,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                 _sql_quote(i.get('results', '')),
                 _sql_json([list(v)[:2] + [str(list(v)[2])[:400]]
                            for v in _d1_violation_lines(i.get('violations'))]),
-                _sql_quote(i.get('source_id', '')),
+                _sql_quote(str(i.get('source_id') or '').strip()),
                 _sql_quote(i.get('source_url', '')),
             ]) + ')')
 
@@ -35013,7 +35038,12 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         "infractions=excluded.infractions, summaries=excluded.summaries, "
         "source=excluded.source, source_url=excluded.source_url, "
         "updated_at=excluded.updated_at "
-        "WHERE excluded.inspection_date >= restaurants.inspection_date;")
+        "WHERE excluded.inspection_date > restaurants.inspection_date "
+        "OR (excluded.inspection_date = restaurants.inspection_date AND ("
+        "(NULLIF(excluded.source_url,'') IS NOT NULL AND excluded.source_url=restaurants.source_url) "
+        "OR (excluded.vetted_grade='F' AND COALESCE(restaurants.vetted_grade,'')!='F') "
+        "OR (excluded.risk_score <= COALESCE(restaurants.risk_score,100) "
+        "AND (COALESCE(restaurants.vetted_grade,'')!='F' OR excluded.vetted_grade='F'))));")
 
     with open(output_path, 'w') as f:
         if include_schema:
@@ -35027,22 +35057,27 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                     " ON CONFLICT(id) DO UPDATE SET inspection_date=excluded.inspection_date, "
                     "status=excluded.status, source_url=excluded.source_url;\n")
         for batch in _d1_row_batches(insp_rows):
-            # Upsert (not INSERT OR IGNORE) so a re-fetch that recovers
-            # violation details heals an inspection row ingested during a
-            # source outage. Post-hardening, fetchers never emit an
-            # inspection whose details failed to load, so an upsert can
-            # only improve a stored row.
-            f.write("INSERT INTO inspections "
+            # Reuse the old day-only row only when it is this same report.
+            # Keep its existing ID and links; a later import containing only
+            # a different visit must never overwrite it. Hash IDs are stable
+            # whether reports arrive together, separately, or with corrections.
+            f.write("WITH incoming(id,day_id,match_type,restaurant_id,inspection_date,"
+                    "risk_score,original_score,inspection_type,results,violations,source_id,source_url)"
+                    " AS (VALUES\n" + ',\n'.join(batch) + ")\n"
+                    "INSERT INTO inspections "
                     "(id,restaurant_id,inspection_date,risk_score,original_score,"
-                    "inspection_type,results,violations,source_id,source_url) VALUES\n"
-                    + ',\n'.join(batch) +
-                    " ON CONFLICT(id) DO UPDATE SET "
-                    "risk_score=excluded.risk_score, "
-                    "original_score=excluded.original_score, "
-                    "inspection_type=excluded.inspection_type, "
-                    "results=excluded.results, "
+                    "inspection_type,results,violations,source_id,source_url) "
+                    "SELECT COALESCE(old.id,n.id),n.restaurant_id,n.inspection_date,n.risk_score,"
+                    "n.original_score,n.inspection_type,n.results,n.violations,n.source_id,n.source_url "
+                    "FROM incoming n LEFT JOIN inspections old ON old.id=n.day_id "
+                    "AND TRIM(COALESCE(old.source_id,''))=n.source_id "
+                    "AND (NOT n.match_type OR LOWER(TRIM(COALESCE(old.inspection_type,'')))="
+                    "LOWER(TRIM(COALESCE(n.inspection_type,'')))) "
+                    "WHERE 1 ON CONFLICT(id) DO UPDATE SET "
+                    "risk_score=excluded.risk_score, original_score=excluded.original_score, "
+                    "inspection_type=excluded.inspection_type, results=excluded.results, "
                     "violations=excluded.violations, "
-                    "source_url=excluded.source_url;\n")
+                    "source_url=COALESCE(NULLIF(excluded.source_url,''),inspections.source_url);\n")
         for batch in _d1_row_batches(rest_rows):
             f.write("INSERT INTO restaurants "
                     "(id,name,address,city,state,zip,lat,lng,metro,inspection_date,"

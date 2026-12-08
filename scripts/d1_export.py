@@ -55,7 +55,19 @@ SELECT r.id, r.name, r.city, r.state, r.metro, r.source, r.inspection_date,
        i.original_score AS insp_original_score, i.violations AS insp_violations
 FROM (SELECT * FROM restaurants WHERE id > ?1 ORDER BY id LIMIT ?2) AS r
 LEFT JOIN inspections AS i
-  ON i.restaurant_id = r.id AND i.inspection_date = r.inspection_date
+  ON i.id = COALESCE(
+    (SELECT visit.id FROM inspections visit
+       WHERE visit.restaurant_id = r.id AND visit.inspection_date = r.inspection_date
+         AND visit.source_url = r.source_url AND visit.risk_score IS r.risk_score
+       ORDER BY visit.id LIMIT 1),
+    (SELECT visit.id FROM inspections visit
+       WHERE visit.restaurant_id = r.id AND visit.inspection_date = r.inspection_date
+         AND visit.risk_score IS r.risk_score AND visit.original_score IS r.original_score
+       ORDER BY visit.id LIMIT 1),
+    (SELECT visit.id FROM inspections visit
+       WHERE visit.restaurant_id = r.id AND visit.inspection_date = r.inspection_date
+       ORDER BY visit.risk_score ASC, visit.id LIMIT 1)
+  )
 ORDER BY r.id
 """
 

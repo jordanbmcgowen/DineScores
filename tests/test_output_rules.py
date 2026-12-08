@@ -1,5 +1,5 @@
 """Output rules for data.js and D1: the public wording of two summary phrases,
-one inspection per restaurant per day (the worst), and a kept record's F.
+same-day history and daily grading, and a kept record's F.
 No network."""
 import gzip
 import json
@@ -125,15 +125,60 @@ class SameDayTests(unittest.TestCase):
         dp.write_d1_sql([self.clean, roach], sql_path, include_schema=False)
         self.assertIn('33.81,-117.92', open(sql_path).read())
 
-    def test_d1_keeps_the_worst_inspection_of_the_day_in_any_order(self):
-        d = tempfile.mkdtemp()
-        for n, order in enumerate(([self.clean, self.roach], [self.roach, self.clean])):
-            path = f'{d}/out{n}.sql'
-            dp.write_d1_sql([dict(i) for i in order], path, include_schema=False)
-            sql = open(path).read()
-            self.assertIn('F9464360', sql)
-            self.assertNotIn('059E8AF0', sql)
-            self.assertIn(",90,90,'C',", sql)    # risk 90, weighted 90, capped at C
+    def test_d1_keeps_both_reports_but_grades_the_worst_in_any_order(self):
+        older = inspection(DEBRIS, 70, 'OLDER', date='2026-10-06')
+        for order in ([self.clean, self.roach, older], [older, self.roach, self.clean]):
+            with sqlite3.connect(':memory:') as db:
+                self._import_sql(db, order)
+                self.assertEqual(db.execute(
+                    'SELECT source_id, risk_score FROM inspections ORDER BY source_id'
+                ).fetchall(), [('059E8AF0', 98), ('F9464360', 90), ('OLDER', 70)])
+                self.assertEqual(db.execute(
+                    'SELECT risk_score, weighted_score, vetted_grade, inspection_count FROM restaurants'
+                ).fetchone(), (90, dp.compute_weighted_score([self.roach, older]), 'C', 3))
+
+    @staticmethod
+    def _import_sql(db, rows):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, 'refresh.sql')
+            dp.write_d1_sql(rows, path)
+            with open(path) as f:
+                db.executescript(f.read())
+
+    def test_tennessee_followup_only_refresh_preserves_legacy_routine_and_grade(self):
+        routine = dict(self.roach, name='Twisted Oaks LLC', city='Dowelltown', state='TN',
+                       source_id='10648BD9-28D7-4460-8F24-0C4E40563375',
+                       inspection_date='2026-10-29', original_score=86, risk_score=86)
+        followup = dict(routine, source_id='fixture-followup-id', source_url='https://example.test/recheck',
+                        inspection_type='Follow-Up', original_score=95, risk_score=95, violations=[])
+        rid = dp.make_restaurant_id(routine['name'], routine['address'], routine['city'])
+        legacy = dp.make_inspection_id(rid, routine['inspection_date'])
+        with sqlite3.connect(':memory:') as db:
+            self._import_sql(db, [routine])
+            db.execute('UPDATE inspections SET id=?', (legacy,))
+            before = db.execute('SELECT risk_score, weighted_score, vetted_grade FROM restaurants').fetchone()
+            self._import_sql(db, [followup])
+            self._import_sql(db, [routine, followup, followup])
+            rows = db.execute('SELECT id, original_score, inspection_type, source_url FROM inspections '
+                              'ORDER BY original_score').fetchall()
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0], (legacy, 86, 'Routine', routine['source_url']))
+            self.assertEqual(rows[1][1:], (95, 'Follow-Up', followup['source_url']))
+            self.assertEqual(db.execute('SELECT risk_score, weighted_score, vetted_grade FROM restaurants')
+                             .fetchone(), before)
+            corrected = dict(followup, original_score=96, risk_score=96)
+            self._import_sql(db, [corrected])
+            self.assertEqual(db.execute('SELECT id, original_score FROM inspections WHERE inspection_type=?',
+                                        ('Follow-Up',)).fetchall(), [(rows[1][0], 96)])
+
+    def test_reused_facility_day_key_is_distinguished_by_type(self):
+        routine = dict(self.roach, source_id='permit_20261007')
+        revisit = dict(self.clean, source_id=routine['source_id'], inspection_type='Follow-Up')
+        with sqlite3.connect(':memory:') as db:
+            self._import_sql(db, [routine, revisit])
+            self._import_sql(db, [revisit, routine])
+            self.assertEqual(db.execute('SELECT inspection_type FROM inspections ORDER BY inspection_type')
+                             .fetchall(), [('Follow-Up',), ('Routine',)])
 
     def test_records_kept_from_earlier_runs_keep_their_history(self):
         # The rule needs the inspections themselves; an older record's history
