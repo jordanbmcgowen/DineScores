@@ -344,14 +344,17 @@
    "latest": "2026-12-04"
   },
   "Florida": {
+   "fail_streak": 1,
    "last_run": {
+    "alert": false,
     "at": "2026-12-08",
-    "detail": "581 inspection page(s) not read, held",
-    "latest": "2026-06-30",
-    "records": 41433,
-    "status": "ok"
+    "detail": "8 inspections have unusable official counts (8 new); re-checked every run; 1021 inspection page(s) not read, held",
+    "fail_streak": 1,
+    "latest": "2026-12-06",
+    "records": 64122,
+    "status": "error"
    },
-   "latest": "2026-12-05"
+   "latest": "2026-12-06"
   },
   "Gallatin County": {
    "last_run": {
@@ -1167,7 +1170,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261208T033936Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261208T045823Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1178,51 +1181,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 31011,
-    "regex": 145900
+    "jev": 53869,
+    "regex": 248730
    },
    "summary": {
-    "jev": 162047,
-    "regex": 14864
+    "jev": 276718,
+    "regex": 25881
    }
   },
-  "distinct_texts": 149886,
-  "elapsed_s": 1096.7,
+  "distinct_texts": 254460,
+  "elapsed_s": 1841.0,
   "f_vs_regex": {
-   "agree": 31825,
-   "jev_only": 40,
-   "regex_only": 9
+   "agree": 52672,
+   "jev_only": 89,
+   "regex_only": 36
   },
-  "lines": 176911,
-  "lines_with_judgment": 176911,
+  "lines": 302599,
+  "lines_with_judgment": 302599,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 56,
-   "hazard_not_asked": 109915,
-   "hazard_verified_alone": 3625,
-   "input_tokens": 194142429,
-   "latency_max": 1.169034719467163,
-   "latency_total": 2187.172083377838,
-   "lines_asked": 140890,
-   "lines_cached": 8996,
+   "hazard_changed_on_verify": 101,
+   "hazard_not_asked": 186698,
+   "hazard_verified_alone": 6464,
+   "input_tokens": 333130544,
+   "latency_max": 4.758403539657593,
+   "latency_total": 3517.3469593524933,
+   "lines_asked": 240599,
+   "lines_cached": 13861,
    "lines_fallback": 0,
-   "lines_judged": 140890,
+   "lines_judged": 240599,
    "mode": "decide",
-   "output_tokens": 52164084,
+   "output_tokens": 89281212,
    "questions_asked": {
     "category": 0,
-    "hazard": 30975,
-    "summary": 140890
+    "hazard": 53901,
+    "summary": 240599
    },
    "request_failures": 0,
-   "requests": 15366
+   "requests": 26514
   },
   "record_errors": 0,
-  "records": 41433,
-  "records_with_violations": 31874,
+  "records": 64122,
+  "records_with_violations": 52797,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2146,7 +2149,41 @@
   },
   "Florida DBPR": {
    "group": "Florida",
-   "latest": "2026-12-05"
+   "latest": "2026-12-06",
+   "pending_rejected": {
+    "fl_3692890_2": {
+     "date": "2026-10-22",
+     "extract": "3fdinspi.csv"
+    },
+    "fl_3746698_2": {
+     "date": "2026-10-30",
+     "extract": "1fdinspi.csv"
+    },
+    "fl_3764205_2": {
+     "date": "2026-08-06",
+     "extract": "3fdinspi.csv"
+    },
+    "fl_3764205_3": {
+     "date": "2026-08-07",
+     "extract": "3fdinspi.csv"
+    },
+    "fl_3764572_1": {
+     "date": "2026-08-12",
+     "extract": "5fdinspi.csv"
+    },
+    "fl_3771560_1": {
+     "date": "2026-08-28",
+     "extract": "7fdinspi.csv"
+    },
+    "fl_3779855_1": {
+     "date": "2026-07-09",
+     "extract": "4fdinspi.csv"
+    },
+    "fl_3787592_1": {
+     "date": "2026-11-10",
+     "extract": "6fdinspi.csv"
+    }
+   }
   },
   "Fond du Lac County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
