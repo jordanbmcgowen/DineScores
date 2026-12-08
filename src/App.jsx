@@ -917,9 +917,11 @@ export default function App() {
   const countLabel = nearList
     ? `${listItems.length.toLocaleString()} low ${listItems.length === 1 ? 'score' : 'scores'} within ½ mi`
     : `${shownTotal.toLocaleString()} ${shownTotal === 1 ? 'restaurant' : 'restaurants'}`;
+  // Not once the user has zoomed in on an area by hand: they found their spot
   const showLocatePrompt = openLocate === 'failed' && !userPos && !locatePromptClosed
     && !selectedRestaurant && !searchOpen && !nearMe && !locateNotice
-    && cityFilter === 'all' && !metroFilter && !activePlace;
+    && cityFilter === 'all' && !metroFilter && !activePlace
+    && !(mapView && mapView.zoom >= VIEWPORT_ZOOM);
   const emptyState = nearList
     ? <NearMeEmpty locating={!userPos} />
     : <EmptyState areaLabel={areaLabel} />;
