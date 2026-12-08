@@ -60,6 +60,14 @@ class ExportTests(unittest.TestCase):
         self.assertEqual((rows[0]['vetted_grade'], rows[0]['infractions'], rows[0]['updated_at']),
                          ('A', '["pests"]', '2026-10-03T00:00:00+00:00'))
 
+    def test_latest_only_export_does_not_duplicate_a_restaurant_with_two_visits(self):
+        self.db.execute(
+            "INSERT INTO inspections (id, restaurant_id, inspection_date, risk_score, violations)"
+            " VALUES ('r00_20261002_followup','r00','2026-10-02',99,'[]')")
+        rows = self.db.execute(d1_export.PAGE_SQL, ('', 3)).fetchall()
+        self.assertEqual([r['id'] for r in rows], ['r00', 'r01', 'r02'])
+        self.assertEqual(rows[0]['insp_id'], 'r00_20261002')
+
     def test_history_mode_exports_every_inspection_of_the_named_sources(self):
         self.db.execute("UPDATE restaurants SET source = 'Other Source' WHERE id IN ('r01', 'r05')")
         self.db.execute("UPDATE restaurants SET source = 'Second Source' WHERE id = 'r06'")

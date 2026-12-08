@@ -2,6 +2,7 @@
  * GET /api/restaurants/:id/history — full inspection history for one
  * restaurant, newest first. Shaped like the modal's history rows.
  */
+import { INSPECTION_HISTORY_ORDER } from '../../../_lib/inspection_order.js';
 import { jsonResponse, dbUnavailable, parseJson, edgeCached } from '../../_utils.js';
 
 export const onRequestGet = context => edgeCached(context, handleGet);
@@ -19,7 +20,7 @@ async function handleGet({ params, env }) {
             inspection_type, results, violations, source_url
        FROM inspections
       WHERE restaurant_id = ?
-      ORDER BY inspection_date DESC
+      ORDER BY ${INSPECTION_HISTORY_ORDER}
       LIMIT 50`
   ).bind(id).all();
 

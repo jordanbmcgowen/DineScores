@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } from '../api.js';
 import { reopenedLabel } from '../reopened.js';
-import { inspectionTimeline } from '../inspectionTimeline.js';
+import { inspectionForGrade, inspectionTimeline } from '../inspectionTimeline.js';
 import { gradeMeta } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
 import { inspectionFindings, defaultInspectionId, emptyFindingsNote } from '../findings.js';
@@ -195,13 +195,15 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   // Every line cited on the selected visit, from the history API's stored
   // lines; the record's summaries (latest visit, at most five) stand in
   // while history loads, when it cannot load, or for embedded-only history.
-  const latestLines = scored[0] && Array.isArray(scored[0].v) ? scored[0].v : null;
+  const gradeReport = inspectionForGrade(scored, r.d, r.rs, officialUrl);
+  const latestLines = Array.isArray(gradeReport?.v) ? gradeReport.v : null;
+  const selectedIsGradeReport = selected?.id === gradeReport?.id;
   const findings = selected && Array.isArray(selected.v)
-    ? inspectionFindings(selected.v, selectedIsLatest ? summaries : [])
-    : selectedIsLatest ? summaries : null;
+    ? inspectionFindings(selected.v, selectedIsGradeReport ? summaries : [])
+    : selectedIsGradeReport ? summaries : null;
   const latestFindings = latestLines ? inspectionFindings(latestLines, summaries) : summaries;
-  const latestNote = scored[0] && latestLines && latestLines.length === 0
-    ? emptyFindingsNote(scored[0])
+  const latestNote = gradeReport && latestLines && latestLines.length === 0
+    ? emptyFindingsNote(gradeReport)
     : summaries.length === 0 && Number(r.rs) < 100 ? 'unpublished' : 'clean';
   const serious = latestFindings.filter(v => v.severity === 'CRITICAL').length;
   const headline = !summariesReady
@@ -359,7 +361,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-display font-bold text-[19px] tracking-tight">What they found</h3>
                 {history.length >= 2 ? (
-                  <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 shrink-0">{trendInfo(history).label}</span>
+                  <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 shrink-0">{trendInfo(scored).label}</span>
                 ) : selected && (
                   <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                     {formatDate(selected.date)}
@@ -368,14 +370,14 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               </div>
               {history.length >= 2 && (
                 <GradeBars
-                  history={history}
+                  history={scored}
                   formatShort={formatShort}
                   selectedId={selected ? selected.id : null}
                   onSelect={id => selectInspection(id, 'track_record')}
                 />
               )}
               {history.length >= 2 && (
-                <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-2">{trendInfo(history).sentence}</p>
+                <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-2">{trendInfo(scored).sentence}</p>
               )}
               <div className={history.length >= 2 ? 'mt-3 pt-3 border-t border-slate-100 dark:border-slate-800' : 'mt-1'}>
                 {selected && history.length >= 2 && (
@@ -498,7 +500,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                   const tile = g ? gradeMeta(g).tile : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300';
                   // Per-inspection official record when the API provides one;
                   // otherwise the restaurant-level source link still applies.
-                  const recordUrl = insp.ungraded ? insp.report_url : (insp.url || officialUrl);
+                  const recordUrl = insp.ungraded ? insp.report_url : (insp.url || (insp.id === gradeReport?.id ? officialUrl : null));
                   const isSelected = !insp.ungraded && selected && insp.id === selected.id;
                   // A scored visit opens its findings above; a follow-up has none.
                   const Left = insp.ungraded ? 'div' : 'button';
@@ -532,7 +534,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                             </div>
                           ) : (
                             <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
-                              {[insp.type, Array.isArray(insp.v)
+                              {[insp.type, insp.os != null && insp.os !== '' ? `Official score ${insp.os}` : '', Array.isArray(insp.v)
                                 ? (insp.v.length ? plural(insp.v.length, 'finding') : emptyFindingsNote(insp) === 'clean' ? 'No findings' : '')
                                 : ''].filter(Boolean).join(' · ')}
                             </div>

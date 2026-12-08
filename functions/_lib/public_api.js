@@ -1,3 +1,4 @@
+import { INSPECTION_HISTORY_ORDER } from './inspection_order.js';
 import { readFollowups } from './followups.js';
 /**
  * The public, read-only DineScores API (/api/v1/*) and the logic the MCP
@@ -185,6 +186,7 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
       type: h.inspection_type || null,
       result: h.results || null,
       report_url: h.source_url || null,
+      official_score: Number.isFinite(h.original_score) ? h.original_score : null,
     }));
   }
   return out;
@@ -198,9 +200,9 @@ export async function getRestaurant(db, id) {
   const row = await db.prepare('SELECT * FROM restaurants WHERE id = ?').bind(clean[1]).first();
   if (!row) throw new ApiError(404, 'not_found', 'No restaurant with that id');
   const [{ results }, followups] = await Promise.all([db.prepare(
-    `SELECT inspection_date, risk_score, inspection_type, results, source_url
+    `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url
        FROM inspections WHERE restaurant_id = ?
-      ORDER BY inspection_date DESC LIMIT ${LIMITS.history}`
+      ORDER BY ${INSPECTION_HISTORY_ORDER} LIMIT ${LIMITS.history}`
   ).bind(row.id).all(), readFollowups(db, row.id, restaurantPath(row.id, row.name))]);
   const restaurant = publicRestaurant(row, { history: results || [] });
   restaurant.ungraded_followups = followups.map(({ path, ...f }) => ({

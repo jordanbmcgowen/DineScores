@@ -1,5 +1,5 @@
 """Output rules for data.js and D1: the public wording of two summary phrases,
-one inspection per restaurant per day (the worst), and a kept record's F.
+same-day history and daily grading, and a kept record's F.
 No network."""
 import gzip
 import json
@@ -125,15 +125,91 @@ class SameDayTests(unittest.TestCase):
         dp.write_d1_sql([self.clean, roach], sql_path, include_schema=False)
         self.assertIn('33.81,-117.92', open(sql_path).read())
 
-    def test_d1_keeps_the_worst_inspection_of_the_day_in_any_order(self):
+    def test_d1_keeps_both_reports_but_grades_the_worst_in_any_order(self):
+        older = inspection(DEBRIS, 70, 'OLDER', date='2026-10-06')
+        for order in ([self.clean, self.roach, older], [older, self.roach, self.clean]):
+            with sqlite3.connect(':memory:') as db:
+                self._import_sql(db, order)
+                self.assertEqual(db.execute(
+                    'SELECT source_id, risk_score FROM inspections ORDER BY source_id'
+                ).fetchall(), [('059E8AF0', 98), ('F9464360', 90), ('OLDER', 70)])
+                self.assertEqual(db.execute(
+                    'SELECT risk_score, weighted_score, vetted_grade, inspection_count FROM restaurants'
+                ).fetchone(), (90, dp.compute_weighted_score([self.roach, older]), 'C', 3))
+
+    @staticmethod
+    def _import_sql(db, rows):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, 'refresh.sql')
+            dp.write_d1_sql(rows, path)
+            with open(path) as f:
+                db.executescript(f.read())
+
+    def test_tennessee_followup_only_refresh_preserves_legacy_routine_and_grade(self):
+        routine = dict(self.roach, name='Twisted Oaks LLC', city='Dowelltown', state='TN',
+                       source_id='10648BD9-28D7-4460-8F24-0C4E40563375',
+                       inspection_date='2026-10-29', original_score=86, risk_score=86)
+        followup = dict(routine, source_id='fixture-followup-id', source_url='https://example.test/recheck',
+                        inspection_type='Follow-Up', original_score=95, risk_score=95, violations=[])
+        rid = dp.make_restaurant_id(routine['name'], routine['address'], routine['city'])
+        legacy = dp.make_inspection_id(rid, routine['inspection_date'])
+        with sqlite3.connect(':memory:') as db:
+            self._import_sql(db, [routine])
+            db.execute('UPDATE inspections SET id=?', (legacy,))
+            before = db.execute('SELECT risk_score, weighted_score, vetted_grade FROM restaurants').fetchone()
+            self._import_sql(db, [followup])
+            self._import_sql(db, [routine, followup, followup])
+            rows = db.execute('SELECT id, original_score, inspection_type, source_url FROM inspections '
+                              'ORDER BY original_score').fetchall()
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0], (legacy, 86, 'Routine', routine['source_url']))
+            self.assertEqual(rows[1][1:], (95, 'Follow-Up', followup['source_url']))
+            self.assertEqual(db.execute('SELECT risk_score, weighted_score, vetted_grade FROM restaurants')
+                             .fetchone(), before)
+            corrected = dict(followup, original_score=96, risk_score=96)
+            self._import_sql(db, [corrected])
+            self.assertEqual(db.execute('SELECT id, original_score FROM inspections WHERE inspection_type=?',
+                                        ('Follow-Up',)).fetchall(), [(rows[1][0], 96)])
+
+    def test_reused_facility_day_key_is_distinguished_by_type(self):
+        routine = dict(self.roach, source_id='permit_20261007')
+        revisit = dict(self.clean, source_id=routine['source_id'], inspection_type='Follow-Up')
+        with sqlite3.connect(':memory:') as db:
+            self._import_sql(db, [routine, revisit])
+            self._import_sql(db, [revisit, routine])
+            self.assertEqual(db.execute('SELECT inspection_type FROM inspections ORDER BY inspection_type')
+                             .fetchall(), [('Follow-Up',), ('Routine',)])
+
+    def _merge_week(self, new_rec, old_url='https://example.test/ROUTINE', old_vg='B'):
+        """An earlier data.js holding a B 86 for 2026-10-07, then this run's record."""
         d = tempfile.mkdtemp()
-        for n, order in enumerate(([self.clean, self.roach], [self.roach, self.clean])):
-            path = f'{d}/out{n}.sql'
-            dp.write_d1_sql([dict(i) for i in order], path, include_schema=False)
-            sql = open(path).read()
-            self.assertIn('F9464360', sql)
-            self.assertNotIn('059E8AF0', sql)
-            self.assertIn(",90,90,'C',", sql)    # risk 90, weighted 90, capped at C
+        rid = dp.make_restaurant_id(new_rec['name'], new_rec['address'], new_rec['city'])
+        old = [{'n': new_rec['name'], 'a': new_rec['address'], 'c': new_rec['city'], 's': 'CA',
+                'd': '2026-10-07', 'rs': 86, 'vg': old_vg, 'h': [['2026-10-07', 86]], 'i': rid,
+                'lt': 33.81, 'ln': -117.92}]
+        if old_url:
+            old[0]['url'] = old_url
+        with open(f'{d}/old.js', 'w') as f:
+            f.write('window.DATA = ' + json.dumps(old) + ';\n')
+        dp.write_data_js([new_rec], f'{d}/new.js', merge_from=f'{d}/old.js')
+        return read_js(f'{d}/new.js')[0]
+
+    def test_data_js_a_later_cleaner_report_of_the_day_does_not_replace_the_worse(self):
+        for old_url in ('https://example.test/ROUTINE', None):      # url dropped past the budget
+            r = self._merge_week(inspection(DEBRIS, 95, 'RECHECK'), old_url=old_url)
+            self.assertEqual((r['rs'], r['vg'], r['h']), (86, 'B', [['2026-10-07', 86]]))
+
+    def test_data_js_a_later_f_report_of_the_day_replaces_a_cleaner_one(self):
+        # A record built this run has no grade yet: its F is read from its lines.
+        live = inspection('Observed live cockroaches in the kitchen.', 95, 'COMPLAINT')
+        for old_url in ('https://example.test/ROUTINE', None):
+            r = self._merge_week(dict(live), old_url=old_url)
+            self.assertEqual((r['rs'], r['vg'], r['h']), (95, 'F', [['2026-10-07', 95]]))
+
+    def test_data_js_a_re_read_of_the_same_report_still_replaces_it(self):
+        fixed = inspection(DEBRIS, 95, 'ROUTINE')                  # same url as the stored record
+        r = self._merge_week(fixed)
+        self.assertEqual((r['rs'], r['h']), (95, [['2026-10-07', 95]]))
 
     def test_records_kept_from_earlier_runs_keep_their_history(self):
         # The rule needs the inspections themselves; an older record's history
@@ -180,3 +256,51 @@ class KeptRecordGradeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ArlingtonKeyTests(unittest.TestCase):
+    """Arlington's layer renumbers its OBJECTIDs on every reload: a visit is
+    keyed by place and day, and the stored rows were re-keyed to match."""
+
+    SEED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        'data', 'd1_seed_2026-12-08_arlington_source_ids.sql.gz')
+
+    def row(self, oid, score=80):
+        return {'OBJECTID': oid, 'FacilityName': 'TAQUERIA ACAPULQUITO BAR & GRILL',
+                'PropertyAddress': '505 E ABRAM ST  SUITE B', 'InspectionScore': str(score)}
+
+    def record(self, attrs, date='2026-06-23'):
+        name = attrs['FacilityName'].strip()
+        return {'name': name.title(), 'address': attrs['PropertyAddress'].strip().title(),
+                'city': 'Arlington', 'state': 'TX', 'zip': '', 'latitude': 32.73, 'longitude': -97.1,
+                'inspection_date': date, 'original_score': int(attrs['InspectionScore']),
+                'risk_score': int(attrs['InspectionScore']), 'violations': [],
+                'inspection_type': 'Food Establishment Inspection', 'results': 'Pass with Followup',
+                'source': 'Arlington Open Data', 'source_url': dp.ARLINGTON_SOURCE_URL,
+                'source_id': dp._arlington_visit_key(name, attrs, date), 'metro': 'DFW'}
+
+    def test_the_key_survives_a_reload(self):
+        a, b = self.record(self.row(1296)), self.record(self.row(4410))
+        self.assertEqual(a['source_id'], b['source_id'])
+        rid = dp.make_restaurant_id(a['name'], a['address'], a['city'])
+        self.assertEqual(a['source_id'], f'arlington_{rid}_20260623')
+
+    def test_stored_rows_are_re_keyed_and_the_next_run_updates_them(self):
+        rec = self.record(self.row(1296))
+        rid = dp.make_restaurant_id(rec['name'], rec['address'], rec['city'])
+        legacy = dp.make_inspection_id(rid, rec['inspection_date'])
+        with sqlite3.connect(':memory:') as db, tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'run.sql')
+            dp.write_d1_sql([dict(rec, source_id='arlington_1296')], path)   # what the old code stored
+            db.executescript(open(path).read())
+            db.execute('UPDATE inspections SET id = ?', (legacy,))
+            seed = gzip.open(self.SEED, 'rt').read()
+            db.executescript(seed)
+            db.executescript(seed)                                            # idempotent
+            self.assertEqual(db.execute('SELECT source_id FROM inspections').fetchall(),
+                             [(rec['source_id'],)])
+            for oid in (4410, 977):                                           # two later reloads
+                dp.write_d1_sql([self.record(self.row(oid))], path)
+                db.executescript(open(path).read())
+            self.assertEqual(db.execute('SELECT id FROM inspections').fetchall(), [(legacy,)])
+            self.assertEqual(db.execute('SELECT inspection_count FROM restaurants').fetchone(), (1,))

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { handleGet as restaurantPage } from '../functions/restaurant/[slug].js';
+import { onRequestGet as historyApi } from '../functions/api/restaurants/[id]/history.js';
 import { handleGet as followupApi } from '../functions/api/restaurants/[id]/followups.js';
 import { getRestaurant } from '../functions/_lib/public_api.js';
 import { attachReopened } from '../functions/_lib/followups.js';
-import { inspectionTimeline } from '../src/inspectionTimeline.js';
+import { inspectionForGrade, inspectionTimeline } from '../src/inspectionTimeline.js';
 import { restaurantPath } from '../functions/_lib/seo.js';
 
 const id = '14b5d092c3831980';
@@ -18,7 +19,7 @@ const entry = { id: followup, inspection_date: '2026-11-16',
   status: 'cleared_to_reopen', source_url: report };
 const routine = { inspection_date: '2026-11-10', risk_score: 61, inspection_type: 'Routine' };
 
-function database({ list = [entry], missing = false } = {}) {
+function database({ list = [entry], missing = false, history = [routine] } = {}) {
   return { prepare: sql => ({ bind: (...args) => ({
     first: async () => args[0] === id ? row : null,
     all: async () => {
@@ -26,7 +27,7 @@ function database({ list = [entry], missing = false } = {}) {
         if (missing) throw new Error('D1_ERROR: no such table: inspection_followups');
         return { results: args.length === 3 ? [entry].filter(f => f.id === args[1]) : list };
       }
-      if (sql.includes('FROM inspections')) return { results: [routine] };
+      if (sql.includes('FROM inspections')) return { results: history };
       throw new Error('Unexpected query: ' + sql);
     },
   }) }) };
@@ -123,4 +124,31 @@ test('a corrected follow-up (Michigan) is labelled as such and tags area records
   assert.equal(tagged.ro, undefined);
   assert.equal(untouched.fx, undefined);
   assert.equal(newer.fx, undefined);
+});
+
+test('two scored reports on one day remain distinct in the site and both APIs', async () => {
+  const date = '2026-10-29';
+  const morning = { id: id + '_20261029', inspection_date: date, original_score: 86,
+    risk_score: 86, inspection_type: 'Routine', source_url: 'https://example.test/routine' };
+  const later = { id: id + '_20261029_1234', inspection_date: date, original_score: 95,
+    risk_score: 95, inspection_type: 'Follow-Up', source_url: 'https://example.test/recheck' };
+  const db = database({ list: [], history: [morning, later] });
+  const html = await (await open('', db)).text();
+  const table = html.split('<h2>Every inspection</h2>')[1].split('</table>')[0];
+  assert.ok(table.includes('inspection-' + morning.id));
+  assert.ok(table.includes('inspection-' + later.id));
+  assert.match(table, /95<\/td><td>Follow-Up/);
+  assert.match(table, /86<\/td><td>Routine/);
+  assert.ok(table.indexOf(later.source_url) < table.indexOf(morning.source_url));
+
+  const response = await historyApi({ request: new Request('https://dinescores.com/api/restaurants/' +
+    id + '/history'), params: { id }, env: { DB: db } });
+  const visits = await response.json();
+  const sorted = inspectionTimeline(visits, []);
+  assert.deepEqual(sorted.map(x => [x.id, x.os, x.url]),
+    [[later.id, 95, later.source_url], [morning.id, 86, morning.source_url]]);
+  assert.equal(inspectionForGrade(sorted, date, 86, morning.source_url).id, morning.id);
+
+  const { restaurant } = await getRestaurant(db, id);
+  assert.deepEqual(restaurant.inspection_history.map(x => x.official_score), [86, 95]);
 });
