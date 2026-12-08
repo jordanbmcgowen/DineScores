@@ -344,17 +344,14 @@
    "latest": "2026-12-04"
   },
   "Florida": {
-   "fail_streak": 1,
    "last_run": {
-    "alert": false,
     "at": "2026-12-08",
-    "detail": "Florida 1fdinspi.csv download failed after 1 attempt(s): HTTPError: 403 Client Error: Forbidden for url: https://www2.myfloridalicense.com/sto/file_download/extracts/1fdinspi.csv; refusing a partial extract",
-    "fail_streak": 1,
-    "latest": "",
-    "records": 0,
-    "status": "error"
+    "detail": "8 inspections have unusable official counts (0 new); re-checked every run; 46 inspection page(s) not read, held",
+    "latest": "2026-12-07",
+    "records": 107680,
+    "status": "ok"
    },
-   "latest": "2026-12-06"
+   "latest": "2026-12-07"
   },
   "Fresno County CA": {
    "fail_streak": 1,
@@ -1180,7 +1177,7 @@
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261208T161133Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1191,51 +1188,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 0,
-    "regex": 0
+    "jev": 87948,
+    "regex": 408190
    },
    "summary": {
-    "jev": 0,
-    "regex": 0
+    "jev": 454076,
+    "regex": 42062
    }
   },
-  "distinct_texts": 0,
-  "elapsed_s": 0.3,
+  "distinct_texts": 382172,
+  "elapsed_s": 1265.9,
   "f_vs_regex": {
-   "agree": 0,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 86539,
+   "jev_only": 135,
+   "regex_only": 38
   },
-  "lines": 0,
-  "lines_with_judgment": 0,
+  "lines": 496138,
+  "lines_with_judgment": 496138,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 39,
+   "hazard_not_asked": 24067,
+   "hazard_verified_alone": 1758,
+   "input_tokens": 46978293,
+   "latency_max": 12.918395757675171,
+   "latency_total": 601.8515503406525,
+   "lines_asked": 31706,
+   "lines_cached": 350466,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 31706,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 12200386,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 7639,
+    "summary": 31706
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 4401
   },
   "record_errors": 0,
-  "records": 0,
-  "records_with_violations": 0,
+  "records": 107680,
+  "records_with_violations": 86712,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2159,7 +2156,7 @@
   },
   "Florida DBPR": {
    "group": "Florida",
-   "latest": "2026-12-06",
+   "latest": "2026-12-07",
    "pending_rejected": {
     "fl_3692890_2": {
      "date": "2026-10-22",
