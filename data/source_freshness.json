@@ -1023,15 +1023,15 @@
    "latest": "2026-12-01"
   },
   "South Carolina": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-07",
-    "detail": "13606 inspection reports unreadable; 13606 inspection report(s) not read, held",
-    "fail_streak": 1,
-    "latest": "2026-05-31",
-    "records": 11440,
-    "status": "error"
+    "alert": true,
+    "at": "2026-12-08",
+    "detail": "fetch deadline reached (74033 reports not read); 75600 inspection report(s) not read, held",
+    "fail_streak": 2,
+    "latest": "",
+    "records": 0,
+    "status": "skipped"
    },
    "latest": "2026-12-03"
   },
@@ -1167,7 +1167,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261207T234456Z_weekly.jsonl.gz",
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -1178,51 +1178,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 25429,
-    "regex": 147543
+    "jev": 0,
+    "regex": 0
    },
    "summary": {
-    "jev": 151559,
-    "regex": 21413
+    "jev": 0,
+    "regex": 0
    }
   },
-  "distinct_texts": 161308,
-  "elapsed_s": 1188.4,
+  "distinct_texts": 0,
+  "elapsed_s": 0.4,
   "f_vs_regex": {
-   "agree": 32968,
-   "jev_only": 122,
-   "regex_only": 41
+   "agree": 0,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 172972,
-  "lines_with_judgment": 172972,
+  "lines": 0,
+  "lines_with_judgment": 0,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 99,
-   "hazard_not_asked": 121025,
-   "hazard_verified_alone": 3423,
-   "input_tokens": 205745858,
-   "latency_max": 1.3039307594299316,
-   "latency_total": 2740.3637166023254,
-   "lines_asked": 151787,
-   "lines_cached": 9521,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 151787,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 55779806,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 30762,
-    "summary": 151787
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 16072
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 42601,
-  "records_with_violations": 33131,
+  "records": 0,
+  "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4383,5 +4383,5 @@
    "latest": "2026-12-04"
   }
  },
- "updated": "2026-12-07"
+ "updated": "2026-12-08"
 }
