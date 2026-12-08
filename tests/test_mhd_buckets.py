@@ -193,6 +193,35 @@ class BucketModeTests(unittest.TestCase):
         fw.assert_not_called()
 
 
+class SkipKnownTests(unittest.TestCase):
+    """--skip-known-inspections lists (restaurant, day) pairs from data.js,
+    which keeps one report a day: a day the search lists twice for one
+    restaurant (X1 routine and X4 follow-up, Degthai in Testville) is read
+    again whole, a single known report is not (X5)."""
+    D6, D7 = BucketModeTests.D6, BucketModeTests.D7
+
+    def setUp(self):
+        saved = set(dp.SKIP_KNOWN_INSPECTIONS)
+        self.addCleanup(lambda: (dp.SKIP_KNOWN_INSPECTIONS.clear(),
+                                 dp.SKIP_KNOWN_INSPECTIONS.update(saved)))
+        dp.SKIP_KNOWN_INSPECTIONS.clear()
+        dp.SKIP_KNOWN_INSPECTIONS.update({
+            (dp.make_restaurant_id('Degthai', '1 Main St', 'Testville'), '2026-10-06'),
+            (dp.make_restaurant_id('Degthai', '1 Main St', 'Madison'), '2026-10-06'),
+        })
+        BucketModeTests.setUp(self)   # the same table and run
+
+    def test_a_known_day_listed_twice_is_read_again_whole(self):
+        self.assertEqual({r['source_id'] for r in self.records}, {'X1', 'X2', 'X4', 'X7'})
+
+    def test_drop_known_counts(self):
+        recs = [{'k': ('a', 'd1')}, {'k': ('a', 'd1')}, {'k': ('b', 'd1')}, {'k': ('c', 'd1')}]
+        dp.SKIP_KNOWN_INSPECTIONS.clear()
+        dp.SKIP_KNOWN_INSPECTIONS.update({('a', 'd1'), ('b', 'd1')})
+        kept, dropped = dp._drop_known(recs, lambda r: r['k'])
+        self.assertEqual(([r['k'][0] for r in kept], dropped), (['a', 'a', 'c'], 1))
+
+
 class CapTests(unittest.TestCase):
     def test_capped_bucket_warns_and_is_kept(self):
         day = '2026-10-06 to 2026-10-06'

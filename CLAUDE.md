@@ -1021,7 +1021,11 @@ read yet. The ones worth building next:
   (`functions/_lib/inspection_order.js`); the card's summary describes the
   report its grade came from (`inspectionForGrade`). `inspection_count` in D1
   counts stored reports. Records kept from earlier runs keep their history
-  until the restaurant is fetched again.
+  until the restaurant is fetched again. `--skip-known-inspections` lists
+  (restaurant, day) pairs from data.js, which proves only one report of a
+  day, so the MHD and Houston reads re-read a known day whole when they
+  list it twice for one restaurant (`_drop_known`): Twisted Oaks,
+  Dowelltown TN, lost its same-day follow-up of 2026-10-29 that way.
 - **A snapshot source re-reads instead of holding.** Williamson County's
   zip is one GET holding the whole history, and a pre-opening inspection
   appears in it months before its business row, so the fetcher drops the
@@ -2077,6 +2081,9 @@ read yet. The ones worth building next:
   holds.** `refresh-data.yml`'s `until_date` input sets
   `BACKFILL_UNTIL_DATE` (`_backfill_until`; `NC_`, `FL_`, `SC_UNTIL_DATE`
   per source), which North Carolina, Florida and South Carolina honour.
+  `main()` also hands it to the fetchers that take `until_date` (the MHD
+  tenants, Houston, San Antonio, DC, Richardson; before 2026-12-08 an MHD
+  chunk read on to today).
   While it is set `_hold_freshness` and `_hold_given_up` do nothing and
   `_record_group` clears no hold, so an old window can neither pull a
   source's latest back months nor clear a weekly hold; an unread record is
