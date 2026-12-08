@@ -6515,7 +6515,12 @@ def fetch_santa_clara(since_date=None, limit=None):
 # every SC inspection did before (SC_GRADE_RISK). A follow-up keeps the
 # routine visit's letter and reports what it found itself; one that scored
 # 100 ships no lines (it can reprint a corrected finding). SC_DETAILS=0
-# skips the reports.
+# skips the reports. Reports filed before about April 2026 have no summary
+# page: the form itself carries each cited section ("Fail Notes", the code,
+# "Tier; title", then the inspector's words in brackets), read the same way.
+# Those filed before mid-2024 (RizePoint) are not read, and permit,
+# pre-opening and change-of-ownership visits are not inspections: both are
+# left out, never held.
 
 SC_BASE = ('https://services5.arcgis.com/G4BLIH7rTQoIjCFv/arcgis/rest/'
            'services/Restaurants/FeatureServer')
@@ -6544,6 +6549,15 @@ _SC_CONSECUTIVE_RE = re.compile(
 _SC_STATUS_RE = re.compile(
     r'[(*]*\s*(?:(?:violation|item)\s+)?(not\s+)?corrected\s*[-–\x96.,/]?\s*verification\s+required\s*[*)]*\.?',
     re.I)
+# Not an inspection: a permit, pre-opening or change-of-ownership visit (no
+# Points, "Results: Permit Issued"). Listed under these codes, or found when
+# the report is read; never shipped, never held.
+SC_SKIP_TYPES = {'COMPL', 'COO', 'PERMIT'}
+SC_PERMIT_VISIT = 'a permit visit, not an inspection'
+# Reports filed before mid-2024 (RizePoint, built with ABCpdf) keep their
+# text in form XObjects the reader does not follow: dropped, never held, so a
+# backfill that reaches them keeps the stored row (the letter alone).
+SC_OLD_LAYOUT = 'a 2024 RizePoint report (not read)'
 SC_TITLE_LINES = {
     36: 'Insects, rodents, and animals not present',   # CITED_PEST_ITEM_TITLES: pest chip, no F
     50: 'Wastewater properly disposed',
@@ -6564,6 +6578,7 @@ def _sc_report(data):
     if not pages:
         return None
     head, grid, items = {}, collections_Counter(), []
+    form, fcode = [], None            # the form's own cited sections, for reports with no summary
     summary, code = False, None
     for rows in pages:
         for row in rows:
@@ -6576,10 +6591,28 @@ def _sc_report(data):
                 for i, (_, t) in enumerate(runs[:-1]):
                     if t in _SC_HEAD_KEYS and t not in head:
                         head[t] = runs[i + 1][1].strip()
-                if t0 == 'Fail Notes' and len(runs) > 1:
-                    grid[_sc_code(runs[1][1])] += 1
-                elif 100 <= x0 < 160 and len(runs) > 1 and _SC_CODE_RE.match(t0):
-                    grid[_sc_code(t0)] += 1               # a second section under one item
+                cited = (runs[1:] if t0 == 'Fail Notes' and len(runs) > 1 else
+                         runs if 100 <= x0 < 160 and len(runs) > 1 and _SC_CODE_RE.match(t0) else None)
+                if cited:                                 # 'Fail Notes', or a second section under one item
+                    grid[_sc_code(cited[0][1])] += 1
+                    tm = _SC_TIER_RE.match(cited[1][1]) if len(cited) > 1 else None
+                    fcode = [_sc_code(cited[0][1]), tm.group(1).lower() if tm else None, None]
+                    if not form:
+                        form.append([0, '', []])          # a section above every item: the check catches it
+                    form[-1][2].append(fcode)
+                elif x0 < 70 and _SC_ITEM_RE.match(text):
+                    form.append([int(_SC_ITEM_RE.match(text).group(1)), _SC_ITEM_RE.match(text).group(2), []])
+                    fcode = None
+                elif x0 < 45 or 65 <= x0 < 100:
+                    fcode = None                          # 'Comments', a footnote, 'This item has Notes'
+                elif x0 >= 150 and fcode is not None and not _SC_NOISE_RE.match(text):
+                    if fcode[2] is not None:              # the inspector's words run on
+                        fcode[2] += ' ' + text
+                    elif '[' in text:                     # they start at the first bracket
+                        fcode[2] = text[text.index('['):]
+                    elif fcode[1] is None:
+                        tm = _SC_TIER_RE.match(text)
+                        fcode[1] = tm.group(1).lower() if tm else None
                 summary = any(t == 'Fail Notes Summary' for _, t in runs)
                 continue
             if _SC_FOOTNOTE_RE.match(t0):
@@ -6615,11 +6648,13 @@ def _sc_report(data):
         break
     m = re.match(r'(\d{1,2})/(\d{1,2})/(\d{4})$', head.get('Insp Date:', ''))
     points = head.get('Points:', '')
+    if head.get('Results:', '').strip().lower() == 'permit issued' and not points:
+        return {'permit': True}
     if not m or not re.fullmatch(r'\d{1,3}', points):
         return None
     return {'date': f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}', 'points': int(points),
             'result': head.get('Results:', '').strip().upper(), 'reason': head.get('Reason:', ''),
-            'grid': grid, 'items': items, 'summary': summary}
+            'grid': grid, 'items': items if summary else form, 'summary': summary}
 
 
 def _sc_line(item, title, tier_word, notes):
@@ -6652,8 +6687,8 @@ def _sc_check(rec, rep):
     """None when the report is this inspection, complete; else why not."""
     if rep is None:
         return 'the report does not read'
-    if not rep['summary'] and rep['grid']:
-        return 'the report has no summary'
+    if rep.get('permit'):
+        return SC_PERMIT_VISIT
     if rep['date'] != rec['inspection_date'] or rep['result'] != rec['results']:
         return 'the report is another inspection'
     codes = collections_Counter(c[0] for _, _, cs in rep['items'] for c in cs)
@@ -6684,12 +6719,14 @@ def _sc_read(rec, session=None):
         if r.status_code != 200:
             why = f'report answered {r.status_code}'
             continue
+        if b'ABCpdf' in r.content[:200]:
+            return None, SC_OLD_LAYOUT            # RizePoint's 2024 reports: text in form XObjects
         rep = _sc_report(r.content)
         why = _sc_check(rec, rep)
         if why is None:
             return rep, None
-        if why != 'the report does not read':
-            break                 # another inspection or a mismatch does not heal on a retry
+        if why != 'the report does not read' or b'%%EOF' in r.content[-1024:]:
+            break                 # a whole PDF, another inspection or a mismatch does not heal on a retry
     return None, why
 
 
@@ -6758,6 +6795,13 @@ def _sc_details(results):
         log.info(f"  SC: reading {len(transient)} failed reports once more in {SC_REREAD_PAUSE}s")
         time.sleep(SC_REREAD_PAUSE)
         failed = [(rec, why) for rec, why in failed if not retry(why)] + run(transient)
+    skip = [(rec, why) for rec, why in failed if why in (SC_PERMIT_VISIT, SC_OLD_LAYOUT)]
+    if skip:                                   # not an inspection, or a layout not read: no hold
+        log.info(f"  SC: {len(skip)} report(s) left out "
+                 f"({dict(collections_Counter(why for _, why in skip))})")
+        gone = {id(rec) for rec, _ in skip}
+        results = [r for r in results if id(r) not in gone]
+        failed = [(rec, why) for rec, why in failed if id(rec) not in gone]
     if not failed:
         return results
     drop, shipped_bare = set(), 0
@@ -6809,12 +6853,15 @@ def fetch_sc(since_date=None, limit=None, details=None):
         page_size=2000)
     log.info(f"  SC: {len(insp_rows)} inspections since {since}" + (f" through {until}" if until else ''))
 
-    results = []
+    results, permits = [], 0
     for f in insp_rows:
         a = f.get('attributes', {})
         fac = facilities.get(str(a.get('PERMIT_ID') or '').strip())
         ts = a.get('INSP_DATE')
         grade = (a.get('POSTED_GRADE') or '').strip().upper()
+        if (a.get('AC_CODE') or '').strip().upper() in SC_SKIP_TYPES:
+            permits += 1
+            continue
         if not fac or not ts or grade not in SC_GRADE_RISK:
             continue
         insp_date = sane_inspection_date(
@@ -6849,6 +6896,8 @@ def fetch_sc(since_date=None, limit=None, details=None):
         })
         if limit and len(results) >= limit:
             break
+    if permits:
+        log.info(f"  SC: {permits} permit, pre-opening and change-of-ownership visits skipped")
     if details is None:
         details = os.environ.get('SC_DETAILS', '1') != '0'
     if details:

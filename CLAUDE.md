@@ -2025,7 +2025,14 @@ read yet. The ones worth building next:
   the row's and the form's cited sections are the summary's (84 of 84
   sampled). A follow-up keeps the routine visit's letter; one at 100 ships
   no line (it can reprint a corrected finding). Unread: dropped and held,
-  given up the letter alone. `FL_DETAILS=0` / `SC_DETAILS=0` skip the
+  given up the letter alone. Reports filed before about April 2026 have no
+  summary page: the form carries each cited section and the inspector's
+  bracketed words, read the same way (131 of 131 sampled from 2024-07 to
+  2026-04; the first backfill left 13,236 unread for it). Reports from
+  before mid-2024 (RizePoint, ABCpdf: text in form XObjects) are not read,
+  and permit, pre-opening and change-of-ownership visits (AC_CODE COMPL /
+  COO / Permit, or "Results: Permit Issued", no Points) are not
+  inspections: both are left out, never held. `FL_DETAILS=0` / `SC_DETAILS=0` skip the
   reads. Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
 - **A history backfill chunk ends at `until_date` and never touches
   holds.** `refresh-data.yml`'s `until_date` input sets

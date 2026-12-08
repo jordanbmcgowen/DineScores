@@ -131,6 +131,66 @@ class PhotoReportTest(unittest.TestCase):
                                                     'Handsink blocked during inspection. Corrected during inspection.'])
 
 
+class FormOnlyReportTest(unittest.TestCase):
+    """Reports filed before about April 2026 have no Fail Notes Summary: the
+    form itself carries each cited section, its tier and the inspector's
+    bracketed words (13,236 of a backfill's reports were unread for it)."""
+    def test_the_form_is_read(self):
+        rep = dp._sc_report(_pdf('form_only_b.pdf'))
+        self.assertFalse(rep['summary'])
+        self.assertEqual((rep['date'], rep['points'], rep['result']), ('2026-02-10', 80, 'B'))
+        self.assertEqual([i for i, _, cs in rep['items'] if cs], [1, 13, 14, 18, 19, 21, 31, 43, 53])
+        rec = _rec('2026-02-10', 'B')
+        self.assertIsNone(dp._sc_check(rec, rep))
+        dp._sc_fill(rec, rep)
+        texts = [v[2] for v in rec['violations']]
+        self.assertEqual(len(texts), 9)
+        self.assertIn('Raw chicken stored over sliced cabbage mixture.', texts)
+        self.assertIn('Ceiling tiles with grease build up.', texts)
+        for t in texts:                                   # no state titles, no footnote text
+            self.assertNotRegex(t, r'Separation|Segregation|Additional reference|cooking temperatures')
+        self.assertEqual((rec['priority_violations'], rec['priority_foundation_violations'],
+                          rec['core_violations']), (5, 3, 1))
+
+    def test_stacked_sections_keep_their_own_words(self):
+        rep = dp._sc_report(_pdf('form_only_stacked.pdf'))
+        items = {i: [c[0] for c in cs] for i, _, cs in rep['items'] if cs}
+        self.assertEqual(items[13], ['3-302.11(A)(1)&(2)', '3-304.11'])
+        self.assertEqual(items[21], ['3-501.17', '3-501.18'])
+        rec = _rec(rep['date'], 'C')
+        self.assertIsNone(dp._sc_check(rec, rep))
+        dp._sc_fill(rec, rep)
+        self.assertEqual((len(rec['violations']), rec['risk_score']), (13, 76))
+        self.assertIn('Facility does not have a date marking system in place.', [v[2] for v in rec['violations']])
+
+    def test_words_that_cross_a_page_break(self):
+        def row(y, *runs):
+            return [(y, x, False, t) for x, t in runs]
+        pages = [[row(700, (36, 'Insp Date:'), (83, '3/4/2025')),
+                  row(690, (159, 'Points:'), (191, '96'), (366, 'Results:'), (405, 'A')),
+                  row(500, (60, '20. Proper cold holding temperature')),
+                  row(490, (72, 'Fail Notes'), (121, '3-501.16(A)(2)'), (186, 'Priority; Cold Holding')),
+                  row(480, (186, '[Prep cooler / sliced tomatoes 48 F,')),
+                  row(40, (525, 'Page 1 of 4'))],
+                 [row(760, (186, 'Retail Food Establishment Inspection Report')),
+                  row(740, (48, 'Time/Temperature Control for Safety (TCS Food)'), (422, 'IN'), (440, 'OUT')),
+                  row(730, (186, 'ham 47 F. Not corrected - verification required.]')),
+                  row(720, (60, '21. Proper date marking and disposition')),
+                  row(700, (36, 'Footnote 1')), row(690, (54, 'Notes:')),
+                  row(680, (54, '[All cooking temperatures in range.]'))]]
+        with mock.patch.object(dp, '_oc_pdf_text_rows', return_value=pages):
+            rep = dp._sc_report(b'%PDF')
+        rec = {'inspection_date': '2025-03-04', 'results': 'A'}
+        self.assertIsNone(dp._sc_check(rec, rep))
+        dp._sc_fill(rec, rep)
+        self.assertEqual([v[1:] for v in rec['violations']],
+                         [['priority', 'Prep cooler / sliced tomatoes 48 F, ham 47 F.']])
+
+    def test_a_permit_visit_is_not_an_inspection(self):
+        rep = dp._sc_report(_pdf('permit_visit.pdf'))
+        self.assertEqual(dp._sc_check(_rec('2024-08-20', 'A'), rep), dp.SC_PERMIT_VISIT)
+
+
 class LineTest(unittest.TestCase):
     def text(self, notes, item=20, title='Proper cold holding temperature'):
         return dp._sc_line(item, title, 'priority', notes)[2]
@@ -208,6 +268,29 @@ class DetailsTest(unittest.TestCase):
         recs[0]['inspection_date'] = '2026-11-19'
         out = dp._sc_details(recs)
         self.assertEqual(len(out), 1)
+
+    def test_permit_visits_and_2024_layouts_drop_without_a_hold(self):
+        old = _Resp(b'%PDF-1.4\r\n%\xf9\xfa\x9a\xe7\r\n%ABCpdf 12510\r\n')
+        get = _Session.get
+
+        def fake(sess, url, headers=None, timeout=None):
+            return old if 'rizepoint' in url else get(sess, url, headers, timeout)
+        recs = self.recs() + [_rec('2024-08-20', 'A', 'permit_visit'), _rec('2024-03-01', 'A', 'rizepoint')]
+        with mock.patch.object(_Session, 'get', fake):
+            out = dp._sc_details(recs)
+        self.assertEqual([r['_sc_gid'] for r in out], ['routine_b', 'routine_a_88'])
+        self.assertEqual(dp._FRESHNESS_HOLDS, {})
+        self.assertNotIn('South Carolina', dp._GROUP_STATUS)
+
+    def test_listed_permit_visits_are_never_fetched(self):
+        fac = [{'attributes': {'PERMIT_ID': '1', 'FACILITY': 'X', 'ADDRESS': 'A', 'CITY': 'C', 'ZIPCODE': '29201'},
+                'geometry': {}}]
+        ins = [{'attributes': {'PERMIT_ID': '1', 'POSTED_GRADE': 'A', 'INSP_DATE': 1724112000000,
+                               'AC_CODE': code, 'AuditResultGlobalID': '{G}'}}
+               for code in ('COMPL', 'COO', 'Permit', 'Routine')]
+        with mock.patch.object(dp, '_arcgis_query_all', side_effect=[fac, ins]):
+            out = dp.fetch_sc('2024-08-01', details=False)
+        self.assertEqual([r['inspection_type'] for r in out], ['Routine'])
 
 
 if __name__ == '__main__':
