@@ -3266,11 +3266,11 @@ def fetch_houston(since_date=None, until_date=None, limit=None, fetch_violations
 
     if SKIP_KNOWN_INSPECTIONS and results:
         before = len(results)
-        results = [r for r in results
-                   if (make_restaurant_id(r['name'], r['address'], r['city']),
-                       r['inspection_date']) not in SKIP_KNOWN_INSPECTIONS]
-        if before - len(results):
-            log.info(f"Houston: {before - len(results)}/{before} inspections already shipped, not re-read")
+        results, dropped = _drop_known(
+            results, lambda r: (make_restaurant_id(r['name'], r['address'], r['city']),
+                                r['inspection_date']))
+        if dropped:
+            log.info(f"Houston: {dropped}/{before} inspections already shipped, not re-read")
 
     if fetch_violations and results and _past_deadline():
         # Search-only records default to risk 100 with no violations — they
@@ -7987,6 +7987,28 @@ MHD_DETAIL_DELAY = float(os.environ.get('MHD_DETAIL_DELAY', '0.4'))
 # must not spend them re-fetching inspections it already has. Loaded from
 # --skip-known-inspections; the merge keeps the skipped records' existing data.
 SKIP_KNOWN_INSPECTIONS = set()
+
+
+def _drop_known(records, key_of):
+    """`records` without the ones already stored (SKIP_KNOWN_INSPECTIONS),
+    and how many were dropped. The known list comes from data.js, which
+    keeps one report per restaurant and day (the worst), so it can only
+    prove that ONE report of a known day is stored: when a read lists two
+    or more reports for one restaurant and day (a routine visit and its
+    same-day follow-up), every one of them is read again. D1 keeps each
+    report of a day since 2026-12-08, and an upsert of a stored report
+    changes nothing. Twisted Oaks, Dowelltown TN: routine 86 and follow-up
+    95 on 2026-10-29, the follow-up never stored and, with the day known,
+    never re-read."""
+    if not SKIP_KNOWN_INSPECTIONS or not records:
+        return records, 0
+    keys = [key_of(r) for r in records]
+    per_day = collections_Counter(keys)
+    kept = [r for r, k in zip(records, keys)
+            if per_day[k] > 1 or k not in SKIP_KNOWN_INSPECTIONS]
+    return kept, len(records) - len(kept)
+
+
 # display name -> the newest inspection date among the rows a jurisdiction's
 # searches returned this run, recorded only by a COMPLETE read whose window
 # reached today (not cut by the deadline, a failed window or the record
@@ -10072,13 +10094,11 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
 
     if SKIP_KNOWN_INSPECTIONS and all_records:
         before = len(all_records)
-        all_records = [
-            r for r in all_records
-            if (make_restaurant_id(r['name'], r['address'], r['city']),
-                str(r['inspection_date'])[:10]) not in SKIP_KNOWN_INSPECTIONS
-        ]
-        if before - len(all_records):
-            log.info(f"{display_name}: {before - len(all_records)}/{before} inspections "
+        all_records, dropped = _drop_known(
+            all_records, lambda r: (make_restaurant_id(r['name'], r['address'], r['city']),
+                                    str(r['inspection_date'])[:10]))
+        if dropped:
+            log.info(f"{display_name}: {dropped}/{before} inspections "
                      f"already stored with details — not re-fetching their detail pages")
 
     # Scrape violation details from each inspection's public detail page
@@ -35692,6 +35712,14 @@ def main():
                 if len(parts) == 2 and parts[0] and parts[1]:
                     SKIP_KNOWN_INSPECTIONS.add((parts[0], parts[1][:10]))
         log.info(f"Loaded {len(SKIP_KNOWN_INSPECTIONS)} known inspections to skip")
+
+    # The refresh workflow's `until_date` input arrives as BACKFILL_UNTIL_DATE
+    # only; the fetchers that take an until_date (MyHealthDepartment, Houston,
+    # San Antonio, DC, Richardson) read it from here. Until 2026-12-08 a CI
+    # backfill chunk of an MHD tenant read on to today.
+    if not args.until_date and _backfill_until():
+        args.until_date = _backfill_until()
+        log.info(f"Until date {args.until_date} (BACKFILL_UNTIL_DATE)")
 
     if args.deadline_minutes is not None:
         global _FETCH_DEADLINE
