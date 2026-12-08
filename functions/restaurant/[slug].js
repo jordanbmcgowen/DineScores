@@ -23,6 +23,7 @@ import {
   evAttrs, restaurantEvParams,
 } from '../_lib/seo.js';
 
+import { INSPECTION_HISTORY_ORDER } from '../_lib/inspection_order.js';
 import { inspectionTimeline } from '../../src/inspectionTimeline.js';
 import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
@@ -145,9 +146,9 @@ async function renderGet({ request, params, env }) {
 
   const [{ results: history }, cities, followups, requested, nearby] = await Promise.all([
     retryOnce(() => env.DB.prepare(
-      `SELECT inspection_date, risk_score, inspection_type, results, source_url
+      `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url
          FROM inspections WHERE restaurant_id = ?
-        ORDER BY inspection_date DESC LIMIT ${HISTORY_ROWS}`
+        ORDER BY ${INSPECTION_HISTORY_ORDER} LIMIT ${HISTORY_ROWS}`
     ).bind(id).all()),
     cityIndex(env, request, row.state),
     retryOnce(() => readFollowups(env.DB, id, canonical)),
@@ -279,7 +280,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
       ? `<tr id="followup-${esc(h.id)}"><td>${esc(formatDate(h.date))}</td><td>Ungraded</td><td>Follow-up</td><td><strong>${esc(h.label)}</strong>
          <a href="${esc(h.report_url)}" rel="nofollow noopener"${official('page_followup')}>Official follow-up report</a>
          &middot; <a href="${esc(h.path)}">Link to this follow-up</a></td></tr>`
-      : `<tr><td>${esc(formatDate(h.date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
+      : `<tr${h.id ? ` id="inspection-${esc(h.id)}"` : ''}><td>${esc(formatDate(h.date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}${Number.isFinite(h.original_score) && h.original_score !== h.risk_score ? ` <span class="mut">(official: ${esc(h.original_score)})</span>` : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
     : '<p class="mut">No earlier inspections on file.</p>';
 
   const recentFollowup = timeline[0]?.ungraded && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
@@ -291,7 +292,7 @@ ${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on 
 This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener"${official('page_followup')}>View the official follow-up report</a>.</aside>` : ''}
 <div class="card">
 <div class="big">${gradeBadge(grade, score)}</div>
-<p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, ${(row.inspection_count || 1) > 1 ? `a blend of the last ${Math.min(row.inspection_count, 3)} inspections` : 'from its last scored inspection'}.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} Last scored inspection ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
+<p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, based on up to three recent inspection dates.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} Last scored inspection ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
 <p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>Official inspection report</a>` : ''}</p>
 </div>
 <h2>Violations at the last scored inspection</h2>
