@@ -24,7 +24,7 @@ const restaurant = {
     longitude: { type: ['number', 'null'] },
     grade: { type: ['string', 'null'], enum: ['A', 'B', 'C', 'F', null], description: 'DineScores grade: A 90-100, B 80-89, C 70-79, F below 70 or live pests/sewage/closure; dead or trapped pests cap it at C' },
     grade_meaning: str('Plain-English meaning of the grade'),
-    score: { type: ['integer', 'null'], description: '0-100, blend of the last three inspections (60/30/10)' },
+    score: { type: ['integer', 'null'], description: '0-100, blend of the last three inspection dates (one report per date) (60/30/10)' },
     latest_inspection_date: str('Date of the latest inspection (YYYY-MM-DD)'),
     latest_inspection_score: { type: ['integer', 'null'] },
     official_score: { type: ['integer', 'null'], description: "The health department's own score, where it publishes one" },

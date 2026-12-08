@@ -355,8 +355,8 @@ class MissoulaTests(_Base):
 
     def test_skip_known_only_in_the_margin(self):
         s = Server('missoula')
-        known = [(dp.make_restaurant_id('La Quinta Inn - Food', '5059 N Reserve', 'Missoula'), '2026-10-22'),
-                 (dp.make_restaurant_id('Double K Ranch Bar', '117 S Higgins Ave', 'Missoula'), '2026-11-19')]
+        known = [(dp.make_restaurant_id('La Quinta Inn - Food', '5059 N Reserve', 'Missoula'), '2026-10-22', f'{dp.IO_PORTALS["missoula"]["prefix"]}_{MSO_OTHER}'),
+                 (dp.make_restaurant_id('Double K Ranch Bar', '117 S Higgins Ave', 'Missoula'), '2026-11-19', f'{dp.IO_PORTALS["missoula"]["prefix"]}_{MSO_DOUBLEK}')]
         dp.SKIP_KNOWN_INSPECTIONS.update(known)
         recs = _run(s, since='2026-11-01')
         by = _by_unid(recs)

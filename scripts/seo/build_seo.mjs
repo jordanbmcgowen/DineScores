@@ -164,7 +164,7 @@ function rowsTable(records, { showCity = false, via = 'city_page' } = {}) {
 
 const FAQ_HTML = `
 <h2>About these grades</h2>
-<p><strong>How is the grade worked out?</strong> Each inspection is scored 0 to 100 from the violations the inspector recorded, or from the health department's own score where it publishes one. The grade blends the last three inspections (60%, 30%, 10%): A is 90 or above, B 80 to 89, C 70 to 79 and F below 70. Live pests, droppings or sewage make it an F whatever the score, and dead or trapped pests cap it at C. <a href="/about/">More on the method</a>.</p>
+<p><strong>How is the grade worked out?</strong> Each inspection is scored 0 to 100 from the violations the inspector recorded, or from the health department's own score where it publishes one. The grade blends the last three inspection dates (one report per date) (60%, 30%, 10%): A is 90 or above, B 80 to 89, C 70 to 79 and F below 70. Live pests, droppings or sewage make it an F whatever the score, and dead or trapped pests cap it at C. <a href="/about/">More on the method</a>.</p>
 <p><strong>Where does the data come from?</strong> Official inspection records published by the local health department, linked from every restaurant's page.</p>
 <p><strong>How current is it?</strong> DineScores refreshes every week. Some departments post their reports days or weeks after the visit.</p>`;
 
@@ -289,7 +289,7 @@ function aboutPage(generated, states) {
 <h2>The score</h2>
 <p>Every inspection gets a score from 0 to 100. Where the health department publishes its own 0 to 100 score, DineScores uses it. Where it does not, the score is worked out from the violations the inspector recorded, weighted by how serious each one is: 5 points for a priority violation (one that can directly make someone sick, such as food held at the wrong temperature), 2 for a priority foundation item (such as missing thermometers or soap), and 1 for a core item (general upkeep and cleaning).</p>
 <h2>The grade</h2>
-<p>The grade blends a restaurant's last three inspections, 60% for the latest, 30% for the one before and 10% for the third, so one bad day does not define a place and a long record counts.</p>
+<p>The grade blends the worst scored report on each of a restaurant's last three inspection dates, weighted 60%, 30% and 10%, so one bad day does not define a place and a long record counts.</p>
 <table><thead><tr><th>Grade</th><th>Blended score</th><th>Meaning</th></tr></thead><tbody>
 <tr><td>${gradeBadge('A')}</td><td>90 to 100</td><td>Few or minor violations</td></tr>
 <tr><td>${gradeBadge('B')}</td><td>80 to 89</td><td>Some violations worth a look</td></tr>
@@ -310,7 +310,7 @@ function aboutPage(generated, states) {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
       mainEntity: [
-        ['How does DineScores grade restaurants?', 'Each inspection is scored 0 to 100 from the health department score or the recorded violations. The grade blends the last three inspections (60/30/10): A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C.'],
+        ['How does DineScores grade restaurants?', 'Each inspection is scored 0 to 100 from the health department score or the recorded violations. The grade blends the last three inspection dates (one report per date) (60/30/10): A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C.'],
         ['Where does DineScores get its data?', 'From official public restaurant inspection records published by city, county and state health departments.'],
         ['How often is DineScores updated?', 'Weekly.'],
       ].map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
@@ -445,7 +445,7 @@ function llmsTxt(states, generated, total, dbTotal = 0) {
 
 Each restaurant has a page at ${SITE}/restaurant/<name>-<id> with its grade, latest inspection date, the violations recorded and its inspection history, plus a link to the health department's own report. City pages list a city's lowest and highest recent scores.
 
-Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from violations: 5 points per priority, 2 per priority foundation, 1 per core violation). The grade blends the last three inspections 60/30/10. A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
+Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from violations: 5 points per priority, 2 per priority foundation, 1 per core violation). The grade blends the last three inspection dates (one report per date) 60/30/10. A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
 
 ## Key pages
 

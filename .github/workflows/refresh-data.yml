@@ -106,12 +106,8 @@ jobs:
           pip install requests
 
       - name: List the inspections already stored with details
-        # The MyHealthDepartment fetchers re-read each jurisdiction's last
-        # 8-21 days every Sunday (late-published inspections), but a detail
-        # page costs ban budget and every inspection already in data.js was
-        # detailed when it shipped (undetailed ones are dropped, never
-        # stored). This hands the pipeline those (restaurant, date) pairs so
-        # the detail phase spends the budget on NEW inspections only.
+        # Skip only exact source reports previously read. Legacy data.js
+        # has no such keys; do not let it hide a new same-day visit.
         run: |
           python3 - <<'EOF'
           import json
@@ -121,9 +117,9 @@ jobs:
           n = 0
           with open('/tmp/known_inspections.tsv', 'w') as f:
               for r in data:
-                  for d, _ in (r.get('h') or [[r.get('d'), None]]):
-                      if r.get('i') and d and d >= cutoff:
-                          f.write(f"{r['i']}\t{d}\n")
+                  for d, source_id in r.get('kr') or ():
+                      if r.get('i') and d and d >= cutoff and source_id and not any(c in source_id for c in '\t\r\n'):
+                          f.write(f"{r['i']}\t{d}\t{source_id}\n")
                           n += 1
           print(f'{n} stored inspections from the last 60 days will not be re-detailed')
           EOF

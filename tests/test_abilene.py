@@ -480,7 +480,7 @@ class ScopeTests(AbileneTestCase):
 
     def test_known_inspections_are_not_read_again(self):
         rid = dp.make_restaurant_id("Fuzzy's Taco Shop", '2439 N Judge Ely Blvd', 'Abilene')
-        dp.SKIP_KNOWN_INSPECTIONS.add((rid, '2026-11-20'))
+        dp.SKIP_KNOWN_INSPECTIONS.add((rid, '2026-11-20', 'abl_RFEI-ROUT-000605-2026'))
         records, portal, _ = self.fetch()
         self.assertNotIn('abl_RFEI-ROUT-000605-2026', by_id(records))
         self.assertNotIn(FUZZYS, portal.routes('score'))

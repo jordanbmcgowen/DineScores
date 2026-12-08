@@ -834,12 +834,13 @@ class WindowAndLimitTests(MaricopaTestCase):
 
     def test_skip_known_inspections_are_not_detailed(self):
         rid = dp.make_restaurant_id('Renaissance Phoenix Downtown', '100 N 1St St', 'Phoenix')
-        dp.SKIP_KNOWN_INSPECTIONS.add((rid, '2026-08-18'))
+        dp.SKIP_KNOWN_INSPECTIONS.add((rid, '2026-08-18', 'mcesd_FD-00570_INSP-067508-2026'))
         records, portal = run_fetch(since='2026-08-01')
-        self.assertEqual(sorted(_by_id(records)), ['mcesd_FD-00408_INSP-026373-2026', 'mcesd_FD2602160_INSP-900002-2026'])
+        self.assertEqual(sorted(_by_id(records)), ['mcesd_FD-00408_INSP-026373-2026', 'mcesd_FD-00571_INSP-900001-2026',
+                                                'mcesd_FD2602160_INSP-900002-2026'])
         self.assertEqual(portal.detail_requests('FD-00570'), 0)
-        self.assertEqual(portal.detail_requests('FD-00571'), 0)
-        self.assertEqual(dp._MCESD_LAST_STATS['skipped_known'], 2)
+        self.assertEqual(portal.detail_requests('FD-00571'), 1)
+        self.assertEqual(dp._MCESD_LAST_STATS['skipped_known'], 1)
 
     def test_id_stability(self):
         a, _ = run_fetch(since='2026-08-01')
@@ -1137,7 +1138,8 @@ class IncompleteReportRetryTests(MaricopaTestCase):
         for p in self.permits.values():
             row = self.rows[p['permit']][0]
             dp.SKIP_KNOWN_INSPECTIONS.add((dp.make_restaurant_id(p['name'], p['address'], p['city']),
-                                          dp._mcesd_date(row['date'])))
+                                          dp._mcesd_date(row['date']),
+                                          f"mcesd_{p['permit']}_{row['inspection']}"))
         for listing in (True, False, True, False):
             dp._FRESHNESS = json.loads(json.dumps(dp._FRESHNESS))
             self.assertEqual(self.fetch(since='2026-11-01', listing=listing), [])
@@ -1168,7 +1170,8 @@ class IncompleteReportRetryTests(MaricopaTestCase):
         for p in self.permits.values():
             row = self.rows[p['permit']][0]
             dp.SKIP_KNOWN_INSPECTIONS.add((dp.make_restaurant_id(p['name'], p['address'], p['city']),
-                                          dp._mcesd_date(row['date'])))
+                                          dp._mcesd_date(row['date']),
+                                          f"mcesd_{p['permit']}_{row['inspection']}"))
         self.assertEqual(self.fetch(since='2026-11-01'), [])
         self.assertEqual(self.portal.detail_requests(), 12)
         self.assertEqual(len(dp._FRESHNESS['sources'][SOURCE]['pending_details']), 12)

@@ -186,6 +186,23 @@ class BucketModeTests(unittest.TestCase):
         self.assertEqual(dp.make_restaurant_id(rec['name'], rec['address'], rec['city']),
                          dp.make_restaurant_id('Degthai', '1 Main St', 'Testville'))
 
+    def test_exact_cached_routine_does_not_hide_same_day_followup(self):
+        rid = dp.make_restaurant_id('Degthai', '1 Main St', 'Testville')
+        known = {(rid, '2026-10-06', 'X1')}
+        detailed = []
+
+        def fake_bulk(path, records, **kwargs):
+            detailed.extend(r['source_id'] for r in records)
+            return len(records), []
+
+        with mock.patch.object(dp, 'SKIP_KNOWN_INSPECTIONS', known), \
+                mock.patch.object(dp, '_mhd_fetch_details_bulk', side_effect=fake_bulk):
+            rows = _run('tennessee:testville', self.cfg, FakeSearch(self.table),
+                        since_date='2026-10-06', until_date='2026-10-06', fetch_violations=True)
+        self.assertNotIn('X1', detailed)
+        self.assertIn('X4', detailed)
+        self.assertEqual(next(r for r in rows if r['source_id'] == 'X4')['original_score'], 72)
+
     def test_bucket_mode_never_bisects(self):
         with mock.patch.object(dp, '_mhd_fetch_window') as fw:
             _run('tennessee:testville', self.cfg, FakeSearch(self.table),

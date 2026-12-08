@@ -3267,8 +3267,7 @@ def fetch_houston(since_date=None, until_date=None, limit=None, fetch_violations
     if SKIP_KNOWN_INSPECTIONS and results:
         before = len(results)
         results = [r for r in results
-                   if (make_restaurant_id(r['name'], r['address'], r['city']),
-                       r['inspection_date']) not in SKIP_KNOWN_INSPECTIONS]
+                   if not _known_record(r)]
         if before - len(results):
             log.info(f"Houston: {before - len(results)}/{before} inspections already shipped, not re-read")
 
@@ -7987,6 +7986,27 @@ MHD_DETAIL_DELAY = float(os.environ.get('MHD_DETAIL_DELAY', '0.4'))
 # must not spend them re-fetching inspections it already has. Loaded from
 # --skip-known-inspections; the merge keeps the skipped records' existing data.
 SKIP_KNOWN_INSPECTIONS = set()
+
+
+def _known_visit(restaurant_id, date, source_id):
+    # Old day-only cache entries deliberately never match a specific visit.
+    return bool(source_id) and (restaurant_id, str(date)[:10], str(source_id)) in SKIP_KNOWN_INSPECTIONS
+
+
+def _exact_detail_cacheable(record):
+    date, source_id = record.get('inspection_date'), str(record.get('source_id') or '')
+    url = str(record.get('source_url') or '')
+    return bool(date and source_id and not source_id.endswith((date, date.replace('-', ''))) and (
+        'inspectionID=' in url and 'inspections.myhealthdepartment.com/' in url
+        or source_id.startswith(('hou_', 'mcesd_', 'abl_'))
+        or any(source_id.startswith(f"{cfg['prefix']}_") for cfg in IO_PORTALS.values())
+    ))
+
+
+def _known_record(record):
+    return _known_visit(make_restaurant_id(record['name'], record['address'], record['city']),
+                        record['inspection_date'], record.get('source_id'))
+
 # display name -> the newest inspection date among the rows a jurisdiction's
 # searches returned this run, recorded only by a COMPLETE read whose window
 # reached today (not cut by the deadline, a failed window or the record
@@ -10074,8 +10094,7 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
         before = len(all_records)
         all_records = [
             r for r in all_records
-            if (make_restaurant_id(r['name'], r['address'], r['city']),
-                str(r['inspection_date'])[:10]) not in SKIP_KNOWN_INSPECTIONS
+            if not _known_record(r)
         ]
         if before - len(all_records):
             log.info(f"{display_name}: {before - len(all_records)}/{before} inspections "
@@ -13516,9 +13535,9 @@ def fetch_maricopa(since_date=None, limit=None):
                     if MCESD_SKIP_PURPOSE_RE.search(row['purpose'] or ''):
                         skipped_purpose[row['purpose']] += 1
                         continue
-                    if not retry and SKIP_KNOWN_INSPECTIONS and (
+                    if not retry and _known_visit(
                             make_restaurant_id(permit['name'], permit['address'], permit['city']),
-                            d) in SKIP_KNOWN_INSPECTIONS:
+                            d, f"mcesd_{row['permit']}_{row['inspection']}"):
                         skipped_known += 1
                         continue
                     candidates.append((d, permit, row))
@@ -20957,9 +20976,9 @@ def fetch_abilene(since_date=None, limit=None):
         if keep_from and h['date'] < keep_from:
             skipped['completed before the window'] += 1
             continue
-        if h['name'] and SKIP_KNOWN_INSPECTIONS and (
+        if h['name'] and _known_visit(
                 make_restaurant_id(_abl_title(h['name']), _abl_address(h['address']), ABL_DEFAULT_CITY),
-                h['date']) in SKIP_KNOWN_INSPECTIONS:
+                h['date'], f"abl_{h['number']}"):
             skipped['already stored'] += 1
             continue
         candidates.append(h)
@@ -21796,9 +21815,9 @@ def _io_read_one(slug, row, margin_before):
     place, why = _io_place(cfg, dv)
     if place is None:
         return 'skip', why
-    if (row['date'] < margin_before and SKIP_KNOWN_INSPECTIONS and
-            (make_restaurant_id(place['name'], place['street'], place['city']), row['date'])
-            in SKIP_KNOWN_INSPECTIONS):
+    if row['date'] < margin_before and _known_visit(
+            make_restaurant_id(place['name'], place['street'], place['city']),
+            row['date'], f"{cfg['prefix']}_{row['unid']}"):
         return 'skip', 'already stored (margin re-read)'
     n_all, n_hi = _io_counter(dv['fld_AllvCounter']), _io_counter(dv['fld_AllcvCounter'])
     if n_all is None or n_hi is None:
@@ -27647,11 +27666,6 @@ def fetch_baltimore(since_date=None, limit=None):
         recs, unread, stats = [], [], collections_Counter()
         for date, ctl in _bal_reports(detail):
             if date < start:
-                continue
-            key = (make_restaurant_id(_tp_title(re.sub(r'\s*\[[^\]]*\]', '', fac['name'])),
-                                      _tp_title(fac['address']), BAL_TOWN), date)
-            if SKIP_KNOWN_INSPECTIONS and key in SKIP_KNOWN_INSPECTIONS:
-                stats['already stored'] += 1
                 continue
             if _past_deadline():
                 unread.append((date, 'deadline'))
@@ -34542,6 +34556,17 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
             'm':   r.get('metro', ''),
             'h':   history,
         }
+        # Track the visit that represents the grade separately from the
+        # record's public URL (several agencies share one generic URL).
+        compact['rr'] = _d1_report_identity(rest_id, r)[0].rsplit('_', 1)[-1]
+        # Cache exact reports for the portals with expensive detail reads.
+        # Other sources and legacy data keep the existing compact history.
+        known_days = set(d for d, _ in history)
+        cache = sorted({(i['inspection_date'], str(i['source_id']))
+                        for i in all_for_rest
+                        if i.get('inspection_date') in known_days and _exact_detail_cacheable(i)})
+        if cache:
+            compact['kr'] = [list(pair) for pair in cache]
         if r.get('_jev'):
             compact['_jev'] = r['_jev']   # the Jev reading of this inspection, stripped before writing
         records.append(compact)
@@ -34560,7 +34585,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                     continue
                 older = old.get('d') or ''
                 newer = new.get('d') or ''
-                same_report = bool(new.get('url')) and new.get('url') == old.get('url')
+                same_report = bool(new.get('rr')) and new.get('rr') == old.get('rr')
                 keep_prior = (newer == older and not same_report
                               and ((old.get('vg') == 'F' and new.get('vg') != 'F')
                                    or (new.get('rs', 0) > old.get('rs', 0)
@@ -34583,6 +34608,13 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                     if rec.get(k) is None and (old if rec is new else new).get(k) is not None:
                         rec[k] = (old if rec is new else new)[k]
                 rec['h'] = [[d, s] for d, s in combined]
+                days = set(d for d, _ in combined)
+                known = sorted({(d, key) for d, key in
+                                (old.get('kr') or []) + (new.get('kr') or []) if d in days})
+                if known:
+                    rec['kr'] = [list(pair) for pair in known]
+                else:
+                    rec.pop('kr', None)
                 rec['ic'] = (old.get('ic') or 1) + new_dates_added
                 for key in followup_tags:
                     tag = max(old.get(key) or '', new.get(key) or '')
@@ -35024,6 +35056,9 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             _sql_quote(latest.get('source', '')),
             _sql_quote(latest.get('source_url', '')),
             _sql_quote(now_iso),
+            _sql_quote('F' if calculate_vetted_grade(latest.get('risk_score', 0)) == 'F'
+                       else _text_cap(violation_text, jev)),
+            _sql_json({i['inspection_date']: i.get('risk_score') or 0 for i in ordered[:3]}),
         ]) + ')')
 
     rest_upsert_tail = (
@@ -35040,8 +35075,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         "updated_at=excluded.updated_at "
         "WHERE excluded.inspection_date > restaurants.inspection_date "
         "OR (excluded.inspection_date = restaurants.inspection_date AND ("
-        "(NULLIF(excluded.source_url,'') IS NOT NULL AND excluded.source_url=restaurants.source_url) "
-        "OR (excluded.vetted_grade='F' AND COALESCE(restaurants.vetted_grade,'')!='F') "
+        "(excluded.vetted_grade='F' AND COALESCE(restaurants.vetted_grade,'')!='F') "
         "OR (excluded.risk_score <= COALESCE(restaurants.risk_score,100) "
         "AND (COALESCE(restaurants.vetted_grade,'')!='F' OR excluded.vetted_grade='F'))));")
 
@@ -35079,12 +35113,41 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                     "violations=excluded.violations, "
                     "source_url=COALESCE(NULLIF(excluded.source_url,''),inspections.source_url);\n")
         for batch in _d1_row_batches(rest_rows):
-            f.write("INSERT INTO restaurants "
-                    "(id,name,address,city,state,zip,lat,lng,metro,inspection_date,"
-                    "original_score,risk_score,weighted_score,vetted_grade,"
-                    "infractions,summaries,inspection_count,source,source_url,"
-                    "updated_at) VALUES\n"
-                    + ',\n'.join(batch) + rest_upsert_tail + '\n')
+            # Exact daily representatives for dates in this batch. For an
+            # older date not in the batch, use the existing restaurant score
+            # when it describes that date, else the lowest stored risk score.
+            # Never make one same-day visit displace an older day's weight.
+            f.write(
+                "WITH incoming(id,name,address,city,state,zip,lat,lng,metro,inspection_date,"
+                "original_score,risk_score,weighted_score,vetted_grade,infractions,summaries,"
+                "inspection_count,source,source_url,updated_at,grade_cap,day_scores) AS (VALUES\n"
+                + ',\n'.join(batch) + "), "
+                "older AS (SELECT n.*, (SELECT json_group_array(d.score) FROM ("
+                "SELECT COALESCE(json_extract(n.day_scores, '$.' || v.inspection_date), "
+                "(SELECT r.risk_score FROM restaurants r WHERE r.id=n.id "
+                "AND r.inspection_date=v.inspection_date), MIN(COALESCE(v.risk_score,0))) AS score "
+                "FROM inspections v WHERE v.restaurant_id=n.id AND v.inspection_date<n.inspection_date "
+                "GROUP BY v.inspection_date ORDER BY v.inspection_date DESC LIMIT 2"
+                ") d) AS past FROM incoming n), "
+                "blend AS (SELECT older.*, "
+                "6*COALESCE(risk_score,0)+3*COALESCE(json_extract(past,'$[0]'),0)+"
+                "COALESCE(json_extract(past,'$[1]'),0) AS numerator, "
+                "CASE json_array_length(past) WHEN 2 THEN 10 WHEN 1 THEN 9 ELSE 6 END AS denom "
+                "FROM older), "
+                "graded AS (SELECT blend.*, CAST(numerator/denom AS INTEGER)+"
+                "(2*(numerator%denom)>denom OR (2*(numerator%denom)=denom AND "
+                "CAST(numerator/denom AS INTEGER)%2=1)) AS blended FROM blend) "
+                "INSERT INTO restaurants "
+                "(id,name,address,city,state,zip,lat,lng,metro,inspection_date,"
+                "original_score,risk_score,weighted_score,vetted_grade,"
+                "infractions,summaries,inspection_count,source,source_url,updated_at) "
+                "SELECT id,name,address,city,state,zip,lat,lng,metro,inspection_date,"
+                "original_score,risk_score,blended,"
+                "CASE WHEN grade_cap='F' OR blended<70 THEN 'F' "
+                "WHEN grade_cap='C' OR blended<80 THEN 'C' "
+                "WHEN grade_cap='B' OR blended<90 THEN 'B' ELSE 'A' END,"
+                "infractions,summaries,inspection_count,source,source_url,updated_at "
+                "FROM graded WHERE 1" + rest_upsert_tail + '\n')
         # Recompute inspection_count from the accumulated inspections table so
         # weekly partial runs don't clobber the true history depth. Scoped to
         # this file's restaurants: the old unscoped form rewrote every
@@ -35578,8 +35641,8 @@ def main():
                              'merge) so outputs are always written. Used by CI to stay inside '
                              'the job timeout.')
     parser.add_argument('--skip-known-inspections', default=None,
-                        help='File of TAB-separated "restaurant_id<TAB>YYYY-MM-DD" pairs '
-                             'already stored with verified violation details. MHD fetchers '
+                        help='File of TAB-separated restaurant ID, date and source report ID '
+                             'already stored with verified violation details. Portal fetchers '
                              'drop these before the detail phase so a multi-run backfill '
                              'spends the portal\'s per-run request budget only on new '
                              'inspections (the merge preserves the skipped records).')
@@ -35628,8 +35691,8 @@ def main():
         with open(args.skip_known_inspections) as f:
             for line in f:
                 parts = line.rstrip('\n').split('\t')
-                if len(parts) == 2 and parts[0] and parts[1]:
-                    SKIP_KNOWN_INSPECTIONS.add((parts[0], parts[1][:10]))
+                if len(parts) == 3 and all(parts):
+                    SKIP_KNOWN_INSPECTIONS.add((parts[0], parts[1][:10], parts[2]))
         log.info(f"Loaded {len(SKIP_KNOWN_INSPECTIONS)} known inspections to skip")
 
     if args.deadline_minutes is not None:

@@ -180,6 +180,40 @@ class SameDayTests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT inspection_type FROM inspections ORDER BY inspection_type')
                              .fetchall(), [('Follow-Up',), ('Routine',)])
 
+    def test_a_shared_portal_url_does_not_let_followup_replace_the_day_grade(self):
+        better = dict(self.clean, source_url=self.roach['source_url'], inspection_type='Follow-Up')
+        with tempfile.TemporaryDirectory() as d, sqlite3.connect(':memory:') as db:
+            self._import_sql(db, [self.roach])
+            self._import_sql(db, [better])
+            self.assertEqual(db.execute('SELECT risk_score, inspection_count FROM restaurants').fetchone(),
+                             (90, 2))
+            dp.write_data_js([self.roach], f'{d}/old.js')
+            dp.write_data_js([better], f'{d}/new.js', merge_from=f'{d}/old.js')
+            self.assertEqual(read_js(f'{d}/new.js')[0]['rs'], 90)
+
+    def test_late_worse_same_day_visit_preserves_older_days_in_weighting(self):
+        older = inspection(DEBRIS, 80, 'OLDER', date='2026-10-06')
+        oldest = inspection(DEBRIS, 75, 'OLDEST', date='2026-10-05')
+        with sqlite3.connect(':memory:') as split, sqlite3.connect(':memory:') as combined:
+            self._import_sql(split, [self.clean, older, oldest])
+            self._import_sql(split, [self.roach])
+            self._import_sql(combined, [self.clean, self.roach, older, oldest])
+            query = 'SELECT risk_score, weighted_score, vetted_grade, inspection_count FROM restaurants'
+            self.assertEqual(split.execute(query).fetchone(), (90, 86, 'C', 4))
+            self.assertEqual(split.execute(query).fetchone(), combined.execute(query).fetchone())
+
+    def test_compact_cache_preserves_both_exact_report_ids_after_separate_runs(self):
+        base = 'https://inspections.myhealthdepartment.com/tennessee/inspection/?inspectionID='
+        routine = dict(self.roach, source_id='routine-id', source_url=base + 'routine-id')
+        later = dict(self.clean, source_id='later-id', source_url=base + 'later-id',
+                     inspection_type='Follow-Up')
+        with tempfile.TemporaryDirectory() as d:
+            dp.write_data_js([routine], f'{d}/old.js')
+            dp.write_data_js([later], f'{d}/new.js', merge_from=f'{d}/old.js')
+            row = read_js(f'{d}/new.js')[0]
+        self.assertEqual(row['kr'], [['2026-10-07', 'later-id'], ['2026-10-07', 'routine-id']])
+        self.assertEqual(row['h'], [['2026-10-07', 90]])
+
     def test_records_kept_from_earlier_runs_keep_their_history(self):
         # The rule needs the inspections themselves; an older record's history
         # is left as it is until the restaurant is fetched again, so its card

@@ -31,7 +31,7 @@ const CORS = {
 
 const INSTRUCTIONS = `DineScores has restaurant health inspection grades from official US city, county and state health department records (over 400,000 restaurants, refreshed weekly).
 
-Grades: A 90-100 (few or minor violations), B 80-89, C 70-79, F below 70. Active pests, sewage, a closure or a failed inspection make it an F whatever the score. The score blends the last three inspections 60/30/10.
+Grades: A 90-100 (few or minor violations), B 80-89, C 70-79, F below 70. Active pests, sewage, a closure or a failed inspection make it an F whatever the score. The score blends the last three inspection dates (one report per date) 60/30/10.
 
 How to use: find a restaurant with search_restaurants (name plus city or state), then get_restaurant for its violations and history. find_restaurants_near takes coordinates or a US street address; pass grades ["C","F"] for low scores nearby. lowest_scores_in_city lists a city's worst recent grades. get_coverage says which places are covered; if a city is missing, say DineScores does not cover it rather than guessing.
 
