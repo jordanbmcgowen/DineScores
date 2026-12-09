@@ -121,7 +121,7 @@ class SantaClaraFetchTests(unittest.TestCase):
         self.assertEqual(dp.calculate_vetted_grade(r['risk_score']), 'B')
         for cat, sev, text in r['violations']:
             self.assertIn(sev, ('priority', 'priority_foundation', 'core'))
-            self.assertLessEqual(len(text), 500)
+            self.assertLessEqual(len(text), dp.LINE_TEXT_MAX)
 
     def test_every_fixture_inspection_is_emitted_once(self):
         recs = self.run_fetch()

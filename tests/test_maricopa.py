@@ -612,7 +612,7 @@ class RecordTests(MaricopaTestCase):
                  'All TCS foods being cooled in deep containers were transferred to shallow containers to allow '
                  'for rapid cooling. TCS foods must be cooled in: uncovered/loosely covered, shallow containers '
                  'less than 4 inches deep, in equipment designed to rapidly cool, by using an ice bath, by using '
-                 'ice as an ingredient, or ano'],                               # capped at 500 characters
+                 'ice as an ingredient, or another effective means.'],         # whole since 2026-12-09
                 ['equipment_utensils', 'core',
                  'Wiping Cloths; Properly Used and Stored: Observed large piles of dirty wiping cloths beneath '
                  'bar. Wiping cloths are to be stored clean and dry, in sanitizer solution or be laundered.'],
@@ -629,7 +629,7 @@ class RecordTests(MaricopaTestCase):
             for cat, sev, text in rec['violations']:
                 self.assertIn(sev, ('priority', 'priority_foundation', 'core'))
                 self.assertEqual(cat, dp.classify_violation(text)[0])
-                self.assertLessEqual(len(text), 500)
+                self.assertLessEqual(len(text), dp.LINE_TEXT_MAX)
                 self.assertNotIn('\n', text)
             self.assertEqual(rec['risk_score'], dp.calc_risk_score(rec['violations'])[0])
             self.assertEqual((rec['priority_violations'], rec['priority_foundation_violations'],

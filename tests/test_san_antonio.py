@@ -163,7 +163,7 @@ class EstabParserTests(unittest.TestCase):
         self.assertFalse(b['texts'][0].startswith('14 '))
         self.assertTrue(any('C.O.S.: PERSONNEL PROCEEDED TO ADD THE REQUIRED DATE LABELS' in t
                             for t in b['texts']))
-        self.assertTrue(all(len(t) <= 500 for t in b['texts']))
+        self.assertTrue(all(len(t) <= dp.LINE_TEXT_MAX for t in b['texts']))
         self.assertTrue(all('\n' not in t for t in b['texts']))
 
     def test_clean_page_is_a_block_with_no_texts(self):

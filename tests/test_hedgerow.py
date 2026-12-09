@@ -407,7 +407,7 @@ class ViolationTests(unittest.TestCase):
         for cat, sev, text in lines:
             self.assertEqual(cat, dp.classify_violation(text)[0])
             self.assertIn(sev, ('priority', 'priority_foundation', 'core'))
-            self.assertLessEqual(len(text), 500)
+            self.assertLessEqual(len(text), dp.LINE_TEXT_MAX)
             self.assertNotIn('\n', text)
         # title + the inspector's observation; never the Food Code paragraph
         self.assertTrue(lines[1][2].startswith('Adequate ventilation and lighting; designated areas used: '
@@ -523,10 +523,12 @@ class ViolationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 dp._hh_violations(junk)
 
-    def test_text_is_capped_at_500_chars(self):
+    def test_a_long_note_is_kept_whole_up_to_the_line_cap(self):
         items = [{'description': 'Title', 'result': 'Out of Compliance',
                   'cannedComments': [{'severity': 'Core', 'observationComment': 'x' * 900}]}]
-        self.assertEqual(len(dp._hh_violations(items)[0][2]), 500)
+        self.assertEqual(dp._hh_violations(items)[0][2], 'Title: ' + 'x' * 900)
+        items[0]['cannedComments'][0]['observationComment'] = 'x' * (dp.LINE_TEXT_MAX + 50)
+        self.assertEqual(len(dp._hh_violations(items)[0][2]), dp.LINE_TEXT_MAX)
 
 
 # ── Pima County ──────────────────────────────────────────────────────────────

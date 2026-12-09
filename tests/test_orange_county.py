@@ -445,7 +445,7 @@ class PrintableParserTests(unittest.TestCase):
             '8. Proper hot and cold holding temperatures (MAJ): The following food items'))
         self.assertTrue(rows[1][2].startswith(
             '15. Food contact surfaces: clean and sanitized (MIN): Observed an accumulation of grime'))
-        self.assertTrue(all(len(d) <= 500 for _, _, d in rows))
+        self.assertTrue(all(len(d) <= dp.LINE_TEXT_MAX for _, _, d in rows))
         _, pv, pfv, cv = dp.calc_risk_score(rows)
         self.assertEqual((pv, pfv, cv), (1, 1, 6))
 

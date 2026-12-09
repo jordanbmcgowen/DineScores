@@ -385,7 +385,7 @@ class RecordTests(HarrisTestCase):
                      f"{i['violationNumber']}. {i['violationDescription']}"] for i in items]
         self.assertEqual(r['violations'], expected)
         self.assertTrue(all(len(v) == 3 and v[1] in ('priority', 'priority_foundation', 'core')
-                            and len(v[2]) <= 500 and '\n' not in v[2] for v in r['violations']))
+                            and len(v[2]) <= dp.LINE_TEXT_MAX and '\n' not in v[2] for v in r['violations']))
         self.assertEqual(dp.calculate_vetted_grade(r['risk_score']), 'C')
         self.assertEqual(dp.make_restaurant_id(r['name'], r['address'], r['city']), 'e6ad0087d84ceb58')
 

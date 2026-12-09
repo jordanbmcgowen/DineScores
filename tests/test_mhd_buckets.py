@@ -1066,7 +1066,7 @@ class ExpansionParseTests(unittest.TestCase):
             self.assertIsInstance(obs, list, name)
             self.assertEqual(len(obs), n, name)
             for text in obs:
-                self.assertLessEqual(len(text), 500)
+                self.assertLessEqual(len(text), dp.LINE_TEXT_MAX)
                 self.assertNotIn('\n', text)
         self.assertIn('Observed staff washing dishes and not sanitizing them',
                       dp._mhd_parse_detail_html(_fixture_html('detail_va_henrico.html'))[0])
@@ -1953,7 +1953,7 @@ class Nov22ParseTests(unittest.TestCase):
             obs = dp._mhd_parse_detail_html(html)
             self.assertEqual(len(obs), n, name)
             for text in obs:
-                self.assertLessEqual(len(text), 500)
+                self.assertLessEqual(len(text), dp.LINE_TEXT_MAX)
                 self.assertNotIn('\n', text)
 
     def test_montana_code_text_never_forces_an_f_on_its_own(self):
