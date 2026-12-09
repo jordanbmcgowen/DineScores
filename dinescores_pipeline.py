@@ -249,12 +249,17 @@ DFW_JURISDICTIONS = {
 def _mhd_tn_bucket(metro, cities):
     """MHD_METRO_JURISDICTIONS entry for one Tennessee metro (see the note
     above): search_terms = city_allow = the metro's city names, spelled the
-    way the portal spells them ('Mt. Juliet', 'La Vergne', 'Soddy Daisy')."""
+    way the portal spells them ('Mt. Juliet', 'La Vergne', 'Soddy Daisy').
+    'tiers' 'wv-form' (2026-12-09) only labels a line: Tennessee prints the
+    2017 FDA form ('NN: <words>', no section), so each line takes its item's
+    usual tier, where keywords had called '37: Contamination prevented ...'
+    (a core item, one point of a 95) Serious. The state's score stands."""
     return {'path': 'tennessee', 'display_name': f'Tennessee DOH ({metro})',
             'default_city': metro, 'state': 'TN', 'score_scale': '100',
             'metro': metro, 'programs': ['Food Service Establishment'],
             'purposes': ['Routine', 'Follow-Up'], 'window_days': 1,
-            'search_terms': list(cities), 'city_allow': list(cities)}
+            'search_terms': list(cities), 'city_allow': list(cities),
+            'tiers': 'wv-form'}
 
 
 # The rest of Tennessee (2026-12-03). A searchStr also matches the ZIP
@@ -9970,6 +9975,12 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     window_days = max(1, int(config.get('window_days') or MHD_WINDOW_DAYS))
     search_terms = [str(t) for t in (config.get('search_terms') or []) if str(t).strip()]
     purposes = [str(p) for p in (config.get('purposes') or [''])]
+    only_purposes = _mhd_only_purposes()
+    if only_purposes and config.get('purposes'):
+        # A backfill chunk asking for one purpose alone (MHD_ONLY_PURPOSES):
+        # the searches for the others are never made.
+        purposes = [p for p in purposes if p.strip().lower() in only_purposes]
+        log.info(f"{display_name}: backfill reads purpose(s) {purposes or 'none'} only")
     programs = {str(p).strip().lower() for p in (config.get('programs') or [])}
     city_allow = {_mhd_norm_city(c) for c in (config.get('city_allow') or [])}
     city_deny = {_mhd_norm_city(c) for c in (config.get('city_deny') or [])}
@@ -10171,7 +10182,9 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     if limit:
         all_records = all_records[:limit]
 
-    if SKIP_KNOWN_INSPECTIONS and all_records:
+    if SKIP_KNOWN_INSPECTIONS and all_records and not (only_purposes and config.get('purposes')):
+        # (Not in a one-purpose backfill: a follow-up listed alone on a day
+        # whose routine visit is stored looks known and would be dropped.)
         before = len(all_records)
         all_records, dropped = _drop_known(
             all_records, lambda r: (make_restaurant_id(r['name'], r['address'], r['city']),
@@ -35454,6 +35467,18 @@ def _fail_alert(streak):
 # deadline cut its detail phase) reports the group's real status here, since
 # it ships records and _record_group would otherwise call the run 'ok'.
 _GROUP_STATUS = {}               # group -> (status, detail)
+
+
+def _mhd_only_purposes():
+    """The MyHealthDepartment purposes a backfill chunk reads alone
+    (MHD_ONLY_PURPOSES, comma separated, lower case), or an empty set. Only
+    inside a chunk (BACKFILL_UNTIL_DATE set): a weekly run must never skip a
+    purpose. Built for Tennessee's follow-ups (2026-12-09): every one shipped
+    before 2026-12-08 was lost (`_drop_known`), and re-reading Routine too
+    would cost every stored inspection's detail page again."""
+    if not _backfill_until():
+        return set()
+    return {p.strip().lower() for p in os.environ.get('MHD_ONLY_PURPOSES', '').split(',') if p.strip()}
 
 
 def _backfill_until(prefix=''):

@@ -1037,6 +1037,11 @@ read yet. The ones worth building next:
   day, so the MHD and Houston reads re-read a known day whole when they
   list it twice for one restaurant (`_drop_known`): Twisted Oaks,
   Dowelltown TN, lost its same-day follow-up of 2026-10-29 that way.
+  The follow-ups lost before 2026-12-08 come back through a backfill chunk
+  that searches one purpose alone: `refresh-data.yml`'s `mhd_purposes`
+  input (`MHD_ONLY_PURPOSES`, only with `until_date`; tenants with a
+  `purposes` list, i.e. Tennessee), which also turns `_drop_known` off for
+  them, since a follow-up listed alone on a known day looks stored.
   The card and the history order tell a follow-up by its type, so an MHD
   row whose purpose is a follow-up or re-inspection ships its type as
   '<inspectionType> (<purpose>)' (`MHD_FOLLOWUP_PURPOSE_RE`).
@@ -2936,7 +2941,9 @@ read yet. The ones worth building next:
   `scripts/mhd_probe.py --terms` measures). Rows from a city a metro bucket
   reads are dropped (`city_deny`, the reverse of `city_allow`, built from
   `TN_METRO_CITIES`) and rows with no city too. About 1,200 detail pages a
-  week. `metro` is ''.
+  week. `metro` is ''. Every Tennessee bucket is `'tiers': 'wv-form'`
+  (2026-12-09), labels only: a line takes its 2017 FDA form item's usual
+  tier (keywords had called a core item Serious); the state's score stands.
 
 - **Kankakee County IL is the older Tyler template: its date filter is
   ignored.** `fetch_kankakee` (`KK_`, group 'Kankakee County IL', Sundays,
