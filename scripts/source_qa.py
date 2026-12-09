@@ -58,6 +58,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from array import array
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
@@ -130,10 +131,13 @@ OWN_WORDING_RE = re.compile(
     r"Wastewater properly disposed|Wastewater disposal|Insects, rodents,? and animals not present|"
     r"Pests and animals\b|Plumbing and wastewater|Corrected during inspection|Repeat violation)", re.I)
 # A form grid's OUT mark, not the word in capitalised prose ('FOOD ITEMS OUT
-# OF THE ORIGINAL CONTAINERS', 'TAKE OUT', 'WALK-IN COOLER OUT OF ORDER').
+# OF THE ORIGINAL CONTAINERS', 'TAKE OUT', 'WALK-IN COOLER OUT OF ORDER') nor
+# the column legend ('IN OUT NA NO CV', 'OUT = Out of Compliance'), which
+# South Carolina prints over every section and again after a page break.
 OUT_MARK_RE = re.compile(
     r'(?<![A-Za-z/-])OUT(?![A-Za-z/-])(?!\s+(?:OF|TO|ON|AT|FOR|FROM|THE|AND|OR|BY|WITH|ALL|ANY|AN?|ITS|'
-    r'THEIR|SIDE|DOORS?|BACK|DATED?|ORDER|THERE|HERE|UNTIL|WHEN|BEFORE|AFTER|INTO|THROUGH)\b)')
+    r'THEIR|SIDE|DOORS?|BACK|DATED?|ORDER|THERE|HERE|UNTIL|WHEN|BEFORE|AFTER|INTO|THROUGH)\b)'
+    r'(?!\s*=)(?!\s+N/?A\s+N/?O\b)')
 # Words of the inspection form itself (tier names, field labels): a document
 # sentence is a finding for what else it says.
 FORM_WORDS = frozenset('''comments comment observation observations inspection inspector corrective action
@@ -730,6 +734,21 @@ def pdf_text(body, dp):
     return '\n'.join(out)
 
 
+def _looks_csv(body):
+    """A file of comma-separated rows served as plain bytes (an ArcGIS item's
+    /data): a header of three or more fields and rows that parse to as many."""
+    head = body[:20000].decode('utf-8', 'replace').splitlines()[:30]
+    if len(head) < 3 or head[0].count(',') < 2:
+        return False
+    try:
+        rows = list(csv.reader(io.StringIO('\n'.join(head[:-1]))))
+    except csv.Error:
+        return False
+    width = len(rows[0])
+    same = sum(1 for r in rows[1:] if len(r) == width)
+    return same >= max(1, int(0.8 * (len(rows) - 1)))
+
+
 class Doc:
     def __init__(self, entry, body, dp):
         self.entry = entry
@@ -755,7 +774,7 @@ class Doc:
                 pass
         if b'<' in b[:100] or 'html' in ctype or 'xml' in ctype:
             return 'html'
-        if 'csv' in ctype:
+        if 'csv' in ctype or _looks_csv(self.body):
             return 'csv'
         return 'text'
 
@@ -787,6 +806,24 @@ class Doc:
         if getattr(self, '_compact', None) is None:
             self._compact = compact(self.text)
         return self._compact
+
+    @property
+    def hay(self):
+        """The document lowercased, as a name or a date is looked for in it
+        (the raw page: a name can sit in an attribute; a PDF's text)."""
+        if getattr(self, '_hay', None) is None:
+            self._hay = self.text.lower() if self.kind == 'pdf' else self.raw.lower()
+        return self._hay
+
+    def prints_day(self, day, raw=False):
+        """Whether the document prints this date in any of its forms (in its
+        raw page when `raw`, a name or date can sit in an attribute)."""
+        cache = self.__dict__.setdefault('_days', {})
+        key = (day, raw)
+        if key not in cache:
+            hay = self.hay if raw else self.text.lower()
+            cache[key] = any(v in hay for v in date_variants(day))
+        return cache[key]
 
     @property
     def words(self):
@@ -875,6 +912,65 @@ def _json_nodes(obj, needle):
     return hits
 
 
+_ALNUM_RE = re.compile(r'[0-9A-Za-z]+')
+
+
+def doc_has_id(doc, needle):
+    """has_id over a whole document, by its word index when the id is one
+    word: a feed of 10,000 rows is not scanned once per record and id."""
+    if not _ALNUM_RE.fullmatch(needle):
+        return has_id(doc.raw, needle)
+    if getattr(doc, '_raw_ids', None) is None:
+        doc._raw_ids = set(_ALNUM_RE.findall(doc.raw))
+    return needle in doc._raw_ids
+
+
+def _json_holds(o, needle):
+    if isinstance(o, dict):
+        return any(_json_holds(v, needle) for v in o.values())
+    if isinstance(o, list):
+        return any(_json_holds(v, needle) for v in o)
+    return isinstance(o, (str, int, float)) and not isinstance(o, bool) and has_id(_scalar(o), needle)
+
+
+def json_nodes_of(doc, needle):
+    """_json_nodes over a document's JSON through an index of the words each
+    object holds directly, built once per document."""
+    if not _ALNUM_RE.fullmatch(needle):
+        return _json_nodes(doc.json, needle)
+    idx = getattr(doc, '_json_idx', None)
+    if idx is None:
+        nodes, words = [], defaultdict(list)
+
+        def walk(o):
+            if isinstance(o, dict):
+                i = len(nodes)
+                nodes.append([o, False])
+                seen = set()
+                for v in o.values():
+                    if isinstance(v, (dict, list)):
+                        nodes[i][1] = True
+                        walk(v)
+                    elif isinstance(v, (str, int, float)) and not isinstance(v, bool):
+                        for w in _ALNUM_RE.findall(_scalar(v)):
+                            if w not in seen:
+                                seen.add(w)
+                                words[w].append(i)
+            elif isinstance(o, list):
+                for v in o:
+                    walk(v)
+        walk(doc.json)
+        idx = doc._json_idx = (nodes, words)
+    nodes, words = idx
+    out = []
+    for i in words.get(needle, ()):
+        o, has_children = nodes[i]
+        if has_children and any(isinstance(v, (dict, list)) and _json_holds(v, needle) for v in o.values()):
+            continue
+        out.append(o)
+    return out
+
+
 def _scalar(v):
     """A JSON scalar as text: 26001036.0 (ArcGIS numbers) reads as 26001036."""
     if isinstance(v, float) and v.is_integer():
@@ -911,21 +1007,118 @@ def _url_parts(url):
     return parts.netloc.lower() + parts.path, set(urllib.parse.parse_qsl(parts.query, keep_blank_values=True))
 
 
-def _grounding(lines, text):
-    """Share of the record's line words found in a text (1.0 for no lines)."""
+def _grounding(lines, text, words=None):
+    """Share of the record's line words found in a text (1.0 for no lines);
+    `words` is the text's token set when the caller has it."""
     want = set()
     for t in lines:
         want |= set(tokens(t))
     if not want:
         return 1.0
-    return len(want & set(tokens(text))) / len(want)
+    return len(want & (words if words is not None else set(tokens(text)))) / len(want)
+
+
+def _day_part(doc, day):
+    """(day_slice of the document's text, its words), kept on the document:
+    every record of that day asks for the same slice."""
+    cache = doc.__dict__.setdefault('_day_parts', {})
+    if day not in cache:
+        part = day_slice(doc.text, day)
+        cache[day] = (part, set(tokens(part)) if part else set())
+    return cache[day]
 
 
 LINES_LINK_MAX_BYTES = 200_000     # an HTML page past this lists many records
 LINES_LINK_MAX_TOKENS = 1500       # a document with more distinct words holds anyone's lines
 
 
-def link(record, docs, url_counts, max_docs=3):
+class NameIndex:
+    """The run's place names, to tell where one place's row of a list page
+    ends: a page that lists the day's inspections (and the panel of the one
+    whose findings were asked for) is any listed place's by name and date,
+    and the text after its row is the next place's."""
+
+    def __init__(self, records, ends=()):
+        # ends: patterns where a row stops though no run name follows (the
+        # findings panel of a place the run left out: a school, a hospital)
+        self.ends = list(ends)
+        self.count = Counter(compact(r.get('name')) for r in records)
+        self.by_prefix = defaultdict(list)
+        for n in self.count:
+            if len(n) >= 6:
+                self.by_prefix[n[:6]].append(n)
+        self._cache = {}
+
+    def _scan(self, text):
+        """(compact text, its char -> text position map, word starts, word
+        ends) of a text, and the run's names found in it, cached."""
+        if text in self._cache:
+            return self._cache[text]
+        chars, at, starts, ends = [], array('l'), [], set()
+        n_chars = 0
+        for m in re.finditer(r'[A-Za-z0-9]+', text):
+            chars.append(m.group().lower())
+            at.extend(range(m.start(), m.end()))
+            starts.append(n_chars)          # a name starts where a word starts
+            n_chars += m.end() - m.start()
+            ends.add(n_chars)
+        c = ''.join(chars)
+        occ = []
+        get = self.by_prefix.get
+        for j in starts:
+            for n in get(c[j:j + 6], ()):
+                if c.startswith(n, j):
+                    occ.append((at[j], at[j + len(n) - 1] + 1, n))
+        if len(self._cache) > 5000:
+            self._cache.clear()
+        self._cache[text] = out = (c, at, starts, ends, occ)
+        return out
+
+    def occurrences(self, text):
+        """[(start, end, compact name)] of the run's names in a text, by
+        position in the text."""
+        return self._scan(text)[4]
+
+    def row(self, text, record, cap=12000):
+        """The record's own part of a page that lists other places: from each
+        place where its name is printed to where the next listed name starts.
+        None when the page does not list three other places (a report, a
+        facility page), '' when its name's rows are another namesake's."""
+        own = compact(record.get('name'))
+        if len(own) < 4:
+            return None
+        c, at, starts, word_ends, occ = self._scan(text)
+        if len(own) >= 6:
+            mine = [o for o in occ if o[2] == own]
+        else:
+            # a short name ('Gio's', 'R - Bar') only as whole words; it
+            # starts its own row but never ends another's
+            mine = [(at[j], at[j + len(own) - 1] + 1, own) for j in starts
+                    if c.startswith(own, j) and j + len(own) in word_ends]
+        if not mine:
+            return None
+        inside = lambda o: any(m[0] <= o[0] < m[1] for m in mine)
+        others = {o[2] for o in occ if o[2] != own and not inside(o)}
+        # a page of one or two rows is still a list when the unit's row end
+        # (another place's findings panel) follows the name
+        if len(others) < 3 and not any(rx.search(text, mine[0][1]) for rx in self.ends):
+            return None
+        street = compact(record.get('address'))
+        pieces = []
+        for st, en, _ in mine:
+            nxt = min((o[0] for o in occ if o[0] >= en), default=len(text))
+            for rx in self.ends:
+                m = rx.search(text, en, nxt)
+                if m:
+                    nxt = m.start()
+            piece = text[st:min(nxt, st + cap)]
+            if self.count[own] > 1 and len(street) >= 8 and street not in compact(piece):
+                continue                    # a namesake's row (two Sonics on one list)
+            pieces.append(piece)
+        return '\n'.join(pieces)
+
+
+def link(record, docs, url_counts, max_docs=3, names=None):
     """(doc, excerpt text, how, [(doc, its part of the text)]) for the
     document(s) this record came from, or (None, '', 'unlinked', []). Candidates, best first: the page at the record's
     own URL, a page whose URL is that URL with fewer parameters (a facility
@@ -969,7 +1162,7 @@ def link(record, docs, url_counts, max_docs=3):
                     continue
                 if has_id(d.url, needle):
                     cands.append((2, d, needles))
-                elif has_id(d.raw, needle):
+                elif doc_has_id(d, needle):
                     cands.append((3, d, needles))
     how_by_rank = {0: 'url', 1: 'url', 2: 'id', 3: 'id', 4: 'name+date', 5: 'address+date', 6: 'lines+date'}
     if not cands:
@@ -978,13 +1171,11 @@ def link(record, docs, url_counts, max_docs=3):
         # address match is weaker: a store's counters share its address
         name = compact(record.get('name'))
         street = compact(record.get('address'))
-        variants = date_variants(day)
         if len(name) >= 4 or len(street) >= 8:
             for d in docs:
                 if sibling(d):
                     continue
-                hay = d.text.lower() if d.kind == 'pdf' else d.raw.lower()
-                if not any(v in hay for v in variants):
+                if not d.prints_day(day, raw=True):
                     continue
                 if len(name) >= 4 and name in d.compact:
                     cands.append((4, d, []))
@@ -1000,13 +1191,11 @@ def link(record, docs, url_counts, max_docs=3):
         want = set().union(*(set(tokens(t)) for t in lines)) if lines else set()
         if len(want) < 8:
             return []
-        variants = date_variants(day)
         found = []
         for d in docs:
             if sibling(d) or (d.kind != 'pdf' and d.size > LINES_LINK_MAX_BYTES):
                 continue
-            hay = d.text.lower()
-            if not any(v in hay for v in variants):
+            if not d.prints_day(day):
                 continue
             toks = d.words
             if len(toks) > LINES_LINK_MAX_TOKENS:
@@ -1028,7 +1217,8 @@ def link(record, docs, url_counts, max_docs=3):
         if id(d) in seen:
             continue
         seen.add(id(d))
-        text = excerpt(d, nd, name=record.get('name') if rank >= 4 else None, day=day, lines=lines)
+        text = excerpt(d, nd, name=record.get('name') if rank >= 4 else None, day=day, lines=lines,
+                       row=(names, record) if rank >= 4 and names is not None else None)
         scored.append((rank, d, text, _grounding(lines, text)))
     # nothing that names the record holds its lines: look for the report
     if lines and max(c[3] for c in scored) < 0.5:
@@ -1108,7 +1298,7 @@ def _on_day(values, variants):
     return any(v in str(x).lower() for x in values for v in variants)
 
 
-def excerpt(doc, needles, name=None, day=None, lines=None):
+def excerpt(doc, needles, name=None, day=None, lines=None, row=None):
     """The part of a document that is this record's: its JSON rows, its CSV
     rows, or the whole page (a window around the id when the page is a long
     list). Rows that carry a date keep only those of the record's day: a
@@ -1120,7 +1310,7 @@ def excerpt(doc, needles, name=None, day=None, lines=None):
     if doc.kind == 'json':
         found = []
         for needle in needles:
-            nodes = _json_nodes(doc.json, needle)
+            nodes = json_nodes_of(doc, needle)
             if variants:
                 dated = [n for n in nodes if _on_day([v for _, v in flatten(n)], variants)]
                 nodes = dated or nodes
@@ -1147,11 +1337,21 @@ def excerpt(doc, needles, name=None, day=None, lines=None):
             except csv.Error:
                 return '\n'.join(keep)
     text = doc.text
+    if row is not None and doc.kind not in ('json', 'csv'):
+        # a list page found by the place's name: only its own row (before the
+        # day's part, which starts at each date and leaves the names out),
+        # then the day's part of that row
+        mine = row[0].row(text, row[1])
+        if mine is not None:
+            part = day_slice(mine, day) if day else ''
+            if part and (not lines or _grounding(lines, part) >= _grounding(lines, mine) - 0.02):
+                return part
+            return mine
     if day and doc.kind not in ('json', 'csv'):
-        part = day_slice(text, day)
+        part, part_words = _day_part(doc, day)
         # only when the day's part still holds the record's lines (a report
         # that quotes an earlier visit's date must not lose its own text)
-        if part and (not lines or _grounding(lines, part) >= _grounding(lines, text) - 0.02):
+        if part and (not lines or _grounding(lines, part, part_words) >= _grounding(lines, text, doc.words) - 0.02):
             text = part
     if len(text) > 30000 or doc.kind in ('json', 'csv'):
         pos = -1
@@ -1176,7 +1376,7 @@ def segments(text):
         line = ' '.join(raw.split())
         if not line:
             continue
-        if ':' in line and re.match(r'^[\w.\[\]]+: ', line):   # 'field: value' from JSON/CSV
+        if ':' in line and re.match(r'^[\w.\[\]][\w.\[\] ]{0,40}: ', line):   # 'field: value' from JSON/CSV
             line = line.partition(': ')[2]
         # '|' separates entries ('... PRIORITY FOUNDATION VIOLATION | 47. FOOD
         # ...' is the end of one Chicago violation and the start of the next)
@@ -1251,6 +1451,43 @@ def load_allowlist(path=ALLOWLIST):
                     out[wrap(scope)].append((re.compile(e[key], re.I), e.get('reason', ''), bool(e.get('known'))))
                 except (re.error, KeyError):
                     pass
+    # The inspector's general notes: text that is not a cited item (a remark
+    # on what was in order, a reminder, the report's comments box) and that
+    # the site does not show yet. Reported once per record, apart from text
+    # that may be a missed finding.
+    # Records whose cited lines the site leaves out on purpose (South
+    # Carolina's follow-up at 100 reprints the routine visit's items):
+    # {'where': {record field: regex, ...}, 'reason'}; their unshown text is
+    # reported as known.
+    for scope, entries in (data.get('records') or {}).items():
+        for e in entries:
+            try:
+                out[('records', scope)].append(({k: re.compile(v, re.I) for k, v in e['where'].items()},
+                                                e.get('reason', '')))
+            except (re.error, KeyError, AttributeError):
+                pass
+    # Where a place's row of a list page ends when no listed name follows
+    # it: {'end': regex, 'reason'} (Arkansas prints the findings panel of
+    # the row asked for after the grid, under a heading naming the place,
+    # which may be one the fetcher leaves out).
+    for scope, entries in (data.get('rows') or {}).items():
+        for e in entries:
+            try:
+                out[('rows', scope)].append((re.compile(e['end'], re.I | re.M), e.get('reason', '')))
+            except (re.error, KeyError, TypeError):
+                pass
+    for scope, entries in (data.get('notes') or {}).items():
+        for e in entries:
+            try:
+                if 'field' in e:
+                    out[('notes_field', scope)].append((re.compile(e['field'], re.I), e.get('reason', '')))
+                elif 'section' in e:
+                    out[('notes_section', scope)].append((re.compile(e['section']['start'], re.I),
+                                                          re.compile(e['section']['end'], re.I), e.get('reason', '')))
+                elif 'pattern' in e:
+                    out[('notes_pattern', scope)].append((re.compile(e['pattern'], re.I), e.get('reason', '')))
+            except (re.error, KeyError, TypeError):
+                pass
     return out
 
 
@@ -1275,6 +1512,53 @@ def strip_marks(segment, unit, allow):
 
 
 FIELD_LINE_RE = re.compile(r'^([\w.\[\]]+): ')
+
+
+def split_notes(text, unit, allow):
+    """(the excerpt without the inspector's general notes, the notes): the
+    'field: value' lines of a notes field and the lines of a notes section
+    (from its start line up to its end line)."""
+    fields = [e[0] for scope in _scopes(unit) for e in allow.get(('notes_field', scope), ())]
+    sections = [e for scope in _scopes(unit) for e in allow.get(('notes_section', scope), ())]
+    if not fields and not sections:
+        return text, ''
+    keep, notes, inside = [], [], None
+    for line in str(text or '').splitlines():
+        bare = line.strip()
+        if inside is not None:
+            if inside.search(bare):
+                inside = None
+            else:
+                notes.append(line)
+                continue
+        hit = next(((start.search(bare), end) for start, end, _ in sections if start.search(bare)), None)
+        if hit is not None:
+            inside = hit[1]
+            rest = bare[hit[0].end():].strip()       # 'Comments: <the note>' on one line
+            if rest:
+                notes.append(rest)
+            continue
+        m = FIELD_LINE_RE.match(line)
+        if m and fields:
+            field = re.sub(r'\[\d+\]', '', m.group(1)).split('.')[-1]
+            if any(rx.search(field) for rx in fields):
+                notes.append(line)
+                continue
+        keep.append(line)
+    return '\n'.join(keep), '\n'.join(notes)
+
+
+def record_known(record, unit, allow):
+    """The reason the site leaves this record's cited text out, else None."""
+    for scope in _scopes(unit):
+        for where, reason in allow.get(('records', scope), ()):
+            if all(rx.search(str(record.get(k) if record.get(k) is not None else '')) for k, rx in where.items()):
+                return reason
+    return None
+
+
+def is_note(segment, unit, allow):
+    return any(e[0].search(segment) for scope in _scopes(unit) for e in allow.get(('notes_pattern', scope), ()))
 
 
 def drop_fields(text, unit, allow):
@@ -1439,10 +1723,11 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
     rng = rng or random.Random(0)
     line_cap = getattr(dp, 'LINE_TEXT_MAX', 500)
     url_counts = Counter(str(r.get('source_url') or '').split('#')[0] for r in records)
+    names = NameIndex(records, ends=[rx for scope in _scopes(unit) for rx, _ in allow.get(('rows', scope), ())])
     linked = []
     parts = []
     for r in records:
-        d, text, how, picked = link(r, docs, url_counts)
+        d, text, how, picked = link(r, docs, url_counts, names=names)
         linked.append((r, d, text, how))
         parts.append(picked)
     # A document found only by the record's street address is another
@@ -1558,17 +1843,27 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
             header = set(tokens(' '.join(str(r.get(k) or '') for k in
                                          ('name', 'address', 'city', 'state', 'zip', 'inspection_type', 'results',
                                           'source', 'purpose'))))
-            unshown, known = [], []
-            for seg in segments(text):
+            unshown, known, notes = [], [], []
+            whole_known = record_known(r, unit, allow) is not None
+            body, note_text = split_notes(text, unit, allow)
+            for from_notes, seg in [(False, s) for s in segments(body)] + [(True, s) for s in segments(note_text)]:
                 if masked(seg) in boiler:
                     continue
                 seg = strip_marks(seg, unit, allow)
                 toks = tokens(seg)
                 if len(toks) < 4 or set(toks) <= header | {'am', 'pm'}:
                     continue
-                if not FINDING_RE.search(seg) or cov.covers(seg):
+                if cov.covers(seg):
+                    continue
+                if from_notes or is_note(seg, unit, allow):
+                    if not allowed(seg, unit, allow) and seg not in notes:
+                        notes.append(seg)
+                    continue
+                if not FINDING_RE.search(seg):
                     continue
                 hit = allowed(seg, unit, allow)
+                if hit is None and whole_known:
+                    hit = ('', True)
                 if hit and hit[1]:
                     if seg not in known:
                         known.append(seg)
@@ -1578,6 +1873,9 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
                 flags.append(('review', 'source_text_not_shown', f'"{seg[:200]}"'))
             for seg in known[:10]:
                 flags.append(('info', 'known_unshown', f'"{seg[:200]}"'))
+            if notes:
+                flags.append(('review', 'notes_not_shown',
+                              f'{len(notes)} sentence(s) of the inspector\'s notes, e.g. "{notes[0][:160]}"'))
             if out_base is not None:
                 excess = len(OUT_MARK_RE.findall(text)) - out_base
                 if excess > len(lines):

@@ -204,6 +204,18 @@ class LineTest(unittest.TestCase):
         self.assertEqual(self.text('[Chicken at 50 F. Violation Corrected. Verification Required. ]'),
                          'Chicken at 50 F. Corrected during inspection.')
 
+    def test_tags_cut_in_two_leave_no_bracket(self):
+        # the source QA audit of 2026-12-09: 'certificate. ). Repeat violation.'
+        self.assertEqual(self.text('[PIC does not possess a CFH certificate. (NOT CORRECTED  VERIFICATION REQUIRED. '
+                                   'THE VIOLATION IDENTIFIED AS CONSECUTIVE MAY BE REFERRED TO ENFORCEMENT.)]'),
+                         'PIC does not possess a CFH certificate. Repeat violation.')
+        self.assertEqual(self.text('[Floor sink drains observed with build up and debris -  (NOT CORRECTED  '
+                                   'VERIFICATION REQUIRED. CONSECUTIVE VIOLATION  THE VIOLATION IDENTIFIED AS '
+                                   'CONSECUTIVE MAY BE REFERRED TO ENFORCEMENT.)]'),
+                         'Floor sink drains observed with build up and debris. Repeat violation.')
+        self.assertEqual(self.text('[Raw eggs above lettuce (walk-in cooler). (CORRECTED - VERIFICATION REQUIRED)]'),
+                         'Raw eggs above lettuce (walk-in cooler). Corrected during inspection.')
+
     def test_empty_notes_use_the_item_and_never_name_pests(self):
         self.assertEqual(self.text(None), 'Proper cold holding temperature')
         self.assertEqual(self.text('', item=36, title='Insects and rodents not present; no unauthorized animals'),

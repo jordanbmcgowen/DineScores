@@ -3,6 +3,7 @@ scripts/source_qa_capture.py. No network: documents are built in memory and
 the site and GitHub are fakes."""
 import gzip
 import json
+import re
 import os
 import sys
 import tempfile
@@ -156,6 +157,63 @@ class LinkTest(unittest.TestCase):
         self.assertEqual(how, 'lines+date')
 
 
+    def test_a_list_page_gives_a_place_only_its_own_row(self):
+        # Arkansas: every observation postback answers the day's whole list
+        # and, below it, the panel of the one place whose lines were asked for
+        rows = ''.join(f'{n} {n.upper()} ST LITTLE ROCK 11/25/2026 Routine\n'
+                       for n in ('Boyd Farmhouse Inn', 'Carolyns Corner BBQ', 'Chilis Grill', 'Snack Mart Store'))
+        page = doc(f'<table>{rows}</table>145 record(s) found. Inspection Observation(s): 11/25/2026 '
+                   'SUBWAY 2073 4700 Towson Ave --Observation: Meatballs in hot hold measured 113F.',
+                   url='https://ar.example/search.aspx')
+        recs = [record(name=n, day='2026-11-25', url='https://ar.example/search.aspx')
+                for n in ('Boyd Farmhouse Inn', 'Carolyns Corner BBQ', 'Chilis Grill', 'Snack Mart Store')]
+        recs.append(record(name='Subway 2073', day='2026-11-25', url='https://ar.example/search.aspx',
+                           lines=['Meatballs in hot hold measured 113F.']))
+        names = q.NameIndex(recs)
+        counts = {'https://ar.example/search.aspx': 9}
+        d, text, how, _ = q.link(recs[3], [page], counts, names=names)
+        self.assertEqual(how, 'name+date')
+        self.assertIn('Snack Mart', text)
+        self.assertNotIn('Meatballs', text)
+        d, text, how, _ = q.link(recs[4], [page], counts, names=names)
+        self.assertIn('Meatballs in hot hold', text)
+        self.assertNotIn('Snack Mart', text)
+
+    def test_a_row_ends_at_the_panel_of_a_place_left_out(self):
+        # the panel names a school the fetcher leaves out: no run name ends
+        # the last row before it, the unit's row end does
+        rows = ''.join(f'{n} {n.upper()} ST 11/25/2026 Routine\n'
+                       for n in ('Boyd Farmhouse Inn', 'Carolyns Corner BBQ', 'Chilis Grill', 'El Zancudo Cafe'))
+        page = doc(f'<table>{rows}</table>\nInspection Observation(s): 11/25/2026\n'
+                   'PLEASANT VIEW SCHOOL 5750 Hornet Lane\n--Observation: No hand wash sign.',
+                   url='https://ar.example/search.aspx')
+        recs = [record(name=n, day='2026-11-25', url='https://ar.example/search.aspx')
+                for n in ('Boyd Farmhouse Inn', 'Carolyns Corner BBQ', 'Chilis Grill', 'El Zancudo Cafe')]
+        counts = {'https://ar.example/search.aspx': 9}
+        d, text, how, _ = q.link(recs[3], [page], counts, names=q.NameIndex(recs))
+        self.assertIn('No hand wash', text)
+        ends = [re.compile(r'^Inspection Observation\(s\):', re.I | re.M)]
+        d, text, how, _ = q.link(recs[3], [page], counts, names=q.NameIndex(recs, ends=ends))
+        self.assertIn('El Zancudo', text)
+        self.assertNotIn('No hand wash', text)
+
+    def test_a_report_naming_few_places_is_read_whole(self):
+        names = q.NameIndex([record(name='Target Store 1234'), record(name='Starbucks Coffee')])
+        text = 'Target Store 1234 Main St. Starbucks Coffee counter: milk at 50F in the reach-in.'
+        self.assertIsNone(names.row(text, record(name='Target Store 1234')))
+
+    def test_comma_separated_bytes_are_a_csv(self):
+        body = ('SERIAL_NUMBER,VIOLATION_STATUS,VIOLATION_CODE,VIOLATION_DESCRIPTION,POINTS\n'
+                'DA6331494,OUT OF COMPLIANCE,F122,HOT AND COLD WATER AVAILABLE,2.00\n'
+                'DA6331494,OUT OF COMPLIANCE,F141,"PLUMBING: FIXTURES, BACKFLOW DEVICE, DRAINAGE",1.00\n'
+                'DA6331526,OUT OF COMPLIANCE,F115,FOOD CONTACT SURFACES: CLEAN AND SANITIZED,4.00\n')
+        d = doc(body, url='https://www.arcgis.com/sharing/rest/content/items/x/data', ctype='application/octet-stream')
+        self.assertEqual(d.kind, 'csv')
+        part = q.excerpt(d, ['DA6331494'])
+        self.assertIn('PLUMBING', part)
+        self.assertNotIn('FOOD CONTACT', part)
+        self.assertEqual(doc('one line, of prose\nand another', ctype='text/plain').kind, 'text')
+
 class CoverageTest(unittest.TestCase):
     def test_form_words_and_item_numbers_do_not_count(self):
         cov = q.Coverage(['Cold holding at 50F observed in walk-in cooler'])
@@ -189,6 +247,11 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(marks('WALK-IN COOLER OUT OF ORDER. TAKE-OUT CONTAINERS'), 0)
         self.assertEqual(marks('12 IN OUT N/A\n13 OUT\n14 IN'), 2)
 
+    def test_the_column_legend_is_not_a_mark(self):
+        marks = lambda t: len(q.OUT_MARK_RE.findall(t))
+        self.assertEqual(marks('Supervision IN OUT NA NO CV\nIN = In Compliance; OUT = Out of Compliance'), 0)
+        self.assertEqual(marks('Employee Health IN OUT N/A N/O\n12 OUT'), 1)
+
     def test_entries_joined_by_a_bar_are_separate_sentences(self):
         segs = q.segments('violations: 5. PROCEDURES - Comments: ITEMS NOT ON SITE. PRIORITY FOUNDATION VIOLATION'
                           ' | 47. FOOD & NON-FOOD CONTACT SURFACES - Comments: DAMAGED GASKET.')
@@ -212,16 +275,40 @@ class AllowlistTest(unittest.TestCase):
         self.assertNotIn('rows[0]', kept)
         self.assertIn('walk-in at 50F', kept)
 
+    def test_notes_are_split_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'allow.json')
+            with open(path, 'w') as f:
+                json.dump({'notes': {'testunit': [
+                    {'field': '^inspection_comments$', 'reason': 'comments'},
+                    {'section': {'start': '^Comments:?', 'end': '^Inspection Information$'}, 'reason': 'box'}]},
+                    'records': {'testunit': [{'where': {'inspection_type': 'follow', 'risk_score': '^100$'},
+                                              'reason': 'reprint'}]}}, f)
+            allow = q.load_allowlist(path)
+        body, notes = q.split_notes('violations: walk-in at 50F\ninspection_comments: All coolers OK.', UNIT, allow)
+        self.assertEqual((body, notes), ('violations: walk-in at 50F', 'inspection_comments: All coolers OK.'))
+        body, notes = q.split_notes('12 floors dirty\nComments: Follow up delayed due to holiday\nsecond line\n'
+                                    'Inspection Information\nIs a follow-up required? Yes', UNIT, allow)
+        self.assertEqual(notes, 'Follow up delayed due to holiday\nsecond line')
+        self.assertIn('Inspection Information', body)
+        self.assertTrue(q.record_known(record(inspection_type='Follow Up', risk_score=100), UNIT, allow))
+        self.assertFalse(q.record_known(record(inspection_type='Routine', risk_score=100), UNIT, allow))
+
     def test_repository_allowlist_parses(self):
         allow = q.load_allowlist()
         self.assertTrue(allow)
         with open(q.ALLOWLIST) as f:
             data = json.load(f)
-        for section, key in (('patterns', 'pattern'), ('fields', 'field')):
+        for section, key in (('patterns', 'pattern'), ('fields', 'field'), ('strip', 'strip'), ('records', 'where'),
+                             ('rows', 'end')):
             for scope, entries in (data.get(section) or {}).items():
                 for e in entries:
                     self.assertTrue(e.get('reason'), f'{scope}: every entry says why')
                     self.assertIn(key, e)
+        for scope, entries in (data.get('notes') or {}).items():
+            for e in entries:
+                self.assertTrue(e.get('reason'), f'{scope}: every note entry says why')
+                self.assertTrue({'field', 'section', 'pattern'} & set(e))
 
 
 class CompareSiteTest(unittest.TestCase):
@@ -302,6 +389,21 @@ class CheckUnitTest(unittest.TestCase):
         self.assertGreaterEqual(chk['counts']['boilerplate_sentences'], 1)
         for x in chk['results'][1:]:
             self.assertEqual(x['flags'], [])
+
+    def test_notes_are_one_flag_apart_from_findings(self):
+        docs, recs = [], []
+        for n in range(6):
+            body = 'Cold holding at 50F observed in the walk-in cooler.'
+            if n == 0:
+                body += '\nComments: All observed hot holding temperatures are 135F or higher. Reviewed the complaint.'
+            docs.append(self.page(f'Place {n}', '11/03/2026', body, n))
+            recs.append(record(name=f'Place {n}', address=f'{n} Elm St', lines=[body.splitlines()[0]],
+                               url=f'https://a.example/r?id=R{n}', source_id=f'R{n}'))
+        allow = {('notes_section', 'testunit'): [(q.re.compile('^Comments:'), q.re.compile('^The department'), '')]}
+        chk = q.check_unit(UNIT, recs, docs, DP, allow=allow, site=None)
+        first = chk['results'][0]['flags']
+        self.assertEqual([(f[0], f[1]) for f in first], [('review', 'notes_not_shown')])
+        self.assertIn('hot holding temperatures', first[0][2])
 
     def test_address_link_yields_to_a_firm_one(self):
         store = doc('HANNAFORD FOOD AND DRUG\n1127 NORTH AVE\n12/2/2026\nFloors in the deli cooler are dirty.',

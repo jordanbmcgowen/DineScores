@@ -6730,6 +6730,27 @@ def _sc_report(data):
             'grid': grid, 'items': items if summary else form, 'summary': summary}
 
 
+def _sc_balance(text):
+    """The text without brackets the tags left open or shut: "(NOT CORRECTED
+    VERIFICATION REQUIRED. THE VIOLATION ... ENFORCEMENT.)" loses its tags
+    in two cuts and left its ')' behind ("certificate. ). Repeat violation.")."""
+    out, opened = [], []
+    for ch in text:
+        if ch == '(':
+            opened.append(len(out))
+        elif ch == ')':
+            if not opened:
+                continue
+            start = opened.pop()
+            if not re.search(r'[^\s.,;:-]', ''.join(out[start + 1:])):
+                del out[start:]              # an empty '( . )'
+                continue
+        out.append(ch)
+    for start in reversed(opened):
+        del out[start]
+    return ''.join(out)
+
+
 def _sc_line(item, title, tier_word, notes):
     """One cited section -> [category, tier, plain text]: the inspector's
     words with the state's tags turned into the card's wording."""
@@ -6740,6 +6761,7 @@ def _sc_line(item, title, tier_word, notes):
     flags = [bool(m.group(1)) for m in _SC_STATUS_RE.finditer(t)]
     t = _SC_STATUS_RE.sub(' ', t)
     t = t.replace('[', ' ').replace(']', ' ').replace('*', ' ')
+    t = _sc_balance(t)
     t = re.sub(r'\s+([.,;:])', r'\1', re.sub(r'\s+', ' ', t)).strip(' -;,–\x96')
     t = re.sub(r'\.{2,}', '.', t)
     if not t:

@@ -1,5 +1,5 @@
 {
-  "note": "Source text the audit may see unshown on the site, each with the reason it is left out on purpose. Scope '*' is every unit, 'mhd:*' every MyHealthDepartment tenant, else a unit (source_qa.py inventory) or a source label. 'patterns' are case-insensitive regexes matched against one sentence of the agency's document; 'known': true marks a finding the site leaves out on purpose (reported as info, so the unit does not stay in review). 'fields' are JSON / CSV keys that are not findings. 'strip' removes marks the site words differently before a sentence is matched. Add an entry only for text that is not a finding (standard advice, a form's instructions, a legend) or a documented decision, never to silence a real miss. docs/source-qa.md.",
+  "note": "Source text the audit may see unshown on the site, each with the reason it is left out on purpose. Scope '*' is every unit, 'mhd:*' every MyHealthDepartment tenant, else a unit (source_qa.py inventory) or a source label. 'patterns' are case-insensitive regexes matched against one sentence of the agency's document; 'known': true marks a finding the site leaves out on purpose (reported as info, so the unit does not stay in review). 'fields' are JSON / CSV keys that are not findings. 'strip' removes marks the site words differently before a sentence is matched. Add an entry only for text that is not a finding (standard advice, a form's instructions, a legend) or a documented decision, never to silence a real miss. docs/source-qa.md. 'notes' are the inspector's general notes (a comments box, a footnote, a reminder: not a cited item): a 'field', a 'section' {start, end} of the document's lines or a 'pattern'; they are reported once per record as notes_not_shown, apart from text that may be a missed finding. 'records' lists records ({'where': {field: regex}}) whose cited text the site leaves out on purpose; it is reported as known.",
   "patterns": {
     "*": [
       {
@@ -43,6 +43,36 @@
         "known": true,
         "reason": "fire-safety rows the state marks 'For reporting purposes only': counted in the state's totals, not shown as findings (FL_REPORTING_ONLY)"
       }
+    ],
+    "southcarolina": [
+      {
+        "pattern": "^Insp Date:|^Permit #\\s*\\S+\\s+Risk Level|^Business:|^Points:|^Reason:|^Follow up Inspection will be performed within:|^Is a Follow-Up Required\\?|Permit #:\\s*\\S+$",
+        "reason": "the report's header and footer fields: date, ids, permit, risk level, the follow-up schedule; the score and letter are checked against the record"
+      },
+      {
+        "pattern": "^(?:Fail Notes\\s+)?\\d{1,2}-\\d{3}\\.\\d+[\\w().,&\\s-]*?(?:Priority Foundation|Priority|Core)\\s*;",
+        "known": true,
+        "reason": "the cited Food Code section and its title; the line ships the inspector's words with the section's tier (Serious / Moderate / Minor), not the rule's title (_sc_line)"
+      },
+      {
+        "pattern": "^-\\s*(?:Observed|Exposed|Less than|Not|Stored|Improper)\\b",
+        "known": true,
+        "reason": "the state's standard sub-reasons printed under a citation (the ones the inspector ticked); the inspector's own words ship"
+      },
+      {
+        "pattern": "^\\d{1,2}\\.\\s+[A-Z][^\\[\\]]{3,160}$",
+        "reason": "a form item's title over the sections cited under it in the Fail Notes Summary; the cited lines ship"
+      },
+      {
+        "pattern": "identified as consecutive may be referred to the|^Enforcement Section\\.?$|^Any items marked out as Priority or Priority foundation must be corrected|^Additional information can be found at Retail Food Safety|^Consecutive core violations \\(CCV\\) are to be addressed|^Violations may be subject to enforcement action|^This item has (?:Notes|Media/Attachments)\\. See Footnote",
+        "reason": "the state's standard notices and pointers printed on every report of that kind"
+      }
+    ],
+    "nyc": [
+      {
+        "pattern": "^No violations were recorded at the time of this inspection\\.?$",
+        "reason": "the dataset's wording for a visit that cited nothing; the site shows the visit with no findings"
+      }
     ]
   },
   "fields": {
@@ -65,6 +95,12 @@
         "field": "^VIOLATION$",
         "reason": "the form item's title; the inspector's DESCRIPTION ships (the pest and sewage items reworded)"
       }
+    ],
+    "seattle": [
+      {
+        "field": "^program_identifier$",
+        "reason": "the permit's label in the county's program (the place's name and where in the building it is), not a finding"
+      }
     ]
   },
   "strip": {
@@ -86,6 +122,70 @@
       {
         "strip": "To order approved program food safety material.*$|A list of accredited food manager certification examination providers can be found at\\s*\\S*|The direct link to [^.]*? is\\s*\\S*",
         "reason": "the state's standard advice after a citation, cut by _FL_BOILERPLATE_RE"
+      }
+    ],
+    "southcarolina": [
+      {
+        "strip": "\\(?\\s*(?:Violation\\s+)?(?:Not\\s+)?Corrected\\s*[-–.,/]?\\s*Verification(?:\\s+Required)?\\s*\\)?\\.?|\\bVerification\\s+Required\\b\\.?|\\(?\\s*(?:THE\\s+|s\\s+the\\s+)?VIOLATIONS?(?:\\(S\\))?\\s+(?:IDENTIFIED|DETERMINED|NOTED)\\s+(?:AS|TO\\s+BE)(?:\\s+CONSECUTIVE\\b)?(?:\\s+(?:MAY|MAYBE|BE|REFERRED|SENT|TO|THE|ENFORCEMENT|SECTION))*\\.?\\s*\\)?|\\(\\s*(?:NOT\\s+)?CORRECTED\\s*-?\\s*$|CONSECUTIVE\\s+VIOLATION|\\bCCV\\b|^Addl Notes:|\\*\\*|[\\[\\]]",
+        "reason": "the state's status tags in the bracketed note, also where a PDF line cuts them in two; they ship reworded as 'Corrected during inspection.' and 'Repeat violation.' (_sc_line)"
+      }
+    ],
+    "nys": [
+      {
+        "strip": "\\bItem\\s+[0-9]{1,2}[A-Za-z]?\\s*-\\s*|\\b(?:Not\\s+)?Critical\\s+Violation\\s*(?:\\[RED\\])?\\s*[-:]?",
+        "reason": "the item number and its critical mark: the line ships as 'Item NN: <words>' with the mark as its tier (Serious / Minor), fetch_nys"
+      }
+    ]
+  },
+  "notes": {
+    "nys": [
+      {
+        "field": "^inspection_comments$",
+        "reason": "the inspector's general comments on the visit (what was in order, reminders, a note on equipment); the cited items ship from 'violations'"
+      }
+    ],
+    "southcarolina": [
+      {
+        "section": {
+          "start": "^Comments$",
+          "end": "^Inspection Information$"
+        },
+        "reason": "the report's Comments box (a delayed follow-up, why the letter was lowered)"
+      },
+      {
+        "section": {
+          "start": "^Footnote \\d+\\b",
+          "end": "^(?:Footnote \\d+\\b|Page \\d+ of \\d+$)"
+        },
+        "reason": "the footnotes: temperature notes on items in compliance and the captions of the inspector's photos"
+      }
+    ],
+    "vermont": [
+      {
+        "section": {
+          "start": "^Inspection Published Comment:",
+          "end": "^Visit Date\\b"
+        },
+        "reason": "the inspector's published comment on the visit, below the cited items"
+      }
+    ]
+  },
+  "records": {
+    "southcarolina": [
+      {
+        "where": {
+          "inspection_type": "follow",
+          "original_score": "^100(?:\\.0)?$"
+        },
+        "reason": "a follow-up at 100 keeps the routine visit's letter and ships no line: it can reprint an item corrected since (_sc_details); the routine visit's lines are stored"
+      }
+    ]
+  },
+  "rows": {
+    "arkansas": [
+      {
+        "end": "^Inspection Observation\\(s\\):",
+        "reason": "the findings panel the search page prints after its grid for the row asked for; it names that place, which can be one fetch_arkansas leaves out (a school, a hospital, a concession stand), so it is never the row above it"
       }
     ]
   }

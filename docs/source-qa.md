@@ -65,7 +65,14 @@ inventory`).
    the document holding most of the record's line words wins, and up to two
    more are added when they hold words the first lacks (a site row in one
    layer, its violations in another, a table paged in two). On a facility
-   page listing several visits only the record's day is compared.
+   page listing several visits only the record's day is compared. A page
+   found by name that lists other places (Arkansas's search page answers
+   every postback with the day's whole grid and, below it, the findings
+   panel of the row asked for) gives the record only its own row: from its
+   name to the next name of the run, or to the unit's `rows` end in the
+   allowlist (the panel heading, which can name a place the fetcher leaves
+   out). A body of comma-separated rows is read as a CSV whatever its
+   content type (LA County's hub serves its CSVs as octet-stream).
 3. **Record against document.**
    - `line_not_in_source` (review): a shipped line whose words are not in the
      document. A parser that mixed up two reports, or a rewrite that invented
@@ -77,6 +84,13 @@ inventory`).
      skipped; so is anything in `data/qa/allowlist.json`.
    - `known_unshown` (note): such a sentence the allowlist marks `known`, a
      finding the site leaves out on purpose.
+   - `notes_not_shown` (review, one per record): the inspector's general
+     notes (a comments field or box, footnotes) that the site does not show,
+     kept apart from text that may be a missed finding. Jordan decided on
+     2026-12-09 that notes ship in full and are graded like any finding
+     (inspectors can write a problem in the notes and keep the score high),
+     so this flag is a gap to close in the fetcher, not a known state. The
+     allowlist's `notes` entries say where a unit's notes are.
    - `unlinked` (note), `mostly_unlinked` (review): no document names the
      record; for most of a unit's records, the linker needs work.
    - `out_marks_exceed_lines`, `stated_count_exceeds_lines` (review): the
@@ -154,8 +168,13 @@ For each FAIL or REVIEW flag, open the packet and decide:
   key that is not a finding, such as a provision's title printed beside the
   inspector's words) or `strip` (marks the site words differently, taken out
   of a sentence before it is matched: Florida's `**Corrected On-Site**`
-  ships as "Corrected during inspection."). Never allowlist a sentence to
-  silence a real miss.
+  ships as "Corrected during inspection."), `records` (records whose
+  unshown text is known, by field regexes: South Carolina's follow-up at
+  100 reprints the routine visit's items), `notes` (where the inspector's
+  general notes are: a `field`, a `section` from a start to an end line, or
+  a `pattern`) and `rows` (the line where a list page's row ends when no
+  listed name follows it). Never allowlist a sentence to silence a real
+  miss, and never a note: notes ship.
 - **A checker false alarm** (wrong document linked, a date format the
   linker does not know): fix `source_qa.py` and add a case to
   `tests/test_source_qa.py`.
