@@ -58,7 +58,9 @@ inventory`).
    row and not the first visit's); a page holding its name and date; last,
    a page holding its street address and date (dropped when another record
    names that page more firmly: a store's deli and its grocery licence share
-   an address). A page at the record's own address with the same parameters
+   an address); and when nothing that names the record holds its lines, a
+   report-sized document printing its date and nearly all of its line words
+   (Vermont's report can print the licence holder and no name or street). A page at the record's own address with the same parameters
    set to other values is another record's and never linked. Of each kind
    the document holding most of the record's line words wins, and up to two
    more are added when they hold words the first lacks (a site row in one

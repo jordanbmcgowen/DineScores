@@ -135,6 +135,27 @@ class LinkTest(unittest.TestCase):
         self.assertEqual(len(picked), 2)
 
 
+    def test_report_without_name_or_street_links_by_its_lines(self):
+        # Vermont's report can print the licence holder and no name or street;
+        # the search page that names the place holds none of its findings
+        search = doc('Healthy Living Market And Cafe 129 Market St Williston, VT 11/10/2026 98',
+                     url='https://vt.example/Search.aspx')
+        report = doc('Licensee Name ROAD TO HANA INC 66302 Williston / VT 11/10/2026 Routine '
+                     '26 5-208.26 mechanical dishwasher racks stored on floor below dishwash machine exit shelf. '
+                     '39 5-217.39 all restroom vents have dust/dirt accumulation. Clean and maintain.',
+                     url='https://vt.example/File.aspx?ID=1', ctype='application/pdf')
+        other = doc('Licensee Name SOMEONE 66303 Burlington / VT 11/10/2026 Routine 12 floors dirty under fryer',
+                    url='https://vt.example/File.aspx?ID=2', ctype='application/pdf')
+        report._text, other._text = report.raw, other.raw      # no PDF reader needed for the test
+        r = record(name='Healthy Living Market And Cafe', address='129 Market St', city='Williston',
+                   day='2026-11-10', url='https://vt.example/Search.aspx',
+                   lines=['26: 5-208.26 mechanical dishwasher racks stored on floor below dishwash machine exit shelf.',
+                          '39: 5-217.39 all restroom vents have dust/dirt accumulation. Clean and maintain.'])
+        d, text, how, picked = q.link(r, [search, report, other], {'https://vt.example/Search.aspx': 9})
+        self.assertIs(d, report)
+        self.assertEqual(how, 'lines+date')
+
+
 class CoverageTest(unittest.TestCase):
     def test_form_words_and_item_numbers_do_not_count(self):
         cov = q.Coverage(['Cold holding at 50F observed in walk-in cooler'])
@@ -157,6 +178,22 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(counts('violations: 39. CONTAMINATION PREVENTED'), [])
         self.assertEqual(counts('PRIORITY FOUNDATION VIOLATION #7-38-005.CITATION ISSUED'), [])
         self.assertEqual(counts('4 violations were cited'), [4])
+        # a numbered violation is not a count (Chicago, 2026-12-09 CI run)
+        self.assertEqual(counts('FOUND VIOLATION #58 FROM PREVIOUS REPORT #2629765'), [])
+        self.assertEqual(counts('SEE VIOLATION #29 FOR CITATION.'), [])
+
+    def test_out_marks_are_grid_marks_not_prose(self):
+        def marks(text):
+            return len(q.OUT_MARK_RE.findall(text))
+        self.assertEqual(marks('OBSERVED FOOD ITEMS OUT OF THE ORIGINAL CONTAINERS WITHOUT LABELS'), 0)
+        self.assertEqual(marks('WALK-IN COOLER OUT OF ORDER. TAKE-OUT CONTAINERS'), 0)
+        self.assertEqual(marks('12 IN OUT N/A\n13 OUT\n14 IN'), 2)
+
+    def test_entries_joined_by_a_bar_are_separate_sentences(self):
+        segs = q.segments('violations: 5. PROCEDURES - Comments: ITEMS NOT ON SITE. PRIORITY FOUNDATION VIOLATION'
+                          ' | 47. FOOD & NON-FOOD CONTACT SURFACES - Comments: DAMAGED GASKET.')
+        self.assertIn('PRIORITY FOUNDATION VIOLATION', ' '.join(segs))
+        self.assertFalse(any('VIOLATION 47' in s for s in segs))
 
 
 class AllowlistTest(unittest.TestCase):

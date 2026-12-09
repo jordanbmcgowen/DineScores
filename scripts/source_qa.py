@@ -129,7 +129,11 @@ OWN_WORDING_RE = re.compile(
     r"^(?:\d+[A-Za-z]?\s*:\s*)?(?:Food Code \S+|Form item \S+|CalCode \S+|N\.J\.A\.C\. \S+|"
     r"Wastewater properly disposed|Wastewater disposal|Insects, rodents,? and animals not present|"
     r"Pests and animals\b|Plumbing and wastewater|Corrected during inspection|Repeat violation)", re.I)
-OUT_MARK_RE = re.compile(r'(?<![A-Za-z])OUT(?![A-Za-z])')
+# A form grid's OUT mark, not the word in capitalised prose ('FOOD ITEMS OUT
+# OF THE ORIGINAL CONTAINERS', 'TAKE OUT', 'WALK-IN COOLER OUT OF ORDER').
+OUT_MARK_RE = re.compile(
+    r'(?<![A-Za-z/-])OUT(?![A-Za-z/-])(?!\s+(?:OF|TO|ON|AT|FOR|FROM|THE|AND|OR|BY|WITH|ALL|ANY|AN?|ITS|'
+    r'THEIR|SIDE|DOORS?|BACK|DATED?|ORDER|THERE|HERE|UNTIL|WHEN|BEFORE|AFTER|INTO|THROUGH)\b)')
 # Words of the inspection form itself (tier names, field labels): a document
 # sentence is a finding for what else it says.
 FORM_WORDS = frozenset('''comments comment observation observations inspection inspector corrective action
@@ -137,8 +141,9 @@ actions violation violations code description basic intermediate high priority f
 initial follow notes note'''.split())
 STATED_COUNT_RES = (
     # 'Violations: 3', not 'violations: 39. CONTAMINATION ...' (an item number),
-    # nor 'VIOLATION #7-38-005' (Chicago's city code)
-    re.compile(r'\b(?:total\s+)?violations?\s*(?:\(s\))?\s*[:#]\s*(\d{1,2})\b(?!\.\s*[A-Za-z])(?!\s*-\s*\d)', re.I),
+    # nor 'VIOLATION 7-38-005' (Chicago's city code); '#' never counts:
+    # 'SEE VIOLATION #29' is the item numbered 29
+    re.compile(r'\b(?:total\s+)?violations?\s*(?:\(s\))?\s*:\s*(\d{1,2})\b(?!\.\s*[A-Za-z])(?!\s*-\s*\d)', re.I),
     # '4 violations', on one line ('0\nViolation 46: 1' is a CSV's item columns)
     re.compile(r'\b(\d{1,2})[ \t]+(?:total[ \t]+)?violations?\b(?!\s*(?:of|in|at))', re.I),
 )
@@ -783,6 +788,13 @@ class Doc:
             self._compact = compact(self.text)
         return self._compact
 
+    @property
+    def words(self):
+        """The document's distinct words (tokens)."""
+        if getattr(self, '_words', None) is None:
+            self._words = set(tokens(self.text))
+        return self._words
+
 
 def load_capture(directory, dp):
     docs = []
@@ -909,6 +921,10 @@ def _grounding(lines, text):
     return len(want & set(tokens(text))) / len(want)
 
 
+LINES_LINK_MAX_BYTES = 200_000     # an HTML page past this lists many records
+LINES_LINK_MAX_TOKENS = 1500       # a document with more distinct words holds anyone's lines
+
+
 def link(record, docs, url_counts, max_docs=3):
     """(doc, excerpt text, how, [(doc, its part of the text)]) for the
     document(s) this record came from, or (None, '', 'unlinked', []). Candidates, best first: the page at the record's
@@ -955,7 +971,7 @@ def link(record, docs, url_counts, max_docs=3):
                     cands.append((2, d, needles))
                 elif has_id(d.raw, needle):
                     cands.append((3, d, needles))
-    how_by_rank = {0: 'url', 1: 'url', 2: 'id', 3: 'id', 4: 'name+date', 5: 'address+date'}
+    how_by_rank = {0: 'url', 1: 'url', 2: 'id', 3: 'id', 4: 'name+date', 5: 'address+date', 6: 'lines+date'}
     if not cands:
         # the place's name, else its street address (a report can print the
         # licence holder where the name should be, or leave it blank); an
@@ -974,6 +990,37 @@ def link(record, docs, url_counts, max_docs=3):
                     cands.append((4, d, []))
                 elif len(street) >= 8 and street in d.compact:
                     cands.append((5, d, []))
+    def by_lines():
+        """The document that prints this day and holds the record's own line
+        words, when nothing that names the record does: a report can leave
+        the place's name and street out (Vermont prints the licence holder
+        and the licence rows) while the search page that names it holds
+        none of its findings. Only a report-sized document counts, and only
+        lines with words enough to tell one report from another."""
+        want = set().union(*(set(tokens(t)) for t in lines)) if lines else set()
+        if len(want) < 8:
+            return []
+        variants = date_variants(day)
+        found = []
+        for d in docs:
+            if sibling(d) or (d.kind != 'pdf' and d.size > LINES_LINK_MAX_BYTES):
+                continue
+            hay = d.text.lower()
+            if not any(v in hay for v in variants):
+                continue
+            toks = d.words
+            if len(toks) > LINES_LINK_MAX_TOKENS:
+                continue
+            g = len(want & toks) / len(want)
+            if g >= 0.9:
+                found.append((g, d))
+        if not found:
+            return []
+        g, d = max(found, key=lambda c: (c[0], -c[1].size))
+        return [(6, d, [])]
+
+    if not cands:
+        cands = by_lines()
     if not cands:
         return None, '', 'unlinked', []
     seen, scored = set(), []
@@ -983,6 +1030,13 @@ def link(record, docs, url_counts, max_docs=3):
         seen.add(id(d))
         text = excerpt(d, nd, name=record.get('name') if rank >= 4 else None, day=day, lines=lines)
         scored.append((rank, d, text, _grounding(lines, text)))
+    # nothing that names the record holds its lines: look for the report
+    if lines and max(c[3] for c in scored) < 0.5:
+        for rank, d, nd in by_lines():
+            if id(d) not in seen:
+                seen.add(id(d))
+                text = excerpt(d, nd, day=day, lines=lines)
+                scored.append((rank, d, text, _grounding(lines, text)))
     # the best kind that holds the lines; else whatever holds most of them
     good = [c for c in scored if c[3] >= 0.8]
     pool = good or scored
@@ -1119,16 +1173,17 @@ def segments(text):
     """The document as sentences: lines, long lines split at sentence ends."""
     out = []
     for raw in str(text or '').splitlines():
-        line = ' '.join(raw.replace('|', ' ').split())
+        line = ' '.join(raw.split())
         if not line:
             continue
         if ':' in line and re.match(r'^[\w.\[\]]+: ', line):   # 'field: value' from JSON/CSV
-            key, _, value = line.partition(': ')
-            parts = [value] if len(value) <= 220 else re.split(r'(?<=[.;!?])\s+(?=[A-Z(*\d])', value)
+            line = line.partition(': ')[2]
+        # '|' separates entries ('... PRIORITY FOUNDATION VIOLATION | 47. FOOD
+        # ...' is the end of one Chicago violation and the start of the next)
+        for piece in line.split('|'):
+            piece = piece.strip()
+            parts = [piece] if len(piece) <= 220 else re.split(r'(?<=[.;!?])\s+(?=[A-Z(*\d])', piece)
             out += [p.strip() for p in parts if p.strip()]
-            continue
-        parts = [line] if len(line) <= 220 else re.split(r'(?<=[.;!?])\s+(?=[A-Z(*\d])', line)
-        out += [p.strip() for p in parts if p.strip()]
     return out
 
 
