@@ -26,6 +26,7 @@ import {
 import { INSPECTION_HISTORY_ORDER } from '../_lib/inspection_order.js';
 import { inspectionTimeline } from '../../src/inspectionTimeline.js';
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
+import { inspectorNotes } from '../../src/findings.js';
 import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
 
@@ -147,7 +148,7 @@ async function renderGet({ request, params, env }) {
 
   const [{ results: history }, cities, followups, requested, nearby] = await Promise.all([
     retryOnce(() => env.DB.prepare(
-      `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url
+      `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url, violations
          FROM inspections WHERE restaurant_id = ?
         ORDER BY ${INSPECTION_HISTORY_ORDER} LIMIT ${HISTORY_ROWS}`
     ).bind(id).all()),
@@ -280,6 +281,13 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const violations = summaries.length
     ? `<ul>${summaries.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
     : '<p>A clean report: the inspector cited nothing at the last scored inspection.</p>';
+  // The inspector's general notes on that inspection, in full (the stored
+  // lines' 'note' tier; a note counted as a finding is in the summaries).
+  const gradeReport = (history || []).find(h => h.inspection_date === row.inspection_date);
+  const notes = gradeReport ? inspectorNotes(parseJson(gradeReport.violations, [])) : [];
+  const notesSection = notes.length
+    ? `<h2>Inspector's notes</h2>\n<ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
+    : '';
 
   const evp = restaurantEvParams(row);
   const official = via => evAttrs('official_record', { ...evp, via });
@@ -307,6 +315,7 @@ This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_u
 </div>
 <h2>Violations at the last scored inspection</h2>
 ${violations}
+${notesSection}
 <h2>Every inspection</h2>
 ${historyTable}
 ${nearbySection(nearby, city, state) || sameCitySection(sameCity, city, state)}

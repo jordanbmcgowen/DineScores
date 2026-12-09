@@ -22,8 +22,11 @@ Found by the first runs of the audit itself (2026-12-09):
   cited rows (it kept Corrected On-Site and Repeat Violation).
 - Vermont's "Inspection Published Comment" (the inspector's general notes:
   "walk-in cooler was 46 F", "staff unable to locate interior pest traps"),
-  Sioux Falls' inspector remarks (C codes) and Florida's fire-safety rows are
-  not shown on the card at all. Whether to show them is an open decision.
+  Sioux Falls' inspector remarks (C codes) and Florida's fire-safety rows were
+  not shown on the card at all; so were New York State's comments and South
+  Carolina's footnotes. Jordan decided the same day that notes ship whole and
+  are graded (CLAUDE.md, "An inspector's general notes ship whole"): New York
+  State, Vermont, South Carolina and Sioux Falls do since then.
 
 `scripts/source_qa.py` does that reading on a rotating sample every week and
 before a source change merges. `.github/workflows/source-qa.yml` runs it.
@@ -90,7 +93,9 @@ inventory`).
      2026-12-09 that notes ship in full and are graded like any finding
      (inspectors can write a problem in the notes and keep the score high),
      so this flag is a gap to close in the fetcher, not a known state. The
-     allowlist's `notes` entries say where a unit's notes are.
+     allowlist's `notes` entries say where a unit's notes are. Notes the
+     fetcher ships are 'note' lines and count as shown; a source's standard
+     sentences that its fetcher strips are allowlist `patterns`.
    - `unlinked` (note), `mostly_unlinked` (review): no document names the
      record; for most of a unit's records, the linker needs work.
    - `out_marks_exceed_lines`, `stated_count_exceeds_lines` (review): the

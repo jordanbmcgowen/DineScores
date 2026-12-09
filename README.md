@@ -122,7 +122,38 @@ Some findings matter more than their points:
 When in doubt the rule keeps the F: a line that mentions both dead and live
 pests, or pest "activity" that is not negated, is an F.
 
-### 5. Jev, the violation reader
+### 5. Inspectors' notes count too
+
+An inspector can write a problem into the report's general notes and leave
+it off the scored items, so the score stays high. The notes are part of the
+record, so they ship whole: the card and the restaurant page show them under
+"Inspector's notes", never cut. And they are graded like any finding:
+
+- The pest and sewage rules above read the notes too: "mouse droppings
+  behind the fryer" in a comment box is an F however high the score.
+- Jev (below) reads every note. When a note records a problem that no cited
+  item on the same report names (a cooler at 48 F, no sanitizer at the
+  dish machine) and does not say it was fixed, it counts as a finding at
+  that problem's usual severity: 5 points for serious, 2 for moderate, 1 for
+  minor, taken off the agency's score whatever scale it uses. A note that
+  repeats a cited item, captions a photo of one, points at one ("see
+  violation"), only records advice given, or names nothing wrong (a reading
+  in range, "gloves seen in use") counts nothing; the same problem written
+  twice counts once.
+- A note that reports a problem fixed since an earlier visit (a
+  re-inspection's "the droppings have been cleaned up and there is no
+  longer any sign of mice") is not a finding: it neither counts nor makes
+  an F. A problem put right during the inspection itself ("droppings ...
+  cleaned during inspection") still is, as it is on a cited line.
+- Each source's standard sentences (penalty warnings, permit renewal
+  reminders, "all violations must be corrected") are removed first, so the
+  agency's form wording is never read as a finding.
+
+Sources whose notes ship this way: New York State (the comments field),
+Vermont ("Inspection Published Comment"), South Carolina (the report's
+footnotes and comments box) and Sioux Falls (the inspector's remarks).
+
+### 6. Jev, the violation reader
 
 Deciding whether a line describes a real pest or sewage finding is a
 reading problem ("no evidence of rodents" versus "evidence of rodents"), so

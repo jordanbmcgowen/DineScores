@@ -452,6 +452,22 @@ await test('restaurant page: the map, official report and header links send even
   }
 });
 
+await test("restaurant page: the inspector's notes of the last scored inspection, in full", () => {
+  const v = JSON.stringify([
+    ['temp', 'priority', 'Chicken at 50F'],
+    ['note', 'note', 'Walk-in floor drain slow; <b>discussed</b> repair.'],
+    ['note', 'note-priority', 'Roaches behind the line'],
+  ]);
+  const history = [{ inspection_date: ROW.inspection_date, risk_score: 80, inspection_type: 'Routine', violations: v },
+                   { inspection_date: '2025-01-01', risk_score: 90, violations: JSON.stringify([['note', 'note', 'Old note']]) }];
+  const page = renderRestaurant(ROW, history, null, [], []);
+  assert.ok(page.includes("<h2>Inspector's notes</h2>"));
+  assert.ok(page.includes('Walk-in floor drain slow; &lt;b&gt;discussed&lt;/b&gt; repair.'), 'escaped, whole');
+  assert.ok(!page.includes('Old note'), 'the last scored inspection only');
+  assert.ok(!page.includes('<li>Roaches behind the line</li>'), 'a counted note is a finding, shown with the summaries');
+  assert.ok(!renderRestaurant(ROW, [], null, [], []).includes("Inspector's notes"));
+});
+
 await test('restaurant page: a place with no pin lists its town instead of nearby places', async () => {
   const unpinned = { ...ROW, lat: null, lng: null };
   const others = [];

@@ -2204,6 +2204,58 @@ def _line_parts(v):
     return None
 
 
+# An inspector's note (dinescores_pipeline.note_lines) counts as a finding
+# only when Jev's summary, decided with confidence, names the problem it
+# records, and no cited line of the same inspection names that problem
+# already (a note that restates a citation is not a second finding). The
+# summary question asks what is TRUE of what the inspector observed, so
+# "Coolers <45F: OK" and "all temperatures in range" answer none_of_these.
+# The problem's level gives the tier: an active hazard is priority (5
+# points), a risk factor priority foundation (2), the rest core (1).
+NOTE_TIER_BY_LEVEL = {'CRITICAL': 'priority', 'WARNING': 'priority_foundation', 'INFO': 'core'}
+
+
+def note_problem(d):
+    """The phrase a note line's reading names as a problem, else None."""
+    if d is None or d['used'].get('summary') != 'jev':
+        return None
+    phrase = d['summary']
+    return phrase if phrase in SUMMARY_LEVEL_BY_PHRASE else None
+
+
+def count_problem_notes(rec, parts, readings, dp):
+    """Count the notes that record a problem no citation names: re-tier each
+    'note-<tier>' and take its points off rec['risk_score'] (whatever scale
+    the source's score is on). Returns how many were counted. A note
+    already counted (a record read twice in one run) is not counted again."""
+    cited = {d['summary'] for d, p in zip(readings, parts)
+             if not dp.is_note_line(p) or p[1] in dp.NOTE_COUNTED_TIERS}
+    taken = {}
+    for i, (d, p) in enumerate(zip(readings, parts)):
+        if not dp.is_note_line(p) or p[1] != dp.NOTE_TIER or not dp.note_may_count(p[2]):
+            continue                     # a cited item's caption, a counted note, a fix since an
+            #                              earlier visit, a pointer to a cited item, advice alone
+        phrase = note_problem(d)
+        if not phrase or phrase in cited or phrase in taken.values():
+            continue
+        taken[i] = phrase
+    vio = list(rec.get('violations') or [])
+    if not taken or len(vio) != len(parts):
+        return 0                         # a line that did not parse: positions unknown
+    points = {'priority': 5, 'priority_foundation': 2, 'core': 1}
+    lost = 0
+    for i, phrase in taken.items():
+        tier = NOTE_TIER_BY_LEVEL.get(SUMMARY_LEVEL_BY_PHRASE[phrase][0], 'core')
+        c0, _, t = parts[i]
+        vio[i] = [c0, 'note-' + tier, t]
+        lost += points[tier]
+    rec['violations'] = vio
+    if isinstance(rec.get('risk_score'), (int, float)):
+        rec['risk_score'] = max(0, rec['risk_score'] - lost)
+    rec['note_points'] = lost
+    return len(taken)
+
+
 def apply_to_inspections(inspections, reader, use=None, label='run'):
     """Phase 2: read every violation line of the fetched inspection records
     with Jev and apply the decisions in `use` (default: the reader's decide
@@ -2293,6 +2345,12 @@ def _apply_to_record(rec, vio, judgments, use, stats, dp):
         if j:
             any_judged = True
         d = decide(t, j, source_severity=(s0 if tp == 'fixed' else None), use=use)
+        if d.get('forces_f') and dp.is_note_line((c0, s0, t)) and dp.note_is_fixed(t):
+            # a note whose pest or sewage words sit only in sentences that
+            # report an earlier problem fixed cannot make an F
+            h = dp.note_hazard_text(t)
+            if not (STRONG_HAZARD_WORD_RE.search(h) or NAMED_VERMIN_RE.search(h)):
+                d = dict(d, forces_f=False)
         readings.append(d)
         for q in QUESTIONS:
             if q in use:
@@ -2316,6 +2374,9 @@ def _apply_to_record(rec, vio, judgments, use, stats, dp):
         old_tiers = [s0 for (_, s0, _) in parts]
         new_lines = []
         for d, (c0, s0, t) in zip(readings, parts):
+            if dp.is_note_line((c0, s0, t)):
+                new_lines.append([c0, s0, t])       # a note keeps its tier: it is not a citation
+                continue
             sev = d['severity']
             if tp == 'bounded':
                 sev = bounded_tier(s0, sev)
@@ -2334,7 +2395,7 @@ def _apply_to_record(rec, vio, judgments, use, stats, dp):
         rec['priority_violations'] = pv
         rec['priority_foundation_violations'] = pfv
         rec['core_violations'] = cv
-        rec['total_violations'] = len(new_lines)
+        rec['total_violations'] = sum(1 for x in new_lines if not dp.is_note_line(x))
 
     if any_judged:
         if 'hazard' in use:
@@ -2345,9 +2406,20 @@ def _apply_to_record(rec, vio, judgments, use, stats, dp):
                 # is the pipeline's code, not a Jev answer.
                 result['pest_minor'] = dp.text_cap_of_lines(
                     [(t, d['forces_f']) for d, (_, _, t) in zip(readings, parts)]) == dp.TEXT_CAP_GRADE
+        if 'summary' in use:
+            counted = count_problem_notes(rec, parts, readings, dp)
+            if counted:
+                stats['counted_notes'] = stats.get('counted_notes', 0) + counted
         if use:
-            result['chips'] = detect_infractions(line_texts, judgments, use=use)
-            summaries = summarize_violations(line_texts, judgments, use=use)
+            # the keyword rules never read a note; a note counted as a
+            # finding is read like any other
+            now = [_line_parts(v) for v in rec.get('violations') or []]
+            if len(now) != len(parts) or not all(now):
+                now = parts
+            read = [p[2] for p, q in zip(parts, now)
+                    if not dp.is_note_line(p) or q[1] in dp.NOTE_COUNTED_TIERS]
+            result['chips'] = detect_infractions(read, judgments, use=use)
+            summaries = summarize_violations(read, judgments, use=use)
             for s in summaries:
                 s['verbatim'] = s['verbatim'][:200]
             result['summaries'] = summaries

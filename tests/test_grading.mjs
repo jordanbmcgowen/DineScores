@@ -1,6 +1,6 @@
 // The frontend mirror of the pipeline's grade rules (src/grading.js).
 import assert from 'node:assert/strict';
-import { calculateGrade, textCap, pestFindingIsMinor } from '../src/grading.js';
+import { calculateGrade, textCap, pestFindingIsMinor, buildViolationText, noteSentenceFixed } from '../src/grading.js';
 
 const MINOR = [
   '38: 6-501.112 OBSERVED MULTIPLE DEAD COCKROACHES. SHALL CLEAN',
@@ -31,4 +31,13 @@ for (const line of SERIOUS) {
 assert.equal(textCap([MINOR[0], 'Floors dirty', SERIOUS[1]].join('|||')), 'F');
 assert.equal(textCap('Floors dirty'), null);
 assert.deepEqual([95, 85, 75, 65].map(s => calculateGrade(s)), ['A', 'B', 'C', 'F']);
+// an inspector's note: sentences reporting an earlier problem fixed are not
+// read by the pest / sewage rule (mirrors note_hazard_text)
+const cleared = 'Reinspection on this date finds previous spots with mouse activity have been cleaned up '
+  + 'and no longer show evidence of mice. There are around two dozen traps set.';
+assert.equal(textCap(buildViolationText([['note', 'note', cleared]])), null);
+assert.equal(textCap(buildViolationText([['pest', 'priority', cleared]])), 'C');  // a cited line is read as written
+assert.equal(textCap(buildViolationText([['note', 'note', 'Mouse droppings observed under prep table, cleaned during inspection.']])), 'F');
+assert.equal(noteSentenceFixed("The rodent issue hasn't been corrected."), false);
+assert.equal(noteSentenceFixed('Walk-in cooler has been repaired.'), true);
 console.log('grading.js: ok');

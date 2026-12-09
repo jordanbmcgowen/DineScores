@@ -288,6 +288,7 @@ function aboutPage(generated, states) {
 <p>DineScores collects restaurant health inspection results from city, county and state health departments and shows them on one map with a simple letter grade, so you can check a restaurant before you go.</p>
 <h2>The score</h2>
 <p>Every inspection gets a score from 0 to 100. Where the health department publishes its own 0 to 100 score, DineScores uses it. Where it does not, the score is worked out from the violations the inspector recorded, weighted by how serious each one is: 5 points for a priority violation (one that can directly make someone sick, such as food held at the wrong temperature), 2 for a priority foundation item (such as missing thermometers or soap), and 1 for a core item (general upkeep and cleaning).</p>
+<p>The inspector's general notes count too. A note that records a problem the report does not cite elsewhere, such as a cooler running warm, takes the same points off the score as a cited violation of that kind, even where the department published its own score. Notes that only say something was fixed count for nothing. Every note is shown in full on the restaurant's page.</p>
 <h2>The grade</h2>
 <p>The grade blends a restaurant's last three inspections, 60% for the latest, 30% for the one before and 10% for the third, so one bad day does not define a place and a long record counts.</p>
 <table><thead><tr><th>Grade</th><th>Blended score</th><th>Meaning</th></tr></thead><tbody>

@@ -5,7 +5,7 @@ import { facilityKindLabel } from '../facilityKind.js';
 import { inspectionForGrade, inspectionTimeline } from '../inspectionTimeline.js';
 import { gradeMeta } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
-import { inspectionFindings, defaultInspectionId, emptyFindingsNote } from '../findings.js';
+import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount } from '../findings.js';
 import { sourceLag } from '../sourceLag.js';
 import { track, restaurantParams } from '../analytics.js';
 
@@ -203,8 +203,9 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const findings = selected && Array.isArray(selected.v)
     ? inspectionFindings(selected.v, selectedIsGradeReport ? summaries : [])
     : selectedIsGradeReport ? summaries : null;
+  const notes = selected && Array.isArray(selected.v) ? inspectorNotes(selected.v) : [];
   const latestFindings = latestLines ? inspectionFindings(latestLines, summaries) : summaries;
-  const latestNote = gradeReport && latestLines && latestLines.length === 0
+  const latestNote = gradeReport && latestLines && findingCount(latestLines) === 0
     ? emptyFindingsNote(gradeReport)
     : summaries.length === 0 && Number(r.rs) < 100 ? 'unpublished' : 'clean';
   const serious = latestFindings.filter(v => v.severity === 'CRITICAL').length;
@@ -427,7 +428,9 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                           </div>
                           {isExpanded && (
                             <div className="mt-2 p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl text-[12.5px] text-slate-600 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap animate-fade-in">
-                              <span className="font-bold text-slate-400 uppercase tracking-wider text-[10px] block mb-1">Inspector's report</span>
+                              <span className="font-bold text-slate-400 uppercase tracking-wider text-[10px] block mb-1">
+                                {item.fromNote ? "From the inspector's notes" : "Inspector's report"}
+                              </span>
                               {item.verbatim || item.text}
                             </div>
                           )}
@@ -488,6 +491,19 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                     </div>
                   )}
                 </div>
+                {notes.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <p className="font-bold text-slate-400 uppercase tracking-wider text-[10px] mb-1.5">Inspector's notes</p>
+                    {notes.map((note, idx) => (
+                      <p
+                        key={`${selected ? selected.id : 'latest'}-note-${idx}`}
+                        className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap mb-1.5 last:mb-0"
+                      >
+                        {note}
+                      </p>
+                    ))}
+                  </div>
+                )}
               </div>
             </Panel>
             </div>
@@ -542,7 +558,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                           ) : (
                             <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
                               {[insp.type, insp.os != null && insp.os !== '' ? `Official score ${insp.os}` : '', Array.isArray(insp.v)
-                                ? (insp.v.length ? plural(insp.v.length, 'finding') : emptyFindingsNote(insp) === 'clean' ? 'No findings' : '')
+                                ? (findingCount(insp.v) ? plural(findingCount(insp.v), 'finding') : emptyFindingsNote(insp) === 'clean' ? 'No findings' : '')
                                 : ''].filter(Boolean).join(' · ')}
                             </div>
                           )}
