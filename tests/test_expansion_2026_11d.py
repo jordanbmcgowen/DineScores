@@ -1607,8 +1607,10 @@ class SiouxFallsTest(unittest.TestCase):
         self.assertTrue(rec['latitude'] > 43 and rec['longitude'] < -96)
 
     def test_comment_rows_are_not_findings(self):
+        # the inspector's remark ships as a note (2026-12-09), never a finding
         rec, _ = dp._sxf_build(self.sites['RM DM CONCESSIONS'], 2, self.lines)
-        self.assertEqual((rec['risk_score'], rec['violations'], rec['inspection_date']), (100, [], '2026-05-07'))
+        self.assertEqual((rec['risk_score'], rec['total_violations'], rec['inspection_date']), (100, 0, '2026-05-07'))
+        self.assertEqual(rec['violations'], [['note', 'note', 'Only operates in the fall.']])
 
     def test_unscored_visit_is_left_out(self):
         site = self.sites['HAMPTON INN']

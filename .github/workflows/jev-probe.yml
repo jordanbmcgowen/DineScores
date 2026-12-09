@@ -6,12 +6,25 @@ name: Jev probe
 # Run it before changing which questions a run asks or which model it pins.
 # About $0.0004 a line; nothing is written to the cache.
 
+#
+# With `notes_cities` it measures the inspectors' notes instead
+# (scripts/notes_probe.py): fetches those sources' last `notes_days` days
+# with Jev off, then reads the records with and without their notes as a
+# weekly run would, and reports how many notes count and how letters move.
+# Run it from the branch that changes a source's notes; nothing is committed.
+
 on:
   workflow_dispatch:
     inputs:
       lines:
         description: 'How many cached lines to ask about'
         default: '240'
+      notes_cities:
+        description: "Measure the inspectors' notes of these sources instead (e.g. nys vermont southcarolina siouxfalls)"
+        default: ''
+      notes_days:
+        description: 'Days of inspections to read for the notes measure'
+        default: '14'
 
 permissions:
   contents: read
@@ -19,7 +32,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -28,7 +41,27 @@ jobs:
       - name: Install requests (the pipeline module imports it)
         run: pip install requests
       - name: Ask Jev the sample three ways
+        if: ${{ !inputs.notes_cities }}
         env:
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
           LINES: ${{ inputs.lines || '240' }}
         run: python3 scripts/jev_probe.py --lines "$LINES"
+      - name: Fetch the sources whose notes are measured (Jev off)
+        if: ${{ inputs.notes_cities }}
+        env:
+          CITIES: ${{ inputs.notes_cities }}
+          DAYS: ${{ inputs.notes_days || '14' }}
+        run: |
+          [[ "$DAYS" =~ ^[0-9]+$ ]] || { echo "notes_days is a whole number"; exit 1; }
+          [[ "$CITIES" =~ ^[a-z0-9:_\ -]+$ ]] || { echo "notes_cities: source slugs separated by spaces"; exit 1; }
+          read -ra SLUGS <<< "$CITIES"
+          python3 dinescores_pipeline.py --mode weekly --cities "${SLUGS[@]}" \
+            --since-date "$(date -u -d "$DAYS days ago" +%F)" --deadline-minutes 25 \
+            --output /tmp/notes_out.json --output-records /tmp/notes_records.json.gz
+      - name: Read them with and without their notes
+        if: ${{ inputs.notes_cities }}
+        env:
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          JEV_MODE: decide
+          JEV_DECIDE: hazard,summary
+        run: python3 scripts/notes_probe.py /tmp/notes_records.json.gz --summary "$GITHUB_STEP_SUMMARY"

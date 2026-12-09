@@ -85,9 +85,13 @@ export function detectInfractions(text) {
   return infractions;
 }
 
-export function buildViolationText(violations) {
+// notes = false leaves the inspector's notes out (tier 'note...'): the
+// keyword chips read only cited lines, the text rules read both (mirrors
+// build_violation_text in the pipeline).
+export function buildViolationText(violations, notes = true) {
   if (!violations || !Array.isArray(violations)) return '';
   return violations
+    .filter(v => notes || !(Array.isArray(v) && String(v[1] ?? '').startsWith('note')))
     .map(v => (Array.isArray(v) && v.length >= 3) ? v[2] : '')
     .filter(Boolean)
     .join('|||');
@@ -164,7 +168,7 @@ export function ensureVettedFields(rec) {
   const violationText = buildViolationText(rec.v);
   const score = rec.rs || 0;
   const grade = calculateGrade(score, violationText);
-  const infractions = detectInfractions(violationText);
+  const infractions = detectInfractions(buildViolationText(rec.v, false));
 
   return {
     ...rec,

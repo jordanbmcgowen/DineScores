@@ -34,8 +34,14 @@ class ReportTest(unittest.TestCase):
         rec = _rec('2026-11-20', 'B')
         dp._sc_fill(rec, dp._sc_report(_pdf('routine_b.pdf')))
         self.assertEqual((rec['original_score'], rec['risk_score']), (85.0, 85))
-        texts = [v[2] for v in rec['violations']]
+        texts = [v[2] for v in rec['violations'] if not dp.is_note_line(v)]
         self.assertEqual(len(texts), 9)
+        # then the inspector's notes (the footnotes on items 16, 17, 19, 20)
+        self.assertEqual([v[2] for v in rec['violations'] if dp.is_note_line(v)], [
+            'All observed cooking temperatures are in proper range.',
+            'All observed reheating for hot holding temperatures are in proper range.',
+            'All observed hot holding temperatures are 135 ºF or higher.',
+            'All observed cold holding temperatures are 41 ºF or lower.'])
         self.assertIn('Observed employee coming from restroom without washing her hands before entering kitchen '
                       'area and handling kitchen equipment and food items.', texts)
         self.assertIn('Bathroom disinfectant spray on food prep table and front counter. Corrected during '
@@ -73,8 +79,9 @@ class ReportTest(unittest.TestCase):
         rec = _rec(rep['date'], 'B')
         self.assertIsNone(dp._sc_check(rec, rep))
         dp._sc_fill(rec, rep)
-        self.assertTrue(rec['violations'])
-        for _, _, t in rec['violations']:
+        cited = [v for v in rec['violations'] if not dp.is_note_line(v)]
+        self.assertTrue(cited)
+        for _, _, t in cited:
             self.assertTrue(t.endswith('Repeat violation.'), t)
             self.assertNotIn('Enforcement', t)
             self.assertNotIn('onsecutive', t)
@@ -87,7 +94,10 @@ class ReportTest(unittest.TestCase):
         rec = _rec(rep['date'], 'A')
         self.assertIsNone(dp._sc_check(rec, rep))
         dp._sc_fill(rec, rep)
-        self.assertEqual((rec['risk_score'], rec['violations']), (100, []))
+        self.assertEqual(rec['risk_score'], 100)
+        self.assertEqual([v[1:] for v in rec['violations']], [       # the inspector's notes only
+            ['note', 'All items corrected.'],
+            ['note', 'All observed reheating for hot holding temperatures are in proper range.']])
 
     def test_mismatches(self):
         rep = dp._sc_report(_pdf('routine_b.pdf'))
@@ -143,7 +153,7 @@ class FormOnlyReportTest(unittest.TestCase):
         rec = _rec('2026-02-10', 'B')
         self.assertIsNone(dp._sc_check(rec, rep))
         dp._sc_fill(rec, rep)
-        texts = [v[2] for v in rec['violations']]
+        texts = [v[2] for v in rec['violations'] if not dp.is_note_line(v)]
         self.assertEqual(len(texts), 9)
         self.assertIn('Raw chicken stored over sliced cabbage mixture.', texts)
         self.assertIn('Ceiling tiles with grease build up.', texts)
@@ -160,7 +170,7 @@ class FormOnlyReportTest(unittest.TestCase):
         rec = _rec(rep['date'], 'C')
         self.assertIsNone(dp._sc_check(rec, rep))
         dp._sc_fill(rec, rep)
-        self.assertEqual((len(rec['violations']), rec['risk_score']), (13, 76))
+        self.assertEqual((len([v for v in rec['violations'] if not dp.is_note_line(v)]), rec['risk_score']), (13, 76))
         self.assertIn('Facility does not have a date marking system in place.', [v[2] for v in rec['violations']])
 
     def test_words_that_cross_a_page_break(self):
@@ -184,7 +194,8 @@ class FormOnlyReportTest(unittest.TestCase):
         self.assertIsNone(dp._sc_check(rec, rep))
         dp._sc_fill(rec, rep)
         self.assertEqual([v[1:] for v in rec['violations']],
-                         [['priority', 'Prep cooler / sliced tomatoes 48 F, ham 47 F.']])
+                         [['priority', 'Prep cooler / sliced tomatoes 48 F, ham 47 F.'],
+                          ['note', 'All cooking temperatures in range.']])
 
     def test_a_permit_visit_is_not_an_inspection(self):
         rep = dp._sc_report(_pdf('permit_visit.pdf'))

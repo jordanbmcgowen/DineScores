@@ -66,6 +66,10 @@
       {
         "pattern": "identified as consecutive may be referred to the|^Enforcement Section\\.?$|^Any items marked out as Priority or Priority foundation must be corrected|^Additional information can be found at Retail Food Safety|^Consecutive core violations \\(CCV\\) are to be addressed|^Violations may be subject to enforcement action|^This item has (?:Notes|Media/Attachments)\\. See Footnote",
         "reason": "the state's standard notices and pointers printed on every report of that kind"
+      },
+      {
+        "pattern": "A follow-?up inspection (?:will|can|may) be|The follow-?up inspection can be conducted|An earlier Follow[- ]?Up Inspection can be requested|^Correct all violations|are to be (?:addressed|corrected|completed) prior to|must be completed prior to the next routine|^EDUCATIONAL MATERIALS|refer to our website|Fact Sheets and Food Safety Signage|Feel free to contact me|^A Routine inspection\\s+within|Facility may request (?:a )?follow-?up inspection|^Otherwise, correction of",
+        "reason": "the state's standard sentences in the Comments box (follow-up schedule, downgrade warnings, links, contact lines): not the inspector's notes, removed before shipping (SC_NOTE_BOILER_RE)"
       }
     ],
     "nyc": [
@@ -76,6 +80,12 @@
       {
         "pattern": "^Establishment (?:Closed|re-?opened|re-?closed) by DOHMH\\b",
         "reason": "the inspection's action field; it ships as the record's result, and a closure caps the score at 65 (an F, VERDICT_FAIL_RISK_CAP)"
+      }
+    ],
+    "nys": [
+      {
+        "pattern": "stop operations immediately|DO NOT OPERATE and immediately notify this office|Vacuum sealing, sous vide cooking|While these techniques can be useful|If you have questions or want to learn more about how to meet the requirements|All complaints of possible food ?(?:borne )?illness|Permit renewal paperwork will be mailed|permit expires|any violation of the NYS Sanitary Code|All (?:violations|items) (?:must|are to|shall) be corrected|All violations are subject to enforcement action",
+        "reason": "the county office's standard notices in inspection_comments (reminders, penalty warnings, permit paperwork): not the inspector's notes, removed before shipping (NYS_NOTE_BOILER_RE)"
       }
     ]
   },
@@ -145,7 +155,7 @@
     "nys": [
       {
         "field": "^inspection_comments$",
-        "reason": "the inspector's general comments on the visit (what was in order, reminders, a note on equipment); the cited items ship from 'violations'"
+        "reason": "the inspector's general comments on the visit (what was in order, a note on equipment): they ship whole as note lines after the cited items, the office's standard notices removed"
       }
     ],
     "southcarolina": [
@@ -154,14 +164,14 @@
           "start": "^Comments$",
           "end": "^Inspection Information$"
         },
-        "reason": "the report's Comments box (a delayed follow-up, why the letter was lowered)"
+        "reason": "the report's Comments box (a delayed follow-up, why the letter was lowered): ships as note lines"
       },
       {
         "section": {
           "start": "^Footnote \\d+\\b",
           "end": "^(?:Footnote \\d+\\b|Page \\d+ of \\d+$)"
         },
-        "reason": "the footnotes: temperature notes on items in compliance and the captions of the inspector's photos"
+        "reason": "the footnotes (temperature notes on items in compliance, the captions of the inspector's photos): ship as note lines, a caption under a cited item never counted again"
       }
     ],
     "vermont": [
@@ -170,7 +180,7 @@
           "start": "^Inspection Published Comment:",
           "end": "^Visit Date\\b"
         },
-        "reason": "the inspector's published comment on the visit, below the cited items"
+        "reason": "the inspector's published comment on the visit, below the cited items: ships as note lines, the state's instructions removed"
       }
     ]
   },

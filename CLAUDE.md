@@ -943,6 +943,38 @@ read yet. The ones worth building next:
   `>` of the Chicago, NYC, San Francisco, Austin, Seattle and NY State
   fetchers skipped a window's first day, so a row posted late for that day
   was never read.
+- **An inspector's general notes ship whole and are graded** (owner
+  decision 2026-12-09: inspectors write problems into the notes and keep the
+  score high). A note is a violation line `['note', <tier>, <text>]`
+  (`NOTE_CATEGORY`, `note_lines`, `note_paragraphs`): tier 'note' (may
+  count), 'note-on-cited' (a caption or remark on a cited item, never
+  counted) or, once counted, 'note-priority' / 'note-priority_foundation' /
+  'note-core', which `calc_risk_score` and the card score at 5/2/1. The
+  text rules (pest / sewage F, the dead-pest C cap) read notes;
+  keyword chips and regex summaries read cited lines only
+  (`build_violation_text(notes=False)`, mirrored in `src/grading.js`).
+  Counting is Jev's (`jev_reader.count_problem_notes`, decide mode with
+  'summary'): a 'note' counts when Jev's confident summary phrase names a
+  problem no cited line or already-counted note names and the note does
+  not say it was fixed (`NOTE_CORRECTED_RE`), at the tier of that phrase's
+  level (`NOTE_TIER_BY_LEVEL`), off the source's own score too; without Jev
+  nothing is counted, only the text rules apply. `total_violations` and the
+  P/PF/C counts exclude notes. Each source strips its standard sentences
+  before shipping (`NYS_NOTE_BOILER_RE`, `VT_NOTE_BOILER_RE`,
+  `SC_NOTE_BOILER_RE`: penalty warnings, "all violations must be
+  corrected", follow-up scheduling): NY State's "stop operations ... sewage
+  backup" reminder tripped the text F about 100 times in three days. Sources
+  so far: NY State `inspection_comments`, Vermont's "Inspection Published
+  Comment", South Carolina's footnotes and Comments box (a footnote on a
+  cited item is 'note-on-cited') and Sioux Falls' C-code remarks. The card
+  lists notes under "Inspector's notes" (`inspectorNotes` in
+  `src/findings.js`), a counted one also as a finding marked "From the
+  inspector's notes"; the restaurant page lists them too. Measure a change
+  with `jev-probe.yml`'s `notes_cities` input (`scripts/notes_probe.py`:
+  notes per source, counted, points lost, letters moved). Tests:
+  `tests/test_inspector_notes.py`. Still to add: Orange County's general
+  comments, Florida's fire-safety rows, Sonoma's and Fresno's General
+  Comments.
 - **D1 rows read/written are metered; scope every statement.** The
   inspection_count recount at the end of each SQL file is limited to the
   restaurants in that file (`D1_RECOUNT_IDS` per statement). Its old
