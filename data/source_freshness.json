@@ -601,7 +601,7 @@
   },
   "MHD metros (Thursday)": {
    "last_run": {
-    "at": "2026-12-08",
+    "at": "2026-12-09",
     "detail": "",
     "latest": "2026-10-29",
     "records": 62,
@@ -1177,7 +1177,7 @@
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261209T115949Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1188,51 +1188,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 148,
-    "regex": 23
+    "jev": 150,
+    "regex": 91
    },
    "summary": {
-    "jev": 154,
-    "regex": 17
+    "jev": 223,
+    "regex": 18
    }
   },
-  "distinct_texts": 152,
-  "elapsed_s": 54.0,
+  "distinct_texts": 168,
+  "elapsed_s": 35.9,
   "f_vs_regex": {
-   "agree": 38,
+   "agree": 60,
    "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 171,
-  "lines_with_judgment": 171,
+  "lines": 241,
+  "lines_with_judgment": 241,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 13,
+   "hazard_verified_alone": 1,
+   "input_tokens": 22576,
+   "latency_max": 0.11395812034606934,
+   "latency_total": 0.25478577613830566,
+   "lines_asked": 16,
    "lines_cached": 152,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 16,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 6113,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 3,
+    "summary": 16
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 3
   },
   "record_errors": 0,
   "records": 62,
-  "records_with_violations": 38,
+  "records_with_violations": 60,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4891,5 +4891,5 @@
    "latest": "2026-12-04"
   }
  },
- "updated": "2026-12-08"
+ "updated": "2026-12-09"
 }
