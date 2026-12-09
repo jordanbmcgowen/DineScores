@@ -593,21 +593,21 @@
    "last_run": {
     "at": "2026-12-09",
     "detail": "",
-    "latest": "2026-11-05",
-    "records": 1173,
+    "latest": "2026-12-08",
+    "records": 974,
     "status": "ok"
    },
-   "latest": "2026-12-05"
+   "latest": "2026-12-08"
   },
   "MHD metros (Thursday)": {
    "last_run": {
     "at": "2026-12-09",
     "detail": "",
-    "latest": "2026-11-05",
-    "records": 828,
+    "latest": "2026-12-08",
+    "records": 714,
     "status": "ok"
    },
-   "latest": "2026-12-07"
+   "latest": "2026-12-08"
   },
   "MHD metros (midweek)": {
    "last_run": {
@@ -1177,7 +1177,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261209T153737Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261209T170037Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1188,51 +1188,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2237,
-    "regex": 4352
+    "jev": 1367,
+    "regex": 4276
    },
    "summary": {
-    "jev": 6150,
-    "regex": 439
+    "jev": 5279,
+    "regex": 364
    }
   },
-  "distinct_texts": 2442,
-  "elapsed_s": 50.3,
+  "distinct_texts": 1973,
+  "elapsed_s": 54.9,
   "f_vs_regex": {
-   "agree": 1747,
-   "jev_only": 2,
+   "agree": 1495,
+   "jev_only": 1,
    "regex_only": 0
   },
-  "lines": 6589,
-  "lines_with_judgment": 6589,
+  "lines": 5643,
+  "lines_with_judgment": 5643,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 38,
-   "hazard_verified_alone": 0,
-   "input_tokens": 54718,
-   "latency_max": 0.2697417736053467,
-   "latency_total": 0.7839674949645996,
-   "lines_asked": 44,
-   "lines_cached": 2398,
+   "hazard_not_asked": 51,
+   "hazard_verified_alone": 3,
+   "input_tokens": 93570,
+   "latency_max": 0.31271862983703613,
+   "latency_total": 1.4064695835113525,
+   "lines_asked": 66,
+   "lines_cached": 1907,
    "lines_fallback": 0,
-   "lines_judged": 44,
+   "lines_judged": 66,
    "mode": "decide",
-   "output_tokens": 15501,
+   "output_tokens": 25033,
    "questions_asked": {
     "category": 0,
-    "hazard": 6,
-    "summary": 44
+    "hazard": 15,
+    "summary": 66
    },
    "request_failures": 0,
-   "requests": 4
+   "requests": 9
   },
   "record_errors": 0,
-  "records": 2001,
-  "records_with_violations": 1749,
+  "records": 1688,
+  "records_with_violations": 1496,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4567,23 +4567,23 @@
   },
   "Tennessee DOH (Chattanooga) Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-12-04"
+   "latest": "2026-12-08"
   },
   "Tennessee DOH (Knoxville) Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-12-04"
+   "latest": "2026-12-08"
   },
   "Tennessee DOH (Memphis) Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-12-04"
+   "latest": "2026-12-08"
   },
   "Tennessee DOH (Nashville) Health Dept": {
    "group": "MHD metros",
-   "latest": "2026-12-04"
+   "latest": "2026-12-08"
   },
   "Tennessee DOH (statewide) Health Dept": {
    "group": "MHD metros (Thursday)",
-   "latest": "2026-12-07"
+   "latest": "2026-12-08"
   },
   "Teton County WY Health Dept": {
    "given_up": [
