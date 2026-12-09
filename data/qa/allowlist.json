@@ -72,6 +72,10 @@
       {
         "pattern": "^No violations were recorded at the time of this inspection\\.?$",
         "reason": "the dataset's wording for a visit that cited nothing; the site shows the visit with no findings"
+      },
+      {
+        "pattern": "^Establishment (?:Closed|re-?opened|re-?closed) by DOHMH\\b",
+        "reason": "the inspection's action field; it ships as the record's result, and a closure caps the score at 65 (an F, VERDICT_FAIL_RISK_CAP)"
       }
     ]
   },
