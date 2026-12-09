@@ -593,8 +593,8 @@
    "last_run": {
     "at": "2026-12-09",
     "detail": "",
-    "latest": "2026-12-08",
-    "records": 974,
+    "latest": "2026-09-20",
+    "records": 1704,
     "status": "ok"
    },
    "latest": "2026-12-08"
@@ -603,8 +603,8 @@
    "last_run": {
     "at": "2026-12-09",
     "detail": "",
-    "latest": "2026-12-08",
-    "records": 714,
+    "latest": "2026-09-19",
+    "records": 1275,
     "status": "ok"
    },
    "latest": "2026-12-08"
@@ -1177,7 +1177,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261209T170037Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261209T200703Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1188,51 +1188,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1367,
-    "regex": 4276
+    "jev": 3827,
+    "regex": 4607
    },
    "summary": {
-    "jev": 5279,
-    "regex": 364
+    "jev": 7557,
+    "regex": 877
    }
   },
-  "distinct_texts": 1973,
-  "elapsed_s": 54.9,
+  "distinct_texts": 7989,
+  "elapsed_s": 56.2,
   "f_vs_regex": {
-   "agree": 1495,
-   "jev_only": 1,
-   "regex_only": 0
+   "agree": 2189,
+   "jev_only": 8,
+   "regex_only": 3
   },
-  "lines": 5643,
-  "lines_with_judgment": 5643,
+  "lines": 8434,
+  "lines_with_judgment": 8434,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 51,
-   "hazard_verified_alone": 3,
-   "input_tokens": 93570,
-   "latency_max": 0.31271862983703613,
-   "latency_total": 1.4064695835113525,
-   "lines_asked": 66,
-   "lines_cached": 1907,
+   "hazard_changed_on_verify": 4,
+   "hazard_not_asked": 3183,
+   "hazard_verified_alone": 105,
+   "input_tokens": 4840534,
+   "latency_max": 0.2969844341278076,
+   "latency_total": 43.93503189086914,
+   "lines_asked": 3704,
+   "lines_cached": 4285,
    "lines_fallback": 0,
-   "lines_judged": 66,
+   "lines_judged": 3704,
    "mode": "decide",
-   "output_tokens": 25033,
+   "output_tokens": 1352085,
    "questions_asked": {
     "category": 0,
-    "hazard": 15,
-    "summary": 66
+    "hazard": 521,
+    "summary": 3704
    },
    "request_failures": 0,
-   "requests": 9
+   "requests": 414
   },
   "record_errors": 0,
-  "records": 1688,
-  "records_with_violations": 1496,
+  "records": 2979,
+  "records_with_violations": 2200,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
