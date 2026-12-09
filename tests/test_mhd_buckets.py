@@ -228,6 +228,39 @@ class SkipKnownTests(unittest.TestCase):
         self.assertEqual(([r['k'][0] for r in kept], dropped), (['a', 'a', 'c'], 1))
 
 
+class OnlyPurposesTests(unittest.TestCase):
+    """A backfill chunk with MHD_ONLY_PURPOSES reads that purpose alone and
+    keeps a follow-up whose (restaurant, day) data.js already lists: X4 is
+    Degthai's follow-up on a known day, listed alone when only follow-ups
+    are searched. Outside a chunk the variable is ignored."""
+    D6, D7 = BucketModeTests.D6, BucketModeTests.D7
+
+    def _run(self, env):
+        saved = set(dp.SKIP_KNOWN_INSPECTIONS)
+        self.addCleanup(lambda: (dp.SKIP_KNOWN_INSPECTIONS.clear(),
+                                 dp.SKIP_KNOWN_INSPECTIONS.update(saved)))
+        dp.SKIP_KNOWN_INSPECTIONS.clear()
+        dp.SKIP_KNOWN_INSPECTIONS.add(
+            (dp.make_restaurant_id('Degthai', '1 Main St', 'Testville'), '2026-10-06'))
+        with mock.patch.dict(os.environ, env):
+            for k in ('BACKFILL_UNTIL_DATE', 'MHD_ONLY_PURPOSES'):
+                if k not in env:
+                    os.environ.pop(k, None)
+            BucketModeTests.setUp(self)
+        return self.fake.calls, {r['source_id'] for r in self.records}
+
+    def test_a_chunk_reads_follow_ups_alone_and_keeps_known_days(self):
+        calls, ids = self._run({'BACKFILL_UNTIL_DATE': '2026-10-07', 'MHD_ONLY_PURPOSES': 'Follow-Up'})
+        self.assertEqual({c['purpose'] for c in calls}, {'Follow-Up'})
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(ids, {'X4'})
+
+    def test_ignored_outside_a_chunk(self):
+        calls, ids = self._run({'MHD_ONLY_PURPOSES': 'Follow-Up'})
+        self.assertEqual({c['purpose'] for c in calls}, {'Routine', 'Follow-Up'})
+        self.assertEqual(dp._mhd_only_purposes(), set())
+
+
 class CapTests(unittest.TestCase):
     def test_capped_bucket_warns_and_is_kept(self):
         day = '2026-10-06 to 2026-10-06'

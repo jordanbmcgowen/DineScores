@@ -55,6 +55,13 @@ on:
           source's freshness. Manual runs only.
         required: false
         default: ''
+      mhd_purposes:
+        description: >-
+          Optional, with until_date: the MyHealthDepartment purposes the
+          chunk reads alone, comma separated (e.g. Follow-Up), for the
+          tenants that search by purpose (Tennessee). Known days are re-read.
+        required: false
+        default: ''
       fetch_minutes:
         description: >-
           Optional: the fetch deadline in minutes (default 300). Fetch plus
@@ -223,6 +230,7 @@ jobs:
           JEV_DECIDE: hazard,summary
           SINCE_DATE: ${{ inputs.since_date }}
           BACKFILL_UNTIL_DATE: ${{ inputs.until_date }}
+          MHD_ONLY_PURPOSES: ${{ inputs.mhd_purposes }}
           FETCH_MINUTES: ${{ inputs.fetch_minutes || '300' }}
           JEV_MINUTES: ${{ inputs.jev_minutes || '20' }}
           # Louisiana's notice budget (minutes); a manual catch-up may raise it.
@@ -236,6 +244,10 @@ jobs:
           if [ -n "$BACKFILL_UNTIL_DATE" ]; then
             [[ "$BACKFILL_UNTIL_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "until_date must be YYYY-MM-DD"; exit 1; }
             [ -n "$SINCE_DATE" ] || { echo "until_date needs since_date"; exit 1; }
+          fi
+          if [ -n "$MHD_ONLY_PURPOSES" ]; then
+            [[ "$MHD_ONLY_PURPOSES" =~ ^[A-Za-z][A-Za-z\ ,-]*$ ]] || { echo "mhd_purposes is words, commas and hyphens"; exit 1; }
+            [ -n "$BACKFILL_UNTIL_DATE" ] || { echo "mhd_purposes needs until_date"; exit 1; }
           fi
           [[ "$FETCH_MINUTES" =~ ^[0-9]+$ && "$JEV_MINUTES" =~ ^[0-9]+$ ]] || { echo "fetch_minutes and jev_minutes are whole minutes"; exit 1; }
           (( FETCH_MINUTES + JEV_MINUTES <= 320 )) || { echo "fetch_minutes + jev_minutes must be at most 320"; exit 1; }
