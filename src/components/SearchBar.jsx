@@ -1,5 +1,6 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { gradeMeta } from './GradeBadge.jsx';
+import { facilityKindLabel } from '../facilityKind.js';
 import { fetchSearchFromApi } from '../api.js';
 import { placeMatchRank } from '../places.js';
 import { rankMatches, nearbyBbox, formatMiles } from '../searchRank.js';
@@ -235,7 +236,7 @@ export default function SearchBar({
                   <span className="flex-1 min-w-0">
                     <span className="block font-bold text-[14px] truncate">{item.r.n}</span>
                     <span className="block text-[12px] text-slate-400 truncate">
-                      {item.r.a}{item.r.c ? ` · ${item.r.c}` : ''}
+                      {facilityKindLabel(item.r) ? `${facilityKindLabel(item.r)} · ` : ''}{item.r.a}{item.r.c ? ` · ${item.r.c}` : ''}
                     </span>
                   </span>
                   {formatMiles(item.dist) && (

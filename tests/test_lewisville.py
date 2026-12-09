@@ -184,16 +184,20 @@ class RecordTests(LewisvilleBase):
         records, _ = run_fetch(since='2026-01-01', payload=payload)
         self.assertEqual(len(records), 13)
 
-    def test_school_and_child_care_kitchens_are_dropped_by_name(self):
+    def test_school_and_child_care_kitchens_ship_tagged(self):
+        # Since 2026-12-09; a school's concession stand still does not.
         payload = _load('bydate.json')
         for row in payload['projects']:
             if row['InspectionID'] == 271483:
                 row['BusinessName'] = 'LISD - DEGAN ELEMENTARY'
             if row['InspectionID'] == 271487:
                 row['BusinessName'] = 'KIDDIE ACADEMY OF CASTLE HILLS'
+            if row['InspectionID'] == 243637:
+                row['BusinessName'] = 'LISD - HEBRON HIGH SCHOOL CONCESSION'
         by_id = _by_id(run_fetch(since='2026-01-01', payload=payload)[0])
-        self.assertNotIn('lew_271483', by_id)
-        self.assertNotIn('lew_271487', by_id)
+        self.assertEqual(dp.record_facility_kind(by_id['lew_271483']), 'school')
+        self.assertEqual(dp.record_facility_kind(by_id['lew_271487']), 'childcare')
+        self.assertNotIn('lew_243637', by_id)
         self.assertEqual(by_id['lew_251498']['name'], 'Lake Park Baseball Concessions')   # a concession stays
 
     def test_same_day_visits_of_one_permit_both_ship(self):

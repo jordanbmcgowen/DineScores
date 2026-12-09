@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } from '../api.js';
 import { reopenedLabel } from '../reopened.js';
+import { facilityKindLabel } from '../facilityKind.js';
 import { inspectionForGrade, inspectionTimeline } from '../inspectionTimeline.js';
 import { gradeMeta } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
@@ -164,6 +165,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const followups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
   const latestClearance = followups.find(f => f.date >= (r.d || ''));
   // The header tag: the fetched follow-up, else the record's own `ro` / `fx`.
+  const kindLabel = facilityKindLabel(r);   // 'School', 'Hospital' ... for a kitchen that is not a restaurant
   const reopenTag = reopenedLabel(latestClearance
     ? { d: r.d, [latestClearance.status === 'violations_corrected' ? 'fx' : 'ro']: latestClearance.date }
     : r);
@@ -277,6 +279,11 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               </span>
               {meta.label}
             </div>
+            {kindLabel && (
+              <span className="relative ml-2 inline-flex items-center rounded-full bg-white/80 dark:bg-black/25 text-slate-800 dark:text-slate-100 px-3 py-1 text-[13px] font-bold align-middle">
+                {kindLabel}
+              </span>
+            )}
             {reopenTag && (
               <span className="relative ml-2 inline-flex items-center rounded-full bg-white/80 dark:bg-black/25 text-emerald-800 dark:text-emerald-200 px-3 py-1 text-[13px] font-bold align-middle">
                 {reopenTag}

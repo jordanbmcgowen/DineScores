@@ -89,9 +89,9 @@ class NorthDakotaTest(unittest.TestCase):
         self.assertEqual(dp._sfi_build(self.site, _row(name='GOLDEN ACRES ESTATES', compliance='',
                                                        address='1 MAIN ST  CARRINGTON, ND 58421'))[1],
                          'lodging or institution by name')
-        self.assertEqual(dp._sfi_build(self.site, _row(name='TOT LOT CHILDCARE', compliance='',
-                                                       address='1 MAIN ST  Bowman, ND 58623'))[1],
-                         'institution by name')
+        rec, why = dp._sfi_build(self.site, _row(name='TOT LOT CHILDCARE', compliance='',
+                                                 address='1 MAIN ST  Bowman, ND 58623'))
+        self.assertEqual((why, dp.record_facility_kind(rec)), (None, 'childcare'))   # since 2026-12-09
 
     def test_registration(self):
         self.assertIn(dp.SFI_SITES['northdakota']['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)

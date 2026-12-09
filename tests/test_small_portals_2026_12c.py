@@ -151,7 +151,9 @@ class ConfigTest(unittest.TestCase):
                 row('PANTRY', 'Food Pantry - Exempt'), row('KIDS', 'Day Care'), row('SCHOOL', 'School - Tax Supported'),
                 row('HOME', 'Long Term Care'), row('NURSING', 'Nursing Home'), row('HALL', 'Rental Room'),
                 row('CATER', 'Catering'), row('CALL', 'Restaurant', purpose='Complaint')]
-        self.assertEqual(self._kept(HEN, rows), ['A', 'BAR', 'STORE', 'HOTEL', 'OTHER', 'BAKERY'])
+        # day care, school, long-term care and nursing-home kitchens ship since 2026-12-09
+        self.assertEqual(self._kept(HEN, rows), ['A', 'BAR', 'STORE', 'HOTEL', 'OTHER', 'BAKERY',
+                                                 'KIDS', 'SCHOOL', 'HOME', 'NURSING'])
 
     def test_three_more_ohio_districts(self):
         for key, name, seat in OHIO_NEW:
@@ -181,7 +183,7 @@ class ConfigTest(unittest.TestCase):
                           ('STREET', '12 Mobile Home Park Rd')):
             rows.append(row(iid, 'EH-05 Type 3'))
             rows[-1]['addressLine1'] = addr
-        self.assertEqual(self._kept(NAV, rows), ['T1', 'T3', 'STREET'])
+        self.assertEqual(self._kept(NAV, rows), ['T1', 'T3', 'SCHOOL', 'STREET'])   # schools since 2026-12-09
 
     def test_navajo_lines_take_the_food_codes_tier_and_the_rule_is_no_finding(self):
         self.assertEqual([dp._wv_form_tier(t)[0] for t in (N_HANDS, N_SOAP, N_FLOOR, N_CARDS)],
@@ -244,8 +246,10 @@ class FetchTest(unittest.TestCase):
                 row('CLEAN', 'Commercial RFE < 25000 sq. ft. - Risk Level 3', 'Standard', 'West Jefferson'),
                 row('OPEN', 'Commercial FSO < 25000 sq. ft. - Risk Level 3', 'Pre-licensing', 'London'),
                 row('SCHOOL', 'Non-Commercial FSO < 25000 sq. ft. - Risk Level 3', 'Standard', 'Plain City')]
-        recs = self._fetch(MAD, rows, {'A': [O_SOAP, O_TOWELS, O_HOT, O_DRAIN], 'CLEAN': []})
-        self.assertEqual(sorted(recs), ['A', 'CLEAN'])
+        recs = self._fetch(MAD, rows, {'A': [O_SOAP, O_TOWELS, O_HOT, O_DRAIN], 'CLEAN': [], 'SCHOOL': [O_SOAP]})
+        # a school's non-commercial kitchen ships since 2026-12-09, tagged by its name
+        self.assertEqual(sorted(recs), ['A', 'CLEAN', 'SCHOOL'])
+        self.assertEqual(dp.record_facility_kind(recs['SCHOOL']), 'school')
         a = recs['A']
         # item 10 once (Pf), 21 (P), 60 (plumbing, core)
         self.assertEqual(a['risk_score'], 100 - 2 - 5 - 1)

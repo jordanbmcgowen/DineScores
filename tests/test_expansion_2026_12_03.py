@@ -208,7 +208,7 @@ class KentuckyTests(unittest.TestCase):
         records, status, _, _ = _ky_run()
         self.assertEqual(status, {})
         names = {r['name'] for r in records}
-        self.assertNotIn('Carlisle County Schools', names)          # institutional
+        self.assertIn('Carlisle County Schools', names)             # a school kitchen, since 2026-12-09
         self.assertNotIn('Carlisle County Fairgrounds', names)      # no inspection
         r = next(r for r in records if r['name'] == 'Mi Rancho Mexican Grill')
         self.assertEqual((r['state'], r['city'], r['inspection_date'], r['risk_score'], r['original_score']),
@@ -293,8 +293,11 @@ class MarionTests(unittest.TestCase):
         session = _MariSession()
         records, status, hold, _ = _mari_run(session)
         self.assertEqual(status, {})
-        self.assertEqual({r['name'] for r in records}, {'Panera Bread #1085'})   # school, truck, event out
-        by_date = {r['inspection_date']: r for r in records}
+        # the truck and the event are out; the school ships since 2026-12-09, tagged
+        self.assertEqual({r['name'] for r in records}, {'Panera Bread #1085', 'Elc At Brook Park'})
+        self.assertEqual({dp.record_facility_kind(r) for r in records if r['name'] == 'Elc At Brook Park'},
+                         {'school'})
+        by_date = {r['inspection_date']: r for r in records if r['name'] == 'Panera Bread #1085'}
         self.assertNotIn('2026-06-29', by_date)                                  # a recheck
         r = by_date['2026-06-22']
         self.assertEqual((r['state'], r['metro'], r['risk_score'], r['core_violations']),

@@ -583,6 +583,7 @@ class PimaFetchTests(_Base):
                           f'facility/{DOMINOS}/inspection/{DOMINOS_NI}',
             'source_id': f'pima_{DOMINOS_NI}',
             'metro': 'Tucson',
+            'facility_type': 'Class 2 Retail/Limited Prepared Food Less than 2500sqft (2000C)',
         })
         self.assertEqual(len(r['violations']), 3)
         self.assertEqual(r['violations'], dp._hh_violations(_load('pima_results_needs_improvement.json')))
@@ -1019,6 +1020,7 @@ class LubbockFetchTests(_Base):
                           f'facility/{OXXO}/inspection/{OXXO_99}',
             'source_id': 'lbk_INSP-019817',
             'metro': '',
+            'facility_type': 'Food Risk 1',
         })
         self.assertEqual(r['violations'], dp._hh_violations(_load('lubbock_results_small.json')))
 
@@ -1237,6 +1239,7 @@ class MesquiteFetchTests(_Base):
                           f'facility/{SUBWAY}/inspection/{SUBWAY_OCT}',
             'source_id': f'mesq_{SUBWAY_OCT}',
             'metro': 'DFW',
+            'facility_type': '',
         })
         self.assertEqual(dp.calculate_vetted_grade(r['risk_score']), 'A')
 

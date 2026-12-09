@@ -87,8 +87,10 @@ class ArkansasParsingTest(unittest.TestCase):
         self.assertTrue(rec['source_id'].startswith('ar_'))
         self.assertEqual(rec['source_id'], dp._ar_build(dict(row))[0]['source_id'])
         for name in ('Mi Casita Mexican Food #2 Mobi', 'BULL SHOALS FOOD PANTRY', 'BI-YU CATERING',
-                     'Little Rock Elementary School', 'Pulaski County Jail'):
+                     'Pulaski County Jail'):
             self.assertIsNone(dp._ar_build(dict(row, name=name))[0], name)
+        school = dp._ar_build(dict(row, name='Little Rock Elementary School'))[0]     # ships since 2026-12-09
+        self.assertEqual(dp.record_facility_kind(school), 'school')
 
     def test_only_routine_ships(self):
         self.assertTrue(dp._ar_wanted({'type': 'Routine'}))
@@ -206,9 +208,11 @@ class RhodeIslandTest(unittest.TestCase):
         for licence in ('Cash Registers - 1-2', 'Food Service (Non-Profit)', 'Mobile Food Service'):
             out, _ = dp._ri_build(dict(row, columns={'2': f'License Type: {licence}'}), hist, '2026-11-01', RI_DAY)
             self.assertEqual(out, [], licence)
-        for name in ('ADVINIACARE SUMMIT COMMONS', 'ST MARY SCHOOL', 'SMITH HILL CHURCH'):
+        for name in ('ADVINIACARE SUMMIT COMMONS', 'SMITH HILL CHURCH'):
             out, _ = dp._ri_build(dict(row, name=name), hist, '2026-11-01', RI_DAY)
             self.assertEqual(out, [], name)
+        out, _ = dp._ri_build(dict(row, name='ST MARY SCHOOL'), hist, '2026-11-01', RI_DAY)   # since 2026-12-09
+        self.assertEqual([dp.record_facility_kind(r) for r in out], ['school'])
         # Re-Inspections never ship
         re_insp = [dict(i, columns=dict(i['columns'], **{'1': 'Inspection Purpose: Re-Inspection'}))
                    for i in hist]

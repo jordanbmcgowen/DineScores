@@ -258,8 +258,9 @@ class RequestShapeTests(LouisianaTestCase):
                          [(before, 0), (before, 1), (before, 2), (YESTERDAY, 0)])
         self.assertEqual(portal.searches[-1][0]['to'], after)
         self.assertEqual(sorted(_by_id(records)),
-                         [f'lald_{DELI_RT}', f'lald_{MEAT_RT}', f'lald_{GROCERY_FU}', f'lald_{MEAT_FU}',
-                          'lald_151712897', 'lald_151712900'])
+                         sorted([f'lald_{DELI_RT}', f'lald_{MEAT_RT}', f'lald_{GROCERY_FU}', f'lald_{MEAT_FU}',
+                                 'lald_151712897', 'lald_151712900',
+                                 'lald_151712675']))     # the junior high's kitchen, since 2026-12-09
         details = [u.rsplit('/', 1)[1] for u in portal.calls if 'inspectionsData/' in u]
         self.assertEqual(details, [JUNIOR_HIGH, FAUSTOS, PINEWOOD, CUCCIOS, WEDGEWOOD, JAYS])
 
@@ -267,11 +268,11 @@ class RequestShapeTests(LouisianaTestCase):
         for since in (YESTERDAY, f'{YESTERDAY}T00:00:00'):
             records = _fetch(_portal(day=YESTERDAY), since=since)
             by_id = _by_id(records)
-            self.assertEqual(len(records), 6, since)
-            # four inspections listed under the day; Cuccio's routines 14 days earlier ship
+            self.assertEqual(len(records), 7, since)
+            # five inspections listed under the day (the junior high's since 2026-12-09); Cuccio's routines 14 days earlier ship
             # through the re-read margin (TP_REREAD_MARGIN_DAYS, inclusive); Jay's July
             # and Fausto's April inspections stay out
-            self.assertEqual(sum(r['inspection_date'] == YESTERDAY for r in records), 4)
+            self.assertEqual(sum(r['inspection_date'] == YESTERDAY for r in records), 5)
             self.assertEqual({by_id[f'lald_{DELI_RT}']['inspection_date'], by_id[f'lald_{MEAT_RT}']['inspection_date']},
                              {_days_before(YESTERDAY, 14)})
             self.assertNotIn('lald_151684519', by_id)          # Jay's 2026-07-27
@@ -283,7 +284,7 @@ class RequestShapeTests(LouisianaTestCase):
         floor = (datetime.strptime(dp.LA_HISTORY_START, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
         self.assertEqual(portal.searches[0][0], {'keyword': '', 'from': floor})
         self.assertEqual([p for _, p in portal.searches], [0, 1, 2])
-        self.assertEqual(len(records), 7 + 2 + 4)                   # Jay's whole history + Fausto's + Cuccio's
+        self.assertEqual(len(records), 7 + 2 + 4 + 6)       # Jay's whole history + Fausto's + Cuccio's + the school's
 
     def test_limit_bounds_the_read_and_leaves_no_lag_note(self):
         portal = _portal()
@@ -293,8 +294,8 @@ class RequestShapeTests(LouisianaTestCase):
         self.assertFalse(any(u.endswith('facilities/0') for u in portal.calls))
         self.assertNotIn('Louisiana', dp._GROUP_NOTES)
         self.assertLessEqual(len([u for u in portal.calls if '/paper/' in u]), 3)
-        # the limit kept the three newest and held the window (uncounted) at the newest dropped date
-        self.assertEqual(dp._FRESHNESS_HOLDS, {'Louisiana LDH': {f'{ROUTINE_DAY}|': (False, False)}})
+        # the limit kept three of the newest day's five and held the window (uncounted) at that day
+        self.assertEqual(dp._FRESHNESS_HOLDS, {'Louisiana LDH': {f'{DAY}|': (False, False)}})
 
 
 class RecordTests(LouisianaTestCase):
@@ -435,11 +436,12 @@ class RecordTests(LouisianaTestCase):
                           'Non-food contact surfaces clean', 'Garbage receptacles'])
         self.assertEqual(r['risk_score'], 92)
 
-    def test_institutional_kitchens_and_summer_feeding_are_skipped(self):
-        self.assertFalse(any(r['name'].endswith('School') or 'Elementary' in r['name'] for r in self.records))
-        self.assertNotIn('lald_151712675', self.by_id)
-        self.assertTrue(dp._tp_institutional('CANDYLAND KINDER KOLLEGE', 'CANDYLAND KINDER KOLLEGE Dietary'))
-        self.assertTrue(dp._tp_institutional('CHATEAU TERREBONNE HEALTH CARE', 'nursing home cafeteria'))
+    def test_institutional_kitchens_ship_tagged_and_summer_feeding_is_skipped(self):
+        # Since 2026-12-09 school, child-care and care-home kitchens ship, tagged.
+        self.assertEqual(dp.record_facility_kind(self.by_id['lald_151712675']), 'school')
+        self.assertFalse(dp._tp_institutional('CANDYLAND KINDER KOLLEGE', 'CANDYLAND KINDER KOLLEGE Dietary'))
+        self.assertFalse(dp._tp_institutional('CHATEAU TERREBONNE HEALTH CARE', 'nursing home cafeteria'))
+        self.assertTrue(dp._tp_institutional('CALCASIEU PARISH JAIL', 'CALCASIEU PARISH JAIL Dietary'))
         self.assertFalse(dp._tp_institutional('PICCADILLY CAFETERIA', 'PICCADILLY CAFETERIA Restaurant'))
         self.assertFalse(dp._tp_institutional("JAY'S BAR B QUE", "JAY'S BAR B QUE Restaurant"))
         feeding = [_inspection(1, FAUSTOS, '10-26-2026', 'X', 'Summer Feeding', {'0': ['None']})]
@@ -582,17 +584,17 @@ class NoticeTests(LouisianaTestCase):
             records = _fetch(portal, since=YESTERDAY)
         # newest first
         self.assertEqual([u for u in portal.calls if '/paper/' in u], [PRINTABLE.format(151712900)])
-        self.assertEqual(len(records), 6)
+        self.assertEqual(len(records), 7)
         self.assertEqual(dp._FRESHNESS_HOLDS, {})                           # an operator's cap: no hold
         portal = _portal(day=YESTERDAY)
         gate = mock.Mock(side_effect=[False, False] + [False] * 6 + [True] * 10)   # days, histories, then cut
         with mock.patch.object(dp, '_past_deadline', gate):
             records = _fetch(portal, since=YESTERDAY)
-        self.assertEqual(len(records), 6)
+        self.assertEqual(len(records), 7)
         self.assertFalse(any('/paper/' in u for u in portal.calls))
         self.assertNotIn('Louisiana', dp._GROUP_STATUS)                      # every inspection still shipped...
         holds = dp._FRESHNESS_HOLDS['Louisiana LDH']                        # ...on its items, held for next run
-        self.assertEqual(len(holds), 4)                                     # only the last two weeks hold
+        self.assertEqual(len(holds), 5)                                     # only the last two weeks hold
         self.assertEqual(set(holds.values()), {(False, False)})
         self.assertIn(f'{YESTERDAY}|lald_151712897', holds)
         self.assertNotIn(f'{_days_before(YESTERDAY, 14)}|lald_{MEAT_RT}', holds)
@@ -602,7 +604,7 @@ class NoticeTests(LouisianaTestCase):
         portal = _portal(day=YESTERDAY)
         _fetch(portal, since=YESTERDAY)
         order = [u for u in portal.calls if '/paper/' in u]
-        recent = [151712900, 151712897, MEAT_FU, GROCERY_FU]     # yesterday, newest id first
+        recent = [151712900, 151712897, 151712675, MEAT_FU, GROCERY_FU]     # yesterday, newest id first
         older = [MEAT_RT, DELI_RT]                              # 15 days ago
         self.assertEqual(order, [PRINTABLE.format(i) for i in recent + older])
 
@@ -611,11 +613,11 @@ class NoticeTests(LouisianaTestCase):
         with mock.patch.object(dp, 'LA_PRINTABLE_MAX_MINUTES', 0):
             with self.assertLogs('dinescores', level='WARNING') as logs:
                 records = _fetch(portal, since=YESTERDAY)
-        self.assertEqual(len(records), 6)
+        self.assertEqual(len(records), 7)
         self.assertFalse(any('/paper/' in u for u in portal.calls))
         self.assertTrue(any('notice budget' in line for line in logs.output))
         self.assertEqual(set(dp._FRESHNESS_HOLDS['Louisiana LDH'].values()), {(False, False)})
-        self.assertEqual(len(dp._FRESHNESS_HOLDS['Louisiana LDH']), 4)      # the two 15-day-old ones do not hold
+        self.assertEqual(len(dp._FRESHNESS_HOLDS['Louisiana LDH']), 5)      # the two 15-day-old ones do not hold
         self.assertNotIn('Louisiana', dp._GROUP_STATUS)
 
 
@@ -631,8 +633,8 @@ class FailureTests(LouisianaTestCase):
         portal = _portal(day=YESTERDAY)
         portal.histories[FAUSTOS] = 500
         records = _fetch(portal, since=YESTERDAY)
-        self.assertEqual(sorted(_by_id(records)), [f'lald_{DELI_RT}', f'lald_{MEAT_RT}', f'lald_{GROCERY_FU}',
-                                                   f'lald_{MEAT_FU}', 'lald_151712897'])
+        self.assertEqual(sorted(_by_id(records)), sorted([f'lald_{DELI_RT}', f'lald_{MEAT_RT}', f'lald_{GROCERY_FU}',
+                                                          f'lald_{MEAT_FU}', 'lald_151712897', 'lald_151712675']))
         # every retry, then every retry again on the end-of-run second read
         self.assertEqual(portal.calls.count(f'{dp.LA_API}inspectionsData/{FAUSTOS}'), 2 * dp.TP_RETRIES)
         self.assertEqual(dp._FRESHNESS_HOLDS, {'Louisiana LDH': {f'{YESTERDAY}|2597': (True, False)}})

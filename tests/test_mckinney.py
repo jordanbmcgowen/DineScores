@@ -219,6 +219,7 @@ class RecordTests(McKinneyBase):
                           '%3D%27FOOD-034691-2026%27&outFields=%2A&f=html',
             'source_id': 'mck_FOOD-034691-2026',
             'metro': 'DFW',
+            'facility_kind': '',
         })
         self.assertEqual(len(r['violations']), 8)
         self.assertTrue(all(len(v) == 3 for v in r['violations']))
@@ -279,7 +280,7 @@ class RecordTests(McKinneyBase):
 
     def test_duplicate_attachment_rows_collapse_to_one_inspection(self):
         self.assertEqual(sum(1 for r in self.records if r['source_id'] == 'mck_FOOD-029563-2026'), 1)
-        self.assertEqual(len(self.records), 7)
+        self.assertEqual(len(self.records), 8)
 
     def test_permit_layer_supplies_coordinates_for_rows_without_geometry(self):
         r = self.by_id['mck_FOOD-027470-2026']                  # Starbuck's: no geometry on layer 4
@@ -299,9 +300,14 @@ class RecordTests(McKinneyBase):
         self.assertEqual(dp._mck_city_state_zip(None), ('Mckinney', 'TX', ''))
         self.assertTrue(all(r['city'] == 'Mckinney' for r in self.records))
 
-    def test_schools_are_dropped_by_layer_and_by_name(self):
-        self.assertNotIn('mck_FOOD-028991-2026', self.by_id)   # Johnson Middle School: on layer 3
-        self.assertNotIn('mck_FOOD-027620-2026', self.by_id)   # Ogle Elementary: on no layer, by name
+    def test_school_kitchens_ship_tagged_and_concessions_do_not(self):
+        # Since 2026-12-09 a school kitchen ships, tagged; its concession stand does not.
+        self.assertNotIn('mck_FOOD-028991-2026', self.by_id)   # Johnson Middle School Concession
+        r = self.by_id['mck_FOOD-027620-2026']                  # Ogle Elementary: on no layer, by name
+        self.assertEqual(dp.record_facility_kind(r), 'school')
+        records, _ = run_fetch(since='2026-10-01',
+                               page=_page_with('FOOD-028991-2026', permitted_name='Johnson Middle School'))
+        self.assertEqual(_by_id(records)['mck_FOOD-028991-2026']['facility_kind'], 'school')   # layer 3
 
     def test_oldest_first_and_worst_first_within_a_day(self):
         dates = [r['inspection_date'] for r in self.records]
@@ -345,7 +351,7 @@ class ScopeTests(McKinneyBase):
         self.assertNotIn('mck_FOOD-029818-2026', ids)
         self.assertNotIn('mck_FOOD-020026-2026', ids)
         self.assertNotIn('mck_FOOD-027470-2026', ids)
-        self.assertEqual(len(records), 4)
+        self.assertEqual(len(records), 5)
 
     def test_micro_market_class_and_name_are_skipped(self):
         permits = _load('permits_page.json')
@@ -368,9 +374,10 @@ class ScopeTests(McKinneyBase):
         for name in ('Burger Academy', 'Academy Sports & Outdoors', 'Culinary School Cafe',
                      'Lake Village Nursing Home', 'Lake Park Baseball Concessions', 'Kids Pizza'):
             self.assertIsNone(dp.DFW_HOLE_NON_RESTAURANT_RE.search(name), name)
+        # The rule still names them; since 2026-12-09 a child-care or school kitchen ships, tagged.
         records, _ = run_fetch(since='2026-10-01',
                                page=_page_with('FOOD-029818-2026', permitted_name='APPLEBEE MONTESSORI ACADEMY'))
-        self.assertNotIn('mck_FOOD-029818-2026', _by_id(records))
+        self.assertEqual(dp.record_facility_kind(_by_id(records)['mck_FOOD-029818-2026']), 'childcare')
 
     def test_reinspection_purpose_ships_with_its_type(self):
         records, _ = run_fetch(since='2026-10-01',
@@ -617,7 +624,7 @@ class FailureTests(McKinneyBase):
         failure = _Resp({'error': {'code': 400, 'message': 'Unable to complete operation.',
                                    'extendedCode': -2147467261}})
         records, calls = run_fetch(since='2026-10-01', answers={'4/count': [failure]})
-        self.assertEqual(len(records), 7)
+        self.assertEqual(len(records), 8)
         self.assertEqual(sum(bool(p.get('returnCountOnly')) for _, p in calls), 2)
         with mock.patch.object(dp.requests, 'get', return_value=failure) as get, \
                 mock.patch.object(dp.time, 'sleep'):
@@ -653,7 +660,7 @@ class FailureTests(McKinneyBase):
         with self.assertLogs('dinescores', level='WARNING') as logs:
             records, _ = run_fetch(since='2026-10-01', page=page)
         self.assertNotIn('mck_FOOD-034691-2026', _by_id(records))
-        self.assertEqual(len(records), 6)                                # the rest ships
+        self.assertEqual(len(records), 7)                                # the rest ships
         self.assertEqual(dp._FRESHNESS_HOLDS,
                          {dp.MCK_SOURCE: {'2026-10-30|FOOD-034691-2026': (True, False)}})
         self.assertTrue(any('do not add up' in m for m in logs.output))
@@ -675,7 +682,7 @@ class FailureTests(McKinneyBase):
         self.assertEqual(dp._FRESHNESS_HOLDS, {})
         with mock.patch.object(dp, 'MCK_MISMATCH_MIN', 2), mock.patch.object(dp, 'MCK_MISMATCH_MAX_SHARE', 0.5):
             records, _ = run_fetch(since='2026-10-01', page=page)         # 2 of 7 < 50%: dropped and held
-        self.assertEqual(len(records), 5)
+        self.assertEqual(len(records), 6)
         self.assertEqual(sorted(dp._FRESHNESS_HOLDS[dp.MCK_SOURCE]),
                          ['2026-10-22|FOOD-027854-2026', '2026-10-30|FOOD-034691-2026'])
 
@@ -699,7 +706,7 @@ class WindowAndLagTests(McKinneyBase):
 
     def test_source_lag_note_when_the_layer_is_behind(self):
         records, _ = run_fetch(since='2026-01-01', page=_page_dated('2026-01-15'))
-        self.assertEqual(len(records), 7)
+        self.assertEqual(len(records), 8)
         self.assertIn('McKinney', dp._GROUP_NOTES)
         self.assertIn('2026-01-15', dp._GROUP_NOTES['McKinney'])
         dp._GROUP_NOTES.clear()
@@ -708,7 +715,7 @@ class WindowAndLagTests(McKinneyBase):
 
     def test_limit_larger_than_the_window_is_a_complete_read(self):
         records, _ = run_fetch(since='2026-01-01', limit=50000, page=_page_dated('2026-01-15'))
-        self.assertEqual(len(records), 7)
+        self.assertEqual(len(records), 8)
         self.assertIn('McKinney', dp._GROUP_NOTES)
 
 

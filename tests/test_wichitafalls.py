@@ -186,21 +186,22 @@ class FacilityTests(unittest.TestCase):
             'Dolce Matcha - Pop-Up Vendor': 'pop-up vendor',
             'Collective Coffee LLC - Pop-up Food Vendor (Push Cart)': 'mobile unit',
             'Southern Girl Catering - Catering Business': 'catering business',
-            'Legacy High School - Retail Food Establishment (Large)': 'School',
-            'Scotland Park Elementary School - Retail food Establishment (Large)': 'School',
-            'W.F. George Middle School - Retail Food Establishment (Large)': 'School',
-            'Electra Junior High/High School - Retail Food Establishment (Medium)': 'School',
+            # a school's concession stand and the district's warehouse stay out
             'City View Junior/Senior High School - Basketball/Volleyball Concession Stand': 'School',
             'Wichita Christian School - Concession Stand': 'School',
-            'Christ Academy School - Retail Food Establishment (Small)': 'School',
             'Burkburnett ISD Warehouse - Retail Food Establishment (Restricted Operation)': 'School',
         }
         for raw, label in cases.items():
             fac, skipped = self._fac(raw)
             self.assertIsNone(fac, raw)
             self.assertEqual(skipped, {label: 1}, raw)
-        # these stay in scope
-        for raw in ('Haynes Head Start - Retail Food Establishment (Large)',
+        # these stay in scope (the school kitchens since 2026-12-09)
+        for raw in ('Legacy High School - Retail Food Establishment (Large)',
+                    'Scotland Park Elementary School - Retail food Establishment (Large)',
+                    'W.F. George Middle School - Retail Food Establishment (Large)',
+                    'Electra Junior High/High School - Retail Food Establishment (Medium)',
+                    'Christ Academy School - Retail Food Establishment (Small)',
+                    'Haynes Head Start - Retail Food Establishment (Large)',
                     'Dandy Donuts School - Retail Food Establishment (Small)',
                     'Electra Memorial Hospital - Retail Food Establishment (Medium)',
                     'City View Athletic Booster Club Concessions - Football Concession Stand',
@@ -382,6 +383,7 @@ class FetchTests(th._Base):
                           f'facility/{TACO_CASA}/inspection/{TACO_1119}',
             'source_id': f'wfalls_{TACO_1119}',
             'metro': '',
+            'facility_type': 'Retail Food Establishment (Medium)',
         })
 
     def test_window_scope_and_the_lag_margin(self):
@@ -396,9 +398,11 @@ class FetchTests(th._Base):
                                  'MPEC Kay Yeager Coliseum - NE Concession Stand (Concession #2)',
                                  'Dollar Tree #10355', "Tommy's Donuts", "Braum's Ice Cream & Dairy Store #178",
                                  "Kathy's Korner", 'Dollar Saver #3'})
-        # the school, the pop-up, the caterer and the push cart were never asked for
-        for fid in (LEGACY_HS, CATERER, PUSH_CART):
+        # the pop-up, the caterer and the push cart were never asked for; the
+        # school's inspection list is, since 2026-12-09
+        for fid in (CATERER, PUSH_CART):
             self.assertNotIn(fid, portal.lists_requested())
+        self.assertIn(LEGACY_HS, portal.lists_requested())
         self.assertEqual(dp._FRESHNESS_HOLDS, {})
         self.assertEqual(dp._GROUP_STATUS, {})
 

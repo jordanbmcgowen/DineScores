@@ -147,6 +147,18 @@ in code. Guard rails:
 - The run summary of every refresh reports how many lines Jev read, how
   many fell back, and how often it disagreed with the regex.
 
+### Schools, hospitals and care homes
+
+Since 2026-12-09 the kitchens of schools, child care centres, hospitals,
+care homes and senior meal sites are on the map too, wherever the health
+department publishes them. Their inspectors use the same form as for
+restaurants, so they are graded exactly the same way; the card and the
+list say "School", "Hospital", "Care home" and so on, so a cafeteria never
+reads as a restaurant. Jails, food pantries, shelters, private group and
+in-home day-care homes, concession stands and district warehouses stay
+off. Where a source row below says schools or hospitals are "dropped" or
+"left out", that was the rule before 2026-12-09.
+
 ### Known limits
 
 - Keyword-read severities (row four above) can run harsh or lenient by a

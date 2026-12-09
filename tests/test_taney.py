@@ -213,7 +213,7 @@ class ConfigTest(unittest.TestCase):
                 row('KANSAS', 'Branson Food (Low Risk)', state='KS')]
         kept = [r['inspectionID'] for r in rows
                 if not dp._mhd_row_rejection(r, progs, (), dp._mhd_exclude_patterns(cfg), set(), purposes)]
-        self.assertEqual(kept, ['HIGH', 'LOW', 'COUNTY'])
+        self.assertEqual(kept, ['HIGH', 'LOW', 'COUNTY', 'SCHOOL'])   # schools since 2026-12-09
 
     def test_the_reader_never_moves_a_form_tier(self):
         import jev_reader as jr

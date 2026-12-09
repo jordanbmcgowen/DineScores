@@ -165,13 +165,15 @@ class RecordTests(ElPasoBase):
 
     def test_counts_and_scope(self):
         # 70 rows: 1 exact duplicate, 3 site assessments, 1 unscored routine,
-        # 5 institutional kitchens (3 schools, a child-care center, an adult
-        # foster home) and 1 street-less address are not shipped.
-        self.assertEqual(len(self.records), 59)
+        # 1 street-less address and 2 kitchens that stay out (a high school's
+        # concession stand, an adult foster home) are not shipped. The school
+        # kitchens ship since 2026-12-09, tagged.
+        self.assertEqual(len(self.records), 62)
         names = {r['name'] for r in self.records}
-        self.assertNotIn('Coronado High School', names)
+        self.assertEqual(dp.record_facility_kind(next(r for r in self.records if r['name'] == 'Coronado High School')),
+                         'school')
         self.assertNotIn('Adult Foster Care', names)
-        self.assertFalse(any('High School' in n for n in names))
+        self.assertFalse(any('Concession' in n for n in names))
         self.assertNotIn('Starbucks 84092', names)                  # 1300 Site Assessment
         self.assertNotIn('Elemi Restaurant', names)                 # a routine with no score
         self.assertNotIn("Tiff's Treats", names)                    # address 'BLVD, EL PASO, TX 79925'
@@ -366,7 +368,7 @@ class FailureTests(ElPasoBase):
         answers = [_Resp('busy', 503), _Resp(_load('window.html'))]
         records, calls = run_fetch(since='2024-01-01', answers=answers)
         self.assertEqual(len(calls), 2)
-        self.assertEqual(len(records), 59)
+        self.assertEqual(len(records), 62)
         with self.assertRaises(RuntimeError):
             run_fetch(since='2024-01-01', answers=[_Resp('down', 502)] * dp.EP_RETRIES)
         with self.assertRaises(RuntimeError):
@@ -393,13 +395,15 @@ class FailureTests(ElPasoBase):
 
 class ScopeTests(unittest.TestCase):
     def test_institutional_names(self):
-        for name in ('Coronado High School', 'Little Learners Academy & Daycare', 'Adult Foster Care',
-                     "Garcia's Adult Foster Home", 'Socorro Isd-Sac I Concession #1', 'Regent Care Center Of El Paso',
-                     'Tierra Este Nursing & Rehab', 'El Paso County Juvenile Probation', 'Casa Infantil Montessori',
-                     "Paso Del Norte Children's Development Center"):
+        # Since 2026-12-09 only these stay out: foster homes, school concession stands, a juvenile facility.
+        for name in ('Adult Foster Care', "Garcia's Adult Foster Home", 'Socorro Isd-Sac I Concession #1',
+                     'Clint High School- Concession #2', 'El Paso County Juvenile Probation'):
             with self.subTest(name):
                 self.assertTrue(dp._tx_score_only_institutional(name))
-        for name in ("Church's Chicken #23", 'Home 2 Suites El Paso', 'Herbalife Nutrition Club',
+        for name in ('Coronado High School', 'Little Learners Academy & Daycare', 'Regent Care Center Of El Paso',
+                     'Tierra Este Nursing & Rehab', 'Casa Infantil Montessori',
+                     "Paso Del Norte Children's Development Center",
+                     "Church's Chicken #23", 'Home 2 Suites El Paso', 'Herbalife Nutrition Club',
                      'The Olive Garden Italian Restaurant #1202', "Grandma's Home", 'Kids Campus Snack Bar',
                      'Hotel Paso Del Norte- Main Kitchen', 'Waco Truck Stop'):
             with self.subTest(name):

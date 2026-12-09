@@ -95,7 +95,7 @@ class ConfigTests(unittest.TestCase):
             r = _row(iid, program='Retail Food', purpose=purpose, state='CA', city='Roseville')
             r['inspectionType'], r['permitType'] = itype, ptype
             rows.append(r)
-        self.assertEqual(self._kept('pchd', rows), ['R', 'MKT'])
+        self.assertEqual(self._kept('pchd', rows), ['R', 'MKT', 'SCH'])   # school kitchens since 2026-12-09
 
 
 class PlacardTests(unittest.TestCase):

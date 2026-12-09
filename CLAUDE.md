@@ -1046,9 +1046,58 @@ read yet. The ones worth building next:
   summaries, `h` score history, `i` restaurant id, `ic` inspection count,
   `ro` / `fx` the date of an ungraded follow-up newer than `d` (a reopening
   clearance / a follow-up that found every cited item corrected; tags,
-  never a grade).
+  never a grade), `k` the kind of a kitchen that is not a restaurant
+  (`school`, `childcare`, `hospital`, `care`, `senior`; absent for a
+  restaurant; D1 `restaurants.kind`, see the institutional-kitchens
+  invariant).
   `make_restaurant_id(name, address, city)` is the stable join key across
   data.js, D1, and the API — don't change its inputs.
+- **Schools, child care, hospitals, care homes and senior meal sites ship,
+  graded like any restaurant and tagged with their kind** (owner,
+  2026-12-09: "schools and hospitals shouldn't be left out"). Until then
+  nearly every fetcher dropped them by permit type or by name; many
+  per-source notes below and in the README still say "schools ... go by
+  name / type": read those as "schools ship, tagged" unless the note is one
+  of the exceptions here. They are inspected on the same form by the same
+  inspectors and are not graded on a curve. Each record carries its kind:
+  the agency's type where a fetcher has one (`facility_type` on the record,
+  or `facility_kind` set outright: Chicago, Harris, North Carolina types 5 /
+  11 / 12 / 16, Garland programs 1607 / 1608 / 1611 / 1612, Alabama's typed
+  queries (`AL_KIND_TYPES`), Abilene's permit classes, McKinney's school
+  layer, Sonoma's 3S element, Sioux Falls, Anne Arundel, Marion County IN,
+  Mississippi, the Hedgerow and MHD permit types), else the name
+  (`institution_kind`, mirrored by `src/facilityKind.js` for D1 rows written
+  before the column; `tests/fixtures/facility_kinds.json` feeds both tests).
+  The kind ships as data.js `k`, D1 `restaurants.kind` (added by
+  `ALTER TABLE` in the refresh, Orange County poll, seed-load and setup
+  workflows; SQLite has no IF NOT EXISTS, so "duplicate column" means done),
+  API `k` and public API `facility_type`; the card, list rows, search
+  results and restaurant pages say "School", "Hospital" ..., and the page's
+  JSON-LD type follows. **The API selects `kind`: add the column to D1
+  BEFORE deploying code that reads it** (dispatch `load-d1-seeds.yml` with a
+  glob that matches nothing). Old scope rules go through
+  `scope_name_excluded` / `scope_type_excluded`, which let a kind through
+  unless the text still matches once its kind words and host words
+  (church, district, cafeteria, fee-exempt ...) are blanked out, so "St.
+  Paul Lutheran Church" stays out and "St. Paul Lutheran School" ships.
+  **Still out everywhere** (`INSTITUTION_EXCLUDED_RE`, `_tp_institutional`):
+  jails, prisons and detention centres, food pantries and banks, shelters,
+  summer feeding sites, group, foster and in-home day-care homes (private
+  residences), a school's concession stand or a district's food warehouse,
+  and every mobile, temporary, vending or non-food permit as before; church,
+  lodge and other fee-exempt kitchens that name no kind. Name-only words
+  that look like a kind and are not (`_KIND_NOISE_RE`): Old School, cooking
+  and driving schools, car care. 'ISD' counts as a school in Texas only
+  ('Palazzo Isd' is a Las Vegas suite). **Not changed yet** (each needs a
+  sample of the agency's type values first): Vermont's licence whitelist,
+  Maine's `ME_SHIP_TYPE_RE`, Baltimore's `BAL_SHIP_CODES`, San Bernardino's
+  'Public Eating Pl' permit filter, Albuquerque's inspection type and Rhode
+  Island's 'Seats' licences; there schools still ship only where an agency
+  files them under the restaurant type. Known gaps: Alabama drops a place
+  whose street has no number ('One Hospital Drive'), and a kitchen whose
+  name names no kind ships untagged (an El Paso career academy's food
+  service). Tests: `tests/test_facility_kind.py`, `node
+  tests/test_facility_kind.mjs`.
 - **Every report of a day is stored; the grade counts each day once, at its
   worst** (since 2026-12-08). Several permits can share a name and an address
   (Disneyland's food stands, a grocery's deli and bakery counters), so they

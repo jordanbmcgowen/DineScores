@@ -364,10 +364,13 @@ class RecordTests(CorpusChristiBase):
 
     def test_skips_by_form_and_name(self):
         out, calls = run_fetch(since='2023-01-01')
-        # pool, splash pad, flea-market stall, mobile unit, food truck, school,
-        # senior center and temporary event: never requested
-        for skipped in (116310, 117459, 111767, 117103, 113693, 116633, 103992, 105577):
+        # pool, splash pad, flea-market stall, mobile unit, food truck and
+        # temporary event: never requested (the school and the senior center
+        # are read since 2026-12-09)
+        for skipped in (116310, 117459, 111767, 117103, 113693, 105577):
             self.assertNotIn(skipped, calls)
+        for read in (116633, 103992):
+            self.assertIn(read, calls)
         # every food location of the listing is (Yardarm, Whiskey Rio: the pre-2024 form)
         for read in (101711, 102379, 119406, 118159):
             self.assertIn(read, calls)
@@ -399,12 +402,12 @@ class NameTests(unittest.TestCase):
         self.assertEqual(dp._cc_out_of_scope('ANCHOR HARBOR MOBILE HOME COMMUNITY'), '')
         self.assertEqual(dp._cc_out_of_scope('BANQUETE ISD - FOOTBALL CONCESSION STAND'),
                          'school / institutional kitchen')
-        self.assertEqual(dp._cc_out_of_scope('CORPUS CHRISTI REHABILITATION HOSPITAL'),
-                         'school / institutional kitchen')
         self.assertEqual(dp._cc_out_of_scope('DEL MAR COLLEGE-HOSPITALITY AND CULINARY INSTITUTE'), '')
         self.assertEqual(dp._cc_out_of_scope('BIEN MERITE **90 DAY TEMPORARY PERMIT**'), '')
-        for name in ('WEST OSO JR. HIGH', 'NORTHWEST SENIOR CITIZEN CENTER', 'REFLECTIONS SENIOR LIVING'):
-            self.assertEqual(dp._cc_out_of_scope(name), 'school / institutional kitchen', name)
+        # school, hospital, senior and care-home kitchens ship since 2026-12-09
+        for name in ('CORPUS CHRISTI REHABILITATION HOSPITAL', 'WEST OSO JR. HIGH',
+                     'NORTHWEST SENIOR CITIZEN CENTER', 'REFLECTIONS SENIOR LIVING'):
+            self.assertEqual(dp._cc_out_of_scope(name), '', name)
 
     def test_form_scope(self):
         for form in ('2024 Inspections-Restaurants', 'Restaurant', 'Inspection - Restaurant 2024'):
