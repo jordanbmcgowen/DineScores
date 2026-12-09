@@ -549,6 +549,32 @@ middleware.
   `queue: max` (GitHub, May 2026): with the default queue of one, a newly
   queued run cancelled the pending one, and the scheduled Thursday run of
   2026-12-04 was lost behind a manual run that way.
+- **Source QA** (2026-12-09, `docs/source-qa.md`): `source-qa.yml`, cron
+  Saturday 03:37 UTC plus manual (`units`, `mode` live / branch, `days`),
+  re-reads a rotating sample of sources with the pipeline itself
+  (`scripts/source_qa.py`, `scripts/source_qa_capture.py` keeps every
+  response, never a request header), links each record to the official
+  document it came from and checks that every finding, note and count in
+  the document is on a shipped line, then that dinescores.com shows the
+  same lines, score and grade (`/api/restaurants/<id>/history?qa=`, a
+  cache-busting query). Each MHD tenant is its own unit, every other source
+  one unit (305). A run takes units whose fetcher changed since their last
+  audit, then units that failed or need review (until clean), then the most
+  overdue (big sources every 4 weeks, small every 16), at most one per
+  state until every state with an overdue unit has one; MHD units are
+  capped by the portal's ban windows. Only SETTLED days
+  are compared: before the day after which a refresh would re-read
+  (`settled_days`, from the unit's re-read margin), so a late posting is
+  not a miss. `data/qa/allowlist.json` holds what is not a finding
+  (patterns, JSON / CSV `fields`, `strip` marks), every entry with its
+  reason; `"known": true` marks a finding the site leaves out on purpose.
+  `data/qa/audit_log.json` (committed by the scheduled run) drives the
+  rotation. **The gate**: `source-qa-gate.yml` fails a pull request that
+  changes a source's fetcher unless its body links a passing branch-mode
+  run of `source-qa.yml` covering the affected units (`python3
+  scripts/source_qa.py affected --base origin/main` lists them), or says
+  `Source QA: skip (<reason>)`. Tests: `python3 -m unittest
+  tests.test_source_qa`.
 - `poll-orange-county.yml` — cron, 05:00 UTC Monday-Saturday. Orange
   County's MHD jurisdiction ignores every date filter and returns only its
   newest 225 inspections (~1.7 days; measured 2026-10-10, see
@@ -901,6 +927,20 @@ read yet. The ones worth building next:
 - **D1 rejects any SQL statement over 100KB** (`SQLITE_TOOBIG`), and its
   file imports are atomic. `write_d1_sql` caps multi-row INSERTs at 40 rows
   AND 80KB (`_d1_row_batches`) — keep both caps on anything that emits SQL.
+- **A violation line is kept whole, and every line of an inspection is
+  stored** (2026-12-09). Fetchers cut lines at `LINE_TEXT_MAX` (4,000; it was
+  500 or 600) and D1 stores up to `D1_VIOLATION_LINES` (100; it was 20) lines
+  of an inspection whole, inside `D1_LINES_JSON_BUDGET` (50,000 escaped
+  characters, so a row stays inside one 100 KB statement); past the budget a
+  line is shortened to `D1_LINE_FLOOR`, never dropped
+  (`_d1_violation_lines`). The old 400-character store cut the end off
+  27,171 November lines (droppings written late in a Chicago comment never
+  reached the card) and 565 November inspections had a 21st finding nobody
+  saw. Stored rows heal as their inspections are read again; a new fetcher
+  must not add its own cut. Socrata date filters are inclusive (`>=`): the
+  `>` of the Chicago, NYC, San Francisco, Austin, Seattle and NY State
+  fetchers skipped a window's first day, so a row posted late for that day
+  was never read.
 - **D1 rows read/written are metered; scope every statement.** The
   inspection_count recount at the end of each SQL file is limited to the
   restaurants in that file (`D1_RECOUNT_IDS` per statement). Its old
@@ -2070,7 +2110,10 @@ read yet. The ones worth building next:
   extract's per-item counts (122 of 122 live pages, about 0.1 s each at
   `FL_DETAIL_WORKERS` 10). The state's standard sentence for the code is
   kept (it says what was wrong), its boilerplate (training vendors, plan
-  review links, phone numbers) is not. An unread page drops and holds;
+  review links, phone numbers) is not. A row's marks ship as words:
+  Corrected On-Site, Repeat Violation, and since 2026-12-09 Warning, Time
+  Extended and Admin Complaint (`FL_ROW_MARKS`; the source QA audit found
+  them dropped). An unread page drops and holds;
   given up, the counts ship alone. Earlier fiscal years come from DBPR's
   workbooks (`FL_ARCHIVE_URL`, read when a window starts before July 1).
   South Carolina (`_sc_details`): every inspection's PDF report
@@ -2317,8 +2360,10 @@ read yet. The ones worth building next:
   citation's paragraph settles it when it names one (`_pa_code_tier`), else
   the keyword tier if it is one of those printed, else the least severe
   printed. The line is the inspector's words with e-mail addresses removed
-  (inspectors sign with theirs); the provision's title is the fallback and
-  never the pest title. Cambridge inspectors write up mouse droppings
+  (inspectors sign with theirs), one line per comment; each provision
+  scores once, at its most severe tier (until 2026-12-09 only a provision's
+  first comment shipped). The provision's title is the fallback and never
+  the pest title. Cambridge inspectors write up mouse droppings
   plainly: about a fifth of its inspections since 2024-11 trip the text
   rule, and 90 of the 431 places shipped are F's (NYC is 17%). Schools,
   day care, churches, camps and pharmacies go by name; Harvard's dining
@@ -3256,8 +3301,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   seed of guarded UPDATEs (`id` + `inspection_date` + `updated_at` must still
   match the export, so a row the weekly rewrote since is skipped and a reload
   changes nothing more) plus the same decision for embedded data.js records
-  holding the same inspection. Scores never move. D1 keeps 20 lines per
-  inspection, 400 characters each, so an F changes only where today's regex
+  holding the same inspection. Scores never move. D1 kept 20 lines per
+  inspection, 400 characters each, then, so an F changes only where today's regex
   reproduces the stored F decision from the stored lines and no line was cut
   (San Francisco, NYC and Houston print only standard wording, so a cut there
   hides nothing); chips and summaries follow the same completeness rule.
