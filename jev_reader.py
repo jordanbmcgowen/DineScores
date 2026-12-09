@@ -2232,8 +2232,9 @@ def count_problem_notes(rec, parts, readings, dp):
              if not dp.is_note_line(p) or p[1] in dp.NOTE_COUNTED_TIERS}
     taken = {}
     for i, (d, p) in enumerate(zip(readings, parts)):
-        if not dp.is_note_line(p) or p[1] != dp.NOTE_TIER or dp.NOTE_CORRECTED_RE.search(p[2]):
-            continue                     # a cited item's caption, a counted note, a fix since the last visit
+        if not dp.is_note_line(p) or p[1] != dp.NOTE_TIER or not dp.note_may_count(p[2]):
+            continue                     # a cited item's caption, a counted note, a fix since an
+            #                              earlier visit, a pointer to a cited item, advice alone
         phrase = note_problem(d)
         if not phrase or phrase in cited or phrase in taken.values():
             continue
@@ -2344,6 +2345,12 @@ def _apply_to_record(rec, vio, judgments, use, stats, dp):
         if j:
             any_judged = True
         d = decide(t, j, source_severity=(s0 if tp == 'fixed' else None), use=use)
+        if d.get('forces_f') and dp.is_note_line((c0, s0, t)) and dp.note_is_fixed(t):
+            # a note whose pest or sewage words sit only in sentences that
+            # report an earlier problem fixed cannot make an F
+            h = dp.note_hazard_text(t)
+            if not (STRONG_HAZARD_WORD_RE.search(h) or NAMED_VERMIN_RE.search(h)):
+                d = dict(d, forces_f=False)
         readings.append(d)
         for q in QUESTIONS:
             if q in use:

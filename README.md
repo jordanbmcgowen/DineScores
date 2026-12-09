@@ -136,8 +136,14 @@ record, so they ship whole: the card and the restaurant page show them under
   dish machine) and does not say it was fixed, it counts as a finding at
   that problem's usual severity: 5 points for serious, 2 for moderate, 1 for
   minor, taken off the agency's score whatever scale it uses. A note that
-  repeats a cited item, captions a photo of one, or says "corrected" counts
-  nothing; the same problem written twice counts once.
+  repeats a cited item, captions a photo of one, points at one ("see
+  violation") or only records advice given counts nothing; the same problem
+  written twice counts once.
+- A note that reports a problem fixed since an earlier visit (a
+  re-inspection's "the droppings have been cleaned up and there is no
+  longer any sign of mice") is not a finding: it neither counts nor makes
+  an F. A problem put right during the inspection itself ("droppings ...
+  cleaned during inspection") still is, as it is on a cited line.
 - Each source's standard sentences (penalty warnings, permit renewal
   reminders, "all violations must be corrected") are removed first, so the
   agency's form wording is never read as a finding.

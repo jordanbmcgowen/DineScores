@@ -1713,12 +1713,82 @@ NOTE_TIER_ON_CITED = 'note-on-cited'
 NOTE_COUNTED_TIERS = ('note-priority', 'note-priority_foundation', 'note-core')
 NOTE_TIERS = (NOTE_TIER, NOTE_TIER_ON_CITED) + NOTE_COUNTED_TIERS
 NOTE_URL_RE = re.compile(r'\b(?:https?://|www\.)\S+', re.I)
-# A note that says a problem was put right since the last visit ("the
-# cooler has been repaired") is not a finding of this inspection: it is
-# never counted (it still ships, and the text rules still read it).
-NOTE_CORRECTED_RE = re.compile(
-    r'(?<!not )(?<!n\'t )\b(?:corrected|repaired|resolved|fixed)\b'
-    r'|\b(?:has|have) been (?:replaced|installed|removed|cleaned|discarded|addressed)\b', re.I)
+# A note sentence that says a problem was put right since an earlier visit
+# ("previous spots with mouse activity have been cleaned up and no longer
+# show evidence of mice", the norm on a re-inspection) is not a finding of
+# this inspection: it neither counts nor feeds the pest / sewage rule
+# (note_hazard_text). A fix made DURING the inspection ("droppings ...
+# cleaned during inspection", "corrected on site") is still a finding, as
+# it is on a cited line, and so is anything still open ("still", "remain",
+# "not corrected"). Measured 2026-12-09 on two weeks of NY State: 2 of the
+# 4 notes that made an F said the droppings had been cleaned up since.
+NOTE_FIXED_RE = re.compile(
+    r"\bno longer\b"
+    r"|\bpreviously (?:noted|cited|observed|reported|sighted|seen|found)\b"
+    r"|\b(?:since|from|at|during|on) (?:the|my|our) (?:last|previous|prior|initial|original) "
+    r"(?:inspection|visit)\b"
+    r"|\b(?:has|have|had) been (?:corrected|repaired|resolved|fixed|replaced|installed|removed|"
+    r"cleaned|discarded|addressed|abated|eliminated)\b"
+    r"|\b(?:is|are|was|were) (?:now )?(?:corrected|resolved|fixed|repaired|cleaned)\b"
+    r"|\bcleaned up\b"
+    r"|\b(?:corrected|resolved)\b", re.I)
+NOTE_STILL_OPEN_RE = re.compile(
+    r"(?:\b(?:not|never|yet to be|un)|n't)[ -]?(?:been |be |yet )?(?:corrected|resolved|fixed|repaired|cleaned)\b"
+    r"|\bstill\b|\bremain(?:s|ed|ing)?\b|\brepeat(?:ed)?\b|\bagain\b|\bcontinu(?:e|es|ed|ing)\b"
+    r"|\bcorrected on[- ]?site\b|\bCOS\b"
+    r"|\b(?:cleaned|corrected|removed|discarded|fixed) (?:up )?(?:during|at the time of) "
+    r"(?:the |this |my )?inspection\b", re.I)
+NOTE_SENTENCE_RE = re.compile(r'(?<=[.!?])\s+|\s*\|\s*')
+# Kept for callers of the earlier name.
+NOTE_CORRECTED_RE = NOTE_FIXED_RE
+
+
+def note_sentence_fixed(sentence):
+    """True when a note sentence reports a problem fixed since an earlier
+    visit (NOTE_FIXED_RE) and nothing in it says it is still open or was
+    only put right during this inspection."""
+    return bool(NOTE_FIXED_RE.search(sentence)) and not NOTE_STILL_OPEN_RE.search(sentence)
+
+
+def note_is_fixed(text):
+    """True when any sentence of a note reports an earlier problem fixed: such
+    a note is never counted as a finding."""
+    return any(note_sentence_fixed(x) for x in NOTE_SENTENCE_RE.split(str(text or '')))
+
+
+def note_hazard_text(text):
+    """A note's text for the pest / sewage rule: the sentences that report an
+    earlier problem fixed are left out."""
+    keep = [x for x in NOTE_SENTENCE_RE.split(str(text or '')) if x and not note_sentence_fixed(x)]
+    return ' '.join(keep)
+
+
+# A note that points at a cited item ("Sanitizer ... OK- see violation") or
+# only records advice the inspector gave ("Proper cooling methods were
+# reviewed") is not a finding of its own and is never counted. Advice that
+# carries a reading or an observation ("Discussed cold holding: cooler at
+# 48 F") still can be.
+NOTE_SEES_CITED_RE = re.compile(
+    r'\bsee (?:the )?(?:violation|item|above|below|cited|citation|comment|#)'
+    r'|\bas (?:cited|noted) (?:above|below|in)\b|\b(?:cited|written up) (?:above|below|under)\b', re.I)
+NOTE_ADVICE_RE = re.compile(
+    r'^\s*(?:discuss(?:ed|ion)|reviewed|review of|educat(?:ed|ion)|explained|went over|talked|spoke)\b'
+    r'|\b(?:was|were) (?:reviewed|discussed|explained|demonstrated|covered)\b', re.I)
+NOTE_OBSERVED_RE = re.compile(
+    r'\b\d{2,3}(?:\.\d)?\s*(?:°|º|deg(?:rees?)?\.?)?\s*F\b'
+    r'|\b(?:observed|found|noted|seen|present|missing|lacking|without|dirty|soiled|broken|damaged|'
+    r'leaking|expired|no hot water|not available)\b', re.I)
+
+
+def note_may_count(text):
+    """False for a note that can never count as a finding: one reporting an
+    earlier problem fixed, one pointing at a cited item, advice alone."""
+    t = str(text or '')
+    if note_is_fixed(t) or NOTE_SEES_CITED_RE.search(t):
+        return False
+    if NOTE_ADVICE_RE.search(t) and not NOTE_OBSERVED_RE.search(t):
+        return False
+    return True
 
 
 def is_note_line(v):
@@ -2195,7 +2265,9 @@ def build_violation_text(violations, notes=True):
         return ''
     parts = []
     for v in violations:
-        if not notes and is_note_line(v):
+        if is_note_line(v):
+            if notes and isinstance(v, (list, tuple)) and len(v) >= 3:
+                parts.append(note_hazard_text(v[2]))
             continue
         if isinstance(v, (list, tuple)) and len(v) >= 3:
             parts.append(str(v[2]))
@@ -6775,7 +6847,7 @@ SC_NOTE_BOILER_RE = re.compile(
     r'|\bAny items? marked (?:out|as)\b[^.]*\.?'
     r'|\bAn earlier Follow[- ]?Up Inspection can be requested[^.]*\.?'
     r'|\bCorrect all violations\b[^.]*\.?'
-    r'|(?:\bP/Pf|\bPriority|\bConsecutive core|\bCore)\b[^.]{0,80}?\bviolations?\b[^.]{0,80}?'
+    r'|(?:\bAll\s+)?(?:\bP/Pf|\bPriority|\bConsecutive core|\bCore)\b[^.]{0,80}?\bviolations?\b[^.]{0,80}?'
     r'\b(?:are to|must|shall) be (?:addressed|corrected|completed)[^.]*\.?'
     r'|\bConsecutive Violation\.\s*(?=The violation identified)'
     r'|\bThe violation identified as consecutive may be referred to the Enforcement Section\.?'

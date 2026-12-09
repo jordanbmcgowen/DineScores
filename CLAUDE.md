@@ -955,10 +955,22 @@ read yet. The ones worth building next:
   (`build_violation_text(notes=False)`, mirrored in `src/grading.js`).
   Counting is Jev's (`jev_reader.count_problem_notes`, decide mode with
   'summary'): a 'note' counts when Jev's confident summary phrase names a
-  problem no cited line or already-counted note names and the note does
-  not say it was fixed (`NOTE_CORRECTED_RE`), at the tier of that phrase's
-  level (`NOTE_TIER_BY_LEVEL`), off the source's own score too; without Jev
-  nothing is counted, only the text rules apply. `total_violations` and the
+  problem no cited line or already-counted note names, at the tier of that
+  phrase's level (`NOTE_TIER_BY_LEVEL`), off the source's own score too;
+  without Jev nothing is counted, only the text rules apply. A note never
+  counts when it reports an earlier problem fixed, points at a cited item
+  ("see violation") or is advice alone with no reading or observation
+  (`note_may_count`). A note SENTENCE that reports an earlier problem fixed
+  ("previous spots with mouse activity have been cleaned up and no longer
+  show evidence of mice", `note_sentence_fixed`: `NOTE_FIXED_RE` and not
+  `NOTE_STILL_OPEN_RE`) is not read by the pest / sewage rule either
+  (`note_hazard_text`, in `build_violation_text` and `src/grading.js`), and
+  Jev's F on such a note stands only if a pest or sewage word is left
+  outside those sentences; a fix made during the inspection ("cleaned
+  during inspection", "corrected on site") or anything still open stays a
+  finding. The first measurement (2026-12-09, two weeks of the four
+  sources, 1,162 inspections with notes) had 4 new F's, 2 of them such
+  re-inspection notes. `total_violations` and the
   P/PF/C counts exclude notes. Each source strips its standard sentences
   before shipping (`NYS_NOTE_BOILER_RE`, `VT_NOTE_BOILER_RE`,
   `SC_NOTE_BOILER_RE`: penalty warnings, "all violations must be

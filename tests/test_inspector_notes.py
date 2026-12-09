@@ -200,6 +200,74 @@ class CountProblemNotesTest(unittest.TestCase):
         self.assertEqual(rec['risk_score'], 90)
         self.assertEqual([v[1] for v in rec['violations']], [v[1] for v in lines])
 
+    def test_pointers_advice_and_fixes_never_count(self):
+        lines = [('note', 'note', 'Sanitizer bucket 100 PPM Cl 200 PPM Quat OK- see violation'),
+                 ('note', 'note', 'Facility only cools chicken. Proper cooling methods were reviewed.'),
+                 ('note', 'note', 'Discussion about walk in freezer door seal.'),
+                 ('note', 'note', 'Previous mouse activity has been cleaned up.')]
+        rec = self._rec(lines)
+        readings = [_reading(self.warning)] * 4
+        self.assertEqual(jr.count_problem_notes(rec, lines, readings, dp), 0)
+        # advice that carries a reading still counts
+        lines = [('note', 'note', 'Discussed cold holding with PIC; walk-in at 48 F.')]
+        rec = self._rec(lines)
+        self.assertEqual(jr.count_problem_notes(rec, lines, [_reading(self.warning)], dp), 1)
+
+
+class FixedSinceTest(unittest.TestCase):
+    """A note sentence reporting an earlier problem fixed is not a finding;
+    one fixed during the inspection, or still open, is."""
+
+    def test_sentences(self):
+        fixed = ['Previous spots with mouse activity have been cleaned up and no longer show evidence of mice.',
+                 'I checked underneath the shelves where the droppings were sighted and everything was cleaned.',
+                 'Walk-in cooler has been repaired.',
+                 'Majority of violations have been corrected/improved upon.']
+        still = ['Mouse droppings observed under prep table, cleaned during inspection.',
+                 'Previously noted droppings are still present in basement.',
+                 "The rodent issue hasn't been corrected.",
+                 'Uncorrected rodent droppings in dry storage.',
+                 'Chicken at 50F, corrected on site.',
+                 'Roaches seen behind the line.']
+        for t in fixed:
+            self.assertTrue(dp.note_sentence_fixed(t), t)
+        for t in still:
+            self.assertFalse(dp.note_sentence_fixed(t), t)
+
+    def test_the_text_rule_skips_fixed_sentences_of_a_note(self):
+        cleared = ('note', 'note', 'Reinspection on this date finds previous spots with mouse activity have '
+                   'been cleaned up and no longer show evidence of mice. There are around two dozen traps set.')
+        self.assertTrue(dp.has_active_pest_or_sewage(cleared[2]))
+        self.assertFalse(dp.has_active_pest_or_sewage(dp.build_violation_text([cleared])))
+        still = ('note', 'note', 'Majority of violations have been corrected. Pest control efforts have '
+                 'decreased the number of live roaches.')
+        self.assertTrue(dp.has_active_pest_or_sewage(dp.build_violation_text([still])))
+        # a cited line is read as written
+        cited = ('pest', 'priority', cleared[2])
+        self.assertTrue(dp.has_active_pest_or_sewage(dp.build_violation_text([cited])))
+
+    def test_jev_cannot_make_an_f_from_a_fixed_note(self):
+        text = ('I checked underneath the shelves where the droppings were sighted and everything was '
+                'cleaned. I also spoke to the head of the kitchen staff.')
+        rec = {'source': 'NYS Department of Health', 'risk_score': 100,
+               'violations': [['note', 'note', text]]}
+        vermin = {'hazard': 'vermin_observed', 'conf': {'hazard': 0.95}}
+
+        def fake_decide(t, j, source_severity=None, floors=None, use=None):
+            return {'forces_f': True, 'summary': None, 'used': {'summary': 'regex', 'hazard': 'jev'},
+                    'category': 'note', 'severity': 'note'}
+        stats = {'decisions': {q: {'jev': 0, 'regex': 0} for q in jr.QUESTIONS},
+                 'f_vs_regex': {'agree': 0, 'regex_only': 0, 'jev_only': 0},
+                 'rescored_records': 0, 'retiered_lines': 0}
+        orig = jr.decide
+        jr.decide = fake_decide
+        try:
+            jr._apply_to_record(rec, rec['violations'], {jr.normalize_text(text): vermin},
+                                {'hazard'}, stats, dp)
+        finally:
+            jr.decide = orig
+        self.assertFalse(rec['_jev']['forces_f'])
+
 
 if __name__ == '__main__':
     unittest.main()

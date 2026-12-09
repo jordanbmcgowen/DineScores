@@ -70,6 +70,10 @@
       {
         "pattern": "A follow-?up inspection (?:will|can|may) be|The follow-?up inspection can be conducted|An earlier Follow[- ]?Up Inspection can be requested|^Correct all violations|are to be (?:addressed|corrected|completed) prior to|must be completed prior to the next routine|^EDUCATIONAL MATERIALS|refer to our website|Fact Sheets and Food Safety Signage|Feel free to contact me|^A Routine inspection\\s+within|Facility may request (?:a )?follow-?up inspection|^Otherwise, correction of",
         "reason": "the state's standard sentences in the Comments box (follow-up schedule, downgrade warnings, links, contact lines): not the inspector's notes, removed before shipping (SC_NOTE_BOILER_RE)"
+      },
+      {
+        "pattern": "^Any items? marked (?:out|as)\\b|^within (?:the next |those )?(?:ten|\\d+) days\\b|^(?:All )?(?:P/Pf|priority|consecutive core|core)\\b[^.]{0,80}\\bviolations?\\b[^.]{0,80}\\b(?:shall|must|are to) be (?:addressed|corrected|completed)",
+        "reason": "the state's standard follow-up and correction notices in the Comments box, in every wording seen, and the row fragments they wrap into; SC_NOTE_BOILER_RE strips them before a note ships"
       }
     ],
     "nyc": [
