@@ -96,7 +96,8 @@ const NOTE_FIXED_RE = new RegExp(
   + "|\\bpreviously (?:noted|cited|observed|reported|sighted|seen|found)\\b"
   + "|\\b(?:since|from|at|during|on) (?:the|my|our) (?:last|previous|prior|initial|original) (?:inspection|visit)\\b"
   + "|\\b(?:has|have|had) been (?:corrected|repaired|resolved|fixed|replaced|installed|removed|"
-  + "cleaned|discarded|addressed|abated|eliminated)\\b"
+  + "cleaned|discarded|addressed|abated|eliminated|patched|painted|sealed|caulked|filled|restored|"
+  + "serviced|relocated|labell?ed|covered|organized|reorganized|sanitized|completed|successful|effective)\\b"
   + "|\\b(?:is|are|was|were) (?:now )?(?:corrected|resolved|fixed|repaired|cleaned)\\b"
   + "|\\bcleaned up\\b"
   + "|\\b(?:corrected|resolved)\\b", 'i');

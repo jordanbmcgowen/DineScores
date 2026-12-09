@@ -137,8 +137,9 @@ record, so they ship whole: the card and the restaurant page show them under
   that problem's usual severity: 5 points for serious, 2 for moderate, 1 for
   minor, taken off the agency's score whatever scale it uses. A note that
   repeats a cited item, captions a photo of one, points at one ("see
-  violation") or only records advice given counts nothing; the same problem
-  written twice counts once.
+  violation"), only records advice given, or names nothing wrong (a reading
+  in range, "gloves seen in use") counts nothing; the same problem written
+  twice counts once.
 - A note that reports a problem fixed since an earlier visit (a
   re-inspection's "the droppings have been cleaned up and there is no
   longer any sign of mice") is not a finding: it neither counts nor makes

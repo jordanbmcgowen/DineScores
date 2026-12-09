@@ -959,8 +959,11 @@ read yet. The ones worth building next:
   phrase's level (`NOTE_TIER_BY_LEVEL`), off the source's own score too;
   without Jev nothing is counted, only the text rules apply. A note never
   counts when it reports an earlier problem fixed, points at a cited item
-  ("see violation") or is advice alone with no reading or observation
-  (`note_may_count`). A note SENTENCE that reports an earlier problem fixed
+  ("see violation"), is advice alone with no reading or observation, or
+  names nothing wrong (`note_states_defect`: a defect word or a pest seen,
+  outside "no evidence of" / "not observed" sentences, or a temperature of
+  46-134 F; Jev names the topic of an in-range reading, "QUAT residual
+  250PPM", as a problem) (`note_may_count`). A note SENTENCE that reports an earlier problem fixed
   ("previous spots with mouse activity have been cleaned up and no longer
   show evidence of mice", `note_sentence_fixed`: `NOTE_FIXED_RE` and not
   `NOTE_STILL_OPEN_RE`) is not read by the pest / sewage rule either

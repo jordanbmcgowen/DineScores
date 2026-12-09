@@ -71,14 +71,14 @@ def main(argv=None):
             if v[1] in dp.NOTE_COUNTED_TIERS:
                 per[src]['notes counted'] += 1
                 tiers[src][v[1][5:]] += 1
-                if len(counted_ex) < args.examples * 3:
+                if len(counted_ex) < 80:
                     counted_ex.append((src, v[1][5:], v[2]))
         if f.get('note_points'):
             per[src]['inspections losing points'] += 1
             per[src]['points lost'] += f['note_points']
         lb, lf = letter(b), letter(f)
         moves[src][f'{lb}->{lf}'] += 1
-        if lf == 'F' and lb != 'F' and len(f_ex) < args.examples:
+        if lf == 'F' and lb != 'F' and len(f_ex) < 40:
             text_f = dp._text_cap(dp.build_violation_text(f.get('violations')), f.get('_jev')) == 'F'
             f_ex.append((src, 'text rule' if text_f else 'points',
                          ' | '.join(v[2][:160] for v in notes)[:400]))
@@ -95,12 +95,8 @@ def main(argv=None):
         out.append(f"| {src} | {c['inspections with notes']} | {c['note lines']} | {c['notes counted']} | "
                    f"{t['priority']} / {t['priority_foundation']} / {t['core']} | "
                    f"{c['inspections losing points']} ({c['points lost']} pts) | {mv} |")
-    out += ['', '### Counted notes (examples)', '']
-    seen = collections.Counter()
+    out += ['', '### Counted notes (all, up to 80)', '']
     for src, tier, text in counted_ex:
-        if seen[src] >= max(2, args.examples // max(1, len(per))):
-            continue
-        seen[src] += 1
         out.append(f'- {src}, {tier}: "{text[:240]}"')
     if f_ex:
         out += ['', '### Inspections the notes make an F', '']

@@ -1728,7 +1728,8 @@ NOTE_FIXED_RE = re.compile(
     r"|\b(?:since|from|at|during|on) (?:the|my|our) (?:last|previous|prior|initial|original) "
     r"(?:inspection|visit)\b"
     r"|\b(?:has|have|had) been (?:corrected|repaired|resolved|fixed|replaced|installed|removed|"
-    r"cleaned|discarded|addressed|abated|eliminated)\b"
+    r"cleaned|discarded|addressed|abated|eliminated|patched|painted|sealed|caulked|filled|restored|"
+    r"serviced|relocated|labell?ed|covered|organized|reorganized|sanitized|completed|successful|effective)\b"
     r"|\b(?:is|are|was|were) (?:now )?(?:corrected|resolved|fixed|repaired|cleaned)\b"
     r"|\bcleaned up\b"
     r"|\b(?:corrected|resolved)\b", re.I)
@@ -1780,15 +1781,47 @@ NOTE_OBSERVED_RE = re.compile(
     r'leaking|expired|no hot water|not available)\b', re.I)
 
 
+# A note counts only when it states a defect: a word for something missing,
+# broken, dirty or wrong, a pest seen, or a temperature in the danger zone
+# (46-134 F). Notes that only record what was in order ("Three bay sink QUAT
+# residual noted at 250PPM ... Gloves and hair restraints seen in use",
+# "Gravy temped at 159 degrees") are where Jev names the topic of a reading
+# rather than a problem: 2 of 9 sample counts on 2026-12-09.
+NOTE_NEUTRAL_RE = re.compile(
+    r"\bno (?:evidence|signs?|violations?|issues?|problems?|concerns?)\b(?: of)?"
+    r"|\bnot (?:observed|noted|found|seen|present|detected|an issue)\b"
+    r"|\bnone (?:noted|observed|found|seen|present)\b", re.I)
+NOTE_DEFECT_RE = re.compile(
+    r"\b(?:no|not|non|without|missing|lack(?:s|ed|ing)?|unavailable|absent|dirty|soiled|broken|damaged|"
+    r"leak(?:s|ed|ing|y)?|expired|improper(?:ly)?|inadequate(?:ly)?|insufficient|exceed(?:s|ed|ing)?|"
+    r"fail(?:s|ed|ing)?|unsafe|unlabell?ed|uncovered|unclean|accumulat\w*|build-?up|debris|grime|"
+    r"mou?ld(?:y)?|slime|residue|stained|torn|cracked|peeling|clogged|blocked|obstructed|excessive|"
+    r"too (?:warm|cold|hot)|out of (?:range|order|service)|in need of|need(?:s|ed)? (?:to be )?\w+|"
+    r"should be|must be|shall be|ensure|roach\w*|rodents?|mice|mouse|rats?|droppings?|flies|fly|gnats?|"
+    r"insects?)\b|n't\b", re.I)
+NOTE_TEMP_RE = re.compile(r"\b(\d{2,3})(?:\.\d)?\s*(?:°|º|degrees?|deg\.?)?\s*F\b")
+
+
+def note_states_defect(text):
+    """True when a note names something wrong (NOTE_DEFECT_RE, outside the
+    sentences that say 'no evidence of' / 'not observed') or reads a
+    temperature in the danger zone."""
+    t = ' '.join(x for x in NOTE_SENTENCE_RE.split(str(text or '')) if not NOTE_NEUTRAL_RE.search(x))
+    if NOTE_DEFECT_RE.search(t):
+        return True
+    return any(46 <= int(m.group(1)) <= 134 for m in NOTE_TEMP_RE.finditer(t))
+
+
 def note_may_count(text):
     """False for a note that can never count as a finding: one reporting an
-    earlier problem fixed, one pointing at a cited item, advice alone."""
+    earlier problem fixed, one pointing at a cited item, advice alone, one
+    that names nothing wrong."""
     t = str(text or '')
     if note_is_fixed(t) or NOTE_SEES_CITED_RE.search(t):
         return False
     if NOTE_ADVICE_RE.search(t) and not NOTE_OBSERVED_RE.search(t):
         return False
-    return True
+    return note_states_defect(t)
 
 
 def is_note_line(v):

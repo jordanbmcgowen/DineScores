@@ -208,6 +208,15 @@ class CountProblemNotesTest(unittest.TestCase):
         rec = self._rec(lines)
         readings = [_reading(self.warning)] * 4
         self.assertEqual(jr.count_problem_notes(rec, lines, readings, dp), 0)
+        # a note that only records what was in order names nothing wrong
+        for t in ('Three bay sink QUAT residual noted at 250PPM. Gloves and hair restraints seen in use.',
+                  'Gravy temped at 159 degrees in the hot holding tray.',
+                  'No evidence of rodent activity observed.',
+                  'Holes have been patched, walls have been painted.'):
+            self.assertFalse(dp.note_may_count(t), t)
+        for t in ('Test strips not available for checking quaternary sanitizer.',
+                  'Facility without hot water.', 'Walk-in at 48 F.', 'Roaches seen behind the line.'):
+            self.assertTrue(dp.note_may_count(t), t)
         # advice that carries a reading still counts
         lines = [('note', 'note', 'Discussed cold holding with PIC; walk-in at 48 F.')]
         rec = self._rec(lines)
