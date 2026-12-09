@@ -1,0 +1,47 @@
+name: Source QA gate
+
+# A pull request that changes what a source ships must show an audit of the
+# sources it reaches, read with its own code, before it merges.
+# `python3 scripts/source_qa.py affected` names the units (each source whose
+# fetcher, config entry or dispatch changed; a sample of the units behind a
+# shared helper; a cross-section when the output stage changed). The PR body
+# then carries a line
+#
+#     Source QA: https://github.com/<repo>/actions/runs/<id>
+#
+# naming successful source-qa.yml runs on the PR's branch whose units cover
+# them, made with the same dinescores_pipeline.py as the PR's head; or
+#
+#     Source QA: skip (<why>)
+#
+# for a change that cannot alter what a source ships. docs/source-qa.md.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+    paths:
+      - 'dinescores_pipeline.py'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - name: Check the PR's source audit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/source_qa.py gate --base "$BASE_SHA" --head "$HEAD_SHA"

@@ -373,7 +373,7 @@ class RecordTests(AbileneTestCase):
                              + r['core_violations'])
             for cat, sev, text in r['violations']:
                 self.assertIn(sev, ('priority', 'priority_foundation', 'core'))
-                self.assertLessEqual(len(text), 500)
+                self.assertLessEqual(len(text), dp.LINE_TEXT_MAX)
                 self.assertNotIn('\n', text)
             self.assertTrue(dp.sane_inspection_date(r['inspection_date']))
 

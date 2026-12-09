@@ -329,7 +329,7 @@ class RecordTests(GeorgiaTestCase):
             for cat, sev, text in r['violations']:
                 self.assertIn(sev, ('priority', 'priority_foundation', 'core'))
                 self.assertEqual(cat, dp.classify_violation(text)[0])
-                self.assertLessEqual(len(text), 500)
+                self.assertLessEqual(len(text), dp.LINE_TEXT_MAX)
                 self.assertNotIn('\n', text)
                 self.assertNotIn('Inspector Notes', text)
                 self.assertNotIn('511-6-1', text)                   # rule text never ships

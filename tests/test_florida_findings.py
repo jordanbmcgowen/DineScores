@@ -100,9 +100,21 @@ class PageTest(unittest.TestCase):
         self.assertEqual([k for _, _, _, k in page['rows']], ['counted', 'uncounted'])
         line = page['rows'][1][2]
         self.assertEqual(line[1], 'priority')
+        # the row's own marks ship as sentences (until 2026-12-09 they were dropped)
         self.assertEqual(line[2], 'Observed: Vacuum breaker missing at splitter added to mop sink and black '
-                                  'spray hose is attached.')
+                                  'spray hose is attached. Warning issued. Time extended to correct.')
         self.assertIsNone(dp._fl_check(_records()['13983613'], page))
+
+    def test_every_row_mark_ships(self):
+        line, kind = dp._fl_line('35A-03-1', 'High Priority - Operating with an expired Division of Hotels '
+                                             'and Restaurants license. **Admin Complaint** **Warning**')
+        self.assertEqual(kind, 'counted')
+        self.assertEqual(line[2], 'Operating with an expired Division of Hotels and Restaurants license. '
+                                  'Administrative complaint recommended. Warning issued.')
+        line, _ = dp._fl_line('08B-26-4', 'Basic - Food stored on floor. **Corrected On-Site** '
+                                          '**Repeat Violation** **Warning**')
+        self.assertEqual(line[2], 'Food stored on floor. Corrected during inspection. Repeat violation. '
+                                  'Warning issued.')
 
     def test_a_row_with_no_tier_anywhere_is_unread(self):
         page = dp._fl_detail_page(_page('13792052').replace('Basic - ', '', 1))

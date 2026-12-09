@@ -1051,6 +1051,33 @@ class CambridgeTest(unittest.TestCase):
         self.assertEqual(len(rec['zip']), 5)
         self.assertTrue(rec['latitude'] and rec['longitude'])
 
+    def test_every_comment_ships_and_each_provision_scores_once(self):
+        # Dig Inn, 2026-09-15 (shape of the city's rows): three comments under
+        # one cold-holding provision, two under a cleaning one. Until
+        # 2026-12-09 only the first comment of a provision shipped.
+        base = dict(self.by['1335420'][0], id='1485071', business_name='Dig Inn', case_open_date='2026-09-15T00:00:00.000')
+        rows = [dict(base, code_number=code, code_description=title, inpector_comments=words)
+                for code, title, words in (
+                    ('3-501.16 (A)(2) and (B)', 'Time/Temperature Control for Safety Food, Hot and Cold Holding (P)',
+                     '2 door flip top found at 50F.'),
+                    ('3-501.16 (A)(2) and (B)', 'Time/Temperature Control for Safety Food, Hot and Cold Holding (P)',
+                     '2 door worktop refrigerator found at 67F.'),
+                    ('3-501.16 (A)(2) and (B)', 'Time/Temperature Control for Safety Food, Hot and Cold Holding (P)',
+                     'Single door flip top found at 47-48F.'),
+                    ('4-601.11 (A)', 'Equipment, Food-Contact Surfaces (Pf)', 'Dishwasher found soiled in buildup.'),
+                    ('4-601.11 (A)', 'Equipment, Food-Contact Surfaces (Pf)', 'No sanitizer buckets made.'),
+                    ('4-601.11 (A)', 'Equipment, Food-Contact Surfaces (Pf)', ''))]
+        rec, why = dp._camb_build(rows)
+        self.assertIsNone(why)
+        self.assertEqual([v[2] for v in rec['violations']],
+                         ['2 door flip top found at 50F.', '2 door worktop refrigerator found at 67F.',
+                          'Single door flip top found at 47-48F.', 'Dishwasher found soiled in buildup.',
+                          'No sanitizer buckets made.'])
+        self.assertEqual((rec['priority_violations'], rec['priority_foundation_violations'], rec['core_violations']),
+                         (1, 1, 0))
+        self.assertEqual(rec['risk_score'], 100 - 5 - 2)
+        self.assertEqual(rec['total_violations'], 2)
+
     def test_printed_tiers_and_several_printed(self):
         rec, _ = dp._camb_build(self.by['1335863'])
         tiers = [v[1] for v in rec['violations']]

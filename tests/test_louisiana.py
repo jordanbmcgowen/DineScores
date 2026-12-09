@@ -351,7 +351,7 @@ class RecordTests(LouisianaTestCase):
             for cat, sev, text in r['violations']:
                 self.assertIn(sev, ('priority', 'core'))
                 self.assertEqual(cat, dp.classify_violation(text)[0])
-                self.assertLessEqual(len(text), 500)
+                self.assertLessEqual(len(text), dp.LINE_TEXT_MAX)
                 self.assertNotIn('\n', text)
                 self.assertNotIn('|', text)
 

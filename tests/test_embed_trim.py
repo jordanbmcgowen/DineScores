@@ -155,12 +155,51 @@ class D1LineCutTests(unittest.TestCase):
     def test_short_lists_keep_form_order_and_long_lists_keep_the_worst_tier(self):
         short = [['a', 'core', 'c1'], ['b', 'priority', 'p1'], ['c', 'core', 'c2']]
         self.assertEqual(dp._d1_violation_lines(short), short)
-        long = [['x', 'core', f'c{k}'] for k in range(25)] + [['y', 'priority', 'p1'], ['z', 'priority_foundation', 'pf1']]
+        n = dp.D1_VIOLATION_LINES
+        long = [['x', 'core', f'c{k}'] for k in range(n + 5)] + [['y', 'priority', 'p1'], ['z', 'priority_foundation', 'pf1']]
         cut = dp._d1_violation_lines(long)
-        self.assertEqual(len(cut), dp.D1_VIOLATION_LINES)
+        self.assertEqual(len(cut), n)
         self.assertEqual(cut[0], ['y', 'priority', 'p1'])
         self.assertEqual(cut[1], ['z', 'priority_foundation', 'pf1'])
-        self.assertEqual([v[2] for v in cut[2:]], [f'c{k}' for k in range(18)])   # stable within a tier
+        self.assertEqual([v[2] for v in cut[2:]], [f'c{k}' for k in range(n - 2)])   # stable within a tier
+
+    def test_a_long_note_is_stored_whole(self):
+        note = 'Observed food employee ' + 'handling raw chicken then ready-to-eat lettuce without washing hands ' * 20
+        self.assertGreater(len(note), 1000)
+        [line] = dp._d1_violation_lines([['handwashing', 'priority', note]])
+        self.assertEqual(line[2], note)
+
+    def test_twenty_one_lines_all_stored(self):
+        lines = [['general', 'core', f'Line {k}: wall behind fryer has grease build-up'] for k in range(21)]
+        self.assertEqual(dp._d1_violation_lines(lines), lines)
+
+    def test_a_huge_report_stays_under_the_statement_limit(self):
+        import json
+        lines = [['general', 'core', f'{k}: ' + 'x' * 5000] for k in range(dp.D1_VIOLATION_LINES + 20)]
+        cut = dp._d1_violation_lines(lines)
+        self.assertEqual(len(cut), dp.D1_VIOLATION_LINES)
+        self.assertLess(len(json.dumps(cut, ensure_ascii=True)), 90_000)
+        self.assertTrue(all(len(v[2]) >= dp.D1_LINE_FLOOR - 10 for v in cut))   # shortened, never dropped
+        self.assertEqual(len(cut[0][2]), dp.D1_LINE_CHARS)
+
+    def test_non_ascii_counts_at_its_escaped_size(self):
+        import json
+        lines = [['general', 'core', '°' * 4000] for _ in range(30)]
+        cut = dp._d1_violation_lines(lines)
+        self.assertLess(len(json.dumps(cut, ensure_ascii=True)), 90_000)
+
+    def test_write_d1_sql_keeps_the_whole_line(self):
+        import os
+        import tempfile
+        note = 'Observed mouse droppings under the dish machine and along the back wall; ' * 12
+        insp = {'name': 'Long Note Cafe', 'address': '1 Main St', 'city': 'Austin', 'state': 'TX',
+                'inspection_date': '2026-12-01', 'risk_score': 80, 'source': 'Test',
+                'violations': [['pest_control', 'priority', note.strip()]]}
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, 'x.sql')
+            dp.write_d1_sql([insp], out)
+            sql = open(out).read()
+        self.assertIn(note.strip().replace("'", "''")[-80:], sql)
 
 
 class UnionRebuildTest(unittest.TestCase):

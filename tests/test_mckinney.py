@@ -223,7 +223,7 @@ class RecordTests(McKinneyBase):
         self.assertEqual(len(r['violations']), 8)
         self.assertTrue(all(len(v) == 3 for v in r['violations']))
         self.assertTrue(all(v[1] in ('priority', 'priority_foundation', 'core') for v in r['violations']))
-        self.assertTrue(all(len(v[2]) <= 500 and '\n' not in v[2] for v in r['violations']))
+        self.assertTrue(all(len(v[2]) <= dp.LINE_TEXT_MAX and '\n' not in v[2] for v in r['violations']))
         # The tiers add up to the city's total (3 / 2 / 1 points), the score is not recomputed.
         _, pv, pfv, cv = dp.calc_risk_score(r['violations'])
         self.assertEqual(3 * pv + 2 * pfv + cv, r['original_score'])

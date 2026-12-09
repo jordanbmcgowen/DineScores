@@ -1,0 +1,5 @@
+{
+ "note": "What each unit's last source QA audit found (scripts/source_qa.py audit --update-log). The rotation plan reads it.",
+ "units": {},
+ "updated": ""
+}

@@ -262,7 +262,7 @@ class ParserTests(_Base):
         self.assertEqual(sum(1 for x in v if x[1] == 'priority'), 7)
         self.assertEqual({x[1] for x in v}, {'priority', 'core'})
         self.assertTrue(v[0][2].startswith('Using a Handwashing Sink: Observed cart blocking dish area'))
-        self.assertTrue(all('\n' not in x[2] and len(x[2]) <= 500 for x in v))
+        self.assertTrue(all('\n' not in x[2] and len(x[2]) <= dp.LINE_TEXT_MAX for x in v))
         # the boilerplate RECOMMENDED RESOLUTION paragraph never ships
         self.assertFalse(any('shall be removed from control devices' in x[2] for x in v))
         with self.assertRaises(ValueError):

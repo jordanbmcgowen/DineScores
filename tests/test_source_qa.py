@@ -1,0 +1,606 @@
+"""Offline tests for scripts/source_qa.py (the rotating source audit) and
+scripts/source_qa_capture.py. No network: documents are built in memory and
+the site and GitHub are fakes."""
+import gzip
+import json
+import re
+import os
+import sys
+import tempfile
+import unittest
+from datetime import date
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+sys.path.insert(0, ROOT)
+
+import source_qa as q              # noqa: E402
+import source_qa_capture as cap    # noqa: E402
+
+DP = q.load_pipeline()
+
+
+def doc(body, url='https://agency.example/x', ctype='text/html'):
+    if isinstance(body, str):
+        body = body.encode('utf-8')
+    return q.Doc({'url': url, 'final_url': url, 'ctype': ctype}, body, DP)
+
+
+def record(name='Taco Place', address='12 Main St', city='Springfield', day='2026-11-03', lines=(),
+           source_id='', url='', **kw):
+    r = {'name': name, 'address': address, 'city': city, 'state': 'IL', 'inspection_date': day,
+         'source_id': source_id, 'source_url': url, 'risk_score': 90, 'inspection_type': 'Routine',
+         'violations': [['other', 'core', t] for t in lines]}
+    r.update(kw)
+    return r
+
+
+UNIT = {'unit': 'testunit', 'kind': 'other', 'run': 'testunit', 'labels': ['Test Source'], 'state': 'IL',
+        'fetchers': [], 'group': 'Test', 'spans': [], 'size': 500, 'heavy': 0}
+
+
+class NeedlesAndJsonTest(unittest.TestCase):
+    def test_id_needles_drop_prefix_and_date(self):
+        n = q.id_needles('abl_12345_2026-11-03')
+        self.assertIn('abl_12345_2026-11-03', n)
+        self.assertIn('12345', n)
+        self.assertNotIn('2026-11-03', n)
+        self.assertEqual(q.id_needles(''), [])
+        self.assertEqual(q.id_needles('2026-11-03'), [])
+
+    def test_arcgis_float_ids_read_as_integers(self):
+        self.assertEqual(q._scalar(26001036.0), '26001036')
+        self.assertEqual(q._scalar(2.5), '2.5')
+        rows = {'features': [{'attributes': {'CONTROL': 26001036.0, 'DESCRIPTION': 'Raw eggs over salad'}},
+                             {'attributes': {'CONTROL': 26001037.0, 'DESCRIPTION': 'Other place'}}]}
+        text = q.excerpt(doc(json.dumps(rows), ctype='application/json'), ['26001036'])
+        self.assertIn('Raw eggs over salad', text)
+        self.assertNotIn('Other place', text)
+
+    def test_json_rows_of_the_day_only(self):
+        rows = [{'id': 'P1', 'date': '2026-11-03T00:00:00', 'comment': 'Mouse droppings in storage'},
+                {'id': 'P1', 'date': '2026-09-01T00:00:00', 'comment': 'Old visit line'},
+                {'id': 'P2', 'date': '2026-11-03T00:00:00', 'comment': 'Another place'}]
+        text = q.excerpt(doc(json.dumps(rows), ctype='application/json'), ['P1'], day='2026-11-03')
+        self.assertIn('Mouse droppings', text)
+        self.assertNotIn('Old visit line', text)
+        self.assertNotIn('Another place', text)
+
+
+class DaySliceTest(unittest.TestCase):
+    PAGE = ('Facility: Taco Place\nInspection 12/03/2026 Routine\nCold holding at 50F observed.\n'
+            'Inspection 11/01/2026 Routine\nHand sink blocked by boxes.\nFooter text')
+
+    def test_slice_keeps_the_day(self):
+        part = q.day_slice(self.PAGE, '2026-12-03')
+        self.assertIn('Cold holding', part)
+        self.assertNotIn('Hand sink', part)
+        part = q.day_slice(self.PAGE, '2026-11-01')
+        self.assertIn('Hand sink', part)
+        self.assertNotIn('Cold holding', part)
+
+    def test_one_date_or_absent_day_is_no_slice(self):
+        self.assertEqual(q.day_slice('Inspection 12/03/2026\nCold holding at 50F', '2026-12-03'), '')
+        self.assertEqual(q.day_slice(self.PAGE, '2026-10-01'), '')
+
+    def test_excerpt_keeps_whole_page_when_slice_loses_the_lines(self):
+        page = ('Report 12/03/2026\nprevious visit 11/01/2026\nCold holding at 50F observed in walk-in.')
+        d = doc(page)
+        text = q.excerpt(d, [], day='2026-12-03', lines=['Cold holding at 50F observed in walk-in.'])
+        self.assertIn('Cold holding', text)
+
+
+class LinkTest(unittest.TestCase):
+    def test_own_url_beats_name_and_date(self):
+        own = doc('Taco Place 11/03/2026 Cold holding at 50F observed', url='https://a.example/insp?id=9')
+        other = doc('Taco Place 11/03/2026 something else entirely', url='https://a.example/list')
+        r = record(lines=['Cold holding at 50F observed'], url='https://a.example/insp?id=9')
+        d, text, how, picked = q.link(r, [other, own], {'https://a.example/insp?id=9': 1})
+        self.assertIs(d, own)
+        self.assertEqual(how, 'url')
+
+    def test_page_with_fewer_parameters(self):
+        page = doc('Taco Place\n11/03/2026\nCold holding at 50F observed', url='https://a.example/fac?f=7')
+        r = record(lines=['Cold holding at 50F observed'], url='https://a.example/fac?f=7&insp=3')
+        d, text, how, picked = q.link(r, [page], {r['source_url']: 1})
+        self.assertIs(d, page)
+
+    def test_name_match_beats_address_match(self):
+        store = doc('HANNAFORD FOOD & DRUG 1127 NORTH AVE 12/2/2026 floors dirty', url='https://a.example/r1')
+        counter = doc('WAGO-HANNAFORD 8161 1127 NORTH AVE 12/2/2026 no violations', url='https://a.example/r2')
+        r = record(name='Wago-Hannaford 8161', address='1127 North Ave', day='2026-12-02')
+        d, text, how, picked = q.link(r, [store, counter], {})
+        self.assertIs(d, counter)
+        self.assertEqual(how, 'name+date')
+        r2 = record(name='Somebody Else', address='1127 North Ave', day='2026-12-02')
+        d, text, how, picked = q.link(r2, [store], {})
+        self.assertEqual(how, 'address+date')
+
+    def test_record_spread_over_two_pages(self):
+        # an ArcGIS table paged in two: the inspection's rows sit on both
+        page1 = doc(json.dumps({'features': [
+            {'attributes': {'CONTROL': 26001036.0, 'DESCRIPTION': 'Raw chicken stored above lettuce in cooler'}},
+            {'attributes': {'CONTROL': 26001099.0, 'DESCRIPTION': 'unrelated'}}]}),
+            url='https://gis.example/20?offset=0', ctype='application/json')
+        page2 = doc(json.dumps({'features': [
+            {'attributes': {'CONTROL': 26001036.0, 'DESCRIPTION': 'Hand sink blocked with dirty pans'}}]}),
+            url='https://gis.example/20?offset=1000', ctype='application/json')
+        r = record(lines=['Raw chicken stored above lettuce in cooler', 'Hand sink blocked with dirty pans'],
+                   source_id='sxf_100234_26001036')
+        d, text, how, picked = q.link(r, [page1, page2], {})
+        self.assertIn('Raw chicken', text)
+        self.assertIn('Hand sink', text)
+        self.assertNotIn('unrelated', text)
+        self.assertEqual(how, 'id+1')
+        self.assertEqual(len(picked), 2)
+
+
+    def test_report_without_name_or_street_links_by_its_lines(self):
+        # Vermont's report can print the licence holder and no name or street;
+        # the search page that names the place holds none of its findings
+        search = doc('Healthy Living Market And Cafe 129 Market St Williston, VT 11/10/2026 98',
+                     url='https://vt.example/Search.aspx')
+        report = doc('Licensee Name ROAD TO HANA INC 66302 Williston / VT 11/10/2026 Routine '
+                     '26 5-208.26 mechanical dishwasher racks stored on floor below dishwash machine exit shelf. '
+                     '39 5-217.39 all restroom vents have dust/dirt accumulation. Clean and maintain.',
+                     url='https://vt.example/File.aspx?ID=1', ctype='application/pdf')
+        other = doc('Licensee Name SOMEONE 66303 Burlington / VT 11/10/2026 Routine 12 floors dirty under fryer',
+                    url='https://vt.example/File.aspx?ID=2', ctype='application/pdf')
+        report._text, other._text = report.raw, other.raw      # no PDF reader needed for the test
+        r = record(name='Healthy Living Market And Cafe', address='129 Market St', city='Williston',
+                   day='2026-11-10', url='https://vt.example/Search.aspx',
+                   lines=['26: 5-208.26 mechanical dishwasher racks stored on floor below dishwash machine exit shelf.',
+                          '39: 5-217.39 all restroom vents have dust/dirt accumulation. Clean and maintain.'])
+        d, text, how, picked = q.link(r, [search, report, other], {'https://vt.example/Search.aspx': 9})
+        self.assertIs(d, report)
+        self.assertEqual(how, 'lines+date')
+
+
+    def test_a_list_page_gives_a_place_only_its_own_row(self):
+        # Arkansas: every observation postback answers the day's whole list
+        # and, below it, the panel of the one place whose lines were asked for
+        rows = ''.join(f'{n} {n.upper()} ST LITTLE ROCK 11/25/2026 Routine\n'
+                       for n in ('Boyd Farmhouse Inn', 'Carolyns Corner BBQ', 'Chilis Grill', 'Snack Mart Store'))
+        page = doc(f'<table>{rows}</table>145 record(s) found. Inspection Observation(s): 11/25/2026 '
+                   'SUBWAY 2073 4700 Towson Ave --Observation: Meatballs in hot hold measured 113F.',
+                   url='https://ar.example/search.aspx')
+        recs = [record(name=n, day='2026-11-25', url='https://ar.example/search.aspx')
+                for n in ('Boyd Farmhouse Inn', 'Carolyns Corner BBQ', 'Chilis Grill', 'Snack Mart Store')]
+        recs.append(record(name='Subway 2073', day='2026-11-25', url='https://ar.example/search.aspx',
+                           lines=['Meatballs in hot hold measured 113F.']))
+        names = q.NameIndex(recs)
+        counts = {'https://ar.example/search.aspx': 9}
+        d, text, how, _ = q.link(recs[3], [page], counts, names=names)
+        self.assertEqual(how, 'name+date')
+        self.assertIn('Snack Mart', text)
+        self.assertNotIn('Meatballs', text)
+        d, text, how, _ = q.link(recs[4], [page], counts, names=names)
+        self.assertIn('Meatballs in hot hold', text)
+        self.assertNotIn('Snack Mart', text)
+
+    def test_a_row_ends_at_the_panel_of_a_place_left_out(self):
+        # the panel names a school the fetcher leaves out: no run name ends
+        # the last row before it, the unit's row end does
+        rows = ''.join(f'{n} {n.upper()} ST 11/25/2026 Routine\n'
+                       for n in ('Boyd Farmhouse Inn', 'Carolyns Corner BBQ', 'Chilis Grill', 'El Zancudo Cafe'))
+        page = doc(f'<table>{rows}</table>\nInspection Observation(s): 11/25/2026\n'
+                   'PLEASANT VIEW SCHOOL 5750 Hornet Lane\n--Observation: No hand wash sign.',
+                   url='https://ar.example/search.aspx')
+        recs = [record(name=n, day='2026-11-25', url='https://ar.example/search.aspx')
+                for n in ('Boyd Farmhouse Inn', 'Carolyns Corner BBQ', 'Chilis Grill', 'El Zancudo Cafe')]
+        counts = {'https://ar.example/search.aspx': 9}
+        d, text, how, _ = q.link(recs[3], [page], counts, names=q.NameIndex(recs))
+        self.assertIn('No hand wash', text)
+        ends = [re.compile(r'^Inspection Observation\(s\):', re.I | re.M)]
+        d, text, how, _ = q.link(recs[3], [page], counts, names=q.NameIndex(recs, ends=ends))
+        self.assertIn('El Zancudo', text)
+        self.assertNotIn('No hand wash', text)
+
+    def test_a_report_naming_few_places_is_read_whole(self):
+        names = q.NameIndex([record(name='Target Store 1234'), record(name='Starbucks Coffee')])
+        text = 'Target Store 1234 Main St. Starbucks Coffee counter: milk at 50F in the reach-in.'
+        self.assertIsNone(names.row(text, record(name='Target Store 1234')))
+
+    def test_comma_separated_bytes_are_a_csv(self):
+        body = ('SERIAL_NUMBER,VIOLATION_STATUS,VIOLATION_CODE,VIOLATION_DESCRIPTION,POINTS\n'
+                'DA6331494,OUT OF COMPLIANCE,F122,HOT AND COLD WATER AVAILABLE,2.00\n'
+                'DA6331494,OUT OF COMPLIANCE,F141,"PLUMBING: FIXTURES, BACKFLOW DEVICE, DRAINAGE",1.00\n'
+                'DA6331526,OUT OF COMPLIANCE,F115,FOOD CONTACT SURFACES: CLEAN AND SANITIZED,4.00\n')
+        d = doc(body, url='https://www.arcgis.com/sharing/rest/content/items/x/data', ctype='application/octet-stream')
+        self.assertEqual(d.kind, 'csv')
+        part = q.excerpt(d, ['DA6331494'])
+        self.assertIn('PLUMBING', part)
+        self.assertNotIn('FOOD CONTACT', part)
+        self.assertEqual(doc('one line, of prose\nand another', ctype='text/plain').kind, 'text')
+
+class CoverageTest(unittest.TestCase):
+    def test_form_words_and_item_numbers_do_not_count(self):
+        cov = q.Coverage(['Cold holding at 50F observed in walk-in cooler'])
+        self.assertTrue(cov.covers('23 Observation: Cold holding at 50F observed in walk-in cooler. Comments'))
+        self.assertFalse(cov.covers('Mouse droppings observed behind the fryer line'))
+
+    def test_concatenated_field(self):
+        cov = q.Coverage(['2 door worktop refrigerator found at 67F. Determine issue and resolve.'])
+        self.assertTrue(cov.covers('14850713-501.16 (A)(2) and (B)2026-09-152026-10-072 door worktop '
+                                   'refrigerator found at 67F. Determine issue and resolve.'))
+
+    def test_part_of_a_shipped_line(self):
+        cov = q.Coverage(['Floors soiled under the fryer; clean and maintain. Corrected during inspection.'])
+        self.assertTrue(cov.covers('Floors soiled under the fryer; clean and maintain.'))
+
+    def test_stated_counts(self):
+        def counts(text):
+            return [int(m.group(1)) for rx in q.STATED_COUNT_RES for m in rx.finditer(text)]
+        self.assertEqual(counts('Total Violations: 3'), [3])
+        self.assertEqual(counts('violations: 39. CONTAMINATION PREVENTED'), [])
+        self.assertEqual(counts('PRIORITY FOUNDATION VIOLATION #7-38-005.CITATION ISSUED'), [])
+        self.assertEqual(counts('4 violations were cited'), [4])
+        # a numbered violation is not a count (Chicago, 2026-12-09 CI run)
+        self.assertEqual(counts('FOUND VIOLATION #58 FROM PREVIOUS REPORT #2629765'), [])
+        self.assertEqual(counts('SEE VIOLATION #29 FOR CITATION.'), [])
+
+    def test_out_marks_are_grid_marks_not_prose(self):
+        def marks(text):
+            return len(q.OUT_MARK_RE.findall(text))
+        self.assertEqual(marks('OBSERVED FOOD ITEMS OUT OF THE ORIGINAL CONTAINERS WITHOUT LABELS'), 0)
+        self.assertEqual(marks('WALK-IN COOLER OUT OF ORDER. TAKE-OUT CONTAINERS'), 0)
+        self.assertEqual(marks('12 IN OUT N/A\n13 OUT\n14 IN'), 2)
+
+    def test_the_column_legend_is_not_a_mark(self):
+        marks = lambda t: len(q.OUT_MARK_RE.findall(t))
+        self.assertEqual(marks('Supervision IN OUT NA NO CV\nIN = In Compliance; OUT = Out of Compliance'), 0)
+        self.assertEqual(marks('Employee Health IN OUT N/A N/O\n12 OUT'), 1)
+
+    def test_entries_joined_by_a_bar_are_separate_sentences(self):
+        segs = q.segments('violations: 5. PROCEDURES - Comments: ITEMS NOT ON SITE. PRIORITY FOUNDATION VIOLATION'
+                          ' | 47. FOOD & NON-FOOD CONTACT SURFACES - Comments: DAMAGED GASKET.')
+        self.assertIn('PRIORITY FOUNDATION VIOLATION', ' '.join(segs))
+        self.assertFalse(any('VIOLATION 47' in s for s in segs))
+
+
+class AllowlistTest(unittest.TestCase):
+    def test_patterns_and_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'allow.json')
+            with open(path, 'w') as f:
+                json.dump({'patterns': {'testunit': [{'pattern': '^Unofficial Copy', 'reason': 'watermark'}]},
+                           'fields': {'testunit': [{'field': '^code_description$', 'reason': 'title'}]}}, f)
+            allow = q.load_allowlist(path)
+        self.assertTrue(q.allowed('Unofficial Copy 9 2 Handling of Food', UNIT, allow))
+        self.assertFalse(q.allowed('Unofficial Copy 9 2', dict(UNIT, unit='other', labels=[]), allow))
+        text = 'code_description: Hot and Cold Holding (P)\ninpector_comments: walk-in at 50F\nrows[0].code_description: x'
+        kept = q.drop_fields(text, UNIT, allow)
+        self.assertNotIn('Hot and Cold Holding', kept)
+        self.assertNotIn('rows[0]', kept)
+        self.assertIn('walk-in at 50F', kept)
+
+    def test_notes_are_split_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'allow.json')
+            with open(path, 'w') as f:
+                json.dump({'notes': {'testunit': [
+                    {'field': '^inspection_comments$', 'reason': 'comments'},
+                    {'section': {'start': '^Comments:?', 'end': '^Inspection Information$'}, 'reason': 'box'}]},
+                    'records': {'testunit': [{'where': {'inspection_type': 'follow', 'risk_score': '^100$'},
+                                              'reason': 'reprint'}]}}, f)
+            allow = q.load_allowlist(path)
+        body, notes = q.split_notes('violations: walk-in at 50F\ninspection_comments: All coolers OK.', UNIT, allow)
+        self.assertEqual((body, notes), ('violations: walk-in at 50F', 'inspection_comments: All coolers OK.'))
+        body, notes = q.split_notes('12 floors dirty\nComments: Follow up delayed due to holiday\nsecond line\n'
+                                    'Inspection Information\nIs a follow-up required? Yes', UNIT, allow)
+        self.assertEqual(notes, 'Follow up delayed due to holiday\nsecond line')
+        self.assertIn('Inspection Information', body)
+        self.assertTrue(q.record_known(record(inspection_type='Follow Up', risk_score=100), UNIT, allow))
+        self.assertFalse(q.record_known(record(inspection_type='Routine', risk_score=100), UNIT, allow))
+
+    def test_repository_allowlist_parses(self):
+        allow = q.load_allowlist()
+        self.assertTrue(allow)
+        with open(q.ALLOWLIST) as f:
+            data = json.load(f)
+        for section, key in (('patterns', 'pattern'), ('fields', 'field'), ('strip', 'strip'), ('records', 'where'),
+                             ('rows', 'end')):
+            for scope, entries in (data.get(section) or {}).items():
+                for e in entries:
+                    self.assertTrue(e.get('reason'), f'{scope}: every entry says why')
+                    self.assertIn(key, e)
+        for scope, entries in (data.get('notes') or {}).items():
+            for e in entries:
+                self.assertTrue(e.get('reason'), f'{scope}: every note entry says why')
+                self.assertTrue({'field', 'section', 'pattern'} & set(e))
+
+
+class CompareSiteTest(unittest.TestCase):
+    def row(self, lines, rs=90, day='2026-11-03', typ='Routine'):
+        return {'date': day, 'type': typ, 'rs': rs, 'v': [{'text': t} for t in lines]}
+
+    def test_missing_before_settled_day_fails(self):
+        r = record(lines=['a line'])
+        flags, row = q.compare_site(r, [], DP, '2026-11-20')
+        self.assertEqual([f[1] for f in flags], ['missing_on_site'])
+        self.assertEqual(flags[0][0], 'fail')
+        flags, row = q.compare_site(r, [], DP, '2026-11-01')
+        self.assertEqual(flags[0][:2], ('info', 'not_shipped_yet'))
+
+    def test_identical_passes(self):
+        lines = ['Cold holding at 50F', 'Hand sink blocked']
+        flags, row = q.compare_site(record(lines=lines), [self.row(lines)], DP, '2026-11-20')
+        self.assertEqual(flags, [])
+
+    def test_score_and_lines(self):
+        r = record(lines=['Cold holding at 50F observed in the walk-in cooler', 'Hand sink blocked'])
+        site = self.row(['Cold holding at 50F observed in the walk-in cooler', 'Dish machine at 0 ppm'], rs=80)
+        kinds = {f[1]: f[0] for f in q.compare_site(r, [site], DP, '2026-11-20')[0]}
+        self.assertEqual(kinds['score_differs'], 'fail')
+        self.assertEqual(kinds['line_missing_on_site'], 'fail')
+        self.assertEqual(kinds['line_not_in_source'], 'fail')
+
+    def test_text_edited_at_source_is_one_review(self):
+        r = record(lines=['Observed 40 LBS of raw chicken thawing at room temperature on the prep table'])
+        site = self.row(['Observed 440 LBS of raw chicken thawing at room temperature on the prep table'])
+        flags = q.compare_site(r, [site], DP, '2026-11-20')[0]
+        self.assertEqual([(f[0], f[1]) for f in flags], [('review', 'line_changed_at_source')])
+
+    def test_cut_lines(self):
+        long = 'x' * 450 + ' end of the observation'
+        r = record(lines=[long])
+        old = q.compare_site(r, [self.row([long[:400]])], DP, '2026-11-20')[0]
+        self.assertEqual([(f[0], f[1]) for f in old], [('info', 'stored_before_full_text')])
+        cut = q.compare_site(r, [self.row([long[:300]])], DP, '2026-11-20')[0]
+        self.assertEqual([(f[0], f[1]) for f in cut], [('fail', 'line_cut_on_site')])
+
+    def test_rows_stored_under_the_old_twenty_line_cap(self):
+        lines = [f'finding number {i} written in full' for i in range(25)]
+        flags = q.compare_site(record(lines=lines), [self.row(lines[:20])], DP, '2026-11-20')[0]
+        self.assertEqual([(f[0], f[1]) for f in flags], [('info', 'stored_before_full_text')])
+
+    def test_namesakes(self):
+        r = record(name='Golden Lake Pavilion', address='55 Water Street')
+        found = [{'i': 'a1', 'n': 'Golden Lake Pavilion', 'a': '55 Water St', 's': 'IL', 'd': '2026-10-01'},
+                 {'i': 'a2', 'n': 'Golden Lake Pavilion', 'a': '9 Pine St', 's': 'IL'},
+                 {'i': 'self', 'n': 'Golden Lake Pavilion', 'a': '55 Water Street', 's': 'IL'},
+                 {'i': 'a3', 'n': 'Golden Lake Pavilion', 'a': '55 Water St', 's': 'NY'}]
+        self.assertEqual([x['i'] for x in q.namesakes(r, 'self', found)], ['a1'])
+
+
+class CheckUnitTest(unittest.TestCase):
+    def page(self, name, day, body, n):
+        footer = ('The department posts every routine inspection within thirty days of the visit '
+                  'and corrected violations are noted on the report.')
+        return doc(f'Establishment: {name}\nDate: {day}\n{body}\n{footer}', url=f'https://a.example/r?id=R{n}')
+
+    def test_unshown_sentence_and_boilerplate(self):
+        docs, recs = [], []
+        for n in range(6):
+            body = 'Cold holding at 50F observed in the walk-in cooler.'
+            lines = [body]
+            if n == 0:
+                body += '\nMouse droppings observed behind the fryer line.'
+            docs.append(self.page(f'Place {n}', '11/03/2026', body, n))
+            recs.append(record(name=f'Place {n}', address=f'{n} Elm St', lines=lines,
+                               url=f'https://a.example/r?id=R{n}', source_id=f'R{n}'))
+        chk = q.check_unit(UNIT, recs, docs, DP, allow={}, site=None)
+        self.assertEqual(chk['verdict'], 'review')
+        first = chk['results'][0]['flags']
+        self.assertEqual([(f[0], f[1]) for f in first], [('review', 'source_text_not_shown')])
+        self.assertIn('Mouse droppings', first[0][2])
+        # the footer every report prints is the form, not a finding
+        self.assertGreaterEqual(chk['counts']['boilerplate_sentences'], 1)
+        for x in chk['results'][1:]:
+            self.assertEqual(x['flags'], [])
+
+    def test_notes_are_one_flag_apart_from_findings(self):
+        docs, recs = [], []
+        for n in range(6):
+            body = 'Cold holding at 50F observed in the walk-in cooler.'
+            if n == 0:
+                body += '\nComments: All observed hot holding temperatures are 135F or higher. Reviewed the complaint.'
+            docs.append(self.page(f'Place {n}', '11/03/2026', body, n))
+            recs.append(record(name=f'Place {n}', address=f'{n} Elm St', lines=[body.splitlines()[0]],
+                               url=f'https://a.example/r?id=R{n}', source_id=f'R{n}'))
+        allow = {('notes_section', 'testunit'): [(q.re.compile('^Comments:'), q.re.compile('^The department'), '')]}
+        chk = q.check_unit(UNIT, recs, docs, DP, allow=allow, site=None)
+        first = chk['results'][0]['flags']
+        self.assertEqual([(f[0], f[1]) for f in first], [('review', 'notes_not_shown')])
+        self.assertIn('hot holding temperatures', first[0][2])
+
+    def test_address_link_yields_to_a_firm_one(self):
+        store = doc('HANNAFORD FOOD AND DRUG\n1127 NORTH AVE\n12/2/2026\nFloors in the deli cooler are dirty.',
+                    url='https://a.example/r?id=H1')
+        recs = [record(name='Hannaford Food And Drug', address='1127 North Ave', day='2026-12-02',
+                       lines=['Floors in the deli cooler are dirty.'], url='https://a.example/r?id=H1'),
+                record(name='Seafood Counter', address='1127 North Ave', day='2026-12-02')]
+        chk = q.check_unit(UNIT, recs, [store], DP, allow={}, site=None)
+        self.assertEqual(chk['results'][1]['how'], 'unlinked')
+        self.assertEqual([f[1] for f in chk['results'][1]['flags']], ['unlinked'])
+
+    def test_site_sample_only_settled_days(self):
+        seen = []
+
+        def history(rid, site):
+            seen.append(rid)
+            return []
+        recs = [record(name='Old Place', day='2026-11-01'), record(name='New Place', day='2026-11-25')]
+        chk = q.check_unit(UNIT, recs, [], DP, allow={}, site='https://site.example', settled='2026-11-20',
+                           fetch_history=history, fetch_search=lambda name, site: [])
+        self.assertEqual(len(seen), 1)
+        kinds = {f[1] for f in chk['results'][0]['flags']}
+        self.assertIn('missing_on_site', kinds)
+        self.assertEqual(chk['verdict'], 'fail')
+
+    def test_branch_mode_reports_site_differences(self):
+        recs = [record(name='Old Place', day='2026-11-01')]
+        chk = q.check_unit(UNIT, recs, [], DP, allow={}, site='https://site.example', settled='2026-11-20',
+                           mode='branch', fetch_history=lambda rid, site: [],
+                           fetch_search=lambda name, site: [])
+        self.assertNotEqual(chk['verdict'], 'fail')
+
+
+class WindowTest(unittest.TestCase):
+    def test_late_posting_group_margin(self):
+        u = dict(UNIT, group=sorted(DP.LATE_POSTING_GROUPS)[0])
+        self.assertGreaterEqual(q.unit_margin(u, DP), DP.LATE_POSTING_REREAD_DAYS)
+        self.assertEqual(q.unit_margin(UNIT, DP), q.WEEKLY_WINDOW_DAYS)
+
+    def test_fetcher_reread_constant(self):
+        u = dict(UNIT, fetchers=['fetch_cambridge'])
+        self.assertGreaterEqual(q.unit_margin(u, DP), DP.CAMB_REREAD_DAYS)
+
+    def test_settled_days(self):
+        today = date(2026, 12, 9)
+        fresh = {'sources': {'Test Source': {'latest': '2026-12-05'}}, 'groups': {'Test': {'latest': '2026-12-06'}}}
+        s = q.settled_days(UNIT, fresh, DP, today=today)
+        self.assertEqual(s['Test Source'], '2026-12-01')     # today - 8, earlier than latest - 1
+        fresh['sources']['Test Source']['latest'] = '2026-11-20'
+        s = q.settled_days(UNIT, fresh, DP, today=today)
+        self.assertEqual(s['Test Source'], '2026-11-19')
+        self.assertEqual(q.window_end(s), '2026-11-30')
+
+    def test_record_settled(self):
+        self.assertEqual(q.record_settled({'source': 'A'}, {'A': '2026-11-01', '*': '2026-11-05'}), '2026-11-01')
+        self.assertEqual(q.record_settled({'source': 'B'}, {'A': '2026-11-01', '*': '2026-11-05'}), '2026-11-05')
+        self.assertEqual(q.record_settled({}, '2026-11-07'), '2026-11-07')
+
+    def test_window_days_by_size(self):
+        self.assertEqual(q.window_days(50000), q.WINDOW_DAYS)
+        self.assertEqual(q.window_days(10), q.MAX_WINDOW_DAYS)
+        self.assertTrue(q.WINDOW_DAYS <= q.window_days(1500) <= q.MAX_WINDOW_DAYS)
+        self.assertLess(q.due_days(50000), q.due_days(100))
+
+
+class PlanTest(unittest.TestCase):
+    def units(self):
+        out = {}
+        for i, st in enumerate(['TX', 'TX', 'CA', 'NY', 'FL']):
+            out[f'u{i}'] = dict(UNIT, unit=f'u{i}', run=f'u{i}', state=st, size=5000 - i)
+        for i in range(20):
+            out[f'm{i}'] = dict(UNIT, unit=f'm{i}', run=f'm{i}', kind='mhd', state='OH', size=200)
+        return out
+
+    def test_failed_units_come_back_and_states_spread(self):
+        units = self.units()
+        log = {'units': {'u4': {'verdict': 'fail', 'audited': '2026-12-01'},
+                         'u0': {'verdict': 'pass', 'audited': '2026-12-08'}}}
+        picked = q.plan(units, log, today=date(2026, 12, 9), max_units=5)
+        names = [p['unit'] for p in picked]
+        self.assertEqual(names[0], 'u4')
+        self.assertNotIn('u0', names)                    # passed yesterday: not due
+        first_states = [units[n]['state'] for n in names[:4]]
+        self.assertEqual(len(set(first_states)), len(first_states))
+        self.assertEqual(picked, q.plan(units, log, today=date(2026, 12, 9), max_units=5))
+
+    def test_mhd_cap(self):
+        picked = q.plan(self.units(), {}, today=date(2026, 12, 9), max_units=40)
+        self.assertLessEqual(sum(1 for p in picked if p['kind'] == 'mhd'), q.MAX_MHD_UNITS)
+
+    def test_forced_and_changed_first(self):
+        picked = q.plan(self.units(), {}, today=date(2026, 12, 9), max_units=3, changed={'u3'}, force=('u2',))
+        self.assertEqual([p['unit'] for p in picked][:2], ['u2', 'u3'])
+
+
+class RelayTest(unittest.TestCase):
+    """Only an audit that reads through the relay waits for the refresh."""
+
+    def test_portal_units_use_the_relay(self):
+        units = q.inventory(DP)
+        mhd = next(n for n, u in units.items() if u['kind'] == 'mhd')
+        self.assertTrue(q.uses_relay(DP, [mhd]))
+        self.assertTrue(q.uses_relay(DP, ['florida', 'vegas']))         # SNHD
+        self.assertTrue(q.uses_relay(DP, ['orangecounty']))
+
+    def test_other_units_do_not(self):
+        self.assertFalse(q.uses_relay(DP, ['florida', 'cambridge', 'vermont', 'chicago']))
+        self.assertFalse(q.uses_relay(DP, []))
+
+
+class DiffTest(unittest.TestCase):
+    def test_comment_and_blank_changes_are_ignored(self):
+        diff = ('--- a/dinescores_pipeline.py\n+++ b/dinescores_pipeline.py\n'
+                '@@ -10,2 +10,3 @@\n+# a comment\n+\n+x = 1\n'
+                '@@ -40,1 +41,0 @@\n-y = 2\n')
+        self.assertEqual(q.lines_from_diff(diff), {12, 40, 41})
+
+
+class GateTest(unittest.TestCase):
+    REPO = 'owner/repo'
+
+    def api(self, runs):
+        return lambda path, token: runs[path.rsplit('/', 1)[1]]
+
+    def run_ok(self, **kw):
+        r = {'path': '.github/workflows/source-qa.yml', 'conclusion': 'success', 'head_branch': 'feat',
+             'head_sha': 'abc', 'display_title': 'Source QA: florida cambridge'}
+        r.update(kw)
+        return r
+
+    def test_nothing_affected(self):
+        ok, notes = q.gate('', [], 'abc', 'feat', self.REPO, 't', api=None, blob=None)
+        self.assertTrue(ok)
+
+    def test_skip_needs_a_reason(self):
+        ok, _ = q.gate('Source QA: skip (comment-only change)', ['florida'], 'abc', 'feat', self.REPO, 't',
+                       api=None, blob=lambda sha: 'b1')
+        self.assertTrue(ok)
+        ok, _ = q.gate('Source QA: skip', ['florida'], 'abc', 'feat', self.REPO, 't', api=None,
+                       blob=lambda sha: 'b1')
+        self.assertFalse(ok)
+
+    def test_run_must_cover_the_units_and_match_the_head(self):
+        body = 'Fixes things.\n\nSource QA: https://github.com/owner/repo/actions/runs/77'
+        blob = lambda sha: 'b1'
+        ok, notes = q.gate(body, ['florida', 'cambridge'], 'abc', 'feat', self.REPO, 't',
+                           api=self.api({'77': self.run_ok()}), blob=blob)
+        self.assertTrue(ok, notes)
+        ok, notes = q.gate(body, ['florida', 'vermont'], 'abc', 'feat', self.REPO, 't',
+                           api=self.api({'77': self.run_ok()}), blob=blob)
+        self.assertFalse(ok)
+        self.assertIn('vermont', notes[-1])
+        for bad in ({'conclusion': 'failure'}, {'head_branch': 'other'}, {'path': '.github/workflows/x.yml'}):
+            ok, _ = q.gate(body, ['florida'], 'abc', 'feat', self.REPO, 't',
+                           api=self.api({'77': self.run_ok(**bad)}), blob=blob)
+            self.assertFalse(ok, bad)
+        ok, notes = q.gate(body, ['florida'], 'abc', 'feat', self.REPO, 't',
+                           api=self.api({'77': self.run_ok(head_sha='old')}),
+                           blob=lambda sha: 'b1' if sha == 'abc' else 'b0')
+        self.assertFalse(ok)
+
+    def test_no_line(self):
+        ok, notes = q.gate('A change.', ['florida'], 'abc', 'feat', self.REPO, 't', api=None, blob=lambda s: 'b')
+        self.assertFalse(ok)
+        self.assertIn('florida', notes[-1])
+
+
+class CaptureTest(unittest.TestCase):
+    def test_credentials_never_saved(self):
+        self.assertEqual(cap.clean_url('https://d.example/x.json?$$app_token=SECRET&$limit=5'),
+                         'https://d.example/x.json?%24limit=5')
+        self.assertEqual(cap.clean_params({'api_key': 'k', 'q': 'pizza'}), [('q', 'pizza')])
+        url = cap.logical_url('https://relay.example/api/relay', {'url': 'https://portal.example/a?b=1', 'token': 'T'},
+                              'https://relay.example/api/relay')
+        self.assertEqual(url, 'https://portal.example/a?b=1')
+
+    def test_saved_entry_has_no_headers(self):
+        class Resp:
+            content = b'<html>ok</html>'
+            url = 'https://portal.example/p?id=1&signature=zzz'
+            status_code = 200
+            headers = {'content-type': 'text/html'}
+        with tempfile.TemporaryDirectory() as tmp:
+            c = cap.Capture(tmp)
+            c.save('get', 'https://portal.example/p', {'id': '1', 'access_token': 'zzz'}, Resp())
+            c.index.close()
+            with open(os.path.join(tmp, 'index.jsonl')) as f:
+                entry = json.loads(f.readline())
+            with gzip.open(os.path.join(tmp, 'bodies', entry['body'])) as f:
+                self.assertEqual(f.read(), b'<html>ok</html>')
+            raw = json.dumps(entry)
+            self.assertNotIn('zzz', raw)
+            self.assertNotIn('headers', entry)
+            docs = q.load_capture(tmp, DP)
+            self.assertEqual(len(docs), 1)
+            self.assertEqual(docs[0].kind, 'html')
+
+
+if __name__ == '__main__':
+    unittest.main()

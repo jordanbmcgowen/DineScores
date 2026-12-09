@@ -45,6 +45,16 @@ _FETCH_DEADLINE = None
 def _past_deadline():
     return _FETCH_DEADLINE is not None and time.time() > _FETCH_DEADLINE
 
+
+# The most characters one violation line keeps, in every fetcher. Until
+# 2026-12-09 fetchers cut a line at 500 or 600 characters and D1 stored 400,
+# so an inspector's note that ran long lost its end (27,171 stored lines of
+# 14,299 inspections in November alone), and droppings written late in a
+# Chicago comment never reached the text rule. A line is an inspector's
+# note, not a document: 4,000 is far past any note seen, and the D1 writer
+# bounds what one inspection stores (_d1_violation_lines).
+LINE_TEXT_MAX = 4000
+
 # ─── VIOLATION CLASSIFIER ────────────────────────────────────────────────────
 
 # Ordered dict: classify_violation() returns the FIRST category whose pattern
@@ -2315,7 +2325,7 @@ def _parse_chicago_violation(part):
             sev = 'priority_foundation'
         elif num >= 30:
             sev = 'core'
-    return (cat, sev, desc[:500])
+    return (cat, sev, desc[:LINE_TEXT_MAX])
 
 
 # ── The agency's own verdict, on the sources that publish one ───────────────
@@ -2359,7 +2369,7 @@ def fetch_chicago(since_date=None, limit=50000):
 
     where_clauses = ["facility_type='Restaurant'"]
     if since_date:
-        where_clauses.append(f"inspection_date > '{since_date}'")
+        where_clauses.append(f"inspection_date >= '{since_date}'")
 
     params = {
         '$where': ' AND '.join(where_clauses),
@@ -2437,7 +2447,7 @@ def fetch_nyc(since_date=None, limit=200000):
     
     where_clauses = []
     if since_date:
-        where_clauses.append(f"inspection_date > '{since_date}'")
+        where_clauses.append(f"inspection_date >= '{since_date}'")
     
     params = {
         '$order': 'camis,inspection_date DESC',
@@ -2503,7 +2513,7 @@ def fetch_nyc(since_date=None, limit=200000):
             # NYC critical violations should at least be priority_foundation
             if critical and sev == 'core':
                 sev = 'priority_foundation'
-            inspections[key]['violations'].append([cat, sev, violation_desc[:500]])
+            inspections[key]['violations'].append([cat, sev, violation_desc[:LINE_TEXT_MAX]])
     
     # Convert to standard format
     results = []
@@ -2567,7 +2577,7 @@ def fetch_sf(since_date=None, limit=30000):
     
     where_clauses = ["dba IS NOT NULL"]
     if since_date:
-        where_clauses.append(f"inspection_date > '{since_date}'")
+        where_clauses.append(f"inspection_date >= '{since_date}'")
     
     params = {
         '$where': ' AND '.join(where_clauses),
@@ -2604,7 +2614,7 @@ def fetch_sf(since_date=None, limit=30000):
                     desc = block
                 desc = re.sub(r'^[0-9,.()\[\]a-z\-\s]+(?=[A-Z])', '', desc.strip())
                 if desc and len(desc) > 10:
-                    violations.append(classify_violation(desc[:500]))
+                    violations.append(classify_violation(desc[:LINE_TEXT_MAX]))
 
         # If no parsed violations but violation_count > 0, create generic entry
         violation_count = int(rec.get('violation_count', 0) or 0)
@@ -2682,7 +2692,7 @@ def fetch_austin(since_date=None, limit=100000):
     base_url = 'https://datahub.austintexas.gov/resource/ecmv-9xxi.json'
     where = []
     if since_date:
-        where.append(f"inspection_date > '{since_date}'")
+        where.append(f"inspection_date >= '{since_date}'")
     params = {
         '$order': 'inspection_date DESC',
         '$limit': min(limit or 50000, 50000),
@@ -2844,7 +2854,7 @@ def fetch_boston(since_date=None, limit=None):
             level = (row.get('viol_level') or '').strip()
             sev = BOSTON_LEVEL_SEVERITY.get(level)
             cat, clf_sev, _ = classify_violation(desc)
-            insp['violations'].append([cat, sev or clf_sev, desc[:500]])
+            insp['violations'].append([cat, sev or clf_sev, desc[:LINE_TEXT_MAX]])
 
     results = []
     for insp in inspections.values():
@@ -2934,7 +2944,7 @@ def fetch_seattle(since_date=None, limit=None):
     base_url = 'https://data.kingcounty.gov/resource/r878-4sxa.json'
     where = []
     if since_date:
-        where.append(f"inspection_date > '{since_date}'")
+        where.append(f"inspection_date >= '{since_date}'")
     params = {
         '$order': 'inspection_date DESC, inspection_serial_num',
         '$limit': 50000,
@@ -2976,7 +2986,7 @@ def fetch_seattle(since_date=None, limit=None):
             vtype = (row.get('violation_type') or '').upper()
             sev = 'priority' if vtype == 'RED' else 'core'
             cat, _, _ = classify_violation(desc)
-            insp['violations'].append([cat, sev, desc[:500]])
+            insp['violations'].append([cat, sev, desc[:LINE_TEXT_MAX]])
 
     results = []
     for insp in inspections.values():
@@ -3141,7 +3151,7 @@ def _houston_search_window(session, start, end):
 # an empty Status cell, while actual violations have ordinance text in the
 # tooltip and "Violation" in the Status cell.
 HOUSTON_ROW_RE = re.compile(
-    r"ddrivetip\('(.{10,600}?)'\s*,.*?</a></td>\s*<td[^>]*>(.*?)</td>", re.S)
+    r"ddrivetip\('(.{10,4000}?)'\s*,.*?</a></td>\s*<td[^>]*>(.*?)</td>", re.S)
 HOUSTON_FORM_HEADER_RE = re.compile(
     r'^(Foodborne Illness Risk Factors and Public Health Interventions|'
     r'Good Retail Practices)\s*:?\s*[\d.]*\s*$')
@@ -3174,8 +3184,8 @@ def _houston_fetch_detail(session, f_id, i_id, date_str):
             status_txt = re.sub(r'<[^>]+>', ' ', status)
             status_txt = re.sub(r'\s+', ' ', status_txt).strip()
             if 'Violation' in status_txt:
-                out.append(text[:500])
-            fallback.append(text[:500])
+                out.append(text[:LINE_TEXT_MAX])
+            fallback.append(text[:LINE_TEXT_MAX])
         # If no row carried a "Violation" status the page is either clean
         # (fallback is empty too) or a template variant without status
         # cells — fall back to the non-header tooltips.
@@ -3525,7 +3535,7 @@ def _sa_violation_text(raw_html):
         m = re.match(r'\s*Observation\s*:', t)
         parts = [t[m.end():] if m else t]
     text = ' — '.join(' '.join(p.split()) for p in parts if p.strip())
-    return text[:500]
+    return text[:LINE_TEXT_MAX]
 
 
 def _sa_parse_estab(html):
@@ -3903,9 +3913,9 @@ def _dc_parse_report(html):
         seg = html[i:i + 40000]
         text = re.sub(r'<[^>]+>', '\n', seg)
         text = html_lib.unescape(text)
-        for m in re.finditer(r'^\s*(\d{1,2})\.\s*-\s*(.{10,600}?)$', text, re.M):
+        for m in re.finditer(r'^\s*(\d{1,2})\.\s*-\s*(.{10,4000}?)$', text, re.M):
             desc = re.sub(r'\s+', ' ', m.group(2)).strip()
-            observations.append(desc[:500])
+            observations.append(desc[:LINE_TEXT_MAX])
     return counts, observations
 
 
@@ -4080,7 +4090,7 @@ def fetch_dc(since_date=None, until_date=None, limit=None, fetch_violations=True
             rec.update(risk_score=risk, priority_violations=pv,
                        priority_foundation_violations=pfv, core_violations=cv,
                        total_violations=max(pv + pfv + cv, len(violations)),
-                       violations=[[c, s, str(d)[:500]] for c, s, d in violations])
+                       violations=[[c, s, str(d)[:LINE_TEXT_MAX]] for c, s, d in violations])
 
         done = withv = consecutive_failures = 0
         failed = []
@@ -4411,6 +4421,11 @@ _FL_BOILERPLATE_RE = re.compile(
     r'|Must submit plans .*?\bFL \d{5}(?:-\d{4})?|Plans must be submitted AND approved within \d+ days'
     r'|The direct link to [^.]*? is\s*\S+|(?:Visit|See|go to)\s+(?:https?://|www\.)\S+)\.?', re.I)
 _FL_URL_RE = re.compile(r'\s*\(?(?:https?://|www\.)\S+\)?')
+# The marks a row can carry besides Corrected On-Site and Repeat Violation,
+# as the card words them (counted over 1,529 pages of 2026-12-03..05:
+# Warning 2,227, Time Extended 1,264, Admin Complaint 306).
+FL_ROW_MARKS = {'warning': 'Warning issued.', 'time extended': 'Time extended to correct.',
+                'admin complaint': 'Administrative complaint recommended.'}
 
 
 def _fl_tier(word):
@@ -4465,11 +4480,22 @@ def _fl_line(code, text):
         t += ' Corrected during inspection.'
     if any(f.lower() == 'repeat violation' for f in flags):
         t += ' Repeat violation.'
+    # The other marks the inspector sets on a row ship too (until 2026-12-09
+    # they were dropped, and 'Admin Complaint' is the state's enforcement
+    # step for that finding): 'Warning', 'Time Extended', 'Admin Complaint'.
+    for f in dict.fromkeys(' '.join(f.split()) for f in flags):
+        if _FL_CORRECTED_RE.match(f) or f.lower() == 'repeat violation':
+            continue
+        note = FL_ROW_MARKS.get(f.lower())
+        if note is None and re.fullmatch(r'[A-Za-z][A-Za-z -]{1,30}', f):
+            note = f[0].upper() + f[1:].lower() + '.'
+        if note:
+            t += ' ' + note
     t = t.strip()
     if not t:
         return None
     category, _, _ = classify_violation(t)
-    return [category, tier, t[:600]], kind
+    return [category, tier, t[:LINE_TEXT_MAX]], kind
 
 
 def _fl_detail_page(page):
@@ -4769,7 +4795,7 @@ def fetch_nys(since_date=None, limit=None):
         '$offset': 0,
     }
     if since_date:
-        params['$where'] = f"date > '{str(since_date)[:10]}'"
+        params['$where'] = f"date >= '{str(since_date)[:10]}'"
 
     rows = _socrata_fetch_pages(NYS_URL, params, limit)
     log.info(f"NY State: {len(rows)} facility rows")
@@ -4806,7 +4832,7 @@ def fetch_nys(since_date=None, limit=None):
                 if not desc:
                     continue
                 cat, _, _ = classify_violation(desc)
-                violations.append((cat, sev, f'Item {code}: {desc}'[:500]))
+                violations.append((cat, sev, f'Item {code}: {desc}'[:LINE_TEXT_MAX]))
 
         # Trust the official totals for scoring; fall back to parsed items
         # if the totals are absent.
@@ -4988,7 +5014,7 @@ def fetch_wake(since_date=None, limit=None):
             else:
                 sev = 'core'; cv += 1
             cat, _, _ = classify_violation(desc)
-            violations.append([cat, sev, desc[:500]])
+            violations.append([cat, sev, desc[:LINE_TEXT_MAX]])
 
         city = (fac.get('CITY') or 'Raleigh').strip().title()
         results.append({
@@ -5272,7 +5298,7 @@ def fetch_la(since_date=None, limit=None):
             else:
                 sev = 'core'; cv += 1
             cat, _, _ = classify_violation(desc)
-            violations.append([cat, sev, desc[:500]])
+            violations.append([cat, sev, desc[:LINE_TEXT_MAX]])
 
         name = row.get('FACILITY NAME') or ''
         address = row.get('FACILITY ADDRESS') or ''
@@ -5443,7 +5469,7 @@ def fetch_minneapolis(since_date=None, limit=None):
             else:
                 cv += 1
             cat, _, _ = classify_violation(desc)
-            violations.append([cat, sev, desc[:500]])
+            violations.append([cat, sev, desc[:LINE_TEXT_MAX]])
 
         results.append({
             'name': name.title() if name.isupper() else name,
@@ -5535,7 +5561,7 @@ def fetch_cincinnati(since_date=None, limit=None):
             desc = ' '.join(x for x in [desc.replace('\n', ' ').strip(), comments] if x)
             if not desc:
                 continue  # clean inspection row
-            violations.append(classify_violation(desc[:500]))
+            violations.append(classify_violation(desc[:LINE_TEXT_MAX]))
         risk_score, pv, pfv, cv = calc_risk_score(violations)
 
         results.append({
@@ -5605,7 +5631,7 @@ def fetch_delaware(since_date=None, limit=None):
             desc = ' '.join(x for x in [(v.get('violation') or '').strip(),
                                         (v.get('vio_desc') or '').strip()] if x)
             if desc:
-                violations.append(classify_violation(desc[:500]))
+                violations.append(classify_violation(desc[:LINE_TEXT_MAX]))
         risk_score, pv, pfv, cv = calc_risk_score(violations)
 
         geo = rec.get('geocoded_column') or {}
@@ -5821,7 +5847,7 @@ def fetch_detroit(since_date=None, limit=None):
             else:
                 cv += 1
             cat, _, _ = classify_violation(desc)
-            violations.append([cat, sev, desc[:500]])
+            violations.append([cat, sev, desc[:LINE_TEXT_MAX]])
         risk_score = max(0, 100 - (pv * 5) - (pfv * 2) - (cv * 1))
 
         results.append({
@@ -5992,7 +6018,7 @@ def _sd_violation(v):
         sev = 'priority'
     elif sev == 'priority':
         sev = 'priority_foundation'
-    return [cat, sev, desc[:500]]
+    return [cat, sev, desc[:LINE_TEXT_MAX]]
 
 
 def _sd_facility_records(fac, since, seen_ids):
@@ -6229,7 +6255,7 @@ def fetch_sacramento(since_date=None, limit=None):
         for a in group:
             desc = (a.get('Violation_Description') or '').strip()
             if desc:
-                violations.append(classify_violation(desc[:500]))
+                violations.append(classify_violation(desc[:LINE_TEXT_MAX]))
         _, pv, pfv, cv = calc_risk_score(violations)
 
         street, city, zip_code = _sac_parse_address(fac.get('Facility_Address'))
@@ -6360,7 +6386,7 @@ def _scc_violation(row):
         sev = 'priority_foundation'
     else:
         sev = clf_sev
-    return [cat, sev, text[:500]]
+    return [cat, sev, text[:LINE_TEXT_MAX]]
 
 
 def _scc_feed_newest_date():
@@ -6704,6 +6730,27 @@ def _sc_report(data):
             'grid': grid, 'items': items if summary else form, 'summary': summary}
 
 
+def _sc_balance(text):
+    """The text without brackets the tags left open or shut: "(NOT CORRECTED
+    VERIFICATION REQUIRED. THE VIOLATION ... ENFORCEMENT.)" loses its tags
+    in two cuts and left its ')' behind ("certificate. ). Repeat violation.")."""
+    out, opened = [], []
+    for ch in text:
+        if ch == '(':
+            opened.append(len(out))
+        elif ch == ')':
+            if not opened:
+                continue
+            start = opened.pop()
+            if not re.search(r'[^\s.,;:-]', ''.join(out[start + 1:])):
+                del out[start:]              # an empty '( . )'
+                continue
+        out.append(ch)
+    for start in reversed(opened):
+        del out[start]
+    return ''.join(out)
+
+
 def _sc_line(item, title, tier_word, notes):
     """One cited section -> [category, tier, plain text]: the inspector's
     words with the state's tags turned into the card's wording."""
@@ -6714,6 +6761,7 @@ def _sc_line(item, title, tier_word, notes):
     flags = [bool(m.group(1)) for m in _SC_STATUS_RE.finditer(t)]
     t = _SC_STATUS_RE.sub(' ', t)
     t = t.replace('[', ' ').replace(']', ' ').replace('*', ' ')
+    t = _sc_balance(t)
     t = re.sub(r'\s+([.,;:])', r'\1', re.sub(r'\s+', ' ', t)).strip(' -;,–\x96')
     t = re.sub(r'\.{2,}', '.', t)
     if not t:
@@ -6727,7 +6775,7 @@ def _sc_line(item, title, tier_word, notes):
     t = t.strip()
     tier = SC_TIERS.get(tier_word or '', 'core')          # chapter 8 / 9 rules print no tier
     category, _, _ = classify_violation(t)
-    return [category, tier, t[:600]]
+    return [category, tier, t[:LINE_TEXT_MAX]]
 
 
 def _sc_check(rec, rep):
@@ -7436,7 +7484,7 @@ def fetch_omaha(since_date=None, limit=None):
         violations = []
         for num, title in report['out_items']:
             cat, _, _ = classify_violation(title)
-            violations.append([cat, sev[num], title[:500]])
+            violations.append([cat, sev[num], title[:LINE_TEXT_MAX]])
         rating = (a.get('rating') or '').strip().upper()
         if rating not in ('A', 'B', 'C', 'D', 'F'):
             rating = (report.get('rating') or '').strip().upper()
@@ -7727,7 +7775,7 @@ def _snhd_violations(resolved, demerits_by_sev=True):
         # observations/good-practice notes.
         sev = 'priority' if dem >= 5 else ('priority_foundation' if dem >= 3 else 'core')
         cat, _, _ = classify_violation(desc)
-        out.append([cat, sev, desc[:500]])
+        out.append([cat, sev, desc[:LINE_TEXT_MAX]])
     return out
 
 
@@ -8608,7 +8656,7 @@ def _mhd_parse_detail_html(html):
             text = re.sub(r'\s+', ' ', text).strip()
             if len(text) > 5 and not text.lower().startswith('no observation')\
                     and 'window.seenitemnums' not in text.lower():
-                observations.append(text[:500])
+                observations.append(text[:LINE_TEXT_MAX])
                 continue
             bare = _MHD_BARE_ITEM_RE.match(text)
             if bare:
@@ -8628,7 +8676,7 @@ def _mhd_parse_detail_html(html):
         text = html_lib.unescape(text)
         text = re.sub(r'\s+', ' ', text).strip()
         if len(text) > 5:
-            observations.append(f"{item_num}: {text}"[:500])
+            observations.append(f"{item_num}: {text}"[:LINE_TEXT_MAX])
     return observations
 
 
@@ -10947,7 +10995,7 @@ def _oc_violation_rows(parsed):
             text += f": {observation}"
         category, severity, _ = classify_violation(f"{v['title']} {observation}")
         severity = OC_TAG_SEVERITY.get((v.get('tag') or '').upper(), severity)
-        rows.append([category, severity, text[:500]])
+        rows.append([category, severity, text[:LINE_TEXT_MAX]])
     return rows
 
 
@@ -11433,7 +11481,7 @@ def _richardson_parse_report(html):
         else:
             sev = 'core'
         cat, _, _ = classify_violation(desc)
-        violations.append((cat, sev, desc[:500]))
+        violations.append((cat, sev, desc[:LINE_TEXT_MAX]))
     return violations
 
 
@@ -12470,7 +12518,7 @@ def _ga_violation(line):
         text += ' (repeat violation)'
     if not text.strip():
         return None
-    text = text[:500]
+    text = text[:LINE_TEXT_MAX]
     cat, _, _ = classify_violation(text)
     return [cat, _ga_severity(line[1], line[2] if len(line) > 2 else ''), text]
 
@@ -12721,7 +12769,7 @@ def _la_build_factory(aux):
                 continue
             violations = []
             for sev, number, title, repeat in items:
-                text = (title + (' (repeat violation)' if repeat else ''))[:500]
+                text = (title + (' (repeat violation)' if repeat else ''))[:LINE_TEXT_MAX]
                 violations.append([classify_violation(text)[0], sev, text])
             risk, pv, pfv, cv = calc_risk_score(violations)
             sid = f'lald_{insp_id}'
@@ -12836,7 +12884,7 @@ def _la_enrich_factory(aux):
                     text = f'{title}: {narrative}' if narrative else title
                     if repeat:
                         text += ' (repeat violation)'
-                    text = text[:500]
+                    text = text[:LINE_TEXT_MAX]
                     violations.append([classify_violation(text)[0], sev, text])
                 risk, pv, pfv, cv = calc_risk_score(violations)
                 rec.update({'violations': violations, 'risk_score': risk, 'priority_violations': pv,
@@ -13456,7 +13504,7 @@ def _mcesd_violation(chunk, problems=None):
         if detail.lower().strip('.') == title.lower().strip('.'):
             detail = ''                      # the code phrase merely repeats the item title
         text = f'{title}: {detail}' if title and detail else (title or detail)
-        out.append((number, title, severity, text[:500]))
+        out.append((number, title, severity, text[:LINE_TEXT_MAX]))
     return out
 
 
@@ -14352,7 +14400,7 @@ def _harris_violation(item):
     text = f'{num}. {title}' if num not in (None, '') else title
     severity = HARRIS_GROUP_SEVERITY.get(str(item.get('violationGroup') or '').strip().upper())
     cat, classifier_severity, _ = classify_violation(text)
-    return [cat, severity or classifier_severity, text[:500]]
+    return [cat, severity or classifier_severity, text[:LINE_TEXT_MAX]]
 
 
 def _harris_demerits(items):
@@ -15521,7 +15569,7 @@ def _hh_violations(items, cfg=None):
                         f"citation without a tier: severity {c.get('severity')!r}, category "
                         f"{(category.get('description') if isinstance(category, dict) else category)!r}, "
                         f"item {title[:60]!r}")
-            out.append([cat, stated or sev, text[:500]])
+            out.append([cat, stated or sev, text[:LINE_TEXT_MAX]])
     if cfg.get('merge_same_observation'):
         # One observation filed under two paragraphs of a rule (a sink used
         # for something else: 5-205.11(A) and (B)) prints the same line
@@ -16883,7 +16931,7 @@ def _mck_violations(attrs):
         else:
             desc = f'{MCK_NO_OBSERVATION_TITLES.get(number, title)} {MCK_NO_OBSERVATION}'
         cat, _, _ = classify_violation(desc)
-        violations.append([cat, sev, desc[:500]])
+        violations.append([cat, sev, desc[:LINE_TEXT_MAX]])
     return violations
 
 
@@ -18146,7 +18194,7 @@ def _napa_violations(report):
         notes = ' '.join(report['observations'].get(n, []))
         text = f'{title}: {notes}' if notes else title
         cat, _, _ = classify_violation(text)
-        out.append([cat, tier, text[:500]])
+        out.append([cat, tier, text[:LINE_TEXT_MAX]])
     return out, None
 
 
@@ -18563,7 +18611,7 @@ def _sonoma_violations(items):
             tier = 'core'
         text = f'{title}: {comments}' if comments else title
         cat, _, _ = classify_violation(text)
-        out.append([cat, tier, text[:500]])
+        out.append([cat, tier, text[:LINE_TEXT_MAX]])
     return out
 
 
@@ -20189,7 +20237,7 @@ def _cc_violations(rows):
         if not text:
             text = 'Item cited on the inspection report'
         cat, _, _ = classify_violation(text)
-        out.append([cat, CC_POINT_SEVERITY[points], text[:500]])
+        out.append([cat, CC_POINT_SEVERITY[points], text[:LINE_TEXT_MAX]])
     return out
 
 
@@ -20881,7 +20929,7 @@ def _abl_violations(items):
             title = ABL_SEWAGE_TITLE
         ref = ' '.join(str(item.get('itemReference') or '').split()) or title.lower()
         cited[ref] = max(cited.get(ref, 0), ABL_SEVERITY_POINTS[severity])
-        text = (f'{title}: {notes}' if notes and notes.lower() != title.lower() else title)[:500]
+        text = (f'{title}: {notes}' if notes and notes.lower() != title.lower() else title)[:LINE_TEXT_MAX]
         if (severity, text.lower()) in seen:
             continue
         seen.add((severity, text.lower()))
@@ -21855,7 +21903,7 @@ def _io_parse_report(page, iso_date):
         if not text:
             raise ValueError('a violation row has neither a title nor an observation')
         cat, _sev, _ = classify_violation(text)
-        out.append([cat, IO_TIER[label], text[:500]])
+        out.append([cat, IO_TIER[label], text[:LINE_TEXT_MAX]])
     return out
 
 
@@ -22463,7 +22511,7 @@ def _pa_violation(code, title, comment):
     else the keyword tier."""
     comment = re.sub(r'^[-\s]+', '', comment or '')
     text = f'{title}: {comment}' if title and comment else (title or comment)
-    text = re.sub(r'\s+', ' ', text).strip()[:500]
+    text = re.sub(r'\s+', ' ', text).strip()[:LINE_TEXT_MAX]
     cat, kw_tier, _ = classify_violation(text)
     tier = _pa_code_tier(code) or kw_tier
     return [cat, tier, text]
@@ -22824,7 +22872,7 @@ def _sfi_name(name):
 def _sfi_violation(site, code, title, comment):
     comment = re.sub(r'^[-\s]+', '', comment or '')
     comment = re.sub(r'^Observation:\s*', '', comment)
-    text = re.sub(r'\s+', ' ', f'{title}: {comment}' if title and comment else (title or comment)).strip()[:500]
+    text = re.sub(r'\s+', ' ', f'{title}: {comment}' if title and comment else (title or comment)).strip()[:LINE_TEXT_MAX]
     cat, kw_tier, _ = classify_violation(text)
     tier = kw_tier if site['scored'] else (_pa_code_tier(code) or kw_tier)
     return [cat, tier, text]
@@ -23235,7 +23283,7 @@ def _sgf_line(li):
     t = _sgf_text(li)
     t = re.sub(r'^Observed\s*:?\s*', '', t, flags=re.I)
     t = SGF_ADVICE_RE.sub('', t).strip(' .')
-    return t[:500]
+    return t[:LINE_TEXT_MAX]
 
 
 def _sgf_split_addr(addr):
@@ -23558,7 +23606,7 @@ def _phl_violations(items):
     for n in sorted(items):
         if not 1 <= n <= 54:
             continue
-        text = re.sub(r'\s+', ' ', ' '.join(items[n])).strip()[:500]
+        text = re.sub(r'\s+', ' ', ' '.join(items[n])).strip()[:LINE_TEXT_MAX]
         cat, kw_tier, _ = classify_violation(text)
         tier = fda2013_item_tier(n) or kw_tier
         if n == 49 and not PHL_BACKFLOW_RE.search(text):
@@ -24055,7 +24103,7 @@ def _nc_line(item, title, comment):
         # the item's title names backflow devices: judge the inspector's words
         if item == NC_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(text):
             tier = 'core'
-    return [cat, tier or kw_tier, text[:600]]
+    return [cat, tier or kw_tier, text[:LINE_TEXT_MAX]]
 
 
 def _nc_score(text):
@@ -24473,7 +24521,7 @@ def _sl_build(est, row, lines, url):
     for code, text, critical, occ, title in lines:
         tier = _sl_tier(code, critical)
         body = f"{title.rstrip('*').rstrip('.').strip()}: {text}" if title else text
-        violations.append([classify_violation(body)[0], tier, body[:600]])
+        violations.append([classify_violation(body)[0], tier, body[:LINE_TEXT_MAX]])
     pv = sum(1 for v in violations if v[1] == 'priority')
     pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
     cv = len(violations) - pv - pfv
@@ -24781,7 +24829,7 @@ def _marin_build(rows):
         if key in seen:
             continue
         seen.add(key)
-        violations.append([classify_violation(body)[0], _marin_tier(sec, major), body[:600]])
+        violations.append([classify_violation(body)[0], _marin_tier(sec, major), body[:LINE_TEXT_MAX]])
     pv = sum(1 for v in violations if v[1] == 'priority')
     pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
     cv = len(violations) - pv - pfv
@@ -25487,7 +25535,7 @@ def _ok_violations(items):
             unknown.append(title)
             shown = title
             tier = classify_violation(title)[1]
-        body = f'{shown}: {note}'[:500] if note else shown
+        body = f'{shown}: {note}'[:LINE_TEXT_MAX] if note else shown
         if body in seen:
             continue
         seen.add(body)
@@ -25884,7 +25932,7 @@ def _mi_line(d):
         words = title
         if not words or has_active_pest_or_sewage(words) or _mi_title_names_pest(words):
             words = f'Food Code {code}' if code else 'Violation cited'
-    return MI_TIERS.get(g('PfcFlag').upper()), _mi_sentence(words)[:500]
+    return MI_TIERS.get(g('PfcFlag').upper()), _mi_sentence(words)[:LINE_TEXT_MAX]
 
 
 def _mi_sentence(s):
@@ -26373,7 +26421,7 @@ def _lake_record(fac, insp, report):
     insp_id, date, itype = insp
     violations, unknown = [], 0
     for item, tier, code, words in report['lines']:
-        text = _mi_sentence(words)[:500] if words else (f'Food Code {code}' if code else f'Form item {item}')
+        text = _mi_sentence(words)[:LINE_TEXT_MAX] if words else (f'Food Code {code}' if code else f'Form item {item}')
         cat, kw_tier, _ = classify_violation(text)
         if tier is None:
             unknown += 1
@@ -27093,7 +27141,7 @@ def _jcdh_detail(page):
                     critical = 'color="Red"' in tr
                 tier = 'priority' if critical else 'core'
                 for code, words, standard in _jcdh_citations(cells.get('Remarks', '')):
-                    text = _jcdh_line(code, words, standard)[:600]
+                    text = _jcdh_line(code, words, standard)[:LINE_TEXT_MAX]
                     violations.append([classify_violation(text)[0], tier, text])
         inspections.append({'date': _jcdh_iso(date.group(1)) if date else '', 'score': int(score.group(1)),
                             'type': ' '.join((itype.group(1) if itype else '').split()),
@@ -27705,7 +27753,7 @@ def _bal_build(fac, date, rep):
         tier = 'priority' if crit else 'core'
         lines = words.get(item) or words.get(re.sub(r'[ab]$', '', item)) or [BAL_ITEM_TITLES.get(item, f'Item {item}')]
         for text in dict.fromkeys(lines):
-            violations.append([classify_violation(text)[0], tier, text[:600]])
+            violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
     pv = sum(1 for i in cited if i in BAL_CRITICAL_ITEMS)
     cv = len(cited) - pv
     score = max(0, 100 - 5 * pv - cv)
@@ -28052,7 +28100,7 @@ def _cam_record(fac, insp, report):
     violations = []
     for item, code, words in report['lines']:
         words = CAM_REPEAT_PREFIX_RE.sub('', words)
-        text = _mi_sentence(words)[:500] if words else (f'N.J.A.C. {code}' if code else f'Form item {item}')
+        text = _mi_sentence(words)[:LINE_TEXT_MAX] if words else (f'N.J.A.C. {code}' if code else f'Form item {item}')
         cat, _kw, _ = classify_violation(text)
         violations.append([cat, _cam_item_tier(item, words), text])
     pv = sum(1 for v in violations if v[1] == 'priority')
@@ -28501,7 +28549,7 @@ def _ec_line(v, scale):
         shown = EC_SEWAGE_TITLE
     else:
         shown = title
-    return [category, tier, (f'{shown}: {obs}' if obs else shown)[:500]]
+    return [category, tier, (f'{shown}: {obs}' if obs else shown)[:LINE_TEXT_MAX]]
 
 
 def _ec_record(cfg, fac, insp):
@@ -28712,7 +28760,7 @@ def _mc_violations(viol, item_re=None):
     for n in sorted(items):
         title, notes = items[n]
         title = title[:1].upper() + title[1:]
-        text = (f'{title}: {notes}' if notes else title)[:500]
+        text = (f'{title}: {notes}' if notes else title)[:LINE_TEXT_MAX]
         cat, kw_tier, _ = classify_violation(text)
         tier = CO_ITEM_TIERS.get(n) or FDA_FORM_EXTRA_TIERS.get(n) or kw_tier
         # the item's title names backflow devices: judge the inspector's words only
@@ -29068,7 +29116,7 @@ def _me_violations(lines):
     PHF not maintained at 41 F or less.')."""
     out = []
     for crit, text in lines:
-        text = text[:500]
+        text = text[:LINE_TEXT_MAX]
         cat = classify_violation(text)[0]
         out.append([cat, 'priority' if crit else 'core', text])
     return out
@@ -29369,7 +29417,7 @@ def _vt_violations(lines):
     """[category, tier, 'NN: rule words'] per cited line."""
     out = []
     for ln in lines:
-        text = f"{ln['item']}: {ln['code']} {ln['words']}".strip()[:500]
+        text = f"{ln['item']}: {ln['code']} {ln['words']}".strip()[:LINE_TEXT_MAX]
         out.append([classify_violation(text)[0], 'priority' if ln['critical'] else 'core', text])
     return out
 
@@ -29828,8 +29876,10 @@ def fetch_rhode_island(since_date=None, limit=None):
 # where it prints several ("Controlling Pests (Pf, C)") the tier is the
 # Food Code's for the cited paragraph when the citation names one
 # (_pa_code_tier), else the keyword tier when it is one of those printed,
-# else the least severe printed. A line ships as the inspector's words; the
-# provision's title is the fallback and never when it names pests or sewage.
+# else the least severe printed. A line ships as the inspector's words, one
+# line per comment (a provision can carry several rows, one per thing
+# found); the provision's title is the fallback and never when it names
+# pests or sewage.
 # Rows with no name, address or date (about a fifth of the dataset, cases
 # the city never dated) cannot ship. Schools, day care, churches, shelters,
 # camps and pharmacies are left out by name (no type field), as are the
@@ -29896,7 +29946,13 @@ def _camb_build(rows):
         return None, 'school, church, camp or pharmacy by name'
     if CAMB_ADDRESS_NAME_RE.match(name):
         return None, 'a building, not a food business'
-    violations, seen = [], set()
+    # Every comment ships; each provision scores once, at its most severe
+    # tier. Until 2026-12-09 only the first comment under a provision
+    # shipped: Dig Inn's 2026-09-15 visit wrote nine cold-holding, cleaning
+    # and floor comments under three provisions and the card showed seven
+    # lines (the source QA audit found it).
+    violations, seen, code_tier = [], set(), {}
+    rank = {'priority': 0, 'priority_foundation': 1, 'core': 2}
     for r in rows:
         code = q(r.get('code_number')).replace('\xa0', ' ')
         if not code:
@@ -29904,17 +29960,21 @@ def _camb_build(rows):
         words = q(CAMB_EMAIL_RE.sub('', str(r.get('inpector_comments') or '')))    # inspectors sign with their address
         tier, title = _camb_tier(code, r.get('code_description'), words)
         key = re.sub(r'\s+', '', code)
-        if key in seen:
-            continue
-        seen.add(key)
+        if key not in code_tier or rank.get(tier, 3) < rank.get(code_tier[key], 3):
+            code_tier[key] = tier
         if not words:
+            if key in seen:
+                continue                    # a second untitled row of the same provision says nothing new
             words = title
             if not words or has_active_pest_or_sewage(words) or _mi_title_names_pest(words):
                 words = f'Food Code {code}'
-        violations.append([classify_violation(words)[0], tier, words[:600]])
-    pv = sum(1 for v in violations if v[1] == 'priority')
-    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
-    cv = len(violations) - pv - pfv
+        seen.add(key)
+        line = [classify_violation(words)[0], tier, words[:LINE_TEXT_MAX]]
+        if line not in violations:
+            violations.append(line)
+    pv = sum(1 for t in code_tier.values() if t == 'priority')
+    pfv = sum(1 for t in code_tier.values() if t == 'priority_foundation')
+    cv = len(code_tier) - pv - pfv
     lat = lng = None
     try:
         lat, lng = float(head.get('latitude')), float(head.get('longitude'))
@@ -29934,7 +29994,7 @@ def _camb_build(rows):
         'priority_violations': pv,
         'priority_foundation_violations': pfv,
         'core_violations': cv,
-        'total_violations': len(violations),
+        'total_violations': len(code_tier),
         'violations': violations,
         'inspection_type': 'Sanitary Inspection',
         'results': 'No violations cited' if not violations else '',
@@ -30199,7 +30259,7 @@ def _boco_build(rows):
         seen.add(text)
         tier, how = _boco_tier(text)
         basis[how] += 1
-        violations.append([classify_violation(text)[0], tier, text[:600]])
+        violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
     try:
         index = int(float(head.get('score')))
     except (TypeError, ValueError):
@@ -30766,7 +30826,7 @@ def _sxf_lines(rows):
         seen.add((code, words))
         tier = 'priority' if str(r.get('CRITICAL') or '').strip().upper() == 'Y' else 'core'
         text = f'{title}: {words}' if words else title
-        out.append([classify_violation(text)[0], tier, text[:600]])
+        out.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
     return out
 
 
@@ -31478,7 +31538,7 @@ def _mendo_lines(report):
             text = text[:1].upper() + text[1:]
         tier = ('priority' if item in major
                 else 'priority_foundation' if item <= MENDO_RISK_FACTOR_MAX else 'core')
-        violations.append([classify_violation(text)[0], tier, text[:500]])
+        violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
     return violations, MENDO_SUSPENSION_ITEM in report['out']
 
 
@@ -31884,7 +31944,7 @@ def _fres_record(rep, doc_id, listed_name=''):
                 title = f'CalCode form item {item} marked out'
             text = title
         tier = 'priority_foundation' if item in CA_RISK_FACTOR_ITEMS else 'core'
-        violations.append([classify_violation(text)[0], tier, text[:500]])
+        violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
     score, pv, pfv, cv = calc_risk_score(violations)
     imminent = any(_fres_item_no(k) == FRES_IMMINENT_ITEM for k in rep['cited'])
     if imminent:
@@ -32198,7 +32258,7 @@ def _como_violations(viol):
             text = title
         tier, how = _como_tier(v[1], text)
         by_keyword += how == 'keyword'
-        out.append([classify_violation(text)[0], tier, text[:500]])
+        out.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
     return out, by_keyword
 
 
@@ -33134,7 +33194,7 @@ def _hsp_violations(lines):
             text = f'{head} {title.capitalize()}'.strip()
         else:
             text = f'Food Code {code}'.strip() if code else 'Food Code violation'
-        violations.append([classify_violation(text)[0], tier, text[:500]])
+        violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
     pv = sum(1 for t in worst.values() if t == 'priority')
     pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
     cv = sum(1 for t in worst.values() if t == 'core')
@@ -33739,7 +33799,7 @@ def _mari_build(lines):
             text = f'{head} {sec.group(2)}'
         else:
             text = f'Food Code section {sec.group(1)}' if sec else 'Food Code violation'
-        violations.append([classify_violation(text)[0], tier, text[:500]])
+        violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
     pv = sum(1 for t in worst.values() if t == 'priority')
     pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
     cv = sum(1 for t in worst.values() if t == 'core')
@@ -34029,7 +34089,7 @@ def _ar_violations(items):
     out, by_item = [], {}
     for code, title, comment in items:
         comment = re.sub(r'^[-\s]+', '', comment or '')
-        text = re.sub(r'\s+', ' ', f'{title}: {comment}' if title and comment else (title or comment)).strip()[:500]
+        text = re.sub(r'\s+', ' ', f'{title}: {comment}' if title and comment else (title or comment)).strip()[:LINE_TEXT_MAX]
         cat, kw_tier, _ = classify_violation(text)
         item = _ar_item(code, title)
         tier = (CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item)) if item else None
@@ -35079,19 +35139,40 @@ def _sql_json(value):
     return _sql_quote(json.dumps(value, separators=(',', ':'), ensure_ascii=True, default=str))
 
 
-D1_VIOLATION_LINES = 20   # lines stored per inspection (400 characters each)
+# What D1 stores of one inspection's lines. Until 2026-12-09 it was 20 lines
+# of 400 characters, so the site showed the start of a long note and none of
+# a long report's 21st finding (565 November inspections had more). Now every
+# line, whole, up to D1_VIOLATION_LINES, inside D1_LINES_JSON_BUDGET escaped
+# characters: one statement may not pass 100 KB (SQLITE_TOOBIG), and a row
+# goes into a statement whole. Past the budget a line keeps D1_LINE_FLOOR.
+D1_VIOLATION_LINES = 100
+D1_LINE_CHARS = LINE_TEXT_MAX
+D1_LINES_JSON_BUDGET = 50_000
+D1_LINE_FLOOR = 200
 
 
 def _d1_violation_lines(violations):
-    """The lines D1 stores for one inspection: the first D1_VIOLATION_LINES
-    in form order, except that a longer list is ordered worst tier first
-    (stable within a tier) so the cut keeps the priority findings — Lubbock
-    checklists run to 70 lines with priority items anywhere on the form."""
+    """The lines D1 stores for one inspection, as [category, tier, text]: all
+    of them in form order, whole, except that a list over D1_VIOLATION_LINES
+    is ordered worst tier first (stable within a tier) so the cut keeps the
+    priority findings (Lubbock checklists run to 70 lines with priority items
+    anywhere on the form), and that the text of the lines past
+    D1_LINES_JSON_BUDGET is shortened, never dropped."""
     lines = [list(v) for v in (violations or [])]
     if len(lines) > D1_VIOLATION_LINES:
         rank = {'priority': 0, 'priority_foundation': 1, 'core': 2}
         lines.sort(key=lambda v: rank.get(v[1] if len(v) > 1 else '', 3))
-    return lines[:D1_VIOLATION_LINES]
+    out, budget = [], D1_LINES_JSON_BUDGET
+    for v in lines[:D1_VIOLATION_LINES]:
+        text = str(v[2])[:D1_LINE_CHARS] if len(v) > 2 else ''
+        room = max(D1_LINE_FLOOR, budget)
+        size = len(json.dumps(text, ensure_ascii=True))
+        while size > room and len(text) > 1:
+            text = text[:max(1, min(len(text) - 1, len(text) * room // size))]
+            size = len(json.dumps(text, ensure_ascii=True))
+        budget -= size
+        out.append([v[0] if v else '', v[1] if len(v) > 1 else ''] + ([text] if len(v) > 2 else []))
+    return out
 
 
 def _d1_report_identity(rest_id, insp):
@@ -35162,8 +35243,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                 _sql_quote(i.get('original_score')),
                 _sql_quote(i.get('inspection_type', '')),
                 _sql_quote(i.get('results', '')),
-                _sql_json([list(v)[:2] + [str(list(v)[2])[:400]]
-                           for v in _d1_violation_lines(i.get('violations'))]),
+                _sql_json(_d1_violation_lines(i.get('violations'))),
                 _sql_quote(str(i.get('source_id') or '').strip()),
                 _sql_quote(i.get('source_url', '')),
             ]) + ')')

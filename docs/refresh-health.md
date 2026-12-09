@@ -53,8 +53,12 @@ the top is the work queue. Tests: `python3 -m unittest tests.test_refresh_health
 | Source **older than 21 days** with no lag note | Stale source or stuck window | If the source's own site is behind, add a `_note_source_lag` note so the report stops flagging it; else treat as a treadmill. |
 | **Pending queue** (Maricopa, Florida) | Designed retry queues | Only a new entry is news. |
 | **Jev** fell back on over 20% of lines | TypeSafe outage, quota or key | Check `TYPESAFE_API_KEY` and the jev block; the refresh fails open, so grades still ship on the regex. |
+| **Source QA** run failed or flagged REVIEW (Saturday's `source-qa.yml`) | The site does not match an official file: a dropped finding, a cut line, a missing inspection, or a checker false alarm | Work through it with `docs/source-qa.md` ("Reviewing a run"): open the unit's packet in the run's artifact, fix the fetcher (with a fixture test) or the allowlist or the checker, and audit the unit again on the branch. A unit stays first in the next plan until it audits clean. |
 
 ## The Monday report
+
+Look at the latest Source QA run too (`gh api repos/<repo>/actions/workflows/source-qa.yml/runs?per_page=1`):
+its summary lists every unit audited and its verdict.
 
 Post a short note in the project thread: what was fixed and merged, what was
 dispatched, what is left and why (waiting on a give-up, an owner decision,
