@@ -1038,6 +1038,56 @@ class ExpansionParseTests(unittest.TestCase):
         self.assertIn('Observed staff washing dishes and not sanitizing them',
                       dp._mhd_parse_detail_html(_fixture_html('detail_va_henrico.html'))[0])
 
+    def test_an_item_marked_out_with_no_comment_ships_its_title(self):
+        # Tennessee prints a bare 'NN:' for an OUT item the inspector wrote
+        # nothing under; the title comes from the compliance grid. Item 99
+        # is bare but not OUT in the grid, so it ships nothing.
+        obs = dp._mhd_parse_detail_html(_fixture_html('detail_tn_followup_titles.html'))
+        self.assertEqual(obs, [
+            '37: Contamination prevented during food preparation, storage and display',
+            '38: Insects, rodents, and animals not present',
+            '45: Food and nonfood-contact surfaces cleanable, properly designed, constructed, and used',
+            '46: Warewashing facilities, installed, maintained, used, test strips',
+            '47: Nonfood-contact surfaces clean',
+            '52: Wastewater properly disposed',
+            '53: Physical facilities installed, maintained, and clean',
+        ])
+        self.assertTrue(all(isinstance(t, dp._MHDTitleLine) for t in obs))
+        # a title is never a finding of its own: no F, no C, and the pest
+        # item reads as the registered cited-pest title
+        self.assertIsNone(dp._text_cap('|||'.join(obs)))
+        import jev_reader
+        self.assertEqual(jev_reader.cited_pest_item(obs[1]), 'pests_unspecified')
+        # an inspector's words still win: a page with text keeps it as before
+        self.assertEqual(len(dp._mhd_parse_detail_html(_fixture_html('detail_ccbh.html'))), 6)
+
+    def test_item_titles_take_safe_wording(self):
+        for title, want in (('Insects, rodents, and animals not present', dp.MHD_PEST_ITEM_TITLE),
+                            ('Presence of live insects, rodents, and other pests', dp.MHD_PEST_ITEM_TITLE),
+                            ('Sewage and waste water properly disposed', dp.MHD_SEWAGE_ITEM_TITLE),
+                            ('  Nonfood-contact surfaces clean. ', 'Nonfood-contact surfaces clean')):
+            self.assertEqual(dp._mhd_item_title(title), want, title)
+            self.assertIsNone(dp._text_cap(f'38: {dp._mhd_item_title(title)}'), title)
+        self.assertEqual(dp._mhd_out_item_titles('<p class="observations-text">37: </p>'), {})
+
+    def test_a_title_line_is_never_rewritten(self):
+        texts = dp._MHDObservations(
+            dp._mhd_parse_detail_html(_fixture_html('detail_tn_followup_titles.html')))
+
+        class Session:
+            pass
+        rec = {'source_id': 'X', 'original_score': 95, 'risk_score': 95}
+        with mock.patch.object(dp, '_mhd_fetch_inspection_detail', return_value=texts), \
+             mock.patch.object(dp, '_mhd_session', return_value=Session()), \
+             mock.patch.object(dp.time, 'sleep'):
+            fetched, failed = dp._mhd_fetch_details_bulk(
+                'tennessee', [rec], rewrite_line=lambda t: 'REWRITTEN')
+        self.assertEqual((fetched, failed), (1, []))
+        self.assertEqual(rec['total_violations'], 7)
+        self.assertEqual(rec['violations'][0][2],
+                         '37: Contamination prevented during food preparation, storage and display')
+        self.assertEqual(rec['risk_score'], 95)   # the state's score stands
+
     def test_scores_from_the_detail_pass_for_no_score_jurisdictions(self):
         # 'none' / 'demerit': the risk score is calc_risk_score over the lines
         texts = dp._mhd_parse_detail_html(_fixture_html('detail_ccbh.html'))
