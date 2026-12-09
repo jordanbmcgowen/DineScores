@@ -562,7 +562,9 @@ middleware.
   audit, then units that failed or need review (until clean), then the most
   overdue (big sources every 4 weeks, small every 16), at most one per
   state until every state with an overdue unit has one; MHD units are
-  capped by the portal's ban windows. Only SETTLED days
+  capped by the portal's ban windows. A run that reads through the relay
+  (MHD, Las Vegas, Orange County) waits in the `data-refresh` group; any
+  other starts at once. Only SETTLED days
   are compared: before the day after which a refresh would re-read
   (`settled_days`, from the unit's re-read margin), so a late posting is
   not a miss. `data/qa/allowlist.json` holds what is not a finding

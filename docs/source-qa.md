@@ -120,9 +120,12 @@ Saturday (GitHub starts it in the afternoon), about 25 units:
 Caps: 16 MyHealthDepartment tenants and about 500 of their detail pages a
 run (they share the portal's ban windows, and they run one after another
 through the relay), whole-list sources (Maricopa, Oklahoma, Salt Lake ...)
-150 minutes summed, the rest four at a time. The run shares the refresh's
-`data-refresh` concurrency group, so it never reads a portal beside a
-refresh. `data/qa/audit_log.json` (committed by the scheduled run) records
+150 minutes summed, the rest four at a time. A run whose units read
+through the relay (any MyHealthDepartment tenant, Las Vegas, Orange County;
+`source_qa.py relay`) waits in the refresh's `data-refresh` concurrency
+group, so it never reads a portal beside a refresh; any other run starts at
+once, beside whatever the refresh is doing, so a pull request's audit never
+waits behind a day of queued backfills. `data/qa/audit_log.json` (committed by the scheduled run) records
 each unit's last audit; `data/qa/source_sizes.json` (restaurants per source
 label and state in D1, re-counted each run) sizes the intervals.
 

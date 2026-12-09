@@ -1991,6 +1991,20 @@ def cmd_plan(args):
             print(f"{c['unit']:32} {c['state']:3} {c['why']}")
 
 
+def uses_relay(dp, names):
+    """True when any of these units reads a source the refresh reaches through
+    the site's relay (the MyHealthDepartment portal, SNHD): such an audit
+    shares the portal's ban windows with the refresh and must wait for it.
+    Any other unit can run beside a refresh."""
+    units = inventory(dp)
+    runs = [units[n]['run'] if n in units else n for n in names]
+    return bool(runs) and dp._wants_portal_sources(runs)
+
+
+def cmd_relay(args):
+    print('true' if uses_relay(load_pipeline(), args.units or []) else 'false')
+
+
 def cmd_audit(args):
     dp = load_pipeline()
     units = inventory(dp)
@@ -2207,6 +2221,9 @@ def main(argv=None):
     a.add_argument('--update-log', help='write the audit log here (data/qa/audit_log.json)')
     a.add_argument('--fail-on-fail', action='store_true')
     a.set_defaults(func=cmd_audit)
+    a = sub.add_parser('relay', help="print true when any unit reads through the portal relay")
+    a.add_argument('--units', nargs='*')
+    a.set_defaults(func=cmd_relay)
     a = sub.add_parser('affected')
     a.add_argument('--base', default='origin/main')
     a.add_argument('--head', default='HEAD')

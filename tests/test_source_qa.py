@@ -360,6 +360,21 @@ class PlanTest(unittest.TestCase):
         self.assertEqual([p['unit'] for p in picked][:2], ['u2', 'u3'])
 
 
+class RelayTest(unittest.TestCase):
+    """Only an audit that reads through the relay waits for the refresh."""
+
+    def test_portal_units_use_the_relay(self):
+        units = q.inventory(DP)
+        mhd = next(n for n, u in units.items() if u['kind'] == 'mhd')
+        self.assertTrue(q.uses_relay(DP, [mhd]))
+        self.assertTrue(q.uses_relay(DP, ['florida', 'vegas']))         # SNHD
+        self.assertTrue(q.uses_relay(DP, ['orangecounty']))
+
+    def test_other_units_do_not(self):
+        self.assertFalse(q.uses_relay(DP, ['florida', 'cambridge', 'vermont', 'chicago']))
+        self.assertFalse(q.uses_relay(DP, []))
+
+
 class DiffTest(unittest.TestCase):
     def test_comment_and_blank_changes_are_ignored(self):
         diff = ('--- a/dinescores_pipeline.py\n+++ b/dinescores_pipeline.py\n'
