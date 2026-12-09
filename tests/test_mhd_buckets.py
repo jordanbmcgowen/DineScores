@@ -1121,6 +1121,26 @@ class ExpansionParseTests(unittest.TestCase):
                          '37: Contamination prevented during food preparation, storage and display')
         self.assertEqual(rec['risk_score'], 95)   # the state's score stands
 
+    def test_tennessee_lines_take_the_form_items_tier_and_keep_the_score(self):
+        cfg = dp.MHD_METRO_JURISDICTIONS['tennessee:rest']
+        self.assertEqual(cfg['tiers'], 'wv-form')
+        texts = dp._MHDObservations(
+            dp._mhd_parse_detail_html(_fixture_html('detail_tn_followup_titles.html')))
+
+        class Session:
+            pass
+        rec = {'source_id': 'X', 'original_score': 95, 'risk_score': 95}
+        with mock.patch.object(dp, '_mhd_fetch_inspection_detail', return_value=texts), \
+             mock.patch.object(dp, '_mhd_session', return_value=Session()), \
+             mock.patch.object(dp.time, 'sleep'):
+            dp._mhd_fetch_details_bulk(
+                'tennessee', [rec], tier_of=dp.MHD_TIER_READERS[cfg['tiers']],
+                form_score_of=dp.MHD_FORM_SCORERS[cfg['tiers']])
+        tiers = {v[2].split(':')[0]: v[1] for v in rec['violations']}
+        self.assertEqual(tiers['37'], 'core')     # keywords said priority
+        self.assertEqual(tiers['52'], 'priority')
+        self.assertEqual(rec['risk_score'], 95)
+
     def test_scores_from_the_detail_pass_for_no_score_jurisdictions(self):
         # 'none' / 'demerit': the risk score is calc_risk_score over the lines
         texts = dp._mhd_parse_detail_html(_fixture_html('detail_ccbh.html'))

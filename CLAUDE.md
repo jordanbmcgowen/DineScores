@@ -2941,7 +2941,9 @@ read yet. The ones worth building next:
   `scripts/mhd_probe.py --terms` measures). Rows from a city a metro bucket
   reads are dropped (`city_deny`, the reverse of `city_allow`, built from
   `TN_METRO_CITIES`) and rows with no city too. About 1,200 detail pages a
-  week. `metro` is ''.
+  week. `metro` is ''. Every Tennessee bucket is `'tiers': 'wv-form'`
+  (2026-12-09), labels only: a line takes its 2017 FDA form item's usual
+  tier (keywords had called a core item Serious); the state's score stands.
 
 - **Kankakee County IL is the older Tyler template: its date filter is
   ignored.** `fetch_kankakee` (`KK_`, group 'Kankakee County IL', Sundays,

@@ -249,12 +249,17 @@ DFW_JURISDICTIONS = {
 def _mhd_tn_bucket(metro, cities):
     """MHD_METRO_JURISDICTIONS entry for one Tennessee metro (see the note
     above): search_terms = city_allow = the metro's city names, spelled the
-    way the portal spells them ('Mt. Juliet', 'La Vergne', 'Soddy Daisy')."""
+    way the portal spells them ('Mt. Juliet', 'La Vergne', 'Soddy Daisy').
+    'tiers' 'wv-form' (2026-12-09) only labels a line: Tennessee prints the
+    2017 FDA form ('NN: <words>', no section), so each line takes its item's
+    usual tier, where keywords had called '37: Contamination prevented ...'
+    (a core item, one point of a 95) Serious. The state's score stands."""
     return {'path': 'tennessee', 'display_name': f'Tennessee DOH ({metro})',
             'default_city': metro, 'state': 'TN', 'score_scale': '100',
             'metro': metro, 'programs': ['Food Service Establishment'],
             'purposes': ['Routine', 'Follow-Up'], 'window_days': 1,
-            'search_terms': list(cities), 'city_allow': list(cities)}
+            'search_terms': list(cities), 'city_allow': list(cities),
+            'tiers': 'wv-form'}
 
 
 # The rest of Tennessee (2026-12-03). A searchStr also matches the ZIP
