@@ -19,6 +19,9 @@ name: Source QA
 run-name: "Source QA: ${{ inputs.units || 'weekly rotation' }} (${{ inputs.mode || 'live' }})"
 
 on:
+  push:   # TEMPORARY: the first branch run, before the workflow is on main (removed before merge)
+    branches: [claude/project-thread-fw88i0]
+    paths: [.github/workflows/source-qa.yml]
   schedule:
     # Saturday 03:37 UTC. GitHub starts this repo's crons 9 to 11 hours late,
     # so it runs Saturday afternoon, clear of the Sunday refresh; the Monday
@@ -66,8 +69,8 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       QA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      UNITS: ${{ inputs.units }}
-      MODE: ${{ inputs.mode || 'live' }}
+      UNITS: ${{ inputs.units || (github.event_name == 'push' && 'florida cambridge vermont chicago sanantonio siouxfalls') || '' }}
+      MODE: ${{ inputs.mode || (github.event_name == 'push' && 'branch') || 'live' }}
       DAYS: ${{ inputs.days }}
     steps:
       - uses: actions/checkout@v5
