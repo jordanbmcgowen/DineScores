@@ -1,6 +1,7 @@
 // "What they found" for one inspection: every line the health department
-// cited on that visit, from the history API's stored lines (`v`, up to 20 a
-// visit, [category, tier, text]). Pure presentation: grading never reads it.
+// cited on that visit, from the history API's stored lines (`v`, up to 100
+// a visit, [category, tier, text]), and the inspector's notes. Pure
+// presentation: grading never reads it.
 //
 // The record's summaries (`vs`) cover the LATEST inspection only, at most
 // five, one per phrase (two dirty-equipment lines become one), so they
@@ -11,6 +12,50 @@
 // keyword rule the pipeline's summaries use (`summarize_violations`).
 
 const SEVERITY_ORDER = { CRITICAL: 3, WARNING: 2, INFO: 1 };
+
+// An inspector's general notes ship as lines of their own, tier 'note'
+// (dinescores_pipeline.note_lines). A note is not a citation: it shows in
+// full under "Inspector's notes", not as a finding, unless the pipeline
+// counted it as a problem no cited line names ('note-<tier>'), when it is a
+// finding at that tier. 'note-on-cited' is a note about a cited item (a
+// photo's caption) and stays a note.
+const COUNTED_NOTE_SEVERITY = {
+  'note-priority': 'CRITICAL',
+  'note-priority_foundation': 'WARNING',
+  'note-core': 'INFO',
+};
+
+function lineTier(v) {
+  return Array.isArray(v) ? String(v[1] ?? '') : String(v?.tier ?? v?.severity ?? '');
+}
+
+function lineText(v) {
+  return (Array.isArray(v) ? String(v[2] ?? '') : String(v?.text ?? v ?? '')).trim();
+}
+
+/** True for an inspector's note line, counted or not. */
+export function isNoteLine(v) {
+  return lineTier(v).startsWith('note');
+}
+
+/** True for a note the pipeline counted as a finding. */
+export function isCountedNote(v) {
+  return Object.prototype.hasOwnProperty.call(COUNTED_NOTE_SEVERITY, lineTier(v));
+}
+
+/** The inspector's notes of one visit that are not findings, in full, in
+ *  the report's order. */
+export function inspectorNotes(lines) {
+  return (Array.isArray(lines) ? lines : [])
+    .filter(v => isNoteLine(v) && !isCountedNote(v))
+    .map(lineText)
+    .filter(Boolean);
+}
+
+/** How many findings a visit's lines hold: cited lines and counted notes. */
+export function findingCount(lines) {
+  return (Array.isArray(lines) ? lines : []).filter(v => !isNoteLine(v) || isCountedNote(v)).length;
+}
 
 // Mirrors summarize_violations' severity block in dinescores_pipeline.py.
 export function lineSeverity(text) {
@@ -35,14 +80,17 @@ const norm = s => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
 export function inspectionFindings(lines, summaries = []) {
   const pool = (summaries || []).map(s => ({ s, key: norm(s.verbatim).slice(0, 120) })).filter(x => x.key);
   const items = (Array.isArray(lines) ? lines : [])
-    .map(v => (Array.isArray(v) ? String(v[2] ?? '') : String(v?.text ?? v ?? '')).trim())
-    .filter(Boolean)
-    .map(text => {
+    .filter(v => !isNoteLine(v) || isCountedNote(v))
+    .map(v => ({ text: lineText(v), note: COUNTED_NOTE_SEVERITY[lineTier(v)] || null }))
+    .filter(x => x.text)
+    .map(({ text, note }) => {
       const key = norm(text);
       const hit = pool.find(x => key.startsWith(x.key));
-      return hit
-        ? { text: hit.s.text, verbatim: text, severity: hit.s.severity || lineSeverity(text) }
-        : { text: '', verbatim: text, severity: lineSeverity(text) };
+      const item = hit
+        ? { text: hit.s.text, verbatim: text, severity: note || hit.s.severity || lineSeverity(text) }
+        : { text: '', verbatim: text, severity: note || lineSeverity(text) };
+      if (note) item.fromNote = true;
+      return item;
     });
   return items
     .map((item, i) => ({ item, i }))

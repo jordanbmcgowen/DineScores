@@ -1685,9 +1685,212 @@ def classify_violation(text):
                 return (cat, SEVERITY_MAP[cat], text)
     return ('unclassified', 'core', text)
 
+# ─── INSPECTORS' NOTES ────────────────────────────────────────────────────────
+# An inspector's general notes (a comments field or box, footnotes, remarks
+# beside the cited items) ship in full as lines of their own, on Jordan's
+# decision of 2026-12-09: inspectors can write a problem in the notes and keep
+# the score high, and the site handles a food-safety problem the same way
+# wherever it is written. A note line is [NOTE_CATEGORY, NOTE_TIER, text]:
+#   - every text rule reads it like a cited line (pests, droppings or sewage
+#     force the F, dead pests cap at C) and Jev reads it;
+#   - it costs no points by itself: a note is not a citation, and most notes
+#     say what was in order ("Coolers <45F: OK"). The keyword rules (chips,
+#     regex summaries) never read a note, since they cannot tell "cooler at
+#     50F" from "coolers below 45F";
+#   - when Jev's summary says the note records a problem that no cited line
+#     of the inspection already names, it counts like a finding at that
+#     problem's level and its tier becomes 'note-<tier>'
+#     (jev_reader.count_problem_notes): priority 5 points, priority
+#     foundation 2, core 1, deducted from whatever score the source gives.
+# Each fetcher removes its agency's standard sentences (reminders, penalty
+# warnings, contact lines) before shipping a note, so a reminder to "stop
+# operations ... on a sewage backup" is never read as a sewage finding.
+NOTE_CATEGORY = 'note'
+NOTE_TIER = 'note'
+# A note about an item the inspection cites (a photo caption under a cited
+# item): read by the text rules like any note, never counted again.
+NOTE_TIER_ON_CITED = 'note-on-cited'
+NOTE_COUNTED_TIERS = ('note-priority', 'note-priority_foundation', 'note-core')
+NOTE_TIERS = (NOTE_TIER, NOTE_TIER_ON_CITED) + NOTE_COUNTED_TIERS
+NOTE_URL_RE = re.compile(r'\b(?:https?://|www\.)\S+', re.I)
+# A note sentence that says a problem was put right since an earlier visit
+# ("previous spots with mouse activity have been cleaned up and no longer
+# show evidence of mice", the norm on a re-inspection) is not a finding of
+# this inspection: it neither counts nor feeds the pest / sewage rule
+# (note_hazard_text). A fix made DURING the inspection ("droppings ...
+# cleaned during inspection", "corrected on site") is still a finding, as
+# it is on a cited line, and so is anything still open ("still", "remain",
+# "not corrected"). Measured 2026-12-09 on two weeks of NY State: 2 of the
+# 4 notes that made an F said the droppings had been cleaned up since.
+NOTE_FIXED_RE = re.compile(
+    r"\bno longer\b"
+    r"|\bpreviously (?:noted|cited|observed|reported|sighted|seen|found)\b"
+    r"|\b(?:since|from|at|during|on) (?:the|my|our) (?:last|previous|prior|initial|original) "
+    r"(?:inspection|visit)\b"
+    r"|\b(?:has|have|had) been (?:corrected|repaired|resolved|fixed|replaced|installed|removed|"
+    r"cleaned|discarded|addressed|abated|eliminated|patched|painted|sealed|caulked|filled|restored|"
+    r"serviced|relocated|labell?ed|covered|organized|reorganized|sanitized|completed|successful|effective)\b"
+    r"|\b(?:is|are|was|were) (?:now )?(?:corrected|resolved|fixed|repaired|cleaned)\b"
+    r"|\bcleaned up\b"
+    r"|\b(?:corrected|resolved)\b", re.I)
+NOTE_STILL_OPEN_RE = re.compile(
+    r"(?:\b(?:not|never|yet to be|un)|n't)[ -]?(?:been |be |yet )?(?:corrected|resolved|fixed|repaired|cleaned)\b"
+    r"|\bstill\b|\bremain(?:s|ed|ing)?\b|\brepeat(?:ed)?\b|\bagain\b|\bcontinu(?:e|es|ed|ing)\b"
+    r"|\bcorrected on[- ]?site\b|\bCOS\b"
+    r"|\b(?:cleaned|corrected|removed|discarded|fixed) (?:up )?(?:during|at the time of) "
+    r"(?:the |this |my )?inspection\b", re.I)
+NOTE_SENTENCE_RE = re.compile(r'(?<=[.!?])\s+|\s*\|\s*')
+# Kept for callers of the earlier name.
+NOTE_CORRECTED_RE = NOTE_FIXED_RE
+
+
+def note_sentence_fixed(sentence):
+    """True when a note sentence reports a problem fixed since an earlier
+    visit (NOTE_FIXED_RE) and nothing in it says it is still open or was
+    only put right during this inspection."""
+    return bool(NOTE_FIXED_RE.search(sentence)) and not NOTE_STILL_OPEN_RE.search(sentence)
+
+
+def note_is_fixed(text):
+    """True when any sentence of a note reports an earlier problem fixed: such
+    a note is never counted as a finding."""
+    return any(note_sentence_fixed(x) for x in NOTE_SENTENCE_RE.split(str(text or '')))
+
+
+def note_hazard_text(text):
+    """A note's text for the pest / sewage rule: the sentences that report an
+    earlier problem fixed are left out."""
+    keep = [x for x in NOTE_SENTENCE_RE.split(str(text or '')) if x and not note_sentence_fixed(x)]
+    return ' '.join(keep)
+
+
+# A note that points at a cited item ("Sanitizer ... OK- see violation") or
+# only records advice the inspector gave ("Proper cooling methods were
+# reviewed") is not a finding of its own and is never counted. Advice that
+# carries a reading or an observation ("Discussed cold holding: cooler at
+# 48 F") still can be.
+NOTE_SEES_CITED_RE = re.compile(
+    r'\bsee (?:the )?(?:violation|item|above|below|cited|citation|comment|#)'
+    r'|\bas (?:cited|noted) (?:above|below|in)\b|\b(?:cited|written up) (?:above|below|under)\b', re.I)
+NOTE_ADVICE_RE = re.compile(
+    r'^\s*(?:discuss(?:ed|ion)|reviewed|review of|educat(?:ed|ion)|explained|went over|talked|spoke)\b'
+    r'|\b(?:was|were) (?:reviewed|discussed|explained|demonstrated|covered)\b', re.I)
+NOTE_OBSERVED_RE = re.compile(
+    r'\b\d{2,3}(?:\.\d)?\s*(?:°|º|deg(?:rees?)?\.?)?\s*F\b'
+    r'|\b(?:observed|found|noted|seen|present|missing|lacking|without|dirty|soiled|broken|damaged|'
+    r'leaking|expired|no hot water|not available)\b', re.I)
+
+
+# A note counts only when it states a defect: a word for something missing,
+# broken, dirty or wrong, a pest seen, or a temperature in the danger zone
+# (46-134 F). Notes that only record what was in order ("Three bay sink QUAT
+# residual noted at 250PPM ... Gloves and hair restraints seen in use",
+# "Gravy temped at 159 degrees") are where Jev names the topic of a reading
+# rather than a problem: 2 of 9 sample counts on 2026-12-09.
+NOTE_NEUTRAL_RE = re.compile(
+    r"\bno (?:evidence|signs?|violations?|issues?|problems?|concerns?)\b(?: of)?"
+    r"|\bnot (?:observed|noted|found|seen|present|detected|an issue)\b"
+    r"|\bnone (?:noted|observed|found|seen|present)\b", re.I)
+NOTE_DEFECT_RE = re.compile(
+    r"\b(?:no|not|non|without|missing|lack(?:s|ed|ing)?|unavailable|absent|dirty|soiled|broken|damaged|"
+    r"leak(?:s|ed|ing|y)?|expired|improper(?:ly)?|inadequate(?:ly)?|insufficient|exceed(?:s|ed|ing)?|"
+    r"fail(?:s|ed|ing)?|unsafe|unlabell?ed|uncovered|unclean|accumulat\w*|build-?up|debris|grime|"
+    r"mou?ld(?:y)?|slime|residue|stained|torn|cracked|peeling|clogged|blocked|obstructed|excessive|"
+    r"too (?:warm|cold|hot)|out of (?:range|order|service)|in need of|need(?:s|ed)? (?:to be )?\w+|"
+    r"should be|must be|shall be|ensure|roach\w*|rodents?|mice|mouse|rats?|droppings?|flies|fly|gnats?|"
+    r"insects?)\b|n't\b", re.I)
+NOTE_TEMP_RE = re.compile(r"\b(\d{2,3})(?:\.\d)?\s*(?:°|º|degrees?|deg\.?)?\s*F\b")
+
+
+def note_states_defect(text):
+    """True when a note names something wrong (NOTE_DEFECT_RE, outside the
+    sentences that say 'no evidence of' / 'not observed') or reads a
+    temperature in the danger zone."""
+    t = ' '.join(x for x in NOTE_SENTENCE_RE.split(str(text or '')) if not NOTE_NEUTRAL_RE.search(x))
+    if NOTE_DEFECT_RE.search(t):
+        return True
+    return any(46 <= int(m.group(1)) <= 134 for m in NOTE_TEMP_RE.finditer(t))
+
+
+def note_may_count(text):
+    """False for a note that can never count as a finding: one reporting an
+    earlier problem fixed, one pointing at a cited item, advice alone, one
+    that names nothing wrong."""
+    t = str(text or '')
+    if note_is_fixed(t) or NOTE_SEES_CITED_RE.search(t):
+        return False
+    if NOTE_ADVICE_RE.search(t) and not NOTE_OBSERVED_RE.search(t):
+        return False
+    return note_states_defect(t)
+
+
+def is_note_line(v):
+    """True for an inspector's note line (counted or not)."""
+    if isinstance(v, dict):
+        sev = v.get('severity')
+    elif isinstance(v, (list, tuple)) and len(v) >= 2:
+        sev = v[1]
+    else:
+        return False
+    return str(sev or '').startswith('note')
+
+
+def note_tier_points(sev):
+    """The tier a counted note scores at ('note-priority' -> 'priority'),
+    None for a note that is not counted or a cited line."""
+    sev = str(sev or '')
+    return sev[5:] if sev in NOTE_COUNTED_TIERS else None
+
+
+def note_paragraphs(rows):
+    """A report's wrapped rows of free text -> paragraphs: a row joins the
+    one before unless that one ended a sentence and this one starts with a
+    capital letter."""
+    out, prev_end = [], True
+    for t in rows:
+        t = ' '.join(str(t or '').split())
+        if not t:
+            continue
+        if out and not (prev_end and t[:1].isupper()):
+            out[-1] += ' ' + t
+        else:
+            out.append(t)
+        prev_end = t.endswith(('.', '!', '?', ':'))
+    return out
+
+
+def note_lines(pieces, boiler=None, min_words=2, tier=NOTE_TIER):
+    """[NOTE_CATEGORY, tier, text] for an inspector's notes: one line per
+    paragraph (`pieces`, a list or one string), whitespace closed up, links,
+    the agency's standard sentences (`boiler`, a regex) and contact details
+    removed, nothing cut below LINE_TEXT_MAX, empty or one-word pieces
+    dropped, a repeated piece kept once."""
+    if isinstance(pieces, str):
+        pieces = [pieces]
+    out, seen = [], set()
+    for piece in pieces or []:
+        t = ' '.join(NOTE_URL_RE.sub(' ', str(piece or '').replace('\ufffd', ' ')).split())
+        if boiler is not None:
+            t = ' '.join(boiler.sub(' ', t).split())
+        t = re.sub(r'\s+([.,;:])', r'\1', _tp_strip_contacts(t)).strip(' -\u2022*|;,')
+        if len(re.findall(r'[A-Za-z]{2,}', t)) < min_words:
+            continue
+        key = t.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append([NOTE_CATEGORY, tier, t[:LINE_TEXT_MAX]])
+    return out
+
+
 def calc_risk_score(violations):
     pv = pfv = cv = 0
     for (cat, sev, _) in violations:
+        counted = note_tier_points(sev)
+        if counted:
+            sev = counted
+        elif str(sev or '').startswith('note'):
+            continue                     # an inspector's note costs nothing by itself
         if sev == 'priority':
             pv += 1
         elif sev == 'priority_foundation':
@@ -2087,12 +2290,18 @@ def compute_weighted_score(inspections_sorted):
     return inspections_sorted[0].get('risk_score', 0) if inspections_sorted else 0
 
 
-def build_violation_text(violations):
-    """Build a combined violation text string from the violations array for grading."""
+def build_violation_text(violations, notes=True):
+    """Build a combined violation text string from the violations array for
+    grading. notes=False leaves the inspector's notes out: the keyword rules
+    (chips, regex summaries) read only cited lines."""
     if not violations:
         return ''
     parts = []
     for v in violations:
+        if is_note_line(v):
+            if notes and isinstance(v, (list, tuple)) and len(v) >= 3:
+                parts.append(note_hazard_text(v[2]))
+            continue
         if isinstance(v, (list, tuple)) and len(v) >= 3:
             parts.append(str(v[2]))
         elif isinstance(v, dict):
@@ -4776,6 +4985,23 @@ NYS_EXCLUDE_COUNTIES = {'BRONX', 'KINGS', 'NEW YORK', 'QUEENS', 'RICHMOND'}
 NYS_ITEM_SPLIT_RE = re.compile(r'\bItem\s+([0-9]{1,2}[A-Za-z]?)-\s*')
 NYS_CRIT_PREFIX_RE = re.compile(
     r'^(Not\s+)?Critical\s+Violation\s*(?:\[RED\])?\s*[-:]?\s*', re.I)
+# The county offices' standard notices in `inspection_comments` (sampled
+# 2026-11-23..25, 1,003 inspections): the same sentence on every report of
+# one office. They are not the inspector's notes, and the sewage reminder
+# would read as a sewage finding.
+NYS_NOTE_BOILER_RE = re.compile(
+    r'(?:Reminders?\s*:\s*)?If any of the following occur,? stop operations immediately[^.]*\.?'
+    r'|DO NOT OPERATE and immediately notify this office[^.]*\.?'
+    r'|(?:Reminders?\s*:\s*)?Vacuum sealing, sous vide cooking,? and other reduced oxygen packaging[^.]*\.?'
+    r'|While these techniques can be useful[^.]*\.?'
+    r'|If you have questions or want to learn more about how to meet the requirements[^.]*\.?'
+    r'|All complaints of possible food ?borne illness[^.]*\.?|All complaints of possible food illness[^.]*\.?'
+    r'|Permit renewal paperwork will be mailed[^.]*\.?'
+    r'|Please note (?:this|your) permit expires[^.]*?\d{4}\.?'
+    r'|Please be aware that any violation of the NYS Sanitary Code[^.]*?per day\.?'
+    r'|\d?[.)]?\s*All (?:violations|items) (?:must|are to|shall) be corrected[^.]*?enforcement(?: action)?\.?'
+    r'|\d?[.)]?\s*All violations are subject to enforcement action[^.]*\.?',
+    re.I)
 
 
 def fetch_nys(since_date=None, limit=None):
@@ -4871,7 +5097,10 @@ def fetch_nys(since_date=None, limit=None):
             'priority_foundation_violations': 0,
             'core_violations': noncrit,
             'total_violations': crit + noncrit,
-            'violations': [[c, s, d] for c, s, d in violations],
+            # the cited items, then the inspector's notes ('|' separates
+            # paragraphs and checklist rows)
+            'violations': [[c, s, d] for c, s, d in violations]
+                          + note_lines((rec.get('inspection_comments') or '').split('|'), boiler=NYS_NOTE_BOILER_RE),
             'inspection_type': (rec.get('inspection_type') or '').strip(),
             'results': '',
             'source': 'NYS Department of Health',
@@ -6637,6 +6866,85 @@ SC_TITLE_LINES = {
 }
 
 
+# The inspector's notes on the report: the "Comments" box (above "Inspection
+# Information") and the footnotes at the end ('Footnote N', a "Notes:" text
+# or a photo's caption), each footnote tied to the form item whose row says
+# "See Footnote N". The comments carry the state's standard sentences about
+# follow-ups, downgrades, enforcement and where to find fact sheets; they go.
+_SC_FOOTNOTE_PTR_RE = re.compile(r'See Footnote (\d+)\b')
+_SC_FOOTNOTE_HEAD_RE = re.compile(r'^Footnote (\d+)(?: \(Continued\))?$')
+SC_NOTE_BOILER_RE = re.compile(
+    r'\bNotes:\s*'
+    r'|\bA follow-?up inspection (?:will|can|may) be (?:conducted|performed|requested)[^.]*\.?'
+    r'|\bThe follow-?up inspection can be conducted[^.]*\.?'
+    r'|\bAny items? marked (?:out|as)\b[^.]*\.?'
+    r'|\bAn earlier Follow[- ]?Up Inspection can be requested[^.]*\.?'
+    r'|\bCorrect all violations\b[^.]*\.?'
+    r'|(?:\bAll\s+)?(?:\bP/Pf|\bPriority|\bConsecutive core|\bCore)\b[^.]{0,80}?\bviolations?\b[^.]{0,80}?'
+    r'\b(?:are to|must|shall) be (?:addressed|corrected|completed)[^.]*\.?'
+    r'|\bConsecutive Violation\.\s*(?=The violation identified)'
+    r'|\bThe violation identified as consecutive may be referred to the Enforcement Section\.?'
+    r'|\bEDUCATIONAL MATERIALS\s*:?'
+    r'|\bYou can refer to our website at\b[^.]*\.?'
+    r'|\bFact Sheets and Food Safety Signage are located at\b[^.]*\.?'
+    r'|\bFeel free to contact me\b[^.]*\.?'
+    r'|\bFacility may request (?:a )?follow-?up inspection\b[^.]*\.?'
+    r'|\bOtherwise, correction of\b[^.]*\.?'
+    r'|\bA Routine inspection\s+within \d+ days\.?',
+    re.I)
+
+
+def _sc_notes(pages):
+    """[(paragraph, form item or None)] for the report's Comments box and
+    footnotes."""
+    item, ptr = None, {}
+    comments, notes, where, fn = [], {}, None, None
+    for rows in pages:
+        for row in rows:
+            runs = [(x, t.strip()) for (_, x, _, t) in row if t.strip()]
+            if not runs:
+                continue
+            x0, t0 = runs[0]
+            text = re.sub(r'\s+', ' ', ' '.join(t for _, t in runs))
+            if _SC_NOISE_RE.match(text):
+                continue
+            if x0 < 45:
+                fm = _SC_FOOTNOTE_HEAD_RE.match(text)
+                if text == 'Comments':
+                    where = 'comments'
+                elif fm:
+                    where, fn = 'footnote', int(fm.group(1))
+                    notes.setdefault(fn, [])
+                elif where == 'comments' and text.startswith('Inspection Information'):
+                    where = None
+                elif where != 'footnote' and _SC_ITEM_RE.match(text):
+                    item = int(_SC_ITEM_RE.match(text).group(1))
+                continue
+            if where is None or where == 'comments' and x0 < 45:
+                if x0 < 70 and _SC_ITEM_RE.match(text):
+                    item = int(_SC_ITEM_RE.match(text).group(1))
+                pm = _SC_FOOTNOTE_PTR_RE.search(text)
+                if pm and item is not None:
+                    ptr.setdefault(int(pm.group(1)), item)
+                continue
+            if where == 'comments':
+                comments.append(text)
+            elif x0 < 90:
+                text = re.sub(r'^Notes:\s*', '', text)    # the label, then the inspector's words
+                if text:
+                    notes[fn].append(('text', text))
+            else:
+                for _, t in runs:                         # photo captions, one per photo; a
+                    if ('caption', t) not in notes[fn]:   # caption printed twice is kept once
+                        notes[fn].append(('caption', t))
+    out = [(t, None) for t in note_paragraphs(comments)]
+    for n in sorted(notes):
+        texts = [t for kind, t in notes[n] if kind == 'text']
+        for t in note_paragraphs(texts) + [t for kind, t in notes[n] if kind == 'caption']:
+            out.append((t, ptr.get(n)))
+    return out
+
+
 def _sc_code(s):
     return re.sub(r'\s+', '', s or '')
 
@@ -6727,7 +7035,8 @@ def _sc_report(data):
         return None
     return {'date': f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}', 'points': int(points),
             'result': head.get('Results:', '').strip().upper(), 'reason': head.get('Reason:', ''),
-            'grid': grid, 'items': items if summary else form, 'summary': summary}
+            'grid': grid, 'items': items if summary else form, 'summary': summary,
+            'notes': _sc_notes(pages)}
 
 
 def _sc_balance(text):
@@ -6838,6 +7147,17 @@ def _sc_fill(rec, rep):
     if closed:
         risk = min(risk, SC_CLOSURE_RISK_CAP)
     tiers = collections_Counter(v[1] for v in lines)
+    # the inspector's notes: a footnote under a cited item (a photo's
+    # caption) is about that finding and never counts again
+    cited = {item for item, _, codes in rep['items'] if codes} if lines else set()
+    notes, seen = [], set()
+    for text, item in rep.get('notes') or []:
+        text = re.sub(r'^\[\s*(.*?)\s*\]$', r'\1', text.strip())       # the words in their brackets
+        for n in note_lines([text], boiler=SC_NOTE_BOILER_RE,
+                            tier=NOTE_TIER_ON_CITED if item in cited else NOTE_TIER):
+            if n[2].lower() not in seen:
+                seen.add(n[2].lower())
+                notes.append(n)
     rec.update({
         'original_score': float(rep['points']),
         'risk_score': risk,
@@ -6845,7 +7165,7 @@ def _sc_fill(rec, rep):
         'priority_foundation_violations': tiers['priority_foundation'],
         'core_violations': tiers['core'],
         'total_violations': len(lines),
-        'violations': lines,
+        'violations': lines + notes,
     })
 
 
@@ -29315,6 +29635,18 @@ VT_ITEM_RE = re.compile(r'^\*?(\d{1,2}(?:\([a-z]\))?)$')
 VT_CODE_RE = re.compile(r'^5-\d{3}\.\d+')
 VT_BOILER = ('Vermont Department of Health', 'State Drive', 'Waterbury', '802-863-7221')
 VT_CSZ_RE = re.compile(r'^(.*?)/\s*VT\s*/\s*(\d{5})', re.I)
+# The instructions the state prints under its standard notices in the
+# "Inspection Published Comment" box; the notice's first sentence (a critical
+# violation not corrected on site, repeat critical violations) is the
+# state's own finding and ships with the inspector's notes.
+VT_NOTE_BOILER_RE = re.compile(
+    r'\b(?:UNCORRECTED|REPEAT) CRITICAL VIOLATIONS:\s*'
+    r'|This violation must be corrected by the date listed above\.?'
+    r'|Send documentation of the correction to \S+@\S+\.?'
+    r'|This could include photographs, receipts or a written explanation of the correction\.?'
+    r'|The Health Department will be reaching out to you to request a corrective action plan[^.]*\.?'
+    r'|Please respond to the outreach promptly[^.]*\.?',
+    re.I)
 
 
 def _vt_fields(page):
@@ -29410,6 +29742,18 @@ def _vt_report(pdf_bytes):
             else:
                 return None          # a row the layout does not explain
     rep['lines'] = lines
+    # The inspector's notes: the "Inspection Published Comment" box, up to the
+    # signature row, page footers left out. Wrapped rows are joined; a row
+    # after one that ends a sentence starts a new paragraph.
+    box = []
+    if e is not None:
+        first = re.sub(r'^Inspection Published Comment:?\s*', '', texts[e])
+        for t in ([first] if first else []) + texts[e + 1:]:
+            if t.startswith('Visit Date'):
+                break
+            if not (any(b in t for b in VT_BOILER) or re.match(r'^Page \d+ of \d+$', t)):
+                box.append(t)
+    rep['notes'] = note_paragraphs(box)
     return rep
 
 
@@ -29547,7 +29891,8 @@ def fetch_vermont(since_date=None, limit=None):
                         'risk_score': rep['score'],
                         'priority_violations': pv, 'priority_foundation_violations': pfv,
                         'core_violations': cv, 'total_violations': len(violations),
-                        'violations': violations, 'inspection_type': 'Routine', 'results': '',
+                        'violations': violations + note_lines(rep['notes'], boiler=VT_NOTE_BOILER_RE),
+                        'inspection_type': 'Routine', 'results': '',
                         'source': VT_SOURCE, 'source_url': VT_URL,
                         'source_id': f"vt_{make_restaurant_id(nm, street, city)}_{date}", 'metro': '',
                     })
@@ -30808,13 +31153,38 @@ def _sxf_control(value):
         return ''
 
 
+# The inspector's remarks are rows coded C<n>: 'Comment 3 - Overall good'
+# (a rating, no words), 'Comment 5 - Inspector General Comment' (the words)
+# and 'Comment- State Permit Number' (the state licence number, and now and
+# then a remark). They ship as notes after the findings; a bare licence
+# number does not.
+SXF_LICENCE_RE = re.compile(r'^(?:City and )?(?:State\s+)?(?:Food\s+Service\s+)?(?:License|Licence|Permit)?\s*'
+                            r'(?:No\.?|Number|#)?\s*#?\s*[\d-]+\.?$', re.I)
+
+
+def _sxf_note(r):
+    """The note text of a C-coded row, or ''."""
+    title = ' '.join(str(r.get('VIOLATION') or '').split())
+    words = ' '.join(str(r.get('DESCRIPTION') or '').split())
+    if SXF_LICENCE_RE.match(words):
+        words = ''
+    if words:
+        return words
+    head = re.sub(r'^Comment\s*\d*\s*-\s*', '', title).strip()
+    return '' if re.search(r'general comment|permit number', head, re.I) else head
+
+
 def _sxf_lines(rows):
-    """The findings among one inspection's violation rows."""
-    out, seen = [], set()
+    """The findings among one inspection's violation rows, then the
+    inspector's remarks as notes."""
+    out, seen, remarks = [], set(), []
     for r in rows:
         code = str(r.get('TXT_VCODE') or '').strip()
-        if not code or code.upper().startswith('C'):
-            continue                       # the inspector's remarks, not a finding
+        if code.upper().startswith('C'):
+            remarks.append(_sxf_note(r))
+            continue
+        if not code:
+            continue
         words = ' '.join(str(r.get('DESCRIPTION') or '').split())
         title = SXF_ITEM_TITLES.get(code)
         if title is None:
@@ -30827,7 +31197,7 @@ def _sxf_lines(rows):
         tier = 'priority' if str(r.get('CRITICAL') or '').strip().upper() == 'Y' else 'core'
         text = f'{title}: {words}' if words else title
         out.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
-    return out
+    return out + note_lines(remarks)
 
 
 def _sxf_build(site, slot, lines_by_control):
@@ -30852,9 +31222,10 @@ def _sxf_build(site, slot, lines_by_control):
         return None, 'a score the fetcher cannot read'
     control = _sxf_control(site.get(f'CONTROL{slot}'))
     violations = _sxf_lines(lines_by_control.get(control, []))
-    if score < 100 and not violations:
+    cited = [v for v in violations if not is_note_line(v)]
+    if score < 100 and not cited:
         return None, 'a score without its lines'
-    pv = sum(1 for v in violations if v[1] == 'priority')
+    pv = sum(1 for v in cited if v[1] == 'priority')
     geo = site.get('_geometry') or {}
     lat, lng = geo.get('y'), geo.get('x')
     if lat is None or lng is None or not coords_plausible(lat, lng, 'SD'):
@@ -30872,8 +31243,8 @@ def _sxf_build(site, slot, lines_by_control):
         'risk_score': score,
         'priority_violations': pv,
         'priority_foundation_violations': 0,
-        'core_violations': len(violations) - pv,
-        'total_violations': len(violations),
+        'core_violations': len(cited) - pv,
+        'total_violations': len(cited),
         'violations': violations,
         'inspection_type': 'Routine',
         'results': f'Score {score}',
@@ -34558,6 +34929,7 @@ def _apply_grades(rec):
     if has_violations:
         violation_text = build_violation_text(
             [tuple(v) for v in (rec.get('v') or [])])
+        cited_text = build_violation_text([tuple(v) for v in (rec.get('v') or [])], notes=False)
     else:
         violation_text = '|||'.join(
             s.get('verbatim', '') for s in (rec.get('vs') or []) if s.get('verbatim'))
@@ -34586,11 +34958,11 @@ def _apply_grades(rec):
     else:
         rec.pop('tc', None)
     if has_violations:
-        rec['inf'] = jev['chips'] if jev.get('chips') is not None else detect_infractions(violation_text)
+        rec['inf'] = jev['chips'] if jev.get('chips') is not None else detect_infractions(cited_text)
         if jev.get('summaries') is not None:
             summaries = [dict(s) for s in jev['summaries']]
         else:
-            summaries = summarize_violations(violation_text)
+            summaries = summarize_violations(cited_text)
         for s in summaries:
             s['verbatim'] = s['verbatim'][:200]
         rec['vs'] = summaries
@@ -35160,7 +35532,8 @@ def _d1_violation_lines(violations):
     D1_LINES_JSON_BUDGET is shortened, never dropped."""
     lines = [list(v) for v in (violations or [])]
     if len(lines) > D1_VIOLATION_LINES:
-        rank = {'priority': 0, 'priority_foundation': 1, 'core': 2}
+        rank = {'priority': 0, 'note-priority': 0, 'priority_foundation': 1, 'note-priority_foundation': 1,
+                'core': 2, 'note-core': 2}
         lines.sort(key=lambda v: rank.get(v[1] if len(v) > 1 else '', 3))
     out, budget = [], D1_LINES_JSON_BUDGET
     for v in lines[:D1_VIOLATION_LINES]:
@@ -35249,6 +35622,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             ]) + ')')
 
         violation_text = build_violation_text(latest.get('violations', []))
+        cited_text = build_violation_text(latest.get('violations', []), notes=False)
         jev = latest.get('_jev') or {}
         ws = compute_weighted_score(ordered)
         vg = cap_grade(calculate_vetted_grade(ws), _text_cap(violation_text, jev))
@@ -35257,10 +35631,10 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         if jev.get('summaries') is not None:
             summaries = [dict(s) for s in jev['summaries']]
         else:
-            summaries = summarize_violations(violation_text)
+            summaries = summarize_violations(cited_text)
         for s in summaries:
             s['verbatim'] = s['verbatim'][:200]
-        infractions = jev['chips'] if jev.get('chips') is not None else detect_infractions(violation_text)
+        infractions = jev['chips'] if jev.get('chips') is not None else detect_infractions(cited_text)
 
         lat, lng = _coords_from(latest, inspections)
         rest_ids.append(rest_id)

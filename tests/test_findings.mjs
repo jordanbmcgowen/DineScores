@@ -1,6 +1,6 @@
 // node tests/test_findings.mjs
 import assert from 'node:assert/strict';
-import { inspectionFindings, lineSeverity, defaultInspectionId, emptyFindingsNote } from '../src/findings.js';
+import { inspectionFindings, lineSeverity, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount, isNoteLine } from '../src/findings.js';
 
 // The Charlotte Pizza Hut report of 2026-09-18: eight lines, every one shown
 // (the record's summaries hold at most five).
@@ -43,4 +43,23 @@ assert.equal(defaultInspectionId([]), null);
 assert.equal(emptyFindingsNote({ rs: 100 }), 'clean');
 assert.equal(emptyFindingsNote({ rs: 94 }), 'unpublished');
 assert.equal(emptyFindingsNote({ rs: 65, os: 100 }), 'unpublished');
+// The inspector's notes (tier 'note'): shown in full under their own
+// heading, never as findings, unless the pipeline counted one as a problem
+// no cited line names ('note-<tier>').
+const withNotes = [
+  ['temp', 'priority', 'Chicken at 50F, too warm, in the prep cooler.'],
+  ['note', 'note', 'Coolers <45F: OK. Discussed cooling of rice with the manager.'],
+  ['note', 'note-on-cited', 'Photo of the prep cooler'],
+  ['note', 'note-priority_foundation', 'Sanitizer bucket at 0 ppm behind the bar.'],
+];
+const shown = inspectionFindings(withNotes);
+assert.deepEqual(shown.map(i => [i.verbatim, i.severity, !!i.fromNote]), [
+  ['Chicken at 50F, too warm, in the prep cooler.', 'WARNING', false],
+  ['Sanitizer bucket at 0 ppm behind the bar.', 'WARNING', true],
+]);
+assert.deepEqual(inspectorNotes(withNotes), ['Coolers <45F: OK. Discussed cooling of rice with the manager.', 'Photo of the prep cooler']);
+assert.equal(findingCount(withNotes), 2);
+assert.equal(findingCount(withNotes.slice(1, 3)), 0);
+assert.ok(isNoteLine(withNotes[1]) && !isNoteLine(withNotes[0]));
+assert.deepEqual(inspectorNotes(null), []);
 console.log('findings: ok');

@@ -85,10 +85,48 @@ export function detectInfractions(text) {
   return infractions;
 }
 
-export function buildViolationText(violations) {
+// notes = false leaves the inspector's notes out (tier 'note...'): the
+// keyword chips read only cited lines, the text rules read both (mirrors
+// build_violation_text in the pipeline).
+// An inspector's note sentence that reports a problem fixed since an earlier
+// visit is not read by the pest / sewage rule (mirrors NOTE_FIXED_RE,
+// NOTE_STILL_OPEN_RE and note_hazard_text in the pipeline).
+const NOTE_FIXED_RE = new RegExp(
+  "\\bno longer\\b"
+  + "|\\bpreviously (?:noted|cited|observed|reported|sighted|seen|found)\\b"
+  + "|\\b(?:since|from|at|during|on) (?:the|my|our) (?:last|previous|prior|initial|original) (?:inspection|visit)\\b"
+  + "|\\b(?:has|have|had) been (?:corrected|repaired|resolved|fixed|replaced|installed|removed|"
+  + "cleaned|discarded|addressed|abated|eliminated|patched|painted|sealed|caulked|filled|restored|"
+  + "serviced|relocated|labell?ed|covered|organized|reorganized|sanitized|completed|successful|effective)\\b"
+  + "|\\b(?:is|are|was|were) (?:now )?(?:corrected|resolved|fixed|repaired|cleaned)\\b"
+  + "|\\bcleaned up\\b"
+  + "|\\b(?:corrected|resolved)\\b", 'i');
+const NOTE_STILL_OPEN_RE = new RegExp(
+  "(?:\\b(?:not|never|yet to be|un)|n't)[ -]?(?:been |be |yet )?(?:corrected|resolved|fixed|repaired|cleaned)\\b"
+  + "|\\bstill\\b|\\bremain(?:s|ed|ing)?\\b|\\brepeat(?:ed)?\\b|\\bagain\\b|\\bcontinu(?:e|es|ed|ing)\\b"
+  + "|\\bcorrected on[- ]?site\\b|\\bCOS\\b"
+  + "|\\b(?:cleaned|corrected|removed|discarded|fixed) (?:up )?(?:during|at the time of) "
+  + "(?:the |this |my )?inspection\\b", 'i');
+const NOTE_SENTENCE_RE = /(?<=[.!?])\s+|\s*\|\s*/;
+
+export function noteSentenceFixed(sentence) {
+  return NOTE_FIXED_RE.test(sentence) && !NOTE_STILL_OPEN_RE.test(sentence);
+}
+
+export function noteHazardText(text) {
+  return String(text ?? '').split(NOTE_SENTENCE_RE)
+    .filter(x => x && !noteSentenceFixed(x))
+    .join(' ');
+}
+
+export function buildViolationText(violations, notes = true) {
   if (!violations || !Array.isArray(violations)) return '';
   return violations
-    .map(v => (Array.isArray(v) && v.length >= 3) ? v[2] : '')
+    .filter(v => notes || !(Array.isArray(v) && String(v[1] ?? '').startsWith('note')))
+    .map(v => {
+      if (!Array.isArray(v) || v.length < 3) return '';
+      return String(v[1] ?? '').startsWith('note') ? noteHazardText(v[2]) : v[2];
+    })
     .filter(Boolean)
     .join('|||');
 }
@@ -164,7 +202,7 @@ export function ensureVettedFields(rec) {
   const violationText = buildViolationText(rec.v);
   const score = rec.rs || 0;
   const grade = calculateGrade(score, violationText);
-  const infractions = detectInfractions(violationText);
+  const infractions = detectInfractions(buildViolationText(rec.v, false));
 
   return {
     ...rec,

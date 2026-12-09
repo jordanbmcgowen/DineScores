@@ -1799,6 +1799,7 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
     for i, (r, d, text, how) in enumerate(linked):
         flags = []
         lines = [line_text(v) for v in r.get('violations') or []]
+        cited_n = sum(1 for v in r.get('violations') or [] if not dp.is_note_line(v))   # notes are not citations
         rid = r.get('_id') or dp.make_restaurant_id(r['name'], r['address'], r['city'])
         site_lines = []
         site_row = None
@@ -1878,13 +1879,13 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
                               f'{len(notes)} sentence(s) of the inspector\'s notes, e.g. "{notes[0][:160]}"'))
             if out_base is not None:
                 excess = len(OUT_MARK_RE.findall(text)) - out_base
-                if excess > len(lines):
+                if excess > cited_n:
                     flags.append(('review', 'out_marks_exceed_lines',
-                                  f'{excess} items marked OUT, {len(lines)} lines shipped'))
+                                  f'{excess} items marked OUT, {cited_n} lines shipped'))
             stated = [int(m.group(1)) for rx in STATED_COUNT_RES for m in rx.finditer(text)]
-            if stated and max(stated) > len(lines) and max(stated) <= 60:
+            if stated and max(stated) > cited_n and max(stated) <= 60:
                 flags.append(('review', 'stated_count_exceeds_lines',
-                              f'the document states {max(stated)} violations, {len(lines)} lines shipped'))
+                              f'the document states {max(stated)} violations, {cited_n} lines shipped'))
         for lvl, kind, _ in flags:
             flag_counts[f'{lvl}:{kind}'] += 1
         results.append({'record': r, 'doc': d, 'text': text, 'how': how, 'flags': flags,
