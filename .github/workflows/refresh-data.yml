@@ -62,6 +62,14 @@ on:
           tenants that search by purpose (Tennessee). Known days are re-read.
         required: false
         default: ''
+      kinds_only:
+        description: >-
+          Optional, with until_date: 'true' ships only the schools, child
+          care, hospitals, care homes and senior sites left out before
+          2026-12-09 (restaurants are read where needed and dropped; no
+          freshness moves).
+        required: false
+        default: ''
       fetch_minutes:
         description: >-
           Optional: the fetch deadline in minutes (default 300). Fetch plus
@@ -231,6 +239,7 @@ jobs:
           SINCE_DATE: ${{ inputs.since_date }}
           BACKFILL_UNTIL_DATE: ${{ inputs.until_date }}
           MHD_ONLY_PURPOSES: ${{ inputs.mhd_purposes }}
+          BACKFILL_KINDS_ONLY: ${{ inputs.kinds_only }}
           FETCH_MINUTES: ${{ inputs.fetch_minutes || '300' }}
           JEV_MINUTES: ${{ inputs.jev_minutes || '20' }}
           # Louisiana's notice budget (minutes); a manual catch-up may raise it.
@@ -248,6 +257,10 @@ jobs:
           if [ -n "$MHD_ONLY_PURPOSES" ]; then
             [[ "$MHD_ONLY_PURPOSES" =~ ^[A-Za-z][A-Za-z\ ,-]*$ ]] || { echo "mhd_purposes is words, commas and hyphens"; exit 1; }
             [ -n "$BACKFILL_UNTIL_DATE" ] || { echo "mhd_purposes needs until_date"; exit 1; }
+          fi
+          if [ -n "$BACKFILL_KINDS_ONLY" ]; then
+            [[ "$BACKFILL_KINDS_ONLY" =~ ^(true|false)$ ]] || { echo "kinds_only is true or false"; exit 1; }
+            [ "$BACKFILL_KINDS_ONLY" = false ] || [ -n "$BACKFILL_UNTIL_DATE" ] || { echo "kinds_only needs until_date"; exit 1; }
           fi
           [[ "$FETCH_MINUTES" =~ ^[0-9]+$ && "$JEV_MINUTES" =~ ^[0-9]+$ ]] || { echo "fetch_minutes and jev_minutes are whole minutes"; exit 1; }
           (( FETCH_MINUTES + JEV_MINUTES <= 320 )) || { echo "fetch_minutes + jev_minutes must be at most 320"; exit 1; }

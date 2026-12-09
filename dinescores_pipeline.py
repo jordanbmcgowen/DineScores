@@ -10413,6 +10413,9 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             if why == 'excluded':
                 win_excluded += 1
                 continue
+            if _kinds_only() and not institution_kind(rec.get('establishmentName'), rec.get('permitType'),
+                                                      default_state):
+                continue                 # a restaurant: stored already (kinds-only backfill)
             parsed = _parse_mhd_record(rec, path, display_name, default_city,
                                        default_state, score_scale, metro)
             if parsed and config.get('placard_field'):
@@ -12571,6 +12574,12 @@ def _tp_fetch(cfg, since_date, limit):
             facilities.pop(fid)
         if dropped:
             log.warning(f"  {group}: dropped {len(dropped)} facilities listed under an excluded county")
+
+    if _kinds_only():
+        for fid in [f for f, (row, _day) in facilities.items()
+                    if not institution_kind(_tp_title(row.get('name')), '', cfg.get('state', ''))]:
+            facilities.pop(fid)          # a restaurant: stored already (kinds-only backfill)
+        log.info(f"  {group}: kinds-only backfill reads {len(facilities)} facilities")
 
     # 3. Histories, oldest-listed first so a deadline cut drops the newest tail.
     ordered = sorted(facilities, key=lambda fid: (facilities[fid][1] or '', _tp_facility_id(fid) or 0))
@@ -24604,6 +24613,8 @@ def _nc_county(no, county, since, until):
         if rec is None:
             skipped[why] += 1
             continue
+        if _kinds_only() and not record_facility_kind(rec):
+            continue                     # a restaurant: stored already (kinds-only backfill)
         if rec['inspection_date'] < since:
             continue
         pending[(rec['_nc_state_id'], rec['inspection_date'], round(rec['original_score'], 2))].append(rec)
@@ -35975,6 +35986,19 @@ def _backfill_until(prefix=''):
     return own or os.environ.get('BACKFILL_UNTIL_DATE', '')[:10]
 
 
+def _kinds_only():
+    """True in a backfill chunk that ships only the institutional kitchens
+    (BACKFILL_KINDS_ONLY=1 with BACKFILL_UNTIL_DATE; the refresh workflow's
+    `kinds_only` input): the schools, child care, hospitals, care homes and
+    senior sites every source left out until 2026-12-09. Restaurants are
+    stored already, so a fetcher that can tell them apart before a detail
+    read skips them (the MyHealthDepartment rows, the publicportals
+    facilities, North Carolina's report postbacks), every other record
+    without a kind is dropped before the Jev pass, and no source's recorded
+    latest moves (the restaurants read and dropped were not shipped)."""
+    return bool(_backfill_until()) and os.environ.get('BACKFILL_KINDS_ONLY', '').strip().lower() in ('1', 'true', 'yes')
+
+
 def _hold_freshness(source, inspection_date, counted=True, key='', advance=False):
     """Keep `source`'s recorded latest at or before the day before
     `inspection_date` this run (see _FRESHNESS_HOLDS). `key` names the
@@ -36047,9 +36071,11 @@ def _record_group(group, records, status=None, detail=''):
     if status is None and reported:
         status = reported[0]
         detail = '; '.join(x for x in (reported[1], detail) if x)
-    latest = max((str(r.get('inspection_date') or '')[:10] for r in records), default='')
     if status is None:
         status = 'ok' if records else 'empty'
+    if _kinds_only():
+        records = [r for r in records if record_facility_kind(r)]
+    latest = max((str(r.get('inspection_date') or '')[:10] for r in records), default='')
     outcome = {'status': status, 'records': len(records), 'latest': latest,
                'detail': (detail or '')[:300],
                'at': datetime.now().strftime('%Y-%m-%d')}
@@ -36085,6 +36111,8 @@ def _record_group(group, records, status=None, detail=''):
         s = r.get('source') or ''
         if s and d > by_source[s]:
             by_source[s] = d
+    if _kinds_only():
+        by_source.clear()                # the restaurants it read were dropped, not shipped
     # Freshness holds for this group's sources: the day before the earliest
     # transient drop caps what this run may record (and pulls an already
     # recorded latest back), so the next lookback re-reads the drop. A record
@@ -36837,6 +36865,12 @@ def main():
     # Drop coordinates that are obviously wrong before any output is written
     drop_implausible_coords(all_inspections)
     apply_storefront_pins(all_inspections)
+
+    if _kinds_only():
+        kept = [r for r in all_inspections if record_facility_kind(r)]
+        log.info(f"Kinds-only backfill: shipping {len(kept)} of {len(all_inspections)} inspections "
+                 f"(schools, child care, hospitals, care homes, senior sites)")
+        all_inspections[:] = kept
 
     # Jev violation reading (JEV_MODE=shadow|decide; off by default). Runs
     # after the fetch phase on its own budget and can only ever leave a line

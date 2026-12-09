@@ -1096,8 +1096,13 @@ read yet. The ones worth building next:
   files them under the restaurant type. Known gaps: Alabama drops a place
   whose street has no number ('One Hospital Drive'), and a kitchen whose
   name names no kind ships untagged (an El Paso career academy's food
-  service). Tests: `tests/test_facility_kind.py`, `node
-  tests/test_facility_kind.mjs`.
+  service). **Backfill only the kitchens** with `refresh-data.yml`'s
+  `kinds_only` input (with `since_date` and `until_date`,
+  `BACKFILL_KINDS_ONLY`, `_kinds_only`): the MyHealthDepartment rows, the
+  publicportals facilities and North Carolina's report postbacks of places
+  with no kind are never read, every other record with no kind is dropped
+  before Jev, and no source's recorded latest moves. Tests:
+  `tests/test_facility_kind.py`, `node tests/test_facility_kind.mjs`.
 - **Every report of a day is stored; the grade counts each day once, at its
   worst** (since 2026-12-08). Several permits can share a name and an address
   (Disneyland's food stands, a grocery's deli and bakery counters), so they

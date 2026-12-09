@@ -4,6 +4,7 @@ the JS mirror (src/facilityKind.js) against the same file."""
 import json
 import os
 import unittest
+from unittest import mock
 
 import dinescores_pipeline as p
 
@@ -44,6 +45,43 @@ class FacilityKindTest(unittest.TestCase):
         self.assertIn('/' + p._KIND_TX_ISD_RE.pattern + '/i', js)
         for kind, label in p.FACILITY_KINDS.items():
             self.assertIn(f"{kind}: '{label}'", js)
+
+
+class KindsOnlyBackfillTest(unittest.TestCase):
+    """The refresh workflow's kinds_only input (2026-12-09)."""
+
+    def setUp(self):
+        self.saved = (p._FRESHNESS, dict(p._RUN_GROUPS))
+        p._FRESHNESS = {'groups': {'Chicago': {'latest': '2026-12-06'}},
+                        'sources': {'Chicago Data Portal': {'group': 'Chicago', 'latest': '2026-12-06'}}}
+
+    def tearDown(self):
+        p._FRESHNESS = self.saved[0]
+        p._RUN_GROUPS.clear()
+        p._RUN_GROUPS.update(self.saved[1])
+
+    def test_needs_a_backfill_chunk(self):
+        with mock.patch.dict(os.environ, {'BACKFILL_KINDS_ONLY': 'true'}, clear=False):
+            os.environ.pop('BACKFILL_UNTIL_DATE', None)
+            self.assertFalse(p._kinds_only())
+            os.environ['BACKFILL_UNTIL_DATE'] = '2026-12-09'
+            self.assertTrue(p._kinds_only())
+            os.environ['BACKFILL_KINDS_ONLY'] = 'false'
+            self.assertFalse(p._kinds_only())
+            os.environ.pop('BACKFILL_UNTIL_DATE')
+
+    def test_ships_only_kinds_and_moves_no_freshness(self):
+        records = [{'name': 'Taco Joint', 'source': 'Chicago Data Portal', 'inspection_date': '2026-12-08'},
+                   {'name': 'Lincoln Elementary', 'source': 'Chicago Data Portal', 'inspection_date': '2026-12-07'}]
+        with mock.patch.dict(os.environ, {'BACKFILL_KINDS_ONLY': 'true', 'BACKFILL_UNTIL_DATE': '2026-12-09'}):
+            p._record_group('Chicago', records)
+        run = p._RUN_GROUPS['Chicago']
+        self.assertEqual((run['status'], run['records'], run['latest']), ('ok', 1, '2026-12-07'))
+        self.assertEqual(p._FRESHNESS['sources']['Chicago Data Portal']['latest'], '2026-12-06')
+        self.assertEqual(p._FRESHNESS['groups']['Chicago']['latest'], '2026-12-06')
+        with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': '2026-12-09'}):
+            p._record_group('Chicago', records)          # an ordinary chunk still moves it
+        self.assertEqual(p._FRESHNESS['sources']['Chicago Data Portal']['latest'], '2026-12-08')
 
 
 if __name__ == '__main__':
