@@ -931,6 +931,17 @@ read yet. The ones worth building next:
 - **Never record a blocked detail fetch as clean.** MHD portals
   intermittently 403; a fetch failure must yield "drop the inspection", not
   "no violations". Fetchers retry failures once, then drop the record.
+- **An MHD item marked OUT with no comment is still a finding.** The
+  observations block prints it as a bare 'NN:' (Tennessee follow-ups do
+  this for every item still open); until 2026-12-09 the parser dropped it,
+  so Twisted Oaks' follow-up at 95 with five items OUT read "no findings".
+  It now ships as 'NN: <the item's title>' read from the page's compliance
+  grid (`_mhd_out_item_titles`, only for an item the grid marks OUT), a
+  `_MHDTitleLine` that no line rewriter touches. A pest title ships in the
+  registered wording 'Insects, rodents, and animals not present' and a
+  sewage title as 'Wastewater properly disposed' (`_mhd_item_title`), so a
+  title alone never forces an F. On a no-score tenant these lines count
+  toward the computed score, as any cited item does.
 - **MHD detail-page bans are temporary, search blocks are not.** The portal
   bans detail pages after a few hundred per ~15 min window and lifts it
   ~15 min later (measured Aug 2026); `_mhd_fetch_details_bulk` waits it

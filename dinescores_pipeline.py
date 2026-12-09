@@ -8507,6 +8507,67 @@ def _mhd_fetch_window(session, path, start_day, end_day, sort=None, label=''):
     return all_results
 
 
+class _MHDTitleLine(str):
+    """An observation line made from a form item's title: the inspector
+    marked the item OUT and wrote nothing. Its wording is already the one
+    that ships (_mhd_item_title), so no config's line rewriter touches it."""
+
+
+# A bare item number in the observations block: 'NN:' with nothing after it.
+_MHD_BARE_ITEM_RE = re.compile(r'^(\d{1,3})\s*:$')
+# The compliance grid under the block lists every form item as its status
+# ('IN', 'OUT', 'NO', 'NA', 'Yes', 'No') then 'NN <title>' (Tennessee,
+# 2026-12-09). Read tag by tag, so the markup around them does not matter.
+_MHD_GRID_ITEM_RE = re.compile(r'^(\d{1,3})\s*[.:]?\s+(\S.*)$')
+_MHD_GRID_SKIP_RE = re.compile(r'<(script|style)\b.*?</\1\s*>', re.I | re.S)
+# A form title that names pests or sewage never ships as written: cited
+# without a word, the item is a finding of unnamed kind, so it ships in the
+# wording CITED_PEST_ITEM_TITLES registers (pest chip, "Pests found", no F)
+# or as 'Wastewater properly disposed', as on the other sources.
+_MHD_TITLE_PEST_RE = re.compile(
+    r'\b(?:insects?|rodents?|pests?|vermin|roach\w*|cockroach\w*|mice|mouse|rats?|flies|animals?|birds?)\b',
+    re.I)
+_MHD_TITLE_SEWAGE_RE = re.compile(r'\b(?:sewage|waste\s*-?\s*water)\b', re.I)
+MHD_PEST_ITEM_TITLE = 'Insects, rodents, and animals not present'
+MHD_SEWAGE_ITEM_TITLE = 'Wastewater properly disposed'
+
+
+def _mhd_item_title(title):
+    """The wording a form item's title ships in (see _MHD_TITLE_PEST_RE)."""
+    title = ' '.join((title or '').split()).strip(' .:;')
+    if _MHD_TITLE_SEWAGE_RE.search(title):
+        return MHD_SEWAGE_ITEM_TITLE
+    if _MHD_TITLE_PEST_RE.search(title):
+        return MHD_PEST_ITEM_TITLE
+    return title[:200]
+
+
+def _mhd_out_item_titles(html):
+    """{item number (no leading zeros): the title it ships under} for every
+    item the page's compliance grid marks OUT. Empty when the page has no
+    such grid: a bare 'NN:' then ships nothing, as before."""
+    text = _MHD_GRID_SKIP_RE.sub(' ', html or '')
+    cells = [' '.join(html_lib.unescape(c).split())
+             for c in re.split(r'<[^>]*>', text)]
+    cells = [c for c in cells if c]
+    titles = {}
+    for i, cell in enumerate(cells[:-1]):
+        if cell.upper() != 'OUT':
+            continue
+        nxt = cells[i + 1]
+        m = _MHD_GRID_ITEM_RE.match(nxt)
+        if m:
+            num, title = m.group(1), m.group(2)
+        elif nxt.isdigit() and i + 2 < len(cells):
+            num, title = nxt, cells[i + 2]
+        else:
+            continue
+        if not re.search(r'[A-Za-z]{3}', title):
+            continue
+        titles.setdefault(num.lstrip('0') or '0', _mhd_item_title(title))
+    return titles
+
+
 def _mhd_parse_detail_html(html):
     """
     Extract violation observation texts from an MHD inspection detail page.
@@ -8519,6 +8580,12 @@ def _mhd_parse_detail_html(html):
     block inside an HTML comment while rendering line items separately — the
     commented-out block still contains the full observation text.
 
+    An item the inspector marked OUT and wrote nothing under prints as a bare
+    'NN:' in that block (Tennessee: "37: <br /><br />45: ..."); it ships as
+    'NN: <the item's title>' from the page's compliance grid
+    (_mhd_out_item_titles), a _MHDTitleLine. Until 2026-12-09 it was
+    dropped, and a follow-up citing five items read "no findings".
+
     Returns a list of observation strings (one per violation).
     """
     m = re.search(
@@ -8529,6 +8596,7 @@ def _mhd_parse_detail_html(html):
     if m:
         block = m.group(1)
         parts = re.split(r'(?:<br\s*/?>\s*){2,}', block)
+        out_titles = None
         for part in parts:
             text = re.sub(r'<[^>]+>', ' ', part)
             text = html_lib.unescape(text)
@@ -8536,6 +8604,14 @@ def _mhd_parse_detail_html(html):
             if len(text) > 5 and not text.lower().startswith('no observation')\
                     and 'window.seenitemnums' not in text.lower():
                 observations.append(text[:500])
+                continue
+            bare = _MHD_BARE_ITEM_RE.match(text)
+            if bare:
+                if out_titles is None:
+                    out_titles = _mhd_out_item_titles(html)
+                title = out_titles.get(bare.group(1).lstrip('0') or '0')
+                if title:
+                    observations.append(_MHDTitleLine(f'{bare.group(1)}: {title}'))
     if observations:
         return observations
 
@@ -9464,7 +9540,7 @@ def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None
                 getattr(texts, 'followup', False) or rec.get('_mhd_followup')):
             rec['_mhd_reopening'] = True
         if rewrite_line is not None:
-            texts = [rewrite_line(t) for t in texts]
+            texts = [t if isinstance(t, _MHDTitleLine) else rewrite_line(t) for t in texts]
         if drop_lines is not None:
             texts = [t for t in texts if not drop_lines.search(t)]
         violations = [classify_violation(t) for t in texts]
