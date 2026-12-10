@@ -502,6 +502,20 @@ middleware.
   (`_MHD_PORTAL_BLOCKED` — first exhausted 403 retry on a SEARCH skips the
   portal's remaining jurisdictions) and `--deadline-minutes` (past the
   budget, remaining fetch groups are skipped and outputs still get written).
+  - **A data.js change on main during a run is merged, not lost**
+    (2026-12-10). data.js is one line, so any pull request or storefront
+    apply that patched it while a run was going made the run's `git pull
+    --rebase` conflict after D1 had already taken the rows: the school and
+    hospital backfill run 48484507907 lost its data.js and Jev cache to
+    three PRs that way. The pipeline step writes `--output-records
+    /tmp/run_records.json.gz`, and `scripts/push_refresh_commit.sh` rebases
+    and pushes: on a data.js conflict it takes main's file and merges the
+    run's records into it again (`--input-records`, nothing fetched, Jev not
+    asked again), a freshness-file conflict gets a three-way JSON merge
+    (`scripts/merge_json_3way.py`: each side's own changes, the run's value
+    where both changed), any other conflict aborts as before; a push that
+    loses a race is retried, three tries. Tests:
+    `tests/test_push_refresh_commit.py`.
   - **A green job used to mean nothing about coverage** (2026-09-06 through
     2026-10-04 every scheduled run shipped 0 records for DFW, Portland, the
     CO Front Range, Utah County, Yolo and Las Vegas and still passed). The
