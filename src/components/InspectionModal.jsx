@@ -52,34 +52,33 @@ const FLOAT_BUTTON = 'bg-black/25 text-white hover:bg-black/40 backdrop-blur-md'
 const gradeForScore = s => (s >= 90 ? 'A' : s >= 80 ? 'B' : s >= 70 ? 'C' : 'F');
 
 /**
- * Turn the raw inspection history into a one-glance story: a trend label
- * and a plain-English verdict for the grade bars. Pure presentation —
- * grading itself is unchanged.
+ * Turn the raw inspection history into a one-glance trend label for the
+ * grade bars. Pure presentation: grading itself is unchanged. The sentence
+ * under the bars ("Rated A on all 2 inspections on file.") went on
+ * 2026-12-10 (owner: the bars already say it).
  */
 function trendInfo(history) {
   const grades = history.map(h => gradeForScore(h.rs || 0)); // newest first
-  const n = grades.length;
-  const aCount = grades.filter(g => g === 'A').length;
   const rank = { A: 3, B: 2, C: 1, F: 0 };
   const latest = grades[0];
   const prior = grades.slice(1);
 
   if (grades.every(g => g === 'A')) {
-    return { label: 'Consistently clean', tone: 'A', sentence: `Rated A on all ${n} inspections on file.` };
+    return { label: 'Consistently clean', tone: 'A' };
   }
   if (latest === 'F') {
-    return { label: 'Failed last scored inspection', tone: 'F', sentence: `${aCount} of ${n} inspections rated A.` };
+    return { label: 'Failed last scored inspection', tone: 'F' };
   }
   if (latest === 'A' && prior.length > 0 && prior[0] !== 'A') {
-    return { label: 'Improving', tone: 'A', sentence: 'Latest inspection passed after earlier issues.' };
+    return { label: 'Improving', tone: 'A' };
   }
   if (prior.length > 0 && rank[latest] < rank[prior[0]]) {
-    return { label: 'Declining', tone: latest, sentence: `Latest inspection rated ${latest}, down from ${prior[0]}.` };
+    return { label: 'Declining', tone: latest };
   }
   if (latest === 'A') {
-    return { label: 'Mostly clean', tone: 'A', sentence: `${aCount} of ${n} inspections rated A, including the latest.` };
+    return { label: 'Mostly clean', tone: 'A' };
   }
-  return { label: 'Mixed record', tone: latest, sentence: `${aCount} of ${n} inspections rated A.` };
+  return { label: 'Mixed record', tone: latest };
 }
 
 export default function InspectionModal({ restaurant: r, onClose, formatDate, onUpgrade, sourceAreas }) {
@@ -210,25 +209,13 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
     ? inspectionFindings(selected.v, selectedIsGradeReport ? summaries : [])
     : selectedIsGradeReport ? summaries : null;
   const notes = selected && Array.isArray(selected.v) ? inspectorNotes(selected.v) : [];
-  const latestFindings = latestLines ? inspectionFindings(latestLines, summaries) : summaries;
   const latestNote = gradeReport && latestLines && findingCount(latestLines) === 0
     ? emptyFindingsNote(gradeReport)
     : reopenedLatest && summaries.length === 0 ? 'reopened'
       : summaries.length === 0 && Number(r.rs) < 100 ? 'unpublished' : 'clean';
-  const serious = latestFindings.filter(v => v.severity === 'CRITICAL').length;
   // A department that publishes scores only: say so, and how to ask for the
   // report (src/detailsRequest.js; owner, 2026-12-10).
   const detailsWhere = detailsSource({ src: detail?.src ?? r.src, url: officialUrl });
-  const headline = !summariesReady
-    ? null
-    : latestFindings.length === 0
-      ? latestNote === 'reopened' ? 'Cleared to reopen'
-        : latestNote === 'unpublished'
-          ? detailsWhere?.how === 'request' ? 'Findings not published online' : 'See the official record for details'
-          : 'No violations listed'
-      : serious > 0
-        ? `Last scored visit: ${plural(serious, 'serious issue')}`
-        : `Last scored visit: ${plural(latestFindings.length, 'issue')}, none serious`;
   const selectInspection = (id, via) => {
     if (id === (selected && selected.id)) return;
     setSelectedId(id);
@@ -344,18 +331,12 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                 </ul>
               </Panel>
             )}
-            {/* Summary of the last scored visit, issues grouped by type */}
-            <Panel>
-              {headline ? (
-                <h3 className="font-display font-bold text-[19px] tracking-tight">{headline}</h3>
-              ) : (
-                <div className="flex items-center gap-2 text-slate-400 text-sm">
-                  <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
-                  Loading the last visit…
-                </div>
-              )}
-              {tiles.length > 0 && (
-                <div className="grid grid-cols-2 gap-2.5 mt-3">
+            {/* The last scored visit's issues grouped by type. Its headline
+                ("Findings not published online", "Last scored visit: 2 issues")
+                went on 2026-12-10: "What they found" below says the same. */}
+            {tiles.length > 0 && (
+              <Panel>
+                <div className="grid grid-cols-2 gap-2.5">
                   {tiles.map(cat => {
                     const t = ISSUE_TILES[cat];
                     return (
@@ -371,8 +352,8 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                     );
                   })}
                 </div>
-              )}
-            </Panel>
+              </Panel>
+            )}
 
             {/* Track record and what they found, in one panel: the bars pick
                 the visit (the latest scored one by default) and its findings
@@ -396,9 +377,6 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                   selectedId={selected ? selected.id : null}
                   onSelect={id => selectInspection(id, 'track_record')}
                 />
-              )}
-              {history.length >= 2 && (
-                <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-2">{trendInfo(scored).sentence}</p>
               )}
               <div className={history.length >= 2 ? 'mt-3 pt-3 border-t border-slate-100 dark:border-slate-800' : 'mt-1'}>
                 {selected && history.length >= 2 && (

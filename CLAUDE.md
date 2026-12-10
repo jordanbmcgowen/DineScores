@@ -208,7 +208,10 @@ Cloudflare Pages builds on deploy, serves public/
   (code citations and item numbers stripped from the verbatim; pure, `node
   tests/test_finding_text.mjs`); the inspector's full text opens on tap.
   The track record and the findings were one panel from 2026-12-07 (owner's
-  ask; no date chips). Every inspection is selectable (the bars, the
+  ask; no date chips). Since 2026-12-10 the tiles have no headline ("Findings
+  not published online", "Last scored visit: 2 issues") and the bars no
+  sentence under them ("Rated A on all 2 inspections on file."): the owner
+  called both redundant, so the tiles panel shows only when there are tiles. Every inspection is selectable (the bars, the
   "Every inspection" rows) and "What they found"
   shows that inspection's own lines from `/history`, newest by default
   (`src/findings.js`, `node tests/test_findings.mjs`): every line, with its
