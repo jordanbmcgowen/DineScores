@@ -29,16 +29,53 @@ export function jsonResponse(data, { status = 200, maxAge = 3600 } = {}) {
  *
  * Only successful responses with a positive max-age are stored, so a 503
  * while D1 is down or a 400 for a bad query never gets pinned for an hour.
- * Responses carry X-Edge-Cache: HIT or MISS for checking from the outside.
+ * Responses carry X-Edge-Cache: HIT, MISS or STALE for checking from the
+ * outside.
+ *
+ * staleIfError (restaurant pages and sitemaps): each stored response is also
+ * kept as a "last good copy" for STALE_MAX_AGE, and when the handler answers
+ * 5xx (D1 failed twice more) that copy is served instead. A 503 with
+ * Retry-After is still a "Server error (5xx)" to Google: the 503s that
+ * replaced Cloudflare's 500s on 2026-12-07 failed Search Console's
+ * validation on 2026-12-10. A copy up to a week old beats an error page.
+ *
+ * The Cache API itself never turns a page into an error: a failing match
+ * is a miss and a failing put is ignored.
  */
-export async function edgeCached(context, handler) {
+export const STALE_MAX_AGE = 7 * 86400;
+const STALE_PARAM = '__stale';
+
+function staleKey(url) {
+  const u = new URL(url);
+  u.searchParams.set(STALE_PARAM, '1');
+  return new Request(u.toString(), { method: 'GET' });
+}
+
+async function cachePut(cache, key, response) {
+  try {
+    await cache.put(key, response);
+  } catch {
+    // a cache that can't store is a miss next time, never an error now
+  }
+}
+
+async function cacheMatch(cache, key) {
+  try {
+    return (await cache.match(key)) || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function edgeCached(context, handler, { staleIfError = false } = {}) {
   const { request } = context;
   if (request.method !== 'GET' || typeof caches === 'undefined') {
     return handler(context);
   }
   const cache = caches.default;
-  const key = new Request(new URL(request.url).toString(), { method: 'GET' });
-  const hit = await cache.match(key);
+  const url = new URL(request.url).toString();
+  const key = new Request(url, { method: 'GET' });
+  const hit = await cacheMatch(cache, key);
   if (hit) {
     const served = new Response(hit.body, hit);
     served.headers.set('X-Edge-Cache', 'HIT');
@@ -49,26 +86,56 @@ export async function edgeCached(context, handler) {
   if (response.ok && /max-age=[1-9]/.test(cacheControl)) {
     response = new Response(response.body, response);
     response.headers.set('X-Edge-Cache', 'MISS');
-    const stored = cache.put(key, response.clone());
+    const writes = [cachePut(cache, key, response.clone())];
+    if (staleIfError) {
+      const copy = response.clone();
+      const lastGood = new Response(copy.body, copy);
+      lastGood.headers.set('Cache-Control', `public, max-age=${STALE_MAX_AGE}`);
+      writes.push(cachePut(cache, staleKey(url), lastGood));
+    }
+    const stored = Promise.all(writes);
     if (typeof context.waitUntil === 'function') context.waitUntil(stored);
     else await stored;
+  } else if (staleIfError && response.status >= 500) {
+    const old = await cacheMatch(cache, staleKey(url));
+    if (old) {
+      const served = new Response(old.body, old);
+      served.headers.set('X-Edge-Cache', 'STALE');
+      served.headers.set('Cache-Control', 'no-store');
+      return served;
+    }
   }
   return response;
 }
 
 /**
- * Run a D1 read; on an error wait a moment and run it once more (a second
- * error throws). D1 drops the odd query ("Network connection lost"), and an
- * uncaught one answers Cloudflare's 500, which crawlers count against a page.
+ * Run a D1 read; on an error wait and run it again, once per entry of
+ * `waits` (ms). The last error throws. D1 drops the odd query ("Network
+ * connection lost", "overloaded" while a seed loads or a crawler bursts),
+ * and an uncaught one answers Cloudflare's 500, which crawlers count
+ * against a page.
  */
-export async function retryOnce(read, waitMs = 250) {
-  try {
-    return await read();
-  } catch {
-    await new Promise(resolve => setTimeout(resolve, waitMs));
-    return read();
+export async function retryRead(read, waits = [250]) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await read();
+    } catch (error) {
+      if (attempt >= waits.length) throw error;
+      await new Promise(resolve => setTimeout(resolve, waits[attempt]));
+    }
   }
 }
+
+/** One retry after waitMs (the API's map cells). */
+export function retryOnce(read, waitMs = 250) {
+  return retryRead(read, [waitMs]);
+}
+
+/**
+ * Crawlable pages and sitemaps try a D1 read three times (after 250 ms, then
+ * 1 s more): a crawler waits a second or two, but a 5xx costs the page.
+ */
+export const PAGE_RETRY_WAITS = [250, 1000];
 
 export function dbUnavailable() {
   return jsonResponse(

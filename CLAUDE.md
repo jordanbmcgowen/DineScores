@@ -306,9 +306,20 @@ Cloudflare Pages builds on deploy, serves public/
   that merges records writes the redirect in the same seed; the NYC merge of
   2026-12-03 deleted 1,212 ids and Google reported their URLs as 404s). A
   deleted non-restaurant (Chicago's not-inspected rows, 2026-11-27) stays a
-  plain 404, which is right. A D1 read that fails is retried once, then the
-  page or sitemap answers 503 with Retry-After, never an uncaught 500
-  (`retryOnce` in `functions/api/_utils.js`). Small-town pages (under 3
+  plain 404, which is right. A D1 read that fails is retried twice (after 250 ms,
+  then 1 s; `retryRead` and `PAGE_RETRY_WAITS` in
+  `functions/api/_utils.js`), then the page or sitemap answers 503 with
+  Retry-After, never an uncaught 500. Google counts that 503 as "Server error
+  (5xx)" too (validation of the 2026-12-07 fix failed 2026-12-10), so
+  restaurant pages and sitemap shards use `edgeCached(..., { staleIfError:
+  true })`: every good response is also kept for 7 days under a `__stale=1`
+  cache key, and a 5xx is replaced by that copy (`X-Edge-Cache: STALE`).
+  `scripts/seo/build_seo.mjs` writes a top-level `404.html` (noindex, no
+  canonical). Without it Cloudflare Pages runs in SPA mode and answers every
+  unknown address 200 with the home page and its canonical `/`, which Search
+  Console filed as "Alternate page with proper canonical tag" (2026-12-10;
+  city pages come and go with the data.js sample). The map routes only by
+  `#hash`, so nothing needs the SPA fallback; don't delete `404.html`. Small-town pages (under 3
   restaurants) are noindex on purpose: Search Console's "Excluded by
   'noindex' tag" for them is expected. After each refresh whose D1 update succeeded, `scripts/indexnow.mjs`
   sends the state and city pages and the restaurants the run shipped (50,000

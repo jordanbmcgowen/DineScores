@@ -12,11 +12,14 @@
  * indexed reads per miss, plus one or two small lat/lng boxes for the nearby
  * restaurants (or, for a place with no pin, one read of its city).
  *
- * A D1 read that fails is tried once more; a second failure answers 503 with
- * Retry-After, never an uncaught exception (Cloudflare's 500), which Google
- * reported as "Server error (5xx)" on five pages that load fine.
+ * A D1 read that fails is tried twice more (PAGE_RETRY_WAITS); a third
+ * failure answers 503 with Retry-After, never an uncaught exception
+ * (Cloudflare's 500), which Google reported as "Server error (5xx)" on five
+ * pages that load fine. Google counts the 503 as a 5xx too, so where the
+ * edge holds a last good copy of the page (up to a week old) that copy is
+ * served instead (edgeCached's staleIfError).
  */
-import { edgeCached, parseJson, retryOnce } from '../api/_utils.js';
+import { edgeCached, parseJson, retryRead, PAGE_RETRY_WAITS } from '../api/_utils.js';
 import {
   SITE, esc, displayName, restaurantPath, statePath, cityPath, stateName,
   slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
@@ -52,7 +55,9 @@ const MILES_PER_DEG_LAT = 69.0;
 export const SAME_CITY_COUNT = 10;
 const SAME_CITY_SCAN_ROWS = 400;
 
-export const onRequestGet = context => edgeCached(context, handleGet);
+export const onRequestGet = context => edgeCached(context, handleGet, { staleIfError: true });
+
+const retryOnce = read => retryRead(read, PAGE_RETRY_WAITS);
 
 function html(body, status = 200, maxAge = MAX_AGE) {
   return new Response(body, {

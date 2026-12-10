@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage } from '../functions/_lib/seo.js';
-import { handleGet as restaurantGet, renderRestaurant, nearbyRestaurants, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT } from '../functions/restaurant/[slug].js';
-import { handleGet as sitemapGet, renderSitemap, shardEnd } from '../functions/sitemaps/[file].js';
+import { handleGet as restaurantGet, onRequestGet as restaurantRequest, renderRestaurant, nearbyRestaurants, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT } from '../functions/restaurant/[slug].js';
+import { handleGet as sitemapGet, onRequestGet as sitemapRequest, renderSitemap, shardEnd } from '../functions/sitemaps/[file].js';
 import { buildSeo, groupCities, loadCitySizes, loadDatabaseTotal, aboutCount, MIN_INDEXED_CITY, RESTAURANT_SITEMAP_SHARDS } from '../scripts/seo/build_seo.mjs';
 
 let passed = 0;
@@ -132,15 +132,86 @@ function flakyDb(failures, opts) {
   };
 }
 
-await test('restaurant page: a failed D1 read is tried again; two failures answer 503, never a crash', async () => {
+await test('restaurant page: a failed D1 read is tried twice more; three failures answer 503, never a crash', async () => {
   const canonical = restaurantPath(ROW.id, ROW.name);
   const req = () => ({ request: new Request(`https://dinescores.com${canonical}`), params: { slug: canonical.split('/').pop() } });
   const once = await restaurantGet({ ...req(), env: { DB: flakyDb(1), ASSETS: assets({}) } });
   assert.equal(once.status, 200, 'one dropped read is retried');
+  const twice = await restaurantGet({ ...req(), env: { DB: flakyDb(2), ASSETS: assets({}) } });
+  assert.equal(twice.status, 200, 'two dropped reads in a row are retried');
   const down = await restaurantGet({ ...req(), env: { DB: flakyDb(99), ASSETS: assets({}) } });
   assert.equal(down.status, 503);
   assert.equal(down.headers.get('Retry-After'), '300');
   assert.equal(down.headers.get('Cache-Control'), 'no-store');
+});
+
+// A stand-in for the Workers Cache API (caches.default), keyed by URL.
+function fakeCaches({ failing = false } = {}) {
+  const store = new Map();
+  return {
+    store,
+    default: {
+      async match(req) {
+        if (failing) throw new Error('cache unavailable');
+        const hit = store.get(req.url);
+        return hit ? hit.clone() : undefined;
+      },
+      async put(req, res) {
+        if (failing) throw new Error('cache unavailable');
+        store.set(req.url, res);
+      },
+    },
+  };
+}
+
+async function withCaches(fake, fn) {
+  const before = globalThis.caches;
+  globalThis.caches = fake;
+  try { return await fn(); } finally {
+    if (before === undefined) delete globalThis.caches; else globalThis.caches = before;
+  }
+}
+
+await test('restaurant page: when D1 is down, the last good copy is served instead of a 5xx', async () => {
+  const canonical = restaurantPath(ROW.id, ROW.name);
+  const url = `https://dinescores.com${canonical}`;
+  const ctx = DB => ({ request: new Request(url), params: { slug: canonical.split('/').pop() }, env: { DB, ASSETS: assets({}) } });
+  const fake = fakeCaches();
+  await withCaches(fake, async () => {
+    const first = await restaurantRequest(ctx(fakeDb({ history: [] })));
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('X-Edge-Cache'), 'MISS');
+    assert.equal(fake.store.size, 2, 'the page and its last good copy are stored');
+    fake.store.delete(url); // the hour-long copy has expired; the week-long one has not
+    const down = await restaurantRequest(ctx(flakyDb(99)));
+    assert.equal(down.status, 200, 'a stale page beats a 503');
+    assert.equal(down.headers.get('X-Edge-Cache'), 'STALE');
+    assert.equal(down.headers.get('Cache-Control'), 'no-store');
+    assert.ok((await down.text()).includes('<h1>'));
+  });
+  await withCaches(fakeCaches(), async () => {
+    const down = await restaurantRequest(ctx(flakyDb(99)));
+    assert.equal(down.status, 503, 'with no copy held, the 503 stands');
+  });
+  await withCaches(fakeCaches({ failing: true }), async () => {
+    const page = await restaurantRequest(ctx(fakeDb({ history: [] })));
+    assert.equal(page.status, 200, 'a failing cache never turns a page into an error');
+  });
+});
+
+await test('restaurant sitemap: when D1 is down, the last good copy is served', async () => {
+  const url = 'https://dinescores.com/sitemaps/restaurants-01.xml';
+  const ctx = DB => ({ request: new Request(url), params: { file: 'restaurants-01.xml' }, env: { DB } });
+  const fake = fakeCaches();
+  await withCaches(fake, async () => {
+    const first = await sitemapRequest(ctx(fakeDb({ rows: [{ id: '01'.padEnd(16, '0'), name: 'A', inspection_date: '2026-11-01' }] })));
+    assert.equal(first.status, 200);
+    fake.store.delete(url);
+    const down = await sitemapRequest(ctx(flakyDb(99)));
+    assert.equal(down.status, 200);
+    assert.equal(down.headers.get('X-Edge-Cache'), 'STALE');
+    assert.ok((await down.text()).includes('<urlset'));
+  });
 });
 
 // A D1 that holds no restaurant but a restaurant_redirects row.
@@ -324,6 +395,12 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.ok(dev.includes('https://dinescores.com/mcp'));
   assert.ok(dev.includes('id="terms"'));
   assert.ok(fs.existsSync(path.join(out, 'privacy/index.html')));
+  const notFound = fs.readFileSync(path.join(out, '404.html'), 'utf8');
+  assert.ok(notFound.includes('noindex, follow'), 'the 404 page is never indexed');
+  assert.ok(!notFound.includes('rel="canonical"') && !notFound.includes('og:url'),
+    'the 404 page names no canonical, since it answers at any address');
+  assert.ok(notFound.includes('location.pathname.match(/^\\/inspections\\/([a-z]{2})\\//)'));
+  assert.ok(!pages.includes('404'), 'the 404 page is not in the sitemap');
   const privacy = fs.readFileSync(path.join(out, 'privacy/index.html'), 'utf8');
   assert.match(privacy, /Google Analytics/);
   assert.match(privacy, /never sent to us or to Google Analytics/);

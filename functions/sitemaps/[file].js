@@ -11,13 +11,13 @@
  * dropped the highest ids of every shard without a word. The
  * one-digit form still answers (capped) for crawlers that remember it.
  */
-import { edgeCached, retryOnce } from '../api/_utils.js';
+import { edgeCached, retryRead, PAGE_RETRY_WAITS } from '../api/_utils.js';
 import { SITE, esc, restaurantPath } from '../_lib/seo.js';
 
 const MAX_AGE = 86400;
 const MAX_URLS = 50000;
 
-export const onRequestGet = context => edgeCached(context, handleGet);
+export const onRequestGet = context => edgeCached(context, handleGet, { staleIfError: true });
 
 /** The exclusive upper bound of a hex prefix's id range: 'a' -> 'b', '0f' -> '10', 'ff' -> 'g'. */
 export function shardEnd(prefix) {
@@ -40,7 +40,7 @@ export async function handleGet({ params, env }) {
   ).bind(lo, hi).all();
   let results;
   try {
-    ({ results } = await retryOnce(read));
+    ({ results } = await retryRead(read, PAGE_RETRY_WAITS));
   } catch {
     return unavailable();
   }
