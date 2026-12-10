@@ -2024,6 +2024,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # (3 / 2 / 1, the city's tiers) and its risk_score is the city's
     # official 0-100 score, which those points reproduce: never re-scored.
     'Garland Health Inspections',
+    # University Park TX (2026-12-10): Dallas County's Texas form, posted by
+    # the town as one PDF per inspection. Each cited item carries its form
+    # weight (3 / 2 / 1) and the county's demerit total is the score (100 -
+    # demerits), which those weights reproduce: never re-tiered or re-scored.
+    'Dallas County HHS (University Park)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those
