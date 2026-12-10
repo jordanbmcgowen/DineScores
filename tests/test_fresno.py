@@ -75,11 +75,15 @@ class FresnoTest(unittest.TestCase):
         self.assertLessEqual(rec['risk_score'], 65)
         self.assertFalse(any(v[2].startswith('51:') for v in rec['violations']))
 
-    def test_unreadable_first_page_ships_nothing(self):
+    def test_a_first_page_with_et_in_its_words_reads(self):
+        # 'PROMETRIC' on its first page ended the reader's text block until
+        # 2026-12-10, and the visit row and permit type were lost
         rep, why = dp._fres_report(_pdf('report_no_type.pdf'), dp.FRES_ROUTINE_TITLE)
         self.assertEqual(why, '')
-        self.assertEqual((rep['ptype'], rep['date']), ('', '2026-12-01'))
-        self.assertFalse(dp._fres_ships('HAMMYS', rep['ptype']))
+        self.assertEqual((rep['ptype'], rep['date']),
+                         ('Permanent Food Facility - Restaurant w/ Seating 1-50 Seats', '2026-12-01'))
+        self.assertTrue(dp._fres_ships('HAMMYS', rep['ptype']))
+        self.assertFalse(dp._fres_ships('HAMMYS', ''))           # a type that does not read ships nothing
         self.assertEqual(dp._fres_report(b'<html>Error: Document not found</html>'), (None, 'not a readable PDF'))
 
     def test_permit_types(self):

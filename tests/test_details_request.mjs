@@ -1,0 +1,46 @@
+// node tests/test_details_request.mjs
+// Where a reader can get the findings of a visit DineScores holds no lines
+// for (src/detailsRequest.js).
+import assert from 'node:assert/strict';
+import { DETAILS_SOURCES, detailsSource, agencyStart } from '../src/detailsRequest.js';
+
+let failed = 0;
+function test(name, fn) {
+  try { fn(); console.log(`ok - ${name}`); }
+  catch (e) { failed++; console.error(`not ok - ${name}\n  ${e.stack}`); }
+}
+
+test('matches on the source label, in either record shape', () => {
+  assert.equal(detailsSource({ src: 'Arlington Open Data' }).how, 'request');
+  assert.equal(detailsSource({ source: 'Arlington Open Data' }).url, 'https://arlingtontx.govqa.us/WEBAPP/_rs/SupportHome.aspx');
+  assert.equal(detailsSource({ src: 'Austin Open Data' }).how, 'online');
+  assert.equal(detailsSource({ src: ' City of El Paso Public Health ' }).agency, 'the City of El Paso');
+});
+
+test('falls back to the source URL', () => {
+  assert.equal(detailsSource({ url: 'https://foodscores.state.al.us/x' }).agency, 'the Alabama Department of Public Health');
+  assert.equal(detailsSource({ source_url: 'https://www.waco-texas.com/Departments/Health-District/Environmental-Health/x' }).agency, 'the City of Waco');
+  assert.equal(detailsSource({ src: 'Some Renamed Label', url: 'https://data.saccounty.gov' }).how, 'online');
+});
+
+test('a source that publishes findings, or none at all, is null', () => {
+  assert.equal(detailsSource({ src: 'Dallas Code Compliance', url: 'https://example.gov/r/1' }), null);
+  assert.equal(detailsSource({}), null);
+  assert.equal(detailsSource(null), null);
+});
+
+test('every entry is complete and links over https', () => {
+  const labels = new Set();
+  for (const e of DETAILS_SOURCES) {
+    assert.ok(['request', 'online'].includes(e.how), e.agency);
+    assert.ok(e.agency && e.url.startsWith('https://') && e.urlPrefix.startsWith('https://'), e.agency);
+    if (e.how === 'request') assert.ok(/request/.test(e.channel), e.agency);
+    assert.ok(e.sources.length, e.agency);
+    for (const s of e.sources) { assert.ok(!labels.has(s), `duplicate ${s}`); labels.add(s); }
+    // Read in the middle of a sentence and at its start.
+    assert.ok(!/^The /.test(e.agency), `${e.agency}: lower-case 'the'`);
+    assert.ok(/^[A-Z]/.test(agencyStart(e)), e.agency);
+  }
+});
+
+if (failed) { console.error(`${failed} failed`); process.exit(1); }
