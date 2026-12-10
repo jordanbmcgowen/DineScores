@@ -2104,6 +2104,104 @@ def calc_risk_score(violations):
 
 # ─── VETTED GRADING LOGIC (ported from Gemini edition utils/grading.ts) ──────
 
+# ── The finding, without the department's advice (2026-12-10) ──────────────
+# Many portals print a corrective action after each cited item:
+# 'NN: <what the inspector saw> Corrective Actions: <what to do>'. Often it
+# is the department's library text for the citation, the same on every
+# report that cites it: "Clean the surface at a frequency necessary to
+# preclude accumulation of soil residues that become encrusted or attract
+# insects and rodents" under any dirty shelf, "The hand sink leak must be
+# repaired to have sewage conveyed ..." under any leaking sink. Until
+# 2026-12-10 the keyword chips, the regex summaries and the pest / sewage
+# text rule read it as part of the finding: a Mills WY donut shop's dirty
+# proofer shelves put the red "Pests" tile on its card with no pest anywhere
+# on the report (owner's example).
+# finding_text() is what those readers see: the line with the advice
+# SENTENCES after the label taken out. A sentence is advice when it says
+# what the code wants (shall, must, to prevent, attract, an imperative such
+# as "Clean ..." or "Rodent proof ...") and reports nothing seen (observed,
+# was / were, droppings, "a mouse", "the dead roach"). Everything else after
+# the label is the inspector's and stays: what was done ("PIC removed the
+# squashed dead roach"), and findings written after it ("A dead mouse was
+# observed on a trap", "Some mouse droppings ..."): a corrective action is
+# often the inspector's own words, and dropping them would lose real
+# findings and both directions of the pest rule (a dead roach reads as a
+# C, "possibly placing traps" in a plan made a live mouse read as trapped).
+# A line with no words of its own before the label keeps advice that names
+# no pest or sewage, as _wv_line ships it. The stored and shown line keeps
+# everything, and the keyword category (the tier of a keyword-scored
+# source) still reads the whole line.
+ADVICE_LABEL_RE = re.compile(r'\s*\*?\bCorrective\s+Actions?(?:\s+Required)?\s*:\s*', re.I)
+ADVICE_HAZARD_RE = re.compile(
+    r'pest|insect|rodent|roach|vermin|mice\b|mouse|\brats?\b|\bfl(?:y|ies)\b|dropping|sewage|animal', re.I)
+ADVICE_SENTENCE_SPLIT_RE = re.compile(r'(?<=[.!?;])\s+|\s+-(?=[A-Za-z])')
+ADVICE_RULE_RE = re.compile(
+    r'\b(?:shall|must|should|needs?\s+to|required?|requirements?|preclude|prevent(?:s|ing)?|'
+    r'to\s+(?:avoid|minimi[sz]e|eliminate|exclude|reduce|protect|keep|ensure|control|deter)|'
+    r'in\s+order\s+to|so\s+as\s+to|so\s+that|attract(?:s|ing)?|harbou?r(?:age|ing|s)?|'
+    r'(?:is|are)\s+to\s+be|will\s+(?:be|need|ensure|also)|recommend(?:ed|s)?|ensure|please)\b', re.I)
+ADVICE_IMPERATIVE_RE = re.compile(
+    r'^\W*(?:REQUIRED\s+CORRECTION\s*:\s*)?(?:clean|remove|repair|seal|store|keep|maintain|provide|'
+    r'ensure|eliminate|discard|install|replace|contact|make|use|cover|label|place|protect|do\s+not|'
+    r"don'?t|wash|sanitize|properly|routinely|regularly|monitor|inspect|educate|train|obtain|correct|"
+    r'close|fill|caulk|exclude|dispose|empty|relocate|apply|hire|schedule|continue|discontinue|call|'
+    r'always|never|deep\s+clean|(?:rodent|pest|vermin)[\s-]?proof)\b', re.I)
+ADVICE_SEEN_RE = re.compile(
+    r'\b(?:observed|observation|found|noted|seen|saw|was|were|discovered|droppings?|feces|nests?|'
+    r'carcass(?:es)?)\b|'
+    r'\b(?:the|a|an|one|two|three|four|five|\d+|several|multiple|many|numerous|some)\s+'
+    r'(?:(?:dead|live|alive|small|large|adult|baby|squashed|crushed|german|american|fruit|house|'
+    r'drain|sugar)\s+){0,2}'
+    r'(?:mouse|mice|rats?|rodents?|roach(?:es)?|cockroach(?:es)?|flies|fly|gnats?|ants?|insects?|'
+    r'bugs?|beetles?|moths?|weevils?)\b', re.I)
+
+
+def _has_own_words(head):
+    """True when the part before the advice label says something beyond the
+    item number and code citations ('41: 3-304.14', '58 d', '16:')."""
+    t = re.sub(r'\([^)]{0,14}\)|\[[^\]]{0,14}\]', ' ', head or '')
+    return any(len(re.sub(r'[^A-Za-z]', '', w)) >= 3
+               for w in re.split(r'\s+', t) if w and not re.search(r'[\d§]', w))
+
+
+ADVICE_CONDITION_RE = re.compile(r'\b(?:if|unless|whether)\b[^.;,]*', re.I)
+
+
+def advice_sentence(sentence):
+    """True for a sentence of standard advice: it says what the code wants
+    and reports nothing seen ("if pests are found" is a condition, not a
+    sighting)."""
+    return bool(ADVICE_RULE_RE.search(sentence) or ADVICE_IMPERATIVE_RE.search(sentence)) \
+        and not ADVICE_SEEN_RE.search(ADVICE_CONDITION_RE.sub(' ', sentence))
+
+
+def finding_text(text):
+    """The part of one violation line that reports what was found and done:
+    the line without the advice sentences after 'Corrective Action(s):'. A
+    line without the label comes back unchanged."""
+    text = text or ''
+    m = ADVICE_LABEL_RE.search(text)
+    if not m:
+        return text
+    head, tail = text[:m.start()], text[m.end():]
+    if not _has_own_words(head) and not ADVICE_HAZARD_RE.search(tail):
+        return text
+    kept = []
+    for part in ADVICE_LABEL_RE.split(tail):
+        for s in ADVICE_SENTENCE_SPLIT_RE.split(part):
+            s = s.strip().lstrip('-*\u2022 ').strip()
+            if s and not advice_sentence(s):
+                kept.append(s)
+    return ' '.join([head.rstrip()] + kept).strip()
+
+
+def findings_only(text):
+    """finding_text() of every line of '|||'-joined violation text."""
+    if not text or 'orrective' not in text and 'ORRECTIVE' not in text:
+        return text or ''
+    return '|||'.join(finding_text(p) for p in text.split('|||'))
+
+
 # Automatic-F trigger: ACTIVE pest evidence or sewage problems. A bare
 # substring match (the original BAD_WORDS approach) misfires on violation
 # titles like Chicago's "INSECTS, RODENTS, & ANIMALS NOT PRESENT" (cited for
@@ -2169,7 +2267,7 @@ PEST_NEGATION_RE = re.compile(
 
 
 def has_active_pest_or_sewage(text):
-    t = LISTED_PEST_TITLE_RE.sub(' ', DEAD_PEST_TITLE_RE.sub(' ', text or ''))
+    t = LISTED_PEST_TITLE_RE.sub(' ', DEAD_PEST_TITLE_RE.sub(' ', findings_only(text)))
     if PEST_EVIDENCE_RE.search(t) or SEWAGE_ISSUE_RE.search(t):
         return True
     return any(not PEST_NEGATION_RE.search(t[max(0, m.start() - 60):m.start()])
@@ -2222,7 +2320,7 @@ def _unnegated_activity(t):
 def pest_finding_is_minor(line):
     """True when a line that names a pest shows only dead or trapped ones, or
     names no pest but ants. Never true for a sewage line."""
-    t = LISTED_PEST_TITLE_RE.sub(' ', DEAD_PEST_TITLE_RE.sub(' ', line or ''))
+    t = LISTED_PEST_TITLE_RE.sub(' ', DEAD_PEST_TITLE_RE.sub(' ', findings_only(line)))
     if SEWAGE_ISSUE_RE.search(t):
         return False
     if not PEST_OTHER_THAN_ANTS_RE.search(t):
@@ -2285,13 +2383,15 @@ def detect_infractions(text):
     """
     Detect infraction categories from violation text.
     Returns list of category strings: pests, temp, hygiene, equipment, docs.
-    Matches Gemini edition detectInfractions() logic.
+    Matches Gemini edition detectInfractions() logic. Reads only what was
+    found (findings_only): the department's standard advice after
+    'Corrective Actions:' is not a finding.
     """
-    lower = (text or '').lower()
+    lower = findings_only(text).lower()
     infractions = []
 
-    if re.search(r'\b(vermin|roach(?:es)?|rodents?|rats?|mice|insects?|fly|flies|'
-                 r'gnats?|pests?|ants?|maggots?)\b', lower):
+    if re.search(r'\b(vermin|(?:cock)?roach(?:es)?|rodents?|rats?|mice|mouse|insects?|fly|flies|'
+                 r'gnats?|pests?|ants?|maggots?|droppings?)\b', lower):
         infractions.append('pests')
     if re.search(r'(temp|cool|heat|thaw|thermometer|refrigerat|hot|cold|hold)', lower):
         infractions.append('temp')
@@ -2322,8 +2422,9 @@ def display_summary_text(phrase):
 
 
 def _paraphrase_violation(text):
-    """Convert technical violation text to user-friendly summary."""
-    lower = (text or '').lower()
+    """Convert technical violation text to user-friendly summary (read from
+    what was found, never the department's advice: finding_text)."""
+    lower = finding_text(text).lower()
 
     # Structural / entry points (check first)
     if re.search(r'\b(outer opening|gap|seal|tight fitting|weather strip|door sweep)\b', lower):
@@ -2411,7 +2512,7 @@ def summarize_violations(full_text):
         if len(clean_raw) < 5:
             continue
 
-        lower = clean_raw.lower()
+        lower = finding_text(clean_raw).lower()
 
         severity = 'INFO'
         category = 'Maintenance'
