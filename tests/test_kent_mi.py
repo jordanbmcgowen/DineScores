@@ -54,6 +54,8 @@ class KentCountyMITest(unittest.TestCase):
         self.assertEqual(got, [
             ('China Buffet and Grill', '2026-05-04', 70, 14),
             ('China Buffet and Grill', '2026-11-12', 88, 6),
+            ('Kent City Elementary School', '2026-05-04', 100, 0),      # a school kitchen, since 2026-12-09
+            ('Kent City Elementary School', '2026-11-17', 100, 0),
             ('Long John Silvers #70153', '2026-06-04', 100, 0),
             ('Long John Silvers #70153', '2026-12-01', 100, 0),
             ('Westside Social', '2026-05-11', 99, 1),
@@ -64,10 +66,10 @@ class KentCountyMITest(unittest.TestCase):
         self.assertEqual(rec['priority_violations'], 1)
         self.assertTrue(rec['source_id'].startswith('kentmi_'))
         # China Buffet's empty routine visit of 2026-05-14 had a follow-up a
-        # week later: not a clean visit, held. The school ships nothing.
+        # week later: not a clean visit, held. The school ships, tagged.
         hold = str(dp._FRESHNESS_HOLDS.get(CFG['source']))
         self.assertIn('2026-05-14', hold)
-        self.assertFalse(any('Elementary' in r['name'] for r in out))
+        self.assertEqual({dp.record_facility_kind(r) for r in out if 'Elementary' in r['name']}, {'school'})
 
     def test_most_visits_empty_holds_the_empty_ones(self):
         portal = _portal()

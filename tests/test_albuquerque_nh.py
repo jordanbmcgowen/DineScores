@@ -53,9 +53,10 @@ class AlbuquerqueTest(unittest.TestCase):
     def test_not_shipped(self):
         for name, why in (('MAYBERRY SENIOR SERVICES LLC', 'not a finished inspection'),
                           ('THREE FOUNTAINS CASA LIMITED', 'not a routine food establishment inspection'),
-                          ("SMITH'S FOOD & DRUG CNTRS INC", 'not a routine food establishment inspection'),
-                          ('PRECIOUS MOMENTS CHILDCARE CTR', 'institution by name')):
+                          ("SMITH'S FOOD & DRUG CNTRS INC", 'not a routine food establishment inspection')):
             self.assertEqual(dp._abq_build(self._by_name(name)), (None, why), name)
+        child_care, _ = dp._abq_build(self._by_name('PRECIOUS MOMENTS CHILDCARE CTR'))   # ships since 2026-12-09
+        self.assertEqual(dp.record_facility_kind(child_care), 'childcare')
         row = dict(self._by_name('SUBWAY 48841'), violationscore='')
         self.assertEqual(dp._abq_build(row), (None, 'no score'))
 

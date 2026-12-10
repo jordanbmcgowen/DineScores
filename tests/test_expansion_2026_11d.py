@@ -265,10 +265,10 @@ class MichiganCountiesTest(unittest.TestCase):
         rows = self._rows('locations_washtenaw_2026-10-27.json')
         self.assertEqual(len(rows), 18)
         kept = [r['Name'] for r in rows if dp._mi_ships(r)]
-        # 13 routine visits, five of them schools; the five follow-ups stay out
-        self.assertEqual(len(kept), 8)
+        # 13 routine visits, five of them schools (shipped since 2026-12-09); the five follow-ups stay out
+        self.assertEqual(len(kept), 13)
         self.assertIn('ARK, THE', kept)
-        self.assertFalse(any('SCHOOL' in n for n in kept))
+        self.assertEqual(sum('SCHOOL' in n for n in kept), 5)
         oakland = self._rows('locations_oakland_2026-10-28_p0.json', 'locations_oakland_2026-10-28_p1.json')
         self.assertEqual(len(oakland), 28)
         types = {r['IncidentType'] for r in oakland if dp._mi_ships(r)}
@@ -287,8 +287,10 @@ class MichiganCountiesTest(unittest.TestCase):
         self.assertFalse(dp._mi_ships({'Name': 'OAKRIDGE UPPER ELEMENTARY SCHOOL', 'IncidentType': 'SCHOOL EVALUATION'}))
         self.assertFalse(dp._mi_ships({'Name': 'X GRILL', 'IncidentType': 'Routine', 'IsDeleted': '1'}))
         for name in ('HEAR.SAY BREWING + THEATER (STFU)', 'OUR SAVIOR LUTHERAN CHURCH', 'TACO MOBILE',
-                     'CATHOLIC CENTRAL HIGH CONCESSION', 'OAKLEY PARK ELEMENTARY FOOD SERVIC'):
+                     'CATHOLIC CENTRAL HIGH CONCESSION'):
             self.assertFalse(dp._mi_ships({'Name': name, 'IncidentType': 'Routine'}), name)
+        # a school's own kitchen ships since 2026-12-09
+        self.assertTrue(dp._mi_ships({'Name': 'OAKLEY PARK ELEMENTARY FOOD SERVIC', 'IncidentType': 'Routine'}))
         self.assertTrue(dp._mi_ships({'Name': "CHURCH'S CHICKEN", 'IncidentType': 'Routine'}))
 
     def test_record_scores_the_countys_own_tiers(self):
@@ -485,16 +487,18 @@ class EnvisionConnectTest(unittest.TestCase):
     def test_what_ships(self):
         anc, sno = dp.EC_SITES['anchorage'], dp.EC_SITES['snohomish']
         kept = [r['FacilityName'] for r in self._json('anc_search.json') if dp._ec_facility_ships(r, anc)]
-        # a coffee hut at a fixed address stays; the food truck, the school and the dispensary do not
+        # a coffee hut at a fixed address stays; the food truck and the dispensary do not; the school
+        # ships since 2026-12-09
         self.assertEqual(kept, ["JUDY'S CAFE", 'JALAPENOS MEXICAN RESTAURANT ANCHORAGE', "MAD MYRNA'S",
-                                'BEAR MOUNTAIN ESPRESSO - FIXED MOBILE', 'CARRS #1807 - DELI'])
+                                'BEAR MOUNTAIN ESPRESSO - FIXED MOBILE', 'KLATT ELEMENTARY SCHOOL',
+                                'CARRS #1807 - DELI'])
         programs = self._json('sno_programs_FA0000134.json')
         self.assertEqual([(p['PE_DESCRIPTION'], dp._ec_program_ships(p, sno)) for p in programs],
                          [('SEATING 51-150 - HIGH RISK', True), ('CATERING ENDORSEMENT', False)])
-        for pe in ('SCHOOL KITCHEN', 'MOBILE FOOD VEHICLE - HIGH RISK', 'VENDING MACHINE', 'HIGH RISK CATERING',
+        for pe in ('MOBILE FOOD VEHICLE - HIGH RISK', 'VENDING MACHINE', 'HIGH RISK CATERING',
                    'CAMP/PARK FOOD SERVICE SEASONAL', 'SCHOOL/YOUTH CONCESSION - LOW RISK'):
             self.assertFalse(dp._ec_program_ships({'ProgramCategory': 'FOOD', 'PE_DESCRIPTION': pe}, sno), pe)
-        for pe in ('SEATING 0-151+ LOW RISK', 'SEATING > 151 - MEDIUM RISK', 'BAKERY'):
+        for pe in ('SEATING 0-151+ LOW RISK', 'SEATING > 151 - MEDIUM RISK', 'BAKERY', 'SCHOOL KITCHEN'):
             self.assertTrue(dp._ec_program_ships({'ProgramCategory': 'FOOD', 'PE_DESCRIPTION': pe}, sno), pe)
         for cat in ('POOL', 'COSMETOLOGY', 'QUASI-INSTITUTIONAL'):
             self.assertFalse(dp._ec_program_ships({'ProgramCategory': cat}, anc), cat)
@@ -660,7 +664,9 @@ class LakeCountyILTest(unittest.TestCase):
             self.assertFalse(dp.LAKE_ROUTINE_RE.match(t), t)
         self.assertTrue(dp.LAKE_CLOSED_TYPE_RE.match('Closed facility'))
         self.assertTrue(dp._lake_ships('DAIRY QUEEN'))
-        for name in ('KIDDIE ACADEMY', 'SHARING HANDS SOUP KITCHEN AND FOOD PANTRY', 'DOLLAR TREE #4880',
+        # a child-care kitchen ships since 2026-12-09
+        self.assertTrue(dp._lake_ships('KIDDIE ACADEMY'))
+        for name in ('SHARING HANDS SOUP KITCHEN AND FOOD PANTRY', 'DOLLAR TREE #4880',
                      'GATEWAY HOUSE FOUNDATION'):
             self.assertFalse(dp._lake_ships(name), name)
 
@@ -720,7 +726,7 @@ class LakeCountyILTest(unittest.TestCase):
             raise dp.requests.RequestException('HTTP 500')
 
         def letter(letter, start, end):
-            return {'4345': 'DAIRY QUEEN', '59283': 'KIDDIE ACADEMY'} if letter == 'D' else {}
+            return {'4345': 'DAIRY QUEEN', '59283': 'DOLLAR TREE #4880'} if letter == 'D' else {}
 
         with mock.patch.object(dp, '_lake_get', side_effect=get), \
                 mock.patch.object(dp, '_lake_letter', side_effect=letter), \
@@ -881,7 +887,7 @@ class CamdenCountyNJTest(unittest.TestCase):
         with mock.patch.object(dp, '_lake_get', side_effect=get), mock.patch.object(dp, 'CAM_WORKERS', 1), \
                 mock.patch.object(dp, '_cam_chunk', return_value={
                     '1666': ('ACME MARKETS', '459389', '2026-11-20'),
-                    '77': ('LITTLE STARS PRESCHOOL', '1', '2026-11-20')}):
+                    '77': ('SHARING HANDS FOOD PANTRY', '1', '2026-11-20')}):
             recs = dp.fetch_camden_nj(since_date='2026-11-01')
             self.assertEqual([(r['inspection_date'], r['risk_score']) for r in recs], [('2026-11-20', 79)])
             self.assertNotIn(dp.CAM_SOURCE, dp._FRESHNESS_HOLDS)
@@ -976,11 +982,12 @@ class MadisonCountyINTest(unittest.TestCase):
         self.assertEqual((recs, holds), ([], ['2026-06-16']))
 
     def test_names_left_out(self):
-        for name in ("ZION BROTHERS SUBS AND PIZZA'S - MOBILE UNIT", 'ELWOOD JR SR HIGH SCHOOL',
-                     'FIRST BAPTIST CHURCH', 'ANDERSON PREPARATORY ACADEMY 6-12 DAYCARE'):
+        for name in ("ZION BROTHERS SUBS AND PIZZA'S - MOBILE UNIT", 'FIRST BAPTIST CHURCH'):
             row = dict(self.ROW, name=name)
             self.assertEqual(dp._mad_build(row, self.hist, '2025-11-01', '2026-11-19'), ([], []), name)
-        for name in ('VILLAGE PANTRY #5375 - W. CROSS ST', 'PENDLETON PANTRY', 'AMERICAN LEGION POST #212 - LAPEL'):
+        # school and day-care kitchens ship since 2026-12-09
+        for name in ('VILLAGE PANTRY #5375 - W. CROSS ST', 'PENDLETON PANTRY', 'AMERICAN LEGION POST #212 - LAPEL',
+                     'ELWOOD JR SR HIGH SCHOOL', 'ANDERSON PREPARATORY ACADEMY 6-12 DAYCARE'):
             row = dict(self.ROW, name=name)
             self.assertEqual(len(dp._mad_build(row, self.hist, '2025-11-01', '2026-11-19')[0]), 3, name)
 
@@ -1124,10 +1131,12 @@ class CambridgeTest(unittest.TestCase):
         self.assertFalse(dp.has_active_pest_or_sewage(rec['violations'][0][2]))
 
     def test_left_out(self):
-        self.assertEqual(dp._camb_build(self.by['1335475']), (None, 'school, church, camp or pharmacy by name'))
+        # a school's kitchen ships since 2026-12-09, tagged
+        rec, why = dp._camb_build(self.by['1335475'])
+        self.assertEqual((rec['name'], dp.record_facility_kind(rec), why), ('Global Children School', 'school', None))
         self.assertEqual(dp._camb_build(self.by['1348099']), (None, 'no name or address'))
         self.assertEqual(dp._camb_build([dict(self.by['1335420'][0], case_open_date=None)]), (None, 'no date'))
-        for name in ('CVS Pharmacy #240', 'Christ Church Cambridge', 'Challenger Sports Cambridge', 'Peabody School'):
+        for name in ('CVS Pharmacy #240', 'Christ Church Cambridge', 'Challenger Sports Cambridge'):
             self.assertEqual(dp._camb_build([dict(self.by['1335420'][0], business_name=name)])[0], None, name)
         for name in ('16-18 Eliot St', '1780-1793 Mass Ave', '240 Albany Street',
                      '1280 Mass Ave - Intercontinental Real Estate Corp'):
@@ -1135,7 +1144,7 @@ class CambridgeTest(unittest.TestCase):
                              'a building, not a food business' if 'Real Estate' not in name
                              else 'school, church, camp or pharmacy by name', name)
         for name in ('HUDS Lowell', 'Harvard House of Pizza', 'Club Passim', '100 Main Marketplace', '2nd Street Cafe',
-                     '730 Tavern Kitchen & Patio', '1369 Coffeehouse', 'Montrose Spa'):
+                     '730 Tavern Kitchen & Patio', '1369 Coffeehouse', 'Montrose Spa', 'Peabody School'):
             self.assertIsNotNone(dp._camb_build([dict(self.by['1335420'][0], business_name=name)])[0], name)
 
     def test_fetch_groups_cases_and_never_holds(self):
@@ -1150,8 +1159,8 @@ class CambridgeTest(unittest.TestCase):
         self.assertNotIn(recent, where)
         self.assertRegex(where, r"^case_open_date >= '\d{4}-\d\d-\d\dT00:00:00'$")
         self.assertLessEqual(where[19:29], (date.today() - timedelta(days=dp.CAMB_REREAD_DAYS)).isoformat())
-        self.assertEqual(len(out), 7)
-        self.assertEqual(len({r['source_id'] for r in out}), 7)
+        self.assertEqual(len(out), 8)                      # Global Children School since 2026-12-09
+        self.assertEqual(len({r['source_id'] for r in out}), 8)
         hold.assert_not_called()
         with mock.patch.object(dp, '_socrata_fetch_pages', return_value=rows[:5]):
             with self.assertRaises(RuntimeError):
@@ -1297,7 +1306,9 @@ class BoulderCountyTest(unittest.TestCase):
         self.assertEqual((clean['risk_score'], clean['violations']), (100, []))
 
     def test_left_out(self):
-        self.assertEqual(dp._boco_build(self.by['FA0000213']), (None, 'school or institution by name'))
+        # a school's kitchen ships since 2026-12-09, tagged; a church's does not
+        rec, _ = dp._boco_build(self.by['FA0000213'])
+        self.assertEqual((rec['name'], dp.record_facility_kind(rec)), ('Angevine Middle School', 'school'))
         self.assertEqual(dp._boco_build(self.by['FA0000826']), (None, 'school or institution by name'))    # a church
         self.assertEqual(dp._boco_build(self.by['FA0000703']), (None, 'no name or address'))
         self.assertEqual(dp._boco_build([dict(self.by['FA0000103'][0], result='Voluntary Closure')]),
@@ -1310,7 +1321,7 @@ class BoulderCountyTest(unittest.TestCase):
                 mock.patch.object(dp, '_hold_freshness') as hold:
             out = dp.fetch_boulder(since_date='2026-11-20')
         self.assertNotIn('2026-11-20', fetch.call_args[0][1]['$where'])     # the county posts months late
-        self.assertEqual(len(out), 5)
+        self.assertEqual(len(out), 6)                     # Angevine Middle School since 2026-12-09
         hold.assert_not_called()
         with mock.patch.object(dp, '_socrata_fetch_pages', return_value=rows):
             with self.assertRaises(RuntimeError):
@@ -1531,7 +1542,9 @@ class AnneArundelCountyTest(unittest.TestCase):
         self.assertEqual(dp._aa_build(rows[::-1])[0]['risk_score'], 85)
 
     def test_left_out(self):
-        self.assertEqual(dp._aa_build(self.by["Harry's Lunch Box"]), (None, 'not a restaurant by type'))
+        # the county's SCHOOL type ships since 2026-12-09, tagged
+        rec, why = dp._aa_build(self.by["Harry's Lunch Box"])
+        self.assertEqual((rec['facility_type'], rec['facility_kind'], why), ('School', 'school', None))
         self.assertEqual(dp._aa_build(self.by["3B's Bakery & Grill"]), (None, 'not a full inspection'))
         self.assertEqual(dp._aa_build(self.by["Adepa's Kitchen"]), (None, 'not a full inspection'))
         self.assertEqual(dp._aa_build(self.by['Hibachi Sushi Supreme Buffet']), (None, 'a ZIP outside the county'))
@@ -1556,7 +1569,7 @@ class AnneArundelCountyTest(unittest.TestCase):
             out = dp.fetch_anne_arundel(since_date='2026-11-20')
         self.assertEqual(fetch.call_args[0], (dp.AA_LAYER,))
         self.assertEqual(fetch.call_args[1], {'object_id_field': 'FID'})
-        self.assertEqual(len(out), 5)
+        self.assertEqual(len(out), 6)                     # the school since 2026-12-09
         self.assertEqual([r['inspection_date'] for r in out], sorted(r['inspection_date'] for r in out))
         hold.assert_not_called()
         with mock.patch.object(dp, 'AA_MIN_ROWS', 5), mock.patch.object(dp, 'AA_REREAD_DAYS', 0), \
@@ -1618,8 +1631,9 @@ class SiouxFallsTest(unittest.TestCase):
         self.assertEqual(dp._sxf_build(site, 2, self.lines), (None, 'not scored (a follow-up or other visit)'))
 
     def test_left_out(self):
-        self.assertEqual(dp._sxf_build(self.sites['AXTELL PARK (FLEX STRUCTURE)'], 1, self.lines),
-                         (None, 'not a restaurant by type'))
+        # the city's SCHL type (Axtell Park Middle School's flex building) ships since 2026-12-09, tagged
+        rec, why = dp._sxf_build(self.sites['AXTELL PARK (FLEX STRUCTURE)'], 1, self.lines)
+        self.assertEqual((rec['facility_type'], rec['facility_kind'], why), ('SCHL', 'school', None))
         self.assertEqual(dp._sxf_build(self.sites['GOBBLERS ROOST CAFE'], 1, self.lines), (None, 'no name or address'))
         site = self.sites['RM DM CONCESSIONS']
         self.assertEqual(dp._sxf_build(dict(site, SITE_NAME='TACO KING (MOBILE)'), 1, self.lines),
@@ -1656,7 +1670,8 @@ class SiouxFallsTest(unittest.TestCase):
             out = dp.fetch_sioux_falls(since_date='2026-11-20')
         self.assertEqual([c[0][0] for c in fetch.call_args_list], [dp.SXF_SITES_LAYER, dp.SXF_VIOLATIONS_LAYER])
         self.assertEqual([(r['name'], r['risk_score']) for r in out],
-                         [('Rm Dm Concessions', 100), ('Hampton Inn', 100), ('Rm Dm Concessions', 95)])
+                         [('Axtell Park (Flex Structure)', 100), ('Rm Dm Concessions', 100), ('Hampton Inn', 100),
+                          ('Rm Dm Concessions', 95), ('Axtell Park (Flex Structure)', 100)])
         hold.assert_not_called()
         with mock.patch.object(dp, '_arcgis_query_all', side_effect=self._layers):
             with self.assertRaises(RuntimeError):                  # a layer this small has changed
@@ -1745,10 +1760,13 @@ class MendocinoCountyTest(unittest.TestCase):
         self.assertEqual((rec['risk_score'], rec['results']), (65, 'Permit suspended'))
 
     def test_names_left_out(self):
-        for name in ('Ukiah High School', 'Mendocino Presbyterian Church', 'Fort Bragg USD - Bus Garage',
+        for name in ('Mendocino Presbyterian Church', 'Fort Bragg USD - Bus Garage',
                      'Little Lake Grange #670', 'Camp Navarro', 'Dollar Tree #05853', 'El Cora Mexican Food Truck',
-                     'FBUSD Diedrich Center', 'South Coast Seniors, Inc', 'Safeway Fuel Center #965'):
+                     'South Coast Seniors, Inc', 'Safeway Fuel Center #965'):
             self.assertFalse(dp._mendo_ships(name), name)
+        # school kitchens ship since 2026-12-09
+        for name in ('Ukiah High School', 'FBUSD Diedrich Center'):
+            self.assertTrue(dp._mendo_ships(name), name)
         # a vendor the county files with no premises has nowhere to be shown
         rep, _ = dp._mendo_report(self._report('clean'))
         row = dict(self.by_name["Bernillo's Inc"], mapAddress='0 General County \r\nMendocino County, CA 95482')
@@ -1872,11 +1890,15 @@ class ColumbiaMOTest(unittest.TestCase):
         self.assertEqual(dp._como_build(row, placeholder, None, None), ([], ['2026-11-25']))
 
     def test_names_left_out(self):
-        self.assertEqual(self._build('SOLSTICE SENIOR LIVING'), ([], []))
+        # a care home's kitchen ships since 2026-12-09, tagged
+        recs, holds = self._build('SOLSTICE SENIOR LIVING')
+        self.assertEqual((len(recs), holds, dp.record_facility_kind(recs[0])), (1, [], 'care'))
+        for name in ('Rockbridge Child Dev. Ctr', 'West Jr High', 'Kindercare'):
+            self.assertTrue(dp._como_ships(name), name)
         for name in ('Alpha Gamma Rho Kitchen', 'Columbia Manor', 'Hallsville Primary', 'Trinity Lutheran',
-                     'Harrisburg Football Field', 'Rockbridge Child Dev. Ctr', 'Shelter Insurance',
-                     'Columbia Career Center', 'Kona Ice Mobile', 'West Jr High', 'Southern Boone Middle',
-                     'Cacc Hickman Culinary', 'Gentry Ms Indoor Concessons', 'Kindercare',
+                     'Harrisburg Football Field', 'Shelter Insurance',
+                     'Columbia Career Center', 'Kona Ice Mobile', 'Southern Boone Middle',
+                     'Cacc Hickman Culinary', 'Gentry Ms Indoor Concessons',
                      'Lenoir Woods Slater Kitchen', 'The Villas At Blue Ridge', 'Bluffs, The',
                      'Dollar General #10546', 'Walgreens', 'CENTRAL BANK OF BOONE County',
                      'Salvation Army - Harbor H', 'Columbia Independent', 'Stephens'):
@@ -2041,8 +2063,11 @@ class HedgerowSecondGroupTest(th._Base):
                 _hh2_fac('b14', 'Friendship Village of Bloomington-Oak Terrace Restaurant', '4 W 78TH ST, BLOOMINGTON MN 55420')]
         cfg, skipped = dp.HH_PORTALS['bloomingtonmn'], collections.defaultdict(int)
         self.assertEqual([(dp._hh_facility(cfg, f, skipped) or {}).get('name') for f in facs],
-                         ['Benihana', 'Benihana', "Chevy's Fresh-Mex", None, None, None, 'Taco Bell #29688',
+                         ['Benihana', 'Benihana', "Chevy's Fresh-Mex", None, 'Oak Grove', None, 'Taco Bell #29688',
                           '7-Eleven', 'Thai Basil House', None, None, 'Cub Foods #31364', None, None])
+        # a school kitchen ships since 2026-12-09; its licence area is its type, so it keeps its kind
+        school = dp._hh_facility(cfg, facs[4], collections.defaultdict(int))
+        self.assertEqual(dp.institution_kind(school['name'], school['type'], 'MN'), 'school')
         self.assertEqual((skipped['grocery shelves'], skipped['staff cafeteria, care home or shop']), (2, 2))
         insps = {'b1': [_hh2_insp('k1', '2026-11-12T10:00:00-06:00', itype='Inspection', reason=' Routine Inspection', flag=True)],
                  'b2': [_hh2_insp('k2', '2026-11-12T11:00:00-06:00', itype='Inspection', reason=' Routine Inspection', flag=False)],
@@ -2080,12 +2105,16 @@ class HedgerowSecondGroupTest(th._Base):
         self.assertEqual(len(dp._hh_violations([sink], dp.HH_PORTALS['pima'])), 2)
 
     def test_kitchens_that_are_not_restaurants_go_by_name(self):
-        for name in ('Camp Henry', 'Little Eden Camp', 'Garfield Township Hall', 'Mason County Central Sr High',
-                     'Mason County Eastern 3-6', 'Luther Senior Citizens Center', 'Newaygo County Commission on Aging',
+        for name in ('Camp Henry', 'Little Eden Camp', 'Garfield Township Hall',
+                     'Mason County Eastern 3-6',
                      'Kalkaska Memorial Health Center', 'The Ladder Community Center', 'Onekama Lions Club',
-                     'Monroe County Educational Center/Transition Center Kitchen', 'Harborside Senior Living LLC',
+                     'Monroe County Educational Center/Transition Center Kitchen',
                      'First Baptist Church', 'Hot Dog Concessions'):
             self.assertFalse(dp._hh2_name_ships(name), name)
+        # school, senior-centre and care-home kitchens ship since 2026-12-09
+        for name in ('Mason County Central Sr High', 'Luther Senior Citizens Center',
+                     'Newaygo County Commission on Aging', 'Harborside Senior Living LLC'):
+            self.assertTrue(dp._hh2_name_ships(name), name)
         for name in ('Campfire Grill at Ludington KOA', 'Best Bear Lodge & Campground', 'VFW Post 4249',
                      "Olga's Kitchen", 'Schoolhouse Lunchroom', 'West Shore Community College',
                      'Big Rapids Bowling Center', 'Cadillac Bpo Elks Lodge#680', 'Village Restaurant LLC'):
@@ -2161,7 +2190,8 @@ class NevadaCountyTest(th._Base):
                          _ala_cited('Financially Complaint')],
                   'b1': []}
         portal, recs = self._run(facs, insps, checks)
-        self.assertEqual(sorted(portal.lists_requested()), ['f1', 'f2'])     # market, camp, care home, school: never read
+        # market and camp: never read; the care home and the school are since 2026-12-09
+        self.assertEqual(sorted(portal.lists_requested()), ['f1', 'f2', 'f5', 'f6'])
         self.assertEqual(sorted(portal.checklists_requested()), ['a1', 'b1'])  # the follow-up is not read
         by = {r['source_id']: r for r in recs}
         cafe = by['nevca_a1']
@@ -2200,9 +2230,11 @@ class NevadaCountyTest(th._Base):
                          'Lake of the Pines Association- Clubhouse')
         self.assertEqual(dp._neva_name('Smoked at The Owl Tavern', 'Bar'), 'Smoked at The Owl Tavern')
         for name in ('Eskaton Village - Grass Valley', 'HASCO Stations, LLC #8089', 'Grass Valley Chevron',
-                     'Sierra Nevada Memorial Hospital', 'Bear Ridge Youth Camp'):
+                     'Bear Ridge Youth Camp'):
             self.assertFalse(dp._neva_name_ships(name), name)
-        for name in ('Grass Valley Elks Lodge #538', 'Northridge Of Nevada City', 'Back Porch Market'):
+        # a hospital's kitchen ships since 2026-12-09
+        for name in ('Grass Valley Elks Lodge #538', 'Northridge Of Nevada City', 'Back Porch Market',
+                     'Sierra Nevada Memorial Hospital'):
             self.assertTrue(dp._neva_name_ships(name), name)
 
     def test_registered(self):

@@ -85,7 +85,8 @@ class FresnoTest(unittest.TestCase):
     def test_permit_types(self):
         rep, _ = dp._fres_report(_pdf('report_school.pdf'))
         self.assertEqual(rep['ptype'], 'Permanent Food Facility - School Cafeteria')
-        self.assertFalse(dp._fres_ships(rep['name'], rep['ptype']))
+        self.assertTrue(dp._fres_ships(rep['name'], rep['ptype']))          # since 2026-12-09
+        self.assertFalse(dp._fres_ships('Fresno County Jail Kitchen', 'Permanent Food Facility - Commercial Kitchen'))
         self.assertTrue(dp._fres_ships('Bowlzeye', 'Permanent Food Facility - Restaurant w/ Seating 1-50 Seats'))
         self.assertFalse(dp._fres_ships('Fair Price', 'Permanent Food Facility - Market w/o Meat Dept. 500-3000 Sq.'))
         self.assertFalse(dp._fres_ships('X', 'Mobile Food Facility - Truck'))

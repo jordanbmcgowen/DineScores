@@ -65,7 +65,12 @@ class SanBernardinoTest(unittest.TestCase):
         self.assertEqual((recs, why), ([], 'no eating-place permit'))
 
     def test_school_by_name(self):
+        # A school kitchen ships since 2026-12-09, tagged; a jail's stays out.
         s = dict(SUMMARY, FacilityName='LINCOLN ELEMENTARY SCHOOL')
+        with mock.patch.object(p, '_sb_post', return_value=s):
+            recs, why = p._sb_facility('FA1', '2026-11-01')
+        self.assertEqual({p.record_facility_kind(r) for r in recs}, {'school'})
+        s = dict(SUMMARY, FacilityName='WEST VALLEY DETENTION CENTER')
         with mock.patch.object(p, '_sb_post', return_value=s):
             recs, why = p._sb_facility('FA1', '2026-11-01')
         self.assertEqual(why, 'institution by name')

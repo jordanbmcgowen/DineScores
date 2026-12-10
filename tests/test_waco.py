@@ -192,12 +192,13 @@ class RecordTests(WacoBase):
         self.assertAlmostEqual(r['longitude'], -97.15, delta=0.1)
 
     def test_counts_and_scope(self):
-        self.assertEqual(len(self.records), 50)
+        self.assertEqual(len(self.records), 51)
         names = {r['name'] for r in self.records}
+        school = next(r for r in self.records if r['name'] == 'West Isd-High/Middle School')
+        self.assertEqual(dp.record_facility_kind(school), 'school')                 # ships since 2026-12-09
         for gone in ('King Donut', 'King Donut-Inactive', 'Los Compadres-Inactive',   # closed permits
                      'Kajun Kluck Truck', 'The Pizza Truck',                         # mobile units
                      'Otaku Festival - 2026',                                         # a dated event
-                     'West Isd-High/Middle School',                                   # a school
                      "Ninfa's Waco",                                                  # REQUESTED
                      'Baylor Football - 2025 - Inactive'):                            # CANCELED
             self.assertNotIn(gone, names)
@@ -380,7 +381,7 @@ class FailureTests(WacoBase):
         pages = _pages()
         pages[0]['features'][2]['attributes']['TotalScore'] = -3                 # one bad row: dropped
         records, _ = run_fetch(pages=pages)
-        self.assertEqual(len(records), 49)
+        self.assertEqual(len(records), 50)
 
     def test_deadline_skips_before_any_request(self):
         dp._FETCH_DEADLINE = 1.0

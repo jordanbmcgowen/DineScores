@@ -168,16 +168,18 @@ class TestRecords(GarlandBase):
         self.by = _by_permit(self.records)
 
     def test_what_ships(self):
-        # 27 layer rows: schools (1608), child care (1607), the plan review
-        # (1624), the summer meal site (1628), the 1614 concession (unknown
-        # program element), the ISD warehouse (by name) and the 2023 form
-        # whose points do not add up are left out.
+        # 27 layer rows: the plan review (1624), the summer meal site (1628),
+        # the 1614 concession (unknown program element), the ISD warehouse
+        # (by name) and the 2023 form whose points do not add up are left
+        # out. Schools (1608) and child care (1607) ship since 2026-12-09.
         self.assertEqual(sorted(self.by), sorted([
             'PT0031', 'PT0034', 'PT0048', 'PT0106', 'PT0148', 'PT1681', 'PT2286', 'PT3161',
             'PT3261', 'PT3390', 'PT3447', 'PT4449', 'PT4450', 'PT4451', 'PT4452', 'PT4454',
-            'PT4746', 'PT4830', 'PT4921']))
-        for p in ('PT0369', 'PT0431', 'PT0507', 'PT5031', 'PT5192', 'PT4453', 'PT0388', 'PT2896'):
+            'PT4746', 'PT4830', 'PT4921', 'PT0369', 'PT0431', 'PT0507']))
+        for p in ('PT5031', 'PT5192', 'PT4453', 'PT0388', 'PT2896'):
             self.assertNotIn(p, self.by)
+        self.assertEqual([dp.record_facility_kind(self.by[p]) for p in ('PT0369', 'PT0431', 'PT0507')],
+                         ['school', 'school', 'childcare'])   # Blue Ivey School: the name decides
 
     def test_record_shape(self):
         r = self.by['PT1681']
@@ -185,7 +187,7 @@ class TestRecords(GarlandBase):
             'name', 'address', 'city', 'state', 'zip', 'latitude', 'longitude', 'inspection_date',
             'original_score', 'risk_score', 'priority_violations', 'priority_foundation_violations',
             'core_violations', 'total_violations', 'violations', 'inspection_type', 'results',
-            'source', 'source_url', 'source_id', 'metro'})
+            'source', 'source_url', 'source_id', 'metro', 'facility_type', 'facility_kind'})
         self.assertEqual(r['name'], 'La Media Luna')
         self.assertEqual(r['address'], '3460 W Walnut St')
         self.assertEqual((r['city'], r['state'], r['zip']), ('Garland', 'TX', '75042'))
@@ -450,7 +452,7 @@ class TestWindowAndFailures(GarlandBase):
         with mock.patch.object(dp, 'GAR_REREAD_DAYS', 0):
             records, _ = run_fetch(since='2026-08-01', layer=layer)
         self.assertEqual(sorted(_by_permit(records)),
-                         ['PT0031', 'PT0148', 'PT1681', 'PT2286', 'PT3161', 'PT4746', 'PT4921'])
+                         ['PT0031', 'PT0148', 'PT0369', 'PT1681', 'PT2286', 'PT3161', 'PT4746', 'PT4921'])
 
     def test_no_since_with_limit_is_a_bounded_window(self):
         records, calls = run_fetch(since=None, limit=2)
@@ -477,7 +479,7 @@ class TestWindowAndFailures(GarlandBase):
             records, calls = run_fetch()
         # layer: count + 3 pages, table: count + 17 pages
         self.assertEqual(len(calls), 1 + 3 + 1 + 17)
-        self.assertEqual(len(records), 19)
+        self.assertEqual(len(records), 22)
 
     def test_empty_window_reads_no_table(self):
         layer = _layer()
@@ -511,7 +513,7 @@ class TestWindowAndFailures(GarlandBase):
 
     def test_transient_count_error_is_retried(self):
         records, _ = run_fetch(answers={'4/count': [_Resp(None, 502, 'x')]})
-        self.assertEqual(len(records), 19)
+        self.assertEqual(len(records), 22)
 
     def test_wrong_shape_raises(self):
         with self.assertRaisesRegex(RuntimeError, 'unreadable'):

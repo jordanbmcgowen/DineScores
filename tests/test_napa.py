@@ -3,7 +3,7 @@ older Garrison template; a snapshot of each facility's latest inspection).
 No network: the session's requests are mocked with captures of the live
 portal taken 2026-11-26 (tests/fixtures/napa/): the four search pages of
 facilities last inspected 2026-10-13..2026-10-22 and the report of every
-facility those pages ship, plus a 2024 closure report whose item points do
+facility those pages ship (the sixteen school kitchens' captured 2026-12-09), plus a 2024 closure report whose item points do
 not add up (an old form that printed item 23 twice) and a re-opening visit
 with no score. Scripts, styles and image paths were stripped; owner, person
 in charge, certified person, representative and inspector names, e-mail
@@ -166,15 +166,16 @@ class TestFetchNapa(unittest.TestCase):
     def test_window(self):
         records, calls = run_fetch()
         by = _by_id(records)
-        # 38 rows: 16 schools and a Santa Rosa-free window; 2 of the 22 left are re-opening visits
+        # 38 rows: 16 schools (shipped since 2026-12-09) and 22 others, 2 of them re-opening visits
         self.assertIn('1347216', by)                     # change of ownership ships
         self.assertIn('1347201', by)                     # American Canyon on ZIP 94589
         self.assertIn('1347225', by)
-        for school in ('1347178', '1347253', '1347255', '1347179', '1347233', '1347228'):
-            self.assertNotIn(school, by)
+        for school in ('1347178', '1347253', '1347255', '1347179', '1347233'):
+            self.assertEqual(dp.record_facility_kind(by[school]), 'school')
+        self.assertEqual(dp.record_facility_kind(by['1347228']), 'childcare')       # a Montessori school
         for reopen in ('1347208', '1347221'):
             self.assertNotIn(reopen, by)
-        self.assertEqual(len(records), 20)
+        self.assertEqual(len(records), 36)
         r = by['1347183']
         self.assertEqual(r['name'], "Winston's Cafe And Bakery")
         self.assertEqual(r['city'], 'Napa')
@@ -208,7 +209,7 @@ class TestFetchNapa(unittest.TestCase):
     def test_unreadable_report_is_dropped_not_clean(self):
         records, _ = run_fetch(reports={'1347183': 503})
         self.assertNotIn('1347183', _by_id(records))
-        self.assertEqual(len(records), 19)
+        self.assertEqual(len(records), 35)
         self.assertIn('not shipped', dp._GROUP_NOTES.get(dp.NAPA_GROUP, ''))
 
     def test_mismatched_report_is_dropped(self):
@@ -257,7 +258,7 @@ class TestFetchNapa(unittest.TestCase):
         # a recent since is widened to the re-read floor (patched to 9 days)
         records, calls = run_fetch(since='2026-10-20')
         self.assertTrue(any('sd=10%2F13%2F2026' in c or 'sd=10/13/2026' in c for c in calls))
-        self.assertEqual(len(records), 20)
+        self.assertEqual(len(records), 36)
 
     def test_first_weekly_run_reads_the_snapshot(self):
         # CI passes a record limit, and the 90-day run recorded a latest:

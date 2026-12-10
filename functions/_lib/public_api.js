@@ -17,6 +17,7 @@ import { readFollowups } from './followups.js';
  */
 import { SITE, STATE_NAMES, displayName, restaurantPath } from './seo.js';
 import { findingTitle, severityLabel } from '../../src/findingText.js';
+import { facilityKind } from '../../src/facilityKind.js';
 import { parseJson } from '../api/_utils.js';
 
 export const API_VERSION = '1.0.0';
@@ -52,7 +53,7 @@ const LOW_SCORE_MONTHS = 18;     // "lowest scores" counts recent inspections on
 const LIST_COLUMNS =
   'id,name,address,city,state,zip,lat,lng,inspection_date,original_score,' +
   'risk_score,weighted_score,vetted_grade,infractions,inspection_count,' +
-  'source,source_url';
+  'source,source_url,kind';
 
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -153,6 +154,10 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     city: row.city || null,
     state: row.state || null,
     zip: row.zip || null,
+    // 'restaurant', or the kind of institutional kitchen: 'school',
+    // 'childcare', 'hospital', 'care' (a care home) or 'senior' (a senior
+    // meal site). They are inspected and graded the same way.
+    facility_type: facilityKind({ k: row.kind, n: row.name, s: row.state }) || 'restaurant',
     latitude: Number.isFinite(row.lat) ? row.lat : null,
     longitude: Number.isFinite(row.lng) ? row.lng : null,
     grade,

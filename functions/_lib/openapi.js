@@ -20,6 +20,7 @@ const restaurant = {
     city: str('City'),
     state: str('Two-letter state code'),
     zip: str('ZIP code'),
+    facility_type: str("'restaurant', or the institutional kitchen it is (inspected and graded the same way): 'school', 'childcare', 'hospital', 'care' (a care home) or 'senior' (a senior meal site)", { enum: ['restaurant', 'school', 'childcare', 'hospital', 'care', 'senior'] }),
     latitude: { type: ['number', 'null'] },
     longitude: { type: ['number', 'null'] },
     grade: { type: ['string', 'null'], enum: ['A', 'B', 'C', 'F', null], description: 'DineScores grade: A 90-100, B 80-89, C 70-79, F below 70 or live pests/sewage/closure; dead or trapped pests cap it at C' },

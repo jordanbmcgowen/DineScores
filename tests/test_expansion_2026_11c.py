@@ -71,7 +71,9 @@ class PennsylvaniaTest(unittest.TestCase):
         rec, _ = dp._pa_build(self._row(violations=[('3 - 501.16(A1)', 'Cold holding', 'milk at 50F')]))
         self.assertEqual((rec['risk_score'], rec['priority_violations']), (95, 1))
         self.assertEqual(dp._pa_build(self._row(type='Opening'))[0], None)
-        self.assertEqual(dp._pa_build(self._row(name='LINCOLN ELEMENTARY SCHOOL'))[0], None)
+        school = dp._pa_build(self._row(name='LINCOLN ELEMENTARY SCHOOL'))[0]          # ships since 2026-12-09
+        self.assertEqual(dp.record_facility_kind(school), 'school')
+        self.assertEqual(dp._pa_build(self._row(name='LINCOLN HIGH SCHOOL CONCESSION STAND'))[0], None)
 
 
 class PhiladelphiaTest(unittest.TestCase):

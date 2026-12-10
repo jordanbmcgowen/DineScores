@@ -83,7 +83,15 @@ jobs:
             | awk '{ print (/d1_seed_[0-9][0-9][0-9][0-9]-/ ? 1 : 0) "\t" $0 }' | sort -k1,1n -k2,2 | cut -f2)
           [ -n "$SEEDS" ] || { echo "::error::no seed file matches ${{ github.event.inputs.seeds || 'data/d1_seed*.sql.gz' }}"; exit 1; }
           echo "Load order:"; echo "$SEEDS"
+          KIND_OK=''
           for SEED in $SEEDS; do
+            # restaurants.kind (2026-12-09) postdates the first seeds' CREATE
+            # TABLE; add it once the table exists (no ADD COLUMN IF NOT EXISTS).
+            if [ -z "$KIND_OK" ]; then
+              OUT=$(npx --yes wrangler@4 d1 execute "$DB_NAME" --remote -y \
+                    --command "ALTER TABLE restaurants ADD COLUMN kind TEXT" 2>&1) && KIND_OK=1
+              echo "$OUT" | grep -qi 'duplicate column' && KIND_OK=1
+            fi
             echo "Loading $SEED..."
             gunzip -c "$SEED" > /tmp/d1_seed.sql
             wc -l /tmp/d1_seed.sql

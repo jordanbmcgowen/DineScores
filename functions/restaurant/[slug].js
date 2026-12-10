@@ -25,6 +25,7 @@ import {
 
 import { INSPECTION_HISTORY_ORDER } from '../_lib/inspection_order.js';
 import { inspectionTimeline } from '../../src/inspectionTimeline.js';
+import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
 import { inspectorNotes } from '../../src/findings.js';
 import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
@@ -249,6 +250,12 @@ export function nearbySection(nearby, city, state = '') {
 <table><thead><tr><th>Restaurant</th><th>Grade</th><th>Distance</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+// schema.org types for the kitchens that are not restaurants; a care home or
+// senior meal site is a plain LocalBusiness.
+const KIND_SCHEMA_TYPES = {
+  school: 'School', childcare: 'ChildCare', hospital: 'Hospital', care: 'LocalBusiness', senior: 'LocalBusiness',
+};
+
 export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = []) {
   const name = displayName(row.name);
   const state = String(row.state || '').toUpperCase();
@@ -262,6 +269,9 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const place = [city, state].filter(Boolean).join(', ');
   const citySlug = slugify(city);
   const cityLink = cities && cities[citySlug] ? cityPath(state, citySlug) : null;
+  // A school's, hospital's or care home's kitchen (src/facilityKind.js).
+  const kind = facilityKind({ k: row.kind, n: row.name, s: state });
+  const kindLabel = kind ? FACILITY_KINDS[kind] : '';
 
   const title = `${name}${place ? `, ${place}` : ''} Health Inspection${grade ? `: Grade ${grade}` : ''} | DineScores`;
   const description = grade
@@ -295,7 +305,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
 
   const body = `
 <h1>${esc(name)} health inspection</h1>
-<p class="mut">${esc(row.address || '')}${row.address ? ', ' : ''}${esc(place)}${row.zip ? ` ${esc(row.zip)}` : ''}</p>
+<p class="mut">${kindLabel ? `${esc(kindLabel)} kitchen &middot; ` : ''}${esc(row.address || '')}${row.address ? ', ' : ''}${esc(place)}${row.zip ? ` ${esc(row.zip)}` : ''}</p>
 ${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on ${esc(formatDate(recentFollowup.date))}</strong>.
 This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener"${official('page_followup')}>View the official follow-up report</a>.</aside>` : ''}
 <div class="card">
@@ -313,7 +323,7 @@ ${nearbySection(nearby, city, state) || sameCitySection(sameCity, city, state)}
 
   const structured = [{
     '@context': 'https://schema.org',
-    '@type': 'Restaurant',
+    '@type': KIND_SCHEMA_TYPES[kind] || 'Restaurant',
     '@id': `${SITE}${path}#restaurant`,
     name,
     url: SITE + path,

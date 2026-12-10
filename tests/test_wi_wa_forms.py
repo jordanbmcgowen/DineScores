@@ -253,16 +253,16 @@ class ConfigTest(unittest.TestCase):
                               row('X1', 'School Central Kitchen (School 2)'), row('X2', 'Push Cart Food 1'),
                               row('X3', 'Mobile 3'),
                               row('X4', 'Annual Pool/Spa', program='Recreational Water', itype='Pool')],
-                             ['A', 'B', 'C', 'FU']),
+                             ['A', 'B', 'C', 'FU', 'X1']),     # a school kitchen ships since 2026-12-09
             'clallam': ([row('A', 'FSE Risk Category 3 50+ Seats'), row('RE', 'FSE Risk Category 1', 'Reinspection'),
                          row('X1', 'FSE Satellite School Kitchen'), row('X2', 'FSE Catering Add-On'),
-                         row('X3', 'Donated Food Distributing Organization')], ['A', 'RE']),
+                         row('X3', 'Donated Food Distributing Organization')], ['A', 'RE', 'X1']),
             'wa-okanogan': ([row('A', 'Restaurant', program=''), row('B', 'Caterer & Restaurant', program=''),
                              row('X1', 'Institution ', program=''), row('X2', 'Mobile High', program=''),
                              row('X3', 'Restaurant', program='', itype='Pool Inspection')], ['A', 'B']),
             'adams-wa': ([row('A', 'CATEGORY 3'), row('B', 'GROCERY W/ DELI'), row('X1', 'SCHOOL KITCHEN'),
                           row('X2', 'SENIOR CENTER'), row('X3', 'MOBILE FOOD UNIT'),
-                          row('X4', 'CATEGORY 3', 'Pre-Operational')], ['A', 'B']),
+                          row('X4', 'CATEGORY 3', 'Pre-Operational')], ['A', 'B', 'X1', 'X2']),
             # the county's one restaurant permit type names everything it covers
             'wa-wallawalla-county': ([row('A', 'Restaurants, Bars, Taverns, Wineries, Coffee Shops, Transient '
                                                 'Accommodations, Temporary Events'),
@@ -319,9 +319,10 @@ class ConfigTest(unittest.TestCase):
             row('PRE', 'Pre-Inspection', 'Retail Food - Serving Meals, Complex'),
             row('PREFU', 'Pre-Inspection Follow-Up', 'Retail Food - Serving Meals, Complex'),
             row('ADMIN', 'Administrative Follow-Up', 'Retail Food - Serving Meals, Complex'),
-            # not a restaurant
+            # school kitchens: ship since 2026-12-09, tagged
             row('SCHOOL', permit='DPI School, Production'),
             row('SCHOOL2', permit='Retail Food - Serving Meals, Complex (DPI School)'),
+            # not a restaurant
             row('PACKAGED', permit='Retail Food - Not Serving Meals, Prepackaged'),
             row('MICRO', permit='Micro Market - One Micro Market in a Building'),
             row('TRUCK', permit='Mobile Retail - Serving Meals, Moderate'),
@@ -335,7 +336,8 @@ class ConfigTest(unittest.TestCase):
             row('CAMP', permit='Campground 1-25 Sites', program='Campground'),
             row('UNIT', permit='Mobile Retail - Serving Meals, Moderate', program='Mobile / Transient Unit'),
         ]
-        self.assertEqual(self._kept(self.WI, rows), ['MEALS', 'DELI', 'RE', 'RE2', 'FU', 'SPELLED'])
+        self.assertEqual(self._kept(self.WI, rows),
+                         ['MEALS', 'DELI', 'RE', 'RE2', 'FU', 'SPELLED', 'SCHOOL', 'SCHOOL2'])
 
     def test_benton_franklin_row_filters(self):
         def row(iid, purpose='Routine', permit='Food Service'):
@@ -348,7 +350,8 @@ class ConfigTest(unittest.TestCase):
             row('COMMISSARY2', permit='Commissary Use '), row('CATERER', permit='Caterer'),
             row('VEND', permit='Vending Machine/Micro Market w/ TCS food'),
         ]
-        self.assertEqual(self._kept(self.WA, rows), ['ROUTINE', 'FU', 'GROCERY'])
+        # school kitchens ship since 2026-12-09
+        self.assertEqual(self._kept(self.WA, rows), ['ROUTINE', 'FU', 'GROCERY', 'SCHOOL', 'SATELLITE'])
 
     def test_the_reader_never_moves_a_tier(self):
         import jev_reader as jr
@@ -392,8 +395,9 @@ class FetchTest(unittest.TestCase):
             rows.append(r)
         recs = self._fetch('wisconsin-datcp', rows,
                            {'A': [WI_COLD, WI_DATE, WI_WIPE, WI_CLUTTER, WI_FLY_STRIP], 'MICE': [WI_MICE],
-                            'CLEAN': []})
-        self.assertEqual(sorted(recs), ['A', 'CLEAN', 'MICE'])
+                            'CLEAN': [], 'SCHOOL': [WI_WIPE]})
+        self.assertEqual(sorted(recs), ['A', 'CLEAN', 'MICE', 'SCHOOL'])
+        self.assertEqual(dp.record_facility_kind(recs['SCHOOL']), 'school')
         a = recs['A']
         self.assertEqual(a['risk_score'], 100 - 5 - 2 - 1 - 1)        # items 22, 23, 41 and 38 (once)
         self.assertEqual([v[1] for v in a['violations']],

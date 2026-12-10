@@ -24,7 +24,7 @@ class SpringfieldMoTest(unittest.TestCase):
 
     def test_records(self):
         recs = {r['name']: r for r in self.fetch()}
-        self.assertNotIn("Bois D'Arc School Cafeteria", recs)       # institution
+        self.assertEqual(p.record_facility_kind(recs["Bois D'Arc School Cafeteria"]), 'school')   # since 2026-12-09
         self.assertNotIn('Mcalister\'s Deli', recs)                 # a re-inspection
         a = recs["Applebee's Neighborhood Grill & Bar"]
         self.assertEqual((a['address'], a['city'], a['state']), ('1855 E Primrose St', 'Springfield', 'MO'))
@@ -53,7 +53,7 @@ class SpringfieldMoTest(unittest.TestCase):
 
     def test_window_and_note(self):
         p._GROUP_NOTES.pop(p.SGF_GROUP, None)
-        self.assertEqual(self.fetch(since='2026-12-03'), [])
+        self.assertEqual(self.fetch(since='2026-12-04'), [])         # the feed's newest is 2026-12-03
         self.fetch(since='2000-01-01')
         self.assertIn('feed reaches back', p._GROUP_NOTES.get(p.SGF_GROUP, ''))
 

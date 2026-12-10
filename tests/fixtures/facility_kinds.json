@@ -1,0 +1,299 @@
+{
+  "note": "name, agency facility type, state, expected kind (institution_kind in dinescores_pipeline.py and kindFromName in src/facilityKind.js; the JS side checks the cases with no type)",
+  "cases": [
+    [
+      "Old School Pizza",
+      "",
+      "",
+      ""
+    ],
+    [
+      "Ol' School Burgers",
+      "",
+      "",
+      ""
+    ],
+    [
+      "Lincoln Elementary",
+      "",
+      "",
+      "school"
+    ],
+    [
+      "Kennedy Elem. School Cafeteria",
+      "",
+      "",
+      "school"
+    ],
+    [
+      "Welsh-Roanoke Jr High",
+      "",
+      "",
+      "school"
+    ],
+    [
+      "Magnolia Middle School - Caesar Rodney School Dist",
+      "",
+      "",
+      "school"
+    ],
+    [
+      "Ripley Christian Academy",
+      "",
+      "",
+      "school"
+    ],
+    [
+      "USD 259 Wichita",
+      "",
+      "",
+      "school"
+    ],
+    [
+      "Academy Sports + Outdoors",
+      "",
+      "",
+      ""
+    ],
+    [
+      "The Culinary School Cafe",
+      "",
+      "",
+      ""
+    ],
+    [
+      "Primrose School of Frisco",
+      "",
+      "",
+      "childcare"
+    ],
+    [
+      "Kiddie Academy of Plano",
+      "",
+      "",
+      "childcare"
+    ],
+    [
+      "South Lawrence Head Start",
+      "",
+      "",
+      "childcare"
+    ],
+    [
+      "Future Generations Child Care And Dev. Center Inc.",
+      "",
+      "",
+      "childcare"
+    ],
+    [
+      "Holmes Elementary Early Learning Program",
+      "",
+      "",
+      "childcare"
+    ],
+    [
+      "Life Adult Day Care",
+      "",
+      "",
+      "care"
+    ],
+    [
+      "Easter Seals Icg Adult Day Care Ctr",
+      "",
+      "",
+      "care"
+    ],
+    [
+      "St. Jude Children's Hospital",
+      "",
+      "",
+      "hospital"
+    ],
+    [
+      "Chick-fil-A at Forrest General Hospital",
+      "",
+      "",
+      "hospital"
+    ],
+    [
+      "Monroe Co Medical Ctr Cafe",
+      "",
+      "",
+      "hospital"
+    ],
+    [
+      "Hospitality House Grill",
+      "",
+      "",
+      ""
+    ],
+    [
+      "Brookdale Senior Living",
+      "",
+      "",
+      "care"
+    ],
+    [
+      "Riverside Manor Nursing & Rehab Center",
+      "",
+      "",
+      "care"
+    ],
+    [
+      "Altercare Of Hartville Center For Rehabilitation And Nursing Care Inc",
+      "",
+      "",
+      "care"
+    ],
+    [
+      "Heatherwood Retirement Community",
+      "",
+      "",
+      "care"
+    ],
+    [
+      "Hometown Senior Center",
+      "",
+      "",
+      "senior"
+    ],
+    [
+      "Monroe County Council On Aging: Greenville",
+      "",
+      "",
+      "senior"
+    ],
+    [
+      "Meals On Wheels/Pasco",
+      "",
+      "",
+      "senior"
+    ],
+    [
+      "Senor Frogs",
+      "",
+      "",
+      ""
+    ],
+    [
+      "Senior Frog's",
+      "",
+      "",
+      ""
+    ],
+    [
+      "Car Care Center Snack Bar",
+      "",
+      "",
+      ""
+    ],
+    [
+      "Frisco Isd Service Center",
+      "",
+      "TX",
+      "school"
+    ],
+    [
+      "Dallas ISD Food Service",
+      "",
+      "TX",
+      "school"
+    ],
+    [
+      "LISD - Hebron High",
+      "",
+      "TX",
+      "school"
+    ],
+    [
+      "Palazzo Isd Service Bar",
+      "",
+      "NV",
+      ""
+    ],
+    [
+      "The Lunchroom",
+      "",
+      "",
+      ""
+    ],
+    [
+      "Bob's Cafe",
+      "Restaurant",
+      "",
+      ""
+    ],
+    [
+      "Golden Age Manor",
+      "Nursing Home Food Service",
+      "AL",
+      "care"
+    ],
+    [
+      "St Mary",
+      "School Lunchroom - Public",
+      "AL",
+      "school"
+    ],
+    [
+      "Little Sprouts",
+      "Daycare (2 - 6 Years)",
+      "IL",
+      "childcare"
+    ],
+    [
+      "Bethany Place",
+      "Long Term Care",
+      "IL",
+      "care"
+    ],
+    [
+      "Garfield Park",
+      "Golden Diner",
+      "IL",
+      "senior"
+    ],
+    [
+      "Mercy Campus",
+      "Hospital",
+      "IL",
+      "hospital"
+    ],
+    [
+      "Grace Commons",
+      "Children's Services Facility",
+      "IL",
+      "childcare"
+    ],
+    [
+      "Riverbend",
+      "Institutional Food Service",
+      "AL",
+      ""
+    ],
+    [
+      "Pizza Hut",
+      "Fast Food",
+      "TX",
+      ""
+    ],
+    [
+      "Paso Del Norte Children's Development Center",
+      "",
+      "TX",
+      "childcare"
+    ],
+    [
+      "NVUSD-CANYON OAKS ELEMENTERY",
+      "",
+      "CA",
+      "school"
+    ],
+    [
+      "OAK KNOLL HEALTH & REHAB",
+      "",
+      "AL",
+      "care"
+    ]
+  ]
+}

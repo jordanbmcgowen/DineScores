@@ -40,13 +40,14 @@ SCHOOL_NUMBER = 'RFEI-BAS-000119-2026'
 
 SINCE = '2026-11-20'           # keep from 2026-11-06, search from 2026-09-21
 IN_WINDOW = {'abl_RFEI-ROUT-000414-2026', 'abl_RFEI-ROUT-000605-2026', 'abl_RFEI-ROUT-000318-2026',
-             'abl_RFEI-ROUT-000886-2026'}
+             'abl_RFEI-ROUT-000886-2026',
+             'abl_RFEI-ROUT-000157-2026'}   # Chartwells, permit class 'Academy': ships since 2026-12-09
 WHOLE_RECORD = IN_WINDOW | {'abl_RFEI-ROUT-000400-2026', 'abl_RFEI-ROUT-000151-2026', 'abl_69082', 'abl_69070',
                             'abl_69016'}
 CONTRACT_KEYS = ('name', 'address', 'city', 'state', 'zip', 'latitude', 'longitude', 'inspection_date',
                  'original_score', 'risk_score', 'priority_violations', 'priority_foundation_violations',
                  'core_violations', 'total_violations', 'violations', 'inspection_type', 'results',
-                 'source', 'source_url', 'source_id', 'metro')
+                 'source', 'source_url', 'source_id', 'metro', 'facility_type', 'facility_kind')
 TYPE_IDS = {v: k for k, v in dp.ABL_SWEEP_TYPE_IDS.items()}
 
 
@@ -273,10 +274,11 @@ class RequestShapeTests(AbileneTestCase):
                          {GALVESTON, FUZZYS, BRAUMS_320, BRAUMS_315, TACO_CASA, OLLIES, CHARCUTERIE, CHARTWELLS})
         # permits of the inspections completed in the window only
         self.assertEqual(len(portal.routes('permit')), 6)
-        # no score for the cafeteria (out of scope by permit class) or the 2026-11-05 visit
-        self.assertEqual(set(portal.routes('score')), {GALVESTON, FUZZYS, BRAUMS_320, TACO_CASA, CHARCUTERIE})
+        # no score for the 2026-11-05 visit (the cafeteria's 'Academy' class ships since 2026-12-09)
+        self.assertEqual(set(portal.routes('score')),
+                         {GALVESTON, FUZZYS, BRAUMS_320, TACO_CASA, CHARCUTERIE, CHARTWELLS})
         # no lines for a 100 or an unscored re-inspection; oldest completed first
-        self.assertEqual(portal.routes('lines'), [BRAUMS_320, GALVESTON, FUZZYS])
+        self.assertEqual(portal.routes('lines'), [CHARTWELLS, BRAUMS_320, GALVESTON, FUZZYS])
 
     def test_both_since_formats_give_the_same_window(self):
         for since in (SINCE, SINCE + 'T00:00:00'):
@@ -439,29 +441,47 @@ class ScopeTests(AbileneTestCase):
         self.assertEqual((r['inspection_type'], r['risk_score'], r['priority_foundation_violations']),
                          ('Reinspection', 98, 1))
 
-    def test_institutional_permit_class_is_left_out(self):
+    def test_institutional_permit_class_ships(self):
+        # Since 2026-12-09 the institutional classes ship; 'Academy' (the
+        # university dining contractor) carries no kind of its own.
         records, portal, _ = self.fetch()
-        self.assertNotIn('abl_RFEI-ROUT-000157-2026', by_id(records))
-        self.assertNotIn(CHARTWELLS, portal.routes('score'))
-        self.assertIn('Academy', dp.ABL_SKIP_PERMIT_CLASSES)
+        r = by_id(records)['abl_RFEI-ROUT-000157-2026']
+        self.assertIn(CHARTWELLS, portal.routes('score'))
+        self.assertNotIn('Academy', dp.ABL_SKIP_PERMIT_CLASSES)
+        self.assertEqual((r['facility_type'], r['facility_kind'], dp.record_facility_kind(r)), ('Academy', '', ''))
 
-    def test_schools_on_old_full_service_permits_are_left_out_by_name(self):
+    def test_schools_on_old_full_service_permits_ship_tagged_by_name(self):
         # Before the school class existed the district kitchens held 'Full
-        # Service' permits and were inspected as plain routines.
+        # Service' permits and were inspected as plain routines. Since
+        # 2026-12-09 they ship, tagged by name; the district's food warehouse
+        # still does not.
         self.fx['header'][BRAUMS_320]['companyName'] = 'DYESS ELEMENTARY'
         self.fx['header'][FUZZYS]['companyName'] = 'AISD WAREHOUSE'
         records, portal, _ = self.fetch()
-        self.assertEqual(set(by_id(records)), IN_WINDOW - {'abl_RFEI-ROUT-000318-2026', 'abl_RFEI-ROUT-000605-2026'})
-        self.assertNotIn(BRAUMS_320, portal.routes('score'))
-        for name in ('WYLIE HIGH SCHOOL CAFETERIA', 'Wylie Early Childhood Center', 'MANN MIDDLE SCHOOL'):
-            self.assertTrue(dp._abl_institutional(name), name)
-        for name in ('Comfort Suites University', "Braum's #320", 'Hsu - The Caf', 'Lytle Land & Cattle Co'):
+        self.assertEqual(set(by_id(records)), IN_WINDOW - {'abl_RFEI-ROUT-000605-2026'})
+        self.assertIn(BRAUMS_320, portal.routes('score'))
+        self.assertEqual(dp.record_facility_kind(by_id(records)['abl_RFEI-ROUT-000318-2026']), 'school')
+        for name in ('WYLIE HIGH SCHOOL CAFETERIA', 'Wylie Early Childhood Center', 'MANN MIDDLE SCHOOL',
+                     'Comfort Suites University', "Braum's #320", 'Hsu - The Caf', 'Lytle Land & Cattle Co'):
             self.assertFalse(dp._abl_institutional(name), name)
+        self.assertTrue(dp._abl_institutional('AISD WAREHOUSE'))
 
-    def test_school_type_is_dropped_at_the_list(self):
+    def test_school_type_is_read(self):
+        # 'RFE-Bi-Annual School' ships since 2026-12-09. The captured school
+        # row has no header fixture; give it one modelled on the 100.
+        school_id = '9124ebb1-4aa0-4948-a280-25f87e76af3a'
+        header = copy.deepcopy(self.fx['header'][CHARCUTERIE])
+        header.update(companyName='DYESS ELEMENTARY CAFETERIA', inspectionTypeName='RFE-Bi-Annual School',
+                      requestedDate='2026-09-01T00:00:00', completedDate='2026-09-01T10:00:00')
+        header['detailsHeaderInfo'] = dict(header['detailsHeaderInfo'], caseId=school_id,
+                                           caseNumber=SCHOOL_NUMBER, mainAddress='2034 QUANTUM LOOP')
+        self.fx['header'][school_id] = header
+        self.fx['score'][school_id] = copy.deepcopy(self.fx['score'][CHARCUTERIE])
         records, portal, _ = self.fetch(since_date=None)
-        self.assertNotIn('abl_' + SCHOOL_NUMBER, by_id(records))
-        self.assertEqual(len(portal.routes('header')), 11)
+        self.assertEqual(len(portal.routes('header')), 12)
+        r = by_id(records)['abl_' + SCHOOL_NUMBER]
+        self.assertEqual((r['inspection_type'], r['risk_score'], dp.record_facility_kind(r)),
+                         ('Routine', 100, 'school'))
 
     def test_unknown_type_is_dropped_with_a_warning(self):
         row = copy.deepcopy(self.fx['search'][0])
@@ -687,7 +707,7 @@ class FailureTests(AbileneTestCase):
         self.assertFalse(dp._ABL_BLOCKED)
         self.assertNotIn(dp.ABL_GROUP, dp._GROUP_STATUS)
         self.assertEqual(set(by_id(records)), {'abl_RFEI-ROUT-000886-2026'})       # the 100 needs no lines
-        self.assertEqual(len(self.holds()), 3)
+        self.assertEqual(len(self.holds()), 4)
 
     def test_breaker_trips_and_reports_blocked(self):
         portal = self.portal()

@@ -340,7 +340,7 @@ class MissoulaTests(_Base):
             'name', 'address', 'city', 'state', 'zip', 'latitude', 'longitude', 'inspection_date',
             'original_score', 'risk_score', 'priority_violations', 'priority_foundation_violations',
             'core_violations', 'total_violations', 'violations', 'inspection_type', 'results', 'source',
-            'source_url', 'source_id', 'metro'})
+            'source_url', 'source_id', 'metro', 'facility_type'})
         for v in rec['violations']:
             self.assertIn(v[1], ('priority', 'priority_foundation', 'core'))
 
@@ -383,10 +383,10 @@ class GallatinTests(_Base):
     def test_scope_and_names(self):
         s = Server('gallatin')
         by = _by_unid(_run(s, since='2026-11-01'))
-        self.assertEqual(set(by), {GAL_BBQ, GAL_SHOPPE, GAL_TANGLE})
+        self.assertEqual(set(by), {GAL_BBQ, GAL_SHOPPE, GAL_TANGLE, GAL_SCHOOL})
         self.assertNotIn(GAL_OTHER, s.reports_requested())     # an uncited 'Other' is a note, not a clean 100
         self.assertNotIn(GAL_TEST, s.reports_requested())      # the county's test facility
-        self.assertNotIn(GAL_SCHOOL, s.reports_requested())
+        self.assertEqual(dp.record_facility_kind(by[GAL_SCHOOL]), 'school')   # ships since 2026-12-09
         self.assertEqual(by[GAL_SHOPPE]['name'], 'The Shoppe Coffeehouse Bakery')
         self.assertEqual(by[GAL_SHOPPE]['inspection_type'], 'Ownership Change')
         self.assertEqual(by[GAL_BBQ]['risk_score'], 88)        # 100 - 2x2 - 8: both RFI rows are Pf titles
@@ -408,7 +408,8 @@ class FlatheadTests(_Base):
     def test_county_band_caps_the_computed_score(self):
         s = Server('flathead')
         by = _by_unid(_run(s, since='2026-11-01'))
-        self.assertEqual(set(by), {FHD_FIREBRAND, FHD_REM_CPLUS, FHD_BUFFET, FHD_SUNLIFE, FHD_CHICK, FHD_REM_FU})
+        self.assertEqual(set(by), {FHD_FIREBRAND, FHD_REM_CPLUS, FHD_BUFFET, FHD_SUNLIFE, FHD_CHICK, FHD_REM_FU,
+                                   FHD_SCHOOL})
         expect = {
             FHD_FIREBRAND: (69, 'Grade D+'),    # 100 - 4x5 - 5 = 75, the county's D+ caps at 69
             FHD_REM_CPLUS: (79, 'Grade C+'),    # 100 - 2x5 - 9 = 81 -> 79
@@ -425,9 +426,9 @@ class FlatheadTests(_Base):
         self.assertEqual((fb['address'], fb['city']), ('650 East 3rd Street', 'Whitefish'))
         self.assertEqual(dp.calculate_vetted_grade(fb['risk_score'], dp.build_violation_text(fb['violations'])), 'F')
         self.assertEqual(dp.calculate_vetted_grade(79, ''), 'C')
-        # the mobile component and the school kitchen do not ship
+        # the mobile component does not ship; the school kitchen does since 2026-12-09, tagged
         self.assertNotIn(FHD_NUTHUT, s.reports_requested())
-        self.assertNotIn(FHD_SCHOOL, s.reports_requested())
+        self.assertEqual(dp.record_facility_kind(by[FHD_SCHOOL]), 'school')
 
     def test_unknown_county_grade_is_unread(self):
         s = Server('flathead')
@@ -449,11 +450,11 @@ class KansasCityTests(_Base):
         s = Server('kansascity')
         recs = _run(s, since='2026-11-09')
         by = _by_unid(recs)
-        self.assertEqual(set(by), {KC_PFC, KC_FOX, KC_OURHOUSE, KC_MARYS, KC_UGLY})
+        self.assertEqual(set(by), {KC_PFC, KC_FOX, KC_OURHOUSE, KC_MARYS, KC_UGLY, KC_SCHOOL})
         # 7-day windows from the margin start to today
         self.assertEqual(len(s.lists()), 5)
         self.assertIn('%3E=10/26/2026+AND+[fld_InspectionDate]%3C=11/01/2026', s.lists()[0])
-        self.assertNotIn(KC_SCHOOL, s.reports_requested())     # 'Fee Exempt' school kitchen
+        self.assertEqual(dp.record_facility_kind(by[KC_SCHOOL]), 'school')   # 'Fee Exempt' school kitchen, since 2026-12-09
         self.assertNotIn(KC_PREOP, s.docvals_requested())
         pfc = by[KC_PFC]
         self.assertEqual((pfc['risk_score'], pfc['priority_violations'], pfc['core_violations']), (61, 7, 4))
@@ -517,7 +518,7 @@ class FailureTests(_Base):
             return None
         s.list_hook = hook
         by = _by_unid(_run(s, since='2026-11-09'))
-        self.assertEqual(set(by), {KC_PFC, KC_FOX, KC_OURHOUSE, KC_MARYS, KC_UGLY})
+        self.assertEqual(set(by), {KC_PFC, KC_FOX, KC_OURHOUSE, KC_MARYS, KC_UGLY, KC_SCHOOL})
         self.assertTrue(capped)
         self.assertIn('%3E=11/13/2026+AND+[fld_InspectionDate]%3C=11/13/2026', ''.join(s.lists()))
 
@@ -566,7 +567,7 @@ class FailureTests(_Base):
         del s.dv[KC_UGLY]                                        # 404: gone from the database
         recs = _run(s, since='2026-11-09')
         by = _by_unid(recs)
-        self.assertEqual(set(by), {KC_PFC, KC_MARYS})
+        self.assertEqual(set(by), {KC_PFC, KC_MARYS, KC_SCHOOL})
         holds = self.holds('kansascity')
         self.assertEqual(holds, {f'2026-11-13|{KC_FOX}': (True, False), f'2026-11-10|{KC_OURHOUSE}': (True, False)})
         self.assertEqual(s.docvals_requested().count(KC_FOX), dp.IO_RETRIES)
@@ -579,7 +580,7 @@ class FailureTests(_Base):
         s.dv[KC_UGLY] = 'Agent error: field list too long'
         s.det[KC_OURHOUSE] = s.det[KC_OURHOUSE].replace(b'<B>CRITICAL</B>', b'<B></B>', 1)   # tier lost
         by = _by_unid(_run(s, since='2026-11-09'))
-        self.assertEqual(set(by), {KC_PFC})
+        self.assertEqual(set(by), {KC_PFC, KC_SCHOOL})
         self.assertEqual(set(self.holds('kansascity')), {
             f'2026-11-13|{KC_FOX}', f'2026-11-14|{KC_MARYS}', f'2026-11-13|{KC_UGLY}', f'2026-11-10|{KC_OURHOUSE}'})
 
@@ -632,7 +633,7 @@ class FailureTests(_Base):
                 mock.patch.object(dp, 'datetime', FixedDatetime):
             recs = dp.fetch_kansas_city(since_date='2026-11-09')
         self.assertEqual(len(recs), 2)
-        self.assertEqual(max(r['inspection_date'] for r in recs), '2026-11-13')
+        self.assertEqual(max(r['inspection_date'] for r in recs), '2026-11-12')   # OurHouseKC and the school
         self.assertEqual(self.status('kansascity')[0], 'skipped')
         holds = self.holds('kansascity')
         self.assertTrue(holds)

@@ -195,6 +195,7 @@ class OhioDistrictFetchTest(unittest.TestCase):
               '62: 3717-1-06.4(A) Physical facilities not maintained in good repair. Cracked floor tile.',
               '23: 3717-1-03.4(G) Ready-to-eat, TCS food not properly date marked.'],
         'CLEAN': [],
+        'SCHOOL': ['23: 3717-1-03.4(G) Ready-to-eat, TCS food not properly date marked.'],
     }
 
     def _rows(self):
@@ -224,9 +225,10 @@ class OhioDistrictFetchTest(unittest.TestCase):
              mock.patch.object(dp, '_mhd_is_inspection_page', return_value=True):
             recs = {r['source_id']: r for r in _run('oh_butler', cfg, fake, fetch_violations=True,
                                                     since_date='2026-11-18', until_date='2026-11-18')}
-        # the school kitchen and the consultation are never opened
-        self.assertEqual(sorted(recs), ['A', 'CLEAN'])
-        self.assertEqual(sorted(asked), [('oh_butler', 'A'), ('oh_butler', 'CLEAN')])
+        # the consultation is never opened; the school kitchen is since 2026-12-09
+        self.assertEqual(sorted(recs), ['A', 'CLEAN', 'SCHOOL'])
+        self.assertEqual(sorted(asked), [('oh_butler', 'A'), ('oh_butler', 'CLEAN'), ('oh_butler', 'SCHOOL')])
+        self.assertEqual(dp.record_facility_kind(recs['SCHOOL']), 'school')
         a = recs['A']
         self.assertEqual(a['risk_score'], 100 - 5 - 1 - 2)          # items 08, 62 and 23 once each
         self.assertEqual([v[1] for v in a['violations']],
