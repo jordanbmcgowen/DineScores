@@ -919,7 +919,7 @@ export default function App() {
   const shownTotal = !stack && cellCount != null ? cellCount : listItems.length;
   const countLabel = nearList
     ? `${listItems.length.toLocaleString()} low ${listItems.length === 1 ? 'score' : 'scores'} within ½ mi`
-    : `${shownTotal.toLocaleString()} ${shownTotal === 1 ? 'restaurant' : 'restaurants'}`;
+    : `${shownTotal.toLocaleString()} ${shownTotal === 1 ? 'location' : 'locations'}`;
   // Not once the user has zoomed in on an area by hand: they found their spot
   const showLocatePrompt = openLocate === 'failed' && !userPos && !locatePromptClosed
     && !selectedRestaurant && !searchOpen && !nearMe && !locateNotice
@@ -931,7 +931,7 @@ export default function App() {
   const stackBanner = stack && (
     <div className="shrink-0 px-4 py-2.5 bg-brand-50/70 dark:bg-brand-900/20 border-b border-brand-100 dark:border-brand-900/40 flex items-center justify-between gap-2">
       <span className="text-xs font-bold text-brand-800 dark:text-brand-100 min-w-0 truncate">
-        {stack.records.length} restaurants at {stack.records[0]?.a || 'this location'}
+        {stack.records.length} locations at {stack.records[0]?.a || 'this address'}
       </span>
       <button
         onClick={() => setStack(null)}
@@ -1195,7 +1195,7 @@ function EmptyState({ areaLabel }) {
         <circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/>
       </svg>
       <p className="font-semibold text-slate-500 dark:text-slate-400">
-        {areaLabel ? `No restaurants found in ${areaLabel}` : 'No restaurants found'}
+        {areaLabel ? `No locations found in ${areaLabel}` : 'No locations found'}
       </p>
       <p className="text-xs mt-1">Try adjusting your search or filters</p>
     </div>

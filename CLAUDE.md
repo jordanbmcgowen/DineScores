@@ -181,6 +181,11 @@ Cloudflare Pages builds on deploy, serves public/
   cell donuts (their own clustered source, the records' layers hidden) and
   the header sums the cells in view; the grade filter applies to the cells.
   Before this the whole country read "60,347 restaurants" (2026-12-07).
+  Since 2026-12-10 a place with no pin counts at its town's mean point (a
+  second INSERT, through the geo index; owner: the header read 741,417 of
+  780,542, the new school and hospital kitchens among the unpinned) and the
+  header says "N locations", restaurants and those kitchens together. A town
+  with no pinned place stays out until the geocode backlog places one.
   Every area request (`fetchBboxFromApi`, the search box's nearby `bbox`)
   is snapped outward to a grid of at least 0.05 degrees (`src/areaGrid.js`,
   `node tests/test_area_grid.mjs`), so the box around a GPS fix never
