@@ -6,6 +6,7 @@ import { inspectionForGrade, inspectionTimeline, ungradedFollowups } from '../in
 import { gradeMeta } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
 import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount } from '../findings.js';
+import { detailsSource, agencyStart } from '../detailsRequest.js';
 import { sourceLag } from '../sourceLag.js';
 import { track, restaurantParams } from '../analytics.js';
 
@@ -215,11 +216,16 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
     : reopenedLatest && summaries.length === 0 ? 'reopened'
       : summaries.length === 0 && Number(r.rs) < 100 ? 'unpublished' : 'clean';
   const serious = latestFindings.filter(v => v.severity === 'CRITICAL').length;
+  // A department that publishes scores only: say so, and how to ask for the
+  // report (src/detailsRequest.js; owner, 2026-12-10).
+  const detailsWhere = detailsSource({ src: detail?.src ?? r.src, url: officialUrl });
   const headline = !summariesReady
     ? null
     : latestFindings.length === 0
       ? latestNote === 'reopened' ? 'Cleared to reopen'
-        : latestNote === 'unpublished' ? 'See the official record for details' : 'No violations listed'
+        : latestNote === 'unpublished'
+          ? detailsWhere?.how === 'request' ? 'Findings not published online' : 'See the official record for details'
+          : 'No violations listed'
       : serious > 0
         ? `Last scored visit: ${plural(serious, 'serious issue')}`
         : `Last scored visit: ${plural(latestFindings.length, 'issue')}, none serious`;
@@ -481,6 +487,43 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                       <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
                         It published no score or findings for the visit, so DineScores counts it as a C, the grade a place reopens at after a closure.{' '}
                         <a className="underline font-semibold" href="/about/#reopenings">How reopenings are graded</a>
+                      </p>
+                    </div>
+                  ) : detailsWhere?.how === 'request' ? (
+                    <div className="py-4 px-1">
+                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                        This visit lost points, but the health department doesn't list what for online.
+                      </p>
+                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                        To see what was cited, ask {detailsWhere.agency} for the inspection report through {detailsWhere.channel}.
+                        {' '}Give the restaurant's name and address and the visit date ({formatDate((selected || gradeReport)?.date || r.d)}).{' '}
+                        <a
+                          className="underline font-semibold"
+                          href={detailsWhere.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => track('official_record', { ...restaurantParams(r), via: 'records_request' })}
+                        >
+                          Request the report ↗
+                        </a>
+                      </p>
+                    </div>
+                  ) : detailsWhere?.how === 'online' ? (
+                    <div className="py-4 px-1">
+                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                        Details for this visit aren't on DineScores.
+                      </p>
+                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                        {agencyStart(detailsWhere)} posts each inspection's findings on its own site: search for this restaurant there.{' '}
+                        <a
+                          className="underline font-semibold"
+                          href={detailsWhere.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => track('official_record', { ...restaurantParams(r), via: 'department_search' })}
+                        >
+                          Search {detailsWhere.agency}'s inspections ↗
+                        </a>
                       </p>
                     </div>
                   ) : (

@@ -217,7 +217,16 @@ Cloudflare Pages builds on deploy, serves public/
   clean 100; one that lost points says its details are not on DineScores
   and links the department's record (`emptyFindingsNote`; owner, 2026-12-10:
   never claim the department lists nothing, older visits were often read
-  before their lines were). The restaurant page does the same, and lists
+  before their lines were). For a department that publishes scores only
+  (Arlington, El Paso, Williamson County, Waco, Denton, Lewisville, San
+  Bernardino County, Alabama, Albuquerque, Somerset County NJ, Louisville
+  outside its failed inspections) the note says the department does not
+  list them online and links its public records request portal (owner,
+  2026-12-10); for one that posts findings on a site we do not read yet
+  (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
+  source label, then source URL; `node tests/test_details_request.mjs`;
+  `official_record` via `records_request` / `department_search`). Drop a
+  source from the table once its findings ship. The restaurant page does the same, and lists
   the inspection's own lines when it has no summary phrases.
   Headings, names and grade letters use Bricolage Grotesque (`font-display`,
   self-hosted via @fontsource), body text Inter. Every surface has a dark
@@ -348,7 +357,8 @@ Cloudflare Pages builds on deploy, serves public/
   send events too, from links marked with `evAttrs` (`functions/_lib/seo.js`;
   one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
   `restaurant_page`, `city_page`), `official_record` (via `page`,
-  `page_history`, `page_followup`, `page_findings`) and `select_restaurant` (via `nearby`,
+  `page_history`, `page_followup`, `page_findings`, `records_request`,
+  `department_search`) and `select_restaurant` (via `nearby`,
   `same_city`, `city_lowest`, `city_perfect`, `city_recent`, `state_page`); the map's
   `view_report` from a `#r/` link says `restaurant_page`, `site_page` or
   `shared_link` (`deepLinkVia`, from the referrer's host and path). Key
@@ -3618,8 +3628,8 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_map_cells.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
-`node tests/test_indexnow.mjs`, `node tests/test_contact.mjs` and `node
-tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
+`node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
+tests/test_details_request.mjs` and `node tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
 pushing.
 
 ## Local commands
