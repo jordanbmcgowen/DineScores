@@ -1522,7 +1522,17 @@ read yet. The ones worth building next:
   (next invariant); 'Non Scored Followup' rows still ship nothing. Such
   rows have no page of their own: the follow-up links to the dataset
   (`FOLLOWUP_DATASET_URLS`, mirrored in `functions/_lib/followups.js`) and
-  is keyed by restaurant and date. Arlington is in `LATE_POSTING_GROUPS`
+  is keyed by restaurant and date. The layer never says WHY a place was
+  closed; the city's spokesperson tells the Star-Telegram's weekly Arlington
+  roundups, which named a reason for 11 of the 35 places closed in the year to
+  2026-12-10: ten hazards found that day (roaches at four, backed-up drains,
+  dead coolers, no water at the handwash sinks, food out of temperature) and
+  one that was not (Cafe Bali, 2026-08-24: nobody on site for a scheduled
+  follow-up). Such a closure goes in `ARLINGTON_NOT_HEALTH_CLOSURES` and
+  changes no grade (owner's rule: only a closure for a hazard is an F;
+  `scripts/arlington_not_health_closures.py`,
+  `data/d1_seed_2026-12-10_z_arlington_not_health_closures.sql.gz`, named to
+  load after the day's closure and reopening seeds). Arlington is in `LATE_POSTING_GROUPS`
   (a 2026-11-18 pass was posted after the window moved on; ~140 of a
   year's 3,400 scored visits were missing until
   `data/d1_seed_2026-12-03_arlington_reread.sql.gz`).
