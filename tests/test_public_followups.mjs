@@ -5,7 +5,8 @@ import { onRequestGet as historyApi } from '../functions/api/restaurants/[id]/hi
 import { handleGet as followupApi } from '../functions/api/restaurants/[id]/followups.js';
 import { getRestaurant } from '../functions/_lib/public_api.js';
 import { attachReopened } from '../functions/_lib/followups.js';
-import { inspectionForGrade, inspectionTimeline } from '../src/inspectionTimeline.js';
+import { inspectionForGrade, inspectionTimeline, ungradedFollowups } from '../src/inspectionTimeline.js';
+import { emptyFindingsNote } from '../src/findings.js';
 import { restaurantPath } from '../functions/_lib/seo.js';
 
 const id = '14b5d092c3831980';
@@ -19,9 +20,9 @@ const entry = { id: followup, inspection_date: '2026-11-16',
   status: 'cleared_to_reopen', source_url: report };
 const routine = { inspection_date: '2026-11-10', risk_score: 61, inspection_type: 'Routine' };
 
-function database({ list = [entry], missing = false, history = [routine] } = {}) {
+function database({ list = [entry], missing = false, history = [routine], place = row } = {}) {
   return { prepare: sql => ({ bind: (...args) => ({
-    first: async () => args[0] === id ? row : null,
+    first: async () => args[0] === id ? place : null,
     all: async () => {
       if (sql.includes('inspection_followups')) {
         if (missing) throw new Error('D1_ERROR: no such table: inspection_followups');
@@ -151,4 +152,40 @@ test('two scored reports on one day remain distinct in the site and both APIs', 
 
   const { restaurant } = await getRestaurant(db, id);
   assert.deepEqual(restaurant.inspection_history.map(x => x.official_score), [86, 95]);
+});
+
+test('a counted reopening (2026-12-10) is the latest graded visit and is listed once', async () => {
+  const place = { ...row, inspection_date: '2026-11-16', risk_score: 70, original_score: null,
+    weighted_score: 70, vetted_grade: 'C', inspection_count: 2, summaries: '[]' };
+  const reopening = { id: `${id}_20261116_reopen`, inspection_date: '2026-11-16', risk_score: 70,
+    original_score: null, inspection_type: 'Reopening', results: 'Cleared to reopen', source_url: report };
+  const db = database({ history: [reopening, routine], place });
+  const html = await (await open('', db)).text();
+  assert.match(html, /<h2>Latest inspection: cleared to reopen<\/h2>/);
+  assert.match(html, /counts it one letter above the grade before it/);
+  assert.match(html, /Cleared to reopen Nov(?:ember)? 16, 2026/);
+  assert.doesNotMatch(html, /did not issue a new score/);
+  assert.ok(html.includes('Grade C'));
+  const table = html.match(/<h2>Every inspection<\/h2>\s*(<table>[\s\S]*?<\/table>)/)?.[1] ?? '';
+  assert.doesNotMatch(table, /Ungraded/);
+  assert.equal(table.split('Nov 16, 2026').length - 1, 1);
+  assert.match(table, /<td>70<\/td><td>Reopening<\/td>/);
+
+  const { restaurant } = await getRestaurant(db, id);
+  assert.deepEqual(restaurant.ungraded_followups, []);
+  assert.match(restaurant.grade_note, /one letter above the grade before it/);
+  assert.equal(restaurant.inspection_history[0].type, 'Reopening');
+
+  const scored = [{ date: '2026-11-16', rs: 70, type: 'Reopening' }, { date: '2026-11-10', rs: 61 }];
+  const clearance = { id: followup, status: 'cleared_to_reopen', date: '2026-11-16' };
+  assert.deepEqual(inspectionTimeline(scored, [clearance]).map(e => [e.date, e.ungraded]),
+    [['2026-11-16', false], ['2026-11-10', false]]);
+  // before history loads, the card names the counted day itself
+  assert.deepEqual(ungradedFollowups([], [clearance], ['2026-11-16']), []);
+  assert.deepEqual(ungradedFollowups([], [clearance]), [clearance]);
+  // a corrected follow-up the same day is never folded in
+  const fixed = { ...clearance, status: 'violations_corrected' };
+  assert.deepEqual(ungradedFollowups(scored, [fixed]), [fixed]);
+  assert.equal(emptyFindingsNote(scored[0]), 'reopened');
+  assert.equal(emptyFindingsNote({ rs: 100 }), 'clean');
 });

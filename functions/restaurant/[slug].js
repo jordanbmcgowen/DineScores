@@ -24,7 +24,7 @@ import {
 } from '../_lib/seo.js';
 
 import { INSPECTION_HISTORY_ORDER } from '../_lib/inspection_order.js';
-import { inspectionTimeline } from '../../src/inspectionTimeline.js';
+import { inspectionTimeline, isReopening } from '../../src/inspectionTimeline.js';
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
 import { inspectorNotes } from '../../src/findings.js';
 import { readFollowups } from '../_lib/followups.js';
@@ -265,6 +265,9 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const score = Number.isFinite(row.weighted_score) ? row.weighted_score : row.risk_score;
   const date = formatDate(row.inspection_date);
   const summaries = parseJson(row.summaries, []).slice(0, VIOLATION_ROWS);
+  // The newest visit is a reopening clearance with no score of its own,
+  // graded one letter above the grade before it (2026-12-10).
+  const reopened = (history || []).some(h => h.inspection_date === row.inspection_date && isReopening(h));
   const path = restaurantPath(row.id, row.name);
   const place = [city, state].filter(Boolean).join(', ');
   const citySlug = slugify(city);
@@ -275,10 +278,12 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
 
   const title = `${name}${place ? `, ${place}` : ''} Health Inspection${grade ? `: Grade ${grade}` : ''} | DineScores`;
   const description = grade
-    ? `${name} at ${row.address || place} has a DineScores grade of ${grade} (${score}/100) from official health inspection records. Last scored inspection ${date}${summaries.length ? `, ${summaries.length} violation${summaries.length === 1 ? '' : 's'} noted` : ', no violations noted'}.`
+    ? `${name} at ${row.address || place} has a DineScores grade of ${grade} (${score}/100) from official health inspection records. ${reopened ? `Cleared to reopen ${date}.` : `Last scored inspection ${date}${summaries.length ? `, ${summaries.length} violation${summaries.length === 1 ? '' : 's'} noted` : ', no violations noted'}.`}`
     : `Health inspection history for ${name}${place ? ` in ${place}` : ''} from official health department records.`;
 
-  const violations = summaries.length
+  const violations = reopened
+    ? `<p>The health department cleared this place to reopen on ${esc(date)}. It published no score or findings for that visit, so DineScores counts it one letter above the grade before it (<a href="/about/#reopenings">how reopenings are graded</a>). The inspections before it are listed below.</p>`
+    : summaries.length
     ? `<ul>${summaries.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
     : '<p>A clean report: the inspector cited nothing at the last scored inspection.</p>';
   // The inspector's general notes on that inspection, in full (the stored
@@ -310,15 +315,16 @@ ${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on 
 This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener"${official('page_followup')}>View the official follow-up report</a>.</aside>` : ''}
 <div class="card">
 <div class="big">${gradeBadge(grade, score)}</div>
-<p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, based on up to three recent inspection dates.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} Last scored inspection ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
+<p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, based on up to three recent inspection dates.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} ${reopened ? 'Cleared to reopen' : 'Last scored inspection'} ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
 <p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>Official inspection report</a>` : ''}</p>
 </div>
-<h2>Violations at the last scored inspection</h2>
+<h2>${reopened ? 'Latest inspection: cleared to reopen' : 'Violations at the last scored inspection'}</h2>
 ${violations}
 ${notesSection}
 <h2>Every inspection</h2>
 ${historyTable}
 ${nearbySection(nearby, city, state) || sameCitySection(sameCity, city, state)}
+<p class="mut">Think this grade misreads the inspection? <a href="/contact/?topic=grade&amp;restaurant=${esc(encodeURIComponent(SITE + path))}">Tell us</a>, with a link to the official report.</p>
 <p class="mut"><a href="/about/">How DineScores grades work</a>${cityLink ? ` &middot; <a href="${esc(cityLink)}">More ${esc(city)} restaurants</a>` : ''}</p>`;
 
   const structured = [{

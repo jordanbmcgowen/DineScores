@@ -33,6 +33,7 @@ import {
   statePath, cityPath, gradeBadge, formatDate, renderPage, withAnalytics,
   evAttrs, restaurantEvParams,
 } from '../../functions/_lib/seo.js';
+import { contactFormHtml, CONTACT_SCRIPT } from '../../functions/_lib/contact.js';
 
 // Pages with fewer restaurants than this are kept (a URL Google already found
 // still resolves) but marked noindex, left out of the sitemap and NOT linked
@@ -281,29 +282,40 @@ ${FAQ_HTML}`;
 function aboutPage(generated, states) {
   const stateList = [...states.keys()].map(stateName).sort().join(', ');
   const title = 'How DineScores Grades Restaurant Health Inspections';
-  const description = 'How DineScores turns official restaurant health inspection reports into A, B, C and F grades: the 0 to 100 score, the three-inspection blend, pest and sewage rules, sources and update schedule.';
+  const description = 'How DineScores turns official restaurant health inspection reports into A, B, C and F grades: the 0 to 100 score, inspector notes, closures, reopenings, the three-inspection blend, pest and sewage rules, and how to report a grade you think is wrong.';
   const body = `
 <h1>How DineScores grades restaurants</h1>
 <p class="mut">Updated ${esc(formatDate(generated))}</p>
 <p>DineScores collects restaurant health inspection results from city, county and state health departments and shows them on one map with a simple letter grade, so you can check a restaurant before you go.</p>
-<h2>The score</h2>
-<p>Every inspection gets a score from 0 to 100. Where the health department publishes its own 0 to 100 score, DineScores uses it. Where it does not, the score is worked out from the violations the inspector recorded, weighted by how serious each one is: 5 points for a priority violation (one that can directly make someone sick, such as food held at the wrong temperature), 2 for a priority foundation item (such as missing thermometers or soap), and 1 for a core item (general upkeep and cleaning).</p>
-<p>The inspector's general notes count too. A note that records a problem the report does not cite elsewhere, such as a cooler running warm, takes the same points off the score as a cited violation of that kind, even where the department published its own score. Notes that only say something was fixed count for nothing. Every note is shown in full on the restaurant's page.</p>
-<h2>The grade</h2>
-<p>The grade blends a restaurant's last three inspections, 60% for the latest, 30% for the one before and 10% for the third, so one bad day does not define a place and a long record counts.</p>
+<h2 id="score">The score for one inspection</h2>
+<p>Every inspection gets a score from 0 to 100, worked out in three steps.</p>
+<ol>
+<li><strong>Start from the department's own score.</strong> Where the health department publishes a 0 to 100 score, that is the starting point. Where it publishes points taken off instead, the score is 100 minus those points. Where it publishes no score at all, the score is worked out from the violations the inspector cited, weighted by how serious each one is: 5 points for a priority violation (one that can directly make someone sick, such as food held at the wrong temperature), 2 for a priority foundation item (such as missing thermometers or soap) and 1 for a core item (general upkeep and cleaning).</li>
+<li><strong>Inspector's notes take points off too.</strong> Inspectors sometimes write a real problem into their general notes or comments instead of citing it, including where the department says the notes are comments only. A note that records a food-safety problem the report does not cite elsewhere, such as a cooler running warm, takes the same points off as a cited violation of that kind, even off the department's own score. A note that says something was fixed, or that repeats a cited item, counts for nothing. Every note is shown in full on the restaurant's page.</li>
+<li><strong>The department's verdict sets a ceiling.</strong> A closure caps the score at 65, an F. So does a failed inspection in most places; where a department fails restaurants for smaller things, a fail or a conditional pass caps it at 79, a C at best. Where the department posts its own letter grade, the score never goes above that letter.</li>
+</ol>
+<h2 id="grade">The grade</h2>
+<p>The grade blends a restaurant's last three inspection days, 60% for the latest, 30% for the one before and 10% for the third, so one bad day does not define a place and a long record counts. When a department files several reports on one day, such as an inspection and a same-day follow-up, that day counts once, at its worst report.</p>
 <table><thead><tr><th>Grade</th><th>Blended score</th><th>Meaning</th></tr></thead><tbody>
 <tr><td>${gradeBadge('A')}</td><td>90 to 100</td><td>Few or minor violations</td></tr>
 <tr><td>${gradeBadge('B')}</td><td>80 to 89</td><td>Some violations worth a look</td></tr>
 <tr><td>${gradeBadge('C')}</td><td>70 to 79</td><td>Several or serious violations, or dead or trapped pests noted</td></tr>
 <tr><td>${gradeBadge('F')}</td><td>Below 70</td><td>Many serious violations, live pests, droppings or sewage, or a closure</td></tr>
 </tbody></table>
-<p>An inspector's note of live roaches, rodents or their droppings, or sewage, makes the grade an F whatever the score. A note of only dead or trapped pests, or of ants, caps the grade at C. Where a department closes a restaurant or fails an inspection, that also counts as an F.</p>
+<p>Three rules override the blend. If the latest inspection on its own scores below 70, the grade is an F. A report or note of live roaches, rodents or their droppings, or of sewage, makes the grade an F whatever the score. A report of only dead or trapped pests, or of ants, caps the grade at C.</p>
+<h2 id="reopenings">Reopenings and follow-ups</h2>
+<p>When a department lets a closed restaurant reopen, the reopening visit counts as one of the three inspections. Most departments publish no score or findings for it, so DineScores counts it one letter above the grade the restaurant had before: an F becomes a C, a C becomes a B, and a B or an A becomes an A. The reopening is scored at the bottom of that letter (70, 80 or 90). While it is the latest visit, the grade is that letter; once a new inspection comes in, the reopening counts 30% and then 10% like any other. A reopening visit that does publish a score or findings is graded like any other inspection.</p>
+<p>A follow-up visit that only confirms the cited problems were corrected is shown on the restaurant's page but does not change the grade.</p>
 <h2>Where the data comes from</h2>
 <p>Only official public inspection records, from the health departments that publish them. Each restaurant page links to the department's own report. Coverage today includes ${esc(stateList)}. See <a href="/inspections/">every state and city</a>.</p>
 <h2>How often it updates</h2>
 <p>Weekly. Some departments publish days or weeks after the inspection, and the site notes when an area's department is running late.</p>
 <h2>What a grade is not</h2>
-<p>A grade is a summary of what inspectors recorded on the days they visited. It is not a health department's own rating, a review of the food, or a guarantee. Read the full report for the details.</p>`;
+<p>A grade is a summary of what inspectors recorded on the days they visited. It is not a health department's own rating, a review of the food, or a guarantee. Read the full report for the details.</p>
+<h2 id="report">Think a grade is wrong?</h2>
+<p>If you believe a DineScores grade misrepresents what an inspection found, tell us here. <strong>Include a link to the official inspection report on the health department's website.</strong> We check every grade against the department's own record, so a message without that link cannot be investigated. For anything else, use the <a href="/contact/">contact page</a>.</p>
+${contactFormHtml({ topic: 'grade', page: '/about/' })}
+${CONTACT_SCRIPT}`;
   return renderPage({
     title, description, path: '/about/', body,
     breadcrumbs: [{ name: 'Home', path: '/' }, { name: 'How grades work', path: '/about/' }],
@@ -311,10 +323,35 @@ function aboutPage(generated, states) {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
       mainEntity: [
-        ['How does DineScores grade restaurants?', 'Each inspection is scored 0 to 100 from the health department score or the recorded violations. The grade blends the last three inspections (60/30/10): A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C.'],
+        ['How does DineScores grade restaurants?', "Each inspection is scored 0 to 100: the health department's own score where it publishes one, otherwise computed from the cited violations (5 points per priority, 2 per priority foundation, 1 per core). Problems written only in the inspector's notes take the same points off, and a closure or failed inspection caps the score. The grade blends the last three inspections (60/30/10): A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C."],
+        ['What happens when a restaurant is cleared to reopen?', 'The reopening counts as one of the three inspections. When the department publishes no score for it, it counts one letter above the grade before it: an F becomes a C, a C a B, and a B or A an A.'],
+        ['What if I think a grade is wrong?', "Use the form at the end of the How grades work page, with a link to the official inspection report on the health department's website. Every grade is checked against the department's own record."],
         ['Where does DineScores get its data?', 'From official public restaurant inspection records published by city, county and state health departments.'],
         ['How often is DineScores updated?', 'Weekly.'],
       ].map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+    }],
+  });
+}
+
+function contactPage(generated) {
+  const title = 'Contact DineScores';
+  const description = 'Send DineScores a message: a grade you think is wrong (with the official inspection report link), a missing restaurant or city, the API or AI assistants, or anything else.';
+  const body = `
+<h1>Contact DineScores</h1>
+<p>Questions, a grade you think is wrong, a city you want covered, or using the data in an app or AI assistant. We read every message.</p>
+<p><strong>Reporting a grade?</strong> Pick "A grade looks wrong" and paste the link to the official inspection report on the health department's website. We check every grade against the department's own record, so we cannot look into one without that link. <a href="/about/">How grades work</a> explains how each grade is worked out.</p>
+${contactFormHtml({ page: '/contact/' })}
+<p class="mut">We keep what you type here and the time you sent it, for up to a year, only to answer you and fix the data. We do not keep your IP address. See the <a href="/privacy/">privacy policy</a>.</p>
+${CONTACT_SCRIPT}`;
+  return renderPage({
+    title, description, path: '/contact/', body,
+    breadcrumbs: [{ name: 'Home', path: '/' }, { name: 'Contact', path: '/contact/' }],
+    structured: [{
+      '@context': 'https://schema.org',
+      '@type': 'ContactPage',
+      name: title,
+      url: `${SITE}/contact/`,
+      dateModified: generated,
     }],
   });
 }
@@ -351,9 +388,12 @@ function developersPage(generated) {
 <ul>
 <li>Free for personal and commercial use. Show "Source: DineScores (dinescores.com)" and link the restaurant's DineScores page or official report next to any grade you display or quote.</li>
 <li>Keep the meaning intact: a grade summarises what inspectors recorded on the days they visited. It is not a health department's own rating, a review of the food or a guarantee. Scoring scales differ between departments.</li>
-<li>Rate limits apply per client (about 60 API requests or 300 MCP calls a minute). For bulk or commercial volumes, get in touch rather than crawling.</li>
+<li>Rate limits apply per client (about 60 API requests or 300 MCP calls a minute). For bulk or commercial volumes, <a href="/contact/?topic=api">get in touch</a> rather than crawling.</li>
 <li>Provided as is, with no warranty. Data refreshes weekly and some departments publish late. DineScores is not affiliated with any health department.</li>
 </ul>
+<h2 id="contact">Questions?</h2>
+<p>Higher limits, a missing city, a bug in an answer, or listing DineScores in a directory: send us a message.</p>
+<p><a class="cta" href="/contact/?topic=api">Contact us</a></p>
 <p><a href="/about/">How grades work</a> &middot; <a href="/privacy/">Privacy policy</a></p>`;
   return renderPage({
     title, description, path: '/developers/', body,
@@ -382,8 +422,9 @@ function privacyPage(generated) {
 <h2>What we collect</h2>
 <ul>
 <li><strong>Your location on the map.</strong> If you allow location, or tap the location button or "Low scores near me", your device's position stays in your browser: centring the map, sorting by distance and finding nearby low grades all happen there. To load the restaurants around you or around the part of the map you are looking at, the map asks our server for an area rounded out to a fixed grid at least about 3 miles (5 km) across, so a request shows roughly which part of town is on the map, never your position. Your position is never stored, and it is never sent to us or to Google Analytics.</li>
-<li><strong>How the site is used (Google Analytics).</strong> On dinescores.com we use Google Analytics 4 to count visits and see which features people use. It sets first-party cookies (named <code>_ga</code>) to tell return visits from new ones and records pages viewed, your approximate city or region (worked out by Google from your IP address, which Google Analytics does not store), device and browser type, and how you arrived. We also record actions on the map: searches, the area you pick, grade and issue filters, turning "Low scores near me" on or off, whether the map could find your location (never the location itself), opening a restaurant, its full report or one of its past inspections, sorting, switching light or dark mode, and taps on share, directions or the official record. On the restaurant, city and state pages we record clicks on a restaurant, on "Open the map" and on the official inspection report. A restaurant action records only the restaurant's public name, grade, city and state. A search is recorded only when it looks like a restaurant, food or place name: anything containing an email address, a phone number or a street address is dropped before it leaves your browser. Google signals and ad personalisation are turned off, and the data is not used for advertising.</li>
+<li><strong>How the site is used (Google Analytics).</strong> On dinescores.com we use Google Analytics 4 to count visits and see which features people use. It sets first-party cookies (named <code>_ga</code>) to tell return visits from new ones and records pages viewed, your approximate city or region (worked out by Google from your IP address, which Google Analytics does not store), device and browser type, and how you arrived. We also record actions on the map: searches, the area you pick, grade and issue filters, turning "Low scores near me" on or off, whether the map could find your location (never the location itself), opening a restaurant, its full report or one of its past inspections, sorting, switching light or dark mode, and taps on share, directions or the official record. When you send the contact form we record that a message was sent and its topic, never what it says. On the restaurant, city and state pages we record clicks on a restaurant, on "Open the map" and on the official inspection report. A restaurant action records only the restaurant's public name, grade, city and state. A search is recorded only when it looks like a restaurant, food or place name: anything containing an email address, a phone number or a street address is dropped before it leaves your browser. Google signals and ad personalisation are turned off, and the data is not used for advertising.</li>
 <li><strong>Requests to the site, the API and the MCP server.</strong> Like any website, our host (Cloudflare) receives your IP address and the page or API request. We use the IP address only for a short time, in memory, to apply rate limits. We do not build profiles.</li>
+<li><strong>Messages you send us.</strong> The <a href="/contact/">contact form</a> stores what you type (your message, the topic, the restaurant and report link if you give them, and your email address only if you choose to add one), the page you sent it from and the time. Your IP address is used for a minute, in memory, to stop floods of messages and is not stored with the message. Messages are read only to answer you and correct the data, are never shared or used for marketing, and are deleted within a year.</li>
 <li><strong>What an AI assistant sends.</strong> When an assistant uses the DineScores MCP server, it sends the search you asked for (a restaurant name, a city, coordinates or an address). We do not receive your conversation, your name or your account.</li>
 </ul>
 <h2>Opting out of analytics</h2>
@@ -391,11 +432,11 @@ function privacyPage(generated) {
 <h2>Sharing</h2>
 <p>We do not sell personal information or share it for advertising. Google processes the analytics described above on our behalf under its own <a href="https://policies.google.com/privacy">privacy policy</a>. The map's background comes from OpenFreeMap, which, like any online map provider, receives requests for the map tiles on your screen. A street address sent to the nearby search is passed to the US Census Bureau's public geocoder to find its coordinates, and nothing else is sent with it.</p>
 <h2>Retention</h2>
-<p>Rate-limit counters last about a minute. Cloudflare keeps standard request logs under its own policy. Google Analytics keeps event data for its default retention period (two months for detailed reports) and its <code>_ga</code> cookie lasts up to two years unless you clear it. Inspection records are public data and are kept as part of each restaurant's history.</p>
+<p>Rate-limit counters last about a minute. Contact form messages are deleted within a year. Cloudflare keeps standard request logs under its own policy. Google Analytics keeps event data for its default retention period (two months for detailed reports) and its <code>_ga</code> cookie lasts up to two years unless you clear it. Inspection records are public data and are kept as part of each restaurant's history.</p>
 <h2>Restaurants</h2>
-<p>Inspection records come from health departments. If a record is wrong, the health department's report is the source of truth; email us at the address below and we will correct anything DineScores displayed in error.</p>
+<p>Inspection records come from health departments. If a record is wrong, the health department's report is the source of truth; <a href="/contact/?topic=grade">send us a message</a> with a link to that report and we will correct anything DineScores displayed in error.</p>
 <h2>Contact</h2>
-<p><a href="mailto:contact@dinescores.com">contact@dinescores.com</a></p>`;
+<p>Questions about this policy or your data: use the <a href="/contact/">contact form</a>.</p>`;
   return renderPage({
     title, description, path: '/privacy/', body,
     breadcrumbs: [{ name: 'Home', path: '/' }, { name: 'Privacy', path: '/privacy/' }],
@@ -423,7 +464,7 @@ ${maps.map(p => `<sitemap><loc>${SITE}${p}</loc><lastmod>${generated}</lastmod><
 }
 
 function pagesSitemap(states, generated) {
-  const urls = [['/', generated], ['/about/', generated], ['/developers/', generated], ['/privacy/', generated], ['/inspections/', generated]];
+  const urls = [['/', generated], ['/about/', generated], ['/developers/', generated], ['/privacy/', generated], ['/contact/', generated], ['/inspections/', generated]];
   for (const [st, cities] of states) {
     urls.push([statePath(st), generated]);
     for (const c of cities.values()) if (c.indexed) urls.push([cityPath(st, c.slug), c.latest || generated]);
@@ -446,7 +487,7 @@ function llmsTxt(states, generated, total, dbTotal = 0) {
 
 Each restaurant has a page at ${SITE}/restaurant/<name>-<id> with its grade, latest inspection date, the violations recorded and its inspection history, plus a link to the health department's own report. City pages list a city's lowest and highest recent scores.
 
-Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from violations: 5 points per priority, 2 per priority foundation, 1 per core violation). The grade blends the last three inspections 60/30/10. A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
+Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from violations: 5 points per priority, 2 per priority foundation, 1 per core violation); problems recorded only in the inspector's notes take the same points off. The grade blends the last three inspections 60/30/10, and an unscored reopening after a closure counts as one of them, one letter above the grade before it. A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
 
 ## Key pages
 
@@ -454,6 +495,7 @@ Grading: each inspection is scored 0 to 100 (the department's own score where pu
 - [Browse by state and city](${SITE}/inspections/)
 - [Interactive map](${SITE}/): every restaurant, filterable by grade
 - [API and MCP server](${SITE}/developers/): free, read-only, no key
+- [Contact](${SITE}/contact/): report a grade (with the official report link) or ask a question
 
 ## For AI assistants and agents
 
@@ -504,6 +546,7 @@ export function buildSeo({ dataFile, out, sizesFile }) {
   write(out, 'about/index.html', aboutPage(generated, states));
   write(out, 'developers/index.html', developersPage(generated));
   write(out, 'privacy/index.html', privacyPage(generated));
+  write(out, 'contact/index.html', contactPage(generated));
   write(out, 'robots.txt', robotsTxt());
   write(out, 'sitemap.xml', sitemapIndex(generated));
   write(out, 'sitemap-pages.xml', pagesSitemap(states, generated));

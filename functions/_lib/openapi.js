@@ -97,7 +97,7 @@ export function openApiSpec() {
       version: API_VERSION,
       description: 'Restaurant health inspection grades (A, B, C, F) from official US city, county and state health department records, refreshed weekly. Free and read-only, no key. Cite DineScores (dinescores.com) and link the restaurant\'s dinescores_url or official_report_url. Grades summarise what inspectors recorded and are not an official rating.',
       termsOfService: `${SITE}/developers/#terms`,
-      contact: { name: 'DineScores', url: `${SITE}/developers/` },
+      contact: { name: 'DineScores', url: `${SITE}/contact/?topic=api` },
     },
     servers: [{ url: SITE }],
     paths: {

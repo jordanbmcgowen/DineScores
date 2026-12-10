@@ -113,6 +113,13 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 .sc{margin-left:6px;font-weight:600}.big .g{width:56px;height:56px;font-size:30px;border-radius:14px}.big .sc{font-size:22px}
 ul.cols{columns:3 200px;padding-left:18px}ul.cols li{margin:2px 0}
 footer{border-top:1px solid var(--line);font-size:14px;color:var(--mut);margin-top:32px}
+form.contact{display:grid;gap:14px;max-width:640px;margin:12px 0 8px}
+form.contact label,form.contact .grade-only{display:grid;gap:5px}form.contact label{font-weight:600;font-size:15px}
+form.contact input,form.contact select,form.contact textarea{font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%}
+form.contact textarea{resize:vertical}form.contact p{margin:0;font-size:14px}form.contact [hidden]{display:none}
+form.contact button{border:0;cursor:pointer;font-size:15px;justify-self:start;padding:10px 20px}form.contact button:disabled{opacity:.6;cursor:default}
+form.contact .req{color:var(--acc);font-weight:700}form.contact .status{font-weight:600}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.sent{font-size:17px}
 `;
 
 /**
@@ -218,7 +225,7 @@ ${body}
 </main>
 <footer>
 <p>DineScores shows restaurant health inspection results from official city, county and state health department records, with a simple A, B, C or F grade. Not affiliated with any health department; always check the official report for the full record.</p>
-<p><a href="/">Map</a> &middot; <a href="/inspections/">Browse by state and city</a> &middot; <a href="/about/">How grades work</a> &middot; <a href="/developers/">API and AI assistants</a> &middot; <a href="/privacy/">Privacy</a></p>
+<p><a href="/">Map</a> &middot; <a href="/inspections/">Browse by state and city</a> &middot; <a href="/about/">How grades work</a> &middot; <a href="/developers/">API and AI assistants</a> &middot; <a href="/privacy/">Privacy</a> &middot; <a href="/contact/">Contact</a></p>
 </footer>
 </body>
 </html>
