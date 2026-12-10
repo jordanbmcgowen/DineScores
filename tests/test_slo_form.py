@@ -166,7 +166,7 @@ class ConfigTest(unittest.TestCase):
         progs = {p.lower() for p in cfg['programs']}
         kept = [r['inspectionID'] for r in rows
                 if not dp._mhd_row_rejection(r, progs, (), dp._mhd_exclude_patterns(cfg), (), ())]
-        self.assertEqual(kept, ['ROUTINE', 'BAR', 'DELI', 'TENANT'])
+        self.assertEqual(kept, ['ROUTINE', 'BAR', 'DELI', 'TENANT', 'SCHOOL'])   # schools since 2026-12-09
 
     def test_the_reader_never_moves_a_tier_or_the_countys_score(self):
         import jev_reader as jr

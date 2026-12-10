@@ -150,6 +150,208 @@ SEVERITY_MAP = {
     'waste_management': 'core',
 }
 
+# ─── INSTITUTIONAL KITCHENS (schools, child care, hospitals, care homes) ────
+# Until 2026-12-09 nearly every fetcher left out the kitchens of schools, day
+# cares, hospitals, nursing homes and senior meal sites, by permit type or by
+# name ("not a restaurant; the public cannot walk in"). Owner, 2026-12-09:
+# "schools and hospitals shouldn't be left out". They are inspected on the
+# same form by the same inspectors, so they ship and are graded like any
+# restaurant, and each record carries its kind (data.js `k`, D1
+# restaurants.kind) so the card says "School" or "Hospital" and a school
+# cafeteria never reads as a restaurant. The kind comes from the agency's
+# facility or permit type where a fetcher has one (`facility_type` on the
+# record, or `facility_kind` set outright), else from the name.
+# src/facilityKind.js mirrors institution_kind for records that carry no
+# kind (D1 rows written before this); change both together
+# (tests/test_facility_kind.py and tests/test_facility_kind.mjs read the same
+# cases from tests/fixtures/facility_kinds.json).
+#
+# Still left out wherever a fetcher left them out before: jails, prisons and
+# detention centres (no one chooses to eat there), food pantries and banks,
+# shelters, summer feeding sites, and church, lodge and other fee-exempt or
+# non-profit kitchens that are none of the kinds below
+# (INSTITUTION_EXCLUDED_RE, _tp_institutional, MHD_INSTITUTION_NAME_RE), and
+# every mobile, temporary, vending or non-food permit as before.
+FACILITY_KINDS = {
+    'school': 'School',
+    'childcare': 'Child care',
+    'hospital': 'Hospital',
+    'care': 'Care home',
+    'senior': 'Senior center',
+}
+# Phrases that look like a kind but are not one: a restaurant called Old
+# School, a cooking class, a car wash's "car care center".
+_KIND_NOISE_RE = re.compile(
+    r"\b(?:old|ol'?|cooking|culinary|driving|barber|beauty|dance|art|music|surf|ski|swim|flight|"
+    r"bartending|sunday|bible|charm|golf|tennis|karate|yoga)[\s-]+schools?\b|\bschool\s*house\b|"
+    r"\bschool\s+of\s+rock\b|\bcar\s+care\b|\bpet\s+care\b|\bdog\s+day\s*care\b|\bdoggy\b",
+    re.I)
+# Checked in this order: a children's hospital is a hospital, an adult day
+# care is care for the elderly, a Primrose School is child care.
+_KIND_PATTERNS = (
+    ('hospital', re.compile(
+        r"\b(?:hospitals?|medical cent(?:er|re)s?|medical ctr|med(?:ical)?\.? ctr|regional medical|"
+        r"va medical|psychiatric|behavioral (?:health|hospital)|infirmary)\b", re.I)),
+    ('care', re.compile(
+        r"\b(?:adult (?:day|family care|foster)|adult day ?care)\b", re.I)),
+    ('childcare', re.compile(
+        r"\b(?:day ?cares?|child ?care|childcare|child (?:dev(?:elopment)?|cent(?:er|re)|care center)|"
+        r"children'?s (?:cent(?:er|re)|development|house|academy|learning|services|world|village|corner)|"
+        r"pre-?schools?|pre-?k|head ?start|montessori|kinder ?care|kindercare|kiddie academy|"
+        r"kids'? r kids|early (?:childhood|learning|education|head ?start)|learning (?:cent(?:er|re)|academy|tree)|"
+        r"nursery school|goddard school|primrose school|la petite academy|tutor time|after ?school|"
+        r"infant care)\b", re.I)),
+    ('care', re.compile(
+        r"\b(?:nursing|assisted living|memory care|skilled nursing|rehabilitation (?:cent(?:er|re)|and nursing|& nursing)|"
+        r"rehab (?:cent(?:er|re)|and nursing|& nursing)|(?:and|&) rehab(?:ilitation)?|(?:health|care|living) ?& ?rehab(?:ilitation)?|"
+        r"retirement (?:community|home|village|cent(?:er|re)|residence|living)|senior living|hospice|"
+        r"long[- ]term care|convalescent|health ?care cent(?:er|re)|care cent(?:er|re)|"
+        r"supportive living|residential (?:care|treatment)|personal care home|life care|"
+        r"continuing care|care home|rest home)\b", re.I)),
+    ('senior', re.compile(
+        r"\b(?:senior (?:cent(?:er|re)|citizens?|nutrition|services|meals?|dining|cafe|site|activity|"
+        r"community cent(?:er|re))|seniors? cent(?:er|re)|(?:council|commission|office|agency) on aging|"
+        r"meals on wheels|golden diners?|congregate meals?|nutrition site)\b", re.I)),
+    ('school', re.compile(
+        r"\b(?:schools?|elementary|elem|middle school|high school|junior high|jr\.? high|sr\.? high|"
+        r"intermediate school|school district|public schools|charter (?:school|academy)|"
+        r"(?:christian|classical|catholic|preparatory|prep|magnet|stem|steam|charter|leadership|"
+        r"military|scholars?|collegiate) academy|academy of (?:the|st\.?|saint|our|holy)|"
+        r"k-(?:5|6|8|12)|[a-z]{0,5}usd(?: ?#? ?\d+)?)\b", re.I)),
+)
+# Texas school districts write their names 'Dallas ISD', 'LISD - ...': only
+# there, since 'Palazzo Isd' is a Las Vegas casino's in-suite dining.
+_KIND_TX_ISD_RE = re.compile(r"\b(?:[a-z]{1,6}isd|[a-z]+\s+c?isd)\b", re.I)
+# Agency permit or facility types that name the kind on their own ('Health
+# Care' in Yavapai County, 'Long Term Care' in Chicago); a name never counts
+# for these (a 'Healthcare' staffing office with a coffee bar).
+_KIND_TYPE_ONLY = (
+    ('hospital', re.compile(r'\bhospital', re.I)),
+    ('care', re.compile(r"\bhealth ?care\b|\bnursing\b|\bassisted\b|\blong term\b|\bcare facility\b", re.I)),
+    ('childcare', re.compile(r"\bday ?care\b|\bchild\b|\bchildren'?s services\b", re.I)),
+    ('senior', re.compile(r'\bsenior\b|\belderly\b|\bgolden diner\b', re.I)),
+    ('school', re.compile(r'\bschool\b|\bschool lunch|\bdpi\b|\beducation', re.I)),
+)
+# Kitchens that still never ship where a fetcher left them out: no one
+# chooses to eat at a jail, and a pantry or shelter is not a food business.
+# Group, foster and family day-care homes are private residences: their
+# addresses stay off the map. A school's concession stand or a district's
+# food warehouse is not its kitchen.
+INSTITUTION_EXCLUDED_RE = re.compile(
+    r"\b(?:jails?|prisons?|correctional|corrections|detention|penitentiary|juvenile (?:hall|justice|center|detention)|"
+    r"sheriff'?s?|probation|food (?:pantry|bank)|shelter|soup kitchen|summer feeding|feeding site|concess?i?ons?|"
+    r"warehouses?|"
+    r"group homes?|community homes?|boys'? home|girls'? home|foster (?:care|homes?)|adult foster|halfway house|"
+    r"sober living|recovery (?:house|residence)|family (?:child|day) ?care(?: home)?|home day ?care|in-home|"
+    r"board (?:and|&) care)\b", re.I)
+
+
+def institution_kind(name, facility_type='', state=''):
+    """'school', 'childcare', 'hospital', 'care' or 'senior' when the place
+    is one of the institutional kitchens that ship since 2026-12-09, else ''.
+    The name decides first (an agency's 'Restaurant' type does not make a
+    hospital's café a restaurant), then the agency's type."""
+    def by_text(text, extra=()):
+        text = _KIND_NOISE_RE.sub(' ', str(text or ''))
+        if not text.strip():
+            return ''
+        for kind, rx in _KIND_PATTERNS + tuple(extra):
+            if rx.search(text):
+                return kind
+        if str(state or '').strip().upper() == 'TX' and _KIND_TX_ISD_RE.search(text):
+            return 'school'
+        return ''
+    return by_text(name) or by_text(facility_type, _KIND_TYPE_ONLY)
+
+
+def institution_excluded(name, facility_type=''):
+    """True for a kitchen that stays out (INSTITUTION_EXCLUDED_RE), whatever
+    else its name says: a jail's school is a jail kitchen."""
+    return bool(INSTITUTION_EXCLUDED_RE.search(f'{name or ""} {facility_type or ""}'))
+
+
+def record_facility_kind(record):
+    """A pipeline record's kind: the fetcher's own `facility_kind`, else
+    institution_kind over its name and `facility_type`."""
+    kind = str(record.get('facility_kind') or '')
+    if kind in FACILITY_KINDS:
+        return kind
+    return institution_kind(record.get('name', ''), record.get('facility_type', ''),
+                            record.get('state', ''))
+
+
+# Words a scope rule may have matched that only say who runs an institution
+# or what its kitchen is called: a church's preschool, a school district's
+# food service, a hospital's dietary department.
+_KIND_HOST_RE = re.compile(
+    r"\b(?:church(?!['’]s\b)|parish|chapel|ministr(?:y|ies)|synagogue|temple|mosque|lutheran|catholic|"
+    r"baptist|methodist|presbyterian|episcopal|christian|adventist|academy|campus|cafeteria|kitchen|satellite|production|"
+    r"dietary|food ?servic\w*|nutrition(?: services)?|dining(?: services)?|lunch(?:room)?|"
+    r"fee[- ]?exempt|non-?profit|not[- ]for[- ]profit|non-?commercial(?: fso)?|institution(?:al|s)?|"
+    r"public body|government|county|city|state|district|isd|dpi|class [a-z0-9]+)\b", re.I)
+
+
+def _strip_kind_words(text, as_type=False):
+    """`text` with every institutional-kind phrase and the host words above
+    blanked out (only ever applied to a text that names a kind)."""
+    text = str(text or '')
+    for _kind, rx in _KIND_PATTERNS + (_KIND_TYPE_ONLY if as_type else ()):
+        text = rx.sub(' ', text)
+    text = _KIND_TX_ISD_RE.sub(' ', text)
+    return _KIND_HOST_RE.sub(' ', text)
+
+
+def scope_name_excluded(rx, name, facility_type='', state=''):
+    """A fetcher's name-based scope rule (`rx` over the place's name), with
+    the institutional kitchens of 2026-12-09 let through: a name rx matches
+    stays out only when it is a kitchen INSTITUTION_EXCLUDED_RE keeps out,
+    names no kind, or still matches once its kind words are blanked out ('St.
+    Paul Lutheran Church' stays out, 'St. Paul Lutheran School' ships, a
+    hospital's mobile unit stays out)."""
+    text = str(name or '')
+    if not text or not (rx.search(text) if hasattr(rx, 'search') else re.search(rx, text)):
+        return False
+    if institution_excluded(text, facility_type):
+        return True
+    if not institution_kind(text, facility_type, state):
+        return True
+    stripped = _strip_kind_words(text)
+    return bool(rx.search(stripped) if hasattr(rx, 'search') else re.search(rx, stripped))
+
+
+def scope_type_excluded(rx, facility_type, name='', state=''):
+    """The same for a rule over the agency's permit or facility type: a
+    'School' or 'Day Care' type ships, a generic 'Fee Exempt' or
+    'Institution' type ships only when the NAME names a kind (a school's
+    kitchen, not a church's), a 'Mobile' type stays out."""
+    text = str(facility_type or '')
+    if not text or not (rx.search(text) if hasattr(rx, 'search') else re.search(rx, text)):
+        return False
+    if institution_excluded(name, text):
+        return True
+    kind_by_type = institution_kind('', text, state)
+    kind_by_name = institution_kind(name, '', state)
+    if not (kind_by_type or kind_by_name):
+        return True
+    stripped = _strip_kind_words(text, as_type=True)
+    if not kind_by_name and _type_names_other_hosts(text):
+        return True
+    return bool(rx.search(stripped) if hasattr(rx, 'search') else re.search(rx, stripped))
+
+
+# A type that names a kind beside other hosts ('Fee Exempt - Schools,
+# Churches, Non-Profits', 'Institutional (schools, jails, hospitals)') does
+# not say which one a place is: the name has to. A type that names only
+# kinds ('School Cafeteria (Fee Exempt Facilities)', 'Childcare/School')
+# does.
+_TYPE_OTHER_HOST_RE = re.compile(
+    r"\b(?:church(?:es)?|religious|non-?profits?|not[- ]for[- ]profit|charit(?:y|ies|able)|fraternal|civic|"
+    r"clubs?|organi[sz]ations?|volunteer|fund ?rais\w*|jails?|correctional)\b", re.I)
+
+
+def _type_names_other_hosts(text):
+    return bool(_TYPE_OTHER_HOST_RE.search(str(text or '')))
+
 # ─── DFW METROPLEX JURISDICTIONS ────────────────────────────────────────────
 # Each entry maps a MyHealthDepartment portal slug to its display name and defaults.
 # URL pattern: https://inspections.myhealthdepartment.com/{slug}
@@ -2570,13 +2772,47 @@ SACRAMENTO_NOT_INSPECTED = frozenset({'NOT APPLICABLE'})
 BOSTON_NOT_INSPECTED = frozenset({'HE_OutBus'})
 
 
+# Chicago's inspections name the facility type. Restaurants shipped alone
+# until 2026-12-09; the schools (about 1,000 inspections a year), children's
+# services and day-care centres (about 950), long-term care (100), hospitals
+# (60) and Golden Diners senior meal sites now ship too, tagged with their
+# kind. A cooking school is not a school. The types are free text the
+# inspector picks or types ('PUBLIC SHCOOL', 'DAYCARE 2 YRS TO 12 YRS').
+CHICAGO_INSTITUTION_TYPE_WORDS = ('SCHOOL', 'SHCOOL', 'DAYCARE', 'DAY CARE', 'CHILDREN',
+                                  'LONG TERM CARE', 'HOSPITAL', 'GOLDEN DINER', 'NURSING',
+                                  'ASSISTED LIVING', 'SUPPORTIVE LIVING', 'ADULT FAMILY CARE',
+                                  'SENIOR')
+CHICAGO_FACILITY_WHERE = '(' + ' OR '.join(
+    ["facility_type='Restaurant'"]
+    + [f"upper(facility_type) like '%{w}%'" for w in CHICAGO_INSTITUTION_TYPE_WORDS]) + ')'
+
+
+def _chicago_kind(facility_type):
+    """The FACILITY_KINDS kind of a Chicago facility type ('' = none)."""
+    t = str(facility_type or '').upper()
+    if not t or 'COOKING' in t or 'CULINARY' in t:
+        return ''
+    if 'SCHOOL' in t or 'SHCOOL' in t:
+        return 'school'
+    if any(w in t for w in ('ADULT DAYCARE', 'ADULT DAY CARE', 'ADULT FAMILY CARE', 'LONG TERM CARE',
+                            'NURSING', 'ASSISTED LIVING', 'SUPPORTIVE LIVING')):
+        return 'care'
+    if 'DAYCARE' in t or 'DAY CARE' in t or 'CHILDREN' in t:
+        return 'childcare'
+    if 'HOSPITAL' in t:
+        return 'hospital'
+    if 'GOLDEN DINER' in t or 'SENIOR' in t:
+        return 'senior'
+    return ''
+
+
 def fetch_chicago(since_date=None, limit=50000):
     """Fetch Chicago food inspections. Restaurants only, ordered by date desc."""
     log.info(f"Fetching Chicago data (since={since_date}, limit={limit})")
 
     base_url = "https://data.cityofchicago.org/resource/4ijn-s7e5.json"
 
-    where_clauses = ["facility_type='Restaurant'"]
+    where_clauses = [CHICAGO_FACILITY_WHERE]
     if since_date:
         where_clauses.append(f"inspection_date >= '{since_date}'")
 
@@ -2595,6 +2831,10 @@ def fetch_chicago(since_date=None, limit=50000):
     for rec in all_records:
         name = rec.get('dba_name') or rec.get('aka_name') or ''
         if not name:
+            continue
+        facility_type = (rec.get('facility_type') or '').strip()
+        kind = _chicago_kind(facility_type)
+        if facility_type != 'Restaurant' and (not kind or institution_excluded(name, facility_type)):
             continue
 
         insp_date = sane_inspection_date(rec.get('inspection_date'))
@@ -2642,6 +2882,8 @@ def fetch_chicago(since_date=None, limit=50000):
             'results': rec.get('results', ''),
             'source_id': rec.get('inspection_id', ''),
             'metro': '',
+            'facility_type': facility_type,
+            'facility_kind': kind,
         })
 
     return results
@@ -8492,9 +8734,19 @@ def _mhd_row_rejection(rec, programs=(), city_allow=(), exclude=(), inspection_t
         return 'city'
     if city_deny and _mhd_norm_city(rec.get('city')) in city_deny:
         return 'city'
+    name = str(rec.get('establishmentName') or '')
+    permit_type = str(rec.get('permitType') or '')
     for field, pattern in exclude:
-        if pattern.search(str(rec.get(field) or '')):
-            return 'excluded'
+        value = str(rec.get(field) or '')
+        if not pattern.search(value):
+            continue
+        # School, child-care, hospital, care-home and senior-centre kitchens
+        # ship since 2026-12-09 (scope_name_excluded, scope_type_excluded).
+        if field == 'establishmentName' and not scope_name_excluded(pattern, value, permit_type):
+            continue
+        if field == 'permitType' and not scope_type_excluded(pattern, value, name):
+            continue
+        return 'excluded'
     return ''
 
 
@@ -10481,6 +10733,9 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             if why == 'excluded':
                 win_excluded += 1
                 continue
+            if _kinds_only() and not institution_kind(rec.get('establishmentName'), rec.get('permitType'),
+                                                      default_state):
+                continue                 # a restaurant: stored already (kinds-only backfill)
             parsed = _parse_mhd_record(rec, path, display_name, default_city,
                                        default_state, score_scale, metro)
             if parsed and config.get('placard_field'):
@@ -10632,7 +10887,8 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     # Holiday Inn Express: 40 embedded restaurants were F's at risk 0 with
     # nothing cited when this was found, 2026-11-23). With observations it
     # is graded from them as before. Empty placeholders are dropped; an
-    # explicitly documented reopening on a follow-up ships ungraded. A window
+    # explicitly documented reopening on a follow-up ships as a reopening
+    # (graded one letter above the grade before it at output). A window
     # that is mostly zeros is a jurisdiction that stopped publishing scores:
     # that raises, so the group goes red instead of losing its clean rows.
     zeros = [r for r in all_records if id(r) in unscored_zero]
@@ -10653,7 +10909,7 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             reopened += 1
         all_records = [r for r in all_records if id(r) not in empty]
         log.info(f"{display_name}: {len(zeros)} unscored inspections: {len(empty)} placeholders "
-                 f"left out, {reopened} ungraded reopening clearances, "
+                 f"left out, {reopened} reopening clearances (one letter up), "
                  f"{len(zeros) - len(empty) - reopened} graded from observations")
 
     if config.get('closed_is_f'):
@@ -10885,6 +11141,7 @@ def _parse_mhd_record(rec, path, display_name, default_city, default_state,
             'source_url': f'https://inspections.myhealthdepartment.com/{path}/inspection/?inspectionID={insp_id}' if insp_id else f'https://inspections.myhealthdepartment.com/{path}',
             'source_id': insp_id or permit_id,
             'metro': metro,
+            'facility_type': str(rec.get('permitType') or '').strip(),
         }
     except Exception as e:
         log.warning(f"{display_name}: failed to parse record: {e} — {str(rec)[:100]}")
@@ -11892,6 +12149,10 @@ ARLINGTON_LAYER_URL = ('https://gis2.arlingtontx.gov/agsext2/rest/services/'
 
 ARLINGTON_SOURCE_URL = 'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about'
 ARLINGTON_REOPENED_RE = re.compile(r'^\s*reopened by coa\s*$', re.I)
+# The city's verdict caps the score like every agency's (VERDICT_FAIL_RISK_CAP):
+# until 2026-12-10 a 'Closed by COA' visit shipped its score as it stood, so 21
+# of 31 closures read A, B or C (Monterrey Market closed at 95, an A).
+ARLINGTON_VERDICT_F_RE = re.compile(r'^\s*(?:closed by coa|fail)\s*$', re.I)
 
 
 def _arlington_visit_key(name, attrs, date_str):
@@ -11955,8 +12216,8 @@ def fetch_arlington(since_date=None, limit=None):
                 continue
             # Score is a string; blank for non-scored follow-ups (skip those),
             # except the city's reopening after a closure ('Reopened by COA'),
-            # which ships ungraded as a "Reopened" tag (owner decision
-            # 2026-12-02): it never changes the grade.
+            # which ships as a reopening: an inspection one letter above the
+            # grade before it (REOPENINGS; owner decision 2026-12-10).
             try:
                 score = int(str(a.get('InspectionScore', '')).strip())
             except ValueError:
@@ -11988,7 +12249,9 @@ def fetch_arlington(since_date=None, limit=None):
                 'longitude': geo.get('x'),
                 'inspection_date': date_str,
                 'original_score': score,
-                'risk_score': max(0, min(100, score)),
+                'risk_score': (min(max(0, min(100, score)), VERDICT_FAIL_RISK_CAP)
+                               if ARLINGTON_VERDICT_F_RE.match(str(a.get('Attempt') or ''))
+                               else max(0, min(100, score))),
                 'priority_violations': 0,
                 'priority_foundation_violations': 0,
                 'core_violations': 0,
@@ -12195,14 +12458,17 @@ LA_METRO_PARISHES = {
 # (LDH lists them at their base address) — ships. 'cafeteria' alone is not a
 # trigger (Piccadilly Cafeteria is a restaurant chain); 'Summer Feeding'
 # inspections (school-site meal programs) are skipped by purpose.
+# Since 2026-12-09 the school, child-care, hospital, care-home and senior
+# kitchens this rule named ship, tagged with their kind (institution_kind);
+# what is left is the rule's own non-kind words (jails, pantries,
+# shelters, group and foster homes, 'behavioral' / 'residential' homes).
+# It is applied to every name these portals list, restaurants included, so
+# it is NOT INSTITUTION_EXCLUDED_RE, whose concession, sheriff and
+# probation words would take 'Sheriff's BBQ' off the map.
 TP_INSTITUTION_RE = re.compile(
-    r"\b(?:(?<!old )schools?|elementary|middle school|high school|junior high|academy|kindergarten|"
-    r"pre-?k|preschool|head start|day ?cares?|child ?care|learning cent(?:er|re)|nursery|dietary|"
-    r"hospitals?|nursing|rehabilitation|rehab|health ?care|medical center|assisted living|"
-    r"retirement|senior cent(?:er|re)|council on aging|feeding site|group home|community home|"
-    r"boys'? home|girls'? home|behavioral|hospice|residential|"
-    r"jails?|prisons?|correctional|detention|penitentiary|food pantry|shelter|summer feeding)\b",
-    re.I)
+    r"\b(?:jails?|prisons?|correctional|detention|penitentiary|food (?:pantry|bank)|shelter|soup kitchen|"
+    r"summer feeding|feeding site|group homes?|community homes?|boys'? home|girls'? home|"
+    r"foster (?:care|homes?)|halfway house|behavioral (?:home|residence)|residential home)\b", re.I)
 LA_SKIP_PURPOSES = frozenset({'Summer Feeding'})
 # The inspectionsData `violations` dict is NOT the list of findings: it holds
 # one entry per (category, item, tag) — an item cited twice under two code
@@ -12314,8 +12580,12 @@ def _tp_get_json(session, url, group, referer):
 
 
 def _tp_institutional(name, permit_name=''):
-    """True for an institutional kitchen by name (see TP_INSTITUTION_RE)."""
-    return bool(TP_INSTITUTION_RE.search(f'{name} {permit_name}'))
+    """True for a kitchen that stays out by name (see TP_INSTITUTION_RE), and
+    for a school's or hospital's concession stand or foster home
+    (INSTITUTION_EXCLUDED_RE on a name that names a kind): since 2026-12-09
+    the school, child-care, hospital, care-home and senior kitchens ship."""
+    return bool(TP_INSTITUTION_RE.search(f'{name} {permit_name}')
+                or (institution_kind(name) and institution_excluded(name)))
 
 
 def _tp_title(s):
@@ -12631,6 +12901,12 @@ def _tp_fetch(cfg, since_date, limit):
             facilities.pop(fid)
         if dropped:
             log.warning(f"  {group}: dropped {len(dropped)} facilities listed under an excluded county")
+
+    if _kinds_only():
+        for fid in [f for f, (row, _day) in facilities.items()
+                    if not institution_kind(_tp_title(row.get('name')), '', cfg.get('state', ''))]:
+            facilities.pop(fid)          # a restaurant: stored already (kinds-only backfill)
+        log.info(f"  {group}: kinds-only backfill reads {len(facilities)} facilities")
 
     # 3. Histories, oldest-listed first so a deadline cut drops the newest tail.
     ordered = sorted(facilities, key=lambda fid: (facilities[fid][1] or '', _tp_facility_id(fid) or 0))
@@ -14429,10 +14705,13 @@ HARRIS_GROUP_SEVERITY = {'P': 'priority', 'F': 'priority_foundation', 'C': 'core
 # follow-up). A report revised after review keeps its number and date, and
 # the HARRIS_LC_LAG_DAYS re-read upserts the revision over the first
 # version; a withdrawn one stays, as for every source (no delete path).
-HARRIS_OPERATING_TYPES = frozenset({'Routine Inspection', 'Complaint', 'Food Borne Illness', 'Permitting'})
+# Since 2026-12-09 the school and day-care kitchens ship, so their routine
+# visits ('School Inspection', 'Daycare Kitchen Inspection') are operating
+# inspections too.
+HARRIS_OPERATING_TYPES = frozenset({'Routine Inspection', 'Complaint', 'Food Borne Illness', 'Permitting',
+                                    'School Inspection', 'Daycare Kitchen Inspection'})
 HARRIS_FOLLOW_UP_TYPES = frozenset({'Follow-up', 'Follow-Up Inspection', 'SV Follow-up'})
-HARRIS_DROP_TYPES = frozenset({'Pre-opening', 'Non-permitted', 'Consultation',
-                               'School Inspection', 'Daycare Kitchen Inspection'})
+HARRIS_DROP_TYPES = frozenset({'Pre-opening', 'Non-permitted', 'Consultation'})
 HARRIS_PERMIT_TYPES = frozenset({'Permitting'})      # a 'No' approval is worth a results note
 HARRIS_TYPE_DISPLAY = {'Routine Inspection': 'Routine', 'Follow-Up Inspection': 'Follow-up'}
 # Scope: food businesses the public walks into. Institutional kitchens,
@@ -14441,8 +14720,9 @@ HARRIS_TYPE_DISPLAY = {'Routine Inspection': 'Routine', 'Follow-Up Inspection': 
 # the commissary or the owner) are skipped, as is any establishment whose
 # type is not 'Fixed' (Mobile, FarmersMarket). A caterer with a fixed
 # kitchen is a food business and ships.
+# Public School, School, Day Care Facility, Long Term Care and Hospital
+# kitchens ship since 2026-12-09, tagged with their kind.
 HARRIS_SKIP_SERVICE_TYPES = frozenset({
-    'Public School', 'School', 'Day Care Facility', 'Long Term Care', 'Hospital',
     'Detention Facility', 'Residential Shelter', 'Food Pantry/Food Storage Warehouse',
     'MFU Service Area', 'MFU Central Prep Facility', 'Mobile Food Unit',
     "Farmer's Market Vendor", 'Farmer’s Market Vendor',
@@ -14814,6 +15094,7 @@ def _harris_record(est, insp, items, counts):
         'source_url': HARRIS_ESTABLISHMENT_URL.format(est.get('documentId')),
         'source_id': f"hcph_{insp['number']}",
         'metro': HARRIS_METRO,
+        'facility_type': ' '.join(str(est.get('serviceType') or '').split()),
     }
 
 
@@ -15654,24 +15935,27 @@ def _hh_facility(cfg, row, skipped):
     if not fid or not name:
         skipped['no id or name'] += 1
         return None
-    if ftype in HH_SKIP_TYPES:
+    # A type that names a school, child-care, hospital, care-home or senior
+    # kitchen ships since 2026-12-09, whitelist or not (institution_kind).
+    institutional = bool(institution_kind('', ftype, cfg['state'])) and not institution_excluded(name, ftype)
+    if ftype in HH_SKIP_TYPES and not institutional:
         skipped[ftype] += 1
         return None
-    if cfg.get('ship_types') is not None and ftype not in cfg['ship_types']:
+    if cfg.get('ship_types') is not None and ftype not in cfg['ship_types'] and not institutional:
         skipped[f"type '{ftype or 'none'}'"] += 1       # a whitelist: a new type ships nothing until added
         return None
     if HH_MOBILE_TYPE_RE.search(ftype):
         skipped['mobile unit'] += 1
         return None
     # A portal's own out-of-scope types and names (Wichita Falls: pop-up
-    # vendors, caterers at a shared commissary, school cafeterias typed only
-    # in the name).
+    # vendors, caterers at a shared commissary; school cafeterias typed only
+    # in the name ship since 2026-12-09).
     for rx, label in cfg.get('skip_types', ()):
-        if rx.search(ftype):
+        if scope_type_excluded(rx, ftype, name, cfg['state']):
             skipped[label] += 1
             return None
     for rx, label in cfg.get('skip_names', ()):
-        if rx.search(name):
+        if scope_name_excluded(rx, name, ftype, cfg['state']):
             skipped[label] += 1
             return None
     # A portal with no facility type at all leaves schools, churches and
@@ -15695,6 +15979,7 @@ def _hh_facility(cfg, row, skipped):
         'last': str(row.get('lastInspectionDate') or '')[:10],
         'rating': ' '.join(str(row.get('hazardRating') or '').split()),
         'score': _hh_score(row.get('hazardScore')),
+        'type': ftype,
     }
 
 
@@ -15995,6 +16280,7 @@ def _hh_record(cfg, fac, cand, violations):
         'source_url': f"{cfg['site']}#/{cfg['program']}/disclosure/facility/{fac['id']}/inspection/{cand['id']}",
         'source_id': f"{cfg['prefix']}_{cand['key']}",
         'metro': cfg['metro'],
+        'facility_type': fac.get('type', ''),
     }
 
 
@@ -16991,10 +17277,12 @@ MCK_BASE = ('https://maps.mckinneytexas.org/mckinney/rest/services/MapServices/'
 MCK_INSPECTIONS_LAYER = f'{MCK_BASE}/4'
 MCK_PERMITS_LAYER = f'{MCK_BASE}/0'
 # Permits tracked on these layers are not fixed-address food establishments:
-# 1 'Mobile & Temporary Food Vendors', 2 'Trades Day & Farmers Market',
-# 3 'Schools & Daycares' (McKinney ISD cafeterias). Their inspections are
-# dropped (see _mck_non_restaurant_permits).
-MCK_NON_RESTAURANT_LAYERS = (1, 2, 3)
+# 1 'Mobile & Temporary Food Vendors', 2 'Trades Day & Farmers Market'.
+# Their inspections are dropped (see _mck_non_restaurant_permits). Layer 3
+# 'Schools & Daycares' (McKinney ISD cafeterias) ships since 2026-12-09,
+# tagged as a school unless the name says child care.
+MCK_NON_RESTAURANT_LAYERS = (1, 2)
+MCK_SCHOOL_LAYERS = (3,)
 # Layer-0 work classes that are not fixed-address restaurants either: a
 # mobile unit, a farmers-market stall, a splash pad, a workplace vending
 # micro market (the other classes, 712 'Food Establishment', 'Restaurant',
@@ -17355,12 +17643,12 @@ def _mck_permits():
     return permits
 
 
-def _mck_non_restaurant_permits():
-    """link_numbers on the mobile/temporary, farmers-market and school layers.
-    A layer that cannot be read RAISES: a school cafeteria that ships once
-    stays on the map for good, so the window is re-read instead."""
+def _mck_non_restaurant_permits(layers=MCK_NON_RESTAURANT_LAYERS):
+    """link_numbers on the mobile/temporary and farmers-market layers (or
+    the school layer). A layer that cannot be read RAISES: a food truck that
+    ships once stays on the map for good, so the window is re-read instead."""
     links = set()
-    for layer in MCK_NON_RESTAURANT_LAYERS:
+    for layer in layers:
         try:
             rows = _arcgis_query_all(f'{MCK_BASE}/{layer}', out_fields='link_number', page_size=MCK_PAGE)
         except Exception as e:
@@ -17422,6 +17710,7 @@ def fetch_mckinney(since_date=None, limit=None):
             by_number[number] = f
     permits = _mck_permits() if by_number else {}
     non_restaurant = _mck_non_restaurant_permits() if by_number else set()
+    schools = _mck_non_restaurant_permits(MCK_SCHOOL_LAYERS) if by_number else set()
 
     results, newest, skipped, mismatched = [], '', defaultdict(int), []
     for number, f in by_number.items():
@@ -17444,8 +17733,10 @@ def fetch_mckinney(since_date=None, limit=None):
         if not name:
             skipped['no name'] += 1
             continue
+        # A school's concession stand (layer 3, named for the stand) is no kitchen.
         if (link in non_restaurant or permit.get('class') in MCK_NON_RESTAURANT_CLASSES
-                or MCK_SCHOOL_NAME_RE.search(name)):
+                or scope_name_excluded(MCK_SCHOOL_NAME_RE, name, state='TX')
+                or (link in schools and institution_excluded(name))):
             skipped['not a fixed-address food establishment'] += 1
             continue
         try:
@@ -17484,6 +17775,7 @@ def fetch_mckinney(since_date=None, limit=None):
                 {'where': f"inspection_number='{number}'", 'outFields': '*', 'f': 'html'}),
             'source_id': f'mck_{number}',
             'metro': 'DFW',
+            'facility_kind': institution_kind(name, '', 'TX') or ('school' if link in schools else ''),
         })
     if skipped:
         log.info(f"  McKinney: skipped {dict(skipped)}")
@@ -17607,7 +17899,7 @@ def fetch_lewisville(since_date=None, limit=None):
         name = _dfw_hole_title(row.get('BusinessName'))
         if not name:
             continue
-        if DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        if scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name, state='TX'):
             schools += 1
             continue
         results.append({
@@ -17784,7 +18076,7 @@ def fetch_denton(since_date=None, limit=None):
         if not name:
             skipped['no name'] += 1
             continue
-        if DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        if scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name, state='TX'):
             skipped['school / child care'] += 1
             continue
         key = (permit, insp_date)
@@ -17945,13 +18237,16 @@ GAR_SHIP_PROGRAMS = {
     '1601': 'Full service', '1602': 'Fast service', '1603': 'Snack bar', '1604': 'Convenience store',
     '1605': 'Supermarket', '1606': 'Food processor', '1609': 'Warehouse', '1611': 'Assisted living',
     '1612': 'Hospital / nursing home',
+    # since 2026-12-09, on the same form and score
+    '1607': 'Child care', '1608': 'School',
 }
+GAR_PROGRAM_KINDS = {'1607': 'childcare', '1608': 'school', '1611': 'care', '1612': 'care'}
 # PE -> why it is not a fixed-address restaurant. 1610 is not in the layer
 # today; 1624 is one plan review (requirements quoted from the plans, scored
 # 0) and 1628 the school district's summer meal sites at apartment
 # complexes and recreation centers (scored 100 whatever was cited).
 GAR_SKIP_PROGRAMS = {
-    '1607': 'child care', '1608': 'school', '1610': 'mobile unit', '1624': 'plan review',
+    '1610': 'mobile unit', '1624': 'plan review',
     '1628': 'school summer meal site',
 }
 # 'INSPECTIONS ONLY' / 'FOR INSPECTIONS ONLY' in PROGRAM_IDENTIFIER is an
@@ -18150,8 +18445,9 @@ def fetch_garland(since_date=None, limit=None):
     next run (many of them raise). No hold is written: the next window
     covers the drop anyway.
 
-    Scope: the program elements in GAR_SHIP_PROGRAMS, minus school and
-    child-care names. Coordinates are the layer's; the few permits without
+    Scope: the program elements in GAR_SHIP_PROGRAMS (schools and child
+    care since 2026-12-09, tagged), minus micro markets by name.
+    Coordinates are the layer's; the few permits without
     any are left for the geocoder.
     """
     requested = str(since_date)[:10] if since_date else None
@@ -18210,8 +18506,11 @@ def fetch_garland(since_date=None, limit=None):
         if not name or not address:
             skipped['no name or address'] += 1
             continue
-        if DFW_HOLE_NON_RESTAURANT_RE.search(name):
-            skipped['school / child care name'] += 1
+        if scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name, state='TX'):
+            skipped['micro market or school concession by name'] += 1
+            continue
+        if institution_kind(name, '', 'TX') and institution_excluded(name):
+            skipped['school warehouse or concession'] += 1
             continue
         in_scope += 1
         score = _gar_number(a.get('SCORE'))
@@ -18257,6 +18556,8 @@ def fetch_garland(since_date=None, limit=None):
             'source_url': GAR_REPORT_URL + '?' + urlencode({'facilityid': facility, 'permitid': permit}),
             'source_id': f"garland_{permit}_{insp_date.replace('-', '')}",
             'metro': 'DFW',
+            'facility_type': GAR_SHIP_PROGRAMS[pe],
+            'facility_kind': institution_kind(name, '', 'TX') or GAR_PROGRAM_KINDS.get(pe, ''),
         })
     if skipped:
         log.info(f"  Garland: skipped {dict(skipped)}")
@@ -18349,8 +18650,7 @@ NAPA_ZIP_CITIES = {'94503': 'American Canyon', '94508': 'Angwin', '94515': 'Cali
 NAPA_COUNTY_CITIES = {'Napa', 'American Canyon', 'Yountville', 'St. Helena', 'Calistoga', 'Angwin',
                       'Rutherford', 'Oakville', 'Pope Valley', 'Deer Park', 'Lake Berryessa'}
 # Public school kitchens (the Napa Valley Unified district's names, one
-# misspelled) are left out like other sources' schools.
-NAPA_SCHOOL_RE = re.compile(r'\b(?:school|nvusd|nvuds|elementery|elementary)\b', re.I)
+# misspelled: 'NVUDS', 'ELEMENTERY') ship since 2026-12-09, tagged by name.
 NAPA_CITY_FIXES = {'SAINT HELENA': 'St. Helena', 'ST HELENA': 'St. Helena',
                    'ST. HELENA': 'St. Helena'}
 
@@ -18602,8 +18902,8 @@ def fetch_napa(since_date=None, limit=None):
         if zip_code not in NAPA_COUNTY_ZIPS and city not in NAPA_COUNTY_CITIES:
             skipped['address outside Napa County'] += 1
             continue
-        if DFW_HOLE_NON_RESTAURANT_RE.search(name) or NAPA_SCHOOL_RE.search(name):
-            skipped['school / child care name'] += 1
+        if scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
+            skipped['micro market or school concession by name'] += 1
             continue
         if _past_deadline():
             _set_group_status(NAPA_GROUP, 'skipped', 'fetch deadline reached during the report phase')
@@ -18729,9 +19029,10 @@ SONOMA_CLOSED_RISK_CAP = 55
 SONOMA_UNREAD_MIN = 20
 SONOMA_UNREAD_MAX_SHARE = 0.25
 SONOMA_SHIP_PE = '3R'
+SONOMA_SCHOOL_PE = '3S'           # school kitchens, on the same form; shipped since 2026-12-09
 # Inspection items 1-23 of the CalCode form are risk factors; 24-54 are
 # good retail practices.
-SONOMA_SKIP_PE = {'3M': 'mobile food unit', '3S': 'school', '3C': 'cottage food operation'}
+SONOMA_SKIP_PE = {'3M': 'mobile food unit', '3C': 'cottage food operation'}
 # 3R40 is the caterer element (every sampled report: "Initial Catering
 # Inspection ... using <commissary>"), a business that serves at events
 SONOMA_SKIP_ELEMENTS = {'3R40': 'caterer'}
@@ -19086,7 +19387,7 @@ def fetch_sonoma(since_date=None, limit=None):
             unread.append((list_name, held_at, rep['unread']))
             _hold_freshness(SONOMA_GROUP, held_at, key=doc_id[:40])
             continue
-        if pe != SONOMA_SHIP_PE:
+        if pe not in (SONOMA_SHIP_PE, SONOMA_SCHOOL_PE):
             skipped[f'program element {pe or "(none)"}'] += 1
             continue
         element = (re.search(r'\b(3[A-Z]\d\d)\b', head.get('pe', '')) or [None, ''])[1]
@@ -19150,6 +19451,7 @@ def fetch_sonoma(since_date=None, limit=None):
             'source_url': SONOMA_PUBLIC_PAGE,
             'source_id': f'sonoma_{record}_{insp_date.replace("-", "")}',
             'metro': '',
+            'facility_kind': 'school' if pe == SONOMA_SCHOOL_PE else '',
         })
         if limit and len(results) >= limit:
             break
@@ -19200,7 +19502,7 @@ TX_SCORE_ONLY_UNSCORED_MIN = 20
 
 def _tx_score_only_institutional(name):
     """True for an institutional kitchen by name (see the section notes)."""
-    return bool(TP_INSTITUTION_RE.search(name) or TX_SCORE_ONLY_INSTITUTION_RE.search(name))
+    return bool(_tp_institutional(name) or scope_name_excluded(TX_SCORE_ONLY_INSTITUTION_RE, name, state='TX'))
 
 
 def _tx_same_day_suffixes(built):
@@ -19557,8 +19859,9 @@ def fetch_elpaso(since_date=None, limit=None):
 # no history (surveyed 2026-11-02, docs/expansion-2026-11/source-survey.md).
 #
 # The rows carry no establishment type, so each county is read with type
-# 'All' and once per type that is not a restaurant (AL_EXCLUDED_TYPES: camps,
-# daycares, nursing homes, institutions, school lunchrooms and mobile units),
+# 'All' and once per type that is not a restaurant (AL_EXCLUDED_TYPES: camps
+# and mobile units; daycares, nursing homes, institutions and school
+# lunchrooms ship since 2026-12-09, tagged, AL_KIND_TYPES),
 # and those rows are taken out of the All list (~455 POSTs a run). The site answers HTTP 500 to a search with
 # no results (measured 2026-11-27: Barbour County's Catering, Camp and
 # Seasonal), so a 500 on an excluded type reads as none; a row of an
@@ -19584,8 +19887,12 @@ AL_GROUP = 'Alabama'
 # '- Public' the same 14), so 'Limited Retail' cannot be left out without the
 # coffee shops, delis and hotel breakfasts filed as 'Limited Food', and one
 # School query covers both.
-AL_EXCLUDED_TYPES = ('Camp', 'Daycare Food Service', 'Insitutional Food Service', 'Mobile Food Service',
-                     'Nursing Home Food Service', 'School Lunchroom - Public')
+AL_EXCLUDED_TYPES = ('Camp', 'Mobile Food Service')
+# Since 2026-12-09 these ship, tagged with their kind: they are still read
+# type by type, now to know the kind. An institutional kitchen (jails,
+# colleges, hospitals) ships only when its name names a kind.
+AL_KIND_TYPES = {'Daycare Food Service': 'childcare', 'Nursing Home Food Service': 'care',
+                 'School Lunchroom - Public': 'school', 'Insitutional Food Service': ''}
 AL_SKIP_COUNTIES = {'37': 'Jefferson', '49': 'Mobile'}      # their own health departments
 AL_KNOWN_BROKEN = {'62': 'Tallapoosa',                        # 500 on every request since 2026-11
                    '58': 'St.Clair'}                          # every type and town, since 2026-12-06
@@ -19752,8 +20059,8 @@ def fetch_alabama(since_date=None, limit=None):
         time.sleep(AL_DELAY)
         # The site answers HTTP 500 to a search with no results, so an excluded
         # type that 500s is read as empty; one that answers must parse.
-        excluded, county_ok = collections_Counter(), True
-        for etype in AL_EXCLUDED_TYPES:
+        excluded, typed, county_ok = collections_Counter(), {}, True
+        for etype in AL_EXCLUDED_TYPES + tuple(AL_KIND_TYPES):
             try:
                 answer = _al_parse(_al_post(session, url, hidden, county, etype, retries=1))
             except _AlUnread as e:
@@ -19764,7 +20071,12 @@ def fetch_alabama(since_date=None, limit=None):
                 break
             finally:
                 time.sleep(AL_DELAY)
-            excluded.update(tuple(sorted(row.items())) for row in answer)
+            for row in answer:
+                key = tuple(sorted(row.items()))
+                if etype in AL_KIND_TYPES:
+                    typed.setdefault(key, []).append(etype)
+                else:
+                    excluded[key] += 1
         if not county_ok:
             continue
         county_rows = []
@@ -19774,9 +20086,10 @@ def fetch_alabama(since_date=None, limit=None):
                 excluded[key] -= 1
                 skipped['not a restaurant type'] += 1
                 continue
-            county_rows.append(('', row))
-        if +excluded:
-            failed.append(f'{counties[county]} County: {sum((+excluded).values())} rows of an excluded '
+            county_rows.append((typed[key].pop() if typed.get(key) else '', row))
+        missing = sum((+excluded).values()) + sum(len(v) for v in typed.values())
+        if missing:
+            failed.append(f'{counties[county]} County: {missing} rows of an excluded or typed '
                           f'type are missing from its All list')
             continue
         rows_read += len(everything)
@@ -19802,6 +20115,10 @@ def fetch_alabama(since_date=None, limit=None):
                 skipped['no name'] += 1
                 continue
             if _tx_score_only_institutional(name):
+                skipped['institutional kitchen'] += 1
+                continue
+            kind = institution_kind(name, '', 'AL') or AL_KIND_TYPES.get(etype, '')
+            if etype and not kind:
                 skipped['institutional kitchen'] += 1
                 continue
             street = _wm_title(' '.join(row['street'].split()), road_codes=True)
@@ -19833,6 +20150,8 @@ def fetch_alabama(since_date=None, limit=None):
                 'source_url': AL_URL,
                 'source_id': f"al_{county}_{rid}_{insp_date.replace('-', '')}",
                 'metro': '',
+                'facility_type': etype,
+                'facility_kind': kind,
             }))
     if rows_read < AL_MIN_ROWS and not _past_deadline():
         raise RuntimeError(f'Alabama: only {rows_read} establishments read statewide (expect ~18k); '
@@ -20402,7 +20721,7 @@ def _cc_out_of_scope(name):
     street: '2606 HOSPITAL BLVD' is an address), or '' when it does."""
     if CC_SKIP_NAME_RE.search(name or ''):
         return 'mobile unit / event booth'
-    if TP_INSTITUTION_RE.search(name or '') or CC_SCHOOL_DISTRICT_RE.search(name or ''):
+    if TP_INSTITUTION_RE.search(name or '') or scope_name_excluded(CC_SCHOOL_DISTRICT_RE, name or '', state='TX'):
         return 'school / institutional kitchen'
     return ''
 
@@ -20961,13 +21280,14 @@ ABL_SHIP_TYPES = {
     'RFE-Routine': 'Routine',
     'RFE-Reinspection': 'Reinspection',
     'Legacy Retail Food Establishment': 'Routine',
+    'RFE-Bi-Annual School': 'Routine',      # school cafeterias, since 2026-12-09
 }
-# Never shipped: school cafeterias (their own type and permit class), mobile
-# units and temporary events (no fixed address), and the programs that are not
-# food (pools, child care, public interactive water features). Any other type
-# is dropped with a warning so a new one gets a decision.
+# Never shipped: mobile units and temporary events (no fixed address), and
+# the programs that are not food (pools, child care's own licensing visit,
+# public interactive water features). Any other type is dropped with a
+# warning so a new one gets a decision.
 ABL_DROP_TYPES = frozenset({
-    'RFE-Bi-Annual School', 'MF-Routine', 'MF-Reinspection', 'Legacy Mobile Food',
+    'MF-Routine', 'MF-Reinspection', 'Legacy Mobile Food',
     'Temporary Food Service', 'DAY-Annual', 'Legacy Daycare', 'POOL-Routine', 'POOL-Reinspection',
     'POOL-Off-Season', 'Legacy Pool', 'PIWF-Routine', 'PIWF-Reinspection', 'Legacy PIWF',
 })
@@ -20977,23 +21297,23 @@ ABL_SHIP_STATUSES = frozenset({'Completed', 'Passed', 'Failed'})
 # the university dining contractor's 'Academy' permits, day cares, nursing
 # homes, hospitals), mobile units, food demonstrations and wholesalers.
 ABL_SKIP_PERMIT_CLASSES = frozenset({
-    'School - Biannual Inspection', 'Academy', 'Day Care', 'Nursing Home', 'Hospital',
     'Mobile Food', 'Food Demo', 'Wholesale',
 })
+# The institutional classes ship since 2026-12-09, tagged with their kind
+# ('Academy' is the university dining contractor: its name decides).
+ABL_CLASS_KINDS = {'School - Biannual Inspection': 'school', 'Academy': '', 'Day Care': 'childcare',
+                   'Nursing Home': 'care', 'Hospital': 'hospital'}
 # Until the school class existed (September 2026) the district kitchens held
 # 'Full Service' permits (now Inactive) and were inspected as RFE-Routine or
-# Legacy visits, told apart by neither type nor class. The Tyler fetchers'
-# institution name rule (TP_INSTITUTION_RE) catches the schools; these two
-# catch an early-childhood centre and the school district's warehouse. In the
-# 90-day backfill 17 of 499 inspections matched: 14 at schools and the
-# early-childhood centre, 2 at the warehouse, and 1 at a fast-food counter
-# inside a hospital (the shared rule's 'medical center', as for Georgia and
-# Louisiana).
-_ABL_INSTITUTION_RE = re.compile(r'\b(?:early\s+childhood|\w*isd)\b', re.I)
+# Legacy visits, told apart by neither type nor class. Since 2026-12-09 those
+# school kitchens ship (tagged by name); the district's food warehouse is not
+# a place anyone eats and stays out (2 of 499 inspections in the 90-day
+# backfill).
+_ABL_INSTITUTION_RE = re.compile(r'\bwarehouse\b', re.I)
 
 
 def _abl_institutional(name):
-    return _tp_institutional(name) or bool(_ABL_INSTITUTION_RE.search(name or ''))
+    return _tp_institutional(name) or scope_name_excluded(_ABL_INSTITUTION_RE, name or '', state='TX')
 # The agency's tier per OUT line (violationCategoryGroupName).
 ABL_GROUP_SEVERITY = (
     ('priority foundation', 'priority_foundation'),
@@ -21314,6 +21634,8 @@ def _abl_record(insp, score, violations):
         'source_url': ABL_RECORD_URL.format(insp['case_id']),
         'source_id': f"abl_{insp['number']}",
         'metro': ABL_METRO,
+        'facility_type': insp.get('facility_type', ''),
+        'facility_kind': institution_kind(insp['name'], '', 'TX') or insp.get('facility_kind') or '',
     }
 
 
@@ -21531,6 +21853,8 @@ def fetch_abilene(since_date=None, limit=None):
             if klass in ABL_SKIP_PERMIT_CLASSES:
                 skipped[f'permit class {klass}'] += 1
                 continue
+            h['facility_type'] = klass
+            h['facility_kind'] = ABL_CLASS_KINDS.get(klass, '')
             if not h['name']:
                 h['name'] = ' '.join(str(permit.get('businessName') or permit.get('dba')
                                          or permit.get('pageTitle') or '').split())
@@ -22147,7 +22471,8 @@ def _io_place(cfg, dv):
     if 'Food' not in _io_keywords(dv['fld_Program']):
         return None, 'not the food program'
     types = _io_keywords(dv['fld_EstType']) + _io_keywords(dv['fld_EstTypeAlt'])
-    if types and all(IO_SKIP_ESTTYPE_RE.search(t) for t in types):
+    raw_name = dv['fld_EstabName'] or dv['fld_FaciName']
+    if types and all(scope_type_excluded(IO_SKIP_ESTTYPE_RE, t, raw_name, cfg['state']) for t in types):
         return None, f'establishment type {types[0]}'
     name = _io_name(dv['fld_EstabName']) or _io_name(dv['fld_FaciName'])
     street = _hh_title(' '.join(f"{dv['fld_FStreetNo']} {dv['fld_FStreetName']}".split())).strip(' ,')
@@ -22277,6 +22602,7 @@ def _io_record(cfg, row, place, violations):
         'source_url': f"{IO_HOST}{cfg['db']}/(ag_dspPubDetail)?OpenAgent&pUNID={row['unid']}",
         'source_id': f"{cfg['prefix']}_{row['unid']}",
         'metro': cfg['metro'],
+        'facility_type': ', '.join(place.get('types') or ()),
     }
 
 
@@ -22993,7 +23319,7 @@ def _pa_build(row):
     t = row['type'].lower()
     if t in PA_SKIP_TYPES:
         return None, PA_SKIP_TYPES[t]
-    if DFW_HOLE_NON_RESTAURANT_RE.search(name):
+    if scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
         return None, 'school / child care name'
     street, city, zip5 = parsed
     violations = [_pa_violation(*v) for v in row['violations']]
@@ -23217,9 +23543,9 @@ def _sfi_build(site, row):
     food = [v for v in row['violations'] if site['food_code_re'].match(v[0] or '')]
     if row['violations'] and not food:
         return None, 'lodging inspection (no food code cited)'
-    if not food and SFI_NONFOOD_NAME_RE.search(name):
+    if not food and scope_name_excluded(SFI_NONFOOD_NAME_RE, name):
         return None, 'lodging or institution by name'
-    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+    if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
         return None, 'institution by name'
     violations = [_sfi_violation(site, *v) for v in food]
     risk, pv, pfv, cv = calc_risk_score(violations)
@@ -23455,7 +23781,7 @@ def _sb_facility(fid, since):
     zip5 = (str(s.get('Zip') or '').strip()[:5])
     if not name or not street or not city or city.lower() == 'out of county':
         return [], 'no usable name or address'
-    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+    if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
         return [], 'institution by name'
     permits = {pe.strip(): ds.strip() for pe, ds in zip(_sb_split(s, 'AllPE'), _sb_split(s, 'AllPEDesc'))
                if pe.strip() and SB_SHIP_PERMIT_RE.match(ds.strip())}
@@ -23716,7 +24042,7 @@ def fetch_springfield_mo(since_date=None, limit=None):
             log.info(f"  {SGF_GROUP}: no Greene County address in {e['title']!r}")
             continue
         name = e['split'][0]
-        if not name or _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        if not name or _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
             skipped['institution or not a restaurant'] += 1
             continue
         if e['detail'] is None:
@@ -23984,7 +24310,7 @@ def fetch_philadelphia(since_date=None, limit=None):
         cm = PHL_CITY_LINE_RE.match(row['cityline'])
         if not name or not row['street'] or not cm:
             return [], 'no usable name or address', None
-        if PHL_NON_FOOD_NAME_RE.search(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+        if scope_name_excluded(PHL_NON_FOOD_NAME_RE, name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
             return [], 'school / child care name', None
         if _past_deadline():
             return [], None, 'deadline'
@@ -24123,7 +24449,18 @@ NC_COUNTIES = (
     'Stanly', 'Stokes', 'Surry', 'Swain', 'Transylvania', 'Tyrrell', 'Union', 'Vance', 'Wake',
     'Warren', 'Washington', 'Watauga', 'Wayne', 'Wilkes', 'Wilson', 'Yadkin', 'Yancey')
 NC_SKIP_COUNTIES = {'Wake'}           # fetch_wake reads it, with violations
-NC_SHIP_TYPES = {'1': 'Restaurant', '2': 'Food Stand', '30': 'Meat Market'}
+NC_SHIP_TYPES = {'1': 'Restaurant', '2': 'Food Stand', '30': 'Meat Market',
+                 # since 2026-12-09: the food-service types of schools,
+                 # colleges, senior meal sites and institutions (nursing
+                 # homes, hospitals), graded on the same form and score.
+                 # Child Care (42), Residential Care (43), Rest/Nursing
+                 # Homes (40), Hospitals (41) and School Building (44) are
+                 # the building sanitation forms, in demerits, and stay out.
+                 '5': 'Private School Lunchroom', '6': 'Education Food Service',
+                 '11': 'Public School Lunchroom', '12': 'Elderly Nutrition',
+                 '16': 'Institutional Food Service'}
+NC_TYPE_KINDS = {'5': 'school', '11': 'school', '12': 'senior', '16': 'care'}
+NC_INSTITUTION_TYPES = frozenset({'5', '6', '11', '12', '16'})
 NC_METROS = {'Mecklenburg': 'Charlotte', 'Union': 'Charlotte', 'Cabarrus': 'Charlotte',
              'Gaston': 'Charlotte', 'Iredell': 'Charlotte', 'Durham': 'Raleigh-Durham',
              'Orange': 'Raleigh-Durham', 'Johnston': 'Raleigh-Durham', 'Chatham': 'Raleigh-Durham',
@@ -24225,8 +24562,14 @@ def _nc_record(row, county):
                                           row[9].strip()[:5], row[10].strip())
     if not name or not street or not city or not state_id:
         return None, 'no name, address or id'
-    if DFW_HOLE_NON_RESTAURANT_RE.search(name):
-        return None, 'school / child care name'
+    if scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
+        return None, 'micro market by name'
+    if est_type in NC_INSTITUTION_TYPES and institution_excluded(name):
+        return None, 'jail or shelter kitchen by name'
+    # A college's food service is a campus restaurant unless its name says
+    # otherwise; an institutional kitchen is a care home's unless its name
+    # names a hospital or a school.
+    kind = institution_kind(name, '', 'NC') or NC_TYPE_KINDS.get(est_type, '')
     risk = int(score)          # floor: 89.5 is a B on the state's card, and stays one here
     return {
         'name': _dfw_hole_title(name),
@@ -24250,6 +24593,8 @@ def _nc_record(row, county):
         'source_url': NC_URL + f'?ESTTST_CTY={NC_COUNTIES.index(county) + 1}',
         'source_id': f'nc_{state_id}_{date}',
         'metro': NC_METROS.get(county, ''),
+        'facility_type': NC_SHIP_TYPES[est_type],
+        'facility_kind': kind,
         '_nc_state_id': state_id,        # the report's match keys; popped before shipping
         '_nc_name': name,
     }, None
@@ -24595,6 +24940,8 @@ def _nc_county(no, county, since, until):
         if rec is None:
             skipped[why] += 1
             continue
+        if _kinds_only() and not record_facility_kind(rec):
+            continue                     # a restaurant: stored already (kinds-only backfill)
         if rec['inspection_date'] < since:
             continue
         pending[(rec['_nc_state_id'], rec['inspection_date'], round(rec['original_score'], 2))].append(rec)
@@ -24988,7 +25335,8 @@ def fetch_salt_lake(since_date=None, limit=None):
                     continue
                 with lock:
                     types[est[4]] += 1
-                if SL_EXCLUDED_TYPE_RE.search(est[4]) or DFW_HOLE_NON_RESTAURANT_RE.search(est[0]):
+                if (scope_type_excluded(SL_EXCLUDED_TYPE_RE, est[4], est[0], 'UT')
+                        or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, est[0])):
                     with lock:
                         skipped['establishment type'] += 1
                     continue
@@ -25134,7 +25482,7 @@ def _marin_build(rows):
     name = _marin_q(head.get('business_name'))
     if not name or not street or not city:
         return None, 'no name or address'
-    if DFW_HOLE_NON_RESTAURANT_RE.search(name):
+    if scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
         return None, 'school / child care name'
     violations, seen = [], set()
     for r in rows:
@@ -25244,8 +25592,9 @@ def fetch_marin(since_date=None, limit=None):
 # held. Listing rows with no letter or an 'X' are visits the state does not
 # grade (they never appear in a facility's history) and are skipped.
 # Restaurants, fast food, bakeries, bars, snowball stands and seafood
-# markets ship; schools, day care, hospitals, jails, mobile units, events,
-# caterers, processors and warehouses do not (MS_SHIP_TYPES). The pest item
+# markets ship, and since 2026-12-09 any type that names a school, day care,
+# hospital, nursing home or senior site (institution_kind); jails, mobile
+# units, events, caterers, processors and warehouses do not (MS_SHIP_TYPES). The pest item
 # is also the form's "no unauthorized persons" item, so it ships under both
 # halves of its title and is never registered as a cited pest item; the
 # sewage item ships as 'Wastewater properly disposed' (a bare sewage title
@@ -25446,6 +25795,7 @@ def _ms_build(row, fac, hist_row, insp):
         'source_url': f"{MS_BASE}FacilityRecord.aspx?PimsID={row['pims']}",
         'source_id': f'ms_{number}',
         'metro': '',
+        'facility_type': row.get('type', ''),
     }
     if unknown:
         rec['_ms_unknown_items'] = unknown
@@ -25507,11 +25857,14 @@ def fetch_mississippi(since_date=None, limit=None):
         for r in rows:
             if not r['date'] or not (since <= r['date'] <= until):
                 continue
-            if r['type'] not in MS_SHIP_TYPES:
+            if r['type'] not in MS_SHIP_TYPES and not (
+                    institution_kind('', r['type'], 'MS') and not institution_excluded(r['name'], r['type'])):
+                # a school, day-care, hospital or nursing-home type ships
+                # since 2026-12-09, tagged with its kind
                 skipped['facility type'] += 1
             elif r['result'] not in MS_GRADE_CAP:
                 skipped['not graded'] += 1
-            elif DFW_HOLE_NON_RESTAURANT_RE.search(r['name']):
+            elif scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, r['name']):
                 skipped['school / child care name'] += 1
             else:
                 listed.setdefault(r['pims'], {})[r['date']] = r
@@ -25973,7 +26326,7 @@ def _ok_county(county, part, parts, since, state):
             for row in rows:
                 with lock:
                     state['listed'] += 1
-                if _tp_institutional(row[0]) or OK_EXCLUDED_NAME_RE.search(row[0]):
+                if _tp_institutional(row[0]) or scope_name_excluded(OK_EXCLUDED_NAME_RE, row[0]):
                     with lock:
                         state['skipped'] += 1
                     continue
@@ -26333,8 +26686,8 @@ def _mi_ships(row):
         return False
     if not MI_ROUTINE_RE.match(str(row.get('IncidentType') or '')):
         return False
-    return not (MI_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
-                or DFW_HOLE_NON_RESTAURANT_RE.search(name))
+    return not (scope_name_excluded(MI_EXCLUDED_NAME_RE, name) or _tp_institutional(name)
+                or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name))
 
 
 def _mi_followup_ships(row):
@@ -26344,8 +26697,8 @@ def _mi_followup_ships(row):
         return False
     if not MI_FOLLOWUP_RE.search(str(row.get('IncidentType') or '')):
         return False
-    return not (MI_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
-                or DFW_HOLE_NON_RESTAURANT_RE.search(name))
+    return not (scope_name_excluded(MI_EXCLUDED_NAME_RE, name) or _tp_institutional(name)
+                or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name))
 
 
 def _mi_all_corrected(details):
@@ -26731,8 +27084,8 @@ def _lake_report(page):
 
 
 def _lake_ships(name):
-    return not (LAKE_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
-                or DFW_HOLE_NON_RESTAURANT_RE.search(name) or PHL_NON_FOOD_NAME_RE.search(name))
+    return not (scope_name_excluded(LAKE_EXCLUDED_NAME_RE, name) or _tp_institutional(name)
+                or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name) or scope_name_excluded(PHL_NON_FOOD_NAME_RE, name))
 
 
 def _lake_record(fac, insp, report):
@@ -27494,7 +27847,7 @@ def _jcdh_split_address(addr):
 
 
 def _jcdh_ships(name):
-    return not JCDH_EXCLUDED_NAME_RE.search(name) and _lake_ships(name)
+    return not scope_name_excluded(JCDH_EXCLUDED_NAME_RE, name) and _lake_ships(name)
 
 
 def _jcdh_record(permit, listed, insp, fac):
@@ -28109,7 +28462,7 @@ def _bal_build(fac, date, rep):
 def _bal_ships(fac):
     if fac['code'] not in BAL_SHIP_CODES:
         return False
-    return not (_tp_institutional(fac['name']) or BAL_EXCLUDED_NAME_RE.search(fac['name']))
+    return not (_tp_institutional(fac['name']) or scope_name_excluded(BAL_EXCLUDED_NAME_RE, fac['name']))
 
 
 def fetch_baltimore(since_date=None, limit=None):
@@ -28802,18 +29155,19 @@ def _ec_ordinals(s):
 
 def _ec_facility_ships(fac, cfg):
     name = str(fac.get('FacilityName') or '')
-    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+    if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
         return False
     ex = cfg.get('name_exclude')
     return not (ex and ex.search(name))
 
 
-def _ec_program_ships(program, cfg):
+def _ec_program_ships(program, cfg, name=''):
     if str(program.get('ProgramCategory') or '').strip().upper() not in ('FOOD', 'FOOD PROGRAM'):
         return False
     ex = cfg.get('program_exclude')
     desc = str(program.get('PE_DESCRIPTION') or program.get('FinDescription') or '')
-    return not (ex and ex.search(desc))
+    # a school's program ships since 2026-12-09 (scope_type_excluded)
+    return not (ex and scope_type_excluded(ex, desc, name, cfg['state']))
 
 
 def _ec_observation(memo, scale):
@@ -28972,8 +29326,9 @@ def _ec_fetch(site, since_date=None, limit=None):
             return fid, None, 'deadline'
         try:
             programs = [p for p in _ec_call(site, 'programs', FacilityId=fid) if p.get('ProgramId')]
+            name = str(facilities[fid].get('FacilityName') or '')
             return fid, [(p, _ec_call(site, 'inspections', ProgramId=p['ProgramId']))
-                         for p in programs if _ec_program_ships(p, cfg)], ''
+                         for p in programs if _ec_program_ships(p, cfg, name)], ''
         except requests.RequestException as e:
             return fid, None, str(e)[:80]
 
@@ -28986,12 +29341,13 @@ def _ec_fetch(site, since_date=None, limit=None):
             if programs is None:
                 unread.append((fid, why))
                 continue
-            for _program, inspections in programs:
+            for program, inspections in programs:
                 for insp in inspections:
                     rec, reason = _ec_record(cfg, facilities[fid], insp)
                     if rec is None:
                         skipped[reason] += 1
                         continue
+                    rec['facility_type'] = str(program.get('PE_DESCRIPTION') or program.get('FinDescription') or '')
                     newest = max(newest, rec['inspection_date'])
                     if rec['inspection_date'] < start or rec['source_id'] in seen:
                         continue
@@ -29096,7 +29452,7 @@ def _mc_build(row, hist, ship_from, day):
     parsed = _tp_parse_address(row.get('mapAddress'), 'PA')
     if not name or not parsed:
         return [], []
-    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+    if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
         return [], []
     street, city, zip5 = parsed
     out, holds, listed_seen = [], [], False
@@ -29221,7 +29577,7 @@ def _mad_build(row, hist, ship_from, day):
     parsed = _tp_parse_address(row.get('mapAddress'), 'IN')
     if not name or not parsed:
         return [], []
-    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or MAD_EXCLUDED_NAME_RE.search(name):
+    if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name) or scope_name_excluded(MAD_EXCLUDED_NAME_RE, name):
         return [], []
     street, city, zip5 = parsed
     out, holds, listed_seen = [], [], False
@@ -29548,8 +29904,8 @@ def fetch_maine(since_date=None, limit=None):
             continue
         nm = _tp_title(name)
         am = ME_ADDR_RE.match(addr)
-        if not nm or not am or _tp_institutional(nm) or ME_EXCLUDED_NAME_RE.search(nm) \
-                or DFW_HOLE_NON_RESTAURANT_RE.search(nm):
+        if not nm or not am or _tp_institutional(nm) or scope_name_excluded(ME_EXCLUDED_NAME_RE, nm) \
+                or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, nm):
             skipped['name or address out of scope'] += 1
             continue
         violations = _me_violations(lines)
@@ -29840,7 +30196,7 @@ def fetch_vermont(since_date=None, limit=None):
                     if typ.lower() != 'routine':
                         stats['not routine'] += 1
                         continue
-                    if _tp_institutional(name) or VT_EXCLUDED_NAME_RE.search(name):
+                    if _tp_institutional(name) or scope_name_excluded(VT_EXCLUDED_NAME_RE, name):
                         stats['institution by name'] += 1
                         continue
                     if limit and len(records) >= limit:
@@ -30080,8 +30436,8 @@ def _ri_build(row, hist, ship_from, day):
         if name:
             log.info(f"  {RI_GROUP}: no town read from {row.get('mapAddress')!r}; skipped")
         return [], []
-    if (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
-            or RI_EXCLUDED_NAME_RE.search(name)):
+    if (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+            or scope_name_excluded(RI_EXCLUDED_NAME_RE, name)):
         return [], []
     street, city, zip5 = parsed
     out, holds, listed_seen = [], [], False
@@ -30287,7 +30643,7 @@ def _camb_build(rows):
     m = CAMB_ADDRESS_RE.match(q(head.get('full_address')))
     if not name or not m:
         return None, 'no name or address'
-    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or CAMB_EXCLUDED_NAME_RE.search(name):
+    if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name) or scope_name_excluded(CAMB_EXCLUDED_NAME_RE, name):
         return None, 'school, church, camp or pharmacy by name'
     if CAMB_ADDRESS_NAME_RE.match(name):
         return None, 'a building, not a food business'
@@ -30439,7 +30795,7 @@ def _berk_build(rows):
     fid = q(row.get('w3alcd'))
     if not name or not m or not fid:
         return None, 'no name, address or id'
-    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or BERK_EXCLUDED_NAME_RE.search(name):
+    if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name) or scope_name_excluded(BERK_EXCLUDED_NAME_RE, name):
         return None, 'caterer, market stall or school by name'
     violations = []
     for key, title in BERK_FLAGS:
@@ -30591,7 +30947,7 @@ def _boco_build(rows):
     name, street, city = q(head.get('name')), q(head.get('address')), q(head.get('b1_situs_city'))
     if not name or not street or not city or not head.get('business_id'):
         return None, 'no name or address'
-    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or BOCO_EXCLUDED_NAME_RE.search(name):
+    if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name) or scope_name_excluded(BOCO_EXCLUDED_NAME_RE, name):
         return None, 'school or institution by name'
     verdict = q(head.get('result'))
     if verdict not in ('Pass', 'Reinspection Required', 'Closure'):
@@ -30876,8 +31232,8 @@ def _ala_portal_name(name, ftype):
 
 
 def _ala_name_ships(name):
-    return not (ALA_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
-                or DFW_HOLE_NON_RESTAURANT_RE.search(name))
+    return not (scope_name_excluded(ALA_EXCLUDED_NAME_RE, name) or _tp_institutional(name)
+                or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name))
 
 
 HH_PORTALS['alameda'] = {
@@ -30927,8 +31283,9 @@ def fetch_alameda(since_date=None, limit=None):
 # complaint visits and 'Other Type' rows are not full inspections and a
 # clean one would read as 100. Restaurants, carry-outs, cafes, bakeries,
 # taverns, food stands, cafeterias, groceries, convenience stores and hotel
-# kitchens ship (AA_SHIP_TYPES); schools, mobile units, caterers, care
-# homes, camps and jails do not. Several rows for one place and day (a
+# kitchens ship (AA_SHIP_TYPES; schools, day care, care homes and hospitals
+# since 2026-12-09, AA_TYPE_KINDS); mobile units, caterers, camps and jails
+# do not. Several rows for one place and day (a
 # terminal's stands under one name) are one inspection: every item marked
 # on any of them counts. The sewage item ships as 'Wastewater properly
 # disposed'. Every run reads the whole table, ships AA_REREAD_DAYS back and
@@ -30958,6 +31315,13 @@ AA_ITEMS = (
     ('critical_item_9', 'Wastewater properly disposed'),
 )
 AA_ROUTINE_RE = re.compile(r'^(?:comprehensive|(?:\d+(?:st|nd|rd|th) )?(?:monitoring|reinspection))$', re.I)
+# School, day-care, nursing-home, assisted-living, adult day-care and
+# hospital kitchens ship since 2026-12-09, tagged with their kind (about
+# 1,040 of the table's 8,800 rows, schools 852); correctional facilities,
+# shelters and group homes do not. A college ships as itself.
+AA_TYPE_KINDS = {'SCHOOL': 'school', 'DAYCARE CENTER': 'childcare', 'NURSING HOME': 'care',
+                 'ASSISTED LIVING': 'care', 'ADULT DAY CARE': 'care', 'HOSPITAL': 'hospital',
+                 'COLLEGE': ''}
 AA_SHIP_TYPES = frozenset({
     'RESTAURANT', 'CARRY OUT', 'CAFE/COFFEE SHOP', 'BAKERY', 'TAVERN', 'BAR', 'FOOD STAND',
     'CAFETERIA', 'KITCHEN', 'THEATRE', 'HOTEL', 'GROCERY', 'CONVENIENCE STORE'})
@@ -30997,8 +31361,11 @@ def _aa_build(rows):
     street = ' '.join(str(head.get('facility_address') or '').split())
     if not name or not street:
         return None, 'no name or address'
-    if str(head.get('business_code') or '').strip().upper() not in AA_SHIP_TYPES:
+    business = str(head.get('business_code') or '').strip().upper()
+    if business not in AA_SHIP_TYPES and business not in AA_TYPE_KINDS:
         return None, 'not a restaurant by type'
+    if business in AA_TYPE_KINDS and institution_excluded(name):
+        return None, 'jail, shelter or group home by name'
     town = AA_ZIP_TOWNS.get(str(head.get('zip_code') or '').strip()[:5])
     if not town:
         return None, 'a ZIP outside the county'
@@ -31045,6 +31412,8 @@ def _aa_build(rows):
         'source_url': AA_PAGE_URL,
         'source_id': f'annearundel_{digest}',
         'metro': '',
+        'facility_type': business.title(),
+        'facility_kind': institution_kind(name, '', 'MD') or AA_TYPE_KINDS.get(business, ''),
     }, None
 
 
@@ -31104,8 +31473,9 @@ def fetch_anne_arundel(since_date=None, limit=None):
 # whose lines were not read (dropped, counted; more than SXF_UNREAD_MAX of a
 # run raises). The pest item ships as 'Pests and animals: <observation>'
 # and the sewage item as 'Wastewater disposal: ...', so only the
-# inspector's words reach the text rule. Schools, mobile stands, caterers,
-# hospitals and care homes are left out by the city's site type. A
+# inspector's words reach the text rule. Mobile stands and caterers are
+# left out by the city's site type (schools, hospitals and care homes ship
+# since 2026-12-09, SXF_TYPE_KINDS). A
 # snapshot: every run reads both layers, ships SXF_REREAD_DAYS back and
 # holds nothing; a place inspected three times between two runs loses the
 # middle visit.
@@ -31120,7 +31490,11 @@ SXF_HISTORY_DAYS = 400
 SXF_TEST_WINDOW_DAYS = 30
 SXF_MIN_SITES = 500
 SXF_UNREAD_MAX = 0.10
-SXF_EXCLUDED_TYPES = frozenset({'SCHL', 'NCS', 'MOB', 'CTR', 'HSFO', 'HOSP', 'RTIR', 'CH', 'POOL', 'LIQ'})
+SXF_EXCLUDED_TYPES = frozenset({'NCS', 'MOB', 'CTR', 'POOL', 'LIQ'})
+# School, hospital food service, hospital, retirement and care-home sites
+# ship since 2026-12-09, tagged with their kind (the juvenile centre filed
+# as a school stays out by name).
+SXF_TYPE_KINDS = {'SCHL': 'school', 'HSFO': 'hospital', 'HOSP': 'hospital', 'RTIR': 'care', 'CH': 'care'}
 SXF_ITEM_TITLES = {
     '44': 'Pests and animals', '36': 'Wastewater disposal',
     '12': 'Cold and hot storage equipment', '13': 'Thawing', '14': 'Cooking temperatures',
@@ -31209,8 +31583,11 @@ def _sxf_build(site, slot, lines_by_control):
     street = ' '.join(str(site.get('FULL_ADDRESS') or '').split())
     if not name or not street:
         return None, 'no name or address'
-    if str(site.get('SITE_TYPE') or '').strip().upper() in SXF_EXCLUDED_TYPES or '(MOBILE' in name.upper():
+    site_type = str(site.get('SITE_TYPE') or '').strip().upper()
+    if site_type in SXF_EXCLUDED_TYPES or '(MOBILE' in name.upper():
         return None, 'not a restaurant by type'
+    if site_type in SXF_TYPE_KINDS and institution_excluded(name):
+        return None, 'jail, shelter or juvenile centre by name'
     score = site.get(f'SCORE{slot}')
     if score is None:
         return None, 'not scored (a follow-up or other visit)'
@@ -31252,6 +31629,8 @@ def _sxf_build(site, slot, lines_by_control):
         'source_url': SXF_PAGE_URL,
         'source_id': f'siouxfalls_{control or _sxf_control(site.get("SITE_NO")) + "_" + date}',
         'metro': '',
+        'facility_type': site_type,
+        'facility_kind': institution_kind(name, '', 'SD') or SXF_TYPE_KINDS.get(site_type, ''),
     }, None
 
 
@@ -31392,7 +31771,7 @@ def _abq_build(row):
         return None, 'no name or address'
     if state != 'NM':
         return None, 'not in New Mexico'
-    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or ABQ_EXCLUDED_NAME_RE.search(name):
+    if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name) or scope_name_excluded(ABQ_EXCLUDED_NAME_RE, name):
         return None, 'institution by name'
     cap = ABQ_VERDICT_CAPS[verdict]
     risk = score if cap is None else min(score, cap)
@@ -31679,7 +32058,7 @@ def _nh_records(lic, since, today):
     if str(lic.get('state') or '').strip().upper() != 'NH':
         skipped['not in New Hampshire'] += 1
         return [], skipped, 0
-    if NH_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name):
+    if scope_name_excluded(NH_EXCLUDED_NAME_RE, name) or _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
         skipped['not a restaurant by name'] += 1
         return [], skipped, 0
     out = []
@@ -31943,8 +32322,8 @@ def _mendo_record(row, insp_id, path, report):
 
 
 def _mendo_ships(name):
-    return not (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
-                or ALA_EXCLUDED_NAME_RE.search(name) or MENDO_EXCLUDED_NAME_RE.search(name))
+    return not (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+                or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name) or scope_name_excluded(MENDO_EXCLUDED_NAME_RE, name))
 
 
 def _mendo_list(session, start, end):
@@ -32333,6 +32712,7 @@ def _fres_record(rep, doc_id, listed_name=''):
         'source_url': f'{FRES_BASE}/search-results/inspection/facility?id={rep["facility_id"]}',
         'source_id': f'fresno_{doc_id}',
         'metro': '',
+        'facility_type': re.sub(r'(?i)^Permanent Food Facility - ', '', rep.get('ptype') or ''),
     }
 
 
@@ -32341,9 +32721,9 @@ def _fres_ships(name, ptype):
     A report whose permit type could not be read (about one in twelve: its
     first page is in a font the reader cannot decode, and the facility lines
     shift) ships nothing: it cannot be told from a school or a jail kitchen."""
-    return bool(FRES_SHIP_TYPE_RE.match(ptype or '')) and not FRES_SKIP_TYPE_RE.search(ptype or '') \
-        and not (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
-                 or ALA_EXCLUDED_NAME_RE.search(name))
+    return bool(FRES_SHIP_TYPE_RE.match(ptype or '')) and not scope_type_excluded(FRES_SKIP_TYPE_RE, ptype, name, 'CA') \
+        and not (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+                 or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name))
 
 
 def _fres_session():
@@ -32634,8 +33014,8 @@ def _como_violations(viol):
 
 
 def _como_ships(name):
-    return not (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
-                or MAD_EXCLUDED_NAME_RE.search(name) or COMO_EXCLUDED_NAME_RE.search(name))
+    return not (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+                or scope_name_excluded(MAD_EXCLUDED_NAME_RE, name) or scope_name_excluded(COMO_EXCLUDED_NAME_RE, name))
 
 
 def _como_build(row, hist, ship_from, day):
@@ -32808,8 +33188,8 @@ HH2_EXCLUDED_NAME_RE = re.compile(
 def _hh2_name_ships(name):
     """True for a place that is a restaurant by name (a portal with no
     facility type): the Michigan counties' rule plus HH2_EXCLUDED_NAME_RE."""
-    return not (MI_EXCLUDED_NAME_RE.search(name) or _tp_institutional(name)
-                or DFW_HOLE_NON_RESTAURANT_RE.search(name) or HH2_EXCLUDED_NAME_RE.search(name))
+    return not (scope_name_excluded(MI_EXCLUDED_NAME_RE, name) or _tp_institutional(name)
+                or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name) or scope_name_excluded(HH2_EXCLUDED_NAME_RE, name))
 
 
 HH_PORTALS.update({
@@ -32949,7 +33329,7 @@ def _neva_name(name, ftype):
 
 
 def _neva_name_ships(name):
-    return bool(_ala_name_ships(name) and _hh2_name_ships(name) and not NEVA_EXCLUDED_NAME_RE.search(name))
+    return bool(_ala_name_ships(name) and _hh2_name_ships(name) and not scope_name_excluded(NEVA_EXCLUDED_NAME_RE, name))
 
 
 def _neva_title(title):
@@ -33575,10 +33955,10 @@ def _hsp_violations(lines):
 def _hsp_ships(row):
     ftype = row.get('type') or ''
     name = row.get('name') or ''
-    if not HSP_SHIP_TYPE_RE.search(ftype) or HSP_EXCLUDED_TYPE_RE.search(ftype):
+    if not HSP_SHIP_TYPE_RE.search(ftype) or scope_type_excluded(HSP_EXCLUDED_TYPE_RE, ftype, name, 'WI'):
         return False
-    return not (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
-                or ALA_EXCLUDED_NAME_RE.search(name))
+    return not (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+                or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name))
 
 
 def _hsp_name(raw):
@@ -33954,10 +34334,10 @@ def _ky_record(county, row, skipped):
         skipped['another program (an item not on the food form)'] += 1
         return None
     name = _tp_title(' '.join(row['name'].split()))
-    if not keys and KY_NONFOOD_NAME_RE.search(name):
+    if not keys and scope_name_excluded(KY_NONFOOD_NAME_RE, name):
         skipped['another program (by name)'] += 1
         return None
-    if _tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name) or ALA_EXCLUDED_NAME_RE.search(name):
+    if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name) or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name):
         skipped['institutional, mobile or not a restaurant'] += 1
         return None
     street = _wm_title(' '.join(row['street'].split()), road_codes=True)
@@ -34067,14 +34447,17 @@ def fetch_kentucky(since_date=None, limit=None):
 # what is still open or nothing). A routine visit 'In Violation' whose page
 # lists nothing, or a page that did not load, is unread (dropped and held).
 # Restaurant, tavern, bakery and brewery licences of the 'Food Establishment
-# License' record type ship; mobile units ('Type 1-3'), groceries, schools,
-# stadium vendors, pantries, caterers, commissaries and hotel breakfasts do
-# not. The line is 'Section NNN: <words>'; a line with no words ships as the
+# License' record type ship, and schools and medical facilities since
+# 2026-12-09; mobile units ('Type 1-3'), groceries, stadium vendors,
+# pantries, caterers, commissaries and hotel breakfasts do not. The line is 'Section NNN: <words>'; a line with no words ships as the
 # section's title unless the title names pests or sewage ('Food Code section
 # NNN' then).
 MARI_BASE = 'https://hhcwebfood.hhcorp.org'
 MARI_GROUP = 'Marion County IN'
 MARI_SOURCE = 'Marion County Public Health (IN)'
+# School, limited-service school and medical-facility kitchens ship since
+# 2026-12-09, tagged with their kind (about 340 licences).
+MARI_TYPE_KINDS = {'School': 'school', 'Limited Service School': 'school', 'Medical Facility': 'hospital'}
 MARI_SHIP_TYPES = frozenset({
     'Restaurant', 'Restaurant-Fast Food', 'Restaurant-Full Service', 'Restaurant-Limited Service',
     'Restaurant-Event Center', 'Tavern', 'Bakery', 'Brewery',
@@ -34223,6 +34606,9 @@ def _mari_licence(session, props, start, end, stats):
             'inspection_type': vtype, 'results': result, 'source': MARI_SOURCE,
             'source_url': f'{MARI_BASE}/Inspection/Index?id={lic}&filterStart=&filterEnd=&name=x&licenseType=x',
             'source_id': f'mc_{vid}', 'metro': 'Indianapolis',
+            'facility_type': props.get('establishmenttype') or '',
+            'facility_kind': (institution_kind(name, '', 'IN')
+                              or MARI_TYPE_KINDS.get(props.get('establishmenttype') or '', '')),
         })
         stats['inspections'] += 1
     return records, unread
@@ -34258,7 +34644,8 @@ def fetch_marion_in(since_date=None, limit=None):
     todo = []
     for f in features:
         p = f.get('properties') or {}
-        if p.get('recordtype') != 'Food Establishment License' or p.get('establishmenttype') not in MARI_SHIP_TYPES:
+        if p.get('recordtype') != 'Food Establishment License' or (
+                p.get('establishmenttype') not in MARI_SHIP_TYPES and p.get('establishmenttype') not in MARI_TYPE_KINDS):
             stats['not a restaurant licence'] += 1
             continue
         last = p.get('lastinspectiondate')
@@ -34270,7 +34657,7 @@ def fetch_marion_in(since_date=None, limit=None):
         if last_day < start:
             continue
         name = p.get('b1_special_text') or ''
-        if not name.strip() or _tp_institutional(name) or ALA_EXCLUDED_NAME_RE.search(name):
+        if not name.strip() or _tp_institutional(name) or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name):
             stats['institutional or not a restaurant (name)'] += 1
             continue
         todo.append(p)
@@ -34625,8 +35012,8 @@ def _ar_build(row):
     parsed = _ar_parse_address(row['address'])
     if not name or not parsed:
         return None, 'no usable name or address'
-    if (_tp_institutional(name) or DFW_HOLE_NON_RESTAURANT_RE.search(name)
-            or OK_EXCLUDED_NAME_RE.search(name) or AR_EXCLUDED_NAME_RE.search(name)):
+    if (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+            or scope_name_excluded(OK_EXCLUDED_NAME_RE, name) or scope_name_excluded(AR_EXCLUDED_NAME_RE, name)):
         return None, 'institution, mobile unit or shop by name'
     street, city, zip5 = parsed
     violations, risk, pv, pfv, cv = _ar_violations(row['violations'])
@@ -34838,14 +35225,125 @@ DATA_JS_MAX_BYTES = 24_000_000  # hard cap on the written file. The record
 
 
 def _weighted_from_history(history_pairs):
-    """Weighted score from [[date, risk_score], ...] sorted newest-first."""
+    """Weighted score from [[date, risk_score(, flag)], ...] sorted newest-first."""
     weights = [0.6, 0.3, 0.1]
     total = 0.0
     total_w = 0.0
-    for idx, (_, score) in enumerate(history_pairs[:3]):
-        total += (score or 0) * weights[idx]
+    for idx, entry in enumerate(history_pairs[:3]):
+        total += (entry[1] or 0) * weights[idx]
         total_w += weights[idx]
     return round(total / total_w) if total_w else 0
+
+
+# ─── REOPENINGS ──────────────────────────────────────────────────────────────
+# A reopening after a closure that the agency publishes with no score and no
+# findings ('Reopened by COA', an MHD follow-up whose only text is "OK to
+# reopen") counts as an inspection, one of the three the grade blends (owner
+# decision 2026-12-10, replacing 2026-12-02's tag-only rule). It scores the
+# bottom of the letter one above the grade the place had just before it, on
+# that history's scores alone: after an F it is a 70 (a C), after a C an 80
+# (a B), after a B or an A a 90 (an A). With no earlier visit on record it
+# follows a closure we never saw, so it counts as after an F. While it is the
+# newest visit the place's grade IS that letter, whatever the blend says (the
+# agency cleared the place; the closure's findings were put right), and the
+# blended score is held inside that letter. A reopening that publishes a score
+# or findings is an ordinary inspection and never comes here.
+# The pipeline, the D1 SQL (`_d1_reopening_sql`) and src/inspectionTimeline.js
+# must agree on this rule.
+REOPENING_TYPE = 'Reopening'
+REOPENING_RESULT = 'Cleared to reopen'
+REOPENING_STATUS = 'cleared_to_reopen'
+REOPENING_SCORES = {'F': 70, 'C': 80, 'B': 90, 'A': 90}
+REOPENING_FLAG = 'r'        # third element of a data.js `h` entry: [date, score, 'r']
+GRADE_BANDS = {'A': (90, 100), 'B': (80, 89), 'C': (70, 79), 'F': (0, 69)}
+
+
+def _h_is_reopening(entry):
+    return isinstance(entry, (list, tuple)) and len(entry) > 2 and entry[2] == REOPENING_FLAG
+
+
+def _h_sort_key(entry):
+    """Newest first with reverse=True; on one day a reopening follows the
+    visit that closed the place, so it sorts as the newer of the two."""
+    return (str(entry[0] or ''), _h_is_reopening(entry))
+
+
+def score_history_grade(entries):
+    """The letter a newest-first [[date, score(, flag)], ...] history gives on
+    its scores alone (60/30/10 blend, F when the newest is below 70); None
+    for no history."""
+    if not entries:
+        return None
+    if (entries[0][1] or 0) < 70:
+        return 'F'
+    return calculate_vetted_grade(_weighted_from_history(entries))
+
+
+def reopening_score(prior_entries):
+    """The score an unscored reopening counts as, from the newest-first
+    history before it: the bottom of the next letter up."""
+    return REOPENING_SCORES[score_history_grade(prior_entries) or 'F']
+
+
+def reopening_grade(entries):
+    """(weighted score, letter) for a history whose newest entry is a
+    reopening: the reopening's letter, the blend held inside its band."""
+    letter = calculate_vetted_grade(entries[0][1] or 0)
+    lo, hi = GRADE_BANDS[letter]
+    return max(lo, min(hi, _weighted_from_history(entries))), letter
+
+
+def score_reopenings(scored, reopen_days):
+    """Newest-first history of the scored [date, score] entries plus one
+    [day, score, 'r'] per reopening day, each scored from what came before it
+    (oldest first, so an earlier reopening counts toward a later one)."""
+    entries = [list(e[:2]) for e in scored if e and e[0]]
+    for day in sorted(set(d for d in reopen_days if d)):
+        prior = sorted((e for e in entries if e[0] < day or (e[0] == day and not _h_is_reopening(e))),
+                       key=_h_sort_key, reverse=True)
+        entries.append([day, reopening_score(prior), REOPENING_FLAG])
+    return sorted(entries, key=_h_sort_key, reverse=True)
+
+
+def _apply_reopenings(rec, events=()):
+    """Put a compact record's reopenings into its history `h` and, when the
+    newest of them is its newest visit, make it the record's latest
+    inspection (d, rs, no findings). events: [(day, url, source)] read this
+    run. A record's own `ro` tag newer than its latest visit counts too (records
+    written before 2026-12-10 carried reopenings as a tag only), as do the
+    reopening entries `h` already holds; every reopening is re-scored from the
+    entries before it, so a re-run gives the same history."""
+    h = [list(e) for e in (rec.get('h') or [[rec.get('d', ''), rec.get('rs', 0)]]) if e and e[0]]
+    known = {e[0] for e in h if _h_is_reopening(e)}
+    days = set(known)
+    links = {}
+    for day, url, src in events:
+        if day:
+            days.add(day)
+            links[day] = (url, src)
+    ro = str(rec.get('ro') or '')
+    if re.fullmatch(r'\d{4}-\d{2}-\d{2}', ro) and ro >= str(rec.get('d') or ''):
+        days.add(ro)
+    if not days:
+        return
+    rec['h'] = score_reopenings([e for e in h if not _h_is_reopening(e)], days)[:MAX_HISTORY]
+    added = sum(1 for e in rec['h'] if _h_is_reopening(e) and e[0] not in known)
+    if added:
+        rec['ic'] = (rec.get('ic') or len(h)) + added
+    newest = rec['h'][0]
+    if _h_is_reopening(newest) and newest[0] >= str(rec.get('d') or ''):
+        rec['d'], rec['rs'], rec['os'] = newest[0], newest[1], None
+        for key in ('pv', 'pfv', 'cv', 'tv'):
+            rec[key] = 0
+        if rec.get('v') is not None:
+            rec['v'] = []
+        rec['inf'], rec['vs'] = [], []
+        rec.pop('_jev', None)
+        url, src = links.get(newest[0], (None, None))
+        if url:
+            rec['url'] = url
+        if src:
+            rec['src'] = src
 
 
 def _same_day_rank(insp):
@@ -34876,6 +35374,19 @@ def _compact_day_rank(rec):
     else:
         cap = 'F' if rec.get('vg') == 'F' else None
     return (calculate_vetted_grade(rs) == 'F' or cap == 'F', -rs)
+
+
+def _facility_kind_of(inspections, latest=None):
+    """The restaurant's kind (FACILITY_KINDS) from its newest report that
+    names one: the fetcher's type for the newest visit wins over an older
+    visit's."""
+    ordered = ([latest] if latest is not None else []) + sorted(
+        inspections, key=lambda i: i.get('inspection_date') or '', reverse=True)
+    for insp in ordered:
+        kind = record_facility_kind(insp)
+        if kind:
+            return kind
+    return ''
 
 
 def _one_per_day(inspections):
@@ -34933,7 +35444,15 @@ def _apply_grades(rec):
     else:
         violation_text = '|||'.join(
             s.get('verbatim', '') for s in (rec.get('vs') or []) if s.get('verbatim'))
-    rec['ws'] = _weighted_from_history(rec.get('h') or [[rec.get('d', ''), rec.get('rs', 0)]])
+    history = rec.get('h') or [[rec.get('d', ''), rec.get('rs', 0)]]
+    if _h_is_reopening(history[0]):
+        # The newest visit is a reopening (`_apply_reopenings`): its letter
+        # stands, and the closure's findings are not the place's current ones.
+        rec['ws'], rec['vg'] = reopening_grade(history)
+        rec.pop('tc', None)
+        rec['inf'], rec['vs'] = [], []
+        return
+    rec['ws'] = _weighted_from_history(history)
     jev = rec.get('_jev') or {}
     vg = calculate_vetted_grade(rec['ws'])
     if has_violations:
@@ -35076,8 +35595,11 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     # is the "Reopened" tag (`ro`, owner decision 2026-12-02), a follow-up
     # that found every item corrected the "Corrected" tag (`fx`, 2026-12-03).
     # Neither is ever graded.
+    # A reopening also counts as an inspection since 2026-12-10
+    # (`_apply_reopenings`); the tag still says when it happened.
     tag_keys = {'cleared_to_reopen': 'ro', 'violations_corrected': 'fx'}
     followup_tags = {k: {} for k in tag_keys.values()}
+    reopen_events = _dd(list)       # restaurant id -> [(day, url, source)]
     for insp in all_inspections:
         if insp.get('followup_status'):
             key = tag_keys.get(insp['followup_status'])
@@ -35086,6 +35608,8 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                 day = str(insp.get('inspection_date') or '')[:10]
                 if day > followup_tags[key].get(rid, ''):
                     followup_tags[key][rid] = day
+                if insp['followup_status'] == REOPENING_STATUS and day:
+                    reopen_events[rid].append((day, insp.get('source_url') or '', insp.get('source') or ''))
             continue
         rest_id = make_restaurant_id(insp['name'], insp['address'], insp['city'])
         restaurants[rest_id].append(insp)
@@ -35121,6 +35645,9 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
             'm':   r.get('metro', ''),
             'h':   history,
         }
+        kind = _facility_kind_of(all_for_rest, r)
+        if kind:
+            compact['k'] = kind           # school / hospital / ... (FACILITY_KINDS)
         if r.get('_jev'):
             compact['_jev'] = r['_jev']   # the Jev reading of this inspection, stripped before writing
         records.append(compact)
@@ -35147,15 +35674,20 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                 same_report = bool(new.get('url')) and new.get('url') == old.get('url')
                 keep_prior = (newer == older and not same_report
                               and _compact_day_rank(old) > _compact_day_rank(new))
-                # Combine score histories (dedupe by date, newest first)
-                hist = {d: s for d, s in (old.get('h') or [[old.get('d', ''), old.get('rs', 0)]]) if d}
+                # Combine score histories (dedupe by date, newest first; a
+                # reopening is its own entry beside a same-day visit)
+                hist = {_h_sort_key(e): list(e) for e in (old.get('h') or [[old.get('d', ''), old.get('rs', 0)]])
+                        if e and e[0]}
                 new_dates_added = 0
-                for d, s in (new.get('h') or []):
-                    if d and d not in hist:
+                for e in (new.get('h') or []):
+                    if not e or not e[0]:
+                        continue
+                    key = _h_sort_key(e)
+                    if key not in hist:
                         new_dates_added += 1
-                    if d and not (keep_prior and d == older):
-                        hist[d] = s
-                combined = sorted(hist.items(), reverse=True)[:MAX_HISTORY]
+                    if not (keep_prior and e[0] == older and not key[1]):
+                        hist[key] = list(e)
+                combined = sorted(hist.values(), key=_h_sort_key, reverse=True)[:MAX_HISTORY]
                 # Keep whichever record reflects the most recent inspection
                 rec = new if newer >= older and not keep_prior else old
                 # Never lose coordinates: a re-fetch during a geocoder outage
@@ -35164,12 +35696,15 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                 for k in ('lt', 'ln'):
                     if rec.get(k) is None and (old if rec is new else new).get(k) is not None:
                         rec[k] = (old if rec is new else new)[k]
-                rec['h'] = [[d, s] for d, s in combined]
+                rec['h'] = combined
                 rec['ic'] = (old.get('ic') or 1) + new_dates_added
                 for key in followup_tags:
                     tag = max(old.get(key) or '', new.get(key) or '')
                     if tag:
                         rec[key] = tag
+                kind = new.get('k') or old.get('k')
+                if kind:
+                    rec['k'] = kind
                 by_id[new['i']] = rec
                 updated += 1
             merged = list(by_id.values())
@@ -35185,6 +35720,9 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     # take effect dataset-wide on the next run rather than only for
     # restaurants that happen to be refetched.
     for rec in records:
+        # A reopening is an inspection: into the history, and the latest
+        # visit when it is the newest (before the tags, which compare to d).
+        _apply_reopenings(rec, reopen_events.get(rec.get('i'), ()))
         # A follow-up tag stands until a scored visit on or after its day.
         for key, days in followup_tags.items():
             tag = max(str(rec.get(key) or ''), days.get(rec.get('i'), ''))
@@ -35195,6 +35733,11 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
         _apply_grades(rec)
         if rec.get('s'):
             rec['s'] = state_code(rec['s'])   # heals spelled-out states kept from earlier runs
+        if not rec.get('k'):
+            # Records kept from before 2026-12-09 learn their kind from the name.
+            kind = institution_kind(rec.get('n', ''), '', rec.get('s', ''))
+            if kind:
+                rec['k'] = kind
 
     # Cities are (name, state): statewide sources brought a Dallas GA, a
     # Rome GA and 90 other towns whose names already exist under another
@@ -35356,7 +35899,8 @@ CREATE TABLE IF NOT EXISTS restaurants (
   inspection_count INTEGER DEFAULT 1,
   source TEXT,
   source_url TEXT,
-  updated_at TEXT
+  updated_at TEXT,
+  kind TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_restaurants_city ON restaurants(city);
 CREATE INDEX IF NOT EXISTS idx_restaurants_geo ON restaurants(lat, lng);
@@ -35564,6 +36108,76 @@ def _d1_report_identity(rest_id, insp):
     return f"{day_id}_{hashlib.sha256(key.encode()).hexdigest()[:20]}", day_id, type_disambiguates
 
 
+# The reopening rule (REOPENINGS, above) in SQL, over everything D1 holds for
+# the place rather than what one run read. A place's visits are taken one per
+# day (the day's lowest score), a reopening as its own entry after a same-day
+# visit; the newest three blend 60/30/10.
+def _d1_entries_sql(where):
+    """Rows (rid, d, ro, s, url, rn) of the graded entries of the
+    restaurants `where` selects, newest first (rn 1)."""
+    return ("SELECT rid, d, ro, s, url, ROW_NUMBER() OVER (PARTITION BY rid ORDER BY d DESC, ro DESC) AS rn "
+            "FROM (SELECT restaurant_id AS rid, inspection_date AS d, "
+            f"(COALESCE(inspection_type,'') = '{REOPENING_TYPE}') AS ro, "
+            "MIN(COALESCE(risk_score,0)) AS s, "
+            f"MAX(CASE WHEN COALESCE(inspection_type,'') = '{REOPENING_TYPE}' THEN source_url END) AS url "
+            f"FROM inspections WHERE {where} GROUP BY restaurant_id, inspection_date, ro)")
+
+
+_D1_WEIGHT = "CASE rn WHEN 1 THEN 0.6 WHEN 2 THEN 0.3 ELSE 0.1 END"
+_D1_BLEND = f"ROUND(SUM(s * {_D1_WEIGHT}) / SUM({_D1_WEIGHT}))"
+
+
+def _d1_reopening_sql(events, now_iso):
+    """SQL for this file's reopenings, run after its scored rows and the
+    restaurant upsert: each reopening as an inspection row scored from the
+    stored entries before it, then every place whose newest entry is now a
+    reopening takes its letter. events: [(restaurant id, record)]. Returns
+    (insert statements, restaurant update statements, restaurant ids).
+    Idempotent: a re-run scores each reopening from the same history."""
+    out, updates, ids = [], [], []
+    for rest_id, rec in events:
+        day = str(rec.get('inspection_date') or '')[:10]
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
+            continue
+        insp_id = f"{make_inspection_id(rest_id, day)}_reopen"
+        q_rid, q_day, q_id = _sql_quote(rest_id), _sql_quote(day), _sql_quote(insp_id)
+        prior = (f"restaurant_id = {q_rid} AND id != {q_id} AND (inspection_date < {q_day} "
+                 f"OR (inspection_date = {q_day} AND COALESCE(inspection_type,'') != '{REOPENING_TYPE}'))")
+        grade_score = (
+            "(SELECT CASE WHEN n = 0 OR latest < 70 OR ws < 70 THEN {F} WHEN ws < 80 THEN {C} "
+            "WHEN ws < 90 THEN {B} ELSE {A} END FROM (SELECT COUNT(*) AS n, "
+            "MAX(CASE WHEN rn = 1 THEN s END) AS latest, " + _D1_BLEND + " AS ws "
+            "FROM (" + _d1_entries_sql(prior) + ") WHERE rn <= 3))"
+        ).format(**REOPENING_SCORES)
+        out.append(
+            "INSERT INTO inspections (id,restaurant_id,inspection_date,risk_score,original_score,"
+            "inspection_type,results,violations,source_id,source_url) "
+            f"SELECT {q_id},{q_rid},{q_day},{grade_score},NULL,{_sql_quote(REOPENING_TYPE)},"
+            f"{_sql_quote(REOPENING_RESULT)},'[]',"
+            f"{_sql_quote(str(rec.get('source_id') or '').strip())},{_sql_quote(rec.get('source_url') or '')} "
+            f"WHERE EXISTS (SELECT 1 FROM restaurants WHERE id = {q_rid}) "
+            "ON CONFLICT(id) DO UPDATE SET risk_score=excluded.risk_score, "
+            "source_url=COALESCE(NULLIF(excluded.source_url,''),inspections.source_url);\n")
+        if rest_id not in ids:
+            ids.append(rest_id)
+    for start in range(0, len(ids), D1_RECOUNT_IDS):
+        id_list = ','.join(_sql_quote(r) for r in ids[start:start + D1_RECOUNT_IDS])
+        entries = _d1_entries_sql(f"restaurant_id IN ({id_list})")
+        updates.append(
+            f"WITH e AS ({entries}), "
+            "top AS (SELECT rid, d, s, url, CASE WHEN s >= 90 THEN 'A' WHEN s >= 80 THEN 'B' "
+            "WHEN s >= 70 THEN 'C' ELSE 'F' END AS vg FROM e WHERE rn = 1 AND ro), "
+            f"b AS (SELECT rid, {_D1_BLEND} AS ws FROM e WHERE rn <= 3 GROUP BY rid) "
+            "UPDATE restaurants SET inspection_date = t.d, risk_score = t.s, original_score = NULL, "
+            "weighted_score = t.ws, vetted_grade = t.vg, infractions = '[]', summaries = '[]', "
+            f"source_url = COALESCE(NULLIF(t.url,''), restaurants.source_url), updated_at = {_sql_quote(now_iso)} "
+            "FROM (SELECT top.rid, top.d, top.s, top.url, top.vg, CASE top.vg "
+            "WHEN 'A' THEN MAX(b.ws, 90) WHEN 'B' THEN MIN(MAX(b.ws, 80), 89) "
+            "WHEN 'C' THEN MIN(MAX(b.ws, 70), 79) ELSE MIN(b.ws, 69) END AS ws "
+            "FROM top JOIN b ON b.rid = top.rid) AS t WHERE restaurants.id = t.rid;\n")
+    return out, updates, ids
+
+
 def write_d1_sql(all_inspections, output_path, include_schema=True):
     """
     Write idempotent D1 SQL: retain each source report and count each date
@@ -35572,6 +36186,8 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
     """
     restaurants = defaultdict(list)
     followups = []
+    reopenings = []                 # (restaurant id, record): counted as inspections
+    reopen_days = defaultdict(set)
     for insp in all_inspections:
         rest_id = insp.get('_id') or make_restaurant_id(
             insp['name'], insp['address'], insp['city'])
@@ -35579,6 +36195,9 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             row = _d1_followup_row(rest_id, insp)
             if row:
                 followups.append(row)
+            if insp['followup_status'] == REOPENING_STATUS and insp.get('inspection_date'):
+                reopenings.append((rest_id, insp))
+                reopen_days[rest_id].add(str(insp['inspection_date'])[:10])
             continue
         restaurants[rest_id].append(insp)
 
@@ -35586,6 +36205,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
     insp_rows = []
     rest_rows = []
     rest_ids = []
+    kinds = defaultdict(list)       # FACILITY_KINDS kind -> restaurant ids
     seen_insp_ids = set()
 
     for rest_id, inspections in restaurants.items():
@@ -35628,6 +36248,17 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         vg = cap_grade(calculate_vetted_grade(ws), _text_cap(violation_text, jev))
         if calculate_vetted_grade(latest.get('risk_score', 0)) == 'F':
             vg = 'F'
+        if reopen_days.get(rest_id):
+            # This run's reopenings blend in as inspections, scored from what
+            # this run read before them; a place whose newest visit is one is
+            # set from everything D1 holds (_d1_reopening_sql).
+            entries = score_reopenings([[o['inspection_date'], o.get('risk_score', 0)] for o in ordered],
+                                       reopen_days[rest_id])
+            if not _h_is_reopening(entries[0]):
+                ws = _weighted_from_history(entries)
+                vg = cap_grade(calculate_vetted_grade(ws), _text_cap(violation_text, jev))
+                if calculate_vetted_grade(latest.get('risk_score', 0)) == 'F':
+                    vg = 'F'
         if jev.get('summaries') is not None:
             summaries = [dict(s) for s in jev['summaries']]
         else:
@@ -35637,6 +36268,9 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         infractions = jev['chips'] if jev.get('chips') is not None else detect_infractions(cited_text)
 
         lat, lng = _coords_from(latest, inspections)
+        kind = _facility_kind_of(inspections, latest)
+        if kind:
+            kinds[kind].append(rest_id)
         rest_ids.append(rest_id)
         rest_rows.append('(' + ','.join([
             _sql_quote(rest_id),
@@ -35659,6 +36293,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             _sql_quote(latest.get('source', '')),
             _sql_quote(latest.get('source_url', '')),
             _sql_quote(now_iso),
+            _sql_quote(kind or None),
         ]) + ')')
 
     rest_upsert_tail = (
@@ -35672,7 +36307,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         "weighted_score=excluded.weighted_score, vetted_grade=excluded.vetted_grade, "
         "infractions=excluded.infractions, summaries=excluded.summaries, "
         "source=excluded.source, source_url=excluded.source_url, "
-        "updated_at=excluded.updated_at "
+        "updated_at=excluded.updated_at, kind=COALESCE(excluded.kind, restaurants.kind) "
         "WHERE excluded.inspection_date > restaurants.inspection_date "
         "OR (excluded.inspection_date = restaurants.inspection_date AND ("
         "(NULLIF(excluded.source_url,'') IS NOT NULL AND excluded.source_url=restaurants.source_url) "
@@ -35718,8 +36353,21 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                     "(id,name,address,city,state,zip,lat,lng,metro,inspection_date,"
                     "original_score,risk_score,weighted_score,vetted_grade,"
                     "infractions,summaries,inspection_count,source,source_url,"
-                    "updated_at) VALUES\n"
+                    "updated_at,kind) VALUES\n"
                     + ',\n'.join(batch) + rest_upsert_tail + '\n')
+        # The upsert leaves a row alone when the file's inspection is not
+        # newer, so the kind (a school's, a hospital's) is set on its own.
+        for kind, ids in sorted(kinds.items()):
+            for start in range(0, len(ids), D1_RECOUNT_IDS):
+                id_list = ','.join(_sql_quote(r) for r in ids[start:start + D1_RECOUNT_IDS])
+                f.write(f"UPDATE restaurants SET kind = {_sql_quote(kind)} "
+                        f"WHERE id IN ({id_list}) AND kind IS NOT {_sql_quote(kind)};\n")
+        # Reopenings need the scored rows and the places' rows written above.
+        reopen_inserts, reopen_updates, reopen_ids = _d1_reopening_sql(reopenings, now_iso)
+        for stmt in reopen_inserts + reopen_updates:
+            f.write(stmt)
+        known_ids = set(rest_ids)
+        rest_ids += [r for r in reopen_ids if r not in known_ids]
         # Recompute inspection_count from the accumulated inspections table so
         # weekly partial runs don't clobber the true history depth. Scoped to
         # this file's restaurants: the old unscoped form rewrote every
@@ -35731,7 +36379,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                     "(SELECT COUNT(*) FROM inspections "
                     "WHERE inspections.restaurant_id = restaurants.id) "
                     f"WHERE id IN ({ids});\n")
-        if rest_rows:
+        if rest_rows or reopen_ids:
             f.write(D1_CITY_INDEX_SQL)
 
     log.info(f"Written D1 SQL: {len(rest_rows)} restaurants, {len(insp_rows)} "
@@ -35943,6 +36591,19 @@ def _backfill_until(prefix=''):
     return own or os.environ.get('BACKFILL_UNTIL_DATE', '')[:10]
 
 
+def _kinds_only():
+    """True in a backfill chunk that ships only the institutional kitchens
+    (BACKFILL_KINDS_ONLY=1 with BACKFILL_UNTIL_DATE; the refresh workflow's
+    `kinds_only` input): the schools, child care, hospitals, care homes and
+    senior sites every source left out until 2026-12-09. Restaurants are
+    stored already, so a fetcher that can tell them apart before a detail
+    read skips them (the MyHealthDepartment rows, the publicportals
+    facilities, North Carolina's report postbacks), every other record
+    without a kind is dropped before the Jev pass, and no source's recorded
+    latest moves (the restaurants read and dropped were not shipped)."""
+    return bool(_backfill_until()) and os.environ.get('BACKFILL_KINDS_ONLY', '').strip().lower() in ('1', 'true', 'yes')
+
+
 def _hold_freshness(source, inspection_date, counted=True, key='', advance=False):
     """Keep `source`'s recorded latest at or before the day before
     `inspection_date` this run (see _FRESHNESS_HOLDS). `key` names the
@@ -36015,9 +36676,11 @@ def _record_group(group, records, status=None, detail=''):
     if status is None and reported:
         status = reported[0]
         detail = '; '.join(x for x in (reported[1], detail) if x)
-    latest = max((str(r.get('inspection_date') or '')[:10] for r in records), default='')
     if status is None:
         status = 'ok' if records else 'empty'
+    if _kinds_only():
+        records = [r for r in records if record_facility_kind(r)]
+    latest = max((str(r.get('inspection_date') or '')[:10] for r in records), default='')
     outcome = {'status': status, 'records': len(records), 'latest': latest,
                'detail': (detail or '')[:300],
                'at': datetime.now().strftime('%Y-%m-%d')}
@@ -36053,6 +36716,8 @@ def _record_group(group, records, status=None, detail=''):
         s = r.get('source') or ''
         if s and d > by_source[s]:
             by_source[s] = d
+    if _kinds_only():
+        by_source.clear()                # the restaurants it read were dropped, not shipped
     # Freshness holds for this group's sources: the day before the earliest
     # transient drop caps what this run may record (and pulls an already
     # recorded latest back), so the next lookback re-reads the drop. A record
@@ -36805,6 +37470,12 @@ def main():
     # Drop coordinates that are obviously wrong before any output is written
     drop_implausible_coords(all_inspections)
     apply_storefront_pins(all_inspections)
+
+    if _kinds_only():
+        kept = [r for r in all_inspections if record_facility_kind(r)]
+        log.info(f"Kinds-only backfill: shipping {len(kept)} of {len(all_inspections)} inspections "
+                 f"(schools, child care, hospitals, care homes, senior sites)")
+        all_inspections[:] = kept
 
     # Jev violation reading (JEV_MODE=shadow|decide; off by default). Runs
     # after the fetch phase on its own budget and can only ever leave a line

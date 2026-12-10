@@ -122,6 +122,10 @@ jobs:
           npx --yes wrangler@4 d1 execute dinescores --remote -y \
             --command "ALTER TABLE inspections ADD COLUMN source_url TEXT" \
             || echo "source_url column already present"
+          # restaurants.kind (school / hospital / ...), 2026-12-09.
+          npx --yes wrangler@4 d1 execute dinescores --remote -y \
+            --command "ALTER TABLE restaurants ADD COLUMN kind TEXT" \
+            || echo "kind column already present"
           bash scripts/d1_import.sh dinescores /tmp/oc.sql
 
       - name: Fail the run if the Orange County poll did not refresh

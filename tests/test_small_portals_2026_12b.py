@@ -171,7 +171,7 @@ class ConfigTest(unittest.TestCase):
                 row('EVENT', 'Temporary Food Establishment Permit'),
                 row('SCHOOL', 'Risk Level 2 Food Establishment Permit', name='Loa Elementary School'),
                 row('AGAIN', 'Risk Level 2 Food Establishment Permit', purpose='Follow-Up')]
-        self.assertEqual(self._kept(UTA, rows), ['R2', 'R4'])
+        self.assertEqual(self._kept(UTA, rows), ['R2', 'R4', 'SCHOOL'])   # schools since 2026-12-09
 
     def test_illinois_row_filters(self):
         rows = [self._row('A', 'Food Permit'),
@@ -179,11 +179,11 @@ class ConfigTest(unittest.TestCase):
                 self._row('CHURCH', 'Food Permit', name='First Baptist Church'),
                 self._row('AGAIN', 'Food Permit', purpose='Follow-up'),
                 self._row('POOL', 'Pool', program='Pools')]
-        self.assertEqual(self._kept(PIK, rows), ['A'])
+        self.assertEqual(self._kept(PIK, rows), ['A', 'SCHOOL'])   # a school since 2026-12-09, a church not
         rows = [self._row('A', 'Class A'), self._row('B', 'Class B'), self._row('C', 'Class C'),
                 self._row('EXEMPT', 'Class B - Fee Exempt'),
                 self._row('CARE', 'Class A', name='Hancock County Nursing Home')]
-        self.assertEqual(self._kept(HAN, rows), ['A', 'B', 'C'])
+        self.assertEqual(self._kept(HAN, rows), ['A', 'B', 'C', 'CARE'])   # since 2026-12-09
         rows = [self._row('HIGH', 'Food Establishment - High Priority'),
                 self._row('MED', 'Food Establishment - Medium Priority'),
                 self._row('CLUB', 'Non-Profit Organization'),
@@ -196,7 +196,7 @@ class ConfigTest(unittest.TestCase):
         rows = [row('F2', 'Food - Risk Level 2'), row('STORE', 'Retail - Risk Level 1'),
                 row('PLANT', 'Processor - Risk Level 3'), row('TRUCK', 'Mobile - Risk Level 2'),
                 row('SCHOOL', 'Food - Risk Level 2', name='Kirbyville Elementary')]
-        self.assertEqual(self._kept(JAS, rows), ['F2', 'STORE'])
+        self.assertEqual(self._kept(JAS, rows), ['F2', 'STORE', 'SCHOOL'])   # schools since 2026-12-09
 
     def test_monroe_wv_row_filters(self):
         row = lambda iid, permit, **kw: self._row(iid, permit, **{'state': 'WV', **kw})   # noqa: E731

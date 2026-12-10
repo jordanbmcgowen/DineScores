@@ -222,7 +222,7 @@ class RequestShapeTests(GeorgiaTestCase):
         day_searches = [(f['from'], p) for f, p in portal.searches if not f.get('county')]
         # yesterday: pages 0, 1 (5 + 2 rows) then the [] page 2; today: page 0 is already []
         self.assertEqual(day_searches, [(YESTERDAY, 0), (YESTERDAY, 1), (YESTERDAY, 2), (TODAY, 0)])
-        self.assertEqual(len(records), 6)      # five listed-day inspections + Fin Sushi Thai's routine (see below)
+        self.assertEqual(len(records), 8)      # seven listed-day inspections + Fin Sushi Thai's routine (see below)
         # one inspectionsData call per listed facility, oldest-listed first (all the same day: id order)
         details = [u.rsplit('/', 1)[1] for u in portal.calls if 'inspectionsData/' in u]
         self.assertEqual(details, [CHEROKEE, SENIOR, MARGARITAS, DUNKIN, SCHOOL, FIN, KADHAI])
@@ -231,12 +231,12 @@ class RequestShapeTests(GeorgiaTestCase):
         for since in (YESTERDAY, f'{YESTERDAY}T00:00:00'):
             records = _fetch(_portal(day=YESTERDAY), since=since)
             by_id = _by_id(records)
-            self.assertEqual(sorted(by_id), ['ga_57558159', 'ga_57560231', 'ga_57560247', 'ga_57560275',
+            self.assertEqual(sorted(by_id), ['ga_57558159', 'ga_57560231', 'ga_57560247', 'ga_57560268', 'ga_57560275', 'ga_57560290',
                                              'ga_57560333', 'ga_57560379'], since)
             # the five inspections listed under the day, plus the re-read margin: Fin Sushi
             # Thai's routine (76, a C) ten days before its follow-up ships with it, so a
             # facility a failed or cut run dropped loses nothing when it is re-read
-            self.assertEqual(sum(r['inspection_date'] == YESTERDAY for r in records), 5)
+            self.assertEqual(sum(r['inspection_date'] == YESTERDAY for r in records), 7)
             self.assertEqual(by_id['ga_57558159']['inspection_date'], _days_before(YESTERDAY, 10))
             self.assertTrue(all(r['inspection_date'] >= _days_before(YESTERDAY, dp.TP_REREAD_MARGIN_DAYS)
                                 for r in records))
@@ -249,7 +249,7 @@ class RequestShapeTests(GeorgiaTestCase):
                                                  'keyword': ''})
         self.assertEqual([p for f, p in portal.searches if not f.get('county')], [0, 1, 2])
         # every inspection of the five food facilities, including their older history
-        self.assertEqual(len(records), 12)
+        self.assertEqual(len(records), 16)
         self.assertEqual(records[0]['inspection_date'], DAY)              # newest first
         self.assertIn('ga_57513167', _by_id(records))                     # Fin Sushi Thai, 2026-02-17
 
@@ -416,11 +416,13 @@ class RecordTests(GeorgiaTestCase):
         recs, _ = dp._ga_build(row, _load('histories.json')[CHEROKEE], None, DAY)
         self.assertEqual({r['metro'] for r in recs}, {''})
 
-    def test_institutional_kitchens_and_temporary_booths_are_skipped(self):
-        self.assertNotIn('ga_57560290', self.by_id)                 # Southeast Neighborhood Senior Center
-        self.assertNotIn('ga_57560268', self.by_id)                 # McClure Middle School
-        self.assertTrue(dp._tp_institutional('McCLURE MIDDLE SCHOOL'))
-        self.assertTrue(dp._tp_institutional('Wilson Hospice House'))
+    def test_institutional_kitchens_ship_tagged_and_temporary_booths_are_skipped(self):
+        # Since 2026-12-09 school, senior-centre and care-home kitchens ship, tagged.
+        self.assertEqual(dp.record_facility_kind(self.by_id['ga_57560290']), 'senior')   # Southeast Neighborhood Senior Center
+        self.assertEqual(dp.record_facility_kind(self.by_id['ga_57560268']), 'school')   # McClure Middle School
+        self.assertFalse(dp._tp_institutional('McCLURE MIDDLE SCHOOL'))
+        self.assertFalse(dp._tp_institutional('Wilson Hospice House'))
+        self.assertTrue(dp._tp_institutional('Fulton County Jail'))
         self.assertFalse(dp._tp_institutional('Old School Diner'))
         self.assertFalse(dp._tp_institutional('Hospitality House Grill'))
         self.assertFalse(dp._tp_institutional('Cherokee Country Club - Kitchen'))
@@ -491,7 +493,7 @@ class FailureTests(GeorgiaTestCase):
     def test_a_day_whose_pages_shifted_is_re_read_and_then_raises(self):
         portal = _portal(day=YESTERDAY, shift_once=[YESTERDAY])
         records = _fetch(portal, since=YESTERDAY)
-        self.assertEqual(len(records), 6)
+        self.assertEqual(len(records), 8)
         reads = [p for f, p in portal.searches if f.get('from') == YESTERDAY and not f.get('county')]
         self.assertEqual(reads, [0, 1, 2, 0, 1, 2])                 # the reversed read, then the good one
         rows = _load('search_day_p0.json') + _load('search_day_p1.json')
@@ -509,7 +511,8 @@ class FailureTests(GeorgiaTestCase):
         portal.histories[MARGARITAS] = 503
         portal.histories[DUNKIN] = dp.requests.ConnectionError('reset')
         records = _fetch(portal, since=YESTERDAY)
-        self.assertEqual(sorted(_by_id(records)), ['ga_57558159', 'ga_57560247', 'ga_57560333', 'ga_57560379'])
+        self.assertEqual(sorted(_by_id(records)), ['ga_57558159', 'ga_57560247', 'ga_57560268', 'ga_57560290',
+                                                   'ga_57560333', 'ga_57560379'])
         # every retry, then every retry again on the end-of-run second read
         self.assertEqual(portal.calls.count(f'{dp.GA_API}inspectionsData/{MARGARITAS}'), 2 * dp.TP_RETRIES)
         self.assertEqual(dp._FRESHNESS_HOLDS, {'Georgia DPH': {f'{YESTERDAY}|883992': (True, False),
@@ -522,7 +525,7 @@ class FailureTests(GeorgiaTestCase):
         portal = _portal(day=YESTERDAY)
         portal.flaky[MARGARITAS] = dp.TP_RETRIES
         records = _fetch(portal, since=YESTERDAY)
-        self.assertEqual(len(records), 6)
+        self.assertEqual(len(records), 8)
         self.assertEqual(dp._FRESHNESS_HOLDS, {})
 
     def test_unreadable_violations_and_a_missing_listed_inspection_hold_not_ship(self):
@@ -596,7 +599,7 @@ class FailureTests(GeorgiaTestCase):
             portal.histories[MARGARITAS] = 503
             portal.histories[DUNKIN] = 503
             records = _fetch(portal, since=YESTERDAY)
-            self.assertEqual(len(records), 4)
+            self.assertEqual(len(records), 6)
             self.assertEqual(dp._GROUP_STATUS['Georgia'][0], 'error')
             self.assertIn('2 of 7 facility histories', dp._GROUP_STATUS['Georgia'][1])
             self.assertEqual(len(dp._FRESHNESS_HOLDS['Georgia DPH']), 2)

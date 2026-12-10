@@ -169,7 +169,8 @@ class WestVirginiaConfigTest(unittest.TestCase):
             _row('TATTOO', permit='Tattoo Studio', program='Body Art'),
             _row('KIDS', permit='Child Care Center', program='Childcare'),
         ]
-        self.assertEqual(self._kept(rows), ['ROUTINE', 'FU', 'BAR', 'LIQUOR', 'GROCERY'])
+        # a school cafeteria ships since 2026-12-09, tagged as a school
+        self.assertEqual(self._kept(rows), ['ROUTINE', 'FU', 'BAR', 'LIQUOR', 'GROCERY', 'SCHOOL'])
 
     def test_the_reader_never_moves_a_form_tier(self):
         import jev_reader as jr
@@ -225,7 +226,7 @@ class WestVirginiaFetchTest(unittest.TestCase):
     """One day of Kanawha-Charleston through the real jurisdiction reader and
     the real detail scorer; only the HTTP calls are replaced."""
     DAY = '2026-11-17 to 2026-11-17'
-    PAGES = {'A': [COLD, FLOOR_1, FLOOR_2, DOOR, GREASE_BARE], 'MOUSE': [MOUSE]}
+    PAGES = {'A': [COLD, FLOOR_1, FLOOR_2, DOOR, GREASE_BARE], 'MOUSE': [MOUSE], 'SCHOOL': [FLOOR_1]}
 
     def _rows(self):
         rows = []
@@ -254,9 +255,13 @@ class WestVirginiaFetchTest(unittest.TestCase):
              mock.patch.object(dp, '_mhd_is_inspection_page', return_value=True):
             recs = {r['source_id']: r for r in _run('wv:kanawhacharleston', cfg, fake, fetch_violations=True,
                                                     since_date='2026-11-17', until_date='2026-11-17')}
-        self.assertEqual(sorted(recs), ['A', 'MOUSE'])
+        self.assertEqual(sorted(recs), ['A', 'MOUSE', 'SCHOOL'])
         # the request goes to the portal's slug, not the table key
-        self.assertEqual(sorted(asked), [('kanawhacharleston', 'A'), ('kanawhacharleston', 'MOUSE')])
+        self.assertEqual(sorted(asked), [('kanawhacharleston', 'A'), ('kanawhacharleston', 'MOUSE'),
+                                         ('kanawhacharleston', 'SCHOOL')])
+        # a school cafeteria ships (2026-12-09), graded like any kitchen and tagged
+        self.assertEqual(dp.record_facility_kind(recs['SCHOOL']), 'school')
+        self.assertEqual(dp.record_facility_kind(recs['A']), '')
         a = recs['A']
         self.assertEqual(a['risk_score'], 100 - 5 - 1 - 1 - 1)      # items 22, 55 (once), 38 and 49
         self.assertEqual([v[1] for v in a['violations']], ['priority', 'core', 'core', 'core', 'core'])

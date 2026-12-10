@@ -1,0 +1,213 @@
+// The contact form and POST /api/contact: node tests/test_contact.mjs (no network, no D1).
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {
+  validateContact, contactFormHtml, CONTACT_SCRIPT, CONTACT_TOPICS, CONTACT_DAILY_MAX, CONTACT_TABLE_SQL,
+} from '../functions/_lib/contact.js';
+import { onRequest } from '../functions/api/contact.js';
+import { resetRateLimits } from '../functions/_lib/rate_limit.js';
+
+let passed = 0;
+async function test(name, fn) {
+  try { await fn(); passed += 1; } catch (e) { console.error(`FAIL ${name}`); throw e; }
+}
+
+const OFFICIAL = 'https://inspections.example.gov/report?id=123';
+const GRADE = { topic: 'grade', restaurant: "Joe's Grill, Dallas TX", report_url: OFFICIAL, message: 'The report cites one core item, the grade says F.' };
+
+// A D1 stand-in: records every statement, can lack the table or be full.
+function fakeDb({ missingTable = false, count = 0, failInsert = false } = {}) {
+  const calls = [];
+  let tableExists = !missingTable;
+  const stmt = (sql, args = []) => ({
+    sql, args,
+    bind(...a) { return stmt(sql, a); },
+    async first() {
+      calls.push({ sql, args });
+      if (!tableExists) throw new Error('D1_ERROR: no such table: contact_messages: SQLITE_ERROR');
+      return { n: count };
+    },
+    async run() {
+      calls.push({ sql, args });
+      if (/CREATE TABLE/.test(sql)) tableExists = true;
+      return { success: true };
+    },
+  });
+  return {
+    calls,
+    prepare: sql => stmt(sql),
+    async batch(list) {
+      for (const s of list) calls.push({ sql: s.sql, args: s.args });
+      if (failInsert) throw new Error('D1_ERROR: network');
+      return list.map(() => ({ success: true }));
+    },
+  };
+}
+
+function post(body, { json = true, accept = json, ip = '203.0.113.9', type } = {}) {
+  const headers = { 'cf-connecting-ip': ip };
+  if (accept) headers.Accept = 'application/json';
+  headers['Content-Type'] = type || (json ? 'application/json' : 'application/x-www-form-urlencoded');
+  return new Request('https://dinescores.com/api/contact', {
+    method: 'POST', headers, body: json ? JSON.stringify(body) : new URLSearchParams(body).toString(),
+  });
+}
+
+await test('a grade report needs the restaurant and the official report link', () => {
+  assert.equal(validateContact({ ...GRADE, report_url: '' }).field, 'report_url');
+  assert.match(validateContact({ ...GRADE, report_url: '' }).error, /official inspection report/);
+  assert.equal(validateContact({ ...GRADE, restaurant: ' ' }).field, 'restaurant');
+  assert.equal(validateContact({ ...GRADE, report_url: 'javascript:alert(1)' }).field, 'report_url');
+  assert.equal(validateContact({ ...GRADE, report_url: 'not a link' }).field, 'report_url');
+  const own = validateContact({ ...GRADE, report_url: 'https://dinescores.com/restaurant/joes-grill-0123456789abcdef' });
+  assert.equal(own.field, 'report_url', "DineScores' own page is not the official report");
+  assert.match(own.error, /health department's report/);
+  assert.equal(validateContact({ ...GRADE, report_url: 'https://www.dinescores.com/x' }).field, 'report_url');
+  const ok = validateContact(GRADE);
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.record, {
+    topic: 'grade', message: GRADE.message, email: null, report_url: OFFICIAL, restaurant: GRADE.restaurant, page: null,
+  });
+});
+
+await test('other topics need only a message; fields are cleaned and capped', () => {
+  const r = validateContact({ topic: 'api', message: '  Can we get\r\nhigher limits?\u0007  ', email: ' dev@example.com ', page: '/developers/' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.record, {
+    topic: 'api', message: 'Can we get\nhigher limits?', email: 'dev@example.com', report_url: null, restaurant: null, page: '/developers/',
+  });
+  assert.equal(validateContact({ topic: 'nonsense', message: 'hello there' }).record.topic, 'other');
+  assert.equal(validateContact({ topic: 'other', message: 'hi' }).field, 'message');
+  assert.equal(validateContact({ topic: 'other', message: 'x'.repeat(4001) }).field, 'message');
+  assert.equal(validateContact({ topic: 'other', message: 'hello there', email: 'nope' }).field, 'email');
+  assert.equal(validateContact({ topic: 'other', message: 'hello there', page: 'https://evil.example/' }).record.page, null);
+  assert.equal(validateContact({ topic: 'data', message: 'hello there', report_url: OFFICIAL }).record.report_url, OFFICIAL);
+  assert.equal(validateContact({}).ok, false);
+});
+
+await test('a filled honeypot is answered as sent and stored nowhere', () => {
+  assert.deepEqual(validateContact({ ...GRADE, website: 'http://spam.example' }), { ok: true, spam: true });
+});
+
+await test('the grade form requires the link and says so; the general form lets the visitor pick', () => {
+  const grade = contactFormHtml({ topic: 'grade', page: '/about/' });
+  assert.ok(grade.includes('<input type="hidden" name="topic" value="grade">'));
+  assert.ok(!grade.includes('<select'));
+  assert.match(grade, /type="url" name="report_url"[^>]*required/);
+  assert.match(grade, /name="restaurant"[^>]*required/);
+  assert.match(grade, /A message without it cannot be investigated/);
+  assert.ok(grade.includes('name="page" value="/about/"'));
+  const general = contactFormHtml();
+  assert.equal((general.match(/<option /g) || []).length, CONTACT_TOPICS.length);
+  assert.ok(general.includes('<option value="other" selected>'));
+  assert.ok(!/name="report_url"[^>]*required/.test(general), 'required only once grade is picked (the script)');
+  assert.ok(general.includes('class="hp"') && general.includes('name="website"'));
+});
+
+await test('the page script preselects ?topic= and fills ?restaurant= without breaking', () => {
+  // Run the script against a tiny DOM stand-in and check what it set.
+  const src = CONTACT_SCRIPT.replace(/^<script>|<\/script>$/g, '');
+  const fields = {
+    sel: { value: 'other', addEventListener() {}, querySelector: s => (/value="grade"/.test(s) ? {} : null) },
+    box: { hidden: false },
+    rest: { value: '', required: false },
+    link: { required: false },
+  };
+  const form = {
+    querySelector: s => ({ 'select[name=topic]': fields.sel, '[data-grade-only]': fields.box, '[name=restaurant]': fields.rest, '[name=report_url]': fields.link, '.status': {} })[s] || null,
+    addEventListener() {},
+  };
+  const ctx = {
+    location: { search: '?topic=grade&restaurant=https%3A%2F%2Fdinescores.com%2Frestaurant%2Fx-1' },
+    URLSearchParams, document: { querySelectorAll: () => [form] }, window: {},
+  };
+  vm.runInNewContext(src, ctx);
+  assert.equal(fields.sel.value, 'grade');
+  assert.equal(fields.rest.value, 'https://dinescores.com/restaurant/x-1');
+  assert.equal(fields.box.hidden, false);
+  assert.equal(fields.link.required, true);
+  assert.equal(fields.rest.required, true);
+});
+
+await test('POST stores the message without the IP address and answers JSON', async () => {
+  resetRateLimits();
+  const DB = fakeDb();
+  const res = await onRequest({ request: post({ ...GRADE, email: 'me@example.com', page: '/about/' }), env: { DB } });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('Cache-Control'), /no-store/);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.match(body.note, /check the official report/);
+  const insert = DB.calls.find(c => /INSERT INTO contact_messages/.test(c.sql));
+  assert.ok(insert, 'inserted');
+  const [, created, topic, message, email, reportUrl, restaurant, page] = insert.args;
+  assert.deepEqual([topic, message, email, reportUrl, restaurant, page], ['grade', GRADE.message, 'me@example.com', OFFICIAL, GRADE.restaurant, '/about/']);
+  assert.match(created, /^\d{4}-\d\d-\d\dT/);
+  assert.ok(!JSON.stringify(DB.calls).includes('203.0.113.9'), 'the IP address is never stored');
+  assert.ok(DB.calls.some(c => /DELETE FROM contact_messages WHERE created_at < \?/.test(c.sql)), 'old messages are removed');
+});
+
+await test('a missing table is created, then the message stored', async () => {
+  resetRateLimits();
+  const DB = fakeDb({ missingTable: true });
+  const res = await onRequest({ request: post(GRADE), env: { DB } });
+  assert.equal(res.status, 200);
+  assert.equal(DB.calls.filter(c => /CREATE (TABLE|INDEX) IF NOT EXISTS/.test(c.sql)).length, CONTACT_TABLE_SQL.length);
+  assert.ok(DB.calls.some(c => /INSERT INTO contact_messages/.test(c.sql)));
+});
+
+await test('a form posted without script gets a page back, errors included', async () => {
+  resetRateLimits();
+  const DB = fakeDb();
+  const ok = await onRequest({ request: post({ topic: 'other', message: 'Please add Tulsa' }, { json: false }), env: { DB } });
+  assert.equal(ok.status, 200);
+  assert.match(ok.headers.get('Content-Type'), /text\/html/);
+  const page = await ok.text();
+  assert.match(page, /Message sent/);
+  assert.match(page, /noindex/);
+  const bad = await onRequest({ request: post({ ...GRADE, report_url: '' }, { json: false }), env: { DB: fakeDb() } });
+  assert.equal(bad.status, 400);
+  assert.match(await bad.text(), /official inspection report on the health department&#39;s website/);
+  const multi = new FormData();
+  for (const [k, v] of Object.entries(GRADE)) multi.append(k, v);
+  const req = new Request('https://dinescores.com/api/contact', { method: 'POST', body: multi, headers: { Accept: 'application/json' } });
+  const res = await onRequest({ request: req, env: { DB: fakeDb() } });
+  assert.equal(res.status, 200, 'the page script sends multipart FormData');
+});
+
+await test('brakes: rate limit, daily cap, honeypot, body size, method, D1 down', async () => {
+  resetRateLimits();
+  const env = { DB: fakeDb(), CONTACT_RATE_PER_MIN: '2' };
+  assert.equal((await onRequest({ request: post(GRADE, { ip: '198.51.100.1' }), env })).status, 200);
+  assert.equal((await onRequest({ request: post(GRADE, { ip: '198.51.100.1' }), env })).status, 200);
+  const limited = await onRequest({ request: post(GRADE, { ip: '198.51.100.1' }), env });
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get('Retry-After')) > 0);
+  assert.equal((await onRequest({ request: post(GRADE, { ip: '198.51.100.2' }), env })).status, 200, 'per client');
+
+  resetRateLimits();
+  const full = fakeDb({ count: CONTACT_DAILY_MAX });
+  const capped = await onRequest({ request: post(GRADE), env: { DB: full } });
+  assert.equal(capped.status, 503);
+  assert.ok(!full.calls.some(c => /INSERT/.test(c.sql)));
+
+  resetRateLimits();
+  const trap = fakeDb();
+  const spam = await onRequest({ request: post({ ...GRADE, website: 'x' }), env: { DB: trap } });
+  assert.equal(spam.status, 200);
+  assert.equal((await spam.json()).ok, true);
+  assert.equal(trap.calls.length, 0);
+
+  resetRateLimits();
+  assert.equal((await onRequest({ request: post({ ...GRADE, message: 'x'.repeat(25_000) }), env: { DB: fakeDb() } })).status, 413);
+  const broken = new Request('https://dinescores.com/api/contact', { method: 'POST', body: '{"broken', headers: { 'Content-Type': 'application/json' } });
+  assert.equal((await onRequest({ request: broken, env: { DB: fakeDb() } })).status, 400);
+  const get = await onRequest({ request: new Request('https://dinescores.com/api/contact'), env: {} });
+  assert.equal(get.status, 405);
+  assert.equal((await onRequest({ request: post(GRADE), env: {} })).status, 503);
+  const down = await onRequest({ request: post(GRADE), env: { DB: fakeDb({ failInsert: true }) } });
+  assert.equal(down.status, 503);
+  assert.equal((await down.json()).ok, false);
+});
+
+console.log(`test_contact: ${passed} passed`);

@@ -993,7 +993,7 @@ class ExpansionParseTests(unittest.TestCase):
     KEYS = {'name', 'address', 'city', 'state', 'zip', 'latitude', 'longitude', 'inspection_date',
             'original_score', 'risk_score', 'priority_violations', 'priority_foundation_violations',
             'core_violations', 'total_violations', 'violations', 'inspection_type', 'results',
-            'source', 'source_url', 'source_id', 'metro'}
+            'source', 'source_url', 'source_id', 'metro', 'facility_type'}
 
     def _records(self, key, fixture, since, until):
         cfg = dp.MHD_METRO_JURISDICTIONS[key]

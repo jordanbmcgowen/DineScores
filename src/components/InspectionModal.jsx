@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } from '../api.js';
-import { reopenedLabel } from '../reopened.js';
-import { inspectionForGrade, inspectionTimeline } from '../inspectionTimeline.js';
+import { reopenedDate, reopenedLabel } from '../reopened.js';
+import { facilityKindLabel } from '../facilityKind.js';
+import { inspectionForGrade, inspectionTimeline, ungradedFollowups } from '../inspectionTimeline.js';
 import { gradeMeta } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
 import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount } from '../findings.js';
@@ -138,7 +139,8 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
     const embeddedHistory = () =>
       (Array.isArray(r.h) ? r.h : [])
         .filter(entry => Array.isArray(entry) && entry[0])
-        .map(([date, rs]) => ({ id: `${r.i}_${date}`, date, rs: rs || 0, type: '' }));
+        .map(([date, rs, flag]) => ({ id: `${r.i}_${date}${flag === 'r' ? '_reopen' : ''}`, date, rs: rs || 0,
+          type: flag === 'r' ? 'Reopening' : '' }));
     (async () => {
       const h = await fetchHistoryFromApi(r.i);
       setHistory(h && h.length > 0 ? h : embeddedHistory());
@@ -161,9 +163,14 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const grade = r.vg;
   const meta = gradeMeta(grade);
   const officialUrl = detail?.url ?? r.url;
-  const followups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
-  const latestClearance = followups.find(f => f.date >= (r.d || ''));
+  const allFollowups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
+  const latestClearance = allFollowups.find(f => f.date >= (r.d || ''));
+  // A clearance newer than every scored visit is the visit the grade counts
+  // (2026-12-10: one letter above the grade before it).
+  const reopenedLatest = !!reopenedDate(r) && reopenedDate(r) === r.d;
+  const followups = ungradedFollowups(history, allFollowups, reopenedLatest ? [r.d] : []);
   // The header tag: the fetched follow-up, else the record's own `ro` / `fx`.
+  const kindLabel = facilityKindLabel(r);   // 'School', 'Hospital' ... for a kitchen that is not a restaurant
   const reopenTag = reopenedLabel(latestClearance
     ? { d: r.d, [latestClearance.status === 'violations_corrected' ? 'fx' : 'ro']: latestClearance.date }
     : r);
@@ -205,12 +212,14 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const latestFindings = latestLines ? inspectionFindings(latestLines, summaries) : summaries;
   const latestNote = gradeReport && latestLines && findingCount(latestLines) === 0
     ? emptyFindingsNote(gradeReport)
-    : summaries.length === 0 && Number(r.rs) < 100 ? 'unpublished' : 'clean';
+    : reopenedLatest && summaries.length === 0 ? 'reopened'
+      : summaries.length === 0 && Number(r.rs) < 100 ? 'unpublished' : 'clean';
   const serious = latestFindings.filter(v => v.severity === 'CRITICAL').length;
   const headline = !summariesReady
     ? null
     : latestFindings.length === 0
-      ? latestNote === 'unpublished' ? 'Findings not itemized online' : 'No violations listed'
+      ? latestNote === 'reopened' ? 'Cleared to reopen'
+        : latestNote === 'unpublished' ? 'Findings not itemized online' : 'No violations listed'
       : serious > 0
         ? `Last scored visit: ${plural(serious, 'serious issue')}`
         : `Last scored visit: ${plural(latestFindings.length, 'issue')}, none serious`;
@@ -278,6 +287,11 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               </span>
               {meta.label}
             </div>
+            {kindLabel && (
+              <span className="relative ml-2 inline-flex items-center rounded-full bg-white/80 dark:bg-black/25 text-slate-800 dark:text-slate-100 px-3 py-1 text-[13px] font-bold align-middle">
+                {kindLabel}
+              </span>
+            )}
             {reopenTag && (
               <span className="relative ml-2 inline-flex items-center rounded-full bg-white/80 dark:bg-black/25 text-emerald-800 dark:text-emerald-200 px-3 py-1 text-[13px] font-bold align-middle">
                 {reopenTag}
@@ -296,7 +310,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               {r.a}, {r.c}{r.z ? ` ${r.z}` : ''}
             </a>
             <p className="relative mt-0.5 text-[13px] font-medium opacity-80 tabular-nums">
-              Last scored {formatDate(r.d)} · {plural(inspections, 'inspection')} on file
+              {reopenedLatest ? 'Cleared to reopen' : 'Last scored'} {formatDate(r.d)} · {plural(inspections, 'inspection')} on file
             </p>
           </header>
 
@@ -312,7 +326,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
             {followups.length > 0 && (
               <Panel>
                 <h3 className="font-display font-bold text-[19px] tracking-tight">
-                  {latestClearance ? latestClearance.label : 'Earlier follow-ups'}
+                  {followups.find(f => f.date >= (r.d || ''))?.label || 'Earlier follow-ups'}
                 </h3>
                 <p className="text-sm mt-1">These follow-ups did not issue a new score. The grade reflects scored inspections.</p>
                 <ul className="mt-2 space-y-2">
@@ -459,6 +473,16 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                         No violations cited on this visit.
                       </p>
                     </div>
+                  ) : (selected ? emptyFindingsNote(selected) : latestNote) === 'reopened' ? (
+                    <div className="py-4 px-1">
+                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                        The health department cleared this place to reopen.
+                      </p>
+                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                        It published no score or findings for the visit, so DineScores counts it one letter above the grade before it.{' '}
+                        <a className="underline font-semibold" href="/about/#reopenings">How reopenings are graded</a>
+                      </p>
+                    </div>
                   ) : (
                     <div className="py-4 px-1">
                       <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
@@ -551,7 +575,9 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                           ) : (
                             <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
                               {[insp.type, insp.os != null && insp.os !== '' ? `Official score ${insp.os}` : '', Array.isArray(insp.v)
-                                ? (findingCount(insp.v) ? plural(findingCount(insp.v), 'finding') : emptyFindingsNote(insp) === 'clean' ? 'No findings' : '')
+                                ? (findingCount(insp.v) ? plural(findingCount(insp.v), 'finding')
+                                  : emptyFindingsNote(insp) === 'clean' ? 'No findings'
+                                    : emptyFindingsNote(insp) === 'reopened' ? 'One letter above the grade before' : '')
                                 : ''].filter(Boolean).join(' · ')}
                             </div>
                           )}
@@ -583,6 +609,13 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
 
             <p className="px-2 text-[11.5px] text-slate-500 dark:text-slate-400">
               Data: {(detail?.src ?? r.src) || 'official health department records'}
+              {' · '}
+              <a
+                className="underline"
+                href={`/contact/?topic=grade&restaurant=${encodeURIComponent(r.i ? `https://dinescores.com/restaurant/${r.i}` : [r.n, r.c, r.s].filter(Boolean).join(', '))}`}
+              >
+                Think this grade is wrong?
+              </a>
             </p>
           </div>
         </div>

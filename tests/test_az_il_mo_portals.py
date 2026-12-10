@@ -183,7 +183,8 @@ class ConfigTest(unittest.TestCase):
                 row('GROUNDS', 'School Grounds-Small', program='School'),
                 row('COMPLAINT', 'Eating-Sml (0-30)', purpose='Complaint')]
         self.assertEqual(self._kept(YAV, rows),
-                         ['SMALL', 'TYPE3', 'RETAIL', 'MEAT', 'BAR', 'BAKERY', 'RECHECK', 'AGAIN'])
+                         ['SMALL', 'TYPE3', 'RETAIL', 'MEAT', 'BAR', 'BAKERY', 'RECHECK', 'AGAIN',
+                          'HOSPITAL', 'SCHOOL', 'DAYCARE'])     # institutional kitchens ship since 2026-12-09
 
     def test_dekalb_row_filters(self):
         row = lambda iid, permit, **kw: self._row(iid, permit, state='IL',   # noqa: E731
@@ -203,7 +204,9 @@ class ConfigTest(unittest.TestCase):
                 row('DAYCARE', 'Class B No Catering', name='Little Sprouts Day Care'),
                 row('NURSING', 'Class C', name='Oak Crest Nursing Home'),
                 row('COMPLAINT', 'Class C', purpose='Complaint')]
-        self.assertEqual(self._kept(DEK, rows), ['B', 'C', 'HALF', 'GROCERY', 'FOLLOW', 'PIZZA', 'CHURCHS'])
+        # a school, day care or nursing home kitchen ships since 2026-12-09; a church's does not
+        self.assertEqual(self._kept(DEK, rows), ['B', 'C', 'HALF', 'GROCERY', 'FOLLOW', 'PIZZA', 'CHURCHS',
+                                                 'SCHOOL', 'DAYCARE', 'NURSING'])
 
     def test_johnson_row_filters(self):
         row = self._row
@@ -217,7 +220,7 @@ class ConfigTest(unittest.TestCase):
                 row('FUNDRAISER', 'Not-for-profit and/or fundraiser'),
                 # a licence holder's mailing address in Kansas
                 row('KANSAS', 'Medium Risk Priority', state='KS')]
-        self.assertEqual(self._kept(JOH, rows), ['HIGH', 'MEDIUM', 'LOW'])
+        self.assertEqual(self._kept(JOH, rows), ['HIGH', 'MEDIUM', 'LOW', 'SCHOOL'])   # since 2026-12-09
 
     def test_christian_row_filters(self):
         row = lambda iid, permit, **kw: self._row(iid, permit, **{'itype': 'Food Inspection Report', **kw})  # noqa: E731
@@ -231,7 +234,7 @@ class ConfigTest(unittest.TestCase):
                     itype='Seasonal or Temporary Food Inspection'),
                 row('SEASONAL2', 'Seasonal Food License'),
                 row('ELSEWHERE', 'Food Service/Restaurant (high)', state='AR')]
-        self.assertEqual(self._kept(CHR, rows), ['HIGH', 'MED', 'STORE', 'SPELLED'])
+        self.assertEqual(self._kept(CHR, rows), ['HIGH', 'MED', 'STORE', 'SPELLED', 'SCHOOL'])  # since 2026-12-09
 
     def test_the_reader_never_moves_a_form_tier_or_an_official_score(self):
         import jev_reader as jr
@@ -290,8 +293,11 @@ class FetchTest(unittest.TestCase):
                 row('FOLLOW', 'Class C', 'Follow-Up', 0, 'Sycamore'),
                 row('SCHOOL', 'Class C', 'Routine', None, 'Genoa', name='Genoa Elementary School'),
                 row('TRUCK', 'Class B No Catering', 'Routine', None, 'Mobile Truck')]
-        recs = self._fetch(DEK, rows, {'A': [D_RAW, D_ICE, D_THAW, D_DATE, D_LEAK, D_CFPM], 'FOLLOW': [D_CFPM]})
-        self.assertEqual(sorted(recs), ['A', 'FOLLOW'])
+        recs = self._fetch(DEK, rows, {'A': [D_RAW, D_ICE, D_THAW, D_DATE, D_LEAK, D_CFPM], 'FOLLOW': [D_CFPM],
+                                       'SCHOOL': [D_CFPM]})
+        # the school kitchen ships since 2026-12-09, tagged
+        self.assertEqual(sorted(recs), ['A', 'FOLLOW', 'SCHOOL'])
+        self.assertEqual(dp.record_facility_kind(recs['SCHOOL']), 'school')
         a = recs['A']
         self.assertEqual([v[1] for v in a['violations']],
                          ['priority', 'core', 'priority_foundation', 'priority_foundation', 'priority', 'core'])
@@ -307,8 +313,10 @@ class FetchTest(unittest.TestCase):
                 row('CLEAN', 'Low Risk Priority', 'Routine', 100, 'Knob'),
                 row('FOLLOW', 'High Risk Priority', 'Follow-Up', 65, 'Warrensburg'),
                 row('SCHOOL', 'School', 'Routine', 98, 'Holden')]
-        recs = self._fetch(JOH, rows, {'A': [J_FAN, J_DOOR, J_RAID], 'CLEAN': []})
-        self.assertEqual(sorted(recs), ['A', 'CLEAN'])
+        recs = self._fetch(JOH, rows, {'A': [J_FAN, J_DOOR, J_RAID], 'CLEAN': [], 'SCHOOL': [J_FAN]})
+        # the school ships since 2026-12-09 on the county's score, tagged by its permit type
+        self.assertEqual(sorted(recs), ['A', 'CLEAN', 'SCHOOL'])
+        self.assertEqual((recs['SCHOOL']['risk_score'], dp.record_facility_kind(recs['SCHOOL'])), (98, 'school'))
         a = recs['A']
         # the county's score, whatever the lines add up to
         self.assertEqual((a['risk_score'], a['original_score']), (65, 65))

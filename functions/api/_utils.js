@@ -179,6 +179,9 @@ export function toCompactRecord(row) {
     ic: row.inspection_count,
     src: row.source,
     url: row.source_url,
+    // A school's, hospital's or care home's kitchen (src/facilityKind.js);
+    // absent for restaurants, so the payload does not grow.
+    k: row.kind || undefined,
   };
 }
 
@@ -209,12 +212,15 @@ export function toLiteRecord(row) {
     ic: row.inspection_count,
     src: row.source,
     url: row.source_url,
+    // A school's, hospital's or care home's kitchen (src/facilityKind.js);
+    // absent for restaurants, so the payload does not grow.
+    k: row.kind || undefined,
   };
 }
 
 export const LITE_COLUMNS =
   'id,name,address,city,state,zip,lat,lng,metro,inspection_date,' +
   'original_score,risk_score,weighted_score,vetted_grade,infractions,' +
-  'inspection_count,source,source_url';
+  'inspection_count,source,source_url,kind';
 
 export { parseJson };

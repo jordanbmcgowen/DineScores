@@ -169,7 +169,8 @@ class VerdictTests(unittest.TestCase):
 
     def _chicago(self, results, violations=''):
         return {'dba_name': 'Test Cafe', 'inspection_date': '2026-11-10T00:00:00.000', 'results': results,
-                'violations': violations, 'address': '1 N State St', 'inspection_id': results}
+                'violations': violations, 'address': '1 N State St', 'inspection_id': results,
+                'facility_type': 'Restaurant'}
 
     def test_chicago_skips_non_inspections_and_caps_a_fail(self):
         rows = [self._chicago('Out of Business'), self._chicago('No Entry'), self._chicago('Not Ready'),

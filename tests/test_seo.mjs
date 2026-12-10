@@ -62,6 +62,13 @@ await test('escaping: HTML and JSON-LD cannot be broken out of', () => {
   for (const m of page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(m[1]);
 });
 
+await test('restaurant page: a grade report link that names the page', () => {
+  const page = renderRestaurant(ROW, [], null);
+  const m = page.match(/href="\/contact\/\?topic=grade&amp;restaurant=([^"]+)">Tell us<\/a>/);
+  assert.ok(m, 'links the contact form with the grade topic');
+  assert.equal(decodeURIComponent(m[1]), `https://dinescores.com${restaurantPath(ROW.id, ROW.name)}`);
+});
+
 await test('restaurant page: canonical URL renders, with grade, violations and history', async () => {
   const canonical = restaurantPath(ROW.id, ROW.name);
   const env = {
@@ -407,7 +414,26 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.match(privacy, /rounded out to a fixed grid/);
   assert.match(privacy, /Global Privacy Control/);
   assert.match(privacy, /tools\.google\.com\/dlpage\/gaoptout/);
-  assert.ok(privacy.includes('mailto:contact@dinescores.com'));
+  assert.ok(!privacy.includes('mailto:'), 'contact goes through the form, not an address that may not forward');
+  assert.ok(privacy.includes('href="/contact/"') && /deleted within a year/.test(privacy) && /not stored with the message/.test(privacy));
+  assert.ok(dev.includes('href="/contact/?topic=api">get in touch</a>'), 'the API terms say how to get in touch');
+  assert.ok(dev.includes('class="cta" href="/contact/?topic=api"'), 'a contact button at the end of the developers page');
+  const about = fs.readFileSync(path.join(out, 'about/index.html'), 'utf8');
+  assert.ok(about.indexOf("Start from the department's own score") < about.indexOf("Inspector's notes take points off")
+    && about.indexOf("Inspector's notes take points off") < about.indexOf('sets a ceiling'), 'the score in the order it is worked out');
+  assert.match(about, /comments only/);
+  assert.ok(about.includes('id="reopenings"') && /an F becomes a C, a C becomes a B, and a B or an A becomes an A/.test(about));
+  assert.ok(about.includes('id="report"') && about.includes('action="/api/contact"'), 'a grade form at the end');
+  assert.ok(about.includes('<input type="hidden" name="topic" value="grade">'));
+  assert.match(about, /name="report_url"[^>]*required/);
+  assert.match(about, /Include a link to the official inspection report on the health department's website/);
+  const faq = JSON.parse(about.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.ok(faq.mainEntity.some(q => /cleared to reopen/.test(q.name)));
+  const contact = fs.readFileSync(path.join(out, 'contact/index.html'), 'utf8');
+  assert.ok(contact.includes('<select name="topic">') && contact.includes('value="grade"'));
+  assert.ok(!/name="report_url"[^>]*required/.test(contact), 'the link is required only once grade is picked');
+  assert.ok(pages.includes('https://dinescores.com/contact/'));
+  for (const page of [about, contact, dev, privacy]) assert.ok(page.includes('<a href="/contact/">Contact</a>'), 'footer link');
   // No owner's name or GitHub account on any page the build writes.
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(
     (e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);

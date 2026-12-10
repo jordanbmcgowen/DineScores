@@ -1,5 +1,6 @@
 import { INSPECTION_HISTORY_ORDER } from './inspection_order.js';
 import { readFollowups } from './followups.js';
+import { isReopening, ungradedFollowups } from '../../src/inspectionTimeline.js';
 /**
  * The public, read-only DineScores API (/api/v1/*) and the logic the MCP
  * server (/mcp) calls. One place for the queries and the public record shape,
@@ -17,6 +18,7 @@ import { readFollowups } from './followups.js';
  */
 import { SITE, STATE_NAMES, displayName, restaurantPath } from './seo.js';
 import { findingTitle, severityLabel } from '../../src/findingText.js';
+import { facilityKind } from '../../src/facilityKind.js';
 import { parseJson } from '../api/_utils.js';
 
 export const API_VERSION = '1.0.0';
@@ -52,7 +54,7 @@ const LOW_SCORE_MONTHS = 18;     // "lowest scores" counts recent inspections on
 const LIST_COLUMNS =
   'id,name,address,city,state,zip,lat,lng,inspection_date,original_score,' +
   'risk_score,weighted_score,vetted_grade,infractions,inspection_count,' +
-  'source,source_url';
+  'source,source_url,kind';
 
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -153,6 +155,10 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     city: row.city || null,
     state: row.state || null,
     zip: row.zip || null,
+    // 'restaurant', or the kind of institutional kitchen: 'school',
+    // 'childcare', 'hospital', 'care' (a care home) or 'senior' (a senior
+    // meal site). They are inspected and graded the same way.
+    facility_type: facilityKind({ k: row.kind, n: row.name, s: row.state }) || 'restaurant',
     latitude: Number.isFinite(row.lat) ? row.lat : null,
     longitude: Number.isFinite(row.lng) ? row.lng : null,
     grade,
@@ -172,6 +178,9 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     out.grade_note = 'Graded F despite the score because the report notes pests, sewage, a closure or a failed inspection.';
   } else if (grade === 'C' && Number.isFinite(score) && score >= 80) {
     out.grade_note = 'Graded C despite the score because the report notes dead or trapped pests or ants, or the latest inspection was a conditional pass.';
+  }
+  if (history && history.some(h => h.inspection_date === row.inspection_date && isReopening(h))) {
+    out.grade_note = 'The latest visit cleared the restaurant to reopen. The department published no score for it, so DineScores counts it one letter above the grade before it.';
   }
   if (distance !== null) out.distance_miles = Math.round(distance * 100) / 100;
   if (history) {
@@ -205,7 +214,7 @@ export async function getRestaurant(db, id) {
       ORDER BY ${INSPECTION_HISTORY_ORDER} LIMIT ${LIMITS.history}`
   ).bind(row.id).all(), readFollowups(db, row.id, restaurantPath(row.id, row.name))]);
   const restaurant = publicRestaurant(row, { history: results || [] });
-  restaurant.ungraded_followups = followups.map(({ path, ...f }) => ({
+  restaurant.ungraded_followups = ungradedFollowups(results || [], followups).map(({ path, ...f }) => ({
     ...f, dinescores_url: SITE + path,
   }));
   return { restaurant };

@@ -287,12 +287,17 @@ class WindowTests(DentonBase):
         records, _ = run_fetch(since='2026-10-04', rows=rows, count=count)
         self.assertEqual(len(records), 13)
 
-    def test_school_and_child_care_names_are_dropped(self):
+    def test_school_and_child_care_kitchens_ship_tagged(self):
+        # Since 2026-12-09; a school's concession stand stays out.
         rows = _load('sql_rows.json')
         rows['result']['records'][1]['Name'] = 'DENTON ISD - STRICKLAND MIDDLE SCHOOL'
         rows['result']['records'][0]['Name'] = 'PRIMROSE SCHOOL OF DENTON'
         records, _ = run_fetch(since='2026-10-28', rows=rows)
-        self.assertEqual(records, [])
+        self.assertEqual(sorted(dp.record_facility_kind(r) for r in records), ['childcare', 'school'])
+        rows = _load('sql_rows.json')
+        rows['result']['records'][1]['Name'] = 'DENTON ISD - BRASWELL HIGH SCHOOL CONCESSION'
+        records, _ = run_fetch(since='2026-10-28', rows=rows)
+        self.assertNotIn('den_1610-0672_20261028', _by_id(records))
         # A 'Mobile' in a Denton name is kept: every row has a fixed address, so the
         # source does not say the unit is mobile.
         rows = _load('sql_rows.json')

@@ -80,12 +80,14 @@ class JeffersonCountyALTest(unittest.TestCase):
                          ('1031 MONTGOMERY HWY', 'Vestavia Hills', '35216'))
         self.assertEqual(dp._jcdh_split_address('4000 MORGAN RD MCCALLA 35111')[1], 'McCalla')
         self.assertIsNone(dp._jcdh_split_address('NO ZIP HERE'))
-        for name in ('KIDZ KINGDOM LEARNING CENTER', 'WEE WILLIES CHILD DEVELOPMENT CENTER',
-                     'CLAY SENIOR ACTIVITY CENTER', 'RUSTYS BARBEQUE - CATERING', 'EL TACO LOCO TRUCK #1',
-                     'LEEDS PRIMARY SCHOOL', 'DOLLAR GENERAL #31793', 'OAK KNOLL HEALTH & REHAB'):
+        for name in ('RUSTYS BARBEQUE - CATERING', 'EL TACO LOCO TRUCK #1', 'DOLLAR GENERAL #31793',
+                     'LEEDS HIGH SCHOOL CONCESSION'):
             self.assertFalse(dp._jcdh_ships(name), name)
+        # school, child-care, senior and care-home kitchens ship since 2026-12-09
         for name in ('EAST OF THE MISSISSIPPI DINER', 'SAMFORD UNIVERSITY CHICK-FIL-A', 'TRATTORIA CENTRALE',
-                     'HISSHO SUSHI @ CHILDRENS OF ALABAMA', 'WAFFLE HOUSE #664'):
+                     'HISSHO SUSHI @ CHILDRENS OF ALABAMA', 'WAFFLE HOUSE #664',
+                     'KIDZ KINGDOM LEARNING CENTER', 'WEE WILLIES CHILD DEVELOPMENT CENTER',
+                     'CLAY SENIOR ACTIVITY CENTER', 'LEEDS PRIMARY SCHOOL', 'OAK KNOLL HEALTH & REHAB'):
             self.assertTrue(dp._jcdh_ships(name), name)
 
     def _run(self, listed, pages, since='2026-03-01'):
@@ -106,7 +108,8 @@ class JeffersonCountyALTest(unittest.TestCase):
             # Listed but not on its page: unread and held.
             {'permit': '29966', 'insp': '3', 'score': 90, 'name': 'TPS TO GO PIZZA',
              'address': '9394 HWY 31 N KIMBERLY 35091', 'date': '2026-11-20'},
-            {'permit': '1', 'insp': '1', 'score': 95, 'name': 'LEEDS PRIMARY SCHOOL',
+            # Out of scope by name: never read.
+            {'permit': '1', 'insp': '1', 'score': 95, 'name': 'EL TACO LOCO TRUCK #1',
              'address': '1 MAIN ST LEEDS 35094', 'date': '2026-11-01'},
         ]
         pages = {url.format('17727', '74'): _read('detail_17727.html'),

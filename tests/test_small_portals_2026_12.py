@@ -217,7 +217,7 @@ class ConfigTest(unittest.TestCase):
                 row('SPLASH', 'Splash Pad', program='Pool/Spa'),
                 row('HAULER', 'Liquid Waste Hauler', program='Septic Pumper'),
                 row('SCHOOL', 'Serving Kitchen', name='Rio Rico Elementary School')]
-        self.assertEqual(self._kept(SCZ, rows), ['C3', 'C2', 'AGAIN'])
+        self.assertEqual(self._kept(SCZ, rows), ['C3', 'C2', 'AGAIN', 'SCHOOL'])   # schools since 2026-12-09
 
     def test_chatham_row_filters(self):
         row = lambda iid, permit, **kw: self._row(   # noqa: E731
@@ -227,7 +227,7 @@ class ConfigTest(unittest.TestCase):
                 row('SCHOOL', 'Class IV', name='Colchester Elementary School'),
                 row('CARE', 'Class IV', name='Harrington Court Nursing and Rehab'),
                 row('FAIR', 'Temporary Event')]
-        self.assertEqual(self._kept(CHA, rows), ['II', 'III', 'IV'])
+        self.assertEqual(self._kept(CHA, rows), ['II', 'III', 'IV', 'SCHOOL', 'CARE'])   # since 2026-12-09
 
     def test_oak_park_row_filters(self):
         row = lambda iid, permit, **kw: self._row(iid, permit, **{'program': 'Retail Food', **kw})   # noqa: E731
@@ -236,7 +236,7 @@ class ConfigTest(unittest.TestCase):
                 row('SCHOOL', 'PRIVATE SCHOOL'), row('DAYCARE', 'DAY CARE'),
                 row('PIZZA', 'RESTAURANT', name='Old School Pizza'),
                 row('FOLLOW', 'RESTAURANT', purpose='Follow-Up')]
-        self.assertEqual(self._kept(OAK, rows), ['REST', 'MARKET', 'PIZZA'])
+        self.assertEqual(self._kept(OAK, rows), ['REST', 'MARKET', 'SCHOOL', 'DAYCARE', 'PIZZA'])   # since 2026-12-09
 
     def test_montgomery_row_filters(self):
         row = self._row
@@ -246,7 +246,7 @@ class ConfigTest(unittest.TestCase):
                 row('FAIR', 'Food - Temporary'),
                 row('SCHOOL', 'Food - Annual High (Category 1)', name='Hillsboro High School'),
                 row('CHURCH', 'Food - Annual Low (Category 3)', name='St. Agnes Catholic Church')]
-        self.assertEqual(self._kept(MON, rows), ['HIGH', 'LOW'])
+        self.assertEqual(self._kept(MON, rows), ['HIGH', 'LOW', 'SCHOOL'])   # schools since 2026-12-09
 
     def test_tehama_row_filters(self):
         row = lambda iid, permit, **kw: self._row(   # noqa: E731
@@ -264,7 +264,8 @@ class ConfigTest(unittest.TestCase):
                 row('TANK', 'FIRST UNDERGROUND STORAGE TANK', program='UNDERGROUND STORAGE TANK',
                     itype='CUPA UST Program'),
                 row('WELL', 'TRANSIENT WATER SYSTEM', program='PUBLIC WATER', itype='Water Systems')]
-        self.assertEqual(self._kept(TEH, rows), ['SMALL', 'BIG', 'BAKERY', 'MARKET', 'LIMITED', 'BAR'])
+        self.assertEqual(self._kept(TEH, rows), ['SMALL', 'BIG', 'BAKERY', 'MARKET', 'LIMITED', 'BAR',
+                                                 'SCHOOL', 'SATELLITE'])   # school kitchens since 2026-12-09
 
     def test_monroe_wi_row_filters(self):
         row = lambda iid, permit, **kw: self._row(   # noqa: E731
@@ -280,7 +281,7 @@ class ConfigTest(unittest.TestCase):
                 row('VENDING', 'Vending Machine Operator'),
                 row('POOL', '', program='Recreational Water', itype='1A - Recreational Water Inspection'),
                 row('AWAY', 'Retail Food - Serving Meals, Simple', state='MN')]
-        self.assertEqual(self._kept(MWI, rows), ['MEALS', 'DELI'])
+        self.assertEqual(self._kept(MWI, rows), ['MEALS', 'DELI', 'SCHOOL'])   # schools since 2026-12-09
 
     def test_the_reader_never_moves_a_form_tier_or_an_official_score(self):
         import jev_reader as jr
@@ -354,8 +355,9 @@ class FetchTest(unittest.TestCase):
         row = lambda *a, **kw: self._row(*a, **{'program': 'Retail Food', **kw})   # noqa: E731
         rows = [row('A', 'RESTAURANT', 'Routine', None, 'OAK PARK'),
                 row('SCHOOL', 'PRIVATE SCHOOL', 'Routine', None, 'Oak Park')]
-        recs = self._fetch(OAK, rows, {'A': [O_HANDS, O_TOWELS, O_SOUP, O_FLIES, O_VENTS]})
-        self.assertEqual(sorted(recs), ['A'])
+        recs = self._fetch(OAK, rows, {'A': [O_HANDS, O_TOWELS, O_SOUP, O_FLIES, O_VENTS], 'SCHOOL': [O_VENTS]})
+        self.assertEqual(sorted(recs), ['A', 'SCHOOL'])     # the school since 2026-12-09
+        self.assertEqual(dp.record_facility_kind(recs['SCHOOL']), 'school')
         a = recs['A']
         self.assertEqual([v[1] for v in a['violations']][:3], ['priority', 'priority_foundation', 'priority'])
         self.assertEqual((a['city'], a['source']), ('Oak Park', 'Oak Park IL Health Dept'))
@@ -395,8 +397,9 @@ class FetchTest(unittest.TestCase):
         rows = [row('A', 'Retail Food - Serving Meals, Complex', 'Routine', 0, 'SPARTA'),
                 row('FOLLOW', 'Retail Food - Serving Meals, Complex', 'Follow-Up', 0, 'Sparta'),
                 row('SCHOOL', 'DPI School, Production', 'Routine', 0, 'Tomah')]
-        recs = self._fetch(MWI, rows, {'A': [W_FLOOR, W_GAP, W_DATE]})
-        self.assertEqual(sorted(recs), ['A'])
+        recs = self._fetch(MWI, rows, {'A': [W_FLOOR, W_GAP, W_DATE], 'SCHOOL': [W_FLOOR]})
+        self.assertEqual(sorted(recs), ['A', 'SCHOOL'])     # the school since 2026-12-09
+        self.assertEqual(dp.record_facility_kind(recs['SCHOOL']), 'school')
         a = recs['A']
         self.assertTrue(all('Corrective Actions' not in v[2] for v in a['violations']))
         # items 39 (C), 51 (P: no air gap), 23 (Pf)

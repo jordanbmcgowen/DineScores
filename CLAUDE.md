@@ -343,7 +343,8 @@ Cloudflare Pages builds on deploy, serves public/
   and `view_report` (with `via`), `open_stack`, `sort_change`,
   `theme_toggle` (plus a `theme` user property), `share`, `directions`,
   `official_record`, `finding_expand`, `select_inspection` (with `via` and
-  `latest`). The restaurant, city and state pages
+  `latest`), and `contact_submit` (its `topic` only, from the contact form's
+  script). The restaurant, city and state pages
   send events too, from links marked with `evAttrs` (`functions/_lib/seo.js`;
   one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
   `restaurant_page`, `city_page`), `official_record` (via `page`,
@@ -360,6 +361,27 @@ Cloudflare Pages builds on deploy, serves public/
   `build_seo.mjs`) describes all of this: change it with the events. The
   map links to it from the end of the results list (`siteLinks`). Tests:
   `node tests/test_analytics.mjs`.
+- **Contact form** (2026-12-10, owner's ask): `/contact/` (every topic)
+  and the grade-only form at the end of `/about/` (`#report`) post to
+  `functions/api/contact.js`, which stores the message in D1
+  `contact_messages` (topic, message, optional email, report link,
+  restaurant, page, time, status 'new'; NEVER the IP, used only in memory
+  for the 5-a-minute rate limit). A grade report must carry a link to the
+  health department's own report; a dinescores.com link is refused
+  (`validateContact`, `functions/_lib/contact.js`, which also builds the
+  form and its script: `?topic=` and `?restaurant=` prefill it). Brakes: a
+  honeypot (`website`, answered as sent, stored nowhere), a 20 KB body,
+  `CONTACT_DAILY_MAX` (500) a UTC day, and messages older than a year are
+  deleted on each insert. The table is created by
+  `data/d1_seed_2026-12-10_contact_messages.sql.gz` and, if missing, by the
+  function itself. Every "get in touch" links it: the page footer, the map's
+  site links, the developers page (button at the end, `?topic=api`), the
+  privacy page (the old `contact@dinescores.com` mailto was never confirmed
+  to forward and is gone), the restaurant page and card ("Think this grade
+  is wrong?", `?topic=grade&restaurant=<page>`), OpenAPI `info.contact`.
+  The repository is public: messages are read through D1 (the Monday health
+  check, `docs/refresh-health.md`), never printed in an Actions log or
+  summary. Tests: `node tests/test_contact.mjs`.
 - **Pipeline**: one file, `dinescores_pipeline.py`. One `fetch_<city>()`
   per source (Socrata, ArcGIS, state portals, SNHD, MyHealthDepartment
   scraper for DFW). Seattle/King County is Socrata dataset `r878-4sxa`
@@ -1103,10 +1125,65 @@ read yet. The ones worth building next:
   `ws` weighted, `vg` grade, `inf` infraction chips, `vs` violation
   summaries, `h` score history, `i` restaurant id, `ic` inspection count,
   `ro` / `fx` the date of an ungraded follow-up newer than `d` (a reopening
-  clearance / a follow-up that found every cited item corrected; tags,
-  never a grade).
+  clearance / a follow-up that found every cited item corrected; tags), an
+  `h` entry `[date, score, 'r']` a counted reopening (see the reopenings
+  invariant), `k` the kind of a kitchen that is not a restaurant
+  (`school`, `childcare`, `hospital`, `care`, `senior`; absent for a
+  restaurant; D1 `restaurants.kind`, see the institutional-kitchens
+  invariant).
   `make_restaurant_id(name, address, city)` is the stable join key across
   data.js, D1, and the API — don't change its inputs.
+- **Schools, child care, hospitals, care homes and senior meal sites ship,
+  graded like any restaurant and tagged with their kind** (owner,
+  2026-12-09: "schools and hospitals shouldn't be left out"). Until then
+  nearly every fetcher dropped them by permit type or by name; many
+  per-source notes below and in the README still say "schools ... go by
+  name / type": read those as "schools ship, tagged" unless the note is one
+  of the exceptions here. They are inspected on the same form by the same
+  inspectors and are not graded on a curve. Each record carries its kind:
+  the agency's type where a fetcher has one (`facility_type` on the record,
+  or `facility_kind` set outright: Chicago, Harris, North Carolina types 5 /
+  11 / 12 / 16, Garland programs 1607 / 1608 / 1611 / 1612, Alabama's typed
+  queries (`AL_KIND_TYPES`), Abilene's permit classes, McKinney's school
+  layer, Sonoma's 3S element, Sioux Falls, Anne Arundel, Marion County IN,
+  Mississippi, the Hedgerow and MHD permit types), else the name
+  (`institution_kind`, mirrored by `src/facilityKind.js` for D1 rows written
+  before the column; `tests/fixtures/facility_kinds.json` feeds both tests).
+  The kind ships as data.js `k`, D1 `restaurants.kind` (added by
+  `ALTER TABLE` in the refresh, Orange County poll, seed-load and setup
+  workflows; SQLite has no IF NOT EXISTS, so "duplicate column" means done),
+  API `k` and public API `facility_type`; the card, list rows, search
+  results and restaurant pages say "School", "Hospital" ..., and the page's
+  JSON-LD type follows. **The API selects `kind`: add the column to D1
+  BEFORE deploying code that reads it** (dispatch `load-d1-seeds.yml` with a
+  glob that matches nothing). Old scope rules go through
+  `scope_name_excluded` / `scope_type_excluded`, which let a kind through
+  unless the text still matches once its kind words and host words
+  (church, district, cafeteria, fee-exempt ...) are blanked out, so "St.
+  Paul Lutheran Church" stays out and "St. Paul Lutheran School" ships.
+  **Still out everywhere** (`INSTITUTION_EXCLUDED_RE`, `_tp_institutional`):
+  jails, prisons and detention centres, food pantries and banks, shelters,
+  summer feeding sites, group, foster and in-home day-care homes (private
+  residences), a school's concession stand or a district's food warehouse,
+  and every mobile, temporary, vending or non-food permit as before; church,
+  lodge and other fee-exempt kitchens that name no kind. Name-only words
+  that look like a kind and are not (`_KIND_NOISE_RE`): Old School, cooking
+  and driving schools, car care. 'ISD' counts as a school in Texas only
+  ('Palazzo Isd' is a Las Vegas suite). **Not changed yet** (each needs a
+  sample of the agency's type values first): Vermont's licence whitelist,
+  Maine's `ME_SHIP_TYPE_RE`, Baltimore's `BAL_SHIP_CODES`, San Bernardino's
+  'Public Eating Pl' permit filter, Albuquerque's inspection type and Rhode
+  Island's 'Seats' licences; there schools still ship only where an agency
+  files them under the restaurant type. Known gaps: Alabama drops a place
+  whose street has no number ('One Hospital Drive'), and a kitchen whose
+  name names no kind ships untagged (an El Paso career academy's food
+  service). **Backfill only the kitchens** with `refresh-data.yml`'s
+  `kinds_only` input (with `since_date` and `until_date`,
+  `BACKFILL_KINDS_ONLY`, `_kinds_only`): the MyHealthDepartment rows, the
+  publicportals facilities and North Carolina's report postbacks of places
+  with no kind are never read, every other record with no kind is dropped
+  before Jev, and no source's recorded latest moves. Tests:
+  `tests/test_facility_kind.py`, `node tests/test_facility_kind.mjs`.
 - **Every report of a day is stored; the grade counts each day once, at its
   worst** (since 2026-12-08). Several permits can share a name and an address
   (Disneyland's food stands, a grocery's deli and bakery counters), so they
@@ -1378,17 +1455,45 @@ read yet. The ones worth building next:
   now runs in the open-data pool (`socrata_jobs['houston']`, about half an
   hour of detail pages) with `HOUSTON_REREAD_DAYS`, and skips inspections
   in the known list before reading their detail pages.
-- **Arlington TX's layer is its whole year, and its reopenings ship
-  ungraded.** The ArcGIS layer (not a snapshot, ~3,900 rows) lists every
-  visit; follow-ups carry no score. `fetch_arlington` ships a blank-score
-  'Reopened by COA' row as a `cleared_to_reopen` follow-up (the "Reopened"
-  tag, never a grade); 'Non Scored Followup' rows still ship nothing. Such
+- **Arlington TX's layer is its whole year; its closures are F's and its
+  reopenings count.** The ArcGIS layer (not a snapshot, ~3,900 rows) lists
+  every visit; follow-ups carry no score. A scored row whose result is
+  'Closed by COA' or 'Fail' is capped at `VERDICT_FAIL_RISK_CAP` (65,
+  `ARLINGTON_VERDICT_F_RE`; `original_score` keeps the city's number):
+  until 2026-12-10, 43 closures scored 76 to 95 read as A's and B's.
+  `fetch_arlington` ships a blank-score 'Reopened by COA' row as a
+  `cleared_to_reopen` follow-up, which the output graded as a reopening
+  (next invariant); 'Non Scored Followup' rows still ship nothing. Such
   rows have no page of their own: the follow-up links to the dataset
   (`FOLLOWUP_DATASET_URLS`, mirrored in `functions/_lib/followups.js`) and
   is keyed by restaurant and date. Arlington is in `LATE_POSTING_GROUPS`
   (a 2026-11-18 pass was posted after the window moved on; ~140 of a
   year's 3,400 scored visits were missing until
   `data/d1_seed_2026-12-03_arlington_reread.sql.gz`).
+- **An unscored reopening is one of the three graded visits, one letter up**
+  (owner decision 2026-12-10, replacing the tag-only rule of 2026-12-02).
+  A `cleared_to_reopen` follow-up (Arlington, the MyHealthDepartment
+  reopening clearances) becomes an inspection of type 'Reopening', result
+  'Cleared to reopen', scored `REOPENING_SCORES` {F 70, C 80, B 90, A 90}
+  from the grade of the history before it (`score_history_grade`). While it
+  is the newest visit the letter is the reopening's and the weighted score is
+  held inside that letter's band (`reopening_grade`); after the next
+  inspection it weighs 30% and 10% like any visit. A same-day closure and
+  reopening: the reopening follows the closure. data.js marks it as an `h`
+  entry `[date, score, 'r']` (`_apply_reopenings`, run on every record in
+  `write_data_js`, so a record tagged `ro` before the rule moves on the next
+  write); D1 stores it as inspection id `<rid>_<YYYYMMDD>_reopen` and
+  re-weights the restaurant from its stored inspections in SQL
+  (`_d1_reopening_sql`, after the restaurant upsert). A reopening that
+  publishes a score or findings is an ordinary inspection. The card, the
+  restaurant page and `/api/v1` list it once: `ungradedFollowups`
+  (`src/inspectionTimeline.js`) drops the clearance a counted reopening
+  stands for. The 30 reopenings stored before the rule and the Arlington
+  closure caps went in through `scripts/reopening_migration.py`
+  (`data/d1_seed_2026-12-10_reopenings.sql.gz`, guarded, checked twice on
+  a copy of the rows). Five Arlington places were reopened with no closure
+  on record (a B before) and went to A by the rule as written. Tests:
+  `tests/test_reopened_tag.py`, `node --test tests/test_public_followups.mjs`.
 - **States are two-letter codes on output.** Portals sometimes spell the
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
   (city, state) buckets and skipped the state's coordinate box;
@@ -3381,8 +3486,8 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_map_cells.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
-`node tests/test_indexnow.mjs` and `node tests/test_seo.mjs` for the
-frontend logic and crawlable pages). Run them before
+`node tests/test_indexnow.mjs`, `node tests/test_contact.mjs` and `node
+tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
 pushing.
 
 ## Local commands

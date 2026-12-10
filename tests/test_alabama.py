@@ -136,18 +136,31 @@ class AlabamaFetchTests(unittest.TestCase):
         self.assertNotIn(dp.AL_GROUP, status)            # every search 500s at the source (2026-12-07)
         self.assertEqual([t for c, t in fake.posts if c == '58'], ['All'] * dp.AL_RETRIES)
 
+    def test_institutional_type_ships_tagged(self):
+        # Since 2026-12-09 a hospital cafeteria filed as institutional ships, tagged.
+        numbered = lambda text: text.replace('>One Hospital Drive SW<', '>1 Hospital Drive SW<')
+
+        def answer(county, etype):
+            resp = _madison_only(county, etype)
+            return _Resp(numbered(resp.text), resp.status_code) if county == '45' else resp
+        records, _, _ = run_fetch(answer)
+        crestwood = next(r for r in records if r['name'] == 'Crestwood Medical Center-Cafeteria')
+        self.assertEqual(dp.record_facility_kind(crestwood), 'hospital')
+        self.assertEqual(len(records), 9)
+
     def test_sweep(self):
         records, fake, status = run_fetch()
         posted_counties = {c for c, _ in fake.posts}
         self.assertNotIn('37', posted_counties)          # Jefferson: its own department
         self.assertNotIn('49', posted_counties)          # Mobile
         self.assertEqual(len(posted_counties), 65)
-        self.assertEqual({t for c, t in fake.posts if c == '1'}, {'All', *dp.AL_EXCLUDED_TYPES})
+        self.assertEqual({t for c, t in fake.posts if c == '1'},
+                         {'All', *dp.AL_EXCLUDED_TYPES, *dp.AL_KIND_TYPES})
         self.assertEqual([t for c, t in fake.posts if c == '62'], ['All'] * dp.AL_RETRIES)
         self.assertNotIn(dp.AL_GROUP, status)            # Tallapoosa's 500 is a note, not a failure
         self.assertEqual([t for c, t in fake.posts if c == '58'][0], 'All')   # St. Clair is still asked
         names = [r['name'] for r in records]
-        self.assertNotIn('Crestwood Medical Center-Cafeteria', names)     # an institutional type
+        self.assertNotIn('Crestwood Medical Center-Cafeteria', names)     # 'One Hospital Drive': no number
         self.assertIn('Phuket Thai Restaurant at Providence', names)
         self.assertEqual(len(records), 8)
         r = next(r for r in records if r['name'] == 'Gerry Wayne Smoke House BBQ')

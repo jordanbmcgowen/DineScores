@@ -28,7 +28,7 @@ FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 
 CHARGE_UP = 'aef56cba-0bb7-4e97-8938-277e3b7d6fd6'      # Spring; Routine, Permitting, Follow-up
 TMG = 'ebe4d714-a129-412e-bf05-4d4c8014e4b3'            # Katy; a Complaint with a closure
 HANKS = '2f32a9ea-269d-4281-9ace-6d594f9103ba'          # Houston; Permitting scored 71, permit not approved
-SCHOOL = '313009e7-668c-4abb-8bb5-9c797c3bbe24'         # Public School: out of scope
+SCHOOL = '313009e7-668c-4abb-8bb5-9c797c3bbe24'         # Public School: ships since 2026-12-09
 MARBLE_SLAB = '005262e1-4ff0-4a84-896b-40aa634b5e84'    # Cypress; Follow-Up Inspection, score != 100 - demerits
 MCDONALDS = '3ea51110-f40e-4fd7-986a-2c5e97f963d4'      # Cypress; Complaint + Routine on the same day
 PADDOCK = '3baf8664-fb07-4802-a940-fbace8a08e37'        # name 'Paddock Lounge ' (trailing space)
@@ -45,12 +45,17 @@ IN_WINDOW = {'hcph_I0492917', 'hcph_I0493043', 'hcph_I0493073', 'hcph_I0493090',
 CONTRACT_KEYS = ('name', 'address', 'city', 'state', 'zip', 'latitude', 'longitude', 'inspection_date',
                  'original_score', 'risk_score', 'priority_violations', 'priority_foundation_violations',
                  'core_violations', 'total_violations', 'violations', 'inspection_type', 'results',
-                 'source', 'source_url', 'source_id', 'metro')
+                 'source', 'source_url', 'source_id', 'metro', 'facility_type')
 
 
 def _load(name):
     with open(os.path.join(FIXTURES, name), encoding='utf-8') as f:
         return json.load(f)
+
+
+def restaurant_fixtures():
+    rows, lists, items = load_fixtures()
+    return [r for r in rows if r['documentId'] != SCHOOL], lists, items
 
 
 def load_fixtures():
@@ -229,6 +234,12 @@ class HarrisTestCase(unittest.TestCase):
         self._level = dp.log.level
         dp.log.setLevel(logging.WARNING)
         self.rows, self.lists, self.items = load_fixtures()
+        if not self.WITH_SCHOOL:
+            # The school ships since 2026-12-09 (test_school_kitchens_ship_tagged);
+            # the other tests count the restaurants' requests and holds only.
+            self.rows = [r for r in self.rows if r['documentId'] != SCHOOL]
+
+    WITH_SCHOOL = False
 
     def tearDown(self):
         for g, v in self._saved.items():
@@ -361,6 +372,7 @@ class RecordTests(HarrisTestCase):
             'source_url': 'https://secureweb.hcphtx.org/fspportal/establishment/' + TMG,
             'source_id': 'hcph_I0493073',
             'metro': '',
+            'facility_type': 'Restaurant',
         })
         self.assertEqual(dp.calculate_vetted_grade(self.recs['hcph_I0493073']['risk_score']), 'F')
 
@@ -522,17 +534,29 @@ class PolicyTests(HarrisTestCase):
         self.assertEqual(ids['hcph_I0490742']['risk_score'], dp.HARRIS_CLOSURE_CAP)
 
     def test_non_food_establishments_are_skipped(self):
-        day_care = dict(self.row(TMG), documentId='synthetic-daycare', serviceType='Day Care Facility')
+        jail = dict(self.row(TMG), documentId='synthetic-jail', serviceType='Detention Facility')
         market = dict(self.row(TMG), documentId='synthetic-market', type='FarmersMarket')
         nameless = dict(self.row(TMG), documentId='synthetic-nameless', name='  ')
-        self.rows += [day_care, market, nameless]
+        self.rows += [jail, market, nameless]
         records, portal, _ = self.fetch()
         listed = {c[2]['id'] for c in portal.gets(dp.HARRIS_INSPECTIONS_URL)}
-        for did in (SCHOOL, TACO_TRUCK, 'synthetic-daycare', 'synthetic-market', 'synthetic-nameless'):
+        for did in (TACO_TRUCK, 'synthetic-jail', 'synthetic-market', 'synthetic-nameless'):
             self.assertNotIn(did, listed)
         names = {r['name'] for r in records}
-        self.assertFalse(names & {'Gloria Marshall Elementary', 'Synthetic Taco Truck'})
+        self.assertNotIn('Synthetic Taco Truck', names)
         self.assertEqual(set(by_id(records)), IN_WINDOW)
+
+    def test_school_kitchens_ship_tagged(self):
+        # since 2026-12-09: a Public School establishment's 'School
+        # Inspection' is an operating inspection, tagged with its kind
+        self.rows, _, _ = load_fixtures()
+        records, portal, _ = self.fetch()
+        self.assertIn(SCHOOL, {c[2]['id'] for c in portal.gets(dp.HARRIS_INSPECTIONS_URL)})
+        school = by_id(records)['hcph_I0493139']
+        self.assertEqual(school['name'], 'Gloria Marshall Elementary')
+        self.assertEqual(school['facility_type'], 'Public School')
+        self.assertEqual(dp.record_facility_kind(school), 'school')
+        self.assertEqual(school['risk_score'], 99)
 
     def test_incomplete_or_undated_inspections_are_dropped(self):
         hanks = self.inspection(HANKS, 'I0493169')
@@ -761,7 +785,7 @@ class PagingTests(HarrisTestCase):
         portal.after_page = bump
         with self.assertRaises(RuntimeError) as cm:
             self.fetch(since_date=None, limit=50000, portal=portal)
-        self.assertIn('incomplete (10 of 11', str(cm.exception))
+        self.assertIn('incomplete (9 of 10', str(cm.exception))
         self.assertEqual(portal.gets(dp.HARRIS_INSPECTIONS_URL), [])
         portal = self.portal()
         portal.total_override = 12
@@ -876,7 +900,7 @@ class FailureTests(HarrisTestCase):
         self.assertEqual(dp._GROUP_STATUS, {})
         self.assertTrue(any('hold nothing within' in m and f'{TMG} field 2026-10-30' in m for m in logs.output))
         # a field a day or two ahead of the list (Marble Slab, as live) is no contradiction
-        self.rows, self.lists, self.items = load_fixtures()
+        self.rows, self.lists, self.items = restaurant_fixtures()
         dp._FRESHNESS_HOLDS.clear()
         records, _, _ = self.fetch()
         self.assertIn('hcph_I0492917', by_id(records))
@@ -893,7 +917,7 @@ class FailureTests(HarrisTestCase):
         self.assertEqual(dp._FRESHNESS_HOLDS, {})
         self.assertEqual(dp._GROUP_STATUS, {})
         # below HARRIS_MASS_FAILURE_MIN establishments the same answer holds each one instead
-        self.rows, self.lists, self.items = load_fixtures()
+        self.rows, self.lists, self.items = restaurant_fixtures()
         for did in list(self.lists):
             self.lists[did] = []
         records, portal, _ = self.fetch()

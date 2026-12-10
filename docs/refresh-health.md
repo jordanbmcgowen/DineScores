@@ -60,7 +60,41 @@ the top is the work queue. Tests: `python3 -m unittest tests.test_refresh_health
 Look at the latest Source QA run too (`gh api repos/<repo>/actions/workflows/source-qa.yml/runs?per_page=1`):
 its summary lists every unit audited and its verdict.
 
+## Contact form messages
+
+The site's contact form (`/contact/`, and the grade form at the end of
+`/about/`) stores messages in D1's `contact_messages` table
+(`functions/api/contact.js`). Read the new ones with the Cloudflare D1 tool,
+never through a workflow: the repository is public, so a message, a sender's
+email or a report link must never appear in an Actions log, a run summary,
+a commit, an issue or a pull request.
+
+```sql
+SELECT id, created_at, topic, restaurant, report_url, email IS NOT NULL AS wants_reply,
+       substr(message, 1, 1000) AS message
+FROM contact_messages WHERE status = 'new' ORDER BY created_at;
+```
+
+- **grade**: open the official report link and the restaurant's DineScores
+  page side by side. If DineScores shows something the report does not say
+  (a line cut, a wrong date, a finding from another visit, a parser slip),
+  fix it like any fetcher bug: a test from the live page, a PR, merge on
+  green, then the source alone. If the grade follows the published rules
+  and the sender disagrees with a rule, that is an owner decision: list it.
+- **data**: a missing city goes on the source list for the next expansion; a
+  data error is handled like a grade report.
+- **api** and **other**: summarise for the owner.
+
+Mark each one handled once it is dealt with or reported:
+`UPDATE contact_messages SET status = 'done' WHERE id = ?` (`'owner'` for
+one waiting on an owner decision or a reply). Nobody answers a sender from
+here: the note lists the ones that left an email and want a reply, without
+the address, and the owner replies himself. Spam goes to `'spam'`.
+
+## The note
+
 Post a short note in the project thread: what was fixed and merged, what was
 dispatched, what is left and why (waiting on a give-up, an owner decision,
-or the source itself). Keep it under 120 words, no em dashes. Save anything a
+or the source itself), and how many contact messages came in and which need
+the owner. Keep it under 120 words, no em dashes. Save anything a
 later week needs to know to project memory (`refresh-health-check.md`).

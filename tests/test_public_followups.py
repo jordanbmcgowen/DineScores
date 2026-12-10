@@ -1,4 +1,4 @@
-"""Keep documented reopening clearances public without grading placeholders."""
+"""Documented reopening clearances ship and count; placeholders never do."""
 import gzip
 import json
 from pathlib import Path
@@ -71,7 +71,10 @@ class PublicFollowupTests(unittest.TestCase):
                 self.assertNotIn('followup_status', by_id[ids[2]])
                 self.assertNotIn(CLEARANCE, json.dumps(found))
 
-    def test_preserves_scored_grade_and_handles_repeat_seed(self):
+    def test_reopening_counts_one_letter_up_and_handles_repeat_seeds(self):
+        # Owner decision 2026-12-10 (replacing the tag-only rule of 2026-12-02):
+        # an unscored clearance is one of the three graded visits, one letter
+        # above the grade before it, so the F at 61 reopens as a C at 70.
         with tempfile.TemporaryDirectory() as d:
             sql = Path(d) / 'out.sql'
             data = Path(d) / 'data.js'
@@ -86,21 +89,28 @@ class PublicFollowupTests(unittest.TestCase):
             dp.write_d1_sql([routine, followup], sql)
             for _ in range(2):
                 db.executescript(sql.read_text())
-            self.assertEqual(db.execute('SELECT original_score, vetted_grade, inspection_date, inspection_count FROM restaurants').fetchall(),
-                             [(61, 'F', '2026-11-10', 1)])
+            graded = [(None, 70, 'C', '2026-11-16', 2)]
+            query = 'SELECT original_score, risk_score, vetted_grade, inspection_date, inspection_count FROM restaurants'
+            self.assertEqual(db.execute(query).fetchall(), graded)
             self.assertEqual(db.execute('SELECT inspection_date, status, source_url FROM inspection_followups').fetchall(),
                              [('2026-11-16', 'cleared_to_reopen', REPORT)])
-            self.assertEqual(db.execute('SELECT COUNT(*) FROM inspections').fetchone(), (1,))
+            self.assertEqual(db.execute("SELECT id, inspection_type, results, risk_score FROM inspections "
+                                        "WHERE inspection_date = '2026-11-16'").fetchall(),
+                             [(f'{RID}_20261116_reopen', 'Reopening', 'Cleared to reopen', 70)])
             dp.write_data_js([routine, followup], data)
             text = data.read_text()
             record = json.loads(text[text.index('['):text.rstrip().rindex(';')])[0]
-            # Ungraded: not in the score history, the date or the grade; only
-            # the "Reopened" tag (owner decision 2026-12-02).
-            self.assertEqual((record['d'], record['h'], record['vg']), ('2026-11-10', [['2026-11-10', 61]], 'F'))
+            self.assertEqual((record['d'], record['h'], record['vg']),
+                             ('2026-11-16', [['2026-11-16', 70, 'r'], ['2026-11-10', 61]], 'C'))
             self.assertEqual(record['ro'], '2026-11-16')
-            with gzip.open('data/d1_seed_2026-12-02_orange_tx_reopening_followup.sql.gz', 'rt') as f:
-                db.executescript(f.read())
+            # The earlier tag-only seed and the 2026-12-10 migration change nothing more.
+            for seed in ('data/d1_seed_2026-12-02_orange_tx_reopening_followup.sql.gz',
+                         'data/d1_seed_2026-12-10_reopenings.sql.gz'):
+                with gzip.open(seed, 'rt') as f:
+                    db.executescript(f.read())
             self.assertEqual(db.execute('SELECT COUNT(*) FROM inspection_followups').fetchone(), (1,))
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM inspections').fetchone(), (2,))
+            self.assertEqual(db.execute(query).fetchall(), graded)
 
 
 if __name__ == '__main__':

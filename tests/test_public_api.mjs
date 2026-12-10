@@ -20,7 +20,7 @@ const SCHEMA = `
 CREATE TABLE restaurants (id TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT, city TEXT NOT NULL,
   state TEXT, zip TEXT, lat REAL, lng REAL, metro TEXT, inspection_date TEXT, original_score INTEGER,
   risk_score INTEGER, weighted_score INTEGER, vetted_grade TEXT, infractions TEXT, summaries TEXT,
-  inspection_count INTEGER DEFAULT 1, source TEXT, source_url TEXT, updated_at TEXT);
+  inspection_count INTEGER DEFAULT 1, source TEXT, source_url TEXT, updated_at TEXT, kind TEXT);
 CREATE INDEX idx_restaurants_city ON restaurants(city);
 CREATE INDEX idx_restaurants_geo ON restaurants(lat, lng);
 CREATE TABLE inspections (id TEXT PRIMARY KEY, restaurant_id TEXT NOT NULL, inspection_date TEXT,
@@ -357,6 +357,14 @@ await test('publicRestaurant: missing fields are null, not undefined', () => {
   assert.equal(r.score, null);
   assert.equal(r.latitude, null);
   assert.deepEqual(r.issue_types, []);
+});
+
+await test('publicRestaurant: facility_type names institutional kitchens', () => {
+  assert.equal(publicRestaurant({ id: 'aaaaaaaaaaaaaaa9', name: 'Taco Joint', city: 'Y' }).facility_type, 'restaurant');
+  assert.equal(publicRestaurant({ id: 'aaaaaaaaaaaaaaa9', name: 'Grace Commons', city: 'Y', kind: 'care' }).facility_type, 'care');
+  assert.equal(publicRestaurant({ id: 'aaaaaaaaaaaaaaa9', name: 'Lincoln Elementary', city: 'Y' }).facility_type, 'school');
+  const props = openApiSpec().components.schemas.Restaurant.properties;
+  assert.ok(props.facility_type.enum.includes('hospital'));
 });
 
 console.log(`ok ${passed} public API / MCP tests`);
