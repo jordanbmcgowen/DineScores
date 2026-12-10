@@ -5,6 +5,7 @@ import {
   validateContact, contactFormHtml, CONTACT_SCRIPT, CONTACT_TOPICS, CONTACT_DAILY_MAX, CONTACT_TABLE_SQL,
 } from '../functions/_lib/contact.js';
 import { onRequest } from '../functions/api/contact.js';
+import { buildContactEmail, sendContactEmail, CONTACT_EMAIL_TO } from '../functions/_lib/contact_email.js';
 import { resetRateLimits } from '../functions/_lib/rate_limit.js';
 
 let passed = 0;
@@ -77,7 +78,12 @@ await test('other topics need only a message; fields are cleaned and capped', ()
     topic: 'api', message: 'Can we get\nhigher limits?', email: 'dev@example.com', report_url: null, restaurant: null, page: '/developers/',
   });
   assert.equal(validateContact({ topic: 'nonsense', message: 'hello there' }).record.topic, 'other');
-  assert.equal(validateContact({ topic: 'other', message: 'hi' }).field, 'message');
+  // Any message counts, however short: "test" was refused with "Please
+  // write a message." and read as a broken form (2026-12-10).
+  assert.equal(validateContact({ topic: 'other', message: 'hi' }).ok, true);
+  assert.equal(validateContact({ topic: 'other', message: 'test' }).record.message, 'test');
+  assert.equal(validateContact({ topic: 'other', message: '   ' }).field, 'message');
+  assert.equal(validateContact({ topic: 'other' }).field, 'message');
   assert.equal(validateContact({ topic: 'other', message: 'x'.repeat(4001) }).field, 'message');
   assert.equal(validateContact({ topic: 'other', message: 'hello there', email: 'nope' }).field, 'email');
   assert.equal(validateContact({ topic: 'other', message: 'hello there', page: 'https://evil.example/' }).record.page, null);
@@ -208,6 +214,83 @@ await test('brakes: rate limit, daily cap, honeypot, body size, method, D1 down'
   const down = await onRequest({ request: post(GRADE), env: { DB: fakeDb({ failInsert: true }) } });
   assert.equal(down.status, 503);
   assert.equal((await down.json()).ok, false);
+});
+
+await test('the e-mail copy: subject, body, reply-to only for a real address', () => {
+  const rec = validateContact({ ...GRADE, email: 'me@example.com', page: '/about/' }).record;
+  const mail = buildContactEmail(rec, { id: 'abc', created: '2026-12-10T17:00:00.000Z' });
+  assert.equal(mail.to, 'contactform@dinescores.com');
+  assert.deepEqual(mail.from, { address: 'contact-form@dinescores.com', name: 'DineScores contact form' });
+  assert.equal(mail.subject, "[DineScores] Grade report: Joe's Grill, Dallas TX");
+  assert.equal(mail.reply_to, 'me@example.com');
+  assert.ok(mail.text.startsWith(GRADE.message));
+  assert.match(mail.text, /Official report: https:\/\/inspections\.example\.gov\/report\?id=123/);
+  assert.match(mail.text, /Sent from: https:\/\/dinescores\.com\/about\//);
+  assert.match(mail.text, /Stored as: contact_messages abc/);
+  const plain = buildContactEmail({ topic: 'other', message: '<b>hi</b>', email: null, page: null }, {});
+  assert.equal(plain.subject, '[DineScores] Something else');
+  assert.ok(!('reply_to' in plain));
+  assert.match(plain.text, /Reply to: \(no e-mail given\)/);
+  assert.ok(plain.html.includes('&lt;b&gt;hi&lt;/b&gt;') && !plain.html.includes('<b>hi</b>'));
+});
+
+await test('sendContactEmail: off without the token, capped, sent, failed without throwing', async () => {
+  const rec = validateContact({ topic: 'other', message: 'test' }).record;
+  const calls = [];
+  const ok = async (url, init) => { calls.push({ url, init }); return new Response('{"success":true}', { status: 200 }); };
+  assert.equal(await sendContactEmail({}, rec, {}, ok), 'off');
+  assert.equal(await sendContactEmail({ CONTACT_EMAIL_TOKEN: 't' }, rec, { sentToday: 100 }, ok), 'capped');
+  assert.equal(calls.length, 0);
+  assert.equal(await sendContactEmail({ CONTACT_EMAIL_TOKEN: 't', CF_ACCOUNT_ID: 'acc' }, rec, { id: 'x' }, ok), 'sent');
+  assert.equal(calls[0].url, 'https://api.cloudflare.com/client/v4/accounts/acc/email/sending/send');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer t');
+  assert.equal(JSON.parse(calls[0].init.body).to, CONTACT_EMAIL_TO);
+  const warned = [];
+  const warn = console.warn;
+  console.warn = m => warned.push(m);
+  try {
+    const refused = async () => new Response('{"success":false,"errors":[{"code":10102}]}', { status: 403 });
+    assert.equal(await sendContactEmail({ CONTACT_EMAIL_TOKEN: 't' }, rec, {}, refused), 'failed');
+    assert.equal(await sendContactEmail({ CONTACT_EMAIL_TOKEN: 't' }, rec, {}, async () => { throw new TypeError('x'); }), 'failed');
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(warned, ['contact e-mail not sent: HTTP 403 (10102)', 'contact e-mail not sent: TypeError']);
+  assert.ok(!warned.join(' ').includes('test'), 'a log line never carries the message');
+});
+
+await test('POST e-mails a copy after storing it; spam and a failed send change nothing', async () => {
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }); };
+  try {
+    resetRateLimits();
+    const waits = [];
+    const DB = fakeDb();
+    const env = { DB, CONTACT_EMAIL_TOKEN: 't' };
+    const res = await onRequest({ request: post({ topic: 'data', message: 'test' }), env, waitUntil: p => waits.push(p) });
+    assert.equal(res.status, 200);
+    assert.equal(waits.length, 1);
+    assert.equal(await waits[0], 'sent');
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].text.split('\n')[0], 'test');
+    const stored = DB.calls.find(c => /INSERT INTO contact_messages/.test(c.sql)).args[0];
+    assert.match(sent[0].text, new RegExp(`Stored as: contact_messages ${stored}`));
+    await onRequest({ request: post({ ...GRADE, website: 'x' }), env: { DB: fakeDb(), CONTACT_EMAIL_TOKEN: 't' } });
+    assert.equal(sent.length, 1, 'the honeypot sends nothing');
+    globalThis.fetch = async () => new Response('', { status: 500 });
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      const still = await onRequest({ request: post(GRADE), env: { DB: fakeDb(), CONTACT_EMAIL_TOKEN: 't' } });
+      assert.equal(still.status, 200, 'a failed e-mail never fails the form');
+    } finally {
+      console.warn = warn;
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
 
 console.log(`test_contact: ${passed} passed`);

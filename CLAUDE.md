@@ -364,7 +364,20 @@ Cloudflare Pages builds on deploy, serves public/
   `functions/api/contact.js`, which stores the message in D1
   `contact_messages` (topic, message, optional email, report link,
   restaurant, page, time, status 'new'; NEVER the IP, used only in memory
-  for the 5-a-minute rate limit). A grade report must carry a link to the
+  for the 5-a-minute rate limit). Any non-empty message is accepted: a
+  5-character minimum refused "test" with a plain line of text under the
+  button, which read as "the form needs an email" (2026-12-10); errors now
+  show in a red box with the field marked, success in a green one. Once
+  stored, a copy goes by e-mail to contactform@dinescores.com (Email
+  Routing forwards it to the owner) through Cloudflare Email Sending's REST
+  API (`functions/_lib/contact_email.js`; Pages Functions have no
+  send_email binding), after the answer via waitUntil, with the sender's
+  address as reply-to. It runs only when the Pages secret
+  `CONTACT_EMAIL_TOKEN` (API token, Account > Email Sending: Edit) is set
+  and dinescores.com is onboarded to Email Sending; `CONTACT_EMAIL_TO`,
+  `CONTACT_EMAIL_FROM`, `CF_ACCOUNT_ID` and `CONTACT_EMAIL_DAILY_MAX` (100)
+  override the defaults. A failed send logs only its HTTP status and error
+  code, never the message. A grade report must carry a link to the
   health department's own report; a dinescores.com link is refused
   (`validateContact`, `functions/_lib/contact.js`, which also builds the
   form and its script: `?topic=` and `?restaurant=` prefill it). Brakes: a
@@ -1458,7 +1471,15 @@ read yet. The ones worth building next:
   every visit; follow-ups carry no score. A scored row whose result is
   'Closed by COA' or 'Fail' is capped at `VERDICT_FAIL_RISK_CAP` (65,
   `ARLINGTON_VERDICT_F_RE`; `original_score` keeps the city's number):
-  until 2026-12-10, 43 closures scored 76 to 95 read as A's and B's.
+  until 2026-12-10, 43 closures scored 76 to 95 read as A's and B's. A
+  'Closed by COA' row with NO score (or 0: only closures carry a 0 there,
+  the lowest real score is 49) is the closure itself, often on a follow-up
+  visit, and ships as an F at 65 with `original_score` None
+  (`ARLINGTON_CLOSED_RE`, `ARLINGTON_UNSCORED_CLOSURE`): skipped, it left
+  the reopening after it following the B before (six places went to an A
+  on 2026-12-10, a Pizza Hut among them; 14 closures at 13 places were
+  stored by `scripts/arlington_closures_migration.py`,
+  `data/d1_seed_2026-12-10_arlington_unscored_closures.sql.gz`).
   `fetch_arlington` ships a blank-score 'Reopened by COA' row as a
   `cleared_to_reopen` follow-up, which the output graded as a reopening
   (next invariant); 'Non Scored Followup' rows still ship nothing. Such
@@ -1468,30 +1489,39 @@ read yet. The ones worth building next:
   (a 2026-11-18 pass was posted after the window moved on; ~140 of a
   year's 3,400 scored visits were missing until
   `data/d1_seed_2026-12-03_arlington_reread.sql.gz`).
-- **An unscored reopening is one of the three graded visits, one letter up**
-  (owner decision 2026-12-10, replacing the tag-only rule of 2026-12-02).
-  A `cleared_to_reopen` follow-up (Arlington, the MyHealthDepartment
-  reopening clearances) becomes an inspection of type 'Reopening', result
-  'Cleared to reopen', scored `REOPENING_SCORES` {F 70, C 80, B 90, A 90}
-  from the grade of the history before it (`score_history_grade`). While it
-  is the newest visit the letter is the reopening's and the weighted score is
-  held inside that letter's band (`reopening_grade`); after the next
-  inspection it weighs 30% and 10% like any visit. A same-day closure and
-  reopening: the reopening follows the closure. data.js marks it as an `h`
-  entry `[date, score, 'r']` (`_apply_reopenings`, run on every record in
-  `write_data_js`, so a record tagged `ro` before the rule moves on the next
-  write); D1 stores it as inspection id `<rid>_<YYYYMMDD>_reopen` and
-  re-weights the restaurant from its stored inspections in SQL
-  (`_d1_reopening_sql`, after the restaurant upsert). A reopening that
-  publishes a score or findings is an ordinary inspection. The card, the
-  restaurant page and `/api/v1` list it once: `ungradedFollowups`
-  (`src/inspectionTimeline.js`) drops the clearance a counted reopening
-  stands for. The 30 reopenings stored before the rule and the Arlington
-  closure caps went in through `scripts/reopening_migration.py`
-  (`data/d1_seed_2026-12-10_reopenings.sql.gz`, guarded, checked twice on
-  a copy of the rows). Five Arlington places were reopened with no closure
-  on record (a B before) and went to A by the rule as written. Tests:
-  `tests/test_reopened_tag.py`, `node --test tests/test_public_followups.mjs`.
+- **An unscored reopening after an F counts as a C; after anything else it
+  changes no grade** (owner decisions 2026-12-10, replacing the tag-only
+  rule of 2026-12-02 and, the same afternoon, the "one letter up" rule: "a
+  closure tied to an inspection goes to an F and reopens as a C; a closure
+  for a renovation or something like that should not change the grade"). A
+  `cleared_to_reopen` follow-up (Arlington, the MyHealthDepartment
+  reopening clearances) whose newest visit before it (same-day closures
+  included) scores under 70 becomes an inspection of type 'Reopening',
+  result 'Cleared to reopen', scored `REOPENING_SCORE` (70)
+  (`reopening_score`, `score_reopenings`). A clearance after a visit that
+  is not an F, or with no visit on record, follows a closure no inspection
+  records and stays the "Reopened" tag (`ro`) and its follow-up row; D1
+  deletes a `_reopen` row an earlier rule stored for it. Closures are F's
+  by the verdict caps (65) everywhere a source publishes one, which is what
+  ties a closure to an inspection. While a counted reopening is the newest
+  visit the letter is C and the weighted score is held inside the C band
+  (`reopening_grade`); after the next inspection it weighs 30% and 10% like
+  any visit. A same-day closure and reopening: the reopening follows the
+  closure. data.js marks it as an `h` entry `[date, 70, 'r']`
+  (`_apply_reopenings`, run on every record in `write_data_js`, so a record
+  tagged `ro` before the rule moves on the next write, and an entry an
+  earlier rule counted is taken back); D1 stores it as inspection id
+  `<rid>_<YYYYMMDD>_reopen` and re-weights the restaurant from its stored
+  inspections in SQL (`_d1_reopening_sql`, after the restaurant upsert). A
+  reopening that publishes a score or findings is an ordinary inspection.
+  The card, the restaurant page and `/api/v1` list it once:
+  `ungradedFollowups` (`src/inspectionTimeline.js`) drops the clearance a
+  counted reopening stands for. The 30 reopenings stored before the rule
+  and the Arlington closure caps went in through
+  `scripts/reopening_migration.py`
+  (`data/d1_seed_2026-12-10_reopenings.sql.gz`); with the unscored closures
+  added, all 30 follow an F. Tests: `tests/test_reopened_tag.py`, `node
+  --test tests/test_public_followups.mjs`.
 - **States are two-letter codes on output.** Portals sometimes spell the
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
   (city, state) buckets and skipped the state's coordinate box;

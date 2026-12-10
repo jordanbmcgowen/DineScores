@@ -119,7 +119,12 @@ form.contact input,form.contact select,form.contact textarea{font:inherit;font-w
 form.contact textarea{resize:vertical}form.contact p{margin:0;font-size:14px}form.contact [hidden]{display:none}
 form.contact button{border:0;cursor:pointer;font-size:15px;justify-self:start;padding:10px 20px}form.contact button:disabled{opacity:.6;cursor:default}
 form.contact .req{color:var(--acc);font-weight:700}form.contact .status{font-weight:600}
-.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.sent{font-size:17px}
+form.contact .status.err{color:#b42318;background:#fef3f2;border:1px solid #fda29b;border-radius:8px;padding:10px 12px}
+form.contact [aria-invalid=true]{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.15)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.sent{font-size:17px;max-width:640px;background:#ecfdf3;color:#05603a;border:1px solid #6ce9a6;border-radius:12px;padding:16px 18px;margin:12px 0}
+.sent strong::before{content:"✓  "}.sent:focus{outline:none}
+@media (prefers-color-scheme:dark){form.contact .status.err{color:#fecdca;background:#55160c;border-color:#912018}.sent{background:#053321;color:#a6f4c5;border-color:#085d3a}}
 `;
 
 /**

@@ -1,6 +1,7 @@
 """Reopenings: an unscored clearance after a closure counts as an inspection,
-one letter above the grade before it (owner decision 2026-12-10), and keeps
-its "Reopened" tag (`ro`)."""
+a C, when the visit before it is an F (owner decisions 2026-12-10); after
+anything else (a renovation, a new owner) it changes no grade. Either way it
+keeps its "Reopened" tag (`ro`)."""
 import json
 import os
 import sqlite3
@@ -24,14 +25,17 @@ def clearance(day, url='https://example.org/reopen'):
 
 
 class ReopeningScoreTests(unittest.TestCase):
-    def test_one_letter_up_from_the_grade_before(self):
+    def test_a_c_after_an_f_and_nothing_otherwise(self):
         self.assertEqual(dp.reopening_score([['2026-11-10', 61]]), 70)           # F -> C
-        self.assertEqual(dp.reopening_score([]), 70)                             # after a closure we never saw
-        self.assertEqual(dp.reopening_score([['2026-11-10', 75], ['2026-01-01', 78]]), 80)  # C -> B
-        self.assertEqual(dp.reopening_score([['2026-11-10', 85]]), 90)           # B -> A
-        self.assertEqual(dp.reopening_score([['2026-11-10', 97]]), 90)           # an A stays an A
-        # a latest visit below 70 is an F whatever the blend
+        # a latest visit below 70 is the closure whatever the blend
         self.assertEqual(dp.reopening_score([['2026-11-10', 65], ['2026-06-01', 100], ['2026-01-01', 100]]), 70)
+        # no closure on record (a renovation, a new owner, one we never saw): no grade
+        self.assertIsNone(dp.reopening_score([]))
+        self.assertIsNone(dp.reopening_score([['2026-11-10', 75], ['2026-01-01', 78]]))
+        self.assertIsNone(dp.reopening_score([['2026-11-10', 85]]))
+        self.assertIsNone(dp.reopening_score([['2026-11-10', 97]]))
+        # a blend below 70 with a passing latest visit is not a closure either
+        self.assertIsNone(dp.reopening_score([['2026-11-10', 72], ['2026-06-01', 40], ['2026-01-01', 30]]))
 
     def test_grade_while_newest_is_the_letter_held_in_its_band(self):
         self.assertEqual(dp.reopening_grade([['2026-11-16', 70, 'r'], ['2026-11-10', 40], ['2026-01-01', 90]]),
@@ -92,9 +96,26 @@ class ReopenedDataJsTests(unittest.TestCase):
         self.assertEqual(rec['h'], [['2026-10-13', 70, 'r'], ['2026-10-13', 65], ['2026-01-05', 90]])
         self.assertEqual((rec['vg'], rec['d']), ('C', '2026-10-13'))
 
-    def test_b_before_becomes_an_a(self):
+    def test_reopening_with_no_closure_on_record_changes_nothing(self):
         _, out = self.write([insp('2026-06-23', 81), clearance('2026-11-05')])
-        self.assertEqual((out[0]['rs'], out[0]['vg']), (90, 'A'))
+        rec = out[0]
+        self.assertEqual((rec['d'], rec['rs'], rec['vg'], rec['ro']), ('2026-06-23', 81, 'B', '2026-11-05'))
+        self.assertEqual(rec['h'], [['2026-06-23', 81]])
+
+    def test_counted_under_the_old_rule_is_taken_back(self):
+        base, _ = self.write([insp('2026-06-23', 81)])
+        with open(base) as f:
+            text = f.read()
+        old = text.replace('"d":"2026-06-23"', '"d":"2026-11-05","ro":"2026-11-05"', 1).replace(
+            '"h":[["2026-06-23",81]]', '"h":[["2026-11-05",90,"r"],["2026-06-23",81]]', 1).replace(
+            '"rs":81', '"rs":90', 1)
+        self.assertIn('"r"]', old)
+        with open(base, 'w') as f:
+            f.write(old)
+        _, out = self.write([], merge_from=base)
+        rec = out[0]
+        self.assertEqual((rec['d'], rec['rs'], rec['vg'], rec['ro']), ('2026-06-23', 81, 'B', '2026-11-05'))
+        self.assertEqual(rec['h'], [['2026-06-23', 81]])
 
     def test_record_tagged_before_the_rule_is_counted(self):
         base, _ = self.write([insp('2026-11-10', 61)])
@@ -153,10 +174,18 @@ class ReopenedD1Tests(unittest.TestCase):
         self.run_sql([insp('2026-10-13', 65), clearance('2026-10-13')])
         self.assertEqual(self.place()[:4], ('2026-10-13', 70, 71, 'C'))
 
-    def test_c_before_becomes_a_b(self):
+    def test_no_closure_on_record_no_reopening_row(self):
         self.run_sql([insp('2026-01-05', 75), insp('2026-06-23', 74)])
+        before = self.place()
         self.run_sql([clearance('2026-11-05')])
-        self.assertEqual(self.place()[:4], ('2026-11-05', 80, 80, 'B'))
+        self.assertEqual(self.place()[:4], before[:4])
+        self.assertNotIn('Reopening', [t for _, _, t in self.history()])
+        # a row an earlier rule stored is removed when the clearance is read again
+        self.db.execute("INSERT INTO inspections (id, restaurant_id, inspection_date, risk_score, "
+                        "inspection_type) VALUES (?, ?, '2026-11-05', 80, 'Reopening')",
+                        (f"{dp.make_inspection_id(self.rid, '2026-11-05')}_reopen", self.rid))
+        self.run_sql([clearance('2026-11-05')])
+        self.assertNotIn('Reopening', [t for _, _, t in self.history()])
 
     def test_no_place_no_row(self):
         self.run_sql([clearance('2026-11-05')])
@@ -220,6 +249,105 @@ class ArlingtonReopeningTests(unittest.TestCase):
         self.assertEqual((out[0]['original_score'], out[0]['risk_score']), (76, dp.VERDICT_FAIL_RISK_CAP))
         self.assertTrue(dp.ARLINGTON_VERDICT_F_RE.match('Fail'))
         self.assertFalse(dp.ARLINGTON_VERDICT_F_RE.match('Pass with Followup'))
+
+    def test_unscored_closure_ships_as_an_f_and_the_reopening_follows_it(self):
+        # Dunkin / Baskin, 2026-11-05: closed and reopened on unscored
+        # follow-ups the same day, after an 81. Skipped, the closure left the
+        # reopening following a B (an A); shipped, it follows an F (a C).
+        def row(oid, attempt, score, day, typ='Food Establishment Follow-Up'):
+            return {'attributes': {'OBJECTID': oid, 'FacilityName': 'Dunkin / Baskin',
+                                   'PropertyAddress': '5801  OFFICE PARK DR    ',
+                                   'Inspection': typ, 'Attempt': attempt,
+                                   'InspectionScore': score, 'InspectionDateText': day},
+                    'geometry': {'x': -97.19, 'y': 32.67}}
+        self.rows = lambda: [row(1, 'Pass with Followup', '81', '6/23/2026', 'Food Establishment Inspection'),
+                             row(2, 'Non Scored Followup', '  ', '10/29/2026'),
+                             row(3, 'Closed by COA', '  ', '11/5/2026'),
+                             row(4, 'Reopened by COA', '  ', '11/5/2026')]
+        out = self.fetch()
+        self.assertEqual([(r['inspection_date'], r['risk_score'], r['original_score'], r.get('followup_status'))
+                          for r in out],
+                         [('2026-06-23', 81, 81, None), ('2026-11-05', dp.VERDICT_FAIL_RISK_CAP, None, None),
+                          ('2026-11-05', None, None, 'cleared_to_reopen')])
+        self.assertEqual(out[1]['results'], 'Closed by COA')
+        scored = [[r['inspection_date'], r['risk_score']] for r in out if not r.get('followup_status')]
+        h = dp.score_reopenings(scored, {'2026-11-05'})
+        self.assertEqual(h[0], ['2026-11-05', 70, dp.REOPENING_FLAG])
+        self.assertEqual(dp.reopening_grade(h)[1], 'C')
+        # Keyed as the migration seed keys it, so a re-read updates that row.
+        import importlib.util, os
+        spec = importlib.util.spec_from_file_location(
+            'arl_mig', os.path.join(os.path.dirname(__file__), '..', 'scripts', 'arlington_closures_migration.py'))
+        mig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mig)
+        rid = dp.make_restaurant_id(out[1]['name'], out[1]['address'], out[1]['city'])
+        self.assertEqual(rid, '06d227ef5bc5ffea')
+        self.assertEqual(dp._d1_report_identity(rid, out[1])[0],
+                         dp._d1_report_identity(rid, mig.closure_record(rid, '2026-11-05'))[0])
+
+    def test_zero_score_closure_is_an_unscored_closure(self):
+        # Song Huong, 2026-09-15: the city wrote 0 on the closure (only
+        # closures carry a 0 there; the lowest real score is 49).
+        def row(oid, attempt, score, day, typ='Food Establishment Inspection'):
+            return {'attributes': {'OBJECTID': oid, 'FacilityName': 'SONG HUONG RESTAURANT',
+                                   'PropertyAddress': '703 E PIONEER PWY   ',
+                                   'Inspection': typ, 'Attempt': attempt,
+                                   'InspectionScore': score, 'InspectionDateText': day},
+                    'geometry': {'x': -97.10, 'y': 32.69}}
+        self.rows = lambda: [row(1, 'Pass without Followup', '84', '2/27/2026'),
+                             row(2, 'Closed by COA', '0', '9/15/2026'),
+                             row(3, 'Reopened by COA', ' ', '9/23/2026', 'Food Establishment Follow-Up'),
+                             row(4, 'Pass without Followup', '0', '10/1/2026')]
+        out = self.fetch()
+        self.assertEqual([(r['inspection_date'], r['risk_score'], r['original_score'], r.get('followup_status'))
+                          for r in out],
+                         [('2026-02-27', 84, 84, None), ('2026-09-15', dp.VERDICT_FAIL_RISK_CAP, None, None),
+                          ('2026-09-23', None, None, 'cleared_to_reopen'), ('2026-10-01', 0, 0, None)])
+
+    def test_closures_migration_seed_regrades_and_is_idempotent(self):
+        import importlib.util, os, sqlite3
+        spec = importlib.util.spec_from_file_location(
+            'arl_mig', os.path.join(os.path.dirname(__file__), '..', 'scripts', 'arlington_closures_migration.py'))
+        mig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mig)
+        db = sqlite3.connect(':memory:')
+        db.executescript(dp.D1_SCHEMA_SQL)
+        url = dp.ARLINGTON_SOURCE_URL
+        # As D1 held two of the places on 2026-12-10 (A from the reopening).
+        for rid, day in (('06d227ef5bc5ffea', '2026-11-05'), ('690d91288d702ae7', '2026-09-25')):
+            db.execute("INSERT INTO restaurants (id,name,address,city,state,inspection_date,risk_score,"
+                       "weighted_score,vetted_grade,inspection_count,source,source_url) "
+                       "VALUES (?,'x','y','Arlington','TX',?,90,90,'A',2,'Arlington Open Data',?)", (rid, day, url))
+        # Pearl's Cherokee: its newest visit a closure the city scored 0.
+        db.execute("INSERT INTO restaurants (id,name,address,city,state,inspection_date,risk_score,"
+                   "weighted_score,vetted_grade,inspection_count,source,source_url) "
+                   "VALUES ('008db947e5255683','x','y','Arlington','TX','2026-10-30',0,0,'F',2,'Arlington Open Data',?)",
+                   (url,))
+        for row in (('008db947e5255683_20261030', '008db947e5255683', '2026-10-30', 0, 0, 'Food Establishment Inspection'),
+                    ('008db947e5255683_20251021', '008db947e5255683', '2025-10-21', 92, 92, 'Food Establishment Inspection')):
+            db.execute("INSERT INTO inspections (id,restaurant_id,inspection_date,risk_score,original_score,"
+                       "inspection_type,results,violations,source_id,source_url) VALUES (?,?,?,?,?,?,?,'[]','',?)",
+                       (*row, 'Closed by COA' if row[3] == 0 else 'Pass without Followup', url))
+        for row in (('06d227ef5bc5ffea_20261105_reopen', '06d227ef5bc5ffea', '2026-11-05', 90, None, 'Reopening'),
+                    ('06d227ef5bc5ffea_20260623', '06d227ef5bc5ffea', '2026-06-23', 81, 81, 'Food Establishment Inspection'),
+                    ('690d91288d702ae7_20260925_reopen', '690d91288d702ae7', '2026-09-25', 90, None, 'Reopening'),
+                    ('690d91288d702ae7_20260916', '690d91288d702ae7', '2026-09-16', 91, 91, 'Food Establishment Inspection'),
+                    ('690d91288d702ae7_20251216', '690d91288d702ae7', '2025-12-16', 90, 90, 'Food Establishment Inspection')):
+            db.execute("INSERT INTO inspections (id,restaurant_id,inspection_date,risk_score,original_score,"
+                       "inspection_type,results,violations,source_id,source_url) VALUES (?,?,?,?,?,?,'','[]','',?)",
+                       (*row, url))
+        sql = mig.seed_sql('2026-12-10T00:00:00+00:00')
+        db.executescript(sql)
+        first = list(db.execute("SELECT id, risk_score, weighted_score, vetted_grade, inspection_count "
+                                "FROM restaurants ORDER BY id"))
+        self.assertEqual(first, [('008db947e5255683', 65, 74, 'F', 2),
+                                 ('06d227ef5bc5ffea', 70, 70, 'C', 3), ('690d91288d702ae7', 70, 71, 'C', 4)])
+        self.assertEqual(db.execute("SELECT risk_score, original_score FROM inspections "
+                                    "WHERE id = '008db947e5255683_20261030'").fetchone(), (65, None))
+        db.executescript(sql)
+        self.assertEqual(list(db.execute("SELECT id, risk_score, weighted_score, vetted_grade, inspection_count "
+                                         "FROM restaurants ORDER BY id")), first)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM inspections WHERE results = 'Closed by COA'").fetchone()[0], 3)   # the other places are not in this copy
 
     def test_d1_followup_row_keys_dataset_rows_by_date(self):
         out = self.fetch()

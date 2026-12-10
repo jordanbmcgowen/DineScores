@@ -345,7 +345,8 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.ok(about.indexOf("Start from the department's own score") < about.indexOf("Inspector's notes take points off")
     && about.indexOf("Inspector's notes take points off") < about.indexOf('sets a ceiling'), 'the score in the order it is worked out');
   assert.match(about, /comments only/);
-  assert.ok(about.includes('id="reopenings"') && /an F becomes a C, a C becomes a B, and a B or an A becomes an A/.test(about));
+  assert.ok(about.includes('id="reopenings"') && /DineScores counts it as a C, scored 70/.test(about)
+    && /renovation, a new owner or the off season, keeps the grade it had/.test(about));
   assert.ok(about.includes('id="report"') && about.includes('action="/api/contact"'), 'a grade form at the end');
   assert.ok(about.includes('<input type="hidden" name="topic" value="grade">'));
   assert.match(about, /name="report_url"[^>]*required/);

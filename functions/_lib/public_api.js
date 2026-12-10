@@ -180,7 +180,7 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     out.grade_note = 'Graded C despite the score because the report notes dead or trapped pests or ants, or the latest inspection was a conditional pass.';
   }
   if (history && history.some(h => h.inspection_date === row.inspection_date && isReopening(h))) {
-    out.grade_note = 'The latest visit cleared the restaurant to reopen. The department published no score for it, so DineScores counts it one letter above the grade before it.';
+    out.grade_note = 'The latest visit cleared the restaurant to reopen. The department published no score for it, so DineScores counts it as a C, the grade a place reopens at after a closure.';
   }
   if (distance !== null) out.distance_miles = Math.round(distance * 100) / 100;
   if (history) {

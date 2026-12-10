@@ -2,7 +2,7 @@ const typeOf = row => row.type ?? row.inspection_type ?? '';
 const isFollowUp = row => /follow[\s-]*up|re[\s-]*inspection|^reopening$/i.test(typeOf(row));
 
 // A reopening clearance the agency published with no score is graded since
-// 2026-12-10 (one letter above the grade before it, REOPENING_SCORES in the
+// 2026-12-10 when the visit before it is an F (a C, REOPENING_SCORE in the
 // pipeline) and stored as an inspection of type 'Reopening'.
 export const isReopening = row => /^reopening$/i.test(String(typeOf(row)).trim());
 

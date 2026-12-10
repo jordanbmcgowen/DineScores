@@ -10,12 +10,17 @@
  * Abuse brakes: a per-client rate limit (CONTACT_RATE_PER_MIN, default 5), a
  * honeypot field, a 20 KB body cap and CONTACT_DAILY_MAX messages a UTC day.
  * Nothing here is cached: it is a POST, and every answer says no-store.
+ *
+ * Once stored, a copy goes by e-mail to contactform@dinescores.com when the
+ * CONTACT_EMAIL_TOKEN secret is set (functions/_lib/contact_email.js), after
+ * the answer, through waitUntil: a failed e-mail never fails the form.
  */
 import { checkRateLimit, limitFor } from '../_lib/rate_limit.js';
 import { renderPage, esc } from '../_lib/seo.js';
 import {
   CONTACT_DAILY_MAX, CONTACT_KEEP_DAYS, CONTACT_TABLE_SQL, sentNote, validateContact,
 } from '../_lib/contact.js';
+import { sendContactEmail } from '../_lib/contact_email.js';
 
 const MAX_BODY = 20_000;
 
@@ -70,16 +75,18 @@ async function store(db, record, now) {
   const run = async () => {
     const row = await db.prepare('SELECT COUNT(*) AS n FROM contact_messages WHERE created_at >= ?')
       .bind(dayStart).first();
-    if (row && Number(row.n) >= CONTACT_DAILY_MAX) return 'full';
+    const today = row ? Number(row.n) || 0 : 0;
+    if (today >= CONTACT_DAILY_MAX) return { status: 'full' };
+    const id = newId();
     await db.batch([
       db.prepare(`INSERT INTO contact_messages (id, created_at, topic, message, email, report_url, restaurant, page)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(
-        newId(), created, record.topic, record.message, record.email, record.report_url,
+        id, created, record.topic, record.message, record.email, record.report_url,
         record.restaurant, record.page,
       ),
       db.prepare('DELETE FROM contact_messages WHERE created_at < ?').bind(cutoff),
     ]);
-    return 'stored';
+    return { status: 'stored', id, created, today };
   };
   try {
     return await run();
@@ -128,10 +135,14 @@ export async function onRequest(context) {
   }
   try {
     const result = await store(env.DB, checked.record, new Date());
-    if (result === 'full') {
+    if (result.status === 'full') {
       return answer(wantsJson, 503, { ok: false, error: 'We have had a lot of messages today. Please try again tomorrow.' },
         { 'Retry-After': '3600' });
     }
+    const mailing = sendContactEmail(env, checked.record,
+      { id: result.id, created: result.created, sentToday: result.today });
+    if (typeof context.waitUntil === 'function') context.waitUntil(mailing);
+    else await mailing;
   } catch {
     return answer(wantsJson, 503, { ok: false, error: 'The form is not working right now. Please try again in a few minutes.' },
       { 'Retry-After': '120' });

@@ -162,7 +162,7 @@ test('a counted reopening (2026-12-10) is the latest graded visit and is listed 
   const db = database({ history: [reopening, routine], place });
   const html = await (await open('', db)).text();
   assert.match(html, /<h2>Latest inspection: cleared to reopen<\/h2>/);
-  assert.match(html, /counts it one letter above the grade before it/);
+  assert.match(html, /counts it as a C, the grade a place reopens at after a closure/);
   assert.match(html, /Cleared to reopen Nov(?:ember)? 16, 2026/);
   assert.doesNotMatch(html, /did not issue a new score/);
   assert.ok(html.includes('Grade C'));
@@ -173,7 +173,7 @@ test('a counted reopening (2026-12-10) is the latest graded visit and is listed 
 
   const { restaurant } = await getRestaurant(db, id);
   assert.deepEqual(restaurant.ungraded_followups, []);
-  assert.match(restaurant.grade_note, /one letter above the grade before it/);
+  assert.match(restaurant.grade_note, /counts it as a C/);
   assert.equal(restaurant.inspection_history[0].type, 'Reopening');
 
   const scored = [{ date: '2026-11-16', rs: 70, type: 'Reopening' }, { date: '2026-11-10', rs: 61 }];

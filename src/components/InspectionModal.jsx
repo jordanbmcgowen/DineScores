@@ -166,7 +166,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const allFollowups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
   const latestClearance = allFollowups.find(f => f.date >= (r.d || ''));
   // A clearance newer than every scored visit is the visit the grade counts
-  // (2026-12-10: one letter above the grade before it).
+  // (2026-12-10: a C after the closure).
   const reopenedLatest = !!reopenedDate(r) && reopenedDate(r) === r.d;
   const followups = ungradedFollowups(history, allFollowups, reopenedLatest ? [r.d] : []);
   // The header tag: the fetched follow-up, else the record's own `ro` / `fx`.
@@ -479,7 +479,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                         The health department cleared this place to reopen.
                       </p>
                       <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                        It published no score or findings for the visit, so DineScores counts it one letter above the grade before it.{' '}
+                        It published no score or findings for the visit, so DineScores counts it as a C, the grade a place reopens at after a closure.{' '}
                         <a className="underline font-semibold" href="/about/#reopenings">How reopenings are graded</a>
                       </p>
                     </div>
@@ -577,7 +577,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                               {[insp.type, insp.os != null && insp.os !== '' ? `Official score ${insp.os}` : '', Array.isArray(insp.v)
                                 ? (findingCount(insp.v) ? plural(findingCount(insp.v), 'finding')
                                   : emptyFindingsNote(insp) === 'clean' ? 'No findings'
-                                    : emptyFindingsNote(insp) === 'reopened' ? 'One letter above the grade before' : '')
+                                    : emptyFindingsNote(insp) === 'reopened' ? 'Reopened after a closure: a C' : '')
                                 : ''].filter(Boolean).join(' · ')}
                             </div>
                           )}

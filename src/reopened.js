@@ -1,9 +1,10 @@
 // Follow-up tags on a record, from inspection_followups: `ro`, a reopening
 // clearance the agency issued (2026-12-02), and `fx`, a follow-up that found
 // every cited item corrected (2026-12-03). The tags are display only. Since
-// 2026-12-10 the clearance is ALSO graded, as an inspection of type
-// 'Reopening' one letter above the grade before it (the pipeline's
-// REOPENING_SCORES), so a record whose `ro` is its own `d` shows that grade.
+// 2026-12-10 a clearance whose visit before it is an F (the closure) is ALSO
+// graded, as an inspection of type 'Reopening' scored 70, a C (the
+// pipeline's REOPENING_SCORE), so a record whose `ro` is its own `d` shows
+// that grade. A clearance after anything else stays a tag.
 // Pure, `node tests/test_reopened.mjs`.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
