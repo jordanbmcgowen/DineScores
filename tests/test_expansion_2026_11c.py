@@ -98,6 +98,14 @@ class PhiladelphiaTest(unittest.TestCase):
         self.assertEqual(dp.fda2013_item_tier(1), dp.CO_ITEM_TIERS.get(1))
         self.assertEqual(dp.fda2013_item_tier(28), dp.CO_ITEM_TIERS.get(30) or dp.FDA_FORM_EXTRA_TIERS.get(30))
         self.assertIsNone(dp.fda2013_item_tier(56))
+        # the 2017 form added items 2 and 5: 2013's 2-3 are 2017's 3-4, 4-54 are 6-56
+        two017 = lambda m: dp.CO_ITEM_TIERS.get(m) or dp.FDA_FORM_EXTRA_TIERS.get(m)  # noqa: E731
+        for n13, n17 in ((2, 3), (3, 4), (4, 6), (6, 8), (8, 10), (13, 15), (20, 22), (21, 23),
+                         (26, 28), (27, 29), (54, 56)):
+            self.assertEqual(dp.fda2013_item_tier(n13), two017(n17), n13)
+        self.assertEqual(dp.fda2013_item_tier(21), 'priority_foundation')    # date marking
+        self.assertEqual(dp.fda2013_item_tier(13), 'priority')               # raw over ready-to-eat
+        self.assertEqual(dp.fda2013_item_tier(8), 'priority_foundation')     # hand sinks
         v = dp._phl_violations({49: ['Hand sink leaking under the basin'], 56: ['City licence'],
                                  8: ['No soap at the hand sink']})
         self.assertEqual(len(v), 2)                          # item 56 is a city ordinance

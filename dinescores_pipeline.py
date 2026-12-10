@@ -24263,7 +24263,11 @@ def fetch_springfield_mo(since_date=None, limit=None):
 # No score is published. Each cited item's tier is the one the same item of
 # the FDA form carries in Colorado's statewide table (CO_ITEM_TIERS; the 2013
 # form is the 2017 form without its items 2 and 5, so 2013 item n is 2017
-# item n+1 for 2-27 and n+2 for 28-54), an item counts once however many
+# item n+1 for 2-3 and n+2 for 4-54: 2013's 8 hand sinks, 13 food separated,
+# 20 cold holding, 21 date marking are 2017's 10, 15, 22, 23. Until
+# 2026-12-10 items 4-27 were read one 2017 item too early, so date marking
+# took cold holding's priority and raw-over-ready-to-eat the records item's
+# priority foundation), an item counts once however many
 # lines cite it, and risk = 100 - 5P - 2PF - C. The ordinance items (55+)
 # are not food safety findings and are left out.
 #
@@ -24309,12 +24313,13 @@ FDA_FORM_EXTRA_TIERS = {7: 'core', 26: 'priority', 29: 'priority_foundation', 30
 def fda2013_item_tier(n):
     """The usual tier of a 2013 FDA inspection form item (1-54), from the
     same item's tier on the 2017 form (CO_ITEM_TIERS), or None outside the
-    form."""
+    form. The 2017 form added 2 (certified food protection manager) and 5
+    (vomiting and diarrhea clean-up), so 2-3 move one place and 4-54 two."""
     if n == 1:
         m = 1
-    elif 2 <= n <= 27:
+    elif 2 <= n <= 3:
         m = n + 1
-    elif 28 <= n <= 54:
+    elif 4 <= n <= 54:
         m = n + 2
     else:
         return None
