@@ -266,7 +266,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const date = formatDate(row.inspection_date);
   const summaries = parseJson(row.summaries, []).slice(0, VIOLATION_ROWS);
   // The newest visit is a reopening clearance with no score of its own,
-  // graded one letter above the grade before it (2026-12-10).
+  // graded as a C after the closure (2026-12-10).
   const reopened = (history || []).some(h => h.inspection_date === row.inspection_date && isReopening(h));
   const path = restaurantPath(row.id, row.name);
   const place = [city, state].filter(Boolean).join(', ');
@@ -295,7 +295,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
     : `Health inspection history for ${name}${place ? ` in ${place}` : ''} from official health department records.`;
 
   const violations = reopened
-    ? `<p>The health department cleared this place to reopen on ${esc(date)}. It published no score or findings for that visit, so DineScores counts it one letter above the grade before it (<a href="/about/#reopenings">how reopenings are graded</a>). The inspections before it are listed below.</p>`
+    ? `<p>The health department cleared this place to reopen on ${esc(date)}. It published no score or findings for that visit, so DineScores counts it as a C, the grade a place reopens at after a closure (<a href="/about/#reopenings">how reopenings are graded</a>). The inspections before it are listed below.</p>`
     : shown.length
     ? `<ul>${shown.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
     : lostPoints

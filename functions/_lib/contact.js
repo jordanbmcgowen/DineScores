@@ -85,7 +85,10 @@ export function validateContact(input = {}) {
   const topic = TOPIC_IDS.has(String(get('topic') || '')) ? String(get('topic')) : 'other';
   const message = clean(get('message'), CONTACT_LIMITS.message, { multiline: true });
   if (message == null) return fail('message', `Please keep the message under ${CONTACT_LIMITS.message} characters.`);
-  if (message.length < 5) return fail('message', 'Please write a message.');
+  // Any message counts, however short: a five-character minimum refused
+  // "test" with "Please write a message." and read as a broken form
+  // (owner, 2026-12-10).
+  if (!message) return fail('message', 'Please write a message.');
 
   const restaurant = clean(get('restaurant'), CONTACT_LIMITS.restaurant);
   if (restaurant == null) return fail('restaurant', 'That restaurant name is too long.');
@@ -168,7 +171,7 @@ ${gradeFields}
 </label>
 <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
 <button type="submit" class="cta">Send</button>
-<p class="status" role="status" aria-live="polite"></p>
+<p class="status" role="status" aria-live="polite" hidden></p>
 </form>`;
 }
 
@@ -187,6 +190,17 @@ export const CONTACT_SCRIPT = `<script>
     var rest = f.querySelector('[name=restaurant]');
     var link = f.querySelector('[name=report_url]');
     var status = f.querySelector('.status');
+    function show(text, kind) {
+      status.textContent = text;
+      status.className = 'status' + (kind ? ' ' + kind : '');
+      status.hidden = !text;
+    }
+    function clearInvalid() {
+      f.querySelectorAll('[aria-invalid]').forEach(function (i) { i.removeAttribute('aria-invalid'); });
+    }
+    f.addEventListener('input', function (e) {
+      if (e.target.getAttribute('aria-invalid')) { e.target.removeAttribute('aria-invalid'); show(''); }
+    });
     var want = q.get('topic');
     if (sel && want && sel.querySelector('option[value="' + want.replace(/[^a-z]/g, '') + '"]')) sel.value = want;
     if (rest && !rest.value && q.get('restaurant')) rest.value = q.get('restaurant').slice(0, 300);
@@ -204,7 +218,8 @@ export const CONTACT_SCRIPT = `<script>
       var btn = f.querySelector('button[type=submit]');
       var t = topic();
       btn.disabled = true;
-      status.textContent = 'Sending...';
+      clearInvalid();
+      show('Sending...');
       fetch(f.action, { method: 'POST', body: new FormData(f), headers: { Accept: 'application/json' } })
         .then(function (r) { return r.json().catch(function () { return {}; }); })
         .then(function (d) {
@@ -213,19 +228,23 @@ export const CONTACT_SCRIPT = `<script>
             var s = document.createElement('strong');
             p.className = 'sent';
             p.setAttribute('role', 'status');
+            p.tabIndex = -1;
             s.textContent = d.note || 'Thanks, it reached us.';
             p.appendChild(s);
             f.replaceWith(p);
+            if (p.scrollIntoView) p.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            p.focus({ preventScroll: true });
             if (typeof window.gtag === 'function') window.gtag('event', 'contact_submit', { topic: t });
             return;
           }
-          status.textContent = (d && d.error) || 'Something went wrong. Please try again in a minute.';
+          show((d && d.error) || 'Something went wrong. Please try again in a minute.', 'err');
           btn.disabled = false;
           var field = d && d.field && f.querySelector('[name=' + d.field + ']');
-          if (field) field.focus();
+          if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
+          else if (status.scrollIntoView) status.scrollIntoView({ block: 'center', behavior: 'smooth' });
         })
         .catch(function () {
-          status.textContent = 'It did not send. Check your connection and try again.';
+          show('It did not send. Check your connection and try again.', 'err');
           btn.disabled = false;
         });
     });

@@ -111,7 +111,7 @@ export function defaultInspectionId(timeline) {
  * the card points to the health department's record without claiming the
  * department leaves them out ('unpublished').
  * A reopening clearance carries no lines and no score of the agency's own
- * ('reopened': DineScores counts it one letter above the grade before it).
+ * ('reopened': after a closure, DineScores counts it as a C).
  */
 export function emptyFindingsNote(insp) {
   if (/^reopening$/i.test(String(insp?.type ?? insp?.inspection_type ?? '').trim())) return 'reopened';
