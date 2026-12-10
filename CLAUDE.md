@@ -207,7 +207,11 @@ Cloudflare Pages builds on deploy, serves public/
   (`src/findings.js`, `node tests/test_findings.mjs`): every line, with its
   severity, not only the summary phrases, so an A that cited eight items
   shows eight findings. An inspection with no line says whether it was a
-  clean 100 or a department that publishes no detail (`emptyFindingsNote`).
+  clean 100; one that lost points says its details are not on DineScores
+  and links the department's record (`emptyFindingsNote`; owner, 2026-12-10:
+  never claim the department lists nothing, older visits were often read
+  before their lines were). The restaurant page does the same, and lists
+  the inspection's own lines when it has no summary phrases.
   Headings, names and grade letters use Bricolage Grotesque (`font-display`,
   self-hosted via @fontsource), body text Inter. Every surface has a dark
   variant (the moon/sun toggle, `html.dark`).
@@ -337,7 +341,7 @@ Cloudflare Pages builds on deploy, serves public/
   send events too, from links marked with `evAttrs` (`functions/_lib/seo.js`;
   one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
   `restaurant_page`, `city_page`), `official_record` (via `page`,
-  `page_history`, `page_followup`) and `select_restaurant` (via `nearby`,
+  `page_history`, `page_followup`, `page_findings`) and `select_restaurant` (via `nearby`,
   `same_city`, `city_lowest`, `city_perfect`, `city_recent`, `state_page`); the map's
   `view_report` from a `#r/` link says `restaurant_page`, `site_page` or
   `shared_link` (`deepLinkVia`, from the referrer's host and path). Key

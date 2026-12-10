@@ -219,7 +219,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
     ? null
     : latestFindings.length === 0
       ? latestNote === 'reopened' ? 'Cleared to reopen'
-        : latestNote === 'unpublished' ? 'Findings not itemized online' : 'No violations listed'
+        : latestNote === 'unpublished' ? 'See the official record for details' : 'No violations listed'
       : serious > 0
         ? `Last scored visit: ${plural(serious, 'serious issue')}`
         : `Last scored visit: ${plural(latestFindings.length, 'issue')}, none serious`;
@@ -486,10 +486,10 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                   ) : (
                     <div className="py-4 px-1">
                       <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
-                        This visit lost points, but the health department doesn't list what for online.
+                        Details for this visit aren't on DineScores.
                       </p>
                       <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                        Its own record may have more detail.
+                        The health department's own record may show what was cited.
                         {((selected && selected.url) || officialUrl) && (
                           <>
                             {' '}
