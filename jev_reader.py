@@ -2011,6 +2011,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Kentucky (2026-12-03): the state's official 0-100 score; each cited
     # food-form item only carries its FDA form tier as a label.
     'Kentucky local health departments',
+    # Louisville (2026-12-10): the department's official 0-100 score; the
+    # lines of a failed inspection carry its critical Y / N as a label.
+    'Louisville Metro Open Data',
     # Alameda County (its Hedgerow portal): the county's own 0-100 score and
     # its Major / Minor mark on a citation: never re-tiered or re-scored.
     'Alameda County Environmental Health',

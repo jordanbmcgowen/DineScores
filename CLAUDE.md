@@ -2938,6 +2938,27 @@ read yet. The ones worth building next:
   raises. Every run ships `KY_REREAD_DAYS` (45) back, no holds. First full
   read (2026-12-03): 28,098 rows, 17,305 inspections in the year, A 97%,
   F 6 (Kentucky's scores are lenient: a deduction per item).
+- **Louisville ships the official score, and lines only for the
+  inspections the city counts as failed** (2026-12-10). `fetch_louisville`
+  reads FoodServiceData (each place's last ~3 inspections, score and
+  grade, no lines; the bulk violations layer stopped in 2022-02) and joins
+  `LOUISVILLE_FAILED_LAYER` ("Inspection Violations of Failed
+  Restaurants", updated daily, rows since 2021-12) by InspectionID: each
+  cited item with its critical Y / N (priority / core, a label only:
+  `SOURCE_TIER_SOURCES`) and the inspector's comment. It covers about 270
+  of a year's 6,800 inspections under 100, most of those under 90, and is
+  not always every item (a one-line inspection can be 13 points down), so
+  the score is never recomputed. The comment ships as the line: its
+  English half when it is written in both languages, and the sewage
+  item's sentence ("Sewage and waste water not disposed of ...") worded
+  on waste water (`_LOU_SEWAGE_SENTENCE_RE`), so only the inspector's own
+  words ("sewage backup") reach the text rule; with no comment the item's
+  title ships (pest and sewage titles in the registered wording). An
+  unreadable lines layer raises (the group goes red, nothing ships), and
+  every run re-reads `LOUISVILLE_REREAD_DAYS` (14) so late-posted lines
+  reach the record. First read (since 2025-12-01): 273 of 11,001
+  inspections with lines, 20 F's by the text rule, all recorded roaches,
+  mice or sewage. Tests: `tests/test_louisville.py`.
 - **Marion County IN (Indianapolis) states a severity per citation and no
   score.** `fetch_marion_in` (`hhcwebfood.hhcorp.org`, group 'Marion
   County IN', slugs `indianapolis`, Sundays): `/Accela/GetMapRecords` is

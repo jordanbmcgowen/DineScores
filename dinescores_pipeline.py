@@ -5808,19 +5808,99 @@ def fetch_la(since_date=None, limit=None):
 # official Kentucky 0-100 score and letter grade. FoodServiceData keeps the
 # ~3 most recent inspections per establishment (name/address/score/grade).
 # The companion bulk violations table is a frozen extract (its newest
-# inspection dates to 2022-02) so, like Austin, records carry the official
-# score with no violation text. No layer carries coordinates — records
-# geocode downstream (Census batch).
+# inspection dates to 2022-02). Since 2026-12-10 the lines come from
+# "Inspection Violations of Failed Restaurants" (LOUISVILLE_FAILED_LAYER,
+# updated daily, rows since 2021-12): the items the city recorded against
+# the inspections it counts as failed, each with its critical Y / N and the
+# inspector's comment, keyed by InspectionID. It covers about 270 of a
+# year's 6,800 inspections under 100, most of those under 90 (86 of 135 at
+# 75-89 on 2026-12-10), and it is not every item: a visit listed with one
+# line can be 13 points down. The score stays the department's; a line's
+# critical mark only labels it (jev_reader SOURCE_TIER_SOURCES). Every other
+# inspection ships its score alone, as before. No layer carries coordinates:
+# records geocode downstream (Census batch).
 
 LOUISVILLE_BASE = ('https://services1.arcgis.com/79kfd2K6fskCAkyg/arcgis/rest/'
                    'services')
 LOUISVILLE_SOURCE_PAGE = ('https://data.louisvilleky.gov/datasets/'
                           'louisville::food-service-data')
+LOUISVILLE_FAILED_LAYER = 'Louisville_Metro_KY_Inspection_Violations_of_Failed_Restaurants'
+# A failed inspection's lines may post a little after its score: every run
+# re-ships this many days, so lines posted late still reach the record (a
+# re-read of the same report replaces it).
+LOUISVILLE_REREAD_DAYS = 14
+# The department's sentence for the sewage item names sewage on every leak
+# and clogged sink; the inspector's own words after it say what was seen.
+_LOU_SEWAGE_SENTENCE_RE = re.compile(r'^\s*sewage and waste\s?water(?=\s+not\s+disposed)', re.I)
+_LOU_LANG_RE = re.compile(r'\b(EN|ES)\s*:', re.I)
+# Titles shipped only when a line has no comment: the pest and sewage
+# items in the wording the text rule leaves alone (CITED_PEST_ITEM_TITLES).
+LOU_TITLE_REWRITES = {
+    'INSECTS, RODENTS AND ANIMALS NOT PRESENT': 'Insects, rodents, and animals not present',
+    'SEWAGE AND WASTEWATER PROPERLY DISPOSED': 'Wastewater properly disposed',
+}
+
+
+def _lou_comment(text):
+    """The inspector's comment as a line: the English half of a comment
+    written in both languages ('ES: ... EN: ...'), and the sewage item's
+    standard sentence worded on waste water (the words after it stay)."""
+    t = ' '.join(str(text or '').split())
+    parts = _LOU_LANG_RE.split(t)
+    if len(parts) > 2:
+        # ['<before>', 'ES', '<spanish>', 'EN', '<english>', ...]
+        english = [parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)
+                   if parts[i].upper() == 'EN' and parts[i + 1].strip()]
+        if english:
+            t = ' '.join(english)
+    return _LOU_SEWAGE_SENTENCE_RE.sub('Wastewater', t).strip()
+
+
+def _lou_violations(rows):
+    """[category, severity, text] lines and the (P, PF, C) counts of one
+    inspection's rows in LOUISVILLE_FAILED_LAYER (critical = priority)."""
+    lines, counts = [], [0, 0, 0]
+    for r in sorted(rows, key=lambda r: (r.get('InspTypeSpecificViolID') or 0, r.get('ObjectId') or 0)):
+        text = _lou_comment(r.get('Insp_Viol_Comments'))
+        if not text:
+            title = ' '.join(str(r.get('ViolationDesc') or '').split())
+            text = LOU_TITLE_REWRITES.get(title.upper(), title.capitalize() if title.isupper() else title)
+        if not text:
+            continue
+        sev = 'priority' if str(r.get('critical_yn') or '').strip().lower().startswith('y') else 'core'
+        counts[0 if sev == 'priority' else 2] += 1
+        cat, _, _ = classify_violation(text)
+        lines.append([cat, sev, text[:LINE_TEXT_MAX]])
+    return lines, counts
+
+
+def _lou_failed_lines(since):
+    """InspectionID -> rows of LOUISVILLE_FAILED_LAYER from `since` on.
+    Raises when the layer cannot be read: an inspection shipped without its
+    lines would not be read again once the window moved past it."""
+    where = '1=1'
+    if since:
+        where = f"InspectionDate >= DATE '{since}'"
+    rows = _arcgis_query_all(
+        f'{LOUISVILLE_BASE}/{LOUISVILLE_FAILED_LAYER}/FeatureServer/0',
+        where=where,
+        out_fields='InspectionID,InspectionDate,score,InspTypeSpecificViolID,ViolationDesc,'
+                   'critical_yn,Insp_Viol_Comments,ObjectId',
+        page_size=1000)
+    by = defaultdict(list)
+    for f in rows:
+        a = f.get('attributes', {})
+        if a.get('InspectionID') is not None:
+            by[a['InspectionID']].append(a)
+    return by
 
 
 def fetch_louisville(since_date=None, limit=None):
     log.info(f"Fetching Louisville data (since={since_date}, limit={limit})")
     since = str(since_date)[:10] if since_date else None
+    if since and LOUISVILLE_REREAD_DAYS:
+        floor = (datetime.now() - timedelta(days=LOUISVILLE_REREAD_DAYS)).strftime('%Y-%m-%d')
+        since = min(since, floor)
 
     where = "score IS NOT NULL"
     if since:
@@ -5835,8 +5915,15 @@ def fetch_louisville(since_date=None, limit=None):
     log.info(f"  Louisville: {len(insp_rows)} inspection rows")
     if not insp_rows:
         return []
+    try:
+        failed = _lou_failed_lines(since)
+    except Exception as e:
+        raise RuntimeError(f'Louisville: the failed-inspection violations layer did not read ({e})')
+    log.info(f"  Louisville: {sum(len(v) for v in failed.values())} cited lines on "
+             f"{len(failed)} failed inspections")
 
     results = []
+    with_lines = 0
     for f in insp_rows:
         a = f.get('attributes', {})
         insp_date = sane_inspection_date(str(a.get('InspectionDate') or '')[:10])
@@ -5847,6 +5934,8 @@ def fetch_louisville(since_date=None, limit=None):
             continue
         if not insp_date or not name or score <= 0:
             continue
+        violations, (pv, pfv, cv) = _lou_violations(failed.get(a.get('InspectionID'), []))
+        with_lines += bool(violations)
 
         results.append({
             'name': name.title() if name.isupper() else name,
@@ -5859,11 +5948,11 @@ def fetch_louisville(since_date=None, limit=None):
             'inspection_date': insp_date,
             'original_score': score,
             'risk_score': max(0, min(100, score)),  # official KY 0-100 score
-            'priority_violations': 0,
-            'priority_foundation_violations': 0,
-            'core_violations': 0,
-            'total_violations': 0,
-            'violations': [],
+            'priority_violations': pv,
+            'priority_foundation_violations': pfv,
+            'core_violations': cv,
+            'total_violations': len(violations),
+            'violations': violations,
             'inspection_type': (a.get('Ins_TypeDesc') or '').strip(),
             'results': (a.get('Grade') or '').strip(),
             'source': 'Louisville Metro Open Data',
@@ -5873,7 +5962,7 @@ def fetch_louisville(since_date=None, limit=None):
         })
         if limit and len(results) >= limit:
             break
-    log.info(f"Louisville: {len(results)} inspections")
+    log.info(f"Louisville: {len(results)} inspections ({with_lines} with the city's cited lines)")
     return results
 
 
