@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { reopenedLabel } from '../reopened.js';
 import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
+import { inkMetrics, opticalShift } from '../letterCentering.js';
 import LocateControl from '../locateControl.js';
 import { cellsGeojson, cellDonutProps } from '../mapCells.js';
 import { buildBasemapStyle, basemapVisibility, OFM_GLYPHS_URL } from '../basemap/style.js';
@@ -54,18 +55,44 @@ const LETTER_BASE = 24; // logical px of the letter glyph box at icon-size 1
                         // the letter's collision footprint)
 
 function makeLetterIcon(letter) {
-  const pr = 3;
+  // Drawn at 6 canvas px per logical px (it was 3): MapLibre scales the
+  // icon up to fill the disc (icon-size reaches ~1.9), and at 3 the letters
+  // came out soft on a phone. Positions also snap to whole canvas pixels, so
+  // the finer grid keeps the centring below a tenth of a pixel.
+  const pr = 6;
   const s = LETTER_BASE * pr;
   const canvas = document.createElement('canvas');
   canvas.width = s;
   canvas.height = s;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   // White on every disc but B's yellow, which needs dark ink to be read.
   ctx.fillStyle = gradeMeta(letter).ink || '#ffffff';
   ctx.font = `900 ${26 * pr}px system-ui, -apple-system, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(letter, s / 2, s / 2 + pr);
+  // Draw, read where the ink landed, move it so the letter is centred by eye
+  // (src/letterCentering.js), and check again: text snaps to whole pixels
+  // vertically, so one correction can land half a pixel off. The device's
+  // own system font draws the letter (SF Pro, Segoe UI, Roboto ...), so the
+  // correction is measured here, on the device. Until 2026-12-10 a fixed
+  // nudge left B, C and F up and to the left on the disc (F by 3 px).
+  let x = s / 2;
+  let y = s / 2;
+  let best = null;
+  for (let pass = 0; pass < 3; pass++) {
+    ctx.clearRect(0, 0, s, s);
+    ctx.fillText(letter, x, y);
+    const { dx, dy } = opticalShift(inkMetrics(ctx.getImageData(0, 0, s, s).data, s, s), s / 2, s / 2);
+    const err = Math.hypot(dx, dy);
+    if (!best || err < best.err) best = { x, y, err };
+    if (err < 0.5) break;
+    x += dx;
+    y += dy;
+  }
+  if (best.x !== x || best.y !== y) {
+    ctx.clearRect(0, 0, s, s);
+    ctx.fillText(letter, best.x, best.y);
+  }
   return { data: ctx.getImageData(0, 0, s, s), pixelRatio: pr };
 }
 
