@@ -3,7 +3,7 @@ import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } fro
 import { reopenedDate, reopenedLabel } from '../reopened.js';
 import { facilityKindLabel } from '../facilityKind.js';
 import { inspectionForGrade, inspectionTimeline, ungradedFollowups } from '../inspectionTimeline.js';
-import { gradeMeta } from './GradeBadge.jsx';
+import { gradeMeta, GradeLetter } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
 import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount } from '../findings.js';
 import { sourceLag } from '../sourceLag.js';
@@ -283,7 +283,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
             </span>
             <div className="relative inline-flex items-center gap-2 rounded-full bg-white/25 dark:bg-black/15 pl-1 pr-3 py-1 text-[13px] font-bold">
               <span className="w-6 h-6 rounded-full bg-white text-slate-900 flex items-center justify-center font-display font-extrabold text-[13px]">
-                {grade || '–'}
+                <GradeLetter grade={grade} />
               </span>
               {meta.label}
             </div>
@@ -557,7 +557,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                     >
                       <Left {...leftProps} className="flex flex-1 items-center gap-3 min-w-0 text-left">
                         <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-base ${tile}`} aria-label={insp.ungraded ? 'Ungraded' : undefined}>
-                          {g || '–'}
+                          <GradeLetter grade={g} />
                         </span>
                         <div className="min-w-0">
                           <div className="font-semibold text-sm tabular-nums">
@@ -688,7 +688,8 @@ function GradeBars({ history, formatShort, selectedId, onSelect }) {
               style={{ height: BAR_HEIGHT[g] }}
               title={h.date}
             >
-              {g}
+              {/* Top-aligned in its bar, so only the sideways nudge applies */}
+              <GradeLetter grade={g} fallback="" trim={false} />
             </button>
             <span className={`text-[10.5px] leading-tight tabular-nums text-center max-w-full ${on ? 'font-extrabold text-slate-900 dark:text-white' : 'font-semibold text-slate-500 dark:text-slate-400'}`}>
               {ok ? t.toLocaleDateString('en-US', { month: 'short' }) : formatShort(h.date)}

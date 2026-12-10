@@ -1,5 +1,5 @@
 import React from 'react';
-import { gradeMeta } from './GradeBadge.jsx';
+import { gradeMeta, GradeLetter } from './GradeBadge.jsx';
 
 // Filterable issue categories. `docs` (paperwork violations) is deliberately
 // not offered as a filter — nobody avoids a restaurant over paperwork — but
@@ -106,7 +106,7 @@ export default function FilterBar({
                 }`}
                 aria-hidden="true"
               >
-                {grade}
+                <GradeLetter grade={grade} />
               </span>
               <span className="hidden md:inline">{meta.label}</span>
             </span>

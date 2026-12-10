@@ -227,7 +227,19 @@ Cloudflare Pages builds on deploy, serves public/
   orange, F Avoid red); B and C shared one amber until 2026-11-27, so an 89
   looked like a 70. Cluster donuts carry a segment per grade and the filter
   rail one chip per letter (letter only on phones, so all four fit beside
-  "Low scores near me"). Search suggestions rank nearest to the map's centre
+  "Low scores near me"). Grade letters are centred optically, not by
+  their font box (owner, 2026-12-10: B, C and F sat up and to the left
+  in their circles, F by 3 px on a pin; `src/letterCentering.js`, `node
+  tests/test_letter_centering.mjs`). A map pin's letter is drawn on a
+  canvas in the device's own font, so `makeLetterIcon` measures the ink
+  it drew and moves it until 0.7 of its centroid plus 0.3 of its ink box
+  sits on the disc centre (A stays where it was). The card, list and
+  chip letters (`GradeLetter` in `GradeBadge.jsx`) are Bricolage
+  Grotesque, so a fixed nudge per letter does it, plus `.grade-letter`
+  (CSS `text-box: trim-both cap alphabetic`) so the flex box centres the
+  capital, not the font's ascent and descent (Firefox lacks it and keeps
+  the old placement). Re-measure the nudges if the font or weight
+  changes. Search suggestions rank nearest to the map's centre
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
@@ -3559,8 +3571,8 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_map_cells.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
-`node tests/test_indexnow.mjs`, `node tests/test_contact.mjs` and `node
-tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
+`node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
+tests/test_letter_centering.mjs` and `node tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
 pushing.
 
 ## Local commands
