@@ -11261,6 +11261,7 @@ _PDF_TEXT_OP_RE = re.compile(
     rb'|<(?P<hex>[0-9A-Fa-f\s]*)>\s*Tj'
     rb'|\((?P<lit>(?:[^()\\]|\\.)*)\)\s*Tj')
 _PDF_STRING_RE = re.compile(rb'<([0-9A-Fa-f\s]*)>|\(((?:[^()\\]|\\.)*)\)')
+_PDF_FONT_OP_RE = re.compile(rb'/(?P<font>[^\s/\[\]<>()]+)\s+(?P<size>-?[\d.]+)\s+Tf')
 _OC_PDF_ESCAPES = {b'n': b'\n', b'r': b'\r', b't': b'\t', b'b': b'\b', b'f': b'\f',
                 b'(': b'(', b')': b')', b'\\': b'\\'}
 
@@ -11401,12 +11402,19 @@ def _pdf_decode_string(raw, is_hex, cmap):
                    for i in range(0, len(b) - len(b) % 2, 2))
 
 
-def _oc_pdf_text_rows(data, y_tolerance=3.0):
+def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False):
     """Text of each page as rows of runs, top to bottom and left to right:
     [[(y, x, bold, text), ...] per row] per page. Each BT..ET block yields one
     run per string operator, positioned by its Tm (plus Td/TD offsets); runs
     whose baselines agree within y_tolerance form a row. Returns [] for
-    anything that is not a PDF."""
+    anything that is not a PDF.
+
+    carry_font keeps the font of the last Tf in effect across BT..ET blocks
+    and across a Tf set between them, as the PDF spec has it (text state is
+    not reset by BT). Without it a block that sets no font of its own is read
+    as Latin-1: an Acrobat-edited page of University Park's reports printed
+    its 'Observations' and 'License' labels as noise that way. Off by default
+    so the sources already reading their PDFs this way see no change."""
     if not data or not data.lstrip()[:5].startswith(b'%PDF'):
         return []
     objs = _pdf_objects(data)
@@ -11425,9 +11433,17 @@ def _oc_pdf_text_rows(data, y_tolerance=3.0):
                 [int(x) for x in _PDF_REF_RE.findall(arr.group(1))] if arr else [])
         content = b'\n'.join(_pdf_stream(objs[r]) or b'' for r in refs if r in objs)
         runs = []
-        for blk in re.findall(rb'BT(.*?)ET', content, re.S):
+        cmap, bold = None, False
+        prev_end = 0
+        for bm in re.finditer(rb'BT(.*?)ET', content, re.S):
+            blk = bm.group(1)
             x = y = 0.0
-            cmap, bold = None, False
+            if carry_font:
+                for fm in _PDF_FONT_OP_RE.finditer(content, prev_end, bm.start()):
+                    cmap, bold = fonts.get(fmap.get(fm.group('font')), (None, False))
+            else:
+                cmap, bold = None, False
+            prev_end = bm.end()
             for op in _PDF_TEXT_OP_RE.finditer(blk):
                 if op.group('font') is not None:
                     cmap, bold = fonts.get(fmap.get(op.group('font')), (None, False))
@@ -33149,6 +33165,495 @@ def fetch_columbia_mo(since_date=None, limit=None):
     return records
 
 
+# ─── UNIVERSITY PARK TX (the town's archive of Dallas County's reports) ─────
+# Dallas County Health and Human Services inspects University Park's food
+# establishments under contract (Highland Park's too: its "Food
+# Establishment Scores" page still explains the 0-30 scale but lists no
+# establishment, its WebLink archive holds only minutes, ordinances and
+# resolutions, and its OpenGov "Health Permit" records are not public,
+# checked 2026-12-10; neither town is on the county's MyHealthDepartment
+# tenant `tx-dallas-county`, empty since 2025). The town files each report in its
+# public Laserfiche WebLink archive (weblink.uptexas.org, folder 565
+# "\Executive\Health Department\Inspection Reports", one subfolder a year),
+# in batches one to three months late. Reports filed before 2026 are scans
+# with no text; since 2026 each is the county's electronic Form EH-06 (the
+# Texas TFER form) printed over a scan of the paper form, ~3.7 MB, read here
+# with _oc_pdf_text_rows(carry_font=True) (an Acrobat-edited page sets its
+# font outside the text blocks that use it).
+#   * Page 1 is the grid: field labels with their values just under them
+#     (Insp date, Permit Number, Permit Type, Establishment x5: name, street,
+#     city, ZIP, phone) and the county's demerit total under the lowercase
+#     'scor' label. The purpose of the visit is a ticked box, an image: not
+#     readable.
+#   * Page 2 on, under 'Observations': each cited item as 'NN - <the form
+#     item's title>', then 'Code Reference: <section> - <code text>',
+#     'Observation: <the inspector's words>', 'Violation Type: COS,Violation
+#     |Repeat|...', 'Corrected by Date: ...'. Lines wrap 20.7 points apart,
+#     a paragraph inside an item opens 41.4 below, the next item 62.1 below
+#     and the general comments ~103 below the last item (UP_COMMENT_GAP).
+#     Each continuation page repeats the header, the temperature table and
+#     'Observations'; the signature block ('License' labels) closes a page.
+# Every listed item counts at its TFER weight (1-20 three demerits, 21-33
+# two, 34-47 one), each item once, whatever its Violation Type (an item with
+# none is still in the county's total): the weights add up to the printed
+# total on all 120 reports of 2026 (2026-12-10). A report whose items do not
+# reproduce its total is unread (dropped and held). risk_score = 100 - the
+# county's total; the tier only labels the line. The general comments ship
+# as inspector's notes (sink temperature readings removed). Visits made
+# before a place opens (construction, "final inspection", "Ok to permit")
+# ship nothing: no purpose box is readable, so they go by their words
+# (UP_PREOPENING_RE). Fraternity and sorority house kitchens (SMU's Greek
+# houses, members only) and athletics concession stands go by name; schools
+# ship tagged. The archive's document names carry typos ("GOFFS HAMBURGERS
+# 2006.01.16", "SUENO 2026.06.11" filed for Sweet Paris), so the report's
+# own name and date are used. A report uploaded twice ("(2)") ships once.
+# The archive's anonymous sessions are a small licensed pool: one session a
+# run, one request a second (cookie-less requests used them all up for ten
+# minutes on 2026-12-10). Each run reads the documents whose names date
+# the inspection on or after the window start, and every document filed in
+# the last UP_REREAD_DAYS (a batch of old visits posted late), from the
+# window year's folder on. 2026's reports were filed on 3/12, 6/10, 7/22
+# and 8/21 (inspections through 7/16), so the source-lag note is normal
+# between batches.
+UP_BASE = 'https://weblink.uptexas.org/WebLink/'
+UP_REPO = 'Laserfiche'
+UP_ROOT_FOLDER = 565
+UP_GROUP = 'University Park TX'
+UP_SOURCE = 'Dallas County HHS (University Park)'
+UP_FIRST_TEXT_YEAR = 2026
+UP_HISTORY_START = '2026-01-01'
+UP_REREAD_DAYS = 21
+UP_TEST_DOCS = 6
+UP_DELAY = 1.0
+UP_UNREAD_ERROR_MIN = 5
+UP_COMMENT_GAP = 80.0       # points between rows: the general comments start
+UP_PARAGRAPH_GAP = 30.0     # a new paragraph (inside an item: more of the observation)
+UP_ITEM_RE = re.compile(r'^(\d{1,2})\s+-\s+(.*)$')
+UP_FIELD_RE = re.compile(r'^(Code Reference|Observation|Violation Type|Corrected by Date)\s*:\s*(.*)$')
+UP_VTYPE_RE = re.compile(r'^\s*((?:(?:COS|Violation|Repeat)\b[\s,]*)+)(.*)$', re.I)
+UP_CODE_RE = re.compile(r'^\s*([0-9][0-9A-Za-z.\-]*(?:\s*\([0-9A-Za-z.]{1,4}\))*)\s+-\s+(.*)$')
+UP_DOC_DATE_RE = re.compile(r'\b(\d{4})[.\-](\d{2})[.\-](\d{2})\b')
+UP_CREATED_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{4})\b')
+UP_DATE_RE = re.compile(r'^(\d{2})/(\d{2})/(\d{4})$')
+UP_ZIP_RE = re.compile(r'\b(7\d{4})(?:-\d{4})?\b')
+# The town's ZIP codes (SMU's 75275 among them); anything else is a typing
+# slip on the report ("76206", "75295") and is left out for the geocoder.
+UP_ZIPS = frozenset({'75205', '75206', '75209', '75219', '75225', '75275'})
+UP_STREET_TAIL_RE = re.compile(r',?\s*(?:Dallas|University Park)\b.*$', re.I)
+# Inspectors sign requests with their e-mail, typed with a space after the
+# '@' ("trishida.watson@ dallascouty.org"); it never ships.
+UP_EMAIL_RE = re.compile(r'[\w.+-]+ ?@ ?[\w-]+(?:\.[\w-]+)+')
+UP_PHONE_RE = re.compile(r'\(?\b\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}\b')
+UP_PREOPENING_RE = re.compile(
+    r"\bfinal inspection\b|\bbefore (?:the )?final\b|\b(?:ok|okay)(?:ed)? to (?:permit|issue|open)\b|"
+    r"\bfloor plans?\b|\b\d{1,3}\s*% complete\b|\b(?:before|prior to) opening\b|\bplan(?:s|ning)? to open\b|"
+    r"\bnew food establishment\b|\bcertificate of occupancy\b|\bfinish(?:ed)? out\b", re.I)
+UP_EXCLUDED_NAME_RE = re.compile(
+    rf"\b{_COMO_GREEK}\s+{_COMO_GREEK}\b|\bfraternity\b|\bsorority\b|\bconcess|\bstadium\b|"
+    r"\b(?:base|soft|basket|foot)ball\b|\bgym\b|\baquatic\b|\bcommissary\b|\bchurch\s*$", re.I)
+# Highland Park ISD's schools in the town whose names say no "school"
+UP_SCHOOL_NAME_RE = re.compile(r'\br\.?\s*s\.?\s*hyer\b|\bmcculloch\b|\bbradfield\b', re.I)
+# The temperature log inspectors type into the comments ("Handsink- 103F",
+# "3 compartment sink- 113F"): readings, not findings.
+UP_TEMP_LOG_RE = re.compile(
+    r"\b(?:hand ?sinks?|(?:3|three)[- ]?(?:compartment|comp\.?) ?sinks?|mop sinks?|prep sinks?|"
+    r"dish ?(?:machine|washer)s?)\s*(?:#\s*\d+\s*)?[-:]?\s*\d{2,3}(?:\.\d)?\s*(?:°|º|deg\w*)?\s*F\b", re.I)
+UP_ITEM_TITLES = {34: 'No Evidence of Insect contamination, rodent/other animals'}   # CITED_PEST_ITEM_TITLES
+UP_SEWAGE_TITLE = 'Wastewater properly disposed'
+
+
+def _up_iso(mdy):
+    m = UP_DATE_RE.match(str(mdy or '').strip())
+    return f'{m.group(3)}-{m.group(1)}-{m.group(2)}' if m else ''
+
+
+def _up_clean(text):
+    """The inspector's words without e-mail addresses or phone numbers."""
+    return _tp_strip_contacts(UP_EMAIL_RE.sub('[email]', str(text or '')))
+
+
+def _up_page1(page):
+    """{'date', 'permit', 'ptype', 'name', 'street', 'city', 'zip',
+    'total'} from page 1's grid: each value is the run just under its label
+    (same x within 14 points, 1-7 points lower)."""
+    runs = [(y, x, ' '.join(t.split())) for row in page for (y, x, _b, t) in row if t.strip()]
+    labels = {'Insp date', 'Permit Number', 'Permit Type', 'Establishment', 'Establishment Owner',
+              'scor', 'Scor', 'Time In', 'Time Out'}
+
+    def under(ly, lx, xtol=14.0):
+        c = [(ly - y, abs(x - lx), t) for (y, x, t) in runs
+             if t not in labels and abs(x - lx) <= xtol and 0 < ly - y <= 7]
+        return min(c)[2] if c else ''
+
+    out = {'date': '', 'permit': '', 'ptype': '', 'name': '', 'street': '', 'city': '', 'zip': '',
+           'total': None}
+    est = []
+    for (y, x, t) in runs:
+        if t == 'Insp date' and not out['date']:
+            out['date'] = _up_iso(under(y, x))
+        elif t == 'Permit Number':
+            out['permit'] = under(y, x)
+        elif t == 'Permit Type':
+            out['ptype'] = under(y, x)
+        elif t == 'Establishment':
+            v = under(y, x)
+            if v:
+                est.append((y, x, v))
+        elif t == 'scor':
+            v = under(y, x, 3.0)
+            if re.fullmatch(r'\d{1,3}', v) and out['total'] is None:
+                out['total'] = int(v)
+    left = sorted((e for e in est if e[1] < 200), key=lambda e: -e[0])
+    if left:
+        out['name'] = left[0][2]
+    if len(left) > 1:
+        out['street'] = UP_STREET_TAIL_RE.sub('', left[1][2]).strip(' ,')
+        out['city'] = next((v for (y, x, v) in est if 300 <= x < 500), '')
+        # the ZIP sits on the street's row, under its own label or not (some
+        # reports print it in the town's box: "University Park, 75205")
+        street_y = left[1][0]
+        zips = [m.group(1) for (y, x, t) in sorted(runs, key=lambda r: r[1])
+                if x >= 300 and abs(y - street_y) <= 6 for m in [UP_ZIP_RE.search(t)] if m]
+        out['zip'] = next((z for z in zips if z in UP_ZIPS), '')
+    return out
+
+
+def _up_body(pages):
+    """(items, comments) from the observation pages: items [{'n', 'title',
+    'f': {field: text}}] in report order, comments [paragraph]."""
+    items, comments = [], []
+    cur, prev_y = None, None
+    for page in pages[1:]:
+        rows = [(row[0][0], ' '.join(' '.join(t.split()) for (_y, _x, _b, t) in row if t.strip()))
+                for row in page]
+        obs_y = next((y for (y, t) in rows if t == 'Observations'), None)
+        if obs_y is None:
+            continue
+        sig = [y for row in page for (y, _x, _b, t) in row if t.strip() == 'License' and y < 400]
+        bottom = max(sig) + 3 if sig else 0
+        first = True
+        for (y, t) in rows:
+            if y >= obs_y - 1 or y <= bottom or not t:
+                continue
+            gap = 0.0 if first or prev_y is None else prev_y - y
+            prev_y, first_row, first = y, first, False
+            m = UP_ITEM_RE.match(t)
+            f = UP_FIELD_RE.match(t)
+            if m and 1 <= int(m.group(1)) <= 47 and (first_row or gap >= UP_PARAGRAPH_GAP):
+                cur = {'n': int(m.group(1)), 'title': m.group(2), 'f': {}, 'last': 'title'}
+                items.append(cur)
+            elif f and cur is not None and cur.get('n'):
+                key, rest = f.group(1), f.group(2)
+                if key == 'Violation Type':
+                    vm = UP_VTYPE_RE.match(rest)
+                    vt, rest = (vm.group(1), vm.group(2)) if vm else ('', rest)
+                    cur['f']['Violation Type'] = vt.strip(' ,')
+                    if rest.strip():
+                        cur['f']['Observation'] = (cur['f'].get('Observation', '') + ' ' + rest).strip()
+                    cur['last'] = 'Observation' if rest.strip() else key
+                else:
+                    cur['f'][key] = (cur['f'].get(key, '') + ' ' + rest).strip()
+                    cur['last'] = key
+            elif cur is not None and cur.get('n') and (first_row or gap < UP_COMMENT_GAP):
+                last = cur['last']
+                if last == 'title' and gap < UP_PARAGRAPH_GAP:
+                    cur['title'] += ' ' + t
+                elif last in ('Code Reference', 'Observation') and gap < UP_PARAGRAPH_GAP:
+                    cur['f'][last] += ' ' + t
+                else:
+                    # a paragraph of its own inside the item ("COS owner
+                    # elevated all food items"), or a line after the
+                    # Violation Type: more of the inspector's words
+                    cur['f']['Observation'] = (cur['f'].get('Observation', '') + ' ' + t).strip()
+                    cur['last'] = 'Observation'
+            else:
+                if cur is not None and cur.get('comment') is not None and gap < UP_COMMENT_GAP:
+                    if gap < UP_PARAGRAPH_GAP or first_row:
+                        comments[-1] += ' ' + t
+                    else:
+                        comments.append(t)
+                else:
+                    comments.append(t)
+                cur = {'comment': True}
+    return items, comments
+
+
+def _up_report(pdf):
+    """(report, '') for a readable report, (None, why) otherwise. why
+    'scan' for a report with no text layer (never readable, never held)."""
+    pages = _oc_pdf_text_rows(pdf, carry_font=True)
+    if not pages:
+        return None, 'not a readable PDF'
+    if not any(row for page in pages for row in page):
+        return None, 'scan'
+    rep = _up_page1(pages[0])
+    if not rep['date']:
+        return None, 'no inspection date'
+    if rep['total'] is None:
+        return None, 'no score'
+    if not any(t.strip() == 'Observations' for page in pages[1:] for row in page for (_y, _x, _b, t) in row):
+        return None, 'no observations page'
+    rep['items'], rep['comments'] = _up_body(pages)
+    weights = {}
+    for it in rep['items']:
+        weights[it['n']] = 3 if it['n'] <= 20 else 2 if it['n'] <= 33 else 1
+    if sum(weights.values()) != rep['total']:
+        return None, 'items do not add up to the score'
+    return rep, ''
+
+
+def _up_safe(text):
+    return bool(text) and not (_mi_title_names_pest(text) or has_active_pest_or_sewage(text))
+
+
+def _up_line(it):
+    """'NN: <section> <the inspector's words>[ Corrected during inspection.]
+    [ Repeat violation.]'. With no words the code text or the item's title
+    ships, never one naming pests or sewage."""
+    n, f = it['n'], it['f']
+    code = ' '.join(f.get('Code Reference', '').split())
+    cm = UP_CODE_RE.match(code)
+    section, code_text = (cm.group(1).replace(' ', ''), cm.group(2)) if cm else ('', code)
+    words = _up_clean(' '.join(f.get('Observation', '').split())).strip(' -')
+    title = ' '.join(it['title'].split())
+    if re.search(r'[A-Za-z]{2}', words):
+        text = f'{n}: {section} {words}' if section else f'{n}: {words}'
+    elif _up_safe(code_text):
+        text = f'{n}: {section} {code_text}' if section else f'{n}: {code_text}'
+    elif _up_safe(title):
+        text = f'{n}: {title}'
+    elif _mi_title_names_pest(title) and not re.search(r'sewage|waste ?water', title, re.I):
+        text = f'{n}: {UP_ITEM_TITLES[34]}'
+    elif re.search(r'sewage|waste ?water', title, re.I):
+        text = f'{n}: {UP_SEWAGE_TITLE}'
+    else:
+        text = f'{n}: Food Code {section}' if section else f'{n}: Texas form item {n}'
+    vt = f.get('Violation Type', '').lower()
+    if 'cos' in vt and not re.search(r'corrected', text, re.I):
+        text += ' Corrected during inspection.' if text.endswith(('.', '!', '?')) else '. Corrected during inspection.'
+    if 'repeat' in vt:
+        text += ' Repeat violation.' if text.endswith(('.', '!', '?')) else '. Repeat violation.'
+    return text
+
+
+def _up_name(name):
+    name = UP_PHONE_RE.sub(' ', str(name or ''))
+    name = ' '.join(re.sub(r'\(\s*\)|\(\s*$|\s+-\s*$', ' ', name).split()).strip(' -,(')
+    return name if name.isupper() and len(name) <= 4 else _tp_title(name)     # 'CVS'
+
+
+def _up_preopening(rep):
+    text = ' '.join([it['title'] + ' ' + ' '.join(it['f'].values()) for it in rep['items']] + rep['comments'])
+    return bool(UP_PREOPENING_RE.search(text))
+
+
+def _up_ships(name):
+    """Not a fraternity or sorority house, a concession stand or a
+    commissary, nor a kitchen the shared rules keep out; schools ship."""
+    return bool(name) and not (scope_name_excluded(UP_EXCLUDED_NAME_RE, name, '', 'TX')
+                               or _tp_institutional(name))
+
+
+def _up_record(rep, entry_id, doc_name=''):
+    """The inspection record of a read report."""
+    by_item = {}
+    for it in rep['items']:
+        if it['n'] in by_item:                 # an item printed twice: one line, all its words
+            prev = by_item[it['n']]
+            for k, v in it['f'].items():
+                prev['f'][k] = (prev['f'].get(k, '') + ' ' + v).strip()
+        else:
+            by_item[it['n']] = {'n': it['n'], 'title': it['title'], 'f': dict(it['f'])}
+    violations = []
+    for n in sorted(by_item):
+        text = _up_line(by_item[n])[:LINE_TEXT_MAX]
+        w = 3 if n <= 20 else 2 if n <= 33 else 1
+        violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[w], text])
+    notes = note_lines([_up_clean(UP_TEMP_LOG_RE.sub(' ', c)) for c in rep['comments']])
+    _score, pv, pfv, cv = calc_risk_score(violations)
+    name = _up_name(rep['name']) or _up_name(UP_DOC_DATE_RE.split(doc_name)[0].replace('(2)', ''))
+    rec = {
+        'name': name, 'address': _tp_title(rep['street']), 'city': 'University Park', 'state': 'TX',
+        'zip': rep['zip'], 'latitude': None, 'longitude': None, 'inspection_date': rep['date'],
+        'original_score': rep['total'], 'risk_score': max(0, 100 - rep['total']),
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations + notes,
+        'inspection_type': 'Inspection', 'results': '',
+        'source': UP_SOURCE,
+        'source_url': f'{UP_BASE}DocView.aspx?id={entry_id}&dbid=0&repo={UP_REPO}',
+        'source_id': f'universitypark_{entry_id}',
+        'metro': 'DFW',
+        'facility_type': rep.get('ptype') or '',
+    }
+    if UP_SCHOOL_NAME_RE.search(name):
+        rec['facility_kind'] = 'school'
+    return rec
+
+
+def _up_session():
+    """One WebLink session for the run (Browse.aspx answers a CookieCheck
+    redirect that sets it)."""
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    r = s.get(f'{UP_BASE}Browse.aspx?id={UP_ROOT_FOLDER}&dbid=0&repo={UP_REPO}', timeout=60)
+    time.sleep(UP_DELAY)
+    if r.status_code != 200 or not s.cookies:
+        raise RuntimeError(f'{UP_GROUP}: the archive did not open a session (HTTP {r.status_code})')
+    return s
+
+
+def _up_listing(s, folder_id):
+    """Every entry of a folder: [{'name', 'entryId', 'type', 'data'}]."""
+    out, start, total = [], 0, None
+    while total is None or start < total:
+        data = None
+        for attempt in range(3):
+            try:
+                r = s.post(f'{UP_BASE}FolderListingService.aspx/GetFolderListing2', timeout=90, json={
+                    'repoName': UP_REPO, 'folderId': folder_id, 'getNewListing': start == 0,
+                    'start': start, 'end': start + 500, 'sortColumn': '', 'sortAscending': True})
+                time.sleep(UP_DELAY)
+                if r.status_code == 200:
+                    data = (r.json() or {}).get('data')
+                    if data:
+                        break
+            except (requests.RequestException, ValueError):
+                time.sleep(5 * (attempt + 1))
+        if not data or data.get('failed') or not isinstance(data.get('results'), list):
+            raise RuntimeError(f'{UP_GROUP}: folder {folder_id} could not be listed')
+        total = int(data.get('totalEntries') or 0)
+        out.extend(data['results'])
+        if not data['results']:
+            break
+        start += len(data['results'])
+    if total is not None and len(out) != total:
+        raise RuntimeError(f'{UP_GROUP}: folder {folder_id} listed {len(out)} of {total} entries')
+    return out
+
+
+def _up_download(s, entry_id):
+    for attempt in range(3):
+        try:
+            r = s.get(f'{UP_BASE}ElectronicFile.aspx?docid={entry_id}&dbid=0&repo={UP_REPO}', timeout=180)
+            time.sleep(UP_DELAY)
+            if r.status_code == 200 and r.content[:5] == b'%PDF-':
+                return r.content
+        except requests.RequestException:
+            pass
+        if _past_deadline():
+            return None
+        time.sleep(10 * (attempt + 1))
+    return None
+
+
+def _up_doc_dates(doc):
+    """(created, named): the day a document was filed and the day its name
+    gives ('' when unreadable, or when it is not within a year before the
+    filing: "GOFFS HAMBURGERS 2006.01.16" was filed in March 2026)."""
+    data = doc.get('data') or []
+    cm = UP_CREATED_RE.match(str(data[2] if len(data) > 2 else ''))
+    created = f'{cm.group(3)}-{int(cm.group(1)):02d}-{int(cm.group(2)):02d}' if cm else ''
+    nm = UP_DOC_DATE_RE.search(str(doc.get('name') or ''))
+    named = f'{nm.group(1)}-{nm.group(2)}-{nm.group(3)}' if nm else ''
+    if named and created:
+        try:
+            gap = (datetime.strptime(created, '%Y-%m-%d') - datetime.strptime(named, '%Y-%m-%d')).days
+        except ValueError:
+            gap = -1
+        if not 0 <= gap <= 400:
+            named = ''
+    return created, named
+
+
+def fetch_university_park(since_date=None, limit=None):
+    """
+    Fetch Dallas County's inspections of University Park, TX food
+    establishments from the town's archive (see the section notes). Window:
+    documents whose name (else filing) dates the inspection on or after
+    since_date, and every document filed in the last UP_REREAD_DAYS (the
+    town posts batches of reports weeks or months after the visits); no
+    since and no limit:
+    everything since UP_HISTORY_START; test mode: the newest UP_TEST_DOCS
+    documents. Each report is a 3-4 MB PDF, so a week reads only the new
+    batch, not every report filed since the newest shipped inspection.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    reread = (now - timedelta(days=UP_REREAD_DAYS)).strftime(fmt)
+    start = max(str(since_date)[:10] if since_date else UP_HISTORY_START, UP_HISTORY_START)
+    filed_from = reread if since_date else start
+    log.info(f"Fetching {UP_GROUP} data (since={start}, limit={limit})")
+    s = _up_session()
+    years = {str(e.get('name')): e.get('entryId') for e in _up_listing(s, UP_ROOT_FOLDER)
+             if e.get('type') == 0 and re.fullmatch(r'\d{4}', str(e.get('name') or ''))}
+    first_year = max(UP_FIRST_TEXT_YEAR, int(start[:4]) - 1)
+    wanted = [y for y in range(first_year, now.year + 1) if str(y) in years]
+    if not wanted:
+        raise RuntimeError(f'{UP_GROUP}: no report folder from {first_year} on (folders: {sorted(years)[-3:]})')
+    docs = []
+    for y in wanted:
+        for d in _up_listing(s, years[str(y)]):
+            if d.get('type') != -2 or str(d.get('extension') or 'pdf').lower() != 'pdf':
+                continue
+            created, named = _up_doc_dates(d)
+            if limit or created >= filed_from or (named or created) >= start:
+                docs.append((created, named, int(d['entryId']), str(d.get('name') or '')))
+    docs.sort()
+    if limit:
+        docs = docs[-UP_TEST_DOCS:]
+    results, unread, skipped, seen = [], [], collections_Counter(), {}
+    for created, named, eid, doc_name in docs:
+        if _past_deadline():
+            unread.append((named or created, eid, 'deadline'))
+            continue
+        pdf = _up_download(s, eid)
+        if pdf is None:
+            unread.append((named or created, eid, 'deadline' if _past_deadline() else 'not downloaded'))
+            continue
+        rep, why = _up_report(pdf)
+        if rep is None:
+            if why == 'scan':
+                skipped['a scan with no text'] += 1
+            else:
+                unread.append((named or created, eid, why))
+            continue
+        if _up_preopening(rep):
+            skipped['a visit before opening'] += 1
+            continue
+        rec = _up_record(rep, eid, doc_name)
+        if not _up_ships(rec['name']):
+            skipped['not a restaurant by name'] += 1
+            continue
+        key = (rec['name'].lower(), rec['inspection_date'], rep['total'],
+               tuple(v[2] for v in rec['violations']))
+        if key in seen:
+            skipped['uploaded twice'] += 1
+            continue
+        seen[key] = eid
+        results.append(rec)
+    for date, eid, why in unread:
+        _hold_freshness(UP_SOURCE, date, counted=(why != 'deadline'), key=str(eid))
+    log.info(f"  {UP_GROUP}: {len(docs)} documents in the window; skipped {dict(skipped)}")
+    cut = sum(1 for _, _, w in unread if w == 'deadline')
+    if unread:
+        log.warning(f"  {UP_GROUP}: {len(unread)} reports unread, held: "
+                    f"{dict(collections_Counter(w for _, _, w in unread).most_common(6))}")
+    if len(unread) - cut >= UP_UNREAD_ERROR_MIN and (len(unread) - cut) * 2 > len(docs):
+        raise RuntimeError(f"{UP_GROUP}: {len(unread)} of {len(docs)} reports unread; the report changed")
+    scans = skipped['a scan with no text']
+    if scans >= 3 and scans * 2 > len(docs):
+        _set_group_status(UP_GROUP, 'error', f'{scans} of {len(docs)} reports are scans with no text')
+    elif unread:
+        _set_group_status(UP_GROUP, 'skipped' if cut == len(unread) else 'error',
+                          f'{len(unread)} reports unread')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not unread:
+        _note_source_lag(UP_GROUP, newest)
+    log.info(f"{UP_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── HEDGEROW PORTALS, SECOND GROUP: MICHIGAN DISTRICTS, BLOOMINGTON MN ─────
 # More tenants of the Hedgehog portal the Pima / Lubbock / Mesquite /
 # Wichita Falls client reads (_fetch_hedgehog). Found 2026-11-30 in the
@@ -37250,6 +37755,7 @@ def main():
             (('albuquerque', 'abq'), ABQ_GROUP, fetch_albuquerque),
             (('newhampshire',), NH_GROUP, fetch_new_hampshire),
             (('fresno',), FRES_GROUP, fetch_fresno),
+            (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),
             (('dhd10',), HH_PORTALS['dhd10']['group'], fetch_dhd10),
