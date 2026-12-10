@@ -956,7 +956,7 @@ class ExpansionConfigTests(unittest.TestCase):
                          {'display_name': 'VDH Testham', 'default_city': 'Testville', 'state': 'VA',
                           'score_scale': 'none', 'metro': 'Metro',
                           'programs': ['Food Establishment'], 'lag_days': 14,
-                          'group': 'MHD metros (midweek)'})
+                          'tiers': 'wv-form', 'group': 'MHD metros (midweek)'})
         self.assertEqual(dp._mhd_va_district('Testham', 'Testville')['metro'], '')
 
     def test_virginia_slug_groups_and_metros(self):
@@ -1627,7 +1627,8 @@ class Nov22FilterTests(unittest.TestCase):
         self.assertEqual((ama['trust'], ama['kw']), (True, {}))
         with mock.patch.object(dp, '_mhd_prove_clean', side_effect=lambda p, recs, label: recs) as proof:
             mt = self._detail_call('montana', _fixture_rows('search_montana.json')[0])
-        self.assertEqual((mt['trust'], mt['kw']), (False, {}))
+        self.assertEqual((mt['trust'], mt['kw']),
+                         (False, {'tier_of': dp._wv_form_tier, 'form_score_of': dp._wv_form_score}))
         self.assertEqual(proof.call_count, 1, 'Montana proves its zero-observation inspections')
         self.assertEqual(proof.call_args.args[0], 'montana')
         pueblo = self._detail_call('pueblo', _fixture_rows('search_pueblo.json')[0])
@@ -1645,7 +1646,8 @@ class Nov22FilterTests(unittest.TestCase):
     def test_observation_exclude_reaches_the_detail_phase_only_where_set(self):
         seen = self._detail_call('cheyenne-laramie', _fixture_rows('search_cheyenne_laramie.json')[0])
         self.assertEqual(seen['trust'], False)
-        self.assertEqual(list(seen['kw']), ['drop_lines'])
+        self.assertEqual(sorted(seen['kw']), ['drop_lines', 'form_score_of', 'tier_of'])
+        self.assertIs(seen['kw']['tier_of'], dp._fda13_item_tier)
         self.assertTrue(seen['kw']['drop_lines'].search('999: 999 Proper cold holding temperatures.'))
         self.assertIsNone(seen['kw']['drop_lines'].search('35: 4.1 Labels missing on items in freezer.'))
         with_filter = [k for k, c in dp.MHD_METRO_JURISDICTIONS.items() if c.get('observation_exclude')]
@@ -2213,6 +2215,7 @@ class ColoradoTierTests(unittest.TestCase):
                                                'ca-form': dp._ca_form_tier,
                                                'il-form': dp._il_form_tier,
                                                'mo13-form': dp._mo13_form_tier,
+                                               'fda13-items': dp._fda13_item_tier,
                                            'ca-form-items': dp._ca_form_tier})
 
     def test_cdphe_states_the_tier(self):
@@ -2351,7 +2354,7 @@ class ColoradoTierTests(unittest.TestCase):
         # the only other tier reader on this table is Ohio's form (tests/test_ohio_form.py)
         self.assertEqual({c['tiers'] for c in dp.MHD_METRO_JURISDICTIONS.values() if c.get('tiers')},
                          {'colorado', 'ohio-form', 'wv-form', 'wa-form', 'ca-form', 'il-form', 'mo13-form',
-                          'ca-form-items'})
+                          'ca-form-items', 'fda13-items'})
         self.assertEqual(with_tiers, sorted(['broomfield', 'colorado', 'mesacountyco', 'pueblo', 'acph', 'dchd',
                                              'epcph', 'larimer-county-health', 'weldcounty', 'adcogoveh']))
         self.assertEqual(sorted(k for k, c in dp.DFW_JURISDICTIONS.items() if c.get('tiers')),
@@ -2443,8 +2446,8 @@ class ColoradoTierTests(unittest.TestCase):
             self.assertEqual(jr.tier_policy(source), 'fixed', source)
             self.assertEqual(jr.score_policy(source, 46), 'source_tiers', source)
         # a keyword-scored portal elsewhere is untouched by this
-        self.assertEqual(jr.tier_policy('Utah County Health Dept'), 'free')
-        self.assertEqual(jr.score_policy('Utah County Health Dept', 46), 'computed')
+        self.assertEqual(jr.tier_policy('Yolo County Health Dept'), 'free')
+        self.assertEqual(jr.score_policy('Yolo County Health Dept', None), 'computed')
         # Omaha's label is NOT Douglas County CO's
         self.assertIn('Douglas County Health Dept', jr.SOURCE_TIER_SOURCES)
         self.assertIn('Douglas County CO Health Dept', jr.SOURCE_TIER_SOURCES)

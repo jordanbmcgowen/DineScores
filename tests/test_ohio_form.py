@@ -178,8 +178,8 @@ class OhioDistrictConfigTest(unittest.TestCase):
             self.assertEqual(jr.tier_policy(name + ' Health Dept'), 'fixed', name)
             self.assertEqual(jr.score_policy(name + ' Health Dept'), 'source_tiers', name)
         # the portals without a form reader are unchanged
-        self.assertEqual(jr.tier_policy('Hawaii Health Dept'), 'free')
-        self.assertEqual(jr.score_policy('Hawaii Health Dept'), 'computed')
+        self.assertEqual(jr.tier_policy('Yolo County Health Dept'), 'free')
+        self.assertEqual(jr.score_policy('Yolo County Health Dept'), 'computed')
         self.assertEqual(jr.score_policy('Multnomah County Health Dept', 92), 'official')
 
 

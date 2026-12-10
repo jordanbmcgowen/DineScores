@@ -552,11 +552,15 @@ def _mhd_va_district(district, default_city, metro=''):
     `district` is the district's name as the portal titles it (minus
     'Health District/Department'); default_city only fills a row with no
     city (every row seen carried one); `metro` groups the Richmond, Hampton
-    Roads and Northern Virginia districts under one chip each."""
+    Roads and Northern Virginia districts under one chip each. Lines are
+    'NN: <12VAC5-421 or Food Code section> <words>' on the 2017 FDA form,
+    tiered and scored on it ('wv-form', each item once) since 2026-12-10:
+    the keyword tier was right on about a third of the lines that cite a
+    Food Code section, the form item's on 85%."""
     return {'display_name': f'VDH {district}', 'default_city': default_city,
             'state': 'VA', 'score_scale': 'none', 'metro': metro,
             'programs': ['Food Establishment'], 'lag_days': 14,
-            'group': MHD_VA_GROUP}
+            'tiers': 'wv-form', 'group': MHD_VA_GROUP}
 
 
 # Ohio's local health districts on the portal (2026-11-30). Every one prints
@@ -757,9 +761,12 @@ MHD_METRO_JURISDICTIONS = {
     'adcogoveh':            {'display_name': 'Adams County', 'default_city': 'Brighton',
                              'state': 'CO', 'score_scale': 'demerit', 'metro': '',
                              'programs': ['Retail Food'], 'tiers': 'colorado', 'closed_is_f': True},
-    # Utah County (Provo/Orem) — demerits
+    # Utah County (Provo/Orem) — demerits. Lines are 'NN: <Food Code
+    # section and its text> <words>' on the 2017 FDA form, tiered and scored
+    # on it since 2026-12-10 (the section's tier, else the item's: 'wv-form').
     'utah-utahcounty':      {'display_name': 'Utah County', 'default_city': 'Provo',
-                             'state': 'UT', 'score_scale': 'demerit', 'metro': ''},
+                             'state': 'UT', 'score_scale': 'demerit', 'metro': '',
+                             'tiers': 'wv-form'},
     # Yolo County, CA (Davis/Woodland) — pass/fail only
     'yolocountyeh':         {'display_name': 'Yolo County', 'default_city': 'Woodland',
                              'state': 'CA', 'score_scale': 'none', 'metro': ''},
@@ -914,9 +921,11 @@ MHD_METRO_JURISDICTIONS = {
     # A 'Routine' row can be a logged paper report too (no observations, an
     # empty form behind it), which is what 'clean_proof' is for: see
     # _mhd_prove_clean. Itemised reports only became common in August 2026.
+    # Lines: 'NN: <Food Code section> <words>' on the 2017 FDA form ('wv-form'
+    # since 2026-12-10).
     'montana':              {'display_name': 'Montana', 'default_city': 'Billings',
                              'state': 'MT', 'score_scale': 'none', 'metro': '',
-                             'programs': ['RETAIL FOOD'],
+                             'programs': ['RETAIL FOOD'], 'tiers': 'wv-form',
                              'purpose_allow': ['Routine', 'Follow-up'],
                              'clean_proof': 'printable-grid',
                              'exclude': {'permitType': MHD_MOBILE_PERMIT_RE},
@@ -962,10 +971,13 @@ MHD_METRO_JURISDICTIONS = {
     # inspector's general comments ("Proper hot holding ... Facility is
     # clean and organized") — not a violation, hence observation_exclude:
     # it would cost every Cheyenne restaurant a point and print praise as a
-    # finding. ~35-50 food inspections a week.
+    # finding. ~35-50 food inspections a week. Lines are filed under the
+    # 2013 FDA form's items ('fda13-items' since 2026-12-10; Teton County
+    # too); Casper-Natrona's under the 2017 form's.
     'cheyenne-laramie':     {'display_name': 'Cheyenne-Laramie County', 'default_city': 'Cheyenne',
                              'state': 'WY', 'score_scale': 'none', 'metro': '',
                              'programs': ['Food'], 'observation_exclude': r'^999:',
+                             'tiers': 'fda13-items',
                              'exclude': {'purpose': MHD_PREOPENING_PURPOSE_RE,
                                          'permitType': MHD_MOBILE_PERMIT_RE},
                              'group': MHD_MIDWEEK_GROUP},
@@ -974,7 +986,7 @@ MHD_METRO_JURISDICTIONS = {
     # week.
     'casper-natrona':       {'display_name': 'Casper-Natrona County', 'default_city': 'Casper',
                              'state': 'WY', 'score_scale': 'none', 'metro': '',
-                             'programs': ['Food'],
+                             'programs': ['Food'], 'tiers': 'wv-form',
                              'exclude': {'purpose': MHD_PREOPENING_PURPOSE_RE,
                                          'permitType': MHD_MOBILE_PERMIT_RE},
                              'group': MHD_MIDWEEK_GROUP},
@@ -983,7 +995,7 @@ MHD_METRO_JURISDICTIONS = {
     # parser falls back to the default).
     'tetonwy':              {'display_name': 'Teton County WY', 'default_city': 'Jackson',
                              'state': 'WY', 'score_scale': 'none', 'metro': '',
-                             'programs': ['Food'],
+                             'programs': ['Food'], 'tiers': 'fda13-items',
                              'exclude': {'purpose': MHD_PREOPENING_PURPOSE_RE,
                                          'permitType': MHD_MOBILE_PERMIT_RE},
                              'group': MHD_MIDWEEK_GROUP},
@@ -1090,9 +1102,11 @@ MHD_METRO_JURISDICTIONS = {
     # yellow / red placard is on the detail page only (placard_caps).
     # Mobile units, support kitchens for them, manufacturers and warehouses
     # share the slug. Needs OUTSIDE_CONUS_BOUNDS['HI'].
+    # Lines: 'NN: <HAR 11-50 section> <words>' on the 2017 FDA form
+    # ('wv-form' since 2026-12-10).
     'soh':                  {'display_name': 'Hawaii', 'default_city': 'Honolulu',
                              'state': 'HI', 'score_scale': 'none', 'metro': '',
-                             'programs': ['Food'],
+                             'programs': ['Food'], 'tiers': 'wv-form',
                              'purpose_allow': ['Routine', 'Follow-up', 'Complaint'],
                              'exclude': {'permitType': r'(?i)\bmobile\b|manufacturer|warehouse'},
                              'placard_caps': True,
@@ -1878,9 +1892,16 @@ def _socrata_fetch_pages(base_url, params, limit):
 
 
 def classify_violation(text):
+    """(category, keyword tier, text) for one cited line. The category is
+    read from the finding (finding_text): the department's advice after
+    "Corrective Action(s):" names topics the inspector did not report
+    ("... to prevent contamination" under a mop left in a bucket), and set
+    the tier from them until 2026-12-10 (owner's decision that day; checked
+    against the Food Code tier of the section each line cites, the lines
+    that moved were right 338 times read this way and 138 times read whole)."""
     if not text:
         return ('unclassified', 'core', text)
-    t = text.lower()
+    t = finding_text(text).lower()
     for cat, patterns in VIOLATION_CATEGORIES.items():
         for pat in patterns:
             if re.search(pat, t):
@@ -10172,6 +10193,36 @@ def _mo13_form_score(texts):
     return _form_item_once_score(texts, _mo13_form_tier)
 
 
+# The 2013 FDA form by item number alone (Cheyenne-Laramie and Teton County
+# WY, 2026-12-10): 'NN: <a Wyoming Food Rule section, 3.23 or 7.38 (c)>
+# <words>'. The Wyoming sections are not the Food Code's, so the item's usual
+# tier is all a line says (fda2013_item_tier: 20 cold holding, 21 date
+# marking, 36 pests, 37 contamination, 39 wiping cloths, 49 plumbing). Until
+# then these lines took keyword tiers, right on about a third of them (the
+# 2017-form sources, checked against the Food Code section each line cites:
+# items 85-91%, keywords 30-37%).
+FDA13_ITEM_RE = re.compile(r'^\s*(\d{1,2})\s*:')
+
+
+def _fda13_item_tier(text):
+    """(tier, 'item') for one line filed under a 2013 FDA form item, else
+    (None, None) and the keyword tier stands. Plumbing (49) is core unless
+    the words name backflow or sewage."""
+    m = FDA13_ITEM_RE.match(text or '')
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    tier = fda2013_item_tier(n)
+    if n == MO13_PLUMBING_ITEM and tier and not PHL_BACKFLOW_RE.search(text[m.end():]):
+        tier = 'core'
+    return (tier, 'item') if tier else (None, None)
+
+
+def _fda13_form_score(texts):
+    """Each form item once, at its most severe line."""
+    return _form_item_once_score(texts, _fda13_item_tier)
+
+
 # Central Utah Public Health prints the rules an item cites before the
 # words: 'NN: R392-100-4; 4-501.111; ...; 4-703.11 <words>' (up to eleven
 # sections). The list goes; a line that is only the list stays as printed.
@@ -10194,6 +10245,7 @@ def _ut_line(text):
 MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
                     'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier, 'ca-form': _ca_form_tier,
                     'il-form': _il_form_tier, 'mo13-form': _mo13_form_tier,
+                    'fda13-items': _fda13_item_tier,
                     # the California form where the county publishes no score
                     # (Tehama): the same tiers, and the score from them
                     'ca-form-items': _ca_form_tier}
@@ -10201,7 +10253,7 @@ MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form':
 # works the score out from its lines (texts -> score or None).
 MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score,
                     'il-form': _il_form_score, 'mo13-form': _mo13_form_score,
-                    'ca-form-items': _ca_form_score}
+                    'fda13-items': _fda13_form_score, 'ca-form-items': _ca_form_score}
 # 'line_rewrite' in a config → the function that turns an observation line
 # into the line that ships (text -> text), applied before everything else.
 MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,
@@ -23180,6 +23232,7 @@ PA_CODE_RE = re.compile(r'^\s*(\d)\s*[-–]\s*(\d{3})\s*\.\s*(\d+)\s*(?:\(\s*([A
 # table settled 70%, these another 12%.
 PA_CODE_TIERS = {
     '46.1201': 'core', 'CFM': 'core',
+    '8-304.11(A)': 'core',      # posting the permit (Utah County files it under item 1)
     '5-102.13': 'priority_foundation',
     '4-501.14': 'core', '6-501.16': 'core', '5-501.111': 'core', '6-201.15': 'core',
     '6-201.17': 'core', '6-501.14': 'core', '6-101.11': 'core', '5-205.12': 'core',
