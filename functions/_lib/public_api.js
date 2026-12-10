@@ -1,5 +1,6 @@
 import { INSPECTION_HISTORY_ORDER } from './inspection_order.js';
 import { readFollowups } from './followups.js';
+import { isReopening, ungradedFollowups } from '../../src/inspectionTimeline.js';
 /**
  * The public, read-only DineScores API (/api/v1/*) and the logic the MCP
  * server (/mcp) calls. One place for the queries and the public record shape,
@@ -178,6 +179,9 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
   } else if (grade === 'C' && Number.isFinite(score) && score >= 80) {
     out.grade_note = 'Graded C despite the score because the report notes dead or trapped pests or ants, or the latest inspection was a conditional pass.';
   }
+  if (history && history.some(h => h.inspection_date === row.inspection_date && isReopening(h))) {
+    out.grade_note = 'The latest visit cleared the restaurant to reopen. The department published no score for it, so DineScores counts it one letter above the grade before it.';
+  }
   if (distance !== null) out.distance_miles = Math.round(distance * 100) / 100;
   if (history) {
     out.violations = parseJson(row.summaries, []).slice(0, LIMITS.violations).map(v => ({
@@ -210,7 +214,7 @@ export async function getRestaurant(db, id) {
       ORDER BY ${INSPECTION_HISTORY_ORDER} LIMIT ${LIMITS.history}`
   ).bind(row.id).all(), readFollowups(db, row.id, restaurantPath(row.id, row.name))]);
   const restaurant = publicRestaurant(row, { history: results || [] });
-  restaurant.ungraded_followups = followups.map(({ path, ...f }) => ({
+  restaurant.ungraded_followups = ungradedFollowups(results || [], followups).map(({ path, ...f }) => ({
     ...f, dinescores_url: SITE + path,
   }));
   return { restaurant };

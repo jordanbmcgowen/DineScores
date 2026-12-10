@@ -6,6 +6,7 @@ on:
       - 'dinescores_pipeline.py'
       - 'jev_reader.py'
       - 'src/places.js'
+      - 'functions/**'
       - 'scripts/**'
       - 'tests/**'
       - '.github/workflows/pipeline-tests.yml'
@@ -32,4 +33,5 @@ jobs:
       - run: node --test tests/test_public_followups.mjs tests/test_public_api.mjs
       - run: node tests/test_seo.mjs
       - run: node tests/test_indexnow.mjs
+      - run: node tests/test_contact.mjs
       - run: python -m py_compile dinescores_pipeline.py jev_reader.py

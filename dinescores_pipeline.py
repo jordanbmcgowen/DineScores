@@ -10887,7 +10887,8 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     # Holiday Inn Express: 40 embedded restaurants were F's at risk 0 with
     # nothing cited when this was found, 2026-11-23). With observations it
     # is graded from them as before. Empty placeholders are dropped; an
-    # explicitly documented reopening on a follow-up ships ungraded. A window
+    # explicitly documented reopening on a follow-up ships as a reopening
+    # (graded one letter above the grade before it at output). A window
     # that is mostly zeros is a jurisdiction that stopped publishing scores:
     # that raises, so the group goes red instead of losing its clean rows.
     zeros = [r for r in all_records if id(r) in unscored_zero]
@@ -10908,7 +10909,7 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             reopened += 1
         all_records = [r for r in all_records if id(r) not in empty]
         log.info(f"{display_name}: {len(zeros)} unscored inspections: {len(empty)} placeholders "
-                 f"left out, {reopened} ungraded reopening clearances, "
+                 f"left out, {reopened} reopening clearances (one letter up), "
                  f"{len(zeros) - len(empty) - reopened} graded from observations")
 
     if config.get('closed_is_f'):
@@ -12148,6 +12149,10 @@ ARLINGTON_LAYER_URL = ('https://gis2.arlingtontx.gov/agsext2/rest/services/'
 
 ARLINGTON_SOURCE_URL = 'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about'
 ARLINGTON_REOPENED_RE = re.compile(r'^\s*reopened by coa\s*$', re.I)
+# The city's verdict caps the score like every agency's (VERDICT_FAIL_RISK_CAP):
+# until 2026-12-10 a 'Closed by COA' visit shipped its score as it stood, so 21
+# of 31 closures read A, B or C (Monterrey Market closed at 95, an A).
+ARLINGTON_VERDICT_F_RE = re.compile(r'^\s*(?:closed by coa|fail)\s*$', re.I)
 
 
 def _arlington_visit_key(name, attrs, date_str):
@@ -12211,8 +12216,8 @@ def fetch_arlington(since_date=None, limit=None):
                 continue
             # Score is a string; blank for non-scored follow-ups (skip those),
             # except the city's reopening after a closure ('Reopened by COA'),
-            # which ships ungraded as a "Reopened" tag (owner decision
-            # 2026-12-02): it never changes the grade.
+            # which ships as a reopening: an inspection one letter above the
+            # grade before it (REOPENINGS; owner decision 2026-12-10).
             try:
                 score = int(str(a.get('InspectionScore', '')).strip())
             except ValueError:
@@ -12244,7 +12249,9 @@ def fetch_arlington(since_date=None, limit=None):
                 'longitude': geo.get('x'),
                 'inspection_date': date_str,
                 'original_score': score,
-                'risk_score': max(0, min(100, score)),
+                'risk_score': (min(max(0, min(100, score)), VERDICT_FAIL_RISK_CAP)
+                               if ARLINGTON_VERDICT_F_RE.match(str(a.get('Attempt') or ''))
+                               else max(0, min(100, score))),
                 'priority_violations': 0,
                 'priority_foundation_violations': 0,
                 'core_violations': 0,
@@ -35218,14 +35225,125 @@ DATA_JS_MAX_BYTES = 24_000_000  # hard cap on the written file. The record
 
 
 def _weighted_from_history(history_pairs):
-    """Weighted score from [[date, risk_score], ...] sorted newest-first."""
+    """Weighted score from [[date, risk_score(, flag)], ...] sorted newest-first."""
     weights = [0.6, 0.3, 0.1]
     total = 0.0
     total_w = 0.0
-    for idx, (_, score) in enumerate(history_pairs[:3]):
-        total += (score or 0) * weights[idx]
+    for idx, entry in enumerate(history_pairs[:3]):
+        total += (entry[1] or 0) * weights[idx]
         total_w += weights[idx]
     return round(total / total_w) if total_w else 0
+
+
+# ─── REOPENINGS ──────────────────────────────────────────────────────────────
+# A reopening after a closure that the agency publishes with no score and no
+# findings ('Reopened by COA', an MHD follow-up whose only text is "OK to
+# reopen") counts as an inspection, one of the three the grade blends (owner
+# decision 2026-12-10, replacing 2026-12-02's tag-only rule). It scores the
+# bottom of the letter one above the grade the place had just before it, on
+# that history's scores alone: after an F it is a 70 (a C), after a C an 80
+# (a B), after a B or an A a 90 (an A). With no earlier visit on record it
+# follows a closure we never saw, so it counts as after an F. While it is the
+# newest visit the place's grade IS that letter, whatever the blend says (the
+# agency cleared the place; the closure's findings were put right), and the
+# blended score is held inside that letter. A reopening that publishes a score
+# or findings is an ordinary inspection and never comes here.
+# The pipeline, the D1 SQL (`_d1_reopening_sql`) and src/inspectionTimeline.js
+# must agree on this rule.
+REOPENING_TYPE = 'Reopening'
+REOPENING_RESULT = 'Cleared to reopen'
+REOPENING_STATUS = 'cleared_to_reopen'
+REOPENING_SCORES = {'F': 70, 'C': 80, 'B': 90, 'A': 90}
+REOPENING_FLAG = 'r'        # third element of a data.js `h` entry: [date, score, 'r']
+GRADE_BANDS = {'A': (90, 100), 'B': (80, 89), 'C': (70, 79), 'F': (0, 69)}
+
+
+def _h_is_reopening(entry):
+    return isinstance(entry, (list, tuple)) and len(entry) > 2 and entry[2] == REOPENING_FLAG
+
+
+def _h_sort_key(entry):
+    """Newest first with reverse=True; on one day a reopening follows the
+    visit that closed the place, so it sorts as the newer of the two."""
+    return (str(entry[0] or ''), _h_is_reopening(entry))
+
+
+def score_history_grade(entries):
+    """The letter a newest-first [[date, score(, flag)], ...] history gives on
+    its scores alone (60/30/10 blend, F when the newest is below 70); None
+    for no history."""
+    if not entries:
+        return None
+    if (entries[0][1] or 0) < 70:
+        return 'F'
+    return calculate_vetted_grade(_weighted_from_history(entries))
+
+
+def reopening_score(prior_entries):
+    """The score an unscored reopening counts as, from the newest-first
+    history before it: the bottom of the next letter up."""
+    return REOPENING_SCORES[score_history_grade(prior_entries) or 'F']
+
+
+def reopening_grade(entries):
+    """(weighted score, letter) for a history whose newest entry is a
+    reopening: the reopening's letter, the blend held inside its band."""
+    letter = calculate_vetted_grade(entries[0][1] or 0)
+    lo, hi = GRADE_BANDS[letter]
+    return max(lo, min(hi, _weighted_from_history(entries))), letter
+
+
+def score_reopenings(scored, reopen_days):
+    """Newest-first history of the scored [date, score] entries plus one
+    [day, score, 'r'] per reopening day, each scored from what came before it
+    (oldest first, so an earlier reopening counts toward a later one)."""
+    entries = [list(e[:2]) for e in scored if e and e[0]]
+    for day in sorted(set(d for d in reopen_days if d)):
+        prior = sorted((e for e in entries if e[0] < day or (e[0] == day and not _h_is_reopening(e))),
+                       key=_h_sort_key, reverse=True)
+        entries.append([day, reopening_score(prior), REOPENING_FLAG])
+    return sorted(entries, key=_h_sort_key, reverse=True)
+
+
+def _apply_reopenings(rec, events=()):
+    """Put a compact record's reopenings into its history `h` and, when the
+    newest of them is its newest visit, make it the record's latest
+    inspection (d, rs, no findings). events: [(day, url, source)] read this
+    run. A record's own `ro` tag newer than its latest visit counts too (records
+    written before 2026-12-10 carried reopenings as a tag only), as do the
+    reopening entries `h` already holds; every reopening is re-scored from the
+    entries before it, so a re-run gives the same history."""
+    h = [list(e) for e in (rec.get('h') or [[rec.get('d', ''), rec.get('rs', 0)]]) if e and e[0]]
+    known = {e[0] for e in h if _h_is_reopening(e)}
+    days = set(known)
+    links = {}
+    for day, url, src in events:
+        if day:
+            days.add(day)
+            links[day] = (url, src)
+    ro = str(rec.get('ro') or '')
+    if re.fullmatch(r'\d{4}-\d{2}-\d{2}', ro) and ro >= str(rec.get('d') or ''):
+        days.add(ro)
+    if not days:
+        return
+    rec['h'] = score_reopenings([e for e in h if not _h_is_reopening(e)], days)[:MAX_HISTORY]
+    added = sum(1 for e in rec['h'] if _h_is_reopening(e) and e[0] not in known)
+    if added:
+        rec['ic'] = (rec.get('ic') or len(h)) + added
+    newest = rec['h'][0]
+    if _h_is_reopening(newest) and newest[0] >= str(rec.get('d') or ''):
+        rec['d'], rec['rs'], rec['os'] = newest[0], newest[1], None
+        for key in ('pv', 'pfv', 'cv', 'tv'):
+            rec[key] = 0
+        if rec.get('v') is not None:
+            rec['v'] = []
+        rec['inf'], rec['vs'] = [], []
+        rec.pop('_jev', None)
+        url, src = links.get(newest[0], (None, None))
+        if url:
+            rec['url'] = url
+        if src:
+            rec['src'] = src
 
 
 def _same_day_rank(insp):
@@ -35326,7 +35444,15 @@ def _apply_grades(rec):
     else:
         violation_text = '|||'.join(
             s.get('verbatim', '') for s in (rec.get('vs') or []) if s.get('verbatim'))
-    rec['ws'] = _weighted_from_history(rec.get('h') or [[rec.get('d', ''), rec.get('rs', 0)]])
+    history = rec.get('h') or [[rec.get('d', ''), rec.get('rs', 0)]]
+    if _h_is_reopening(history[0]):
+        # The newest visit is a reopening (`_apply_reopenings`): its letter
+        # stands, and the closure's findings are not the place's current ones.
+        rec['ws'], rec['vg'] = reopening_grade(history)
+        rec.pop('tc', None)
+        rec['inf'], rec['vs'] = [], []
+        return
+    rec['ws'] = _weighted_from_history(history)
     jev = rec.get('_jev') or {}
     vg = calculate_vetted_grade(rec['ws'])
     if has_violations:
@@ -35469,8 +35595,11 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     # is the "Reopened" tag (`ro`, owner decision 2026-12-02), a follow-up
     # that found every item corrected the "Corrected" tag (`fx`, 2026-12-03).
     # Neither is ever graded.
+    # A reopening also counts as an inspection since 2026-12-10
+    # (`_apply_reopenings`); the tag still says when it happened.
     tag_keys = {'cleared_to_reopen': 'ro', 'violations_corrected': 'fx'}
     followup_tags = {k: {} for k in tag_keys.values()}
+    reopen_events = _dd(list)       # restaurant id -> [(day, url, source)]
     for insp in all_inspections:
         if insp.get('followup_status'):
             key = tag_keys.get(insp['followup_status'])
@@ -35479,6 +35608,8 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                 day = str(insp.get('inspection_date') or '')[:10]
                 if day > followup_tags[key].get(rid, ''):
                     followup_tags[key][rid] = day
+                if insp['followup_status'] == REOPENING_STATUS and day:
+                    reopen_events[rid].append((day, insp.get('source_url') or '', insp.get('source') or ''))
             continue
         rest_id = make_restaurant_id(insp['name'], insp['address'], insp['city'])
         restaurants[rest_id].append(insp)
@@ -35543,15 +35674,20 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                 same_report = bool(new.get('url')) and new.get('url') == old.get('url')
                 keep_prior = (newer == older and not same_report
                               and _compact_day_rank(old) > _compact_day_rank(new))
-                # Combine score histories (dedupe by date, newest first)
-                hist = {d: s for d, s in (old.get('h') or [[old.get('d', ''), old.get('rs', 0)]]) if d}
+                # Combine score histories (dedupe by date, newest first; a
+                # reopening is its own entry beside a same-day visit)
+                hist = {_h_sort_key(e): list(e) for e in (old.get('h') or [[old.get('d', ''), old.get('rs', 0)]])
+                        if e and e[0]}
                 new_dates_added = 0
-                for d, s in (new.get('h') or []):
-                    if d and d not in hist:
+                for e in (new.get('h') or []):
+                    if not e or not e[0]:
+                        continue
+                    key = _h_sort_key(e)
+                    if key not in hist:
                         new_dates_added += 1
-                    if d and not (keep_prior and d == older):
-                        hist[d] = s
-                combined = sorted(hist.items(), reverse=True)[:MAX_HISTORY]
+                    if not (keep_prior and e[0] == older and not key[1]):
+                        hist[key] = list(e)
+                combined = sorted(hist.values(), key=_h_sort_key, reverse=True)[:MAX_HISTORY]
                 # Keep whichever record reflects the most recent inspection
                 rec = new if newer >= older and not keep_prior else old
                 # Never lose coordinates: a re-fetch during a geocoder outage
@@ -35560,7 +35696,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
                 for k in ('lt', 'ln'):
                     if rec.get(k) is None and (old if rec is new else new).get(k) is not None:
                         rec[k] = (old if rec is new else new)[k]
-                rec['h'] = [[d, s] for d, s in combined]
+                rec['h'] = combined
                 rec['ic'] = (old.get('ic') or 1) + new_dates_added
                 for key in followup_tags:
                     tag = max(old.get(key) or '', new.get(key) or '')
@@ -35584,6 +35720,9 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
     # take effect dataset-wide on the next run rather than only for
     # restaurants that happen to be refetched.
     for rec in records:
+        # A reopening is an inspection: into the history, and the latest
+        # visit when it is the newest (before the tags, which compare to d).
+        _apply_reopenings(rec, reopen_events.get(rec.get('i'), ()))
         # A follow-up tag stands until a scored visit on or after its day.
         for key, days in followup_tags.items():
             tag = max(str(rec.get(key) or ''), days.get(rec.get('i'), ''))
@@ -35969,6 +36108,76 @@ def _d1_report_identity(rest_id, insp):
     return f"{day_id}_{hashlib.sha256(key.encode()).hexdigest()[:20]}", day_id, type_disambiguates
 
 
+# The reopening rule (REOPENINGS, above) in SQL, over everything D1 holds for
+# the place rather than what one run read. A place's visits are taken one per
+# day (the day's lowest score), a reopening as its own entry after a same-day
+# visit; the newest three blend 60/30/10.
+def _d1_entries_sql(where):
+    """Rows (rid, d, ro, s, url, rn) of the graded entries of the
+    restaurants `where` selects, newest first (rn 1)."""
+    return ("SELECT rid, d, ro, s, url, ROW_NUMBER() OVER (PARTITION BY rid ORDER BY d DESC, ro DESC) AS rn "
+            "FROM (SELECT restaurant_id AS rid, inspection_date AS d, "
+            f"(COALESCE(inspection_type,'') = '{REOPENING_TYPE}') AS ro, "
+            "MIN(COALESCE(risk_score,0)) AS s, "
+            f"MAX(CASE WHEN COALESCE(inspection_type,'') = '{REOPENING_TYPE}' THEN source_url END) AS url "
+            f"FROM inspections WHERE {where} GROUP BY restaurant_id, inspection_date, ro)")
+
+
+_D1_WEIGHT = "CASE rn WHEN 1 THEN 0.6 WHEN 2 THEN 0.3 ELSE 0.1 END"
+_D1_BLEND = f"ROUND(SUM(s * {_D1_WEIGHT}) / SUM({_D1_WEIGHT}))"
+
+
+def _d1_reopening_sql(events, now_iso):
+    """SQL for this file's reopenings, run after its scored rows and the
+    restaurant upsert: each reopening as an inspection row scored from the
+    stored entries before it, then every place whose newest entry is now a
+    reopening takes its letter. events: [(restaurant id, record)]. Returns
+    (insert statements, restaurant update statements, restaurant ids).
+    Idempotent: a re-run scores each reopening from the same history."""
+    out, updates, ids = [], [], []
+    for rest_id, rec in events:
+        day = str(rec.get('inspection_date') or '')[:10]
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
+            continue
+        insp_id = f"{make_inspection_id(rest_id, day)}_reopen"
+        q_rid, q_day, q_id = _sql_quote(rest_id), _sql_quote(day), _sql_quote(insp_id)
+        prior = (f"restaurant_id = {q_rid} AND id != {q_id} AND (inspection_date < {q_day} "
+                 f"OR (inspection_date = {q_day} AND COALESCE(inspection_type,'') != '{REOPENING_TYPE}'))")
+        grade_score = (
+            "(SELECT CASE WHEN n = 0 OR latest < 70 OR ws < 70 THEN {F} WHEN ws < 80 THEN {C} "
+            "WHEN ws < 90 THEN {B} ELSE {A} END FROM (SELECT COUNT(*) AS n, "
+            "MAX(CASE WHEN rn = 1 THEN s END) AS latest, " + _D1_BLEND + " AS ws "
+            "FROM (" + _d1_entries_sql(prior) + ") WHERE rn <= 3))"
+        ).format(**REOPENING_SCORES)
+        out.append(
+            "INSERT INTO inspections (id,restaurant_id,inspection_date,risk_score,original_score,"
+            "inspection_type,results,violations,source_id,source_url) "
+            f"SELECT {q_id},{q_rid},{q_day},{grade_score},NULL,{_sql_quote(REOPENING_TYPE)},"
+            f"{_sql_quote(REOPENING_RESULT)},'[]',"
+            f"{_sql_quote(str(rec.get('source_id') or '').strip())},{_sql_quote(rec.get('source_url') or '')} "
+            f"WHERE EXISTS (SELECT 1 FROM restaurants WHERE id = {q_rid}) "
+            "ON CONFLICT(id) DO UPDATE SET risk_score=excluded.risk_score, "
+            "source_url=COALESCE(NULLIF(excluded.source_url,''),inspections.source_url);\n")
+        if rest_id not in ids:
+            ids.append(rest_id)
+    for start in range(0, len(ids), D1_RECOUNT_IDS):
+        id_list = ','.join(_sql_quote(r) for r in ids[start:start + D1_RECOUNT_IDS])
+        entries = _d1_entries_sql(f"restaurant_id IN ({id_list})")
+        updates.append(
+            f"WITH e AS ({entries}), "
+            "top AS (SELECT rid, d, s, url, CASE WHEN s >= 90 THEN 'A' WHEN s >= 80 THEN 'B' "
+            "WHEN s >= 70 THEN 'C' ELSE 'F' END AS vg FROM e WHERE rn = 1 AND ro), "
+            f"b AS (SELECT rid, {_D1_BLEND} AS ws FROM e WHERE rn <= 3 GROUP BY rid) "
+            "UPDATE restaurants SET inspection_date = t.d, risk_score = t.s, original_score = NULL, "
+            "weighted_score = t.ws, vetted_grade = t.vg, infractions = '[]', summaries = '[]', "
+            f"source_url = COALESCE(NULLIF(t.url,''), restaurants.source_url), updated_at = {_sql_quote(now_iso)} "
+            "FROM (SELECT top.rid, top.d, top.s, top.url, top.vg, CASE top.vg "
+            "WHEN 'A' THEN MAX(b.ws, 90) WHEN 'B' THEN MIN(MAX(b.ws, 80), 89) "
+            "WHEN 'C' THEN MIN(MAX(b.ws, 70), 79) ELSE MIN(b.ws, 69) END AS ws "
+            "FROM top JOIN b ON b.rid = top.rid) AS t WHERE restaurants.id = t.rid;\n")
+    return out, updates, ids
+
+
 def write_d1_sql(all_inspections, output_path, include_schema=True):
     """
     Write idempotent D1 SQL: retain each source report and count each date
@@ -35977,6 +36186,8 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
     """
     restaurants = defaultdict(list)
     followups = []
+    reopenings = []                 # (restaurant id, record): counted as inspections
+    reopen_days = defaultdict(set)
     for insp in all_inspections:
         rest_id = insp.get('_id') or make_restaurant_id(
             insp['name'], insp['address'], insp['city'])
@@ -35984,6 +36195,9 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             row = _d1_followup_row(rest_id, insp)
             if row:
                 followups.append(row)
+            if insp['followup_status'] == REOPENING_STATUS and insp.get('inspection_date'):
+                reopenings.append((rest_id, insp))
+                reopen_days[rest_id].add(str(insp['inspection_date'])[:10])
             continue
         restaurants[rest_id].append(insp)
 
@@ -36034,6 +36248,17 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         vg = cap_grade(calculate_vetted_grade(ws), _text_cap(violation_text, jev))
         if calculate_vetted_grade(latest.get('risk_score', 0)) == 'F':
             vg = 'F'
+        if reopen_days.get(rest_id):
+            # This run's reopenings blend in as inspections, scored from what
+            # this run read before them; a place whose newest visit is one is
+            # set from everything D1 holds (_d1_reopening_sql).
+            entries = score_reopenings([[o['inspection_date'], o.get('risk_score', 0)] for o in ordered],
+                                       reopen_days[rest_id])
+            if not _h_is_reopening(entries[0]):
+                ws = _weighted_from_history(entries)
+                vg = cap_grade(calculate_vetted_grade(ws), _text_cap(violation_text, jev))
+                if calculate_vetted_grade(latest.get('risk_score', 0)) == 'F':
+                    vg = 'F'
         if jev.get('summaries') is not None:
             summaries = [dict(s) for s in jev['summaries']]
         else:
@@ -36137,6 +36362,12 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                 id_list = ','.join(_sql_quote(r) for r in ids[start:start + D1_RECOUNT_IDS])
                 f.write(f"UPDATE restaurants SET kind = {_sql_quote(kind)} "
                         f"WHERE id IN ({id_list}) AND kind IS NOT {_sql_quote(kind)};\n")
+        # Reopenings need the scored rows and the places' rows written above.
+        reopen_inserts, reopen_updates, reopen_ids = _d1_reopening_sql(reopenings, now_iso)
+        for stmt in reopen_inserts + reopen_updates:
+            f.write(stmt)
+        known_ids = set(rest_ids)
+        rest_ids += [r for r in reopen_ids if r not in known_ids]
         # Recompute inspection_count from the accumulated inspections table so
         # weekly partial runs don't clobber the true history depth. Scoped to
         # this file's restaurants: the old unscoped form rewrote every
@@ -36148,7 +36379,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                     "(SELECT COUNT(*) FROM inspections "
                     "WHERE inspections.restaurant_id = restaurants.id) "
                     f"WHERE id IN ({ids});\n")
-        if rest_rows:
+        if rest_rows or reopen_ids:
             f.write(D1_CITY_INDEX_SQL)
 
     log.info(f"Written D1 SQL: {len(rest_rows)} restaurants, {len(insp_rows)} "

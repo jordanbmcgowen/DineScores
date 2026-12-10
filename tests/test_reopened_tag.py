@@ -1,6 +1,9 @@
-"""The "Reopened" tag in data.js (`ro`): display only, never a grade."""
+"""Reopenings: an unscored clearance after a closure counts as an inspection,
+one letter above the grade before it (owner decision 2026-12-10), and keeps
+its "Reopened" tag (`ro`)."""
 import json
 import os
+import sqlite3
 import tempfile
 import unittest
 
@@ -16,11 +19,28 @@ def insp(day, score=61, **extra):
     return rec
 
 
-def clearance(day):
-    return insp(day, score=None, followup_status='cleared_to_reopen', risk_score=None)
+def clearance(day, url='https://example.org/reopen'):
+    return insp(day, score=None, followup_status='cleared_to_reopen', risk_score=None, source_url=url)
 
 
-class ReopenedTagTests(unittest.TestCase):
+class ReopeningScoreTests(unittest.TestCase):
+    def test_one_letter_up_from_the_grade_before(self):
+        self.assertEqual(dp.reopening_score([['2026-11-10', 61]]), 70)           # F -> C
+        self.assertEqual(dp.reopening_score([]), 70)                             # after a closure we never saw
+        self.assertEqual(dp.reopening_score([['2026-11-10', 75], ['2026-01-01', 78]]), 80)  # C -> B
+        self.assertEqual(dp.reopening_score([['2026-11-10', 85]]), 90)           # B -> A
+        self.assertEqual(dp.reopening_score([['2026-11-10', 97]]), 90)           # an A stays an A
+        # a latest visit below 70 is an F whatever the blend
+        self.assertEqual(dp.reopening_score([['2026-11-10', 65], ['2026-06-01', 100], ['2026-01-01', 100]]), 70)
+
+    def test_grade_while_newest_is_the_letter_held_in_its_band(self):
+        self.assertEqual(dp.reopening_grade([['2026-11-16', 70, 'r'], ['2026-11-10', 40], ['2026-01-01', 90]]),
+                         (70, 'C'))
+        self.assertEqual(dp.reopening_grade([['2026-11-16', 90, 'r'], ['2026-11-10', 70], ['2026-01-01', 10]]),
+                         (90, 'A'))
+
+
+class ReopenedDataJsTests(unittest.TestCase):
     def write(self, records, merge_from=None):
         fd, path = tempfile.mkstemp(suffix='.js')
         os.close(fd)
@@ -29,27 +49,119 @@ class ReopenedTagTests(unittest.TestCase):
         text = open(path).read()
         return path, json.loads(text[text.index('['):text.rstrip().rindex(';')])
 
-    def test_clearance_after_scored_visit_tags_without_regrading(self):
-        _, out = self.write([insp('2026-11-10'), clearance('2026-11-16')])
+    def test_clearance_after_an_f_counts_as_a_c(self):
+        _, out = self.write([insp('2026-11-10', violations=[('pests', 'priority', 'Live roaches in the kitchen')]),
+                             clearance('2026-11-16')])
         self.assertEqual(len(out), 1)
-        self.assertEqual(out[0]['ro'], '2026-11-16')
-        self.assertEqual(out[0]['d'], '2026-11-10')
-        self.assertEqual(out[0]['vg'], 'F')
+        rec = out[0]
+        self.assertEqual(rec['ro'], '2026-11-16')                 # the tag still says when
+        self.assertEqual((rec['d'], rec['rs'], rec['vg'], rec['ws']), ('2026-11-16', 70, 'C', 70))
+        self.assertEqual(rec['h'], [['2026-11-16', 70, 'r'], ['2026-11-10', 61]])
+        self.assertEqual((rec['inf'], rec['vs']), ([], []))
+        self.assertIsNone(rec['os'])
+        self.assertEqual(rec['url'], 'https://example.org/reopen')
 
-    def test_clearance_reaches_kept_record_and_newer_visit_clears_it(self):
-        base, _ = self.write([insp('2026-11-10')])
+    def test_kept_across_runs_and_counts_in_the_next_blend(self):
+        base, _ = self.write([insp('2026-06-01', 88), insp('2026-11-10', 61)])
         tagged, out = self.write([clearance('2026-11-16')], merge_from=base)
-        self.assertEqual(out[0]['ro'], '2026-11-16')
-        # kept across a run that does not see the clearance
-        _, out = self.write([], merge_from=tagged)
-        self.assertEqual(out[0]['ro'], '2026-11-16')
-        # a scored visit after it supersedes the tag
-        _, out = self.write([insp('2026-12-01', score=95)], merge_from=tagged)
-        self.assertNotIn('ro', out[0])
+        self.assertEqual((out[0]['vg'], out[0]['ro']), ('C', '2026-11-16'))
+        # a run that does not see the clearance keeps it, unchanged (no second bump)
+        again, out = self.write([], merge_from=tagged)
+        self.assertEqual((out[0]['vg'], out[0]['rs'], out[0]['h'][0]), ('C', 70, ['2026-11-16', 70, 'r']))
+        # the same clearance read again scores the same
+        _, out = self.write([clearance('2026-11-16'), insp('2026-11-10', 61)], merge_from=again)
+        self.assertEqual(out[0]['h'][:2], [['2026-11-16', 70, 'r'], ['2026-11-10', 61]])
+        self.assertEqual(out[0]['vg'], 'C')
+        # a scored visit after it: the reopening is one of the three blended
+        _, out = self.write([insp('2026-12-01', 95)], merge_from=again)
+        rec = out[0]
+        self.assertNotIn('ro', rec)
+        self.assertEqual(rec['h'][:3], [['2026-12-01', 95], ['2026-11-16', 70, 'r'], ['2026-11-10', 61]])
+        self.assertEqual((rec['ws'], rec['vg']), (round(0.6 * 95 + 0.3 * 70 + 0.1 * 61), 'B'))
 
-    def test_older_clearance_is_not_a_tag(self):
-        _, out = self.write([insp('2026-11-20'), clearance('2026-11-16')])
-        self.assertNotIn('ro', out[0])
+    def test_older_clearance_is_history_not_the_latest(self):
+        _, out = self.write([insp('2026-11-10', 61), insp('2026-11-20', 92), clearance('2026-11-16')])
+        rec = out[0]
+        self.assertNotIn('ro', rec)
+        self.assertEqual(rec['d'], '2026-11-20')
+        self.assertEqual(rec['h'], [['2026-11-20', 92], ['2026-11-16', 70, 'r'], ['2026-11-10', 61]])
+
+    def test_same_day_reopening_follows_the_closure(self):
+        _, out = self.write([insp('2026-01-05', 90), insp('2026-10-13', 65), clearance('2026-10-13')])
+        rec = out[0]
+        self.assertEqual(rec['h'], [['2026-10-13', 70, 'r'], ['2026-10-13', 65], ['2026-01-05', 90]])
+        self.assertEqual((rec['vg'], rec['d']), ('C', '2026-10-13'))
+
+    def test_b_before_becomes_an_a(self):
+        _, out = self.write([insp('2026-06-23', 81), clearance('2026-11-05')])
+        self.assertEqual((out[0]['rs'], out[0]['vg']), (90, 'A'))
+
+    def test_record_tagged_before_the_rule_is_counted(self):
+        base, _ = self.write([insp('2026-11-10', 61)])
+        with open(base) as f:
+            text = f.read()
+        with open(base, 'w') as f:
+            f.write(text.replace('"d":"2026-11-10"', '"d":"2026-11-10","ro":"2026-11-16"', 1))
+        _, out = self.write([], merge_from=base)
+        self.assertEqual((out[0]['d'], out[0]['vg'], out[0]['ro']), ('2026-11-16', 'C', '2026-11-16'))
+
+
+class ReopenedD1Tests(unittest.TestCase):
+    """The SQL rule over everything D1 holds, in SQLite."""
+
+    def setUp(self):
+        self.db = sqlite3.connect(':memory:')
+        self.addCleanup(self.db.close)
+        self.rid = dp.make_restaurant_id('Grill', '1 Main St', 'Orange')
+
+    def run_sql(self, records):
+        fd, path = tempfile.mkstemp(suffix='.sql')
+        os.close(fd)
+        self.addCleanup(os.remove, path)
+        dp.write_d1_sql(records, path)
+        with open(path) as f:
+            self.db.executescript(f.read())
+
+    def place(self):
+        return self.db.execute('SELECT inspection_date, risk_score, weighted_score, vetted_grade, '
+                               'inspection_count, summaries, original_score FROM restaurants WHERE id = ?',
+                               (self.rid,)).fetchone()
+
+    def history(self):
+        return self.db.execute('SELECT inspection_date, risk_score, inspection_type FROM inspections '
+                               'WHERE restaurant_id = ? ORDER BY inspection_date DESC, inspection_type',
+                               (self.rid,)).fetchall()
+
+    def test_reopening_in_a_later_run_reads_the_stored_closure(self):
+        self.run_sql([insp('2026-01-05', 90), insp('2026-06-01', 88)])
+        self.run_sql([insp('2026-09-09', 60)])
+        self.assertEqual(self.place()[3], 'F')
+        self.run_sql([clearance('2026-09-11')])
+        self.assertEqual(self.place(), ('2026-09-11', 70, 70, 'C', 4, '[]', None))
+        self.assertEqual(self.history()[0], ('2026-09-11', 70, 'Reopening'))
+        # read again with the closure: nothing moves, no second bump
+        self.run_sql([insp('2026-09-09', 60), clearance('2026-09-11')])
+        self.assertEqual(self.place(), ('2026-09-11', 70, 70, 'C', 4, '[]', None))
+        # a newer scored visit takes over
+        self.run_sql([insp('2026-11-01', 95)])
+        self.assertEqual(self.place()[:2], ('2026-11-01', 95))
+        self.assertEqual(self.place()[3], 'A')
+
+    def test_same_day_closure_and_reopening_in_one_new_place(self):
+        self.run_sql([insp('2026-01-05', 90), insp('2026-10-13', 65), clearance('2026-10-13')])
+        self.assertEqual(self.place()[:4], ('2026-10-13', 70, 71, 'C'))
+        self.run_sql([insp('2026-10-13', 65), clearance('2026-10-13')])
+        self.assertEqual(self.place()[:4], ('2026-10-13', 70, 71, 'C'))
+
+    def test_c_before_becomes_a_b(self):
+        self.run_sql([insp('2026-01-05', 75), insp('2026-06-23', 74)])
+        self.run_sql([clearance('2026-11-05')])
+        self.assertEqual(self.place()[:4], ('2026-11-05', 80, 80, 'B'))
+
+    def test_no_place_no_row(self):
+        self.run_sql([clearance('2026-11-05')])
+        self.assertIsNone(self.place())
+        self.assertEqual(self.history(), [])
 
 
 if __name__ == '__main__':
@@ -97,11 +209,17 @@ class ArlingtonReopeningTests(unittest.TestCase):
                 mock.patch.object(dp.time, 'sleep'):
             return dp.fetch_arlington()
 
-    def test_reopened_row_ships_ungraded_and_other_unscored_rows_do_not(self):
+    def test_reopened_row_ships_as_a_reopening_and_other_unscored_rows_do_not(self):
         out = self.fetch()
         self.assertEqual([(r['inspection_date'], r.get('followup_status')) for r in out],
                          [('2026-03-30', None), ('2026-04-01', 'cleared_to_reopen')])
         self.assertIsNone(out[1]['risk_score'])
+
+    def test_closure_is_capped_like_every_agency_verdict(self):
+        out = self.fetch()
+        self.assertEqual((out[0]['original_score'], out[0]['risk_score']), (76, dp.VERDICT_FAIL_RISK_CAP))
+        self.assertTrue(dp.ARLINGTON_VERDICT_F_RE.match('Fail'))
+        self.assertFalse(dp.ARLINGTON_VERDICT_F_RE.match('Pass with Followup'))
 
     def test_d1_followup_row_keys_dataset_rows_by_date(self):
         out = self.fetch()

@@ -93,7 +93,7 @@ verdict only ever lowers a score, never raises it:
 
 | Verdict | Cap | Letter |
 |---|---|---|
-| Closed, failed, emergency order, red placard (Chicago Fail, San Francisco Closure, NYC closed by DOHMH, Florida emergency orders, Colorado Closed, Waco FAILED, Taney County MO Fail with Closure, Hawaii and Placer red) | 65 | F |
+| Closed, failed, emergency order, red placard (Chicago Fail, San Francisco Closure, NYC closed by DOHMH, Florida emergency orders, Colorado Closed, Waco FAILED, Arlington TX "Closed by COA" and Fail, Taney County MO Fail with Closure, Hawaii and Placer red) | 65 | F |
 | Conditional pass, yellow placard (San Francisco, Sonoma, Hawaii, Placer); a Fail that only orders a revisit (Taney County MO, where the report's lines set the grade) | 79 | C at best |
 
 Rows that are not inspections at all are left out instead of counting as a
@@ -108,6 +108,19 @@ letter comes from the weighted score, with one override: if the latest
 inspection alone is below 70, the grade is F. One same-day rule: when
 several permits share a name and address, the worst inspection of the day
 is the one shown.
+
+**Reopenings count as one of the three** (owner decision 2026-12-10). When a
+department clears a closed place to reopen and publishes no score or
+findings for that visit (Arlington's "Reopened by COA", the
+MyHealthDepartment portals' reopening clearances), the visit is graded one
+letter above the grade of the history before it: F becomes C, C becomes B,
+B or A becomes A, scored at the bottom of that letter (70 / 80 / 90). While
+it is the newest visit the grade is that letter; after the next inspection
+it weighs 30% and then 10% like any other. A reopening visit with its own
+score or findings is an ordinary inspection. A follow-up that only confirms
+the cited items were corrected is shown ("Corrected" tag) and never graded.
+Until 2026-12-10 an unscored reopening was a tag only and the closure stayed
+the grade.
 
 ### 4. Pests and sewage
 
@@ -126,7 +139,8 @@ pests, or pest "activity" that is not negated, is an F.
 
 An inspector can write a problem into the report's general notes and leave
 it off the scored items, so the score stays high. The notes are part of the
-record, so they ship whole: the card and the restaurant page show them under
+record, so they ship whole, and they count even where the department labels
+them comments only (owner, 2026-12-10): the card and the restaurant page show them under
 "Inspector's notes", never cut. And they are graded like any finding:
 
 - The pest and sewage rules above read the notes too: "mouse droppings
