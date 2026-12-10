@@ -267,7 +267,7 @@ function indexPage(states, generated, total, dbTotal = 0) {
   const description = `Look up restaurant health inspection scores and A to F grades from official health department records in ${codes.length} states and ${top.length} cities. Updated weekly.`;
   const body = `
 <h1>Restaurant health inspections by state and city</h1>
-<p class="mut">Updated ${esc(formatDate(generated))} &middot; ${total} recently inspected restaurants listed here, and ${aboutCount(dbTotal)} on the map</p>
+<p class="mut">Updated ${esc(formatDate(generated))} &middot; ${total} recently inspected restaurants listed here, and ${aboutCount(dbTotal)} locations on the map</p>
 <h2>States</h2>
 <ul class="cols">${codes.map(st => `<li><a href="${esc(statePath(st))}">${esc(stateName(st))}</a> <span class="mut">(${states.get(st).size} cities)</span></li>`).join('')}</ul>
 <h2>Popular cities</h2>
@@ -483,7 +483,7 @@ function llmsTxt(states, generated, total, dbTotal = 0) {
   const codes = [...states.keys()].sort((a, b) => stateName(a).localeCompare(stateName(b)));
   return `# DineScores
 
-> DineScores (${SITE}) shows restaurant health inspection results from official city, county and state health department records across the United States, with an A, B, C or F grade for each restaurant. ${upperFirst(aboutCount(dbTotal))} restaurants in ${codes.length} states, refreshed weekly (last update ${generated}).
+> DineScores (${SITE}) shows restaurant health inspection results from official city, county and state health department records across the United States, with an A, B, C or F grade for each restaurant. ${upperFirst(aboutCount(dbTotal))} locations in ${codes.length} states (restaurants, plus school, hospital, child care and care home kitchens), refreshed weekly (last update ${generated}).
 
 Each restaurant has a page at ${SITE}/restaurant/<name>-<id> with its grade, latest inspection date, the violations recorded and its inspection history, plus a link to the health department's own report. City pages list a city's lowest and highest recent scores.
 

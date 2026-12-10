@@ -35961,6 +35961,15 @@ def d1_redirect_sql(old_id, new_id, reason):
 # Only points inside the boxes the map accepts count (the lower 48, Hawaii,
 # Alaska: CONUS_BOUNDS and OUTSIDE_CONUS_BOUNDS in src/grading.js); one
 # stray pin in the Pacific off Mexico made a cell of its own.
+# A place with no pin counts at the mean point of its town's pinned places
+# (same city and state), added to that point's cell by the second INSERT, so
+# the totals are every location the database holds (owner, 2026-12-10: the
+# header read 741,417 while the database held 780,542, the new school and
+# hospital kitchens among the 39k unpinned, since backfills do not geocode).
+# A town with no pinned place stays uncounted until the geocode backlog job
+# places one (1,084 of 39,124 places that day). The unpinned rows are read
+# through the geo index and the town means only for their towns (3.6 s and
+# 1.3M rows read on D1); one CTE over the whole table took 21 s.
 MAP_CELL_DEG = 0.2
 D1_MAP_CELLS_SQL = """\
 CREATE TABLE IF NOT EXISTS map_cells (
@@ -35979,6 +35988,34 @@ INSERT INTO map_cells SELECT gy, gx, ROUND(AVG(lat), 4), ROUND(AVG(lng), 4),
            OR (lat BETWEEN 18.8 AND 22.35 AND lng BETWEEN -160.4 AND -154.7)
            OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9))
   GROUP BY gy, gx;
+INSERT INTO map_cells (gy, gx, lat, lng, n, a, b, c, f)
+  SELECT gy, gx, ROUND(SUM(lat * n) / SUM(n), 4), ROUND(SUM(lng * n) / SUM(n), 4),
+    SUM(n), SUM(a), SUM(b), SUM(c), SUM(f)
+  FROM (SELECT t.lat, t.lng, u.n, u.a, u.b, u.c, u.f,
+          CAST(t.lat * 5 AS INTEGER) - (t.lat * 5 < CAST(t.lat * 5 AS INTEGER)) AS gy,
+          CAST(t.lng * 5 AS INTEGER) - (t.lng * 5 < CAST(t.lng * 5 AS INTEGER)) AS gx
+        FROM (SELECT city, state, COUNT(*) AS n, SUM(vetted_grade = 'A') AS a,
+                SUM(vetted_grade = 'B') AS b, SUM(vetted_grade = 'C') AS c,
+                SUM(vetted_grade = 'F') AS f
+              FROM restaurants INDEXED BY idx_restaurants_geo
+              WHERE lat IS NULL GROUP BY city, state) u
+        JOIN (SELECT city, state, AVG(lat) AS lat, AVG(lng) AS lng FROM restaurants
+              WHERE city IN (SELECT city FROM restaurants INDEXED BY idx_restaurants_geo
+                             WHERE lat IS NULL)
+                AND ((lat BETWEEN 24.3 AND 49.5 AND lng BETWEEN -125.5 AND -66.5)
+     OR (lat BETWEEN 18.8 AND 22.35 AND lng BETWEEN -160.4 AND -154.7)
+     OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9))
+              GROUP BY city, state) t
+          ON t.city = u.city AND t.state = u.state)
+  WHERE true GROUP BY gy, gx
+  ON CONFLICT (gy, gx) DO UPDATE SET
+    lat = ROUND((map_cells.lat * map_cells.n + excluded.lat * excluded.n)
+                / (map_cells.n + excluded.n), 4),
+    lng = ROUND((map_cells.lng * map_cells.n + excluded.lng * excluded.n)
+                / (map_cells.n + excluded.n), 4),
+    n = map_cells.n + excluded.n, a = map_cells.a + excluded.a,
+    b = map_cells.b + excluded.b, c = map_cells.c + excluded.c,
+    f = map_cells.f + excluded.f;
 """
 
 # /api/cities reads this precomputed index instead of grouping the whole
