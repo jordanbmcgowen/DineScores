@@ -1400,9 +1400,11 @@ read yet. The ones worth building next:
   trap", "PIC removed the squashed dead roach"). Cutting everything after
   the label lost real findings in Philadelphia, Summit County and VDH
   lines. The stored and shown line keeps the advice, Jev is still sent the
-  whole line (cache keys unchanged), and the keyword category, which sets a
-  keyword-scored source's tier, still reads the whole line: moving it
-  would change about 11,700 cached lines' tiers, an owner decision. Stored
+  whole line (cache keys unchanged). The keyword category
+  (`classify_violation`), which sets a keyword-scored source's tier, reads
+  the finding too since the owner's decision of 2026-12-10, and the
+  portals whose advice it misread most (Virginia, Wyoming) moved to their
+  form items the same day (the form-item invariant below). Stored
   rows were healed with `scripts/advice_heal.py` on a full `export-d1.yml`
   export (seed `data/d1_seed_2026-12-10_advice_heal.sql.gz`: 520 rows,
   guarded like `jev_regrade.py`; a row changes only when the old readers
@@ -1606,8 +1608,9 @@ read yet. The ones worth building next:
   `BOSTON_NOT_INSPECTED`. Stored rows were regraded the same day with
   `scripts/grading_regrade.py` (history export of the eight sources plus the
   full export; guarded seed and data.js patch). Still keyword-scored:
-  Cincinnati, Virginia, Houston, Chicago, NYC, San Francisco, Delaware,
-  Utah County (Cuyahoga moved to Ohio's form items on 2026-11-30, below).
+  Cincinnati, Houston, Chicago, NYC, San Francisco, Delaware (Cuyahoga
+  moved to Ohio's form items on 2026-11-30, Virginia and Utah County to
+  the FDA form's items on 2026-12-10, both below).
 - **Ohio's Standard Inspection Report is scored on its form items, each
   item once.** Every Ohio health district on the MyHealthDepartment portal
   prints the same state form and no score: a line is 'NN: 3717-1-xx.x(...)
@@ -1672,6 +1675,37 @@ read yet. The ones worth building next:
   fee-exempt kitchens go by permit type. `metro` is ''. Sample
   (2026-11-30, 174 routine and follow-up reports): A 167, B 3, C 2, F 2
   (one by score, one a recorded mouse-droppings line).
+- **Virginia, Utah County, Montana, Wyoming and Hawaii are scored on the
+  FDA form's items, each item once** (owner decision 2026-12-10). These
+  MyHealthDepartment portals publish a line as 'NN: [section] <words>
+  [Corrective Actions: <advice>]' under the form's item number, and were
+  keyword-scored until then: the keyword tier matched the Food Code tier
+  of the cited section on 30.8% of lines (36.4% on the finding alone),
+  the form item's usual tier on 85-91%, and the keywords read the
+  department's advice ("... to prevent contamination") as the finding.
+  The 33 VDH districts (`_mhd_va_district`), Utah County, Montana,
+  Casper-Natrona and Hawaii print the 2017 form: `'tiers': 'wv-form'`
+  (the Food Code section's tier where a line cites one, else the item's;
+  Virginia's smoking-law item 99, '15.2-2825', stays on keywords).
+  Cheyenne-Laramie and Teton County print the 2013 form: `'tiers':
+  'fda13-items'` (`_fda13_item_tier`: the 2013 item mapped to the 2017
+  one by `fda2013_item_tier`, plumbing item 49 core unless the words name
+  backflow). None of them publishes a score the site trusts (Utah
+  County's demerits run harsh, the rest send none), so each item counts
+  once at its most severe line, 100 - 5P - 2PF - C. Hawaii's placards
+  still cap (yellow 79, red 65). `8-304.11(A)` (posting the
+  permit, which Utah County files under item 1) is core in
+  `PA_CODE_TIERS`. The 2013 mapping was one item off for items 4-27 until
+  the same day (PR #176: 2-3 map to n+1, 4-54 to n+2), which also moved
+  Philadelphia and Taney County lines. Stored rows were regraded with
+  `scripts/form_item_regrade.py` on a per-source history export (Cuyahoga's
+  rule: a score is recomputed only when the stored tiers reproduce it, a
+  text-forced F stays), seed
+  `data/d1_seed_2026-12-10_form_item_regrade.sql.gz` plus data.js: over
+  11,051 places, B to A 836, C to B 306, F to C 127, F to B 111, C to A
+  79, A to B 43, B to C 12, F to A 5, C to F 2; F's Utah County 79 to 24,
+  Teton 25 to 8, Norfolk 24 to 6, Richmond 23 to 3, Montana 17 to 6.
+  Tests: `tests/test_form_item_tiers.py`, `tests/test_form_item_regrade.py`.
 - **A portal tenant whose reports almost never show a finding is not
   publishing its findings.** `'clean_share_max': 0.9` (the West Virginia and
   Ohio districts; `_mhd_check_clean_share`): when over 90% of at least
@@ -3576,8 +3610,10 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   Nevada County CA (the Major / Minor mark by form item) and the Ohio
   health districts, West Virginia departments, Wisconsin DATCP, Yavapai
   County AZ, DeKalb County IL, the three Illinois departments of
-  2026-11-30 and Taney County MO (form items, Food Code sections and the
-  printed Illinois tier, read from the config)) /
+  2026-11-30, Taney County MO, the 33 Virginia VDH districts, Utah County,
+  Montana, Casper-Natrona, Cheyenne-Laramie, Teton County WY and Hawaii
+  (form items, Food Code sections and the printed Illinois tier, read from
+  the config)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
