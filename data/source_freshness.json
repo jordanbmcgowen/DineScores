@@ -571,13 +571,13 @@
   },
   "MHD Oregon counties": {
    "last_run": {
-    "at": "2026-12-04",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-11-20",
-    "records": 3633,
+    "latest": "2026-11-26",
+    "records": 394,
     "status": "ok"
    },
-   "latest": "2026-11-20"
+   "latest": "2026-11-26"
   },
   "MHD West Virginia counties": {
    "last_run": {
@@ -611,13 +611,13 @@
   },
   "MHD metros (midweek)": {
    "last_run": {
-    "at": "2026-12-03",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-03",
-    "records": 2001,
+    "latest": "2026-12-09",
+    "records": 2156,
     "status": "ok"
    },
-   "latest": "2026-12-03"
+   "latest": "2026-12-09"
   },
   "Madison County IN": {
    "last_run": {
@@ -846,14 +846,17 @@
    "latest": "2026-12-03"
   },
   "Oklahoma": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-03",
-    "detail": "",
-    "latest": "2026-12-03",
-    "records": 1725,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-10",
+    "detail": "82 county walk(s) not finished: 55: search unreadable (HTTPSConnectionPool(host='www.phin.state.ok.us', port=443): Max retries exceeded with url: /inspections/ (Caused by ConnectTimeoutError(<HTTPSConnection(host='www.phin.state.ok.us', port=443) at 0x77ef35028210>, 'Connection to www.phin.state.ok.",
+    "fail_streak": 1,
+    "latest": "",
+    "records": 0,
+    "status": "error"
    },
-   "latest": "2026-12-03"
+   "latest": "2026-10-27"
   },
   "Omaha": {
    "last_run": {
@@ -957,13 +960,13 @@
   },
   "Salt Lake County": {
    "last_run": {
-    "at": "2026-12-03",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-03",
-    "records": 150,
+    "latest": "2026-12-09",
+    "records": 87,
     "status": "ok"
    },
-   "latest": "2026-12-03"
+   "latest": "2026-12-09"
   },
   "San Bernardino County": {
    "last_run": {
@@ -1177,7 +1180,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261210T045426Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261210T093133Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1188,51 +1191,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2119,
-    "regex": 5678
+    "jev": 2342,
+    "regex": 4066
    },
    "summary": {
-    "jev": 6884,
-    "regex": 913
+    "jev": 5877,
+    "regex": 531
    }
   },
-  "distinct_texts": 7431,
-  "elapsed_s": 57.2,
+  "distinct_texts": 6024,
+  "elapsed_s": 89.0,
   "f_vs_regex": {
-   "agree": 1846,
-   "jev_only": 1,
-   "regex_only": 2
+   "agree": 1697,
+   "jev_only": 2,
+   "regex_only": 12
   },
-  "lines": 7797,
-  "lines_with_judgment": 7797,
+  "lines": 6408,
+  "lines_with_judgment": 6408,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 1241,
-   "hazard_verified_alone": 29,
-   "input_tokens": 1850679,
-   "latency_max": 0.3648254871368408,
-   "latency_total": 23.968635320663452,
-   "lines_asked": 1436,
-   "lines_cached": 5995,
+   "hazard_changed_on_verify": 2,
+   "hazard_not_asked": 3668,
+   "hazard_verified_alone": 179,
+   "input_tokens": 7241187,
+   "latency_max": 0.4104342460632324,
+   "latency_total": 90.88637590408325,
+   "lines_asked": 4884,
+   "lines_cached": 1140,
    "lines_fallback": 0,
-   "lines_judged": 1436,
+   "lines_judged": 4884,
    "mode": "decide",
-   "output_tokens": 518372,
+   "output_tokens": 1842351,
    "questions_asked": {
     "category": 0,
-    "hazard": 195,
-    "summary": 1436
+    "hazard": 1216,
+    "summary": 4884
    },
    "request_failures": 0,
-   "requests": 149
+   "requests": 586
   },
   "record_errors": 0,
-  "records": 2416,
-  "records_with_violations": 1849,
+  "records": 2637,
+  "records_with_violations": 1711,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1272,13 +1275,7 @@
   },
   "Amarillo Health Dept": {
    "group": "MHD metros (midweek)",
-   "hold": {
-    "date": "2026-11-24",
-    "failures": {
-     "2026-11-24|5D736EDF-5B16-481A-ACD5-C25A2BC72DBB": 1
-    }
-   },
-   "latest": "2026-11-23"
+   "latest": "2026-12-09"
   },
   "Anchorage Health Department": {
    "group": "Anchorage",
@@ -1782,7 +1779,7 @@
   },
   "Benton County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Benton-Franklin WA Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -1806,7 +1803,7 @@
   },
   "Broomfield Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Brown County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -1859,7 +1856,7 @@
   },
   "Casper-Natrona County Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Central District Health Department (NE)": {
    "group": "Central District NE",
@@ -1875,7 +1872,7 @@
   },
   "Cheyenne-Laramie County Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Chicago Open Data": {
    "group": "Chicago",
@@ -1975,7 +1972,7 @@
   },
   "Clatsop County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Clay County Public Health Center": {
    "group": "Clay County MO",
@@ -1995,11 +1992,11 @@
   },
   "Colorado CDPHE Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Columbia County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Columbia/Boone County Public Health": {
    "group": "Columbia MO",
@@ -2007,7 +2004,7 @@
   },
   "Coos County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Corpus Christi-Nueces County Public Health District": {
    "group": "Corpus Christi",
@@ -2023,11 +2020,11 @@
   },
   "Curry County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-26"
   },
   "Cuyahoga County Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "DC Health": {
    "group": "dc",
@@ -2063,13 +2060,7 @@
   },
   "Deschutes County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "hold": {
-    "date": "2026-10-14",
-    "failures": {
-     "2026-10-14|DB19D786-9D15-4338-B6C8-40B33F1183D5": 1
-    }
-   },
-   "latest": "2026-10-13"
+   "latest": "2026-11-25"
   },
   "Detroit Open Data": {
    "group": "Detroit",
@@ -2112,7 +2103,7 @@
   },
   "Douglas County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Dunn County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -2144,7 +2135,7 @@
   },
   "First District ND Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-30"
+   "latest": "2026-12-08"
   },
   "Flathead City-County Health Department": {
    "group": "Flathead County",
@@ -2810,7 +2801,7 @@
   },
   "Hawaii Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Henry County IL Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -2826,13 +2817,7 @@
   },
   "Hood River County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "hold": {
-    "date": "2026-09-01",
-    "failures": {
-     "2026-09-01|AAF1978F-9949-4FE6-9CCC-DB0A77C7C118": 1
-    }
-   },
-   "latest": "2026-08-31"
+   "latest": "2026-11-24"
   },
   "Houston Health Dept": {
    "group": "houston",
@@ -2860,11 +2845,11 @@
   },
   "Jackson County MO Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Jackson County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Jackson County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -2896,7 +2881,7 @@
   },
   "Josephine County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-21"
   },
   "Juneau County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -2970,7 +2955,7 @@
   },
   "Klamath County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Knox County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3001,7 +2986,7 @@
   },
   "Lane County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Langlade County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -3033,7 +3018,7 @@
   },
   "Lincoln County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Lincoln-Lancaster County Health Department": {
    "given_up": [
@@ -3049,7 +3034,7 @@
   },
   "Linn County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Livingston County Health Department": {
    "group": "Michigan counties",
@@ -3116,7 +3101,7 @@
   },
   "Malheur County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-19"
+   "latest": "2026-11-24"
   },
   "Manitowoc County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -3713,7 +3698,7 @@
   },
   "Marion County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Marion County Public Health (IN)": {
    "given_up": [
@@ -3775,6 +3760,12 @@
   },
   "Mesa County Health Dept": {
    "group": "MHD metros (midweek)",
+   "hold": {
+    "date": "2026-12-03",
+    "failures": {
+     "2026-12-03|6C773951-469D-4D5E-91CE-1C3564FE8D4A": 1
+    }
+   },
    "latest": "2026-12-02"
   },
   "Mesquite Environmental Health": {
@@ -3857,6 +3848,15 @@
     "2026-08-18|BCA78AAF-2C73-4ACF-89E7-1E2E18E1D675"
    ],
    "group": "MHD metros (midweek)",
+   "hold": {
+    "date": "2026-12-03",
+    "failures": {
+     "2026-12-03|62068329-41EF-43DD-B1A8-B4F9AA4272C5": 1,
+     "2026-12-03|A87F0A37-85AE-44A8-B85A-10B0E6F50B9A": 1,
+     "2026-12-07|E01B495D-0BCD-44B9-B977-BAF1135438DE": 1,
+     "2026-12-08|2890C988-F17E-4316-A751-D8DDA7AF7E6E": 1
+    }
+   },
    "latest": "2026-12-02"
   },
   "Montgomery County IL Health Dept": {
@@ -3928,7 +3928,7 @@
   },
   "North Central Public Health OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-19"
+   "latest": "2026-11-24"
   },
   "North Dakota Health & Human Services": {
    "group": "North Dakota",
@@ -3952,7 +3952,89 @@
   },
   "Oklahoma State Department of Health": {
    "group": "Oklahoma",
-   "latest": "2026-12-03"
+   "hold": {
+    "date": "2026-10-28",
+    "failures": {
+     "2026-10-28|county 1": 1,
+     "2026-10-28|county 10": 1,
+     "2026-10-28|county 11": 1,
+     "2026-10-28|county 12": 1,
+     "2026-10-28|county 13": 1,
+     "2026-10-28|county 14": 1,
+     "2026-10-28|county 15": 1,
+     "2026-10-28|county 16": 1,
+     "2026-10-28|county 17": 1,
+     "2026-10-28|county 18": 1,
+     "2026-10-28|county 19": 1,
+     "2026-10-28|county 2": 1,
+     "2026-10-28|county 20": 1,
+     "2026-10-28|county 21": 1,
+     "2026-10-28|county 22": 1,
+     "2026-10-28|county 23": 1,
+     "2026-10-28|county 24": 1,
+     "2026-10-28|county 25": 1,
+     "2026-10-28|county 26": 1,
+     "2026-10-28|county 27": 1,
+     "2026-10-28|county 28": 1,
+     "2026-10-28|county 29": 1,
+     "2026-10-28|county 3": 1,
+     "2026-10-28|county 30": 1,
+     "2026-10-28|county 31": 1,
+     "2026-10-28|county 32": 1,
+     "2026-10-28|county 33": 1,
+     "2026-10-28|county 34": 1,
+     "2026-10-28|county 35": 1,
+     "2026-10-28|county 36": 1,
+     "2026-10-28|county 37": 1,
+     "2026-10-28|county 38": 1,
+     "2026-10-28|county 39": 1,
+     "2026-10-28|county 4": 1,
+     "2026-10-28|county 40": 1,
+     "2026-10-28|county 41": 1,
+     "2026-10-28|county 42": 1,
+     "2026-10-28|county 43": 1,
+     "2026-10-28|county 44": 1,
+     "2026-10-28|county 45": 1,
+     "2026-10-28|county 46": 1,
+     "2026-10-28|county 47": 1,
+     "2026-10-28|county 48": 1,
+     "2026-10-28|county 49": 1,
+     "2026-10-28|county 5": 1,
+     "2026-10-28|county 50": 1,
+     "2026-10-28|county 51": 1,
+     "2026-10-28|county 52": 1,
+     "2026-10-28|county 53": 1,
+     "2026-10-28|county 54": 1,
+     "2026-10-28|county 55": 1,
+     "2026-10-28|county 56": 1,
+     "2026-10-28|county 57": 1,
+     "2026-10-28|county 58": 1,
+     "2026-10-28|county 59": 1,
+     "2026-10-28|county 6": 1,
+     "2026-10-28|county 60": 1,
+     "2026-10-28|county 61": 1,
+     "2026-10-28|county 62": 1,
+     "2026-10-28|county 63": 1,
+     "2026-10-28|county 64": 1,
+     "2026-10-28|county 65": 1,
+     "2026-10-28|county 66": 1,
+     "2026-10-28|county 67": 1,
+     "2026-10-28|county 68": 1,
+     "2026-10-28|county 69": 1,
+     "2026-10-28|county 7": 1,
+     "2026-10-28|county 70": 1,
+     "2026-10-28|county 71": 1,
+     "2026-10-28|county 72": 1,
+     "2026-10-28|county 73": 1,
+     "2026-10-28|county 74": 1,
+     "2026-10-28|county 75": 1,
+     "2026-10-28|county 76": 1,
+     "2026-10-28|county 77": 1,
+     "2026-10-28|county 8": 1,
+     "2026-10-28|county 9": 1
+    }
+   },
+   "latest": "2026-10-27"
   },
   "Oneida County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -3964,7 +4046,7 @@
   },
   "Orange County TX Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "latest": "2026-12-09"
   },
   "Outagamie County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -4235,7 +4317,7 @@
   },
   "Placer County Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Plano Health Dept": {
    "group": "DFW",
@@ -4257,7 +4339,7 @@
   },
   "Polk County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Portage County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -4277,7 +4359,7 @@
   },
   "Pueblo County Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Putnam County WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -4440,7 +4522,7 @@
     "2025-11-01|history p18 ctl71"
    ],
    "group": "Salt Lake County",
-   "latest": "2026-12-03"
+   "latest": "2026-12-09"
   },
   "San Antonio Metro Health": {
    "group": "sanantonio",
@@ -4484,7 +4566,7 @@
   },
   "Smith County TX Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Snohomish County Health Department": {
    "group": "Snohomish County",
@@ -4533,7 +4615,7 @@
   },
   "St. Louis Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Stark County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -4541,7 +4623,7 @@
   },
   "Summit County OH Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-03"
+   "latest": "2026-12-09"
   },
   "Taney County MO Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -4590,11 +4672,11 @@
     "2026-09-30|A9AB246E-2F29-4386-8CB1-31FA0A2B60AE"
    ],
    "group": "MHD metros (midweek)",
-   "latest": "2026-12-02"
+   "latest": "2026-12-09"
   },
   "Tillamook County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-24"
   },
   "Trempealeau County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -4606,7 +4688,7 @@
   },
   "Umatilla County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-25"
   },
   "Union County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -4614,7 +4696,7 @@
   },
   "Union County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-19"
+   "latest": "2026-11-24"
   },
   "Utah County Health Dept": {
    "group": "MHD metros",
@@ -4622,135 +4704,147 @@
   },
   "VDH Alexandria Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "latest": "2026-12-03"
   },
   "VDH Alleghany-Roanoke Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Arlington Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Blue Ridge Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Central Shenandoah Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Central Virginia Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Chesapeake Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "hold": {
+    "date": "2026-11-23",
+    "failures": {
+     "2026-11-23|A2AAE9A6-6B27-49E2-BFF0-BB6ACD91B655": 1
+    }
+   },
+   "latest": "2026-11-22"
   },
   "VDH Chesterfield Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Chickahominy Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Crater Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Cumberland Plateau Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "latest": "2026-12-03"
   },
   "VDH Eastern Shore Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Hampton Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Henrico Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Lenowisco Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "latest": "2026-12-03"
   },
   "VDH Lord Fairfax Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Loudoun Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Mount Rogers Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH New River Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "latest": "2026-12-03"
   },
   "VDH Norfolk Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Peninsula Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "latest": "2026-12-03"
   },
   "VDH Piedmont Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Pittsylvania-Danville Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "latest": "2026-12-03"
   },
   "VDH Portsmouth Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "hold": {
+    "date": "2026-11-30",
+    "failures": {
+     "2026-11-30|A6309444-CD13-4011-B714-2212367A1021": 1
+    }
+   },
+   "latest": "2026-11-29"
   },
   "VDH Prince William Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "latest": "2026-12-03"
   },
   "VDH Rappahannock Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Rappahannock-Rapidan Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-02"
   },
   "VDH Richmond City Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-24"
+   "latest": "2026-12-03"
   },
   "VDH Southside Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Three Rivers Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-23"
+   "latest": "2026-12-03"
   },
   "VDH Virginia Beach Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH West Piedmont Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "VDH Western Tidewater Health Dept": {
    "group": "MHD metros (midweek)",
-   "latest": "2026-11-25"
+   "latest": "2026-12-03"
   },
   "Ventura County Environmental Health Division": {
    "group": "Ventura County",
@@ -4880,7 +4974,7 @@
   },
   "Yamhill County OR Health Dept": {
    "group": "MHD Oregon counties",
-   "latest": "2026-11-20"
+   "latest": "2026-11-24"
   },
   "Yavapai County Health Dept": {
    "group": "MHD metros (Thursday)",
