@@ -2332,6 +2332,41 @@ read yet. The ones worth building next:
   COO / Permit, or "Results: Permit Issued", no Points) are not
   inspections: both are left out, never held. `FL_DETAILS=0` / `SC_DETAILS=0` skip the
   reads. Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+- **Fairfax County VA is read from one report PDF per inspection, dated in
+  Eastern time** (2026-12-10). `fetch_fairfax` reads the county's ArcGIS
+  layers (layer 0 places, layer 1 inspections since December 2024, routine
+  visits only); until then only the result shipped, as a made-up score
+  (Passed 95, Partial Pass 80, Failed 55, Self Closed 45), and every Fairfax
+  place showed "details aren't on DineScores". Each row's `WEBSITE_LINK`
+  answers the inspection's report from the county's Accela site, a three-
+  to-seven-page PDF (`_ffx_report`): the FDA form's IN / OUT grid (56
+  items, 29 on a risk factor inspection), then "The following are Priority
+  / Priority Foundation / Core violations:" and each cited provision with
+  its form item, the Observation (the department's sentence and the
+  inspector's words) and a Corrective Action (never shipped), then
+  COMMENTS (notes, standard sentences dropped by `FFX_NOTE_DROP_RE`, a
+  whole-sentence match). No score is published: each form item once at its
+  most severe tier, 100 - 5P - 2PF - C; Failed, Failed - Self Closed, a
+  8-404.11 voluntary closure or a 46.38 permit suspension caps at 65.
+  Partial Pass is not capped (it means a follow-up was required). A report
+  is unread (dropped and held per inspection) unless its number and date
+  are the row's, its pages are all there, its grid reads, its header's
+  out-of-compliance counts are the grid's and every item the grid marks
+  OUT is cited (a citation under an item marked IN ships: a closure filed
+  under item 1, a corrected core item); given up, the result ships alone
+  as before. Accela answers an HTML error page for some reports on every
+  try (2 of 73 sampled): held, then given up. The layer's INSPECTIONDATE is
+  the UTC moment the report was finished, so an evening report carried the
+  next day's date until 2026-12-10 (5 of 71 sampled); `_us_eastern_date`
+  gives the county's date, which is the report's. Sample of 71 reports:
+  Passed 100 to 77, Partial Pass 96 to 54, Self Closed under 65. Tests:
+  `tests/test_fairfax.py`.
+- **The PDF text reader splits BT / ET outside strings** (2026-12-10).
+  `_oc_pdf_text_rows` used `BT(.*?)ET`, which ended a text block at the
+  'ET' inside a capital word (FETA, SAFETY, STREET, PROMETRIC) and lost the
+  rest of the line. `_pdf_text_blocks` tokenizes strings first. It is the
+  reader of South Carolina, Orange County, Sonoma, Vermont, Fresno, the
+  Montana printable grid and Fairfax.
 - **A history backfill chunk ends at `until_date` and never touches
   holds.** `refresh-data.yml`'s `until_date` input sets
   `BACKFILL_UNTIL_DATE` (`_backfill_until`; `NC_`, `FL_`, `SC_UNTIL_DATE`
@@ -3326,10 +3361,11 @@ read yet. The ones worth building next:
   start with '*'; an item with no words ships its title (vermin and sewage
   in the registered wording). Unread and held: pages missing (the footers'
   'Page N of M' against the pages read), an item both cited and in
-  compliance, no date. About one report in twelve prints its first page's
-  visit row, Time In and permit type in a font the reader cannot decode:
-  the footer dates it, but with no permit type it cannot be told from a
-  school or jail kitchen and ships nothing (not held). Only 'Permanent
+  compliance, no date. A report whose permit type does not read cannot be
+  told from a school or jail kitchen and ships nothing (not held); until
+  2026-12-10 that was about one in twelve, because the PDF reader ended a
+  text block at the 'ET' inside a capital word (PROMETRIC, STREET), fixed in
+  `_pdf_text_blocks`. Only 'Permanent
   Food Facility - ' types ship, not school cafeterias, commissaries,
   markets, satellite or CalCode-water permits. A report with neither
   section (a business found closed) ships nothing. No holds on the window;

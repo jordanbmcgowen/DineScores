@@ -8101,20 +8101,406 @@ def fetch_omaha(since_date=None, limit=None):
 
 
 # ─── FAIRFAX COUNTY, VA (county ArcGIS; not covered by VDH statewide) ────────
-# Rolling 2-year window of pass/fail results (no score, no violation text —
-# detail is behind Accela). Result categories map onto representative risk.
+# The county's layers list every permitted food place (layer 0) and every
+# routine inspection since December 2024 (layer 1): the date, a result
+# (Passed, Partial Pass, Failed, Failed - Self Closed) and WEBSITE_LINK, the
+# inspection's report on the county's Accela site (a three-to-seven-page
+# PDF). Until 2026-12-10 only the result shipped, as a made-up score
+# (FAIRFAX_RESULT_RISK); since then each report is read (_ffx_report): the
+# FDA form's IN / OUT grid, then "The following are Priority / Priority
+# Foundation / Core violations:", each cited provision with its form item,
+# the department's Observation (its standard sentence and the inspector's
+# words) and a Corrective Action (advice and what was done; never shipped),
+# then the inspector's COMMENTS. No score is published: each form item counts
+# once at its most severe tier, 100 - 5P - 2PF - C; a closure (Failed, Failed
+# - Self Closed, a 8-404.11 voluntary closure or a 46.38 permit suspension)
+# caps at 65. A report is unread (dropped and held) when it is another
+# inspection, its pages or grid do not read, its counts disagree with its
+# grid, or an item the grid marks OUT has no citation; given up, the result
+# ships alone as before. Partial Pass means a follow-up was required (every
+# sampled one), not a verdict, and caps nothing.
+#
+# The layer's INSPECTIONDATE is the moment the report was finished, in UTC:
+# a report finished after 7 or 8 pm Eastern carries the next day's UTC date,
+# which shipped until 2026-12-10 (5 of 71 sampled). The date is the county's
+# local one (_us_eastern_date), which is the report's.
 
 FAIRFAX_BASE = ('https://www.fairfaxcounty.gov/gispub2/rest/services/Health/'
                 'PermittedFoodEstablishments/FeatureServer')
-FAIRFAX_RESULT_RISK = {
+FAIRFAX_SOURCE = 'Fairfax County Open Data'
+FAIRFAX_GROUP = 'Fairfax County'
+FAIRFAX_RESULT_RISK = {                      # the result alone (no report read)
     'PASSED': 95, 'PARTIAL PASS': 80,
     'FAILED': 55, 'FAILED - SELF CLOSED': 45,
 }
+FAIRFAX_CLOSED_RESULTS = frozenset({'FAILED', 'FAILED - SELF CLOSED'})
+FAIRFAX_CLOSURE_RISK_CAP = 65
+FAIRFAX_DETAIL_WORKERS = int(os.environ.get('FAIRFAX_DETAIL_WORKERS', '3'))
+FAIRFAX_DETAIL_ATTEMPTS = 3
+FAIRFAX_REREAD_PAUSE = 60
+FAIRFAX_UNREAD_ERROR_MIN = 15
+FAIRFAX_TIERS = {'Priority': 'priority', 'Priority Foundation': 'priority_foundation', 'Core': 'core'}
+FFX_STATUSES = frozenset({'IN', 'OUT', 'NO', 'NA'})
+_FFX_TIER_HEAD_RE = re.compile(r'^The following are (Priority Foundation|Priority|Core) violations:?$')
+_FFX_CODE_RE = re.compile(r'^(\S+?)\s+-\s+(.+)$')
+_FFX_FOOTER_RE = re.compile(r'\(Inspection Date: (\d\d/\d\d/\d{4})\)\s*Page (\d+) of (\d+)\s*$')
+_FFX_COUNT_RE = re.compile(r'^(Repeat )?(Risk Factors/Interventions|Good Retail Practices) Out of Compliance:\s*(\d+)$')
+_FFX_FLAGS_RE = re.compile(r'^(?:REPEAT|CDI)(?:\s+(?:REPEAT|CDI))*$')
+_FFX_CLOSURE_CODE_RE = re.compile(r'^(?:8-404\.11|46\.38)\b')
+# The comments' standard sentences, each matched as a whole sentence: the
+# visit's purpose ("Routine inspection conducted."), thanks, contact lines,
+# follow-up scheduling, the result restated and the time note. A purpose
+# sentence that says more ("... due to a confirmed food illness") stays, as
+# does everything the inspector saw, asked for or discussed.
+FFX_NOTE_DROP_RE = re.compile(
+    r"(?:(?:the )?purpose of (?:today|this)\S* visit (?:was|is) (?:(?:to (?:conduct|complete) |for )?"
+    r"(?:a |the )?(?:first )?)?(?:routine|risk factor)(?: health)? (?:inspection|assessment)"
+    r"|(?:this|today\S*) visit was (?:for|to conduct) (?:a |the )?(?:first )?(?:routine|risk factor)"
+    r"(?: health)? (?:inspection|assessment)"
+    r"|(?:this was )?(?:a |the )?(?:first )?(?:routine|joint|risk factor)(?: health)?(?: assessment)? "
+    r"inspection(?: was)?(?: (?:conducted|completed))?(?: today)?(?: by [A-Z]{2}(?: (?:with|and) [A-Z]{2})*)?"
+    r"|(?:conducted|completed) (?:a |the )?(?:routine|risk factor)(?: health)? inspection"
+    r"|thank you\b.*"
+    r"|(?:please (?:contact|let|reach|feel free)|if you have (?:any )?questions|for (?:more information|any questions)"
+    r"|you may contact|feel free to contact|please visit the following website).*"
+    r"|\**\s*(?:reflects inspection time only|times? reflects? inspection(?: time)? only)\s*\**"
+    r"|pic signature is attached in plus"
+    r"|(?:a )?follow[- ]?up(?: inspection| site inspection)? (?:will be|is) (?:conducted|performed|scheduled)\b.*"
+    r"|ehs will conduct a follow[- ]?up\b.*"
+    r"|inspection resulted in a (?:partial )?pass|facility passed"
+    r"|please make the appropriate corrections by the follow[- ]?up inspection"
+    r")[.!:]*",
+    re.I)
+_FFX_SENTENCE_RE = re.compile(r'(?<=[.!?])\s+(?=[A-Z*(\d])')
+_FFX_TRAILING_CONTACT_RE = re.compile(
+    r'\s*(?:For more information|If you have any questions)[^.!?]*(?:EHS|Health Department)[^.!?]*[.!?]*$', re.I)
 
 
-def fetch_fairfax(since_date=None, limit=None):
+def _ffx_notes(rows):
+    """The COMMENTS rows -> note lines, standard sentences removed."""
+    pieces = []
+    for para in note_paragraphs(rows):
+        kept = [x for x in _FFX_SENTENCE_RE.split(para)
+                if not FFX_NOTE_DROP_RE.fullmatch(x.strip())]
+        pieces.append(_FFX_TRAILING_CONTACT_RE.sub('', ' '.join(kept)))
+    return note_lines(pieces)
+
+
+def _us_eastern_date(ts_ms):
+    """The America/New_York calendar date of a UTC epoch-milliseconds
+    timestamp (the US daylight-saving rule in force since 2007)."""
+    u = datetime.fromtimestamp(ts_ms / 1000, timezone.utc)
+    mar = datetime(u.year, 3, 8, tzinfo=timezone.utc)
+    nov = datetime(u.year, 11, 1, tzinfo=timezone.utc)
+    dst_from = mar + timedelta(days=(6 - mar.weekday()) % 7, hours=7)    # 2 am EST
+    dst_to = nov + timedelta(days=(6 - nov.weekday()) % 7, hours=6)      # 2 am EDT
+    return (u - timedelta(hours=4 if dst_from <= u < dst_to else 5)).strftime('%Y-%m-%d')
+
+
+def _ffx_row_text(row):
+    return re.sub(r'\s+', ' ', ''.join(t for _, _, _, t in row)).strip()
+
+
+def _ffx_grid(cells):
+    """{form item: IN / OUT / NO / NA} from the grid's number and status
+    runs: an item's number sits beside its status, a little above or below
+    it when the item's title wraps."""
+    nums = [(y, x, n) for kind, y, x, n in cells if kind == 'num']
+    grid = {}
+    for kind, y, x, st in cells:
+        if kind != 'status':
+            continue
+        left = x < 200
+        near = [(abs(ny - y), n) for ny, nx, n in nums if (nx < 200) == left and abs(ny - y) <= 8]
+        if not near:
+            return {}
+        n = min(near)[1]
+        if n in grid:
+            return {}
+        grid[n] = st
+    return grid
+
+
+def _ffx_report(data):
+    """A report PDF -> {'date' (YYYY-MM-DD), 'number', 'purpose', 'type',
+    'counts' {(repeat?, section): n}, 'grid' {item: status}, 'items' [{'tier',
+    'item', 'code', 'title', 'flags', 'obs', 'ca'}], 'comments' [rows],
+    'pages', 'of', 'read'}, or None when it is not this form or a
+    row of its findings does not read."""
+    pages = _oc_pdf_text_rows(data)
+    if not pages:
+        return None
+    rep = {'date': '', 'number': '', 'purpose': '', 'type': '', 'counts': {}, 'grid': {}, 'items': [],
+           'comments': [], 'pages': 0, 'of': 0, 'read': len(pages)}
+    section, labels, cur, field, tier, cells = 'head', None, None, None, None, []
+    for rows in pages:
+        for row in rows:
+            text = _ffx_row_text(row)
+            if not text:
+                continue
+            fm = _FFX_FOOTER_RE.search(text)
+            if fm:
+                rep['pages'] = max(rep['pages'], int(fm.group(2)))
+                rep['of'] = max(rep['of'], int(fm.group(3)))
+                continue
+            runs = [(x, b, t.strip()) for (_, x, b, t) in row if t.strip()]
+            if section == 'head':
+                for i, (x, b, t) in enumerate(runs):
+                    m = _FFX_COUNT_RE.match(t)
+                    if m:
+                        rep['counts'][(bool(m.group(1)), m.group(2))] = int(m.group(3))
+                    elif t == 'Date:' and i + 1 < len(runs):
+                        mm = re.fullmatch(r'(\d\d)/(\d\d)/(\d{4})', runs[i + 1][2])
+                        if mm:
+                            rep['date'] = f'{mm.group(3)}-{mm.group(1)}-{mm.group(2)}'
+                    elif t.startswith('Inspection Number:') and i + 1 < len(runs):
+                        rep['number'] = runs[i + 1][2]
+                if labels is not None:
+                    for x, b, t in runs:
+                        lx, lab = min(labels, key=lambda q: abs(q[0] - x))
+                        if abs(lx - x) < 20 and lab == 'Purpose of Inspection:':
+                            rep['purpose'] = t
+                        elif abs(lx - x) < 20 and lab == 'Establishment Type:':
+                            rep['type'] = t
+                    labels = None
+                if any(t == 'Purpose of Inspection:' for _, _, t in runs):
+                    labels = [(x, t) for x, _, t in runs]
+                if text.startswith('FOODBORNE ILLNESS RISK FACTORS'):
+                    section = 'grid'
+                continue
+            if section in ('grid', 'temps'):
+                if text.startswith('OBSERVATIONS AND CORRECTIVE ACTIONS'):
+                    section = 'obs'
+                elif text.startswith('TEMPERATURE OBSERVATIONS'):
+                    section = 'temps'
+                elif section == 'grid':
+                    for (y, x, b, t) in row:
+                        t = t.strip()
+                        if re.fullmatch(r'\d{1,2}', t) and (x < 35 or 305 < x < 325):
+                            cells.append(('num', y, x, int(t)))
+                        elif t in FFX_STATUSES and (38 < x < 55 or 330 < x < 350):
+                            cells.append(('status', y, x, t))
+                continue
+            if section == 'obs':
+                if text in ('COMMENTS', 'SCHEDULING'):
+                    section = text.lower()
+                    continue
+                m = _FFX_TIER_HEAD_RE.match(text)
+                if m:
+                    tier, cur = FAIRFAX_TIERS[m.group(1)], None
+                    continue
+                bold = all(b for _, b, _ in runs)
+                if bold and re.fullmatch(r'\d{1,2}', text):
+                    if tier is None:
+                        return None
+                    cur = {'tier': tier, 'item': int(text), 'code': '', 'title': '', 'flags': set(),
+                           'obs': [], 'ca': []}
+                    rep['items'].append(cur)
+                    field = 'head'
+                    continue
+                if cur is None:
+                    return None                      # findings text outside a citation
+                if bold and field == 'head' and not cur['code']:
+                    m = _FFX_CODE_RE.match(text)
+                    cur['code'], cur['title'] = (m.group(1), m.group(2)) if m else (text, '')
+                elif bold and field == 'head' and _FFX_FLAGS_RE.match(text):
+                    cur['flags'] |= set(text.split())
+                elif runs[0][2].startswith('Observation:'):
+                    field = 'obs'
+                    cur['obs'].append(text[len('Observation:'):].strip())
+                elif runs[0][2].startswith('Corrective Action:'):
+                    field = 'ca'
+                    cur['ca'].append(text[len('Corrective Action:'):].strip())
+                elif field in ('obs', 'ca'):
+                    cur[field].append(text)
+                elif field == 'head' and cur['code']:
+                    cur['title'] += ' ' + text           # a long provision title wraps
+                else:
+                    return None
+                continue
+            if section == 'comments':
+                if text == 'SCHEDULING':
+                    section = 'scheduling'
+                else:
+                    rep['comments'].append(text)
+                continue
+            if section == 'scheduling':
+                if text.startswith('This Inspection Report sets forth'):
+                    section = 'tail'                     # the legal notice and signatures
+    rep['grid'] = _ffx_grid(cells)
+    return rep
+
+
+def _ffx_check(rec, rep):
+    """None when the report is this inspection, whole; else why not."""
+    if rep is None:
+        return 'the report does not read'
+    if rep['number'] != rec['_ffx_id']:
+        return 'the report is another inspection'
+    if rep['date'] != rec['inspection_date']:
+        return 'the report is dated another day'
+    if not rep['of'] or rep['read'] != rep['of'] or rep['pages'] != rep['of']:
+        return 'pages missing'
+    grid = rep['grid']
+    if sorted(grid) not in (list(range(1, 30)), list(range(1, 57))):
+        return 'the form grid does not read'          # 1-29 on a risk factor inspection
+    outs = {n for n, st in grid.items() if st == 'OUT'}
+    if (rep['counts'].get((False, 'Risk Factors/Interventions')) != sum(1 for n in outs if n <= 29)
+            or rep['counts'].get((False, 'Good Retail Practices'), 0) != sum(1 for n in outs if n > 29)):
+        return 'the counts and the grid disagree'
+    if any(not it['code'] or not ' '.join(it['obs']).strip() for it in rep['items']):
+        return 'a citation does not read'
+    # Every item the grid marks OUT is cited. A citation under an item the
+    # grid leaves IN happens (a closure filed under item 1, a corrected core
+    # item): it ships.
+    if outs - {it['item'] for it in rep['items']}:
+        return 'an item marked out has no citation'
+    if rec['results'] != 'Passed' and not rep['items']:
+        return 'a failed or partial pass with nothing cited'
+    return None
+
+
+def _ffx_line(it):
+    """One citation -> [category, tier, 'NN: <code> <observation>'] with the
+    department's marks as words."""
+    t = _tp_strip_contacts(' '.join(' '.join(it['obs']).split()))
+    t = re.sub(r'\s+([.,;:])', r'\1', t).strip(' -;,')
+    if t and t[-1] not in '.!?':
+        t += '.'
+    if 'CDI' in it['flags']:
+        t += ' Corrected during inspection.'
+    if 'REPEAT' in it['flags']:
+        t += ' Repeat violation.'
+    t = f"{it['item']}: {it['code']} {t}"
+    category, _, _ = classify_violation(t)
+    return [category, it['tier'], t[:LINE_TEXT_MAX]]
+
+
+def _ffx_fill(rec, rep):
+    """The report's lines, score and notes on the record."""
+    rank = {'core': 0, 'priority_foundation': 1, 'priority': 2}
+    worst = {}
+    for it in rep['items']:
+        if rank[it['tier']] >= rank.get(worst.get(it['item']), -1):
+            worst[it['item']] = it['tier']
+    tiers = collections_Counter(worst.values())
+    risk = max(0, 100 - 5 * tiers['priority'] - 2 * tiers['priority_foundation'] - tiers['core'])
+    closed = (rec['results'].upper() in FAIRFAX_CLOSED_RESULTS
+              or any(_FFX_CLOSURE_CODE_RE.match(it['code']) for it in rep['items']))
+    if closed:
+        risk = min(risk, FAIRFAX_CLOSURE_RISK_CAP)
+    lines = [_ffx_line(it) for it in rep['items']]
+    notes = _ffx_notes(rep['comments'])
+    rec.update({
+        'risk_score': risk,
+        'priority_violations': tiers['priority'],
+        'priority_foundation_violations': tiers['priority_foundation'],
+        'core_violations': tiers['core'],
+        'total_violations': len(lines),
+        'violations': lines + notes,
+        'inspection_type': rep['purpose'] or 'Routine',
+    })
+    if rep['type']:
+        rec['facility_type'] = rep['type']
+
+
+def _ffx_read(rec, session=None):
+    """(report, None) for a record's PDF, or (None, why)."""
+    url = rec.get('source_url') or ''
+    why = 'report not answered'
+    for attempt in range(FAIRFAX_DETAIL_ATTEMPTS):
+        if attempt:
+            time.sleep(2 * attempt)
+        try:
+            r = (session or requests).get(url, headers={'User-Agent': CHROME_UA}, timeout=90)
+        except requests.RequestException as e:
+            why = f'report not answered ({type(e).__name__})'
+            continue
+        if r.status_code != 200:
+            why = f'report answered {r.status_code}'
+            continue
+        if not r.content.lstrip()[:5].startswith(b'%PDF'):
+            why = 'report answered an error page'      # Accela's "An error has occurred"
+            continue
+        rep = _ffx_report(r.content)
+        why = _ffx_check(rec, rep)
+        if why is None:
+            return rep, None
+        if why != 'the report does not read' or b'%%EOF' in r.content[-1024:]:
+            break
+    return None, why
+
+
+def _ffx_details(results):
+    """Read every inspection's report; fill its lines and score. Returns the
+    records that ship: a report that could not be read is dropped and held,
+    unless it has failed often enough to be given up, when it ships its
+    result alone, as every Fairfax inspection did before."""
+    todo = [r for r in results if r.get('source_url', '').startswith('http')]
+    if not todo:
+        return results
+    local = threading.local()
+
+    def one(rec):
+        if _past_deadline():
+            return rec, None, 'fetch deadline reached'
+        s = getattr(local, 's', None)
+        if s is None:
+            s = local.s = requests.Session()
+        rep, why = _ffx_read(rec, s)
+        return rec, rep, why
+
+    def run(batch):
+        failed = []
+        with ThreadPoolExecutor(max_workers=max(1, FAIRFAX_DETAIL_WORKERS)) as pool:
+            for rec, rep, why in pool.map(one, batch):
+                if rep is not None:
+                    _ffx_fill(rec, rep)
+                else:
+                    failed.append((rec, why))
+        return failed
+
+    def retry(why):
+        return why.startswith(('report not answered', 'report answered'))
+
+    t0 = time.time()
+    failed = run(todo)
+    log.info(f"  Fairfax: {len(todo) - len(failed)}/{len(todo)} inspection reports read in {time.time() - t0:.0f}s")
+    transient = [rec for rec, why in failed if retry(why)]
+    if transient and not _past_deadline():
+        log.info(f"  Fairfax: reading {len(transient)} failed reports once more in {FAIRFAX_REREAD_PAUSE}s")
+        time.sleep(FAIRFAX_REREAD_PAUSE)
+        failed = [(rec, why) for rec, why in failed if not retry(why)] + run(transient)
+    if not failed:
+        return results
+    drop, shipped_bare = set(), 0
+    for rec, why in failed:
+        counted = why != 'fetch deadline reached'
+        _hold_freshness(FAIRFAX_SOURCE, rec['inspection_date'], counted=counted, key=rec['source_id'])
+        if counted and _hold_given_up(FAIRFAX_SOURCE, rec['inspection_date'], rec['source_id']):
+            shipped_bare += 1                  # given up: the result alone
+        else:
+            drop.add(id(rec))
+    reasons = collections_Counter(why for _, why in failed)
+    log.warning(f"  Fairfax: {len(failed)} inspection report(s) not read ({dict(reasons)}); "
+                f"{len(drop)} held for the next run, {shipped_bare} shipped with the result alone")
+    _GROUP_NOTES[FAIRFAX_GROUP] = '; '.join(x for x in (
+        _GROUP_NOTES.get(FAIRFAX_GROUP, ''), f"{len(failed)} inspection report(s) not read, held") if x)
+    counted = sum(1 for _, why in failed if why != 'fetch deadline reached')
+    if counted >= FAIRFAX_UNREAD_ERROR_MIN and counted > 0.05 * len(todo):
+        _set_group_status(FAIRFAX_GROUP, 'error', f'{counted} inspection reports unreadable')
+    if 'fetch deadline reached' in reasons:
+        _set_group_status(FAIRFAX_GROUP, 'skipped', f"fetch deadline reached "
+                                                    f"({reasons['fetch deadline reached']} reports not read)")
+    return [r for r in results if id(r) not in drop]
+
+
+def fetch_fairfax(since_date=None, limit=None, details=None):
     log.info(f"Fetching Fairfax County data (since={since_date}, limit={limit})")
     since = str(since_date)[:10] if since_date else '2024-01-01'
+    until = _backfill_until('FAIRFAX')
+    if details is None:
+        details = os.environ.get('FAIRFAX_DETAILS', '1') != '0'
 
     fac_rows = _arcgis_query_all(
         f'{FAIRFAX_BASE}/0',
@@ -8129,10 +8515,13 @@ def fetch_fairfax(since_date=None, limit=None):
             facilities[str(a['RECORDID'])] = a
     log.info(f"  Fairfax: {len(facilities)} establishments")
 
+    # The layer's timestamps are UTC; a day's evening reports carry the next
+    # UTC date, so the query starts a day early and the local date decides.
+    first = (datetime.strptime(since, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
     insp_rows = _arcgis_query_all(
-        f'{FAIRFAX_BASE}/1', where=f"INSPECTIONDATE >= DATE '{since}'",
-        out_fields='INSPECTIONID,RECORDID,INSPECTIONDATE,INSPECTIONRESULT')
-    log.info(f"  Fairfax: {len(insp_rows)} inspections since {since}")
+        f'{FAIRFAX_BASE}/1', where=f"INSPECTIONDATE >= DATE '{first}'",
+        out_fields='INSPECTIONID,RECORDID,INSPECTIONDATE,INSPECTIONRESULT,WEBSITE_LINK')
+    log.info(f"  Fairfax: {len(insp_rows)} inspections since {first} (UTC)")
 
     results = []
     for f in insp_rows:
@@ -8142,11 +8531,11 @@ def fetch_fairfax(since_date=None, limit=None):
         result = (a.get('INSPECTIONRESULT') or '').strip().upper()
         if not fac or not ts or result not in FAIRFAX_RESULT_RISK:
             continue
-        insp_date = sane_inspection_date(
-            datetime.utcfromtimestamp(ts / 1000).strftime('%Y-%m-%d'))
+        insp_date = sane_inspection_date(_us_eastern_date(ts))
         name = (fac.get('ESTABLISHMENT_NAME') or '').strip()
-        if not insp_date or not name:
+        if not insp_date or not name or insp_date < since or (until and insp_date > until):
             continue
+        link = str(a.get('WEBSITE_LINK') or '').strip()
         results.append({
             'name': name.title() if name.isupper() else name,
             'address': (fac.get('PERMIT_ADDRESS') or '').strip().title(),
@@ -8165,14 +8554,20 @@ def fetch_fairfax(since_date=None, limit=None):
             'violations': [],
             'inspection_type': '',
             'results': result.title(),
-            'source': 'Fairfax County Open Data',
-            'source_url': 'https://www.fairfaxcounty.gov/health-humanservices/food',
+            'source': FAIRFAX_SOURCE,
+            'source_url': link if link.startswith('https://') else 'https://www.fairfaxcounty.gov/health-humanservices/food',
             'source_id': f"ffx_{a.get('INSPECTIONID')}",
             'metro': '',
+            '_ffx_id': str(a.get('INSPECTIONID') or ''),
         })
         if limit and len(results) >= limit:
             break
-    log.info(f"Fairfax County: {len(results)} inspections")
+    if details:
+        results = _ffx_details(results)
+    for r in results:
+        r.pop('_ffx_id', None)
+    log.info(f"Fairfax County: {len(results)} inspections "
+             f"({sum(1 for r in results if r['violations'])} with lines)")
     return results
 
 
@@ -11259,8 +11654,18 @@ _PDF_TEXT_OP_RE = re.compile(
     rb'|(?P<td>-?[\d.]+\s+-?[\d.]+)\s+T[dD]'
     rb'|\[(?P<arr>(?:[^\]\\]|\\.)*)\]\s*TJ'
     rb'|<(?P<hex>[0-9A-Fa-f\s]*)>\s*Tj'
-    rb'|\((?P<lit>(?:[^()\\]|\\.)*)\)\s*Tj')
-_PDF_STRING_RE = re.compile(rb'<([0-9A-Fa-f\s]*)>|\(((?:[^()\\]|\\.)*)\)')
+    rb'|\((?P<lit>(?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*)\)\s*Tj')
+_PDF_STRING_RE = re.compile(rb'<([0-9A-Fa-f\s]*)>|\(((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*)\)')
+# A content stream's text blocks run from a BT operator to its ET. The two
+# are found as tokens outside strings (a string may hold one level of
+# unescaped, balanced parentheses, as PDF allows): a plain search for
+# 'BT(.*?)ET' ended a block at the 'ET' inside an upper-case word ("FETA",
+# "SAFETY", "COMPLETE", "STREET") and lost the rest of that line, which
+# Fairfax County's reports, typed in capitals, showed on 2026-12-10.
+_PDF_BLOCK_TOKEN_RE = re.compile(
+    rb'\((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*\)'
+    rb'|<[0-9A-Fa-f\s]*>'
+    rb'|(?:(?<=[\s()<>\[\]{}/%])|^)(BT|ET)(?=[\s()<>\[\]{}/%]|$)')
 _OC_PDF_ESCAPES = {b'n': b'\n', b'r': b'\r', b't': b'\t', b'b': b'\b', b'f': b'\f',
                 b'(': b'(', b')': b')', b'\\': b'\\'}
 
@@ -11401,6 +11806,19 @@ def _pdf_decode_string(raw, is_hex, cmap):
                    for i in range(0, len(b) - len(b) % 2, 2))
 
 
+def _pdf_text_blocks(content):
+    """The BT ... ET blocks of a content stream (_PDF_BLOCK_TOKEN_RE)."""
+    out, start = [], None
+    for m in _PDF_BLOCK_TOKEN_RE.finditer(content):
+        op = m.group(1)
+        if op == b'BT':
+            start = m.end()
+        elif op == b'ET' and start is not None:
+            out.append(content[start:m.start()])
+            start = None
+    return out
+
+
 def _oc_pdf_text_rows(data, y_tolerance=3.0):
     """Text of each page as rows of runs, top to bottom and left to right:
     [[(y, x, bold, text), ...] per row] per page. Each BT..ET block yields one
@@ -11425,7 +11843,7 @@ def _oc_pdf_text_rows(data, y_tolerance=3.0):
                 [int(x) for x in _PDF_REF_RE.findall(arr.group(1))] if arr else [])
         content = b'\n'.join(_pdf_stream(objs[r]) or b'' for r in refs if r in objs)
         runs = []
-        for blk in re.findall(rb'BT(.*?)ET', content, re.S):
+        for blk in _pdf_text_blocks(content):
             x = y = 0.0
             cmap, bold = None, False
             for op in _PDF_TEXT_OP_RE.finditer(blk):
@@ -32687,9 +33105,10 @@ def _fres_report(pdf, listed_title=''):
         mm, dd, yy = foot_date.split('/')
         rep['date'] = f'{yy}-{mm}-{dd}'
     if not rep['visit'] and rep['date']:
-        # about one report in twelve prints its first page's visit row and
-        # Time In in a font the reader cannot decode: the listing names the
-        # visit, the footer dates it, and the permit type stays unknown
+        # a first page whose visit row and Time In did not read (until
+        # 2026-12-10 about one report in twelve: the PDF reader ended a text
+        # block at the 'ET' of a capital word such as PROMETRIC, see
+        # _pdf_text_blocks): the listing names the visit, the footer dates it
         rep['visit'] = listed_title
     if not rep['date'] or not rep['visit']:
         return None, 'no date or visit type'
@@ -32754,9 +33173,9 @@ def _fres_record(rep, doc_id, listed_name=''):
 
 def _fres_ships(name, ptype):
     """A permanent food facility that is not a school, market, commissary...
-    A report whose permit type could not be read (about one in twelve: its
-    first page is in a font the reader cannot decode, and the facility lines
-    shift) ships nothing: it cannot be told from a school or a jail kitchen."""
+    A report whose permit type could not be read ships nothing: it cannot be
+    told from a school or a jail kitchen. (About one in twelve until
+    2026-12-10, when the PDF reader's text blocks were fixed.)"""
     return bool(FRES_SHIP_TYPE_RE.match(ptype or '')) and not scope_type_excluded(FRES_SKIP_TYPE_RE, ptype, name, 'CA') \
         and not (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
                  or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name))

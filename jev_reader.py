@@ -1937,6 +1937,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # item takes the usual tier of its FDA form item (CAM_ITEM_FDA), capped
     # by the county's Evaluation.
     'Camden County NJ Department of Health',
+    # Fairfax County VA (2026-12-10): no score; each report lists its cited
+    # provisions under the department's Priority / Priority Foundation /
+    # Core headings, each form item once (_ffx_fill).
+    'Fairfax County Open Data',
 })
 # Sources whose per-line tier is stated by the source (a level, points, a
 # demerit band, a critical flag).
@@ -2100,6 +2104,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Intermediate / Basic per line, matching the extract's counts) and South
     # Carolina (the tier the report prints per cited section, its Points).
     'North Carolina county health departments', 'Florida DBPR', 'SC DPH Food Grades',
+    # Fairfax County VA (2026-12-10): the report's Priority / Priority
+    # Foundation / Core heading over each citation.
+    'Fairfax County Open Data',
 })
 # Sources whose tier was bounded by a per-item rule the stored row no longer
 # carries (Chicago's item number, NYC's critical flag): a stored core line
