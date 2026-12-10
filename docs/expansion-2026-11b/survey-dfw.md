@@ -42,7 +42,7 @@ Conventions used below:
 | - | Cleburne | BLOCKED from here | CivicPlus behind Cloudflare WAF; monthly PDFs (unverified) | 31k | 0-100 | ? | WAF block |
 | - | Addison | BLOCKED / probably nothing | Akamai 403 | 17k | - | - | - |
 | - | Wylie (Collin County program) | NOTHING USABLE | Annual PDF, no dates, no addresses | 58k | 0-100 | - | No inspection date |
-| - | University Park | PDFs ONLY (scans) | Laserfiche WebLink | 25k | demerits (in scan) | ~2-3 | Scanned images |
+| - | University Park | BUILT 2026-12-10 (2026 PDFs have text) | Laserfiche WebLink | 25k | demerits | - | `fetch_university_park` |
 | - | Coppell, Cedar Hill, DeSoto, Duncanville, Lancaster, Highland Park, Waxahachie, Royse City, Ennis, Kaufman (city) | NOTHING ONLINE or name-only lists | - | - | - | - | - |
 | - | Collin County, Denton County, Rockwall County, Ellis County, Kaufman County, Johnson County, Parker County programs | NOTHING ONLINE | DSHS Region 2/3 or county without publication | - | - | - | - |
 
@@ -602,8 +602,14 @@ time. No address (a few names carry one in brackets), no ids, no violations. 45k
   (`329513`) holds 120 three-page PDFs named `<ESTABLISHMENT> YYYY.MM.DD` (e.g. `AMORE RESTAURANT
   2026.05.07`), uploaded in batches (June, July, August 2026). They are scans of the county's paper
   form: names and dates are machine-readable, scores (demerits, 0 best) are not. 25k people.
+  **Update 2026-12-10:** the 2026 reports are the county's electronic form printed over the scan
+  and DO carry a text layer (the font is set outside the text blocks, which garbled the first
+  read). Built as `fetch_university_park`; reports before 2026 are scans only.
 - **Highland Park: NOTHING ONLINE.** The page (verified) explains the demerit scale but no longer
-  links a score list. 9k people.
+  links a score list. 9k people. Re-checked 2026-12-10: the page still says "listed
+  alphabetically" with no list; its WebLink (weblink.hptx.org, repo HIGHLAND-PARK) holds minutes,
+  ordinances and resolutions only; its OpenGov portal's "Health Permit Application" records are
+  not public; the site search finds nothing.
 - Both would be covered by `tx-dallas-county` if it ever publishes.
 
 ## Lancaster, DeSoto, Duncanville, Cedar Hill

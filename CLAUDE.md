@@ -106,7 +106,9 @@ Baltimore City MD (the Health Department's own reports) and, since
 Hampshire statewide (DHHS Food Protection; not the 15 self-inspecting
 towns: Manchester, Nashua, Concord, Portsmouth, Dover, Keene ...)
 and Fresno County CA (Fresno, Clovis, Sanger, Selma, Reedley; the
-county's inspection report PDFs)
+county's inspection report PDFs) and, since 2026-12-10, University Park
+TX (Dallas County's reports, filed by the town; not Highland Park, which
+posts nothing)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -3338,6 +3340,49 @@ read yet. The ones worth building next:
   week took 13 minutes on 2026-12-07 (222 facilities, 176 reports; A 89,
   B 10 of 99 shipped). Tests:
   `tests/test_fresno.py`.
+- **University Park TX is Dallas County's report, filed by the town as a
+  PDF, in batches months late.** `fetch_university_park` (`UP_`, slug
+  `universitypark`, Sundays, 2026-12-10) reads the town's Laserfiche
+  WebLink archive (weblink.uptexas.org, folder 565, a subfolder a year;
+  `FolderListingService.aspx/GetFolderListing2`, then `ElectronicFile.aspx`
+  per document). Its anonymous sessions are a small licensed pool:
+  cookie-less requests used them all up for ten minutes, so a run opens ONE
+  session (`_up_session`) and asks one request a second. Reports before
+  2026 are scans with no text (skipped, never held); 2026's are the
+  county's electronic Texas form over a scanned page, ~3.7 MB each, read
+  with `_oc_pdf_text_rows(carry_font=True)`: Acrobat set the font outside
+  the text blocks that use it, and without carrying it over every label
+  came out garbled (the default is unchanged for the other PDF sources).
+  Page 1: values just under their labels (`_up_page1`; the demerit total
+  under the lowercase 'scor'; ZIP from the street's row, kept only when it
+  is one of the town's, `UP_ZIPS`). Later pages: 'NN - <item title>',
+  'Code Reference:', 'Observation:', 'Violation Type:' (COS / Repeat,
+  shipped as words) by row spacing (`_up_body`; ~103 points down are the
+  general comments, shipped as notes without the sink temperature log).
+  Each item counts once at its TFER weight (1-20 three, 21-33 two, 34-47
+  one); they add up to the printed total on all 120 of 2026's reports, and
+  a report where they do not is unread (dropped, held per document). The
+  county's total is the score, never re-scored (`SOURCE_TIER_SOURCES`).
+  A line is 'NN: <section> <the inspector's words>' with e-mail addresses
+  removed (inspectors type theirs, `UP_EMAIL_RE`); with no words, the code
+  text or title unless it names pests or sewage (then the registered pest
+  title or 'Wastewater properly disposed'). The purpose box is an image, so
+  pre-opening visits go by their words (`UP_PREOPENING_RE`: "final
+  inspection", "ok to permit", "finish out"); SMU's fraternity and sorority
+  kitchens, concession stands, the stadium and commissaries go by name,
+  schools ship tagged. Document names carry typos ("GOFFS HAMBURGERS
+  2006.01.16" filed in March 2026): a name date more than a year before the
+  filing date is ignored, and the report's own name and date ship. A report
+  uploaded twice ships once. Window: documents whose name (else filing)
+  dates the visit on or after the window start, plus everything filed in
+  the last `UP_REREAD_DAYS` (21), so a week downloads only the new batch.
+  2026 was filed on 3/12, 6/10, 7/22 and 8/21 (visits through 7/16): the
+  source-lag note between batches is normal. First read (2026-12-10): 120
+  reports, 89 inspections, 8 pre-opening and 21 by name left out; A 80,
+  B 9 by score. Highland Park (also Dallas County's) publishes nothing:
+  its scores page lists no establishment, its WebLink archive holds
+  minutes, ordinances and resolutions only, and its OpenGov "Health Permit"
+  records are not public. Tests: `tests/test_university_park.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail
