@@ -236,7 +236,19 @@ Cloudflare Pages builds on deploy, serves public/
   orange, F Avoid red); B and C shared one amber until 2026-11-27, so an 89
   looked like a 70. Cluster donuts carry a segment per grade and the filter
   rail one chip per letter (letter only on phones, so all four fit beside
-  "Low scores near me"). Search suggestions rank nearest to the map's centre
+  "Low scores near me"). Grade letters are centred optically, not by
+  their font box (owner, 2026-12-10: B, C and F sat up and to the left
+  in their circles, F by 3 px on a pin; `src/letterCentering.js`, `node
+  tests/test_letter_centering.mjs`). A map pin's letter is drawn on a
+  canvas in the device's own font, so `makeLetterIcon` measures the ink
+  it drew and moves it until 0.7 of its centroid plus 0.3 of its ink box
+  sits on the disc centre (A stays where it was). The card, list and
+  chip letters (`GradeLetter` in `GradeBadge.jsx`) are Bricolage
+  Grotesque, so a fixed nudge per letter does it, plus `.grade-letter`
+  (CSS `text-box: trim-both cap alphabetic`) so the flex box centres the
+  capital, not the font's ascent and descent (Firefox lacks it and keeps
+  the old placement). Re-measure the nudges if the font or weight
+  changes. Search suggestions rank nearest to the map's centre
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
@@ -1374,6 +1386,29 @@ read yet. The ones worth building next:
   lines checked identical). A new source that prints form titles with pest
   words needs either a neutral heading or an entry in
   `CITED_PEST_ITEM_TITLES`.
+- **Advice after "Corrective Action(s):" is not a finding** (2026-12-10,
+  owner's example: a Mills WY donut shop showed the red Pests tile because
+  the Casper-Natrona advice under its dirty-shelf line says "... attract
+  insects and rodents"). The keyword chips, the regex summaries, the
+  pest / sewage text rule and `jev_reader.names_vermin` read
+  `finding_text()` (`findings_only` for joined text; `findingText` in
+  `src/grading.js`): after the label, a sentence that says what the code
+  wants (shall, must, to prevent, attract, an imperative) and reports
+  nothing seen (observed, was / were, droppings, "a mouse", "the dead
+  roach"; an "if pests are found" clause does not count) is left out;
+  the inspector's own words there stay ("A dead mouse was observed on a
+  trap", "PIC removed the squashed dead roach"). Cutting everything after
+  the label lost real findings in Philadelphia, Summit County and VDH
+  lines. The stored and shown line keeps the advice, Jev is still sent the
+  whole line (cache keys unchanged), and the keyword category, which sets a
+  keyword-scored source's tier, still reads the whole line: moving it
+  would change about 11,700 cached lines' tiers, an owner decision. Stored
+  rows were healed with `scripts/advice_heal.py` on a full `export-d1.yml`
+  export (seed `data/d1_seed_2026-12-10_advice_heal.sql.gz`: 520 rows,
+  guarded like `jev_regrade.py`; a row changes only when the old readers
+  reproduce its stored chips, summaries and grade). Tests:
+  `tests/test_advice_text.py`, `tests/test_advice_heal.py`, the shared
+  fixture `tests/fixtures/advice_lines.json`.
 - **Hedgerow portals have no server-side date filter.** Pima's whole
   facility list (5,177 rows, 5 MB) answers only sorted by id (the SPA's own
   name sort 500s) and the county publishes ~16 days late; Mesquite's list
@@ -3629,7 +3664,8 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_details_request.mjs` and `node tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
+tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs` and
+`node tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
 pushing.
 
 ## Local commands

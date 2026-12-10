@@ -137,8 +137,12 @@ VERMIN_TITLE_RE = re.compile(
 
 
 def names_vermin(text):
-    """True when the line names a vermin outside a negated title or rule text."""
-    return bool(NAMED_VERMIN_RE.search(VERMIN_TITLE_RE.sub(' ', text or '')))
+    """True when the line names a vermin outside a negated title or rule text,
+    and outside the department's standard advice after 'Corrective Actions:'
+    (pipeline finding_text: "Rodent proof the rear door" under a door gap
+    names no vermin the inspector saw)."""
+    t = _pipeline().finding_text(text or '')
+    return bool(NAMED_VERMIN_RE.search(VERMIN_TITLE_RE.sub(' ', t)))
 
 HAZARD_OPTIONS = ('vermin_observed', 'pests_unspecified', 'flies_or_gnats_observed',
                   'sewage_observed', 'conditions_only', 'none')

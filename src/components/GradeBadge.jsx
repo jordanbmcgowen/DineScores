@@ -1,4 +1,5 @@
 import React from 'react';
+import { displayLetterStyle } from '../letterCentering.js';
 
 /**
  * Grade display vocabulary, used consistently across map, cards, and modal.
@@ -54,6 +55,23 @@ export function gradeMeta(grade) {
 }
 
 /**
+ * The grade letter inside a disc or tile, nudged so it looks centred rather
+ * than merely box-centred (an F's weight sits up and left; see
+ * src/letterCentering.js). Every disc and tile that shows a letter in the
+ * display font uses it, as the flex item its tile centres: `.grade-letter`
+ * (src/index.css) trims its line box to the capitals, so flexbox centres
+ * the letter itself rather than the font's ascent and descent, which sat
+ * the letters about a pixel high in the card's disc.
+ */
+export function GradeLetter({ grade, fallback = '–', className = '', trim = true }) {
+  return (
+    <span className={`${trim ? 'grade-letter ' : ''}${className}`} style={displayLetterStyle(grade)}>
+      {grade || fallback}
+    </span>
+  );
+}
+
+/**
  * Square grade tile: just the letter. Numeric scores are deliberately not
  * shown anywhere in the UI — jurisdictions publish incompatible scales, so
  * the nationally-consistent letter is the only user-facing grade (numbers
@@ -67,7 +85,7 @@ export default function GradeBadge({ grade, size = 'md' }) {
 
   return (
     <div className={`flex items-center justify-center shrink-0 ${dims.box} ${meta.tile} shadow-sm`}>
-      <span className={`font-display font-extrabold leading-none ${dims.letter}`}>{grade || '–'}</span>
+      <GradeLetter grade={grade} className={`font-display font-extrabold leading-none ${dims.letter}`} />
     </div>
   );
 }
