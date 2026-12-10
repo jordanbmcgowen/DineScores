@@ -12174,6 +12174,26 @@ ARLINGTON_VERDICT_F_RE = re.compile(r'^\s*(?:closed by coa|fail)\s*$', re.I)
 # the verdict cap, so the reopening after it counts as following an F (a C).
 ARLINGTON_CLOSED_RE = re.compile(r'^\s*closed by coa\s*$', re.I)
 ARLINGTON_UNSCORED_CLOSURE = VERDICT_FAIL_RISK_CAP
+# Closures the city says were not for a hazard, keyed (restaurant id, day): the
+# row ships as an ordinary visit (unscored: nothing; scored: its score, no cap),
+# so the reopening after it is a tag only (owner, 2026-12-10: a closure that is
+# not about food safety must not change the grade). The layer carries no
+# reason; the city's spokesperson gives one to the Star-Telegram's weekly
+# Arlington roundups. Of the 35 places closed in the year to 2026-12-10 those
+# named a reason for 11: ten hazards found that day (roaches at four, backed-up
+# drains, dead coolers, no water at the handwash sinks, food out of
+# temperature, unclean with no handwashing) and this one.
+ARLINGTON_NOT_HEALTH_CLOSURES = {
+    # Cafe Bali: nobody was on site for its scheduled follow-up; the follow-up
+    # was done the next day and it reopened (Star-Telegram, 2026-09-09).
+    ('529133399a985efc', '2026-08-24'),
+}
+
+
+def _arlington_not_health_closure(name, attrs, date_str):
+    rid = make_restaurant_id(name.title(), (attrs.get('PropertyAddress') or '').strip().title(),
+                             'Arlington')
+    return (rid, date_str) in ARLINGTON_NOT_HEALTH_CLOSURES
 
 
 def _arlington_visit_key(name, attrs, date_str):
@@ -12251,7 +12271,11 @@ def fetch_arlington(since_date=None, limit=None):
                 score = None
             if score == 0 and ARLINGTON_CLOSED_RE.match(attempt):
                 score = None
+            not_health = (ARLINGTON_CLOSED_RE.match(attempt)
+                          and _arlington_not_health_closure(name, a, date_str))
             if score is None:
+                if not_health:
+                    continue
                 if ARLINGTON_CLOSED_RE.match(attempt):
                     results.append({
                         'name': name.title(),
@@ -12301,7 +12325,7 @@ def fetch_arlington(since_date=None, limit=None):
                 'inspection_date': date_str,
                 'original_score': score,
                 'risk_score': (min(max(0, min(100, score)), VERDICT_FAIL_RISK_CAP)
-                               if ARLINGTON_VERDICT_F_RE.match(str(a.get('Attempt') or ''))
+                               if ARLINGTON_VERDICT_F_RE.match(attempt) and not not_health
                                else max(0, min(100, score))),
                 'priority_violations': 0,
                 'priority_foundation_violations': 0,

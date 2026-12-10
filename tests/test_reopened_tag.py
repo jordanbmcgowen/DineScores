@@ -349,6 +349,77 @@ class ArlingtonReopeningTests(unittest.TestCase):
                                          "FROM restaurants ORDER BY id")), first)
         self.assertEqual(db.execute("SELECT COUNT(*) FROM inspections WHERE results = 'Closed by COA'").fetchone()[0], 3)   # the other places are not in this copy
 
+    def test_closure_the_city_says_was_not_a_hazard_changes_no_grade(self):
+        # Cafe Bali, 2026-08-24: "closed" because nobody was on site for its
+        # scheduled follow-up (the city's spokesperson, Star-Telegram
+        # 2026-09-09). The closure ships nothing and the reopening after it
+        # follows the 83, so it is the tag alone.
+        def row(oid, attempt, score, day, typ='Food Establishment Follow-Up'):
+            return {'attributes': {'OBJECTID': oid, 'FacilityName': 'CAFE BALI',
+                                   'PropertyAddress': '2525 E ARKANSAS LN  SUITE 231',
+                                   'Inspection': typ, 'Attempt': attempt,
+                                   'InspectionScore': score, 'InspectionDateText': day},
+                    'geometry': {'x': -97.07, 'y': 32.70}}
+        self.rows = lambda: [row(1, 'Pass without Followup', '80', '4/23/2026', 'Food Establishment Inspection'),
+                             row(2, 'Pass with Followup', '83', '8/13/2026', 'Food Establishment Inspection'),
+                             row(3, 'Closed by COA', ' ', '8/24/2026'),
+                             row(4, 'Reopened by COA', ' ', '8/24/2026')]
+        out = self.fetch()
+        self.assertEqual([(r['inspection_date'], r['risk_score'], r.get('followup_status')) for r in out],
+                         [('2026-04-23', 80, None), ('2026-08-13', 83, None),
+                          ('2026-08-24', None, 'cleared_to_reopen')])
+        rid = dp.make_restaurant_id(out[0]['name'], out[0]['address'], out[0]['city'])
+        self.assertIn((rid, '2026-08-24'), dp.ARLINGTON_NOT_HEALTH_CLOSURES)
+        scored = [[r['inspection_date'], r['risk_score']] for r in out if not r.get('followup_status')]
+        h = dp.score_reopenings(scored, {'2026-08-24'})
+        self.assertFalse(any(dp._h_is_reopening(e) for e in h))
+        # A scored closure on the list keeps its score, without the cap.
+        self.rows = lambda: [row(1, 'Closed by COA', '83', '8/24/2026', 'Food Establishment Inspection')]
+        self.assertEqual(self.fetch()[0]['risk_score'], 83)
+
+    def test_not_health_closures_seed_regrades_and_is_idempotent(self):
+        import importlib.util, os, sqlite3
+        spec = importlib.util.spec_from_file_location(
+            'arl_nh', os.path.join(os.path.dirname(__file__), '..', 'scripts', 'arlington_not_health_closures.py'))
+        mig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mig)
+        db = sqlite3.connect(':memory:')
+        db.executescript(dp.D1_SCHEMA_SQL)
+        url = dp.ARLINGTON_SOURCE_URL
+        # As D1 held Cafe Bali on 2026-12-10, plus Pizza Hut, whose closure stands.
+        for rid, day in (('529133399a985efc', '2026-08-24'), ('690d91288d702ae7', '2026-09-25')):
+            db.execute("INSERT INTO restaurants (id,name,address,city,state,inspection_date,risk_score,"
+                       "original_score,weighted_score,vetted_grade,inspection_count,source,source_url) "
+                       "VALUES (?,'x','y','Arlington','TX',?,70,70,70,'C',4,'Arlington Open Data',?)",
+                       (rid, day, url))
+        rows = [('529133399a985efc_20260824_reopen', '529133399a985efc', '2026-08-24', 70, None,
+                 dp.REOPENING_TYPE, dp.REOPENING_RESULT),
+                ('529133399a985efc_20260824_1ce60a51e1e0b2079640', '529133399a985efc', '2026-08-24', 65, None,
+                 'Food Establishment Follow-Up', 'Closed by COA'),
+                ('529133399a985efc_20260813', '529133399a985efc', '2026-08-13', 83, 83,
+                 'Food Establishment Inspection', 'Pass with Followup'),
+                ('529133399a985efc_20260423', '529133399a985efc', '2026-04-23', 80, 80,
+                 'Food Establishment Inspection', 'Pass without Followup'),
+                ('690d91288d702ae7_20260925_reopen', '690d91288d702ae7', '2026-09-25', 70, None,
+                 dp.REOPENING_TYPE, dp.REOPENING_RESULT),
+                ('690d91288d702ae7_20260924_x', '690d91288d702ae7', '2026-09-24', 65, None,
+                 'Food Establishment Follow-Up', 'Closed by COA')]
+        for r in rows:
+            db.execute("INSERT INTO inspections (id,restaurant_id,inspection_date,risk_score,original_score,"
+                       "inspection_type,results,violations,source_id,source_url) VALUES (?,?,?,?,?,?,?,'[]','',?)",
+                       (*r, url))
+        sql = mig.seed_sql('2026-12-10T19:00:00+00:00')
+        db.executescript(sql)
+        first = list(db.execute("SELECT id, inspection_date, risk_score, original_score, weighted_score, "
+                                "vetted_grade, inspection_count FROM restaurants ORDER BY id"))
+        self.assertEqual(first, [('529133399a985efc', '2026-08-13', 83, 83, 82, 'B', 2),
+                                 ('690d91288d702ae7', '2026-09-25', 70, 70, 70, 'C', 4)])
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM inspections WHERE restaurant_id = '529133399a985efc' "
+                                    "AND inspection_date = '2026-08-24'").fetchone()[0], 0)
+        db.executescript(sql)
+        self.assertEqual(list(db.execute("SELECT id, inspection_date, risk_score, original_score, weighted_score, "
+                                         "vetted_grade, inspection_count FROM restaurants ORDER BY id")), first)
+
     def test_d1_followup_row_keys_dataset_rows_by_date(self):
         out = self.fetch()
         rid = dp.make_restaurant_id(out[1]['name'], out[1]['address'], out[1]['city'])
