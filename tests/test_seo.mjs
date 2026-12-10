@@ -528,9 +528,37 @@ await test('restaurant page: a place with no pin lists its town instead of nearb
 });
 
 await test('restaurant page: a clean report reads as a finding, not an empty page', () => {
-  const page = renderRestaurant({ ...ROW, summaries: '[]', vetted_grade: 'A', weighted_score: 98 }, [], null);
+  const page = renderRestaurant({ ...ROW, summaries: '[]', vetted_grade: 'A', risk_score: 100, weighted_score: 98 }, [], null);
   assert.ok(page.includes('A clean report: the inspector cited nothing'));
+  assert.ok(page.includes(', no violations noted.'));
   assert.ok(!/No violations were recorded/.test(page));
+});
+
+await test('restaurant page: a visit that lost points with no stored lines points to the record', () => {
+  // A score-only source, or an older visit read before its lines were: not
+  // a clean report, and not a claim that the department lists nothing.
+  const row = { ...ROW, summaries: '[]', vetted_grade: 'B', risk_score: 88, weighted_score: 88 };
+  const history = [{ id: 'x', inspection_date: ROW.inspection_date, risk_score: 88, source_url: 'https://example.gov/r/88', violations: '[]' }];
+  const page = renderRestaurant(row, history, null);
+  assert.ok(!page.includes('A clean report'));
+  assert.ok(!page.includes('no violations noted'));
+  assert.ok(page.includes("Details for this inspection aren't on DineScores"));
+  assert.ok(page.includes('href="https://example.gov/r/88"'));
+  assert.ok(page.includes('page_findings'), 'the link reports official_record via page_findings');
+  // With no link anywhere the sentence still ends cleanly.
+  const bare = renderRestaurant({ ...row, source_url: '' }, [{ ...history[0], source_url: '' }], null);
+  assert.ok(bare.includes('may show what was cited.</p>'));
+});
+
+await test('restaurant page: with no summary phrases the inspection\'s own lines are listed', () => {
+  const row = { ...ROW, summaries: '[]', vetted_grade: 'B', risk_score: 86, weighted_score: 86 };
+  const history = [{ id: 'y', inspection_date: ROW.inspection_date, risk_score: 86,
+    violations: JSON.stringify([['P', 'priority', 'Raw chicken stored over lettuce'], ['note', 'note', 'Walk-in at 38F.']]) }];
+  const page = renderRestaurant(row, history, null);
+  assert.ok(page.includes('Raw chicken stored over lettuce'));
+  assert.ok(page.includes(', 1 violation noted.'));
+  assert.ok(!page.includes("aren't on DineScores"));
+  assert.ok(page.includes("Inspector's notes") && page.includes('Walk-in at 38F.'));
 });
 
 console.log(`test_seo: ${passed} passed`);
