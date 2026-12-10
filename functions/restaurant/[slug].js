@@ -27,6 +27,7 @@ import { INSPECTION_HISTORY_ORDER } from '../_lib/inspection_order.js';
 import { inspectionTimeline, isReopening } from '../../src/inspectionTimeline.js';
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
 import { inspectorNotes, inspectionFindings } from '../../src/findings.js';
+import { detailsSource, agencyStart } from '../../src/detailsRequest.js';
 import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
 
@@ -232,6 +233,22 @@ export async function nearbyRestaurants(db, row) {
   }
 }
 
+/**
+ * The findings paragraph for a scored visit with no stored lines. A
+ * department that publishes scores only says so, and how to ask for the
+ * report (src/detailsRequest.js); one that posts findings elsewhere is
+ * linked; the rest point at the official record.
+ */
+export function lostPointsNote(where, reportUrl, date, official) {
+  if (where && where.how === 'request') {
+    return `<p>This visit lost points, but the health department doesn't list what for online. To see what was cited, ask ${esc(where.agency)} for the inspection report through ${esc(where.channel)}, with the restaurant's name and address and the visit date (${esc(date)}): <a href="${esc(where.url)}" rel="nofollow noopener"${official('records_request')}>request the report</a>.</p>`;
+  }
+  if (where && where.how === 'online') {
+    return `<p>Details for this inspection aren't on DineScores. ${esc(agencyStart(where))} posts each inspection's findings on its own site: <a href="${esc(where.url)}" rel="nofollow noopener"${official('department_search')}>search for this restaurant there</a>.</p>`;
+  }
+  return `<p>Details for this inspection aren't on DineScores. The health department's own record may show what was cited${reportUrl ? `: <a href="${esc(reportUrl)}" rel="nofollow noopener"${official('page_findings')}>open the official record</a>` : ''}.</p>`;
+}
+
 function formatMiles(miles) {
   if (!Number.isFinite(miles) || miles < 0.05) return 'Under 0.1 mi';
   return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
@@ -299,7 +316,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
     : shown.length
     ? `<ul>${shown.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
     : lostPoints
-    ? `<p>Details for this inspection aren't on DineScores. The health department's own record may show what was cited${reportUrl ? `: <a href="${esc(reportUrl)}" rel="nofollow noopener"${official('page_findings')}>open the official record</a>` : ''}.</p>`
+    ? lostPointsNote(detailsSource({ source: row.source, source_url: reportUrl }), reportUrl, date, official)
     : '<p>A clean report: the inspector cited nothing at the last scored inspection.</p>';
   // The inspector's general notes on that inspection, in full (the stored
   // lines' 'note' tier; a note counted as a finding is in the summaries).

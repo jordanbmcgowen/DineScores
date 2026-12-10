@@ -217,7 +217,16 @@ Cloudflare Pages builds on deploy, serves public/
   clean 100; one that lost points says its details are not on DineScores
   and links the department's record (`emptyFindingsNote`; owner, 2026-12-10:
   never claim the department lists nothing, older visits were often read
-  before their lines were). The restaurant page does the same, and lists
+  before their lines were). For a department that publishes scores only
+  (Arlington, El Paso, Williamson County, Waco, Denton, Lewisville, San
+  Bernardino County, Alabama, Albuquerque, Somerset County NJ, Louisville
+  outside its failed inspections) the note says the department does not
+  list them online and links its public records request portal (owner,
+  2026-12-10); for one that posts findings on a site we do not read yet
+  (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
+  source label, then source URL; `node tests/test_details_request.mjs`;
+  `official_record` via `records_request` / `department_search`). Drop a
+  source from the table once its findings ship. The restaurant page does the same, and lists
   the inspection's own lines when it has no summary phrases.
   Headings, names and grade letters use Bricolage Grotesque (`font-display`,
   self-hosted via @fontsource), body text Inter. Every surface has a dark
@@ -360,7 +369,8 @@ Cloudflare Pages builds on deploy, serves public/
   send events too, from links marked with `evAttrs` (`functions/_lib/seo.js`;
   one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
   `restaurant_page`, `city_page`), `official_record` (via `page`,
-  `page_history`, `page_followup`, `page_findings`) and `select_restaurant` (via `nearby`,
+  `page_history`, `page_followup`, `page_findings`, `records_request`,
+  `department_search`) and `select_restaurant` (via `nearby`,
   `same_city`, `city_lowest`, `city_perfect`, `city_recent`, `state_page`); the map's
   `view_report` from a `#r/` link says `restaurant_page`, `site_page` or
   `shared_link` (`deepLinkVia`, from the referrer's host and path). Key
@@ -2379,6 +2389,43 @@ read yet. The ones worth building next:
   COO / Permit, or "Results: Permit Issued", no Points) are not
   inspections: both are left out, never held. `FL_DETAILS=0` / `SC_DETAILS=0` skip the
   reads. Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+- **Fairfax County VA is read from one report PDF per inspection, dated in
+  Eastern time** (2026-12-10). `fetch_fairfax` reads the county's ArcGIS
+  layers (layer 0 places, layer 1 inspections since December 2024, routine
+  visits only); until then only the result shipped, as a made-up score
+  (Passed 95, Partial Pass 80, Failed 55, Self Closed 45), and every Fairfax
+  place showed "details aren't on DineScores". Each row's `WEBSITE_LINK`
+  answers the inspection's report from the county's Accela site, a three-
+  to-seven-page PDF (`_ffx_report`): the FDA form's IN / OUT grid (56
+  items, 29 on a risk factor inspection), then "The following are Priority
+  / Priority Foundation / Core violations:" and each cited provision with
+  its form item, the Observation (the department's sentence and the
+  inspector's words) and a Corrective Action (never shipped), then
+  COMMENTS (notes, standard sentences dropped by `FFX_NOTE_DROP_RE`, a
+  whole-sentence match). No score is published: each form item once at its
+  most severe tier, 100 - 5P - 2PF - C; Failed, Failed - Self Closed, a
+  8-404.11 voluntary closure or a 46.38 permit suspension caps at 65.
+  Partial Pass is not capped (it means a follow-up was required). A report
+  is unread (dropped and held per inspection) unless its number and date
+  are the row's, its pages are all there, its grid reads, its header's
+  out-of-compliance counts are the grid's and every item the grid marks
+  OUT is cited (a citation under an item marked IN ships: a closure filed
+  under item 1, a corrected core item); given up, the result ships alone
+  as before. Accela answers an HTML error page for some reports on every
+  try (2 of 73 sampled): held, then given up. The layer's INSPECTIONDATE is
+  the UTC moment the report was finished, so an evening report carried the
+  next day's date until 2026-12-10 (5 of 71 sampled); `_us_eastern_date`
+  gives the county's date, which is the report's. Sample of 71 reports:
+  Passed 100 to 77, Partial Pass 96 to 54, Self Closed under 65. Tests:
+  `tests/test_fairfax.py`.
+- **The PDF text reader splits BT / ET outside strings** (2026-12-10).
+  `_oc_pdf_text_rows` used `BT(.*?)ET`, which ended a text block at the
+  'ET' inside a capital word (FETA, SAFETY, STREET, PROMETRIC) and lost the
+  rest of the line. `_pdf_text_blocks` tokenizes strings first and gives
+  each block's offsets, which `carry_font` (University Park) needs to read
+  a Tf set between blocks. It is the reader of South Carolina, Orange
+  County, Sonoma, Vermont, Fresno, the Montana printable grid, Fairfax and
+  University Park.
 - **A history backfill chunk ends at `until_date` and never touches
   holds.** `refresh-data.yml`'s `until_date` input sets
   `BACKFILL_UNTIL_DATE` (`_backfill_until`; `NC_`, `FL_`, `SC_UNTIL_DATE`
@@ -2946,6 +2993,27 @@ read yet. The ones worth building next:
   raises. Every run ships `KY_REREAD_DAYS` (45) back, no holds. First full
   read (2026-12-03): 28,098 rows, 17,305 inspections in the year, A 97%,
   F 6 (Kentucky's scores are lenient: a deduction per item).
+- **Louisville ships the official score, and lines only for the
+  inspections the city counts as failed** (2026-12-10). `fetch_louisville`
+  reads FoodServiceData (each place's last ~3 inspections, score and
+  grade, no lines; the bulk violations layer stopped in 2022-02) and joins
+  `LOUISVILLE_FAILED_LAYER` ("Inspection Violations of Failed
+  Restaurants", updated daily, rows since 2021-12) by InspectionID: each
+  cited item with its critical Y / N (priority / core, a label only:
+  `SOURCE_TIER_SOURCES`) and the inspector's comment. It covers about 270
+  of a year's 6,800 inspections under 100, most of those under 90, and is
+  not always every item (a one-line inspection can be 13 points down), so
+  the score is never recomputed. The comment ships as the line: its
+  English half when it is written in both languages, and the sewage
+  item's sentence ("Sewage and waste water not disposed of ...") worded
+  on waste water (`_LOU_SEWAGE_SENTENCE_RE`), so only the inspector's own
+  words ("sewage backup") reach the text rule; with no comment the item's
+  title ships (pest and sewage titles in the registered wording). An
+  unreadable lines layer raises (the group goes red, nothing ships), and
+  every run re-reads `LOUISVILLE_REREAD_DAYS` (14) so late-posted lines
+  reach the record. First read (since 2025-12-01): 273 of 11,001
+  inspections with lines, 20 F's by the text rule, all recorded roaches,
+  mice or sewage. Tests: `tests/test_louisville.py`.
 - **Marion County IN (Indianapolis) states a severity per citation and no
   score.** `fetch_marion_in` (`hhcwebfood.hhcorp.org`, group 'Marion
   County IN', slugs `indianapolis`, Sundays): `/Accela/GetMapRecords` is
@@ -3373,10 +3441,11 @@ read yet. The ones worth building next:
   start with '*'; an item with no words ships its title (vermin and sewage
   in the registered wording). Unread and held: pages missing (the footers'
   'Page N of M' against the pages read), an item both cited and in
-  compliance, no date. About one report in twelve prints its first page's
-  visit row, Time In and permit type in a font the reader cannot decode:
-  the footer dates it, but with no permit type it cannot be told from a
-  school or jail kitchen and ships nothing (not held). Only 'Permanent
+  compliance, no date. A report whose permit type does not read cannot be
+  told from a school or jail kitchen and ships nothing (not held); until
+  2026-12-10 that was about one in twelve, because the PDF reader ended a
+  text block at the 'ET' inside a capital word (PROMETRIC, STREET), fixed in
+  `_pdf_text_blocks`. Only 'Permanent
   Food Facility - ' types ship, not school cafeterias, commissaries,
   markets, satellite or CalCode-water permits. A report with neither
   section (a business found closed) ships nothing. No holds on the window;
@@ -3605,7 +3674,8 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_letter_centering.mjs` and `node tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
+tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs` and
+`node tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
 pushing.
 
 ## Local commands

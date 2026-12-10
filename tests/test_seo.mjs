@@ -551,6 +551,27 @@ await test('restaurant page: a visit that lost points with no stored lines point
   assert.ok(bare.includes('may show what was cited.</p>'));
 });
 
+await test('restaurant page: a score-only department says so and links its records request', () => {
+  const row = { ...ROW, source: 'Arlington Open Data', source_url: 'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about',
+    summaries: '[]', vetted_grade: 'B', risk_score: 85, weighted_score: 85 };
+  const history = [{ id: 'a', inspection_date: ROW.inspection_date, risk_score: 85, source_url: row.source_url, violations: '[]' }];
+  const page = renderRestaurant(row, history, null);
+  assert.ok(page.includes("This visit lost points, but the health department doesn't list what for online."));
+  assert.ok(page.includes('ask the City of Arlington for the inspection report through an open records request'));
+  assert.ok(page.includes('href="https://arlingtontx.govqa.us/WEBAPP/_rs/SupportHome.aspx"'));
+  assert.ok(page.includes('records_request'), 'the link reports official_record via records_request');
+  assert.ok(!page.includes("Details for this inspection aren't on DineScores"));
+});
+
+await test('restaurant page: a department that posts findings elsewhere is linked', () => {
+  const row = { ...ROW, source: 'Austin Open Data', source_url: 'https://datahub.austintexas.gov/resource/ecmv-9xxi.json',
+    summaries: '[]', vetted_grade: 'B', risk_score: 84, weighted_score: 84 };
+  const page = renderRestaurant(row, [], null);
+  assert.ok(page.includes('Austin Public Health posts each inspection'));
+  assert.ok(page.includes('href="https://inspections.myhealthdepartment.com/aph"'));
+  assert.ok(page.includes('department_search'));
+});
+
 await test('restaurant page: with no summary phrases the inspection\'s own lines are listed', () => {
   const row = { ...ROW, summaries: '[]', vetted_grade: 'B', risk_score: 86, weighted_score: 86 };
   const history = [{ id: 'y', inspection_date: ROW.inspection_date, risk_score: 86,
