@@ -274,8 +274,13 @@ jobs:
             --output-d1-sql /tmp/dinescores_weekly.sql \
             --freshness-file data/source_freshness.json \
             --skip-known-inspections /tmp/known_inspections.tsv \
+            --output-records /tmp/run_records.json.gz \
             --deadline-minutes "$FETCH_MINUTES" \
             --jev-deadline-minutes "$JEV_MINUTES"
+        # --output-records keeps this run's records (Jev reading included) so
+        # the commit step can merge them into main's data.js again when a
+        # pull request changed data.js while the run was going
+        # (scripts/push_refresh_commit.sh).
         # --jev-deadline-minutes bounds the Jev reading pass that runs after
         # the fetch phase (300 + 20 + outputs and the D1 upload, measured at a
         # few minutes, stay inside the 350-minute job; GitHub caps a job at
@@ -466,8 +471,12 @@ jobs:
           else
             TIMESTAMP=$(date -u '+%Y-%m-%d')
             git commit -m "Auto-refresh: ${TIMESTAMP} ${RUN_LABEL:-weekly} inspection data update"
-            git pull --rebase --autostash origin main
-            git push origin HEAD:main
+            # Rebase onto main and push. data.js is one line, so a pull
+            # request that patched it during the run conflicts: the script
+            # then merges this run's records into main's data.js again (and
+            # three-way merges the freshness file) instead of failing after
+            # D1 already took the rows (run 48484507907, 2026-12-10).
+            bash scripts/push_refresh_commit.sh /tmp/run_records.json.gz
             echo "Successfully pushed updated data.js"
           fi
 
