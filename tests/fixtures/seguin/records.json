@@ -1,0 +1,233 @@
+{
+ "000c07d2-963b-465a-9e20-a9ec54311f80": {
+  "Result": {
+   "ActualDate": "2025-01-13T20:26:23Z",
+   "InspectionNumber": "6MInsp-129519-2025",
+   "IsReinspection": false,
+   "LinkNumber": "FE000485-12-2020",
+   "MainAddress": "1200 STATE HWY 46  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "0057d8dc-8711-4376-9402-25eb9c477891": {
+  "Result": {
+   "ActualDate": "2026-05-06T20:34:33Z",
+   "InspectionNumber": "HInsp-167194-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000423-04-2025",
+   "MainAddress": "110 COURT  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "011e4a9f-b65c-45af-926a-c2a79887534a": {
+  "Result": {
+   "ActualDate": "2023-01-23T19:44:29Z",
+   "InspectionNumber": "HInsp-075788-2023",
+   "IsReinspection": false,
+   "LinkNumber": "FE000007-01-2023",
+   "MainAddress": "6036 STOCKDALE HWY  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "053c1e07-e1b6-467e-a814-2badac9d5284": {
+  "Result": {
+   "ActualDate": "2025-03-20T16:16:39Z",
+   "InspectionNumber": "HInsp-134612-2025",
+   "IsReinspection": false,
+   "LinkNumber": "FE000232-03-2024",
+   "MainAddress": "550 STATE HWY 123 BYPASS  SEGUINTX ",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "0726007e-7841-4d3d-b5b3-25512ca40915": {
+  "Result": {
+   "ActualDate": "2023-07-25T18:35:15Z",
+   "InspectionNumber": "6MInsp-089975-2023",
+   "IsReinspection": false,
+   "LinkNumber": "FE000007-01-2023",
+   "MainAddress": "6036 STOCKDALE HWY  SEGUINTX 78155",
+   "StatusName": "Re-Inspection Required"
+  },
+  "Success": true
+ },
+ "15e12419-05c1-465e-830a-d8bd587b6f60": {
+  "Result": {
+   "ActualDate": "2026-04-07T15:58:58Z",
+   "InspectionNumber": "6MInsp-163677-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE001222-04-2017",
+   "MainAddress": "1130 LARKIN  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "19838079-65cd-4966-aa86-dd623b8a1638": {
+  "Result": {
+   "ActualDate": "2026-04-22T15:34:22Z",
+   "InspectionNumber": "HInsp-165905-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000186-11-2023",
+   "MainAddress": "1441 JOE CARRILLO  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "25e16ccf-a882-4372-9377-ebacc8ae1cbc": {
+  "Result": {
+   "ActualDate": "2023-01-12T16:10:19Z",
+   "InspectionNumber": "HInsp-074812-2023",
+   "IsReinspection": false,
+   "LinkNumber": "FE001885-04-2018",
+   "MainAddress": "2998 STATE HWY 46  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "26e1e905-6a7a-484a-b5d0-2efbc987cd0d": {
+  "Result": {
+   "ActualDate": "2026-10-23T12:57:45Z",
+   "InspectionNumber": "HInsp-180307-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000048-03-2023",
+   "MainAddress": "226 PRESTON  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "27148583-5bbd-4948-9891-686c1b640f9d": {
+  "Result": {
+   "ActualDate": "2026-09-09T19:28:12Z",
+   "InspectionNumber": "HInsp-177332-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000017-02-2023",
+   "MainAddress": "468 STATE HWY 123 BYPASS  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "29bd3026-fabe-4005-995b-393157539ab6": {
+  "Result": {
+   "ActualDate": "2026-05-06T20:04:25Z",
+   "InspectionNumber": "HInsp-167170-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000069-05-2023",
+   "MainAddress": "1600 KINGSBURY  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "2d44ef0b-c875-4c5e-abd0-6d264b77da1f": {
+  "Result": {
+   "ActualDate": "2026-08-06T13:19:14Z",
+   "InspectionNumber": "HInsp-174926-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000037-01-2019",
+   "MainAddress": "606 STATE HWY 123 BYPASS  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "325e3ea1-f8c7-4d73-9b2b-5adabebb3024": {
+  "Result": {
+   "ActualDate": "2026-10-12T14:46:01Z",
+   "InspectionNumber": "6MInsp-179581-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000036-03-2023",
+   "MainAddress": "2617 GUADALUPE  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "3a3db6c2-1611-4ce8-bb3a-b4ece1b7f9ed": {
+  "Result": {
+   "ActualDate": "2026-04-28T13:53:34Z",
+   "InspectionNumber": "HInsp-166548-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000077-05-2023",
+   "MainAddress": "1142 KINGSBURY  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "48c3c1f1-dcae-4a64-b390-61f68651889b": {
+  "Result": {
+   "ActualDate": "2026-07-10T16:41:21Z",
+   "InspectionNumber": "HInsp-172996-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000451-06-2025",
+   "MainAddress": "6036 STOCKDALE HWY  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "79718b5a-1c38-48f9-93a7-6614ac79ab56": {
+  "Result": {
+   "ActualDate": "2024-01-25T17:02:19Z",
+   "InspectionNumber": "HInsp-102770-2024",
+   "IsReinspection": false,
+   "LinkNumber": "FE001012-02-2017",
+   "MainAddress": "6036 STOCKDALE HWY  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "8658eadd-74b6-41e4-9790-0d70f6257a7b": {
+  "Result": {
+   "ActualDate": "2023-09-19T16:24:11Z",
+   "InspectionNumber": "HInsp-094667-2023",
+   "IsReinspection": false,
+   "LinkNumber": "FE000148-08-2023",
+   "MainAddress": "205 KING  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "c2a5c6cf-c132-40fb-ad34-4d37548b825d": {
+  "Result": {
+   "ActualDate": "2026-12-03T22:39:38Z",
+   "InspectionNumber": "6MInsp-181865-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000611-05-2026",
+   "MainAddress": "301 AUSTIN  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "ca61d05a-5e16-47de-865e-13c4eee50227": {
+  "Result": {
+   "ActualDate": "2026-12-01T17:37:07Z",
+   "InspectionNumber": "HInsp-181853-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000193-11-2023",
+   "MainAddress": "2420 KINGSBURY  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "f48b8940-1b6a-426a-b43c-b79d3b5d0f8b": {
+  "Result": {
+   "ActualDate": "2026-11-10T19:42:04Z",
+   "InspectionNumber": "6MInsp-179154-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000423-04-2025",
+   "MainAddress": "110 COURT  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ },
+ "f594cde6-b34d-47d5-951a-71e5b1a0ae0b": {
+  "Result": {
+   "ActualDate": "2026-10-23T15:47:46Z",
+   "InspectionNumber": "HInsp-176750-2026",
+   "IsReinspection": false,
+   "LinkNumber": "FE000668-08-2026",
+   "MainAddress": "350 STATE HWY 123 BYPASS  SEGUINTX 78155",
+   "StatusName": "Passed"
+  },
+  "Success": true
+ }
+}

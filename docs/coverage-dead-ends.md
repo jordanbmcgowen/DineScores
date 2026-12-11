@@ -79,3 +79,5 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Beaumont TX | 2026-12-11 | ArcGIS case layer (moved service) plus one report PDF per case. |
 | Bell County TX | 2026-12-11 | The district's weekly report PDFs (Killeen, Temple, Belton, Harker Heights). |
 | Victoria County TX | 2026-12-11 | The weekly report PDFs, found by document id (Victoria, Cuero, Yoakum, Port Lavaca). |
+| New Braunfels TX | 2026-12-11 | City restaurant map layer, scores only. |
+| Seguin TX | 2026-12-11 | ArcGIS layer of scores, dated by each inspection's EnerGov record. |

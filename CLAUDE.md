@@ -116,6 +116,7 @@ and Beaumont TX (the city's report PDFs, since 2026-12-11)
 and Bell County TX (Killeen, Temple, Belton, Harker Heights, Salado) and
 Victoria County TX (Victoria, Cuero, Yoakum, Port Lavaca, Edna), each from
 its department's weekly report PDFs (since 2026-12-11)
+and New Braunfels and Seguin TX (each city's scores, since 2026-12-11)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -261,8 +262,8 @@ Cloudflare Pages builds on deploy, serves public/
   never claim the department lists nothing, older visits were often read
   before their lines were). For a department that publishes scores only
   (Arlington, El Paso, Williamson County, Waco, Denton, Lewisville, San
-  Bernardino County, Alabama, Albuquerque, Somerset County NJ, Louisville
-  outside its failed inspections) the note says the department does not
+  Bernardino County, Alabama, Albuquerque, Somerset County NJ, New
+  Braunfels, Seguin, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
   (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
@@ -967,8 +968,9 @@ read yet. The ones worth building next:
   an id map from a D1 export first, as King County did.
 - **Galveston County** (Salesforce guest endpoint, scores only, posting
   looked stalled), **Bell County** (Killeen/Temple: weekly PDFs, weeks
-  late), **Brazos County** (Inspect2Go PDFs, no date filter), **New
-  Braunfels / Seguin / Nacogdoches / Rowlett** (small score-only sources),
+  late), **Brazos County** (Inspect2Go PDFs, no date filter),
+  **Nacogdoches / Rowlett** (small score-only sources; New Braunfels and
+  Seguin shipped 2026-12-11),
   **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML; its
   robots.txt asks AI crawlers to stay out, an owner decision).
 - Hawaii statewide ('soh') and Platte County MO (Paragon,
@@ -3836,6 +3838,52 @@ read yet. The ones worth building next:
   form, 2026-09 and 10 on the FDA form): 266 inspections, every score
   reproduced but one; Victoria, three weeks: 45 inspections. Tests:
   `tests/test_texas_weekly_reports.py`.
+- **New Braunfels and Seguin TX publish a score per inspection and nothing
+  else** (2026-12-11, Sundays). **New Braunfels** (`fetch_new_braunfels`,
+  `NB_`, group 'New Braunfels', slug `newbraunfels`): the city's restaurant
+  map layer (`NB_LAYER`, gismaps.newbraunfels.gov RestaurantMap/0) is a
+  snapshot: one row per permit (CASE_NUMBER, 'RES2020-0006', 758 rows) with
+  its LATEST inspection only: date, purpose (Routine / Compliance), the
+  city's 0-100 score, result and establishment type. The whole layer is
+  read every run (strict paging, count checked; under `NB_MIN_ROWS` raises)
+  and rows dated in the window ship (never later than `NB_REREAD_DAYS`, 90,
+  ago), so history builds from the runs and a visit replaced before a run
+  read it is lost, as on Garland's layer. Only `NB_SHIP_TYPES` ship
+  (restaurant, bar, bakery, meat processor, grocery, school; a non-profit
+  permit only when its name names a kind), so packaged-food groceries
+  (dollar stores, pharmacies, Spec's, vending) and the jail's and the
+  water park's kitchens go by name. A score outside 30-100 is a typing slip
+  (one 6), a dated row with no score is not shipped and a window mostly
+  unscored raises. Two rows of one permit and day ship as two reports
+  (`_tx_same_day_suffixes`). No ZIP on most rows (the LOCATION's end when
+  it has one). First read: 666 inspections, A 555, B 98, C 13.
+  **Seguin** (`fetch_seguin`, `SGN_`, group 'Seguin', slug `seguin`): an
+  ArcGIS layer of every inspection since 2022-09 (1,913 rows: number,
+  scheduled date, score, Passed / Re-Inspection Required, company and DBA,
+  street) whose Link is the inspection's page on the city's EnerGov
+  self-service site. The layer's date is the SCHEDULED one: the
+  inspection's EnerGov record (an anonymous GET, `SGN_RECORD_API`, one per
+  scored row, `SGN_WORKERS` 4) carries ActualDate, a different day on 10 of
+  50 sampled (one six months off where the year was mistyped), and its
+  Central-time date ships (`_us_central_date`). The record also gives the
+  food licence (LinkNumber) and MainAddress (town, ZIP). It names the
+  inspector and their phone too: only the six fields the fetcher needs are
+  kept, never those. A record that cannot be read or names another
+  inspection drops the row ('error', or 'blocked' on 401/403; most of them
+  unreadable raises); nothing is held, every run re-reads `SGN_REREAD_DAYS`
+  (45). Names: `_sgn_name` (a company name with a legal suffix gives way
+  to the DBA, a DBA that is a person's name never ships), then rows of one
+  licence, and rows of one street address whose name keys share their
+  first `SGN_NAME_PREFIX` (7) characters, take the newest row's name and
+  address (one barbecue place held three licences under three spellings);
+  a P.O. box is never an address. A score of 0 is "not scored" (110 rows).
+  No type field: smoke and vape shops, dollar stores, pharmacies, hotel
+  breakfast rooms, vending canteens and sports leagues' stands go by name
+  (`SGN_EXCLUDED_NAME_RE`). Checklists need a login and no printable report
+  is configured, so both cities' records are score-only (Re-Inspection
+  Required is carried in `results`, never a cap). First read: 1,600
+  inspections, A 1,411, B 165, C 18, F 6. Tests:
+  `tests/test_new_braunfels.py`, `tests/test_seguin.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail

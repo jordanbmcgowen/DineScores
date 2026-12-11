@@ -1,0 +1,400 @@
+{
+ "features": [
+  {
+   "attributes": {
+    "OBJECTID": 1,
+    "InspectionNumber": "6MInsp-129519-2025",
+    "InspectionDate": 1736780100000,
+    "InspectionStatus": "Passed",
+    "Address": "1200 STATE HWY 46 N",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/000c07d2-963b-465a-9e20-a9ec54311f80",
+    "CompanyName": "BURGER KING #28727",
+    "InspectionScore": 100,
+    "InspectionType": "6-Month Inspection",
+    "DBA": ""
+   },
+   "geometry": {
+    "x": -97.99221149964292,
+    "y": 29.579057999700552
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 2,
+    "InspectionNumber": "HInsp-167194-2026",
+    "InspectionDate": 1778108820000,
+    "InspectionStatus": "Passed",
+    "Address": "110 E COURT ST",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/0057d8dc-8711-4376-9402-25eb9c477891",
+    "CompanyName": "ASIAN TASTE LLC",
+    "InspectionScore": 95,
+    "InspectionType": "Health Inspection",
+    "DBA": "EBI EBI SUSHI"
+   },
+   "geometry": {
+    "x": -97.9640954997747,
+    "y": 29.56911300012175
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 7,
+    "InspectionNumber": "HInsp-075788-2023",
+    "InspectionDate": 1674453600000,
+    "InspectionStatus": "Passed",
+    "Address": "6036 STOCKDALE HWY",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/011e4a9f-b65c-45af-926a-c2a79887534a",
+    "CompanyName": "JOHNNYS BBQ",
+    "InspectionScore": 83,
+    "InspectionType": "Health Inspection",
+    "DBA": ""
+   },
+   "geometry": {
+    "x": -97.96930199964291,
+    "y": 29.539872000379916
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 35,
+    "InspectionNumber": "HInsp-134612-2025",
+    "InspectionDate": 1742489100000,
+    "InspectionStatus": "Passed",
+    "Address": "550 N STATE HWY 123 BYPASS 148",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/053c1e07-e1b6-467e-a814-2badac9d5284",
+    "CompanyName": "EXOTIC PUFF AND STUFF LLC",
+    "InspectionScore": 100,
+    "InspectionType": "Health Inspection",
+    "DBA": "SMOKERS ASYLUM"
+   },
+   "geometry": {
+    "x": -97.94191050019022,
+    "y": 29.57318100038729
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 47,
+    "InspectionNumber": "6MInsp-089975-2023",
+    "InspectionDate": 1690300020000,
+    "InspectionStatus": "Re-Inspection Required",
+    "Address": "6036 STOCKDALE HWY",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/0726007e-7841-4d3d-b5b3-25512ca40915",
+    "CompanyName": "JOHNNYS BBQ",
+    "InspectionScore": 93,
+    "InspectionType": "6-Month Inspection",
+    "DBA": ""
+   },
+   "geometry": {
+    "x": -97.96930199964291,
+    "y": 29.539872000379916
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 147,
+    "InspectionNumber": "6MInsp-163677-2026",
+    "InspectionDate": 1775499479000,
+    "InspectionStatus": "Passed",
+    "Address": "1130 LARKIN DR",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/15e12419-05c1-465e-830a-d8bd587b6f60",
+    "CompanyName": "HAMPTON INN ",
+    "InspectionScore": 98,
+    "InspectionType": "6-Month Inspection",
+    "DBA": ""
+   },
+   "geometry": {
+    "x": -97.95046500010159,
+    "y": 29.601602999898837
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 174,
+    "InspectionNumber": "HInsp-165905-2026",
+    "InspectionDate": 1776784020000,
+    "InspectionStatus": "Passed",
+    "Address": "1441 JOE CARRILLO ST",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/19838079-65cd-4966-aa86-dd623b8a1638",
+    "CompanyName": "KOENNECKE ELEMENTARY",
+    "InspectionScore": 100,
+    "InspectionType": "Health Inspection",
+    "DBA": ""
+   },
+   "geometry": {
+    "x": -97.94049750047624,
+    "y": 29.559203999696404
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 249,
+    "InspectionNumber": "HInsp-074812-2023",
+    "InspectionDate": 1673330400000,
+    "InspectionStatus": "Passed",
+    "Address": "2998 STATE HWY 46 N",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/25e16ccf-a882-4372-9377-ebacc8ae1cbc",
+    "CompanyName": "CST STATIONS TEXAS LLC DBA CIRCLE K #2741094",
+    "InspectionScore": 97,
+    "InspectionType": "Health Inspection",
+    "DBA": ""
+   },
+   "geometry": {
+    "x": -98.01278550039864,
+    "y": 29.606597999903812
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 251,
+    "InspectionNumber": "HInsp-180307-2026",
+    "InspectionDate": 1792763700000,
+    "InspectionStatus": "Passed",
+    "Address": "226 PRESTON DR",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/26e1e905-6a7a-484a-b5d0-2efbc987cd0d",
+    "CompanyName": "SEGUIN ASSISTED LIVING",
+    "InspectionScore": 93,
+    "InspectionType": "Health Inspection",
+    "DBA": ""
+   },
+   "geometry": {
+    "x": -97.9389270005014,
+    "y": 29.56615200041038
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 261,
+    "InspectionNumber": "HInsp-177332-2026",
+    "InspectionDate": 1788982920000,
+    "InspectionStatus": "Passed",
+    "Address": "468 S STATE HWY 123 BYPASS",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/27148583-5bbd-4948-9891-686c1b640f9d",
+    "CompanyName": "DOLLAR TREE STORES, INC",
+    "InspectionScore": 99,
+    "InspectionType": "Health Inspection",
+    "DBA": "DOLLAR TREE #01170"
+   },
+   "geometry": {
+    "x": -97.94239200035327,
+    "y": 29.566619999837798
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 280,
+    "InspectionNumber": "HInsp-167170-2026",
+    "InspectionDate": 1778103660000,
+    "InspectionStatus": "Passed",
+    "Address": "1600 W KINGSBURY ST",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/29bd3026-fabe-4005-995b-393157539ab6",
+    "CompanyName": "CANTEEN AT CATERPILLAR",
+    "InspectionScore": 100,
+    "InspectionType": "Health Inspection",
+    "DBA": "COMPASS GROUP"
+   },
+   "geometry": {
+    "x": -97.99418699996846,
+    "y": 29.573558999809435
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 314,
+    "InspectionNumber": "HInsp-174926-2026",
+    "InspectionDate": 1785962460000,
+    "InspectionStatus": "Passed",
+    "Address": "606 N STATE HWY 123 BYPASS",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/2d44ef0b-c875-4c5e-abd0-6d264b77da1f",
+    "CompanyName": "JENSEN RESTAURANTS, LLC DBA KIRBY'S KORNER",
+    "InspectionScore": 95,
+    "InspectionType": "Health Inspection",
+    "DBA": "KIRBY'S KORNER"
+   },
+   "geometry": {
+    "x": -97.9419240003399,
+    "y": 29.57373899977182
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 338,
+    "InspectionNumber": "6MInsp-179581-2026",
+    "InspectionDate": 1791814800000,
+    "InspectionStatus": "Passed",
+    "Address": "2617 N GUADALUPE ST",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/325e3ea1-f8c7-4d73-9b2b-5adabebb3024",
+    "CompanyName": "INREACH - GUADALUPE COUNTY SHERIFF OFFICE",
+    "InspectionScore": 100,
+    "InspectionType": "6-Month Inspection",
+    "DBA": "FRONTLINE FOOD SERVICES LLC - BDA INREACH"
+   },
+   "geometry": {
+    "x": -97.96946850007896,
+    "y": 29.603141999980902
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 395,
+    "InspectionNumber": "HInsp-166548-2026",
+    "InspectionDate": 1761317520000,
+    "InspectionStatus": "Passed",
+    "Address": "1142 E KINGSBURY ST",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/3a3db6c2-1611-4ce8-bb3a-b4ece1b7f9ed",
+    "CompanyName": "SU CASA CAFE",
+    "InspectionScore": 96,
+    "InspectionType": "Health Inspection",
+    "DBA": "SU CASA CAFE"
+   },
+   "geometry": {
+    "x": -97.94813850034151,
+    "y": 29.582163000232953
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 532,
+    "InspectionNumber": "HInsp-172996-2026",
+    "InspectionDate": 1783693440000,
+    "InspectionStatus": "Passed",
+    "Address": "6036 STOCKDALE HWY",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/48c3c1f1-dcae-4a64-b390-61f68651889b",
+    "CompanyName": "JOHNNYS BAR-B-QUE",
+    "InspectionScore": 97,
+    "InspectionType": "Health Inspection",
+    "DBA": ""
+   },
+   "geometry": {
+    "x": -97.96930199964291,
+    "y": 29.539872000379916
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 880,
+    "InspectionNumber": "HInsp-102770-2024",
+    "InspectionDate": 1706190120000,
+    "InspectionStatus": "Passed",
+    "Address": "6036 STOCKDALE HWY",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/79718b5a-1c38-48f9-93a7-6614ac79ab56",
+    "CompanyName": "JOHNNY'S BAR B QUE",
+    "InspectionScore": 96,
+    "InspectionType": "Health Inspection",
+    "DBA": ""
+   },
+   "geometry": {
+    "x": -97.96930199964291,
+    "y": 29.539872000379916
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 986,
+    "InspectionNumber": "HInsp-094667-2023",
+    "InspectionDate": 1695143040000,
+    "InspectionStatus": "Passed",
+    "Address": "205 N KING ST",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/8658eadd-74b6-41e4-9790-0d70f6257a7b",
+    "CompanyName": "MARIE\u2019S COUNTRY COOKING",
+    "InspectionScore": 100,
+    "InspectionType": "Health Inspection",
+    "DBA": "EFFIE CRUTCHER"
+   },
+   "geometry": {
+    "x": -97.9495064998387,
+    "y": 29.570229000200484
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1358,
+    "InspectionNumber": "HInsp-170639-2026",
+    "InspectionDate": 1781275680000,
+    "InspectionStatus": "Passed",
+    "Address": "1711 N Austin Street N ST",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/b84e8e3d-faba-40ae-b1dd-1f37a1f170d0",
+    "CompanyName": "JOHNNY PICKLES DISTILLERY",
+    "InspectionScore": 0,
+    "InspectionType": "Health Inspection",
+    "DBA": "JOHNNY PICKLES DISTILLERY"
+   },
+   "geometry": {
+    "x": -97.96455449999394,
+    "y": 29.5872929996097
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1438,
+    "InspectionNumber": "6MInsp-181865-2026",
+    "InspectionDate": 1796421420000,
+    "InspectionStatus": "Passed",
+    "Address": "301 N AUSTIN ST",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/c2a5c6cf-c132-40fb-ad34-4d37548b825d",
+    "CompanyName": "THE COMMON SALOON, LLC  ",
+    "InspectionScore": 93,
+    "InspectionType": "6-Month Inspection",
+    "DBA": "AUMONT SALOON "
+   },
+   "geometry": {
+    "x": -97.96441500049636,
+    "y": 29.570571000354104
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1490,
+    "InspectionNumber": "HInsp-181853-2026",
+    "InspectionDate": 1795639666000,
+    "InspectionStatus": "Passed",
+    "Address": "2420 W KINGSBURY ST",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/ca61d05a-5e16-47de-865e-13c4eee50227",
+    "CompanyName": "CACTUS BLOOM COCINA LLC",
+    "InspectionScore": 98,
+    "InspectionType": "Health Inspection",
+    "DBA": ""
+   },
+   "geometry": {
+    "x": -98.01702900000952,
+    "y": 29.559923999913682
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1820,
+    "InspectionNumber": "6MInsp-179154-2026",
+    "InspectionDate": 1794323400000,
+    "InspectionStatus": "Passed",
+    "Address": "110 E COURT ST",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/f48b8940-1b6a-426a-b43c-b79d3b5d0f8b",
+    "CompanyName": "ASIAN TASTE LLC",
+    "InspectionScore": 95,
+    "InspectionType": "6-Month Inspection",
+    "DBA": "EBI EBI SUSHI"
+   },
+   "geometry": {
+    "x": -97.9640954997747,
+    "y": 29.56911300012175
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 1840,
+    "InspectionNumber": "HInsp-176750-2026",
+    "InspectionDate": 1792620060000,
+    "InspectionStatus": "Passed",
+    "Address": "350 N STATE HWY 123 BYPASS",
+    "Link": "https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/f594cde6-b34d-47d5-951a-71e5b1a0ae0b",
+    "CompanyName": "7 BREW COFFEE",
+    "InspectionScore": 97,
+    "InspectionType": "Health Inspection",
+    "DBA": "TEXAS COFFEE PARTNERS"
+   },
+   "geometry": {
+    "x": -97.94165849991741,
+    "y": 29.571623999888644
+   }
+  }
+ ]
+}
