@@ -118,6 +118,7 @@ Victoria County TX (Victoria, Cuero, Yoakum, Port Lavaca, Edna), each from
 its department's weekly report PDFs (since 2026-12-11)
 and Brazos County TX (Bryan, College Station, Navasota; the district's
 report PDFs, since 2026-12-11)
+and Sugar Land TX (the city's quarterly score tables, since 2026-12-11)
 and San Mateo County CA (San Mateo, Redwood City, Daly City, South San
 Francisco, Menlo Park, Burlingame, SFO; the county's inspection search,
 since 2026-12-11)
@@ -975,8 +976,8 @@ read yet. The ones worth building next:
 - **Galveston County** (Salesforce guest endpoint, scores only, posting
   looked stalled), **Bell County** (Killeen/Temple: weekly PDFs, weeks
   late; shipped 2026-12-11), **Brazos County** (shipped 2026-12-11),
-  **New Braunfels / Seguin / Nacogdoches / Rowlett** (small score-only
-  sources; shipped 2026-12-11),
+  **Sugar Land** (shipped 2026-12-11), **New Braunfels / Seguin /
+  Nacogdoches / Rowlett** (small score-only sources; shipped 2026-12-11),
   **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML; its
   robots.txt asks AI crawlers to stay out, an owner decision).
 - Hawaii statewide ('soh') and Platte County MO (Paragon,
@@ -3920,6 +3921,53 @@ read yet. The ones worth building next:
   run re-reads `BRZ_REREAD_DAYS` (14). Sample (2026-12-01 on, 175 permits):
   206 routine visits, 203 read (two printed no score, one item unmarked); A
   169, B 29, C 5. Tests: `tests/test_brazos.py`.
+- **Sugar Land TX inspects inside its city limits and posts one PDF table
+  a quarter, made by three different programs; every one reads as text.**
+  `fetch_sugar_land` (`SGL_`: `SL_` is Salt Lake County's; group 'Sugar
+  Land TX', slug `sugarland`, Sundays, 2026-12-11) reads the Food
+  Inspection Scores page
+  (sugarlandtx.gov/2417; robots.txt asks 10 s between requests,
+  `SGL_DELAY`), whose links name each quarter ("JUL 2026 - SEP 2026",
+  `_sgl_quarter`), then the newest quarter's file every run plus every
+  quarter ending on or after the window start (`SGL_HISTORY_START`
+  2024-01-01; the page links quarters back to 2022). A file is a table
+  with a row per inspection: name, 'street TOWN, TX ZIP', date, purpose,
+  the city's 0-100 score and the cited sections with their titles, ';'
+  between them. The files are Bluebeam prints (2024 to Mar 2025 upright,
+  Apr-Jun 2026 turned with /Rotate 90: every glyph placed by TJ kerning,
+  words often with no space glyph, fonts drawn at size 1 under a scaled
+  text matrix), the spreadsheet's own export (Apr 2025 to Mar 2026: turned,
+  fonts in object streams, `_sgl_objects` unpacks them) and a native table
+  (Jul-Sep 2026). None is a scan. `_sgl_page_runs` follows each page's
+  content (CTM, text matrix, glyph widths, q / Q with the text state, which
+  the export sets inside q ... Q: a "3 Tr" there must end at the Q, or the
+  next rows read as invisible text and are lost) and gives every run its
+  position on the turned page. In the export a long cell's text runs past
+  its short row (its first line printed above the row) and the cell's
+  clip hides it there: a run outside its clip is filed under the clip's
+  cell, so "6-501.114 Maintaining Premises, Unnecessary Items" stays one
+  citation. Rows are the bands between the table's thin filled rules; a
+  segment goes to the column whose header starts left of it (the 2024
+  headers say 'Permit Name'). '&deg;' is printed as typed and is read
+  before the ';' split; "3-50 8" is the city's slip for 3-501.18
+  (`SGL_CODE_TYPOS`); a cell cut off after "6-" drops that fragment. The
+  score ships as the city's (`SOURCE_TIER_SOURCES`; a 100 can list core
+  items); a line is the citation as printed, its tier the Food Code's for
+  the section, else keywords, a label only. 6-501.111 / .112 ship as the
+  registered pest title, a citation naming pests or sewage otherwise as
+  'Food Code <section>' or 'Wastewater properly disposed'. Routine and
+  reinspection rows only; a row in another town (Rosharon, Pearland, Katy:
+  a caterer's or truck's base) is skipped; a row whose date is outside its
+  file's quarter or whose score or town does not read is left out and
+  noted. A name the export printed over its empty address cell is split
+  at the street number. A file with under `SGL_MIN_ROWS` rows or 80% of its
+  bands read is a note, never a failure or a hold (a future scan or a new
+  program ships nothing until read). A file that does not download holds
+  the window and turns the group red. Fort Bend County's source covers the
+  county outside the city (its 'Sugar Land' places are the ETJ). Every
+  quarter Jan 2024 to Sep 2026 read (2026-12-11): 3,294 inspections, 786
+  places, A 3,044, B 230, C 20, no F (four rows outside the city).
+  Tests: `tests/test_sugar_land.py`.
 - **New Braunfels and Seguin TX publish a score per inspection and nothing
   else** (2026-12-11, Sundays). **New Braunfels** (`fetch_new_braunfels`,
   `NB_`, group 'New Braunfels', slug `newbraunfels`): the city's restaurant
@@ -4222,6 +4270,11 @@ dispatch at the bottom of the pipeline file.
   triggers a Pages deploy (~2 min).
 - The data pipeline is stdlib-only Python; keep it that way (GitHub runner
   installs nothing).
+- Each source's constants and helpers carry a prefix of their own. A second
+  module-level definition of a name replaces the first for every fetcher
+  that reads it (Sugar Land's first `SL_` constants would have handed Salt
+  Lake County's postbacks Sugar Land's page and delay, 2026-12-11);
+  `tests/test_pipeline_names.py` fails on any top-level name defined twice.
 - Grades: A=90+, B=80-89, C=70-79, F=<70 on `risk_score` after weighting;
   see `grading.js` (frontend mirror) and `calculate_vetted_grade` (source
   of truth) — change both together.

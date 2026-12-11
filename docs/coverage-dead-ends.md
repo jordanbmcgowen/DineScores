@@ -38,7 +38,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Genesee County MI (Flint) | FetchGIS map (PHP session + WMS); not tried yet. | 2026-12-06 | 2026-12-20 |
 | Oklahoma City, Tulsa (city sites) | Covered by Oklahoma's state site. | 2026-11-30 | none |
 | Pasadena CA | The inspection site is a Blazor app (a live connection per visitor, no plain requests); the old JSON permits and SSRS reports are gone. | 2026-12-11 | 2027-03-11 |
-| Sugar Land TX | A quarterly PDF table (the Texas PDF-report thread, in progress). | 2026-12-11 | 2027-01-11 |
 | Galveston County TX | Salesforce guest site with scores only; newest posting October 2026. | 2026-12-11 | 2027-01-11 |
 | Laredo TX | Tyler publicportals frozen at 2026-01-30; `inspectionsData` answers 500. | 2026-12-11 | 2027-03-11 |
 | Odessa / Ector County TX | The inspection portal answers 404. | 2026-12-11 | 2027-03-11 |
@@ -91,6 +90,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Victoria County TX | 2026-12-11 | The weekly report PDFs, found by document id (Victoria, Cuero, Yoakum, Port Lavaca). |
 | Brazos County TX | 2026-12-11 | The district's Inspect2Go report PDFs (Bryan, College Station, Navasota). |
 | San Mateo County CA | 2026-12-11 | The county's Salesforce search, read through its guest Apex class. |
+| Sugar Land TX | 2026-12-11 | The city's quarterly score tables, every quarter since 2024. |
 | New Braunfels TX | 2026-12-11 | City restaurant map layer, scores only. |
 | Seguin TX | 2026-12-11 | ArcGIS layer of scores, dated by each inspection's EnerGov record. |
 | Rowlett TX | 2026-12-11 | The city's Google Sheet of scores, a tab per year since 2023. |
