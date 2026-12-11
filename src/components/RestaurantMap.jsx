@@ -4,7 +4,7 @@ import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
 import { inkMetrics, opticalShift } from '../letterCentering.js';
 import LocateControl from '../locateControl.js';
-import { cellsGeojson, cellDonutProps } from '../mapCells.js';
+import { cellsGeojson, cellDonutProps, cellDonutCenter, AGGREGATE_MAX_ZOOM } from '../mapCells.js';
 import { buildBasemapStyle, basemapVisibility, OFM_GLYPHS_URL } from '../basemap/style.js';
 import positronStyle from '../basemap/openfreemap-positron.json';
 import darkStyle from '../basemap/openfreemap-dark.json';
@@ -601,7 +601,7 @@ export default function RestaurantMap({
         if ((!cellsMode && !raw.cluster) || seenClusters[fid]) continue;
         seenClusters[fid] = true;
         const props = cellsMode ? { ...cellDonutProps(raw), cluster_id: raw.cluster_id } : raw;
-        const coords = f.geometry.coordinates;
+        const coords = cellsMode ? cellDonutCenter(raw, f.geometry.coordinates) : f.geometry.coordinates;
         const key = (cellsMode ? 'g' : 'r') + donutPosKey(coords, zb, seen);
         const sig = `${props.point_count}|${props.safe || 0}|${props.good || 0}|${props.caution || 0}|` +
           `${props.avoid || 0}|${donutRadius(props.point_count, minR)}`;
@@ -631,11 +631,14 @@ export default function RestaurantMap({
               // A cells donut: zoom toward it. A lone cell has no expansion
               // zoom; its records take over once they are complete in view.
               if (ent.clusterId == null) {
-                map.easeTo({ center: ent.coords, zoom: Math.min(Math.max(map.getZoom() + 2, 9), 12) });
+                map.easeTo({
+                  center: ent.coords,
+                  zoom: Math.min(Math.max(map.getZoom() + 2, 9), AGGREGATE_MAX_ZOOM),
+                });
                 return;
               }
               Promise.resolve(map.getSource('cells').getClusterExpansionZoom(ent.clusterId))
-                .then(zoom => map.easeTo({ center: ent.coords, zoom: Math.min(zoom, 12) }))
+                .then(zoom => map.easeTo({ center: ent.coords, zoom: Math.min(zoom, AGGREGATE_MAX_ZOOM) }))
                 .catch(() => {});
               return;
             }
@@ -769,6 +772,9 @@ export default function RestaurantMap({
             good: ['+', ['get', 'b']],
             caution: ['+', ['get', 'c']],
             avoid: ['+', ['get', 'f']],
+            // Position times count, for the donut's weighted centre
+            wy: ['+', ['get', 'wy']],
+            wx: ['+', ['get', 'wx']],
           },
         });
         // Invisible anchor, like 'clusters': rendered so queryRenderedFeatures

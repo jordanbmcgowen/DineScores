@@ -2,7 +2,10 @@
 import assert from 'node:assert/strict';
 import {
   showCells, filterCells, countInBounds, boxCovered, cellsGeojson, cellDonutProps, AGGREGATE_MAX_ZOOM,
+  FINE_ONLY_ZOOM, CELL_LEVELS, cellLevelForZoom, tilesForBounds, tilesCover, composeCells, trimTiles,
+  tileKey, cellDonutCenter, MAX_TILES_PER_LEVEL,
 } from '../src/mapCells.js';
+import { CELL_LEVELS as API_LEVELS, parseCellRequest } from '../functions/api/map-cells.js';
 
 const cells = [
   [32.78, -96.80, 1000, 800, 120, 50, 30], // Dallas
@@ -20,7 +23,12 @@ assert.equal(showCells({ cells, zoom: 9.5, viewComplete: false, narrowed: false 
   'a dense area whose load was cut at its row limit keeps the true totals');
 assert.equal(showCells({ cells, zoom: 9.5, viewComplete: true, narrowed: false }), false,
   'every record in view loaded: show them');
-assert.equal(showCells({ cells, zoom: AGGREGATE_MAX_ZOOM, viewComplete: false, narrowed: false }), false);
+assert.equal(showCells({ cells, zoom: AGGREGATE_MAX_ZOOM, viewComplete: false, narrowed: false, fineCovered: true }), false);
+assert.equal(showCells({ cells, zoom: 11.5, viewComplete: false, narrowed: false, fineCovered: true }), true,
+  'z11-12 keeps the true totals once the finest cells cover the view');
+assert.equal(showCells({ cells, zoom: 11.5, viewComplete: false, narrowed: false }), false,
+  'z11-12 without the finest cells shows the records, never 20 km cells over a few streets');
+assert.equal(showCells({ cells, zoom: FINE_ONLY_ZOOM - 0.1, viewComplete: false, narrowed: false }), true);
 assert.equal(showCells({ cells, zoom: 12.5, viewComplete: false, narrowed: false }), false,
   'the on-open GPS zoom shows pins');
 assert.equal(showCells({ cells, zoom: 4, viewComplete: false, narrowed: true }), false);
@@ -55,12 +63,115 @@ assert.equal(boxCovered([{ w: -97, s: 32.6, e: -96.6, n: 33 }], null), false);
 const gj = cellsGeojson(cells);
 assert.equal(gj.features.length, 3);
 assert.deepEqual(gj.features[0].geometry.coordinates, [-96.80, 32.78]);
-assert.deepEqual(gj.features[1].properties, { k: 1, n: 5000, a: 4000, b: 600, c: 300, f: 100 });
+assert.deepEqual(gj.features[1].properties,
+  { k: 1, n: 5000, a: 4000, b: 600, c: 300, f: 100, wy: 40.75 * 5000, wx: -73.99 * 5000 });
 assert.deepEqual(cellDonutProps(gj.features[0].properties),
   { point_count: 1000, safe: 800, good: 120, caution: 50, avoid: 30 });
 assert.deepEqual(
   cellDonutProps({ cluster: true, cluster_id: 7, point_count: 2, total: 6000, safe: 4800, good: 720, caution: 350, avoid: 130 }),
   { point_count: 6000, safe: 4800, good: 720, caution: 350, avoid: 130 },
   'a cluster of cells counts restaurants, not cells');
+
+
+// A cluster of cells sits at its restaurants' mean position
+assert.deepEqual(cellDonutCenter({ cluster: true, total: 4, wx: -96 * 3 + -97, wy: 32 * 3 + 33 }, [0, 0]),
+  [-96.25, 32.25]);
+assert.deepEqual(cellDonutCenter({ n: 4, wx: 1, wy: 1 }, [-96, 32]), [-96, 32], 'a lone cell stays put');
+assert.deepEqual(cellDonutCenter({ cluster: true, total: 0 }, [-96, 32]), [-96, 32]);
+
+// Levels: each cell a quarter of the one above, tiles whole numbers of every
+// coarser cell, and the same table as the API's and the pipeline's
+assert.deepEqual(CELL_LEVELS.map(l => [l.cell, l.tile]), API_LEVELS.map(l => [l.cell, l.tile]));
+for (let i = 1; i < CELL_LEVELS.length; i++) {
+  assert.equal(CELL_LEVELS[i - 1].cell / CELL_LEVELS[i].cell, 4);
+  for (let j = 0; j < i; j++) {
+    const k = CELL_LEVELS[i].tile / CELL_LEVELS[j].cell;
+    assert.ok(Math.abs(k - Math.round(k)) < 1e-9, `level ${i}'s tile holds whole level-${j} cells`);
+  }
+}
+assert.equal(cellLevelForZoom(null), 0);
+assert.equal(cellLevelForZoom(4), 0);
+assert.equal(cellLevelForZoom(7.9), 0);
+assert.equal(cellLevelForZoom(8), 1);
+assert.equal(cellLevelForZoom(10.4), 1);
+assert.equal(cellLevelForZoom(10.5), 2);
+assert.equal(cellLevelForZoom(11.9), 2);
+
+// Tiles over a view: floored indexes, an edge on a tile line takes no extra row
+assert.deepEqual(tilesForBounds({ w: -84.6, s: 33.5, e: -84.2, n: 33.9 }, 2).map(t => t.key), ['2:33:-85']);
+assert.deepEqual(tilesForBounds({ w: -85.2, s: 33.5, e: -84.2, n: 34 }, 2).map(t => t.key),
+  ['2:33:-86', '2:33:-85']);
+assert.deepEqual(tilesForBounds({ w: -85.2, s: 33.5, e: -84.2, n: 34 }, 1).map(t => t.key), ['1:16:-43']);
+assert.deepEqual(tilesForBounds({ w: -85, s: 33, e: -84, n: 34 }, 0), [], 'level 0 has no tiles');
+assert.deepEqual(tilesForBounds({ w: -125, s: 24, e: -66, n: 50 }, 2), [], 'too wide for this level');
+assert.deepEqual(tilesForBounds(null, 2), []);
+// A request names a 1- or 2-degree square by its index, nothing finer
+for (const t of tilesForBounds({ w: -97.3, s: 32.6, e: -96.4, n: 33.2 }, 2)) {
+  assert.ok(Number.isInteger(t.ty) && Number.isInteger(t.tx));
+}
+
+// Composition: a loaded tile replaces exactly the coarser cells inside it
+const base = [
+  [33.75, -84.39, 100, 90, 5, 3, 2, 168, -422], // Atlanta's level-0 cell, inside tile 1:16:-43 and 2:33:-85
+  [32.55, -84.39, 10, 10, 0, 0, 0, 162, -422], // same 2-degree tile, outside 2:33:-85
+  [32.78, -96.80, 1000, 800, 120, 50, 30, 163, -484], // Dallas
+];
+const l1 = [
+  [33.76, -84.38, 60, 55, 3, 1, 1, 675, -1688], // 1-degree tile 33, -85
+  [33.74, -84.41, 40, 35, 2, 2, 1, 674, -1689], // 1-degree tile 33, -85
+  [32.56, -84.38, 10, 10, 0, 0, 0, 651, -1688], // 1-degree tile 32, -85
+];
+const l2 = [
+  [33.761, -84.381, 50, 46, 2, 1, 1, 2700, -6751],
+  [33.741, -84.409, 50, 44, 3, 2, 1, 2699, -6753],
+];
+const tiles = new Map();
+const sum = cs => cs.reduce((t, c) => t + c[2], 0);
+assert.equal(composeCells(base, tiles), base, 'nothing loaded: level 0 as it is');
+assert.equal(composeCells(null, tiles), null);
+tiles.set(tileKey(1, 16, -43), { level: 1, ty: 16, tx: -43, cells: l1, used: 1 });
+let shown = composeCells(base, tiles);
+assert.equal(sum(shown), 1110, 'every restaurant once');
+assert.equal(shown.length, 4, "the 2-degree tile's three cells and Dallas");
+tiles.set(tileKey(2, 33, -85), { level: 2, ty: 33, tx: -85, cells: l2, used: 2 });
+shown = composeCells(base, tiles);
+assert.equal(sum(shown), 1110);
+assert.deepEqual(shown.map(c => c[2]).sort((a, b) => a - b), [10, 50, 50, 1000],
+  'the 1-degree tile stands in for the level-1 cells inside it');
+tiles.delete(tileKey(1, 16, -43));
+shown = composeCells(base, tiles);
+assert.deepEqual(shown.map(c => c[2]).sort((a, b) => a - b), [10, 50, 50, 1000],
+  'a 1-degree tile alone replaces the level-0 cells inside it, not its neighbours');
+// A level-0 answer cached from before the indexes were added
+const legacy = base.map(c => c.slice(0, 7));
+assert.deepEqual(composeCells(legacy, tiles).map(c => c[2]).sort((a, b) => a - b), [10, 50, 50, 1000]);
+// Coverage of the view by the finest level
+assert.equal(tilesCover(tiles, { w: -84.6, s: 33.5, e: -84.2, n: 33.9 }, 2), true);
+assert.equal(tilesCover(tiles, { w: -85.2, s: 33.5, e: -84.2, n: 33.9 }, 2), false);
+assert.equal(tilesCover(new Map(), { w: -84.6, s: 33.5, e: -84.2, n: 33.9 }, 2), false);
+
+// Least recently used tiles go past the cap, never the view's
+const many = new Map();
+for (let i = 0; i < MAX_TILES_PER_LEVEL + 5; i++) {
+  many.set(tileKey(2, 30, -100 + i), { level: 2, ty: 30, tx: -100 + i, cells: [], used: i });
+}
+many.set(tileKey(1, 15, -50), { level: 1, ty: 15, tx: -50, cells: [], used: 0 });
+assert.equal(trimTiles(many, new Set([tileKey(2, 30, -100)])), 5);
+assert.ok(many.has(tileKey(2, 30, -100)), 'the oldest stays when it is in view');
+assert.ok(!many.has(tileKey(2, 30, -99)));
+assert.ok(many.has(tileKey(1, 15, -50)), 'each level has its own cap');
+assert.equal([...many.values()].filter(t => t.level === 2).length, MAX_TILES_PER_LEVEL);
+
+// The API's request parsing: integer tile indexes in range, nothing else
+const q = qs => parseCellRequest(new URLSearchParams(qs));
+assert.deepEqual(q(''), { level: 0, ty: 0, tx: 0 });
+assert.deepEqual(q('level=2&tile=33,-85'), { level: 2, ty: 33, tx: -85 });
+assert.deepEqual(q('level=1&tile=16,-43'), { level: 1, ty: 16, tx: -43 });
+assert.ok(q('level=3&tile=1,1').error);
+assert.ok(q('level=2').error);
+assert.ok(q('level=2&tile=33.7,-84.3').error, 'never a point');
+assert.ok(q('level=2&tile=95,0').error);
+assert.ok(q('level=1&tile=0,90').error, 'level 1 tiles are 2 degrees: 90 is past 180');
+assert.deepEqual(q('level=1&tile=-45,-90'), { level: 1, ty: -45, tx: -90 });
 
 console.log('map cells: ok');

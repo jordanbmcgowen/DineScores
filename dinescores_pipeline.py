@@ -37203,72 +37203,121 @@ def d1_redirect_sql(old_id, new_id, reason):
 
 
 # The zoomed-out map's true totals (/api/map-cells): every pinned restaurant
-# counted into a grid cell MAP_CELL_DEG degrees square (0.2, about 20 km;
-# ~7,500 cells at 753k restaurants on 2026-12-08), with the cell's grade mix
-# and the mean position of its restaurants, where its donut is drawn. Below
-# street level the browser holds only data.js's sample (about 65k) and what
-# it loads for the area in view, so before these the donuts and the list
-# header said "60,347 restaurants" for the whole country. floor() written
-# with CAST so it needs no SQLite math functions (negative longitudes).
+# counted into a grid cell, with the cell's grade mix and the mean position of
+# its restaurants, where its donut is drawn. Below street level the browser
+# holds only data.js's sample (about 65k) and what it loads for the area in
+# view, so before these the donuts and the list header said "60,347
+# restaurants" for the whole country (2026-12-08). floor() is written with
+# CAST so it needs no SQLite math functions (negative longitudes), and a
+# floored division of a negative cell index as (x - (x < 0) * (k - 1)) / k.
 # Only points inside the boxes the map accepts count (the lower 48, Hawaii,
 # Alaska: CONUS_BOUNDS and OUTSIDE_CONUS_BOUNDS in src/grading.js); one
 # stray pin in the Pacific off Mexico made a cell of its own.
 # A place with no pin counts at the mean point of its town's pinned places
-# (same city and state), added to that point's cell by the second INSERT, so
-# the totals are every location the database holds (owner, 2026-12-10: the
-# header read 741,417 while the database held 780,542, the new school and
-# hospital kitchens among the 39k unpinned, since backfills do not geocode).
-# A town with no pinned place stays uncounted until the geocode backlog job
-# places one (1,084 of 39,124 places that day). The unpinned rows are read
-# through the geo index and the town means only for their towns (3.6 s and
-# 1.3M rows read on D1); one CTE over the whole table took 21 s.
+# (same city and state), so the totals are every location the database holds
+# (owner, 2026-12-10: the header read 741,417 while the database held
+# 780,542, the new school and hospital kitchens among the 39k unpinned, since
+# backfills do not geocode). A town with no pinned place stays uncounted until
+# the geocode backlog job places one. The unpinned rows are read through the
+# geo index and the town means only for their towns; one CTE over the whole
+# table took 21 s.
+# Three levels since 2026-12-11 (owner: zoomed out a little, the map lumped a
+# whole suburb into one circle and left the white space between empty):
+#   level 0, 0.2 degrees (~20 km), the whole country in one row (~7,600 cells)
+#   level 1, 0.05 degrees (~5 km), in 2-degree tiles (~36k cells, 223 tiles)
+#   level 2, 0.0125 degrees (~1.3 km), in 1-degree tiles (~113k, 636 tiles)
+# Each cell is a quarter of the one above it and every tile edge is a whole
+# number of coarser cells, so the map swaps a tile in for exactly the coarser
+# cells inside it (src/mapCells.js). All three come from one read of the
+# table, finest first, each row a JSON array of [lat, lng, n, a, b, c, f, gy,
+# gx] cells: 5 s on D1 at 784k restaurants, 860 rows written. The pinned
+# rows are read NOT INDEXED: SQLite takes the geo index for the boxes and
+# then looks every row up, 17.8 s for the same statement (measured
+# 2026-12-11; D1 stops a statement at 30 s and runs nothing else meanwhile).
+# The browser asks for a tile by its integer index only, a 1- or 2-degree
+# square, never a point (the location-privacy rule in src/areaGrid.js).
 MAP_CELL_DEG = 0.2
-D1_MAP_CELLS_SQL = """\
-CREATE TABLE IF NOT EXISTS map_cells (
-  gy INTEGER, gx INTEGER, lat REAL, lng REAL, n INTEGER, a INTEGER,
-  b INTEGER, c INTEGER, f INTEGER, PRIMARY KEY (gy, gx)
-);
-DELETE FROM map_cells;
-INSERT INTO map_cells SELECT gy, gx, ROUND(AVG(lat), 4), ROUND(AVG(lng), 4),
-  COUNT(*), SUM(vetted_grade = 'A'), SUM(vetted_grade = 'B'),
-  SUM(vetted_grade = 'C'), SUM(vetted_grade = 'F')
-  FROM (SELECT lat, lng, vetted_grade,
-          CAST(lat * 5 AS INTEGER) - (lat * 5 < CAST(lat * 5 AS INTEGER)) AS gy,
-          CAST(lng * 5 AS INTEGER) - (lng * 5 < CAST(lng * 5 AS INTEGER)) AS gx
-        FROM restaurants
-        WHERE (lat BETWEEN 24.3 AND 49.5 AND lng BETWEEN -125.5 AND -66.5)
-           OR (lat BETWEEN 18.8 AND 22.35 AND lng BETWEEN -160.4 AND -154.7)
-           OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9))
-  GROUP BY gy, gx;
-INSERT INTO map_cells (gy, gx, lat, lng, n, a, b, c, f)
-  SELECT gy, gx, ROUND(SUM(lat * n) / SUM(n), 4), ROUND(SUM(lng * n) / SUM(n), 4),
-    SUM(n), SUM(a), SUM(b), SUM(c), SUM(f)
-  FROM (SELECT t.lat, t.lng, u.n, u.a, u.b, u.c, u.f,
-          CAST(t.lat * 5 AS INTEGER) - (t.lat * 5 < CAST(t.lat * 5 AS INTEGER)) AS gy,
-          CAST(t.lng * 5 AS INTEGER) - (t.lng * 5 < CAST(t.lng * 5 AS INTEGER)) AS gx
-        FROM (SELECT city, state, COUNT(*) AS n, SUM(vetted_grade = 'A') AS a,
-                SUM(vetted_grade = 'B') AS b, SUM(vetted_grade = 'C') AS c,
-                SUM(vetted_grade = 'F') AS f
-              FROM restaurants INDEXED BY idx_restaurants_geo
-              WHERE lat IS NULL GROUP BY city, state) u
-        JOIN (SELECT city, state, AVG(lat) AS lat, AVG(lng) AS lng FROM restaurants
-              WHERE city IN (SELECT city FROM restaurants INDEXED BY idx_restaurants_geo
-                             WHERE lat IS NULL)
-                AND ((lat BETWEEN 24.3 AND 49.5 AND lng BETWEEN -125.5 AND -66.5)
+MAP_CELL_LEVELS = (
+    # (cell degrees, tile degrees); level 0 is one tile holding everything
+    (0.2, None),
+    (0.05, 2),
+    (0.0125, 1),
+)
+_MAP_BOXES = """(lat BETWEEN 24.3 AND 49.5 AND lng BETWEEN -125.5 AND -66.5)
      OR (lat BETWEEN 18.8 AND 22.35 AND lng BETWEEN -160.4 AND -154.7)
-     OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9))
-              GROUP BY city, state) t
-          ON t.city = u.city AND t.state = u.state)
-  WHERE true GROUP BY gy, gx
-  ON CONFLICT (gy, gx) DO UPDATE SET
-    lat = ROUND((map_cells.lat * map_cells.n + excluded.lat * excluded.n)
-                / (map_cells.n + excluded.n), 4),
-    lng = ROUND((map_cells.lng * map_cells.n + excluded.lng * excluded.n)
-                / (map_cells.n + excluded.n), 4),
-    n = map_cells.n + excluded.n, a = map_cells.a + excluded.a,
-    b = map_cells.b + excluded.b, c = map_cells.c + excluded.c,
-    f = map_cells.f + excluded.f;
+     OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9)"""
+
+
+def _floor_cell(expr, per_degree):
+    v = f'{expr} * {per_degree}'
+    return f'CAST({v} AS INTEGER) - ({v} < CAST({v} AS INTEGER))'
+
+
+def _floor_div(col, k):
+    return f'({col} - ({col} < 0) * {k - 1}) / {k}'
+
+
+def _cell_json():
+    return ('json_group_array(json_array(ROUND(sy / n, 4), ROUND(sx / n, 4), '
+            'n, a, b, c, f, gy, gx))')
+
+
+def _coarser(src, k):
+    return (f"SELECT {_floor_div('gy', k)} AS gy, {_floor_div('gx', k)} AS gx, "
+            f"SUM(sy) AS sy, SUM(sx) AS sx, SUM(n) AS n, SUM(a) AS a, SUM(b) AS b, "
+            f"SUM(c) AS c, SUM(f) AS f FROM {src} GROUP BY 1, 2")
+
+
+D1_MAP_CELL_TILES_SQL = f"""\
+CREATE TABLE IF NOT EXISTS map_cell_tiles (
+  level INTEGER, ty INTEGER, tx INTEGER, cells TEXT,
+  PRIMARY KEY (level, ty, tx)
+);
+DELETE FROM map_cell_tiles;
+INSERT INTO map_cell_tiles (level, ty, tx, cells)
+WITH pin AS (
+  SELECT gy, gx, SUM(lat) AS sy, SUM(lng) AS sx, COUNT(*) AS n,
+    SUM(vetted_grade = 'A') AS a, SUM(vetted_grade = 'B') AS b,
+    SUM(vetted_grade = 'C') AS c, SUM(vetted_grade = 'F') AS f
+  FROM (SELECT lat, lng, vetted_grade, {_floor_cell('lat', 80)} AS gy,
+          {_floor_cell('lng', 80)} AS gx
+        FROM restaurants NOT INDEXED
+        WHERE {_MAP_BOXES})
+  GROUP BY gy, gx
+),
+unpinned AS (
+  SELECT {_floor_cell('t.lat', 80)} AS gy, {_floor_cell('t.lng', 80)} AS gx,
+    t.lat * u.n AS sy, t.lng * u.n AS sx, u.n, u.a, u.b, u.c, u.f
+  FROM (SELECT city, state, COUNT(*) AS n, SUM(vetted_grade = 'A') AS a,
+          SUM(vetted_grade = 'B') AS b, SUM(vetted_grade = 'C') AS c,
+          SUM(vetted_grade = 'F') AS f
+        FROM restaurants INDEXED BY idx_restaurants_geo
+        WHERE lat IS NULL GROUP BY city, state) u
+  JOIN (SELECT city, state, AVG(lat) AS lat, AVG(lng) AS lng FROM restaurants
+        WHERE city IN (SELECT city FROM restaurants INDEXED BY idx_restaurants_geo
+                       WHERE lat IS NULL)
+          AND ({_MAP_BOXES})
+        GROUP BY city, state) t
+    ON t.city = u.city AND t.state = u.state
+),
+fine AS (
+  SELECT gy, gx, SUM(sy) AS sy, SUM(sx) AS sx, SUM(n) AS n, IFNULL(SUM(a), 0) AS a,
+    IFNULL(SUM(b), 0) AS b, IFNULL(SUM(c), 0) AS c, IFNULL(SUM(f), 0) AS f
+  FROM (SELECT * FROM pin UNION ALL SELECT * FROM unpinned) GROUP BY gy, gx
+),
+mid AS ({_coarser('fine', 4)}),
+top AS ({_coarser('mid', 4)})
+SELECT 2, {_floor_div('gy', 80)}, {_floor_div('gx', 80)}, {_cell_json()}
+  FROM fine GROUP BY 2, 3
+UNION ALL
+SELECT 1, {_floor_div('gy', 40)}, {_floor_div('gx', 40)}, {_cell_json()}
+  FROM mid GROUP BY 2, 3
+UNION ALL
+SELECT 0, 0, 0, {_cell_json()} FROM top WHERE true;
 """
+# The single-level table the map read until 2026-12-11; /api/map-cells falls
+# back to it only while map_cell_tiles does not exist yet.
+D1_MAP_CELLS_SQL = D1_MAP_CELL_TILES_SQL + "DROP TABLE IF EXISTS map_cells;\n"
 
 # /api/cities reads this precomputed index instead of grouping the whole
 # restaurants table per request: at 500k rows the GROUP BY took ~3 s and
