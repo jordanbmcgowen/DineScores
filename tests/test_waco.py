@@ -183,7 +183,9 @@ class RecordTests(WacoBase):
             'inspection_type': 'Permit renewal',
             'results': '12 demerits (Failed with penalty (BLIC))',
             'source': 'Waco-McLennan County Public Health District',
-            'source_url': dp.WAC_APP_URL,
+            # the place's rows on the district's layer (2026-12-11)
+            'source_url': dp.arcgis_record_url(
+                dp.WAC_LAYER, "Business='SHAAN SEA FOOD RESTAURANT' AND Address='1824 W WACO DR'"),
             'source_id': f'wac_{rid}_20261112',
             'metro': '',
         })
