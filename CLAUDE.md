@@ -349,7 +349,9 @@ Cloudflare Pages builds on deploy, serves public/
   static `/about/`, `/inspections/`, `/inspections/<st>/` and
   `/inspections/<st>/<city>/` pages (city pages under 3 restaurants are
   `noindex`), `robots.txt` (disallows `/api/` and the query-string copies `/about/?` and
-  `/contact/?` that every restaurant page links), `sitemap.xml`,
+  `/contact/?` that every restaurant page links, and blocks the SEO-tool
+  crawlers in `SEO_TOOL_CRAWLERS`, Semrush, Ahrefs and the like, which send no
+  readers; search engines and AI crawlers stay open, 2026-12-11), `sitemap.xml`,
   `sitemap-pages.xml` and `llms.txt` (all gitignored build output). The
   "largest cities" lists rank on `data/city_sizes.json` (the database's
   count per city), not on the sample data.js holds: ranked on the sample

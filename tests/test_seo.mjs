@@ -328,6 +328,11 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.match(robots, /^Disallow: \/about\/\?$/m);
   assert.match(robots, /^Disallow: \/contact\/\?$/m);
   assert.doesNotMatch(robots, /^Disallow: \/about\/$/m);
+  // SEO-tool crawlers get their own group, blocked whole; the * group stays open.
+  for (const ua of ['SemrushBot', 'AhrefsBot', 'MJ12bot', 'DataForSeoBot']) assert.match(robots, new RegExp(`^User-agent: ${ua}$`, 'm'));
+  assert.match(robots, /^User-agent: BLEXBot\nDisallow: \/$/m);
+  assert.doesNotMatch(robots, /^User-agent: \*\nDisallow: \/$/m);
+  for (const ua of ['Googlebot', 'bingbot', 'GPTBot', 'OAI-SearchBot', 'PerplexityBot', 'ClaudeBot']) assert.doesNotMatch(robots, new RegExp(ua));
   assert.match(robots, /Sitemap: https:\/\/dinescores.com\/sitemap.xml/);
   assert.match(fs.readFileSync(path.join(out, 'llms.txt'), 'utf8'), /^# DineScores/);
   assert.ok(fs.existsSync(path.join(out, 'about/index.html')));
