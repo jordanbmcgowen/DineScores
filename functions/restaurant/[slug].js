@@ -26,6 +26,7 @@ import {
 import { INSPECTION_HISTORY_ORDER } from '../_lib/inspection_order.js';
 import { inspectionTimeline, isReopening } from '../../src/inspectionTimeline.js';
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
+import { officialScoreKind, officialScoreText } from '../../src/officialScore.js';
 import { inspectorNotes, inspectionFindings } from '../../src/findings.js';
 import { detailsSource, agencyStart } from '../../src/detailsRequest.js';
 import { readFollowups } from '../_lib/followups.js';
@@ -249,6 +250,13 @@ export function lostPointsNote(where, reportUrl, date, official) {
   return `<p>Details for this inspection aren't on DineScores. The health department's own record may show what was cited${reportUrl ? `: <a href="${esc(reportUrl)}" rel="nofollow noopener"${official('page_findings')}>open the official record</a>` : ''}.</p>`;
 }
 
+// The department's own number beside DineScores' score in the history
+// table: "official: 94" for a 0-100 score, "6 demerits" for points
+// against the place (src/officialScore.js).
+export function officialPart(source, os) {
+  return officialScoreKind(source) === 'score' ? `official: ${os}` : officialScoreText(source, os);
+}
+
 function formatMiles(miles) {
   if (!Number.isFinite(miles) || miles < 0.05) return 'Under 0.1 mi';
   return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
@@ -332,7 +340,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
       ? `<tr id="followup-${esc(h.id)}"><td>${esc(formatDate(h.date))}</td><td>Ungraded</td><td>Follow-up</td><td><strong>${esc(h.label)}</strong>
          <a href="${esc(h.report_url)}" rel="nofollow noopener"${official('page_followup')}>Official follow-up report</a>
          &middot; <a href="${esc(h.path)}">Link to this follow-up</a></td></tr>`
-      : `<tr${h.id ? ` id="inspection-${esc(h.id)}"` : ''}><td>${esc(formatDate(h.date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}${Number.isFinite(h.original_score) && h.original_score !== h.risk_score ? ` <span class="mut">(official: ${esc(h.original_score)})</span>` : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
+      : `<tr${h.id ? ` id="inspection-${esc(h.id)}"` : ''}><td>${esc(formatDate(h.date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}${Number.isFinite(h.original_score) && h.original_score !== h.risk_score ? ` <span class="mut">(${esc(officialPart(row.source, h.original_score))})</span>` : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
     : '<p class="mut">No earlier inspections on file.</p>';
 
   const recentFollowup = timeline[0]?.ungraded && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
