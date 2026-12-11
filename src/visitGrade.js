@@ -5,15 +5,16 @@
 // Until 2026-12-11 the card lettered every visit by its score alone, so a
 // place the text rule made an F (East China, Louisville: a roach in the
 // sugar bin at 92) showed an A bar, an A row and "Consistently clean" under
-// an F header. A visit's letter now follows the same rules as the grade:
-//   - the visit the grade came from takes the record's own text cap, which
-//     is Jev's reading of the full lines (the browser's regex can differ
-//     from Jev both ways, so it is not asked about that visit);
-//   - any other visit is its score's letter capped by the text rule on its
-//     stored lines (`calculateGrade`, the mirror of the pipeline's regex):
-//     pests or sewage an F, a dead or trapped pest only a C.
-
-import { calculateGrade, buildViolationText } from './grading.js';
+// an F header. The visit the grade came from now takes the record's own
+// text cap (`vg` worse than its weighted score's letter), which is Jev's
+// reading of that visit's full lines.
+//
+// Every other visit keeps its score's letter. The pipeline stores no text
+// decision per visit, and the browser's regex (`calculateGrade`) is only
+// Jev's fallback: run over stored history it made false F's of lines Jev
+// had cleared ("Observed rear exit door not rodent proof", two of 141
+// Chicago visits sampled on 2026-12-11) and no true ones. Letter older
+// visits by text only once the pipeline stores Jev's decision per visit.
 
 const RANK = { A: 3, B: 2, C: 1, F: 0 };
 
@@ -49,11 +50,7 @@ export function visitLetters(scored, r, gradeReport = null) {
   for (const s of scored || []) {
     const score = Number.isFinite(num(s.rs)) ? num(s.rs) : 0;
     let g = scoreLetter(score);
-    if (s === gradeVisit) {
-      if (cap && RANK[cap] < RANK[g]) g = cap;
-    } else if (Array.isArray(s.v) && s.v.length) {
-      g = calculateGrade(score, buildViolationText(s.v));
-    }
+    if (s === gradeVisit && cap && RANK[cap] < RANK[g]) g = cap;
     letters.set(s, g);
   }
   return letters;

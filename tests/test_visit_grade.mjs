@@ -36,16 +36,17 @@ const cleared = { d: '2026-12-01', rs: 95, ws: 95, vg: 'A' };
 const clearedHist = [{ id: 'k1', date: '2026-12-01', rs: 95, v: [['pest', 'priority', 'Live roaches observed in the dry storage area.']] }];
 assert.equal(visitLetters(clearedHist, cleared).get(clearedHist[0]), 'A');
 
-// An earlier visit is capped by the text rule on its own lines.
+// An earlier visit keeps its score's letter: no text decision is stored
+// per visit, and the regex alone made false F's of lines Jev had cleared.
 const now = { d: '2026-12-01', rs: 95, ws: 93, vg: 'A' };
 const hist = [
   { id: 'n1', date: '2026-12-01', rs: 95, v: [] },
-  { id: 'n2', date: '2026-06-01', rs: 91, v: [['pest', 'priority', 'Live roaches observed in the dry storage area.']] },
-  { id: 'n3', date: '2026-01-01', rs: 94, v: [['pest', 'priority', 'One dead roach observed on a glue trap in the back storage room.']] },
+  { id: 'n2', date: '2026-06-03', rs: 94, v: [['pest', 'priority', 'INSECTS, RODENTS, & ANIMALS NOT PRESENT: OUTER OPENINGS NOT PROTECTED. OBSERVED REAR EXIT DOOR NOT RODENT PROOF.']] },
+  { id: 'n3', date: '2026-01-01', rs: 84, v: [] },
 ];
 letters = visitLetters(hist, now);
-assert.deepEqual(hist.map(s => letters.get(s)), ['A', 'F', 'C']);
-assert.equal(trendInfo(hist, letters).label, 'Improving');
+assert.deepEqual(hist.map(s => letters.get(s)), ['A', 'A', 'B']);
+assert.equal(trendInfo(hist, letters).label, 'Mostly clean');
 
 // A C cap (a minor pest finding, `tc`) lowers the graded visit to a C.
 const capped = { d: '2026-12-01', rs: 97, ws: 96, vg: 'C', tc: 1 };

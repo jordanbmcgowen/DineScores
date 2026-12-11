@@ -212,13 +212,15 @@ Cloudflare Pages builds on deploy, serves public/
   not published online", "Last scored visit: 2 issues") and the bars no
   sentence under them ("Rated A on all 2 inspections on file."): the owner
   called both redundant, so the tiles panel shows only when there are tiles.
-  A bar's, a row's and the trend label's letter is the visit's own grade, not its score's letter
+  A bar's, a row's and the trend label's letter is the visit's own grade,
+  not its score's letter
   (`src/visitGrade.js`, `node tests/test_visit_grade.mjs`; 2026-12-11: East
   China, Louisville, an F for a roach at 92, showed three A bars and
   "Consistently clean"): the visit the grade came from takes the record's
   text cap (`vg` worse than the weighted score's letter: Jev's reading),
-  every other visit its score capped by the text rule on its own lines
-  (`calculateGrade`). Every inspection is selectable (the bars, the
+  every other visit its score's letter. No text decision is stored per
+  visit, and the browser's regex is only Jev's fallback: over stored history
+  it made false F's of lines Jev had cleared, so it is not run there. Every inspection is selectable (the bars, the
   "Every inspection" rows) and "What they found"
   shows that inspection's own lines from `/history`, newest by default
   (`src/findings.js`, `node tests/test_findings.mjs`): every line, with its
