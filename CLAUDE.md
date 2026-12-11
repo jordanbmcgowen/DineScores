@@ -234,6 +234,14 @@ Cloudflare Pages builds on deploy, serves public/
   Headings, names and grade letters use Bricolage Grotesque (`font-display`,
   self-hosted via @fontsource), body text Inter. Every surface has a dark
   variant (the moon/sun toggle, `html.dark`).
+  The logo (owner's pick, 2026-12-11) is a teal shield holding a white
+  check whose long stroke ends in a small fork, beside "Dine" plus
+  "Scores" in teal. One drawing at every size, the favicon included (the
+  owner turned down a plain-check cut for small sizes): `BrandMark.jsx`
+  (map header), `BRAND_MARK` in `functions/_lib/seo.js` (page header), the
+  loading screen in `index.html`, `scripts/brand/social-card.html`, the
+  `static/` favicons and icons and the masters in `docs/brand/logo-*.svg`.
+  Change them together.
   Each grade has its own color and word (`GRADE_META` in
   `GradeBadge.jsx`: A Safe green, B Good yellow with dark ink, C Caution
   orange, F Avoid red); B and C shared one amber until 2026-11-27, so an 89

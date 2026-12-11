@@ -95,13 +95,17 @@ export function formatDate(iso) {
   return `${months[m - 1]} ${d}, ${y}`;
 }
 
+// The DineScores mark (shield + fork-check), the same drawing as
+// src/components/BrandMark.jsx and static/favicon.svg.
+const BRAND_MARK = '<svg viewBox="5 6.2 90 90" aria-hidden="true"><path d="M50 12.6 L80.4 22.8 L80.4 47 C80.4 68.6 67.6 82.4 50 89.8 C32.4 82.4 19.6 68.6 19.6 47 L19.6 22.8 Z" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/><g transform="translate(2.2 -1.5)"><path d="M27.5 53 L42 67.5 L55.38 52.64" fill="none" stroke="#fff" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(60.07 47.44) rotate(42)" d="M-6.25 9 C-6.25 3.15 -7.2 3 -7.2 0 L-7.2 -2.4 L-6.85 -11.3 Q-6.85 -12.5 -5.65 -12.5 L-5.35 -12.5 Q-4.15 -12.5 -4.15 -11.3 L-3.8 -2.4 A1.05 1.05 0 0 0 -1.7 -2.4 L-1.35 -11.3 Q-1.35 -12.5 -0.15 -12.5 L0.15 -12.5 Q1.35 -12.5 1.35 -11.3 L1.7 -2.4 A1.05 1.05 0 0 0 3.8 -2.4 L4.15 -11.3 Q4.15 -12.5 5.35 -12.5 L5.65 -12.5 Q6.85 -12.5 6.85 -11.3 L7.2 -2.4 L7.2 0 C7.2 3 6.25 3.15 6.25 9 Z" fill="#fff"/></g></svg>';
+
 const CSS = `
 :root{color-scheme:light dark;--fg:#0f172a;--mut:#475569;--bg:#fff;--card:#f8fafc;--line:#e2e8f0;--acc:#0d9488}
 @media (prefers-color-scheme:dark){:root{--fg:#f1f5f9;--mut:#94a3b8;--bg:#0f172a;--card:#1e293b;--line:#334155;--acc:#2dd4bf}}
 *{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg);background:var(--bg)}
 a{color:var(--acc)}header,main,footer{max-width:960px;margin:0 auto;padding:16px 20px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
-.brand{font-weight:800;font-size:20px;color:var(--fg);text-decoration:none;letter-spacing:-.02em}
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:20px;color:var(--fg);text-decoration:none;letter-spacing:-.02em}.brand svg{width:28px;height:28px;flex:none;color:#0d9488}.brand em{font-style:normal;color:var(--acc)}@media (prefers-color-scheme:dark){.brand svg{color:#14b8a6}}
 .cta{background:var(--acc);color:#fff;padding:8px 14px;border-radius:999px;text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}
 h1{font-size:28px;line-height:1.2;margin:18px 0 6px}h2{font-size:20px;margin:28px 0 10px}
 .mut{color:var(--mut)}.crumbs{font-size:14px;color:var(--mut);margin-top:8px}.crumbs a{color:var(--mut)}
@@ -211,7 +215,7 @@ ${noindex ? '<meta name="robots" content="noindex, follow">\n' : ''}<meta proper
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(url)}">
-<meta property="og:image" content="${SITE}/og-image.png?v=3">
+<meta property="og:image" content="${SITE}/og-image.png?v=4">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -223,7 +227,7 @@ ${noindex ? '<meta name="robots" content="noindex, follow">\n' : ''}<meta proper
 ${ld.map(d => `<script type="application/ld+json">${jsonLd(d)}</script>`).join('\n')}
 </head>
 <body>
-<header><a class="brand" href="/">DineScores</a><a class="cta" href="${esc(mapLink)}"${evAttrs('open_map', { via: 'header' })}>Open the map</a></header>
+<header><a class="brand" href="/">${BRAND_MARK}<span>Dine<em>Scores</em></span></a><a class="cta" href="${esc(mapLink)}"${evAttrs('open_map', { via: 'header' })}>Open the map</a></header>
 <main>
 ${crumbs}
 ${body}
