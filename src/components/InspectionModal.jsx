@@ -631,11 +631,14 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
             <p className="px-2 text-[11.5px] text-slate-500 dark:text-slate-400">
               Data: {(detail?.src ?? r.src) || 'official health department records'}
               {' · '}
+              {/* How grades work, with the restaurant prefilled in the question
+                  form at the end of that page (owner, 2026-12-11: it read
+                  "Think this grade is wrong?" and went to the contact page). */}
               <a
                 className="underline"
-                href={`/contact/?topic=grade&restaurant=${encodeURIComponent(r.i ? `https://dinescores.com/restaurant/${r.i}` : [r.n, r.c, r.s].filter(Boolean).join(', '))}`}
+                href={`/about/?restaurant=${encodeURIComponent(r.i ? `https://dinescores.com/restaurant/${r.i}` : [r.n, r.c, r.s].filter(Boolean).join(', '))}`}
               >
-                Think this grade is wrong?
+                Questions? See how grades work
               </a>
             </p>
           </div>
