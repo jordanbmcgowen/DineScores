@@ -36620,6 +36620,300 @@ def fetch_brazos(since_date=None, limit=None, until_date=None):
     return results
 
 
+# ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
+# The City of Sugar Land inspects its own food businesses (Fort Bend County's
+# source covers the county outside it) and posts one PDF table a quarter on
+# its Food Inspection Scores page: a row per inspection with the name,
+# address, date, purpose, the city's 0-100 score and the cited Food Code /
+# TFER sections with their titles ("5-205.11 (A-C) Handsinks-Accessible &
+# Only Use; 6-301.13 ..."). The page links each quarter as
+# /DocumentCenter/View/<id>/FOOD-INSPECTION-SCORES_<quarter> with the
+# quarter as its text ("JUL 2026 - SEP 2026"). robots.txt allows
+# /DocumentCenter and asks for 10 s between requests.
+# The files are made differently from quarter to quarter: Jul-Sep 2026 is a
+# native text table; the earlier ones are scans with an OCR layer or
+# Bluebeam prints (pages rotated 90 degrees, every glyph placed by TJ
+# kerning, no rules), which this reader does not read. A file whose rows
+# do not read is skipped with a note (never shipped as anything), so the
+# source carries what the city posts as text. Rows are the bands between the
+# table's horizontal rules (`re f` with no height); a cell's words go to the
+# column whose header starts left of them. The text matrix scales Td moves
+# here (Tm 7 0 0 7), so positions are computed with that scale. The score is
+# the city's (a 100 can list core items) and ships as is; a line is the
+# citation as printed, its tier the Food Code's for the section (else
+# keywords), a label only.
+SL_GROUP = 'Sugar Land TX'
+SL_SOURCE = 'City of Sugar Land Environmental Health'
+SL_BASE = 'https://www.sugarlandtx.gov'
+SL_PAGE = SL_BASE + '/2417/Food-Inspection-Scores'
+SL_HISTORY_START = '2024-01-01'
+SL_DELAY = 10.0                   # robots.txt Crawl-delay
+SL_MIN_ROW_SHARE = 0.8            # under this share of content rows read: the file is not text
+SL_MIN_ROWS = 20
+SL_LINK_RE = re.compile(
+    r'href="(/DocumentCenter/View/(\d+)/FOOD-INSPECTION-SCORES[^"]*)"[^>]*>([^<]+)<', re.I)
+SL_QUARTER_RE = re.compile(
+    r'\b([A-Z]{3})[A-Z]*\s+(\d{4})\s*(?:-|–|—)\s*([A-Z]{3})[A-Z]*\s+(\d{4})\b', re.I)
+SL_MONTHS = {m: i + 1 for i, m in enumerate(
+    ('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'))}
+SL_HEADERS = (('name', 'Establishment Name'), ('addr', 'Establishment Address'),
+              ('date', 'Inspection Date'), ('purp', 'Inspection Purpose'),
+              ('score', 'Inspection Score'), ('viol', 'Violation Codes'))
+SL_TOWNS_RE = re.compile(
+    r'^(.*?)\s+(SUGAR\s*LAND|RICHMOND|STAFFORD|MISSOURI\s+CITY|HOUSTON|ROSENBERG|MEADOWS\s+PLACE)'
+    r'\s*,?\s*TX\.?\s*(\d{5})?(?:-\d{4})?\s*$', re.I)
+SL_SHIP_PURPOSE_RE = re.compile(r'^(?:routine|re-?inspection)$', re.I)
+SL_NOTHING_RE = re.compile(r'^no\s+violations?(?:\s+(?:observed|noted|found))?\.?$', re.I)
+SL_FOOD_CODE_RE = re.compile(r'^(\d)\s*-\s*(\d)\s*(\d)\s*(\d)\s*\.\s*(\d+)')
+SL_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:church(?!'?s\b)|parish hall|mobile|food ?trucks?|push ?carts?|concessions?|"
+    r"temporary|commissary|food pantry|food bank|shelter|jail|warehouse)\b", re.I)
+
+
+def _sl_quarter(label):
+    """(first day, last day) of a link's quarter, or None."""
+    m = SL_QUARTER_RE.search(html_lib.unescape(label or ''))
+    if not m or m.group(1).upper() not in SL_MONTHS or m.group(3).upper() not in SL_MONTHS:
+        return None
+    y1, m1, y2, m2 = int(m.group(2)), SL_MONTHS[m.group(1).upper()], int(m.group(4)), SL_MONTHS[m.group(3).upper()]
+    end = (datetime(y2 + (m2 == 12), m2 % 12 + 1, 1) - timedelta(days=1)).strftime('%Y-%m-%d')
+    return f'{y1}-{m1:02d}-01', end
+
+
+def _sl_page_runs(objs, fonts, pn):
+    """(rules, runs) of one page: the y of each horizontal rule and every
+    text run as (y, x, text), Td moves scaled by the text matrix."""
+    body = objs[pn]
+    res = _pdf_dict(objs, body, b'Resources')
+    fmap = {n: int(r) for n, r in _PDF_NAME_REF_RE.findall(_pdf_dict(objs, res, b'Font'))}
+    m = re.search(rb'/Contents\s+(\d+)\s+0\s+R', body)
+    arr = re.search(rb'/Contents\s*\[(.*?)\]', body, re.S)
+    refs = ([int(m.group(1))] if m else
+            [int(x) for x in _PDF_REF_RE.findall(arr.group(1))] if arr else [])
+    content = b'\n'.join(_pdf_stream(objs[r]) or b'' for r in refs if r in objs)
+    rules = sorted({round(float(y), 1) for x, y, w, h in
+                    re.findall(rb'(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+re\s*f\b', content)
+                    if abs(float(h)) < 1 and float(w) > 300}, reverse=True)
+    runs = []
+    for _s, _e, blk in _pdf_text_blocks(content):
+        a = d = 1.0
+        x = y = 0.0
+        cmap = None
+        for op in _PDF_TEXT_OP_RE.finditer(blk):
+            if op.group('font') is not None:
+                cmap, _bold = fonts.get(fmap.get(op.group('font')), (None, False))
+            elif op.group('tm') is not None:
+                n = [float(v) for v in op.group('tm').split()]
+                a, d, x, y = n[0], n[3], n[4], n[5]
+            elif op.group('td') is not None:
+                dx, dy = (float(v) for v in op.group('td').split())
+                x, y = x + a * dx, y + d * dy
+            else:
+                if op.group('arr') is not None:
+                    parts = _PDF_STRING_RE.findall(op.group('arr'))
+                elif op.group('hex') is not None:
+                    parts = [(op.group('hex'), b'')]
+                else:
+                    parts = [(b'', op.group('lit'))]
+                text = ''.join(_pdf_decode_string(h if h else l, bool(h), cmap) for h, l in parts if h or l)
+                if text.strip():
+                    runs.append((y, x, text))
+    return rules, runs
+
+
+def _sl_table(pdf):
+    """(rows, bands): each row a dict of the six columns' text, from every
+    band between the table's rules that has any text; bands counts them."""
+    try:
+        objs = _pdf_objects(pdf)
+        fonts = _pdf_fonts(objs)
+        page_ids = _pdf_page_order(objs)
+    except Exception:                               # not a PDF the reader knows
+        return [], 0
+    rows, bands = [], 0
+    for pn in page_ids:
+        rules, runs = _sl_page_runs(objs, fonts, pn)
+        if not rules:
+            continue
+        starts = None
+        cells = defaultdict(list)
+        for y, x, t in runs:
+            k = sum(1 for r in rules if r > y + 0.5)
+            cells[k].append((y, x, t))
+        for k in sorted(cells):
+            words = sorted(cells[k], key=lambda r: (-round(r[0]), r[1]))
+            text = ' '.join(t.strip() for _y, _x, t in words)
+            if starts is None and text.startswith('Establishment Name'):
+                # the header names each column at its left edge
+                starts = []
+                for key, label in SL_HEADERS:
+                    first = label.split()[0]
+                    xs = sorted(x for _y, x, t in words if t.strip() == first and
+                                (not starts or x > starts[-1][1] + 12))
+                    if not xs:
+                        starts = None
+                        break
+                    starts.append((key, xs[0] - 4))
+                continue
+            if starts is None or re.match(r'^Page\s*\d+\s*of', text, re.I) or text.startswith('Establishment Name'):
+                continue
+            bands += 1
+            row = {key: [] for key, _s in starts}
+            for _y, x, t in words:
+                col = starts[0][0]
+                for key, s in starts:
+                    if x >= s:
+                        col = key
+                row[col].append(t.strip())
+            rows.append({key: ' '.join(' '.join(v).split()) for key, v in row.items()})
+    return rows, bands
+
+
+def _sl_line(cite):
+    """(tier, text) of one printed citation."""
+    cite = ' '.join(cite.split()).strip(' .')
+    m = SL_FOOD_CODE_RE.match(cite)
+    section = f'{m.group(1)}-{m.group(2)}{m.group(3)}{m.group(4)}.{m.group(5)}' if m else ''
+    if section:
+        cite = section + cite[m.end():]
+    text = cite
+    if section.startswith(('6-501.111', '6-501.112')):
+        text = UP_ITEM_TITLES[34]               # pest chip, no F from a title
+    elif not _up_safe(text):
+        text = UP_SEWAGE_TITLE if re.search(r'sewage|waste ?water', text, re.I) else (
+            f'Food Code {section}' if section else 'Texas Food Establishment Rules citation')
+    tier = (_pa_code_tier(cite) if section else None) or classify_violation(text)[1]
+    return tier, text[:LINE_TEXT_MAX]
+
+
+def _sl_record(row, quarter, url):
+    """The inspection record of one table row, or (None, why)."""
+    m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{4})$', row.get('date', ''))
+    if not m:
+        return None, f"date {row.get('date')!r}"
+    day = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+    if not quarter[0] <= day <= quarter[1]:
+        return None, f'{day} outside the file\'s quarter'
+    if not re.match(r'^\d{1,3}$', row.get('score', '')) or int(row['score']) > 100:
+        return None, f"score {row.get('score')!r}"
+    am = SL_TOWNS_RE.match(row.get('addr', ''))
+    if not am or not row.get('name'):
+        return None, f"address {row.get('addr')!r}"
+    if not SL_SHIP_PURPOSE_RE.match(row.get('purp', '')):
+        return None, f"purpose {row.get('purp') or 'none'}"
+    score = int(row['score'])
+    violations, seen = [], set()
+    for cite in (c.strip() for c in row.get('viol', '').split(';')):
+        if not cite or SL_NOTHING_RE.match(cite):
+            continue
+        tier, text = _sl_line(cite)
+        if text.lower() in seen:
+            continue
+        seen.add(text.lower())
+        violations.append([classify_violation(text)[0], tier, text])
+    _s, pv, pfv, cv = calc_risk_score(violations)
+    name = _up_name(row['name'])
+    sid = hashlib.sha1('|'.join((row['name'], row['addr'], day, row['purp'])).encode()).hexdigest()[:16]
+    return {
+        'name': name, 'address': _tp_title(am.group(1)), 'city': _tp_title(am.group(2)),
+        'state': 'TX', 'zip': am.group(3) or '', 'latitude': None, 'longitude': None,
+        'inspection_date': day,
+        'original_score': score, 'risk_score': score,
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations,
+        'inspection_type': _tp_title(row['purp']), 'results': '',
+        'source': SL_SOURCE, 'source_url': url, 'source_id': f'sugarland_{sid}',
+        'metro': '', 'facility_type': '',
+    }, ''
+
+
+def _sl_get(session, url, binary=False):
+    for attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(SL_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+        except requests.RequestException:
+            time.sleep(SL_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def fetch_sugar_land(since_date=None, limit=None):
+    """
+    Fetch the City of Sugar Land's inspections from its quarterly score
+    tables (see the section notes): the newest quarter's file every run,
+    plus every quarter that ends on or after the window start.
+    """
+    start = str(since_date)[:10] if since_date else SL_HISTORY_START
+    log.info(f"Fetching {SL_GROUP} data (since={start}, limit={limit})")
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _sl_get(s, SL_PAGE)
+    if not page:
+        raise RuntimeError(f'{SL_GROUP}: the scores page did not answer')
+    files = []
+    for path, doc_id, label in SL_LINK_RE.findall(page):
+        quarter = _sl_quarter(label)
+        if quarter and doc_id not in {f[1] for f in files}:
+            files.append((quarter, doc_id, SL_BASE + path))
+    if not files:
+        raise RuntimeError(f'{SL_GROUP}: no quarterly file linked on the scores page')
+    files.sort(reverse=True)
+    newest = files[0]
+    wanted = [f for f in files if f[0][1] >= start or f is newest]
+    if limit:
+        wanted = wanted[:1]
+    results, unread, skipped, notes = [], [], collections_Counter(), []
+    for quarter, doc_id, url in sorted(wanted):
+        if _past_deadline():
+            _set_group_status(SL_GROUP, 'skipped', 'deadline before every quarter was read')
+            break
+        pdf = _sl_get(s, url, binary=True)
+        if pdf is None:
+            _hold_window_start(SL_SOURCE, start, key=f'doc:{doc_id}')
+            _set_group_status(SL_GROUP, 'error', f'the {quarter[0][:7]} file did not download')
+            continue
+        rows, bands = _sl_table(pdf)
+        recs, bad = [], []
+        for row in rows:
+            rec, why = _sl_record(row, quarter, url)
+            if rec:
+                recs.append(rec)
+            elif why.startswith('purpose'):
+                skipped[why] += 1
+            else:
+                bad.append((row.get('name'), why))
+        if len(recs) < SL_MIN_ROWS or len(recs) < SL_MIN_ROW_SHARE * max(bands, 1):
+            notes.append(f'{quarter[0][:7]} file is not a text table ({len(recs)} of {bands} rows read)')
+            log.warning(f"  {SL_GROUP}: {quarter[0]}..{quarter[1]} (doc {doc_id}) not read as text: "
+                        f"{len(recs)} of {bands} rows")
+            continue
+        unread += bad
+        results += [r for r in recs if r['inspection_date'] >= start]
+        skipped['before the window'] += sum(1 for r in recs if r['inspection_date'] < start)
+    for name, why in unread[:10]:
+        log.warning(f"  {SL_GROUP}: row not read: {name}: {why}")
+    results = [r for r in results if not (scope_name_excluded(SL_EXCLUDED_NAME_RE, r['name'], '', 'TX')
+                                          or _tp_institutional(r['name']))]
+    if unread:
+        notes.append(f'{len(unread)} row(s) that do not read left out')
+    newest_day = max((r['inspection_date'] for r in results), default='')
+    if not limit:
+        _note_source_lag(SL_GROUP, newest_day)
+    notes = [n for n in [_GROUP_NOTES.get(SL_GROUP)] + notes if n]
+    if notes:
+        _GROUP_NOTES[SL_GROUP] = '; '.join(notes)
+    log.info(f"  {SL_GROUP}: skipped {dict(skipped)}")
+    log.info(f"{SL_GROUP}: {len(results)} inspections (newest {newest_day or 'none'})")
+    return results
+
+
 # ─── BEAUMONT, TX ────────────────────────────────────────────────────────────
 # The City of Beaumont's Environmental Health Division inspects every food
 # establishment in the city (Port Arthur, Nederland and the rest of
@@ -41267,6 +41561,7 @@ def main():
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
             (('brazos', 'bryan', 'collegestation'), BRZ_GROUP, fetch_brazos),
+            (('sugarland',), SL_GROUP, fetch_sugar_land),
             (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),

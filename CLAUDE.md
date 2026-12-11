@@ -118,6 +118,7 @@ Victoria County TX (Victoria, Cuero, Yoakum, Port Lavaca, Edna), each from
 its department's weekly report PDFs (since 2026-12-11)
 and Brazos County TX (Bryan, College Station, Navasota; the district's
 report PDFs, since 2026-12-11)
+and Sugar Land TX (the city's quarterly score tables, since 2026-12-11)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -969,7 +970,8 @@ read yet. The ones worth building next:
   an id map from a D1 export first, as King County did.
 - **Galveston County** (Salesforce guest endpoint, scores only, posting
   looked stalled), **Bell County** (Killeen/Temple: weekly PDFs, weeks
-  late; shipped 2026-12-11), **Brazos County** (shipped 2026-12-11), **New
+  late; shipped 2026-12-11), **Brazos County** (shipped 2026-12-11), **Sugar Land** (shipped
+  2026-12-11, text quarters only), **New
   Braunfels / Seguin / Nacogdoches / Rowlett** (small score-only sources),
   **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML; its
   robots.txt asks AI crawlers to stay out, an owner decision).
@@ -3873,6 +3875,36 @@ read yet. The ones worth building next:
   run re-reads `BRZ_REREAD_DAYS` (14). Sample (2026-12-01 on, 175 permits):
   206 routine visits, 203 read (two printed no score, one item unmarked); A
   169, B 29, C 5. Tests: `tests/test_brazos.py`.
+- **Sugar Land TX inspects inside its city limits and posts one PDF table
+  a quarter; only text tables are read.** `fetch_sugar_land` (`SL_`, group
+  'Sugar Land TX', slug `sugarland`, Sundays, 2026-12-11) reads the Food
+  Inspection Scores page (sugarlandtx.gov/2417; robots.txt asks 10 s
+  between requests, `SL_DELAY`), whose links name each quarter ("JUL 2026 -
+  SEP 2026", `_sl_quarter`), then the newest quarter's file every run plus
+  every quarter ending on or after the window start. A file is a table
+  with a row per inspection: name, 'street TOWN, TX ZIP', date, purpose,
+  the city's 0-100 score and the cited sections with their titles, ';'
+  between them. Rows are the bands between the table's horizontal rules
+  (`re f` with no height), a word goes to the column whose header starts
+  left of it, and Td moves are scaled by the text matrix (Tm 7 0 0 7). The
+  score ships as the city's (`SOURCE_TIER_SOURCES`; a 100 can list core
+  items); a line is the citation as printed, its tier the Food Code's for
+  the section, else keywords, a label only. 6-501.111 / .112 ship as the
+  registered pest title, a citation naming pests or sewage otherwise as
+  'Food Code <section>' or 'Wastewater properly disposed'. Routine and
+  reinspection rows only; a row whose date is outside its file's quarter
+  or whose score or town does not read is left out and noted. The files
+  are made differently each quarter: Jul-Sep 2026 is a native text table;
+  Oct 2025 - Mar 2026 are scans with an OCR layer, and Apr-Jun 2026 and the
+  2024-2025 files are Bluebeam prints (pages rotated 90 degrees, every
+  glyph placed by TJ kerning, no rules) that this reader does not read: a
+  file with under `SL_MIN_ROWS` or 80% of its bands read is a note on the
+  report row, never a failure or a hold, so the source carries what the
+  city posts as text. A file that does not download holds the window and
+  turns the group red. Fort Bend County's source covers the county outside
+  the city (its 'Sugar Land' places are the ETJ). Live read (2026-12-11,
+  Jul-Sep 2026): 277 inspections (one church parish hall left out); the
+  full file A 256, B 21, C 1. Tests: `tests/test_sugar_land.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail
