@@ -45,6 +45,9 @@ export const OFFICIAL_POINT_SCALES = {
   'Pueblo County Health Dept': POINTS,
   'Mesa County Health Dept': POINTS,
   'Broomfield Health Dept': POINTS,
+  // Merced County CA: the county's points total (0-6 Good, 7-13
+  // Satisfactory, 14+ Unsatisfactory).
+  'Merced County Environmental Health': POINTS,
   // Published as a negative number: -22 is 22 points off a perfect 0.
   'San Luis Obispo County Health Dept': DEDUCTED,
 };
