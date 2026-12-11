@@ -577,10 +577,10 @@
   },
   "MHD Oregon counties": {
    "last_run": {
-    "at": "2026-12-10",
+    "at": "2026-12-11",
     "detail": "",
-    "latest": "2026-11-26",
-    "records": 394,
+    "latest": "2026-11-24",
+    "records": 16,
     "status": "ok"
    },
    "latest": "2026-11-26"
@@ -619,12 +619,15 @@
    "latest": "2026-12-08"
   },
   "MHD metros (midweek)": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-10",
-    "detail": "",
-    "latest": "2026-12-09",
-    "records": 2156,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-11",
+    "detail": "fetch failed: not fetched \u2014 VDH Eastern Shore (error: 1/1 detail pages unreadable)",
+    "fail_streak": 1,
+    "latest": "2026-12-08",
+    "records": 1802,
+    "status": "error"
    },
    "latest": "2026-12-09"
   },
@@ -1192,7 +1195,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261211T011236Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261211T041923Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1203,51 +1206,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 858,
-    "regex": 1119
+    "jev": 1282,
+    "regex": 490
    },
    "summary": {
-    "jev": 1765,
-    "regex": 212
+    "jev": 1667,
+    "regex": 105
    }
   },
-  "distinct_texts": 1852,
-  "elapsed_s": 40.6,
+  "distinct_texts": 1744,
+  "elapsed_s": 51.6,
   "f_vs_regex": {
-   "agree": 850,
+   "agree": 755,
    "jev_only": 0,
-   "regex_only": 4
+   "regex_only": 1
   },
-  "lines": 1977,
-  "lines_with_judgment": 1977,
+  "lines": 1772,
+  "lines_with_judgment": 1772,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 677,
-   "hazard_verified_alone": 25,
-   "input_tokens": 1198091,
-   "latency_max": 0.4001944065093994,
-   "latency_total": 10.290680646896362,
-   "lines_asked": 861,
-   "lines_cached": 991,
+   "hazard_not_asked": 239,
+   "hazard_verified_alone": 20,
+   "input_tokens": 563966,
+   "latency_max": 0.16312909126281738,
+   "latency_total": 5.196715831756592,
+   "lines_asked": 349,
+   "lines_cached": 1395,
    "lines_fallback": 0,
-   "lines_judged": 861,
+   "lines_judged": 349,
    "mode": "decide",
-   "output_tokens": 319553,
+   "output_tokens": 136679,
    "questions_asked": {
     "category": 0,
-    "hazard": 184,
-    "summary": 861
+    "hazard": 110,
+    "summary": 349
    },
    "request_failures": 0,
-   "requests": 97
+   "requests": 50
   },
   "record_errors": 0,
-  "records": 1844,
-  "records_with_violations": 854,
+  "records": 1818,
+  "records_with_violations": 756,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
