@@ -19,6 +19,7 @@ import { isReopening, ungradedFollowups } from '../../src/inspectionTimeline.js'
 import { SITE, STATE_NAMES, displayName, restaurantPath } from './seo.js';
 import { findingTitle, severityLabel } from '../../src/findingText.js';
 import { facilityKind } from '../../src/facilityKind.js';
+import { officialScoreKind } from '../../src/officialScore.js';
 import { parseJson } from '../api/_utils.js';
 
 export const API_VERSION = '1.0.0';
@@ -167,6 +168,9 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     latest_inspection_date: row.inspection_date || null,
     latest_inspection_score: Number.isFinite(row.risk_score) ? row.risk_score : null,
     official_score: Number.isFinite(row.original_score) ? row.original_score : null,
+    // What that number counts: a 0-100 score, or points against the place
+    // (McKinney's 0 demerits is a perfect visit; src/officialScore.js).
+    official_score_kind: officialScoreKind(row.source),
     inspections_on_file: row.inspection_count || 1,
     issue_types: parseJson(row.infractions, []),
     inspected_by: row.source || null,

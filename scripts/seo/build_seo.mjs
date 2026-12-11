@@ -282,7 +282,7 @@ ${FAQ_HTML}`;
 function aboutPage(generated, states) {
   const stateList = [...states.keys()].map(stateName).sort().join(', ');
   const title = 'How DineScores Grades Restaurant Health Inspections';
-  const description = 'How DineScores turns official restaurant health inspection reports into A, B, C and F grades: the 0 to 100 score, inspector notes, closures, reopenings, the three-inspection blend, pest and sewage rules, and how to report a grade you think is wrong.';
+  const description = 'How DineScores turns official restaurant health inspection reports into A, B, C and F grades: the 0 to 100 score, inspector notes, closures, reopenings, the three-inspection blend, pest and sewage rules, and where to send questions or comments about a grade.';
   const body = `
 <h1>How DineScores grades restaurants</h1>
 <p class="mut">Updated ${esc(formatDate(generated))}</p>
@@ -313,8 +313,8 @@ function aboutPage(generated, states) {
 <p>Weekly. Some departments publish days or weeks after the inspection, and the site notes when an area's department is running late.</p>
 <h2>What a grade is not</h2>
 <p>A grade is a summary of what inspectors recorded on the days they visited. It is not a health department's own rating, a review of the food, or a guarantee. Read the full report for the details.</p>
-<h2 id="report">Think a grade is wrong?</h2>
-<p>If you believe a DineScores grade misrepresents what an inspection found, tell us here. <strong>Include a link to the official inspection report on the health department's website.</strong> We check every grade against the department's own record, so a message without that link cannot be investigated. For anything else, use the <a href="/contact/">contact page</a>.</p>
+<h2 id="report">Questions or comments about a grade?</h2>
+<p>We would like to hear them, whether a grade surprised you or a rule on this page does not seem right. For anything else, use the <a href="/contact/">contact page</a>.</p>
 ${contactFormHtml({ topic: 'grade', page: '/about/' })}
 ${CONTACT_SCRIPT}`;
   return renderPage({
@@ -326,7 +326,7 @@ ${CONTACT_SCRIPT}`;
       mainEntity: [
         ['How does DineScores grade restaurants?', "Each inspection is scored 0 to 100: the health department's own score where it publishes one, otherwise computed from the cited violations (5 points per priority, 2 per priority foundation, 1 per core). Problems written only in the inspector's notes take the same points off, and a closure or failed inspection caps the score. The grade blends the last three inspections (60/30/10): A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C."],
         ['What happens when a restaurant is cleared to reopen?', 'A closure that comes out of an inspection is an F, and the reopening after it counts as one of the three inspections, scored as a C when the department publishes no score for it. A place closed for a renovation, a new owner or the season keeps the grade it had.'],
-        ['What if I think a grade is wrong?', "Use the form at the end of the How grades work page, with a link to the official inspection report on the health department's website. Every grade is checked against the department's own record."],
+        ['Where can I ask a question about a grade?', "Use the form at the end of the How grades work page. If the question is about one inspection, include the link to the health department's own report of it, and the grade is checked against that record."],
         ['Where does DineScores get its data?', 'From official public restaurant inspection records published by city, county and state health departments.'],
         ['How often is DineScores updated?', 'Weekly.'],
       ].map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
@@ -336,11 +336,11 @@ ${CONTACT_SCRIPT}`;
 
 function contactPage(generated) {
   const title = 'Contact DineScores';
-  const description = 'Send DineScores a message: a grade you think is wrong (with the official inspection report link), a missing restaurant or city, the API or AI assistants, or anything else.';
+  const description = 'Send DineScores a message: a question or comment about a grade, a missing restaurant or city, the API or AI assistants, or anything else.';
   const body = `
 <h1>Contact DineScores</h1>
-<p>Questions, a grade you think is wrong, a city you want covered, or using the data in an app or AI assistant. We read every message.</p>
-<p><strong>Reporting a grade?</strong> Pick "A grade looks wrong" and paste the link to the official inspection report on the health department's website. We check every grade against the department's own record, so we cannot look into one without that link. <a href="/about/">How grades work</a> explains how each grade is worked out.</p>
+<p>Questions or comments about a grade, a city you want covered, or using the data in an app or AI assistant. We read every message.</p>
+<p><strong>About a grade?</strong> Pick "A question or comment about a grade". If it is about one inspection, the link to the health department's own report of it lets us check the grade against that record. <a href="/about/">How grades work</a> explains how each grade is worked out.</p>
 ${contactFormHtml({ page: '/contact/' })}
 <p class="mut">We keep what you type here and the time you sent it, for up to a year, only to answer you and fix the data. We do not keep your IP address. See the <a href="/privacy/">privacy policy</a>.</p>
 ${CONTACT_SCRIPT}`;
@@ -472,6 +472,12 @@ function robotsTxt() {
 User-agent: *
 Allow: /
 Disallow: /api/
+# The grade form on /about/ and the contact form take a restaurant or topic
+# in the query string; every restaurant page links its own copy. The pages
+# themselves stay open, their per-restaurant copies are the same page.
+Disallow: /about/?
+Disallow: /contact/?
+Disallow: /contact?
 
 Sitemap: ${SITE}/sitemap.xml
 `;
@@ -518,7 +524,7 @@ Grading: each inspection is scored 0 to 100 (the department's own score where pu
 - [Browse by state and city](${SITE}/inspections/)
 - [Interactive map](${SITE}/): every restaurant, filterable by grade
 - [API and MCP server](${SITE}/developers/): free, read-only, no key
-- [Contact](${SITE}/contact/): report a grade (with the official report link) or ask a question
+- [Contact](${SITE}/contact/): questions or comments about a grade, or anything else
 
 ## For AI assistants and agents
 

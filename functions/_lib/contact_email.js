@@ -44,7 +44,7 @@ function oneLine(s, max) {
 /** The e-mail for one stored message: { to, from, subject, text, html, reply_to? }. */
 export function buildContactEmail(record, { id = '', created = '', to = CONTACT_EMAIL_TO, from = CONTACT_EMAIL_FROM } = {}) {
   const label = TOPIC_LABELS[record.topic] || 'Something else';
-  const what = record.topic === 'grade' ? 'Grade report' : label;
+  const what = record.topic === 'grade' ? 'Grade question' : label;
   const about = record.restaurant ? `: ${oneLine(record.restaurant, 80)}` : '';
   const subject = `[DineScores] ${what}${about}`;
   const rows = [

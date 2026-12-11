@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage } from '../functions/_lib/seo.js';
-import { handleGet as restaurantGet, onRequestGet as restaurantRequest, renderRestaurant, nearbyRestaurants, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT } from '../functions/restaurant/[slug].js';
+import { handleGet as restaurantGet, onRequestGet as restaurantRequest, renderRestaurant, nearbyRestaurants, nearbyCells, NEARBY_CELL_SQL, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT } from '../functions/restaurant/[slug].js';
 import { handleGet as sitemapGet, onRequestGet as sitemapRequest, renderSitemap, shardEnd } from '../functions/sitemaps/[file].js';
 import { buildSeo, groupCities, loadCitySizes, loadDatabaseTotal, aboutCount, MIN_INDEXED_CITY, RESTAURANT_SITEMAP_SHARDS } from '../scripts/seo/build_seo.mjs';
 
@@ -62,10 +62,11 @@ await test('escaping: HTML and JSON-LD cannot be broken out of', () => {
   for (const m of page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(m[1]);
 });
 
-await test('restaurant page: a grade report link that names the page', () => {
+await test('restaurant page: questions about the grade go to How grades work, naming the page', () => {
   const page = renderRestaurant(ROW, [], null);
-  const m = page.match(/href="\/contact\/\?topic=grade&amp;restaurant=([^"]+)">Tell us<\/a>/);
-  assert.ok(m, 'links the contact form with the grade topic');
+  const m = page.match(/Questions or comments about this grade\? See <a href="\/about\/\?restaurant=([^"]+)" rel="nofollow">how DineScores grades work<\/a>/);
+  assert.ok(m, 'links How grades work, whose form gets the restaurant');
+  assert.ok(!/grade is wrong|misreads the inspection/.test(page));
   assert.equal(decodeURIComponent(m[1]), `https://dinescores.com${restaurantPath(ROW.id, ROW.name)}`);
 });
 
@@ -395,6 +396,9 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.ok(index.includes('<loc>https://dinescores.com/sitemaps/restaurants-ff.xml</loc>'));
   const robots = fs.readFileSync(path.join(out, 'robots.txt'), 'utf8');
   assert.match(robots, /Disallow: \/api\//);
+  assert.match(robots, /^Disallow: \/about\/\?$/m);
+  assert.match(robots, /^Disallow: \/contact\/\?$/m);
+  assert.doesNotMatch(robots, /^Disallow: \/about\/$/m);
   assert.match(robots, /Sitemap: https:\/\/dinescores.com\/sitemap.xml/);
   assert.match(fs.readFileSync(path.join(out, 'llms.txt'), 'utf8'), /^# DineScores/);
   assert.ok(fs.existsSync(path.join(out, 'about/index.html')));
@@ -426,13 +430,16 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
     && /renovation, a new owner or the off season, keeps the grade it had/.test(about));
   assert.ok(about.includes('id="report"') && about.includes('action="/api/contact"'), 'a grade form at the end');
   assert.ok(about.includes('<input type="hidden" name="topic" value="grade">'));
-  assert.match(about, /name="report_url"[^>]*required/);
-  assert.match(about, /Include a link to the official inspection report on the health department's website/);
+  assert.ok(about.includes('Questions or comments about a grade?') && !/Think a grade is wrong/.test(about), 'the form invites questions');
+  assert.ok(!/name="report_url"[^>]*required/.test(about), 'the report link is optional');
+  assert.match(about, /Paste it here and we can check the grade against it/);
+  assert.ok(!/is wrong\?|grade you think is wrong/.test(about), 'no "wrong" wording');
   const faq = JSON.parse(about.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.ok(faq.mainEntity.some(q => /cleared to reopen/.test(q.name)));
   const contact = fs.readFileSync(path.join(out, 'contact/index.html'), 'utf8');
   assert.ok(contact.includes('<select name="topic">') && contact.includes('value="grade"'));
-  assert.ok(!/name="report_url"[^>]*required/.test(contact), 'the link is required only once grade is picked');
+  assert.ok(!/name="report_url"[^>]*required/.test(contact), 'the report link is never required');
+  assert.ok(contact.includes('A question or comment about a grade') && !/grade looks wrong|grade you think is wrong/.test(contact));
   assert.ok(pages.includes('https://dinescores.com/contact/'));
   for (const page of [about, contact, dev, privacy]) assert.ok(page.includes('<a href="/contact/">Contact</a>'), 'footer link');
   // No owner's name or GitHub account on any page the build writes.
@@ -520,6 +527,67 @@ await test('nearby: no coordinates or a failing D1 means no section, never an er
   const broken = { prepare() { throw new Error('D1 down'); } };
   assert.deepEqual(await nearbyRestaurants(broken, ROW), []);
   assert.ok(!renderRestaurant(ROW, [], null, [], []).includes('Nearby restaurants'));
+});
+
+await test('nearby: the box is read cell by cell on idx_restaurants_cell, and alone without it', async () => {
+  const places = [place(1, 0.0005, 0), place(2, 0.0001, 0), place(3, 0, 0.0003)];
+  const db = boxDb(places);
+  await nearbyRestaurants(db, ROW);
+  const first = db.calls[0];
+  assert.match(first.sql, /INDEXED BY idx_restaurants_cell/);
+  const own = Math.trunc((ROW.lat + 90) * 200) * 100000 + Math.trunc((ROW.lng + 180) * 200);
+  const listed = first.sql.match(/\) IN \(([\d,]+)\)/)[1].split(',').map(Number);
+  assert.ok(listed.includes(own), "the restaurant's own cell is read");
+  assert.ok(listed.length <= 9, `a 0.15-mile box touches a few cells, not ${listed.length}`);
+  assert.ok(first.sql.includes(`(${NEARBY_CELL_SQL}) IN (`), 'the indexed expression, written as indexed');
+
+  // Before the index exists the cell read fails; the box is read alone once
+  // per radius after that, and the page still lists its neighbours.
+  const noIndex = boxDb(places);
+  const prepare = noIndex.prepare.bind(noIndex);
+  noIndex.prepare = sql => {
+    if (/INDEXED BY/.test(sql)) throw new Error('no such index: idx_restaurants_cell');
+    return prepare(sql);
+  };
+  const near = await nearbyRestaurants(noIndex, ROW);
+  assert.deepEqual(near.map(n => n.name), ['Place 2', 'Place 3', 'Place 1']);
+  assert.equal(noIndex.calls.length, 3);
+  assert.ok(noIndex.calls.every(c => !/INDEXED BY/.test(c.sql)));
+});
+
+await test('nearby: the cells cover every pin in the box, as SQLite computes them', async () => {
+  const zlib = await import('node:zlib');
+  const seedSql = zlib.gunzipSync(fs.readFileSync(new URL('../data/d1_seed_2026-12-11_restaurant_cells.sql.gz', import.meta.url))).toString();
+  assert.ok(seedSql.includes(`idx_restaurants_cell ON restaurants((${NEARBY_CELL_SQL}))`), 'the seed indexes NEARBY_CELL_SQL');
+  const pipeline = fs.readFileSync(new URL('../dinescores_pipeline.py', import.meta.url), 'utf8');
+  assert.ok(pipeline.includes(`idx_restaurants_cell ON restaurants((${NEARBY_CELL_SQL}))`), 'D1_SCHEMA_SQL indexes NEARBY_CELL_SQL');
+  assert.equal(nearbyCells(10, 9, 0, 1), null);
+  assert.equal(nearbyCells(-91, 0, 0, 1), null);
+  assert.equal(nearbyCells(40, 41, -100, -99), null, 'too many cells: the box alone');
+  let DatabaseSync;
+  try { ({ DatabaseSync } = await import('node:sqlite')); } catch { return; }
+  const sq = new DatabaseSync(':memory:');
+  sq.exec('CREATE TABLE restaurants (id TEXT PRIMARY KEY, lat REAL, lng REAL)');
+  sq.exec(`CREATE INDEX idx_restaurants_cell ON restaurants((${NEARBY_CELL_SQL}))`);
+  const ins = sq.prepare('INSERT INTO restaurants VALUES (?, ?, ?)');
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 20000; i++) ins.run(`r${i}`, 32.7 + rnd() * 0.2, -96.9 + rnd() * 0.2);
+  // pins exactly on cell edges
+  for (let i = 0; i < 40; i++) ins.run(`e${i}`, 32.75 + i * 0.005, -96.85 + i * 0.005);
+  const plan = sq.prepare(`EXPLAIN QUERY PLAN SELECT id FROM restaurants INDEXED BY idx_restaurants_cell
+    WHERE (${NEARBY_CELL_SQL}) IN (1,2) AND lat BETWEEN ? AND ?`).all(0, 1);
+  assert.ok(plan.some(p => /USING INDEX idx_restaurants_cell/.test(p.detail)));
+  for (let k = 0; k < 60; k++) {
+    const la = 32.72 + rnd() * 0.16, lo = -96.88 + rnd() * 0.16, d = [0.002, 0.009, 0.04][k % 3];
+    const box = [la - d, la + d, lo - d * 1.2, lo + d * 1.2];
+    if (k % 5 === 0) box.splice(0, 4, 32.75, 32.75 + 2 * d, -96.85, -96.85 + 2.4 * d); // edges on cell edges
+    const cells = nearbyCells(...box);
+    const viaCells = sq.prepare(`SELECT id FROM restaurants INDEXED BY idx_restaurants_cell
+      WHERE (${NEARBY_CELL_SQL}) IN (${cells.join(',')}) AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? ORDER BY id`).all(...box);
+    const viaBox = sq.prepare('SELECT id FROM restaurants WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? ORDER BY id').all(...box);
+    assert.deepEqual(viaCells.map(r => r.id), viaBox.map(r => r.id));
+  }
 });
 
 await test('restaurant page: lists nearby restaurants with grades, distance and escaped links', async () => {

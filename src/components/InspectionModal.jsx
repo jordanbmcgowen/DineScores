@@ -8,6 +8,7 @@ import { findingTitle, severityLabel } from '../findingText.js';
 import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount } from '../findings.js';
 import { detailsSource, agencyStart } from '../detailsRequest.js';
 import { sourceLag } from '../sourceLag.js';
+import { officialScoreText } from '../officialScore.js';
 import { track, restaurantParams } from '../analytics.js';
 
 // Issue-type tiles on the card, keyed by the record's `inf` categories.
@@ -389,7 +390,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                 )}
                 {selected && (selected.type || selected.os != null) && (
                   <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400 truncate">
-                    {[selected.type, selected.os != null && selected.os !== '' ? `Official score ${selected.os}` : '']
+                    {[selected.type, officialScoreText(detail?.src ?? r.src, selected.os)]
                       .filter(Boolean).join(' · ')}
                   </p>
                 )}
@@ -595,7 +596,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                             </div>
                           ) : (
                             <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
-                              {[insp.type, insp.os != null && insp.os !== '' ? `Official score ${insp.os}` : '', Array.isArray(insp.v)
+                              {[insp.type, officialScoreText(detail?.src ?? r.src, insp.os), Array.isArray(insp.v)
                                 ? (findingCount(insp.v) ? plural(findingCount(insp.v), 'finding')
                                   : emptyFindingsNote(insp) === 'clean' ? 'No findings'
                                     : emptyFindingsNote(insp) === 'reopened' ? 'Reopened after a closure: a C' : '')
@@ -631,11 +632,14 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
             <p className="px-2 text-[11.5px] text-slate-500 dark:text-slate-400">
               Data: {(detail?.src ?? r.src) || 'official health department records'}
               {' · '}
+              {/* How grades work, with the restaurant prefilled in the question
+                  form at the end of that page (owner, 2026-12-11: it read
+                  "Think this grade is wrong?" and went to the contact page). */}
               <a
                 className="underline"
-                href={`/contact/?topic=grade&restaurant=${encodeURIComponent(r.i ? `https://dinescores.com/restaurant/${r.i}` : [r.n, r.c, r.s].filter(Boolean).join(', '))}`}
+                href={`/about/?restaurant=${encodeURIComponent(r.i ? `https://dinescores.com/restaurant/${r.i}` : [r.n, r.c, r.s].filter(Boolean).join(', '))}`}
               >
-                Think this grade is wrong?
+                Questions? See how grades work
               </a>
             </p>
           </div>

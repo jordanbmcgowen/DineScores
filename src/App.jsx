@@ -4,6 +4,7 @@ import { bboxParam } from './areaGrid.js';
 import { probeApi, fetchBboxFromApi, fetchAreaFromApi, fetchRestaurantDetail, fetchMapCells } from './api.js';
 import { showCells, filterCells, countInBounds, boxCovered } from './mapCells.js';
 import { PLACES, PLACE_BY_ID, PLACES_ENVELOPE, inBox, placeContains } from './places.js';
+import { indexCities, mergeCities, median, areaLabel as cityAreaLabel } from './areaSearch.js';
 import GradeBadge from './components/GradeBadge.jsx';
 import RestaurantMap from './components/RestaurantMap.jsx';
 import InspectionModal from './components/InspectionModal.jsx';
@@ -18,6 +19,10 @@ import { newestByArea } from './sourceLag.js';
 import { reopenedLabel } from './reopened.js';
 import { facilityKindLabel } from './facilityKind.js';
 import { track, setUserProperties, restaurantParams, cleanSearchTerm, deepLinkVia } from './analytics.js';
+
+// A picked city or metro with fewer pins loaded than this is framed again
+// once its roster arrives from D1
+const REFRAME_BELOW = 20;
 
 // Below this zoom the embedded overview is enough; above it, lazy-load the
 // uncapped records for whatever is in view from the D1 API.
@@ -66,12 +71,22 @@ export default function App() {
 
   // Filters
   const [cityFilter, setCityFilter] = useState('all');
+  // The picked city's state ('TX'), so Arlington TX is not Arlington VA;
+  // null for a city of the loaded records with no state
+  const [cityStateFilter, setCityStateFilter] = useState(null);
   const [metroFilter, setMetroFilter] = useState(null);
   // A named area that is not a city in the data (Seaside, WaterColor, ...):
   // a place id from places.js, matched on coordinates. Mutually exclusive
   // with city/metro, like city is with metro.
   const [placeFilter, setPlaceFilter] = useState(null);
   const activePlace = placeFilter ? PLACE_BY_ID[placeFilter] || null : null;
+  // The selected city's key in loadedAreasRef ('c:<city>|<state>')
+  const cityKey = cityFilter !== 'all' ? `c:${cityFilter}|${cityStateFilter || ''}` : null;
+  // Bumped when an area is picked (and again when a sparse one's roster
+  // arrives): the map frames the area. Clearing the area leaves the camera.
+  const [fitKey, setFitKey] = useState(0);
+  // The database's city index (/api/cities), what the search box offers
+  const [cityIndex, setCityIndex] = useState(null);
   const [gradeFilter, setGradeFilter] = useState([]);
   const [infractionFilter, setInfractionFilter] = useState([]);
 
@@ -298,7 +313,7 @@ export default function App() {
     }
   }, [nearMe, applyUserPos, handleGeolocateError]);
   // Any other filter or a search is a different question: Near me steps aside
-  const otherFilters = `${cityFilter}|${metroFilter}|${placeFilter}|${gradeFilter.join('')}|${infractionFilter.join('')}|${debouncedSearch}`;
+  const otherFilters = `${cityFilter}|${cityStateFilter}|${metroFilter}|${placeFilter}|${gradeFilter.join('')}|${infractionFilter.join('')}|${debouncedSearch}`;
   const otherFiltersRef = useRef(otherFilters);
   useEffect(() => {
     if (otherFiltersRef.current === otherFilters) return;
@@ -395,11 +410,12 @@ export default function App() {
     // restaurants that was 185 MB of JSON per visit and a 3.8 GB page: every
     // iPhone browser killed the tab within 20 seconds of opening the site
     // ("Can't open this page"), with no interaction at all.
-    probeApi().then(total => {
-      if (!total) return;
+    probeApi().then(probe => {
+      if (!probe) return;
       apiAvailableRef.current = true;
       setApiReady(true);
-      setDbTotal(total);
+      setDbTotal(probe.total);
+      setCityIndex(indexCities(probe.cities));
       // The zoomed-out map's true totals (one small, edge-cached request)
       fetchMapCells().then(cells => { if (cells) setMapCells(cells); });
     });
@@ -410,10 +426,11 @@ export default function App() {
   const poolUseRef = useRef({});
   poolUseRef.current = {
     city: cityFilter !== 'all' ? cityFilter : null,
+    state: cityFilter !== 'all' ? cityStateFilter : null,
     metro: metroFilter,
     place: activePlace,
-    areaKey: metroFilter ? `m:${metroFilter}` : cityFilter !== 'all' ? `c:${cityFilter}`
-      : activePlace ? `p:${activePlace.id}` : null,
+    areaKey: metroFilter ? `m:${metroFilter}` : cityKey
+      || (activePlace ? `p:${activePlace.id}` : null),
     ids: [preview?.i, selectedRestaurant?.i].filter(Boolean),
   };
 
@@ -454,6 +471,7 @@ export default function App() {
             boxAround(lastPosRef.current, NEAR_RADIUS_M + 300),
           ],
           city: use.city,
+          state: use.state,
           metro: use.metro,
           inPlace: use.place ? (lat, lng) => placeContains(use.place, lat, lng) : null,
           ids: new Set(use.ids),
@@ -483,21 +501,33 @@ export default function App() {
   // Selecting a city or metro eagerly loads its COMPLETE roster (lite records,
   // one time per area) so the view isn't limited to the embedded per-city cap.
   useEffect(() => {
-    const area = metroFilter ? { metro: metroFilter } : (cityFilter !== 'all' ? { city: cityFilter } : null);
+    const area = metroFilter ? { metro: metroFilter }
+      : (cityFilter !== 'all' ? { city: cityFilter, state: cityStateFilter } : null);
     if (!area || !apiAvailableRef.current) return;
-    const key = metroFilter ? `m:${metroFilter}` : `c:${cityFilter}`;
+    const key = metroFilter ? `m:${metroFilter}` : cityKey;
     if (loadedAreasRef.current.has(key)) return;
     loadedAreasRef.current.add(key);
-    setLoadingArea(area.metro || area.city);
+    const label = area.metro || cityAreaLabel(area.city, area.state);
+    // A town the browser holds only a few pins of (any city of the index can
+    // be picked now, not just the big ones) had little to frame: frame it
+    // again once its roster is in.
+    const inArea = area.metro ? r => r.m === area.metro
+      : r => r.c === area.city && (!area.state || r.s === area.state);
+    let held = 0;
+    for (const r of poolRef.current) {
+      if (r.lt && r.ln && inArea(r) && ++held >= REFRAME_BELOW) break;
+    }
+    setLoadingArea(label);
     fetchAreaFromApi(area).then(records => {
       mergeRecords(records);
-      setLoadingArea(prev => (prev === (area.metro || area.city) ? null : prev));
+      setLoadingArea(prev => (prev === label ? null : prev));
       if (records.length === 0) loadedAreasRef.current.delete(key); // allow retry
+      else if (held < REFRAME_BELOW && poolUseRef.current.areaKey === key) setFitKey(k => k + 1);
     }).catch(() => {
       loadedAreasRef.current.delete(key);
-      setLoadingArea(prev => (prev === (area.metro || area.city) ? null : prev));
+      setLoadingArea(prev => (prev === label ? null : prev));
     });
-  }, [cityFilter, metroFilter, mergeRecords, apiReady]);
+  }, [cityFilter, cityStateFilter, cityKey, metroFilter, mergeRecords, apiReady]);
 
   // Selecting a place eagerly loads everything inside its bounding box, so
   // the full D1 roster appears (the embedded per-city cap leaves most of a
@@ -624,17 +654,24 @@ export default function App() {
     }).catch(() => { nearFetchRef.current = null; nearCellsRef.current = null; });
   }, [userPos, apiReady, mergeRecords]);
 
-  // City/metro chips derived from the live dataset, largest first
-  const cityOptions = useMemo(() => {
-    const cityCounts = new Map();
-    const metroCounts = new Map();
+  // What the search box offers besides the city index: the loaded records'
+  // metro areas (50+ records) and cities (by city and state, for towns the
+  // index leaves out), and every named place (places.js), even with no
+  // record loaded: its roster lives in D1 and loads on selection.
+  const areaOptions = useMemo(() => {
+    const metros = new Map();
+    const cities = new Map();
     const placeCounts = new Map();
+    const tally = (map, key, init, r) => {
+      let e = map.get(key);
+      if (!e) map.set(key, e = { ...init, n: 0, lats: [], lngs: [], states: new Map() });
+      e.n++;
+      if (r.lt && r.ln) { e.lats.push(r.lt); e.lngs.push(r.ln); }
+      if (r.s) e.states.set(r.s, (e.states.get(r.s) || 0) + 1);
+    };
     for (const r of allData) {
-      if (r.m) {
-        metroCounts.set(r.m, (metroCounts.get(r.m) || 0) + 1);
-      } else if (r.c) {
-        cityCounts.set(r.c, (cityCounts.get(r.c) || 0) + 1);
-      }
+      if (r.m) tally(metros, r.m, { metro: r.m }, r);
+      if (r.c) tally(cities, `${r.c}|${r.s || ''}`, { city: r.c, state: r.s || null }, r);
       // Places are geographic: count by coordinates (envelope pre-check
       // keeps this to a handful of records per pass).
       if (r.lt && r.ln && inBox(PLACES_ENVELOPE, r.lt, r.ln)) {
@@ -643,38 +680,49 @@ export default function App() {
         }
       }
     }
-    // Every place is offered even with zero loaded records — its roster
-    // lives in D1 and loads on selection (or isn't covered yet at all).
-    const places = PLACES.map(p => ({
-      label: p.label, city: 'all', metro: null, place: p.id,
-      aliases: p.aliases, n: placeCounts.get(p.id) || 0,
-    }));
-    const entries = [
-      ...[...cityCounts].map(([c, n]) => ({ label: c, city: c, metro: null, n })),
-      ...[...metroCounts].map(([m, n]) => ({ label: m, city: 'all', metro: m, n })),
-    ].filter(e => e.n >= 50).sort((a, b) => b.n - a.n);
-    // Metro member cities as drill-down chips after the aggregate chips
-    const metroCities = new Map();
-    for (const r of allData) {
-      if (r.m && r.c) metroCities.set(r.c, (metroCities.get(r.c) || 0) + 1);
-    }
-    const drill = [...metroCities]
-      .filter(([, n]) => n >= 200)
-      .sort((a, b) => b[1] - a[1])
-      .map(([c]) => ({ label: c, city: c, metro: null }));
-    return [{ label: 'All Cities', city: 'all', metro: null }, ...entries, ...drill, ...places];
+    // The median pin: a stray pin hundreds of miles off cannot move it
+    const centre = e => ({ lat: median(e.lats), lng: median(e.lngs) });
+    const topState = e => [...e.states].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    return {
+      metros: [...metros.values()].filter(e => e.n >= 50).map(e => ({
+        label: e.metro, metro: e.metro, state: topState(e), n: e.n, ...centre(e),
+      })),
+      cities: [...cities.values()].map(e => ({ city: e.city, state: e.state, n: e.n, ...centre(e) })),
+      places: PLACES.map(p => ({
+        label: p.label, place: p.id, state: p.state || null, aliases: p.aliases,
+        n: placeCounts.get(p.id) || 0,
+        lat: (p.bbox.s + p.bbox.n) / 2, lng: (p.bbox.w + p.bbox.e) / 2,
+      })),
+    };
   }, [allData]);
+  const searchAreas = useMemo(() => ({
+    cities: mergeCities(cityIndex, areaOptions.cities),
+    metros: areaOptions.metros,
+    places: areaOptions.places,
+  }), [cityIndex, areaOptions]);
 
   // One call sets the whole area selection consistently: a city, a metro or
-  // a place, never two at once. Used by search suggestions.
+  // a place, never two at once. Picked from the search box's suggestions
+  // (the city dropdown is gone since 2026-12-11).
   const selectArea = useCallback((opt) => {
     track('select_area', {
       area: opt.label || opt.metro || opt.city || '',
       area_type: opt.place ? 'place' : opt.metro ? 'metro' : 'city',
     });
-    setCityFilter(opt.place ? 'all' : (opt.city || 'all'));
+    const isCity = !opt.place && !opt.metro && !!opt.city && opt.city !== 'all';
+    setCityFilter(isCity ? opt.city : 'all');
+    setCityStateFilter(isCity ? (opt.state || null) : null);
     setMetroFilter(opt.place ? null : (opt.metro || null));
     setPlaceFilter(opt.place || null);
+    setFitKey(k => k + 1);
+  }, []);
+
+  // The search box's area pill: back to every area, camera where it is
+  const clearArea = useCallback(() => {
+    setCityFilter('all');
+    setCityStateFilter(null);
+    setMetroFilter(null);
+    setPlaceFilter(null);
   }, []);
 
   // Filtered + sorted data
@@ -689,7 +737,7 @@ export default function App() {
 
     // City filter
     if (cityFilter !== 'all') {
-      data = data.filter(r => r.c === cityFilter);
+      data = data.filter(r => r.c === cityFilter && (!cityStateFilter || r.s === cityStateFilter));
     }
     // Metro filter
     if (metroFilter) {
@@ -753,7 +801,7 @@ export default function App() {
     }
 
     return sorted;
-  }, [nearList, allData, cityFilter, metroFilter, activePlace, gradeFilter, infractionFilter, debouncedSearch, sortBy, userPos]);
+  }, [nearList, allData, cityFilter, cityStateFilter, metroFilter, activePlace, gradeFilter, infractionFilter, debouncedSearch, sortBy, userPos]);
 
   // The list and header count mirror the VISIBLE map exactly, at every zoom
   // (the map reports bounds that exclude the sidebar/header/sheet overlays).
@@ -791,15 +839,18 @@ export default function App() {
     () => (shownCells ? countInBounds(shownCells, mapView ? mapView.bounds : null) : null),
     [shownCells, mapView]);
 
-  // Camera signals: a city/metro/place change re-frames the map to that area
-  // (fitSignal — a place fits to its own bounding box, so it frames correctly
-  // even before any of its records have loaded); grade/issue/search changes
-  // only ever zoom OUT to the nearest match if none is on screen
-  // (narrowSignal). Sort and lazy-load merges never move the camera.
-  const fitSignal = `${cityFilter}|${metroFilter}|${placeFilter}`;
+  // Camera signals: picking a city/metro/place re-frames the map to that
+  // area (fitSignal, i.e. fitKey — a place fits to its own bounding box, so
+  // it frames correctly even before any of its records have loaded);
+  // clearing it leaves the camera alone. Grade/issue/search changes only
+  // ever zoom OUT to the nearest match if none is on screen (narrowSignal).
+  // Sort and lazy-load merges never move the camera.
+  const fitSignal = fitKey;
   const fitBox = activePlace ? activePlace.bbox : null;
-  // The area currently narrowing the list, for empty states and such
-  const areaLabel = activePlace ? activePlace.label : (metroFilter || (cityFilter !== 'all' ? cityFilter : null));
+  // The area currently narrowing the list: the search box's pill, empty
+  // states and such
+  const areaLabel = activePlace ? activePlace.label
+    : (metroFilter || (cityFilter !== 'all' ? cityAreaLabel(cityFilter, cityStateFilter) : null));
   const narrowSignal = `${gradeFilter.join('')}|${infractionFilter.join('')}|${debouncedSearch}`;
 
   // Full report, with where it was opened from
@@ -1002,7 +1053,9 @@ export default function App() {
             onChange={setSearchTerm}
             count={dbTotal ?? allData.length}
             allData={allData}
-            cityOptions={cityOptions}
+            areas={searchAreas}
+            area={areaLabel ? { label: areaLabel } : null}
+            onClearArea={clearArea}
             origin={searchOrigin}
             onPickRestaurant={r => focusRestaurant(r, { via: 'search' })}
             onPickArea={selectArea}
@@ -1031,13 +1084,6 @@ export default function App() {
 
         {/* Filter rail */}
         <FilterBar
-          cityOptions={cityOptions}
-          cityFilter={cityFilter}
-          setCityFilter={setCityFilter}
-          metroFilter={metroFilter}
-          setMetroFilter={setMetroFilter}
-          placeFilter={placeFilter}
-          setPlaceFilter={setPlaceFilter}
           gradeFilter={gradeFilter}
           toggleGrade={toggleGrade}
           infractionFilter={infractionFilter}

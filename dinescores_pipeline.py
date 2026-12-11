@@ -34167,7 +34167,9 @@ def _up_record(rep, entry_id, doc_name=''):
     rec = {
         'name': name, 'address': _tp_title(rep['street']), 'city': 'University Park', 'state': 'TX',
         'zip': rep['zip'], 'latitude': None, 'longitude': None, 'inspection_date': rep['date'],
-        'original_score': rep['total'], 'risk_score': max(0, 100 - rep['total']),
+        # The card prints original_score as "Official score": ship the form's
+        # 100 - demerits, as Dallas does, not the demerit total (a 90 read as 10).
+        'original_score': max(0, 100 - rep['total']), 'risk_score': max(0, 100 - rep['total']),
         'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
         'total_violations': len(violations), 'violations': violations + notes,
         'inspection_type': 'Inspection', 'results': '',
@@ -37150,7 +37152,12 @@ CREATE TABLE IF NOT EXISTS restaurants (
 CREATE INDEX IF NOT EXISTS idx_restaurants_city ON restaurants(city);
 CREATE INDEX IF NOT EXISTS idx_restaurants_geo ON restaurants(lat, lng);
 CREATE INDEX IF NOT EXISTS idx_restaurants_name ON restaurants(name);
+-- The search box's nationwide name search (functions/api/restaurants.js).
+CREATE INDEX IF NOT EXISTS idx_restaurants_name_nocase ON restaurants(name COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_restaurants_metro ON restaurants(metro);
+-- The restaurant page's Nearby box (functions/restaurant/[slug].js,
+-- NEARBY_CELL_SQL): a 0.005-degree grid cell, written exactly as the query does.
+CREATE INDEX IF NOT EXISTS idx_restaurants_cell ON restaurants((CAST((lat + 90.0) * 200 AS INTEGER) * 100000 + CAST((lng + 180.0) * 200 AS INTEGER)));
 CREATE TABLE IF NOT EXISTS inspections (
   id TEXT PRIMARY KEY,
   restaurant_id TEXT NOT NULL,
