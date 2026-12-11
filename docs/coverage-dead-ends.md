@@ -37,17 +37,27 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Mid-Michigan District (Clinton, Gratiot, Montcalm) | 80% of routine visits have empty checklists and no flag. | 2026-12-06 | 2027-03-06 |
 | Genesee County MI (Flint) | FetchGIS map (PHP session + WMS); not tried yet. | 2026-12-06 | 2026-12-20 |
 | Oklahoma City, Tulsa (city sites) | Covered by Oklahoma's state site. | 2026-11-30 | none |
-| Pasadena CA | JSON permits plus SSRS PDF reports; not tried. | 2026-11-02 | 2027-01-02 |
+| Pasadena CA | The inspection site is a Blazor app (a live connection per visitor, no plain requests); the old JSON permits and SSRS reports are gone. | 2026-12-11 | 2027-03-11 |
 | Sugar Land TX | A quarterly PDF table (the Texas PDF-report thread, in progress). | 2026-12-11 | 2027-01-11 |
 | Galveston County TX | Salesforce guest site with scores only; newest posting October 2026. | 2026-12-11 | 2027-01-11 |
 | Laredo TX | Tyler publicportals frozen at 2026-01-30; `inspectionsData` answers 500. | 2026-12-11 | 2027-03-11 |
 | Odessa / Ector County TX | The inspection portal answers 404. | 2026-12-11 | 2027-03-11 |
 | Irving TX | Live page behind a Cloudflare challenge; the ArcGIS layers are abandoned snapshots. | 2026-12-11 | 2027-03-11 |
 | Grand Prairie TX | Letter grades only, no ids or dates, not updated. | 2026-12-11 | 2027-03-11 |
-| Kern, Contra Costa CA | Answer 403 to cloud containers. | 2026-12-03 | 2027-03-03 |
-| Riverside County CA | Cloudflare challenge. | 2026-12-03 | 2027-03-03 |
-| San Mateo CA | Salesforce site; not tried. | 2026-12-03 | 2026-12-20 |
+| Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
+| Contra Costa County CA | Reachable again from cloud containers: a postback search (name, city, ZIP) and one report PDF per inspection with the placard. Buildable; next in the California thread. | 2026-12-11 | 2026-12-18 |
+| Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
+| Santa Barbara, Humboldt CA | Accela; inspections need a login. | 2026-12-11 | 2027-03-11 |
+| Shasta County CA (Redding) | The county's inspection site resets every connection from a cloud container; its main site answers 403. Needs an ordinary network. | 2026-12-11 | 2027-02-11 |
+| Butte, Monterey CA | Reports are online but both sites answer 403 to cloud containers. | 2026-12-11 | 2027-02-11 |
+| San Joaquin County CA | The public search answers no rows for any query. | 2026-12-11 | 2027-02-11 |
+| Stanislaus County CA | Scanned reports only (candidates for reading images). | 2026-12-11 | 2027-03-11 |
+| Tulare County CA | One score-only PDF for the current month, in a DAM viewer; nothing older. | 2026-12-11 | 2027-03-11 |
+| Kings, Sutter CA | One PDF per facility (Kings: latest report only; Sutter: reports by letter); not tried. | 2026-12-11 | 2027-01-11 |
+| El Dorado County CA | Hedgerow tenant stale (newest inspection 2026-06-01). | 2026-12-11 | 2027-02-11 |
+| Long Beach CA | Publishes closures only. | 2026-12-11 | 2027-06-11 |
+| Santa Cruz, Lake County CA (MHD `santa-cruz-ca`, `ca-lakecounty`) | Portal tenants not sampled yet; probe through the relay when no refresh is running. | 2026-12-11 | 2026-12-18 |
 | Gloucester County NJ | Tyler EnerGov: inspections module answers nothing publicly. | 2026-12-03 | 2027-03-03 |
 | St. Louis County MO | Site answers 403 to cloud clients. | 2026-12-03 | 2027-03-03 |
 | St. Charles MO, Jefferson County MO | citizenserve reports behind reCAPTCHA. | 2026-12-06 | 2027-06-06 |
@@ -80,3 +90,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Bell County TX | 2026-12-11 | The district's weekly report PDFs (Killeen, Temple, Belton, Harker Heights). |
 | Victoria County TX | 2026-12-11 | The weekly report PDFs, found by document id (Victoria, Cuero, Yoakum, Port Lavaca). |
 | Brazos County TX | 2026-12-11 | The district's Inspect2Go report PDFs (Bryan, College Station, Navasota). |
+| San Mateo County CA | 2026-12-11 | The county's Salesforce search, read through its guest Apex class. |
