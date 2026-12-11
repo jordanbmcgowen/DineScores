@@ -120,7 +120,7 @@ class BaltimorePortalTest(unittest.TestCase):
                    '& PIZZA': [('2026-11-25', 'monitoring')]}
         pages = {'closure': _pages('closure'), 'followup': _pages('followup'), 'monitoring': _pages('monitoring')}
         # the monitoring fixture is dated 2026-05-08: listed as 2026-11-25 it is unread and held
-        with mock.patch.object(dp, '_bal_list', return_value=facilities), \
+        with mock.patch.object(dp, '_bal_list', return_value=(facilities, [])), \
                 mock.patch.object(dp, '_bal_open', side_effect=lambda s, f: f['name']), \
                 mock.patch.object(dp, '_bal_reports', side_effect=lambda d: reports[d]), \
                 mock.patch.object(dp, '_bal_pdf', side_effect=lambda s, d, ctl: ctl), \
@@ -134,6 +134,60 @@ class BaltimorePortalTest(unittest.TestCase):
         self.assertEqual([(r['name'], r['inspection_date'], r['risk_score']) for r in out],
                          [('7-Eleven', '2026-12-03', 65)])
         self.assertIn('2026-11-25', held)
+
+    def _list(self, fails):
+        """_bal_list over three ZIPs; fails[zip] = how many reads of it fail."""
+        tries = {}
+
+        def read(zip5):
+            tries[zip5] = tries.get(zip5, 0) + 1
+            if tries[zip5] <= fails.get(zip5, 0):
+                return None
+            return [{'name': f'PLACE {zip5}', 'address': '1 MAIN ST', 'code': 'RESTAURANT',
+                     'district': '01', 'ctl': 'ctl02'}]
+        with mock.patch.object(dp, 'BAL_ZIPS', ('21201', '21202', '21231')), \
+                mock.patch.object(dp, 'BAL_MIN_FACILITIES', 1), \
+                mock.patch.object(dp, '_bal_list_zip', side_effect=read), \
+                mock.patch.object(dp.time, 'sleep'):
+            return dp._bal_list(), tries
+
+    def test_list_zip_read_again_alone(self):
+        # 2026-12-11: 21201 timed out beside five other ZIPs and the whole list was lost
+        (facilities, unread), tries = self._list({'21201': 1})
+        self.assertEqual(unread, [])
+        self.assertEqual(len(facilities), 3)
+        self.assertEqual(tries['21201'], 2)
+
+    def test_list_zip_still_unread_ships_the_rest(self):
+        (facilities, unread), _ = self._list({'21201': 2})
+        self.assertEqual(unread, ['21201'])
+        self.assertEqual(sorted(f['zip'] for f in facilities.values()), ['21202', '21231'])
+
+    def test_list_raises_when_many_zips_unread(self):
+        with mock.patch.object(dp, 'BAL_LIST_UNREAD_MAX', 1):
+            with self.assertRaises(RuntimeError):
+                self._list({'21201': 2, '21202': 2})
+
+    def test_fetch_holds_an_unread_zip(self):
+        facilities = {('& PIZZA', '1201 S CHARLES ST'): {'name': '& PIZZA', 'address': '1201 S CHARLES ST',
+                                                         'code': 'RESTAURANT', 'zip': '21230'}}
+        saved = (dict(dp._GROUP_STATUS), dict(dp._GROUP_NOTES))
+        try:
+            with mock.patch.object(dp, '_bal_list', return_value=(facilities, ['21201'])), \
+                    mock.patch.object(dp, '_bal_open', side_effect=lambda s, f: f['name']), \
+                    mock.patch.object(dp, '_bal_reports', return_value=[]), \
+                    mock.patch.object(dp, '_hold_window_start') as hold:
+                out = dp.fetch_baltimore(since_date='2026-11-15')
+                status = dp._GROUP_STATUS.get(dp.BAL_GROUP)
+        finally:
+            dp._GROUP_STATUS.clear()
+            dp._GROUP_STATUS.update(saved[0])
+            dp._GROUP_NOTES.clear()
+            dp._GROUP_NOTES.update(saved[1])
+        self.assertEqual(out, [])
+        self.assertEqual(hold.call_args.kwargs['key'], 'zip:21201')
+        self.assertEqual(status[0], 'error')
+        self.assertIn('21201', status[1])
 
     def test_registered(self):
         self.assertIn(dp.BAL_SOURCE, jev_reader.SOURCE_TIER_SCORE_SOURCES)

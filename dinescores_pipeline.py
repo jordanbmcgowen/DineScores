@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 from collections import Counter as collections_Counter
-from urllib.parse import urlencode, quote, urljoin
+from urllib.parse import urlencode, quote, urljoin, urlsplit
 from urllib.parse import unquote as urllib_unquote
 
 import requests
@@ -1778,6 +1778,42 @@ class _PortalSession(requests.Session):
         if extra:
             kw['headers'] = {**(kw.get('headers') or {}), **extra}
         return super().request(method, url, **kw)
+
+
+_DIRECT_REFUSED = set()              # hosts that refused a direct connection this run
+_DIRECT_REFUSED_LOCK = threading.Lock()
+
+
+class _RelayFallbackSession(requests.Session):
+    """Direct first; through the relay once the host refuses a connection.
+
+    Marion County IN and Oklahoma answered GitHub's runners on some runs and
+    timed out connecting on every request of others (Oklahoma from 05:29 UTC
+    on 2026-12-10, all 77 counties; Marion on four runs from 2026-12-03),
+    while a fetch from Cloudflare, the relay's, reached both (probed
+    2026-12-11). A host that refuses one connection goes through the relay
+    for the rest of the run, from every session. Without a relay configured,
+    or on a TLS error, the failure stands as before."""
+
+    def request(self, method, url, **kw):
+        host = urlsplit(url).hostname or ''
+        if host not in _DIRECT_REFUSED:
+            try:
+                return super().request(method, url, **kw)
+            except requests.exceptions.SSLError:
+                raise
+            except requests.exceptions.ConnectionError as e:
+                if _relay(url)[0] == url:
+                    raise                        # no relay to fall back on
+                with _DIRECT_REFUSED_LOCK:
+                    if host not in _DIRECT_REFUSED:
+                        _DIRECT_REFUSED.add(host)
+                        log.warning(f"Relay: {host} refused a direct connection "
+                                    f"({type(e).__name__}); its requests go through the relay")
+        relayed, kw['params'], extra = _relay(url, kw.get('params'))
+        if extra:
+            kw['headers'] = {**(kw.get('headers') or {}), **extra}
+        return super().request(method, relayed, **kw)
 
 
 def _wants_portal_sources(cities):
@@ -27118,7 +27154,7 @@ class _OKSession:
     """One portal session walking one county's grid."""
     def __init__(self, county):
         self.county = str(county)
-        self.s = requests.Session()
+        self.s = _RelayFallbackSession()     # no cookie needed: the relay drops them
         self.s.headers.update({'User-Agent': CHROME_UA})
 
     def _post(self, page, extra):
@@ -28882,6 +28918,16 @@ BAL_LIST_WORKERS = 6
 BAL_WORKERS = 4
 BAL_TIMEOUT = 120
 BAL_RETRIES = 3
+# A list page posts the whole result set back as view state: 21201's pages
+# took 55 s each unloaded from a cloud container (2026-12-11) and failed three
+# tries of 120 s from a runner beside five other ZIPs, which threw away the
+# other 99 ZIPs' lists (the run of 2026-12-11). A ZIP that fails in the pool
+# is read once more on its own; past BAL_LIST_UNREAD_MAX still unread, the
+# portal is down and the run raises, below it the rest ships and those ZIPs
+# hold the window.
+BAL_LIST_TIMEOUT = 300
+BAL_LIST_REREAD_PAUSE = 60
+BAL_LIST_UNREAD_MAX = 5
 BAL_DELAY = 0.2
 BAL_CLOSURE_CAP = 65
 BAL_UNREAD_ERROR_MIN = 10
@@ -28948,18 +28994,19 @@ BAL_REPORT_RE = re.compile(r'GridViewReport\$(ctl\d+)\$LinkButtonID[^>]*>\s*(\d\
 BAL_TOWN = 'Baltimore'
 
 
-def _bal_request(session, url, data=None, binary=False):
+def _bal_request(session, url, data=None, binary=False, timeout=None):
     """GET (or POST data to) one portal page; the body, or None after
     BAL_RETRIES failed tries. Redirects are followed (a row or report click
     answers 302)."""
+    timeout = timeout or BAL_TIMEOUT
     for attempt in range(BAL_RETRIES):
         if attempt and _past_deadline():
             break
         try:
             if data is None:
-                r = session.get(url, timeout=BAL_TIMEOUT)
+                r = session.get(url, timeout=timeout)
             else:
-                r = session.post(url, data=data, timeout=BAL_TIMEOUT)
+                r = session.post(url, data=data, timeout=timeout)
             if r.status_code == 200:
                 return r.content if binary else r.text
         except requests.RequestException:
@@ -28988,14 +29035,14 @@ def _bal_form(page, name='', number='', street='', zip5=''):
     return data
 
 
-def _bal_search(session, **terms):
+def _bal_search(session, timeout=None, **terms):
     """The first result page of a search, or None."""
-    home = _bal_request(session, BAL_URL)
+    home = _bal_request(session, BAL_URL, timeout=timeout)
     if not home or '__VIEWSTATE' not in home:
         return None
     data = _bal_form(home, **terms)
     data[BAL_FIELD + 'Button1'] = 'Search'
-    return _bal_request(session, BAL_URL, data)
+    return _bal_request(session, BAL_URL, data, timeout=timeout)
 
 
 def _bal_rows(page):
@@ -29013,7 +29060,7 @@ def _bal_list_zip(zip5):
     """Every facility a ZIP search lists, page by page; None when a page
     could not be read (the list is the completeness check)."""
     s = _bal_session()
-    page = _bal_search(s, zip5=zip5)
+    page = _bal_search(s, timeout=BAL_LIST_TIMEOUT, zip5=zip5)
     if page is None:
         return None
     out, pn = [], 1
@@ -29024,25 +29071,45 @@ def _bal_list_zip(zip5):
             return out
         data = _bal_form(page, zip5=zip5)
         data.update({'__EVENTTARGET': 'ctl00$MainContent$GridViewPortal', '__EVENTARGUMENT': nxt.group(1)})
-        page = _bal_request(s, BAL_URL, data)
+        page = _bal_request(s, BAL_URL, data, timeout=BAL_LIST_TIMEOUT)
         pn += 1
         if page is None or _past_deadline():
             return None
 
 
 def _bal_list():
-    """Every facility the portal lists, keyed by (name, address); raises
-    when a ZIP's list cannot be read or the list is implausibly short."""
-    facilities = {}
+    """(every facility the portal lists, keyed by (name, address); the ZIPs
+    whose list could not be read). A ZIP that fails in the pool is read once
+    more on its own; raises when more than BAL_LIST_UNREAD_MAX ZIPs stay
+    unread or the list is implausibly short."""
+    facilities, failed, unread = {}, [], []
+
+    def add(zip5, rows):
+        for r in rows:
+            facilities.setdefault((r['name'], r['address']), dict(r, zip=zip5))
+
     with ThreadPoolExecutor(max_workers=BAL_LIST_WORKERS) as pool:
         for zip5, rows in zip(BAL_ZIPS, pool.map(_bal_list_zip, BAL_ZIPS)):
             if rows is None:
-                raise RuntimeError(f'{BAL_GROUP}: the facility list for {zip5} could not be read')
-            for r in rows:
-                facilities.setdefault((r['name'], r['address']), dict(r, zip=zip5))
+                failed.append(zip5)
+            else:
+                add(zip5, rows)
+    if failed and not _past_deadline():
+        log.warning(f"  {BAL_GROUP}: the lists of {', '.join(failed)} did not read; "
+                    f"reading them again one at a time")
+        time.sleep(BAL_LIST_REREAD_PAUSE)
+    for zip5 in failed:
+        rows = None if _past_deadline() else _bal_list_zip(zip5)
+        if rows is None:
+            unread.append(zip5)
+        else:
+            add(zip5, rows)
+    if len(unread) > BAL_LIST_UNREAD_MAX and not _past_deadline():
+        raise RuntimeError(f'{BAL_GROUP}: the facility lists of {len(unread)} ZIPs could not be read '
+                           f'({", ".join(unread[:8])})')
     if len(facilities) < BAL_MIN_FACILITIES:
         raise RuntimeError(f'{BAL_GROUP}: only {len(facilities)} facilities listed; the portal changed')
-    return facilities
+    return facilities, unread
 
 
 def _bal_split_address(address):
@@ -29337,7 +29404,12 @@ def fetch_baltimore(since_date=None, limit=None):
         start = BAL_HISTORY_START
     log.info(f"Fetching {BAL_GROUP} data (since={start}, workers={BAL_WORKERS}, limit={limit})")
     started = time.time()
-    facilities = _bal_list()
+    facilities, unread_zips = _bal_list()
+    for zip5 in unread_zips:
+        _hold_window_start(BAL_SOURCE, start, counted=not _past_deadline(), key=f'zip:{zip5}')
+    if unread_zips:
+        log.warning(f"  {BAL_GROUP}: the facility lists of {', '.join(unread_zips)} could not be read "
+                    f"(held); the other ZIPs ship")
     codes = collections_Counter(f['code'] for f in facilities.values())
     ship = sorted((f for f in facilities.values() if _bal_ships(f)), key=lambda f: (f['name'], f['address']))
     if limit:
@@ -29403,6 +29475,9 @@ def fetch_baltimore(since_date=None, limit=None):
         raise RuntimeError(f'{BAL_GROUP}: {real} reports or facilities unread; the portal changed')
     if cut:
         _set_group_status(BAL_GROUP, 'skipped', f'fetch deadline reached; {cut} reports not read')
+    elif unread_zips:
+        _set_group_status(BAL_GROUP, 'error', f'the facility lists of {", ".join(unread_zips)} '
+                                              f'could not be read (held)')
     elif real >= BAL_UNREAD_ERROR_MIN and real * 10 > len(results) + real:
         _set_group_status(BAL_GROUP, 'error', f'{real} reports or facilities unread (held)')
     results.sort(key=lambda r: r['inspection_date'])
@@ -36393,6 +36468,13 @@ HSP_CLIENTS = {
 HSP_SOURCES = frozenset(dept + HSP_SOURCE_SUFFIX for dept, _ in HSP_CLIENTS.values())
 HSP_TIMEOUT = 60
 HSP_RETRIES = 3
+# A facility list page of the big clients (Milwaukee: 60+ pages of 50) takes
+# 10-30 s from a cloud container and timed out at 60 s from a runner on five
+# Thursdays in a row (2026-11 to 12-11): list pages get longer and more tries.
+HSP_LIST_TIMEOUT = 180
+HSP_LIST_RETRIES = 4
+HSP_LIST_TRIES = 2                    # whole-list reads, each in a fresh session
+HSP_LIST_RETRY_PAUSE = 60
 HSP_DELAY = 0.4
 HSP_WORKERS = 4
 HSP_MAX_PAGES = 400                 # 20,000 facilities: no client is near it
@@ -36456,11 +36538,12 @@ def _hsp_date(s):
     return ''
 
 
-def _hsp_request(session, method, url, data=None, referer=None):
+def _hsp_request(session, method, url, data=None, referer=None, timeout=None, tries=None):
     last = ''
-    for attempt in range(1, HSP_RETRIES + 1):
+    tries = tries or HSP_RETRIES
+    for attempt in range(1, tries + 1):
         try:
-            r = session.request(method, url, data=data, timeout=HSP_TIMEOUT,
+            r = session.request(method, url, data=data, timeout=timeout or HSP_TIMEOUT,
                                 headers={'User-Agent': CHROME_UA, 'Referer': referer or url})
         except requests.exceptions.SSLError as e:
             raise _HspUnread(f'TLS verification failed: {e}')
@@ -36473,7 +36556,7 @@ def _hsp_request(session, method, url, data=None, referer=None):
             last = f'HTTP {r.status_code}'
             if r.status_code not in DFW_HOLE_RETRY_STATUSES:
                 break
-        if attempt >= HSP_RETRIES or _past_deadline():
+        if attempt >= tries or _past_deadline():
             break
         time.sleep(3 * attempt)
     raise _HspUnread(last)
@@ -36501,7 +36584,8 @@ def _hsp_list_rows(page):
     for idx, name, addr, last, ftype in _HSP_ROW_RE.findall(page):
         if idx not in ids:
             raise _HspUnread(f'facility row {idx} has no link')
-        rows.append({'id': ids[idx].upper(), 'name': _hsp_text(name), 'address': _hsp_text(addr),
+        rows.append({'id': ids[idx].upper(), 'idx': int(idx),
+                     'name': _hsp_text(name), 'address': _hsp_text(addr),
                      'last': _hsp_date(_hsp_text(last).replace('Last inspection:', '')),
                      'type': _hsp_text(ftype).replace('Type:', '').strip()})
     return rows
@@ -36509,23 +36593,34 @@ def _hsp_list_rows(page):
 
 def _hsp_list(session, base):
     """Every facility of the client's Food module: {id: row}. RAISES _HspUnread
-    when a page cannot be read or the pager never ends."""
+    when a page cannot be read, the pager skips or repeats rows, or it never
+    ends.
+
+    The rows carry the view's own running index (0-49, 50-99, ...) and the
+    last page has no Next link. A page that does not start where the last
+    one ended means the server moved on without us: a Next whose answer
+    timed out was still applied, and the retry moved again, skipping a page.
+    Until 2026-12-11 a page that brought nothing new ended the list quietly."""
     url = f'{base}/module_facilities.xsp?module=Food'
-    page = _hsp_request(session, 'GET', url)
+    page = _hsp_request(session, 'GET', url, timeout=HSP_LIST_TIMEOUT, tries=HSP_LIST_RETRIES)
     rows = {}
+    shown = 0                                 # rows the view has shown so far
     for n in range(HSP_MAX_PAGES):
         got = _hsp_list_rows(page)
         if not got and n == 0 and 'repeatFacilities' not in page:
             if 'Food Facilities' in page or 'module=Food' in page:
                 return rows                  # a client with no Food facilities listed
             raise _HspUnread('the facility list did not load')
-        new = 0
+        if not got:
+            raise _HspUnread(f'list page {n + 1} showed no rows')
+        if got[0]['idx'] != shown:
+            raise _HspUnread(f'list page {n + 1} starts at row {got[0]["idx"]}, not {shown}')
+        shown += len(got)
         for row in got:
-            if row['id'] not in rows:
-                rows[row['id']] = row
-                new += 1
+            row.pop('idx', None)
+            rows.setdefault(row['id'], row)
         nxt = _HSP_NEXT_RE.search(page)
-        if not nxt or not new:
+        if not nxt:
             return rows
         form = _HSP_FORM_RE.search(page)
         if not form:
@@ -36534,7 +36629,8 @@ def _hsp_list(session, base):
         fields.update({'$$xspsubmitid': nxt.group(1), '$$xspexecid': '', '$$xspsubmitvalue': '',
                        '$$xspsubmitscroll': '0|0', 'view:_id1': 'view:_id1'})
         page = _hsp_request(session, 'POST', urljoin(url, html_lib.unescape(form.group(1))),
-                           data=fields, referer=url)
+                           data=fields, referer=url, timeout=HSP_LIST_TIMEOUT,
+                           tries=HSP_LIST_RETRIES)
     raise _HspUnread(f'the facility list runs past {HSP_MAX_PAGES} pages')
 
 
@@ -36629,12 +36725,21 @@ def _hsp_client(path, start, end, stats):
     dept, metro = HSP_CLIENTS[path]
     source = dept + HSP_SOURCE_SUFFIX
     base = f'{HSP_HOST}/clients/{path}'
-    session = requests.Session()
-    try:
-        facilities = _hsp_list(session, base)
-    except _HspUnread as e:
+    facilities, problem = None, ''
+    for attempt in range(1, HSP_LIST_TRIES + 1):
+        session = requests.Session()           # a fresh view: the pager state is the server's
+        try:
+            facilities = _hsp_list(session, base)
+            break
+        except _HspUnread as e:
+            problem = str(e)
+            log.warning(f"  HealthSpace {dept}: facility list read {attempt} failed ({e})")
+            if attempt >= HSP_LIST_TRIES or _past_deadline():
+                break
+            time.sleep(HSP_LIST_RETRY_PAUSE)
+    if facilities is None:
         _hold_window_start(source, start, counted=not _past_deadline(), key='list')
-        return [], f'{dept}: facility list unread ({e})'
+        return [], f'{dept}: facility list unread ({problem})'
     records, unread = [], 0
     for fid, row in sorted(facilities.items(), key=lambda kv: kv[1]['last'] or ''):
         with _HSP_STATS_LOCK:
@@ -37284,7 +37389,7 @@ def fetch_marion_in(since_date=None, limit=None):
     else:
         start = (now - timedelta(days=MARI_HISTORY_DAYS)).strftime(fmt)
     log.info(f"Fetching Marion County IN data (since={start}, limit={limit})")
-    session = requests.Session()
+    session = _RelayFallbackSession()
     try:
         features = json.loads(_mari_get(session, '/Accela/GetMapRecords')).get('features') or []
     except (_MariUnread, ValueError) as e:
@@ -37318,7 +37423,7 @@ def fetch_marion_in(since_date=None, limit=None):
         todo = todo[:MARI_TEST_LICENCES]
     records, unread = [], 0
     with ThreadPoolExecutor(max_workers=MARI_WORKERS) as pool:
-        futures = [pool.submit(_mari_licence, requests.Session(), p, start, end, stats) for p in todo]
+        futures = [pool.submit(_mari_licence, _RelayFallbackSession(), p, start, end, stats) for p in todo]
         for fut in as_completed(futures):
             recs, bad = fut.result()
             records.extend(recs)

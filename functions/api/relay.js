@@ -1,8 +1,9 @@
 /**
- * GET/POST /api/relay?url=<https://portal/...> — an egress hop for the two
- * inspection portals that answer 403 to every GitHub Actions runner range
- * (inspections.myhealthdepartment.com, and the Southern Nevada Health
- * District API, which 401s runners after a few dozen pages). The weekly
+ * GET/POST /api/relay?url=<https://portal/...> — an egress hop for the
+ * inspection portals that refuse GitHub Actions runner ranges
+ * (inspections.myhealthdepartment.com answers 403, the Southern Nevada
+ * Health District API 401s runners after a few dozen pages, and Marion
+ * County IN and Oklahoma drop the connection). The weekly
  * refresh (.github/workflows/refresh-data.yml) sends those requests here and
  * this function fetches them from Cloudflare's network, passing the portal's
  * own status and body straight back so the pipeline's 403/429 retry ladders,
@@ -13,9 +14,9 @@
  * GitHub-signed OIDC token (header X-Relay-Token). The job mints the token
  * itself (`id-token: write`), so nothing has to be configured anywhere: no
  * repository secret, no Pages variable. Optionally a static RELAY_TOKEN
- * Pages variable is accepted too, for runs outside Actions. Only the two
- * portal hostnames can be fetched; everything else is refused, so a leaked
- * URL is not an open proxy.
+ * Pages variable is accepted too, for runs outside Actions. Only the
+ * allowlisted portal hostnames can be fetched; everything else is refused,
+ * so a leaked URL is not an open proxy.
  *
  * Deploys with the site like every other Pages Function. Not wrapped in
  * edgeCached on purpose: every call must reach the portal.
@@ -24,6 +25,12 @@
 const ALLOWED_HOSTS = new Set([
   'inspections.myhealthdepartment.com',
   'www.southernnevadahealthdistrict.org',
+  // Both drop TCP connections from GitHub's runners (ConnectTimeout on every
+  // request, 2026-12-02 to 12-11) and answer at once from anywhere else:
+  // Marion County Public Health's licence map (Indianapolis) and the
+  // Oklahoma State Department of Health's inspection search.
+  'hhcwebfood.hhcorp.org',
+  'www.phin.state.ok.us',
 ]);
 
 // The GitHub Actions OIDC issuer and the audience the pipeline asks for
