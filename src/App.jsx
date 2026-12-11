@@ -11,6 +11,7 @@ import FilterBar from './components/FilterBar.jsx';
 import BottomSheet from './components/BottomSheet.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import NearMeAlert from './components/NearMeAlert.jsx';
+import BrandMark from './components/BrandMark.jsx';
 import { lowScoresNear, lowScoreAt, NEAR_RADIUS_M } from './nearMe.js';
 import { LAZY_LIMIT, trimLazy, makeProtector, viewLoadBox, boxAround, fillMissingCoords } from './recordPool.js';
 import { newestByArea } from './sourceLag.js';
@@ -990,11 +991,8 @@ export default function App() {
         <div className="px-3 md:px-4 pt-3 pb-2 flex items-center gap-2 pointer-events-auto">
           {/* Brand */}
           <div className="hidden sm:flex items-center gap-2 h-11 pl-2.5 pr-4 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xl shadow-slate-900/20 shrink-0">
-            <svg className="w-6 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <path d="M16 2L4 8v8c0 7.18 5.12 13.88 12 16 6.88-2.12 12-8.82 12-16V8L16 2z" fill="#0d9488"/>
-              <text x="16" y="21" textAnchor="middle" fill="white" fontSize="12" fontWeight="700" fontFamily="system-ui">A</text>
-            </svg>
-            <span className="font-display text-[18px] font-extrabold tracking-tight">DineScores</span>
+            <BrandMark className="w-6 h-6 text-brand-500 dark:text-brand-600" />
+            <span className="font-display text-[18px] font-extrabold tracking-tight">Dine<span className="text-teal-400 dark:text-brand-600">Scores</span></span>
           </div>
 
           {/* Search with suggestions. The idle pill shows total database
