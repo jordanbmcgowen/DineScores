@@ -1,0 +1,73 @@
+# Coverage dead ends and places to re-check
+
+Places DineScores does not cover yet, what was checked, and when to look
+again. The coverage thread's daily run re-probes every row whose **Recheck**
+date has passed, then updates the row (new Checked and Recheck dates, or
+moves it to "Built" once a reader ships). Add a row whenever a place is
+looked at and not built. Dates are YYYY-MM-DD.
+
+Rules that never change: never work around a reCAPTCHA, Cloudflare
+challenge, login or bot block; never disable TLS verification. Ask the
+agency for an extract instead (only with Jordan's go-ahead).
+
+| Place | Why not built | Checked | Recheck |
+| --- | --- | --- | --- |
+| Spokane County WA (SRHD) | Only public data is one PDF of violations (`assets.srhd.org/.../FoodReportWebsite.pdf`), last updated 2026-01-21 (covers 2025); its font has no text map, so dates need glyph decoding. Full reports by records request only. | 2026-12-11 | 2027-01-11 |
+| Coeur d'Alene / Panhandle Health District ID | `www2.phd1.idaho.gov/Foodsearch/foodsearch.asp` holds inspections July 2016 to spring 2022 only; nothing newer online. | 2026-12-11 | 2027-03-11 |
+| Kansas statewide (KDA) | Search, map and export behind reCAPTCHA v3. Needs a data request (Jordan's call). | 2026-12-07 | 2027-03-07 |
+| Iowa statewide (SAFHER) | Appian portal; violations only in a PDF per inspection since 2026-10-20 and the public list trails by months. | 2026-12-07 | 2027-01-07 |
+| Boise / Central District Health ID | Moved to Accela Citizen Access (`aca-prod.accela.com/CDH`); sampled food permits showed no completed inspections. | 2026-12-06 | 2027-02-06 |
+| South Central District ID (PHD5) | Hedgehog portal whose checklists list cited items only, with no count or flag: a clean visit can't be told from an unpublished one. | 2026-12-03 | 2027-03-03 |
+| Idaho North Central (Lewiston, Moscow) | Tyler site ignores its date filter; newest visit seen 2026-06. | 2026-12-03 | 2027-01-03 |
+| Pierce County WA (Tacoma) | Accela pages give only the current score; per-inspection PDFs need an id no public page shows. | 2026-12-06 | 2027-03-06 |
+| Thurston County WA (Olympia) | List has points and deficiencies but newest row 2026-09-30. | 2026-12-03 | 2027-01-03 |
+| Kitsap County WA | ArcGIS layer has the last score but no dates. | 2026-12-03 | 2027-03-03 |
+| Yakima WA | Monthly dashboard only. | 2026-12-03 | 2027-03-03 |
+| Prince George's County MD | Socrata `umjn-t2iz` has no rows after 2024-01. | 2026-12-06 | 2027-06-06 |
+| Jefferson County CO | AMANDA portal titled "Results Pre-2019". | 2026-12-06 | 2027-03-06 |
+| Columbus / Franklin County OH | Inspections on decadeonline.com, which refuses cloud and GitHub runners and answers 522 through the relay. Needs an ordinary network. | 2026-12-02 | 2027-02-02 |
+| Toledo / Lucas County OH | MHD tenant ignores its date filter, hides observations, printable endpoint times out. | 2026-11-22 | 2027-02-22 |
+| Lake, Geauga counties OH; St. Clair County MI; Grays Harbor, Columbia counties WA | MHD tenants ignore the date filter (same rows every day). | 2026-11-30 | 2027-02-28 |
+| Mineral County and Wheeling-Ohio County WV | MHD tenants publish no observation on any report. | 2026-11-30 | 2027-02-28 |
+| Bear River UT (Logan) | MHD reports mostly empty; library sentences instead of findings. Needs a bigger sample. | 2026-11-30 | 2027-01-30 |
+| Cass County MO, Joplin MO | MHD lines lack priority findings (Cass) or are half empty (Joplin). | 2026-11-30 | 2027-02-28 |
+| Carson City NV (MHD `nv_carsoncity`) | Tenant just started (one row in thirty days). | 2026-12-02 | 2027-01-02 |
+| Ottawa County MI (Hedgehog `odph`) | Only 7 of 928 facilities inspected so far. | 2026-12-06 | 2027-01-06 |
+| District 2 MI (Hedgehog `mid2`) | Every checklist empty. | 2026-12-06 | 2027-02-06 |
+| Mid-Michigan District (Clinton, Gratiot, Montcalm) | 80% of routine visits have empty checklists and no flag. | 2026-12-06 | 2027-03-06 |
+| Genesee County MI (Flint) | FetchGIS map (PHP session + WMS); not tried yet. | 2026-12-06 | 2026-12-20 |
+| Oklahoma City, Tulsa (city sites) | Covered by Oklahoma's state site. | 2026-11-30 | none |
+| Pasadena CA | JSON permits plus SSRS PDF reports; not tried. | 2026-11-02 | 2027-01-02 |
+| Reno NV / Washoe County | Being built (Accela attachments, 2026-12-11). | 2026-12-11 | 2026-12-18 |
+| Galveston County TX, Bell County TX, Brazos County TX, Beaumont TX | Score-only Salesforce, weekly PDFs, PDFs with no date filter, PDFs with no address (moved to the Texas thread). | 2026-11-22 | 2027-01-22 |
+| Kern, Contra Costa CA | Answer 403 to cloud containers. | 2026-12-03 | 2027-03-03 |
+| Riverside County CA | Cloudflare challenge. | 2026-12-03 | 2027-03-03 |
+| San Mateo CA | Salesforce site; not tried. | 2026-12-03 | 2026-12-20 |
+| Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
+| Gloucester County NJ | Tyler EnerGov: inspections module answers nothing publicly. | 2026-12-03 | 2027-03-03 |
+| St. Louis County MO | Site answers 403 to cloud clients. | 2026-12-03 | 2027-03-03 |
+| St. Charles MO, Jefferson County MO | citizenserve reports behind reCAPTCHA. | 2026-12-06 | 2027-06-06 |
+| Jefferson City MO | Laserfiche text PDFs; buildable, not built yet. | 2026-12-07 | 2026-12-20 |
+| Independence MO | Nothing online. | 2026-12-03 | 2027-06-03 |
+| Minnesota outside Minneapolis and Bloomington | Nothing published. | 2026-12-03 | 2027-06-03 |
+| Allegheny County / Pittsburgh PA | Placards only (WPRDC), no score or lines, last updated 2026-08. | 2026-12-03 | 2027-03-03 |
+| Allen County IN (Fort Wayne) | Cloudflare 403. | 2026-12-03 | 2027-03-03 |
+| Champaign IL, Howard County IN, Bucks County PA, Sussex County NJ | Tyler tenants with nothing recent. | 2026-11-30 | 2027-05-30 |
+| Tazewell IL, Iroquois IL, Wabash IN, San Angelo TX | Tyler tenants stale (newest rows 2024 to mid-2026). | 2026-12-06 | 2027-03-06 |
+| Nebraska statewide (Tyler shell) | Search answers 500 / no rows. | 2026-12-03 | 2027-03-03 |
+| Fargo, Bismarck ND | Nothing readable online. | 2026-12-03 | 2027-06-03 |
+| Mobile County AL | App only. | 2026-12-06 | 2027-06-06 |
+| Highland Park TX | Publishes nothing (scores page empty, archive holds minutes only). | 2026-12-10 | 2027-06-10 |
+| Connecticut outside Chatham | Fairfield: monthly scanned PDFs; Naugatuck Valley and Northeast District: scanned reports. Candidates for reading images. | 2026-12-07 | 2027-01-07 |
+| Massachusetts outside Cambridge | Every town tried as a Tyler host and path; no Socrata sets. | 2026-12-03 | 2027-06-03 |
+| New Hampshire's 15 self-inspecting towns (Manchester, Nashua, Concord ...) | Publish nothing. | 2026-12-07 | 2027-06-07 |
+| Denver, Charlotte (outside the state set), Milwaukee legacy, Madison WI, Tacoma | No machine-readable source found (Charlotte and Milwaukee are covered by the NC and HealthSpace sources). | 2026-11-02 | 2027-02-02 |
+
+## Built after being listed here
+
+| Place | Built | Note |
+| --- | --- | --- |
+| Albuquerque NM | 2026-12-07 | Info Connect CSV (the old CSV was header-only). |
+| Baltimore City MD | 2026-12-06 | Report PDFs. |
+| Fresno County CA | 2026-12-07 | Report PDFs. |
+| New Hampshire statewide | 2026-12-07 | Salesforce guest site. |
