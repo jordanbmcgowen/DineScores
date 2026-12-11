@@ -1,4 +1,6 @@
 """The precomputed city index /api/cities reads (D1_CITY_INDEX_SQL)."""
+import json
+import math
 import sqlite3
 import tempfile
 import unittest
@@ -49,6 +51,16 @@ class CityIndexTest(unittest.TestCase):
         self.assertEqual(db.execute('SELECT COUNT(*) FROM city_index_meta').fetchone()[0], 1)
         self.assertEqual(db.execute('SELECT COUNT(*) FROM state_index').fetchone()[0], 1)
 
+    @staticmethod
+    def cells(db, level):
+        """Every cell of a level, [lat, lng, n, a, b, c, f, gy, gx], with its tile."""
+        out = []
+        for ty, tx, text in db.execute(
+                'SELECT ty, tx, cells FROM map_cell_tiles WHERE level = ? ORDER BY ty, tx',
+                (level,)):
+            out += [(ty, tx, cell) for cell in json.loads(text)]
+        return sorted(out, key=lambda t: (t[2][7], t[2][8]))
+
     def test_map_cells_count_every_restaurant_by_grade(self):
         rows = [record(f'Place {i}', 'Dallas', 32.71 + i / 1000, 95, lng=-96.79) for i in range(5)]
         rows += [record(f'Low {i}', 'Dallas', 32.72, 60, lng=-96.79) for i in range(2)]
@@ -56,42 +68,88 @@ class CityIndexTest(unittest.TestCase):
         rows.append(record('No Pin', 'Dallas', None, 60))
         rows.append(record('Stray', 'Dallas', 13.8, 90, lng=-103.76))  # in the Pacific
         db, _ = self.build(rows)
-        cells = db.execute('SELECT gy, gx, n, a, b, c, f FROM map_cells ORDER BY gy').fetchall()
+        top = self.cells(db, 0)
+        # level 0 is one row holding the whole country
+        self.assertEqual({(ty, tx) for ty, tx, _ in top}, {(0, 0)})
         # 0.2-degree cells, floored: -96.79 is in cell -484 (CAST alone gives -483).
         # The unpinned Dallas place counts at Dallas's mean point; the stray pin
         # in the Pacific counts nowhere.
-        self.assertEqual(cells, [(151, -489, 1, 0, 1, 0, 0), (163, -484, 8, 5, 0, 0, 3)])
+        self.assertEqual([tuple(c[7:9]) + tuple(c[2:7]) for _, _, c in top],
+                         [(151, -489, 1, 0, 1, 0, 0), (163, -484, 8, 5, 0, 0, 3)])
         pinned = [32.71 + i / 1000 for i in range(5)] + [32.72, 32.72]
         town = sum(pinned) / len(pinned)
-        lat, lng = db.execute('SELECT lat, lng FROM map_cells WHERE gy = 163').fetchone()
+        lat, lng = top[1][2][:2]
         self.assertAlmostEqual(lat, (sum(pinned) + town) / 8, places=3)
         self.assertAlmostEqual(lng, -96.79)
-        self.assertEqual(1 / dp.MAP_CELL_DEG, 5)  # the SQL's '* 5'
+        self.assertEqual([deg for deg, _ in dp.MAP_CELL_LEVELS], [0.2, 0.05, 0.0125])
+        self.assertEqual(dp.MAP_CELL_LEVELS[0][0], dp.MAP_CELL_DEG)
+
+    def test_map_cells_finer_levels_hold_the_same_places(self):
+        rows = [record(f'Place {i}', 'Dallas', 32.70 + i / 100, 95, lng=-96.79 - i / 50)
+                for i in range(12)]
+        rows += [record(f'Low {i}', 'Dallas', 32.74, 60, lng=-96.80) for i in range(3)]
+        rows += [record('Far', 'Austin', 30.27, 82, lng=-97.74)]
+        rows.append(record('No Pin', 'Dallas', None, 60))
+        db, _ = self.build(rows)
+        levels = [self.cells(db, level) for level in range(3)]
+        for cells in levels:
+            self.assertEqual(sum(c[2] for _, _, c in cells), 17)
+            self.assertEqual(sum(c[6] for _, _, c in cells), 4)
+            self.assertEqual(sum(c[2] for _, _, c in cells), sum(sum(c[3:7]) for _, _, c in cells))
+        # each level is finer than the one above
+        self.assertLess(len(levels[0]), len(levels[1]))
+        self.assertLess(len(levels[1]), len(levels[2]))
+        # a cell's index is its floored position at its size, and it sits in
+        # the tile its index says (2-degree tiles at level 1, 1-degree at 2)
+        for level, per_tile in ((1, 40), (2, 80)):
+            per_degree = round(1 / dp.MAP_CELL_LEVELS[level][0])
+            for ty, tx, c in levels[level]:
+                self.assertEqual((ty, tx), (c[7] // per_tile, c[8] // per_tile))
+                self.assertEqual(c[7], math.floor(c[0] * per_degree))
+        # 1-degree tiles: Dallas at -96.79 to -97.01 spans two of them
+        self.assertEqual({(ty, tx) for ty, tx, _ in levels[2]}, {(32, -97), (32, -98), (30, -98)})
+        self.assertEqual({(ty, tx) for ty, tx, _ in levels[1]}, {(16, -49), (15, -49)})
 
     def test_map_cells_unpinned_town_in_its_own_cell(self):
         rows = [record('Pin', 'Waco', 31.55, 95, lng=-97.15), record('No Pin', 'Waco', None, 95),
                 record('No Pin 2', 'Waco', None, 50)]
         db, _ = self.build(rows)
-        self.assertEqual(db.execute('SELECT n, a, b, c, f FROM map_cells').fetchall(), [(3, 2, 0, 0, 1)])
+        for level in range(3):
+            self.assertEqual([tuple(c[2:7]) for _, _, c in self.cells(db, level)], [(3, 2, 0, 0, 1)])
         # every location counts once every town has a pin
-        self.assertEqual(db.execute('SELECT SUM(n) FROM map_cells').fetchone()[0],
+        self.assertEqual(sum(c[2] for _, _, c in self.cells(db, 0)),
                          db.execute('SELECT total FROM city_index_meta').fetchone()[0])
 
     def test_map_cells_leave_out_a_town_with_no_pin(self):
         rows = [record('Here', 'Dallas', 32.71, 95, lng=-96.79), record('Nowhere', 'Tiny', None, 95)]
         db, _ = self.build(rows)
-        self.assertEqual(db.execute('SELECT SUM(n), COUNT(*) FROM map_cells').fetchone(), (1, 1))
+        top = self.cells(db, 0)
+        self.assertEqual((sum(c[2] for _, _, c in top), len(top)), (1, 1))
 
     def test_map_cells_keep_hawaii_and_alaska(self):
         rows = [record('Poke', 'Honolulu', 21.3, 95, lng=-157.85), record('Moose', 'Anchorage', 61.2, 95, lng=-149.9)]
         db, _ = self.build(rows)
-        self.assertEqual(db.execute('SELECT SUM(n), COUNT(*) FROM map_cells').fetchone(), (2, 2))
+        top = self.cells(db, 0)
+        self.assertEqual((sum(c[2] for _, _, c in top), len(top)), (2, 2))
 
     def test_map_cells_rebuild_replaces_not_appends(self):
         rows = [record(f'Place {i}', 'Dallas', 32.7, 95) for i in range(3)]
         db, sql = self.build(rows)
         db.executescript(sql)
-        self.assertEqual(db.execute('SELECT COUNT(*), SUM(n) FROM map_cells').fetchone(), (1, 3))
+        self.assertEqual(db.execute('SELECT COUNT(*) FROM map_cell_tiles').fetchone()[0], 3)
+        self.assertEqual([tuple(c[2:3]) for _, _, c in self.cells(db, 0)], [(3,)])
+
+    def test_map_cells_retire_the_old_table(self):
+        db = sqlite3.connect(':memory:')
+        db.executescript('CREATE TABLE restaurants (lat REAL, lng REAL, vetted_grade TEXT, city TEXT,'
+                         ' state TEXT); CREATE INDEX idx_restaurants_geo ON restaurants(lat, lng);'
+                         ' CREATE TABLE map_cells (gy INTEGER);')
+        db.executescript(dp.D1_MAP_CELLS_SQL)
+        names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        self.assertNotIn('map_cells', names)
+        self.assertIn('map_cell_tiles', names)
+        # the one-off seed builds the tiles and leaves map_cells to the deploy
+        self.assertNotIn('map_cells', dp.D1_MAP_CELL_TILES_SQL)
 
     def test_statements_stay_under_the_d1_cap(self):
         for statement in dp.D1_CITY_INDEX_SQL.split(';'):
