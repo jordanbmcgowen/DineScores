@@ -9,7 +9,9 @@ import os
 import sys
 import unittest
 from urllib.parse import parse_qs, urlparse
+import gzip
 import json
+import sqlite3
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import dinescores_pipeline as dp  # noqa: E402
@@ -92,6 +94,38 @@ class SourceTests(unittest.TestCase):
                     "'source_url': SCC_SOURCE_PAGE",
                     "'source_url': SONOMA_PUBLIC_PAGE"):
             self.assertNotIn(old, src)
+
+
+class StoredRowSeedTests(unittest.TestCase):
+    SEED = os.path.join(os.path.dirname(__file__), '..', 'data',
+                        'd1_seed_2026-12-11_official_record_urls.sql.gz')
+
+    def test_seed_rebuilds_nyc_and_chicago_links_under_d1_limits(self):
+        """D1 refuses a LIKE pattern over 50 bytes ("pattern too complex"),
+        which failed the first load of this seed; run it under that limit."""
+        sql = gzip.open(self.SEED).read().decode()
+        db = sqlite3.connect(':memory:')
+        db.setlimit(sqlite3.SQLITE_LIMIT_LIKE_PATTERN_LENGTH, 50)
+        db.executescript("""
+            CREATE TABLE restaurants(id TEXT PRIMARY KEY, city, source, source_url);
+            CREATE TABLE inspections(id TEXT PRIMARY KEY, restaurant_id, inspection_date, source_id, source_url);
+            INSERT INTO restaurants VALUES ('7f00', 'New York', 'NYC Open Data', 'https://data.cityofnewyork.us/resource/43nn-pn8j.json');
+            INSERT INTO restaurants VALUES ('a100', 'Chicago', 'Chicago Open Data', 'https://data.cityofchicago.org/resource/4ijn-s7e5.json');
+            INSERT INTO inspections VALUES ('n1', '7f00', '2026-02-27', '30075445_2026-02-27', 'https://data.cityofnewyork.us/resource/43nn-pn8j.json');
+            INSERT INTO inspections VALUES ('n0', '7f00', '2024-02-27', '30075000_2024-02-27', 'https://data.cityofnewyork.us/resource/43nn-pn8j.json');
+            INSERT INTO inspections VALUES ('n2', '7f00', '2025-02-27', 'x_2025-02-27', 'https://data.cityofnewyork.us/resource/43nn-pn8j.json');
+            INSERT INTO inspections VALUES ('c1', 'a100', '2026-07-28', '2640254', 'https://data.cityofchicago.org/resource/4ijn-s7e5.json');
+        """)
+        db.executescript(sql)
+        db.executescript(sql)                          # a reload changes nothing
+        rows = dict(db.execute('SELECT id, source_url FROM inspections'))
+        self.assertEqual(rows['n1'], dp.nyc_abc_eats_url('30075445'))
+        self.assertEqual(rows['n0'], dp.nyc_abc_eats_url('30075000'))
+        self.assertEqual(rows['n2'], dp.NYC_DATA_URL)  # no CAMIS: left alone
+        self.assertEqual(rows['c1'], 'https://data.cityofchicago.org/resource/4ijn-s7e5.json?inspection_id=2640254')
+        places = dict(db.execute('SELECT id, source_url FROM restaurants'))
+        self.assertEqual(places['7f00'], dp.nyc_abc_eats_url('30075445'))   # the newest visit's
+        self.assertEqual(places['a100'], rows['c1'])
 
 
 if __name__ == '__main__':
