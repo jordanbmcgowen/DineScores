@@ -16,7 +16,9 @@
  * read queued behind a long scan fails until the scan ends); if every try
  * fails the page answers 503 with Retry-After, never an uncaught exception
  * (Cloudflare's 500), which Google reported as "Server error (5xx)" on five
- * pages that load fine.
+ * pages that load fine. Google counts the 503 as a 5xx too, so where the
+ * edge holds a last good copy of the page (up to a week old) that copy is
+ * served instead (edgeCached's staleIfError).
  */
 import { edgeCached, parseJson, retryRead } from '../api/_utils.js';
 import {
@@ -66,7 +68,7 @@ const NEARBY_MAX_CELLS = 1500;
 export const SAME_CITY_COUNT = 10;
 const SAME_CITY_SCAN_ROWS = 400;
 
-export const onRequestGet = context => edgeCached(context, handleGet);
+export const onRequestGet = context => edgeCached(context, handleGet, { staleIfError: true });
 
 function html(body, status = 200, maxAge = MAX_AGE) {
   return new Response(body, {

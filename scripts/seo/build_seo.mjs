@@ -444,6 +444,28 @@ function privacyPage(generated) {
   });
 }
 
+/**
+ * The site-wide 404 page. Its presence also switches Cloudflare Pages out of
+ * single-page-app mode: with no top-level 404.html, every unknown address
+ * (a city page that dropped out of the sample, a mistyped link) answered 200
+ * with the home page and its canonical "/", which Search Console filed as
+ * "Alternate page with proper canonical tag" on 2026-12-10. The map routes
+ * only by #hash, so nothing relied on that fallback. noindex and no
+ * canonical, since it is served at whatever address was asked for.
+ */
+function notFoundPage() {
+  const body = `<h1>Page not found</h1>
+<p>There's no page at this address. The city or restaurant may have moved, or the link may be mistyped.</p>
+<p id="nf-state" hidden></p>
+<p><a href="/inspections/">Browse restaurants by state and city</a> or <a href="/">search the map</a>.</p>
+<script>(function(){var m=location.pathname.match(/^\\/inspections\\/([a-z]{2})\\//);var el=document.getElementById('nf-state');if(m&&el){var a=document.createElement('a');a.href='/inspections/'+m[1]+'/';a.textContent='See every city in '+m[1].toUpperCase();el.appendChild(a);el.hidden=false;}})();</script>`;
+  return renderPage({
+    title: 'Page not found | DineScores',
+    description: 'This page does not exist on DineScores.',
+    path: '/404.html', body, noindex: true, canonical: false,
+  });
+}
+
 export const SEO_TOOL_CRAWLERS = ['SemrushBot', 'AhrefsBot', 'MJ12bot', 'DataForSeoBot', 'BLEXBot'];
 
 function robotsTxt() {
@@ -561,6 +583,7 @@ export function buildSeo({ dataFile, out, sizesFile }) {
   write(out, 'developers/index.html', developersPage(generated));
   write(out, 'privacy/index.html', privacyPage(generated));
   write(out, 'contact/index.html', contactPage(generated));
+  write(out, '404.html', notFoundPage());
   write(out, 'robots.txt', robotsTxt());
   write(out, 'sitemap.xml', sitemapIndex(generated));
   write(out, 'sitemap-pages.xml', pagesSitemap(states, generated));

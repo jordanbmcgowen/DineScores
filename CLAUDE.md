@@ -425,7 +425,18 @@ Cloudflare Pages builds on deploy, serves public/
   whole-table query fails: on 2026-12-11 one-off COUNT and GROUP BY scans
   run by hand made 144 restaurant pages answer 503 in four hours past the
   single 250 ms retry of the time. Run counts on an `export-d1.yml`
-  artifact or a precomputed table, never as whole-table scans on live D1. Small-town pages (under 3
+  artifact or a precomputed table, never as whole-table scans on live D1.
+  Google counts that 503 as "Server error (5xx)" too (validation of the
+  2026-12-07 fix failed 2026-12-10), so restaurant pages and sitemap shards
+  use `edgeCached(..., { staleIfError: true })`: every good response is also
+  kept for 7 days under a `__stale=1` cache key, and a 5xx is replaced by
+  that copy (`X-Edge-Cache: STALE`). `scripts/seo/build_seo.mjs` writes a
+  top-level `404.html` (noindex, no canonical). Without it Cloudflare Pages
+  runs in SPA mode and answers every unknown address 200 with the home page
+  and its canonical `/`, which Search Console filed as "Alternate page with
+  proper canonical tag" (2026-12-10; city pages come and go with the data.js
+  sample). The map routes only by `#hash`, so nothing needs the SPA
+  fallback; don't delete `404.html`. Small-town pages (under 3
   restaurants) are noindex on purpose: Search Console's "Excluded by
   'noindex' tag" for them is expected. After each refresh whose D1 update succeeded, `scripts/indexnow.mjs`
   sends the state and city pages and the restaurants the run shipped (50,000

@@ -178,11 +178,13 @@ export function withAnalytics(html, id = DEFAULT_GA_ID) {
 
 /**
  * A complete HTML document. `breadcrumbs` is [{name, path}] from the root;
- * it renders visibly and as BreadcrumbList structured data.
+ * it renders visibly and as BreadcrumbList structured data. canonical: false
+ * leaves out the canonical link and og:url, for the 404 page, which is served
+ * at whatever address was asked for.
  */
 export function renderPage({
   title, description, path, body, structured = [], breadcrumbs = [],
-  noindex = false, mapLink = '/',
+  noindex = false, mapLink = '/', canonical = true,
 }) {
   const url = SITE + path;
   const ld = [...structured];
@@ -209,13 +211,11 @@ export function renderPage({
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-<link rel="canonical" href="${esc(url)}">
-${noindex ? '<meta name="robots" content="noindex, follow">\n' : ''}<meta property="og:type" content="website">
+${canonical ? `<link rel="canonical" href="${esc(url)}">\n` : ''}${noindex ? '<meta name="robots" content="noindex, follow">\n' : ''}<meta property="og:type" content="website">
 <meta property="og:site_name" content="${SITE_NAME}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-<meta property="og:url" content="${esc(url)}">
-<meta property="og:image" content="${SITE}/og-image.png?v=4">
+${canonical ? `<meta property="og:url" content="${esc(url)}">\n` : ''}<meta property="og:image" content="${SITE}/og-image.png?v=4">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
