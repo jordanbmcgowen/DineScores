@@ -8,6 +8,7 @@ import { findingTitle, severityLabel } from '../findingText.js';
 import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount } from '../findings.js';
 import { detailsSource, agencyStart } from '../detailsRequest.js';
 import { sourceLag } from '../sourceLag.js';
+import { visitLetters, trendInfo, scoreLetter } from '../visitGrade.js';
 import { officialScoreText } from '../officialScore.js';
 import { isSearchPage, officialLinkText } from '../officialLink.js';
 import { track, restaurantParams } from '../analytics.js';
@@ -50,38 +51,6 @@ const SEVERITY_PILL = {
 // Share/close float over the grade header and, once scrolled, over the
 // panels, so they carry their own dark glass on every grade.
 const FLOAT_BUTTON = 'bg-black/25 text-white hover:bg-black/40 backdrop-blur-md';
-
-const gradeForScore = s => (s >= 90 ? 'A' : s >= 80 ? 'B' : s >= 70 ? 'C' : 'F');
-
-/**
- * Turn the raw inspection history into a one-glance trend label for the
- * grade bars. Pure presentation: grading itself is unchanged. The sentence
- * under the bars ("Rated A on all 2 inspections on file.") went on
- * 2026-12-10 (owner: the bars already say it).
- */
-function trendInfo(history) {
-  const grades = history.map(h => gradeForScore(h.rs || 0)); // newest first
-  const rank = { A: 3, B: 2, C: 1, F: 0 };
-  const latest = grades[0];
-  const prior = grades.slice(1);
-
-  if (grades.every(g => g === 'A')) {
-    return { label: 'Consistently clean', tone: 'A' };
-  }
-  if (latest === 'F') {
-    return { label: 'Failed last scored inspection', tone: 'F' };
-  }
-  if (latest === 'A' && prior.length > 0 && prior[0] !== 'A') {
-    return { label: 'Improving', tone: 'A' };
-  }
-  if (prior.length > 0 && rank[latest] < rank[prior[0]]) {
-    return { label: 'Declining', tone: latest };
-  }
-  if (latest === 'A') {
-    return { label: 'Mostly clean', tone: 'A' };
-  }
-  return { label: 'Mixed record', tone: latest };
-}
 
 export default function InspectionModal({ restaurant: r, onClose, formatDate, onUpgrade, sourceAreas }) {
   const formatShort = d => {
@@ -207,6 +176,10 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const gradeReport = inspectionForGrade(scored, r.d, r.rs, officialUrl);
   const latestLines = Array.isArray(gradeReport?.v) ? gradeReport.v : null;
   const selectedIsGradeReport = selected?.id === gradeReport?.id;
+  // Each visit's own letter: its score capped by the text rule (pests,
+  // sewage), the graded visit by the record's own cap (src/visitGrade.js).
+  const letters = visitLetters(scored, r, gradeReport);
+  const letterOf = insp => letters.get(insp) || scoreLetter(insp.rs || 0);
   const findings = selected && Array.isArray(selected.v)
     ? inspectionFindings(selected.v, selectedIsGradeReport ? summaries : [])
     : selectedIsGradeReport ? summaries : null;
@@ -368,7 +341,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-display font-bold text-[19px] tracking-tight">What they found</h3>
                 {history.length >= 2 ? (
-                  <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 shrink-0">{trendInfo(scored).label}</span>
+                  <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 shrink-0">{trendInfo(scored, letters).label}</span>
                 ) : selected && (
                   <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                     {formatDate(selected.date)}
@@ -378,6 +351,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               {history.length >= 2 && (
                 <GradeBars
                   history={scored}
+                  letterOf={letterOf}
                   formatShort={formatShort}
                   selectedId={selected ? selected.id : null}
                   onSelect={id => selectInspection(id, 'track_record')}
@@ -564,7 +538,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               )}
               <div className="mt-2 -mx-1">
                 {timeline.map((insp, idx) => {
-                  const g = insp.ungraded ? null : gradeForScore(insp.rs || 0);
+                  const g = insp.ungraded ? null : letterOf(insp);
                   const tile = g ? gradeMeta(g).tile : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300';
                   // Per-inspection official record when the API provides one;
                   // otherwise the restaurant-level source link still applies.
@@ -696,7 +670,7 @@ const BAR_LIMIT = 8;                  // the newest eight visits get a bar
 const barsOf = history => [...history].reverse().slice(-BAR_LIMIT); // oldest → newest
 
 // The grade of each recent visit as a bar; tapping one shows its findings.
-function GradeBars({ history, formatShort, selectedId, onSelect }) {
+function GradeBars({ history, letterOf, formatShort, selectedId, onSelect }) {
   const chron = barsOf(history);
   return (
     <div className="flex items-end gap-2 mt-3 h-[110px]" role="tablist" aria-label="Inspections, oldest to newest">
@@ -708,7 +682,7 @@ function GradeBars({ history, formatShort, selectedId, onSelect }) {
         const year = ok ? t.getFullYear() : null;
         const prev = i > 0 ? new Date(`${String(chron[i - 1].date || '').slice(0, 10)}T12:00:00`).getFullYear() : null;
         const showYear = ok && (i === 0 || year !== prev);
-        const g = gradeForScore(h.rs || 0);
+        const g = letterOf(h);
         const on = h.id != null && h.id === selectedId;
         return (
           <div key={h.id || i} className="flex-1 min-w-0 flex flex-col items-center gap-1">

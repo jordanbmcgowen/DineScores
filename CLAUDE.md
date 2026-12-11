@@ -234,7 +234,16 @@ Cloudflare Pages builds on deploy, serves public/
   ask; no date chips). Since 2026-12-10 the tiles have no headline ("Findings
   not published online", "Last scored visit: 2 issues") and the bars no
   sentence under them ("Rated A on all 2 inspections on file."): the owner
-  called both redundant, so the tiles panel shows only when there are tiles. Every inspection is selectable (the bars, the
+  called both redundant, so the tiles panel shows only when there are tiles.
+  A bar's, a row's and the trend label's letter is the visit's own grade,
+  not its score's letter
+  (`src/visitGrade.js`, `node tests/test_visit_grade.mjs`; 2026-12-11: East
+  China, Louisville, an F for a roach at 92, showed three A bars and
+  "Consistently clean"): the visit the grade came from takes the record's
+  text cap (`vg` worse than the weighted score's letter: Jev's reading),
+  every other visit its score's letter. No text decision is stored per
+  visit, and the browser's regex is only Jev's fallback: over stored history
+  it made false F's of lines Jev had cleared, so it is not run there. Every inspection is selectable (the bars, the
   "Every inspection" rows) and "What they found"
   shows that inspection's own lines from `/history`, newest by default
   (`src/findings.js`, `node tests/test_findings.mjs`): every line, with its
@@ -3831,7 +3840,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_official_link.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.
