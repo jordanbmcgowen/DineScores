@@ -2043,6 +2043,16 @@ SOURCE_TIER_SOURCES = frozenset({
     # never re-tiered or re-scored.
     'Bell County Public Health District',
     'Victoria County Public Health Department',
+    # Beaumont TX (2026-12-11): the city's report marks each cited TX-form
+    # item under its 3 / 2 / 1 point section and its score is 100 minus
+    # those points: never re-tiered or re-scored.
+    'City of Beaumont Environmental Health',
+    # Washoe County NV (2026-12-11): Northern Nevada Public Health's report
+    # PDFs state the critical count and the form items marked out; the
+    # fetcher scores them (5 per critical item, 2 per other risk factor, 1
+    # per good-retail item) and caps on the county's rating: never re-tiered
+    # or re-scored.
+    'Northern Nevada Public Health (Washoe County)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those
@@ -2059,6 +2069,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # is 100 - the county's printed total, which those points reproduce:
     # never re-tiered or re-scored.
     'Napa County Environmental Health',
+    # Merced County, CA (2026-12-11): the county's own points per cited row
+    # (7 major / 3 minor risk factor, 1 good retail practice, doubled on a
+    # repeat) and risk_score is 100 - its printed total: never re-tiered or
+    # re-scored.
+    'Merced County Environmental Health',
     # Sonoma County, CA: every cited item's Status is the county's MAJ / MIN.
     'Sonoma County Environmental Health',
     # Mendocino County, CA: the Severity (Major / Minor) its reports print.

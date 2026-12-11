@@ -12042,8 +12042,16 @@ def _pdf_tounicode(cmap):
     return out
 
 
-def _pdf_fonts(objs):
-    """Font object number -> (cid->text map, or None for a simple font; bold?)."""
+class _PdfByteMap(dict):
+    """A simple (one byte a character) font's ToUnicode map: byte -> text."""
+
+
+def _pdf_fonts(objs, simple_tounicode=False):
+    """Font object number -> (cid->text map, or None for a simple font; bold?).
+    simple_tounicode gives a simple font that carries a ToUnicode CMap a
+    _PdfByteMap, so its bytes are read through it rather than as Latin-1:
+    the subset TrueType fonts of Beaumont's reports number their glyphs
+    from 3 and printed noise as Latin-1."""
     fonts = {}
     for num, body in objs.items():
         if not re.search(rb'/Type\s*/Font\b', body) or re.search(rb'/Subtype\s*/CIDFontType', body):
@@ -12051,11 +12059,13 @@ def _pdf_fonts(objs):
         base = re.search(rb'/BaseFont\s*/([^\s/>]+)', body)
         bold = bool(base and re.search(rb'bold', base.group(1), re.I))
         cmap = None
+        tu = re.search(rb'/ToUnicode\s+(\d+)\s+0\s+R', body)
         if re.search(rb'/Subtype\s*/Type0\b', body):
             cmap = {}
-            tu = re.search(rb'/ToUnicode\s+(\d+)\s+0\s+R', body)
             if tu and int(tu.group(1)) in objs:
                 cmap = _pdf_tounicode(_pdf_stream(objs[int(tu.group(1))]))
+        elif simple_tounicode and tu and int(tu.group(1)) in objs:
+            cmap = _PdfByteMap(_pdf_tounicode(_pdf_stream(objs[int(tu.group(1))])))
         fonts[num] = (cmap, bold)
     return fonts
 
@@ -12108,7 +12118,19 @@ def _pdf_dict(objs, body, key):
 
 def _pdf_decode_string(raw, is_hex, cmap):
     """Text of one string operand. Type0 fonts (cmap given) carry 2-byte CIDs
-    mapped through ToUnicode; simple fonts are read as Latin-1."""
+    mapped through ToUnicode; simple fonts are read as Latin-1, or byte by
+    byte through their ToUnicode when cmap is a _PdfByteMap."""
+    if isinstance(cmap, _PdfByteMap):
+        if is_hex:
+            h = re.sub(rb'\s+', b'', raw).decode('ascii', 'ignore')
+            try:
+                data = bytes.fromhex(h[:len(h) - len(h) % 2])
+            except ValueError:
+                return ''
+        else:
+            data = re.sub(rb'\\([nrtbf()\\]|[0-7]{1,3})',
+                          lambda m: _OC_PDF_ESCAPES.get(m.group(1)) or bytes([int(m.group(1), 8) & 0xFF]), raw)
+        return ''.join(cmap.get(c, chr(c)) for c in data)
     if is_hex:
         h = re.sub(rb'\s+', b'', raw).decode('ascii', 'ignore')
         if cmap is None:
@@ -12144,7 +12166,8 @@ def _pdf_text_blocks(content):
     return out
 
 
-def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, keep_spaces=False):
+def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, keep_spaces=False,
+                       simple_tounicode=False):
     """Text of each page as rows of runs, top to bottom and left to right:
     [[(y, x, bold, text), ...] per row] per page. Each BT..ET block yields one
     run per string operator, positioned by its Tm (plus Td/TD offsets); runs
@@ -12160,11 +12183,14 @@ def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, keep_spaces=False
 
     keep_spaces keeps runs that are only white space: wkhtmltopdf (Brazos
     County's reports) draws every glyph with its own Tj, the spaces too, so
-    a row's words are told apart only by those space runs."""
+    a row's words are told apart only by those space runs.
+
+    simple_tounicode reads simple fonts through their ToUnicode CMaps
+    (_pdf_fonts); also off by default for the same reason."""
     if not data or not data.lstrip()[:5].startswith(b'%PDF'):
         return []
     objs = _pdf_objects(data)
-    fonts = _pdf_fonts(objs)
+    fonts = _pdf_fonts(objs, simple_tounicode=simple_tounicode)
     root_pages = [b for b in objs.values() if re.search(rb'/Type\s*/Pages\b', b)]
     pages = []
     for pn in _pdf_page_order(objs):
@@ -33782,6 +33808,812 @@ def fetch_fresno(since_date=None, limit=None):
     return results
 
 
+# ─── MERCED COUNTY, CA (the county's own inspection pages) ───────────────────
+# Merced County's Division of Environmental Health publishes every permanent
+# food facility it inspects on one ASP.NET page (found 2026-12-11):
+# FoodInspect.aspx lists all of them at once (~1,090 rows: id FA#######,
+# name, current rating, LAST inspection date, city, street; no ZIP, no
+# type), and FoodInspectDetail.aspx?id= lists every inspection of a
+# facility since about 2022: 'Rating on date M-DD-YYYY: <rating> (Total
+# Points: N)', then one row per cited violation: the date, the CalCode
+# requirement, the county's points, the county's standard correction (never
+# shipped), the inspector's comments and the facility area (the permit
+# program: '0101 FOOD ESTAB. W/FOOD PREP 0-49 SEATS (HM4)', '0110 RETAIL
+# MARKET<2000 SQ FT (HM3)', '0122 CAFETERIA [SCHOOL]' ...). A clean visit is
+# one row 'No violations were noted during this inspection.' at 0.00.
+# The county's points are its own scale (a major risk factor 7, a minor one
+# 3, a good retail practice 1; a repeat doubles them: 14, 6, 2) and its
+# rating bands are Good 0-6, Satisfactory 7-13, Unsatisfactory 14+. The
+# points ship as the score (100 - points, `original_score` the points,
+# never re-scored) and the tier only labels a line (7+ priority, 3-6
+# priority foundation, 1-2 core). 'Unsatisfactory - reinspection required'
+# caps the inspection at 79, a C at best, like Taney County's Fail and
+# Maine's Failed: on points alone a 14 reads as an 86. A cited row at 0.00
+# is something the inspector wrote up without points (expired test strips,
+# a missing sign): it ships as an inspector's note. The line is the
+# inspector's comments, contacts removed; with none, the requirement's first
+# sentence unless it names pests or sewage (the registered wording then).
+# An inspection whose rows do not add up to its total, or carry another
+# day's date, is unread (dropped and held per facility). A visit whose
+# comments say the place is 'OK to open' (plan review final, change of
+# ownership) is an approval to open, not an inspection, and ships nothing.
+# Only facilities with a food-preparation, bar, bakery, open-air barbecue or
+# school cafeteria area ship (`MERC_SHIP_AREA_RE`), and senior meal sites
+# under a charitable feeding permit: markets, gas stations and dollar stores
+# without a kitchen, commissaries, cottage food and other charitable feeding
+# operations do not; a market with a kitchen ships
+# whole. Every run lists every facility and reads the pages of those whose
+# last inspection is in the window, which never starts later than
+# MERC_REREAD_DAYS ago (the list's date is set when a report is filed).
+MERC_BASE = 'https://apps.co.merced.ca.us/PublicApplets/pages/FoodInspect/'
+MERC_LIST_URL = MERC_BASE + 'FoodInspect.aspx'
+MERC_DETAIL_URL = MERC_BASE + 'FoodInspectDetail.aspx?id={}'
+MERC_GROUP = 'Merced County CA'
+MERC_SOURCE = 'Merced County Environmental Health'
+MERC_REREAD_DAYS = 30
+MERC_HISTORY_DAYS = 400
+MERC_TEST_WINDOW_DAYS = 30
+MERC_TEST_FACILITIES = 25
+MERC_WORKERS = int(os.environ.get('MERC_WORKERS', '2'))
+MERC_DELAY = 0.5
+MERC_TRIES = 3
+MERC_TIMEOUT = 60
+MERC_MIN_FACILITIES = 600              # the county listed 1,087 on 2026-12-11
+MERC_UNREAD_ERROR_MIN = 15
+MERC_UNSATISFACTORY_CAP = 79
+MERC_LIST_ROW_RE = re.compile(
+    r'<td align="center"><a href="FoodInspectDetail\.aspx\?id=(FA\d+)">Detail</a></td>'
+    r'<td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td>', re.S)
+MERC_EM_RE = re.compile(r'<em>\s*Rating on date (\d{1,2})-(\d{1,2})-(\d{4}):\s*(.*?)\s*'
+                        r'\(Total Points:\s*([\d.]+)\)\s*</em>', re.S)
+MERC_ROW_RE = re.compile(
+    r'<tr>\s*<td align="center">([^<]*)</td><td>(.*?)</td><td align="center">([^<]*)</td>'
+    r'<td>(.*?)</td><td>(.*?)</td><td>(.*?)</td>\s*</tr>', re.S)
+MERC_RATINGS = {'good': 'Good', 'satisfactory': 'Satisfactory',
+                'unsatisfactory - reinspection required': 'Unsatisfactory - reinspection required',
+                'unsatisfactory': 'Unsatisfactory'}
+MERC_UNSATISFACTORY_RE = re.compile(r'^unsatisfactory', re.I)
+MERC_CLEAN_RE = re.compile(r'^\s*no violations were (?:noted|observed)', re.I)
+MERC_OPENING_RE = re.compile(r'\bok(?:ay)?(?:ed)? to open\b|^\s*plan review final\b', re.I)
+MERC_SHIP_AREA_RE = re.compile(r'\bFOOD ESTAB\. W/FOOD PREP\b|\bBAR\b|\bBAKERY\b|\bOPEN-AIR BBQ\b|'
+                               r'\bCAFETERIA \[SCHOOL\]', re.I)
+MERC_SCHOOL_AREA_RE = re.compile(r'\[SCHOOL\]', re.I)
+MERC_CHARITABLE_AREA_RE = re.compile(r'\bCHARITABLE FEEDING\b', re.I)
+MERC_CODES_RE = re.compile(r'\s*\(\d{6}(?:[^()]|\([^()]*\))*\)')
+MERC_DBA_RE = re.compile(r'^.*?\(?\bd\.?b\.?a\b\.?\)?\s*:?\s*', re.I)
+MERC_ENTITY_TAIL_RE = re.compile(r'\s*\((?:corporation|llc|inc\.?|partnership|sole proprietor\w*)\)\s*$', re.I)
+MERC_PEST_TITLE = '23. No rodents, insects, birds or animals'
+MERC_SEWAGE_TITLE = 'Wastewater properly disposed'
+MERC_SEWAGE_RE = re.compile(r'\b(?:sewage|liquid waste|waste ?water)\b', re.I)
+_MERC_LOCAL = threading.local()
+
+
+class _MercTLSAdapter(requests.adapters.HTTPAdapter):
+    """The county's server offers one cipher suite, TLS 1.2 AES128-SHA (RSA
+    key exchange), which Python's default context refuses: every request was
+    reset (curl, whose OpenSSL still offers it, read the pages). This adapter
+    adds that suite for this one host. The certificate and host name are
+    verified as on every other request."""
+
+    @staticmethod
+    def _context():
+        import ssl
+        ctx = ssl.create_default_context()
+        ctx.set_ciphers('DEFAULT:AES128-SHA:AES256-SHA:@SECLEVEL=1')
+        return ctx
+
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs['ssl_context'] = self._context()
+        return super().init_poolmanager(*args, **kwargs)
+
+    def proxy_manager_for(self, proxy, **kwargs):
+        kwargs['ssl_context'] = self._context()
+        return super().proxy_manager_for(proxy, **kwargs)
+
+
+def _merc_get(url):
+    """One GET -> the page text; raises RequestException after MERC_TRIES."""
+    s = getattr(_MERC_LOCAL, 'session', None)
+    if s is None:
+        s = _MERC_LOCAL.session = requests.Session()
+        s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+        s.mount('https://apps.co.merced.ca.us/', _MercTLSAdapter())
+    last = ''
+    for attempt in range(1, MERC_TRIES + 1):
+        try:
+            time.sleep(MERC_DELAY)
+            r = s.get(url, timeout=MERC_TIMEOUT)
+            if r.status_code == 200 and r.text:
+                return r.text
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if attempt == MERC_TRIES or _past_deadline():
+            break
+        time.sleep(5 * attempt)
+    raise requests.RequestException(last)
+
+
+def _merc_name(raw):
+    """The trade name: 'Owner Inc. DBA: Trade Name' -> 'Trade Name'."""
+    name = _lake_text(raw)
+    if re.search(r'\bd\.?b\.?a\b', name, re.I):
+        trade = MERC_DBA_RE.sub('', name, count=1).strip(' :,-')
+        if len(re.findall(r'[A-Za-z]', trade)) >= 3:
+            name = trade
+    return MERC_ENTITY_TAIL_RE.sub('', name).strip()
+
+
+def _merc_list(page):
+    """{facility id: row} of the list page; raises when rows do not parse."""
+    rows = {}
+    for fid, name, rating, date, city, street in MERC_LIST_ROW_RE.findall(page):
+        rows[fid] = {'id': fid, 'name': _merc_name(name), 'rating': _lake_text(rating),
+                     'last': _lake_iso(_lake_text(date)), 'city': _lake_text(city), 'street': _lake_text(street)}
+    links = page.count('FoodInspectDetail.aspx?id=')
+    if links != len(rows) or any(not r['last'] for r in rows.values()):
+        raise RuntimeError(f"{MERC_GROUP}: {len(rows)} of {links} list rows read; the list changed")
+    return rows
+
+
+def _merc_inspections(page):
+    """[{'date', 'rating', 'total', 'rows': [...], 'why'}] of a facility page,
+    newest first as printed; `why` is '' for a readable inspection."""
+    out = []
+    marks = list(MERC_EM_RE.finditer(page))
+    for i, m in enumerate(marks):
+        block = page[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(page)]
+        date = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+        rating = MERC_RATINGS.get(_lake_text(m.group(4)).lower(), '')
+        total = float(m.group(5))
+        rows, why = [], ''
+        for d, req, pts, _corr, words, area in MERC_ROW_RE.findall(block):
+            d = _lake_text(d)
+            try:
+                dd = datetime.strptime(d, '%m-%d-%Y').strftime('%Y-%m-%d')
+            except ValueError:
+                dd = ''
+            try:
+                p = float(_lake_text(pts))
+            except ValueError:
+                p = None
+            rows.append({'date': dd, 'requirement': _lake_text(req), 'points': p,
+                         'words': _lake_text(words), 'area': _lake_text(area)})
+        if not rating:
+            why = f'rating {_lake_text(m.group(4))[:40]!r} not known'
+        elif not rows:
+            why = 'no rows'
+        elif any(r['date'] != date for r in rows):
+            why = "a row is another day's"
+        elif any(r['points'] is None for r in rows):
+            why = 'unreadable points'
+        elif abs(sum(r['points'] for r in rows) - total) > 0.01:
+            why = 'points do not add up to the total'
+        out.append({'date': date, 'rating': rating, 'total': total, 'rows': rows, 'why': why})
+    return out
+
+
+def _merc_areas(inspections):
+    return {r['area'] for insp in inspections for r in insp['rows'] if r['area']}
+
+
+def _merc_ships(name, areas):
+    """A facility with a kitchen, bar, bakery or school cafeteria that is not
+    a pantry, jail or the like by name; a charitable feeding permit only for
+    a senior meal site."""
+    kitchen = any(MERC_SHIP_AREA_RE.search(a) for a in areas) \
+        or (any(MERC_CHARITABLE_AREA_RE.search(a) for a in areas) and institution_kind(name, '', 'CA') == 'senior')
+    return kitchen and not (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+                 or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name))
+
+
+def _merc_is_opening(insp):
+    return any(MERC_OPENING_RE.search(r['words']) for r in insp['rows'])
+
+
+def _merc_line(row):
+    """The shipped text of one cited row."""
+    words = _tp_strip_contacts(row['words'])
+    if len(re.findall(r'[A-Za-z]{2,}', words)) >= 2:
+        return words
+    title = MERC_CODES_RE.sub('', row['requirement']).strip()
+    title = re.split(r'(?<=\.)\s', title, maxsplit=1)[0].strip()
+    if _mi_title_names_pest(title) or has_active_pest_or_sewage(title):
+        return MERC_SEWAGE_TITLE if MERC_SEWAGE_RE.search(title) else MERC_PEST_TITLE
+    return title or 'CalCode violation'
+
+
+def _merc_tier(points):
+    return 'priority' if points >= 7 else 'priority_foundation' if points >= 3 else 'core'
+
+
+def _merc_record(fac, insp, areas):
+    """The record of one readable inspection."""
+    violations, notes = [], []
+    for r in insp['rows']:
+        if MERC_CLEAN_RE.match(r['requirement']):
+            continue
+        if not r['points']:
+            notes.extend(note_lines([r['words'] or r['requirement']]))
+            continue
+        text = _merc_line(r)
+        violations.append([classify_violation(text)[0], _merc_tier(r['points']), text[:LINE_TEXT_MAX]])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = sum(1 for v in violations if v[1] == 'core')
+    points = int(round(insp['total']))
+    score = max(0, 100 - points)
+    if MERC_UNSATISFACTORY_RE.match(insp['rating']):
+        score = min(score, MERC_UNSATISFACTORY_CAP)
+    school = any(MERC_SCHOOL_AREA_RE.search(a) for a in areas)
+    kind_area = sorted(a for a in areas if MERC_SHIP_AREA_RE.search(a))
+    return {
+        'name': _tp_title(fac['name']), 'address': _tp_title(fac['street']),
+        'city': _tp_title(fac['city']), 'state': 'CA', 'zip': '',
+        'latitude': None, 'longitude': None, 'inspection_date': insp['date'],
+        'original_score': points, 'risk_score': score,
+        'priority_violations': pv, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(violations),
+        'violations': violations + notes, 'inspection_type': 'Inspection',
+        'results': insp['rating'],
+        'source': MERC_SOURCE,
+        'source_url': MERC_DETAIL_URL.format(fac['id']),
+        'source_id': f"merced_{fac['id']}_{insp['date'].replace('-', '')}",
+        'metro': '',
+        'facility_type': re.sub(r'^\d{4}\s+', '', kind_area[0]) if kind_area else '',
+        'facility_kind': 'school' if school else institution_kind(fac['name'], '', 'CA'),
+    }
+
+
+def fetch_merced(since_date=None, limit=None):
+    """
+    Fetch Merced County, CA food inspections (see the section notes).
+    Window: since_date, never later than MERC_REREAD_DAYS ago; test mode
+    MERC_TEST_WINDOW_DAYS and the newest MERC_TEST_FACILITIES facilities;
+    no since and no limit MERC_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=MERC_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=MERC_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=MERC_HISTORY_DAYS)).strftime(fmt)
+    test = bool(limit and not since_date)
+    log.info(f"Fetching {MERC_GROUP} data (since={start}, workers={MERC_WORKERS}, limit={limit})")
+    listed = _merc_list(_merc_get(MERC_LIST_URL))
+    if len(listed) < MERC_MIN_FACILITIES:
+        raise RuntimeError(f"{MERC_GROUP}: only {len(listed)} facilities listed; the list changed")
+    todo = sorted((f for f in listed.values() if f['last'] >= start), key=lambda f: (f['last'], f['id']))
+    if test:
+        todo = todo[-MERC_TEST_FACILITIES:]
+    log.info(f"  {MERC_GROUP}: {len(listed)} facilities listed, {len(todo)} inspected since {start}")
+
+    def read(fac):
+        if _past_deadline():
+            return fac, None, 'deadline'
+        try:
+            return fac, _merc_inspections(_merc_get(MERC_DETAIL_URL.format(fac['id']))), ''
+        except requests.RequestException as e:
+            return fac, None, str(e)[:80]
+
+    results, fac_failed, unread, left_out, openings = [], [], [], 0, 0
+    areas_seen, ratings = collections_Counter(), collections_Counter()
+    with ThreadPoolExecutor(max_workers=MERC_WORKERS) as pool:
+        for fac, insps, why in pool.map(read, todo):
+            if insps is None:
+                fac_failed.append((fac, why))
+                continue
+            if not insps:
+                unread.append((fac['last'], fac['id'], 'no inspection on the page'))
+                continue
+            areas = _merc_areas(insps)
+            areas_seen.update(areas)
+            if not _merc_ships(fac['name'], areas):
+                left_out += 1
+                continue
+            for insp in insps:
+                if insp['date'] < start:
+                    continue
+                if insp['why']:
+                    unread.append((insp['date'], fac['id'], insp['why']))
+                    continue
+                if _merc_is_opening(insp):
+                    openings += 1
+                    continue
+                ratings[insp['rating']] += 1
+                results.append(_merc_record(fac, insp, areas))
+    log.info(f"  {MERC_GROUP}: areas {dict(areas_seen.most_common(30))}")
+    log.info(f"  {MERC_GROUP}: ratings {dict(ratings)}; {left_out} facilities with no kitchen or left out by "
+             f"name, {openings} approvals to open skipped")
+    for fac, why in fac_failed:
+        _hold_freshness(MERC_SOURCE, fac['last'], counted=(why != 'deadline'), key=fac['id'])
+    for date, fid, why in unread:
+        _hold_freshness(MERC_SOURCE, date, key=fid)
+    if fac_failed or unread:
+        whys = collections_Counter(w for _, w in fac_failed) + collections_Counter(w for _, _, w in unread)
+        log.warning(f"  {MERC_GROUP}: {len(fac_failed)} facility pages and {len(unread)} inspections unread, "
+                    f"held: {dict(whys.most_common(6))}")
+    if len(unread) >= MERC_UNREAD_ERROR_MIN and len(unread) * 2 > len(results):
+        raise RuntimeError(f"{MERC_GROUP}: {len(unread)} inspections unread against {len(results)} read; "
+                           f"the page changed")
+    cut = sum(1 for _, w in fac_failed if w == 'deadline')
+    if fac_failed or len(unread) * 20 > max(20, len(results)):
+        _set_group_status(MERC_GROUP, 'skipped' if fac_failed and cut == len(fac_failed) and not unread else 'error',
+                          f"{len(fac_failed)} facility pages and {len(unread)} inspections unread")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"{MERC_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+# ─── WASHOE COUNTY NV (Reno, Sparks; Accela Citizen Access, report PDFs) ────
+# Northern Nevada Public Health (the Washoe County Health District until
+# 2024) files each inspection's report as an attachment of the food permit's
+# record in the county's Accela Citizen Access (aca-prod.accela.com/one/,
+# which onenv.us redirects to; built 2026-12-11). Nothing else is published:
+# Washoe Eats is an app with no public interface. Every run:
+#  1. lists every food permit: the Health search for permit number '%FOOD'
+#     (sub-agency WASHOE, no dates) and its "Download results" CSV
+#     (Export2CSV.ashx after the export postback; about 7,400 food permits,
+#     3,600 of them active). The CSV has the permit's type ('Restaurant',
+#     'Bar' ... in Short Notes) and status, no address and no record id;
+#  2. for each active permit of a shipped type, the same search for its
+#     number, which redirects to the record's CapDetail page, then the
+#     record's AttachmentsList page (it lists the attachments of the record
+#     the session last opened, so the two go in that order in one session);
+#  3. downloads each 'Food_Establishment_Inspection_Report_SSRS_<stamp>.pdf'
+#     whose stamp (the moment the report was written, at the inspection) is
+#     in the window: a postback on the attachment's link answers the PDF.
+# The SSRS reports began around May 2025; the earlier ones are mobile-app
+# PDFs whose fonts carry no text map and are not read. A report is text:
+# header (name, risk category, type, date, address, permit, inspection
+# type), the facility status (Pass / Conditional Pass / Fail / Closed: Pass
+# under 3 critical violations, Conditional 3-5, Fail 6 or more correctable,
+# Closed an uncorrectable one), the number of critical risk factor
+# violations in the top corner, the 67-item grid (items 1-30 the risk
+# factors, 31-51 the good retail practices; IN / OUT / N/O / N/A, COS, R)
+# and, under 'Item # Violation #', each OUT item's title and the
+# inspector's words. The report says which items are critical only by bold
+# type that is not in the PDF, so the score uses the printed count: 100 - 5
+# per critical violation - 2 per other risk-factor item out - 1 per good
+# retail item out, each item once; Conditional Pass caps at 79, Fail and
+# Closed at 65. The lines carry the risk-factor / good-retail split as
+# priority foundation / core labels only (the critical count is in
+# priority_violations). Routine inspections only ('Routine Inspection',
+# 'Announced Routine'); a reinspection lists what was still open.
+WASH_BASE = 'https://aca-prod.accela.com/one/'
+WASH_GROUP = 'Washoe County NV'
+WASH_SOURCE = 'Northern Nevada Public Health (Washoe County)'
+WASH_SEARCH = WASH_BASE + 'Cap/CapHome.aspx?module=Health&TabName=Health'
+WASH_ATTACH = (WASH_BASE + 'FileUpload/AttachmentsList.aspx?iframeid=ctl00_PlaceHolderMain_attachmentEdit'
+               '&module=Health&isInConfirm=False&isdetail=True&isaccountmanager=False&isAdmin=False'
+               '&isPeopleDocument=&agencyCode=WASHOE&isForConditionDocument=N')
+WASH_FORM = 'ctl00$PlaceHolderMain$generalSearchForm$'
+WASH_EXPORT_TARGET = 'ctl00$PlaceHolderMain$dgvPermitList$gdvPermitList$gdvPermitListtop4btnExport'
+WASH_REREAD_DAYS = 21
+WASH_HISTORY_START = '2025-05-01'
+WASH_TEST_WINDOW_DAYS = 30
+WASH_WORKERS = 4
+WASH_DELAY = 0.2
+WASH_MIN_PERMITS = 1500
+WASH_UNREAD_ERROR_MIN = 15
+WASH_MIN_GRID = 55                # of the form's 67 items (a blank status leaves one out)
+WASH_ACTIVE = frozenset({'Active', 'Renewal', 'Late', 'Compliant'})
+WASH_SHIP_TYPES = {
+    'Restaurant': '', 'Bar': '', 'Snack Bar': '', 'Delicatessen': '', 'Bakery': '',
+    'Meat Market': '', 'Grocery Store': '', 'School Kitchen': 'School Kitchen',
+    'Childcare Kitchen': 'Child Care Kitchen',
+}
+WASH_REPORT_RE = re.compile(r'^Food_Establishment_Inspection_Report_SSRS_(\d{8})(\d{6})\.pdf$', re.I)
+WASH_ROUTINE_RE = re.compile(r'^(?:Announced )?Routine(?: Inspection)?$', re.I)
+WASH_ITEM_RE = re.compile(r'^(\d{1,2})([a-c]?)$')
+WASH_STATUS_CAPS = {'pass': None, 'conditional pass': 79, 'fail': 65, 'closed': 65}
+WASH_ADDRESS_RE = re.compile(r'^(.*?),\s*([^,]+?),\s*NV\s*(\d{5})?\s*$', re.I)
+WASH_PEST_ITEM, WASH_SEWAGE_ITEM = 27, 30
+WASH_PAGE_ADDRESS_RE = re.compile(r'>\s*(\d[^<>]{2,60}?)\s*<[^>]*>\s*(?:<[^>]*>\s*)*([A-Z][A-Z .]+),? NV,? (\d{5})')
+WASH_UNINCORPORATED = {'89431': 'Sparks', '89434': 'Sparks', '89436': 'Sparks', '89441': 'Sparks',
+                       '89433': 'Sun Valley', '89439': 'Verdi', '89402': 'Crystal Bay',
+                       '89450': 'Incline Village', '89451': 'Incline Village', '89452': 'Incline Village',
+                       '89412': 'Gerlach', '89424': 'Nixon', '89442': 'Wadsworth', '89704': 'Washoe Valley'}
+
+
+def _wash_item_no(key):
+    return int(re.match(r'\d+', key).group(0))
+
+
+def _wash_report(pdf):
+    """(report dict, '') or (None, why) for an SSRS report's bytes."""
+    if pdf[:5] != b'%PDF-':
+        return None, 'not a readable PDF'
+    try:
+        pages = _oc_pdf_text_rows(pdf)
+    except Exception:
+        return None, 'not a readable PDF'
+    rows = [r for pg in pages for r in pg if r]
+    if not rows or 'NORTHERN NEVADA' not in ' '.join(t for _, _, _, t in rows[0]).upper():
+        return None, 'not an inspection report'
+    head = {}
+    for r in rows[:40]:
+        for i, (_, x, _, t) in enumerate(r):
+            lab = t.strip().rstrip(':').strip()
+            if t.strip().endswith(':') and i + 1 < len(r):
+                head.setdefault(lab, r[i + 1][3].strip())
+    crit = 0
+    for r in rows[:4]:
+        for _, x, _, t in r:
+            if x > 500 and re.fullmatch(r'\d{1,2}', t.strip()):
+                crit = int(t.strip())
+    status = ''
+    for r in rows[:16]:
+        t = r[0][3].strip()
+        if r[0][1] > 470 and t.lower() in WASH_STATUS_CAPS:
+            status = t
+    m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', head.get('Date', ''))
+    if not m:
+        return None, 'no date'
+    date = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+    visit = head.get('Insepction Type') or head.get('Inspection Type', '')
+    if not WASH_ROUTINE_RE.match(visit.strip()):
+        return {'visit': visit, 'date': date}, ''
+    grid, titles, cited, heads, cur, section = {}, {}, {}, {}, None, False
+    for r in rows:
+        first = r[0][3].strip()
+        if first.startswith('Item #'):
+            section = True
+            continue
+        if not section:
+            km = WASH_ITEM_RE.match(first)
+            if km and len(r) >= 3 and abs(r[0][1] - 20) < 6 and r[1][3].strip() in ('IN', 'OUT', 'N/A', 'N/O'):
+                grid[first] = r[1][3].strip()
+                titles[first] = r[2][3].strip()
+            continue
+        if first.startswith('Failure to abate') or first.startswith('Re-Inspection Date'):
+            section = False
+            cur = None
+            continue
+        if all(b for _, _, b, t in r if t.strip()):
+            cur = ('title', ' '.join(t for _, _, _, t in r).strip())
+            continue
+        km = WASH_ITEM_RE.match(first)
+        if km and isinstance(cur, tuple) and len(r) > 1 and r[1][1] >= 27:
+            rest = r[1:]
+            if not km.group(2) and re.fullmatch(r'[a-c]', rest[0][3].strip()) and rest[0][1] < 33:
+                first, rest = first + rest[0][3].strip(), rest[1:]       # '21' 'a' -> '21a'
+            heading = cur[1]
+            cur = first
+            cited.setdefault(cur, [])
+            heads[cur] = heading
+            cited[cur].append(' '.join(t for _, _, _, t in rest))
+            continue
+        if isinstance(cur, str):
+            cited[cur].append(' '.join(t for _, _, _, t in r))
+    if len(grid) < WASH_MIN_GRID:
+        return None, 'grid not read'
+    for k in list(cited):
+        if grid.get(k) == 'OUT':
+            continue
+        words = ' '.join(' '.join(cited[k]).split())
+        same = [g for g in grid if grid[g] == 'OUT' and titles.get(g) == heads.get(k)]
+        if len(same) == 1 and same[0] not in cited:
+            cited[same[0]] = cited.pop(k)            # the section can print '21' for the grid's '21a'
+        elif grid.get(k) in ('IN', 'N/A', 'N/O') and words in ('', 'IN', 'N/A', 'N/O'):
+            del cited[k]                             # an empty entry for an item in compliance
+    stray = [k for k in cited if _wash_item_no(k) > 51]
+    if stray:
+        return None, f'an item outside the form is cited ({",".join(stray)})'
+    # An inspector can write a violation up under an item the grid leaves IN
+    # or blank (2 of 40 permits' reports in the first sample): it counts.
+    outs = sorted({k for k, v in grid.items() if v == 'OUT'} | set(cited),
+                  key=lambda k: (_wash_item_no(k), k))
+    rf_out = [k for k in outs if _wash_item_no(k) <= 30]
+    if crit > len(rf_out):
+        return None, 'more critical violations than risk factors out'
+    if status.lower() not in WASH_STATUS_CAPS:
+        return None, 'no facility status'
+    am = WASH_ADDRESS_RE.match(head.get('Address', ''))
+    street, city, zip_ = (am.group(1), am.group(2), am.group(3) or '') if am else (head.get('Address', ''), '', '')
+    if city.strip().upper() in ('WASHOE COUNTY', 'WASHOE', ''):
+        city = WASH_UNINCORPORATED.get(zip_, 'Reno' if zip_.startswith('895') else '')
+    return {'name': head.get('DBA/Name', ''), 'street': street, 'city': city, 'zip': zip_,
+            'date': date, 'type': head.get('Type', ''), 'visit': visit,
+            'permit': head.get('Permit #', ''), 'status': status, 'critical': crit,
+            'grid': grid, 'titles': titles, 'outs': outs,
+            'cited': {k: ' '.join(' '.join(v).split()) for k, v in cited.items()}}, ''
+
+
+def _wash_norm_street(s):
+    return re.sub(r'[^A-Z0-9]', '', (s or '').upper())
+
+
+def _wash_place_town(rep, places):
+    """Some reports print the street alone: take the town and ZIP of the
+    same street on the record's page (its business or owner address)."""
+    want = _wash_norm_street(rep['street'])
+    for street, town, z in places:
+        have = _wash_norm_street(street)
+        if want and have and (have.startswith(want) or want.startswith(have)):
+            rep['city'], rep['zip'] = town, rep['zip'] or z
+            if rep['city'].upper() in ('WASHOE COUNTY', 'WASHOE'):
+                rep['city'] = WASH_UNINCORPORATED.get(rep['zip'], 'Reno' if rep['zip'].startswith('895') else '')
+            return
+
+
+def _wash_words(text):
+    text = re.sub(r'^[\s\-–]+', '', text or '')
+    text = re.sub(r'\s+-\s+(?=[A-Z])', ' ', text)
+    text = UP_EMAIL_RE.sub('the inspector', text)
+    return ' '.join(text.split())
+
+
+def _wash_record(rep, stamp, cap_query, ptype):
+    """The inspection record of a read routine report."""
+    violations = []
+    for key in sorted(rep['outs'], key=lambda k: (_wash_item_no(k), k)):
+        item = _wash_item_no(key)
+        words = _wash_words(rep['cited'].get(key, ''))
+        if words:
+            text = f'{key}: {words}'
+        elif item == WASH_PEST_ITEM:
+            text = MHD_PEST_ITEM_TITLE
+        elif item == WASH_SEWAGE_ITEM:
+            text = 'Wastewater properly disposed'
+        else:
+            title = rep['titles'].get(key, '')
+            text = title if title and not (_mi_title_names_pest(title) or has_active_pest_or_sewage(title)) \
+                else f'Food establishment form item {key} marked out'
+        tier = 'priority_foundation' if item <= 30 else 'core'
+        violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
+    rf = len({k for k in rep['outs'] if _wash_item_no(k) <= 30})
+    grp = len({k for k in rep['outs'] if _wash_item_no(k) > 30})
+    crit = rep['critical']
+    score = max(0, 100 - 5 * crit - 2 * (rf - crit) - grp)
+    cap = WASH_STATUS_CAPS.get(rep['status'].lower())
+    if cap is not None:
+        score = min(score, cap)
+    return {
+        'name': _tp_title(rep['name']), 'address': _tp_title(rep['street']),
+        'city': _tp_title(rep['city']), 'state': 'NV', 'zip': rep['zip'],
+        'latitude': None, 'longitude': None, 'inspection_date': rep['date'],
+        'original_score': None, 'risk_score': score,
+        'priority_violations': crit, 'priority_foundation_violations': rf - crit,
+        'core_violations': grp, 'total_violations': len(violations),
+        'violations': violations, 'inspection_type': 'Routine',
+        'results': rep['status'],
+        'source': WASH_SOURCE,
+        'source_url': WASH_BASE + 'Cap/CapDetail.aspx?' + cap_query,
+        'source_id': f'washoe_{rep["permit"]}_{stamp}',
+        'metro': '',
+        'facility_type': WASH_SHIP_TYPES.get(ptype, '') or rep.get('type', ''),
+    }
+
+
+def _wash_ships(name, ptype):
+    return ptype in WASH_SHIP_TYPES and not (
+        _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+        or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name))
+
+
+def _wash_form(text):
+    d = {}
+    for m in re.finditer(r'<input[^>]*>', text):
+        tag = m.group(0)
+        n = re.search(r'name="([^"]+)"', tag)
+        if not n or re.search(r'type="(?:checkbox|radio|submit|button|image)"', tag):
+            continue
+        v = re.search(r'value="([^"]*)"', tag)
+        d[html_lib.unescape(n.group(1))] = html_lib.unescape(v.group(1)) if v else ''
+    return d
+
+
+class _WashSession:
+    """One Accela session: the search form's state, then record by record."""
+
+    def __init__(self):
+        self.s = requests.Session()
+        self.s.headers['User-Agent'] = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+        self.base = None
+
+    def _post(self, url, data, timeout=120):
+        return self.s.post(url, data=data, timeout=timeout,
+                           headers={'Referer': url, 'Origin': 'https://aca-prod.accela.com'})
+
+    def search_form(self):
+        if self.base is None:
+            r = self.s.get(WASH_SEARCH, timeout=60)
+            r.raise_for_status()
+            self.base = _wash_form(r.text)
+        return dict(self.base)
+
+    def search(self, permit, timeout=120):
+        d = self.search_form()
+        d.update({WASH_FORM + 'ddlGSSubAgency': 'WASHOE', WASH_FORM + 'txtGSPermitNumber': permit,
+                  '__EVENTTARGET': 'ctl00$PlaceHolderMain$btnNewSearch', '__EVENTARGUMENT': ''})
+        return self._post(WASH_SEARCH, d, timeout)
+
+    def export(self):
+        """[csv row] of every food permit."""
+        r = self.search('%FOOD', timeout=300)
+        r.raise_for_status()
+        d = _wash_form(r.text)
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = WASH_EXPORT_TARGET, ''
+        self._post(WASH_SEARCH, d, timeout=900).raise_for_status()
+        c = self.s.get(WASH_BASE + 'Export2CSV.ashx?flag=' + datetime.now().strftime('%S%M'),
+                       timeout=900, headers={'Referer': WASH_SEARCH})
+        c.raise_for_status()
+        if 'csv' not in (c.headers.get('content-type') or ''):
+            raise RuntimeError(f'{WASH_GROUP}: the permit export answered {c.headers.get("content-type")}')
+        return list(csv.DictReader(io.StringIO(c.content.decode('utf-8-sig', 'replace'))))
+
+    def record(self, permit):
+        """(cap query, [(file name, list row target)], attachments page,
+        [(street, town, zip) printed on the record page]) or None."""
+        r = self.search(permit)
+        if r.status_code != 200 or 'CapDetail.aspx' not in r.url or permit not in r.text:
+            return None
+        q = r.url.split('?', 1)[1]
+        places = [(html_lib.unescape(st).strip(), town.strip(), z)
+                  for st, town, z in WASH_PAGE_ADDRESS_RE.findall(r.text)]
+        a = self.s.get(WASH_ATTACH, timeout=60, headers={'Referer': r.url})
+        if a.status_code != 200 or 'gdvAttachmentList' not in a.text and 'No records found' not in a.text:
+            return None
+        files = []
+        for row in re.findall(r'<tr[^>]*>(.*?)</tr>', a.text, re.S):
+            tgt = re.search(r"__doPostBack\((?:&#39;|')([^&']*lnkFileName)(?:&#39;|')", row)
+            cells = [html_lib.unescape(re.sub(r'<[^>]+>', '', c)).strip()
+                     for c in re.findall(r'<td[^>]*>(.*?)</td>', row, re.S)]
+            cells = [c for c in cells if c]
+            if tgt and cells:
+                files.append((cells[0], tgt.group(1)))
+        return q, files, a, places
+
+    def download(self, page, target):
+        d = _wash_form(page.text)
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
+        r = self._post(WASH_ATTACH, d)
+        return r.content if r.status_code == 200 else b''
+
+
+def fetch_washoe(since_date=None, limit=None):
+    """
+    Fetch routine food inspections of Washoe County, NV (Reno, Sparks,
+    Incline Village; see the section notes). Window: since_date, never later
+    than WASH_REREAD_DAYS ago; test mode WASH_TEST_WINDOW_DAYS; no since and
+    no limit from WASH_HISTORY_START.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=WASH_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=WASH_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = WASH_HISTORY_START
+    log.info(f"Fetching {WASH_GROUP} data (since={start}, limit={limit})")
+    rows = _WashSession().export()
+    permits = [r for r in rows if r.get('Record Type') == 'Food Permit']
+    if len(permits) < WASH_MIN_PERMITS and not limit:
+        raise RuntimeError(f'{WASH_GROUP}: only {len(permits)} food permits listed')
+    todo = sorted({(r['Record Number'].strip(), r.get('Short Notes', '').strip(), r.get('Project Name', '').strip())
+                   for r in permits if r.get('Status') in WASH_ACTIVE
+                   and _wash_ships(r.get('Project Name', ''), r.get('Short Notes', '').strip())})
+    if limit:
+        todo = todo[:max(5, min(limit, 40))]
+    local = threading.local()
+
+    def session():
+        if not hasattr(local, 's'):
+            local.s = _WashSession()
+        return local.s
+
+    stamp_start = start.replace('-', '')
+
+    def read_permit(p):
+        permit, ptype, pname = p
+        if _past_deadline():
+            return p, None, 'deadline'
+        for attempt in range(2):
+            try:
+                rec = session().record(permit)
+            except requests.RequestException:
+                rec = None
+            time.sleep(WASH_DELAY)
+            if rec:
+                break
+            local.__dict__.pop('s', None)
+            time.sleep(5)
+        if not rec:
+            return p, None, 'deadline' if _past_deadline() else 'record not read'
+        q, files, page, places = rec
+        reports = []
+        for name, target in files:
+            fm = WASH_REPORT_RE.match(name)
+            if not fm or fm.group(1) < stamp_start:
+                continue
+            stamp = fm.group(1) + fm.group(2)
+            pdf = b''
+            for attempt in range(3):
+                try:
+                    pdf = session().download(page, target)
+                except requests.RequestException:
+                    pdf = b''
+                time.sleep(WASH_DELAY)
+                if pdf[:5] == b'%PDF-':
+                    break
+                try:
+                    again = session().record(permit)
+                except requests.RequestException:
+                    again = None
+                if again:
+                    q, files2, page, _ = again
+                    target = dict(files2).get(name, target)
+            rep, why = _wash_report(pdf) if pdf[:5] == b'%PDF-' else (None, 'report not downloaded')
+            if rep and rep.get('grid') and not rep['city']:
+                _wash_place_town(rep, places)
+            reports.append((fm.group(1), stamp, rep, why))
+        return p, (q, reports), ''
+
+    with ThreadPoolExecutor(max_workers=WASH_WORKERS) as pool:
+        answers = list(pool.map(read_permit, todo))
+
+    results, unread, failed = [], [], []
+    skipped, visits, counted_types = collections_Counter(), collections_Counter(), collections_Counter()
+    for (permit, ptype, pname), got, why in answers:
+        if got is None:
+            failed.append((permit, why))
+            continue
+        q, reports = got
+        for day, stamp, rep, rwhy in reports:
+            date = f'{day[:4]}-{day[4:6]}-{day[6:]}'
+            if rep is None:
+                if rwhy in ('not an inspection report',):
+                    skipped[rwhy] += 1
+                else:
+                    unread.append((date, f'{permit}_{stamp}', rwhy))
+                continue
+            visits[rep['visit']] += 1
+            if not WASH_ROUTINE_RE.match(rep['visit'].strip()):
+                skipped['not a routine inspection'] += 1
+                continue
+            if rep['date'] < start:
+                continue
+            if not _wash_ships(rep['name'] or pname, ptype):
+                skipped['not a restaurant by name'] += 1
+                continue
+            if not rep['city']:
+                skipped['no town'] += 1
+                continue
+            counted_types[ptype] += 1
+            results.append(_wash_record(rep, stamp, q, ptype))
+    for permit, why in failed:
+        _hold_window_start(WASH_SOURCE, start, counted=(why != 'deadline'), key=f'permit:{permit}')
+    for date, key, why in unread:
+        _hold_freshness(WASH_SOURCE, date, counted=True, key=key)
+    log.info(f"  {WASH_GROUP}: {len(permits)} food permits listed, {len(todo)} read; visits "
+             f"{dict(visits.most_common(8))}; skipped {dict(skipped)}; types {dict(counted_types)}")
+    if unread:
+        log.warning(f"  {WASH_GROUP}: {len(unread)} reports unread, held: "
+                    f"{dict(collections_Counter(w for _, _, w in unread).most_common(6))}")
+    n_reports = sum(len(g[1]) for _, g, _ in answers if g)
+    if len(unread) >= WASH_UNREAD_ERROR_MIN and len(unread) * 2 > n_reports:
+        raise RuntimeError(f"{WASH_GROUP}: {len(unread)} of {n_reports} reports unread; the report changed")
+    cut = sum(1 for _, w in failed if w == 'deadline')
+    if failed or len(unread) * 20 > max(20, n_reports):
+        _set_group_status(WASH_GROUP, 'skipped' if cut and cut == len(failed) and not unread else 'error',
+                          f"{len(failed)} permits and {len(unread)} reports unread")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not unread:
+        _note_source_lag(WASH_GROUP, newest)
+    log.info(f"{WASH_GROUP}: {len(results)} routine inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── COLUMBIA / BOONE COUNTY MO (Tyler publicportals, Food Code citations) ──
 # Columbia/Boone County Public Health and Human Services (Columbia,
 # Centralia, Ashland, Hallsville) runs a Tyler publicportals tenant the
@@ -35360,6 +36192,462 @@ def fetch_victoria_county(since_date=None, limit=None):
     elif errors:
         _set_group_status(VIC_GROUP, 'error', f'{errors} document ids or reports did not answer')
     return _acr_finish(VIC_GROUP, VIC_SOURCE, results, unread, files, skipped)
+
+
+# ─── BEAUMONT, TX ────────────────────────────────────────────────────────────
+# The City of Beaumont's Environmental Health Division inspects every food
+# establishment in the city (Port Arthur, Nederland and the rest of
+# Jefferson County are not in it). Its Cityworks cases are published as one
+# ArcGIS layer (BMT_LAYER, gis.beaumonttexas.gov; it moved there from the
+# Beaumont_Health_Inspection_Results service the 2026-11-22 survey found):
+# one row per inspection case (EHI<year>-<n>) with the permit's name, the
+# establishment it belongs to (LOCATION, the Cityworks asset name), the date
+# (local wall time stored as if UTC), the city's 0-100 score and letter, a
+# point for most, and a link to the inspection's report PDF. A case can
+# repeat over several rows (the layer joins assets and attachments): rows
+# are deduped on the case number. The layer is close to a snapshot of each
+# permit's latest inspection (about 1,900 rows, most from the last six
+# months, a long tail back to 2022 for places not inspected since), so every
+# run reads it whole, reports are read for the cases inside the window, and
+# history builds up from the runs. Nothing is held.
+#
+# The report is the Texas Food Establishment Rules form: each of the 47
+# items under "3 Point Demerit" (items 1-20), "2 Point Demerit" (21-33) and
+# "1 Point Demerit" (34-47), marked IN, OUT or COS (out, corrected on site),
+# with the inspector's words in bold under it, then "Total Demerits" and the
+# letter and score ("B/83"). The score is 100 minus the points of the items
+# marked OUT, COS or R (a repeat; NA and NO are not cited); it is the city's
+# and is never recomputed. A mark printed with no item under it (the
+# inspector's words alone) counts at its section's points and ships with
+# no item number. A report is
+# read only when its case number and score are the layer's, every item sits
+# under its own point section, the points add up to 100 - score (and to the
+# printed total where it reads) and its date is the layer's; otherwise it is
+# unread (dropped; more than half of a window unread raises). The fonts are
+# subset TrueType fonts mapped through ToUnicode, read with
+# simple_tounicode. No town, sometimes no ZIP, is printed: the street is the
+# address's first part and every record is Beaumont. Cases with no report
+# link (about one in six, mostly places last inspected years ago) ship
+# nothing: without the report there is no address to key the place on.
+#
+# The inspector's words mix what was seen with what must be done and often
+# paste the rule after a TFER citation ("228.113(1) ... Cleaning of
+# Equipment ..."). The citation and everything after it are cut; the
+# sentences that only say what the code wants (advice_sentence) follow a
+# "Corrective action:" label, so the card shows them and the text rule and
+# chips read only the finding (finding_text). Words written under an item
+# marked IN (temperatures taken, the sanitizer reading) ship as the
+# inspector's notes; the person-in-charge item's words ship only when they
+# report a problem, and a manager's name is cut from them (BMT_PIC_NAME_RE).
+BMT_LAYER = 'https://gis.beaumonttexas.gov/arcgis/rest/services/FoodEstablishmentInspections/MapServer/0'
+BMT_GROUP = 'Beaumont TX'
+BMT_SOURCE = 'City of Beaumont Environmental Health'
+BMT_FIELDS = ('CASE_NUMBER', 'CASE_NAME', 'INSPECTION_RESULT', 'LOCATION', 'INSPECTION_DATE',
+              'INSPECTION_SCORE', 'InspectionReport', 'X', 'Y')
+BMT_REREAD_DAYS = 45
+BMT_TEST_CASES = 8
+BMT_WORKERS = 4
+BMT_MIN_CASES = 300          # the layer held 892 cases on 2026-12-11
+BMT_UNREAD_ERROR_MIN = 5
+BMT_CASE_RE = re.compile(r'\bEHI\d{4}-\d{3,6}\b')
+BMT_SCORE_RE = re.compile(r'^Score\s*:\s*(\d{1,3})$')
+BMT_SECTION_RE = re.compile(r'^([123])\s*Point\s+Demerits?$', re.I)
+BMT_TOTAL_RE = re.compile(r'^Total\s+Demerits\s*:?\s*(\d{1,3})?')
+BMT_ITEM_RE = re.compile(r'^(\d{1,2})\.\s*(.*)$')
+BMT_DATE_RE = re.compile(r'\bAt\s*:\s*(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})\b')
+BMT_MARKS = ('IN', 'OUT', 'COS', 'R', 'NA', 'NO')   # R: a repeat, counted like OUT
+BMT_NOT_CITED = ('IN', 'NA', 'NO')                     # in compliance, not applicable, not observed
+# A TFER citation ("228.113(1)", "§228.75", "§i228.186", once "28.177"): the
+# rule's own text follows it, never the inspector's.
+BMT_RULE_RE = re.compile(r'§|\b2?28\.\d{2,3}\b')
+BMT_RESULTS = {'GRADEA': 'Grade A', 'GRADEB': 'Grade B', 'GRADEC': 'Grade C',
+               'SUPERIOR': 'Superior', 'ABOVEAVG': 'Above average'}
+# What the person-in-charge item (21) says when it is IN: the manager's name.
+BMT_PIC_FINDING_RE = re.compile(
+    r'\b(?:observed|expired|no|not|without|missing|unable|could\s+not|failed)\b', re.I)
+BMT_NOTHING_NOTE_RE = re.compile(r'(?:no|zero)\s+violations?\b', re.I)
+# A manager named on the person-in-charge item ('Bertha Ponce-cfm The person
+# in charge allowed ...', 'Schelita Compton is the Certified Food Manager'):
+# staff names never ship.
+BMT_PIC_NAME_RE = re.compile(
+    r"^[A-Z][a-z'’]+(?:[ -](?:[A-Z][a-z'’]+|[A-Z]\.)){1,3}\s*"
+    r"(?:-\s*(?:cfm|CFM)\b\.?|\((?:cfm|CFM)\)|,?\s+(?:is|was)\s+the\s+(?:[Cc]ertified\s+)?[Ff]ood\s+[Mm]anager\b[^.]*\.?)\s*")
+BMT_PERMIT_SUFFIX_RE = re.compile(
+    r'[\s\-–]*\(?(?:retail(?:\s+food)?(?:\s+est\w*)?|retal|concession|deli|bakery|seafood(?:\s+retail)?|'
+    r'food(?:\s+est\w*)?|natural\s+juices|meat\s+market)\)?\s*$', re.I)
+BMT_EXCLUDED_NAME_RE = re.compile(
+    r'mobile\s+food|food\s+truck|\bmobile\s+unit\b|commissary|\bstadium\b|\btemporary\b', re.I)
+BMT_UPPER_WORDS = frozenset({'HEB', 'TX', 'SE', 'BMT', 'MCM', 'KFC', 'IHOP', 'BBQ', 'LLC', 'CVS', 'MLK', 'KT'})
+
+
+def _bmt_name(location, case_name):
+    """The establishment's name: the Cityworks asset (LOCATION), which every
+    permit of a store shares and which stays the same from case to case;
+    else the case name without its permit ('- Concession', '- Retail Food')."""
+    raw = ' '.join(str(location or '').split())
+    if not raw:
+        raw = BMT_PERMIT_SUFFIX_RE.sub('', ' '.join(str(case_name or '').split())).strip(' -–')
+    if not raw:
+        return ''
+    if raw != raw.upper():
+        return raw
+    words = _tp_title(raw).split()
+    upper = raw.split()
+    if len(words) == len(upper):
+        words = [u if u.strip("'#.,()&") in BMT_UPPER_WORDS else w for w, u in zip(words, upper)]
+    return ' '.join(words)
+
+
+def _bmt_date(ms):
+    """The layer's epoch milliseconds hold Beaumont's wall time as UTC."""
+    try:
+        return datetime.fromtimestamp(int(ms) / 1000, timezone.utc).strftime('%Y-%m-%d')
+    except (TypeError, ValueError, OverflowError, OSError):
+        return ''
+
+
+def _bmt_url(link):
+    link = str(link or '').strip().replace('\\', '/')
+    return link if link.startswith('https://') else ''
+
+
+def _bmt_weight(n):
+    return 3 if n <= 20 else 2 if n <= 33 else 1
+
+
+def _bmt_report(pdf):
+    """Read a Beaumont report: {'case', 'score', 'total', 'date' (ISO),
+    'street', 'zip', 'items': [{'n', 'mark', 'title', 'w', 'obs': [lines]}]}
+    or (None, why)."""
+    pages = _oc_pdf_text_rows(pdf, carry_font=True, simple_tounicode=True)
+    if not pages:
+        return None, 'not a PDF'
+    rep = {'case': '', 'score': None, 'total': None, 'date': '', 'street': '', 'zip': '', 'items': []}
+    cur, section = None, None
+    for page in pages:
+        in_header = True
+        for row in page:
+            texts = [t for _, _, _, t in row]
+            line = ' '.join(''.join(texts).split())
+            if not line:
+                continue
+            bold = all(b for _, _, b, _ in row)
+            if in_header:
+                if line.startswith('Address:') and not rep['street']:
+                    addr = line[len('Address:'):].strip()
+                    rep['street'] = ' '.join(addr.split(',')[0].split())
+                    zm = re.search(r',\s*(77\d{3})\s*$', addr)
+                    rep['zip'] = zm.group(1) if zm else ''
+                elif line.startswith('Case Number') and not rep['case']:
+                    cm = BMT_CASE_RE.search(line)
+                    rep['case'] = cm.group(0) if cm else ''
+                dm = BMT_DATE_RE.search(line)
+                if dm and not rep['date']:
+                    y = int(dm.group(3)) + (2000 if len(dm.group(3)) == 2 else 0)
+                    rep['date'] = f'{y:04d}-{int(dm.group(1)):02d}-{int(dm.group(2)):02d}'
+                sm = BMT_SCORE_RE.match(line)
+                if sm:
+                    if rep['score'] is None:
+                        rep['score'] = int(sm.group(1))
+                    in_header = False
+                continue
+            hm = BMT_SECTION_RE.match(line)
+            if hm and bold:
+                section, cur = int(hm.group(1)), None
+                continue
+            tm = BMT_TOTAL_RE.match(line)
+            if tm:
+                if tm.group(1) is not None:
+                    rep['total'] = int(tm.group(1))
+                section, cur = 'end', None
+                continue
+            if section not in (1, 2, 3):
+                continue
+            x0 = row[0][1]
+            if not bold and x0 < 60:
+                mark = texts[0].strip().upper()
+                rest = ' '.join(''.join(texts[1:]).split())
+                im = BMT_ITEM_RE.match(rest)
+                if im or (not rest and mark in BMT_MARKS):
+                    if mark not in BMT_MARKS:
+                        return None, f'unknown mark {mark!r}'
+                    # A mark printed with no item beside it (the item's title
+                    # is missing from some reports): it counts at its
+                    # section's points, item number unknown (0).
+                    cur = {'n': int(im.group(1)) if im else 0, 'mark': mark,
+                           'title': im.group(2) if im else '', 'w': section, 'obs': []}
+                    rep['items'].append(cur)
+                    continue
+            if cur is None:
+                continue
+            if bold:
+                cur['obs'].append(line)
+            else:
+                cur['title'] = f"{cur['title']} {line}"       # a title that wraps
+    if rep['score'] is None or not rep['case']:
+        return None, 'no case number or score'
+    for it in rep['items']:
+        if it['n'] and (it['n'] > 47 or _bmt_weight(it['n']) != it['w']):
+            return None, f"item {it['n']} under the {it['w']}-point section"
+    points = sum(it['w'] for it in rep['items'] if it['mark'] not in BMT_NOT_CITED)
+    if points != 100 - rep['score'] or (rep['total'] is not None and rep['total'] != points):
+        return None, 'points do not add up'
+    return rep, ''
+
+
+def _bmt_words(it):
+    """The inspector's words under an item, without the TFER citation and
+    the rule text pasted after it, and on the person-in-charge item without
+    the manager's name."""
+    words = ' '.join(' '.join(it['obs']).split())
+    m = BMT_RULE_RE.search(words)
+    if m:
+        words = words[:m.start()]
+    if it['n'] == 21:
+        words = BMT_PIC_NAME_RE.sub('', words)
+    return _up_clean(words).strip(' -;,')
+
+
+def _bmt_line(it):
+    """'NN: <what was seen>[ Corrected during inspection.][ Corrective
+    action: <what the code wants>]'. With no words of its own the item's
+    title ships, never one naming pests or sewage."""
+    n, words = it['n'], _bmt_words(it)
+    seen, advice = [], []
+    for s in ADVICE_SENTENCE_SPLIT_RE.split(words):
+        s = s.strip()
+        if s:
+            (advice if advice_sentence(s) else seen).append(s)
+    title = ' '.join(it['title'].split())
+    head = f'{n}: ' if n else ''
+    if seen:
+        text = f"{head}{' '.join(seen)}"
+    elif re.search(r'[A-Za-z]{2}', words) and _up_safe(words):
+        text, advice = f'{head}{words}', []
+    elif _up_safe(title) and title:
+        text = f'{head}{title}'
+    elif re.search(r'sewage|waste ?water', title, re.I):
+        text = f'{head}{UP_SEWAGE_TITLE}'
+    elif title:
+        text = f'{head}{UP_ITEM_TITLES[34]}'
+    else:
+        text = f"Texas form item worth {it['w']} point{'s' if it['w'] > 1 else ''}"
+    if it['mark'] == 'COS':
+        text += ' Corrected during inspection.' if text.endswith(('.', '!', '?')) else '. Corrected during inspection.'
+    if it['mark'] == 'R':
+        text += ' Repeat violation.' if text.endswith(('.', '!', '?')) else '. Repeat violation.'
+    if advice:
+        text += (' ' if text.endswith(('.', '!', '?')) else '. ') + 'Corrective action: ' + ' '.join(advice)
+    return text
+
+
+def _bmt_notes(rep):
+    """What the inspector wrote under items marked IN (temperatures, the
+    sanitizer reading): not the person in charge's name, not the standard
+    reminders ('The most recent inspection report ... must be posted') and
+    not 'No violations to report'."""
+    pieces = []
+    for it in rep['items']:
+        if it['mark'] not in BMT_NOT_CITED:
+            continue
+        words = ' '.join(s.strip() for s in ADVICE_SENTENCE_SPLIT_RE.split(_bmt_words(it))
+                         if s.strip() and not advice_sentence(s.strip()))
+        if not words or BMT_NOTHING_NOTE_RE.match(words) \
+                or (it['n'] == 21 and not BMT_PIC_FINDING_RE.search(words)):
+            continue
+        pieces.append(f"{it['n']}: {words}")
+    return note_lines(pieces)
+
+
+def _bmt_record(a, rep, url):
+    violations = []
+    for it in sorted((i for i in rep['items'] if i['mark'] not in BMT_NOT_CITED), key=lambda i: i['n']):
+        text = _bmt_line(it)[:LINE_TEXT_MAX]
+        violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[it['w']], text])
+    _score, pv, pfv, cv = calc_risk_score(violations)
+    lat, lng = a.get('Y'), a.get('X')
+    try:
+        lat, lng = float(lat), float(lng)
+    except (TypeError, ValueError):
+        lat = lng = None
+    if lat is None or not coords_plausible(lat, lng, 'TX'):
+        lat = lng = None
+    result = str(a.get('INSPECTION_RESULT') or '').strip().upper()
+    return {
+        'name': _bmt_name(a.get('LOCATION'), a.get('CASE_NAME')),
+        'address': _tp_title(rep['street']), 'city': 'Beaumont', 'state': 'TX', 'zip': rep['zip'],
+        'latitude': lat, 'longitude': lng,
+        'inspection_date': _bmt_date(a.get('INSPECTION_DATE')),
+        'original_score': rep['score'], 'risk_score': rep['score'],
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations + _bmt_notes(rep),
+        'inspection_type': 'Inspection',
+        'results': BMT_RESULTS.get(result, result.title()),
+        'source': BMT_SOURCE,
+        'source_url': url,
+        'source_id': f"beaumont_{rep['case']}",
+        'metro': '',
+        'facility_type': ' '.join(str(a.get('CASE_NAME') or '').split()),
+    }
+
+
+def _bmt_cases():
+    """The layer's rows, one per case number (the row naming its LOCATION
+    first), each with every report link the case's rows carry."""
+    rows = _arcgis_query_all(BMT_LAYER, out_fields=','.join(BMT_FIELDS + ('OBJECTID',)),
+                             page_size=1000)
+    cases = {}
+    for f in rows:
+        a = f.get('attributes') if isinstance(f, dict) else None
+        if not isinstance(a, dict) or any(k not in a for k in BMT_FIELDS):
+            raise RuntimeError(f'{BMT_GROUP}: a row lacks the layer fields {BMT_FIELDS}; the layer changed')
+        case = str(a.get('CASE_NUMBER') or '').strip()
+        if not BMT_CASE_RE.fullmatch(case):
+            continue
+        prev = cases.get(case)
+        links = (prev['links'] if prev else set()) | ({_bmt_url(a['InspectionReport'])} - {''})
+        if prev is None or (a.get('LOCATION') and not prev['a'].get('LOCATION')):
+            cases[case] = {'a': a, 'links': links}
+        else:
+            prev['links'] = links
+    if len(cases) < BMT_MIN_CASES:
+        raise RuntimeError(f'{BMT_GROUP}: the layer listed {len(cases)} cases (expected '
+                           f'{BMT_MIN_CASES}+); not shipping a partial snapshot')
+    return cases
+
+
+def _bmt_download(url):
+    for attempt in range(3):
+        try:
+            r = requests.get(url, headers={'User-Agent': CHROME_UA}, timeout=90)
+            if r.status_code == 200 and r.content[:5] == b'%PDF-':
+                return r.content, ''
+            if r.status_code in (401, 403) or b'challenge' in r.content[:4000].lower():
+                return None, f'HTTP {r.status_code} (blocked)'
+            if r.status_code == 404:
+                return None, 'HTTP 404'
+        except requests.RequestException:
+            pass
+        if _past_deadline():
+            return None, 'deadline'
+        time.sleep(5 * (attempt + 1))
+    return None, 'not downloaded'
+
+
+def _bmt_read_case(case, entry):
+    """(record, '') or (None, why) for one case: the first of its reports
+    that reads as this case."""
+    why = 'no report link'
+    for url in sorted(entry['links']):
+        pdf, why = _bmt_download(url)
+        if pdf is None:
+            continue
+        rep, why = _bmt_report(pdf)
+        if rep is None:
+            continue
+        a = entry['a']
+        if rep['case'] != case:
+            why = f"the report is case {rep['case']}"
+            continue
+        if rep['score'] != a.get('INSPECTION_SCORE'):
+            why = f"report score {rep['score']}, layer {a.get('INSPECTION_SCORE')}"
+            continue
+        if rep['date'] and rep['date'] != _bmt_date(a.get('INSPECTION_DATE')):
+            why = f"report dated {rep['date']}"
+            continue
+        if not rep['street']:
+            why = 'no address on the report'
+            continue
+        return _bmt_record(a, rep, url), ''
+    return None, why
+
+
+def fetch_beaumont(since_date=None, limit=None):
+    """
+    Fetch the City of Beaumont, TX's inspections (see the section notes):
+    the case layer is read whole, and the report of every case dated on or
+    after the window start is read. With a since_date the window never
+    starts later than BMT_REREAD_DAYS ago; without one, every case the layer
+    holds; test mode reads the newest BMT_TEST_CASES. Returns oldest-first
+    records.
+    """
+    fmt = '%Y-%m-%d'
+    floor = (datetime.now() - timedelta(days=BMT_REREAD_DAYS)).strftime(fmt)
+    start = min(str(since_date)[:10], floor) if since_date else ''
+    log.info(f"Fetching {BMT_GROUP} data (since={start or 'the whole layer'}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(BMT_GROUP, 'skipped', 'fetch deadline reached before the layer was read')
+        return []
+    cases = _bmt_cases()
+    skipped = collections_Counter()
+    wanted = []
+    for case, entry in cases.items():
+        a = entry['a']
+        date = _bmt_date(a.get('INSPECTION_DATE'))
+        if not date or (start and date < start):
+            continue
+        score = a.get('INSPECTION_SCORE')
+        if not isinstance(score, (int, float)) or not 0 <= score <= 100:
+            skipped['no score'] += 1
+            continue
+        if str(a.get('INSPECTION_RESULT') or '').strip().upper() == 'CLOSURE':
+            skipped['closure case (no report, reason not published)'] += 1
+            continue
+        if not entry['links']:
+            skipped['no report link'] += 1
+            continue
+        name = _bmt_name(a.get('LOCATION'), a.get('CASE_NAME'))
+        if not name or scope_name_excluded(BMT_EXCLUDED_NAME_RE, f"{name} {a.get('CASE_NAME') or ''}", '', 'TX') \
+                or _tp_institutional(name):
+            skipped['mobile unit, commissary, stadium or institution'] += 1
+            continue
+        wanted.append((date, case))
+    wanted.sort()
+    if limit:
+        wanted = wanted[-BMT_TEST_CASES:]
+    results, unread = [], []
+    with ThreadPoolExecutor(max_workers=BMT_WORKERS) as pool:
+        futures = {pool.submit(_bmt_read_case, case, cases[case]): (date, case)
+                   for date, case in wanted if not _past_deadline()}
+        cut = len(wanted) - len(futures)
+        for fut in as_completed(futures):
+            date, case = futures[fut]
+            try:
+                rec, why = fut.result()
+            except Exception as e:          # a report the reader cannot parse at all
+                rec, why = None, f'{type(e).__name__}'
+            if rec is None:
+                unread.append((date, case, why))
+            else:
+                results.append(rec)
+    log.info(f"  {BMT_GROUP}: {len(cases)} cases in the layer, {len(wanted)} in the window; "
+             f"skipped {dict(skipped)}")
+    blocked = sum(1 for *_, w in unread if 'blocked' in w)
+    # The city linked another case's report, or one from another visit: the
+    # case cannot be read until the city fixes the link. A note, not a red run.
+    mislinked = [u for u in unread if u[2].startswith(('the report is case', 'report dated'))]
+    failed = len(unread) - len(mislinked)
+    if unread:
+        log.warning(f"  {BMT_GROUP}: {len(unread)} reports unread: "
+                    f"{dict(collections_Counter(w for *_, w in unread).most_common(6))}")
+    if blocked and blocked * 2 > len(wanted):
+        _set_group_status(BMT_GROUP, 'blocked', f'{blocked} of {len(wanted)} report downloads refused')
+    elif len(unread) >= BMT_UNREAD_ERROR_MIN and len(unread) * 2 > len(wanted):
+        raise RuntimeError(f'{BMT_GROUP}: {len(unread)} of {len(wanted)} reports unread; the report changed')
+    elif failed or cut:
+        _set_group_status(BMT_GROUP, 'skipped' if cut and not failed else 'error',
+                          f'{failed} reports unread, {cut} not reached')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit:
+        _note_source_lag(BMT_GROUP, newest)
+    if mislinked:
+        _GROUP_NOTES[BMT_GROUP] = '; '.join(x for x in (
+            _GROUP_NOTES.get(BMT_GROUP),
+            f"{len(mislinked)} case(s) link the report of another case or visit "
+            f"({', '.join(c for _, c, _ in sorted(mislinked)[:5])}); not shipped") if x)
+    log.info(f"{BMT_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
 
 
 # ─── HEDGEROW PORTALS, SECOND GROUP: MICHIGAN DISTRICTS, BLOOMINGTON MN ─────
@@ -39517,9 +40805,12 @@ def main():
             (('albuquerque', 'abq'), ABQ_GROUP, fetch_albuquerque),
             (('newhampshire',), NH_GROUP, fetch_new_hampshire),
             (('fresno',), FRES_GROUP, fetch_fresno),
+            (('merced',), MERC_GROUP, fetch_merced),
+            (('washoe', 'reno'), WASH_GROUP, fetch_washoe),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
+            (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),
             (('dhd10',), HH_PORTALS['dhd10']['group'], fetch_dhd10),
