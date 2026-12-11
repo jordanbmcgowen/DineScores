@@ -59,9 +59,24 @@ HS_REPEATED = _load('healthspace', 'report_repeated_code.html')
 BELAIR = '99562FB40B095CF3852581B60064F7ED'
 
 
+def _hs_page(first, rows=50, next_link=True):
+    """The fixture list page as the view's page starting at row `first`
+    (its own rows 0-49 renumbered), with or without the Next links."""
+    def shift(m):
+        return f'{m.group(1)}{int(m.group(2)) + first}{m.group(3)}'
+    page = re.sub(r'(repeatFacilities[:_])(\d+)([:_])', shift, HS_LIST)
+    if not next_link:
+        page = page.replace('__Next__lnk', '__Gone__lnk')
+    return page
+
+
+HS_LAST = _hs_page(50, next_link=False)
+
+
 class _HsSession:
-    def __init__(self, report=HS_REPORT, facility=HS_FACILITY):
+    def __init__(self, report=HS_REPORT, facility=HS_FACILITY, pages=None):
         self.report, self.facility = report, facility
+        self.pages = list(pages or [HS_LAST])           # what each Next answers, in turn
         self.posts = 0
         self.calls = []
 
@@ -69,7 +84,10 @@ class _HsSession:
         self.calls.append((method, url))
         if method == 'POST':
             self.posts += 1
-            return _Resp(HS_LIST)                      # the same rows again: the pager stops
+            page = self.pages[min(self.posts, len(self.pages)) - 1]
+            if isinstance(page, Exception):
+                raise page
+            return _Resp(page)
         if 'module_facilities.xsp' in url:
             return _Resp(HS_LIST)
         if 'formFacility.xsp' in url:
@@ -91,7 +109,9 @@ class HealthSpaceParseTests(unittest.TestCase):
     def test_list_rows(self):
         rows = dp._hsp_list_rows(HS_LIST)
         self.assertEqual(len(rows), 50)
-        self.assertEqual(rows[0], {'id': '129B0185C83E088F852581B60064F881', 'name': '87TH ST. BISTRO',
+        self.assertEqual([r['idx'] for r in rows], list(range(50)))   # the view's running index
+        self.assertEqual(rows[0], {'id': '129B0185C83E088F852581B60064F881', 'idx': 0,
+                                   'name': '87TH ST. BISTRO',
                                    'address': '9200 W WISCONSIN AVE, WAUWATOSA WI 53226',
                                    'last': '2026-04-07', 'type': 'Retail Food - Serving Meals'})
         belair = next(r for r in rows if r['id'] == BELAIR)
@@ -159,6 +179,45 @@ class HealthSpaceFetchTests(unittest.TestCase):
         self.assertFalse(any(r['name'] == 'Belair Cantina Tosa' for r in records))
         self.assertEqual(status[dp.HSP_GROUP][0], 'error')
         hold.assert_called()
+
+    def test_list_reads_to_the_page_without_next(self):
+        session = _HsSession(pages=[_hs_page(50), _hs_page(100), _hs_page(150, next_link=False)])
+        rows = dp._hsp_list(session, 'https://x/clients/wi/Wauwatosa/Web.nsf')
+        self.assertEqual(session.posts, 3)                       # three Next clicks
+        self.assertEqual(len(rows), 50)                          # the fixture's 50 ids, once each
+
+    def test_list_page_that_skips_rows_is_unread(self):
+        # A Next whose answer timed out was applied anyway; the retry moved on again.
+        session = _HsSession(pages=[_hs_page(100)])
+        with self.assertRaises(dp._HspUnread) as cm:
+            dp._hsp_list(session, 'https://x/clients/wi/Wauwatosa/Web.nsf')
+        self.assertIn('starts at row 100, not 50', str(cm.exception))
+
+    def test_list_page_repeated_is_unread(self):
+        session = _HsSession(pages=[HS_LIST])                    # the first page again
+        with self.assertRaises(dp._HspUnread):
+            dp._hsp_list(session, 'https://x/clients/wi/Wauwatosa/Web.nsf')
+
+    def test_list_read_again_in_a_fresh_session(self):
+        session = _HsSession(pages=[dp.requests.exceptions.ReadTimeout('slow'), HS_LAST])
+        with mock.patch.object(dp, 'HSP_LIST_RETRIES', 1), \
+                mock.patch.object(dp, 'HSP_LIST_RETRY_PAUSE', 0):
+            records, status, _, hold_window = _hs_run(session)
+        self.assertEqual(status, {})
+        self.assertTrue(any(r['name'] == 'Belair Cantina Tosa' for r in records))
+        hold_window.assert_not_called()
+
+    def test_list_unread_twice_holds(self):
+        timeout = dp.requests.exceptions.ReadTimeout('slow')
+        session = _HsSession(pages=[timeout])
+        with mock.patch.object(dp, 'HSP_LIST_RETRIES', 1), \
+                mock.patch.object(dp, 'HSP_LIST_RETRY_PAUSE', 0):
+            records, status, _, hold_window = _hs_run(session)
+        self.assertEqual(records, [])
+        self.assertEqual(status[dp.HSP_GROUP][0], 'error')
+        self.assertIn('facility list unread (ReadTimeout)', status[dp.HSP_GROUP][1])
+        hold_window.assert_called_once()
+        self.assertEqual(hold_window.call_args.kwargs['key'], 'list')
 
     def test_jev_policy(self):
         label = 'City of Milwaukee Health Department (WI)'
@@ -272,7 +331,7 @@ class _MariSession:
 
 def _mari_run(session, since='2025-01-01'):
     def go():
-        with mock.patch.object(dp.requests, 'Session', return_value=session), \
+        with mock.patch.object(dp, '_RelayFallbackSession', return_value=session), \
                 mock.patch.object(dp, 'MARI_MIN_FEATURES', 1):
             return dp.fetch_marion_in(since_date=since)
     return _isolated(go)

@@ -669,9 +669,18 @@ middleware.
       moves, set both `RELAY_ALLOWED_REPO` and `RELAY_ALLOWED_REPO_ID` as
       Pages variables (a name override without an id is refused). A static
       `RELAY_TOKEN` Pages variable is accepted as an alternative
-      (`PORTAL_RELAY_TOKEN` on the client side). Only the two portal
-      hostnames can be fetched, and redirects are followed by hand only
-      while they stay on those hosts over https. The relay deploys with
+      (`PORTAL_RELAY_TOKEN` on the client side). Only the allowlisted
+      portal hostnames can be fetched, and redirects are followed by hand only
+      while they stay on those hosts over https. Marion County IN
+      (`hhcwebfood.hhcorp.org`) and Oklahoma (`www.phin.state.ok.us`) are on
+      the list since 2026-12-11: they answer runners on some runs and time
+      out every connection on others (Oklahoma from 05:29 UTC on 2026-12-10,
+      Marion four runs in a row), so their fetchers use
+      `_RelayFallbackSession`: direct first, and once a host refuses a
+      connection (a ConnectionError, never a read timeout or TLS error) every
+      session goes through the relay for the rest of the run. Check a new
+      host from a branch preview: `probe-sources.yml` takes a `relay_url`
+      input (`https://<branch>.dinescores.pages.dev/api/relay`). The relay deploys with
       every Pages build, so a broken relay shows up as a red refresh run,
       not a silent one. `PORTAL_RELAY_URL` defaults to
       `https://dinescores.com/api/relay` in the workflows; the
@@ -3126,7 +3135,13 @@ read yet. The ones worth building next:
   Milwaukee's licence numbers are cut off the name (`_hsp_name`). Each
   department is its own source label (`HSP_SOURCES`, '<department> (WI)');
   `jev_reader` treats the whole family as source-tiered. Every run re-reads
-  `HSP_REREAD_DAYS` (21). Sample (2026-11-12 on, eight departments): 152
+  `HSP_REREAD_DAYS` (21). The list pager is server state: rows carry the
+  view's running index and the last page has no Next link, so a page that
+  does not start where the last ended (a Next whose answer timed out was
+  applied anyway) or repeats one is unread, and the list is read again in
+  a fresh session before the client holds (`HSP_LIST_TRIES`). Milwaukee's
+  60-odd pages take 10-30 s each (`HSP_LIST_TIMEOUT` 180): at 60 s it was
+  unread on five Thursdays in a row to 2026-12-11. Sample (2026-11-12 on, eight departments): 152
   routine inspections, A 97, B 41, C 11, F 3.
 - **Kentucky is a snapshot list with the state's score and the cited
   items' titles, mixed with every other program.** `fetch_kentucky`
@@ -3511,8 +3526,12 @@ read yet. The ones worth building next:
   City MD', slug `baltimore`, Thursdays, 2026-12-06) reads
   baltimoreportal.jadian.com (ASP.NET WebForms; the view state carries the
   whole result set). Every run lists every facility ZIP by ZIP (21200-21299,
-  about 4,200 rows, ~16 minutes at `BAL_LIST_WORKERS` 6; an unread ZIP or a
-  list under `BAL_MIN_FACILITIES` raises), then opens each shipped
+  about 4,200 rows, ~16 minutes at `BAL_LIST_WORKERS` 6, 71 on a slow day;
+  a ZIP that fails is read once more on its own, one still unread holds
+  the window and the others ship, and more than `BAL_LIST_UNREAD_MAX` (5)
+  unread or a list under `BAL_MIN_FACILITIES` raises; until 2026-12-11 one
+  unread ZIP threw the whole list away: 21201's pages take ~55 s,
+  `BAL_LIST_TIMEOUT` 300), then opens each shipped
   facility by a narrow search (street number and street word, then name;
   the row must match name and address exactly): the row click puts the
   facility in the SESSION and Detail.aspx lists its report dates; a report

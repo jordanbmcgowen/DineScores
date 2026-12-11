@@ -118,6 +118,73 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(headers, {})
 
 
+class RelayFallbackSessionTests(unittest.TestCase):
+    """Marion County IN and Oklahoma: direct first, the relay once a host
+    refuses a connection (2026-12-11)."""
+    def setUp(self):
+        self._saved = (dp.PORTAL_RELAY_URL, dp.PORTAL_RELAY_TOKEN, set(dp._DIRECT_REFUSED))
+        dp._DIRECT_REFUSED.clear()
+
+    def tearDown(self):
+        dp.PORTAL_RELAY_URL, dp.PORTAL_RELAY_TOKEN, refused = self._saved
+        dp._DIRECT_REFUSED.clear()
+        dp._DIRECT_REFUSED.update(refused)
+
+    def _run(self, side_effect, url='https://www.phin.state.ok.us/inspections/'):
+        calls = []
+
+        def fake(self_, method, u, **kw):
+            calls.append((method, u, dict(kw.get('headers') or {})))
+            out = side_effect(u)
+            if isinstance(out, Exception):
+                raise out
+            return out
+        with mock.patch.object(dp.requests.Session, 'request', fake):
+            try:
+                result = dp._RelayFallbackSession().post(url, data={'a': '1'}, timeout=5)
+            except Exception as e:
+                result = e
+        return result, calls
+
+    def test_direct_answer_is_kept(self):
+        dp.PORTAL_RELAY_URL, dp.PORTAL_RELAY_TOKEN = 'https://dinescores.com/api/relay', 'secret'
+        result, calls = self._run(lambda u: 'direct')
+        self.assertEqual(result, 'direct')
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn('www.phin.state.ok.us', dp._DIRECT_REFUSED)
+
+    def test_connect_timeout_goes_through_the_relay_from_then_on(self):
+        dp.PORTAL_RELAY_URL, dp.PORTAL_RELAY_TOKEN = 'https://dinescores.com/api/relay', 'secret'
+
+        def answer(u):
+            if u.startswith('https://dinescores.com/api/relay'):
+                return 'relayed'
+            return dp.requests.exceptions.ConnectTimeout('timed out')
+        result, calls = self._run(answer)
+        self.assertEqual(result, 'relayed')
+        self.assertEqual([c[1].startswith('https://dinescores.com/api/relay') for c in calls], [False, True])
+        self.assertEqual(calls[1][2].get('X-Relay-Token'), 'secret')
+        self.assertIn('www.phin.state.ok.us', dp._DIRECT_REFUSED)
+        result, calls = self._run(answer)                 # a new session: straight to the relay
+        self.assertEqual((result, len(calls)), ('relayed', 1))
+
+    def test_read_timeout_and_tls_errors_are_not_relayed(self):
+        dp.PORTAL_RELAY_URL, dp.PORTAL_RELAY_TOKEN = 'https://dinescores.com/api/relay', 'secret'
+        for err in (dp.requests.exceptions.ReadTimeout('slow'), dp.requests.exceptions.SSLError('bad cert')):
+            result, calls = self._run(lambda u, err=err: err)
+            self.assertIs(result, err)
+            self.assertEqual(len(calls), 1)
+        self.assertEqual(dp._DIRECT_REFUSED, set())
+
+    def test_without_a_relay_the_failure_stands(self):
+        dp.PORTAL_RELAY_URL = ''
+        err = dp.requests.exceptions.ConnectTimeout('timed out')
+        result, calls = self._run(lambda u: err)
+        self.assertIs(result, err)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(dp._DIRECT_REFUSED, set())
+
+
 class SnhdRateLimitTests(unittest.TestCase):
     def setUp(self):
         dp._SNHD_RATE_LIMITED_UNTIL = 0.0
