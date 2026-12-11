@@ -97,6 +97,12 @@ test('the protector knows boxes, a place test, ids and the selected area', () =>
   assert.ok(!makeProtector()({ i: 'h', lt: 0, ln: 0 }));
 });
 
+test("a city picked with its state protects that state's records only", () => {
+  const protect = makeProtector({ city: 'Arlington', state: 'TX' });
+  assert.ok(protect({ i: 'a', c: 'Arlington', s: 'TX' }));
+  assert.ok(!protect({ i: 'b', c: 'Arlington', s: 'VA' }));
+});
+
 test('the protected view is the box a viewport load asks for', () => {
   const bounds = { w: -122.42, s: 38.38, e: -122.33, n: 38.43 };
   const padX = (bounds.e - bounds.w) * 0.18, padY = (bounds.n - bounds.s) * 0.18;

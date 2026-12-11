@@ -26,11 +26,12 @@ export async function fetchHistoryFromApi(restaurantId) {
  * Every restaurant in a city or metro, in lite form (no violation summaries —
  * those load per-restaurant when a detail panel opens). Lite records omit the
  * `vs` key entirely so callers can distinguish "not loaded" from "none".
+ * A city's `state` keeps Arlington TX apart from Arlington VA.
  */
-export async function fetchAreaFromApi({ city, metro }, limit = 30000) {
+export async function fetchAreaFromApi({ city, state = null, metro }, limit = 30000) {
   const param = metro
     ? `metro=${encodeURIComponent(metro)}`
-    : `city=${encodeURIComponent(city)}`;
+    : `city=${encodeURIComponent(city)}${state ? `&state=${encodeURIComponent(state)}` : ''}`;
   try {
     const rows = await getJson(`/api/restaurants?${param}&fields=lite&limit=${limit}`);
     return Array.isArray(rows) ? rows : [];
@@ -92,21 +93,23 @@ export async function fetchBboxFromApi(bbox, limit = 5000) {
 }
 
 /**
- * One-time probe: is the D1-backed API reachable? Returns the database's
- * TRUE restaurant total when it is, or null in environments (local dev,
- * offline) where only the embedded data.js exists. Tolerates both response
- * shapes ({ total, cities } and the legacy bare array) so a stale cached
- * response can't break the probe.
+ * One-time probe: is the D1-backed API reachable? Returns { total, cities }:
+ * the database's TRUE restaurant total and its city index (every city with
+ * 25+ pinned places, with state, count and bounding box; what the search box
+ * offers as cities), or null in environments (local dev, offline) where only
+ * the embedded data.js exists. Tolerates both response shapes ({ total,
+ * cities } and the legacy bare array) so a stale cached response can't break
+ * the probe.
  */
 export async function probeApi() {
   try {
     const body = await getJson('/api/cities');
-    if (body && typeof body.total === 'number' && body.total > 0) return body.total;
     const rows = Array.isArray(body) ? body : body?.cities;
-    if (Array.isArray(rows) && rows.length > 0) {
-      return rows.reduce((sum, c) => sum + (c.restaurant_count || 0), 0);
-    }
-    return null;
+    const cities = Array.isArray(rows) ? rows : [];
+    const total = body && typeof body.total === 'number' && body.total > 0
+      ? body.total
+      : cities.reduce((sum, c) => sum + (c.restaurant_count || 0), 0);
+    return total > 0 ? { total, cities } : null;
   } catch {
     return null;
   }
