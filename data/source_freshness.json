@@ -547,13 +547,13 @@
   },
   "Louisville": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-11",
     "detail": "",
-    "latest": "2026-11-25",
-    "records": 153,
+    "latest": "2026-12-05",
+    "records": 11001,
     "status": "ok"
    },
-   "latest": "2026-11-25"
+   "latest": "2026-12-05"
   },
   "Lubbock": {
    "last_run": {
@@ -1205,8 +1205,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261211T133040Z_weekly.jsonl.gz",
-  "counted_notes": 121,
+  "cache_file": "jev_20261211T134903Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1217,51 +1216,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 9831,
-    "regex": 42408
+    "jev": 116,
+    "regex": 675
    },
    "summary": {
-    "jev": 48207,
-    "regex": 4032
+    "jev": 741,
+    "regex": 50
    }
   },
-  "distinct_texts": 44827,
-  "elapsed_s": 365.6,
+  "distinct_texts": 710,
+  "elapsed_s": 52.1,
   "f_vs_regex": {
-   "agree": 11067,
-   "jev_only": 15,
-   "regex_only": 25
+   "agree": 257,
+   "jev_only": 14,
+   "regex_only": 2
   },
-  "lines": 52239,
-  "lines_with_judgment": 52239,
+  "lines": 791,
+  "lines_with_judgment": 791,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 23,
-   "hazard_not_asked": 34737,
-   "hazard_verified_alone": 810,
-   "input_tokens": 61823258,
-   "latency_max": 1.2187058925628662,
-   "latency_total": 753.3102140426636,
-   "lines_asked": 44827,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 3,
+   "hazard_not_asked": 575,
+   "hazard_verified_alone": 47,
+   "input_tokens": 990903,
+   "latency_max": 0.40190863609313965,
+   "latency_total": 12.136605739593506,
+   "lines_asked": 699,
+   "lines_cached": 11,
    "lines_fallback": 0,
-   "lines_judged": 44827,
+   "lines_judged": 699,
    "mode": "decide",
-   "output_tokens": 16461723,
+   "output_tokens": 269002,
    "questions_asked": {
     "category": 0,
-    "hazard": 10090,
-    "summary": 44827
+    "hazard": 124,
+    "summary": 699
    },
    "request_failures": 0,
-   "requests": 4546
+   "requests": 106
   },
   "record_errors": 0,
-  "records": 13055,
-  "records_with_violations": 11107,
+  "records": 11001,
+  "records_with_violations": 273,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3244,7 +3243,7 @@
   },
   "Louisville Metro Open Data": {
    "group": "Louisville",
-   "latest": "2026-11-25"
+   "latest": "2026-12-05"
   },
   "Lubbock Environmental Health": {
    "given_up": [
