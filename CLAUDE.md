@@ -277,7 +277,13 @@ Cloudflare Pages builds on deploy, serves public/
   dropdown did. The picked area sits in the search box as a pill; its x or
   Backspace in the empty box clears it and leaves the camera where it is
   (`fitKey`: only picking an area frames the map, and a city with under 20
-  pins loaded is framed again once its roster arrives).
+  pins loaded is framed again once its roster arrives). Once an area is
+  picked the on-open location fix no longer moves the camera
+  (`areaPickedRef`; owner, 2026-12-11: an iPhone's first fix can land
+  seconds after the pick, and Austin picked from Dallas ended on Dallas);
+  the GPS button still does. The pick also clears the debounced search in
+  the same render, and the narrow effect skips a render that carries a new
+  `fitSignal`, so it never zooms out mid-fit.
   Data sources, in order: embedded
   `public/data.js` (top 1,000/city, bounded by EMBED_BUDGET and the 24 MB cap), then viewport lazy-loading via
   `src/api.js` → `/api/restaurants?bbox=`, history via
