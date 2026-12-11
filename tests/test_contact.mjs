@@ -54,16 +54,29 @@ function post(body, { json = true, accept = json, ip = '203.0.113.9', type } = {
   });
 }
 
-await test('a grade report needs the restaurant and the official report link', () => {
-  assert.equal(validateContact({ ...GRADE, report_url: '' }).field, 'report_url');
-  assert.match(validateContact({ ...GRADE, report_url: '' }).error, /official inspection report/);
-  assert.equal(validateContact({ ...GRADE, restaurant: ' ' }).field, 'restaurant');
+await test('a grade question needs only a message; the report link is optional', () => {
+  // Owner, 2026-12-11: the grade form invites questions and comments, so
+  // neither the restaurant nor the official report link is required.
+  const q = validateContact({ topic: 'grade', message: 'Why does a closure count as an F?' });
+  assert.equal(q.ok, true);
+  assert.deepEqual(q.record, {
+    topic: 'grade', message: 'Why does a closure count as an F?', email: null, report_url: null, restaurant: null, page: null,
+  });
+  assert.equal(validateContact({ ...GRADE, report_url: '' }).ok, true);
+  assert.equal(validateContact({ ...GRADE, restaurant: ' ' }).ok, true);
+  assert.equal(validateContact({ topic: 'grade', message: ' ' }).field, 'message');
   assert.equal(validateContact({ ...GRADE, report_url: 'javascript:alert(1)' }).field, 'report_url');
   assert.equal(validateContact({ ...GRADE, report_url: 'not a link' }).field, 'report_url');
-  const own = validateContact({ ...GRADE, report_url: 'https://dinescores.com/restaurant/joes-grill-0123456789abcdef' });
-  assert.equal(own.field, 'report_url', "DineScores' own page is not the official report");
-  assert.match(own.error, /health department's report/);
-  assert.equal(validateContact({ ...GRADE, report_url: 'https://www.dinescores.com/x' }).field, 'report_url');
+  // DineScores' own page is not the department's report: it is kept as the
+  // restaurant when none was given, and never refused.
+  const page = 'https://dinescores.com/restaurant/joes-grill-0123456789abcdef';
+  const own = validateContact({ ...GRADE, restaurant: '', report_url: page });
+  assert.equal(own.ok, true);
+  assert.equal(own.record.report_url, null, "DineScores' own page is not the official report");
+  assert.equal(own.record.restaurant, page);
+  const both = validateContact({ ...GRADE, report_url: 'https://www.dinescores.com/x' });
+  assert.equal(both.record.report_url, null);
+  assert.equal(both.record.restaurant, GRADE.restaurant);
   const ok = validateContact(GRADE);
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.record, {
@@ -95,13 +108,14 @@ await test('a filled honeypot is answered as sent and stored nowhere', () => {
   assert.deepEqual(validateContact({ ...GRADE, website: 'http://spam.example' }), { ok: true, spam: true });
 });
 
-await test('the grade form requires the link and says so; the general form lets the visitor pick', () => {
+await test('the grade form asks for questions and comments; the general form lets the visitor pick', () => {
   const grade = contactFormHtml({ topic: 'grade', page: '/about/' });
   assert.ok(grade.includes('<input type="hidden" name="topic" value="grade">'));
   assert.ok(!grade.includes('<select'));
-  assert.match(grade, /type="url" name="report_url"[^>]*required/);
-  assert.match(grade, /name="restaurant"[^>]*required/);
-  assert.match(grade, /A message without it cannot be investigated/);
+  assert.ok(!/name="report_url"[^>]*required/.test(grade), 'the report link is optional');
+  assert.ok(!/name="restaurant"[^>]*required/.test(grade), 'the restaurant is optional');
+  assert.match(grade, /Your question or comment/);
+  assert.ok(!/wrong|cannot be investigated/i.test(grade), 'no "wrong" wording on the grade form');
   assert.ok(grade.includes('name="page" value="/about/"'));
   const general = contactFormHtml();
   assert.equal((general.match(/<option /g) || []).length, CONTACT_TOPICS.length);
@@ -117,10 +131,9 @@ await test('the page script preselects ?topic= and fills ?restaurant= without br
     sel: { value: 'other', addEventListener() {}, querySelector: s => (/value="grade"/.test(s) ? {} : null) },
     box: { hidden: false },
     rest: { value: '', required: false },
-    link: { required: false },
   };
   const form = {
-    querySelector: s => ({ 'select[name=topic]': fields.sel, '[data-grade-only]': fields.box, '[name=restaurant]': fields.rest, '[name=report_url]': fields.link, '.status': {} })[s] || null,
+    querySelector: s => ({ 'select[name=topic]': fields.sel, '[data-grade-only]': fields.box, '[name=restaurant]': fields.rest, '.status': {} })[s] || null,
     addEventListener() {},
   };
   const ctx = {
@@ -131,8 +144,7 @@ await test('the page script preselects ?topic= and fills ?restaurant= without br
   assert.equal(fields.sel.value, 'grade');
   assert.equal(fields.rest.value, 'https://dinescores.com/restaurant/x-1');
   assert.equal(fields.box.hidden, false);
-  assert.equal(fields.link.required, true);
-  assert.equal(fields.rest.required, true);
+  assert.equal(fields.rest.required, false, 'nothing but the message is required');
 });
 
 await test('POST stores the message without the IP address and answers JSON', async () => {
@@ -143,7 +155,7 @@ await test('POST stores the message without the IP address and answers JSON', as
   assert.match(res.headers.get('Cache-Control'), /no-store/);
   const body = await res.json();
   assert.equal(body.ok, true);
-  assert.match(body.note, /check the official report/);
+  assert.match(body.note, /check grades against the health department's own report/);
   const insert = DB.calls.find(c => /INSERT INTO contact_messages/.test(c.sql));
   assert.ok(insert, 'inserted');
   const [, created, topic, message, email, reportUrl, restaurant, page] = insert.args;
@@ -171,9 +183,9 @@ await test('a form posted without script gets a page back, errors included', asy
   const page = await ok.text();
   assert.match(page, /Message sent/);
   assert.match(page, /noindex/);
-  const bad = await onRequest({ request: post({ ...GRADE, report_url: '' }, { json: false }), env: { DB: fakeDb() } });
+  const bad = await onRequest({ request: post({ ...GRADE, report_url: 'not a link' }, { json: false }), env: { DB: fakeDb() } });
   assert.equal(bad.status, 400);
-  assert.match(await bad.text(), /official inspection report on the health department&#39;s website/);
+  assert.match(await bad.text(), /must be a web address/);
   const multi = new FormData();
   for (const [k, v] of Object.entries(GRADE)) multi.append(k, v);
   const req = new Request('https://dinescores.com/api/contact', { method: 'POST', body: multi, headers: { Accept: 'application/json' } });
@@ -221,7 +233,7 @@ await test('the e-mail copy: subject, body, reply-to only for a real address', (
   const mail = buildContactEmail(rec, { id: 'abc', created: '2026-12-10T17:00:00.000Z' });
   assert.equal(mail.to, 'contactform@dinescores.com');
   assert.deepEqual(mail.from, { address: 'contact-form@dinescores.com', name: 'DineScores contact form' });
-  assert.equal(mail.subject, "[DineScores] Grade report: Joe's Grill, Dallas TX");
+  assert.equal(mail.subject, "[DineScores] Grade question: Joe's Grill, Dallas TX");
   assert.equal(mail.reply_to, 'me@example.com');
   assert.ok(mail.text.startsWith(GRADE.message));
   assert.match(mail.text, /Official report: https:\/\/inspections\.example\.gov\/report\?id=123/);

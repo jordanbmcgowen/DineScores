@@ -353,8 +353,7 @@ ${notesSection}
 <h2>Every inspection</h2>
 ${historyTable}
 ${nearbySection(nearby, city, state) || sameCitySection(sameCity, city, state)}
-<p class="mut">Think this grade misreads the inspection? <a href="/contact/?topic=grade&amp;restaurant=${esc(encodeURIComponent(SITE + path))}">Tell us</a>, with a link to the official report.</p>
-<p class="mut"><a href="/about/">How DineScores grades work</a>${cityLink ? ` &middot; <a href="${esc(cityLink)}">More ${esc(city)} restaurants</a>` : ''}</p>`;
+<p class="mut">Questions or comments about this grade? See <a href="/about/?restaurant=${esc(encodeURIComponent(SITE + path))}" rel="nofollow">how DineScores grades work</a>, and ask us with the form at the end of that page.${cityLink ? ` &middot; <a href="${esc(cityLink)}">More ${esc(city)} restaurants</a>` : ''}</p>`;
 
   const structured = [{
     '@context': 'https://schema.org',

@@ -1,13 +1,14 @@
 /**
  * The contact form: one form for every "get in touch" on the site, and the
- * same form with its topic fixed to "a grade looks wrong" at the end of the
- * How grades work page (owner's ask, 2026-12-10).
+ * same form with its topic fixed to "a question or comment about a grade" at
+ * the end of the How grades work page (owner's ask, 2026-12-10).
  *
- * A grade report must carry a link to the health department's own published
- * report of that inspection: a grade is checked against the official record,
- * never against what someone remembers of a visit. The link is required by
- * the form and again by validateContact, and DineScores' own pages do not
- * count as one.
+ * The grade form invites questions and comments (owner, 2026-12-11: it said
+ * "Think this grade is wrong?" and required the official report link). A
+ * grade is still checked against the health department's own report, never
+ * against what someone remembers of a visit, so the form asks for that link,
+ * but it is optional. DineScores' own page is not that report: pasted in the
+ * report box it is kept as the restaurant instead.
  *
  * functions/api/contact.js stores what passes validateContact in D1
  * (contact_messages): the fields typed and the time, never the sender's IP
@@ -16,7 +17,7 @@
  */
 
 export const CONTACT_TOPICS = [
-  ['grade', 'A grade looks wrong'],
+  ['grade', 'A question or comment about a grade'],
   ['data', 'A missing restaurant or city, or a data error'],
   ['api', 'The API or AI assistants'],
   ['other', 'Something else'],
@@ -100,18 +101,16 @@ export function validateContact(input = {}) {
   }
 
   let report = '';
+  let place = restaurant;
   if (reportUrl) {
     const u = httpUrl(reportUrl);
     if (!u) return fail('report_url', 'The report link must be a web address starting with http:// or https://.');
-    if (topic === 'grade' && OWN_HOSTS.test(u.hostname)) {
-      return fail('report_url', "That is DineScores' own page. Paste the link to the health department's report of the inspection, so we can compare the two.");
-    }
-    report = u.toString();
-  }
-  if (topic === 'grade') {
-    if (!restaurant) return fail('restaurant', 'Please say which restaurant (its name and city, or its DineScores link).');
-    if (!report) {
-      return fail('report_url', "Please add the link to the official inspection report on the health department's website. We check every grade against it.");
+    if (OWN_HOSTS.test(u.hostname)) {
+      // DineScores' own page names the restaurant; it is not the
+      // department's report. Keep it as the restaurant, never refuse it.
+      if (!place) place = u.toString().slice(0, CONTACT_LIMITS.restaurant);
+    } else {
+      report = u.toString();
     }
   }
 
@@ -119,7 +118,7 @@ export function validateContact(input = {}) {
   const page = /^\/[^\s]*$/.test(pageRaw) ? pageRaw : '';
   return {
     ok: true,
-    record: { topic, message, email: email || null, report_url: report || null, restaurant: restaurant || null, page: page || null },
+    record: { topic, message, email: email || null, report_url: report || null, restaurant: place || null, page: page || null },
   };
 }
 
@@ -132,38 +131,38 @@ function escHtml(s) {
 /** What the sender sees once a message is stored (also the no-script reply). */
 export function sentNote(topic) {
   return topic === 'grade'
-    ? 'Thanks, it reached us. We will check the official report against what DineScores shows and correct anything we got wrong.'
+    ? "Thanks, it reached us. We read every message, and we check grades against the health department's own report."
     : 'Thanks, it reached us. We read every message.';
 }
 
 /**
  * The form. `topic` fixes it to one topic (a hidden field); without it the
  * visitor picks one, and ?topic= / ?restaurant= in the page's URL preselect
- * and fill it (CONTACT_SCRIPT). `page` is the path the form sits on.
+ * and fill it (CONTACT_SCRIPT). `page` is the path the form sits on. Only
+ * the message is required, for every topic.
  */
 export function contactFormHtml({ topic = '', page = '/contact/' } = {}) {
   const fixed = TOPIC_IDS.has(topic) ? topic : '';
   const gradeOnly = fixed === 'grade';
-  const req = gradeOnly ? ' required' : '';
   const topicField = fixed
     ? `<input type="hidden" name="topic" value="${escHtml(fixed)}">`
     : `<label>What is it about?
 <select name="topic">${CONTACT_TOPICS.map(([id, label]) => `<option value="${id}"${id === 'other' ? ' selected' : ''}>${escHtml(label)}</option>`).join('')}</select>
 </label>`;
   const gradeFields = fixed && !gradeOnly ? '' : `<div class="grade-only" data-grade-only>
-<label>Restaurant <span class="mut">(its name and city, or its DineScores link)</span>
-<input name="restaurant" maxlength="${CONTACT_LIMITS.restaurant}" autocomplete="off"${req}>
+<label>Restaurant <span class="mut">(optional: its name and city, or its DineScores link)</span>
+<input name="restaurant" maxlength="${CONTACT_LIMITS.restaurant}" autocomplete="off">
 </label>
-<label>Link to the official inspection report <span class="req">${gradeOnly ? '(required)' : '(required for a grade)'}</span>
-<input type="url" name="report_url" maxlength="${CONTACT_LIMITS.report_url}" placeholder="https://" inputmode="url" autocomplete="off"${req}>
+<label>Link to the health department's report <span class="mut">(optional)</span>
+<input type="url" name="report_url" maxlength="${CONTACT_LIMITS.report_url}" placeholder="https://" inputmode="url" autocomplete="off">
 </label>
-<p class="mut">We look into a grade only against the health department's own published report of that inspection. Paste its link from the department's website (the "Official inspection report" link on the restaurant's DineScores page goes there). A message without it cannot be investigated.</p>
+<p class="mut">Asking about one inspection? The "Official inspection report" link on the restaurant's DineScores page goes to the department's own report. Paste it here and we can check the grade against it.</p>
 </div>`;
   return `<form class="contact" method="post" action="/api/contact" data-contact>
 <input type="hidden" name="page" value="${escHtml(page)}">
 ${topicField}
 ${gradeFields}
-<label>${gradeOnly ? 'What does the grade get wrong?' : 'Message'}
+<label>${gradeOnly ? 'Your question or comment' : 'Message'}
 <textarea name="message" rows="5" maxlength="${CONTACT_LIMITS.message}" required></textarea>
 </label>
 <label>Your email <span class="mut">(optional, only if you want a reply)</span>
@@ -177,8 +176,8 @@ ${gradeFields}
 
 /**
  * Progressive enhancement for every form[data-contact] on a page: preselect
- * ?topic=, fill ?restaurant=, show and require the grade fields only for a
- * grade, and send with fetch so the page stays put. Without script the form
+ * ?topic=, fill ?restaurant=, show the grade fields only for a grade, and
+ * send with fetch so the page stays put. Without script the form
  * posts and the function answers with a page of its own.
  */
 export const CONTACT_SCRIPT = `<script>
@@ -188,7 +187,6 @@ export const CONTACT_SCRIPT = `<script>
     var sel = f.querySelector('select[name=topic]');
     var box = f.querySelector('[data-grade-only]');
     var rest = f.querySelector('[name=restaurant]');
-    var link = f.querySelector('[name=report_url]');
     var status = f.querySelector('.status');
     function show(text, kind) {
       status.textContent = text;
@@ -206,9 +204,7 @@ export const CONTACT_SCRIPT = `<script>
     if (rest && !rest.value && q.get('restaurant')) rest.value = q.get('restaurant').slice(0, 300);
     function topic() { return sel ? sel.value : (f.querySelector('input[name=topic]') || {}).value; }
     function sync() {
-      var g = topic() === 'grade';
-      if (box) box.hidden = !g;
-      [rest, link].forEach(function (i) { if (i) i.required = g; });
+      if (box) box.hidden = topic() !== 'grade';
     }
     if (sel) sel.addEventListener('change', sync);
     sync();

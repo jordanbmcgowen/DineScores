@@ -427,8 +427,11 @@ Cloudflare Pages builds on deploy, serves public/
   and dinescores.com is onboarded to Email Sending; `CONTACT_EMAIL_TO`,
   `CONTACT_EMAIL_FROM`, `CF_ACCOUNT_ID` and `CONTACT_EMAIL_DAILY_MAX` (100)
   override the defaults. A failed send logs only its HTTP status and error
-  code, never the message. A grade report must carry a link to the
-  health department's own report; a dinescores.com link is refused
+  code, never the message. The grade topic is "A question or comment
+  about a grade" (owner, 2026-12-11: no "wrong" wording; it was "A grade
+  looks wrong" and required the official report link). Only the message is
+  required; the health department's report link is asked for, optional,
+  and a dinescores.com link pasted there is kept as the restaurant
   (`validateContact`, `functions/_lib/contact.js`, which also builds the
   form and its script: `?topic=` and `?restaurant=` prefill it). Brakes: a
   honeypot (`website`, answered as sent, stored nowhere), a 20 KB body,
@@ -438,8 +441,10 @@ Cloudflare Pages builds on deploy, serves public/
   function itself. Every "get in touch" links it: the page footer, the map's
   site links, the developers page (button at the end, `?topic=api`), the
   privacy page (the old `contact@dinescores.com` mailto was never confirmed
-  to forward and is gone), the restaurant page and card ("Think this grade
-  is wrong?", `?topic=grade&restaurant=<page>`), OpenAPI `info.contact`.
+  to forward and is gone), OpenAPI `info.contact`. The restaurant card
+  ("Questions? See how grades work") and page ("Questions or comments about
+  this grade?", rel=nofollow) link `/about/?restaurant=<page>`: How grades
+  work, whose form at the end (`#report`) gets the restaurant filled in.
   The repository is public: messages are read through D1 (the Monday health
   check, `docs/refresh-health.md`), never printed in an Actions log or
   summary. Tests: `node tests/test_contact.mjs`.

@@ -62,10 +62,11 @@ await test('escaping: HTML and JSON-LD cannot be broken out of', () => {
   for (const m of page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(m[1]);
 });
 
-await test('restaurant page: a grade report link that names the page', () => {
+await test('restaurant page: questions about the grade go to How grades work, naming the page', () => {
   const page = renderRestaurant(ROW, [], null);
-  const m = page.match(/href="\/contact\/\?topic=grade&amp;restaurant=([^"]+)">Tell us<\/a>/);
-  assert.ok(m, 'links the contact form with the grade topic');
+  const m = page.match(/Questions or comments about this grade\? See <a href="\/about\/\?restaurant=([^"]+)" rel="nofollow">how DineScores grades work<\/a>/);
+  assert.ok(m, 'links How grades work, whose form gets the restaurant');
+  assert.ok(!/grade is wrong|misreads the inspection/.test(page));
   assert.equal(decodeURIComponent(m[1]), `https://dinescores.com${restaurantPath(ROW.id, ROW.name)}`);
 });
 
@@ -349,13 +350,16 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
     && /renovation, a new owner or the off season, keeps the grade it had/.test(about));
   assert.ok(about.includes('id="report"') && about.includes('action="/api/contact"'), 'a grade form at the end');
   assert.ok(about.includes('<input type="hidden" name="topic" value="grade">'));
-  assert.match(about, /name="report_url"[^>]*required/);
-  assert.match(about, /Include a link to the official inspection report on the health department's website/);
+  assert.ok(about.includes('Questions or comments about a grade?') && !/Think a grade is wrong/.test(about), 'the form invites questions');
+  assert.ok(!/name="report_url"[^>]*required/.test(about), 'the report link is optional');
+  assert.match(about, /Paste it here and we can check the grade against it/);
+  assert.ok(!/is wrong\?|grade you think is wrong/.test(about), 'no "wrong" wording');
   const faq = JSON.parse(about.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.ok(faq.mainEntity.some(q => /cleared to reopen/.test(q.name)));
   const contact = fs.readFileSync(path.join(out, 'contact/index.html'), 'utf8');
   assert.ok(contact.includes('<select name="topic">') && contact.includes('value="grade"'));
-  assert.ok(!/name="report_url"[^>]*required/.test(contact), 'the link is required only once grade is picked');
+  assert.ok(!/name="report_url"[^>]*required/.test(contact), 'the report link is never required');
+  assert.ok(contact.includes('A question or comment about a grade') && !/grade looks wrong|grade you think is wrong/.test(contact));
   assert.ok(pages.includes('https://dinescores.com/contact/'));
   for (const page of [about, contact, dev, privacy]) assert.ok(page.includes('<a href="/contact/">Contact</a>'), 'footer link');
   // No owner's name or GitHub account on any page the build writes.
