@@ -320,6 +320,7 @@ export default function RestaurantMap({
   const syncDonutsRef = useRef(null);
   const userMarkerRef = useRef(null);
   const didInitialFitRef = useRef(false);
+  const fitDoneRef = useRef(undefined); // the fitSignal the fit effect last ran for
   const narrowInitRef = useRef(true);
   restaurantsRef.current = restaurants;
   onViewportChangeRef.current = onViewportChange;
@@ -885,6 +886,10 @@ export default function RestaurantMap({
     const map = mapRef.current;
     if (!map || !mapLoaded) return;
     if (narrowInitRef.current) { narrowInitRef.current = false; return; }
+    // An area picked in this same render is framed by the fit effect (it
+    // runs after this one): zooming out toward a match first would only
+    // start the camera off in the wrong direction
+    if (fitDoneRef.current !== fitSignal) return;
     const pts = restaurantsRef.current.filter(r => r.lt && r.ln && r.lt !== 0 && r.ln !== 0);
     if (pts.length === 0) return;
     const b = map.getBounds();
@@ -920,7 +925,9 @@ export default function RestaurantMap({
     // are explicit filter/search actions and still win.
     const isInitialFit = !didInitialFitRef.current;
     didInitialFitRef.current = true;
-    if (isInitialFit && gpsCenteredRef.current) return;
+    fitDoneRef.current = fitSignal;
+    // An area picked before the map loaded (fitSignal past 0) still wins
+    if (isInitialFit && gpsCenteredRef.current && !fitSignal) return;
     const desktop = window.innerWidth >= 768;
     const padding = desktop
       ? { top: 150, left: 440, right: 40, bottom: 40 }

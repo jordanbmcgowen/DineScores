@@ -294,7 +294,13 @@ Cloudflare Pages builds on deploy, serves public/
   dropdown did. The picked area sits in the search box as a pill; its x or
   Backspace in the empty box clears it and leaves the camera where it is
   (`fitKey`: only picking an area frames the map, and a city with under 20
-  pins loaded is framed again once its roster arrives).
+  pins loaded is framed again once its roster arrives). Once an area is
+  picked the on-open location fix no longer moves the camera
+  (`areaPickedRef`; owner, 2026-12-11: an iPhone's first fix can land
+  seconds after the pick, and Austin picked from Dallas ended on Dallas);
+  the GPS button still does. The pick also clears the debounced search in
+  the same render, and the narrow effect skips a render that carries a new
+  `fitSignal`, so it never zooms out mid-fit.
   Data sources, in order: embedded
   `public/data.js` (top 1,000/city, bounded by EMBED_BUDGET and the 24 MB cap), then viewport lazy-loading via
   `src/api.js` → `/api/restaurants?bbox=`, history via
@@ -3629,6 +3635,28 @@ read yet. The ones worth building next:
   November), Naugatuck Valley a scanned PDF per report and the Northeast
   District a LogicalDoc archive of scans: candidates for Jev's image
   reading, not for the text reader.
+- **"Open the official record" goes to the inspection's own record**
+  (owner, 2026-12-11: links that opened the department's search page read
+  as broken). A fetcher sets `source_url` to the most direct link the
+  department answers WITHOUT a session: a Socrata row filter
+  (`soda_record_url`: Chicago `inspection_id`, Austin, King County, NY
+  State, Cincinnati, Montgomery County MD, Delaware, Marin, Cambridge,
+  Berkeley, Boulder, Santa Clara), an ArcGIS query page (`arcgis_record_url`:
+  Wake, Louisville, Minneapolis, Detroit, Sacramento, Anne Arundel, Sioux
+  Falls, Waco), Boston's CKAN filter, NYC's ABC Eats page for the CAMIS,
+  the EnvisionConnect detail page (`ec_detail_url`: Snohomish, Anchorage,
+  Ventura) or Sonoma's report PDF. Session-bound or Referer-bound sites
+  (LA County, Pennsylvania, Kentucky, Oklahoma, Alabama, SNHD, Arkansas,
+  Houston, Vermont, the Dakotas, Salt Lake, Baltimore, Michigan's Sword
+  Solutions) keep their search page, and the card, restaurant page and
+  `/api/v1` (`official_report_kind` 'search' / 'record') say so instead of
+  promising a record (`src/officialLink.js`, `SEARCH_PAGES` from a D1 audit
+  of stored URLs; `node tests/test_official_link.mjs`). Add a source's
+  generic URL there when it cannot link deeper. Stored NYC and Chicago rows
+  were rebuilt from their source_id
+  (`data/d1_seed_2026-12-11_official_record_urls.sql.gz`); other sources'
+  rows heal as their inspections are read again. Tests:
+  `tests/test_official_record_urls.py`.
 
 ## Jev violation reader
 
@@ -3797,7 +3825,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_official_link.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.

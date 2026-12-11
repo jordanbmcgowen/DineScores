@@ -126,6 +126,11 @@ export default function App() {
   // Set when a fix came from the map's own GPS button — that control moves
   // the camera itself, so the auto-center effect must stand down.
   const gpsFromControlRef = useRef(false);
+  // Set when the user picks a city, metro or place: the camera is theirs
+  // now, so a location fix that lands later must not fly it back to them
+  // (owner, 2026-12-11: an iPhone's first fix can take seconds, and picking
+  // Austin from Dallas ended on Dallas). The GPS button still moves it.
+  const areaPickedRef = useRef(false);
   // The on-open location ask: 'asking', 'found', or 'failed' (denied, no fix,
   // or no answer at all), which offers "Show restaurants near me" instead
   const [openLocate, setOpenLocate] = useState('asking');
@@ -371,6 +376,7 @@ export default function App() {
   useEffect(() => {
     if (!userPos || flyTo || allData.length === 0) return;
     if (gpsFromControlRef.current) return; // GPS button already moved the camera
+    if (areaPickedRef.current) return; // the user went to an area of their own
     const near = allData.some(r =>
       r.lt && r.ln &&
       Math.abs(r.lt - userPos.lat) < 0.9 &&
@@ -724,6 +730,11 @@ export default function App() {
     setMetroFilter(opt.place ? null : (opt.metro || null));
     setPlaceFilter(opt.place || null);
     setFitKey(k => k + 1);
+    areaPickedRef.current = true;
+    // The pick clears the search text: clear the debounced copy in the same
+    // render, so the narrow effect does not run 300 ms later, mid-fit, and
+    // pull the camera back toward where it started
+    setDebouncedSearch('');
   }, []);
 
   // The search box's area pill: back to every area, camera where it is

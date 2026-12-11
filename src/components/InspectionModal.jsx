@@ -9,6 +9,7 @@ import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNo
 import { detailsSource, agencyStart } from '../detailsRequest.js';
 import { sourceLag } from '../sourceLag.js';
 import { officialScoreText } from '../officialScore.js';
+import { isSearchPage, officialLinkText } from '../officialLink.js';
 import { track, restaurantParams } from '../analytics.js';
 
 // Issue-type tiles on the card, keyed by the record's `inf` categories.
@@ -217,6 +218,9 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   // A department that publishes scores only: say so, and how to ask for the
   // report (src/detailsRequest.js; owner, 2026-12-10).
   const detailsWhere = detailsSource({ src: detail?.src ?? r.src, url: officialUrl });
+  // The selected visit's own report when the department links each one
+  // (src/officialLink.js; owner, 2026-12-11).
+  const findingsUrl = (selected && selected.url) || officialUrl;
   const selectInspection = (id, via) => {
     if (id === (selected && selected.id)) return;
     setSelectedId(id);
@@ -511,18 +515,20 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                         Details for this visit aren't on DineScores.
                       </p>
                       <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                        The health department's own record may show what was cited.
-                        {((selected && selected.url) || officialUrl) && (
+                        {isSearchPage(findingsUrl)
+                          ? "The health department's site may show what was cited: search for this restaurant there."
+                          : "The health department's own record may show what was cited."}
+                        {findingsUrl && (
                           <>
                             {' '}
                             <a
                               className="underline font-semibold"
-                              href={(selected && selected.url) || officialUrl}
+                              href={findingsUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() => track('official_record', { ...restaurantParams(r), via: 'findings' })}
                             >
-                              Open the official record ↗
+                              {officialLinkText(findingsUrl).inline} ↗
                             </a>
                           </>
                         )}
@@ -562,7 +568,10 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                   const tile = g ? gradeMeta(g).tile : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300';
                   // Per-inspection official record when the API provides one;
                   // otherwise the restaurant-level source link still applies.
-                  const recordUrl = insp.ungraded ? insp.report_url : (insp.url || (insp.id === gradeReport?.id ? officialUrl : null));
+                  const anyUrl = insp.ungraded ? insp.report_url : (insp.url || (insp.id === gradeReport?.id ? officialUrl : null));
+                  // a department search page is not this visit's record: the
+                  // action button below still links it
+                  const recordUrl = anyUrl && !isSearchPage(anyUrl) ? anyUrl : null;
                   const isSelected = !insp.ungraded && selected && insp.id === selected.id;
                   // A scored visit opens its findings above; a follow-up has none.
                   const Left = insp.ungraded ? 'div' : 'button';
@@ -655,7 +664,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
               onClick={() => track('official_record', { ...restaurantParams(r), via: 'button' })}
               className="flex-1 h-12 rounded-2xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800 flex items-center justify-center text-[14px] font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
-              Official record ↗
+              {officialLinkText(officialUrl).button} ↗
             </a>
           )}
           <a
