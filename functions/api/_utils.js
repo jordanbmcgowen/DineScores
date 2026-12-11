@@ -57,16 +57,33 @@ export async function edgeCached(context, handler) {
 }
 
 /**
- * Run a D1 read; on an error wait a moment and run it once more (a second
- * error throws). D1 drops the odd query ("Network connection lost"), and an
- * uncaught one answers Cloudflare's 500, which crawlers count against a page.
+ * Waits between tries of a D1 read, in milliseconds: four tries over about
+ * four seconds. D1 runs one query at a time, so a read queued behind a
+ * multi-second scan (a whole-table COUNT, a map-cells rebuild) fails, and a
+ * single retry 250 ms later failed too: 144 restaurant pages answered 503 in
+ * four hours on 2026-12-11, and Google's 5xx check failed on Dec 7 the same
+ * way. Exported so a test can shorten them.
  */
-export async function retryOnce(read, waitMs = 250) {
-  try {
-    return await read();
-  } catch {
-    await new Promise(resolve => setTimeout(resolve, waitMs));
-    return read();
+export const DB_RETRY_WAITS_MS = [300, 1000, 3000];
+
+// Errors no wait will fix: a missing table or column, a malformed statement.
+const PERMANENT_DB_ERROR_RE = /no such (?:table|column)|syntax error/i;
+
+/**
+ * Run a D1 read; on an error wait and try again, once per entry of `waits`
+ * (the last error throws). D1 drops the odd query ("Network connection
+ * lost") and fails reads queued behind a long one, and an uncaught error
+ * answers Cloudflare's 500, which crawlers count against a page. A missing
+ * table or column throws at once, so a fallback for it is not delayed.
+ */
+export async function retryRead(read, waits = DB_RETRY_WAITS_MS) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await read();
+    } catch (error) {
+      if (attempt >= waits.length || PERMANENT_DB_ERROR_RE.test(String(error))) throw error;
+      await new Promise(resolve => setTimeout(resolve, waits[attempt]));
+    }
   }
 }
 
