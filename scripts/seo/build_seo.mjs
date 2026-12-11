@@ -466,6 +466,8 @@ function notFoundPage() {
   });
 }
 
+export const SEO_TOOL_CRAWLERS = ['SemrushBot', 'AhrefsBot', 'MJ12bot', 'DataForSeoBot', 'BLEXBot'];
+
 function robotsTxt() {
   return `# DineScores: restaurant health inspection grades from official records.
 # Search engines and AI assistants are welcome to read and cite these pages.
@@ -478,6 +480,11 @@ Disallow: /api/
 Disallow: /about/?
 Disallow: /contact/?
 Disallow: /contact?
+
+# SEO tools that build link databases for marketers: they send no readers
+# (2026-12-11). Search engines and AI assistants stay welcome.
+${SEO_TOOL_CRAWLERS.map(ua => `User-agent: ${ua}`).join('\n')}
+Disallow: /
 
 Sitemap: ${SITE}/sitemap.xml
 `;
