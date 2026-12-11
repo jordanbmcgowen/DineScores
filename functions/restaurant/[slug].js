@@ -39,15 +39,23 @@ const VIOLATION_ROWS = 25;
 // "Nearby restaurants": the closest places with their grades, so a visitor
 // from a search for one restaurant has a next click and every page links its
 // neighbours (Google had crawled 49.7k of these pages and left them out of
-// its index on 2026-11-29). A small box on idx_restaurants_geo, widened
-// while it holds too few; each box read is capped. The index narrows on
-// lat only, so a box reads its whole latitude band: 989 rows for Times
-// Square's 0.5-mile box, 8,425 for a 3-mile box at 40 N (5 ms), at D1's
-// $0.001 per million rows read.
+// its index on 2026-11-29). A small box, widened while it holds too few;
+// each box read is capped. The box is read through idx_restaurants_cell, a
+// 0.005-degree grid (about 0.35 by 0.27 miles at 40 N; created by
+// data/d1_seed_2026-12-11_restaurant_cells.sql.gz and D1_SCHEMA_SQL), one
+// index seek per cell the box touches. On idx_restaurants_geo alone it
+// narrowed on lat only and read the box's whole latitude band, coast to
+// coast: about 1,040 rows a page, 532M rows a day on 2026-12-10, half of
+// D1's reads. If the cell index is missing the read falls back to that.
 export const NEARBY_COUNT = 10;
 const NEARBY_RADII_MILES = [0.15, 0.6, 3];
 const NEARBY_SCAN_ROWS = 400;
 const MILES_PER_DEG_LAT = 69.0;
+// The indexed expression, written exactly as in the CREATE INDEX: SQLite uses
+// an index on an expression only when the query repeats that expression.
+export const NEARBY_CELL_SQL = 'CAST((lat + 90.0) * 200 AS INTEGER) * 100000 + CAST((lng + 180.0) * 200 AS INTEGER)';
+const NEARBY_CELLS_PER_DEG = 200;
+const NEARBY_MAX_CELLS = 1500;
 // A place with no pin has no nearby box: it lists the newest-inspected other
 // places of its town instead, so no page is just a name and one inspection
 // (Google filed two such thin pages as "Soft 404" on 2026-12-06). One read on
@@ -202,6 +210,28 @@ export function sameCitySection(places, city, state = '') {
 }
 
 /**
+ * The grid cells (NEARBY_CELL_SQL values) a box touches, or null when it
+ * leaves the grid's range or touches too many: the read then uses the box
+ * alone. JavaScript and SQLite do the same double arithmetic and the cell is
+ * monotonic in lat and lng, so every pin inside the box is in these cells.
+ */
+export function nearbyCells(lat0, lat1, lng0, lng1) {
+  if (![lat0, lat1, lng0, lng1].every(Number.isFinite)) return null;
+  if (lat0 < -90 || lat1 > 90 || lng0 < -180 || lng1 > 180 || lat0 > lat1 || lng0 > lng1) return null;
+  const r0 = Math.trunc((lat0 + 90.0) * NEARBY_CELLS_PER_DEG);
+  const r1 = Math.trunc((lat1 + 90.0) * NEARBY_CELLS_PER_DEG);
+  const c0 = Math.trunc((lng0 + 180.0) * NEARBY_CELLS_PER_DEG);
+  const c1 = Math.trunc((lng1 + 180.0) * NEARBY_CELLS_PER_DEG);
+  if ((r1 - r0 + 1) * (c1 - c0 + 1) > NEARBY_MAX_CELLS) return null;
+  const cells = [];
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * 100000 + c);
+  return cells;
+}
+
+const NEARBY_COLUMNS = 'id, name, address, city, state, lat, lng, vetted_grade, weighted_score, risk_score';
+const NEARBY_BOX = 'lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? AND id != ?';
+
+/**
  * The NEARBY_COUNT closest other restaurants, nearest first, each with its
  * distance in miles. Fails soft: a page without the section beats no page.
  */
@@ -211,15 +241,28 @@ export async function nearbyRestaurants(db, row) {
   if (!db || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return [];
   try {
     let near = [];
+    let cellIndex = true;
     for (const r of NEARBY_RADII_MILES) {
       const dLat = r / MILES_PER_DEG_LAT;
       const dLng = r / (MILES_PER_DEG_LAT * Math.max(Math.cos((lat * Math.PI) / 180), 0.05));
-      const { results } = await db.prepare(
-        `SELECT id, name, address, city, state, lat, lng, vetted_grade, weighted_score, risk_score
-           FROM restaurants
-          WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? AND id != ?
-          LIMIT ${NEARBY_SCAN_ROWS}`
-      ).bind(lat - dLat, lat + dLat, lng - dLng, lng + dLng, row.id).all();
+      const box = [lat - dLat, lat + dLat, lng - dLng, lng + dLng];
+      const read = sql => db.prepare(sql).bind(...box, row.id).all();
+      const cells = cellIndex ? nearbyCells(...box) : null;
+      let results;
+      if (cells) {
+        try {
+          ({ results } = await read(
+            `SELECT ${NEARBY_COLUMNS} FROM restaurants INDEXED BY idx_restaurants_cell
+              WHERE (${NEARBY_CELL_SQL}) IN (${cells.join(',')}) AND ${NEARBY_BOX}
+              LIMIT ${NEARBY_SCAN_ROWS}`));
+        } catch {
+          cellIndex = false; // no such index yet: read the box alone
+        }
+      }
+      if (!results) {
+        ({ results } = await read(
+          `SELECT ${NEARBY_COLUMNS} FROM restaurants WHERE ${NEARBY_BOX} LIMIT ${NEARBY_SCAN_ROWS}`));
+      }
       near = (results || [])
         .filter(x => x && x.id !== row.id && Number.isFinite(x.lat) && Number.isFinite(x.lng))
         .map(x => ({ ...x, miles: distanceMiles(lat, lng, x.lat, x.lng) }))

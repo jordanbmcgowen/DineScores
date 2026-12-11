@@ -450,6 +450,12 @@ function robotsTxt() {
 User-agent: *
 Allow: /
 Disallow: /api/
+# The grade form on /about/ and the contact form take a restaurant or topic
+# in the query string; every restaurant page links its own copy. The pages
+# themselves stay open, their per-restaurant copies are the same page.
+Disallow: /about/?
+Disallow: /contact/?
+Disallow: /contact?
 
 Sitemap: ${SITE}/sitemap.xml
 `;
