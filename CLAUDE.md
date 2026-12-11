@@ -205,6 +205,12 @@ Cloudflare Pages builds on deploy, serves public/
   The donut marker cache keys a donut by its 64px square (`donutPosKey`):
   the 'r' / 'g' prefix must be inside the collision check, or two donuts in
   one square share a marker and one disappears (2026-12-08 to 12-11).
+  Donuts that would touch on screen are merged before drawing
+  (`mergeOverlapping`, largest first, `DONUT_GAP` 6 px apart; a merged
+  donut zooms in on tap): supercluster only regroups at whole zooms and a
+  500+ donut is 64 px wide, so without it z9.0 drew twice z9.5's donuts,
+  overlapping. Too busy or too lumpy: tune `DONUT_GAP` or the cell levels'
+  `from` zooms before the cluster radii.
   Every area request (`fetchBboxFromApi`, the search box's nearby `bbox`)
   is snapped outward to a grid of at least 0.05 degrees (`src/areaGrid.js`,
   `node tests/test_area_grid.mjs`), so the box around a GPS fix never
