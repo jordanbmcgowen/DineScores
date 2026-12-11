@@ -72,6 +72,7 @@ export const SEARCH_PAGES = new Set([
   'https://data.colorado.gov/Health/Restaurant-Inspections-in-Boulder-County-2025-prese/6ytb-f2cq',
   'https://data.cambridgema.gov/Inspectional-Services/Sanitary-Inspections/ryb9-qzmw',
   'https://nh-dhhs.my.site.com/fsre/s/search-license-permit-holder',
+  'https://smcehs.my.site.com/s/inspection-report-search?language=en_US',
   'https://www.cabq.gov/environmentalhealth/food-safety/restaurant-inspection-results',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',

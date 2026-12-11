@@ -2086,6 +2086,10 @@ SOURCE_TIER_SOURCES = frozenset({
     'Sonoma County Environmental Health',
     # Mendocino County, CA: the Severity (Major / Minor) its reports print.
     'Mendocino County Environmental Health',
+    # San Mateo County, CA (2026-12-11): the CalCode form item each citation
+    # is filed under fixes the tier (1-23 priority foundation, the rest core),
+    # scored by the fetcher with each item once.
+    'San Mateo County Environmental Health',
     # Columbia / Boone County, MO: the Food Code section cited fixes the tier.
     'Columbia/Boone County Public Health',
     # Pennsylvania: the Food Code provision cited (the state) or the FDA form
