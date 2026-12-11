@@ -29,10 +29,10 @@ def _pdf(name):
 
 
 def _records(name='scores_2026q3.pdf', quarter=Q3):
-    rows, bands = dp._sl_table(_pdf(name))
+    rows, bands = dp._sgl_table(_pdf(name))
     out = {}
     for row in rows:
-        rec, why = dp._sl_record(row, quarter, 'https://example.test/q3')
+        rec, why = dp._sgl_record(row, quarter, 'https://example.test/q3')
         out[row['name']] = rec or why
     return rows, bands, out
 
@@ -47,10 +47,10 @@ def _row(**kw):
 class QuarterTest(unittest.TestCase):
 
     def test_link_labels(self):
-        self.assertEqual(dp._sl_quarter('JUL 2026 - SEP 2026'), ('2026-07-01', '2026-09-30'))
-        self.assertEqual(dp._sl_quarter('OCT 2025 &ndash; DEC 2025'), ('2025-10-01', '2025-12-31'))
-        self.assertEqual(dp._sl_quarter('JAN 2025 - MAR 2025'), ('2025-01-01', '2025-03-31'))
-        self.assertIsNone(dp._sl_quarter('Food Inspection Scores'))
+        self.assertEqual(dp._sgl_quarter('JUL 2026 - SEP 2026'), ('2026-07-01', '2026-09-30'))
+        self.assertEqual(dp._sgl_quarter('OCT 2025 &ndash; DEC 2025'), ('2025-10-01', '2025-12-31'))
+        self.assertEqual(dp._sgl_quarter('JAN 2025 - MAR 2025'), ('2025-01-01', '2025-03-31'))
+        self.assertIsNone(dp._sgl_quarter('Food Inspection Scores'))
 
 
 class TableTest(unittest.TestCase):
@@ -75,7 +75,7 @@ class TableTest(unittest.TestCase):
         self.assertIn(dp.UP_ITEM_TITLES[34], jev_reader.CITED_PEST_ITEM_TITLES)
         self.assertFalse(dp._text_forces_f(dp.build_violation_text(rec['violations'])))
         self.assertTrue(rec['source_id'].startswith('sugarland_'))
-        self.assertEqual(rec['source'], dp.SL_SOURCE)
+        self.assertEqual(rec['source'], dp.SGL_SOURCE)
 
     def test_pest_control_product_citation_is_not_a_finding_of_pests(self):
         rec = _records()[2]['BONSAI HIBACHI & SUSHI']
@@ -88,7 +88,7 @@ class TableTest(unittest.TestCase):
         self.assertEqual((rec['risk_score'], rec['violations']), (100, []))
 
     def test_not_a_pdf_reads_nothing(self):
-        self.assertEqual(dp._sl_table(b'<html>not a pdf</html>'), ([], 0))
+        self.assertEqual(dp._sgl_table(b'<html>not a pdf</html>'), ([], 0))
 
     def test_a_turned_bluebeam_print(self):
         # every glyph placed by TJ kerning, words with no space glyph, the page turned
@@ -136,7 +136,7 @@ class TableTest(unittest.TestCase):
 class RecordTest(unittest.TestCase):
 
     def rec(self, **kw):
-        return dp._sl_record(_row(**kw), Q3, 'u')
+        return dp._sgl_record(_row(**kw), Q3, 'u')
 
     def test_purpose(self):
         self.assertTrue(self.rec(purp='Reinspection')[0])
@@ -203,13 +203,13 @@ class FetchTest(unittest.TestCase):
         self.asked = []
 
     def tearDown(self):
-        dp._GROUP_STATUS.pop(dp.SL_GROUP, None)
-        dp._GROUP_NOTES.pop(dp.SL_GROUP, None)
-        dp._FRESHNESS_HOLDS.pop(dp.SL_SOURCE, None)
+        dp._GROUP_STATUS.pop(dp.SGL_GROUP, None)
+        dp._GROUP_NOTES.pop(dp.SGL_GROUP, None)
+        dp._FRESHNESS_HOLDS.pop(dp.SGL_SOURCE, None)
 
     def _get(self, session, url, binary=False):
         self.asked.append(url)
-        if url == dp.SL_PAGE:
+        if url == dp.SGL_PAGE:
             return self.PAGE
         m = re.search(r'/View/(\d+)/', url)
         if m.group(1) not in self.FILES:
@@ -218,7 +218,7 @@ class FetchTest(unittest.TestCase):
         return _pdf(name) if name else b'%PDF-1.4 a scan with no text'      # a file with no table
 
     def _fetch(self, since):
-        with mock.patch.object(dp, '_sl_get', self._get), \
+        with mock.patch.object(dp, '_sgl_get', self._get), \
                 mock.patch.object(dp, '_past_deadline', lambda: False):
             return dp.fetch_sugar_land(since_date=since)
 
@@ -228,28 +228,28 @@ class FetchTest(unittest.TestCase):
         self.assertEqual({r['city'] for r in recs}, {'Sugar Land'})
         # the Jan-Mar file ends before the window and is never asked for
         self.assertFalse(any('/42449/' in u for u in self.asked))
-        self.assertNotIn(dp.SL_GROUP, dp._GROUP_STATUS)
-        self.assertFalse(dp._FRESHNESS_HOLDS.get(dp.SL_SOURCE))
+        self.assertNotIn(dp.SGL_GROUP, dp._GROUP_STATUS)
+        self.assertFalse(dp._FRESHNESS_HOLDS.get(dp.SGL_SOURCE))
 
     def test_a_file_with_no_table_is_a_note(self):
         recs = self._fetch('2026-01-01')
         self.assertEqual(len(recs), 27 + 33)
-        self.assertIn('2026-01 file is not a text table', dp._GROUP_NOTES[dp.SL_GROUP])
-        self.assertNotIn(dp.SL_GROUP, dp._GROUP_STATUS)
-        self.assertFalse(dp._FRESHNESS_HOLDS.get(dp.SL_SOURCE))
+        self.assertIn('2026-01 file is not a text table', dp._GROUP_NOTES[dp.SGL_GROUP])
+        self.assertNotIn(dp.SGL_GROUP, dp._GROUP_STATUS)
+        self.assertFalse(dp._FRESHNESS_HOLDS.get(dp.SGL_SOURCE))
 
     def test_newest_quarter_is_always_read(self):
         recs = self._fetch('2026-09-15')
         self.assertTrue(recs)
         self.assertTrue(all(r['inspection_date'] >= '2026-09-15' for r in recs))
         self.assertEqual([u for u in self.asked if '/View/' in u],
-                         [dp.SL_BASE + '/DocumentCenter/View/43470/FOOD-INSPECTION-SCORES_JUL-SEP-2026'])
+                         [dp.SGL_BASE + '/DocumentCenter/View/43470/FOOD-INSPECTION-SCORES_JUL-SEP-2026'])
 
     def test_a_file_that_does_not_download_holds(self):
         self.FILES = {'43311': 'scores_2026q2_bluebeam.pdf'}
         self._fetch('2026-04-01')
-        self.assertEqual(dp._GROUP_STATUS[dp.SL_GROUP][0], 'error')
-        holds = dp._FRESHNESS_HOLDS.get(dp.SL_SOURCE, {})
+        self.assertEqual(dp._GROUP_STATUS[dp.SGL_GROUP][0], 'error')
+        holds = dp._FRESHNESS_HOLDS.get(dp.SGL_SOURCE, {})
         self.assertEqual([k.split('|')[1] for k in holds], ['doc:43470'])
 
     def test_no_files_linked_raises(self):
@@ -266,11 +266,11 @@ class WiringTest(unittest.TestCase):
         self.assertIn('sugarland', re.search(r'SUNDAY="([^"]*)"', text).group(1).split())
 
     def test_city_score_is_never_rescored(self):
-        self.assertIn(dp.SL_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
+        self.assertIn(dp.SGL_SOURCE, jev_reader.SOURCE_TIER_SOURCES)
 
     def test_slug(self):
         with open(os.path.join(ROOT, 'dinescores_pipeline.py')) as f:
-            self.assertIn("(('sugarland',), SL_GROUP, fetch_sugar_land)", f.read())
+            self.assertIn("(('sugarland',), SGL_GROUP, fetch_sugar_land)", f.read())
 
 
 if __name__ == '__main__':

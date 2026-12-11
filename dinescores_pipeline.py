@@ -37285,68 +37285,68 @@ def fetch_brazos(since_date=None, limit=None, until_date=None):
 # no space glyph), the spreadsheet's own export (Apr 2025 to Mar 2026,
 # turned, fonts in object streams; a long cell's text runs past its row and
 # is clipped there, so a run its cell's clip hides is filed under that
-# cell) and a native table (Jul-Sep 2026). _sl_page_runs follows the text
+# cell) and a native table (Jul-Sep 2026). _sgl_page_runs follows the text
 # and graphics state of every page (CTM, text matrix, q/Q, clips, widths)
 # and gives each text run's position as it reads on the turned page. Rows
 # are the bands between the table's thin filled rules; a cell's segments go
 # to the column whose header starts left of them, page by page (the 2024
-# headers say 'Permit Name'). A file with under SL_MIN_ROWS rows, or fewer
-# than SL_MIN_ROW_SHARE of its bands read, is skipped with a note, never
+# headers say 'Permit Name'). A file with under SGL_MIN_ROWS rows, or fewer
+# than SGL_MIN_ROW_SHARE of its bands read, is skipped with a note, never
 # shipped as anything. The score is the city's (a 100 can list core items)
 # and ships as is; a line is the citation as printed, its tier the Food
 # Code's for the section (else keywords), a label only.
-SL_GROUP = 'Sugar Land TX'
-SL_SOURCE = 'City of Sugar Land Environmental Health'
-SL_BASE = 'https://www.sugarlandtx.gov'
-SL_PAGE = SL_BASE + '/2417/Food-Inspection-Scores'
-SL_HISTORY_START = '2024-01-01'
-SL_DELAY = 10.0                   # robots.txt Crawl-delay
-SL_MIN_ROW_SHARE = 0.8            # under this share of content rows read: the file is not text
-SL_MIN_ROWS = 20
-SL_LINK_RE = re.compile(
+SGL_GROUP = 'Sugar Land TX'
+SGL_SOURCE = 'City of Sugar Land Environmental Health'
+SGL_BASE = 'https://www.sugarlandtx.gov'
+SGL_PAGE = SGL_BASE + '/2417/Food-Inspection-Scores'
+SGL_HISTORY_START = '2024-01-01'
+SGL_DELAY = 10.0                   # robots.txt Crawl-delay
+SGL_MIN_ROW_SHARE = 0.8            # under this share of content rows read: the file is not text
+SGL_MIN_ROWS = 20
+SGL_LINK_RE = re.compile(
     r'href="(/DocumentCenter/View/(\d+)/FOOD-INSPECTION-SCORES[^"]*)"[^>]*>([^<]+)<', re.I)
-SL_QUARTER_RE = re.compile(
+SGL_QUARTER_RE = re.compile(
     r'\b([A-Z]{3})[A-Z]*\s+(\d{4})\s*(?:-|–|—)\s*([A-Z]{3})[A-Z]*\s+(\d{4})\b', re.I)
-SL_MONTHS = {m: i + 1 for i, m in enumerate(
+SGL_MONTHS = {m: i + 1 for i, m in enumerate(
     ('JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'))}
-SL_HEADERS = (('name', 'Establishment Name'), ('addr', 'Establishment Address'),
+SGL_HEADERS = (('name', 'Establishment Name'), ('addr', 'Establishment Address'),
               ('date', 'Inspection Date'), ('purp', 'Inspection Purpose'),
               ('score', 'Inspection Score'), ('viol', 'Violation Codes'))
-SL_TOWNS_RE = re.compile(
+SGL_TOWNS_RE = re.compile(
     r'^(.*?)\s+(SUGAR\s*LAND|RICHMOND|STAFFORD|MISSOURI\s+CITY|HOUSTON|ROSENBERG|MEADOWS\s+PLACE)'
     r'\s*,?\s*TX\.?\s*(\d{5})?(?:-\d{4})?\s*$', re.I)
-SL_ANY_TOWN_RE = re.compile(r'^\d+\s.*?\s([A-Z][A-Z .\']+?)\s*,\s*TX\.?\s*\d{5}(?:-\d{4})?\s*$', re.I)
-SL_SHIP_PURPOSE_RE = re.compile(r'^(?:routine|re-?inspection)$', re.I)
-SL_NOTHING_RE = re.compile(r'^no\s+violations?(?:\s+(?:observed|noted|found))?\.?$', re.I)
-SL_FOOD_CODE_RE = re.compile(r'^(\d)\s*-\s*(\d)\s*(\d)\s*(\d)\s*\.\s*(\d+)')
-SL_CODE_TYPOS = ((re.compile(r'^3\s*-\s*50\s+8\b'), '3-501.18'),)    # "3-50 8 (A-B) ... Disposition"
-SL_CUT_CODE_RE = re.compile(r'^\d\s*-\s*\d{0,3}$')                  # a cell cut off after "6-"
-SL_EXCLUDED_NAME_RE = re.compile(
+SGL_ANY_TOWN_RE = re.compile(r'^\d+\s.*?\s([A-Z][A-Z .\']+?)\s*,\s*TX\.?\s*\d{5}(?:-\d{4})?\s*$', re.I)
+SGL_SHIP_PURPOSE_RE = re.compile(r'^(?:routine|re-?inspection)$', re.I)
+SGL_NOTHING_RE = re.compile(r'^no\s+violations?(?:\s+(?:observed|noted|found))?\.?$', re.I)
+SGL_FOOD_CODE_RE = re.compile(r'^(\d)\s*-\s*(\d)\s*(\d)\s*(\d)\s*\.\s*(\d+)')
+SGL_CODE_TYPOS = ((re.compile(r'^3\s*-\s*50\s+8\b'), '3-501.18'),)    # "3-50 8 (A-B) ... Disposition"
+SGL_CUT_CODE_RE = re.compile(r'^\d\s*-\s*\d{0,3}$')                  # a cell cut off after "6-"
+SGL_EXCLUDED_NAME_RE = re.compile(
     r"\b(?:church(?!'?s\b)|parish hall|mobile|food ?trucks?|push ?carts?|concessions?|"
     r"temporary|commissary|food pantry|food bank|shelter|jail|warehouse)\b", re.I)
 
 
-def _sl_quarter(label):
+def _sgl_quarter(label):
     """(first day, last day) of a link's quarter, or None."""
-    m = SL_QUARTER_RE.search(html_lib.unescape(label or ''))
-    if not m or m.group(1).upper() not in SL_MONTHS or m.group(3).upper() not in SL_MONTHS:
+    m = SGL_QUARTER_RE.search(html_lib.unescape(label or ''))
+    if not m or m.group(1).upper() not in SGL_MONTHS or m.group(3).upper() not in SGL_MONTHS:
         return None
-    y1, m1, y2, m2 = int(m.group(2)), SL_MONTHS[m.group(1).upper()], int(m.group(4)), SL_MONTHS[m.group(3).upper()]
+    y1, m1, y2, m2 = int(m.group(2)), SGL_MONTHS[m.group(1).upper()], int(m.group(4)), SGL_MONTHS[m.group(3).upper()]
     end = (datetime(y2 + (m2 == 12), m2 % 12 + 1, 1) - timedelta(days=1)).strftime('%Y-%m-%d')
     return f'{y1}-{m1:02d}-01', end
 
 
-SL_GAP_EM = 0.3                   # a TJ jump wider than this (in em) starts a new segment
-SL_SPACE_EM = 0.12                # a narrower one past this is a word space (no space glyph)
-SL_RULE_MAX_THICK = 1.5           # a rule is a filled rect thinner than this ...
-SL_RULE_MIN_LONG = 300.0          # ... and longer than this (points)
-_SL_TOKEN_RE = re.compile(
+SGL_GAP_EM = 0.3                   # a TJ jump wider than this (in em) starts a new segment
+SGL_SPACE_EM = 0.12                # a narrower one past this is a word space (no space glyph)
+SGL_RULE_MAX_THICK = 1.5           # a rule is a filled rect thinner than this ...
+SGL_RULE_MIN_LONG = 300.0          # ... and longer than this (points)
+_SGL_TOKEN_RE = re.compile(
     rb'\((?:[^()\\]|\\.|\((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*\))*\)'
     rb'|<<|>>|<[0-9A-Fa-f\s]*>|\[|\]|/[^\s/\[\]<>(){}%]+'
     rb'|[-+]?(?:\d+\.?\d*|\.\d+)|[A-Za-z\'"][A-Za-z0-9*\'"]*|%[^\r\n]*', re.S)
 
 
-def _sl_font_widths(objs, body):
+def _sgl_font_widths(objs, body):
     """code -> advance width (1/1000 em) of a simple font; {} when unknown."""
     first = re.search(rb'/FirstChar\s+(\d+)', body)
     arr = re.search(rb'/Widths\s*\[(.*?)\]', body, re.S)
@@ -37359,7 +37359,7 @@ def _sl_font_widths(objs, body):
             for i, v in enumerate(re.findall(rb'[-+]?(?:\d+\.?\d*|\.\d+)', arr.group(1)))}
 
 
-def _sl_mul(m, n):
+def _sgl_mul(m, n):
     """The matrix product m x n of two PDF matrices [a b c d e f]."""
     a, b, c, d, e, f = m
     A, B, C, D, E, F = n
@@ -37367,7 +37367,7 @@ def _sl_mul(m, n):
             e * A + f * C + E, e * B + f * D + F)
 
 
-def _sl_string_bytes(tok):
+def _sgl_string_bytes(tok):
     if tok[:1] == b'<':
         h = re.sub(rb'\s+', b'', tok[1:-1]).decode('ascii', 'ignore')
         try:
@@ -37379,10 +37379,10 @@ def _sl_string_bytes(tok):
                   re.sub(rb'\\\r?\n', b'', tok[1:-1]))
 
 
-def _sl_page_runs(objs, fonts, pn):
+def _sgl_page_runs(objs, fonts, pn):
     """(rules, runs) of one page in reading position: rules are the rows
     (top to bottom) of the table's thin filled rules, runs (row, col, text)
-    every text segment, a TJ broken at jumps wider than SL_GAP_EM. Pages
+    every text segment, a TJ broken at jumps wider than SGL_GAP_EM. Pages
     turned with /Rotate 90 (the Bluebeam prints) read like upright ones."""
     body = objs[pn]
     rot = re.search(rb'/Rotate\s+(-?\d+)', body)
@@ -37424,7 +37424,7 @@ def _sl_page_runs(objs, fonts, pn):
         fnum = fmap.get(font)
         cmap = fonts.get(fnum, (None, False))[0]
         if fnum not in widths_cache:
-            widths_cache[fnum] = _sl_font_widths(objs, objs.get(fnum, b''))
+            widths_cache[fnum] = _sgl_font_widths(objs, objs.get(fnum, b''))
         widths = widths_cache[fnum]
         two = isinstance(cmap, dict) and not isinstance(cmap, _PdfByteMap)
         seg, seg_at, seg_end = [], None, None
@@ -37432,24 +37432,24 @@ def _sl_page_runs(objs, fonts, pn):
         def flush():
             text = ''.join(seg)
             if text.strip() and tr not in (3, 7):     # never an OCR layer's invisible text
-                m = _sl_mul(tm, ctm)
+                m = _sgl_mul(tm, ctm)
                 runs.append((seg_at[1], seg_at[0], text, seg_end, abs(size) * math.hypot(m[2], m[3]))
                             + home(seg_at[1], seg_at[0]))
             seg.clear()
         for it in items:
             if isinstance(it, float):
-                if it <= -1000 * SL_GAP_EM and seg:
+                if it <= -1000 * SGL_GAP_EM and seg:
                     flush()
-                elif it <= -1000 * SL_SPACE_EM and seg and not seg[-1].isspace():
+                elif it <= -1000 * SGL_SPACE_EM and seg and not seg[-1].isspace():
                     seg.append(' ')
-                tm = _sl_mul((1, 0, 0, 1, -it / 1000 * size * th, 0), tm)
+                tm = _sgl_mul((1, 0, 0, 1, -it / 1000 * size * th, 0), tm)
                 continue
-            data = _sl_string_bytes(it)
+            data = _sgl_string_bytes(it)
             codes = ([int.from_bytes(data[i:i + 2], 'big') for i in range(0, len(data) - 1, 2)]
                      if two else list(data))
             for code in codes:
                 if not seg:
-                    dev = _sl_mul(tm, ctm)
+                    dev = _sgl_mul(tm, ctm)
                     seg_at = place(dev[4], dev[5])
                 if two:
                     ch = cmap.get(code, '')
@@ -37460,14 +37460,14 @@ def _sl_page_runs(objs, fonts, pn):
                 seg.append(ch)
                 w = widths.get(code, 500.0)
                 adv = (w / 1000 * size + tc + (tw if code == 32 and not two else 0)) * th
-                tm = _sl_mul((1, 0, 0, 1, adv, 0), tm)
+                tm = _sgl_mul((1, 0, 0, 1, adv, 0), tm)
                 if ch.strip():
-                    dev = _sl_mul(tm, ctm)
+                    dev = _sgl_mul(tm, ctm)
                     seg_end = place(dev[4], dev[5])[0]
         if seg:
             flush()
 
-    for tok in _SL_TOKEN_RE.findall(content):
+    for tok in _SGL_TOKEN_RE.findall(content):
         c0 = tok[:1]
         if array is not None:
             if tok == b']':
@@ -37500,10 +37500,10 @@ def _sl_page_runs(objs, fonts, pn):
                 else:
                     ctm, clip = ident, None
             elif op == b'cm' and len(nums) >= 6:
-                ctm = _sl_mul(tuple(nums[-6:]), ctm)
+                ctm = _sgl_mul(tuple(nums[-6:]), ctm)
             elif op == b're' and len(nums) >= 4:
                 x, y, w, h = nums[-4:]
-                pts = [_sl_mul((1, 0, 0, 1, px, py), ctm)[4:] for px, py in
+                pts = [_sgl_mul((1, 0, 0, 1, px, py), ctm)[4:] for px, py in
                        ((x, y), (x + w, y), (x, y + h), (x + w, y + h))]
                 pending.append(pts)
             elif op in (b'f', b'F', b'f*'):
@@ -37511,7 +37511,7 @@ def _sl_page_runs(objs, fonts, pn):
                     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
                     dx, dy = max(xs) - min(xs), max(ys) - min(ys)
                     across, thick = (dx, dy) if rot in (0, 180) else (dy, dx)
-                    if thick < SL_RULE_MAX_THICK and across > SL_RULE_MIN_LONG:
+                    if thick < SGL_RULE_MAX_THICK and across > SGL_RULE_MIN_LONG:
                         rules.add(round(place((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2)[1], 1))
                 pending = []
             elif op in (b'BT',):
@@ -37532,16 +37532,16 @@ def _sl_page_runs(objs, fonts, pn):
             elif op in (b'Td', b'TD') and len(nums) >= 2:
                 if op == b'TD':
                     tl = -nums[-1]
-                tm = tlm = _sl_mul((1, 0, 0, 1, nums[-2], nums[-1]), tlm)
+                tm = tlm = _sgl_mul((1, 0, 0, 1, nums[-2], nums[-1]), tlm)
             elif op == b'Tm' and len(nums) >= 6:
                 tm = tlm = tuple(nums[-6:])
             elif op == b'T*':
-                tm = tlm = _sl_mul((1, 0, 0, 1, 0, -tl), tlm)
+                tm = tlm = _sgl_mul((1, 0, 0, 1, 0, -tl), tlm)
             elif op in (b'Tj', b'TJ', b"'", b'"'):
                 if op in (b"'", b'"'):
                     if op == b'"' and len(nums) >= 2:
                         tw, tc = nums[0], nums[1]
-                    tm = tlm = _sl_mul((1, 0, 0, 1, 0, -tl), tlm)
+                    tm = tlm = _sgl_mul((1, 0, 0, 1, 0, -tl), tlm)
                 items = args[-1] if args and isinstance(args[-1], list) else \
                     [a for a in args if isinstance(a, bytes) and a[:1] in b'(<'][-1:]
                 show(items)
@@ -37557,25 +37557,25 @@ def _sl_page_runs(objs, fonts, pn):
     return sorted(rules), runs
 
 
-SL_HEADER_RE = re.compile(r'\b(?:Establishment|Permit)\s+Name\b')
-SL_TITLE_RE = re.compile(r'^\s*FOOD INSPECTION SCORES\b', re.I)
-SL_GLUE_EM = 0.15                 # segments closer than this on one line are one word
+SGL_HEADER_RE = re.compile(r'\b(?:Establishment|Permit)\s+Name\b')
+SGL_TITLE_RE = re.compile(r'^\s*FOOD INSPECTION SCORES\b', re.I)
+SGL_GLUE_EM = 0.15                 # segments closer than this on one line are one word
 
 
-def _sl_cell_text(segs):
+def _sgl_cell_text(segs):
     """A cell's text: its segments in reading order, glued where one ends
     where the next begins (the Bluebeam prints break words into pieces)."""
     out, prev = '', None
     for row, col, text, end, size, *_home in segs:
         if prev is not None and not (round(prev[0]) == round(row) and
-                                     col - prev[3] < SL_GLUE_EM * max(size, 1)):
+                                     col - prev[3] < SGL_GLUE_EM * max(size, 1)):
             out += ' '
         out += text
         prev = (row, col, text, end, size)
     return ' '.join(out.split())
 
 
-def _sl_objects(pdf):
+def _sgl_objects(pdf):
     """The file's objects, those packed in object streams included (the
     2025 Bluebeam prints keep their fonts there)."""
     objs = _pdf_objects(pdf)
@@ -37596,11 +37596,11 @@ def _sl_objects(pdf):
     return objs
 
 
-def _sl_table(pdf):
+def _sgl_table(pdf):
     """(rows, bands): each row a dict of the six columns' text, from every
     band between the table's rules that has any text; bands counts them."""
     try:
-        objs = _sl_objects(pdf)
+        objs = _sgl_objects(pdf)
         fonts = _pdf_fonts(objs, simple_tounicode=True)
         page_ids = _pdf_page_order(objs)
     except Exception:                               # not a PDF the reader knows
@@ -37609,7 +37609,7 @@ def _sl_table(pdf):
     starts = None
     for pn in page_ids:
         try:
-            rules, runs = _sl_page_runs(objs, fonts, pn)
+            rules, runs = _sgl_page_runs(objs, fonts, pn)
         except Exception:                           # a page the reader cannot follow
             continue
         if not rules:
@@ -37626,19 +37626,19 @@ def _sl_table(pdf):
             for r in raw:
                 last = words[-1] if words else None
                 if (last and round(last[0]) == round(r[0]) and not last[2][-1:].isspace()
-                        and not r[2][:1].isspace() and r[1] - last[3] < SL_GLUE_EM * max(r[4], 1)):
+                        and not r[2][:1].isspace() and r[1] - last[3] < SGL_GLUE_EM * max(r[4], 1)):
                     words[-1] = (last[0], last[1], last[2] + r[2], r[3], last[4], last[5], last[6])
                 else:
                     words.append(r)
             text = ' '.join(r[2].strip() for r in words)
-            if SL_TITLE_RE.match(text):
+            if SGL_TITLE_RE.match(text):
                 continue
-            if SL_HEADER_RE.search(text):
+            if SGL_HEADER_RE.search(text):
                 if 'Violation' not in text:             # a header in a font the reader cannot map
                     continue
                 # the header names each column at its left edge
                 found = []
-                for key, label in SL_HEADERS:
+                for key, label in SGL_HEADERS:
                     first = label.split()[0]
                     cs = sorted(r[1] for r in words if r[2].split()[:1] in ([first], ['Permit']) and
                                 (not found or r[1] > found[-1][1] + 12))
@@ -37659,17 +37659,17 @@ def _sl_table(pdf):
                     if r[6] >= s:
                         col = key
                 row[col].append(r)
-            rows.append({key: _sl_cell_text(v) for key, v in row.items()})
+            rows.append({key: _sgl_cell_text(v) for key, v in row.items()})
         starts = page_starts or starts
     return rows, bands
 
 
-def _sl_line(cite):
+def _sgl_line(cite):
     """(tier, text) of one printed citation."""
     cite = ' '.join(cite.split()).strip(' .')
-    for typo, code in SL_CODE_TYPOS:
+    for typo, code in SGL_CODE_TYPOS:
         cite = typo.sub(code, cite)
-    m = SL_FOOD_CODE_RE.match(cite)
+    m = SGL_FOOD_CODE_RE.match(cite)
     section = f'{m.group(1)}-{m.group(2)}{m.group(3)}{m.group(4)}.{m.group(5)}' if m else ''
     if section:
         cite = section + cite[m.end():]
@@ -37683,7 +37683,7 @@ def _sl_line(cite):
     return tier, text[:LINE_TEXT_MAX]
 
 
-def _sl_record(row, quarter, url):
+def _sgl_record(row, quarter, url):
     """The inspection record of one table row, or (None, why)."""
     m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{4})$', row.get('date', ''))
     if not m:
@@ -37697,23 +37697,23 @@ def _sl_record(row, quarter, url):
     if not addr:
         # a long name printed over the address cell reads as one run
         for m in re.finditer(r'\s(?=\d+\s)', name):
-            if SL_TOWNS_RE.match(name[m.end():]):
+            if SGL_TOWNS_RE.match(name[m.end():]):
                 name, addr = name[:m.start()], name[m.end():]
                 break
-    am = SL_TOWNS_RE.match(addr)
-    if not am and SL_ANY_TOWN_RE.match(addr):
+    am = SGL_TOWNS_RE.match(addr)
+    if not am and SGL_ANY_TOWN_RE.match(addr):
         return None, "outside the city"
     if not am or not name:
         return None, f"address {addr!r}"
-    if not SL_SHIP_PURPOSE_RE.match(row.get('purp', '')):
+    if not SGL_SHIP_PURPOSE_RE.match(row.get('purp', '')):
         return None, f"purpose {row.get('purp') or 'none'}"
     score = int(row['score'])
     violations, seen = [], set()
     # '&deg;' is printed as typed ("(41&deg;F or below)"): read it before the ';' split
     for cite in (c.strip() for c in html_lib.unescape(row.get('viol', '')).split(';')):
-        if not cite or SL_NOTHING_RE.match(cite) or SL_CUT_CODE_RE.match(cite):
+        if not cite or SGL_NOTHING_RE.match(cite) or SGL_CUT_CODE_RE.match(cite):
             continue
-        tier, text = _sl_line(cite)
+        tier, text = _sgl_line(cite)
         key = re.sub(r'\s+', '', text.lower())     # "NON FOOD- CONTACT" is "NON FOOD-CONTACT"
         if key in seen:
             continue
@@ -37730,23 +37730,23 @@ def _sl_record(row, quarter, url):
         'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
         'total_violations': len(violations), 'violations': violations,
         'inspection_type': _tp_title(row['purp']), 'results': '',
-        'source': SL_SOURCE, 'source_url': url, 'source_id': f'sugarland_{sid}',
+        'source': SGL_SOURCE, 'source_url': url, 'source_id': f'sugarland_{sid}',
         'metro': '', 'facility_type': '',
     }, ''
 
 
-def _sl_get(session, url, binary=False):
+def _sgl_get(session, url, binary=False):
     for attempt in range(3):
         try:
             r = session.get(url, timeout=120)
-            time.sleep(SL_DELAY)
+            time.sleep(SGL_DELAY)
             if r.status_code == 200:
                 if not binary:
                     return r.text
                 if r.content[:5] == b'%PDF-':
                     return r.content
         except requests.RequestException:
-            time.sleep(SL_DELAY)
+            time.sleep(SGL_DELAY)
         if _past_deadline():
             break
     return None
@@ -37758,20 +37758,20 @@ def fetch_sugar_land(since_date=None, limit=None):
     tables (see the section notes): the newest quarter's file every run,
     plus every quarter that ends on or after the window start.
     """
-    start = str(since_date)[:10] if since_date else SL_HISTORY_START
-    log.info(f"Fetching {SL_GROUP} data (since={start}, limit={limit})")
+    start = str(since_date)[:10] if since_date else SGL_HISTORY_START
+    log.info(f"Fetching {SGL_GROUP} data (since={start}, limit={limit})")
     s = requests.Session()
     s.headers['User-Agent'] = NOMINATIM_USER_AGENT
-    page = _sl_get(s, SL_PAGE)
+    page = _sgl_get(s, SGL_PAGE)
     if not page:
-        raise RuntimeError(f'{SL_GROUP}: the scores page did not answer')
+        raise RuntimeError(f'{SGL_GROUP}: the scores page did not answer')
     files = []
-    for path, doc_id, label in SL_LINK_RE.findall(page):
-        quarter = _sl_quarter(label)
+    for path, doc_id, label in SGL_LINK_RE.findall(page):
+        quarter = _sgl_quarter(label)
         if quarter and doc_id not in {f[1] for f in files}:
-            files.append((quarter, doc_id, SL_BASE + path))
+            files.append((quarter, doc_id, SGL_BASE + path))
     if not files:
-        raise RuntimeError(f'{SL_GROUP}: no quarterly file linked on the scores page')
+        raise RuntimeError(f'{SGL_GROUP}: no quarterly file linked on the scores page')
     files.sort(reverse=True)
     newest = files[0]
     wanted = [f for f in files if f[0][1] >= start or f is newest]
@@ -37780,45 +37780,45 @@ def fetch_sugar_land(since_date=None, limit=None):
     results, unread, skipped, notes = [], [], collections_Counter(), []
     for quarter, doc_id, url in sorted(wanted):
         if _past_deadline():
-            _set_group_status(SL_GROUP, 'skipped', 'deadline before every quarter was read')
+            _set_group_status(SGL_GROUP, 'skipped', 'deadline before every quarter was read')
             break
-        pdf = _sl_get(s, url, binary=True)
+        pdf = _sgl_get(s, url, binary=True)
         if pdf is None:
-            _hold_window_start(SL_SOURCE, start, key=f'doc:{doc_id}')
-            _set_group_status(SL_GROUP, 'error', f'the {quarter[0][:7]} file did not download')
+            _hold_window_start(SGL_SOURCE, start, key=f'doc:{doc_id}')
+            _set_group_status(SGL_GROUP, 'error', f'the {quarter[0][:7]} file did not download')
             continue
-        rows, bands = _sl_table(pdf)
+        rows, bands = _sgl_table(pdf)
         recs, bad = [], []
         for row in rows:
-            rec, why = _sl_record(row, quarter, url)
+            rec, why = _sgl_record(row, quarter, url)
             if rec:
                 recs.append(rec)
             elif why.startswith(('purpose', 'outside the city')):
                 skipped[why] += 1
             else:
                 bad.append((row.get('name'), why))
-        if len(recs) < SL_MIN_ROWS or len(recs) < SL_MIN_ROW_SHARE * max(bands, 1):
+        if len(recs) < SGL_MIN_ROWS or len(recs) < SGL_MIN_ROW_SHARE * max(bands, 1):
             notes.append(f'{quarter[0][:7]} file is not a text table ({len(recs)} of {bands} rows read)')
-            log.warning(f"  {SL_GROUP}: {quarter[0]}..{quarter[1]} (doc {doc_id}) not read as text: "
+            log.warning(f"  {SGL_GROUP}: {quarter[0]}..{quarter[1]} (doc {doc_id}) not read as text: "
                         f"{len(recs)} of {bands} rows")
             continue
         unread += bad
         results += [r for r in recs if r['inspection_date'] >= start]
         skipped['before the window'] += sum(1 for r in recs if r['inspection_date'] < start)
     for name, why in unread[:10]:
-        log.warning(f"  {SL_GROUP}: row not read: {name}: {why}")
-    results = [r for r in results if not (scope_name_excluded(SL_EXCLUDED_NAME_RE, r['name'], '', 'TX')
+        log.warning(f"  {SGL_GROUP}: row not read: {name}: {why}")
+    results = [r for r in results if not (scope_name_excluded(SGL_EXCLUDED_NAME_RE, r['name'], '', 'TX')
                                           or _tp_institutional(r['name']))]
     if unread:
         notes.append(f'{len(unread)} row(s) that do not read left out')
     newest_day = max((r['inspection_date'] for r in results), default='')
     if not limit:
-        _note_source_lag(SL_GROUP, newest_day)
-    notes = [n for n in [_GROUP_NOTES.get(SL_GROUP)] + notes if n]
+        _note_source_lag(SGL_GROUP, newest_day)
+    notes = [n for n in [_GROUP_NOTES.get(SGL_GROUP)] + notes if n]
     if notes:
-        _GROUP_NOTES[SL_GROUP] = '; '.join(notes)
-    log.info(f"  {SL_GROUP}: skipped {dict(skipped)}")
-    log.info(f"{SL_GROUP}: {len(results)} inspections (newest {newest_day or 'none'})")
+        _GROUP_NOTES[SGL_GROUP] = '; '.join(notes)
+    log.info(f"  {SGL_GROUP}: skipped {dict(skipped)}")
+    log.info(f"{SGL_GROUP}: {len(results)} inspections (newest {newest_day or 'none'})")
     return results
 
 
@@ -42470,7 +42470,7 @@ def main():
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
             (('brazos', 'bryan', 'collegestation'), BRZ_GROUP, fetch_brazos),
-            (('sugarland',), SL_GROUP, fetch_sugar_land),
+            (('sugarland',), SGL_GROUP, fetch_sugar_land),
             (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),
