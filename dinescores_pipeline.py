@@ -36269,6 +36269,357 @@ def fetch_victoria_county(since_date=None, limit=None):
     return _acr_finish(VIC_GROUP, VIC_SOURCE, results, unread, files, skipped)
 
 
+# ─── BRAZOS COUNTY, TX (Bryan, College Station) ────────────────────────────
+# Brazos County Health District's inspections are on an Inspect2Go portal
+# (brazos.inspect2go33.com, live since 2024-10-30; no robots.txt, no
+# cookie). Three JSON / PDF calls, no date filter anywhere:
+#   POST /SearchEstablishments estType=RF   every retail food permit (~1,560;
+#                                           MF mobile, TF temporary, DS day
+#                                           care are other types)
+#   GET  /GetAllInspections?id=<enc>        a permit's inspections, newest
+#                                           first: date, purpose, ids
+#   GET  /DownloadInspectionCheckListPdf?id=<inspection enc>
+#                                           the report: page 1 of the Texas
+#                                           47-item form (wkhtmltopdf)
+# So every run reads every permit's list (about 1,560 small calls) and opens
+# the report of each Routine visit in the window; compliance (follow-up)
+# visits print 'NS' and opening and walk-through visits are other forms.
+# The report draws every glyph with its own Tj (spaces too), so it is read
+# with keep_spaces and glyphs are joined into segments by position. Two item
+# columns: the left one's OUT / IN / NO / NA / COS boxes at x 13-90 and its R
+# box at 433, the right one's 444 points further right and its R box at 877.
+# A cited item prints its points (3 / 2 / 1) in its OUT box; they must be the
+# item's weight and add up to 100 - TOTAL SCORE, and every one of the 47
+# items must carry exactly one of OUT / IN / NO / NA (47, Other Violations,
+# may be blank), or the report is unread: logged, not held, since it reads
+# the same next time (a download that fails is held). No inspector's words
+# are published (page 2 of
+# the packet is not online): a line is the item's title, with "Corrected on
+# site." or "Repeat violation." when the boxes say so. The score ships as the
+# district's; the weights only label the lines.
+BRZ_GROUP = 'Brazos County TX'
+BRZ_SOURCE = 'Brazos County Health District'
+BRZ_BASE = 'https://brazos.inspect2go33.com'
+BRZ_HISTORY_START = '2024-10-30'
+BRZ_REREAD_DAYS = 14             # a visit can be entered a few days late
+BRZ_WORKERS = 4
+BRZ_DELAY = 0.25
+BRZ_MIN_PERMITS = 1000
+BRZ_TEST_PERMITS = 40
+BRZ_SEGMENT_GAP = 16.0           # glyphs of one word or phrase are at most ~10 points apart
+BRZ_COLS = ({'base': 0.0, 'items': (95.0, 135.0), 'boxes': (5.0, 100.0), 'repeat': (425.0, 445.0)},
+            {'base': 444.0, 'items': (540.0, 580.0), 'boxes': (449.0, 540.0), 'repeat': (868.0, 890.0)})
+BRZ_MARK_MAX_DY = 10.0
+BRZ_ITEM_RE = re.compile(r'^(\d{1,2})\.\s')
+BRZ_LABEL_SPLIT_RE = re.compile(r'(?=(?:Establishment Name|Physical Address|Follow-Up|License/Permit#|'
+                                r'Time In|Time Out|Risk Category):)')
+BRZ_OPTIONAL_ITEMS = {47}        # 'Other Violations' is often left blank
+BRZ_PURPOSE_RE = re.compile(r'☑+\s*\d-\s*([A-Za-z][A-Za-z ]*?)\s*(?=☐|☑|$)')
+BRZ_ADDRESS_RE = re.compile(r'^(.*?),\s*TX\s*,\s*(.*?)\s*,?\s*(\d{5})?(?:-\d{4})?\s*$', re.I)
+BRZ_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:mobile|food ?trucks?|push ?carts?|concessions?|vending|temporary|commissary|"
+    r"church(?!'?s\b)|food pantry|food bank|soup kitchen|shelter|jail|detention|warehouse|"
+    r"arena zone|stadium|kyle field)\b", re.I)
+
+
+def _brz_segments(page):
+    """[(y, x, bold, text)] per page: each row's glyphs joined into
+    segments, split where the next glyph starts more than BRZ_SEGMENT_GAP
+    after the last one."""
+    segs = []
+    for row in page:
+        cur, last_x = None, None
+        for y, x, bold, t in row:
+            if cur is None or x - last_x > BRZ_SEGMENT_GAP:
+                cur = [y, x, bold, '']
+                segs.append(cur)
+            cur[3] += t
+            last_x = x + max(0, len(t) - 1) * 6
+    return [(y, x, b, ' '.join(t.split())) for y, x, b, t in segs if t.strip()]
+
+
+def _brz_weight(n):
+    return 3 if n <= 20 else 2 if n <= 33 else 1
+
+
+def _brz_report(pdf):
+    """(report, why): the report's date, permit, purpose, score ('NS' or a
+    number), name, address and its items {n: {'status', 'points', 'cos',
+    'repeat'}}; why is '' or the reason it cannot be read."""
+    pages = _oc_pdf_text_rows(pdf, keep_spaces=True)
+    if not pages:
+        return None, 'not a PDF'
+    segs = []
+    for y, x, b, t in _brz_segments(pages[0]):      # a long name runs into the next label
+        parts = [q for q in BRZ_LABEL_SPLIT_RE.split(t) if q.strip()]
+        segs += [(y, x if i == 0 else x + 1, b, q.strip()) for i, q in enumerate(parts)]
+    rep = {'date': '', 'permit': '', 'purpose': '', 'score': None, 'name': '', 'address': '', 'items': {}}
+    name_y = legend_y = None
+    for y, x, b, t in segs:
+        m = re.match(r'^Date:\s*(\d{1,2})/(\d{1,2})/(\d{4})$', t)
+        if m and not rep['date']:
+            rep['date'] = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+        m = re.match(r'^License/Permit#:\s*(\S*)', t)
+        if m:
+            rep['permit'] = m.group(1)
+        if t.startswith('Purpose of Inspection:'):
+            m = BRZ_PURPOSE_RE.search(t)
+            rep['purpose'] = m.group(1).strip() if m else ''
+        if t.startswith('Establishment Name:'):
+            rep['name'], name_y = t.split(':', 1)[1].strip(), y
+        if t.startswith('Physical Address:'):
+            rep['address'] = t.split(':', 1)[1].strip()
+        if t.startswith('Compliance Status:') and legend_y is None:
+            legend_y = y
+    if name_y is None or legend_y is None or not rep['date']:
+        return None, 'header not read'
+    for y, x, b, t in segs:                       # the name and address run on below
+        if not legend_y < y < name_y:
+            continue
+        if x >= 780 and re.match(r'^(?:\d{1,3}|NS)$', t):
+            rep['score'] = t if t == 'NS' else int(t)
+        elif x < 290:
+            rep['name'] = f"{rep['name']} {t}".strip()
+        elif x < 640:
+            rep['address'] = f"{rep['address']} {t}".strip()
+    for y, x, b, t in segs:                       # TOTAL SCORE can sit on the name row
+        if rep['score'] is None and x >= 780 and re.match(r'^\d{1,3}$', t) and abs(y - name_y) <= 15:
+            rep['score'] = int(t)
+    items = {}                                    # n -> (column, y)
+    for y, x, b, t in segs:
+        if b or y >= legend_y:
+            continue
+        m = BRZ_ITEM_RE.match(t)
+        for ci, col in enumerate(BRZ_COLS):
+            if m and col['items'][0] <= x < col['items'][1]:
+                n = int(m.group(1))
+                if n in items or not 1 <= n <= 47:
+                    return None, f'item {n} printed twice or out of range'
+                items[n] = (ci, y)
+    if sorted(items) != list(range(1, 48)):
+        return None, f'{len(items)} of the 47 form items found'
+    marks = {n: {'status': [], 'points': 0, 'cos': False, 'repeat': False} for n in items}
+    for y, x, b, t in segs:
+        if b or y >= legend_y or len(t) > 2:
+            continue
+        for ci, col in enumerate(BRZ_COLS):
+            if col['boxes'][0] <= x < col['boxes'][1]:
+                kind = 'box'
+            elif col['repeat'][0] <= x < col['repeat'][1]:
+                kind = 'repeat'
+            else:
+                continue
+            near = [(abs(iy - y), n) for n, (c, iy) in items.items() if c == ci]
+            dy, n = min(near)
+            if dy > BRZ_MARK_MAX_DY:
+                return None, f'a mark at {x:.0f},{y:.0f} by no item'
+            if kind == 'repeat':
+                marks[n]['repeat'] = True
+                continue
+            rel = x - col['base']
+            if rel < 25 and re.match(r'^\d$', t):
+                marks[n]['status'].append('out')
+                marks[n]['points'] = int(t)
+            elif rel < 25:
+                return None, f'item {n}: OUT box holds {t!r}'
+            elif rel < 42:
+                marks[n]['status'].append('in')
+            elif rel < 60:
+                marks[n]['status'].append('no')
+            elif rel < 77:
+                marks[n]['status'].append('na')
+            else:
+                marks[n]['cos'] = True
+    if not any(mk['status'] or mk['cos'] or mk['repeat'] for mk in marks.values()):
+        rep['blank'] = True                       # nobody filled the grid in
+        return rep, ''
+    for n, mk in marks.items():
+        if not mk['status'] and n in BRZ_OPTIONAL_ITEMS and not (mk['cos'] or mk['repeat']):
+            mk['status'] = ['in']
+        if len(mk['status']) != 1:
+            return None, f"item {n}: {len(mk['status'])} boxes marked"
+        if mk['status'][0] == 'out' and mk['points'] != _brz_weight(n):
+            return None, f"item {n}: {mk['points']} points, the form weighs it {_brz_weight(n)}"
+    rep['items'] = marks
+    return rep, ''
+
+
+def _brz_record(est, insp, rep, url):
+    """The inspection record of a read routine report, or (None, why)."""
+    if not re.match(r'^routine$', rep['purpose'] or '', re.I):
+        return None, f"purpose {rep['purpose'] or 'none'}"
+    if not isinstance(rep['score'], int):
+        return None, 'no score'
+    if rep['date'] != str(insp.get('inspectionDate') or '')[:10]:
+        return None, f"report dated {rep['date']}, listed {str(insp.get('inspectionDate'))[:10]}"
+    if rep.get('blank'):
+        return None, 'blank grid'
+    cited = sorted(n for n, mk in rep['items'].items() if mk['status'] == ['out'])
+    points = sum(rep['items'][n]['points'] for n in cited)
+    if 100 - points != rep['score']:
+        return None, f"items {points} points, score {rep['score']}"
+    am = BRZ_ADDRESS_RE.match(rep['address'] or '')
+    if not am or not am.group(2):
+        return None, f"address {rep['address']!r} not read"
+    street = am.group(1).strip() or ' '.join(str(est.get('address') or '').split())
+    if not street:
+        return None, 'no street'
+    violations = []
+    for n in cited:
+        mk = rep['items'][n]
+        text = _acr_line('tx47', n, ACR_TX47_TITLES.get(n, ''), '')
+        extra = ' '.join(w for w, on in (('Corrected on site.', mk['cos']), ('Repeat violation.', mk['repeat'])) if on)
+        if extra:
+            text = f'{text}. {extra}'
+        violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[mk['points']], text[:LINE_TEXT_MAX]])
+    _score, pv, pfv, cv = calc_risk_score(violations)
+    name = _up_name(est.get('name') or rep['name'])
+    rec = {
+        'name': name, 'address': _tp_title(street), 'city': _tp_title(am.group(2)),
+        'state': 'TX', 'zip': am.group(3) or '', 'latitude': None, 'longitude': None,
+        'inspection_date': rep['date'],
+        'original_score': rep['score'], 'risk_score': rep['score'],
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations,
+        'inspection_type': 'Routine', 'results': '',
+        'source': BRZ_SOURCE, 'source_url': url, 'source_id': f"brazos_{insp.get('id')}",
+        'metro': '', 'facility_type': '',
+    }
+    return rec, ''
+
+
+def _brz_ships(est):
+    name = _up_name(est.get('name'))
+    if not name:
+        return False
+    return not (scope_name_excluded(BRZ_EXCLUDED_NAME_RE, name, '', 'TX') or _tp_institutional(name))
+
+
+def _brz_call(session, method, path, data=None, pdf=False, tries=3):
+    for attempt in range(tries):
+        try:
+            if method == 'POST':
+                r = session.post(BRZ_BASE + path, data=data, timeout=60)
+            else:
+                r = session.get(BRZ_BASE + path, timeout=90)
+            time.sleep(BRZ_DELAY)
+            if r.status_code == 200:
+                if pdf:
+                    if r.content[:5] == b'%PDF-':
+                        return r.content
+                else:
+                    return r.json()
+        except (requests.RequestException, ValueError):
+            pass
+        if _past_deadline():
+            break
+        time.sleep(2 * (attempt + 1))
+    return None
+
+
+def fetch_brazos(since_date=None, limit=None, until_date=None):
+    """
+    Fetch Brazos County Health District's routine inspections (Bryan,
+    College Station, Navasota ...) from its Inspect2Go portal (see the
+    section notes): every retail food permit's inspection list, then the
+    report of each routine visit in the window.
+    """
+    start = str(since_date)[:10] if since_date else BRZ_HISTORY_START
+    floor = (datetime.now() - timedelta(days=BRZ_REREAD_DAYS)).strftime('%Y-%m-%d')
+    start = max(min(start, floor), BRZ_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {BRZ_GROUP} data (since={start}, until={until}, limit={limit})")
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    listing = _brz_call(s, 'POST', '/SearchEstablishments',
+                        data={'estName': '', 'permitNo': '', 'estAddress': '', 'estType': 'RF'})
+    permits = (listing or {}).get('data') if isinstance(listing, dict) else None
+    if not permits or (len(permits) < BRZ_MIN_PERMITS and not limit):
+        raise RuntimeError(f"{BRZ_GROUP}: the permit list answered {len(permits or [])} rows")
+    permits = [e for e in permits if e.get('encryptedId')]
+    if limit:
+        permits = permits[:BRZ_TEST_PERMITS]
+    skipped = collections_Counter()
+    shipping = []
+    for e in permits:
+        if _brz_ships(e):
+            shipping.append(e)
+        else:
+            skipped['not a restaurant by name'] += 1
+
+    def inspections(e):
+        if _past_deadline():
+            return e, None, True
+        got = _brz_call(s, 'GET', f"/GetAllInspections?id={quote(e['encryptedId'], safe='')}")
+        return e, (got or {}).get('data') if isinstance(got, dict) else None, False
+
+    wanted, unlisted, cut = [], 0, False
+    with ThreadPoolExecutor(max_workers=BRZ_WORKERS) as pool:
+        for e, rows, late in pool.map(inspections, shipping):
+            if rows is None:
+                cut = cut or late
+                unlisted += 1
+                _hold_window_start(BRZ_SOURCE, start, counted=not late, key=f"list:{e.get('id')}")
+                continue
+            for insp in rows:
+                day = str(insp.get('inspectionDate') or '')[:10]
+                if not (start <= day <= until) or not insp.get('encryptedId'):
+                    continue
+                if str(insp.get('purpose') or '').strip().lower() != 'routine':
+                    skipped[f"purpose {str(insp.get('purpose') or 'none').strip().lower()}"] += 1
+                    continue
+                wanted.append((e, insp))
+    wanted.sort(key=lambda w: str(w[1].get('inspectionDate')))
+    log.info(f"  {BRZ_GROUP}: {len(permits)} permits, {len(wanted)} routine visits in the window "
+             f"({unlisted} lists unread)")
+
+    def report(w):
+        e, insp = w
+        url = f"{BRZ_BASE}/DownloadInspectionCheckListPdf?id={quote(insp['encryptedId'], safe='')}"
+        if _past_deadline():
+            return w, url, None, 'deadline'
+        pdf = _brz_call(s, 'GET', url[len(BRZ_BASE):], pdf=True)
+        return w, url, pdf, '' if pdf else 'did not download'
+
+    results, unread = [], []
+    with ThreadPoolExecutor(max_workers=BRZ_WORKERS) as pool:
+        for (e, insp), url, pdf, why in pool.map(report, wanted):
+            day = str(insp.get('inspectionDate') or '')[:10]
+            key = f"insp:{insp.get('id')}"
+            if why:
+                cut = cut or why == 'deadline'
+                _hold_freshness(BRZ_SOURCE, day, counted=why != 'deadline', key=key)
+                unread.append((day, e.get('name'), why))
+                continue
+            rep, why = _brz_report(pdf)
+            rec = None
+            if rep:
+                rec, why = _brz_record(e, insp, rep, url)
+            if rec is None:
+                if why.startswith('purpose'):
+                    skipped[why] += 1           # a report filed as routine that is another visit
+                    continue
+                # The report is built from the county's record: reading it again
+                # gives the same page, so it is logged, never held.
+                unread.append((day, e.get('name'), why))
+                continue
+            results.append(rec)
+    for u in unread[:20]:
+        log.warning(f"  {BRZ_GROUP}: unread {u}")
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"  {BRZ_GROUP}: skipped {dict(skipped)}")
+    if cut:
+        _set_group_status(BRZ_GROUP, 'skipped', 'deadline before every permit and report was read')
+    elif unlisted:
+        _set_group_status(BRZ_GROUP, 'error', f'{unlisted} permit inspection lists did not answer')
+    elif len(unread) >= ACR_MISMATCH_MIN and len(unread) > ACR_MISMATCH_MAX_SHARE * (len(results) + len(unread)):
+        _set_group_status(BRZ_GROUP, 'error', f'{len(unread)} of {len(results) + len(unread)} reports unread')
+    if not limit and not cut:
+        _note_source_lag(BRZ_GROUP, newest)
+    log.info(f"{BRZ_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── BEAUMONT, TX ────────────────────────────────────────────────────────────
 # The City of Beaumont's Environmental Health Division inspects every food
 # establishment in the city (Port Arthur, Nederland and the rest of
@@ -40915,6 +41266,7 @@ def main():
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
+            (('brazos', 'bryan', 'collegestation'), BRZ_GROUP, fetch_brazos),
             (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),

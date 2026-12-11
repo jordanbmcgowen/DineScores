@@ -38,7 +38,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Genesee County MI (Flint) | FetchGIS map (PHP session + WMS); not tried yet. | 2026-12-06 | 2026-12-20 |
 | Oklahoma City, Tulsa (city sites) | Covered by Oklahoma's state site. | 2026-11-30 | none |
 | Pasadena CA | JSON permits plus SSRS PDF reports; not tried. | 2026-11-02 | 2027-01-02 |
-| Brazos County TX, Sugar Land TX | One PDF per inspection with no date filter; a quarterly PDF table (the Texas PDF-report thread, in progress). | 2026-12-11 | 2027-01-11 |
+| Sugar Land TX | A quarterly PDF table (the Texas PDF-report thread, in progress). | 2026-12-11 | 2027-01-11 |
 | Galveston County TX | Salesforce guest site with scores only; newest posting October 2026. | 2026-12-11 | 2027-01-11 |
 | Laredo TX | Tyler publicportals frozen at 2026-01-30; `inspectionsData` answers 500. | 2026-12-11 | 2027-03-11 |
 | Odessa / Ector County TX | The inspection portal answers 404. | 2026-12-11 | 2027-03-11 |
@@ -79,3 +79,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Beaumont TX | 2026-12-11 | ArcGIS case layer (moved service) plus one report PDF per case. |
 | Bell County TX | 2026-12-11 | The district's weekly report PDFs (Killeen, Temple, Belton, Harker Heights). |
 | Victoria County TX | 2026-12-11 | The weekly report PDFs, found by document id (Victoria, Cuero, Yoakum, Port Lavaca). |
+| Brazos County TX | 2026-12-11 | The district's Inspect2Go report PDFs (Bryan, College Station, Navasota). |

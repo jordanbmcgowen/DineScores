@@ -2043,6 +2043,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # never re-tiered or re-scored.
     'Bell County Public Health District',
     'Victoria County Public Health Department',
+    # Brazos County TX (2026-12-11): each report marks the cited TX-form
+    # items with their 3 / 2 / 1 points, which add up to 100 minus the
+    # district's score: never re-tiered or re-scored.
+    'Brazos County Health District',
     # Beaumont TX (2026-12-11): the city's report marks each cited TX-form
     # item under its 3 / 2 / 1 point section and its score is 100 minus
     # those points: never re-tiered or re-scored.
