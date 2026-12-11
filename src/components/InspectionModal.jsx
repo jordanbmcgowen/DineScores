@@ -8,6 +8,7 @@ import { findingTitle, severityLabel } from '../findingText.js';
 import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount } from '../findings.js';
 import { detailsSource, agencyStart } from '../detailsRequest.js';
 import { sourceLag } from '../sourceLag.js';
+import { officialScoreText } from '../officialScore.js';
 import { track, restaurantParams } from '../analytics.js';
 
 // Issue-type tiles on the card, keyed by the record's `inf` categories.
@@ -389,7 +390,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                 )}
                 {selected && (selected.type || selected.os != null) && (
                   <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400 truncate">
-                    {[selected.type, selected.os != null && selected.os !== '' ? `Official score ${selected.os}` : '']
+                    {[selected.type, officialScoreText(detail?.src ?? r.src, selected.os)]
                       .filter(Boolean).join(' · ')}
                   </p>
                 )}
@@ -595,7 +596,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                             </div>
                           ) : (
                             <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
-                              {[insp.type, insp.os != null && insp.os !== '' ? `Official score ${insp.os}` : '', Array.isArray(insp.v)
+                              {[insp.type, officialScoreText(detail?.src ?? r.src, insp.os), Array.isArray(insp.v)
                                 ? (findingCount(insp.v) ? plural(findingCount(insp.v), 'finding')
                                   : emptyFindingsNote(insp) === 'clean' ? 'No findings'
                                     : emptyFindingsNote(insp) === 'reopened' ? 'Reopened after a closure: a C' : '')

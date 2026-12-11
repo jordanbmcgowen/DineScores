@@ -1201,7 +1201,13 @@ read yet. The ones worth building next:
   pass paints false F's. Detail pages rate-ban ~250 fetches/run (searches
   tolerate ~10k/day at `MHD_DELAY=3`).
 - **data.js compact field names**: `n`ame, `a`ddress, `c`ity, `s`tate,
-  `z`ip, `lt`/`ln` coords, `d`ate, `os` official score, `rs` risk score,
+  `z`ip, `lt`/`ln` coords, `d`ate, `os` official score (the department's
+  own number: 0-100, or points AGAINST the place for the 29 sources
+  `src/officialScore.js` lists, McKinney's 0 demerits being a perfect
+  visit; the card, restaurant page and `/api/v1` `official_score_kind` say
+  which since 2026-12-11, when it read "Official score 0"; a new source
+  that ships points as `original_score` goes in that list, `node
+  tests/test_official_score.mjs`), `rs` risk score,
   `ws` weighted, `vg` grade, `inf` infraction chips, `vs` violation
   summaries, `h` score history, `i` restaurant id, `ic` inspection count,
   `ro` / `fx` the date of an ungraded follow-up newer than `d` (a reopening
@@ -3759,7 +3765,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs` and
 `node tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
 pushing.
 
