@@ -3555,7 +3555,10 @@ read yet. The ones worth building next:
   Each item counts once at its TFER weight (1-20 three, 21-33 two, 34-47
   one); they add up to the printed total on all 120 of 2026's reports, and
   a report where they do not is unread (dropped, held per document). The
-  county's total is the score, never re-scored (`SOURCE_TIER_SOURCES`).
+  county's total is the score, never re-scored (`SOURCE_TIER_SOURCES`),
+  and `original_score` is 100 - the total too: the card prints it as the
+  "Official score" (the first backfill stored the demerits, a 90 read as 10;
+  `data/d1_seed_2026-12-11_university_park_official_score.sql.gz`).
   A line is 'NN: <section> <the inspector's words>' with e-mail addresses
   removed (inspectors type theirs, `UP_EMAIL_RE`); with no words, the code
   text or title unless it names pests or sewage (then the registered pest
