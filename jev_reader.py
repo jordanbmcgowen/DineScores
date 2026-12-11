@@ -2047,6 +2047,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # items with their 3 / 2 / 1 points, which add up to 100 minus the
     # district's score: never re-tiered or re-scored.
     'Brazos County Health District',
+    # Sugar Land TX (2026-12-11): the city's quarterly table prints its own
+    # 0-100 score beside the cited sections; the Food Code tier only labels
+    # a line: never re-tiered or re-scored.
+    'City of Sugar Land Environmental Health',
     # Beaumont TX (2026-12-11): the city's report marks each cited TX-form
     # item under its 3 / 2 / 1 point section and its score is 100 minus
     # those points: never re-tiered or re-scored.
