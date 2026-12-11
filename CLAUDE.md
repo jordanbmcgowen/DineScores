@@ -3881,8 +3881,8 @@ read yet. The ones worth building next:
   breakfast rooms, vending canteens and sports leagues' stands go by name
   (`SGN_EXCLUDED_NAME_RE`). Checklists need a login and no printable report
   is configured, so both cities' records are score-only (Re-Inspection
-  Required is carried in `results`, never a cap). First read: 1,600
-  inspections, A 1,411, B 165, C 18, F 6. Tests:
+  Required is carried in `results`, never a cap). First read: 1,595
+  inspections, A 1,406, B 165, C 18, F 6. Tests:
   `tests/test_new_braunfels.py`, `tests/test_seguin.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
