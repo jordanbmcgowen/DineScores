@@ -232,6 +232,52 @@ export function cellsGeojson(cells) {
 }
 
 /**
+ * Donuts that would overlap on screen become one, so the map never shows a
+ * pile of circles and groups merge continuously as the map zooms out (the
+ * clustering underneath steps at whole zoom levels only: at zoom 9.0 it
+ * leaves twice the donuts it leaves at 9.5). Largest first; a donut that
+ * would touch one already placed (centres closer than the two radii plus
+ * `gap` px) is added to it: counts summed, position the count-weighted mean.
+ * Repeated while anything merges, since a merged donut can grow a size.
+ *   items: [{ x, y (screen px), lng, lat, total, safe, good, caution, avoid, id }]
+ *   radiusOf(total): the donut's radius in px
+ * Returns [{ ...sums, x, y, lng, lat, r, ids }] (ids: the merged items' ids).
+ */
+export function mergeOverlapping(items, radiusOf, gap = 2) {
+  let groups = (items || []).map(it => ({
+    x: it.x, y: it.y, lng: it.lng, lat: it.lat, total: it.total || 0,
+    safe: it.safe || 0, good: it.good || 0, caution: it.caution || 0, avoid: it.avoid || 0,
+    r: radiusOf(it.total || 0), ids: [it.id],
+  }));
+  for (let pass = 0; pass < 4; pass++) {
+    groups.sort((a, b) => b.total - a.total);
+    const out = [];
+    let merged = false;
+    for (const g of groups) {
+      const host = out.find(d => {
+        const lim = d.r + g.r + gap;
+        return (d.x - g.x) ** 2 + (d.y - g.y) ** 2 < lim * lim;
+      });
+      if (!host) { out.push(g); continue; }
+      merged = true;
+      const t = host.total + g.total;
+      const w = t > 0 ? g.total / t : 0.5;
+      host.x += (g.x - host.x) * w;
+      host.y += (g.y - host.y) * w;
+      host.lng += (g.lng - host.lng) * w;
+      host.lat += (g.lat - host.lat) * w;
+      host.total = t;
+      host.safe += g.safe; host.good += g.good; host.caution += g.caution; host.avoid += g.avoid;
+      host.r = radiusOf(t);
+      host.ids.push(...g.ids);
+    }
+    groups = out;
+    if (!merged) break;
+  }
+  return groups;
+}
+
+/**
  * A donut's key in the marker cache: its position quantized to ~64px squares
  * at the integer zoom `zb` (the world is 256 * 2^z px), so a donut survives
  * re-clustering in place. `used` holds the keys taken in this pass; a second

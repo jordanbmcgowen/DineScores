@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   showCells, filterCells, countInBounds, boxCovered, cellsGeojson, cellDonutProps, AGGREGATE_MAX_ZOOM,
   FINE_ONLY_ZOOM, CELL_LEVELS, cellLevelForZoom, tilesForBounds, tilesCover, composeCells, trimTiles,
-  tileKey, cellDonutCenter, MAX_TILES_PER_LEVEL, donutPosKey,
+  tileKey, cellDonutCenter, MAX_TILES_PER_LEVEL, donutPosKey, mergeOverlapping,
 } from '../src/mapCells.js';
 import { CELL_LEVELS as API_LEVELS, parseCellRequest } from '../functions/api/map-cells.js';
 
@@ -188,4 +188,41 @@ console.log('map cells: ok');
   assert.notEqual(donutPosKey([-84.3905, 33.7505], 10, used, 'g'), k2);
   assert.notEqual(donutPosKey([-84.39, 33.75], 10, {}, 'r'), k1, 'records and cells keys differ');
   console.log('donut keys: ok');
+}
+
+// Overlapping donuts merge; apart, they stay
+{
+  const r = t => (t >= 500 ? 32 : t >= 100 ? 26 : t >= 25 ? 21 : 16);
+  const it = (id, x, y, total, safe = total) => ({ id, x, y, lng: x / 100, lat: y / 100, total, safe, good: 0, caution: 0, avoid: 0 });
+  assert.deepEqual(mergeOverlapping([], r), []);
+  let g = mergeOverlapping([it('a', 0, 0, 10), it('b', 100, 0, 10)], r);
+  assert.equal(g.length, 2, '100px apart, two 16px donuts stay apart');
+  g = mergeOverlapping([it('a', 0, 0, 10), it('b', 30, 0, 30)], r);
+  assert.equal(g.length, 1, '30px apart they would overlap');
+  assert.equal(g[0].total, 40);
+  assert.equal(g[0].safe, 40);
+  assert.deepEqual(g[0].ids.sort(), ['a', 'b']);
+  assert.ok(Math.abs(g[0].x - 22.5) < 1e-9, 'count-weighted position');
+  assert.ok(Math.abs(g[0].lng - 0.225) < 1e-9);
+  assert.equal(g[0].r, 21);
+  // A merge that grows the donut a size can reach a third one: a second pass
+  g = mergeOverlapping([it('a', 0, 0, 90), it('b', 36, 0, 20), it('c', 0, 42, 21)], r);
+  assert.equal(g.length, 1, '110 restaurants is a 26px donut, which now touches c');
+  assert.equal(g[0].total, 131);
+  // Nothing is lost
+  const many = [];
+  for (let i = 0; i < 60; i++) many.push(it(String(i), (i * 37) % 300, (i * 53) % 500, 1 + (i * 7) % 700));
+  const sumIn = many.reduce((t, x) => t + x.total, 0);
+  const out = mergeOverlapping(many, r);
+  assert.equal(out.reduce((t, x) => t + x.total, 0), sumIn);
+  assert.equal(out.reduce((t, x) => t + x.ids.length, 0), 60);
+  let overlaps = 0;
+  for (let i = 0; i < out.length; i++) {
+    for (let j = i + 1; j < out.length; j++) {
+      const lim = out[i].r + out[j].r + 2;
+      if ((out[i].x - out[j].x) ** 2 + (out[i].y - out[j].y) ** 2 < lim * lim) overlaps++;
+    }
+  }
+  assert.equal(overlaps, 0, 'no two donuts left touching');
+  console.log('donut merge: ok');
 }

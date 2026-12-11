@@ -4,7 +4,7 @@ import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
 import { inkMetrics, opticalShift } from '../letterCentering.js';
 import LocateControl from '../locateControl.js';
-import { cellsGeojson, cellDonutProps, cellDonutCenter, AGGREGATE_MAX_ZOOM, donutPosKey } from '../mapCells.js';
+import { cellsGeojson, cellDonutProps, cellDonutCenter, AGGREGATE_MAX_ZOOM, donutPosKey, mergeOverlapping } from '../mapCells.js';
 import { buildBasemapStyle, basemapVisibility, OFM_GLYPHS_URL } from '../basemap/style.js';
 import positronStyle from '../basemap/openfreemap-positron.json';
 import darkStyle from '../basemap/openfreemap-dark.json';
@@ -583,6 +583,7 @@ export default function RestaurantMap({
       const zb = Math.round(map.getZoom());
       // Donuts must read as ≥ the individual markers beside them
       const minR = radiusAtZoom(map.getZoom(), densityRef.current) + 3;
+      const items = [];
       for (const f of feats) {
         const raw = f.properties;
         // A lone cell is a feature, not a cluster; a tile buffer can return
@@ -590,8 +591,25 @@ export default function RestaurantMap({
         const fid = raw.cluster ? `c${raw.cluster_id}` : `k${raw.k}`;
         if ((!cellsMode && !raw.cluster) || seenClusters[fid]) continue;
         seenClusters[fid] = true;
-        const props = cellsMode ? { ...cellDonutProps(raw), cluster_id: raw.cluster_id } : raw;
+        const p = cellsMode ? cellDonutProps(raw) : raw;
         const coords = cellsMode ? cellDonutCenter(raw, f.geometry.coordinates) : f.geometry.coordinates;
+        const pt = map.project(coords);
+        items.push({
+          id: raw.cluster ? raw.cluster_id : null, x: pt.x, y: pt.y, lng: coords[0], lat: coords[1],
+          total: p.point_count || 0, safe: p.safe || 0, good: p.good || 0,
+          caution: p.caution || 0, avoid: p.avoid || 0,
+        });
+      }
+      // Donuts that would overlap become one (src/mapCells.js), so groups
+      // merge as they meet while zooming out instead of piling up
+      const groups = mergeOverlapping(items, t => donutRadius(t, minR));
+      for (const g of groups) {
+        const merged = g.ids.length > 1;
+        const props = {
+          point_count: g.total, safe: g.safe, good: g.good, caution: g.caution, avoid: g.avoid,
+          cluster_id: merged ? null : g.ids[0],
+        };
+        const coords = [g.lng, g.lat];
         const key = donutPosKey(coords, zb, seen, cellsMode ? 'g' : 'r');
         const sig = `${props.point_count}|${props.safe || 0}|${props.good || 0}|${props.caution || 0}|` +
           `${props.avoid || 0}|${donutRadius(props.point_count, minR)}`;
@@ -618,8 +636,9 @@ export default function RestaurantMap({
           const ent = entry; // click reads LIVE cluster id/coords from the entry
           el.addEventListener('click', () => {
             if (ent.cells) {
-              // A cells donut: zoom toward it. A lone cell has no expansion
-              // zoom; its records take over once they are complete in view.
+              // A cells donut: zoom toward it. A lone cell (or cells merged
+              // on screen) has no expansion zoom; its records take over once
+              // they are complete in view.
               if (ent.clusterId == null) {
                 map.easeTo({
                   center: ent.coords,
@@ -634,6 +653,11 @@ export default function RestaurantMap({
             }
             const src = map.getSource('restaurants');
             const id = ent.clusterId;
+            if (id == null) {
+              // Clusters merged on screen: zoom in until they part
+              map.easeTo({ center: ent.coords, zoom: Math.min(map.getZoom() + 1.5, CLUSTER_MAX_ZOOM) });
+              return;
+            }
             // v4 returns Promises (the callback forms are gone)
             Promise.resolve(src.getClusterExpansionZoom(id)).then(zoom => {
               if (zoom <= CLUSTER_MAX_ZOOM) {
