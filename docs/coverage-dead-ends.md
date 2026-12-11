@@ -38,7 +38,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Genesee County MI (Flint) | FetchGIS map (PHP session + WMS); not tried yet. | 2026-12-06 | 2026-12-20 |
 | Oklahoma City, Tulsa (city sites) | Covered by Oklahoma's state site. | 2026-11-30 | none |
 | Pasadena CA | JSON permits plus SSRS PDF reports; not tried. | 2026-11-02 | 2027-01-02 |
-| Reno NV / Washoe County | Being built (Accela attachments, 2026-12-11). | 2026-12-11 | 2026-12-18 |
 | Galveston County TX, Bell County TX, Brazos County TX, Beaumont TX | Score-only Salesforce, weekly PDFs, PDFs with no date filter, PDFs with no address (moved to the Texas thread). | 2026-11-22 | 2027-01-22 |
 | Kern, Contra Costa CA | Answer 403 to cloud containers. | 2026-12-03 | 2027-03-03 |
 | Riverside County CA | Cloudflare challenge. | 2026-12-03 | 2027-03-03 |
@@ -71,3 +70,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Baltimore City MD | 2026-12-06 | Report PDFs. |
 | Fresno County CA | 2026-12-07 | Report PDFs. |
 | New Hampshire statewide | 2026-12-07 | Salesforce guest site. |
+| Reno / Washoe County NV | 2026-12-11 | Accela permit export plus one report PDF per inspection. |
