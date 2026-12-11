@@ -71,10 +71,10 @@ class PublicFollowupTests(unittest.TestCase):
                 self.assertNotIn('followup_status', by_id[ids[2]])
                 self.assertNotIn(CLEARANCE, json.dumps(found))
 
-    def test_reopening_counts_one_letter_up_and_handles_repeat_seeds(self):
-        # Owner decision 2026-12-10 (replacing the tag-only rule of 2026-12-02):
-        # an unscored clearance is one of the three graded visits, one letter
-        # above the grade before it, so the F at 61 reopens as a C at 70.
+    def test_reopening_after_an_f_counts_as_a_c_and_handles_repeat_seeds(self):
+        # Owner decisions 2026-12-10 (replacing the tag-only rule of 2026-12-02):
+        # an unscored clearance after an F (the closure) is one of the three
+        # graded visits, a C, so the F at 61 reopens as a C at 70.
         with tempfile.TemporaryDirectory() as d:
             sql = Path(d) / 'out.sql'
             data = Path(d) / 'data.js'

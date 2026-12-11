@@ -552,11 +552,15 @@ def _mhd_va_district(district, default_city, metro=''):
     `district` is the district's name as the portal titles it (minus
     'Health District/Department'); default_city only fills a row with no
     city (every row seen carried one); `metro` groups the Richmond, Hampton
-    Roads and Northern Virginia districts under one chip each."""
+    Roads and Northern Virginia districts under one chip each. Lines are
+    'NN: <12VAC5-421 or Food Code section> <words>' on the 2017 FDA form,
+    tiered and scored on it ('wv-form', each item once) since 2026-12-10:
+    the keyword tier was right on about a third of the lines that cite a
+    Food Code section, the form item's on 85%."""
     return {'display_name': f'VDH {district}', 'default_city': default_city,
             'state': 'VA', 'score_scale': 'none', 'metro': metro,
             'programs': ['Food Establishment'], 'lag_days': 14,
-            'group': MHD_VA_GROUP}
+            'tiers': 'wv-form', 'group': MHD_VA_GROUP}
 
 
 # Ohio's local health districts on the portal (2026-11-30). Every one prints
@@ -757,9 +761,12 @@ MHD_METRO_JURISDICTIONS = {
     'adcogoveh':            {'display_name': 'Adams County', 'default_city': 'Brighton',
                              'state': 'CO', 'score_scale': 'demerit', 'metro': '',
                              'programs': ['Retail Food'], 'tiers': 'colorado', 'closed_is_f': True},
-    # Utah County (Provo/Orem) — demerits
+    # Utah County (Provo/Orem) — demerits. Lines are 'NN: <Food Code
+    # section and its text> <words>' on the 2017 FDA form, tiered and scored
+    # on it since 2026-12-10 (the section's tier, else the item's: 'wv-form').
     'utah-utahcounty':      {'display_name': 'Utah County', 'default_city': 'Provo',
-                             'state': 'UT', 'score_scale': 'demerit', 'metro': ''},
+                             'state': 'UT', 'score_scale': 'demerit', 'metro': '',
+                             'tiers': 'wv-form'},
     # Yolo County, CA (Davis/Woodland) — pass/fail only
     'yolocountyeh':         {'display_name': 'Yolo County', 'default_city': 'Woodland',
                              'state': 'CA', 'score_scale': 'none', 'metro': ''},
@@ -914,9 +921,11 @@ MHD_METRO_JURISDICTIONS = {
     # A 'Routine' row can be a logged paper report too (no observations, an
     # empty form behind it), which is what 'clean_proof' is for: see
     # _mhd_prove_clean. Itemised reports only became common in August 2026.
+    # Lines: 'NN: <Food Code section> <words>' on the 2017 FDA form ('wv-form'
+    # since 2026-12-10).
     'montana':              {'display_name': 'Montana', 'default_city': 'Billings',
                              'state': 'MT', 'score_scale': 'none', 'metro': '',
-                             'programs': ['RETAIL FOOD'],
+                             'programs': ['RETAIL FOOD'], 'tiers': 'wv-form',
                              'purpose_allow': ['Routine', 'Follow-up'],
                              'clean_proof': 'printable-grid',
                              'exclude': {'permitType': MHD_MOBILE_PERMIT_RE},
@@ -962,10 +971,13 @@ MHD_METRO_JURISDICTIONS = {
     # inspector's general comments ("Proper hot holding ... Facility is
     # clean and organized") — not a violation, hence observation_exclude:
     # it would cost every Cheyenne restaurant a point and print praise as a
-    # finding. ~35-50 food inspections a week.
+    # finding. ~35-50 food inspections a week. Lines are filed under the
+    # 2013 FDA form's items ('fda13-items' since 2026-12-10; Teton County
+    # too); Casper-Natrona's under the 2017 form's.
     'cheyenne-laramie':     {'display_name': 'Cheyenne-Laramie County', 'default_city': 'Cheyenne',
                              'state': 'WY', 'score_scale': 'none', 'metro': '',
                              'programs': ['Food'], 'observation_exclude': r'^999:',
+                             'tiers': 'fda13-items',
                              'exclude': {'purpose': MHD_PREOPENING_PURPOSE_RE,
                                          'permitType': MHD_MOBILE_PERMIT_RE},
                              'group': MHD_MIDWEEK_GROUP},
@@ -974,7 +986,7 @@ MHD_METRO_JURISDICTIONS = {
     # week.
     'casper-natrona':       {'display_name': 'Casper-Natrona County', 'default_city': 'Casper',
                              'state': 'WY', 'score_scale': 'none', 'metro': '',
-                             'programs': ['Food'],
+                             'programs': ['Food'], 'tiers': 'wv-form',
                              'exclude': {'purpose': MHD_PREOPENING_PURPOSE_RE,
                                          'permitType': MHD_MOBILE_PERMIT_RE},
                              'group': MHD_MIDWEEK_GROUP},
@@ -983,7 +995,7 @@ MHD_METRO_JURISDICTIONS = {
     # parser falls back to the default).
     'tetonwy':              {'display_name': 'Teton County WY', 'default_city': 'Jackson',
                              'state': 'WY', 'score_scale': 'none', 'metro': '',
-                             'programs': ['Food'],
+                             'programs': ['Food'], 'tiers': 'fda13-items',
                              'exclude': {'purpose': MHD_PREOPENING_PURPOSE_RE,
                                          'permitType': MHD_MOBILE_PERMIT_RE},
                              'group': MHD_MIDWEEK_GROUP},
@@ -1090,9 +1102,11 @@ MHD_METRO_JURISDICTIONS = {
     # yellow / red placard is on the detail page only (placard_caps).
     # Mobile units, support kitchens for them, manufacturers and warehouses
     # share the slug. Needs OUTSIDE_CONUS_BOUNDS['HI'].
+    # Lines: 'NN: <HAR 11-50 section> <words>' on the 2017 FDA form
+    # ('wv-form' since 2026-12-10).
     'soh':                  {'display_name': 'Hawaii', 'default_city': 'Honolulu',
                              'state': 'HI', 'score_scale': 'none', 'metro': '',
-                             'programs': ['Food'],
+                             'programs': ['Food'], 'tiers': 'wv-form',
                              'purpose_allow': ['Routine', 'Follow-up', 'Complaint'],
                              'exclude': {'permitType': r'(?i)\bmobile\b|manufacturer|warehouse'},
                              'placard_caps': True,
@@ -1878,9 +1892,16 @@ def _socrata_fetch_pages(base_url, params, limit):
 
 
 def classify_violation(text):
+    """(category, keyword tier, text) for one cited line. The category is
+    read from the finding (finding_text): the department's advice after
+    "Corrective Action(s):" names topics the inspector did not report
+    ("... to prevent contamination" under a mop left in a bucket), and set
+    the tier from them until 2026-12-10 (owner's decision that day; checked
+    against the Food Code tier of the section each line cites, the lines
+    that moved were right 338 times read this way and 138 times read whole)."""
     if not text:
         return ('unclassified', 'core', text)
-    t = text.lower()
+    t = finding_text(text).lower()
     for cat, patterns in VIOLATION_CATEGORIES.items():
         for pat in patterns:
             if re.search(pat, t):
@@ -2104,6 +2125,104 @@ def calc_risk_score(violations):
 
 # ─── VETTED GRADING LOGIC (ported from Gemini edition utils/grading.ts) ──────
 
+# ── The finding, without the department's advice (2026-12-10) ──────────────
+# Many portals print a corrective action after each cited item:
+# 'NN: <what the inspector saw> Corrective Actions: <what to do>'. Often it
+# is the department's library text for the citation, the same on every
+# report that cites it: "Clean the surface at a frequency necessary to
+# preclude accumulation of soil residues that become encrusted or attract
+# insects and rodents" under any dirty shelf, "The hand sink leak must be
+# repaired to have sewage conveyed ..." under any leaking sink. Until
+# 2026-12-10 the keyword chips, the regex summaries and the pest / sewage
+# text rule read it as part of the finding: a Mills WY donut shop's dirty
+# proofer shelves put the red "Pests" tile on its card with no pest anywhere
+# on the report (owner's example).
+# finding_text() is what those readers see: the line with the advice
+# SENTENCES after the label taken out. A sentence is advice when it says
+# what the code wants (shall, must, to prevent, attract, an imperative such
+# as "Clean ..." or "Rodent proof ...") and reports nothing seen (observed,
+# was / were, droppings, "a mouse", "the dead roach"). Everything else after
+# the label is the inspector's and stays: what was done ("PIC removed the
+# squashed dead roach"), and findings written after it ("A dead mouse was
+# observed on a trap", "Some mouse droppings ..."): a corrective action is
+# often the inspector's own words, and dropping them would lose real
+# findings and both directions of the pest rule (a dead roach reads as a
+# C, "possibly placing traps" in a plan made a live mouse read as trapped).
+# A line with no words of its own before the label keeps advice that names
+# no pest or sewage, as _wv_line ships it. The stored and shown line keeps
+# everything, and the keyword category (the tier of a keyword-scored
+# source) still reads the whole line.
+ADVICE_LABEL_RE = re.compile(r'\s*\*?\bCorrective\s+Actions?(?:\s+Required)?\s*:\s*', re.I)
+ADVICE_HAZARD_RE = re.compile(
+    r'pest|insect|rodent|roach|vermin|mice\b|mouse|\brats?\b|\bfl(?:y|ies)\b|dropping|sewage|animal', re.I)
+ADVICE_SENTENCE_SPLIT_RE = re.compile(r'(?<=[.!?;])\s+|\s+-(?=[A-Za-z])')
+ADVICE_RULE_RE = re.compile(
+    r'\b(?:shall|must|should|needs?\s+to|required?|requirements?|preclude|prevent(?:s|ing)?|'
+    r'to\s+(?:avoid|minimi[sz]e|eliminate|exclude|reduce|protect|keep|ensure|control|deter)|'
+    r'in\s+order\s+to|so\s+as\s+to|so\s+that|attract(?:s|ing)?|harbou?r(?:age|ing|s)?|'
+    r'(?:is|are)\s+to\s+be|will\s+(?:be|need|ensure|also)|recommend(?:ed|s)?|ensure|please)\b', re.I)
+ADVICE_IMPERATIVE_RE = re.compile(
+    r'^\W*(?:REQUIRED\s+CORRECTION\s*:\s*)?(?:clean|remove|repair|seal|store|keep|maintain|provide|'
+    r'ensure|eliminate|discard|install|replace|contact|make|use|cover|label|place|protect|do\s+not|'
+    r"don'?t|wash|sanitize|properly|routinely|regularly|monitor|inspect|educate|train|obtain|correct|"
+    r'close|fill|caulk|exclude|dispose|empty|relocate|apply|hire|schedule|continue|discontinue|call|'
+    r'always|never|deep\s+clean|(?:rodent|pest|vermin)[\s-]?proof)\b', re.I)
+ADVICE_SEEN_RE = re.compile(
+    r'\b(?:observed|observation|found|noted|seen|saw|was|were|discovered|droppings?|feces|nests?|'
+    r'carcass(?:es)?)\b|'
+    r'\b(?:the|a|an|one|two|three|four|five|\d+|several|multiple|many|numerous|some)\s+'
+    r'(?:(?:dead|live|alive|small|large|adult|baby|squashed|crushed|german|american|fruit|house|'
+    r'drain|sugar)\s+){0,2}'
+    r'(?:mouse|mice|rats?|rodents?|roach(?:es)?|cockroach(?:es)?|flies|fly|gnats?|ants?|insects?|'
+    r'bugs?|beetles?|moths?|weevils?)\b', re.I)
+
+
+def _has_own_words(head):
+    """True when the part before the advice label says something beyond the
+    item number and code citations ('41: 3-304.14', '58 d', '16:')."""
+    t = re.sub(r'\([^)]{0,14}\)|\[[^\]]{0,14}\]', ' ', head or '')
+    return any(len(re.sub(r'[^A-Za-z]', '', w)) >= 3
+               for w in re.split(r'\s+', t) if w and not re.search(r'[\d§]', w))
+
+
+ADVICE_CONDITION_RE = re.compile(r'\b(?:if|unless|whether)\b[^.;,]*', re.I)
+
+
+def advice_sentence(sentence):
+    """True for a sentence of standard advice: it says what the code wants
+    and reports nothing seen ("if pests are found" is a condition, not a
+    sighting)."""
+    return bool(ADVICE_RULE_RE.search(sentence) or ADVICE_IMPERATIVE_RE.search(sentence)) \
+        and not ADVICE_SEEN_RE.search(ADVICE_CONDITION_RE.sub(' ', sentence))
+
+
+def finding_text(text):
+    """The part of one violation line that reports what was found and done:
+    the line without the advice sentences after 'Corrective Action(s):'. A
+    line without the label comes back unchanged."""
+    text = text or ''
+    m = ADVICE_LABEL_RE.search(text)
+    if not m:
+        return text
+    head, tail = text[:m.start()], text[m.end():]
+    if not _has_own_words(head) and not ADVICE_HAZARD_RE.search(tail):
+        return text
+    kept = []
+    for part in ADVICE_LABEL_RE.split(tail):
+        for s in ADVICE_SENTENCE_SPLIT_RE.split(part):
+            s = s.strip().lstrip('-*\u2022 ').strip()
+            if s and not advice_sentence(s):
+                kept.append(s)
+    return ' '.join([head.rstrip()] + kept).strip()
+
+
+def findings_only(text):
+    """finding_text() of every line of '|||'-joined violation text."""
+    if not text or 'orrective' not in text and 'ORRECTIVE' not in text:
+        return text or ''
+    return '|||'.join(finding_text(p) for p in text.split('|||'))
+
+
 # Automatic-F trigger: ACTIVE pest evidence or sewage problems. A bare
 # substring match (the original BAD_WORDS approach) misfires on violation
 # titles like Chicago's "INSECTS, RODENTS, & ANIMALS NOT PRESENT" (cited for
@@ -2169,7 +2288,7 @@ PEST_NEGATION_RE = re.compile(
 
 
 def has_active_pest_or_sewage(text):
-    t = LISTED_PEST_TITLE_RE.sub(' ', DEAD_PEST_TITLE_RE.sub(' ', text or ''))
+    t = LISTED_PEST_TITLE_RE.sub(' ', DEAD_PEST_TITLE_RE.sub(' ', findings_only(text)))
     if PEST_EVIDENCE_RE.search(t) or SEWAGE_ISSUE_RE.search(t):
         return True
     return any(not PEST_NEGATION_RE.search(t[max(0, m.start() - 60):m.start()])
@@ -2222,7 +2341,7 @@ def _unnegated_activity(t):
 def pest_finding_is_minor(line):
     """True when a line that names a pest shows only dead or trapped ones, or
     names no pest but ants. Never true for a sewage line."""
-    t = LISTED_PEST_TITLE_RE.sub(' ', DEAD_PEST_TITLE_RE.sub(' ', line or ''))
+    t = LISTED_PEST_TITLE_RE.sub(' ', DEAD_PEST_TITLE_RE.sub(' ', findings_only(line)))
     if SEWAGE_ISSUE_RE.search(t):
         return False
     if not PEST_OTHER_THAN_ANTS_RE.search(t):
@@ -2285,13 +2404,15 @@ def detect_infractions(text):
     """
     Detect infraction categories from violation text.
     Returns list of category strings: pests, temp, hygiene, equipment, docs.
-    Matches Gemini edition detectInfractions() logic.
+    Matches Gemini edition detectInfractions() logic. Reads only what was
+    found (findings_only): the department's standard advice after
+    'Corrective Actions:' is not a finding.
     """
-    lower = (text or '').lower()
+    lower = findings_only(text).lower()
     infractions = []
 
-    if re.search(r'\b(vermin|roach(?:es)?|rodents?|rats?|mice|insects?|fly|flies|'
-                 r'gnats?|pests?|ants?|maggots?)\b', lower):
+    if re.search(r'\b(vermin|(?:cock)?roach(?:es)?|rodents?|rats?|mice|mouse|insects?|fly|flies|'
+                 r'gnats?|pests?|ants?|maggots?|droppings?)\b', lower):
         infractions.append('pests')
     if re.search(r'(temp|cool|heat|thaw|thermometer|refrigerat|hot|cold|hold)', lower):
         infractions.append('temp')
@@ -2322,8 +2443,9 @@ def display_summary_text(phrase):
 
 
 def _paraphrase_violation(text):
-    """Convert technical violation text to user-friendly summary."""
-    lower = (text or '').lower()
+    """Convert technical violation text to user-friendly summary (read from
+    what was found, never the department's advice: finding_text)."""
+    lower = finding_text(text).lower()
 
     # Structural / entry points (check first)
     if re.search(r'\b(outer opening|gap|seal|tight fitting|weather strip|door sweep)\b', lower):
@@ -2411,7 +2533,7 @@ def summarize_violations(full_text):
         if len(clean_raw) < 5:
             continue
 
-        lower = clean_raw.lower()
+        lower = finding_text(clean_raw).lower()
 
         severity = 'INFO'
         category = 'Maintenance'
@@ -5808,19 +5930,99 @@ def fetch_la(since_date=None, limit=None):
 # official Kentucky 0-100 score and letter grade. FoodServiceData keeps the
 # ~3 most recent inspections per establishment (name/address/score/grade).
 # The companion bulk violations table is a frozen extract (its newest
-# inspection dates to 2022-02) so, like Austin, records carry the official
-# score with no violation text. No layer carries coordinates — records
-# geocode downstream (Census batch).
+# inspection dates to 2022-02). Since 2026-12-10 the lines come from
+# "Inspection Violations of Failed Restaurants" (LOUISVILLE_FAILED_LAYER,
+# updated daily, rows since 2021-12): the items the city recorded against
+# the inspections it counts as failed, each with its critical Y / N and the
+# inspector's comment, keyed by InspectionID. It covers about 270 of a
+# year's 6,800 inspections under 100, most of those under 90 (86 of 135 at
+# 75-89 on 2026-12-10), and it is not every item: a visit listed with one
+# line can be 13 points down. The score stays the department's; a line's
+# critical mark only labels it (jev_reader SOURCE_TIER_SOURCES). Every other
+# inspection ships its score alone, as before. No layer carries coordinates:
+# records geocode downstream (Census batch).
 
 LOUISVILLE_BASE = ('https://services1.arcgis.com/79kfd2K6fskCAkyg/arcgis/rest/'
                    'services')
 LOUISVILLE_SOURCE_PAGE = ('https://data.louisvilleky.gov/datasets/'
                           'louisville::food-service-data')
+LOUISVILLE_FAILED_LAYER = 'Louisville_Metro_KY_Inspection_Violations_of_Failed_Restaurants'
+# A failed inspection's lines may post a little after its score: every run
+# re-ships this many days, so lines posted late still reach the record (a
+# re-read of the same report replaces it).
+LOUISVILLE_REREAD_DAYS = 14
+# The department's sentence for the sewage item names sewage on every leak
+# and clogged sink; the inspector's own words after it say what was seen.
+_LOU_SEWAGE_SENTENCE_RE = re.compile(r'^\s*sewage and waste\s?water(?=\s+not\s+disposed)', re.I)
+_LOU_LANG_RE = re.compile(r'\b(EN|ES)\s*:', re.I)
+# Titles shipped only when a line has no comment: the pest and sewage
+# items in the wording the text rule leaves alone (CITED_PEST_ITEM_TITLES).
+LOU_TITLE_REWRITES = {
+    'INSECTS, RODENTS AND ANIMALS NOT PRESENT': 'Insects, rodents, and animals not present',
+    'SEWAGE AND WASTEWATER PROPERLY DISPOSED': 'Wastewater properly disposed',
+}
+
+
+def _lou_comment(text):
+    """The inspector's comment as a line: the English half of a comment
+    written in both languages ('ES: ... EN: ...'), and the sewage item's
+    standard sentence worded on waste water (the words after it stay)."""
+    t = ' '.join(str(text or '').split())
+    parts = _LOU_LANG_RE.split(t)
+    if len(parts) > 2:
+        # ['<before>', 'ES', '<spanish>', 'EN', '<english>', ...]
+        english = [parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)
+                   if parts[i].upper() == 'EN' and parts[i + 1].strip()]
+        if english:
+            t = ' '.join(english)
+    return _LOU_SEWAGE_SENTENCE_RE.sub('Wastewater', t).strip()
+
+
+def _lou_violations(rows):
+    """[category, severity, text] lines and the (P, PF, C) counts of one
+    inspection's rows in LOUISVILLE_FAILED_LAYER (critical = priority)."""
+    lines, counts = [], [0, 0, 0]
+    for r in sorted(rows, key=lambda r: (r.get('InspTypeSpecificViolID') or 0, r.get('ObjectId') or 0)):
+        text = _lou_comment(r.get('Insp_Viol_Comments'))
+        if not text:
+            title = ' '.join(str(r.get('ViolationDesc') or '').split())
+            text = LOU_TITLE_REWRITES.get(title.upper(), title.capitalize() if title.isupper() else title)
+        if not text:
+            continue
+        sev = 'priority' if str(r.get('critical_yn') or '').strip().lower().startswith('y') else 'core'
+        counts[0 if sev == 'priority' else 2] += 1
+        cat, _, _ = classify_violation(text)
+        lines.append([cat, sev, text[:LINE_TEXT_MAX]])
+    return lines, counts
+
+
+def _lou_failed_lines(since):
+    """InspectionID -> rows of LOUISVILLE_FAILED_LAYER from `since` on.
+    Raises when the layer cannot be read: an inspection shipped without its
+    lines would not be read again once the window moved past it."""
+    where = '1=1'
+    if since:
+        where = f"InspectionDate >= DATE '{since}'"
+    rows = _arcgis_query_all(
+        f'{LOUISVILLE_BASE}/{LOUISVILLE_FAILED_LAYER}/FeatureServer/0',
+        where=where,
+        out_fields='InspectionID,InspectionDate,score,InspTypeSpecificViolID,ViolationDesc,'
+                   'critical_yn,Insp_Viol_Comments,ObjectId',
+        page_size=1000)
+    by = defaultdict(list)
+    for f in rows:
+        a = f.get('attributes', {})
+        if a.get('InspectionID') is not None:
+            by[a['InspectionID']].append(a)
+    return by
 
 
 def fetch_louisville(since_date=None, limit=None):
     log.info(f"Fetching Louisville data (since={since_date}, limit={limit})")
     since = str(since_date)[:10] if since_date else None
+    if since and LOUISVILLE_REREAD_DAYS:
+        floor = (datetime.now() - timedelta(days=LOUISVILLE_REREAD_DAYS)).strftime('%Y-%m-%d')
+        since = min(since, floor)
 
     where = "score IS NOT NULL"
     if since:
@@ -5835,8 +6037,15 @@ def fetch_louisville(since_date=None, limit=None):
     log.info(f"  Louisville: {len(insp_rows)} inspection rows")
     if not insp_rows:
         return []
+    try:
+        failed = _lou_failed_lines(since)
+    except Exception as e:
+        raise RuntimeError(f'Louisville: the failed-inspection violations layer did not read ({e})')
+    log.info(f"  Louisville: {sum(len(v) for v in failed.values())} cited lines on "
+             f"{len(failed)} failed inspections")
 
     results = []
+    with_lines = 0
     for f in insp_rows:
         a = f.get('attributes', {})
         insp_date = sane_inspection_date(str(a.get('InspectionDate') or '')[:10])
@@ -5847,6 +6056,8 @@ def fetch_louisville(since_date=None, limit=None):
             continue
         if not insp_date or not name or score <= 0:
             continue
+        violations, (pv, pfv, cv) = _lou_violations(failed.get(a.get('InspectionID'), []))
+        with_lines += bool(violations)
 
         results.append({
             'name': name.title() if name.isupper() else name,
@@ -5859,11 +6070,11 @@ def fetch_louisville(since_date=None, limit=None):
             'inspection_date': insp_date,
             'original_score': score,
             'risk_score': max(0, min(100, score)),  # official KY 0-100 score
-            'priority_violations': 0,
-            'priority_foundation_violations': 0,
-            'core_violations': 0,
-            'total_violations': 0,
-            'violations': [],
+            'priority_violations': pv,
+            'priority_foundation_violations': pfv,
+            'core_violations': cv,
+            'total_violations': len(violations),
+            'violations': violations,
             'inspection_type': (a.get('Ins_TypeDesc') or '').strip(),
             'results': (a.get('Grade') or '').strip(),
             'source': 'Louisville Metro Open Data',
@@ -5873,7 +6084,7 @@ def fetch_louisville(since_date=None, limit=None):
         })
         if limit and len(results) >= limit:
             break
-    log.info(f"Louisville: {len(results)} inspections")
+    log.info(f"Louisville: {len(results)} inspections ({with_lines} with the city's cited lines)")
     return results
 
 
@@ -8101,20 +8312,406 @@ def fetch_omaha(since_date=None, limit=None):
 
 
 # ─── FAIRFAX COUNTY, VA (county ArcGIS; not covered by VDH statewide) ────────
-# Rolling 2-year window of pass/fail results (no score, no violation text —
-# detail is behind Accela). Result categories map onto representative risk.
+# The county's layers list every permitted food place (layer 0) and every
+# routine inspection since December 2024 (layer 1): the date, a result
+# (Passed, Partial Pass, Failed, Failed - Self Closed) and WEBSITE_LINK, the
+# inspection's report on the county's Accela site (a three-to-seven-page
+# PDF). Until 2026-12-10 only the result shipped, as a made-up score
+# (FAIRFAX_RESULT_RISK); since then each report is read (_ffx_report): the
+# FDA form's IN / OUT grid, then "The following are Priority / Priority
+# Foundation / Core violations:", each cited provision with its form item,
+# the department's Observation (its standard sentence and the inspector's
+# words) and a Corrective Action (advice and what was done; never shipped),
+# then the inspector's COMMENTS. No score is published: each form item counts
+# once at its most severe tier, 100 - 5P - 2PF - C; a closure (Failed, Failed
+# - Self Closed, a 8-404.11 voluntary closure or a 46.38 permit suspension)
+# caps at 65. A report is unread (dropped and held) when it is another
+# inspection, its pages or grid do not read, its counts disagree with its
+# grid, or an item the grid marks OUT has no citation; given up, the result
+# ships alone as before. Partial Pass means a follow-up was required (every
+# sampled one), not a verdict, and caps nothing.
+#
+# The layer's INSPECTIONDATE is the moment the report was finished, in UTC:
+# a report finished after 7 or 8 pm Eastern carries the next day's UTC date,
+# which shipped until 2026-12-10 (5 of 71 sampled). The date is the county's
+# local one (_us_eastern_date), which is the report's.
 
 FAIRFAX_BASE = ('https://www.fairfaxcounty.gov/gispub2/rest/services/Health/'
                 'PermittedFoodEstablishments/FeatureServer')
-FAIRFAX_RESULT_RISK = {
+FAIRFAX_SOURCE = 'Fairfax County Open Data'
+FAIRFAX_GROUP = 'Fairfax County'
+FAIRFAX_RESULT_RISK = {                      # the result alone (no report read)
     'PASSED': 95, 'PARTIAL PASS': 80,
     'FAILED': 55, 'FAILED - SELF CLOSED': 45,
 }
+FAIRFAX_CLOSED_RESULTS = frozenset({'FAILED', 'FAILED - SELF CLOSED'})
+FAIRFAX_CLOSURE_RISK_CAP = 65
+FAIRFAX_DETAIL_WORKERS = int(os.environ.get('FAIRFAX_DETAIL_WORKERS', '3'))
+FAIRFAX_DETAIL_ATTEMPTS = 3
+FAIRFAX_REREAD_PAUSE = 60
+FAIRFAX_UNREAD_ERROR_MIN = 15
+FAIRFAX_TIERS = {'Priority': 'priority', 'Priority Foundation': 'priority_foundation', 'Core': 'core'}
+FFX_STATUSES = frozenset({'IN', 'OUT', 'NO', 'NA'})
+_FFX_TIER_HEAD_RE = re.compile(r'^The following are (Priority Foundation|Priority|Core) violations:?$')
+_FFX_CODE_RE = re.compile(r'^(\S+?)\s+-\s+(.+)$')
+_FFX_FOOTER_RE = re.compile(r'\(Inspection Date: (\d\d/\d\d/\d{4})\)\s*Page (\d+) of (\d+)\s*$')
+_FFX_COUNT_RE = re.compile(r'^(Repeat )?(Risk Factors/Interventions|Good Retail Practices) Out of Compliance:\s*(\d+)$')
+_FFX_FLAGS_RE = re.compile(r'^(?:REPEAT|CDI)(?:\s+(?:REPEAT|CDI))*$')
+_FFX_CLOSURE_CODE_RE = re.compile(r'^(?:8-404\.11|46\.38)\b')
+# The comments' standard sentences, each matched as a whole sentence: the
+# visit's purpose ("Routine inspection conducted."), thanks, contact lines,
+# follow-up scheduling, the result restated and the time note. A purpose
+# sentence that says more ("... due to a confirmed food illness") stays, as
+# does everything the inspector saw, asked for or discussed.
+FFX_NOTE_DROP_RE = re.compile(
+    r"(?:(?:the )?purpose of (?:today|this)\S* visit (?:was|is) (?:(?:to (?:conduct|complete) |for )?"
+    r"(?:a |the )?(?:first )?)?(?:routine|risk factor)(?: health)? (?:inspection|assessment)"
+    r"|(?:this|today\S*) visit was (?:for|to conduct) (?:a |the )?(?:first )?(?:routine|risk factor)"
+    r"(?: health)? (?:inspection|assessment)"
+    r"|(?:this was )?(?:a |the )?(?:first )?(?:routine|joint|risk factor)(?: health)?(?: assessment)? "
+    r"inspection(?: was)?(?: (?:conducted|completed))?(?: today)?(?: by [A-Z]{2}(?: (?:with|and) [A-Z]{2})*)?"
+    r"|(?:conducted|completed) (?:a |the )?(?:routine|risk factor)(?: health)? inspection"
+    r"|thank you\b.*"
+    r"|(?:please (?:contact|let|reach|feel free)|if you have (?:any )?questions|for (?:more information|any questions)"
+    r"|you may contact|feel free to contact|please visit the following website).*"
+    r"|\**\s*(?:reflects inspection time only|times? reflects? inspection(?: time)? only)\s*\**"
+    r"|pic signature is attached in plus"
+    r"|(?:a )?follow[- ]?up(?: inspection| site inspection)? (?:will be|is) (?:conducted|performed|scheduled)\b.*"
+    r"|ehs will conduct a follow[- ]?up\b.*"
+    r"|inspection resulted in a (?:partial )?pass|facility passed"
+    r"|please make the appropriate corrections by the follow[- ]?up inspection"
+    r")[.!:]*",
+    re.I)
+_FFX_SENTENCE_RE = re.compile(r'(?<=[.!?])\s+(?=[A-Z*(\d])')
+_FFX_TRAILING_CONTACT_RE = re.compile(
+    r'\s*(?:For more information|If you have any questions)[^.!?]*(?:EHS|Health Department)[^.!?]*[.!?]*$', re.I)
 
 
-def fetch_fairfax(since_date=None, limit=None):
+def _ffx_notes(rows):
+    """The COMMENTS rows -> note lines, standard sentences removed."""
+    pieces = []
+    for para in note_paragraphs(rows):
+        kept = [x for x in _FFX_SENTENCE_RE.split(para)
+                if not FFX_NOTE_DROP_RE.fullmatch(x.strip())]
+        pieces.append(_FFX_TRAILING_CONTACT_RE.sub('', ' '.join(kept)))
+    return note_lines(pieces)
+
+
+def _us_eastern_date(ts_ms):
+    """The America/New_York calendar date of a UTC epoch-milliseconds
+    timestamp (the US daylight-saving rule in force since 2007)."""
+    u = datetime.fromtimestamp(ts_ms / 1000, timezone.utc)
+    mar = datetime(u.year, 3, 8, tzinfo=timezone.utc)
+    nov = datetime(u.year, 11, 1, tzinfo=timezone.utc)
+    dst_from = mar + timedelta(days=(6 - mar.weekday()) % 7, hours=7)    # 2 am EST
+    dst_to = nov + timedelta(days=(6 - nov.weekday()) % 7, hours=6)      # 2 am EDT
+    return (u - timedelta(hours=4 if dst_from <= u < dst_to else 5)).strftime('%Y-%m-%d')
+
+
+def _ffx_row_text(row):
+    return re.sub(r'\s+', ' ', ''.join(t for _, _, _, t in row)).strip()
+
+
+def _ffx_grid(cells):
+    """{form item: IN / OUT / NO / NA} from the grid's number and status
+    runs: an item's number sits beside its status, a little above or below
+    it when the item's title wraps."""
+    nums = [(y, x, n) for kind, y, x, n in cells if kind == 'num']
+    grid = {}
+    for kind, y, x, st in cells:
+        if kind != 'status':
+            continue
+        left = x < 200
+        near = [(abs(ny - y), n) for ny, nx, n in nums if (nx < 200) == left and abs(ny - y) <= 8]
+        if not near:
+            return {}
+        n = min(near)[1]
+        if n in grid:
+            return {}
+        grid[n] = st
+    return grid
+
+
+def _ffx_report(data):
+    """A report PDF -> {'date' (YYYY-MM-DD), 'number', 'purpose', 'type',
+    'counts' {(repeat?, section): n}, 'grid' {item: status}, 'items' [{'tier',
+    'item', 'code', 'title', 'flags', 'obs', 'ca'}], 'comments' [rows],
+    'pages', 'of', 'read'}, or None when it is not this form or a
+    row of its findings does not read."""
+    pages = _oc_pdf_text_rows(data)
+    if not pages:
+        return None
+    rep = {'date': '', 'number': '', 'purpose': '', 'type': '', 'counts': {}, 'grid': {}, 'items': [],
+           'comments': [], 'pages': 0, 'of': 0, 'read': len(pages)}
+    section, labels, cur, field, tier, cells = 'head', None, None, None, None, []
+    for rows in pages:
+        for row in rows:
+            text = _ffx_row_text(row)
+            if not text:
+                continue
+            fm = _FFX_FOOTER_RE.search(text)
+            if fm:
+                rep['pages'] = max(rep['pages'], int(fm.group(2)))
+                rep['of'] = max(rep['of'], int(fm.group(3)))
+                continue
+            runs = [(x, b, t.strip()) for (_, x, b, t) in row if t.strip()]
+            if section == 'head':
+                for i, (x, b, t) in enumerate(runs):
+                    m = _FFX_COUNT_RE.match(t)
+                    if m:
+                        rep['counts'][(bool(m.group(1)), m.group(2))] = int(m.group(3))
+                    elif t == 'Date:' and i + 1 < len(runs):
+                        mm = re.fullmatch(r'(\d\d)/(\d\d)/(\d{4})', runs[i + 1][2])
+                        if mm:
+                            rep['date'] = f'{mm.group(3)}-{mm.group(1)}-{mm.group(2)}'
+                    elif t.startswith('Inspection Number:') and i + 1 < len(runs):
+                        rep['number'] = runs[i + 1][2]
+                if labels is not None:
+                    for x, b, t in runs:
+                        lx, lab = min(labels, key=lambda q: abs(q[0] - x))
+                        if abs(lx - x) < 20 and lab == 'Purpose of Inspection:':
+                            rep['purpose'] = t
+                        elif abs(lx - x) < 20 and lab == 'Establishment Type:':
+                            rep['type'] = t
+                    labels = None
+                if any(t == 'Purpose of Inspection:' for _, _, t in runs):
+                    labels = [(x, t) for x, _, t in runs]
+                if text.startswith('FOODBORNE ILLNESS RISK FACTORS'):
+                    section = 'grid'
+                continue
+            if section in ('grid', 'temps'):
+                if text.startswith('OBSERVATIONS AND CORRECTIVE ACTIONS'):
+                    section = 'obs'
+                elif text.startswith('TEMPERATURE OBSERVATIONS'):
+                    section = 'temps'
+                elif section == 'grid':
+                    for (y, x, b, t) in row:
+                        t = t.strip()
+                        if re.fullmatch(r'\d{1,2}', t) and (x < 35 or 305 < x < 325):
+                            cells.append(('num', y, x, int(t)))
+                        elif t in FFX_STATUSES and (38 < x < 55 or 330 < x < 350):
+                            cells.append(('status', y, x, t))
+                continue
+            if section == 'obs':
+                if text in ('COMMENTS', 'SCHEDULING'):
+                    section = text.lower()
+                    continue
+                m = _FFX_TIER_HEAD_RE.match(text)
+                if m:
+                    tier, cur = FAIRFAX_TIERS[m.group(1)], None
+                    continue
+                bold = all(b for _, b, _ in runs)
+                if bold and re.fullmatch(r'\d{1,2}', text):
+                    if tier is None:
+                        return None
+                    cur = {'tier': tier, 'item': int(text), 'code': '', 'title': '', 'flags': set(),
+                           'obs': [], 'ca': []}
+                    rep['items'].append(cur)
+                    field = 'head'
+                    continue
+                if cur is None:
+                    return None                      # findings text outside a citation
+                if bold and field == 'head' and not cur['code']:
+                    m = _FFX_CODE_RE.match(text)
+                    cur['code'], cur['title'] = (m.group(1), m.group(2)) if m else (text, '')
+                elif bold and field == 'head' and _FFX_FLAGS_RE.match(text):
+                    cur['flags'] |= set(text.split())
+                elif runs[0][2].startswith('Observation:'):
+                    field = 'obs'
+                    cur['obs'].append(text[len('Observation:'):].strip())
+                elif runs[0][2].startswith('Corrective Action:'):
+                    field = 'ca'
+                    cur['ca'].append(text[len('Corrective Action:'):].strip())
+                elif field in ('obs', 'ca'):
+                    cur[field].append(text)
+                elif field == 'head' and cur['code']:
+                    cur['title'] += ' ' + text           # a long provision title wraps
+                else:
+                    return None
+                continue
+            if section == 'comments':
+                if text == 'SCHEDULING':
+                    section = 'scheduling'
+                else:
+                    rep['comments'].append(text)
+                continue
+            if section == 'scheduling':
+                if text.startswith('This Inspection Report sets forth'):
+                    section = 'tail'                     # the legal notice and signatures
+    rep['grid'] = _ffx_grid(cells)
+    return rep
+
+
+def _ffx_check(rec, rep):
+    """None when the report is this inspection, whole; else why not."""
+    if rep is None:
+        return 'the report does not read'
+    if rep['number'] != rec['_ffx_id']:
+        return 'the report is another inspection'
+    if rep['date'] != rec['inspection_date']:
+        return 'the report is dated another day'
+    if not rep['of'] or rep['read'] != rep['of'] or rep['pages'] != rep['of']:
+        return 'pages missing'
+    grid = rep['grid']
+    if sorted(grid) not in (list(range(1, 30)), list(range(1, 57))):
+        return 'the form grid does not read'          # 1-29 on a risk factor inspection
+    outs = {n for n, st in grid.items() if st == 'OUT'}
+    if (rep['counts'].get((False, 'Risk Factors/Interventions')) != sum(1 for n in outs if n <= 29)
+            or rep['counts'].get((False, 'Good Retail Practices'), 0) != sum(1 for n in outs if n > 29)):
+        return 'the counts and the grid disagree'
+    if any(not it['code'] or not ' '.join(it['obs']).strip() for it in rep['items']):
+        return 'a citation does not read'
+    # Every item the grid marks OUT is cited. A citation under an item the
+    # grid leaves IN happens (a closure filed under item 1, a corrected core
+    # item): it ships.
+    if outs - {it['item'] for it in rep['items']}:
+        return 'an item marked out has no citation'
+    if rec['results'] != 'Passed' and not rep['items']:
+        return 'a failed or partial pass with nothing cited'
+    return None
+
+
+def _ffx_line(it):
+    """One citation -> [category, tier, 'NN: <code> <observation>'] with the
+    department's marks as words."""
+    t = _tp_strip_contacts(' '.join(' '.join(it['obs']).split()))
+    t = re.sub(r'\s+([.,;:])', r'\1', t).strip(' -;,')
+    if t and t[-1] not in '.!?':
+        t += '.'
+    if 'CDI' in it['flags']:
+        t += ' Corrected during inspection.'
+    if 'REPEAT' in it['flags']:
+        t += ' Repeat violation.'
+    t = f"{it['item']}: {it['code']} {t}"
+    category, _, _ = classify_violation(t)
+    return [category, it['tier'], t[:LINE_TEXT_MAX]]
+
+
+def _ffx_fill(rec, rep):
+    """The report's lines, score and notes on the record."""
+    rank = {'core': 0, 'priority_foundation': 1, 'priority': 2}
+    worst = {}
+    for it in rep['items']:
+        if rank[it['tier']] >= rank.get(worst.get(it['item']), -1):
+            worst[it['item']] = it['tier']
+    tiers = collections_Counter(worst.values())
+    risk = max(0, 100 - 5 * tiers['priority'] - 2 * tiers['priority_foundation'] - tiers['core'])
+    closed = (rec['results'].upper() in FAIRFAX_CLOSED_RESULTS
+              or any(_FFX_CLOSURE_CODE_RE.match(it['code']) for it in rep['items']))
+    if closed:
+        risk = min(risk, FAIRFAX_CLOSURE_RISK_CAP)
+    lines = [_ffx_line(it) for it in rep['items']]
+    notes = _ffx_notes(rep['comments'])
+    rec.update({
+        'risk_score': risk,
+        'priority_violations': tiers['priority'],
+        'priority_foundation_violations': tiers['priority_foundation'],
+        'core_violations': tiers['core'],
+        'total_violations': len(lines),
+        'violations': lines + notes,
+        'inspection_type': rep['purpose'] or 'Routine',
+    })
+    if rep['type']:
+        rec['facility_type'] = rep['type']
+
+
+def _ffx_read(rec, session=None):
+    """(report, None) for a record's PDF, or (None, why)."""
+    url = rec.get('source_url') or ''
+    why = 'report not answered'
+    for attempt in range(FAIRFAX_DETAIL_ATTEMPTS):
+        if attempt:
+            time.sleep(2 * attempt)
+        try:
+            r = (session or requests).get(url, headers={'User-Agent': CHROME_UA}, timeout=90)
+        except requests.RequestException as e:
+            why = f'report not answered ({type(e).__name__})'
+            continue
+        if r.status_code != 200:
+            why = f'report answered {r.status_code}'
+            continue
+        if not r.content.lstrip()[:5].startswith(b'%PDF'):
+            why = 'report answered an error page'      # Accela's "An error has occurred"
+            continue
+        rep = _ffx_report(r.content)
+        why = _ffx_check(rec, rep)
+        if why is None:
+            return rep, None
+        if why != 'the report does not read' or b'%%EOF' in r.content[-1024:]:
+            break
+    return None, why
+
+
+def _ffx_details(results):
+    """Read every inspection's report; fill its lines and score. Returns the
+    records that ship: a report that could not be read is dropped and held,
+    unless it has failed often enough to be given up, when it ships its
+    result alone, as every Fairfax inspection did before."""
+    todo = [r for r in results if r.get('source_url', '').startswith('http')]
+    if not todo:
+        return results
+    local = threading.local()
+
+    def one(rec):
+        if _past_deadline():
+            return rec, None, 'fetch deadline reached'
+        s = getattr(local, 's', None)
+        if s is None:
+            s = local.s = requests.Session()
+        rep, why = _ffx_read(rec, s)
+        return rec, rep, why
+
+    def run(batch):
+        failed = []
+        with ThreadPoolExecutor(max_workers=max(1, FAIRFAX_DETAIL_WORKERS)) as pool:
+            for rec, rep, why in pool.map(one, batch):
+                if rep is not None:
+                    _ffx_fill(rec, rep)
+                else:
+                    failed.append((rec, why))
+        return failed
+
+    def retry(why):
+        return why.startswith(('report not answered', 'report answered'))
+
+    t0 = time.time()
+    failed = run(todo)
+    log.info(f"  Fairfax: {len(todo) - len(failed)}/{len(todo)} inspection reports read in {time.time() - t0:.0f}s")
+    transient = [rec for rec, why in failed if retry(why)]
+    if transient and not _past_deadline():
+        log.info(f"  Fairfax: reading {len(transient)} failed reports once more in {FAIRFAX_REREAD_PAUSE}s")
+        time.sleep(FAIRFAX_REREAD_PAUSE)
+        failed = [(rec, why) for rec, why in failed if not retry(why)] + run(transient)
+    if not failed:
+        return results
+    drop, shipped_bare = set(), 0
+    for rec, why in failed:
+        counted = why != 'fetch deadline reached'
+        _hold_freshness(FAIRFAX_SOURCE, rec['inspection_date'], counted=counted, key=rec['source_id'])
+        if counted and _hold_given_up(FAIRFAX_SOURCE, rec['inspection_date'], rec['source_id']):
+            shipped_bare += 1                  # given up: the result alone
+        else:
+            drop.add(id(rec))
+    reasons = collections_Counter(why for _, why in failed)
+    log.warning(f"  Fairfax: {len(failed)} inspection report(s) not read ({dict(reasons)}); "
+                f"{len(drop)} held for the next run, {shipped_bare} shipped with the result alone")
+    _GROUP_NOTES[FAIRFAX_GROUP] = '; '.join(x for x in (
+        _GROUP_NOTES.get(FAIRFAX_GROUP, ''), f"{len(failed)} inspection report(s) not read, held") if x)
+    counted = sum(1 for _, why in failed if why != 'fetch deadline reached')
+    if counted >= FAIRFAX_UNREAD_ERROR_MIN and counted > 0.05 * len(todo):
+        _set_group_status(FAIRFAX_GROUP, 'error', f'{counted} inspection reports unreadable')
+    if 'fetch deadline reached' in reasons:
+        _set_group_status(FAIRFAX_GROUP, 'skipped', f"fetch deadline reached "
+                                                    f"({reasons['fetch deadline reached']} reports not read)")
+    return [r for r in results if id(r) not in drop]
+
+
+def fetch_fairfax(since_date=None, limit=None, details=None):
     log.info(f"Fetching Fairfax County data (since={since_date}, limit={limit})")
     since = str(since_date)[:10] if since_date else '2024-01-01'
+    until = _backfill_until('FAIRFAX')
+    if details is None:
+        details = os.environ.get('FAIRFAX_DETAILS', '1') != '0'
 
     fac_rows = _arcgis_query_all(
         f'{FAIRFAX_BASE}/0',
@@ -8129,10 +8726,13 @@ def fetch_fairfax(since_date=None, limit=None):
             facilities[str(a['RECORDID'])] = a
     log.info(f"  Fairfax: {len(facilities)} establishments")
 
+    # The layer's timestamps are UTC; a day's evening reports carry the next
+    # UTC date, so the query starts a day early and the local date decides.
+    first = (datetime.strptime(since, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
     insp_rows = _arcgis_query_all(
-        f'{FAIRFAX_BASE}/1', where=f"INSPECTIONDATE >= DATE '{since}'",
-        out_fields='INSPECTIONID,RECORDID,INSPECTIONDATE,INSPECTIONRESULT')
-    log.info(f"  Fairfax: {len(insp_rows)} inspections since {since}")
+        f'{FAIRFAX_BASE}/1', where=f"INSPECTIONDATE >= DATE '{first}'",
+        out_fields='INSPECTIONID,RECORDID,INSPECTIONDATE,INSPECTIONRESULT,WEBSITE_LINK')
+    log.info(f"  Fairfax: {len(insp_rows)} inspections since {first} (UTC)")
 
     results = []
     for f in insp_rows:
@@ -8142,11 +8742,11 @@ def fetch_fairfax(since_date=None, limit=None):
         result = (a.get('INSPECTIONRESULT') or '').strip().upper()
         if not fac or not ts or result not in FAIRFAX_RESULT_RISK:
             continue
-        insp_date = sane_inspection_date(
-            datetime.utcfromtimestamp(ts / 1000).strftime('%Y-%m-%d'))
+        insp_date = sane_inspection_date(_us_eastern_date(ts))
         name = (fac.get('ESTABLISHMENT_NAME') or '').strip()
-        if not insp_date or not name:
+        if not insp_date or not name or insp_date < since or (until and insp_date > until):
             continue
+        link = str(a.get('WEBSITE_LINK') or '').strip()
         results.append({
             'name': name.title() if name.isupper() else name,
             'address': (fac.get('PERMIT_ADDRESS') or '').strip().title(),
@@ -8165,14 +8765,20 @@ def fetch_fairfax(since_date=None, limit=None):
             'violations': [],
             'inspection_type': '',
             'results': result.title(),
-            'source': 'Fairfax County Open Data',
-            'source_url': 'https://www.fairfaxcounty.gov/health-humanservices/food',
+            'source': FAIRFAX_SOURCE,
+            'source_url': link if link.startswith('https://') else 'https://www.fairfaxcounty.gov/health-humanservices/food',
             'source_id': f"ffx_{a.get('INSPECTIONID')}",
             'metro': '',
+            '_ffx_id': str(a.get('INSPECTIONID') or ''),
         })
         if limit and len(results) >= limit:
             break
-    log.info(f"Fairfax County: {len(results)} inspections")
+    if details:
+        results = _ffx_details(results)
+    for r in results:
+        r.pop('_ffx_id', None)
+    log.info(f"Fairfax County: {len(results)} inspections "
+             f"({sum(1 for r in results if r['violations'])} with lines)")
     return results
 
 
@@ -10071,6 +10677,36 @@ def _mo13_form_score(texts):
     return _form_item_once_score(texts, _mo13_form_tier)
 
 
+# The 2013 FDA form by item number alone (Cheyenne-Laramie and Teton County
+# WY, 2026-12-10): 'NN: <a Wyoming Food Rule section, 3.23 or 7.38 (c)>
+# <words>'. The Wyoming sections are not the Food Code's, so the item's usual
+# tier is all a line says (fda2013_item_tier: 20 cold holding, 21 date
+# marking, 36 pests, 37 contamination, 39 wiping cloths, 49 plumbing). Until
+# then these lines took keyword tiers, right on about a third of them (the
+# 2017-form sources, checked against the Food Code section each line cites:
+# items 85-91%, keywords 30-37%).
+FDA13_ITEM_RE = re.compile(r'^\s*(\d{1,2})\s*:')
+
+
+def _fda13_item_tier(text):
+    """(tier, 'item') for one line filed under a 2013 FDA form item, else
+    (None, None) and the keyword tier stands. Plumbing (49) is core unless
+    the words name backflow or sewage."""
+    m = FDA13_ITEM_RE.match(text or '')
+    if not m:
+        return None, None
+    n = int(m.group(1))
+    tier = fda2013_item_tier(n)
+    if n == MO13_PLUMBING_ITEM and tier and not PHL_BACKFLOW_RE.search(text[m.end():]):
+        tier = 'core'
+    return (tier, 'item') if tier else (None, None)
+
+
+def _fda13_form_score(texts):
+    """Each form item once, at its most severe line."""
+    return _form_item_once_score(texts, _fda13_item_tier)
+
+
 # Central Utah Public Health prints the rules an item cites before the
 # words: 'NN: R392-100-4; 4-501.111; ...; 4-703.11 <words>' (up to eleven
 # sections). The list goes; a line that is only the list stays as printed.
@@ -10093,6 +10729,7 @@ def _ut_line(text):
 MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
                     'wv-form': _wv_form_tier, 'wa-form': _wa_form_tier, 'ca-form': _ca_form_tier,
                     'il-form': _il_form_tier, 'mo13-form': _mo13_form_tier,
+                    'fda13-items': _fda13_item_tier,
                     # the California form where the county publishes no score
                     # (Tehama): the same tiers, and the score from them
                     'ca-form-items': _ca_form_tier}
@@ -10100,7 +10737,7 @@ MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form':
 # works the score out from its lines (texts -> score or None).
 MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score,
                     'il-form': _il_form_score, 'mo13-form': _mo13_form_score,
-                    'ca-form-items': _ca_form_score}
+                    'fda13-items': _fda13_form_score, 'ca-form-items': _ca_form_score}
 # 'line_rewrite' in a config → the function that turns an observation line
 # into the line that ships (text -> text), applied before everything else.
 MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,
@@ -10888,7 +11525,7 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
     # nothing cited when this was found, 2026-11-23). With observations it
     # is graded from them as before. Empty placeholders are dropped; an
     # explicitly documented reopening on a follow-up ships as a reopening
-    # (graded one letter above the grade before it at output). A window
+    # (a C at output when the visit before it is an F, else a tag). A window
     # that is mostly zeros is a jurisdiction that stopped publishing scores:
     # that raises, so the group goes red instead of losing its clean rows.
     zeros = [r for r in all_records if id(r) in unscored_zero]
@@ -10909,7 +11546,7 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             reopened += 1
         all_records = [r for r in all_records if id(r) not in empty]
         log.info(f"{display_name}: {len(zeros)} unscored inspections: {len(empty)} placeholders "
-                 f"left out, {reopened} reopening clearances (one letter up), "
+                 f"left out, {reopened} reopening clearances (a C after an F), "
                  f"{len(zeros) - len(empty) - reopened} graded from observations")
 
     if config.get('closed_is_f'):
@@ -11259,8 +11896,19 @@ _PDF_TEXT_OP_RE = re.compile(
     rb'|(?P<td>-?[\d.]+\s+-?[\d.]+)\s+T[dD]'
     rb'|\[(?P<arr>(?:[^\]\\]|\\.)*)\]\s*TJ'
     rb'|<(?P<hex>[0-9A-Fa-f\s]*)>\s*Tj'
-    rb'|\((?P<lit>(?:[^()\\]|\\.)*)\)\s*Tj')
-_PDF_STRING_RE = re.compile(rb'<([0-9A-Fa-f\s]*)>|\(((?:[^()\\]|\\.)*)\)')
+    rb'|\((?P<lit>(?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*)\)\s*Tj')
+_PDF_STRING_RE = re.compile(rb'<([0-9A-Fa-f\s]*)>|\(((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*)\)')
+# A content stream's text blocks run from a BT operator to its ET. The two
+# are found as tokens outside strings (a string may hold one level of
+# unescaped, balanced parentheses, as PDF allows): a plain search for
+# 'BT(.*?)ET' ended a block at the 'ET' inside an upper-case word ("FETA",
+# "SAFETY", "COMPLETE", "STREET") and lost the rest of that line, which
+# Fairfax County's reports, typed in capitals, showed on 2026-12-10.
+_PDF_BLOCK_TOKEN_RE = re.compile(
+    rb'\((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*\)'
+    rb'|<[0-9A-Fa-f\s]*>'
+    rb'|(?:(?<=[\s()<>\[\]{}/%])|^)(BT|ET)(?=[\s()<>\[\]{}/%]|$)')
+_PDF_FONT_OP_RE = re.compile(rb'/(?P<font>[^\s/\[\]<>()]+)\s+(?P<size>-?[\d.]+)\s+Tf')
 _OC_PDF_ESCAPES = {b'n': b'\n', b'r': b'\r', b't': b'\t', b'b': b'\b', b'f': b'\f',
                 b'(': b'(', b')': b')', b'\\': b'\\'}
 
@@ -11401,12 +12049,34 @@ def _pdf_decode_string(raw, is_hex, cmap):
                    for i in range(0, len(b) - len(b) % 2, 2))
 
 
-def _oc_pdf_text_rows(data, y_tolerance=3.0):
+def _pdf_text_blocks(content):
+    """The BT ... ET blocks of a content stream (_PDF_BLOCK_TOKEN_RE), each
+    as (start of its BT, end of its ET, the text between them), so a caller
+    can also read what lies between blocks (carry_font)."""
+    out, start, body_start = [], None, None
+    for m in _PDF_BLOCK_TOKEN_RE.finditer(content):
+        op = m.group(1)
+        if op == b'BT':
+            start, body_start = m.start(), m.end()
+        elif op == b'ET' and start is not None:
+            out.append((start, m.end(), content[body_start:m.start()]))
+            start = None
+    return out
+
+
+def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False):
     """Text of each page as rows of runs, top to bottom and left to right:
     [[(y, x, bold, text), ...] per row] per page. Each BT..ET block yields one
     run per string operator, positioned by its Tm (plus Td/TD offsets); runs
     whose baselines agree within y_tolerance form a row. Returns [] for
-    anything that is not a PDF."""
+    anything that is not a PDF.
+
+    carry_font keeps the font of the last Tf in effect across BT..ET blocks
+    and across a Tf set between them, as the PDF spec has it (text state is
+    not reset by BT). Without it a block that sets no font of its own is read
+    as Latin-1: an Acrobat-edited page of University Park's reports printed
+    its 'Observations' and 'License' labels as noise that way. Off by default
+    so the sources already reading their PDFs this way see no change."""
     if not data or not data.lstrip()[:5].startswith(b'%PDF'):
         return []
     objs = _pdf_objects(data)
@@ -11425,9 +12095,16 @@ def _oc_pdf_text_rows(data, y_tolerance=3.0):
                 [int(x) for x in _PDF_REF_RE.findall(arr.group(1))] if arr else [])
         content = b'\n'.join(_pdf_stream(objs[r]) or b'' for r in refs if r in objs)
         runs = []
-        for blk in re.findall(rb'BT(.*?)ET', content, re.S):
+        cmap, bold = None, False
+        prev_end = 0
+        for blk_start, blk_end, blk in _pdf_text_blocks(content):
             x = y = 0.0
-            cmap, bold = None, False
+            if carry_font:
+                for fm in _PDF_FONT_OP_RE.finditer(content, prev_end, blk_start):
+                    cmap, bold = fonts.get(fmap.get(fm.group('font')), (None, False))
+            else:
+                cmap, bold = None, False
+            prev_end = blk_end
             for op in _PDF_TEXT_OP_RE.finditer(blk):
                 if op.group('font') is not None:
                     cmap, bold = fonts.get(fmap.get(op.group('font')), (None, False))
@@ -12153,6 +12830,31 @@ ARLINGTON_REOPENED_RE = re.compile(r'^\s*reopened by coa\s*$', re.I)
 # until 2026-12-10 a 'Closed by COA' visit shipped its score as it stood, so 21
 # of 31 closures read A, B or C (Monterrey Market closed at 95, an A).
 ARLINGTON_VERDICT_F_RE = re.compile(r'^\s*(?:closed by coa|fail)\s*$', re.I)
+# The city also closes places on follow-up visits it does not score: such a
+# row ('Closed by COA', blank score) is the closure itself and ships as an F at
+# the verdict cap, so the reopening after it counts as following an F (a C).
+ARLINGTON_CLOSED_RE = re.compile(r'^\s*closed by coa\s*$', re.I)
+ARLINGTON_UNSCORED_CLOSURE = VERDICT_FAIL_RISK_CAP
+# Closures the city says were not for a hazard, keyed (restaurant id, day): the
+# row ships as an ordinary visit (unscored: nothing; scored: its score, no cap),
+# so the reopening after it is a tag only (owner, 2026-12-10: a closure that is
+# not about food safety must not change the grade). The layer carries no
+# reason; the city's spokesperson gives one to the Star-Telegram's weekly
+# Arlington roundups. Of the 35 places closed in the year to 2026-12-10 those
+# named a reason for 11: ten hazards found that day (roaches at four, backed-up
+# drains, dead coolers, no water at the handwash sinks, food out of
+# temperature, unclean with no handwashing) and this one.
+ARLINGTON_NOT_HEALTH_CLOSURES = {
+    # Cafe Bali: nobody was on site for its scheduled follow-up; the follow-up
+    # was done the next day and it reopened (Star-Telegram, 2026-09-09).
+    ('529133399a985efc', '2026-08-24'),
+}
+
+
+def _arlington_not_health_closure(name, attrs, date_str):
+    rid = make_restaurant_id(name.title(), (attrs.get('PropertyAddress') or '').strip().title(),
+                             'Arlington')
+    return (rid, date_str) in ARLINGTON_NOT_HEALTH_CLOSURES
 
 
 def _arlington_visit_key(name, attrs, date_str):
@@ -12215,13 +12917,47 @@ def fetch_arlington(since_date=None, limit=None):
             if since_date and date_str < str(since_date)[:10]:
                 continue
             # Score is a string; blank for non-scored follow-ups (skip those),
-            # except the city's reopening after a closure ('Reopened by COA'),
-            # which ships as a reopening: an inspection one letter above the
-            # grade before it (REOPENINGS; owner decision 2026-12-10).
+            # except two: the city's reopening after a closure ('Reopened by
+            # COA'), which ships as a reopening (a C after the closure; owner
+            # decision 2026-12-10), and a closure the city did not score
+            # ('Closed by COA' with no score, or 0: no real visit scores
+            # below 49 there and only closures carry a 0), which ships as an
+            # F at the verdict cap (ARLINGTON_UNSCORED_CLOSURE). Skipping the
+            # closure made the reopening after it read as following the B
+            # before (6 places went to an A on 2026-12-10).
+            attempt = str(a.get('Attempt') or '')
             try:
                 score = int(str(a.get('InspectionScore', '')).strip())
             except ValueError:
-                if ARLINGTON_REOPENED_RE.match(str(a.get('Attempt') or '')):
+                score = None
+            if score == 0 and ARLINGTON_CLOSED_RE.match(attempt):
+                score = None
+            not_health = (ARLINGTON_CLOSED_RE.match(attempt)
+                          and _arlington_not_health_closure(name, a, date_str))
+            if score is None:
+                if not_health:
+                    continue
+                if ARLINGTON_CLOSED_RE.match(attempt):
+                    results.append({
+                        'name': name.title(),
+                        'address': (a.get('PropertyAddress') or '').strip().title(),
+                        'city': 'Arlington', 'state': 'TX', 'zip': '',
+                        'latitude': geo.get('y'), 'longitude': geo.get('x'),
+                        'inspection_date': date_str,
+                        'original_score': None,
+                        'risk_score': ARLINGTON_UNSCORED_CLOSURE,
+                        'priority_violations': 0, 'priority_foundation_violations': 0,
+                        'core_violations': 0, 'total_violations': 0,
+                        'violations': [],
+                        'inspection_type': a.get('Inspection', ''),
+                        'results': a.get('Attempt', ''),
+                        'source': 'Arlington Open Data',
+                        'source_url': ARLINGTON_SOURCE_URL,
+                        'source_id': _arlington_visit_key(name, a, date_str),
+                        'metro': 'DFW',
+                    })
+                    continue
+                if ARLINGTON_REOPENED_RE.match(attempt):
                     results.append({
                         'name': name.title(),
                         'address': (a.get('PropertyAddress') or '').strip().title(),
@@ -12250,7 +12986,7 @@ def fetch_arlington(since_date=None, limit=None):
                 'inspection_date': date_str,
                 'original_score': score,
                 'risk_score': (min(max(0, min(100, score)), VERDICT_FAIL_RISK_CAP)
-                               if ARLINGTON_VERDICT_F_RE.match(str(a.get('Attempt') or ''))
+                               if ARLINGTON_VERDICT_F_RE.match(attempt) and not not_health
                                else max(0, min(100, score))),
                 'priority_violations': 0,
                 'priority_foundation_violations': 0,
@@ -12271,8 +13007,9 @@ def fetch_arlington(since_date=None, limit=None):
         offset += page_size
         time.sleep(0.5)
     reopened = sum(1 for r in results if r.get('followup_status'))
-    log.info(f"Arlington: {len(results) - reopened} scored food inspections, "
-             f"{reopened} ungraded reopenings")
+    closed = sum(1 for r in results if r.get('original_score') is None and not r.get('followup_status'))
+    log.info(f"Arlington: {len(results) - reopened - closed} scored food inspections, "
+             f"{closed} unscored closures (F), {reopened} reopenings")
     return results
 
 
@@ -23003,6 +23740,7 @@ PA_CODE_RE = re.compile(r'^\s*(\d)\s*[-–]\s*(\d{3})\s*\.\s*(\d+)\s*(?:\(\s*([A
 # table settled 70%, these another 12%.
 PA_CODE_TIERS = {
     '46.1201': 'core', 'CFM': 'core',
+    '8-304.11(A)': 'core',      # posting the permit (Utah County files it under item 1)
     '5-102.13': 'priority_foundation',
     '4-501.14': 'core', '6-501.16': 'core', '5-501.111': 'core', '6-201.15': 'core',
     '6-201.17': 'core', '6-501.14': 'core', '6-101.11': 'core', '5-205.12': 'core',
@@ -24086,7 +24824,11 @@ def fetch_springfield_mo(since_date=None, limit=None):
 # No score is published. Each cited item's tier is the one the same item of
 # the FDA form carries in Colorado's statewide table (CO_ITEM_TIERS; the 2013
 # form is the 2017 form without its items 2 and 5, so 2013 item n is 2017
-# item n+1 for 2-27 and n+2 for 28-54), an item counts once however many
+# item n+1 for 2-3 and n+2 for 4-54: 2013's 8 hand sinks, 13 food separated,
+# 20 cold holding, 21 date marking are 2017's 10, 15, 22, 23. Until
+# 2026-12-10 items 4-27 were read one 2017 item too early, so date marking
+# took cold holding's priority and raw-over-ready-to-eat the records item's
+# priority foundation), an item counts once however many
 # lines cite it, and risk = 100 - 5P - 2PF - C. The ordinance items (55+)
 # are not food safety findings and are left out.
 #
@@ -24132,12 +24874,13 @@ FDA_FORM_EXTRA_TIERS = {7: 'core', 26: 'priority', 29: 'priority_foundation', 30
 def fda2013_item_tier(n):
     """The usual tier of a 2013 FDA inspection form item (1-54), from the
     same item's tier on the 2017 form (CO_ITEM_TIERS), or None outside the
-    form."""
+    form. The 2017 form added 2 (certified food protection manager) and 5
+    (vomiting and diarrhea clean-up), so 2-3 move one place and 4-54 two."""
     if n == 1:
         m = 1
-    elif 2 <= n <= 27:
+    elif 2 <= n <= 3:
         m = n + 1
-    elif 28 <= n <= 54:
+    elif 4 <= n <= 54:
         m = n + 2
     else:
         return None
@@ -32651,9 +33394,10 @@ def _fres_report(pdf, listed_title=''):
         mm, dd, yy = foot_date.split('/')
         rep['date'] = f'{yy}-{mm}-{dd}'
     if not rep['visit'] and rep['date']:
-        # about one report in twelve prints its first page's visit row and
-        # Time In in a font the reader cannot decode: the listing names the
-        # visit, the footer dates it, and the permit type stays unknown
+        # a first page whose visit row and Time In did not read (until
+        # 2026-12-10 about one report in twelve: the PDF reader ended a text
+        # block at the 'ET' of a capital word such as PROMETRIC, see
+        # _pdf_text_blocks): the listing names the visit, the footer dates it
         rep['visit'] = listed_title
     if not rep['date'] or not rep['visit']:
         return None, 'no date or visit type'
@@ -32718,9 +33462,9 @@ def _fres_record(rep, doc_id, listed_name=''):
 
 def _fres_ships(name, ptype):
     """A permanent food facility that is not a school, market, commissary...
-    A report whose permit type could not be read (about one in twelve: its
-    first page is in a font the reader cannot decode, and the facility lines
-    shift) ships nothing: it cannot be told from a school or a jail kitchen."""
+    A report whose permit type could not be read ships nothing: it cannot be
+    told from a school or a jail kitchen. (About one in twelve until
+    2026-12-10, when the PDF reader's text blocks were fixed.)"""
     return bool(FRES_SHIP_TYPE_RE.match(ptype or '')) and not scope_type_excluded(FRES_SKIP_TYPE_RE, ptype, name, 'CA') \
         and not (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
                  or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name))
@@ -33111,6 +33855,495 @@ def fetch_columbia_mo(since_date=None, limit=None):
         raise RuntimeError(f"{COMO_GROUP}: {by_keyword} of {lines} cited lines carry no readable Food Code "
                            f"section; the citation format changed")
     return records
+
+
+# ─── UNIVERSITY PARK TX (the town's archive of Dallas County's reports) ─────
+# Dallas County Health and Human Services inspects University Park's food
+# establishments under contract (Highland Park's too: its "Food
+# Establishment Scores" page still explains the 0-30 scale but lists no
+# establishment, its WebLink archive holds only minutes, ordinances and
+# resolutions, and its OpenGov "Health Permit" records are not public,
+# checked 2026-12-10; neither town is on the county's MyHealthDepartment
+# tenant `tx-dallas-county`, empty since 2025). The town files each report in its
+# public Laserfiche WebLink archive (weblink.uptexas.org, folder 565
+# "\Executive\Health Department\Inspection Reports", one subfolder a year),
+# in batches one to three months late. Reports filed before 2026 are scans
+# with no text; since 2026 each is the county's electronic Form EH-06 (the
+# Texas TFER form) printed over a scan of the paper form, ~3.7 MB, read here
+# with _oc_pdf_text_rows(carry_font=True) (an Acrobat-edited page sets its
+# font outside the text blocks that use it).
+#   * Page 1 is the grid: field labels with their values just under them
+#     (Insp date, Permit Number, Permit Type, Establishment x5: name, street,
+#     city, ZIP, phone) and the county's demerit total under the lowercase
+#     'scor' label. The purpose of the visit is a ticked box, an image: not
+#     readable.
+#   * Page 2 on, under 'Observations': each cited item as 'NN - <the form
+#     item's title>', then 'Code Reference: <section> - <code text>',
+#     'Observation: <the inspector's words>', 'Violation Type: COS,Violation
+#     |Repeat|...', 'Corrected by Date: ...'. Lines wrap 20.7 points apart,
+#     a paragraph inside an item opens 41.4 below, the next item 62.1 below
+#     and the general comments ~103 below the last item (UP_COMMENT_GAP).
+#     Each continuation page repeats the header, the temperature table and
+#     'Observations'; the signature block ('License' labels) closes a page.
+# Every listed item counts at its TFER weight (1-20 three demerits, 21-33
+# two, 34-47 one), each item once, whatever its Violation Type (an item with
+# none is still in the county's total): the weights add up to the printed
+# total on all 120 reports of 2026 (2026-12-10). A report whose items do not
+# reproduce its total is unread (dropped and held). risk_score = 100 - the
+# county's total; the tier only labels the line. The general comments ship
+# as inspector's notes (sink temperature readings removed). Visits made
+# before a place opens (construction, "final inspection", "Ok to permit")
+# ship nothing: no purpose box is readable, so they go by their words
+# (UP_PREOPENING_RE). Fraternity and sorority house kitchens (SMU's Greek
+# houses, members only) and athletics concession stands go by name; schools
+# ship tagged. The archive's document names carry typos ("GOFFS HAMBURGERS
+# 2006.01.16", "SUENO 2026.06.11" filed for Sweet Paris), so the report's
+# own name and date are used. A report uploaded twice ("(2)") ships once.
+# The archive's anonymous sessions are a small licensed pool: one session a
+# run, one request a second (cookie-less requests used them all up for ten
+# minutes on 2026-12-10). Each run reads the documents whose names date
+# the inspection on or after the window start, and every document filed in
+# the last UP_REREAD_DAYS (a batch of old visits posted late), from the
+# window year's folder on. 2026's reports were filed on 3/12, 6/10, 7/22
+# and 8/21 (inspections through 7/16), so the source-lag note is normal
+# between batches.
+UP_BASE = 'https://weblink.uptexas.org/WebLink/'
+UP_REPO = 'Laserfiche'
+UP_ROOT_FOLDER = 565
+UP_GROUP = 'University Park TX'
+UP_SOURCE = 'Dallas County HHS (University Park)'
+UP_FIRST_TEXT_YEAR = 2026
+UP_HISTORY_START = '2026-01-01'
+UP_REREAD_DAYS = 21
+UP_TEST_DOCS = 6
+UP_DELAY = 1.0
+UP_UNREAD_ERROR_MIN = 5
+UP_COMMENT_GAP = 80.0       # points between rows: the general comments start
+UP_PARAGRAPH_GAP = 30.0     # a new paragraph (inside an item: more of the observation)
+UP_ITEM_RE = re.compile(r'^(\d{1,2})\s+-\s+(.*)$')
+UP_FIELD_RE = re.compile(r'^(Code Reference|Observation|Violation Type|Corrected by Date)\s*:\s*(.*)$')
+UP_VTYPE_RE = re.compile(r'^\s*((?:(?:COS|Violation|Repeat)\b[\s,]*)+)(.*)$', re.I)
+UP_CODE_RE = re.compile(r'^\s*([0-9][0-9A-Za-z.\-]*(?:\s*\([0-9A-Za-z.]{1,4}\))*)\s+-\s+(.*)$')
+UP_DOC_DATE_RE = re.compile(r'\b(\d{4})[.\-](\d{2})[.\-](\d{2})\b')
+UP_CREATED_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{4})\b')
+UP_DATE_RE = re.compile(r'^(\d{2})/(\d{2})/(\d{4})$')
+UP_ZIP_RE = re.compile(r'\b(7\d{4})(?:-\d{4})?\b')
+# The town's ZIP codes (SMU's 75275 among them); anything else is a typing
+# slip on the report ("76206", "75295") and is left out for the geocoder.
+UP_ZIPS = frozenset({'75205', '75206', '75209', '75219', '75225', '75275'})
+UP_STREET_TAIL_RE = re.compile(r',?\s*(?:Dallas|University Park)\b.*$', re.I)
+# Inspectors sign requests with their e-mail, typed with a space after the
+# '@' ("trishida.watson@ dallascouty.org"); it never ships.
+UP_EMAIL_RE = re.compile(r'[\w.+-]+ ?@ ?[\w-]+(?:\.[\w-]+)+')
+UP_PHONE_RE = re.compile(r'\(?\b\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}\b')
+UP_PREOPENING_RE = re.compile(
+    r"\bfinal inspection\b|\bbefore (?:the )?final\b|\b(?:ok|okay)(?:ed)? to (?:permit|issue|open)\b|"
+    r"\bfloor plans?\b|\b\d{1,3}\s*% complete\b|\b(?:before|prior to) opening\b|\bplan(?:s|ning)? to open\b|"
+    r"\bnew food establishment\b|\bcertificate of occupancy\b|\bfinish(?:ed)? out\b", re.I)
+UP_EXCLUDED_NAME_RE = re.compile(
+    rf"\b{_COMO_GREEK}\s+{_COMO_GREEK}\b|\bfraternity\b|\bsorority\b|\bconcess|\bstadium\b|"
+    r"\b(?:base|soft|basket|foot)ball\b|\bgym\b|\baquatic\b|\bcommissary\b|\bchurch\s*$", re.I)
+# Highland Park ISD's schools in the town whose names say no "school"
+UP_SCHOOL_NAME_RE = re.compile(r'\br\.?\s*s\.?\s*hyer\b|\bmcculloch\b|\bbradfield\b', re.I)
+# The temperature log inspectors type into the comments ("Handsink- 103F",
+# "3 compartment sink- 113F"): readings, not findings.
+UP_TEMP_LOG_RE = re.compile(
+    r"\b(?:hand ?sinks?|(?:3|three)[- ]?(?:compartment|comp\.?) ?sinks?|mop sinks?|prep sinks?|"
+    r"dish ?(?:machine|washer)s?)\s*(?:#\s*\d+\s*)?[-:]?\s*\d{2,3}(?:\.\d)?\s*(?:°|º|deg\w*)?\s*F\b", re.I)
+UP_ITEM_TITLES = {34: 'No Evidence of Insect contamination, rodent/other animals'}   # CITED_PEST_ITEM_TITLES
+UP_SEWAGE_TITLE = 'Wastewater properly disposed'
+
+
+def _up_iso(mdy):
+    m = UP_DATE_RE.match(str(mdy or '').strip())
+    return f'{m.group(3)}-{m.group(1)}-{m.group(2)}' if m else ''
+
+
+def _up_clean(text):
+    """The inspector's words without e-mail addresses or phone numbers."""
+    return _tp_strip_contacts(UP_EMAIL_RE.sub('[email]', str(text or '')))
+
+
+def _up_page1(page):
+    """{'date', 'permit', 'ptype', 'name', 'street', 'city', 'zip',
+    'total'} from page 1's grid: each value is the run just under its label
+    (same x within 14 points, 1-7 points lower)."""
+    runs = [(y, x, ' '.join(t.split())) for row in page for (y, x, _b, t) in row if t.strip()]
+    labels = {'Insp date', 'Permit Number', 'Permit Type', 'Establishment', 'Establishment Owner',
+              'scor', 'Scor', 'Time In', 'Time Out'}
+
+    def under(ly, lx, xtol=14.0):
+        c = [(ly - y, abs(x - lx), t) for (y, x, t) in runs
+             if t not in labels and abs(x - lx) <= xtol and 0 < ly - y <= 7]
+        return min(c)[2] if c else ''
+
+    out = {'date': '', 'permit': '', 'ptype': '', 'name': '', 'street': '', 'city': '', 'zip': '',
+           'total': None}
+    est = []
+    for (y, x, t) in runs:
+        if t == 'Insp date' and not out['date']:
+            out['date'] = _up_iso(under(y, x))
+        elif t == 'Permit Number':
+            out['permit'] = under(y, x)
+        elif t == 'Permit Type':
+            out['ptype'] = under(y, x)
+        elif t == 'Establishment':
+            v = under(y, x)
+            if v:
+                est.append((y, x, v))
+        elif t == 'scor':
+            v = under(y, x, 3.0)
+            if re.fullmatch(r'\d{1,3}', v) and out['total'] is None:
+                out['total'] = int(v)
+    left = sorted((e for e in est if e[1] < 200), key=lambda e: -e[0])
+    if left:
+        out['name'] = left[0][2]
+    if len(left) > 1:
+        out['street'] = UP_STREET_TAIL_RE.sub('', left[1][2]).strip(' ,')
+        out['city'] = next((v for (y, x, v) in est if 300 <= x < 500), '')
+        # the ZIP sits on the street's row, under its own label or not (some
+        # reports print it in the town's box: "University Park, 75205")
+        street_y = left[1][0]
+        zips = [m.group(1) for (y, x, t) in sorted(runs, key=lambda r: r[1])
+                if x >= 300 and abs(y - street_y) <= 6 for m in [UP_ZIP_RE.search(t)] if m]
+        out['zip'] = next((z for z in zips if z in UP_ZIPS), '')
+    return out
+
+
+def _up_body(pages):
+    """(items, comments) from the observation pages: items [{'n', 'title',
+    'f': {field: text}}] in report order, comments [paragraph]."""
+    items, comments = [], []
+    cur, prev_y = None, None
+    for page in pages[1:]:
+        rows = [(row[0][0], ' '.join(' '.join(t.split()) for (_y, _x, _b, t) in row if t.strip()))
+                for row in page]
+        obs_y = next((y for (y, t) in rows if t == 'Observations'), None)
+        if obs_y is None:
+            continue
+        sig = [y for row in page for (y, _x, _b, t) in row if t.strip() == 'License' and y < 400]
+        bottom = max(sig) + 3 if sig else 0
+        first = True
+        for (y, t) in rows:
+            if y >= obs_y - 1 or y <= bottom or not t:
+                continue
+            gap = 0.0 if first or prev_y is None else prev_y - y
+            prev_y, first_row, first = y, first, False
+            m = UP_ITEM_RE.match(t)
+            f = UP_FIELD_RE.match(t)
+            if m and 1 <= int(m.group(1)) <= 47 and (first_row or gap >= UP_PARAGRAPH_GAP):
+                cur = {'n': int(m.group(1)), 'title': m.group(2), 'f': {}, 'last': 'title'}
+                items.append(cur)
+            elif f and cur is not None and cur.get('n'):
+                key, rest = f.group(1), f.group(2)
+                if key == 'Violation Type':
+                    vm = UP_VTYPE_RE.match(rest)
+                    vt, rest = (vm.group(1), vm.group(2)) if vm else ('', rest)
+                    cur['f']['Violation Type'] = vt.strip(' ,')
+                    if rest.strip():
+                        cur['f']['Observation'] = (cur['f'].get('Observation', '') + ' ' + rest).strip()
+                    cur['last'] = 'Observation' if rest.strip() else key
+                else:
+                    cur['f'][key] = (cur['f'].get(key, '') + ' ' + rest).strip()
+                    cur['last'] = key
+            elif cur is not None and cur.get('n') and (first_row or gap < UP_COMMENT_GAP):
+                last = cur['last']
+                if last == 'title' and gap < UP_PARAGRAPH_GAP:
+                    cur['title'] += ' ' + t
+                elif last in ('Code Reference', 'Observation') and gap < UP_PARAGRAPH_GAP:
+                    cur['f'][last] += ' ' + t
+                else:
+                    # a paragraph of its own inside the item ("COS owner
+                    # elevated all food items"), or a line after the
+                    # Violation Type: more of the inspector's words
+                    cur['f']['Observation'] = (cur['f'].get('Observation', '') + ' ' + t).strip()
+                    cur['last'] = 'Observation'
+            else:
+                if cur is not None and cur.get('comment') is not None and gap < UP_COMMENT_GAP:
+                    if gap < UP_PARAGRAPH_GAP or first_row:
+                        comments[-1] += ' ' + t
+                    else:
+                        comments.append(t)
+                else:
+                    comments.append(t)
+                cur = {'comment': True}
+    return items, comments
+
+
+def _up_report(pdf):
+    """(report, '') for a readable report, (None, why) otherwise. why
+    'scan' for a report with no text layer (never readable, never held)."""
+    pages = _oc_pdf_text_rows(pdf, carry_font=True)
+    if not pages:
+        return None, 'not a readable PDF'
+    if not any(row for page in pages for row in page):
+        return None, 'scan'
+    rep = _up_page1(pages[0])
+    if not rep['date']:
+        return None, 'no inspection date'
+    if rep['total'] is None:
+        return None, 'no score'
+    if not any(t.strip() == 'Observations' for page in pages[1:] for row in page for (_y, _x, _b, t) in row):
+        return None, 'no observations page'
+    rep['items'], rep['comments'] = _up_body(pages)
+    weights = {}
+    for it in rep['items']:
+        weights[it['n']] = 3 if it['n'] <= 20 else 2 if it['n'] <= 33 else 1
+    if sum(weights.values()) != rep['total']:
+        return None, 'items do not add up to the score'
+    return rep, ''
+
+
+def _up_safe(text):
+    return bool(text) and not (_mi_title_names_pest(text) or has_active_pest_or_sewage(text))
+
+
+def _up_line(it):
+    """'NN: <section> <the inspector's words>[ Corrected during inspection.]
+    [ Repeat violation.]'. With no words the code text or the item's title
+    ships, never one naming pests or sewage."""
+    n, f = it['n'], it['f']
+    code = ' '.join(f.get('Code Reference', '').split())
+    cm = UP_CODE_RE.match(code)
+    section, code_text = (cm.group(1).replace(' ', ''), cm.group(2)) if cm else ('', code)
+    words = _up_clean(' '.join(f.get('Observation', '').split())).strip(' -')
+    title = ' '.join(it['title'].split())
+    if re.search(r'[A-Za-z]{2}', words):
+        text = f'{n}: {section} {words}' if section else f'{n}: {words}'
+    elif _up_safe(code_text):
+        text = f'{n}: {section} {code_text}' if section else f'{n}: {code_text}'
+    elif _up_safe(title):
+        text = f'{n}: {title}'
+    elif _mi_title_names_pest(title) and not re.search(r'sewage|waste ?water', title, re.I):
+        text = f'{n}: {UP_ITEM_TITLES[34]}'
+    elif re.search(r'sewage|waste ?water', title, re.I):
+        text = f'{n}: {UP_SEWAGE_TITLE}'
+    else:
+        text = f'{n}: Food Code {section}' if section else f'{n}: Texas form item {n}'
+    vt = f.get('Violation Type', '').lower()
+    if 'cos' in vt and not re.search(r'corrected', text, re.I):
+        text += ' Corrected during inspection.' if text.endswith(('.', '!', '?')) else '. Corrected during inspection.'
+    if 'repeat' in vt:
+        text += ' Repeat violation.' if text.endswith(('.', '!', '?')) else '. Repeat violation.'
+    return text
+
+
+def _up_name(name):
+    name = UP_PHONE_RE.sub(' ', str(name or ''))
+    name = ' '.join(re.sub(r'\(\s*\)|\(\s*$|\s+-\s*$', ' ', name).split()).strip(' -,(')
+    return name if name.isupper() and len(name) <= 4 else _tp_title(name)     # 'CVS'
+
+
+def _up_preopening(rep):
+    text = ' '.join([it['title'] + ' ' + ' '.join(it['f'].values()) for it in rep['items']] + rep['comments'])
+    return bool(UP_PREOPENING_RE.search(text))
+
+
+def _up_ships(name):
+    """Not a fraternity or sorority house, a concession stand or a
+    commissary, nor a kitchen the shared rules keep out; schools ship."""
+    return bool(name) and not (scope_name_excluded(UP_EXCLUDED_NAME_RE, name, '', 'TX')
+                               or _tp_institutional(name))
+
+
+def _up_record(rep, entry_id, doc_name=''):
+    """The inspection record of a read report."""
+    by_item = {}
+    for it in rep['items']:
+        if it['n'] in by_item:                 # an item printed twice: one line, all its words
+            prev = by_item[it['n']]
+            for k, v in it['f'].items():
+                prev['f'][k] = (prev['f'].get(k, '') + ' ' + v).strip()
+        else:
+            by_item[it['n']] = {'n': it['n'], 'title': it['title'], 'f': dict(it['f'])}
+    violations = []
+    for n in sorted(by_item):
+        text = _up_line(by_item[n])[:LINE_TEXT_MAX]
+        w = 3 if n <= 20 else 2 if n <= 33 else 1
+        violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[w], text])
+    notes = note_lines([_up_clean(UP_TEMP_LOG_RE.sub(' ', c)) for c in rep['comments']])
+    _score, pv, pfv, cv = calc_risk_score(violations)
+    name = _up_name(rep['name']) or _up_name(UP_DOC_DATE_RE.split(doc_name)[0].replace('(2)', ''))
+    rec = {
+        'name': name, 'address': _tp_title(rep['street']), 'city': 'University Park', 'state': 'TX',
+        'zip': rep['zip'], 'latitude': None, 'longitude': None, 'inspection_date': rep['date'],
+        'original_score': rep['total'], 'risk_score': max(0, 100 - rep['total']),
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations + notes,
+        'inspection_type': 'Inspection', 'results': '',
+        'source': UP_SOURCE,
+        'source_url': f'{UP_BASE}DocView.aspx?id={entry_id}&dbid=0&repo={UP_REPO}',
+        'source_id': f'universitypark_{entry_id}',
+        'metro': 'DFW',
+        'facility_type': rep.get('ptype') or '',
+    }
+    if UP_SCHOOL_NAME_RE.search(name):
+        rec['facility_kind'] = 'school'
+    return rec
+
+
+def _up_session():
+    """One WebLink session for the run (Browse.aspx answers a CookieCheck
+    redirect that sets it)."""
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    r = s.get(f'{UP_BASE}Browse.aspx?id={UP_ROOT_FOLDER}&dbid=0&repo={UP_REPO}', timeout=60)
+    time.sleep(UP_DELAY)
+    if r.status_code != 200 or not s.cookies:
+        raise RuntimeError(f'{UP_GROUP}: the archive did not open a session (HTTP {r.status_code})')
+    return s
+
+
+def _up_listing(s, folder_id):
+    """Every entry of a folder: [{'name', 'entryId', 'type', 'data'}]."""
+    out, start, total = [], 0, None
+    while total is None or start < total:
+        data = None
+        for attempt in range(3):
+            try:
+                r = s.post(f'{UP_BASE}FolderListingService.aspx/GetFolderListing2', timeout=90, json={
+                    'repoName': UP_REPO, 'folderId': folder_id, 'getNewListing': start == 0,
+                    'start': start, 'end': start + 500, 'sortColumn': '', 'sortAscending': True})
+                time.sleep(UP_DELAY)
+                if r.status_code == 200:
+                    data = (r.json() or {}).get('data')
+                    if data:
+                        break
+            except (requests.RequestException, ValueError):
+                time.sleep(5 * (attempt + 1))
+        if not data or data.get('failed') or not isinstance(data.get('results'), list):
+            raise RuntimeError(f'{UP_GROUP}: folder {folder_id} could not be listed')
+        total = int(data.get('totalEntries') or 0)
+        out.extend(data['results'])
+        if not data['results']:
+            break
+        start += len(data['results'])
+    if total is not None and len(out) != total:
+        raise RuntimeError(f'{UP_GROUP}: folder {folder_id} listed {len(out)} of {total} entries')
+    return out
+
+
+def _up_download(s, entry_id):
+    for attempt in range(3):
+        try:
+            r = s.get(f'{UP_BASE}ElectronicFile.aspx?docid={entry_id}&dbid=0&repo={UP_REPO}', timeout=180)
+            time.sleep(UP_DELAY)
+            if r.status_code == 200 and r.content[:5] == b'%PDF-':
+                return r.content
+        except requests.RequestException:
+            pass
+        if _past_deadline():
+            return None
+        time.sleep(10 * (attempt + 1))
+    return None
+
+
+def _up_doc_dates(doc):
+    """(created, named): the day a document was filed and the day its name
+    gives ('' when unreadable, or when it is not within a year before the
+    filing: "GOFFS HAMBURGERS 2006.01.16" was filed in March 2026)."""
+    data = doc.get('data') or []
+    cm = UP_CREATED_RE.match(str(data[2] if len(data) > 2 else ''))
+    created = f'{cm.group(3)}-{int(cm.group(1)):02d}-{int(cm.group(2)):02d}' if cm else ''
+    nm = UP_DOC_DATE_RE.search(str(doc.get('name') or ''))
+    named = f'{nm.group(1)}-{nm.group(2)}-{nm.group(3)}' if nm else ''
+    if named and created:
+        try:
+            gap = (datetime.strptime(created, '%Y-%m-%d') - datetime.strptime(named, '%Y-%m-%d')).days
+        except ValueError:
+            gap = -1
+        if not 0 <= gap <= 400:
+            named = ''
+    return created, named
+
+
+def fetch_university_park(since_date=None, limit=None):
+    """
+    Fetch Dallas County's inspections of University Park, TX food
+    establishments from the town's archive (see the section notes). Window:
+    documents whose name (else filing) dates the inspection on or after
+    since_date, and every document filed in the last UP_REREAD_DAYS (the
+    town posts batches of reports weeks or months after the visits); no
+    since and no limit:
+    everything since UP_HISTORY_START; test mode: the newest UP_TEST_DOCS
+    documents. Each report is a 3-4 MB PDF, so a week reads only the new
+    batch, not every report filed since the newest shipped inspection.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    reread = (now - timedelta(days=UP_REREAD_DAYS)).strftime(fmt)
+    start = max(str(since_date)[:10] if since_date else UP_HISTORY_START, UP_HISTORY_START)
+    filed_from = reread if since_date else start
+    log.info(f"Fetching {UP_GROUP} data (since={start}, limit={limit})")
+    s = _up_session()
+    years = {str(e.get('name')): e.get('entryId') for e in _up_listing(s, UP_ROOT_FOLDER)
+             if e.get('type') == 0 and re.fullmatch(r'\d{4}', str(e.get('name') or ''))}
+    first_year = max(UP_FIRST_TEXT_YEAR, int(start[:4]) - 1)
+    wanted = [y for y in range(first_year, now.year + 1) if str(y) in years]
+    if not wanted:
+        raise RuntimeError(f'{UP_GROUP}: no report folder from {first_year} on (folders: {sorted(years)[-3:]})')
+    docs = []
+    for y in wanted:
+        for d in _up_listing(s, years[str(y)]):
+            if d.get('type') != -2 or str(d.get('extension') or 'pdf').lower() != 'pdf':
+                continue
+            created, named = _up_doc_dates(d)
+            if limit or created >= filed_from or (named or created) >= start:
+                docs.append((created, named, int(d['entryId']), str(d.get('name') or '')))
+    docs.sort()
+    if limit:
+        docs = docs[-UP_TEST_DOCS:]
+    results, unread, skipped, seen = [], [], collections_Counter(), {}
+    for created, named, eid, doc_name in docs:
+        if _past_deadline():
+            unread.append((named or created, eid, 'deadline'))
+            continue
+        pdf = _up_download(s, eid)
+        if pdf is None:
+            unread.append((named or created, eid, 'deadline' if _past_deadline() else 'not downloaded'))
+            continue
+        rep, why = _up_report(pdf)
+        if rep is None:
+            if why == 'scan':
+                skipped['a scan with no text'] += 1
+            else:
+                unread.append((named or created, eid, why))
+            continue
+        if _up_preopening(rep):
+            skipped['a visit before opening'] += 1
+            continue
+        rec = _up_record(rep, eid, doc_name)
+        if not _up_ships(rec['name']):
+            skipped['not a restaurant by name'] += 1
+            continue
+        key = (rec['name'].lower(), rec['inspection_date'], rep['total'],
+               tuple(v[2] for v in rec['violations']))
+        if key in seen:
+            skipped['uploaded twice'] += 1
+            continue
+        seen[key] = eid
+        results.append(rec)
+    for date, eid, why in unread:
+        _hold_freshness(UP_SOURCE, date, counted=(why != 'deadline'), key=str(eid))
+    log.info(f"  {UP_GROUP}: {len(docs)} documents in the window; skipped {dict(skipped)}")
+    cut = sum(1 for _, _, w in unread if w == 'deadline')
+    if unread:
+        log.warning(f"  {UP_GROUP}: {len(unread)} reports unread, held: "
+                    f"{dict(collections_Counter(w for _, _, w in unread).most_common(6))}")
+    if len(unread) - cut >= UP_UNREAD_ERROR_MIN and (len(unread) - cut) * 2 > len(docs):
+        raise RuntimeError(f"{UP_GROUP}: {len(unread)} of {len(docs)} reports unread; the report changed")
+    scans = skipped['a scan with no text']
+    if scans >= 3 and scans * 2 > len(docs):
+        _set_group_status(UP_GROUP, 'error', f'{scans} of {len(docs)} reports are scans with no text')
+    elif unread:
+        _set_group_status(UP_GROUP, 'skipped' if cut == len(unread) else 'error',
+                          f'{len(unread)} reports unread')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not unread:
+        _note_source_lag(UP_GROUP, newest)
+    log.info(f"{UP_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
 
 
 # ─── HEDGEROW PORTALS, SECOND GROUP: MICHIGAN DISTRICTS, BLOOMINGTON MN ─────
@@ -35238,22 +36471,23 @@ def _weighted_from_history(history_pairs):
 # ─── REOPENINGS ──────────────────────────────────────────────────────────────
 # A reopening after a closure that the agency publishes with no score and no
 # findings ('Reopened by COA', an MHD follow-up whose only text is "OK to
-# reopen") counts as an inspection, one of the three the grade blends (owner
-# decision 2026-12-10, replacing 2026-12-02's tag-only rule). It scores the
-# bottom of the letter one above the grade the place had just before it, on
-# that history's scores alone: after an F it is a 70 (a C), after a C an 80
-# (a B), after a B or an A a 90 (an A). With no earlier visit on record it
-# follows a closure we never saw, so it counts as after an F. While it is the
-# newest visit the place's grade IS that letter, whatever the blend says (the
-# agency cleared the place; the closure's findings were put right), and the
-# blended score is held inside that letter. A reopening that publishes a score
-# or findings is an ordinary inspection and never comes here.
+# reopen") counts as an inspection, one of the three the grade blends, when
+# the visit before it on record is an F: the closure or failed inspection
+# that shut the place. It counts as a 70, a C (owner decisions 2026-12-10:
+# a closure tied to an inspection is an F and the place reopens as a C). A
+# reopening whose last visit on record is not an F follows a closure the
+# record does not tie to an inspection (a renovation, a new owner, a season)
+# or one we never saw, and changes no grade: it stays the "Reopened" tag
+# (`ro`) and its follow-up row. While a counted reopening is the newest visit
+# the place's grade IS a C, whatever the blend says, and the blended score is
+# held inside the C band. A reopening that publishes a score or findings is
+# an ordinary inspection and never comes here.
 # The pipeline, the D1 SQL (`_d1_reopening_sql`) and src/inspectionTimeline.js
 # must agree on this rule.
 REOPENING_TYPE = 'Reopening'
 REOPENING_RESULT = 'Cleared to reopen'
 REOPENING_STATUS = 'cleared_to_reopen'
-REOPENING_SCORES = {'F': 70, 'C': 80, 'B': 90, 'A': 90}
+REOPENING_SCORE = 70         # a C: the grade a place reopens at after a closure
 REOPENING_FLAG = 'r'        # third element of a data.js `h` entry: [date, score, 'r']
 GRADE_BANDS = {'A': (90, 100), 'B': (80, 89), 'C': (70, 79), 'F': (0, 69)}
 
@@ -35281,8 +36515,12 @@ def score_history_grade(entries):
 
 def reopening_score(prior_entries):
     """The score an unscored reopening counts as, from the newest-first
-    history before it: the bottom of the next letter up."""
-    return REOPENING_SCORES[score_history_grade(prior_entries) or 'F']
+    history before it: REOPENING_SCORE when the visit before it is an F (the
+    closure), else None: a closure the record does not show as a health one
+    changes no grade."""
+    if prior_entries and (prior_entries[0][1] or 0) < 70:
+        return REOPENING_SCORE
+    return None
 
 
 def reopening_grade(entries):
@@ -35301,7 +36539,9 @@ def score_reopenings(scored, reopen_days):
     for day in sorted(set(d for d in reopen_days if d)):
         prior = sorted((e for e in entries if e[0] < day or (e[0] == day and not _h_is_reopening(e))),
                        key=_h_sort_key, reverse=True)
-        entries.append([day, reopening_score(prior), REOPENING_FLAG])
+        score = reopening_score(prior)
+        if score is not None:           # not after an F: the tag alone, no grade
+            entries.append([day, score, REOPENING_FLAG])
     return sorted(entries, key=_h_sort_key, reverse=True)
 
 
@@ -35327,9 +36567,10 @@ def _apply_reopenings(rec, events=()):
     if not days:
         return
     rec['h'] = score_reopenings([e for e in h if not _h_is_reopening(e)], days)[:MAX_HISTORY]
-    added = sum(1 for e in rec['h'] if _h_is_reopening(e) and e[0] not in known)
-    if added:
-        rec['ic'] = (rec.get('ic') or len(h)) + added
+    counted = {e[0] for e in rec['h'] if _h_is_reopening(e)}
+    added, dropped = len(counted - known), len(known - counted)
+    if added or dropped:
+        rec['ic'] = max(1, (rec.get('ic') or len(h)) + added - dropped)
     newest = rec['h'][0]
     if _h_is_reopening(newest) and newest[0] >= str(rec.get('d') or ''):
         rec['d'], rec['rs'], rec['os'] = newest[0], newest[1], None
@@ -35344,6 +36585,10 @@ def _apply_reopenings(rec, events=()):
             rec['url'] = url
         if src:
             rec['src'] = src
+    elif dropped and str(rec.get('d') or '') in known - counted:
+        # A reopening this record counted under an earlier rule no longer
+        # counts: its latest visit is the newest one left.
+        rec['d'], rec['rs'] = newest[0], newest[1]
 
 
 def _same_day_rank(insp):
@@ -35961,6 +37206,15 @@ def d1_redirect_sql(old_id, new_id, reason):
 # Only points inside the boxes the map accepts count (the lower 48, Hawaii,
 # Alaska: CONUS_BOUNDS and OUTSIDE_CONUS_BOUNDS in src/grading.js); one
 # stray pin in the Pacific off Mexico made a cell of its own.
+# A place with no pin counts at the mean point of its town's pinned places
+# (same city and state), added to that point's cell by the second INSERT, so
+# the totals are every location the database holds (owner, 2026-12-10: the
+# header read 741,417 while the database held 780,542, the new school and
+# hospital kitchens among the 39k unpinned, since backfills do not geocode).
+# A town with no pinned place stays uncounted until the geocode backlog job
+# places one (1,084 of 39,124 places that day). The unpinned rows are read
+# through the geo index and the town means only for their towns (3.6 s and
+# 1.3M rows read on D1); one CTE over the whole table took 21 s.
 MAP_CELL_DEG = 0.2
 D1_MAP_CELLS_SQL = """\
 CREATE TABLE IF NOT EXISTS map_cells (
@@ -35979,6 +37233,34 @@ INSERT INTO map_cells SELECT gy, gx, ROUND(AVG(lat), 4), ROUND(AVG(lng), 4),
            OR (lat BETWEEN 18.8 AND 22.35 AND lng BETWEEN -160.4 AND -154.7)
            OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9))
   GROUP BY gy, gx;
+INSERT INTO map_cells (gy, gx, lat, lng, n, a, b, c, f)
+  SELECT gy, gx, ROUND(SUM(lat * n) / SUM(n), 4), ROUND(SUM(lng * n) / SUM(n), 4),
+    SUM(n), SUM(a), SUM(b), SUM(c), SUM(f)
+  FROM (SELECT t.lat, t.lng, u.n, u.a, u.b, u.c, u.f,
+          CAST(t.lat * 5 AS INTEGER) - (t.lat * 5 < CAST(t.lat * 5 AS INTEGER)) AS gy,
+          CAST(t.lng * 5 AS INTEGER) - (t.lng * 5 < CAST(t.lng * 5 AS INTEGER)) AS gx
+        FROM (SELECT city, state, COUNT(*) AS n, SUM(vetted_grade = 'A') AS a,
+                SUM(vetted_grade = 'B') AS b, SUM(vetted_grade = 'C') AS c,
+                SUM(vetted_grade = 'F') AS f
+              FROM restaurants INDEXED BY idx_restaurants_geo
+              WHERE lat IS NULL GROUP BY city, state) u
+        JOIN (SELECT city, state, AVG(lat) AS lat, AVG(lng) AS lng FROM restaurants
+              WHERE city IN (SELECT city FROM restaurants INDEXED BY idx_restaurants_geo
+                             WHERE lat IS NULL)
+                AND ((lat BETWEEN 24.3 AND 49.5 AND lng BETWEEN -125.5 AND -66.5)
+     OR (lat BETWEEN 18.8 AND 22.35 AND lng BETWEEN -160.4 AND -154.7)
+     OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9))
+              GROUP BY city, state) t
+          ON t.city = u.city AND t.state = u.state)
+  WHERE true GROUP BY gy, gx
+  ON CONFLICT (gy, gx) DO UPDATE SET
+    lat = ROUND((map_cells.lat * map_cells.n + excluded.lat * excluded.n)
+                / (map_cells.n + excluded.n), 4),
+    lng = ROUND((map_cells.lng * map_cells.n + excluded.lng * excluded.n)
+                / (map_cells.n + excluded.n), 4),
+    n = map_cells.n + excluded.n, a = map_cells.a + excluded.a,
+    b = map_cells.b + excluded.b, c = map_cells.c + excluded.c,
+    f = map_cells.f + excluded.f;
 """
 
 # /api/cities reads this precomputed index instead of grouping the whole
@@ -36129,11 +37411,12 @@ _D1_BLEND = f"ROUND(SUM(s * {_D1_WEIGHT}) / SUM({_D1_WEIGHT}))"
 
 def _d1_reopening_sql(events, now_iso):
     """SQL for this file's reopenings, run after its scored rows and the
-    restaurant upsert: each reopening as an inspection row scored from the
-    stored entries before it, then every place whose newest entry is now a
-    reopening takes its letter. events: [(restaurant id, record)]. Returns
-    (insert statements, restaurant update statements, restaurant ids).
-    Idempotent: a re-run scores each reopening from the same history."""
+    restaurant upsert: each reopening whose newest stored visit before it is
+    an F as an inspection row at REOPENING_SCORE (one that is not is left out,
+    and a row an earlier rule stored for it removed), then every place whose
+    newest entry is now a reopening takes its letter. events: [(restaurant
+    id, record)]. Returns (insert statements, restaurant update statements,
+    restaurant ids). Idempotent: a re-run reads the same history."""
     out, updates, ids = [], [], []
     for rest_id, rec in events:
         day = str(rec.get('inspection_date') or '')[:10]
@@ -36143,19 +37426,15 @@ def _d1_reopening_sql(events, now_iso):
         q_rid, q_day, q_id = _sql_quote(rest_id), _sql_quote(day), _sql_quote(insp_id)
         prior = (f"restaurant_id = {q_rid} AND id != {q_id} AND (inspection_date < {q_day} "
                  f"OR (inspection_date = {q_day} AND COALESCE(inspection_type,'') != '{REOPENING_TYPE}'))")
-        grade_score = (
-            "(SELECT CASE WHEN n = 0 OR latest < 70 OR ws < 70 THEN {F} WHEN ws < 80 THEN {C} "
-            "WHEN ws < 90 THEN {B} ELSE {A} END FROM (SELECT COUNT(*) AS n, "
-            "MAX(CASE WHEN rn = 1 THEN s END) AS latest, " + _D1_BLEND + " AS ws "
-            "FROM (" + _d1_entries_sql(prior) + ") WHERE rn <= 3))"
-        ).format(**REOPENING_SCORES)
+        after_f = ("COALESCE((SELECT s FROM (" + _d1_entries_sql(prior) + ") WHERE rn = 1) < 70, 0)")
+        out.append(f"DELETE FROM inspections WHERE id = {q_id} AND NOT {after_f};\n")
         out.append(
             "INSERT INTO inspections (id,restaurant_id,inspection_date,risk_score,original_score,"
             "inspection_type,results,violations,source_id,source_url) "
-            f"SELECT {q_id},{q_rid},{q_day},{grade_score},NULL,{_sql_quote(REOPENING_TYPE)},"
+            f"SELECT {q_id},{q_rid},{q_day},{REOPENING_SCORE},NULL,{_sql_quote(REOPENING_TYPE)},"
             f"{_sql_quote(REOPENING_RESULT)},'[]',"
             f"{_sql_quote(str(rec.get('source_id') or '').strip())},{_sql_quote(rec.get('source_url') or '')} "
-            f"WHERE EXISTS (SELECT 1 FROM restaurants WHERE id = {q_rid}) "
+            f"WHERE EXISTS (SELECT 1 FROM restaurants WHERE id = {q_rid}) AND {after_f} "
             "ON CONFLICT(id) DO UPDATE SET risk_score=excluded.risk_score, "
             "source_url=COALESCE(NULLIF(excluded.source_url,''),inspections.source_url);\n")
         if rest_id not in ids:
@@ -37168,6 +38447,7 @@ def main():
             (('albuquerque', 'abq'), ABQ_GROUP, fetch_albuquerque),
             (('newhampshire',), NH_GROUP, fetch_new_hampshire),
             (('fresno',), FRES_GROUP, fetch_fresno),
+            (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),
             (('dhd10',), HH_PORTALS['dhd10']['group'], fetch_dhd10),

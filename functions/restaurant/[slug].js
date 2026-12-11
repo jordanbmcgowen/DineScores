@@ -29,7 +29,8 @@ import {
 import { INSPECTION_HISTORY_ORDER } from '../_lib/inspection_order.js';
 import { inspectionTimeline, isReopening } from '../../src/inspectionTimeline.js';
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
-import { inspectorNotes } from '../../src/findings.js';
+import { inspectorNotes, inspectionFindings } from '../../src/findings.js';
+import { detailsSource, agencyStart } from '../../src/detailsRequest.js';
 import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
 
@@ -237,6 +238,22 @@ export async function nearbyRestaurants(db, row) {
   }
 }
 
+/**
+ * The findings paragraph for a scored visit with no stored lines. A
+ * department that publishes scores only says so, and how to ask for the
+ * report (src/detailsRequest.js); one that posts findings elsewhere is
+ * linked; the rest point at the official record.
+ */
+export function lostPointsNote(where, reportUrl, date, official) {
+  if (where && where.how === 'request') {
+    return `<p>This visit lost points, but the health department doesn't list what for online. To see what was cited, ask ${esc(where.agency)} for the inspection report through ${esc(where.channel)}, with the restaurant's name and address and the visit date (${esc(date)}): <a href="${esc(where.url)}" rel="nofollow noopener"${official('records_request')}>request the report</a>.</p>`;
+  }
+  if (where && where.how === 'online') {
+    return `<p>Details for this inspection aren't on DineScores. ${esc(agencyStart(where))} posts each inspection's findings on its own site: <a href="${esc(where.url)}" rel="nofollow noopener"${official('department_search')}>search for this restaurant there</a>.</p>`;
+  }
+  return `<p>Details for this inspection aren't on DineScores. The health department's own record may show what was cited${reportUrl ? `: <a href="${esc(reportUrl)}" rel="nofollow noopener"${official('page_findings')}>open the official record</a>` : ''}.</p>`;
+}
+
 function formatMiles(miles) {
   if (!Number.isFinite(miles) || miles < 0.05) return 'Under 0.1 mi';
   return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
@@ -271,7 +288,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const date = formatDate(row.inspection_date);
   const summaries = parseJson(row.summaries, []).slice(0, VIOLATION_ROWS);
   // The newest visit is a reopening clearance with no score of its own,
-  // graded one letter above the grade before it (2026-12-10).
+  // graded as a C after the closure (2026-12-10).
   const reopened = (history || []).some(h => h.inspection_date === row.inspection_date && isReopening(h));
   const path = restaurantPath(row.id, row.name);
   const place = [city, state].filter(Boolean).join(', ');
@@ -282,25 +299,37 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const kindLabel = kind ? FACILITY_KINDS[kind] : '';
 
   const title = `${name}${place ? `, ${place}` : ''} Health Inspection${grade ? `: Grade ${grade}` : ''} | DineScores`;
+  // The last scored inspection's stored lines. With no summary phrases, its
+  // own lines are listed; with neither, a score under 100 means it lost
+  // points for findings DineScores does not hold (a score-only source, or
+  // an older visit read before its lines were), which is not a clean report.
+  const gradeReport = (history || []).find(h => h.inspection_date === row.inspection_date);
+  const gradeLines = gradeReport ? parseJson(gradeReport.violations, []) : [];
+  const lineFindings = summaries.length ? [] : inspectionFindings(gradeLines).slice(0, VIOLATION_ROWS);
+  const shown = summaries.length ? summaries : lineFindings;
+  const latestScore = Number.isFinite(row.risk_score) ? row.risk_score : gradeReport?.risk_score;
+  const lostPoints = Number.isFinite(latestScore) && latestScore < 100;
+  const reportUrl = (gradeReport && gradeReport.source_url) || row.source_url || '';
+  const evp = restaurantEvParams(row);
+  const official = via => evAttrs('official_record', { ...evp, via });
   const description = grade
-    ? `${name} at ${row.address || place} has a DineScores grade of ${grade} (${score}/100) from official health inspection records. ${reopened ? `Cleared to reopen ${date}.` : `Last scored inspection ${date}${summaries.length ? `, ${summaries.length} violation${summaries.length === 1 ? '' : 's'} noted` : ', no violations noted'}.`}`
+    ? `${name} at ${row.address || place} has a DineScores grade of ${grade} (${score}/100) from official health inspection records. ${reopened ? `Cleared to reopen ${date}.` : `Last scored inspection ${date}${shown.length ? `, ${shown.length} violation${shown.length === 1 ? '' : 's'} noted` : lostPoints ? '' : ', no violations noted'}.`}`
     : `Health inspection history for ${name}${place ? ` in ${place}` : ''} from official health department records.`;
 
   const violations = reopened
-    ? `<p>The health department cleared this place to reopen on ${esc(date)}. It published no score or findings for that visit, so DineScores counts it one letter above the grade before it (<a href="/about/#reopenings">how reopenings are graded</a>). The inspections before it are listed below.</p>`
-    : summaries.length
-    ? `<ul>${summaries.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
+    ? `<p>The health department cleared this place to reopen on ${esc(date)}. It published no score or findings for that visit, so DineScores counts it as a C, the grade a place reopens at after a closure (<a href="/about/#reopenings">how reopenings are graded</a>). The inspections before it are listed below.</p>`
+    : shown.length
+    ? `<ul>${shown.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
+    : lostPoints
+    ? lostPointsNote(detailsSource({ source: row.source, source_url: reportUrl }), reportUrl, date, official)
     : '<p>A clean report: the inspector cited nothing at the last scored inspection.</p>';
   // The inspector's general notes on that inspection, in full (the stored
   // lines' 'note' tier; a note counted as a finding is in the summaries).
-  const gradeReport = (history || []).find(h => h.inspection_date === row.inspection_date);
-  const notes = gradeReport ? inspectorNotes(parseJson(gradeReport.violations, [])) : [];
+  const notes = inspectorNotes(gradeLines);
   const notesSection = notes.length
     ? `<h2>Inspector's notes</h2>\n<ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
     : '';
 
-  const evp = restaurantEvParams(row);
-  const official = via => evAttrs('official_record', { ...evp, via });
 
   const timeline = inspectionTimeline(history, followups);
   const historyTable = timeline.length

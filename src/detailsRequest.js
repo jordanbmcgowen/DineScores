@@ -1,0 +1,152 @@
+/**
+ * Where to get the findings of a visit DineScores holds no lines for, for
+ * the health departments that publish a score online and nothing else
+ * (owner, 2026-12-10: keep saying the department does not list them online,
+ * and make it clear how a reader can ask for them).
+ *
+ * how 'request': the department shares its inspection reports only through
+ * a public records request; `url` is its request portal (or the page that
+ * explains how to file one).
+ * how 'online': the department does post each inspection's findings, on a
+ * site DineScores does not read yet; `url` is that site's search.
+ *
+ * Matched on the record's source label (`src` in data.js and the API,
+ * `source` in D1); the source URL is the fallback, for rows written before a
+ * label changed. Every URL was opened on 2026-12-10. Pure: the card
+ * (InspectionModal.jsx) and the restaurant page (functions/restaurant) share
+ * it. Tests: node tests/test_details_request.mjs
+ */
+
+export const DETAILS_SOURCES = [
+  {
+    sources: ['Arlington Open Data'],
+    urlPrefix: 'https://opendata.arlingtontx.gov/',
+    how: 'request',
+    agency: 'the City of Arlington',
+    channel: 'an open records request',
+    url: 'https://arlingtontx.govqa.us/WEBAPP/_rs/SupportHome.aspx',
+  },
+  {
+    // The scores site itself says full reports come through this system.
+    sources: ['City of El Paso Public Health'],
+    urlPrefix: 'https://foodscores.elpasotexas.gov/',
+    how: 'request',
+    agency: 'the City of El Paso',
+    channel: 'an open records request',
+    url: 'https://elpaso.govqa.us/WEBAPP/_rs/SupportHome.aspx',
+  },
+  {
+    sources: ['Williamson County and Cities Health District'],
+    urlPrefix: 'https://www.wcchd.org/',
+    how: 'request',
+    agency: 'the Williamson County and Cities Health District',
+    channel: 'a public information request',
+    url: 'https://www.wcchd.org/how_do_i/inforequest.php',
+  },
+  {
+    sources: ['Waco-McLennan County Public Health District'],
+    urlPrefix: 'https://www.waco-texas.com/Departments/Health-District',
+    how: 'request',
+    agency: 'the City of Waco',
+    channel: 'an open records request',
+    url: 'https://wacotx.mycusthelp.com/WEBAPP/_rs/SupportHome.aspx',
+  },
+  {
+    sources: ['Denton Open Data'],
+    urlPrefix: 'https://data.cityofdenton.com/',
+    how: 'request',
+    agency: 'the City of Denton',
+    channel: 'a public information request',
+    url: 'https://dentontx.mycusthelp.com/WEBAPP/_rs/SupportHome.aspx',
+  },
+  {
+    sources: ['Lewisville Environmental Health'],
+    urlPrefix: 'https://eservices.cityoflewisville.com/healthinspectionscores',
+    how: 'request',
+    agency: 'the City of Lewisville',
+    channel: 'a public records request',
+    url: 'https://cityoflewisville.justfoia.com/publicportal/home/newrequest',
+  },
+  {
+    sources: ['San Bernardino County Environmental Health Services'],
+    urlPrefix: 'https://ehscsp.dph.sbcounty.gov/',
+    how: 'request',
+    agency: 'San Bernardino County',
+    channel: 'a public records request',
+    url: 'https://sanbernardinocounty.nextrequest.com/',
+  },
+  {
+    sources: ['Alabama Department of Public Health'],
+    urlPrefix: 'https://foodscores.state.al.us/',
+    how: 'request',
+    agency: 'the Alabama Department of Public Health',
+    channel: 'an open records request',
+    url: 'https://adph.nextrequest.com/',
+  },
+  {
+    sources: ['City of Albuquerque Environmental Health Department'],
+    urlPrefix: 'https://www.cabq.gov/environmentalhealth',
+    how: 'request',
+    agency: 'the City of Albuquerque',
+    channel: 'a public records request',
+    url: 'https://nextrequest.cabq.gov/',
+  },
+  {
+    // The portal pages carry the county's score and no observation.
+    sources: ['Somerset County NJ Health Dept'],
+    urlPrefix: 'https://inspections.myhealthdepartment.com/scdoh/',
+    how: 'request',
+    agency: 'Somerset County',
+    channel: 'an OPRA (public records) request',
+    url: 'https://www.somersetcountynj.gov/about/open-public-records-act/request-for-public-records',
+  },
+  {
+    // Lines ship for the inspections the city counts as failed; the rest
+    // are published as a score.
+    sources: ['Louisville Metro Open Data'],
+    urlPrefix: 'https://data.louisvilleky.gov/',
+    how: 'request',
+    agency: 'Louisville Metro',
+    channel: 'an open records request',
+    url: 'https://louisvillemetrogov-ky.nextrequest.com/',
+  },
+  {
+    // The open data set has scores only; the department's own portal has
+    // every inspection's findings (not read yet: its ids differ).
+    sources: ['Austin Open Data'],
+    urlPrefix: 'https://datahub.austintexas.gov/',
+    how: 'online',
+    agency: 'Austin Public Health',
+    url: 'https://inspections.myhealthdepartment.com/aph',
+  },
+  {
+    sources: ['Sacramento County Open Data'],
+    urlPrefix: 'https://data.saccounty.gov',
+    how: 'online',
+    agency: 'Sacramento County',
+    url: 'https://inspections.myhealthdepartment.com/sacramento',
+  },
+];
+
+/**
+ * The entry for a record ({ src, url } in the card's compact shape, or
+ * { source, source_url } as D1 stores it), or null when its department
+ * publishes findings or is not listed.
+ */
+export function detailsSource(record) {
+  if (!record) return null;
+  const src = String(record.src ?? record.source ?? '').trim();
+  const url = String(record.url ?? record.source_url ?? '').trim();
+  if (src) {
+    const bySource = DETAILS_SOURCES.find(e => e.sources.includes(src));
+    if (bySource) return bySource;
+  }
+  if (url) return DETAILS_SOURCES.find(e => url.startsWith(e.urlPrefix)) || null;
+  return null;
+}
+
+/** "Agency" with a capital first letter, for the start of a sentence. */
+export function agencyStart(entry) {
+  const a = String(entry?.agency || '');
+  return a ? a[0].toUpperCase() + a.slice(1) : '';
+}

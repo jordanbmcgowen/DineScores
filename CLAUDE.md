@@ -106,7 +106,9 @@ Baltimore City MD (the Health Department's own reports) and, since
 Hampshire statewide (DHHS Food Protection; not the 15 self-inspecting
 towns: Manchester, Nashua, Concord, Portsmouth, Dover, Keene ...)
 and Fresno County CA (Fresno, Clovis, Sanger, Selma, Reedley; the
-county's inspection report PDFs)
+county's inspection report PDFs) and, since 2026-12-10, University Park
+TX (Dallas County's reports, filed by the town; not Highland Park, which
+posts nothing)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -181,6 +183,11 @@ Cloudflare Pages builds on deploy, serves public/
   cell donuts (their own clustered source, the records' layers hidden) and
   the header sums the cells in view; the grade filter applies to the cells.
   Before this the whole country read "60,347 restaurants" (2026-12-07).
+  Since 2026-12-10 a place with no pin counts at its town's mean point (a
+  second INSERT, through the geo index; owner: the header read 741,417 of
+  780,542, the new school and hospital kitchens among the unpinned) and the
+  header says "N locations", restaurants and those kitchens together. A town
+  with no pinned place stays out until the geocode backlog places one.
   Every area request (`fetchBboxFromApi`, the search box's nearby `bbox`)
   is snapped outward to a grid of at least 0.05 degrees (`src/areaGrid.js`,
   `node tests/test_area_grid.mjs`), so the box around a GPS fix never
@@ -201,22 +208,58 @@ Cloudflare Pages builds on deploy, serves public/
   (code citations and item numbers stripped from the verbatim; pure, `node
   tests/test_finding_text.mjs`); the inspector's full text opens on tap.
   The track record and the findings were one panel from 2026-12-07 (owner's
-  ask; no date chips). Every inspection is selectable (the bars, the
+  ask; no date chips). Since 2026-12-10 the tiles have no headline ("Findings
+  not published online", "Last scored visit: 2 issues") and the bars no
+  sentence under them ("Rated A on all 2 inspections on file."): the owner
+  called both redundant, so the tiles panel shows only when there are tiles. Every inspection is selectable (the bars, the
   "Every inspection" rows) and "What they found"
   shows that inspection's own lines from `/history`, newest by default
   (`src/findings.js`, `node tests/test_findings.mjs`): every line, with its
   severity, not only the summary phrases, so an A that cited eight items
   shows eight findings. An inspection with no line says whether it was a
-  clean 100 or a department that publishes no detail (`emptyFindingsNote`).
+  clean 100; one that lost points says its details are not on DineScores
+  and links the department's record (`emptyFindingsNote`; owner, 2026-12-10:
+  never claim the department lists nothing, older visits were often read
+  before their lines were). For a department that publishes scores only
+  (Arlington, El Paso, Williamson County, Waco, Denton, Lewisville, San
+  Bernardino County, Alabama, Albuquerque, Somerset County NJ, Louisville
+  outside its failed inspections) the note says the department does not
+  list them online and links its public records request portal (owner,
+  2026-12-10); for one that posts findings on a site we do not read yet
+  (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
+  source label, then source URL; `node tests/test_details_request.mjs`;
+  `official_record` via `records_request` / `department_search`). Drop a
+  source from the table once its findings ship. The restaurant page does the same, and lists
+  the inspection's own lines when it has no summary phrases.
   Headings, names and grade letters use Bricolage Grotesque (`font-display`,
   self-hosted via @fontsource), body text Inter. Every surface has a dark
   variant (the moon/sun toggle, `html.dark`).
+  The logo (owner's pick, 2026-12-11) is a teal shield holding a white
+  check whose long stroke ends in a small fork, beside "Dine" plus
+  "Scores" in teal. One drawing at every size, the favicon included (the
+  owner turned down a plain-check cut for small sizes): `BrandMark.jsx`
+  (map header), `BRAND_MARK` in `functions/_lib/seo.js` (page header), the
+  loading screen in `index.html`, `scripts/brand/social-card.html`, the
+  `static/` favicons and icons and the masters in `docs/brand/logo-*.svg`.
+  Change them together.
   Each grade has its own color and word (`GRADE_META` in
   `GradeBadge.jsx`: A Safe green, B Good yellow with dark ink, C Caution
   orange, F Avoid red); B and C shared one amber until 2026-11-27, so an 89
   looked like a 70. Cluster donuts carry a segment per grade and the filter
   rail one chip per letter (letter only on phones, so all four fit beside
-  "Low scores near me"). Search suggestions rank nearest to the map's centre
+  "Low scores near me"). Grade letters are centred optically, not by
+  their font box (owner, 2026-12-10: B, C and F sat up and to the left
+  in their circles, F by 3 px on a pin; `src/letterCentering.js`, `node
+  tests/test_letter_centering.mjs`). A map pin's letter is drawn on a
+  canvas in the device's own font, so `makeLetterIcon` measures the ink
+  it drew and moves it until 0.7 of its centroid plus 0.3 of its ink box
+  sits on the disc centre (A stays where it was). The card, list and
+  chip letters (`GradeLetter` in `GradeBadge.jsx`) are Bricolage
+  Grotesque, so a fixed nudge per letter does it, plus `.grade-letter`
+  (CSS `text-box: trim-both cap alphabetic`) so the flex box centres the
+  capital, not the font's ascent and descent (Firefox lacks it and keeps
+  the old placement). Re-measure the nudges if the font or weight
+  changes. Search suggestions rank nearest to the map's centre
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
@@ -348,7 +391,8 @@ Cloudflare Pages builds on deploy, serves public/
   send events too, from links marked with `evAttrs` (`functions/_lib/seo.js`;
   one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
   `restaurant_page`, `city_page`), `official_record` (via `page`,
-  `page_history`, `page_followup`) and `select_restaurant` (via `nearby`,
+  `page_history`, `page_followup`, `page_findings`, `records_request`,
+  `department_search`) and `select_restaurant` (via `nearby`,
   `same_city`, `city_lowest`, `city_perfect`, `city_recent`, `state_page`); the map's
   `view_report` from a `#r/` link says `restaurant_page`, `site_page` or
   `shared_link` (`deepLinkVia`, from the referrer's host and path). Key
@@ -366,7 +410,20 @@ Cloudflare Pages builds on deploy, serves public/
   `functions/api/contact.js`, which stores the message in D1
   `contact_messages` (topic, message, optional email, report link,
   restaurant, page, time, status 'new'; NEVER the IP, used only in memory
-  for the 5-a-minute rate limit). A grade report must carry a link to the
+  for the 5-a-minute rate limit). Any non-empty message is accepted: a
+  5-character minimum refused "test" with a plain line of text under the
+  button, which read as "the form needs an email" (2026-12-10); errors now
+  show in a red box with the field marked, success in a green one. Once
+  stored, a copy goes by e-mail to contactform@dinescores.com (Email
+  Routing forwards it to the owner) through Cloudflare Email Sending's REST
+  API (`functions/_lib/contact_email.js`; Pages Functions have no
+  send_email binding), after the answer via waitUntil, with the sender's
+  address as reply-to. It runs only when the Pages secret
+  `CONTACT_EMAIL_TOKEN` (API token, Account > Email Sending: Edit) is set
+  and dinescores.com is onboarded to Email Sending; `CONTACT_EMAIL_TO`,
+  `CONTACT_EMAIL_FROM`, `CF_ACCOUNT_ID` and `CONTACT_EMAIL_DAILY_MAX` (100)
+  override the defaults. A failed send logs only its HTTP status and error
+  code, never the message. A grade report must carry a link to the
   health department's own report; a dinescores.com link is refused
   (`validateContact`, `functions/_lib/contact.js`, which also builds the
   form and its script: `?topic=` and `?restaurant=` prefill it). Brakes: a
@@ -464,6 +521,20 @@ middleware.
   (`_MHD_PORTAL_BLOCKED` — first exhausted 403 retry on a SEARCH skips the
   portal's remaining jurisdictions) and `--deadline-minutes` (past the
   budget, remaining fetch groups are skipped and outputs still get written).
+  - **A data.js change on main during a run is merged, not lost**
+    (2026-12-10). data.js is one line, so any pull request or storefront
+    apply that patched it while a run was going made the run's `git pull
+    --rebase` conflict after D1 had already taken the rows: the school and
+    hospital backfill run 48484507907 lost its data.js and Jev cache to
+    three PRs that way. The pipeline step writes `--output-records
+    /tmp/run_records.json.gz`, and `scripts/push_refresh_commit.sh` rebases
+    and pushes: on a data.js conflict it takes main's file and merges the
+    run's records into it again (`--input-records`, nothing fetched, Jev not
+    asked again), a freshness-file conflict gets a three-way JSON merge
+    (`scripts/merge_json_3way.py`: each side's own changes, the run's value
+    where both changed), any other conflict aborts as before; a push that
+    loses a race is retried, three tries. Tests:
+    `tests/test_push_refresh_commit.py`.
   - **A green job used to mean nothing about coverage** (2026-09-06 through
     2026-10-04 every scheduled run shipped 0 records for DFW, Portland, the
     CO Front Range, Utah County, Yolo and Las Vegas and still passed). The
@@ -1351,6 +1422,31 @@ read yet. The ones worth building next:
   lines checked identical). A new source that prints form titles with pest
   words needs either a neutral heading or an entry in
   `CITED_PEST_ITEM_TITLES`.
+- **Advice after "Corrective Action(s):" is not a finding** (2026-12-10,
+  owner's example: a Mills WY donut shop showed the red Pests tile because
+  the Casper-Natrona advice under its dirty-shelf line says "... attract
+  insects and rodents"). The keyword chips, the regex summaries, the
+  pest / sewage text rule and `jev_reader.names_vermin` read
+  `finding_text()` (`findings_only` for joined text; `findingText` in
+  `src/grading.js`): after the label, a sentence that says what the code
+  wants (shall, must, to prevent, attract, an imperative) and reports
+  nothing seen (observed, was / were, droppings, "a mouse", "the dead
+  roach"; an "if pests are found" clause does not count) is left out;
+  the inspector's own words there stay ("A dead mouse was observed on a
+  trap", "PIC removed the squashed dead roach"). Cutting everything after
+  the label lost real findings in Philadelphia, Summit County and VDH
+  lines. The stored and shown line keeps the advice, Jev is still sent the
+  whole line (cache keys unchanged). The keyword category
+  (`classify_violation`), which sets a keyword-scored source's tier, reads
+  the finding too since the owner's decision of 2026-12-10, and the
+  portals whose advice it misread most (Virginia, Wyoming) moved to their
+  form items the same day (the form-item invariant below). Stored
+  rows were healed with `scripts/advice_heal.py` on a full `export-d1.yml`
+  export (seed `data/d1_seed_2026-12-10_advice_heal.sql.gz`: 520 rows,
+  guarded like `jev_regrade.py`; a row changes only when the old readers
+  reproduce its stored chips, summaries and grade). Tests:
+  `tests/test_advice_text.py`, `tests/test_advice_heal.py`, the shared
+  fixture `tests/fixtures/advice_lines.json`.
 - **Hedgerow portals have no server-side date filter.** Pima's whole
   facility list (5,177 rows, 5 MB) answers only sorted by id (the SPA's own
   name sort 500s) and the county publishes ~16 days late; Mesquite's list
@@ -1460,40 +1556,67 @@ read yet. The ones worth building next:
   every visit; follow-ups carry no score. A scored row whose result is
   'Closed by COA' or 'Fail' is capped at `VERDICT_FAIL_RISK_CAP` (65,
   `ARLINGTON_VERDICT_F_RE`; `original_score` keeps the city's number):
-  until 2026-12-10, 43 closures scored 76 to 95 read as A's and B's.
+  until 2026-12-10, 43 closures scored 76 to 95 read as A's and B's. A
+  'Closed by COA' row with NO score (or 0: only closures carry a 0 there,
+  the lowest real score is 49) is the closure itself, often on a follow-up
+  visit, and ships as an F at 65 with `original_score` None
+  (`ARLINGTON_CLOSED_RE`, `ARLINGTON_UNSCORED_CLOSURE`): skipped, it left
+  the reopening after it following the B before (six places went to an A
+  on 2026-12-10, a Pizza Hut among them; 14 closures at 13 places were
+  stored by `scripts/arlington_closures_migration.py`,
+  `data/d1_seed_2026-12-10_arlington_unscored_closures.sql.gz`).
   `fetch_arlington` ships a blank-score 'Reopened by COA' row as a
   `cleared_to_reopen` follow-up, which the output graded as a reopening
   (next invariant); 'Non Scored Followup' rows still ship nothing. Such
   rows have no page of their own: the follow-up links to the dataset
   (`FOLLOWUP_DATASET_URLS`, mirrored in `functions/_lib/followups.js`) and
-  is keyed by restaurant and date. Arlington is in `LATE_POSTING_GROUPS`
+  is keyed by restaurant and date. The layer never says WHY a place was
+  closed; the city's spokesperson tells the Star-Telegram's weekly Arlington
+  roundups, which named a reason for 11 of the 35 places closed in the year to
+  2026-12-10: ten hazards found that day (roaches at four, backed-up drains,
+  dead coolers, no water at the handwash sinks, food out of temperature) and
+  one that was not (Cafe Bali, 2026-08-24: nobody on site for a scheduled
+  follow-up). Such a closure goes in `ARLINGTON_NOT_HEALTH_CLOSURES` and
+  changes no grade (owner's rule: only a closure for a hazard is an F;
+  `scripts/arlington_not_health_closures.py`,
+  `data/d1_seed_2026-12-10_z_arlington_not_health_closures.sql.gz`, named to
+  load after the day's closure and reopening seeds). Arlington is in `LATE_POSTING_GROUPS`
   (a 2026-11-18 pass was posted after the window moved on; ~140 of a
   year's 3,400 scored visits were missing until
   `data/d1_seed_2026-12-03_arlington_reread.sql.gz`).
-- **An unscored reopening is one of the three graded visits, one letter up**
-  (owner decision 2026-12-10, replacing the tag-only rule of 2026-12-02).
-  A `cleared_to_reopen` follow-up (Arlington, the MyHealthDepartment
-  reopening clearances) becomes an inspection of type 'Reopening', result
-  'Cleared to reopen', scored `REOPENING_SCORES` {F 70, C 80, B 90, A 90}
-  from the grade of the history before it (`score_history_grade`). While it
-  is the newest visit the letter is the reopening's and the weighted score is
-  held inside that letter's band (`reopening_grade`); after the next
-  inspection it weighs 30% and 10% like any visit. A same-day closure and
-  reopening: the reopening follows the closure. data.js marks it as an `h`
-  entry `[date, score, 'r']` (`_apply_reopenings`, run on every record in
-  `write_data_js`, so a record tagged `ro` before the rule moves on the next
-  write); D1 stores it as inspection id `<rid>_<YYYYMMDD>_reopen` and
-  re-weights the restaurant from its stored inspections in SQL
-  (`_d1_reopening_sql`, after the restaurant upsert). A reopening that
-  publishes a score or findings is an ordinary inspection. The card, the
-  restaurant page and `/api/v1` list it once: `ungradedFollowups`
-  (`src/inspectionTimeline.js`) drops the clearance a counted reopening
-  stands for. The 30 reopenings stored before the rule and the Arlington
-  closure caps went in through `scripts/reopening_migration.py`
-  (`data/d1_seed_2026-12-10_reopenings.sql.gz`, guarded, checked twice on
-  a copy of the rows). Five Arlington places were reopened with no closure
-  on record (a B before) and went to A by the rule as written. Tests:
-  `tests/test_reopened_tag.py`, `node --test tests/test_public_followups.mjs`.
+- **An unscored reopening after an F counts as a C; after anything else it
+  changes no grade** (owner decisions 2026-12-10, replacing the tag-only
+  rule of 2026-12-02 and, the same afternoon, the "one letter up" rule: "a
+  closure tied to an inspection goes to an F and reopens as a C; a closure
+  for a renovation or something like that should not change the grade"). A
+  `cleared_to_reopen` follow-up (Arlington, the MyHealthDepartment
+  reopening clearances) whose newest visit before it (same-day closures
+  included) scores under 70 becomes an inspection of type 'Reopening',
+  result 'Cleared to reopen', scored `REOPENING_SCORE` (70)
+  (`reopening_score`, `score_reopenings`). A clearance after a visit that
+  is not an F, or with no visit on record, follows a closure no inspection
+  records and stays the "Reopened" tag (`ro`) and its follow-up row; D1
+  deletes a `_reopen` row an earlier rule stored for it. Closures are F's
+  by the verdict caps (65) everywhere a source publishes one, which is what
+  ties a closure to an inspection. While a counted reopening is the newest
+  visit the letter is C and the weighted score is held inside the C band
+  (`reopening_grade`); after the next inspection it weighs 30% and 10% like
+  any visit. A same-day closure and reopening: the reopening follows the
+  closure. data.js marks it as an `h` entry `[date, 70, 'r']`
+  (`_apply_reopenings`, run on every record in `write_data_js`, so a record
+  tagged `ro` before the rule moves on the next write, and an entry an
+  earlier rule counted is taken back); D1 stores it as inspection id
+  `<rid>_<YYYYMMDD>_reopen` and re-weights the restaurant from its stored
+  inspections in SQL (`_d1_reopening_sql`, after the restaurant upsert). A
+  reopening that publishes a score or findings is an ordinary inspection.
+  The card, the restaurant page and `/api/v1` list it once:
+  `ungradedFollowups` (`src/inspectionTimeline.js`) drops the clearance a
+  counted reopening stands for. The 30 reopenings stored before the rule
+  and the Arlington closure caps went in through
+  `scripts/reopening_migration.py`
+  (`data/d1_seed_2026-12-10_reopenings.sql.gz`); with the unscored closures
+  added, all 30 follow an F. Tests: `tests/test_reopened_tag.py`, `node
+  --test tests/test_public_followups.mjs`.
 - **States are two-letter codes on output.** Portals sometimes spell the
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
   (city, state) buckets and skipped the state's coordinate box;
@@ -1521,8 +1644,9 @@ read yet. The ones worth building next:
   `BOSTON_NOT_INSPECTED`. Stored rows were regraded the same day with
   `scripts/grading_regrade.py` (history export of the eight sources plus the
   full export; guarded seed and data.js patch). Still keyword-scored:
-  Cincinnati, Virginia, Houston, Chicago, NYC, San Francisco, Delaware,
-  Utah County (Cuyahoga moved to Ohio's form items on 2026-11-30, below).
+  Cincinnati, Houston, Chicago, NYC, San Francisco, Delaware (Cuyahoga
+  moved to Ohio's form items on 2026-11-30, Virginia and Utah County to
+  the FDA form's items on 2026-12-10, both below).
 - **Ohio's Standard Inspection Report is scored on its form items, each
   item once.** Every Ohio health district on the MyHealthDepartment portal
   prints the same state form and no score: a line is 'NN: 3717-1-xx.x(...)
@@ -1587,6 +1711,37 @@ read yet. The ones worth building next:
   fee-exempt kitchens go by permit type. `metro` is ''. Sample
   (2026-11-30, 174 routine and follow-up reports): A 167, B 3, C 2, F 2
   (one by score, one a recorded mouse-droppings line).
+- **Virginia, Utah County, Montana, Wyoming and Hawaii are scored on the
+  FDA form's items, each item once** (owner decision 2026-12-10). These
+  MyHealthDepartment portals publish a line as 'NN: [section] <words>
+  [Corrective Actions: <advice>]' under the form's item number, and were
+  keyword-scored until then: the keyword tier matched the Food Code tier
+  of the cited section on 30.8% of lines (36.4% on the finding alone),
+  the form item's usual tier on 85-91%, and the keywords read the
+  department's advice ("... to prevent contamination") as the finding.
+  The 33 VDH districts (`_mhd_va_district`), Utah County, Montana,
+  Casper-Natrona and Hawaii print the 2017 form: `'tiers': 'wv-form'`
+  (the Food Code section's tier where a line cites one, else the item's;
+  Virginia's smoking-law item 99, '15.2-2825', stays on keywords).
+  Cheyenne-Laramie and Teton County print the 2013 form: `'tiers':
+  'fda13-items'` (`_fda13_item_tier`: the 2013 item mapped to the 2017
+  one by `fda2013_item_tier`, plumbing item 49 core unless the words name
+  backflow). None of them publishes a score the site trusts (Utah
+  County's demerits run harsh, the rest send none), so each item counts
+  once at its most severe line, 100 - 5P - 2PF - C. Hawaii's placards
+  still cap (yellow 79, red 65). `8-304.11(A)` (posting the
+  permit, which Utah County files under item 1) is core in
+  `PA_CODE_TIERS`. The 2013 mapping was one item off for items 4-27 until
+  the same day (PR #176: 2-3 map to n+1, 4-54 to n+2), which also moved
+  Philadelphia and Taney County lines. Stored rows were regraded with
+  `scripts/form_item_regrade.py` on a per-source history export (Cuyahoga's
+  rule: a score is recomputed only when the stored tiers reproduce it, a
+  text-forced F stays), seed
+  `data/d1_seed_2026-12-10_form_item_regrade.sql.gz` plus data.js: over
+  11,051 places, B to A 836, C to B 306, F to C 127, F to B 111, C to A
+  79, A to B 43, B to C 12, F to A 5, C to F 2; F's Utah County 79 to 24,
+  Teton 25 to 8, Norfolk 24 to 6, Richmond 23 to 3, Montana 17 to 6.
+  Tests: `tests/test_form_item_tiers.py`, `tests/test_form_item_regrade.py`.
 - **A portal tenant whose reports almost never show a finding is not
   publishing its findings.** `'clean_share_max': 0.9` (the West Virginia and
   Ohio districts; `_mhd_check_clean_share`): when over 90% of at least
@@ -2304,6 +2459,43 @@ read yet. The ones worth building next:
   COO / Permit, or "Results: Permit Issued", no Points) are not
   inspections: both are left out, never held. `FL_DETAILS=0` / `SC_DETAILS=0` skip the
   reads. Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+- **Fairfax County VA is read from one report PDF per inspection, dated in
+  Eastern time** (2026-12-10). `fetch_fairfax` reads the county's ArcGIS
+  layers (layer 0 places, layer 1 inspections since December 2024, routine
+  visits only); until then only the result shipped, as a made-up score
+  (Passed 95, Partial Pass 80, Failed 55, Self Closed 45), and every Fairfax
+  place showed "details aren't on DineScores". Each row's `WEBSITE_LINK`
+  answers the inspection's report from the county's Accela site, a three-
+  to-seven-page PDF (`_ffx_report`): the FDA form's IN / OUT grid (56
+  items, 29 on a risk factor inspection), then "The following are Priority
+  / Priority Foundation / Core violations:" and each cited provision with
+  its form item, the Observation (the department's sentence and the
+  inspector's words) and a Corrective Action (never shipped), then
+  COMMENTS (notes, standard sentences dropped by `FFX_NOTE_DROP_RE`, a
+  whole-sentence match). No score is published: each form item once at its
+  most severe tier, 100 - 5P - 2PF - C; Failed, Failed - Self Closed, a
+  8-404.11 voluntary closure or a 46.38 permit suspension caps at 65.
+  Partial Pass is not capped (it means a follow-up was required). A report
+  is unread (dropped and held per inspection) unless its number and date
+  are the row's, its pages are all there, its grid reads, its header's
+  out-of-compliance counts are the grid's and every item the grid marks
+  OUT is cited (a citation under an item marked IN ships: a closure filed
+  under item 1, a corrected core item); given up, the result ships alone
+  as before. Accela answers an HTML error page for some reports on every
+  try (2 of 73 sampled): held, then given up. The layer's INSPECTIONDATE is
+  the UTC moment the report was finished, so an evening report carried the
+  next day's date until 2026-12-10 (5 of 71 sampled); `_us_eastern_date`
+  gives the county's date, which is the report's. Sample of 71 reports:
+  Passed 100 to 77, Partial Pass 96 to 54, Self Closed under 65. Tests:
+  `tests/test_fairfax.py`.
+- **The PDF text reader splits BT / ET outside strings** (2026-12-10).
+  `_oc_pdf_text_rows` used `BT(.*?)ET`, which ended a text block at the
+  'ET' inside a capital word (FETA, SAFETY, STREET, PROMETRIC) and lost the
+  rest of the line. `_pdf_text_blocks` tokenizes strings first and gives
+  each block's offsets, which `carry_font` (University Park) needs to read
+  a Tf set between blocks. It is the reader of South Carolina, Orange
+  County, Sonoma, Vermont, Fresno, the Montana printable grid, Fairfax and
+  University Park.
 - **A history backfill chunk ends at `until_date` and never touches
   holds.** `refresh-data.yml`'s `until_date` input sets
   `BACKFILL_UNTIL_DATE` (`_backfill_until`; `NC_`, `FL_`, `SC_UNTIL_DATE`
@@ -2871,6 +3063,27 @@ read yet. The ones worth building next:
   raises. Every run ships `KY_REREAD_DAYS` (45) back, no holds. First full
   read (2026-12-03): 28,098 rows, 17,305 inspections in the year, A 97%,
   F 6 (Kentucky's scores are lenient: a deduction per item).
+- **Louisville ships the official score, and lines only for the
+  inspections the city counts as failed** (2026-12-10). `fetch_louisville`
+  reads FoodServiceData (each place's last ~3 inspections, score and
+  grade, no lines; the bulk violations layer stopped in 2022-02) and joins
+  `LOUISVILLE_FAILED_LAYER` ("Inspection Violations of Failed
+  Restaurants", updated daily, rows since 2021-12) by InspectionID: each
+  cited item with its critical Y / N (priority / core, a label only:
+  `SOURCE_TIER_SOURCES`) and the inspector's comment. It covers about 270
+  of a year's 6,800 inspections under 100, most of those under 90, and is
+  not always every item (a one-line inspection can be 13 points down), so
+  the score is never recomputed. The comment ships as the line: its
+  English half when it is written in both languages, and the sewage
+  item's sentence ("Sewage and waste water not disposed of ...") worded
+  on waste water (`_LOU_SEWAGE_SENTENCE_RE`), so only the inspector's own
+  words ("sewage backup") reach the text rule; with no comment the item's
+  title ships (pest and sewage titles in the registered wording). An
+  unreadable lines layer raises (the group goes red, nothing ships), and
+  every run re-reads `LOUISVILLE_REREAD_DAYS` (14) so late-posted lines
+  reach the record. First read (since 2025-12-01): 273 of 11,001
+  inspections with lines, 20 F's by the text rule, all recorded roaches,
+  mice or sewage. Tests: `tests/test_louisville.py`.
 - **Marion County IN (Indianapolis) states a severity per citation and no
   score.** `fetch_marion_in` (`hhcwebfood.hhcorp.org`, group 'Marion
   County IN', slugs `indianapolis`, Sundays): `/Accela/GetMapRecords` is
@@ -3298,10 +3511,11 @@ read yet. The ones worth building next:
   start with '*'; an item with no words ships its title (vermin and sewage
   in the registered wording). Unread and held: pages missing (the footers'
   'Page N of M' against the pages read), an item both cited and in
-  compliance, no date. About one report in twelve prints its first page's
-  visit row, Time In and permit type in a font the reader cannot decode:
-  the footer dates it, but with no permit type it cannot be told from a
-  school or jail kitchen and ships nothing (not held). Only 'Permanent
+  compliance, no date. A report whose permit type does not read cannot be
+  told from a school or jail kitchen and ships nothing (not held); until
+  2026-12-10 that was about one in twelve, because the PDF reader ended a
+  text block at the 'ET' inside a capital word (PROMETRIC, STREET), fixed in
+  `_pdf_text_blocks`. Only 'Permanent
   Food Facility - ' types ship, not school cafeterias, commissaries,
   markets, satellite or CalCode-water permits. A report with neither
   section (a business found closed) ships nothing. No holds on the window;
@@ -3310,6 +3524,49 @@ read yet. The ones worth building next:
   week took 13 minutes on 2026-12-07 (222 facilities, 176 reports; A 89,
   B 10 of 99 shipped). Tests:
   `tests/test_fresno.py`.
+- **University Park TX is Dallas County's report, filed by the town as a
+  PDF, in batches months late.** `fetch_university_park` (`UP_`, slug
+  `universitypark`, Sundays, 2026-12-10) reads the town's Laserfiche
+  WebLink archive (weblink.uptexas.org, folder 565, a subfolder a year;
+  `FolderListingService.aspx/GetFolderListing2`, then `ElectronicFile.aspx`
+  per document). Its anonymous sessions are a small licensed pool:
+  cookie-less requests used them all up for ten minutes, so a run opens ONE
+  session (`_up_session`) and asks one request a second. Reports before
+  2026 are scans with no text (skipped, never held); 2026's are the
+  county's electronic Texas form over a scanned page, ~3.7 MB each, read
+  with `_oc_pdf_text_rows(carry_font=True)`: Acrobat set the font outside
+  the text blocks that use it, and without carrying it over every label
+  came out garbled (the default is unchanged for the other PDF sources).
+  Page 1: values just under their labels (`_up_page1`; the demerit total
+  under the lowercase 'scor'; ZIP from the street's row, kept only when it
+  is one of the town's, `UP_ZIPS`). Later pages: 'NN - <item title>',
+  'Code Reference:', 'Observation:', 'Violation Type:' (COS / Repeat,
+  shipped as words) by row spacing (`_up_body`; ~103 points down are the
+  general comments, shipped as notes without the sink temperature log).
+  Each item counts once at its TFER weight (1-20 three, 21-33 two, 34-47
+  one); they add up to the printed total on all 120 of 2026's reports, and
+  a report where they do not is unread (dropped, held per document). The
+  county's total is the score, never re-scored (`SOURCE_TIER_SOURCES`).
+  A line is 'NN: <section> <the inspector's words>' with e-mail addresses
+  removed (inspectors type theirs, `UP_EMAIL_RE`); with no words, the code
+  text or title unless it names pests or sewage (then the registered pest
+  title or 'Wastewater properly disposed'). The purpose box is an image, so
+  pre-opening visits go by their words (`UP_PREOPENING_RE`: "final
+  inspection", "ok to permit", "finish out"); SMU's fraternity and sorority
+  kitchens, concession stands, the stadium and commissaries go by name,
+  schools ship tagged. Document names carry typos ("GOFFS HAMBURGERS
+  2006.01.16" filed in March 2026): a name date more than a year before the
+  filing date is ignored, and the report's own name and date ship. A report
+  uploaded twice ships once. Window: documents whose name (else filing)
+  dates the visit on or after the window start, plus everything filed in
+  the last `UP_REREAD_DAYS` (21), so a week downloads only the new batch.
+  2026 was filed on 3/12, 6/10, 7/22 and 8/21 (visits through 7/16): the
+  source-lag note between batches is normal. First read (2026-12-10): 120
+  reports, 89 inspections, 8 pre-opening and 21 by name left out; A 80,
+  B 9 by score. Highland Park (also Dallas County's) publishes nothing:
+  its scores page lists no establishment, its WebLink archive holds
+  minutes, ordinances and resolutions only, and its OpenGov "Health Permit"
+  records are not public. Tests: `tests/test_university_park.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail
@@ -3389,8 +3646,10 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   Nevada County CA (the Major / Minor mark by form item) and the Ohio
   health districts, West Virginia departments, Wisconsin DATCP, Yavapai
   County AZ, DeKalb County IL, the three Illinois departments of
-  2026-11-30 and Taney County MO (form items, Food Code sections and the
-  printed Illinois tier, read from the config)) /
+  2026-11-30, Taney County MO, the 33 Virginia VDH districts, Utah County,
+  Montana, Casper-Natrona, Cheyenne-Laramie, Teton County WY and Hawaii
+  (form items, Food Code sections and the printed Illinois tier, read from
+  the config)) /
   `SOURCE_TIER_SOURCES`
   / `BOUNDED_TIER_SOURCES` (which sources may be re-scored or re-tiered), the
   chip and summary-severity maps. A source-stated tier never moves (Omaha,
@@ -3486,8 +3745,9 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_map_cells.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
-`node tests/test_indexnow.mjs`, `node tests/test_contact.mjs` and `node
-tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
+`node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
+tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs` and
+`node tests/test_seo.mjs` for the frontend logic and crawlable pages). Run them before
 pushing.
 
 ## Local commands

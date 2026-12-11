@@ -3,9 +3,10 @@ import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } fro
 import { reopenedDate, reopenedLabel } from '../reopened.js';
 import { facilityKindLabel } from '../facilityKind.js';
 import { inspectionForGrade, inspectionTimeline, ungradedFollowups } from '../inspectionTimeline.js';
-import { gradeMeta } from './GradeBadge.jsx';
+import { gradeMeta, GradeLetter } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
 import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount } from '../findings.js';
+import { detailsSource, agencyStart } from '../detailsRequest.js';
 import { sourceLag } from '../sourceLag.js';
 import { track, restaurantParams } from '../analytics.js';
 
@@ -51,34 +52,33 @@ const FLOAT_BUTTON = 'bg-black/25 text-white hover:bg-black/40 backdrop-blur-md'
 const gradeForScore = s => (s >= 90 ? 'A' : s >= 80 ? 'B' : s >= 70 ? 'C' : 'F');
 
 /**
- * Turn the raw inspection history into a one-glance story: a trend label
- * and a plain-English verdict for the grade bars. Pure presentation —
- * grading itself is unchanged.
+ * Turn the raw inspection history into a one-glance trend label for the
+ * grade bars. Pure presentation: grading itself is unchanged. The sentence
+ * under the bars ("Rated A on all 2 inspections on file.") went on
+ * 2026-12-10 (owner: the bars already say it).
  */
 function trendInfo(history) {
   const grades = history.map(h => gradeForScore(h.rs || 0)); // newest first
-  const n = grades.length;
-  const aCount = grades.filter(g => g === 'A').length;
   const rank = { A: 3, B: 2, C: 1, F: 0 };
   const latest = grades[0];
   const prior = grades.slice(1);
 
   if (grades.every(g => g === 'A')) {
-    return { label: 'Consistently clean', tone: 'A', sentence: `Rated A on all ${n} inspections on file.` };
+    return { label: 'Consistently clean', tone: 'A' };
   }
   if (latest === 'F') {
-    return { label: 'Failed last scored inspection', tone: 'F', sentence: `${aCount} of ${n} inspections rated A.` };
+    return { label: 'Failed last scored inspection', tone: 'F' };
   }
   if (latest === 'A' && prior.length > 0 && prior[0] !== 'A') {
-    return { label: 'Improving', tone: 'A', sentence: 'Latest inspection passed after earlier issues.' };
+    return { label: 'Improving', tone: 'A' };
   }
   if (prior.length > 0 && rank[latest] < rank[prior[0]]) {
-    return { label: 'Declining', tone: latest, sentence: `Latest inspection rated ${latest}, down from ${prior[0]}.` };
+    return { label: 'Declining', tone: latest };
   }
   if (latest === 'A') {
-    return { label: 'Mostly clean', tone: 'A', sentence: `${aCount} of ${n} inspections rated A, including the latest.` };
+    return { label: 'Mostly clean', tone: 'A' };
   }
-  return { label: 'Mixed record', tone: latest, sentence: `${aCount} of ${n} inspections rated A.` };
+  return { label: 'Mixed record', tone: latest };
 }
 
 export default function InspectionModal({ restaurant: r, onClose, formatDate, onUpgrade, sourceAreas }) {
@@ -166,7 +166,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const allFollowups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
   const latestClearance = allFollowups.find(f => f.date >= (r.d || ''));
   // A clearance newer than every scored visit is the visit the grade counts
-  // (2026-12-10: one letter above the grade before it).
+  // (2026-12-10: a C after the closure).
   const reopenedLatest = !!reopenedDate(r) && reopenedDate(r) === r.d;
   const followups = ungradedFollowups(history, allFollowups, reopenedLatest ? [r.d] : []);
   // The header tag: the fetched follow-up, else the record's own `ro` / `fx`.
@@ -209,20 +209,13 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
     ? inspectionFindings(selected.v, selectedIsGradeReport ? summaries : [])
     : selectedIsGradeReport ? summaries : null;
   const notes = selected && Array.isArray(selected.v) ? inspectorNotes(selected.v) : [];
-  const latestFindings = latestLines ? inspectionFindings(latestLines, summaries) : summaries;
   const latestNote = gradeReport && latestLines && findingCount(latestLines) === 0
     ? emptyFindingsNote(gradeReport)
     : reopenedLatest && summaries.length === 0 ? 'reopened'
       : summaries.length === 0 && Number(r.rs) < 100 ? 'unpublished' : 'clean';
-  const serious = latestFindings.filter(v => v.severity === 'CRITICAL').length;
-  const headline = !summariesReady
-    ? null
-    : latestFindings.length === 0
-      ? latestNote === 'reopened' ? 'Cleared to reopen'
-        : latestNote === 'unpublished' ? 'Findings not itemized online' : 'No violations listed'
-      : serious > 0
-        ? `Last scored visit: ${plural(serious, 'serious issue')}`
-        : `Last scored visit: ${plural(latestFindings.length, 'issue')}, none serious`;
+  // A department that publishes scores only: say so, and how to ask for the
+  // report (src/detailsRequest.js; owner, 2026-12-10).
+  const detailsWhere = detailsSource({ src: detail?.src ?? r.src, url: officialUrl });
   const selectInspection = (id, via) => {
     if (id === (selected && selected.id)) return;
     setSelectedId(id);
@@ -283,7 +276,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
             </span>
             <div className="relative inline-flex items-center gap-2 rounded-full bg-white/25 dark:bg-black/15 pl-1 pr-3 py-1 text-[13px] font-bold">
               <span className="w-6 h-6 rounded-full bg-white text-slate-900 flex items-center justify-center font-display font-extrabold text-[13px]">
-                {grade || '–'}
+                <GradeLetter grade={grade} />
               </span>
               {meta.label}
             </div>
@@ -338,18 +331,12 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                 </ul>
               </Panel>
             )}
-            {/* Summary of the last scored visit, issues grouped by type */}
-            <Panel>
-              {headline ? (
-                <h3 className="font-display font-bold text-[19px] tracking-tight">{headline}</h3>
-              ) : (
-                <div className="flex items-center gap-2 text-slate-400 text-sm">
-                  <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
-                  Loading the last visit…
-                </div>
-              )}
-              {tiles.length > 0 && (
-                <div className="grid grid-cols-2 gap-2.5 mt-3">
+            {/* The last scored visit's issues grouped by type. Its headline
+                ("Findings not published online", "Last scored visit: 2 issues")
+                went on 2026-12-10: "What they found" below says the same. */}
+            {tiles.length > 0 && (
+              <Panel>
+                <div className="grid grid-cols-2 gap-2.5">
                   {tiles.map(cat => {
                     const t = ISSUE_TILES[cat];
                     return (
@@ -365,8 +352,8 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                     );
                   })}
                 </div>
-              )}
-            </Panel>
+              </Panel>
+            )}
 
             {/* Track record and what they found, in one panel: the bars pick
                 the visit (the latest scored one by default) and its findings
@@ -390,9 +377,6 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                   selectedId={selected ? selected.id : null}
                   onSelect={id => selectInspection(id, 'track_record')}
                 />
-              )}
-              {history.length >= 2 && (
-                <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-2">{trendInfo(scored).sentence}</p>
               )}
               <div className={history.length >= 2 ? 'mt-3 pt-3 border-t border-slate-100 dark:border-slate-800' : 'mt-1'}>
                 {selected && history.length >= 2 && (
@@ -479,17 +463,54 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                         The health department cleared this place to reopen.
                       </p>
                       <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                        It published no score or findings for the visit, so DineScores counts it one letter above the grade before it.{' '}
+                        It published no score or findings for the visit, so DineScores counts it as a C, the grade a place reopens at after a closure.{' '}
                         <a className="underline font-semibold" href="/about/#reopenings">How reopenings are graded</a>
                       </p>
                     </div>
-                  ) : (
+                  ) : detailsWhere?.how === 'request' ? (
                     <div className="py-4 px-1">
                       <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
                         This visit lost points, but the health department doesn't list what for online.
                       </p>
                       <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                        Its own record may have more detail.
+                        To see what was cited, ask {detailsWhere.agency} for the inspection report through {detailsWhere.channel}.
+                        {' '}Give the restaurant's name and address and the visit date ({formatDate((selected || gradeReport)?.date || r.d)}).{' '}
+                        <a
+                          className="underline font-semibold"
+                          href={detailsWhere.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => track('official_record', { ...restaurantParams(r), via: 'records_request' })}
+                        >
+                          Request the report ↗
+                        </a>
+                      </p>
+                    </div>
+                  ) : detailsWhere?.how === 'online' ? (
+                    <div className="py-4 px-1">
+                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                        Details for this visit aren't on DineScores.
+                      </p>
+                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                        {agencyStart(detailsWhere)} posts each inspection's findings on its own site: search for this restaurant there.{' '}
+                        <a
+                          className="underline font-semibold"
+                          href={detailsWhere.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => track('official_record', { ...restaurantParams(r), via: 'department_search' })}
+                        >
+                          Search {detailsWhere.agency}'s inspections ↗
+                        </a>
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="py-4 px-1">
+                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                        Details for this visit aren't on DineScores.
+                      </p>
+                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                        The health department's own record may show what was cited.
                         {((selected && selected.url) || officialUrl) && (
                           <>
                             {' '}
@@ -557,7 +578,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                     >
                       <Left {...leftProps} className="flex flex-1 items-center gap-3 min-w-0 text-left">
                         <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-base ${tile}`} aria-label={insp.ungraded ? 'Ungraded' : undefined}>
-                          {g || '–'}
+                          <GradeLetter grade={g} />
                         </span>
                         <div className="min-w-0">
                           <div className="font-semibold text-sm tabular-nums">
@@ -577,7 +598,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
                               {[insp.type, insp.os != null && insp.os !== '' ? `Official score ${insp.os}` : '', Array.isArray(insp.v)
                                 ? (findingCount(insp.v) ? plural(findingCount(insp.v), 'finding')
                                   : emptyFindingsNote(insp) === 'clean' ? 'No findings'
-                                    : emptyFindingsNote(insp) === 'reopened' ? 'One letter above the grade before' : '')
+                                    : emptyFindingsNote(insp) === 'reopened' ? 'Reopened after a closure: a C' : '')
                                 : ''].filter(Boolean).join(' · ')}
                             </div>
                           )}
@@ -688,7 +709,8 @@ function GradeBars({ history, formatShort, selectedId, onSelect }) {
               style={{ height: BAR_HEIGHT[g] }}
               title={h.date}
             >
-              {g}
+              {/* Top-aligned in its bar, so only the sideways nudge applies */}
+              <GradeLetter grade={g} fallback="" trim={false} />
             </button>
             <span className={`text-[10.5px] leading-tight tabular-nums text-center max-w-full ${on ? 'font-extrabold text-slate-900 dark:text-white' : 'font-semibold text-slate-500 dark:text-slate-400'}`}>
               {ok ? t.toLocaleDateString('en-US', { month: 'short' }) : formatShort(h.date)}

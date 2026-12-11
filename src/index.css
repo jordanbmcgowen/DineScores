@@ -40,6 +40,15 @@ body {
   scrollbar-width: none;
 }
 
+/* Grade letters in their discs and tiles (GradeLetter in GradeBadge.jsx):
+   trim the letter's line box to its capitals so flexbox centres the letter,
+   not the font's ascent and descent (which sat it about a pixel high in the
+   card's 24 px disc). A browser without text-box (Firefox, 2026) keeps the
+   old placement. */
+.grade-letter {
+  text-box: trim-both cap alphabetic;
+}
+
 /* iOS safe areas */
 .pt-safe {
   padding-top: env(safe-area-inset-top);

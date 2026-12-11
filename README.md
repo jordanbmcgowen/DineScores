@@ -109,14 +109,16 @@ inspection alone is below 70, the grade is F. One same-day rule: when
 several permits share a name and address, the worst inspection of the day
 is the one shown.
 
-**Reopenings count as one of the three** (owner decision 2026-12-10). When a
-department clears a closed place to reopen and publishes no score or
-findings for that visit (Arlington's "Reopened by COA", the
-MyHealthDepartment portals' reopening clearances), the visit is graded one
-letter above the grade of the history before it: F becomes C, C becomes B,
-B or A becomes A, scored at the bottom of that letter (70 / 80 / 90). While
-it is the newest visit the grade is that letter; after the next inspection
-it weighs 30% and then 10% like any other. A reopening visit with its own
+**Reopenings after a closure count as one of the three, as a C** (owner
+decisions 2026-12-10). A closure that comes out of an inspection makes that
+inspection an F. When the department then clears the place to reopen and
+publishes no score or findings for that visit (Arlington's "Reopened by
+COA", the MyHealthDepartment portals' reopening clearances), the visit is
+graded 70, a C. While it is the newest visit the grade is a C; after the next
+inspection it weighs 30% and then 10% like any other. A reopening whose visit
+before it is not an F follows a closure no inspection records (a renovation,
+a new owner, the off season) and changes no grade: it is shown as a
+"Reopened" tag only. A reopening visit with its own
 score or findings is an ordinary inspection. A follow-up that only confirms
 the cited items were corrected is shown ("Corrected" tag) and never graded.
 Until 2026-12-10 an unscored reopening was a tag only and the closure stayed

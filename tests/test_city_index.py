@@ -49,7 +49,7 @@ class CityIndexTest(unittest.TestCase):
         self.assertEqual(db.execute('SELECT COUNT(*) FROM city_index_meta').fetchone()[0], 1)
         self.assertEqual(db.execute('SELECT COUNT(*) FROM state_index').fetchone()[0], 1)
 
-    def test_map_cells_count_every_pinned_restaurant_by_grade(self):
+    def test_map_cells_count_every_restaurant_by_grade(self):
         rows = [record(f'Place {i}', 'Dallas', 32.71 + i / 1000, 95, lng=-96.79) for i in range(5)]
         rows += [record(f'Low {i}', 'Dallas', 32.72, 60, lng=-96.79) for i in range(2)]
         rows += [record('Far', 'Austin', 30.27, 82, lng=-97.74)]
@@ -57,12 +57,30 @@ class CityIndexTest(unittest.TestCase):
         rows.append(record('Stray', 'Dallas', 13.8, 90, lng=-103.76))  # in the Pacific
         db, _ = self.build(rows)
         cells = db.execute('SELECT gy, gx, n, a, b, c, f FROM map_cells ORDER BY gy').fetchall()
-        # 0.2-degree cells, floored: -96.79 is in cell -484 (CAST alone gives -483)
-        self.assertEqual(cells, [(151, -489, 1, 0, 1, 0, 0), (163, -484, 7, 5, 0, 0, 2)])
+        # 0.2-degree cells, floored: -96.79 is in cell -484 (CAST alone gives -483).
+        # The unpinned Dallas place counts at Dallas's mean point; the stray pin
+        # in the Pacific counts nowhere.
+        self.assertEqual(cells, [(151, -489, 1, 0, 1, 0, 0), (163, -484, 8, 5, 0, 0, 3)])
+        pinned = [32.71 + i / 1000 for i in range(5)] + [32.72, 32.72]
+        town = sum(pinned) / len(pinned)
         lat, lng = db.execute('SELECT lat, lng FROM map_cells WHERE gy = 163').fetchone()
-        self.assertAlmostEqual(lat, (sum(32.71 + i / 1000 for i in range(5)) + 2 * 32.72) / 7, places=3)
+        self.assertAlmostEqual(lat, (sum(pinned) + town) / 8, places=3)
         self.assertAlmostEqual(lng, -96.79)
         self.assertEqual(1 / dp.MAP_CELL_DEG, 5)  # the SQL's '* 5'
+
+    def test_map_cells_unpinned_town_in_its_own_cell(self):
+        rows = [record('Pin', 'Waco', 31.55, 95, lng=-97.15), record('No Pin', 'Waco', None, 95),
+                record('No Pin 2', 'Waco', None, 50)]
+        db, _ = self.build(rows)
+        self.assertEqual(db.execute('SELECT n, a, b, c, f FROM map_cells').fetchall(), [(3, 2, 0, 0, 1)])
+        # every location counts once every town has a pin
+        self.assertEqual(db.execute('SELECT SUM(n) FROM map_cells').fetchone()[0],
+                         db.execute('SELECT total FROM city_index_meta').fetchone()[0])
+
+    def test_map_cells_leave_out_a_town_with_no_pin(self):
+        rows = [record('Here', 'Dallas', 32.71, 95, lng=-96.79), record('Nowhere', 'Tiny', None, 95)]
+        db, _ = self.build(rows)
+        self.assertEqual(db.execute('SELECT SUM(n), COUNT(*) FROM map_cells').fetchone(), (1, 1))
 
     def test_map_cells_keep_hawaii_and_alaska(self):
         rows = [record('Poke', 'Honolulu', 21.3, 95, lng=-157.85), record('Moose', 'Anchorage', 61.2, 95, lng=-149.9)]

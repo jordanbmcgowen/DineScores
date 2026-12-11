@@ -422,7 +422,8 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.ok(about.indexOf("Start from the department's own score") < about.indexOf("Inspector's notes take points off")
     && about.indexOf("Inspector's notes take points off") < about.indexOf('sets a ceiling'), 'the score in the order it is worked out');
   assert.match(about, /comments only/);
-  assert.ok(about.includes('id="reopenings"') && /an F becomes a C, a C becomes a B, and a B or an A becomes an A/.test(about));
+  assert.ok(about.includes('id="reopenings"') && /DineScores counts it as a C, scored 70/.test(about)
+    && /renovation, a new owner or the off season, keeps the grade it had/.test(about));
   assert.ok(about.includes('id="report"') && about.includes('action="/api/contact"'), 'a grade form at the end');
   assert.ok(about.includes('<input type="hidden" name="topic" value="grade">'));
   assert.match(about, /name="report_url"[^>]*required/);
@@ -605,9 +606,58 @@ await test('restaurant page: a place with no pin lists its town instead of nearb
 });
 
 await test('restaurant page: a clean report reads as a finding, not an empty page', () => {
-  const page = renderRestaurant({ ...ROW, summaries: '[]', vetted_grade: 'A', weighted_score: 98 }, [], null);
+  const page = renderRestaurant({ ...ROW, summaries: '[]', vetted_grade: 'A', risk_score: 100, weighted_score: 98 }, [], null);
   assert.ok(page.includes('A clean report: the inspector cited nothing'));
+  assert.ok(page.includes(', no violations noted.'));
   assert.ok(!/No violations were recorded/.test(page));
+});
+
+await test('restaurant page: a visit that lost points with no stored lines points to the record', () => {
+  // A score-only source, or an older visit read before its lines were: not
+  // a clean report, and not a claim that the department lists nothing.
+  const row = { ...ROW, summaries: '[]', vetted_grade: 'B', risk_score: 88, weighted_score: 88 };
+  const history = [{ id: 'x', inspection_date: ROW.inspection_date, risk_score: 88, source_url: 'https://example.gov/r/88', violations: '[]' }];
+  const page = renderRestaurant(row, history, null);
+  assert.ok(!page.includes('A clean report'));
+  assert.ok(!page.includes('no violations noted'));
+  assert.ok(page.includes("Details for this inspection aren't on DineScores"));
+  assert.ok(page.includes('href="https://example.gov/r/88"'));
+  assert.ok(page.includes('page_findings'), 'the link reports official_record via page_findings');
+  // With no link anywhere the sentence still ends cleanly.
+  const bare = renderRestaurant({ ...row, source_url: '' }, [{ ...history[0], source_url: '' }], null);
+  assert.ok(bare.includes('may show what was cited.</p>'));
+});
+
+await test('restaurant page: a score-only department says so and links its records request', () => {
+  const row = { ...ROW, source: 'Arlington Open Data', source_url: 'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about',
+    summaries: '[]', vetted_grade: 'B', risk_score: 85, weighted_score: 85 };
+  const history = [{ id: 'a', inspection_date: ROW.inspection_date, risk_score: 85, source_url: row.source_url, violations: '[]' }];
+  const page = renderRestaurant(row, history, null);
+  assert.ok(page.includes("This visit lost points, but the health department doesn't list what for online."));
+  assert.ok(page.includes('ask the City of Arlington for the inspection report through an open records request'));
+  assert.ok(page.includes('href="https://arlingtontx.govqa.us/WEBAPP/_rs/SupportHome.aspx"'));
+  assert.ok(page.includes('records_request'), 'the link reports official_record via records_request');
+  assert.ok(!page.includes("Details for this inspection aren't on DineScores"));
+});
+
+await test('restaurant page: a department that posts findings elsewhere is linked', () => {
+  const row = { ...ROW, source: 'Austin Open Data', source_url: 'https://datahub.austintexas.gov/resource/ecmv-9xxi.json',
+    summaries: '[]', vetted_grade: 'B', risk_score: 84, weighted_score: 84 };
+  const page = renderRestaurant(row, [], null);
+  assert.ok(page.includes('Austin Public Health posts each inspection'));
+  assert.ok(page.includes('href="https://inspections.myhealthdepartment.com/aph"'));
+  assert.ok(page.includes('department_search'));
+});
+
+await test('restaurant page: with no summary phrases the inspection\'s own lines are listed', () => {
+  const row = { ...ROW, summaries: '[]', vetted_grade: 'B', risk_score: 86, weighted_score: 86 };
+  const history = [{ id: 'y', inspection_date: ROW.inspection_date, risk_score: 86,
+    violations: JSON.stringify([['P', 'priority', 'Raw chicken stored over lettuce'], ['note', 'note', 'Walk-in at 38F.']]) }];
+  const page = renderRestaurant(row, history, null);
+  assert.ok(page.includes('Raw chicken stored over lettuce'));
+  assert.ok(page.includes(', 1 violation noted.'));
+  assert.ok(!page.includes("aren't on DineScores"));
+  assert.ok(page.includes("Inspector's notes") && page.includes('Walk-in at 38F.'));
 });
 
 console.log(`test_seo: ${passed} passed`);

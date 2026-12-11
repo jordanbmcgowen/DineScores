@@ -106,10 +106,12 @@ export function defaultInspectionId(timeline) {
 
 /**
  * What to say for a visit with no stored lines. A visit that lost no points
- * cited nothing; one that lost points had findings this source does not
- * publish in a form we read (score-only sources), so point to the record.
+ * cited nothing; one that lost points had findings DineScores does not hold
+ * (a score-only source, or an older visit read before its lines were), so
+ * the card points to the health department's record without claiming the
+ * department leaves them out ('unpublished').
  * A reopening clearance carries no lines and no score of the agency's own
- * ('reopened': DineScores counts it one letter above the grade before it).
+ * ('reopened': after a closure, DineScores counts it as a C).
  */
 export function emptyFindingsNote(insp) {
   if (/^reopening$/i.test(String(insp?.type ?? insp?.inspection_type ?? '').trim())) return 'reopened';

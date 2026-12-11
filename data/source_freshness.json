@@ -182,10 +182,10 @@
   },
   "Central District NE": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-06",
-    "records": 212,
+    "latest": "2026-12-02",
+    "records": 80,
     "status": "ok"
    },
    "latest": "2026-12-06"
@@ -212,10 +212,10 @@
   },
   "Clay County MO": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 99,
+    "latest": "2026-12-09",
+    "records": 122,
     "status": "ok"
    },
    "latest": "2026-12-04"
@@ -242,10 +242,10 @@
   },
   "DFW": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-05",
-    "records": 383,
+    "latest": "2026-12-08",
+    "records": 619,
     "status": "ok"
    },
    "latest": "2026-12-05"
@@ -302,10 +302,10 @@
   },
   "Eastern Idaho": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 67,
+    "latest": "2026-12-09",
+    "records": 144,
     "status": "ok"
    },
    "latest": "2026-12-04"
@@ -332,10 +332,10 @@
   },
   "Flathead County": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 56,
+    "latest": "2026-12-09",
+    "records": 61,
     "status": "ok"
    },
    "latest": "2026-12-04"
@@ -365,10 +365,10 @@
   },
   "Gallatin County": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 31,
+    "latest": "2026-12-09",
+    "records": 28,
     "status": "ok"
    },
    "latest": "2026-12-04"
@@ -385,10 +385,10 @@
   },
   "Georgia": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 3382,
+    "latest": "2026-12-09",
+    "records": 2640,
     "status": "ok"
    },
    "latest": "2026-11-09"
@@ -447,12 +447,15 @@
    "latest": "2026-11-03"
   },
   "Kansas City": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-06",
-    "detail": "",
-    "latest": "2026-12-05",
-    "records": 488,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-10",
+    "detail": "fetch deadline reached; 2139 inspections not read (held for the next run)",
+    "fail_streak": 1,
+    "latest": "2026-09-24",
+    "records": 269,
+    "status": "skipped"
    },
    "latest": "2026-12-05"
   },
@@ -530,12 +533,15 @@
    "latest": "2026-12-04"
   },
   "Louisiana": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-07",
-    "detail": "",
-    "latest": "2026-11-30",
-    "records": 11535,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-10",
+    "detail": "search page(s) that error on every try were skipped and held: 2026-11-05 page 54, 2026-11-10 page 63",
+    "fail_streak": 1,
+    "latest": "2026-12-03",
+    "records": 5903,
+    "status": "error"
    },
    "latest": "2026-11-15"
   },
@@ -561,10 +567,10 @@
   },
   "MHD Ohio counties": {
    "last_run": {
-    "at": "2026-12-07",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-07",
-    "records": 875,
+    "latest": "2026-12-08",
+    "records": 718,
     "status": "ok"
    },
    "latest": "2026-12-07"
@@ -581,10 +587,10 @@
   },
   "MHD West Virginia counties": {
    "last_run": {
-    "at": "2026-12-07",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-07",
-    "records": 253,
+    "latest": "2026-12-08",
+    "records": 175,
     "status": "ok"
    },
    "latest": "2026-12-07"
@@ -594,18 +600,21 @@
     "at": "2026-12-10",
     "detail": "",
     "latest": "2026-12-08",
-    "records": 1214,
+    "records": 1039,
     "status": "ok"
    },
    "latest": "2026-12-08"
   },
   "MHD metros (Thursday)": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-10",
-    "detail": "",
+    "alert": false,
+    "at": "2026-12-11",
+    "detail": "fetch failed: not fetched \u2014 Tehama County CA (error: 31/34 reports show no observation, not shipped)",
+    "fail_streak": 1,
     "latest": "2026-12-08",
-    "records": 1202,
-    "status": "ok"
+    "records": 951,
+    "status": "error"
    },
    "latest": "2026-12-08"
   },
@@ -737,10 +746,10 @@
   },
   "Missoula County": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 29,
+    "latest": "2026-12-09",
+    "records": 16,
     "status": "ok"
    },
    "latest": "2026-12-04"
@@ -767,10 +776,10 @@
   },
   "Montgomery County PA": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 195,
+    "latest": "2026-12-09",
+    "records": 322,
     "status": "ok"
    },
    "latest": "2026-12-04"
@@ -846,12 +855,12 @@
    "latest": "2026-12-03"
   },
   "Oklahoma": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
+    "alert": true,
     "at": "2026-12-10",
-    "detail": "82 county walk(s) not finished: 55: search unreadable (HTTPSConnectionPool(host='www.phin.state.ok.us', port=443): Max retries exceeded with url: /inspections/ (Caused by ConnectTimeoutError(<HTTPSConnection(host='www.phin.state.ok.us', port=443) at 0x77ef35028210>, 'Connection to www.phin.state.ok.",
-    "fail_streak": 1,
+    "detail": "82 county walk(s) not finished: 55: search unreadable (HTTPSConnectionPool(host='www.phin.state.ok.us', port=443): Max retries exceeded with url: /inspections/ (Caused by ConnectTimeoutError(<HTTPSConnection(host='www.phin.state.ok.us', port=443) at 0x7e0839988590>, 'Connection to www.phin.state.ok.",
+    "fail_streak": 2,
     "latest": "",
     "records": 0,
     "status": "error"
@@ -910,10 +919,10 @@
   },
   "Platte County MO": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 14,
+    "latest": "2026-12-03",
+    "records": 27,
     "status": "ok"
    },
    "latest": "2026-12-04"
@@ -965,8 +974,8 @@
    "last_run": {
     "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-09",
-    "records": 87,
+    "latest": "2026-12-08",
+    "records": 400,
     "status": "ok"
    },
    "latest": "2026-12-09"
@@ -1052,24 +1061,21 @@
    "latest": "2026-12-03"
   },
   "South Dakota": {
-   "fail_streak": 1,
    "last_run": {
-    "alert": false,
     "at": "2026-12-10",
-    "detail": "South Dakota 2025-12-01: the day's list could not be read completely",
-    "fail_streak": 1,
+    "detail": "",
     "latest": "",
     "records": 0,
-    "status": "error"
+    "status": "ok"
    },
    "latest": "2026-12-05"
   },
   "Southeastern Idaho": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-04",
-    "records": 37,
+    "latest": "2026-12-09",
+    "records": 94,
     "status": "ok"
    },
    "latest": "2026-12-01"
@@ -1186,7 +1192,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261210T113156Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261211T011236Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1197,51 +1203,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 13731,
-    "regex": 26745
+    "jev": 858,
+    "regex": 1119
    },
    "summary": {
-    "jev": 34024,
-    "regex": 6452
+    "jev": 1765,
+    "regex": 212
    }
   },
-  "distinct_texts": 32169,
-  "elapsed_s": 242.7,
+  "distinct_texts": 1852,
+  "elapsed_s": 40.6,
   "f_vs_regex": {
-   "agree": 14045,
-   "jev_only": 41,
-   "regex_only": 47
+   "agree": 850,
+   "jev_only": 0,
+   "regex_only": 4
   },
-  "lines": 40476,
-  "lines_with_judgment": 40476,
+  "lines": 1977,
+  "lines_with_judgment": 1977,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 33,
-   "hazard_not_asked": 20425,
-   "hazard_verified_alone": 1193,
-   "input_tokens": 41733043,
-   "latency_max": 0.47017550468444824,
-   "latency_total": 439.8015296459198,
-   "lines_asked": 28309,
-   "lines_cached": 3860,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 677,
+   "hazard_verified_alone": 25,
+   "input_tokens": 1198091,
+   "latency_max": 0.4001944065093994,
+   "latency_total": 10.290680646896362,
+   "lines_asked": 861,
+   "lines_cached": 991,
    "lines_fallback": 0,
-   "lines_judged": 28309,
+   "lines_judged": 861,
    "mode": "decide",
-   "output_tokens": 10817926,
+   "output_tokens": 319553,
    "questions_asked": {
     "category": 0,
-    "hazard": 7884,
-    "summary": 28309
+    "hazard": 184,
+    "summary": 861
    },
    "request_failures": 0,
-   "requests": 3553
+   "requests": 97
   },
   "record_errors": 0,
-  "records": 29881,
-  "records_with_violations": 14133,
+  "records": 1844,
+  "records_with_violations": 854,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4991,5 +4997,5 @@
    "latest": "2026-12-04"
   }
  },
- "updated": "2026-12-10"
+ "updated": "2026-12-11"
 }

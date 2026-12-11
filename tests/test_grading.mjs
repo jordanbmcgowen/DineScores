@@ -41,3 +41,17 @@ assert.equal(textCap(buildViolationText([['note', 'note', 'Mouse droppings obser
 assert.equal(noteSentenceFixed("The rodent issue hasn't been corrected."), false);
 assert.equal(noteSentenceFixed('Walk-in cooler has been repaired.'), true);
 console.log('grading.js: ok');
+
+// The department's standard advice after 'Corrective Actions:' is not a
+// finding (mirrors finding_text; tests/test_advice_text.py reads the same
+// fixture).
+import { readFileSync } from 'node:fs';
+import { findingText, detectInfractions, hasActivePestOrSewage } from '../src/grading.js';
+const advice = JSON.parse(readFileSync(new URL('./fixtures/advice_lines.json', import.meta.url), 'utf8'));
+for (const c of advice.cases) {
+  assert.equal(findingText(c.text), c.finding, c.text);
+  assert.equal(detectInfractions(c.text).includes('pests'), c.pests_chip, c.text);
+  assert.equal(hasActivePestOrSewage(c.text), c.text_f, c.text);
+  assert.equal(textCap(c.text), c.cap, c.text);
+}
+console.log('grading mirror: advice lines ok');

@@ -67,7 +67,9 @@ The site's contact form (`/contact/`, and the grade form at the end of
 (`functions/api/contact.js`). Read the new ones with the Cloudflare D1 tool,
 never through a workflow: the repository is public, so a message, a sender's
 email or a report link must never appear in an Actions log, a run summary,
-a commit, an issue or a pull request.
+a commit, an issue or a pull request. Each message is also e-mailed to
+contactform@dinescores.com when the `CONTACT_EMAIL_TOKEN` Pages secret is
+set; D1 stays the record (a message whose e-mail failed is still there).
 
 ```sql
 SELECT id, created_at, topic, restaurant, report_url, email IS NOT NULL AS wants_reply,

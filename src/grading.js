@@ -20,7 +20,7 @@ const PEST_ACTIVITY_INSTRUCTION_RE = /\b(?:eliminat\w*|prevent\w*|control\w*|ens
 const PEST_NEGATION_RE = /(?:\bno\b|\bnot\b|\bnor\b|\bnever\b|\bfree\s+of\b|\bwithout\b|\babsence\s+of\b|\bprevent\w*|\bcheck\w*\s+for\b)[^.;|:]{0,40}$/i;
 
 export function hasActivePestOrSewage(text) {
-  const t = (text || '').replace(DEAD_PEST_TITLE_RE, ' ').replace(LISTED_PEST_TITLE_RE, ' ');
+  const t = findingsOnly(text).replace(DEAD_PEST_TITLE_RE, ' ').replace(LISTED_PEST_TITLE_RE, ' ');
   if (PEST_EVIDENCE_RE.test(t) || SEWAGE_ISSUE_RE.test(t)) return true;
   for (const m of t.matchAll(PEST_AFTER_RE)) {
     if (!PEST_NEGATION_RE.test(t.slice(Math.max(0, m.index - 60), m.index))) return true;
@@ -49,8 +49,57 @@ const PEST_ANTS_RE = /\bants?\b/i;
 const PEST_GENERIC_RE = /\b(?:insects?|pests?|bugs?|beetles?|weevils?|moths?)\b/i;
 const GRADE_ORDER = 'ABCF';
 
+// The finding, without the department's advice (mirrors the pipeline's
+// finding_text / findings_only): after "Corrective Action(s):" the sentences
+// that say what the code wants and report nothing seen ("Clean the surface
+// ... that attract insects and rodents") are not a finding; the inspector's
+// own words there ("PIC removed the dead roach", "A dead mouse was observed")
+// stay. A line with no words of its own keeps advice that names no pest or
+// sewage.
+const ADVICE_LABEL_RE = /\s*\*?\bCorrective\s+Actions?(?:\s+Required)?\s*:\s*/i;
+const ADVICE_LABEL_SPLIT_RE = /\s*\*?\bCorrective\s+Actions?(?:\s+Required)?\s*:\s*/ig;
+const ADVICE_HAZARD_RE = /pest|insect|rodent|roach|vermin|mice\b|mouse|\brats?\b|\bfl(?:y|ies)\b|dropping|sewage|animal/i;
+const ADVICE_SENTENCE_SPLIT_RE = /(?<=[.!?;])\s+|\s+-(?=[A-Za-z])/;
+const ADVICE_RULE_RE = /\b(?:shall|must|should|needs?\s+to|required?|requirements?|preclude|prevent(?:s|ing)?|to\s+(?:avoid|minimi[sz]e|eliminate|exclude|reduce|protect|keep|ensure|control|deter)|in\s+order\s+to|so\s+as\s+to|so\s+that|attract(?:s|ing)?|harbou?r(?:age|ing|s)?|(?:is|are)\s+to\s+be|will\s+(?:be|need|ensure|also)|recommend(?:ed|s)?|ensure|please)\b/i;
+const ADVICE_IMPERATIVE_RE = /^\W*(?:REQUIRED\s+CORRECTION\s*:\s*)?(?:clean|remove|repair|seal|store|keep|maintain|provide|ensure|eliminate|discard|install|replace|contact|make|use|cover|label|place|protect|do\s+not|don'?t|wash|sanitize|properly|routinely|regularly|monitor|inspect|educate|train|obtain|correct|close|fill|caulk|exclude|dispose|empty|relocate|apply|hire|schedule|continue|discontinue|call|always|never|deep\s+clean|(?:rodent|pest|vermin)[\s-]?proof)\b/i;
+const ADVICE_SEEN_RE = /\b(?:observed|observation|found|noted|seen|saw|was|were|discovered|droppings?|feces|nests?|carcass(?:es)?)\b|\b(?:the|a|an|one|two|three|four|five|\d+|several|multiple|many|numerous|some)\s+(?:(?:dead|live|alive|small|large|adult|baby|squashed|crushed|german|american|fruit|house|drain|sugar)\s+){0,2}(?:mouse|mice|rats?|rodents?|roach(?:es)?|cockroach(?:es)?|flies|fly|gnats?|ants?|insects?|bugs?|beetles?|moths?|weevils?)\b/i;
+
+function hasOwnWords(head) {
+  const t = (head || '').replace(/\([^)]{0,14}\)|\[[^\]]{0,14}\]/g, ' ');
+  return t.split(/\s+/).some(w => w && !/[\d§]/.test(w) && w.replace(/[^A-Za-z]/g, '').length >= 3);
+}
+
+const ADVICE_CONDITION_RE = /\b(?:if|unless|whether)\b[^.;,]*/gi;
+
+export function adviceSentence(sentence) {
+  return (ADVICE_RULE_RE.test(sentence) || ADVICE_IMPERATIVE_RE.test(sentence))
+    && !ADVICE_SEEN_RE.test(sentence.replace(ADVICE_CONDITION_RE, ' '));
+}
+
+export function findingText(text) {
+  const s = text || '';
+  const m = ADVICE_LABEL_RE.exec(s);
+  if (!m) return s;
+  const head = s.slice(0, m.index);
+  const tail = s.slice(m.index + m[0].length);
+  if (!hasOwnWords(head) && !ADVICE_HAZARD_RE.test(tail)) return s;
+  const kept = [];
+  for (const part of tail.split(ADVICE_LABEL_SPLIT_RE)) {
+    for (let sentence of part.split(ADVICE_SENTENCE_SPLIT_RE)) {
+      sentence = sentence.trim().replace(/^[-*\u2022 ]+/, '').trim();
+      if (sentence && !adviceSentence(sentence)) kept.push(sentence);
+    }
+  }
+  return [head.trimEnd(), ...kept].join(' ').trim();
+}
+
+export function findingsOnly(text) {
+  if (!text || !/orrective|ORRECTIVE/.test(text)) return text || '';
+  return text.split('|||').map(findingText).join('|||');
+}
+
 export function pestFindingIsMinor(line) {
-  const t = (line || '').replace(DEAD_PEST_TITLE_RE, ' ').replace(LISTED_PEST_TITLE_RE, ' ');
+  const t = findingsOnly(line).replace(DEAD_PEST_TITLE_RE, ' ').replace(LISTED_PEST_TITLE_RE, ' ');
   if (SEWAGE_ISSUE_RE.test(t)) return false;
   // ants only; a finding that names no pest at all stays an F
   if (!PEST_OTHER_THAN_ANTS_RE.test(t)) {
@@ -75,9 +124,9 @@ export function calculateGrade(score, violationDesc = '') {
 }
 
 export function detectInfractions(text) {
-  const lower = (text || '').toLowerCase();
+  const lower = findingsOnly(text).toLowerCase();
   const infractions = [];
-  if (/\b(vermin|roach|rodent|rats?|mice|insect|fly|flies|gnat|pest)\b/.test(lower)) infractions.push('pests');
+  if (/\b(vermin|(?:cock)?roach(?:es)?|rodents?|rats?|mice|mouse|insects?|fly|flies|gnats?|pests?|ants?|maggots?|droppings?)\b/.test(lower)) infractions.push('pests');
   if (/(temp|cool|heat|thaw|thermometer|refrigerat|hot|cold|hold)/.test(lower)) infractions.push('temp');
   if (/(hand|glove|hair|eat|drink|tobacco|fingernail|hygiene|wash)/.test(lower)) infractions.push('hygiene');
   if (/(sink|plumbing|water|equipment|warewash|surface|repair|door|wall|ceiling|floor|light|vent|clean)/.test(lower)) infractions.push('equipment');
