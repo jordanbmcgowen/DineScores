@@ -36,6 +36,8 @@ const DONUT_KEYS = ['safe', 'good', 'caution', 'avoid'];
 // renders the raw splat, and the GeoJSON source's own maxzoom must be above
 // CLUSTER_MAX_ZOOM or clustering stops at the source's last tile.
 const CLUSTER_MAX_ZOOM = 19;
+// Space kept between two donuts (px); closer, they merge into one
+const DONUT_GAP = 6;
 
 // The records' layers, hidden while the map shows cells (src/mapCells.js)
 const RECORD_LAYERS = ['clusters', 'selected-halo', 'unclustered-point', 'unclustered-letter'];
@@ -602,7 +604,7 @@ export default function RestaurantMap({
       }
       // Donuts that would overlap become one (src/mapCells.js), so groups
       // merge as they meet while zooming out instead of piling up
-      const groups = mergeOverlapping(items, t => donutRadius(t, minR));
+      const groups = mergeOverlapping(items, t => donutRadius(t, minR), DONUT_GAP);
       for (const g of groups) {
         const merged = g.ids.length > 1;
         const props = {
