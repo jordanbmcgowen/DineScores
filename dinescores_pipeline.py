@@ -33377,6 +33377,8 @@ FRES_ROUTINE_TITLE = 'FOOD Facility Routine Inspection'
 FRES_UNREAD_ERROR_MIN = 15
 FRES_MIN_FACILITIES = 20          # a window of a week or more always lists dozens
 FRES_SEARCH_TRIES = 3
+FRES_PDF_TRIES = 3
+FRES_REREAD_PAUSE = 60
 FRES_SEARCH_TIMEOUT = 420
 FRES_IMMINENT_ITEM = 51
 FRES_IMMINENT_CAP = 65
@@ -33674,19 +33676,25 @@ def fetch_fresno(since_date=None, limit=None):
 
     todo, fac_failed = [], []
     with ThreadPoolExecutor(max_workers=FRES_WORKERS) as pool:
-        for f, docs, why in pool.map(read_docs, facilities):
-            if docs is None:
-                fac_failed.append((f['ID'], why))
+        listed = list(pool.map(read_docs, facilities))
+    missed = [f for f, docs, why in listed if docs is None and why != 'deadline']
+    if missed and not _past_deadline():
+        time.sleep(FRES_REREAD_PAUSE)                # a facility page that failed reads later
+        again = {f['ID']: (f, docs, why) for f, docs, why in map(read_docs, missed)}
+        listed = [again.get(f['ID'], (f, docs, why)) for f, docs, why in listed]
+    for f, docs, why in listed:
+        if docs is None:
+            fac_failed.append((f['ID'], why))
+            continue
+        for d in docs:
+            if not isinstance(d, dict) or d.get('Type') != 'Inspection Reports':
                 continue
-            for d in docs:
-                if not isinstance(d, dict) or d.get('Type') != 'Inspection Reports':
-                    continue
-                if (d.get('DocumentTitle') or '').strip() != FRES_ROUTINE_TITLE:
-                    continue
-                date = str(d.get('Date') or '')[:10]
-                if date < start or not d.get('URL') or not d.get('ID'):
-                    continue
-                todo.append((date, str(d['ID']), d['URL'], str(f.get('Name') or '')))
+            if (d.get('DocumentTitle') or '').strip() != FRES_ROUTINE_TITLE:
+                continue
+            date = str(d.get('Date') or '')[:10]
+            if date < start or not d.get('URL') or not d.get('ID'):
+                continue
+            todo.append((date, str(d['ID']), d['URL'], str(f.get('Name') or '')))
     for fid, why in fac_failed:
         _hold_window_start(FRES_SOURCE, start, counted=(why != 'deadline'), key=f'facility:{fid}')
     todo = sorted(set(todo))                      # oldest first: a cut drops the newest tail
@@ -33695,37 +33703,57 @@ def fetch_fresno(since_date=None, limit=None):
         date, doc_id, url, _name = item
         if _past_deadline():
             return item, None, 'deadline'
-        r = _fres_get(session(), FRES_BASE + url)
-        time.sleep(FRES_DELAY)
+        # The portal answers some downloads with an error page instead of the
+        # PDF (103 of 1,908 on 2026-12-11; every one read later): try again.
+        for attempt in range(FRES_PDF_TRIES):
+            if attempt:
+                time.sleep(5 * attempt)
+            r = _fres_get(session(), FRES_BASE + url)
+            time.sleep(FRES_DELAY)
+            if r is not None and r.content[:5] == b'%PDF-':
+                break
         if r is None:
             return item, None, 'deadline' if _past_deadline() else 'report not downloaded'
         rep, why = _fres_report(r.content, FRES_ROUTINE_TITLE)
         return item, rep, why
 
+    def read_all(items, workers):
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return list(pool.map(read_report, items))
+
+    answers = read_all(todo, FRES_WORKERS)
+    retry = [item for item, rep, why in answers
+             if rep is None and why in ('not a readable PDF', 'report not downloaded')]
+    if retry and not _past_deadline():
+        log.info(f"  {FRES_GROUP}: {len(retry)} reports not downloaded; reading them again "
+                 f"in {FRES_REREAD_PAUSE} s")
+        time.sleep(FRES_REREAD_PAUSE)
+        again = {a[0]: a for a in read_all(retry, 2)}
+        answers = [again.get(a[0], a) for a in answers]
+
     results, unread, skipped, ptypes = [], [], collections_Counter(), collections_Counter()
-    with ThreadPoolExecutor(max_workers=FRES_WORKERS) as pool:
-        for (date, doc_id, url, listed), rep, why in pool.map(read_report, todo):
-            if rep is None:
-                if why in ('pages missing', 'not a readable PDF', 'report not downloaded', 'deadline',
-                           'an item is both cited and in compliance', 'no date or visit type'):
-                    unread.append((date, doc_id, why))
-                else:
-                    skipped[why] += 1
-                continue
-            if rep['visit'] != FRES_ROUTINE_TITLE:
-                skipped['not a routine inspection'] += 1
-                continue
-            if not rep['cited'] and not rep['ok']:
-                skipped['no inspection recorded (closed or not open)'] += 1
-                continue
-            ptypes[rep['ptype']] += 1
-            if not rep['ptype']:
-                skipped['permit type not printed'] += 1
-                continue
-            if not _fres_ships(rep['name'] or listed, rep['ptype']):
-                skipped['not a restaurant by permit type or name'] += 1
-                continue
-            results.append(_fres_record(rep, doc_id, listed))
+    for (date, doc_id, url, listed), rep, why in answers:
+        if rep is None:
+            if why in ('pages missing', 'not a readable PDF', 'report not downloaded', 'deadline',
+                       'an item is both cited and in compliance', 'no date or visit type'):
+                unread.append((date, doc_id, why))
+            else:
+                skipped[why] += 1
+            continue
+        if rep['visit'] != FRES_ROUTINE_TITLE:
+            skipped['not a routine inspection'] += 1
+            continue
+        if not rep['cited'] and not rep['ok']:
+            skipped['no inspection recorded (closed or not open)'] += 1
+            continue
+        ptypes[rep['ptype']] += 1
+        if not rep['ptype']:
+            skipped['permit type not printed'] += 1
+            continue
+        if not _fres_ships(rep['name'] or listed, rep['ptype']):
+            skipped['not a restaurant by permit type or name'] += 1
+            continue
+        results.append(_fres_record(rep, doc_id, listed))
     for date, doc_id, why in unread:
         _hold_freshness(FRES_SOURCE, date, counted=(why != 'deadline'), key=doc_id)
     log.info(f"  {FRES_GROUP}: {len(facilities)} facilities listed, {len(todo)} routine reports; "
