@@ -62,10 +62,10 @@
   },
   "Arkansas": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-11",
     "detail": "",
-    "latest": "2026-12-05",
-    "records": 611,
+    "latest": "2026-12-10",
+    "records": 993,
     "status": "ok"
    },
    "latest": "2026-12-05"
@@ -351,14 +351,14 @@
    "latest": "2026-12-07"
   },
   "Fresno County CA": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-08",
-    "detail": "366 facilities and 89 reports unread",
-    "fail_streak": 1,
-    "latest": "2026-12-11",
-    "records": 875,
+    "alert": true,
+    "at": "2026-12-11",
+    "detail": "4 facilities and 103 reports unread",
+    "fail_streak": 2,
+    "latest": "2026-12-10",
+    "records": 277,
     "status": "error"
    },
    "latest": "2026-08-31"
@@ -404,14 +404,14 @@
    "latest": "2026-12-05"
   },
   "HealthSpace Wisconsin": {
-   "fail_streak": 3,
+   "fail_streak": 4,
    "last_run": {
     "alert": false,
-    "at": "2026-12-07",
-    "detail": "City of Milwaukee Health Department: 2 facilities or reports unread; Rock County Public Health: 1 facilities or reports unread",
-    "fail_streak": 3,
-    "latest": "2026-12-04",
-    "records": 388,
+    "at": "2026-12-11",
+    "detail": "City of Milwaukee Health Department: 13 facilities or reports unread; Rock County Public Health: 2 facilities or reports unread",
+    "fail_streak": 4,
+    "latest": "2026-12-03",
+    "records": 524,
     "status": "error"
    },
    "latest": "2026-12-04"
@@ -892,10 +892,10 @@
   },
   "Pennsylvania": {
    "last_run": {
-    "at": "2026-12-06",
+    "at": "2026-12-11",
     "detail": "",
-    "latest": "2026-12-05",
-    "records": 789,
+    "latest": "2026-12-10",
+    "records": 1259,
     "status": "ok"
    },
    "latest": "2026-12-05"
@@ -1045,10 +1045,10 @@
   },
   "Sonoma County": {
    "last_run": {
-    "at": "2026-12-06",
-    "detail": "",
-    "latest": "2026-12-01",
-    "records": 157,
+    "at": "2026-12-11",
+    "detail": "1 report(s) not read (3 Status lines, 2 items read)",
+    "latest": "2026-12-07",
+    "records": 126,
     "status": "ok"
    },
    "latest": "2026-12-01"
@@ -1205,7 +1205,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261211T134903Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261211T161733Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1216,51 +1216,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 116,
-    "regex": 675
+    "jev": 786,
+    "regex": 1354
    },
    "summary": {
-    "jev": 741,
-    "regex": 50
+    "jev": 1960,
+    "regex": 180
    }
   },
-  "distinct_texts": 710,
-  "elapsed_s": 52.1,
+  "distinct_texts": 2021,
+  "elapsed_s": 53.9,
   "f_vs_regex": {
-   "agree": 257,
-   "jev_only": 14,
-   "regex_only": 2
+   "agree": 1198,
+   "jev_only": 2,
+   "regex_only": 3
   },
-  "lines": 791,
-  "lines_with_judgment": 791,
+  "lines": 2140,
+  "lines_with_judgment": 2140,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 3,
-   "hazard_not_asked": 575,
-   "hazard_verified_alone": 47,
-   "input_tokens": 990903,
-   "latency_max": 0.40190863609313965,
-   "latency_total": 12.136605739593506,
-   "lines_asked": 699,
-   "lines_cached": 11,
+   "hazard_changed_on_verify": 2,
+   "hazard_not_asked": 1219,
+   "hazard_verified_alone": 80,
+   "input_tokens": 2490862,
+   "latency_max": 0.3647184371948242,
+   "latency_total": 36.67373609542847,
+   "lines_asked": 1670,
+   "lines_cached": 351,
    "lines_fallback": 0,
-   "lines_judged": 699,
+   "lines_judged": 1670,
    "mode": "decide",
-   "output_tokens": 269002,
+   "output_tokens": 641200,
    "questions_asked": {
     "category": 0,
-    "hazard": 124,
-    "summary": 699
+    "hazard": 451,
+    "summary": 1670
    },
    "request_failures": 0,
-   "requests": 106
+   "requests": 220
   },
   "record_errors": 0,
-  "records": 11001,
-  "records_with_violations": 273,
+  "records": 3179,
+  "records_with_violations": 1203,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
