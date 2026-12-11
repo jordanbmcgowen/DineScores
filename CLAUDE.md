@@ -263,6 +263,21 @@ Cloudflare Pages builds on deploy, serves public/
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
+  **There is no city dropdown** (owner, 2026-12-11): a city, metro or place
+  is picked by typing it into the search box (`src/areaSearch.js`, `node
+  tests/test_area_search.mjs`). It offers every city of the city index
+  `probeApi` already reads (`/api/cities`, 25+ pinned places) as
+  "City, ST", plus the loaded records' towns the index leaves out, ranked
+  index cities first, then nearest the map (a city's centre is the median of
+  its loaded pins: Arlington TX's index box reached 13.8 degrees north), and
+  "dallas tx" / "Dallas, TX" narrow to the state. Enter (a phone's Go) on a
+  query that names an area picks it. A city is filtered by name AND state
+  (`cityStateFilter`; `/api/restaurants?city=&state=`, state only beside a
+  city), so Arlington TX no longer shows Arlington VA's places, which the
+  dropdown did. The picked area sits in the search box as a pill; its x or
+  Backspace in the empty box clears it and leaves the camera where it is
+  (`fitKey`: only picking an area frames the map, and a city with under 20
+  pins loaded is framed again once its roster arrives).
   Data sources, in order: embedded
   `public/data.js` (top 1,000/city, bounded by EMBED_BUDGET and the 24 MB cap), then viewport lazy-loading via
   `src/api.js` → `/api/restaurants?bbox=`, history via
@@ -3730,7 +3745,8 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
 uses captured fixtures under `tests/fixtures/`) and `node
 tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_near_me.mjs`, `node tests/test_area_grid.mjs`, `node tests/test_source_lag.mjs`,
-`node tests/test_search_rank.mjs`, `node tests/test_finding_text.mjs`,
+`node tests/test_search_rank.mjs`, `node tests/test_area_search.mjs`,
+`node tests/test_finding_text.mjs`,
 `node tests/test_map_cells.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,

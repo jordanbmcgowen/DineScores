@@ -3,6 +3,8 @@
  *
  * Query params (at least one of city/metro/bbox/q/cursor required):
  *   city=Dallas                 restaurants in a city (indexed)
+ *   state=TX                    with city=: that city in that state only
+ *                               (Arlington TX, not Arlington VA)
  *   metro=DFW                   restaurants in a metro area
  *   bbox=west,south,east,north  restaurants inside a map viewport
  *   q=chipotle                  name search (optionally scoped by city/bbox)
@@ -35,6 +37,7 @@ async function handleGet({ request, env }) {
 
   const url = new URL(request.url);
   const city = url.searchParams.get('city');
+  const state = url.searchParams.get('state');
   const metro = url.searchParams.get('metro');
   const bbox = url.searchParams.get('bbox');
   const q = url.searchParams.get('q');
@@ -69,6 +72,11 @@ async function handleGet({ request, env }) {
   if (city) {
     where.push('city = ?');
     binds.push(city);
+    // Only beside a city: a state alone would scan the table
+    if (state) {
+      where.push('state = ?');
+      binds.push(state);
+    }
   }
   if (metro) {
     where.push('metro = ?');

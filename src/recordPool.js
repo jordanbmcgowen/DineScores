@@ -56,16 +56,19 @@ export function boxAround(pos, meters) {
 /**
  * Builds the test for "the user is using this record now":
  * - it sits in one of `boxes` (the area in view, the area around the user),
- * - it belongs to the selected `city` or `metro`, or passes `inPlace`
+ * - it belongs to the selected `city` (in `state`, when given) or `metro`,
+ *   or passes `inPlace`
  *   (the selected place's own test),
  * - its id is in `ids` (the open preview, the open report, the records that
  *   just arrived).
  */
-export function makeProtector({ boxes = [], city = null, metro = null, inPlace = null, ids = null } = {}) {
+export function makeProtector({
+  boxes = [], city = null, state = null, metro = null, inPlace = null, ids = null,
+} = {}) {
   const live = boxes.filter(Boolean);
   return r => {
     if (ids && ids.has(r.i)) return true;
-    if (city && r.c === city) return true;
+    if (city && r.c === city && (!state || r.s === state)) return true;
     if (metro && r.m === metro) return true;
     if (r.lt && r.ln) {
       for (const b of live) if (inBox(b, r.lt, r.ln)) return true;

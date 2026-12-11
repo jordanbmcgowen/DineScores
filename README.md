@@ -550,7 +550,8 @@ The pipeline computes these fields for each restaurant:
 | `src/components/GradeBadge.jsx` | Grade badge + shared grade colors/labels |
 | `src/components/RestaurantMap.jsx` | MapLibre GL JS map with clustering |
 | `src/components/InspectionModal.jsx` | Detail modal with summaries + history |
-| `src/components/FilterBar.jsx` | City dropdown + grade/infraction filters |
+| `src/components/FilterBar.jsx` | Near me + grade/infraction filters |
+| `src/components/SearchBar.jsx` | Search box: restaurants, plus cities, metros and places (`src/areaSearch.js`) |
 | `src/components/BottomSheet.jsx` | Draggable mobile results sheet |
 | `src/grading.js` | Client-side grading for fallback data |
 | `functions/api/` | Cloudflare Pages Functions (D1-backed API) |
