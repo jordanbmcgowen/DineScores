@@ -36630,18 +36630,22 @@ def fetch_brazos(since_date=None, limit=None, until_date=None):
 # /DocumentCenter/View/<id>/FOOD-INSPECTION-SCORES_<quarter> with the
 # quarter as its text ("JUL 2026 - SEP 2026"). robots.txt allows
 # /DocumentCenter and asks for 10 s between requests.
-# The files are made differently from quarter to quarter: Jul-Sep 2026 is a
-# native text table; the earlier ones are scans with an OCR layer or
-# Bluebeam prints (pages rotated 90 degrees, every glyph placed by TJ
-# kerning, no rules), which this reader does not read. A file whose rows
-# do not read is skipped with a note (never shipped as anything), so the
-# source carries what the city posts as text. Rows are the bands between the
-# table's horizontal rules (`re f` with no height); a cell's words go to the
-# column whose header starts left of them. The text matrix scales Td moves
-# here (Tm 7 0 0 7), so positions are computed with that scale. The score is
-# the city's (a 100 can list core items) and ships as is; a line is the
-# citation as printed, its tier the Food Code's for the section (else
-# keywords), a label only.
+# The files come out of three programs and every quarter from Jan 2024 to
+# Sep 2026 reads as text: Bluebeam prints (to Mar 2025 upright, Apr-Jun 2026
+# turned with /Rotate 90; each glyph placed by TJ kerning, words often with
+# no space glyph), the spreadsheet's own export (Apr 2025 to Mar 2026,
+# turned, fonts in object streams; a long cell's text runs past its row and
+# is clipped there, so a run its cell's clip hides is filed under that
+# cell) and a native table (Jul-Sep 2026). _sl_page_runs follows the text
+# and graphics state of every page (CTM, text matrix, q/Q, clips, widths)
+# and gives each text run's position as it reads on the turned page. Rows
+# are the bands between the table's thin filled rules; a cell's segments go
+# to the column whose header starts left of them, page by page (the 2024
+# headers say 'Permit Name'). A file with under SL_MIN_ROWS rows, or fewer
+# than SL_MIN_ROW_SHARE of its bands read, is skipped with a note, never
+# shipped as anything. The score is the city's (a 100 can list core items)
+# and ships as is; a line is the citation as printed, its tier the Food
+# Code's for the section (else keywords), a label only.
 SL_GROUP = 'Sugar Land TX'
 SL_SOURCE = 'City of Sugar Land Environmental Health'
 SL_BASE = 'https://www.sugarlandtx.gov'
@@ -36662,9 +36666,12 @@ SL_HEADERS = (('name', 'Establishment Name'), ('addr', 'Establishment Address'),
 SL_TOWNS_RE = re.compile(
     r'^(.*?)\s+(SUGAR\s*LAND|RICHMOND|STAFFORD|MISSOURI\s+CITY|HOUSTON|ROSENBERG|MEADOWS\s+PLACE)'
     r'\s*,?\s*TX\.?\s*(\d{5})?(?:-\d{4})?\s*$', re.I)
+SL_ANY_TOWN_RE = re.compile(r'^\d+\s.*?\s([A-Z][A-Z .\']+?)\s*,\s*TX\.?\s*\d{5}(?:-\d{4})?\s*$', re.I)
 SL_SHIP_PURPOSE_RE = re.compile(r'^(?:routine|re-?inspection)$', re.I)
 SL_NOTHING_RE = re.compile(r'^no\s+violations?(?:\s+(?:observed|noted|found))?\.?$', re.I)
 SL_FOOD_CODE_RE = re.compile(r'^(\d)\s*-\s*(\d)\s*(\d)\s*(\d)\s*\.\s*(\d+)')
+SL_CODE_TYPOS = ((re.compile(r'^3\s*-\s*50\s+8\b'), '3-501.18'),)    # "3-50 8 (A-B) ... Disposition"
+SL_CUT_CODE_RE = re.compile(r'^\d\s*-\s*\d{0,3}$')                  # a cell cut off after "6-"
 SL_EXCLUDED_NAME_RE = re.compile(
     r"\b(?:church(?!'?s\b)|parish hall|mobile|food ?trucks?|push ?carts?|concessions?|"
     r"temporary|commissary|food pantry|food bank|shelter|jail|warehouse)\b", re.I)
@@ -36680,10 +36687,57 @@ def _sl_quarter(label):
     return f'{y1}-{m1:02d}-01', end
 
 
+SL_GAP_EM = 0.3                   # a TJ jump wider than this (in em) starts a new segment
+SL_SPACE_EM = 0.12                # a narrower one past this is a word space (no space glyph)
+SL_RULE_MAX_THICK = 1.5           # a rule is a filled rect thinner than this ...
+SL_RULE_MIN_LONG = 300.0          # ... and longer than this (points)
+_SL_TOKEN_RE = re.compile(
+    rb'\((?:[^()\\]|\\.|\((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*\))*\)'
+    rb'|<<|>>|<[0-9A-Fa-f\s]*>|\[|\]|/[^\s/\[\]<>(){}%]+'
+    rb'|[-+]?(?:\d+\.?\d*|\.\d+)|[A-Za-z\'"][A-Za-z0-9*\'"]*|%[^\r\n]*', re.S)
+
+
+def _sl_font_widths(objs, body):
+    """code -> advance width (1/1000 em) of a simple font; {} when unknown."""
+    first = re.search(rb'/FirstChar\s+(\d+)', body)
+    arr = re.search(rb'/Widths\s*\[(.*?)\]', body, re.S)
+    if not arr:
+        ref = re.search(rb'/Widths\s+(\d+)\s+0\s+R', body)
+        arr = re.search(rb'\[(.*?)\]', objs.get(int(ref.group(1)), b''), re.S) if ref else None
+    if not (first and arr):
+        return {}
+    return {int(first.group(1)) + i: float(v)
+            for i, v in enumerate(re.findall(rb'[-+]?(?:\d+\.?\d*|\.\d+)', arr.group(1)))}
+
+
+def _sl_mul(m, n):
+    """The matrix product m x n of two PDF matrices [a b c d e f]."""
+    a, b, c, d, e, f = m
+    A, B, C, D, E, F = n
+    return (a * A + b * C, a * B + b * D, c * A + d * C, c * B + d * D,
+            e * A + f * C + E, e * B + f * D + F)
+
+
+def _sl_string_bytes(tok):
+    if tok[:1] == b'<':
+        h = re.sub(rb'\s+', b'', tok[1:-1]).decode('ascii', 'ignore')
+        try:
+            return bytes.fromhex(h[:len(h) - len(h) % 2])
+        except ValueError:
+            return b''
+    return re.sub(rb'\\([nrtbf()\\]|[0-7]{1,3})',
+                  lambda m: _OC_PDF_ESCAPES.get(m.group(1)) or bytes([int(m.group(1), 8) & 0xFF]),
+                  re.sub(rb'\\\r?\n', b'', tok[1:-1]))
+
+
 def _sl_page_runs(objs, fonts, pn):
-    """(rules, runs) of one page: the y of each horizontal rule and every
-    text run as (y, x, text), Td moves scaled by the text matrix."""
+    """(rules, runs) of one page in reading position: rules are the rows
+    (top to bottom) of the table's thin filled rules, runs (row, col, text)
+    every text segment, a TJ broken at jumps wider than SL_GAP_EM. Pages
+    turned with /Rotate 90 (the Bluebeam prints) read like upright ones."""
     body = objs[pn]
+    rot = re.search(rb'/Rotate\s+(-?\d+)', body)
+    rot = int(rot.group(1)) % 360 if rot else 0
     res = _pdf_dict(objs, body, b'Resources')
     fmap = {n: int(r) for n, r in _PDF_NAME_REF_RE.findall(_pdf_dict(objs, res, b'Font'))}
     m = re.search(rb'/Contents\s+(\d+)\s+0\s+R', body)
@@ -36691,87 +36745,281 @@ def _sl_page_runs(objs, fonts, pn):
     refs = ([int(m.group(1))] if m else
             [int(x) for x in _PDF_REF_RE.findall(arr.group(1))] if arr else [])
     content = b'\n'.join(_pdf_stream(objs[r]) or b'' for r in refs if r in objs)
-    rules = sorted({round(float(y), 1) for x, y, w, h in
-                    re.findall(rb'(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+re\s*f\b', content)
-                    if abs(float(h)) < 1 and float(w) > 300}, reverse=True)
-    runs = []
-    for _s, _e, blk in _pdf_text_blocks(content):
-        a = d = 1.0
-        x = y = 0.0
-        cmap = None
-        for op in _PDF_TEXT_OP_RE.finditer(blk):
-            if op.group('font') is not None:
-                cmap, _bold = fonts.get(fmap.get(op.group('font')), (None, False))
-            elif op.group('tm') is not None:
-                n = [float(v) for v in op.group('tm').split()]
-                a, d, x, y = n[0], n[3], n[4], n[5]
-            elif op.group('td') is not None:
-                dx, dy = (float(v) for v in op.group('td').split())
-                x, y = x + a * dx, y + d * dy
-            else:
-                if op.group('arr') is not None:
-                    parts = _PDF_STRING_RE.findall(op.group('arr'))
-                elif op.group('hex') is not None:
-                    parts = [(op.group('hex'), b'')]
+
+    def place(x, y):
+        return {0: (x, -y), 90: (y, x), 180: (-x, y), 270: (-y, -x)}.get(rot, (x, -y))
+
+    ident = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+    ctm, stack = ident, []
+    tm = tlm = ident
+    font, size, tc, tw, th, tl, tr = None, 0.0, 0.0, 0.0, 1.0, 0.0, 0
+    clip, clip_next = None, False
+    widths_cache = {}
+    rules, runs, pending, ops = set(), [], [], []
+    array = None
+
+    def home(row, col):
+        """Where a run is filed: a run its cell's clip hides (the city's
+        spreadsheet wraps long text past a short row) goes to that cell."""
+        if clip is None:
+            return row, col
+        (r0, r1), (c0, c1) = clip
+        if not r0 - 0.5 <= row <= r1 + 0.5:
+            row = (r0 + r1) / 2
+        if not c0 - 0.5 <= col <= c1 + 0.5:
+            col = c0
+        return row, col
+
+    def show(items):
+        nonlocal tm
+        fnum = fmap.get(font)
+        cmap = fonts.get(fnum, (None, False))[0]
+        if fnum not in widths_cache:
+            widths_cache[fnum] = _sl_font_widths(objs, objs.get(fnum, b''))
+        widths = widths_cache[fnum]
+        two = isinstance(cmap, dict) and not isinstance(cmap, _PdfByteMap)
+        seg, seg_at, seg_end = [], None, None
+
+        def flush():
+            text = ''.join(seg)
+            if text.strip() and tr not in (3, 7):     # never an OCR layer's invisible text
+                m = _sl_mul(tm, ctm)
+                runs.append((seg_at[1], seg_at[0], text, seg_end, abs(size) * math.hypot(m[2], m[3]))
+                            + home(seg_at[1], seg_at[0]))
+            seg.clear()
+        for it in items:
+            if isinstance(it, float):
+                if it <= -1000 * SL_GAP_EM and seg:
+                    flush()
+                elif it <= -1000 * SL_SPACE_EM and seg and not seg[-1].isspace():
+                    seg.append(' ')
+                tm = _sl_mul((1, 0, 0, 1, -it / 1000 * size * th, 0), tm)
+                continue
+            data = _sl_string_bytes(it)
+            codes = ([int.from_bytes(data[i:i + 2], 'big') for i in range(0, len(data) - 1, 2)]
+                     if two else list(data))
+            for code in codes:
+                if not seg:
+                    dev = _sl_mul(tm, ctm)
+                    seg_at = place(dev[4], dev[5])
+                if two:
+                    ch = cmap.get(code, '')
+                elif isinstance(cmap, _PdfByteMap):
+                    ch = cmap.get(code, chr(code))
                 else:
-                    parts = [(b'', op.group('lit'))]
-                text = ''.join(_pdf_decode_string(h if h else l, bool(h), cmap) for h, l in parts if h or l)
-                if text.strip():
-                    runs.append((y, x, text))
-    return rules, runs
+                    ch = chr(code)
+                seg.append(ch)
+                w = widths.get(code, 500.0)
+                adv = (w / 1000 * size + tc + (tw if code == 32 and not two else 0)) * th
+                tm = _sl_mul((1, 0, 0, 1, adv, 0), tm)
+                if ch.strip():
+                    dev = _sl_mul(tm, ctm)
+                    seg_end = place(dev[4], dev[5])[0]
+        if seg:
+            flush()
+
+    for tok in _SL_TOKEN_RE.findall(content):
+        c0 = tok[:1]
+        if array is not None:
+            if tok == b']':
+                ops.append(array)
+                array = None
+            elif c0 in b'(<' and tok != b'<<':
+                array.append(tok)
+            elif c0 in b'-+.0123456789':
+                array.append(float(tok))
+            continue
+        if tok == b'[':
+            array = []
+        elif c0 in b'(<' and tok not in (b'<<', b'>>'):
+            ops.append(tok)
+        elif c0 in b'-+.0123456789':
+            ops.append(float(tok))
+        elif c0 == b'/':
+            ops.append(tok[1:])
+        elif c0 == b'%' or tok in (b'<<', b'>>', b']'):
+            continue
+        else:
+            op, args = tok, ops
+            ops = []
+            nums = [a for a in args if isinstance(a, float)]
+            if op == b'q':                  # the text state is part of the graphics state
+                stack.append((ctm, clip, font, size, tc, tw, th, tl, tr))
+            elif op == b'Q':
+                if stack:
+                    ctm, clip, font, size, tc, tw, th, tl, tr = stack.pop()
+                else:
+                    ctm, clip = ident, None
+            elif op == b'cm' and len(nums) >= 6:
+                ctm = _sl_mul(tuple(nums[-6:]), ctm)
+            elif op == b're' and len(nums) >= 4:
+                x, y, w, h = nums[-4:]
+                pts = [_sl_mul((1, 0, 0, 1, px, py), ctm)[4:] for px, py in
+                       ((x, y), (x + w, y), (x, y + h), (x + w, y + h))]
+                pending.append(pts)
+            elif op in (b'f', b'F', b'f*'):
+                for pts in pending:
+                    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                    dx, dy = max(xs) - min(xs), max(ys) - min(ys)
+                    across, thick = (dx, dy) if rot in (0, 180) else (dy, dx)
+                    if thick < SL_RULE_MAX_THICK and across > SL_RULE_MIN_LONG:
+                        rules.add(round(place((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2)[1], 1))
+                pending = []
+            elif op in (b'BT',):
+                tm = tlm = ident
+            elif op == b'Tf' and args:
+                font = next((a for a in args if isinstance(a, bytes) and a[:1] not in b'(<'), font)
+                size = nums[-1] if nums else size
+            elif op == b'Tc' and nums:
+                tc = nums[-1]
+            elif op == b'Tw' and nums:
+                tw = nums[-1]
+            elif op == b'Tz' and nums:
+                th = nums[-1] / 100
+            elif op == b'TL' and nums:
+                tl = nums[-1]
+            elif op == b'Tr' and nums:
+                tr = int(nums[-1])
+            elif op in (b'Td', b'TD') and len(nums) >= 2:
+                if op == b'TD':
+                    tl = -nums[-1]
+                tm = tlm = _sl_mul((1, 0, 0, 1, nums[-2], nums[-1]), tlm)
+            elif op == b'Tm' and len(nums) >= 6:
+                tm = tlm = tuple(nums[-6:])
+            elif op == b'T*':
+                tm = tlm = _sl_mul((1, 0, 0, 1, 0, -tl), tlm)
+            elif op in (b'Tj', b'TJ', b"'", b'"'):
+                if op in (b"'", b'"'):
+                    if op == b'"' and len(nums) >= 2:
+                        tw, tc = nums[0], nums[1]
+                    tm = tlm = _sl_mul((1, 0, 0, 1, 0, -tl), tlm)
+                items = args[-1] if args and isinstance(args[-1], list) else \
+                    [a for a in args if isinstance(a, bytes) and a[:1] in b'(<'][-1:]
+                show(items)
+            elif op in (b'W', b'W*'):
+                clip_next = True
+            else:
+                if clip_next and pending:
+                    pts = [place(*p) for pts in pending for p in pts]
+                    rows_, cols_ = [p[1] for p in pts], [p[0] for p in pts]
+                    clip = ((min(rows_), max(rows_)), (min(cols_), max(cols_)))
+                clip_next = False
+                pending = [] if op in (b'n', b'S', b's', b'B', b'B*', b'b', b'b*') else pending
+    return sorted(rules), runs
+
+
+SL_HEADER_RE = re.compile(r'\b(?:Establishment|Permit)\s+Name\b')
+SL_TITLE_RE = re.compile(r'^\s*FOOD INSPECTION SCORES\b', re.I)
+SL_GLUE_EM = 0.15                 # segments closer than this on one line are one word
+
+
+def _sl_cell_text(segs):
+    """A cell's text: its segments in reading order, glued where one ends
+    where the next begins (the Bluebeam prints break words into pieces)."""
+    out, prev = '', None
+    for row, col, text, end, size, *_home in segs:
+        if prev is not None and not (round(prev[0]) == round(row) and
+                                     col - prev[3] < SL_GLUE_EM * max(size, 1)):
+            out += ' '
+        out += text
+        prev = (row, col, text, end, size)
+    return ' '.join(out.split())
+
+
+def _sl_objects(pdf):
+    """The file's objects, those packed in object streams included (the
+    2025 Bluebeam prints keep their fonts there)."""
+    objs = _pdf_objects(pdf)
+    for body in list(objs.values()):
+        if not re.search(rb'/Type\s*/ObjStm\b', body[:400]):
+            continue
+        n = re.search(rb'/N\s+(\d+)', body)
+        first = re.search(rb'/First\s+(\d+)', body)
+        data = _pdf_stream(body)
+        if not (n and first and data):
+            continue
+        head = [int(v) for v in data[:int(first.group(1))].split()]
+        pairs = list(zip(head[0::2], head[1::2]))[:int(n.group(1))]
+        for i, (num, off) in enumerate(pairs):
+            start = int(first.group(1)) + off
+            end = int(first.group(1)) + pairs[i + 1][1] if i + 1 < len(pairs) else len(data)
+            objs.setdefault(num, data[start:end])
+    return objs
 
 
 def _sl_table(pdf):
     """(rows, bands): each row a dict of the six columns' text, from every
     band between the table's rules that has any text; bands counts them."""
     try:
-        objs = _pdf_objects(pdf)
-        fonts = _pdf_fonts(objs)
+        objs = _sl_objects(pdf)
+        fonts = _pdf_fonts(objs, simple_tounicode=True)
         page_ids = _pdf_page_order(objs)
     except Exception:                               # not a PDF the reader knows
         return [], 0
     rows, bands = [], 0
+    starts = None
     for pn in page_ids:
-        rules, runs = _sl_page_runs(objs, fonts, pn)
+        try:
+            rules, runs = _sl_page_runs(objs, fonts, pn)
+        except Exception:                           # a page the reader cannot follow
+            continue
         if not rules:
             continue
-        starts = None
         cells = defaultdict(list)
-        for y, x, t in runs:
-            k = sum(1 for r in rules if r > y + 0.5)
-            cells[k].append((y, x, t))
+        for run in runs:
+            cells[sum(1 for r in rules if r < run[5] - 0.5)].append(run)
+        page_starts = None
         for k in sorted(cells):
-            words = sorted(cells[k], key=lambda r: (-round(r[0]), r[1]))
-            text = ' '.join(t.strip() for _y, _x, t in words)
-            if starts is None and text.startswith('Establishment Name'):
+            if k == 0 or k == len(rules):               # the title above the table, the footer below
+                continue
+            raw = sorted(cells[k], key=lambda r: (round(r[0]), r[1]))
+            words = []
+            for r in raw:
+                last = words[-1] if words else None
+                if (last and round(last[0]) == round(r[0]) and not last[2][-1:].isspace()
+                        and not r[2][:1].isspace() and r[1] - last[3] < SL_GLUE_EM * max(r[4], 1)):
+                    words[-1] = (last[0], last[1], last[2] + r[2], r[3], last[4], last[5], last[6])
+                else:
+                    words.append(r)
+            text = ' '.join(r[2].strip() for r in words)
+            if SL_TITLE_RE.match(text):
+                continue
+            if SL_HEADER_RE.search(text):
+                if 'Violation' not in text:             # a header in a font the reader cannot map
+                    continue
                 # the header names each column at its left edge
-                starts = []
+                found = []
                 for key, label in SL_HEADERS:
                     first = label.split()[0]
-                    xs = sorted(x for _y, x, t in words if t.strip() == first and
-                                (not starts or x > starts[-1][1] + 12))
-                    if not xs:
-                        starts = None
+                    cs = sorted(r[1] for r in words if r[2].split()[:1] in ([first], ['Permit']) and
+                                (not found or r[1] > found[-1][1] + 12))
+                    if not cs:
+                        found = None
                         break
-                    starts.append((key, xs[0] - 4))
+                    found.append((key, cs[0] - 4))
+                page_starts = found or page_starts
                 continue
-            if starts is None or re.match(r'^Page\s*\d+\s*of', text, re.I) or text.startswith('Establishment Name'):
+            use = page_starts or starts
+            if use is None or re.match(r'^Page\s*\d+(?:\s*of\s*\d+)?\s*$', text, re.I):
                 continue
             bands += 1
-            row = {key: [] for key, _s in starts}
-            for _y, x, t in words:
-                col = starts[0][0]
-                for key, s in starts:
-                    if x >= s:
+            row = {key: [] for key, _s in use}
+            for r in raw:
+                col = use[0][0]
+                for key, s in use:
+                    if r[6] >= s:
                         col = key
-                row[col].append(t.strip())
-            rows.append({key: ' '.join(' '.join(v).split()) for key, v in row.items()})
+                row[col].append(r)
+            rows.append({key: _sl_cell_text(v) for key, v in row.items()})
+        starts = page_starts or starts
     return rows, bands
 
 
 def _sl_line(cite):
     """(tier, text) of one printed citation."""
     cite = ' '.join(cite.split()).strip(' .')
+    for typo, code in SL_CODE_TYPOS:
+        cite = typo.sub(code, cite)
     m = SL_FOOD_CODE_RE.match(cite)
     section = f'{m.group(1)}-{m.group(2)}{m.group(3)}{m.group(4)}.{m.group(5)}' if m else ''
     if section:
@@ -36796,24 +37044,35 @@ def _sl_record(row, quarter, url):
         return None, f'{day} outside the file\'s quarter'
     if not re.match(r'^\d{1,3}$', row.get('score', '')) or int(row['score']) > 100:
         return None, f"score {row.get('score')!r}"
-    am = SL_TOWNS_RE.match(row.get('addr', ''))
-    if not am or not row.get('name'):
-        return None, f"address {row.get('addr')!r}"
+    name, addr = row.get('name', ''), row.get('addr', '')
+    if not addr:
+        # a long name printed over the address cell reads as one run
+        for m in re.finditer(r'\s(?=\d+\s)', name):
+            if SL_TOWNS_RE.match(name[m.end():]):
+                name, addr = name[:m.start()], name[m.end():]
+                break
+    am = SL_TOWNS_RE.match(addr)
+    if not am and SL_ANY_TOWN_RE.match(addr):
+        return None, "outside the city"
+    if not am or not name:
+        return None, f"address {addr!r}"
     if not SL_SHIP_PURPOSE_RE.match(row.get('purp', '')):
         return None, f"purpose {row.get('purp') or 'none'}"
     score = int(row['score'])
     violations, seen = [], set()
-    for cite in (c.strip() for c in row.get('viol', '').split(';')):
-        if not cite or SL_NOTHING_RE.match(cite):
+    # '&deg;' is printed as typed ("(41&deg;F or below)"): read it before the ';' split
+    for cite in (c.strip() for c in html_lib.unescape(row.get('viol', '')).split(';')):
+        if not cite or SL_NOTHING_RE.match(cite) or SL_CUT_CODE_RE.match(cite):
             continue
         tier, text = _sl_line(cite)
-        if text.lower() in seen:
+        key = re.sub(r'\s+', '', text.lower())     # "NON FOOD- CONTACT" is "NON FOOD-CONTACT"
+        if key in seen:
             continue
-        seen.add(text.lower())
+        seen.add(key)
         violations.append([classify_violation(text)[0], tier, text])
     _s, pv, pfv, cv = calc_risk_score(violations)
-    name = _up_name(row['name'])
-    sid = hashlib.sha1('|'.join((row['name'], row['addr'], day, row['purp'])).encode()).hexdigest()[:16]
+    sid = hashlib.sha1('|'.join((name, addr, day, row['purp'])).encode()).hexdigest()[:16]
+    name = _up_name(name)
     return {
         'name': name, 'address': _tp_title(am.group(1)), 'city': _tp_title(am.group(2)),
         'state': 'TX', 'zip': am.group(3) or '', 'latitude': None, 'longitude': None,
@@ -36885,7 +37144,7 @@ def fetch_sugar_land(since_date=None, limit=None):
             rec, why = _sl_record(row, quarter, url)
             if rec:
                 recs.append(rec)
-            elif why.startswith('purpose'):
+            elif why.startswith(('purpose', 'outside the city')):
                 skipped[why] += 1
             else:
                 bad.append((row.get('name'), why))

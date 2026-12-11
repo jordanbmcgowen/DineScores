@@ -38,7 +38,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Genesee County MI (Flint) | FetchGIS map (PHP session + WMS); not tried yet. | 2026-12-06 | 2026-12-20 |
 | Oklahoma City, Tulsa (city sites) | Covered by Oklahoma's state site. | 2026-11-30 | none |
 | Pasadena CA | JSON permits plus SSRS PDF reports; not tried. | 2026-11-02 | 2027-01-02 |
-| Sugar Land TX history (2024 to Jun 2026) | Bluebeam prints (rotated pages, glyphs placed by TJ kerning) and two OCR scans (Oct 2025 - Mar 2026); only the Jul-Sep 2026 text table is read. | 2026-12-11 | 2027-01-11 |
 | Galveston County TX | Salesforce guest site with scores only; newest posting October 2026. | 2026-12-11 | 2027-01-11 |
 | Laredo TX | Tyler publicportals frozen at 2026-01-30; `inspectionsData` answers 500. | 2026-12-11 | 2027-03-11 |
 | Odessa / Ector County TX | The inspection portal answers 404. | 2026-12-11 | 2027-03-11 |
@@ -80,4 +79,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Bell County TX | 2026-12-11 | The district's weekly report PDFs (Killeen, Temple, Belton, Harker Heights). |
 | Victoria County TX | 2026-12-11 | The weekly report PDFs, found by document id (Victoria, Cuero, Yoakum, Port Lavaca). |
 | Brazos County TX | 2026-12-11 | The district's Inspect2Go report PDFs (Bryan, College Station, Navasota). |
-| Sugar Land TX | 2026-12-11 | The city's quarterly score tables (text quarters only). |
+| Sugar Land TX | 2026-12-11 | The city's quarterly score tables, every quarter since 2024. |

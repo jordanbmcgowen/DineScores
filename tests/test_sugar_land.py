@@ -1,9 +1,12 @@
 """Sugar Land TX: the city's quarterly Food Inspection Scores tables, one PDF
 a quarter with a row per inspection (name, address, date, purpose, the
 city's 0-100 score, the cited sections). Fixtures (tests/fixtures/sugarland)
-are the city's own files captured 2026-12-11, cut to their first pages:
-Jul-Sep 2026 (a text table) and Apr-Jun 2026 (a Bluebeam file whose fonts
-the stdlib reader cannot map)."""
+are the city's own files captured 2026-12-11, cut to a page or two, one from
+each program the city has made them with: Jul-Sep 2026 (a native text
+table), Apr-Jun 2026 (a Bluebeam print turned with /Rotate 90), Apr-Jun 2025
+(the spreadsheet's own export: turned, fonts in object streams, long cells
+running past their rows and clipped) and Oct-Dec 2024 (an upright Bluebeam
+print)."""
 import os
 import re
 import sys
@@ -66,7 +69,7 @@ class TableTest(unittest.TestCase):
         self.assertEqual((rec['original_score'], rec['risk_score']), (85, 85))
         self.assertEqual(rec['total_violations'], 16)
         texts = [v[2] for v in rec['violations']]
-        self.assertIn('5-205.11 (A-C) Handsinks-Accessible & Only Use', texts)
+        self.assertIn('5-205.11 (A-C) Handsinks- Accessible & Only Use', texts)    # as printed
         # 6-501.111 and 6-501.112 both ship as the registered pest title, once
         self.assertEqual(texts.count(dp.UP_ITEM_TITLES[34]), 1)
         self.assertIn(dp.UP_ITEM_TITLES[34], jev_reader.CITED_PEST_ITEM_TITLES)
@@ -84,9 +87,50 @@ class TableTest(unittest.TestCase):
         rec = _records()[2]['BARTON HOUSE']
         self.assertEqual((rec['risk_score'], rec['violations']), (100, []))
 
-    def test_scanned_or_unmapped_files_read_nothing(self):
-        self.assertEqual(dp._sl_table(_pdf('scores_2026q2_bluebeam.pdf')), ([], 0))
+    def test_not_a_pdf_reads_nothing(self):
         self.assertEqual(dp._sl_table(b'<html>not a pdf</html>'), ([], 0))
+
+    def test_a_turned_bluebeam_print(self):
+        # every glyph placed by TJ kerning, words with no space glyph, the page turned
+        rows, bands, recs = _records('scores_2026q2_bluebeam.pdf', ('2026-04-01', '2026-06-30'))
+        self.assertEqual((len(rows), bands), (33, 33))
+        self.assertTrue(all(isinstance(r, dict) for r in recs.values()), recs)
+        rec = recs['BAHAMA BUCK\'S']
+        self.assertEqual((rec['address'], rec['zip'], rec['inspection_date'], rec['risk_score']),
+                         ('1227 Museum Square Dr Ste F', '77479', '2026-06-05', 91))
+        texts = [v[2] for v in recs['99 RANCH MARKET']['violations']]
+        # '&deg;' as the city typed it, read before the ';' split
+        self.assertIn('3-501.16(A)(1)Hot Hold (135°F or higher)', texts)
+        self.assertFalse(any(t.startswith('F or') for t in texts))
+        # "3-50 8 (A-B)" is the city's slip for 3-501.18
+        self.assertIn('3-501.18 (A-B) RTE, TCS Food - Disposition',
+                      [v[2] for v in recs["BJ'S RESTAURANT AND BREWHOUSE"]['violations']])
+        school = recs['BRAZOS BEND ELEMENTARY']
+        self.assertEqual([v[2] for v in school['violations']], [dp.UP_ITEM_TITLES[34]])
+        self.assertFalse(dp._text_forces_f(dp.build_violation_text(school['violations'])))
+
+    def test_an_upright_bluebeam_print(self):
+        rows, bands, recs = _records('scores_2024q4_bluebeam.pdf', ('2024-10-01', '2024-12-31'))
+        self.assertEqual((len(rows), bands), (11, 11))
+        self.assertTrue(all(isinstance(r, dict) for r in recs.values()), recs)
+        rec = recs['AUSTIN PARKWAY ELEMENTARY']
+        self.assertEqual([v[2] for v in rec['violations']],
+                         ['6-501.113 Storing Maintenance Tools',
+                          '6-501.114 Maintaining Premises, Unnecessary Items'])
+        self.assertEqual(recs["ALICE'S CANDY"]['violations'], [])
+
+    def test_a_cell_clipped_at_its_row(self):
+        # the spreadsheet export prints a long cell's first line above its
+        # short row, where the cell's clip hides it: it is still that cell's
+        rows, bands, recs = _records('scores_2025q2_wrapped.pdf', ('2025-04-01', '2025-06-30'))
+        self.assertEqual((len(rows), bands), (11, 11))
+        self.assertEqual([v[2] for v in recs['AUSTIN PARKWAY ELEMENTARY']['violations']],
+                         ['6-501.114 Maintaining Premises, Unnecessary Items'])
+        # a "3 Tr" set inside q ... Q ends at the Q: the next rows stay visible
+        for name in ("ARBY'S #7888", 'ATRIA SUGAR LAND'):
+            self.assertEqual((recs[name]['risk_score'], recs[name]['violations']), (100, []))
+        texts = [v[2] for r in recs.values() for v in r['violations']]
+        self.assertTrue(all(re.match(r'^(?:\d-\d{3}\.\d|228\.\d|No Evidence)', t) for t in texts), texts)
 
 
 class RecordTest(unittest.TestCase):
@@ -123,6 +167,21 @@ class RecordTest(unittest.TestCase):
         # the score is the city's, whatever the lines
         self.assertEqual(rec['risk_score'], 96)
 
+    def test_a_cell_cut_after_a_code_head(self):
+        rec, _ = self.rec(viol='5-205.15 Plumbing System Maintained in Good Repair; 6-')
+        self.assertEqual([v[2] for v in rec['violations']],
+                         ['5-205.15 Plumbing System Maintained in Good Repair'])
+
+    def test_a_name_printed_over_its_address(self):
+        rec, _ = self.rec(name='MERCER STADIUM CONCESSION GRILL 2000 W AIRPORT BLVD SUGAR LAND, TX 77478',
+                          addr='')
+        self.assertEqual((rec['name'], rec['address'], rec['zip']),
+                         ('Mercer Stadium Concession Grill', '2000 W Airport Blvd', '77478'))
+
+    def test_a_place_outside_the_city(self):
+        self.assertEqual(self.rec(addr='5510 SANDY FIELD CT ROSHARON, TX 77583'),
+                         (None, 'outside the city'))
+
     def test_source_id_is_stable(self):
         self.assertEqual(self.rec()[0]['source_id'], self.rec()[0]['source_id'])
         self.assertNotEqual(self.rec()[0]['source_id'], self.rec(date='8/2/2026')[0]['source_id'])
@@ -137,7 +196,8 @@ class FetchTest(unittest.TestCase):
         'APR 2026 - JUN 2026</a>'
         '<a href="/DocumentCenter/View/42449/FOOD-INSPECTION-SCORES_JAN-MAR-2026" target="_blank">'
         'JAN 2026 - MAR 2026</a>')
-    FILES = {'43470': 'scores_2026q3.pdf', '43311': 'scores_2026q2_bluebeam.pdf'}
+    FILES = {'43470': 'scores_2026q3.pdf', '43311': 'scores_2026q2_bluebeam.pdf',
+             '42449': None}
 
     def setUp(self):
         self.asked = []
@@ -152,8 +212,10 @@ class FetchTest(unittest.TestCase):
         if url == dp.SL_PAGE:
             return self.PAGE
         m = re.search(r'/View/(\d+)/', url)
-        name = self.FILES.get(m.group(1))
-        return _pdf(name) if name else None
+        if m.group(1) not in self.FILES:
+            return None
+        name = self.FILES[m.group(1)]
+        return _pdf(name) if name else b'%PDF-1.4 a scan with no text'      # a file with no table
 
     def _fetch(self, since):
         with mock.patch.object(dp, '_sl_get', self._get), \
@@ -162,12 +224,17 @@ class FetchTest(unittest.TestCase):
 
     def test_reads_the_quarters_in_the_window(self):
         recs = self._fetch('2026-04-01')
-        self.assertEqual(len(recs), 27)
+        self.assertEqual(len(recs), 27 + 33)
         self.assertEqual({r['city'] for r in recs}, {'Sugar Land'})
         # the Jan-Mar file ends before the window and is never asked for
         self.assertFalse(any('/42449/' in u for u in self.asked))
-        # the Apr-Jun file is not a text table: a note, not a failure
-        self.assertIn('2026-04 file is not a text table', dp._GROUP_NOTES[dp.SL_GROUP])
+        self.assertNotIn(dp.SL_GROUP, dp._GROUP_STATUS)
+        self.assertFalse(dp._FRESHNESS_HOLDS.get(dp.SL_SOURCE))
+
+    def test_a_file_with_no_table_is_a_note(self):
+        recs = self._fetch('2026-01-01')
+        self.assertEqual(len(recs), 27 + 33)
+        self.assertIn('2026-01 file is not a text table', dp._GROUP_NOTES[dp.SL_GROUP])
         self.assertNotIn(dp.SL_GROUP, dp._GROUP_STATUS)
         self.assertFalse(dp._FRESHNESS_HOLDS.get(dp.SL_SOURCE))
 

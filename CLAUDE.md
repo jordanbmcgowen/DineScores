@@ -971,7 +971,7 @@ read yet. The ones worth building next:
 - **Galveston County** (Salesforce guest endpoint, scores only, posting
   looked stalled), **Bell County** (Killeen/Temple: weekly PDFs, weeks
   late; shipped 2026-12-11), **Brazos County** (shipped 2026-12-11), **Sugar Land** (shipped
-  2026-12-11, text quarters only), **New
+  2026-12-11), **New
   Braunfels / Seguin / Nacogdoches / Rowlett** (small score-only sources),
   **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML; its
   robots.txt asks AI crawlers to stay out, an owner decision).
@@ -3876,35 +3876,51 @@ read yet. The ones worth building next:
   206 routine visits, 203 read (two printed no score, one item unmarked); A
   169, B 29, C 5. Tests: `tests/test_brazos.py`.
 - **Sugar Land TX inspects inside its city limits and posts one PDF table
-  a quarter; only text tables are read.** `fetch_sugar_land` (`SL_`, group
-  'Sugar Land TX', slug `sugarland`, Sundays, 2026-12-11) reads the Food
-  Inspection Scores page (sugarlandtx.gov/2417; robots.txt asks 10 s
-  between requests, `SL_DELAY`), whose links name each quarter ("JUL 2026 -
-  SEP 2026", `_sl_quarter`), then the newest quarter's file every run plus
-  every quarter ending on or after the window start. A file is a table
+  a quarter, made by three different programs; every one reads as text.**
+  `fetch_sugar_land` (`SL_`, group 'Sugar Land TX', slug `sugarland`,
+  Sundays, 2026-12-11) reads the Food Inspection Scores page
+  (sugarlandtx.gov/2417; robots.txt asks 10 s between requests,
+  `SL_DELAY`), whose links name each quarter ("JUL 2026 - SEP 2026",
+  `_sl_quarter`), then the newest quarter's file every run plus every
+  quarter ending on or after the window start (`SL_HISTORY_START`
+  2024-01-01; the page links quarters back to 2022). A file is a table
   with a row per inspection: name, 'street TOWN, TX ZIP', date, purpose,
   the city's 0-100 score and the cited sections with their titles, ';'
-  between them. Rows are the bands between the table's horizontal rules
-  (`re f` with no height), a word goes to the column whose header starts
-  left of it, and Td moves are scaled by the text matrix (Tm 7 0 0 7). The
+  between them. The files are Bluebeam prints (2024 to Mar 2025 upright,
+  Apr-Jun 2026 turned with /Rotate 90: every glyph placed by TJ kerning,
+  words often with no space glyph, fonts drawn at size 1 under a scaled
+  text matrix), the spreadsheet's own export (Apr 2025 to Mar 2026: turned,
+  fonts in object streams, `_sl_objects` unpacks them) and a native table
+  (Jul-Sep 2026). None is a scan. `_sl_page_runs` follows each page's
+  content (CTM, text matrix, glyph widths, q / Q with the text state, which
+  the export sets inside q ... Q: a "3 Tr" there must end at the Q, or the
+  next rows read as invisible text and are lost) and gives every run its
+  position on the turned page. In the export a long cell's text runs past
+  its short row (its first line printed above the row) and the cell's
+  clip hides it there: a run outside its clip is filed under the clip's
+  cell, so "6-501.114 Maintaining Premises, Unnecessary Items" stays one
+  citation. Rows are the bands between the table's thin filled rules; a
+  segment goes to the column whose header starts left of it (the 2024
+  headers say 'Permit Name'). '&deg;' is printed as typed and is read
+  before the ';' split; "3-50 8" is the city's slip for 3-501.18
+  (`SL_CODE_TYPOS`); a cell cut off after "6-" drops that fragment. The
   score ships as the city's (`SOURCE_TIER_SOURCES`; a 100 can list core
   items); a line is the citation as printed, its tier the Food Code's for
   the section, else keywords, a label only. 6-501.111 / .112 ship as the
   registered pest title, a citation naming pests or sewage otherwise as
   'Food Code <section>' or 'Wastewater properly disposed'. Routine and
-  reinspection rows only; a row whose date is outside its file's quarter
-  or whose score or town does not read is left out and noted. The files
-  are made differently each quarter: Jul-Sep 2026 is a native text table;
-  Oct 2025 - Mar 2026 are scans with an OCR layer, and Apr-Jun 2026 and the
-  2024-2025 files are Bluebeam prints (pages rotated 90 degrees, every
-  glyph placed by TJ kerning, no rules) that this reader does not read: a
-  file with under `SL_MIN_ROWS` or 80% of its bands read is a note on the
-  report row, never a failure or a hold, so the source carries what the
-  city posts as text. A file that does not download holds the window and
-  turns the group red. Fort Bend County's source covers the county outside
-  the city (its 'Sugar Land' places are the ETJ). Live read (2026-12-11,
-  Jul-Sep 2026): 277 inspections (one church parish hall left out); the
-  full file A 256, B 21, C 1. Tests: `tests/test_sugar_land.py`.
+  reinspection rows only; a row in another town (Rosharon, Pearland, Katy:
+  a caterer's or truck's base) is skipped; a row whose date is outside its
+  file's quarter or whose score or town does not read is left out and
+  noted. A name the export printed over its empty address cell is split
+  at the street number. A file with under `SL_MIN_ROWS` rows or 80% of its
+  bands read is a note, never a failure or a hold (a future scan or a new
+  program ships nothing until read). A file that does not download holds
+  the window and turns the group red. Fort Bend County's source covers the
+  county outside the city (its 'Sugar Land' places are the ETJ). Every
+  quarter Jan 2024 to Sep 2026 read (2026-12-11): 3,294 inspections, 786
+  places, A 3,044, B 230, C 20, no F (four rows outside the city).
+  Tests: `tests/test_sugar_land.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail
