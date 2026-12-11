@@ -388,7 +388,7 @@ async function fetchRecord(id, context) {
     `DineScores grade: ${x.grade || 'not rated'}${x.score !== null ? ` (score ${x.score}/100)` : ''}. ${x.grade_meaning}.`,
     x.grade_note || '',
     `Latest inspection: ${x.latest_inspection_date || 'unknown'}${x.inspected_by ? ` by ${x.inspected_by}` : ''}. Inspections on file: ${x.inspections_on_file}.`,
-    x.official_report_url ? `Official report: ${x.official_report_url}` : '',
+    x.official_report_url ? `${x.official_report_kind === 'search' ? "Health department's search page" : 'Official report'}: ${x.official_report_url}` : '',
     '',
     x.violations.length ? 'Violations at the latest inspection:' : 'No violations recorded at the latest inspection.',
     ...x.violations.map(v => `- [${v.severity}] ${v.finding}${v.inspector_notes && v.inspector_notes !== v.finding ? `: ${v.inspector_notes}` : ''}`),
