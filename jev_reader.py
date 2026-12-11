@@ -2036,6 +2036,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # weight (3 / 2 / 1) and the county's demerit total is the score (100 -
     # demerits), which those weights reproduce: never re-tiered or re-scored.
     'Dallas County HHS (University Park)',
+    # Beaumont TX (2026-12-11): the city's report marks each cited TX-form
+    # item under its 3 / 2 / 1 point section and its score is 100 minus
+    # those points: never re-tiered or re-scored.
+    'City of Beaumont Environmental Health',
     # Washoe County NV (2026-12-11): Northern Nevada Public Health's report
     # PDFs state the critical count and the form items marked out; the
     # fetcher scores them (5 per critical item, 2 per other risk factor, 1
