@@ -34225,6 +34225,655 @@ def fetch_merced(since_date=None, limit=None):
     return results
 
 
+# ─── SAN MATEO COUNTY, CA (the county's Salesforce inspection search) ───────
+# San Mateo County Environmental Health publishes its food inspections on a
+# Salesforce Experience site (smcehs.my.site.com, "Inspection Report
+# Search", found 2026-12-11) whose page calls the guest user's Apex class
+# `smcehs_InspectionReportSearchHandler` through /s/sfsites/aura (the same
+# Aura call as New Hampshire's; the framework id and app hash are read from
+# the page each run):
+#  - getBlaRecordList {fN, fS, fC, bN, vR}: permits whose name, street, city
+#    or permit number CONTAIN the input; 'BLA' in the permit number lists
+#    every permit (6,694 on 2026-12-11; all 'Food - Operational' but one plan
+#    check): name, 'STREET, CITY, CA ZIP', permit number, status and the
+#    latest visit's result (none when the permit was never inspected);
+#  - getInspectionRecordList {blaId}: every visit of a permit since the
+#    county moved to the system (December 2024): date, visit number, result
+#    (Pass / Conditional Pass / Failed/Closed, the green / yellow / red
+#    placard) and the inspector's comment (HTML);
+#  - getViolationRecordList {visitRecId}: the visit's citations: the
+#    county's standard CalCode text for the form item (`SMC_ITEMS` gives the
+#    item from its words) and the inspector's comment.
+# No permit type, no visit type, no score and no major / minor mark is
+# published. The visit's kind is read from the opening of its comment
+# (`_smc_visit_kind`): routine inspections, and the visits whose comment
+# names no kind, ship; a follow-up, re-inspection, complaint or critical
+# hazard investigation ships only when it closed the place (a red placard,
+# an F like every closure tied to an inspection) or, after a closure, as the
+# "cleared to reopen" follow-up; change of ownership, initial licensing,
+# structural, plan check, cottage food and permitting visits are approvals,
+# not inspections, and ship nothing. Scored like Fresno and Tehama counties:
+# each form item once, 1-23 priority foundation (2 points), the rest core
+# (1); Conditional Pass caps at 79 (a C at best), Failed/Closed at 65. The
+# line is 'NN: <the inspector's words>' (contacts removed, people's names
+# written as 'staff' or '[name]' by `_smc_unname`, '[Corrective Action]' and
+# '[CA]' written as the label `finding_text` reads); with no words, the
+# item's title (vermin and sewage in the registered wording). The visit
+# comment ships as inspector's notes, without the sentences that name
+# people, contacts, fees or the result (`SMC_NOTE_DROP_RE`). Facilities go
+# by name (no type): pharmacies, gas stations, liquor stores, pantries and
+# the like are left out, schools and hospitals ship tagged. A visit whose
+# citations cannot be read is dropped and held; a permit whose visits
+# cannot be read holds at the window start. Every run reads every inspected
+# permit's visits (about 3,900 calls) and the citations of the visits in
+# the window, which never starts later than SMC_REREAD_DAYS ago.
+SMC_SITE = 'https://smcehs.my.site.com'
+SMC_PAGE_URL = SMC_SITE + '/s/inspection-report-search?language=en_US'
+SMC_AURA_URL = SMC_SITE + '/s/sfsites/aura'
+SMC_PAGE_URI = '/s/inspection-report-search?language=en_US'
+SMC_CLASS = 'smcehs_InspectionReportSearchHandler'
+SMC_GROUP = 'San Mateo County CA'
+SMC_SOURCE = 'San Mateo County Environmental Health'
+SMC_REREAD_DAYS = 30
+SMC_HISTORY_DAYS = 400
+SMC_TEST_WINDOW_DAYS = 30
+SMC_TEST_PERMITS = 60
+SMC_WORKERS = int(os.environ.get('SMC_WORKERS', '4'))
+SMC_TIMEOUT = 90
+SMC_RETRIES = 3
+SMC_MIN_PERMITS = 4000            # 6,694 listed on 2026-12-11
+SMC_UNREAD_ERROR_MIN = 15
+SMC_CONDITIONAL_CAP = 79
+SMC_CLOSED_CAP = 65
+SMC_RESULTS = {'pass': 'Pass', 'conditional pass': 'Conditional Pass', 'failed/closed': 'Failed/Closed'}
+SMC_HEAD_CHARS = 300
+# The kind of a visit, from the opening of its comment: the earliest match
+# wins, except that a complaint or hazard visit "along with a routine
+# inspection" is routine.
+SMC_KIND_PATTERNS = (
+    ('opening', re.compile(
+        r'change of own|\bCOO\b|\bCHO\b|new own|initial (?:routine |licens|permit|food |inspection)|'
+        r'\bstructural\b|plan[- ]?check|plan review|final inspection|pre-?open|business licen[cs]e application|'
+        r'permit application|permitting inspection|\bCFO\b|cottage food|licensing inspection|'
+        r'permit is approved|ok(?:ay)? to (?:open|operate|make operational)', re.I)),
+    ('routine', re.compile(r'\broutine\b', re.I)),
+    ('followup', re.compile(r'follow[- ]?up|\bre-?inspect(?:ion|ed)?\b(?![- ]fee)|\brevisit\b', re.I)),
+    ('complaint', re.compile(r'complaint|critical hazard|investigation|\bPC-?\s?\d{4,}', re.I)),
+)
+SMC_COMMENT_RESULT_RE = re.compile(
+    r'\b(?:status|results?|inspection results?|inspection status)\s*[:=]?\s*(?:=\s*)?'
+    r'(conditional pass|failed?/closed|closed?/fail(?:ed)?|closure|pass)\b', re.I)
+SMC_SHIP_KINDS = ('routine', 'unspecified')
+# The county's sentence on its fees names complaints and re-inspections in
+# routine visits' comments: never read for the kind.
+SMC_FEE_RE = re.compile(r'\bfees?\b|\$\s?\d|\bbilled\b|\binvoice', re.I)
+SMC_LEAD_RE = re.compile(r'^[\s/\\\-–*•.:;)]+')
+SMC_ITEM_PREFIX_RE = re.compile(
+    r'^\s*(?:item\s*)?(?:#\s*(\d{1,2})[a-z]?\b\s*[.):\-]?|(\d{1,2})[a-z]?\s*(?:[.):\-]|\s?/))\s*(?:/\s*)?', re.I)
+SMC_ADVICE_LABEL_RE = re.compile(r'\[\s*(?:corrective actions?|CA)\s*\]\s*:?\s*', re.I)
+SMC_PEST_TITLE = '23. No rodents, insects, birds or animals'
+SMC_SEWAGE_TITLE = 'Wastewater properly disposed'
+SMC_AIRPORT_ZIP = '94128'
+SMC_AIRPORT_CITY = 'SFO Airport'
+# The county's standard CalCode text of each form item: a phrase of its
+# opening -> (item, title). Checked against the inspectors' own item numbers
+# over every citation since 2025-06 (2026-12-11).
+SMC_ITEMS = (
+    ('food safety certification', 1, 'Food safety certification'),
+    ('adequate knowledge', 1, 'Demonstration of knowledge'),
+    ('communicable disease', 2, 'Communicable disease; reporting, restrictions and exclusions'),
+    ('discharges from the eyes', 3, 'No discharge from eyes, nose and mouth'),
+    ('sneezing', 3, 'No discharge from eyes, nose and mouth'),
+    ('eat, drink or smoke', 4, 'Proper eating, tasting, drinking or tobacco use'),
+    ('wash their hands', 5, 'Hands clean and properly washed; gloves used properly'),
+    ('facilities shall be provided for hand washing', 6, 'Adequate handwashing facilities supplied and accessible'),
+    ('held at/below 41f', 7, 'Proper hot and cold holding temperatures'),
+    ('time as a public health control', 8, 'Time as a public health control; procedures and records'),
+    ('time only, rather than time', 8, 'Time as a public health control; procedures and records'),
+    ('rapidly cooled', 9, 'Proper cooling methods'),
+    ('cooked to', 10, 'Proper cooking time and temperatures'),
+    ('vegetables cooked for hot holding', 10, 'Proper cooking time and temperatures'),
+    ('reheated', 11, 'Proper reheating procedures for hot holding'),
+    ('returned', 12, 'Returned and reservice of food'),
+    ('adulterated', 13, 'Food in good condition, safe and unadulterated'),
+    ('food contact surfaces of utensils', 14, 'Food contact surfaces: clean and sanitized'),
+    ('approved source', 15, 'Food obtained from approved source'),
+    ('shell stock', 16, 'Compliance with shell stock tags, condition, display'),
+    ('gulf oyster', 17, 'Compliance with Gulf Oyster Regulations'),
+    ('haccp', 18, 'Compliance with variance, specialized process and HACCP plan'),
+    ('consumer advisory', 19, 'Consumer advisory provided for raw or undercooked foods'),
+    ('licensed health care', 20, 'Licensed health care facilities / schools: prohibited foods not being offered'),
+    ('potable supply of hot water', 21, 'Hot and cold water available'),
+    ('liquid waste', 22, SMC_SEWAGE_TITLE),
+    ('free of vermin', 23, SMC_PEST_TITLE),
+    ('person in charge', 24, 'Person in charge present and performs duties'),
+    ('hair restraints', 25, 'Personal cleanliness and hair restraints'),
+    ('thawed', 26, 'Approved thawing methods used'),
+    ('protected from contamination', 27, 'Food separated and protected'),
+    ('washed', 28, 'Washing fruits and vegetables'),
+    ('pesticides', 29, 'Toxic substances properly identified, stored, used'),
+    ('stored in an approved area', 30, 'Food storage; food storage containers identified'),
+    ('self-service', 31, 'Consumer self-service'),
+    ('misbranded', 32, 'Food properly labeled and honestly presented'),
+    ('non-food contact surfaces', 33, 'Nonfood contact surfaces clean'),
+    ('ware-washing', 34, 'Warewashing facilities: installed, maintained, used; test equipment'),
+    ('warewashing', 34, 'Warewashing facilities: installed, maintained, used; test equipment'),
+    ('fully operative', 35, 'Equipment and utensils: approved, installed, clean, good repair'),
+    ('handled & stored', 36, 'Equipment, utensils and linens: storage and use'),
+    ('vending', 37, 'Vending machines'),
+    ('ventilation', 38, 'Adequate ventilation and lighting; designated areas, use'),
+    ('thermometer', 39, 'Thermometers provided and accurate'),
+    ('wiping cloths', 40, 'Wiping cloths: properly used and stored'),
+    ('plumbing', 41, 'Plumbing: proper backflow devices'),
+    ('refuse', 42, 'Garbage and refuse properly disposed; facilities maintained'),
+    ('toilet', 43, 'Toilet facilities: properly constructed, supplied, cleaned'),
+    ('premises of each food facility', 44, 'Premises; personal/cleaning items; vermin-proofing'),
+    ('floors/walls/ceilings', 45, 'Floors, walls and ceilings: built, maintained, clean'),
+    ('living or sleeping', 46, 'No unapproved private homes / living or sleeping quarters'),
+    ('sleeping accommodations', 46, 'No unapproved private homes / living or sleeping quarters'),
+    ('signs', 47, 'Signs posted; last inspection report available'),
+    ('plan review', 48, 'Plan review'),
+    ('submit plans', 48, 'Plan review'),
+    ('valid permit', 49, 'Permits available'),
+    ('impound', 50, 'Impoundment'),
+    ('suspen', 51, 'Permit suspension'),
+)
+# Sentences of a visit comment that never ship as notes: who was there or
+# was sent the report, the placard, the result, fees and the county's
+# standard sentences. People are named only in such sentences, or in the
+# condemnation release, which goes too.
+SMC_NOTE_DROP_RE = re.compile(
+    r'person[- ]in[- ]charge|\bPIC\b|\bmet (?:with|w/)|\bspoke (?:with|to)|\b(?:discussed|reviewed) '
+    r'(?:\w+ ){0,4}with\b|\bconducted (?:with|by)\b|\bpresent\b|\bmanager\b|\bowner\b|\bchef\b|\bdirector\b|'
+    r'\bsupervis|\bREHS\b|\binspector\b|\bspecialist\b|\boperator\b|\bemployee [A-Z]|e-?mail|\bsent to\b|'
+    r'\bcopy of\b|\bsignature\b|\bsigned\b|exit interview|condemnation|\bI/We\b|\brelease\b|\bagree|'
+    r'placard|\bstatus\b|\bresults?\b|\bpass\b|\bfees?\b|\binvoice|\bpayment|\bbilled\b|\$\s?\d|'
+    r'inspection (?:date|type)|\bwas conducted\b|\bconducted on\b|\bconducted at\b|\binspection conducted\b|'
+    r'routine (?:food )?inspection|food inspection\W*$|critical hazard inspection|complaint investigation|'
+    r'follow[- ]?up inspection|re-?inspection|myehs|smchealth|\bwebsite\b|https?://|www\.|'
+    r'food (?:manager )?certificat|food handler card|keep up the good work|\bthank', re.I)
+SMC_NOTE_SPLIT_RE = re.compile(r'(?<=[.!?])\s+(?=[A-Z0-9"(])')
+
+
+class _SmcError(RuntimeError):
+    pass
+
+
+_SMC_CTX = {}
+_SMC_CTX_LOCK = threading.Lock()
+
+
+def _smc_context(refresh=False):
+    """The Aura context (framework id and app hash) read from the site's page."""
+    with _SMC_CTX_LOCK:
+        if _SMC_CTX and not refresh:
+            return _SMC_CTX['ctx']
+        try:
+            r = requests.get(SMC_PAGE_URL, timeout=SMC_TIMEOUT, headers={'User-Agent': CHROME_UA})
+        except requests.RequestException as e:
+            raise _SmcError(f'page: {e}') from e
+        page = urllib_unquote(r.text or '')
+        fw = re.search(r'"fwuid":"([^"]+)"', page)
+        app = re.search(r'"APPLICATION@markup://siteforce:communityApp":"([^"]+)"', page)
+        if r.status_code != 200 or not fw or not app:
+            raise _SmcError(f'page: HTTP {r.status_code}, no Aura context')
+        _SMC_CTX['ctx'] = json.dumps({
+            'mode': 'PROD', 'fwuid': fw.group(1), 'app': 'siteforce:communityApp',
+            'loaded': {'APPLICATION@markup://siteforce:communityApp': app.group(1)},
+            'dn': [], 'globals': {}, 'uad': True})
+        return _SMC_CTX['ctx']
+
+
+def _smc_apex(method, params):
+    """One call of the guest Apex class -> its list; raises _SmcError."""
+    last = ''
+    for attempt in range(1, SMC_RETRIES + 1):
+        msg = {'actions': [{'id': '1;a', 'descriptor': 'aura://ApexActionController/ACTION$execute',
+                            'callingDescriptor': 'UNKNOWN',
+                            'params': {'namespace': '', 'classname': SMC_CLASS, 'method': method,
+                                       'params': params, 'cacheable': False, 'isContinuation': False}}]}
+        try:
+            r = requests.post(SMC_AURA_URL + '?r=1&aura.ApexAction.execute=1', timeout=SMC_TIMEOUT,
+                              data={'message': json.dumps(msg), 'aura.context': _smc_context(refresh=attempt > 1),
+                                    'aura.pageURI': SMC_PAGE_URI, 'aura.token': 'null'},
+                              headers={'User-Agent': CHROME_UA})
+            if r.status_code == 200:
+                body = r.text or ''
+                if body.startswith('*/'):
+                    body = body[2:]
+                action = (json.loads(body).get('actions') or [{}])[0]
+                if action.get('state') == 'SUCCESS':
+                    rv = (action.get('returnValue') or {}).get('returnValue')
+                    if isinstance(rv, list):
+                        return rv
+                    if rv is None:
+                        return []
+                    last = 'not a list'
+                else:
+                    last = f"{action.get('state')}: {str(action.get('error'))[:120]}"
+            else:
+                last = f'HTTP {r.status_code}'
+        except (requests.RequestException, ValueError, _SmcError) as e:
+            last = str(e)[:120]
+        if attempt < SMC_RETRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise _SmcError(f'{method}: {last}')
+
+
+def _smc_address(raw):
+    """'STREET, CITY, CA ZIP' -> (street, city, zip5); ZIPs typed with nine
+    digits or the state left out are read too. The airport's ZIP files under
+    SMC_AIRPORT_CITY, not San Francisco."""
+    parts = [p.strip() for p in str(raw or '').split(',') if p.strip()]
+    if not parts:
+        return '', '', ''
+    m = re.fullmatch(r'(?:CA\s*)?(\d{5})(?:-?\d{4})?', parts[-1], re.I)
+    zip5 = m.group(1) if m else ''
+    if m or re.fullmatch(r'CA(?:\s*\d{0,4})?', parts[-1], re.I):
+        parts = parts[:-1]
+    city = parts[-1] if len(parts) >= 2 else ''
+    street = ', '.join(parts[:-1]) if len(parts) >= 2 else (parts[0] if parts else '')
+    if zip5 == SMC_AIRPORT_ZIP:
+        city = SMC_AIRPORT_CITY
+        if re.search(r'international airport', street, re.I):
+            street = ''
+    return street, city, zip5
+
+
+def _smc_text(html_text):
+    """The paragraphs of a visit comment as plain text."""
+    t = re.sub(r'(?i)<br\s*/?>|</p>|</li>|</div>|</h\d>', '\n', str(html_text or ''))
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', t))
+    return [' '.join(p.split()) for p in t.split('\n') if p.strip()]
+
+
+def _smc_visit_kind(paragraphs):
+    """'routine', 'followup', 'complaint', 'opening' or 'unspecified', from
+    the opening of a visit's comment (its sentences on fees left out)."""
+    text = ' '.join(s for s in SMC_NOTE_SPLIT_RE.split(' '.join(paragraphs)) if not SMC_FEE_RE.search(s))
+    head = text[:SMC_HEAD_CHARS]
+    found = sorted((m.start(), kind) for kind, rx in SMC_KIND_PATTERNS for m in [rx.search(head)] if m)
+    if not found:
+        return 'unspecified'
+    kind = found[0][1]
+    if kind == 'complaint' and any(k == 'routine' for _, k in found):
+        return 'routine'
+    return kind
+
+
+def _smc_result(visit, paragraphs):
+    """The visit's placard: the result field, else the one its comment states."""
+    res = SMC_RESULTS.get(str(visit.get('visitResult') or '').strip().lower())
+    if res:
+        return res
+    m = SMC_COMMENT_RESULT_RE.search(' '.join(paragraphs)[:600])
+    if not m:
+        return ''
+    word = m.group(1).lower()
+    if word.startswith('conditional'):
+        return 'Conditional Pass'
+    return 'Pass' if word == 'pass' else 'Failed/Closed'
+
+
+def _smc_item(citation, comment):
+    """(item, title) of a citation: from the county's standard text (the
+    phrase that comes first in it), else the item number the inspector wrote
+    first; (None, '') when neither reads."""
+    low = ' '.join(str(citation or '').lower().split())
+    found = sorted((low.find(phrase), -len(phrase), item, title) for phrase, item, title in SMC_ITEMS
+                   if phrase in low)
+    if found:
+        return found[0][2], found[0][3]
+    m = SMC_ITEM_PREFIX_RE.match(SMC_LEAD_RE.sub('', str(comment or '')))
+    if m and 1 <= int(m.group(1) or m.group(2)) <= 54:
+        n = int(m.group(1) or m.group(2))
+        return n, next((t for _, i, t in SMC_ITEMS if i == n), '')
+    return None, ''
+
+
+# People named in an inspector's words: staff quoted ("Maria stated that the
+# cooler was repaired"), the person who answered ("informed by Diana",
+# "manager Michael"), a title before a name. The name is written as 'staff'
+# (a role in brackets after it stays); role words, pronouns and firms are left
+# alone. Lines and notes since 2025-06 named about 420 people this way
+# (2026-12-11).
+SMC_SPEECH_VERBS = (r'(?i:stated|states|said|says|explained|mentioned|confirmed|reported|claimed|told|'
+                    r'agreed|acknowledged|responded|replied|admitted|informed|asked|requested|called|'
+                    r'emailed|texted|translated|refused|declined|signed|(?:was|is) not available|was unavailable)')
+SMC_NOT_A_NAME = frozenset(
+    'a an the this that these those there it its he she they we you who which what one both all each also '
+    'and but then later was were is are has had have been being not never further already previously '
+    'facility facilities pic operator operators employee employees staff owner owners manager managers chef '
+    'chefs cook cooks management technician technicians company companies inspector inspectors specialist '
+    'supervisor supervisors director directors worker workers cashier server servers bartender driver vendor '
+    'vendors tenant landlord contractor plumber person someone everyone nobody report reports label sign '
+    'records log invoice invoices receipt receipts documentation pest food school district county city '
+    'health cdph kitchen store restaurant maintenance security hotel building property corporate franchise '
+    'ecolab orkin terminix rentokil sodexo servsafe gm dm am pm ceo coo cfo sous team crew representative '
+    'rep tech customer customers resident residents caterer catering commissary operation operations '
+    'business ownership san south north east west half menlo redwood daly foster burlingame millbrae '
+    'pacifica belmont brisbane colma atherton woodside portola hillsborough california bay peninsula '
+    'sherman clark revolution lunchmaster just rentokill terminex western sequoia stanford kaiser safeway '
+    'costco target whole trader sysco us cal state environmental fire planning public le la el charge if '
+    'please note who whom whose when where while after before during per'.split())
+SMC_HONORIFIC_RE = re.compile(r"\b(?:Mr|Ms|Mrs|Miss|Dr)\.?\s+[A-Z][\w'-]+(?:\s+[A-Z][\w'-]+)?")
+SMC_SUBJECT_RE = re.compile(
+    r"\b([A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+)?)(?=(?:\s*\([^)]{1,25}\))?,?\s+" + SMC_SPEECH_VERBS + r"\b)"
+    r"|\b([A-Z][A-Z'-]+)(?=,?\s+(?:STATED|STATES|SAID|SAYS)\b)")
+SMC_ROLE_WORDS = (r'(?i:pic|gm|owner|co-owner|manager|(?:executive |sous |head )?chef|cook|employee|staff|'
+                  r'supervisor|operator|person in charge|(?:kitchen |general |store |assistant |district )manager|'
+                  r'dm|am|director|r?ehs|specialist|(?:vice[- ])?president|landlord|tenant|partner|lead|server|'
+                  r'cashier|worker|technician|tech|rep|representative|contractor|plumber|ceo|cfo|coo|inspector)')
+# A name with its role after a comma ("Maria Rutenburg, Landlord, stated"), an
+# inspector or certificate holder by initial and surname ("Senior Inspector
+# J. Van Stockum", "H. Godinez, REHS"), a certificate's holder ("certificate:
+# Adan Rodriguez expiration ...", '("Emer Madden, expires 12/1/26)').
+SMC_NAME_COMMA_ROLE_RE = re.compile(
+    r"\b([A-Z][a-z'-]+(?:\s+(?:de|del|la|van|von|da)?\s*[A-Z][a-z'-]+)?)(?=,\s+(?:the\s+)?" + SMC_ROLE_WORDS + r"\b)")
+SMC_INITIAL_NAME_RE = re.compile(
+    r"(\b(?i:inspectors?|manager|supervisor|specialist|rehs|ehs|and|by|with|w/|to|contact)\s*)"
+    r"[A-Z]\.?\s?(?:(?:Van|De|Del|La|Da)\s)?[A-Z][a-z'-]+(?:(?:,\s*|\s+and\s+)[A-Z]\.\s?[A-Z][a-z'-]+)*"
+    r"|()\b[A-Z]\.\s?[A-Z][a-z'-]+(?=,?\s*(?:R\.?E\.?H\.?S|EHS)\b)")
+SMC_ROLE_COMMA_NAME_RE = re.compile(
+    r"(\b(?i:inspector|supervisor|checker|manager|specialist|technician|representative|owner|landlord|employee|"
+    r"chef|cook|mod|pic|person in charge(?:\s*\(pic\))?)\s*[,:\-\u2013]\s*)"
+    r"((?:[A-Z]\.?\s?)?[A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+){0,2})(?![\w'-])")
+SMC_CERT_NAME_RE = re.compile(
+    r"(\b(?i:fsc|cfpm|certificat\w*|servsafe|food handler card)[^.]{0,60}?[:\-\u2013]\s*)"
+    r"([A-Z][a-z'-]+(?:\s+(?:de|del|la|van|von|da))?(?:\s+[A-Z][a-z'-]+){1,3})(?![\w'-])"
+    r"|\b()([A-Z][a-z'-]+\s+[A-Z][a-z'-]+)(?=\s+(?i:servsafe|food safety|fsc|cfpm)\b)"
+    r"|(\bI,\s+)([A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+)?)(?=,)")
+SMC_HOLDER_RE = re.compile(
+    r"([\"(:]\s*\"?)([A-Z][a-z'-]+(?:\s+(?:de|del|la|van|von|da))?(?:\s+[A-Z][a-z'-]+){1,2})(?=\"?,?\s*(?i:expir|exp\b|valid))")
+SMC_NAME_ROLE_RE = re.compile(r"\b([A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+){0,2})(?=\s*\(" + SMC_ROLE_WORDS + r"\b)")
+SMC_PREP_NAME_RE = re.compile(
+    r"\b((?i:spoke (?:with|to)|met with|talked (?:to|with)|explained to|distributed to|provided to|given to|"
+    r"sent to|escorted (?:\w+ ){0,3}with|inspection (?:was )?(?:done |conducted )?with|according to|per|"
+    r"approved by|called (?:\w+ ){0,4}by|done by|performed by|reviewed with|completed with|contact|"
+    r"forward\w* (?:\w+ ){0,4}to|(?<!was )informed|instructed|advised|notified|told|had|asked))"
+    r"\s+([A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+|\s+[A-Z]\.)?)(?![\w'-])")
+SMC_AFTER_RE = re.compile(
+    r"\b((?i:(?:informed|told|advised|notified) by|(?:pic|person in charge|manager|owner|employee|cook|chef|operator|cashier|"
+    r"supervisor|technician|worker|staff(?: member)?))\s*,?)\s+([A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+)?)\b")
+
+
+def _smc_unname(text):
+    """The text with people's names written as 'staff' (or '[name]' where a
+    certificate or an inspector is named)."""
+    t = SMC_HONORIFIC_RE.sub('staff', text or '')
+    t = SMC_HOLDER_RE.sub(lambda m: m.group(1) + '[name]', t)
+
+    def cert(m):
+        for i in (1, 3, 5):
+            if m.group(i + 1) is not None:
+                if m.group(i + 1).split()[0].lower() in SMC_NOT_A_NAME:
+                    return m.group(0)
+                return (m.group(i) or '') + '[name]'
+        return m.group(0)
+    t = SMC_CERT_NAME_RE.sub(cert, t)
+    t = SMC_ROLE_COMMA_NAME_RE.sub(
+        lambda m: m.group(0) if m.group(2).split()[0].lower().rstrip('.') in SMC_NOT_A_NAME else m.group(1) + '[name]', t)
+    t = SMC_INITIAL_NAME_RE.sub(lambda m: (m.group(1) or '') + '[name]', t)
+
+    def staff(m, at):
+        before = t[:at].rstrip(' "(')
+        return 'Staff' if not before or before[-1] in '.!?:;' else 'staff'
+
+    def named_role(m):
+        return m.group(0) if m.group(1).split()[0].lower() in SMC_NOT_A_NAME else staff(m, m.start())
+    t = SMC_NAME_ROLE_RE.sub(named_role, t)
+    t = SMC_NAME_COMMA_ROLE_RE.sub(named_role, t)
+
+    def subject(m):
+        words = (m.group(1) or m.group(2)).split()
+        keep = []
+        while words and words[0].lower().strip("'-") in SMC_NOT_A_NAME:
+            keep.append(words.pop(0))
+        if not words or len(words[0]) < 2:
+            return m.group(0)
+        return ' '.join(keep + ['staff' if keep else staff(m, m.start())])
+    t = SMC_SUBJECT_RE.sub(subject, t)
+
+    def after(m):
+        if m.group(2).split()[0].lower() in SMC_NOT_A_NAME:
+            return m.group(0)
+        return f"{m.group(1)} staff{'.' if m.group(2).endswith('.') else ''}"
+    t = SMC_AFTER_RE.sub(after, t)
+    t = SMC_PREP_NAME_RE.sub(after, t)
+    return re.sub(r'\b([Ss]taff),\s+staff\b,?', r'\1', t)
+
+
+def _smc_words(comment):
+    """The inspector's words of one citation: the item number and slashes
+    they start with removed, contacts removed, '[Corrective Action]' written
+    as the label the advice reader knows. Nothing is cut."""
+    t = ' '.join(str(comment or '').split())
+    t = SMC_LEAD_RE.sub('', t)
+    t = SMC_ITEM_PREFIX_RE.sub('', t, count=1)
+    t = SMC_LEAD_RE.sub('', t)
+    t = SMC_ADVICE_LABEL_RE.sub('Corrective Action: ', t)
+    return _smc_unname(_tp_strip_contacts(t)).strip()
+
+
+def _smc_notes(paragraphs):
+    """The visit comment as inspector's notes: each paragraph without its
+    sentences that name people or contacts, the result, fees or the county's
+    standard sentences."""
+    kept = []
+    for p in paragraphs:
+        p = _smc_unname(_tp_strip_contacts(p))
+        sentences = [s for s in SMC_NOTE_SPLIT_RE.split(p) if s.strip() and not SMC_NOTE_DROP_RE.search(s)]
+        if sentences:
+            kept.append(' '.join(sentences))
+    return note_lines(kept, min_words=3)
+
+
+def _smc_ships(name):
+    return not (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+                or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name))
+
+
+def _smc_base(permit, visit):
+    street, city, zip5 = _smc_address(permit.get('facilityAddress'))
+    name = str(permit.get('facilityName') or '').strip()
+    return {
+        'name': _tp_title(name), 'address': _tp_title(street), 'city': _tp_title(city) if city != SMC_AIRPORT_CITY else city,
+        'state': 'CA', 'zip': zip5, 'latitude': None, 'longitude': None,
+        'inspection_date': str(visit.get('visitEndDateTime') or '')[:10],
+        'source': SMC_SOURCE, 'source_url': SMC_PAGE_URL,
+        'source_id': f"sanmateo_{visit.get('visitName') or visit.get('visitId')}",
+        'metro': '', 'facility_kind': institution_kind(name, '', 'CA'),
+    }
+
+
+def _smc_record(permit, visit, kind, result, paragraphs, citations):
+    """The record of one inspection: citations [{violationRegCodeCitation,
+    violationComment}] of the visit; None when one cannot be placed on the
+    form (the visit is then unread)."""
+    by_item = {}
+    for c in citations:
+        if not (c.get('violationRegCodeCitation') or '').strip() and not (c.get('violationComment') or '').strip():
+            continue  # an empty row (4 of 17,217 since 2025-06)
+        item, title = _smc_item(c.get('violationRegCodeCitation'), c.get('violationComment'))
+        if item is None:
+            return None
+        words = _smc_words(c.get('violationComment'))
+        if len(re.findall(r'[A-Za-z]{2,}', words)) >= 2:
+            text = f'{item}: {words}'
+        elif title:
+            text = title
+        else:
+            text = f'CalCode form item {item}'
+        by_item.setdefault(item, []).append(text)
+    violations = []
+    for item in sorted(by_item):
+        tier = 'priority_foundation' if item in CA_RISK_FACTOR_ITEMS else 'core'
+        for text in dict.fromkeys(by_item[item]):
+            violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
+    pfv = sum(1 for i in by_item if i in CA_RISK_FACTOR_ITEMS)
+    cv = len(by_item) - pfv
+    score = max(0, 100 - 2 * pfv - cv)
+    if result == 'Conditional Pass':
+        score = min(score, SMC_CONDITIONAL_CAP)
+    elif result == 'Failed/Closed':
+        score = min(score, SMC_CLOSED_CAP)
+    rec = _smc_base(permit, visit)
+    rec.update({
+        'original_score': None, 'risk_score': score,
+        'priority_violations': 0, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(violations),
+        'violations': violations + _smc_notes(paragraphs),
+        'inspection_type': {'routine': 'Routine', 'unspecified': 'Inspection', 'followup': 'Follow-up',
+                            'complaint': 'Complaint / critical hazard'}.get(kind, 'Inspection'),
+        'results': result,
+    })
+    return rec
+
+
+def _smc_reopening(permit, visit, result):
+    rec = _smc_base(permit, visit)
+    rec.update({'original_score': None, 'risk_score': None, 'violations': [],
+                'inspection_type': 'Follow-up', 'results': result,
+                'followup_status': 'cleared_to_reopen'})
+    return rec
+
+
+def _smc_plan(visits, start):
+    """[(visit, kind, result, paragraphs, action)] for a permit's visits in
+    the window; action 'inspection', 'reopening' or a reason it ships
+    nothing. Any visit that closed the place is an inspection, and the next
+    visit that lifts the red placard is the clearance to reopen (an approval
+    visit's own red placard, "not approved to operate", is neither)."""
+    out = []
+    ordered = sorted((v for v in visits if re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(v.get('visitEndDateTime') or '')[:10])),
+                     key=lambda v: (str(v.get('visitEndDateTime'))[:10], str(v.get('visitName') or '')))
+    closed = False
+    for v in ordered:
+        paragraphs = _smc_text(v.get('visitComment'))
+        kind = _smc_visit_kind(paragraphs)
+        result = _smc_result(v, paragraphs)
+        if kind == 'opening':
+            action = 'opening'
+        elif not result:
+            action = 'no result'
+        elif kind in SMC_SHIP_KINDS or result == 'Failed/Closed':
+            action = 'inspection'
+        elif closed and result in ('Pass', 'Conditional Pass'):
+            action = 'reopening'
+        else:
+            action = kind
+        if action == 'opening':
+            closed = False
+        elif result:
+            closed = result == 'Failed/Closed' and action == 'inspection'
+        if str(v.get('visitEndDateTime'))[:10] >= start:
+            out.append((v, kind, result, paragraphs, action))
+    return out
+
+
+def fetch_san_mateo(since_date=None, limit=None):
+    """
+    Fetch San Mateo County, CA food inspections (see the section notes).
+    Window: since_date, never later than SMC_REREAD_DAYS ago; test mode
+    SMC_TEST_WINDOW_DAYS over SMC_TEST_PERMITS permits; no since and no
+    limit SMC_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=SMC_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=SMC_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=SMC_HISTORY_DAYS)).strftime(fmt)
+    today = now.strftime(fmt)
+    test = bool(limit and not since_date)
+    log.info(f"Fetching {SMC_GROUP} data (since={start}, workers={SMC_WORKERS}, limit={limit})")
+    permits = _smc_apex('getBlaRecordList', {'fN': '', 'fS': '', 'fC': '', 'bN': 'BLA', 'vR': ''})
+    if len(permits) < SMC_MIN_PERMITS:
+        raise RuntimeError(f"{SMC_GROUP}: only {len(permits)} permits listed; the search changed")
+    todo = [p for p in permits if p.get('recordId') and p.get('visitResult')]
+    left_out = sum(1 for p in todo if not _smc_ships(str(p.get('facilityName') or '')))
+    todo = [p for p in todo if _smc_ships(str(p.get('facilityName') or ''))]
+    if test:
+        todo = todo[:SMC_TEST_PERMITS]
+    log.info(f"  {SMC_GROUP}: {len(permits)} permits listed, {len(todo)} inspected ones read, "
+             f"{left_out} left out by name")
+
+    def visits_of(p):
+        if _past_deadline():
+            return p, None, 'deadline'
+        try:
+            return p, _smc_apex('getInspectionRecordList', {'blaId': p['recordId']}), ''
+        except _SmcError as e:
+            return p, None, str(e)[:80]
+
+    plans, failed = [], []
+    with ThreadPoolExecutor(max_workers=SMC_WORKERS) as pool:
+        for p, visits, why in pool.map(visits_of, todo):
+            if visits is None:
+                failed.append((p, why))
+                continue
+            for v, kind, result, paragraphs, action in _smc_plan(visits, start):
+                if str(v.get('visitEndDateTime'))[:10] > today:
+                    continue
+                plans.append((p, v, kind, result, paragraphs, action))
+    actions = collections_Counter(a for *_, a in plans)
+    log.info(f"  {SMC_GROUP}: {len(plans)} visits since {start}: {dict(actions)}")
+
+    def citations_of(item):
+        p, v, kind, result, paragraphs, action = item
+        if action != 'inspection':
+            return item, [], ''
+        if _past_deadline():
+            return item, None, 'deadline'
+        try:
+            return item, _smc_apex('getViolationRecordList', {'visitRecId': v['visitId']}), ''
+        except _SmcError as e:
+            return item, None, str(e)[:80]
+
+    results, unread, results_seen = [], [], collections_Counter()
+    with ThreadPoolExecutor(max_workers=SMC_WORKERS) as pool:
+        for (p, v, kind, result, paragraphs, action), cites, why in pool.map(citations_of, plans):
+            day = str(v.get('visitEndDateTime'))[:10]
+            if action == 'reopening':
+                results.append(_smc_reopening(p, v, result))
+                continue
+            if action != 'inspection':
+                continue
+            if cites is None:
+                unread.append((day, v.get('visitName') or v.get('visitId'), why))
+                continue
+            rec = _smc_record(p, v, kind, result, paragraphs, cites)
+            if rec is None:
+                unread.append((day, v.get('visitName') or v.get('visitId'), 'a citation names no form item'))
+                continue
+            results_seen[result] += 1
+            results.append(rec)
+    log.info(f"  {SMC_GROUP}: results {dict(results_seen)}")
+    for p, why in failed:
+        _hold_freshness(SMC_SOURCE, start, counted=(why != 'deadline'), key=p['recordId'])
+    for day, key, why in unread:
+        _hold_freshness(SMC_SOURCE, day, counted=(why != 'deadline'), key=key)
+    if failed or unread:
+        whys = collections_Counter(w for _, w in failed) + collections_Counter(w for _, _, w in unread)
+        log.warning(f"  {SMC_GROUP}: {len(failed)} permits and {len(unread)} visits unread, held: "
+                    f"{dict(whys.most_common(6))}")
+    scored = sum(1 for r in results if not r.get('followup_status'))
+    if len(unread) >= SMC_UNREAD_ERROR_MIN and len(unread) * 2 > scored:
+        raise RuntimeError(f"{SMC_GROUP}: {len(unread)} visits unread against {scored} read; the site changed")
+    cut = sum(1 for _, w in failed if w == 'deadline') + sum(1 for *_, w in unread if w == 'deadline')
+    if failed or len(unread) * 20 > max(20, scored):
+        _set_group_status(SMC_GROUP, 'skipped' if cut == len(failed) + len(unread) else 'error',
+                          f"{len(failed)} permits and {len(unread)} visits unread")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"{SMC_GROUP}: {len(results)} records (newest {newest or 'none'})")
+    return results
+
+
 # ─── WASHOE COUNTY NV (Reno, Sparks; Accela Citizen Access, report PDFs) ────
 # Northern Nevada Public Health (the Washoe County Health District until
 # 2024) files each inspection's report as an attachment of the food permit's
@@ -39854,7 +40503,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 
 # Sources whose reopening rows have no page of their own: the follow-up links
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
-FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL})
+FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL})
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -41262,6 +41911,7 @@ def main():
             (('newhampshire',), NH_GROUP, fetch_new_hampshire),
             (('fresno',), FRES_GROUP, fetch_fresno),
             (('merced',), MERC_GROUP, fetch_merced),
+            (('sanmateo',), SMC_GROUP, fetch_san_mateo),
             (('washoe', 'reno'), WASH_GROUP, fetch_washoe),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),

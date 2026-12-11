@@ -118,6 +118,9 @@ Victoria County TX (Victoria, Cuero, Yoakum, Port Lavaca, Edna), each from
 its department's weekly report PDFs (since 2026-12-11)
 and Brazos County TX (Bryan, College Station, Navasota; the district's
 report PDFs, since 2026-12-11)
+and San Mateo County CA (San Mateo, Redwood City, Daly City, South San
+Francisco, Menlo Park, Burlingame, SFO; the county's inspection search,
+since 2026-12-11)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -3747,6 +3750,47 @@ read yet. The ones worth building next:
   certificate verification unchanged. Every run lists every facility and
   reads the pages of those inspected since the window start, never later
   than `MERC_REREAD_DAYS` (30) ago. Tests: `tests/test_merced.py`.
+- **San Mateo County CA is a Salesforce search with no visit type and no
+  score; the inspector's comment says what the visit was.** `fetch_san_mateo`
+  (`SMC_`, group 'San Mateo County CA', slug `sanmateo`, Sundays,
+  2026-12-11) calls the guest Apex class
+  `smcehs_InspectionReportSearchHandler` on smcehs.my.site.com through
+  `/s/sfsites/aura` (New Hampshire's Aura call): `getBlaRecordList` with
+  'BLA' lists every permit (6,694; name, 'STREET, CITY, CA ZIP', latest
+  result), `getInspectionRecordList` a permit's visits since December 2024
+  (date, Pass / Conditional Pass / Failed/Closed, the inspector's comment),
+  `getViolationRecordList` a visit's citations (the county's standard
+  CalCode text, the inspector's words). The visit's kind is read from the
+  start of its comment, fee sentences ignored (`_smc_visit_kind`,
+  `SMC_KIND_PATTERNS`: "re-inspection fee will be charged" sits on routine
+  reports): routine visits and visits that name no kind ship; a follow-up,
+  complaint or critical hazard visit only when it closed the place, and the
+  next Pass after a closure ships as the `cleared_to_reopen` follow-up;
+  change of ownership, initial licensing, plan check, structural and cottage
+  food visits are approvals and ship nothing (`_smc_plan`). The form item
+  comes from the standard text, the phrase that comes FIRST in it
+  (`SMC_ITEMS`: the storage citation also says "protected from
+  contamination"), else the item number the inspector wrote; 16,882 of
+  17,217 citations since 2025-06 agree with the inspectors' own numbers
+  (the rest mostly the permit item, which they number 48). Scored like
+  Fresno: each item once, 1-23 two points, the rest one; Conditional Pass
+  caps at 79, Failed/Closed at 65. A citation on no item leaves the visit
+  unread (held); an empty row is skipped. The line is 'NN: <the words>';
+  the visit comment ships as notes without the sentences naming the person
+  in charge, contacts, fees or the result (`SMC_NOTE_DROP_RE`). People
+  quoted or named in the words become 'staff' or '[name]' (`_smc_unname`:
+  "Maria stated", "informed by Diana", "Rommel (GM)", "FSC: <holder>",
+  inspectors by initial and surname); role words, places and firms stay,
+  and a name in no such shape still ships. '[CA]' and '[Corrective Action]'
+  become the label `finding_text` reads. No facility type: pharmacies,
+  liquor stores and the like go by name, schools ship tagged. The airport's
+  ZIP 94128 is the town 'SFO Airport'. Since 2025-06 (crawled 2026-12-11):
+  6,310 inspections, 3,297 places, 87 reopenings; by the regex alone A
+  5,417, B 154, C 173, F 566 (148 closures; most of the rest are recorded
+  rodent droppings, which San Mateo inspectors write up often; Jev decides
+  the text F's in CI). Every run lists every permit's visits (about 3,700
+  calls) and reads citations in the window, never later than
+  `SMC_REREAD_DAYS` (30) ago. Tests: `tests/test_san_mateo.py`.
 - **Beaumont TX is a case layer plus one Texas-form report PDF per case;
   the city's score ships.** `fetch_beaumont` (`BMT_`, group 'Beaumont TX',
   slug `beaumont`, Sundays, 2026-12-11) reads the city's ArcGIS layer
