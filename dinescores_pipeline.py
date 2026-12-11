@@ -33778,6 +33778,348 @@ def fetch_fresno(since_date=None, limit=None):
     return results
 
 
+# ─── MERCED COUNTY, CA (the county's own inspection pages) ───────────────────
+# Merced County's Division of Environmental Health publishes every permanent
+# food facility it inspects on one ASP.NET page (found 2026-12-11):
+# FoodInspect.aspx lists all of them at once (~1,090 rows: id FA#######,
+# name, current rating, LAST inspection date, city, street; no ZIP, no
+# type), and FoodInspectDetail.aspx?id= lists every inspection of a
+# facility since about 2022: 'Rating on date M-DD-YYYY: <rating> (Total
+# Points: N)', then one row per cited violation: the date, the CalCode
+# requirement, the county's points, the county's standard correction (never
+# shipped), the inspector's comments and the facility area (the permit
+# program: '0101 FOOD ESTAB. W/FOOD PREP 0-49 SEATS (HM4)', '0110 RETAIL
+# MARKET<2000 SQ FT (HM3)', '0122 CAFETERIA [SCHOOL]' ...). A clean visit is
+# one row 'No violations were noted during this inspection.' at 0.00.
+# The county's points are its own scale (a major risk factor 7, a minor one
+# 3, a good retail practice 1; a repeat doubles them: 14, 6, 2) and its
+# rating bands are Good 0-6, Satisfactory 7-13, Unsatisfactory 14+. The
+# points ship as the score (100 - points, `original_score` the points,
+# never re-scored) and the tier only labels a line (7+ priority, 3-6
+# priority foundation, 1-2 core). 'Unsatisfactory - reinspection required'
+# caps the inspection at 79, a C at best, like Taney County's Fail and
+# Maine's Failed: on points alone a 14 reads as an 86. A cited row at 0.00
+# is something the inspector wrote up without points (expired test strips,
+# a missing sign): it ships as an inspector's note. The line is the
+# inspector's comments, contacts removed; with none, the requirement's first
+# sentence unless it names pests or sewage (the registered wording then).
+# An inspection whose rows do not add up to its total, or carry another
+# day's date, is unread (dropped and held per facility). A visit whose
+# comments say the place is 'OK to open' (plan review final, change of
+# ownership) is an approval to open, not an inspection, and ships nothing.
+# Only facilities with a food-preparation, bar, bakery, open-air barbecue or
+# school cafeteria area ship (`MERC_SHIP_AREA_RE`), and senior meal sites
+# under a charitable feeding permit: markets, gas stations and dollar stores
+# without a kitchen, commissaries, cottage food and other charitable feeding
+# operations do not; a market with a kitchen ships
+# whole. Every run lists every facility and reads the pages of those whose
+# last inspection is in the window, which never starts later than
+# MERC_REREAD_DAYS ago (the list's date is set when a report is filed).
+MERC_BASE = 'https://apps.co.merced.ca.us/PublicApplets/pages/FoodInspect/'
+MERC_LIST_URL = MERC_BASE + 'FoodInspect.aspx'
+MERC_DETAIL_URL = MERC_BASE + 'FoodInspectDetail.aspx?id={}'
+MERC_GROUP = 'Merced County CA'
+MERC_SOURCE = 'Merced County Environmental Health'
+MERC_REREAD_DAYS = 30
+MERC_HISTORY_DAYS = 400
+MERC_TEST_WINDOW_DAYS = 30
+MERC_TEST_FACILITIES = 25
+MERC_WORKERS = int(os.environ.get('MERC_WORKERS', '2'))
+MERC_DELAY = 0.5
+MERC_TRIES = 3
+MERC_TIMEOUT = 60
+MERC_MIN_FACILITIES = 600              # the county listed 1,087 on 2026-12-11
+MERC_UNREAD_ERROR_MIN = 15
+MERC_UNSATISFACTORY_CAP = 79
+MERC_LIST_ROW_RE = re.compile(
+    r'<td align="center"><a href="FoodInspectDetail\.aspx\?id=(FA\d+)">Detail</a></td>'
+    r'<td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td>', re.S)
+MERC_EM_RE = re.compile(r'<em>\s*Rating on date (\d{1,2})-(\d{1,2})-(\d{4}):\s*(.*?)\s*'
+                        r'\(Total Points:\s*([\d.]+)\)\s*</em>', re.S)
+MERC_ROW_RE = re.compile(
+    r'<tr>\s*<td align="center">([^<]*)</td><td>(.*?)</td><td align="center">([^<]*)</td>'
+    r'<td>(.*?)</td><td>(.*?)</td><td>(.*?)</td>\s*</tr>', re.S)
+MERC_RATINGS = {'good': 'Good', 'satisfactory': 'Satisfactory',
+                'unsatisfactory - reinspection required': 'Unsatisfactory - reinspection required',
+                'unsatisfactory': 'Unsatisfactory'}
+MERC_UNSATISFACTORY_RE = re.compile(r'^unsatisfactory', re.I)
+MERC_CLEAN_RE = re.compile(r'^\s*no violations were (?:noted|observed)', re.I)
+MERC_OPENING_RE = re.compile(r'\bok(?:ay)?(?:ed)? to open\b|^\s*plan review final\b', re.I)
+MERC_SHIP_AREA_RE = re.compile(r'\bFOOD ESTAB\. W/FOOD PREP\b|\bBAR\b|\bBAKERY\b|\bOPEN-AIR BBQ\b|'
+                               r'\bCAFETERIA \[SCHOOL\]', re.I)
+MERC_SCHOOL_AREA_RE = re.compile(r'\[SCHOOL\]', re.I)
+MERC_CHARITABLE_AREA_RE = re.compile(r'\bCHARITABLE FEEDING\b', re.I)
+MERC_CODES_RE = re.compile(r'\s*\(\d{6}(?:[^()]|\([^()]*\))*\)')
+MERC_DBA_RE = re.compile(r'^.*?\(?\bd\.?b\.?a\b\.?\)?\s*:?\s*', re.I)
+MERC_ENTITY_TAIL_RE = re.compile(r'\s*\((?:corporation|llc|inc\.?|partnership|sole proprietor\w*)\)\s*$', re.I)
+MERC_PEST_TITLE = '23. No rodents, insects, birds or animals'
+MERC_SEWAGE_TITLE = 'Wastewater properly disposed'
+MERC_SEWAGE_RE = re.compile(r'\b(?:sewage|liquid waste|waste ?water)\b', re.I)
+_MERC_LOCAL = threading.local()
+
+
+class _MercTLSAdapter(requests.adapters.HTTPAdapter):
+    """The county's server offers one cipher suite, TLS 1.2 AES128-SHA (RSA
+    key exchange), which Python's default context refuses: every request was
+    reset (curl, whose OpenSSL still offers it, read the pages). This adapter
+    adds that suite for this one host. The certificate and host name are
+    verified as on every other request."""
+
+    @staticmethod
+    def _context():
+        import ssl
+        ctx = ssl.create_default_context()
+        ctx.set_ciphers('DEFAULT:AES128-SHA:AES256-SHA:@SECLEVEL=1')
+        return ctx
+
+    def init_poolmanager(self, *args, **kwargs):
+        kwargs['ssl_context'] = self._context()
+        return super().init_poolmanager(*args, **kwargs)
+
+    def proxy_manager_for(self, proxy, **kwargs):
+        kwargs['ssl_context'] = self._context()
+        return super().proxy_manager_for(proxy, **kwargs)
+
+
+def _merc_get(url):
+    """One GET -> the page text; raises RequestException after MERC_TRIES."""
+    s = getattr(_MERC_LOCAL, 'session', None)
+    if s is None:
+        s = _MERC_LOCAL.session = requests.Session()
+        s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+        s.mount('https://apps.co.merced.ca.us/', _MercTLSAdapter())
+    last = ''
+    for attempt in range(1, MERC_TRIES + 1):
+        try:
+            time.sleep(MERC_DELAY)
+            r = s.get(url, timeout=MERC_TIMEOUT)
+            if r.status_code == 200 and r.text:
+                return r.text
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if attempt == MERC_TRIES or _past_deadline():
+            break
+        time.sleep(5 * attempt)
+    raise requests.RequestException(last)
+
+
+def _merc_name(raw):
+    """The trade name: 'Owner Inc. DBA: Trade Name' -> 'Trade Name'."""
+    name = _lake_text(raw)
+    if re.search(r'\bd\.?b\.?a\b', name, re.I):
+        trade = MERC_DBA_RE.sub('', name, count=1).strip(' :,-')
+        if len(re.findall(r'[A-Za-z]', trade)) >= 3:
+            name = trade
+    return MERC_ENTITY_TAIL_RE.sub('', name).strip()
+
+
+def _merc_list(page):
+    """{facility id: row} of the list page; raises when rows do not parse."""
+    rows = {}
+    for fid, name, rating, date, city, street in MERC_LIST_ROW_RE.findall(page):
+        rows[fid] = {'id': fid, 'name': _merc_name(name), 'rating': _lake_text(rating),
+                     'last': _lake_iso(_lake_text(date)), 'city': _lake_text(city), 'street': _lake_text(street)}
+    links = page.count('FoodInspectDetail.aspx?id=')
+    if links != len(rows) or any(not r['last'] for r in rows.values()):
+        raise RuntimeError(f"{MERC_GROUP}: {len(rows)} of {links} list rows read; the list changed")
+    return rows
+
+
+def _merc_inspections(page):
+    """[{'date', 'rating', 'total', 'rows': [...], 'why'}] of a facility page,
+    newest first as printed; `why` is '' for a readable inspection."""
+    out = []
+    marks = list(MERC_EM_RE.finditer(page))
+    for i, m in enumerate(marks):
+        block = page[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(page)]
+        date = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+        rating = MERC_RATINGS.get(_lake_text(m.group(4)).lower(), '')
+        total = float(m.group(5))
+        rows, why = [], ''
+        for d, req, pts, _corr, words, area in MERC_ROW_RE.findall(block):
+            d = _lake_text(d)
+            try:
+                dd = datetime.strptime(d, '%m-%d-%Y').strftime('%Y-%m-%d')
+            except ValueError:
+                dd = ''
+            try:
+                p = float(_lake_text(pts))
+            except ValueError:
+                p = None
+            rows.append({'date': dd, 'requirement': _lake_text(req), 'points': p,
+                         'words': _lake_text(words), 'area': _lake_text(area)})
+        if not rating:
+            why = f'rating {_lake_text(m.group(4))[:40]!r} not known'
+        elif not rows:
+            why = 'no rows'
+        elif any(r['date'] != date for r in rows):
+            why = "a row is another day's"
+        elif any(r['points'] is None for r in rows):
+            why = 'unreadable points'
+        elif abs(sum(r['points'] for r in rows) - total) > 0.01:
+            why = 'points do not add up to the total'
+        out.append({'date': date, 'rating': rating, 'total': total, 'rows': rows, 'why': why})
+    return out
+
+
+def _merc_areas(inspections):
+    return {r['area'] for insp in inspections for r in insp['rows'] if r['area']}
+
+
+def _merc_ships(name, areas):
+    """A facility with a kitchen, bar, bakery or school cafeteria that is not
+    a pantry, jail or the like by name; a charitable feeding permit only for
+    a senior meal site."""
+    kitchen = any(MERC_SHIP_AREA_RE.search(a) for a in areas) \
+        or (any(MERC_CHARITABLE_AREA_RE.search(a) for a in areas) and institution_kind(name, '', 'CA') == 'senior')
+    return kitchen and not (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+                 or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name))
+
+
+def _merc_is_opening(insp):
+    return any(MERC_OPENING_RE.search(r['words']) for r in insp['rows'])
+
+
+def _merc_line(row):
+    """The shipped text of one cited row."""
+    words = _tp_strip_contacts(row['words'])
+    if len(re.findall(r'[A-Za-z]{2,}', words)) >= 2:
+        return words
+    title = MERC_CODES_RE.sub('', row['requirement']).strip()
+    title = re.split(r'(?<=\.)\s', title, maxsplit=1)[0].strip()
+    if _mi_title_names_pest(title) or has_active_pest_or_sewage(title):
+        return MERC_SEWAGE_TITLE if MERC_SEWAGE_RE.search(title) else MERC_PEST_TITLE
+    return title or 'CalCode violation'
+
+
+def _merc_tier(points):
+    return 'priority' if points >= 7 else 'priority_foundation' if points >= 3 else 'core'
+
+
+def _merc_record(fac, insp, areas):
+    """The record of one readable inspection."""
+    violations, notes = [], []
+    for r in insp['rows']:
+        if MERC_CLEAN_RE.match(r['requirement']):
+            continue
+        if not r['points']:
+            notes.extend(note_lines([r['words'] or r['requirement']]))
+            continue
+        text = _merc_line(r)
+        violations.append([classify_violation(text)[0], _merc_tier(r['points']), text[:LINE_TEXT_MAX]])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = sum(1 for v in violations if v[1] == 'core')
+    points = int(round(insp['total']))
+    score = max(0, 100 - points)
+    if MERC_UNSATISFACTORY_RE.match(insp['rating']):
+        score = min(score, MERC_UNSATISFACTORY_CAP)
+    school = any(MERC_SCHOOL_AREA_RE.search(a) for a in areas)
+    kind_area = sorted(a for a in areas if MERC_SHIP_AREA_RE.search(a))
+    return {
+        'name': _tp_title(fac['name']), 'address': _tp_title(fac['street']),
+        'city': _tp_title(fac['city']), 'state': 'CA', 'zip': '',
+        'latitude': None, 'longitude': None, 'inspection_date': insp['date'],
+        'original_score': points, 'risk_score': score,
+        'priority_violations': pv, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(violations),
+        'violations': violations + notes, 'inspection_type': 'Inspection',
+        'results': insp['rating'],
+        'source': MERC_SOURCE,
+        'source_url': MERC_DETAIL_URL.format(fac['id']),
+        'source_id': f"merced_{fac['id']}_{insp['date'].replace('-', '')}",
+        'metro': '',
+        'facility_type': re.sub(r'^\d{4}\s+', '', kind_area[0]) if kind_area else '',
+        'facility_kind': 'school' if school else institution_kind(fac['name'], '', 'CA'),
+    }
+
+
+def fetch_merced(since_date=None, limit=None):
+    """
+    Fetch Merced County, CA food inspections (see the section notes).
+    Window: since_date, never later than MERC_REREAD_DAYS ago; test mode
+    MERC_TEST_WINDOW_DAYS and the newest MERC_TEST_FACILITIES facilities;
+    no since and no limit MERC_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=MERC_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=MERC_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=MERC_HISTORY_DAYS)).strftime(fmt)
+    test = bool(limit and not since_date)
+    log.info(f"Fetching {MERC_GROUP} data (since={start}, workers={MERC_WORKERS}, limit={limit})")
+    listed = _merc_list(_merc_get(MERC_LIST_URL))
+    if len(listed) < MERC_MIN_FACILITIES:
+        raise RuntimeError(f"{MERC_GROUP}: only {len(listed)} facilities listed; the list changed")
+    todo = sorted((f for f in listed.values() if f['last'] >= start), key=lambda f: (f['last'], f['id']))
+    if test:
+        todo = todo[-MERC_TEST_FACILITIES:]
+    log.info(f"  {MERC_GROUP}: {len(listed)} facilities listed, {len(todo)} inspected since {start}")
+
+    def read(fac):
+        if _past_deadline():
+            return fac, None, 'deadline'
+        try:
+            return fac, _merc_inspections(_merc_get(MERC_DETAIL_URL.format(fac['id']))), ''
+        except requests.RequestException as e:
+            return fac, None, str(e)[:80]
+
+    results, fac_failed, unread, left_out, openings = [], [], [], 0, 0
+    areas_seen, ratings = collections_Counter(), collections_Counter()
+    with ThreadPoolExecutor(max_workers=MERC_WORKERS) as pool:
+        for fac, insps, why in pool.map(read, todo):
+            if insps is None:
+                fac_failed.append((fac, why))
+                continue
+            if not insps:
+                unread.append((fac['last'], fac['id'], 'no inspection on the page'))
+                continue
+            areas = _merc_areas(insps)
+            areas_seen.update(areas)
+            if not _merc_ships(fac['name'], areas):
+                left_out += 1
+                continue
+            for insp in insps:
+                if insp['date'] < start:
+                    continue
+                if insp['why']:
+                    unread.append((insp['date'], fac['id'], insp['why']))
+                    continue
+                if _merc_is_opening(insp):
+                    openings += 1
+                    continue
+                ratings[insp['rating']] += 1
+                results.append(_merc_record(fac, insp, areas))
+    log.info(f"  {MERC_GROUP}: areas {dict(areas_seen.most_common(30))}")
+    log.info(f"  {MERC_GROUP}: ratings {dict(ratings)}; {left_out} facilities with no kitchen or left out by "
+             f"name, {openings} approvals to open skipped")
+    for fac, why in fac_failed:
+        _hold_freshness(MERC_SOURCE, fac['last'], counted=(why != 'deadline'), key=fac['id'])
+    for date, fid, why in unread:
+        _hold_freshness(MERC_SOURCE, date, key=fid)
+    if fac_failed or unread:
+        whys = collections_Counter(w for _, w in fac_failed) + collections_Counter(w for _, _, w in unread)
+        log.warning(f"  {MERC_GROUP}: {len(fac_failed)} facility pages and {len(unread)} inspections unread, "
+                    f"held: {dict(whys.most_common(6))}")
+    if len(unread) >= MERC_UNREAD_ERROR_MIN and len(unread) * 2 > len(results):
+        raise RuntimeError(f"{MERC_GROUP}: {len(unread)} inspections unread against {len(results)} read; "
+                           f"the page changed")
+    cut = sum(1 for _, w in fac_failed if w == 'deadline')
+    if fac_failed or len(unread) * 20 > max(20, len(results)):
+        _set_group_status(MERC_GROUP, 'skipped' if fac_failed and cut == len(fac_failed) and not unread else 'error',
+                          f"{len(fac_failed)} facility pages and {len(unread)} inspections unread")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"{MERC_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── WASHOE COUNTY NV (Reno, Sparks; Accela Citizen Access, report PDFs) ────
 # Northern Nevada Public Health (the Washoe County Health District until
 # 2024) files each inspection's report as an attachment of the food permit's
@@ -39099,6 +39441,7 @@ def main():
             (('albuquerque', 'abq'), ABQ_GROUP, fetch_albuquerque),
             (('newhampshire',), NH_GROUP, fetch_new_hampshire),
             (('fresno',), FRES_GROUP, fetch_fresno),
+            (('merced',), MERC_GROUP, fetch_merced),
             (('washoe', 'reno'), WASH_GROUP, fetch_washoe),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),

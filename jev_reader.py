@@ -2058,6 +2058,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # is 100 - the county's printed total, which those points reproduce:
     # never re-tiered or re-scored.
     'Napa County Environmental Health',
+    # Merced County, CA (2026-12-11): the county's own points per cited row
+    # (7 major / 3 minor risk factor, 1 good retail practice, doubled on a
+    # repeat) and risk_score is 100 - its printed total: never re-tiered or
+    # re-scored.
+    'Merced County Environmental Health',
     # Sonoma County, CA: every cited item's Status is the county's MAJ / MIN.
     'Sonoma County Environmental Health',
     # Mendocino County, CA: the Severity (Major / Minor) its reports print.
