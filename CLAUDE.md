@@ -417,9 +417,15 @@ Cloudflare Pages builds on deploy, serves public/
   that merges records writes the redirect in the same seed; the NYC merge of
   2026-12-03 deleted 1,212 ids and Google reported their URLs as 404s). A
   deleted non-restaurant (Chicago's not-inspected rows, 2026-11-27) stays a
-  plain 404, which is right. A D1 read that fails is retried once, then the
-  page or sitemap answers 503 with Retry-After, never an uncaught 500
-  (`retryOnce` in `functions/api/_utils.js`). Small-town pages (under 3
+  plain 404, which is right. A D1 read that fails is tried again three times
+  over about four seconds (`retryRead`, `DB_RETRY_WAITS_MS` in
+  `functions/api/_utils.js`; a missing table or column throws at once), then
+  the page or sitemap answers 503 with Retry-After, never an uncaught 500.
+  D1 runs one query at a time, so a read queued behind a multi-second
+  whole-table query fails: on 2026-12-11 one-off COUNT and GROUP BY scans
+  run by hand made 144 restaurant pages answer 503 in four hours past the
+  single 250 ms retry of the time. Run counts on an `export-d1.yml`
+  artifact or a precomputed table, never as whole-table scans on live D1. Small-town pages (under 3
   restaurants) are noindex on purpose: Search Console's "Excluded by
   'noindex' tag" for them is expected. After each refresh whose D1 update succeeded, `scripts/indexnow.mjs`
   sends the state and city pages and the restaurants the run shipped (50,000

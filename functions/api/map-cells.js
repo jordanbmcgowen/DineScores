@@ -23,7 +23,7 @@
  * the API. A 503 (no table yet, D1 down) leaves the map on its loaded
  * records, as before these existed.
  */
-import { jsonResponse, dbUnavailable, edgeCached, retryOnce } from './_utils.js';
+import { jsonResponse, dbUnavailable, edgeCached, retryRead } from './_utils.js';
 
 // Must match MAP_CELL_LEVELS in dinescores_pipeline.py and src/mapCells.js
 export const CELL_LEVELS = [
@@ -72,7 +72,7 @@ function cellsResponse(level, ty, tx, cellsJson) {
 }
 
 export async function readCellTile(db, level, ty, tx) {
-  const row = await retryOnce(() =>
+  const row = await retryRead(() =>
     db.prepare('SELECT cells FROM map_cell_tiles WHERE level = ? AND ty = ? AND tx = ?')
       .bind(level, ty, tx).first());
   return row ? row.cells : null;
@@ -81,7 +81,7 @@ export async function readCellTile(db, level, ty, tx) {
 // The single-level table the map read until 2026-12-11, while a deploy
 // waits for map_cell_tiles; the pipeline drops it once the tiles exist
 export async function readMapCells(db) {
-  const { results } = await retryOnce(() =>
+  const { results } = await retryRead(() =>
     db.prepare('SELECT lat, lng, n, a, b, c, f, gy, gx FROM map_cells').all());
   return (results || [])
     .filter(r => r.n > 0 && Number.isFinite(r.lat) && Number.isFinite(r.lng))

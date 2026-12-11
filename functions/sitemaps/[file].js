@@ -11,7 +11,7 @@
  * dropped the highest ids of every shard without a word. The
  * one-digit form still answers (capped) for crawlers that remember it.
  */
-import { edgeCached, retryOnce } from '../api/_utils.js';
+import { edgeCached, retryRead } from '../api/_utils.js';
 import { SITE, esc, restaurantPath } from '../_lib/seo.js';
 
 const MAX_AGE = 86400;
@@ -40,7 +40,7 @@ export async function handleGet({ params, env }) {
   ).bind(lo, hi).all();
   let results;
   try {
-    ({ results } = await retryOnce(read));
+    ({ results } = await retryRead(read));
   } catch {
     return unavailable();
   }

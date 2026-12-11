@@ -12,11 +12,13 @@
  * indexed reads per miss, plus one or two small lat/lng boxes for the nearby
  * restaurants (or, for a place with no pin, one read of its city).
  *
- * A D1 read that fails is tried once more; a second failure answers 503 with
- * Retry-After, never an uncaught exception (Cloudflare's 500), which Google
- * reported as "Server error (5xx)" on five pages that load fine.
+ * A D1 read that fails is tried again over about four seconds (retryRead: a
+ * read queued behind a long scan fails until the scan ends); if every try
+ * fails the page answers 503 with Retry-After, never an uncaught exception
+ * (Cloudflare's 500), which Google reported as "Server error (5xx)" on five
+ * pages that load fine.
  */
-import { edgeCached, parseJson, retryOnce } from '../api/_utils.js';
+import { edgeCached, parseJson, retryRead } from '../api/_utils.js';
 import {
   SITE, esc, displayName, restaurantPath, statePath, cityPath, stateName,
   slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
@@ -134,7 +136,7 @@ async function renderGet({ request, params, env }) {
   if (!m) return notFound('That link does not point to a restaurant.');
   const id = m[1];
 
-  const row = await retryOnce(() => env.DB.prepare('SELECT * FROM restaurants WHERE id = ?').bind(id).first());
+  const row = await retryRead(() => env.DB.prepare('SELECT * FROM restaurants WHERE id = ?').bind(id).first());
   if (!row) {
     const moved = await redirectTarget(env.DB, id);
     if (moved && moved.id && moved.id !== id) {
@@ -158,14 +160,14 @@ async function renderGet({ request, params, env }) {
   }
 
   const [{ results: history }, cities, followups, requested, nearby] = await Promise.all([
-    retryOnce(() => env.DB.prepare(
+    retryRead(() => env.DB.prepare(
       `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url, violations
          FROM inspections WHERE restaurant_id = ?
         ORDER BY ${INSPECTION_HISTORY_ORDER} LIMIT ${HISTORY_ROWS}`
     ).bind(id).all()),
     cityIndex(env, request, row.state),
-    retryOnce(() => readFollowups(env.DB, id, canonical)),
-    focus ? retryOnce(() => readFollowups(env.DB, id, canonical, 1, focus)) : [],
+    retryRead(() => readFollowups(env.DB, id, canonical)),
+    focus ? retryRead(() => readFollowups(env.DB, id, canonical, 1, focus)) : [],
     nearbyRestaurants(env.DB, row),
   ]);
 
