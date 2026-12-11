@@ -34,7 +34,7 @@ export function jsonResponse(data, { status = 200, maxAge = 3600 } = {}) {
  *
  * staleIfError (restaurant pages and sitemaps): each stored response is also
  * kept as a "last good copy" for STALE_MAX_AGE, and when the handler answers
- * 5xx (D1 failed twice more) that copy is served instead. A 503 with
+ * 5xx (every D1 retry failed) that copy is served instead. A 503 with
  * Retry-After is still a "Server error (5xx)" to Google: the 503s that
  * replaced Cloudflare's 500s on 2026-12-07 failed Search Console's
  * validation on 2026-12-10. A copy up to a week old beats an error page.
@@ -109,33 +109,35 @@ export async function edgeCached(context, handler, { staleIfError = false } = {}
 }
 
 /**
- * Run a D1 read; on an error wait and run it again, once per entry of
- * `waits` (ms). The last error throws. D1 drops the odd query ("Network
- * connection lost", "overloaded" while a seed loads or a crawler bursts),
- * and an uncaught one answers Cloudflare's 500, which crawlers count
- * against a page.
+ * Waits between tries of a D1 read, in milliseconds: four tries over about
+ * four seconds. D1 runs one query at a time, so a read queued behind a
+ * multi-second scan (a whole-table COUNT, a map-cells rebuild) fails, and a
+ * single retry 250 ms later failed too: 144 restaurant pages answered 503 in
+ * four hours on 2026-12-11, and Google's 5xx check failed on Dec 7 the same
+ * way. Exported so a test can shorten them.
  */
-export async function retryRead(read, waits = [250]) {
-  for (let attempt = 0; ; attempt += 1) {
+export const DB_RETRY_WAITS_MS = [300, 1000, 3000];
+
+// Errors no wait will fix: a missing table or column, a malformed statement.
+const PERMANENT_DB_ERROR_RE = /no such (?:table|column)|syntax error/i;
+
+/**
+ * Run a D1 read; on an error wait and try again, once per entry of `waits`
+ * (the last error throws). D1 drops the odd query ("Network connection
+ * lost") and fails reads queued behind a long one, and an uncaught error
+ * answers Cloudflare's 500, which crawlers count against a page. A missing
+ * table or column throws at once, so a fallback for it is not delayed.
+ */
+export async function retryRead(read, waits = DB_RETRY_WAITS_MS) {
+  for (let attempt = 0; ; attempt++) {
     try {
       return await read();
     } catch (error) {
-      if (attempt >= waits.length) throw error;
+      if (attempt >= waits.length || PERMANENT_DB_ERROR_RE.test(String(error))) throw error;
       await new Promise(resolve => setTimeout(resolve, waits[attempt]));
     }
   }
 }
-
-/** One retry after waitMs (the API's map cells). */
-export function retryOnce(read, waitMs = 250) {
-  return retryRead(read, [waitMs]);
-}
-
-/**
- * Crawlable pages and sitemaps try a D1 read three times (after 250 ms, then
- * 1 s more): a crawler waits a second or two, but a 5xx costs the page.
- */
-export const PAGE_RETRY_WAITS = [250, 1000];
 
 export function dbUnavailable() {
   return jsonResponse(

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage } from '../functions/_lib/seo.js';
 import { handleGet as restaurantGet, onRequestGet as restaurantRequest, renderRestaurant, nearbyRestaurants, nearbyCells, NEARBY_CELL_SQL, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT } from '../functions/restaurant/[slug].js';
 import { handleGet as sitemapGet, onRequestGet as sitemapRequest, renderSitemap, shardEnd } from '../functions/sitemaps/[file].js';
+import { retryRead, DB_RETRY_WAITS_MS } from '../functions/api/_utils.js';
 import { buildSeo, groupCities, loadCitySizes, loadDatabaseTotal, aboutCount, MIN_INDEXED_CITY, RESTAURANT_SITEMAP_SHARDS } from '../scripts/seo/build_seo.mjs';
 
 let passed = 0;
@@ -140,13 +141,34 @@ function flakyDb(failures, opts) {
   };
 }
 
-await test('restaurant page: a failed D1 read is tried twice more; three failures answer 503, never a crash', async () => {
+await test('D1 reads: tried four times over a few seconds; a missing table throws at once', async () => {
+  assert.deepEqual(DB_RETRY_WAITS_MS, [300, 1000, 3000]);
+  const failing = (n, message = 'D1_ERROR: D1 DB is overloaded. Requests queued for too long.') => {
+    const state = { calls: 0 };
+    state.read = async () => { state.calls += 1; if (state.calls <= n) throw new Error(message); return 'ok'; };
+    return state;
+  };
+  const three = failing(3);
+  assert.equal(await retryRead(three.read, [0, 0, 0]), 'ok', 'a read that fails three times still answers');
+  assert.equal(three.calls, 4);
+  const four = failing(4);
+  await assert.rejects(retryRead(four.read, [0, 0, 0]), /overloaded/);
+  assert.equal(four.calls, 4);
+  const noTable = failing(9, 'D1_ERROR: no such table: map_cell_tiles: SQLITE_ERROR');
+  await assert.rejects(retryRead(noTable.read, [0, 0, 0]), /no such table/);
+  assert.equal(noTable.calls, 1, 'a missing table is not waited on');
+});
+
+// The tests below fail reads on purpose: no real waits between the tries.
+DB_RETRY_WAITS_MS.splice(0, DB_RETRY_WAITS_MS.length, 0, 0, 0);
+
+await test('restaurant page: a failed D1 read is tried again; when every try fails it answers 503, never a crash', async () => {
   const canonical = restaurantPath(ROW.id, ROW.name);
   const req = () => ({ request: new Request(`https://dinescores.com${canonical}`), params: { slug: canonical.split('/').pop() } });
   const once = await restaurantGet({ ...req(), env: { DB: flakyDb(1), ASSETS: assets({}) } });
   assert.equal(once.status, 200, 'one dropped read is retried');
-  const twice = await restaurantGet({ ...req(), env: { DB: flakyDb(2), ASSETS: assets({}) } });
-  assert.equal(twice.status, 200, 'two dropped reads in a row are retried');
+  const thrice = await restaurantGet({ ...req(), env: { DB: flakyDb(3), ASSETS: assets({}) } });
+  assert.equal(thrice.status, 200, 'a read queued behind a long scan is tried until it ends');
   const down = await restaurantGet({ ...req(), env: { DB: flakyDb(99), ASSETS: assets({}) } });
   assert.equal(down.status, 503);
   assert.equal(down.headers.get('Retry-After'), '300');

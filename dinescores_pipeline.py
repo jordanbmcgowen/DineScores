@@ -1840,6 +1840,35 @@ def sane_inspection_date(date_str):
     return s
 
 
+# The card's and the restaurant page's "official record" link (2026-12-11,
+# owner's ask): each record's `source_url` is the most specific public page
+# the agency serves for it, the inspection's own report where there is one,
+# else the place's own page listing its inspections, else the agency's own
+# record of it (an open-data row or a GIS feature), and only when none of
+# those can be linked a search page. An open-data portal's answer for one
+# record is the dataset filtered to it: Socrata's equality filters
+# (`?inspection_id=2647870`) and ArcGIS's query page (`f=html`, as McKinney's).
+def soda_record_url(resource, **filters):
+    """A Socrata resource filtered to one record, e.g.
+    .../4ijn-s7e5.json?inspection_id=2647870. A filter with no value is
+    left out, and with none left the bare resource is returned."""
+    q = {k: str(v).strip() for k, v in filters.items() if v not in (None, '') and str(v).strip()}
+    if not q or len(q) < len(filters):
+        return resource
+    return f'{resource}?{urlencode(q)}'
+
+
+def arcgis_record_url(layer, where):
+    """An ArcGIS layer's own page for the features `where` selects (every
+    field, as HTML); `layer` is the .../FeatureServer/<n> or MapServer/<n> URL."""
+    return f"{layer}/query?{urlencode({'where': where, 'outFields': '*', 'f': 'html'})}"
+
+
+def _sql_str(value):
+    """A value quoted for an ArcGIS `where` clause."""
+    return "'" + str(value).replace("'", "''") + "'"
+
+
 def _socrata_headers():
     """Optional Socrata app token (higher rate limits). Set SOCRATA_APP_TOKEN env var."""
     token = os.environ.get('SOCRATA_APP_TOKEN', '').strip()
@@ -2879,6 +2908,15 @@ VERDICT_CONDITIONAL_RISK_CAP = 79   # a C, as the yellow placards
 CHICAGO_NOT_INSPECTED = frozenset({'out of business', 'no entry', 'not ready', 'business not located'})
 # New York City: the action line of an inspection that ended in a closure.
 NYC_CLOSED_RE = re.compile(r'^Establishment Closed by DOHMH', re.I)
+# The Health Department's own restaurant page (ABC Eats): the place's every
+# inspection with its violations and points, opened by its CAMIS number.
+NYC_ABC_EATS_URL = 'https://a816-health.nyc.gov/ABCEatsRestaurants/#!/Search/{camis}'
+NYC_DATA_URL = 'https://data.cityofnewyork.us/resource/43nn-pn8j.json'
+
+
+def nyc_abc_eats_url(camis):
+    camis = str(camis or '').strip()
+    return NYC_ABC_EATS_URL.format(camis=quote(camis, safe='')) if camis.isdigit() else NYC_DATA_URL
 # San Francisco's placard programme.
 SF_VERDICT_CAPS = {'closure': VERDICT_FAIL_RISK_CAP, 'conditional pass': VERDICT_CONDITIONAL_RISK_CAP}
 # Florida DBPR dispositions under which the place is closed by emergency
@@ -2999,7 +3037,8 @@ def fetch_chicago(since_date=None, limit=50000):
             'total_violations': len(violations),
             'violations': [[c, s, d] for c, s, d in violations],
             'source': 'Chicago Open Data',
-            'source_url': f"https://data.cityofchicago.org/resource/4ijn-s7e5.json",
+            'source_url': soda_record_url('https://data.cityofchicago.org/resource/4ijn-s7e5.json',
+                                          inspection_id=rec.get('inspection_id')),
             'inspection_type': rec.get('inspection_type', ''),
             'results': rec.get('results', ''),
             'source_id': rec.get('inspection_id', ''),
@@ -3128,7 +3167,7 @@ def fetch_nyc(since_date=None, limit=200000):
             'total_violations': len(violations),
             'violations': violations,
             'source': 'NYC Open Data',
-            'source_url': 'https://data.cityofnewyork.us/resource/43nn-pn8j.json',
+            'source_url': nyc_abc_eats_url(camis),
             'inspection_type': insp.get('inspection_type', ''),
             'results': insp.get('action', ''),
             'source_id': key,
@@ -3141,6 +3180,10 @@ def fetch_nyc(since_date=None, limit=200000):
     return results
 
 # ─── SAN FRANCISCO DATA COLLECTOR ────────────────────────────────────────────
+
+# The dataset moved to data.sf.gov (data.sfgov.org answers a redirect).
+SF_RECORD_RESOURCE = 'https://data.sf.gov/resource/tvy3-wexg.json'
+
 
 def fetch_sf(since_date=None, limit=30000):
     """Fetch SF health inspections from the new 2024+ dataset (tvy3-wexg)."""
@@ -3223,7 +3266,8 @@ def fetch_sf(since_date=None, limit=30000):
             'total_violations': violation_count or len(violations),
             'violations': violations,
             'source': 'DataSF',
-            'source_url': 'https://data.sfgov.org/resource/tvy3-wexg.json',
+            'source_url': soda_record_url(SF_RECORD_RESOURCE, permit_number=rec.get('permit_number'),
+                                          inspection_date=rec.get('inspection_date')),
             'inspection_type': rec.get('inspection_type', ''),
             'results': rating,
             'source_id': f"{rec.get('permit_number','')}_{insp_date}",
@@ -3339,7 +3383,8 @@ def fetch_austin(since_date=None, limit=100000):
             'inspection_type': rec.get('process_description', ''),
             'results': '',
             'source': 'Austin Open Data',
-            'source_url': 'https://datahub.austintexas.gov/resource/ecmv-9xxi.json',
+            'source_url': soda_record_url('https://datahub.austintexas.gov/resource/ecmv-9xxi.json',
+                                          inspectionid=rec.get('inspectionid')),
             'source_id': f"atx_{rec.get('facility_id','')}_{insp_date}",
             'metro': '',
         })
@@ -3352,6 +3397,17 @@ def fetch_austin(since_date=None, limit=100000):
 BOSTON_RESOURCE = '4582bec6-2b4f-4f9e-bc55-cbaa73117f4c'
 # Violation levels: * = non-critical, ** = critical, *** = critical (foodborne)
 BOSTON_LEVEL_SEVERITY = {'***': 'priority', '**': 'priority_foundation', '*': 'core'}
+BOSTON_PAGE = 'https://data.boston.gov/dataset/food-establishment-inspections'
+
+
+def boston_record_url(license_no, result_dttm):
+    """The datastore's rows of one inspection (every cited line of it)."""
+    if not license_no or not result_dttm:
+        return BOSTON_PAGE
+    return ('https://data.boston.gov/api/3/action/datastore_search?'
+            + urlencode({'resource_id': BOSTON_RESOURCE,
+                         'filters': json.dumps({'licenseno': str(license_no), 'resultdttm': str(result_dttm)},
+                                               separators=(',', ':'))}))
 
 
 def fetch_boston(since_date=None, limit=None):
@@ -3417,6 +3473,8 @@ def fetch_boston(since_date=None, limit=None):
             'result': row.get('result') or '',
             'violations': [],
             'key': key,
+            'license': lic,
+            'dttm': row.get('resultdttm') or '',
         })
         violdesc = (row.get('violdesc') or '').strip()
         comments = (row.get('comments') or '').strip()
@@ -3462,7 +3520,7 @@ def fetch_boston(since_date=None, limit=None):
             'inspection_type': '',
             'results': insp['result'],
             'source': 'Boston Open Data',
-            'source_url': 'https://data.boston.gov/dataset/food-establishment-inspections',
+            'source_url': boston_record_url(insp.get('license'), insp.get('dttm')),
             'source_id': f"bos_{insp['key']}",
             'metro': '',
         })
@@ -3596,7 +3654,8 @@ def fetch_seattle(since_date=None, limit=None):
             'inspection_type': insp['inspection_type'],
             'results': insp['result'],
             'source': 'King County Open Data',
-            'source_url': 'https://data.kingcounty.gov/resource/r878-4sxa.json',
+            'source_url': soda_record_url('https://data.kingcounty.gov/resource/r878-4sxa.json',
+                                          inspection_serial_num=insp.get('serial')),
             'source_id': f"kc_{insp['serial']}",
             'metro': '',
         })
@@ -5468,7 +5527,7 @@ def fetch_nys(since_date=None, limit=None):
             'inspection_type': (rec.get('inspection_type') or '').strip(),
             'results': '',
             'source': 'NYS Department of Health',
-            'source_url': 'https://health.data.ny.gov/Health/Food-Service-Establishment-Last-Inspection/cnih-y5dw',
+            'source_url': soda_record_url(NYS_URL, nys_health_operation_id=rec.get('nys_health_operation_id')),
             'source_id': f"nys_{rec.get('nys_health_operation_id')}_{insp_date}",
             'metro': '',
         })
@@ -5629,7 +5688,8 @@ def fetch_wake(since_date=None, limit=None):
             'inspection_type': (a.get('TYPE') or '').strip(),
             'results': '',
             'source': 'Wake County Open Data',
-            'source_url': 'https://data.wake.gov/datasets/Wake::food-inspections/about',
+            # the place's inspections, each with the inspector's narrative
+            'source_url': arcgis_record_url(f'{WAKE_BASE}/1', f'HSISID={_sql_str(hsis)}'),
             'source_id': f'wake_{hsis}_{insp_date}',
             'metro': '',
         })
@@ -6078,7 +6138,9 @@ def fetch_louisville(since_date=None, limit=None):
             'inspection_type': (a.get('Ins_TypeDesc') or '').strip(),
             'results': (a.get('Grade') or '').strip(),
             'source': 'Louisville Metro Open Data',
-            'source_url': LOUISVILLE_SOURCE_PAGE,
+            'source_url': (arcgis_record_url(f'{LOUISVILLE_BASE}/FoodServiceData/FeatureServer/0',
+                                             f"InspectionID={int(a['InspectionID'])}")
+                           if str(a.get('InspectionID') or '').isdigit() else LOUISVILLE_SOURCE_PAGE),
             'source_id': f"lou_{a.get('InspectionID')}",
             'metro': '',
         })
@@ -6172,7 +6234,8 @@ def fetch_minneapolis(since_date=None, limit=None):
             'inspection_type': (a.get('InspectionType') or '').strip(),
             'results': (a.get('InspectionResult') or '').strip(),
             'source': 'Minneapolis Open Data',
-            'source_url': MPLS_SOURCE_PAGE,
+            'source_url': (arcgis_record_url(MPLS_LAYER, f'InspectionIDNumber={int(insp_id)}')
+                           if str(insp_id).isdigit() else MPLS_SOURCE_PAGE),
             'source_id': f'mpls_{insp_id}',
             'metro': '',
         })
@@ -6265,7 +6328,7 @@ def fetch_cincinnati(since_date=None, limit=None):
             'inspection_type': (rec.get('insp_type') or '').strip(),
             'results': (rec.get('action_status') or '').strip(),
             'source': 'Cincinnati Open Data',
-            'source_url': CINCINNATI_URL,
+            'source_url': soda_record_url(CINCINNATI_URL, recordnum_insp=insp_id),
             'source_id': f'cin_{insp_id}',
             'metro': '',
         })
@@ -6343,7 +6406,8 @@ def fetch_delaware(since_date=None, limit=None):
             'inspection_type': (rec.get('insp_type') or '').strip(),
             'results': '',
             'source': 'Delaware Open Data',
-            'source_url': DELAWARE_URL,
+            'source_url': soda_record_url(DELAWARE_URL, restname=rec.get('restname'),
+                                          restaddress=rec.get('restaddress'), insp_date=rec.get('insp_date')),
             'source_id': f'de_{make_restaurant_id(name, address, "")}_{insp_date}',
             'metro': '',
         })
@@ -6448,7 +6512,7 @@ def fetch_montgomery(since_date=None, limit=None):
             'inspection_type': (rec.get('inspection_type') or '').strip(),
             'results': (rec.get('status') or '').strip(),
             'source': 'Montgomery County Open Data',
-            'source_url': MOCO_URL,
+            'source_url': soda_record_url(MOCO_URL, inspection_number=insp_id),
             'source_id': f'moco_{insp_id}',
             'metro': '',
         })
@@ -6466,6 +6530,17 @@ def fetch_montgomery(since_date=None, limit=None):
 
 DETROIT_BASE = ('https://services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/'
                 'services/food_service_establishment_inspections/FeatureServer')
+DETROIT_SOURCE_PAGE = 'https://data.detroitmi.gov/datasets/food-service-establishment-inspections'
+
+
+def _detroit_record_url(inspection_id):
+    try:
+        iid = int(float(inspection_id))
+    except (TypeError, ValueError):
+        return DETROIT_SOURCE_PAGE
+    return arcgis_record_url(f'{DETROIT_BASE}/1', f'inspection_id={iid}')
+
+
 DETROIT_SEVERITY = {'Priority': 'priority', 'Foundation': 'priority_foundation',
                     'Core': 'core'}
 
@@ -6552,7 +6627,7 @@ def fetch_detroit(since_date=None, limit=None):
             'results': (a.get('is_in_compliance') or '').strip()
                        if isinstance(a.get('is_in_compliance'), str) else '',
             'source': 'Detroit Open Data',
-            'source_url': 'https://data.detroitmi.gov/datasets/food-service-establishment-inspections',
+            'source_url': _detroit_record_url(a.get('inspection_id')),
             'source_id': f"det_{a.get('inspection_id')}",
             'metro': '',
         })
@@ -6961,7 +7036,8 @@ def fetch_sacramento(since_date=None, limit=None):
                                      for a in group if a.get('Inspection_Type')), ''),
             'results': result.title(),
             'source': 'Sacramento County Open Data',
-            'source_url': 'https://data.saccounty.gov',
+            # the place's inspection rows, each with its cited lines
+            'source_url': arcgis_record_url(f'{SACRAMENTO_BASE}/1', f'Facility_ID={_sql_str(fid)}'),
             'source_id': f'sac_{fid}_{insp_date}',
             'metro': 'Sacramento',
         })
@@ -7238,7 +7314,11 @@ def fetch_santa_clara(since_date=None, limit=None):
             'inspection_type': _scc_clean(row.get('type')),
             'results': SCC_PLACARDS.get(placard, ''),
             'source': 'Santa Clara County Open Data',
-            'source_url': SCC_SOURCE_PAGE,
+            # the inspection's cited lines with the inspector's comments when
+            # it cited anything, else the inspection's own row
+            'source_url': (soda_record_url(SCC_VIOLATIONS_URL, inspection_id=insp_id)
+                           if viols_by_insp.get(insp_id)
+                           else soda_record_url(SCC_INSPECTIONS_URL, inpsection_id=insp_id)),
             'source_id': f'scc_{insp_id}',
             'metro': '',
         })
@@ -19801,6 +19881,10 @@ SONOMA_CLOSED_RE = re.compile(
 SONOMA_REINSPECTION_RE = re.compile(r'^\W*re-?inspection (?:was )?conducted', re.I)
 
 
+def sonoma_document_url(doc_id):
+    return f'{SONOMA_API}/Document/{quote(doc_id, safe="")}/' if doc_id else SONOMA_PUBLIC_PAGE
+
+
 def _sonoma_pdf_lines(data):
     """The PDF's text rows, left to right; runs that do not continue a word
     (the previous run did not end in a space) are joined with ' | '."""
@@ -20185,7 +20269,9 @@ def fetch_sonoma(since_date=None, limit=None):
                                 else 'Routine'),
             'results': result,
             'source': SONOMA_SOURCE,
-            'source_url': SONOMA_PUBLIC_PAGE,
+            # the report itself: OnBase serves the PDF to anyone with the id,
+            # and an id read in one session keeps opening the same document
+            'source_url': sonoma_document_url(doc_id),
             'source_id': f'sonoma_{record}_{insp_date.replace("-", "")}',
             'metro': '',
             'facility_kind': 'school' if pe == SONOMA_SCHOOL_PE else '',
@@ -21142,7 +21228,9 @@ def fetch_waco(since_date=None, limit=None):
             'inspection_type': WAC_TYPE_TEXT.get(kind, kind.title()),
             'results': f'{demerits} demerits' + (f' ({status_text})' if status_text else ''),
             'source': WAC_SOURCE,
-            'source_url': WAC_APP_URL,
+            # the place's rows on the district's layer (its scores and verdicts)
+            'source_url': arcgis_record_url(WAC_LAYER, f"Business={_sql_str(a.get('Business'))} AND "
+                                                       f"Address={_sql_str(a.get('Address'))}"),
             'source_id': f"wac_{rid}_{insp_date.replace('-', '')}",
             'metro': '',
         }
@@ -26275,7 +26363,7 @@ def _marin_build(rows):
         'results': {'GREEN': 'Green placard', 'YELLOW': 'Yellow placard (conditional pass)',
                     'RED': 'Red placard (closed)'}.get(placard, _marin_q(head.get('inspection_description'))),
         'source': MARIN_SOURCE,
-        'source_url': MARIN_PAGE_URL,
+        'source_url': soda_record_url(MARIN_URL, inspection_id=head.get('inspection_id')),
         'source_id': f"marin_{head.get('inspection_id')}",
         'metro': '',                       # like Napa, Sonoma and San Francisco
     }, None
@@ -29969,6 +30057,15 @@ def _ec_line(v, scale):
     return [category, tier, (f'{shown}: {obs}' if obs else shown)[:LINE_TEXT_MAX]]
 
 
+def ec_detail_url(cfg, facility_id, program_id):
+    """The portal's own page for one food permit: every inspection of it with
+    the cited lines (opens directly, no session needed)."""
+    fid, pid = str(facility_id or '').strip(), str(program_id or '').strip()
+    if not re.fullmatch(r'[A-Za-z0-9]+', fid) or not re.fullmatch(r'[A-Za-z0-9]+', pid):
+        return f"{cfg['base']}/#/pa1/search"
+    return f"{cfg['base']}/#/pa1/detail/{fid}/{pid}"
+
+
 def _ec_record(cfg, fac, insp):
     """(record, None) for one inspection, (None, why) when it does not ship."""
     date = sane_inspection_date(str(insp.get('activity_date') or '')[:10])
@@ -30091,6 +30188,7 @@ def _ec_fetch(site, since_date=None, limit=None):
                         skipped[reason] += 1
                         continue
                     rec['facility_type'] = str(program.get('PE_DESCRIPTION') or program.get('FinDescription') or '')
+                    rec['source_url'] = ec_detail_url(cfg, fid, program.get('ProgramId'))
                     newest = max(newest, rec['inspection_date'])
                     if rec['inspection_date'] < start or rec['source_id'] in seen:
                         continue
@@ -31443,7 +31541,7 @@ def _camb_build(rows):
         'inspection_type': 'Sanitary Inspection',
         'results': 'No violations cited' if not violations else '',
         'source': CAMB_SOURCE,
-        'source_url': CAMB_PAGE_URL,
+        'source_url': soda_record_url(CAMB_URL, id=head.get('id')),
         'source_id': f"cambridge_{head.get('id')}",
         'metro': '',                       # like Boston's records
     }, None
@@ -31570,7 +31668,7 @@ def _berk_build(rows):
         'inspection_type': 'Routine',
         'results': '',
         'source': BERK_SOURCE,
-        'source_url': BERK_PAGE_URL,
+        'source_url': soda_record_url(BERK_URL, w3alcd=fid),
         'source_id': f'berkeley_{fid}_{date}',
         'metro': '',                       # like San Francisco's and Marin's records
     }, None
@@ -31741,7 +31839,7 @@ def _boco_build(rows):
         'inspection_type': q(head.get('g6_act_typ')) or 'Routine',
         'results': f'{verdict}{points}',
         'source': BOCO_SOURCE,
-        'source_url': BOCO_PAGE_URL,
+        'source_url': soda_record_url(BOCO_URL, business_id=head.get('business_id'), rec_date=stamp),
         'source_id': f"boulder_{head['business_id']}_{re.sub(r'[^0-9]', '', stamp)[:12]}",
         'metro': '',                       # like the other Front Range counties
     }, basis
@@ -32152,7 +32250,9 @@ def _aa_build(rows):
         'inspection_type': kind,
         'results': results,
         'source': AA_SOURCE,
-        'source_url': AA_PAGE_URL,
+        'source_url': arcgis_record_url(
+            AA_LAYER, f"facility_name={_sql_str(head.get('facility_name'))} AND "
+                      f"facility_address={_sql_str(head.get('facility_address'))} AND date=DATE '{date}'"),
         'source_id': f'annearundel_{digest}',
         'metro': '',
         'facility_type': business.title(),
@@ -32369,7 +32469,11 @@ def _sxf_build(site, slot, lines_by_control):
         'inspection_type': 'Routine',
         'results': f'Score {score}',
         'source': SXF_SOURCE,
-        'source_url': SXF_PAGE_URL,
+        # the inspection's cited lines, else the place's own row (its last
+        # two inspections)
+        'source_url': (arcgis_record_url(SXF_VIOLATIONS_LAYER, f'CONTROL={control}') if control and violations
+                       else arcgis_record_url(SXF_SITES_LAYER, f'SITE_NO={_sxf_control(site.get("SITE_NO"))}')
+                       if _sxf_control(site.get('SITE_NO')) else SXF_PAGE_URL),
         'source_id': f'siouxfalls_{control or _sxf_control(site.get("SITE_NO")) + "_" + date}',
         'metro': '',
         'facility_type': site_type,
@@ -37203,72 +37307,121 @@ def d1_redirect_sql(old_id, new_id, reason):
 
 
 # The zoomed-out map's true totals (/api/map-cells): every pinned restaurant
-# counted into a grid cell MAP_CELL_DEG degrees square (0.2, about 20 km;
-# ~7,500 cells at 753k restaurants on 2026-12-08), with the cell's grade mix
-# and the mean position of its restaurants, where its donut is drawn. Below
-# street level the browser holds only data.js's sample (about 65k) and what
-# it loads for the area in view, so before these the donuts and the list
-# header said "60,347 restaurants" for the whole country. floor() written
-# with CAST so it needs no SQLite math functions (negative longitudes).
+# counted into a grid cell, with the cell's grade mix and the mean position of
+# its restaurants, where its donut is drawn. Below street level the browser
+# holds only data.js's sample (about 65k) and what it loads for the area in
+# view, so before these the donuts and the list header said "60,347
+# restaurants" for the whole country (2026-12-08). floor() is written with
+# CAST so it needs no SQLite math functions (negative longitudes), and a
+# floored division of a negative cell index as (x - (x < 0) * (k - 1)) / k.
 # Only points inside the boxes the map accepts count (the lower 48, Hawaii,
 # Alaska: CONUS_BOUNDS and OUTSIDE_CONUS_BOUNDS in src/grading.js); one
 # stray pin in the Pacific off Mexico made a cell of its own.
 # A place with no pin counts at the mean point of its town's pinned places
-# (same city and state), added to that point's cell by the second INSERT, so
-# the totals are every location the database holds (owner, 2026-12-10: the
-# header read 741,417 while the database held 780,542, the new school and
-# hospital kitchens among the 39k unpinned, since backfills do not geocode).
-# A town with no pinned place stays uncounted until the geocode backlog job
-# places one (1,084 of 39,124 places that day). The unpinned rows are read
-# through the geo index and the town means only for their towns (3.6 s and
-# 1.3M rows read on D1); one CTE over the whole table took 21 s.
+# (same city and state), so the totals are every location the database holds
+# (owner, 2026-12-10: the header read 741,417 while the database held
+# 780,542, the new school and hospital kitchens among the 39k unpinned, since
+# backfills do not geocode). A town with no pinned place stays uncounted until
+# the geocode backlog job places one. The unpinned rows are read through the
+# geo index and the town means only for their towns; one CTE over the whole
+# table took 21 s.
+# Three levels since 2026-12-11 (owner: zoomed out a little, the map lumped a
+# whole suburb into one circle and left the white space between empty):
+#   level 0, 0.2 degrees (~20 km), the whole country in one row (~7,600 cells)
+#   level 1, 0.05 degrees (~5 km), in 2-degree tiles (~36k cells, 223 tiles)
+#   level 2, 0.0125 degrees (~1.3 km), in 1-degree tiles (~113k, 636 tiles)
+# Each cell is a quarter of the one above it and every tile edge is a whole
+# number of coarser cells, so the map swaps a tile in for exactly the coarser
+# cells inside it (src/mapCells.js). All three come from one read of the
+# table, finest first, each row a JSON array of [lat, lng, n, a, b, c, f, gy,
+# gx] cells: 5 s on D1 at 784k restaurants, 860 rows written. The pinned
+# rows are read NOT INDEXED: SQLite takes the geo index for the boxes and
+# then looks every row up, 17.8 s for the same statement (measured
+# 2026-12-11; D1 stops a statement at 30 s and runs nothing else meanwhile).
+# The browser asks for a tile by its integer index only, a 1- or 2-degree
+# square, never a point (the location-privacy rule in src/areaGrid.js).
 MAP_CELL_DEG = 0.2
-D1_MAP_CELLS_SQL = """\
-CREATE TABLE IF NOT EXISTS map_cells (
-  gy INTEGER, gx INTEGER, lat REAL, lng REAL, n INTEGER, a INTEGER,
-  b INTEGER, c INTEGER, f INTEGER, PRIMARY KEY (gy, gx)
-);
-DELETE FROM map_cells;
-INSERT INTO map_cells SELECT gy, gx, ROUND(AVG(lat), 4), ROUND(AVG(lng), 4),
-  COUNT(*), SUM(vetted_grade = 'A'), SUM(vetted_grade = 'B'),
-  SUM(vetted_grade = 'C'), SUM(vetted_grade = 'F')
-  FROM (SELECT lat, lng, vetted_grade,
-          CAST(lat * 5 AS INTEGER) - (lat * 5 < CAST(lat * 5 AS INTEGER)) AS gy,
-          CAST(lng * 5 AS INTEGER) - (lng * 5 < CAST(lng * 5 AS INTEGER)) AS gx
-        FROM restaurants
-        WHERE (lat BETWEEN 24.3 AND 49.5 AND lng BETWEEN -125.5 AND -66.5)
-           OR (lat BETWEEN 18.8 AND 22.35 AND lng BETWEEN -160.4 AND -154.7)
-           OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9))
-  GROUP BY gy, gx;
-INSERT INTO map_cells (gy, gx, lat, lng, n, a, b, c, f)
-  SELECT gy, gx, ROUND(SUM(lat * n) / SUM(n), 4), ROUND(SUM(lng * n) / SUM(n), 4),
-    SUM(n), SUM(a), SUM(b), SUM(c), SUM(f)
-  FROM (SELECT t.lat, t.lng, u.n, u.a, u.b, u.c, u.f,
-          CAST(t.lat * 5 AS INTEGER) - (t.lat * 5 < CAST(t.lat * 5 AS INTEGER)) AS gy,
-          CAST(t.lng * 5 AS INTEGER) - (t.lng * 5 < CAST(t.lng * 5 AS INTEGER)) AS gx
-        FROM (SELECT city, state, COUNT(*) AS n, SUM(vetted_grade = 'A') AS a,
-                SUM(vetted_grade = 'B') AS b, SUM(vetted_grade = 'C') AS c,
-                SUM(vetted_grade = 'F') AS f
-              FROM restaurants INDEXED BY idx_restaurants_geo
-              WHERE lat IS NULL GROUP BY city, state) u
-        JOIN (SELECT city, state, AVG(lat) AS lat, AVG(lng) AS lng FROM restaurants
-              WHERE city IN (SELECT city FROM restaurants INDEXED BY idx_restaurants_geo
-                             WHERE lat IS NULL)
-                AND ((lat BETWEEN 24.3 AND 49.5 AND lng BETWEEN -125.5 AND -66.5)
+MAP_CELL_LEVELS = (
+    # (cell degrees, tile degrees); level 0 is one tile holding everything
+    (0.2, None),
+    (0.05, 2),
+    (0.0125, 1),
+)
+_MAP_BOXES = """(lat BETWEEN 24.3 AND 49.5 AND lng BETWEEN -125.5 AND -66.5)
      OR (lat BETWEEN 18.8 AND 22.35 AND lng BETWEEN -160.4 AND -154.7)
-     OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9))
-              GROUP BY city, state) t
-          ON t.city = u.city AND t.state = u.state)
-  WHERE true GROUP BY gy, gx
-  ON CONFLICT (gy, gx) DO UPDATE SET
-    lat = ROUND((map_cells.lat * map_cells.n + excluded.lat * excluded.n)
-                / (map_cells.n + excluded.n), 4),
-    lng = ROUND((map_cells.lng * map_cells.n + excluded.lng * excluded.n)
-                / (map_cells.n + excluded.n), 4),
-    n = map_cells.n + excluded.n, a = map_cells.a + excluded.a,
-    b = map_cells.b + excluded.b, c = map_cells.c + excluded.c,
-    f = map_cells.f + excluded.f;
+     OR (lat BETWEEN 51.2 AND 71.5 AND lng BETWEEN -180 AND -129.9)"""
+
+
+def _floor_cell(expr, per_degree):
+    v = f'{expr} * {per_degree}'
+    return f'CAST({v} AS INTEGER) - ({v} < CAST({v} AS INTEGER))'
+
+
+def _floor_div(col, k):
+    return f'({col} - ({col} < 0) * {k - 1}) / {k}'
+
+
+def _cell_json():
+    return ('json_group_array(json_array(ROUND(sy / n, 4), ROUND(sx / n, 4), '
+            'n, a, b, c, f, gy, gx))')
+
+
+def _coarser(src, k):
+    return (f"SELECT {_floor_div('gy', k)} AS gy, {_floor_div('gx', k)} AS gx, "
+            f"SUM(sy) AS sy, SUM(sx) AS sx, SUM(n) AS n, SUM(a) AS a, SUM(b) AS b, "
+            f"SUM(c) AS c, SUM(f) AS f FROM {src} GROUP BY 1, 2")
+
+
+D1_MAP_CELL_TILES_SQL = f"""\
+CREATE TABLE IF NOT EXISTS map_cell_tiles (
+  level INTEGER, ty INTEGER, tx INTEGER, cells TEXT,
+  PRIMARY KEY (level, ty, tx)
+);
+DELETE FROM map_cell_tiles;
+INSERT INTO map_cell_tiles (level, ty, tx, cells)
+WITH pin AS (
+  SELECT gy, gx, SUM(lat) AS sy, SUM(lng) AS sx, COUNT(*) AS n,
+    SUM(vetted_grade = 'A') AS a, SUM(vetted_grade = 'B') AS b,
+    SUM(vetted_grade = 'C') AS c, SUM(vetted_grade = 'F') AS f
+  FROM (SELECT lat, lng, vetted_grade, {_floor_cell('lat', 80)} AS gy,
+          {_floor_cell('lng', 80)} AS gx
+        FROM restaurants NOT INDEXED
+        WHERE {_MAP_BOXES})
+  GROUP BY gy, gx
+),
+unpinned AS (
+  SELECT {_floor_cell('t.lat', 80)} AS gy, {_floor_cell('t.lng', 80)} AS gx,
+    t.lat * u.n AS sy, t.lng * u.n AS sx, u.n, u.a, u.b, u.c, u.f
+  FROM (SELECT city, state, COUNT(*) AS n, SUM(vetted_grade = 'A') AS a,
+          SUM(vetted_grade = 'B') AS b, SUM(vetted_grade = 'C') AS c,
+          SUM(vetted_grade = 'F') AS f
+        FROM restaurants INDEXED BY idx_restaurants_geo
+        WHERE lat IS NULL GROUP BY city, state) u
+  JOIN (SELECT city, state, AVG(lat) AS lat, AVG(lng) AS lng FROM restaurants
+        WHERE city IN (SELECT city FROM restaurants INDEXED BY idx_restaurants_geo
+                       WHERE lat IS NULL)
+          AND ({_MAP_BOXES})
+        GROUP BY city, state) t
+    ON t.city = u.city AND t.state = u.state
+),
+fine AS (
+  SELECT gy, gx, SUM(sy) AS sy, SUM(sx) AS sx, SUM(n) AS n, IFNULL(SUM(a), 0) AS a,
+    IFNULL(SUM(b), 0) AS b, IFNULL(SUM(c), 0) AS c, IFNULL(SUM(f), 0) AS f
+  FROM (SELECT * FROM pin UNION ALL SELECT * FROM unpinned) GROUP BY gy, gx
+),
+mid AS ({_coarser('fine', 4)}),
+top AS ({_coarser('mid', 4)})
+SELECT 2, {_floor_div('gy', 80)}, {_floor_div('gx', 80)}, {_cell_json()}
+  FROM fine GROUP BY 2, 3
+UNION ALL
+SELECT 1, {_floor_div('gy', 40)}, {_floor_div('gx', 40)}, {_cell_json()}
+  FROM mid GROUP BY 2, 3
+UNION ALL
+SELECT 0, 0, 0, {_cell_json()} FROM top WHERE true;
 """
+# The single-level table the map read until 2026-12-11; /api/map-cells falls
+# back to it only while map_cell_tiles does not exist yet.
+D1_MAP_CELLS_SQL = D1_MAP_CELL_TILES_SQL + "DROP TABLE IF EXISTS map_cells;\n"
 
 # /api/cities reads this precomputed index instead of grouping the whole
 # restaurants table per request: at 500k rows the GROUP BY took ~3 s and

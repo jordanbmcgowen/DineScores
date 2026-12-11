@@ -1,8 +1,11 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { ensureVettedFields, coordsPlausible } from './grading.js';
 import { bboxParam } from './areaGrid.js';
-import { probeApi, fetchBboxFromApi, fetchAreaFromApi, fetchRestaurantDetail, fetchMapCells } from './api.js';
-import { showCells, filterCells, countInBounds, boxCovered } from './mapCells.js';
+import { probeApi, fetchBboxFromApi, fetchAreaFromApi, fetchRestaurantDetail, fetchMapCells, fetchMapCellTile } from './api.js';
+import {
+  showCells, filterCells, countInBounds, boxCovered, composeCells, cellLevelForZoom, tilesForBounds,
+  tilesCover, trimTiles, CELL_LEVELS, FINE_ONLY_ZOOM,
+} from './mapCells.js';
 import { PLACES, PLACE_BY_ID, PLACES_ENVELOPE, inBox, placeContains } from './places.js';
 import { indexCities, mergeCities, median, areaLabel as cityAreaLabel } from './areaSearch.js';
 import GradeBadge from './components/GradeBadge.jsx';
@@ -103,6 +106,12 @@ export default function App() {
   const [coverTick, setCoverTick] = useState(0);
   // The database's true totals per grid cell, for the zoomed-out map (mapCells.js)
   const [mapCells, setMapCells] = useState(null);
+  // Finer cells for the area on screen (mapCells.js): loaded tiles by key,
+  // the ones being asked for, and when each failed (asked again a minute on)
+  const cellTilesRef = useRef(new Map());
+  const tileAskRef = useRef(new Set());
+  const tileFailRef = useRef(new Map());
+  const [tileTick, setTileTick] = useState(0);
   const inFlightRef = useRef(new Set());
   const loadedAreasRef = useRef(new Set()); // cities/metros fully loaded
   // The last around-the-user load: where it was asked from, and for which cells
@@ -117,6 +126,11 @@ export default function App() {
   // Set when a fix came from the map's own GPS button — that control moves
   // the camera itself, so the auto-center effect must stand down.
   const gpsFromControlRef = useRef(false);
+  // Set when the user picks a city, metro or place: the camera is theirs
+  // now, so a location fix that lands later must not fly it back to them
+  // (owner, 2026-12-11: an iPhone's first fix can take seconds, and picking
+  // Austin from Dallas ended on Dallas). The GPS button still moves it.
+  const areaPickedRef = useRef(false);
   // The on-open location ask: 'asking', 'found', or 'failed' (denied, no fix,
   // or no answer at all), which offers "Show restaurants near me" instead
   const [openLocate, setOpenLocate] = useState('asking');
@@ -362,6 +376,7 @@ export default function App() {
   useEffect(() => {
     if (!userPos || flyTo || allData.length === 0) return;
     if (gpsFromControlRef.current) return; // GPS button already moved the camera
+    if (areaPickedRef.current) return; // the user went to an area of their own
     const near = allData.some(r =>
       r.lt && r.ln &&
       Math.abs(r.lt - userPos.lat) < 0.9 &&
@@ -715,6 +730,11 @@ export default function App() {
     setMetroFilter(opt.place ? null : (opt.metro || null));
     setPlaceFilter(opt.place || null);
     setFitKey(k => k + 1);
+    areaPickedRef.current = true;
+    // The pick clears the search text: clear the debounced copy in the same
+    // render, so the narrow effect does not run 300 ms later, mid-fit, and
+    // pull the camera back toward where it started
+    setDebouncedSearch('');
   }, []);
 
   // The search box's area pill: back to every area, camera where it is
@@ -828,13 +848,65 @@ export default function App() {
     [mapView, coverTick]);
   const narrowed = !!nearList || cityFilter !== 'all' || !!metroFilter || !!activePlace
     || infractionFilter.length > 0 || !!debouncedSearch;
+  // Would the map show cells here, given fine enough ones? Then the area on
+  // screen asks for the finer level its zoom wants (one 1- or 2-degree tile
+  // at a time, edge-cached; a tile is a few KB) and the map clusters them
+  const cellZoom = mapView ? mapView.zoom : null;
+  const cellsWanted = showCells({
+    cells: mapCells, zoom: cellZoom, viewComplete, narrowed,
+    viewportZoom: VIEWPORT_ZOOM, fineCovered: true,
+  });
+  const cellLevel = cellLevelForZoom(cellZoom);
+  useEffect(() => {
+    if (!cellsWanted || !mapView || cellLevel === 0) return;
+    const { w, s, e, n } = mapView.bounds;
+    const padX = (e - w) * 0.15, padY = (n - s) * 0.15;
+    const want = tilesForBounds({ w: w - padX, s: s - padY, e: e + padX, n: n + padY }, cellLevel);
+    const tiles = cellTilesRef.current;
+    const now = Date.now();
+    for (const t of want) { const have = tiles.get(t.key); if (have) have.used = now; }
+    const ask = want.filter(t => !tiles.has(t.key) && !tileAskRef.current.has(t.key)
+      && !(now - (tileFailRef.current.get(t.key) || 0) < 60000));
+    if (!ask.length) return;
+    for (const t of ask) tileAskRef.current.add(t.key);
+    // One redraw for the whole view, not one per tile
+    Promise.all(ask.map(t => fetchMapCellTile(t.level, t.ty, t.tx).then(cells => ({ t, cells }))))
+      .then(results => {
+        const at = Date.now();
+        let added = 0;
+        for (const { t, cells } of results) {
+          tileAskRef.current.delete(t.key);
+          if (cells) {
+            tiles.set(t.key, { level: t.level, ty: t.ty, tx: t.tx, cells, used: at });
+            tileFailRef.current.delete(t.key);
+            added++;
+          } else {
+            tileFailRef.current.set(t.key, at);
+          }
+        }
+        if (!added) return;
+        const view = mapViewRef.current;
+        trimTiles(tiles, new Set(view
+          ? tilesForBounds(view.bounds, cellLevelForZoom(view.zoom)).map(t => t.key) : []));
+        setTileTick(x => x + 1);
+      });
+  }, [cellsWanted, mapView, cellLevel]);
+  const composedCells = useMemo(
+    () => composeCells(mapCells, cellTilesRef.current),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mapCells, tileTick]);
+  const fineCovered = useMemo(
+    () => !!mapView && mapView.zoom >= FINE_ONLY_ZOOM
+      && tilesCover(cellTilesRef.current, mapView.bounds, CELL_LEVELS.length - 1),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mapView, tileTick]);
   const cellsOn = showCells({
-    cells: mapCells, zoom: mapView ? mapView.zoom : null, viewComplete, narrowed,
-    viewportZoom: VIEWPORT_ZOOM,
+    cells: composedCells, zoom: cellZoom, viewComplete, narrowed,
+    viewportZoom: VIEWPORT_ZOOM, fineCovered,
   });
   const shownCells = useMemo(
-    () => (cellsOn ? filterCells(mapCells, gradeFilter) : null),
-    [cellsOn, mapCells, gradeFilter]);
+    () => (cellsOn ? filterCells(composedCells, gradeFilter) : null),
+    [cellsOn, composedCells, gradeFilter]);
   const cellCount = useMemo(
     () => (shownCells ? countInBounds(shownCells, mapView ? mapView.bounds : null) : null),
     [shownCells, mapView]);

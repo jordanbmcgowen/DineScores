@@ -175,11 +175,25 @@ Cloudflare Pages builds on deploy, serves public/
   with low accuracy before saying it failed.
   **Zoomed out, the donuts and the list header count the database, not the
   sample** (`src/mapCells.js`, `node tests/test_map_cells.mjs`):
-  `/api/map-cells` (`functions/api/map-cells.js`) serves ~7,500 grid cells
-  0.2 degrees square (count, A/B/C/F mix, mean position), rebuilt with the
-  city index (`D1_MAP_CELLS_SQL`). While the records in view are not
-  complete (below z9 always; z9-z11 until a viewport load covers the view
-  uncut) and no area, issue, search or Near me narrows the map, it draws
+  `/api/map-cells` (`functions/api/map-cells.js`) serves grid cells (count,
+  A/B/C/F mix, mean position, cell index) at three sizes, rebuilt with the
+  city index into D1 `map_cell_tiles` (`D1_MAP_CELLS_SQL`, one statement,
+  5 s; the pinned rows are read NOT INDEXED, 17.8 s through the geo index):
+  level 0, 0.2 degrees, the whole country in one answer (~7,600 cells);
+  level 1, 0.05 degrees, `?level=1&tile=ty,tx` per 2-degree tile; level 2,
+  0.0125 degrees, per 1-degree tile. Each cell is a quarter of the one
+  above and tiles hold whole coarser cells, so `composeCells` swaps a tile
+  in for exactly the coarser cells inside it. The map asks for level 1 from
+  z8 and level 2 from z10.5, for the view padded 15% (at most 24 tiles a
+  level kept, least recently used dropped). Until 2026-12-11 there was only
+  level 0: zoomed out a little, a metro read as four to six 20 km circles
+  (Atlanta, 27 donuts at z10.5, 4 at z10; owner's screenshot) and then broke
+  into pins at once; now 19 to 29 at every step. A cluster of cells sits at
+  its restaurants' mean point (`wy` / `wx` sums, `cellDonutCenter`). A tile
+  is named by its integer index, a 1- or 2-degree square, never a point. While the records in view are not
+  complete (below z9 always; z9-z12 until a viewport load covers the view
+  uncut; from z11 only once level 2 covers the view, `FINE_ONLY_ZOOM`) and
+  no area, issue, search or Near me narrows the map, it draws
   cell donuts (their own clustered source, the records' layers hidden) and
   the header sums the cells in view; the grade filter applies to the cells.
   Before this the whole country read "60,347 restaurants" (2026-12-07).
@@ -188,6 +202,15 @@ Cloudflare Pages builds on deploy, serves public/
   780,542, the new school and hospital kitchens among the unpinned) and the
   header says "N locations", restaurants and those kitchens together. A town
   with no pinned place stays out until the geocode backlog places one.
+  The donut marker cache keys a donut by its 64px square (`donutPosKey`):
+  the 'r' / 'g' prefix must be inside the collision check, or two donuts in
+  one square share a marker and one disappears (2026-12-08 to 12-11).
+  Donuts that would touch on screen are merged before drawing
+  (`mergeOverlapping`, largest first, `DONUT_GAP` 6 px apart; a merged
+  donut zooms in on tap): supercluster only regroups at whole zooms and a
+  500+ donut is 64 px wide, so without it z9.0 drew twice z9.5's donuts,
+  overlapping. Too busy or too lumpy: tune `DONUT_GAP` or the cell levels'
+  `from` zooms before the cluster radii.
   Every area request (`fetchBboxFromApi`, the search box's nearby `bbox`)
   is snapped outward to a grid of at least 0.05 degrees (`src/areaGrid.js`,
   `node tests/test_area_grid.mjs`), so the box around a GPS fix never
@@ -211,7 +234,16 @@ Cloudflare Pages builds on deploy, serves public/
   ask; no date chips). Since 2026-12-10 the tiles have no headline ("Findings
   not published online", "Last scored visit: 2 issues") and the bars no
   sentence under them ("Rated A on all 2 inspections on file."): the owner
-  called both redundant, so the tiles panel shows only when there are tiles. Every inspection is selectable (the bars, the
+  called both redundant, so the tiles panel shows only when there are tiles.
+  A bar's, a row's and the trend label's letter is the visit's own grade,
+  not its score's letter
+  (`src/visitGrade.js`, `node tests/test_visit_grade.mjs`; 2026-12-11: East
+  China, Louisville, an F for a roach at 92, showed three A bars and
+  "Consistently clean"): the visit the grade came from takes the record's
+  text cap (`vg` worse than the weighted score's letter: Jev's reading),
+  every other visit its score's letter. No text decision is stored per
+  visit, and the browser's regex is only Jev's fallback: over stored history
+  it made false F's of lines Jev had cleared, so it is not run there. Every inspection is selectable (the bars, the
   "Every inspection" rows) and "What they found"
   shows that inspection's own lines from `/history`, newest by default
   (`src/findings.js`, `node tests/test_findings.mjs`): every line, with its
@@ -277,7 +309,13 @@ Cloudflare Pages builds on deploy, serves public/
   dropdown did. The picked area sits in the search box as a pill; its x or
   Backspace in the empty box clears it and leaves the camera where it is
   (`fitKey`: only picking an area frames the map, and a city with under 20
-  pins loaded is framed again once its roster arrives).
+  pins loaded is framed again once its roster arrives). Once an area is
+  picked the on-open location fix no longer moves the camera
+  (`areaPickedRef`; owner, 2026-12-11: an iPhone's first fix can land
+  seconds after the pick, and Austin picked from Dallas ended on Dallas);
+  the GPS button still does. The pick also clears the debounced search in
+  the same render, and the narrow effect skips a render that carries a new
+  `fitSignal`, so it never zooms out mid-fit.
   Data sources, in order: embedded
   `public/data.js` (top 1,000/city, bounded by EMBED_BUDGET and the 24 MB cap), then viewport lazy-loading via
   `src/api.js` → `/api/restaurants?bbox=`, history via
@@ -379,20 +417,26 @@ Cloudflare Pages builds on deploy, serves public/
   that merges records writes the redirect in the same seed; the NYC merge of
   2026-12-03 deleted 1,212 ids and Google reported their URLs as 404s). A
   deleted non-restaurant (Chicago's not-inspected rows, 2026-11-27) stays a
-  plain 404, which is right. A D1 read that fails is retried twice (after 250 ms,
-  then 1 s; `retryRead` and `PAGE_RETRY_WAITS` in
-  `functions/api/_utils.js`), then the page or sitemap answers 503 with
-  Retry-After, never an uncaught 500. Google counts that 503 as "Server error
-  (5xx)" too (validation of the 2026-12-07 fix failed 2026-12-10), so
-  restaurant pages and sitemap shards use `edgeCached(..., { staleIfError:
-  true })`: every good response is also kept for 7 days under a `__stale=1`
-  cache key, and a 5xx is replaced by that copy (`X-Edge-Cache: STALE`).
-  `scripts/seo/build_seo.mjs` writes a top-level `404.html` (noindex, no
-  canonical). Without it Cloudflare Pages runs in SPA mode and answers every
-  unknown address 200 with the home page and its canonical `/`, which Search
-  Console filed as "Alternate page with proper canonical tag" (2026-12-10;
-  city pages come and go with the data.js sample). The map routes only by
-  `#hash`, so nothing needs the SPA fallback; don't delete `404.html`. Small-town pages (under 3
+  plain 404, which is right. A D1 read that fails is tried again three times
+  over about four seconds (`retryRead`, `DB_RETRY_WAITS_MS` in
+  `functions/api/_utils.js`; a missing table or column throws at once), then
+  the page or sitemap answers 503 with Retry-After, never an uncaught 500.
+  D1 runs one query at a time, so a read queued behind a multi-second
+  whole-table query fails: on 2026-12-11 one-off COUNT and GROUP BY scans
+  run by hand made 144 restaurant pages answer 503 in four hours past the
+  single 250 ms retry of the time. Run counts on an `export-d1.yml`
+  artifact or a precomputed table, never as whole-table scans on live D1.
+  Google counts that 503 as "Server error (5xx)" too (validation of the
+  2026-12-07 fix failed 2026-12-10), so restaurant pages and sitemap shards
+  use `edgeCached(..., { staleIfError: true })`: every good response is also
+  kept for 7 days under a `__stale=1` cache key, and a 5xx is replaced by
+  that copy (`X-Edge-Cache: STALE`). `scripts/seo/build_seo.mjs` writes a
+  top-level `404.html` (noindex, no canonical). Without it Cloudflare Pages
+  runs in SPA mode and answers every unknown address 200 with the home page
+  and its canonical `/`, which Search Console filed as "Alternate page with
+  proper canonical tag" (2026-12-10; city pages come and go with the data.js
+  sample). The map routes only by `#hash`, so nothing needs the SPA
+  fallback; don't delete `404.html`. Small-town pages (under 3
   restaurants) are noindex on purpose: Search Console's "Excluded by
   'noindex' tag" for them is expected. After each refresh whose D1 update succeeded, `scripts/indexnow.mjs`
   sends the state and city pages and the restaurants the run shipped (50,000
@@ -3623,6 +3667,28 @@ read yet. The ones worth building next:
   November), Naugatuck Valley a scanned PDF per report and the Northeast
   District a LogicalDoc archive of scans: candidates for Jev's image
   reading, not for the text reader.
+- **"Open the official record" goes to the inspection's own record**
+  (owner, 2026-12-11: links that opened the department's search page read
+  as broken). A fetcher sets `source_url` to the most direct link the
+  department answers WITHOUT a session: a Socrata row filter
+  (`soda_record_url`: Chicago `inspection_id`, Austin, King County, NY
+  State, Cincinnati, Montgomery County MD, Delaware, Marin, Cambridge,
+  Berkeley, Boulder, Santa Clara), an ArcGIS query page (`arcgis_record_url`:
+  Wake, Louisville, Minneapolis, Detroit, Sacramento, Anne Arundel, Sioux
+  Falls, Waco), Boston's CKAN filter, NYC's ABC Eats page for the CAMIS,
+  the EnvisionConnect detail page (`ec_detail_url`: Snohomish, Anchorage,
+  Ventura) or Sonoma's report PDF. Session-bound or Referer-bound sites
+  (LA County, Pennsylvania, Kentucky, Oklahoma, Alabama, SNHD, Arkansas,
+  Houston, Vermont, the Dakotas, Salt Lake, Baltimore, Michigan's Sword
+  Solutions) keep their search page, and the card, restaurant page and
+  `/api/v1` (`official_report_kind` 'search' / 'record') say so instead of
+  promising a record (`src/officialLink.js`, `SEARCH_PAGES` from a D1 audit
+  of stored URLs; `node tests/test_official_link.mjs`). Add a source's
+  generic URL there when it cannot link deeper. Stored NYC and Chicago rows
+  were rebuilt from their source_id
+  (`data/d1_seed_2026-12-11_official_record_urls.sql.gz`); other sources'
+  rows heal as their inspections are read again. Tests:
+  `tests/test_official_record_urls.py`.
 
 ## Jev violation reader
 
@@ -3791,7 +3857,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.

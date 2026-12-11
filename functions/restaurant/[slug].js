@@ -12,14 +12,15 @@
  * indexed reads per miss, plus one or two small lat/lng boxes for the nearby
  * restaurants (or, for a place with no pin, one read of its city).
  *
- * A D1 read that fails is tried twice more (PAGE_RETRY_WAITS); a third
- * failure answers 503 with Retry-After, never an uncaught exception
+ * A D1 read that fails is tried again over about four seconds (retryRead: a
+ * read queued behind a long scan fails until the scan ends); if every try
+ * fails the page answers 503 with Retry-After, never an uncaught exception
  * (Cloudflare's 500), which Google reported as "Server error (5xx)" on five
  * pages that load fine. Google counts the 503 as a 5xx too, so where the
  * edge holds a last good copy of the page (up to a week old) that copy is
  * served instead (edgeCached's staleIfError).
  */
-import { edgeCached, parseJson, retryRead, PAGE_RETRY_WAITS } from '../api/_utils.js';
+import { edgeCached, parseJson, retryRead } from '../api/_utils.js';
 import {
   SITE, esc, displayName, restaurantPath, statePath, cityPath, stateName,
   slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
@@ -30,6 +31,7 @@ import { INSPECTION_HISTORY_ORDER } from '../_lib/inspection_order.js';
 import { inspectionTimeline, isReopening } from '../../src/inspectionTimeline.js';
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
 import { officialScoreKind, officialScoreText } from '../../src/officialScore.js';
+import { isSearchPage } from '../../src/officialLink.js';
 import { inspectorNotes, inspectionFindings } from '../../src/findings.js';
 import { detailsSource, agencyStart } from '../../src/detailsRequest.js';
 import { readFollowups } from '../_lib/followups.js';
@@ -67,8 +69,6 @@ export const SAME_CITY_COUNT = 10;
 const SAME_CITY_SCAN_ROWS = 400;
 
 export const onRequestGet = context => edgeCached(context, handleGet, { staleIfError: true });
-
-const retryOnce = read => retryRead(read, PAGE_RETRY_WAITS);
 
 function html(body, status = 200, maxAge = MAX_AGE) {
   return new Response(body, {
@@ -138,7 +138,7 @@ async function renderGet({ request, params, env }) {
   if (!m) return notFound('That link does not point to a restaurant.');
   const id = m[1];
 
-  const row = await retryOnce(() => env.DB.prepare('SELECT * FROM restaurants WHERE id = ?').bind(id).first());
+  const row = await retryRead(() => env.DB.prepare('SELECT * FROM restaurants WHERE id = ?').bind(id).first());
   if (!row) {
     const moved = await redirectTarget(env.DB, id);
     if (moved && moved.id && moved.id !== id) {
@@ -162,14 +162,14 @@ async function renderGet({ request, params, env }) {
   }
 
   const [{ results: history }, cities, followups, requested, nearby] = await Promise.all([
-    retryOnce(() => env.DB.prepare(
+    retryRead(() => env.DB.prepare(
       `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url, violations
          FROM inspections WHERE restaurant_id = ?
         ORDER BY ${INSPECTION_HISTORY_ORDER} LIMIT ${HISTORY_ROWS}`
     ).bind(id).all()),
     cityIndex(env, request, row.state),
-    retryOnce(() => readFollowups(env.DB, id, canonical)),
-    focus ? retryOnce(() => readFollowups(env.DB, id, canonical, 1, focus)) : [],
+    retryRead(() => readFollowups(env.DB, id, canonical)),
+    focus ? retryRead(() => readFollowups(env.DB, id, canonical, 1, focus)) : [],
     nearbyRestaurants(env.DB, row),
   ]);
 
@@ -295,6 +295,9 @@ export function lostPointsNote(where, reportUrl, date, official) {
   if (where && where.how === 'online') {
     return `<p>Details for this inspection aren't on DineScores. ${esc(agencyStart(where))} posts each inspection's findings on its own site: <a href="${esc(where.url)}" rel="nofollow noopener"${official('department_search')}>search for this restaurant there</a>.</p>`;
   }
+  if (reportUrl && isSearchPage(reportUrl)) {
+    return `<p>Details for this inspection aren't on DineScores. The health department's site may show what was cited: <a href="${esc(reportUrl)}" rel="nofollow noopener"${official('page_findings')}>look it up on the health department's site</a>.</p>`;
+  }
   return `<p>Details for this inspection aren't on DineScores. The health department's own record may show what was cited${reportUrl ? `: <a href="${esc(reportUrl)}" rel="nofollow noopener"${official('page_findings')}>open the official record</a>` : ''}.</p>`;
 }
 
@@ -388,7 +391,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
       ? `<tr id="followup-${esc(h.id)}"><td>${esc(formatDate(h.date))}</td><td>Ungraded</td><td>Follow-up</td><td><strong>${esc(h.label)}</strong>
          <a href="${esc(h.report_url)}" rel="nofollow noopener"${official('page_followup')}>Official follow-up report</a>
          &middot; <a href="${esc(h.path)}">Link to this follow-up</a></td></tr>`
-      : `<tr${h.id ? ` id="inspection-${esc(h.id)}"` : ''}><td>${esc(formatDate(h.date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}${Number.isFinite(h.original_score) && h.original_score !== h.risk_score ? ` <span class="mut">(${esc(officialPart(row.source, h.original_score))})</span>` : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
+      : `<tr${h.id ? ` id="inspection-${esc(h.id)}"` : ''}><td>${esc(formatDate(h.date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}${Number.isFinite(h.original_score) && h.original_score !== h.risk_score ? ` <span class="mut">(${esc(officialPart(row.source, h.original_score))})</span>` : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url && !isSearchPage(h.source_url) ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
     : '<p class="mut">No earlier inspections on file.</p>';
 
   const recentFollowup = timeline[0]?.ungraded && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
@@ -401,7 +404,7 @@ This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_u
 <div class="card">
 <div class="big">${gradeBadge(grade, score)}</div>
 <p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, based on up to three recent inspection dates.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} ${reopened ? 'Cleared to reopen' : 'Last scored inspection'} ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
-<p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>Official inspection report</a>` : ''}</p>
+<p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>${isSearchPage(row.source_url) ? "Health department's site" : 'Official inspection report'}</a>` : ''}</p>
 </div>
 <h2>${reopened ? 'Latest inspection: cleared to reopen' : 'Violations at the last scored inspection'}</h2>
 ${violations}

@@ -116,14 +116,30 @@ export async function probeApi() {
 }
 
 /**
- * The zoomed-out map's true totals: ~7,500 grid cells with each one's
- * restaurant count and grade mix (src/mapCells.js). Null when the API or
- * the table is not there, so the map keeps counting its loaded records.
+ * The zoomed-out map's true totals: ~7,600 grid cells 0.2 degrees square
+ * with each one's restaurant count and grade mix (src/mapCells.js). Null when
+ * the API or the table is not there, so the map keeps counting its loaded
+ * records.
  */
 export async function fetchMapCells() {
   try {
     const body = await getJson('/api/map-cells');
     return body && Array.isArray(body.cells) && body.cells.length ? body.cells : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One tile of finer cells (level 1: a 2-degree tile of 0.05-degree cells;
+ * level 2: a 1-degree tile of 0.0125-degree cells). Asked by the tile's
+ * integer index, never a point (areaGrid.js's rule). An empty list is a tile
+ * with no restaurant; null is a failed request.
+ */
+export async function fetchMapCellTile(level, ty, tx) {
+  try {
+    const body = await getJson(`/api/map-cells?level=${level}&tile=${ty},${tx}`);
+    return body && Array.isArray(body.cells) ? body.cells : null;
   } catch {
     return null;
   }

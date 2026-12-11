@@ -20,6 +20,7 @@ import { SITE, STATE_NAMES, displayName, restaurantPath } from './seo.js';
 import { findingTitle, severityLabel } from '../../src/findingText.js';
 import { facilityKind } from '../../src/facilityKind.js';
 import { officialScoreKind } from '../../src/officialScore.js';
+import { isSearchPage } from '../../src/officialLink.js';
 import { parseJson } from '../api/_utils.js';
 
 export const API_VERSION = '1.0.0';
@@ -175,6 +176,10 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     issue_types: parseJson(row.infractions, []),
     inspected_by: row.source || null,
     official_report_url: row.source_url || null,
+    // 'record': the inspection's report, the place's page or the agency's own
+    // data record; 'search': only a department search page or dataset, where
+    // the restaurant still has to be looked up (src/officialLink.js)
+    official_report_kind: row.source_url ? (isSearchPage(row.source_url) ? 'search' : 'record') : null,
     dinescores_url: SITE + path,
     map_url: `${SITE}/#r/${row.id}`,
   };
