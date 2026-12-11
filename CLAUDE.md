@@ -108,7 +108,8 @@ towns: Manchester, Nashua, Concord, Portsmouth, Dover, Keene ...)
 and Fresno County CA (Fresno, Clovis, Sanger, Selma, Reedley; the
 county's inspection report PDFs) and, since 2026-12-10, University Park
 TX (Dallas County's reports, filed by the town; not Highland Park, which
-posts nothing)
+posts nothing) and, since 2026-12-11, Washoe County NV (Reno, Sparks,
+Incline Village, Sun Valley; Northern Nevada Public Health's report PDFs)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -3659,6 +3660,38 @@ read yet. The ones worth building next:
   its scores page lists no establishment, its WebLink archive holds
   minutes, ordinances and resolutions only, and its OpenGov "Health Permit"
   records are not public. Tests: `tests/test_university_park.py`.
+- **Washoe County NV (Reno) is Accela Citizen Access: a permit export,
+  then one report PDF per inspection.** `fetch_washoe` (`WASH_`, group
+  'Washoe County NV', slug `washoe`, Sundays, 2026-12-11) reads
+  aca-prod.accela.com/one (agency WASHOE). Every POST needs Referer and
+  Origin or the site answers a CSRF error. A permit-number search of
+  '%FOOD' lists every food permit and its grid's export
+  (`Export2CSV.ashx`) returns all of them as CSV, uncapped (~7,400 rows,
+  about 80 s; no address, no record id). Active permits of
+  `WASH_SHIP_TYPES` (restaurant, bar, snack bar, deli, bakery, meat
+  market, grocery; school and child-care kitchens tagged) are opened one
+  by one: an exact permit search redirects to CapDetail.aspx, then the
+  attachments list (same session) names the reports
+  `Food_Establishment_Inspection_Report_SSRS_<stamp>.pdf` (since about May
+  2025; the older "ehs amo" scans have fonts with no ToUnicode map and are
+  not read) and a postback downloads each. `_wash_report` reads the header
+  (name, address, date, permit, visit type, the critical risk factor
+  count, the rating Pass / Conditional Pass / Fail / Closed), the IN / OUT
+  grid (51 items, lettered ones like '15b') and the violations with the
+  inspector's words. An item written up under a grid item left IN or blank
+  still counts. No score is published: 100 - 5 per critical item - 2 per
+  other risk-factor item (1-30) - 1 per good-retail item (31-51), each
+  item once; the rating caps (Conditional Pass 79, Fail and Closed 65; the
+  county: 3-5 critical violations is a Conditional, 6+ a Fail). Routine
+  and Announced Routine visits only. Unread (dropped, held): fewer than 55
+  grid items, more critical items than risk factors out, an unknown
+  rating, no date, an item cited that the form does not have. Some reports
+  print the street alone: the town comes from the record page's address on
+  the same street, a county address from its ZIP (`WASH_UNINCORPORATED`).
+  Lines are 'NN: <words>'; with no words the pest and sewage items ship in
+  the registered wording. Every run re-reads `WASH_REREAD_DAYS` (21) of
+  report stamps; about 3,000 permits are opened each week (~2 requests
+  each, 4 workers). Tests: `tests/test_washoe.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail

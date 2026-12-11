@@ -2036,6 +2036,12 @@ SOURCE_TIER_SOURCES = frozenset({
     # weight (3 / 2 / 1) and the county's demerit total is the score (100 -
     # demerits), which those weights reproduce: never re-tiered or re-scored.
     'Dallas County HHS (University Park)',
+    # Washoe County NV (2026-12-11): Northern Nevada Public Health's report
+    # PDFs state the critical count and the form items marked out; the
+    # fetcher scores them (5 per critical item, 2 per other risk factor, 1
+    # per good-retail item) and caps on the county's rating: never re-tiered
+    # or re-scored.
+    'Northern Nevada Public Health (Washoe County)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those
