@@ -113,6 +113,9 @@ Incline Village, Sun Valley; Northern Nevada Public Health's report PDFs)
 and Merced County CA (Merced, Los Banos, Atwater, Livingston, Dos Palos;
 the county's own inspection pages, since 2026-12-11)
 and Beaumont TX (the city's report PDFs, since 2026-12-11)
+and Bell County TX (Killeen, Temple, Belton, Harker Heights, Salado) and
+Victoria County TX (Victoria, Cuero, Yoakum, Port Lavaca, Edna), each from
+its department's weekly report PDFs (since 2026-12-11)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -3783,6 +3786,56 @@ read yet. The ones worth building next:
   point in the layer); A 653, B 69, C 5, F 7 (every F a recorded live roach
   or rodent droppings line; the C's three by score and two pest caps, roach
   carcasses and ants). Tests: `tests/test_beaumont.py`.
+- **Bell County and Victoria County TX publish one PDF a week, the same
+  Access report; the county's score ships.** `_acr_report` (group 'Bell
+  County TX', slug `bellcounty`; 'Victoria County TX', slug
+  `victoriacounty`; Sundays, 2026-12-11) reads 'Inspections Between
+  (inclusive): <from> and <to>', a bold city heading, each establishment
+  (name, street, ZIP; Bell's 2026 layout prints the score on the name row
+  and the street below), each visit (bold date, type, score), the
+  inspector's numbered narrative and the cited items as '<title> -
+  <points>' (x >= 48). The form is told by the titles (`_acr_form`): Bell
+  printed the Texas 47-item form (3 / 2 / 1 points) until April 2026 and the
+  FDA form (2 / 1) since; Victoria the Texas form. Bell's score is 0-100 and
+  must equal 100 - the item points, Victoria's is demerits and must equal
+  them; a visit that does not add up is unread (logged, never held: the
+  next week's report is another file; more than 20% unread raises). Bell's
+  permit visits with 0 and nothing cited are not scored, follow-ups print
+  no score: neither ships. Routine, Permit and change-of-owner visits ship.
+  A visit printed across two pages or two files ships once. Lines are 'NN:
+  <the inspector's words for that item>' (the narrative's item numbers;
+  Bell's 2026 reports carry old numbers as "Converted to NN"), else the
+  item's title (pest and sewage in the registered wording). Words for
+  items not cited, temperatures and remarks ship as notes; "From previous
+  inspection" items marked Corrected / OK are notes ("corrected"), never
+  the words of today's citation, and an unnumbered paragraph under "From
+  today:" is the words of the one cited item still without any. Some
+  inspectors double-space (15.7 points): `ACR_DOUBLE_SPACE_MAX` keeps those
+  lines one paragraph. Bell's names lose the town or its initials after a
+  dash ('Wingstop #11- Killeen', 'Starbucks - HH'), a "- Closed 2026" note
+  and its filing codes ('9P 4R'); warehouses, shelters, trucks and event
+  vendors (a 'Bell County' street) go by name, schools, child care and
+  care homes ship tagged. **Bell** (`fetch_bell_county`): every report is
+  linked from the district's inspections page with an upload stamp
+  (`?t=YYYYMMDD...`); a run reads the reports uploaded from a week before
+  its window (`BELL_HISTORY_START` 2024-07-01 is the first). A report that
+  does not download holds the window at a week before its upload. The
+  Hat Creek Burger Co visit of 2026-10-15 prints 94 over items worth 8: the
+  county's own slip, left unread. **Victoria** (`fetch_victoria_county`):
+  the Document Center's folder listing is served from `/Admin/`, which
+  robots.txt keeps crawlers out of, so reports are found by document id:
+  `/DocumentCenter/View/<id>` answers a 301 to '<id>/<title>' (weekly
+  titles like 'November-12---November-18-PDF', `VIC_REPORT_SLUG_RE`), one
+  request every 10 seconds (the site's Crawl-delay). A run asks ids from
+  `doc_scan_from` in the freshness file (default `VIC_SCAN_FLOOR` 2929, the
+  week of 2026-10-22) until 30 missing ids in a row; a history read
+  (since_date before 2026-10-22) also walks down from 2928 until a report
+  ends before since_date, resuming at `history_walk_at` when the deadline
+  cuts it (about 15 ids a week, so a year is about two hours). Every report
+  found ships all its visits. Samples: Bell, six weeks (2024-07 on the Texas
+  form, 2026-09 and 10 on the FDA form): 266 inspections, every score
+  reproduced but one; Victoria, three weeks: 45 inspections. Tests:
+  `tests/test_texas_weekly_reports.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail

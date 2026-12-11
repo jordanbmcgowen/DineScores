@@ -12202,7 +12202,8 @@ def _pdf_text_blocks(content):
     return out
 
 
-def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, simple_tounicode=False):
+def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, keep_spaces=False,
+                       simple_tounicode=False):
     """Text of each page as rows of runs, top to bottom and left to right:
     [[(y, x, bold, text), ...] per row] per page. Each BT..ET block yields one
     run per string operator, positioned by its Tm (plus Td/TD offsets); runs
@@ -12215,6 +12216,11 @@ def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, simple_tounicode=
     as Latin-1: an Acrobat-edited page of University Park's reports printed
     its 'Observations' and 'License' labels as noise that way. Off by default
     so the sources already reading their PDFs this way see no change.
+
+    keep_spaces keeps runs that are only white space: wkhtmltopdf (Brazos
+    County's reports) draws every glyph with its own Tj, the spaces too, so
+    a row's words are told apart only by those space runs.
+
     simple_tounicode reads simple fonts through their ToUnicode CMaps
     (_pdf_fonts); also off by default for the same reason."""
     if not data or not data.lstrip()[:5].startswith(b'%PDF'):
@@ -12263,7 +12269,7 @@ def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, simple_tounicode=
                         parts = [(b'', op.group('lit'))]
                     text = ''.join(_pdf_decode_string(h if h else l, bool(h), cmap)
                                    for h, l in parts if h or l)
-                    if text.strip():
+                    if text.strip() or (keep_spaces and text):
                         runs.append((y, x, bold, text))
         runs.sort(key=lambda r: (-r[0], r[1]))
         rows, cur, cur_y = [], [], None
@@ -35385,6 +35391,884 @@ def fetch_university_park(since_date=None, limit=None):
     return results
 
 
+# ─── TEXAS WEEKLY INSPECTION REPORTS: BELL COUNTY, VICTORIA COUNTY ──────────
+# Two health departments post one PDF a week, each the same Microsoft
+# Access report ("Inspections Between (inclusive): <from> and <to>"): a city
+# heading, then per establishment its name and street, per visit the date,
+# the visit type and the score, the inspector's narrative, and the form
+# items cited as '<title> - <points>'. The layout is read by position
+# (_acr_report): a bold row at the left margin is a city heading (one run)
+# or a name row (more runs to the right: the street and ZIP, or the score),
+# a bold row starting with a date is a visit, a non-bold row from x 48 is a
+# cited item (or '-', nothing cited), the rest is narrative.
+#
+# Bell County (Killeen, Temple, Belton, Harker Heights) publishes a 0-100
+# score; until 2026-04-11 on the Texas 47-item form (3 / 2 / 1 points, the
+# form's priority / priority foundation / core), since then on the 56-item
+# DSHS form, numbered like the 2017 FDA form, where an item costs 2 points
+# (risk factors, items 1-29, and the permit) or 1 (good retail practices).
+# Victoria County (Victoria, DeWitt, Jackson and Calhoun counties) prints
+# the demerit total of the 47-item form (0 is a perfect visit). Either way
+# the department's number is the score, never recomputed: 100 - the item
+# points must be the printed score (Bell) or the points the printed demerits
+# (Victoria), else the visit is unread. A record that runs past the bottom
+# of a page is printed again on the next one, with the narrative again and
+# the items not yet printed, so a visit is the union of its printings.
+#
+# The narrative numbers its paragraphs by form item ("49. Clean shelving",
+# "55.Racks in walk-in", "32/42/45. Repair ..."): a cited item's line is
+# 'NN: <the inspector's paragraphs for it>', an unnumbered paragraph goes
+# with the numbered one before it, and paragraphs before the first number,
+# under a label ("Temp readings:", "From today:", "Note: ...") or numbered
+# with an item that was not cited ship as inspector's notes. An item with
+# no paragraph ships its form title, the pest and sewage items in the
+# registered wording. Each item's tier is its form tier (47-item form: its
+# points; 56-item form: the 2017 form item's usual tier, a label).
+#
+# Only scored visits ship: Routine and Permit (Bell's annual permit
+# inspection) and a new owner's permit inspection. Follow-ups print a score
+# of 0 and a complaint visit reports on one thing. The files have no ids:
+# a visit is its name, street, date and type. Mobile units and event
+# vendors ('No City', '(ME/ANNU', a county-wide address) are left out.
+ACR_TIME_RE = re.compile(r'^\s*\d{1,2}\s*:\s*\d{2}\s*[AP]\.?M\.?\s*$', re.I)
+ACR_DATE_RE = re.compile(r'^\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*$')
+ACR_PERIOD_RE = re.compile(r'Inspections Between \(inclusive\):\s*(\d{1,2}/\d{1,2}/\d{4})\s*and\s*'
+                           r'(\d{1,2}/\d{1,2}/\d{4})', re.I)
+ACR_HEADER_RE = re.compile(r'Inspections Between|Public Health (?:District|Department)\b|'
+                           r'^\s*Establishment\s+Type\b|^\s*Page \d+\s*$', re.I)
+ACR_ITEM_RE = re.compile(r'^(.*?[A-Za-z)].*?)\s*-\s*(\d{1,2})\s*$')
+ACR_EMPTY_ITEM_RE = re.compile(r'^\s*-*\s*$')
+ACR_ZIP_RE = re.compile(r'\s*\b(7\d{4})(?:-\d{4})?\s*$')
+ACR_SCORE_RE = re.compile(r'^\s*(\d{1,3})\s*$')
+ACR_PARAGRAPH_GAP = 15.0       # rows of one paragraph are 9-13.5 points apart, paragraphs 18+
+ACR_DOUBLE_SPACE_MAX = 17.0    # double-spaced notes: lines 15.7 points apart
+ACR_NAME_X = 42.0              # a bold row starting left of this is a city heading or a name
+ACR_CITY_X = 38.0              # a city heading starts left of this (Bell's names since 2026: x 39)
+ACR_ITEM_X = 48.0              # a plain row starting here or right of it is a cited item
+ACR_RIGHT_X = 300.0            # the score / street column starts right of this
+# '49. ', '55.Racks', '2 No CFM', '32/42/45. Repair', '42:  clean', '28 - Date label'
+ACR_LEAD_RE = re.compile(r'^\s*(\d{1,2}(?:\s*[/&,]\s*\d{1,2})*)\s*(?:[.:)]|-(?!\d))?\s*(?=[A-Za-z"\'(])')
+# a paragraph that labels what follows or dates an earlier visit is a note
+ACR_LABEL_RE = re.compile(r'^\s*(?:from\b|note\b|nb\b|previous\b|prior\b|temps?\b|temperatures?\b|'
+                          r'(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])(?:/\d{2,4})?\b|[^.]{0,40}:\s*$)', re.I)
+ACR_RPT_RE = re.compile(r'[\s\-]*\bRPT\b\.?(?=\s*(?:-|$|OK\b))')
+# a bold line under a visit that states what came of it ("PERMIT WITHHELD")
+ACR_STATUS_RE = re.compile(r'\b(?:withheld|denied|suspended|revoked|issued|closed|re-?opened|approved)\b', re.I)
+# a paragraph that starts with an item number: "2. No", "42/45. Clean", "49: ..."
+ACR_ITEM_START_RE = re.compile(r'^\s*\d{1,2}(?:\s*/\s*\d{1,2})*\s*[.:]\s*[A-Za-z"\'(]')
+# Bell's 2026 files carry repeats from before the form changed with the old
+# number: "32. Repair ... RPT - Converted to 47 to align with the updated
+# inspection checklist."
+ACR_CONVERTED_RE = re.compile(r'\bconverted to (?:item\s*)?#?(\d{1,2})\b', re.I)
+ACR_SHIP_TYPE_RE = re.compile(r'^\s*(?:routine(?:\s+inspection)?|permit(?:\s+inspection)?|'
+                              r'new\s+owner\w*\s+permit|change\s+of\s+owner\w*)\s*$', re.I)
+ACR_MOBILE_NAME_RE = re.compile(r'\((?:ME|MFU|MOBILE|TFE|TEMP)\b|\bmobile\b|food truck|\btrailer\b|'
+                                r'\bconcession\b|\bfarmers? market\b|\bfestival\b', re.I)
+# Lake County's list without 'temple' (Bell names end '- TEMPLE', the town)
+# and without day care (child care ships, tagged)
+ACR_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:mobile|food ?trucks?|push ?carts?|concessions?|vending|temporary|commissary|"
+    r"church(?!'?s\b)|parish|synagogue|food pantry|soup kitchen|shelter|"
+    r"warehouse|families in crisis|youth services|drop center|"
+    r"dollar (?:tree|general)|family dollar|walgreens|cvs)\b", re.I)
+# Bell's filing codes after a name: 'BELTON ISD WAREHOUSE 9P 4R', '... SCHOOL 9R'
+ACR_CODE_SUFFIX_RE = re.compile(r'(?:\s+\d{1,2}[A-Z])+\s*$')
+ACR_COUNTYWIDE_RE = re.compile(r'^\s*(?:bell|victoria|dewitt|calhoun|jackson)\s+county\s*$', re.I)
+ACR_MISMATCH_MIN = 5           # unread visits before a file's share is judged
+ACR_MISMATCH_MAX_SHARE = 0.2   # more unread than this: the layout changed, raise
+
+# The 2017 FDA form's items, in the Texas DSHS wording Bell County prints
+# (2026-09 to 2026-10 sample); the pest (38) and sewage (52) items in the
+# wording the text rule and CITED_PEST_ITEM_TITLES know.
+ACR_FDA17_TITLES = {
+    1: 'Person in charge present, demonstrates knowledge, and performs duties',
+    2: 'Certified Food Protection Manager / Food Handler Certification',
+    3: 'Management, food employee and conditional employee; knowledge, responsibilities and reporting',
+    4: 'Proper use of restriction and exclusion',
+    5: 'Procedures for responding to vomiting and diarrheal events',
+    6: 'Proper eating, tasting, drinking, or tobacco use',
+    7: 'No discharge from eyes, nose, and mouth',
+    8: 'Hands clean and properly washed',
+    9: 'No bare hand contact with RTE food or a pre-approved alternative procedure properly allowed',
+    10: 'Adequate handwashing facilities supplied & accessible',
+    11: 'Food obtained from approved source',
+    12: 'Food received at proper temperature',
+    13: 'Food in good condition, safe, and unadulterated',
+    14: 'Required records available: shellstock tags, parasite destruction',
+    15: 'Food separated and protected',
+    16: 'Food-contact surfaces: cleaned & sanitized',
+    17: 'Proper disposition of returned, previously served, reconditioned, and unsafe food',
+    18: 'Proper cooking time and temperatures',
+    19: 'Proper reheating procedures for hot holding',
+    20: 'Proper cooling time and temperatures',
+    21: 'Proper hot holding temperatures',
+    22: 'Proper cold holding temperatures',
+    23: 'Proper date marking and disposition',
+    24: 'Time as a public health control: procedures & records',
+    25: 'Consumer advisory provided for raw / undercooked food',
+    26: 'Pasteurized foods used; prohibited foods not offered',
+    27: 'Food additives: approved and properly used',
+    28: 'Toxic substances properly identified, stored, used',
+    29: 'Compliance with variance/specialized process/HACCP',
+    30: 'Pasteurized eggs used where required',
+    31: 'Water and ice from approved source',
+    32: 'Variance obtained for specialized processing methods',
+    33: 'Proper cooling methods used; adequate equipment for temperature control',
+    34: 'Plant food properly cooked for hot holding',
+    35: 'Approved thawing methods used',
+    36: 'Thermometers provided & accurate',
+    37: 'Foods properly labeled; original container',
+    38: 'Insects, rodents, and animals not present',
+    39: 'Contamination prevented during food preparation, storage, and display',
+    40: 'Personal cleanliness',
+    41: 'Wiping cloths; properly used and stored',
+    42: 'Washing fruits and vegetables',
+    43: 'In-use utensils; properly stored',
+    44: 'Utensils, equipment & linens; properly stored, dried, handled',
+    45: 'Single-use/single-service articles; properly stored, used',
+    46: 'Gloves used properly',
+    47: 'Food and nonfood-contact surfaces cleanable, properly designed, constructed, and used',
+    48: 'Warewashing facilities, installed, maintained, used, test strips',
+    49: 'Non-food-contact surfaces clean',
+    50: 'Hot and cold water available; adequate pressure',
+    51: 'Plumbing installed; proper backflow devices',
+    52: 'Wastewater properly disposed',
+    53: 'Toilet facilities: properly constructed, supplied, cleaned',
+    54: 'Garbage/refuse properly disposed; facilities maintained',
+    55: 'Physical facilities installed, maintained, and clean',
+    56: 'Adequate ventilation and lighting; designated areas used',
+    57: 'Permit to operate',
+}
+# The Texas 47-item form (MCK_ITEMS), with the two items McKinney leaves
+# blank in its registered wording; 'Other violations' (47) stays.
+ACR_TX47_TITLES = {i + 1: t for i, (_k, t) in enumerate(MCK_ITEMS)}
+ACR_TX47_TITLES[20] = 'Water from an approved source; plumbing installed; wastewater properly disposed'
+ACR_TX47_TITLES[34] = UP_ITEM_TITLES[34]
+# How the departments word an item that the titles above do not reach by
+# their words (abbreviations, two items printed as one); key: (form, words).
+ACR_TITLE_ALIASES = {
+    ('tx47', 'service sink or curb cleaning facility provided toilet facilities clean'): 46,
+    ('tx47', 'person in charge present demonstration of knowledge and cfm'): 21,
+    ('tx47', 'food handler no unathorized persons personnel'): 22,
+    ('tx47', 'food handler no unauthorized persons personnel'): 22,
+    ('tx47', 'food and ice obtained from approved source good condition safe'): 7,
+    ('tx47', 'no evidence of insect contamination rodent other animals'): 34,
+    ('fda17', 'insects rodents and animals not present'): 38,
+    ('fda17', 'sewage and waste water properly disposed'): 52,
+    ('fda17', 'toilet facilities prop const suup cleaned'): 53,
+    ('fda17', 'food and nonfood contact surf cleanable prop des const and used'): 47,
+}
+ACR_FORM_TITLES = {'tx47': ACR_TX47_TITLES, 'fda17': ACR_FDA17_TITLES}
+ACR_STOP_WORDS = frozenset('a an and or of the to for in on at with by is are be no not used use'.split())
+
+
+def _acr_weight(form, n):
+    """The points an item costs on a form (the 56-item form: 2 for items
+    1-29 and the permit, 1 from 30 on)."""
+    if form == 'tx47':
+        return 3 if n <= 20 else 2 if n <= 33 else 1
+    return 2 if n <= 29 or n == 57 else 1
+
+
+def _acr_words(title):
+    t = re.sub(r'[^a-z0-9 ]+', ' ', str(title or '').lower().replace('&', ' and '))
+    return ' '.join(t.split())
+
+
+def _acr_tokens(title):
+    return {w[:5] for w in _acr_words(title).split() if w not in ACR_STOP_WORDS and len(w) > 1}
+
+
+def _acr_match(form, title, points):
+    """(item number, match quality 0-1) of a printed item title on a form:
+    an alias, else the item of the same weight whose title shares most of
+    its words (5-letter stems, so 'surf.' and 'surfaces' do not meet but
+    'clean' and 'cleaned' do)."""
+    key = _acr_words(title)
+    alias = ACR_TITLE_ALIASES.get((form, key))
+    if alias:
+        return alias, 1.0
+    words = _acr_tokens(title)
+    best, best_q = None, 0.0
+    for n, ref in ACR_FORM_TITLES[form].items():
+        if _acr_weight(form, n) != points:
+            continue
+        ref_words = _acr_tokens(ref)
+        if not words or not ref_words:
+            continue
+        q = len(words & ref_words) / max(len(words), len(ref_words))
+        if q > best_q:
+            best, best_q = n, q
+    return (best, best_q) if best_q >= 0.34 else (None, best_q)
+
+
+def _acr_join(runs):
+    """The text of a row's runs. Access splits a row wherever a run of
+    glyphs changes (a word cut in two: 'Mo' 'ckingbird', a hyphen of its
+    own: 'walk' '-' 'in'), so runs join with nothing between them; a hyphen
+    with space before it reads ' - '."""
+    s = ''.join(r[3] for r in runs).replace('\xa0', ' ')
+    s = re.sub(r'(?<=\S)\s+-+(?=\S)', ' - ', s)
+    return ' '.join(s.split())
+
+
+def _acr_iso(mdy):
+    m = ACR_DATE_RE.match(mdy or '')
+    return f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}' if m else ''
+
+
+def _acr_report(pdf):
+    """(visits, period) of one weekly report: visits as dicts (city, name,
+    street, zip, date, type, score, items [(title, points)], paragraphs,
+    items_marked, bad_rows), the printings of a record merged; period
+    (from, to) ISO dates from the page header, or ('', '')."""
+    pages = _oc_pdf_text_rows(pdf)
+    period = ('', '')
+    city, est, visit = '', None, None
+    order, visits = [], {}
+
+    def key_of(v):
+        return (v['city'].lower(), v['name'].lower(), v['street'].lower(), v['date'], v['type'].lower())
+
+    def close_visit():
+        nonlocal visit
+        if visit is None:
+            return
+        k = key_of(visit)
+        if k in visits:
+            prev = visits[k]
+            for it in visit['items']:
+                if it not in prev['items']:
+                    prev['items'].append(it)
+            prev['paragraphs'].extend(p for p in visit['paragraphs'] if p not in prev['paragraphs'])
+            prev['items_marked'] = prev['items_marked'] or visit['items_marked']
+            prev['bad_rows'] += visit['bad_rows']
+            if prev['score'] is None:
+                prev['score'] = visit['score']
+        else:
+            visits[k] = visit
+            order.append(k)
+        visit = None
+
+    for page in pages:
+        para, last_y, para_gap = None, None, None
+        for row in page:
+            runs = [r for r in row if not (r[1] >= 330 and (ACR_TIME_RE.match(r[3]) or ACR_DATE_RE.match(r[3])))]
+            if not runs:
+                continue
+            text = _acr_join(runs)
+            if not text:
+                continue
+            spaced = ' '.join(' '.join(r[3] for r in runs).split())
+            pm = ACR_PERIOD_RE.search(spaced)
+            if pm:
+                period = (_acr_iso(pm.group(1)), _acr_iso(pm.group(2)))
+                continue
+            if ACR_HEADER_RE.search(spaced):
+                continue
+            x0, bold0, t0 = runs[0][1], runs[0][2], runs[0][3]
+            if bold0 and ACR_DATE_RE.match(t0):                     # a visit
+                close_visit()
+                para = None
+                if est is None:
+                    continue
+                vtype = _acr_join([r for r in runs[1:] if r[1] < ACR_RIGHT_X])
+                score = next((int(ACR_SCORE_RE.match(r[3]).group(1)) for r in runs[1:]
+                              if ACR_RIGHT_X <= r[1] < 360 and ACR_SCORE_RE.match(r[3])), None)
+                visit = {'city': city, 'name': est['name'], 'street': est['street'], 'zip': est['zip'],
+                         'date': _acr_iso(t0), 'type': vtype,
+                         'score': score if score is not None else est['score'],
+                         'items': [], 'paragraphs': [], 'items_marked': False, 'bad_rows': 0}
+                continue
+            if bold0 and x0 < ACR_NAME_X:
+                right = [r for r in runs if r[1] >= ACR_RIGHT_X]
+                left = [r for r in runs if r[1] < ACR_RIGHT_X]
+                if not right and visit is not None and (x0 >= ACR_CITY_X or ACR_STATUS_RE.search(text)):
+                    visit['paragraphs'].append(_acr_join(left))     # "PERMIT WITHHELD"
+                    para, last_y = None, None
+                    continue
+                if not right:                                       # a city heading
+                    close_visit()
+                    city, est, para = _acr_join(left), None, None
+                    continue
+                close_visit()                                       # an establishment
+                para = None
+                score = None
+                if len(right) == 1 and ACR_SCORE_RE.match(right[0][3]) and right[0][1] < 360:
+                    score, street = int(right[0][3]), ''            # Bell since 2026: score here, street below
+                else:
+                    street = _acr_join(right)
+                est = {'name': _acr_join(left), 'street': street, 'zip': '', 'score': score}
+                zm = ACR_ZIP_RE.search(est['street'])
+                if zm:
+                    est['zip'], est['street'] = zm.group(1), est['street'][:zm.start()].strip(' ,')
+                continue
+            if bold0 and est is not None and not est['street'] and visit is None:   # Bell's street row
+                street = _acr_join(runs)
+                zm = ACR_ZIP_RE.search(street)
+                if zm:
+                    est['zip'], street = zm.group(1), street[:zm.start()].strip(' ,')
+                est['street'] = street
+                continue
+            if visit is None:
+                continue
+            if not bold0 and x0 >= ACR_ITEM_X:                       # a cited item, or '-'
+                para = None
+                visit['items_marked'] = True
+                im = ACR_ITEM_RE.match(text)
+                if im:
+                    item = (im.group(1).strip(' -'), int(im.group(2)))
+                    if item not in visit['items']:
+                        visit['items'].append(item)
+                elif not ACR_EMPTY_ITEM_RE.match(text):
+                    visit['bad_rows'] += 1
+                continue
+            if bold0:
+                visit['bad_rows'] += 1
+                continue
+            y = runs[0][0]
+            gap = (last_y - y) if (para is not None and last_y is not None) else None
+            prev = visit['paragraphs'][para].rstrip() if para is not None else ''
+            # Some inspectors' notes are double-spaced (lines ~15.7 points
+            # apart, paragraphs 18+): a 15-17 point gap continues a paragraph
+            # already double-spaced, or a first line that ends mid-sentence.
+            joins = gap is not None and (gap < ACR_PARAGRAPH_GAP or (
+                gap < ACR_DOUBLE_SPACE_MAX and (
+                    (para_gap is not None and para_gap >= ACR_PARAGRAPH_GAP)
+                    or (para_gap is None and not prev.endswith(('.', '!', '?'))))))
+            if joins and not ACR_ITEM_START_RE.match(text) and not prev.endswith(':'):
+                visit['paragraphs'][para] += ' ' + text
+                para_gap = gap
+            else:
+                visit['paragraphs'].append(text)
+                para, para_gap = len(visit['paragraphs']) - 1, None
+            last_y = y
+    close_visit()
+    out = []
+    for k in order:
+        v = visits[k]
+        # a paragraph cut by the page end, printed whole on the next page
+        paras = [' '.join(p.split()) for p in v['paragraphs']]
+        v['paragraphs'] = [p for i, p in enumerate(paras)
+                           if not any(j != i and q != p and q.startswith(p) for j, q in enumerate(paras))]
+        out.append(v)
+    return out, period
+
+
+def _acr_form(site, v):
+    """('tx47' | 'fda17', [(title, points, item number or None)]) for a
+    visit: the form whose items match its printed titles best (a 3-point
+    item is only on the 47-item form), ties broken by the date the
+    department changed forms."""
+    forms = site['forms']
+    best = None
+    for form in forms:
+        matched = [(t, p) + _acr_match(form, t, p) for t, p in v['items']]
+        q = sum(m[3] for m in matched) - 5 * sum(1 for m in matched if m[2] is None)
+        later = form == 'fda17' and v['date'] >= site.get('fda17_from', '9999')
+        rank = (q, later)
+        if best is None or rank > best[0]:
+            best = (rank, form, [(t, p, n) for t, p, n, _q in matched])
+    return best[1], best[2]
+
+
+def _acr_lead_items(paragraph, form):
+    """(item numbers, the words after them) of a paragraph that starts with
+    item numbers, else ((), paragraph). A date ('6/16/26 REPEAT:') or a
+    number outside the form is not an item."""
+    if re.match(r'^\s*(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/(?:\d{4}|\d{2})\b', paragraph):
+        return (), paragraph
+    m = ACR_LEAD_RE.match(paragraph)
+    if not m:
+        return (), paragraph
+    top = 47 if form == 'tx47' else 57
+    nums = tuple(int(n) for n in re.findall(r'\d{1,2}', m.group(1)))
+    if not nums or any(not 1 <= n <= top for n in nums):
+        return (), paragraph
+    rest = paragraph[m.end():].strip()
+    cm = ACR_CONVERTED_RE.search(rest)
+    if cm and 1 <= int(cm.group(1)) <= top:
+        nums = (int(cm.group(1)),)
+        rest = (rest[:cm.start()] + rest[cm.end():]).strip()
+        rest = re.sub(r'[\s\-]*to align with the updated inspection checklist\.?', '', rest, flags=re.I).strip(' -')
+    return nums, rest
+
+
+def _acr_clean(text):
+    t = ACR_RPT_RE.sub(' (repeat) ', ' '.join(str(text or '').split()))
+    t = UP_EMAIL_RE.sub(' ', t)
+    t = UP_PHONE_RE.sub(' ', t)
+    return ' '.join(t.split()).strip(' -;,')
+
+
+def _acr_line(form, n, title, words):
+    """'NN: <the inspector's words>', else the item's title (never a bare
+    pest or sewage title: those ship in the registered wording)."""
+    if words and re.search(r'[A-Za-z]{2}', words):
+        return f'{n}: {words}' if n else f'{title}: {words}'
+    if n:
+        ref = ACR_FORM_TITLES[form].get(n) or title
+        if (form, n) in (('tx47', 34), ('fda17', 38)):
+            ref = ACR_FORM_TITLES[form][n]
+        elif (form, n) in (('tx47', 20), ('fda17', 52)) or not _up_safe(ref):
+            ref = UP_SEWAGE_TITLE if re.search(r'sewage|waste ?water', ref, re.I) else f'Texas form item {n}'
+        return f'{n}: {ref}'
+    if _up_safe(title):
+        return title
+    return UP_SEWAGE_TITLE if re.search(r'sewage|waste ?water', title, re.I) else UP_ITEM_TITLES[34]
+
+
+# Bell's inspectors list an earlier visit's items again with 'OK' after the
+# ones now in order; the note says so in words the notes reader knows.
+ACR_OK_END_RE = re.compile(r'(?:\s*-\s*|\s+|(?<=[a-z.]))OK\.?\s*$')
+# "From previous inspection 10/21/2024", "From today:" (Bell)
+ACR_PREVIOUS_RE = re.compile(r'^\s*(?:from\s+)?(?:the\s+)?(?:previous|prior|last)\s+inspections?\b[^:]*?(?::|$|(?=\s+\d))', re.I)
+ACR_TODAY_RE = re.compile(r"^\s*(?:from\s+)?today(?:'s\s+inspection)?\s*:", re.I)
+# an earlier visit's item now in order: "... pooling water. Corrected", "-OK"
+ACR_FIXED_END_RE = re.compile(r'(?:\b(?i:corrected|resolved|fixed|done)|OK)\s*[.!]?\s*$')
+# A note that only says the visit found nothing is not kept as a note.
+ACR_NOTHING_RE = re.compile(r'^(?:no|zero|0)\s+(?:violations?|issues?|deficiencies)'
+                            r'(?:\s+(?:noted|observed|found|cited|upon\s+inspection|at\s+this\s+time))*\s*[.!]?$', re.I)
+
+
+def _acr_lines(form, items, paragraphs):
+    """(violation lines, note texts) of a visit: each cited item's line with
+    the paragraphs numbered for it, the rest as notes.
+
+    Bell's inspectors often write "From previous inspection <dates>", the
+    earlier visits' items each marked Corrected (or OK, or RPT when still
+    open), then "From today:" and today's findings, sometimes unnumbered. An
+    earlier item marked corrected is a note, never the words of today's
+    citation of the same item; an unnumbered paragraph under "From today"
+    is the words of the one cited item still without any."""
+    cited = {n for _t, _p, n in items if n}
+    words, notes = defaultdict(list), []
+    target = None                     # the cited items the paragraph before was for
+    merged = []
+    for para in paragraphs:           # "Temp readings:" + the readings under it
+        if merged and merged[-1].endswith(':') and not _acr_lead_items(para, form)[0]:
+            merged[-1] = f'{merged[-1]} {para}'
+        else:
+            merged.append(para)
+    section = ''
+    for para in merged:
+        if ACR_PREVIOUS_RE.match(para) and not _acr_lead_items(para, form)[0]:
+            section, target = 'previous', None
+            rest = ACR_PREVIOUS_RE.sub('', para, count=1).strip(' :-')
+            if not re.search(r'[A-Za-z]{3}', rest):
+                continue              # "From previous inspection 10/21/2024, 10/14/26"
+            para = rest
+        elif ACR_TODAY_RE.match(para):
+            section, target = 'today', None
+            para = ACR_TODAY_RE.sub('', para, count=1).strip(' :-')
+            if not para:
+                continue
+        if para.endswith(':') and len(para.split()) <= 4:
+            continue                  # a label with nothing under it ("From today:")
+        nums, rest = _acr_lead_items(para, form)
+        cm = None if nums else ACR_CONVERTED_RE.search(para)
+        if cm and int(cm.group(1)) in cited:
+            nums = (int(cm.group(1)),)
+            rest = re.sub(r'[\s\-]*converted to .*$', '', para, flags=re.I).strip(' -')
+        if nums and section == 'previous' and ACR_FIXED_END_RE.search(para):
+            notes.append(ACR_OK_END_RE.sub(' - corrected.', _acr_clean(para)))
+            target = None
+            continue
+        if nums:
+            hit = [n for n in nums if n in cited]
+            if hit:
+                for n in hit:
+                    words[n].append(_acr_clean(rest))
+                target = hit
+            else:
+                # an item of an earlier visit, checked again: "... build-up-OK"
+                notes.append(ACR_OK_END_RE.sub(' - corrected.', _acr_clean(para)))
+                target = None
+        elif target and not ACR_LABEL_RE.match(para):
+            for n in target:
+                words[n].append(_acr_clean(para))
+        else:
+            bare = [n for n in sorted(cited) if not words.get(n)]
+            if (section == 'today' and len(bare) == 1 and len(cited) - len(bare) == len(words)
+                    and not ACR_LABEL_RE.match(para) and not ACR_NOTHING_RE.match(para)):
+                words[bare[0]].append(_acr_clean(para))
+                target = bare
+            else:
+                notes.append(_acr_clean(para))
+                target = None
+    violations = []
+    for title, points, n in items:
+        said = ' '.join(w if w.endswith(('.', '!', '?', ':', ';')) or i == len(words[n]) - 1 else w + '.'
+                        for i, w in enumerate(words.get(n, [])) if w)
+        text = _acr_line(form, n, title, said)[:LINE_TEXT_MAX]
+        if form == 'tx47':
+            tier = TX_FORM_WEIGHT_TIER.get(points) or 'core'
+        else:
+            tier = (CO_ITEM_TIERS.get(n) or FDA_FORM_EXTRA_TIERS.get(n)) if n else None
+            tier = tier or ('priority_foundation' if points >= 2 else 'core')
+        violations.append([classify_violation(text)[0], tier, text])
+    return violations, [n for n in notes if n and not ACR_NOTHING_RE.match(n)]
+
+
+ACR_CLOSED_SUFFIX_RE = re.compile(r'[\s\-(]*\bclosed(?:\s+(?:in\s+)?\d{4})?\)?\s*$', re.I)
+
+
+def _acr_name(name, city):
+    """The establishment's name without what Bell adds for its own filing: a
+    closing note ('Sean's Pub- Closed 2026') and the town or its initials
+    after a dash ('Wingstop #11- Killeen', 'Starbucks #13549 - HH'); other
+    branch names after a dash stay ('Taco Bell - W SS Loop')."""
+    n = ACR_CLOSED_SUFFIX_RE.sub('', ACR_CODE_SUFFIX_RE.sub('', str(name or ''))).strip(' -')
+    m = re.match(r'^(.*\S)\s*-\s*([A-Za-z .]+)$', n)
+    if m and city:
+        tail = re.sub(r'[^a-z]', '', m.group(2).lower())
+        town = city.lower()
+        if tail and tail in (re.sub(r'[^a-z]', '', town), ''.join(w[0] for w in town.split() if w)):
+            n = m.group(1)
+    return _up_name(n)
+
+
+def _acr_ships(site, v):
+    """Why a visit does not ship ('' when it does)."""
+    if not ACR_SHIP_TYPE_RE.match(v['type'] or ''):
+        return f"type {v['type'] or 'none'}"
+    if not v['city'] or v['city'].strip().lower() in ('no city', 'none', 'unknown'):
+        return 'no city (mobile or event vendor)'
+    if ACR_MOBILE_NAME_RE.search(v['name']) or ACR_COUNTYWIDE_RE.match(v['street'] or ''):
+        return 'mobile or event vendor'
+    name = _acr_name(v['name'], v['city'])
+    if not name or scope_name_excluded(ACR_EXCLUDED_NAME_RE, name, '', 'TX') or _tp_institutional(name):
+        return 'not a restaurant by name'
+    return ''
+
+
+def _acr_record(site, v, url):
+    """The inspection record of a scored visit, or (None, why) when its
+    items do not add up to the printed score."""
+    form, items = _acr_form(site, v)
+    points = sum(p for _t, p, _n in items)
+    printed = v['score']
+    if printed is None:
+        return None, 'no score'
+    if site['score'] == '100' and printed == 0 and not points:
+        return None, 'unscored'            # a permit visit Bell did not score (0, nothing cited)
+    if site['score'] == 'demerits':
+        if points != printed:
+            return None, f'items {points} points, demerits {printed}'
+        risk = max(0, 100 - printed)
+    else:
+        if 100 - points != printed:
+            return None, f'items {points} points, score {printed}'
+        risk = printed
+    if v['bad_rows']:
+        return None, f"{v['bad_rows']} rows not read"
+    if points and not v['items_marked']:
+        return None, 'no item rows'
+    violations, notes = _acr_lines(form, items, v['paragraphs'])
+    _score, pv, pfv, cv = calc_risk_score(violations)
+    name = _acr_name(v['name'], v['city'])
+    street = _tp_title(v['street'])
+    ident = '|'.join([_acr_words(name), _acr_words(street), v['date'], _acr_words(v['type'])])
+    rec = {
+        'name': name, 'address': street, 'city': _tp_title(v['city']).replace("'S ", "'s "),
+        'state': 'TX', 'zip': v['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': v['date'],
+        # the card prints original_score as "Official score": 100 - demerits on
+        # the Texas form, like Dallas and University Park
+        'original_score': risk, 'risk_score': risk,
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations + note_lines(notes),
+        'inspection_type': _tp_title(v['type']), 'results': '',
+        'source': site['source'], 'source_url': url,
+        'source_id': f"{site['prefix']}_{hashlib.sha1(ident.encode('utf-8')).hexdigest()[:16]}",
+        'metro': site.get('metro', ''), 'facility_type': '',
+    }
+    return rec, ''
+
+
+def _acr_records(site, pdf, url, seen, skipped, unread):
+    """The shipped records of one weekly report (new source_ids only; a
+    visit printed in two files ships once)."""
+    visits, period = _acr_report(pdf)
+    out = []
+    for v in visits:
+        why = _acr_ships(site, v)
+        if why:
+            skipped[why if why.startswith(('no city', 'mobile', 'not a')) else 'not a scored visit'] += 1
+            continue
+        rec, why = _acr_record(site, v, url)
+        if rec is None and why == 'unscored':
+            skipped['not a scored visit'] += 1
+            continue
+        if rec is None:
+            unread.append((v['date'], v['name'], why, url))
+            continue
+        if rec['source_id'] in seen:
+            skipped['printed in two files'] += 1
+            continue
+        seen.add(rec['source_id'])
+        out.append(rec)
+    return out, visits, period
+
+
+# Bell County: the district's Retail Food page links every weekly report,
+# each URL carrying its upload stamp ('?t=YYYYMMDDhhmmss0'). The district
+# posts batches of four to six weeks at once, three to six weeks late, so a
+# run reads every report uploaded since a week before its window starts
+# (a visit is always older than its upload) and ships every visit in them.
+BELL_GROUP = 'Bell County TX'
+BELL_SOURCE = 'Bell County Public Health District'
+BELL_PAGE = 'https://www.bellcountyhealth.org/environmental_health/retail_food/inspections.php'
+BELL_LINK_RE = re.compile(r'href="(https?://www\.bellcountyhealth\.org/Documents/Environmental Health/'
+                          r'Retail Food/[^"?]+?\.pdf)(?:\?t=(\d{8})\d*)?"', re.I)
+BELL_STAMP_MARGIN_DAYS = 7
+BELL_HISTORY_START = '2024-07-01'
+BELL_TEST_FILES = 2
+BELL_DELAY = 1.0
+BELL_SITE = {'source': BELL_SOURCE, 'prefix': 'bell', 'score': '100',
+             'forms': ('tx47', 'fda17'), 'fda17_from': '2026-04-12', 'metro': ''}
+
+
+def _acr_get(session, url, delay, tries=3, pdf=False):
+    """One GET -> the response body (bytes for a PDF), or None."""
+    for attempt in range(tries):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(delay)
+            if r.status_code == 200 and (not pdf or r.content[:5] == b'%PDF-'):
+                return r.content if pdf else r.text
+            if r.status_code == 404:
+                return None
+        except requests.RequestException:
+            pass
+        if _past_deadline():
+            return None
+        time.sleep(delay * 2 + 5 * (attempt + 1))
+    return None
+
+
+def _acr_finish(group, source, results, unread, files, skipped):
+    """Shared end of a weekly-report fetch: log, raise when the layout
+    changed (most visits unread), note the source's lag."""
+    log.info(f"  {group}: {files} reports read; skipped {dict(skipped)}")
+    if unread:
+        log.warning(f"  {group}: {len(unread)} visits not shipped (items do not add up to the score): "
+                    + '; '.join(f'{d} {n}: {w}' for d, n, w, _u in unread[:5]))
+        _GROUP_NOTES[group] = '; '.join(x for x in (
+            _GROUP_NOTES.get(group), f'{len(unread)} visit(s) whose items do not add up to the printed score '
+            f'left out') if x)
+    total = len(results) + len(unread)
+    if len(unread) >= ACR_MISMATCH_MIN and len(unread) > ACR_MISMATCH_MAX_SHARE * max(total, 1):
+        raise RuntimeError(f'{group}: {len(unread)} of {total} visits do not add up to the printed score; '
+                           f'the report layout changed, not shipping')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    newest = max((r['inspection_date'] for r in results), default='')
+    _note_source_lag(group, newest)
+    log.info(f"{group}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+def fetch_bell_county(since_date=None, limit=None):
+    """
+    Fetch Bell County Public Health District's inspections (Killeen, Temple,
+    Belton, Harker Heights, Salado ...) from its weekly PDF reports (see the
+    section notes). Window: every report uploaded since BELL_STAMP_MARGIN_DAYS
+    before since_date (no since: everything from BELL_HISTORY_START); test
+    mode: the newest BELL_TEST_FILES reports.
+    """
+    start = str(since_date)[:10] if since_date else BELL_HISTORY_START
+    floor = (datetime.strptime(start, '%Y-%m-%d') - timedelta(days=BELL_STAMP_MARGIN_DAYS)).strftime('%Y%m%d')
+    log.info(f"Fetching {BELL_GROUP} data (since={start}, limit={limit})")
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _acr_get(s, BELL_PAGE, BELL_DELAY)
+    if not page:
+        raise RuntimeError(f'{BELL_GROUP}: the inspections page did not load')
+    links, seen_urls = [], set()
+    for m in BELL_LINK_RE.finditer(page):
+        url, stamp = html_lib.unescape(m.group(1)), m.group(2) or ''
+        if url in seen_urls:
+            continue
+        seen_urls.add(url)
+        links.append((stamp, url))
+    if len(links) < 20:
+        raise RuntimeError(f'{BELL_GROUP}: only {len(links)} report links on the page; the page changed')
+    links.sort()
+    if limit:
+        wanted = links[-BELL_TEST_FILES:]
+    else:
+        wanted = [(st, u) for st, u in links if (st or '99999999') >= floor]
+    results, unread, skipped, seen, files = [], [], collections_Counter(), set(), 0
+    for stamp, url in wanted:
+        if _past_deadline():
+            _hold_freshness(BELL_SOURCE, _bell_stamp_hold(stamp, start), counted=False, key=url)
+            _set_group_status(BELL_GROUP, 'skipped', 'deadline before every report was read')
+            continue
+        pdf = _acr_get(s, quote(url, safe=':/?=&%'), BELL_DELAY, pdf=True)
+        if pdf is None:
+            _hold_freshness(BELL_SOURCE, _bell_stamp_hold(stamp, start), key=url)
+            _set_group_status(BELL_GROUP, 'error', 'a weekly report did not download')
+            continue
+        recs, _visits, _period = _acr_records(BELL_SITE, pdf, quote(url, safe=':/?=&%'), seen, skipped, unread)
+        files += 1
+        results.extend(recs)
+    return _acr_finish(BELL_GROUP, BELL_SOURCE, results, unread, files, skipped)
+
+
+def _bell_stamp_hold(stamp, start):
+    """The hold date for a report that was not read: a week before it was
+    uploaded (every visit in it is older), so the next window reaches it."""
+    if len(stamp or '') >= 8:
+        d = datetime.strptime(stamp[:8], '%Y%m%d') - timedelta(days=BELL_STAMP_MARGIN_DAYS)
+        return d.strftime('%Y-%m-%d')
+    return start
+
+
+# Victoria County: one PDF a week in the county's CivicPlus Document Center.
+# The folder listing is served from /Admin/, which the site's robots.txt
+# keeps crawlers out of, so the reports are found by their ids: a document
+# id answers a redirect to '<id>/<its title>' ('November-12---November-18-
+# PDF') and the ids rise with every upload on the site (about a dozen a
+# week, more in election weeks). A run asks each id from a little before
+# the newest report it knows (kept in the freshness file) up to
+# VIC_FRONTIER_MISSES missing ids in a row past the newest document, one
+# request every VIC_DELAY seconds (the site's Crawl-delay). A history read
+# (since_date before VIC_FLOOR_DATE) also walks down from VIC_SCAN_FLOOR
+# until a report ends before since_date.
+VIC_GROUP = 'Victoria County TX'
+VIC_SOURCE = 'Victoria County Public Health Department'
+VIC_BASE = 'https://www.victoriacountytx.gov'
+VIC_SCAN_FLOOR = 2929            # a few ids before the report of 2026-10-22 to 10-28 (id 2934)
+VIC_FLOOR_DATE = '2026-10-22'
+VIC_RESCAN_BACK = 10
+VIC_FRONTIER_MISSES = 30
+VIC_DOWN_MISSES = 400            # a history walk gives up after this many ids with no report
+VIC_DELAY = 10.0
+VIC_TEST_REPORTS = 1
+VIC_MONTH = r'(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*'
+VIC_REPORT_SLUG_RE = re.compile(rf'^{VIC_MONTH}-+\d{{1,2}}(?:st|nd|rd|th)?-+(?:{VIC_MONTH}-+)?'
+                                rf'\d{{1,2}}(?:st|nd|rd|th)?(?:-+\d{{4}})?(?:-+pdf)?$', re.I)
+VIC_LOCATION_RE = re.compile(r'/DocumentCenter/View/(\d+)/([^?#/]+)')
+VIC_SITE = {'source': VIC_SOURCE, 'prefix': 'victoria', 'score': 'demerits', 'forms': ('tx47',), 'metro': ''}
+
+
+def _vic_probe(s, doc_id):
+    """(status, slug) of a document id: ('doc', slug) when it exists,
+    ('missing', '') for a 404, ('error', '') otherwise."""
+    for attempt in range(3):
+        try:
+            r = s.get(f'{VIC_BASE}/DocumentCenter/View/{doc_id}', timeout=60, allow_redirects=False)
+            time.sleep(VIC_DELAY)
+            if r.status_code in (301, 302):
+                m = VIC_LOCATION_RE.search(r.headers.get('Location') or '')
+                return ('doc', m.group(2)) if m and int(m.group(1)) == doc_id else ('doc', '')
+            if r.status_code == 404:
+                return 'missing', ''
+        except requests.RequestException:
+            pass
+        if _past_deadline():
+            break
+        time.sleep(VIC_DELAY * (attempt + 1))
+    return 'error', ''
+
+
+def fetch_victoria_county(since_date=None, limit=None):
+    """
+    Fetch Victoria County Public Health Department's inspections (Victoria,
+    Cuero, Yoakum, Port Lavaca, Edna ...) from its weekly PDF reports, found
+    by document id (see the notes above). Every visit of every report found
+    ships (a report read twice ships the same records).
+    """
+    start = str(since_date)[:10] if since_date else VIC_FLOOR_DATE
+    state = (_FRESHNESS or {}).get('sources', {}).get(VIC_SOURCE) or {}
+    scan_from = int(state.get('doc_scan_from') or VIC_SCAN_FLOOR)
+    walk_down = start < VIC_FLOOR_DATE and str(state.get('history_from') or '9999') > start and not limit
+    log.info(f"Fetching {VIC_GROUP} data (since={start}, ids from {scan_from}, history walk {walk_down})")
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    reports, errors, cut, pdfs = [], 0, False, {}
+    doc_id, misses, newest_doc = scan_from, 0, scan_from - 1
+    while misses < VIC_FRONTIER_MISSES:
+        if _past_deadline():
+            cut = True
+            break
+        status, slug = _vic_probe(s, doc_id)
+        if status == 'doc':
+            misses, newest_doc = 0, doc_id
+            if VIC_REPORT_SLUG_RE.match(slug):
+                reports.append((doc_id, slug))
+                if limit and len(reports) >= VIC_TEST_REPORTS:
+                    break
+        elif status == 'missing':
+            misses += 1
+        else:
+            errors += 1
+            misses += 1
+        doc_id += 1
+    history_done, walk_at = False, None
+    if walk_down and not cut:
+        # A walk the deadline cut resumes where it stopped (history_walk_at).
+        doc_id, misses = int(state.get('history_walk_at') or VIC_SCAN_FLOOR - 1), 0
+        while doc_id > 0 and misses < VIC_DOWN_MISSES:
+            if _past_deadline():
+                cut, walk_at = True, doc_id
+                break
+            status, slug = _vic_probe(s, doc_id)
+            probed, doc_id = doc_id, doc_id - 1
+            if status == 'doc' and VIC_REPORT_SLUG_RE.match(slug):
+                misses = 0
+                pdf = pdfs[probed] = _acr_get(s, f'{VIC_BASE}/DocumentCenter/View/{probed}/{slug}',
+                                              VIC_DELAY, pdf=True)
+                period = _acr_report(pdf)[1] if pdf else ('', '')
+                reports.append((probed, slug))
+                if period[1] and period[1] < start:
+                    history_done = True
+                    break
+            else:
+                misses += 1
+                errors += status == 'error'
+        if not cut:
+            history_done = True
+    reports = sorted(set(reports))
+    log.info(f"  {VIC_GROUP}: {len(reports)} weekly reports found (newest document id {newest_doc}, "
+             f"{errors} ids unanswered)")
+    results, unread, skipped, seen, files = [], [], collections_Counter(), set(), 0
+    for rid, slug in reports:
+        url = f'{VIC_BASE}/DocumentCenter/View/{rid}/{slug}'
+        pdf = pdfs.get(rid)
+        if pdf is None:
+            # A report already downloaded is read whatever the clock says.
+            if _past_deadline():
+                cut = True
+                continue
+            pdf = _acr_get(s, url, VIC_DELAY, pdf=True)
+        if pdf is None:
+            errors += 1
+            continue
+        recs, _visits, period = _acr_records(VIC_SITE, pdf, url, seen, skipped, unread)
+        if not period[0]:
+            skipped['a document that is not an inspection report'] += 1
+            continue
+        files += 1
+        results.extend(recs)
+    if not limit and _FRESHNESS is not None:
+        entry = _FRESHNESS['sources'].setdefault(VIC_SOURCE, {'group': VIC_GROUP})
+        if reports and not errors:
+            front = [r for r, _s in reports if r >= scan_from]
+            if front:
+                entry['doc_scan_from'] = max(max(front) - VIC_RESCAN_BACK, scan_from)
+        if walk_at is not None:
+            entry['history_walk_at'] = walk_at
+        elif history_done and not errors:
+            entry['history_from'] = start
+            entry.pop('history_walk_at', None)
+    if cut:
+        _set_group_status(VIC_GROUP, 'skipped', 'deadline before every document id was asked')
+    elif errors:
+        _set_group_status(VIC_GROUP, 'error', f'{errors} document ids or reports did not answer')
+    return _acr_finish(VIC_GROUP, VIC_SOURCE, results, unread, files, skipped)
+
+
 # ─── BEAUMONT, TX ────────────────────────────────────────────────────────────
 # The City of Beaumont's Environmental Health Division inspects every food
 # establishment in the city (Port Arthur, Nederland and the rest of
@@ -40029,6 +40913,8 @@ def main():
             (('merced',), MERC_GROUP, fetch_merced),
             (('washoe', 'reno'), WASH_GROUP, fetch_washoe),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
+            (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
+            (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
             (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),

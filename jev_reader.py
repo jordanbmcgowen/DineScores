@@ -2036,6 +2036,13 @@ SOURCE_TIER_SOURCES = frozenset({
     # weight (3 / 2 / 1) and the county's demerit total is the score (100 -
     # demerits), which those weights reproduce: never re-tiered or re-scored.
     'Dallas County HHS (University Park)',
+    # Bell County and Victoria County TX (2026-12-11): each county's weekly
+    # report lists every inspection with its score and the cited form items'
+    # points (Texas form 3 / 2 / 1, or the FDA form's 2 / 1 on Bell's 2026
+    # reports); the county's score is shipped and those points reproduce it:
+    # never re-tiered or re-scored.
+    'Bell County Public Health District',
+    'Victoria County Public Health Department',
     # Beaumont TX (2026-12-11): the city's report marks each cited TX-form
     # item under its 3 / 2 / 1 point section and its score is 100 minus
     # those points: never re-tiered or re-scored.
