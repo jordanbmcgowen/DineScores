@@ -37153,6 +37153,9 @@ CREATE INDEX IF NOT EXISTS idx_restaurants_city ON restaurants(city);
 CREATE INDEX IF NOT EXISTS idx_restaurants_geo ON restaurants(lat, lng);
 CREATE INDEX IF NOT EXISTS idx_restaurants_name ON restaurants(name);
 CREATE INDEX IF NOT EXISTS idx_restaurants_metro ON restaurants(metro);
+-- The restaurant page's Nearby box (functions/restaurant/[slug].js,
+-- NEARBY_CELL_SQL): a 0.005-degree grid cell, written exactly as the query does.
+CREATE INDEX IF NOT EXISTS idx_restaurants_cell ON restaurants((CAST((lat + 90.0) * 200 AS INTEGER) * 100000 + CAST((lng + 180.0) * 200 AS INTEGER)));
 CREATE TABLE IF NOT EXISTS inspections (
   id TEXT PRIMARY KEY,
   restaurant_id TEXT NOT NULL,
