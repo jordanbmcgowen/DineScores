@@ -1,0 +1,219 @@
+{
+ "getBlaRecordList": [
+  {
+   "facilityAddress": "100 EXAMPLE AVE, SAN MATEO, CA 94401",
+   "facilityName": "NOODLE HOUSE",
+   "name": "BLA-0000000001",
+   "recordId": "REC001",
+   "recordTypeName": "Food - Operational",
+   "status": "Renewal Approved",
+   "type": "BLA",
+   "visitResult": "Pass"
+  },
+  {
+   "facilityAddress": "200 SAMPLE ST, DALY CITY, CA 940152708",
+   "facilityName": "TACO CORNER",
+   "name": "BLA-0000000002",
+   "recordId": "REC002",
+   "recordTypeName": "Food - Operational",
+   "status": "Renewal Approved",
+   "type": "BLA",
+   "visitResult": "Pass"
+  },
+  {
+   "facilityAddress": "SAN FRANCISCO INTERNATIONAL AIRPORT, CA 94128",
+   "facilityName": "TERMINAL 2 CAFE",
+   "name": "BLA-0000000003",
+   "recordId": "REC003",
+   "recordTypeName": "Food - Operational",
+   "status": "Approved",
+   "type": "BLA",
+   "visitResult": "Conditional Pass"
+  },
+  {
+   "facilityAddress": "300 MAIN ST, REDWOOD CITY, 94063",
+   "facilityName": "CVS PHARMACY #1234",
+   "name": "BLA-0000000004",
+   "recordId": "REC004",
+   "recordTypeName": "Food - Operational",
+   "status": "Renewal Approved",
+   "type": "BLA",
+   "visitResult": "Pass"
+  },
+  {
+   "facilityAddress": "400 BAY RD, MENLO PARK, CA 94025",
+   "facilityName": "NEW BAKERY",
+   "name": "BLA-0000000005",
+   "recordId": "REC005",
+   "recordTypeName": "Food - Operational",
+   "status": "Approved",
+   "type": "BLA",
+   "visitResult": "Pass"
+  },
+  {
+   "facilityAddress": "500 OCEAN BLVD, PACIFICA, CA 94044",
+   "facilityName": "NEVER INSPECTED DELI",
+   "name": "BLA-0000000006",
+   "recordId": "REC006",
+   "recordTypeName": "Food - Operational",
+   "status": "Pending Payment",
+   "type": "BLA"
+  }
+ ],
+ "getInspectionRecordList": {
+  "REC001": [
+   {
+    "visitComment": "<p style=\"text-align: center;\"><strong>ROUTINE FOOD INSPECTION</strong></p><p><br></p><p>A routine inspection was conducted on 11/6/2026</p><p>Met with person in charge - Alex</p><p>Discussed insect in floor drains. Observed staff wash hands between tasks.</p><p>STATUS: PASS</p><p>EMAIL REPORT TO : <a href=\"mailto:owner@example.com\">owner@example.com</a></p>",
+    "visitEndDateTime": "2026-11-06",
+    "visitId": "V0101",
+    "visitName": "00400001",
+    "visitOpenViolations": "3",
+    "visitResult": "Pass"
+   },
+   {
+    "visitComment": "<p>Routine inspection conducted on 5/2/26. Inspection result: PASS</p>",
+    "visitEndDateTime": "2026-05-02",
+    "visitId": "V0102",
+    "visitName": "00390002",
+    "visitOpenViolations": "0",
+    "visitResult": "Pass"
+   }
+  ],
+  "REC002": [
+   {
+    "visitComment": "<p>Critical hazard inspection conducted: 11/18/2026</p><p>Inspection results: closure</p><p>Reason for closure: live cockroaches observed on food contact surfaces and within food equipment.</p>",
+    "visitEndDateTime": "2026-11-18",
+    "visitId": "V0201",
+    "visitName": "00410001",
+    "visitOpenViolations": "2",
+    "visitResult": "Failed/Closed"
+   },
+   {
+    "visitComment": "<p>A follow-up inspection was conducted on 11/20/2026 for the Failed/Closed result issued on 11/18/2026.</p><p>No live cockroaches observed. Facility may reopen.</p>",
+    "visitEndDateTime": "2026-11-20",
+    "visitId": "V0202",
+    "visitName": "00410002",
+    "visitOpenViolations": "0",
+    "visitResult": "Pass"
+   },
+   {
+    "visitComment": "<p>Complaint investigation in response to PC-0000015999. No issues observed.</p>",
+    "visitEndDateTime": "2026-11-25",
+    "visitId": "V0203",
+    "visitName": "00410003",
+    "visitOpenViolations": "0",
+    "visitResult": "Pass"
+   },
+   {
+    "visitComment": "<p>Routine inspection conducted on 4/1/26. Status=Pass.</p>",
+    "visitEndDateTime": "2026-04-01",
+    "visitId": "V0204",
+    "visitName": "00380001",
+    "visitOpenViolations": "0",
+    "visitResult": "Pass"
+   }
+  ],
+  "REC003": [
+   {
+    "visitComment": "<p>Inspection date: 11/10/2026</p><p>Inspection results: CONDITIONAL PASS</p><p>A $328 per hour (1 hour minimum) re-inspection fee will be charged for verified complaints.</p>",
+    "visitEndDateTime": "2026-11-10",
+    "visitId": "V0301",
+    "visitName": "00420001",
+    "visitOpenViolations": "2",
+    "visitResult": "Conditional Pass"
+   }
+  ],
+  "REC004": [
+   {
+    "visitComment": "<p>Routine inspection. Status=Pass.</p>",
+    "visitEndDateTime": "2026-11-12",
+    "visitId": "V0401",
+    "visitName": "00420002",
+    "visitOpenViolations": "0",
+    "visitResult": "Pass"
+   }
+  ],
+  "REC005": [
+   {
+    "visitComment": "<p>Change of ownership inspection conducted on 11/14/26. Inspection Result: PASS</p>",
+    "visitEndDateTime": "2026-11-14",
+    "visitId": "V0501",
+    "visitName": "00420003",
+    "visitOpenViolations": "0",
+    "visitResult": "Pass"
+   },
+   {
+    "visitComment": "<p>Routine Inspection conducted at New Bakery on 11/30/2026. Status=Pass</p>",
+    "visitEndDateTime": "2026-11-30",
+    "visitId": "V0502",
+    "visitName": "00420004",
+    "visitOpenViolations": "0"
+   }
+  ]
+ },
+ "getViolationRecordList": {
+  "V0101": [
+   {
+    "violationComment": "/ / - OBSERVED COOKLINE EQUIPMENT (STOVE/GRILL) WITH EXCESSIVE STAIN & DEBRIS BUILDUP.  Deep clean interior routinely.",
+    "violationComplianceDueDate": "2026-12-30",
+    "violationId": "VL0001",
+    "violationName": "RCV-VL0001",
+    "violationRegCodeCitation": "All utensils & equipment shall be fully operative & in good repair. All utensils & equipment shall be approved, installed properly & meet applicable standards.",
+    "violationVisitName": ""
+   },
+   {
+    "violationComment": "6. Lack of paper towel in dispenser at the handwash sink in the food prep area. Call 650-555-0100 for help.",
+    "violationComplianceDueDate": "2026-12-30",
+    "violationId": "VL0002",
+    "violationName": "RCV-VL0002",
+    "violationRegCodeCitation": "Adequate facilities shall be provided for hand washing with soap & towels or drying device provided in dispensers; dispensers shall be maintained in good repair (113953, 113953.1, 113953.2).",
+    "violationVisitName": ""
+   },
+   {
+    "violationComment": "6. No soap at the bar handwash sink. [Corrective Action] Provide soap at all times.",
+    "violationComplianceDueDate": "2026-12-30",
+    "violationId": "VL0003",
+    "violationName": "RCV-VL0003",
+    "violationRegCodeCitation": "Adequate facilities shall be provided for hand washing with soap & towels or drying device provided in dispensers; dispensers shall be maintained in good repair (113953, 113953.1, 113953.2).",
+    "violationVisitName": ""
+   }
+  ],
+  "V0201": [
+   {
+    "violationComment": "Observed live cockroaches inside the reach-in cooler gasket.",
+    "violationComplianceDueDate": "2026-12-30",
+    "violationId": "VL0011",
+    "violationName": "RCV-VL0011",
+    "violationRegCodeCitation": "Each food facility shall be kept free of vermin: rodents (rats, mice), cockroaches & flies. No live animal shall be kept or allowed in a food facility with the exception of a patrol/service animal & animals for consumption (114259, 114259.1-.5).",
+    "violationVisitName": ""
+   },
+   {
+    "violationComment": "",
+    "violationComplianceDueDate": "2026-12-30",
+    "violationId": "VL0012",
+    "violationName": "RCV-VL0012",
+    "violationRegCodeCitation": "All liquid waste must drain to an approved fully functioning sewage disposal system (114197).",
+    "violationVisitName": ""
+   }
+  ],
+  "V0301": [
+   {
+    "violationComment": "07. / Observed cut melons at 52F in the display case.",
+    "violationComplianceDueDate": "2026-12-30",
+    "violationId": "VL0021",
+    "violationName": "RCV-VL0021",
+    "violationRegCodeCitation": "Potentially hazardous foods shall be held at/below 41F or at/above 135F. Raw shell eggs, live unshucked shellfish, sealed pasteurized milk products & short term buffets shall be held at/below 45F (113996, 113998, 114035c, 114037).",
+    "violationVisitName": ""
+   },
+   {
+    "violationComment": "30. Observed boxes of milk stored directly on the floor of the walk-in.",
+    "violationComplianceDueDate": "2026-12-30",
+    "violationId": "VL0022",
+    "violationName": "RCV-VL0022",
+    "violationRegCodeCitation": "All food must be stored in an approved area within a food facility. Food shall be protected from contamination & stored in approved containers labeled as to contents at least 6# above the floor on approved shelving (114047, 114049, 114051-55).",
+    "violationVisitName": ""
+   }
+  ],
+  "V0502": []
+ }
+}
