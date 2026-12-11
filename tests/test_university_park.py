@@ -41,7 +41,7 @@ class UniversityParkReportTest(unittest.TestCase):
         rec = dp._up_record(rep, 331777, 'MAMAN 2026.03.25')
         self.assertEqual((rec['name'], rec['city'], rec['state'], rec['zip']),
                          ('Maman', 'University Park', 'TX', '75225'))
-        self.assertEqual((rec['original_score'], rec['risk_score']), (9, 91))
+        self.assertEqual((rec['original_score'], rec['risk_score']), (91, 91))
         # items 9 and 18 weigh 3 (priority), 27 two, 36 one
         self.assertEqual((rec['priority_violations'], rec['priority_foundation_violations'],
                           rec['core_violations'], rec['total_violations']), (2, 1, 1, 4))

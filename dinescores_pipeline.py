@@ -34167,7 +34167,9 @@ def _up_record(rep, entry_id, doc_name=''):
     rec = {
         'name': name, 'address': _tp_title(rep['street']), 'city': 'University Park', 'state': 'TX',
         'zip': rep['zip'], 'latitude': None, 'longitude': None, 'inspection_date': rep['date'],
-        'original_score': rep['total'], 'risk_score': max(0, 100 - rep['total']),
+        # The card prints original_score as "Official score": ship the form's
+        # 100 - demerits, as Dallas does, not the demerit total (a 90 read as 10).
+        'original_score': max(0, 100 - rep['total']), 'risk_score': max(0, 100 - rep['total']),
         'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
         'total_violations': len(violations), 'violations': violations + notes,
         'inspection_type': 'Inspection', 'results': '',
