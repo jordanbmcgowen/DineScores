@@ -116,6 +116,8 @@ and Beaumont TX (the city's report PDFs, since 2026-12-11)
 and Bell County TX (Killeen, Temple, Belton, Harker Heights, Salado) and
 Victoria County TX (Victoria, Cuero, Yoakum, Port Lavaca, Edna), each from
 its department's weekly report PDFs (since 2026-12-11)
+and Brazos County TX (Bryan, College Station, Navasota; the district's
+report PDFs, since 2026-12-11)
 and New Braunfels and Seguin TX (each city's scores, since 2026-12-11)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
@@ -968,7 +970,7 @@ read yet. The ones worth building next:
   an id map from a D1 export first, as King County did.
 - **Galveston County** (Salesforce guest endpoint, scores only, posting
   looked stalled), **Bell County** (Killeen/Temple: weekly PDFs, weeks
-  late), **Brazos County** (Inspect2Go PDFs, no date filter),
+  late; shipped 2026-12-11), **Brazos County** (shipped 2026-12-11),
   **Nacogdoches / Rowlett** (small score-only sources; New Braunfels and
   Seguin shipped 2026-12-11),
   **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML; its
@@ -3838,6 +3840,41 @@ read yet. The ones worth building next:
   form, 2026-09 and 10 on the FDA form): 266 inspections, every score
   reproduced but one; Victoria, three weeks: 45 inspections. Tests:
   `tests/test_texas_weekly_reports.py`.
+- **Brazos County TX (Bryan, College Station) is an Inspect2Go portal with
+  no date filter: every run lists every permit, then opens one report PDF
+  per routine visit.** `fetch_brazos` (`BRZ_`, group 'Brazos County TX',
+  slug `brazos`, Sundays, 2026-12-11) reads brazos.inspect2go33.com (live
+  since 2024-10-30, no robots.txt): `POST /SearchEstablishments` with
+  `estType` 'RF' lists every retail food permit (~1,560; mobile, temporary
+  and day-care permits are other types), `GET /GetAllInspections?id=` a
+  permit's inspections (date, purpose) and `GET
+  /DownloadInspectionCheckListPdf?id=` the report: page 1 of the Texas
+  47-item form, made by wkhtmltopdf, which draws every glyph with its own
+  Tj, spaces included, so it is read with `keep_spaces=True` and glyphs are
+  joined into segments by position (`_brz_segments`). The item columns sit
+  at fixed x: the left column's OUT / IN / NO / NA / COS boxes at 5-100 and
+  its R box at 425-445, the right column's 444 points further right; a mark
+  belongs to the nearest item in its column (within 10 points). A cited
+  item prints its points (3 / 2 / 1, the TFER weight) in its OUT box; they
+  must be the item's weight and add up to 100 - TOTAL SCORE, every item must
+  carry exactly one of OUT / IN / NO / NA (item 47, Other Violations, may
+  be left blank) and the report's date must be the listed one, else the
+  report is unread: logged, never held, since it is the county's record and
+  reads the same next time (a grid nobody filled in is the one shape seen,
+  1 in 200). A report that does not download is held. No inspector's words
+  are published (page 2 of the packet is not online): a line is the item's
+  title, plus "Corrected on site." or "Repeat violation." from the COS and R
+  boxes; the pest and sewage items ship in the registered wording. The
+  district's score ships (`SOURCE_TIER_SOURCES`); the weights only label the
+  lines. Routine visits only ('Compliance' follow-ups print NS; opening,
+  walk-through and field visits are other forms). A long name runs into
+  the 'Physical Address:' label on the same text run and is split on the
+  labels (`BRZ_LABEL_SPLIT_RE`); a campus address with no street takes the
+  permit list's. Names of the person in charge and the inspectors are on
+  the report and never shipped. Arena and stadium stands go by name. Every
+  run re-reads `BRZ_REREAD_DAYS` (14). Sample (2026-12-01 on, 175 permits):
+  206 routine visits, 203 read (two printed no score, one item unmarked); A
+  169, B 29, C 5. Tests: `tests/test_brazos.py`.
 - **New Braunfels and Seguin TX publish a score per inspection and nothing
   else** (2026-12-11, Sundays). **New Braunfels** (`fetch_new_braunfels`,
   `NB_`, group 'New Braunfels', slug `newbraunfels`): the city's restaurant
