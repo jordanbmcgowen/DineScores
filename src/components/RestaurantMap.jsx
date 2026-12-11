@@ -4,7 +4,7 @@ import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
 import { inkMetrics, opticalShift } from '../letterCentering.js';
 import LocateControl from '../locateControl.js';
-import { cellsGeojson, cellDonutProps, cellDonutCenter, AGGREGATE_MAX_ZOOM } from '../mapCells.js';
+import { cellsGeojson, cellDonutProps, cellDonutCenter, AGGREGATE_MAX_ZOOM, donutPosKey } from '../mapCells.js';
 import { buildBasemapStyle, basemapVisibility, OFM_GLYPHS_URL } from '../basemap/style.js';
 import positronStyle from '../basemap/openfreemap-positron.json';
 import darkStyle from '../basemap/openfreemap-dark.json';
@@ -568,16 +568,6 @@ export default function RestaurantMap({
     // id-keyed donuts blink out and back on every merge. A position key
     // survives re-clustering, and the donut at that spot just has its
     // contents redrawn in place as its count converges.
-    const donutPosKey = (coords, zb, used) => {
-      // ~64px grid cells at the current integer zoom (world is 256*2^z px)
-      const scale = Math.pow(2, zb) * 4;
-      const x = ((coords[0] + 180) / 360) * scale;
-      const latRad = (coords[1] * Math.PI) / 180;
-      const y = (0.5 - Math.log(Math.tan(Math.PI / 4 + latRad / 2)) / (2 * Math.PI)) * scale;
-      let key = `${zb}:${Math.round(x)}:${Math.round(y)}`;
-      while (used[key]) key += '+'; // two clusters in one cell: distinct keys
-      return key;
-    };
 
     const updateDonuts = () => {
       const cache = donutsRef.current.byPos;
@@ -602,7 +592,7 @@ export default function RestaurantMap({
         seenClusters[fid] = true;
         const props = cellsMode ? { ...cellDonutProps(raw), cluster_id: raw.cluster_id } : raw;
         const coords = cellsMode ? cellDonutCenter(raw, f.geometry.coordinates) : f.geometry.coordinates;
-        const key = (cellsMode ? 'g' : 'r') + donutPosKey(coords, zb, seen);
+        const key = donutPosKey(coords, zb, seen, cellsMode ? 'g' : 'r');
         const sig = `${props.point_count}|${props.safe || 0}|${props.good || 0}|${props.caution || 0}|` +
           `${props.avoid || 0}|${donutRadius(props.point_count, minR)}`;
         let entry = cache[key];

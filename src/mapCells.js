@@ -232,6 +232,25 @@ export function cellsGeojson(cells) {
 }
 
 /**
+ * A donut's key in the marker cache: its position quantized to ~64px squares
+ * at the integer zoom `zb` (the world is 256 * 2^z px), so a donut survives
+ * re-clustering in place. `used` holds the keys taken in this pass; a second
+ * donut in one square gets '+' appended. The prefix ('r' records, 'g' cells)
+ * is part of the key the check reads: until 2026-12-11 it was added after
+ * the check, so two donuts in one square shared a key and the second
+ * replaced the first (half of Atlanta's 5 km cells had no donut at zoom 10).
+ */
+export function donutPosKey(coords, zb, used, prefix = '') {
+  const scale = Math.pow(2, zb) * 4;
+  const x = ((coords[0] + 180) / 360) * scale;
+  const latRad = (coords[1] * Math.PI) / 180;
+  const y = (0.5 - Math.log(Math.tan(Math.PI / 4 + latRad / 2)) / (2 * Math.PI)) * scale;
+  let key = `${prefix}${zb}:${Math.round(x)}:${Math.round(y)}`;
+  while (used[key]) key += '+';
+  return key;
+}
+
+/**
  * Where a rendered cells feature's donut goes, [lng, lat]: a cluster of
  * cells at its restaurants' mean position (the summed wx / wy over the
  * total), a lone cell where it is.

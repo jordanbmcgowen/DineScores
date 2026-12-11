@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   showCells, filterCells, countInBounds, boxCovered, cellsGeojson, cellDonutProps, AGGREGATE_MAX_ZOOM,
   FINE_ONLY_ZOOM, CELL_LEVELS, cellLevelForZoom, tilesForBounds, tilesCover, composeCells, trimTiles,
-  tileKey, cellDonutCenter, MAX_TILES_PER_LEVEL,
+  tileKey, cellDonutCenter, MAX_TILES_PER_LEVEL, donutPosKey,
 } from '../src/mapCells.js';
 import { CELL_LEVELS as API_LEVELS, parseCellRequest } from '../functions/api/map-cells.js';
 
@@ -175,3 +175,17 @@ assert.ok(q('level=1&tile=0,90').error, 'level 1 tiles are 2 degrees: 90 is past
 assert.deepEqual(q('level=1&tile=-45,-90'), { level: 1, ty: -45, tx: -90 });
 
 console.log('map cells: ok');
+
+// Two donuts in one 64px square get two keys, with the mode prefix in the key
+{
+  const used = {};
+  const k1 = donutPosKey([-84.39, 33.75], 10, used, 'g');
+  used[k1] = true;
+  const k2 = donutPosKey([-84.391, 33.751], 10, used, 'g');
+  assert.ok(k1.startsWith('g10:'));
+  assert.notEqual(k1, k2, 'the second donut in a square is not dropped');
+  used[k2] = true;
+  assert.notEqual(donutPosKey([-84.3905, 33.7505], 10, used, 'g'), k2);
+  assert.notEqual(donutPosKey([-84.39, 33.75], 10, {}, 'r'), k1, 'records and cells keys differ');
+  console.log('donut keys: ok');
+}
