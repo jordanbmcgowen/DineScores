@@ -52,6 +52,12 @@ on:
           Bucket-mode search terms to measure on the slugs instead of
           sampling them (space separated; rows per term and day, cap hits)
         default: ''
+      relay_url:
+        description: >-
+          Relay to probe through instead of the live one (a branch preview's
+          https://<alias>.dinescores.pages.dev/api/relay, to try a new host on
+          the allowlist before it merges). Empty = the live relay.
+        default: ''
 
 jobs:
   mhd-tenants:
@@ -102,8 +108,8 @@ jobs:
     env:
       PORTAL_PROXY_URL: ${{ secrets.PORTAL_PROXY_URL }}
       # The site's relay function is the default (see refresh-data.yml); the
-      # secrets only override it.
-      PORTAL_RELAY_URL: ${{ secrets.PORTAL_RELAY_URL || 'https://dinescores.com/api/relay' }}
+      # secrets only override it, and the relay_url input overrides both.
+      PORTAL_RELAY_URL: ${{ inputs.relay_url || secrets.PORTAL_RELAY_URL || 'https://dinescores.com/api/relay' }}
       PORTAL_RELAY_TOKEN: ${{ secrets.PORTAL_RELAY_TOKEN }}
     steps:
       - name: Mint a relay credential (GitHub OIDC) when no static token is set
@@ -171,6 +177,13 @@ jobs:
           probe "Wichita Falls Hedgerow portal" 'https://wfeh-portal.hedgerowsoftware.com/'
           probe "Paragon Inspections Online (Missoula)" 'https://www.inspectionsonline.us/foodsafety/mtmissoulamissoula/search.htm'
           probe "MHD Montana page" 'https://inspections.myhealthdepartment.com/montana'
+          # Refresh sources that failed from runners in December 2026: Marion
+          # County IN and Oklahoma time out connecting (both are on the relay's
+          # allowlist since), Baltimore and HealthSpace time out mid-list.
+          probe "Marion County IN licence site" 'https://hhcwebfood.hhcorp.org/'
+          probe "Oklahoma inspection search" 'https://www.phin.state.ok.us/inspections/'
+          probe "Baltimore City portal" 'https://baltimoreportal.jadian.com/'
+          probe "HealthSpace Milwaukee" 'https://healthinspection.healthspace.com/clients/wi/Milwaukee/Web.nsf/module_facilities.xsp?module=Food'
           if [ -n "$PORTAL_PROXY_URL" ]; then
             echo "PORTAL_PROXY_URL is configured — repeating the blocked-portal probes through it"
             mhd_search " via proxy" -x "$PORTAL_PROXY_URL"
@@ -196,6 +209,9 @@ jobs:
             # which the portal builds on request (~20 s the first time): this
             # is the one relayed request that slow. Expect HTTP 200 and %PDF.
             relay "MHD Montana printable via relay" 'https://inspections.myhealthdepartment.com/montana/print/?task=getPrintable&path=montana&pKey=A8098F4F-EFE4-4ADC-9476-35A4870FA27C,A8098F4F-EFE4-4ADC-9476-35A4870FA27C'
+            relay "Marion County IN licence site via relay" 'https://hhcwebfood.hhcorp.org/'
+            relay "Marion County IN licence list (8 MB) via relay" 'https://hhcwebfood.hhcorp.org/Accela/GetMapRecords' --max-time 120
+            relay "Oklahoma inspection search via relay" 'https://www.phin.state.ok.us/inspections/'
             echo "A 403 here with a 200 direct from a non-GitHub host means the"
             echo "portal refused Cloudflare's TLS fingerprint, not the IP."
           else
