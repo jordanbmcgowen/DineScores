@@ -1103,6 +1103,16 @@
    },
    "latest": "2026-12-04"
   },
+  "University Park TX": {
+   "last_run": {
+    "at": "2026-12-11",
+    "detail": "source's own newest row is 2026-07-16 (148d old); nothing newer published",
+    "latest": "2026-07-16",
+    "records": 89,
+    "status": "ok"
+   },
+   "latest": "2026-07-16"
+  },
   "Ventura County": {
    "last_run": {
     "at": "2026-12-10",
@@ -1195,7 +1205,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261211T041923Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261211T042547Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1206,51 +1216,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1282,
-    "regex": 490
+    "jev": 41,
+    "regex": 246
    },
    "summary": {
-    "jev": 1667,
-    "regex": 105
+    "jev": 249,
+    "regex": 38
    }
   },
-  "distinct_texts": 1744,
-  "elapsed_s": 51.6,
+  "distinct_texts": 266,
+  "elapsed_s": 49.3,
   "f_vs_regex": {
-   "agree": 755,
-   "jev_only": 0,
-   "regex_only": 1
+   "agree": 82,
+   "jev_only": 1,
+   "regex_only": 0
   },
-  "lines": 1772,
-  "lines_with_judgment": 1772,
+  "lines": 287,
+  "lines_with_judgment": 287,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 239,
+   "hazard_not_asked": 217,
    "hazard_verified_alone": 20,
-   "input_tokens": 563966,
-   "latency_max": 0.16312909126281738,
-   "latency_total": 5.196715831756592,
-   "lines_asked": 349,
-   "lines_cached": 1395,
+   "input_tokens": 385477,
+   "latency_max": 0.2983095645904541,
+   "latency_total": 8.732866287231445,
+   "lines_asked": 266,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 349,
+   "lines_judged": 266,
    "mode": "decide",
-   "output_tokens": 136679,
+   "output_tokens": 103300,
    "questions_asked": {
     "category": 0,
-    "hazard": 110,
-    "summary": 349
+    "hazard": 49,
+    "summary": 266
    },
    "request_failures": 0,
-   "requests": 50
+   "requests": 43
   },
   "record_errors": 0,
-  "records": 1818,
-  "records_with_violations": 756,
+  "records": 89,
+  "records_with_violations": 83,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2044,6 +2054,10 @@
   "DC Health": {
    "group": "dc",
    "latest": "2026-11-24"
+  },
+  "Dallas County HHS (University Park)": {
+   "group": "University Park TX",
+   "latest": "2026-07-16"
   },
   "Dallas Health Dept": {
    "group": "DFW",
