@@ -223,10 +223,11 @@ The full review behind these rules: `docs/grading-review-2026-11-27.md`.
 ## What it costs to build and run
 
 Short version: the data is free public records, so running the site costs
-about $9 a month. The real cost was building it, and that was AI tokens, not
-infrastructure. The token numbers are measured: Claude Code records each cloud
-session's token counts and their price at API list rates, and the table adds
-them up.
+about $9 a month (about $26 if the code were in a private repository, where
+GitHub charges for the automation it runs free for public ones). The real
+cost was building it, and that was AI tokens, not infrastructure. The token
+numbers are measured: Claude Code records each cloud session's token counts
+and their price at API list rates, and the table adds them up.
 
 ### Building it (one time)
 
@@ -235,7 +236,7 @@ them up.
 | AI coding tokens (Claude Code) | **3.76 billion tokens** | Measured over the 49 Claude Code cloud sessions since August 2026 that record a token split: 3.61 billion cached context re-reads, 121 million written to cache, 6.2 million fresh input and 22.2 million output (the code and docs actually written). Five July sessions record only a cost ($244, included in the dollar figure below). |
 | Same tokens at API list prices | **$3,361** | Measured: the sum of the recorded cost of all 54 DineScores sessions, July to December 2026. The three biggest (the late-October source expansion, the October weekly-refresh rebuild, the November Texas and Montana expansion) are $1,920 of it. On a flat-rate Claude plan the actual spend is the plan fee. Not counted: February to June 2026 (the first 102 of 353 commits), when sessions recorded no usage or the work was done outside Claude Code. Estimate for those months: roughly 300 million tokens and $300 (range 200 to 500 million, $200 to $500), scaled from the measured months by lines of code changed (13.5k then against 174k since July, about 8%). |
 | Violation reader (Jev): reading each distinct violation sentence once | **~$162** | Measured: 1,019,707 distinct inspector sentences read so far (counted from the committed cache, 2026-12-06), the first 816,139 at $0.000162 each (`docs/jev-shadow-report.md`) and the rest at $0.000149 (the 2026-12-06 run's tokens). Most of it is history backfills of new sources: about 600,000 sentences between Nov 29 and Dec 6. A sentence that repeats, on another inspection or in a later week, comes from the cache and is never paid for again. The shadow and pilot runs that set it up cost $5.81. Since 2026-12-06 each new sentence costs about 60% less (estimate, `docs/jev-cost-2026-12.md`). |
-| Initial scrape and history backfills | **$0** | Every source is a free public portal or open-data API. The backfills ran on GitHub Actions, which is free for public repositories: 292 workflow runs, about 180 runner hours since March 2026 (measured from the Actions history). |
+| Initial scrape and history backfills | **$0** | Every source is a free public portal or open-data API. The backfills ran on GitHub Actions, which is free for public repositories: 555 workflow runs, 14,844 billed runner minutes (about 247 hours) from March to 2026-12-11, measured from every job's start and end time. On a private repository that would have been about $58 (see *If the repository were private* below). |
 | Geocoding the first ~650k places | **$0** | Census geocoder, OpenStreetMap Nominatim and Photon, all free (rate-limited to about one lookup a second). |
 
 ### Running it (ongoing)
@@ -243,13 +244,36 @@ them up.
 | Item | Per month | Basis |
 |---|---|---|
 | Cloudflare Workers Paid (Pages, Functions, D1) | **$5** | Actual plan since Sept 2026, when the database outgrew the free tier's 500 MB. D1 storage, reads and writes stay inside the plan's included 5 GB, 25 billion rows read and 50 million rows written. |
-| GitHub Actions (weekly refresh, daily Orange County poll, twice-weekly map pins) | **$0** | About 4,000 runner minutes a month (measured: three refreshes a week of 2 to 5 hours each). Free on a public repo; on a private one this would be roughly $25 a month (estimate at GitHub's per-minute Linux rate). |
+| GitHub Actions (refreshes, Orange County poll, map and storefront pins, Source QA, tests) | **$0** | About 5,200 runner minutes a month for the scheduled jobs, 11,500 while storefront pins run daily (measured job times, below). Free because the repository is public; private, it would be about $17 a month, see below. |
 | Jev violation reader | **~$3** | About 10,000 new distinct sentences in a week with no backfill (measured from the cache, October to November 2026), $1.50 a week at the measured $0.000149 a sentence; since 2026-12-06 a run asks fewer questions per sentence, about $0.00006 (estimate), so about $0.60 a week. Sentences already read come from the cache. A backfill of a new source adds about $6 per 100,000 new sentences. |
 | Geocoding new places | **$0** | Same free services as above. |
 | Map tiles | **$0** | OpenFreeMap vector tiles, no key or quota (CARTO would have been up to $500 a month past 1M tile requests). |
 | Analytics, Search Console | **$0** | Google Analytics 4 and Search Console are free. |
 | Domain | **~$1** | Estimate, ~$12 a year for a .com. |
 | **Total** | **~$9 a month** | Plus any AI coding time spent adding new sources. |
+
+### If the repository were private
+
+GitHub gives a public repository its Actions minutes, artifact storage,
+branch protection and secret scanning for free. The same work in a private
+repository, at GitHub's 2026 prices ($0.006 a minute on a standard Linux
+runner, $0.010 Windows, $0.062 macOS; minutes measured from every job of the
+repository's 555 workflow runs, each rounded up to the minute as GitHub
+bills):
+
+| Item | Per month | Basis |
+|---|---|---|
+| Actions minutes, scheduled jobs | **~$13** | About 5,200 minutes a month, $31 at list price, less the $18 of compute GitHub Pro includes (per account, shared with any other private repository). Measured from recent runs: refreshes of 75 to 260 minutes three times a week, 190 on average (2,500 a month), storefront pins 245 on Mondays (1,050), map pins 70 twice a week (600), Source QA 130 on Saturdays (560), pull request tests and seed loads (290), the Orange County poll 6 six days a week (150). While storefront pins run daily for their first pass, as now, it is 11,500 minutes ($69 at list price, $51 after the $18). |
+| GitHub Pro | **$4** | Needed to keep the force-push block on `main`: protected branches in a private repository need Pro (personal account) or Team. Pro also raises the included compute from $12 to $18, so it pays for itself here. Without it: about $19 for the minutes alone. |
+| Artifact storage | **$0** | 0.41 GB stored on 2026-12-11, most of it a 193 MB database export kept three days, against 1 GB included with Pro. Past that, $0.25 per GB a month. |
+| Secret scanning and push protection (optional) | **$23** | Free on a public repository and on here since 2026-11-28. Private, it needs the repository moved to an organization on GitHub Team ($4 a user, which then replaces Pro) plus Secret Protection ($19 per active committer; one here). Brings the total to about $36. |
+| **Total** | **~$17 a month** | Steady state with Pro, about $36 with secret scanning. About $55 ($74) while storefront pins run daily. |
+
+For scale: the last 30 days, the heaviest month of history backfills, used
+13,210 minutes, $80 at list price. Everything since March is 14,844 minutes,
+$90 at list price, or about $58 on the free plan after each month's $12 of
+included compute (March to October fit inside it; November cost $6,
+December so far $52).
 
 Adding a new city or county is where money goes now: each batch of sources
 is a Claude Code session to survey them, write and test the fetchers and run
