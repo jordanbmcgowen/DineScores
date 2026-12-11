@@ -118,7 +118,8 @@ Victoria County TX (Victoria, Cuero, Yoakum, Port Lavaca, Edna), each from
 its department's weekly report PDFs (since 2026-12-11)
 and Brazos County TX (Bryan, College Station, Navasota; the district's
 report PDFs, since 2026-12-11)
-and New Braunfels and Seguin TX (each city's scores, since 2026-12-11)
+and New Braunfels, Seguin, Rowlett and Nacogdoches TX (each city's
+scores, since 2026-12-11)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -265,7 +266,7 @@ Cloudflare Pages builds on deploy, serves public/
   before their lines were). For a department that publishes scores only
   (Arlington, El Paso, Williamson County, Waco, Denton, Lewisville, San
   Bernardino County, Alabama, Albuquerque, Somerset County NJ, New
-  Braunfels, Seguin, Louisville outside its failed inspections) the note says the department does not
+  Braunfels, Seguin, Rowlett, Nacogdoches, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
   (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
@@ -971,8 +972,8 @@ read yet. The ones worth building next:
 - **Galveston County** (Salesforce guest endpoint, scores only, posting
   looked stalled), **Bell County** (Killeen/Temple: weekly PDFs, weeks
   late; shipped 2026-12-11), **Brazos County** (shipped 2026-12-11),
-  **Nacogdoches / Rowlett** (small score-only sources; New Braunfels and
-  Seguin shipped 2026-12-11),
+  **New Braunfels / Seguin / Nacogdoches / Rowlett** (small score-only
+  sources; shipped 2026-12-11),
   **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML; its
   robots.txt asks AI crawlers to stay out, an owner decision).
 - Hawaii statewide ('soh') and Platte County MO (Paragon,
@@ -1291,7 +1292,7 @@ read yet. The ones worth building next:
   tolerate ~10k/day at `MHD_DELAY=3`).
 - **data.js compact field names**: `n`ame, `a`ddress, `c`ity, `s`tate,
   `z`ip, `lt`/`ln` coords, `d`ate, `os` official score (the department's
-  own number: 0-100, or points AGAINST the place for the 29 sources
+  own number: 0-100, or points AGAINST the place for the 31 sources
   `src/officialScore.js` lists, McKinney's 0 demerits being a perfect
   visit; the card, restaurant page and `/api/v1` `official_score_kind` say
   which since 2026-12-11, when it read "Official score 0"; a new source
@@ -3921,6 +3922,35 @@ read yet. The ones worth building next:
   Required is carried in `results`, never a cap). First read: 1,595
   inspections, A 1,406, B 165, C 18, F 6. Tests:
   `tests/test_new_braunfels.py`, `tests/test_seguin.py`.
+- **Rowlett and Nacogdoches TX keep their scores in a Google Sheet**
+  (2026-12-11, Sundays), read whole every run with nothing held. Each
+  sheet's id is read from the city's page every run (a new upload changes
+  it; the id in the code is used only when the page cannot be reached, and
+  a page with no sheet link raises). `source_url` is the city's page, listed
+  in `SEARCH_PAGES`. **Rowlett** (`fetch_rowlett`, `RWL_`, slug `rowlett`,
+  metro 'DFW'): the workbook export (`export?format=xlsx`, read by
+  `_xlsx_rows(sheet=)` over `_xlsx_sheet_paths`) has a tab per year, a row
+  per place and up to four Date / Score pairs (2023: one 'Inspection Date' /
+  'Score'); dates are sheet serials (`_sheet_cell_dates`, epoch 1899-12-30),
+  a few typed as text, once two visits in one cell. The score is the city's
+  0-100, shipped as it is. Rows with no name are the staff's totals. A tab
+  named a year with another header raises; a date outside its tab's year is
+  skipped. Every run re-ships `RWL_REREAD_DAYS` (180): staff type visits in
+  late. 'Company DBA Trade Name' ships the trade name (`_sheet_trade_name`),
+  and visits of one name at one house number and street take the newest
+  visit's spelling (`_rwl_place_key`: '3001 Lakeview' in 2024, '3001
+  Lakeview Parkway' since). First read: 1,118 inspections since 2023-01, 250
+  places, A 872, B 177, C 58, F 11 (all by score). **Nacogdoches** (`fetch_nacogdoches`, `NAC_`, slug
+  `nacogdoches`): the published CSV is one row per place with its LATEST
+  visit (a snapshot, history builds from the runs) and the Texas form's
+  demerits: score = 100 - demerits, `original_score` the demerits (in
+  `src/officialScore.js`). The header row is hand-typed (a date over the
+  names); the other three column names are checked. Food trucks, roadside
+  and mobile vendors go by type, 'INVALID PERMIT' names and rows with no
+  demerits ship nothing. Every run re-ships `NAC_REREAD_DAYS` (60). First
+  read: 207 inspections, A 168, B 38, C 1. Smoke and vape shops, pharmacies
+  and dollar stores go by `SGN_EXCLUDED_NAME_RE` in both. Tests:
+  `tests/test_rowlett_nacogdoches.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail

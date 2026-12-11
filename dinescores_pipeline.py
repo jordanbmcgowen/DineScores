@@ -4847,10 +4847,10 @@ FL_WORKBOOK_COLUMNS = {
 }
 
 
-def _xlsx_rows(content):
-    """The first worksheet of an .xlsx file as lists of cell texts, streamed
-    (DBPR's statewide workbook expands to hundreds of MB). Cell positions
-    are kept: an empty cell is ''. Stdlib only."""
+def _xlsx_rows(content, sheet='xl/worksheets/sheet1.xml'):
+    """A worksheet of an .xlsx file (the first by default) as lists of cell
+    texts, streamed (DBPR's statewide workbook expands to hundreds of MB).
+    Cell positions are kept: an empty cell is ''. Stdlib only."""
     import io
     import zipfile
     import xml.etree.ElementTree as ET
@@ -4863,7 +4863,7 @@ def _xlsx_rows(content):
                     if el.tag == ns + 'si':
                         strings.append(''.join(t.text or '' for t in el.iter(ns + 't')))
                         el.clear()
-        with book.open('xl/worksheets/sheet1.xml') as source:
+        with book.open(sheet) as source:
             sheet_data = None
             for event, el in ET.iterparse(source, events=('start', 'end')):
                 if event == 'start' and el.tag == ns + 'sheetData':
@@ -21629,7 +21629,7 @@ SGN_SUFFIX_RE = re.compile(r",?\s+(?:l\.?\s?l\.?\s?c|inc|ltd|l\.?p|corp)\.?\s*$"
 SGN_EXCLUDED_NAME_RE = re.compile(
     r"\b(?:smoke ?shop|smoke (?:and|&) vape|smokers|vap(?:e|or|etastic)\w*|tobacco|cigars?|puff|botanicals?|"
     r"glass gallery|dollar (?:general|tree)|family dollar|walgreens?|cvs|ross dress|marshalls|bealls|"
-    r"goodwill|gnc|general nutrition|office depot|home depot|tractor supply|canteen|farmer'?s fridge|"
+    r"goodwill|gnc|general nutrition|office depot|home depot|ace hardware|tractor supply|canteen|farmer'?s fridge|"
     r"micro ?markets?|comfort inn|days inn|hampton inn|holiday inn|la quinta|towneplace|inn (?:&|and) suites|"
     r"(?:volleyball|baseball|softball|football|soccer)(?: (?:association|league|club|complex))?$|little league)\b",
     re.I)
@@ -21951,6 +21951,453 @@ def fetch_seguin(since_date=None, limit=None):
     elif not limit:
         _note_source_lag(SGN_GROUP, max((r['inspection_date'] for r in records), default='') or newest_layer)
     log.info(f"Seguin: {len(records)} inspections (layer newest {newest_layer or 'n/a'})")
+    return records
+
+
+# ─── ROWLETT, TX (the city's Google Sheet of scores) ────────────────────────
+# City of Rowlett Environmental Health (~65k people, Dallas and Rockwall
+# counties). The city's Food Establishment Health Scores page (RWL_PAGE)
+# links one Google Sheet, an uploaded workbook the staff keep by hand: a tab
+# per year (2023-2026, and an empty 2027 tab since 2026-12), one row per
+# establishment (name and street; no town, ZIP, id or coordinates) and its
+# visits of that year as up to four Date / Score column pairs (the 2023 tab:
+# one 'Inspection Date' / 'Score'). Dates are sheet serial numbers, a few
+# typed as text ('12/10/25'), once two visits in one cell ('8/6/24  9/9/24'
+# over '92   82'). The score is the city's 0-100 Texas-form score (59-100
+# seen). Under each tab staff keep their totals ('Average scores', 'Total
+# Needed', 'Completed'): rows with no name, never read. No violations are
+# published. Probed 2026-12-11: 1,170 inspections of 279 places since
+# 2023-01, about five a week, newest the day before.
+#
+# The workbook is exported whole (`export?format=xlsx`, ~130 KB) every run.
+# Its id is read from the city's page each run, since uploading a new copy
+# changes it; RWL_SHEET_ID is used only when the page cannot be reached, and
+# a page that answers without a sheet link raises. A year tab whose header is
+# not one of the two known layouts raises, as does a workbook with fewer
+# than RWL_MIN_ROWS visits. Each run ships the visits dated within
+# RWL_REREAD_DAYS (staff type visits in late) or since since_date; nothing is
+# held. A date outside its tab's year or in the future, an unreadable cell
+# and a score outside 30-100 are typing slips and are skipped. Identity:
+# source_id is the place's id plus the date; two scores of one place and day
+# ship worst first (_tx_same_day_suffixes). Smoke and vape shops go by name
+# (SGN_EXCLUDED_NAME_RE), schools ship tagged.
+RWL_PAGE = 'https://www.rowletttx.gov/164/Food-Establishment-Health-Scores'
+RWL_SHEET_ID = '1Nmjv_FBmVAhXO7ruzY90d4zuN3-oze0p'       # the sheet linked on 2026-12-11
+RWL_EXPORT = 'https://docs.google.com/spreadsheets/d/{id}/export?format=xlsx'
+RWL_SOURCE = 'City of Rowlett Environmental Health'
+RWL_GROUP = 'Rowlett'
+RWL_REREAD_DAYS = 180
+RWL_TEST_WINDOW_DAYS = 60
+RWL_MIN_ROWS = 300                    # 1,170 visits on 2026-12-11
+RWL_MIN_SCORE = 30
+GSHEET_ID_RE = re.compile(r'docs\.google\.com/spreadsheets/d/(e/2PACX-[A-Za-z0-9_-]+|[A-Za-z0-9_-]{20,})')
+EXCEL_EPOCH = datetime(1899, 12, 30)
+
+
+def _gsheet_get(url, label):
+    """GET a city page or a Google Sheets export (bytes), with the DFW retry
+    ladder: 429/5xx and timeouts are retried, any other status raises."""
+    last, attempt = '', 0
+    for attempt in range(1, DFW_HOLE_RETRIES + 1):
+        try:
+            r = requests.get(url, headers={'User-Agent': CHROME_UA}, timeout=DFW_HOLE_TIMEOUT)
+        except requests.exceptions.SSLError as e:
+            raise RuntimeError(f'{label}: TLS verification failed for {url}: {e}')
+        except requests.RequestException as e:
+            last, r = f'{type(e).__name__}: {e}', None
+        if r is not None:
+            if r.status_code == 200:
+                return r.content
+            if r.status_code not in DFW_HOLE_RETRY_STATUSES:
+                raise RuntimeError(f'{label}: HTTP {r.status_code} from {url}')
+            last = f'HTTP {r.status_code}'
+        if attempt >= DFW_HOLE_RETRIES or _past_deadline():
+            break
+        time.sleep(DFW_HOLE_BACKOFF * attempt)
+    raise RuntimeError(f'{label}: {last} after {attempt} attempt(s) ({url})')
+
+
+def _gsheet_id_from_page(page_url, fallback, label):
+    """The Google Sheet id a city page links. The fallback id when the page
+    cannot be reached (logged); a page that answers without any sheet link
+    raises: the city took the scores down or moved them."""
+    try:
+        page = _gsheet_get(page_url, label + ' page').decode('utf-8', 'replace')
+    except RuntimeError as e:
+        log.warning(f'  {label}: city page unreadable ({e}); using the known sheet id')
+        return fallback
+    ids = list(dict.fromkeys(GSHEET_ID_RE.findall(page)))
+    if not ids:
+        raise RuntimeError(f'{label}: the city page links no Google Sheet any more ({page_url})')
+    if len(ids) > 1:
+        log.warning(f'  {label}: the city page links {len(ids)} sheets; reading the first ({ids[0]})')
+    if ids[0] != fallback:
+        log.warning(f'  {label}: the city page links a new sheet id {ids[0]} (was {fallback})')
+    return ids[0]
+
+
+SHEET_DBA_RE = re.compile(r'\s+(?:d\.?/?b\.?/?a\.?|doing business as)\s+', re.I)
+
+
+def _sheet_trade_name(name):
+    """'Azin Enterprises Inc. DBA Red Corner' -> 'Red Corner': a name typed
+    as '<company> DBA <trade name>' ships the trade name."""
+    parts = SHEET_DBA_RE.split(name or '')
+    return parts[-1].strip(' ,.-') if len(parts) > 1 and parts[-1].strip(' ,.-') else name
+
+
+def _xlsx_sheet_paths(content):
+    """[(tab name, worksheet path)] of an .xlsx file, in tab order."""
+    ns = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
+    rel_ns = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
+    with zipfile.ZipFile(io.BytesIO(content)) as book:
+        workbook = ET.fromstring(book.read('xl/workbook.xml'))
+        rels = ET.fromstring(book.read('xl/_rels/workbook.xml.rels'))
+    targets = {r.get('Id'): r.get('Target') or '' for r in rels}
+    out = []
+    for sheet in workbook.iter(ns + 'sheet'):
+        target = targets.get(sheet.get(rel_ns), '').lstrip('/')
+        if not target:
+            continue
+        out.append((sheet.get('name') or '', target if target.startswith('xl/') else 'xl/' + target))
+    return out
+
+
+def _sheet_cell_dates(raw, base_year=None):
+    """A date cell -> [YYYY-MM-DD]: a sheet serial number, or one or more
+    'M/D/YY(YY)' texts separated by spaces. [] when any part is unreadable."""
+    raw = ' '.join(str(raw or '').split())
+    if not raw:
+        return []
+    if re.fullmatch(r'\d+(?:\.\d+)?', raw):
+        serial = float(raw)
+        if not 20000 < serial < 80000:
+            return []
+        return [(EXCEL_EPOCH + timedelta(days=int(serial))).strftime('%Y-%m-%d')]
+    out = []
+    for token in raw.replace(',', ' ').split():
+        m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})', token)
+        if not m:
+            return []
+        year = int(m.group(3)) + (2000 if len(m.group(3)) == 2 else 0)
+        try:
+            out.append(datetime(year, int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d'))
+        except ValueError:
+            return []
+    return out
+
+
+def _sheet_cell_numbers(raw):
+    """A score cell -> [numbers]: one number, or several separated by spaces."""
+    out = []
+    for token in ' '.join(str(raw or '').split()).replace(',', ' ').split():
+        try:
+            out.append(float(token))
+        except ValueError:
+            return []
+    return out
+
+
+def _rwl_pairs(header):
+    """The (date column, score column) pairs of a year tab's header, or None
+    when the header is not a known layout."""
+    cells = [' '.join(str(c or '').split()).lower() for c in header]
+    if len(cells) < 4 or cells[0] != 'establishment name' or cells[1] != 'address':
+        return None
+    pairs = [(i, i + 1) for i in range(2, len(cells) - 1)
+             if cells[i] in ('date', 'inspection date') and cells[i + 1] == 'score']
+    return pairs or None
+
+
+def _rwl_place_key(name, address):
+    """A Rowlett place across spellings: its name's letters and digits, the
+    house number and the first word of the street."""
+    words = re.findall(r'[a-z0-9]+', address.lower())
+    return (re.sub(r'[^a-z0-9]', '', name.lower()), tuple(words[:2]))
+
+
+def fetch_rowlett(since_date=None, limit=None):
+    """
+    Fetch Rowlett, TX inspection scores from the city's Google Sheet (see the
+    section notes): the whole workbook every run, the visits dated in the
+    window shipped. With a since_date the window never starts later than
+    RWL_REREAD_DAYS ago; without one, the last RWL_TEST_WINDOW_DAYS when
+    `limit` is set (test mode), else every visit. Oldest first; `limit`
+    keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    today = datetime.now().strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=RWL_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=RWL_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else '2000-01-01')
+    log.info(f"Fetching Rowlett data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(RWL_GROUP, 'skipped', 'fetch deadline reached before the sheet was read')
+        return []
+    sheet_id = _gsheet_id_from_page(RWL_PAGE, RWL_SHEET_ID, 'Rowlett')
+    content = _gsheet_get(RWL_EXPORT.format(id=sheet_id), 'Rowlett workbook')
+    if not content.startswith(b'PK'):
+        raise RuntimeError(f'Rowlett: the sheet export is not a workbook ({content[:60]!r}); not shipping')
+    built, raw, seen, newest, total = [], [], {}, '', 0
+    skipped = defaultdict(int)
+    for tab, path in _xlsx_sheet_paths(content):
+        tab = tab.strip()
+        if not re.fullmatch(r'20\d\d', tab):
+            log.info(f"  Rowlett: tab {tab!r} is not a year; not read")
+            continue
+        rows = iter(_xlsx_rows(content, sheet=path))
+        header = next(rows, [])
+        pairs = _rwl_pairs(header)
+        if not pairs:
+            raise RuntimeError(f'Rowlett: tab {tab} has an unknown header {header[:12]!r}; not shipping')
+        for row in rows:
+            row = row + [''] * (pairs[-1][1] + 1 - len(row))
+            raw_name = ' '.join(str(row[0] or '').split())
+            raw_address = ' '.join(str(row[1] or '').split())
+            if not raw_name:
+                continue                                   # staff's totals under the list
+            for dc, sc in pairs:
+                if not str(row[dc]).strip() and not str(row[sc]).strip():
+                    continue
+                dates, scores = _sheet_cell_dates(row[dc]), _sheet_cell_numbers(row[sc])
+                if not dates or len(dates) != len(scores):
+                    skipped['unreadable date or score cell'] += 1
+                    continue
+                for insp_date, score in zip(dates, scores):
+                    if insp_date[:4] != tab or insp_date > today:
+                        skipped['date outside its year or in the future (typing slip)'] += 1
+                        continue
+                    total += 1
+                    newest = max(newest, insp_date)
+                    if insp_date < since:
+                        continue
+                    score = int(round(score))
+                    if not RWL_MIN_SCORE <= score <= 100:
+                        skipped['score out of range (typing slip)'] += 1
+                        continue
+                    name, address = _sheet_trade_name(_wm_title(raw_name)), _wm_address(raw_address)
+                    if not address:
+                        skipped['no address'] += 1
+                        continue
+                    if SGN_EXCLUDED_NAME_RE.search(name):
+                        skipped['not a food business (by name)'] += 1
+                        continue
+                    kind = institution_kind(name, state='TX')
+                    if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+                        skipped['jail, pantry or concession stand'] += 1
+                        continue
+                    raw.append((name, address, insp_date, score, kind))
+    # One place is typed differently from tab to tab ('3532 Lakeview' and
+    # '3532 Lakeview Parkway', 'QuikTrip (west)' and '(West)'): visits of one
+    # name at one house number and street take the newest visit's spelling.
+    newest_spelling = {}
+    for name, address, insp_date, score, kind in sorted(raw, key=lambda v: v[2]):
+        newest_spelling[_rwl_place_key(name, address)] = (name, address)
+    for name, address, insp_date, score, kind in raw:
+        name, address = newest_spelling[_rwl_place_key(name, address)]
+        rid = make_restaurant_id(name, address, 'Rowlett')
+        key = (rid, insp_date, score)
+        if key in seen:
+            skipped['the same visit typed twice'] += 1
+            continue
+        seen[key] = True
+        rec = {
+            'name': name,
+            'address': address,
+            'city': 'Rowlett',
+            'state': 'TX',
+            'zip': '',
+            'latitude': None,
+            'longitude': None,
+            'inspection_date': insp_date,
+            'original_score': score,                  # the city's 0-100 Texas-form score
+            'risk_score': score,
+            'priority_violations': 0,
+            'priority_foundation_violations': 0,
+            'core_violations': 0,
+            'total_violations': 0,
+            'violations': [],
+            'inspection_type': 'Inspection',
+            'results': f'Score {score}',
+            'source': RWL_SOURCE,
+            'source_url': RWL_PAGE,                   # the city's page; the sheet is linked there
+            'source_id': f"rwl_{rid}_{insp_date.replace('-', '')}",
+            'metro': 'DFW',
+        }
+        if kind:
+            rec['facility_kind'] = kind
+        built.append((rid, insp_date, (score,), rec))
+    if total < RWL_MIN_ROWS:
+        raise RuntimeError(f'Rowlett: only {total} visits in the workbook (under {RWL_MIN_ROWS}); not shipping')
+    if skipped:
+        log.info(f"  Rowlett: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(RWL_GROUP, newest)
+    log.info(f"Rowlett: {len(records)} inspections of {total} in the workbook (newest {newest or 'n/a'})")
+    return records
+
+
+# ─── NACOGDOCHES, TX (the city's published Google Sheet) ────────────────────
+# City of Nacogdoches Inspection Services (~32k people; one inspector). The
+# city's View Restaurant Health Scores page (NAC_PAGE) embeds a Google Sheet
+# published to the web ("INSPECTION SCORES FOR WEB"); its CSV
+# (`pub?output=csv`, ~15 KB) has one row per establishment with its LATEST
+# visit only: name, street (no town, ZIP or id), type of service, demerits
+# (the Texas form's total, lower is better: 0-21 seen) and the date
+# (M/D/YYYY). The header row is hand-typed: a date in the name column's cell,
+# 'Column 1' over the dates; NAC_HEADER checks the other three. Probed
+# 2026-12-11: 240 rows, 213 of them since 2026-06, newest the day before;
+# types include 22 food trucks and 10 roadside vendors. No violations.
+#
+# Every run reads the sheet whole and ships the rows dated within
+# NAC_REREAD_DAYS or since since_date: a snapshot, so a visit replaced
+# before a run reads it is lost (as on Garland's layer) and history builds
+# from the runs. Score = 100 - demerits (the Texas form score Dallas, Plano
+# and McKinney ship); original_score is the demerits (src/officialScore.js).
+# Food trucks, roadside and mobile vendors go by type, a name marked
+# 'INVALID PERMIT' ships nothing, and a row with no demerits is a visit not
+# scored and is not shipped. A header that is not
+# the known one, or a sheet with fewer than NAC_MIN_ROWS dated rows, raises.
+# The publish link is read from the city's page each run (NAC_PUB_ID when the
+# page cannot be reached).
+NAC_PAGE = 'https://www.nactx.us/954/View-Restaurant-Health-Scores'
+NAC_PUB_ID = ('e/2PACX-1vSpwqkwJSfozkQhfA9IjvY9qyzxLC5yhGRv33TCxN3uEglmz_dW6Ey'
+              'mB55ZBGc7W112Lkx0etcCG1Lq')
+NAC_CSV = 'https://docs.google.com/spreadsheets/d/{id}/pub?output=csv'
+NAC_SOURCE = 'City of Nacogdoches Inspection Services'
+NAC_GROUP = 'Nacogdoches'
+NAC_HEADER = ('address', 'type of service', 'demerits')
+NAC_REREAD_DAYS = 60
+NAC_TEST_WINDOW_DAYS = 60
+NAC_MIN_ROWS = 100                    # 240 dated rows on 2026-12-11
+NAC_MAX_DEMERITS = 70
+NAC_SKIP_TYPE_RE = re.compile(r'truck|roadside|mobile|vendor|temporary|seasonal|catering', re.I)
+NAC_INVALID_RE = re.compile(r'\binvalid permit\b', re.I)     # 'Major Payne's BBQ INVALID PERMIT'
+
+
+def fetch_nacogdoches(since_date=None, limit=None):
+    """
+    Fetch Nacogdoches, TX inspection scores from the city's published Google
+    Sheet (see the section notes): the whole sheet every run, the rows dated
+    in the window shipped. With a since_date the window never starts later
+    than NAC_REREAD_DAYS ago; without one, the last NAC_TEST_WINDOW_DAYS
+    when `limit` is set (test mode), else every row. Oldest first; `limit`
+    keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    today = datetime.now().strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=NAC_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=NAC_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else '2000-01-01')
+    log.info(f"Fetching Nacogdoches data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(NAC_GROUP, 'skipped', 'fetch deadline reached before the sheet was read')
+        return []
+    pub_id = _gsheet_id_from_page(NAC_PAGE, NAC_PUB_ID, 'Nacogdoches')
+    if not pub_id.startswith('e/'):
+        raise RuntimeError(f'Nacogdoches: the city page links an unpublished sheet ({pub_id}); not shipping')
+    text = _gsheet_get(NAC_CSV.format(id=pub_id), 'Nacogdoches sheet').decode('utf-8-sig', 'replace')
+    rows = list(csv.reader(io.StringIO(text)))
+    header = [' '.join(c.split()).lower() for c in (rows[0] if rows else [])]
+    if len(header) < 5 or tuple(header[1:4]) != NAC_HEADER:
+        raise RuntimeError(f'Nacogdoches: unknown header {rows[0] if rows else None!r}; not shipping')
+    built, seen, newest, dated = [], set(), '', 0
+    skipped, unknown_types = defaultdict(int), defaultdict(int)
+    for row in rows[1:]:
+        row = [' '.join(c.split()) for c in row] + [''] * 5
+        raw_name, raw_address, est_type, demerits, raw_date = row[:5]
+        if not raw_name and not raw_address:
+            continue
+        dates = _sheet_cell_dates(raw_date)
+        if len(dates) != 1:
+            skipped['no readable date'] += 1
+            continue
+        insp_date = dates[0]
+        if insp_date > today:
+            skipped['date in the future (typing slip)'] += 1
+            continue
+        dated += 1
+        newest = max(newest, insp_date)
+        if insp_date < since:
+            continue
+        if NAC_SKIP_TYPE_RE.search(est_type):
+            skipped['food truck or vendor'] += 1
+            continue
+        if NAC_INVALID_RE.search(raw_name):
+            skipped['permit marked invalid'] += 1
+            continue
+        if not est_type or not re.search(r'food|bar|club|restaurant|bakery|tortilla', est_type, re.I):
+            unknown_types[est_type] += 1
+            continue
+        if not demerits:
+            skipped['not scored'] += 1
+            continue
+        if not re.fullmatch(r'\d{1,3}', demerits) or int(demerits) > NAC_MAX_DEMERITS:
+            skipped['unreadable demerits (typing slip)'] += 1
+            continue
+        name, address = _sheet_trade_name(_wm_title(raw_name)), _wm_address(raw_address)
+        if not name or not address:
+            skipped['no name or address'] += 1
+            continue
+        if SGN_EXCLUDED_NAME_RE.search(name):
+            skipped['not a food business (by name)'] += 1
+            continue
+        kind = institution_kind(name, state='TX')
+        if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+            skipped['jail, pantry or concession stand'] += 1
+            continue
+        score = 100 - int(demerits)
+        rid = make_restaurant_id(name, address, 'Nacogdoches')
+        if (rid, insp_date, score) in seen:
+            skipped['the same visit typed twice'] += 1
+            continue
+        seen.add((rid, insp_date, score))
+        rec = {
+            'name': name,
+            'address': address,
+            'city': 'Nacogdoches',
+            'state': 'TX',
+            'zip': '',
+            'latitude': None,
+            'longitude': None,
+            'inspection_date': insp_date,
+            'original_score': int(demerits),                  # the Texas form's demerits
+            'risk_score': score,
+            'priority_violations': 0,
+            'priority_foundation_violations': 0,
+            'core_violations': 0,
+            'total_violations': 0,
+            'violations': [],
+            'inspection_type': 'Inspection',
+            'results': f'{demerits} demerits',
+            'source': NAC_SOURCE,
+            'source_url': NAC_PAGE,                            # the city's page embeds the sheet
+            'source_id': f"nac_{rid}_{insp_date.replace('-', '')}",
+            'metro': '',
+        }
+        if kind:
+            rec['facility_kind'] = kind
+        built.append((rid, insp_date, (score,), rec))
+    if dated < NAC_MIN_ROWS:
+        raise RuntimeError(f'Nacogdoches: only {dated} dated rows (under {NAC_MIN_ROWS}); not shipping')
+    if unknown_types:
+        log.warning(f"  Nacogdoches: types of service not shipped: {dict(unknown_types)}")
+        skipped['type not shipped'] += sum(unknown_types.values())
+    if skipped:
+        log.info(f"  Nacogdoches: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(NAC_GROUP, newest)
+    log.info(f"Nacogdoches: {len(records)} inspections of {dated} rows (newest {newest or 'n/a'})")
     return records
 
 
@@ -41872,6 +42319,8 @@ def main():
             (('waco',), WAC_GROUP, fetch_waco),
             (('newbraunfels',), NB_GROUP, fetch_new_braunfels),
             (('seguin',), SGN_GROUP, fetch_seguin),
+            (('rowlett',), RWL_GROUP, fetch_rowlett),
+            (('nacogdoches',), NAC_GROUP, fetch_nacogdoches),
             (('corpuschristi',), CC_GROUP, fetch_corpus_christi),
             (('abilene',), ABL_GROUP, fetch_abilene),
             (('napa',), NAPA_GROUP, fetch_napa),

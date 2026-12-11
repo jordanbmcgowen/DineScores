@@ -30,6 +30,8 @@ export const SEARCH_PAGES = new Set([
   'https://health.data.ny.gov/resource/cnih-y5dw.json',
   'https://www.phin.state.ok.us/inspections',
   'https://foodscores.state.al.us',
+  'https://www.rowletttx.gov/164/Food-Establishment-Health-Scores',
+  'https://www.nactx.us/954/View-Restaurant-Health-Scores',
   'https://www.southernnevadahealthdistrict.org/permits-and-regulations/restaurant-inspections/restaurant-inspection-search',
   'https://foodserviceprod.adh.arkansas.gov/Web/inspection/publicinspectionsearch.aspx',
   'https://data.kingcounty.gov/resource/f29f-zza5.json',
