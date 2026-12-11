@@ -110,6 +110,7 @@ county's inspection report PDFs) and, since 2026-12-10, University Park
 TX (Dallas County's reports, filed by the town; not Highland Park, which
 posts nothing) and, since 2026-12-11, Washoe County NV (Reno, Sparks,
 Incline Village, Sun Valley; Northern Nevada Public Health's report PDFs)
+and, since 2026-12-11, Beaumont TX (the city's report PDFs)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -952,8 +953,7 @@ read yet. The ones worth building next:
   an id map from a D1 export first, as King County did.
 - **Galveston County** (Salesforce guest endpoint, scores only, posting
   looked stalled), **Bell County** (Killeen/Temple: weekly PDFs, weeks
-  late), **Brazos County** (Inspect2Go PDFs, no date filter), **Beaumont**
-  (ArcGIS plus a PDF per inspection, no address in the layer), **New
+  late), **Brazos County** (Inspect2Go PDFs, no date filter), **New
   Braunfels / Seguin / Nacogdoches / Rowlett** (small score-only sources),
   **Little Elm / Sachse / Pilot Point / Justin** (InstantInspector HTML; its
   robots.txt asks AI crawlers to stay out, an owner decision).
@@ -3692,6 +3692,47 @@ read yet. The ones worth building next:
   the registered wording. Every run re-reads `WASH_REREAD_DAYS` (21) of
   report stamps; about 3,000 permits are opened each week (~2 requests
   each, 4 workers). Tests: `tests/test_washoe.py`.
+- **Beaumont TX is a case layer plus one Texas-form report PDF per case;
+  the city's score ships.** `fetch_beaumont` (`BMT_`, group 'Beaumont TX',
+  slug `beaumont`, Sundays, 2026-12-11) reads the city's ArcGIS layer
+  (`BMT_LAYER`, gis.beaumonttexas.gov `FoodEstablishmentInspections`; the
+  survey's `Beaumont_Health_Inspection_Results` service is gone): one row
+  per Cityworks case (EHI<year>-<n>) with the permit, its asset name
+  (`LOCATION`, the store's name every permit shares), the date (local wall
+  time stored as UTC: read as UTC, never shifted), the 0-100 score and
+  letter, a point and the report link (cityworks.beaumonttexas.gov
+  attachments, served to a cloud container). Rows repeat per case (joins):
+  deduped on the case, the row with a `LOCATION` first. The layer is close
+  to a snapshot of each permit's latest visit (892 cases on 2026-12-11), so
+  it is read whole and reports are opened for the cases in the window
+  (`BMT_REREAD_DAYS` 45 back); history builds from the runs. The report's
+  fonts are subset TrueType with ToUnicode maps, which
+  `_oc_pdf_text_rows(simple_tounicode=True)` reads (off by default for every
+  other PDF source); runs join with '' (the strings carry their spaces).
+  Each TFER item sits under its '3 / 2 / 1 Point Demerit' section marked IN,
+  OUT, COS, R (a repeat, cited) or NA / NO; a mark with no item title under
+  it counts at its section's points and ships with no item number. A
+  report is read only when its case, score and date are the layer's, every
+  item sits in its own section and the cited points are 100 - score (and
+  the printed total); else unread, dropped, never held (the next run
+  re-reads 45 days). The score is the city's (`SOURCE_TIER_SOURCES`), the
+  section only labels the line. The line is 'NN: <what was seen>' with the
+  TFER citation and pasted rule cut (`BMT_RULE_RE`) and the sentences that
+  only say what the code wants after 'Corrective action:'; a manager's name
+  on item 21 is cut (`BMT_PIC_NAME_RE`). Words under items marked IN
+  (temperatures, sanitizer readings) ship as notes, without standard
+  reminders and 'No violations to report'. No town is printed (every
+  record is Beaumont) and the ZIP only sometimes; the street is the
+  address's first part. Cases with no report link (147, mostly places last
+  inspected before 2025) and 'CLOSURE' cases (4 in 2025, no report, no
+  reason) ship nothing; mobile units, commissaries, the stadium and
+  institutions go by name. Three cases link another case's report and one
+  a report dated nine days earlier: unread, and a note on the report row,
+  not a red run (`mislinked`); any other unread report is an error. First
+  read (whole layer, 2026-12-11): 734 inspections, 541 places (87 with no
+  point in the layer); A 653, B 69, C 5, F 7 (every F a recorded live roach
+  or rodent droppings line; the C's three by score and two pest caps, roach
+  carcasses and ants). Tests: `tests/test_beaumont.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail

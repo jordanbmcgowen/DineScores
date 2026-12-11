@@ -12042,8 +12042,16 @@ def _pdf_tounicode(cmap):
     return out
 
 
-def _pdf_fonts(objs):
-    """Font object number -> (cid->text map, or None for a simple font; bold?)."""
+class _PdfByteMap(dict):
+    """A simple (one byte a character) font's ToUnicode map: byte -> text."""
+
+
+def _pdf_fonts(objs, simple_tounicode=False):
+    """Font object number -> (cid->text map, or None for a simple font; bold?).
+    simple_tounicode gives a simple font that carries a ToUnicode CMap a
+    _PdfByteMap, so its bytes are read through it rather than as Latin-1:
+    the subset TrueType fonts of Beaumont's reports number their glyphs
+    from 3 and printed noise as Latin-1."""
     fonts = {}
     for num, body in objs.items():
         if not re.search(rb'/Type\s*/Font\b', body) or re.search(rb'/Subtype\s*/CIDFontType', body):
@@ -12051,11 +12059,13 @@ def _pdf_fonts(objs):
         base = re.search(rb'/BaseFont\s*/([^\s/>]+)', body)
         bold = bool(base and re.search(rb'bold', base.group(1), re.I))
         cmap = None
+        tu = re.search(rb'/ToUnicode\s+(\d+)\s+0\s+R', body)
         if re.search(rb'/Subtype\s*/Type0\b', body):
             cmap = {}
-            tu = re.search(rb'/ToUnicode\s+(\d+)\s+0\s+R', body)
             if tu and int(tu.group(1)) in objs:
                 cmap = _pdf_tounicode(_pdf_stream(objs[int(tu.group(1))]))
+        elif simple_tounicode and tu and int(tu.group(1)) in objs:
+            cmap = _PdfByteMap(_pdf_tounicode(_pdf_stream(objs[int(tu.group(1))])))
         fonts[num] = (cmap, bold)
     return fonts
 
@@ -12108,7 +12118,19 @@ def _pdf_dict(objs, body, key):
 
 def _pdf_decode_string(raw, is_hex, cmap):
     """Text of one string operand. Type0 fonts (cmap given) carry 2-byte CIDs
-    mapped through ToUnicode; simple fonts are read as Latin-1."""
+    mapped through ToUnicode; simple fonts are read as Latin-1, or byte by
+    byte through their ToUnicode when cmap is a _PdfByteMap."""
+    if isinstance(cmap, _PdfByteMap):
+        if is_hex:
+            h = re.sub(rb'\s+', b'', raw).decode('ascii', 'ignore')
+            try:
+                data = bytes.fromhex(h[:len(h) - len(h) % 2])
+            except ValueError:
+                return ''
+        else:
+            data = re.sub(rb'\\([nrtbf()\\]|[0-7]{1,3})',
+                          lambda m: _OC_PDF_ESCAPES.get(m.group(1)) or bytes([int(m.group(1), 8) & 0xFF]), raw)
+        return ''.join(cmap.get(c, chr(c)) for c in data)
     if is_hex:
         h = re.sub(rb'\s+', b'', raw).decode('ascii', 'ignore')
         if cmap is None:
@@ -12144,7 +12166,7 @@ def _pdf_text_blocks(content):
     return out
 
 
-def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False):
+def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, simple_tounicode=False):
     """Text of each page as rows of runs, top to bottom and left to right:
     [[(y, x, bold, text), ...] per row] per page. Each BT..ET block yields one
     run per string operator, positioned by its Tm (plus Td/TD offsets); runs
@@ -12156,11 +12178,13 @@ def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False):
     not reset by BT). Without it a block that sets no font of its own is read
     as Latin-1: an Acrobat-edited page of University Park's reports printed
     its 'Observations' and 'License' labels as noise that way. Off by default
-    so the sources already reading their PDFs this way see no change."""
+    so the sources already reading their PDFs this way see no change.
+    simple_tounicode reads simple fonts through their ToUnicode CMaps
+    (_pdf_fonts); also off by default for the same reason."""
     if not data or not data.lstrip()[:5].startswith(b'%PDF'):
         return []
     objs = _pdf_objects(data)
-    fonts = _pdf_fonts(objs)
+    fonts = _pdf_fonts(objs, simple_tounicode=simple_tounicode)
     root_pages = [b for b in objs.values() if re.search(rb'/Type\s*/Pages\b', b)]
     pages = []
     for pn in _pdf_page_order(objs):
@@ -34944,6 +34968,462 @@ def fetch_university_park(since_date=None, limit=None):
     return results
 
 
+# ─── BEAUMONT, TX ────────────────────────────────────────────────────────────
+# The City of Beaumont's Environmental Health Division inspects every food
+# establishment in the city (Port Arthur, Nederland and the rest of
+# Jefferson County are not in it). Its Cityworks cases are published as one
+# ArcGIS layer (BMT_LAYER, gis.beaumonttexas.gov; it moved there from the
+# Beaumont_Health_Inspection_Results service the 2026-11-22 survey found):
+# one row per inspection case (EHI<year>-<n>) with the permit's name, the
+# establishment it belongs to (LOCATION, the Cityworks asset name), the date
+# (local wall time stored as if UTC), the city's 0-100 score and letter, a
+# point for most, and a link to the inspection's report PDF. A case can
+# repeat over several rows (the layer joins assets and attachments): rows
+# are deduped on the case number. The layer is close to a snapshot of each
+# permit's latest inspection (about 1,900 rows, most from the last six
+# months, a long tail back to 2022 for places not inspected since), so every
+# run reads it whole, reports are read for the cases inside the window, and
+# history builds up from the runs. Nothing is held.
+#
+# The report is the Texas Food Establishment Rules form: each of the 47
+# items under "3 Point Demerit" (items 1-20), "2 Point Demerit" (21-33) and
+# "1 Point Demerit" (34-47), marked IN, OUT or COS (out, corrected on site),
+# with the inspector's words in bold under it, then "Total Demerits" and the
+# letter and score ("B/83"). The score is 100 minus the points of the items
+# marked OUT, COS or R (a repeat; NA and NO are not cited); it is the city's
+# and is never recomputed. A mark printed with no item under it (the
+# inspector's words alone) counts at its section's points and ships with
+# no item number. A report is
+# read only when its case number and score are the layer's, every item sits
+# under its own point section, the points add up to 100 - score (and to the
+# printed total where it reads) and its date is the layer's; otherwise it is
+# unread (dropped; more than half of a window unread raises). The fonts are
+# subset TrueType fonts mapped through ToUnicode, read with
+# simple_tounicode. No town, sometimes no ZIP, is printed: the street is the
+# address's first part and every record is Beaumont. Cases with no report
+# link (about one in six, mostly places last inspected years ago) ship
+# nothing: without the report there is no address to key the place on.
+#
+# The inspector's words mix what was seen with what must be done and often
+# paste the rule after a TFER citation ("228.113(1) ... Cleaning of
+# Equipment ..."). The citation and everything after it are cut; the
+# sentences that only say what the code wants (advice_sentence) follow a
+# "Corrective action:" label, so the card shows them and the text rule and
+# chips read only the finding (finding_text). Words written under an item
+# marked IN (temperatures taken, the sanitizer reading) ship as the
+# inspector's notes; the person-in-charge item's words ship only when they
+# report a problem, and a manager's name is cut from them (BMT_PIC_NAME_RE).
+BMT_LAYER = 'https://gis.beaumonttexas.gov/arcgis/rest/services/FoodEstablishmentInspections/MapServer/0'
+BMT_GROUP = 'Beaumont TX'
+BMT_SOURCE = 'City of Beaumont Environmental Health'
+BMT_FIELDS = ('CASE_NUMBER', 'CASE_NAME', 'INSPECTION_RESULT', 'LOCATION', 'INSPECTION_DATE',
+              'INSPECTION_SCORE', 'InspectionReport', 'X', 'Y')
+BMT_REREAD_DAYS = 45
+BMT_TEST_CASES = 8
+BMT_WORKERS = 4
+BMT_MIN_CASES = 300          # the layer held 892 cases on 2026-12-11
+BMT_UNREAD_ERROR_MIN = 5
+BMT_CASE_RE = re.compile(r'\bEHI\d{4}-\d{3,6}\b')
+BMT_SCORE_RE = re.compile(r'^Score\s*:\s*(\d{1,3})$')
+BMT_SECTION_RE = re.compile(r'^([123])\s*Point\s+Demerits?$', re.I)
+BMT_TOTAL_RE = re.compile(r'^Total\s+Demerits\s*:?\s*(\d{1,3})?')
+BMT_ITEM_RE = re.compile(r'^(\d{1,2})\.\s*(.*)$')
+BMT_DATE_RE = re.compile(r'\bAt\s*:\s*(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})\b')
+BMT_MARKS = ('IN', 'OUT', 'COS', 'R', 'NA', 'NO')   # R: a repeat, counted like OUT
+BMT_NOT_CITED = ('IN', 'NA', 'NO')                     # in compliance, not applicable, not observed
+# A TFER citation ("228.113(1)", "§228.75", "§i228.186", once "28.177"): the
+# rule's own text follows it, never the inspector's.
+BMT_RULE_RE = re.compile(r'§|\b2?28\.\d{2,3}\b')
+BMT_RESULTS = {'GRADEA': 'Grade A', 'GRADEB': 'Grade B', 'GRADEC': 'Grade C',
+               'SUPERIOR': 'Superior', 'ABOVEAVG': 'Above average'}
+# What the person-in-charge item (21) says when it is IN: the manager's name.
+BMT_PIC_FINDING_RE = re.compile(
+    r'\b(?:observed|expired|no|not|without|missing|unable|could\s+not|failed)\b', re.I)
+BMT_NOTHING_NOTE_RE = re.compile(r'(?:no|zero)\s+violations?\b', re.I)
+# A manager named on the person-in-charge item ('Bertha Ponce-cfm The person
+# in charge allowed ...', 'Schelita Compton is the Certified Food Manager'):
+# staff names never ship.
+BMT_PIC_NAME_RE = re.compile(
+    r"^[A-Z][a-z'’]+(?:[ -](?:[A-Z][a-z'’]+|[A-Z]\.)){1,3}\s*"
+    r"(?:-\s*(?:cfm|CFM)\b\.?|\((?:cfm|CFM)\)|,?\s+(?:is|was)\s+the\s+(?:[Cc]ertified\s+)?[Ff]ood\s+[Mm]anager\b[^.]*\.?)\s*")
+BMT_PERMIT_SUFFIX_RE = re.compile(
+    r'[\s\-–]*\(?(?:retail(?:\s+food)?(?:\s+est\w*)?|retal|concession|deli|bakery|seafood(?:\s+retail)?|'
+    r'food(?:\s+est\w*)?|natural\s+juices|meat\s+market)\)?\s*$', re.I)
+BMT_EXCLUDED_NAME_RE = re.compile(
+    r'mobile\s+food|food\s+truck|\bmobile\s+unit\b|commissary|\bstadium\b|\btemporary\b', re.I)
+BMT_UPPER_WORDS = frozenset({'HEB', 'TX', 'SE', 'BMT', 'MCM', 'KFC', 'IHOP', 'BBQ', 'LLC', 'CVS', 'MLK', 'KT'})
+
+
+def _bmt_name(location, case_name):
+    """The establishment's name: the Cityworks asset (LOCATION), which every
+    permit of a store shares and which stays the same from case to case;
+    else the case name without its permit ('- Concession', '- Retail Food')."""
+    raw = ' '.join(str(location or '').split())
+    if not raw:
+        raw = BMT_PERMIT_SUFFIX_RE.sub('', ' '.join(str(case_name or '').split())).strip(' -–')
+    if not raw:
+        return ''
+    if raw != raw.upper():
+        return raw
+    words = _tp_title(raw).split()
+    upper = raw.split()
+    if len(words) == len(upper):
+        words = [u if u.strip("'#.,()&") in BMT_UPPER_WORDS else w for w, u in zip(words, upper)]
+    return ' '.join(words)
+
+
+def _bmt_date(ms):
+    """The layer's epoch milliseconds hold Beaumont's wall time as UTC."""
+    try:
+        return datetime.fromtimestamp(int(ms) / 1000, timezone.utc).strftime('%Y-%m-%d')
+    except (TypeError, ValueError, OverflowError, OSError):
+        return ''
+
+
+def _bmt_url(link):
+    link = str(link or '').strip().replace('\\', '/')
+    return link if link.startswith('https://') else ''
+
+
+def _bmt_weight(n):
+    return 3 if n <= 20 else 2 if n <= 33 else 1
+
+
+def _bmt_report(pdf):
+    """Read a Beaumont report: {'case', 'score', 'total', 'date' (ISO),
+    'street', 'zip', 'items': [{'n', 'mark', 'title', 'w', 'obs': [lines]}]}
+    or (None, why)."""
+    pages = _oc_pdf_text_rows(pdf, carry_font=True, simple_tounicode=True)
+    if not pages:
+        return None, 'not a PDF'
+    rep = {'case': '', 'score': None, 'total': None, 'date': '', 'street': '', 'zip': '', 'items': []}
+    cur, section = None, None
+    for page in pages:
+        in_header = True
+        for row in page:
+            texts = [t for _, _, _, t in row]
+            line = ' '.join(''.join(texts).split())
+            if not line:
+                continue
+            bold = all(b for _, _, b, _ in row)
+            if in_header:
+                if line.startswith('Address:') and not rep['street']:
+                    addr = line[len('Address:'):].strip()
+                    rep['street'] = ' '.join(addr.split(',')[0].split())
+                    zm = re.search(r',\s*(77\d{3})\s*$', addr)
+                    rep['zip'] = zm.group(1) if zm else ''
+                elif line.startswith('Case Number') and not rep['case']:
+                    cm = BMT_CASE_RE.search(line)
+                    rep['case'] = cm.group(0) if cm else ''
+                dm = BMT_DATE_RE.search(line)
+                if dm and not rep['date']:
+                    y = int(dm.group(3)) + (2000 if len(dm.group(3)) == 2 else 0)
+                    rep['date'] = f'{y:04d}-{int(dm.group(1)):02d}-{int(dm.group(2)):02d}'
+                sm = BMT_SCORE_RE.match(line)
+                if sm:
+                    if rep['score'] is None:
+                        rep['score'] = int(sm.group(1))
+                    in_header = False
+                continue
+            hm = BMT_SECTION_RE.match(line)
+            if hm and bold:
+                section, cur = int(hm.group(1)), None
+                continue
+            tm = BMT_TOTAL_RE.match(line)
+            if tm:
+                if tm.group(1) is not None:
+                    rep['total'] = int(tm.group(1))
+                section, cur = 'end', None
+                continue
+            if section not in (1, 2, 3):
+                continue
+            x0 = row[0][1]
+            if not bold and x0 < 60:
+                mark = texts[0].strip().upper()
+                rest = ' '.join(''.join(texts[1:]).split())
+                im = BMT_ITEM_RE.match(rest)
+                if im or (not rest and mark in BMT_MARKS):
+                    if mark not in BMT_MARKS:
+                        return None, f'unknown mark {mark!r}'
+                    # A mark printed with no item beside it (the item's title
+                    # is missing from some reports): it counts at its
+                    # section's points, item number unknown (0).
+                    cur = {'n': int(im.group(1)) if im else 0, 'mark': mark,
+                           'title': im.group(2) if im else '', 'w': section, 'obs': []}
+                    rep['items'].append(cur)
+                    continue
+            if cur is None:
+                continue
+            if bold:
+                cur['obs'].append(line)
+            else:
+                cur['title'] = f"{cur['title']} {line}"       # a title that wraps
+    if rep['score'] is None or not rep['case']:
+        return None, 'no case number or score'
+    for it in rep['items']:
+        if it['n'] and (it['n'] > 47 or _bmt_weight(it['n']) != it['w']):
+            return None, f"item {it['n']} under the {it['w']}-point section"
+    points = sum(it['w'] for it in rep['items'] if it['mark'] not in BMT_NOT_CITED)
+    if points != 100 - rep['score'] or (rep['total'] is not None and rep['total'] != points):
+        return None, 'points do not add up'
+    return rep, ''
+
+
+def _bmt_words(it):
+    """The inspector's words under an item, without the TFER citation and
+    the rule text pasted after it, and on the person-in-charge item without
+    the manager's name."""
+    words = ' '.join(' '.join(it['obs']).split())
+    m = BMT_RULE_RE.search(words)
+    if m:
+        words = words[:m.start()]
+    if it['n'] == 21:
+        words = BMT_PIC_NAME_RE.sub('', words)
+    return _up_clean(words).strip(' -;,')
+
+
+def _bmt_line(it):
+    """'NN: <what was seen>[ Corrected during inspection.][ Corrective
+    action: <what the code wants>]'. With no words of its own the item's
+    title ships, never one naming pests or sewage."""
+    n, words = it['n'], _bmt_words(it)
+    seen, advice = [], []
+    for s in ADVICE_SENTENCE_SPLIT_RE.split(words):
+        s = s.strip()
+        if s:
+            (advice if advice_sentence(s) else seen).append(s)
+    title = ' '.join(it['title'].split())
+    head = f'{n}: ' if n else ''
+    if seen:
+        text = f"{head}{' '.join(seen)}"
+    elif re.search(r'[A-Za-z]{2}', words) and _up_safe(words):
+        text, advice = f'{head}{words}', []
+    elif _up_safe(title) and title:
+        text = f'{head}{title}'
+    elif re.search(r'sewage|waste ?water', title, re.I):
+        text = f'{head}{UP_SEWAGE_TITLE}'
+    elif title:
+        text = f'{head}{UP_ITEM_TITLES[34]}'
+    else:
+        text = f"Texas form item worth {it['w']} point{'s' if it['w'] > 1 else ''}"
+    if it['mark'] == 'COS':
+        text += ' Corrected during inspection.' if text.endswith(('.', '!', '?')) else '. Corrected during inspection.'
+    if it['mark'] == 'R':
+        text += ' Repeat violation.' if text.endswith(('.', '!', '?')) else '. Repeat violation.'
+    if advice:
+        text += (' ' if text.endswith(('.', '!', '?')) else '. ') + 'Corrective action: ' + ' '.join(advice)
+    return text
+
+
+def _bmt_notes(rep):
+    """What the inspector wrote under items marked IN (temperatures, the
+    sanitizer reading): not the person in charge's name, not the standard
+    reminders ('The most recent inspection report ... must be posted') and
+    not 'No violations to report'."""
+    pieces = []
+    for it in rep['items']:
+        if it['mark'] not in BMT_NOT_CITED:
+            continue
+        words = ' '.join(s.strip() for s in ADVICE_SENTENCE_SPLIT_RE.split(_bmt_words(it))
+                         if s.strip() and not advice_sentence(s.strip()))
+        if not words or BMT_NOTHING_NOTE_RE.match(words) \
+                or (it['n'] == 21 and not BMT_PIC_FINDING_RE.search(words)):
+            continue
+        pieces.append(f"{it['n']}: {words}")
+    return note_lines(pieces)
+
+
+def _bmt_record(a, rep, url):
+    violations = []
+    for it in sorted((i for i in rep['items'] if i['mark'] not in BMT_NOT_CITED), key=lambda i: i['n']):
+        text = _bmt_line(it)[:LINE_TEXT_MAX]
+        violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[it['w']], text])
+    _score, pv, pfv, cv = calc_risk_score(violations)
+    lat, lng = a.get('Y'), a.get('X')
+    try:
+        lat, lng = float(lat), float(lng)
+    except (TypeError, ValueError):
+        lat = lng = None
+    if lat is None or not coords_plausible(lat, lng, 'TX'):
+        lat = lng = None
+    result = str(a.get('INSPECTION_RESULT') or '').strip().upper()
+    return {
+        'name': _bmt_name(a.get('LOCATION'), a.get('CASE_NAME')),
+        'address': _tp_title(rep['street']), 'city': 'Beaumont', 'state': 'TX', 'zip': rep['zip'],
+        'latitude': lat, 'longitude': lng,
+        'inspection_date': _bmt_date(a.get('INSPECTION_DATE')),
+        'original_score': rep['score'], 'risk_score': rep['score'],
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations + _bmt_notes(rep),
+        'inspection_type': 'Inspection',
+        'results': BMT_RESULTS.get(result, result.title()),
+        'source': BMT_SOURCE,
+        'source_url': url,
+        'source_id': f"beaumont_{rep['case']}",
+        'metro': '',
+        'facility_type': ' '.join(str(a.get('CASE_NAME') or '').split()),
+    }
+
+
+def _bmt_cases():
+    """The layer's rows, one per case number (the row naming its LOCATION
+    first), each with every report link the case's rows carry."""
+    rows = _arcgis_query_all(BMT_LAYER, out_fields=','.join(BMT_FIELDS + ('OBJECTID',)),
+                             page_size=1000)
+    cases = {}
+    for f in rows:
+        a = f.get('attributes') if isinstance(f, dict) else None
+        if not isinstance(a, dict) or any(k not in a for k in BMT_FIELDS):
+            raise RuntimeError(f'{BMT_GROUP}: a row lacks the layer fields {BMT_FIELDS}; the layer changed')
+        case = str(a.get('CASE_NUMBER') or '').strip()
+        if not BMT_CASE_RE.fullmatch(case):
+            continue
+        prev = cases.get(case)
+        links = (prev['links'] if prev else set()) | ({_bmt_url(a['InspectionReport'])} - {''})
+        if prev is None or (a.get('LOCATION') and not prev['a'].get('LOCATION')):
+            cases[case] = {'a': a, 'links': links}
+        else:
+            prev['links'] = links
+    if len(cases) < BMT_MIN_CASES:
+        raise RuntimeError(f'{BMT_GROUP}: the layer listed {len(cases)} cases (expected '
+                           f'{BMT_MIN_CASES}+); not shipping a partial snapshot')
+    return cases
+
+
+def _bmt_download(url):
+    for attempt in range(3):
+        try:
+            r = requests.get(url, headers={'User-Agent': CHROME_UA}, timeout=90)
+            if r.status_code == 200 and r.content[:5] == b'%PDF-':
+                return r.content, ''
+            if r.status_code in (401, 403) or b'challenge' in r.content[:4000].lower():
+                return None, f'HTTP {r.status_code} (blocked)'
+            if r.status_code == 404:
+                return None, 'HTTP 404'
+        except requests.RequestException:
+            pass
+        if _past_deadline():
+            return None, 'deadline'
+        time.sleep(5 * (attempt + 1))
+    return None, 'not downloaded'
+
+
+def _bmt_read_case(case, entry):
+    """(record, '') or (None, why) for one case: the first of its reports
+    that reads as this case."""
+    why = 'no report link'
+    for url in sorted(entry['links']):
+        pdf, why = _bmt_download(url)
+        if pdf is None:
+            continue
+        rep, why = _bmt_report(pdf)
+        if rep is None:
+            continue
+        a = entry['a']
+        if rep['case'] != case:
+            why = f"the report is case {rep['case']}"
+            continue
+        if rep['score'] != a.get('INSPECTION_SCORE'):
+            why = f"report score {rep['score']}, layer {a.get('INSPECTION_SCORE')}"
+            continue
+        if rep['date'] and rep['date'] != _bmt_date(a.get('INSPECTION_DATE')):
+            why = f"report dated {rep['date']}"
+            continue
+        if not rep['street']:
+            why = 'no address on the report'
+            continue
+        return _bmt_record(a, rep, url), ''
+    return None, why
+
+
+def fetch_beaumont(since_date=None, limit=None):
+    """
+    Fetch the City of Beaumont, TX's inspections (see the section notes):
+    the case layer is read whole, and the report of every case dated on or
+    after the window start is read. With a since_date the window never
+    starts later than BMT_REREAD_DAYS ago; without one, every case the layer
+    holds; test mode reads the newest BMT_TEST_CASES. Returns oldest-first
+    records.
+    """
+    fmt = '%Y-%m-%d'
+    floor = (datetime.now() - timedelta(days=BMT_REREAD_DAYS)).strftime(fmt)
+    start = min(str(since_date)[:10], floor) if since_date else ''
+    log.info(f"Fetching {BMT_GROUP} data (since={start or 'the whole layer'}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(BMT_GROUP, 'skipped', 'fetch deadline reached before the layer was read')
+        return []
+    cases = _bmt_cases()
+    skipped = collections_Counter()
+    wanted = []
+    for case, entry in cases.items():
+        a = entry['a']
+        date = _bmt_date(a.get('INSPECTION_DATE'))
+        if not date or (start and date < start):
+            continue
+        score = a.get('INSPECTION_SCORE')
+        if not isinstance(score, (int, float)) or not 0 <= score <= 100:
+            skipped['no score'] += 1
+            continue
+        if str(a.get('INSPECTION_RESULT') or '').strip().upper() == 'CLOSURE':
+            skipped['closure case (no report, reason not published)'] += 1
+            continue
+        if not entry['links']:
+            skipped['no report link'] += 1
+            continue
+        name = _bmt_name(a.get('LOCATION'), a.get('CASE_NAME'))
+        if not name or scope_name_excluded(BMT_EXCLUDED_NAME_RE, f"{name} {a.get('CASE_NAME') or ''}", '', 'TX') \
+                or _tp_institutional(name):
+            skipped['mobile unit, commissary, stadium or institution'] += 1
+            continue
+        wanted.append((date, case))
+    wanted.sort()
+    if limit:
+        wanted = wanted[-BMT_TEST_CASES:]
+    results, unread = [], []
+    with ThreadPoolExecutor(max_workers=BMT_WORKERS) as pool:
+        futures = {pool.submit(_bmt_read_case, case, cases[case]): (date, case)
+                   for date, case in wanted if not _past_deadline()}
+        cut = len(wanted) - len(futures)
+        for fut in as_completed(futures):
+            date, case = futures[fut]
+            try:
+                rec, why = fut.result()
+            except Exception as e:          # a report the reader cannot parse at all
+                rec, why = None, f'{type(e).__name__}'
+            if rec is None:
+                unread.append((date, case, why))
+            else:
+                results.append(rec)
+    log.info(f"  {BMT_GROUP}: {len(cases)} cases in the layer, {len(wanted)} in the window; "
+             f"skipped {dict(skipped)}")
+    blocked = sum(1 for *_, w in unread if 'blocked' in w)
+    # The city linked another case's report, or one from another visit: the
+    # case cannot be read until the city fixes the link. A note, not a red run.
+    mislinked = [u for u in unread if u[2].startswith(('the report is case', 'report dated'))]
+    failed = len(unread) - len(mislinked)
+    if unread:
+        log.warning(f"  {BMT_GROUP}: {len(unread)} reports unread: "
+                    f"{dict(collections_Counter(w for *_, w in unread).most_common(6))}")
+    if blocked and blocked * 2 > len(wanted):
+        _set_group_status(BMT_GROUP, 'blocked', f'{blocked} of {len(wanted)} report downloads refused')
+    elif len(unread) >= BMT_UNREAD_ERROR_MIN and len(unread) * 2 > len(wanted):
+        raise RuntimeError(f'{BMT_GROUP}: {len(unread)} of {len(wanted)} reports unread; the report changed')
+    elif failed or cut:
+        _set_group_status(BMT_GROUP, 'skipped' if cut and not failed else 'error',
+                          f'{failed} reports unread, {cut} not reached')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit:
+        _note_source_lag(BMT_GROUP, newest)
+    if mislinked:
+        _GROUP_NOTES[BMT_GROUP] = '; '.join(x for x in (
+            _GROUP_NOTES.get(BMT_GROUP),
+            f"{len(mislinked)} case(s) link the report of another case or visit "
+            f"({', '.join(c for _, c, _ in sorted(mislinked)[:5])}); not shipped") if x)
+    log.info(f"{BMT_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── HEDGEROW PORTALS, SECOND GROUP: MICHIGAN DISTRICTS, BLOOMINGTON MN ─────
 # More tenants of the Hedgehog portal the Pima / Lubbock / Mesquite /
 # Wichita Falls client reads (_fetch_hedgehog). Found 2026-11-30 in the
@@ -39101,6 +39581,7 @@ def main():
             (('fresno',), FRES_GROUP, fetch_fresno),
             (('washoe', 'reno'), WASH_GROUP, fetch_washoe),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
+            (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
             (('columbiamo', 'boonecounty'), COMO_GROUP, fetch_columbia_mo),
             (('dhd10',), HH_PORTALS['dhd10']['group'], fetch_dhd10),

@@ -38,7 +38,12 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Genesee County MI (Flint) | FetchGIS map (PHP session + WMS); not tried yet. | 2026-12-06 | 2026-12-20 |
 | Oklahoma City, Tulsa (city sites) | Covered by Oklahoma's state site. | 2026-11-30 | none |
 | Pasadena CA | JSON permits plus SSRS PDF reports; not tried. | 2026-11-02 | 2027-01-02 |
-| Galveston County TX, Bell County TX, Brazos County TX, Beaumont TX | Score-only Salesforce, weekly PDFs, PDFs with no date filter, PDFs with no address (moved to the Texas thread). | 2026-11-22 | 2027-01-22 |
+| Bell County TX, Brazos County TX | Weekly PDFs, PDFs with no date filter (the Texas PDF-report thread). | 2026-11-22 | 2027-01-22 |
+| Galveston County TX | Salesforce guest site with scores only; newest posting October 2026. | 2026-12-11 | 2027-01-11 |
+| Laredo TX | Tyler publicportals frozen at 2026-01-30; `inspectionsData` answers 500. | 2026-12-11 | 2027-03-11 |
+| Odessa / Ector County TX | The inspection portal answers 404. | 2026-12-11 | 2027-03-11 |
+| Irving TX | Live page behind a Cloudflare challenge; the ArcGIS layers are abandoned snapshots. | 2026-12-11 | 2027-03-11 |
+| Grand Prairie TX | Letter grades only, no ids or dates, not updated. | 2026-12-11 | 2027-03-11 |
 | Kern, Contra Costa CA | Answer 403 to cloud containers. | 2026-12-03 | 2027-03-03 |
 | Riverside County CA | Cloudflare challenge. | 2026-12-03 | 2027-03-03 |
 | San Mateo CA | Salesforce site; not tried. | 2026-12-03 | 2026-12-20 |
@@ -71,3 +76,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Fresno County CA | 2026-12-07 | Report PDFs. |
 | New Hampshire statewide | 2026-12-07 | Salesforce guest site. |
 | Reno / Washoe County NV | 2026-12-11 | Accela permit export plus one report PDF per inspection. |
+| Beaumont TX | 2026-12-11 | ArcGIS case layer (moved service) plus one report PDF per case. |
