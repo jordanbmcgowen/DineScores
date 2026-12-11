@@ -34874,6 +34874,910 @@ def fetch_san_mateo(since_date=None, limit=None):
     return results
 
 
+# ─── CONTRA COSTA COUNTY, CA (the county's food facility inspection search) ─
+# Contra Costa Health's Environmental Health Division publishes its food
+# inspections on an ASP.NET WebForms search (hsdmobile.cchealth.org/
+# ffinspectionsearch, found 2026-12-11): a name and / or full ZIP search
+# lists facilities (name, street, city, current placard; no date, no type,
+# every match on one page); a row click opens the facility's page (its id,
+# address and inspection history: date, visit type, each cited item as
+# "MAJOR / Minor violation - <the item's title>" and the placard of each
+# visit) and "View full inspection reports" adds every report since about
+# December 2021 with its permit and permit type. Each report is a PDF behind
+# `ViewOBDInspectionReport.aspx?IRG=<id>`, a plain GET with no session (it
+# redirects to the document; some answers are an error page, "FileContent
+# Byte array does not exist in the cache", which a fresh try reads). The
+# report (`_cceh_report`) has the header (name, date, address, 'CITY, ZIP',
+# program record), the placard the visit earned (PASS green, CONDITIONAL
+# PASS yellow: two or more major violations, CLOSURE red; PLACARD PENDING
+# on a clearance), "Violation Comments" (each cited item 'NN. <title>' with
+# Major / Minor and Corrected On Site marks, the inspector's Observations
+# and the county's standard Corrective Action, never shipped), "General
+# Inspection Observations" and the temperature log. The county's form puts
+# its risk factors at items 1-22 (only they carry a Major / Minor mark; 21 is
+# sewage, 22 vermin, 23 the food safety certificate). No score is published:
+# Major is priority, any other citation on items 1-22 priority foundation,
+# 23 on core, each item once, 100 - 5P - 2PF - C (Sonoma's rule); a yellow
+# placard caps at 79, a red one at 65.
+#
+# Routine visits ship as inspections, and so do re-placarding visits and
+# re-inspections that print a placard (where the report prints none, the
+# history's Green / Yellow / Red stands). A complaint, emergency or 'PLACARD
+# PENDING' report ships only when it closed the place (an F, like every
+# closure tied to an inspection; a closure is read in the present tense,
+# "hereby closed", "permit suspended", "remain closed", never "was closed
+# on 3/4") or, after a closure, as the "cleared to reopen" follow-up when it
+# says the place may reopen. A visit that finds the place still closed
+# within `CCEH_STILL_CLOSED_DAYS` of the closure ships nothing (one closure,
+# one F), and a closure for a fire or building work with no pest or sewage
+# in the report ships nothing either (owner's rule of 2026-12-10). A report
+# is read only when its date is the listed one, every page is there, and
+# its cited items number the same visit's history entry when the history
+# lists it (an item printed with no observation that the history leaves
+# out is dropped; majors are not compared, the history calls some a minor
+# that the report marks Major); otherwise it is unread (dropped, held on its
+# own). Two reports of one permit, day and kind are one visit filed twice:
+# the one the history matches ships. An observation printed under no
+# item heading (about 1 report in 100) is one the history counts under no
+# item either: it ships whole as an inspector's note (`loose`), so Jev
+# decides whether it counts. A report whose layout does not read otherwise
+# is the county's document and reads the same next time: logged, never
+# held. The line is 'NN: <the inspector's words>' (contacts removed,
+# names written as 'staff' by `_smc_unname`, "Corrected on site." when
+# marked); with no words, the item's title (vermin and sewage in the
+# registered wording). General observations ship as inspector's notes,
+# without the county's bold standard sentences, the sentences that name
+# people, contacts, fees or the placard, and paragraphs the items already
+# carry. Only `CCEH_SHIP_TYPE_RE` permit types ship (restaurants, bakeries,
+# bars, school kitchens tagged school, skilled nursing kitchens tagged
+# care); markets, snack bars, event centres, caterers, commissaries,
+# charitable feeding, school feeding programs and pools do not. Every run
+# lists every facility ZIP by ZIP (`CCEH_ZIPS`; a ZIP's match count must be
+# its rows) and opens each one by a narrow name and ZIP search, then reads
+# the reports of the facilities with a visit since the window start (never
+# later than `CCEH_REREAD_DAYS` ago; reports post a day or more after the
+# visit, and home kitchens and mobile units list routine visits with no
+# report at all, which are not held).
+CCEH_BASE = 'https://hsdmobile.cchealth.org/ffinspectionsearch/'
+CCEH_SEARCH_URL = CCEH_BASE + 'InspectionSearch.aspx'
+CCEH_REPORT_URL = 'https://hsdmobile.cchealth.org/WSFFISMobile/ViewOBDInspectionReport.aspx?IRG={}'
+CCEH_GROUP = 'Contra Costa County CA'
+CCEH_SOURCE = 'Contra Costa Environmental Health'
+CCEH_F = 'ctl00$MainContent$CCCHSDSearchCtl$'
+CCEH_FULL_TARGET = CCEH_F + 'CCCHSDFacilityInspectionReportsCtl$ShowFullReportsLBTN'
+# Every ZIP the county's facilities file under (52; a ZIP search needs all
+# five digits). 94524, 94529, 94575, 94807, 94808, 94820 and 94850 answered
+# none on 2026-12-11 and are kept for a facility that moves there.
+CCEH_ZIPS = (
+    '94505', '94506', '94507', '94509', '94511', '94513', '94514', '94516', '94517', '94518', '94519',
+    '94520', '94521', '94522', '94523', '94524', '94525', '94526', '94527', '94528', '94529', '94530',
+    '94531', '94547', '94548', '94549', '94553', '94556', '94561', '94563', '94564', '94565', '94569',
+    '94570', '94572', '94575', '94582', '94583', '94595', '94596', '94597', '94598', '94801', '94802',
+    '94803', '94804', '94805', '94806', '94807', '94808', '94820', '94850')
+CCEH_REREAD_DAYS = 45
+CCEH_HISTORY_DAYS = 400
+CCEH_TEST_WINDOW_DAYS = 30
+CCEH_TEST_FACILITIES = 40
+CCEH_WORKERS = int(os.environ.get('CCEH_WORKERS', '4'))
+CCEH_TIMEOUT = 120
+CCEH_TRIES = 3
+CCEH_PDF_TRIES = 4
+CCEH_REREAD_PAUSE = 60
+CCEH_MIN_FACILITIES = 3500           # 4,316 listed on 2026-12-11
+CCEH_UNREAD_ERROR_MIN = 15
+CCEH_CONDITIONAL_CAP = 79
+CCEH_CLOSED_CAP = 65
+CCEH_RISK_FACTOR_ITEMS = range(1, 23)
+CCEH_PEST_ITEM, CCEH_SEWAGE_ITEM = 22, 21
+CCEH_PEST_TITLE = '22. No rodents, insects, birds or animals'
+CCEH_SEWAGE_TITLE = 'Wastewater properly disposed'
+CCEH_SHIP_TYPE_RE = re.compile(
+    r'^\s*(?:RESTAURANT|BAKERY|COCKTAIL LOUNGE|SCHOOL (?:CAFETERIA|W/|SATELLITE)|ADDTL SCHOOL ON-CAMPUS|SNF\b)', re.I)
+CCEH_KIND_BY_TYPE = ((re.compile(r'SCHOOL', re.I), 'school'), (re.compile(r'^\s*SNF\b', re.I), 'care'))
+CCEH_PLACARDS = {'PASS': 'Pass', 'CONDITIONAL PASS': 'Conditional Pass', 'CLOSURE': 'Closure',
+                 'PLACARD PENDING': 'Placard Pending'}
+CCEH_PLACARDING = ('Pass', 'Conditional Pass', 'Closure')
+CCEH_HISTORY_PLACARDS = {'GREEN': 'Pass', 'YELLOW': 'Conditional Pass', 'RED': 'Closure'}
+# Report titles in the reports grid -> the visit's kind.
+CCEH_KINDS = (
+    (re.compile(r'^routine', re.I), 'routine'),
+    (re.compile(r'^re-?placarding', re.I), 'replacard'),
+    (re.compile(r'^re-?inspection', re.I), 'reinspection'),
+    (re.compile(r'^complaint', re.I), 'complaint'),
+    (re.compile(r'^emergency', re.I), 'emergency'),
+)
+# History visit types -> the same kinds (OT - is overtime).
+CCEH_HISTORY_KINDS = (
+    (re.compile(r'^routine', re.I), 'routine'),
+    (re.compile(r'^(?:OT - )?re-?placarding', re.I), 'replacard'),
+    (re.compile(r'^(?:OT - )?(?:re-?inspection|follow up|complaint re-?inspection)', re.I), 'reinspection'),
+    (re.compile(r'^(?:OT - )?complaint', re.I), 'complaint'),
+    (re.compile(r'^(?:OT - )?emergency', re.I), 'emergency'),
+)
+CCEH_LETTERHEAD = ('Environmental Health Division', '2120 Diamond Boulevard', '(925) 608-5500')
+CCEH_MARKS = {'Major': 'major', 'Minor': 'minor', 'Corrected On Site': 'cos'}
+CCEH_HISTORY_ROW_RE = re.compile(r'<td valign="top"(?: style="font-weight:bold;")?>(?:\s*<(?:font|b)\b[^>]*>)*\s*'
+                                 r'(?=\d\d/\d\d/\d{4}\s*<)')
+CCEH_PAGE_RE = re.compile(r'\bPage (\d+) of (\d+)\b')
+CCEH_ITEM_RE = re.compile(r'^(\d{2})\.\s+(\S.*)$')
+CCEH_DATE_RE = re.compile(r'^(\d{2})/(\d{2})/(\d{4})$')
+CCEH_CITY_ZIP_RE = re.compile(r'^(.*?),?\s*(?:CA\s*)?(\d{5})(?:-\d{4})?\s*$')
+# A closure said in the present tense: "was closed on 3/4" in a later
+# report is the closure being recalled, not a new one.
+CCEH_CLOSED_RE = re.compile(
+    r'\bhereby (?:ordered to )?clos|\bordered (?:to )?(?:cease|close)\b|\bcease and desist\b|'
+    r'\b(?:red placard|closure sign|closure notice) (?:was |has been |is )?(?:posted|issued)|'
+    r'\bis (?:hereby )?closed (?:by|due)|\bremain closed\b|'
+    r'\bpermit (?:is |has been |was )?(?:hereby )?(?:temporarily )?suspended|\bsuspension (?:is )?continued', re.I)
+CCEH_REOPEN_RE = re.compile(
+    r'(?<!not )(?<!will be )(?<!be )\b(?:approved|authorized|cleared|permitted|ok|okay) to (?:re-?open|resume)|'
+    r'\bred placard (?:was |has been )?removed|\bissued a white placard|\bwhite placard (?:was |has been )?posted|'
+    r'\bpermit (?:is |has been |was )?(?:hereby )?reinstated|\bsuspension (?:is |has been |was )?lifted', re.I)
+# A closure for an accident or building work is not a food-safety finding
+# (owner, 2026-12-10: a closure for a renovation or the like changes no
+# grade), unless the same report records pests or sewage.
+CCEH_NOT_HEALTH_RE = re.compile(
+    r'\bfire damage|\bexperienced a fire\b|\bdue to (?:a |the )?fire\b|\bfire[- ]suppress\w* (?:powder|chemical)|'
+    r'\bremodel|\brenovat|\bconstruction work', re.I)
+CCEH_HAZARD_RE = re.compile(r'roach|rodent|dropping|vermin|\bmice\b|\bmouse\b|\brats?\b|sewage|infest', re.I)
+CCEH_STILL_CLOSED_DAYS = 30
+CCEH_FOOTER_Y = -758
+CCEH_END_RE = re.compile(r'^(?:Temperature/Sanitizer Observations|Specialist:|CLOSURE DIRECTIVE|'
+                         r'Operator Advisory for Food Donations)')
+CCEH_NOTE_DROP_RE = re.compile(
+    r'^\W*(?:person in charge|PIC|manager|staff|owner|operator|chef|cook|employees?|received by|captured|'
+    r'specialist|inspector|REHS)\b\W*[:;,-]|\bchargeable\b|\bbillable\b|\bplacard\b|cchealth|'
+    r'\bnote\W*$|^\W*(?:observations?|directive|correct the following)\W*$', re.I)
+
+
+class _CcehError(RuntimeError):
+    pass
+
+
+_CCEH_LOCAL = threading.local()
+
+
+def _cceh_session(fresh=False):
+    s = getattr(_CCEH_LOCAL, 'session', None)
+    if s is None or fresh:
+        s = _CCEH_LOCAL.session = requests.Session()
+        s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+        _CCEH_LOCAL.start = None
+    return s
+
+
+def _cceh_request(url, data=None):
+    """One GET (or form POST) -> the page text; raises RequestException after
+    CCEH_TRIES."""
+    last = ''
+    for attempt in range(1, CCEH_TRIES + 1):
+        s = _cceh_session()
+        try:
+            r = s.post(url, data=data, timeout=CCEH_TIMEOUT) if data is not None else s.get(url, timeout=CCEH_TIMEOUT)
+            if r.status_code == 200 and r.text:
+                return r.text
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if attempt == CCEH_TRIES or _past_deadline():
+            break
+        time.sleep(3 * attempt)
+    raise requests.RequestException(last)
+
+
+def _cceh_fields(page):
+    """The form's hidden and text inputs."""
+    out = {}
+    for m in re.finditer(r'<input([^>]+)>', page or ''):
+        a = m.group(1)
+        n, t, v = (re.search(rf'\b{k}="([^"]*)"', a) for k in ('name', 'type', 'value'))
+        if n and t and t.group(1).lower() in ('hidden', 'text'):
+            out[html_lib.unescape(n.group(1))] = html_lib.unescape(v.group(1)) if v else ''
+    return out
+
+
+def _cceh_action(page):
+    m = re.search(r'<form[^>]+action="([^"]+)"', page or '')
+    return urljoin(CCEH_SEARCH_URL, html_lib.unescape(m.group(1))) if m else CCEH_SEARCH_URL
+
+
+def _cceh_post(page, target=None, **values):
+    """Post the page's form back: a link's __doPostBack target, or values."""
+    f = _cceh_fields(page)
+    f.pop(CCEH_F + 'SearchBTN', None)
+    if target:
+        f['__EVENTTARGET'], f['__EVENTARGUMENT'] = target, ''
+    f.update(values)
+    return _cceh_request(_cceh_action(page), data=f)
+
+
+def _cceh_search(name='', zip5=''):
+    """The answer to a name and / or ZIP search from a fresh search form."""
+    start = getattr(_CCEH_LOCAL, 'start', None)
+    if not start:
+        start = _CCEH_LOCAL.start = _cceh_request(CCEH_SEARCH_URL)
+    return _cceh_post(start, **{CCEH_F + 'FacilityNameTB': name, CCEH_F + 'PostalCodeTB': zip5,
+                                 CCEH_F + 'SearchBTN': 'Search'})
+
+
+def _cceh_clean(s):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', str(s or ''))).split())
+
+
+def _cceh_results(page):
+    """[{target, name, street, city}] of a search's results grid."""
+    rows = []
+    for chunk in page.split('<tr')[1:]:
+        m = re.search(r"__doPostBack\(&#39;([^&]+FacilityNameLBTN)&#39;,&#39;&#39;\)\"[^>]*>([^<]*)</a>", chunk)
+        if not m:
+            continue
+        street = re.search(r'AddressLBL_\d+"[^>]*>([^<]*)<', chunk)
+        city = re.search(r'Label5a_\d+"[^>]*>([^<]*)<', chunk)
+        rows.append({'target': html_lib.unescape(m.group(1)), 'name': _cceh_clean(m.group(2)),
+                     'street': _cceh_clean(street.group(1) if street else '').rstrip(' ,'),
+                     'city': _cceh_clean(city.group(1) if city else '')})
+    return rows
+
+
+def _cceh_match_count(page):
+    m = re.search(r'([\d,]+) match(?:es)?\.', page or '')
+    return int(m.group(1).replace(',', '')) if m else None
+
+
+def _cceh_us_date(s):
+    m = CCEH_DATE_RE.match(str(s or '').strip())
+    return f'{m.group(3)}-{m.group(1)}-{m.group(2)}' if m else ''
+
+
+def _cceh_kind(text, table=CCEH_KINDS):
+    for rx, kind in table:
+        if rx.search(str(text or '').strip()):
+            return kind
+    return ''
+
+
+def _cceh_facility(page):
+    """The facility page -> {id, name, street, city, zip, history, reports,
+    full}: history [{date, kind, type, items, majors, placard}], reports
+    [{irg, date, title, kind, permit, permit_type}] (only on the full
+    reports page), full: whether the page offers the full reports link."""
+    fa = re.search(r'NameLBL" title="(FA\d+)"[^>]*>([^<]*)<', page or '')
+    if not fa:
+        return None
+    addr = re.search(r'AddressHL"[^>]*>(.*?)</a>', page, re.S)
+    parts = [_cceh_clean(p) for p in re.split(r'<br\s*/?>', addr.group(1))] if addr else []
+    street, city, zip5 = (parts[0] if parts else ''), '', ''
+    if len(parts) > 1:
+        m = re.match(r'^(.*?),\s*CA\s*(\d{5})?', parts[-1])
+        if m:
+            city, zip5 = m.group(1).strip(), m.group(2) or ''
+    grid = page.find('InspectionsGridView')
+    history = []
+    # The site renders its "downlevel" markup to a client it does not know
+    # (<td><font><b>date</b>, <span><b>type</b></span>) and CSS styles to a
+    # browser; both read the same.
+    for chunk in CCEH_HISTORY_ROW_RE.split(page[grid:] if grid >= 0 else '')[1:]:
+        date = _cceh_us_date(chunk[:10])
+        if not date:
+            continue
+        typ = re.search(r'Label1_\d+"[^>]*>(.*?)</span>', chunk, re.S)
+        typ = _cceh_clean(typ.group(1)) if typ else ''
+        marks = [m.strip() for m in re.findall(r'ViolationDescriptionLBL_\d+">([^<]*)<', chunk)]
+        img = re.search(r'GradeIMG_\d+" title="([^"]*)"', chunk)
+        history.append({'date': date, 'type': typ, 'kind': _cceh_kind(typ, CCEH_HISTORY_KINDS),
+                        'items': len(marks), 'majors': sum(1 for m in marks if m.upper().startswith('MAJOR VIOLATION')),
+                        'placard': html_lib.unescape(img.group(1)).split(':')[0].strip() if img else ''})
+    reports = []
+    for chunk in page.split('DocumentTitleHL_')[1:]:
+        m = re.search(r'IRG=([0-9A-Fa-f-]{36})"[^>]*>\s*(\d\d/\d\d/\d{4})\s+([^<]*)</a>', chunk)
+        p = re.search(r'title="(PR\d+)"[^>]*>([^<]*)<', chunk)
+        if m:
+            reports.append({'irg': m.group(1).upper(), 'date': _cceh_us_date(m.group(2)),
+                            'title': _cceh_clean(m.group(3)), 'kind': _cceh_kind(_cceh_clean(m.group(3))),
+                            'permit': p.group(1) if p else '', 'permit_type': _cceh_clean(p.group(2)) if p else ''})
+    return {'id': fa.group(1), 'name': _cceh_clean(fa.group(2)), 'street': street, 'city': city, 'zip': zip5,
+            'history': history, 'reports': reports, 'full': 'ShowFullReportsLBTN' in page}
+
+
+def _cceh_list_zip(zip5):
+    """The facilities a ZIP search lists: [{name, street, city, zip}]."""
+    page = _cceh_search('', zip5)
+    if 'Inspection History' in page:
+        fac = _cceh_facility(page)
+        if not fac:
+            raise _CcehError(f'{zip5}: a facility page with no id')
+        return [{'name': fac['name'], 'street': fac['street'], 'city': fac['city'], 'zip': zip5}]
+    rows = _cceh_results(page)
+    count = _cceh_match_count(page)
+    if count is None and not rows:
+        if re.search(r'no (?:matches|results|facilities)|0 match', page, re.I) or 'ResultsGridView' not in page:
+            return []
+        raise _CcehError(f'{zip5}: no match count')
+    if count != len(rows):
+        raise _CcehError(f'{zip5}: {len(rows)} rows read of {count} matches')
+    return [{'name': r['name'], 'street': r['street'], 'city': r['city'], 'zip': zip5} for r in rows]
+
+
+def _cceh_open(listed):
+    """[facility pages] of one listed row: the narrow name + ZIP search, then
+    each result row whose name and street are the row's (one answer that is
+    a facility page is that facility)."""
+    page = _cceh_search(listed['name'], listed['zip'])
+    if 'Inspection History' in page:
+        fac = _cceh_facility(page)
+        return [(fac, page)] if fac else []
+    rows = [r for r in _cceh_results(page)
+            if r['name'].upper() == listed['name'].upper() and r['street'].upper() == listed['street'].upper()]
+    out = []
+    for r in rows:
+        fpage = _cceh_post(page, r['target'])
+        fac = _cceh_facility(fpage)
+        if fac:
+            out.append((fac, fpage))
+    return out
+
+
+def _cceh_full(fpage):
+    """The facility's full reports page."""
+    return _cceh_post(fpage, CCEH_FULL_TARGET)
+
+
+def _cceh_pdf(irg):
+    """One report's PDF bytes; raises RequestException when every try
+    answers an error page."""
+    last = ''
+    for attempt in range(1, CCEH_PDF_TRIES + 1):
+        s = requests.Session()
+        s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+        try:
+            r = s.get(CCEH_REPORT_URL.format(irg), timeout=CCEH_TIMEOUT)
+            if r.status_code == 200 and r.content[:5] == b'%PDF-':
+                return r.content
+            last = f'HTTP {r.status_code}' if r.status_code != 200 else 'an error page, not the report'
+        except requests.RequestException as e:
+            last = str(e)[:100]
+        if attempt == CCEH_PDF_TRIES or _past_deadline():
+            break
+        time.sleep(2 * attempt)
+    raise requests.RequestException(last)
+
+
+def _cceh_row_text(row):
+    return ' '.join(t for _, _, _, t in row).strip()
+
+
+def _cceh_paragraphs(rows):
+    """Text rows -> paragraphs (a gap of more than a line and a half starts
+    one)."""
+    out, last_y = [], None
+    for r in rows:
+        y = r[0][0]
+        t = _cceh_row_text(r)
+        if not t:
+            continue
+        if out and last_y is not None and last_y - y <= 18:
+            out[-1] += ' ' + t
+        else:
+            out.append(t)
+        last_y = y
+    return [' '.join(p.split()) for p in out]
+
+
+def _cceh_report(data):
+    """A report PDF -> {title, name, date, street, city_zip, record, placard,
+    items: [{item, title, major, minor, cos, words}], notes: [paragraphs],
+    closed, reopened}; raises ValueError naming what does not read."""
+    if not data or data[:5] != b'%PDF-':
+        raise ValueError('not a PDF')
+    pages = _oc_pdf_text_rows(data)
+    if not pages or not pages[0]:
+        raise ValueError('no text')
+    title = _cceh_row_text(pages[0][0])
+    body, seen, total = [], set(), None
+    for pg in pages:
+        for k, r in enumerate(pg):
+            t = _cceh_row_text(r)
+            m = CCEH_PAGE_RE.search(t)
+            if m:
+                seen.add(int(m.group(1)))
+                total = int(m.group(2))
+                continue
+            if k < 5 and (t == title or t.startswith(CCEH_LETTERHEAD)):
+                continue
+            if r[0][0] < CCEH_FOOTER_Y:
+                continue            # the footer's e-mail addresses, cut off at the page edge
+            body.append(r)
+    if not total or seen != set(range(1, total + 1)) or len(pages) != total:
+        raise ValueError(f'pages {sorted(seen)} of {total} ({len(pages)} read)')
+    out = {'title': title, 'name': '', 'date': '', 'street': '', 'city_zip': '', 'record': '', 'placard': '',
+           'items': [], 'notes': [], 'closed': False, 'reopened': False}
+    for i, r in enumerate(body[:20]):
+        first = r[0][3].strip()
+        if first.startswith('DBA/Name:'):
+            out['name'] = ' '.join(q[3] for q in r[1:] if q[1] < 340 and not q[3].strip().endswith(':')).strip()
+            out['date'] = _cceh_us_date(next((q[3] for q in r if q[1] >= 470 and CCEH_DATE_RE.match(q[3].strip())), ''))
+        elif first.startswith('Address:') and i + 1 < len(body):
+            for q in body[i + 1]:
+                v = q[3].strip()
+                if re.match(r'^[A-Z]{2}\d{5,}$', v):
+                    out['record'] = v
+                elif CCEH_CITY_ZIP_RE.match(v) and not out['city_zip']:
+                    out['city_zip'] = v
+                elif not out['city_zip']:
+                    out['street'] = (out['street'] + ' ' + v).strip()
+    if not out['date'] or not out['name']:
+        raise ValueError('no name or date in the header')
+    texts = [_cceh_row_text(r) for r in body]
+    vc = next((i for i, t in enumerate(texts) if t == 'Violation Comments'), None)
+    go = next((i for i, t in enumerate(texts) if t == 'General Inspection Observations'), None)
+    end = next((i for i, t in enumerate(texts) if CCEH_END_RE.match(t)), len(body))
+    head_end = vc if vc is not None else (go if go is not None else end)
+    for r in body[:head_end]:
+        if len(r) == 1 and r[0][2] and r[0][3].strip().upper() in CCEH_PLACARDS:
+            out['placard'] = CCEH_PLACARDS[r[0][3].strip().upper()]
+    out['loose'] = []
+    if vc is not None:
+        cur, mode, pending = None, '', []
+        section = body[vc + 1:(go if go is not None and go > vc else end)]
+        for k, r in enumerate(section):
+            y, x, bold, t = r[0]
+            t = t.strip()
+            m = CCEH_ITEM_RE.match(t)
+            if all(q[3].strip() in CCEH_MARKS for q in r):
+                # marks printed a hair off their heading's line: they go with
+                # the heading just below, else the one just above; marks
+                # with no heading near go with the block that follows
+                nxt = section[k + 1] if k + 1 < len(section) else None
+                if nxt and nxt[0][2] and CCEH_ITEM_RE.match(nxt[0][3].strip()) and abs(nxt[0][0] - y) <= 4:
+                    pending.extend(q[3].strip() for q in r)
+                    continue
+                if cur is not None and mode == 'title':
+                    for q in r:
+                        cur[CCEH_MARKS[q[3].strip()]] = True
+                    continue
+                pending.extend(q[3].strip() for q in r)
+                continue
+            if bold and x < 40 and m:
+                cur = {'item': int(m.group(1)), 'title': m.group(2).strip(), 'major': False, 'minor': False,
+                       'cos': False, 'words': [], 'obs': False}
+                for w in pending + [q[3].strip() for q in r[1:]]:
+                    if w in CCEH_MARKS:
+                        cur[CCEH_MARKS[w]] = True
+                    elif w:
+                        cur['title'] += ' ' + w
+                pending = []
+                out['items'].append(cur)
+                mode = 'title'
+                continue
+            if t.startswith('Observations:') and (cur is None or cur['obs'] or mode == 'code'):
+                # An observation filed under no form item: the county prints
+                # no heading for it and its history does not count it (a
+                # certificate brought in, a sink with no soap corrected on
+                # site). It is the inspector's note, not a cited item.
+                cur = {'item': None, 'title': '', 'major': False, 'minor': False,
+                       'cos': 'Corrected On Site' in pending, 'words': [], 'obs': False}
+                pending = []
+                out['loose'].append(cur)
+            if cur is None:
+                raise ValueError(f'text before the first item: {t[:40]!r}')
+            if t.startswith('Observations:'):
+                mode = 'obs'
+                cur['obs'] = True
+                rest = (t[len('Observations:'):] + ' ' + ' '.join(q[3] for q in r[1:])).strip()
+                if rest:
+                    cur['words'].append(rest)
+            elif t.startswith('Corrective Action:'):
+                mode = 'code'
+            elif mode == 'title' and bold:
+                cur['title'] += ' ' + _cceh_row_text(r)
+            elif mode == 'obs':
+                cur['words'].append(_cceh_row_text(r))
+        for it in out['items'] + out['loose']:
+            it.pop('obs', None)
+            it['title'] = ' '.join(it['title'].split())
+            it['words'] = ' '.join(' '.join(it['words']).split())
+        out['loose'] = [it['words'] + (' Corrected on site.' if it['cos'] else '')
+                        for it in out['loose'] if it['words']]
+    if go is not None:
+        stop = next((i for i in range(go + 1, len(body)) if CCEH_END_RE.match(texts[i])), len(body))
+        out['notes'] = _cceh_paragraphs([r for r in body[go + 1:stop] if not r[0][2]])
+        out['boiler'] = _cceh_paragraphs([r for r in body[go + 1:stop] if r[0][2]])
+    else:
+        out['boiler'] = []
+    whole = ' '.join(out['notes'] + out['boiler'] + out['loose'] + [it['words'] for it in out['items']])
+    out['closed'] = out['placard'] == 'Closure' or any(t == 'CLOSURE DIRECTIVE' for t in texts) \
+        or bool(CCEH_CLOSED_RE.search(' '.join(out['notes'])))
+    out['reopened'] = bool(CCEH_REOPEN_RE.search(whole))
+    out['not_health'] = out['closed'] and bool(CCEH_NOT_HEALTH_RE.search(whole)) \
+        and not CCEH_HAZARD_RE.search(whole) \
+        and not any(it['item'] in (CCEH_PEST_ITEM, CCEH_SEWAGE_ITEM) for it in out['items'])
+    return out
+
+
+def _cceh_type_ships(permit_type):
+    return bool(CCEH_SHIP_TYPE_RE.match(permit_type or ''))
+
+
+def _cceh_name_ships(name):
+    return not (_tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name)
+                or scope_name_excluded(ALA_EXCLUDED_NAME_RE, name))
+
+
+def _cceh_kind_of(fac, permit_type):
+    for rx, kind in CCEH_KIND_BY_TYPE:
+        if rx.search(permit_type or ''):
+            return kind
+    return institution_kind(fac['name'], '', 'CA')
+
+
+def _cceh_words(text):
+    text = _tp_strip_contacts(' '.join(str(text or '').split()))
+    text = re.sub(r'\[email\]\S*|\S+@\S+', '', text)        # an address cut off mid-word
+    return _smc_unname(' '.join(text.split())).strip()
+
+
+def _cceh_notes(report):
+    """The observations filed under no item, then the general observations,
+    as inspector's notes."""
+    seen = re.sub(r'[^a-z0-9]+', ' ', ' '.join(it['words'] for it in report['items']).lower())
+    # an observation filed under no item is the inspector's finding, kept
+    # whole like an item's words
+    kept = [w for w in (_cceh_words(p) for p in report.get('loose', [])) if w]
+    for p in report['notes']:
+        bare = re.sub(r'^observations? ', '', re.sub(r'[^a-z0-9]+', ' ', p.lower()).strip())
+        if len(bare) > 40 and bare in seen:
+            continue            # a paragraph the items already carry
+        p = _cceh_words(p)
+        sentences = [s for s in SMC_NOTE_SPLIT_RE.split(p)
+                     if s.strip() and not SMC_NOTE_DROP_RE.search(s) and not CCEH_NOTE_DROP_RE.search(s)]
+        if sentences:
+            kept.append(' '.join(sentences))
+    return note_lines(kept, min_words=3)
+
+
+def _cceh_base(fac, rep, kind):
+    return {
+        'name': _tp_title(fac['name']), 'address': _tp_title(fac['street']), 'city': _tp_title(fac['city']),
+        'state': 'CA', 'zip': fac['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': rep['date'], 'source': CCEH_SOURCE, 'source_url': CCEH_REPORT_URL.format(rep['irg']),
+        'source_id': f"contracosta_{rep['irg'].lower()}", 'metro': '', 'facility_kind': kind,
+    }
+
+
+def _cceh_record(fac, rep, report, kind):
+    """The record of one inspection."""
+    by_item = {}
+    for it in report['items']:
+        if it['major']:
+            tier = 'priority'
+        elif it['item'] in CCEH_RISK_FACTOR_ITEMS:
+            tier = 'priority_foundation'
+        else:
+            tier = 'core'
+        words = _cceh_words(it['words'])
+        if len(re.findall(r'[A-Za-z]{2,}', words)) >= 2:
+            text = f"{it['item']:02d}: {words}"
+        elif it['item'] == CCEH_PEST_ITEM:
+            text = CCEH_PEST_TITLE
+        elif it['item'] == CCEH_SEWAGE_ITEM:
+            text = CCEH_SEWAGE_TITLE
+        else:
+            text = f"{it['item']:02d}. {it['title']}"
+        if it['cos']:
+            text += ' Corrected on site.'
+        prev = by_item.get(it['item'])
+        rank = {'priority': 0, 'priority_foundation': 1, 'core': 2}
+        if prev is None:
+            by_item[it['item']] = [tier, [text]]
+        else:
+            if rank[tier] < rank[prev[0]]:
+                prev[0] = tier
+            prev[1].append(text)
+    violations = []
+    for item in sorted(by_item):
+        tier, texts = by_item[item]
+        for text in dict.fromkeys(texts):
+            violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
+    tiers = [t for t, _ in by_item.values()]
+    pv, pfv, cv = tiers.count('priority'), tiers.count('priority_foundation'), tiers.count('core')
+    score = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    placard = report['placard']
+    if report['closed']:
+        score = min(score, CCEH_CLOSED_CAP)
+        result = 'Closure'
+    elif placard == 'Conditional Pass':
+        score = min(score, CCEH_CONDITIONAL_CAP)
+        result = placard
+    else:
+        result = placard or 'Inspected'
+    rec = _cceh_base(fac, rep, kind)
+    rec.update({
+        'original_score': None, 'risk_score': score,
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations + _cceh_notes(report),
+        'inspection_type': {'routine': 'Routine', 'replacard': 'Re-placarding', 'reinspection': 'Re-inspection',
+                            'complaint': 'Complaint', 'emergency': 'Emergency'}.get(rep['kind'], 'Inspection'),
+        'results': result,
+    })
+    return rec
+
+
+def _cceh_reopening(fac, rep, kind):
+    rec = _cceh_base(fac, rep, kind)
+    rec.update({'original_score': None, 'risk_score': None, 'violations': [],
+                'inspection_type': 'Re-inspection', 'results': 'Cleared to reopen',
+                'followup_status': 'cleared_to_reopen'})
+    return rec
+
+
+def _cceh_history_check(fac, rep, report):
+    """('' or why not, report). The facility's history lists each visit's
+    violations; the report must cite as many items. An item printed with no
+    observation that the history leaves out was not cited (the box was
+    ticked and nothing written), so a report that matches once those are
+    dropped ships without them. Majors are not compared: the history calls
+    some a minor that the report marks Major, and lists a closure's items
+    with no mark at all."""
+    same = [h for h in fac['history'] if h['date'] == rep['date'] and h['kind'] == rep['kind']]
+    if len(same) != 1:
+        return '', report
+    want, items = same[0]['items'], report['items']
+    if len(items) == want:
+        return '', report
+    worded = [it for it in items if it['words']]
+    if len(worded) == want:
+        return '', dict(report, items=worded)
+    return f"{len(items)} items against the history's {want}", report
+
+
+def _cceh_history_placard(fac, rep, report):
+    """Some reports print no placard where the history names one (Green,
+    Yellow, Red): the history's then stands."""
+    if report['placard']:
+        return report
+    same = [h for h in fac['history'] if h['date'] == rep['date'] and h['kind'] == rep['kind']]
+    placard = CCEH_HISTORY_PLACARDS.get(same[0]['placard'].upper(), '') if len(same) == 1 else ''
+    if not placard:
+        return report
+    report = dict(report, placard=placard)
+    if placard == 'Closure':
+        report['closed'] = True
+    return report
+
+
+def _cceh_checked(parsed):
+    """[(fac, rep, report)] -> ({facility id: (fac, [(rep, report)])},
+    unread [((fac, rep), why)], duplicates). Two reports of one permit, day
+    and kind are one visit filed twice (one of them empty): the one the
+    history matches ships and the other is dropped, not held."""
+    groups = {}
+    for fac, rep, report in parsed:
+        groups.setdefault((fac['id'], rep['permit'], rep['date'], rep['kind']), []).append((fac, rep, report))
+    by_fac, unread, duplicates = {}, [], 0
+    for group in groups.values():
+        good, bad = [], []
+        for fac, rep, report in group:
+            if report['date'] != rep['date']:
+                why = f"the report is dated {report['date']}, listed {rep['date']}"
+            elif 'FOOD' not in report['title'].upper() and rep['kind'] != 'complaint':
+                why = f"not a food report: {report['title'][:40]}"
+            else:
+                why, report = _cceh_history_check(fac, rep, report)
+                report = _cceh_history_placard(fac, rep, report)
+            if why:
+                bad.append(((fac, rep), why))
+            else:
+                good.append((fac, rep, report))
+        if good and bad:
+            duplicates += len(bad)
+        else:
+            unread.extend(bad)
+        for fac, rep, report in good:
+            by_fac.setdefault(fac['id'], (fac, []))[1].append((rep, report))
+    return by_fac, unread, duplicates
+
+
+def _cceh_plan(reports):
+    """[(report entry, parsed report, action)] in date order; action is
+    'inspection', 'reopening' or why it ships nothing. A placarding visit
+    (routine or re-placarding with a PASS / CONDITIONAL PASS / CLOSURE
+    placard) is an inspection; any other visit is one only when it closed
+    the place. A visit that finds the place still closed within
+    CCEH_STILL_CLOSED_DAYS of its closure ships nothing (one closure, one
+    F), and the first one that says the place may reopen is the clearance.
+    A closure for a fire or building work ships nothing."""
+    out, closed_on = [], ''
+    for rep, report in sorted(reports, key=lambda x: (x[0]['date'], x[0]['kind'] != 'routine', x[0]['irg'])):
+        placarding = rep['kind'] in ('routine', 'replacard', 'reinspection') and report['placard'] in CCEH_PLACARDING
+        still = closed_on and (datetime.strptime(rep['date'], '%Y-%m-%d')
+                               - datetime.strptime(closed_on, '%Y-%m-%d')).days <= CCEH_STILL_CLOSED_DAYS
+        if report['closed'] and not report['reopened']:
+            if report['not_health']:
+                action, closed_on = 'not a health closure', ''
+            elif still:
+                action = 'still closed'
+            else:
+                action, closed_on = 'inspection', rep['date']
+        elif closed_on and report['reopened']:
+            action, closed_on = 'reopening', ''
+        elif placarding or rep['kind'] == 'routine':
+            action, closed_on = 'inspection', ''    # a routine visit with no placard is scored on its items
+        else:
+            action = 'follow-up'
+        out.append((rep, report, action))
+    return out
+
+
+def fetch_contra_costa(since_date=None, limit=None):
+    """
+    Fetch Contra Costa County, CA food inspections (see the section notes).
+    Window: since_date, never later than CCEH_REREAD_DAYS ago; test mode
+    CCEH_TEST_WINDOW_DAYS and CCEH_TEST_FACILITIES facilities; no since and
+    no limit CCEH_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=CCEH_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=CCEH_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=CCEH_HISTORY_DAYS)).strftime(fmt)
+    test = bool(limit and not since_date)
+    log.info(f"Fetching {CCEH_GROUP} data (since={start}, workers={CCEH_WORKERS}, limit={limit})")
+
+    def list_zip(z):
+        if _past_deadline():
+            return z, None, 'deadline'
+        try:
+            return z, _cceh_list_zip(z), ''
+        except (requests.RequestException, _CcehError) as e:
+            return z, None, str(e)[:100]
+
+    listed, zip_failed = {}, []
+    with ThreadPoolExecutor(max_workers=CCEH_WORKERS) as pool:
+        for z, rows, why in pool.map(list_zip, CCEH_ZIPS):
+            if rows is None:
+                zip_failed.append((z, why))
+                continue
+            for r in rows:
+                listed.setdefault((r['name'].upper(), r['street'].upper(), r['zip']), r)
+    if zip_failed:
+        log.warning(f"  {CCEH_GROUP}: ZIPs unread: {zip_failed[:6]}")
+    if len(listed) < CCEH_MIN_FACILITIES and not test:
+        raise RuntimeError(f"{CCEH_GROUP}: only {len(listed)} facilities listed; the search changed")
+    todo = sorted(listed.values(), key=lambda r: (r['zip'], r['name'], r['street']))
+    if test:
+        todo = todo[:CCEH_TEST_FACILITIES * 3]
+    log.info(f"  {CCEH_GROUP}: {len(listed)} facilities listed in {len(CCEH_ZIPS) - len(zip_failed)} ZIPs")
+
+    def read_facility(row):
+        """-> (row, [(fac, [report entries in the window])], why)"""
+        if _past_deadline():
+            return row, None, 'deadline'
+        try:
+            out = []
+            for fac, fpage in _cceh_open(row):
+                if not any(h['date'] >= start for h in fac['history']):
+                    out.append((fac, []))
+                    continue
+                if not fac['full']:
+                    out.append((fac, []))     # a visit with no report posted (home kitchens, mobile units)
+                    continue
+                full = _cceh_facility(_cceh_full(fpage))
+                if not full or full['id'] != fac['id']:
+                    raise _CcehError('the full reports page is another facility')
+                out.append((full, [r for r in full['reports'] if r['date'] >= start]))
+            return row, out, ''
+        except (requests.RequestException, _CcehError) as e:
+            return row, None, str(e)[:100]
+
+    facilities, fac_failed, not_found = {}, [], 0
+    with ThreadPoolExecutor(max_workers=CCEH_WORKERS) as pool:
+        for row, found, why in pool.map(read_facility, todo):
+            if found is None:
+                fac_failed.append((row, why))
+                continue
+            if not found:
+                not_found += 1
+            for fac, reps in found:
+                facilities.setdefault(fac['id'], (fac, reps))
+    log.info(f"  {CCEH_GROUP}: {len(facilities)} facility pages read, {not_found} rows not found again, "
+             f"{len(fac_failed)} unread")
+    if test:
+        facilities = dict(list(sorted(facilities.items(), key=lambda kv: max(
+            (r['date'] for r in kv[1][1]), default=''), reverse=True))[:CCEH_TEST_FACILITIES])
+
+    jobs, types, left_out = [], collections_Counter(), 0
+    for fac, reps in facilities.values():
+        for rep in reps:
+            types[rep['permit_type']] += 1
+            if not rep['kind']:
+                continue
+            if not _cceh_type_ships(rep['permit_type']) or not _cceh_name_ships(fac['name']):
+                left_out += 1
+                continue
+            jobs.append((fac, rep))
+    log.info(f"  {CCEH_GROUP}: permit types {dict(types.most_common(25))}")
+
+    def read_report(job):
+        fac, rep = job
+        if _past_deadline():
+            return job, None, 'deadline'
+        try:
+            return job, _cceh_report(_cceh_pdf(rep['irg'])), ''
+        except requests.RequestException as e:
+            return job, None, f'download: {e}'[:100]
+        except ValueError as e:
+            return job, None, str(e)[:100]
+
+    parsed, unread, unreadable = {}, [], []
+    with ThreadPoolExecutor(max_workers=CCEH_WORKERS) as pool:
+        retry = []
+        for job, report, why in pool.map(read_report, jobs):
+            if report is None:
+                (retry if why.startswith('download') or why == 'deadline' else unreadable).append((job, why))
+            else:
+                parsed[job[1]['irg']] = (job, report)
+        if retry and not _past_deadline():
+            log.info(f"  {CCEH_GROUP}: {len(retry)} reports did not download; reading them again "
+                     f"in {CCEH_REREAD_PAUSE} s")
+            time.sleep(CCEH_REREAD_PAUSE)
+            for job, report, why in pool.map(read_report, [j for j, _ in retry]):
+                if report is None:
+                    (unread if why.startswith('download') or why == 'deadline' else unreadable).append((job, why))
+                else:
+                    parsed[job[1]['irg']] = (job, report)
+        else:
+            unread.extend(retry)
+
+    by_fac, mismatched, duplicates = _cceh_checked([(fac, rep, report) for (fac, rep), report in parsed.values()])
+    unread.extend(mismatched)
+    if duplicates:
+        log.info(f"  {CCEH_GROUP}: {duplicates} reports filed twice for one visit dropped")
+    results, actions, placards = [], collections_Counter(), collections_Counter()
+    for fac, reps in by_fac.values():
+        for rep, report, action in _cceh_plan(reps):
+            actions[f"{rep['kind']}: {action}"] += 1
+            kind = _cceh_kind_of(fac, rep['permit_type'])
+            if action == 'inspection':
+                placards[report['placard'] or ('closed' if report['closed'] else 'none')] += 1
+                results.append(_cceh_record(fac, rep, report, kind))
+            elif action == 'reopening':
+                results.append(_cceh_reopening(fac, rep, kind))
+    log.info(f"  {CCEH_GROUP}: visits {dict(actions)}; placards {dict(placards)}; "
+             f"{left_out} reports of permit types or names left out")
+    for row, why in fac_failed:
+        _hold_window_start(CCEH_SOURCE, start, counted=(why != 'deadline'), key=f"{row['zip']}|{row['name']}")
+    for z, why in zip_failed:
+        _hold_window_start(CCEH_SOURCE, start, counted=(why != 'deadline'), key=f'zip|{z}')
+    for (fac, rep), why in unread:
+        _hold_freshness(CCEH_SOURCE, rep['date'], counted=(why != 'deadline'), key=rep['irg'])
+    for (fac, rep), why in unreadable:
+        log.warning(f"  {CCEH_GROUP}: report of {rep['date']} ({rep['title']}, {fac['id']}) does not read: {why}")
+    if fac_failed or unread or zip_failed:
+        whys = collections_Counter(w for _, w in fac_failed) + collections_Counter(w for _, w in unread) \
+            + collections_Counter(w for _, w in zip_failed)
+        log.warning(f"  {CCEH_GROUP}: {len(zip_failed)} ZIPs, {len(fac_failed)} facilities and {len(unread)} "
+                    f"reports unread, held: {dict(whys.most_common(6))}")
+    if len(unreadable) >= CCEH_UNREAD_ERROR_MIN and len(unreadable) * 2 > len(results):
+        raise RuntimeError(f"{CCEH_GROUP}: {len(unreadable)} reports do not read against {len(results)} read; "
+                           f"the report changed")
+    cut = sum(1 for _, w in fac_failed + zip_failed if w == 'deadline') + sum(1 for _, w in unread if w == 'deadline')
+    failed = len(fac_failed) + len(zip_failed) + len(unread)
+    if zip_failed or len(fac_failed) * 50 > max(50, len(todo)) \
+            or (len(unread) + len(unreadable)) * 20 > max(20, len(results)):
+        _set_group_status(CCEH_GROUP, 'skipped' if cut == failed else 'error',
+                          f"{len(zip_failed)} ZIPs, {len(fac_failed)} facilities and {len(unread)} reports unread")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"{CCEH_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── WASHOE COUNTY NV (Reno, Sparks; Accela Citizen Access, report PDFs) ────
 # Northern Nevada Public Health (the Washoe County Health District until
 # 2024) files each inspection's report as an attachment of the food permit's
@@ -42465,6 +43369,7 @@ def main():
             (('fresno',), FRES_GROUP, fetch_fresno),
             (('merced',), MERC_GROUP, fetch_merced),
             (('sanmateo',), SMC_GROUP, fetch_san_mateo),
+            (('contracosta',), CCEH_GROUP, fetch_contra_costa),
             (('washoe', 'reno'), WASH_GROUP, fetch_washoe),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),

@@ -44,7 +44,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Irving TX | Live page behind a Cloudflare challenge; the ArcGIS layers are abandoned snapshots. | 2026-12-11 | 2027-03-11 |
 | Grand Prairie TX | Letter grades only, no ids or dates, not updated. | 2026-12-11 | 2027-03-11 |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
-| Contra Costa County CA | Reachable again from cloud containers: a postback search (name, city, ZIP) and one report PDF per inspection with the placard. Buildable; next in the California thread. | 2026-12-11 | 2026-12-18 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
 | Santa Barbara, Humboldt CA | Accela; inspections need a login. | 2026-12-11 | 2027-03-11 |
@@ -90,4 +89,5 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Victoria County TX | 2026-12-11 | The weekly report PDFs, found by document id (Victoria, Cuero, Yoakum, Port Lavaca). |
 | Brazos County TX | 2026-12-11 | The district's Inspect2Go report PDFs (Bryan, College Station, Navasota). |
 | San Mateo County CA | 2026-12-11 | The county's Salesforce search, read through its guest Apex class. |
+| Contra Costa County CA | 2026-12-11 | The county's postback search plus one report PDF per visit. |
 | Sugar Land TX | 2026-12-11 | The city's quarterly score tables, every quarter since 2024. |

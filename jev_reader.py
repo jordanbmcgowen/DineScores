@@ -2090,6 +2090,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # is filed under fixes the tier (1-23 priority foundation, the rest core),
     # scored by the fetcher with each item once.
     'San Mateo County Environmental Health',
+    # Contra Costa County, CA (2026-12-11): the Major mark each citation
+    # prints and its CalCode form item (1-22 risk factors, the rest good
+    # retail practices) fix the tier, scored by the fetcher with each item
+    # once.
+    'Contra Costa Environmental Health',
     # Columbia / Boone County, MO: the Food Code section cited fixes the tier.
     'Columbia/Boone County Public Health',
     # Pennsylvania: the Food Code provision cited (the state) or the FDA form
