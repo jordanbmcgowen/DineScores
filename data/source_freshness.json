@@ -567,10 +567,10 @@
   },
   "MHD Ohio counties": {
    "last_run": {
-    "at": "2026-12-07",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-07",
-    "records": 875,
+    "latest": "2026-12-08",
+    "records": 718,
     "status": "ok"
    },
    "latest": "2026-12-07"
@@ -587,10 +587,10 @@
   },
   "MHD West Virginia counties": {
    "last_run": {
-    "at": "2026-12-07",
+    "at": "2026-12-10",
     "detail": "",
-    "latest": "2026-12-07",
-    "records": 253,
+    "latest": "2026-12-08",
+    "records": 175,
     "status": "ok"
    },
    "latest": "2026-12-07"
@@ -606,12 +606,15 @@
    "latest": "2026-12-08"
   },
   "MHD metros (Thursday)": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-10",
-    "detail": "",
+    "alert": false,
+    "at": "2026-12-11",
+    "detail": "fetch failed: not fetched \u2014 Tehama County CA (error: 31/34 reports show no observation, not shipped)",
+    "fail_streak": 1,
     "latest": "2026-12-08",
-    "records": 1202,
-    "status": "ok"
+    "records": 951,
+    "status": "error"
    },
    "latest": "2026-12-08"
   },
@@ -1189,7 +1192,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261210T223607Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261211T011236Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1200,51 +1203,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1548,
-    "regex": 556
+    "jev": 858,
+    "regex": 1119
    },
    "summary": {
-    "jev": 1892,
+    "jev": 1765,
     "regex": 212
    }
   },
-  "distinct_texts": 1930,
-  "elapsed_s": 48.3,
+  "distinct_texts": 1852,
+  "elapsed_s": 40.6,
   "f_vs_regex": {
-   "agree": 810,
-   "jev_only": 2,
-   "regex_only": 0
+   "agree": 850,
+   "jev_only": 0,
+   "regex_only": 4
   },
-  "lines": 2104,
-  "lines_with_judgment": 2104,
+  "lines": 1977,
+  "lines_with_judgment": 1977,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 132,
-   "hazard_verified_alone": 12,
-   "input_tokens": 313722,
-   "latency_max": 0.28816771507263184,
-   "latency_total": 5.1827311515808105,
-   "lines_asked": 193,
-   "lines_cached": 1737,
+   "hazard_not_asked": 677,
+   "hazard_verified_alone": 25,
+   "input_tokens": 1198091,
+   "latency_max": 0.4001944065093994,
+   "latency_total": 10.290680646896362,
+   "lines_asked": 861,
+   "lines_cached": 991,
    "lines_fallback": 0,
-   "lines_judged": 193,
+   "lines_judged": 861,
    "mode": "decide",
-   "output_tokens": 75978,
+   "output_tokens": 319553,
    "questions_asked": {
     "category": 0,
-    "hazard": 61,
-    "summary": 193
+    "hazard": 184,
+    "summary": 861
    },
    "request_failures": 0,
-   "requests": 29
+   "requests": 97
   },
   "record_errors": 0,
-  "records": 1658,
-  "records_with_violations": 812,
+  "records": 1844,
+  "records_with_violations": 854,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4994,5 +4997,5 @@
    "latest": "2026-12-04"
   }
  },
- "updated": "2026-12-10"
+ "updated": "2026-12-11"
 }
