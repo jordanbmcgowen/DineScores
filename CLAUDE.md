@@ -3605,7 +3605,11 @@ read yet. The ones worth building next:
   markets, satellite or CalCode-water permits. A report with neither
   section (a business found closed) ships nothing. No holds on the window;
   every run re-reads `FRES_REREAD_DAYS` (30). The site is slow at times (a
-  search once took over 180 s; it is tried `FRES_SEARCH_TRIES` times): a
+  search once took over 180 s; it is tried `FRES_SEARCH_TRIES` times), and it answers some downloads
+  with an error page instead of the PDF (103 of 1,908 on 2026-12-11, all
+  readable later, which held the county at 2026-09-01 for two runs): a
+  download is tried `FRES_PDF_TRIES` times, and the reports and facility
+  pages still unread get one more pass after `FRES_REREAD_PAUSE`: a
   week took 13 minutes on 2026-12-07 (222 facilities, 176 reports; A 89,
   B 10 of 99 shipped). Tests:
   `tests/test_fresno.py`.

@@ -122,6 +122,36 @@ class FresnoTest(unittest.TestCase):
         self.assertFalse(any(u.endswith(('id=cupa', 'id=old', 'id=permit')) for u in fetched))
         self.assertNotIn(dp.FRES_SOURCE, dp._FRESHNESS_HOLDS)
 
+    def test_error_page_downloads_are_read_again(self):
+        with open(os.path.join(FIX, 'facility_docs.html'), encoding='utf-8') as f:
+            docs_page = f.read()
+
+        class Resp:
+            def __init__(self, text='', content=b''):
+                self.text, self.content, self.status_code = text, content, 200
+
+        calls = []
+
+        def fake_get(session, url, tries=3):
+            if 'facility?id=' in url:
+                calls.append('fac')
+                return None if calls.count('fac') == 1 else Resp(docs_page)
+            if url.endswith('id=routine'):
+                calls.append('pdf')
+                if calls.count('pdf') <= 3:
+                    return Resp(content=b'<html>Error: Document not found</html>')
+                return Resp(content=_pdf('report_routine_bowlzeye.pdf'))
+            return None
+
+        facilities = [{'ID': 'FA00275028', 'Name': 'BOWLZEYE', 'State': 'CA'}]
+        with mock.patch.object(dp, '_fres_list', return_value=facilities), \
+                mock.patch.object(dp, '_fres_get', side_effect=fake_get), \
+                mock.patch.object(dp, 'FRES_DELAY', 0), mock.patch.object(dp, 'FRES_REREAD_PAUSE', 0), \
+                mock.patch.object(dp.time, 'sleep'):
+            recs = dp.fetch_fresno(since_date='2026-11-20', limit=5)
+        self.assertEqual([r['source_id'] for r in recs], ['fresno_5030500'])
+        self.assertNotIn(dp.FRES_SOURCE, dp._FRESHNESS_HOLDS)
+
     def test_schedule(self):
         with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
                                'refresh-data.yml')) as f:
