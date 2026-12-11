@@ -110,7 +110,9 @@ county's inspection report PDFs) and, since 2026-12-10, University Park
 TX (Dallas County's reports, filed by the town; not Highland Park, which
 posts nothing) and, since 2026-12-11, Washoe County NV (Reno, Sparks,
 Incline Village, Sun Valley; Northern Nevada Public Health's report PDFs)
-and, since 2026-12-11, Beaumont TX (the city's report PDFs)
+and Merced County CA (Merced, Los Banos, Atwater, Livingston, Dos Palos;
+the county's own inspection pages, since 2026-12-11)
+and Beaumont TX (the city's report PDFs, since 2026-12-11)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -3692,6 +3694,35 @@ read yet. The ones worth building next:
   the registered wording. Every run re-reads `WASH_REREAD_DAYS` (21) of
   report stamps; about 3,000 permits are opened each week (~2 requests
   each, 4 workers). Tests: `tests/test_washoe.py`.
+- **Merced County CA ships the county's points; its server speaks one
+  old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
+  `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx
+  lists every facility at once (~1,090: id, name, rating, LAST inspection
+  date, city, street; no ZIP, no type; the link count must equal the rows
+  read) and FoodInspectDetail.aspx?id= every inspection since about 2022:
+  'Rating on date M-DD-YYYY: <rating> (Total Points: N)' and one row per
+  cited item (CalCode requirement, points, the county's standard correction,
+  never shipped, the inspector's comments, the permit area). Points are the
+  county's own (a major risk factor 7, a minor 3, a good retail practice 1,
+  doubled on a repeat; Good 0-6, Satisfactory 7-13, Unsatisfactory 14+):
+  100 - the total is the score, `original_score` the points (in
+  `src/officialScore.js`), never re-scored; the tier only labels a line (7+
+  priority, 3-6 priority foundation, 1-2 core). 'Unsatisfactory -
+  reinspection required' caps at 79, a C at best, like Taney County's Fail
+  and Maine's Failed (on points alone a 14 reads 86). A cited row at 0.00
+  ships as an inspector's note. Rows that do not add up to the total, or
+  carry another date, leave the inspection unread (dropped, held). A visit
+  whose comments say 'OK to open' (plan review final, change of ownership)
+  ships nothing. Only facilities with a food-preparation, bar, bakery,
+  open-air barbecue or school cafeteria area ship (`MERC_SHIP_AREA_RE`; a
+  market with a kitchen ships whole, senior meal sites under a charitable
+  feeding permit ship tagged); markets, gas stations and dollar stores with
+  no kitchen, commissaries and cottage food do not. The server offers only
+  TLS 1.2 AES128-SHA, which Python's default context refuses (every request
+  reset; curl worked): `_MercTLSAdapter` adds that suite for this host,
+  certificate verification unchanged. Every run lists every facility and
+  reads the pages of those inspected since the window start, never later
+  than `MERC_REREAD_DAYS` (30) ago. Tests: `tests/test_merced.py`.
 - **Beaumont TX is a case layer plus one Texas-form report PDF per case;
   the city's score ships.** `fetch_beaumont` (`BMT_`, group 'Beaumont TX',
   slug `beaumont`, Sundays, 2026-12-11) reads the city's ArcGIS layer
