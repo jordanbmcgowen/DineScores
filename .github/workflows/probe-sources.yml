@@ -184,6 +184,9 @@ jobs:
           probe "Oklahoma inspection search" 'https://www.phin.state.ok.us/inspections/'
           probe "Baltimore City portal" 'https://baltimoreportal.jadian.com/'
           probe "HealthSpace Milwaukee" 'https://healthinspection.healthspace.com/clients/wi/Milwaukee/Web.nsf/module_facilities.xsp?module=Food'
+          # Candidate sources that reset every connection from a cloud
+          # container (2026-12-12): does a runner get through?
+          probe "Andrews County TX PHIMS" 'https://tx.phims.org/Andrews/'
           if [ -n "$PORTAL_PROXY_URL" ]; then
             echo "PORTAL_PROXY_URL is configured — repeating the blocked-portal probes through it"
             mhd_search " via proxy" -x "$PORTAL_PROXY_URL"

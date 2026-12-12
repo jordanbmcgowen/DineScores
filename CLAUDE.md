@@ -161,6 +161,7 @@ Mathis, Odem, Taft; the county's monthly report PDF, since 2026-12-12)
 and Corinth TX (the city's yearly score PDF, since 2026-12-12)
 and Hardin County TX (Silsbee, Lumberton, Kountze, Sour Lake; the county's
 monthly report PDFs, dated to the month, since 2026-12-12)
+and Sealy TX (the city's weekly inspection press releases, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4158,6 +4159,46 @@ read yet. The ones worth building next:
   January 2025 to September 2026): 503 inspections at 250 places, A 451,
   B 40, C 9, F 3 (by score); 107 school, child care or care home kitchens.
   Tests: `tests/test_hardin.py` (synthetic PDFs, made-up places).
+- **Sealy TX posts its inspector's findings as weekly press releases; most
+  visits before February 2026 print no street.** `fetch_sealy` (`SLY_`,
+  group 'Sealy TX', slug `sealy`, Sundays, 2026-12-12) reads the Planning &
+  Community Development page's '<year> Health Inspection Reports' links
+  ('PRESS RELEASE - Health Inspections MM.DD.YY.pdf', about 80 since
+  January 2024, every run, two seconds apart). The 2024 and 2025 links go
+  through '../planning_development/' and answer 403 unless the dot segment
+  is resolved (`_sly_url`). Three layouts: a numbered paragraph per visit
+  ('Sonic – 10/21/25 – 1. Very clean and organized. Grade – 100'), the same
+  with the street in brackets (from February 2026), and a table (Date,
+  Business, Address, Score, Report, re-inspection date, case closed; from
+  October 2026), read with `_hdn_lines(with_runs=True)`. The city's 0-100
+  score ships as it is (`SOURCE_TIER_SOURCES`); the report is split into
+  sentences, each a line, so droppings or sewage reach the text rule;
+  'clean and organized', 'back open' and a fixed item are no finding, and
+  '(COS)' reads "corrected on site". A re-inspection inside a paragraph
+  ('** Chicken Express dining area is open – 2/4/26 – ... Grade – 99') is
+  its own 'Re-Inspection' visit; one with no date is skipped. A closure
+  ('Closed Grade - 0', 'Store closed – 0', or a closure with no score) caps
+  at 65, unless it is a fire or building closure with no hazard
+  (`CCEH_NOT_HEALTH_RE`, then nothing ships); a 0 naming no closure and a
+  pre-opening 'ready to open' visit ship nothing. A visit with no street
+  takes the street of the one place its name belongs to (Princeton's
+  `_prn_directory`, now with a `slack` argument: SLY_HOUSE_SLACK 100,
+  'Subway #12984' at 2302 and 2382 Hwy 36 S) and is skipped when none or
+  two fit (places gone before 2026: about 27 visits). A 2024 file is named
+  for its week's FIRST day, so a visit may be up to `SLY_AFTER_DAYS` (14)
+  after it, and up to `SLY_BEFORE_DAYS` (120) before. Misspellings the
+  city typed are fixed (`SLY_NAME_FIXES`: Earnesto's, the junior high
+  under the district's name). Each release's header names the newspaper's
+  press contact (a person, phone, fax, e-mail): a line with a phone number,
+  an e-mail address or the letterhead is never read, nor a lone page
+  number. About eight 2025 releases are scans with no text: logged, never
+  held. Dollar stores and pharmacies go by name; the Sealy ISD campuses ship
+  tagged school. Every record is Sealy, ZIP 77474, geocoded, `metro` ''.
+  Visits ship from `SLY_REREAD_DAYS` (45) back; a release that does not
+  download holds the window, under `SLY_MIN_LINKS` (40) links raises. First
+  read (79 releases, since 2024-01): 209 inspections at 55 places, A 180,
+  B 17, C 5, F 7 (all seven closures). Tests: `tests/test_sealy.py`
+  (synthetic PDFs, a made-up press contact and places).
 - **Brazos County TX (Bryan, College Station) is an Inspect2Go portal with
   no date filter: every run lists every permit, then opens one report PDF
   per routine visit.** `fetch_brazos` (`BRZ_`, group 'Brazos County TX',

@@ -103,6 +103,20 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Helotes TX | Scanned monthly summaries, no addresses, newest from 2021. | 2026-12-12 | 2027-06-12 |
 | Levelland, Donna, Clute, Beeville, Dumas, Trophy Club, San Benito, Universal City TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
 | Corinth TX, 2023 and 2024 | Corinth ships from 2025 on; the older yearly files answer 404 on the city's site, and the legacy archive that holds them disallows every robot. | 2026-12-12 | none |
+| Alvin TX | Posts scorecards on the door only; the MyGov portal lists permits. | 2026-12-12 | 2027-06-12 |
+| Converse TX | The fire department inspects; SmartGov lists permits only. | 2026-12-12 | 2027-06-12 |
+| Stafford, Fulshear, Windcrest, Fair Oaks Ranch TX | Permit portals (MGO Connect, GovWell, MyGovernmentOnline) or a permit page; no scores or reports. | 2026-12-12 | 2027-06-12 |
+| Angleton TX | One 2024 work log (newest entry 2024-03-20); nothing since. | 2026-12-12 | 2027-03-12 |
+| Leon Valley TX | 2026 request for proposals for a contracted inspector (pass / fail tags); nothing posted yet. | 2026-12-12 | 2027-03-12 |
+| Manvel TX | Placards on the door only. | 2026-12-12 | 2027-06-12 |
+| Fate TX | A contractor inspects; nothing posted. | 2026-12-12 | 2027-06-12 |
+| Balch Springs, Glenn Heights TX | Inspected by Dallas County, which posts nothing. | 2026-12-12 | 2027-06-12 |
+| Melissa TX | Inspected by Collin County, which posts nothing. | 2026-12-12 | 2027-06-12 |
+| Forney, Fairview, Alton TX | Only an ordinance, a contact page or an FAQ; no scores. | 2026-12-12 | 2027-06-12 |
+| Mercedes, San Juan, Palmview, Port Isabel, Medina County (Hondo), Lago Vista, Luling TX | Nothing posted online. | 2026-12-12 | 2027-06-12 |
+| Gatesville, Graham, Fort Stockton, Freeport, Roanoke, Gladewater, Lake Dallas, Mexia, Roma TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
+| Pflugerville, Grapevine, Hurst, Azle, West University Place TX | Inspected by a county or city whose source DineScores already reads. | 2026-12-12 | none |
+| Sealy TX, places closed before 2026 | Sealy ships from its weekly press releases, but visits before February 2026 print no street; about 27 visits of places gone before then have none to borrow and are skipped. | 2026-12-12 | none |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
