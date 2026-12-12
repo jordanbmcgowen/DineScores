@@ -867,7 +867,12 @@ middleware.
   unloaded for a month because the setup workflow had to be run by hand,
   leaving D1 nine days behind data.js for DFW. It fetches the push's base
   commit, so a rebase-merge or multi-commit push loads every seed it
-  added, and fails loudly if that base cannot be fetched.
+  added, and fails loudly if that base cannot be fetched. Each seed goes in
+  through `scripts/d1_import.sh` since 2026-12-12: the South Carolina town
+  seed landed whole while wrangler exited 1 with "D1 DB is overloaded.
+  Requests queued for too long", a red run for a seed that was live. A red
+  load run from before that date may be the same false failure: check D1
+  (the site's own API) before loading a seed again.
 - `export-d1.yml` — manual, read-only. `scripts/d1_export.py` pages through
   the live database and saves every restaurant's stored row plus its latest
   inspection as a three-day artifact, so a regrade reads D1's own text, not

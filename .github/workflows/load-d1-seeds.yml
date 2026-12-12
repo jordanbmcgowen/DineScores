@@ -100,7 +100,14 @@ jobs:
             wc -lc /tmp/seed.sql
             # D1 imports are atomic and reject statements over 100KB; the
             # pipeline's writer keeps every statement under 80KB.
-            npx --yes wrangler@4 d1 execute dinescores --remote -y --file /tmp/seed.sql
+            # Through scripts/d1_import.sh: wrangler can exit 1 after the
+            # whole file has landed ("D1 DB is overloaded. Requests queued
+            # for too long" while it polled the end of the South Carolina
+            # town seed, 2026-12-12: a red run for a seed that was live). The
+            # helper's marker row, the file's last statement, tells that from
+            # a real failure. stdin is /dev/null so nothing it starts reads
+            # the list of seeds this loop is fed.
+            bash scripts/d1_import.sh dinescores /tmp/seed.sql < /dev/null
             echo "::endgroup::"
           done
           echo "Loaded: ${{ steps.pick.outputs.seeds }}" >> "$GITHUB_STEP_SUMMARY"
