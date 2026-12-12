@@ -137,7 +137,12 @@ jobs:
           n = 0
           with open('/tmp/known_inspections.tsv', 'w') as f:
               for r in data:
-                  for d, _ in (r.get('h') or [[r.get('d'), None]]):
+                  # An entry is [date, score], or [date, 70, 'r'] for a
+                  # counted reopening (no report of its own: never known).
+                  for e in (r.get('h') or [[r.get('d'), None]]):
+                      d = e[0] if e else None
+                      if len(e) > 2:
+                          continue
                       if r.get('i') and d and d >= cutoff:
                           f.write(f"{r['i']}\t{d}\n")
                           n += 1
