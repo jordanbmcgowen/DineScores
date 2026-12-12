@@ -263,6 +263,16 @@
    },
    "latest": "2026-12-04"
   },
+  "Contra Costa County CA": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-08",
+    "records": 8982,
+    "status": "ok"
+   },
+   "latest": "2025-02-02"
+  },
   "Corpus Christi": {
    "last_run": {
     "at": "2026-12-10",
@@ -1281,8 +1291,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T091640Z_weekly.jsonl.gz",
-  "counted_notes": 250,
+  "cache_file": "jev_20261212T115448Z_weekly.jsonl.gz",
+  "counted_notes": 252,
   "decide": [
    "hazard",
    "summary"
@@ -1293,51 +1303,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 6380,
-    "regex": 31731
+    "jev": 7701,
+    "regex": 39189
    },
    "summary": {
-    "jev": 35708,
-    "regex": 2403
+    "jev": 42877,
+    "regex": 4013
    }
   },
-  "distinct_texts": 29438,
-  "elapsed_s": 265.9,
+  "distinct_texts": 37245,
+  "elapsed_s": 259.2,
   "f_vs_regex": {
-   "agree": 8304,
-   "jev_only": 31,
-   "regex_only": 73
+   "agree": 8525,
+   "jev_only": 53,
+   "regex_only": 57
   },
-  "lines": 38111,
-  "lines_with_judgment": 38111,
+  "lines": 46890,
+  "lines_with_judgment": 46890,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 47,
-   "hazard_not_asked": 22794,
-   "hazard_verified_alone": 1504,
-   "input_tokens": 42579802,
-   "latency_max": 0.4489471912384033,
-   "latency_total": 585.9540038108826,
-   "lines_asked": 29398,
-   "lines_cached": 40,
+   "hazard_changed_on_verify": 37,
+   "hazard_not_asked": 28894,
+   "hazard_verified_alone": 1423,
+   "input_tokens": 52801367,
+   "latency_max": 1.1722075939178467,
+   "latency_total": 509.43503499031067,
+   "lines_asked": 37222,
+   "lines_cached": 23,
    "lines_fallback": 0,
-   "lines_judged": 29398,
+   "lines_judged": 37222,
    "mode": "decide",
-   "output_tokens": 11210924,
+   "output_tokens": 13988964,
    "questions_asked": {
     "category": 0,
-    "hazard": 6604,
-    "summary": 29398
+    "hazard": 8328,
+    "summary": 37222
    },
    "request_failures": 0,
-   "requests": 3954
+   "requests": 4525
   },
   "record_errors": 0,
-  "records": 8818,
-  "records_with_violations": 8408,
+  "records": 8982,
+  "records_with_violations": 8635,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2131,6 +2141,51 @@
   "Columbia/Boone County Public Health": {
    "group": "Columbia MO",
    "latest": "2026-12-04"
+  },
+  "Contra Costa Environmental Health": {
+   "group": "Contra Costa County CA",
+   "hold": {
+    "date": "2025-02-03",
+    "failures": {
+     "2025-02-03|795EE702-D5D4-4874-9682-2944FC3BD8EF": 1,
+     "2025-02-04|7F3C4B52-E3CF-4CD9-8ECF-ADDB47679BE9": 1,
+     "2025-02-28|0CF83C12-EAF0-4501-A7EE-0C6D4A233785": 1,
+     "2025-04-08|8FC39B2C-5E55-4C43-B9A2-B8D96AFDFA9D": 1,
+     "2025-05-05|962CF690-7A34-45B6-80C5-E05C21B4C176": 1,
+     "2025-05-28|2DD62C0D-81AD-41A3-8FE7-A3E7EE224010": 1,
+     "2025-07-25|1A246746-B66A-450F-A6F1-805924379DBD": 1,
+     "2025-08-19|9317E03C-DB70-4AC5-9442-B3040A2739E9": 1,
+     "2025-09-04|F5882AB1-BC08-42A7-B51B-ACA961A1FB92": 1,
+     "2025-10-01|B77CBDEB-1E23-4B0C-AC67-C651FA67BD18": 1,
+     "2025-10-02|E2B01C11-7AF2-4F29-BAD7-B1E8C0979DBE": 1,
+     "2025-10-06|04FEC830-59A3-4274-B650-13920F050646": 1,
+     "2025-10-06|99FD6D77-72BF-48C9-AD60-B7C6F1E74BCA": 1,
+     "2025-10-06|BD87625E-028A-4A4E-B40B-579FA5D6BDA9": 1,
+     "2025-10-13|2C6BD927-6FD6-4F92-A906-3FF7FDF1F3F2": 1,
+     "2025-10-21|1E54834E-FC5D-4B2F-9061-6D76D09E7A36": 1,
+     "2025-11-13|F2A88F79-A48E-40B6-AAD7-54ED998AAEE1": 1,
+     "2025-12-01|16977876-8FD7-488F-AB0F-7EA66EBBF019": 1,
+     "2025-12-31|C24FD0EC-A0AB-48E8-ACBA-E41FB349F5E4": 1,
+     "2026-02-17|483B580F-5EEF-4D87-8668-EE556BB0165A": 1,
+     "2026-03-04|2FAABDBA-DAB0-4677-85A9-68A95291A849": 1,
+     "2026-03-09|B13DC89D-8598-4CE1-AAE6-FC3C0F6FCA69": 1,
+     "2026-03-12|CFEC3E8F-9427-472A-8C2A-838C4FDEA633": 1,
+     "2026-03-13|1AF5DA19-2DFE-4FF8-B3FE-569484E329A7": 1,
+     "2026-03-19|1FD37F3E-BC9C-4FC2-8794-186C4851DCE6": 1,
+     "2026-03-19|60853F66-9B5E-48EF-8F39-C7044A00046F": 1,
+     "2026-03-19|C20FF4A8-CAC7-4114-8B4C-8521018CA195": 1,
+     "2026-04-07|32875747-4D98-471B-85C7-464F5E139BC6": 1,
+     "2026-04-13|A561D025-06B6-4D38-9D84-522115F964DD": 1,
+     "2026-05-19|BC47FA28-94CD-4D4D-9688-EEDE981B8E48": 1,
+     "2026-07-09|8A7D17EE-586F-4ECF-B674-B1F49C77A64A": 1,
+     "2026-10-02|07AE813F-6145-401E-BB6F-44A53AF9CF94": 1,
+     "2026-10-02|72C54650-9021-44C8-A423-99F4DCA494B1": 1,
+     "2026-10-22|B0EBD142-C4B9-4916-8BC2-9C88D0A79DAF": 1,
+     "2026-10-22|B2131336-F1BB-4F15-93B9-A63937C59B5F": 1,
+     "2026-10-29|48FF7E2C-AF1E-4355-A41A-4B6322F0F888": 1
+    }
+   },
+   "latest": "2025-02-02"
   },
   "Coos County OR Health Dept": {
    "group": "MHD Oregon counties",
