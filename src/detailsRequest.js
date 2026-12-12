@@ -110,6 +110,14 @@ export const DETAILS_SOURCES = [
     url: 'https://flowermoundtx.justfoia.com/publicportal/home/newrequest',
   },
   {
+    sources: ['City of Farmers Branch Environmental Health'],
+    urlPrefix: 'https://app.powerbigov.us/view?r=eyJrIjoiODY4OTA4NDMt',
+    how: 'request',
+    agency: 'the City of Farmers Branch',
+    channel: 'an open records request',
+    url: 'https://farmersbranchtx.mycusthelp.com/WEBAPP/_rs/',
+  },
+  {
     sources: ['San Bernardino County Environmental Health Services'],
     urlPrefix: 'https://ehscsp.dph.sbcounty.gov/',
     how: 'request',

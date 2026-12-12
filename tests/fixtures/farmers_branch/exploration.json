@@ -1,0 +1,34 @@
+{
+ "models": [
+  {
+   "id": 1939046,
+   "dbName": "80714264-dfdb-4749-8289-24e23cac146f"
+  }
+ ],
+ "exploration": {
+  "report": {
+   "objectId": "11dc3b72-73b9-48ab-88c2-22af8cdae561",
+   "displayName": "Public Health Scores"
+  },
+  "sections": [
+   {
+    "name": "4f0491e7e0c04798b00d",
+    "displayName": "Health Scores",
+    "visualContainers": [
+     {
+      "config": "{\"name\": \"fca5af10a0530b0e2053\", \"singleVisual\": {\"visualType\": \"tableEx\", \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"p\", \"Entity\": \"Public Health Scores\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Property\": \"Business Name\"}, \"Name\": \"Public Health Scores.Business Name\", \"NativeReferenceName\": \"Business Name\"}, {\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Property\": \"Address\"}, \"Name\": \"Public Health Scores.Address\", \"NativeReferenceName\": \"Address\"}, {\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Property\": \"Inspection No\"}, \"Name\": \"Public Health Scores.Inspection No\", \"NativeReferenceName\": \"Inspection No\"}, {\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Property\": \"Inspection Date\"}, \"Name\": \"Public Health Scores.Inspection Date\", \"NativeReferenceName\": \"Inspection Date\"}, {\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Property\": \"Inspection Type\"}, \"Name\": \"Public Health Scores.Inspection Type\", \"NativeReferenceName\": \"Inspection Type\"}, {\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Property\": \"Inspection Status\"}, \"Name\": \"Public Health Scores.Inspection Status\", \"NativeReferenceName\": \"Inspection Status\"}, {\"Aggregation\": {\"Expression\": {\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Property\": \"Health Score\"}}, \"Function\": 0}, \"Name\": \"Sum(Public Health Scores.Health Score)\", \"NativeReferenceName\": \"Health Score\"}]}}}"
+     },
+     {
+      "config": "{\"name\": \"1f57403015a0067c96a1\", \"singleVisual\": {\"visualType\": \"slicer\", \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"p\", \"Entity\": \"Public Health Scores\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Property\": \"Address\"}, \"Name\": \"Public Health Scores.Address\", \"NativeReferenceName\": \"Address\"}]}}}"
+     },
+     {
+      "config": "{\"name\": \"4226b03f2a5101c5335c\", \"singleVisual\": {\"visualType\": \"slicer\", \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"p\", \"Entity\": \"Public Health Scores\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Property\": \"Business Name\"}, \"Name\": \"Public Health Scores.Business Name\", \"NativeReferenceName\": \"Business Name\"}]}}}"
+     },
+     {
+      "config": "{\"name\": \"95a060d212de4075aede\", \"singleVisual\": {\"visualType\": \"slicer\", \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"p\", \"Entity\": \"Public Health Scores\", \"Type\": 0}], \"Select\": [{\"HierarchyLevel\": {\"Expression\": {\"Hierarchy\": {\"Expression\": {\"PropertyVariationSource\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Name\": \"Variation\", \"Property\": \"Inspection Date\"}}, \"Hierarchy\": \"Date Hierarchy\"}}, \"Level\": \"Year\"}, \"Name\": \"Public Health Scores.Inspection Date.Variation.Date Hierarchy.Year\", \"NativeReferenceName\": \"Inspection Date Year\"}], \"OrderBy\": [{\"Direction\": 2, \"Expression\": {\"HierarchyLevel\": {\"Expression\": {\"Hierarchy\": {\"Expression\": {\"PropertyVariationSource\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Name\": \"Variation\", \"Property\": \"Inspection Date\"}}, \"Hierarchy\": \"Date Hierarchy\"}}, \"Level\": \"Year\"}}}]}}}"
+     }
+    ]
+   }
+  ]
+ }
+}
