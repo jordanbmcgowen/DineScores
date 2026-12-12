@@ -54552,6 +54552,802 @@ def fetch_macomb(since_date=None, limit=None, until_date=None):
 
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
+# ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
+# Jefferson County Public Health (Lakewood, Arvada, Golden, Wheat Ridge,
+# Edgewater, Evergreen, Conifer, Morrison and the county's sides of
+# Westminster and Littleton) posts its retail food inspections on the
+# county's AMANDA "citizen portal" (citizenportal.jeffco.us, no robots.txt):
+# an Angular page that asks a small REST API, which is what this reads, the
+# way the page does and anonymously. The dead-ends list had it as "Results
+# Pre-2019": that is a second tab; the food search holds every licence
+# (2,268 on 2026-12-12) and its inspections since about 2020.
+#
+# The calls, all POST JSON under rest/:
+#   securityservice/publicAccessToken {currentPage: public-search4}
+#       answers an x-auth-token header; every later answer carries the next
+#       token to send as the Bearer.
+#   configurationservices/pageConfiguration {currentPage}
+#       names the "custom transaction" behind each table of a page.
+#   amandaservice/executeCustomTransaction {transactionCode, parameters}
+#       answers a table as [{columnName, columnValues}]: the establishment
+#       list (name, street, town, ZIP, ids; one answer, not capped), the
+#       establishments with an inspection between two dates (any of their
+#       inspections, not only the latest; the first day counts, the last
+#       does not; not capped: 2,150 for four years), an opened
+#       establishment's record (type, status) and its inspection list (date,
+#       type, result and three counts).
+#   configurationservices/buttonAction {section, buttonAction: Detail, param}
+#       opens an establishment (folderId) or one of its inspections
+#       (processId) for the token; the inspection's page is then a GET of
+#       integration/showinspectiondtlspost2018.html.
+# The portal keeps what is open per TOKEN and refuses a second establishment
+# or inspection under it (401 "Invalid page overwrite"), so every
+# establishment and every inspection page starts from a new public token on
+# the same cookie session, and a failed call starts its whole sequence
+# again. Transaction codes belong to the cookie session (another session's
+# answer 500), so each worker reads its own. A 401 / 403 on the public token
+# or a challenge page stops the run and reports the group 'blocked'.
+#
+# An inspection's page prints the place, date, visit type and result, then a
+# row per violation in two sections (foodborne illness risk factors, good
+# retail practices): the 2017 FDA form's item, the state library's sentence
+# with the Food Code section in brackets, the inspector's own words, and the
+# county's Priority / Priority Foundation / Core. A page is read only when
+# its date, type and result are the list's and its rows number the list's
+# three counts (risk-factor rows, priority and priority foundation rows, all
+# rows; 20 of 20 sampled); a visit the list counts no violation for ships
+# clean with no page read (a clean page has no table).
+#
+# Graded like the state's portals (no score is published): each form item
+# once at its most severe row, 100 - 5P - 2PF - C. Routine Inspections and
+# Re-Inspections both ship on their own rows (a re-inspection here is a full
+# evaluation: 17 of 18 sampled cite items, a median of five); 'Not Pass'
+# goes to `results` and caps nothing. 'Enforcement Closure' and 'Temporary
+# Closure' cap at 65 ('Closed') unless the inspector's words name a fire or
+# building work and no pest or sewage; a closure that cites nothing ships
+# nothing. An 'Enforcement Re-Opening Inspection' reprints the closure's
+# rows with dated notes and is never graded: 'Re-opening Approved' ships as
+# the cleared_to_reopen follow-up. A line is '<item>: <the inspector's
+# words>', "Corrected on site." when the row's Corrected date is the
+# visit's; the library's sentence ships only when the inspector wrote next
+# to nothing, and never when it names pests or sewage (item 38 then ships in
+# the registered pest wording, item 52 as 'Wastewater properly disposed').
+#
+# Scope: the record's Type is 'Retail Food - <kind> - Risk Category N'. Full
+# service, Limited menu and Grocery ship; Institution only when the name
+# names a kind (school, hospital, care home ...); Mobile unit, Caterer and
+# Seasonal do not. Rows with no street ('Mobile Unit', town 'Jefferson
+# County') are never opened. Gas stations, pharmacies, dollar stores,
+# liquor stores, hotels' breakfast rooms, staff canteens, stadium and
+# concession stands, wholesalers, and church, lodge and veterans' post
+# kitchens that name no food word go by name. The list's town is typed in
+# two cases and 'Unincorporated' takes its ZIP's town; streets are typed
+# '123 W 35Th AVE' and ship as '123 W 35th Ave' (the id hashes them).
+JFC_GROUP = 'Jefferson County CO'
+JFC_SOURCE = 'Jefferson County Public Health (CO)'
+JFC_BASE = 'https://citizenportal.jeffco.us/citizenportal/'
+JFC_REST = JFC_BASE + 'rest/'
+JFC_SEARCH_PAGE = JFC_BASE + 'app/public-search4'
+JFC_REPORT_PAGE = JFC_BASE + 'integration/showinspectiondtlspost2018.html'
+JFC_PUBLIC_PAGE = 'public-search4'
+JFC_LIST_PAGE = 'search-advanced9'
+JFC_HISTORY_START = '2023-01-01'
+JFC_REREAD_DAYS = 21
+JFC_DATE_SEARCH_MAX_DAYS = 400  # a longer window opens every establishment
+JFC_TEST_WINDOW_DAYS = 400
+JFC_TEST_PLACES = 25
+JFC_WORKERS = 3
+JFC_DELAY = 0.3
+JFC_TIMEOUT = 120
+JFC_TRIES = 3
+JFC_MIN_ROWS = 1800
+JFC_UNREAD_ERROR_MIN = 20
+JFC_UNKNOWN_RESULT_MIN = 10
+JFC_CLOSED_CAP = 65
+JFC_OTHER_TYPE = 'another visit type: '          # counted and logged by its name, never shipped
+JFC_OTHER_RESULT = 'a result the reader does not know: '
+JFC_PEST_ITEM, JFC_SEWAGE_ITEM = 38, 52
+JFC_MIN_WORDS = 4               # fewer words than this ship with the library's sentence
+JFC_TIERS = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core'}
+JFC_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
+JFC_TYPE_RE = re.compile(r'^\s*Retail Food\s*-\s*(.+?)(?:\s*-\s*(?:Risk Category\s*\d+|Not Risked))?\s*$', re.I)
+JFC_SHIP_TYPES = frozenset({'full service', 'limited menu', 'grocery'})
+JFC_KIND_TYPES = frozenset({'institution'})
+JFC_GRADED_TYPES = frozenset({'routine inspection', 're-inspection'})
+JFC_ROUTINE_TYPE = 'routine inspection'
+JFC_REOPENING_TYPE = 'enforcement re-opening inspection'
+JFC_REOPENED_RESULT = 're-opening approved'
+JFC_CLOSURE_RESULTS = frozenset({'enforcement closure', 'temporary closure'})
+JFC_GRADED_RESULTS = frozenset({'pass', 'not pass'}) | JFC_CLOSURE_RESULTS
+# The postal town of each ZIP the county lists, for rows typed
+# 'Unincorporated' (the town most of the ZIP's own rows carry).
+JFC_ZIP_TOWNS = {
+    '80002': 'Arvada', '80003': 'Arvada', '80004': 'Arvada', '80005': 'Arvada', '80007': 'Arvada',
+    '80020': 'Westminster', '80021': 'Westminster', '80031': 'Westminster', '80033': 'Wheat Ridge',
+    '80123': 'Littleton', '80125': 'Littleton', '80127': 'Littleton', '80128': 'Littleton',
+    '80135': 'Sedalia', '80204': 'Denver', '80212': 'Lakeside', '80214': 'Lakewood', '80215': 'Lakewood',
+    '80225': 'Lakewood', '80226': 'Lakewood', '80227': 'Lakewood', '80228': 'Lakewood', '80232': 'Lakewood',
+    '80235': 'Lakewood', '80303': 'Boulder', '80401': 'Golden', '80403': 'Golden', '80419': 'Golden',
+    '80425': 'Conifer', '80433': 'Conifer', '80439': 'Evergreen', '80453': 'Idledale',
+    '80454': 'Indian Hills', '80465': 'Morrison', '80470': 'Pine',
+}
+JFC_NO_TOWN = frozenset({'', 'unincorporated', 'jefferson county'})
+JFC_EXCLUDED_NAME_RE = re.compile(
+    r'\bconcessions?\b|\bstadium\b|\bfuel (?:center|station)\b|\bwarehouse\b|(?<!costco )\bwholesale\b|'
+    r'\bdistribut\w+|\bmicro ?markets?\b|\bbreak ?room\b|^canteen\b|\bvending\b', re.I)
+# Fraternal and veterans' halls and church kitchens: out unless the name
+# says what is served there or names a kind ('Church Ranch' is a street).
+JFC_CLUB_RE = re.compile(
+    r'\belks\b|\bmoose lodge\b|\bfraternal order\b|\bmasonic\b|\bodd fellows\b|\bknights of columbus\b|'
+    r'\bamerican legion\b|\bv\.?f\.?w\.?(?=\W|$)|\bveterans of foreign wars\b|\bamvets\b|'
+    r'\bchurch\b(?!\s+ranch)|\bparish\b|\bchapel\b|\bministr(?:y|ies)\b|\bcongregation\b|\bsynagogue\b', re.I)
+# A caterer is told by the record's type, so the word alone drops no name.
+JFC_CATERING_RE = re.compile(r'\s*(?:&|\+|\band\b)?\s*\bcater(?:ing|ers?)\b(?:\s+(?:company|co\.?|services?))?', re.I)
+JFC_HEAD_RE = re.compile(r'<section id="tealhead2">(.*?)</section>', re.S | re.I)
+JFC_FIELD_RE = re.compile(r'<span[^>]*>\s*(Name|Address|Date|Type|Inspection Result):\s*</span>(.*?)(?=<br|<span|<!--|$)',
+                          re.S | re.I)
+JFC_TABLE_RE = re.compile(r'<table\b.*?</table>', re.S | re.I)
+JFC_ROW_RE = re.compile(r'<tr\b[^>]*>(.*?)</tr>', re.S | re.I)
+JFC_CELL_RE = re.compile(r'<td\b([^>]*)>(.*?)</td>', re.S | re.I)
+JFC_TIER_RE = re.compile(r'<b>\s*(Priority Foundation|Priority|Core)\s*</b>\s*$', re.I)
+# The Food Code section the library's sentence ends with: '(3-501.16(A)(2))'
+# and a full stop most of the time.
+JFC_SECTION_RE = re.compile(r'\((\d-\d{3}\.\d{1,3}(?:[^()]|\([^()]*\))*)\)\s*\.?')
+JFC_CHALLENGE_RE = re.compile(r'captcha|incapsula|cf-chl|access denied', re.I)
+
+
+class _JfcUnread(RuntimeError):
+    """A call or a page that could not be read (network, the portal's page
+    state, a changed layout, another inspection's page)."""
+
+
+class _JfcBlocked(RuntimeError):
+    """The portal refused the anonymous session: never retried around."""
+
+
+def _jfc_text(raw):
+    raw = re.sub(r'<br\s*/?>', '\n', str(raw or ''), flags=re.I)
+    return html_lib.unescape(re.sub(r'<[^>]+>', '', raw)).replace('\xa0', ' ')
+
+
+def _jfc_flat(raw):
+    return ' '.join(_jfc_text(raw).split())
+
+
+def _jfc_key(text):
+    return re.sub(r'[^a-z0-9]+', '', str(text or '').lower())
+
+
+def _jfc_int(value):
+    value = str(value if value is not None else '').strip()
+    return int(value) if re.fullmatch(r'\d{1,3}', value) else None
+
+
+def _jfc_day(text):
+    """'MM/DD/YYYY' as an ISO date, or ''."""
+    m = re.match(r'\s*(\d{1,2})/(\d{1,2})/(\d{4})\b', str(text or ''))
+    if not m:
+        return ''
+    try:
+        return datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _jfc_table(payload):
+    """{column: [values]} of a custom transaction's answer."""
+    if payload == []:
+        return {}
+    if not isinstance(payload, list) or not all(isinstance(c, dict) and c.get('columnName') for c in payload):
+        raise _JfcUnread('a transaction answered no table')
+    cols = {str(c['columnName']): list(c.get('columnValues') or []) for c in payload}
+    if len({len(v) for v in cols.values()}) > 1:
+        raise _JfcUnread('a table whose columns differ in length')
+    return cols
+
+
+def _jfc_rows(cols):
+    n = len(next(iter(cols.values()), []))
+    return [{k: v[i] for k, v in cols.items()} for i in range(n)]
+
+
+def _jfc_code(cfg, section, view):
+    try:
+        code = cfg[section][view]['dataLoad']['parameters']['transactionCode']
+    except (KeyError, TypeError):
+        code = ''
+    if not code:
+        raise _JfcUnread(f'the page names no transaction for {section}')
+    return code
+
+
+class _JfcSession:
+    """One cookie session of the portal, used by one thread (see the section
+    notes: a new public token before every establishment and every
+    inspection page; the session's own transaction codes)."""
+
+    def __init__(self):
+        self.s = requests.Session()
+        self.s.headers.update({'User-Agent': NOMINATIM_USER_AGENT, 'Content-Language': 'en'})
+        self.tok = ''
+        self.codes = {}
+
+    def _answer(self, r, what):
+        if r.status_code == 403 or (r.status_code != 200 and JFC_CHALLENGE_RE.search(r.text[:4000])):
+            raise _JfcBlocked(f'HTTP {r.status_code} at {what}')
+        if r.status_code != 200:
+            raise _JfcUnread(f'HTTP {r.status_code} at {what}')
+        time.sleep(JFC_DELAY)
+        return r
+
+    def token(self):
+        try:
+            r = self.s.post(JFC_REST + 'securityservice/publicAccessToken/',
+                            json={'currentPage': JFC_PUBLIC_PAGE}, timeout=JFC_TIMEOUT)
+        except requests.RequestException as e:
+            raise _JfcUnread(type(e).__name__)
+        if r.status_code in (401, 403):
+            raise _JfcBlocked(f'HTTP {r.status_code} on the public token')
+        tok = self._answer(r, 'the public token').headers.get('x-auth-token')
+        if not tok:
+            raise _JfcUnread('no public token')
+        self.tok = tok
+
+    def call(self, path, body):
+        what = path.rstrip('/').rsplit('/', 1)[-1]
+        try:
+            r = self.s.post(JFC_REST + path, json=body, headers={'Authorization': 'Bearer ' + self.tok},
+                            timeout=JFC_TIMEOUT)
+        except requests.RequestException as e:
+            raise _JfcUnread(type(e).__name__)
+        if r.headers.get('x-auth-token'):
+            self.tok = r.headers['x-auth-token']
+        try:
+            return self._answer(r, what).json()
+        except ValueError:
+            if JFC_CHALLENGE_RE.search(r.text[:4000]):
+                raise _JfcBlocked(f'a challenge page at {what}')
+            raise _JfcUnread(f'{what} answered no JSON')
+
+    def config(self, page):
+        return self.call('configurationservices/pageConfiguration/', {'currentPage': page})
+
+    def run(self, code, params=()):
+        body = {'transactionCode': code,
+                'transactionParameters': [{'fieldName': k, 'fieldValue': v} for k, v in params]}
+        return _jfc_table(self.call('amandaservice/executeCustomTransaction/', body))
+
+    def button(self, section, param, page):
+        got = self.call('configurationservices/buttonAction/',
+                        {'section': section, 'buttonAction': 'Detail', 'param': json.dumps(param),
+                         'currentPage': page})
+        if not isinstance(got, dict) or str(got.get('actionResponse')) != '1':
+            raise _JfcUnread('the portal did not open the page')
+
+    def search_code(self, section):
+        if section not in self.codes:
+            cfg = self.config(JFC_LIST_PAGE)
+            for name in ('allEstablishments', 'inspectionDateRange'):
+                self.codes[name] = _jfc_code(cfg, name, 'dataTable')
+        return self.codes[section]
+
+    def listing(self):
+        """Every establishment: {column: [values]}."""
+        self.token()
+        return self.run(self.search_code('allEstablishments'))
+
+    def dated(self, after, before):
+        """The establishments with an inspection from `after` to the day
+        before `before` (ISO dates; callers pad both)."""
+        self.token()
+        return self.run(self.search_code('inspectionDateRange'), (('fromDate', after), ('toDate', before)))
+
+    def _open(self, fid):
+        self.token()
+        self.search_code('allEstablishments')
+        self.button('allEstablishments', {'folderId': fid}, JFC_LIST_PAGE)
+
+    def place(self, fid):
+        """(record fields, inspection list columns) of an establishment."""
+        self._open(fid)
+        if 'record' not in self.codes:
+            self.codes['record'] = _jfc_code(self.config('folder-detail'), 'main', 'detailView')
+            self.codes['visits'] = _jfc_code(self.config('folder-process'), 'main', 'dataTable')
+        record = {k: (v[0] if v else '') for k, v in self.run(self.codes['record']).items()}
+        return record, self.run(self.codes['visits'])
+
+    def page(self, fid, pid):
+        """The HTML of one inspection's page."""
+        self._open(fid)
+        self.button('main', {'processId': pid}, 'folder-process')
+        try:
+            r = self.s.get(JFC_REPORT_PAGE, params={'x-auth-token': self.tok, 'isSelfPost': 'Y'},
+                           timeout=JFC_TIMEOUT)
+        except requests.RequestException as e:
+            raise _JfcUnread(type(e).__name__)
+        return self._answer(r, 'the inspection page').text
+
+
+def _jfc_try(fn):
+    """fn(), a whole sequence of calls, tried JFC_TRIES times: a failed call
+    leaves the token's page state unknown and the next try takes a new one."""
+    for attempt in range(1, JFC_TRIES + 1):
+        try:
+            return fn()
+        except _JfcUnread:
+            if attempt == JFC_TRIES or _past_deadline():
+                raise
+            time.sleep(3 * attempt)
+
+
+def _jfc_kind(name):
+    kind = institution_kind(name, '', 'CO')
+    # 'Golden' is a city here: the senior-meal pattern for 'golden diner'
+    # counts only beside the word itself.
+    if kind == 'senior' and not re.search(r'\bseniors?\b', name, re.I):
+        kind = ''
+    return kind
+
+
+def _jfc_name_out(name):
+    """Why a listed name ships nothing, or ''."""
+    if len(name) < 2:
+        return 'no name'
+    if not _cceh_name_ships(name):
+        rest = JFC_CATERING_RE.sub(' ', name)
+        if not (JFC_CATERING_RE.search(name) and _cceh_name_ships(rest)):
+            return 'not a restaurant by name'
+    if JFC_EXCLUDED_NAME_RE.search(name):
+        return 'a stand, canteen, fuel centre or wholesaler by name'
+    if _jfc_kind(name):
+        return ''
+    if JFC_CLUB_RE.search(name) and not DNV_FOOD_WORD_RE.search(name):
+        return 'a hall or church kitchen by name'
+    if (SGN_EXCLUDED_NAME_RE.search(name) or CITYTBL_HOTEL_RE.search(name)) and not DNV_FOOD_WORD_RE.search(name):
+        return 'a hotel or shop by name'
+    return ''
+
+
+def _jfc_street(street):
+    """'123 W 35Th AVE' -> '123 W 35th Ave': the county's own capitals but
+    for the street type and the ordinal."""
+    out = []
+    for tok in str(street or '').split():
+        if re.fullmatch(r'\d+(?:st|nd|rd|th)', tok, re.I):
+            tok = tok.lower()
+        elif tok == 'Us':
+            tok = 'US'
+        elif len(tok) > 2 and tok.isalpha() and tok.isupper():
+            tok = tok.title()
+        elif tok in ('ST', 'DR', 'RD', 'PL', 'LN', 'CT'):
+            tok = tok.title()
+        out.append(tok)
+    return ' '.join(out)
+
+
+def _jfc_town(city, zip5):
+    town = ' '.join(str(city or '').split()).title()
+    if town.lower() in JFC_NO_TOWN:
+        town = JFC_ZIP_TOWNS.get(zip5, '')
+    return town
+
+
+def _jfc_place(row):
+    """(the place of a list row, '') or (None, why the row is never opened)."""
+    listed = ' '.join(str(row.get('Name') or '').split())
+    street = ' '.join(str(row.get('Address') or '').split())
+    zip5 = str(row.get('Zip') or '').strip()
+    fid, rsn = str(row.get('_id') or '').strip(), str(row.get('FOLDERRSN') or '').strip()
+    if not fid or not rsn:
+        return None, 'no record id'
+    if not re.match(r'\d+\s+\S', street) or re.search(r'\bmobile unit\b', street, re.I):
+        return None, 'no street (mobile units)'
+    if not re.fullmatch(r'\d{5}', zip5):
+        return None, 'no ZIP'
+    why = _jfc_name_out(listed)
+    if why:
+        return None, why
+    town = _jfc_town(row.get('City'), zip5)
+    if not town:
+        return None, 'no town'
+    return {'id': rsn, 'fid': fid, 'listed': listed, 'name': _tp_title(listed), 'street': _jfc_street(street),
+            'city': town, 'zip': zip5, 'kind': _jfc_kind(listed), 'type': ''}, ''
+
+
+def _jfc_type_ships(record, place):
+    """(the licence's kind as the county words it, why it ships nothing)."""
+    m = JFC_TYPE_RE.match(str(record.get('Type') or ''))
+    label = ' '.join(m.group(1).split()) if m else ''
+    if str(record.get('Status') or '').strip().lower() != 'active':
+        return label, 'a licence that is not active'
+    if label.lower() in JFC_SHIP_TYPES or (label.lower() in JFC_KIND_TYPES and place['kind']):
+        return label, ''
+    return label, f"licence type {label or 'unknown'}"
+
+
+def _jfc_visits(cols, today):
+    """The inspections of an establishment's list, oldest first."""
+    out = []
+    for row in _jfc_rows(cols):
+        day = _jfc_day(row.get('Inspection Date'))
+        vid, pid = str(row.get('PROCESSRSN') or '').strip(), str(row.get('_id') or '').strip()
+        if not day or day > today or not vid or not pid:
+            continue
+        out.append({'id': vid, 'pid': pid, 'date': day,
+                    'type': _jfc_flat(row.get('Inspection Type')), 'result': _jfc_flat(row.get('Inspection Result')),
+                    'risk': _jfc_int(row.get('Foodborne Ill Risk')),
+                    'ppf': _jfc_int(row.get('Priority/Priority Fndn.')),
+                    'total': _jfc_int(row.get('Total Violations'))})
+    return sorted(out, key=lambda v: (v['date'], int(v['id']) if v['id'].isdigit() else 0, v['id']))
+
+
+def _jfc_page(text):
+    """An inspection's page: {'head': {label: value}, 'rows': [...],
+    'problems': [...]}, or None when it has no header. A row is {'section':
+    'risk' | 'retail', 'code', 'title', 'corrected', 'tier', 'text'}."""
+    m = JFC_HEAD_RE.search(text or '')
+    if not m:
+        return None
+    head = {k.title() if k.islower() else k: _jfc_flat(v) for k, v in JFC_FIELD_RE.findall(m.group(1))}
+    rows, problems = [], []
+    section = cur = None
+    tm = JFC_TABLE_RE.search(text, m.end())
+    for rm in JFC_ROW_RE.finditer(tm.group(0) if tm else ''):
+        cells = JFC_CELL_RE.findall(rm.group(1))
+        if not cells:
+            continue
+        flat = _jfc_flat(cells[0][1])
+        if len(cells) == 1 and 'colspan' in cells[0][0].lower():
+            squeezed = flat.replace(' ', '').upper()
+            if squeezed.startswith('FOODBORNEILLNESSRISKFACTORS'):
+                section = 'risk'
+            elif squeezed.startswith('GOODRETAILPRACTICES'):
+                section = 'retail'
+            elif cur is None:
+                problems.append('a text row under no item')
+            else:
+                raw = cells[0][1].strip()
+                tier = JFC_TIER_RE.search(raw)
+                cur['tier'] = tier.group(1) if tier else ''
+                cur['text'] = _jfc_text(JFC_TIER_RE.sub('', raw)).strip()
+                rows.append(cur)
+                cur = None
+            continue
+        if flat == 'Violation Code':
+            continue
+        if cur is not None:
+            problems.append('an item with no text')
+        cur = {'section': section, 'code': flat, 'title': _jfc_flat(cells[1][1]) if len(cells) > 1 else '',
+               'corrected': _jfc_flat(cells[2][1]) if section == 'risk' and len(cells) > 2 else '',
+               'tier': '', 'text': ''}
+    if cur is not None:
+        problems.append('an item with no text')
+    return {'head': head, 'rows': rows, 'problems': problems}
+
+
+def _jfc_page_rows(text, place, visit):
+    """The rows of an inspection's page once it is the list row's own (date,
+    type, result, the three counts) and every row reads; else _JfcUnread."""
+    page = _jfc_page(text)
+    if page is None:
+        raise _JfcUnread('a page with no inspection header')
+    head = page['head']
+    if _jfc_day(head.get('Date')) != visit['date']:
+        raise _JfcUnread("another date than the list's")
+    if (head.get('Type', '').lower(), head.get('Inspection Result', '').lower()) != \
+            (visit['type'].lower(), visit['result'].lower()):
+        raise _JfcUnread("another type or result than the list's")
+    number = re.match(r'\d+', place['street'])
+    if _jfc_key(head.get('Name')) != _jfc_key(place['listed']) and \
+            not (number and re.match(r'\s*%s\b' % number.group(), head.get('Address', ''))):
+        raise _JfcUnread("another establishment's page")
+    if page['problems']:
+        raise _JfcUnread(page['problems'][0])
+    rows = page['rows']
+    for row in rows:
+        if row['section'] is None or not re.fullmatch(r'\d{1,2}', row['code']) or not int(row['code']) \
+                or row['tier'].lower() not in JFC_TIERS:
+            raise _JfcUnread('a row with no item or tier')
+    counts = (sum(1 for r in rows if r['section'] == 'risk'),
+              sum(1 for r in rows if JFC_TIERS[r['tier'].lower()] != 'core'), len(rows))
+    if counts != (visit['risk'], visit['ppf'], visit['total']):
+        raise _JfcUnread("rows that do not number the list's counts")
+    return rows
+
+
+def _jfc_row_parts(row):
+    """(form item, Food Code section, the library's sentence, the
+    inspector's words) of a page row."""
+    body = re.sub(r'^\s*0*%d\b[\s.:-]*' % int(row['code']), '', row['text'])
+    m = JFC_SECTION_RE.search(body)
+    if not m:
+        return int(row['code']), '', '', body
+    return int(row['code']), ' '.join(m.group(1).split()), ' '.join(body[:m.start()].split()).strip(' .'), \
+        body[m.end():]
+
+
+def _jfc_fallback(item, section, library):
+    """The wording of a row the inspector added next to nothing to: the
+    library's sentence, never one that names pests or sewage."""
+    if item == JFC_PEST_ITEM:
+        return MHD_PEST_ITEM_TITLE
+    if item == JFC_SEWAGE_ITEM:
+        return 'Wastewater properly disposed'
+    if library and not _mi_title_names_pest(library) and not has_active_pest_or_sewage(library):
+        return library
+    return f'Food Code {section}' if section else 'Cited on the report'
+
+
+def _jfc_lines(rows, day):
+    """(violation lines, priority, priority foundation, core): a line per
+    row, each form item counted once at its most severe row."""
+    lines, worst = [], {}
+    for row in rows:
+        item, section, library, words = _jfc_row_parts(row)
+        tier = JFC_TIERS[row['tier'].lower()]
+        text = _dnv_words(words)
+        if len(text.split()) < JFC_MIN_WORDS:
+            head = _jfc_fallback(item, section, library).rstrip(' .')
+            text = f'{head}. {text}' if text else head
+        if row['corrected'] and _jfc_day(row['corrected']) == day and not re.search(r'\bcorrect', text, re.I):
+            text = f"{text.rstrip(' .')}. Corrected on site."
+        text = f'{item}: {text}'[:LINE_TEXT_MAX]
+        lines.append([classify_violation(text)[0], tier, text])
+        if item not in worst or JFC_TIER_RANK[tier] > JFC_TIER_RANK[worst[item]]:
+            worst[item] = tier
+    counts = collections_Counter(worst.values())
+    return lines, counts['priority'], counts['priority_foundation'], counts['core']
+
+
+def _jfc_base(place, visit):
+    return {
+        'name': place['name'], 'address': place['street'], 'city': place['city'], 'state': 'CO',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': visit['date'], 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [],
+        'inspection_type': visit['type'], 'results': visit['result'],
+        'source': JFC_SOURCE, 'source_url': JFC_SEARCH_PAGE, 'source_id': f"jfc_{visit['id']}",
+        'metro': '', 'facility_type': place['type'], 'facility_kind': place['kind'],
+    }
+
+
+def _jfc_graded(place, visit, rows, closed=False):
+    """The record of a graded visit: 100 - 5P - 2PF - C, each form item
+    once; a closure capped at JFC_CLOSED_CAP."""
+    lines, pv, pfv, cv = _jfc_lines(rows, visit['date'])
+    score = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    rec = _jfc_base(place, visit)
+    if closed:
+        score, rec['results'] = min(score, JFC_CLOSED_CAP), 'Closed'
+    rec.update({'risk_score': score, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                'core_violations': cv, 'total_violations': len(lines), 'violations': lines})
+    return rec
+
+
+def _jfc_followup(place, visit):
+    rec = _jfc_base(place, visit)
+    rec.update({'results': 'Cleared to reopen', 'followup_status': REOPENING_STATUS})
+    return rec
+
+
+def _jfc_place_records(visits, place, start, until, read, skipped):
+    """(records, unread visits) of an establishment's inspections dated
+    start to until. `read(visit)` answers a visit's page rows or raises
+    _JfcUnread; `skipped` counts the visits that ship nothing."""
+    records, lost = [], []
+    closed = False
+    for v in visits:
+        inside = start <= v['date'] <= until
+        vtype, result = v['type'].lower(), v['result'].lower()
+        if vtype == JFC_REOPENING_TYPE:
+            if result == JFC_REOPENED_RESULT:
+                closed = False
+                if inside:
+                    records.append(_jfc_followup(place, v))
+            elif inside:
+                skipped['a re-opening visit that approved nothing'] += 1
+            continue
+        if vtype not in JFC_GRADED_TYPES:
+            if inside:
+                skipped[f"{JFC_OTHER_TYPE}{v['type'] or '(none)'}"] += 1
+            continue
+        is_closure = result in JFC_CLOSURE_RESULTS
+        if is_closure and closed:
+            if inside:
+                skipped['a visit that found the place still closed'] += 1
+            continue
+        closed = is_closure
+        if not inside:
+            continue
+        if result not in JFC_GRADED_RESULTS:
+            skipped[f"{JFC_OTHER_RESULT}{v['result'] or '(none)'}"] += 1
+            continue
+        if v['total'] is None:
+            lost.append((v['date'], v['id'], 'no violation count on the list'))
+            continue
+        if not v['total']:
+            if is_closure:
+                skipped['a closure that cites nothing'] += 1
+            else:
+                records.append(_jfc_graded(place, v, []))
+            continue
+        try:
+            rows = read(v)
+        except _JfcUnread as e:
+            lost.append((v['date'], v['id'], str(e)))
+            continue
+        if is_closure:
+            said = ' '.join(_jfc_row_parts(r)[3] for r in rows)
+            if CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said):
+                if vtype == JFC_ROUTINE_TYPE:
+                    records.append(_jfc_graded(place, v, rows))
+                else:
+                    skipped['a closure for a fire or building work'] += 1
+                continue
+        records.append(_jfc_graded(place, v, rows, closed=is_closure))
+    return records, lost
+
+
+def fetch_jeffco(since_date=None, limit=None):
+    """
+    Fetch food inspections of Jefferson County CO (see the section notes).
+    Window: since_date, never later than JFC_REREAD_DAYS ago; test mode
+    JFC_TEST_PLACES places over JFC_TEST_WINDOW_DAYS; no since and no limit
+    from JFC_HISTORY_START, which no window starts before. A window of up to
+    JFC_DATE_SEARCH_MAX_DAYS (a backfill chunk's too) opens only the
+    establishments the portal's date search lists; a longer one and a test
+    open them all.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    today = now.strftime(fmt)
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=JFC_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=JFC_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = JFC_HISTORY_START
+    start = max(start, JFC_HISTORY_START)
+    until = _backfill_until('JFC') or '9999-12-31'
+    log.info(f"Fetching {JFC_GROUP} data (since={start}, until={until}, limit={limit})")
+    head = _JfcSession()
+    try:
+        rows = _jfc_rows(_jfc_try(head.listing))
+    except _JfcBlocked as e:
+        _hold_window_start(JFC_SOURCE, start, counted=False, key='list')
+        _set_group_status(JFC_GROUP, 'blocked', f'the portal refused the session ({e})')
+        return []
+    except _JfcUnread as e:
+        _hold_window_start(JFC_SOURCE, start, key='list')
+        _set_group_status(JFC_GROUP, 'error', f'the establishment list was not read ({e})')
+        return []
+    if len(rows) < JFC_MIN_ROWS:
+        raise RuntimeError(f"{JFC_GROUP}: the establishment list has {len(rows)} rows (expected {JFC_MIN_ROWS}+)")
+    todo, listed = [], collections_Counter()
+    for row in rows:
+        place, why = _jfc_place(row)
+        if place is None:
+            listed[why] += 1
+        elif not (_kinds_only() and not place['kind']):
+            todo.append(place)
+    todo.sort(key=lambda p: (int(p['id']) if p['id'].isdigit() else 0, p['id']))
+    dated = None
+    last = datetime.strptime(min(until, today), fmt)
+    if not limit and (last - datetime.strptime(start, fmt)).days <= JFC_DATE_SEARCH_MAX_DAYS:
+        # The search's first day counts and its last does not (measured
+        # 2026-12-12); a day more on each side costs a few establishments.
+        after = (datetime.strptime(start, fmt) - timedelta(days=1)).strftime(fmt)
+        before = (last + timedelta(days=2)).strftime(fmt)
+        try:
+            dated = {str(r.get('FOLDERRSN') or '').strip()
+                     for r in _jfc_rows(_jfc_try(lambda: head.dated(after, before)))}
+        except (_JfcUnread, _JfcBlocked) as e:
+            log.warning(f"  {JFC_GROUP}: the date search was not read ({e}); opening every establishment")
+        if dated:
+            todo = [p for p in todo if p['id'] in dated]
+        else:
+            dated = None        # an empty answer is no answer
+    if limit:
+        step = max(1, len(todo) // JFC_TEST_PLACES)
+        todo = todo[::step][:JFC_TEST_PLACES]
+
+    local = threading.local()
+    blocked = []
+
+    def read_place(place):
+        """(records, unread visits, Counter of what shipped nothing)."""
+        record, cols = local.s.place(place['fid'])
+        if _jfc_key(record.get('Name')) != _jfc_key(place['listed']):
+            raise _JfcUnread("another establishment's record")
+        skipped = collections_Counter()
+        label, why = _jfc_type_ships(record, place)
+        if why:
+            skipped[why] += 1
+            return [], [], skipped
+        place = dict(place, type=label)
+
+        def read(visit):
+            text = _jfc_try(lambda: local.s.page(place['fid'], visit['pid']))
+            return _jfc_page_rows(text, place, visit)
+
+        records, lost = _jfc_place_records(_jfc_visits(cols, today), place, start, until, read, skipped)
+        return records, lost, skipped
+
+    def work(place):
+        if blocked:
+            return place, None, 'blocked'
+        if _past_deadline():
+            return place, None, 'deadline'
+        got, why = None, ''
+        for _attempt in range(2):
+            try:
+                if getattr(local, 's', None) is None:
+                    local.s = _JfcSession()
+                got = read_place(place)
+                break
+            except _JfcBlocked as e:
+                blocked.append(str(e))
+                return place, None, 'blocked'
+            except _JfcUnread as e:
+                local.s, why = None, str(e)
+                if blocked or _past_deadline():
+                    break
+                time.sleep(5)
+        return place, got, why
+
+    with ThreadPoolExecutor(max_workers=JFC_WORKERS) as pool:
+        answers = list(pool.map(work, todo))
+
+    results, failed, lost_all = [], [], []
+    skipped = collections_Counter()
+    for place, got, why in answers:
+        if got is None:
+            failed.append((place['id'], why))
+            continue
+        records, lost, left = got
+        results.extend(records)
+        lost_all.extend(lost)
+        skipped.update(left)
+    cut = sum(1 for _, why in failed if why in ('deadline', 'blocked'))
+    if cut:
+        _hold_window_start(JFC_SOURCE, start, counted=False, key='cut')
+    for ident, why in failed:
+        if why not in ('deadline', 'blocked'):
+            _hold_window_start(JFC_SOURCE, start, counted=True, key=f'place:{ident}')
+    for day, ident, _why in lost_all:
+        _hold_freshness(JFC_SOURCE, day, counted=not (blocked or _past_deadline()), key=f'visit:{ident}')
+    reasons = collections_Counter(why for _, why in failed if why not in ('deadline', 'blocked'))
+    reasons.update(why for _d, _i, why in lost_all)
+    log.info(f"  {JFC_GROUP}: {len(rows)} establishments listed ({dict(listed)}), {len(todo)} opened"
+             f"{'' if dated is None else ' (those the date search lists)'}; "
+             f"left out {dict(skipped.most_common(14))}; unread {dict(reasons.most_common(8))}")
+    unread = len(failed) - cut
+    if unread >= JFC_UNREAD_ERROR_MIN and unread * 2 > len(todo):
+        raise RuntimeError(f"{JFC_GROUP}: {unread} of {len(todo)} establishments unread; the portal changed")
+    unknown = sum(n for why, n in skipped.items() if why.startswith(JFC_OTHER_RESULT))
+    if unknown >= JFC_UNKNOWN_RESULT_MIN and unknown * 20 > len(results):
+        raise RuntimeError(f"{JFC_GROUP}: {unknown} inspections with a result the reader does not know")
+    if blocked:
+        _set_group_status(JFC_GROUP, 'blocked', f"the portal refused the session ({blocked[0]}); "
+                                                f"{len(failed)} establishments not opened")
+    elif failed or lost_all:
+        _set_group_status(JFC_GROUP, 'skipped' if cut == len(failed) and not lost_all else 'error',
+                          f"{len(failed)} establishments not opened ({cut} cut by the deadline), "
+                          f"{len(lost_all)} inspections unread")
+    best = {}
+    for rec in results:
+        best[rec['source_id']] = rec
+    results = sorted(best.values(), key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(results) > limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not lost_all and until > today:
+        _note_source_lag(JFC_GROUP, newest_date)
+    log.info(f"{JFC_GROUP}: {len(results)} inspections and follow-ups (newest {newest_date or 'none'})")
+    return results
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -55373,7 +56169,8 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 
 # Sources whose reopening rows have no page of their own: the follow-up links
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
-FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE})
+FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
+                                   JFC_SEARCH_PAGE})
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -56793,6 +57590,7 @@ def main():
             (('denver',), DNV_GROUP, fetch_denver),
         (('madison', 'danecounty'), MDN_GROUP, fetch_madison_wi),
             (('macomb', 'macombcounty'), MCMB_GROUP, fetch_macomb),
+            (('jeffco', 'jeffersoncountyco'), JFC_GROUP, fetch_jeffco),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),

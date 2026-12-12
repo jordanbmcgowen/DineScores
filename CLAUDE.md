@@ -177,6 +177,9 @@ and Macomb County MI (Warren, Sterling Heights, Clinton Township, Shelby
 Township, St. Clair Shores, Roseville; the Health Department's inspection
 result pages: each place's latest routine visit, priority and priority
 foundation violations only, since 2026-12-12)
+and Jefferson County CO (Lakewood, Arvada, Golden, Wheat Ridge, Edgewater,
+Evergreen, Conifer, Morrison and the county's Littleton and Westminster
+addresses; Jeffco Public Health's citizen portal, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4283,6 +4286,94 @@ read yet. The ones worth building next:
   overlaps. First read (2026-12-12): 2,775 facilities, 2,396 inspections,
   none unread: A 2,066, B 252, C 67, F 11 (all by score); 162 places with no
   inspection on file, 229 school kitchens. Tests: `tests/test_macomb.py`.
+- **Jefferson County CO is a portal that opens one establishment or one
+  inspection per token; its date search lists every place with a visit in
+  range.** `fetch_jeffco` (`JFC_`, group 'Jefferson County CO', slugs
+  `jeffco` / `jeffersoncountyco`, Sundays, 2026-12-12; `JCDH_` is
+  Birmingham's Jefferson County AL) reads Jeffco Public Health's citizen
+  portal (citizenportal.jeffco.us/citizenportal, an AMANDA site; no
+  robots.txt, anonymous, no reCAPTCHA in the public flow) through the REST
+  calls its own page makes: `securityservice/publicAccessToken` answers an
+  `x-auth-token` header (every later answer carries the next token),
+  `configurationservices/pageConfiguration` names the "custom transaction"
+  behind each table (the codes belong to the cookie session, so each worker
+  reads its own), `amandaservice/executeCustomTransaction` answers a table
+  as columns, `configurationservices/buttonAction` opens an establishment
+  (folderId) or one of its inspections (processId) for the token, and the
+  inspection's page is then a GET of
+  `integration/showinspectiondtlspost2018.html` with the token in the query
+  (the site's own flow: that URL is never logged). The dead-ends list had
+  the county as "Results Pre-2019": that is a second tab; the food page
+  (`public-search4`) lists every licence (2,268 on 2026-12-12) and its
+  inspections since about 2020. The portal keeps what is open per TOKEN and
+  answers 401 "Invalid page overwrite" to a second open, so every
+  establishment and every inspection page starts from a new public token on
+  the same cookie session, and a failed call starts its whole sequence
+  again. A 401 / 403 on the public token or a challenge page stops the run
+  and reports 'blocked', never retried around. The list has no date filter,
+  but the page's date-range search lists every establishment with ANY
+  inspection in range, not only its latest (the first day counts, the last
+  does not; not capped: 2,150 for four years; checked against a 400-place
+  read, none missed): a window of up to `JFC_DATE_SEARCH_MAX_DAYS` (400)
+  opens only those (about 190 for three weeks), a longer one opens every
+  establishment (about 2,000, a little over a second each at `JFC_WORKERS`
+  3). An opened establishment gives its record (Type, Status) and its
+  inspection list (date, type, result and three counts: risk-factor rows,
+  priority and priority foundation rows, all rows). Scope is the record's
+  Type ('Retail Food - <kind> - Risk Category N'): Full service, Limited
+  menu and Grocery ship, Institution only when the name names a kind
+  (schools, child care, hospitals and care homes, tagged), Mobile unit,
+  Caterer and Seasonal do not, and the status must be Active. List rows
+  with no street ('Mobile Unit', town 'Jefferson County') or no ZIP are
+  never opened; gas stations, pharmacies, dollar and liquor stores, hotels'
+  breakfast rooms, staff canteens, stadium and concession stands,
+  wholesalers and church, lodge and veterans' post kitchens that name no
+  food word go by name. A visit the list counts no violation for ships at
+  100 with no page read (a clean page has no table). A page is read only
+  when its date, type and result are the list row's, its name is the listed
+  one (or its address starts with the same house number), every row has a
+  form item, a section and a tier and the rows reproduce the three counts;
+  else the visit is unread, dropped and held. A row is the 2017 FDA form's
+  item, the state library's sentence with the Food Code section, the
+  inspector's own words and the county's Priority / Priority Foundation /
+  Core: each form item once at its most severe row, 100 - 5P - 2PF - C,
+  like the state's portals (`SOURCE_TIER_SOURCES`, never re-tiered).
+  Routine Inspections and Re-Inspections both ship, each graded on its own
+  rows (a re-inspection here is a full evaluation: 17 of 18 sampled cite
+  items, a median of five); 'Not Pass' goes to `results` and caps nothing,
+  like 'Reinspection Required' on the Colorado portals. 'Enforcement
+  Closure' and 'Temporary Closure' cap at 65 ('Closed') unless the
+  inspector's words name a fire or building work and no pest or sewage
+  (`CCEH_NOT_HEALTH_RE`: a routine visit then ships uncapped, a
+  re-inspection nothing); a closure that cites nothing ships nothing, nor
+  does a visit that finds the place still closed. An 'Enforcement
+  Re-Opening Inspection' reprints the closure's rows with dated notes and
+  is never graded: 'Re-opening Approved' ships as the `cleared_to_reopen`
+  follow-up, which links the search page (`FOLLOWUP_DATASET_URLS`,
+  `functions/_lib/followups.js`, `SEARCH_PAGES`). A visit type or result
+  the reader does not know ships nothing and is counted by its name in the
+  log; `JFC_UNKNOWN_RESULT_MIN` (10) unknown results that are over 5% of a
+  run raise. A line is '<item>: <the inspector's words>' plus "Corrected on
+  site." when the row's Corrected date is the visit's; the library's
+  sentence ships only when the inspector wrote fewer than four words, and
+  never when it names pests or sewage (item 38 then ships in the registered
+  pest wording, item 52 as 'Wastewater properly disposed', any other as
+  'Food Code <section>'). The list's town is typed in two cases and
+  'Unincorporated' takes its ZIP's town (`JFC_ZIP_TOWNS`); streets are
+  typed '123 W 35Th AVE' and ship as '123 W 35th Ave' (the id hashes
+  them). `source_id` is 'jfc_<the inspection's process id>'; no point
+  (geocoded), `metro` ''. Arvada, Westminster and Littleton straddle county
+  lines: the stored Adams, Arapahoe and Douglas records there are other
+  places (checked by address). An establishment that does not open holds
+  the window start (the deadline or a block uncounted), an unread visit its
+  day; `JFC_UNREAD_ERROR_MIN` (20) unread establishments that are most of a
+  run, or a list under `JFC_MIN_ROWS` (1,800), raise. Every run re-reads
+  `JFC_REREAD_DAYS` (21); history from `JFC_HISTORY_START` (2023-01-01).
+  Trial (400 places, 500 days, 2026-12-12): 570 inspections at 364 places
+  in 451 seconds, none unread; by score A 344, B 146, C 51, F 28 (each F a
+  visit with four to seven priority items, or the closure), one reopening.
+  Tests: `tests/test_jeffco.py` (pages built in the portal's markup,
+  made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

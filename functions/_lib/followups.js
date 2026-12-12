@@ -7,6 +7,7 @@ const DATASET_URLS = new Set([
   'https://swordsolutions.com/inspections/',
   'https://smcehs.my.site.com/s/inspection-report-search?language=en_US',
   'https://publichealthmdc.com/HealthInspections/Default.aspx',
+  'https://citizenportal.jeffco.us/citizenportal/app/public-search4',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.

@@ -102,6 +102,8 @@ export const SEARCH_PAGES = new Set([
   'https://www.cabq.gov/environmentalhealth/food-safety/restaurant-inspection-results',
   // Madison / Dane County WI: every page is a postback inside a session
   'https://publichealthmdc.com/HealthInspections/Default.aspx',
+  // Jefferson County CO: the portal opens an inspection only inside its own session
+  'https://citizenportal.jeffco.us/citizenportal/app/public-search4',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',

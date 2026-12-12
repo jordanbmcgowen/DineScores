@@ -24,7 +24,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Kitsap County WA | ArcGIS layer has the last score but no dates. | 2026-12-03 | 2027-03-03 |
 | Yakima WA | Monthly dashboard only. | 2026-12-03 | 2027-03-03 |
 | Prince George's County MD | Socrata `umjn-t2iz` has no rows after 2024-01. | 2026-12-06 | 2027-06-06 |
-| Jefferson County CO | AMANDA portal titled "Results Pre-2019". | 2026-12-06 | 2027-03-06 |
 | Columbus / Franklin County OH | Inspections on decadeonline.com, which refuses cloud and GitHub runners and answers 522 through the relay. Needs an ordinary network. | 2026-12-02 | 2027-02-02 |
 | Toledo / Lucas County OH | MHD tenant ignores its date filter, hides observations, printable endpoint times out. | 2026-11-22 | 2027-02-22 |
 | Lake, Geauga counties OH; St. Clair County MI; Grays Harbor, Columbia counties WA | MHD tenants ignore the date filter (same rows every day). | 2026-11-30 | 2027-02-28 |
@@ -215,3 +214,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Madison / Dane County WI | 2026-12-12 | Public Health Madison & Dane County's own inspection site (publichealthmdc.com/HealthInspections): every visit's findings since late 2021, read through its search postbacks. Was listed here as "no machine-readable source". |
 | Ogden / Weber and Morgan counties UT | 2026-12-12 | The Weber-Morgan Health Department's Paragon reports (the department's search page frames them): every visit since 2025 with the Food Code section and the inspector's words. |
 | Macomb County MI | 2026-12-12 | The Health Department's inspection result pages: each place's latest routine visit with its priority and priority foundation violations (core violations and the inspector's words are not published). Read with no cookies: the server leaks the last page's date through the session. |
+| Jefferson County CO | 2026-12-12 | Jeffco Public Health's citizen portal (citizenportal.jeffco.us): every licence's inspections with the inspector's words and a Priority / Priority Foundation / Core mark on each row. Was listed here as an AMANDA portal titled "Results Pre-2019": that is a second tab, the food search page is current. One open establishment or inspection per token. |

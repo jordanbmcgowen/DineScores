@@ -1862,6 +1862,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Southeastern Idaho Public Health',
     'Weber-Morgan Health Department',
     'Macomb County Health Department',
+    'Jefferson County Public Health (CO)',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -1993,6 +1994,7 @@ SOURCE_TIER_SOURCES = frozenset({
     'Southeastern Idaho Public Health',
     'Weber-Morgan Health Department',
     'Macomb County Health Department',
+    'Jefferson County Public Health (CO)',
     # Colorado's state designation, printed by CDPHE and carried by the
     # cited section on Pueblo's and Mesa County's lines, printed in brackets
     # on El Paso County's, and read off the form's item number on the lines
@@ -2106,6 +2108,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # form category's); each title counts once and a licence suspension
     # caps: never re-tiered or re-scored.
     'Public Health Madison & Dane County (WI)',
+    # Jefferson County CO (2026-12-12): every cited row of the county's
+    # inspection page states Colorado's Priority / Priority Foundation /
+    # Core designation; the fetcher counts each form item once at its most
+    # severe row and caps a closure: never re-tiered or re-scored.
+    'Jefferson County Public Health (CO)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those
