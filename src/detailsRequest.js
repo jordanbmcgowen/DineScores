@@ -118,6 +118,14 @@ export const DETAILS_SOURCES = [
     url: 'https://farmersbranchtx.mycusthelp.com/WEBAPP/_rs/',
   },
   {
+    sources: ['City of San Angelo Health Services'],
+    urlPrefix: 'https://www.sanangelo.gov/326/',
+    how: 'request',
+    agency: 'the City of San Angelo',
+    channel: 'a public information request',
+    url: 'https://sanangelotx.mycusthelp.com/WEBAPP/_rs/',
+  },
+  {
     sources: ['San Bernardino County Environmental Health Services'],
     urlPrefix: 'https://ehscsp.dph.sbcounty.gov/',
     how: 'request',

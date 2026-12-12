@@ -40771,6 +40771,329 @@ def fetch_farmers_branch(since_date=None, limit=None):
     return records
 
 
+# ─── SAN ANGELO, TX (the city's monthly grade list) ─────────────────────────
+# The City of San Angelo Health Services inspects every food establishment in
+# the city (about 100,000 people; Tom Green County has no program of its
+# own for it) on the Texas Food Establishment Rules' 47-item form: demerits
+# of 1 to 3 points an item, and the city publishes the Grade, 100 - demerits
+# (the Health Inspections page: 0-10 demerits excellent, 11-20 good, 21-30
+# acceptable, 31 or more poor, DineScores' own bands). The page (SJT_PAGE)
+# links one PDF, rebuilt each month ("Retail Food Establishment Grades
+# November 2026", /DocumentCenter/View/<id>: a new id every month, so the
+# link is read from the page each run). robots.txt allows /DocumentCenter
+# and asks for ten seconds between requests (SJT_DELAY).
+# The PDF is a table, one row per licensed area: name, street, grade and the
+# date of its LATEST inspection (M/D/YYYY), so each month holds about 700
+# areas' last visits back to the year before. It reads with the plain
+# `_oc_pdf_text_rows`; the columns sit at different x in different months
+# (Feb-Apr 2026 put the grade at 420, May on at 433), so they are placed
+# from each page's own header row. A row with a street is an establishment;
+# a row without one (indented, 'HEB, BAKERY', 'CHARTWELLS-UC CROSSROADS -
+# STARBUCKS', 'ALEJANDRO'S KITCHEN & TEQUILA, BAR') is an area of the
+# establishment above it, graded on its own (spelled a little differently
+# from month to month). An establishment whose areas
+# carry the grades has none itself ('HEB', 'MARKET STREET #678'), as has a
+# new one not inspected yet ('(OP 11/2026)'). One place ships one
+# inspection a day: the lowest grade among its areas inspected that day
+# (`results` says so). The name loses the city's notes ('(OP
+# 7/1/26)', '(6/2026)', '(INACTIVE)') and a department after a comma or
+# dash ('TEXAS ROADHOUSE, RESTAURANT', 'FIDDLESTRINGS, BAR INSIDE');
+# spellings of one place across months (same house number and street word,
+# names alike: `_fbr_same_place`) take the newest month's. Staff typed a
+# few dates wrong ('914/2026', '10/22025'): skipped and counted. Mobile
+# units, trailers, seasonal stands, the city's venue concessions ('SAN
+# ANGELO HOST-COLISEUM'), stadium and league stands, fuel stations, hotel
+# breakfast rooms, church and lodge kitchens and shops with no kitchen go
+# by name; schools, the hospitals and senior centres ship tagged. No ZIP or
+# point: every record is San Angelo, geocoded. Score only: no findings.
+# A weekly run reads the current month; a history read (a window starting
+# more than SJT_ARCHIVE_DAYS ago) also reads the months in SJT_ARCHIVE_IDS
+# (February to October 2026; August 2026 was never linked anywhere found,
+# and 2025's lists are gone). Nothing is held: a current list under
+# SJT_MIN_ROWS graded rows, or more than SJT_UNREAD_SHARE of its graded
+# rows without a readable date, raises; an archived month that does not
+# download is logged and skipped.
+SJT_GROUP = 'San Angelo TX'
+SJT_SOURCE = 'City of San Angelo Health Services'
+SJT_BASE = 'https://www.sanangelo.gov'
+SJT_PAGE = SJT_BASE + '/326/Health-Inspections'
+SJT_DELAY = 10.0                   # robots.txt Crawl-delay
+SJT_HISTORY_START = '2024-01-01'
+SJT_REREAD_DAYS = 75
+SJT_ARCHIVE_DAYS = 100
+SJT_TEST_WINDOW_DAYS = 90
+SJT_MIN_ROWS = 400                 # 707 graded rows in November 2026
+SJT_UNREAD_SHARE = 0.05
+SJT_ARCHIVE_IDS = (2418, 2401, 2328, 2308, 2261, 2239, 2184, 2109)   # Oct ... Feb 2026
+SJT_LINK_RE = re.compile(
+    r'href="(?P<href>(?:https://www\.sanangelo\.gov)?/DocumentCenter/View/(?P<id>\d+)/'
+    r'[^"]*Food-Establishment-Grades[^"]*)"', re.I)
+SJT_DATE_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{4})$')
+SJT_NOTE_RE = re.compile(r'\s*\((?:op\.?\s*)?[\d./ ]+\)|\s*\(inactive\)', re.I)
+SJT_DEPARTMENT_RE = re.compile(
+    r'\s*(?:,|\s-|-(?=\s*[a-z]))\s*(?:restaurant|bar(?: (?:inside|outside))?|deli|bakery(?:/deli)?|grocery|'
+    r'general(?:/grocery)?|produce|meat market|meats?/seafood|market|(?:main )?kitchen(?:/grill)?|grill|'
+    r'sushi(?: bar)?|salads|cooking/demos|cafeteria(?:/rest)?|coffee bar|snack(?: bar)?(?: #\d+)?|rotisserie|'
+    r'fire oven|golf|hall|catering)\s*$'
+    r'|\s*\(bar\)\s*$', re.I)
+SJT_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:mobile|food ?truck|trailer|seasonal|concessions?|vending|canteen|fuel (?:center|station)|"
+    r"snack shack|little league|soccer association|christmas|celb?ration|lube|smoker'?s outlet|"
+    r"americinn|best western|candlewood|comfort (?:inn|suites)|courtyard|fairfield inn|hampton inn|hawthorn|"
+    r"home2|residence inn|springhill|staybridge|wingate|microtel|days inn?|holiday inn|la quinta|koa)\b"
+    r"|^san angelo host\b|\bstadium\s*$|^(?!.*\bkitchen\b).*\bcatering\s*$", re.I)
+SJT_CHURCH_RE = re.compile(
+    r"\b(?:church(?!'?s\b)|iglesia|methodist|baptist|presbyterian|episcopal|espiscopal|fellowship|outreach|"
+    r"lodge|bpoe)\b", re.I)
+
+
+def _sjt_get(session, url, binary=False):
+    for attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(SJT_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+            elif r.status_code == 404:
+                return None
+        except requests.RequestException:
+            time.sleep(SJT_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _sjt_current_link(page):
+    """(document id, address) of the grade list the Health Inspections page
+    links, or (None, None)."""
+    m = SJT_LINK_RE.search(page or '')
+    if not m:
+        return None, None
+    href = html_lib.unescape(m.group('href'))
+    return int(m.group('id')), (href if href.startswith('http') else SJT_BASE + href)
+
+
+def _sjt_rows(pages):
+    """The list's rows in order: (name, street, grade, date) strings, the
+    columns placed from each page's header row ('Establishment Name',
+    'Street', 'Grade', 'Date of Inspection'). A page with no header reads
+    nothing."""
+    out = []
+    for page in pages:
+        cols = None
+        for row in page:
+            texts = [t.strip() for _, _, _, t in row]
+            if texts and texts[0].lower().startswith('establishment name'):
+                head = {t.strip().split()[0].lower(): x for _, x, _, t in row if t.strip()}
+                if {'street', 'grade', 'date'} <= set(head):
+                    cols = (head['street'] - 100, head['grade'] - 12, head['date'] - 12)
+                continue
+            if cols is None:
+                continue
+            cells = [[], [], [], []]
+            for _, x, _, t in row:
+                t = t.strip()
+                if t:
+                    cells[0 if x < cols[0] else 1 if x < cols[1] else 2 if x < cols[2] else 3].append(t)
+            out.append(tuple(' '.join(' '.join(c).split()) for c in cells))
+    return out
+
+
+def _sjt_name(raw):
+    """'TEXAS ROADHOUSE, RESTAURANT' -> 'Texas Roadhouse'; 'HTEAO (OP
+    11/2026)' -> 'Hteao'; 'FIDDLESTRINGS, BAR INSIDE' -> 'Fiddlestrings'."""
+    s = SJT_NOTE_RE.sub('', ' '.join((raw or '').split()))
+    s = re.sub(r'#\s+(?=\d)', '#', s)
+    for _ in range(2):
+        s = SJT_DEPARTMENT_RE.sub('', s).strip(' ,-')
+    if sum(c.isupper() for c in s) >= 2 * sum(c.islower() for c in s):
+        s = s.upper()                                     # '1st BITE'
+    return re.sub(r"\bMc([a-z])", lambda m: 'Mc' + m.group(1).upper(), _wm_title(s))
+
+
+def _sjt_addr_key(address):
+    """The house number and the first street word ('1724 S CHADBOURNE' and
+    '1724 S. Chadbourne St' -> ('1724', 'chadbourne'))."""
+    words = [w for w in re.findall(r'[a-z0-9&]+', address.lower()) if w not in ('n', 's', 'e', 'w')]
+    return tuple(words[:2])
+
+
+def _sjt_visits(rows, today):
+    """The list's graded areas: [(establishment name, street, area, day,
+    grade)], with the counts of what was skipped and of graded rows whose
+    date does not read."""
+    visits, skipped = [], defaultdict(int)
+    unread = 0
+    parent = None                   # (raw name, street) of the establishment above
+    for name, street, grade, date in rows:
+        if street:
+            parent = (name, street)
+            area = ''
+        else:
+            area = name
+        if not grade and not date:
+            continue
+        if parent is None:
+            skipped['area with no establishment above it'] += 1
+            continue
+        if not re.fullmatch(r'\d{1,3}', grade) or int(grade) > 100:
+            skipped['grade that is not a number'] += 1
+            continue
+        m = SJT_DATE_RE.match(date)
+        try:
+            day = datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d') if m else None
+        except ValueError:
+            day = None
+        if not day:
+            unread += 1
+            skipped['date that does not read (typing slip)'] += 1
+            continue
+        if day > today:
+            skipped['date in the future (typing slip)'] += 1
+            continue
+        visits.append((parent[0], parent[1], area, day, int(grade)))
+    return visits, skipped, unread
+
+
+def fetch_san_angelo(since_date=None, limit=None):
+    """
+    Fetch the City of San Angelo's food inspection grades from its monthly
+    list (see the section notes): the current month every run, the archived
+    months too when the window starts more than SJT_ARCHIVE_DAYS ago. With a
+    since_date the window never starts later than SJT_REREAD_DAYS ago;
+    without one, the last SJT_TEST_WINDOW_DAYS when `limit` is set (test
+    mode), else every visit since SJT_HISTORY_START. Oldest first; `limit`
+    keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    today = datetime.now().strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=SJT_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=SJT_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else SJT_HISTORY_START)
+    since = max(since, SJT_HISTORY_START)
+    log.info(f"Fetching {SJT_GROUP} data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(SJT_GROUP, 'skipped', 'fetch deadline reached before the list was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _sjt_get(s, SJT_PAGE)
+    if not page:
+        raise RuntimeError(f'{SJT_GROUP}: the Health Inspections page did not answer; not shipping')
+    current_id, url = _sjt_current_link(page)
+    if not url:
+        raise RuntimeError(f'{SJT_GROUP}: no grade list linked on the page (layout changed); not shipping')
+    pdf = _sjt_get(s, url, binary=True)
+    if not pdf:
+        raise RuntimeError(f'{SJT_GROUP}: the grade list ({url}) did not download; not shipping')
+    visits, skipped, unread = _sjt_visits(_sjt_rows(_oc_pdf_text_rows(pdf)), today)
+    if len(visits) + unread < SJT_MIN_ROWS:
+        raise RuntimeError(f'{SJT_GROUP}: only {len(visits) + unread} graded rows in the list '
+                           f'(under {SJT_MIN_ROWS}); not shipping')
+    if unread > SJT_UNREAD_SHARE * (len(visits) + unread):
+        raise RuntimeError(f'{SJT_GROUP}: {unread} graded rows without a readable date; not shipping')
+    months = [visits]                                   # newest month first
+    archive_from = (datetime.now() - timedelta(days=SJT_ARCHIVE_DAYS)).strftime('%Y-%m-%d')
+    if since < archive_from:
+        for doc_id in SJT_ARCHIVE_IDS:
+            if doc_id == current_id or _past_deadline():
+                continue
+            old = _sjt_get(s, f'{SJT_BASE}/DocumentCenter/View/{doc_id}', binary=True)
+            if not old:
+                log.warning(f"  {SJT_GROUP}: archived list {doc_id} did not download; its month is skipped")
+                continue
+            v, sk, _ = _sjt_visits(_sjt_rows(_oc_pdf_text_rows(old)), today)
+            months.append(v)
+            for k, n in sk.items():
+                skipped[k] += n
+    # Places, newest month first: one per street and name family.
+    places = []                     # [{'name', 'address', 'key', 'days': {day: {area: grade}}}]
+    by_addr = defaultdict(list)
+    excluded = set()
+    for month in months:
+        for raw_name, street, area, day, grade in month:
+            if SJT_EXCLUDED_NAME_RE.search(raw_name) or SGN_EXCLUDED_NAME_RE.search(raw_name):
+                excluded.add(raw_name)
+                continue
+            if area and (SJT_EXCLUDED_NAME_RE.search(area) or SGN_EXCLUDED_NAME_RE.search(area)):
+                skipped['mobile, seasonal or fuel area (by name)'] += 1
+                continue
+            name = _sjt_name(raw_name)
+            if not name:
+                skipped['no name'] += 1
+                continue
+            akey = _sjt_addr_key(street)
+            place = next((pl for pl in by_addr[akey]
+                          if _sgn_name_key(pl['name']) == _sgn_name_key(name) or _fbr_same_place(pl['name'], name)),
+                         None)
+            if place is None:
+                place = {'name': name, 'address': _wm_address(street), 'days': defaultdict(dict)}
+                by_addr[akey].append(place)
+                places.append(place)
+            area_key = ' '.join(re.findall(r'[a-z0-9]+', area.lower()))
+            place['days'][day].setdefault(area_key, grade)  # the newest month's grade stands
+    if excluded:
+        skipped['mobile, concession, hotel or shop (by name)'] += len(excluded)
+    built, newest = [], ''
+    for pl in places:
+        name = pl['name']
+        kind = institution_kind(name, state='TX')
+        if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+            skipped['jail, pantry or concession stand'] += 1
+            continue
+        if not kind and SJT_CHURCH_RE.search(name):
+            skipped['church or lodge kitchen'] += 1
+            continue
+        rid = make_restaurant_id(name, pl['address'], 'San Angelo')
+        for day, areas in pl['days'].items():
+            newest = max(newest, day)
+            if day < since:
+                continue
+            score = min(areas.values())
+            rec = {
+                'name': name,
+                'address': pl['address'],
+                'city': 'San Angelo',
+                'state': 'TX',
+                'zip': '',
+                'latitude': None,
+                'longitude': None,
+                'inspection_date': day,
+                'original_score': score,
+                'risk_score': score,
+                'priority_violations': 0,
+                'priority_foundation_violations': 0,
+                'core_violations': 0,
+                'total_violations': 0,
+                'violations': [],
+                'inspection_type': 'Inspection',
+                'results': (f'Grade {score}' if len(areas) == 1
+                            else f'Grade {score} (the lowest of the areas inspected that day)'),
+                'source': SJT_SOURCE,
+                'source_url': SJT_PAGE,                 # the list's address changes monthly
+                'source_id': f"sjt_{rid}_{day.replace('-', '')}",
+                'metro': '',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            built.append((rid, day, (score,), rec))
+    if skipped:
+        log.info(f"  {SJT_GROUP}: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(SJT_GROUP, newest)
+    log.info(f"{SJT_GROUP}: {len(records)} inspections of {len(places)} places from {len(months)} "
+             f"monthly lists (newest visit {newest or 'n/a'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -45980,7 +46303,8 @@ def main():
             (('burleson',), BUR_GROUP, fetch_burleson),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
-        (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
+            (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
+            (('sanangelo',), SJT_GROUP, fetch_san_angelo),
             (('sugarland',), SGL_GROUP, fetch_sugar_land),
             (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
