@@ -1040,6 +1040,16 @@
    },
    "latest": "2026-12-05"
   },
+  "San Mateo County CA": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 8818,
+    "status": "ok"
+   },
+   "latest": "2025-01-13"
+  },
   "Santa Clara County": {
    "last_run": {
     "at": "2026-12-06",
@@ -1271,7 +1281,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T085834Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261212T091640Z_weekly.jsonl.gz",
+  "counted_notes": 250,
   "decide": [
    "hazard",
    "summary"
@@ -1282,51 +1293,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 204,
-    "regex": 11259
+    "jev": 6380,
+    "regex": 31731
    },
    "summary": {
-    "jev": 10439,
-    "regex": 1024
+    "jev": 35708,
+    "regex": 2403
    }
   },
-  "distinct_texts": 149,
-  "elapsed_s": 53.9,
+  "distinct_texts": 29438,
+  "elapsed_s": 265.9,
   "f_vs_regex": {
-   "agree": 2911,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 8304,
+   "jev_only": 31,
+   "regex_only": 73
   },
-  "lines": 11463,
-  "lines_with_judgment": 11463,
+  "lines": 38111,
+  "lines_with_judgment": 38111,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 102,
-   "hazard_verified_alone": 2,
-   "input_tokens": 136820,
-   "latency_max": 0.14437317848205566,
-   "latency_total": 1.472550868988037,
-   "lines_asked": 112,
-   "lines_cached": 37,
+   "hazard_changed_on_verify": 47,
+   "hazard_not_asked": 22794,
+   "hazard_verified_alone": 1504,
+   "input_tokens": 42579802,
+   "latency_max": 0.4489471912384033,
+   "latency_total": 585.9540038108826,
+   "lines_asked": 29398,
+   "lines_cached": 40,
    "lines_fallback": 0,
-   "lines_judged": 112,
+   "lines_judged": 29398,
    "mode": "decide",
-   "output_tokens": 39806,
+   "output_tokens": 11210924,
    "questions_asked": {
     "category": 0,
-    "hazard": 10,
-    "summary": 112
+    "hazard": 6604,
+    "summary": 29398
    },
    "request_failures": 0,
-   "requests": 12
+   "requests": 3954
   },
   "record_errors": 0,
-  "records": 3882,
-  "records_with_violations": 2911,
+  "records": 8818,
+  "records_with_violations": 8408,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4342,6 +4353,18 @@
   "San Luis Obispo County Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-10"
+  },
+  "San Mateo County Environmental Health": {
+   "group": "San Mateo County CA",
+   "hold": {
+    "date": "2025-01-14",
+    "failures": {
+     "2025-01-14|00392304": 1,
+     "2025-06-05|00401480": 1,
+     "2026-11-20|00433252": 1
+    }
+   },
+   "latest": "2025-01-13"
   },
   "Santa Clara County Open Data": {
    "group": "Santa Clara County",
