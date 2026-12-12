@@ -68,6 +68,40 @@ export const DETAILS_SOURCES = [
     url: 'https://cityoflewisville.justfoia.com/publicportal/home/newrequest',
   },
   {
+    sources: ['City of New Braunfels Health & Food Safety'],
+    urlPrefix: 'https://gismaps.newbraunfels.gov/',
+    how: 'request',
+    agency: 'the City of New Braunfels',
+    channel: 'an open records request',
+    url: 'https://newbraunfelstx.govqa.us/WEBAPP/_rs/SupportHome.aspx',
+  },
+  {
+    // The inspection's EnerGov page shows its status; the checklist needs a
+    // login.
+    sources: ['City of Seguin Environmental Health'],
+    urlPrefix: 'https://eportal.seguintexas.gov/',
+    how: 'request',
+    agency: 'the City of Seguin',
+    channel: 'an open records request',
+    url: 'https://seguintx.justfoia.com/publicportal/home/newrequest',
+  },
+  {
+    sources: ['City of Rowlett Environmental Health'],
+    urlPrefix: 'https://www.rowletttx.gov/164/',
+    how: 'request',
+    agency: 'the City of Rowlett',
+    channel: 'an open records request',
+    url: 'https://rowlett.justfoia.com/publicportal/home/newrequest',
+  },
+  {
+    sources: ['City of Nacogdoches Inspection Services'],
+    urlPrefix: 'https://www.nactx.us/954/',
+    how: 'request',
+    agency: 'the City of Nacogdoches',
+    channel: 'an open records request',
+    url: 'https://nacogdochestx.justfoia.com/publicportal/home/newrequest',
+  },
+  {
     sources: ['San Bernardino County Environmental Health Services'],
     urlPrefix: 'https://ehscsp.dph.sbcounty.gov/',
     how: 'request',

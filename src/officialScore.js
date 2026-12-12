@@ -34,6 +34,7 @@ export const OFFICIAL_POINT_SCALES = {
   'McKinney Health Inspections': DEMERITS,
   'Smith County TX Health Dept': DEMERITS,
   'Waco-McLennan County Public Health District': DEMERITS,
+  'City of Nacogdoches Inspection Services': DEMERITS,
   // Colorado's risk-index points.
   'Colorado CDPHE Health Dept': POINTS,
   'El Paso County CO Health Dept': POINTS,
