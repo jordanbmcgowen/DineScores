@@ -60,7 +60,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Amador County CA | Reports only at the facility or the county office. | 2026-12-12 | 2027-06-12 |
 | El Dorado County CA | Hedgerow tenant stale (newest inspection 2026-06-01). | 2026-12-11 | 2027-02-11 |
 | Long Beach CA | Publishes closures only. | 2026-12-11 | 2027-06-11 |
-| Santa Cruz, Lake County CA (MHD `santa-cruz-ca`, `ca-lakecounty`) | Portal tenants not sampled yet; probe through the relay when no refresh is running. | 2026-12-11 | 2026-12-18 |
+| Lake County CA (Clearlake, Lakeport) | The MHD tenant `ca-lakecounty` answers about four food rows a month, mostly retail tobacco permits, every score 0; the county's own page lists PDFs, no reports. | 2026-12-12 | 2027-03-12 |
 | Gloucester County NJ | Tyler EnerGov: inspections module answers nothing publicly. | 2026-12-03 | 2027-03-03 |
 | St. Louis County MO | Site answers 403 to cloud clients. | 2026-12-03 | 2027-03-03 |
 | St. Charles MO, Jefferson County MO | citizenserve reports behind reCAPTCHA. | 2026-12-06 | 2027-06-06 |
@@ -104,3 +104,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Flower Mound TX | 2026-12-12 | The town's monthly score report PDF: each place's last four scores. |
 | Rockwall TX | 2026-12-12 | The city's inspection map layer: a letter grade per routine inspection since 2020 (report PDFs behind a firewall, not read). |
 | Farmers Branch TX | 2026-12-12 | The city's public Power BI score report (routine inspections since 2025-02, scores only). |
+| Santa Cruz County CA | 2026-12-12 | The county's Laserfiche document archive: one EHS 224 report PDF per routine visit (the MHD tenant and the county's results page were empty). |
