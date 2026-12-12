@@ -137,6 +137,7 @@ Aptos; the county's report PDFs, since 2026-12-12)
 and San Angelo TX (the city's monthly grade list, since 2026-12-12)
 and Midland TX (the Health Department's Inspect2Go report PDFs, since
 2026-12-12)
+and Anna TX (the city's Inspect2Go report PDFs, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4221,7 +4222,34 @@ read yet. The ones worth building next:
   area is dropped. Reports filed in early 2023 (ids about 1240-1520) are an
   older layout and are not read. Sample (2026-12-12, 2024-2026 routine
   reports): 178 read, 2 old-layout unread; A 169, B 8, F 1 (the closure).
+  Words that only praise an item ('VERY GOOD.') are no citation, a visit
+  scored 100 ships its item words as notes (nothing was marked out), a bare
+  'COS' ships the item's title and "Corrected on site.", and the closing
+  "make a copy available to the public" sentences are not notes.
   Tests: `tests/test_burleson.py`.
+- **Anna TX is Burleson's portal with its own report layout; only F-
+  permits ship.** `fetch_anna` (`ANN_`, group 'Anna TX', slug `anna`,
+  Sundays, 2026-12-12) reads 1906.i2g20.com through the same reader
+  (`_i2g_fetch` with `_ann_cfg()`; `_bur_cfg()` is Burleson's). The report
+  prints the date 'M/D/YYYY' under its label and a temperature table after
+  the Final Comment; its signature block names the person in charge and the
+  inspector and is never read. dompdf draws a wrapped line's last word as a
+  run of its own, which read as the other cell's ('cans' / 'for credit'):
+  a run that starts exactly where the one before ends (Helvetica widths at
+  7.5 points, `I2G_HELVETICA_WIDTHS`, WinAnsi quotes included) is joined
+  first (`_i2g_join_runs`, both cities). The permit number under an
+  establishment's name says its kind (`_bur_permit_type`): F- ships, M-
+  (mobile), P- (HOA pools, the splash pad) and T- (temporary) do not
+  (`ANN_SHIP_PERMITS`). Names lose a trailing ' Anna' ('Starbucks Anna'),
+  '<company> DBA <trade name>' ships the trade name, and rows at one street
+  number and street that are one business take the newest row's name
+  ("Children's Lighthouse of Anna"). Grace Place (the food pantry) goes by
+  name; a day care chain, the Kangaroo Pouch day care and three Anna ISD
+  campuses filed under namesakes or initials are tagged (`ANN_KINDS`).
+  Only Anna (75409) addresses ship. Visits since March 2021; every run
+  re-reads `ANN_REREAD_DAYS` (21). Sample (2026-12-12): 65 reports from
+  2021 to 2026 all read; live since 2026-10-01, 51 inspections, A 45, B 5,
+  F 1 (an imminent-hazard closure). Tests: `tests/test_anna.py`.
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page
