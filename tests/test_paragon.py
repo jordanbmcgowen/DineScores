@@ -679,7 +679,7 @@ class RegistrationTests(unittest.TestCase):
         mhd_names = {c['display_name'] for c in list(dp.DFW_JURISDICTIONS.values())
                      + list(dp.MHD_METRO_JURISDICTIONS.values())}
         self.assertFalse(set(groups) & mhd_names)
-        self.assertEqual({c['state'] for c in dp.IO_PORTALS.values()}, {'MT', 'MO', 'ID', 'NE'})
+        self.assertEqual({c['state'] for c in dp.IO_PORTALS.values()}, {'MT', 'MO', 'ID', 'NE', 'UT'})
 
 
 class ShippedRowsTests(unittest.TestCase):

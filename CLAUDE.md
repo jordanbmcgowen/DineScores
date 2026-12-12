@@ -170,6 +170,13 @@ PDFs, one per inspection, since 2026-12-12)
 and Madison / Dane County WI (Madison, Sun Prairie, Middleton, Fitchburg,
 Stoughton, Verona, Monona, Waunakee, DeForest; Public Health Madison & Dane
 County's inspection site, since 2026-12-12)
+and Ogden / Weber and Morgan counties UT (Ogden, Roy, North Ogden, South
+Ogden, Riverdale, Morgan; the Weber-Morgan Health Department's reports,
+since 2026-12-12)
+and Macomb County MI (Warren, Sterling Heights, Clinton Township, Shelby
+Township, St. Clair Shores, Roseville; the Health Department's inspection
+result pages: each place's latest routine visit, priority and priority
+foundation violations only, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -2530,8 +2537,9 @@ read yet. The ones worth building next:
   plus all four record files. Louisiana's history is item titles only (no
   printable notices), scored by the fetcher as usual.
 - **Paragon Inspections Online (Missoula, Gallatin, Flathead MT; Kansas City,
-  Platte County and Clay County MO; Grand Island NE) prints rows that are
-  not findings and a tier that is not a severity.**
+  Platte County and Clay County MO; Grand Island NE; Eastern and
+  Southeastern Idaho; Ogden UT) prints rows that are not findings and a
+  tier that is not a severity.**
   Flathead records its bonus credit for temperature logs as Risk Factor rows
   ("this facility exceeds regulatory requirements"; a third of its
   higher-tier rows): `IO_COMMENDATION_RE` drops them AFTER the report is
@@ -2552,8 +2560,29 @@ read yet. The ones worth building next:
   (`IO_GRADE_RISK_CAP`: B 89, C 79, D and F 69; an unknown letter is an
   unread inspection). The vendor score column the agencies switched off is
   never shipped. A report with fewer rows than its counters is unread
-  (dropped and held), more rows ship. One host for all six databases: one
+  (dropped and held), more rows ship. One host for every database: one
   shared throttle, 1 request a second; each window starts 14 days early.
+  **Weber-Morgan Health Department UT** (`IO_PORTALS['webermorgan']`,
+  `ut/weberogden/inspect.nsf`, slugs `webermorgan` / `ogden`, Sundays,
+  2026-12-12: Ogden, Roy, North Ogden, South Ogden, Riverdale, Morgan)
+  prints a third shape: a row's first cell is the Food Code section cited
+  ('3-501.17(A)'), its title the rule's WHOLE text, then 'RECOMMENDED
+  RESOLUTION:' (the department's advice, never read) and the inspector's
+  words. `code_lines` in the portal's config ships a row as '<section> <the
+  inspector's words>' (`_io_code_line`; a row with no words ships the rule's
+  text, or 'Food Code <section>' when that text names pests or sewage:
+  6-501.111's names every pest), and a Critical row whose section the Food
+  Code marks Priority Foundation at most ships as priority_foundation
+  (`_io_code_is_pf`: `_pa_code_tier`, plus `IO_CODE_PF_SECTIONS`): the
+  department marks date marking, soap at a hand sink and a sanitizer test
+  kit Critical alike, as Montana's and Nebraska's higher tier does. The
+  town is typed by hand (11 spellings of 5 towns in 495 reports) and the id
+  hashes it: `towns` in the config makes `_io_town` read a spelling as the
+  town of that list it names or nearly names (`IO_TOWN_CUTOFF` 0.8:
+  'Marriot Slaterville', 'Washington Terr', 'N Ogden'); a town outside the
+  list stays as typed. Only this portal sets either key; the others read as
+  before. History from 2025-01-01. Trial (2026-09-17 on): 495 inspections,
+  none unread, A 401, B 74, C 18, F 2. Tests: `tests/test_weber_morgan.py`.
   Databases live at `<state>/<county><seat>/inspect.nsf`; asking the host for
   that path over Missouri's and Montana's counties (2026-11-30) found Clay
   County (`mo/clayliberty`, shipped: 746 places, 2,200 inspections since
@@ -4166,6 +4195,69 @@ read yet. The ones worth building next:
   corrected follow-ups, 1 reopening; a live run on 25 places read 22
   records in 29 seconds, none unread. Tests: `tests/test_madison_wi.py`
   (pages built in the site's markup, made-up places).
+- **Macomb County MI publishes each place's latest routine visit and only
+  its Priority and Priority Foundation violations; its server leaks the
+  last page's date through the cookie session.** `fetch_macomb` (`MCMB_`,
+  group 'Macomb County MI', slugs `macomb` / `macombcounty`, Sundays,
+  2026-12-12) reads the Health Department's inspection result pages
+  (apps.macombgov.org/inspectionresult, no robots.txt): the ZIP list
+  (`ZipCodeSelection.aspx`, 58 options, two typed with four digits and
+  still read), each ZIP's facilities (`FacilitySelection.aspx?ZipCode=`,
+  2,775 in all; under `MCMB_MIN_FACILITIES` raises) and one page per
+  facility (`InspectionReport.aspx?FacilityID=<guid>`, which is also the
+  official record link): name, street, 'Town, MI ZIP', the date of its
+  LATEST routine inspection and that visit's Priority and Priority
+  Foundation violations, each a Food Code section, the rule's text and
+  whether it was corrected. Core violations, the inspector's own words,
+  follow-ups and earlier visits are not published, so history builds from
+  the runs. Three page shapes: a date and a violation table; a date and no
+  table at all (a routine visit with nothing cited at these tiers, which
+  ships at 100); no date and an empty table (no inspection on file, ships
+  nothing). **The server keeps the last page's date in the session**: read
+  with one cookie session, a page with no inspection printed the date of
+  the page read before it, so every request is its own cookie-less GET
+  (`_mcmb_get`, never a Session). No score is published: each section once
+  at its most severe tier, 100 - 5 per Priority - 2 per Priority Foundation
+  (New Hampshire's and Anne Arundel's shape, priority items only). The tier
+  is the department's suffix on the reference ('4-601.11Pf', '3-302.11P',
+  '6-501.111f') where it prints one, else the Food Code's
+  (`MCMB_SECTION_TIERS`, then `_pa_code_tier`); a section in neither is
+  Priority Foundation, and a run where over 20% of lines fall there raises.
+  The rule's text is not a finding ("The premises shall be maintained free
+  of insects, rodents and other pests ..."; the keywords read a hand towel
+  rule as a temperature finding), so a line is a plain title for the
+  section and the section ('Hands not washed properly (Food Code
+  2-301.12)'; `MCMB_SECTION_TITLES`, New Hampshire's wording where it has
+  one, else 'Food Code <section>') plus ', corrected on site'; 6-501.111
+  ships in the registered pest wording (pest chip, no F) and no title names
+  a pest or sewage. A reference that is not a Food Code section leaves the
+  page unread. The town is typed by hand (Clinton Township five ways) and
+  the id hashes it: `_mcmb_town` reads a spelling, less Twp / Township /
+  Village, as one of the county's towns (`MCMB_TOWNS`, cutoff 0.84), else
+  its ZIP's town (`MCMB_ZIP_TOWNS`); an address outside the county or the
+  state (a caterer's or a truck's base) ships nothing. The site cuts every
+  name at 35 characters (`MCMB_NAME_CAP`; a dangling 'on the' is trimmed).
+  There is no facility type: trucks, tents, commissaries, booster and
+  parents' clubs, park and school concession stands, gyms, tobacco shops,
+  churches with no kind, hotels (by chain name, unless a food word) and
+  catering-only names go by name (`MCMB_EXCLUDED_NAME_RE` on top of the
+  Michigan rules; never the shared township rule: a dozen restaurants carry
+  their township in the name); bars, bistros, veterans' posts, lodges, golf
+  and yacht clubs, bowling lanes and banquet halls stay; schools, care
+  homes (`MCMB_KINDS` for the chains whose names do not say), hospitals and
+  the county's senior nutrition sites ('MCSCNP/<site>', shipped as 'Macomb
+  County Senior Nutrition Program (<site>)') ship tagged; a school's store,
+  stand or cooking class does not. A challenge page or a 401 / 403 stops
+  the run and reports 'blocked', never retried. Every run reads every page
+  (ten minutes at `MCMB_WORKERS` 3) and ships the visits dated in the
+  window, never later than `MCMB_REREAD_DAYS` (45) ago, from 2025; a page
+  that does not read is a note and is read again next run,
+  `MCMB_UNREAD_ERROR_MIN` (30) of them turn the group red; nothing is held.
+  No point (geocoded), `metro` ''. The stored Warren and Sterling Heights
+  records of Oakland County's source are its mobile units, so nothing
+  overlaps. First read (2026-12-12): 2,775 facilities, 2,396 inspections,
+  none unread: A 2,066, B 252, C 67, F 11 (all by score); 162 places with no
+  inspection on file, 229 school kitchens. Tests: `tests/test_macomb.py`.
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx
