@@ -2043,6 +2043,8 @@ SOURCE_TIER_SOURCES = frozenset({
     # never re-tiered or re-scored.
     'Bell County Public Health District',
     'Victoria County Public Health Department',
+    # San Patricio County TX (2026-12-12): the same report, monthly.
+    'San Patricio County Public Health Department',
     # Brazos County TX (2026-12-11): each report marks the cited TX-form
     # items with their 3 / 2 / 1 points, which add up to 100 minus the
     # district's score: never re-tiered or re-scored.

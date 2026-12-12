@@ -39207,7 +39207,7 @@ def _acr_name(name, city):
 
 def _acr_ships(site, v):
     """Why a visit does not ship ('' when it does)."""
-    if not ACR_SHIP_TYPE_RE.match(v['type'] or ''):
+    if not site.get('ship_type_re', ACR_SHIP_TYPE_RE).match(v['type'] or ''):
         return f"type {v['type'] or 'none'}"
     if not v['city'] or v['city'].strip().lower() in ('no city', 'none', 'unknown'):
         return 'no city (mobile or event vendor)'
@@ -39544,6 +39544,92 @@ def fetch_victoria_county(since_date=None, limit=None):
     elif errors:
         _set_group_status(VIC_GROUP, 'error', f'{errors} document ids or reports did not answer')
     return _acr_finish(VIC_GROUP, VIC_SOURCE, results, unread, files, skipped)
+
+
+# ─── SAN PATRICIO COUNTY, TX (Portland, Aransas Pass, Sinton, Ingleside) ───
+# San Patricio County Public Health Department posts one "Restaurant Scores"
+# PDF a month on its Environmental Health page (sanpatriciocountytx.gov/page/
+# health.environmental; the site has no robots.txt): Bell and Victoria
+# counties' Access report (`_acr_report`) on the Texas 47-item form, the
+# demerit total printed as the score, each cited item with its points. The
+# county replaces the file every month and the old name then answers an
+# empty page, so a run reads the report the page links now and ships every
+# routine visit in it (history builds from the runs); the records link the
+# health page (SEARCH_PAGES), not the file. 'Permit' visits there are
+# pre-opening inspections ("Initial inspection ... Firm good to open") and
+# complaint follow-ups report on one thing: neither ships.
+SPC_GROUP = 'San Patricio County TX'
+SPC_SOURCE = 'San Patricio County Public Health Department'
+SPC_BASE = 'https://www.sanpatriciocountytx.gov'
+SPC_PAGE = f'{SPC_BASE}/page/health.environmental'
+SPC_LINK_RE = re.compile(r'<a\b[^>]*?href="(/page/open/[^"]+?\.pdf)"[^>]*>\s*([^<]*?)\s*</a>', re.I)
+SPC_LINK_TEXT_RE = re.compile(r'\b(?:restaurant|inspection|food)\s+(?:scores?|inspections?)\b', re.I)
+SPC_LINK_FILE_RE = re.compile(r'newspaper(?:%20|\s|_|-)*report', re.I)
+SPC_DELAY = 2.0
+SPC_SHIP_TYPE_RE = re.compile(r'^\s*routine(?:\s+inspection)?\s*$', re.I)
+# kitchens whose names the shared rules do not read: a Migrant and Seasonal
+# Head Start centre, a nursing and rehabilitation centre
+SPC_KINDS = ((re.compile(r'\bMSHS\b|\bhead\s?start\b', re.I), 'childcare'),
+             (re.compile(r'\brehabilitation\b|\bnursing\b', re.I), 'care'))
+SPC_SITE = {'source': SPC_SOURCE, 'prefix': 'sanpatricio', 'score': 'demerits',
+            'forms': ('tx47',), 'metro': '', 'ship_type_re': SPC_SHIP_TYPE_RE}
+
+
+def _spc_links(page):
+    """The report links on the health page: an anchor whose text names the
+    scores ('Restaurant Scores') or whose file is the monthly 'Newspaper
+    Report', as absolute URLs, in page order."""
+    out = []
+    for m in SPC_LINK_RE.finditer(page or ''):
+        href, text = html_lib.unescape(m.group(1)), html_lib.unescape(m.group(2) or '')
+        if SPC_LINK_TEXT_RE.search(text) or SPC_LINK_FILE_RE.search(href):
+            url = urljoin(SPC_BASE + '/', quote(href, safe='/%:'))
+            if url not in out:
+                out.append(url)
+    return out
+
+
+def _spc_kind(rec):
+    """Tag a kitchen whose name only this county's words reveal."""
+    if record_facility_kind(rec):
+        return rec
+    for pattern, kind in SPC_KINDS:
+        if pattern.search(rec['name']):
+            rec['facility_kind'] = kind
+            break
+    return rec
+
+
+def fetch_san_patricio(since_date=None, limit=None):
+    """
+    Fetch San Patricio County Public Health Department's inspections
+    (Portland, Aransas Pass, Sinton, Ingleside, Mathis, Odem, Taft, Gregory)
+    from the monthly report its Environmental Health page links (see the
+    section notes). Every routine visit in the report ships whatever the
+    window: the file covers one month and is gone once replaced.
+    """
+    log.info(f"Fetching {SPC_GROUP} data (since={since_date}, limit={limit})")
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _acr_get(s, SPC_PAGE, SPC_DELAY)
+    if not page:
+        raise RuntimeError(f'{SPC_GROUP}: the Environmental Health page did not load')
+    links = _spc_links(page)
+    if not links:
+        raise RuntimeError(f'{SPC_GROUP}: no "Restaurant Scores" report linked on the page; the page changed')
+    results, unread, skipped, seen, files = [], [], collections_Counter(), set(), 0
+    for url in links:
+        pdf = _acr_get(s, url, SPC_DELAY, pdf=True)
+        if pdf is None:
+            _set_group_status(SPC_GROUP, 'error', 'the monthly report did not download')
+            continue
+        recs, visits, period = _acr_records(SPC_SITE, pdf, SPC_PAGE, seen, skipped, unread)
+        if not period[0]:
+            raise RuntimeError(f'{SPC_GROUP}: {url} is not an inspection report (no reporting period)')
+        log.info(f"  {SPC_GROUP}: report {period[0]} to {period[1]}, {len(visits)} visits")
+        files += 1
+        results.extend(_spc_kind(r) for r in recs)
+    return _acr_finish(SPC_GROUP, SPC_SOURCE, results, unread, files, skipped)
 
 
 # ─── BRAZOS COUNTY, TX (Bryan, College Station) ────────────────────────────
@@ -51780,6 +51866,7 @@ def main():
             (('galveston', 'galvestoncounty', 'leaguecity', 'texascity'), GAL_GROUP, fetch_galveston),
             (('princetontx',), PRN_GROUP, fetch_princeton),
             (('grandprairie',), GPR_GROUP, fetch_grand_prairie),
+            (('sanpatricio', 'sanpatriciocounty'), SPC_GROUP, fetch_san_patricio),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
