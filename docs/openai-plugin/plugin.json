@@ -1,0 +1,106 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dinescores",
+  "version": "1.0.0",
+  "description": "US restaurant health inspection grades (A/B/C/F) from official health department records.",
+  "author": {
+    "name": "DineScores",
+    "email": "contact@dinescores.com",
+    "url": "https://dinescores.com"
+  },
+  "homepage": "https://dinescores.com",
+  "keywords": [
+    "restaurants",
+    "health inspections",
+    "food safety",
+    "restaurant grades",
+    "dining"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "DineScores",
+        "shortDescription": "Restaurant health grades",
+        "longDescription": "Check a restaurant before you go. DineScores collects health inspection results from official city, county and state health departments across the US (over 500,000 restaurants, refreshed weekly) and gives each an A, B, C or F grade. Ask for a restaurant's grade, what the inspector found, its inspection history, the lowest scores in a city, or low scores near an address. Every answer links the health department's own report.\n\nGrades summarise what inspectors recorded on the days they visited. They are not an official rating or a review of the food. US only; coverage varies by city and county. Read-only, no sign-in.",
+        "developerName": "DineScores",
+        "category": "Lifestyle",
+        "capabilities": [
+          "Look up restaurant health grades",
+          "Read inspection violations and history",
+          "Find low scores near an address",
+          "List a city's lowest grades"
+        ],
+        "websiteURL": "https://dinescores.com",
+        "supportURL": "https://dinescores.com/developers/",
+        "privacyPolicyURL": "https://dinescores.com/privacy/",
+        "termsOfServiceURL": "https://dinescores.com/developers/#terms",
+        "defaultPrompt": [
+          "What's the health grade for Pecan Lodge in Dallas?",
+          "Any low health scores near me?",
+          "Lowest-graded restaurants in Dallas right now"
+        ],
+        "brandColor": "#0D9488",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Look up a restaurant's health grade",
+              "prompt": "What's the health inspection grade for Pecan Lodge in Dallas?",
+              "tools_triggered": "search_restaurants",
+              "expected_behavior": "Finds Pecan Lodge at 2702 Main St, Dallas TX and gives its grade (A, score 94), the latest inspection date and inspecting department, with the DineScores link and the Dallas Health Dept's official report."
+            },
+            {
+              "description": "See what the inspector found",
+              "prompt": "What violations did inspectors find at Pecan Lodge in Dallas on its latest inspection?",
+              "tools_triggered": "search_restaurants, get_restaurant",
+              "expected_behavior": "Lists the findings from the latest inspection grouped as Serious / Moderate / Minor with the inspector's notes (e.g. raw chicken stored above cooked food), plus the inspection history and the official report link."
+            },
+            {
+              "description": "Low scores near an address",
+              "prompt": "Which restaurants near 1500 Marilla St, Dallas TX have low health scores?",
+              "tools_triggered": "find_restaurants_near",
+              "expected_behavior": "Geocodes the address and lists nearby restaurants graded C or F, nearest first, each with grade, score, distance and inspection date."
+            },
+            {
+              "description": "Lowest grades in a city",
+              "prompt": "What are the lowest-graded restaurants in Dallas, Texas right now?",
+              "tools_triggered": "lowest_scores_in_city",
+              "expected_behavior": "Lists Dallas restaurants with recent F and C grades, lowest first, with scores, inspection dates and links to the official reports."
+            },
+            {
+              "description": "Check coverage",
+              "prompt": "Does DineScores cover restaurants in Montana?",
+              "tools_triggered": "get_coverage",
+              "expected_behavior": "Confirms Montana is covered and lists its cities (Billings, Kalispell, Bozeman, Missoula and others) with restaurant counts and latest inspection dates."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Restaurant recommendation, not an inspection question",
+              "prompt": "What's the best pizza in Dallas?"
+            },
+            {
+              "description": "Location outside coverage (US only)",
+              "prompt": "What's the health grade for Dishoom in London, UK?"
+            },
+            {
+              "description": "Write action the plugin cannot do",
+              "prompt": "Book a table for two at Pecan Lodge tonight."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "DineScores does not sell products or process payments."
+      },
+      "publication": {
+        "countries": [
+          "US"
+        ],
+        "release_notes": "Initial release: restaurant search, inspection details and history, nearby low scores, city lowest grades, coverage."
+      }
+    }
+  }
+}
