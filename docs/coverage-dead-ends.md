@@ -47,6 +47,8 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Texas MHD slugs `mptx`, `tda`, `tx-dallas-county` | Slugs exist and answered no rows in 30 days. | 2026-12-12 | 2027-03-12 |
 | Ennis TX | `ennistx.gov/FoodInspectionsScore` lists name, score and date only: no address, so a place cannot be placed or told from a namesake. | 2026-12-12 | 2027-03-12 |
 | Kingsville TX | Scores posted in two-week batches with names only, no addresses. | 2026-12-12 | 2027-03-12 |
+| Coppell TX | Its inspections page lists no scores, and its robots.txt asks ClaudeBot to stay out (an owner decision). | 2026-12-12 | 2027-06-12 |
+| Eagle Pass TX | SmartGov lists permits only, no inspections. | 2026-12-12 | 2027-06-12 |
 | Kendall County TX (Boerne) | Inspect2Go portal answers only signed-in users (no public portal). Never signed in. | 2026-12-12 | 2027-03-12 |
 | Marshall TX | Inspect2Go tenant (marshall.inspect2go33.com) answers only signed-in users; no public portal. Never signed in. | 2026-12-12 | 2027-03-12 |
 | Hunt County TX (Greenville) | The county's food inspection page lists nothing. | 2026-12-12 | 2027-03-12 |
@@ -81,7 +83,9 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Weatherford TX | The city's site answers a Cloudflare challenge: not worked around. | 2026-12-12 | 2027-03-12 |
 | Lancaster TX | Inspected by Dallas County, which posts nothing (the MHD `tx-dallas-county` slug is empty). | 2026-12-12 | 2027-06-12 |
 | Port Arthur TX | Posts a few random inspections, not a list. | 2026-12-12 | 2027-06-12 |
-| Coppell, Kilgore, Paris / Lamar County, Mineral Wells, Brownwood, Plainview, Weslaco, Eagle Pass, Corsicana, Stephenville, Sulphur Springs, Gainesville, Red Oak, Alamo Heights TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
+| Royse City, Seagoville TX | Score lists with names and scores but no address on any row, so a place cannot be told from its namesakes or pinned. | 2026-12-12 | 2027-06-12 |
+| Del Rio, Big Spring, Marble Falls, Schertz, Addison, Conroe TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
+| Kilgore, Paris / Lamar County, Mineral Wells, Brownwood, Plainview, Weslaco, Corsicana, Stephenville, Sulphur Springs, Gainesville, Red Oak, Alamo Heights TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
