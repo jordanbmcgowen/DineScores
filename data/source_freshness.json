@@ -113,6 +113,16 @@
    },
    "latest": "2026-12-03"
   },
+  "Beaumont TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "4 case(s) link the report of another case or visit (EHI2026-14916, EHI2026-13750, EHI2026-15029, EHI2026-16495); not shipped",
+    "latest": "2026-12-11",
+    "records": 734,
+    "status": "ok"
+   },
+   "latest": "2026-12-11"
+  },
   "Berkeley CA": {
    "last_run": {
     "at": "2026-12-10",
@@ -1231,8 +1241,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T031611Z_weekly.jsonl.gz",
-  "counted_notes": 22,
+  "cache_file": "jev_20261212T031956Z_weekly.jsonl.gz",
+  "counted_notes": 12,
   "decide": [
    "hazard",
    "summary"
@@ -1243,51 +1253,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 347,
-    "regex": 1959
+    "jev": 195,
+    "regex": 2955
    },
    "summary": {
-    "jev": 2029,
-    "regex": 277
+    "jev": 2625,
+    "regex": 525
    }
   },
-  "distinct_texts": 2157,
-  "elapsed_s": 58.1,
+  "distinct_texts": 1949,
+  "elapsed_s": 60.3,
   "f_vs_regex": {
-   "agree": 765,
+   "agree": 714,
    "jev_only": 1,
-   "regex_only": 3
+   "regex_only": 0
   },
-  "lines": 2306,
-  "lines_with_judgment": 2306,
+  "lines": 3150,
+  "lines_with_judgment": 3150,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 1732,
-   "hazard_verified_alone": 40,
-   "input_tokens": 2933497,
-   "latency_max": 0.4100208282470703,
-   "latency_total": 38.163976192474365,
-   "lines_asked": 2157,
+   "hazard_not_asked": 1758,
+   "hazard_verified_alone": 49,
+   "input_tokens": 2466457,
+   "latency_max": 0.24680113792419434,
+   "latency_total": 31.561699151992798,
+   "lines_asked": 1949,
    "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 2157,
+   "lines_judged": 1949,
    "mode": "decide",
-   "output_tokens": 787961,
+   "output_tokens": 701578,
    "questions_asked": {
     "category": 0,
-    "hazard": 425,
-    "summary": 2157
+    "hazard": 191,
+    "summary": 1949
    },
    "request_failures": 0,
-   "requests": 220
+   "requests": 212
   },
   "record_errors": 0,
-  "records": 1173,
-  "records_with_violations": 769,
+  "records": 734,
+  "records_with_violations": 715,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1945,6 +1955,10 @@
   "City of Albuquerque Environmental Health Department": {
    "group": "Albuquerque NM",
    "latest": "2026-12-04"
+  },
+  "City of Beaumont Environmental Health": {
+   "group": "Beaumont TX",
+   "latest": "2026-12-11"
   },
   "City of Berkeley Environmental Health": {
    "group": "Berkeley CA",
