@@ -36051,12 +36051,15 @@ def fetch_san_mateo(since_date=None, limit=None):
 # its cited items number the same visit's history entry when the history
 # lists it (an item printed with no observation that the history leaves
 # out is dropped; majors are not compared, the history calls some a minor
-# that the report marks Major); otherwise it is unread (dropped, held on its
-# own). Two reports of one permit, day and kind are one visit filed twice:
-# the one the history matches ships. An observation printed under no
-# item heading (about 1 report in 100) is one the history counts under no
-# item either: it ships whole as an inspector's note (`loose`), so Jev
-# decides whether it counts. A report whose layout does not read otherwise
+# that the report marks Major); otherwise it is unread: dropped and logged,
+# never held, since the county's report and history disagree the same way
+# next week and every run re-reads `CCEH_REREAD_DAYS` (the 2025 backfill
+# held 29 such reports and pinned the county at 2025-02-02). Only a report
+# that does not download holds. Two reports of one permit, day and kind are
+# one visit filed twice: the one the history matches ships. An observation
+# printed under no item heading (about 1 report in 100) is one the history
+# counts under no item either: it ships whole as an inspector's note
+# (`loose`), so Jev decides whether it counts. A report whose layout does not read otherwise
 # is the county's document and reads the same next time: logged, never
 # held. The line is 'NN: <the inspector's words>' (contacts removed,
 # names written as 'staff' by `_smc_unname`, "Corrected on site." when
@@ -36869,7 +36872,10 @@ def fetch_contra_costa(since_date=None, limit=None):
             unread.extend(retry)
 
     by_fac, mismatched, duplicates = _cceh_checked([(fac, rep, report) for (fac, rep), report in parsed.values()])
-    unread.extend(mismatched)
+    # A report its own history disagrees with (another date, another item
+    # count) is the county's record and disagrees the same way next week:
+    # logged like a layout that does not read, never held.
+    unreadable.extend(mismatched)
     if duplicates:
         log.info(f"  {CCEH_GROUP}: {duplicates} reports filed twice for one visit dropped")
     results, actions, placards = [], collections_Counter(), collections_Counter()

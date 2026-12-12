@@ -3899,7 +3899,11 @@ read yet. The ones worth building next:
   the history's for that visit (an item printed with no observation that
   the history leaves out is dropped; the history's Major / Minor is not
   compared: it calls some a minor that the report marks Major, and lists a
-  closure's items unmarked); else held. Two reports of one permit, day and
+  closure's items unmarked); else it is logged, never held: the report and
+  the history disagree the same way next week, and every run re-reads 45
+  days (the first backfill held 29 such reports and pinned the county at
+  2025-02-02, 2026-12-12). Only a report that does not download holds.
+  Two reports of one permit, day and
   kind are one visit filed twice, and the one the history matches ships.
   An observation printed under no item heading (about 1 report in 100:
   a sink with no soap, rice cooled covered, a certificate brought in) is
