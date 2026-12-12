@@ -6,6 +6,7 @@ const DATASET_URLS = new Set([
   'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about',
   'https://swordsolutions.com/inspections/',
   'https://smcehs.my.site.com/s/inspection-report-search?language=en_US',
+  'https://publichealthmdc.com/HealthInspections/Default.aspx',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.

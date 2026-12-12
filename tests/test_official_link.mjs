@@ -17,6 +17,8 @@ test('a source-wide page is a search page, with or without a trailing slash', ()
   assert.ok(isSearchPage(' https://data.cityofnewyork.us/resource/43nn-pn8j.json '));
   assert.ok(isSearchPage('https://snohomishonline.envisionconnect.com/#/pa1/search'));
   assert.ok(isSearchPage('https://www.sanpatriciocountytx.gov/page/health.environmental'));
+  // Madison / Dane County WI: every page of its site is a postback inside a session
+  assert.ok(isSearchPage('https://publichealthmdc.com/HealthInspections/Default.aspx'));
 });
 
 test('a whole dataset is a search page, the same dataset filtered to a record is not', () => {
