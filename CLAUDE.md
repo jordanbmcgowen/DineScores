@@ -154,6 +154,8 @@ and Galveston County TX (Galveston, League City, Texas City, La Marque,
 Dickinson, Friendswood, Kemah, Santa Fe; the Health District's inspection
 search, scores only, since 2026-12-12)
 and Princeton TX (the city's score report PDFs, since 2026-12-12)
+and Grand Prairie TX (the city's letter-grade list, each place's latest
+visit, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -979,8 +981,8 @@ people covered per unit of work:
 - **Blocked or empty**: Kansas statewide (KDA portal behind reCAPTCHA v3 —
   never work around it; ask KDA for an extract), Irving TX (two abandoned
   ArcGIS snapshots; the live page is behind a Cloudflare challenge),
-  Carrollton TX (Akamai 403), Allen TX ('scores unavailable'), Grand Prairie TX
-  (letter grades only, no ids or dates), Collin and Denton county programs,
+  Carrollton TX (Akamai 403), Allen TX ('scores unavailable'; Grand Prairie
+  TX, once listed here, shipped 2026-12-12), Collin and Denton county programs,
   Hays County TX, Long Beach CA (nothing online), Cleveland proper (own
   department, not on the county portal). Earlier findings stand: Boulder
   County's old set stale (the new one shipped 2026-11-30), Alameda County (shipped 2026-11-30 from its own Hedgerow portal; the ArcGIS layer is months late), Allegheny
@@ -1066,7 +1068,7 @@ read yet. The ones worth building next:
   Brownsville, McAllen/Hidalgo, Midland, Montgomery County TX, Brazoria
   County, Pasadena TX, Baytown, Port Arthur, Missouri City, San Marcos/Hays
   (login), Texarkana, Texas DSHS (publishes nothing for the areas it
-  inspects), Irving, Carrollton, Grand Prairie, Allen, Mansfield; Ravalli,
+  inspects), Irving, Carrollton, Allen, Mansfield; Ravalli,
   Carbon and Fergus counties MT. MHD slugs that exist and answer no rows:
   `tx-dallas-county` (Dallas County's contract cities, empty since 2025; still
   empty 2026-12-12, as are `mptx` and `tda`),
@@ -4620,6 +4622,35 @@ read yet. The ones worth building next:
   raises. First read (since 2021): 408 inspections at 84 places, A 333,
   B 59, C 16; 45 rows matched no single place. Tests:
   `tests/test_princeton.py` (synthetic PDFs).
+- **Grand Prairie TX lists each place's latest visit as a letter on the
+  city's demerit bands; the letter ships as the middle of its band.**
+  `fetch_grand_prairie` (`GPR_`, group 'Grand Prairie TX', slug
+  `grandprairie`, Sundays, 2026-12-12) reads the city's page on the older
+  Tyler template (grandprairie-tx.healthinspections.us, no robots.txt, one
+  request a second): `search.cfm?searchType=alpha&letter=X` for every
+  letter and digit, ten a page, each facility a bold name, its cuisine
+  type, street and 'GRAND PRAIRIE, TX <zip>', 'Last Inspection Date' and
+  'Last Inspection Score: <letter>'. The city's letters are on the Texas
+  form's demerits (A+ 0-3, A 4-10, B+ 11-14, B 15-20, C+ 21-24, C 25-30, D
+  31-40, F 41+); no score, finding or visit kind is published, so a letter
+  ships as the middle of its band on 100 - demerits (`GPR_LETTER_SCORE`,
+  owner decision 2026-12-12 as Rockwall's and Longview's; an F at 59),
+  `original_score` None, `results` 'Grade <letter>'; a letter not in the
+  table raises. A place listed once per cuisine type (a panaderia's bakery
+  and taqueria) ships once; two letters on one day are two reports. Names
+  lose the owner before 'DBA' and an owner company after a slash; notes
+  typed after the street ('In Target', '107 too', a second suite) go. Lone
+  Star Park's concession operator and the shops `_citytbl_name_ships`
+  drops go by name. The list is read whole every run (about 70 pages) and
+  visits in the window ship, never later than `GPR_REREAD_DAYS` (120) ago,
+  so history builds from the runs; a letter whose rows do not number its
+  "N facilities found" holds the window and turns the group red, a read
+  under `GPR_MIN_ROWS` (250) raises. The official record is a name search
+  on the same site (`SEARCH_PAGES`); the card links the city's NextRequest
+  records portal (`src/detailsRequest.js`). No point (geocoded), `metro`
+  'DFW'. The city has not posted since 2026-04-17 (the source-lag note says
+  so). First read (since 2024-01): 384 inspections, A+ 342, A 39, B+ 1, B
+  2. Tests: `tests/test_grand_prairie.py` (made-up places).
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page

@@ -46243,6 +46243,273 @@ def fetch_princeton(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── GRAND PRAIRIE, TX (the city's letter-grade list on healthinspections.us) ─
+# The City of Grand Prairie's Environmental Quality division inspects every
+# food establishment in town and lists each one's LATEST inspection on the
+# vendor's older Tyler template, grandprairie-tx.healthinspections.us (no
+# robots.txt; found 2026-12-12 through a competitor's city list). The search
+# page browses by first letter (search.cfm?searchType=alpha&letter=X, ten a
+# page, start=1, 11, 21 ...; "N facilities found starting with "X"" or "No
+# inspections were found."): a facility is a bold name, 'Cuisine Type:', the
+# street and 'GRAND PRAIRIE, TX <zip>', then 'Last Inspection Date:
+# MM/DD/YYYY' and 'Last Inspection Score: <letter>'. The letter is the
+# city's, on the Texas form's demerits: A+ 0-3, A 4-10, B+ 11-14, B 15-20,
+# C+ 21-24, C 25-30, D 31-40, F 41+. No score, finding or visit kind is
+# published, so a letter ships as the middle of its band on 100 - demerits
+# (GPR_LETTER_SCORE, the owner's rule for letter-only cities, 2026-12-12);
+# an F is open-ended and ships at 59, the best an F can be. A letter not in
+# the table raises. `original_score` is None and `results` 'Grade <letter>'.
+# A place's food counters can be listed twice under one name and address,
+# once per cuisine type (a panaderia's bakery and taqueria permits, a
+# market's bakery): rows that agree on name, address, date and letter ship
+# once, and two letters on one day are two reports (_tx_same_day_suffixes).
+# On 2026-12-12 the list held 398 rows (75050 95, 75051 113, 75052 186,
+# 75054 4), visits from 2025-01-07 to 2026-04-17 (the city has not posted
+# since April: the source-lag note says so), A+ 356, A 39, B+ 1, B 2.
+# The list is read whole every run (36 letters, about 70 pages, one request
+# a second) and visits dated in the window ship, never later than
+# GPR_REREAD_DAYS ago, so history builds from the runs as on Rockwall's
+# layer. A letter page whose rows do not number its "N facilities found"
+# leaves that letter unread (held, group red); a whole read under
+# GPR_MIN_ROWS raises. Lone Star Park's concession operator (seven rows) and
+# the shops _citytbl_name_ships drops go by name; schools and the like would
+# ship tagged. The official record is a name search on the same site
+# (officialLink.js treats it as a search), and the card links the city's
+# NextRequest records portal. `metro` 'DFW'.
+GPR_GROUP = 'Grand Prairie TX'
+GPR_SOURCE = 'City of Grand Prairie Health Inspections'
+GPR_BASE = 'https://grandprairie-tx.healthinspections.us/'
+GPR_LETTERS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+GPR_TEST_LETTERS = 'SW'
+GPR_PAGE_ROWS = 10
+GPR_DELAY = 1.0                        # no robots.txt; one request a second
+GPR_LETTER_SCORE = {'A+': 98, 'A': 93, 'B+': 88, 'B': 83, 'C+': 78, 'C': 73, 'D': 65, 'F': 59}
+GPR_HISTORY_START = '2024-01-01'
+GPR_REREAD_DAYS = 120
+GPR_TEST_WINDOW_DAYS = 400
+GPR_MIN_ROWS = 250                     # 398 rows on 2026-12-12
+GPR_UNREAD_MAX = 5                     # rows whose date or letter do not read before the fetch raises
+GPR_COUNT_RE = re.compile(r'(\d+)\s+facilit(?:y|ies)\s+found', re.I)
+GPR_NONE_RE = re.compile(r'No inspections were found', re.I)
+GPR_ROW_RE = re.compile(
+    r'<b>([^<]*)</b>\s*<div[^>]*>\s*<b>Cuisine Type:</b>([^<]*)</div>\s*<div[^>]*>\s*<div[^>]*>'
+    r'(.*?)<div style="color:\s*[#\w]+;?">(.*?)</div>', re.S)
+GPR_DATE_RE = re.compile(r'Last Inspection Date:\s*(\d{1,2})/(\d{1,2})/(\d{4})')
+GPR_LETTER_RE = re.compile(r'Last Inspection Score:\s*([A-Z][+-]?)(?![A-Za-z])')
+GPR_CITY_LINE_RE = re.compile(r'^(.*?),\s*([A-Z]{2})\s*(\d{5})?(?:-\d{4})?\s*$')
+GPR_EXCLUDED_NAME_RE = re.compile(r'\bsports services\b', re.I)
+GPR_DBA_COLON_RE = re.compile(r'\b(d\.?/?b\.?/?a\.?)\s*:\s*', re.I)
+GPR_OWNER_TAIL_RE = re.compile(r'\s*/\s*[^/]*\b(?:holdings|inc|llc|l\.?p|ltd|corp)\b\.?[^/]*$', re.I)
+GPR_NAME_CODES = re.compile(r'\b(Ihop|Kfc|Bbq|Bbqq)\b')
+# Notes typed after the street ('In Target', 'Inside Tiger Mart', '107 too')
+# and a second suite ('STE 200 Suite 100', 'STE 400 Building D2')
+GPR_STREET_TAIL_RE = re.compile(
+    r'\s+(?:(?:in|inside)\s+\S.*|\d+\s+too|(?:suite|building)\s+\S+)$', re.I)
+
+
+def _gpr_name(raw):
+    """'SUBWAY/RAYA HOLDINGS, LP' -> 'Subway', "HWANG'S INC. dba Jefferson
+    Donut" -> 'Jefferson Donut', 'The Caldwell Solution, LLC dba: New
+    Solution' -> 'New Solution', 'GOT RICE?, INC.' -> 'Got Rice?'; capitals
+    title-cased, a trailing legal suffix off."""
+    name = ' '.join(html_lib.unescape(str(raw or '')).replace('\xa0', ' ').split())
+    name = _sheet_trade_name(GPR_DBA_COLON_RE.sub(r'\1 ', name))
+    name = GPR_OWNER_TAIL_RE.sub('', name)
+    if re.sub(r'\bMc', 'MC', name).isupper():         # "McDONALD'S #5120"
+        name = name.upper()
+    name = GPR_NAME_CODES.sub(lambda m: m.group(1).upper(), _wm_title(name))
+    name = re.sub(r'\bMc([a-z])', lambda m: 'Mc' + m.group(1).upper(), name)
+    return ' '.join(SGN_SUFFIX_RE.sub('', name).split()).strip(' ,.-')
+
+
+def _gpr_street(raw):
+    """'554 IH 20 WB In Target' -> '554 IH 20 WB', '507 E MAIN ST STE 200
+    Suite 100' -> '507 E Main St Ste 200', then _wm_address."""
+    street = ' '.join(str(raw or '').split())
+    if re.search(r'\bste\b', street, re.I) or re.search(r'\b(?:in|inside|too)\b', street, re.I):
+        street = GPR_STREET_TAIL_RE.sub('', street)
+    else:
+        street = re.sub(r'\s+building\s+\S+$', '', street, flags=re.I)
+    street = _wm_address(street.upper() if street.upper() != street and street[:1].isdigit() else street)
+    return re.sub(r'\b(Wb|Eb|Nb|Sb)\b', lambda m: m.group(1).upper(), street)   # frontage road sides
+
+
+def _gpr_rows(page):
+    """(stated count, [row dict]) of one letter page; (0, []) when the letter
+    lists nothing. Raises ValueError when the page is not a result page."""
+    m = GPR_COUNT_RE.search(page)
+    if not m:
+        if GPR_NONE_RE.search(page):
+            return 0, []
+        raise ValueError('not a result page')
+    rows = []
+    for name, cuisine, addr, info in GPR_ROW_RE.findall(page):
+        parts = [_lake_text(p) for p in re.split(r'<br\s*/?>', addr) if _lake_text(p)]
+        info_text = _lake_text(re.sub(r'<br\s*/?>', ' ', info))
+        rows.append({'raw_name': _lake_text(name), 'cuisine': _lake_text(cuisine),
+                     'street': parts[0] if parts else '', 'city_line': parts[-1] if len(parts) > 1 else '',
+                     'info': info_text})
+    return int(m.group(1)), rows
+
+
+def _gpr_letter(letter):
+    """Every row listed under one first letter. Raises RuntimeError when the
+    rows do not number the page's stated count."""
+    url = f'{GPR_BASE}search.cfm?start=1&searchType=alpha&re_CuisineType=&letter={letter}&zc=&facility='
+    time.sleep(GPR_DELAY)
+    total, rows = _gpr_rows(_citytbl_get(url, f'{GPR_GROUP} letter {letter}'))
+    for start in range(1 + GPR_PAGE_ROWS, total + 1, GPR_PAGE_ROWS):
+        if _past_deadline():
+            raise RuntimeError('deadline')
+        time.sleep(GPR_DELAY)
+        page_url = url.replace('start=1&', f'start={start}&')
+        more_total, more = _gpr_rows(_citytbl_get(page_url, f'{GPR_GROUP} letter {letter}'))
+        if more_total != total:
+            raise RuntimeError(f'letter {letter}: page {start} states {more_total} facilities, page 1 {total}')
+        rows.extend(more)
+    if len(rows) != total:
+        raise RuntimeError(f'letter {letter}: {len(rows)} rows read of {total}')
+    return rows
+
+
+def _gpr_record(row, today):
+    """(record, why not) for one listed row; why is '' when the row ships and
+    'unread' when its date or letter does not read."""
+    dm, lm = GPR_DATE_RE.search(row['info']), GPR_LETTER_RE.search(row['info'])
+    if not dm or not lm:
+        return None, 'unread'
+    try:
+        day = datetime(int(dm.group(3)), int(dm.group(1)), int(dm.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return None, 'unread'
+    letter = lm.group(1)
+    if letter not in GPR_LETTER_SCORE:
+        raise RuntimeError(f'{GPR_GROUP}: letter {letter!r} on {row["raw_name"]!r} is not in '
+                           f'GPR_LETTER_SCORE; not shipping until it is added')
+    if day > today:
+        return None, 'dated in the future'
+    name, address = _gpr_name(row['raw_name']), _gpr_street(row['street'])
+    cm = GPR_CITY_LINE_RE.match(row['city_line'])
+    if not name or not address or not cm:
+        return None, 'no name, address or town'
+    if cm.group(2) != 'TX':
+        return None, 'outside Texas'
+    if GPR_EXCLUDED_NAME_RE.search(name):
+        return None, 'concession operator (by name)'
+    ships, why = _citytbl_name_ships(name, _wm_title(row['raw_name']))
+    if not ships:
+        return None, why
+    score = GPR_LETTER_SCORE[letter]
+    rec = {
+        'name': name,
+        'address': address,
+        'city': _wm_city(cm.group(1)) or 'Grand Prairie',
+        'state': 'TX',
+        'zip': cm.group(3) or '',
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': day,
+        'original_score': None,                       # the city publishes the letter only
+        'risk_score': score,                          # the middle of the letter's demerit band
+        'priority_violations': 0,
+        'priority_foundation_violations': 0,
+        'core_violations': 0,
+        'total_violations': 0,
+        'violations': [],
+        'inspection_type': 'Inspection',
+        'results': f'Grade {letter}',
+        'source': GPR_SOURCE,
+        'source_url': f"{GPR_BASE}search.cfm?searchType=name&facility={quote(row['raw_name'], safe='')}",
+        'source_id': 'gpr_' + hashlib.sha1(
+            f"{row['raw_name'].upper()}|{row['street'].upper()}|{day}".encode()).hexdigest()[:16],
+        'metro': 'DFW',
+    }
+    kind = institution_kind(name, state='TX')
+    if kind:
+        rec['facility_kind'] = kind
+    return rec, ''
+
+
+def fetch_grand_prairie(since_date=None, limit=None):
+    """
+    Fetch Grand Prairie, TX inspections from the city's letter-grade list
+    (see the section notes): every letter is read each run and the latest
+    visits dated in the window ship. With a since_date the window never
+    starts later than GPR_REREAD_DAYS ago; without one, two letters over the
+    last GPR_TEST_WINDOW_DAYS when `limit` is set, else everything from
+    GPR_HISTORY_START. Returns oldest-first records; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    test = bool(limit and not requested)
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=GPR_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=GPR_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else GPR_HISTORY_START)
+    since = max(since, GPR_HISTORY_START)
+    today = datetime.now().strftime('%Y-%m-%d')
+    letters = GPR_TEST_LETTERS if test else GPR_LETTERS
+    log.info(f"Fetching {GPR_GROUP} data (since={since}, {len(letters)} letters, limit={limit})")
+    if _past_deadline():
+        _set_group_status(GPR_GROUP, 'skipped', 'fetch deadline reached before the list was read')
+        return []
+    rows, failed = [], []
+    for letter in letters:
+        if _past_deadline():
+            failed.append((letter, 'deadline'))
+            continue
+        try:
+            rows.extend(_gpr_letter(letter))
+        except (RuntimeError, ValueError) as e:
+            failed.append((letter, str(e)[:100]))
+    for letter, why in failed:
+        _hold_window_start(GPR_SOURCE, since, counted=(why != 'deadline'), key=f'letter:{letter}')
+    if failed:
+        log.warning(f"  {GPR_GROUP}: {len(failed)} letters unread, held: {failed[:5]}")
+        cut = all(why == 'deadline' for _, why in failed)
+        _set_group_status(GPR_GROUP, 'skipped' if cut else 'error', f'{len(failed)} letters unread')
+    elif not test and len(rows) < GPR_MIN_ROWS:
+        raise RuntimeError(f'{GPR_GROUP}: only {len(rows)} facilities listed (under {GPR_MIN_ROWS}); '
+                           f'the site changed, not shipping')
+    built, seen, newest = [], set(), ''
+    skipped, unread, letters_seen = defaultdict(int), [], defaultdict(int)
+    for row in rows:
+        rec, why = _gpr_record(row, today)
+        if rec is None:
+            if why == 'unread':
+                unread.append(row['raw_name'])
+            else:
+                skipped[why] += 1
+            continue
+        newest = max(newest, rec['inspection_date'])
+        if rec['inspection_date'] < since:
+            continue
+        key = (rec['source_id'], rec['results'])
+        if key in seen:
+            skipped['listed again under another cuisine'] += 1
+            continue
+        seen.add(key)
+        letter = rec['results'].split()[-1]
+        letters_seen[letter] += 1
+        place = (rec['name'].upper(), rec['address'].upper())
+        built.append((place, rec['inspection_date'], (rec['risk_score'], letter), rec))
+    if len(unread) > GPR_UNREAD_MAX:
+        raise RuntimeError(f'{GPR_GROUP}: {len(unread)} rows whose date or letter do not read '
+                           f'(e.g. {unread[:3]}); the page changed, not shipping')
+    if unread:
+        log.warning(f"  {GPR_GROUP}: {len(unread)} rows whose date or letter do not read, skipped: {unread}")
+    if skipped:
+        log.info(f"  {GPR_GROUP}: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not failed:
+        _note_source_lag(GPR_GROUP, newest)
+    log.info(f"{GPR_GROUP}: {len(records)} inspections of {len(rows)} listed rows "
+             f"(letters {dict(letters_seen)}, newest {newest or 'n/a'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -51512,6 +51779,7 @@ def main():
             (('mountpleasanttx',), MTP_GROUP, fetch_mount_pleasant),
             (('galveston', 'galvestoncounty', 'leaguecity', 'texascity'), GAL_GROUP, fetch_galveston),
             (('princetontx',), PRN_GROUP, fetch_princeton),
+            (('grandprairie',), GPR_GROUP, fetch_grand_prairie),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
