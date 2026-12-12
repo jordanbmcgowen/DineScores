@@ -134,6 +134,15 @@ export const DETAILS_SOURCES = [
     url: 'https://rosenbergtx.justfoia.com/publicportal/home/newrequest',
   },
   {
+    // Midlothian's cumulative score report (one PDF of every place)
+    sources: ['City of Midlothian Health Inspections'],
+    urlPrefix: 'https://www.midlothian.tx.us/Archive.aspx?ADID=',
+    how: 'request',
+    agency: 'the City of Midlothian',
+    channel: 'a public information request',
+    url: 'https://midlothiantx.justfoia.com/publicportal/home/newrequest',
+  },
+  {
     sources: ['City of Greenville Public Health'],
     urlPrefix: 'https://www.greenvilletx.gov/440/',
     how: 'request',

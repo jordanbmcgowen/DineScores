@@ -145,6 +145,7 @@ and Fredericksburg / Gillespie County TX (Stonewall, Harper; the health
 division's report site, since 2026-12-12)
 and Huntsville TX (the city's monthly inspection lists, dated to the
 month, since 2026-12-12)
+and Midlothian TX (the city's cumulative score report, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4389,6 +4390,40 @@ read yet. The ones worth building next:
   ZIP or point (geocoded). Live read (Dec 2025 to Nov 2026): 492
   inspections, 237 places, A 383, B 107, C 2. Tests:
   `tests/test_huntsville.py` (synthetic PDFs).
+- **Midlothian TX posts one cumulative PDF: every place, every visit since
+  2023, scores only.** `fetch_midlothian` (`MLO_`: `MDL_` is Midland; group
+  'Midlothian TX', slug `midlothian`, Sundays, 2026-12-12) reads the
+  "Health Inspection Scores" archive (www.midlothian.tx.us/Archive.aspx?
+  AMID=75; robots.txt asks 10 s between requests, `MLO_DELAY`) for the
+  newest edition ('December 2, 2026 (PDF)', `Archive.aspx?ADID=<id>`) and
+  reads only that one: each edition holds every visit since 2023. The page
+  is turned (/Rotate 90) and placed by TJ kerning, read with Sugar Land's
+  `_sgl_page_runs`: a row per permit (name, street) and two columns a year,
+  each cell 'MM.DD.YYYY NN' (the city's 0-100 score), a re-inspection a
+  second line in the cell. Columns come from each page's 'INSPECTION
+  DATE/SCORE' headers, their years from the row above, rows from the rules
+  between them; a cell's runs on one line are joined ('08.' + '07.2026
+  98'), a score wrapped to the next line joins its date. Typing varies
+  ('2.07.2023  91', '08.26.2024 - 94', '06.19-2025  94', '12.01.26  98'):
+  a visit with no score ('Passed'), a date more than `MLO_COLUMN_SLACK_DAYS`
+  (62) outside its column's year (Aldi's 2024 visit in a 2025 column) or
+  after the edition is skipped and counted. No findings or visit kinds are
+  published: every visit ships as 'Inspection', the score as the city's
+  (the card links the city's JustFOIA portal, `src/detailsRequest.js`). A
+  grocery's counters share the store's id ('Kroger- Deli' ships as Kroger,
+  'Inspection (Deli)'), a brand's own counter its brand ('Kroger-Starbucks'
+  is Starbucks), a location the street repeats is cut ('Sonic -Plainview'
+  at 2220 Plainview), 'aka' / 'FKA' names go. Rows under COMMUNITY PARKS,
+  fuel counters, bookstores, ice and water stores, a hotel, staff
+  cafeterias and culinary classes go by name (`MLO_EXCLUDED_NAME_RE`, then
+  `_citytbl_name_ships`); rows under MISD SCHOOLS, child care, care homes,
+  the hospital and the senior centre ship tagged. No ZIP or point
+  (geocoded), metro 'DFW'. An edition that does not download holds the
+  window; one with under `MLO_MIN_PLACES` (120) places with a visit or more
+  than `MLO_UNREAD_MAX` (25) cells that do not read raises. Every run
+  re-reads `MLO_REREAD_DAYS` (120). First read (2026-12-02 edition): 1,324
+  inspections at 155 places, A 1,132, B 151, C 39, F 2 (by score). Tests:
+  `tests/test_midlothian.py` (the reader's runs of the top of page 1).
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page

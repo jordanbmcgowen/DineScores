@@ -43936,6 +43936,357 @@ def fetch_huntsville(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── MIDLOTHIAN, TX (the city's cumulative score report) ────────────────────
+# The City of Midlothian (Ellis County, about 40,000 people) inspects its own
+# food establishments and posts one PDF each month or so in its CivicPlus
+# archive (MLO_ARCHIVE, "Health Inspection Scores", editions back to 2012).
+# Each edition is cumulative: a row per permit (name, street) and a column per
+# half-year since 2023, each cell holding that half's visits as 'MM.DD.YYYY
+# NN', the city's 0-100 score (a re-inspection is a second line in the cell).
+# Pages are turned with /Rotate 90 and every run is placed by TJ kerning, which
+# Sugar Land's reader (`_sgl_page_runs`) follows; a cell's text is often split
+# into two runs ('07.17.20' + '26  100'), so a cell's runs on one line are
+# joined before reading. Typing varies: '12.01.26  98', '08.26.2024 - 94',
+# '06.19-2025  94'. A visit with no score ('08.01.2023 Passed'), or whose year
+# is not its column's (Aldi's '07.24.2024' in a 2025 column), or after the
+# edition's date, is skipped and counted. No findings are published and the
+# visit's kind is not printed: every visit ships as 'Inspection'. Only the
+# newest edition is read; it holds every visit since 2023 (MLO_HISTORY_START).
+# A grocery's counters share the store's id ('Kroger- Deli', 'Tom Thumb -
+# Meat / Seafood', 'Walmart- Grocery'), a brand's own counter takes its brand's
+# name ('Kroger-Starbucks', 'Brookshires- Yummi Sushi'), and a location typed
+# after a name is cut when the street says it ('Sonic -Plainview' at 2220
+# Plainview, '7Eleven    FM 663'). 'aka' / 'FKA' names go. Rows under
+# COMMUNITY PARKS (concession stands), gas-station counters, bookstores, ice
+# and water stores, staff cafeterias and culinary classes go by name, with the
+# Rosenberg / Greenville rules (`_citytbl_name_ships`: hotels, pharmacies,
+# dollar stores, churches); schools (the MISD SCHOOLS rows), child care, care
+# homes, the hospital and the senior centre ship tagged. No ZIP or point
+# (geocoded), metro 'DFW'. Score only: the card links the city's open records
+# portal (src/detailsRequest.js). Nothing is held on a visit (the report is
+# re-read whole every run); an edition that does not download holds the
+# window, one with under MLO_MIN_PLACES places or more than MLO_UNREAD_MAX
+# cells that do not read raises.
+MLO_GROUP = 'Midlothian TX'
+MLO_SOURCE = 'City of Midlothian Health Inspections'
+MLO_BASE = 'https://www.midlothian.tx.us'
+MLO_ARCHIVE = MLO_BASE + '/Archive.aspx?AMID=75'
+MLO_DELAY = 10.0                       # robots.txt Crawl-delay
+MLO_HISTORY_START = '2023-01-01'       # the first column of the 2026 editions
+MLO_REREAD_DAYS = 120
+MLO_TEST_WINDOW_DAYS = 90
+MLO_MIN_PLACES = 120                   # 186 rows with a scored visit in December 2026
+MLO_UNREAD_MAX = 25
+MLO_MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september',
+              'october', 'november', 'december')
+MLO_EDITION_RE = re.compile(
+    r'<a\b[^>]*href="(?P<href>(?:https?://www\.midlothian\.tx\.us)?/?Archive\.aspx\?ADID=(?P<id>\d+))"'
+    r'[^>]*>(?P<text>.*?)</a>', re.I | re.S)
+MLO_DATE_TEXT_RE = re.compile(r'\b(?P<month>' + '|'.join(MLO_MONTHS) + r')\s+(?P<day>\d{1,2})[,.]?\s+(?P<year>20\d\d)\b', re.I)
+MLO_VISIT_RE = re.compile(r'(?<!\d)(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(20\d\d|\d\d)(?!\d)'
+                          r'(?:\s*-?\s*(\d{1,3})(?![\d./-]))?')
+MLO_YEAR_RE = re.compile(r'^\s*(20\d\d)\s*$')
+MLO_ALIAS_RE = re.compile(r'\s*\(?\s*\b(?:aka|fka|formerly)\b.*$', re.I)
+MLO_GROCER_RE = re.compile(r'^(kroger|brookshires?|tom thumb|walmart|wal-mart|aldi)\b', re.I)
+MLO_DEPT_RE = re.compile(r'^(?:bakery|deli|grocery|produce|meat\s*/?\s*(?:and\s*)?(?:seafood)?|seafood|'
+                         r"boar'?s head(?: kiosk)?)$", re.I)
+MLO_SPLIT_RE = re.compile(r'^(?P<head>.*?\S)\s*(?:\s-\s*|-\s+|\s{2,})(?P<tail>\S.*?)\s*$')
+MLO_GROCER_SPLIT_RE = re.compile(r'^(?P<head>kroger|brookshires?|tom thumb|walmart|wal-mart|aldi)\s*-\s*(?P<tail>\S.*?)\s*$',
+                                 re.I)
+MLO_COLUMN_SLACK_DAYS = 62             # a visit of early January filed under the year before
+MLO_STREET_NOISE = {'st', 'street', 'rd', 'road', 'dr', 'ave', 'avenue', 'ln', 'blvd', 'pkwy', 'parkway',
+                    'n', 's', 'e', 'w', 'ste', 'suite'}
+# Not a public kitchen: concession stands in the city's parks, a grocery's fuel
+# counter, bookstores, ice and water stores, staff cafeterias of a data centre
+# and a steel mill, a food plant, a stationer and school culinary classes
+MLO_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:park|soccer|baseball|softball|sports complex|gas station|bookstore|bookshop|h2o|ice|'
+    r'guckenheimer|gerdau|quik.?n tasty|penn to paper|culinary class|marriott)\b', re.I)
+MLO_KINDS = (
+    (re.compile(r'\blegacy oaks\b|\bhealth care center\b|\bhealth & rehab\b|\bassisted living\b', re.I), 'care'),
+    (re.compile(r'\blearning (?:station|center)\b|\bchyld\b|\bdaycare\b|\bchildrens academy\b', re.I), 'childcare'),
+    (re.compile(r'\bwalnut grove academy\b|\bhigh school\b|\bmiddle school\b|\belementary\b|'
+                r'\bearly learning academy\b|\(MHS\)', re.I), 'school'),
+    (re.compile(r'\bhospital\b', re.I), 'hospital'),
+    (re.compile(r'\bsenior activity center\b', re.I), 'senior'),
+)
+
+
+def _mlo_get(session, url, binary=False):
+    """GET the archive page or one edition (None on 404 or after three
+    tries), then wait MLO_DELAY seconds."""
+    for attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(MLO_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+            elif r.status_code == 404:
+                return None
+        except requests.RequestException:
+            time.sleep(MLO_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _mlo_editions(page):
+    """The archive's editions: [(date 'YYYY-MM-DD', document id, address)],
+    newest first, from links such as 'December 2, 2026 (PDF)'."""
+    out, seen = [], set()
+    for m in MLO_EDITION_RE.finditer(page or ''):
+        text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group('text'))).split())
+        d = MLO_DATE_TEXT_RE.search(text)
+        doc = int(m.group('id'))
+        if not d or doc in seen:
+            continue
+        seen.add(doc)
+        try:
+            day = datetime(int(d.group('year')), MLO_MONTHS.index(d.group('month').lower()) + 1,
+                           int(d.group('day'))).strftime('%Y-%m-%d')
+        except ValueError:
+            continue
+        out.append((day, doc, f'{MLO_BASE}/Archive.aspx?ADID={doc}'))
+    return sorted(out, reverse=True)
+
+
+def _mlo_rows(pdf):
+    """(rows, edition date or '', cells that do not read): each row a dict
+    with the name and street as printed, its section ('' or the heading
+    above it, 'MISD SCHOOLS', 'COMMUNITY PARKS') and visits [(day, score)]."""
+    objs = _sgl_objects(pdf)
+    fonts = _pdf_fonts(objs, simple_tounicode=True)
+    rows, edition, unread, section = [], '', [], ''
+    for pn in _pdf_page_order(objs):
+        rules, runs = _sgl_page_runs(objs, fonts, pn)
+        rules = sorted(rules)
+        cols = sorted(r[1] for r in runs if 'INSPECTION DATE' in r[2].upper())
+        addr_x = next((r[1] for r in runs if r[2].strip().upper() == 'ADDRESS'), None)
+        if not cols or addr_x is None:
+            continue
+        starts = [c - 6.0 for c in cols]
+
+        def col_of(x):
+            return max((i for i, s in enumerate(starts) if s <= x + 0.5), default=None)
+        head_y = min(r[0] for r in runs if 'INSPECTION DATE' in r[2].upper())
+        years = {}
+        for r in runs:
+            m = MLO_YEAR_RE.match(r[2])
+            if m and r[0] < head_y and col_of(r[1]) is not None:
+                years[col_of(r[1])] = m.group(1)
+            d = re.search(r'updated\W+(.*)$', r[2], re.I)
+            if d and not edition:
+                dm = MLO_DATE_TEXT_RE.search(d.group(1))
+                if dm:
+                    try:
+                        edition = datetime(int(dm.group('year')),
+                                           MLO_MONTHS.index(dm.group('month').lower()) + 1,
+                                           int(dm.group('day'))).strftime('%Y-%m-%d')
+                    except ValueError:
+                        pass
+        bands = defaultdict(list)
+        for r in runs:
+            if r[0] <= head_y + 1:
+                continue
+            bands[sum(1 for y in rules if y < r[5] - 0.5)].append(r)
+        for k in sorted(bands):
+            rs = sorted(bands[k], key=lambda r: (round(r[0], 1), r[1]))
+            name = ' '.join(r[2].strip() for r in rs if r[1] < addr_x - 3 and r[2].strip())
+            name_raw = '  '.join(r[2].rstrip() for r in rs if r[1] < addr_x - 3 and r[2].strip())
+            street = ' '.join(r[2].strip() for r in rs if addr_x - 3 <= r[1] < starts[0] and r[2].strip())
+            lines = defaultdict(list)
+            for r in rs:
+                if r[1] >= starts[0] and r[2].strip():
+                    lines[(col_of(r[1]), round(r[0]))].append(r)
+            visits, bad, last = [], [], {}
+            for (col, _y), parts in sorted(lines.items()):
+                text = ''.join(p[2] for p in sorted(parts, key=lambda p: p[1])).strip()
+                prev = last.get(col)
+                if re.fullmatch(r'\d{1,3}', text) and prev and prev.group(4) is None:
+                    # '05.03.2023' with its score wrapped to the next line
+                    joined = MLO_VISIT_RE.match(prev.group(0) + ' ' + text)
+                    visits[visits.index((prev, years.get(col)))] = (joined, years.get(col))
+                    last[col] = joined
+                    continue
+                found = list(MLO_VISIT_RE.finditer(text))
+                rest = MLO_VISIT_RE.sub('', text).strip(' -')
+                if not found or rest and not re.fullmatch(r'(?i)passed|closed|re-?inspection', rest):
+                    bad.append(text)
+                for m in found:
+                    visits.append((m, years.get(col)))
+                    last[col] = m
+            if not name and not visits:
+                continue
+            if not street and not visits and name.upper() == name and re.search(r'[A-Z]{3}', name):
+                section = name.upper()
+                continue
+            rows.append({'name': name, 'name_raw': name_raw, 'street': street, 'section': section,
+                         'visits': visits, 'bad': bad})
+            unread.extend(bad)
+    return rows, edition, unread
+
+
+def _mlo_visit(match, col_year, edition, today):
+    """(day, score) of one 'MM.DD.YYYY NN' match, or (None, why not)."""
+    mo, dd, yy, score = match.groups()
+    year = int(yy) + 2000 if len(yy) == 2 else int(yy)
+    try:
+        day = datetime(year, int(mo), int(dd)).strftime('%Y-%m-%d')
+    except ValueError:
+        return None, 'date that does not read'
+    if score is None:
+        return None, 'visit with no score'
+    if int(score) > 100:
+        return None, 'score that does not read'
+    if col_year and str(year) != col_year and not (
+            f'{int(col_year) - 1}-12-31' >= day >= (datetime(int(col_year), 1, 1)
+                                                     - timedelta(days=MLO_COLUMN_SLACK_DAYS)).strftime('%Y-%m-%d')
+            or f'{col_year}-12-31' < day <= (datetime(int(col_year), 12, 31)
+                                              + timedelta(days=MLO_COLUMN_SLACK_DAYS)).strftime('%Y-%m-%d')):
+        return None, "date outside its column's year"
+    if day > (edition or today) or day > today:
+        return None, 'date after the edition'
+    return (day, int(score)), ''
+
+
+def _mlo_tokens(text):
+    return [t for t in re.findall(r'[a-z0-9]+', (text or '').lower()) if t not in MLO_STREET_NOISE]
+
+
+def _mlo_name(raw, street):
+    """(name, department) of a row: aliases cut ('ABC ICE aka Midlothian
+    Ice', 'Hibachio (FKA Rising Sun Hibachi)'), a grocery's counter the store
+    ('Kroger- Deli') or its brand ('Kroger-Starbucks' -> Starbucks), a
+    location the street repeats cut ('Sonic -Plainview' at 2220 Plainview)."""
+    n = MLO_ALIAS_RE.sub('', str(raw or '')).strip()
+    n = re.sub(r'\s*\((?:restaurant)\)\s*$', '', n, flags=re.I)
+    m = MLO_GROCER_SPLIT_RE.match(n) or MLO_SPLIT_RE.match(n)
+    if m and MLO_GROCER_RE.match(m.group('head')):
+        tail = ' '.join(m.group('tail').split())
+        if MLO_DEPT_RE.match(tail):
+            return ' '.join(m.group('head').split()), tail
+        return tail, ''
+    if m:
+        tail = _mlo_tokens(m.group('tail'))
+        st = _mlo_tokens(re.sub(r'^\s*\d+\w?\s+', '', street or ''))
+        if tail and any(len(t) >= 3 or t.isdigit() for t in tail) and all(
+                t in st or any(len(t) >= 5 and difflib.SequenceMatcher(None, t, s).ratio() >= 0.85
+                               for s in st) for t in tail):
+            n = m.group('head')
+    return ' '.join(n.split()).strip(' -'), ''
+
+
+def _mlo_ships(name, raw, section):
+    """(ships, why not, kind)."""
+    if 'PARK' in section or MLO_EXCLUDED_NAME_RE.search(raw) or MLO_EXCLUDED_NAME_RE.search(name):
+        return False, 'park stand, fuel counter, shop or staff cafeteria (by name)', None
+    ok, why = _citytbl_name_ships(name, raw)
+    if not ok:
+        return False, why, None
+    kind = next((k for pattern, k in MLO_KINDS if pattern.search(name)), None) \
+        or institution_kind(name, state='TX') or ('school' if 'SCHOOL' in section else None)
+    return True, '', kind
+
+
+def fetch_midlothian(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the City of Midlothian's inspection scores from the newest edition
+    of its cumulative score report (see the section notes). With a since_date
+    the window never starts later than MLO_REREAD_DAYS ago; without one, the
+    last MLO_TEST_WINDOW_DAYS when `limit` is set (test mode), else every
+    visit since MLO_HISTORY_START. Oldest first.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10],
+                    (datetime.now() - timedelta(days=MLO_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=MLO_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else MLO_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {MLO_GROUP} data (since={since}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(MLO_GROUP, 'skipped', 'fetch deadline reached before the report was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _mlo_get(s, MLO_ARCHIVE)
+    editions = _mlo_editions(page)
+    if not editions:
+        raise RuntimeError(f'{MLO_GROUP}: no edition linked in the archive (layout changed?); not shipping')
+    linked_day, doc, url = editions[0]
+    pdf = _mlo_get(s, url, binary=True)
+    if not pdf:
+        _hold_window_start(MLO_SOURCE, since, key=f'doc:{doc}')
+        _set_group_status(MLO_GROUP, 'error', f'the {linked_day} edition did not download')
+        return []
+    rows, edition, unread = _mlo_rows(pdf)
+    edition = edition or linked_day
+    if sum(1 for r in rows if r['visits']) < MLO_MIN_PLACES:
+        raise RuntimeError(f'{MLO_GROUP}: {len(rows)} rows in the {edition} edition (layout changed?); not shipping')
+    if len(unread) > MLO_UNREAD_MAX:
+        raise RuntimeError(f'{MLO_GROUP}: {len(unread)} cells do not read ({unread[:5]}); not shipping')
+    skipped = collections_Counter()
+    out = []
+    for row in rows:
+        raw = ' '.join(row['name'].split())
+        name, dept = _mlo_name(row['name_raw'] or row['name'], row['street'])
+        street = _wm_address(re.sub(r'\s*\([^()]*\)\s*', ' ', row['street']))
+        if not row['visits']:
+            continue
+        if not name or not re.match(r'\d', street):
+            skipped['no name or street'] += len(row['visits'])
+            continue
+        ok, why, kind = _mlo_ships(name, raw, row['section'])
+        if not ok:
+            skipped[why] += len(row['visits'])
+            continue
+        rid = make_restaurant_id(name, street, 'Midlothian')
+        dept_key = '_' + re.sub(r'[^a-z0-9]', '', dept.lower()) if dept else ''
+        seen = set()
+        for match, col_year in row['visits']:
+            visit, why = _mlo_visit(match, col_year, edition, today)
+            if not visit:
+                skipped[why] += 1
+                continue
+            day, score = visit
+            if (day, score) in seen:
+                continue
+            seen.add((day, score))
+            if not (since <= day <= until):
+                continue
+            rec = {
+                'name': name, 'address': street, 'city': 'Midlothian', 'state': 'TX', 'zip': '',
+                'latitude': None, 'longitude': None,
+                'inspection_date': day,
+                'original_score': score, 'risk_score': score,
+                'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+                'total_violations': 0, 'violations': [],
+                'inspection_type': f'Inspection ({dept})' if dept else 'Inspection',
+                'results': '',
+                'source': MLO_SOURCE, 'source_url': url,
+                'source_id': f"mlo_{rid}_{day.replace('-', '')}{dept_key}",
+                'metro': 'DFW',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            out.append((rid, day, (score,), rec))
+    records = _tx_same_day_suffixes(out)
+    if unread:
+        log.info(f"  {MLO_GROUP}: {len(unread)} cells do not read: {unread[:10]}")
+    log.info(f"  {MLO_GROUP}: skipped {dict(skipped)}")
+    newest = max((r['inspection_date'] for r in records), default='')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(MLO_GROUP, newest)
+    log.info(f"{MLO_GROUP}: {len(records)} inspections from the {edition} edition (newest {newest or 'none'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -49150,6 +49501,7 @@ def main():
             (('greenvilletx',), GVL_GROUP, fetch_greenville_tx),
             (('fredericksburg', 'gillespie'), FBG_GROUP, fetch_gillespie),
     (('huntsvilletx',), HVL_GROUP, fetch_huntsville),
+            (('midlothian',), MLO_GROUP, fetch_midlothian),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),

@@ -21,6 +21,7 @@ test('falls back to the source URL', () => {
   assert.equal(detailsSource({ url: 'https://foodscores.state.al.us/x' }).agency, 'the Alabama Department of Public Health');
   assert.equal(detailsSource({ source_url: 'https://www.waco-texas.com/Departments/Health-District/Environmental-Health/x' }).agency, 'the City of Waco');
   assert.equal(detailsSource({ src: 'Some Renamed Label', url: 'https://data.saccounty.gov' }).how, 'online');
+  assert.equal(detailsSource({ url: 'https://www.midlothian.tx.us/Archive.aspx?ADID=9566' }).agency, 'the City of Midlothian');
 });
 
 test('a source that publishes findings, or none at all, is null', () => {
