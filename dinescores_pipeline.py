@@ -6509,6 +6509,18 @@ def fetch_delaware(since_date=None, limit=None):
 # risk derives from calc_risk_score; a Fail is capped below the F threshold.
 # The raw table duplicates each inspection ~180x (snapshot appends) — the
 # $group query dedupes server-side, then rows are merged per inspection.
+#
+# The county types a place's name, address and town again on every licence
+# record, and an inspection carries its licence's spelling: 'SILVER SPRING'
+# and 'Silver\xa0Spring' (a no-break space), 'Gaitherburg', 'Ave' and 'Ave.',
+# 'DR' and 'Drive'. The id hashes all three, so until 2026-12-12 one place
+# was stored under two or three ids (Silver Spring was two cities, about 300
+# places were listed twice). _moco_place gives a row the spelling it ships
+# under: the town from MOCO_TOWNS, the address without its full stops, the
+# trade name after 'dba' (the licence holder before it is often a person),
+# and for a place the county spells more than one way the one spelling
+# data/moco_place_aliases.json keeps (scripts/moco_places.py builds it and
+# moves the stored rows).
 
 MOCO_URL = 'https://data.montgomerycountymd.gov/resource/dkrp-gr48.json'
 MOCO_CATEGORIES = {
@@ -6531,6 +6543,168 @@ MOCO_CATEGORIES = {
 }
 
 
+MOCO_NO_TOWN = 'Montgomery County'
+# Every town the county's rows name. The second group are places outside the
+# county: a food truck's or a caterer's base.
+MOCO_TOWNS = (
+    'Silver Spring', 'Rockville', 'Gaithersburg', 'Bethesda', 'Germantown',
+    'Potomac', 'Takoma Park', 'Olney', 'Chevy Chase', 'Kensington', 'Wheaton',
+    'Burtonsville', 'Clarksburg', 'Derwood', 'Damascus', 'Montgomery Village',
+    'Poolesville', 'Sandy Spring', 'Cabin John', 'Ashton', 'Brookeville',
+    'North Bethesda', 'Spencerville', 'Dickerson', 'Boyds', 'Laytonsville',
+    'Aspen Hill', 'Darnestown', 'North Potomac', 'Garrett Park', 'Glen Echo',
+    'Colesville', 'Barnesville', 'Beallsville', 'Washington Grove', 'Brinklow',
+    'Beltsville', 'Hyattsville', 'Pasadena', 'Columbia', 'Washington',
+    'Frederick', 'Mount Airy', 'Langley Park', 'Laurel', 'Riverdale',
+    'Oakland', 'Seabrook', 'Glendale', 'Upper Marlboro', 'Marlboro',
+    'New Carrollton', 'College Park', 'Bowie', 'Monrovia', 'Thurmont',
+    'Waldorf', 'Bladensburg', 'Hanover', 'Windsor Mill', 'Springdale',
+    'Middle River', 'Baltimore', 'District Heights', 'Mount Rainier',
+    'Adelphi',
+)
+_MOCO_TOWN_BY_KEY = {t.lower(): t for t in MOCO_TOWNS}
+# A town typed short: 'N. Bethesda', 'Mt. Airy', 'Montg. Village'.
+MOCO_TOWN_ABBREVIATIONS = {
+    'n': 'North', 's': 'South', 'e': 'East', 'w': 'West', 'mt': 'Mount',
+    'mont': 'Montgomery', 'montg': 'Montgomery',
+}
+# A typo is read as a town only this close to exactly one of them
+# ('Rockviile' 0.89). Beltsville / Beallsville and Poolesville / Colesville,
+# all four real, are 0.86 alike.
+MOCO_TOWN_TYPO_CUTOFF = 0.88
+# What the town cell holds when it holds no town: 'Not Provided', 'Maryland',
+# 'Be', a street address.
+MOCO_TOWN_GARBAGE_RE = re.compile(r'^(?:not provided|maryland|md|n/?a|none|unknown)$', re.I)
+# The town of a ZIP, for a row whose town cell holds none: the town at least
+# nine in ten of the county's own rows in that ZIP carry (20902: Silver
+# Spring, the Postal Service's name for it).
+MOCO_ZIP_TOWNS = {
+    '20814': 'Bethesda', '20815': 'Chevy Chase', '20816': 'Bethesda',
+    '20817': 'Bethesda', '20818': 'Cabin John', '20832': 'Olney',
+    '20833': 'Brookeville', '20837': 'Poolesville', '20841': 'Boyds',
+    '20842': 'Dickerson', '20850': 'Rockville', '20851': 'Rockville',
+    '20852': 'Rockville', '20853': 'Rockville', '20854': 'Potomac',
+    '20860': 'Sandy Spring', '20861': 'Ashton', '20866': 'Burtonsville',
+    '20868': 'Spencerville', '20871': 'Clarksburg', '20872': 'Damascus',
+    '20874': 'Germantown', '20876': 'Germantown', '20877': 'Gaithersburg',
+    '20878': 'Gaithersburg', '20879': 'Gaithersburg', '20895': 'Kensington',
+    '20896': 'Garrett Park', '20901': 'Silver Spring', '20902': 'Silver Spring',
+    '20903': 'Silver Spring', '20904': 'Silver Spring', '20905': 'Silver Spring',
+    '20906': 'Silver Spring', '20910': 'Silver Spring', '20912': 'Takoma Park',
+}
+MOCO_ALIASES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 'data', 'moco_place_aliases.json')
+# Fewer spellings than this in the file and it is not the file: the fetch
+# stops rather than file a few hundred places under new ids.
+MOCO_ALIASES_MIN = 250
+_MOCO_ALIASES = None
+
+
+def _moco_town(raw, zip5=''):
+    """The town a Montgomery County row is filed under.
+
+    The cell is typed by hand: a no-break space, two spaces, a state or ZIP
+    after a comma, an abbreviation, a typo. A cell that holds no town takes
+    the ZIP's, else MOCO_NO_TOWN; a town the list does not know and that is
+    no typo of exactly one of them ships as typed.
+    """
+    town = re.sub(r'\s+', ' ', (raw or '').replace('\xa0', ' ')).strip()
+    town = town.split(',')[0].strip(' .;')
+    words = town.split(' ') if town else []
+    if len(words) > 1 and words[0].rstrip('.').lower() in MOCO_TOWN_ABBREVIATIONS:
+        words[0] = MOCO_TOWN_ABBREVIATIONS[words[0].rstrip('.').lower()]
+    town = ' '.join(words).title()
+    if (len(re.sub(r'[^A-Za-z]', '', town)) < 3 or re.search(r'\d', town)
+            or MOCO_TOWN_GARBAGE_RE.match(town)):
+        return MOCO_ZIP_TOWNS.get(zip5 or '') or MOCO_NO_TOWN
+    known = _MOCO_TOWN_BY_KEY.get(town.lower())
+    if known:
+        return known
+    close = difflib.get_close_matches(town.lower(), list(_MOCO_TOWN_BY_KEY), n=2,
+                                      cutoff=MOCO_TOWN_TYPO_CUTOFF)
+    return _MOCO_TOWN_BY_KEY[close[0]] if len(close) == 1 else town
+
+
+def _moco_address(raw):
+    """A street address without the marks that vary between licence records:
+    full stops ('Ave.', 'S.Frederick'; one between two digits stays), the
+    spacing around commas, a no-break space, a trailing comma."""
+    addr = (raw or '').replace('\xa0', ' ')
+    addr = re.sub(r'(?<!\d)\.|\.(?!\d)', ' ', addr)
+    addr = re.sub(r'\s*,\s*', ', ', addr)
+    addr = re.sub(r'\s+', ' ', addr).strip(' ,;')
+    return re.sub(r'\b(\d+)(St|Nd|Rd|Th)\b', lambda m: m.group(1) + m.group(2).lower(),
+                  addr.title())
+
+
+# '<licence holder> dba <trade name>' ('DBA:', 'd/b/a', 'T/A'): the trade name
+# is the place, and the holder is often a person.
+MOCO_DBA_RE = re.compile(r'\s*,?\s*\b(?:d\s*/?\s*b\s*/?\s*a|t\s*/\s*a)\b\s*:?\s*', re.I)
+# Words title-casing spells wrong.
+MOCO_CAPS_RE = re.compile(r'\b(?:Llc|Llp|Pllc|Bbq|Ii|Iii|Iv|Usa)\b')
+
+
+def _moco_name(raw):
+    """A place's name: the trade name after 'dba', one kind of apostrophe,
+    single spaces, no comma or colon left at its end; a name typed in
+    capitals is title-cased (Gisele's, not Gisele'S)."""
+    name = re.sub(r'\s+', ' ', (raw or '').replace('\xa0', ' ')).strip()
+    name = re.sub(r"'{2,}", "'", re.sub('[\u2018\u2019\u00b4`]', "'", name))
+    parts = MOCO_DBA_RE.split(name, maxsplit=1)
+    if len(parts) == 2 and re.search(r'[A-Za-z0-9]', parts[0]):
+        name = parts[1] if re.search(r'[A-Za-z0-9]', parts[1]) else parts[0]
+    name = name.strip(' ,;:')
+    letters = [c for c in name if c.isalpha()]
+    if letters and sum(c.isupper() for c in letters) >= 0.8 * len(letters):
+        name = name.title()
+    name = re.sub(r"(?<=[a-z])'S\b", "'s", name)
+    return MOCO_CAPS_RE.sub(lambda m: m.group(0).upper(), name)
+
+
+def _moco_loose(text):
+    return re.sub(r'[^a-z0-9]', '', (text or '').lower())
+
+
+def _moco_spelling_key(name, address, zip5, town):
+    """What a spelling is looked up by in the alias file: the name's and the
+    address's letters and digits, and the ZIP (the town when there is none)."""
+    where = f'z:{zip5}' if re.fullmatch(r'\d{5}', zip5 or '') else f't:{_moco_loose(town)}'
+    return f'{_moco_loose(name)}|{_moco_loose(address)}|{where}'
+
+
+def _moco_aliases():
+    """data/moco_place_aliases.json: spelling key -> [name, address, town],
+    the one spelling a place the county spells several ways ships under.
+
+    Without it those places would each be filed under a second id, so a
+    missing or short file stops the fetch (the group goes red, nothing
+    ships)."""
+    global _MOCO_ALIASES
+    if _MOCO_ALIASES is None:
+        with open(MOCO_ALIASES_PATH, encoding='utf-8') as f:
+            aliases = json.load(f).get('aliases') or {}
+        if len(aliases) < MOCO_ALIASES_MIN:
+            raise RuntimeError(
+                f"Montgomery County: {MOCO_ALIASES_PATH} holds {len(aliases)} spellings, "
+                f"under {MOCO_ALIASES_MIN}; its places would be filed under new ids")
+        _MOCO_ALIASES = aliases
+    return _MOCO_ALIASES
+
+
+def _moco_spelling(name, address, city, zip5):
+    """((name, address, town), alias key) of a row as the county typed it."""
+    zip5 = zip5 if re.fullmatch(r'\d{5}', zip5 or '') else ''
+    place = (_moco_name(name), _moco_address(address), _moco_town(city, zip5))
+    return place, _moco_spelling_key(place[0], place[1], zip5, place[2])
+
+
+def _moco_place(name, address, city, zip5, aliases=None):
+    """(name, address, town) a Montgomery County row ships under."""
+    place, key = _moco_spelling(name, address, city, zip5)
+    hit = (_moco_aliases() if aliases is None else aliases).get(key)
+    return tuple(hit) if hit else place
+
+
 def fetch_montgomery(since_date=None, limit=None):
     log.info(f"Fetching Montgomery County data (since={since_date}, limit={limit})")
     since = str(since_date)[:10] if since_date else None
@@ -6539,13 +6713,15 @@ def fetch_montgomery(since_date=None, limit=None):
             'zip', 'inspection_type', 'inspection_start_date', 'status',
             'location'] + list(MOCO_CATEGORIES)
     params = {
-        '$select': ','.join(cols),
+        # last_seen: the newest daily snapshot a variant of the row is in.
+        '$select': ','.join(cols) + ',max(:created_at) as last_seen',
         '$group': ','.join(cols),
         '$limit': 50000,
         '$offset': 0,
     }
     if since:
         params['$where'] = f"inspection_start_date >= '{since}'"
+    aliases = _moco_aliases()
     rows = _socrata_fetch_pages(MOCO_URL, params, limit)
     log.info(f"  Montgomery: {len(rows)} deduped rows")
 
@@ -6559,11 +6735,28 @@ def fetch_montgomery(since_date=None, limit=None):
             by_insp[key].append(rec)
 
     results = []
+    aliased = 0
     for insp_id, group in by_insp.items():
-        rec = group[0]
+        # The county edits a place's name and address now and then, and the
+        # table keeps the old rows: the variant in the newest snapshot is the
+        # county's record (group[0] was whichever came back first, so one
+        # inspection could ship under either spelling).
+        rec = max(group, key=lambda v: (str(v.get('last_seen') or ''),
+                                        str(v.get('business_name') or ''),
+                                        str(v.get('address') or ''),
+                                        str(v.get('city') or '')))
         insp_date = sane_inspection_date(str(rec.get('inspection_start_date', ''))[:10])
-        name = (rec.get('business_name') or '').strip()
-        if not insp_date or not name:
+        if not insp_date or not (rec.get('business_name') or '').strip():
+            continue
+        zip5 = (rec.get('zip') or '').strip()[:5]
+        if not re.fullmatch(r'\d{5}', zip5):
+            zip5 = ''                                  # 'Not Provided'
+        place, key = _moco_spelling(rec.get('business_name'), rec.get('address'),
+                                    rec.get('city'), zip5)
+        hit = aliases.get(key)
+        aliased += bool(hit)
+        name, address, town = hit or place
+        if not name:
             continue
 
         failed = any((v.get('status') or '').strip().lower() == 'fail' for v in group)
@@ -6580,11 +6773,11 @@ def fetch_montgomery(since_date=None, limit=None):
 
         geo = (rec.get('location') or {}).get('coordinates') or [None, None]
         results.append({
-            'name': name.title() if name.isupper() else name,
-            'address': (rec.get('address') or '').strip().title(),
-            'city': ((rec.get('city') or '').strip().title()) or 'Montgomery County',
+            'name': name,
+            'address': address,
+            'city': town,
             'state': 'MD',
-            'zip': (rec.get('zip') or '')[:5],
+            'zip': zip5,
             'latitude': geo[1],
             'longitude': geo[0],
             'inspection_date': insp_date,
@@ -6604,7 +6797,8 @@ def fetch_montgomery(since_date=None, limit=None):
         })
         if limit and len(results) >= limit:
             break
-    log.info(f"Montgomery County: {len(results)} inspections")
+    log.info(f"Montgomery County: {len(results)} inspections "
+             f"({aliased} under a spelling the alias file folds)")
     return results
 
 
