@@ -39,6 +39,9 @@ export const SEARCH_PAGES = new Set([
   'https://www.sanangelo.gov/326/Health-Inspections',
   // Longview's monthly and weekly grade lists (Laserfiche archive): no deep link
   'https://www.longviewtexas.gov/2852/Food-Service',
+  // Rosenberg's and Greenville's score tables: every place on one page
+  'https://rosenbergtx.gov/177/Restaurant-Scores',
+  'https://www.greenvilletx.gov/440/Food-Establishment-Scores',
   'https://www.southernnevadahealthdistrict.org/permits-and-regulations/restaurant-inspections/restaurant-inspection-search',
   'https://foodserviceprod.adh.arkansas.gov/Web/inspection/publicinspectionsearch.aspx',
   'https://data.kingcounty.gov/resource/f29f-zza5.json',

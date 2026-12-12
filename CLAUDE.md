@@ -140,6 +140,9 @@ and Midland TX (the Health Department's Inspect2Go report PDFs, since
 and Anna TX (the city's Inspect2Go report PDFs, since 2026-12-12)
 and Longview TX (the city's monthly and weekly letter-grade lists, since
 2026-12-12)
+and Rosenberg and Greenville TX (each city's score table, since 2026-12-12)
+and Fredericksburg / Gillespie County TX (Stonewall, Harper; the health
+division's report site, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -286,7 +289,7 @@ Cloudflare Pages builds on deploy, serves public/
   before their lines were). For a department that publishes scores only
   (Arlington, El Paso, Williamson County, Waco, Denton, Lewisville, San
   Bernardino County, Alabama, Albuquerque, Somerset County NJ, New
-  Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, San Angelo, Louisville outside its failed inspections) the note says the department does not
+  Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, San Angelo, Rosenberg, Greenville TX, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
   (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
@@ -4282,6 +4285,73 @@ read yet. The ones worth building next:
   lists a month old on 2026-12-12). First read: 386 inspections at 213
   places since 2020, A 262, B 108, C 13, D 3. Tests:
   `tests/test_longview.py`.
+- **Rosenberg and Greenville TX publish a score table, one row per place
+  and its LATEST visit.** `fetch_rosenberg` (`ROS_`, slug `rosenberg`) and
+  `fetch_greenville_tx` (`GVL_`, slug `greenvilletx`: `greenville` would
+  read as South Carolina's), groups 'Rosenberg TX' and 'Greenville TX',
+  Sundays, 2026-12-12, share one reader (`_citytbl_fetch`, `CITYTBL_`): the
+  city's CivicPlus page (rosenbergtx.gov/177, ~380 rows; greenvilletx.gov/440,
+  ~220), read whole every run, rows dated in the window shipping, never
+  later than 90 days ago (history builds from the runs, as on New
+  Braunfels' layer). The city's 0-100 score ships as it is; no findings are
+  published (the card links each city's records portal,
+  `src/detailsRequest.js`). Greenville's "Fail" / "Closure" rating is its F
+  and ships at 65; a blank rating and Rosenberg's 'New' are not scored.
+  Dates are typed by hand ('April16, 2026', 'Mat 8, 2026', a year 2089): a
+  date that does not read, is in the future or is before 2015 is skipped
+  and counted. Store counters share the store's id (`_citytbl_dept_cut`:
+  'Kroger #10 (Bakery/Deli)' is Kroger #10, '- Deli' suffixes go), but a
+  brand's own counter keeps its name ('Kroger #10 (Starbucks)' is
+  Starbucks, a company's bracketed trade name too). Mobile units ('(MFE)',
+  'Floating'), rows with no street number, storage, fuel kiosks, salons,
+  liquor stores, stadiums and concession stands (read on the name BEFORE
+  the counter is cut), lodges, veterans' posts, churches with no kind,
+  jails, pantries and hotel breakfast rooms go by name; a hotel's bar or
+  creamery ships (`CITYTBL_FOOD_WORD_RE`). Schools, hospitals and care
+  homes ship tagged. A table under its `MIN_ROWS` dated rows or a changed
+  header raises; nothing is held. First read: Rosenberg 287 inspections
+  since 2020 (A 214, B 65, C 8), Greenville 191 (A 173, B 16, C 2). Tests:
+  `tests/test_rosenberg_greenville.py`.
+- **Fredericksburg / Gillespie County TX is read from each inspection's
+  summary page; the county's score ships.** `fetch_gillespie` (`FBG_`,
+  group 'Gillespie County TX', slugs `fredericksburg` and `gillespie`,
+  Sundays, 2026-12-12) reads the Gillespie County Health Division's report
+  site (hia.cityoffbg.com, no session, robots.txt allows it, 1 request a
+  second): `/place/public/` lists every place (~390) with the date of its
+  newest visit, a place page lists every summary since about 2022, and
+  `/inspection/summary/<id>/` is the Texas 47-item form as HTML: each item
+  with IN / OUT / NA / NO / COS / R, its demerits under its section's
+  weight (3 / 2 / 1) and the inspector's words, plus a Notes row. Every run
+  lists every place, opens the pages of shipping names inspected since the
+  window start (never later than `FBG_REREAD_DAYS`, 21, ago; from
+  `FBG_HISTORY_START` 2022) and reads their summaries in the window. A
+  report is read only when its 47 items are there, each OUT item's demerits
+  are a multiple of its weight, they add up to the Total and the score is
+  100 - Total (32 of 32 sampled); demerits under an item left IN count as
+  cited. Unread reports are logged, never held (the county's page reads the
+  same next week); a summary or place page that does not download holds.
+  Routine visits only (follow-ups, field investigations and requests are
+  other purposes); "No score is given" (score 0, the Notes row holding the
+  Total: a fire call or a closure) ships nothing. The score is the
+  county's; the weight labels the line (`TX_FORM_WEIGHT_TIER`). A line is
+  'NN: <the inspector's words>' plus "Corrected on site." / "Repeat
+  violation."; items 21 and 22 keep only their 'Observed ...' sentences,
+  since the rest names the certificate holders and their expiry dates
+  ('Kayla 12/27/29'), and the inspector, receiver and owner on the page are
+  never read. Words under items not cited and the Notes ship as notes
+  without staff counts, grease-trap and hood schedules, bare readings
+  ('200ppm mechanical'), praise and the CFM-required sentence. An inspector
+  who closes the place or its bar during the visit ("bar is voluntarily
+  closed until hot water can be restored", "in order to reopen") caps it at
+  65, unless the closure is for a fire with no hazard on the report; a
+  "will suspend food until the CFM returns" is not a closure. The town is
+  the ZIP's (`FBG_ZIP_TOWNS`: Fredericksburg, Stonewall, Harper, Doss,
+  Willow City), a ': Harper' suffix names it, a ZIP outside the county
+  ships nothing. Mobile units ('MFU'), temporary events, trade days, RV
+  parks, catering-only names, hotels, churches and the jail go by name;
+  schools and Head Start ship tagged. Live read since 2026-10-01: 112
+  inspections, A 97, B 11, C 3, F 1 (a kitchen closed for no hot water).
+  Tests: `tests/test_fredericksburg.py` (fixtures with names replaced).
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page

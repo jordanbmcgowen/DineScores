@@ -42718,6 +42718,765 @@ def fetch_longview(since_date=None, limit=None):
     return records
 
 
+# ─── ROSENBERG AND GREENVILLE, TX (each city's score table) ──────────────────
+# Two cities publish one table of scores on their CivicPlus site, a row per
+# place with the date of its LATEST inspection, no ZIP and no findings. Both
+# are snapshots: the whole page is read every run and the rows dated in the
+# window ship, so history builds from the runs (a visit replaced before a run
+# read it is lost, as on Garland's and New Braunfels' layers). robots.txt
+# allows the pages (Crawl-delay 10; one request a run).
+#   Rosenberg (rosenbergtx.gov/177, the city's Health Department): Restaurant
+#     | Address | Score | Date ('June 24, 2026'), ~380 rows. A score of 'New'
+#     is a place not yet scored. Staff type dates by hand ('April16, 2026',
+#     'Mat 8, 2026', a year 2089): a date that does not read, or that is in
+#     the future or before 2015, is skipped and counted. '(MFE)' marks a
+#     mobile unit and 'Floating' a stand with no address: not shipped.
+#   Greenville (greenvilletx.gov/440, Community Development's public health
+#     inspectors): Retail Food Establishment | Address | Review Date
+#     (MM/DD/YYYY) | Rating, ~220 rows; a blank rating is not scored. The
+#     page's bands are DineScores' own (A 90-100, B 80-89, C 70-79) and "F =
+#     Fail/Closure": a rating that says Fail or Closure is the city's F and
+#     ships at VERDICT_FAIL_RISK_CAP (no such row on 2026-12-12).
+# Scores are the city's 0-100 (100 - the Texas form's demerits), shipped as
+# they are. Smoke shops, pharmacies, dollar stores and hotel breakfast rooms
+# go by name (SGN_EXCLUDED_NAME_RE), jails and pantries by the institution
+# rules; schools ship tagged. A table under its MIN_ROWS dated rows, or a
+# page whose header changed, raises. Neither city publishes findings: the
+# card links each city's public information request portal
+# (src/detailsRequest.js).
+ROS_PAGE = 'https://rosenbergtx.gov/177/Restaurant-Scores'
+ROS_SOURCE = 'City of Rosenberg Health Department'
+ROS_GROUP = 'Rosenberg TX'
+ROS_HEADER = ('restaurant', 'address', 'score', 'date')
+ROS_REREAD_DAYS = 90
+ROS_TEST_WINDOW_DAYS = 90
+ROS_MIN_ROWS = 250                     # 367 dated rows on 2026-12-12
+ROS_SKIP_RE = re.compile(r'\((?:MFE|MFU)\)|\bmobile\b|food truck|\btrailer\b', re.I)
+GVL_PAGE = 'https://www.greenvilletx.gov/440/Food-Establishment-Scores'
+GVL_SOURCE = 'City of Greenville Public Health'
+GVL_GROUP = 'Greenville TX'
+GVL_HEADER = ('retail food establishment', 'address', 'review date', 'rating')
+GVL_REREAD_DAYS = 90
+GVL_TEST_WINDOW_DAYS = 90
+GVL_MIN_ROWS = 150                     # 215 dated rows on 2026-12-12
+GVL_SKIP_RE = re.compile(r'\bmobile\b|food truck|\btrailer\b|\bMFU\b', re.I)
+GVL_FAIL_RE = re.compile(r'^(?:f\b|fail(?:ed)?\b|clos(?:ed|ure)\b)', re.I)
+CITYTBL_DELAY = 1.0
+CITYTBL_TRIES = 3
+CITYTBL_MONTHS = {m: i + 1 for i, m in enumerate(
+    ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'))}
+CITYTBL_EARLIEST = '2015-01-01'
+CITYTBL_HOTEL_RE = re.compile(r'\b(?:super 8|best western|fairfield inn|home2 suites|motel 6|red roof|'
+                              r'quality inn|sleep inn|candlewood|country inn|baymont|americas best value|'
+                              r'la quinta|executive inn|express inn|holiday inn|hampton inn|days inn|'
+                              r'suites|motel)\b', re.I)
+# a bar, café or creamery inside a hotel or an old pharmacy ships
+# ('Whitetail Court Hotel/Austin Street Creamery', 'Albert Hotel- Pharmacy/White Elephant Saloon')
+CITYTBL_FOOD_WORD_RE = re.compile(r'\b(?:saloon|bar|caf[eé]|restaurant|grill|kitchen|creamery|diner|bistro)\b', re.I)
+# Not a restaurant's kitchen: a storage unit, a fuel kiosk, a salon, a liquor
+# store, stadium stands, a crisis centre, a district's support warehouse, a
+# summer feeding program, a lodge or veterans' post
+CITYTBL_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:storage|fuel (?:station|center)|nail|spa|salon|liquor|beer store|stadium|crisis center|'
+    r'support services|lunches of love|columbus club|knights of columbus|vfw|american legion|'
+    r'elks|moose lodge|masonic|our lady of)\b', re.I)
+# A store's counters filed as '<store> (Deli/Bakery)', '<store> - Deli', '(1 Restaurant)'
+CITYTBL_DEPT_WORDS = (r'(?:deli|bakery|grocery|groceries|produce|dairy|meat(?:\s+market)?|seafood|market|store|'
+                      r'restaurant|taqueria|kitchen|pizza|snack bar)')
+CITYTBL_DEPT_RE = re.compile(
+    r'^(?:\d+\s*)?' + CITYTBL_DEPT_WORDS + r'(?:\s*[/,&]\s*(?:and\s+)?' + CITYTBL_DEPT_WORDS + r')*$'
+    r'|^\d+$|^infants only$|^(?:in|inside)\b', re.I)
+CITYTBL_COMPANY_RE = re.compile(r'\b(?:inc|llc|ltd|corp|systemworks)\b\.?', re.I)
+CITYTBL_GROCER_RE = re.compile(r'\b(?:kroger|walmart|target|h-?e-?b|fiesta mart|brookshire\w*|super 1|tom thumb|randalls)\b', re.I)
+
+
+def _citytbl_get(url, label):
+    """GET a city page (text), retried on 429 / 5xx / timeouts."""
+    last = ''
+    for attempt in range(1, CITYTBL_TRIES + 1):
+        try:
+            r = requests.get(url, headers={'User-Agent': NOMINATIM_USER_AGENT}, timeout=60)
+        except requests.exceptions.SSLError as e:
+            raise RuntimeError(f'{label}: TLS verification failed for {url}: {e}')
+        except requests.RequestException as e:
+            last, r = f'{type(e).__name__}', None
+        if r is not None:
+            if r.status_code == 200:
+                return r.content.decode('utf-8', 'replace')
+            if r.status_code not in (429, 500, 502, 503, 504):
+                raise RuntimeError(f'{label}: HTTP {r.status_code} from {url}')
+            last = f'HTTP {r.status_code}'
+        if attempt >= CITYTBL_TRIES or _past_deadline():
+            break
+        time.sleep(CITYTBL_DELAY * 5 * attempt)
+    raise RuntimeError(f'{label}: {last} after {attempt} attempt(s) ({url})')
+
+
+def _citytbl_cell(cell_html):
+    """A table cell's text: tags, zero-width spaces and &nbsp; out, spaces closed up."""
+    t = re.sub(r'<br\s*/?>', ' ', cell_html or '', flags=re.I)
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', t))
+    return ' '.join(re.sub(r'[​-‍﻿\xa0]', ' ', t).split())
+
+
+def _citytbl_rows(page, header):
+    """The data rows (lists of cell texts) of the page's table whose first
+    row's cells are `header` (lower-cased). None when no table has it."""
+    for tm in re.finditer(r'<table\b.*?</table>', page or '', re.S | re.I):
+        rows = [[_citytbl_cell(c) for c in re.findall(r'<t[dh]\b[^>]*>(.*?)</t[dh]>', r, re.S | re.I)]
+                for r in re.findall(r'<tr\b[^>]*>(.*?)</tr>', tm.group(0), re.S | re.I)]
+        rows = [r for r in rows if any(r)]
+        if rows and tuple(c.lower() for c in rows[0][:len(header)]) == header:
+            return rows[1:]
+    return None
+
+
+def _citytbl_day(text, today):
+    """'June 24, 2026' / 'April16, 2026' / '06/24/2026' -> '2026-06-24', or None
+    (an unknown month, an impossible date, the future or before 2015)."""
+    t = ' '.join(str(text or '').split())
+    m = re.fullmatch(r'([A-Za-z]{3,10})\.?\s*(\d{1,2}),?\s*(\d{4})', t)
+    if m:
+        month = CITYTBL_MONTHS.get(m.group(1)[:3].lower())
+        if not month or (len(m.group(1)) > 3 and not re.match(
+                r'(?:january|february|march|april|may|june|july|august|september|sept|october|november|december)$',
+                m.group(1), re.I)):
+            return None
+        day, year = int(m.group(2)), int(m.group(3))
+    else:
+        m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', t)
+        if not m:
+            return None
+        month, day, year = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    try:
+        d = datetime(year, month, day).strftime('%Y-%m-%d')
+    except ValueError:
+        return None
+    return d if CITYTBL_EARLIEST <= d <= today else None
+
+
+def _citytbl_dept_cut(name):
+    """'Kroger #10 (Bakery/Deli)' -> 'Kroger #10' (a store's counters are the
+    store), 'Kroger #10 (Starbucks)' -> 'Starbucks' (a brand's own counter),
+    'IT Systemworks Inc (NY Pizza & Gyro)' -> 'NY Pizza & Gyro' (the trade
+    name of a company), 'Circle K #2744508 - Deli' -> 'Circle K #2744508'."""
+    n = ' '.join(str(name or '').split())
+    m = re.search(r'\s*\(([^()]*)\)?\s*$', n)
+    if m and m.start() > 0:
+        inside, outside = m.group(1).strip(), n[:m.start()].strip()
+        if CITYTBL_DEPT_RE.search(inside) or not re.search(r'[A-Za-z]{2}', inside):
+            return outside
+        if CITYTBL_COMPANY_RE.search(outside) or CITYTBL_GROCER_RE.search(outside):
+            return inside
+        return outside
+    m = re.search(r'\s+-\s*' + CITYTBL_DEPT_WORDS + r'\s*$', n, re.I)
+    return n[:m.start()].strip() if m else n
+
+
+def _citytbl_name(raw):
+    """A place's name as the city typed it, title-cased when ALL CAPS, its
+    department cut (_citytbl_dept_cut), the trade name of '<company> DBA
+    <name>', a trailing legal suffix off."""
+    name = _sheet_trade_name(_citytbl_dept_cut(_wm_title(raw)))
+    return ' '.join(SGN_SUFFIX_RE.sub('', name).split()).strip(' ,.-')
+
+
+def _citytbl_name_ships(name, raw=''):
+    """(ships, why not) by a place's name (and the name as typed, before its
+    department was cut: 'Greenville Sports Park (Concessions)'): hotels, shops
+    with no kitchen, church and lodge halls, jails, pantries and concession
+    stands out; schools, child care, care homes and hospitals ship tagged."""
+    if raw and raw != name:
+        ok, why = _citytbl_name_ships(raw)
+        if not ok:
+            return ok, why
+    if CITYTBL_EXCLUDED_NAME_RE.search(name) or (
+            (SGN_EXCLUDED_NAME_RE.search(name) or CITYTBL_HOTEL_RE.search(name))
+            and not CITYTBL_FOOD_WORD_RE.search(name)):
+        return False, 'not a food business (by name)'
+    kind = institution_kind(name, state='TX')
+    if not kind and SJT_CHURCH_RE.search(name):
+        return False, 'church or lodge kitchen'
+    if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+        return False, 'jail, pantry or concession stand'
+    return True, ''
+
+
+def _citytbl_fetch(cfg, since_date=None, limit=None):
+    """The records of one city score table (see the section notes). cfg keys:
+    page, source, group, header, city, reread, test_window, min_rows, skip_re,
+    prefix, score (a function: the rating cell -> (risk, original, results)
+    or None when not scored)."""
+    group = cfg['group']
+    requested = str(since_date)[:10] if since_date else None
+    today = datetime.now().strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=cfg['reread'])).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=cfg['test_window'])).strftime('%Y-%m-%d')
+                 if limit else '2000-01-01')
+    log.info(f"Fetching {group} data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(group, 'skipped', 'fetch deadline reached before the page was read')
+        return []
+    page = _citytbl_get(cfg['page'], group)
+    rows = _citytbl_rows(page, cfg['header'])
+    if rows is None:
+        raise RuntimeError(f"{group}: no table with the header {cfg['header']} on {cfg['page']}; not shipping")
+    built, seen, newest, dated = [], set(), '', 0
+    skipped = defaultdict(int)
+    for row in rows:
+        row = row + [''] * 4
+        raw_name, raw_address, a, b = row[:4]
+        raw_date, rating = (b, a) if cfg['date_last'] else (a, b)
+        if not raw_name and not raw_address:
+            continue
+        day = _citytbl_day(raw_date, today)
+        if not day:
+            skipped['no readable date (typing slip)'] += 1
+            continue
+        dated += 1
+        newest = max(newest, day)
+        if day < since:
+            continue
+        if cfg['skip_re'].search(raw_name) or cfg['skip_re'].search(raw_address):
+            skipped['mobile unit'] += 1
+            continue
+        scored = cfg['score'](rating)
+        if scored is None:
+            skipped[f"not scored ({rating or 'blank'})"] += 1
+            continue
+        risk, original, results = scored
+        name, address = _citytbl_name(raw_name), _wm_address(raw_address)
+        if not name or not re.search(r'[A-Za-z]', name):
+            skipped['no name'] += 1
+            continue
+        if not re.search(r'\d', address):
+            skipped['no street address'] += 1
+            continue
+        ok, why = _citytbl_name_ships(name, _wm_title(raw_name))
+        if not ok:
+            skipped[why] += 1
+            continue
+        kind = institution_kind(name, state='TX')
+        rid = make_restaurant_id(name, address, cfg['city'])
+        if (rid, day, risk) in seen:
+            skipped['the same visit typed twice'] += 1
+            continue
+        seen.add((rid, day, risk))
+        rec = {
+            'name': name, 'address': address, 'city': cfg['city'], 'state': 'TX', 'zip': '',
+            'latitude': None, 'longitude': None,
+            'inspection_date': day,
+            'original_score': original, 'risk_score': risk,
+            'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+            'total_violations': 0, 'violations': [],
+            'inspection_type': 'Inspection', 'results': results,
+            'source': cfg['source'],
+            'source_url': cfg['page'],                    # one page for every place
+            'source_id': f"{cfg['prefix']}_{rid}_{day.replace('-', '')}",
+            'metro': '',
+        }
+        if kind:
+            rec['facility_kind'] = kind
+        built.append((rid, day, (risk,), rec))
+    if dated < cfg['min_rows']:
+        raise RuntimeError(f"{group}: only {dated} dated rows (under {cfg['min_rows']}); not shipping")
+    if skipped:
+        log.info(f"  {group}: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(group, newest)
+    log.info(f"{group}: {len(records)} inspections of {dated} dated rows (newest {newest or 'n/a'})")
+    return records
+
+
+def _ros_score(cell):
+    if not re.fullmatch(r'\d{1,3}', cell or '') or not 30 <= int(cell) <= 100:
+        return None                                       # 'New': not scored yet
+    return int(cell), int(cell), ''
+
+
+def _gvl_score(cell):
+    if re.fullmatch(r'\d{1,3}', cell or '') and 30 <= int(cell) <= 100:
+        return int(cell), int(cell), ''
+    if GVL_FAIL_RE.match(cell or ''):
+        return VERDICT_FAIL_RISK_CAP, None, cell           # the city's F: "Fail/Closure"
+    return None
+
+
+def fetch_rosenberg(since_date=None, limit=None):
+    """
+    Fetch Rosenberg, TX scores from the city's restaurant score table (see
+    the section notes): the whole table every run, the rows dated in the
+    window shipped; with a since_date the window never starts later than
+    ROS_REREAD_DAYS ago.
+    """
+    return _citytbl_fetch({
+        'page': ROS_PAGE, 'source': ROS_SOURCE, 'group': ROS_GROUP, 'header': ROS_HEADER,
+        'city': 'Rosenberg', 'reread': ROS_REREAD_DAYS, 'test_window': ROS_TEST_WINDOW_DAYS,
+        'min_rows': ROS_MIN_ROWS, 'skip_re': ROS_SKIP_RE, 'prefix': 'ros', 'score': _ros_score,
+        'date_last': True,
+    }, since_date=since_date, limit=limit)
+
+
+def fetch_greenville_tx(since_date=None, limit=None):
+    """
+    Fetch Greenville, TX scores from the city's food establishment score
+    table (see the section notes), the same way as fetch_rosenberg.
+    """
+    return _citytbl_fetch({
+        'page': GVL_PAGE, 'source': GVL_SOURCE, 'group': GVL_GROUP, 'header': GVL_HEADER,
+        'city': 'Greenville', 'reread': GVL_REREAD_DAYS, 'test_window': GVL_TEST_WINDOW_DAYS,
+        'min_rows': GVL_MIN_ROWS, 'skip_re': GVL_SKIP_RE, 'prefix': 'gvl', 'score': _gvl_score,
+        'date_last': False,
+    }, since_date=since_date, limit=limit)
+
+
+# ─── GILLESPIE COUNTY, TX (Fredericksburg: the health division's report site) ─
+# The Gillespie County Health Division (a City of Fredericksburg department
+# that inspects the whole county: Fredericksburg, Stonewall, Harper, Doss,
+# Luckenbach) posts every inspection on hia.cityoffbg.com, linked from
+# fbgtx.org/147 ("posted online daily"). Plain server-side HTML, no robots.txt,
+# no session:
+#   /place/public/                 every place (~390): name, street, and the
+#        date, score and letter of its current and previous inspection
+#   /place/public/<id>/            name, '<street> <ZIP>' and every inspection
+#        since 2022 ('Oct. 19, 2026 - 100', each linking its summary)
+#   /inspection/summary/<id>/      the report: Inspected On (MM/DD/YY), Permit
+#        Number, Score, Purpose (Routine ...), then the Texas 47-item form as a
+#        table: a header row per section with its points ("Priority Items (3
+#        Points)", 2, 1), each item's row with the inspector's words, IN / OUT
+#        (plus NA, NO, COS) and the demerits, a 'Notes' row, then 'Total: N'.
+#        The page also names the inspector, the person who received the report
+#        and the owner: never read.
+# The demerits of an item can be a multiple of its points (each observation
+# counts: 'Observed no hand soap ... at ice machine ... at bar' is 6 on a 2
+# point item); they add up to Total and the Score is 100 - Total on every one
+# of 32 sampled reports. The score ships as the county's (never re-scored);
+# the section's points label each cited line (TX_FORM_WEIGHT_TIER). A report
+# is read only when the form's 47 items are there, every row with demerits is
+# OUT, each OUT row's demerits are a multiple of its points, they add up to
+# Total and Score = 100 - Total; else it is unread (logged, never held: the
+# county's page reads the same next week). A page that does not download
+# holds. Routine visits only: a re-inspection within ten days follows a
+# failing visit ("the re-inspection score will be posted simultaneously").
+# A cited item ships as 'NN: <the inspector's words>' (_acr_line: with no
+# words the item's title, the pest and sewage items in the registered
+# wording) plus "Corrected on site." for COS. Items 21 and 22 (certified food
+# manager, food handlers) carry the certificate holders' names ('Kayla
+# 12/27/29'): only their 'Observed ...' sentences ship, and never as notes.
+# Words under items left IN (an "Observed floor in disrepair ... repair by
+# 2/2026" under item 45) and the Notes row ship as inspector's notes, without
+# readings (sanitizer ppm, food temperatures), employee counts, grease-trap
+# schedules, the standard CFM sentence, praise and item 19's water system id.
+# Mobile units ('MFU', no street), temporary event permits, caterers, RV parks,
+# hotel breakfast rooms, pharmacies and dollar stores go by name; schools,
+# child care, the hospital and the senior centre ship tagged. The town is the
+# ZIP's (FBG_ZIP_TOWNS); a page with no ZIP is Fredericksburg, the county
+# seat, and a ZIP outside the county ships nothing. Window: never later than
+# FBG_REREAD_DAYS ago; a place is opened only when the list's current visit is
+# in the window, so a week reads about 40 pages at one a second.
+FBG_BASE = 'https://hia.cityoffbg.com'
+FBG_LIST = FBG_BASE + '/place/public/'
+FBG_SOURCE = 'Gillespie County Health Division'
+FBG_GROUP = 'Gillespie County TX'
+FBG_HISTORY_START = '2022-01-01'
+FBG_REREAD_DAYS = 21
+FBG_DELAY = 1.0
+FBG_TRIES = 3
+FBG_MIN_PLACES = 250                  # 393 on 2026-12-12
+FBG_TEST_PLACES = 15
+FBG_UNREAD_MIN = 5
+FBG_UNREAD_MAX_SHARE = 0.2
+FBG_ZIP_TOWNS = {'78624': 'Fredericksburg', '78671': 'Stonewall', '78631': 'Harper',
+                 '78618': 'Doss', '78675': 'Willow City'}
+FBG_LIST_ROW_RE = re.compile(
+    r'<a href="/place/public/(\d+)/">(.*?)</a>\s*</th>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>', re.S)
+FBG_PLACE_INSP_RE = re.compile(r'href="/inspection/summary/(\d+)/">\s*([^<]*?)\s*</a>')
+FBG_LABEL_RE = re.compile(r'<small class="text-muted d-block">\s*([^<]+?)\s*</small>\s*<div[^>]*>(.*?)</div>', re.S)
+FBG_ITEM_ROW_RE = re.compile(
+    r'<tr id="\d+">\s*<td>(.*?)<br\s*/?>\s*<small[^>]*>.*?</small>\s*'
+    r'(?:<p class="text-muted fst-italic small">(.*?)</p>)?\s*</td>\s*'
+    r'<td[^>]*>.*?</td>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>\s*</tr>', re.S)
+FBG_SECTION_RE = re.compile(r'<tr class="table-light">\s*<th colspan="4">(.*?)</th>', re.S)
+FBG_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:MFU|mobile|food truck|trailer|temporary events?|trade days|RV resort|KOA|'
+    r'(?<!and )(?<!& )catering(?:\s*,?\s*(?:llc|inc)\.?)?\s*$|chef for hire)\b|^\d+$', re.I)
+# Note sentences that are not findings: readings, counts, schedules, praise
+FBG_NOTE_DROP_RE = re.compile(
+    r'^(?:\d+\s*employees?|employees?\s*[-:]?\s*\d+)\b[\s.,]*$'
+    r'|^(?:product is\s+)?frozen(?:\s+solid)?\.?$'
+    r'|certified food manager is required on site|\bno score is given\b'
+    r'|\b(?:continue|keep up)(?: the)? (?:good|great) work\b|^(?:very clean\b|clean and organized\b)'
+    r'|^(?:excellent|great|good|grease) (?:job|improvement|addition|inspection)\b|^excellent\b'
+    r'|\bno bookings\b|\bnot in operation\b', re.I)
+# A paragraph about the grease trap's schedule or the staff count says nothing
+# about the visit: "Employees- 15 Hill country pump service- 5/6/25"
+FBG_SCHEDULE_PARA_RE = re.compile(
+    r'^\W*(?:\d+\s*employees?\b|employees?\b|grease\s+(?:trap|interceptor|abate\w*|receptacle))', re.I)
+FBG_GREASE_RE = re.compile(r'\bgrease\s+(?:trap|interceptor|abate\w*|receptacle)|\bpump service\b', re.I)
+FBG_GREASE_DEFECT_RE = re.compile(r'\b(?:overflow\w*|back(?:ed)? ?up|leak\w*|spill\w*)\b', re.I)
+# a reading ('200ppm mechanical', 'Sausage 167F') with nothing found about it
+FBG_READING_RE = re.compile(r'\d+(?:\.\d+)?\s*(?:ppm\b|°\s*F\b|F\b|degrees?\b)', re.I)
+FBG_FINDING_WORD_RE = re.compile(
+    r'\b(?:observed|not|no|above|below|exceed\w*|less than|greater than|improper\w*|out of|fail\w*|unable)\b', re.I)
+# The inspector closing the place, or part of it, during the visit
+FBG_CLOSURE_RE = re.compile(
+    r'\bvoluntar(?:y|ily)\s+clos\w*|\b(?:is|be|remain|was)\s+closed\s+(?:until|unit|till)\b'
+    r'|\bin order to reopen\b|\bbefore reopening\b|\bmust (?:close|be closed)\b', re.I)
+FBG_NOT_HEALTH_RE = re.compile(r'\bfire call\b|\bmechanical fire\b|\bfire extinguisher\b', re.I)
+# 'Kayla 12/27/29', 'Preslie Scott 2/1/2028': a certificate holder and its expiry
+FBG_HOLDER_RE = re.compile(r"^[A-Z][a-z'’]+(?:\s+[A-Z][a-z'’]+){0,2}[\s:,-]*\d{1,2}/\d{1,2}/\d{2,4}\.?$")
+FBG_HOLDER_INLINE_RE = re.compile(r"\b[A-Z][a-z'’]+(?:\s+[A-Z][a-z'’]+){0,2}[\s:,-]*\d{1,2}/\d{1,2}/\d{2,4}\b")
+FBG_NAME_ITEMS = (21, 22)           # their words name the certificate holders
+FBG_NO_NOTE_ITEMS = (19, 21, 22)    # 19: the public water system's id and well tests
+
+
+def _fbg_get(session, path, tries=FBG_TRIES):
+    """GET a page of the site (text), or None."""
+    for attempt in range(tries):
+        try:
+            r = session.get(FBG_BASE + path, timeout=60)
+            time.sleep(FBG_DELAY)
+            if r.status_code == 200:
+                return r.content.decode('utf-8', 'replace')
+            if r.status_code == 404:
+                return None
+        except requests.RequestException:
+            pass
+        if _past_deadline():
+            break
+        time.sleep(3 * (attempt + 1))
+    return None
+
+
+def _fbg_text(fragment):
+    """Cell text with line breaks kept (a paragraph per line)."""
+    t = re.sub(r'<br\s*/?>', '\n', fragment or '', flags=re.I)
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', t))
+    t = re.sub(r'[​-‍﻿\xa0]', ' ', t)
+    return '\n'.join(' '.join(line.split()) for line in t.split('\n') if line.strip())
+
+
+def _fbg_long_day(text):
+    """'Sept. 28, 2026' / 'March 12, 2026' (Django's dates) -> '2026-09-28', or ''."""
+    m = re.search(r'\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),\s*(\d{4})\b', text or '')
+    month = CITYTBL_MONTHS.get(m.group(1)[:3].lower()) if m else None
+    if not month:
+        return ''
+    try:
+        return datetime(int(m.group(3)), month, int(m.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _fbg_list(page):
+    """[(place id, name, street, current visit day or '')] of the list page."""
+    out = []
+    for m in FBG_LIST_ROW_RE.finditer(page or ''):
+        out.append((m.group(1), _fbg_text(m.group(2)).replace('\n', ' '),
+                    _fbg_text(m.group(3)).replace('\n', ' '), _fbg_long_day(_fbg_text(m.group(4)))))
+    return out
+
+
+def _fbg_place(page):
+    """[(summary id, day)] of a place page, oldest first."""
+    out = []
+    for sid, label in FBG_PLACE_INSP_RE.findall(page or ''):
+        day = _fbg_long_day(html_lib.unescape(label))
+        if day:
+            out.append((sid, day))
+    return sorted(out, key=lambda x: x[1])
+
+
+def _fbg_sentences(text):
+    return [s.strip() for s in re.split(r'(?<=[.!?])\s+|\n+', text or '') if s.strip()]
+
+
+def _fbg_note(n, words):
+    """The note a row's words make ('' for none): readings, counts, schedules,
+    praise and certificate holders out, contacts and people's names out."""
+    if n in FBG_NO_NOTE_ITEMS:
+        return ''
+    kept = []
+    for para in (words or '').split('\n'):
+        if FBG_SCHEDULE_PARA_RE.search(para) and not FBG_GREASE_DEFECT_RE.search(para):
+            continue                         # "Grease trap quarterly", "12 employees"
+        for s in _fbg_sentences(para):
+            if FBG_NOTE_DROP_RE.search(s) or FBG_HOLDER_RE.match(s):
+                continue
+            if FBG_GREASE_RE.search(s) and not FBG_GREASE_DEFECT_RE.search(s):
+                continue                     # "Grease trap-July 24, 2025."
+            if FBG_READING_RE.search(s) and not FBG_FINDING_WORD_RE.search(s):
+                continue                     # "200ppm mechanical", "Sausage 167F"
+            if not re.search(r'[A-Za-z]{3}', s):
+                continue
+            kept.append(s)
+    return _mdl_clean(' '.join(kept)) if kept else ''
+
+
+def _fbg_cited_words(n, words):
+    """The inspector's words of a cited item (items 21 and 22: only their
+    'Observed ...' sentences, the rest names a certificate holder)."""
+    if n in FBG_NAME_ITEMS:
+        om = re.search(r'\bObserved\b', words or '', re.I)
+        words = FBG_HOLDER_INLINE_RE.sub(' ', words[om.start():]) if om else ''
+    sentences = [s for s in _fbg_sentences(words) if not FBG_HOLDER_RE.match(s)]
+    return _mdl_clean(' '.join(sentences).strip(' .') + ('.' if sentences else '')) if sentences else ''
+
+
+def _fbg_report(page):
+    """(report, why): the summary page read (see the section notes), or
+    (None, the reason it cannot be read)."""
+    if not page:
+        return None, 'empty page'
+    labels = {}
+    for k, v in FBG_LABEL_RE.findall(page):
+        labels.setdefault(' '.join(k.split()).lower(), _fbg_text(v).replace('\n', ' '))
+    nm = re.search(r'<h2>\s*<a href="/place/public/(\d+)/">(.*?)</a>\s*</h2>\s*(?:<div[^>]*>\s*)?<p>(.*?)<br', page, re.S)
+    if not nm:
+        return None, 'no name'
+    dm = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})', labels.get('inspected on', ''))
+    if not dm:
+        return None, f"date {labels.get('inspected on')!r}"
+    year = int(dm.group(3)) + (2000 if len(dm.group(3)) == 2 else 0)
+    try:
+        day = datetime(year, int(dm.group(1)), int(dm.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return None, f"date {labels.get('inspected on')!r}"
+    rep = {'place': nm.group(1), 'name': _fbg_text(nm.group(2)).replace('\n', ' '),
+           'address': _fbg_text(nm.group(3)).replace('\n', ' '), 'day': day,
+           'purpose': labels.get('purpose', ''), 'items': None, 'notes': '', 'unscored': False}
+    if not re.match(r'^routine\b', rep['purpose'], re.I):
+        return rep, ''                       # a follow-up or field visit: not read further
+    score = labels.get('score', '')
+    tm = re.search(r'<th>\s*Total:\s*</th>\s*<th>\s*(\d+)\s*</th>', page)
+    if not re.fullmatch(r'\d{1,3}', score) or not tm:
+        return None, f'score {score!r}, total {tm.group(1) if tm else None}'
+    # the table: section headers and item rows in page order
+    events = [(m.start(), 'section', m) for m in FBG_SECTION_RE.finditer(page)]
+    events += [(m.start(), 'item', m) for m in FBG_ITEM_ROW_RE.finditer(page)]
+    points, items, notes, notes_demerits = None, {}, '', 0
+    for _pos, kind, m in sorted(events, key=lambda e: e[0]):
+        if kind == 'section':
+            pm = re.search(r'\((\d)\s+Points?\)', html_lib.unescape(m.group(1)))
+            points = int(pm.group(1)) if pm else None
+            continue
+        title = _fbg_text(m.group(1)).replace('\n', ' ')
+        words = _fbg_text(m.group(2) or '')
+        status = set(re.findall(r'\b(IN|OUT|NA|NO|COS|R)\b', _fbg_text(m.group(3))))
+        dem = _fbg_text(m.group(4))
+        if title.lower().startswith('notes'):
+            notes = words
+            notes_demerits = int(dem) if re.fullmatch(r'\d{1,3}', dem) else 0
+            continue
+        im = re.match(r'(\d{1,2})\s*\.', title)
+        if not im:
+            return None, f'an item row without a number ({title[:40]!r})'
+        n = int(im.group(1))
+        if dem and not re.fullmatch(r'\d{1,2}', dem):
+            return None, f'item {n} demerits {dem!r}'
+        items[n] = {'title': title, 'words': words, 'out': 'OUT' in status, 'cos': 'COS' in status,
+                    'repeat': 'R' in status, 'demerits': int(dem) if dem else 0, 'points': points}
+    if sorted(items) != list(range(1, 48)):
+        return None, f'{len(items)} form items read'
+    total = int(tm.group(1))
+    rep.update(score=int(score), total=total, items=items, notes=notes)
+    if int(score) == 0 and notes_demerits == total and not any(it['demerits'] for it in items.values()):
+        rep['unscored'] = True               # "No score is given." (a closure, a fire call)
+        return rep, ''
+    for n, it in items.items():
+        if it['demerits'] and not it['out']:
+            it['out'] = True                 # demerits under an item left IN: the county counted it
+        if it['out'] and (not it['demerits'] or it['points'] not in TX_FORM_WEIGHT_TIER
+                          or it['demerits'] % it['points']):
+            return None, f"item {n} OUT with {it['demerits']} demerits at {it['points']} points"
+    if sum(it['demerits'] for it in items.values()) != total or int(score) != 100 - total:
+        return None, f'items add up to {sum(it["demerits"] for it in items.values())}, total {total}, score {score}'
+    return rep, ''
+
+
+def _fbg_street_town(address):
+    """'1409 Lower Crabapple Rd 78624' -> ('1409 Lower Crabapple Rd', 'Fredericksburg',
+    '78624'); a ZIP outside the county -> None."""
+    a = ' '.join(str(address or '').split())
+    zm = re.search(r'\s+(\d{5}|None)\s*$', a)
+    zip5 = ''
+    if zm:
+        a = a[:zm.start()]
+        zip5 = zm.group(1) if zm.group(1).isdigit() else ''
+    tm = re.search(r'\s*:\s*([A-Za-z ]+)$', a)                # '22979 W US Highway 290: Harper'
+    named = ''
+    if tm:
+        a = a[:tm.start()].strip(' ,')
+        named = next((t for t in FBG_ZIP_TOWNS.values() if t.lower() == tm.group(1).strip().lower()), '')
+    if zip5 and zip5 not in FBG_ZIP_TOWNS:
+        return None
+    return _wm_address(a), FBG_ZIP_TOWNS.get(zip5) or named or 'Fredericksburg', zip5
+
+
+def _fbg_name(raw):
+    return ' '.join(SGN_SUFFIX_RE.sub('', _sheet_trade_name(_up_name(raw))).split()).strip(' ,.-')
+
+
+def _fbg_ships(name, street=''):
+    """(ships, why not)."""
+    if not name or not re.search(r'[A-Za-z]', name) or FBG_EXCLUDED_NAME_RE.search(name):
+        return False, 'mobile, temporary or catering (by name)'
+    if street and not re.search(r'\d', street):
+        return False, 'no street address'
+    return _citytbl_name_ships(name)
+
+
+def _fbg_record(rep, list_name, sid):
+    """(record, why): a read routine report's record."""
+    if not re.match(r'^routine\b', rep['purpose'] or '', re.I):
+        return None, f"purpose {(rep['purpose'] or 'none').lower()}"
+    if rep.get('unscored'):
+        return None, 'not scored (a closure or a fire call)'
+    name = _fbg_name(rep['name'] or list_name)
+    loc = _fbg_street_town(rep['address'])
+    if loc is None:
+        return None, 'outside the county (ZIP)'
+    street, town, zip5 = loc
+    ok, why = _fbg_ships(name, street)
+    if not ok:
+        return None, why
+    violations, notes = [], []
+    for n in sorted(rep['items']):
+        it = rep['items'][n]
+        if it['out']:
+            words = _fbg_cited_words(n, it['words'])
+            text = _acr_line('tx47', n, ACR_TX47_TITLES.get(n, ''), words)
+            extra = ' '.join(w for w, on in (('Corrected on site.', it['cos']),
+                                             ('Repeat violation.', it['repeat'])) if on)
+            if extra:
+                text = f"{text.rstrip('. ')}. {extra}"
+            violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[it['points']],
+                               text[:LINE_TEXT_MAX]])
+        else:
+            note = _fbg_note(n, it['words'])
+            if note:
+                notes.append(f'{n}: {note}')
+    general = _fbg_note(0, rep['notes'])
+    if general:
+        notes.append(general)
+    _score, pv, pfv, cv = calc_risk_score(violations)
+    # an inspector who closes the place (or its bar) for what was found that
+    # day makes it an F, like Burleson's; a closure for a fire does not
+    said = ' '.join([rep['notes']] + [it['words'] for it in rep['items'].values()])
+    closed = bool(FBG_CLOSURE_RE.search(said)) and not (
+        (FBG_NOT_HEALTH_RE.search(said) or CCEH_NOT_HEALTH_RE.search(said)) and not CCEH_HAZARD_RE.search(said))
+    rec = {
+        'name': name, 'address': street, 'city': town, 'state': 'TX', 'zip': zip5,
+        'latitude': None, 'longitude': None,
+        'inspection_date': rep['day'],
+        'original_score': rep['score'],
+        'risk_score': min(rep['score'], VERDICT_FAIL_RISK_CAP) if closed else rep['score'],
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations + note_lines(notes),
+        'inspection_type': 'Routine', 'results': 'Closed by the inspector' if closed else '',
+        'source': FBG_SOURCE, 'source_url': f'{FBG_BASE}/inspection/summary/{sid}/',
+        'source_id': f'gillespie_{sid}', 'metro': '',
+    }
+    kind = institution_kind(name, state='TX')
+    if kind:
+        rec['facility_kind'] = kind
+    return rec, ''
+
+
+def fetch_gillespie(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the Gillespie County Health Division's routine inspections
+    (Fredericksburg, Stonewall, Harper ...) from its report site (see the
+    section notes): the place list, the page of each place inspected in the
+    window, then each routine report in the window. Oldest first.
+    """
+    start = str(since_date)[:10] if since_date else FBG_HISTORY_START
+    floor = (datetime.now() - timedelta(days=FBG_REREAD_DAYS)).strftime('%Y-%m-%d')
+    start = max(min(start, floor), FBG_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {FBG_GROUP} data (since={start}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(FBG_GROUP, 'skipped', 'fetch deadline reached before the list was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    places = _fbg_list(_fbg_get(s, '/place/public/'))
+    if len(places) < FBG_MIN_PLACES and not limit:
+        raise RuntimeError(f'{FBG_GROUP}: the place list answered {len(places)} rows; not shipping')
+    skipped = collections_Counter()
+    wanted = []
+    for pid, name, street, current in places:
+        ok, why = _fbg_ships(_fbg_name(name))
+        if not ok:
+            skipped[why] += 1
+        elif not current or current < start:
+            continue
+        else:
+            wanted.append((pid, name))
+    if limit:
+        wanted = wanted[:FBG_TEST_PLACES]
+    reports, unlisted, cut = [], 0, False
+    for pid, name in wanted:
+        if _past_deadline():
+            cut = True
+            break
+        page = _fbg_get(s, f'/place/public/{pid}/')
+        if page is None:
+            unlisted += 1
+            _hold_window_start(FBG_SOURCE, start, key=f'place:{pid}')
+            continue
+        for sid, day in _fbg_place(page):
+            if start <= day <= until:
+                reports.append((day, sid, pid, name))
+    reports.sort()
+    log.info(f"  {FBG_GROUP}: {len(places)} places, {len(wanted)} inspected in the window, "
+             f"{len(reports)} reports to read ({unlisted} place pages unread)")
+    results, unread = [], []
+    for day, sid, pid, name in reports:
+        if _past_deadline():
+            cut = True
+            _hold_freshness(FBG_SOURCE, day, counted=False, key=f'insp:{sid}')
+            continue
+        page = _fbg_get(s, f'/inspection/summary/{sid}/')
+        if page is None:
+            _hold_freshness(FBG_SOURCE, day, key=f'insp:{sid}')
+            unread.append((day, name, 'did not download'))
+            continue
+        rep, why = _fbg_report(page)
+        rec = None
+        if rep:
+            if rep['day'] != day:
+                why = f"report dated {rep['day']}, listed {day}"
+            else:
+                rec, why = _fbg_record(rep, name, sid)
+        if rec is None:
+            if rep and rep['day'] == day:
+                skipped[why] += 1                 # another visit, or not shipped by name
+            else:
+                unread.append((day, name, why))   # the county's page: logged, never held
+            continue
+        results.append(rec)
+    for u in unread[:20]:
+        log.warning(f"  {FBG_GROUP}: unread {u}")
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"  {FBG_GROUP}: skipped {dict(skipped)}")
+    if cut:
+        _set_group_status(FBG_GROUP, 'skipped', 'deadline before every place and report was read')
+    elif unlisted:
+        _set_group_status(FBG_GROUP, 'error', f'{unlisted} place pages did not answer')
+    elif len(unread) >= FBG_UNREAD_MIN and len(unread) > FBG_UNREAD_MAX_SHARE * (len(results) + len(unread)):
+        _set_group_status(FBG_GROUP, 'error', f'{len(unread)} of {len(results) + len(unread)} reports unread')
+    if not limit and not cut:
+        _note_source_lag(FBG_GROUP, newest)
+    log.info(f"{FBG_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -47928,6 +48687,9 @@ def main():
             (('burleson',), BUR_GROUP, fetch_burleson),
             (('anna',), ANN_GROUP, fetch_anna),
             (('longview',), LGV_GROUP, fetch_longview),
+            (('rosenberg',), ROS_GROUP, fetch_rosenberg),
+            (('greenvilletx',), GVL_GROUP, fetch_greenville_tx),
+            (('fredericksburg', 'gillespie'), FBG_GROUP, fetch_gillespie),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),

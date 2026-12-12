@@ -126,6 +126,22 @@ export const DETAILS_SOURCES = [
     url: 'https://sanangelotx.mycusthelp.com/WEBAPP/_rs/',
   },
   {
+    sources: ['City of Rosenberg Health Department'],
+    urlPrefix: 'https://rosenbergtx.gov/177/',
+    how: 'request',
+    agency: 'the City of Rosenberg',
+    channel: 'an open records request',
+    url: 'https://rosenbergtx.justfoia.com/publicportal/home/newrequest',
+  },
+  {
+    sources: ['City of Greenville Public Health'],
+    urlPrefix: 'https://www.greenvilletx.gov/440/',
+    how: 'request',
+    agency: 'the City of Greenville',
+    channel: 'a public information request',
+    url: 'https://www.greenvilletx.gov/DocumentCenter/View/22200/The-Public-Information-Act',
+  },
+  {
     sources: ['San Bernardino County Environmental Health Services'],
     urlPrefix: 'https://ehscsp.dph.sbcounty.gov/',
     how: 'request',
