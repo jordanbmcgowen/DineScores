@@ -123,6 +123,16 @@
    },
    "latest": "2026-12-11"
   },
+  "Bell County TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2026-10-23 (50d old); nothing newer published",
+    "latest": "2026-10-23",
+    "records": 3519,
+    "status": "ok"
+   },
+   "latest": "2026-10-23"
+  },
   "Berkeley CA": {
    "last_run": {
     "at": "2026-12-10",
@@ -1150,6 +1160,19 @@
    },
    "latest": "2026-12-04"
   },
+  "Victoria County TX": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-12",
+    "detail": "2 document ids or reports did not answer; 3 visit(s) whose items do not add up to the printed score left out",
+    "fail_streak": 1,
+    "latest": "2026-12-09",
+    "records": 435,
+    "status": "error"
+   },
+   "latest": "2026-12-09"
+  },
   "Waco": {
    "last_run": {
     "at": "2026-12-10",
@@ -1238,7 +1261,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T051529Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261212T081759Z_weekly.jsonl.gz",
+  "counted_notes": 254,
   "decide": [
    "hazard",
    "summary"
@@ -1249,51 +1273,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1943,
-    "regex": 7535
+    "jev": 1952,
+    "regex": 8982
    },
    "summary": {
-    "jev": 8373,
-    "regex": 1105
+    "jev": 9431,
+    "regex": 1503
    }
   },
-  "distinct_texts": 8807,
-  "elapsed_s": 99.7,
+  "distinct_texts": 9669,
+  "elapsed_s": 106.0,
   "f_vs_regex": {
-   "agree": 2028,
-   "jev_only": 6,
-   "regex_only": 2
+   "agree": 2990,
+   "jev_only": 24,
+   "regex_only": 3
   },
-  "lines": 9478,
-  "lines_with_judgment": 9478,
+  "lines": 10934,
+  "lines_with_judgment": 10934,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 9,
-   "hazard_not_asked": 6609,
-   "hazard_verified_alone": 319,
-   "input_tokens": 12243750,
-   "latency_max": 0.48302745819091797,
-   "latency_total": 124.59308767318726,
-   "lines_asked": 8619,
-   "lines_cached": 188,
+   "hazard_changed_on_verify": 16,
+   "hazard_not_asked": 6872,
+   "hazard_verified_alone": 383,
+   "input_tokens": 14123003,
+   "latency_max": 0.40050244331359863,
+   "latency_total": 126.49790143966675,
+   "lines_asked": 9662,
+   "lines_cached": 7,
    "lines_fallback": 0,
-   "lines_judged": 8619,
+   "lines_judged": 9662,
    "mode": "decide",
-   "output_tokens": 3242915,
+   "output_tokens": 3690553,
    "questions_asked": {
     "category": 0,
-    "hazard": 2010,
-    "summary": 8619
+    "hazard": 2790,
+    "summary": 9662
    },
    "request_failures": 0,
-   "requests": 1038
+   "requests": 1189
   },
   "record_errors": 0,
-  "records": 2715,
-  "records_with_violations": 2036,
+  "records": 3954,
+  "records_with_violations": 3017,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1834,6 +1858,10 @@
   "Beckley-Raleigh WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-12-10"
+  },
+  "Bell County Public Health District": {
+   "group": "Bell County TX",
+   "latest": "2026-10-23"
   },
   "Benton County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -4603,6 +4631,10 @@
   "Vernon County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-24"
+  },
+  "Victoria County Public Health Department": {
+   "group": "Victoria County TX",
+   "latest": "2026-12-09"
   },
   "Vilas County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
