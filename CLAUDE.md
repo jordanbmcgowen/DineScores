@@ -1824,7 +1824,74 @@ read yet. The ones worth building next:
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
   (city, state) buckets and skipped the state's coordinate box;
   `state_code()` maps names to codes in `write_data_js` (kept records heal on
-  the next write) and `write_d1_sql`.
+  the next write) and `write_d1_sql`. A D1 row stored before that keeps its
+  spelled-out state until its place is inspected again: on 2026-12-12 the
+  state index still listed 'TEXAS' (19 places: Fort Worth, Frisco), 'OREGON'
+  (10) and 'UTAH' (1) as states, renamed by
+  `data/d1_seed_2026-12-12_a_state_codes.sql.gz` (by id, and for Texas
+  through the metro index; it sorts before the town seed, whose index
+  rebuild covers it). Left alone: one row each under 'PLANO' and 'CO.
+  WICKLOW' (an Irish vendor at a Plano event) and two under 'KS' (a Provo
+  lodge filed with a Kansas mailing address); deleting stored rows is the
+  owner's call.
+- **A town is shown under one spelling; its restaurants' ids still hash the
+  spelling the source typed** (2026-12-12). Agencies type a town many ways:
+  St. Petersburg FL was four cities on the site ('St. Petersburg' 828
+  places, 'St Petersburg' 147, 'Saint Petersburg' 57, 'St.Petersburg' 6),
+  Mount Pleasant SC three, Winston-Salem NC two; 376 towns, 481 extra
+  spellings, 3,331 places. The search box offered each spelling as a city
+  of its own and a pick showed only that spelling's places.
+  `data/city_aliases.json` maps each minor spelling to the one its town is
+  shown under, by state, and `canonical_city(city, state)` applies it on
+  OUTPUT only: data.js `c` (new records, and kept records on every write),
+  D1 `restaurants.city`. `make_restaurant_id` still gets the city as
+  fetched, so no id moves and nothing redirects. That has two consequences:
+  never recompute an id from a stored city (a tool that checks an id
+  against the stored name, address and city must leave a row alone when
+  they do not reproduce it, as `sc_town_rekey.py` and `moco_places.py` do:
+  "id does not reproduce"), and a fetcher's own town table (`_sc_town`,
+  `MOCO_TOWNS`, `MCMB_TOWNS` ...) still decides what is hashed. `scripts/city_spellings.py` builds the table (`table
+  --write`, from data.js and the site's `/api/cities`) and the rename of
+  stored rows (`seed --write`: one `UPDATE restaurants SET city = ... WHERE
+  city = ... AND state = ...` per spelling, on `idx_restaurants_city`, then
+  the city index rebuild; it loads twice safely; the same run folds
+  `data/city_sizes.json`). Spellings are one town inside a state when their
+  letters and digits agree once Saint / St, Mount / Mt, Fort / Ft, a
+  leading North / N and a trailing Beach / Bch (Heights, Springs, Township,
+  Junction) are read alike. The town keeps its most common tidy spelling
+  (the fuller of two that differ only in punctuation: 'Winston-Salem',
+  'St. Cloud'), and a name the table already uses never changes, so a
+  town's page address stays put. Two spellings whose pins are over 30 km
+  apart are left alone (`MAX_KM`: AR 'De Witt' 114 km from 'Dewitt', FL
+  'Atlantic Bch' 218 km, LA 'Portallen' 37 km). A fold that joins or splits
+  words ('Lake View' / 'Lakeview': Alabama has both) needs both spellings
+  pinned within 15 km (`MAX_KM_JOINED`; the 95 such folds measured are all
+  under 12 km); with no pin to compare the pair is printed and left for a
+  person. Twelve folds that rule leaves alone were checked and are in the
+  table by hand: eleven with no pin (Sweet Water AL, Labelle FL, Olive Hill
+  KY ...) and 'S.T Augustine' FL, one place 30 km from the middle of Saint
+  Augustine's 548. What the table holds is kept on every rebuild. Edit the
+  table by hand to show a town another way. It knows only the spellings seen so far: run `table --write` and
+  `seed --write` again when new ones pile up, or after a refresh that
+  started on older code wrote old spellings back. First seed:
+  `data/d1_seed_2026-12-12_city_spellings.sql.gz` (481 updates). The front
+  end folds spellings where it MATCHES and stays exact where it FILTERS:
+  the search box finds a town however it is typed (`foldTown` in
+  `src/areaSearch.js`: 'saint petersburg', 'st. petersburg', 'winston
+  salem'), `/api/v1` and the MCP tools look a city up under every spelling
+  of the name given (`cityVariants`, an `IN (...)` list of at most 16), and
+  `/api/restaurants?city=` is still name AND state, exact.
+  `scripts/seo/build_seo.mjs` folds the spellings itself, so a town is one
+  city page from the first build (data.js heals only on its next write),
+  and writes `public/_redirects` (build output, gitignored): each old city
+  page address answers 301 to the kept one, in both slash forms (284
+  addresses on 2026-12-12). Cloudflare Pages reads at most 2,000 static
+  redirects (`REDIRECTS_MAX`; the towns with most places first, a warning
+  for the rest), applies them before any asset and never to a Pages
+  Function, which is right: city pages are static. Typos the table does
+  not fold stay their own page ('St Petersbur'). Tests:
+  `tests/test_city_spellings.py`, `node tests/test_area_search.mjs`, `node
+  tests/test_public_api.mjs`, `node tests/test_seo.mjs`.
 
 - **The grading rules of 2026-11-27** (owner decision; review and numbers in
   `docs/grading-review-2026-11-27.md`, public explanation in the README's

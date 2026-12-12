@@ -54602,6 +54602,44 @@ def state_code(state):
     return US_STATE_CODES.get(s, s)
 
 
+# One spelling per town, on output only. Agencies type a town many ways: on
+# 2026-12-12 St. Petersburg FL was four cities on the site ('St. Petersburg'
+# 828 places, 'St Petersburg' 147, 'Saint Petersburg' 57, 'St.Petersburg' 6),
+# Mount Pleasant SC three, Winston-Salem NC two, 376 towns in all, and the
+# search box showed each spelling as a city of its own. data/city_aliases.json
+# (scripts/city_spellings.py) maps each minor spelling to the one its town is
+# shown under. It is applied where a record is WRITTEN (data.js `c`, D1
+# `restaurants.city`), never to the record itself: the restaurant id hashes
+# the city as the source typed it, so no id moves. A missing table changes
+# nothing and never stops a run.
+CITY_ALIASES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 'data', 'city_aliases.json')
+_CITY_ALIASES = None
+
+
+def _city_aliases(path=None):
+    """{state: {spelling: the spelling its town is shown under}}."""
+    global _CITY_ALIASES
+    if path is None and _CITY_ALIASES is not None:
+        return _CITY_ALIASES
+    try:
+        with open(path or CITY_ALIASES_PATH, encoding='utf-8') as f:
+            table = json.load(f).get('aliases') or {}
+    except (OSError, ValueError) as e:
+        log.warning(f"City spellings: {path or CITY_ALIASES_PATH} not read ({e}); "
+                    "towns ship as their sources spell them")
+        table = {}
+    if path is None:
+        _CITY_ALIASES = table
+    return table
+
+
+def canonical_city(city, state):
+    """The spelling a town is shown under ('St Petersburg' FL is 'St.
+    Petersburg'). For output only: ids hash the city as the source typed it."""
+    return _city_aliases().get(state_code(state), {}).get(city, city)
+
+
 def write_records_json(all_inspections, output_path):
     """Dump every inspection of this run (the full fetcher dicts, Jev reading
     included) so a backfill can be split across runs or machines and put
@@ -55108,7 +55146,7 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
         compact = {
             'n':   r.get('name', ''),
             'a':   r.get('address', ''),
-            'c':   r.get('city', ''),
+            'c':   canonical_city(r.get('city', ''), r.get('state', '')),
             's':   state_code(r.get('state', '')),
             'z':   r.get('zip', ''),
             'lt':  lat,
@@ -55217,6 +55255,8 @@ def write_data_js(all_inspections, output_path, top_per_city=1000,
         _apply_grades(rec)
         if rec.get('s'):
             rec['s'] = state_code(rec['s'])   # heals spelled-out states kept from earlier runs
+        if rec.get('c'):
+            rec['c'] = canonical_city(rec['c'], rec.get('s'))   # and a town's minor spellings
         if not rec.get('k'):
             # Records kept from before 2026-12-09 learn their kind from the name.
             kind = institution_kind(rec.get('n', ''), '', rec.get('s', ''))
@@ -55848,7 +55888,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             _sql_quote(rest_id),
             _sql_quote(latest.get('name', '')),
             _sql_quote(latest.get('address', '')),
-            _sql_quote(latest.get('city', '')),
+            _sql_quote(canonical_city(latest.get('city', ''), latest.get('state', ''))),
             _sql_quote(state_code(latest.get('state', ''))),
             _sql_quote(latest.get('zip', '')),
             _sql_quote(float(lat) if lat else None),

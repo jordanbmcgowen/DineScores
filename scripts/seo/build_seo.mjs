@@ -15,6 +15,7 @@
  *                                  highest scores, links to each restaurant
  *   /inspections/<st>/cities.json  slug -> name, read by the restaurant pages
  *   /robots.txt, /sitemap.xml, /sitemap-pages.xml, /llms.txt
+ *   /_redirects (old city page addresses, read by Cloudflare Pages)
  *
  * Restaurant pages (/restaurant/<slug>-<id>) and their sitemaps come from D1
  * in Pages Functions (functions/restaurant, functions/sitemaps): there are
@@ -113,19 +114,38 @@ export function aboutCount(total) {
 
 const upperFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function groupCities(records, sizes = {}) {
+// A town's minor spellings and the one it is shown under
+// (data/city_aliases.json, written by scripts/city_spellings.py:
+// {state: {spelling: shown}}). Sources spell one town several ways ('Saint
+// Petersburg', 'St Petersburg', 'St. Petersburg'), and two of those slug
+// differently, so St. Petersburg FL was two city pages. The pipeline writes
+// the shown spelling into data.js; records kept from before it did are
+// folded here too, so the pages are right at the first build. A missing file
+// folds nothing.
+export function loadCityAliases(file) {
+  try {
+    const aliases = JSON.parse(fs.readFileSync(file, 'utf8')).aliases;
+    return aliases && typeof aliases === 'object' ? aliases : {};
+  } catch {
+    return {};
+  }
+}
+
+export function groupCities(records, sizes = {}, aliases = {}) {
   const states = new Map();
   for (const r of records) {
     const st = String(r.s || '').toUpperCase();
     if (!STATE_NAMES[st] || !r.c || !r.i) continue;
-    const slug = slugify(r.c);
+    const shown = (aliases[st] && typeof aliases[st][r.c] === 'string' && aliases[st][r.c]) || r.c;
+    const slug = slugify(shown);
     if (!slug) continue;
     if (!states.has(st)) states.set(st, new Map());
     const cities = states.get(st);
-    if (!cities.has(slug)) cities.set(slug, { slug, state: st, names: [], records: [] });
+    if (!cities.has(slug)) cities.set(slug, { slug, state: st, names: [], spellings: new Set(), records: [] });
     const city = cities.get(slug);
-    city.names.push(r.c);
-    city.records.push(r);
+    city.names.push(shown);
+    city.spellings.add(r.c).add(shown);
+    city.records.push(shown === r.c ? r : { ...r, c: shown });
   }
   for (const cities of states.values()) {
     for (const city of cities.values()) {
@@ -134,14 +154,64 @@ export function groupCities(records, sizes = {}) {
       city.records.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
       city.latest = city.records[0]?.d || '';
       city.indexed = city.records.length >= MIN_INDEXED_CITY;
-      // spellings that slug alike are one city here and several in the index
-      const counted = new Set(city.records.map(r => r.c));
+      // spellings that slug alike, or that the alias table folds, are one
+      // city here and may still be several in the sizes file
       let size = 0;
-      for (const name of counted) size += Number(sizes[`${name}|${city.state}`]) || 0;
+      for (const name of city.spellings) size += Number(sizes[`${name}|${city.state}`]) || 0;
+      delete city.spellings;
       city.size = Math.max(city.records.length, size);
     }
   }
   return states;
+}
+
+// Cloudflare Pages reads at most this many static redirects from _redirects
+// (2,000; developers.cloudflare.com/pages/configuration/redirects, read
+// 2026-12-12). Each old address takes two lines.
+export const REDIRECTS_MAX = 2000;
+
+/**
+ * The _redirects file: a 301 from the city page address of each minor
+ * spelling to its town's page, so 'saint-petersburg' (a page until the
+ * spellings were folded, 2026-12-12) lands on 'st-petersburg' and not on the
+ * 404 page. Only for an address no page is built at, to a page that is built;
+ * a rule there would win over the page itself (Pages follows a redirect
+ * whether or not an asset matches). Both forms of the old address are listed:
+ * a rule matches its path exactly, and Pages adds the trailing slash only for
+ * a page that exists. Pages Functions routes are never touched by this file.
+ * Past the limit the largest towns keep theirs.
+ */
+export function cityRedirects(states, aliases = {}) {
+  const rules = [];
+  for (const [state, table] of Object.entries(aliases || {})) {
+    const st = String(state).toUpperCase();
+    const cities = states.get(st);
+    if (!cities || !table || typeof table !== 'object') continue;
+    const seen = new Set();
+    for (const [spelling, shown] of Object.entries(table)) {
+      const from = slugify(spelling);
+      const to = slugify(shown);
+      if (!from || !to || from === to || seen.has(from)) continue;
+      if (cities.has(from) || !cities.has(to)) continue;
+      seen.add(from);
+      rules.push({ from: cityPath(st, from), to: cityPath(st, to), size: cities.get(to).size });
+    }
+  }
+  rules.sort((a, b) => b.size - a.size || a.from.localeCompare(b.from));
+  const kept = rules.slice(0, Math.floor(REDIRECTS_MAX / 2));
+  if (kept.length < rules.length) {
+    console.warn(`City redirects: ${rules.length - kept.length} left out (over the ${REDIRECTS_MAX} static redirects Pages reads)`);
+  }
+  return kept;
+}
+
+function redirectsFile(rules) {
+  const lines = ['# Written by scripts/seo/build_seo.mjs from data/city_aliases.json: old city page addresses.'];
+  for (const r of rules) {
+    lines.push(`${r.from.replace(/\/$/, '')} ${r.to} 301`);
+    lines.push(`${r.from} ${r.to} 301`);
+  }
+  return lines.join('\n') + '\n';
 }
 
 function gradeCounts(records) {
@@ -561,9 +631,10 @@ function write(out, rel, content) {
   fs.writeFileSync(file, body);
 }
 
-export function buildSeo({ dataFile, out, sizesFile }) {
+export function buildSeo({ dataFile, out, sizesFile, aliasesFile }) {
   const { records, generated } = loadData(dataFile);
-  const states = groupCities(records, sizesFile ? loadCitySizes(sizesFile) : {});
+  const aliases = aliasesFile ? loadCityAliases(aliasesFile) : {};
+  const states = groupCities(records, sizesFile ? loadCitySizes(sizesFile) : {}, aliases);
   const total = [...states.values()].reduce((n, cs) => n + [...cs.values()].reduce((m, c) => m + c.records.length, 0), 0);
   const dbTotal = sizesFile ? loadDatabaseTotal(sizesFile) : 0;
 
@@ -589,7 +660,9 @@ export function buildSeo({ dataFile, out, sizesFile }) {
   write(out, 'sitemap.xml', sitemapIndex(generated));
   write(out, 'sitemap-pages.xml', pagesSitemap(states, generated));
   write(out, 'llms.txt', llmsTxt(states, generated, total, dbTotal));
-  return { states: states.size, cities: pages, records: total };
+  const redirects = cityRedirects(states, aliases);
+  write(out, '_redirects', redirectsFile(redirects));
+  return { states: states.size, cities: pages, records: total, redirects: redirects.length };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -597,6 +670,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     dataFile: arg('--data', 'public/data.js'),
     out: arg('--out', 'public'),
     sizesFile: arg('--sizes', 'data/city_sizes.json'),
+    aliasesFile: arg('--aliases', 'data/city_aliases.json'),
   });
-  console.log(`SEO pages: ${summary.states} states, ${summary.cities} cities, ${summary.records} records`);
+  console.log(`SEO pages: ${summary.states} states, ${summary.cities} cities, ${summary.records} records, ${summary.redirects} old city addresses redirected`);
 }

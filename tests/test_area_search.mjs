@@ -1,7 +1,7 @@
 // node tests/test_area_search.mjs
 import assert from 'node:assert/strict';
 import {
-  indexCities, mergeCities, readAreaQuery, matchAreas, namesArea, areaLabel, median,
+  indexCities, mergeCities, readAreaQuery, matchAreas, namesArea, areaLabel, median, foldTown,
 } from '../src/areaSearch.js';
 import { PLACES } from '../src/places.js';
 
@@ -164,6 +164,65 @@ test("an index city takes its loaded pins' centre over a stretched bounding box"
   const got = matchAreas('arlington', { cities: merged }, DALLAS).map(o => o.label);
   // The index's cities first (nearest first), the stray "OK" town after them
   assert.deepEqual(got, ['Arlington, TX', 'Arlington, VA', 'Arlington, OK']);
+});
+
+test('a town is found however it is typed', () => {
+  // One spelling per town is stored (data/city_aliases.json); people type the others
+  const towns = { cities: indexCities([
+    row('St. Petersburg', 'FL', 1038, 27.77, -82.64),
+    row('Saint Augustine', 'FL', 500, 29.89, -81.31),
+    row('Stanton', 'CA', 90, 33.80, -117.99),
+    row('Winston-Salem', 'NC', 893, 36.10, -80.24),
+    row('Mount Pleasant', 'SC', 502, 32.83, -79.83),
+    row('Mt. Holly', 'NC', 60, 35.30, -81.02),
+    row('Fort Worth', 'TX', 5000, 32.75, -97.33),
+    row('Fortville', 'IN', 30, 39.93, -85.85),
+    row("O'Fallon", 'MO', 300, 38.81, -90.70),
+    row('Port St. Lucie', 'FL', 700, 27.27, -80.35),
+  ]) };
+  const first = q => (matchAreas(q, towns, null)[0] || {}).label;
+  for (const q of ['st petersburg', 'st. petersburg', 'saint petersburg', 'St Pete', 'saint pete',
+    'st petersburg fl', 'Saint Petersburg, FL']) {
+    assert.equal(first(q), 'St. Petersburg, FL', q);
+  }
+  assert.equal(first('st augustine'), 'Saint Augustine, FL');
+  assert.equal(first('st. aug'), 'Saint Augustine, FL');
+  assert.equal(first('winston salem'), 'Winston-Salem, NC');
+  assert.equal(first('winston s'), 'Winston-Salem, NC');
+  assert.equal(first('mt pleasant'), 'Mount Pleasant, SC');
+  assert.equal(first('mt. pleasant sc'), 'Mount Pleasant, SC');
+  assert.equal(first('mount holly'), 'Mt. Holly, NC');
+  assert.equal(first('ft worth'), 'Fort Worth, TX');
+  assert.equal(first('ft. worth'), 'Fort Worth, TX');
+  assert.equal(first('ofallon'), "O'Fallon, MO");
+  assert.equal(first('o’fallon'), "O'Fallon, MO");
+  assert.equal(first('port saint lucie'), 'Port St. Lucie, FL');
+  // a word that only starts like one is not folded into it
+  assert.deepEqual(matchAreas('st ann', towns, null), []);
+  assert.deepEqual(matchAreas('stan', towns, null).map(o => o.label), ['Stanton, CA']);
+  assert.deepEqual(matchAreas('fort', towns, null).map(o => o.label), ['Fort Worth, TX', 'Fortville, IN']);
+  assert.deepEqual(matchAreas('ft', towns, null).map(o => o.label), ['Fort Worth, TX']);
+  // the stored spelling typed in full is still the exact match
+  assert.deepEqual(matchAreas('st. petersburg', towns, null).map(o => o.label), ['St. Petersburg, FL']);
+  // Enter picks the town under any spelling of its whole name
+  const stPete = towns.cities[0];
+  assert.ok(namesArea('saint petersburg', stPete));
+  assert.ok(namesArea('St Petersburg, FL', stPete));
+  assert.ok(!namesArea('st pete', stPete));
+  assert.ok(!namesArea('saint petersburg ga', stPete));
+  assert.ok(namesArea('winston salem nc', towns.cities[3]));
+});
+
+test('foldTown', () => {
+  assert.equal(foldTown('St. Petersburg'), 'st petersburg');
+  assert.equal(foldTown('SAINT  Petersburg'), 'st petersburg');
+  assert.equal(foldTown('Winston-Salem'), 'winston salem');
+  assert.equal(foldTown("O’Fallon"), 'ofallon');
+  assert.equal(foldTown('Mount Pleasant'), foldTown('Mt. Pleasant'));
+  assert.equal(foldTown('Fort Worth'), foldTown('ft worth'));
+  assert.notEqual(foldTown('Stanton'), foldTown('St Anton'));
+  assert.equal(foldTown(''), '');
+  assert.equal(foldTown(null), '');
 });
 
 test('median', () => {

@@ -456,6 +456,7 @@ python dinescores_pipeline.py --mode test
 | Madison County, IN (Anderson, Elwood, Alexandria, Pendleton) | The county's Tyler site (`madison-in.healthinspections.us`): routine inspections, the form items each one cited with the inspector's comments; no score. |
 | Geocoding | Census Bureau batch geocoder (thousands of addresses per request), Nominatim fallback for stragglers. |
 | Town names where a department prints none (South Carolina) | South Carolina's facility layer leaves the town blank on about four permits in ten. Such a place takes its ZIP's town from `data/sc_zip_towns.json` (534 ZIPs): the town the department's own facilities name for that ZIP, else the US postal code place name from [GeoNames](https://www.geonames.org/) (CC BY 4.0). Built by `scripts/sc_town_rekey.py table`. |
+| Town names typed several ways | Departments type a town many ways ("St. Petersburg", "St Petersburg", "Saint Petersburg"). `data/city_aliases.json` lists each such spelling and the one the town is shown under (376 towns); search finds a town under any of them. Built by `scripts/city_spellings.py`. |
 
 ### Emerald Coast backfill
 
