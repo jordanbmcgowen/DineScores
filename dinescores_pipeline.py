@@ -44784,6 +44784,612 @@ def fetch_corinth(since_date=None, limit=None):
     return records
 
 
+# ─── HARDIN COUNTY, TX (the county's monthly inspection reports) ────────────
+# Hardin County Health Services (Kountze; about 57,000 people: Silsbee,
+# Lumberton, Kountze, Sour Lake, Batson, Saratoga, Village Mills, Thicket)
+# inspects the county's food businesses and posts one PDF a month on its
+# Health Inspections page (HDN_PAGE; January 2025 on). The link text is the
+# month alone ('January', 'February&nbsp;'); the file name carries the month
+# and year ('1 - January 2025.pdf', 'Monthly Inspections March 2026.pdf'; some
+# also an inspector's name, which is never shipped). Each report is a Word
+# print of free text, one paragraph per inspection, typed four ways over the
+# months:
+#   2025:     '• <name> – <street>, <town>[, TX] – <findings, a comma list> -
+#              earned a score of N' (or 'Scored a 96', 'earned a perfect score
+#              of 100', 'All specifications met');
+#   Aug 2025: '• <name> – <street>, <town>, TX – Earned a score of N. <the
+#              findings as sentences>';
+#   Mar 2026: no bullets, a blank line between paragraphs;
+#   Aug 2026: as March, with an indented '• A reinspection was conducted at a
+#              later date ... earned a score of 98.' under a paragraph;
+#   Sep 2026: as March, the findings as indented bullets.
+# The separators are an en or em dash with any spacing or a hyphen with a
+# space on at least one side ('LLC– 137', 'Lions Delight- 1540'). The
+# reports are read with Sugar Land's reader (`_sgl_page_runs`), runs joined
+# into lines (a superscript 'th' goes into the line below it), lines into
+# paragraphs: a bullet at a block's left edge starts one, as does a line after
+# a blank line or at a page's top that reads as a head ('<name> – <number>'),
+# else a line continues the paragraph above (`_hdn_entries`). A paragraph
+# must carry exactly one score; one with none ('Rikenjaks - ... – No
+# sanitizer buckets made', February 2026) or two is skipped and counted. The
+# report ends with the inspectors' names, titles, e-mail addresses and the
+# department's phone: a block holding an e-mail address or phone number is
+# never read, and nothing after the address and score phrases but the
+# findings ships. The town is read from the address (`HDN_TOWNS`; the ZIP is
+# the town's), 'LHS' (Lumberton High School's road) is Lumberton ('Batson
+# Prairie Rd' is a street, not the town). A paragraph that prints no town or
+# no street ('Shell Fast Lane #1 -all specifications met') takes it from
+# another: the town from one at the same house number and street, the street
+# from the one place of that name; with none, or two, it is skipped and
+# counted. A paragraph printed twice in one report ships once. A store's
+# departments ('produce dept - 100 – meat dept 100') are the store.
+# 'Imminent Health Hazard Closure' caps the inspection at 65 and ships as
+# 'Closed' (at 65 when no score is printed); a closure for a fire or building
+# work with no hazard on the report does not (`CCEH_NOT_HEALTH_RE`), nor does
+# a door's "proper closure". '(Re-Inspection)' after a name, or as a segment
+# before the street, makes it a re-inspection; '(Commissary)' kitchens, hotels and the
+# shops `_citytbl_name_ships` drops do not ship; schools, child care and care
+# homes ship tagged (`HDN_KINDS` for names that do not say). The day of an
+# inspection is not published, only its month: a record is dated on the
+# month's last day (today, if sooner) and the site shows the month alone
+# (src/datePrecision.js), as for Huntsville; a place's two paragraphs of one
+# month are one day to the grade. The score ships as the county's
+# (`SOURCE_TIER_SOURCES`: keyword tiers only label the lines); the findings
+# are the inspector's words, split into sentences (or, in the 2025 comma
+# lists, at the commas), so recorded droppings reach the text rule. A place's
+# spellings across months (one house number, names alike: 'Soda Go' /
+# 'SodaGo', 'LISD High (Millennium)' / 'LISD High School – Millennium') take
+# the newest month's name and street. No point: geocoded. The official
+# record is the county's page (the file names carry a staff name). Every run
+# reads the page and the reports whose month ends on or after the window
+# start, never later than HDN_REREAD_DAYS ago, one request every HDN_DELAY
+# seconds. A report that does not download, or reads no paragraph, holds its
+# month; a page with too few reports linked raises.
+HDN_GROUP = 'Hardin County TX'
+HDN_SOURCE = 'Hardin County Health Services'
+HDN_BASE = 'https://www.hardincountytx.gov'
+HDN_PAGE = HDN_BASE + '/page/Health.Inspections'
+HDN_DELAY = 2.0
+HDN_HISTORY_START = '2025-01-01'       # the first report linked on 2026-12-12
+HDN_REREAD_DAYS = 75
+HDN_TEST_WINDOW_DAYS = 70
+HDN_MIN_LINKS = 6                      # 21 reports linked on 2026-12-12
+HDN_MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september',
+              'october', 'november', 'december')
+HDN_LINK_RE = re.compile(
+    r'<a\b[^>]*?href="(?P<href>(?:https?://(?:www\.)?hardincountytx\.gov)?/upload/page/0130/[^"]+?\.pdf)"',
+    re.I)
+HDN_FILE_MONTH_RE = re.compile(r'\b(?P<month>' + '|'.join(HDN_MONTHS) + r')\s*(?P<year>20\d\d)(?!\d)', re.I)
+HDN_TITLE_RE = re.compile(
+    r'^\s*(?:(?:' + '|'.join(HDN_MONTHS) + r')\s+20\d\d\b.*|.*\bhardin county health inspections\b.*|'
+    r'\d{1,2}\.\d{1,2}\.\d{2,4}\s*[–—-]+\s*\d{1,2}\.\d{1,2}\.\d{2,4})\s*$', re.I)
+HDN_BULLET_RE = re.compile('^\\s*[•·▪◦]\\s*')
+HDN_STAFF_RE = re.compile(r'@[\w.-]+\.[a-z]{2,}|\(\d{3}\)\s*\d{3}[-.\s]\d{4}|\b\d{3}[-.]\d{3}[-.]\d{4}\b', re.I)
+HDN_SEP_RE = re.compile(r'\s*[–—]+\s*|\s+-+\s*|(?<=\S)-+\s+')
+HDN_HEAD_RE = re.compile(r'^\s*\S.{0,90}?(?:[–—]+\s*|\s-+\s*|-+\s+|\(\s*)\d{1,6}\b')
+HDN_PAREN_ADDR_RE = re.compile(r'^(?P<name>[^()]+?)\s*\(\s*(?P<addr>\d[^()]*?)\)\s*(?P<rest>.*)$')
+HDN_NAME_ADDR_RE = re.compile(r'^(?P<name>.*?\D)\s+(?P<addr>\d{2,6}\s+\S.*)$')
+HDN_TOWNS = {'lumberton': ('Lumberton', '77657'), 'silsbee': ('Silsbee', '77656'),
+             'kountze': ('Kountze', '77625'), 'sour lake': ('Sour Lake', '77659'),
+             'batson': ('Batson', '77519'), 'saratoga': ('Saratoga', '77585'),
+             'village mills': ('Village Mills', '77663'), 'thicket': ('Thicket', '77374')}
+# a town's name that starts a street's name is not the town ('12895 Batson
+# Prairie Rd., Batson')
+HDN_TOWN_RE = re.compile(r'\b(?P<town>lumberton|silsbee|kountze|sour\s*lake|batson|saratoga|village\s+mills|'
+                         r'thicket)\b(?!\s+(?:prairie|rd|road|dr|drive|st|street|ave|avenue|ln|lane|hwy|highway|'
+                         r'blvd|loop|cut-?off|creek)\b)'
+                         r'(?:\s*,?\s*(?:tx|texas)\b\.?)?(?:\s*,?\s*\d{5}(?:-\d{4})?)?', re.I)
+HDN_LHS_RE = re.compile(r'\blhs\b', re.I)
+HDN_SCORE_RE = re.compile(r'\b(?:earned|scored?)\b(?:\s+(?:a|an|the|perfect|score|of))*\s+(\d{1,3})\b', re.I)
+HDN_SCORE_PHRASE_RE = re.compile(
+    r'\b(?:(?:and\s+)?(?:earned|scored?)\b(?:\s+(?:a|an|the|perfect|score|of))*\s+\d{1,3}\b\.?|'
+    r'all\s+specifications?\s+(?:were\s+|was\s+)?met\b\.?)', re.I)
+HDN_REINSPECT_RE = re.compile(r'\bre-?\s*inspection\s+was\s+conducted\b', re.I)
+HDN_RE_WORD_RE = re.compile(r'^\s*re-?\s*inspection\s*$', re.I)
+# qualifiers that say nothing about which kitchen it is: a visit's kind ('New
+# ownership', 'New to Lumberton', 'Re-inspection'), the road ('LHS'), a
+# grocery's departments ('General/Deli/Meat/Poultry', 'produce dept - 100')
+# and a number or a building ('409 Eatery': the stall's host, its own
+# address is the next segment)
+HDN_DEPARTMENTS = r'(?:general|deli|meat|poultry|produce|bakery|seafood|grocery|market)'
+HDN_DROP_QUALIFIER_RE = re.compile(
+    r'^\s*(?:new\b.*|inside\b.*|re-?\s*inspection|lhs|\d.*|.*\bdep(?:t|artment)s?\b.*|'
+    + HDN_DEPARTMENTS + r'(?:\s*[/&,]\s*' + HDN_DEPARTMENTS + r')*)\s*$', re.I)
+HDN_SCHOOL_LEVEL_RE = re.compile(r'\b(?:high|middle|junior|intermediate|elementary|primary|early)\b')
+# 'Imminent Health Hazard Closure'; never a door's 'proper closure'
+HDN_CLOSURE_RE = re.compile(r'\bimminent\s+health\s+hazard\b|\b(?:health|hazard|emergency|ordered)\s+closure\b', re.I)
+HDN_CLOSURE_LINE_RE = re.compile(r'^(?:imminent\s+health\s+hazard\s*)?closure\.?$', re.I)
+HDN_STREET_SCORE_RE = re.compile(r',?\s*\b(?:earned|scored?)\b.*$', re.I)
+HDN_SENTENCE_RE = re.compile(r'(?<=[a-z0-9)”"\'%])[.!?]\s+(?=[A-Z(“"])')
+HDN_EMAIL_RE = re.compile(r'\S+@\S+')
+# a coffee trailer's commissary and a hotel's breakfast room are not public kitchens
+HDN_EXCLUDED_NAME_RE = re.compile(r'\b(?:commissary|la\s*quinta|food\s+truck|trailer|ball\s*park|concessions?)\b|'
+                                  r'\btruck\b(?!\s+stop)', re.I)
+HDN_KINDS = (
+    (re.compile(r'\bsilsbee oaks\b|\bparadigm at\b|\bspindletop center\b', re.I), 'care'),
+    (re.compile(r"\bkids kampus\b|\bboy'?s (?:&|and) girl'?s club\b|\bdaycare\b", re.I), 'childcare'),
+    (re.compile(r'\b(?:[A-Z]*ISD|CISD)\b|\bacademy\b|\bprimary school\b', re.I), 'school'),
+)
+
+
+def _hdn_get(session, url, binary=False):
+    """GET one page or PDF (None on 404 or after three tries), then wait
+    HDN_DELAY seconds."""
+    for _attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(HDN_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+            elif r.status_code == 404:
+                return None
+        except requests.RequestException:
+            time.sleep(HDN_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _hdn_reports(page):
+    """The page's monthly reports: [(url, 'YYYY-MM')], each month once (the
+    month and year are read from the file name)."""
+    out, seen = [], set()
+    for m in HDN_LINK_RE.finditer(page or ''):
+        path = urllib_unquote(html_lib.unescape(m.group('href')))
+        path = re.sub(r'^https?://(?:www\.)?hardincountytx\.gov', '', path, flags=re.I)
+        fm = HDN_FILE_MONTH_RE.search(path.rsplit('/', 1)[-1])
+        if not fm:
+            continue                                    # applications, checklists, guidance
+        month = f"{fm.group('year')}-{HDN_MONTHS.index(fm.group('month').lower()) + 1:02d}"
+        if month in seen:
+            continue
+        seen.add(month)
+        out.append((HDN_BASE + quote(path, safe='/'), month))
+    return out
+
+
+def _hdn_lines(pdf):
+    """The report's lines in reading order: [(page, y, x, size, text)]. Runs
+    on one baseline are joined (a space where the gap between them is wider
+    than a point and neither side has one); a row of small type (a
+    superscript 'th') goes into the line just below it."""
+    objs = _sgl_objects(pdf)
+    fonts = _pdf_fonts(objs, simple_tounicode=True)
+    sizes = collections_Counter()
+    pages = []
+    for pn in _pdf_page_order(objs):
+        _rules, runs = _sgl_page_runs(objs, fonts, pn)
+        # a font with no ToUnicode map reads as Latin-1: its WinAnsi dashes,
+        # quotes and bullets (0x80-0x9f) are cp1252's
+        runs = [(r[0], r[1], r[2].translate(I2G_WINANSI), *r[3:]) for r in runs if r[2]]
+        for r in runs:
+            sizes[round(r[4] * 2) / 2] += len(r[2].strip())
+        pages.append(runs)
+    body = sizes.most_common(1)[0][0] if sizes else 12.0
+    out = []
+    for pi, runs in enumerate(pages):
+        rows = []
+        for r in sorted(runs, key=lambda r: (r[0], r[1])):
+            if rows and abs(rows[-1][0] - r[0]) <= 1.5:
+                rows[-1][1].append(r)
+            else:
+                rows.append([r[0], [r]])
+        merged = []
+        for i, (y, rs) in enumerate(rows):
+            if max(r[4] for r in rs) < 0.8 * body and i + 1 < len(rows) and 0 < rows[i + 1][0] - y <= 8:
+                rows[i + 1][1].extend(rs)                   # 'North 5' + 'th' + ' St.'
+                continue
+            merged.append((y, rs))
+        for y, rs in merged:
+            rs.sort(key=lambda r: r[1])
+            text, prev_end = '', None
+            for r in rs:
+                t = r[2]
+                if prev_end is not None and r[1] - prev_end > 1.0 and not text.endswith(' ') and not t.startswith(' '):
+                    text += ' '
+                text += t
+                prev_end = r[3]
+            if text.strip():
+                out.append((pi, y, rs[0][1], max(r[4] for r in rs), text))
+    return out, body
+
+
+def _hdn_entries(lines, body):
+    """The report's paragraphs: [{'head': [lines], 'finds': [lines], 'subs':
+    [lines]}]. 'finds' are indented bullets under a paragraph (September
+    2026), 'subs' indented re-inspection notes ('A reinspection was conducted
+    at a later date ... earned a score of 98'). Title lines and blocks holding
+    an e-mail address or a phone number (the staff block) are left out."""
+    blocks, prev = [], None
+    for ln in lines:
+        if HDN_TITLE_RE.match(ln[4]):
+            continue
+        if prev is None or ln[0] != prev[0] or ln[1] - prev[1] > 1.7 * body:
+            blocks.append((prev is None or ln[0] != prev[0], []))
+        blocks[-1][1].append(ln)
+        prev = ln
+    entries, cur, target = [], None, None
+    for page_top, block in blocks:
+        if any(HDN_STAFF_RE.search(ln[4]) for ln in block):
+            cur = target = None
+            continue
+        bx = min(ln[2] for ln in block)
+        for i, (_pg, _y, x, _sz, text) in enumerate(block):
+            bullet = HDN_BULLET_RE.match(text)
+            line = (text[bullet.end():] if bullet else text).strip()
+            if not line:
+                continue
+            top = x <= bx + 4
+            head = bool(HDN_HEAD_RE.match(line))
+            if top and not bullet and not i:
+                # a block's first line starts a paragraph, unless it is a page's
+                # first line that reads as the paragraph above going on
+                new = not (page_top and cur is not None and not head)
+            elif top:
+                new = bool(bullet) or cur is None or (
+                    head and HDN_SCORE_RE.search(' '.join(cur['head']))
+                    and (HDN_TOWN_RE.search(line) or HDN_SCORE_RE.search(line)))
+            else:                                       # a bullet indented past another layout's
+                new = cur is None or bool(bullet and head and HDN_TOWN_RE.search(line))   # is still a paragraph
+            if new:
+                cur = {'head': [line], 'finds': [], 'subs': []}
+                entries.append(cur)
+                target = cur['head']
+            elif bullet and not top:
+                target = cur['subs'] if HDN_REINSPECT_RE.search(line) else cur['finds']
+                target.append(line)
+            else:
+                target[-1] = target[-1].rstrip() + ' ' + line
+    return entries
+
+
+def _hdn_head(text):
+    """(name, qualifiers, street, town, rest, re-inspection?) from a
+    paragraph's text, or (None, why)."""
+    m = HDN_PAREN_ADDR_RE.match(text)                       # "Juan's(1109 South Main Street, Lumberton) Earned ..."
+    if m and HDN_TOWN_RE.search(m.group('addr')):
+        tm = HDN_TOWN_RE.search(m.group('addr'))
+        return (m.group('name'), [], m.group('addr')[:tm.start()], tm.group('town'), m.group('rest'), False)
+    seps = list(HDN_SEP_RE.finditer(text))
+    starts = [0] + [s.end() for s in seps]
+    ends = [s.start() for s in seps] + [len(text)]
+    fallback = None
+    for i, (a, b) in enumerate(zip(starts, ends)):
+        seg = text[a:b]
+        if i == 0:
+            nm = HDN_NAME_ADDR_RE.match(seg)                 # "Boy's & Girl's Club 1005 N. 7th St., Silsbee"
+            if not (nm and HDN_TOWN_RE.search(nm.group('addr'))):
+                continue
+            name, a = nm.group('name'), a + nm.start('addr')
+            seg = text[a:b]
+            middle = []
+        elif re.match(r'\d', seg):
+            name, middle = text[starts[0]:ends[0]], [text[s:e] for s, e in zip(starts[1:i], ends[1:i])]
+        else:
+            continue
+        tms = list(HDN_TOWN_RE.finditer(seg))
+        tm = tms[-1] if tms else None
+        if tm:
+            return name, middle, seg[:tm.start()], tm.group('town'), text[a + tm.end():], False
+        if i + 1 < len(starts):
+            nxt = text[starts[i + 1]:ends[i + 1]]
+            tm = HDN_TOWN_RE.match(nxt.strip())
+            if tm:                                          # '153 Maplewood – Kountze – Earned ...'
+                return name, middle, seg, tm.group('town'), text[starts[i + 1] + nxt.index(tm.group(0)) + len(tm.group(0)):], False
+        if HDN_LHS_RE.search(seg):                          # '107 South LHS Drive' is Lumberton High School's road
+            return name, middle, seg, 'lumberton', text[b:], False
+        if fallback is None:                                # '285 Hwy 105, Earned a score of 98': the town is
+            fallback = (name, middle, HDN_STREET_SCORE_RE.sub('', seg), None, text[b:], False)   # another month's
+    if fallback:
+        return fallback
+    if not seps:
+        return None, 'no street'
+    # no street printed ('Shell Fast Lane #1 -all specifications met',
+    # 'Southern Mess Nutrition – Sour Lake – ...'): another month's paragraph
+    # of the same name gives it
+    if len(starts) > 1:
+        tm = HDN_TOWN_RE.fullmatch(text[starts[1]:ends[1]].strip())
+        if tm:
+            return text[:ends[0]], [], '', tm.group('town'), text[ends[1]:], False
+    return text[:ends[0]], [], '', None, text[ends[0]:], False
+
+
+def _hdn_findings(texts):
+    """The inspector's findings as lines: score phrases and 'All
+    specifications met' removed, then split into sentences, or at the commas
+    of a 2025 list ('no thermometers in coolers, ice scoop not stored ...'); a
+    piece of under three words joins the one before ('Discarded.')."""
+    out = []
+    for raw in texts:
+        t = HDN_EMAIL_RE.sub('', HDN_SCORE_PHRASE_RE.sub(' ', raw))
+        t = ' '.join(t.split()).strip(' -–—.,;:')
+        if not t:
+            continue
+        if HDN_SENTENCE_RE.search(t):
+            pieces = HDN_SENTENCE_RE.split(t)
+        elif t.count(',') >= 1 and len(texts) == 1:
+            pieces, buf = [], ''
+            for p in t.split(','):
+                buf = f'{buf}, {p.strip()}' if buf else p.strip()
+                if len(buf.split()) >= 4:
+                    pieces.append(buf)
+                    buf = ''
+            if buf:
+                pieces.append(buf)
+        else:
+            pieces = [t]
+        for p in pieces:
+            p = p.strip(' -–—,;:')
+            if not p:
+                continue
+            p = p[0].upper() + p[1:]
+            if not p.endswith(('.', '!', '?')):
+                p += '.'
+            if out and len(p.split()) < 3:
+                out[-1] = out[-1] + ' ' + p
+            else:
+                out.append(p)
+    return out
+
+
+def _hdn_parse(entry):
+    """One paragraph: a dict (name, qualifiers, street, town, score, re,
+    closed, findings, subs: [scores]) or (None, why). The street can be ''
+    and the town None: `fetch_hardin` fills them from another paragraph."""
+    head = ' '.join(' '.join(entry['head']).split())
+    scores = {int(s) for s in HDN_SCORE_RE.findall(head)}
+    closed = bool(HDN_CLOSURE_RE.search(head))
+    if closed:                                          # a fire or a remodel with no hazard written up is not one
+        everything = ' '.join([head] + entry['finds'])
+        closed = not (CCEH_NOT_HEALTH_RE.search(everything) and not CCEH_HAZARD_RE.search(everything))
+    if not scores:
+        if not closed:
+            return None, 'no score'
+        score = None                                    # 'Imminent Health Hazard Closure', no score given
+    elif len(scores) > 1:
+        return None, 'two scores'
+    else:
+        score = scores.pop()
+        if score > 100:
+            return None, 'score that does not read'
+    got = _hdn_head(head)
+    if got[0] is None:
+        return None, got[1]
+    name, middle, street, town, rest, _ = got
+    quals, is_re = [], False
+    for q in re.findall(r'\(([^()]*)\)', name) + middle:
+        q = ' '.join(q.strip().strip('()').split())
+        if HDN_RE_WORD_RE.match(q) or re.search(r'\bre-?\s*inspection\b', q, re.I):
+            is_re = True
+        if not q or HDN_DROP_QUALIFIER_RE.match(q) or HDN_TOWN_RE.match(q):
+            continue
+        quals.append(q)
+    base = ' '.join(re.sub(r'\([^()]*\)', ' ', name).split()).strip(' ,-–—')
+    base = re.sub(r"(?<=[a-z][’']s)(?=[A-Z])", ' ', base)   # 'Church’sChicken': a space the PDF lost
+    subs = []
+    for s in entry['subs']:
+        ss = {int(v) for v in HDN_SCORE_RE.findall(s)}
+        if len(ss) == 1 and max(ss) <= 100:
+            subs.append(ss.pop())
+    findings = [f for f in _hdn_findings([rest] + entry['finds']) if not HDN_CLOSURE_LINE_RE.match(f)]
+    return {'raw': name, 'base': base, 'quals': quals,
+            'street': _wm_address(street.strip(' ,.;')) if street.strip(' ,.;') else '',
+            'town': HDN_TOWNS[' '.join(town.lower().split())][0] if town else None,
+            'score': score, 're': is_re, 'closed': closed,
+            'findings': findings, 'subs': subs}, ''
+
+
+def _hdn_street_key(street):
+    """('285', 'hwy') for '285 Hwy 105' and '285 Highway 105 E.': the house
+    number and the street's first word past any direction."""
+    toks = re.findall(r'[a-z0-9]+', str(street or '').lower())
+    if not toks or not toks[0][0].isdigit():
+        return None
+    number = re.match(r'\d+', toks[0]).group(0)           # '133A N. LHS Dr' and '133 A N LHS Dr'
+    rest = ([toks[0][len(number):]] if toks[0][len(number):] else []) + toks[1:]
+    words = [t for t in rest if len(t) > 1 and t not in ('north', 'south', 'east', 'west')]
+    word = words[0] if words else ''
+    return number, {'highway': 'hwy', 'farm': 'fm'}.get(word, word)
+
+
+def _hdn_same_place(a, b):
+    """Two names at one house number that are one business: the same
+    qualifiers ('Millennium' and 'Raider Country' are two lines of one high
+    school) and names alike (`_fbr_same_place`, or one name's key inside the
+    other's: 'LISD High' / 'LISD High School'), or two schools ('Lumberton
+    High School' is 'LISD High School')."""
+    if [_sgn_name_key(q) for q in a['quals']] != [_sgn_name_key(q) for q in b['quals']]:
+        return False
+    ka, kb = (_sgn_name_key(re.sub(r'^\s*the\s+', '', x['base'], flags=re.I)) for x in (a, b))
+    short, long_ = sorted((ka, kb), key=len)
+    if ka == kb or (len(short) >= 6 and long_.startswith(short)) or _fbr_same_place(a['base'], b['base']):
+        return True
+    words = [re.findall(r'[a-z0-9]+', x['base'].lower()) for x in (a, b)]
+    if sorted(words[0]) == sorted(words[1]):            # 'West Hardin CISD' / 'CISD West Hardin'
+        return True
+    if (words[0] and words[1] and words[0][0] == words[1][0] and len(words[0][0]) >= 5
+            and _hdn_street_key(a['street']) == _hdn_street_key(b['street'])):
+        return True                                     # 'Huneez Cafe' / 'Huneez Small Town Café' at 300 S. Pine
+    levels = [set(HDN_SCHOOL_LEVEL_RE.findall(x['base'].lower())) for x in (a, b)]
+    return (_hdn_kind(a['base']) == 'school' and _hdn_kind(b['base']) == 'school'
+            and bool(levels[0]) and levels[0] == levels[1])
+
+
+def _hdn_kind(name):
+    return next((k for pattern, k in HDN_KINDS if pattern.search(name)), None) \
+        or institution_kind(name, state='TX')
+
+
+def _hdn_display(p):
+    """The name as the county types it (mixed case; 'KFC', 'HEB' and 'CVS'
+    are the only names in capitals) and its qualifiers in brackets."""
+    return p['base'] + ''.join(f' ({q})' for q in p['quals'])
+
+
+def fetch_hardin(since_date=None, limit=None, until_date=None):
+    """
+    Fetch Hardin County Health Services' inspections from its monthly
+    reports (see the section notes). With a since_date the window never
+    starts later than HDN_REREAD_DAYS ago; without one, the last
+    HDN_TEST_WINDOW_DAYS when `limit` is set (test mode), else every report
+    linked. Oldest first.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10],
+                    (datetime.now() - timedelta(days=HDN_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=HDN_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else HDN_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {HDN_GROUP} data (since={since}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(HDN_GROUP, 'skipped', 'fetch deadline reached before the page was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _hdn_get(s, HDN_PAGE)
+    if not page:
+        raise RuntimeError(f'{HDN_GROUP}: the Health Inspections page did not answer; not shipping')
+    reports = _hdn_reports(page)
+    if len(reports) < HDN_MIN_LINKS:
+        raise RuntimeError(f'{HDN_GROUP}: {len(reports)} monthly reports linked (layout changed?); not shipping')
+    wanted = sorted((month, url) for url, month in reports if since <= _hvl_month_day(month, today) <= until)
+    skipped = collections_Counter()
+    built, unread, cut = [], [], False
+    for month, url in wanted:
+        day = _hvl_month_day(month, today)
+        if _past_deadline():
+            cut = True
+            _hold_freshness(HDN_SOURCE, day, counted=False, key=f'report:{month}')
+            continue
+        pdf = _hdn_get(s, url, binary=True)
+        why = ''
+        if not pdf:
+            why = 'did not download'
+        else:
+            try:
+                entries = _hdn_entries(*_hdn_lines(pdf))
+            except Exception as e:                          # a PDF the reader cannot parse
+                entries, why = [], f'{type(e).__name__}: {e}'
+            if not why and not entries:
+                why = 'no paragraph read'
+        if why:
+            _hold_freshness(HDN_SOURCE, day, key=f'report:{month}')
+            unread.append((month, why))
+            continue
+        for e in entries:
+            p, why = _hdn_parse(e)
+            if p is None:
+                skipped[why] += 1
+                continue
+            name = _hdn_display(p)
+            if HDN_EXCLUDED_NAME_RE.search(p['raw']) or HDN_EXCLUDED_NAME_RE.search(name):
+                skipped['commissary or hotel (by name)'] += 1
+                continue
+            ok, why = _citytbl_name_ships(name.replace('’', "'"), p['raw'].replace('’', "'"))   # Church’s Chicken
+            if not ok:
+                skipped[why] += 1
+                continue
+            p.update(month=month, day=day, url=url)
+            built.append(p)
+    # a paragraph that printed no town or no street takes it from another
+    # paragraph: the town from one at the same house number and street, the
+    # street from the one place of that name (in that town, when it names one)
+    known = [b for b in built if b['street'] and b['town']]
+    resolved = []
+    for b in built:
+        if b['street'] and not b['town']:
+            key = _hdn_street_key(b['street'])
+            towns = {k['town'] for k in known if key and _hdn_street_key(k['street']) == key}
+            if len(towns) != 1:
+                skipped['no town'] += 1
+                continue
+            b['town'] = towns.pop()
+        elif not b['street']:
+            nkey = _sgn_name_key(b['base'])
+            spots = {(k['town'], k['street']) for k in known
+                     if _sgn_name_key(k['base']) == nkey and (b['town'] in (None, k['town']))}
+            if len({(t, _hdn_street_key(s)) for t, s in spots}) != 1:
+                skipped['no street'] += 1
+                continue
+            b['town'], b['street'] = sorted(spots)[0]
+        resolved.append(b)
+    # a paragraph printed twice in one report is one visit
+    seen, built = set(), []
+    for b in resolved:
+        key = (b['month'], _sgn_name_key(b['base']), tuple(b['quals']), b['town'], _hdn_street_key(b['street']),
+               b['re'], b['score'], tuple(b['findings']))
+        if key in seen:
+            skipped['printed twice'] += 1
+            continue
+        seen.add(key)
+        built.append(b)
+    # one place per house number and name family; the newest month's spelling stands
+    by_addr = defaultdict(list)
+    for b in sorted(built, key=lambda b: (b['month'], not b['re']), reverse=True):
+        akey = (b['town'], (_hdn_street_key(b['street']) or ('',))[0])
+        place = next((pl for pl in by_addr[akey] if _hdn_same_place(pl, b)), None)
+        if place is None:
+            place = {'base': b['base'], 'quals': b['quals'], 'street': b['street'], 'town': b['town']}
+            by_addr[akey].append(place)
+        b['place'] = place
+    out = []
+    for b in built:
+        pl = b['place']
+        name, street, town = _hdn_display(pl), pl['street'], pl['town']
+        rid = make_restaurant_id(name, street, town)
+        kind = _hdn_kind(name)
+        visits = [('re' if b['re'] else 'routine', b['score'], b['findings'])]
+        visits += [('re2', sc, []) for sc in b['subs']]   # 'A reinspection was conducted at a later date'
+        for n, (visit, score, findings) in enumerate(visits):
+            violations = []
+            for f in findings:
+                text = f[:LINE_TEXT_MAX]
+                cat, sev = classify_violation(text)[:2]
+                violations.append([cat, sev, text])
+            _score, pv, pfv, cv = calc_risk_score(violations)
+            closed = b['closed'] and n == 0
+            risk = score if score is not None else VERDICT_FAIL_RISK_CAP
+            if closed:                                  # an imminent health hazard closure is an F
+                risk = min(risk, VERDICT_FAIL_RISK_CAP)
+            rec = {
+                'name': name, 'address': street, 'city': town, 'state': 'TX', 'zip': HDN_TOWNS[town.lower()][1],
+                'latitude': None, 'longitude': None,
+                'inspection_date': b['day'],
+                'original_score': score, 'risk_score': risk,
+                'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+                'total_violations': len(violations), 'violations': violations,
+                'inspection_type': 'Routine' if visit == 'routine' else 'Re-Inspection',
+                'results': 'Closed' if closed else '',
+                'source': HDN_SOURCE, 'source_url': HDN_PAGE,
+                'source_id': f"hdn_{rid}_{b['month'].replace('-', '')}_{visit}" + (f'{n}' if n > 1 else ''),
+                'metro': '',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            out.append((rid, b['day'], (risk, visit), rec))
+    records = _tx_same_day_suffixes(out)
+    for u in unread:
+        log.warning(f"  {HDN_GROUP}: unread report {u}")
+    log.info(f"  {HDN_GROUP}: skipped {dict(skipped)}")
+    newest = max((r['inspection_date'] for r in records), default='')
+    if cut:
+        _set_group_status(HDN_GROUP, 'skipped', 'deadline before every monthly report was read')
+    elif unread:
+        _set_group_status(HDN_GROUP, 'error', f'{len(unread)} monthly reports unread')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not cut:
+        _note_source_lag(HDN_GROUP, newest)
+    log.info(f"{HDN_GROUP}: {len(records)} inspections from {len(wanted)} monthly reports "
+             f"(newest {newest or 'none'})")
+    return records
+
+
 # ─── PROSPER, TX (the town's monthly Development Services report) ───────────
 # The Town of Prosper (Collin and Denton counties, about 45,000 people)
 # inspects its own food businesses and posts one PDF a month in its CivicPlus
@@ -52141,6 +52747,7 @@ def main():
             (('galveston', 'galvestoncounty', 'leaguecity', 'texascity'), GAL_GROUP, fetch_galveston),
             (('princetontx',), PRN_GROUP, fetch_princeton),
             (('corinthtx',), COR_GROUP, fetch_corinth),
+            (('hardincounty',), HDN_GROUP, fetch_hardin),
             (('grandprairie',), GPR_GROUP, fetch_grand_prairie),
             (('sanpatricio', 'sanpatriciocounty'), SPC_GROUP, fetch_san_patricio),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),

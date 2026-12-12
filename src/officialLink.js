@@ -54,6 +54,8 @@ export const SEARCH_PAGES = new Set([
   'https://www.sanpatriciocountytx.gov/page/health.environmental',
   // Corinth's yearly score file: every place in one PDF, linked from this page
   'https://corinthtx.gov/2921/Building-Services',
+  // Hardin County's monthly reports: every place in one PDF a month, linked from this page
+  'https://www.hardincountytx.gov/page/Health.Inspections',
   'https://www.southernnevadahealthdistrict.org/permits-and-regulations/restaurant-inspections/restaurant-inspection-search',
   'https://foodserviceprod.adh.arkansas.gov/Web/inspection/publicinspectionsearch.aspx',
   'https://data.kingcounty.gov/resource/f29f-zza5.json',

@@ -38,6 +38,7 @@ test('prefixes: a per-county list and a one-page portal', () => {
   assert.ok(isSearchPage('https://swordsolutions.com/inspections/'));
   assert.ok(isSearchPage('https://grandprairie-tx.healthinspections.us/search.cfm?searchType=name&facility=Gong%20Cha'));
   assert.ok(isSearchPage('https://corinthtx.gov/2921/Building-Services'));
+  assert.ok(isSearchPage('https://www.hardincountytx.gov/page/Health.Inspections'));
 });
 
 test('no link is not a search page', () => {

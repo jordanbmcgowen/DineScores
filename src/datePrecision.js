@@ -1,6 +1,6 @@
 // Some departments publish the month of an inspection, not its day: the
-// City of Huntsville TX posts one list a month and the Town of Prosper TX one
-// report a month (2026-12-12). Their records
+// City of Huntsville TX posts one list a month, the Town of Prosper TX one
+// report a month and Hardin County TX one report a month (2026-12-12). Their records
 // are stored on the month's last day, so freshness and the "publishing
 // late" note stay honest, and every date shown for them is the month
 // alone ("Nov 2026"), never a made-up day. Keyed by the record's source
@@ -9,6 +9,7 @@
 export const MONTH_ONLY_SOURCES = new Set([
   'City of Huntsville Health Inspections',
   'Town of Prosper Health Inspections',
+  'Hardin County Health Services',
 ]);
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

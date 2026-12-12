@@ -33,4 +33,8 @@ const PRS = 'Town of Prosper Health Inspections';
 assert.equal(isMonthOnly(PRS), true);
 assert.equal(formatInspectionDate('2026-10-31', PRS), 'Oct 2026');
 
+const HDN = 'Hardin County Health Services';
+assert.equal(isMonthOnly(HDN), true);
+assert.equal(formatInspectionDate('2026-09-30', HDN), 'Sep 2026');
+
 console.log('date precision: ok');
