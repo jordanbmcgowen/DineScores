@@ -161,6 +161,15 @@ export const DETAILS_SOURCES = [
     url: 'https://prospertx.justfoia.com/publicportal/home/newrequest',
   },
   {
+    // Mount Pleasant's score lists: each place's score and date, no findings
+    sources: ['City of Mount Pleasant Health Inspections'],
+    urlPrefix: 'https://mpcity.net/wp-file-download/restaurant-grades',
+    how: 'request',
+    agency: 'the City of Mount Pleasant',
+    channel: 'a public information request',
+    url: 'https://mpcity.net/city-secretary',
+  },
+  {
     sources: ['City of Greenville Public Health'],
     urlPrefix: 'https://www.greenvilletx.gov/440/',
     how: 'request',

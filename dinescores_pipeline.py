@@ -44967,6 +44967,384 @@ def fetch_prosper(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── MOUNT PLEASANT, TX (the city's score list PDFs) ────────────────────────
+# The City of Mount Pleasant (Titus County) inspects its own food businesses
+# and posts its scores as PDF lists in the "Restaurant Grades" category of its
+# WordPress file library (mpcity.net/wp-file-download/restaurant-grades;
+# robots.txt allows everything but /wp-admin/): "Restaurant Inspection
+# Scores" (updated 2026-08-03, each place's LATEST visit: 181 rows from
+# 2025-01 to 2026-07) and the older "Restaurant Inspection Grades" (updated
+# 2025-08-04, 189 visits from 2024-12 to 2025-07, some places twice). Each row
+# is a name, the address ('2506 W Ferguson Rd  Mount Pleasant, TX
+# 75455-2942', the town sometimes left out), the city's 0-100 score and the
+# visit's date; nothing else is published (the card says how to ask the city
+# for the reports, src/detailsRequest.js). The category page is drawn by
+# script, so the files are found through the site's own search (MTP_SEARCH,
+# every download link of the category), else MTP_FILES. Both files are
+# Excel prints with their pages and fonts in object streams and are read
+# with Sugar Land's `_sgl_page_runs`: a row is four runs (name, address,
+# score, date) by x. The score ships as the city's; a date that does not
+# read or lies in the future ('12/31/2026' on 2026-12-12) is skipped and
+# counted. A grocery's counters are the store, with the counter in the visit
+# type ('Wal-Mart Deli', "Brookshire's-Bakery"); a brand's counter in a host
+# is the brand ('Subway-Total Stop'); a company prefix is cut ('Tex Pac
+# Group- Express Food Mart # 2'); a location in brackets goes
+# (`_citytbl_name`). Hotels, dollar stores, pharmacies, the jail, a shelter,
+# the ice-cream truck, a poultry plant's vending service and caterers go by
+# name; schools, child care, the hospital (its kitchen filed under the
+# contractor, Morrison Management Specialist) and the care homes the names
+# do not reveal (MTP_KINDS: assisted living and a nursing home) ship tagged.
+# The files are re-read whole every run and every visit of the last
+# MTP_REREAD_DAYS ships (a file covers months and is replaced in place). A
+# file that does not download holds the window and turns the group red; a
+# newest list under MTP_MIN_ROWS dated rows or more than MTP_UNREAD_MAX rows
+# that do not read raises. No point (geocoded); `metro` ''.
+MTP_GROUP = 'Mount Pleasant TX'
+MTP_SOURCE = 'City of Mount Pleasant Health Inspections'
+MTP_BASE = 'https://mpcity.net'
+MTP_PAGE = MTP_BASE + '/wp-file-download/restaurant-grades'
+MTP_SEARCH = MTP_BASE + '/?s=restaurant+inspection'
+MTP_FILES = (MTP_BASE + '/download/42/restaurant-grades/9880/restaurant-inspection-scores.pdf',
+             MTP_BASE + '/download/42/restaurant-grades/1889/restaurant-inspection-grades.pdf')
+MTP_LINK_RE = re.compile(r'href="(?P<url>https://mpcity\.net/download/42/restaurant-grades/(?P<id>\d+)/[^"#?]+\.pdf)"',
+                         re.I)
+MTP_DELAY = 2.0
+MTP_REREAD_DAYS = 365
+MTP_TEST_WINDOW_DAYS = 365
+MTP_MIN_ROWS = 100                     # 180 dated rows in the 2026-08-03 list
+MTP_UNREAD_MAX = 10
+MTP_SCORE_RE = re.compile(r'\d{1,3}')
+MTP_HEADER_RE = re.compile(r'^(?:bu[is]{1,2}ness|business)\s+name$', re.I)
+MTP_ADDR_RE = re.compile(r'^(?P<head>.*?)[\s,]*\b(?:TX|Texas)\b\.?\s*(?P<zip>\d{5})?(?:-\d{4})?\s*$', re.I)
+MTP_TOWN_RE = re.compile(r'(?:^|[\s,])(?:mount|mt\.?)\s+pleasant\s*$', re.I)
+MTP_ZIP_RE = re.compile(r'^754\d\d$')
+# A grocery's counters: the store, the counter ('Super 1 Food- Bakery',
+# 'Super Bueno-Groc-Meat', 'Brookshire Grocery/Meat Store')
+MTP_STORE_RE = re.compile(r"^(?P<store>wal-?\s?mart|brookshire(?:'?s)?|super 1 foods?|super bueno|la jalisciense)"
+                          r"(?:[\s/-]+(?P<dept>[a-z][a-z /-]*))?$", re.I)
+MTP_STORE_NAMES = (('wal', 'Walmart'), ('brookshire', "Brookshire's"), ('super 1', 'Super 1 Foods'),
+                   ('super bueno', 'Super Bueno'), ('la jalisciense', 'La Jalisciense'))
+MTP_DEPTS = (('bak', 'Bakery'), ('deli', 'Deli'), ('taqueria', 'Taqueria'), ('produce', 'Produce'),
+             ('meat', 'Grocery'), ('groc', 'Grocery'))
+# A brand's counter in a host is the brand ('Subway-Total Stop', 'Subway @ Wal-Mart')
+MTP_BRAND_HOST_RE = re.compile(r'^(?P<brand>subway|starbucks|chester\'?s? chicken)\s*[-@]\s*\S', re.I)
+# A location the street repeats ('Donuts Etc N Jefferson' at 1024 N Jefferson Ave)
+MTP_DIRECTION_TAIL_RE = re.compile(r'\s+(?P<tail>[NSEW]\.?\s+[A-Za-z]+)$')
+MTP_RENAMES = ((re.compile(r'\s+Rest\.?$', re.I), ''),                   # "Arby's Rest"
+               (re.compile(r'^I Hop\b', re.I), 'IHOP'),
+               (re.compile(r"^McDonalds\b", re.I), "McDonald's"),
+               (re.compile(r'#\s+(?=\d)'), '#'))
+# Rows filed under a person's name (no trade name): never shipped. Kept as
+# hashes of `_sgn_name_key` so the names are not in the code.
+MTP_PERSON_NAME_KEYS = frozenset({'ed729842b1339b87'})
+MTP_COMPANY_PREFIX_RE = re.compile(r"^[\w&.' ]+?\b(?:group|inc|llc|l\.?p\.?|corp)\.?\s*-\s*(?=\S)", re.I)
+# Not a public kitchen: the ice-cream truck, taco trailers, a poultry plant's
+# vending service and staff cafeteria, a caterer with no dining room
+MTP_EXCLUDED_NAME_RE = re.compile(r"\bwheel[sz]\b|\bVVS\b|\bvending\b|\bfood truck\b|\btrailer\b|"
+                                  r"pilgrim'?s pride", re.I)
+MTP_CATERER_RE = re.compile(r"^[\w']+(?:\s+[\w']+)?\s+catering$", re.I)    # not 'Mardi Gras Seafood & Catering'
+# Kitchens the names do not reveal (state licence directories): assisted
+# living and a nursing home; the hospital's kitchen under its food service
+# contractor
+MTP_KINDS = (
+    (re.compile(r'^the lodge of mt\.? pleasant$|^heritage park villa(?:ge)?$|^greenhill villas$|'
+                r'^hospitality house$|^pleasant springs health care$', re.I), 'care', None),
+    (re.compile(r'^morrison management specialists?$', re.I), 'hospital', 'Titus Regional Medical Center'),
+    (re.compile(r'^mt\.? pleasant meal center$', re.I), 'senior', None),     # the senior meal-a-day centre
+)
+MTP_DIRECTIONS = frozenset({'n', 's', 'e', 'w', 'north', 'south', 'east', 'west'})
+
+
+def _mtp_get(session, url, binary=False):
+    """GET the search page or one file (None on 404 or after three tries),
+    then wait MTP_DELAY seconds."""
+    for _attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(MTP_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+            elif r.status_code == 404:
+                return None
+        except requests.RequestException:
+            time.sleep(MTP_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _mtp_files(page):
+    """The category's PDF links on the search page: [(file id, address)],
+    newest file id first; MTP_FILES when the page lists none."""
+    found = {}
+    for m in MTP_LINK_RE.finditer(page or ''):
+        found.setdefault(int(m.group('id')), html_lib.unescape(m.group('url')))
+    if not found:
+        found = {int(re.search(r'/(\d+)/[^/]+$', u).group(1)): u for u in MTP_FILES}
+    return sorted(found.items(), reverse=True)
+
+
+def _mtp_rows(pdf):
+    """(rows, unread): each row the four cells (name, address, score, date)
+    as printed, in page order; unread lists the rows that are not four cells."""
+    objs = _sgl_objects(pdf)
+    fonts = _pdf_fonts(objs, simple_tounicode=True)
+    rows, unread = [], []
+    for pn in _pdf_page_order(objs):
+        _rules, runs = _sgl_page_runs(objs, fonts, pn)
+        lines = []
+        for run in sorted(runs, key=lambda r: (r[0], r[1])):     # (row down the page, column)
+            if not run[2].strip():
+                continue
+            if lines and abs(lines[-1][0] - run[0]) <= 2.0:
+                lines[-1][1].append(run)
+            else:
+                lines.append((run[0], [run]))
+        for _y, line in lines:
+            cells = [r[2].strip() for r in sorted(line, key=lambda r: r[1])]
+            if cells and MTP_HEADER_RE.match(' '.join(cells[0].split())):
+                continue
+            if len(cells) != 4:
+                unread.append(' | '.join(cells)[:120])
+                continue
+            rows.append(cells)
+    return rows, unread
+
+
+def _mtp_address(raw):
+    """'2506 W Ferguson Rd  Mount Pleasant, TX 75455-2942' -> (street, zip,
+    in the city?); a town left out is the city's."""
+    t = ' '.join(str(raw or '').split()) if '  ' not in str(raw or '') else str(raw or '').strip()
+    m = MTP_ADDR_RE.match(t)
+    if not m:
+        return '', '', False
+    head = m.group('head').rstrip(' ,')
+    inside = True
+    town = MTP_TOWN_RE.search(head)
+    if town:
+        head = head[:town.start()]
+    elif '  ' in head:
+        head, other = head.rsplit('  ', 1)
+        inside = not other.strip(' ,')
+    street = _wm_address(head)
+    zip_code = m.group('zip') or ''
+    return street, zip_code if MTP_ZIP_RE.match(zip_code) else '', inside
+
+
+def _mtp_store(t):
+    """(store, counter) of a grocery's row ('Super 1 Food- Bakery' ->
+    ('Super 1 Foods', 'Bakery'); the store itself has counter ''), else None."""
+    g = MTP_STORE_RE.match(t)
+    if not g:
+        return None
+    low = g.group('store').lower()
+    store = next(name for prefix, name in MTP_STORE_NAMES if low.startswith(prefix))
+    dept_text = (g.group('dept') or '').lower().strip(' /-')
+    if dept_text in ('', 'store'):
+        return store, ''
+    dept = next((label for word, label in MTP_DEPTS if word in dept_text), None)
+    return (store, dept) if dept else None
+
+
+def _mtp_name(raw, street=''):
+    """(name, counter, kind) for a row's name as printed: a grocery's counter
+    split off, a brand's counter in a host the brand, a company prefix cut,
+    then `_citytbl_name`, a location the street repeats and the city's
+    abbreviations ("Arby's Rest")."""
+    t = ' '.join(str(raw or '').split())
+    store = _mtp_store(t)
+    if store:
+        return store[0], store[1], None
+    b = MTP_BRAND_HOST_RE.match(t)
+    if b:
+        t = b.group('brand')
+    else:
+        t = MTP_COMPANY_PREFIX_RE.sub('', t)
+    name = _citytbl_name(t)
+    tail = MTP_DIRECTION_TAIL_RE.search(name)
+    rest = re.sub(r'^\d+\w*\s+', '', street.lower().replace('.', ''))
+    if tail and rest.startswith(tail.group('tail').lower().replace('.', '') + ' '):
+        name = name[:tail.start()]
+    for pattern, repl in MTP_RENAMES:
+        name = pattern.sub(repl, name).strip()
+    for pattern, kind, rename in MTP_KINDS:
+        if pattern.match(name):
+            return rename or name, '', kind
+    return name, '', None
+
+
+def _mtp_place_key(street):
+    """(house number, first street word) of an address, so '102 Cedar' and
+    '102 Cedar St', '2286 I-30' and '2286 S. IH30 Frontage Road' are one
+    place; None without a house number."""
+    words = re.sub(r'[.,]', ' ', street.lower()).split()
+    if not words or not re.match(r'\d', words[0]):
+        return None
+    rest = [w for w in words[1:] if w not in MTP_DIRECTIONS]
+    word = re.sub(r'^i(?:h)?-?(\d+)$', r'i\1', rest[0]) if rest else ''
+    return re.sub(r'\D.*$', '', words[0]), word
+
+
+def _mtp_merge_places(recs):
+    """Rows of one place spelled two ways across the lists ('Ci Ci's Pizza'
+    / 'Cicis Pizza', 'Cubbies - Travel Plaza' / 'Cubbies Travel Center'):
+    same house number and street word and names alike (`_fbr_same_place`)
+    take the newest row's name, and the newest row's address with a ZIP."""
+    groups = {}
+    for rec in recs:
+        groups.setdefault(_mtp_place_key(rec['address']), []).append(rec)
+    for key, rows in groups.items():
+        if key is None:
+            continue
+        clusters = []
+        for rec in sorted(rows, key=lambda r: r['inspection_date'], reverse=True):
+            for cluster in clusters:
+                if _fbr_same_place(cluster[0]['name'], rec['name']):
+                    cluster.append(rec)
+                    break
+            else:
+                clusters.append([rec])
+        for cluster in clusters:
+            head = cluster[0]
+            home = next((r for r in cluster if r['zip']), head)
+            for rec in cluster:
+                rec['name'] = head['name']
+                rec['address'], rec['zip'] = home['address'], home['zip']
+                if head.get('facility_kind'):
+                    rec['facility_kind'] = head['facility_kind']
+    return recs
+
+
+def _mtp_ships(name, raw, kind):
+    """(ships, why not, kind)."""
+    if hashlib.sha256(_sgn_name_key(name).encode()).hexdigest()[:16] in MTP_PERSON_NAME_KEYS:
+        return False, "filed under a person's name", None
+    if MTP_EXCLUDED_NAME_RE.search(raw) or (MTP_CATERER_RE.search(name) and not CITYTBL_FOOD_WORD_RE.search(name)):
+        return False, 'truck, vending service or caterer (by name)', None
+    if kind:
+        return True, '', kind
+    ok, why = _citytbl_name_ships(name, _wm_title(raw))
+    if not ok:
+        return False, why, None
+    return True, '', institution_kind(name, state='TX') or None
+
+
+def fetch_mount_pleasant(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the City of Mount Pleasant's inspection scores from its score list
+    PDFs (see the section notes). With a since_date the window never starts
+    later than MTP_REREAD_DAYS ago; without one, the last MTP_TEST_WINDOW_DAYS
+    when `limit` is set (test mode), else every visit the lists show. Oldest
+    first.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10],
+                    (datetime.now() - timedelta(days=MTP_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=MTP_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else '2000-01-01')
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {MTP_GROUP} data (since={since}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(MTP_GROUP, 'skipped', 'fetch deadline reached before the lists were read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    files = _mtp_files(_mtp_get(s, MTP_SEARCH))
+    skipped = collections_Counter()
+    built, missing, unread_all = [], [], []
+    newest_rows = None
+    for file_id, url in files:
+        pdf = _mtp_get(s, url, binary=True)
+        if not pdf:
+            missing.append(file_id)
+            continue
+        try:
+            rows, unread = _mtp_rows(pdf)
+        except Exception as e:                      # not a PDF the reader knows
+            log.warning(f"  {MTP_GROUP}: file {file_id} does not read ({e})")
+            rows, unread = [], ['the whole file']
+        unread_all += [f'{file_id}: {u}' for u in unread]
+        dated = 0
+        for raw_name, raw_addr, score_cell, date_cell in rows:
+            day = _citytbl_day(date_cell, today)
+            score = int(score_cell) if MTP_SCORE_RE.fullmatch(score_cell.strip()) else None
+            if not day or score is None or not 30 <= score <= 100:
+                skipped['score or date does not read (or a future date)'] += 1
+                continue
+            dated += 1
+            street, zip_code, inside = _mtp_address(raw_addr)
+            if not inside:
+                skipped['outside the city'] += 1
+                continue
+            name, dept, kind = _mtp_name(raw_name, street)
+            if not name or not re.search(r'[A-Za-z]', name) or not re.match(r'\d', street):
+                skipped['no name or street'] += 1
+                continue
+            ok, why, kind = _mtp_ships(name, raw_name, kind)
+            if not ok:
+                skipped[why] += 1
+                continue
+            if not (since <= day <= until):
+                continue
+            rec = {
+                'name': name, 'address': street, 'city': 'Mount Pleasant', 'state': 'TX', 'zip': zip_code,
+                'latitude': None, 'longitude': None,
+                'inspection_date': day,
+                'original_score': score, 'risk_score': score,
+                'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+                'total_violations': 0, 'violations': [],
+                'inspection_type': f'Inspection ({dept})' if dept else 'Inspection',
+                'results': '',
+                'source': MTP_SOURCE, 'source_url': MTP_PAGE,       # one page for every place
+                'metro': '',
+                '_dept': dept,
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            built.append(rec)
+        if newest_rows is None:
+            newest_rows = dated
+    if newest_rows is None:
+        _hold_window_start(MTP_SOURCE, since, key='lists')
+        _set_group_status(MTP_GROUP, 'error', f'no score list downloaded ({len(missing)} tried)')
+        return []
+    if newest_rows < MTP_MIN_ROWS:
+        raise RuntimeError(f'{MTP_GROUP}: {newest_rows} dated rows in the newest list (layout changed?); not shipping')
+    if len(unread_all) > MTP_UNREAD_MAX:
+        raise RuntimeError(f'{MTP_GROUP}: {len(unread_all)} rows do not read ({unread_all[:5]}); not shipping')
+    # One visit filed in two lists ships once
+    seen, unique = set(), []
+    for rec in _mtp_merge_places(built):
+        dept = rec.pop('_dept')
+        rid = make_restaurant_id(rec['name'], rec['address'], 'Mount Pleasant')
+        dept_key = '_' + re.sub(r'[^a-z0-9]', '', dept.lower()) if dept else ''
+        rec['source_id'] = f"mtp_{rid}_{rec['inspection_date'].replace('-', '')}{dept_key}"
+        key = rec['source_id'], rec['risk_score']
+        if key not in seen:
+            seen.add(key)
+            unique.append((rid, rec['inspection_date'], (rec['risk_score'], dept), rec))
+    records = _tx_same_day_suffixes(unique)
+    if unread_all:
+        log.info(f"  {MTP_GROUP}: {len(unread_all)} rows do not read: {unread_all[:10]}")
+    log.info(f"  {MTP_GROUP}: skipped {dict(skipped)}")
+    newest = max((r['inspection_date'] for r in records), default='')
+    if missing:
+        _hold_window_start(MTP_SOURCE, since, key='lists')
+        _set_group_status(MTP_GROUP, 'error', f'score lists {missing} did not download')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not missing:
+        _note_source_lag(MTP_GROUP, newest)
+    log.info(f"{MTP_GROUP}: {len(records)} inspections from {len(files) - len(missing)} score lists "
+             f"(newest {newest or 'none'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -50233,6 +50611,7 @@ def main():
             (('midlothian',), MLO_GROUP, fetch_midlothian),
             (('celina',), CEL_GROUP, fetch_celina),
             (('prosper',), PRS_GROUP, fetch_prosper),
+            (('mountpleasanttx',), MTP_GROUP, fetch_mount_pleasant),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
