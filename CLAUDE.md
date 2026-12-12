@@ -2745,6 +2745,44 @@ read yet. The ones worth building next:
   the rules do not join (a truck filed at two addresses, two businesses at
   one) and two the county re-dated inside one place. Tests:
   `tests/test_moco_places.py`.
+- **A Montgomery County MD violation corrected during the inspection is a
+  violation, and the county's marks ship as words** (2026-12-12; owner's
+  card pick pending when written: do not merge the change before it). Each
+  of the dataset's 16 compliance columns holds one of seven values: In
+  Compliance, Not Observed, Not Applicable (nothing cited), Not In
+  Compliance, Not In Compliance Repeat Violation, Corrected Onsite and
+  Corrected Onsite Repeat Violation (all four a citation). Until then the
+  fetcher read only values containing "not in compliance": of 14,863
+  inspections since 2024-06, 1,904 whose every citation was corrected on
+  the spot read as clean (cold holding: 454 not in compliance, 1,988
+  corrected on site), and the repeat mark was never shown. A category is
+  cited when any daily-snapshot variant of the inspection cites it
+  (`MOCO_CITED_RE`, `_moco_violations`); its line is the category's phrase
+  (`MOCO_CATEGORIES`, unchanged, so an unmarked line keeps its Jev cache
+  key) plus "Corrected on site." and "Repeat violation." from the newest
+  variant that cites it (`_moco_line`). The tier is the unmarked phrase's:
+  a mark never moves a score. Measured on those rows: 3,012 inspection
+  scores change and 75 of 4,907 places move a letter (73 A to B, 2 A to C;
+  F unchanged at 119). The county's pest line, "Evidence of rodents or
+  insects observed", is its "Rodents and Insects" column's phrase, not a
+  sighting, but the text regex reads it as one; only Jev's cached answer
+  for that exact wording kept it off an F. Its four wordings (bare and
+  with each mark) are registered whole-line in
+  `jev_reader.CITED_PEST_ITEM_TITLES` (pest chip, "Pests found", no F),
+  and `_apply_to_record` now counts a line the code read as a cited pest
+  item as judged, so a record none of whose lines Jev answered still keeps
+  that reading (before, such a record of ANY source fell back to the regex
+  whole, cited titles included). With the reader off (no key) the regex
+  still makes that line an F, as it always did. The sewage line marked
+  "Corrected on site." (5 inspections in the history) is left to Jev: the
+  regex does not fire on it and an added F needs 0.7. "Repeat violation."
+  adds a false hygiene chip in the regex-only path (the chip regex's bare
+  "eat" matches "Repeat"), for every source that ships that mark; Jev's
+  chips are not affected. The audit strips the county's marks
+  (`data/qa/allowlist.json`, `strip` > `montgomery`). Still keyword-tiered:
+  nutritional labelling scores 5 points and pests, running water, ill
+  workers and toxic substances 1, a grading question not yet put to the
+  owner. Tests: `tests/test_moco_places.py`, `tests/test_jev_reader.py`.
 - **Fairfax County VA is read from one report PDF per inspection, dated in
   Eastern time** (2026-12-10). `fetch_fairfax` reads the county's ArcGIS
   layers (layer 0 places, layer 1 inspections since December 2024, routine

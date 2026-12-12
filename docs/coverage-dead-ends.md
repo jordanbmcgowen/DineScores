@@ -154,6 +154,8 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Harford County MD | Posts a monthly PDF of inspections; a percentage score only since October 2026 (one month so far). The October report reads as text: 97 visits, 48 Comprehensive ones with a score, which on the site's bands would be A 11, B 23, C 7, F 6. Buildable once a second month shows the layout holds; how the percentage maps to a grade is Jordan's call (13% F on one month). | 2026-12-12 | 2027-01-12 |
 | Howard County MD | Inspections sit in Accela Citizen Access behind its sign-in page. Not probed further. | 2026-12-12 | 2027-06-12 |
 | St. Mary's County MD | Inspection reports by records request only; nothing online. | 2026-12-12 | 2027-06-12 |
+| Frederick County MD | The health department posts no inspection results online; the local newspaper prints monthly lists the department sends it. No dataset, portal or report archive found. | 2026-12-12 | 2027-06-12 |
+| Carroll County MD | Inspection reports by Maryland Public Information Act request only; nothing online. | 2026-12-12 | 2027-06-12 |
 | Highland Park TX | Publishes nothing (scores page empty, archive holds minutes only). | 2026-12-10 | 2027-06-10 |
 | Connecticut outside Chatham | Fairfield: monthly scanned PDFs; Naugatuck Valley and Northeast District: scanned reports. Candidates for reading images. | 2026-12-07 | 2027-01-07 |
 | Massachusetts outside Cambridge | Every town tried as a Tyler host and path; no Socrata sets. | 2026-12-03 | 2027-06-03 |
