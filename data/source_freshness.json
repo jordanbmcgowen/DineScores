@@ -479,6 +479,16 @@
    },
    "latest": "2026-12-04"
   },
+  "Galveston County TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2026-10-28 (45d old); nothing newer published",
+    "latest": "2026-10-28",
+    "records": 15903,
+    "status": "ok"
+   },
+   "latest": "2026-10-28"
+  },
   "Garland": {
    "last_run": {
     "at": "2026-12-10",
@@ -1577,8 +1587,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T150258Z_weekly.jsonl.gz",
-  "counted_notes": 199,
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -1589,51 +1598,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1459,
-    "regex": 13885
+    "jev": 0,
+    "regex": 0
    },
    "summary": {
-    "jev": 13654,
-    "regex": 1690
+    "jev": 0,
+    "regex": 0
    }
   },
-  "distinct_texts": 11450,
-  "elapsed_s": 97.1,
+  "distinct_texts": 0,
+  "elapsed_s": 0.7,
   "f_vs_regex": {
-   "agree": 4528,
-   "jev_only": 10,
-   "regex_only": 1
+   "agree": 0,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 15344,
-  "lines_with_judgment": 15344,
+  "lines": 0,
+  "lines_with_judgment": 0,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 10,
-   "hazard_not_asked": 9906,
-   "hazard_verified_alone": 291,
-   "input_tokens": 14593101,
-   "latency_max": 0.4243936538696289,
-   "latency_total": 133.31964945793152,
-   "lines_asked": 11406,
-   "lines_cached": 44,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 11406,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 4137952,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 1500,
-    "summary": 11406
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 1242
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 5709,
-  "records_with_violations": 4539,
+  "records": 15903,
+  "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2881,6 +2890,10 @@
   "Gallatin City-County Health Department": {
    "group": "Gallatin County",
    "latest": "2026-12-04"
+  },
+  "Galveston County Health District": {
+   "group": "Galveston County TX",
+   "latest": "2026-10-28"
   },
   "Garland Health Inspections": {
    "group": "Garland",
