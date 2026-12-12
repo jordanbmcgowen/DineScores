@@ -188,6 +188,15 @@ export const DETAILS_SOURCES = [
     url: 'https://princetontx.gov/296/Submit-an-Open-Records-Request',
   },
   {
+    // Corinth's yearly score file: each visit's score and date, no findings
+    sources: ['City of Corinth Health Inspections'],
+    urlPrefix: 'https://corinthtx.gov/2921/',
+    how: 'request',
+    agency: 'the City of Corinth',
+    channel: 'a public information request',
+    url: 'https://corinthtx.justfoia.com/publicportal/home/newrequest',
+  },
+  {
     // Grand Prairie's list: each place's latest letter and date, no findings
     sources: ['City of Grand Prairie Health Inspections'],
     urlPrefix: 'https://grandprairie-tx.healthinspections.us/',

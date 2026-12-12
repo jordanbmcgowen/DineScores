@@ -28,6 +28,7 @@ test('falls back to the source URL', () => {
   assert.equal(detailsSource({ url: 'https://gchdanalytics.my.site.com/gchdForms/s/gchdinspectionsearch' }).agency, 'the Galveston County Health District');
   assert.equal(detailsSource({ url: 'https://princetontx.gov/197/Restaurant-Health-Inspection-Scores' }).agency, 'the City of Princeton');
   assert.equal(detailsSource({ source: 'City of Grand Prairie Health Inspections' }).url, 'https://cityofgrandprairietx.nextrequest.com/');
+  assert.equal(detailsSource({ url: 'https://corinthtx.gov/2921/Building-Services' }).agency, 'the City of Corinth');
 });
 
 test('a source that publishes findings, or none at all, is null', () => {
