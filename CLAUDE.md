@@ -147,6 +147,8 @@ and Huntsville TX (the city's monthly inspection lists, dated to the
 month, since 2026-12-12)
 and Midlothian TX (the city's cumulative score report, since 2026-12-12)
 and Celina TX (the city's Inspector A score page, since 2026-12-12)
+and Prosper TX (the town's monthly Development Services report, dated to
+the month, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4444,6 +4446,52 @@ read yet. The ones worth building next:
   header or under `CEL_MIN_ROWS` (30) scored rows raises; nothing is held.
   First read: 95 inspections at 51 places since 2025-07, A 94, B 1. Tests:
   `tests/test_celina.py`.
+- **Prosper TX publishes one report a month with no day; its visits are
+  dated on the month's last day and the site shows the month alone.**
+  `fetch_prosper` (`PRS_`, group 'Prosper TX', slug `prosper`, Sundays,
+  2026-12-12) reads the town's CivicPlus archive (prospertx.gov/Archive.aspx?
+  AMID=40; robots.txt asks 10 s between requests, `PRS_DELAY`) for the
+  "Development Services (Monthly) Report <Month> <Year>" links (titled a few
+  ways, `PRS_REPORT_RE`; 46 from December 2022, none for November and
+  December 2023), then the reports whose month ends in the window and the
+  one before it (for a reprint and a closure it reopens). Each report's
+  "Health ... Inspection Results" table has a row per visit: Business Name,
+  Business Type, Address / Event Name, the inspection type or the town's
+  0-100 score, and Pass/Fail. The tables are Calibri as a Type0 font placed
+  by TJ kerning, read with Sugar Land's `_sgl_page_runs` and the fonts' own
+  widths (`cid_widths=True`, `_pdf_cid_widths`; at the old 500-unit default
+  words broke mid-way); Calibri's 'ti', 'ft' and 'tt' ligatures have no
+  ToUnicode entry and are filled in (`PRS_LIGATURES`). Rows are the bands
+  between the table's rules, else clusters of the Business Type column's
+  lines; a run in no row, or a table with no score header, leaves the report
+  unread (held, group red). A row with a number ships ('Routine', the town's
+  score; no findings are published, the card links the town's JustFOIA
+  portal, `src/detailsRequest.js`). A closure written in the score or
+  Pass/Fail cell caps it at 65; an unscored 'Complaint Inspection/Closure'
+  ships as an F at 65; the first re-opening, or else the first follow-up or
+  final inspection that passed after the closure, ships as the
+  `cleared_to_reopen` follow-up (a C by `score_reopenings`). 'Remained
+  Closed', fires (an electrical fire and the re-opening after it),
+  preliminary, complaint, courtesy and pool visits ship nothing. June 2026's
+  report reprints May's table (`PRS_REPRINT_SHARE`): skipped. Business types
+  are a whitelist (`PRS_SHIP_TYPES`: restaurants, bakeries, groceries,
+  convenience stores, school kitchens tagged school, day cares tagged
+  childcare). A school's counters share the school's id ('Prosper HS - Main
+  Kitchen', 'Richland High School: Union Coffee') when they sit at its house
+  number AND street word (`_prs_street_word`: Folsom at 800 Somerville is not
+  Windsong at 800 Copper Canyon); concession stands, the gym, culinary
+  classes and the district's catering kitchen go. A store's counter ships
+  under its brand ('Target: Starbucks'), a department under its place.
+  Liquor stores typed as convenience stores, Popshelf and Pinspiration go by
+  name. Streets are written many ways (`_prs_street`), and rows of one house
+  number that are one business (`_prs_same_place`: 'Crumbl' / 'Crumbl
+  Cookies' at one street and suite) take the newest month's name and the
+  most common street. Records are dated on the month's last day (today if
+  sooner) and `src/datePrecision.js` shows the month alone. No ZIP or point
+  (geocoded), metro 'DFW'. Every run re-reads `PRS_REREAD_DAYS` (75). First
+  read (all 46 reports): 412 inspections at 163 places, A 300, B 77, C 20,
+  F 8 (the eight closures). Tests: `tests/test_prosper.py` (a synthetic
+  Calibri PDF).
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page

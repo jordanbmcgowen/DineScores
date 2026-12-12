@@ -63,6 +63,14 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Waxahachie TX | Nothing online. | 2026-12-12 | 2027-06-12 |
 | Granbury TX | News releases naming places, no addresses or scores table. | 2026-12-12 | 2027-06-12 |
 | Brownsville, McAllen, Edinburg, Harlingen, Hidalgo County TX | Nothing online. | 2026-12-12 | 2027-06-12 |
+| Euless TX | The city's site answers an Akamai 403 to a cloud container: not worked around. | 2026-12-12 | 2027-03-12 |
+| Texarkana TX | No scores posted; inspection records only through the MyGov request system. | 2026-12-12 | 2027-06-12 |
+| Cibolo TX | Letter grades with no inspection dates. | 2026-12-12 | 2027-03-12 |
+| Cedar Hill TX | The city's inspection page lists no scores. | 2026-12-12 | 2027-06-12 |
+| Lufkin / Angelina County TX | Scores appear only in the newspaper. | 2026-12-12 | 2027-06-12 |
+| Mansfield TX | Inspections live in the OpenGov permitting portal; no public score list. | 2026-12-12 | 2027-06-12 |
+| Missouri City TX | The city's site answers a Cloudflare challenge and its robots.txt disallows ClaudeBot. | 2026-12-12 | 2027-06-12 |
+| Murphy TX | Lists names and the month only: no scores or addresses. | 2026-12-12 | 2027-03-12 |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
@@ -135,3 +143,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Huntsville TX | 2026-12-12 | The city's monthly routine and re-inspection lists (PDF): the score and findings of every visit since December 2025, dated to the month. |
 | Midlothian TX | 2026-12-12 | The city's cumulative score report PDF (every visit since 2023). |
 | Celina TX | 2026-12-12 | The city's Inspector A score page (current and previous visit). |
+| Prosper TX | 2026-12-12 | The town's monthly Development Services report PDFs: a score per visit since December 2022, dated to the month. |

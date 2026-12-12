@@ -44422,6 +44422,551 @@ def fetch_celina(since_date=None, limit=None):
     return records
 
 
+# ─── PROSPER, TX (the town's monthly Development Services report) ───────────
+# The Town of Prosper (Collin and Denton counties, about 45,000 people)
+# inspects its own food businesses and posts one PDF a month in its CivicPlus
+# archive (PRS_ARCHIVE, "Development Services Monthly Report <Month> <Year>",
+# written a few ways; 46 reports from December 2022, none for November and
+# December 2023). Each report is the
+# department's whole month: permits, then a table "Health ... Inspection
+# Results" with a row per visit: Business Name, Business Type, Address /
+# Event Name, the inspection type or the score, and Pass/Fail. The table
+# prints no day: every visit is dated the month's last day (or today if
+# sooner) and the site shows the month alone (src/datePrecision.js). The
+# footnote says routine inspections are scored 0-100 on the State's 3 / 2 / 1
+# point deductions and that certificate-of-occupancy, temporary, mobile and
+# pool visits are not scored: a row with a number ships ('Routine'), with the
+# town's score; no finding is published (the card links the town's JustFOIA
+# portal, src/detailsRequest.js). A score or Pass/Fail cell saying the place
+# was closed ('66/Temporary Closure', 'Fail (Restaurant Closure)', 'Temp
+# Closure/Fail') caps it at 65, an F; an unscored 'Complaint Inspection/
+# Closure' ships as an F at 65 too (a closure tied to an inspection), and the
+# first explicit re-opening ('Follow Up/Re-Opened', 'Pass (Restaurant
+# Re-Opened)') or, failing one, the first follow-up or final inspection that
+# passed after the closure ships as the clearance to reopen (scored as a C by
+# `score_reopenings`); a later scored visit ends the closure. 'Remained
+# Closed', fires ('Imminent Health Hazard (Fire)', 'Electrical Fire/
+# Closure' and the re-opening after it), preliminary,
+# complaint, courtesy and pool visits ship nothing. The tables are Calibri
+# (Type0) text placed by TJ kerning, read with Sugar Land's run reader with
+# the fonts' own widths (`cid_widths`); Calibri's 'ti', 'ft' and 'tt'
+# ligatures have no ToUnicode entry ('Roune', 'Soball', 'Plaers') and are
+# filled in (PRS_LIGATURES).
+# Header words may be separate runs ('Business' 'Name'). Rows are the bands
+# between the table's rules where it has them, else clusters of the Business
+# Type column's lines; a text run that sits in no row leaves the report
+# unread. June 2026's report reprints May's table (PRS_REPRINT_SHARE of its
+# rows): skipped and logged. Business types are a whitelist (PRS_SHIP_TYPES):
+# restaurants, bakeries, groceries, convenience stores, school kitchens
+# (tagged school) and day cares (childcare); pools, splash pads, concession
+# stands, temporary and seasonal vendors, liquor stores and hotels ship
+# nothing. A school's counters share the school's id ('Prosper HS - Main
+# Kitchen', 'Richland High School: Union Coffee'; 'HS' is High School, 'Rucker
+# Elem' Rucker Elementary School) and its concession stands, culinary
+# classes, gym, natatorium and the district's catering kitchen go
+# (PRS_NOT_KITCHEN_RE). A store's counter ships under the counter's brand
+# ('Target: Starbucks', 'HEB: Tokyo Gardens Catering'), a brand inside a store
+# under the brand ("Dunkin' Donuts - Walmart"), a department under its place
+# ('Fourteen Eighteen Coffeehouse: Bakery'). Liquor stores typed as
+# convenience stores, Popshelf and Pinspiration go by name, with the Rosenberg
+# / Greenville rules (`_citytbl_name_ships`: hotels, pharmacies, canteens).
+# Streets are written many ways ('5720 W. University Drive. Unit: 10', '1191
+# Gates PKWY STE#300'): `_prs_street` makes one spelling, and rows of one
+# house number whose names are one business (`_hvl_same_place`, or the same
+# with 'of Prosper' out: 'Kindercare of Prosper' / 'Prosper Kinder Care') take
+# the newest month's name and street. No ZIP or point (geocoded), metro 'DFW'.
+# Every run reads the archive page, the reports whose month ends in the window
+# (never later than PRS_REREAD_DAYS ago) and the one before it (for a reprint
+# and a closure it reopens); a report that does not download or read holds
+# its month and turns the group red.
+PRS_GROUP = 'Prosper TX'
+PRS_SOURCE = 'Town of Prosper Health Inspections'
+PRS_BASE = 'https://prospertx.gov'
+PRS_ARCHIVE = PRS_BASE + '/Archive.aspx?AMID=40'
+PRS_DELAY = 10.0                       # robots.txt Crawl-delay
+PRS_HISTORY_START = '2022-12-01'       # the archive's first report
+PRS_REREAD_DAYS = 75
+PRS_TEST_WINDOW_DAYS = 90
+PRS_MIN_REPORTS = 25                   # 46 linked on 2026-12-12
+PRS_REPRINT_SHARE = 0.8
+PRS_MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september',
+              'october', 'november', 'december')
+PRS_LINK_RE = re.compile(
+    r'<a\b[^>]*href="(?:https?://(?:www\.)?prospertx\.gov)?/?Archive\.aspx\?ADID=(?P<id>\d+)"[^>]*>'
+    r'(?P<text>.*?)</a>', re.I | re.S)
+PRS_REPORT_RE = re.compile(r'\b(?:development services(?: monthly)? report|monthly development report)\s*[-–—:]?\s*'
+                           r'(?P<month>' + '|'.join(PRS_MONTHS) + r')\s+(?P<year>20\d\d)\b', re.I)
+PRS_HEADERS = {'business name': 'name', 'business type': 'type', 'address / event name': 'addr',
+               'pass/fail': 'pf'}
+PRS_SCORE_HEAD_RE = re.compile(r'(?:score|inspectio|purpose\s*$)', re.I)
+PRS_NOTE_RE = re.compile(r'^\s*(?:note\b|a score is not assessed)', re.I)
+PRS_FOOTER_ROW = -35.0                 # the page footer's row and below
+PRS_HEAD_GAP = 20.0                    # the score header's lines sit within this of the type header
+PRS_LINE_GAP = 20.0                    # lines of one row's type cell are closer than this
+PRS_FAR = 25.0                         # a run this far from every row (no rules) is in none
+PRS_LIGATURES = {(b'Calibri', 415): 'ti', (b'Calibri', 332): 'ft', (b'Calibri', 425): 'tt'}
+PRS_TEXT_LIGATURES = str.maketrans({'\ufb00': 'ff', '\ufb01': 'fi', '\ufb02': 'fl', '\ufb03': 'ffi', '\ufb04': 'ffl',
+                                    '\u2010': '-', '\u2011': '-'})
+PRS_SHIP_TYPES = {'restaurant': None, 'bakery': None, 'grocery store': None, 'grocery store/bbq': None,
+                  'convenience store': None, 'restaurant/convenience store': None,
+                  'school': 'school', 'restaurant/school': 'school',
+                  'daycare': 'childcare', 'childcare': 'childcare'}
+PRS_SCORE_RE = re.compile(r'^\s*(\d{1,3})(?!\w)')
+PRS_CLOSED_RE = re.compile(r'clos', re.I)
+PRS_STILL_CLOSED_RE = re.compile(r'remained\s+closed', re.I)
+PRS_FIRE_RE = re.compile(r'\bfire\b', re.I)
+PRS_REOPEN_RE = re.compile(r'\bre-?\s*open', re.I)
+PRS_COMPLAINT_RE = re.compile(r'complaint', re.I)
+PRS_CLEARING_RE = re.compile(r'follow|final', re.I)
+PRS_SPLIT_RE = re.compile(r'^(?P<head>.*?\S)\s*(?::\s*|\s[-–—]\s+|\s?[–—]\s*)(?P<tail>\S.*)$')
+PRS_SCHOOL_SPLIT_RE = re.compile(r'^(?P<head>.*?\S)\s*(?::\s*|\s+[-–—]\s*|[-–—]\s+)(?P<tail>\S.*)$')
+PRS_COMPANY_SPLIT_RE = re.compile(r'^(?P<head>.*?\b(?:inc|llc|lp|corp)\.?)\s*/\s*(?P<tail>\S.*)$', re.I)
+PRS_STORE_RE = re.compile(r'^(?:kroger|wal-?mart|target|h-?e-?b|costco|tom thumb|sprouts|whole foods|albertsons|'
+                          r'market street)\b', re.I)
+PRS_SCHOOL_WORD_RE = re.compile(r'\b(?:high school|middle school|elementary|academy|school)\b', re.I)
+PRS_ISD_RE = re.compile(r'^\w+\s+isd$|^p\s*isd$', re.I)
+# Not a school's kitchen: concession stands, the gym and arenas, culinary
+# classes, the natatorium and its booster club, the district's catering
+# kitchen and programming building
+PRS_NOT_KITCHEN_RE = re.compile(r'concession|\barena\b|baseball|softball|football|stadium|\bturf\b|\bgym\b|'
+                                r'culinary|catering kitchen|district programming|natatorium|aquatic|booster',
+                                re.I)
+PRS_BARE_DEPT_RE = re.compile(r'^(?:cafeteria|kitchen|main kitchen)$', re.I)
+PRS_EXCLUDED_NAME_RE = re.compile(r'\b(?:liquor\w*|pop\s*shelf|pinspiration|fossil creek)\b', re.I)
+PRS_BRANDS = ((re.compile(r"\bStarbuck\s*['’]\s*s\b", re.I), 'Starbucks'),
+              (re.compile(r"^Dunkin['’]?(?:\s+Donuts)?$", re.I), "Dunkin'"),
+              (re.compile(r'^Wal-?Mart(?:\s+Stores?)?(?:\s+Texas)?(?:,?\s+LLC)?(?:\s*#\s*\d+)?$', re.I), 'Walmart'))
+PRS_SCHOOL_TAIL_RE = re.compile(r'^(?P<head>.*?\b(?:high school|middle school|elementary(?: school)?)\b)\s+'
+                                r'(?!school\b)(?P<tail>\S.*)$', re.I)
+PRS_PROSPER_RE = re.compile(r'\b(?:of\s+)?prosper\b', re.I)
+PRS_STREET_TYPES = {'drive': 'Dr', 'road': 'Rd', 'street': 'St', 'boulevard': 'Blvd', 'parkway': 'Pkwy',
+                    'trail': 'Trl', 'lane': 'Ln', 'avenue': 'Ave'}
+
+
+def _prs_get(session, url, binary=False):
+    """GET the archive page or one report (None on 404 or after three
+    tries), then wait PRS_DELAY seconds."""
+    for attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(PRS_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+            elif r.status_code == 404:
+                return None
+        except requests.RequestException:
+            time.sleep(PRS_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _prs_reports(page):
+    """The archive's monthly reports: [(month 'YYYY-MM', document id,
+    address)], oldest first, the newest upload of a month once."""
+    best = {}
+    for m in PRS_LINK_RE.finditer(page or ''):
+        text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group('text'))).split())
+        r = PRS_REPORT_RE.search(text)
+        if not r:
+            continue
+        month = f"{r.group('year')}-{PRS_MONTHS.index(r.group('month').lower()) + 1:02d}"
+        doc = int(m.group('id'))
+        best[month] = max(best.get(month, 0), doc)
+    return [(month, doc, f'{PRS_BASE}/Archive.aspx?ADID={doc}') for month, doc in sorted(best.items())]
+
+
+def _prs_cell(runs):
+    """A cell's text: runs on one line joined (with no space where one ends
+    where the next begins), lines joined with a space, a word broken with a
+    hyphen at a line's end joined again ('In-' / 'spection')."""
+    lines = []
+    for r in sorted(runs, key=lambda r: (r[0], r[1])):
+        if lines and abs(lines[-1][0] - r[0]) < 2.0:
+            lines[-1][1].append(('' if abs(r[1] - lines[-1][2][3]) < 1.5 else ' ') + r[2])
+            lines[-1][2] = r
+        else:
+            lines.append([r[0], [r[2]], r])
+    text = ''
+    for _row, parts, _last in lines:
+        line = ''.join(parts).translate(PRS_TEXT_LIGATURES).strip()
+        if re.search(r'[A-Za-z]-$', text) and re.match(r'[a-z]', line):
+            text = text[:-1] + line                     # 'In-' / 'spection'
+        elif re.search(r'[A-Za-z]-$', text) and re.match(r'[A-Z]', line):
+            text = text + line                          # 'Tex-' / 'Mex'
+        else:
+            text = (text + ' ' + line).strip()
+    return ' '.join(text.split())
+
+
+def _prs_phrases(runs):
+    """Runs on one line a word gap apart joined: some reports print each
+    header word as its own run ('Business' 'Name')."""
+    out = []
+    for r in sorted(runs, key=lambda r: (round(r[0], 1), r[1])):
+        if out and abs(out[-1][0] - r[0]) < 0.6 and 0 <= r[1] - out[-1][3] < 8:
+            p = out[-1]
+            out[-1] = (p[0], p[1], p[2].rstrip() + ' ' + r[2].strip(), r[3])
+        else:
+            out.append((r[0], r[1], r[2].strip(), r[3]))
+    return out
+
+
+def _prs_rows(pdf):
+    """(rows, unread): the inspection table's rows, each a dict of name,
+    type, addr, score and pf (the cells' text), in the report's order, and
+    what did not read ('no header' pages, runs in no row)."""
+    objs = _sgl_objects(pdf)
+    fonts = _pdf_fonts(objs, simple_tounicode=True)
+    for num, (cmap, _bold) in fonts.items():
+        if isinstance(cmap, dict) and not isinstance(cmap, _PdfByteMap):
+            for (family, code), text in PRS_LIGATURES.items():
+                if family in objs.get(num, b'') and code not in cmap:
+                    cmap[code] = text
+    rows, unread = [], []
+    for pn in _pdf_page_order(objs):
+        rules, runs = _sgl_page_runs(objs, fonts, pn, cid_widths=True)
+        heads = {}
+        for r in _prs_phrases(runs):
+            key = PRS_HEADERS.get(' '.join(r[2].split()).lower())
+            if key and key not in heads:
+                heads[key] = r
+        if 'type' not in heads or 'name' not in heads:
+            continue                                # a page of permits, not inspections
+        score_heads = [r for r in runs if PRS_SCORE_HEAD_RE.match(r[2].strip())
+                       and abs(r[0] - heads['type'][0]) < PRS_HEAD_GAP]
+        if not score_heads or 'pf' not in heads or 'addr' not in heads:
+            unread.append(('no header', pn))
+            continue
+        top = max(r[0] for r in score_heads + list(heads.values()))
+        centre = [r for r in score_heads if r[2].strip().lower().startswith('inspectio')] or score_heads
+        centres = {k: (heads[k][1] + heads[k][3]) / 2 for k in ('name', 'type', 'addr', 'pf')}
+        centres['score'] = (centre[0][1] + centre[0][3]) / 2
+
+        def column(r):
+            mid = (r[1] + r[3]) / 2
+            return min(centres, key=lambda k: abs(centres[k] - mid))
+        bottom = min([r[0] for r in runs if r[0] > top and PRS_NOTE_RE.match(r[2])] + [PRS_FOOTER_ROW])
+        data = [r for r in runs if top + 3 < r[0] < bottom - 1 and r[2].strip()]
+        lines = sorted(set(y for y in rules if top < y < bottom - 1))
+        banded = len(lines) >= 3
+
+        def band(y):
+            return sum(1 for line in lines if line < y) if banded else 0
+        groups = defaultdict(list)
+        for r in sorted((r for r in data if column(r) == 'type'), key=lambda r: r[0]):
+            b = band(r[0])
+            if groups[b] and r[0] - groups[b][-1][-1] < PRS_LINE_GAP:
+                groups[b][-1].append(r[0])
+            else:
+                groups[b].append([r[0]])
+        anchors = sorted(((b, (g[0] + g[-1]) / 2) for b in groups for g in groups[b]), key=lambda a: a[1])
+        cells = [defaultdict(list) for _ in anchors]
+        for r in data:
+            b = band(r[0])
+            near = [i for i, (ab, _mid) in enumerate(anchors) if ab == b]
+            if not near:
+                unread.append(('in no row', r[2], round(r[0], 1)))
+                continue
+            i = min(near, key=lambda i: abs(anchors[i][1] - r[0]))
+            if not banded and abs(anchors[i][1] - r[0]) > PRS_FAR:
+                unread.append(('in no row', r[2], round(r[0], 1)))
+                continue
+            cells[i][column(r)].append(r)
+        rows.extend({k: _prs_cell(c.get(k, [])) for k in ('name', 'type', 'addr', 'score', 'pf')} for c in cells)
+    return rows, unread
+
+
+def _prs_type(text):
+    """'Restaurant / School' -> 'restaurant/school', 'Grocery Stroe' -> 'grocery store'."""
+    t = re.sub(r'\s*/\s*', '/', ' '.join((text or '').lower().split())).strip(' -')
+    return t.replace('stroe', 'store')
+
+
+def _prs_street(raw):
+    """One spelling of a street: periods and commas out, a unit as 'Ste N'
+    ('Unit: 10', 'STE#300', '#60'), East / West / North / South after the
+    number as a letter, the street's type word abbreviated, title case."""
+    s = ' '.join((raw or '').replace('.', ' ').replace(',', ' ').split())
+    s = re.sub(r'\s*\b(?:unit|suite|ste)\b\s*[:#]?\s*|\s*#\s*', ' Ste ', s, flags=re.I)
+    s = ' '.join(re.sub(r'\bSte(?:\s+Ste)+\b', 'Ste', s).split())     # 'STE#300'
+    s = re.sub(r'^(\d+\s+)(east|west|north|south)\b', lambda m: m.group(1) + m.group(2)[0].upper(), s, flags=re.I)
+    s = re.sub(r'\b(' + '|'.join(PRS_STREET_TYPES) + r')\b(?=(?:\s+Ste\s+\S+)?$)',
+               lambda m: PRS_STREET_TYPES[m.group(1).lower()], s, flags=re.I)
+    return _wm_title(s.upper(), road_codes=True)
+
+
+def _prs_split(name, pattern):
+    m = pattern.match(name)
+    return (m.group('head').strip(), m.group('tail').strip()) if m else (name, '')
+
+
+def _prs_name(raw, kind):
+    """(name, counter or '', why not) of a row's Business Name (see the
+    section notes); name None when the row ships nothing."""
+    s = ' '.join((raw or '').split())
+    if kind == 'school':
+        if PRS_NOT_KITCHEN_RE.search(s):
+            return None, '', 'school concession stand, gym or class kitchen'
+        head, tail = _prs_split(s, PRS_SCHOOL_SPLIT_RE)
+        if PRS_ISD_RE.match(head) and tail and PRS_SCHOOL_WORD_RE.search(re.sub(r'\bElem\b', 'Elementary', tail)):
+            head, tail = _prs_split(tail, PRS_SCHOOL_SPLIT_RE)      # 'Prosper ISD- Rucker Elem'
+        head = re.sub(r'\bHS\b', 'High School', head)
+        if not tail:
+            head, tail = _prs_split(head, PRS_SCHOOL_TAIL_RE)       # 'Walnut Grove High School Greens to Grains'
+        name = re.sub(r'\bHS\b', 'High School', head)
+        name = re.sub(r'\bMS\b', 'Middle School', name)
+        name = re.sub(r'\bElem\b\.?', 'Elementary', name)
+        name = re.sub(r'\bElementary$', 'Elementary School', name)
+        if PRS_BARE_DEPT_RE.match(name):
+            return None, '', 'no school named'
+        return _citytbl_name(name), re.sub(r'\bKitch\b-?$', 'Kitchen', tail.strip(' -')), ''
+    s = re.sub(r'(?<=\w)\s+-(?=\w)', '-', s)               # 'Chick -Fil -A', 'H -E-B', 'Tex -Mex'
+    for pattern, brand in PRS_BRANDS:
+        s = pattern.sub(brand, s)
+    dept = ''
+    head, tail = _prs_split(s, PRS_SPLIT_RE)
+    if not tail:
+        head, tail = _prs_split(s, PRS_COMPANY_SPLIT_RE)    # '7 ELEVEN INC/Laredo Taco'
+    if tail:
+        store_head = bool(PRS_STORE_RE.match(head))
+        store_tail = bool(PRS_STORE_RE.match(tail)) and len(tail.split()) <= 3
+        if store_head and CITYTBL_DEPT_RE.search(tail):
+            s, dept = head, tail                        # a store's own department
+        elif store_head:
+            s = tail                                    # 'Target: Starbucks'
+        elif store_tail or CITYTBL_COMPANY_RE.search(tail):
+            s = head                                    # "Dunkin' Donuts - Walmart"
+        elif CITYTBL_DEPT_RE.search(tail):
+            s, dept = head, tail                        # 'Fourteen Eighteen Coffeehouse: Bakery'
+        elif CITYTBL_COMPANY_RE.search(head):
+            s = tail
+    for pattern, brand in PRS_BRANDS:
+        s = pattern.sub(brand, s)
+    name = _citytbl_name(s)
+    if PRS_EXCLUDED_NAME_RE.search(name) or PRS_EXCLUDED_NAME_RE.search(raw or ''):
+        return None, '', 'liquor store or shop with no kitchen (by name)'
+    if kind:                                            # a day care typed as one
+        return name, dept, ''
+    ok, why = _citytbl_name_ships(name, ' '.join((raw or '').split()))
+    return (name, dept, '') if ok else (None, '', why)
+
+
+def _prs_event(row):
+    """What a row is: ('score', score, closed), ('closure', None, True),
+    ('reopen', ...), ('clear', ...) an unscored follow-up or final that
+    passed, or (None, why) for a row that ships nothing."""
+    cells = f"{row['score']} {row['pf']}"
+    if PRS_FIRE_RE.search(cells):
+        return (None, 'a fire, not an inspection')       # 'Electrical Fire/ Closure', 'Pass/Re-opened'
+    closed = bool(PRS_CLOSED_RE.search(cells)) and not PRS_STILL_CLOSED_RE.search(cells)
+    m = PRS_SCORE_RE.match(row['score'])
+    if m and int(m.group(1)) <= 100:
+        return ('score', int(m.group(1)), closed)
+    if PRS_REOPEN_RE.search(cells):
+        return ('reopen', None, False)
+    if closed and PRS_COMPLAINT_RE.search(cells):
+        return ('closure', None, True)
+    if PRS_CLEARING_RE.search(row['score']) and re.match(r'\s*pass', row['pf'], re.I):
+        return ('clear', None, False)
+    return (None, 'not scored: ' + ' '.join(row['score'].lower().split())[:40])
+
+
+def _prs_same_place(a, b, street_a='', street_b=''):
+    """Two names at one house number that are one business: the same key,
+    `_hvl_same_place`, the same with 'of Prosper' / 'Prosper' out, or at one
+    street and suite one name's words the start of the other's ('Crumbl' /
+    'Crumbl Cookies', "Palio's" / "Palio's Pizza Cafe")."""
+    if _sgn_name_key(a) == _sgn_name_key(b) or _hvl_same_place(a, b):
+        return True
+    ca, cb = PRS_PROSPER_RE.sub(' ', a).strip(), PRS_PROSPER_RE.sub(' ', b).strip()
+    if ca and cb and (_sgn_name_key(ca) == _sgn_name_key(cb) or _hvl_same_place(ca, cb)):
+        return True
+    if not street_a or street_a.lower() != street_b.lower():
+        return False
+    wa, wb = ([_sgn_name_key(w) for w in n.split() if _sgn_name_key(w)] for n in (a, b))
+    short, long_ = sorted((wa, wb), key=len)
+    return len(''.join(short)) >= 4 and long_[:len(short)] == short
+
+
+def _prs_street_word(street):
+    """The street's name word: '1001 S Coit Rd' -> 'coit', '800 Somerville' -> 'somerville'."""
+    m = re.match(r'\d+\s+(?:[NSEW]\s+)?(\S+)', street or '')
+    return m.group(1).lower() if m else ''
+
+
+def _prs_results(row, closed):
+    if closed:
+        return 'Closure'
+    pf = row['pf'].strip().lower()
+    return 'Pass' if pf.startswith('pass') else 'Fail' if pf.startswith('fail') else ''
+
+
+def fetch_prosper(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the Town of Prosper's scored inspections, closures and reopenings
+    from its monthly Development Services reports (see the section notes).
+    With a since_date the window never starts later than PRS_REREAD_DAYS
+    ago; without one, the last PRS_TEST_WINDOW_DAYS when `limit` is set
+    (test mode), else every report since PRS_HISTORY_START. Oldest first.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10],
+                    (datetime.now() - timedelta(days=PRS_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=PRS_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else PRS_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {PRS_GROUP} data (since={since}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(PRS_GROUP, 'skipped', 'fetch deadline reached before the archive was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _prs_get(s, PRS_ARCHIVE)
+    if not page:
+        raise RuntimeError(f'{PRS_GROUP}: the report archive did not answer; not shipping')
+    reports = _prs_reports(page)
+    if len(reports) < PRS_MIN_REPORTS:
+        raise RuntimeError(f'{PRS_GROUP}: {len(reports)} monthly reports linked (layout changed?); not shipping')
+    inside = [i for i, (month, _doc, _url) in enumerate(reports)
+              if since <= _hvl_month_day(month, today) <= until]
+    wanted = reports[max(0, inside[0] - 1):inside[-1] + 1] if inside else []
+    skipped = collections_Counter()
+    events, unread, cut, previous = [], [], False, None
+    for month, doc, url in wanted:
+        day = _hvl_month_day(month, today)
+        shipping = since <= day <= until                 # else the report before the window
+        if _past_deadline():
+            cut = cut or shipping
+            if shipping:
+                _hold_freshness(PRS_SOURCE, day, counted=False, key=f'doc:{doc}')
+            continue
+        pdf = _prs_get(s, url, binary=True)
+        try:
+            rows, bad = _prs_rows(pdf) if pdf else (None, ['did not download'])
+        except Exception as e:                          # a PDF the reader cannot parse
+            rows, bad = None, [f'{type(e).__name__}: {e}']
+        if bad or not rows:
+            if shipping:
+                _hold_freshness(PRS_SOURCE, day, key=f'doc:{doc}')
+                unread.append((month, doc, (bad or ['no inspection row'])[:3]))
+            previous = None
+            continue
+        keys = [tuple(r[k].lower() for k in ('name', 'addr', 'score', 'pf')) for r in rows]
+        if previous and sum(k in previous for k in keys) >= PRS_REPRINT_SHARE * len(keys):
+            log.info(f"  {PRS_GROUP}: the {month} report reprints the month before; skipped")
+            continue
+        previous = set(keys)
+        for n, row in enumerate(rows):
+            kind = PRS_SHIP_TYPES.get(_prs_type(row['type']), '-')
+            event = _prs_event(row)
+            name, dept, why = _prs_name(row['name'], kind) if kind != '-' and event[0] else (None, '', '')
+            street = _prs_street(row['addr'])
+            if kind == '-':
+                why = f"type {_prs_type(row['type'])}"[:40]
+            elif event[0] is None:
+                why = event[1]
+            elif name and not re.match(r'\d+\s+\S', street):
+                name, why = None, 'no street'
+            if not name:
+                if shipping:
+                    skipped[why] += 1
+                continue
+            events.append({'month': month, 'day': day, 'n': n, 'url': url, 'shipping': shipping,
+                           'name': name, 'dept': dept, 'street': street, 'raw': row,
+                           'kind': kind or institution_kind(name, state='TX'), 'event': event})
+    # one place per house number and name family; the newest month's most
+    # common spelling (a scored row first, then the report's order) stands
+    spellings = collections_Counter((e['month'], e['name']) for e in events)
+    by_addr = defaultdict(list)
+    for e in sorted(events, key=lambda e: (e['month'], spellings[(e['month'], e['name'])],
+                                           e['event'][0] == 'score', -e['n']), reverse=True):
+        akey = re.match(r'\d+', e['street']).group(0)
+        place = next((pl for pl in by_addr[akey]
+                      if (pl['kind'] == e['kind'] == 'school'            # a school's counters
+                          and _prs_street_word(pl['street']) == _prs_street_word(e['street']))
+                      or _prs_same_place(pl['name'], e['name'], pl['street'], e['street'])), None)
+        if place is None:
+            place = {'name': e['name'], 'street': e['street'], 'kind': e['kind'], 'events': []}
+            by_addr[akey].append(place)
+        place['kind'] = place['kind'] or e['kind']
+        place['events'].append(e)
+    built, reopenings = [], []
+    for place in (pl for places in by_addr.values() for pl in places):
+        streets = collections_Counter(e['street'] for e in place['events'])
+        order = {}
+        for i, e in enumerate(place['events']):          # newest first
+            order.setdefault(e['street'], i)
+        place['street'] = max(streets, key=lambda st: (streets[st], -order[st]))   # '3450 Prairie' once
+        if place['kind'] == 'school' and not PRS_SCHOOL_WORD_RE.search(place['name']):
+            place['name'] = next((e['name'] for e in place['events'] if PRS_SCHOOL_WORD_RE.search(e['name'])),
+                                 place['name'])           # 'Bento Nouveau' at Prosper High School
+        name, street = place['name'], place['street']
+        rid = make_restaurant_id(name, street, 'Prosper')
+        closure = None
+        for e in sorted(place['events'], key=lambda e: (e['month'], e['n'])):
+            what, score, closed = e['event']
+            month_key = e['month'].replace('-', '')
+            rec = {
+                'name': name, 'address': street, 'city': 'Prosper', 'state': 'TX', 'zip': '',
+                'latitude': None, 'longitude': None,
+                'inspection_date': e['day'],
+                'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+                'total_violations': 0, 'violations': [],
+                'source': PRS_SOURCE, 'source_url': e['url'],
+                'metro': 'DFW',
+            }
+            if place['kind']:
+                rec['facility_kind'] = place['kind']
+            if place['kind'] == 'school' and not e['dept'] and not PRS_SCHOOL_WORD_RE.search(e['name']):
+                e['dept'] = e['name']                   # the school's counter, named alone
+            if what in ('score', 'closure'):
+                closure = e if closed else None
+                dept_key = '_' + re.sub(r'[^a-z0-9]', '', e['dept'].lower()) if e['dept'] else ''
+                risk = VERDICT_FAIL_RISK_CAP if score is None else score
+                rec.update({
+                    'original_score': score,
+                    'risk_score': min(risk, VERDICT_FAIL_RISK_CAP) if closed else risk,
+                    'inspection_type': (('Routine' if what == 'score' else 'Complaint')
+                                        + (f" ({e['dept']})" if e['dept'] else '')),
+                    'results': _prs_results(e['raw'], closed),
+                    'source_id': f"prs_{rid}_{month_key}" + ('' if what == 'score' else '_closure') + dept_key,
+                })
+                if e['shipping']:
+                    built.append((rid, e['day'], (rec['risk_score'],), rec))
+            elif what == 'reopen' or (what == 'clear' and closure):
+                closure = None
+                rec.update({'original_score': None, 'risk_score': None,
+                            'inspection_type': 'Follow-up', 'results': 'Cleared to reopen',
+                            'followup_status': REOPENING_STATUS,
+                            'source_id': f'prs_{rid}_{month_key}_reopen'})
+                if e['shipping'] and rec['source_id'] not in {r['source_id'] for r in reopenings}:
+                    reopenings.append(rec)
+    records = _tx_same_day_suffixes(built)
+    records = sorted(records + reopenings, key=lambda r: (r['inspection_date'], r['risk_score'] is None,
+                                                         r['risk_score'] or 0, r['source_id']))
+    for u in unread:
+        log.warning(f"  {PRS_GROUP}: unread report {u}")
+    log.info(f"  {PRS_GROUP}: skipped {dict(skipped)}")
+    newest = max((r['inspection_date'] for r in records), default='')
+    if cut:
+        _set_group_status(PRS_GROUP, 'skipped', 'deadline before every monthly report was read')
+    elif unread:
+        _set_group_status(PRS_GROUP, 'error', f'{len(unread)} monthly reports unread')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not cut:
+        _note_source_lag(PRS_GROUP, newest)
+    log.info(f"{PRS_GROUP}: {len(records)} inspections from {len(inside)} monthly reports "
+             f"(newest {newest or 'none'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -44499,8 +45044,14 @@ _SGL_TOKEN_RE = re.compile(
     rb'|[-+]?(?:\d+\.?\d*|\.\d+)|[A-Za-z\'"][A-Za-z0-9*\'"]*|%[^\r\n]*', re.S)
 
 
-def _sgl_font_widths(objs, body):
-    """code -> advance width (1/1000 em) of a simple font; {} when unknown."""
+def _sgl_font_widths(objs, body, cid=False):
+    """code -> advance width (1/1000 em) of a simple font; {} when unknown.
+    With `cid`, a Type0 font's widths come from its descendant's /W array
+    and its /DW default (1000 when absent) under the key None (Prosper's
+    Calibri tables: without them every glyph advanced half an em and words
+    broke mid-way, 'Comp' + 'liant')."""
+    if cid and re.search(rb'/Subtype\s*/Type0\b', body):
+        return _pdf_cid_widths(objs, body)
     first = re.search(rb'/FirstChar\s+(\d+)', body)
     arr = re.search(rb'/Widths\s*\[(.*?)\]', body, re.S)
     if not arr:
@@ -44510,6 +45061,46 @@ def _sgl_font_widths(objs, body):
         return {}
     return {int(first.group(1)) + i: float(v)
             for i, v in enumerate(re.findall(rb'[-+]?(?:\d+\.?\d*|\.\d+)', arr.group(1)))}
+
+
+def _pdf_cid_widths(objs, body):
+    """A Type0 font's {cid: width}, plus {None: the default width}."""
+    d = re.search(rb'/DescendantFonts\s*\[\s*(\d+)\s+0\s+R', body) or \
+        re.search(rb'/DescendantFonts\s+(\d+)\s+0\s+R', body)
+    desc = objs.get(int(d.group(1)), b'') if d else b''
+    if desc.lstrip().startswith(b'['):                  # an indirect array of one reference
+        ref = re.search(rb'(\d+)\s+0\s+R', desc)
+        desc = objs.get(int(ref.group(1)), b'') if ref else b''
+    dw = re.search(rb'/DW\s+([-+]?(?:\d+\.?\d*|\.\d+))', desc)
+    out = {None: float(dw.group(1)) if dw else 1000.0}
+    ref = re.search(rb'/W\s+(\d+)\s+0\s+R', desc)
+    src = objs.get(int(ref.group(1)), b'') if ref else desc[desc.find(b'/W') + 2:] if re.search(rb'/W\s*\[', desc) else b''
+    toks, depth = [], 0
+    for t in re.findall(rb'\[|\]|[-+]?(?:\d+\.?\d*|\.\d+)', src[src.find(b'['):] if b'[' in src else b''):
+        depth += (t == b'[') - (t == b']')
+        if depth <= 0:                                       # the end of the /W array
+            break
+        toks.append(t)
+    toks = toks[1:]                                          # the array's own '['
+    i = 0
+    while i < len(toks):
+        if toks[i] in (b'[', b']'):
+            i += 1
+            continue
+        c = int(float(toks[i]))
+        if i + 1 < len(toks) and toks[i + 1] == b'[':        # c [w1 w2 ...]
+            j = i + 2
+            while j < len(toks) and toks[j] != b']':
+                out[c] = float(toks[j])
+                c, j = c + 1, j + 1
+            i = j + 1
+        elif i + 2 < len(toks) and b'[' not in toks[i + 1:i + 3] and b']' not in toks[i + 1:i + 3]:
+            for k in range(c, int(float(toks[i + 1])) + 1):   # c1 c2 w
+                out[k] = float(toks[i + 2])
+            i += 3
+        else:
+            break
+    return out
 
 
 def _sgl_mul(m, n):
@@ -44532,11 +45123,13 @@ def _sgl_string_bytes(tok):
                   re.sub(rb'\\\r?\n', b'', tok[1:-1]))
 
 
-def _sgl_page_runs(objs, fonts, pn):
+def _sgl_page_runs(objs, fonts, pn, cid_widths=False):
     """(rules, runs) of one page in reading position: rules are the rows
     (top to bottom) of the table's thin filled rules, runs (row, col, text)
     every text segment, a TJ broken at jumps wider than SGL_GAP_EM. Pages
-    turned with /Rotate 90 (the Bluebeam prints) read like upright ones."""
+    turned with /Rotate 90 (the Bluebeam prints) read like upright ones.
+    `cid_widths` advances a Type0 font's glyphs by their own widths
+    (`_sgl_font_widths`); without it they advance 500 units."""
     body = objs[pn]
     rot = re.search(rb'/Rotate\s+(-?\d+)', body)
     rot = int(rot.group(1)) % 360 if rot else 0
@@ -44577,8 +45170,9 @@ def _sgl_page_runs(objs, fonts, pn):
         fnum = fmap.get(font)
         cmap = fonts.get(fnum, (None, False))[0]
         if fnum not in widths_cache:
-            widths_cache[fnum] = _sgl_font_widths(objs, objs.get(fnum, b''))
+            widths_cache[fnum] = _sgl_font_widths(objs, objs.get(fnum, b''), cid=cid_widths)
         widths = widths_cache[fnum]
+        default_w = widths.get(None, 500.0)
         two = isinstance(cmap, dict) and not isinstance(cmap, _PdfByteMap)
         seg, seg_at, seg_end = [], None, None
 
@@ -44611,7 +45205,7 @@ def _sgl_page_runs(objs, fonts, pn):
                 else:
                     ch = chr(code)
                 seg.append(ch)
-                w = widths.get(code, 500.0)
+                w = widths.get(code, default_w)
                 adv = (w / 1000 * size + tc + (tw if code == 32 and not two else 0)) * th
                 tm = _sgl_mul((1, 0, 0, 1, adv, 0), tm)
                 if ch.strip():
@@ -49638,6 +50232,7 @@ def main():
     (('huntsvilletx',), HVL_GROUP, fetch_huntsville),
             (('midlothian',), MLO_GROUP, fetch_midlothian),
             (('celina',), CEL_GROUP, fetch_celina),
+            (('prosper',), PRS_GROUP, fetch_prosper),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
