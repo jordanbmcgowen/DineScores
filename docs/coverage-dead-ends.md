@@ -95,6 +95,11 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Brazoria County TX | Permitting pages only, no inspection list. | 2026-12-12 | 2027-06-12 |
 | Pecos TX | The newest grade list posted is from December 2022. | 2026-12-12 | 2027-06-12 |
 | Fannin County TX (Bonham) | Monthly letter lists with no inspection dates. | 2026-12-12 | 2027-03-12 |
+| Hunt County TX (Commerce, Quinlan, Caddo Mills) | The Food Service Scores page on the county's new site lists no report; the old host's monthly PDFs (`newtools.cira.state.tx.us/upload/page/3707/`) end in June 2025 and are linked nowhere. | 2026-12-12 | 2027-03-12 |
+| Cameron County TX (unincorporated, San Benito area) | Environmental Health's food pages cover permits only; no score list or reports online. | 2026-12-12 | 2027-06-12 |
+| Jefferson County TX (Nederland, Port Neches, Groves) | Environmental Control's food page covers permits only; reports are posted in each establishment, not online. | 2026-12-12 | 2027-06-12 |
+| Wilson, Chambers, Scurry, Starr and Madison counties TX (Floresville, Mont Belvieu, Anahuac, Snyder, Rio Grande City, Madisonville) | No score list or reports found online (the county sites and a web search). | 2026-12-12 | 2027-06-12 |
+| Andrews County TX | Its PHIMS site (`tx.phims.org/Andrews`) resets every connection from a cloud container; try it from a CI runner (about 18,000 people). | 2026-12-12 | 2027-01-12 |
 | Helotes TX | Scanned monthly summaries, no addresses, newest from 2021. | 2026-12-12 | 2027-06-12 |
 | Levelland, Donna, Clute, Beeville, Dumas, Trophy Club, San Benito, Universal City TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
 | Corinth TX, 2023 and 2024 | Corinth ships from 2025 on; the older yearly files answer 404 on the city's site, and the legacy archive that holds them disallows every robot. | 2026-12-12 | none |
@@ -174,3 +179,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Prosper TX | 2026-12-12 | The town's monthly Development Services report PDFs: a score per visit since December 2022, dated to the month. |
 | Mount Pleasant TX | 2026-12-12 | The city's two score list PDFs (each place's latest visit; visits since December 2024). |
 | Galveston County TX | 2026-12-12 | The Health District's Salesforce search (scores only), every ZIP each week, cut answers split by street; history back to 2016. |
+| San Patricio County TX | 2026-12-12 | The county's monthly report PDF (Bell and Victoria's layout), replaced each month: history builds from the runs. |
+| Princeton TX | 2026-12-12 | The city's score report PDFs since 2021; rows with no address matched to a place by name. |
+| Corinth TX | 2026-12-12 | The city's yearly score PDF (2025 on). |
+| Hardin County TX | 2026-12-12 | The county's monthly free-text report PDFs since January 2025, dated to the month. |
