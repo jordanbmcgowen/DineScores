@@ -3782,9 +3782,19 @@ read yet. The ones worth building next:
   county: 3-5 critical violations is a Conditional, 6+ a Fail). Routine
   and Announced Routine visits only. Unread (dropped, held): fewer than 55
   grid items, more critical items than risk factors out, an unknown
-  rating, no date, an item cited that the form does not have. Some reports
+  rating, no date, an item cited that the form does not have (2026-12-12,
+  after the first history load left 67 unread and 113 without a town:
+  'Failed' caps like Fail; a status left on the form's 'SELECT' ships
+  uncapped on its items; an empty Date box takes the attachment's upload
+  day when the visit times are filled in; an item left unmarked counts as
+  a grid row, and the spring 2025 layout prints the mark after the title;
+  'School Kitchen Routine' is a routine visit; a form not filled in, or
+  one with under `WASH_MIN_MARKS` (10) items marked and no pest or sewage
+  closure, is left out, never held: a car through the wall closed one
+  place). Some reports
   print the street alone: the town comes from the record page's address on
-  the same street, a county address from its ZIP (`WASH_UNINCORPORATED`).
+  the same street (or the same house number and street word: 'Suite 111'
+  and '#111'), a county address from its ZIP (`WASH_UNINCORPORATED`).
   Lines are 'NN: <words>'; with no words the pest and sewage items ship in
   the registered wording. Every run re-reads `WASH_REREAD_DAYS` (21) of
   report stamps; about 3,000 permits are opened each week (~2 requests
