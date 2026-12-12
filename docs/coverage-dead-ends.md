@@ -99,7 +99,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Cameron County TX (unincorporated, San Benito area) | Environmental Health's food pages cover permits only; no score list or reports online. | 2026-12-12 | 2027-06-12 |
 | Jefferson County TX (Nederland, Port Neches, Groves) | Environmental Control's food page covers permits only; reports are posted in each establishment, not online. | 2026-12-12 | 2027-06-12 |
 | Wilson, Chambers, Scurry, Starr and Madison counties TX (Floresville, Mont Belvieu, Anahuac, Snyder, Rio Grande City, Madisonville) | No score list or reports found online (the county sites and a web search). | 2026-12-12 | 2027-06-12 |
-| Andrews County TX | Its PHIMS site (`tx.phims.org/Andrews`) resets every connection from a cloud container; try it from a CI runner (about 18,000 people). | 2026-12-12 | 2027-01-12 |
+| Andrews County TX | Its PHIMS site (`tx.phims.org/Andrews`) resets every connection from a cloud container and from GitHub's ubuntu, macOS and windows runners (probe-sources run 48951462698): it answers only some networks. Not routed around (about 18,000 people). | 2026-12-12 | 2027-03-12 |
 | Helotes TX | Scanned monthly summaries, no addresses, newest from 2021. | 2026-12-12 | 2027-06-12 |
 | Levelland, Donna, Clute, Beeville, Dumas, Trophy Club, San Benito, Universal City TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
 | Corinth TX, 2023 and 2024 | Corinth ships from 2025 on; the older yearly files answer 404 on the city's site, and the legacy archive that holds them disallows every robot. | 2026-12-12 | none |

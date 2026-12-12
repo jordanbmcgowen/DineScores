@@ -4048,6 +4048,15 @@ SA_BASE = 'https://sanantonio-tx.healthinspections.us/san%20antonio/'
 SA_DELAY = 1.2            # between search requests (same pacing as Houston)
 SA_PAGE_SIZE = 10         # facilities per search page (start=1,11,21,...)
 SA_SEARCH_CAP = 100       # the portal never reports more than 100 facilities
+# A day whose search fails is tried once more after this pause, in a fresh
+# session; a second failure ends the search there and the days already read
+# ship (2026-12-12: one failed day, 362 days into a year's backfill, threw
+# away all 11,101 facilities the run had listed).
+SA_RETRY_PAUSE = 90
+# Metro Health moved to a new inspection platform on 2026-11-16 and posts
+# nothing dated from then on this portal; its new public search was not up
+# on 2026-12-12 (sa.gov, Food Establishment Inspections Reports).
+SA_PLATFORM_MOVED = '2026-11-16'
 # Fallback partition for a day that hits the cap: the city's 782xx range plus
 # the suburbs Metro Health inspects; zips seen in results join the pool at
 # run time. A facility with no zip cannot be recovered this way.
@@ -4345,13 +4354,30 @@ def fetch_san_antonio(since_date=None, until_date=None, limit=None, fetch_violat
     raw = []
     newest = ''
     searched_through = None   # last day whose search completed
+    search_failed = ''        # why the search stopped early, if it failed
     day = start
     while day.date() <= end.date():
         if _past_deadline():
             log.warning(f"  San Antonio: fetch deadline reached — stopping search "
                         f"with {len(raw)} facilities")
             break
-        rows = _sa_search_day_partitioned(session, day, zip_pool, stats)
+        try:
+            rows = _sa_search_day_partitioned(session, day, zip_pool, stats)
+        except RuntimeError as exc:
+            log.warning(f"  San Antonio {day:%m/%d}: {exc}; trying the day again in "
+                        f"{SA_RETRY_PAUSE}s in a fresh session")
+            time.sleep(SA_RETRY_PAUSE)
+            session = _sa_session()
+            try:
+                rows = _sa_search_day_partitioned(session, day, zip_pool, stats)
+            except RuntimeError as exc2:
+                # Stop here: the days already searched ship, nothing from
+                # this day on does, so the next run's window starts no later
+                # than this day.
+                search_failed = str(exc2)
+                log.error(f"  San Antonio: {exc2}; stopping the search with "
+                          f"{len(raw)} facilities from the days before")
+                break
         searched_through = day
         new = 0
         for row in rows:
@@ -4379,6 +4405,8 @@ def fetch_san_antonio(since_date=None, until_date=None, limit=None, fetch_violat
         log.info(f"San Antonio: {stats['capped_days']} of {stats['days']} days hit the "
                  f"{SA_SEARCH_CAP} cap; zip partition recovered {stats['recovered_days']}")
     if searched_through is None:
+        if search_failed:
+            raise RuntimeError(search_failed)
         return []
     complete = searched_through.date() >= end.date()
     if not complete:
@@ -4436,7 +4464,9 @@ def fetch_san_antonio(since_date=None, until_date=None, limit=None, fetch_violat
                     'source_id': f"sa_{fac['license_id']}_{insp}", 'metro': '',
                 })
         if complete:
-            _note_source_lag('sanantonio', newest)
+            _sa_note_lag(newest)
+        if search_failed:
+            _set_group_status('sanantonio', 'error', search_failed)
         log.info(f"San Antonio: {len(results)} inspections (search only)")
         return results
 
@@ -4541,6 +4571,12 @@ def fetch_san_antonio(since_date=None, until_date=None, limit=None, fetch_violat
                         f"facilities left undetailed (dropped)")
             _set_group_status('sanantonio', 'skipped',
                               f"fetch deadline reached; {counts['deadline']} facilities not read")
+        if search_failed:
+            # A failed search is the louder outcome: the run goes red.
+            detail = search_failed
+            if counts['deadline']:
+                detail += f"; fetch deadline reached, {counts['deadline']} facilities not read"
+            _set_group_status('sanantonio', 'error', detail)
         log.info(f"San Antonio: {counts['ok']}/{len(order)} estab pages parsed; "
                  f"{len(results)} inspections in window ({counts['page_only']} found only "
                  f"on the facility page, {counts['noscore']} without a score, "
@@ -4549,9 +4585,21 @@ def fetch_san_antonio(since_date=None, until_date=None, limit=None, fetch_violat
     if limit:
         results = results[:limit]
     if complete:
-        _note_source_lag('sanantonio', newest)
+        _sa_note_lag(newest)
+    if search_failed and not facilities:
+        _set_group_status('sanantonio', 'error', search_failed)
     log.info(f"San Antonio: {len(results)} inspections")
     return results
+
+
+def _sa_note_lag(newest):
+    """The source-lag note, naming Metro Health's platform move when the
+    portal's newest row is from before it."""
+    _note_source_lag('sanantonio', newest)
+    if newest and newest < SA_PLATFORM_MOVED and 'sanantonio' in _GROUP_NOTES:
+        _GROUP_NOTES['sanantonio'] += (
+            f"; Metro Health moved to a new platform on {SA_PLATFORM_MOVED} and "
+            f"posts nothing newer on this portal")
 
 
 # ─── WASHINGTON DC (Tyler healthinspections.us portal) ──────────────────────

@@ -380,6 +380,60 @@ class FetchTests(unittest.TestCase):
             'licenseID=1778101&inspectionID=4320271'))
         self.assertTrue(all(r['risk_score'] == 100 and r['violations'] == [] for r in results))
 
+    def failing_portal(self, pages, fail_days, failures_per_day):
+        """The portal, but the search for each day in fail_days answers
+        nothing for its first failures_per_day requests."""
+        inner = self.portal(pages)
+        self.search_tries = {}
+
+        def fake(session, method, url, **kw):
+            if 'search.cfm' in url:
+                day = url.split('&sd=', 1)[1].split('&', 1)[0]
+                if day in fail_days:
+                    self.search_tries[day] = self.search_tries.get(day, 0) + 1
+                    if self.search_tries[day] <= failures_per_day:
+                        return None
+            return inner(session, method, url, **kw)
+        return fake
+
+    def test_failed_search_day_ships_the_days_before(self):
+        # 10/02 fails on both tries: the search stops there, the facilities
+        # listed for 09/30 and 10/01 ship (their 10/01 inspections), nothing
+        # dated 10/02 or later, and the group goes red.
+        dp._GROUP_STATUS.pop('sanantonio', None)
+        self.addCleanup(dp._GROUP_STATUS.pop, 'sanantonio', None)
+        pages = {'1777343': 'estab_clean.html'}
+        fake = self.failing_portal(pages, {'10/02/2026'}, 99)
+        with mock.patch.object(dp, '_tyler_request', fake):
+            results = dp.fetch_san_antonio(since_date='2026-09-30', until_date='2026-10-03')
+        self.assertEqual([r['source_id'] for r in results], ['sa_1777343_4320270'])
+        self.assertEqual(self.search_tries['10/02/2026'], 2)
+        self.assertNotIn('10/03/2026', self.search_tries)
+        status, detail = dp._GROUP_STATUS['sanantonio']
+        self.assertEqual(status, 'error')
+        self.assertIn('10/02/2026', detail)
+
+    def test_a_day_that_fails_once_is_read_again(self):
+        dp._GROUP_STATUS.pop('sanantonio', None)
+        self.addCleanup(dp._GROUP_STATUS.pop, 'sanantonio', None)
+        pages = {'1777343': 'estab_clean.html'}
+        fake = self.failing_portal(pages, {'10/01/2026'}, 1)
+        with mock.patch.object(dp, '_tyler_request', fake):
+            results = dp.fetch_san_antonio(since_date='2026-10-01', until_date='2026-10-01')
+        self.assertEqual([r['source_id'] for r in results], ['sa_1777343_4320270'])
+        self.assertNotIn('sanantonio', dp._GROUP_STATUS)
+
+    def test_first_day_failing_raises(self):
+        fake = self.failing_portal({}, {'10/01/2026'}, 99)
+        with mock.patch.object(dp, '_tyler_request', fake):
+            with self.assertRaises(RuntimeError):
+                dp.fetch_san_antonio(since_date='2026-10-01', until_date='2026-10-02')
+
+    def test_lag_note_names_the_platform_move(self):
+        dp._GROUP_NOTES.pop('sanantonio', None)
+        dp._sa_note_lag('2026-11-10')
+        self.assertIn('new platform on 2026-11-16', dp._GROUP_NOTES['sanantonio'])
+
     def test_limit_caps_facilities(self):
         pages = {'1777343': 'estab_clean.html', '1778101': 'estab_clean.html'}
         with mock.patch.object(dp, '_tyler_request', self.portal(pages)):

@@ -1703,6 +1703,20 @@ read yet. The ones worth building next:
   now runs in the open-data pool (`socrata_jobs['houston']`, about half an
   hour of detail pages) with `HOUSTON_REREAD_DAYS`, and skips inspections
   in the known list before reading their detail pages.
+- **San Antonio's portal stops at Metro Health's platform move, and a
+  failed search day no longer costs the run.** `fetch_san_antonio` (Tyler
+  `sanantonio-tx.healthinspections.us`) searches one day at a time (about 18
+  s a day), then reads one facility page per facility listed (2 workers,
+  about 1,600 an hour). Metro Health moved to a new platform on 2026-11-16
+  (`SA_PLATFORM_MOVED`): the portal lists nothing dated from then, the new
+  public search was not up on 2026-12-12, and the source-lag note says so.
+  On 2026-12-12 a backfill from 2025-09-01 listed 11,101 facilities over
+  362 days, then one day's search failed and the whole run shipped nothing;
+  now a failed day is tried once more after `SA_RETRY_PAUSE` in a fresh
+  session, and a second failure ends the search there: the days before ship,
+  nothing from that day on (the next window starts there) and the group goes
+  red. Backfill in chunks of about four months (`until_date`) so the search
+  and the facility pages fit one run's fetch deadline.
 - **Arlington TX's layer is its whole year; its closures are F's and its
   reopenings count.** The ArcGIS layer (not a snapshot, ~3,900 rows) lists
   every visit; follow-ups carry no score. A scored row whose result is
