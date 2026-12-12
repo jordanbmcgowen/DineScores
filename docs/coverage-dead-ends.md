@@ -71,6 +71,17 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Mansfield TX | Inspections live in the OpenGov permitting portal; no public score list. | 2026-12-12 | 2027-06-12 |
 | Missouri City TX | The city's site answers a Cloudflare challenge and its robots.txt disallows ClaudeBot. | 2026-12-12 | 2027-06-12 |
 | Murphy TX | Lists names and the month only: no scores or addresses. | 2026-12-12 | 2027-03-12 |
+| Brenham TX | The city's report card (a JSON file) lists facility, date and score only: no address, so a place cannot be placed or told from a namesake (like Ennis and Kingsville). | 2026-12-12 | 2027-03-12 |
+| Allen TX | Scores stopped with the city's move to EnerGov; inspections now show Pass / Fail only. | 2026-12-12 | 2027-03-12 |
+| DeSoto TX | Publishes each place's risk level only, no scores. | 2026-12-12 | 2027-06-12 |
+| Copperas Cove TX | The 2025 score file holds January to April only, and the documents are listed only through `/Admin/` paths robots.txt disallows. | 2026-12-12 | 2027-03-12 |
+| Kaufman TX | Newest score posting is from May 2019. | 2026-12-12 | 2027-06-12 |
+| Highland Village TX | The score PDF link answers 404; the last copy seen was from January 2024. | 2026-12-12 | 2027-03-12 |
+| Pharr TX | The inspections page says "coming soon". | 2026-12-12 | 2027-03-12 |
+| Weatherford TX | The city's site answers a Cloudflare challenge: not worked around. | 2026-12-12 | 2027-03-12 |
+| Lancaster TX | Inspected by Dallas County, which posts nothing (the MHD `tx-dallas-county` slug is empty). | 2026-12-12 | 2027-06-12 |
+| Port Arthur TX | Posts a few random inspections, not a list. | 2026-12-12 | 2027-06-12 |
+| Coppell, Kilgore, Paris / Lamar County, Mineral Wells, Brownwood, Plainview, Weslaco, Eagle Pass, Corsicana, Stephenville, Sulphur Springs, Gainesville, Red Oak, Alamo Heights TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
@@ -144,3 +155,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Midlothian TX | 2026-12-12 | The city's cumulative score report PDF (every visit since 2023). |
 | Celina TX | 2026-12-12 | The city's Inspector A score page (current and previous visit). |
 | Prosper TX | 2026-12-12 | The town's monthly Development Services report PDFs: a score per visit since December 2022, dated to the month. |
+| Mount Pleasant TX | 2026-12-12 | The city's two score list PDFs (each place's latest visit; visits since December 2024). |

@@ -149,6 +149,7 @@ and Midlothian TX (the city's cumulative score report, since 2026-12-12)
 and Celina TX (the city's Inspector A score page, since 2026-12-12)
 and Prosper TX (the town's monthly Development Services report, dated to
 the month, since 2026-12-12)
+and Mount Pleasant TX (the city's score list PDFs, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4492,6 +4493,44 @@ read yet. The ones worth building next:
   read (all 46 reports): 412 inspections at 163 places, A 300, B 77, C 20,
   F 8 (the eight closures). Tests: `tests/test_prosper.py` (a synthetic
   Calibri PDF).
+- **Mount Pleasant TX posts two score lists as PDFs: each place's latest
+  visit, scores only.** `fetch_mount_pleasant` (`MTP_`, group 'Mount
+  Pleasant TX', slug `mountpleasanttx`, Sundays, 2026-12-12) reads the "Restaurant Grades"
+  category of the city's WordPress file library
+  (mpcity.net/wp-file-download/restaurant-grades; robots.txt allows all but
+  `/wp-admin/`, which is never used): "Restaurant Inspection Scores" (each
+  place's latest visit, 181 rows from 2025-01 to 2026-07 on 2026-12-12) and
+  the older "Restaurant Inspection Grades" (189 visits from 2024-12 to
+  2025-07). The category page is drawn by script, so the files are found
+  through the site's own search (`MTP_SEARCH`), else `MTP_FILES`. Both are
+  Excel prints with pages and fonts in object streams, read with Sugar
+  Land's `_sgl_page_runs`: a row is exactly four runs (name, address, the
+  city's 0-100 score, date), else it is unread. The score ships as the
+  city's; no findings are published (the card links the city secretary's
+  public information request page, `src/detailsRequest.js`). A date that
+  does not read or lies in the future ('12/31/2026') is skipped and
+  counted. A grocery's counters are the store, the counter in the visit
+  type (`MTP_STORE_RE`: 'Wal-Mart Deli' is Walmart, 'Inspection (Deli)'); a
+  brand's counter in a host is the brand ('Subway @ Wal-Mart'); a street
+  direction tail that repeats the address is cut ('Donuts Etc N
+  Jefferson'), and rows of one house number and street word whose names
+  are alike (`_mtp_place_key`, `_fbr_same_place`) take the newest row's name
+  and the newest address with a ZIP. One row filed under a person's name is
+  left out by the hash of its name key (`MTP_PERSON_NAME_KEYS`; the name is
+  never in the code). Trucks, trailers, vending, caterers named only
+  '<name> Catering' (Mardi Gras Seafood & Catering is a restaurant and
+  ships), a poultry plant's canteen and the shops `_citytbl_name_ships`
+  drops go by name; schools and child care ship tagged, and the care homes,
+  the senior meal centre and the hospital kitchen (filed under its
+  contractor, shipped as Titus Regional Medical Center) whose names do not
+  say are tagged by `MTP_KINDS`. The files are re-read whole every run and
+  visits of the last `MTP_REREAD_DAYS` (365) ship; a file that does not
+  download holds the window and turns the group red, and a newest list under
+  `MTP_MIN_ROWS` (100) dated rows or more than `MTP_UNREAD_MAX` (10) unread
+  rows raises. The newest list was updated 2026-08-03. No ZIP on some
+  rows, no point (geocoded), `metro` ''. First read: 327 inspections at 161
+  places (2024-12 to 2026-07), A 309, B 14, C 3, F 1 (all by score). Tests:
+  `tests/test_mount_pleasant.py` (a synthetic PDF).
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page
