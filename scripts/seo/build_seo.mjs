@@ -159,7 +159,7 @@ function recordEv(r, via) {
 
 function rowsTable(records, { showCity = false, via = 'city_page' } = {}) {
   if (!records.length) return '<p class="mut">None in this set.</p>';
-  const rows = records.map(r => `<tr><td><a href="${esc(restaurantPath(r.i, r.n))}"${recordEv(r, via)}>${esc(displayName(r.n))}</a><br><span class="mut">${esc(r.a || '')}${showCity ? `, ${esc(r.c)}` : ''}</span></td><td>${gradeBadge(r.vg, score(r))}</td><td>${esc(formatDate(r.d))}</td></tr>`).join('\n');
+  const rows = records.map(r => `<tr><td><a href="${esc(restaurantPath(r.i, r.n))}"${recordEv(r, via)}>${esc(displayName(r.n))}</a><br><span class="mut">${esc(r.a || '')}${showCity ? `, ${esc(r.c)}` : ''}</span></td><td>${gradeBadge(r.vg, score(r))}</td><td>${esc(formatDate(r.d, r.src))}</td></tr>`).join('\n');
   return `<table><thead><tr><th>Restaurant</th><th>Grade</th><th>Inspected</th></tr></thead><tbody>\n${rows}\n</tbody></table>`;
 }
 

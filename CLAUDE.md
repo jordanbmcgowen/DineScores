@@ -143,6 +143,8 @@ and Longview TX (the city's monthly and weekly letter-grade lists, since
 and Rosenberg and Greenville TX (each city's score table, since 2026-12-12)
 and Fredericksburg / Gillespie County TX (Stonewall, Harper; the health
 division's report site, since 2026-12-12)
+and Huntsville TX (the city's monthly inspection lists, dated to the
+month, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4352,6 +4354,41 @@ read yet. The ones worth building next:
   schools and Head Start ship tagged. Live read since 2026-10-01: 112
   inspections, A 97, B 11, C 3, F 1 (a kitchen closed for no hot water).
   Tests: `tests/test_fredericksburg.py` (fixtures with names replaced).
+- **Huntsville TX publishes two PDF lists a month and no day: a record is
+  dated on the month's last day and the site shows the month alone.**
+  `fetch_huntsville` (`HVL_`, group 'Huntsville TX', slug `huntsvilletx`:
+  a bare `huntsville` would read as Alabama's; Sundays, 2026-12-12) reads
+  the Health Inspection Results page (www.huntsvilletx.gov/166; robots.txt
+  asks 10 s between requests, `HVL_DELAY`) for each month's "Routine Health
+  Inspections" and "Re-Inspections" links (the wording varies; month, year
+  and kind are read in any order), then the PDFs whose month ends in the
+  window (the page keeps twelve months; older documents answer 404). A list
+  is an Excel print whose text sits in form XObjects drawn with the "'"
+  operator, pages and fonts in object streams: `_hvl_runs` walks them with
+  the shared PDF helpers (`_oc_pdf_text_rows` reads nothing there). Each
+  numbered entry is a name (wrapped), the street, 'Score: NN' (the city's
+  0-100) and bullet findings in the inspector's words, which ship as lines
+  ('No critical violations observed' does not). Entries must be numbered
+  in increasing order from 1 (April 2026 skips 48-52: rows hidden in the
+  city's sheet, logged); a list that does not read that way or does not
+  download, or a routine list with no entry, holds its month. The date is
+  the month's last day (today if sooner), and `src/datePrecision.js`
+  (`MONTH_ONLY_SOURCES`, `node tests/test_date_precision.mjs`) makes the
+  card, list, restaurant and city pages print 'Nov 2026'; `/api/v1` says
+  `inspection_date_precision` 'month'. Add a source there if it publishes
+  months only. Routine and re-inspection entries both ship ('Re-Inspection'
+  type); a place's two entries of one month are one day to the grade. A
+  blank score (child care and preschools) ships nothing. The score is the
+  city's (`SOURCE_TIER_SOURCES`). A store's counters share its id
+  (`_hvl_store`: 'Wal Mart Grocery & Produce #285'), and one place's
+  spellings across months (same house number, names alike or one inside
+  the other, store numbers not different; the street is typed '1102 SH
+  190', '1102 US 190', '1102 Us190') take the newest month's. Hotels,
+  dollar stores, arena and league stands, warehouses, food trucks and a
+  mission go by name; schools, the hospital and care homes ship tagged. No
+  ZIP or point (geocoded). Live read (Dec 2025 to Nov 2026): 492
+  inspections, 237 places, A 383, B 107, C 2. Tests:
+  `tests/test_huntsville.py` (synthetic PDFs).
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page
@@ -4713,7 +4750,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.

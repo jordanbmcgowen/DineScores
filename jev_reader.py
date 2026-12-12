@@ -2058,6 +2058,15 @@ SOURCE_TIER_SOURCES = frozenset({
     'City of Burleson Environmental Services',
     # Anna TX (2026-12-12): the same portal and report as Burleson's.
     'City of Anna Health Services',
+    # Fredericksburg / Gillespie County TX (2026-12-12): each summary page
+    # prints the county's score and the TX-form items' demerits, which add
+    # up to 100 minus it; the form weight only labels a line: never
+    # re-tiered or re-scored.
+    'Gillespie County Health Division',
+    # Huntsville TX (2026-12-12): the city's monthly lists print its own
+    # 0-100 score beside the inspector's findings; a keyword tier only
+    # labels a line: never re-tiered or re-scored.
+    'City of Huntsville Health Inspections',
     # Sugar Land TX (2026-12-11): the city's quarterly table prints its own
     # 0-100 score beside the cited sections; the Food Code tier only labels
     # a line: never re-tiered or re-scored.

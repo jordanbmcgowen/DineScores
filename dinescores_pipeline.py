@@ -43477,6 +43477,465 @@ def fetch_gillespie(since_date=None, limit=None, until_date=None):
     return results
 
 
+# ─── HUNTSVILLE, TX (the city's monthly inspection lists) ───────────────────
+# The City of Huntsville's health inspectors (Walker County seat, about
+# 47,000 people with Sam Houston State University) post two PDFs a month on
+# the Health Inspection Results page (HVL_PAGE): "<Month> <Year> Routine
+# Health Inspections" and "<Month> <Year> Re-Inspections" (a few words vary:
+# 'Re-inspection', 'Routine Health Inspections for July 2026'). The page
+# keeps the last twelve months (December 2025 to November 2026 on
+# 2026-12-12); older documents answer 404. Each list is an Excel print: a
+# numbered entry per inspection, its name (wrapped over two or three lines),
+# the street, 'Score: NN' (the city's 0-100 score, 100 minus the Texas
+# form's demerits) and the findings as bullet lines in the inspector's
+# words ('Improper cold hold', 'Sanitizer tested too weak'; a line with no
+# bullet continues the one above). 'No critical violations observed' is not
+# a finding. The text sits in form XObjects drawn with the "'" operator and
+# the pages and fonts in object streams, which `_oc_pdf_text_rows` does not
+# read: `_hvl_runs` walks them (the shared PDF helpers, read-only).
+# The day of an inspection is not published, only its month: a record is
+# dated on the month's last day (today, if that is sooner) and the site
+# shows the month alone for this source (src/datePrecision.js; the public
+# API says inspection_date_precision 'month'). Routine and re-inspection
+# entries both ship, each under its own score ('Re-Inspection' type); a
+# place's two entries of one month are one day to the grade (the worse
+# stands). A blank score (child care and preschools, every month) is not
+# scored and ships nothing. The score ships as the city's
+# (`SOURCE_TIER_SOURCES`: keyword tiers only label the lines); findings
+# that name no vermin ('Pest observed') do not force an F, as everywhere. A store's
+# counters share the store's id (`_hvl_store`: 'Brookshire Bros.-Bakery',
+# 'H.E.B. Meat Market & Seafood', 'Wal Mart Grocery & Produce #285'), the
+# department in the type. One place's spellings across months (same house
+# number, names alike or one inside the other and no two store numbers that
+# differ: 'Texan- 1836 Steakhouse' / '1836 Steakhouse'; the street is typed
+# three ways, '1102 SH 190', '1102 US 190', '1102 Us190') take the newest
+# month's name and street.
+# Hotels, pharmacies, dollar stores, church and lodge kitchens, league and
+# arena stands, warehouses and a mission go by name (`_citytbl_name_ships`
+# plus HVL_EXCLUDED_NAME_RE); schools (H.I.S.D.), the hospital and the care
+# homes ship tagged. No ZIP or point: geocoded in Huntsville. An entry with
+# no street (a food truck) ships nothing. The official record is the
+# month's PDF. Every run reads the page and the lists whose month ends on
+# or after the window start, never later than HVL_REREAD_DAYS ago (one
+# request every HVL_DELAY seconds, robots.txt's Crawl-delay). A list that
+# does not download, whose entries are not numbered in increasing order
+# from 1 (April 2026 skips 48 to 52 mid-page: rows hidden in the city's
+# sheet, logged), or a routine list with no entry, holds its month; a page
+# with too few lists linked raises. An empty re-inspection list ('No
+# re-inspections were conducted for ...') ships nothing.
+HVL_GROUP = 'Huntsville TX'
+HVL_SOURCE = 'City of Huntsville Health Inspections'
+HVL_BASE = 'https://www.huntsvilletx.gov'
+HVL_PAGE = HVL_BASE + '/166/Health-Inspection-Results'
+HVL_DELAY = 10.0                       # robots.txt Crawl-delay
+HVL_HISTORY_START = '2025-12-01'       # the oldest month still online on 2026-12-12
+HVL_REREAD_DAYS = 75
+HVL_TEST_WINDOW_DAYS = 70
+HVL_MIN_LINKS = 6                      # 24 lists linked on 2026-12-12
+HVL_SCORE_X = 140.0                    # the Score column starts about x 155-165
+HVL_FINDING_X = 230.0                  # the findings column about x 259-274
+HVL_MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september',
+              'october', 'november', 'december')
+HVL_LINK_RE = re.compile(
+    r'<a\b[^>]*href="(?P<href>(?:https://www\.huntsvilletx\.gov)?/DocumentCenter/View/(?P<id>\d+)/[^"]*)"'
+    r'[^>]*>(?P<text>[^<]*)</a>', re.I)
+HVL_LIST_MONTH_RE = re.compile(r'\b(?P<month>' + '|'.join(HVL_MONTHS) + r')\s+(?P<year>20\d\d)\b', re.I)
+HVL_LIST_RE_RE = re.compile(r'\bre-?\s*inspections?\b', re.I)
+HVL_LIST_ROUTINE_RE = re.compile(r'\broutine\b', re.I)
+HVL_OP_RE = re.compile(_PDF_TEXT_OP_RE.pattern + rb"|\((?P<q>(?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*)\)\s*'")
+HVL_ENTRY_RE = re.compile(r'^\s*(\d{1,3})\.\s*(.*)$')
+HVL_SCORE_RE = re.compile(r'\s*Score\s*[:;]\s*(\S*)\s*$', re.I)
+HVL_TITLE_RE = re.compile(r'\b(?:' + '|'.join(HVL_MONTHS) + r')\s+20\d\d\b.*\binspection'
+                          r'|\binspections?\s+for\s+(?:' + '|'.join(HVL_MONTHS) + r')\b'
+                          r'|^\s*no re-?\s*inspections were conducted', re.I)
+HVL_BULLET_RE = re.compile(r'^\s*[·∙•▪◦]\s*')
+HVL_NOT_FINDING_RE = re.compile(r'^\s*no (?:critical )?violations? (?:observed|found|noted)\.?\s*$', re.I)
+HVL_STORE_RES = (
+    (re.compile(r'^brookshire bros\.?\s*-?\s*(.*)$', re.I), 'Brookshire Bros.'),
+    (re.compile(r'^h\.?\s*e\.?\s*b\.?\s+(.*)$', re.I), 'HEB'),
+    (re.compile(r'^kroger\s+(.*)$', re.I), 'Kroger'),
+    (re.compile(r'^la michoacana meat market\b\s*-?\s*(.*)$', re.I), 'La Michoacana Meat Market'),
+)
+HVL_WALMART_RE = re.compile(r'^wal\s*-?\s*mart\s+(.*?)\s*(#\s*\d+)?\s*$', re.I)
+HVL_OWNER_RE = re.compile(r"\s+-\s*[^-]*\b(?:llc|inc|l\.l\.c)\b\.?\s*$", re.I)    # "McDonald's - McKinney Restaurant 21141 LLC"
+HVL_COMPANY_RE = re.compile(r',?\s+(?:llc|inc|l\.l\.c)\.?\s*$|,\s*the\s*$', re.I)
+# Not a restaurant's kitchen, by name: what `_citytbl_name_ships` leaves in
+HVL_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:concessions?|arena|coliseum|soccer|softball|baseball|commodity warehouse|aramark catering|"
+    r"achievement center|good shepherd mission|logistics|tranlogistics|dolla general|dg market|kona ice|"
+    r"food truck|breakfast bar|clarion|marriott?|hotel|inn & suites)\b", re.I)
+# Kitchens whose names do not say their kind (the city's list, 2026)
+HVL_KINDS = (
+    (re.compile(r'^alpha omega academy\b', re.I), 'school'),
+    (re.compile(r'^focused post acute\b', re.I), 'care'),
+    (re.compile(r'^carriage inn\b', re.I), 'care'),        # an assisted-living home, not a hotel
+)
+# The street line: a house number ('1329K', '275 B', not '19th Hole', the end of a wrapped name)
+HVL_STREET_RE = re.compile(r'^\d+(?!\d|st\b|nd\b|rd\b|th\b)[A-Za-z]?\b')
+HVL_STORE_NO_RE = re.compile(r'#\s*(\d+)')
+
+
+def _hvl_get(session, url, binary=False):
+    """GET one page or PDF (None on 404 or after three tries), then wait
+    HVL_DELAY seconds."""
+    for attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(HVL_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+            elif r.status_code == 404:
+                return None
+        except requests.RequestException:
+            time.sleep(HVL_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _hvl_lists(page):
+    """The page's monthly lists: [(document id, address, 'YYYY-MM', kind)],
+    kind 'routine' or 're', each document once. A link names its month and
+    year and 'Routine' or 'Re-Inspection(s)', in any order."""
+    out, seen = [], set()
+    for m in HVL_LINK_RE.finditer(page or ''):
+        text = ' '.join(html_lib.unescape(m.group('text')).split())
+        lm = HVL_LIST_MONTH_RE.search(text)
+        kind = 're' if HVL_LIST_RE_RE.search(text) else 'routine' if HVL_LIST_ROUTINE_RE.search(text) else ''
+        doc = int(m.group('id'))
+        if not lm or not kind or doc in seen:
+            continue
+        seen.add(doc)
+        href = html_lib.unescape(m.group('href'))
+        out.append((doc, href if href.startswith('http') else HVL_BASE + href,
+                    f"{lm.group('year')}-{HVL_MONTHS.index(lm.group('month').lower()) + 1:02d}", kind))
+    return out
+
+
+def _hvl_month_day(month, today):
+    """The date a month's entries carry: its last day, or today if sooner."""
+    y, m = int(month[:4]), int(month[5:7])
+    last = (datetime(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)).strftime('%Y-%m-%d')
+    return min(last, today)
+
+
+def _hvl_runs(pdf, y_tol=3.0):
+    """The list's text, page by page: rows of (y, x, text) runs, top to
+    bottom and left to right. Reads the page contents and the form XObjects
+    they draw (to four levels), with the "'" operator the Excel print uses."""
+    objs = _sgl_objects(pdf)
+    fonts = _pdf_fonts(objs, simple_tounicode=True)
+    pages = []
+    for pn in _pdf_page_order(objs):
+        runs = []
+
+        def walk(body, content, depth):
+            res = _pdf_dict(objs, body, b'Resources')
+            fmap = {n: int(r) for n, r in _PDF_NAME_REF_RE.findall(_pdf_dict(objs, res, b'Font'))}
+            xmap = {n: int(r) for n, r in _PDF_NAME_REF_RE.findall(_pdf_dict(objs, res, b'XObject'))}
+            for _start, _end, blk in _pdf_text_blocks(content):
+                x = y = 0.0
+                cmap = None
+                for op in HVL_OP_RE.finditer(blk):
+                    if op.group('font') is not None:
+                        cmap = fonts.get(fmap.get(op.group('font')), (None, False))[0]
+                    elif op.group('tm') is not None:
+                        nums = op.group('tm').split()
+                        x, y = float(nums[4]), float(nums[5])
+                    elif op.group('td') is not None:
+                        dx, dy = op.group('td').split()
+                        x, y = x + float(dx), y + float(dy)
+                    else:
+                        if op.group('arr') is not None:
+                            parts = _PDF_STRING_RE.findall(op.group('arr'))
+                        elif op.group('hex') is not None:
+                            parts = [(op.group('hex'), b'')]
+                        elif op.group('lit') is not None:
+                            parts = [(b'', op.group('lit'))]
+                        else:
+                            parts = [(b'', op.group('q'))]
+                        text = ''.join(_pdf_decode_string(h if h else lt, bool(h), cmap)
+                                       for h, lt in parts if h or lt)
+                        if text.strip():
+                            runs.append((y, x, text))
+            if depth < 4:
+                for name in re.findall(rb'/([^\s/\[\]()<>]+)\s+Do\b', content):
+                    num = xmap.get(name)
+                    if num in objs and re.search(rb'/Subtype\s*/Form\b', objs[num]):
+                        walk(objs[num], _pdf_stream(objs[num]) or b'', depth + 1)
+
+        body = objs[pn]
+        one = re.search(rb'/Contents\s+(\d+)\s+0\s+R', body)
+        arr = re.search(rb'/Contents\s*\[(.*?)\]', body, re.S)
+        refs = ([int(one.group(1))] if one else
+                [int(r) for r in _PDF_REF_RE.findall(arr.group(1))] if arr else [])
+        walk(body, b'\n'.join(_pdf_stream(objs[r]) or b'' for r in refs if r in objs), 0)
+        runs.sort(key=lambda r: (-r[0], r[1]))
+        rows, cur, cy = [], [], None
+        for r in runs:
+            if cur and abs(r[0] - cy) > y_tol:
+                rows.append(sorted(cur, key=lambda q: q[1]))
+                cur = []
+            if not cur:
+                cy = r[0]
+            cur.append(r)
+        if cur:
+            rows.append(sorted(cur, key=lambda q: q[1]))
+        pages.append(rows)
+    return pages
+
+
+def _hvl_entries(pages):
+    """The list's entries in order: [{'no', 'left': [name and street lines],
+    'score': the score cell's text or None, 'findings': [text]}]."""
+    entries, cur = [], None
+    for rows in pages:
+        for row in rows:
+            left, score, right = [], [], []
+            for _y, x, t in row:
+                t = ' '.join(t.split())
+                if not t:
+                    continue
+                (left if x < HVL_SCORE_X else score if x < HVL_FINDING_X else right).append(t)
+            text = ' '.join(left + score + right)
+            if HVL_TITLE_RE.search(text) and not HVL_ENTRY_RE.match(' '.join(left)):
+                continue
+            for t in left:
+                sm = HVL_SCORE_RE.search(t)
+                if sm:                                      # 'Starbucks Coffee CompanyScore: 94'
+                    score.append('Score: ' + sm.group(1))
+                    t = t[:sm.start()].strip()
+                m = HVL_ENTRY_RE.match(t)
+                if m:
+                    cur = {'no': int(m.group(1)), 'left': [m.group(2).strip()], 'score': None, 'findings': []}
+                    entries.append(cur)
+                elif cur is not None and t:
+                    cur['left'].append(t)
+            if cur is None:
+                continue
+            for t in score:
+                sm = HVL_SCORE_RE.search(t)
+                if sm and cur['score'] is None:
+                    cur['score'] = sm.group(1)
+            for t in right:
+                if HVL_BULLET_RE.match(t) or not cur['findings']:
+                    cur['findings'].append(HVL_BULLET_RE.sub('', t))
+                else:
+                    cur['findings'][-1] += ' ' + t
+    return entries
+
+
+def _hvl_name_street(left):
+    """(name, street) from an entry's left lines: the street is the first
+    line after the name's that starts with a digit; ('', '') without one."""
+    for i, t in enumerate(left[1:], 1):
+        if HVL_STREET_RE.match(t):
+            return ' '.join(' '.join(left[:i]).split()), t
+    return ' '.join(' '.join(left).split()), ''
+
+
+def _hvl_store(name):
+    """(name, department): a store's counter filed under its own name goes
+    under the store ('Brookshire Bros.-Bakery' -> ('Brookshire Bros.',
+    'Bakery'), 'Wal Mart Meat Market/ Curbside #285' -> ('Walmart #285',
+    'Meat Market / Curbside'))."""
+    m = HVL_WALMART_RE.match(name)
+    if m:
+        store = 'Walmart' + (' #' + re.sub(r'\D', '', m.group(2)) if m.group(2) else '')
+        return store, _hvl_dept(m.group(1))
+    for pattern, store in HVL_STORE_RES:
+        m = pattern.match(name)
+        if m:
+            return store, _hvl_dept(m.group(1))
+    return name, ''
+
+
+def _hvl_dept(raw):
+    s = re.sub(r'\s*/\s*', ' / ', ' '.join((raw or '').split())).strip(' -/')
+    return re.sub(r'^huntsville\s*#?\d*$', '', s, flags=re.I).strip()
+
+
+def _hvl_name(raw):
+    """The display name: spacing closed up, an owner company after a dash
+    and a trailing LLC dropped ("McDonald's - McKinney Restaurant 21141
+    LLC" -> "McDonald's", 'Sam's Table Restaurant  LLC' -> "Sam's Table
+    Restaurant")."""
+    s = ' '.join((raw or '').split())
+    s = re.sub(r'(\w)-\s+', r'\1 - ', s)                    # '3 Sistas- American Soul'
+    s = HVL_OWNER_RE.sub('', s)
+    s = HVL_COMPANY_RE.sub('', s).strip(' ,-')
+    s = re.sub(r"^McDonalds\b", "McDonald's", s, flags=re.I)
+    return _wm_title(s)
+
+
+def _hvl_same_place(a, b):
+    """Two names at one house number that are one business: no two store
+    numbers that differ ("Smiley's Express #2" and '#9' both at a 104), and
+    `_fbr_same_place` or one name's key inside the other's ('Texan - 1836
+    Steakhouse' / '1836 Steakhouse')."""
+    na, nb = set(HVL_STORE_NO_RE.findall(a)), set(HVL_STORE_NO_RE.findall(b))
+    if na and nb and not na & nb:
+        return False
+    if _fbr_same_place(a, b):
+        return True
+    ka, kb = _sgn_name_key(a), _sgn_name_key(b)
+    short, long_ = sorted((ka, kb), key=len)
+    return len(short) >= 8 and short in long_
+
+
+def _hvl_ships(name, raw):
+    """(ships, why not) by name (see the section notes)."""
+    if HVL_EXCLUDED_NAME_RE.search(raw) or HVL_EXCLUDED_NAME_RE.search(name):
+        return False, 'concession, arena, warehouse or mission (by name)'
+    return _citytbl_name_ships(name, raw)
+
+
+def fetch_huntsville(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the City of Huntsville's routine inspections and re-inspections
+    from its monthly lists (see the section notes). With a since_date the
+    window never starts later than HVL_REREAD_DAYS ago; without one, the
+    last HVL_TEST_WINDOW_DAYS when `limit` is set (test mode), else every
+    month still online. Oldest first.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10],
+                    (datetime.now() - timedelta(days=HVL_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=HVL_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else HVL_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {HVL_GROUP} data (since={since}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(HVL_GROUP, 'skipped', 'fetch deadline reached before the page was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _hvl_get(s, HVL_PAGE)
+    if not page:
+        raise RuntimeError(f'{HVL_GROUP}: the Health Inspection Results page did not answer; not shipping')
+    lists = _hvl_lists(page)
+    if len(lists) < HVL_MIN_LINKS:
+        raise RuntimeError(f'{HVL_GROUP}: {len(lists)} monthly lists linked (layout changed?); not shipping')
+    wanted = sorted((month, kind, doc, url) for doc, url, month, kind in lists
+                    if since <= _hvl_month_day(month, today) <= until)
+    skipped = collections_Counter()
+    built, unread, cut = [], [], False
+    for month, kind, doc, url in wanted:
+        day = _hvl_month_day(month, today)
+        if _past_deadline():
+            cut = True
+            _hold_freshness(HVL_SOURCE, day, counted=False, key=f'doc:{doc}')
+            continue
+        pdf = _hvl_get(s, url, binary=True)
+        if not pdf:
+            _hold_freshness(HVL_SOURCE, day, key=f'doc:{doc}')
+            unread.append((month, kind, 'did not download'))
+            continue
+        try:
+            entries = _hvl_entries(_hvl_runs(pdf))
+        except Exception as e:                              # a PDF the reader cannot parse
+            entries, why = None, f'{type(e).__name__}: {e}'
+        else:
+            nos = [e['no'] for e in entries]
+            why = '' if all(a < b for a, b in zip([0] + nos, nos)) else f'entries numbered {nos[:8]}...'
+            if not entries and kind == 'routine':
+                why = 'no entry read'
+            gaps = len(nos) and nos[-1] - len(nos)
+            if gaps and not why:                             # April 2026 skips 48-52: rows hidden in the sheet
+                log.info(f"  {HVL_GROUP}: {month} {kind} list skips {gaps} numbers")
+        if why:
+            _hold_freshness(HVL_SOURCE, day, key=f'doc:{doc}')
+            unread.append((month, kind, why))
+            continue
+        for e in entries:
+            raw, street = _hvl_name_street(e['left'])
+            if not street:
+                skipped['no street (a food truck)'] += 1
+                continue
+            if e['score'] in (None, ''):
+                skipped['not scored (child care, preschools)'] += 1
+                continue
+            if not re.fullmatch(r'\d{1,3}', e['score']) or int(e['score']) > 100:
+                skipped['score that does not read'] += 1
+                continue
+            store, dept = _hvl_store(' '.join(raw.split()))
+            name = _hvl_name(store)
+            ok, why = _hvl_ships(name, raw)
+            if not ok:
+                skipped[why] += 1
+                continue
+            findings = [f.strip() for f in e['findings'] if f.strip() and not HVL_NOT_FINDING_RE.match(f)]
+            built.append({'month': month, 'day': day, 'kind': kind, 'doc': doc, 'url': url,
+                          'name': name, 'street': _wm_address(street), 'dept': dept,
+                          'score': int(e['score']), 'findings': findings})
+    # one place per house number and name family ('1102 SH 190', '1102 US 190'
+    # and '1102 Us190' are one taqueria); the newest month's name and street stand
+    by_addr, by_name = defaultdict(list), {}
+    for b in sorted(built, key=lambda b: (b['month'], b['kind'] == 're'), reverse=True):
+        akey = re.match(r'\d*', b['street']).group(0)
+        place = next((pl for pl in by_addr[akey] if _hvl_same_place(pl['name'], b['name'])), None)
+        nkey = _sgn_name_key(b['name']) if HVL_STORE_NO_RE.search(b['name']) else None
+        if place is None and nkey:                          # 'Walmart #285' at 141 and (a slip) 414 IH-45
+            place = by_name.get(nkey)
+        if place is None:
+            place = {'name': b['name'], 'street': b['street']}
+            by_addr[akey].append(place)
+        if nkey:
+            by_name.setdefault(nkey, place)
+        b['place'] = place
+    out = []
+    for b in built:
+        name, street = b['place']['name'], b['place']['street']
+        rid = make_restaurant_id(name, street, 'Huntsville')
+        violations = []
+        for f in b['findings']:
+            text = f[:LINE_TEXT_MAX]
+            cat, sev = classify_violation(text)[:2]
+            violations.append([cat, sev, text])
+        _score, pv, pfv, cv = calc_risk_score(violations)
+        kind_word = 'Routine' if b['kind'] == 'routine' else 'Re-Inspection'
+        dept_key = '_' + re.sub(r'[^a-z0-9]', '', b['dept'].lower()) if b['dept'] else ''
+        rec = {
+            'name': name, 'address': street, 'city': 'Huntsville', 'state': 'TX', 'zip': '',
+            'latitude': None, 'longitude': None,
+            'inspection_date': b['day'],
+            'original_score': b['score'], 'risk_score': b['score'],
+            'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+            'total_violations': len(violations), 'violations': violations,
+            'inspection_type': f"{kind_word} ({b['dept']})" if b['dept'] else kind_word,
+            'results': '',
+            'source': HVL_SOURCE, 'source_url': b['url'],
+            'source_id': f"hvl_{rid}_{b['month'].replace('-', '')}_{b['kind']}{dept_key}",
+            'metro': '',
+        }
+        kind = next((k for pattern, k in HVL_KINDS if pattern.search(name)), None) \
+            or institution_kind(name, state='TX')
+        if kind:
+            rec['facility_kind'] = kind
+        out.append((rid, b['day'], (b['score'],), rec))
+    records = _tx_same_day_suffixes(out)
+    for u in unread:
+        log.warning(f"  {HVL_GROUP}: unread list {u}")
+    log.info(f"  {HVL_GROUP}: skipped {dict(skipped)}")
+    newest = max((r['inspection_date'] for r in records), default='')
+    if cut:
+        _set_group_status(HVL_GROUP, 'skipped', 'deadline before every monthly list was read')
+    elif unread:
+        _set_group_status(HVL_GROUP, 'error', f'{len(unread)} monthly lists unread')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not cut:
+        _note_source_lag(HVL_GROUP, newest)
+    log.info(f"{HVL_GROUP}: {len(records)} inspections from {len(wanted)} monthly lists "
+             f"(newest {newest or 'none'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -48690,6 +49149,7 @@ def main():
             (('rosenberg',), ROS_GROUP, fetch_rosenberg),
             (('greenvilletx',), GVL_GROUP, fetch_greenville_tx),
             (('fredericksburg', 'gillespie'), FBG_GROUP, fetch_gillespie),
+    (('huntsvilletx',), HVL_GROUP, fetch_huntsville),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),

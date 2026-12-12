@@ -27,6 +27,7 @@ const restaurant = {
     grade_meaning: str('Plain-English meaning of the grade'),
     score: { type: ['integer', 'null'], description: '0-100, blend of the last three inspections (60/30/10)' },
     latest_inspection_date: str('Date of the latest inspection (YYYY-MM-DD)'),
+    inspection_date_precision: str("'day', or 'month' where the department publishes only the month of an inspection: its dates are then the month's last day", { enum: ['day', 'month'] }),
     latest_inspection_score: { type: ['integer', 'null'] },
     official_score: { type: ['number', 'null'], description: "The health department's own number, where it publishes one; official_score_kind says what it counts" },
     official_score_kind: str("'score' for a 0-100 score (higher is better); otherwise the points the department counts against the place, lower is better: 'demerits', 'violation points', or 'points deducted' (published as a negative number)", { enum: ['score', 'demerits', 'violation points', 'points deducted'] }),

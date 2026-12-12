@@ -21,6 +21,7 @@ import { findingTitle, severityLabel } from '../../src/findingText.js';
 import { facilityKind } from '../../src/facilityKind.js';
 import { officialScoreKind } from '../../src/officialScore.js';
 import { isSearchPage } from '../../src/officialLink.js';
+import { datePrecision } from '../../src/datePrecision.js';
 import { parseJson } from '../api/_utils.js';
 
 export const API_VERSION = '1.0.0';
@@ -167,6 +168,10 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     grade_meaning: grade ? GRADE_MEANINGS[grade] : 'Not yet graded',
     score,
     latest_inspection_date: row.inspection_date || null,
+    // 'month' where the department publishes only the month of an
+    // inspection (the date is then the month's last day); else 'day'
+    // (src/datePrecision.js)
+    inspection_date_precision: datePrecision(row.source),
     latest_inspection_score: Number.isFinite(row.risk_score) ? row.risk_score : null,
     official_score: Number.isFinite(row.original_score) ? row.original_score : null,
     // What that number counts: a 0-100 score, or points against the place

@@ -387,7 +387,7 @@ async function fetchRecord(id, context) {
     `${[x.address, x.city, x.state, x.zip].filter(Boolean).join(', ')}`,
     `DineScores grade: ${x.grade || 'not rated'}${x.score !== null ? ` (score ${x.score}/100)` : ''}. ${x.grade_meaning}.`,
     x.grade_note || '',
-    `Latest inspection: ${x.latest_inspection_date || 'unknown'}${x.inspected_by ? ` by ${x.inspected_by}` : ''}. Inspections on file: ${x.inspections_on_file}.`,
+    `Latest inspection: ${x.latest_inspection_date || 'unknown'}${x.inspection_date_precision === 'month' ? ' (the department publishes the month only)' : ''}${x.inspected_by ? ` by ${x.inspected_by}` : ''}. Inspections on file: ${x.inspections_on_file}.`,
     x.official_report_url ? `${x.official_report_kind === 'search' ? "Health department's search page" : 'Official report'}: ${x.official_report_url}` : '',
     '',
     x.violations.length ? 'Violations at the latest inspection:' : 'No violations recorded at the latest inspection.',

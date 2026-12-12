@@ -12,6 +12,7 @@
  */
 
 import { DEFAULT_GA_ID, LIVE_HOSTS } from './analytics_id.js';
+import { formatInspectionDate } from '../../src/datePrecision.js';
 
 export const SITE = 'https://dinescores.com';
 export const SITE_NAME = 'DineScores';
@@ -88,11 +89,11 @@ export function gradeBadge(grade, score) {
   return `<span class="g g-${g || 'x'}" title="${esc(label)}">${g || '?'}</span>${num}`;
 }
 
-export function formatDate(iso) {
+// 'Nov 30, 2026'; with a source label that publishes only the month of an
+// inspection, 'Nov 2026' (src/datePrecision.js). '' for anything else.
+export function formatDate(iso, source) {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return '';
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${months[m - 1]} ${d}, ${y}`;
+  return formatInspectionDate(iso, source);
 }
 
 // The DineScores mark (shield + fork-check), the same drawing as
