@@ -309,6 +309,7 @@ function aboutPage(generated, states) {
 <p>A follow-up visit that only confirms the cited problems were corrected is shown on the restaurant's page but does not change the grade.</p>
 <h2>Where the data comes from</h2>
 <p>Only official public inspection records, from the health departments that publish them. Each restaurant page links to the department's own report. Coverage today includes ${esc(stateList)}. See <a href="/inspections/">every state and city</a>.</p>
+<p>Where a department's record leaves out a restaurant's town, DineScores files it under its ZIP code's town, using ZIP code place names from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0).</p>
 <h2>How often it updates</h2>
 <p>Weekly. Some departments publish days or weeks after the inspection, and the site notes when an area's department is running late.</p>
 <h2>What a grade is not</h2>
