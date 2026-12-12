@@ -52,7 +52,7 @@ const SEVERITY_PILL = {
 // panels, so they carry their own dark glass on every grade.
 const FLOAT_BUTTON = 'bg-black/25 text-white hover:bg-black/40 backdrop-blur-md';
 
-export default function InspectionModal({ restaurant: r, onClose, formatDate, onUpgrade, sourceAreas }) {
+export default function InspectionModal({ restaurant: r, onClose, formatDate: formatDay, onUpgrade, sourceAreas }) {
   const formatShort = d => {
     const t = d ? new Date(`${String(d).slice(0, 10)}T12:00:00`) : null;
     return t && !isNaN(t) ? t.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }) : '';
@@ -62,6 +62,9 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate, on
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [expandedSummary, setExpandedSummary] = useState(null);
   const [detail, setDetail] = useState(null);
+  // Every date on the card is this place's: a department that publishes
+  // only the month shows the month (src/datePrecision.js)
+  const formatDate = d => formatDay(d, detail?.src ?? r.src);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [copied, setCopied] = useState(false);
   const [followupResult, setFollowupResult] = useState(null);

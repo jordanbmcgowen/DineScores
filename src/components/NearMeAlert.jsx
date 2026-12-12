@@ -40,7 +40,7 @@ export default function NearMeAlert({ alert, formatDate, onOpen, onDismiss }) {
             </p>
             <h3 className="font-extrabold text-[15px] leading-snug truncate">{r.n}</h3>
             <p className="text-[13px] text-slate-600 dark:text-slate-300 mt-0.5">
-              Graded {r.vg} on {formatDate(r.d)}
+              Graded {r.vg} on {formatDate(r.d, r.src)}
             </p>
             {summaries.length > 0 && (
               <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 mt-0.5">

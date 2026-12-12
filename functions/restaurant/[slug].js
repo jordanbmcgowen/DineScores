@@ -188,7 +188,7 @@ export async function sameCityRestaurants(db, row) {
   if (!db || !row?.city || !row?.state) return [];
   try {
     const { results } = await db.prepare(
-      `SELECT id, name, address, city, state, vetted_grade, weighted_score, risk_score, inspection_date
+      `SELECT id, name, address, city, state, vetted_grade, weighted_score, risk_score, inspection_date, source
          FROM restaurants
         WHERE city = ? AND state = ? AND id != ?
         LIMIT ${SAME_CITY_SCAN_ROWS}`
@@ -208,7 +208,7 @@ export function sameCitySection(places, city, state = '') {
     const g = ['A', 'B', 'C', 'F'].includes(n.vetted_grade) ? n.vetted_grade : '';
     const s = Number.isFinite(n.weighted_score) ? n.weighted_score : n.risk_score;
     const ev = evAttrs('select_restaurant', { ...restaurantEvParams({ state, ...n }), via: 'same_city' });
-    return `<tr><td><a href="${esc(restaurantPath(n.id, n.name))}"${ev}>${esc(displayName(n.name))}</a>${n.address ? `<br><span class="mut">${esc(n.address)}</span>` : ''}</td><td>${gradeBadge(g, s)}</td><td>${esc(formatDate(n.inspection_date))}</td></tr>`;
+    return `<tr><td><a href="${esc(restaurantPath(n.id, n.name))}"${ev}>${esc(displayName(n.name))}</a>${n.address ? `<br><span class="mut">${esc(n.address)}</span>` : ''}</td><td>${gradeBadge(g, s)}</td><td>${esc(formatDate(n.inspection_date, n.source))}</td></tr>`;
   }).join('');
   return `<h2>More restaurants in ${esc(city)}</h2>
 <table><thead><tr><th>Restaurant</th><th>Grade</th><th>Inspected</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -339,7 +339,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const city = row.city || '';
   const grade = ['A', 'B', 'C', 'F'].includes(row.vetted_grade) ? row.vetted_grade : '';
   const score = Number.isFinite(row.weighted_score) ? row.weighted_score : row.risk_score;
-  const date = formatDate(row.inspection_date);
+  const date = formatDate(row.inspection_date, row.source);
   const summaries = parseJson(row.summaries, []).slice(0, VIOLATION_ROWS);
   // The newest visit is a reopening clearance with no score of its own,
   // graded as a C after the closure (2026-12-10).
@@ -388,10 +388,10 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const timeline = inspectionTimeline(history, followups);
   const historyTable = timeline.length
     ? `<table><thead><tr><th>Date</th><th>Score</th><th>Type</th><th>Result</th></tr></thead><tbody>${timeline.map(h => h.ungraded
-      ? `<tr id="followup-${esc(h.id)}"><td>${esc(formatDate(h.date))}</td><td>Ungraded</td><td>Follow-up</td><td><strong>${esc(h.label)}</strong>
+      ? `<tr id="followup-${esc(h.id)}"><td>${esc(formatDate(h.date, row.source))}</td><td>Ungraded</td><td>Follow-up</td><td><strong>${esc(h.label)}</strong>
          <a href="${esc(h.report_url)}" rel="nofollow noopener"${official('page_followup')}>Official follow-up report</a>
          &middot; <a href="${esc(h.path)}">Link to this follow-up</a></td></tr>`
-      : `<tr${h.id ? ` id="inspection-${esc(h.id)}"` : ''}><td>${esc(formatDate(h.date))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}${Number.isFinite(h.original_score) && h.original_score !== h.risk_score ? ` <span class="mut">(${esc(officialPart(row.source, h.original_score))})</span>` : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url && !isSearchPage(h.source_url) ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
+      : `<tr${h.id ? ` id="inspection-${esc(h.id)}"` : ''}><td>${esc(formatDate(h.date, row.source))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}${Number.isFinite(h.original_score) && h.original_score !== h.risk_score ? ` <span class="mut">(${esc(officialPart(row.source, h.original_score))})</span>` : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url && !isSearchPage(h.source_url) ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
     : '<p class="mut">No earlier inspections on file.</p>';
 
   const recentFollowup = timeline[0]?.ungraded && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
@@ -399,7 +399,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const body = `
 <h1>${esc(name)} health inspection</h1>
 <p class="mut">${kindLabel ? `${esc(kindLabel)} kitchen &middot; ` : ''}${esc(row.address || '')}${row.address ? ', ' : ''}${esc(place)}${row.zip ? ` ${esc(row.zip)}` : ''}</p>
-${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on ${esc(formatDate(recentFollowup.date))}</strong>.
+${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on ${esc(formatDate(recentFollowup.date, row.source))}</strong>.
 This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener"${official('page_followup')}>View the official follow-up report</a>.</aside>` : ''}
 <div class="card">
 <div class="big">${gradeBadge(grade, score)}</div>

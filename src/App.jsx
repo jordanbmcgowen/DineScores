@@ -22,6 +22,7 @@ import { newestByArea } from './sourceLag.js';
 import { reopenedLabel } from './reopened.js';
 import { facilityKindLabel } from './facilityKind.js';
 import { track, setUserProperties, restaurantParams, cleanSearchTerm, deepLinkVia } from './analytics.js';
+import { formatInspectionDate } from './datePrecision.js';
 
 // A picked city or metro with fewer pins loaded than this is framed again
 // once its roster arrives from D1
@@ -1026,12 +1027,11 @@ export default function App() {
     </nav>
   );
 
-  function formatDate(d) {
+  // 'Nov 30, 2026'; 'Nov 2026' for a source that publishes only the month
+  // (src/datePrecision.js: Huntsville TX's monthly lists)
+  function formatDate(d, src) {
     if (!d) return 'N/A';
-    const parts = d.split('-');
-    if (parts.length < 3) return d;
-    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return months[parseInt(parts[1], 10) - 1] + ' ' + parseInt(parts[2], 10) + ', ' + parts[0];
+    return formatInspectionDate(d, src);
   }
 
   // Loading state — the HTML overlay handles it
@@ -1361,7 +1361,7 @@ function RestaurantCard({ restaurant: r, formatDate, onClick, selected }) {
         </p>
         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
           <span className="text-[11px] text-slate-400 tabular-nums">
-            Inspected {formatDate(r.d)}
+            Inspected {formatDate(r.d, r.src)}
           </span>
           {facilityKindLabel(r) && (
             <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300">
