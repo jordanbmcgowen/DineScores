@@ -19,6 +19,7 @@ DFW cities:
 """
 
 import os, sys, json, re, time, math, hashlib, logging, argparse, base64, zlib, gzip
+import posixpath
 import html as html_lib
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -26,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 from collections import Counter as collections_Counter
 from collections import deque as collections_deque
-from urllib.parse import urlencode, quote, urljoin, urlsplit
+from urllib.parse import urlencode, quote, urljoin, urlsplit, urlunsplit
 from urllib.parse import unquote as urllib_unquote
 
 import requests
@@ -44951,11 +44952,13 @@ def _hdn_reports(page):
     return out
 
 
-def _hdn_lines(pdf):
+def _hdn_lines(pdf, with_runs=False):
     """The report's lines in reading order: [(page, y, x, size, text)]. Runs
     on one baseline are joined (a space where the gap between them is wider
     than a point and neither side has one); a row of small type (a
-    superscript 'th') goes into the line just below it."""
+    superscript 'th') goes into the line just below it. With `with_runs`
+    each line also carries its runs, [(x0, x1, text)] left to right (Sealy's
+    table cells)."""
     objs = _sgl_objects(pdf)
     fonts = _pdf_fonts(objs, simple_tounicode=True)
     sizes = collections_Counter()
@@ -44993,7 +44996,8 @@ def _hdn_lines(pdf):
                 text += t
                 prev_end = r[3]
             if text.strip():
-                out.append((pi, y, rs[0][1], max(r[4] for r in rs), text))
+                line = (pi, y, rs[0][1], max(r[4] for r in rs), text)
+                out.append(line + ([(r[1], r[3], r[2]) for r in rs],) if with_runs else line)
     return out, body
 
 
@@ -45386,6 +45390,547 @@ def fetch_hardin(since_date=None, limit=None, until_date=None):
     elif not limit and not cut:
         _note_source_lag(HDN_GROUP, newest)
     log.info(f"{HDN_GROUP}: {len(records)} inspections from {len(wanted)} monthly reports "
+             f"(newest {newest or 'none'})")
+    return records
+
+
+# ─── SEALY, TX (the city's health inspection press releases) ────────────────
+# The City of Sealy (Austin County, about 7,000 people) inspects its own food
+# businesses and posts what its inspector found as a press release, most
+# weeks since January 2024: the Planning & Community Development page
+# (SLY_PAGE, no robots.txt; the files are served from the city's Revize CMS)
+# links every release under '<year> Health Inspection Reports', a file named
+# 'PRESS RELEASE - Health Inspections MM.DD.YY.pdf' (one with a 'b' after the
+# date). The 2024 and 2025 links go through '../planning_development/' and
+# answer 403 unless the dot segment is resolved first (`_sly_url`). A release
+# lists that week's visits, three ways over the years: a numbered paragraph
+# per visit ('1. Sonic – 10/21/25 – 1. Very clean and organized. Grade –
+# 100'; 2024 to January 2026), the same with the street in brackets
+# ('Chicken Express (2211 Hwy 36 S) – 2/2/26 – ...', 'Dollar Tree – (2320
+# Hwy 36 S) 5/21/26 – ...'; from February 2026), and from October 2026 a
+# table: Date ('12.8.26'), Business, Address, Score, Report, the
+# re-inspection date if one is required and whether the file is closed
+# ('Inspection Closed?' is the CASE, not the business). The score is the
+# city's own 0-100 and ships as it is (SOURCE_TIER_SOURCES); the inspector's
+# report is split into sentences, each a line (its tier a label only), so
+# droppings or sewage written there reach the text rule. 'Clean and
+# organized', 'Back open' and the like are no finding. A paragraph can hold
+# a re-inspection under it ('** Chicken Express dining area is open – 2/4/26
+# – ... Grade – 99', '6. * 7's Mart – 6/1/2026 ...', 'McDonalds – 8/14/26 –
+# ... Reopened'): its own visit, typed 'Re-Inspection'; one with no date is
+# skipped. A visit scored 0 that says the place was closed ('Closed Grade -
+# 0', 'Store closed – 0', 'CLOSED – 0'), or one that says it was closed and
+# prints no score, caps at 65, an F ('Closed'), unless it is a fire or
+# building closure with no hazard on it (`CCEH_NOT_HEALTH_RE`): that ships
+# nothing. A 0 that names no closure ships nothing. The reopening visit after
+# it prints a score and ships as an ordinary inspection. A visit 'ready to
+# open' is the pre-opening inspection of a new place and ships nothing,
+# unless the place was closed in the SLY_REOPEN_DAYS before it (then it is
+# the reopening). The street is printed only since February 2026: an older
+# visit takes the street of the one place its name belongs to (Princeton's
+# directory and matching, `_prn_directory` with SLY_HOUSE_SLACK: 'Subway
+# #12984' at 2302 and at 2382 Hwy 36 S is one place), and is skipped when
+# none or two fit (businesses gone before 2026 have no street on file). A
+# place shows the spelling its visits use most, the newest on a tie. Every
+# record is Sealy, ZIP 77474, geocoded; `metro` ''. Dollar stores and
+# pharmacies go by name (`_citytbl_name_ships`, SLY_EXCLUDED_NAME_RE); the
+# Sealy ISD campuses ship tagged school (SLY_KINDS, then institution_kind).
+# Each release names the newspaper's press contact (a person, a phone, a
+# fax, an e-mail) at the top: a line holding a phone number, an e-mail
+# address or the letterhead is never read. About seven releases of 2025 are
+# scans with no text: they read as no visit and are logged, never held (they
+# read the same next week). Every run reads every release (about 80, two
+# seconds apart): the older ones need the newer ones' streets, and visits
+# dated in the window ship, never later than SLY_REREAD_DAYS ago. A release
+# that does not download holds the window and turns the group red; under
+# SLY_MIN_LINKS releases linked raises. A visit dated more than
+# SLY_BEFORE_DAYS before its release or after it is a typing slip, skipped.
+SLY_GROUP = 'Sealy TX'
+SLY_SOURCE = 'City of Sealy Health Inspections'
+SLY_BASE = 'https://www.ci.sealy.tx.us'
+SLY_PAGE = SLY_BASE + '/departments/planning_and_community_development/health_inspections.php'
+SLY_DELAY = 2.0
+SLY_HISTORY_START = '2024-01-01'
+SLY_REREAD_DAYS = 45
+SLY_TEST_WINDOW_DAYS = 60
+SLY_MIN_LINKS = 40                     # 80 linked on 2026-12-12
+SLY_BEFORE_DAYS = 120                  # a visit at most this long before its release
+SLY_AFTER_DAYS = 14                    # a 2024 file is named for its week's first day ('05.24.24': 5/24 to 5/30)
+SLY_REOPEN_DAYS = 120
+SLY_HOUSE_SLACK = 100                  # 'Subway #12984' typed at 2302 and at 2382 Hwy 36 S
+SLY_ZIP = '77474'
+SLY_LINK_RE = re.compile(
+    r'href="(?P<url>[^"]*?PRESS\s+RELEASE\s*-\s*Health\s+Inspections?\s+'
+    r'(?P<m>\d{1,2})\.(?P<d>\d{1,2})\.(?P<y>\d{2})[a-z]?\s*\.pdf[^"]*)"', re.I)
+SLY_DATE_RE = re.compile(r'(?<![\d/.])(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?![\d/])')
+SLY_TABLE_DATE_RE = re.compile(r'^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$')
+# 'Grade – 100', 'Grade -100', 'Gade – 100' (sic); 'CLOSED – 0', 'Store closed – 0'
+SLY_SCORE_RE = re.compile(r'\bG(?:r)?ade\s*[-–—:]*\s*(\d{1,3})\b|\bclosed\.?\s*[-–—:]+\s*(0)\b', re.I)
+SLY_CLOSED_RE = re.compile(r'\bclosed\b|\bclosure\b|\bshut\s+down\b', re.I)
+# a closure an entry with no score must say outright ('Closed due to no
+# covered food'), never a lid or a door kept closed
+SLY_STRONG_CLOSED_RE = re.compile(
+    r'^\W*(?:\d{1,2}\s*\.\s*)?closed\b|\b(?:store|restaurant|business|kitchen|place)\s+(?:is\s+|was\s+)?closed\b|'
+    r'\bclosed\s+(?:due|for|until|because)\b|\bshut\s+down\b|\bclosure\b', re.I)
+SLY_PARTIAL_CLOSED_RE = re.compile(r'\b(?:dining|bar|kitchen|restroom|bathroom)\s+(?:area\s+)?(?:is\s+)?closed\b', re.I)
+SLY_REOPEN_RE = re.compile(r'\bre-?opened\b|\bback\s+open\b|\b(?:store|restaurant)\s+(?:is\s+)?(?:now\s+)?open\b|'
+                           r'\bnow\s+open\b|\bis\s+open\b', re.I)
+SLY_PREOPEN_RE = re.compile(r'\bready\s+(?:to|for)\s+open', re.I)
+SLY_ENTRY_NUM_RE = re.compile(r'^\s*(?:(?:\d{1,2}|[lI])\s*\.\s*)?(?P<star>\*+)?\s*')
+SLY_NUMBERED_RE = re.compile(r'^\s*(?:\d{1,2}|[lI])\s*\.\s+\S|^\s*\*+\s*\S')
+# a line holding a phone or fax number, an e-mail address or the letterhead
+SLY_SKIP_LINE_RE = re.compile(
+    r'@|\(?\b\d{3}\)?[\s.-]*\d{3}\s*-\s*\d{4}\b|^\s*(?:press release|sealy news|phone|fax|email|e-mail|'
+    r'city of sealy|planning (?:&|and) community|405 main|sealy,\s*tx|www\.)|'
+    r'^\s*(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},\s*\d{4}\s*$|'
+    r'please be advised|food preparation, kitchen cleanliness|health inspection report|'
+    r'^\s*\d{1,2}\s*$',                                     # a page number
+    re.I)
+SLY_ADDR_RE = re.compile(r'\(\s*(?P<addr>\d[^()]*?)\s*\)')
+SLY_NOT_FINDING_RE = re.compile(
+    r'^(?:(?:very\s+)?clean\s*(?:&|and)\s*org\w*(?:\s*,?\s*(?:and\s+)?ready\s+to\s+open)?|'
+    r'(?:restaurant\s+is\s+)?clean\s+and\s+now\s+open|'
+    r'(?:the\s+)?(?:store|restaurant)?\s*(?:is\s+)?(?:back\s+|now\s+)?(?:re-?)?open(?:ed)?|back\s+open|'
+    r'ready\s+to\s+open|(?:store\s+|restaurant\s+)?(?:is\s+)?closed|'
+    r'(?:the\s+)?(?:store|restaurant|business))\W*$', re.I)        # 'Store' left of 'Store closed – 0'
+# a sentence that reports a repair made, not a finding ('The buffet steam
+# table is fixed and back Open.')
+SLY_FIXED_RE = re.compile(r'\b(?:is|are|was|were|been)\s+(?:now\s+)?(?:fixed|repaired|replaced)\b|\bback\s+open\b', re.I)
+SLY_MUST_RE = re.compile(r'\b(?:must|needs?|should|has\s+to|have\s+to)\b', re.I)
+SLY_EXCLUDED_NAME_RE = re.compile(r'\b99\s*cents?\b|\bdollar\b', re.I)
+# names one place was typed under that the matching cannot tell are its own
+# (keys: the name lower-cased, curly apostrophes straightened)
+SLY_NAME_FIXES = {
+    "earnesto's": "Ernesto's", 'ernestos': "Ernesto's",        # 2352 Hwy 36 S
+    'sealy isd(jr high)': 'Sealy Junior High', 'sealy isd (jr high)': 'Sealy Junior High',
+    "jin's": "Jin's Asian Café",                                # 2220 Hwy 36 S
+}
+SLY_KINDS = ((re.compile(r'^(?:sealy|selman)\b.*\b(?:high|elementary|junior|jr\.?|intermediate|isd)\b', re.I),
+              'school'),)
+
+
+def _sly_url(url):
+    """The release's address with its dot segments resolved and its spaces
+    quoted ('.../planning_and_community_development/../planning_development/
+    Health Inspections/2025/...' answers 403 as written)."""
+    u = urlsplit(html_lib.unescape(url).strip())
+    path = posixpath.normpath(urllib_unquote(u.path))
+    return urlunsplit((u.scheme or 'https', u.netloc or 'www.ci.sealy.tx.us', quote(path), u.query, ''))
+
+
+def _sly_releases(page):
+    """[(release day 'YYYY-MM-DD', url)], each address once."""
+    out, seen = [], set()
+    for m in SLY_LINK_RE.finditer(page or ''):
+        url = _sly_url(urljoin(SLY_PAGE, html_lib.unescape(m.group('url'))))
+        try:
+            day = datetime(2000 + int(m.group('y')), int(m.group('m')), int(m.group('d'))).strftime('%Y-%m-%d')
+        except ValueError:
+            continue
+        if url not in seen:
+            seen.add(url)
+            out.append((day, url))
+    return sorted(out)
+
+
+def _sly_day(m, release):
+    """'YYYY-MM-DD' of a M/D/YY date match, or None when it does not read or
+    falls outside [release - SLY_BEFORE_DAYS, release + SLY_AFTER_DAYS]."""
+    mo, d, y = (int(v) for v in m.groups())
+    y = y + 2000 if y < 100 else y
+    try:
+        day = datetime(y, mo, d)
+    except ValueError:
+        return None
+    rel = datetime.strptime(release, '%Y-%m-%d')
+    if not rel - timedelta(days=SLY_BEFORE_DAYS) <= day <= rel + timedelta(days=SLY_AFTER_DAYS):
+        return None
+    return day.strftime('%Y-%m-%d')
+
+
+def _sly_lines(pdf):
+    """The release's lines: [(page, y, x, text, [(x0, x1, text)])],
+    letterhead, press contact and the standard sentence left out."""
+    out = []
+    for pi, y, x, _size, text, runs in _hdn_lines(pdf, with_runs=True)[0]:
+        if SLY_SKIP_LINE_RE.search(text):
+            continue
+        out.append((pi, y, x, ' '.join(text.split()), runs))
+    return out
+
+
+def _sly_join(runs):
+    """A cell's runs as text: a space where the gap between two is wider than
+    a point and neither side has one ('10.' + '21' + '.26' is one date)."""
+    text, prev_end = '', None
+    for x0, x1, t in sorted(runs):
+        if prev_end is not None and x0 - prev_end > 1.0 and not text.endswith(' ') and not t.startswith(' '):
+            text += ' '
+        text += t
+        prev_end = x1
+    return ' '.join(text.split())
+
+
+def _sly_table(lines):
+    """The table layout's rows: [{'date': '12.8.26', 'name', 'address',
+    'score': '95', 'report'}], or None when the release is not a table."""
+    head = next((ln for ln in lines if re.match(r'^Date\s+Business\s+Address\s+Score\s+Report\b', ln[3])), None)
+    if head is None:
+        return None
+    cols = []
+    for x0, _x1, t in head[4]:
+        word = t.strip().lower()
+        if word in ('date', 'business', 'address', 'score', 'report', 'reinspection', 'inspection'):
+            cols.append((x0, word))
+    cols.sort()
+    if [c[1] for c in cols][:5] != ['date', 'business', 'address', 'score', 'report']:
+        return []
+
+    def column(x0):
+        name = cols[0][1]
+        for cx, cname in cols:
+            if x0 >= cx - 3:
+                name = cname
+        return name
+
+    rows = []
+    for ln in lines:
+        if ln[0] < head[0] or (ln[0] == head[0] and ln[1] <= head[1] + 1.0):
+            continue                           # above the header (rows run on to later pages)
+        if re.match(r'^Date\s+Business\s+Address\b', ln[3]):
+            continue                           # the header printed again
+        cells = defaultdict(list)
+        for run in ln[4]:
+            cells[column(run[0])].append(run)
+        cell = {k: _sly_join(v) for k, v in cells.items()}
+        if SLY_TABLE_DATE_RE.match(cell.get('date', '')):
+            rows.append({'date': cell['date'], 'name': cell.get('business', ''),
+                         'address': cell.get('address', ''), 'score': cell.get('score', ''),
+                         'report': cell.get('report', '')})
+        elif rows and not cell.get('date'):
+            last = rows[-1]                    # a cell wrapped onto the next line
+            for key, col in (('name', 'business'), ('address', 'address'), ('report', 'report')):
+                if cell.get(col):
+                    last[key] = f"{last[key]} {cell[col]}".strip()
+    return rows
+
+
+def _sly_paragraphs(lines):
+    """The paragraph layout's visits as text, one string each: a new visit
+    starts at an entry number or a '*' with a date in the line, or at a
+    'Name – M/D/YY' line once the visit before printed its score."""
+    entries = []
+    for ln in lines:
+        t = ln[3]
+        starts = bool(SLY_NUMBERED_RE.match(t)) and (bool(SLY_DATE_RE.search(t[:130])) or t.lstrip().startswith('*'))
+        if not starts and entries and SLY_SCORE_RE.search(entries[-1]):
+            starts = bool(re.match(r'^[A-Z0-9][^.]{1,70}?\s[–—-]\s*\(?\d{1,2}/\d{1,2}/\d{2,4}', t))
+        if starts or not entries:
+            entries.append(t)
+        else:
+            entries[-1] += ' ' + t
+    return [e for e in entries if SLY_DATE_RE.search(e) or e.lstrip().startswith('*')]
+
+
+def _sly_parse_paragraph(text, release):
+    """One paragraph: a dict (name, address, day, score, sub, body) or
+    (None, why)."""
+    m = SLY_ENTRY_NUM_RE.match(text)
+    sub = bool(m.group('star'))
+    t = text[m.end():]
+    dm = SLY_DATE_RE.search(t)
+    if not dm or dm.start() > 110:
+        return None, 'no date'
+    prefix, rest = t[:dm.start()], t[dm.end():]
+    if sub and re.search(r'\bopen\b|\bclosed\b', prefix, re.I):   # '** Chicken Express dining area is open – 2/4/26'
+        prefix = re.split(r'\s+(?:dining|kitchen|store|restaurant)\b', prefix, maxsplit=1, flags=re.I)[0]
+    address = ''
+    am = SLY_ADDR_RE.search(prefix)
+    if am:
+        address, prefix = am.group('addr'), prefix[:am.start()] + ' ' + prefix[am.end():]
+    rest = re.sub(r'^\s*[-–—]*\s*(?:\d{1,2}/\d{1,2}/\d{2,4}\s*[-–—]*\s*)?', '', rest)   # 'Starbuck's – 1/7/25 – 1/7/25 –'
+    am = re.match(r'^\(\s*(?P<addr>\d[^()]*?)\s*\)\s*[-–—]*\s*', rest)               # '– 8/13/26 – (1724 Meyer St) -'
+    if am:
+        address = address or am.group('addr')
+        rest = rest[am.end():]
+    rest = re.sub(r'^(?:Open\s*[-–—]+\s*)', '', rest)                                 # 'Subway #12984 – 5/30/2024 – Open – 1.'
+    name = ' '.join(prefix.split()).strip(' -–—,.')
+    if not re.search(r'[A-Za-z]{2}', name) or len(name) > 70:
+        return None, 'no name'
+    day = _sly_day(dm, release)
+    if not day:
+        return None, 'date unreadable or outside its release'
+    return {'name': name, 'address': address, 'day': day, 'sub': sub, 'body': rest}, ''
+
+
+def _sly_findings(body):
+    """The inspector's report as lines: numbering, the score and the closure
+    words out, then one sentence a line; 'Clean and organized' and the like
+    are no finding."""
+    t = SLY_SCORE_RE.sub(' ', body)
+    t = HDN_EMAIL_RE.sub('', t)
+    t = re.sub(r'\(\s*COS\s*\)', '(corrected on site)', t)
+    t = re.sub(r'(?:^|(?<=[.!?;]))\s*(?:\d{1,2}|[lI])\s*\.\s+(?=[A-Z0-9“"(])', ' ', ' ' + t)   # '1. 2 employees'
+    out = []
+    for piece in re.split(r'(?<=[.!?])\s+(?=[A-Z0-9“"(])', ' '.join(t.split())):
+        p = piece.strip(' -–—,;:')
+        if not p or SLY_NOT_FINDING_RE.match(p) or (SLY_FIXED_RE.search(p) and not SLY_MUST_RE.search(p)):
+            continue
+        if out and re.fullmatch(r'\(corrected on site\)\W*', p, re.I):   # '... coolers. (COS)'
+            out[-1] = out[-1].rstrip('.') + ' (corrected on site).'
+            continue
+        p = re.sub(r'\s*\b(?:store\s+is\s+|store\s+)?closed\s*\.?$', '', p, flags=re.I).strip(' -–—,;:') \
+            if SLY_CLOSED_RE.search(p) and len(p.split()) <= 3 else p
+        if not p or SLY_NOT_FINDING_RE.match(p):
+            continue
+        p = p[0].upper() + p[1:]
+        if not p.endswith(('.', '!', '?', ')')):
+            p += '.'
+        out.append(p)
+    return out
+
+
+def _sly_visit(name, address, day, score_text, body, sub, release, url):
+    """A visit dict, or (None, why): the score, the closure and the kind of
+    visit read off its text."""
+    if score_text is None:
+        scores = {int(next(g for g in m.groups() if g is not None)) for m in SLY_SCORE_RE.finditer(body)}
+    else:
+        scores = {int(score_text)} if re.fullmatch(r'\d{1,3}', score_text or '') else set()
+    if len(scores) > 1:
+        return None, 'two scores'
+    score = scores.pop() if scores else None
+    if score is not None and score > 100:
+        return None, 'score that does not read'
+    whole = f'{name} {body}'
+    rest = SLY_PARTIAL_CLOSED_RE.sub(' ', body)
+    closed = ((score == 0 and SLY_CLOSED_RE.search(rest) is not None)
+              or (score is None and SLY_STRONG_CLOSED_RE.search(rest) is not None))
+    if closed and CCEH_NOT_HEALTH_RE.search(whole) and not CCEH_HAZARD_RE.search(whole):
+        return None, 'closure that is not for a health hazard'
+    if score is None and not closed:
+        return None, 'no score'
+    if score == 0 and not closed:
+        return None, 'score 0 with no closure'
+    findings = _sly_findings(body)
+    kind = 'Re-Inspection' if (sub or SLY_REOPEN_RE.search(body)) else 'Routine'
+    return {'name': name, 'address': address, 'day': day, 'score': None if closed else score,
+            'closed': closed, 'findings': findings, 'type': kind,
+            'preopen': bool(SLY_PREOPEN_RE.search(body)), 'release': release, 'url': url}, ''
+
+
+def _sly_visits(pdf, release, url):
+    """(visits, skipped Counter) of one release."""
+    skipped = collections_Counter()
+    lines = _sly_lines(pdf)
+    visits = []
+    table = _sly_table(lines)
+    if table is not None:
+        for row in table:
+            dm = re.match(r'^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$', row['date'])
+            day = _sly_day(dm, release) if dm else None
+            if not day:
+                skipped['date unreadable or outside its release'] += 1
+                continue
+            v, why = _sly_visit(' '.join(row['name'].split()), row['address'], day, row['score'],
+                                row['report'], False, release, url)
+            if v is None:
+                skipped[why] += 1
+                continue
+            visits.append(v)
+        return visits, skipped
+    for text in _sly_paragraphs(lines):
+        p, why = _sly_parse_paragraph(text, release)
+        if p is None:
+            skipped[why] += 1
+            continue
+        v, why = _sly_visit(p['name'], p['address'], p['day'], None, p['body'], p['sub'], release, url)
+        if v is None:
+            skipped[why] += 1
+            continue
+        visits.append(v)
+    return visits, skipped
+
+
+def _sly_name(raw):
+    """The name as typed, its spaces and a stray 'Drive – In' dash mended."""
+    t = ' '.join(str(raw or '').replace('’', "'").split()).strip(' -–—,.')
+    t = re.sub(r'\s*[–—]\s*(?=In\b)', '-', t)                 # 'Sonic Drive – In'
+    t = re.sub(r'\s+(?=\()', ' ', t)
+    return SLY_NAME_FIXES.get(t.lower(), t)
+
+
+def _sly_address(raw):
+    """The street as typed, mended: "SW I'10 Frontage", 'Hwy 36S', and a
+    unit typed before the street ('111 #B N Meyer St', '111 B N Meyer') moved
+    after it, so the street's first word is the street's."""
+    a = ' '.join(str(raw or '').replace('’', "'").split()).strip(' ,.-–—')
+    a = re.sub(r"\bI\s*['`-]?\s*10\b", 'I-10', a)               # "SW I'10 Frontage"
+    a = re.sub(r'\b(Hwy\s+\d+)([NSEW])\b', r'\1 \2', a)          # '2320 Hwy 36S'
+    a = re.sub(r'\b([NSEW])\.(?=\s)', r'\1', a)                  # '211 W. Front St'
+    m = re.match(r'^(\d+)\s+(#\s*|(?:suite|ste|unit)\s+)?([A-Z])\s+(?=(?:[NSEW]\s+)?[A-Za-z]{3,})(.*)$', a, re.I)
+    if m and (m.group(2) or m.group(3).upper() not in 'NSEW'):      # never '2302 N Hwy 36'
+        a = f"{m.group(1)} {m.group(4)} #{m.group(3).upper()}"
+    return _wm_address(a)
+
+
+def _sly_ships(name):
+    """(ships, why not, kind)."""
+    if SLY_EXCLUDED_NAME_RE.search(name):
+        return False, 'dollar store (by name)', None
+    for pattern, kind in SLY_KINDS:
+        if pattern.search(name):
+            return True, '', kind
+    ok, why = _citytbl_name_ships(name, name)
+    if not ok:
+        return False, why, None
+    return True, '', institution_kind(name, state='TX') or None
+
+
+def fetch_sealy(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the City of Sealy, TX health inspections from its press releases
+    (see the section notes). With a since_date the window never starts later
+    than SLY_REREAD_DAYS ago; without one, the last SLY_TEST_WINDOW_DAYS when
+    `limit` is set (test mode), else every visit from SLY_HISTORY_START.
+    Oldest first.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10], (datetime.now() - timedelta(days=SLY_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=SLY_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else SLY_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {SLY_GROUP} data (since={since}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(SLY_GROUP, 'skipped', 'fetch deadline reached before the page was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _hdn_get(s, SLY_PAGE)
+    if not page:
+        raise RuntimeError(f'{SLY_GROUP}: the Health Inspections page did not answer; not shipping')
+    releases = _sly_releases(page)
+    if len(releases) < SLY_MIN_LINKS:
+        raise RuntimeError(f'{SLY_GROUP}: {len(releases)} releases linked (layout changed?); not shipping')
+    skipped = collections_Counter()
+    visits, missing, scans, cut = [], [], [], False
+    for release, url in releases:
+        if release < SLY_HISTORY_START:
+            continue
+        if _past_deadline():
+            cut = True
+            break
+        pdf = _hdn_get(s, url, binary=True)
+        if not pdf:
+            missing.append(release)
+            continue
+        try:
+            got, why = _sly_visits(pdf, release, url)
+        except Exception as e:                          # not a PDF the reader knows
+            log.warning(f"  {SLY_GROUP}: release {release} does not read ({type(e).__name__}: {e})")
+            scans.append(release)
+            continue
+        skipped.update(why)
+        if not got:
+            scans.append(release)                       # a scanned release: no text
+        visits.extend(got)
+    # a place per street (the newest visit's name); a visit with no street
+    # takes the one place its name belongs to
+    rows = []
+    for v in visits:
+        name = _sly_name(v['name'])
+        ok, why, kind = _sly_ships(name)
+        if not ok:
+            skipped[why] += 1
+            continue
+        rows.append(dict(v, name=name, address=_sly_address(v['address']) if v['address'] else '', kind=kind))
+    places = _prn_directory([r for r in rows if r['address']], slack=SLY_HOUSE_SLACK)
+    matched = []
+    for row in rows:
+        if row['address']:
+            place, why = row.get('place'), 'address without a house number'
+        else:
+            place, why = _prn_match(row['name'], places)
+        if place is None:
+            skipped[why] += 1
+            continue
+        matched.append((row, place))
+    spellings = defaultdict(collections_Counter)
+    newest_name = defaultdict(dict)
+    for row, place in sorted(matched, key=lambda m: m[0]['day']):
+        spellings[id(place)][row['name']] += 1
+        newest_name[id(place)][row['name']] = row['day']
+    for place in places:
+        names = spellings.get(id(place))
+        if names:
+            place['name'] = max(names, key=lambda n: (names[n], newest_name[id(place)][n]))
+    # a 'ready to open' visit is a new place's pre-opening inspection unless
+    # the place was closed shortly before it
+    closures = defaultdict(list)
+    for row, place in matched:
+        if row['closed']:
+            closures[id(place)].append(row['day'])
+    built, seen = [], set()
+    for row, place in sorted(matched, key=lambda m: (m[0]['day'], m[0]['release'])):
+        if row['preopen'] and not row['closed']:
+            reopen_from = (datetime.strptime(row['day'], '%Y-%m-%d')
+                           - timedelta(days=SLY_REOPEN_DAYS)).strftime('%Y-%m-%d')
+            if not any(reopen_from <= d <= row['day'] for d in closures[id(place)]):
+                skipped['pre-opening visit'] += 1
+                continue
+            row = dict(row, type='Re-Inspection')
+        if not (since <= row['day'] <= until):
+            continue
+        rid = make_restaurant_id(place['name'], place['address'], 'Sealy')
+        key = (rid, row['day'], row['score'], row['closed'], tuple(row['findings']))
+        if key in seen:                                 # one visit printed in two releases
+            skipped['printed twice'] += 1
+            continue
+        seen.add(key)
+        violations = []
+        for f in row['findings']:
+            text = f[:LINE_TEXT_MAX]
+            cat, sev = classify_violation(text)[:2]
+            violations.append([cat, sev, text])
+        _score, pv, pfv, cv = calc_risk_score(violations)
+        risk = VERDICT_FAIL_RISK_CAP if row['score'] is None else row['score']
+        if row['closed']:                               # a closure for a hazard is an F
+            risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        rec = {
+            'name': place['name'], 'address': place['address'], 'city': 'Sealy', 'state': 'TX', 'zip': SLY_ZIP,
+            'latitude': None, 'longitude': None,
+            'inspection_date': row['day'],
+            'original_score': row['score'], 'risk_score': risk,
+            'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+            'total_violations': len(violations), 'violations': violations,
+            'inspection_type': row['type'],
+            'results': 'Closed' if row['closed'] else '',
+            'source': SLY_SOURCE, 'source_url': row['url'],
+            'source_id': f"sly_{rid}_{row['day'].replace('-', '')}_{'re' if row['type'] != 'Routine' else 'routine'}",
+            'metro': '',
+        }
+        kind = place['kind'] or row['kind']
+        if kind:
+            rec['facility_kind'] = kind
+        built.append((rid, row['day'], (risk, row['type']), rec))
+    records = _tx_same_day_suffixes(built)
+    log.info(f"  {SLY_GROUP}: {len(places)} places with a street; skipped {dict(skipped)}")
+    if scans:
+        log.info(f"  {SLY_GROUP}: {len(scans)} releases read no visit (scanned): {scans}")
+    newest = max((r['inspection_date'] for r in records), default='')
+    if cut:
+        _hold_window_start(SLY_SOURCE, since, counted=False, key='releases')
+        _set_group_status(SLY_GROUP, 'skipped', 'deadline before every release was read')
+    elif missing:
+        _hold_window_start(SLY_SOURCE, since, key='releases')
+        _set_group_status(SLY_GROUP, 'error', f'releases {missing} did not download')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not (cut or missing):
+        _note_source_lag(SLY_GROUP, newest)
+    log.info(f"{SLY_GROUP}: {len(records)} inspections from {len(releases) - len(missing)} releases "
              f"(newest {newest or 'none'})")
     return records
 
@@ -46995,10 +47540,11 @@ def _prn_same_street(a, b):
             and difflib.SequenceMatcher(None, a, b).ratio() >= 0.8)
 
 
-def _prn_directory(rows):
+def _prn_directory(rows, slack=PRN_HOUSE_SLACK):
     """Places from the rows that print an address, newest row first: [{'name',
     'address', 'kind', 'strict': {keys}, 'loose': {keys}, 'house', 'street'}];
-    each such row gets its place as row['place']."""
+    each such row gets its place as row['place']. Two house numbers on one
+    street at most `slack` apart can be one place."""
     places = []
     for row in sorted(rows, key=lambda r: r['day'], reverse=True):
         pkey = _mtp_place_key(row['address'])
@@ -47009,7 +47555,7 @@ def _prn_directory(rows):
         home = None
         for place in places:
             if (not _prn_same_street(place['street'], pkey[1])
-                    or abs(place['house'] - house) > PRN_HOUSE_SLACK):
+                    or abs(place['house'] - house) > slack):
                 continue
             alike = _prn_close if place['house'] == house else _prn_alike
             if any(alike(loose, k) for k in place['loose']):
@@ -52748,6 +53294,7 @@ def main():
             (('princetontx',), PRN_GROUP, fetch_princeton),
             (('corinthtx',), COR_GROUP, fetch_corinth),
             (('hardincounty',), HDN_GROUP, fetch_hardin),
+            (('sealy',), SLY_GROUP, fetch_sealy),
             (('grandprairie',), GPR_GROUP, fetch_grand_prairie),
             (('sanpatricio', 'sanpatriciocounty'), SPC_GROUP, fetch_san_patricio),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),

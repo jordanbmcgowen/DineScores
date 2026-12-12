@@ -2073,6 +2073,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # own 0-100 score beside the inspector's findings; a keyword tier only
     # labels a line: never re-tiered or re-scored.
     'Hardin County Health Services',
+    # Sealy TX (2026-12-12): the city's weekly press releases print its own
+    # 0-100 score beside the inspector's findings; a keyword tier only
+    # labels a line: never re-tiered or re-scored.
+    'City of Sealy Health Inspections',
     # Sugar Land TX (2026-12-11): the city's quarterly table prints its own
     # 0-100 score beside the cited sections; the Food Code tier only labels
     # a line: never re-tiered or re-scored.
