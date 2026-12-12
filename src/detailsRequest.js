@@ -152,6 +152,15 @@ export const DETAILS_SOURCES = [
     url: 'https://celinatx.justfoia.com/publicportal/home/newrequest',
   },
   {
+    // Prosper's monthly Development Services report: a score per visit, no findings
+    sources: ['Town of Prosper Health Inspections'],
+    urlPrefix: 'https://prospertx.gov/Archive.aspx?ADID=',
+    how: 'request',
+    agency: 'the Town of Prosper',
+    channel: 'a public information request',
+    url: 'https://prospertx.justfoia.com/publicportal/home/newrequest',
+  },
+  {
     sources: ['City of Greenville Public Health'],
     urlPrefix: 'https://www.greenvilletx.gov/440/',
     how: 'request',

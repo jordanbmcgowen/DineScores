@@ -29,4 +29,8 @@ assert.equal(formatDate('2026-11-30'), 'Nov 30, 2026');
 assert.equal(formatDate('2026-11-30', 'NYC Open Data'), 'Nov 30, 2026');
 assert.equal(formatDate('nope'), '');
 
+const PRS = 'Town of Prosper Health Inspections';
+assert.equal(isMonthOnly(PRS), true);
+assert.equal(formatInspectionDate('2026-10-31', PRS), 'Oct 2026');
+
 console.log('date precision: ok');
