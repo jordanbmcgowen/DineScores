@@ -40277,6 +40277,26 @@ def fetch_midland(since_date=None, limit=None, until_date=None):
 # image) and are not read. Sample of 2024-2026 routine reports (2026-12-12):
 # 178 read, 2 of the old layout unread; 57 at 100, 112 in the 90s, 8 in the
 # 80s, one closure.
+# The City of Anna's Health Services run the same portal (1906.i2g20.com,
+# ANN_ below, its own group and source): the same list, establishment pages
+# and report, with two differences the reader takes either way: the date is
+# printed 'M/D/YYYY' under the 'Date:' label, and a 'Temperature
+# Observations' table sits between the Final Comment and the images. Both
+# cities' dompdf draws a wrapped line's last word as a run of its own when it
+# lands near the cell's edge ('... within 4 hours ' then 'of'), which reads
+# as a second cell; a run that starts exactly where the one before it ends
+# (Helvetica's widths at 7.5 points, I2G_HELVETICA_WIDTHS) is joined to it
+# first (_i2g_join_runs). Text is WinAnsi: a 0x92 apostrophe ships as '’'.
+# Anna's establishment pages print the permit number under the name, whose
+# letter is the permit's kind (ANN_SHIP_PERMITS: only F-, a food
+# establishment; M- mobile, P- pool, T- temporary). Both cities: words that
+# only praise an item ('VERY GOOD.' under item 28 on a 97) are no citation,
+# a visit scored 100 had nothing marked out, so its item words ship as
+# notes, a bare 'COS' under an item ships the item's title and "Corrected on
+# site.", and the reports' standard closing sentences ("Please make a copy
+# available to the public upon their request", "See comment sections") are
+# not notes. Anna sample (2026-12-12, 65 reports 2021-2026): all read; a
+# live read since 2026-10-01: 51 inspections.
 BUR_GROUP = 'Burleson TX'
 BUR_SOURCE = 'City of Burleson Environmental Services'
 BUR_BASE = 'https://1904.i2g20.com'
@@ -40368,7 +40388,7 @@ BUR_DEPARTMENT_RE = re.compile(
     r'restaurant|(?:patio|pit|main|upstairs|sky) ?bar)\s*\)?\s*$', re.I)
 BUR_EXCLUDED_NAME_RE = re.compile(
     r"\b(?:mobile|food ?trucks?|concessions?|(?<!sprouts )farmer'?s'? market|catering|vending|sampling|fuel center|"
-    r"break ?room|church(?!'?s\b)|temporary|best western|quality suites)\b", re.I)
+    r"break ?room|church(?!'?s\b)|temporary|best western|quality suites|hoa|splash pad|fuel station)\b", re.I)
 # A routine visit whose note says it was the walk-through before opening is
 # not an inspection of an open place.
 BUR_PREOPENING_RE = re.compile(
@@ -40390,6 +40410,69 @@ BUR_CLOSURE_RE = re.compile(
 BUR_ZIPS = {'76028', '76097', '76058', '76009', '76036'}   # Burleson, Joshua, Alvarado, Crowley
 BUR_STREET_CAPS_RE = re.compile(r'\b(?:Ne|Nw|Se|Sw|Fm|Ih)\b')
 BUR_UNIT_RE = re.compile(r'^(?:#|suite\b|ste\b\.?|unit\b|bldg\b|building\b|apt\b)', re.I)
+BUR_DIRECTION_RE = re.compile(r'(?:[nsew]|north|south|east|west)\.?', re.I)
+# Anna (Collin County): the city's Health Services, same portal. 132
+# establishments listed on 2026-12-12, 116 at Anna addresses; the rest are
+# mobile vendors and caterers based in other towns, and one test record.
+ANN_GROUP = 'Anna TX'
+ANN_SOURCE = 'City of Anna Health Services'
+ANN_BASE = 'https://1906.i2g20.com'
+ANN_LIST_URL = (ANN_BASE + '/public-portal?keyword=%25&search_by=establishment_name'
+                '&permission_type=food&search=true')
+ANN_HISTORY_START = '2021-01-01'   # the portal's first visits (March 2021)
+ANN_REREAD_DAYS = 21
+ANN_MIN_FACILITIES = 80
+ANN_TOWNS = {'anna': 'Anna'}
+ANN_ZIPS = {'75409'}
+# The permit number under the name on an establishment's page says what it
+# is: F- a food establishment, M- a mobile unit, P- a pool or splash pad
+# (the HOAs), T- a temporary event. Only F- ships.
+ANN_SHIP_PERMITS = ('F',)
+BUR_PERMIT_RE = re.compile(r'<span class="text-muted[^"]*">\s*([A-Z]{1,3})-\d{3,6}-\d{2}\s*</span>')
+# Many names end with the town ('Starbucks Anna', 'Dominos Anna'): cut, as
+# the town is the record's city. A name that starts with it stays.
+ANN_NAME_TAIL_RE = re.compile(r'(?<=\S)\s+anna\s*$', re.I)
+# Grace Place is the town's community centre and food pantry.
+ANN_EXCLUDED_NAMES = {'graceplace'}
+# Kitchens whose names say nothing of their kind: a child care chain, the
+# day care on White St, and three Anna ISD campuses filed under a namesake
+# (Judith L. Harlow and Sue Evelyn Rattan elementaries) or initials (AEC,
+# whose report names Anna ISD as the owner).
+ANN_KINDS = {"childrenslighthouse": 'childcare', 'annakidsacademy': 'childcare',
+             'thekangaroopouch': 'childcare',
+             'judithlharlow': 'school', 'sueerattan': 'school', 'aec': 'school'}
+# Words under an item that only praise it ('VERY GOOD.', 'Very clean.') are
+# a remark on an item in order, never a citation.
+BUR_PRAISE_RE = re.compile(
+    r'(?:(?:very|super|really|looks?)\s+)?(?:good|clean|great|excellent|nice|ok(?:ay)?|fine|well done)'
+    r'(?:\s+(?:job|work))?[\s.!]*', re.I)
+# 'COS' alone under an item: it was out and corrected during the visit.
+BUR_COS_ONLY_RE = re.compile(r'(?:cos|corrected on site)[\s.:!]*', re.I)
+# The standard sentences closing a report.
+BUR_NOTE_DROP_RE = re.compile(
+    r'[^.!]*\b(?:print|make|keep)\b[^.!]*\bavailable\b[^.!]*\bpublic\b[^.!]*[.!]?|'
+    r'[^.!]*\bmake (?:a )?cop(?:y|ies)\b[^.!]*\bpublic\b[^.!]*[.!]?|'
+    r'\bsee (?:the )?comments? sections?\b[.!]?|\bthank you\b[.!]?', re.I)
+# dompdf's Helvetica (a base-14 font: no widths in the file), in 1/1000 em,
+# for the WinAnsi characters these reports print; 0x91-0x97 are WinAnsi's
+# quotes and dashes as the reader decodes them.
+I2G_HELVETICA_WIDTHS = {
+    ' ': 278, '!': 278, '"': 355, '#': 556, '$': 556, '%': 889, '&': 667, "'": 191, '(': 333, ')': 333,
+    '*': 389, '+': 584, ',': 278, '-': 333, '.': 278, '/': 278, ':': 278, ';': 278, '<': 584, '=': 584,
+    '>': 584, '?': 556, '@': 1015, '[': 278, '\\': 278, ']': 278, '^': 469, '_': 556, '`': 333, '{': 334,
+    '|': 260, '}': 334, '~': 584, 'A': 667, 'B': 667, 'C': 722, 'D': 722, 'E': 667, 'F': 611, 'G': 778,
+    'H': 722, 'I': 278, 'J': 500, 'K': 667, 'L': 556, 'M': 833, 'N': 722, 'O': 778, 'P': 667, 'Q': 778,
+    'R': 722, 'S': 667, 'T': 611, 'U': 722, 'V': 667, 'W': 944, 'X': 667, 'Y': 667, 'Z': 611, 'a': 556,
+    'b': 556, 'c': 500, 'd': 556, 'e': 556, 'f': 278, 'g': 556, 'h': 556, 'i': 222, 'j': 222, 'k': 500,
+    'l': 222, 'm': 833, 'n': 556, 'o': 556, 'p': 556, 'q': 556, 'r': 333, 's': 500, 't': 278, 'u': 556,
+    'v': 500, 'w': 722, 'x': 500, 'y': 500, 'z': 500, '0': 556, '1': 556, '2': 556, '3': 556, '4': 556,
+    '5': 556, '6': 556, '7': 556, '8': 556, '9': 556, '\xb0': 400, '\xa0': 278,
+    '\x91': 222, '\x92': 222, '\x93': 333, '\x94': 333, '\x95': 350, '\x96': 556, '\x97': 1000,
+    '\u2018': 222, '\u2019': 222, '\u201c': 333, '\u201d': 333, '\u2013': 556, '\u2014': 1000,
+}
+I2G_FONT_SIZE = 7.5
+I2G_JOIN_SLACK = 1.5
+I2G_WINANSI = {c: bytes([c]).decode('cp1252', 'replace') for c in range(0x80, 0xa0)}
 
 
 def _bur_name(raw):
@@ -40407,8 +40490,11 @@ def _bur_name(raw):
     return f'The {m.group(1)}' if m else name
 
 
-def _bur_address(raw):
-    """'street[, suite], TOWN, TX, ZIP' -> (street, town, zip), or None."""
+def _bur_address(raw, towns=None, zips=None):
+    """'street[, suite], TOWN, TX, ZIP' -> (street, town, zip), or None.
+    towns / zips: the portal's (Burleson's by default)."""
+    towns = BUR_TOWNS if towns is None else towns
+    zips = BUR_ZIPS if zips is None else zips
     parts = [p.strip() for p in html_lib.unescape(re.sub(r'<[^>]+>', ' ', raw or '')).split(',') if p.strip()]
     if len(parts) < 4 or not re.fullmatch(r'\d{5}(?:-\d{4})?', parts[-1]) \
             or not re.fullmatch(r'tx|texas', parts[-2], re.I):
@@ -40421,7 +40507,7 @@ def _bur_address(raw):
     for extra in parts[1:-3]:
         if BUR_UNIT_RE.match(extra) and extra.lower() not in street.lower():
             street += ' ' + extra
-    m = re.search(r'\s+(' + '|'.join(BUR_TOWNS) + r')\s*$', street, re.I)
+    m = re.search(r'\s+(' + '|'.join(towns) + r')\s*$', street, re.I)
     if m:
         street, city = street[:m.start()], m.group(1)
         # '2305 W FM 917   JOSHUA, TEXAS 76058, BURLESON, Texas, 76028': the
@@ -40430,11 +40516,11 @@ def _bur_address(raw):
                       if re.match(r'(?:tx|texas)\s+\d{5}$', x, re.I)), None)
         if typed:
             zip5 = typed.group(1)
-    town = BUR_TOWNS.get(city.lower())
+    town = towns.get(city.lower())
     if not town or not re.match(r'\d', street):
         return None
     street = BUR_STREET_CAPS_RE.sub(lambda mm: mm.group(0).upper(), _tp_title(street.rstrip(' .')))
-    return street, town, zip5 if zip5 in BUR_ZIPS else ''      # '79028', '80399': typing slips
+    return street, town, zip5 if zip5 in zips else ''      # '79028', '80399': typing slips
 
 
 def _bur_listing(html_text):
@@ -40456,6 +40542,13 @@ def _bur_visits(html_text):
         day = _bur_day(int(m.group(3)), int(m.group(1)), int(m.group(2))) if m else ''
         out.append((day, ' '.join(purpose.split()), rid))
     return out
+
+
+def _bur_permit_type(html_text):
+    """The letters before an establishment's permit number ('F' of
+    'F-00005-21'), or '' when the page prints none."""
+    m = BUR_PERMIT_RE.search(html_text or '')
+    return m.group(1) if m else ''
 
 
 def _bur_day(year, month, day):
@@ -40487,7 +40580,35 @@ def _bur_report(pdf):
     return _bur_read_pages(pages)
 
 
+def _i2g_width(text, size=I2G_FONT_SIZE):
+    return sum(I2G_HELVETICA_WIDTHS.get(ch, 556) for ch in text) * size / 1000
+
+
+def _i2g_join_runs(pages):
+    """The rows with each regular run that starts where the regular run
+    before it on the row ends (within I2G_JOIN_SLACK points) joined to it: a
+    wrapped line's last word that dompdf drew on its own. Two cells' text is
+    never that close (their padding alone is ten points or more)."""
+    out = []
+    for pg in pages or []:
+        rows = []
+        for row in pg:
+            joined = []
+            for run in row:
+                y, x, b, t = run
+                if joined and not b and not joined[-1][2] and joined[-1][3][-1:].isspace() \
+                        and abs(x - (joined[-1][1] + _i2g_width(joined[-1][3]))) <= I2G_JOIN_SLACK:
+                    py, px, pb, pt = joined[-1]
+                    joined[-1] = (py, px, pb, pt + t)
+                else:
+                    joined.append(run)
+            rows.append(joined)
+        out.append(rows)
+    return out
+
+
 def _bur_read_pages(pages):
+    pages = _i2g_join_runs(pages)
     toks = [(pi, ri, y, x, bool(b), t) for pi, pg in enumerate(pages or [])
             for ri, row in enumerate(pg) for (y, x, b, t) in row]
     first = [tk for tk in toks if tk[0] == 0]
@@ -40497,6 +40618,14 @@ def _bur_read_pages(pages):
         if m and m.group(2).lower() in BUR_MONTHS:
             date = _bur_day(int(m.group(3)), BUR_MONTHS[m.group(2).lower()], int(m.group(1))) or None
             break
+    if date is None:
+        # Anna's reports print the date as M/D/YYYY on the row under the
+        # 'Date:' label, at the label's x.
+        label = next((tk for tk in first[:80] if tk[5].strip() == 'Date:'), None)
+        below = [tk for tk in first if label and abs(tk[3] - label[3]) < 3 and 0 < label[2] - tk[2] < 15]
+        m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{1,4})$', below[0][5].strip()) if below else None
+        if m:
+            date = _bur_day(int(m.group(3)), int(m.group(1)), int(m.group(2))) or None
     total = next((tk for tk in first if 'TOTAL/SCORE' in tk[5]), None)
     if not date or total is None:
         return None, 'header not read'
@@ -40521,7 +40650,7 @@ def _bur_read_pages(pages):
     if fc is not None:
         rows = {}
         for tk in toks[fc + 1:start]:
-            if tk[4] and tk[5].strip() in ('Images', 'Violation comments'):
+            if tk[4] and tk[5].strip() in ('Images', 'Violation comments', 'Temperature Observations'):
                 break
             rows.setdefault((tk[0], tk[1]), []).append(tk[5])
         note_rows = [' '.join(' '.join(v).split()) for _k, v in sorted(rows.items())]
@@ -40642,7 +40771,7 @@ def _bur_sides(table, table_rows, starts, by_num, pairs):
 def _bur_words(text):
     """The inspector's words as shipped: e-mail addresses removed, people's
     names written as 'staff'."""
-    t = UP_EMAIL_RE.sub(' ', text or '')
+    t = UP_EMAIL_RE.sub(' ', (text or '').translate(I2G_WINANSI)).replace('\ufffd', ' ')
     t = _smc_unname(' '.join(t.split()))
     return ' '.join(t.split()).strip(' ,;-')
 
@@ -40651,8 +40780,10 @@ def _bur_weight(n):
     return 3 if n <= 20 else 2 if n <= 33 else 1
 
 
-def _bur_record(fac, visit, rep, url):
-    """The inspection record of a read routine report, or (None, why)."""
+def _bur_record(fac, visit, rep, url, cfg=None):
+    """The inspection record of a read routine report, or (None, why).
+    cfg: the portal's (_bur_cfg / _ann_cfg; Burleson's by default)."""
+    cfg = cfg or _bur_cfg()
     day, _purpose, rid = visit
     if rep['date'] != day:
         return None, f"report dated {rep['date']}, listed {day}"
@@ -40661,12 +40792,29 @@ def _bur_record(fac, visit, rep, url):
         return None, 'pre-opening visit'
     if BUR_NOT_OPERATING_RE.search(note):
         return None, 'the place had closed'
-    violations = []
+    # The form's marks are images, so the items written about stand for the
+    # items cited, except words that only praise an item, and every item's
+    # words on a visit the city scored 100 (nothing was marked out): those
+    # are remarks, shipped as the inspector's notes.
+    cited, remarks = {}, []
     for n in sorted(rep['items']):
-        text = _acr_line('tx47', n, ACR_TX47_TITLES.get(n, ''), _bur_words(rep['items'][n]))
+        words = _bur_words(rep['items'][n])
+        if BUR_PRAISE_RE.fullmatch(words):
+            continue
+        if rep['score'] >= 100:
+            remarks.append(f'{n}: {words}')
+        else:
+            cited[n] = words
+    violations = []
+    for n, words in cited.items():
+        cos = bool(BUR_COS_ONLY_RE.fullmatch(words))
+        text = _acr_line('tx47', n, ACR_TX47_TITLES.get(n, ''), '' if cos else words)
+        if cos:
+            text += '. Corrected on site.'
         violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[_bur_weight(n)], text[:LINE_TEXT_MAX]])
     _score, pv, pfv, cv = calc_risk_score(violations)
-    notes = note_lines([_bur_words(p) for p in note_paragraphs(rep['note'])], min_words=3)
+    notes = note_lines([_bur_words(p) for p in note_paragraphs(rep['note'])] + remarks,
+                       boiler=BUR_NOTE_DROP_RE, min_words=3)
     # An inspector who closes the place writes it in the comments ("The
     # restaurant must close until the water heater is repaired", a 94): a
     # closure on an inspection is an F, as everywhere a source records one.
@@ -40680,36 +40828,62 @@ def _bur_record(fac, visit, rep, url):
         'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
         'total_violations': len(violations), 'violations': violations + notes,
         'inspection_type': 'Routine', 'results': 'Closed' if closed else '',
-        'source': BUR_SOURCE, 'source_url': url, 'source_id': f'burleson_{rid}',
-        'metro': 'DFW', 'facility_type': '',
+        'source': cfg['source'], 'source_url': url, 'source_id': f"{cfg['id_prefix']}_{rid}",
+        'metro': 'DFW', 'facility_type': '', 'facility_kind': fac.get('kind') or '',
     }
     return rec, ''
 
 
-def _bur_facilities(listing):
-    """The establishments to read: [{id, name, street, city, zip}] and a
-    Counter of the rows left out. Rows of one place spelled two ways
-    ('WALMARTSUPERCENTER 220 - Deli') take the spelling most rows use."""
+def _bur_facilities(listing, cfg=None):
+    """The establishments to read: [{id, name, street, city, zip, kind}] and
+    a Counter of the rows left out. Rows of one place spelled two ways
+    ('WALMARTSUPERCENTER 220 - Deli') take the spelling most rows use. With
+    the portal's same_place (Anna), a name typed '<company> DBA <trade name>'
+    ships the trade name, and rows at one street number and street whose
+    names are one business ("Children's Lighthouse" / "Children's Lighthouse
+    of Anna") take the newest row's (the highest id) name and street.
+    cfg: the portal's (_bur_cfg / _ann_cfg; Burleson's by default)."""
+    cfg = cfg or _bur_cfg()
+    same_place = cfg.get('same_place')
     skipped, out = collections_Counter(), []
     for fid, raw_name, raw_addr in listing:
         name = _bur_name(raw_name)
+        if name and cfg.get('name_tail_re') is not None:
+            name = cfg['name_tail_re'].sub('', name)
         if not name:
             skipped['status: not a place to read'] += 1
             continue
         if scope_name_excluded(BUR_EXCLUDED_NAME_RE, name, '', 'TX') \
-                or scope_name_excluded(SGN_EXCLUDED_NAME_RE, name, '', 'TX') or _tp_institutional(name):
+                or scope_name_excluded(SGN_EXCLUDED_NAME_RE, name, '', 'TX') or _tp_institutional(name) \
+                or _bur_norm(name) in cfg.get('excluded_names', ()):
             skipped['not a restaurant by name'] += 1
             continue
-        addr = _bur_address(raw_addr)
+        addr = _bur_address(raw_addr, cfg.get('towns'), cfg.get('zips'))
         if not addr:
             skipped['address outside the area or not read'] += 1
             continue
+        if same_place:
+            name = _sheet_trade_name(name)
         out.append({'id': fid, 'name': name, 'street': addr[0], 'city': addr[1], 'zip': addr[2]})
     spellings = defaultdict(collections_Counter)
     for f in out:
         spellings[(_bur_norm(f['name']), _bur_norm(f['street']))][f['name']] += 1
     for f in out:
         f['name'] = spellings[(_bur_norm(f['name']), _bur_norm(f['street']))].most_common(1)[0][0]
+    if same_place:
+        at = defaultdict(list)
+        for f in out:
+            words = [w for w in f['street'].split() if not BUR_DIRECTION_RE.fullmatch(w)]
+            if len(words) >= 2:
+                at[(words[0], _bur_norm(words[1]))].append(f)
+        for group in at.values():
+            group.sort(key=lambda f: -int(f['id']) if str(f['id']).isdigit() else 0)
+            for k, f in enumerate(group):
+                newer = next((g for g in group[:k] if _fbr_same_place(g['name'], f['name'])), None)
+                if newer is not None:
+                    f['name'], f['street'], f['zip'] = newer['name'], newer['street'], newer['zip'] or f['zip']
+    for f in out:
+        f['kind'] = cfg.get('kinds', {}).get(_bur_norm(f['name'])) or institution_kind(f['name'], '', 'TX')
     return out, skipped
 
 
@@ -40731,38 +40905,74 @@ def _bur_get(session, url, pdf=False, tries=3):
     return None
 
 
+def _bur_cfg():
+    """Burleson's portal, read from the module's constants at call time."""
+    return {'group': BUR_GROUP, 'source': BUR_SOURCE, 'base': BUR_BASE, 'list_url': BUR_LIST_URL,
+            'history_start': BUR_HISTORY_START, 'reread_days': BUR_REREAD_DAYS,
+            'min_facilities': BUR_MIN_FACILITIES, 'towns': BUR_TOWNS, 'zips': BUR_ZIPS,
+            'id_prefix': 'burleson', 'same_place': False, 'ship_permits': None,
+            'name_tail_re': None, 'excluded_names': (), 'kinds': {}}
+
+
+def _ann_cfg():
+    """Anna's portal (the same software; see the section notes)."""
+    return {'group': ANN_GROUP, 'source': ANN_SOURCE, 'base': ANN_BASE, 'list_url': ANN_LIST_URL,
+            'history_start': ANN_HISTORY_START, 'reread_days': ANN_REREAD_DAYS,
+            'min_facilities': ANN_MIN_FACILITIES, 'towns': ANN_TOWNS, 'zips': ANN_ZIPS,
+            'id_prefix': 'anna', 'same_place': True, 'ship_permits': ANN_SHIP_PERMITS,
+            'name_tail_re': ANN_NAME_TAIL_RE, 'excluded_names': ANN_EXCLUDED_NAMES, 'kinds': ANN_KINDS}
+
+
 def fetch_burleson(since_date=None, limit=None, until_date=None):
     """
     Fetch the City of Burleson's routine food inspections from its
     Inspect2Go portal (see the section notes): every food establishment's
     page, then the report of each routine visit in the window.
     """
-    start = str(since_date)[:10] if since_date else BUR_HISTORY_START
-    floor = (datetime.now() - timedelta(days=BUR_REREAD_DAYS)).strftime('%Y-%m-%d')
-    start = max(min(start, floor), BUR_HISTORY_START)
+    return _i2g_fetch(_bur_cfg(), since_date, limit, until_date)
+
+
+def fetch_anna(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the City of Anna's routine food inspections from its Inspect2Go
+    portal, Burleson's software (see the section notes).
+    """
+    return _i2g_fetch(_ann_cfg(), since_date, limit, until_date)
+
+
+def _i2g_fetch(cfg, since_date=None, limit=None, until_date=None):
+    group, source, base = cfg['group'], cfg['source'], cfg['base']
+    start = str(since_date)[:10] if since_date else cfg['history_start']
+    floor = (datetime.now() - timedelta(days=cfg['reread_days'])).strftime('%Y-%m-%d')
+    start = max(min(start, floor), cfg['history_start'])
     until = str(until_date or _backfill_until() or '9999-12-31')[:10]
-    log.info(f"Fetching {BUR_GROUP} data (since={start}, until={until}, limit={limit})")
+    log.info(f"Fetching {group} data (since={start}, until={until}, limit={limit})")
     s = requests.Session()
     s.headers['User-Agent'] = NOMINATIM_USER_AGENT
-    listing = _bur_listing(_bur_get(s, BUR_LIST_URL) or '')
-    if len(listing) < BUR_MIN_FACILITIES and not limit:
-        raise RuntimeError(f"{BUR_GROUP}: the establishment list answered {len(listing)} rows")
-    facilities, skipped = _bur_facilities(listing)
+    listing = _bur_listing(_bur_get(s, cfg['list_url']) or '')
+    if len(listing) < cfg['min_facilities'] and not limit:
+        raise RuntimeError(f"{group}: the establishment list answered {len(listing)} rows")
+    facilities, skipped = _bur_facilities(listing, cfg)
     if limit:
         facilities = facilities[:BUR_TEST_FACILITIES]
 
     def visits(f):
         if _past_deadline():
             return f, None, True
-        return f, _bur_visits(_bur_get(s, f"{BUR_BASE}/food-inspection/{f['id']}")), False
+        return f, _bur_get(s, f"{base}/food-inspection/{f['id']}"), False
 
     wanted, unlisted, cut = [], 0, False
     with ThreadPoolExecutor(max_workers=BUR_WORKERS) as pool:
-        for f, rows, late in pool.map(visits, facilities):
+        for f, page, late in pool.map(visits, facilities):
+            rows = _bur_visits(page)
             if rows is None:
                 cut = cut or late
                 unlisted += 1
-                _hold_window_start(BUR_SOURCE, start, counted=not late, key=f"fac:{f['id']}")
+                _hold_window_start(source, start, counted=not late, key=f"fac:{f['id']}")
+                continue
+            permit = _bur_permit_type(page)
+            if cfg.get('ship_permits') and permit and permit not in cfg['ship_permits']:
+                skipped[f'{permit}- permit (not a food establishment)'] += 1
                 continue
             for v in rows:
                 day, purpose, _rid = v
@@ -40776,12 +40986,12 @@ def fetch_burleson(since_date=None, limit=None, until_date=None):
                     continue
                 wanted.append((f, v))
     wanted.sort(key=lambda w: w[1][0])
-    log.info(f"  {BUR_GROUP}: {len(facilities)} establishments, {len(wanted)} routine visits in the window "
+    log.info(f"  {group}: {len(facilities)} establishments, {len(wanted)} routine visits in the window "
              f"({unlisted} pages unread)")
 
     def report(w):
         f, v = w
-        url = f"{BUR_BASE}/food-inspection-pdf/{v[2]}"
+        url = f"{base}/food-inspection-pdf/{v[2]}"
         if _past_deadline():
             return w, url, None, 'deadline'
         pdf = _bur_get(s, url, pdf=True)
@@ -40793,13 +41003,13 @@ def fetch_burleson(since_date=None, limit=None, until_date=None):
             day, _p, rid = v
             if why:
                 cut = cut or why == 'deadline'
-                _hold_freshness(BUR_SOURCE, day, counted=why != 'deadline', key=f'report:{rid}')
+                _hold_freshness(source, day, counted=why != 'deadline', key=f'report:{rid}')
                 unread.append((day, f['name'], why))
                 continue
             rep, why = _bur_report(pdf)
             rec = None
             if rep:
-                rec, why = _bur_record(f, v, rep, url)
+                rec, why = _bur_record(f, v, rep, url, cfg)
             if rec is None:
                 if why in ('pre-opening visit', 'the place had closed'):
                     skipped[why] += 1
@@ -40812,19 +41022,19 @@ def fetch_burleson(since_date=None, limit=None, until_date=None):
                 mismatched += 1
             results.append(rec)
     for u in unread[:20]:
-        log.warning(f"  {BUR_GROUP}: unread {u}")
+        log.warning(f"  {group}: unread {u}")
     newest = max((r['inspection_date'] for r in results), default='')
-    log.info(f"  {BUR_GROUP}: skipped {dict(skipped)}; {mismatched} reports whose items written about "
+    log.info(f"  {group}: skipped {dict(skipped)}; {mismatched} reports whose items written about "
              f"do not add up to the city's score (shipped on the city's score)")
     if cut:
-        _set_group_status(BUR_GROUP, 'skipped', 'deadline before every page and report was read')
+        _set_group_status(group, 'skipped', 'deadline before every page and report was read')
     elif unlisted:
-        _set_group_status(BUR_GROUP, 'error', f'{unlisted} establishment pages did not answer')
+        _set_group_status(group, 'error', f'{unlisted} establishment pages did not answer')
     elif len(unread) >= ACR_MISMATCH_MIN and len(unread) > ACR_MISMATCH_MAX_SHARE * (len(results) + len(unread)):
-        _set_group_status(BUR_GROUP, 'error', f'{len(unread)} of {len(results) + len(unread)} reports unread')
+        _set_group_status(group, 'error', f'{len(unread)} of {len(results) + len(unread)} reports unread')
     if not limit and not cut:
-        _note_source_lag(BUR_GROUP, newest)
-    log.info(f"{BUR_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+        _note_source_lag(group, newest)
+    log.info(f"{group}: {len(results)} inspections (newest {newest or 'none'})")
     return results
 
 
@@ -47291,6 +47501,7 @@ def main():
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
             (('brazos', 'bryan', 'collegestation'), BRZ_GROUP, fetch_brazos),
             (('burleson',), BUR_GROUP, fetch_burleson),
+            (('anna',), ANN_GROUP, fetch_anna),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),

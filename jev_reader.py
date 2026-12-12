@@ -2056,6 +2056,8 @@ SOURCE_TIER_SOURCES = frozenset({
     # the inspector's words under each item written about; the item's form
     # weight only labels a line: never re-tiered or re-scored.
     'City of Burleson Environmental Services',
+    # Anna TX (2026-12-12): the same portal and report as Burleson's.
+    'City of Anna Health Services',
     # Sugar Land TX (2026-12-11): the city's quarterly table prints its own
     # 0-100 score beside the cited sections; the Food Code tier only labels
     # a line: never re-tiered or re-scored.
