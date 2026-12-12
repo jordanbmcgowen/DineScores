@@ -130,6 +130,13 @@ OWN_WORDING_RE = re.compile(
     r"^(?:\d+[A-Za-z]?\s*:\s*)?(?:Food Code \S+|Form item \S+|CalCode \S+|N\.J\.A\.C\. \S+|"
     r"Wastewater properly disposed|Wastewater disposal|Insects, rodents,? and animals not present|"
     r"Pests and animals\b|Plumbing and wastewater|Corrected during inspection|Repeat violation)", re.I)
+# The marks DineScores writes at the end of a line for a source's own mark (a
+# COS box, 'Corrected Onsite', an R column): its wording, not the source's.
+# They are taken off a line before it is looked for in the document, or a
+# short line plus a mark reads as words nobody published (Montgomery County
+# MD, 2026-12-12: 'Toxic substances or pesticides not properly stored.
+# Corrected on site.' against the county's 'Corrected Onsite').
+SITE_MARK_RE = re.compile(r"\b(?:Corrected on site|Corrected during inspection|Repeat violation)\.", re.I)
 # A form grid's OUT mark, not the word in capitalised prose ('FOOD ITEMS OUT
 # OF THE ORIGINAL CONTAINERS', 'TAKE OUT', 'WALK-IN COOLER OUT OF ORDER') nor
 # the column legend ('IN OUT NA NO CV', 'OUT = Out of Compliance'), which
@@ -1418,7 +1425,7 @@ class Coverage:
 
 
 def grounded(line, doc_tokens):
-    toks = set(tokens(line))
+    toks = set(tokens(SITE_MARK_RE.sub(' ', str(line or ''))))
     if len(toks) < 3:
         return True
     return len(toks & doc_tokens) >= 0.6 * len(toks)
