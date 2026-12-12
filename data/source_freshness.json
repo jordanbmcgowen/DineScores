@@ -1573,21 +1573,18 @@
    "latest": "2026-11-24"
   },
   "sanantonio": {
-   "fail_streak": 1,
    "last_run": {
-    "alert": false,
     "at": "2026-12-12",
-    "detail": "San Antonio search failed (08/29/2026 zc=- start=1)",
-    "fail_streak": 1,
-    "latest": "",
-    "records": 0,
-    "status": "error"
+    "detail": "source's own newest row is 2025-12-29 (348d old); nothing newer published; Metro Health moved to a new platform on 2026-11-16 and posts nothing newer on this portal",
+    "latest": "2025-12-29",
+    "records": 3811,
+    "status": "ok"
    },
    "latest": "2026-11-10"
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261212T175632Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1598,51 +1595,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 0,
-    "regex": 0
+    "jev": 2077,
+    "regex": 5779
    },
    "summary": {
-    "jev": 0,
-    "regex": 0
+    "jev": 7223,
+    "regex": 633
    }
   },
-  "distinct_texts": 0,
-  "elapsed_s": 0.7,
+  "distinct_texts": 7303,
+  "elapsed_s": 107.8,
   "f_vs_regex": {
-   "agree": 0,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 2202,
+   "jev_only": 10,
+   "regex_only": 49
   },
-  "lines": 0,
-  "lines_with_judgment": 0,
+  "lines": 7856,
+  "lines_with_judgment": 7856,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 18,
+   "hazard_not_asked": 5123,
+   "hazard_verified_alone": 380,
+   "input_tokens": 11044693,
+   "latency_max": 1.095874547958374,
+   "latency_total": 119.24702286720276,
+   "lines_asked": 7205,
+   "lines_cached": 98,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 7205,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 2791778,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 2082,
+    "summary": 7205
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 981
   },
   "record_errors": 0,
-  "records": 15903,
-  "records_with_violations": 0,
+  "records": 3811,
+  "records_with_violations": 2261,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
