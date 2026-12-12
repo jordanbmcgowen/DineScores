@@ -131,6 +131,7 @@ and Burleson TX (the city's report PDFs, since 2026-12-12; Joshua and
 Alvarado addresses on its edge)
 and Flower Mound TX (the town's monthly score report, since 2026-12-12)
 and Rockwall TX (the city's letter grades, since 2026-12-12)
+and Farmers Branch TX (the city's public score report, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -277,7 +278,7 @@ Cloudflare Pages builds on deploy, serves public/
   before their lines were). For a department that publishes scores only
   (Arlington, El Paso, Williamson County, Waco, Denton, Lewisville, San
   Bernardino County, Alabama, Albuquerque, Somerset County NJ, New
-  Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Louisville outside its failed inspections) the note says the department does not
+  Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
   (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
@@ -4206,6 +4207,37 @@ read yet. The ones worth building next:
   go; food trailers and a vending canteen go by name. `metro` 'DFW'. First
   read: 1,857 inspections at 195 places, A 1,230, B 542, C 83, D 2. Tests:
   `tests/test_rockwall.py`.
+- **Farmers Branch TX publishes its scores as a public Power BI report;
+  routine visits only.** `fetch_farmers_branch` (`FBR_`, group 'Farmers
+  Branch TX', slug `farmersbranch`, Sundays, 2026-12-12) reads the city's
+  "Public Health Scores" report (publish to web, no sign-in; the open data
+  portal's Health Inspection Scores dataset links it): GET
+  `<api>/<resource key>/modelsAndExploration` names the model, dataset,
+  report and table visual (found again every run, so a republish does not
+  break it), POST `<api>/querydata` asks that table for every row
+  (`FBR_WINDOW` 30,000) and `_pbi_dsr_rows` decodes Power BI's compressed
+  answer (each row lists only the cells that changed, text through value
+  dictionaries). An answer marked not complete, a table under
+  `FBR_MIN_ROWS` or a report without the table raises. Every inspection
+  since 2025-02 is there (512 rows, each with its own number,
+  'IHLTH-015891-2025', and score); the city's page says scores come from
+  routine or permit inspections only, so follow-ups and complaint visits
+  do not ship, nor a 'Scheduled' row. Passed, Partial Pass and
+  Re-inspection required (with or without a fee) ship with the status in
+  `results`, never a cap; an unknown status ships nothing and turns the
+  group red. The city's 0-100 score ships as it is; no lines are
+  published (the card links the city's GovQA records portal,
+  `src/detailsRequest.js`). Dates are Power BI's naive date-times, read as
+  they stand. Names are permits' names: '<company> DBA[:] <trade name>'
+  ships the trade name, and a permit filed under the company alone at the
+  same address takes it too (Arch Fellow, LLC is McDonald's); legal
+  suffixes and owners in brackets go; '- BAR' second permits and names
+  re-spelled at one full address take the place's newest name
+  (`_fbr_same_place`: Seguin's prefix, or keys 90% alike). Caterers (not
+  'BBQ & Catering'), churches, motel breakfast rooms and
+  `SGN_EXCLUDED_NAME_RE` shops go by name. No ZIP or point (geocoded),
+  `metro` 'DFW'. First read: 451 routine inspections at about 180 places,
+  A 268, B 154, C 26, F 3. Tests: `tests/test_farmers_branch.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail

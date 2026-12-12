@@ -40389,6 +40389,388 @@ def fetch_rockwall(since_date=None, limit=None):
     return records
 
 
+# ─── FARMERS BRANCH, TX (the city's public Power BI score report) ────────────
+# The City of Farmers Branch's Environmental Health division (Community
+# Services) inspects every food establishment in town and publishes its
+# scores as a Power BI "publish to web" report ("Public Health Scores"),
+# which the city's open data portal lists as its Health Inspection Scores
+# dataset (farmersbranchtxprod.ogopendata.com; the city's Food Inspection
+# Scores page, /574/, explains the bands). A published report needs no
+# sign-in: the page asks its own query service, and so does the fetcher.
+# GET <api>/<resource key>/modelsAndExploration names the model, the
+# dataset, the report and the one table visual (Business Name, Address,
+# Inspection No, Inspection Date, Inspection Type, Inspection Status and the
+# Health Score); POST <api>/querydata asks that visual's query for every row
+# (FBR_WINDOW rows at most) and answers Power BI's compressed result
+# (_pbi_dsr_rows: each row lists only the cells that differ from the row
+# before, text through value dictionaries). An answer that says it is not
+# complete, or a table under FBR_MIN_ROWS, raises: a cut list must never
+# read as places gone quiet.
+# Every inspection since 2025-02 is there (512 on 2026-12-12, 235 names):
+# routine visits ('HLTH: Health Inspection'), follow-ups and complaint
+# visits, each with its own number ('IHLTH-015891-2025') and score. The page
+# says scores come from routine or permit inspections only and stay until
+# the next one; follow-ups and complaint visits are not shipped. A routine
+# row 'Scheduled' is a visit not closed yet and ships nothing; Passed,
+# Partial Pass and Re-inspection required (with or without a fee) ship, the
+# status in `results` and never a cap. A status the fetcher does not know
+# ships nothing and turns the group red until it is read.
+# The score is the city's 0-100 (100 minus the Texas form's demerits) and
+# ships as it is (`original_score` too). No lines are published, so a
+# record has none (the card links the city's open records portal). The
+# date is Power BI's naive date-time, read as it stands (a date-only value
+# is midnight; no time is late enough to move the day). No ZIP or point:
+# every record is Farmers Branch, metro 'DFW', geocoded.
+# Names are the permit's, often the company's: '<company> DBA[:] <trade
+# name>' ships the trade name, a legal suffix (', LLC', ' INC') and an
+# owner in brackets ('(MENNA HAY LLC)') are cut, and a second permit of one
+# place ('19 DEGREES SPORTS BAR & GRILL - BAR') ships under the place's
+# name. Names of one address that are one business spelled two ways ('EL
+# REFRAN' / 'EL REFRAN MEXICAN BUFFET LLC.') take the newest row's name
+# (Seguin's rule, `_sgn_same_place`, on the whole address, suite included).
+# Trucks, concessions and the like go by name; schools and care kitchens
+# ship tagged.
+import difflib
+
+FBR_GROUP = 'Farmers Branch TX'
+FBR_SOURCE = 'City of Farmers Branch Environmental Health'
+FBR_RESOURCE_KEY = '86890843-38c7-4335-a326-a200e55a470e'
+FBR_API = 'https://wabi-us-gov-virginia-api.analysis.usgovcloudapi.net/public/reports'
+FBR_REPORT_URL = ('https://app.powerbigov.us/view?r=eyJrIjoiODY4OTA4NDMtMzhjNy00MzM1LWEzMjYtYTIwMGU1NWE0NzBlIiw'
+                  'idCI6IjkzNzA4MjNmLTM0MzYtNDg0OS04OWMyLWI0ZTU2NTNmODY4OCJ9')
+FBR_COLUMNS = ('Business Name', 'Address', 'Inspection No', 'Inspection Date', 'Inspection Type',
+               'Inspection Status')
+FBR_SCORE_COLUMN = 'Health Score'
+FBR_WINDOW = 30000
+FBR_TIMEOUT = 90
+FBR_TRIES = 3
+FBR_HISTORY_START = '2025-01-01'
+FBR_REREAD_DAYS = 60
+FBR_TEST_WINDOW_DAYS = 120
+FBR_MIN_ROWS = 200                      # 512 on 2026-12-12
+FBR_ROUTINE_RE = re.compile(r'^hlth:\s*health inspection$', re.I)
+FBR_SHIP_STATUSES = ('passed', 'partial pass', 're-inspection required', 're-inspection required (with fee)')
+FBR_OPEN_STATUSES = ('scheduled',)
+FBR_DBA_RE = re.compile(r'\s+d\.?\s*/?\s*b\.?\s*/?\s*a\b[\s:.]*', re.I)
+FBR_OWNER_RE = re.compile(r'\s*\([^)]*\b(?:llc|inc|ltd|corp)\b[^)]*\)', re.I)
+FBR_MID_SUFFIX_RE = re.compile(r',\s*(?:l\.?l\.?c|inc|ltd|corp)\.?(?=\s)', re.I)
+FBR_DEPARTMENT_RE = re.compile(r'^(.+?)\s+-\s+(?:bar|bakery|deli|kitchen|lounge|pool bar|patio)$', re.I)
+FBR_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:food (?:truck|trailer)|mobile|concessions?|vending|canteen|caterer|super 8)\b"
+    r"|(?<!& )(?<!and )\bcatering\b|\bchurch\b(?!'s)", re.I)
+FBR_SAME_NAME_RATIO = 0.9
+FBR_HEADERS = {'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json',
+               'X-PowerBI-ResourceKey': FBR_RESOURCE_KEY}
+
+
+def _pbi_dsr_rows(dsr):
+    """Rows of a Power BI querydata result ('dsr'), each a list in the order of
+    the result's columns; text cells read through ValueDicts. Raises
+    ValueError on a shape it does not know or a result Power BI says is not
+    complete (IC false, or a restart token)."""
+    if not isinstance(dsr, dict) or not dsr.get('DS'):
+        raise ValueError('no DS in the result')
+    ds = dsr['DS'][0]
+    if ds.get('IC') is False or ds.get('RT'):
+        raise ValueError('the result is not complete (a window cut it)')
+    dicts = ds.get('ValueDicts') or {}
+    ph = ds.get('PH') or []
+    dm = (ph[0].get('DM0') if ph and isinstance(ph[0], dict) else None) or []
+    if not dm:
+        return []
+    schema = dm[0].get('S')
+    if not isinstance(schema, list) or not schema:
+        raise ValueError('the first row carries no column schema')
+    rows, prev = [], [None] * len(schema)
+    for r in dm:
+        repeat, nulls = int(r.get('R') or 0), int(r.get('Ø') or 0)
+        values = iter(r.get('C') or [])
+        cur = []
+        for i, col in enumerate(schema):
+            if repeat >> i & 1:
+                v = prev[i]
+            elif nulls >> i & 1:
+                v = None
+            else:
+                try:
+                    v = next(values)
+                except StopIteration:
+                    raise ValueError('a row has fewer cells than its columns') from None
+                if col.get('DN') and isinstance(v, int):
+                    table = dicts.get(col['DN']) or []
+                    if not 0 <= v < len(table):
+                        raise ValueError(f"a value index {v} outside {col['DN']}")
+                    v = table[v]
+            cur.append(v)
+        rows.append(cur)
+        prev = cur
+    return rows
+
+
+def _fbr_get(url, data=None):
+    """JSON of one GET (or POST of `data`) to the report service; raises after
+    FBR_TRIES."""
+    last = ''
+    for attempt in range(1, FBR_TRIES + 1):
+        try:
+            if data is None:
+                r = requests.get(url, headers={**FBR_HEADERS, 'User-Agent': CHROME_UA}, timeout=FBR_TIMEOUT)
+            else:
+                r = requests.post(url, data=json.dumps(data), headers={**FBR_HEADERS, 'User-Agent': CHROME_UA},
+                                  timeout=FBR_TIMEOUT)
+            if r.status_code == 200:
+                return r.json()
+            last = f'HTTP {r.status_code}'
+            if r.status_code in (401, 403, 404):
+                break
+        except (requests.RequestException, ValueError) as e:
+            last = type(e).__name__
+        if attempt < FBR_TRIES and not _past_deadline():
+            time.sleep(5 * attempt)
+    raise RuntimeError(f'{FBR_GROUP}: the score report did not answer ({last})')
+
+
+def _fbr_visual(exploration):
+    """(model id, dataset id, report id, visual name, entity) of the report's
+    score table, from modelsAndExploration; raises when the report no longer
+    has a table with the columns the fetcher reads."""
+    models = exploration.get('models') or []
+    ex = exploration.get('exploration') or {}
+    report = ex.get('report') or {}
+    if not models or not report.get('objectId'):
+        raise RuntimeError(f'{FBR_GROUP}: the report answered no model or report id; the report changed')
+    for section in ex.get('sections') or []:
+        for vc in section.get('visualContainers') or []:
+            try:
+                cfg = json.loads(vc.get('config') or '{}')
+            except ValueError:
+                continue
+            sv = cfg.get('singleVisual') or {}
+            if sv.get('visualType') != 'tableEx':
+                continue
+            pq = sv.get('prototypeQuery') or {}
+            froms = pq.get('From') or []
+            props = set()
+            for sel in pq.get('Select') or []:
+                col = sel.get('Column') or (sel.get('Aggregation') or {}).get('Expression', {}).get('Column') or {}
+                if col.get('Property'):
+                    props.add(col['Property'])
+            if froms and set(FBR_COLUMNS) | {FBR_SCORE_COLUMN} <= props:
+                return (models[0].get('id'), models[0].get('dbName'), report['objectId'], cfg.get('name'),
+                        froms[0].get('Entity'))
+    raise RuntimeError(f'{FBR_GROUP}: no table of {FBR_COLUMNS} and {FBR_SCORE_COLUMN!r} in the report; '
+                       f'the report changed, not shipping')
+
+
+def _fbr_query(model_id, dataset_id, report_id, visual, entity):
+    """The querydata body asking the score table for every row."""
+    src = {'SourceRef': {'Source': 'p'}}
+    select = [{'Column': {'Expression': src, 'Property': c}, 'Name': f'p.{c}'} for c in FBR_COLUMNS]
+    select.append({'Aggregation': {'Expression': {'Column': {'Expression': src, 'Property': FBR_SCORE_COLUMN}},
+                                   'Function': 0}, 'Name': f'Sum(p.{FBR_SCORE_COLUMN})'})
+    command = {'SemanticQueryDataShapeCommand': {
+        'Query': {'Version': 2, 'From': [{'Name': 'p', 'Entity': entity, 'Type': 0}], 'Select': select},
+        'Binding': {'Primary': {'Groupings': [{'Projections': list(range(len(select)))}]},
+                    'DataReduction': {'DataVolume': 3, 'Primary': {'Window': {'Count': FBR_WINDOW}}},
+                    'Version': 1}}}
+    return {'version': '1.0.0', 'cancelQueries': [], 'modelId': model_id,
+            'queries': [{'Query': {'Commands': [command]}, 'QueryId': '',
+                         'ApplicationContext': {'DatasetId': dataset_id,
+                                                'Sources': [{'ReportId': report_id, 'VisualId': visual}]}}]}
+
+
+def _fbr_name(raw):
+    """The trade name of a permit name (see the section notes)."""
+    s = ' '.join(str(raw or '').split()).strip(' ,-')
+    parts = FBR_DBA_RE.split(s)
+    if len(parts) > 1 and parts[-1].strip(' ,.-'):
+        s = parts[-1]
+    s = FBR_OWNER_RE.sub('', s)
+    s = FBR_MID_SUFFIX_RE.sub('', s)
+    s = SGN_SUFFIX_RE.sub('', s).strip(' ,.-')
+    s = re.sub(r'#\s+(?=\d)', '#', s)                     # '24 SEVEN MART # 5'
+    s = re.sub(r'\bLbj\b', 'LBJ', _wm_title(s))
+    return re.sub(r'\bMc([a-z])', lambda m: 'Mc' + m.group(1).upper(), s)
+
+
+def _fbr_company(raw):
+    """The company half of '<company> DBA <trade name>', named as _fbr_name
+    names a permit filed under the company alone; '' when there is no DBA."""
+    parts = FBR_DBA_RE.split(' '.join(str(raw or '').split()))
+    return _fbr_name(parts[0]) if len(parts) > 1 and parts[0].strip(' ,.-') else ''
+
+
+def _fbr_same_place(a, b):
+    """Two names of one address (suite included) that are one business:
+    Seguin's shared prefix, or keys nearly alike ('Guerro Foods' /
+    'Guerrero Foods')."""
+    if _sgn_same_place(a, b):
+        return True
+    ka, kb = _sgn_name_key(a), _sgn_name_key(b)
+    return (min(len(ka), len(kb)) >= 6
+            and difflib.SequenceMatcher(None, ka, kb).ratio() >= FBR_SAME_NAME_RATIO)
+
+
+def _fbr_day(value):
+    """'YYYY-MM-DD' of Power BI's naive date-time (epoch ms); None if unreadable."""
+    try:
+        return sane_inspection_date(datetime.fromtimestamp(value / 1000, timezone.utc).strftime('%Y-%m-%d'))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def fetch_farmers_branch(since_date=None, limit=None):
+    """
+    Fetch Farmers Branch, TX routine inspections from the city's public score
+    report (see the section notes): every row is read each run and the
+    routine inspections dated in the window ship. With a since_date the
+    window never starts later than FBR_REREAD_DAYS ago; without one, the last
+    FBR_TEST_WINDOW_DAYS when `limit` is set, else everything from
+    FBR_HISTORY_START. Returns oldest-first records; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        floor = (datetime.now() - timedelta(days=FBR_REREAD_DAYS)).strftime('%Y-%m-%d')
+        since = min(requested, floor)
+    else:
+        since = ((datetime.now() - timedelta(days=FBR_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else FBR_HISTORY_START)
+    since = max(since, FBR_HISTORY_START)
+    today = datetime.now().strftime('%Y-%m-%d')
+    log.info(f"Fetching {FBR_GROUP} data (since={since}"
+             + (f", widened from {requested} by the {FBR_REREAD_DAYS}-day re-read margin"
+                if requested and since != requested else '') + f", limit={limit})")
+    if _past_deadline():
+        _set_group_status(FBR_GROUP, 'skipped', 'fetch deadline reached before the report was read')
+        return []
+    exploration = _fbr_get(f'{FBR_API}/{FBR_RESOURCE_KEY}/modelsAndExploration?preferReadOnlySession=true')
+    model_id, dataset_id, report_id, visual, entity = _fbr_visual(exploration)
+    answer = _fbr_get(f'{FBR_API}/querydata?synchronous=true',
+                      _fbr_query(model_id, dataset_id, report_id, visual, entity))
+    try:
+        result = answer['results'][0]['result']['data']
+        rows = _pbi_dsr_rows(result['dsr'])
+    except (KeyError, IndexError, TypeError, ValueError) as e:
+        raise RuntimeError(f'{FBR_GROUP}: the score table does not read ({e}); not shipping') from e
+    if len(rows) < FBR_MIN_ROWS:
+        raise RuntimeError(f'{FBR_GROUP}: only {len(rows)} rows in the score table (under {FBR_MIN_ROWS}); '
+                           f'not shipping')
+    if any(len(r) != len(FBR_COLUMNS) + 1 for r in rows):
+        raise RuntimeError(f'{FBR_GROUP}: a row of the score table is not {len(FBR_COLUMNS) + 1} cells')
+    log.info(f"  {FBR_GROUP}: {len(rows)} rows in the score table")
+
+    raw = []
+    skipped, unknown, newest = defaultdict(int), defaultdict(int), ''
+    for name_raw, address_raw, number, when, kind_raw, status_raw, score_raw in rows:
+        status = ' '.join(str(status_raw or '').split()).lower()
+        if not FBR_ROUTINE_RE.match(' '.join(str(kind_raw or '').split())):
+            skipped['follow-up or complaint visit'] += 1
+            continue
+        day = _fbr_day(when)
+        if not day:
+            skipped['no date'] += 1
+            continue
+        if day > today:
+            skipped['dated in the future'] += 1
+            continue
+        if status in FBR_OPEN_STATUSES:
+            skipped['scheduled, not closed yet'] += 1
+            continue
+        if status not in FBR_SHIP_STATUSES:
+            unknown[status or '(blank)'] += 1
+            continue
+        try:
+            score = float(score_raw)
+        except (TypeError, ValueError):
+            score = None
+        if score is None or not 30 <= score <= 100:
+            skipped['no score (or not 30-100)'] += 1
+            continue
+        newest = max(newest, day)
+        if day < since:
+            continue
+        number = ' '.join(str(number or '').split()).upper()
+        name = _fbr_name(name_raw)
+        address = re.sub(r'\bLbj\b', 'LBJ', _wm_address(address_raw))
+        if not name or not address or not number:
+            skipped['no name, address or inspection number'] += 1
+            continue
+        if FBR_EXCLUDED_NAME_RE.search(name) or SGN_EXCLUDED_NAME_RE.search(name):
+            skipped['truck, caterer, church, motel breakfast room or shop (by name)'] += 1
+            continue
+        kind = institution_kind(name, state='TX')
+        if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+            skipped['institutional kitchen (by name)'] += 1
+            continue
+        raw.append({'name': name, 'company': _fbr_company(name_raw), 'address': address, 'number': number,
+                    'day': day,
+                    'status': ' '.join(str(status_raw).split()), 'score': score, 'kind': kind})
+    if unknown:
+        msg = f'inspection statuses not known to the fetcher, not shipped: {dict(unknown)}'
+        log.warning(f'  {FBR_GROUP}: {msg}')
+        _set_group_status(FBR_GROUP, 'error', msg)
+
+    # One place, one name: a second permit's '- BAR', a permit filed under
+    # the company that another permit of the address names with its DBA,
+    # and a re-spelled name of one address take the place's (newest) name.
+    by_address = defaultdict(list)
+    for r in raw:
+        by_address[re.sub(r'[^a-z0-9]', '', r['address'].lower())].append(r)
+    for group in by_address.values():
+        names = {r['name'] for r in group}
+        trade = {r['company']: r['name'] for r in sorted(group, key=lambda r: r['day']) if r['company']}
+        for r in group:
+            m = FBR_DEPARTMENT_RE.match(r['name'])
+            if m and m.group(1) in names:
+                r['name'] = m.group(1)
+            elif not r['company'] and r['name'] in trade:
+                r['name'] = trade[r['name']]
+        group.sort(key=lambda r: (r['day'], r['number']), reverse=True)
+        for i, r in enumerate(group):
+            for newer in group[:i]:
+                if newer['name'] != r['name'] and _fbr_same_place(newer['name'], r['name']):
+                    r['name'] = newer['name']
+                    break
+
+    built = []
+    for r in raw:
+        rec = {
+            'name': r['name'],
+            'address': r['address'],
+            'city': 'Farmers Branch',
+            'state': 'TX',
+            'zip': '',
+            'latitude': None,
+            'longitude': None,
+            'inspection_date': r['day'],
+            'original_score': r['score'],
+            'risk_score': r['score'],
+            'priority_violations': 0,
+            'priority_foundation_violations': 0,
+            'core_violations': 0,
+            'total_violations': 0,
+            'violations': [],
+            'inspection_type': 'Routine',
+            'results': r['status'],
+            'source': FBR_SOURCE,
+            'source_url': FBR_REPORT_URL,
+            'source_id': f"fbr_{r['number']}",
+            'metro': 'DFW',
+        }
+        if r['kind']:
+            rec['facility_kind'] = r['kind']
+        built.append(((r['name'].lower(), r['address'].lower()), r['day'], (r['score'], r['number']), rec))
+    if skipped:
+        log.info(f"  {FBR_GROUP}: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(FBR_GROUP, newest)
+    log.info(f"{FBR_GROUP}: {len(records)} routine inspections of {len(rows)} rows (newest {newest or 'n/a'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -45598,6 +45980,7 @@ def main():
             (('burleson',), BUR_GROUP, fetch_burleson),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
+        (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
             (('sugarland',), SGL_GROUP, fetch_sugar_land),
             (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),

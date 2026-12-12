@@ -33,6 +33,8 @@ export const SEARCH_PAGES = new Set([
   'https://www.rowletttx.gov/164/Food-Establishment-Health-Scores',
   'https://www.nactx.us/954/View-Restaurant-Health-Scores',
   'https://www.flowermound.gov/380/Food-Inspections',
+  // Farmers Branch's public score report (Power BI): every place, no deep link
+  'https://app.powerbigov.us/view?r=eyJrIjoiODY4OTA4NDMtMzhjNy00MzM1LWEzMjYtYTIwMGU1NWE0NzBlIiwidCI6IjkzNzA4MjNmLTM0MzYtNDg0OS04OWMyLWI0ZTU2NTNmODY4OCJ9',
   'https://www.southernnevadahealthdistrict.org/permits-and-regulations/restaurant-inspections/restaurant-inspection-search',
   'https://foodserviceprod.adh.arkansas.gov/Web/inspection/publicinspectionsearch.aspx',
   'https://data.kingcounty.gov/resource/f29f-zza5.json',
