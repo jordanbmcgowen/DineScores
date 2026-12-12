@@ -86,6 +86,56 @@ class WashoeReportTest(unittest.TestCase):
         dp._wash_place_town(rep, [('490 MILL ST', 'WASHOE COUNTY', '89433')])
         self.assertEqual((rep['city'], rep['zip']), ('Sun Valley', '89433'))
 
+    def test_suite_and_number_sign_are_one_street(self):
+        rep = {'street': '1180 SCHEELS DR, Suite 111', 'city': '', 'zip': ''}
+        dp._wash_place_town(rep, [('PO BOX 9', 'RENO', '89501'), ('1180 SCHEELS DR #111', 'SPARKS', '89434')])
+        self.assertEqual((rep['city'], rep['zip']), ('SPARKS', '89434'))
+        rep = {'street': '395 E 4TH ST', 'city': '', 'zip': ''}
+        dp._wash_place_town(rep, [('325 E 4th St', 'RENO', '89512')])
+        self.assertEqual(rep['city'], '')          # another house: no town guessed
+
+    # Reports that did not read in the first history load (2026-12-12):
+    def test_empty_date_box_takes_the_upload_day(self):
+        rep, why = dp._wash_report(_pdf('report_blank_date_school.pdf'), '20261201')
+        self.assertEqual(why, '')
+        self.assertEqual((rep['date'], rep['visit'], rep['status']),
+                         ('2026-12-01', 'School Kitchen Routine', 'Pass'))
+        self.assertTrue(dp.WASH_ROUTINE_RE.match(rep['visit']))
+        self.assertEqual(dp._wash_report(_pdf('report_blank_date_school.pdf'))[1], 'no date')
+
+    def test_failed_caps_like_fail(self):
+        rec = dp._wash_record(_report('report_failed.pdf'), '20260113161241', 'q', 'Restaurant')
+        self.assertEqual(rec['results'], 'Failed')
+        self.assertLessEqual(rec['risk_score'], 65)
+
+    def test_status_left_unset_is_graded_on_its_items(self):
+        rep = _report('report_status_unset.pdf')
+        self.assertEqual((rep['status'], rep['date']), ('', '2026-12-03'))
+        self.assertEqual(dp._wash_record(rep, '1', 'q', 'Snack Bar')['risk_score'], 100)
+
+    def test_items_left_unmarked_still_read(self):
+        rep = _report('report_part_marked.pdf')
+        self.assertEqual(rep['outs'], ['8b', '28', '46'])
+        rec = dp._wash_record(rep, '1', 'q', 'Restaurant')
+        # both risk factors are critical (the header's count): 100 - 5 - 5 - 1
+        self.assertEqual((rec['priority_violations'], rec['risk_score']), (2, 89))
+        self.assertTrue(rec['violations'][0][2].startswith('8b: Hand washing sink'))
+
+    def test_spring_2025_layout_marks_after_the_title(self):
+        rep = _report('report_spring_2025_layout.pdf')
+        self.assertEqual((rep['date'], rep['visit'], rep['status'], rep['outs']),
+                         ('2025-05-13', 'School Kitchen Routine', 'Pass', []))
+        self.assertEqual(rep['grid']['27'], 'IN')
+        self.assertEqual(len(rep['grid']), len(rep['titles']))
+
+    def test_blank_and_one_item_reports_are_left_out_not_held(self):
+        self.assertEqual(dp._wash_report(_pdf('report_not_filled_in.pdf'), '20261112')[1], 'not filled in')
+        # a car through the wall: Closed, one item marked, no pest or sewage
+        self.assertEqual(dp._wash_report(_pdf('report_one_item_closed.pdf'), '20260820')[1],
+                         'part of the form only')
+        self.assertIn('not filled in', dp.WASH_NOT_READ)
+        self.assertIn('part of the form only', dp.WASH_NOT_READ)
+
     def test_titles_never_trip_the_text_rule(self):
         rep = _report('report_h17_0073.pdf')
         rep['outs'] = ['27', '30', '46']

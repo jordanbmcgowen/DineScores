@@ -37623,9 +37623,12 @@ WASH_SHIP_TYPES = {
     'Childcare Kitchen': 'Child Care Kitchen',
 }
 WASH_REPORT_RE = re.compile(r'^Food_Establishment_Inspection_Report_SSRS_(\d{8})(\d{6})\.pdf$', re.I)
-WASH_ROUTINE_RE = re.compile(r'^(?:Announced )?Routine(?: Inspection)?$', re.I)
+WASH_ROUTINE_RE = re.compile(r'^(?:Announced |School Kitchen )?Routine(?: Inspection)?$', re.I)
 WASH_ITEM_RE = re.compile(r'^(\d{1,2})([a-c]?)$')
-WASH_STATUS_CAPS = {'pass': None, 'conditional pass': 79, 'fail': 65, 'closed': 65}
+WASH_STATUS_CAPS = {'pass': None, 'conditional pass': 79, 'fail': 65, 'failed': 65, 'closed': 65}
+WASH_STATUS_UNSET = 'select'        # the form's placeholder: the inspector chose no status
+WASH_MIN_MARKS = 10                 # fewer marked grid items: a visit about one or two items
+WASH_NOT_READ = ('not an inspection report', 'not filled in', 'part of the form only')
 WASH_ADDRESS_RE = re.compile(r'^(.*?),\s*([^,]+?),\s*NV\s*(\d{5})?\s*$', re.I)
 WASH_PEST_ITEM, WASH_SEWAGE_ITEM = 27, 30
 WASH_PAGE_ADDRESS_RE = re.compile(r'>\s*(\d[^<>]{2,60}?)\s*<[^>]*>\s*(?:<[^>]*>\s*)*([A-Z][A-Z .]+),? NV,? (\d{5})')
@@ -37639,8 +37642,10 @@ def _wash_item_no(key):
     return int(re.match(r'\d+', key).group(0))
 
 
-def _wash_report(pdf):
-    """(report dict, '') or (None, why) for an SSRS report's bytes."""
+def _wash_report(pdf, stamp_day=''):
+    """(report dict, '') or (None, why) for an SSRS report's bytes.
+    stamp_day (YYYYMMDD, the attachment's upload stamp) dates a report
+    whose Date box was left empty but whose visit times are filled in."""
     if pdf[:5] != b'%PDF-':
         return None, 'not a readable PDF'
     try:
@@ -37664,16 +37669,26 @@ def _wash_report(pdf):
     status = ''
     for r in rows[:16]:
         t = r[0][3].strip()
-        if r[0][1] > 470 and t.lower() in WASH_STATUS_CAPS:
+        if r[0][1] > 470 and (t.lower() in WASH_STATUS_CAPS or t.lower() == WASH_STATUS_UNSET):
             status = t
+    unset = status.lower() == WASH_STATUS_UNSET
+    timed = bool(re.match(r'\d{1,2}:\d{2}', head.get('Time In', '')))
     m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', head.get('Date', ''))
-    if not m:
+    if m:
+        date = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+    elif timed and re.fullmatch(r'\d{8}', stamp_day or ''):
+        # The Date box left empty (about one report in a hundred): the
+        # report was saved the day of the visit (its times are filled in).
+        date = f'{stamp_day[:4]}-{stamp_day[4:6]}-{stamp_day[6:]}'
+    elif unset and not timed:
+        return None, 'not filled in'
+    else:
         return None, 'no date'
-    date = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
     visit = head.get('Insepction Type') or head.get('Inspection Type', '')
     if not WASH_ROUTINE_RE.match(visit.strip()):
         return {'visit': visit, 'date': date}, ''
     grid, titles, cited, heads, cur, section = {}, {}, {}, {}, None, False
+    items_seen = set()
     for r in rows:
         first = r[0][3].strip()
         if first.startswith('Item #'):
@@ -37681,9 +37696,18 @@ def _wash_report(pdf):
             continue
         if not section:
             km = WASH_ITEM_RE.match(first)
-            if km and len(r) >= 3 and abs(r[0][1] - 20) < 6 and r[1][3].strip() in ('IN', 'OUT', 'N/A', 'N/O'):
-                grid[first] = r[1][3].strip()
-                titles[first] = r[2][3].strip()
+            if km and len(r) >= 2 and abs(r[0][1] - 20) < 6:
+                # The mark sits before the title (x 70, title at 153) or, on
+                # the spring 2025 layout, after it (title at 81, mark at 458);
+                # an item the inspector left unmarked has a title alone.
+                marks = [t.strip() for _, _, _, t in r[1:] if t.strip() in ('IN', 'OUT', 'N/A', 'N/O')]
+                names = [t.strip() for _, x, _, t in r[1:]
+                         if x > 60 and t.strip() not in ('IN', 'OUT', 'N/A', 'N/O', 'X')]
+                if names:
+                    titles.setdefault(first, names[0])
+                    items_seen.add(first)
+                    if marks:
+                        grid[first] = marks[0]
             continue
         if first.startswith('Failure to abate') or first.startswith('Re-Inspection Date'):
             section = False
@@ -37705,8 +37729,18 @@ def _wash_report(pdf):
             continue
         if isinstance(cur, str):
             cited[cur].append(' '.join(t for _, _, _, t in r))
-    if len(grid) < WASH_MIN_GRID:
+    if len(items_seen) < WASH_MIN_GRID:
         return None, 'grid not read'
+    if len(grid) < WASH_MIN_MARKS:
+        # The form printed whole but hardly marked: a blank report (nothing
+        # cited), or a visit about one item (a floor repair, a car through
+        # the wall). Read the same every week: left out, never held, unless
+        # it closed or failed the place over pests or sewage.
+        words = ' '.join(' '.join(v) for v in cited.values())
+        if not cited and not grid:
+            return None, 'not filled in'
+        if not (status.lower() in ('closed', 'fail', 'failed') and has_active_pest_or_sewage(words)):
+            return None, 'part of the form only'
     for k in list(cited):
         if grid.get(k) == 'OUT':
             continue
@@ -37726,7 +37760,9 @@ def _wash_report(pdf):
     rf_out = [k for k in outs if _wash_item_no(k) <= 30]
     if crit > len(rf_out):
         return None, 'more critical violations than risk factors out'
-    if status.lower() not in WASH_STATUS_CAPS:
+    if unset:
+        status = ''          # no status chosen: graded on the items, no cap
+    elif status.lower() not in WASH_STATUS_CAPS:
         return None, 'no facility status'
     am = WASH_ADDRESS_RE.match(head.get('Address', ''))
     street, city, zip_ = (am.group(1), am.group(2), am.group(3) or '') if am else (head.get('Address', ''), '', '')
@@ -37743,13 +37779,25 @@ def _wash_norm_street(s):
     return re.sub(r'[^A-Z0-9]', '', (s or '').upper())
 
 
+def _wash_street_key(s):
+    """'1180 SCHEELS DR, Suite 111' and '1180 SCHEELS DR #111' -> '1180 SCHEELS'
+    (the house number and the street's first word, a direction skipped)."""
+    words = re.findall(r'[A-Z0-9]+', (s or '').upper())
+    if len(words) < 2 or not words[0].isdigit():
+        return ''
+    rest = [w for w in words[1:] if w not in ('N', 'S', 'E', 'W', 'NORTH', 'SOUTH', 'EAST', 'WEST')]
+    return f'{words[0]} {rest[0]}' if rest else ''
+
+
 def _wash_place_town(rep, places):
     """Some reports print the street alone: take the town and ZIP of the
     same street on the record's page (its business or owner address)."""
     want = _wash_norm_street(rep['street'])
+    wkey = _wash_street_key(rep['street'])
     for street, town, z in places:
         have = _wash_norm_street(street)
-        if want and have and (have.startswith(want) or want.startswith(have)):
+        if want and have and (have.startswith(want) or want.startswith(have)) \
+                or wkey and wkey == _wash_street_key(street):
             rep['city'], rep['zip'] = town, rep['zip'] or z
             if rep['city'].upper() in ('WASHOE COUNTY', 'WASHOE'):
                 rep['city'] = WASH_UNINCORPORATED.get(rep['zip'], 'Reno' if rep['zip'].startswith('895') else '')
@@ -37964,7 +38012,7 @@ def fetch_washoe(since_date=None, limit=None):
                 if again:
                     q, files2, page, _ = again
                     target = dict(files2).get(name, target)
-            rep, why = _wash_report(pdf) if pdf[:5] == b'%PDF-' else (None, 'report not downloaded')
+            rep, why = _wash_report(pdf, fm.group(1)) if pdf[:5] == b'%PDF-' else (None, 'report not downloaded')
             if rep and rep.get('grid') and not rep['city']:
                 _wash_place_town(rep, places)
             reports.append((fm.group(1), stamp, rep, why))
@@ -37983,7 +38031,7 @@ def fetch_washoe(since_date=None, limit=None):
         for day, stamp, rep, rwhy in reports:
             date = f'{day[:4]}-{day[4:6]}-{day[6:]}'
             if rep is None:
-                if rwhy in ('not an inspection report',):
+                if rwhy in WASH_NOT_READ:
                     skipped[rwhy] += 1
                 else:
                     unread.append((date, f'{permit}_{stamp}', rwhy))
