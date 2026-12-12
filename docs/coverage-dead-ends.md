@@ -39,9 +39,8 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Oklahoma City, Tulsa (city sites) | Covered by Oklahoma's state site. | 2026-11-30 | none |
 | Pasadena CA | The inspection site is a Blazor app (a live connection per visitor, no plain requests); the old JSON permits and SSRS reports are gone. | 2026-12-11 | 2027-03-11 |
 | Laredo TX | Tyler publicportals frozen at 2026-01-30; `inspectionsData` answers 500. | 2026-12-11 | 2027-03-11 |
-| Odessa / Ector County TX | The inspection portal answers 404. | 2026-12-11 | 2027-03-11 |
+| Odessa / Ector County TX | The inspection portal answers 404, and its EnvisionConnect press-agent host (agency ECT) has not answered since 2026-10-15. | 2026-12-12 | 2027-03-12 |
 | Irving TX | Live page behind a Cloudflare challenge; the ArcGIS layers are abandoned snapshots. | 2026-12-11 | 2027-03-11 |
-| Grand Prairie TX | Letter grades only, no ids or dates, not updated. | 2026-12-11 | 2027-03-11 |
 | Pearland TX | www.pearlandtx.gov answers an Akamai "Access Denied" 403 to a cloud container and its GIS host does not answer: a bot block, not worked around. | 2026-12-12 | 2027-03-12 |
 | South Plains TX (Lamesa, Seminole; MHD `tx_southplains`) | Started publishing 2026-11-30: 6 rows in 30 days, scores that look like demerits. Sample again once there are a month of rows. | 2026-12-12 | 2027-01-12 |
 | Texas MHD slugs `mptx`, `tda`, `tx-dallas-county` | Slugs exist and answered no rows in 30 days. | 2026-12-12 | 2027-03-12 |
@@ -86,6 +85,8 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Royse City, Seagoville TX | Score lists with names and scores but no address on any row, so a place cannot be told from its namesakes or pinned. | 2026-12-12 | 2027-06-12 |
 | Del Rio, Big Spring, Marble Falls, Schertz, Addison, Conroe TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
 | Kilgore, Paris / Lamar County, Mineral Wells, Brownwood, Plainview, Weslaco, Corsicana, Stephenville, Sulphur Springs, Gainesville, Red Oak, Alamo Heights TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
+| Kyle, Buda / Hays County TX | Scores appear only in the newspaper. | 2026-12-12 | 2027-06-12 |
+| Lake Jackson, Lockhart, Alice TX | No score list online; Alice's Vertex portal lists permits only. | 2026-12-12 | 2027-06-12 |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
@@ -145,6 +146,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Nacogdoches TX | 2026-12-11 | The city's published Google Sheet: each place's latest demerits. |
 | Burleson TX | 2026-12-12 | The city's Inspect2Go portal: one report PDF per visit, the inspector's comments by item. |
 | Flower Mound TX | 2026-12-12 | The town's monthly score report PDF: each place's last four scores. |
+| Grand Prairie TX | 2026-12-12 | The city's letter-grade list on healthinspections.us: each place's latest visit, dated (frozen since April 2026). |
 | Rockwall TX | 2026-12-12 | The city's inspection map layer: a letter grade per routine inspection since 2020 (report PDFs behind a firewall, not read). |
 | Farmers Branch TX | 2026-12-12 | The city's public Power BI score report (routine inspections since 2025-02, scores only). |
 | Santa Cruz County CA | 2026-12-12 | The county's Laserfiche document archive: one EHS 224 report PDF per routine visit (the MHD tenant and the county's results page were empty). |

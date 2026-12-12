@@ -105,6 +105,8 @@ export const SEARCH_PAGES = new Set([
 export const SEARCH_PREFIXES = [
   'https://public.cdpehs.com/KYEnvPBL/VW_PUBLIC_EST_INSP/ShowVW_PUBLIC_EST_INSPTable.aspx',
   'https://swordsolutions.com/inspections',
+  // Grand Prairie's letter-grade list: a name search is the place's only page
+  'https://grandprairie-tx.healthinspections.us/search.cfm',
 ];
 
 function normalize(url) {

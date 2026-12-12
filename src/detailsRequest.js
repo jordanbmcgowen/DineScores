@@ -188,6 +188,15 @@ export const DETAILS_SOURCES = [
     url: 'https://princetontx.gov/296/Submit-an-Open-Records-Request',
   },
   {
+    // Grand Prairie's list: each place's latest letter and date, no findings
+    sources: ['City of Grand Prairie Health Inspections'],
+    urlPrefix: 'https://grandprairie-tx.healthinspections.us/',
+    how: 'request',
+    agency: 'the City of Grand Prairie',
+    channel: 'a public information request',
+    url: 'https://cityofgrandprairietx.nextrequest.com/',
+  },
+  {
     sources: ['City of Greenville Public Health'],
     urlPrefix: 'https://www.greenvilletx.gov/440/',
     how: 'request',
