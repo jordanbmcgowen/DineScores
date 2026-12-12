@@ -2047,6 +2047,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # items with their 3 / 2 / 1 points, which add up to 100 minus the
     # district's score: never re-tiered or re-scored.
     'Brazos County Health District',
+    # Burleson TX (2026-12-12): the city's report prints its own score and
+    # the inspector's words under each item written about; the item's form
+    # weight only labels a line: never re-tiered or re-scored.
+    'City of Burleson Environmental Services',
     # Sugar Land TX (2026-12-11): the city's quarterly table prints its own
     # 0-100 score beside the cited sections; the Food Code tier only labels
     # a line: never re-tiered or re-scored.

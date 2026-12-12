@@ -39252,6 +39252,903 @@ def fetch_brazos(since_date=None, limit=None, until_date=None):
     return results
 
 
+# ─── BURLESON, TX ────────────────────────────────────────────────────────────
+# The City of Burleson's Environmental Services inspect inside the city and
+# its extraterritorial area (Joshua and Alvarado addresses on I-35W and FM
+# 917) and publish every inspection on an Inspect2Go public portal
+# (1904.i2g20.com; robots.txt allows everything, no session needed):
+#   GET /public-portal?keyword=%25&search_by=establishment_name
+#       &permission_type=food&search=true     every food establishment (408 on
+#                                             2026-12-11; '%' is the SQL LIKE
+#                                             wildcard; mobile, temporary and
+#                                             pool permits are other types)
+#   GET /food-inspection/<id>                 an establishment's visits since
+#                                             2020: date, purpose, report link
+#   GET /food-inspection-pdf/<report id>      the report, a dompdf PDF of the
+#                                             Texas 47-item form
+# No date filter, so every run reads every establishment's page and the
+# reports of the Routine visits in the window. Page 1 of the report prints the
+# date ('23rd Jan, 2026') and the city's TOTAL/SCORE; the form's marks are
+# images. After the signatures, "Final Comment:" (an inspector's note, most
+# often only the business's e-mail address), then "Violation comments": a
+# table of the items the inspector wrote about, in ascending order, two to a
+# row and an odd last one alone across the table, each cell the bold 'NN.',
+# the item's title and, a paragraph down, the inspector's words. The city's
+# score ships as it is: the table lists the items written about, which is
+# not always the items marked (on 12 of 178 sampled reports their weights did
+# not add up to 100 - score: an item marked with no words, or words under an
+# item not marked), so the lines are the inspector's words and their form
+# weight only labels them. An inspector who closes the place says so in the
+# comments ("The restaurant must close until the water heater is repaired",
+# on a 94): capped at 65 like every closure (BUR_CLOSURE_RE). A Routine visit
+# whose Final Comment says it was the walk-through before opening, the final
+# permitting visit or that the business had closed is not shipped. Staff
+# sometimes type a two-digit year ('04/28/0025', '28th Apr, 0025'): 20YY.
+# Reports filed in early 2023 are an older layout (values drawn over an
+# image) and are not read. Sample of 2024-2026 routine reports (2026-12-12):
+# 178 read, 2 of the old layout unread; 57 at 100, 112 in the 90s, 8 in the
+# 80s, one closure.
+BUR_GROUP = 'Burleson TX'
+BUR_SOURCE = 'City of Burleson Environmental Services'
+BUR_BASE = 'https://1904.i2g20.com'
+BUR_LIST_URL = (BUR_BASE + '/public-portal?keyword=%25&search_by=establishment_name'
+                '&permission_type=food&search=true')
+BUR_HISTORY_START = '2024-01-01'
+BUR_REREAD_DAYS = 21               # a visit can be entered days after it was made
+BUR_WORKERS = 3
+BUR_DELAY = 0.3
+BUR_MIN_FACILITIES = 250
+BUR_TEST_FACILITIES = 40
+BUR_SPLIT_X = 285.0                # left cell's text starts left of this, right cell's right of it
+BUR_PARA_GAP = 12.0                # title lines are ~8 points apart, title to words ~17
+BUR_TOWNS = {'burleson': 'Burleson', 'joshua': 'Joshua', 'alvarado': 'Alvarado', 'crowley': 'Crowley'}
+BUR_ITEMS = {
+    1: 'Proper cooling time and temperature',
+    2: 'Proper Cold Holding temperature(41°F/ 45°F)',
+    3: 'Proper Hot Holding temperature(135°F)',
+    4: 'Proper cooking time and temperature',
+    5: 'Proper reheating procedure for hot holding (165°F in 2 Hours)',
+    6: 'Time as a Public Health Control; procedures & records',
+    7: 'Food and ice obtained from approved source; Food in good condition, safe, and unadulterated; '
+       'parasite destruction',
+    8: 'Food Received at proper temperature',
+    9: 'Food Separated & protected, prevented during food preparation, storage, display, and tasting',
+    10: 'Food contact surfaces and Returnables ; Cleaned and Sanitized at _______ ppm/temperature',
+    11: 'Proper disposition of returned, previously served or reconditioned',
+    12: 'Management, food employees and conditional employees; knowledge, responsibilities, and reporting',
+    13: 'Proper use of restriction and exclusion; No discharge from eyes, nose, and mouth',
+    14: 'Hands cleaned and properly washed/ Gloves used properly',
+    15: 'No bare hand contact with ready to eat foods or approved alternate method properly followed '
+        '(APPROVED Y___N___)',
+    16: 'Pasteurized foods used; prohibited food not offered Pasteurized eggs used when required',
+    17: 'Food additives; approved and properly stored; Washing Fruits & Vegetables',
+    18: 'Toxic substances properly identified, stored and used',
+    19: 'Water from approved source; Plumbing installed; proper backflow device',
+    20: 'Approved Sewage/Wastewater Disposal System, proper disposal',
+    21: 'Person in charge present, demonstration of knowledge, and perform duties/ Certified Food Manager (CFM)',
+    22: 'Food Handler/ no unauthorized persons/ personnel',
+    23: 'Hot and Cold Water available; adequate pressure, safe',
+    24: 'Required records available (shellstock tags; parasite destruction); Packaged Food labeled',
+    25: 'Compliance with Variance, Specialized Process, and HACCP plan; Variance obtained for specialized '
+        'processing methods; manufacturer instructions',
+    26: 'Posting of Consumer Advisories; raw or under cooked foods (Disclosure/Reminder/Buffet Plate)/ '
+        'Allergen Label',
+    27: 'Proper cooling method used; Equipment Adequate to Maintain Product Temperature',
+    28: 'Proper Date Marking and disposition',
+    29: 'Thermometers provided, accurate, and calibrated; Chemical/ Thermal test strips',
+    30: 'Food Establishment Permit (Current & Valid)',
+    31: 'Adequate handwashing facilities: Accessible and properly supplied, used',
+    32: 'Food and Non-food Contact surfaces cleanable, properly designed, constructed, and used',
+    33: 'Warewashing Facilities; installed, maintained, used/ Service sink or curb cleaning facility provided',
+    34: 'No Evidence of Insect contamination, rodent/other animals',
+    35: 'Personal Cleanliness/eating, drinking or tobacco use',
+    36: 'Wiping Cloths; properly used and stored',
+    37: 'Environmental contamination',
+    38: 'Approved thawing method',
+    39: 'Utensils, equipment, & linens; properly used, stored, dried, & handled/ In use utensils; properly used',
+    40: 'Single-service & single-use articles; properly stored and used',
+    41: 'Original container labeling (Bulk Food)',
+    42: 'Non-Food Contact surfaces clean',
+    43: 'Adequate ventilation and lighting; designated areas used',
+    44: 'Garbage and Refuse properly disposed; facilities maintained',
+    45: 'Physical facilities installed, maintained, and clean',
+    46: 'Toilet Facilities; properly constructed, supplied, and clean',
+    47: 'Other Violations',
+}
+BUR_LIST_ROW_RE = re.compile(
+    r'<tr>\s*<td[^>]*>\s*\d+\s*</td>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>\s*<td>\s*'
+    r'<a href="[^"]*/view-inspection/food/(\d+)"', re.S)
+BUR_VISIT_RE = re.compile(
+    r'<tr>\s*<td[^>]*>\s*\d+\s*</td>\s*<td[^>]*>\s*(\d\d/\d\d/\d{4})\s*</td>\s*<td[^>]*>\s*([^<]*?)\s*</td>\s*'
+    r'<td>\s*<a href="[^"]*/food-inspection-pdf/(\d+)"', re.S)
+BUR_DATE_RE = re.compile(r'^(\d{1,2})(?:st|nd|rd|th)\s+([A-Za-z]{3})[a-z]*\.?,?\s+(\d{4})$')
+BUR_MONTHS = {m: i + 1 for i, m in enumerate(
+    ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'))}
+BUR_HEADING_RE = re.compile(r'^\s*(\d{1,2})\.\s*$')
+# Names carry the city's status notes ("**Out of Business** Rio Mambo",
+# "KIDS KAMPUS - **Changed Ownership**", "ICE N EASY *(Renew As Mobile)*");
+# a store's counters are permits of their own ("KROGER SW591 - Bakery",
+# "SAMS CLUB 8210 (Meat/Seafood)", "7 ELEVEN 35678B Snack Bar") and ship as
+# the store, whose worst report of a day stands.
+BUR_SKIP_NAME_RE = re.compile(
+    r'\b(?:do no(?:t)? use|no permits? needed|not inspecting|plan review|not using kitchen)\b', re.I)
+BUR_STATUS_RE = re.compile(r'\*+[^*]*\*+|\(\s*(?:permanently closed|renew as mobile)\s*\)|^\s*closed\s*-\s*', re.I)
+BUR_DEPARTMENT_RE = re.compile(
+    r'(?:\s*-\s*|\s*\(\s*|\s+(?=snack ?bar))(?:bakery|deli|grocery|produce|meat(?: market|/seafood)?|'
+    r'seafood(?: market)?|fish market|snack ?bar|starbucks|sushi|cooking connection|showtime kitchen|'
+    r'restaurant|(?:patio|pit|main|upstairs|sky) ?bar)\s*\)?\s*$', re.I)
+BUR_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:mobile|food ?trucks?|concessions?|(?<!sprouts )farmer'?s'? market|catering|vending|sampling|fuel center|"
+    r"break ?room|church(?!'?s\b)|temporary|best western|quality suites)\b", re.I)
+# A routine visit whose note says it was the walk-through before opening is
+# not an inspection of an open place.
+BUR_PREOPENING_RE = re.compile(
+    r'\bpre[- ]?op(?:ening|erational)?\b|\bwalk[- ]?through\b|\bopening inspection\b|'
+    r'\bfinal permit(?:ting)? inspection\b', re.I)
+# A visit whose Final Comment says the place had closed for good is not an
+# inspection ("This business has closed and is no longer operating", 100).
+BUR_NOT_OPERATING_RE = re.compile(
+    r'\bno longer (?:operating|in business|open)\b|(?<!going )\bout of business\b|'
+    r'\b(?:business|facility|establishment|restaurant) (?:has |is )?(?:permanently )?closed\b', re.I)
+# The inspector closing the place (never a door or a dumpster lid: the
+# sentence must name the place).
+BUR_CLOSURE_RE = re.compile(
+    r'\b(?:restaurant|facility|establishment|business|kitchen|store|operations?)\b[^.]{0,30}?'
+    r'\b(?:must|shall|will|has to|needs? to|is to|was ordered to|ordered to)\s+(?:be\s+)?'
+    r'(?:close[ds]?|shut down|cease)\b|\bclosed (?:until|pending)\b|'
+    r'\bpermit (?:is |was |has been )?suspended\b|\bcease (?:all )?operations?\b|\bclos(?:ed|ure) (?:by|order)\b',
+    re.I)
+BUR_ZIPS = {'76028', '76097', '76058', '76009', '76036'}   # Burleson, Joshua, Alvarado, Crowley
+BUR_STREET_CAPS_RE = re.compile(r'\b(?:Ne|Nw|Se|Sw|Fm|Ih)\b')
+BUR_UNIT_RE = re.compile(r'^(?:#|suite\b|ste\b\.?|unit\b|bldg\b|building\b|apt\b)', re.I)
+
+
+def _bur_name(raw):
+    """The establishment's name without the city's status notes and counter
+    suffix, or '' for a row that is not a place to ship."""
+    name = html_lib.unescape(re.sub(r'<[^>]+>', ' ', raw or ''))
+    if BUR_SKIP_NAME_RE.search(name):
+        return ''
+    name = BUR_STATUS_RE.sub(' ', name)
+    name = ' '.join(name.split()).strip(' -*')
+    for _ in range(2):
+        name = BUR_DEPARTMENT_RE.sub('', name).strip(' -*')
+    name = _tp_title(name)
+    m = re.match(r'^(.+?),?\s+the$', name, re.I)       # 'BURRITO LOCO THE'
+    return f'The {m.group(1)}' if m else name
+
+
+def _bur_address(raw):
+    """'street[, suite], TOWN, TX, ZIP' -> (street, town, zip), or None."""
+    parts = [p.strip() for p in html_lib.unescape(re.sub(r'<[^>]+>', ' ', raw or '')).split(',') if p.strip()]
+    if len(parts) < 4 or not re.fullmatch(r'\d{5}(?:-\d{4})?', parts[-1]) \
+            or not re.fullmatch(r'tx|texas', parts[-2], re.I):
+        return None
+    city = re.sub(r'\s+(?:tx|texas)\b.*$', '', parts[-3], flags=re.I).strip()
+    if re.fullmatch(r'bur\w{0,3}son', city, re.I):
+        city = 'burleson'
+    street = ' '.join(parts[0].split())
+    zip5 = parts[-1][:5]
+    for extra in parts[1:-3]:
+        if BUR_UNIT_RE.match(extra) and extra.lower() not in street.lower():
+            street += ' ' + extra
+    m = re.search(r'\s+(' + '|'.join(BUR_TOWNS) + r')\s*$', street, re.I)
+    if m:
+        street, city = street[:m.start()], m.group(1)
+        # '2305 W FM 917   JOSHUA, TEXAS 76058, BURLESON, Texas, 76028': the
+        # town typed into the street cell comes with its own ZIP.
+        typed = next((re.match(r'(?:tx|texas)\s+(\d{5})$', x, re.I) for x in parts[1:-3]
+                      if re.match(r'(?:tx|texas)\s+\d{5}$', x, re.I)), None)
+        if typed:
+            zip5 = typed.group(1)
+    town = BUR_TOWNS.get(city.lower())
+    if not town or not re.match(r'\d', street):
+        return None
+    street = BUR_STREET_CAPS_RE.sub(lambda mm: mm.group(0).upper(), _tp_title(street.rstrip(' .')))
+    return street, town, zip5 if zip5 in BUR_ZIPS else ''      # '79028', '80399': typing slips
+
+
+def _bur_listing(html_text):
+    """[(id, name, address cell)] of the portal's food establishment list."""
+    return [(fid, name, addr) for name, addr, fid in BUR_LIST_ROW_RE.findall(html_text or '')]
+
+
+def _bur_visits(html_text):
+    """[(YYYY-MM-DD or '', purpose, report id)] of an establishment's page, or
+    None when its rows cannot all be read."""
+    if html_text is None or 'Inspection Date' not in html_text:
+        return None
+    rows = BUR_VISIT_RE.findall(html_text)
+    if len(rows) != html_text.count('/food-inspection-pdf/'):
+        return None
+    out = []
+    for d, purpose, rid in rows:
+        m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{1,4})$', d.strip())
+        day = _bur_day(int(m.group(3)), int(m.group(1)), int(m.group(2))) if m else ''
+        out.append((day, ' '.join(purpose.split()), rid))
+    return out
+
+
+def _bur_day(year, month, day):
+    """YYYY-MM-DD, or '' when it is no date. Staff sometimes type a two-digit
+    year ('04/28/0025' on the page, '28th Apr, 0025' on its report): that is
+    20YY. strftime does not pad a year under 1000, so the year is checked as a
+    number, never by comparing the formatted string."""
+    if 0 < year < 100:
+        year += 2000
+    if year < 2000:
+        return ''
+    try:
+        return f'{year:04d}-{datetime(year, month, day).month:02d}-{day:02d}'
+    except ValueError:
+        return ''
+
+
+def _bur_norm(text):
+    return re.sub(r'[^a-z0-9]', '', str(text or '').lower())
+
+
+def _bur_report(pdf):
+    """The read report {date, score, items: {n: words}, note: [paragraphs]},
+    or (None, why)."""
+    try:
+        pages = _oc_pdf_text_rows(pdf)
+    except Exception as e:  # noqa: BLE001 - a PDF the reader cannot take is unread
+        return None, f'pdf not read ({type(e).__name__})'
+    return _bur_read_pages(pages)
+
+
+def _bur_read_pages(pages):
+    toks = [(pi, ri, y, x, bool(b), t) for pi, pg in enumerate(pages or [])
+            for ri, row in enumerate(pg) for (y, x, b, t) in row]
+    first = [tk for tk in toks if tk[0] == 0]
+    date = None
+    for *_k, t in first[:80]:
+        m = BUR_DATE_RE.match(' '.join(t.split()))
+        if m and m.group(2).lower() in BUR_MONTHS:
+            date = _bur_day(int(m.group(3)), BUR_MONTHS[m.group(2).lower()], int(m.group(1))) or None
+            break
+    total = next((tk for tk in first if 'TOTAL/SCORE' in tk[5]), None)
+    if not date or total is None:
+        return None, 'header not read'
+    score = None
+    for _pi, _ri, y, x, b, t in first:
+        v = t.replace('\xa0', ' ').strip()
+        if not b and x > 460 and total[2] - 50 < y < total[2] and v.isdigit():
+            score = int(v)
+            break
+    if score is None or not 0 <= score <= 100:
+        return None, 'score not read'
+    order = {tk: i for i, tk in enumerate(toks)}
+    start = next((i for i, tk in enumerate(toks) if tk[4] and tk[5].strip() == 'Violation comments'), None)
+    if start is None:
+        return None, 'no violation comments table'
+    end = next((i for i in range(start + 1, len(toks)) if toks[i][5].strip() == 'Food Code and description'), None)
+    if end is None:
+        return None, 'violation comments table not closed'
+    # Final Comment: between its label and the next section heading.
+    note_rows = []
+    fc = next((i for i, tk in enumerate(toks[:start]) if tk[4] and tk[5].strip().startswith('Final Comment')), None)
+    if fc is not None:
+        rows = {}
+        for tk in toks[fc + 1:start]:
+            if tk[4] and tk[5].strip() in ('Images', 'Violation comments'):
+                break
+            rows.setdefault((tk[0], tk[1]), []).append(tk[5])
+        note_rows = [' '.join(' '.join(v).split()) for _k, v in sorted(rows.items())]
+    table = toks[start + 1:end]
+    heads = [(i, int(BUR_HEADING_RE.match(tk[5]).group(1)), tk) for i, tk in enumerate(table)
+             if tk[4] and BUR_HEADING_RE.match(tk[5])]
+    nums = [n for _i, n, _tk in heads]
+    if len(set(nums)) != len(nums) or any(not 1 <= n <= 47 for n in nums):
+        return None, f'item numbers {nums}'
+    by_num = {n: (i, tk) for i, n, tk in heads}
+    ordered = sorted(nums)
+    table_rows = [ordered[k:k + 2] for k in range(0, len(ordered), 2)]
+    starts = [min(by_num[n][0] for n in r) for r in table_rows]
+    for k, r in enumerate(table_rows):
+        nxt = starts[k + 1] if k + 1 < len(starts) else len(table)
+        if starts[k] >= nxt or any(by_num[n][0] >= nxt for n in r):
+            return None, f'table rows out of order {table_rows}'
+    cells = {n: [] for n in nums}
+    pairs = []                         # (row, token index) of the two-cell rows' text
+    for k, r in enumerate(table_rows):
+        nxt = starts[k + 1] if k + 1 < len(starts) else len(table)
+        for i in range(starts[k], nxt):
+            if not (table[i][4] and BUR_HEADING_RE.match(table[i][5])):
+                if len(r) == 1:
+                    cells[r[0]].append(table[i])
+                else:
+                    pairs.append((k, i))
+    side = _bur_sides(table, table_rows, starts, by_num, pairs)
+    if side is None:
+        return None, 'two-cell rows not split'
+    for k, i in pairs:
+        cells[table_rows[k][side[i]]].append(table[i])
+    items = {}
+    for n in ordered:
+        lines = {}
+        for tk in cells[n]:
+            lines.setdefault((tk[0], tk[1]), []).append(tk)
+        lines = [sorted(v, key=lambda tk: tk[3]) for _k, v in sorted(lines.items())]
+        title, words, prev = [], [], None
+        for ln in lines:
+            gap = prev is not None and (ln[0][0] != prev[0] or prev[2] - ln[0][2] > BUR_PARA_GAP)
+            (words if words or gap else title).append(' '.join(' '.join(tk[5] for tk in ln).split()))
+            prev = ln[0]
+        want = _bur_norm(BUR_ITEMS[n])
+        if _bur_norm(' '.join(title)) != want:
+            full = ' '.join(title + words)
+            flat = _bur_norm(full)
+            if not flat.startswith(want):
+                return None, f'item {n} title not read'
+            # cut the title off the joined text by counting its letters and digits
+            seen, cut = 0, len(full)
+            for j, ch in enumerate(full):
+                if seen == len(want):
+                    cut = j
+                    break
+                if re.match(r'[A-Za-z0-9]', ch):
+                    seen += 1
+            words = [full[cut:]]
+        items[n] = ' '.join(' '.join(words).split())
+    return {'date': date, 'score': score, 'items': items, 'note': note_rows}, ''
+
+
+def _bur_sides(table, table_rows, starts, by_num, pairs):
+    """{token index: 0 left / 1 right} for the text of the two-cell rows, or
+    None. The table's columns are one width for every row (dompdf sizes them
+    to the content), so the cell boundary is one x for the whole table, and
+    every cell's lines are centred: a line's start says little on its own.
+    Known: each heading's side, the title text right after a heading on its
+    line, and a line of two pieces (one per cell). The boundary lies between
+    the rightmost known-left start and the leftmost known-right start; a
+    piece between the two goes by the widest gap between the starts there."""
+    side, lines = {}, defaultdict(list)
+    if not any(len(r) == 2 for r in table_rows):
+        return side
+    for k, i in pairs:
+        lines[(k, table[i][0], table[i][1])].append(i)
+    heads = {}
+    for k, r in enumerate(table_rows):
+        if len(r) == 2:
+            for s_, n in enumerate(r):
+                i, tk = by_num[n]
+                heads[(k, tk[0], tk[1])] = heads.get((k, tk[0], tk[1]), []) + [(tk[3], s_)]
+    known_x = {0: [], 1: []}
+    for k, r in enumerate(table_rows):
+        if len(r) == 2:
+            for s_, n in enumerate(r):
+                known_x[s_].append(by_num[n][1][3])
+    for key, idx in lines.items():
+        idx.sort(key=lambda i: table[i][3])
+        hs = sorted(heads.get(key, []))
+        for i in idx:
+            x = table[i][3]
+            before = [h for h in hs if h[0] < x]
+            # the piece right after a heading on its line is that item's title
+            if before and not any(before[-1][0] < table[j][3] < x for j in idx):
+                side[i] = before[-1][1]
+        if not hs and len(idx) == 2:
+            side[idx[0]], side[idx[1]] = 0, 1
+    for i, s_ in side.items():
+        known_x[s_].append(table[i][3])
+    if not known_x[0] or not known_x[1]:
+        return None
+    lo, hi = max(known_x[0]), min(known_x[1])
+    if lo >= hi:
+        return None
+    middle = sorted({table[i][3] for _k, i in pairs if i not in side and lo < table[i][3] < hi})
+    bound = hi
+    if middle:
+        pts = [lo] + middle + [hi]
+        gap = max(range(len(pts) - 1), key=lambda j: pts[j + 1] - pts[j])
+        bound = pts[gap + 1]
+    for _k, i in pairs:
+        if i not in side:
+            side[i] = 0 if table[i][3] < bound else 1
+    return side
+
+
+def _bur_words(text):
+    """The inspector's words as shipped: e-mail addresses removed, people's
+    names written as 'staff'."""
+    t = UP_EMAIL_RE.sub(' ', text or '')
+    t = _smc_unname(' '.join(t.split()))
+    return ' '.join(t.split()).strip(' ,;-')
+
+
+def _bur_weight(n):
+    return 3 if n <= 20 else 2 if n <= 33 else 1
+
+
+def _bur_record(fac, visit, rep, url):
+    """The inspection record of a read routine report, or (None, why)."""
+    day, _purpose, rid = visit
+    if rep['date'] != day:
+        return None, f"report dated {rep['date']}, listed {day}"
+    note = ' '.join(rep['note'])
+    if BUR_PREOPENING_RE.search(note):
+        return None, 'pre-opening visit'
+    if BUR_NOT_OPERATING_RE.search(note):
+        return None, 'the place had closed'
+    violations = []
+    for n in sorted(rep['items']):
+        text = _acr_line('tx47', n, ACR_TX47_TITLES.get(n, ''), _bur_words(rep['items'][n]))
+        violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[_bur_weight(n)], text[:LINE_TEXT_MAX]])
+    _score, pv, pfv, cv = calc_risk_score(violations)
+    notes = note_lines([_bur_words(p) for p in note_paragraphs(rep['note'])], min_words=3)
+    # An inspector who closes the place writes it in the comments ("The
+    # restaurant must close until the water heater is repaired", a 94): a
+    # closure on an inspection is an F, as everywhere a source records one.
+    closed = any(BUR_CLOSURE_RE.search(t) for t in [note] + list(rep['items'].values()))
+    rec = {
+        'name': fac['name'], 'address': fac['street'], 'city': fac['city'],
+        'state': 'TX', 'zip': fac['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': day,
+        'original_score': rep['score'],
+        'risk_score': min(rep['score'], VERDICT_FAIL_RISK_CAP) if closed else rep['score'],
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations + notes,
+        'inspection_type': 'Routine', 'results': 'Closed' if closed else '',
+        'source': BUR_SOURCE, 'source_url': url, 'source_id': f'burleson_{rid}',
+        'metro': 'DFW', 'facility_type': '',
+    }
+    return rec, ''
+
+
+def _bur_facilities(listing):
+    """The establishments to read: [{id, name, street, city, zip}] and a
+    Counter of the rows left out. Rows of one place spelled two ways
+    ('WALMARTSUPERCENTER 220 - Deli') take the spelling most rows use."""
+    skipped, out = collections_Counter(), []
+    for fid, raw_name, raw_addr in listing:
+        name = _bur_name(raw_name)
+        if not name:
+            skipped['status: not a place to read'] += 1
+            continue
+        if scope_name_excluded(BUR_EXCLUDED_NAME_RE, name, '', 'TX') \
+                or scope_name_excluded(SGN_EXCLUDED_NAME_RE, name, '', 'TX') or _tp_institutional(name):
+            skipped['not a restaurant by name'] += 1
+            continue
+        addr = _bur_address(raw_addr)
+        if not addr:
+            skipped['address outside the area or not read'] += 1
+            continue
+        out.append({'id': fid, 'name': name, 'street': addr[0], 'city': addr[1], 'zip': addr[2]})
+    spellings = defaultdict(collections_Counter)
+    for f in out:
+        spellings[(_bur_norm(f['name']), _bur_norm(f['street']))][f['name']] += 1
+    for f in out:
+        f['name'] = spellings[(_bur_norm(f['name']), _bur_norm(f['street']))].most_common(1)[0][0]
+    return out, skipped
+
+
+def _bur_get(session, url, pdf=False, tries=3):
+    for attempt in range(tries):
+        try:
+            r = session.get(url, timeout=120 if pdf else 60)
+            time.sleep(BUR_DELAY)
+            if r.status_code == 200:
+                if not pdf:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+        except requests.RequestException:
+            pass
+        if _past_deadline():
+            break
+        time.sleep(2 * (attempt + 1))
+    return None
+
+
+def fetch_burleson(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the City of Burleson's routine food inspections from its
+    Inspect2Go portal (see the section notes): every food establishment's
+    page, then the report of each routine visit in the window.
+    """
+    start = str(since_date)[:10] if since_date else BUR_HISTORY_START
+    floor = (datetime.now() - timedelta(days=BUR_REREAD_DAYS)).strftime('%Y-%m-%d')
+    start = max(min(start, floor), BUR_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {BUR_GROUP} data (since={start}, until={until}, limit={limit})")
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    listing = _bur_listing(_bur_get(s, BUR_LIST_URL) or '')
+    if len(listing) < BUR_MIN_FACILITIES and not limit:
+        raise RuntimeError(f"{BUR_GROUP}: the establishment list answered {len(listing)} rows")
+    facilities, skipped = _bur_facilities(listing)
+    if limit:
+        facilities = facilities[:BUR_TEST_FACILITIES]
+
+    def visits(f):
+        if _past_deadline():
+            return f, None, True
+        return f, _bur_visits(_bur_get(s, f"{BUR_BASE}/food-inspection/{f['id']}")), False
+
+    wanted, unlisted, cut = [], 0, False
+    with ThreadPoolExecutor(max_workers=BUR_WORKERS) as pool:
+        for f, rows, late in pool.map(visits, facilities):
+            if rows is None:
+                cut = cut or late
+                unlisted += 1
+                _hold_window_start(BUR_SOURCE, start, counted=not late, key=f"fac:{f['id']}")
+                continue
+            for v in rows:
+                day, purpose, _rid = v
+                if not day:
+                    skipped['visit date not read'] += 1
+                    continue
+                if not (start <= day <= until):
+                    continue
+                if purpose.lower() != 'routine':
+                    skipped[f"purpose {purpose.lower() or 'none'}"] += 1
+                    continue
+                wanted.append((f, v))
+    wanted.sort(key=lambda w: w[1][0])
+    log.info(f"  {BUR_GROUP}: {len(facilities)} establishments, {len(wanted)} routine visits in the window "
+             f"({unlisted} pages unread)")
+
+    def report(w):
+        f, v = w
+        url = f"{BUR_BASE}/food-inspection-pdf/{v[2]}"
+        if _past_deadline():
+            return w, url, None, 'deadline'
+        pdf = _bur_get(s, url, pdf=True)
+        return w, url, pdf, '' if pdf else 'did not download'
+
+    results, unread, mismatched = [], [], 0
+    with ThreadPoolExecutor(max_workers=BUR_WORKERS) as pool:
+        for (f, v), url, pdf, why in pool.map(report, wanted):
+            day, _p, rid = v
+            if why:
+                cut = cut or why == 'deadline'
+                _hold_freshness(BUR_SOURCE, day, counted=why != 'deadline', key=f'report:{rid}')
+                unread.append((day, f['name'], why))
+                continue
+            rep, why = _bur_report(pdf)
+            rec = None
+            if rep:
+                rec, why = _bur_record(f, v, rep, url)
+            if rec is None:
+                if why in ('pre-opening visit', 'the place had closed'):
+                    skipped[why] += 1
+                    continue
+                # The report is the city's record: it reads the same next
+                # time, so it is logged, never held.
+                unread.append((day, f['name'], why))
+                continue
+            if 100 - sum(_bur_weight(n) for n in rep['items']) != rep['score']:
+                mismatched += 1
+            results.append(rec)
+    for u in unread[:20]:
+        log.warning(f"  {BUR_GROUP}: unread {u}")
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"  {BUR_GROUP}: skipped {dict(skipped)}; {mismatched} reports whose items written about "
+             f"do not add up to the city's score (shipped on the city's score)")
+    if cut:
+        _set_group_status(BUR_GROUP, 'skipped', 'deadline before every page and report was read')
+    elif unlisted:
+        _set_group_status(BUR_GROUP, 'error', f'{unlisted} establishment pages did not answer')
+    elif len(unread) >= ACR_MISMATCH_MIN and len(unread) > ACR_MISMATCH_MAX_SHARE * (len(results) + len(unread)):
+        _set_group_status(BUR_GROUP, 'error', f'{len(unread)} of {len(results) + len(unread)} reports unread')
+    if not limit and not cut:
+        _note_source_lag(BUR_GROUP, newest)
+    log.info(f"{BUR_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+# ─── FLOWER MOUND, TX (the town's monthly score report) ──────────────────────
+# The Town of Flower Mound's Environmental Health Services inspects every food
+# establishment in town (Denton County's program does not reach it; the five
+# 'Flower Mound' records before 2026-12 were Tarrant County's temporary event
+# vendors). The Food Inspections page (FMD_PAGE) links one PDF, rebuilt at
+# the start of each month ("December-2026-Food-Scores" at
+# /DocumentCenter/View/<id>: the id changes with every rebuild, so the link
+# is read from the page each run). robots.txt asks for ten seconds between
+# requests (FMD_DELAY): a run is two requests.
+# The report is SQL Server Reporting Services output whose Identity-H fonts
+# carry ToUnicode maps, which `_oc_pdf_text_rows` reads as it stands. Every
+# licensed establishment is a block (394 on 2026-12-01): name, street,
+# licence number ('FE17-2908', one per permit) and its last four visits, each
+# a type ('FE INSPECTION', thrice 'FOOD INSPECTION'), a date (M/D/YYYY) and
+# the town's 0-100 score (the Texas form's demerits "translated into a raw
+# score 100 point system", the page says: 100 - demerits). No town (every
+# record is Flower Mound), no ZIP, no point (geocoded), no findings.
+# A score cell can hold words instead, wrapped over two lines: 'PASSED' and
+# 'FOLLOW UP' (re-checks with no score), 'NEW FOOD ESTABLISHMENT' and
+# 'PREOPENING' (the visit before opening), 'CHANGED OWNERSHIP', 'CLOSED FOR
+# SEASON', 'NOT OPERATING', 'Temporarily closed' (nobody to inspect) and
+# twice 'IMMINENT HEALTH HAZARD OBSERVED' (2026-03-18, a café reinspected at
+# 95 the next day; 2026-10-29, a child care centre). None ships: only a
+# number is a score, and grading an unscored hazard visit is a policy call
+# not made (FMD_UNSCORED_RE; an unknown word is logged and counted).
+# Cells wrap: SSRS breaks a line after a space or a hyphen and keeps it, so
+# a name's lines join with '' ('7-ELEVEN #36315' + 'A'). Columns are placed
+# from each block's own header row. A store's departments share its id
+# ('KROGER #456 - BAKERY', '- DELI', '- PRODUCE' ship as 'Kroger #456';
+# its Starbucks and sushi counters keep their names); concessions, vending
+# canteens, fuel centres, pharmacies and church halls go by name; schools,
+# child care, care homes and the two hospitals ship tagged.
+# The whole report is read every run and the visits dated in the window
+# ship, never later than FMD_REREAD_DAYS ago (a visit reaches the report at
+# the next monthly rebuild). Nothing is held: a report under
+# FMD_MIN_PLACES blocks, more than FMD_UNREAD_MAX blocks that do not read
+# (no name, street or licence) or a visit with no readable date raises.
+FMD_GROUP = 'Flower Mound TX'
+FMD_SOURCE = 'Town of Flower Mound Environmental Health Services'
+FMD_BASE = 'https://www.flowermound.gov'
+FMD_PAGE = FMD_BASE + '/380/Food-Inspections'
+FMD_DELAY = 10.0                   # robots.txt Crawl-delay
+FMD_HISTORY_START = '2020-01-01'
+FMD_REREAD_DAYS = 75
+FMD_TEST_WINDOW_DAYS = 120
+FMD_MIN_PLACES = 250               # 394 blocks on 2026-12-01
+FMD_UNREAD_MAX = 10
+FMD_LINK_RE = re.compile(
+    r'<a\b[^>]*href="(?P<href>(?:https://www\.flowermound\.gov)?/DocumentCenter/View/\d+[^"]*)"[^>]*>'
+    r'(?P<text>(?:(?!</a>).){0,3000}?)</a>', re.I | re.S)
+FMD_LICENCE_RE = re.compile(r'^FE[- ]?\d{2}-?\d{3,5}$', re.I)
+FMD_DATE_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{4})$')
+FMD_UNSCORED_RE = re.compile(
+    r'^(?:passed|follow ?up|new food establishment|pre-?opening|changed ownership|'
+    r'clos(?:ed)?(?: for (?:the )?season| on weekdays| due to covid)|not operating|temporarily closed|'
+    r'immin[ae]n?t health hazard observed)$', re.I)
+FMD_DEPARTMENT_RE = re.compile(
+    r'\s*-\s*(?:bakery|deli|grocery(?: store)?|general store|produce|store|bulk foods|'
+    r'meat(?: (?:and|&) seafood)?(?: market)?|seafood)\s*$', re.I)
+FMD_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:concessions?|canteen|fuel (?:center|station)|vending|mobile|food ?trucks?|catering|temporary|'
+    r"cvs|walgreens?|break ?room|church(?!'?s\b)|parish hall)\b", re.I)
+
+
+def _fmd_get(session, url, binary=False):
+    for attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(FMD_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+        except requests.RequestException:
+            time.sleep(FMD_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _fmd_report_url(page):
+    """The report's address from the Food Inspections page: the Document
+    Center link whose text names the inspection scores."""
+    for m in FMD_LINK_RE.finditer(page or ''):
+        text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group('text'))).split())
+        if re.search(r'inspection scores?', text, re.I) or re.search(r'food-scores', m.group('href'), re.I):
+            href = html_lib.unescape(m.group('href'))
+            return href if href.startswith('http') else FMD_BASE + href
+    return None
+
+
+def _fmd_join(runs):
+    """A wrapped cell's runs (y, x, text), top line first, left to right,
+    joined as SSRS laid them out (each line keeps its breaking space)."""
+    lines = []
+    for y, x, t in sorted(runs, key=lambda r: (-r[0], r[1])):
+        if lines and abs(lines[-1][0] - y) <= 3:
+            lines[-1][1].append((x, t))
+        else:
+            lines.append([y, [(x, t)]])
+    return ' '.join(''.join(''.join(t for _, t in sorted(parts)) for _, parts in lines).split())
+
+
+def _fmd_blocks(pages):
+    """The report's pages (from `_oc_pdf_text_rows`) -> (report date, [block]),
+    a block {'name', 'address', 'licence', 'visits': [{'type', 'date',
+    'result'}]} with the raw strings. Raises when no block header is found."""
+    report_date, blocks, cur = '', [], None
+    for page in pages:
+        for row in page:
+            texts = [t for _, _, _, t in row]
+            first = texts[0].strip() if texts else ''
+            if first.startswith('FOOD ESTABLISHMENT INSPECTION REPORT') or first == 'AS OF':
+                for t in texts:
+                    m = FMD_DATE_RE.match(t.strip())
+                    if m and not report_date:
+                        report_date = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+                continue
+            head = {t.strip(): x for _, x, b, t in row if b}
+            if 'ESTABLISHMENT' in head and 'SCORE' in head:
+                cur = {'cols': (head.get('TYPE OF INSPECTION', 200), head.get('DATE OF INSPECTION', 345),
+                                head['SCORE']),
+                       'runs': [], 'labels': {}}
+                blocks.append(cur)
+                continue
+            if cur is None:
+                continue
+            for y, x, b, t in row:
+                if b and t.strip() in ('LOCATION ADDRESS', 'LICENSE NUMBER'):
+                    cur['labels'][t.strip()] = y
+                elif not b and t.strip():
+                    cur['runs'].append((y, x, t))
+    if not blocks:
+        raise RuntimeError(f'{FMD_GROUP}: no establishment block in the report (layout changed); not shipping')
+    out = []
+    for blk in blocks:
+        type_x, date_x, score_x = blk['cols']
+        addr_y = blk['labels'].get('LOCATION ADDRESS')
+        lic_y = blk['labels'].get('LICENSE NUMBER')
+        fields = {'name': [], 'address': [], 'licence': []}
+        lines = []
+        for y, x, t in blk['runs']:
+            if x < type_x - 5:
+                if addr_y is None or lic_y is None:
+                    continue
+                key = 'name' if y > addr_y + 2 else 'address' if y > lic_y + 2 else 'licence'
+                fields[key].append((y, x, t))
+                continue
+            col = 'type' if x < date_x - 5 else 'date' if x < score_x - 40 else 'result'
+            if lines and abs(lines[-1][0] - y) <= 3:
+                lines[-1][1].setdefault(col, []).append((y, x, t))
+            else:
+                lines.append([y, {col: [(y, x, t)]}])
+        visits = []
+        for _, cells in sorted(lines, key=lambda ln: -ln[0]):
+            cell = {k: _fmd_join(v) for k, v in cells.items()}
+            if cell.get('date'):
+                visits.append({'type': cell.get('type', ''), 'date': cell['date'], 'result': cell.get('result', '')})
+            elif visits:                          # a wrapped type or result cell
+                for k in ('type', 'result'):
+                    if cell.get(k):
+                        visits[-1][k] = ' '.join((visits[-1][k] + ' ' + cell[k]).split())
+            else:
+                visits.append({'type': cell.get('type', ''), 'date': '', 'result': cell.get('result', '')})
+        out.append({k: _fmd_join(v) for k, v in fields.items()} | {'visits': visits})
+    return report_date, out
+
+
+def _fmd_name(raw):
+    """'KROGER #456 - BAKERY' -> 'Kroger #456'; 'SONIC DRIVE - IN # 3967' ->
+    'Sonic Drive-In #3967'; 'PHAM EATERIES DBA MAHA THAI' -> 'Maha Thai'."""
+    s = ' '.join((raw or '').split())
+    s = _sheet_trade_name(s)
+    s = re.sub(r'(?i)\bdrive\s*-\s*in\b', 'DRIVE-IN', s)
+    s = re.sub(r'#\s+(?=\d)', '#', s)
+    s = re.sub(r'(?<=\w)- (?=\w)', ' - ', s)              # 'MARKET STREET- PRODUCE'
+    s = FMD_DEPARTMENT_RE.sub('', s)
+    if sum(c.isupper() for c in s) > 2 * sum(c.islower() for c in s):
+        s = s.upper()                                     # 'Circle R RANCH - CHISHOLM KITCHEN'
+    return re.sub(r"\bMc([a-z])", lambda m: 'Mc' + m.group(1).upper(), _wm_title(s))
+
+
+def fetch_flower_mound(since_date=None, limit=None):
+    """
+    Fetch the Town of Flower Mound's food inspection scores from its monthly
+    report (see the section notes): the whole report every run, the visits
+    dated in the window shipped. With a since_date the window never starts
+    later than FMD_REREAD_DAYS ago; without one, the last
+    FMD_TEST_WINDOW_DAYS when `limit` is set (test mode), else every visit
+    since FMD_HISTORY_START. Oldest first; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    today = datetime.now().strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=FMD_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=FMD_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else FMD_HISTORY_START)
+    since = max(since, FMD_HISTORY_START)
+    log.info(f"Fetching {FMD_GROUP} data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(FMD_GROUP, 'skipped', 'fetch deadline reached before the report was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _fmd_get(s, FMD_PAGE)
+    if not page:
+        raise RuntimeError(f'{FMD_GROUP}: the Food Inspections page did not answer; not shipping')
+    url = _fmd_report_url(page)
+    if not url:
+        raise RuntimeError(f'{FMD_GROUP}: no inspection scores link on the page (layout changed); not shipping')
+    pdf = _fmd_get(s, url, binary=True)
+    if not pdf:
+        raise RuntimeError(f'{FMD_GROUP}: the score report ({url}) did not download; not shipping')
+    report_date, blocks = _fmd_blocks(_oc_pdf_text_rows(pdf))
+    if len(blocks) < FMD_MIN_PLACES:
+        raise RuntimeError(f'{FMD_GROUP}: only {len(blocks)} establishments in the report '
+                           f'(under {FMD_MIN_PLACES}); not shipping')
+    built, seen, newest = [], set(), ''
+    skipped, unread, unknown = defaultdict(int), [], defaultdict(int)
+    for blk in blocks:
+        licence = re.sub(r'\s+', '', blk['licence'])
+        if not blk['name'] or not blk['address'] or not FMD_LICENCE_RE.match(licence):
+            unread.append(blk['name'] or blk['licence'] or '?')
+            continue
+        for v in blk['visits']:
+            m = FMD_DATE_RE.match(v['date'])
+            if not m:
+                raise RuntimeError(f"{FMD_GROUP}: a visit of {blk['name']!r} has no readable date "
+                                   f"({v!r}); not shipping")
+            try:
+                day = datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+            except ValueError:
+                skipped['impossible date'] += 1
+                continue
+            if day > today:
+                skipped['date in the future (typing slip)'] += 1
+                continue
+            newest = max(newest, day)
+            result = v['result']
+            if not re.fullmatch(r'\d{1,3}', result) or int(result) > 100:
+                if FMD_UNSCORED_RE.match(result):
+                    skipped[f'not scored ({result.lower()})'] += 1
+                else:
+                    unknown[result] += 1
+                continue
+            if day < since:
+                continue
+            name = _fmd_name(blk['name'])
+            address = _wm_address(blk['address'])
+            if FMD_EXCLUDED_NAME_RE.search(name) or SGN_EXCLUDED_NAME_RE.search(name):
+                skipped['concession, canteen or shop (by name)'] += 1
+                continue
+            kind = institution_kind(name, state='TX')
+            if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+                skipped['jail, pantry or concession stand'] += 1
+                continue
+            score = int(result)
+            rid = make_restaurant_id(name, address, 'Flower Mound')
+            if (licence, day, score) in seen:
+                skipped['the same visit listed twice'] += 1
+                continue
+            seen.add((licence, day, score))
+            rec = {
+                'name': name,
+                'address': address,
+                'city': 'Flower Mound',
+                'state': 'TX',
+                'zip': '',
+                'latitude': None,
+                'longitude': None,
+                'inspection_date': day,
+                'original_score': score,
+                'risk_score': score,
+                'priority_violations': 0,
+                'priority_foundation_violations': 0,
+                'core_violations': 0,
+                'total_violations': 0,
+                'violations': [],
+                'inspection_type': 'Inspection',
+                'results': f'Score {score}',
+                'source': FMD_SOURCE,
+                'source_url': FMD_PAGE,                 # the report's address changes monthly
+                'source_id': f"fmd_{licence.upper()}_{day.replace('-', '')}",
+                'metro': 'DFW',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            built.append((licence, day, (score,), rec))
+    if len(unread) > FMD_UNREAD_MAX:
+        raise RuntimeError(f'{FMD_GROUP}: {len(unread)} establishment blocks do not read '
+                           f'(e.g. {unread[:3]}); not shipping')
+    if unread:
+        log.warning(f"  {FMD_GROUP}: {len(unread)} blocks without a name, street or licence: {unread}")
+    if unknown:
+        log.warning(f"  {FMD_GROUP}: visit results that are not a score or a known word: {dict(unknown)}")
+        skipped['unknown result'] += sum(unknown.values())
+    if skipped:
+        log.info(f"  {FMD_GROUP}: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(FMD_GROUP, newest)
+    log.info(f"{FMD_GROUP}: {len(records)} inspections of {len(blocks)} establishments "
+             f"(report as of {report_date or 'n/a'}, newest visit {newest or 'n/a'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -44458,6 +45355,8 @@ def main():
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
             (('brazos', 'bryan', 'collegestation'), BRZ_GROUP, fetch_brazos),
+            (('burleson',), BUR_GROUP, fetch_burleson),
+            (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('sugarland',), SGL_GROUP, fetch_sugar_land),
             (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
