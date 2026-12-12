@@ -4640,7 +4640,7 @@ read yet. The ones worth building next:
   2026-12-12) reads the town's CivicPlus archive (prospertx.gov/Archive.aspx?
   AMID=40; robots.txt asks 10 s between requests, `PRS_DELAY`) for the
   "Development Services (Monthly) Report <Month> <Year>" links (titled a few
-  ways, `PRS_REPORT_RE`; 46 from December 2022, none for November and
+  ways, `PRS_REPORT_RE`; 76 from June 2020, none for November and
   December 2023), then the reports whose month ends in the window and the
   one before it (for a reprint and a closure it reopens). Each report's
   "Health ... Inspection Results" table has a row per visit: Business Name,
@@ -4652,7 +4652,9 @@ read yet. The ones worth building next:
   ToUnicode entry and are filled in (`PRS_LIGATURES`). Rows are the bands
   between the table's rules, else clusters of the Business Type column's
   lines; a run in no row, or a table with no score header, leaves the report
-  unread (held, group red). A row with a number ships ('Routine', the town's
+  unread (held, group red). 2021's continued pages print 'Address / Event'
+  and 'Name' on two lines (`PRS_HEADERS` takes both). A row with a number
+  ships ('Routine', the town's
   score; no findings are published, the card links the town's JustFOIA
   portal, `src/detailsRequest.js`). A closure written in the score or
   Pass/Fail cell caps it at 65; an unscored 'Complaint Inspection/Closure'
@@ -4670,16 +4672,23 @@ read yet. The ones worth building next:
   Windsong at 800 Copper Canyon); concession stands, the gym, culinary
   classes and the district's catering kitchen go. A store's counter ships
   under its brand ('Target: Starbucks'), a department under its place.
-  Liquor stores typed as convenience stores, Popshelf and Pinspiration go by
-  name. Streets are written many ways (`_prs_street`), and rows of one house
-  number that are one business (`_prs_same_place`: 'Crumbl' / 'Crumbl
-  Cookies' at one street and suite) take the newest month's name and the
-  most common street. Records are dated on the month's last day (today if
+  Liquor stores typed as convenience stores ('Wine and Spirits'), Popshelf
+  and Pinspiration go by name. January and February 2022 print N/A and
+  October 2022 'Compliant' / 'Non Compliant' in the score column: nothing
+  ships for them. Streets are written many ways (`_prs_street`), and rows of
+  one house number that are one business (`_prs_same_place`: 'Crumbl' /
+  'Crumbl Cookies', 'Tiff Treats' / "Tiff's Treats Dallas II", 'Chic Fil A'
+  / 'Chick-Fil-A at Gates of Prosper' at one street and suite; never 'Taco
+  Bell' / 'Taco Casa') take the newest month's name and the most common
+  street. Records are dated on the month's last day (today if
   sooner) and `src/datePrecision.js` shows the month alone. No ZIP or point
   (geocoded), metro 'DFW'. Every run re-reads `PRS_REREAD_DAYS` (75). First
-  read (all 46 reports): 412 inspections at 163 places, A 300, B 77, C 20,
-  F 8 (the eight closures). Tests: `tests/test_prosper.py` (a synthetic
-  Calibri PDF).
+  read (all 76 reports, 2026-12-12): 848 inspections at 212 places, A 538,
+  B 215, C 78, F 10 (eight closures, two scores under 70), 7 reopenings.
+  The first backfill (since 2020) shipped 671 of them before 2021's
+  continued pages read: six records it filed under a spelling or street the
+  fix folds into another place are left in D1. Tests:
+  `tests/test_prosper.py` (a synthetic Calibri PDF).
 - **Mount Pleasant TX posts two score lists as PDFs: each place's latest
   visit, scores only.** `fetch_mount_pleasant` (`MTP_`, group 'Mount
   Pleasant TX', slug `mountpleasanttx`, Sundays, 2026-12-12) reads the "Restaurant Grades"

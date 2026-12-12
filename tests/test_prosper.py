@@ -106,6 +106,15 @@ class ReportTableTest(unittest.TestCase):
         rows, unread = dp._prs_rows(_report_pdf([(stray, RULES)]))
         self.assertIn(('in no row', 'Loose text', -685.0), unread)
 
+    def test_a_continued_page_with_the_address_header_on_two_lines(self):
+        head = [c for c in HEADER if c[3] != 'Address / Event Name']
+        head += [(330, 709, 10, 'Address / Event'), (330, 690, 10, 'Name')]     # 2021's continued pages
+        cells = head + [c for c in TABLE if c not in HEADER]
+        rows, unread = dp._prs_rows(_report_pdf([(cells, RULES)]))
+        self.assertEqual(unread, [])
+        self.assertEqual(rows[0]['addr'], '5720 W. University Drive. Unit: 10')
+        self.assertEqual(len(rows), 5)
+
     def test_a_table_with_no_score_header_is_unread(self):
         cells = [c for c in TABLE if c[3] not in ('Inspection', 'Score')]
         rows, unread = dp._prs_rows(_report_pdf([(cells, RULES)]))
@@ -187,7 +196,7 @@ class NameTest(unittest.TestCase):
         self.assertEqual(dp._prs_name('Kroger: Deli', None), ('Kroger', 'Deli', ''))
 
     def test_left_out_by_name(self):
-        for raw in ('Prosper Liquor', 'Pop Shelf', 'Holiday Inn Express'):
+        for raw in ('Prosper Liquor', 'Pop Shelf', 'Holiday Inn Express', 'Bluebonnet Wine and Spirits'):
             self.assertIsNone(dp._prs_name(raw, None)[0], raw)
         self.assertEqual(dp._prs_name('Kindercare of Prosper', 'childcare'), ('Kindercare of Prosper', '', ''))
 
@@ -237,6 +246,12 @@ class StreetTypeEventTest(unittest.TestCase):
         self.assertTrue(dp._prs_same_place('H-E-B', 'H-E-B'))
         self.assertFalse(dp._prs_same_place('Taco Bell', 'Taco Casa', st, st))
         self.assertFalse(dp._prs_same_place('Sub', 'Subway', st, st))     # too short to be a start
+        self.assertTrue(dp._prs_same_place('Tiff Treats', "Tiff's Treats Dallas II", st, st))
+        self.assertTrue(dp._prs_same_place('Chic Fil A', 'Chick-Fil-A at Gates of Prosper', st, st))
+        self.assertTrue(dp._prs_same_place("Chili's Grill & Bar", 'Chili\u2019s Bar & Grill', st, st))
+        self.assertTrue(dp._prs_same_place('Lupe Napolis Italian Kitchen', "Lupe's Napoli Italian Kitchen", st, st))
+        self.assertFalse(dp._prs_same_place('Chic Fil A', 'Chick-Fil-A at Gates of Prosper', st, '1060 W University Dr'))
+        self.assertFalse(dp._prs_same_place('Kung Fu Tea', 'Kung Fu Sushi', st, st))
 
 
 def _r(name, kind, addr, score, pf):
