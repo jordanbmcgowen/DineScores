@@ -52,6 +52,16 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Marshall TX | Inspect2Go tenant (marshall.inspect2go33.com) answers only signed-in users; no public portal. Never signed in. | 2026-12-12 | 2027-03-12 |
 | Hunt County TX (Greenville) | The county's food inspection page lists nothing. | 2026-12-12 | 2027-03-12 |
 | Little Elm, Sachse, Pilot Point, Justin TX | InstantInspector pages; the vendor's robots.txt asks AI crawlers to stay out. Jordan's call. | 2026-12-12 | none |
+| North Richland Hills TX | Its CivicPlus archive answers a Cloudflare "Attention Required" block page: not worked around. | 2026-12-12 | 2027-03-12 |
+| Cleburne TX | Monthly score PDFs, but the city's site answers a Cloudflare 403: not worked around. | 2026-12-12 | 2027-03-12 |
+| Terrell TX | The city's site answers a Cloudflare "Just a moment..." challenge: not worked around. | 2026-12-12 | 2027-03-12 |
+| Wylie TX | Yearly score PDFs, but robots.txt disallows the whole site. | 2026-12-12 | 2027-06-12 |
+| The Colony TX | One monthly PDF of names and scores with no addresses. | 2026-12-12 | 2027-03-12 |
+| Waxahachie TX | Nothing online. | 2026-12-12 | 2027-06-12 |
+| Granbury TX | News releases naming places, no addresses or scores table. | 2026-12-12 | 2027-06-12 |
+| Brownsville, McAllen, Edinburg, Harlingen, Hidalgo County TX | Nothing online. | 2026-12-12 | 2027-06-12 |
+| Huntsville TX | Monthly PDFs with scores and findings, drawn as form XObjects; readable, not built yet. | 2026-12-12 | 2027-01-12 |
+| Midlothian TX | Score PDFs turned on the page; readable, not built yet. | 2026-12-12 | 2027-01-12 |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
@@ -118,3 +128,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Midland TX | 2026-12-12 | The Health Department's Inspect2Go portal (live since February 2026): one report PDF per routine visit, the inspector's words by item. |
 | Anna TX | 2026-12-12 | The city's Inspect2Go portal (Burleson's software, visits since March 2021): one report PDF per routine visit, the inspector's words by item. |
 | Longview TX | 2026-12-12 | The city's monthly and weekly letter-grade report PDFs (Laserfiche archive): letters only, graded at the middle of each band like Rockwall (Jordan's call, 2026-12-12). |
+| Rosenberg TX | 2026-12-12 | The city's score table: each place's latest visit, scores only. |
+| Greenville TX | 2026-12-12 | The city's score table (the county's page lists nothing): each place's latest visit, scores only. |
+| Fredericksburg / Gillespie County TX | 2026-12-12 | The health division's report site: every routine visit since 2022 with the inspector's words by item. |
