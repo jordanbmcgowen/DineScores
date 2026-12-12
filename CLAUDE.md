@@ -124,6 +124,8 @@ Francisco, Menlo Park, Burlingame, SFO; the county's inspection search,
 since 2026-12-11)
 and New Braunfels, Seguin, Rowlett and Nacogdoches TX (each city's
 scores, since 2026-12-11)
+and Burleson TX (the city's report PDFs, since 2026-12-12; Joshua and
+Alvarado addresses on its edge)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4043,6 +4045,49 @@ read yet. The ones worth building next:
   read: 207 inspections, A 168, B 38, C 1. Smoke and vape shops, pharmacies
   and dollar stores go by `SGN_EXCLUDED_NAME_RE` in both. Tests:
   `tests/test_rowlett_nacogdoches.py`.
+- **Burleson TX is an Inspect2Go portal with no date filter; the city's
+  score ships and the report's comments table gives the lines.**
+  `fetch_burleson` (`BUR_`, group 'Burleson TX', slug `burleson`, Sundays,
+  2026-12-12) reads 1904.i2g20.com (robots.txt allows all, no session):
+  `public-portal?keyword=%25&search_by=establishment_name&permission_type=food`
+  lists every food establishment (408; '%' is the LIKE wildcard), each
+  `/food-inspection/<id>` page lists its visits since 2020 and
+  `/food-inspection-pdf/<report id>` is the report, a dompdf PDF of the
+  Texas 47-item form. Every run reads every establishment's page (the row
+  count must equal the report links, else the page is unread and holds) and
+  the reports of the Routine visits in the window (never later than
+  `BUR_REREAD_DAYS`, 21, ago). Page 1 prints the date ('23rd Jan, 2026') and
+  TOTAL/SCORE (the first NOT bold number under it: bold ones are the repeat
+  and corrected counts); the form's marks are images. "Final Comment:" (an
+  inspector's note, most often the business's e-mail, which never ships)
+  and "Violation comments", a table of the items written about in ascending
+  order, two a row and an odd last one alone, each cell 'NN.', the item's
+  title and the inspector's words a paragraph down. dompdf sizes the columns
+  per report, so the split between the cells is read from each table
+  (`_bur_sides`), never a fixed x. A title that does not read leaves the
+  report unread (logged, not held: it reads the same next week); one that
+  does not download holds. The city's score ships as it is
+  (`SOURCE_TIER_SOURCES`): the items written about are not always the items
+  marked (12 of 178 sampled do not add up to 100 - score), so the form
+  weight (3 / 2 / 1) only labels a line. An inspector who closes the place
+  writes it in the comments ("The restaurant must close until the water
+  heater is repaired", a 94): capped at 65, an F (`BUR_CLOSURE_RE`, which
+  must name the place, never a door or a dumpster lid). A Routine visit
+  whose comment says pre-operational walk-through, final permitting or that
+  the business had closed is not shipped. Staff type two-digit years
+  ('04/28/0025', '28th Apr, 0025'): `_bur_day` reads 20YY. Names lose the
+  city's status notes ('**OUT OF BUSINESS**', '(Renew as Mobile)') and
+  counter suffixes ('HEB Grocery - Deli', 'Sprouts Farmers Market (Meat
+  Market)'), so a store's counters share its id; 'BURRITO LOCO THE' ships
+  as 'The Burrito Loco'. Concessions, mobile units, farmers-market vendors,
+  vending, sampling, catering, churches, hotels and stores with no kitchen
+  go by name; schools ship tagged. Only Burleson, Joshua, Alvarado and
+  Crowley addresses ship (Fort Worth, Granbury, Caldwell vendors do not), a
+  town typed into the street cell brings its own ZIP, and a ZIP outside the
+  area is dropped. Reports filed in early 2023 (ids about 1240-1520) are an
+  older layout and are not read. Sample (2026-12-12, 2024-2026 routine
+  reports): 178 read, 2 old-layout unread; A 169, B 8, F 1 (the closure).
+  Tests: `tests/test_burleson.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail
