@@ -25,6 +25,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 from collections import Counter as collections_Counter
+from collections import deque as collections_deque
 from urllib.parse import urlencode, quote, urljoin, urlsplit
 from urllib.parse import unquote as urllib_unquote
 
@@ -45345,6 +45346,409 @@ def fetch_mount_pleasant(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── GALVESTON COUNTY, TX (the Health District's inspection search) ─────────
+# The Galveston County Health District inspects every food business in the
+# county (Galveston, League City, Texas City, La Marque, Dickinson,
+# Friendswood, Santa Fe, Kemah, Hitchcock, the Bolivar Peninsula) and
+# publishes its scores through a Salesforce Experience site
+# (gchdanalytics.my.site.com/gchdForms/s/gchdinspectionsearch; robots.txt
+# allows everything). The page's guest Apex class
+# GCHDPublicInspectionSearchController answers `search` ({'searchTerm':
+# <text>}) through /s/sfsites/aura (New Hampshire's and San Mateo's call):
+# every case (a permit: name, street, 'CITY, TX ZIP', case type) whose NAME
+# or full ADDRESS contains the text, each with its whole inspection history
+# (date, type, the district's 0-100 score, 100 minus the demerits, and
+# 'Pass' or 'Reinspection Required'). No violation is published. An answer
+# holds at most 100 cases, the ones inspected most recently (cases with no
+# inspection first), and says when there were more.
+# So a run searches each ZIP of the county (GAL_ZIPS) and the town names.
+# A ZIP's 100 newest cases reach back 7 to 26 months (2025-11 for League
+# City's 77573 and 2025-12 for Galveston's 77550 on 2026-12-12), so a week's
+# window, GAL_REREAD_DAYS back, needs nothing more. Where an answer was cut
+# and its oldest case was still inspected inside the window, the cut may hide
+# a case of the window: the run then searches the streets of the cases it
+# answered, a street cut the same way once per last digit of the house
+# number ('4 SEAWALL BLVD' ... the search is a substring match), up to
+# GAL_SPLIT_DIGITS digits. A history read (a window that starts more than
+# GAL_HISTORY_DAYS ago) also searches the street and a name word of every
+# case it finds, until nothing new turns up or GAL_HISTORY_SEARCHES; the
+# district's cases go back to 2016. One search a GAL_DELAY.
+# Only Regular Inspections ship: follow-ups, complaints, openings and
+# changes of ownership report on one thing or on a place not yet open. The
+# score ships as the district's (original_score the same number) and the
+# grade word goes to `results`, never a cap. Food case types only
+# (GAL_SHIP_TYPES): pools, spas, septic systems, mobile units, caterers,
+# farmers-market stalls and hotel breakfast rooms ('Hotel Food') are left
+# out, and pantries, lodges, churches, dollar stores and the like by name
+# (_citytbl_name_ships); a name the district marks '(N P)' (non-profit,
+# fee-exempt) or a fraternal lodge ships only when it names a kind. School
+# ('Educational Building'), child-care and nursing-home cases ship tagged.
+# Names lose an 'ATTN: <person>' tail, a company before 'DBA' or before a
+# colon ('<X> HOLDINGS: <trade name>') and a legal suffix. The district
+# re-files a place under a new case at renewal; an inspection id seen twice
+# ships once. Nothing is held for a window, every run re-reads it; a weekly
+# search that fails, or a cut the run could not split, turns the group red
+# and holds the window start. A history read is best effort: reported,
+# never held.
+GAL_GROUP = 'Galveston County TX'
+GAL_SOURCE = 'Galveston County Health District'
+GAL_SITE = 'https://gchdanalytics.my.site.com'
+GAL_PAGE_URI = '/gchdForms/s/gchdinspectionsearch'
+GAL_PAGE = GAL_SITE + GAL_PAGE_URI
+GAL_AURA_URL = GAL_SITE + '/gchdForms/s/sfsites/aura'
+GAL_CLASS = 'GCHDPublicInspectionSearchController'
+GAL_REREAD_DAYS = 180
+GAL_TEST_WINDOW_DAYS = 60
+GAL_HISTORY_DAYS = 400             # a window starting earlier than this: a history read
+GAL_WEEKLY_SEARCHES = 300
+GAL_HISTORY_SEARCHES = 3000
+GAL_TEST_SEARCHES = 40
+GAL_SPLIT_DIGITS = 3
+GAL_DELAY = 0.7
+GAL_TIMEOUT = 90
+GAL_RETRIES = 3
+GAL_CAP = 100                      # the most cases one answer holds
+GAL_MIN_CASES = 600                # the ZIP searches answered ~1,330 cases on 2026-12-12
+GAL_ZIPS = ('77510', '77511', '77517', '77518', '77539', '77546', '77549', '77550', '77551',
+            '77552', '77553', '77554', '77555', '77563', '77565', '77568', '77573', '77574',
+            '77590', '77591', '77592', '77598', '77617', '77623', '77650')
+GAL_TOWN_TERMS = ('GALVESTON', 'LEAGUE CITY', 'TEXAS CITY', 'LA MARQUE', 'LAMARQUE', 'DICKINSON',
+                  'FRIENDSWOOD', 'SANTA FE', 'KEMAH', 'HITCHCOCK', 'BACLIFF', 'SAN LEON',
+                  'CRYSTAL BEACH', 'CLEAR LAKE SHORE', 'JAMAICA BEACH', 'TIKI ISLAND', 'BAYOU VISTA',
+                  'PORT BOLIVAR', 'HIGH ISLAND', 'GILCHRIST')
+GAL_TOWN_FIX = {'LAMARQUE': 'La Marque', 'CLEAR LAKE SHORE': 'Clear Lake Shores', 'SANT FE': 'Santa Fe',
+                'GALVESTTON': 'Galveston'}
+GAL_SHIP_TYPES = {'Restaurant', 'Establishment', 'Food Service', 'Food Facility', 'Bar', 'Bakery',
+                  'Grocery', 'Meat Market', 'Educational Building', 'Child Day Care', 'Nursing Home'}
+GAL_TYPE_KINDS = {'Educational Building': 'school', 'Child Day Care': 'childcare', 'Nursing Home': 'care'}
+GAL_SHIP_INSPECTION_RE = re.compile(r'^\s*regular\s+inspection\s*$', re.I)
+GAL_CSZ_RE = re.compile(r'^(.*?),?\s*(?:TX|TEXAS)\.?\s*(\d{5})?(?:-\d{4})?\s*$', re.I)
+GAL_STREET_TAIL_RE = re.compile(r'^(.*?),\s*([A-Za-z][A-Za-z .]*?)\s+(\d{5})(?:-\d{4})?\s*$')
+GAL_ATTN_RE = re.compile(r'\s*[-–,(]?\s*\b(?:ATTN|ATTENTION|C/O)\b\s*:?.*$', re.I)
+GAL_NP_RE = re.compile(r'\s*\(\s*(?:N\s*\.?\s*P\.?|NON[- ]?PROFIT)\s*\)', re.I)
+GAL_STREET_CUT_RE = re.compile(r'\s*(?:#|\b(?:STE|SUITE|UNIT|BLDG|APT|SPACE|SPC|LOT)\b).*$', re.I)
+GAL_NUMBERED_RE = re.compile(r'^\d+[A-Z]?(?:-\d+)?\s+(\S.*)$', re.I)
+GAL_COMPANY_COLON_RE = re.compile(
+    r'^[^:]{2,60}?\b(?:HOLDINGS?|LLC|INC|CORP|ENTERPRISES?|GROUP|INVESTMENTS?)\.?\s*:\s*(\S.*)$', re.I)
+GAL_LODGE_RE = re.compile(r'^(?:F\.?\s?O\.?\s?E\.?|FRATERNAL\s+ORDER|ELKS|MOOSE|LOYAL\s+ORDER)\b', re.I)
+GAL_NAME_WORD_STOP = {'THE', 'AND', 'GRILL', 'CAFE', 'FOOD', 'FOODS', 'STORE', 'MARKET', 'MART', 'BAR',
+                      'KITCHEN', 'RESTAURANT', 'HOUSE', 'COMPANY', 'GALVESTON', 'LEAGUE', 'CITY',
+                      'TEXAS', 'LLC', 'INC', 'SCHOOL', 'ELEMENTARY'}
+
+
+class _GalError(RuntimeError):
+    pass
+
+
+_GAL_CTX = {}
+_GAL_CTX_LOCK = threading.Lock()
+
+
+def _gal_context(refresh=False):
+    """The Aura context (framework id and app hash) read from the search page."""
+    with _GAL_CTX_LOCK:
+        if _GAL_CTX and not refresh:
+            return _GAL_CTX['ctx']
+        try:
+            r = requests.get(GAL_PAGE, timeout=GAL_TIMEOUT, headers={'User-Agent': NOMINATIM_USER_AGENT})
+        except requests.RequestException as e:
+            raise _GalError(f'page: {e}') from e
+        page = urllib_unquote(r.text or '')
+        fw = re.search(r'"fwuid":"([^"]+)"', page)
+        app = re.search(r'"APPLICATION@markup://siteforce:communityApp":"([^"]+)"', page)
+        if r.status_code != 200 or not fw or not app:
+            raise _GalError(f'page: HTTP {r.status_code}, no Aura context')
+        _GAL_CTX['ctx'] = json.dumps({
+            'mode': 'PROD', 'fwuid': fw.group(1), 'app': 'siteforce:communityApp',
+            'loaded': {'APPLICATION@markup://siteforce:communityApp': app.group(1)},
+            'dn': [], 'globals': {}, 'uad': True})
+        return _GAL_CTX['ctx']
+
+
+def _gal_search(term):
+    """One search -> (cases, cut: the answer held only the GAL_CAP newest);
+    raises _GalError."""
+    last = ''
+    for attempt in range(1, GAL_RETRIES + 1):
+        msg = {'actions': [{'id': '1;a', 'descriptor': 'aura://ApexActionController/ACTION$execute',
+                            'callingDescriptor': 'UNKNOWN',
+                            'params': {'namespace': '', 'classname': GAL_CLASS, 'method': 'search',
+                                       'params': {'searchTerm': term}, 'cacheable': False,
+                                       'isContinuation': False}}]}
+        try:
+            r = requests.post(GAL_AURA_URL + '?r=1&aura.ApexAction.execute=1', timeout=GAL_TIMEOUT,
+                              data={'message': json.dumps(msg), 'aura.context': _gal_context(refresh=attempt > 1),
+                                    'aura.pageURI': GAL_PAGE_URI, 'aura.token': 'null'},
+                              headers={'User-Agent': NOMINATIM_USER_AGENT, 'Referer': GAL_PAGE})
+            if r.status_code == 200:
+                body = r.text or ''
+                if body.startswith('*/'):
+                    body = body[2:]
+                action = (json.loads(body).get('actions') or [{}])[0]
+                if action.get('state') == 'SUCCESS':
+                    rv = (action.get('returnValue') or {}).get('returnValue')
+                    if isinstance(rv, dict) and isinstance(rv.get('results', []), list):
+                        res = [c for c in (rv.get('results') or []) if isinstance(c, dict) and c.get('caseId')]
+                        return res, bool(rv.get('hasMoreThan100Matches')) or len(res) >= GAL_CAP
+                    last = 'not a search answer'
+                else:
+                    last = f"{action.get('state')}: {str(action.get('error'))[:120]}"
+            else:
+                last = f'HTTP {r.status_code}'
+        except (requests.RequestException, ValueError, _GalError) as e:
+            last = str(e)[:120]
+        if attempt < GAL_RETRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise _GalError(f'{term!r}: {last}')
+
+
+def _gal_last_day(case):
+    return str(((case.get('lastInspection') or {}).get('inspectionDate')) or '')[:10]
+
+
+def _gal_horizon(cases):
+    """The oldest last-inspection day of an answer that was cut, or None when
+    the answer is not in the order the cut relies on (cases with no
+    inspection first, then newest first): then nothing is known about what
+    the cut left out."""
+    days = [_gal_last_day(c) for c in cases]
+    while days and not days[0]:
+        days.pop(0)
+    if not days or any(not d for d in days) or any(a < b for a, b in zip(days, days[1:])):
+        return None
+    return days[-1]
+
+
+def _gal_street_term(street):
+    """'2901 FM 1764, Suite B' -> 'FM 1764': the street of an address without
+    its house number or suite, as the search can match it; '' when there is
+    no house number or too little is left."""
+    st = ' '.join(str(street or '').split(',')[0].split())
+    st = GAL_STREET_CUT_RE.sub('', st).strip(' .-')
+    m = GAL_NUMBERED_RE.match(st)
+    if not m:
+        return ''
+    s = m.group(1).strip(' .-')
+    return s if len(s) >= 4 else ''
+
+
+def _gal_name_term(name):
+    """The first distinctive word of a case's name, for a history read."""
+    for w in re.findall(r"[A-Za-z][A-Za-z']{3,}", str(name or '')):
+        if w.upper() not in GAL_NAME_WORD_STOP:
+            return w.upper()
+    return ''
+
+
+def _gal_children(term, kind, cases):
+    """The searches that cover what a cut answer left out: a ZIP's streets, a
+    street once per last digit of the house number, a numbered street once
+    per digit before it."""
+    if kind == 'zip':
+        return [(t, 'street') for t in dict.fromkeys(_gal_street_term(c.get('street')) for c in cases) if t]
+    if kind == 'street':
+        return [(f'{d} {term}', 'num') for d in '0123456789']
+    if kind == 'num':
+        digits = term.split(' ', 1)[0]
+        if len(digits) < GAL_SPLIT_DIGITS:
+            return [(f'{d}{term}', 'num') for d in '0123456789']
+    return []
+
+
+def _gal_crawl(since, budget, history):
+    """Every case the searches find -> (cases by id, failed terms, terms left
+    unasked that the window needed, searches made)."""
+    cases, asked, failed = {}, set(), []
+    needed = collections_deque((z, 'zip') for z in GAL_ZIPS)      # completeness of the window
+    optional = collections_deque((t, 'town') for t in GAL_TOWN_TERMS)
+    snowball = collections_deque()
+    searches = 0
+    seed_cases = None
+    while (needed or optional or (history and snowball)) and searches < budget and not _past_deadline():
+        if needed:
+            term, kind = needed.popleft()
+        elif optional:
+            term, kind = optional.popleft()
+        else:
+            term, kind = snowball.popleft()
+        if term in asked:
+            continue
+        asked.add(term)
+        if searches:
+            time.sleep(GAL_DELAY)
+        searches += 1
+        try:
+            res, cut = _gal_search(term)
+        except _GalError as e:
+            log.warning(f'  {GAL_GROUP}: search {e}')
+            failed.append(term)
+            continue
+        for c in res:
+            cases[c['caseId']] = c
+        if cut and kind in ('zip', 'street', 'num'):
+            horizon = _gal_horizon(res)
+            if horizon is None or horizon >= since:
+                needed.extend(ch for ch in _gal_children(term, kind, res) if ch[0] not in asked)
+        if history:
+            for c in res:
+                for t, k in ((_gal_street_term(c.get('street')), 'street'), (_gal_name_term(c.get('orgName')), 'name')):
+                    if t and t not in asked:
+                        (snowball.appendleft if k == 'street' else snowball.append)((t, k))
+        if seed_cases is None and kind == 'zip' and all(z in asked for z in GAL_ZIPS):
+            seed_cases = len(cases)
+    if seed_cases is None:
+        seed_cases = len(cases)
+    left = [t for t, _k in needed if t not in asked]
+    return cases, failed, left, searches, seed_cases
+
+
+def _gal_address(case):
+    """(street, town, zip5) of a case; ('', '', '') when no Texas town reads."""
+    street = ' '.join(str(case.get('street') or '').split())
+    csz = ' '.join(str(case.get('cityStateZip') or '').split())
+    town, zip5 = '', ''
+    m = GAL_CSZ_RE.match(csz) if csz else None
+    if m and m.group(1).strip(' ,'):
+        town, zip5 = m.group(1).strip(' ,'), m.group(2) or ''
+    elif csz:
+        m2 = re.match(r'^([A-Za-z][A-Za-z .]*?),?\s+(\d{5})(?:-\d{4})?$', csz)     # 'KEMAH, 77546'
+        if m2:
+            town, zip5 = m2.group(1), m2.group(2)
+    m3 = GAL_STREET_TAIL_RE.match(street)            # '104 PARK, KEMAH 77565' with no cityStateZip
+    if m3:
+        street = m3.group(1)
+        if not town:
+            town, zip5 = m3.group(2), m3.group(3)
+    town = ' '.join(town.split()).strip(' .,')
+    if not town or not re.search(r'[A-Za-z]', town):
+        return '', '', ''
+    town = GAL_TOWN_FIX.get(town.upper()) or _wm_city(town)
+    return _wm_address(street), town, zip5
+
+
+def _gal_name(raw):
+    """A case's name as it ships: no 'ATTN: <person>' tail or '(N P)' mark,
+    the trade name after 'DBA', no legal suffix."""
+    n = ' '.join(str(raw or '').split())
+    n = GAL_ATTN_RE.sub('', n)
+    n = GAL_NP_RE.sub('', n)
+    n = _sheet_trade_name(n)
+    m = GAL_COMPANY_COLON_RE.match(n)                 # 'IYIL HOLDINGS: SANTA FE EXPRESS'
+    if m:
+        n = m.group(1)
+    n = LGV_LEGAL_SUFFIX_RE.sub('', n).strip(' ,.-')
+    return _wm_title(n)
+
+
+def _gal_records(cases, since, until):
+    """The records of the cases' Regular Inspections in [since, until], with
+    the counts of what was left out."""
+    skipped = collections_Counter()
+    seen, records = set(), []
+    for case in cases.values():
+        ctype = str(case.get('caseType') or '').strip()
+        if ctype not in GAL_SHIP_TYPES:
+            skipped[f'case type {ctype or "none"}'] += 1
+            continue
+        raw = str(case.get('orgName') or '')
+        name = _gal_name(raw)
+        street, town, zip5 = _gal_address(case)
+        if not name or not re.search(r'[A-Za-z]', name) or not street or not town:
+            skipped['no name, street or town'] += 1
+            continue
+        ok, why = _citytbl_name_ships(name, raw)
+        if not ok:
+            skipped[why] += 1
+            continue
+        kind = institution_kind(name, state='TX') or GAL_TYPE_KINDS.get(ctype, '')
+        if not kind and (GAL_NP_RE.search(raw) or GAL_LODGE_RE.match(name)):
+            skipped['fee-exempt non-profit or lodge kitchen'] += 1      # '(N P)': the district's mark
+            continue
+        for insp in case.get('inspections') or []:
+            if not isinstance(insp, dict) or not GAL_SHIP_INSPECTION_RE.match(str(insp.get('inspectionType') or '')):
+                continue
+            day = str(insp.get('inspectionDate') or '')[:10]
+            iid = str(insp.get('inspectionId') or '')
+            score = insp.get('score')
+            if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day) or not iid:
+                skipped['no date'] += 1
+                continue
+            if not isinstance(score, (int, float)) or not 30 <= score <= 100:
+                skipped['no score'] += 1
+                continue
+            if not (since <= day <= until) or iid in seen:
+                continue
+            seen.add(iid)
+            rec = {
+                'name': name, 'address': street, 'city': town, 'state': 'TX', 'zip': zip5,
+                'latitude': None, 'longitude': None,
+                'inspection_date': day,
+                'original_score': int(score), 'risk_score': int(score),
+                'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+                'total_violations': 0, 'violations': [],
+                'inspection_type': 'Routine',
+                'results': ' '.join(str(insp.get('grade') or '').split()),
+                'source': GAL_SOURCE, 'source_url': GAL_PAGE,      # the search page: no page per case
+                'source_id': f'gchd_{iid}',
+                'metro': '',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    return records, skipped
+
+
+def fetch_galveston(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the Galveston County Health District's inspection scores from its
+    inspection search (see the section notes). With a since_date the window
+    never starts later than GAL_REREAD_DAYS ago; without one, the last
+    GAL_TEST_WINDOW_DAYS when `limit` is set (test mode), else everything the
+    searches find. Oldest first.
+    """
+    now = datetime.now()
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=GAL_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((now - timedelta(days=GAL_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d') if limit else '2000-01-01')
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    history = since < (now - timedelta(days=GAL_HISTORY_DAYS)).strftime('%Y-%m-%d')
+    budget = GAL_TEST_SEARCHES if limit else (GAL_HISTORY_SEARCHES if history else GAL_WEEKLY_SEARCHES)
+    log.info(f"Fetching {GAL_GROUP} data (since={since}, until={until}, history={history}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(GAL_GROUP, 'skipped', 'fetch deadline reached before the search was read')
+        return []
+    cases, failed, left, searches, seed_cases = _gal_crawl(since, budget, history)
+    if failed and len(failed) * 2 > len(GAL_ZIPS) and seed_cases < GAL_MIN_CASES:
+        raise RuntimeError(f'{GAL_GROUP}: {len(failed)} searches failed ({failed[:5]}); not shipping')
+    if not limit and seed_cases < GAL_MIN_CASES:
+        raise RuntimeError(f'{GAL_GROUP}: the ZIP searches answered {seed_cases} cases (search changed?); not shipping')
+    records, skipped = _gal_records(cases, since, until)
+    log.info(f"  {GAL_GROUP}: {searches} searches, {len(cases)} cases; skipped {dict(skipped)}")
+    problem = []
+    if failed:
+        problem.append(f'{len(failed)} searches failed ({", ".join(failed[:5])})')
+    if left and not limit:
+        problem.append(f'{len(left)} searches the window needed were not made ({", ".join(left[:5])})')
+    if problem and history:
+        # A history read is best effort (the snowball never proves it found
+        # every case): reported, never held, or the hold would pin the weekly
+        # window at the history's start.
+        log.warning(f"  {GAL_GROUP}: history read incomplete: {'; '.join(problem)}")
+        problem = []
+    elif problem:
+        _hold_window_start(GAL_SOURCE, since, key='search')
+        _set_group_status(GAL_GROUP, 'error', '; '.join(problem))
+    newest = max((r['inspection_date'] for r in records), default='')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not problem:
+        _note_source_lag(GAL_GROUP, newest)
+    log.info(f"{GAL_GROUP}: {len(records)} inspections (newest {newest or 'none'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -50612,6 +51016,7 @@ def main():
             (('celina',), CEL_GROUP, fetch_celina),
             (('prosper',), PRS_GROUP, fetch_prosper),
             (('mountpleasanttx',), MTP_GROUP, fetch_mount_pleasant),
+            (('galveston', 'galvestoncounty', 'leaguecity', 'texascity'), GAL_GROUP, fetch_galveston),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),

@@ -170,6 +170,15 @@ export const DETAILS_SOURCES = [
     url: 'https://mpcity.net/city-secretary',
   },
   {
+    // Galveston County Health District's inspection search: scores only, no findings
+    sources: ['Galveston County Health District'],
+    urlPrefix: 'https://gchdanalytics.my.site.com/gchdForms/s/gchdinspectionsearch',
+    how: 'request',
+    agency: 'the Galveston County Health District',
+    channel: 'an open records request',
+    url: 'https://www.gchd.org/about-us/i-want-to/request-an-open-record',
+  },
+  {
     sources: ['City of Greenville Public Health'],
     urlPrefix: 'https://www.greenvilletx.gov/440/',
     how: 'request',

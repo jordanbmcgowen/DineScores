@@ -150,6 +150,9 @@ and Celina TX (the city's Inspector A score page, since 2026-12-12)
 and Prosper TX (the town's monthly Development Services report, dated to
 the month, since 2026-12-12)
 and Mount Pleasant TX (the city's score list PDFs, since 2026-12-12)
+and Galveston County TX (Galveston, League City, Texas City, La Marque,
+Dickinson, Friendswood, Kemah, Santa Fe; the Health District's inspection
+search, scores only, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -1000,8 +1003,8 @@ read yet. The ones worth building next:
   scores only. NOT a config entry: the portal's names and addresses hash to
   different restaurant ids than the stored ones (1 match in 74), so it needs
   an id map from a D1 export first, as King County did.
-- **Galveston County** (Salesforce guest endpoint, scores only, posting
-  looked stalled), **Bell County** (Killeen/Temple: weekly PDFs, weeks
+- **Galveston County** (Salesforce guest endpoint, scores only; shipped
+  2026-12-12), **Bell County** (Killeen/Temple: weekly PDFs, weeks
   late; shipped 2026-12-11), **Brazos County** (shipped 2026-12-11),
   **Sugar Land** (shipped 2026-12-11), **New Braunfels / Seguin /
   Nacogdoches / Rowlett** (small score-only sources; shipped 2026-12-11),
@@ -4531,6 +4534,46 @@ read yet. The ones worth building next:
   rows, no point (geocoded), `metro` ''. First read: 327 inspections at 161
   places (2024-12 to 2026-07), A 309, B 14, C 3, F 1 (all by score). Tests:
   `tests/test_mount_pleasant.py` (a synthetic PDF).
+- **Galveston County TX is a Salesforce search capped at 100 places an
+  answer; a run searches every ZIP and splits a cut answer by street.**
+  `fetch_galveston` (`GAL_`, group 'Galveston County TX', slugs
+  `galveston`, `galvestoncounty`, `leaguecity`, `texascity`, Sundays,
+  2026-12-12) calls the Health District's guest Apex class
+  `GCHDPublicInspectionSearchController.search` on gchdanalytics.my.site.com
+  through `/s/sfsites/aura` (New Hampshire's and San Mateo's call): every
+  case (a permit) whose name or full address contains the text, each with
+  its whole history (date, type, the district's 0-100 score, Pass or
+  Reinspection Required). The district's page calls it a demerit score
+  where 0 is clean; the data is 100 minus the demerits (high is good,
+  checked on every type). No violation is published (the card links the
+  district's open records page, `src/detailsRequest.js`; the search is in
+  `SEARCH_PAGES`). An answer holds the 100 cases inspected most recently
+  (cases with no inspection first) and says when there were more: a run
+  searches the county's 25 ZIPs and its town names, and only where a cut
+  answer's oldest case is still inside the window does it search the
+  streets of the cases it got, then the street with each last digit of the
+  house number ('4 SEAWALL BLVD', a substring match), up to three digits
+  (`_gal_crawl`). A ZIP's 100 newest cases reached back 7 to 26 months on
+  2026-12-12, so a weekly run (`GAL_REREAD_DAYS` 180 back: the district
+  posts in batches, newest 2026-10-28 that day) is 45 searches. A history
+  read (a window over `GAL_HISTORY_DAYS` back) also searches every street
+  and a name word of each case it finds, up to `GAL_HISTORY_SEARCHES`; the
+  cases go back to 2016. Regular Inspections only; the score ships as the
+  district's and the grade word goes to `results`, never a cap. Food case
+  types only (`GAL_SHIP_TYPES`): pools, septic, mobile units, caterers,
+  farmers-market stalls and 'Hotel Food' go; pantries, dollar stores,
+  pharmacies, lodges and churches by name; a '(N P)' (non-profit,
+  fee-exempt) name or a fraternal lodge ships only when it names a kind.
+  Schools ('Educational Building'), child care and nursing homes ship
+  tagged. Names lose an 'ATTN: <person>' tail, the company before 'DBA' or
+  a colon ('<X> HOLDINGS: <trade name>') and legal suffixes; 'LAMARQUE' and
+  other typed towns are fixed (`GAL_TOWN_FIX`). A place re-filed under a new
+  case at renewal carries the old history: an inspection id ships once.
+  Nothing is held for an inspection; a weekly search that fails or a cut it
+  could not split holds the window start and turns the group red, a history
+  read only reports. First weekly read: 275 routine inspections since
+  2026-06-15, A 237, B 29, C 5, F 4 (all by score). Tests:
+  `tests/test_galveston.py`.
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page
