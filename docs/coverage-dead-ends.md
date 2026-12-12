@@ -91,3 +91,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Brazos County TX | 2026-12-11 | The district's Inspect2Go report PDFs (Bryan, College Station, Navasota). |
 | San Mateo County CA | 2026-12-11 | The county's Salesforce search, read through its guest Apex class. |
 | Sugar Land TX | 2026-12-11 | The city's quarterly score tables, every quarter since 2024. |
+| New Braunfels TX | 2026-12-11 | City restaurant map layer, scores only. |
+| Seguin TX | 2026-12-11 | ArcGIS layer of scores, dated by each inspection's EnerGov record. |
+| Rowlett TX | 2026-12-11 | The city's Google Sheet of scores, a tab per year since 2023. |
+| Nacogdoches TX | 2026-12-11 | The city's published Google Sheet: each place's latest demerits. |

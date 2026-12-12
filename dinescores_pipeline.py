@@ -4847,10 +4847,10 @@ FL_WORKBOOK_COLUMNS = {
 }
 
 
-def _xlsx_rows(content):
-    """The first worksheet of an .xlsx file as lists of cell texts, streamed
-    (DBPR's statewide workbook expands to hundreds of MB). Cell positions
-    are kept: an empty cell is ''. Stdlib only."""
+def _xlsx_rows(content, sheet='xl/worksheets/sheet1.xml'):
+    """A worksheet of an .xlsx file (the first by default) as lists of cell
+    texts, streamed (DBPR's statewide workbook expands to hundreds of MB).
+    Cell positions are kept: an empty cell is ''. Stdlib only."""
     import io
     import zipfile
     import xml.etree.ElementTree as ET
@@ -4863,7 +4863,7 @@ def _xlsx_rows(content):
                     if el.tag == ns + 'si':
                         strings.append(''.join(t.text or '' for t in el.iter(ns + 't')))
                         el.clear()
-        with book.open('xl/worksheets/sheet1.xml') as source:
+        with book.open(sheet) as source:
             sheet_data = None
             for event, el in ET.iterparse(source, events=('start', 'end')):
                 if event == 'start' and el.tag == ns + 'sheetData':
@@ -21319,6 +21319,1085 @@ def fetch_waco(since_date=None, limit=None):
     else:
         _note_source_lag(WAC_GROUP, newest or _wac_newest())
     log.info(f"Waco: {len(records)} inspections (source newest {newest or 'n/a'})")
+    return records
+
+
+# ── New Braunfels ───────────────────────────────────────────────────────────
+# City of New Braunfels Health & Food Safety (~115k people, Comal and
+# Guadalupe counties). The city's restaurant map is one ArcGIS layer
+# (gismaps.newbraunfels.gov RestaurantMap/MapServer/0, probed 2026-12-11):
+# one row per permit (CASE_NUMBER 'RES2020-0006': RES restaurant, TAV bar,
+# GRO grocery, BAK bakery, MTP meat market, SCL school, NPO non-profit) with
+# its LATEST inspection only (Is_Latest_Insp is 1 on all 758 rows): the date
+# (midnight UTC, a calendar date), the purpose (Routine, Compliance or none),
+# the 0-100 score of the Texas form (100 - demerits), a result ('Inspection
+# Passed' / 'Not Available') and the establishment type. No violations, no
+# history, no town (every permit is the city's) and a ZIP only when LOCATION
+# ends ',  78130'. So every run reads the whole layer (one request) and
+# ships the rows dated in its window, which never starts later than
+# NB_REREAD_DAYS ago; history builds from the runs (an inspection replaced on
+# the layer before a run read it is lost, as on Garland's layer). Nothing is
+# held.
+#
+# Scoring: the city's score ships as it is (original_score and risk_score).
+# A row with no score or date is a permit not inspected yet; a score under
+# NB_MIN_SCORE is a typing slip (one 6 among 70-100) and is skipped. Scope:
+# restaurants, bars, bakeries, meat markets and groceries ship, except the
+# groceries that sell packaged food only (dollar stores, pharmacies, liquor
+# stores, micro markets and fridges in offices and the county jail:
+# NB_EXCLUDED_NAME_RE); a water park's warehouse goes by
+# INSTITUTION_EXCLUDED_RE. School rows ship tagged 'school'; non-profit
+# permits (churches, lodges, little leagues, food banks) ship only when the
+# name names a kind (a Christian academy, the senior citizens' foundation),
+# and a district's athletics concession stands never do. A type the city
+# adds ships nothing until it is added to NB_SHIP_TYPES. Identity:
+# source_id is the permit's case number plus the date; an exact duplicate
+# row ships once, two rows of one case and day (Las Palapas: a routine 93
+# and an unlabelled 100) ship worst first.
+NB_LAYER = ('https://gismaps.newbraunfels.gov/arcserverwa22/rest/services/MapServices/'
+            'RestaurantMap/MapServer/0')
+NB_SOURCE = 'City of New Braunfels Health & Food Safety'
+NB_GROUP = 'New Braunfels'
+NB_FIELDS = ('BUS_NAME', 'LOCATION', 'CASE_NUMBER', 'InspectionPurpose', 'Inspection_Score',
+             'Inspection_Result', 'FoodEstType', 'Inspection_Date')
+NB_REREAD_DAYS = 90                    # weekly windows never start later than this
+NB_TEST_WINDOW_DAYS = 60               # a bounded read (limit set, no since)
+NB_MIN_ROWS = 300                      # 758 permits on 2026-12-11; fewer is a broken layer
+NB_MIN_SCORE = 30
+NB_SHIP_TYPES = {'Restaurant', 'Bar', 'Bakery', 'Meat Processor', 'Grocery', 'School',
+                 'Non-Profit Organization'}
+NB_PURPOSE_TEXT = {'ROUTINE': 'Routine', 'COMPLIANCE': 'Compliance (follow-up)'}
+NB_RESULT_TEXT = {'INSPECTION PASSED': 'Passed'}
+NB_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:dollar (?:general|tree)|family dollar|walgreens|cvs|spec'?s\s+liq\w*|avenue c market|"
+    r"farmer'?s fridge|canteen|inreach|micro ?markets?)\b", re.I)
+NB_ATHLETICS_RE = re.compile(r'\bathletics?\b|\bsports? field', re.I)
+
+
+def _tx_layer_count(layer, where, label):
+    data = _dfw_hole_get(layer + '/query', params={'where': where, 'returnCountOnly': 'true', 'f': 'json'},
+                         label=f'{label} count')
+    if not isinstance(data, dict) or 'error' in data:
+        raise RuntimeError(f'{label} count: ArcGIS error {str(data)[:160]}')
+    try:
+        return int(data['count'])
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError(f'{label} count: no count in {str(data)[:120]}')
+
+
+def _nb_location(raw):
+    """'304 FM 306,  78130' -> ('304 FM 306', '78130'); a LOCATION without a
+    ZIP keeps its suite as published ('606 S WALNUT AVE suite 130')."""
+    loc = ' '.join(str(raw or '').split())
+    m = re.search(r',?\s*\b(\d{5})(?:-\d{4})?\s*$', loc)
+    zip_code = ''
+    if m and m.start() > 0:
+        zip_code, loc = m.group(1), loc[:m.start()]
+    return _wm_address(loc), zip_code
+
+
+def fetch_new_braunfels(since_date=None, limit=None):
+    """
+    Fetch New Braunfels, TX inspection scores from the city's restaurant map
+    layer (see the section notes): the whole layer is read every run and the
+    rows dated in the window ship. With a since_date the window never starts
+    later than NB_REREAD_DAYS ago; without one, the last NB_TEST_WINDOW_DAYS
+    when `limit` is set (test mode), else every row. Returns oldest-first
+    records; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        floor = (datetime.now() - timedelta(days=NB_REREAD_DAYS)).strftime('%Y-%m-%d')
+        since = min(requested, floor)
+    else:
+        since = ((datetime.now() - timedelta(days=NB_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else '2000-01-01')
+    log.info(f"Fetching New Braunfels data (since={since}"
+             + (f", widened from {requested} by the {NB_REREAD_DAYS}-day re-read margin"
+                if requested and since != requested else '') + f", limit={limit})")
+    if _past_deadline():
+        _set_group_status(NB_GROUP, 'skipped', 'fetch deadline reached before the layer was read')
+        return []
+    expected = _tx_layer_count(NB_LAYER, '1=1', 'New Braunfels')
+    try:
+        rows = _arcgis_query_all(NB_LAYER, where='1=1', out_fields=','.join(NB_FIELDS + ('OBJECTID',)),
+                                 page_size=2000, strict=True)
+    except Exception as e:
+        raise RuntimeError(f'New Braunfels: layer unreadable ({e}); nothing shipped') from e
+    if len(rows) < expected:
+        raise RuntimeError(f'New Braunfels: read {len(rows)} of {expected} rows; not shipping a partial layer')
+    if len(rows) < NB_MIN_ROWS:
+        raise RuntimeError(f'New Braunfels: only {len(rows)} permits on the layer (under {NB_MIN_ROWS}); '
+                           f'not shipping')
+    log.info(f"  New Braunfels: {len(rows)} permits on the layer")
+
+    built, seen, newest = [], set(), ''
+    skipped, in_window, unscored = defaultdict(int), 0, 0
+    unknown_types = defaultdict(int)
+    for f in rows:
+        a = f.get('attributes') if isinstance(f, dict) else None
+        if not isinstance(a, dict) or any(k not in a for k in NB_FIELDS):
+            raise RuntimeError(f'New Braunfels: a row lacks the layer fields {NB_FIELDS} '
+                               f'({sorted(a) if isinstance(a, dict) else a!r}); the layer changed, not shipping')
+        insp_date = _mck_date(a.get('Inspection_Date')) if a.get('Inspection_Date') is not None else None
+        score = a.get('Inspection_Score')
+        if not insp_date:
+            skipped['not inspected yet'] += 1
+            continue
+        newest = max(newest, insp_date)
+        if insp_date < since:
+            continue
+        case = ' '.join(str(a.get('CASE_NUMBER') or '').split()).upper()
+        raw_name = ' '.join(str(a.get('BUS_NAME') or '').split())
+        address, zip_code = _nb_location(a.get('LOCATION'))
+        est_type = ' '.join(str(a.get('FoodEstType') or '').split())
+        purpose = ' '.join(str(a.get('InspectionPurpose') or '').split()).upper()
+        result = ' '.join(str(a.get('Inspection_Result') or '').split()).upper()
+        content = (case, raw_name.upper(), address.upper(), insp_date, score, purpose, result, est_type)
+        if content in seen:
+            skipped['exact duplicate row'] += 1
+            continue
+        seen.add(content)
+        in_window += 1
+        if score is None or score == '':
+            unscored += 1
+            continue
+        try:
+            score = int(round(float(score)))
+        except (TypeError, ValueError):
+            skipped['unreadable score'] += 1
+            continue
+        if not NB_MIN_SCORE <= score <= 100:
+            skipped['score out of range (typing slip)'] += 1
+            continue
+        name = _wm_title(raw_name)
+        if not name or not address or not case:
+            skipped['no name, address or case number'] += 1
+            continue
+        if est_type not in NB_SHIP_TYPES:
+            unknown_types[est_type] += 1
+            continue
+        kind = ''
+        if est_type == 'School':
+            kind = 'school'
+        elif est_type == 'Non-Profit Organization':
+            kind = institution_kind(name, state='TX')
+            if not kind:
+                skipped['non-profit kitchen naming no kind'] += 1
+                continue
+        if NB_EXCLUDED_NAME_RE.search(name):
+            skipped['packaged food only (by name)'] += 1
+            continue
+        if institution_excluded(name) or NB_ATHLETICS_RE.search(name) or (
+                not kind and _tx_score_only_institutional(name)):
+            skipped['jail, pantry, warehouse or concession stand'] += 1
+            continue
+        geometry = f.get('geometry') if isinstance(f.get('geometry'), dict) else {}
+        lon, lat = _dfw_hole_coord(geometry.get('x')), _dfw_hole_coord(geometry.get('y'))
+        if lon is None or lat is None:
+            lon = lat = None
+        rid = make_restaurant_id(name, address, 'New Braunfels')
+        result_text = NB_RESULT_TEXT.get(result, '')
+        rec = {
+            'name': name,
+            'address': address,
+            'city': 'New Braunfels',
+            'state': 'TX',
+            'zip': zip_code,
+            'latitude': lat,
+            'longitude': lon,
+            'inspection_date': insp_date,
+            'original_score': score,                          # the city's 0-100 Texas-form score
+            'risk_score': score,
+            'priority_violations': 0,
+            'priority_foundation_violations': 0,
+            'core_violations': 0,
+            'total_violations': 0,
+            'violations': [],
+            'inspection_type': NB_PURPOSE_TEXT.get(purpose, purpose.title()),
+            'results': f'Score {score}' + (f' ({result_text})' if result_text else ''),
+            'source': NB_SOURCE,
+            # the permit's row on the city's layer (its latest inspection)
+            'source_url': arcgis_record_url(NB_LAYER, f'CASE_NUMBER={_sql_str(a.get("CASE_NUMBER"))}'),
+            'source_id': f"nbf_{case}_{insp_date.replace('-', '')}",
+            'metro': '',
+        }
+        if kind:
+            rec['facility_kind'] = kind
+        built.append((case, insp_date, (score, purpose, result), rec))
+    if in_window >= TX_SCORE_ONLY_UNSCORED_MIN and unscored * 2 > in_window:
+        raise RuntimeError(f'New Braunfels: {unscored} of {in_window} dated rows since {since} carry no '
+                           f'score (a format change?); not shipping')
+    if unknown_types:
+        log.warning(f"  New Braunfels: establishment types not in NB_SHIP_TYPES, not shipped: "
+                    f"{dict(unknown_types)}")
+        skipped['type not shipped'] += sum(unknown_types.values())
+    if unscored:
+        skipped['dated but unscored'] += unscored
+    if skipped:
+        log.info(f"  New Braunfels: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    truncated = bool(limit) and len(records) > limit
+    if truncated:
+        records = records[-limit:]
+    else:
+        _note_source_lag(NB_GROUP, newest)
+    log.info(f"New Braunfels: {len(records)} inspections (layer newest {newest or 'n/a'})")
+    return records
+
+
+# ── Seguin ──────────────────────────────────────────────────────────────────
+# City of Seguin Environmental Health (~35k people, Guadalupe County). An
+# ArcGIS Feature Service (gis.seguintexas.gov Health_Inspections/
+# FeatureServer/0, probed 2026-12-11) lists every food inspection since
+# 2022-09 (1,913 rows): InspectionNumber (unique, 'HInsp-129519-2025'),
+# InspectionDate, InspectionStatus (Passed / Re-Inspection Required),
+# Address (street and unit, no town or ZIP), CompanyName, DBA,
+# InspectionScore (the Texas form's 100 - demerits; 0 = not scored: 110
+# rows), InspectionType (Health Inspection / 6-Month Inspection) and Link,
+# the inspection's page on the city's EnerGov self-service site. No
+# violations: the checklist needs a login and the city has configured no
+# printable report for the inspection types (report/inspectionReportName
+# answers '').
+#
+# InspectionDate is when the visit was SCHEDULED. The inspection's own
+# EnerGov record (an anonymous GET of api/energov/inspections/getById/<id>,
+# the call the public page makes) carries ActualDate, which fell on another
+# day on 10 of 50 sampled (a day to a week later, once a day earlier, once
+# six months later where the schedule's year was mistyped). So each row in
+# the window costs one EnerGov call (SGN_WORKERS at a time): the date shipped
+# is the Central-time date of ActualDate, LinkNumber (the food licence,
+# 'FE000465-11-2020', usually kept for years, sometimes re-issued) ties rows
+# of one business together and MainAddress ('1200 STATE HWY 46  SEGUINTX
+# 78155') gives the town and ZIP (53 records have no ZIP; a P.O. box there
+# or in the layer's Address is a mailing address and is not used).
+# The record must carry the layer's InspectionNumber. A row whose record
+# has no ActualDate yet is skipped (it ships once it has one: a date that
+# moved would file a second row). A record that cannot be read drops its
+# row and reports the group 'error'; most of them unreadable raises. The
+# record also names the inspector and their phone: never read past the
+# fields above, never shipped. Nothing is held: the window never starts
+# later than SGN_REREAD_DAYS ago, so an unread row is read again next week.
+#
+# Names: CompanyName is often the owning company and DBA the trade name
+# ('ASIAN TASTE LLC' / 'EBI EBI SUSHI'), sometimes the other way round
+# ('7 BREW COFFEE' / 'TEXAS COFFEE PARTNERS') or a person ('MARIE'S COUNTRY
+# COOKING' / a name). `_sgn_name`: a 'X DBA Y' company is Y; the DBA wins
+# only when the company reads as a company and the DBA does not; a legal
+# suffix is cut; a company name with no DBA beside it ('EPR LLANTAS LLC',
+# El Pollo Rico's owner) is used only when no row offers better. Rows of one
+# licence, and rows of one street address whose names share their first
+# SGN_NAME_PREFIX letters and digits ('JOHNNYS BBQ' 2023, 'JOHNNY'S BAR B
+# QUE' 2024, 'JOHNNYS BAR-B-QUE' 2026: three licences), all take the name
+# and address of the newest row, so spelling drift does not split one place
+# in three. Scope by name (no type field): smoke, vape, tobacco and
+# botanicals shops, dollar stores, pharmacies, clothing and hardware stores,
+# GNC, vending canteens and fridges, hotel breakfast rooms and sports
+# leagues' stands (SGN_EXCLUDED_NAME_RE), the jail's food service and
+# concession stands (INSTITUTION_EXCLUDED_RE). Schools, care homes and child
+# care ship tagged by name. Scoring: the city's score ships as it is;
+# 'Re-Inspection Required' is carried in results and caps nothing.
+SGN_LAYER = 'https://gis.seguintexas.gov/arcgis/rest/services/Health_Inspections/Health_Inspections/FeatureServer/0'
+SGN_RECORD_API = 'https://eportal.seguintexas.gov/energov_prod/selfservice/api/energov/inspections/getById/'
+SGN_PAGE_URL = 'https://eportal.seguintexas.gov/EnerGov_Prod/SelfService/#/inspectionDetail/inspection/'
+SGN_RECORD_HEADERS = {'tenantId': '1', 'tenantName': 'City of Seguin', 'Tyler-TenantUrl': 'Home',
+                      'Tyler-Tenant-Culture': 'en-US', 'Accept': 'application/json'}
+SGN_SOURCE = 'City of Seguin Environmental Health'
+SGN_GROUP = 'Seguin'
+SGN_FIELDS = ('InspectionNumber', 'InspectionDate', 'InspectionStatus', 'Address', 'Link', 'CompanyName',
+              'InspectionScore', 'InspectionType', 'DBA')
+SGN_HISTORY_START = '2022-01-01'       # the layer starts 2022-09
+SGN_TEST_WINDOW_DAYS = 30              # a bounded read (limit set, no since)
+SGN_REREAD_DAYS = 45                   # weekly windows never start later than this
+SGN_WORKERS = 4
+SGN_RECORD_TRIES = 3
+SGN_RECORD_TIMEOUT = 45
+SGN_MIN_SCORE = 30
+SGN_GUID_RE = re.compile(r'/inspection/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*$', re.I)
+SGN_STATUS_TEXT = {'PASSED': 'Passed', 'RE-INSPECTION REQUIRED': 'Re-inspection required'}
+SGN_TYPE_TEXT = {'HEALTH INSPECTION': 'Health inspection', '6-MONTH INSPECTION': '6-month inspection'}
+# The company side: a legal entity or a holding word ('JD MULTISERVICES',
+# 'SEGUIN ENTERPRISES', 'BJAN BUSINESS & ESTATE DEVELOPMENT').
+SGN_COMPANY_RE = re.compile(
+    r"\b(?:l\.?\s?l\.?\s?c|inc|ltd|l\.?p|corp(?:oration)?|company|enterprises?|associates|group|opco|"
+    r"operating|operations|holdings?|partners(?:hip)?|industries|trading|consulting|development|"
+    r"restaurants)\b\.?|services\b", re.I)
+# The DBA side reads as a company only by a legal suffix: 'LA CIENFUEGUERA
+# MARKET & SERVICES' is a trade name, 'TEXAS COFFEE PARTNERS' is not.
+SGN_ENTITY_RE = re.compile(r"\b(?:l\.?\s?l\.?\s?c|inc|ltd|l\.?p|corp(?:oration)?|partners(?:hip)?)\b\.?", re.I)
+SGN_SUFFIX_RE = re.compile(r",?\s+(?:l\.?\s?l\.?\s?c|inc|ltd|l\.?p|corp)\.?\s*$", re.I)
+SGN_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:smoke ?shop|smoke (?:and|&) vape|smokers|vap(?:e|or|etastic)\w*|tobacco|cigars?|puff|botanicals?|"
+    r"glass gallery|dollar (?:general|tree)|family dollar|walgreens?|cvs|ross dress|marshalls|bealls|"
+    r"goodwill|gnc|general nutrition|office depot|home depot|ace hardware|tractor supply|canteen|farmer'?s fridge|"
+    r"micro ?markets?|comfort inn|days inn|hampton inn|holiday inn|la quinta|towneplace|inn (?:&|and) suites|"
+    r"(?:volleyball|baseball|softball|football|soccer)(?: (?:association|league|club|complex))?$|little league)\b",
+    re.I)
+SGN_PO_BOX_RE = re.compile(r'\s*p\.?\s*o\.?\s*box\b', re.I)
+SGN_NAME_PREFIX = 7
+
+
+def _us_central_date(value):
+    """The America/Chicago calendar date of a UTC instant (epoch ms, or ISO
+    'YYYY-MM-DDTHH:MM:SS[.fff]Z'), on the US daylight-saving rule in force
+    since 2007; None when unreadable."""
+    try:
+        if isinstance(value, (int, float)):
+            u = datetime.fromtimestamp(value / 1000, timezone.utc)
+        else:
+            s = str(value or '').strip()
+            if not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z', s):
+                return None
+            u = datetime.strptime(s[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+    mar = datetime(u.year, 3, 8, tzinfo=timezone.utc)
+    nov = datetime(u.year, 11, 1, tzinfo=timezone.utc)
+    dst_from = mar + timedelta(days=(6 - mar.weekday()) % 7, hours=8)    # 2 am CST
+    dst_to = nov + timedelta(days=(6 - nov.weekday()) % 7, hours=7)      # 2 am CDT
+    return sane_inspection_date(
+        (u - timedelta(hours=5 if dst_from <= u < dst_to else 6)).strftime('%Y-%m-%d'))
+
+
+def _sgn_name(company, dba):
+    """The trade name of a CompanyName / DBA pair (see the section notes)."""
+    company = ' '.join(str(company or '').split()).strip(' ,-')
+    dba = ' '.join(str(dba or '').split()).strip(' ,-')
+    dba = re.sub(r'^d\s*/?\s*b\s*/?\s*a\b[\s:.-]*', '', dba, flags=re.I)
+    m = re.search(r'\s+d\s*/?\s*b\s*/?\s*a\s+(.+)$', company, re.I)
+    if m:
+        company = m.group(1).strip()
+    if dba and SGN_COMPANY_RE.search(company) and not SGN_ENTITY_RE.search(dba):
+        name = dba
+    else:
+        name = company or dba
+    name = re.sub(r'\s*\([^)]*\b(?:inc|llc|ltd)\b[^)]*\)\s*$', '', name, flags=re.I)  # '(ASHA & SAPNA BUS., INC.)'
+    return _wm_title(SGN_SUFFIX_RE.sub('', name).strip(' ,-'))
+
+
+def _sgn_main_address(raw):
+    """EnerGov's MainAddress '1200 STATE HWY 46  SEGUINTX 78155' -> ('Seguin',
+    '78155') (the ZIP is '' when the record has none); ('', '') when it does
+    not read that way or is a post-office box (a mailing address)."""
+    s = str(raw or '').strip()
+    if SGN_PO_BOX_RE.match(s):
+        return '', ''
+    m = re.search(r"\s{2,}([A-Za-z][A-Za-z .'-]*?)\s*TX(?:\s+(\d{5})(?:-\d{4})?)?\s*$", s)
+    if not m:
+        return '', ''
+    return m.group(1).strip().title(), m.group(2) or ''
+
+
+def _sgn_name_key(name):
+    """A spelling-proof key for comparing two names of one address."""
+    s = re.sub(r'\s*&\s*', ' and ', str(name or '').lower())
+    return re.sub(r'[^a-z0-9]', '', s)
+
+
+def _sgn_same_place(a, b):
+    """Two names of one address that are one business spelled two ways
+    ("Johnny's Bar B Que" / 'Johnnys BBQ', 'Little Caesars' / 'Little
+    Ceasars'): their keys share the first SGN_NAME_PREFIX characters."""
+    ka, kb = _sgn_name_key(a), _sgn_name_key(b)
+    n = SGN_NAME_PREFIX
+    return len(ka) >= n and len(kb) >= n and ka[:n] == kb[:n]
+
+
+def _sgn_record(guid):
+    """(EnerGov record dict, '') or (None, why) for one inspection."""
+    last = ''
+    for attempt in range(1, SGN_RECORD_TRIES + 1):
+        try:
+            r = requests.get(SGN_RECORD_API + guid, headers={**SGN_RECORD_HEADERS, 'User-Agent': CHROME_UA},
+                             timeout=SGN_RECORD_TIMEOUT)
+            if r.status_code == 200:
+                try:
+                    data = r.json()
+                except ValueError:
+                    data = None
+                if isinstance(data, dict) and data.get('Success') and isinstance(data.get('Result'), dict):
+                    return data['Result'], ''
+                last = 'an answer without a record'
+            elif r.status_code in (401, 403):
+                return None, f'HTTP {r.status_code} (blocked)'
+            elif r.status_code == 404:
+                return None, 'HTTP 404'
+            else:
+                last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = type(e).__name__
+        if attempt == SGN_RECORD_TRIES or _past_deadline():
+            break
+        time.sleep(3 * attempt)
+    return None, last or 'not read'
+
+
+def fetch_seguin(since_date=None, limit=None):
+    """
+    Fetch Seguin, TX inspection scores from the city's ArcGIS layer, each
+    dated by its EnerGov record (see the section notes). With a since_date
+    the window never starts later than SGN_REREAD_DAYS ago; without one, the
+    last SGN_TEST_WINDOW_DAYS when `limit` is set (test mode), else the
+    layer's start. Returns oldest-first records; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        floor = (datetime.now() - timedelta(days=SGN_REREAD_DAYS)).strftime('%Y-%m-%d')
+        since = min(requested, floor)
+    else:
+        since = ((datetime.now() - timedelta(days=SGN_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else SGN_HISTORY_START)
+    log.info(f"Fetching Seguin data (since={since}"
+             + (f", widened from {requested} by the {SGN_REREAD_DAYS}-day re-read margin"
+                if requested and since != requested else '') + f", limit={limit})")
+    if _past_deadline():
+        _set_group_status(SGN_GROUP, 'skipped', 'fetch deadline reached before the layer was read')
+        return []
+    where = f"InspectionDate >= DATE '{since}'"
+    expected = _tx_layer_count(SGN_LAYER, where, 'Seguin')
+    try:
+        rows = _arcgis_query_all(SGN_LAYER, where=where, out_fields=','.join(SGN_FIELDS + ('OBJECTID',)),
+                                 page_size=2000, strict=True)
+    except Exception as e:
+        raise RuntimeError(f'Seguin: layer unreadable ({e}); nothing shipped') from e
+    if len(rows) < expected:
+        raise RuntimeError(f'Seguin: read {len(rows)} of {expected} rows since {since}; '
+                           f'not shipping a partial window')
+    log.info(f"  Seguin: {len(rows)} rows since {since} (server count {expected})")
+
+    todo, seen, newest_layer = [], set(), ''
+    skipped, unscored, in_window = defaultdict(int), 0, 0
+    for f in rows:
+        a = f.get('attributes') if isinstance(f, dict) else None
+        if not isinstance(a, dict) or any(k not in a for k in SGN_FIELDS):
+            raise RuntimeError(f'Seguin: a row lacks the layer fields {SGN_FIELDS} '
+                               f'({sorted(a) if isinstance(a, dict) else a!r}); the layer changed, not shipping')
+        number = ' '.join(str(a.get('InspectionNumber') or '').split())
+        if not number or number in seen:
+            skipped['duplicate or unnumbered row'] += 1
+            continue
+        seen.add(number)
+        layer_date = _us_central_date(a.get('InspectionDate')) if a.get('InspectionDate') else None
+        if layer_date:
+            newest_layer = max(newest_layer, layer_date)
+        in_window += 1
+        score = a.get('InspectionScore')
+        try:
+            score = int(round(float(score)))
+        except (TypeError, ValueError):
+            score = 0
+        if score == 0:
+            unscored += 1
+            continue
+        if not SGN_MIN_SCORE <= score <= 100:
+            skipped['score out of range (typing slip)'] += 1
+            continue
+        guid = SGN_GUID_RE.search(str(a.get('Link') or ''))
+        if not guid:
+            skipped['no EnerGov link'] += 1
+            continue
+        todo.append((number, guid.group(1).lower(), score, a, f.get('geometry')))
+    if in_window >= TX_SCORE_ONLY_UNSCORED_MIN and unscored * 2 > in_window:
+        raise RuntimeError(f'Seguin: {unscored} of {in_window} rows since {since} carry no score '
+                           f'(a format change?); not shipping')
+    if limit:
+        todo = sorted(todo, key=lambda t: t[3].get('InspectionDate') or 0)[-limit:]
+
+    read, unread = {}, defaultdict(int)
+    with ThreadPoolExecutor(max_workers=SGN_WORKERS) as pool:
+        futures = {pool.submit(_sgn_record, t[1]): t for t in todo if not _past_deadline()}
+        for fut in as_completed(futures):
+            t = futures[fut]
+            rec, why = fut.result()
+            if rec is None:
+                unread[why] += 1
+            elif ' '.join(str(rec.get('InspectionNumber') or '').split()) != t[0]:
+                unread['record names another inspection'] += 1
+            else:
+                read[t[0]] = {k: rec.get(k) for k in ('ActualDate', 'LinkNumber', 'MainAddress',
+                                                      'IsReinspection', 'StatusName')}
+    cut = len(todo) - len(read) - sum(unread.values())
+    if cut > 0:
+        unread['fetch deadline'] += cut
+    n_unread = sum(unread.values())
+    if n_unread:
+        if n_unread >= 5 and n_unread * 2 > len(todo):
+            raise RuntimeError(f'Seguin: {n_unread} of {len(todo)} EnerGov records unreadable '
+                               f'({dict(unread)}); not shipping')
+        blocked = sum(n for why, n in unread.items() if 'blocked' in why)
+        _set_group_status(SGN_GROUP, 'blocked' if blocked * 2 > n_unread else 'error',
+                          f'{n_unread} of {len(todo)} inspections not shipped: their EnerGov records '
+                          f'were not read ({dict(unread)}); the next run reads them again')
+
+    staged = []
+    for number, guid, score, a, geometry in todo:
+        rec = read.get(number)
+        if rec is None:
+            continue
+        actual = _us_central_date(rec.get('ActualDate'))
+        if not actual:
+            skipped['no ActualDate yet'] += 1
+            continue
+        licence = ' '.join(str(rec.get('LinkNumber') or '').split()).upper()
+        name = _sgn_name(a.get('CompanyName'), a.get('DBA'))
+        # A company name with no trade name beside it ('EPR LLANTAS LLC',
+        # whose other rows say 'EL POLLO RICO') names the place only when
+        # nothing better does.
+        weak = (not ' '.join(str(a.get('DBA') or '').split())
+                and bool(SGN_ENTITY_RE.search(str(a.get('CompanyName') or ''))))
+        raw_address = str(a.get('Address') or '')
+        address = '' if SGN_PO_BOX_RE.match(raw_address) else _wm_address(raw_address)
+        town, zip_code = _sgn_main_address(rec.get('MainAddress'))
+        staged.append({'number': number, 'guid': guid, 'score': score, 'a': a, 'geometry': geometry,
+                       'date': actual, 'licence': licence, 'name': name, 'weak': weak, 'address': address,
+                       'city': town or 'Seguin', 'zip': zip_code, 'reinspection': rec.get('IsReinspection')})
+    # One place, one record: rows of one licence, and rows of one street
+    # address whose names are one name spelled two ways (licences are
+    # re-issued: one barbecue place held three in four years), all take
+    # the name, address and town of the group's newest row, preferring a
+    # trade name and a street address.
+    parent = list(range(len(staged)))
+
+    def _root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    first_of = {}
+    for i, s in enumerate(staged):
+        if s['licence']:
+            j = first_of.setdefault(('licence', s['licence']), i)
+            parent[_root(i)] = _root(j)
+    by_address = defaultdict(list)
+    for i, s in enumerate(staged):
+        if s['address']:
+            by_address[(s['address'].upper(), s['city'])].append(i)
+    for members in by_address.values():
+        for x, i in enumerate(members):
+            for j in members[:x]:
+                if _root(i) != _root(j) and _sgn_same_place(staged[i]['name'], staged[j]['name']):
+                    parent[_root(i)] = _root(j)
+    # A row with only a P.O. box joins the one street address its exact
+    # name has in the town (none, or two, and it ships nothing).
+    homes = defaultdict(set)
+    for i, s in enumerate(staged):
+        if s['address']:
+            homes[(_sgn_name_key(s['name']), s['city'])].add(s['address'].upper())
+    for i, s in enumerate(staged):
+        if s['address'] or len(homes.get((_sgn_name_key(s['name']), s['city']), ())) != 1:
+            continue
+        j = next(j for j, t in enumerate(staged)
+                 if t['address'] and (_sgn_name_key(t['name']), t['city']) == (_sgn_name_key(s['name']), s['city']))
+        parent[_root(i)] = _root(j)
+    head_of = {}
+    for i in sorted(range(len(staged)), key=lambda i: (not staged[i]['weak'], staged[i]['date'],
+                                                       staged[i]['number'])):
+        if staged[i]['name'] and staged[i]['address']:
+            head_of[_root(i)] = staged[i]
+    records = []
+    for i, s in enumerate(staged):
+        head = head_of.get(_root(i), s)
+        name, address, city = head['name'], head['address'], head['city']
+        zip_code = head['zip'] or s['zip']
+        if not name or not address:
+            skipped['no name or address'] += 1
+            continue
+        if SGN_EXCLUDED_NAME_RE.search(name):
+            skipped['not a food business (by name)'] += 1
+            continue
+        if institution_excluded(name) or (not institution_kind(name, state='TX')
+                                          and _tx_score_only_institutional(name)):
+            skipped['jail, pantry or concession stand'] += 1
+            continue
+        a = s['a']
+        status = ' '.join(str(a.get('InspectionStatus') or '').split()).upper()
+        kind_text = ' '.join(str(a.get('InspectionType') or '').split()).upper()
+        geometry = s['geometry'] if isinstance(s['geometry'], dict) else {}
+        lon, lat = _dfw_hole_coord(geometry.get('x')), _dfw_hole_coord(geometry.get('y'))
+        if lon is None or lat is None:
+            lon = lat = None
+        status_text = SGN_STATUS_TEXT.get(status, status.capitalize())
+        records.append({
+            'name': name,
+            'address': address,
+            'city': city,
+            'state': 'TX',
+            'zip': zip_code,
+            'latitude': lat,
+            'longitude': lon,
+            'inspection_date': s['date'],
+            'original_score': s['score'],                    # the city's 0-100 Texas-form score
+            'risk_score': s['score'],
+            'priority_violations': 0,
+            'priority_foundation_violations': 0,
+            'core_violations': 0,
+            'total_violations': 0,
+            'violations': [],
+            'inspection_type': ('Re-inspection' if s['reinspection'] is True
+                                else SGN_TYPE_TEXT.get(kind_text, kind_text.capitalize())),
+            'results': f"Score {s['score']}" + (f' ({status_text})' if status_text else ''),
+            'source': SGN_SOURCE,
+            'source_url': SGN_PAGE_URL + s['guid'],         # the inspection's own EnerGov page
+            'source_id': f"sgn_{s['number']}",
+            'metro': '',
+        })
+    if unscored:
+        skipped['not scored'] += unscored
+    if skipped:
+        log.info(f"  Seguin: skipped {dict(skipped)}")
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(SGN_GROUP, max((r['inspection_date'] for r in records), default='') or newest_layer)
+    log.info(f"Seguin: {len(records)} inspections (layer newest {newest_layer or 'n/a'})")
+    return records
+
+
+# ─── ROWLETT, TX (the city's Google Sheet of scores) ────────────────────────
+# City of Rowlett Environmental Health (~65k people, Dallas and Rockwall
+# counties). The city's Food Establishment Health Scores page (RWL_PAGE)
+# links one Google Sheet, an uploaded workbook the staff keep by hand: a tab
+# per year (2023-2026, and an empty 2027 tab since 2026-12), one row per
+# establishment (name and street; no town, ZIP, id or coordinates) and its
+# visits of that year as up to four Date / Score column pairs (the 2023 tab:
+# one 'Inspection Date' / 'Score'). Dates are sheet serial numbers, a few
+# typed as text ('12/10/25'), once two visits in one cell ('8/6/24  9/9/24'
+# over '92   82'). The score is the city's 0-100 Texas-form score (59-100
+# seen). Under each tab staff keep their totals ('Average scores', 'Total
+# Needed', 'Completed'): rows with no name, never read. No violations are
+# published. Probed 2026-12-11: 1,170 inspections of 279 places since
+# 2023-01, about five a week, newest the day before.
+#
+# The workbook is exported whole (`export?format=xlsx`, ~130 KB) every run.
+# Its id is read from the city's page each run, since uploading a new copy
+# changes it; RWL_SHEET_ID is used only when the page cannot be reached, and
+# a page that answers without a sheet link raises. A year tab whose header is
+# not one of the two known layouts raises, as does a workbook with fewer
+# than RWL_MIN_ROWS visits. Each run ships the visits dated within
+# RWL_REREAD_DAYS (staff type visits in late) or since since_date; nothing is
+# held. A date outside its tab's year or in the future, an unreadable cell
+# and a score outside 30-100 are typing slips and are skipped. Identity:
+# source_id is the place's id plus the date; two scores of one place and day
+# ship worst first (_tx_same_day_suffixes). Smoke and vape shops go by name
+# (SGN_EXCLUDED_NAME_RE), schools ship tagged.
+RWL_PAGE = 'https://www.rowletttx.gov/164/Food-Establishment-Health-Scores'
+RWL_SHEET_ID = '1Nmjv_FBmVAhXO7ruzY90d4zuN3-oze0p'       # the sheet linked on 2026-12-11
+RWL_EXPORT = 'https://docs.google.com/spreadsheets/d/{id}/export?format=xlsx'
+RWL_SOURCE = 'City of Rowlett Environmental Health'
+RWL_GROUP = 'Rowlett'
+RWL_REREAD_DAYS = 180
+RWL_TEST_WINDOW_DAYS = 60
+RWL_MIN_ROWS = 300                    # 1,170 visits on 2026-12-11
+RWL_MIN_SCORE = 30
+GSHEET_ID_RE = re.compile(r'docs\.google\.com/spreadsheets/d/(e/2PACX-[A-Za-z0-9_-]+|[A-Za-z0-9_-]{20,})')
+EXCEL_EPOCH = datetime(1899, 12, 30)
+
+
+def _gsheet_get(url, label):
+    """GET a city page or a Google Sheets export (bytes), with the DFW retry
+    ladder: 429/5xx and timeouts are retried, any other status raises."""
+    last, attempt = '', 0
+    for attempt in range(1, DFW_HOLE_RETRIES + 1):
+        try:
+            r = requests.get(url, headers={'User-Agent': CHROME_UA}, timeout=DFW_HOLE_TIMEOUT)
+        except requests.exceptions.SSLError as e:
+            raise RuntimeError(f'{label}: TLS verification failed for {url}: {e}')
+        except requests.RequestException as e:
+            last, r = f'{type(e).__name__}: {e}', None
+        if r is not None:
+            if r.status_code == 200:
+                return r.content
+            if r.status_code not in DFW_HOLE_RETRY_STATUSES:
+                raise RuntimeError(f'{label}: HTTP {r.status_code} from {url}')
+            last = f'HTTP {r.status_code}'
+        if attempt >= DFW_HOLE_RETRIES or _past_deadline():
+            break
+        time.sleep(DFW_HOLE_BACKOFF * attempt)
+    raise RuntimeError(f'{label}: {last} after {attempt} attempt(s) ({url})')
+
+
+def _gsheet_id_from_page(page_url, fallback, label):
+    """The Google Sheet id a city page links. The fallback id when the page
+    cannot be reached (logged); a page that answers without any sheet link
+    raises: the city took the scores down or moved them."""
+    try:
+        page = _gsheet_get(page_url, label + ' page').decode('utf-8', 'replace')
+    except RuntimeError as e:
+        log.warning(f'  {label}: city page unreadable ({e}); using the known sheet id')
+        return fallback
+    ids = list(dict.fromkeys(GSHEET_ID_RE.findall(page)))
+    if not ids:
+        raise RuntimeError(f'{label}: the city page links no Google Sheet any more ({page_url})')
+    if len(ids) > 1:
+        log.warning(f'  {label}: the city page links {len(ids)} sheets; reading the first ({ids[0]})')
+    if ids[0] != fallback:
+        log.warning(f'  {label}: the city page links a new sheet id {ids[0]} (was {fallback})')
+    return ids[0]
+
+
+SHEET_DBA_RE = re.compile(r'\s+(?:d\.?/?b\.?/?a\.?|doing business as)\s+', re.I)
+
+
+def _sheet_trade_name(name):
+    """'Azin Enterprises Inc. DBA Red Corner' -> 'Red Corner': a name typed
+    as '<company> DBA <trade name>' ships the trade name."""
+    parts = SHEET_DBA_RE.split(name or '')
+    return parts[-1].strip(' ,.-') if len(parts) > 1 and parts[-1].strip(' ,.-') else name
+
+
+def _xlsx_sheet_paths(content):
+    """[(tab name, worksheet path)] of an .xlsx file, in tab order."""
+    ns = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
+    rel_ns = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
+    with zipfile.ZipFile(io.BytesIO(content)) as book:
+        workbook = ET.fromstring(book.read('xl/workbook.xml'))
+        rels = ET.fromstring(book.read('xl/_rels/workbook.xml.rels'))
+    targets = {r.get('Id'): r.get('Target') or '' for r in rels}
+    out = []
+    for sheet in workbook.iter(ns + 'sheet'):
+        target = targets.get(sheet.get(rel_ns), '').lstrip('/')
+        if not target:
+            continue
+        out.append((sheet.get('name') or '', target if target.startswith('xl/') else 'xl/' + target))
+    return out
+
+
+def _sheet_cell_dates(raw, base_year=None):
+    """A date cell -> [YYYY-MM-DD]: a sheet serial number, or one or more
+    'M/D/YY(YY)' texts separated by spaces. [] when any part is unreadable."""
+    raw = ' '.join(str(raw or '').split())
+    if not raw:
+        return []
+    if re.fullmatch(r'\d+(?:\.\d+)?', raw):
+        serial = float(raw)
+        if not 20000 < serial < 80000:
+            return []
+        return [(EXCEL_EPOCH + timedelta(days=int(serial))).strftime('%Y-%m-%d')]
+    out = []
+    for token in raw.replace(',', ' ').split():
+        m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})', token)
+        if not m:
+            return []
+        year = int(m.group(3)) + (2000 if len(m.group(3)) == 2 else 0)
+        try:
+            out.append(datetime(year, int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d'))
+        except ValueError:
+            return []
+    return out
+
+
+def _sheet_cell_numbers(raw):
+    """A score cell -> [numbers]: one number, or several separated by spaces."""
+    out = []
+    for token in ' '.join(str(raw or '').split()).replace(',', ' ').split():
+        try:
+            out.append(float(token))
+        except ValueError:
+            return []
+    return out
+
+
+def _rwl_pairs(header):
+    """The (date column, score column) pairs of a year tab's header, or None
+    when the header is not a known layout."""
+    cells = [' '.join(str(c or '').split()).lower() for c in header]
+    if len(cells) < 4 or cells[0] != 'establishment name' or cells[1] != 'address':
+        return None
+    pairs = [(i, i + 1) for i in range(2, len(cells) - 1)
+             if cells[i] in ('date', 'inspection date') and cells[i + 1] == 'score']
+    return pairs or None
+
+
+def _rwl_place_key(name, address):
+    """A Rowlett place across spellings: its name's letters and digits, the
+    house number and the first word of the street."""
+    words = re.findall(r'[a-z0-9]+', address.lower())
+    return (re.sub(r'[^a-z0-9]', '', name.lower()), tuple(words[:2]))
+
+
+def fetch_rowlett(since_date=None, limit=None):
+    """
+    Fetch Rowlett, TX inspection scores from the city's Google Sheet (see the
+    section notes): the whole workbook every run, the visits dated in the
+    window shipped. With a since_date the window never starts later than
+    RWL_REREAD_DAYS ago; without one, the last RWL_TEST_WINDOW_DAYS when
+    `limit` is set (test mode), else every visit. Oldest first; `limit`
+    keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    today = datetime.now().strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=RWL_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=RWL_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else '2000-01-01')
+    log.info(f"Fetching Rowlett data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(RWL_GROUP, 'skipped', 'fetch deadline reached before the sheet was read')
+        return []
+    sheet_id = _gsheet_id_from_page(RWL_PAGE, RWL_SHEET_ID, 'Rowlett')
+    content = _gsheet_get(RWL_EXPORT.format(id=sheet_id), 'Rowlett workbook')
+    if not content.startswith(b'PK'):
+        raise RuntimeError(f'Rowlett: the sheet export is not a workbook ({content[:60]!r}); not shipping')
+    built, raw, seen, newest, total = [], [], {}, '', 0
+    skipped = defaultdict(int)
+    for tab, path in _xlsx_sheet_paths(content):
+        tab = tab.strip()
+        if not re.fullmatch(r'20\d\d', tab):
+            log.info(f"  Rowlett: tab {tab!r} is not a year; not read")
+            continue
+        rows = iter(_xlsx_rows(content, sheet=path))
+        header = next(rows, [])
+        pairs = _rwl_pairs(header)
+        if not pairs:
+            raise RuntimeError(f'Rowlett: tab {tab} has an unknown header {header[:12]!r}; not shipping')
+        for row in rows:
+            row = row + [''] * (pairs[-1][1] + 1 - len(row))
+            raw_name = ' '.join(str(row[0] or '').split())
+            raw_address = ' '.join(str(row[1] or '').split())
+            if not raw_name:
+                continue                                   # staff's totals under the list
+            for dc, sc in pairs:
+                if not str(row[dc]).strip() and not str(row[sc]).strip():
+                    continue
+                dates, scores = _sheet_cell_dates(row[dc]), _sheet_cell_numbers(row[sc])
+                if not dates or len(dates) != len(scores):
+                    skipped['unreadable date or score cell'] += 1
+                    continue
+                for insp_date, score in zip(dates, scores):
+                    if insp_date[:4] != tab or insp_date > today:
+                        skipped['date outside its year or in the future (typing slip)'] += 1
+                        continue
+                    total += 1
+                    newest = max(newest, insp_date)
+                    if insp_date < since:
+                        continue
+                    score = int(round(score))
+                    if not RWL_MIN_SCORE <= score <= 100:
+                        skipped['score out of range (typing slip)'] += 1
+                        continue
+                    name, address = _sheet_trade_name(_wm_title(raw_name)), _wm_address(raw_address)
+                    if not address:
+                        skipped['no address'] += 1
+                        continue
+                    if SGN_EXCLUDED_NAME_RE.search(name):
+                        skipped['not a food business (by name)'] += 1
+                        continue
+                    kind = institution_kind(name, state='TX')
+                    if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+                        skipped['jail, pantry or concession stand'] += 1
+                        continue
+                    raw.append((name, address, insp_date, score, kind))
+    # One place is typed differently from tab to tab ('3532 Lakeview' and
+    # '3532 Lakeview Parkway', 'QuikTrip (west)' and '(West)'): visits of one
+    # name at one house number and street take the newest visit's spelling.
+    newest_spelling = {}
+    for name, address, insp_date, score, kind in sorted(raw, key=lambda v: v[2]):
+        newest_spelling[_rwl_place_key(name, address)] = (name, address)
+    for name, address, insp_date, score, kind in raw:
+        name, address = newest_spelling[_rwl_place_key(name, address)]
+        rid = make_restaurant_id(name, address, 'Rowlett')
+        key = (rid, insp_date, score)
+        if key in seen:
+            skipped['the same visit typed twice'] += 1
+            continue
+        seen[key] = True
+        rec = {
+            'name': name,
+            'address': address,
+            'city': 'Rowlett',
+            'state': 'TX',
+            'zip': '',
+            'latitude': None,
+            'longitude': None,
+            'inspection_date': insp_date,
+            'original_score': score,                  # the city's 0-100 Texas-form score
+            'risk_score': score,
+            'priority_violations': 0,
+            'priority_foundation_violations': 0,
+            'core_violations': 0,
+            'total_violations': 0,
+            'violations': [],
+            'inspection_type': 'Inspection',
+            'results': f'Score {score}',
+            'source': RWL_SOURCE,
+            'source_url': RWL_PAGE,                   # the city's page; the sheet is linked there
+            'source_id': f"rwl_{rid}_{insp_date.replace('-', '')}",
+            'metro': 'DFW',
+        }
+        if kind:
+            rec['facility_kind'] = kind
+        built.append((rid, insp_date, (score,), rec))
+    if total < RWL_MIN_ROWS:
+        raise RuntimeError(f'Rowlett: only {total} visits in the workbook (under {RWL_MIN_ROWS}); not shipping')
+    if skipped:
+        log.info(f"  Rowlett: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(RWL_GROUP, newest)
+    log.info(f"Rowlett: {len(records)} inspections of {total} in the workbook (newest {newest or 'n/a'})")
+    return records
+
+
+# ─── NACOGDOCHES, TX (the city's published Google Sheet) ────────────────────
+# City of Nacogdoches Inspection Services (~32k people; one inspector). The
+# city's View Restaurant Health Scores page (NAC_PAGE) embeds a Google Sheet
+# published to the web ("INSPECTION SCORES FOR WEB"); its CSV
+# (`pub?output=csv`, ~15 KB) has one row per establishment with its LATEST
+# visit only: name, street (no town, ZIP or id), type of service, demerits
+# (the Texas form's total, lower is better: 0-21 seen) and the date
+# (M/D/YYYY). The header row is hand-typed: a date in the name column's cell,
+# 'Column 1' over the dates; NAC_HEADER checks the other three. Probed
+# 2026-12-11: 240 rows, 213 of them since 2026-06, newest the day before;
+# types include 22 food trucks and 10 roadside vendors. No violations.
+#
+# Every run reads the sheet whole and ships the rows dated within
+# NAC_REREAD_DAYS or since since_date: a snapshot, so a visit replaced
+# before a run reads it is lost (as on Garland's layer) and history builds
+# from the runs. Score = 100 - demerits (the Texas form score Dallas, Plano
+# and McKinney ship); original_score is the demerits (src/officialScore.js).
+# Food trucks, roadside and mobile vendors go by type, a name marked
+# 'INVALID PERMIT' ships nothing, and a row with no demerits is a visit not
+# scored and is not shipped. A header that is not
+# the known one, or a sheet with fewer than NAC_MIN_ROWS dated rows, raises.
+# The publish link is read from the city's page each run (NAC_PUB_ID when the
+# page cannot be reached).
+NAC_PAGE = 'https://www.nactx.us/954/View-Restaurant-Health-Scores'
+NAC_PUB_ID = ('e/2PACX-1vSpwqkwJSfozkQhfA9IjvY9qyzxLC5yhGRv33TCxN3uEglmz_dW6Ey'
+              'mB55ZBGc7W112Lkx0etcCG1Lq')
+NAC_CSV = 'https://docs.google.com/spreadsheets/d/{id}/pub?output=csv'
+NAC_SOURCE = 'City of Nacogdoches Inspection Services'
+NAC_GROUP = 'Nacogdoches'
+NAC_HEADER = ('address', 'type of service', 'demerits')
+NAC_REREAD_DAYS = 60
+NAC_TEST_WINDOW_DAYS = 60
+NAC_MIN_ROWS = 100                    # 240 dated rows on 2026-12-11
+NAC_MAX_DEMERITS = 70
+NAC_SKIP_TYPE_RE = re.compile(r'truck|roadside|mobile|vendor|temporary|seasonal|catering', re.I)
+NAC_INVALID_RE = re.compile(r'\binvalid permit\b', re.I)     # 'Major Payne's BBQ INVALID PERMIT'
+
+
+def fetch_nacogdoches(since_date=None, limit=None):
+    """
+    Fetch Nacogdoches, TX inspection scores from the city's published Google
+    Sheet (see the section notes): the whole sheet every run, the rows dated
+    in the window shipped. With a since_date the window never starts later
+    than NAC_REREAD_DAYS ago; without one, the last NAC_TEST_WINDOW_DAYS
+    when `limit` is set (test mode), else every row. Oldest first; `limit`
+    keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    today = datetime.now().strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=NAC_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=NAC_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else '2000-01-01')
+    log.info(f"Fetching Nacogdoches data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(NAC_GROUP, 'skipped', 'fetch deadline reached before the sheet was read')
+        return []
+    pub_id = _gsheet_id_from_page(NAC_PAGE, NAC_PUB_ID, 'Nacogdoches')
+    if not pub_id.startswith('e/'):
+        raise RuntimeError(f'Nacogdoches: the city page links an unpublished sheet ({pub_id}); not shipping')
+    text = _gsheet_get(NAC_CSV.format(id=pub_id), 'Nacogdoches sheet').decode('utf-8-sig', 'replace')
+    rows = list(csv.reader(io.StringIO(text)))
+    header = [' '.join(c.split()).lower() for c in (rows[0] if rows else [])]
+    if len(header) < 5 or tuple(header[1:4]) != NAC_HEADER:
+        raise RuntimeError(f'Nacogdoches: unknown header {rows[0] if rows else None!r}; not shipping')
+    built, seen, newest, dated = [], set(), '', 0
+    skipped, unknown_types = defaultdict(int), defaultdict(int)
+    for row in rows[1:]:
+        row = [' '.join(c.split()) for c in row] + [''] * 5
+        raw_name, raw_address, est_type, demerits, raw_date = row[:5]
+        if not raw_name and not raw_address:
+            continue
+        dates = _sheet_cell_dates(raw_date)
+        if len(dates) != 1:
+            skipped['no readable date'] += 1
+            continue
+        insp_date = dates[0]
+        if insp_date > today:
+            skipped['date in the future (typing slip)'] += 1
+            continue
+        dated += 1
+        newest = max(newest, insp_date)
+        if insp_date < since:
+            continue
+        if NAC_SKIP_TYPE_RE.search(est_type):
+            skipped['food truck or vendor'] += 1
+            continue
+        if NAC_INVALID_RE.search(raw_name):
+            skipped['permit marked invalid'] += 1
+            continue
+        if not est_type or not re.search(r'food|bar|club|restaurant|bakery|tortilla', est_type, re.I):
+            unknown_types[est_type] += 1
+            continue
+        if not demerits:
+            skipped['not scored'] += 1
+            continue
+        if not re.fullmatch(r'\d{1,3}', demerits) or int(demerits) > NAC_MAX_DEMERITS:
+            skipped['unreadable demerits (typing slip)'] += 1
+            continue
+        name, address = _sheet_trade_name(_wm_title(raw_name)), _wm_address(raw_address)
+        if not name or not address:
+            skipped['no name or address'] += 1
+            continue
+        if SGN_EXCLUDED_NAME_RE.search(name):
+            skipped['not a food business (by name)'] += 1
+            continue
+        kind = institution_kind(name, state='TX')
+        if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+            skipped['jail, pantry or concession stand'] += 1
+            continue
+        score = 100 - int(demerits)
+        rid = make_restaurant_id(name, address, 'Nacogdoches')
+        if (rid, insp_date, score) in seen:
+            skipped['the same visit typed twice'] += 1
+            continue
+        seen.add((rid, insp_date, score))
+        rec = {
+            'name': name,
+            'address': address,
+            'city': 'Nacogdoches',
+            'state': 'TX',
+            'zip': '',
+            'latitude': None,
+            'longitude': None,
+            'inspection_date': insp_date,
+            'original_score': int(demerits),                  # the Texas form's demerits
+            'risk_score': score,
+            'priority_violations': 0,
+            'priority_foundation_violations': 0,
+            'core_violations': 0,
+            'total_violations': 0,
+            'violations': [],
+            'inspection_type': 'Inspection',
+            'results': f'{demerits} demerits',
+            'source': NAC_SOURCE,
+            'source_url': NAC_PAGE,                            # the city's page embeds the sheet
+            'source_id': f"nac_{rid}_{insp_date.replace('-', '')}",
+            'metro': '',
+        }
+        if kind:
+            rec['facility_kind'] = kind
+        built.append((rid, insp_date, (score,), rec))
+    if dated < NAC_MIN_ROWS:
+        raise RuntimeError(f'Nacogdoches: only {dated} dated rows (under {NAC_MIN_ROWS}); not shipping')
+    if unknown_types:
+        log.warning(f"  Nacogdoches: types of service not shipped: {dict(unknown_types)}")
+        skipped['type not shipped'] += sum(unknown_types.values())
+    if skipped:
+        log.info(f"  Nacogdoches: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(NAC_GROUP, newest)
+    log.info(f"Nacogdoches: {len(records)} inspections of {dated} rows (newest {newest or 'n/a'})")
     return records
 
 
@@ -42440,6 +43519,10 @@ def main():
             (('garland', 'dfw'), GAR_GROUP, fetch_garland),
             (('elpaso',), EP_GROUP, fetch_elpaso),
             (('waco',), WAC_GROUP, fetch_waco),
+            (('newbraunfels',), NB_GROUP, fetch_new_braunfels),
+            (('seguin',), SGN_GROUP, fetch_seguin),
+            (('rowlett',), RWL_GROUP, fetch_rowlett),
+            (('nacogdoches',), NAC_GROUP, fetch_nacogdoches),
             (('corpuschristi',), CC_GROUP, fetch_corpus_christi),
             (('abilene',), ABL_GROUP, fetch_abilene),
             (('napa',), NAPA_GROUP, fetch_napa),

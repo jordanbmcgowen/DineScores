@@ -1,0 +1,875 @@
+{
+"displayFieldName": "BUS_NAME",
+"fieldAliases": {
+"OBJECTID": "OBJECTID",
+"BUS_NAME": "Business Name",
+"LOCATION": "Address",
+"CASE_NUMBER": "Case Number",
+"InspectionPurpose": "Inspection Purpose",
+"Inspection_Score": "Inspection Score",
+"Inspection_Result": "Inspection Result",
+"FoodEstType": "Business Type",
+"Is_Latest_Insp": "Latest Inspection",
+"PublicLoad_dtt": "PublicLoad_dtt",
+"FEATURE_ASSET_ID": "geoAddr ID",
+"Inspection_Date": "Inspection Date"
+},
+"geometryType": "esriGeometryPoint",
+"spatialReference": {
+"wkid": 4326,
+"latestWkid": 4326
+},
+"fields": [
+{
+"name": "OBJECTID",
+"type": "esriFieldTypeOID",
+"alias": "OBJECTID"
+},
+{
+"name": "BUS_NAME",
+"type": "esriFieldTypeString",
+"alias": "Business Name",
+"length": 120
+},
+{
+"name": "LOCATION",
+"type": "esriFieldTypeString",
+"alias": "Address",
+"length": 100
+},
+{
+"name": "CASE_NUMBER",
+"type": "esriFieldTypeString",
+"alias": "Case Number",
+"length": 20
+},
+{
+"name": "InspectionPurpose",
+"type": "esriFieldTypeString",
+"alias": "Inspection Purpose",
+"length": 200
+},
+{
+"name": "Inspection_Score",
+"type": "esriFieldTypeInteger",
+"alias": "Inspection Score"
+},
+{
+"name": "Inspection_Result",
+"type": "esriFieldTypeString",
+"alias": "Inspection Result",
+"length": 30
+},
+{
+"name": "FoodEstType",
+"type": "esriFieldTypeString",
+"alias": "Business Type",
+"length": 120
+},
+{
+"name": "Is_Latest_Insp",
+"type": "esriFieldTypeSmallInteger",
+"alias": "Latest Inspection"
+},
+{
+"name": "PublicLoad_dtt",
+"type": "esriFieldTypeDate",
+"alias": "PublicLoad_dtt",
+"length": 8
+},
+{
+"name": "FEATURE_ASSET_ID",
+"type": "esriFieldTypeString",
+"alias": "geoAddr ID",
+"length": 50
+},
+{
+"name": "Inspection_Date",
+"type": "esriFieldTypeDate",
+"alias": "Inspection Date",
+"length": 8
+}
+],
+"features": [
+{
+"attributes": {
+"OBJECTID": 6063,
+"BUS_NAME": "Wingstop 576",
+"LOCATION": "606 S WALNUT AVE suite 130",
+"CASE_NUMBER": "RES2020-0006",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 92,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91032059",
+"Inspection_Date": 1793232000000
+},
+"geometry": {
+"x": -98.12770915866231,
+"y": 29.688788745865132
+}
+},
+{
+"attributes": {
+"OBJECTID": 6079,
+"BUS_NAME": "Las Palapas",
+"LOCATION": "151 CREEKSIDE CROSSING",
+"CASE_NUMBER": "RES2020-0029",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 87,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91063972",
+"Inspection_Date": 1793059200000
+},
+"geometry": {
+"x": -98.07576904827096,
+"y": 29.727600855605882
+}
+},
+{
+"attributes": {
+"OBJECTID": 6085,
+"BUS_NAME": "Longhorn Steakhouse 5384",
+"LOCATION": "2963 COLD SPRING DR",
+"CASE_NUMBER": "RES2020-0040",
+"InspectionPurpose": null,
+"Inspection_Score": 100,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91039813",
+"Inspection_Date": 1770249600000
+},
+"geometry": {
+"x": -98.07528351535221,
+"y": 29.73006010915038
+}
+},
+{
+"attributes": {
+"OBJECTID": 6192,
+"BUS_NAME": "Tejas Bar",
+"LOCATION": "921 S SEGUIN AVE",
+"CASE_NUMBER": "RES2020-0208",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 100,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91062073",
+"Inspection_Date": 1780531200000
+},
+"geometry": {
+"x": -98.11312824158423,
+"y": 29.695542369166954
+}
+},
+{
+"attributes": {
+"OBJECTID": 6207,
+"BUS_NAME": "NB Longhorn Cafe",
+"LOCATION": "1667 STATE HWY 46 W ste 430",
+"CASE_NUMBER": "RES2020-0230",
+"InspectionPurpose": "Compliance",
+"Inspection_Score": 86,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91062349",
+"Inspection_Date": 1785974400000
+},
+"geometry": {
+"x": -98.1603474256193,
+"y": 29.71501502393039
+}
+},
+{
+"attributes": {
+"OBJECTID": 6213,
+"BUS_NAME": "Oak Tree Assisted Living",
+"LOCATION": "1750 STATE HWY 46 W",
+"CASE_NUMBER": "RES2020-0240",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 90,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91052184",
+"Inspection_Date": 1750032000000
+},
+"geometry": {
+"x": -98.1608693359825,
+"y": 29.71821537672744
+}
+},
+{
+"attributes": {
+"OBJECTID": 6214,
+"BUS_NAME": "Olive Garden",
+"LOCATION": "1354 IH 35 N",
+"CASE_NUMBER": "RES2020-0243",
+"InspectionPurpose": "Compliance",
+"Inspection_Score": 96,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91048681",
+"Inspection_Date": 1787184000000
+},
+"geometry": {
+"x": -98.0907088497638,
+"y": 29.702815518685796
+}
+},
+{
+"attributes": {
+"OBJECTID": 6223,
+"BUS_NAME": "NBISD Carl Schurz Elementary",
+"LOCATION": "633 W COLL ST",
+"CASE_NUMBER": "SCL2020-0262",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 95,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "School",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91036961",
+"Inspection_Date": 1789689600000
+},
+"geometry": {
+"x": -98.12522719503102,
+"y": 29.69592260428573
+}
+},
+{
+"attributes": {
+"OBJECTID": 6233,
+"BUS_NAME": "Stelzenhaus",
+"LOCATION": "178 LANDA PARK DR",
+"CASE_NUMBER": "NPO2020-0276",
+"InspectionPurpose": null,
+"Inspection_Score": null,
+"Inspection_Result": "Not Available",
+"FoodEstType": "Non-Profit Organization",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91034289",
+"Inspection_Date": null
+},
+"geometry": {
+"x": -98.13084487088345,
+"y": 29.70776212232434
+}
+},
+{
+"attributes": {
+"OBJECTID": 6240,
+"BUS_NAME": "Pit Stop Food Mart 8",
+"LOCATION": "380 STATE HWY 46 S",
+"CASE_NUMBER": "RES2020-0285",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 89,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91029829",
+"Inspection_Date": 1773014400000
+},
+"geometry": {
+"x": -98.09321340619522,
+"y": 29.699119974123107
+}
+},
+{
+"attributes": {
+"OBJECTID": 6241,
+"BUS_NAME": "Pit Stop Food Mart 8",
+"LOCATION": "380 STATE HWY 46 S",
+"CASE_NUMBER": "RES2020-0285",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 89,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91029829",
+"Inspection_Date": 1773014400000
+},
+"geometry": {
+"x": -98.09326939511108,
+"y": 29.699089847249503
+}
+},
+{
+"attributes": {
+"OBJECTID": 6280,
+"BUS_NAME": "Bill Miller Bar B Q 78",
+"LOCATION": "3209 IH 35 S,  78132",
+"CASE_NUMBER": "RES2020-0335",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 98,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91042237",
+"Inspection_Date": 1787011200000
+},
+"geometry": {
+"x": -98.15510147834276,
+"y": 29.672821396574058
+}
+},
+{
+"attributes": {
+"OBJECTID": 6364,
+"BUS_NAME": "Longhorn Steakhouse 5384",
+"LOCATION": "2963 COLD SPRING DR",
+"CASE_NUMBER": "TAV2020-0448",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 97,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Bar",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91039813",
+"Inspection_Date": 1729641600000
+},
+"geometry": {
+"x": -98.07533952653053,
+"y": 29.730029990019496
+}
+},
+{
+"attributes": {
+"OBJECTID": 6389,
+"BUS_NAME": "Tejas Bar",
+"LOCATION": "921 S SEGUIN AVE",
+"CASE_NUMBER": "TAV2020-0490",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 95,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Bar",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91062073",
+"Inspection_Date": 1705017600000
+},
+"geometry": {
+"x": -98.11318422266176,
+"y": 29.695512233941887
+}
+},
+{
+"attributes": {
+"OBJECTID": 6405,
+"BUS_NAME": "Olive Garden",
+"LOCATION": "1354 IH 35 N",
+"CASE_NUMBER": "TAV2020-0514",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 96,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Bar",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91048681",
+"Inspection_Date": 1728604800000
+},
+"geometry": {
+"x": -98.09076484144518,
+"y": 29.70278539288823
+}
+},
+{
+"attributes": {
+"OBJECTID": 6431,
+"BUS_NAME": "Las Palapas",
+"LOCATION": "151 CREEKSIDE CROSSING",
+"CASE_NUMBER": "TAV2020-0597",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 93,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Bar",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91063972",
+"Inspection_Date": 1737590400000
+},
+"geometry": {
+"x": -98.07588161587431,
+"y": 29.727600064777544
+}
+},
+{
+"attributes": {
+"OBJECTID": 6432,
+"BUS_NAME": "Las Palapas",
+"LOCATION": "151 CREEKSIDE CROSSING",
+"CASE_NUMBER": "TAV2020-0597",
+"InspectionPurpose": null,
+"Inspection_Score": 100,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Bar",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91063972",
+"Inspection_Date": 1737590400000
+},
+"geometry": {
+"x": -98.07582505795655,
+"y": 29.727570736251984
+}
+},
+{
+"attributes": {
+"OBJECTID": 6442,
+"BUS_NAME": "Guadalajara Meat Market Deli",
+"LOCATION": "135 IH 35 S",
+"CASE_NUMBER": "BAK2020-0631",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 6,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Bakery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91038652",
+"Inspection_Date": 1789603200000
+},
+"geometry": {
+"x": -98.10969763733775,
+"y": 29.68918864684326
+}
+},
+{
+"attributes": {
+"OBJECTID": 6445,
+"BUS_NAME": "Naegelins Bakery",
+"LOCATION": "129 S SEGUIN AVE",
+"CASE_NUMBER": "BAK2020-0636",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 88,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Bakery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91042356",
+"Inspection_Date": 1789430400000
+},
+"geometry": {
+"x": -98.12387688311635,
+"y": 29.70269953700129
+}
+},
+{
+"attributes": {
+"OBJECTID": 6457,
+"BUS_NAME": "HEB 074 Meat",
+"LOCATION": "1655 STATE HWY 46 W",
+"CASE_NUMBER": "MTP2020-0651",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 99,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Meat Processor",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91062433",
+"Inspection_Date": 1778716800000
+},
+"geometry": {
+"x": -98.1604772431512,
+"y": 29.713042365330498
+}
+},
+{
+"attributes": {
+"OBJECTID": 6468,
+"BUS_NAME": "Schlitterbahn Warehouse",
+"LOCATION": "381 E AUSTIN ST,  78130",
+"CASE_NUMBER": "GRO2020-0728",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 97,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Grocery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91064563",
+"Inspection_Date": 1753401600000
+},
+"geometry": {
+"x": -98.12146269209077,
+"y": 29.718686116941708
+}
+},
+{
+"attributes": {
+"OBJECTID": 6475,
+"BUS_NAME": "Specs Liqour 111",
+"LOCATION": "1671 IH 35 S Ste 101",
+"CASE_NUMBER": "GRO2020-0745",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 99,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Grocery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91054924",
+"Inspection_Date": 1786924800000
+},
+"geometry": {
+"x": -98.1342737333347,
+"y": 29.682457799188604
+}
+},
+{
+"attributes": {
+"OBJECTID": 6478,
+"BUS_NAME": "HEB 074",
+"LOCATION": "1655 STATE HWY 46 W",
+"CASE_NUMBER": "GRO2020-0749",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 98,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Grocery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91062433",
+"Inspection_Date": 1778716800000
+},
+"geometry": {
+"x": -98.16042213468678,
+"y": 29.712856470663688
+}
+},
+{
+"attributes": {
+"OBJECTID": 6482,
+"BUS_NAME": "Dollar General 9904",
+"LOCATION": "988 STATE HWY 46 S",
+"CASE_NUMBER": "GRO2020-0753",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 98,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Grocery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91040474",
+"Inspection_Date": 1785888000000
+},
+"geometry": {
+"x": -98.08493746598788,
+"y": 29.69356705765439
+}
+},
+{
+"attributes": {
+"OBJECTID": 6488,
+"BUS_NAME": "CVS Pharmacy 7207",
+"LOCATION": "210 N BUSINESS 35",
+"CASE_NUMBER": "GRO2020-0759",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 99,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Grocery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91040317",
+"Inspection_Date": 1785369600000
+},
+"geometry": {
+"x": -98.1101142773096,
+"y": 29.693291989404663
+}
+},
+{
+"attributes": {
+"OBJECTID": 6496,
+"BUS_NAME": "Tree of Life Church",
+"LOCATION": "5513 IH 35 S",
+"CASE_NUMBER": "NPO2020-0770",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 85,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Non-Profit Organization",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91028635",
+"Inspection_Date": 1742515200000
+},
+"geometry": {
+"x": -98.1822354515719,
+"y": 29.653954796501626
+}
+},
+{
+"attributes": {
+"OBJECTID": 6514,
+"BUS_NAME": "New Braunfels Christian Academy Elementary Campus",
+"LOCATION": "995 MISSION HILLS DR",
+"CASE_NUMBER": "NPO2020-0789",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 100,
+"Inspection_Result": "Not Available",
+"FoodEstType": "Non-Profit Organization",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91038589",
+"Inspection_Date": 1760659200000
+},
+"geometry": {
+"x": -98.16157433165368,
+"y": 29.70768762402133
+}
+},
+{
+"attributes": {
+"OBJECTID": 6529,
+"BUS_NAME": "Comal County Sheriffs Posse",
+"LOCATION": "3826 MORNINGSIDE DR",
+"CASE_NUMBER": "NPO2020-0840",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 99,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Non-Profit Organization",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91029745",
+"Inspection_Date": 1743033600000
+},
+"geometry": {
+"x": -98.16363156251046,
+"y": 29.662522778645016
+}
+},
+{
+"attributes": {
+"OBJECTID": 6586,
+"BUS_NAME": "NBISD Athletics Baseball",
+"LOCATION": "2551 LOOP 337,  78130",
+"CASE_NUMBER": "NPO2022-0114",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 94,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Non-Profit Organization",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91037691",
+"Inspection_Date": 1744848000000
+},
+"geometry": {
+"x": -98.14942385146605,
+"y": 29.718669812214184
+}
+},
+{
+"attributes": {
+"OBJECTID": 6597,
+"BUS_NAME": "Comal County Senior Citizens Foundation",
+"LOCATION": "710 LANDA ST,  78130",
+"CASE_NUMBER": "NPO2022-0160",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 97,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Non-Profit Organization",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91036176",
+"Inspection_Date": 1760313600000
+},
+"geometry": {
+"x": -98.14424880589529,
+"y": 29.70158293105634
+}
+},
+{
+"attributes": {
+"OBJECTID": 6607,
+"BUS_NAME": "Avenue C Market at Comal County Jail",
+"LOCATION": "3000 IH 35 S,  78130",
+"CASE_NUMBER": "GRO2022-0208",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 100,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Grocery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91092822",
+"Inspection_Date": 1779408000000
+},
+"geometry": {
+"x": -98.15044386259406,
+"y": 29.67905040433094
+}
+},
+{
+"attributes": {
+"OBJECTID": 6610,
+"BUS_NAME": "Torchys Tacos",
+"LOCATION": "229 FM 306, Ste 101 78130",
+"CASE_NUMBER": "RES2022-0217",
+"InspectionPurpose": null,
+"Inspection_Score": null,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91111141",
+"Inspection_Date": 1791849600000
+},
+"geometry": {
+"x": -98.08040496948757,
+"y": 29.73000947565507
+}
+},
+{
+"attributes": {
+"OBJECTID": 6611,
+"BUS_NAME": "Torchys Tacos",
+"LOCATION": "229 FM 306, Ste 101 78130",
+"CASE_NUMBER": "TAV2022-0218",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 94,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Bar",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91111141",
+"Inspection_Date": 1744761600000
+},
+"geometry": {
+"x": -98.08046097912681,
+"y": 29.72997935438305
+}
+},
+{
+"attributes": {
+"OBJECTID": 6714,
+"BUS_NAME": "NB Christian Academy Sports Field Concession Stand",
+"LOCATION": "220 FM 1863,  78132",
+"CASE_NUMBER": "NPO2024-0165",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 94,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Non-Profit Organization",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91052252",
+"Inspection_Date": 1740614400000
+},
+"geometry": {
+"x": -98.18315674638669,
+"y": 29.718842632147034
+}
+},
+{
+"attributes": {
+"OBJECTID": 6723,
+"BUS_NAME": "InReach \u2013 CGT",
+"LOCATION": "695 HOLCAN DR,  78130",
+"CASE_NUMBER": "GRO2024-0203",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 100,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Grocery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91091442",
+"Inspection_Date": 1782172800000
+},
+"geometry": {
+"x": -98.05763004908977,
+"y": 29.728747708255785
+}
+},
+{
+"attributes": {
+"OBJECTID": 6738,
+"BUS_NAME": "Canteen @ Continental",
+"LOCATION": "440 KOHLENBERG RD, 78130",
+"CASE_NUMBER": "GRO2025-0033",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 97,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Grocery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91100264",
+"Inspection_Date": 1772496000000
+},
+"geometry": {
+"x": -98.05624044382841,
+"y": 29.74067126397299
+}
+},
+{
+"attributes": {
+"OBJECTID": 6792,
+"BUS_NAME": "Mala Chili",
+"LOCATION": "103 IH 35 S",
+"CASE_NUMBER": "RES2026-0036",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 74,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91038915",
+"Inspection_Date": 1794787200000
+},
+"geometry": {
+"x": -98.11001784906448,
+"y": 29.690210536038638
+}
+},
+{
+"attributes": {
+"OBJECTID": 6794,
+"BUS_NAME": "Farmer's Fridge TaskUS",
+"LOCATION": "1650 INDEPENDENCE DR",
+"CASE_NUMBER": "GRO2026-0038",
+"InspectionPurpose": "Routine",
+"Inspection_Score": 100,
+"Inspection_Result": "Inspection Passed",
+"FoodEstType": "Grocery",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "91040504",
+"Inspection_Date": 1793664000000
+},
+"geometry": {
+"x": -98.15695447733566,
+"y": 29.718000348124242
+}
+},
+{
+"attributes": {
+"OBJECTID": 6795,
+"BUS_NAME": "7 ELEVEN CONVENIENCE STORE 40565A",
+"LOCATION": "1424 STATE HWY 46 S",
+"CASE_NUMBER": "RES2026-0041",
+"InspectionPurpose": null,
+"Inspection_Score": null,
+"Inspection_Result": "Not Available",
+"FoodEstType": "Restaurant",
+"Is_Latest_Insp": 1,
+"PublicLoad_dtt": 1796936101000,
+"FEATURE_ASSET_ID": "187032337",
+"Inspection_Date": null
+},
+"geometry": {
+"x": -98.06674284047769,
+"y": 29.684926832074044
+}
+}
+]
+}
