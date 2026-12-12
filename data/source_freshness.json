@@ -364,7 +364,7 @@
     "records": 1639,
     "status": "error"
    },
-   "latest": "2026-08-31"
+   "latest": "2026-12-11"
   },
   "Gallatin County": {
    "last_run": {
@@ -2336,15 +2336,12 @@
    "latest": "2026-12-04"
   },
   "Fresno County Department of Public Health": {
+   "given_up": [
+    "2026-09-01|facility:FA00168785",
+    "2026-09-01|facility:FA00168793"
+   ],
    "group": "Fresno County CA",
-   "hold": {
-    "date": "2026-09-01",
-    "failures": {
-     "2026-09-01|facility:FA00168785": 1,
-     "2026-09-01|facility:FA00168793": 1
-    }
-   },
-   "latest": "2026-08-31"
+   "latest": "2026-12-11"
   },
   "Frisco Health Dept": {
    "group": "DFW",
