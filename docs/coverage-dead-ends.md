@@ -156,7 +156,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Connecticut outside Chatham | Fairfield: monthly scanned PDFs; Naugatuck Valley and Northeast District: scanned reports. Candidates for reading images. | 2026-12-07 | 2027-01-07 |
 | Massachusetts outside Cambridge | Every town tried as a Tyler host and path; no Socrata sets. | 2026-12-03 | 2027-06-03 |
 | New Hampshire's 15 self-inspecting towns (Manchester, Nashua, Concord ...) | Publish nothing. | 2026-12-07 | 2027-06-07 |
-| Denver, Charlotte (outside the state set), Milwaukee legacy, Madison WI, Tacoma | No machine-readable source found (Charlotte and Milwaukee are covered by the NC and HealthSpace sources). | 2026-11-02 | 2027-02-02 |
+| Charlotte (outside the state set), Milwaukee legacy, Madison WI, Tacoma | No machine-readable source found (Charlotte and Milwaukee are covered by the NC and HealthSpace sources). | 2026-11-02 | 2027-02-02 |
 
 ## Built after being listed here
 
@@ -198,6 +198,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Prosper TX | 2026-12-12 | The town's monthly Development Services report PDFs: a score per visit since December 2022, dated to the month. |
 | Mount Pleasant TX | 2026-12-12 | The city's two score list PDFs (each place's latest visit; visits since December 2024). |
 | Galveston County TX | 2026-12-12 | The Health District's Salesforce search (scores only), every ZIP each week, cut answers split by street; history back to 2016. |
+| Denver CO | 2026-12-12 | The city's Accela site: an export of every food facility record plus one report PDF per inspection (filed since October 2024). Was listed here as "no machine-readable source". |
 | San Patricio County TX | 2026-12-12 | The county's monthly report PDF (Bell and Victoria's layout), replaced each month: history builds from the runs. |
 | Princeton TX | 2026-12-12 | The city's score report PDFs since 2021; rows with no address matched to a place by name. |
 | Corinth TX | 2026-12-12 | The city's yearly score PDF (2025 on). |
