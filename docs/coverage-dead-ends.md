@@ -58,7 +58,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Wylie TX | Yearly score PDFs, but robots.txt disallows the whole site. | 2026-12-12 | 2027-06-12 |
 | Duncanville TX | The food score page went away with the city's site move; the last scores seen were from February 2024. | 2026-12-12 | 2027-06-12 |
 | Grayson County TX (Sherman, Denison) | The county's grade directory PDF lists letters with no inspection dates; monthly lists appear only in the newspaper. | 2026-12-12 | 2027-03-12 |
-| Kerrville TX | Monthly letter PDFs in the city's Document Center, but the folder listing is reachable only through `/Admin/` paths robots.txt disallows. Needs another way to find the documents. | 2026-12-12 | 2027-03-12 |
+| Kerrville TX | Monthly letter-grade PDFs ('Restaurant-Scores---202303---March', document 42444) in the city's Document Center, but the folder listing is reachable only through `/Admin/` paths robots.txt disallows, and site search is disallowed too. Walking document ids 49553-49800 (filed 2026-10-16 to 12-10, one every 10 s) found no score report in that time, so they are not posted monthly now or are replaced in place. | 2026-12-12 | 2027-03-12 |
 | The Colony TX | One monthly PDF of names and scores with no addresses. | 2026-12-12 | 2027-03-12 |
 | Waxahachie TX | Nothing online. | 2026-12-12 | 2027-06-12 |
 | Granbury TX | News releases naming places, no addresses or scores table. | 2026-12-12 | 2027-06-12 |
