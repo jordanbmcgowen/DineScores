@@ -60,7 +60,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Waxahachie TX | Nothing online. | 2026-12-12 | 2027-06-12 |
 | Granbury TX | News releases naming places, no addresses or scores table. | 2026-12-12 | 2027-06-12 |
 | Brownsville, McAllen, Edinburg, Harlingen, Hidalgo County TX | Nothing online. | 2026-12-12 | 2027-06-12 |
-| Midlothian TX | Score PDFs turned on the page; readable, not built yet. | 2026-12-12 | 2027-01-12 |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
@@ -131,3 +130,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Greenville TX | 2026-12-12 | The city's score table (the county's page lists nothing): each place's latest visit, scores only. |
 | Fredericksburg / Gillespie County TX | 2026-12-12 | The health division's report site: every routine visit since 2022 with the inspector's words by item. |
 | Huntsville TX | 2026-12-12 | The city's monthly routine and re-inspection lists (PDF): the score and findings of every visit since December 2025, dated to the month. |
+| Midlothian TX | 2026-12-12 | The city's cumulative score report PDF (every visit since 2023). |
