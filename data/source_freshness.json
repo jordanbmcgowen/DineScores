@@ -1070,6 +1070,16 @@
    },
    "latest": "2026-12-05"
   },
+  "Santa Cruz County CA": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-09",
+    "records": 2799,
+    "status": "ok"
+   },
+   "latest": "2026-12-09"
+  },
   "Seattle": {
    "last_run": {
     "at": "2026-12-06",
@@ -1291,8 +1301,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T115448Z_weekly.jsonl.gz",
-  "counted_notes": 252,
+  "cache_file": "jev_20261212T130639Z_weekly.jsonl.gz",
+  "counted_notes": 129,
   "decide": [
    "hazard",
    "summary"
@@ -1303,51 +1313,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 7701,
-    "regex": 39189
+    "jev": 1738,
+    "regex": 12381
    },
    "summary": {
-    "jev": 42877,
-    "regex": 4013
+    "jev": 12957,
+    "regex": 1162
    }
   },
-  "distinct_texts": 37245,
-  "elapsed_s": 259.2,
+  "distinct_texts": 12402,
+  "elapsed_s": 141.6,
   "f_vs_regex": {
-   "agree": 8525,
-   "jev_only": 53,
-   "regex_only": 57
+   "agree": 2730,
+   "jev_only": 20,
+   "regex_only": 10
   },
-  "lines": 46890,
-  "lines_with_judgment": 46890,
+  "lines": 14119,
+  "lines_with_judgment": 14119,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 37,
-   "hazard_not_asked": 28894,
-   "hazard_verified_alone": 1423,
-   "input_tokens": 52801367,
-   "latency_max": 1.1722075939178467,
-   "latency_total": 509.43503499031067,
-   "lines_asked": 37222,
-   "lines_cached": 23,
+   "hazard_changed_on_verify": 9,
+   "hazard_not_asked": 10422,
+   "hazard_verified_alone": 454,
+   "input_tokens": 16891241,
+   "latency_max": 0.7556610107421875,
+   "latency_total": 228.4212248325348,
+   "lines_asked": 12394,
+   "lines_cached": 8,
    "lines_fallback": 0,
-   "lines_judged": 37222,
+   "lines_judged": 12394,
    "mode": "decide",
-   "output_tokens": 13988964,
+   "output_tokens": 4583702,
    "questions_asked": {
     "category": 0,
-    "hazard": 8328,
-    "summary": 37222
+    "hazard": 1972,
+    "summary": 12394
    },
    "request_failures": 0,
-   "requests": 4525
+   "requests": 1487
   },
   "record_errors": 0,
-  "records": 8982,
-  "records_with_violations": 8635,
+  "records": 2799,
+  "records_with_violations": 2760,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4428,6 +4438,10 @@
   "Santa Cruz County AZ Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-10"
+  },
+  "Santa Cruz County Environmental Health": {
+   "group": "Santa Cruz County CA",
+   "latest": "2026-12-09"
   },
   "Sawyer County Health and Human Services (WI)": {
    "group": "HealthSpace Wisconsin",
