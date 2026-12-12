@@ -44,7 +44,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Irving TX | Live page behind a Cloudflare challenge; the ArcGIS layers are abandoned snapshots. | 2026-12-11 | 2027-03-11 |
 | Grand Prairie TX | Letter grades only, no ids or dates, not updated. | 2026-12-11 | 2027-03-11 |
 | Pearland TX | www.pearlandtx.gov answers an Akamai "Access Denied" 403 to a cloud container and its GIS host does not answer: a bot block, not worked around. | 2026-12-12 | 2027-03-12 |
-| Longview TX | The city's WebLink archive has weekly and monthly grade PDFs that read fine, but letters only (A-D, no score). Waiting on Jordan's call on letter-only grading (Rockwall's rule). | 2026-12-12 | 2027-01-12 |
 | South Plains TX (Lamesa, Seminole; MHD `tx_southplains`) | Started publishing 2026-11-30: 6 rows in 30 days, scores that look like demerits. Sample again once there are a month of rows. | 2026-12-12 | 2027-01-12 |
 | Texas MHD slugs `mptx`, `tda`, `tx-dallas-county` | Slugs exist and answered no rows in 30 days. | 2026-12-12 | 2027-03-12 |
 | Ennis TX | `ennistx.gov/FoodInspectionsScore` lists name, score and date only: no address, so a place cannot be placed or told from a namesake. | 2026-12-12 | 2027-03-12 |
@@ -118,3 +117,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | San Angelo TX | 2026-12-12 | The city's monthly grade list PDF (each area's latest visit; February to November 2026 read). |
 | Midland TX | 2026-12-12 | The Health Department's Inspect2Go portal (live since February 2026): one report PDF per routine visit, the inspector's words by item. |
 | Anna TX | 2026-12-12 | The city's Inspect2Go portal (Burleson's software, visits since March 2021): one report PDF per routine visit, the inspector's words by item. |
+| Longview TX | 2026-12-12 | The city's monthly and weekly letter-grade report PDFs (Laserfiche archive): letters only, graded at the middle of each band like Rockwall (Jordan's call, 2026-12-12). |
