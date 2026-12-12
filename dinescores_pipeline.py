@@ -40149,6 +40149,246 @@ def fetch_flower_mound(since_date=None, limit=None):
     return records
 
 
+# ─── ROCKWALL, TX (the city's inspection map: letter grades) ─────────────────
+# The City of Rockwall's Health Services inspects every food establishment in
+# town (Rockwall County has no program of its own for the city). Its
+# Restaurant Health Inspection Scores dashboard (rockwall.maps.arcgis.com,
+# dashboard 7f8da2e82d564a94b595789f11eb85dc) draws one ArcGIS layer, read
+# here through the web map item that names it (RKW_WEBMAP_ITEM; RKW_LAYER is
+# the URL it named on 2026-12-12, used when the item cannot be read): one row
+# per food permit currently active (200 on 2026-12-12), with the permit's
+# Cityworks case number ('FSI-00564'), name, street, a cuisine type, a point,
+# and two slots a year from 2020 to 2040, 'Inspection<n>_<year>' holding
+# '<letter> — <YYYY-MM-DD>' (or ' — ' when empty) and 'InspectionFile<n>_
+# <year>' the report PDF's address on www.rockwall.com. The slots are the
+# routine inspections (the reports say "Routine"); follow-ups are not listed.
+# The layer carries the city's LETTER only. The report PDFs print the score
+# ('10/90/A': demerits, 100 - demerits, letter, on the Texas form), but the
+# city's web application firewall refuses automated downloads of them, so
+# they are never read: the PDF is only the record's official link, which a
+# reader's browser opens. The city's letters use DineScores' bands (A 90-100,
+# B 80-89, C 70-79, D 60-69: 10/90/A, 18/82/B, 15/85/B on the reports), so a
+# letter ships as the middle of its band (RKW_LETTER_SCORE: A 95, B 85, C 75,
+# D 65, as South Carolina's letters shipped before its reports were read;
+# owner to confirm), `original_score` None and `results` 'Grade <letter>'. A
+# letter the table does not know raises: a skipped F would leave the place on
+# its better grade. 1,863 inspections on 2026-12-12: A 1,236, B 542, C 83,
+# D 2.
+# The layer is read whole every run (it is small) and the inspections dated
+# in the window ship, never later than RKW_REREAD_DAYS ago, from
+# RKW_HISTORY_START. Nothing is held. A place that closes drops off the layer;
+# what was shipped stays. Rows are repeated now and then (5013 Coffee three
+# times): an exact duplicate ships once. Names are the city's in capitals;
+# a leading '(TA) ' (the travel centre on S Goliad) moves to the end and a
+# legal suffix (', LLC', ', INC') goes. Food trailers, trucks and a vending
+# canteen go by name; schools and the like would ship tagged
+# (none on the layer). No ZIP; the layer's point is the pin.
+RKW_GROUP = 'Rockwall TX'
+RKW_SOURCE = 'City of Rockwall Health Services'
+RKW_WEBMAP_ITEM = 'e73b18daab52470ca98bad1f5d555a3e'
+RKW_WEBMAP_DATA = ('https://rockwall.maps.arcgis.com/sharing/rest/content/items/'
+                   + RKW_WEBMAP_ITEM + '/data')
+RKW_LAYER = ('https://utility.arcgis.com/usrsvcs/servers/b563ef7a6db849caa48ae0bab6ef094e/'
+             'rest/services/FoodInspections/FeatureServer/0')
+RKW_LAYER_TITLE_RE = re.compile(r'restaurant|food\s*inspection', re.I)
+RKW_FIELDS = ('RestaurantName', 'Address', 'InspectionCaseNumber', 'Type')
+RKW_SLOT_RE = re.compile(r'^Inspection([12])_(20\d\d)$')
+RKW_VALUE_RE = re.compile(r'^([A-Z])\s*[—–-]+\s*(\d{4})-(\d{2})-(\d{2})$')
+RKW_EMPTY_RE = re.compile(r'^[\s—–-]*$')
+RKW_LETTER_SCORE = {'A': 95, 'B': 85, 'C': 75, 'D': 65}
+RKW_HISTORY_START = '2020-01-01'
+RKW_REREAD_DAYS = 60
+RKW_TEST_WINDOW_DAYS = 365
+RKW_MIN_ROWS = 120                     # 200 permits on 2026-12-12; fewer is a broken layer
+RKW_UNREAD_MAX = 10                    # slots whose value does not read before the fetch raises
+RKW_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:food (?:trailer|truck)s?|mobile|concessions?|vending|canteen|catering)\b', re.I)
+RKW_LEADING_TAG_RE = re.compile(r'^\((TA)\)\s*(.+)$')
+RKW_LEGAL_SUFFIX_RE = re.compile(r',\s*(?:L\.?L\.?C|INC|CORP|LTD)\.?$', re.I)
+
+
+def _rkw_layer_url():
+    """The restaurants layer the city's web map names today, else RKW_LAYER."""
+    try:
+        data = _dfw_hole_get(RKW_WEBMAP_DATA, params={'f': 'json'}, label='Rockwall web map')
+    except Exception as e:
+        log.warning(f"  {RKW_GROUP}: web map unreadable ({e}); using the layer named on 2026-12-12")
+        return RKW_LAYER
+    for layer in (data.get('operationalLayers') or []) if isinstance(data, dict) else []:
+        url = str((layer or {}).get('url') or '')
+        if RKW_LAYER_TITLE_RE.search(str(layer.get('title') or '')) and '/FeatureServer/' in url:
+            return url.rstrip('/')
+    log.warning(f"  {RKW_GROUP}: the web map names no restaurants layer; using the layer named on 2026-12-12")
+    return RKW_LAYER
+
+
+def _rkw_name(raw):
+    """'(TA) BURGER KING' -> 'Burger King (TA)', 'COTTON PATCH CAFE, INC' ->
+    'Cotton Patch Cafe', 'SONIC DRIVE - IN' -> 'Sonic Drive-In'; capitals
+    title-cased, '( S.Goliad)' -> '(S.Goliad)'."""
+    name = ' '.join(str(raw or '').split())
+    m = RKW_LEADING_TAG_RE.match(name)
+    if m:
+        name = f'{m.group(2)} ({m.group(1)})'
+    name = RKW_LEGAL_SUFFIX_RE.sub('', name)
+    name = re.sub(r'\bdrive\s*-\s*in\b', 'DRIVE-IN', name, flags=re.I)
+    name = re.sub(r'\(\s+', '(', re.sub(r'\s+\)', ')', name))
+    title = _wm_title(name)
+    title = re.sub(r'\bMc([a-z])', lambda m: 'Mc' + m.group(1).upper(), title)
+    return re.sub(r'\(Ta\)$', '(TA)', title)
+
+
+def _rkw_report_url(raw):
+    """The report PDF's address with its spaces and marks percent-encoded."""
+    url = ' '.join(str(raw or '').split())
+    if not url.lower().startswith('https://'):
+        return ''
+    return quote(url, safe=':/')
+
+
+def fetch_rockwall(since_date=None, limit=None):
+    """
+    Fetch Rockwall, TX routine inspections from the city's inspection map
+    layer (see the section notes): every permit row is read each run and the
+    inspections dated in the window ship. With a since_date the window never
+    starts later than RKW_REREAD_DAYS ago; without one, the last
+    RKW_TEST_WINDOW_DAYS when `limit` is set, else everything from
+    RKW_HISTORY_START. Returns oldest-first records; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        floor = (datetime.now() - timedelta(days=RKW_REREAD_DAYS)).strftime('%Y-%m-%d')
+        since = min(requested, floor)
+    else:
+        since = ((datetime.now() - timedelta(days=RKW_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else RKW_HISTORY_START)
+    since = max(since, RKW_HISTORY_START)
+    today = datetime.now().strftime('%Y-%m-%d')
+    log.info(f"Fetching {RKW_GROUP} data (since={since}"
+             + (f", widened from {requested} by the {RKW_REREAD_DAYS}-day re-read margin"
+                if requested and since != requested else '') + f", limit={limit})")
+    if _past_deadline():
+        _set_group_status(RKW_GROUP, 'skipped', 'fetch deadline reached before the layer was read')
+        return []
+    layer = _rkw_layer_url()
+    expected = _tx_layer_count(layer, '1=1', RKW_GROUP)
+    try:
+        rows = _arcgis_query_all(layer, where='1=1', out_fields='*', page_size=1000, strict=True,
+                                 object_id_field='OBJECTID_1')
+    except Exception as e:
+        raise RuntimeError(f'{RKW_GROUP}: layer unreadable ({e}); nothing shipped') from e
+    if len(rows) < expected:
+        raise RuntimeError(f'{RKW_GROUP}: read {len(rows)} of {expected} rows; not shipping a partial layer')
+    if len(rows) < RKW_MIN_ROWS:
+        raise RuntimeError(f'{RKW_GROUP}: only {len(rows)} permits on the layer (under {RKW_MIN_ROWS}); '
+                           f'not shipping')
+    log.info(f"  {RKW_GROUP}: {len(rows)} permits on the layer")
+
+    built, seen, newest = [], set(), ''
+    skipped, unread, letters = defaultdict(int), [], defaultdict(int)
+    for f in rows:
+        a = f.get('attributes') if isinstance(f, dict) else None
+        if not isinstance(a, dict) or any(k not in a for k in RKW_FIELDS):
+            raise RuntimeError(f'{RKW_GROUP}: a row lacks the layer fields {RKW_FIELDS}; '
+                               f'the layer changed, not shipping')
+        slots = [(k, RKW_SLOT_RE.match(k)) for k in a]
+        slots = [(k, m) for k, m in slots if m]
+        if not slots:
+            raise RuntimeError(f'{RKW_GROUP}: a row has no Inspection<n>_<year> fields; the layer changed')
+        case = ' '.join(str(a.get('InspectionCaseNumber') or '').split()).upper()
+        raw_name = ' '.join(str(a.get('RestaurantName') or '').split())
+        address = _wm_address(a.get('Address'))
+        name = _rkw_name(raw_name)
+        geometry = f.get('geometry') if isinstance(f.get('geometry'), dict) else {}
+        lon, lat = _dfw_hole_coord(geometry.get('x')), _dfw_hole_coord(geometry.get('y'))
+        if lon is None or lat is None:
+            lon = lat = None
+        for key, m in sorted(slots, key=lambda km: (km[1].group(2), km[1].group(1))):
+            value = ' '.join(str(a.get(key) or '').split())
+            if RKW_EMPTY_RE.match(value):
+                continue
+            vm = RKW_VALUE_RE.match(value)
+            if not vm:
+                unread.append(f'{case} {key}={value!r}')
+                continue
+            letter = vm.group(1)
+            try:
+                insp_date = datetime(int(vm.group(2)), int(vm.group(3)), int(vm.group(4))).strftime('%Y-%m-%d')
+            except ValueError:
+                unread.append(f'{case} {key}={value!r}')
+                continue
+            if letter not in RKW_LETTER_SCORE:
+                raise RuntimeError(f'{RKW_GROUP}: letter {letter!r} on {case} {insp_date} is not in '
+                                   f'RKW_LETTER_SCORE; not shipping until it is added')
+            if insp_date > today:
+                skipped['dated in the future'] += 1
+                continue
+            newest = max(newest, insp_date)
+            if insp_date < since:
+                continue
+            content = (case, raw_name.upper(), address.upper(), insp_date, letter)
+            if content in seen:
+                skipped['exact duplicate row'] += 1
+                continue
+            seen.add(content)
+            if not name or not address or not case:
+                skipped['no name, address or case number'] += 1
+                continue
+            kind = institution_kind(name, state='TX')
+            if RKW_EXCLUDED_NAME_RE.search(name):
+                skipped['food trailer, truck or concession (by name)'] += 1
+                continue
+            if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+                skipped['institutional kitchen (by name)'] += 1
+                continue
+            score = RKW_LETTER_SCORE[letter]
+            letters[letter] += 1
+            report = _rkw_report_url(a.get(f'InspectionFile{m.group(1)}_{m.group(2)}'))
+            rec = {
+                'name': name,
+                'address': address,
+                'city': 'Rockwall',
+                'state': 'TX',
+                'zip': '',
+                'latitude': lat,
+                'longitude': lon,
+                'inspection_date': insp_date,
+                'original_score': None,                       # the city publishes the letter only
+                'risk_score': score,                          # the middle of the letter's band
+                'priority_violations': 0,
+                'priority_foundation_violations': 0,
+                'core_violations': 0,
+                'total_violations': 0,
+                'violations': [],
+                'inspection_type': 'Routine',
+                'results': f'Grade {letter}',
+                'source': RKW_SOURCE,
+                # the inspection's own report PDF, else the permit's row on the layer
+                'source_url': report or arcgis_record_url(layer, f'InspectionCaseNumber={_sql_str(case)}'),
+                'source_id': f"rkw_{case}_{insp_date.replace('-', '')}",
+                'metro': 'DFW',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            built.append((case, insp_date, (score, letter), rec))
+    if len(unread) > RKW_UNREAD_MAX:
+        raise RuntimeError(f'{RKW_GROUP}: {len(unread)} inspection slots do not read '
+                           f'(e.g. {unread[:3]}); the layer changed, not shipping')
+    if unread:
+        log.warning(f"  {RKW_GROUP}: {len(unread)} inspection slots do not read, skipped: {unread}")
+        skipped['slot does not read'] += len(unread)
+    if skipped:
+        log.info(f"  {RKW_GROUP}: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(RKW_GROUP, newest)
+    log.info(f"{RKW_GROUP}: {len(records)} inspections of {len(rows)} permits "
+             f"(letters {dict(letters)}, newest {newest or 'n/a'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -45357,6 +45597,7 @@ def main():
             (('brazos', 'bryan', 'collegestation'), BRZ_GROUP, fetch_brazos),
             (('burleson',), BUR_GROUP, fetch_burleson),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
+            (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('sugarland',), SGL_GROUP, fetch_sugar_land),
             (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
