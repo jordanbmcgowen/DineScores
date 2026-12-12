@@ -707,6 +707,16 @@
    },
    "latest": "2026-12-02"
   },
+  "Merced County CA": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-10",
+    "records": 1173,
+    "status": "ok"
+   },
+   "latest": "2026-12-10"
+  },
   "Mesquite": {
    "last_run": {
     "at": "2026-12-10",
@@ -1221,7 +1231,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T030837Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261212T031611Z_weekly.jsonl.gz",
+  "counted_notes": 22,
   "decide": [
    "hazard",
    "summary"
@@ -1232,51 +1243,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1172,
-    "regex": 3854
+    "jev": 347,
+    "regex": 1959
    },
    "summary": {
-    "jev": 4653,
-    "regex": 373
+    "jev": 2029,
+    "regex": 277
    }
   },
-  "distinct_texts": 4711,
-  "elapsed_s": 77.9,
+  "distinct_texts": 2157,
+  "elapsed_s": 58.1,
   "f_vs_regex": {
-   "agree": 1634,
+   "agree": 765,
    "jev_only": 1,
-   "regex_only": 12
+   "regex_only": 3
   },
-  "lines": 5026,
-  "lines_with_judgment": 5026,
+  "lines": 2306,
+  "lines_with_judgment": 2306,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 2,
-   "hazard_not_asked": 3402,
-   "hazard_verified_alone": 178,
-   "input_tokens": 7135493,
-   "latency_max": 0.41239166259765625,
-   "latency_total": 64.57296323776245,
-   "lines_asked": 4701,
-   "lines_cached": 10,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 1732,
+   "hazard_verified_alone": 40,
+   "input_tokens": 2933497,
+   "latency_max": 0.4100208282470703,
+   "latency_total": 38.163976192474365,
+   "lines_asked": 2157,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 4701,
+   "lines_judged": 2157,
    "mode": "decide",
-   "output_tokens": 1785772,
+   "output_tokens": 787961,
    "questions_asked": {
     "category": 0,
-    "hazard": 1299,
-    "summary": 4701
+    "hazard": 425,
+    "summary": 2157
    },
    "request_failures": 0,
-   "requests": 570
+   "requests": 220
   },
   "record_errors": 0,
-  "records": 2446,
-  "records_with_violations": 1647,
+  "records": 1173,
+  "records_with_violations": 769,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3444,6 +3455,10 @@
   "Mendocino County Environmental Health": {
    "group": "Mendocino County CA",
    "latest": "2026-12-02"
+  },
+  "Merced County Environmental Health": {
+   "group": "Merced County CA",
+   "latest": "2026-12-10"
   },
   "Mercer County WV Health Dept": {
    "group": "MHD West Virginia counties",
