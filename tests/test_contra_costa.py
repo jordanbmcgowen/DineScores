@@ -239,6 +239,40 @@ class ContraCostaReportTest(unittest.TestCase):
         self.assertEqual([r['irg'] for r, _ in by_fac['FA0000001'][1]], [REP['irg']])
 
 
+class ContraCostaHoldTest(unittest.TestCase):
+    """A report its history disagrees with reads the same way next week: it
+    is logged, never held (the 2025 backfill pinned the county at
+    2025-02-02 that way). A report that does not download still holds."""
+
+    def test_only_a_failed_download_holds(self):
+        import requests
+        from unittest import mock
+        fac = dict(FAC, history=[dict(FAC['history'][0], items=2),
+                                 {'date': '2026-11-12', 'type': 'Routine Inspection', 'kind': 'routine',
+                                  'items': 0, 'majors': 0, 'placard': 'Green'}])
+        mismatched = dict(REP)
+        lost = dict(REP, irg='0A1B2C3D-0000-4000-8000-000000000009', date='2026-11-12')
+        full = dict(fac, reports=[mismatched, lost])
+        row = {'name': fac['name'], 'street': fac['street'], 'zip': fac['zip']}
+        report = _routine_report()
+
+        def pdf(irg):
+            if irg == lost['irg']:
+                raise requests.ConnectionError('reset')
+            return report
+        holds = {}
+        with mock.patch.multiple(dp, CCEH_ZIPS=('94553',), CCEH_MIN_FACILITIES=0, CCEH_REREAD_PAUSE=0,
+                                 _cceh_list_zip=lambda z: [row], _cceh_open=lambda r: [(fac, 'page')],
+                                 _cceh_full=lambda page: page, _cceh_facility=lambda page: full,
+                                 _cceh_pdf=pdf, _FRESHNESS_HOLDS=holds, _FETCH_DEADLINE=None), \
+                self.assertLogs(dp.log, 'WARNING') as logs:
+            out = dp.fetch_contra_costa(since_date='2026-11-01')
+        self.assertEqual(out, [])
+        self.assertEqual(sorted(holds.get(dp.CCEH_SOURCE, {})), [f"2026-11-12|{lost['irg']}"])
+        self.assertTrue(any("does not read: 4 items against the history's 2" in m for m in logs.output))
+        dp._GROUP_STATUS.pop(dp.CCEH_GROUP, None)
+
+
 def _r(date, kind, placard='', closed=False, reopened=False, not_health=False):
     return ({'irg': date + kind, 'date': date, 'kind': kind},
             {'placard': placard, 'closed': closed, 'reopened': reopened, 'not_health': not_health})
