@@ -1575,16 +1575,16 @@
   "sanantonio": {
    "last_run": {
     "at": "2026-12-12",
-    "detail": "source's own newest row is 2026-04-30 (226d old); nothing newer published; Metro Health moved to a new platform on 2026-11-16 and posts nothing newer on this portal",
-    "latest": "2026-04-30",
-    "records": 3585,
+    "detail": "source's own newest row is 2026-08-31 (103d old); nothing newer published; Metro Health moved to a new platform on 2026-11-16 and posts nothing newer on this portal",
+    "latest": "2026-08-31",
+    "records": 3784,
     "status": "ok"
    },
    "latest": "2026-11-10"
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T194902Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261212T214615Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1595,51 +1595,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2028,
-    "regex": 5473
+    "jev": 2443,
+    "regex": 6850
    },
    "summary": {
-    "jev": 6849,
-    "regex": 652
+    "jev": 8483,
+    "regex": 810
    }
   },
-  "distinct_texts": 7064,
-  "elapsed_s": 115.8,
+  "distinct_texts": 8780,
+  "elapsed_s": 121.2,
   "f_vs_regex": {
-   "agree": 2076,
-   "jev_only": 5,
-   "regex_only": 51
+   "agree": 2398,
+   "jev_only": 11,
+   "regex_only": 44
   },
-  "lines": 7501,
-  "lines_with_judgment": 7501,
+  "lines": 9293,
+  "lines_with_judgment": 9293,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 8,
-   "hazard_not_asked": 4771,
-   "hazard_verified_alone": 342,
-   "input_tokens": 10484626,
-   "latency_max": 0.4900243282318115,
-   "latency_total": 106.65324330329895,
-   "lines_asked": 6803,
-   "lines_cached": 261,
+   "hazard_changed_on_verify": 23,
+   "hazard_not_asked": 6004,
+   "hazard_verified_alone": 489,
+   "input_tokens": 12951624,
+   "latency_max": 0.29242372512817383,
+   "latency_total": 140.56178402900696,
+   "lines_asked": 8387,
+   "lines_cached": 393,
    "lines_fallback": 0,
-   "lines_judged": 6803,
+   "lines_judged": 8387,
    "mode": "decide",
-   "output_tokens": 2634370,
+   "output_tokens": 3266790,
    "questions_asked": {
     "category": 0,
-    "hazard": 2032,
-    "summary": 6803
+    "hazard": 2383,
+    "summary": 8387
    },
    "request_failures": 0,
-   "requests": 909
+   "requests": 1188
   },
   "record_errors": 0,
-  "records": 3585,
-  "records_with_violations": 2132,
+  "records": 3784,
+  "records_with_violations": 2453,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
