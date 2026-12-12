@@ -38950,16 +38950,17 @@ def _acr_report(pdf):
     (from, to) ISO dates from the page header, or ('', '')."""
     pages = _oc_pdf_text_rows(pdf)
     period = ('', '')
-    city, est, visit = '', None, None
+    city, est, visit, last = '', None, None, None
     order, visits = [], {}
 
     def key_of(v):
         return (v['city'].lower(), v['name'].lower(), v['street'].lower(), v['date'], v['type'].lower())
 
     def close_visit():
-        nonlocal visit
+        nonlocal visit, last
         if visit is None:
             return
+        last = visit
         k = key_of(visit)
         if k in visits:
             prev = visits[k]
@@ -39013,6 +39014,9 @@ def _acr_report(pdf):
                     visit['paragraphs'].append(_acr_join(left))     # "PERMIT WITHHELD"
                     para, last_y = None, None
                     continue
+                if not right and visit is not None and _acr_join(left).lower() == city.lower():
+                    para, last_y = None, None                       # the city repeated atop a page:
+                    continue                                        # the visit goes on below it
                 if not right:                                       # a city heading
                     close_visit()
                     city, est, para = _acr_join(left), None, None
@@ -39037,7 +39041,15 @@ def _acr_report(pdf):
                 est['street'] = street
                 continue
             if visit is None:
-                continue
+                # A visit cut by a page break: the next page repeats the city
+                # and establishment headings with no visit row and goes on
+                # with the rest of its notes or its cited items.
+                if bold0 or est is None or last is None or (city.lower(), est['name'].lower(), est['street'].lower(),
+                                                   est['zip']) != (last['city'].lower(), last['name'].lower(),
+                                                                   last['street'].lower(), last['zip']):
+                    continue
+                visit = dict(last, score=None, items=[], paragraphs=[], items_marked=False, bad_rows=0)
+                para, last_y = None, None
             if not bold0 and x0 >= ACR_ITEM_X:                       # a cited item, or '-'
                 para = None
                 visit['items_marked'] = True
@@ -39858,6 +39870,13 @@ def _brz_report(pdf, pages=None):
     return rep, ''
 
 
+def _brz_city(text):
+    """The town as the other records spell it: 'BRYAN' and 'bryan' are
+    'Bryan' (a lower-case one listed the town twice in the city list)."""
+    city = _tp_title(text)
+    return city.title() if city.islower() else city
+
+
 def _brz_record(est, insp, rep, url):
     """The inspection record of a read routine report, or (None, why)."""
     if not re.match(r'^routine$', rep['purpose'] or '', re.I):
@@ -39889,7 +39908,7 @@ def _brz_record(est, insp, rep, url):
     _score, pv, pfv, cv = calc_risk_score(violations)
     name = _up_name(est.get('name') or rep['name'])
     rec = {
-        'name': name, 'address': _tp_title(street), 'city': _tp_title(am.group(2)),
+        'name': name, 'address': _tp_title(street), 'city': _brz_city(am.group(2)),
         'state': 'TX', 'zip': am.group(3) or '', 'latitude': None, 'longitude': None,
         'inspection_date': rep['date'],
         'original_score': rep['score'], 'risk_score': rep['score'],

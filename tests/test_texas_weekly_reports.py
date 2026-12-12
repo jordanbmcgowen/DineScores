@@ -248,6 +248,90 @@ class ParagraphTest(unittest.TestCase):
         self.assertEqual(len(paras), 3)
 
 
+class PageBreakTest(unittest.TestCase):
+    """A visit cut by a page break goes on below the next page's repeated
+    headings (rows as `_oc_pdf_text_rows` gives them: (y, x, bold, text))."""
+
+    HEAD = [[(762.0, 36, False, 'Bell County Public Health District')],
+            [(747.1, 39, False, 'Inspections Between (inclusive):'), (747.1, 214, False, '7/14/2024 and 7/20/2024')]]
+
+    def _read(self, pages):
+        with mock.patch.object(dp, '_oc_pdf_text_rows', return_value=pages):
+            visits, _period = dp._acr_report(b'')
+        return visits
+
+    def test_2024_layout_repeats_city_and_establishment(self):
+        page1 = self.HEAD + [
+            [(712.5, 36, True, 'KILLEEN')],
+            [(673.8, 39, True, 'POPEYES #1234'), (673.8, 319, True, '1201 W VETERANS MEMORIAL BLVD 76541')],
+            [(645.0, 45, True, '2/18/2025'), (645.0, 131, True, 'Routine'), (645.0, 319, True, '85')],
+            [(631.6, 39, False, 'Hand sink blocked by a cart.')],
+            [(613.7, 56, False, 'Handwashing sinks, supplied and accessible - 2')],
+        ]
+        page2 = self.HEAD + [
+            [(712.5, 36, True, 'KILLEEN')],
+            [(673.8, 39, True, 'POPEYES #1234'), (673.8, 319, True, '1201 W VETERANS MEMORIAL BLVD 76541')],
+            [(660.0, 56, False, 'Proper cold holding temperatures - 3')],
+            [(645.0, 56, False, 'Food contact surfaces clean - 3')],
+            [(630.0, 56, False, 'Floors, walls and ceilings clean - 1')],
+            [(615.0, 56, False, 'Plumbing installed - 1')],
+            [(600.0, 56, False, 'Toilet facilities - 2')],
+            [(585.0, 56, False, 'Garbage and refuse - 1')],
+            [(570.0, 56, False, 'Lighting - 1')],
+            [(555.0, 56, False, 'Ventilation hoods - 1')],
+        ]
+        visits = self._read([page1, page2])
+        self.assertEqual(len(visits), 1)
+        v = visits[0]
+        self.assertEqual(v['score'], 85)
+        self.assertEqual(sum(p for _t, p in v['items']), 15)
+        self.assertEqual(v['bad_rows'], 0)
+
+    def test_2026_layout_repeats_the_city_only(self):
+        page1 = self.HEAD + [
+            [(712.5, 36, True, 'TEMPLE')],
+            [(673.8, 39, True, 'ASIAN BUFFET'), (673.8, 319, True, '91')],
+            [(660.3, 44, True, '3010 S 31ST ST 76502')],
+            [(645.0, 45, True, '10/20/2026'), (645.0, 131, True, 'Routine')],
+            [(631.6, 39, False, '1. Raw chicken stored above ready-to-eat food in the walk-in.')],
+        ]
+        page2 = self.HEAD + [
+            [(712.5, 36, True, 'TEMPLE')],
+            [(660.0, 39, False, '2. Sanitizer bucket at 0 ppm.')],
+            [(645.0, 56, False, 'Food separated and protected - 2')],
+            [(630.0, 56, False, 'Proper use of sanitizer - 2')],
+        ]
+        visits = self._read([page1, page2])
+        self.assertEqual(len(visits), 1)
+        v = visits[0]
+        self.assertEqual(v['score'], 91)
+        self.assertEqual(len(v['items']), 2)
+        self.assertTrue(any(p.startswith('2. Sanitizer') for p in v['paragraphs']))
+
+    def test_rows_under_another_establishment_do_not_join_the_last_visit(self):
+        page1 = self.HEAD + [
+            [(712.5, 36, True, 'TEMPLE')],
+            [(673.8, 39, True, 'ASIAN BUFFET'), (673.8, 319, True, '1 MAIN ST 76502')],
+            [(645.0, 45, True, '10/20/2026'), (645.0, 131, True, 'Routine'), (645.0, 319, True, '98')],
+            [(630.0, 56, False, 'Proper use of sanitizer - 2')],
+        ]
+        page2 = self.HEAD + [
+            [(712.5, 36, True, 'TEMPLE')],
+            [(673.8, 39, True, 'TACO SHOP'), (673.8, 319, True, '9 ELM ST 76502')],
+            [(660.0, 56, False, 'Food separated and protected - 2')],
+        ]
+        visits = self._read([page1, page2])
+        self.assertEqual([(v['name'], len(v['items'])) for v in visits], [('ASIAN BUFFET', 1)])
+
+
+class BrazosCityTest(unittest.TestCase):
+
+    def test_town_spelled_in_any_case_reads_as_the_others(self):
+        self.assertEqual(dp._brz_city('bryan'), 'Bryan')
+        self.assertEqual(dp._brz_city('BRYAN'), 'Bryan')
+        self.assertEqual(dp._brz_city('College Station'), 'College Station')
+
+
 class WiringTest(unittest.TestCase):
 
     def test_sunday_refresh_reads_them(self):
