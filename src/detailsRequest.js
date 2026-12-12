@@ -143,6 +143,15 @@ export const DETAILS_SOURCES = [
     url: 'https://midlothiantx.justfoia.com/publicportal/home/newrequest',
   },
   {
+    // Celina's score page (Inspector A): every place on one page, scores only
+    sources: ['City of Celina Health Inspections'],
+    urlPrefix: 'https://app.myinspectora.com/ia/public/e5c2a5a6-',
+    how: 'request',
+    agency: 'the City of Celina',
+    channel: 'a public information request',
+    url: 'https://celinatx.justfoia.com/publicportal/home/newrequest',
+  },
+  {
     sources: ['City of Greenville Public Health'],
     urlPrefix: 'https://www.greenvilletx.gov/440/',
     how: 'request',

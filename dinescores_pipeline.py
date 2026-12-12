@@ -44287,6 +44287,141 @@ def fetch_midlothian(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── CELINA, TX (the city's Inspector A score page) ─────────────────────────
+# The City of Celina (Collin and Denton counties) inspects its own food
+# businesses and links its scores from its Health & Food Safety page
+# (celina-tx.gov/1339) to a public page on its inspection vendor's site,
+# app.myinspectora.com ("Inspector A"; no robots.txt, no session): one plain
+# HTML table, a row per permit with the name, the street (no town or ZIP),
+# the current score with its letter ('97 A'), the date of that inspection,
+# the previous score and its date. The score is the city's 0-100 (100 - the
+# Texas form's 3 / 2 / 1 point items) and ships as it is; no finding is
+# published (the card links the city's JustFOIA portal,
+# src/detailsRequest.js). A row with no score is a permit not inspected yet.
+# The whole page is read every run and both visits of a row ship when they
+# fall in the window, so history builds from the runs (a place inspected
+# twice between two runs loses the earlier visit, as on Garland's layer).
+# A location the street repeats is cut ('7-Eleven - 1513 S Preston' at 1513
+# S Preston); pharmacies, dollar stores and the like go by name
+# (_citytbl_name_ships); schools, child care and the hospital ship tagged.
+# Every record is Celina, metro 'DFW', geocoded. A page whose table header
+# changed, or with under CEL_MIN_ROWS scored rows, raises; nothing is held.
+CEL_GROUP = 'Celina TX'
+CEL_SOURCE = 'City of Celina Health Inspections'
+CEL_PAGE = 'https://app.myinspectora.com/ia/public/e5c2a5a6-b9da-4eaf-9d72-76c569f3cfa8/'
+CEL_HEADER = ('name', 'address', 'current score', 'last inspected', 'previous score',
+              'previously inspected')
+CEL_REREAD_DAYS = 120
+CEL_TEST_WINDOW_DAYS = 365
+CEL_MIN_ROWS = 30                      # 51 scored rows on 2026-12-12
+CEL_SCORE_RE = re.compile(r'(\d{1,3})(?:\s*[A-DF])?')
+
+
+def _cel_score(cell):
+    """'97 A' -> 97; None for a blank or unreadable cell."""
+    m = CEL_SCORE_RE.fullmatch(' '.join(str(cell or '').split()))
+    if not m or not 30 <= int(m.group(1)) <= 100:
+        return None
+    return int(m.group(1))
+
+
+def _cel_name(raw, street):
+    """The row's name (_citytbl_name), with a ' - <location>' tail cut when
+    the street repeats it ('7-Eleven - 1513 S Preston' at 1513 S Preston,
+    'Starbucks - Preston' at 1255 S Preston); 'McDonald's - The Grove' stays."""
+    name = _citytbl_name(raw)
+    m = re.match(r'^(?P<head>.*?\S)\s+-\s+(?P<tail>\S.*)$', name)
+    if m:
+        tail, st = _mlo_tokens(m.group('tail')), _mlo_tokens(street)
+        if tail and all(t in st for t in tail):
+            name = m.group('head').strip()
+    return name
+
+
+def fetch_celina(since_date=None, limit=None):
+    """
+    Fetch the City of Celina's inspection scores from its public score page
+    (see the section notes): the whole table every run, each row's current
+    and previous visit shipped when in the window. With a since_date the
+    window never starts later than CEL_REREAD_DAYS ago; without one, the last
+    CEL_TEST_WINDOW_DAYS when `limit` is set (test mode), else every visit
+    the page shows. Oldest first.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10],
+                    (datetime.now() - timedelta(days=CEL_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=CEL_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else '2000-01-01')
+    log.info(f"Fetching {CEL_GROUP} data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(CEL_GROUP, 'skipped', 'fetch deadline reached before the page was read')
+        return []
+    page = _citytbl_get(CEL_PAGE, CEL_GROUP)
+    rows = _citytbl_rows(page, CEL_HEADER)
+    if rows is None:
+        raise RuntimeError(f'{CEL_GROUP}: no table with the header {CEL_HEADER} on {CEL_PAGE}; not shipping')
+    built, newest, scored = [], '', 0
+    skipped = collections_Counter()
+    for row in rows:
+        row = row + [''] * 6
+        raw_name, raw_street = row[0], row[1]
+        visits = []
+        for score_cell, date_cell in ((row[2], row[3]), (row[4], row[5])):
+            if not score_cell and not date_cell:
+                continue
+            score, day = _cel_score(score_cell), _citytbl_day(date_cell, today)
+            if score is None or not day:
+                skipped['score or date does not read'] += 1
+                continue
+            visits.append((day, score))
+        if not visits:
+            continue
+        scored += 1
+        street = _wm_address(raw_street)
+        name = _cel_name(raw_name, street)
+        if not name or not re.search(r'[A-Za-z]', name) or not re.match(r'\d', street):
+            skipped['no name or street'] += len(visits)
+            continue
+        ok, why = _citytbl_name_ships(name, _wm_title(raw_name))
+        if not ok:
+            skipped[why] += len(visits)
+            continue
+        kind = institution_kind(name, state='TX')
+        rid = make_restaurant_id(name, street, 'Celina')
+        for day, score in sorted(set(visits)):
+            newest = max(newest, day)
+            if day < since:
+                continue
+            rec = {
+                'name': name, 'address': street, 'city': 'Celina', 'state': 'TX', 'zip': '',
+                'latitude': None, 'longitude': None,
+                'inspection_date': day,
+                'original_score': score, 'risk_score': score,
+                'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+                'total_violations': 0, 'violations': [],
+                'inspection_type': 'Inspection', 'results': '',
+                'source': CEL_SOURCE, 'source_url': CEL_PAGE,       # one page for every place
+                'source_id': f"cel_{rid}_{day.replace('-', '')}",
+                'metro': 'DFW',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            built.append((rid, day, (score,), rec))
+    if scored < CEL_MIN_ROWS:
+        raise RuntimeError(f'{CEL_GROUP}: only {scored} scored rows (under {CEL_MIN_ROWS}); not shipping')
+    if skipped:
+        log.info(f"  {CEL_GROUP}: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(CEL_GROUP, newest)
+    log.info(f"{CEL_GROUP}: {len(records)} inspections of {scored} scored rows (newest {newest or 'n/a'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -49502,6 +49637,7 @@ def main():
             (('fredericksburg', 'gillespie'), FBG_GROUP, fetch_gillespie),
     (('huntsvilletx',), HVL_GROUP, fetch_huntsville),
             (('midlothian',), MLO_GROUP, fetch_midlothian),
+            (('celina',), CEL_GROUP, fetch_celina),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),

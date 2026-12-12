@@ -146,6 +146,7 @@ division's report site, since 2026-12-12)
 and Huntsville TX (the city's monthly inspection lists, dated to the
 month, since 2026-12-12)
 and Midlothian TX (the city's cumulative score report, since 2026-12-12)
+and Celina TX (the city's Inspector A score page, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4424,6 +4425,25 @@ read yet. The ones worth building next:
   re-reads `MLO_REREAD_DAYS` (120). First read (2026-12-02 edition): 1,324
   inspections at 155 places, A 1,132, B 151, C 39, F 2 (by score). Tests:
   `tests/test_midlothian.py` (the reader's runs of the top of page 1).
+- **Celina TX shows each place's current and previous score on one page;
+  scores only.** `fetch_celina` (`CEL_`, group 'Celina TX', slug `celina`,
+  Sundays, 2026-12-12) reads the city's public page on its inspection
+  vendor's site (`CEL_PAGE`, app.myinspectora.com "Inspector A", no
+  robots.txt, one GET a run) with the shared `_citytbl_rows`: a row per
+  permit with name, street, the current score and letter ('89 B') and its
+  date, the previous score and its date. Both visits ship when in the
+  window, the city's 0-100 score as it is; no findings or visit kinds are
+  published (every visit is 'Inspection'; the card links the city's
+  JustFOIA portal, `src/detailsRequest.js`, and the page is in
+  `SEARCH_PAGES`). A row with no score (new places: Walmart, Dunkin') ships
+  nothing. A ' - <location>' tail is cut only when it is the row's street
+  ('7-Eleven - 1513 S Preston'); 'Starbucks - The Grove' stays as typed.
+  Pharmacies and dollar stores go by `_citytbl_name_ships`; schools and
+  child care ship tagged. No ZIP or point (geocoded), metro 'DFW'. The page
+  is read whole every run and re-ships `CEL_REREAD_DAYS` (120); a changed
+  header or under `CEL_MIN_ROWS` (30) scored rows raises; nothing is held.
+  First read: 95 inspections at 51 places since 2025-07, A 94, B 1. Tests:
+  `tests/test_celina.py`.
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page
