@@ -2675,6 +2675,66 @@ read yet. The ones worth building next:
   report id). Every statement is guarded, so the seed loads twice safely.
   Run `read` and `apply` again if 'South Carolina' ever fills up again (a
   refresh that started on the old fetcher). Tests: `tests/test_sc_towns.py`.
+- **Montgomery County MD re-types a place on every licence record; a place
+  ships under one spelling, and the table that says which must be there**
+  (2026-12-12). The county's dataset carries the name, address and town of
+  the LICENCE an inspection was filed under, typed again at each renewal
+  ('SILVER SPRING' and 'Silver\xa0Spring' with a no-break space,
+  'Gaitherburg', '900 Ellsworth Dr' and '900 Ellsworth Drive', "PAPA
+  JOHN'S PIZZA #0668" and 'Papa Johns Pizza'), and the id hashes all three:
+  until then one place was stored under two or three ids (Silver Spring was
+  two cities, 5,322 stored places were 4,902). `_moco_place` gives a row the spelling it ships under: the town from
+  `MOCO_TOWNS` (`_moco_town`: abbreviations, a slip within
+  `MOCO_TOWN_TYPO_CUTOFF`, a state or ZIP typed after it, a street typed in
+  its place; else the ZIP's town, `MOCO_ZIP_TOWNS`; else `MOCO_NO_TOWN`,
+  'Montgomery County', where address-less food trucks end up), the address
+  without its full stops (`_moco_address`), the trade name after 'dba'
+  (`_moco_name`: the licence holder before it is often a person), and for a
+  place the county spells more than one way the one spelling
+  `data/moco_place_aliases.json` keeps (501 spellings of 264 places, keyed
+  by `_moco_spelling_key`: the letters and digits of name and address plus
+  the ZIP). An inspection listed under several
+  spellings ships under the one in the newest daily snapshot
+  (`max(:created_at)`). The id hashes the spelling, so a run without the
+  table would file those places under new ids again: a missing file, or one
+  under `MOCO_ALIASES_MIN` (250) spellings, stops the fetch.
+  `scripts/moco_places.py` builds the table and moved the stored rows
+  (`read` takes the county's table, every spelling of every inspection, and
+  the site's row of every stored place, from an `export-d1.yml` artifact of
+  'Montgomery County Open Data'; `table` folds the spellings, `--show`
+  prints every fold for review; `apply` writes the seed and the same move
+  in data.js, `data/storefront_pins.json` and `data/city_sizes.json`).
+  Spellings are one place, never on the name alone, when (1) name and
+  address have the same letters and digits in one ZIP; (2) the county no
+  longer uses a spelling and every inspection once filed under it is now
+  under one other spelling at the same street address (a rename) or under
+  the same name in the same ZIP (an address corrected); (3) name (legal
+  words, accents and punctuation aside), ZIP, house number and street
+  agree and what is left does not contradict: 'Ste 100' and nothing are one
+  place, 'Ste 100' and 'Ste 2200' two, as are 'Tacos El Rey #3' and '#8'
+  at one commissary, and a small number or roman numeral in a name ('#2',
+  'II') is never joined to the name without one.
+  `data/d1_seed_2026-12-12_moco_places.sql.gz` filed 2,089 places under a
+  new id and joined 420 stored rows into another (402 places stored more
+  than once), each old id answering 301 through `restaurant_redirects`: the row with the newest inspection stays,
+  the others' inspections join it, an inspection stored under both
+  spellings is kept once (17), a second report of one day keeps a
+  row of its own under the id `write_d1_sql` gives it (11), and
+  the weighted score is recomputed from the joined history under
+  `nyc_dedupe.py`'s rule (47 places; seven letters moved, four A to B and
+  three B to A, each on a visit that had sat under the other spelling: a
+  Fail filed under '2040 All Hallows Ct' beside the 100 under '2040 All
+  Hallows Court'). An embedded record of a joined place takes the joined
+  history too (`h`, `ic`), so its score is the blend of what it shows.
+  Every statement is guarded, so the seed loads twice safely. The table lists
+  only places the county has spelled more than one way SO FAR: a new
+  spelling of any place ships as typed, under an id of its own, until the
+  tool is run again (`read`, `table --write`, `apply --write`), as
+  `nyc_dedupe.py` is for NYC. Left alone on purpose: nine inspection
+  numbers still stored twice, seven that the county lists under two places
+  the rules do not join (a truck filed at two addresses, two businesses at
+  one) and two the county re-dated inside one place. Tests:
+  `tests/test_moco_places.py`.
 - **Fairfax County VA is read from one report PDF per inspection, dated in
   Eastern time** (2026-12-10). `fetch_fairfax` reads the county's ArcGIS
   layers (layer 0 places, layer 1 inspections since December 2024, routine
