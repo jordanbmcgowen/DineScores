@@ -29,6 +29,8 @@ test('falls back to the source URL', () => {
   assert.equal(detailsSource({ url: 'https://princetontx.gov/197/Restaurant-Health-Inspection-Scores' }).agency, 'the City of Princeton');
   assert.equal(detailsSource({ source: 'City of Grand Prairie Health Inspections' }).url, 'https://cityofgrandprairietx.nextrequest.com/');
   assert.equal(detailsSource({ url: 'https://corinthtx.gov/2921/Building-Services' }).agency, 'the City of Corinth');
+  assert.equal(detailsSource({ source: 'Mobile County Health Department' }).url, 'https://mchd.org/who-we-are/');
+  assert.equal(detailsSource({ url: 'https://services5.arcgis.com/iTkvnIp1V0G8Aliu/arcgis/rest/services/Inspections_Geocoded/FeatureServer/0/query?where=x' }).agency, 'the Mobile County Health Department');
 });
 
 test('a source that publishes findings, or none at all, is null', () => {

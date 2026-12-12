@@ -162,6 +162,9 @@ and Corinth TX (the city's yearly score PDF, since 2026-12-12)
 and Hardin County TX (Silsbee, Lumberton, Kountze, Sour Lake; the county's
 monthly report PDFs, dated to the month, since 2026-12-12)
 and Sealy TX (the city's weekly inspection press releases, since 2026-12-12)
+and Mobile County AL (Mobile, Saraland, Theodore, Semmes, Grand Bay, Bayou
+La Batre, Dauphin Island, Citronelle; the Health Department's score map
+layer, scores only, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -179,8 +182,8 @@ Allegheny/Pittsburgh), North Carolina (since 2026-11-29: every county but
 Wake, which has its own source), Oklahoma (since 2026-11-30: the state's
 site, all 77 counties, Oklahoma City and Tulsa included), Mississippi (since
 2026-11-30: MSDH's statewide letter grades), Florida, New York State, Delaware, South Carolina, Alabama
-(since 2026-11-27: ADPH's statewide scores, 64 of 67 counties; not Birmingham, which
-has its own source since 2026-12-06, or Mobile), Georgia
+(since 2026-11-27: ADPH's statewide scores, 64 of 67 counties; not Birmingham
+or Mobile, which have their own sources since 2026-12-06 and 2026-12-12), Georgia
 (Atlanta: Fulton/DeKalb/Cobb and the other 153 counties; Gwinnett/Newton/
 Rockdale on the MHD `gwinnett` slug), Louisiana (New Orleans, Baton Rouge,
 Shreveport, Lafayette) and Virginia (33 VDH districts; Fairfax County is
@@ -308,7 +311,7 @@ Cloudflare Pages builds on deploy, serves public/
   before their lines were). For a department that publishes scores only
   (Arlington, El Paso, Williamson County, Waco, Denton, Lewisville, San
   Bernardino County, Alabama, Albuquerque, Somerset County NJ, New
-  Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, San Angelo, Rosenberg, Greenville TX, Louisville outside its failed inspections) the note says the department does not
+  Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, San Angelo, Rosenberg, Greenville TX, Mobile County AL, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
   (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
@@ -2492,7 +2495,7 @@ read yet. The ones worth building next:
   next run reads the whole state again). Tallapoosa County (since 2026-11)
   and St. Clair County (since 2026-12-06, every type and town) 500 on every
   search (`AL_KNOWN_BROKEN`: still asked each run, a note, not a failure); Jefferson and Mobile
-  are never asked. Names are 'Owner LLC dba Trade Name' in either order:
+  are never asked (each county's own department has its own source here). Names are 'Owner LLC dba Trade Name' in either order:
   `_al_name` keeps the side that does not read as a company. Score only,
   so 99% of Alabama is an A (the site never lists below 60).
 - **History backfills of 2026-11-27 (toward 500k places).** Florida's
@@ -3599,6 +3602,67 @@ read yet. The ones worth building next:
   Sample (2026-11-01 on): 505 inspections, A 432, B 67, C 3, F 3 (roaches
   and droppings). ADPH's statewide source still skips the county.
   Tests: `tests/test_jefferson_al.py`.
+
+- **Mobile County AL is a layer of permits, not places: rows are folded
+  into places and the fold keeps the oldest live row's name, so ids do not
+  move.** `fetch_mobile_al` (`MOB_`, group 'Mobile County AL', slugs
+  `mobileal` / `mobilecounty`, Sundays, 2026-12-12) reads the one public
+  layer behind the Health Department's "Food Inspection Scores" map
+  (`MOB_LAYER`, ArcGIS Online; reloaded about once a month; mchd.org's
+  robots.txt allows everything). ADPH's statewide site never carried the
+  county. The layer is a geocoded spreadsheet (4,285 rows), one row per
+  PERMIT back to 2000: name, street, ZIP and four cells `USER_F1`..`F4`,
+  the permit's last four inspections newest first, each 'M/D/YYYY: Score
+  NN' (the department's 0-100 score: 85+ passes, 70-84 re-inspected within
+  30 days, 60-69 within 48 hours, under 60 closed on the spot). No finding,
+  visit type or permit number. The layer's `Score` column is the
+  geocoder's MATCH score, never the inspection's, and its ObjectIDs are a
+  reload's row numbers, never an id. The score ships as the department's,
+  with no verdict cap (under 70 is an F here already); the card links the
+  department's contact page for a records request (`src/detailsRequest.js`).
+  Only rows with a visit since `MOB_HISTORY_START` (2025-01-01) take part:
+  a row last inspected before it is a closed permit, or one nobody can tell
+  from one (3,137 rows). A business that renews under a new permit, changes
+  hands or is typed again sits on two or three rows, so rows of one town,
+  house number and street word (`_mob_place_key`) whose names are alike
+  (`_mob_same_place`: equal once digits, punctuation and 'the' are dropped,
+  one the start of the other, or 90% alike) are one place (`_mob_fold`).
+  The place keeps the name and address of its row FIRST inspected since
+  the floor: the id hashes both, and taking the newest spelling would file
+  a new record each time a permit is re-typed. (The head can still change
+  years from now, when the oldest row's four cells have all rolled past
+  2025 visits; re-check the fold then.) Different names at one address stay
+  apart (a food court's counters; 'AFC Sushi @ Publix' and Publix). A
+  store's, hotel's or campus's department is cut from the name into the
+  visit type ('Costco Wholesale (Deli Dish) #1192', 'Publix #1604 - Deli',
+  'University of Mobile-Coffee Shop' ship as the place with 'Inspection
+  (Deli Dish)' ...), so the counters' visits of one day are separate
+  reports and the worst grades the day. There is no visit id: `source_id`
+  is place and day, which D1 tells apart by that type
+  (`_d1_report_identity`); two scores of one place, day and department
+  cannot be told apart and the lower one ships. The town is the ZIP's
+  (`MOB_ZIP_TOWNS`; the geocoder's City disagrees with itself inside one
+  ZIP), from the row's own ZIP, else the geocoder's when it matched; a row
+  with neither ships nothing (4 rows, one typed with a head office's ZIP).
+  The pin is the layer's when the geocoder matched (Status M or T) inside
+  the county's box, else geocoded. Left out by name: stadium, field,
+  speedway and concession stands, every permit at Hancock Whitney
+  Stadium's address (`MOB_VENUE_ADDRESS_RE`), the convention centre,
+  hotels' breakfast rooms and kitchens (a hotel's named restaurant ships),
+  veterans' posts, lodges and ministries, catering-only kitchens, a food
+  trailer, camps, liquor stores and a high school's culinary classroom;
+  hospital, child care and care home kitchens ship tagged. Never use the
+  Texas name rules whose patterns hold the word 'mobile'
+  (`SJT_EXCLUDED_NAME_RE`, `_citytbl_name_ships`): here it is the city's
+  name, on 32 restaurants. The whole layer is read every run (three
+  requests) and the visits in the window ship, never later than
+  `MOB_REREAD_DAYS` (75) ago nor before the floor. Nothing is held: a short
+  read, a layer under `MOB_MIN_ROWS` (2,500), a missing field or more than
+  `MOB_UNREAD_MAX` (25) cells that do not read raises. Most permits carry
+  one visit since 2025, so history builds from the runs. `metro` is ''.
+  First read (2026-12-12): 1,093 inspections at 1,046 places (41 rows
+  folded), A 976, B 111, C 5, F 1; 7 places with no pin. Tests:
+  `tests/test_mobile_al.py`.
 
 - **Baltimore City MD is read from one PDF report per inspection, and its
   portal has no date filter.** `fetch_baltimore` (`BAL_`, group 'Baltimore

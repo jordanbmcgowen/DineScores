@@ -51244,6 +51244,442 @@ def fetch_arkansas(since_date=None, limit=None):
     return results
 
 
+# ─── MOBILE COUNTY, AL (the Health Department's score map layer) ────────────
+# The Mobile County Health Department inspects every food business in the
+# county (Mobile, Prichard, Saraland, Chickasaw, Satsuma, Semmes, Theodore,
+# Bayou La Batre, Dauphin Island, Citronelle; ~415k people). ADPH's statewide
+# site never carried the county (fetch_alabama does not ask for it), and the
+# department's own page was listed as "app only" until 2026-12-12: its "Food
+# Inspection Scores" map (an ArcGIS Instant App, "updated as of 12/02/2026",
+# reloaded about once a month) draws one public hosted layer, MOB_LAYER
+# (mchd.org's robots.txt allows everything; the layer is ArcGIS Online's).
+#
+# The layer is a geocoded spreadsheet, 4,285 rows on 2026-12-12, one row per
+# PERMIT back to 2000: USER_EstablishmentName, USER_EstablishmentStreetAddress,
+# USER_EstablishmentZip and four cells USER_F1..USER_F4, the permit's last
+# four inspections newest first, each 'M/D/YYYY: Score NN' (the department's
+# 0-100 score: 85+ passes, 70-84 is re-inspected within 30 days, 60-69 within
+# 48 hours, under 60 is closed on the spot). Nothing else is published: no
+# finding, no visit type, no permit number. The other columns are the
+# geocoder's (Status M / T / U, City, Postal, and a `Score` that is its MATCH
+# score, never the inspection's); ObjectIDs are a reload's row numbers and
+# are never an id. 1,147 rows carry a visit since 2025.
+#
+# A permit is not a place. A business that renews under a new permit, changes
+# hands or is typed again sits on two or three rows ('Dairy Queen' twice at
+# 106 South University Boulevard; "Marcos Pizza" and "Marco's Pizza"; 'Taco
+# Bell #42818' and '#23756'), and an address keeps the rows of every business
+# it ever held (119 West Lee Street: eleven). So rows are folded into places:
+# only rows with a visit since MOB_HISTORY_START take part (a row last
+# inspected before it is a closed permit, or one nobody can tell from one);
+# rows of one town, house number and street word (_mob_place_key) whose names
+# are alike (_mob_same_place: equal once digits, punctuation and 'the' are
+# dropped, or one the start of the other, or 90% alike) are one place, which
+# keeps the name and address of its row first inspected since the floor, so
+# its id does not move when a newer spelling appears. Different names at one
+# address stay apart (a convention centre's kitchen and its concession stand,
+# a food court's counters).
+#
+# A grocery's or a hotel's departments are rows of their own ('Costco
+# Wholesale (Deli Dish) #1192', '(Food Court)', '(Demo Kitchen)', 'Publix
+# #1604 - Deli', 'Rouses Market #52 Deli/Bakery'): the department is cut from
+# the name into the visit type ('Inspection (Deli)'), so the store is one
+# place and its counters' visits of one day are separate reports, the worst
+# of which grades the day. There is no visit id: source_id is place and day,
+# which D1 tells apart by that type (_d1_report_identity); two scores of one
+# place, day and department cannot be told apart and the lower one ships.
+#
+# The town is the ZIP's (MOB_ZIP_TOWNS; the geocoder's City disagrees with
+# itself inside one ZIP), from the row's own ZIP, else the geocoder's when it
+# matched; a row with neither (one typed '72716') ships nothing. The pin is
+# the layer's when the geocoder matched (Status M or T) and it falls inside
+# the county's box, else geocoded like any record without one.
+#
+# Left out by name: stadium, field, speedway and concession stands, the
+# convention centre, hotels' breakfast rooms and kitchens (a hotel's named
+# restaurant ships), veterans' posts, lodges and ministries, catering-only
+# kitchens, a food trailer, camps, liquor stores and a high school's culinary
+# classroom. Hospital, child care and care home kitchens ship tagged with
+# their kind; country and yacht clubs ship. Never use the Texas name rules
+# whose patterns hold the word 'mobile' (SJT_EXCLUDED_NAME_RE,
+# _citytbl_name_ships): here it is the city's name, on 32 restaurants.
+#
+# Score only, so the card links the department's records request
+# (src/detailsRequest.js). The whole layer is read every run (three requests)
+# and the visits in the window ship; the window never starts later than
+# MOB_REREAD_DAYS ago (the layer is reloaded monthly) nor before
+# MOB_HISTORY_START. Nothing is held: a short read, a layer under
+# MOB_MIN_ROWS, a missing field or too many cells that do not read raises.
+# First read (2026-12-12): 1,093 inspections at 1,046 places (41 rows folded),
+# A 976, B 111, C 5, F 1; 4 rows lost to a ZIP outside the county.
+MOB_LAYER = ('https://services5.arcgis.com/iTkvnIp1V0G8Aliu/arcgis/rest/services/'
+             'Inspections_Geocoded/FeatureServer/0')
+MOB_SOURCE = 'Mobile County Health Department'
+MOB_GROUP = 'Mobile County AL'
+MOB_NAME_FIELD = 'USER_EstablishmentName'
+MOB_ADDRESS_FIELD = 'USER_EstablishmentStreetAddress'
+MOB_ZIP_FIELD = 'USER_EstablishmentZip'
+MOB_VISIT_FIELDS = ('USER_F1', 'USER_F2', 'USER_F3', 'USER_F4')
+MOB_FIELDS = ('Status', 'Postal', MOB_NAME_FIELD, MOB_ADDRESS_FIELD, MOB_ZIP_FIELD) + MOB_VISIT_FIELDS
+MOB_CELL_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{4})\s*:\s*Score\s*(\d{1,3})$', re.I)
+MOB_HISTORY_START = '2025-01-01'
+MOB_REREAD_DAYS = 75
+MOB_TEST_WINDOW_DAYS = 120
+MOB_MIN_ROWS = 2500
+MOB_MIN_SCORE = 30
+MOB_UNREAD_MAX = 25
+MOB_BOX = (30.1, 31.25, -88.5, -87.85)          # south, north, west, east
+MOB_GEOCODED = frozenset({'M', 'T'})
+MOB_ZIP_TOWNS = {
+    '36505': 'Axis', '36509': 'Bayou La Batre', '36512': 'Bucks', '36513': 'Calvert',
+    '36521': 'Chunchula', '36522': 'Citronelle', '36523': 'Coden', '36525': 'Creola',
+    '36528': 'Dauphin Island', '36541': 'Grand Bay', '36544': 'Irvington',
+    '36560': 'Mount Vernon', '36568': 'Saint Elmo', '36571': 'Saraland', '36572': 'Satsuma',
+    '36575': 'Semmes', '36582': 'Theodore', '36587': 'Wilmer', '36590': 'Theodore',
+    '36611': 'Chickasaw', '36613': 'Eight Mile',
+}
+MOB_ZIP_TOWNS.update({z: 'Mobile' for z in (
+    '36601', '36602', '36603', '36604', '36605', '36606', '36607', '36608', '36609', '36610',
+    '36612', '36615', '36616', '36617', '36618', '36619', '36688', '36693', '36695')})
+# A department of a store, hotel or market, typed in brackets, after a dash or
+# slash, or bare after a grocer's name
+MOB_DEPT_WORD = (r'(?:deli dish|demo kitchen|food court|main kitchen|cake program|f\s*&\s*b area|'
+                 r'deli|delli|bakery|kitchen|breakfast|culinary)')
+MOB_DEPT_LIST = MOB_DEPT_WORD + r'(?:\s*[/&,]\s*' + MOB_DEPT_WORD + r')*'
+MOB_DEPT_BRACKET_RE = re.compile(r'\s*\(\s*(' + MOB_DEPT_LIST + r')\s*\)\s*', re.I)
+# After a dash or slash a campus's outlets count too ('University of
+# Mobile-Coffee Shop', '... -Grill')
+MOB_DEPT_TAIL_RE = re.compile(
+    r'\s*[-/]\s*(' + MOB_DEPT_LIST + r'|coffee shop|grill|cafeteria|snack bar)\s*$', re.I)
+MOB_GROCER_RE = re.compile(
+    r"\b(?:wal-?mart|publix|rouses|winn[- ]?dixie|cash saver|greer'?s|piggly wiggly|corner market|"
+    r"costco|fresh market|food giant|sam'?s club)\b", re.I)
+MOB_GROCER_DEPT_RE = re.compile(
+    r'\s+((?:deli|bakery)(?:\s*[/&]\s*(?:deli|bakery))*)(?=\s*(?:#\d+\s*)?$)', re.I)
+MOB_ARTICLE_RE = re.compile(r'^(.*?\S),?\s+the$', re.I)
+# 'Dew Drop Inn' and 'Hop Inn Food Mart' are not hotels: chains and the
+# words hotel, motel and suites only
+MOB_HOTEL_RE = re.compile(
+    r'\b(?:hotel|motel|suites|marriott|hilton|drury|hampton inn|holiday inn|residence inn|country inn|'
+    r'comfort inn|quality inn|days inn|fairfield inn|la quinta|best western|candlewood|staybridge|'
+    r'towneplace|wingate|baymont|red roof|super 8|econo ?lodge|extended stay)\b', re.I)
+MOB_FOOD_WORD_RE = re.compile(
+    r"\b(?:restaurant|grille?|bar|caf[eé]|bistro|diner|saloon|lounge|steakhouse|tavern|pub|pizza|"
+    r"b-?b-?q|bar-?b-?q(?:ue)?|barbe[cq]ue|seafood|deli)\b", re.I)
+# Not a restaurant's kitchen: concession, stadium, field and speedway stands
+# (not 'Speedway', a fuel station), the convention centre, a recreation
+# complex, a food trailer, ministries and the Salvation Army's shelter
+MOB_VENUE_RE = re.compile(
+    r"\b(?:concess\w*|concourse|hancock whitney|stadium|int'?l speedway|international speedway|aquatics? center|"
+    r"convention center|complex|field(?!['’]s)|trailer|food truck|mobile (?:food )?unit|"
+    r"ministr(?:y|ies)|salvation army)\b", re.I)
+# Hancock Whitney Stadium: every permit at its address is a game-day stand
+# (the caterer's "Northeast Concourse A", a barbecue chain's stall).
+MOB_VENUE_ADDRESS_RE = re.compile(r'^\s*500\s+stadium\s+dr', re.I)
+# Shops that hold a permit and have no kitchen
+MOB_SHOP_RE = re.compile(
+    r"\b(?:beer,? wine (?:&|and) spirits|package store|liquors?|smoke ?shop|vape\w*|tobacco|"
+    r"dollar (?:general|tree)|family dollar|walgreens?|cvs)\b", re.I)
+MOB_CAMP_RE = re.compile(r'^camp\b', re.I)
+MOB_CATERING_RE = re.compile(r'\bcater(?:ing|er|ers)\b', re.I)
+MOB_CULINARY_RE = re.compile(r'\bculinary\b', re.I)
+MOB_DIRECTIONS = frozenset({'n', 's', 'e', 'w', 'north', 'south', 'east', 'west', 'ne', 'nw', 'se', 'sw'})
+MOB_STREET_WORD = 5
+MOB_NAME_MIN = 6
+MOB_SAME_NAME_RATIO = 0.9
+
+
+def _mob_visits(attrs):
+    """([(day, score)], cells that do not read, cells with an implausible
+    date or score) of a row's four visit cells."""
+    visits, unread, odd = [], 0, 0
+    for field in MOB_VISIT_FIELDS:
+        cell = ' '.join(str(attrs.get(field) or '').split())
+        if not cell:
+            continue
+        m = MOB_CELL_RE.match(cell)
+        if not m:
+            unread += 1
+            continue
+        day = sane_inspection_date(f'{int(m.group(3)):04d}-{int(m.group(1)):02d}-{int(m.group(2)):02d}')
+        score = int(m.group(4))
+        if not day or not MOB_MIN_SCORE <= score <= 100:
+            odd += 1
+            continue
+        visits.append((day, score))
+    return visits, unread, odd
+
+
+def _mob_name(raw):
+    """(name, department) of a row's name: whitespace collapsed, 'X#123' and
+    '# 73' spaced as 'X #123', a department cut out ('Costco Wholesale (Deli
+    Dish) #1192' -> ('Costco Wholesale #1192', 'Deli Dish'), 'Publix #1604 -
+    Deli', 'Rouses Market #52 Deli/Bakery'), and 'Iron Skillet, The' turned
+    round."""
+    name = ' '.join(str(raw or '').split())
+    name = re.sub(r'\s*#\s*(?=\d)', ' #', name).strip()
+    dept = ''
+    m = MOB_DEPT_BRACKET_RE.search(name)
+    if not m and MOB_GROCER_RE.search(name):
+        m = MOB_GROCER_DEPT_RE.search(name)
+    m = m or MOB_DEPT_TAIL_RE.search(name)
+    if m and m.start() > 0:
+        dept = re.sub(r'\s*([/&,])\s*', r'\1', m.group(1).lower()).replace('delli', 'deli')
+        dept = re.sub(r'\s+', ' ', dept).title().replace(',', ', ')
+        name = ' '.join((name[:m.start()] + ' ' + name[m.end():]).split())
+    name = name.strip(' -/,')
+    m = MOB_ARTICLE_RE.match(name)
+    if m:
+        name = 'The ' + m.group(1)
+    return name, dept
+
+
+def _mob_place_key(address):
+    """(house number, first street word) of an address, so '13280 Wintzell
+    Avenue' and '13280 North Wintzell Avenue', '4350 Old Shell Road' and
+    '4350 Old Shell Rd', 'Springhill' and 'Spring Hill', 'Schillinger' and
+    'Schillenger', 'Highway 90' and 'US Hwy 90' agree; None without a house
+    number."""
+    words = re.sub(r"[.,'’]", ' ', str(address or '').lower()).split()
+    if not words or not re.match(r'\d', words[0]):
+        return None
+    rest = [w for w in words[1:] if w not in MOB_DIRECTIONS]
+    if len(rest) > 1 and rest[0] in ('us', 'al', 'ala', 'alabama', 'state'):
+        rest = rest[1:]
+    word = rest[0] if rest else ''
+    if word in ('hwy', 'highway', 'route', 'rt') and len(rest) > 1:
+        word = 'hwy' + re.sub(r'\D', '', rest[1])
+    elif word == 'old' and len(rest) > 1:
+        word = 'old' + rest[1][:MOB_STREET_WORD]
+    elif word in ('st', 'saint') and len(rest) > 1:
+        word = 'saint' + rest[1][:MOB_STREET_WORD]
+    elif re.fullmatch(r'i-?\d+|interstate', word):
+        word = 'i' + re.sub(r'\D', '', word if word != 'interstate' else (rest[1] if len(rest) > 1 else ''))
+    else:
+        word = word[:MOB_STREET_WORD]
+    return re.sub(r'\D.*$', '', words[0]), word
+
+
+def _mob_name_key(name):
+    """A spelling-proof key of a name: letters only, 'the' dropped, '&' as
+    'and', the ways to spell barbecue as one."""
+    s = str(name or '').lower()
+    s = re.sub(r"bar[\s-]*b[\s-]*q(?:ue)?|barbe[cq]ue|b[\s-]*b[\s-]*q", 'bbq', s)
+    s = re.sub(r'\s*&\s*', ' and ', s)
+    s = re.sub(r'\bthe\b', ' ', s)
+    return re.sub(r'[^a-z]', '', s)
+
+
+def _mob_same_place(a, b):
+    """Two names at one address that are one business: equal keys ('Taco
+    Bell #42818' / 'Taco Bell #23756'), one the start of the other
+    ('Firehouse Subs' / 'Firehouse Subs of Mobile'), or nearly alike
+    ("Marcos Pizza" / "Marco's Pizza", 'Krystal MBL-009' / 'Krystal
+    EMBL-09'). 'Catalina Bayou Ice Cream' and 'Catalina Bayou Restaurant'
+    are two."""
+    ka, kb = _mob_name_key(a), _mob_name_key(b)
+    if not ka or not kb:
+        return False
+    if ka == kb:
+        return True
+    short, long_ = sorted((ka, kb), key=len)
+    if len(short) < MOB_NAME_MIN:
+        return False
+    return long_.startswith(short) or difflib.SequenceMatcher(None, ka, kb).ratio() >= MOB_SAME_NAME_RATIO
+
+
+def _mob_ships(name, raw, address=''):
+    """(ships, why not, kind) for a cleaned name, the name as typed and the
+    street address."""
+    kind = institution_kind(name, state='AL')
+    food = bool(MOB_FOOD_WORD_RE.search(MOB_CATERING_RE.sub(' ', name)))
+    if kind == 'school' and MOB_CULINARY_RE.search(raw):
+        return False, "a school's culinary classroom", ''
+    if (_tp_institutional(raw) or MOB_VENUE_RE.search(raw)
+            or MOB_VENUE_ADDRESS_RE.search(address or '')):
+        return False, 'stadium, concession or venue stand, trailer, jail, pantry or shelter (by name)', ''
+    if not kind and MOB_HOTEL_RE.search(raw) and not food:
+        return False, 'hotel breakfast room or kitchen (by name)', ''
+    if CITYTBL_EXCLUDED_NAME_RE.search(raw) or MOB_SHOP_RE.search(raw):
+        return False, "veterans' post, lodge or shop with no kitchen (by name)", ''
+    if not kind and SJT_CHURCH_RE.search(raw):
+        return False, 'church or lodge kitchen naming no kind', ''
+    if not kind and not food and (MOB_CATERING_RE.search(raw) or MOB_CAMP_RE.search(raw)):
+        return False, 'catering only, or a camp (by name)', ''
+    return True, '', kind
+
+
+def _mob_fold(rows):
+    """Clusters of candidate rows that are one place (see the section notes):
+    rows are {'name', 'address', 'town', 'first', ...}; each cluster's first
+    row is the one first inspected since the floor, whose name and address
+    the place keeps."""
+    groups = defaultdict(list)
+    for row in rows:
+        key = _mob_place_key(row['address'])
+        groups[(row['town'], key) if key else (row['town'], row['address'].lower(), row['name'].lower())].append(row)
+    clusters = []
+    for key in sorted(groups, key=str):
+        local = []
+        for row in sorted(groups[key], key=lambda r: (r['first'], r['name'], r['address'], r['raw_name'])):
+            for cluster in local:
+                if _mob_same_place(cluster[0]['name'], row['name']):
+                    cluster.append(row)
+                    break
+            else:
+                local.append([row])
+        clusters.extend(local)
+    return clusters
+
+
+def fetch_mobile_al(since_date=None, limit=None, until_date=None):
+    """
+    Fetch Mobile County, AL inspection scores from the Health Department's
+    score map layer (see the section notes): the whole layer is read every
+    run, its permit rows folded into places, and the visits in the window
+    ship. With a since_date the window never starts later than
+    MOB_REREAD_DAYS ago; without one, the last MOB_TEST_WINDOW_DAYS when
+    `limit` is set (test mode), else everything since MOB_HISTORY_START,
+    before which nothing ships. Returns oldest-first records; `limit` keeps
+    the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=MOB_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=MOB_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else MOB_HISTORY_START)
+    since = max(since, MOB_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {MOB_GROUP} data (since={since}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(MOB_GROUP, 'skipped', 'fetch deadline reached before the layer was read')
+        return []
+    expected = _tx_layer_count(MOB_LAYER, '1=1', MOB_GROUP)
+    try:
+        rows = _arcgis_query_all(MOB_LAYER, where='1=1', out_fields=','.join(MOB_FIELDS + ('ObjectID',)),
+                                 page_size=2000, strict=True, object_id_field='ObjectID')
+    except Exception as e:
+        raise RuntimeError(f'{MOB_GROUP}: layer unreadable ({e}); nothing shipped') from e
+    if len(rows) < expected:
+        raise RuntimeError(f'{MOB_GROUP}: read {len(rows)} of {expected} rows; not shipping a partial layer')
+    if len(rows) < MOB_MIN_ROWS:
+        raise RuntimeError(f'{MOB_GROUP}: only {len(rows)} rows on the layer (under {MOB_MIN_ROWS}); not shipping')
+
+    skipped = defaultdict(int)
+    candidates, unread, newest = [], 0, ''
+    for f in rows:
+        a = f.get('attributes') if isinstance(f, dict) else None
+        if not isinstance(a, dict) or any(k not in a for k in MOB_FIELDS):
+            raise RuntimeError(f'{MOB_GROUP}: a row lacks the layer fields {MOB_FIELDS} '
+                               f'({sorted(a) if isinstance(a, dict) else a!r}); the layer changed, not shipping')
+        visits, bad, odd = _mob_visits(a)
+        unread += bad
+        if odd:
+            skipped['visit with an implausible date or score'] += odd
+        if not visits:
+            skipped['row with no dated score'] += 1
+            continue
+        newest = max(newest, max(day for day, _ in visits))
+        current = [day for day, _ in visits if day >= MOB_HISTORY_START]
+        if not current:
+            skipped[f'permit not inspected since {MOB_HISTORY_START}'] += 1
+            continue
+        raw_name, raw_address = str(a.get(MOB_NAME_FIELD) or ''), str(a.get(MOB_ADDRESS_FIELD) or '')
+        name, dept = _mob_name(raw_name)
+        address = _wm_address(raw_address)
+        if not name or not address:
+            skipped['no name or address'] += 1
+            continue
+        geocoded = str(a.get('Status') or '').strip().upper() in MOB_GEOCODED
+        zip_code = (re.match(r'\d{5}', str(a.get(MOB_ZIP_FIELD) or '').strip()) or [''])[0]
+        if zip_code not in MOB_ZIP_TOWNS:
+            zip_code = (re.match(r'\d{5}', str(a.get('Postal') or '').strip()) or [''])[0] if geocoded else ''
+        if zip_code not in MOB_ZIP_TOWNS:
+            skipped['no ZIP in the county'] += 1
+            continue
+        ok, why, kind = _mob_ships(name, ' '.join(raw_name.split()), address)
+        if not ok:
+            skipped[why] += 1
+            continue
+        geometry = f.get('geometry') if isinstance(f.get('geometry'), dict) else {}
+        lon, lat = _dfw_hole_coord(geometry.get('x')), _dfw_hole_coord(geometry.get('y'))
+        if (not geocoded or lon is None or lat is None
+                or not (MOB_BOX[0] <= lat <= MOB_BOX[1] and MOB_BOX[2] <= lon <= MOB_BOX[3])):
+            lon = lat = None
+        candidates.append({'name': name, 'dept': dept, 'address': address, 'zip': zip_code,
+                           'town': MOB_ZIP_TOWNS[zip_code], 'lat': lat, 'lon': lon, 'kind': kind,
+                           'visits': visits, 'first': min(current),
+                           'raw_name': raw_name, 'raw_address': raw_address})
+    if unread > MOB_UNREAD_MAX:
+        raise RuntimeError(f'{MOB_GROUP}: {unread} visit cells do not read as "M/D/YYYY: Score NN" '
+                           f'(the layer changed?); not shipping')
+    if unread:
+        skipped['visit cell that does not read'] += unread
+
+    clusters = _mob_fold(candidates)
+    records, folded = [], 0
+    for cluster in clusters:
+        head = cluster[0]
+        folded += len(cluster) - 1
+        pin = next((r for r in cluster if r['lat'] is not None), head)
+        kind = next((r['kind'] for r in cluster if r['kind']), '')
+        rid = make_restaurant_id(head['name'], head['address'], head['town'])
+        # one report per day and department: the lowest score of the day
+        by_report = {}
+        for row in cluster:
+            for day, score in row['visits']:
+                if not since <= day <= until:
+                    continue
+                key = (day, row['dept'])
+                if key not in by_report or score < by_report[key][0]:
+                    by_report[key] = (score, row)
+        for (day, dept), (score, row) in by_report.items():
+            rec = {
+                'name': head['name'],
+                'address': head['address'],
+                'city': head['town'],
+                'state': 'AL',
+                'zip': head['zip'],
+                'latitude': pin['lat'],
+                'longitude': pin['lon'],
+                'inspection_date': day,
+                'original_score': score,                      # the department's 0-100 score
+                'risk_score': score,
+                'priority_violations': 0,
+                'priority_foundation_violations': 0,
+                'core_violations': 0,
+                'total_violations': 0,
+                'violations': [],
+                'inspection_type': f'Inspection ({dept})' if dept else 'Inspection',
+                'results': f'Score {score}',
+                'source': MOB_SOURCE,
+                # the permit's row on the department's layer, by its name and address as typed
+                'source_url': arcgis_record_url(
+                    MOB_LAYER, f"{MOB_NAME_FIELD} = {_sql_str(row['raw_name'])} AND "
+                               f"{MOB_ADDRESS_FIELD} = {_sql_str(row['raw_address'])}"),
+                # place and day: the layer has no visit id and its ObjectIDs are a
+                # reload's row numbers; D1 tells a day's reports apart by their type
+                'source_id': f"mob_{rid}_{day.replace('-', '')}",
+                'metro': '',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['risk_score'], r['name'], r['inspection_type']))
+    if skipped:
+        log.info(f"  {MOB_GROUP}: skipped {dict(skipped)}")
+    log.info(f"  {MOB_GROUP}: {len(rows)} permit rows, {len(candidates)} inspected since {MOB_HISTORY_START} "
+             f"and shipping, {len(clusters)} places ({folded} rows folded into another)")
+    truncated = bool(limit) and len(records) > limit
+    if truncated:
+        records = records[-limit:]
+    elif until == '9999-12-31':
+        _note_source_lag(MOB_GROUP, newest)
+    log.info(f"{MOB_GROUP}: {len(records)} inspections (layer newest {newest or 'n/a'})")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -53416,6 +53852,7 @@ def main():
             (('napa',), NAPA_GROUP, fetch_napa),
             (('sonoma',), SONOMA_GROUP, fetch_sonoma),
             (('alabama',), AL_GROUP, fetch_alabama),
+            (('mobileal', 'mobilecounty'), MOB_GROUP, fetch_mobile_al),
             (('pennsylvania',), PA_GROUP, fetch_pennsylvania),
             (('philadelphia',), PHL_GROUP, fetch_philadelphia),
             (('montgomerypa',), MC_GROUP, fetch_montgomery_pa),
