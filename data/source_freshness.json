@@ -50,6 +50,16 @@
    },
    "latest": "2026-10-05"
   },
+  "Anna TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 686,
+    "status": "ok"
+   },
+   "latest": "2026-12-11"
+  },
   "Anne Arundel County MD": {
    "last_run": {
     "at": "2026-12-10",
@@ -182,6 +192,19 @@
     "status": "ok"
    },
    "latest": "2025-12-17"
+  },
+  "Burleson TX": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-12",
+    "detail": "1 establishment pages did not answer",
+    "fail_streak": 1,
+    "latest": "2026-12-11",
+    "records": 1626,
+    "status": "error"
+   },
+   "latest": "2024-01-02"
   },
   "Calhoun County MI": {
    "last_run": {
@@ -476,6 +499,16 @@
    },
    "latest": "2026-11-09"
   },
+  "Gillespie County TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 2275,
+    "status": "ok"
+   },
+   "latest": "2026-12-11"
+  },
   "Grand Prairie TX": {
    "last_run": {
     "at": "2026-12-12",
@@ -495,6 +528,16 @@
     "status": "ok"
    },
    "latest": "2026-12-09"
+  },
+  "Hardin County TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2026-09-30 (73d old); nothing newer published",
+    "latest": "2026-09-30",
+    "records": 503,
+    "status": "ok"
+   },
+   "latest": "2026-09-30"
   },
   "Harris County": {
    "last_run": {
@@ -853,6 +896,16 @@
     "status": "ok"
    },
    "latest": "2026-11-30"
+  },
+  "Midland TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-10",
+    "records": 410,
+    "status": "ok"
+   },
+   "latest": "2026-02-10"
   },
   "Midlothian TX": {
    "last_run": {
@@ -1273,6 +1326,16 @@
    },
    "latest": "2026-12-09"
   },
+  "Sealy TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-08",
+    "records": 209,
+    "status": "ok"
+   },
+   "latest": "2026-12-08"
+  },
   "Seattle": {
    "last_run": {
     "at": "2026-12-06",
@@ -1514,7 +1577,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T133137Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261212T150258Z_weekly.jsonl.gz",
+  "counted_notes": 199,
   "decide": [
    "hazard",
    "summary"
@@ -1525,51 +1589,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 59,
-    "regex": 2097
+    "jev": 1459,
+    "regex": 13885
    },
    "summary": {
-    "jev": 1926,
-    "regex": 230
+    "jev": 13654,
+    "regex": 1690
    }
   },
-  "distinct_texts": 837,
-  "elapsed_s": 58.3,
+  "distinct_texts": 11450,
+  "elapsed_s": 97.1,
   "f_vs_regex": {
-   "agree": 505,
-   "jev_only": 1,
-   "regex_only": 0
+   "agree": 4528,
+   "jev_only": 10,
+   "regex_only": 1
   },
-  "lines": 2156,
-  "lines_with_judgment": 2156,
+  "lines": 15344,
+  "lines_with_judgment": 15344,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 756,
-   "hazard_verified_alone": 6,
-   "input_tokens": 937245,
-   "latency_max": 0.2390916347503662,
-   "latency_total": 9.649736881256104,
-   "lines_asked": 805,
-   "lines_cached": 32,
+   "hazard_changed_on_verify": 10,
+   "hazard_not_asked": 9906,
+   "hazard_verified_alone": 291,
+   "input_tokens": 14593101,
+   "latency_max": 0.4243936538696289,
+   "latency_total": 133.31964945793152,
+   "lines_asked": 11406,
+   "lines_cached": 44,
    "lines_fallback": 0,
-   "lines_judged": 805,
+   "lines_judged": 11406,
    "mode": "decide",
-   "output_tokens": 281068,
+   "output_tokens": 4137952,
    "questions_asked": {
     "category": 0,
-    "hazard": 49,
-    "summary": 805
+    "hazard": 1500,
+    "summary": 11406
    },
    "request_failures": 0,
-   "requests": 74
+   "requests": 1242
   },
   "record_errors": 0,
-  "records": 13270,
-  "records_with_violations": 506,
+  "records": 5709,
+  "records_with_violations": 4539,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2246,6 +2310,10 @@
    "group": "Albuquerque NM",
    "latest": "2026-12-04"
   },
+  "City of Anna Health Services": {
+   "group": "Anna TX",
+   "latest": "2026-12-11"
+  },
   "City of Beaumont Environmental Health": {
    "group": "Beaumont TX",
    "latest": "2026-12-11"
@@ -2293,6 +2361,16 @@
     }
    },
    "latest": "2026-10-29"
+  },
+  "City of Burleson Environmental Services": {
+   "group": "Burleson TX",
+   "hold": {
+    "date": "2024-01-03",
+    "failures": {
+     "2024-01-03|fac:858": 1
+    }
+   },
+   "latest": "2024-01-02"
   },
   "City of Celina Health Inspections": {
    "group": "Celina TX",
@@ -2379,6 +2457,10 @@
   "City of San Angelo Health Services": {
    "group": "San Angelo TX",
    "latest": "2026-11-30"
+  },
+  "City of Sealy Health Inspections": {
+   "group": "Sealy TX",
+   "latest": "2026-12-08"
   },
   "City of Seguin Environmental Health": {
    "group": "Seguin",
@@ -2843,6 +2925,10 @@
    },
    "latest": "2026-11-09"
   },
+  "Gillespie County Health Division": {
+   "group": "Gillespie County TX",
+   "latest": "2026-12-11"
+  },
   "Grafton-Taylor WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-12-03"
@@ -2894,6 +2980,10 @@
   "Hancock County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-12-10"
+  },
+  "Hardin County Health Services": {
+   "group": "Hardin County TX",
+   "latest": "2026-09-30"
   },
   "Harney County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -3910,6 +4000,29 @@
   "Middletown OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-10"
+  },
+  "Midland Health Department": {
+   "group": "Midland TX",
+   "hold": {
+    "date": "2026-02-11",
+    "failures": {
+     "2026-02-11|insp:5": 1,
+     "2026-02-19|insp:14": 1,
+     "2026-02-20|insp:15": 1,
+     "2026-06-26|insp:440": 1,
+     "2026-07-29|insp:616": 1,
+     "2026-07-31|insp:638": 1,
+     "2026-07-31|insp:640": 1,
+     "2026-08-06|insp:673": 1,
+     "2026-08-20|insp:1754": 1,
+     "2026-09-02|insp:1870": 1,
+     "2026-09-11|insp:1923": 1,
+     "2026-11-02|insp:2157": 1,
+     "2026-11-09|insp:2205": 1,
+     "2026-11-20|insp:2276": 1
+    }
+   },
+   "latest": "2026-02-10"
   },
   "Minneapolis Open Data": {
    "group": "Minneapolis",
