@@ -47,6 +47,11 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Longview TX | The city's WebLink archive has weekly and monthly grade PDFs that read fine, but letters only (A-D, no score). Waiting on Jordan's call on letter-only grading (Rockwall's rule). | 2026-12-12 | 2027-01-12 |
 | South Plains TX (Lamesa, Seminole; MHD `tx_southplains`) | Started publishing 2026-11-30: 6 rows in 30 days, scores that look like demerits. Sample again once there are a month of rows. | 2026-12-12 | 2027-01-12 |
 | Texas MHD slugs `mptx`, `tda`, `tx-dallas-county` | Slugs exist and answered no rows in 30 days. | 2026-12-12 | 2027-03-12 |
+| Ennis TX | `ennistx.gov/FoodInspectionsScore` lists name, score and date only: no address, so a place cannot be placed or told from a namesake. | 2026-12-12 | 2027-03-12 |
+| Kingsville TX | Scores posted in two-week batches with names only, no addresses. | 2026-12-12 | 2027-03-12 |
+| Kendall County TX (Boerne) | Inspect2Go portal answers only signed-in users (no public portal). Never signed in. | 2026-12-12 | 2027-03-12 |
+| Hunt County TX (Greenville) | The county's food inspection page lists nothing. | 2026-12-12 | 2027-03-12 |
+| Little Elm, Sachse, Pilot Point, Justin TX | InstantInspector pages; the vendor's robots.txt asks AI crawlers to stay out. Jordan's call. | 2026-12-12 | none |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
@@ -110,3 +115,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Farmers Branch TX | 2026-12-12 | The city's public Power BI score report (routine inspections since 2025-02, scores only). |
 | Santa Cruz County CA | 2026-12-12 | The county's Laserfiche document archive: one EHS 224 report PDF per routine visit (the MHD tenant and the county's results page were empty). |
 | San Angelo TX | 2026-12-12 | The city's monthly grade list PDF (each area's latest visit; February to November 2026 read). |
+| Midland TX | 2026-12-12 | The Health Department's Inspect2Go portal (live since February 2026): one report PDF per routine visit, the inspector's words by item. |

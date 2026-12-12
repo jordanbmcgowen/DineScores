@@ -39618,11 +39618,13 @@ def _brz_weight(n):
     return 3 if n <= 20 else 2 if n <= 33 else 1
 
 
-def _brz_report(pdf):
+def _brz_report(pdf, pages=None):
     """(report, why): the report's date, permit, purpose, score ('NS' or a
     number), name, address and its items {n: {'status', 'points', 'cos',
-    'repeat'}}; why is '' or the reason it cannot be read."""
-    pages = _oc_pdf_text_rows(pdf, keep_spaces=True)
+    'repeat'}}; why is '' or the reason it cannot be read. pages: the PDF
+    already read by _oc_pdf_text_rows(keep_spaces=True), in place of pdf."""
+    if pages is None:
+        pages = _oc_pdf_text_rows(pdf, keep_spaces=True)
     if not pages:
         return None, 'not a PDF'
     segs = []
@@ -39893,6 +39895,349 @@ def fetch_brazos(since_date=None, limit=None, until_date=None):
     if not limit and not cut:
         _note_source_lag(BRZ_GROUP, newest)
     log.info(f"{BRZ_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+# ─── MIDLAND, TX ─────────────────────────────────────────────────────────────
+# Midland Health Department moved its retail food inspections to an
+# Inspect2Go portal in 2026 (midland.inspect2go33.com/PublicPortal, the
+# vendor Brazos County uses; no robots.txt, no session, no date filter that
+# reaches inspections). Three anonymous calls:
+#   GET /GetAllPublicFacilities?ApplicationType=RF&...   every retail food
+#        permit record (~1,090: name, the street in comma pieces, city, ZIP,
+#        status; the owner's name and e-mail too, never kept)
+#   GET /GetAllPublicInspections?id=<enc>   a record's visits: date, purpose
+#        (Routine, Compliance, Opening Inspection, Field Investigation, Plan
+#        Review) and score (the inspector's name too, never kept)
+#   GET /GetInspectionPdf?id=<record enc>&iId=<inspection enc>   the report
+# Page 1 of the report is Brazos's Texas 47-item form (the same wkhtmltopdf
+# layout, read by _brz_report: the cited items' 3 / 2 / 1 points must add up
+# to 100 - the score, which must also be the listed one). Page 2 has the
+# temperature log (not shipped) and "OBSERVATIONS AND CORRECTIVE ACTIONS":
+# one row per item number with the inspector's words, a wrapped row
+# continuing the item above. Page 3 is the inspector's comments ('* ...'
+# lines or plain text), page 4 photos. Under both sections the report prints
+# who received it, the inspector and a business e-mail: never read.
+# A cited item ships as 'NN: <the words for it>' (else its title); words for
+# an item not cited and the comments ship as the inspector's notes, so Jev
+# can count a problem written there. E-mail addresses, phone numbers and
+# people's names are taken out of both. The department's score ships as it
+# is. Routine visits only: Compliance visits are follow-ups and opening,
+# complaint (Field Investigation) and plan review visits are other forms.
+# Only records whose city is Midland ship (a few are filed under Odessa,
+# Stanton, Monahans or Terrell); hotel breakfast rooms, shops with no
+# kitchen, shelters and the like go by name. Every run reads each kept
+# record's visit list (~1,000 small calls) and the reports of the routine
+# visits in the window, never later than MDL_REREAD_DAYS ago:
+# a visit can be entered weeks late (11 days at the median of the late
+# ones, 43 at the 90th percentile, 2026-12-12).
+MDL_GROUP = 'Midland TX'
+MDL_SOURCE = 'Midland Health Department'
+MDL_BASE = 'https://midland.inspect2go33.com'
+MDL_HISTORY_START = '2025-01-01'
+MDL_REREAD_DAYS = 60
+MDL_WORKERS = 3
+MDL_DELAY = 0.3
+MDL_MIN_RECORDS = 600
+MDL_TEST_RECORDS = 40
+MDL_LIST_PARAMS = {
+    'OwnerName': '', 'FacilityName': '', 'FacilityAddress': '', 'PermitNumber': '',
+    'ApplicationNumber': '', 'RecordStatus': '---Select Record Status---', 'ApplicationType': 'RF',
+    'SearchBy': '---Search By---', 'FromDate': '', 'ToDate': '', 'Today': '0',
+}
+MDL_ROUTINE_PURPOSE = 3
+MDL_WORDS_X = 55.0               # the item number sits at x 28-32, its words from x 64
+MDL_OBS_START_RE = re.compile(r'^OBSERVATIONS AND CORRECTIVE ACTIONS')
+MDL_SIGNATURE_RE = re.compile(r'^(?:Received By:|Inspected\b)')
+MDL_OBS_SKIP_RE = re.compile(r'^(?:Item\s*AN INSPECTION OF YOUR ESTABLISHMENT|Item$|Number$)')
+MDL_ITEM_NUMBER_RE = re.compile(r'^\d{1,2}$')
+MDL_HEADER_DEPTH = 20.0          # the header's name and address can wrap to one more row
+MDL_COMMENT_RE = re.compile(r'^Comment$')
+MDL_EMAIL_RE = re.compile(r'\S+@\S+\.\w+')
+# A store's counters share the store's record ('Costco Wholesale #1756/Deli').
+MDL_DEPARTMENT_RE = re.compile(r'\s*/\s*(?:bakery|deli|grocery|meat|produce|seafood|food court)\s*$', re.I)
+# Shops that sell no food made there, water vending, hotel breakfast rooms,
+# caterers, farmers-market stands, stadium and league stands (schools,
+# care homes and the like ship tagged; jails, warehouses, churches, shelters
+# and concessions go by the shared rules).
+MDL_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:advance auto|auto ?zone|o'?reilly auto|auto (?:parts|wash)|car wash|best buy|hobby lobby|michaels stores?|"
+    r"fedex|northern tool|ollie'?s|academy ltd|mccoy'?s|building supply|liquor|beer & wine|wine & spirits|"
+    r"western beverage|watermill|ice (?:&|and) water|envios|booster club|farmers market|ballpark|"
+    r"salvation army|safe place|teen challenge|"
+    r"demonstration services|avid hotel|courtyard by marriott|four points|residence inn|springhill suites|"
+    r"staybridge|comfort suites|candlewood|fairfield inn|home2 suites|homewood suites|best western|"
+    r"hilton garden|hyatt place|holiday inn|sleep inn|quality inn|wingate|la quinta|hampton inn|"
+    r"towneplace|motel|rv park$|- breakfast)\b|\bproduce\s*$|\bcatering(?:,?\s*(?:llc|inc))?\s*$", re.I)
+
+
+def _mdl_rows(page):
+    """A page's rows as (y, the row's text, its text left of MDL_WORDS_X,
+    its text from there, bold): the report draws each glyph (spaces too) by
+    itself, so a row's glyphs are joined as they stand."""
+    out = []
+    for row in page:
+        glyphs = sorted(row, key=lambda g: g[1])
+        def join(gs):
+            return ' '.join(''.join(t for _y, _x, _b, t in gs).split())
+        out.append((glyphs[0][0], join(glyphs), join(g for g in glyphs if g[1] < MDL_WORDS_X),
+                    join(g for g in glyphs if g[1] >= MDL_WORDS_X), any(g[2] for g in glyphs)))
+    return out
+
+
+def _mdl_clean(text):
+    """The inspector's words with e-mail addresses, phone numbers and
+    people's names taken out."""
+    t = re.sub(r'[\u200b-\u200d\ufeff]', ' ', MDL_EMAIL_RE.sub(' ', str(text or '')))
+    t = _tp_strip_contacts(t).replace('[phone]', ' ').replace('[email]', ' ')
+    return ' '.join(_smc_unname(' '.join(t.split())).split()).strip(' ,;')
+
+
+def _mdl_sections(pages):
+    """(words, comments, why): the observation rows' words by item number and
+    the comment paragraphs of a report's later pages (pages as
+    _oc_pdf_text_rows(keep_spaces=True) reads them); why is '' or the reason
+    they cannot be read."""
+    words, groups = defaultdict(list), []
+    obs_found = obs_closed = False
+    for page in pages[1:]:
+        state, current, header_y = '', None, None
+        for y, text, left, right, bold in _mdl_rows(page):
+            if not text:
+                continue
+            if text.startswith('Establishment Name:'):
+                header_y = y              # the name and address run on one row below
+                continue
+            if header_y is not None and y >= header_y - MDL_HEADER_DEPTH:
+                continue
+            if MDL_OBS_START_RE.match(text):
+                state, current, obs_found = 'obs', None, True
+                continue
+            if bold and MDL_COMMENT_RE.match(text):
+                state = 'comment'
+                continue
+            if MDL_SIGNATURE_RE.match(text):
+                obs_closed = obs_closed or state == 'obs'
+                state = ''
+                continue
+            if state == 'obs':
+                if bold and MDL_OBS_SKIP_RE.match(text):
+                    continue
+                if left and not MDL_ITEM_NUMBER_RE.match(left):
+                    return None, None, f'observation row {left!r} not read'
+                if left:
+                    current = int(left)
+                    if not 1 <= current <= 47:
+                        return None, None, f'observation under item {current}'
+                elif current is None:
+                    return None, None, 'observation words under no item'
+                words[current].append(right)
+            elif state == 'comment':
+                if text.startswith(('*', '\u2022')) or not groups or groups[-1] is None:
+                    groups.append([text.lstrip('*\u2022 ')])
+                else:
+                    groups[-1].append(text)
+        if groups and groups[-1] is not None:
+            groups.append(None)           # a page's comments end with it
+    if not obs_found or not obs_closed:
+        return None, None, 'observations section not read'
+    paras = [p for g in groups if g for p in note_paragraphs(g)]
+    merged = {n: _mdl_clean(' '.join(ws)) for n, ws in words.items()}
+    return merged, [p for p in (_mdl_clean(p) for p in paras) if p], ''
+
+
+def _mdl_name(rec):
+    name = MDL_DEPARTMENT_RE.sub('', str(rec.get('facilityname') or ''))
+    return _up_name(name)
+
+
+def _mdl_street(rec):
+    """'3316, W, ILLINOIS, AVE' -> '3316 W Illinois Ave'."""
+    parts = [p.strip() for p in str(rec.get('address') or '').split(',')]
+    return _tp_title(' '.join(p for p in parts if p))
+
+
+def _mdl_ships(rec):
+    name = _mdl_name(rec)
+    if not name or ' '.join(str(rec.get('city') or '').split()).upper() != 'MIDLAND':
+        return False
+    return not (scope_name_excluded(MDL_EXCLUDED_NAME_RE, name, '', 'TX')
+                or scope_name_excluded(SGN_EXCLUDED_NAME_RE, name, '', 'TX')
+                or scope_name_excluded(BRZ_EXCLUDED_NAME_RE, name, '', 'TX')
+                or _tp_institutional(name))
+
+
+def _mdl_record(est, insp, pages, url):
+    """The inspection record of a routine report, or (None, why). pages: the
+    report PDF as _oc_pdf_text_rows(keep_spaces=True) reads it."""
+    if not pages:
+        return None, 'not a PDF'
+    rep, why = _brz_report(None, pages=pages)
+    if not rep:
+        return None, why
+    if not re.match(r'^routine$', rep['purpose'] or '', re.I):
+        return None, f"purpose {rep['purpose'] or 'none'}"
+    if rep.get('blank'):
+        return None, 'blank grid'
+    day = str(insp.get('inspectionDate') or '')[:10]
+    if rep['date'] != day:
+        return None, f"report dated {rep['date']}, listed {day}"
+    if not isinstance(rep['score'], int) or rep['score'] != insp.get('score'):
+        return None, f"report scores {rep['score']}, listed {insp.get('score')}"
+    cited = sorted(n for n, mk in rep['items'].items() if mk['status'] == ['out'])
+    points = sum(rep['items'][n]['points'] for n in cited)
+    if 100 - points != rep['score']:
+        return None, f"items {points} points, score {rep['score']}"
+    words, comments, why = _mdl_sections(pages)
+    if words is None:
+        return None, why
+    violations, notes = [], []
+    for n in cited:
+        mk = rep['items'][n]
+        text = _acr_line('tx47', n, ACR_TX47_TITLES.get(n, ''), words.get(n, ''))
+        extra = ' '.join(w for w, on in (('Corrected on site.', mk['cos']), ('Repeat violation.', mk['repeat'])) if on)
+        if extra:
+            text = f"{text.rstrip('. ')}. {extra}"
+        violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[mk['points']], text[:LINE_TEXT_MAX]])
+    for n in sorted(words):
+        if n not in cited and words[n]:
+            notes.append(f'{n}: {words[n]}')
+    notes += comments
+    _score, pv, pfv, cv = calc_risk_score(violations)
+    rec = {
+        'name': _mdl_name(est), 'address': _mdl_street(est), 'city': 'Midland',
+        'state': 'TX', 'zip': (re.match(r'^\d{5}', str(est.get('zip') or '').strip()) or [''])[0],
+        'latitude': None, 'longitude': None,
+        'inspection_date': day,
+        'original_score': rep['score'], 'risk_score': rep['score'],
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations + note_lines(notes),
+        'inspection_type': 'Routine', 'results': '',
+        'source': MDL_SOURCE, 'source_url': url, 'source_id': f"midland_{insp.get('id')}",
+        'metro': '', 'facility_type': '',
+    }
+    return rec, ''
+
+
+def _mdl_call(session, path, pdf=False, params=None, tries=3):
+    for attempt in range(tries):
+        try:
+            r = session.get(MDL_BASE + path, params=params, timeout=90)
+            time.sleep(MDL_DELAY)
+            if r.status_code == 200:
+                if pdf:
+                    if r.content[:5] == b'%PDF-':
+                        return r.content
+                else:
+                    return r.json()
+        except (requests.RequestException, ValueError):
+            pass
+        if _past_deadline():
+            break
+        time.sleep(2 * (attempt + 1))
+    return None
+
+
+def fetch_midland(since_date=None, limit=None, until_date=None):
+    """
+    Fetch Midland Health Department's routine inspections from its
+    Inspect2Go portal (see the section notes): every retail food record's
+    visit list, then the report of each routine visit in the window.
+    """
+    start = str(since_date)[:10] if since_date else MDL_HISTORY_START
+    floor = (datetime.now() - timedelta(days=MDL_REREAD_DAYS)).strftime('%Y-%m-%d')
+    start = max(min(start, floor), MDL_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {MDL_GROUP} data (since={start}, until={until}, limit={limit})")
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    listing = _mdl_call(s, '/GetAllPublicFacilities', params=MDL_LIST_PARAMS)
+    records = (listing or {}).get('data') if isinstance(listing, dict) else None
+    if not records or (len(records) < MDL_MIN_RECORDS and not limit):
+        raise RuntimeError(f"{MDL_GROUP}: the facility list answered {len(records or [])} rows")
+    records = [e for e in records if e.get('encryptedId') and str(e.get('code') or 'RF') == 'RF']
+    if limit:
+        records = records[:MDL_TEST_RECORDS]
+    skipped = collections_Counter()
+    shipping = []
+    for e in records:
+        if _mdl_ships(e):
+            shipping.append(e)
+        else:
+            skipped['not a restaurant in Midland'] += 1
+
+    def inspections(e):
+        if _past_deadline():
+            return e, None, True
+        got = _mdl_call(s, f"/GetAllPublicInspections?id={quote(e['encryptedId'], safe='')}")
+        return e, (got or {}).get('data') if isinstance(got, dict) else None, False
+
+    wanted, unlisted, cut = [], 0, False
+    with ThreadPoolExecutor(max_workers=MDL_WORKERS) as pool:
+        for e, rows, late in pool.map(inspections, shipping):
+            if rows is None:
+                cut = cut or late
+                unlisted += 1
+                _hold_window_start(MDL_SOURCE, start, counted=not late, key=f"list:{e.get('id')}")
+                continue
+            for insp in rows:
+                day = str(insp.get('inspectionDate') or '')[:10]
+                if not (start <= day <= until) or not insp.get('encryptedId'):
+                    continue
+                if insp.get('purposeId') != MDL_ROUTINE_PURPOSE:
+                    skipped[f"purpose {str(insp.get('purpose') or 'none').strip().lower()}"] += 1
+                    continue
+                wanted.append((e, insp))
+    wanted.sort(key=lambda w: str(w[1].get('inspectionDate')))
+    log.info(f"  {MDL_GROUP}: {len(records)} records, {len(shipping)} kept, {len(wanted)} routine visits "
+             f"in the window ({unlisted} lists unread)")
+
+    def report(w):
+        e, insp = w
+        url = (f"{MDL_BASE}/GetInspectionPdf?id={quote(str(insp.get('recordEncryptedId') or e['encryptedId']), safe='')}"
+               f"&iId={quote(insp['encryptedId'], safe='')}")
+        if _past_deadline():
+            return w, url, None, 'deadline'
+        pdf = _mdl_call(s, url[len(MDL_BASE):], pdf=True)
+        return w, url, pdf, '' if pdf else 'did not download'
+
+    results, unread = [], []
+    with ThreadPoolExecutor(max_workers=MDL_WORKERS) as pool:
+        for (e, insp), url, pdf, why in pool.map(report, wanted):
+            day = str(insp.get('inspectionDate') or '')[:10]
+            key = f"insp:{insp.get('id')}"
+            if why:
+                cut = cut or why == 'deadline'
+                _hold_freshness(MDL_SOURCE, day, counted=why != 'deadline', key=key)
+                unread.append((day, e.get('facilityname'), why))
+                continue
+            try:
+                pages = _oc_pdf_text_rows(pdf, keep_spaces=True)
+            except Exception as ex:   # a PDF the reader cannot take apart
+                pages, why = None, f'PDF not read ({type(ex).__name__})'
+            rec, why = _mdl_record(e, insp, pages, url) if pages else (None, why or 'not a PDF')
+            if rec is None:
+                if why.startswith('purpose'):
+                    skipped[why] += 1
+                    continue
+                # The report is built from the department's record: reading it
+                # again gives the same page, so it is logged, never held.
+                unread.append((day, e.get('facilityname'), why))
+                continue
+            results.append(rec)
+    for u in unread[:20]:
+        log.warning(f"  {MDL_GROUP}: unread {u}")
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"  {MDL_GROUP}: skipped {dict(skipped)}")
+    if cut:
+        _set_group_status(MDL_GROUP, 'skipped', 'deadline before every record and report was read')
+    elif unlisted:
+        _set_group_status(MDL_GROUP, 'error', f'{unlisted} visit lists did not answer')
+    elif len(unread) >= ACR_MISMATCH_MIN and len(unread) > ACR_MISMATCH_MAX_SHARE * (len(results) + len(unread)):
+        _set_group_status(MDL_GROUP, 'error', f'{len(unread)} of {len(results) + len(unread)} reports unread')
+    if not limit and not cut:
+        _note_source_lag(MDL_GROUP, newest)
+    log.info(f"{MDL_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
     return results
 
 
@@ -46950,6 +47295,7 @@ def main():
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
             (('sanangelo',), SJT_GROUP, fetch_san_angelo),
+            (('midland',), MDL_GROUP, fetch_midland),
             (('sugarland',), SGL_GROUP, fetch_sugar_land),
             (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),
