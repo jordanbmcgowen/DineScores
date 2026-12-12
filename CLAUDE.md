@@ -138,6 +138,8 @@ and San Angelo TX (the city's monthly grade list, since 2026-12-12)
 and Midland TX (the Health Department's Inspect2Go report PDFs, since
 2026-12-12)
 and Anna TX (the city's Inspect2Go report PDFs, since 2026-12-12)
+and Longview TX (the city's monthly and weekly letter-grade lists, since
+2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4250,6 +4252,36 @@ read yet. The ones worth building next:
   re-reads `ANN_REREAD_DAYS` (21). Sample (2026-12-12): 65 reports from
   2021 to 2026 all read; live since 2026-10-01, 51 inspections, A 45, B 5,
   F 1 (an imminent-hazard closure). Tests: `tests/test_anna.py`.
+- **Longview TX publishes a letter per inspection in two PDF lists; the
+  letter ships as the middle of its band.** `fetch_longview` (`LGV_`, group
+  'Longview TX', slug `longview`, Sundays, 2026-12-12) reads the Food
+  Service page's three PDFs in the city's Laserfiche WebLink archive
+  (archive.longviewtexas.gov, folder 1163112, each replaced in place, found
+  by name in the folder listing, else `LGV_DOC_IDS`; one session, 2 s
+  between requests, University Park's lesson): the monthly report (one
+  block per permit: name in bold, permit type, the LATEST inspection's date,
+  type and letter, then the full address and ZIP and the inspection before;
+  221 places on 2026-11-13) and the weekly report by date (name, street,
+  letter, date, no ZIP). Both read with `_oc_pdf_text_rows(
+  simple_tounicode=True)`, runs joined with '' per column, columns placed
+  from each page's header; the address keeps the run of spaces before the
+  town (`LGV_CITY_ZIP_RE`). A weekly row at a monthly place's street under
+  a name alike (`_fbr_same_place`) is that place; others ship in Longview
+  with no ZIP (Raising Cane's, Zaxby's). No score or finding is published
+  and the scale is not stated: owner decision 2026-12-12, as Rockwall's, A
+  95, B 85, C 75, D 65 (an F), `original_score` None, `results` 'Grade
+  <letter>'; a single capital not in the table raises. One visit of a place
+  and day ships once, the worse letter. A store's food counters are the
+  store ('Fresh By Brookshires #803-Deli/Gourmet C', `LGV_DEPARTMENT_RE`),
+  owner groups and companies after a slash go ("O'Reilly Group
+  McDonald's"); schools, hospitals and care homes ship tagged (`LGV_KINDS`
+  for names that do not say). Every run ships `LGV_REREAD_DAYS` (75) back,
+  from 2020; nothing is held. Under `LGV_MIN_PLACES` monthly places or more
+  than `LGV_UNREAD_MAX` unreadable rows raises; a weekly report that does
+  not download leaves the monthly alone. The city posts unevenly (both
+  lists a month old on 2026-12-12). First read: 386 inspections at 213
+  places since 2020, A 262, B 108, C 13, D 3. Tests:
+  `tests/test_longview.py`.
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page
@@ -4295,7 +4327,7 @@ read yet. The ones worth building next:
   the official record link, which a reader's browser opens. The city's
   letters share DineScores' bands, so a letter ships as the middle of its
   band (`RKW_LETTER_SCORE`: A 95, B 85, C 75, D 65, South Carolina's old
-  letter rule; owner to confirm), `original_score` None, `results` 'Grade
+  letter rule; owner decision 2026-12-12), `original_score` None, `results` 'Grade
   <letter>'; a letter not in the table raises. The whole layer is read every
   run and the slots dated in the window ship, never later than
   `RKW_REREAD_DAYS` (60) ago, from 2020; nothing is held. Exact duplicate

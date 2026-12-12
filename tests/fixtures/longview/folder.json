@@ -1,0 +1,29 @@
+{
+ "data": {
+  "name": "EH Open Data",
+  "folderId": 1163112,
+  "results": [
+   {
+    "name": "Monthly Food Service Inspection Report",
+    "entryId": 1244447,
+    "type": -2,
+    "extension": "pdf",
+    "isEdoc": true
+   },
+   {
+    "name": "Weekly Food Service Inspection Report by Date",
+    "entryId": 1163114,
+    "type": -2,
+    "extension": "pdf",
+    "isEdoc": true
+   },
+   {
+    "name": "Weekly Food Service Inspection Report by Name",
+    "entryId": 2457551,
+    "type": -2,
+    "extension": "pdf",
+    "isEdoc": true
+   }
+  ]
+ }
+}

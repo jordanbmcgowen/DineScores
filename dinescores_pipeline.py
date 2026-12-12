@@ -41369,7 +41369,7 @@ def fetch_flower_mound(since_date=None, limit=None):
 # B 80-89, C 70-79, D 60-69: 10/90/A, 18/82/B, 15/85/B on the reports), so a
 # letter ships as the middle of its band (RKW_LETTER_SCORE: A 95, B 85, C 75,
 # D 65, as South Carolina's letters shipped before its reports were read;
-# owner to confirm), `original_score` None and `results` 'Grade <letter>'. A
+# owner decision 2026-12-12), `original_score` None and `results` 'Grade <letter>'. A
 # letter the table does not know raises: a skipped F would leave the place on
 # its better grade. 1,863 inspections on 2026-12-12: A 1,236, B 542, C 83,
 # D 2.
@@ -42290,6 +42290,431 @@ def fetch_san_angelo(since_date=None, limit=None):
         _note_source_lag(SJT_GROUP, newest)
     log.info(f"{SJT_GROUP}: {len(records)} inspections of {len(places)} places from {len(months)} "
              f"monthly lists (newest visit {newest or 'n/a'})")
+    return records
+
+
+# ─── LONGVIEW, TX (the city's weekly and monthly letter-grade reports) ───────
+# The City of Longview's Environmental Health Department (Food Service
+# division) inspects the food establishments in the city (about 82,000
+# people) and posts a letter, A to D, for each inspection. No score, demerit
+# total or finding is published, and the scale behind the letters is not
+# stated anywhere found (the city's code says only that the grade is posted
+# and that a C or below pays a re-inspection fee). The Food Service page
+# (LGV_PAGE) links three PDFs in the city's Laserfiche WebLink archive
+# (archive.longviewtexas.gov, folder LGV_FOLDER, "\Web Archive\EH Open
+# Data"), each one document replaced in place:
+#  - "Monthly Food Service Inspection Report": one block per permit (221 on
+#    2026-11-13, the FULL SERVICE and CAT I - FULL SERVICE permits), the
+#    name in bold with the permit type and its LATEST inspection (date,
+#    type: Quarterly, Biannual, Annual or Initial, and letter), then a row
+#    with the full address ('515 E LOOP 281   LONGVIEW, TX 75605') and the
+#    inspection before it. Visits back to 2016 for places last seen then.
+#  - "Weekly Food Service Inspection Report by Date" (and the same rows "by
+#    Name"): the week's inspections, name, street, letter and date, no ZIP.
+#    It lists places the monthly report does not (Raising Cane's, Zaxby's,
+#    a behavioral hospital), and names from the newer system ('Panda
+#    Express' for 'PANDA EXPRESS #2026').
+# Both are read every run (the folder listing names them, LGV_DOC_IDS when
+# it cannot be read; one session, LGV_DELAY between requests: WebLink keeps
+# a small pool of anonymous sessions). A weekly row at a monthly place's
+# street (house number and street word) under a name alike
+# (`_fbr_same_place`) is that place and takes its name and address, so a
+# place's id does not change with the week; other weekly rows are places of
+# their own, in Longview with no ZIP. One visit of a place and day ships
+# once (the worse letter if the two reports disagree, counted).
+# Grading (owner decision 2026-12-12, as Rockwall's): a letter ships as the
+# middle of its band (LGV_LETTER_SCORE: A 95, B 85, C 75, D 65),
+# `original_score` None, `results` 'Grade <letter>'; a letter not in the
+# table raises. The type ships as the city's ('Quarterly', 'Initial'), a
+# weekly-only visit as 'Routine'. Text runs are joined with '' (the strings
+# carry their spaces) per column, the columns placed from each page's header.
+# Names lose a trailing LLC / Inc, an owner group before the brand
+# ("O'Reilly Group McDonald's"), a company after a slash ('Chicken
+# Express/WGW Longview Gilmer LLC') and '<company> DBA', and a store's food
+# counters are the store ('Fresh By Brookshires #803-Deli/Gourmet C', as
+# Flower Mound's; a counter another firm runs keeps its name); schools, hospitals
+# and care homes ship tagged (`LGV_KINDS` for the ones their names do not
+# say). Mobile units, concessions and vending go by name. Visits before
+# LGV_HISTORY_START do not ship. Nothing is held: every run ships the last
+# LGV_REREAD_DAYS of both reports; a monthly report under LGV_MIN_PLACES
+# places, or more than LGV_UNREAD_MAX rows whose date or letter does not
+# read, raises. The source URL is the Food Service page (the PDFs are
+# replaced in place). The city posts unevenly: on 2026-12-12 both reports
+# were a month old (modified 2026-11-13).
+LGV_GROUP = 'Longview TX'
+LGV_SOURCE = 'City of Longview Environmental Health'
+LGV_PAGE = 'https://www.longviewtexas.gov/2852/Food-Service'
+LGV_BASE = 'https://archive.longviewtexas.gov/WebLink/'
+LGV_REPO = 'CityofLongview'
+LGV_FOLDER = 1163112
+LGV_DOC_IDS = {'monthly': 1244447, 'weekly': 1163114}     # as named on 2026-12-12
+LGV_DOC_NAME_RE = {
+    'monthly': re.compile(r'^monthly food service inspection report$', re.I),
+    'weekly': re.compile(r'^weekly food service inspection report by date$', re.I),
+}
+LGV_DELAY = 2.0
+LGV_LETTER_SCORE = {'A': 95, 'B': 85, 'C': 75, 'D': 65}
+LGV_HISTORY_START = '2020-01-01'
+LGV_REREAD_DAYS = 75
+LGV_TEST_WINDOW_DAYS = 365
+LGV_MIN_PLACES = 120                  # 221 on 2026-11-13; fewer is a cut report
+LGV_UNREAD_MAX = 10
+LGV_DATE_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{4})$')
+LGV_CITY_ZIP_RE = re.compile(r'^(?P<street>.*?\S)\s{2,}(?P<city>[A-Za-z .]+?)\s*,\s*TX\s+(?P<zip>\d{5})(?:-\d{4})?$')
+LGV_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:food (?:trailer|truck)s?|mobile|concessions?|vending|canteen|snow ?cones?)\b', re.I)
+LGV_LEGAL_SUFFIX_RE = re.compile(r',?\s+(?:L\.?L\.?C|INC|CORP|LTD)\.?$', re.I)
+LGV_OWNER_PREFIX_RE = re.compile(r"^[A-Z][\w'’]*\s+Group\s+(?=[A-Z])")
+LGV_SLASH_COMPANY_RE = re.compile(r'\s*/\s*[^/]*\b(?:L\.?L\.?C|INC|CORP|LTD)\.?$', re.I)
+LGV_PERMIT_NOTE_RE = re.compile(r'\s*\((?:full service|school cafeteria)\)', re.I)
+# A store's food counters are its departments: 'Fresh By Brookshires
+# #803-Deli/Gourmet C' and '#803 Taqueria/Hot B' are one store (as Flower
+# Mound's), 'Walmart Supercenter #398 Deli' the store. A counter run by
+# another firm keeps its name ('Yummi Sushi @ Brookshire #803').
+LGV_DEPARTMENT_RE = re.compile(
+    r'^(?P<store>[^@]*?#\s?\d+)\s*[-/]?\s*(?:deli|bakery|chef prepared|taqueria|hot b|gourmet|meat|seafood)\b.*$', re.I)
+LGV_WORD_FIXES = {'Ihop': 'IHOP', "Bj's": "BJ's", 'Isd': 'ISD', 'Racetrac': 'RaceTrac', 'Kfc': 'KFC'}
+LGV_KINDS = {
+    'pinetreeprimary': 'school',
+    'springhillprimary': 'school',
+    'arabellaindependentliving': 'senior',
+    'hickorytreatmentcenteroflongview': 'care',
+    'hospitalityhealtherkitchen': 'hospital',
+    'christusgsnorthparkkitchenette': 'hospital',
+    'morrisonhealthcaredrforum': 'hospital',
+    'morrisonhealthcarefreshexpress': 'hospital',
+    'oceansbehavioral': 'hospital',
+}
+
+
+def _lgv_get(session, url, **kw):
+    """GET or POST (with json=) through the run's one session; None when the
+    archive does not answer."""
+    for attempt in range(3):
+        try:
+            r = (session.post(url, timeout=120, **kw) if 'json' in kw
+                 else session.get(url, timeout=120, **kw))
+            time.sleep(LGV_DELAY)
+            if r.status_code == 200:
+                return r
+        except requests.RequestException:
+            time.sleep(LGV_DELAY * (attempt + 2))
+        if _past_deadline():
+            break
+    return None
+
+
+def _lgv_doc_ids(session):
+    """{'monthly': id, 'weekly': id} from the folder listing, else LGV_DOC_IDS."""
+    r = _lgv_get(session, f'{LGV_BASE}FolderListingService.aspx/GetFolderListing2',
+                 json={'repoName': LGV_REPO, 'folderId': LGV_FOLDER, 'getNewListing': True,
+                       'start': 0, 'end': 100, 'sortColumn': '', 'sortAscending': True})
+    ids = {}
+    try:
+        for entry in (r.json() or {}).get('data', {}).get('results') or [] if r is not None else []:
+            name = ' '.join(str(entry.get('name') or '').split())
+            for key, pattern in LGV_DOC_NAME_RE.items():
+                if pattern.match(name) and entry.get('entryId'):
+                    ids[key] = int(entry['entryId'])
+    except (ValueError, AttributeError, TypeError):
+        ids = {}
+    if set(ids) != set(LGV_DOC_IDS):
+        log.warning(f"  {LGV_GROUP}: the archive folder did not name both reports; using the ids of 2026-12-12")
+        return dict(LGV_DOC_IDS)
+    return ids
+
+
+def _lgv_pdf(session, doc_id):
+    r = _lgv_get(session, f'{LGV_BASE}ElectronicFile.aspx?docid={doc_id}&repo={LGV_REPO}&dbid=0')
+    return r.content if r is not None and r.content[:5] == b'%PDF-' else None
+
+
+def _lgv_cells(row, bounds):
+    """The row's text per column, runs joined with '' (the address keeps its
+    run of spaces before the town); `bounds` are the left edges of columns
+    1.. (column 0 starts at 0)."""
+    cells = [[] for _ in range(len(bounds) + 1)]
+    for _, x, bold, t in row:
+        cells[sum(1 for b in bounds if x >= b)].append(t)
+    return [''.join(c).strip() for c in cells]
+
+
+def _lgv_day(text):
+    m = LGV_DATE_RE.match(text or '')
+    if not m:
+        return None
+    try:
+        return sane_inspection_date(datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d'))
+    except ValueError:
+        return None
+
+
+def _lgv_monthly(pages):
+    """The monthly report's places: [{'name', 'permit', 'street', 'city',
+    'zip', 'visits': [(date text, type, letter)]}], in order. Columns come
+    from each page's two header rows: the three 'Inspection' headings (date,
+    type, letter) and 'Permit Type'."""
+    places, cur = [], None
+    for page in pages:
+        inspection_xs, permit_x, bounds = None, None, None
+        for row in page:
+            texts = [t.strip() for _, _, _, t in row if t.strip()]
+            if not texts:
+                continue
+            head = ''.join(t for _, _, _, t in row).lower()
+            if head.startswith('establishment name'):
+                xs = sorted(x for _, x, _, t in row if t.strip().lower() == 'inspection')
+                inspection_xs = xs if len(xs) == 3 else None
+                continue
+            if head.startswith('establishment') and 'permit' in head:
+                permit_x = next((x for _, x, _, t in row if t.strip().lower().startswith('permit')), None)
+                if inspection_xs and permit_x is not None:
+                    bounds = [permit_x - 10] + [x - 8 for x in inspection_xs]
+                continue
+            if bounds is None or texts[-1].lower().startswith('page '):
+                continue
+            name, permit, date, kind, letter = _lgv_cells(row, bounds)
+            permit, date, kind, letter = (' '.join(c.split()) for c in (permit, date, kind, letter))
+            if any(b and t.strip() for _, x, b, t in row if x < bounds[0]):
+                name = ' '.join(name.split())
+                cur = {'name': name, 'permit': permit, 'street': '', 'city': '', 'zip': '', 'visits': []}
+                places.append(cur)
+            elif cur is not None and name and not cur['street']:
+                m = LGV_CITY_ZIP_RE.match(name)
+                if m:
+                    cur.update(street=' '.join(m.group('street').split()), city=_wm_city(m.group('city')),
+                               zip=m.group('zip'))
+                else:
+                    cur['street'] = ' '.join(name.split())
+            if cur is not None and (date or letter):
+                cur['visits'].append((date, kind, letter))
+    return places
+
+
+def _lgv_weekly(pages):
+    """The weekly report's rows: [(name, street, letter, date text)]."""
+    out = []
+    for page in pages:
+        bounds = None
+        for row in page:
+            texts = [t for _, _, _, t in row]
+            joined = ''.join(texts).upper()
+            if joined.startswith('ESTABLISHMENT'):
+                xs = {}
+                for _, x, _, t in row:
+                    w = t.strip().upper()
+                    if w.startswith('ADDRESS'):
+                        xs['address'] = x
+                    elif w.startswith('SCORE'):
+                        xs['score'] = x
+                    elif w.startswith('INSPECTION'):
+                        xs['date'] = x
+                bounds = ([xs['address'] - 10, xs['score'] - 5, xs['date'] - 5]
+                          if len(xs) == 3 else None)
+                continue
+            if not bounds or joined.strip().startswith('PAGE '):
+                continue
+            name, street, letter, date = (' '.join(c.split()) for c in _lgv_cells(row, bounds))
+            if name or street or letter or date:
+                out.append((name, street, letter, date))
+    return out
+
+
+def _lgv_name(raw):
+    """'RACE TRAC, INC. DBA RACETRAC #2658' -> 'Racetrac #2658', "O'Reilly
+    Group McDonald's" -> "McDonald's", 'Chicken Express/WGW Longview Gilmer
+    LLC' -> 'Chicken Express', 'AFC ZENSHI@WALMAT #398' -> 'Afc Zenshi @
+    Walmat #398', "IT'LL DO DELI" -> "It'll Do Deli"."""
+    s = ' '.join(str(raw or '').split())
+    s = _sheet_trade_name(s)
+    s = LGV_SLASH_COMPANY_RE.sub('', s)
+    s = LGV_PERMIT_NOTE_RE.sub('', s)
+    m = LGV_DEPARTMENT_RE.match(s)
+    if m:
+        s = m.group('store')
+    for _ in range(2):
+        s = LGV_LEGAL_SUFFIX_RE.sub('', s).strip(' ,.-')
+    s = LGV_OWNER_PREFIX_RE.sub('', s)
+    s = re.sub(r'\s*@\s*', ' @ ', s).rstrip("'’ ")
+    if sum(c.isupper() for c in s) >= 2 * sum(c.islower() for c in s):
+        s = s.upper()                                     # 'LIl THAI HOUSE'
+    t = _wm_title(s)
+    t = re.sub(r"\b([A-Za-z]{2,})(['’])([A-Z])(?=[a-z])", lambda m: m.group(1) + m.group(2) + m.group(3).lower(), t)
+    t = re.sub(r"\bMc([a-z])", lambda m: 'Mc' + m.group(1).upper(), t)
+    return re.sub(r"[A-Za-z']+", lambda m: LGV_WORD_FIXES.get(m.group(0), m.group(0)), t)
+
+
+def _lgv_norm(text):
+    return re.sub(r'[^a-z0-9]', '', (text or '').lower())
+
+
+def fetch_longview(since_date=None, limit=None):
+    """
+    Fetch the City of Longview's food inspection letters from its monthly and
+    weekly reports (see the section notes), both read every run. With a
+    since_date the window never starts later than LGV_REREAD_DAYS ago;
+    without one, the last LGV_TEST_WINDOW_DAYS when `limit` is set (test
+    mode), else every visit since LGV_HISTORY_START. Oldest first; `limit`
+    keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    today = datetime.now().strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=LGV_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=LGV_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else LGV_HISTORY_START)
+    since = max(since, LGV_HISTORY_START)
+    log.info(f"Fetching {LGV_GROUP} data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(LGV_GROUP, 'skipped', 'fetch deadline reached before the reports were read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    # DocView answers a CookieCheck redirect that opens the WebLink session.
+    _lgv_get(s, f"{LGV_BASE}DocView.aspx?id={LGV_DOC_IDS['monthly']}&dbid=0&repo={LGV_REPO}")
+    ids = _lgv_doc_ids(s)
+    monthly_pdf = _lgv_pdf(s, ids['monthly'])
+    if not monthly_pdf:
+        raise RuntimeError(f'{LGV_GROUP}: the monthly report did not download; not shipping')
+    weekly_pdf = _lgv_pdf(s, ids['weekly'])
+    places = _lgv_monthly(_oc_pdf_text_rows(monthly_pdf, simple_tounicode=True))
+    if len(places) < LGV_MIN_PLACES:
+        raise RuntimeError(f'{LGV_GROUP}: only {len(places)} places in the monthly report '
+                           f'(under {LGV_MIN_PLACES}); not shipping')
+    weekly = []
+    if weekly_pdf:
+        weekly = _lgv_weekly(_oc_pdf_text_rows(weekly_pdf, simple_tounicode=True))
+    else:
+        log.warning(f"  {LGV_GROUP}: the weekly report did not download; the monthly ships alone")
+
+    skipped, unread = defaultdict(int), []
+    # Places: the monthly report's, then the weekly rows' that are none of them.
+    roster = []                     # [{'name', 'address', 'zip', 'raw', 'visits': {day: (letter, type)}}]
+    by_addr = defaultdict(list)
+
+    def add_visit(place, date_text, kind, letter, label):
+        day = _lgv_day(date_text)
+        if not day:
+            unread.append(f'{label} date {date_text!r}')
+            return
+        if letter not in LGV_LETTER_SCORE:
+            if re.fullmatch(r'[A-Z]', letter or ''):
+                raise RuntimeError(f'{LGV_GROUP}: letter {letter!r} ({label} {day}) is not in '
+                                   f'LGV_LETTER_SCORE; not shipping until it is added')
+            unread.append(f'{label} letter {letter!r}')
+            return
+        if day > today:
+            skipped['dated in the future (typing slip)'] += 1
+            return
+        old = place['visits'].get(day)
+        if old:
+            if old[0] != letter:
+                skipped['one visit listed with two letters (the worse ships)'] += 1
+            letter = max(letter, old[0])
+            kind = old[1] if old[1] != 'Routine' else kind
+        place['visits'][day] = (letter, kind)
+
+    for pl in places:
+        if not pl['street']:
+            unread.append(f"{pl['name']} address")
+            continue
+        name = _lgv_name(pl['name'])
+        street = _wm_address(pl['street'])
+        place = {'name': name, 'address': street, 'city': pl['city'] or 'Longview', 'zip': pl['zip'],
+                 'raw': pl['name'], 'visits': {}}
+        key = _sjt_addr_key(street)
+        twin = next((p for p in by_addr[key] if _lgv_norm(p['name']) == _lgv_norm(name)), None)
+        if twin is None:
+            by_addr[key].append(place)
+            roster.append(place)
+        else:
+            place = twin                                  # one permit renewed under another type
+        for date_text, kind, letter in pl['visits']:
+            add_visit(place, date_text, kind or 'Routine', letter, pl['name'])
+    matched = 0
+    for raw_name, raw_street, letter, date_text in weekly:
+        if not raw_name or not raw_street:
+            unread.append(f'weekly row {raw_name!r} {raw_street!r}')
+            continue
+        name = _lgv_name(raw_name)
+        street = _wm_address(raw_street)
+        key = _sjt_addr_key(street)
+        cands = by_addr.get(key) or []
+        place = (next((p for p in cands if _lgv_norm(p['name']) == _lgv_norm(name)), None)
+                 or (lambda alike: alike[0] if len(alike) == 1 else None)(
+                     [p for p in cands if _fbr_same_place(p['name'], name)]))
+        if place is None:
+            place = {'name': name, 'address': street, 'city': 'Longview', 'zip': '', 'raw': raw_name,
+                     'visits': {}}
+            by_addr[key].append(place)
+            roster.append(place)
+        else:
+            matched += 1
+        add_visit(place, date_text, 'Routine', letter, raw_name)
+    if len(unread) > LGV_UNREAD_MAX:
+        raise RuntimeError(f'{LGV_GROUP}: {len(unread)} rows do not read (e.g. {unread[:3]}); '
+                           f'the report layout changed, not shipping')
+    if unread:
+        log.warning(f"  {LGV_GROUP}: {len(unread)} rows do not read, skipped: {unread}")
+        skipped['row that does not read'] += len(unread)
+
+    built, newest, letters = [], '', defaultdict(int)
+    for place in roster:
+        name = place['name']
+        if not name or not place['address']:
+            skipped['no name or address'] += 1
+            continue
+        if LGV_EXCLUDED_NAME_RE.search(name) or SGN_EXCLUDED_NAME_RE.search(name):
+            skipped['mobile unit, concession or shop (by name)'] += 1
+            continue
+        kind = LGV_KINDS.get(_lgv_norm(name)) or institution_kind(name, state='TX')
+        if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+            skipped['jail, pantry or institutional kitchen (by name)'] += 1
+            continue
+        rid = make_restaurant_id(name, place['address'], place['city'])
+        for day, (letter, kind_word) in sorted(place['visits'].items()):
+            newest = max(newest, day)
+            if day < since:
+                continue
+            score = LGV_LETTER_SCORE[letter]
+            letters[letter] += 1
+            rec = {
+                'name': name,
+                'address': place['address'],
+                'city': place['city'],
+                'state': 'TX',
+                'zip': place['zip'],
+                'latitude': None,
+                'longitude': None,
+                'inspection_date': day,
+                'original_score': None,                       # the city publishes the letter only
+                'risk_score': score,                          # the middle of the letter's band
+                'priority_violations': 0,
+                'priority_foundation_violations': 0,
+                'core_violations': 0,
+                'total_violations': 0,
+                'violations': [],
+                'inspection_type': kind_word,
+                'results': f'Grade {letter}',
+                'source': LGV_SOURCE,
+                'source_url': LGV_PAGE,                       # the reports are replaced in place
+                'source_id': f"lgv_{rid}_{day.replace('-', '')}",
+                'metro': '',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            built.append((rid, day, (score,), rec))
+    if skipped:
+        log.info(f"  {LGV_GROUP}: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(LGV_GROUP, newest)
+    log.info(f"{LGV_GROUP}: {len(records)} inspections of {len(roster)} places ({len(places)} in the monthly "
+             f"report, {len(weekly)} weekly rows, {matched} of them at a monthly place; letters "
+             f"{dict(letters)}, newest visit {newest or 'n/a'})")
     return records
 
 
@@ -47502,6 +47927,7 @@ def main():
             (('brazos', 'bryan', 'collegestation'), BRZ_GROUP, fetch_brazos),
             (('burleson',), BUR_GROUP, fetch_burleson),
             (('anna',), ANN_GROUP, fetch_anna),
+            (('longview',), LGV_GROUP, fetch_longview),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
