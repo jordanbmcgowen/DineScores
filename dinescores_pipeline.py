@@ -46077,10 +46077,10 @@ PRS_SOURCE = 'Town of Prosper Health Inspections'
 PRS_BASE = 'https://prospertx.gov'
 PRS_ARCHIVE = PRS_BASE + '/Archive.aspx?AMID=40'
 PRS_DELAY = 10.0                       # robots.txt Crawl-delay
-PRS_HISTORY_START = '2022-12-01'       # the archive's first report
+PRS_HISTORY_START = '2020-06-01'       # the archive's first report (June 2020)
 PRS_REREAD_DAYS = 75
 PRS_TEST_WINDOW_DAYS = 90
-PRS_MIN_REPORTS = 25                   # 46 linked on 2026-12-12
+PRS_MIN_REPORTS = 25                   # 76 linked on 2026-12-12
 PRS_REPRINT_SHARE = 0.8
 PRS_MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september',
               'october', 'november', 'december')
@@ -46090,6 +46090,7 @@ PRS_LINK_RE = re.compile(
 PRS_REPORT_RE = re.compile(r'\b(?:development services(?: monthly)? report|monthly development report)\s*[-–—:]?\s*'
                            r'(?P<month>' + '|'.join(PRS_MONTHS) + r')\s+(?P<year>20\d\d)\b', re.I)
 PRS_HEADERS = {'business name': 'name', 'business type': 'type', 'address / event name': 'addr',
+               'address / event': 'addr',   # 2021's continued pages print 'Name' a line below
                'pass/fail': 'pf'}
 PRS_SCORE_HEAD_RE = re.compile(r'(?:score|inspectio|purpose\s*$)', re.I)
 PRS_NOTE_RE = re.compile(r'^\s*(?:note\b|a score is not assessed)', re.I)
@@ -46125,13 +46126,16 @@ PRS_NOT_KITCHEN_RE = re.compile(r'concession|\barena\b|baseball|softball|footbal
                                 r'culinary|catering kitchen|district programming|natatorium|aquatic|booster',
                                 re.I)
 PRS_BARE_DEPT_RE = re.compile(r'^(?:cafeteria|kitchen|main kitchen)$', re.I)
-PRS_EXCLUDED_NAME_RE = re.compile(r'\b(?:liquor\w*|pop\s*shelf|pinspiration|fossil creek)\b', re.I)
+PRS_EXCLUDED_NAME_RE = re.compile(r'\b(?:liquor\w*|spirits|pop\s*shelf|pinspiration|fossil creek)\b', re.I)
 PRS_BRANDS = ((re.compile(r"\bStarbuck\s*['’]\s*s\b", re.I), 'Starbucks'),
               (re.compile(r"^Dunkin['’]?(?:\s+Donuts)?$", re.I), "Dunkin'"),
               (re.compile(r'^Wal-?Mart(?:\s+Stores?)?(?:\s+Texas)?(?:,?\s+LLC)?(?:\s*#\s*\d+)?$', re.I), 'Walmart'))
 PRS_SCHOOL_TAIL_RE = re.compile(r'^(?P<head>.*?\b(?:high school|middle school|elementary(?: school)?)\b)\s+'
                                 r'(?!school\b)(?P<tail>\S.*)$', re.I)
 PRS_PROSPER_RE = re.compile(r'\b(?:of\s+)?prosper\b', re.I)
+PRS_LOOSE_TAIL_RE = re.compile(r'\s+(?:at|inside)\s+.*$', re.I)   # 'Chick-Fil-A at Gates of Prosper'
+PRS_POSSESSIVE_RE = re.compile(r"['\u2019]s\b", re.I)
+PRS_SAME_NAME_RATIO = 0.8
 PRS_STREET_TYPES = {'drive': 'Dr', 'road': 'Rd', 'street': 'St', 'boulevard': 'Blvd', 'parkway': 'Pkwy',
                     'trail': 'Trl', 'lane': 'Ln', 'avenue': 'Ave'}
 
@@ -46371,8 +46375,11 @@ def _prs_event(row):
 def _prs_same_place(a, b, street_a='', street_b=''):
     """Two names at one house number that are one business: the same key,
     `_hvl_same_place`, the same with 'of Prosper' / 'Prosper' out, or at one
-    street and suite one name's words the start of the other's ('Crumbl' /
-    'Crumbl Cookies', "Palio's" / "Palio's Pizza Cafe")."""
+    street and suite, with a possessive 's and an 'at' / 'inside' tail out,
+    one name's words the start of the other's ('Crumbl' / 'Crumbl Cookies',
+    'Tiff Treats' / "Tiff's Treats Dallas II"), the same words ("Chili's
+    Grill & Bar" / "Bar & Grill") or the same first three letters spelt
+    nearly alike ('Chic Fil A' / 'Chick-Fil-A at Gates of Prosper')."""
     if _sgn_name_key(a) == _sgn_name_key(b) or _hvl_same_place(a, b):
         return True
     ca, cb = PRS_PROSPER_RE.sub(' ', a).strip(), PRS_PROSPER_RE.sub(' ', b).strip()
@@ -46380,9 +46387,16 @@ def _prs_same_place(a, b, street_a='', street_b=''):
         return True
     if not street_a or street_a.lower() != street_b.lower():
         return False
-    wa, wb = ([_sgn_name_key(w) for w in n.split() if _sgn_name_key(w)] for n in (a, b))
+    la, lb = (PRS_LOOSE_TAIL_RE.sub('', PRS_POSSESSIVE_RE.sub('', n)) for n in (a, b))
+    wa, wb = ([_sgn_name_key(w) for w in n.split() if _sgn_name_key(w)] for n in (la, lb))
     short, long_ = sorted((wa, wb), key=len)
-    return len(''.join(short)) >= 4 and long_[:len(short)] == short
+    if len(''.join(short)) >= 4 and long_[:len(short)] == short:
+        return True
+    if wa and sorted(wa) == sorted(wb):                 # "Chili's Grill & Bar" / "Chili's Bar & Grill"
+        return True
+    ka, kb = ''.join(wa), ''.join(wb)
+    return (min(len(ka), len(kb)) >= 6 and ka[:3] == kb[:3]
+            and difflib.SequenceMatcher(None, ka, kb).ratio() >= PRS_SAME_NAME_RATIO)
 
 
 def _prs_street_word(street):
