@@ -1170,6 +1170,16 @@
    },
    "latest": "2026-12-11"
   },
+  "Sugar Land TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2026-09-30 (73d old); nothing newer published",
+    "latest": "2026-09-30",
+    "records": 3256,
+    "status": "ok"
+   },
+   "latest": "2026-09-30"
+  },
   "University Park TX": {
    "last_run": {
     "at": "2026-12-11",
@@ -1301,8 +1311,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T130639Z_weekly.jsonl.gz",
-  "counted_notes": 129,
+  "cache_file": "jev_20261212T131450Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1313,51 +1322,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1738,
-    "regex": 12381
+    "jev": 1584,
+    "regex": 10281
    },
    "summary": {
-    "jev": 12957,
-    "regex": 1162
+    "jev": 11310,
+    "regex": 555
    }
   },
-  "distinct_texts": 12402,
-  "elapsed_s": 141.6,
+  "distinct_texts": 337,
+  "elapsed_s": 53.7,
   "f_vs_regex": {
-   "agree": 2730,
-   "jev_only": 20,
-   "regex_only": 10
+   "agree": 2639,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 14119,
-  "lines_with_judgment": 14119,
+  "lines": 11865,
+  "lines_with_judgment": 11865,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 9,
-   "hazard_not_asked": 10422,
-   "hazard_verified_alone": 454,
-   "input_tokens": 16891241,
-   "latency_max": 0.7556610107421875,
-   "latency_total": 228.4212248325348,
-   "lines_asked": 12394,
-   "lines_cached": 8,
+   "hazard_changed_on_verify": 4,
+   "hazard_not_asked": 276,
+   "hazard_verified_alone": 7,
+   "input_tokens": 390880,
+   "latency_max": 0.17991304397583008,
+   "latency_total": 4.192492485046387,
+   "lines_asked": 312,
+   "lines_cached": 25,
    "lines_fallback": 0,
-   "lines_judged": 12394,
+   "lines_judged": 312,
    "mode": "decide",
-   "output_tokens": 4583702,
+   "output_tokens": 112068,
    "questions_asked": {
     "category": 0,
-    "hazard": 1972,
-    "summary": 12394
+    "hazard": 36,
+    "summary": 312
    },
    "request_failures": 0,
-   "requests": 1487
+   "requests": 33
   },
   "record_errors": 0,
-  "records": 2799,
-  "records_with_violations": 2760,
+  "records": 3256,
+  "records_with_violations": 2639,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2103,6 +2112,10 @@
   "City of Racine Public Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-23"
+  },
+  "City of Sugar Land Environmental Health": {
+   "group": "Sugar Land TX",
+   "latest": "2026-09-30"
   },
   "Clackamas County Health Dept": {
    "group": "MHD metros",
