@@ -43,6 +43,10 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Odessa / Ector County TX | The inspection portal answers 404. | 2026-12-11 | 2027-03-11 |
 | Irving TX | Live page behind a Cloudflare challenge; the ArcGIS layers are abandoned snapshots. | 2026-12-11 | 2027-03-11 |
 | Grand Prairie TX | Letter grades only, no ids or dates, not updated. | 2026-12-11 | 2027-03-11 |
+| Pearland TX | www.pearlandtx.gov answers an Akamai "Access Denied" 403 to a cloud container and its GIS host does not answer: a bot block, not worked around. | 2026-12-12 | 2027-03-12 |
+| Longview TX | The city's WebLink archive has weekly and monthly grade PDFs that read fine, but letters only (A-D, no score). Waiting on Jordan's call on letter-only grading (Rockwall's rule). | 2026-12-12 | 2027-01-12 |
+| South Plains TX (Lamesa, Seminole; MHD `tx_southplains`) | Started publishing 2026-11-30: 6 rows in 30 days, scores that look like demerits. Sample again once there are a month of rows. | 2026-12-12 | 2027-01-12 |
+| Texas MHD slugs `mptx`, `tda`, `tx-dallas-county` | Slugs exist and answered no rows in 30 days. | 2026-12-12 | 2027-03-12 |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
@@ -70,7 +74,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Allegheny County / Pittsburgh PA | Placards only (WPRDC), no score or lines, last updated 2026-08. | 2026-12-03 | 2027-03-03 |
 | Allen County IN (Fort Wayne) | Cloudflare 403. | 2026-12-03 | 2027-03-03 |
 | Champaign IL, Howard County IN, Bucks County PA, Sussex County NJ | Tyler tenants with nothing recent. | 2026-11-30 | 2027-05-30 |
-| Tazewell IL, Iroquois IL, Wabash IN, San Angelo TX | Tyler tenants stale (newest rows 2024 to mid-2026). | 2026-12-06 | 2027-03-06 |
+| Tazewell IL, Iroquois IL, Wabash IN | Tyler tenants stale (newest rows 2024 to mid-2026). San Angelo's Tyler tenant is stale too, but the city's own grade list ships (below). | 2026-12-06 | 2027-03-06 |
 | Nebraska statewide (Tyler shell) | Search answers 500 / no rows. | 2026-12-03 | 2027-03-03 |
 | Fargo, Bismarck ND | Nothing readable online. | 2026-12-03 | 2027-06-03 |
 | Mobile County AL | App only. | 2026-12-06 | 2027-06-06 |
@@ -105,3 +109,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Rockwall TX | 2026-12-12 | The city's inspection map layer: a letter grade per routine inspection since 2020 (report PDFs behind a firewall, not read). |
 | Farmers Branch TX | 2026-12-12 | The city's public Power BI score report (routine inspections since 2025-02, scores only). |
 | Santa Cruz County CA | 2026-12-12 | The county's Laserfiche document archive: one EHS 224 report PDF per routine visit (the MHD tenant and the county's results page were empty). |
+| San Angelo TX | 2026-12-12 | The city's monthly grade list PDF (each area's latest visit; February to November 2026 read). |

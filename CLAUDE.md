@@ -134,6 +134,7 @@ and Rockwall TX (the city's letter grades, since 2026-12-12)
 and Farmers Branch TX (the city's public score report, since 2026-12-12)
 and Santa Cruz County CA (Santa Cruz, Watsonville, Capitola, Scotts Valley,
 Aptos; the county's report PDFs, since 2026-12-12)
+and San Angelo TX (the city's monthly grade list, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -280,7 +281,7 @@ Cloudflare Pages builds on deploy, serves public/
   before their lines were). For a department that publishes scores only
   (Arlington, El Paso, Williamson County, Waco, Denton, Lewisville, San
   Bernardino County, Alabama, Albuquerque, Somerset County NJ, New
-  Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, Louisville outside its failed inspections) the note says the department does not
+  Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, San Angelo, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
   (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
@@ -920,7 +921,8 @@ people covered per unit of work:
   `il.../tazewell`, `id.../idaho`: the older search.cfm template, Kankakee
   with scores), and the publicportals SPA tenants **Iroquois IL**, **Wabash IN**
   and **San Angelo TX**: all three stale (newest rows 2024-06, 2025-04,
-  2026-05 on 2026-12-06); Kankakee County shipped 2026-12-06 (its
+  2026-05 on 2026-12-06; San Angelo ships from the city's own monthly
+  grade list since 2026-12-12); Kankakee County shipped 2026-12-06 (its
   invariant) (Mendocino County CA shipped 2026-11-30 from its full
   reports, see its invariant). Each tenant names its own search filters: ask
   `API/index.cfm/filters` first (Madison County IN shipped 2026-11-30 that
@@ -1047,9 +1049,13 @@ read yet. The ones worth building next:
   (login), Texarkana, Texas DSHS (publishes nothing for the areas it
   inspects), Irving, Carrollton, Grand Prairie, Allen, Mansfield; Ravalli,
   Carbon and Fergus counties MT. MHD slugs that exist and answer no rows:
-  `tx-dallas-county` (Dallas County's contract cities, empty since 2025),
+  `tx-dallas-county` (Dallas County's contract cities, empty since 2025; still
+  empty 2026-12-12, as are `mptx` and `tda`),
   `ut-saltlake-county`, `oh_cleveland`, `riverside-county-ca`, `long-beach`,
-  `mecklenburg`, `davidson-metro`.
+  `mecklenburg`, `davidson-metro`. `tx_southplains` (South Plains: Lamesa,
+  Seminole) started publishing 2026-11-30, six rows in thirty days with
+  scores that look like demerits: sample it again in a month. The
+  portal's root page listed no other Texas tenant on 2026-12-12.
 
 ## Hard-won invariants (violate at your peril)
 
@@ -4298,6 +4304,43 @@ read yet. The ones worth building next:
   `SGN_EXCLUDED_NAME_RE` shops go by name. No ZIP or point (geocoded),
   `metro` 'DFW'. First read: 451 routine inspections at about 180 places,
   A 268, B 154, C 26, F 3. Tests: `tests/test_farmers_branch.py`.
+- **San Angelo TX publishes one PDF a month: each licensed area's latest
+  grade.** `fetch_san_angelo` (`SJT_`: `SA_` would read as San Antonio;
+  group 'San Angelo TX', slug `sanangelo`, Sundays, 2026-12-12) reads the
+  Health Inspections page (www.sanangelo.gov/326; robots.txt asks 10 s
+  between requests, `SJT_DELAY`) for the "Food Establishment Grades" link
+  (a new `/DocumentCenter/View/<id>` every month, never stored), then the
+  PDF: one row per licensed area with name, street, the city's Grade (100 -
+  the Texas form's demerits; the page's bands are DineScores' own) and the
+  date of that area's LATEST inspection. It reads with the plain
+  `_oc_pdf_text_rows`; the columns move between months (the grade at x 420
+  in Feb-Apr 2026, 433 since), so `_sjt_rows` places them from each page's
+  header row, and a street is told by its column, not a leading digit
+  ('COLLEGE HILLS'). A row with no street is an area of the establishment
+  above it ('HEB, BAKERY'), graded on its own; the establishment row then
+  has no grade. One place ships one inspection a day, the lowest grade of
+  its areas inspected that day (`results` says so). Names lose the city's
+  notes ('(OP 7/1/26)', '(INACTIVE)') and a department after a comma or
+  dash (`SJT_DEPARTMENT_RE`); one place's spellings across months (same
+  house number and street word, and equal name keys or `_fbr_same_place`;
+  'HEB' is too short for the prefix rule) take the newest month's. Staff
+  mistyped a few dates ('914/2026'): skipped and counted. Mobile units,
+  seasonal stands, the city's venue concessions ('SAN ANGELO
+  HOST-COLISEUM'), stadium and league stands, fuel stations, hotel
+  breakfast rooms, church and lodge kitchens go by name
+  (`SJT_EXCLUDED_NAME_RE`, `SJT_CHURCH_RE` unless a kind is named);
+  schools, hospitals and senior centres ship tagged. No ZIP or point
+  (geocoded), `metro` ''. Score only: the card links the city's GovQA
+  records center (`src/detailsRequest.js`). A weekly run reads the current
+  list and ships `SJT_REREAD_DAYS` (75); a window starting more than
+  `SJT_ARCHIVE_DAYS` (100) ago also reads the archived months in
+  `SJT_ARCHIVE_IDS` (February to October 2026; August 2026 was linked
+  nowhere found, 2025's lists are gone), so history is each area's last
+  visit as of each month. Nothing is held: a current list under
+  `SJT_MIN_ROWS` (400) graded rows or with over 5% unreadable dates raises,
+  an archived month that does not download is skipped. First read (nine
+  lists, since 2024-01): 1,367 inspections at 509 places, A 1,309, B 42,
+  C 14, F 2. Tests: `tests/test_san_angelo.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail
