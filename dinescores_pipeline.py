@@ -35818,14 +35818,21 @@ def _smc_base(permit, visit):
 def _smc_record(permit, visit, kind, result, paragraphs, citations):
     """The record of one inspection: citations [{violationRegCodeCitation,
     violationComment}] of the visit; None when one cannot be placed on the
-    form (the visit is then unread)."""
-    by_item = {}
+    form (the visit is then unread). A row the inspector typed with no
+    standard text and no item number ("PROPANE TANKS AND GRILLS ON OUTSIDE
+    OF HOUSE"; 3 of 8,728 inspections since 2024-12) is on no form item: it
+    ships whole as an inspector's note, so Jev decides whether it counts,
+    and reads the same every week, so it never holds the window."""
+    by_item, loose = {}, []
     for c in citations:
         if not (c.get('violationRegCodeCitation') or '').strip() and not (c.get('violationComment') or '').strip():
             continue  # an empty row (4 of 17,217 since 2025-06)
         item, title = _smc_item(c.get('violationRegCodeCitation'), c.get('violationComment'))
         if item is None:
-            return None
+            if (c.get('violationRegCodeCitation') or '').strip():
+                return None  # standard text SMC_ITEMS does not know: a new item wording
+            loose.append(_smc_words(c.get('violationComment')))
+            continue
         words = _smc_words(c.get('violationComment'))
         if len(re.findall(r'[A-Za-z]{2,}', words)) >= 2:
             text = f'{item}: {words}'
@@ -35851,7 +35858,7 @@ def _smc_record(permit, visit, kind, result, paragraphs, citations):
         'original_score': None, 'risk_score': score,
         'priority_violations': 0, 'priority_foundation_violations': pfv,
         'core_violations': cv, 'total_violations': len(violations),
-        'violations': violations + _smc_notes(paragraphs),
+        'violations': violations + note_lines(loose) + _smc_notes(paragraphs),
         'inspection_type': {'routine': 'Routine', 'unspecified': 'Inspection', 'followup': 'Follow-up',
                             'complaint': 'Complaint / critical hazard'}.get(kind, 'Inspection'),
         'results': result,

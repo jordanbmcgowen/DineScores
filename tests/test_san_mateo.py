@@ -208,6 +208,25 @@ class SanMateoTest(unittest.TestCase):
         self.assertIsNone(dp._smc_record(APEX['getBlaRecordList'][2], v, 'unspecified', 'Conditional Pass',
                                          dp._smc_text(v['visitComment']), bad))
 
+    def test_a_row_with_no_code_ships_as_a_note(self):
+        cites = [
+            {'violationRegCodeCitation': 'Adequate facilities shall be provided for hand washing with soap & towels '
+                                         '(113953, 113953.1, 113953.2).',
+             'violationComment': 'OBSERVATION: NO PUMP SOAP AT HAND WASH SINK IN KITCHEN. CORRECTED ON SITE'},
+            {'violationRegCodeCitation': '',
+             'violationComment': 'OBSERVATION: PROPANE TANKS AND GRILLS ON OUTSIDE OF HOUSE. CORRECTIVE ACTION: '
+                                 'ONLY COOK INSIDE THE KITCHEN'},
+        ]
+        v = _visit('V0301')
+        rec = dp._smc_record(APEX['getBlaRecordList'][2], v, 'unspecified', 'Pass',
+                             dp._smc_text(v['visitComment']), cites)
+        self.assertIsNotNone(rec)
+        # the coded row is item 6 at 2 points; the loose row costs nothing until Jev counts it
+        self.assertEqual((rec['risk_score'], rec['total_violations']), (98, 1))
+        notes = [l for l in rec['violations'] if l[0] == dp.NOTE_CATEGORY]
+        self.assertTrue(any('PROPANE TANKS AND GRILLS' in l[2] for l in notes), notes)
+        self.assertTrue(all(l[1] == dp.NOTE_TIER for l in notes))
+
     def test_short_list_raises(self):
         with mock.patch.object(dp, '_smc_apex', _fake_apex()):
             with self.assertRaises(RuntimeError):

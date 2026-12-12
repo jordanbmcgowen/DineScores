@@ -3835,8 +3835,13 @@ read yet. The ones worth building next:
   17,217 citations since 2025-06 agree with the inspectors' own numbers
   (the rest mostly the permit item, which they number 48). Scored like
   Fresno: each item once, 1-23 two points, the rest one; Conditional Pass
-  caps at 79, Failed/Closed at 65. A citation on no item leaves the visit
-  unread (held); an empty row is skipped. The line is 'NN: <the words>';
+  caps at 79, Failed/Closed at 65. A citation whose standard text names no
+  item leaves the visit unread (held: a new item wording to add); a row
+  typed with no standard text and no item number (3 of 8,728 inspections
+  since 2024-12: propane grills outside, a buffet cart over its load line)
+  ships whole as an inspector's note, so Jev decides whether it counts; it
+  read as unread until 2026-12-12 and held the county at 2025-01-13; an
+  empty row is skipped. The line is 'NN: <the words>';
   the visit comment ships as notes without the sentences naming the person
   in charge, contacts, fees or the result (`SMC_NOTE_DROP_RE`). People
   quoted or named in the words become 'staff' or '[name]' (`_smc_unname`:
