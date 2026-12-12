@@ -1860,6 +1860,8 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Central District Health Department (NE)',
     'North Dakota Health & Human Services',
     'Southeastern Idaho Public Health',
+    'Weber-Morgan Health Department',
+    'Macomb County Health Department',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -1989,6 +1991,8 @@ SOURCE_TIER_SOURCES = frozenset({
     'Central District Health Department (NE)',
     'South Dakota Department of Health', 'North Dakota Health & Human Services',
     'Southeastern Idaho Public Health',
+    'Weber-Morgan Health Department',
+    'Macomb County Health Department',
     # Colorado's state designation, printed by CDPHE and carried by the
     # cited section on Pueblo's and Mesa County's lines, printed in brackets
     # on El Paso County's, and read off the form's item number on the lines

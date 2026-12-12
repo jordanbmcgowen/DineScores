@@ -24489,6 +24489,32 @@ IO_PORTALS = {
         'db': 'id/bannockpocatello/inspect.nsf', 'state': 'ID', 'default_city': 'Pocatello', 'metro': '',
         'grade': False, 'chunk_days': 15, 'history_start': '2025-11-01',
     },
+    # Weber-Morgan Health Department, UT (Ogden, Roy, South Ogden, North
+    # Ogden, Riverdale, Morgan): the department's own search page frames
+    # ut/weberogden/inspect.nsf (found 2026-12-12). A row's first cell is the
+    # Food Code section cited ('3-501.17(A)'), its title the rule's WHOLE
+    # text, then the department's advice ('RECOMMENDED RESOLUTION:', never
+    # read) and the inspector's words. 'code_lines' ships a row as '<section>
+    # <the inspector's words>' (the rule's text for 6-501.111 names every
+    # pest) and gives a Critical row the Food Code's tier for its section
+    # when that is Priority Foundation: the department marks P and Pf
+    # provisions Critical alike (date marks, soap at a hand sink, a missing
+    # clean-up plan), as Montana's and Nebraska's higher tier does.
+    'webermorgan': {
+        'group': 'Weber-Morgan UT', 'source': 'Weber-Morgan Health Department', 'prefix': 'wmhd',
+        'db': 'ut/weberogden/inspect.nsf', 'state': 'UT', 'default_city': 'Ogden', 'metro': '',
+        'grade': False, 'chunk_days': 15, 'history_start': '2025-01-01', 'code_lines': True,
+        # The town is typed by hand ('Marriot Slaterville', 'Marriott/Slaterville',
+        # 'Washington Terr', 'N Ogden', 'Roy,': 11 spellings of 5 towns in 495
+        # reports, 2026-12-12) and the id hashes it: _io_town reads a spelling
+        # as the town of this list it names or nearly names.
+        'towns': ('Ogden', 'Roy', 'South Ogden', 'North Ogden', 'West Haven', 'Riverdale',
+                  'Pleasant View', 'Farr West', 'Marriott-Slaterville', 'Harrisville', 'Plain City',
+                  'Hooper', 'Uintah', 'Huntsville', 'Washington Terrace', 'Eden', 'Liberty',
+                  'Morgan', 'Mountain Green', 'Peterson', 'Croydon'),
+        'city_map': {'Slaterville': 'Marriott-Slaterville', 'Pleasant': 'Pleasant View',
+                     'Riverdale Road': 'Riverdale', 'Utah': 'Ogden', 'Wash Terrace': 'Washington Terrace'},
+    },
 }
 # Central District NE's standard titles that print in the risk-factor column
 # although the FDA Food Code marks the provision Priority Foundation at most
@@ -24521,6 +24547,11 @@ _IO_ROW_RE = re.compile(
 _IO_VIOL_SPLIT_RE = re.compile(r'<TR\s+onMouseOver=', re.I)
 _IO_TITLE_PREFIX_RE = re.compile(r'^\((?:All|[A-Z](?:\s*(?:&|,|-|and)\s*[A-Z])*)\)\s*', re.I)
 _IO_TRAILING_ARTICLE_RE = re.compile(r'^(.*?\S)\s*(?:,\s*(?:the)|\(\s*the\s*\))\s*$', re.I)
+# A 'code_lines' portal (Weber-Morgan): the row's first cell is the Food
+# Code section cited, with its paragraphs.
+_IO_CODE_CELL_RE = re.compile(r'<TD\s+ALIGN=center\s+CLASS=bS>(.*?)</TD>', re.S | re.I)
+_IO_CODE_REF_RE = re.compile(r'^(?:Food Code )?(\d-\d{3}\.\d{2,3}(?:\s*\([^)]{1,12}\))*)')
+_IO_RULE_PEST_OR_SEWAGE_RE = re.compile(r'insect|rodent|\bpests?\b|vermin|\bbirds?\b|sewage|waste ?water', re.I)
 _IO_REQUESTS = defaultdict(int)       # slug -> requests this run (for the log)
 _IO_STREAK = defaultdict(int)         # slug -> requests in a row that exhausted their retries
 _IO_BLOCKED = {}                      # slug -> reason, once the breaker tripped this run
@@ -24731,6 +24762,38 @@ def _io_name(raw):
     return s
 
 
+_IO_TOWN_DIRECTION_RE = re.compile(r'^(n|no|s|so|e|w)\.?\s+(?=\w)', re.I)
+_IO_TOWN_DIRECTIONS = {'n': 'North', 'no': 'North', 's': 'South', 'so': 'South', 'e': 'East', 'w': 'West'}
+IO_TOWN_CUTOFF = 0.8         # "Washington Terr" 0.90, "Ogdne" 0.80; "Eden" / "Ogden" 0.67
+
+
+def _io_town(cfg, city):
+    """A town as the portal typed it -> the town: its 'city_map' entry, else,
+    for a portal that lists its 'towns', the one whose letters the spelling
+    is or nearly is ('Roy,', 'Marriott/Slaterville', 'Marriot Slaterville',
+    'Washington Terr', 'N Ogden' as North Ogden). A spelling that names none
+    of them stays as typed."""
+    mapped = cfg.get('city_map', {}).get(city)
+    if mapped:
+        return mapped
+    towns = cfg.get('towns')
+    if not towns:
+        return city
+    typed = ' '.join(re.sub(r"[^A-Za-z' ]+", ' ', city).split())
+    m = _IO_TOWN_DIRECTION_RE.match(typed)
+    if m:
+        typed = f"{_IO_TOWN_DIRECTIONS[m.group(1).lower()]} {typed[m.end():]}"
+    mapped = cfg.get('city_map', {}).get(typed.title())
+    if mapped:
+        return mapped
+    keys = {re.sub(r'[^a-z]', '', t.lower()): t for t in towns}
+    key = re.sub(r'[^a-z]', '', typed.lower())
+    if key in keys:
+        return keys[key]
+    close = difflib.get_close_matches(key, list(keys), n=1, cutoff=IO_TOWN_CUTOFF) if key else []
+    return keys[close[0]] if close else city
+
+
 def _io_place(cfg, dv):
     """Field values -> the record's place fields, or (None, reason) when the
     inspection is outside scope."""
@@ -24759,7 +24822,7 @@ def _io_place(cfg, dv):
     if state != cfg['state']:
         return None, f"outside {cfg['state']}"
     city = ' '.join(dv['fld_FCity'].split()).title() or cfg['default_city']
-    city = cfg.get('fixed_city') or cfg.get('city_map', {}).get(city, city)
+    city = cfg.get('fixed_city') or _io_town(cfg, city)
     m = re.match(r'\d{5}', dv['fld_FPCode'])
     return {'name': name, 'street': street, 'city': city, 'zip': m.group(0) if m else '',
             'types': types}, ''
@@ -24784,10 +24847,30 @@ def _io_short_title(title):
     return t.rstrip(' .:;')
 
 
-def _io_parse_report(page, iso_date):
+def _io_code_line(code, rule, note):
+    """A 'code_lines' row as it ships: '<section> <the inspector's words>'.
+    A row with no words ships the rule's text after the section, unless that
+    text names a pest or sewage (a rule quoted is not a finding): then
+    'Food Code <section>', or the registered item title when the row cites
+    no section."""
+    code = ' '.join(str(code or '').split())
+    if note:
+        return f'{code} {note}'.strip()
+    if rule and not (_IO_RULE_PEST_OR_SEWAGE_RE.search(rule) or has_active_pest_or_sewage(rule)):
+        return f'{code} {rule}'.strip()
+    if code:
+        return f'Food Code {code}'
+    if not rule:
+        return ''
+    return MHD_SEWAGE_ITEM_TITLE if re.search(r'sewage|waste ?water', rule, re.I) else MHD_PEST_ITEM_TITLE
+
+
+def _io_parse_report(page, iso_date, cfg=None):
     """A public report -> [[category, severity, text], ...] in page order.
     Raises ValueError for a page that is not a report of that day or a row
-    that does not parse; the counters are checked by the caller."""
+    that does not parse; the counters are checked by the caller. A portal
+    with 'code_lines' ships '<section cited> <the inspector's words>'
+    (_io_code_line), any other '<title>: <words>'."""
     if 'Inspection Report' not in page or 'Violation Details' not in page:
         raise ValueError('not an inspection report page')
     m = re.search(r'Inspection Date\s*</TD>\s*<TD>([^<]*)</TD>', page, re.I)
@@ -24808,9 +24891,13 @@ def _io_parse_report(page, iso_date):
             raise ValueError(f'unknown violation tier {label!r}')
         obs = re.search(r'OBSERVATIONS\s*&(?:amp;)?\s*CORRECTIVE\s+ACTIONS:\s*</B>(.*?)</TD>', chunk,
                         re.S | re.I)
-        title = _io_short_title(_io_text(t.group(1)))
         note = _io_text(obs.group(1)) if obs else ''
-        text = f'{title}: {note}' if title and note and note.lower() != title.lower() else (title or note)
+        if cfg and cfg.get('code_lines'):
+            cell = _IO_CODE_CELL_RE.search(chunk[:600])
+            text = _io_code_line(_io_text(cell.group(1)) if cell else '', _io_text(t.group(1)), note)
+        else:
+            title = _io_short_title(_io_text(t.group(1)))
+            text = f'{title}: {note}' if title and note and note.lower() != title.lower() else (title or note)
         if not text:
             raise ValueError('a violation row has neither a title nor an observation')
         cat, _sev, _ = classify_violation(text)
@@ -24818,12 +24905,39 @@ def _io_parse_report(page, iso_date):
     return out
 
 
+# The sanitizer test kit (4-501.116, Priority Foundation in the Food Code) is
+# in neither tier table _pa_code_tier reads.
+IO_CODE_PF_SECTIONS = frozenset({'4-501.116'})
+
+
+def _io_code_is_pf(code):
+    """True when a Critical row citing `code` is Priority Foundation in the
+    Food Code: the provision cited is Pf, or the citation names no paragraph
+    and its section has a Pf paragraph and no Priority one (cooling methods,
+    3-501.15: (A) Pf, (B) core). A leak cited under 5-205.15, whose (A) is
+    Priority, stays as the department marked it."""
+    if _pa_code_tier(code) == 'priority_foundation':
+        return True
+    m = PA_CODE_RE.match(code or '')
+    if not m:
+        return False
+    section = f'{m.group(1)}-{m.group(2)}.{m.group(3)}'
+    if section in IO_CODE_PF_SECTIONS:
+        return True
+    if m.group(4):
+        return False              # a paragraph the tables do not settle
+    tiers = {t for _, t in (_PA_SECTIONS or {}).get(section, ())}
+    return 'priority_foundation' in tiers and 'priority' not in tiers
+
+
 def _io_shipped_rows(cfg, violations):
     """The rows of a report that ship, once the report has been checked
     against its counters: a commendation is dropped (IO_COMMENDATION_RE), and
     a Montana or Nebraska Risk Factor row whose standard title is a Priority
     Foundation provision becomes priority_foundation (IO_MT_PF_TITLES,
-    IO_NE_PF_TITLES through the portal's 'pf_titles')."""
+    IO_NE_PF_TITLES through the portal's 'pf_titles'), as does a Critical
+    row of a 'code_lines' portal whose cited section the Food Code marks
+    Priority Foundation."""
     out = []
     for cat, sev, text in violations:
         if IO_COMMENDATION_RE.search(text):
@@ -24832,6 +24946,12 @@ def _io_shipped_rows(cfg, violations):
         if sev == 'priority' and pf_titles:
             title = ' '.join(text.split(': ', 1)[0].split()).lower()
             if title in pf_titles:
+                sev = 'priority_foundation'
+        if sev == 'priority' and cfg.get('code_lines'):
+            # A Critical row whose section the Food Code marks Priority
+            # Foundation; any other Critical row stays priority.
+            m = _IO_CODE_REF_RE.match(text)
+            if m and _io_code_is_pf(m.group(1)):
                 sev = 'priority_foundation'
         out.append([cat, sev, text])
     return out
@@ -24901,7 +25021,7 @@ def _io_read_one(slug, row, margin_before):
         return 'unread', f"unknown county grade {row['score']!r}"
     try:
         violations = _io_parse_report(_io_get(slug, f"(ag_dspPubDetail)?OpenAgent&pUNID={row['unid']}"),
-                                      row['date'])
+                                      row['date'], cfg)
     except _IoError as e:
         return ('blocked' if e.blocked else 'gone' if e.permanent else 'unread'), f'report: {e}'
     except ValueError as e:
@@ -25073,6 +25193,15 @@ def fetch_southeastern_idaho(since_date=None, limit=None):
     Preston, Soda Springs) on Paragon Inspections Online, read like Eastern
     Idaho."""
     return _fetch_paragon('seiph', since_date, limit)
+
+
+def fetch_weber_morgan(since_date=None, limit=None):
+    """Weber-Morgan Health Department, UT (Ogden, Roy, South Ogden, North
+    Ogden, Riverdale, Morgan) on Paragon Inspections Online: no official
+    score; each row ships as the Food Code section cited and the inspector's
+    words, a Critical row at the Food Code's tier for that section when it
+    is Priority Foundation."""
+    return _fetch_paragon('webermorgan', since_date, limit)
 
 
 def fetch_clay(since_date=None, limit=None):
@@ -53865,6 +53994,562 @@ def fetch_mobile_al(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── MACOMB COUNTY MI (the Health Department's inspection result pages) ──────
+#
+# apps.macombgov.org/inspectionresult (no robots.txt; found 2026-12-12): a
+# ZIP list (ZipCodeSelection.aspx, 58 ZIPs), each ZIP's facilities
+# (FacilitySelection.aspx?ZipCode=, about 2,800 in all) and one page per
+# facility (InspectionReport.aspx?FacilityID=<guid>): name, street, 'Town,
+# MI ZIP', the date of its LATEST routine inspection and that visit's
+# Priority and Priority Foundation violations, each a Food Code section, the
+# rule's text and whether it was corrected. Core violations, the inspector's
+# own words, follow-ups and earlier visits are not published, so a record is
+# the latest routine visit, scored 100 - 5 per Priority section - 2 per
+# Priority Foundation section (New Hampshire's and Anne Arundel's shape).
+#
+# Three page shapes (2,775 pages read 2026-12-12): a date and a violation
+# table (1,344), a date and no table at all (1,268: a routine visit with no
+# Priority or Priority Foundation violation, which ships at 100), and no date
+# with an empty table (163: no inspection on file, ships nothing).
+#
+# THE SERVER KEEPS THE LAST PAGE'S DATE IN THE COOKIE SESSION: read with one
+# session, a page with no inspection printed the date of the page read before
+# it. Every request here is its own cookie-less GET (never a Session).
+#
+# The rule's text is not a finding ("The premises shall be maintained free of
+# insects, rodents and other pests ..."; a hand towel rule read as a
+# temperature finding by its keywords), so a line is a plain title for the
+# section (MCMB_SECTION_TITLES, New Hampshire's wording where it has one) or
+# 'Food Code <section>'. The pest section ships in the registered wording
+# (pest chip, no F), and no title names a pest or sewage.
+#
+# The tier is the department's own: a P / Pf suffix on the reference
+# ('4-601.11Pf', '3-302.11P', '6-501.111f') where it prints one, else the
+# Food Code's tier for the section (MCMB_SECTION_TIERS, then _pa_code_tier);
+# the page lists only these two tiers, so a section in neither table is
+# Priority Foundation, and a run where over 20% of lines fall there raises.
+MCMB_GROUP = 'Macomb County MI'
+MCMB_SOURCE = 'Macomb County Health Department'
+MCMB_BASE = 'https://apps.macombgov.org/inspectionresult/'
+MCMB_ZIPS_URL = MCMB_BASE + 'ZipCodeSelection.aspx'
+MCMB_LIST_URL = MCMB_BASE + 'FacilitySelection.aspx?ZipCode='
+MCMB_REPORT_URL = MCMB_BASE + 'InspectionReport.aspx?FacilityID='
+MCMB_HISTORY_START = '2025-01-01'
+MCMB_REREAD_DAYS = 45                # every run ships this far back: the page holds the latest visit only
+MCMB_TEST_WINDOW_DAYS = 30
+MCMB_TEST_ZIPS = 2
+MCMB_WORKERS = int(os.environ.get('MCMB_WORKERS', '3'))
+MCMB_DELAY = float(os.environ.get('MCMB_DELAY', '0.3'))
+MCMB_TIMEOUT = 60
+MCMB_TRIES = 3
+MCMB_MIN_ZIPS = 30                   # the ZIP list held 58 on 2026-12-12
+MCMB_MIN_FACILITIES = 2000           # ... and the ZIP lists 2,775 facilities
+MCMB_UNREAD_ERROR_MIN = 30           # this many pages unread turns the group red
+MCMB_DEFAULT_TIER_MAX = 0.2
+# The county's ZIPs and the town each one is mostly in, for a town typed
+# beyond recognition.
+MCMB_ZIP_TOWNS = {
+    '48005': 'Armada', '48015': 'Center Line', '48021': 'Eastpointe', '48026': 'Fraser',
+    '48035': 'Clinton Township', '48036': 'Clinton Township', '48038': 'Clinton Township',
+    '48041': 'Memphis', '48042': 'Macomb Township', '48043': 'Mount Clemens', '48044': 'Macomb Township',
+    '48045': 'Harrison Township', '48046': 'Mount Clemens', '48047': 'Chesterfield Township',
+    '48048': 'New Haven', '48050': 'New Haven', '48051': 'Chesterfield Township', '48062': 'Richmond',
+    '48065': 'Romeo', '48066': 'Roseville', '48080': 'St. Clair Shores', '48081': 'St. Clair Shores',
+    '48082': 'St. Clair Shores', '48088': 'Warren', '48089': 'Warren', '48090': 'Warren',
+    '48091': 'Warren', '48092': 'Warren', '48093': 'Warren', '48094': 'Washington Township',
+    '48095': 'Washington Township', '48096': 'Ray Township', '48310': 'Sterling Heights',
+    '48311': 'Sterling Heights', '48312': 'Sterling Heights', '48313': 'Sterling Heights',
+    '48314': 'Sterling Heights', '48315': 'Shelby Township', '48316': 'Shelby Township',
+    '48317': 'Shelby Township', '48318': 'Shelby Township',
+}
+# The town as typed, less 'Twp' / 'Township' / 'Village' and punctuation ->
+# the town. The page spells Clinton Township five ways and the id hashes the
+# town, so every spelling must land on one name.
+MCMB_TOWNS = {
+    'warren': 'Warren', 'sterlingheights': 'Sterling Heights', 'stclairshores': 'St. Clair Shores',
+    'shelby': 'Shelby Township', 'clinton': 'Clinton Township', 'roseville': 'Roseville',
+    'eastpointe': 'Eastpointe', 'macomb': 'Macomb Township', 'chesterfield': 'Chesterfield Township',
+    'mountclemens': 'Mount Clemens', 'fraser': 'Fraser', 'newbaltimore': 'New Baltimore',
+    'washington': 'Washington Township', 'utica': 'Utica', 'harrison': 'Harrison Township',
+    'richmond': 'Richmond', 'romeo': 'Romeo', 'centerline': 'Center Line', 'newhaven': 'New Haven',
+    'armada': 'Armada', 'memphis': 'Memphis', 'bruce': 'Bruce Township', 'lenox': 'Lenox Township',
+    'ray': 'Ray Township',
+}
+MCMB_TOWN_CUTOFF = 0.84              # 'Clilnton' 0.93, 'Shelbt' 0.83 (falls to its ZIP); 'Troy' / 'Ray' 0.57
+_MCMB_TOWNSHIP_RE = re.compile(r'(?<=[a-z])twp\b|\b(?:twp|township|village)\b', re.I)
+# The Food Code's tier for the sections the page prints with no suffix
+# (checked against the 2017 Food Code, 2026-12-12).
+MCMB_SECTION_TIERS = {
+    **{s: 'priority' for s in (
+        '2-301.12', '2-301.14', '3-101.11', '3-303.11', '3-304.11', '3-306.11', '3-402.11', '3-403.11',
+        '3-501.14', '3-501.16', '3-501.18', '3-701.11', '4-101.14', '4-501.114', '4-702.11', '4-703.11',
+        '5-202.13', '5-203.14', '5-402.11', '5-402.13', '6-202.111', '7-201.11', '7-203.11', '7-204.11',
+        '7-206.11', '7-206.12', '7-301.11')},
+    **{s: 'priority_foundation' for s in (
+        '2-101.11', '2-102.11', '2-103.11', '2-301.15', '2-302.11', '3-202.15', '3-203.12', '3-402.12',
+        '3-502.11', '3-501.17', '3-603.11', '4-202.11', '4-203.11', '4-203.12', '4-302.12', '4-302.14',
+        '4-501.110', '4-501.112', '4-501.116', '4-501.17', '4-501.19', '5-103.11', '5-103.12', '5-203.11',
+        '5-204.11', '5-205.11', '6-301.11', '6-301.12', '6-302.11', '6-404.11', '6-501.111', '7-101.11',
+        '7-102.11')},
+}
+MCMB_REFERENCE_RE = re.compile(r'^\s*(\d-\d{3}\.\d{2,3})\s*\(?\s*(pf|p|f)?\s*\)?\s*$', re.I)
+MCMB_PEST_SECTION = '6-501.111'
+# A plain title per section; New Hampshire's wording comes first where it has
+# one (NH_SECTION_TITLES). None names a pest or sewage.
+MCMB_SECTION_TITLES = {
+    '2-101.11': 'No person in charge present',
+    '2-102.11': 'Person in charge could not show food safety knowledge',
+    '2-103.11': 'Person in charge not making sure the rules are followed',
+    '2-301.12': 'Hands not washed properly',
+    '2-301.15': 'Hands washed in a sink not meant for handwashing',
+    '2-302.11': 'Fingernails not trimmed or covered',
+    '3-201.11': 'Food from an unapproved source',
+    '3-202.11': 'Food received at the wrong temperature',
+    '3-202.15': 'Food packages damaged',
+    '3-203.12': 'Shellfish tags not kept',
+    '3-303.11': 'Ice used for cooling also used as food',
+    '3-304.11': 'Food touching surfaces that were not cleaned and sanitized',
+    '3-304.15': 'Single-use gloves not used properly',
+    '3-306.13': 'Raw meat offered for self-service',
+    '3-401.14': 'Partly cooked food not handled under an approved plan',
+    '3-402.11': 'Fish served raw without the freezing step that destroys parasites',
+    '3-402.12': 'No freezing records for fish served raw',
+    '3-501.15': 'Food not cooled by an approved method',
+    '3-502.11': 'Special food process without a variance',
+    '3-602.11': 'Packaged food not labeled properly',
+    '3-701.11': 'Unsafe or contaminated food not discarded',
+    '3-801.11': 'Food not allowed for a highly susceptible population',
+    '4-101.11': 'Food-contact materials not safe or durable',
+    '4-101.14': 'Copper in contact with acidic food',
+    '4-202.11': 'Food-contact surfaces not smooth or easy to clean',
+    '4-203.11': 'Food thermometer not accurate enough',
+    '4-203.12': 'Air or water thermometer not accurate enough',
+    '4-301.12': 'No three-compartment sink for washing dishes',
+    '4-302.12': 'No food thermometer available',
+    '4-302.14': 'No test kit for the sanitizer',
+    '4-501.110': 'Dish machine wash water not hot enough',
+    '4-501.112': 'Dish machine sanitizing rinse at the wrong temperature',
+    '4-501.116': 'Sanitizer strength not tested',
+    '4-501.17': 'Dish washing water without detergent',
+    '4-501.19': 'Hand dish washing water not hot enough',
+    '4-502.11': 'Utensils or thermometers in poor repair or not accurate',
+    '4-702.11': 'Food-contact surfaces not sanitized before use',
+    '5-103.11': 'Not enough water or hot water',
+    '5-103.12': 'No water under pressure at a fixture',
+    '5-202.12': 'Handwashing sink without warm water',
+    '5-203.11': 'Not enough handwashing sinks',
+    '5-203.14': 'No backflow prevention device on a water line',
+    '5-204.11': 'Handwashing sink not conveniently located',
+    '5-205.11': 'Handwashing sink blocked or used for something else',
+    '5-205.15': 'Plumbing not in good repair',
+    '6-202.111': 'Food operation open to living or sleeping quarters',
+    '6-301.11': 'No soap at a handwashing sink',
+    '6-301.12': 'No paper towels or hand dryer at a handwashing sink',
+    '6-302.11': 'No toilet paper at a toilet',
+    '6-404.11': 'Damaged or recalled products not kept apart',
+    '7-101.11': 'Chemical containers without the manufacturer label',
+    '7-202.12': 'Toxic materials not used as the label or the law requires',
+    '7-203.11': 'Chemical container reused for food',
+    '7-206.11': 'Restricted-use pesticide not used as the law requires',
+    '7-206.12': 'Bait not kept in a covered, tamper-resistant station',
+    '7-207.11': 'Medicines stored where they could contaminate food',
+    '7-208.11': 'First aid supplies stored where they could contaminate food',
+    '7-301.11': 'Chemicals for sale stored where they could contaminate food',
+}
+_MCMB_HEAD_RE = re.compile(r'<p align="center"><b><font[^>]*>(.*?)</font></b></p>', re.S | re.I)
+_MCMB_ROW_RE = re.compile(
+    r'<a href="Citation\.aspx\?NarrativeID=[0-9a-fA-F-]+">([^<]*)</a>.*?'
+    r'<font[^>]*color="#000000">(.*?)</font>.*?<font face="Verdana" size="1">(.*?)</font>', re.S | re.I)
+_MCMB_FACILITY_RE = re.compile(r'InspectionReport\.aspx\?FacilityID=([0-9a-fA-F-]{36})"', re.I)
+_MCMB_ZIP_OPTION_RE = re.compile(r'<option[^>]*value="(\d{3,5})"', re.I)   # two options are typed with four digits
+_MCMB_PLACE_RE = re.compile(r'^(.*?),?\s+([A-Za-z]{2})\.?(?:\s+(\d{5})(?:-?\d{4})?|\s+\d{1,4})?\s*$')
+_MCMB_CHALLENGE_RE = re.compile(r'Incapsula incident|Request unsuccessful|_Incapsula_Resource[^"\']*"[^>]*>\s*</iframe', re.I)
+# The county's senior nutrition program files each meal site as 'MCSCNP',
+# 'MCSCNP/<site>', 'MCSCNP - <site>' (once spelled out): a senior meal site.
+MCMB_SENIOR_PROGRAM = 'Macomb County Senior Nutrition Program'
+_MCMB_SENIOR_RE = re.compile(
+    r'^\s*(?:mcscnp|macomb\s+(?:county|co\.?)\s+senior(?:\s+citizens?)?\s+nutrition(?:\s+prog\w*)?)\b\.?\s*[-/:,@]*\s*(.*)$',
+    re.I)
+# Names the shared rules let through that are not places a diner walks into
+# (2026-12-12, 2,775 names read): trucks and tents, commissaries, camps,
+# booster / band / parents' clubs, ministries, park and school offices,
+# shops with no kitchen. Veterans' posts, lodges, golf and yacht clubs,
+# bowling lanes, theatres and banquet halls stay: they run a bar or kitchen.
+# NOT the shared township rule (HH2_EXCLUDED_NAME_RE): a dozen restaurants
+# here carry their township in the name.
+MCMB_EXCLUDED_NAME_RE = re.compile(
+    r"\btruck\s*#?\s*\d*\s*$|\bfood\s+truck\b|\btent\s*$|\bcommissar(?:y|ies)\b|^camp\b|\bcamp\s*$"
+    r"|\blions\s+(?:club|park)\b|\bboosters?\b|\bband\s+(?:club|parents)\b"
+    r"|\bmom(?:'?s)?\s*(?:&|and|/)\s*dad'?s?\b"
+    r"|\bboys\s*(?:&|and)\s*girls\s+club\b|\bministr(?:y|ies)\b|\balano\b"
+    r"|\bparks?\s*(?:&|and)\s*rec(?:reation)?\b|\brecreation\s+(?:bldg|building|dep(?:t|artment))\b"
+    r"|\bparks?\s*$|\bpark\s*-|\bpark\s+ass(?:n|oc\w*)\b|\bpool\s*$|\bgym\b|\bfitness\b"
+    r"|\badm(?:in(?:istration)?)?\.?\s+(?:bldg|building|office)\b"
+    r"|\blocker\s+room\b(?!\s+(?:saloon|bar|grille?|pub|tavern|lounge|sports))"
+    r"|\bconcess\w*|\b(?:conc\.?|c)\s+stand\b|\bgm\s+(?:tech|design)\b|\btech\s+center\b"
+    r"|\btobacco\b|\bsmoke\s+shop\b|\bvape\b|\bhealth\s+club\b|\bsauna\b|\bculinary\s+arts\b", re.I)
+# A school's store, stand, field, parents' group or cooking class is not its
+# kitchen (the page cuts names at 35 characters: 'School Stor', 'Concessi').
+_MCMB_SCHOOL_EXTRA_RE = re.compile(
+    r"\b(?:stor(?:e)?|shoppe|pt[ao]|culinary|field|stadium|softball|football|baseball|stand|press\s+box"
+    r"|hospitality|warehouse)\b", re.I)
+# The shared shop rule (SGN_EXCLUDED_NAME_RE) drops cigar rooms and vending
+# canteens; a bar, bistro or billiards hall of that name is a place to eat.
+_MCMB_BAR_RE = re.compile(r"\b(?:bar|bistro|grille?|billiards|pub|tavern|saloon)\b", re.I)
+# 'Arby's Inc #817' -> 'Arby's #817'; '<brand> /<franchisee> Inc)' -> '<brand>'.
+_MCMB_MID_SUFFIX_RE = re.compile(r",?\s+(?:inc|corp|llc)\.?(?=\s*#?\s*\d)", re.I)
+_MCMB_FRANCHISEE_RE = re.compile(r"\s*/\s*[^/]*\b(?:inc|llc|corp)\b\.?\)?\s*$", re.I)
+MCMB_NAME_CAP = 35                   # the site cuts every name here
+_MCMB_DANGLING_RE = re.compile(r"(?:[\s,/&-]+(?:on|of|at|the|and|in|by|for))+\s*$|[\s,/&-]+$", re.I)
+_MCMB_CATERING_RE = re.compile(r'\bcater(?:ing|ers?)\b', re.I)
+_MCMB_CATERING_PLACE_RE = re.compile(
+    r"(?:&|\band\b|\+|/)\s*cater|\b(?:bbq|bar-?b-?q(?:ue)?|barbe[cq]ue|banquets?|restaurant|grille?|deli(?:catessen)?"
+    r"|caf[eé]|pizz\w+|sushi|kitchen|bakery|diner|market|bistro|coney|tavern|pub|hall)\b", re.I)
+_MCMB_HOTEL_RE = re.compile(
+    r"\b(?:hampton\s+inn|hilton\s+garden\s+inn|residence\s+inn|home\s*2\s+suites|fairfield\s+inn|holiday\s+inn"
+    r"|towne\s*place|quality\s+inn|homewood\s+suites|sonesta|avid\s+hotel|comfort\s+(?:inn|suites)|days\s+inn"
+    r"|la\s+quinta|best\s+western|red\s+roof|motel\s+6|super\s+8|courtyard\s+by|springhill\s+suites|wingate"
+    r"|extended\s+stay|candlewood|staybridge|baymont|tru\s+by|drury)\b", re.I)
+# Kinds the names do not say: senior-living and nursing chains, a veterans'
+# home, and school buildings named for their program.
+MCMB_KINDS = (
+    (re.compile(r"\bamerican\s+house\b|\bstory\s?point\b|\bmedilodge\b|\bsenior\s+(?:living|village)\b"
+                r"|\bveterans?\s+homes?\b|\bassisted\b|\bsanctuary\s+at\b|\bpomeroy\s+living\b"
+                r"|\boakmont\s+(?:manor|parkway)\b|\btown\s+village\b|\bnorthpoint\s+village\b"
+                r"|\bvillage\s+(?:at|of)\s+(?:orchard\s+grove|east\s+harbor)\b|\bvilla\s+bella\b", re.I), 'care'),
+    (re.compile(r"\beducation(?:al)?\s+cent(?:er|re)\b|\beducation\s*(?:&|and)\s*technology\s+cent(?:er|re)\b"
+                r"|\bcareer\s+preparation\s+cent(?:er|re)\b|\b\d+(?:st|nd|rd|th)\s+grade\s+cent(?:er|re)\b"
+                r"|\bacad(?:em(?:y|ies))?\b|\bcollege\b|\bmacomb\s+cc\b", re.I),
+     'school'),
+)
+
+
+class _McmbBlocked(Exception):
+    pass
+
+
+def _mcmb_get(url):
+    """One page, asked with no cookies (see the section comment). Raises
+    _McmbBlocked on a refusal or a bot challenge, never retried around."""
+    last = None
+    for attempt in range(MCMB_TRIES):
+        if attempt:
+            time.sleep(2 * attempt)
+        try:
+            r = requests.get(url, timeout=MCMB_TIMEOUT, headers={'User-Agent': NOMINATIM_USER_AGENT})
+        except requests.RequestException as e:
+            last = e
+            continue
+        if r.status_code in (401, 403):
+            raise _McmbBlocked(f'HTTP {r.status_code}')
+        page = r.text or ''
+        if r.status_code == 200 and ('InspectionReport.aspx' in page or 'ddZipCodes' in page
+                                     or _MCMB_HEAD_RE.search(page)):
+            if MCMB_DELAY:
+                time.sleep(MCMB_DELAY)
+            return page
+        if _MCMB_CHALLENGE_RE.search(page):
+            raise _McmbBlocked('a bot challenge page')
+        last = RuntimeError(f'HTTP {r.status_code}, {len(page)} bytes, not a page of the site')
+    raise RuntimeError(f'{url.rsplit("/", 1)[-1][:60]}: {last}')
+
+
+def _mcmb_date(text):
+    m = re.search(r'(\d{1,2})/(\d{1,2})/(\d{4})', text or '')
+    if not m:
+        return ''
+    try:
+        return datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _mcmb_page(page):
+    """One facility page -> {'name', 'street', 'place', 'date' ('' when no
+    inspection is on file), 'rows': None (no table: nothing cited) or
+    [(reference, the rule's text, corrected?)]}. ValueError for a page that
+    is not a facility page or whose table does not read."""
+    m = _MCMB_HEAD_RE.search(page or '')
+    if not m:
+        raise ValueError('no facility header')
+    parts = [_pa_text(x) for x in re.split(r'<br\s*/?>', m.group(1), flags=re.I)]
+    at = next((i for i, x in enumerate(parts) if x.lower().startswith('inspection date')), -1)
+    if at != 3:
+        raise ValueError('the header does not read')
+    rows = None
+    start = page.find('divViolations')
+    if start >= 0:
+        body = page[start:]
+        rows = [(_pa_text(a), _pa_text(b), _pa_text(c).lower() == 'yes') for a, b, c in _MCMB_ROW_RE.findall(body)]
+        if len(rows) != body.count('Citation.aspx?NarrativeID=') or any(not r[0] for r in rows):
+            raise ValueError('the violation table does not read')
+    return {'name': parts[0], 'street': parts[1], 'place': parts[2], 'date': _mcmb_date(parts[3]), 'rows': rows}
+
+
+def _mcmb_town(place):
+    """'Clinton Twp., MI 48035' -> ('Clinton Township', '48035'), or (None,
+    reason) for an address outside the county (a caterer's or a truck's base
+    in Troy or Wyandotte). The ZIP is kept only when it is the county's; a
+    town typed beyond recognition takes its ZIP's town."""
+    m = _MCMB_PLACE_RE.match(' '.join((place or '').split()))
+    if not m:
+        return None, 'no town'
+    typed, state, zip5 = m.group(1).strip(' ,.'), m.group(2).upper(), m.group(3) or ''
+    if zip5 not in MCMB_ZIP_TOWNS:
+        zip5 = ''
+    if state not in ('MI', 'MM'):
+        return None, f'outside Michigan ({state})'
+    key = _MCMB_TOWNSHIP_RE.sub(' ', typed.lower())
+    key = re.sub(r'\bmt\b\.?', 'mount', key)
+    key = re.sub(r'\bsaint\b', 'st', key)
+    key = re.sub(r'[^a-z]', '', key)
+    town = MCMB_TOWNS.get(key)
+    if not town and key:
+        close = difflib.get_close_matches(key, list(MCMB_TOWNS), n=1, cutoff=MCMB_TOWN_CUTOFF)
+        town = MCMB_TOWNS[close[0]] if close else None
+    if not town and zip5 and len(key) < 4:
+        town = MCMB_ZIP_TOWNS[zip5]
+    if not town:
+        # typed beyond recognition inside one of the county's ZIPs: only when
+        # the typing is close to that ZIP's own town
+        guess = MCMB_ZIP_TOWNS.get(zip5)
+        if guess:
+            gkey = re.sub(r'[^a-z]', '', _MCMB_TOWNSHIP_RE.sub(' ', guess.lower()))
+            if difflib.SequenceMatcher(None, key, gkey).ratio() >= 0.6:
+                town = guess
+    if not town:
+        return None, 'outside the county'
+    return town, zip5
+
+
+def _mcmb_name(raw):
+    """(name as it ships, kind or '', reason it does not ship or '')."""
+    name = ' '.join(html_lib.unescape(raw or '').split())
+    if len(name) >= MCMB_NAME_CAP:
+        name = _MCMB_DANGLING_RE.sub('', name)          # a name cut at '... Tap/Cantina on the'
+    name = _MCMB_FRANCHISEE_RE.sub('', name)
+    name = _MCMB_MID_SUFFIX_RE.sub('', SGN_SUFFIX_RE.sub('', _dfw_hole_title(name))).strip(' ,-')
+    if not name:
+        return '', '', 'no name'
+    m = _MCMB_SENIOR_RE.match(name)
+    if m:
+        site = m.group(1).strip(' -/:,()')
+        return (f'{MCMB_SENIOR_PROGRAM} ({site})' if site else MCMB_SENIOR_PROGRAM), 'senior', ''
+    if (scope_name_excluded(MI_EXCLUDED_NAME_RE, name, '', 'MI') or _tp_institutional(name)
+            or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name, '', 'MI')
+            or scope_name_excluded(MCMB_EXCLUDED_NAME_RE, name, '', 'MI')
+            or (SGN_EXCLUDED_NAME_RE.search(name) and not _MCMB_BAR_RE.search(name))):
+        return name, '', 'not a restaurant (by name)'
+    if _MCMB_CATERING_RE.search(name) and not _MCMB_CATERING_PLACE_RE.search(name):
+        return name, '', 'catering only (by name)'
+    if _MCMB_HOTEL_RE.search(name) and not CITYTBL_FOOD_WORD_RE.search(name):
+        return name, '', 'hotel (by name)'
+    kind = institution_kind(name, '', 'MI') or next((k for rx, k in MCMB_KINDS if rx.search(name)), '')
+    if kind == 'school' and _MCMB_SCHOOL_EXTRA_RE.search(name):
+        return name, '', "a school's store, stand or class (by name)"
+    return name, kind, ''
+
+
+def _mcmb_tier(reference):
+    """'4-601.11Pf' -> ('4-601.11', 'priority_foundation', 'suffix'); the last
+    value says where the tier came from ('suffix', 'table', 'code' or
+    'default'). (None, None, None) for a reference that is not a section."""
+    m = MCMB_REFERENCE_RE.match(reference or '')
+    if not m:
+        return None, None, None
+    section, suffix = m.group(1), (m.group(2) or '').lower()
+    if suffix:
+        return section, 'priority' if suffix == 'p' else 'priority_foundation', 'suffix'
+    tier = MCMB_SECTION_TIERS.get(section)
+    if tier:
+        return section, tier, 'table'
+    tier = _pa_code_tier(section)
+    if tier in ('priority', 'priority_foundation'):
+        return section, tier, 'code'
+    return section, 'priority_foundation', 'default'
+
+
+def _mcmb_line(section, corrected):
+    """The line a cited section ships as (see the section comment)."""
+    if section == MCMB_PEST_SECTION:
+        return MHD_PEST_ITEM_TITLE              # the registered wording, whole line: pest chip, no F
+    title = NH_SECTION_TITLES.get(section) or MCMB_SECTION_TITLES.get(section)
+    text = f'{title} (Food Code {section})' if title else f'Food Code {section}'
+    return text + (', corrected on site' if corrected else '')
+
+
+def _mcmb_record(guid, page):
+    """(record or None, reason) for one parsed facility page."""
+    if not page['date']:
+        return None, 'no inspection on file'
+    if page['rows'] is not None and not page['rows']:
+        return None, 'an empty violation table'      # dated, yet a table with no row: not a clean visit
+    name, kind, why = _mcmb_name(page['name'])
+    if why:
+        return None, why
+    town, zip5 = _mcmb_town(page['place'])
+    if not town:
+        return None, zip5
+    street = _hh_title(' '.join((page['street'] or '').split())).strip(' ,')
+    if not street:
+        return None, 'no street address'
+    worst, lines, how = {}, [], collections_Counter()
+    for reference, _rule, corrected in page['rows'] or []:
+        section, tier, src = _mcmb_tier(reference)
+        if not section:
+            raise ValueError(f'a reference that is not a Food Code section: {reference[:40]!r}')
+        how[src] += 1
+        if worst.get(section) != 'priority':
+            worst[section] = tier
+        text = _mcmb_line(section, corrected)
+        lines.append([classify_violation(text)[0], tier, text])
+    p = sum(1 for t in worst.values() if t == 'priority')
+    pf = len(worst) - p
+    risk = max(0, 100 - 5 * p - 2 * pf)
+    rec = {
+        'name': name,
+        'address': street,
+        'city': town,
+        'state': 'MI',
+        'zip': zip5,
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': page['date'],
+        'original_score': None,                        # the department publishes no score
+        'risk_score': risk,
+        'priority_violations': p,                      # each section once, at its most severe tier
+        'priority_foundation_violations': pf,
+        'core_violations': 0,                          # core violations are not published
+        'total_violations': len(worst),
+        'violations': lines,
+        'inspection_type': 'Routine',
+        'results': (f'{p} priority, {pf} priority foundation' if worst
+                    else 'No priority or priority foundation violations'),
+        'source': MCMB_SOURCE,
+        'source_url': MCMB_REPORT_URL + guid,
+        'source_id': f"macomb_{guid}_{page['date'].replace('-', '')}",
+        'metro': '',
+        '_tier_sources': how,
+    }
+    if kind:
+        rec['facility_kind'] = kind
+    return rec, ''
+
+
+def fetch_macomb(since_date=None, limit=None, until_date=None):
+    """Macomb County MI: each facility's latest routine inspection with its
+    Priority and Priority Foundation violations (see the section comment)."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=MCMB_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    elif limit:
+        since = (datetime.now() - timedelta(days=MCMB_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+    else:
+        since = MCMB_HISTORY_START
+    since = max(since, MCMB_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {MCMB_GROUP} data (since={since}"
+             + (f", until={until}" if until != '9999-12-31' else '') + f", limit={limit})")
+    if _past_deadline():
+        _set_group_status(MCMB_GROUP, 'skipped', 'fetch deadline reached before the ZIP list was read')
+        return []
+    try:
+        zips = sorted(set(_MCMB_ZIP_OPTION_RE.findall(_mcmb_get(MCMB_ZIPS_URL))))
+        if len(zips) < MCMB_MIN_ZIPS:
+            raise RuntimeError(f'{MCMB_GROUP}: the ZIP list holds {len(zips)} ZIPs (expected {MCMB_MIN_ZIPS}+)')
+        if limit:
+            zips = zips[:MCMB_TEST_ZIPS]
+        guids, cut = [], False
+        for z in zips:
+            if _past_deadline():
+                cut = True
+                break
+            for g in _MCMB_FACILITY_RE.findall(_mcmb_get(MCMB_LIST_URL + z)):
+                guids.append(g.lower())
+    except _McmbBlocked as e:
+        _set_group_status(MCMB_GROUP, 'blocked', f'the site refused the run ({e})')
+        return []
+    guids = sorted(set(guids))
+    if cut:
+        _set_group_status(MCMB_GROUP, 'skipped', 'fetch deadline reached while the ZIP lists were read')
+        return []
+    if not limit and len(guids) < MCMB_MIN_FACILITIES:
+        raise RuntimeError(f'{MCMB_GROUP}: the ZIP lists hold {len(guids)} facilities '
+                           f'(expected {MCMB_MIN_FACILITIES}+)')
+
+    records, skipped, unread, how = [], collections_Counter(), [], collections_Counter()
+    blocked, newest, stopped = [], '', False
+
+    def one(guid):
+        if blocked or _past_deadline():
+            return guid, None, 'not read'
+        try:
+            page = _mcmb_page(_mcmb_get(MCMB_REPORT_URL + guid))
+            return guid, page, ''
+        except _McmbBlocked as e:
+            blocked.append(str(e))
+            return guid, None, 'blocked'
+        except (RuntimeError, ValueError) as e:
+            return guid, None, str(e)
+
+    with ThreadPoolExecutor(max_workers=MCMB_WORKERS) as pool:
+        for guid, page, err in pool.map(one, guids):
+            if page is None:
+                if err in ('not read', 'blocked'):
+                    stopped = True
+                else:
+                    unread.append((guid, err))
+                continue
+            try:
+                rec, why = _mcmb_record(guid, page)
+            except ValueError as e:
+                unread.append((guid, str(e)))
+                continue
+            if page['date']:
+                newest = max(newest, min(page['date'], today))
+            if rec is None:
+                skipped[why] += 1
+                continue
+            day = rec['inspection_date']
+            if day > today:
+                skipped['dated after today'] += 1
+                continue
+            if not (since <= day <= until):
+                skipped['outside the window'] += 1
+                continue
+            how.update(rec.pop('_tier_sources'))
+            records.append(rec)
+    cited = sum(how.values())
+    if cited >= 50 and how['default'] > MCMB_DEFAULT_TIER_MAX * cited:
+        raise RuntimeError(f"{MCMB_GROUP}: {how['default']} of {cited} cited lines name a section with no "
+                           f"known tier (the reference format changed?)")
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {MCMB_GROUP}: skipped {dict(skipped)}")
+    if unread:
+        log.warning(f"  {MCMB_GROUP}: {len(unread)} facility pages unread, e.g. {unread[0][1][:120]}")
+    log.info(f"  {MCMB_GROUP}: {len(guids)} facilities listed, {len(records)} shipping; "
+             f"cited lines by tier source {dict(how)}")
+    if blocked:
+        _set_group_status(MCMB_GROUP, 'blocked', f'the site refused the run part way ({blocked[0]}); '
+                                                 f'{len(records)} inspections read before it')
+    elif stopped:
+        _set_group_status(MCMB_GROUP, 'skipped', 'fetch deadline reached while the facility pages were read')
+    elif len(unread) >= MCMB_UNREAD_ERROR_MIN:
+        _set_group_status(MCMB_GROUP, 'error', f'{len(unread)} of {len(guids)} facility pages unread '
+                                               f'({unread[0][1][:100]})')
+    elif unread:
+        _GROUP_NOTES[MCMB_GROUP] = f'{len(unread)} facility pages unread; they are read again next run'
+    truncated = bool(limit) and len(records) > limit
+    if truncated:
+        records = records[-limit:]
+    elif until == '9999-12-31' and not (blocked or stopped):
+        _note_source_lag(MCMB_GROUP, newest)
+    log.info(f"{MCMB_GROUP}: {len(records)} inspections (site newest {newest or 'n/a'})")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 def save_to_json(all_inspections, output_path):
@@ -56067,6 +56752,7 @@ def main():
             (('washoe', 'reno'), WASH_GROUP, fetch_washoe),
             (('denver',), DNV_GROUP, fetch_denver),
         (('madison', 'danecounty'), MDN_GROUP, fetch_madison_wi),
+            (('macomb', 'macombcounty'), MCMB_GROUP, fetch_macomb),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
@@ -56152,7 +56838,8 @@ def main():
                         (('platte',), 'platte'), (('clay', 'liberty'), 'clay'),
                         (('easternidaho', 'idahofalls'), 'eiph'),
                         (('grandisland', 'nebraska'), 'grandisland'),
-                        (('southeasternidaho', 'pocatello'), 'seiph')):
+                        (('southeasternidaho', 'pocatello'), 'seiph'),
+                        (('webermorgan', 'ogden'), 'webermorgan')):
         if any(s in args.cities for s in slugs):
             group = IO_PORTALS[slug]['group']
             socrata_jobs[group] = _paragon_job(group, {'missoula': fetch_missoula, 'gallatin': fetch_gallatin,
@@ -56162,7 +56849,8 @@ def main():
                                                        'clay': fetch_clay,
                                                        'eiph': fetch_eastern_idaho,
                                                        'grandisland': fetch_grand_island,
-                                                       'seiph': fetch_southeastern_idaho}[slug])
+                                                       'seiph': fetch_southeastern_idaho,
+                                                       'webermorgan': fetch_weber_morgan}[slug])
 
     # The API-class groups run in a pool WHILE the scraped portals (Tyler,
     # Richardson, Arlington, Orange County, the MHD groups) run on this

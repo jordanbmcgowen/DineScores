@@ -206,3 +206,5 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Corinth TX | 2026-12-12 | The city's yearly score PDF (2025 on). |
 | Hardin County TX | 2026-12-12 | The county's monthly free-text report PDFs since January 2025, dated to the month. |
 | Madison / Dane County WI | 2026-12-12 | Public Health Madison & Dane County's own inspection site (publichealthmdc.com/HealthInspections): every visit's findings since late 2021, read through its search postbacks. Was listed here as "no machine-readable source". |
+| Ogden / Weber and Morgan counties UT | 2026-12-12 | The Weber-Morgan Health Department's Paragon reports (the department's search page frames them): every visit since 2025 with the Food Code section and the inspector's words. |
+| Macomb County MI | 2026-12-12 | The Health Department's inspection result pages: each place's latest routine visit with its priority and priority foundation violations (core violations and the inspector's words are not published). Read with no cookies: the server leaks the last page's date through the session. |
