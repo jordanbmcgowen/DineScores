@@ -4322,8 +4322,12 @@ read yet. The ones worth building next:
   priority and priority foundation rows, all rows). Scope is the record's
   Type ('Retail Food - <kind> - Risk Category N'): Full service, Limited
   menu and Grocery ship, Institution only when the name names a kind
-  (schools, child care, hospitals and care homes, tagged), Mobile unit,
-  Caterer and Seasonal do not, and the status must be Active. List rows
+  (schools, child care, hospitals and care homes, tagged) or ends in a
+  school level (the district files its kitchens as '<Name> Middle',
+  '<Name> High', '<Name> Primary': `JFC_SCHOOL_LEVEL_RE`, read only on an
+  Institution licence, since a restaurant's name can end in 'High'),
+  Mobile unit, Caterer and Seasonal do not, and the status must be Active.
+  List rows
   with no street ('Mobile Unit', town 'Jefferson County') or no ZIP are
   never opened; gas stations, pharmacies, dollar and liquor stores, hotels'
   breakfast rooms, staff canteens, stadium and concession stands,
@@ -4342,14 +4346,21 @@ read yet. The ones worth building next:
   rows (a re-inspection here is a full evaluation: 17 of 18 sampled cite
   items, a median of five); 'Not Pass' goes to `results` and caps nothing,
   like 'Reinspection Required' on the Colorado portals. 'Enforcement
-  Closure' and 'Temporary Closure' cap at 65 ('Closed') unless the
-  inspector's words name a fire or building work and no pest or sewage
-  (`CCEH_NOT_HEALTH_RE`: a routine visit then ships uncapped, a
-  re-inspection nothing); a closure that cites nothing ships nothing, nor
-  does a visit that finds the place still closed. An 'Enforcement
-  Re-Opening Inspection' reprints the closure's rows with dated notes and
-  is never graded: 'Re-opening Approved' ships as the `cleared_to_reopen`
-  follow-up, which links the search page (`FOLLOWUP_DATASET_URLS`,
+  Closure', 'Temporary Closure' and 'Imminent Health Closure' cap at 65
+  ('Closed') unless the inspector's words name a fire or building work and
+  no pest or sewage (`CCEH_NOT_HEALTH_RE`: a routine visit then ships
+  uncapped, a re-inspection nothing). An enforcement or temporary closure
+  that cites nothing ships nothing (it names no reason); an imminent health
+  closure that cites nothing ships at the cap with no line
+  (`JFC_HAZARD_CLOSURE_RESULTS`: its name is the reason; the three sampled
+  that cite an item were sewage backing up, mice and no hot water). A visit
+  that finds the place still closed ships nothing. An 'Enforcement
+  Re-Opening Inspection' or 'Imminent Health Re-Opening Inspection' cites
+  nothing or reprints the closure's rows with dated notes and is never
+  graded: 'Re-opening Approved' ships as the `cleared_to_reopen`
+  follow-up, on the closure's own day too (visits are ordered by date, then
+  the portal's process id, and the closure is entered first), which links
+  the search page (`FOLLOWUP_DATASET_URLS`,
   `functions/_lib/followups.js`, `SEARCH_PAGES`). A visit type or result
   the reader does not know ships nothing and is counted by its name in the
   log; `JFC_UNKNOWN_RESULT_MIN` (10) unknown results that are over 5% of a
@@ -4369,9 +4380,11 @@ read yet. The ones worth building next:
   day; `JFC_UNREAD_ERROR_MIN` (20) unread establishments that are most of a
   run, or a list under `JFC_MIN_ROWS` (1,800), raise. Every run re-reads
   `JFC_REREAD_DAYS` (21); history from `JFC_HISTORY_START` (2023-01-01).
-  Trial (400 places, 500 days, 2026-12-12): 570 inspections at 364 places
-  in 451 seconds, none unread; by score A 344, B 146, C 51, F 28 (each F a
-  visit with four to seven priority items, or the closure), one reopening.
+  Trial (400 places, 500 days, 2026-12-12): 590 inspections and 5
+  reopenings at 376 places in 459 seconds, none unread; by score A 361, B
+  146, C 51, F 32 (five closures, four of them imminent health closures;
+  every other F a visit with four or more priority rows), 62 school and
+  child care kitchens.
   Tests: `tests/test_jeffco.py` (pages built in the portal's markup,
   made-up places).
 - **Merced County CA ships the county's points; its server speaks one

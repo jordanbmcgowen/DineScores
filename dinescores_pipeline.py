@@ -54602,20 +54602,27 @@ def fetch_macomb(since_date=None, limit=None, until_date=None):
 # once at its most severe row, 100 - 5P - 2PF - C. Routine Inspections and
 # Re-Inspections both ship on their own rows (a re-inspection here is a full
 # evaluation: 17 of 18 sampled cite items, a median of five); 'Not Pass'
-# goes to `results` and caps nothing. 'Enforcement Closure' and 'Temporary
-# Closure' cap at 65 ('Closed') unless the inspector's words name a fire or
-# building work and no pest or sewage; a closure that cites nothing ships
-# nothing. An 'Enforcement Re-Opening Inspection' reprints the closure's
-# rows with dated notes and is never graded: 'Re-opening Approved' ships as
-# the cleared_to_reopen follow-up. A line is '<item>: <the inspector's
-# words>', "Corrected on site." when the row's Corrected date is the
-# visit's; the library's sentence ships only when the inspector wrote next
+# goes to `results` and caps nothing. 'Enforcement Closure', 'Temporary
+# Closure' and 'Imminent Health Closure' cap at 65 ('Closed') unless the
+# inspector's words name a fire or building work and no pest or sewage. An
+# enforcement or temporary closure that cites nothing ships nothing (it
+# names no reason); an imminent health closure that cites nothing ships at
+# the cap (its name is the reason: sewage backing up, mice, no hot water in
+# the three sampled that cite an item). An 'Enforcement Re-Opening
+# Inspection' or 'Imminent Health Re-Opening Inspection' cites nothing or
+# reprints the closure's rows with dated notes and is never graded:
+# 'Re-opening Approved' ships as the cleared_to_reopen follow-up, the same
+# day as the closure too (the closure is entered first). A line is
+# '<item>: <the inspector's words>', "Corrected on site." when the row's
+# Corrected date is the visit's; the library's sentence ships only when the
+# inspector wrote next
 # to nothing, and never when it names pests or sewage (item 38 then ships in
 # the registered pest wording, item 52 as 'Wastewater properly disposed').
 #
 # Scope: the record's Type is 'Retail Food - <kind> - Risk Category N'. Full
 # service, Limited menu and Grocery ship; Institution only when the name
-# names a kind (school, hospital, care home ...); Mobile unit, Caterer and
+# names a kind (school, hospital, care home ...) or ends in a school level
+# ('<Name> Middle': the district's kitchens); Mobile unit, Caterer and
 # Seasonal do not. Rows with no street ('Mobile Unit', town 'Jefferson
 # County') are never opened. Gas stations, pharmacies, dollar stores,
 # liquor stores, hotels' breakfast rooms, staff canteens, stadium and
@@ -54653,11 +54660,19 @@ JFC_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
 JFC_TYPE_RE = re.compile(r'^\s*Retail Food\s*-\s*(.+?)(?:\s*-\s*(?:Risk Category\s*\d+|Not Risked))?\s*$', re.I)
 JFC_SHIP_TYPES = frozenset({'full service', 'limited menu', 'grocery'})
 JFC_KIND_TYPES = frozenset({'institution'})
+# The school district files its kitchens without the word: '<Name> Middle',
+# '<Name> High', '<Name> Primary', '<Name> K-8' (11 of 44 Institution
+# licences sampled). Read as a school only once the licence says
+# Institution: a restaurant's name can end in 'High' too.
+JFC_SCHOOL_LEVEL_RE = re.compile(r'\b(?:elementary|middle|high|primary|intermediate|k\s*-\s*(?:5|6|8|12))\s*$', re.I)
 JFC_GRADED_TYPES = frozenset({'routine inspection', 're-inspection'})
 JFC_ROUTINE_TYPE = 'routine inspection'
-JFC_REOPENING_TYPE = 'enforcement re-opening inspection'
+JFC_REOPENING_TYPES = frozenset({'enforcement re-opening inspection', 'imminent health re-opening inspection'})
 JFC_REOPENED_RESULT = 're-opening approved'
-JFC_CLOSURE_RESULTS = frozenset({'enforcement closure', 'temporary closure'})
+JFC_CLOSURE_RESULTS = frozenset({'enforcement closure', 'temporary closure', 'imminent health closure'})
+# The result that names its own reason: a closure for an imminent health
+# hazard is an F even when the inspector wrote up no item (1 of 4 sampled).
+JFC_HAZARD_CLOSURE_RESULTS = frozenset({'imminent health closure'})
 JFC_GRADED_RESULTS = frozenset({'pass', 'not pass'}) | JFC_CLOSURE_RESULTS
 # The postal town of each ZIP the county lists, for rows typed
 # 'Unincorporated' (the town most of the ZIP's own rows carry).
@@ -54954,13 +54969,21 @@ def _jfc_place(row):
             'city': town, 'zip': zip5, 'kind': _jfc_kind(listed), 'type': ''}, ''
 
 
+def _jfc_licence_kind(label, place):
+    """The place's kind once its licence type is known: the name's, else
+    'school' for an Institution licence whose name ends in a school level."""
+    if place['kind'] or label.lower() not in JFC_KIND_TYPES:
+        return place['kind']
+    return 'school' if JFC_SCHOOL_LEVEL_RE.search(place['listed']) else ''
+
+
 def _jfc_type_ships(record, place):
     """(the licence's kind as the county words it, why it ships nothing)."""
     m = JFC_TYPE_RE.match(str(record.get('Type') or ''))
     label = ' '.join(m.group(1).split()) if m else ''
     if str(record.get('Status') or '').strip().lower() != 'active':
         return label, 'a licence that is not active'
-    if label.lower() in JFC_SHIP_TYPES or (label.lower() in JFC_KIND_TYPES and place['kind']):
+    if label.lower() in JFC_SHIP_TYPES or (label.lower() in JFC_KIND_TYPES and _jfc_licence_kind(label, place)):
         return label, ''
     return label, f"licence type {label or 'unknown'}"
 
@@ -55140,7 +55163,7 @@ def _jfc_place_records(visits, place, start, until, read, skipped):
     for v in visits:
         inside = start <= v['date'] <= until
         vtype, result = v['type'].lower(), v['result'].lower()
-        if vtype == JFC_REOPENING_TYPE:
+        if vtype in JFC_REOPENING_TYPES:
             if result == JFC_REOPENED_RESULT:
                 closed = False
                 if inside:
@@ -55167,10 +55190,12 @@ def _jfc_place_records(visits, place, start, until, read, skipped):
             lost.append((v['date'], v['id'], 'no violation count on the list'))
             continue
         if not v['total']:
-            if is_closure:
-                skipped['a closure that cites nothing'] += 1
-            else:
+            if not is_closure:
                 records.append(_jfc_graded(place, v, []))
+            elif result in JFC_HAZARD_CLOSURE_RESULTS:
+                records.append(_jfc_graded(place, v, [], closed=True))
+            else:
+                skipped['a closure that cites nothing'] += 1
             continue
         try:
             rows = read(v)
@@ -55229,7 +55254,7 @@ def fetch_jeffco(since_date=None, limit=None):
         place, why = _jfc_place(row)
         if place is None:
             listed[why] += 1
-        elif not (_kinds_only() and not place['kind']):
+        elif not _kinds_only() or place['kind'] or JFC_SCHOOL_LEVEL_RE.search(place['listed']):
             todo.append(place)
     todo.sort(key=lambda p: (int(p['id']) if p['id'].isdigit() else 0, p['id']))
     dated = None
@@ -55265,7 +55290,10 @@ def fetch_jeffco(since_date=None, limit=None):
         if why:
             skipped[why] += 1
             return [], [], skipped
-        place = dict(place, type=label)
+        place = dict(place, type=label, kind=_jfc_licence_kind(label, place))
+        if _kinds_only() and not place['kind']:
+            skipped['no kind (a kitchens-only read)'] += 1
+            return [], [], skipped
 
         def read(visit):
             text = _jfc_try(lambda: local.s.page(place['fid'], visit['pid']))

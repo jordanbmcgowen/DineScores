@@ -174,6 +174,27 @@ class ListTests(unittest.TestCase):
                          ('Grocery', ''))
         self.assertEqual(dp._jfc_type_ships({'Type': 'Pool', 'Status': 'Active'}, diner)[1], 'licence type unknown')
 
+    def test_a_school_filed_without_the_word_is_a_school_on_an_institution_licence(self):
+        # The district lists '<Name> Middle', '<Name> High', '<Name> Primary'.
+        for name in ('CEDAR HOLLOW MIDDLE', 'Juniper Ridge High', 'Quartz Creek Primary', 'Pine Bluff K-8',
+                     'Sage Meadow Elementary'):
+            place = dp._jfc_place(_list_row(name))[0]
+            self.assertEqual(dp._jfc_licence_kind('Institution', place), 'school', name)
+            self.assertEqual(dp._jfc_type_ships({'Type': 'Retail Food - Institution - Risk Category 3',
+                                                 'Status': 'Active'}, place), ('Institution', ''), name)
+        # A restaurant's name can end the same way: only the licence makes it a school.
+        bar = dp._jfc_place(_list_row('Rocky Mountain High'))[0]
+        self.assertEqual(bar['kind'], '')
+        self.assertEqual(dp._jfc_licence_kind('Full service', bar), '')
+        # An Institution licence that names no kind and no level still ships nothing.
+        home = dp._jfc_place(_list_row('Larkspur Estates'))[0]
+        self.assertEqual(dp._jfc_licence_kind('Institution', home), '')
+        self.assertEqual(dp._jfc_type_ships({'Type': 'Retail Food - Institution - Risk Category 3',
+                                             'Status': 'Active'}, home)[1], 'licence type Institution')
+        # A name that names its kind keeps it whatever the licence.
+        care = dict(home, kind='care')
+        self.assertEqual(dp._jfc_licence_kind('Full service', care), 'care')
+
 
 class TableTests(unittest.TestCase):
 
@@ -205,6 +226,15 @@ class TableTests(unittest.TestCase):
                           ('900200', '2026-10-06', 'Routine Inspection', 'Not Pass', 2, 2, 3),
                           ('900210', '2026-10-20', 'Re-Inspection', 'Pass', 0, 0, 1)])
         self.assertEqual(got[1]['pid'], 'p900200')
+
+    def test_visits_of_one_day_are_read_in_the_order_they_were_entered(self):
+        cols = {'Inspection Date': ['07/20/2026', '07/20/2026'],
+                'Inspection Result': ['Re-opening Approved', 'Imminent Health Closure'],
+                'Inspection Type': ['Imminent Health Re-Opening Inspection', 'Routine Inspection'],
+                'Foodborne Ill Risk': ['1', '1'], 'Priority/Priority Fndn.': ['2', '2'],
+                'Total Violations': ['4', '4'], 'Actions': ['Detail'] * 2,
+                'PROCESSRSN': ['900310', '900300'], '_id': ['p900310', 'p900300']}
+        self.assertEqual([v['id'] for v in dp._jfc_visits(cols, '2026-12-12')], ['900300', '900310'])
 
 
 class PageTests(unittest.TestCase):
@@ -379,6 +409,41 @@ class PlaceRecordTests(unittest.TestCase):
         self.assertEqual(dict(skipped), {'a closure that cites nothing': 1,
                                          'a visit that found the place still closed': 1})
         self.assertEqual(lost, [])
+
+    def test_an_imminent_health_closure_is_a_closure_and_its_reopening_follows(self):
+        backup = row(52, 'Waste water was backing up from the floor drain on the cook line.', 'Priority')
+        out, lost, skipped, asked = _records([
+            visit(900300, '11/02/2026', result='Imminent Health Closure', rows=[backup]),
+            visit(900310, '11/03/2026', 'Imminent Health Re-Opening Inspection', 'Re-opening Approved')])
+        self.assertEqual((lost, dict(skipped), asked), ([], {}, ['900300']))
+        self.assertEqual([(r['inspection_date'], r['risk_score'], r['results'], r.get('followup_status')) for r in out],
+                         [('2026-11-02', dp.JFC_CLOSED_CAP, 'Closed', None),
+                          ('2026-11-03', None, 'Cleared to reopen', dp.REOPENING_STATUS)])
+
+    def test_an_imminent_health_closure_that_cites_nothing_is_still_an_f(self):
+        out, lost, skipped, asked = _records([
+            visit(900300, '11/02/2026', result='Imminent Health Closure'),
+            visit(900310, '11/03/2026', 'Imminent Health Re-Opening Inspection', 'Re-opening Approved')])
+        self.assertEqual((lost, dict(skipped), asked), ([], {}, []))
+        self.assertEqual((out[0]['risk_score'], out[0]['results'], out[0]['violations'], out[0]['total_violations']),
+                         (dp.JFC_CLOSED_CAP, 'Closed', [], 0))
+        self.assertEqual(out[1]['followup_status'], dp.REOPENING_STATUS)
+
+    def test_a_reopening_on_the_day_of_the_closure_reprints_its_rows_and_is_not_graded(self):
+        water = row(50, 'No hot water at any fixture in the kitchen; the place closed until it was restored.',
+                    'Priority Foundation')
+        out, lost, skipped, asked = _records([
+            visit(900300, '11/02/2026', result='Imminent Health Closure', rows=[water, FLOOR]),
+            visit(900310, '11/02/2026', 'Imminent Health Re-Opening Inspection', 'Re-opening Approved',
+                  rows=[water, FLOOR])])
+        self.assertEqual((lost, dict(skipped), asked), ([], {}, ['900300']))
+        self.assertEqual([(r['source_id'], r['risk_score'], r.get('followup_status')) for r in out],
+                         [('jfc_900300', dp.JFC_CLOSED_CAP, None), ('jfc_900310', None, dp.REOPENING_STATUS)])
+
+    def test_an_imminent_health_closure_for_a_fire_does_not_change_the_grade(self):
+        fire = row(47, 'The kitchen experienced a fire overnight; the hood and line must be rebuilt before use.')
+        out, *_ = _records([visit(900300, '11/02/2026', result='Imminent Health Closure', rows=[fire])])
+        self.assertEqual([(r['risk_score'], r['results']) for r in out], [(99, 'Imminent Health Closure')])
 
     def test_a_closure_before_the_window_still_makes_the_next_one_a_repeat(self):
         out, _lost, skipped, _ = _records([
@@ -630,6 +695,14 @@ class _FakeSession:
                     typ=v['type'].upper(), result=v['result'], rows=v['_rows'])
 
 
+def _district_places():
+    return [
+        _site_place(700006, 'Juniper Ridge High', '11 Elm ST', 'ARVADA', '80004', 'Institution', [
+            visit(900700, '11/05/2026', rows=[FLOOR])]),
+        _site_place(700007, 'Rocky Mountain High', '13 Elm ST', 'ARVADA', '80004', 'Full service', [
+            visit(900800, '11/06/2026', rows=[FLOOR])])]
+
+
 class FetchTests(unittest.TestCase):
 
     def setUp(self):
@@ -723,6 +796,19 @@ class FetchTests(unittest.TestCase):
         out = self._run(since='2023-01-01', BACKFILL_KINDS_ONLY='1', BACKFILL_UNTIL_DATE='2026-12-31')
         self.assertEqual({r['name'] for r in out}, {'Aspen Elementary School'})
         self.assertEqual(set(_FakeSession.opened), {'f700002'})
+
+    def test_a_district_school_ships_tagged_and_a_kitchens_only_read_finds_it(self):
+        _FakeSession.places = SITE + _district_places()
+        out = self._run()
+        got = {r['name']: (r['facility_kind'], r['facility_type'], r['risk_score']) for r in out}
+        self.assertEqual(got['Juniper Ridge High'], ('school', 'Institution', 99))
+        self.assertEqual(got['Rocky Mountain High'], ('', 'Full service', 99))
+        self.setUp()
+        _FakeSession.places = SITE + _district_places()
+        out = self._run(since='2023-01-01', BACKFILL_KINDS_ONLY='1', BACKFILL_UNTIL_DATE='2026-12-31')
+        self.assertEqual({r['name'] for r in out}, {'Aspen Elementary School', 'Juniper Ridge High'})
+        # the bar is opened (its name ends like a school's) and ships nothing
+        self.assertEqual(set(_FakeSession.opened), {'f700002', 'f700006', 'f700007'})
 
     def test_a_backfill_chunk_ends_at_its_until_date(self):
         out = self._run(since='2023-01-01', BACKFILL_UNTIL_DATE='2025-12-31')
