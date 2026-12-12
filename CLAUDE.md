@@ -156,6 +156,8 @@ search, scores only, since 2026-12-12)
 and Princeton TX (the city's score report PDFs, since 2026-12-12)
 and Grand Prairie TX (the city's letter-grade list, each place's latest
 visit, since 2026-12-12)
+and San Patricio County TX (Portland, Aransas Pass, Sinton, Ingleside,
+Mathis, Odem, Taft; the county's monthly report PDF, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4041,6 +4043,31 @@ read yet. The ones worth building next:
   form, 2026-09 and 10 on the FDA form): 266 inspections, every score
   reproduced but one; Victoria, three weeks: 45 inspections. Tests:
   `tests/test_texas_weekly_reports.py`.
+- **San Patricio County TX posts Bell and Victoria's report once a month,
+  and replaces it.** `fetch_san_patricio` (`SPC_`, group 'San Patricio
+  County TX', slug `sanpatricio`, Sundays, 2026-12-12) reads the county's
+  Environmental Health page (sanpatriciocountytx.gov/page/
+  health.environmental; the site has no robots.txt) for the link named
+  "Restaurant Scores" (a file named '<Year> <Month> Newspaper Report.pdf',
+  `_spc_links`) and reads it with `_acr_report`: the Texas 47-item form, the
+  demerit total printed as the score, a bold city heading over each town.
+  The county replaces the file each month (October's posted 11/5) and the
+  old name then answers an empty page, so every run ships every routine
+  visit in the one linked report whatever the window, and history builds
+  from the runs (only June 2026 is in the Wayback Machine, not read). The
+  records link the health page (`SEARCH_PAGES`), not the file. Routine
+  visits only (`ship_type_re` in the site dict, which `_acr_ships` now
+  reads; Bell and Victoria keep `ACR_SHIP_TYPE_RE`): a 'Permit' visit
+  there is the pre-opening inspection ("Initial inspection ... Firm good to
+  open", 0 demerits) and a complaint follow-up reports on one thing. The
+  report has no inspector's words for routine visits, so a line is the
+  item's title (the pest item in the registered wording, no F). A Migrant
+  and Seasonal Head Start (MSHS) and a rehabilitation centre are tagged by
+  `SPC_KINDS`. A report that does not download turns the group red (no
+  hold: the window does not choose what is read). First read (October
+  2026): 44 visits, 40 shipped (two dollar stores, a pre-opening visit and
+  a complaint follow-up left out), A 33, B 5, C 2. Tests:
+  `tests/test_san_patricio.py` (a synthetic report).
 - **Brazos County TX (Bryan, College Station) is an Inspect2Go portal with
   no date filter: every run lists every permit, then opens one report PDF
   per routine visit.** `fetch_brazos` (`BRZ_`, group 'Brazos County TX',

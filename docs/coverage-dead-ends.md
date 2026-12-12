@@ -87,6 +87,8 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Kilgore, Paris / Lamar County, Mineral Wells, Brownwood, Plainview, Weslaco, Corsicana, Stephenville, Sulphur Springs, Gainesville, Red Oak, Alamo Heights TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
 | Kyle, Buda / Hays County TX | Scores appear only in the newspaper. | 2026-12-12 | 2027-06-12 |
 | Lake Jackson, Lockhart, Alice TX | No score list online; Alice's Vertex portal lists permits only. | 2026-12-12 | 2027-06-12 |
+| Rockport, Fulton / Aransas County TX | The county's score page answers an Incapsula (Imperva) bot challenge: not worked around. | 2026-12-12 | 2027-03-12 |
+| Mission, Bastrop, Uvalde, Bay City, El Campo, Athens, Jacksonville, Henderson, Pampa, Hereford, Decatur TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |

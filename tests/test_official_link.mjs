@@ -16,6 +16,7 @@ test('a source-wide page is a search page, with or without a trailing slash', ()
   assert.ok(isSearchPage('https://foodscores.state.al.us/'));
   assert.ok(isSearchPage(' https://data.cityofnewyork.us/resource/43nn-pn8j.json '));
   assert.ok(isSearchPage('https://snohomishonline.envisionconnect.com/#/pa1/search'));
+  assert.ok(isSearchPage('https://www.sanpatriciocountytx.gov/page/health.environmental'));
 });
 
 test('a whole dataset is a search page, the same dataset filtered to a record is not', () => {
