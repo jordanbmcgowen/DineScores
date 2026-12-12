@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { onRequestGet as apiGet, route } from '../functions/api/v1/[[path]].js';
 import { onRequestPost as mcpPost, onRequestGet as mcpGet, TOOLS, parseFreeText, SUPPORTED_PROTOCOL_VERSIONS } from '../functions/mcp.js';
 import {
-  cityVariants, nameTokens, normalizeState, distanceMiles, publicRestaurant,
+  cityVariants, CITY_VARIANTS_MAX, nameTokens, normalizeState, distanceMiles, publicRestaurant,
   coverageFrom, geocodeAddress, monthsAgo, ATTRIBUTION,
 } from '../functions/_lib/public_api.js';
 import { openApiSpec } from '../functions/_lib/openapi.js';
@@ -90,6 +90,25 @@ await test('input helpers', () => {
   assert.ok(cityVariants("lee's summit").includes("Lee'S Summit"));
   assert.ok(cityVariants("lee's summit").includes("Lee's Summit"));
   assert.ok(cityVariants('st. louis').includes('St. Louis'));
+  // a town is stored under one spelling and asked for under any
+  for (const asked of ['saint petersburg', 'St Petersburg', 'st. petersburg', 'ST PETERSBURG']) {
+    assert.ok(cityVariants(asked).includes('St. Petersburg'), asked);
+  }
+  assert.ok(cityVariants('st. augustine').includes('Saint Augustine'));
+  assert.ok(cityVariants('winston salem').includes('Winston-Salem'));
+  assert.ok(cityVariants('Winston-Salem').includes('Winston Salem'));
+  assert.ok(cityVariants('mt pleasant').includes('Mount Pleasant'));
+  assert.ok(cityVariants('mount holly').includes('Mt. Holly'));
+  assert.ok(cityVariants('ft. worth').includes('Fort Worth'));
+  assert.ok(cityVariants('port saint lucie').includes('Port St. Lucie'));
+  assert.ok(cityVariants('howey in the hills').includes('Howey-In-The-Hills'));
+  // a word that only starts like one is left alone, and the list stays short
+  assert.deepEqual(cityVariants('stanton'), ['Stanton', 'stanton']);
+  assert.deepEqual(cityVariants('Fortville'), ['Fortville']);
+  assert.deepEqual(cityVariants('Dallas'), ['Dallas']);
+  for (const asked of ['port saint lucie', "lee's summit", 'st. mt. ft. saint mount fort-a b c']) {
+    assert.ok(cityVariants(asked).length <= CITY_VARIANTS_MAX, asked);
+  }
   assert.deepEqual(nameTokens("Joe’s  Pizza"), ['joes', 'pizza']);
   assert.equal(normalizeState('texas'), 'TX');
   assert.equal(normalizeState('tx'), 'TX');

@@ -7,7 +7,10 @@ import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage } from '.
 import { handleGet as restaurantGet, onRequestGet as restaurantRequest, renderRestaurant, nearbyRestaurants, nearbyCells, NEARBY_CELL_SQL, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT } from '../functions/restaurant/[slug].js';
 import { handleGet as sitemapGet, onRequestGet as sitemapRequest, renderSitemap, shardEnd } from '../functions/sitemaps/[file].js';
 import { retryRead, DB_RETRY_WAITS_MS } from '../functions/api/_utils.js';
-import { buildSeo, groupCities, loadCitySizes, loadDatabaseTotal, aboutCount, MIN_INDEXED_CITY, RESTAURANT_SITEMAP_SHARDS } from '../scripts/seo/build_seo.mjs';
+import {
+  buildSeo, groupCities, loadCitySizes, loadDatabaseTotal, aboutCount, MIN_INDEXED_CITY, RESTAURANT_SITEMAP_SHARDS,
+  loadCityAliases, cityRedirects, REDIRECTS_MAX,
+} from '../scripts/seo/build_seo.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -382,6 +385,99 @@ await test('cities merge spellings that slug alike and keep the common one', () 
   assert.equal(city.indexed, 3 >= MIN_INDEXED_CITY);
 });
 
+await test("a town's spellings are one city page, and the old addresses redirect to it", () => {
+  // data/city_aliases.json: {state: {spelling: the spelling the town is shown under}}
+  const aliases = {
+    FL: { 'Saint Petersburg': 'St. Petersburg', 'St Petersburg': 'St. Petersburg', 'St.Petersburg': 'St. Petersburg' },
+    NC: { 'Winston Salem': 'Winston-Salem' },
+    SC: { 'Mt Pleasant': 'Mount Pleasant', 'Mt. Pleasant': 'Mount Pleasant' },
+    TX: { 'Ft Worth': 'Fort Worth' },
+    GA: { 'Saint Marys': 'St. Marys' },
+  };
+  const rec = (i, c, s, d = '2026-11-01') => ({ i, n: `Place ${i}`, c, s, d, vg: 'A', ws: 95 });
+  const recs = [
+    rec('p1', 'St. Petersburg', 'FL'), rec('p2', 'Saint Petersburg', 'FL', '2026-11-05'),
+    rec('p3', 'St Petersburg', 'FL'), rec('p4', 'St.Petersburg', 'FL'),
+    rec('w1', 'Winston Salem', 'NC'), rec('w2', 'Winston-Salem', 'NC'),
+    rec('m1', 'Mt Pleasant', 'SC'), rec('m2', 'Mount Pleasant', 'SC'),
+    // the same spelling in a state the table does not fold it in is left alone
+    rec('x1', 'Mt Pleasant', 'TX'), rec('x2', 'Mount Pleasant', 'TX'),
+    rec('f1', 'Fort Worth', 'TX'),
+    // no record of St. Marys is in the sample: nothing to redirect to
+    rec('g1', 'Atlanta', 'GA'),
+  ];
+  const sizes = { 'St. Petersburg|FL': 1000, 'Saint Petersburg|FL': 30, 'St Petersburg|FL': 8, 'Winston-Salem|NC': 893 };
+  const states = groupCities(recs, sizes, aliases);
+  const fl = states.get('FL');
+  assert.deepEqual([...fl.keys()], ['st-petersburg']);
+  const city = fl.get('st-petersburg');
+  assert.equal(city.name, 'St. Petersburg');
+  assert.equal(city.records.length, 4);
+  assert.ok(city.records.every(r => r.c === 'St. Petersburg'), 'rows show the one spelling');
+  assert.equal(city.records[0].i, 'p2', 'newest first');
+  assert.equal(recs[1].c, 'Saint Petersburg', 'the caller\'s records are not changed');
+  assert.equal(city.size, 1038, 'a sizes file not folded yet still counts every spelling');
+  assert.equal(states.get('NC').get('winston-salem').records.length, 2);
+  assert.equal(states.get('NC').get('winston-salem').size, 893);
+  assert.deepEqual([...states.get('SC').keys()], ['mount-pleasant']);
+  assert.deepEqual([...states.get('TX').keys()].sort(), ['fort-worth', 'mount-pleasant', 'mt-pleasant']);
+  // without the table nothing is folded, as before
+  assert.deepEqual([...groupCities(recs).get('FL').keys()].sort(), ['saint-petersburg', 'st-petersburg']);
+
+  const rules = cityRedirects(states, aliases);
+  assert.deepEqual(rules.map(r => [r.from, r.to]), [
+    // largest town first; 'St Petersburg', 'St.Petersburg' and 'Winston Salem' share their town's address
+    ['/inspections/fl/saint-petersburg/', '/inspections/fl/st-petersburg/'],
+    ['/inspections/sc/mt-pleasant/', '/inspections/sc/mount-pleasant/'],
+    ['/inspections/tx/ft-worth/', '/inspections/tx/fort-worth/'],
+  ]);
+  // an address a page is built at is never redirected, even when the table names it
+  const built = groupCities([...recs, rec('f2', 'Ft Worth', 'TX')], sizes, { TX: {} });
+  assert.ok(built.get('TX').has('ft-worth'));
+  assert.ok(!cityRedirects(built, aliases).some(r => r.from === '/inspections/tx/ft-worth/'));
+  assert.deepEqual(cityRedirects(states, {}), []);
+  assert.deepEqual(cityRedirects(states), []);
+  // past the limit Pages reads, the largest towns keep their rules
+  const many = { TX: {} };
+  for (let k = 0; k < REDIRECTS_MAX; k += 1) many.TX[`Fort Worth Spelling ${k}`] = 'Fort Worth';
+  const warn = console.warn; let warned = '';
+  console.warn = (m) => { warned = String(m); };
+  try {
+    assert.equal(cityRedirects(states, many).length, REDIRECTS_MAX / 2);
+  } finally { console.warn = warn; }
+  assert.ok(/left out/.test(warned));
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aliases-'));
+  const data = path.join(dir, 'data.js');
+  fs.writeFileSync(data, `/* auto-generated 2026-12-12 */\nwindow.DATA = ${JSON.stringify(recs)};\n`);
+  const file = path.join(dir, 'city_aliases.json');
+  fs.writeFileSync(file, JSON.stringify({ aliases }));
+  assert.deepEqual(loadCityAliases(file).NC, { 'Winston Salem': 'Winston-Salem' });
+  assert.deepEqual(loadCityAliases(path.join(dir, 'missing.json')), {});
+  const out = path.join(dir, 'out');
+  const summary = buildSeo({ dataFile: data, out, aliasesFile: file });
+  assert.equal(summary.redirects, 3);
+  assert.equal(summary.cities, 7);
+  assert.ok(fs.existsSync(path.join(out, 'inspections/fl/st-petersburg/index.html')));
+  assert.ok(!fs.existsSync(path.join(out, 'inspections/fl/saint-petersburg')));
+  const page = fs.readFileSync(path.join(out, 'inspections/fl/st-petersburg/index.html'), 'utf8');
+  assert.ok(page.includes('<h1>St. Petersburg, FL restaurant health inspections</h1>'));
+  assert.ok(!page.includes('Saint Petersburg'));
+  const lines = fs.readFileSync(path.join(out, '_redirects'), 'utf8').trim().split('\n').filter(l => !l.startsWith('#'));
+  assert.equal(lines.length, 6, 'each old address with and without its trailing slash');
+  assert.ok(lines.includes('/inspections/fl/saint-petersburg /inspections/fl/st-petersburg/ 301'));
+  assert.ok(lines.includes('/inspections/fl/saint-petersburg/ /inspections/fl/st-petersburg/ 301'));
+  for (const line of lines) {
+    assert.match(line, /^\/inspections\/[a-z]{2}\/[a-z0-9-]+\/? \/inspections\/[a-z]{2}\/[a-z0-9-]+\/ 301$/);
+    assert.ok(line.length < 1000);
+  }
+  const sitemap = fs.readFileSync(path.join(out, 'sitemap-pages.xml'), 'utf8');
+  assert.ok(!sitemap.includes('saint-petersburg'));
+  fs.writeFileSync(file, 'not json');
+  assert.deepEqual(loadCityAliases(file), {});
+  assert.equal(buildSeo({ dataFile: data, out, aliasesFile: file }).redirects, 0);
+});
+
 await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seo-'));
   const recs = [];
@@ -391,7 +487,8 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   fs.writeFileSync(data, `/* DineScores embedded data — auto-generated 2026-11-26 */\nwindow.DATA = ${JSON.stringify(recs)};\n`);
   const out = path.join(dir, 'out');
   const summary = buildSeo({ dataFile: data, out });
-  assert.deepEqual(summary, { states: 1, cities: 2, records: 5 });
+  assert.deepEqual(summary, { states: 1, cities: 2, records: 5, redirects: 0 });
+  assert.ok(fs.readFileSync(path.join(out, '_redirects'), 'utf8').startsWith('#'), 'no table: a comment and no rule');
   const dallas = fs.readFileSync(path.join(out, 'inspections/tx/dallas/index.html'), 'utf8');
   assert.ok(dallas.includes('<h1>Dallas, TX restaurant health inspections</h1>'));
   assert.ok(dallas.includes('/restaurant/place-0-d000000000000000'));

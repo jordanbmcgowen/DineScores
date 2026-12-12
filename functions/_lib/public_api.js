@@ -90,16 +90,42 @@ export function normalizeState(value) {
 /**
  * The spellings a stored city may have. The pipeline labels cities with
  * Python's str.title() ("Mckinney", "Lee'S Summit"), so try that, a plain
- * capitalize-each-word, and the text as typed: an IN over the three keeps the
+ * capitalize-each-word, and the text as typed: an IN over them keeps the
  * city index usable (a NOCASE compare would not).
+ *
+ * A town is stored under one spelling (data/city_aliases.json, 2026-12-12)
+ * and asked for under any: "Saint Petersburg" and "St Petersburg" must find
+ * St. Petersburg, "Winston Salem" Winston-Salem, "Mt Pleasant" Mount
+ * Pleasant. So each casing is also tried with the other forms of Saint / St
+ * / St., Mount / Mt / Mt., Fort / Ft / Ft., and with hyphens for spaces or
+ * spaces for hyphens, CITY_VARIANTS_MAX at most.
  */
+export const CITY_VARIANTS_MAX = 16;
+const TOWN_WORD_FORMS = [['Saint', 'St.', 'St'], ['Mount', 'Mt.', 'Mt'], ['Fort', 'Ft.', 'Ft']];
+const TOWN_WORD_RES = TOWN_WORD_FORMS.map(forms =>
+  new RegExp(`(^|[\\s-])(?:${forms.map(f => f.replace('.', '\\.')).join('|')})(?=[\\s-])`, 'i'));
+
+function townSpellings(name) {
+  const out = [];
+  TOWN_WORD_RES.forEach((re, k) => {
+    if (!re.test(name)) return;
+    for (const form of TOWN_WORD_FORMS[k]) out.push(name.replace(re, (_, pre) => pre + form));
+  });
+  if (name.includes('-')) out.push(name.replace(/-/g, ' '));
+  else if (name.includes(' ')) out.push(name.replace(/ /g, '-'));
+  return out;
+}
+
 export function cityVariants(value) {
   const raw = String(value || '').trim().replace(/\s+/g, ' ').replace(/[’‘]/g, "'");
   if (!raw) return [];
   const lower = raw.toLowerCase();
   const pyTitle = lower.replace(/(^|[^a-z])([a-z])/g, (_, pre, ch) => pre + ch.toUpperCase());
   const words = lower.replace(/(^|[\s\-/.])([a-z])/g, (_, pre, ch) => pre + ch.toUpperCase());
-  return [...new Set([pyTitle, words, raw])];
+  // The casings first (what was always tried), then their other spellings
+  const all = new Set([pyTitle, words, raw]);
+  for (const name of [pyTitle, words]) for (const s of townSpellings(name)) all.add(s);
+  return [...all].slice(0, CITY_VARIANTS_MAX);
 }
 
 /**

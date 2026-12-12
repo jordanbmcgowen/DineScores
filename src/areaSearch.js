@@ -20,6 +20,12 @@
  * "dallas, tx" and "kansas city mo" narrow to that state; a query whose last
  * word only looks like a state ("fort wa") still matches as typed first.
  *
+ * A town is typed the way people write it, not the way it is stored: "st
+ * petersburg", "saint petersburg" and "st. pete" all find St. Petersburg,
+ * "winston salem" finds Winston-Salem, "mt pleasant" Mount Pleasant and "ft
+ * worth" Fort Worth (`foldTown`; the database keeps one spelling per town
+ * since 2026-12-12, `data/city_aliases.json`).
+ *
  * Pure: `node tests/test_area_search.mjs`.
  */
 import { placeMatchRank } from './places.js';
@@ -110,10 +116,32 @@ export function readAreaQuery(q) {
   return reads.filter(r => r.name.length > 0);
 }
 
+const SAME_WORDS = { saint: 'st', mount: 'mt', fort: 'ft' };
+
+/**
+ * A town's name without the differences people type it with: case, full
+ * stops, apostrophes, hyphens, and Saint / St, Mount / Mt, Fort / Ft.
+ * "St. Petersburg", "st petersburg" and "Saint Petersburg" fold alike.
+ */
+export function foldTown(name) {
+  return String(name || '').toLowerCase()
+    .replace(/[.'`\u2018\u2019]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .map(w => SAME_WORDS[w] || w)
+    .join(' ');
+}
+
 function nameTier(label, name) {
   const l = label.toLowerCase();
   if (l === name) return 0;
   if (l.startsWith(name)) return 1;
+  const fl = foldTown(l);
+  const fn = foldTown(name);
+  if (!fn) return -1;
+  if (fl === fn) return 0;
+  if (fl.startsWith(fn)) return 1;
   return -1;
 }
 
@@ -184,7 +212,7 @@ export function namesArea(q, opt) {
   if (!opt) return false;
   return readAreaQuery(q).some(read => {
     const name = opt.kind === 'city' ? String(opt.city).toLowerCase() : opt.label.toLowerCase();
-    if (name !== read.name) return false;
+    if (name !== read.name && (opt.kind !== 'city' || foldTown(name) !== foldTown(read.name))) return false;
     return !read.state || opt.state === read.state;
   });
 }
