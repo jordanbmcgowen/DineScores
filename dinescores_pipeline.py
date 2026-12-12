@@ -7455,6 +7455,19 @@ SC_DETAIL_ATTEMPTS = 3
 SC_REREAD_PAUSE = 60
 SC_UNREAD_ERROR_MIN = 25
 SC_TIERS = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core'}
+# The facility layer leaves CITY blank on about four permits in ten (9,006
+# of 23,864 on 2026-12-12), and until then such a place was filed under the
+# city 'South Carolina': 9,250 stored places on no town's page. Every one
+# has a ZIP, so a blank CITY takes the ZIP's town from data/sc_zip_towns.json
+# (scripts/sc_town_rekey.py builds it: the town most of the layer's own named
+# facilities in that ZIP carry, else the GeoNames place name). A restaurant
+# id hashes the city, so the table must never be missing: without it every
+# such place would be filed again under 'South Carolina' beside the record
+# it already has, and the fetch raises instead.
+SC_NO_TOWN = 'South Carolina'                     # no CITY and a ZIP the table lacks
+SC_ZIP_TOWNS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 'data', 'sc_zip_towns.json')
+SC_ZIP_TOWNS_MIN = 400                            # the table held 534 ZIPs on 2026-12-12
 _SC_TIER_RE = re.compile(r'^(Priority Foundation|Priority|Core)\s*;', re.I)
 _SC_ITEM_RE = re.compile(r'^(\d{1,2})\.\s+(\S.*)$')
 _SC_CODE_RE = re.compile(r'^\d{1,2}-\d')
@@ -7860,10 +7873,30 @@ def _sc_details(results):
     return [r for r in results if id(r) not in drop]
 
 
+def _sc_zip_towns(path=None):
+    """{ZIP: town} for South Carolina. Raises when the table is missing or
+    short: see SC_NO_TOWN."""
+    with open(path or SC_ZIP_TOWNS_PATH, encoding='utf-8') as f:
+        towns = json.load(f).get('towns') or {}
+    if len(towns) < SC_ZIP_TOWNS_MIN:
+        raise RuntimeError(f"South Carolina's ZIP table holds {len(towns)} ZIPs "
+                           f"(expected {SC_ZIP_TOWNS_MIN}+): nothing fetched")
+    return towns
+
+
+def _sc_town(fac, towns):
+    """A facility's town: the layer's CITY, else its ZIP's town."""
+    city = (fac.get('CITY') or '').strip().title()
+    if city:
+        return city
+    return towns.get(str(fac.get('ZIPCODE') or '').strip()[:5]) or SC_NO_TOWN
+
+
 def fetch_sc(since_date=None, limit=None, details=None):
     log.info(f"Fetching South Carolina data (since={since_date}, limit={limit})")
     since = str(since_date)[:10] if since_date else '2024-01-01'
     until = _backfill_until('SC')
+    zip_towns = _sc_zip_towns()
 
     fac_rows = _arcgis_query_all(
         f'{SC_BASE}/0', out_fields='PERMIT_ID,FACILITY,ADDRESS,CITY,STATE,ZIPCODE',
@@ -7907,7 +7940,7 @@ def fetch_sc(since_date=None, limit=None, details=None):
         results.append({
             'name': name.title() if name.isupper() else name,
             'address': (fac.get('ADDRESS') or '').strip().title(),
-            'city': ((fac.get('CITY') or '').strip().title()) or 'South Carolina',
+            'city': _sc_town(fac, zip_towns),
             'state': 'SC',
             'zip': str(fac.get('ZIPCODE') or '')[:5],
             'latitude': fac.get('_lat'),

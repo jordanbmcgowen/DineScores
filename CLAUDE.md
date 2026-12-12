@@ -2635,6 +2635,36 @@ read yet. The ones worth building next:
   COO / Permit, or "Results: Permit Issued", no Points) are not
   inspections: both are left out, never held. `FL_DETAILS=0` / `SC_DETAILS=0` skip the
   reads. Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+- **South Carolina's layer leaves the town blank on about four permits in
+  ten; such a place takes its ZIP's town, and the table that says so must
+  be there** (2026-12-12). Until then `fetch_sc` filed every place with no
+  CITY under the city 'South Carolina': 9,250 stored places on one city
+  page and in no town's search. `_sc_town` now takes the layer's CITY, else
+  the ZIP's town from `data/sc_zip_towns.json` (`_sc_zip_towns`; 534 ZIPs:
+  the town most of the department's own named facilities in the ZIP carry,
+  when 3 or more of them and at least half do, 5 or more when GeoNames
+  names another town the layer knows; else the US postal code place name
+  from GeoNames, CC BY 4.0, credited in the file, the README and
+  `/about/`), else `SC_NO_TOWN` ('South Carolina': 44 places
+  whose ZIP is typed wrong). The id hashes the city, so a run without the
+  table would file every such place under a new id: a missing file, or one
+  under `SC_ZIP_TOWNS_MIN` (400) ZIPs, stops the fetch. The stored rows
+  were moved by `scripts/sc_town_rekey.py` (`table` builds the file from
+  the facility layer and GeoNames' US.txt; `read` takes the site's 'South
+  Carolina' list, the towns' lists and both histories of every pair that is
+  one place; `apply` writes the seed and the same move in data.js,
+  `data/storefront_pins.json` and `data/city_sizes.json`):
+  `data/d1_seed_2026-12-12_sc_towns.sql.gz` re-keyed 9,206 places, each old
+  id answering 301 through `restaurant_redirects`. 319 of them were stored
+  under their town already (a place with two permits, a restaurant and its
+  bar, one filed with the town and one without) and were joined: the row
+  with the newer inspection stays, the other's inspections join it, the
+  weighted score is recomputed under `nyc_dedupe.py`'s rule (no letter
+  moved), and a second report of one day keeps a row of its own under the
+  id `write_d1_sql` gives it (20; the permit read from the state's layer by
+  report id). Every statement is guarded, so the seed loads twice safely.
+  Run `read` and `apply` again if 'South Carolina' ever fills up again (a
+  refresh that started on the old fetcher). Tests: `tests/test_sc_towns.py`.
 - **Fairfax County VA is read from one report PDF per inspection, dated in
   Eastern time** (2026-12-10). `fetch_fairfax` reads the county's ArcGIS
   layers (layer 0 places, layer 1 inspections since December 2024, routine
