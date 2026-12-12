@@ -35,7 +35,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Ottawa County MI (Hedgehog `odph`) | Only 7 of 928 facilities inspected so far. | 2026-12-06 | 2027-01-06 |
 | District 2 MI (Hedgehog `mid2`) | Every checklist empty. | 2026-12-06 | 2027-02-06 |
 | Mid-Michigan District (Clinton, Gratiot, Montcalm) | 80% of routine visits have empty checklists and no flag. | 2026-12-06 | 2027-03-06 |
-| Genesee County MI (Flint) | FetchGIS map (PHP session + WMS); not tried yet. | 2026-12-06 | 2026-12-20 |
+| Genesee County MI (Flint) | FetchGIS map (public.fetchgis.com, map genFoodEH). Its data is ArcGIS-style FeatureServer layers on app.fetchgis.com/geoservices/genFoodEH/ehFood (facilities, inspections, violations), but those answer an empty reply without the map app's session; the app is a 2 MB script with its own login flow. Not worth reverse-engineering yet. | 2026-12-12 | 2027-02-12 |
 | Oklahoma City, Tulsa (city sites) | Covered by Oklahoma's state site. | 2026-11-30 | none |
 | Pasadena CA | The inspection site is a Blazor app (a live connection per visitor, no plain requests); the old JSON permits and SSRS reports are gone. | 2026-12-11 | 2027-03-11 |
 | Galveston County TX | Salesforce guest site with scores only; newest posting October 2026. | 2026-12-11 | 2027-01-11 |
@@ -64,7 +64,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Gloucester County NJ | Tyler EnerGov: inspections module answers nothing publicly. | 2026-12-03 | 2027-03-03 |
 | St. Louis County MO | Site answers 403 to cloud clients. | 2026-12-03 | 2027-03-03 |
 | St. Charles MO, Jefferson County MO | citizenserve reports behind reCAPTCHA. | 2026-12-06 | 2027-06-06 |
-| Jefferson City MO | Laserfiche text PDFs; buildable, not built yet. | 2026-12-07 | 2026-12-20 |
+| Jefferson City MO | Laserfiche Cloud portal (portal.laserfiche.com, repo r-49e9e584, folder 280353): one "Violation Report" a month, about 36 routine inspections with each finding's PRIORITY / CORE tier, clean visits listed too. The page-text service answers, but the folder listing that names each month's document sits behind a Cloudflare challenge (403 "Just a moment" from a cloud container and from all three GitHub runner types, 2026-12-12), and so does the PDF download. Never worked around; ask the city for a direct link or a feed. | 2026-12-12 | 2027-01-12 |
 | Independence MO | Nothing online. | 2026-12-03 | 2027-06-03 |
 | Minnesota outside Minneapolis and Bloomington | Nothing published. | 2026-12-03 | 2027-06-03 |
 | Allegheny County / Pittsburgh PA | Placards only (WPRDC), no score or lines, last updated 2026-08. | 2026-12-03 | 2027-03-03 |
