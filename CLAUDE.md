@@ -1,8 +1,8 @@
 # DineScores
 
 Restaurant health-inspection scores on a map: https://dinescores.com
-~65k restaurants embedded client-side (the 24 MB cap; 10,947 cities since
-2026-12-01, each city's share sized on its true restaurant count), ~655k in
+~62k restaurants embedded client-side (the 24 MB cap; 16,280 cities since
+2026-12-12, each city's share sized on its true restaurant count), ~655k in
 the database, covering ~100 metros (NYC, Chicago, LA County, SF, Seattle, Boston,
 Austin, Houston, DC, DFW incl. McKinney/Lewisville/Denton, Las Vegas,
 Raleigh, Miami/Tampa/Orlando, Louisville, Minneapolis, Cincinnati,
@@ -1149,9 +1149,16 @@ read yet. The ones worth building next:
   records. A town the city index does not list (under 25 pinned places) is
   sized on the records the file holds, so it is the first to give: the
   rebuild took such towns from 10 to about 7 and gave the metros theirs
-  back (`scripts/backfill/union_rebuild.py`, below). The trim lands in
-  steps (every town of ten loses a record at the same fraction), which is
-  why that file is 23.4 MB and not 24.
+  back (`scripts/backfill/union_rebuild.py`, below). It dropped again on
+  2026-12-12, from 5 to 3, at 16,280 cities: 7,978 towns sat at exactly 5,
+  the floors held 56,302 of the ~62,000 records that fit and every metro
+  shared the other 7,656 (a rebuild at 5 took New York from 561 to 524).
+  At 3 the floors are about 38,800 records, under the 3-place line below
+  which a city page is noindex. The trim used to land in steps (every town
+  of one size loses a record at the same fraction, 5,385 towns at once on
+  that rebuild, 1 MB of the cap left unused); since then `_embed_trim`
+  gives the remainder back one record a town at that step, largest first,
+  so the file lands at the cap (23,999,807 bytes).
   History: the 2026-11-03 rebuild, 4,202 cities: every metro
   keeps its 496 newest of up to 1,000; the 2026-11-23 rebuild, 4,779
   cities: 73% each, New York 610, a new city at the 1,000 cap 730. The 2026-11-29

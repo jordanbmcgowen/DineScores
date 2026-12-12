@@ -51299,8 +51299,13 @@ STALE_MONTHS = 30          # merged records older than this are pruned
 EMBED_BUDGET = 55000       # global cap on embedded records: Cloudflare Pages
                            # rejects any asset over 25 MiB, and ~62k compact
                            # records ≈ 24 MB. Completeness comes from D1.
-EMBED_CITY_FLOOR = 5       # per-city minimum kept regardless of the global
+EMBED_CITY_FLOOR = 3       # per-city minimum kept regardless of the global
                            # budget, so every covered town paints instantly.
+                           # 5 until 2026-12-12: at 16,280 cities the floors
+                           # held 56,302 of the 62,208 records that fit, 7,978
+                           # towns sat at exactly 5 and every metro shared the
+                           # other 7,656 (New York 524 of 27k places, San
+                           # Mateo 5 of 546).
                            # 20 until 2026-11-29: Pennsylvania and North
                            # Carolina added 2,818 towns, and 8,568 towns at
                            # 20 each (78k records) no longer fit the byte cap.
@@ -51655,6 +51660,7 @@ def _embed_trim(final, by_city, drop_count, city_sizes=None):
     def kept(fraction):
         return sum(allowed(n, size, fraction) for n, size in sizes)
 
+    hi = 0.0
     if kept(0.0) >= target:
         fraction = 0.0           # the floors alone fill the budget
     else:
@@ -51666,9 +51672,25 @@ def _embed_trim(final, by_city, drop_count, city_sizes=None):
             else:
                 lo = mid
         fraction = lo
+    shares = [allowed(n, size, fraction) for n, size in sizes]
+    if hi > 0.0:
+        # The search lands just under a step: every town of one size gains
+        # or loses a record at the same fraction (thousands of towns of 5),
+        # so kept(fraction) can sit thousands short of the target. Give the
+        # remainder back one record a city to the cities at that step,
+        # largest first, until the target is met. Without it a rebuild at
+        # floor 3 dropped 5,385 towns' fifth record and left about 1 MB of
+        # the byte cap unused (2026-12-12).
+        slack = target - sum(shares)
+        if slack > 0:
+            step = [i for i, (n, size) in enumerate(sizes)
+                    if allowed(n, size, hi) > shares[i]]
+            step.sort(key=lambda i: (-sizes[i][1], -sizes[i][0], i))
+            for i in step[:slack]:
+                shares[i] += 1
     dropped = set()
-    for (key, recs), (n, size) in zip(pools.items(), sizes):
-        for r in recs[allowed(n, size, fraction):]:
+    for (key, recs), share in zip(pools.items(), shares):
+        for r in recs[share:]:
             dropped.add(id(r))
     if not dropped:
         return final

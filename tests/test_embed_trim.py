@@ -51,6 +51,29 @@ class EmbedTrimTests(unittest.TestCase):
         kept = dp._embed_trim(big + tiny, {('Dallas', 'TX'): list(big), ('Ty Ty', 'GA'): list(tiny)}, 100)
         self.assertEqual(sum(1 for r in kept if r['c'] == 'Ty Ty'), 3)
 
+    def test_a_step_of_many_equal_towns_is_filled_to_the_target(self):
+        # Two thousand towns of floor + 2 records lose a record each at the
+        # same fraction. Asking for 100 fewer must cost 100 records, not
+        # the whole step of 2,000 (the 2026-12-12 rebuild left about 1 MB of
+        # the byte cap unused that way).
+        size = dp.EMBED_CITY_FLOOR + 2
+        by_city, final = {}, []
+        for t in range(2000):
+            recs = self._compact(f'Town{t}', 'TX', size)
+            by_city[(f'Town{t}', 'TX')] = list(recs)
+            final += recs
+        kept = dp._embed_trim(final, by_city, 100)
+        self.assertEqual(len(kept), len(final) - 100)
+        counts = {}
+        for r in kept:
+            counts[r['c']] = counts.get(r['c'], 0) + 1
+        self.assertTrue(all(size - 1 <= n <= size for n in counts.values()))
+        # the newest records stay: a town that lost one kept its first size-1
+        for city, n in counts.items():
+            if n < size:
+                ids = {r['i'] for r in kept if r['c'] == city}
+                self.assertNotIn(by_city[(city, 'TX')][-1]['i'], ids)
+
     def test_same_named_towns_in_two_states_have_their_own_floor(self):
         dallas_tx = self._compact('Dallas', 'TX', 200)
         floor = dp.EMBED_CITY_FLOOR
