@@ -2878,7 +2878,11 @@ read yet. The ones worth building next:
   adds a false hygiene chip in the regex-only path (the chip regex's bare
   "eat" matches "Repeat"), for every source that ships that mark; Jev's
   chips are not affected. The audit strips the county's marks
-  (`data/qa/allowlist.json`, `strip` > `montgomery`). Still keyword-tiered:
+  (`data/qa/allowlist.json`, `strip` > `montgomery`) and, for every source,
+  takes the site's own mark words off a shipped line before looking for it
+  in the source (`SITE_MARK_RE` in `scripts/source_qa.py`: three short
+  category lines plus "Corrected on site." read as words the county never
+  published, 18 review flags on the first branch audit). Still keyword-tiered:
   nutritional labelling scores 5 points and pests, running water, ill
   workers and toxic substances 1, a grading question not yet put to the
   owner. Tests: `tests/test_moco_places.py`, `tests/test_jev_reader.py`.
