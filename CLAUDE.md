@@ -153,6 +153,7 @@ and Mount Pleasant TX (the city's score list PDFs, since 2026-12-12)
 and Galveston County TX (Galveston, League City, Texas City, La Marque,
 Dickinson, Friendswood, Kemah, Santa Fe; the Health District's inspection
 search, scores only, since 2026-12-12)
+and Princeton TX (the city's score report PDFs, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4574,6 +4575,51 @@ read yet. The ones worth building next:
   read only reports. First weekly read: 275 routine inspections since
   2026-06-15, A 237, B 29, C 5, F 4 (all by score). Tests:
   `tests/test_galveston.py`.
+- **Princeton TX posts a score report every few months; only some of its
+  rows print an address, and the rest are matched to them by name.**
+  `fetch_princeton` (`PRN_`, group 'Princeton TX', slug `princetontx`,
+  Sundays, 2026-12-12) reads the Restaurant Health Inspection Scores page
+  (princetontx.gov/197; 2 s between requests, `PRN_DELAY`) for the links
+  whose text names health inspections and a PDF ('Health Inspections July -
+  September 2026 (PDF)'; the health ordinance and the spreadsheet copies
+  are left out) and the months each names (`_prn_period`). Every run reads
+  every report (14 on 2026-12-12, back to 2021): the older ones hold names
+  the newer ones give addresses for. Five layouts, all read with Sugar
+  Land's `_sgl_page_runs` (`_oc_pdf_text_rows` reads nothing in one): a
+  line per row, its runs read as the name (runs that touch join, 'R' +
+  "ivera's"), an address, the contractor's project number, an 'initials
+  date score' cell (the initials are never kept), dates ('8-14-26',
+  '07.02.24', '1/17/2023', never after today) and scores ('95', '91 - A',
+  '83/B', '94/95/93/97' for Walmart's counters). A row needs one date and
+  a score: two reports print no dates (150 rows), and a letter alone is no
+  score. A date more than 120 days before or 45 after its report's months
+  is a typing slip (`PRN_PERIOD_BEFORE_DAYS`, `PRN_PERIOD_AFTER_DAYS`).
+  Rows that print an address make the places (`_prn_directory`, newest
+  first): one street (a slip like 'Princton' is the same street,
+  `_prn_same_street`), house numbers within 20 and names alike
+  (`_prn_alike`: one key the start of the other, or the same first three
+  letters and 0.8 alike: 'Quik Trip' / 'Quick Trip', 'Dutch Bros' / 'Dutch
+  Brother's'), or at one house number the same first four letters
+  (`_prn_close`: "Papa John's Pizza" / 'Papa Johns'). A row with no address
+  ships only when its name is one place's (`_prn_match`, with the store
+  number, then without); a name two places share (two Pizza Huts, two
+  7-Elevens) or none is skipped and counted. A place shows the spelling its
+  rows use most, the newest on a tie. Walmart's counters ('Walmart: Deli',
+  'Walmart Grocery, Meat, Deli, Bakery' with a score each) are one place,
+  the counter in the visit type; its fuel centre, the high school's
+  culinary class, a park concession, pharmacies and dollar stores go by
+  name. The report's 'Schools' and 'Day Cares' headings tag the rows under
+  them, and Princeton Medical Lodge is a care home (`PRN_KINDS`). The score
+  ships as the city's; no findings are published (the card links the
+  city's open records page, `src/detailsRequest.js`, and the page is in
+  `SEARCH_PAGES`). A reinspection cell carries no date and ships nothing.
+  Every record is Princeton, ZIP 75407, geocoded, metro 'DFW'. A visit
+  printed in two reports ships once. Every run ships `PRN_REREAD_DAYS`
+  (150) back; a report that does not download or read holds the window and
+  turns the group red, and fewer than `PRN_MIN_ROWS` (150) dated rows
+  raises. First read (since 2021): 408 inspections at 84 places, A 333,
+  B 59, C 16; 45 rows matched no single place. Tests:
+  `tests/test_princeton.py` (synthetic PDFs).
 - **Flower Mound TX publishes one PDF a month: each place's last four
   scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
   `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page

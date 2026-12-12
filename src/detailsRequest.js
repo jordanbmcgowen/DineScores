@@ -179,6 +179,15 @@ export const DETAILS_SOURCES = [
     url: 'https://www.gchd.org/about-us/i-want-to/request-an-open-record',
   },
   {
+    // Princeton's score reports: each place's score and date, no findings
+    sources: ['City of Princeton Health Inspections'],
+    urlPrefix: 'https://princetontx.gov/197/',
+    how: 'request',
+    agency: 'the City of Princeton',
+    channel: 'an open records request',
+    url: 'https://princetontx.gov/296/Submit-an-Open-Records-Request',
+  },
+  {
     sources: ['City of Greenville Public Health'],
     urlPrefix: 'https://www.greenvilletx.gov/440/',
     how: 'request',

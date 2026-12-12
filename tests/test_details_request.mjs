@@ -26,6 +26,7 @@ test('falls back to the source URL', () => {
   assert.equal(detailsSource({ url: 'https://prospertx.gov/Archive.aspx?ADID=740' }).agency, 'the Town of Prosper');
   assert.equal(detailsSource({ url: 'https://mpcity.net/wp-file-download/restaurant-grades' }).agency, 'the City of Mount Pleasant');
   assert.equal(detailsSource({ url: 'https://gchdanalytics.my.site.com/gchdForms/s/gchdinspectionsearch' }).agency, 'the Galveston County Health District');
+  assert.equal(detailsSource({ url: 'https://princetontx.gov/197/Restaurant-Health-Inspection-Scores' }).agency, 'the City of Princeton');
 });
 
 test('a source that publishes findings, or none at all, is null', () => {

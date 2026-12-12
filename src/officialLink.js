@@ -48,6 +48,8 @@ export const SEARCH_PAGES = new Set([
   'https://mpcity.net/wp-file-download/restaurant-grades',
   // Galveston County Health District's inspection search: no page per place
   'https://gchdanalytics.my.site.com/gchdForms/s/gchdinspectionsearch',
+  // Princeton's score reports: every place in a few PDFs a year
+  'https://princetontx.gov/197/Restaurant-Health-Inspection-Scores',
   'https://www.southernnevadahealthdistrict.org/permits-and-regulations/restaurant-inspections/restaurant-inspection-search',
   'https://foodserviceprod.adh.arkansas.gov/Web/inspection/publicinspectionsearch.aspx',
   'https://data.kingcounty.gov/resource/f29f-zza5.json',

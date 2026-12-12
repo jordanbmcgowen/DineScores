@@ -45749,6 +45749,500 @@ def fetch_galveston(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── PRINCETON, TX (the city's health inspection report PDFs) ───────────────
+# The City of Princeton (Collin County) inspects its own food businesses,
+# through Bureau Veritas since 2026, and posts its scores as PDF reports on
+# its Restaurant Health Inspection Scores page (princetontx.gov/197; CivicPlus,
+# robots.txt allows /DocumentCenter/). Each link names its period ("Health
+# Inspection Report - July - September 2025 (PDF)", "Health Inspections 2021
+# (PDF)"). The reports change layout from year to year, and only two list an
+# address: the newest (September 2026: business, address, the contractor's
+# project number and '<inspector's initials>  M-D-YY  <score>', a
+# "REINSPECTION <score>" with no date beside a few, 'Schools' and 'Day Cares'
+# headings) and April - June 2024 (name, date, score, letter, address). The
+# others are name, date and score ('M.DD.YY', '91 - A', '83/B', 'M/D/YYYY'),
+# and January 2026 and February - March 2024 carry no dates at all (read,
+# nothing ships). All are read with Sugar Land's `_sgl_page_runs`; a run is
+# classified by what it holds (a date, a score, an address, the project
+# number), the runs before the first of them are the name.
+#   Rows with an address make the directory of places (same house number and
+# street word, or one business at house numbers PRN_HOUSE_SLACK apart on one
+# street, '640' / '650 W Princeton Drive', and names alike); a row with no
+# address takes the address of the ONE place its name matches (`_prn_match`:
+# the name with its store number first, then without, by prefix or by
+# spelling, 'Tokio House' / 'Tokyo House'). A name that matches several places
+# (two Pizza Huts, two 7-Elevens) or none is skipped and counted. Every row of
+# a place ships under the newest row's name and the fullest address.
+#   A row's date must fall in its report's period (from 120 days before to 45
+# days after: 'Princeton High School 09.05.22' in July - September 2025 is a
+# slip and is skipped). Two dates in one cell, a letter with no score ('INS.',
+# 'A') and a reinspection with no date ship nothing. The score is the city's
+# 0-100 (below 70 the place closes until a reinspection), shipped as it is;
+# no findings are published (the card links the city's open records page,
+# src/detailsRequest.js). Walmart's counters are one place, the counter in
+# the visit type; 'Walmart Grocery, Meat, Deli, Bakery' with '94/95/93/97' is
+# four counters; a fuel counter, pharmacies, dollar stores and the high
+# school's culinary class go by name; schools and day cares (by heading or
+# name) and the nursing home ship tagged. ZIP 75407, no point (geocoded),
+# metro 'DFW'. Every report is read each run (about 14 small PDFs) and visits
+# of the last PRN_REREAD_DAYS ship; a report that does not download holds the
+# window and turns the group red; under PRN_MIN_ROWS dated rows in all of them
+# raises.
+PRN_GROUP = 'Princeton TX'
+PRN_SOURCE = 'City of Princeton Health Inspections'
+PRN_BASE = 'https://princetontx.gov'
+PRN_PAGE = PRN_BASE + '/197/Restaurant-Health-Inspection-Scores'
+PRN_LINK_RE = re.compile(r'<a\b[^>]*?href="(?P<href>/DocumentCenter/View/(?P<id>\d+)[^"]*)"[^>]*>(?P<text>[^<]*)', re.I)
+PRN_REPORT_TEXT_RE = re.compile(r'\bhealth inspections?\b.*\(pdf\)', re.I)
+PRN_DELAY = 2.0
+PRN_REREAD_DAYS = 150
+PRN_TEST_WINDOW_DAYS = 365
+PRN_HISTORY_START = '2021-01-01'
+PRN_MIN_ROWS = 150                    # 454 dated rows in the reports of 2026-12-12
+PRN_ZIP = '75407'
+PRN_PERIOD_BEFORE_DAYS = 120          # 'September 2026' holds July to September
+PRN_PERIOD_AFTER_DAYS = 45
+PRN_HOUSE_SLACK = 20
+PRN_MONTHS = {m: i + 1 for i, m in enumerate(
+    ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'))}
+PRN_PERIOD_TOKEN_RE = re.compile(r'\b(?P<month>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?|'
+                                 r'\b(?P<year>20\d\d)\b', re.I)
+_PRN_DATE = r'(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)'
+PRN_DATE_RE = re.compile(_PRN_DATE)
+PRN_DATES_RE = re.compile(r'\d{1,2}([./-])\d{1,2}\1(?:\d{4}|\d{2})(?:\s*/\s*\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))*')
+PRN_COMBO_RE = re.compile(r'(?:[A-Z]{1,3}\s+)?(?P<date>\d{1,2}-\d{1,2}-(?:\d{4}|\d{2}))\s+(?P<score>\d{1,3})')
+PRN_SCORE_RE = re.compile(r'(?P<scores>\d{1,3}(?:\s*/\s*\d{1,3})*)(?:\s*[-/]\s*[ABCDF])?')
+PRN_REINSPECTION_RE = re.compile(r're-?inspection\b\s*(?P<date>\S+\s+)?(?P<score>\d{1,3})', re.I)
+PRN_PROJECT_RE = re.compile(r'20\d\d-\d{5,7}')
+# A second house number typed after a slash ('1110 Brookside Blvd./1250').
+PRN_ADDRESS_TAIL_RE = re.compile(r'\s*/\s*\d+\s*$')
+PRN_ADDRESS_RE = re.compile(r'\d+[A-Za-z]?\s+(?:[NSEW]\.?\s+)?(?:[A-Za-z]|FM\s|CR\s)')
+PRN_LETTER_RE = re.compile(r'-|[ABCDF]|-\s*[ABCDF]')
+PRN_SECTIONS = ((re.compile(r'^schools?$', re.I), 'school'),
+                (re.compile(r'^day\s*cares?$', re.I), 'childcare'))
+PRN_STORE_RE = re.compile(r'^wal-?\s?mart\b\s*:?\s*(?P<rest>.*)$', re.I)
+PRN_COMPANY_RE = re.compile(r'^.*?,?\s+\b(?:llc|inc)\b\.?\s*/?\s*(?=[A-Za-z])', re.I)
+PRN_KEY_DROP_RE = re.compile(r'\b(?:llc|inc|co|company|the|princeton|store|stores|restaurant)\b')
+# Not a restaurant's kitchen: a fuel counter, the high school's culinary class
+PRN_EXCLUDED_NAME_RE = re.compile(r'\bfuel\b|\bculinary\b|\bconcession', re.I)
+PRN_KINDS = ((re.compile(r'^princeton medical lodge$', re.I), 'care'),)     # a nursing and rehabilitation centre
+
+
+def _prn_get(session, url, binary=False):
+    """GET the page or one report (None on 404 or after three tries), then
+    wait PRN_DELAY seconds."""
+    for _attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(PRN_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+            elif r.status_code == 404:
+                return None
+        except requests.RequestException:
+            time.sleep(PRN_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _prn_period(text):
+    """('YYYY-MM-DD', 'YYYY-MM-DD') of the months a link names ('July -
+    September 2025', 'November 2023 - January 2024', 'Jan - Dec 2022', '2021':
+    the whole year), or None when it names no year."""
+    found, pending = [], []
+    for m in PRN_PERIOD_TOKEN_RE.finditer(text or ''):
+        if m.group('month'):
+            pending.append(PRN_MONTHS[m.group('month').lower()[:3]])
+            continue
+        year = int(m.group('year'))
+        found += [(year, mo) for mo in (pending or [1, 12])]
+        pending = []
+    if not found:
+        return None
+    (y0, m0), (y1, m1) = min(found), max(found)
+    end = (datetime(y1 + (m1 == 12), m1 % 12 + 1, 1) - timedelta(days=1))
+    return datetime(y0, m0, 1).strftime('%Y-%m-%d'), end.strftime('%Y-%m-%d')
+
+
+def _prn_reports(page):
+    """[(document id, address, period or None)] of the page's inspection
+    report PDFs, newest document first (the spreadsheet copies and the health
+    ordinance are left out)."""
+    found = {}
+    for m in PRN_LINK_RE.finditer(page or ''):
+        text = ' '.join(html_lib.unescape(m.group('text')).split())
+        if PRN_REPORT_TEXT_RE.search(text):
+            found.setdefault(int(m.group('id')), (PRN_BASE + m.group('href'), _prn_period(text)))
+    return [(i, url, period) for i, (url, period) in sorted(found.items(), reverse=True)]
+
+
+def _prn_day(text, today):
+    """'8-14-26' / '07.02.24' / '1/17/2023' -> 'YYYY-MM-DD', or None."""
+    m = PRN_DATE_RE.fullmatch(text.strip())
+    if not m:
+        return None
+    year = int(m.group(4)) + (2000 if len(m.group(4)) == 2 else 0)
+    try:
+        d = datetime(year, int(m.group(1)), int(m.group(3))).strftime('%Y-%m-%d')
+    except ValueError:
+        return None
+    return d if PRN_HISTORY_START <= d <= today else None
+
+
+def _prn_lines(pdf):
+    """Every text line of a report: [[(x, end x, raw text)]], top to bottom,
+    page by page."""
+    objs = _sgl_objects(pdf)
+    fonts = _pdf_fonts(objs, simple_tounicode=True)
+    out = []
+    for pn in _pdf_page_order(objs):
+        _rules, runs = _sgl_page_runs(objs, fonts, pn)
+        lines = []
+        for run in sorted(runs, key=lambda r: (r[0], r[1])):
+            if not run[2].strip():
+                continue
+            if lines and abs(lines[-1][0] - run[0]) <= 2.0:
+                lines[-1][1].append(run)
+            else:
+                lines.append((run[0], [run]))
+        out += [[(r[1], r[3], r[2]) for r in sorted(line, key=lambda r: r[1])] for _y, line in lines]
+    return out
+
+
+def _prn_row(line):
+    """A line's cells: {'name', 'address', 'dates', 'scores', 'reinspection',
+    'other'} (dates as printed; 'other' counts runs that are none of these),
+    or None for a line with no name."""
+    name_parts, row = [], {'address': '', 'dates': [], 'scores': [], 'reinspection': None, 'other': 0}
+    started = False
+    prev_end = None
+    for x, end, raw in line:
+        t = ' '.join(raw.split())
+        if not name_parts:
+            name_parts.append(raw)
+            prev_end = end
+            continue
+        kind = None
+        combo = PRN_COMBO_RE.fullmatch(t)
+        if PRN_PROJECT_RE.fullmatch(t):
+            kind = 'project'
+        elif combo:
+            row['dates'].append(combo.group('date'))
+            row['scores'].append(combo.group('score'))
+            kind = 'combo'
+        elif PRN_REINSPECTION_RE.fullmatch(t):
+            r = PRN_REINSPECTION_RE.fullmatch(t)
+            row['reinspection'] = ((r.group('date') or '').strip(), r.group('score'))
+            kind = 'reinspection'
+        elif PRN_DATES_RE.fullmatch(t):
+            row['dates'] += [m.group(0) for m in PRN_DATE_RE.finditer(t)]
+            kind = 'date'
+        elif PRN_SCORE_RE.fullmatch(t):
+            row['scores'] += re.findall(r'\d{1,3}', PRN_SCORE_RE.fullmatch(t).group('scores'))
+            kind = 'score'
+        elif started and PRN_LETTER_RE.fullmatch(t):
+            kind = 'letter'
+        elif PRN_ADDRESS_RE.match(t):
+            row['address'] = t
+            kind = 'address'
+        if kind:
+            started = True
+            continue
+        if not started:                          # the name goes on: 'R' + 'ivera's ...', '7' '-' 'ELEVEN'
+            gap = x - prev_end if prev_end is not None else 99
+            name_parts.append(raw if gap <= 1.5 else ' ' + raw)
+            prev_end = end
+        else:
+            row['other'] += 1
+    row['name'] = ' '.join(''.join(name_parts).split())
+    return row if row['name'] else None
+
+
+def _prn_name(raw):
+    """(display name, counters) of a row's name: Walmart's counters split off
+    ('Walmart: Grocery/Produce', 'Walmart Grocery, Meat, Deli, Bakery'), a
+    company before 'LLC' or 'DBA' cut, 'inside <host>' and a trailing
+    'Princeton' off, then `_citytbl_name`."""
+    t = ' '.join(str(raw or '').split())
+    store = PRN_STORE_RE.match(t)
+    if store:
+        rest = re.sub(r'\bprinceton\b', '', store.group('rest'), flags=re.I).strip(' :-,')
+        counters = [_wm_title(c.strip()) for c in rest.split(',') if c.strip()] if rest else ['']
+        return 'Walmart', counters
+    t = re.sub(r'\s+inside\s+.*$', '', t, flags=re.I)
+    t = PRN_COMPANY_RE.sub('', t) if not SHEET_DBA_RE.search(t) else t
+    name = _citytbl_name(t)
+    name = re.sub(r'\s+princeton$', '', name, flags=re.I).strip(' ,.-/')
+    name = re.sub(r'^7\s*-?\s*eleven\b', '7-Eleven', name, flags=re.I)
+    name = re.sub(r'\bMc([a-z])', lambda m: 'Mc' + m.group(1).upper(), name)
+    return name, ['']
+
+
+def _prn_key(name, strict=True):
+    """A name for matching: possessives, punctuation, legal and filler words
+    out; the store number kept when `strict` ('7-Eleven #41269H')."""
+    t = re.sub(r'\([^)]*\)?', ' ', str(name or '')).lower().replace('&', ' and ')
+    if not strict:
+        t = re.sub(r'#\s*\w+', ' ', t)
+    t = re.sub(r"['’`]s\b", '', t)
+    t = PRN_KEY_DROP_RE.sub(' ', re.sub(r'[^a-z0-9]+', ' ', t))
+    return re.sub(r'[^a-z0-9]', '', t)
+
+
+def _prn_alike(a, b):
+    """Two loose keys that are one business: equal, one the other's start
+    ('sonic' / 'sonicdrivein'), or the same first three letters and spelt
+    nearly alike ('quiktrip' / 'quicktrip', 'applemart' / 'appletreemart',
+    'clarkjrhigh' / 'clarkjuniorhigh'; 'tacobell' / 'tacobueno' is 0.71)."""
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a)):
+        return True
+    return a[:3] == b[:3] and difflib.SequenceMatcher(None, a, b).ratio() >= 0.8
+
+
+def _prn_close(a, b):
+    """Two loose keys at ONE house number that are one business: alike, the
+    same first four letters ('dutchbroscoffee' / 'dutchbrothercoffee',
+    'papajohnpizza' / 'papajohns') or spelt nearly alike ('tokiohouse' /
+    'tokyohouse', 'riverasalvatexmex' / 'rivierasalvatexmex')."""
+    if _prn_alike(a, b):
+        return True
+    if not a or not b:
+        return False
+    return a[:4] == b[:4] or difflib.SequenceMatcher(None, a, b).ratio() >= 0.8
+
+
+def _prn_same_street(a, b):
+    """Street words that are one street: equal, or a typing slip of it
+    ('princton')."""
+    if a == b:
+        return True
+    return (bool(a) and bool(b) and a[:4] == b[:4]
+            and difflib.SequenceMatcher(None, a, b).ratio() >= 0.8)
+
+
+def _prn_directory(rows):
+    """Places from the rows that print an address, newest row first: [{'name',
+    'address', 'kind', 'strict': {keys}, 'loose': {keys}, 'house', 'street'}];
+    each such row gets its place as row['place']."""
+    places = []
+    for row in sorted(rows, key=lambda r: r['day'], reverse=True):
+        pkey = _mtp_place_key(row['address'])
+        if pkey is None:
+            continue
+        loose = _prn_key(row['name'], strict=False)
+        house = int(pkey[0]) if pkey[0].isdigit() else -1
+        home = None
+        for place in places:
+            if (not _prn_same_street(place['street'], pkey[1])
+                    or abs(place['house'] - house) > PRN_HOUSE_SLACK):
+                continue
+            alike = _prn_close if place['house'] == house else _prn_alike
+            if any(alike(loose, k) for k in place['loose']):
+                home = place
+                break
+        if home is None:
+            places.append({'name': row['name'], 'address': row['address'], 'kind': row['kind'],
+                           'strict': {_prn_key(row['name'])}, 'loose': {loose}, 'house': house,
+                           'street': pkey[1]})
+            row['place'] = places[-1]
+            continue
+        row['place'] = home
+        home['strict'].add(_prn_key(row['name']))
+        home['loose'].add(loose)
+        home['kind'] = home['kind'] or row['kind']
+        same_house = _mtp_place_key(home['address'])[0] == pkey[0]
+        if same_house and len(row['address'].split()) > len(home['address'].split()):
+            home['address'] = row['address']
+    return places
+
+
+def _prn_match(name, places):
+    """(place, why not): the one place a name with no address belongs to, by
+    its key with the store number, then without."""
+    strict = _prn_key(name)
+    hits = [p for p in places if strict and strict in p['strict']]
+    if not hits:
+        loose = _prn_key(name, strict=False)
+        hits = [p for p in places if any(_prn_alike(loose, k) for k in p['loose'])]
+    if len(hits) == 1:
+        return hits[0], ''
+    return None, ('the name matches several places' if hits else 'no address on file for the name')
+
+
+def _prn_ships(name, raw, section):
+    """(ships, why not, kind)."""
+    if PRN_EXCLUDED_NAME_RE.search(raw) or PRN_EXCLUDED_NAME_RE.search(name):
+        return False, 'fuel counter or culinary class (by name)', None
+    for pattern, kind in PRN_KINDS:
+        if pattern.match(name):
+            return True, '', kind
+    ok, why = _citytbl_name_ships(name, _wm_title(raw))
+    if not ok:
+        return False, why, None
+    return True, '', section or institution_kind(name, state='TX') or None
+
+
+def fetch_princeton(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the City of Princeton, TX inspection scores from its report PDFs
+    (see the section notes). With a since_date the window never starts later
+    than PRN_REREAD_DAYS ago; without one, the last PRN_TEST_WINDOW_DAYS when
+    `limit` is set (test mode), else every visit from PRN_HISTORY_START.
+    Oldest first.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10], (datetime.now() - timedelta(days=PRN_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=PRN_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else PRN_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {PRN_GROUP} data (since={since}, until={until}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(PRN_GROUP, 'skipped', 'fetch deadline reached before the reports were read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _prn_get(s, PRN_PAGE)
+    reports = _prn_reports(page)
+    if not reports:
+        _hold_window_start(PRN_SOURCE, since, key='reports')
+        _set_group_status(PRN_GROUP, 'error', 'the scores page lists no report' if page else
+                          'the scores page did not download')
+        return []
+    skipped = collections_Counter()
+    rows, missing = [], []
+    for doc_id, url, period in reports:
+        pdf = _prn_get(s, url, binary=True)
+        if not pdf:
+            missing.append(doc_id)
+            continue
+        try:
+            lines = _prn_lines(pdf)
+        except Exception as e:                      # not a PDF the reader knows
+            log.warning(f"  {PRN_GROUP}: report {doc_id} does not read ({e})")
+            missing.append(doc_id)
+            continue
+        low, high = PRN_HISTORY_START, today
+        if period:
+            low = (datetime.strptime(period[0], '%Y-%m-%d') - timedelta(days=PRN_PERIOD_BEFORE_DAYS)).strftime('%Y-%m-%d')
+            high = min(today, (datetime.strptime(period[1], '%Y-%m-%d')
+                               + timedelta(days=PRN_PERIOD_AFTER_DAYS)).strftime('%Y-%m-%d'))
+        section = None
+        for line in lines:
+            if len(line) == 1:
+                head = next((k for pattern, k in PRN_SECTIONS if pattern.match(' '.join(line[0][2].split()))), None)
+                if head:
+                    section = head
+                    continue
+            row = _prn_row(line)
+            if not row or not (row['dates'] or row['scores']):
+                continue
+            if row['reinspection'] and not row['reinspection'][0]:
+                skipped['reinspection with no date'] += 1
+            if len(row['dates']) != 1 or not row['scores']:
+                skipped['no date, no score or two dates'] += 1
+                continue
+            day = _prn_day(row['dates'][0], today)
+            if not day or not low <= day <= high:
+                skipped["date unreadable or outside the report's period"] += 1
+                continue
+            scores = [int(v) for v in row['scores']]
+            if not all(30 <= v <= 100 for v in scores):
+                skipped['score out of range'] += 1
+                continue
+            name, counters = _prn_name(row['name'])
+            if not name or not re.search(r'[A-Za-z]{2}', name):
+                skipped['no name'] += 1
+                continue
+            ok, why, kind = _prn_ships(name, row['name'], section)
+            if not ok:
+                skipped[why] += 1
+                continue
+            if len(counters) != len(scores):
+                counters, scores = [''], [min(scores)]
+            for counter, score in zip(counters, scores):
+                rows.append({'name': name, 'raw': row['name'], 'counter': counter, 'score': score, 'day': day,
+                             'address': (_wm_address(PRN_ADDRESS_TAIL_RE.sub('', row['address']))
+                                         if row['address'] else ''),
+                             'kind': kind, 'doc': doc_id})
+    if len(rows) < PRN_MIN_ROWS and not missing:
+        raise RuntimeError(f'{PRN_GROUP}: {len(rows)} dated rows in {len(reports)} reports (layout changed?); '
+                           'not shipping')
+    places = _prn_directory([r for r in rows if r['address']])
+    matched = []
+    for row in rows:
+        if row['address']:
+            place, why = row.get('place'), 'address without a house number'
+        else:
+            place, why = _prn_match(row['name'], places)
+        if place is None:
+            skipped[why] += 1
+            continue
+        matched.append((row, place))
+    # A place is shown under the spelling its rows use most, the newest on a
+    # tie ('Chipotle' three times over one 'Chipolte').
+    spellings = defaultdict(collections_Counter)
+    for row, place in matched:
+        spellings[id(place)][row['name']] += 1
+    newest_name = {}
+    for row, place in sorted(matched, key=lambda m: m[0]['day']):
+        newest_name.setdefault(id(place), {})[row['name']] = row['day']
+    for place in places:
+        names = spellings.get(id(place))
+        if names:
+            place['name'] = max(names, key=lambda n: (names[n], newest_name[id(place)][n]))
+    built, seen = [], set()
+    for row, place in matched:
+        if not (since <= row['day'] <= until):
+            continue
+        rid = make_restaurant_id(place['name'], place['address'], 'Princeton')
+        counter = row['counter']
+        counter_key = '_' + re.sub(r'[^a-z0-9]', '', counter.lower()) if counter else ''
+        rec = {
+            'name': place['name'], 'address': place['address'], 'city': 'Princeton', 'state': 'TX',
+            'zip': PRN_ZIP, 'latitude': None, 'longitude': None,
+            'inspection_date': row['day'],
+            'original_score': row['score'], 'risk_score': row['score'],
+            'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+            'total_violations': 0, 'violations': [],
+            'inspection_type': f'Inspection ({counter})' if counter else 'Inspection',
+            'results': '',
+            'source': PRN_SOURCE, 'source_url': PRN_PAGE,         # one page for every place
+            'source_id': f"prn_{rid}_{row['day'].replace('-', '')}{counter_key}",
+            'metro': 'DFW',
+        }
+        kind = place['kind'] or row['kind']
+        if kind:
+            rec['facility_kind'] = kind
+        key = rec['source_id'], rec['risk_score']
+        if key in seen:                       # one visit printed in two reports
+            continue
+        seen.add(key)
+        built.append((rid, row['day'], (row['score'], counter), rec))
+    records = _tx_same_day_suffixes(built)
+    log.info(f"  {PRN_GROUP}: {len(places)} places with an address; skipped {dict(skipped)}")
+    newest = max((r['inspection_date'] for r in records), default='')
+    if missing:
+        _hold_window_start(PRN_SOURCE, since, key='reports')
+        _set_group_status(PRN_GROUP, 'error', f'reports {missing} did not download or read')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit and not missing:
+        _note_source_lag(PRN_GROUP, newest)
+    log.info(f"{PRN_GROUP}: {len(records)} inspections from {len(reports) - len(missing)} reports "
+             f"(newest {newest or 'none'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -51017,6 +51511,7 @@ def main():
             (('prosper',), PRS_GROUP, fetch_prosper),
             (('mountpleasanttx',), MTP_GROUP, fetch_mount_pleasant),
             (('galveston', 'galvestoncounty', 'leaguecity', 'texascity'), GAL_GROUP, fetch_galveston),
+            (('princetontx',), PRN_GROUP, fetch_princeton),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('rockwall',), RKW_GROUP, fetch_rockwall),
             (('farmersbranch',), FBR_GROUP, fetch_farmers_branch),
