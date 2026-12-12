@@ -213,6 +213,16 @@
    },
    "latest": "2026-11-24"
   },
+  "Celina TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-01",
+    "records": 95,
+    "status": "ok"
+   },
+   "latest": "2026-12-01"
+  },
   "Central District NE": {
    "last_run": {
     "at": "2026-12-10",
@@ -272,6 +282,16 @@
     "status": "ok"
    },
    "latest": "2025-02-02"
+  },
+  "Corinth TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2025-12-18 (359d old); nothing newer published",
+    "latest": "2025-12-18",
+    "records": 92,
+    "status": "ok"
+   },
+   "latest": "2025-12-18"
   },
   "Corpus Christi": {
    "last_run": {
@@ -373,6 +393,16 @@
    },
    "latest": "2026-10-27"
   },
+  "Farmers Branch TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-10",
+    "records": 451,
+    "status": "ok"
+   },
+   "latest": "2026-12-10"
+  },
   "Flathead County": {
    "last_run": {
     "at": "2026-12-10",
@@ -392,6 +422,16 @@
     "status": "ok"
    },
    "latest": "2026-12-07"
+  },
+  "Flower Mound TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-11-30",
+    "records": 1312,
+    "status": "ok"
+   },
+   "latest": "2026-11-30"
   },
   "Fresno County CA": {
    "fail_streak": 3,
@@ -436,6 +476,26 @@
    },
    "latest": "2026-11-09"
   },
+  "Grand Prairie TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2026-04-17 (239d old); nothing newer published",
+    "latest": "2026-04-17",
+    "records": 384,
+    "status": "ok"
+   },
+   "latest": "2026-04-17"
+  },
+  "Greenville TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-09",
+    "records": 191,
+    "status": "ok"
+   },
+   "latest": "2026-12-09"
+  },
   "Harris County": {
    "last_run": {
     "at": "2026-12-10",
@@ -458,6 +518,16 @@
     "status": "error"
    },
    "latest": "2026-12-09"
+  },
+  "Huntsville TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-11-30",
+    "records": 492,
+    "status": "ok"
+   },
+   "latest": "2026-11-30"
   },
   "Jackson County MI": {
    "last_run": {
@@ -574,6 +644,16 @@
     "status": "ok"
    },
    "latest": "2026-12-04"
+  },
+  "Longview TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2026-11-12 (30d old); nothing newer published",
+    "latest": "2026-11-12",
+    "records": 386,
+    "status": "ok"
+   },
+   "latest": "2026-11-12"
   },
   "Louisiana": {
    "fail_streak": 1,
@@ -774,6 +854,16 @@
    },
    "latest": "2026-11-30"
   },
+  "Midlothian TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-01",
+    "records": 1324,
+    "status": "ok"
+   },
+   "latest": "2026-12-01"
+  },
   "Minneapolis": {
    "last_run": {
     "at": "2026-12-06",
@@ -834,6 +924,16 @@
    },
    "latest": "2026-12-04"
   },
+  "Mount Pleasant TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2026-07-30 (135d old); nothing newer published",
+    "latest": "2026-07-30",
+    "records": 327,
+    "status": "ok"
+   },
+   "latest": "2026-07-30"
+  },
   "NY State": {
    "last_run": {
     "at": "2026-12-06",
@@ -854,6 +954,16 @@
    },
    "latest": "2026-12-02"
   },
+  "Nacogdoches": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-10",
+    "records": 207,
+    "status": "ok"
+   },
+   "latest": "2026-12-10"
+  },
   "Napa County": {
    "last_run": {
     "at": "2026-12-10",
@@ -873,6 +983,16 @@
     "status": "ok"
    },
    "latest": "2026-11-30"
+  },
+  "New Braunfels": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-10",
+    "records": 666,
+    "status": "ok"
+   },
+   "latest": "2026-12-10"
   },
   "New Hampshire": {
    "last_run": {
@@ -977,6 +1097,29 @@
    },
    "latest": "2026-12-04"
   },
+  "Princeton TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2026-09-09 (94d old); nothing newer published",
+    "latest": "2026-09-09",
+    "records": 408,
+    "status": "ok"
+   },
+   "latest": "2026-09-09"
+  },
+  "Prosper TX": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-12",
+    "detail": "9 monthly reports unread",
+    "fail_streak": 1,
+    "latest": "2026-11-30",
+    "records": 671,
+    "status": "error"
+   },
+   "latest": "2021-04-29"
+  },
   "Rhode Island": {
    "fail_streak": 1,
    "last_run": {
@@ -999,6 +1142,36 @@
     "status": "ok"
    },
    "latest": "2026-12-03"
+  },
+  "Rockwall TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2026-10-16 (57d old); nothing newer published",
+    "latest": "2026-10-16",
+    "records": 1857,
+    "status": "ok"
+   },
+   "latest": "2026-10-16"
+  },
+  "Rosenberg TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-07",
+    "records": 287,
+    "status": "ok"
+   },
+   "latest": "2026-12-07"
+  },
+  "Rowlett": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-10",
+    "records": 1118,
+    "status": "ok"
+   },
+   "latest": "2026-12-10"
   },
   "SF": {
    "last_run": {
@@ -1030,6 +1203,16 @@
    },
    "latest": "2026-12-09"
   },
+  "San Angelo TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-11-30",
+    "records": 1367,
+    "status": "ok"
+   },
+   "latest": "2026-11-30"
+  },
   "San Bernardino County": {
    "last_run": {
     "at": "2026-12-06",
@@ -1060,6 +1243,16 @@
    },
    "latest": "2025-01-13"
   },
+  "San Patricio County TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "source's own newest row is 2026-10-29 (44d old); nothing newer published",
+    "latest": "2026-10-29",
+    "records": 40,
+    "status": "ok"
+   },
+   "latest": "2026-10-29"
+  },
   "Santa Clara County": {
    "last_run": {
     "at": "2026-12-06",
@@ -1089,6 +1282,16 @@
     "status": "ok"
    },
    "latest": "2026-12-03"
+  },
+  "Seguin": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-10",
+    "records": 1595,
+    "status": "ok"
+   },
+   "latest": "2026-12-10"
   },
   "Sioux Falls SD": {
    "last_run": {
@@ -1311,7 +1514,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T131450Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261212T133137Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1322,51 +1525,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1584,
-    "regex": 10281
+    "jev": 59,
+    "regex": 2097
    },
    "summary": {
-    "jev": 11310,
-    "regex": 555
+    "jev": 1926,
+    "regex": 230
    }
   },
-  "distinct_texts": 337,
-  "elapsed_s": 53.7,
+  "distinct_texts": 837,
+  "elapsed_s": 58.3,
   "f_vs_regex": {
-   "agree": 2639,
-   "jev_only": 0,
+   "agree": 505,
+   "jev_only": 1,
    "regex_only": 0
   },
-  "lines": 11865,
-  "lines_with_judgment": 11865,
+  "lines": 2156,
+  "lines_with_judgment": 2156,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 4,
-   "hazard_not_asked": 276,
-   "hazard_verified_alone": 7,
-   "input_tokens": 390880,
-   "latency_max": 0.17991304397583008,
-   "latency_total": 4.192492485046387,
-   "lines_asked": 312,
-   "lines_cached": 25,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 756,
+   "hazard_verified_alone": 6,
+   "input_tokens": 937245,
+   "latency_max": 0.2390916347503662,
+   "latency_total": 9.649736881256104,
+   "lines_asked": 805,
+   "lines_cached": 32,
    "lines_fallback": 0,
-   "lines_judged": 312,
+   "lines_judged": 805,
    "mode": "decide",
-   "output_tokens": 112068,
+   "output_tokens": 281068,
    "questions_asked": {
     "category": 0,
-    "hazard": 36,
-    "summary": 312
+    "hazard": 49,
+    "summary": 805
    },
    "request_failures": 0,
-   "requests": 33
+   "requests": 74
   },
   "record_errors": 0,
-  "records": 3256,
-  "records_with_violations": 2639,
+  "records": 13270,
+  "records_with_violations": 506,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2091,9 +2294,41 @@
    },
    "latest": "2026-10-29"
   },
+  "City of Celina Health Inspections": {
+   "group": "Celina TX",
+   "latest": "2026-12-01"
+  },
+  "City of Corinth Health Inspections": {
+   "group": "Corinth TX",
+   "latest": "2025-12-18"
+  },
   "City of El Paso Public Health": {
    "group": "El Paso",
    "latest": "2026-12-06"
+  },
+  "City of Farmers Branch Environmental Health": {
+   "group": "Farmers Branch TX",
+   "latest": "2026-12-10"
+  },
+  "City of Grand Prairie Health Inspections": {
+   "group": "Grand Prairie TX",
+   "latest": "2026-04-17"
+  },
+  "City of Greenville Public Health": {
+   "group": "Greenville TX",
+   "latest": "2026-12-09"
+  },
+  "City of Huntsville Health Inspections": {
+   "group": "Huntsville TX",
+   "latest": "2026-11-30"
+  },
+  "City of Longview Environmental Health": {
+   "group": "Longview TX",
+   "latest": "2026-11-12"
+  },
+  "City of Midlothian Health Inspections": {
+   "group": "Midlothian TX",
+   "latest": "2026-12-01"
   },
   "City of Milwaukee Health Department (WI)": {
    "given_up": [
@@ -2109,9 +2344,45 @@
    },
    "latest": "2026-11-21"
   },
+  "City of Mount Pleasant Health Inspections": {
+   "group": "Mount Pleasant TX",
+   "latest": "2026-07-30"
+  },
+  "City of Nacogdoches Inspection Services": {
+   "group": "Nacogdoches",
+   "latest": "2026-12-10"
+  },
+  "City of New Braunfels Health & Food Safety": {
+   "group": "New Braunfels",
+   "latest": "2026-12-10"
+  },
+  "City of Princeton Health Inspections": {
+   "group": "Princeton TX",
+   "latest": "2026-09-09"
+  },
   "City of Racine Public Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-23"
+  },
+  "City of Rockwall Health Services": {
+   "group": "Rockwall TX",
+   "latest": "2026-10-16"
+  },
+  "City of Rosenberg Health Department": {
+   "group": "Rosenberg TX",
+   "latest": "2026-12-07"
+  },
+  "City of Rowlett Environmental Health": {
+   "group": "Rowlett",
+   "latest": "2026-12-10"
+  },
+  "City of San Angelo Health Services": {
+   "group": "San Angelo TX",
+   "latest": "2026-11-30"
+  },
+  "City of Seguin Environmental Health": {
+   "group": "Seguin",
+   "latest": "2026-12-10"
   },
   "City of Sugar Land Environmental Health": {
    "group": "Sugar Land TX",
@@ -4444,6 +4715,10 @@
    },
    "latest": "2025-01-13"
   },
+  "San Patricio County Public Health Department": {
+   "group": "San Patricio County TX",
+   "latest": "2026-10-29"
+  },
   "Santa Clara County Open Data": {
    "group": "Santa Clara County",
    "latest": "2026-12-05"
@@ -4579,6 +4854,28 @@
   "Tillamook County OR Health Dept": {
    "group": "MHD Oregon counties",
    "latest": "2026-11-24"
+  },
+  "Town of Flower Mound Environmental Health Services": {
+   "group": "Flower Mound TX",
+   "latest": "2026-11-30"
+  },
+  "Town of Prosper Health Inspections": {
+   "group": "Prosper TX",
+   "hold": {
+    "date": "2021-04-30",
+    "failures": {
+     "2021-04-30|doc:74": 1,
+     "2021-05-31|doc:75": 1,
+     "2021-06-30|doc:76": 1,
+     "2021-07-31|doc:77": 1,
+     "2021-08-31|doc:78": 1,
+     "2021-09-30|doc:79": 1,
+     "2021-10-31|doc:80": 1,
+     "2021-11-30|doc:81": 1,
+     "2021-12-31|doc:82": 1
+    }
+   },
+   "latest": "2021-04-29"
   },
   "Trempealeau County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
