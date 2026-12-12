@@ -37021,7 +37021,7 @@ SCZ_CLOSED_RE = re.compile(
     r'\bpermit to operate (?:is |has been |was )?(?:being |hereby )*(?:temporarily )?suspended|'
     r'\bfacility (?:is|has been) (?:hereby )?closed\b|\bordered to (?:remain )?closed?\b', re.I)
 SCZ_NOTE_DROP_RE = re.compile(
-    r'\bFSMC\b|\bCFPM\b|\bCFM\b|\bFSM\b|food safety manager|certified food|manager certificat|'
+    r'\bFSMC\b|\bCFPM\b|\bCFM\b|\bFSM\b|food safety (?:manager|certificat)|certified food|manager certificat|'
     r'\bexp(?:ires?|iration)?\b\W{0,2}\d|signed off|\bcaptured\b|\breport (?:was )?(?:issued|emailed|sent)|'
     r'\bissued (?:the )?report\b|\bhandouts?\b', re.I)
 # The county's warnings and pest-control advice are not findings: "If active

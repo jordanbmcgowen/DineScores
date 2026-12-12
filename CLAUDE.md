@@ -3919,7 +3919,9 @@ read yet. The ones worth building next:
   99% within 19 days, so the window never starts later than
   `SCZ_REREAD_DAYS` (30) ago. One request a second (`SCZ_DELAY`). Sample of
   220 reports (2026): A 166, B 31, C 6, F 17 (every F a recorded roach or
-  droppings line or a closure). Tests: `tests/test_santa_cruz.py`
+  droppings line or a closure); a live month (2026-11-12 to 12-09) read 80
+  inspections in two minutes, none unread: A 64, B 8, C 5, F 3, 15 school
+  kitchens among them. Tests: `tests/test_santa_cruz.py`
   (synthetic PDFs).
 - **Beaumont TX is a case layer plus one Texas-form report PDF per case;
   the city's score ships.** `fetch_beaumont` (`BMT_`, group 'Beaumont TX',
