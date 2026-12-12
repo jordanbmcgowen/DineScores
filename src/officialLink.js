@@ -100,6 +100,8 @@ export const SEARCH_PAGES = new Set([
   'https://nh-dhhs.my.site.com/fsre/s/search-license-permit-holder',
   'https://smcehs.my.site.com/s/inspection-report-search?language=en_US',
   'https://www.cabq.gov/environmentalhealth/food-safety/restaurant-inspection-results',
+  // Madison / Dane County WI: every page is a postback inside a session
+  'https://publichealthmdc.com/HealthInspections/Default.aspx',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',

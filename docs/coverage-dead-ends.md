@@ -158,7 +158,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Connecticut outside Chatham | Fairfield: monthly scanned PDFs; Naugatuck Valley and Northeast District: scanned reports. Candidates for reading images. | 2026-12-07 | 2027-01-07 |
 | Massachusetts outside Cambridge | Every town tried as a Tyler host and path; no Socrata sets. | 2026-12-03 | 2027-06-03 |
 | New Hampshire's 15 self-inspecting towns (Manchester, Nashua, Concord ...) | Publish nothing. | 2026-12-07 | 2027-06-07 |
-| Charlotte (outside the state set), Milwaukee legacy, Madison WI, Tacoma | No machine-readable source found (Charlotte and Milwaukee are covered by the NC and HealthSpace sources). | 2026-11-02 | 2027-02-02 |
+| Charlotte (outside the state set), Milwaukee legacy, Tacoma | No machine-readable source found (Charlotte and Milwaukee are covered by the NC and HealthSpace sources). | 2026-11-02 | 2027-02-02 |
 
 ## Built after being listed here
 
@@ -205,3 +205,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Princeton TX | 2026-12-12 | The city's score report PDFs since 2021; rows with no address matched to a place by name. |
 | Corinth TX | 2026-12-12 | The city's yearly score PDF (2025 on). |
 | Hardin County TX | 2026-12-12 | The county's monthly free-text report PDFs since January 2025, dated to the month. |
+| Madison / Dane County WI | 2026-12-12 | Public Health Madison & Dane County's own inspection site (publichealthmdc.com/HealthInspections): every visit's findings since late 2021, read through its search postbacks. Was listed here as "no machine-readable source". |

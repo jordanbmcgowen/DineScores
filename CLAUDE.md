@@ -167,6 +167,9 @@ La Batre, Dauphin Island, Citronelle; the Health Department's score map
 layer, scores only, since 2026-12-12)
 and Denver CO (the Department of Public Health & Environment's report
 PDFs, one per inspection, since 2026-12-12)
+and Madison / Dane County WI (Madison, Sun Prairie, Middleton, Fitchburg,
+Stoughton, Verona, Monona, Waunakee, DeForest; Public Health Madison & Dane
+County's inspection site, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -672,8 +675,13 @@ middleware.
     asked again), a freshness-file conflict gets a three-way JSON merge
     (`scripts/merge_json_3way.py`: each side's own changes, the run's value
     where both changed), any other conflict aborts as before; a push that
-    loses a race is retried, three tries. Tests:
-    `tests/test_push_refresh_commit.py`.
+    loses a race is retried, three tries. An ungraded follow-up (a
+    reopening clearance, a "violations corrected" visit) has no score and
+    is a record all the same: until 2026-12-12 `read_records_json` refused
+    it, so a run that shipped one (Michigan, Lake County IL, Arlington, the
+    MHD clearances) could not have been merged again from its records.
+    Tests: `tests/test_push_refresh_commit.py`,
+    `tests/test_records_roundtrip.py`.
   - **A green job used to mean nothing about coverage** (2026-09-06 through
     2026-10-04 every scheduled run shipped 0 records for DFW, Portland, the
     CO Front Range, Utah County, Yolo and Las Vegas and still passed). The
@@ -1010,7 +1018,9 @@ people covered per unit of work:
   Philadelphia, Baltimore, Riverside/San Bernardino, Spokane, Tacoma.
   (Kansas City MO turned out to be on Paragon Inspections Online and
   shipped 2026-11-23; Denver files a report PDF per inspection on its
-  Accela site and shipped 2026-12-12, see its invariant.)
+  Accela site and shipped 2026-12-12, see its invariant; Madison / Dane
+  County's own inspection site lists every visit's findings and shipped
+  the same day, see its invariant.)
 
 ### Second survey, 2026-11-22 (`docs/expansion-2026-11b/`)
 
@@ -3981,6 +3991,79 @@ read yet. The ones worth building next:
   78 limited visits left out; a live run over 160 random records read 22
   routine visits, none unread. Tests: `tests/test_denver.py` (the PDF
   reader's rows of six reports, names replaced).
+- **Madison / Dane County WI copies each visit's findings into the next
+  visit; a visit is graded on its own rows only.** `fetch_madison_wi`
+  (`MDN_`: `MAD_` is Madison County IN; group 'Madison / Dane County WI',
+  slugs `madison` and `danecounty`, never `madisonin`; Sundays, 2026-12-12)
+  reads Public Health Madison & Dane County's inspection site
+  (publichealthmdc.com/HealthInspections; robots.txt allows it), the
+  department DATCP leaves Dane County to. It is three ASP.NET pages that
+  are postbacks of each other inside one cookie session, with no date
+  filter and no link to a visit: a '%' search lists every licence (3,845
+  rows; under `MDN_MIN_ROWS` raises), and a run opens each 'Primarily
+  Restaurant' and 'Retail Food Establishment' licence that ships (about
+  2,170, some 25 minutes at `MDN_WORKERS` 3) by a search of a piece of its
+  name that holds no digit (the search matches the stored name, which the
+  list prints without its '#'; the row is taken by licence id and the
+  history's heading must be the listed name), then its history (type,
+  date, result) and the visits in the window, each in two views (the
+  priority rows and all rows). A page whose rows do not number its
+  counts, or that is another visit's or place's, is unread and held. A
+  row is a title over a cell: the inspector's Observation, the
+  department's standard Corrective action (never shipped), the Wisconsin
+  Food Code section (the FDA Food Code's numbers), the form's category,
+  the action taken during the visit and the Repeat / Corrected Onsite
+  marks. No score or tier is published: a row takes the Food Code's tier
+  for its section (`_pa_code_tier`, `MDN_CODE_TIERS`; 'PEST - EVIDENCE'
+  priority foundation, 'PEST - HARBORAGE' core), else priority foundation
+  under a risk factor category and core under Good Retail Practice; each
+  title once at its most severe row, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SOURCES`). The line is '<section> <observation>
+  Corrective action: <what was done>' plus "Corrected on site." / "Repeat
+  violation."; a row with no words ships its title, a pest or sewage
+  title as 'Food Code <section>'. **The department's system copies a
+  visit's rows into the next visit listed for the place, word for word**
+  (75 places and about 260 visits sampled: a re-inspection page is the
+  routine visit's rows, and 5 of 20 routine visits of 2026 carried the
+  whole visit before, one row "dated 2/27" of 2023), so a visit's own
+  rows are its page's less, as a multiset, the rows of the visit listed
+  just before it (`_mdn_own_rows`: the same title without ' - Not
+  Corrected' and the same cell; the visit before is read even when it is
+  outside the window). Copied rows ship nowhere and the log counts them;
+  a finding written again is a row of its own. Routine Inspections ship
+  graded; 'Reinspection Required' goes to `results` and caps nothing.
+  'Immediate Suspension' (the licence is suspended) is a closure, capped
+  at 65, unless its rows name a fire or building work and no pest or
+  sewage (`CCEH_NOT_HEALTH_RE`: a routine visit then ships uncapped, any
+  other nothing); a suspension visit that finds the place still closed
+  ships nothing, and the first Re-Inspection after it that is not a
+  suspension ships as the `cleared_to_reopen` follow-up. A Re-Inspection
+  is never graded: one that requires nothing more and lists nothing is
+  the `violations_corrected` follow-up, any other ships nothing, as do a
+  Pre-Inspection and a routine visit that requires a re-inspection and
+  lists nothing of its own. Visits are ordered by date, then inspection
+  id (a suspension is entered after the scheduled re-inspection it
+  followed). A follow-up has no page of its own and links the search
+  page, which must be in `FOLLOWUP_DATASET_URLS` (mirrored in
+  `functions/_lib/followups.js`; without it `_d1_followup_row` stores
+  nothing) and is in `SEARCH_PAGES`. People an inspector names ("<Name>
+  and <Name> indicated ...", "spoke with <Name>", an honorific) become
+  'staff' (`_mdn_unname`; San Mateo's `_smc_unname` misfires on this
+  wording); roles and things stay. There is no finer licence type:
+  limited-service hotels, staff cafeterias, concession stands, pool and
+  club snack bars, catering-only kitchens, liquor stores, orchards,
+  pharmacies and hardware stores go by name; schools, hospitals, care
+  homes and senior apartments ship tagged; a licence filed under a
+  person's name ('Surname, Given') never ships. Findings are online from
+  late December 2021 (`MDN_HISTORY_START` 2022-01-01). Every run re-reads
+  `MDN_REREAD_DAYS` (45); an unread list, place or visit holds, and
+  `MDN_UNREAD_ERROR_MIN` (20) unread places that are most of a run raise.
+  `metro` 'Madison'. Sample (75 places, 203 records since 2022): A 101, B
+  48, C 19, F 14 (12 by score, each a visit the department sent to
+  re-inspection or the suspension; 2 by a recorded pest line), 20
+  corrected follow-ups, 1 reopening; a live run on 25 places read 22
+  records in 29 seconds, none unread. Tests: `tests/test_madison_wi.py`
+  (pages built in the site's markup, made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

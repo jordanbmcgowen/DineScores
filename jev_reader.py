@@ -2097,6 +2097,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # 2 per other critical sub-item, 1 per non-critical one) and caps a
     # closure: never re-tiered or re-scored.
     'Denver Department of Public Health & Environment',
+    # Madison / Dane County WI (2026-12-12): each row cites its Wisconsin
+    # Food Code section, whose Food Code tier the fetcher takes (else the
+    # form category's); each title counts once and a licence suspension
+    # caps: never re-tiered or re-scored.
+    'Public Health Madison & Dane County (WI)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those

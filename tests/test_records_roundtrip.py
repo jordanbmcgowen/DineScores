@@ -50,6 +50,26 @@ class RecordsRoundTripTests(unittest.TestCase):
             back = dp.read_records_json([path])
         self.assertEqual(back[0]['inspection_date'], '2026-10-03')
 
+    def test_an_ungraded_followup_round_trips(self):
+        """A reopening clearance or a 'violations corrected' follow-up has no
+        score; the records of a run that shipped one must load again."""
+        recs = [_record(),
+                _record(risk_score=None, violations=[], total_violations=0, priority_violations=0,
+                        priority_foundation_violations=0, inspection_type='Re-Inspection',
+                        results='Violations corrected', followup_status='violations_corrected'),
+                _record(risk_score=None, violations=[], results='Cleared to reopen',
+                        followup_status='cleared_to_reopen')]
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'a.json.gz')
+            dp.write_records_json(recs, path)
+            self.assertEqual(dp.read_records_json([path]), recs)
+            # no score and no follow-up status is still not a record
+            for bad in (_record(risk_score=None), _record(risk_score=None, followup_status='something_else'),
+                        _record(risk_score=True)):
+                dp.write_records_json([bad], path)
+                with self.assertRaises(ValueError):
+                    dp.read_records_json([path])
+
     def test_refuses_files_that_are_not_records(self):
         with tempfile.TemporaryDirectory() as d:
             bad = os.path.join(d, 'bad.json')

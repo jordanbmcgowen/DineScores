@@ -127,6 +127,14 @@ test('a corrected follow-up (Michigan) is labelled as such and tags area records
   assert.equal(newer.fx, undefined);
 });
 
+test('a search-page follow-up (Madison / Dane County) is shown: its site has no page per visit', async () => {
+  const page = 'https://publichealthmdc.com/HealthInspections/Default.aspx';
+  const reopened = await (await open('', database({ list: [{ ...entry, source_url: page }] }))).text();
+  assert.match(reopened, /Cleared to reopen/);
+  const fixed = { ...entry, status: 'violations_corrected', source_url: page };
+  assert.match(await (await open('', database({ list: [fixed] }))).text(), /Violations corrected/);
+});
+
 test('two scored reports on one day remain distinct in the site and both APIs', async () => {
   const date = '2026-10-29';
   const morning = { id: id + '_20261029', inspection_date: date, original_score: 86,
