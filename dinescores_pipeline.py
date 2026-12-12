@@ -52108,6 +52108,910 @@ def fetch_marion_in(since_date=None, limit=None):
     return records
 
 
+# ─── MADISON / DANE COUNTY WI (Public Health Madison & Dane County) ──────────
+# Public Health Madison & Dane County licenses and inspects every restaurant
+# and food store in Dane County as the state's agent, so neither DATCP's
+# portal nor the HealthSpace departments carry any of it. Its own site
+# (publichealthmdc.com/HealthInspections, ASP.NET WebForms; robots.txt allows
+# it) is three pages that are postbacks of each other inside one cookie
+# session: a name search lists establishments (name, 'STREET\nTOWN, WI ZIP',
+# type), a row opens that licence's inspections (type, date, result) and an
+# inspection opens its violations, in two views: the "Priority (CDC Risk
+# Factor)" ones and all of them. There is no date filter and no list of
+# recent inspections: a run lists every establishment once (a '%' search,
+# 3,845 rows on 2026-12-12), opens every in-scope licence's history (two
+# requests each, about 4,400) and then the visits in its window.
+#
+# The search matches the STORED name, which the list prints without its '#'
+# ('Chipotle Mexican Grill 533' is stored with '#533'), so a place is found
+# again by a piece of its name that holds no digit and its row is taken by
+# its licence id. The history page prints the stored name: it must be the
+# listed one once '#' is dropped, or the place is unread.
+#
+# A violation is a title ('COOLING METHODS'; ' - Not Corrected' is added on
+# a re-inspection) over a text cell: 'Observation: <the inspector's words>',
+# 'Corrective action: <the department's standard advice>' (never shipped),
+# 'Code reference: WFC 3-501.15' (the Wisconsin Food Code keeps the FDA Food
+# Code's numbers), the form's category ('Good Retail Practice', or a risk
+# factor group such as 'Time/Temperature Control'), 'Action taken notes:
+# <what was done during the visit>', 'Repeat Violation: Yes|No' and
+# 'Corrected Onsite: Yes|No'. No score and no tier are published. A row
+# takes the Food Code's tier for the section it cites (_pa_code_tier, then
+# MDN_CODE_TIERS), else priority foundation under a risk factor category and
+# core under Good Retail Practice; each title counts once at its most severe
+# row, 100 - 5P - 2PF - C. The line is '<section> <observation>', then the
+# action notes behind 'Corrective action:' (finding_text drops advice there
+# and keeps what was reported), then "Corrected on site." / "Repeat
+# violation.". A row with no observation ships its title, never one that
+# names pests or sewage ('Food Code <section>' then).
+#
+# The department's system copies a visit's rows into the next visit listed
+# for the place, word for word (measured 2026-12-12 on 75 places and about
+# 260 visits). A re-inspection page is the routine visit's rows (before 2026
+# only those still open, in 2026 all of them plus edited copies of the ones
+# still open, a dated note added to their action notes); a routine visit of
+# 2026 that follows a visit with rows carries either all of them or none
+# (5 of 20; never part of them, and none in 2023 to 2025 in the sample),
+# beside the rows the inspector wrote that day. A copied row can be years
+# old ("dated 2/27" of 2023 inside a 2026 visit), so a visit's own rows are
+# its page's rows less, as a multiset, the rows of the visit listed just
+# before it (_mdn_own_rows: the title without ' - Not Corrected' and the
+# text cell must both be the same). Copied rows ship nowhere and the log
+# counts them; a finding seen again and written again is a row of its own.
+#
+# Routine Inspections ship graded on their own rows; 'Reinspection Required'
+# goes to results and caps nothing. A visit whose result is 'Immediate
+# Suspension' (the licence is suspended: the place may not operate) is a
+# closure, an F at MDN_CLOSED_CAP like every permit suspension, unless its
+# rows name a fire or building work and no pest or sewage
+# (CCEH_NOT_HEALTH_RE: a routine visit then ships uncapped, any other
+# nothing). A suspension visit that finds the place still closed ships
+# nothing, and the first Re-Inspection after a suspension whose result is
+# not a suspension ships as the cleared_to_reopen follow-up. A Re-Inspection
+# is never graded (it checks the items cited before): one that requires
+# nothing more and lists nothing ships as the ungraded violations_corrected
+# follow-up, one that still lists rows or requires another ships nothing,
+# and so does a Pre-Inspection (the visit before a licence). A place's
+# visits are ordered by date, then inspection id: the page lists a day's
+# visits in no fixed order, and a suspension is entered after the scheduled
+# re-inspection it followed. A routine visit that requires a re-inspection
+# and lists nothing of its own is not published in full and is left out.
+# Findings are online from late December 2021 (older visits list nothing),
+# so nothing before MDN_HISTORY_START ships. The rows refer to a "comment
+# section" the public page does not carry.
+#
+# Only 'Primarily Restaurant' and 'Retail Food Establishment' licences are
+# read (lodging, pools, body art, mobile units and temporary stands are
+# other types). There is no finer type, so limited-service hotels, staff
+# cafeterias, concession stands, pool and club snack bars, catering-only
+# kitchens, liquor stores, orchards, pharmacies and hardware stores go by
+# name; schools, hospitals, care homes and senior apartments ship tagged. A
+# licence filed under a person's name ('Surname, Given') never ships.
+MDN_BASE = 'https://publichealthmdc.com/HealthInspections/'
+MDN_SEARCH_PAGE = MDN_BASE + 'Default.aspx'
+MDN_GROUP = 'Madison / Dane County WI'
+MDN_SOURCE = 'Public Health Madison & Dane County (WI)'
+MDN_HISTORY_START = '2022-01-01'
+MDN_REREAD_DAYS = 45
+MDN_TEST_WINDOW_DAYS = 400
+MDN_TEST_PLACES = 25
+MDN_WORKERS = 3
+MDN_DELAY = 0.5
+MDN_TIMEOUT = 120
+MDN_LIST_TIMEOUT = 300
+MDN_RETRIES = 3
+MDN_MIN_ROWS = 3000                  # the whole list; under this it is a changed or broken answer
+MDN_UNREAD_ERROR_MIN = 20            # this many unread places and most of the run: the site changed
+MDN_SHIP_TYPES = frozenset({'Primarily Restaurant', 'Retail Food Establishment'})
+MDN_CLOSED_CAP = 65
+MDN_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
+# Sections neither table settles, with the Food Code's tier for what the
+# department's violation cites there (measured on 427 sampled rows).
+MDN_CODE_TIERS = {
+    '2-201.11': 'priority', '3-301.11': 'priority', '3-302.11': 'priority',
+    '4-501.114': 'priority', '4-602.11': 'priority',
+    '3-501.15': 'priority_foundation', '3-501.19': 'priority_foundation',
+    '12-201.11': 'core', '3-501.11': 'core', '3-602.11': 'core', '4-101.11': 'core',
+    '4-205.11': 'core', '4-301.16': 'core', '4-603 TO 4-703': 'core', '5-202.12': 'core',
+    '5-203.13': 'core', '5-205.15': 'core', '6-202.14': 'core', '6-301.20': 'core',
+    'DATCP 75.06': 'core',
+}
+# 6-501.111 is Pf where pests are found and core for harbourage; the
+# department files the two under their own titles.
+MDN_TITLE_TIERS = {'PEST - EVIDENCE': 'priority_foundation', 'PEST - HARBORAGE': 'core'}
+MDN_GOOD_RETAIL = 'good retail practice'
+MDN_EXCLUDED_NAME_RE = re.compile(
+    r"^attn\b|"
+    # Stands and snack bars at sports venues, pools and parks.
+    r"\bconcessions?\b|\bice arena\b|\bhockey\b|\bsports? complex\b|\byouth (?:club|football|baseball|soccer)\b|"
+    r"\b(?:community|neighborhood|swimming|swim) pool\b|\baquatic\b|\bswim (?:club|team)\b|"
+    r"\bswim (?:&|and) (?:tennis|racquet)\b|\bpool (?:&|and) tennis\b|\bcenterplate\b|\bservice america\b|"
+    # Shops whose licence covers packaged food.
+    r"\bmenards?\b|\bfleet farm\b|\bfarm (?:&|and) fleet\b|\btrue value\b|\bhardware\b|\bhobby lobby\b|\bgopuff\b|"
+    r"\bfitness\b|"
+    # Limited-service hotels (a breakfast room), beyond the shared list.
+    r"\b(?:americinn|best western|candlewood|comfort suites|econo ?lodge|home2|homewood suites|mainstay|"
+    r"residence inn|springhill suites|staybridge|super 8|towne ?place|grand ?stay|park inn|spark by hilton|"
+    r"fair ?field inn|country inn|microtel|motel 6|red roof|wingate|extended stay|woodspring|tru by hilton)\b|"
+    # Staff cafeterias, filed under the employer or its contractor.
+    r"\bepic systems\b|\bge healthcare\b|\beurest\b|\bguckenheimer\b|\btrustage\b|\bpromega\b|"
+    r"\belectronic theatre controls\b|"
+    # Halls and centres that are not eating places.
+    r"\bcommunity (?:education )?cent(?:er|re)\b|\bcampgrounds?\b|^village of\b|^town of\b|^city of\b", re.I)
+MDN_FOOD_WORD_RE = re.compile(
+    r"\b(?:restaurant|grill|grille|bar|cafe|café|deli|bbq|kitchen|pizza|pizzeria|bistro|market|grocery|foods?|"
+    r"bakery|tavern|pub|diner|eatery|coffee|taproom|brew\w*)\b", re.I)
+MDN_CATERING_RE = re.compile(r"\bcater(?:ing|ers?)\b", re.I)
+MDN_LIQUOR_RE = re.compile(r"\bliquors?\b|\bwine,? beer\b|\bbeer,? wine\b|\bspirits\b|\btotal wine\b", re.I)
+MDN_POOL_RE = re.compile(r"\bpool\b", re.I)
+MDN_KEEP_NAME_RE = re.compile(r"^church key\b", re.I)          # a bar, not a church
+MDN_RETAIL_EXCLUDED_RE = re.compile(
+    r"\borchards?\b|\bfarms?\b|\bpharmacy\b|\bgreenhouse\b|\bgarden cent(?:er|re)\b|\bnursery\b", re.I)
+# 'Surname, Given [M]': a licence filed under its holder's own name.
+MDN_PERSON_NAME_RE = re.compile(r"^[A-Za-z'’-]+,\s+[A-Za-z'’.-]+(?:\s+[A-Za-z'’.-]+){0,2}$")
+MDN_NOT_PERSON_RE = re.compile(r",\s*(?:the|inc|llc|ltd|co|corp)\.?$", re.I)
+MDN_KINDS = ((re.compile(r"\bretirement\b|\bapartments\b|\boakwood village\b", re.I), 'senior'),
+             (re.compile(r"\bhospice\b", re.I), 'care'))
+MDN_LEGAL_TAIL_RE = re.compile(r",?\s+(?:l\.?l\.?c|inc|corp|corporation|ltd)\.?$", re.I)
+# The site title-cases stored names: 'Bbq', 'Llc', 'Mcdonald's', 'Hy-vee'.
+MDN_NAME_CODES_RE = re.compile(
+    r"\b(?:Bbq|Vfw|Ii|Iii|Iv|Bp|Cvs|Ihop|Afc|Amc|Uw|Ssm|Ssp|Kfc|Gfs|Ihg|Tpc|Usa|Dq|Llc|Ymca|Ywca|Mmsd)\b|\bWi$")
+MDN_TOWN_PREFIX_RE = re.compile(r'^(?:(?:city|village|town)\s+)?of\s+', re.I)
+MDN_TOWN_FIXES = {'Deforest': 'DeForest', 'Mcfarland': 'McFarland', 'Mt Horeb': 'Mount Horeb',
+                  'Mt. Horeb': 'Mount Horeb', 'Venna': 'Vienna'}
+MDN_ROAD_CODES_RE = re.compile(r'\b(Cth|Sth|Ush)\b|\b((?:Cth|Sth|Ush|County (?:Road|Hwy|Highway)|Hwy|Highway) )([A-Za-z]{1,3})\b')
+# Characters the search box reads specially (SQL wildcards and classes,
+# markup) or the stored name may spell another way.
+MDN_TERM_SPLIT_RE = re.compile(r"[%_\[\]<>#\"“”'’‘`]+|\d+")
+MDN_VISIT_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
+MDN_VISIT_REINSPECTION_RE = re.compile(r'^\s*re-?\s?inspection\b', re.I)
+MDN_RESULT_SUSPENSION_RE = re.compile(r'\bsuspen', re.I)
+MDN_RESULT_NO_REINSPECTION_RE = re.compile(r'^\s*no re-?inspection required\s*$', re.I)
+MDN_RESULT_REINSPECTION_RE = re.compile(r'^\s*re-?inspection required\s*$', re.I)
+MDN_NOT_CORRECTED_RE = re.compile(r'\s*-\s*Not Corrected\s*$', re.I)
+MDN_FLAG_RE = re.compile(r'^(Repeat Violation|Corrected Onsite)\s*:\s*(Yes|No)?\s*$', re.I)
+MDN_CODE_LINE_RE = re.compile(r'^Code references?\s*:\s*(.*)$', re.I)
+MDN_ADVICE_RE = re.compile(r'\bCorrective actions?\s*:', re.I)
+MDN_ACTION_RE = re.compile(r'^Action taken(?: notes?)?\s*:\s*(.*)$', re.I)
+MDN_OBSERVATION_LABEL_RE = re.compile(r'^Observations?\s*:\s*', re.I)
+# People an inspector names in a row ("<Name> and <Name> indicated that ...",
+# "spoke with <Name>") never ship: a capitalised word that is no role, thing
+# or place, right before a verb of speech or after "spoke with", becomes
+# 'staff'. San Mateo's _smc_unname is not used here: on this county's
+# wording it changed "Handsink is not available" and "Package states".
+MDN_SPEECH_VERBS = (r'(?:stated|said|indicated|explained|mentioned|told|confirmed|reported|claimed|agreed|'
+                    r'acknowledged|responded|replied|admitted|informed|advised)')
+MDN_NOT_A_NAME = SMC_NOT_A_NAME | frozenset(
+    'thermometer thermometers strip strips test tests label labels log logs gauge gauges display dishwasher '
+    'machine cooler coolers unit units sanitizer temperature temperatures reading readings date dates tag '
+    'tags sticker stickers menu menus signage package packages packaging manual manufacturer instructions '
+    'paperwork policy plan haccp certificate license permit inspection result results probe data chart '
+    'charts sheet sheets bottle container box product products service handsink sink sinks water ice '
+    'previous previously last prior however although though because since once upon here now today '
+    'establishment establishments licensee licensees madison dane wisconsin datcp phmdc department agency '
+    'office division code wfc person people individual individuals another other others nothing something '
+    'anyone everybody somebody no none several many some few most'.split())
+MDN_SPEAKER_RE = re.compile(
+    r"\b([A-Z][a-z'’-]+)((?:\s+(?:and|&)\s+[A-Z][a-z'’-]+)?)(?=,?\s+(?:also\s+|then\s+)?" + MDN_SPEECH_VERBS + r"\b)")
+MDN_SPOKE_WITH_RE = re.compile(
+    r"\b((?i:spoke|talked|met|discussed|reviewed|spoken)\s+(?i:with|to)\s+)([A-Z][a-z'’-]+)((?:\s+(?:and|&)\s+[A-Z][a-z'’-]+)?)")
+_MDN_LIST_ROW_RE = re.compile(
+    r'<td><a id="MainContent_([^"]+)"[^>]*>(.*?)</a></td><td>(.*?)</td><td class="MidColumn">(.*?)</td>', re.S)
+_MDN_HISTORY_ROW_RE = re.compile(
+    r'<td><a id="MainContent_(\d+)"[^>]*>(.*?)</a></td><td>(.*?)</td><td>(.*?)</td>', re.S)
+_MDN_VIOLATION_RE = re.compile(
+    r'<td title="[^"]*" class="ViolationColumn">(.*?)</td>\s*</tr><tr>\s*<td class="FullColumn"[^>]*>(.*?)</td>', re.S)
+_MDN_VIEW_RE = re.compile(r'<input id="MainContent_rblCDC_(\d)"[^>]*>')
+_MDN_TOWN_LINE_RE = re.compile(r'^(.*?),\s*WI\b\.?\s*(\d{5})?(?:-\d{4})?\s*$', re.I)
+
+
+class _MdnUnread(RuntimeError):
+    """A page that could not be read (network, a changed layout, another
+    establishment's page)."""
+
+
+def _mdn_text(raw):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', raw or '')).replace('\xa0', ' ').split())
+
+
+def _mdn_span(page, ident):
+    m = re.search(r'id="MainContent_%s"[^>]*>(.*?)</span>' % ident, page or '', re.S)
+    return _mdn_text(m.group(1)) if m else ''
+
+
+def _mdn_day(text):
+    """'4/7/2026' -> '2026-04-07'; '' when it is no date."""
+    m = re.fullmatch(r'\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*', text or '')
+    if not m:
+        return ''
+    try:
+        return datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _mdn_address(cell):
+    """(street, town, ZIP) of a list row's address cell, 'STREET\\nTOWN, WI
+    ZIP': the town without its 'CITY OF' / 'VILLAGE OF' / 'TOWN OF' prefix,
+    the ZIP '' on the rows that print none; ('', '', '') when the cell is
+    not that shape."""
+    lines = [' '.join(ln.split()) for ln in (cell or '').replace('\r', '\n').split('\n')]
+    lines = [ln for ln in lines if ln]
+    if len(lines) < 2:
+        return '', '', ''
+    m = _MDN_TOWN_LINE_RE.match(lines[-1])
+    if not m:
+        return '', '', ''
+    town = _wm_title(MDN_TOWN_PREFIX_RE.sub('', m.group(1)).strip(' ,').upper())
+    street = _wm_address(' '.join(lines[:-1]).upper())
+    street = MDN_ROAD_CODES_RE.sub(
+        lambda r: r.group(1).upper() if r.group(1) else r.group(2) + r.group(3).upper(), street)
+    street = re.sub(r'\b(CTH|STH|USH) ', lambda r: r.group(1) + ' ', street)
+    return street, MDN_TOWN_FIXES.get(town, town), m.group(2) or ''
+
+
+def _mdn_list_rows(page):
+    """[{'id', 'listed', 'street', 'city', 'zip', 'type'}]: the rows of a
+    search's list page, in page order."""
+    out = []
+    for ident, name, addr, typ in _MDN_LIST_ROW_RE.findall(page or ''):
+        street, city, zip5 = _mdn_address(html_lib.unescape(re.sub(r'<[^>]+>', '\n', addr)))
+        out.append({'id': html_lib.unescape(ident).strip(), 'listed': _mdn_text(name),
+                    'street': street, 'city': city, 'zip': zip5, 'type': _mdn_text(typ)})
+    return out
+
+
+def _mdn_name_key(name):
+    """A name as the list prints it: '#' dropped, spacing and case folded."""
+    return ' '.join((name or '').replace('#', ' ').split()).lower()
+
+
+def _mdn_name(stored):
+    """A stored name for display: 'X, The' turned round, a legal suffix and
+    a stray quote dropped, the site's title-casing mended ('Mcdonald's',
+    'Bbq', 'Hy-vee')."""
+    name = ' '.join((stored or '').split())
+    if len(re.findall(r'["“”]', name)) == 1:
+        name = re.sub(r'\s*["“”]\.?\s*$|^["“”]\s*', '', name)
+    m = re.fullmatch(r'(.+?),\s*The', name, re.I)
+    if m:
+        name = 'The ' + m.group(1)
+    name = MDN_LEGAL_TAIL_RE.sub('', name).strip(' ,')
+    name = re.sub(r"\bMc([a-z])", lambda r: 'Mc' + r.group(1).upper(), name)
+    name = MDN_NAME_CODES_RE.sub(lambda r: r.group(0).upper(), name)
+    name = re.sub(r'(?<=[A-Za-z])-([a-z])', lambda r: '-' + r.group(1).upper(), name)
+    name = name.replace('Chick-Fil-A', 'Chick-fil-A')
+    name = re.sub(r'\b([A-Z])&([a-z])\b', lambda r: r.group(1) + '&' + r.group(2).upper(), name)
+    return name
+
+
+def _mdn_kind(name):
+    kind = institution_kind(name, '', 'WI')
+    if kind:
+        return kind
+    for rx, tagged in MDN_KINDS:
+        if rx.search(name or ''):
+            return tagged
+    return ''
+
+
+def _mdn_ships(name, licence_type):
+    """'' when a listed establishment ships, else why it does not."""
+    if licence_type not in MDN_SHIP_TYPES:
+        return 'another licence type'
+    name = ' '.join((name or '').split())
+    if not name:
+        return 'no name'
+    if MDN_KEEP_NAME_RE.search(name):
+        return ''
+    if MDN_PERSON_NAME_RE.match(name) and not MDN_NOT_PERSON_RE.search(name):
+        return 'filed under a person\'s name'
+    if institution_excluded(name) or _tp_institutional(name):
+        return 'a jail, pantry, concession or other kitchen that stays out'
+    for rx in (DFW_HOLE_NON_RESTAURANT_RE, LAKE_EXCLUDED_NAME_RE, SGN_EXCLUDED_NAME_RE, MDN_EXCLUDED_NAME_RE):
+        if scope_name_excluded(rx, name, '', 'WI'):
+            return 'not an eating place by name'
+    if _mdn_kind(name):
+        return ''
+    food = MDN_FOOD_WORD_RE.search(name)
+    if MDN_CATERING_RE.search(name) and not MDN_FOOD_WORD_RE.search(MDN_CATERING_RE.sub(' ', name)):
+        return 'catering only'
+    if MDN_LIQUOR_RE.search(name) and not food:
+        return 'a liquor store'
+    if MDN_POOL_RE.search(name) and not food:
+        return 'a pool\'s snack bar'
+    if licence_type == 'Retail Food Establishment' and MDN_RETAIL_EXCLUDED_RE.search(name) and not food:
+        return 'an orchard, farm stand or pharmacy'
+    return ''
+
+
+def _mdn_terms(listed):
+    """Search inputs that should list a place, best first: the name up to
+    its first number, then its longest piece free of digits and of the
+    characters the search reads specially, then its longest word."""
+    name = ' '.join((listed or '').split())
+    out = []
+
+    def add(piece):
+        piece = ' '.join((piece or '').split()).strip(' ,.-&/')
+        if len(piece) >= 3 and piece.lower() not in (p.lower() for p in out):
+            out.append(piece)
+
+    head = re.split(r'\s+(?=\d)', name)[0]
+    pieces = [p for p in MDN_TERM_SPLIT_RE.split(head) if p.strip()]
+    if pieces and len(max(pieces, key=len).strip()) >= 4:
+        add(max(pieces, key=len))
+    runs = [p for p in MDN_TERM_SPLIT_RE.split(name) if p.strip()]
+    if runs:
+        add(max(runs, key=len))
+    words = re.findall(r'[A-Za-z]{3,}', name)
+    if words:
+        add(max(words, key=len))
+    tokens = [t for t in name.split() if not re.search(r"[%_\[\]<>#\"“”'’‘`]", t)]
+    if tokens:
+        add(max(tokens, key=len))
+    return out
+
+
+def _mdn_history(page):
+    """[{'id', 'type', 'date', 'result'}] of a licence's inspections, oldest
+    first (date, then inspection id). RAISES _MdnUnread on a row whose date
+    does not read."""
+    out = []
+    for ident, typ, day, result in _MDN_HISTORY_ROW_RE.findall(page or ''):
+        date = _mdn_day(_mdn_text(day))
+        if not date:
+            raise _MdnUnread(f'inspection {ident}: no date in {_mdn_text(day)[:20]!r}')
+        out.append({'id': ident, 'type': _mdn_text(typ), 'date': date, 'shown': _mdn_text(day),
+                    'result': _mdn_text(result)})
+    out.sort(key=lambda v: (v['date'], int(v['id'])))
+    return out
+
+
+def _mdn_views(page):
+    """((priority count, all count), the 'all' radio's value, True when the
+    page shows all violations) of a violation page; RAISES _MdnUnread when
+    the two radios are not there."""
+    counts, values, shown_all = {}, {}, False
+    for m in _MDN_VIEW_RE.finditer(page or ''):
+        tag = m.group(0)
+        v = re.search(r'\bvalue="([^"]*)"', tag)
+        value = html_lib.unescape(v.group(1)) if v else ''
+        n = re.search(r'-\s*(\d+)\s*$', value)
+        if n:
+            counts[m.group(1)] = int(n.group(1))
+            values[m.group(1)] = value
+        if m.group(1) == '1' and 'checked=' in tag:
+            shown_all = True
+    if set(counts) != {'0', '1'}:
+        raise _MdnUnread('no violation counts on the page')
+    return (counts['0'], counts['1']), values['1'], shown_all
+
+
+def _mdn_body(raw):
+    """One violation's text cell as {'observation', 'codes', 'category',
+    'action', 'repeat', 'corrected'}. The department's advice ('Corrective
+    action: ...', however many lines) is left out."""
+    lines = [_mdn_text(ln) for ln in re.split(r'<br\s*/?>', raw or '', flags=re.I)]
+    lines = [ln for ln in lines if ln]
+    out = {'observation': '', 'codes': '', 'category': '', 'action': '', 'repeat': False, 'corrected': False}
+    code_at = max((i for i, ln in enumerate(lines) if MDN_CODE_LINE_RE.match(ln)), default=None)
+    if code_at is None:
+        head_end = next((i for i, ln in enumerate(lines) if MDN_ACTION_RE.match(ln) or MDN_FLAG_RE.match(ln)),
+                        len(lines))
+        head, tail = lines[:head_end], lines[head_end:]
+    else:
+        head, tail = lines[:code_at], lines[code_at + 1:]
+        out['codes'] = MDN_CODE_LINE_RE.match(lines[code_at]).group(1).strip()
+    words = []
+    for ln in head:
+        m = MDN_ADVICE_RE.search(ln)
+        if m:
+            words.append(ln[:m.start()])
+            break
+        words.append(ln)
+    obs = ' '.join(w.strip() for w in words if w.strip())
+    out['observation'] = MDN_OBSERVATION_LABEL_RE.sub('', obs).strip()
+    action, in_action = [], False
+    for i, ln in enumerate(tail):
+        flag = MDN_FLAG_RE.match(ln)
+        if flag:
+            in_action = False
+            key = 'repeat' if flag.group(1).lower().startswith('repeat') else 'corrected'
+            out[key] = (flag.group(2) or '').lower() == 'yes'
+            continue
+        act = MDN_ACTION_RE.match(ln)
+        if act:
+            in_action = True
+            if act.group(1).strip():
+                action.append(act.group(1).strip())
+        elif in_action:
+            if not re.fullmatch(r'Additional Violations?:?', ln, re.I):
+                action.append(ln)
+        elif i == 0 and code_at is not None:
+            out['category'] = ln
+    out['action'] = ' '.join(action)
+    return out
+
+
+def _mdn_rows(page):
+    """[(title, raw text cell)] of the violations a page shows."""
+    return [(_mdn_text(t), b) for t, b in _MDN_VIOLATION_RE.findall(page or '')]
+
+
+def _mdn_sections(codes):
+    """The sections a 'Code reference:' line cites, 'WFC' dropped:
+    ['3-501.16(E)', '3-501.17'], ['DATCP 75.06(1)(b)']."""
+    out = []
+    for part in re.split(r'\s*[;,]\s*|\s+and\s+|\s*&\s*', codes or ''):
+        part = re.sub(r'^\s*WFC\b\.?\s*', '', part, flags=re.I).strip(' .')
+        if part and re.search(r'\d', part):
+            out.append(part)
+    return out
+
+
+def _mdn_tier(item, codes, category, risk_factor):
+    """The tier of one violation row: the title's own (pests), else the most
+    severe Food Code tier of the sections cited, else its category's."""
+    if item.upper() in MDN_TITLE_TIERS:
+        return MDN_TITLE_TIERS[item.upper()]
+    best = None
+    for sec in _mdn_sections(codes):
+        tier = _pa_code_tier(sec) or MDN_CODE_TIERS.get(re.sub(r'\s*\(.*$', '', sec).strip().upper())
+        if tier and (best is None or MDN_TIER_RANK[tier] > MDN_TIER_RANK[best]):
+            best = tier
+    if best:
+        return best
+    if category:
+        risk_factor = category.strip().lower() != MDN_GOOD_RETAIL
+    return 'priority_foundation' if risk_factor else 'core'
+
+
+def _mdn_named(*words):
+    """Whether any of these capitalised words can be a person's name."""
+    return any(w.lower().strip("'’-") not in MDN_NOT_A_NAME for w in words if w)
+
+
+def _mdn_unname(text):
+    """A line with the people it names written as 'staff'."""
+    def speaker(m):
+        second = re.sub(r"^\s+(?:and|&)\s+", '', m.group(2) or '')
+        if not _mdn_named(m.group(1), second):
+            return m.group(0)
+        before = text[:m.start()].rstrip()
+        return 'Staff' if not before or before[-1] in '.:;!?' else 'staff'
+
+    def spoken_to(m):
+        second = re.sub(r"^\s+(?:and|&)\s+", '', m.group(3) or '')
+        if not _mdn_named(m.group(2), second):
+            return m.group(0)
+        return m.group(1) + 'staff'
+
+    text = SMC_HONORIFIC_RE.sub('staff', text or '')
+    text = MDN_SPEAKER_RE.sub(speaker, text)
+    return MDN_SPOKE_WITH_RE.sub(spoken_to, text)
+
+
+def _mdn_line(item, body):
+    """The shipped text of one violation row."""
+    sections = ', '.join(_mdn_sections(body['codes']))
+    words = body['observation']
+    if not words:
+        if _mi_title_names_pest(item) or has_active_pest_or_sewage(item):
+            words = ''
+        else:
+            words = item[:1].upper() + item[1:].lower() if item.isupper() else item
+    if words:
+        text = f'{sections} {words}'.strip()
+    else:
+        text = f'Food Code {sections}' if sections else 'Food Code violation'
+    if body['action']:
+        text = f"{text.rstrip(' .')}. Corrective action: {body['action']}"
+    if body['corrected']:
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    if body['repeat']:
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return _mdn_unname(_tp_strip_contacts(text))[:LINE_TEXT_MAX]
+
+
+def _mdn_lines(rows, priority_rows=()):
+    """(violation lines, P, PF, C) of a visit's rows [(title, raw cell)]:
+    a row repeated word for word ships once, each title counts once at its
+    most severe row. `priority_rows` are the rows of the priority view,
+    which settle a row that prints no category."""
+    in_priority = set(priority_rows)
+    worst, lines, seen = {}, [], set()
+    for title, raw in rows:
+        if (title, raw) in seen:
+            continue
+        seen.add((title, raw))
+        item = MDN_NOT_CORRECTED_RE.sub('', title).strip() or 'Violation'
+        body = _mdn_body(raw)
+        tier = _mdn_tier(item, body['codes'], body['category'], (title, raw) in in_priority)
+        key = item.upper()
+        if key not in worst or MDN_TIER_RANK[tier] > MDN_TIER_RANK[worst[key]]:
+            worst[key] = tier
+        text = _mdn_line(item, body)
+        lines.append([classify_violation(text)[0], tier, text])
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    return lines, pv, pfv, cv
+
+
+class _MdnSession:
+    """One cookie session of the site, used by one thread: the server keeps
+    the search, the open establishment and the open inspection in it, so its
+    pages are asked strictly in order."""
+
+    def __init__(self):
+        self.s = requests.Session()
+        self.s.headers['User-Agent'] = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+        self.home = None            # (url, hidden fields) of the search page
+        self.last = None            # (term, list page) of the last search
+
+    def _send(self, method, url, data=None, timeout=MDN_TIMEOUT):
+        last = ''
+        for attempt in range(1, MDN_RETRIES + 1):
+            try:
+                r = self.s.request(method, url, data=data, timeout=timeout)
+            except requests.exceptions.SSLError as e:
+                raise _MdnUnread(f'TLS verification failed: {e}')
+            except requests.RequestException as e:
+                last, r = type(e).__name__, None
+            if r is not None:
+                if r.status_code == 200:
+                    time.sleep(MDN_DELAY)
+                    return r
+                last = f'HTTP {r.status_code}'
+                if r.status_code not in DFW_HOLE_RETRY_STATUSES:
+                    break
+            if attempt < MDN_RETRIES and not _past_deadline():
+                time.sleep(3 * attempt)
+        raise _MdnUnread(last)
+
+    def search(self, term):
+        """The list page of a name search (the last one is kept)."""
+        if self.last and self.last[0] == term:
+            return self.last[1]
+        if self.home is None:
+            r = self._send('GET', MDN_SEARCH_PAGE + '?AcceptsCookies=1')
+            fields = _pa_hidden(r.text)
+            if '__VIEWSTATE' not in fields:
+                raise _MdnUnread('the search page has no form')
+            self.home = (r.url, fields)
+        url, fields = self.home
+        data = dict(fields)
+        data['ctl00$MainContent$txtSearchEstablishment'] = term
+        data['ctl00$MainContent$btnSearch'] = 'Search'
+        page = self._send('POST', url, data, timeout=MDN_LIST_TIMEOUT).text
+        self.last = (term, page)
+        return page
+
+    def open(self, page_name, page, target, extra=None):
+        """The page a link or radio of `page` opens: a postback to
+        `page_name` naming the control."""
+        data = _pa_hidden(page)
+        if '__VIEWSTATE' not in data:
+            raise _MdnUnread(f'no form on the page before {page_name}')
+        data['__EVENTTARGET'] = 'ctl00$MainContent$' + target
+        data['__EVENTARGUMENT'] = ''
+        data.update(extra or {})
+        return self._send('POST', MDN_BASE + page_name, data).text
+
+
+def _mdn_open_place(sess, place):
+    """(history page, stored name) of a listed establishment: searched by a
+    piece of its name, opened from its row. RAISES _MdnUnread when no search
+    lists it or another establishment's page answers."""
+    marker = f'id="MainContent_{html_lib.escape(place["id"])}"'
+    for term in _mdn_terms(place['listed']):
+        page = sess.search(term)
+        if marker not in page:
+            continue
+        hist = sess.open('Estab.aspx', page, place['id'])
+        heading = _mdn_span(hist, 'lblEstablishment')
+        tail = ' Inspection Report'
+        if not heading.endswith(tail):
+            raise _MdnUnread('no establishment heading on the history page')
+        stored = heading[:-len(tail)].strip()
+        if _mdn_name_key(stored) != _mdn_name_key(place['listed']):
+            raise _MdnUnread('another establishment answered')
+        return hist, stored
+    raise _MdnUnread('no search lists it')
+
+
+def _mdn_visit(sess, hist, visit, want_rows=True):
+    """((priority count, all count), all rows, priority rows) of one visit,
+    opened from its establishment's history page; the rows are None when
+    only the counts were asked for. RAISES _MdnUnread when the page is
+    another visit's or its rows do not number its counts."""
+    page = sess.open('Inspection.aspx', hist, visit['id'])
+    heading = _mdn_span(page, 'lblInspection')
+    if ' '.join(heading.lower().split()) != f"{visit['type']} on {visit['shown']}".lower():
+        raise _MdnUnread(f'the page is headed {heading[:60]!r}')
+    (n_pri, n_all), all_value, shown_all = _mdn_views(page)
+    if not want_rows:
+        return (n_pri, n_all), None, None
+    shown = _mdn_rows(page)
+    if shown_all:
+        raise _MdnUnread('the page opened on all violations')
+    if len(shown) != n_pri:
+        raise _MdnUnread(f'{len(shown)} priority rows for a count of {n_pri}')
+    if n_all == n_pri:
+        return (n_pri, n_all), shown, shown
+    page = sess.open('Violation.aspx', page, 'rblCDC$1', {'ctl00$MainContent$rblCDC': all_value})
+    (_p, n_all2), _value, shown_all = _mdn_views(page)
+    rows = _mdn_rows(page)
+    if not shown_all or n_all2 != n_all or len(rows) != n_all:
+        raise _MdnUnread(f'{len(rows)} rows for a count of {n_all}')
+    return (n_pri, n_all), rows, shown
+
+
+def _mdn_base(place, visit):
+    return {
+        'name': place['name'], 'address': place['street'], 'city': place['city'], 'state': 'WI',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': visit['date'], 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [],
+        'inspection_type': visit['type'], 'results': visit['result'],
+        'source': MDN_SOURCE, 'source_url': MDN_SEARCH_PAGE, 'source_id': f"mdn_{visit['id']}",
+        'metro': 'Madison', 'facility_type': place['type'], 'facility_kind': place['kind'],
+    }
+
+
+def _mdn_graded(place, visit, rows, priority_rows, closed=False):
+    """The record of a graded visit: 100 - 5P - 2PF - C, each title once; a
+    suspension capped at MDN_CLOSED_CAP."""
+    lines, pv, pfv, cv = _mdn_lines(rows, priority_rows)
+    score = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    rec = _mdn_base(place, visit)
+    if closed:
+        score, rec['results'] = min(score, MDN_CLOSED_CAP), 'Closed'
+    rec.update({'risk_score': score, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                'core_violations': cv, 'total_violations': len(lines), 'violations': lines})
+    return rec
+
+
+def _mdn_followup(place, visit, status):
+    rec = _mdn_base(place, visit)
+    rec.update({'results': 'Cleared to reopen' if status == REOPENING_STATUS else 'Violations corrected',
+                'followup_status': status})
+    return rec
+
+
+def _mdn_row_key(title, raw):
+    return MDN_NOT_CORRECTED_RE.sub('', title).strip(), (raw or '').strip()
+
+
+def _mdn_own_rows(rows, before):
+    """(the rows of a visit that are its own, how many it copies) given the
+    rows of the visit listed before it. The department's system files the
+    previous inspection's violations under the next one word for word, and
+    the inspector writes what is seen now as new rows (a finding seen again
+    in the same words is then on the page twice, and one of the two stays).
+    """
+    left = collections_Counter(_mdn_row_key(t, b) for t, b in before or ())
+    own, copied = [], 0
+    for title, raw in rows or ():
+        key = _mdn_row_key(title, raw)
+        if left[key] > 0:
+            left[key] -= 1
+            copied += 1
+        else:
+            own.append((title, raw))
+    return own, copied
+
+
+def _mdn_place_records(visits, place, start, until, read, skipped):
+    """(records, [(date, inspection id, why)] unread) of one licence's
+    visits, oldest first. `read(visit, want_rows)` answers _mdn_visit's
+    tuple or raises _MdnUnread; visits in [start, until] are read, and the
+    visit before each graded one (its rows are taken out, _mdn_own_rows).
+    `skipped` counts what is left out and why."""
+    out, lost, closed = [], [], False
+    for at, visit in enumerate(visits):
+        wanted = start <= visit['date'] <= until
+        routine = bool(MDN_VISIT_ROUTINE_RE.match(visit['type']))
+        followup = bool(MDN_VISIT_REINSPECTION_RE.match(visit['type']))
+        suspended = bool(MDN_RESULT_SUSPENSION_RE.search(visit['result']))
+        no_more = bool(MDN_RESULT_NO_REINSPECTION_RE.match(visit['result']))
+        was_closed = closed
+        if suspended:
+            closed = True
+        elif routine or followup:
+            closed = False
+        if not wanted:
+            continue
+        try:
+            if suspended and was_closed:
+                skipped['a visit that found the place still closed'] += 1
+            elif suspended or routine:
+                (_n_pri, n_all), rows, pri = read(visit, True)
+                before = read(visits[at - 1], True)[1] if at and n_all else ()
+                own, copied = _mdn_own_rows(rows, before)
+                if copied:
+                    skipped['rows copied from the visit before (not counted again)'] += copied
+                if suspended:
+                    if not routine and not own:
+                        own = rows          # the items a re-inspection still lists
+                    said = ' '.join(_mdn_text(b) for _t, b in rows)
+                    if not (CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said)):
+                        out.append(_mdn_graded(place, visit, own, pri, closed=True))
+                    elif routine:
+                        out.append(_mdn_graded(place, visit, own, pri))
+                    else:
+                        skipped['a closure for a fire or building work'] += 1
+                elif not own and not no_more:
+                    skipped['a routine visit that lists nothing of its own and requires a re-inspection'] += 1
+                else:
+                    out.append(_mdn_graded(place, visit, own, pri))
+            elif followup and was_closed:
+                out.append(_mdn_followup(place, visit, REOPENING_STATUS))
+            elif followup and no_more:
+                (_n_pri, n_all), _rows, _pri = read(visit, False)
+                if n_all:
+                    skipped['a re-inspection that still lists items'] += 1
+                else:
+                    out.append(_mdn_followup(place, visit, 'violations_corrected'))
+            elif followup:
+                skipped['a re-inspection that requires another'] += 1
+            else:
+                skipped['a pre-inspection or other visit'] += 1
+        except _MdnUnread as e:
+            lost.append((visit['date'], visit['id'], str(e)))
+    return out, lost
+
+
+def fetch_madison_wi(since_date=None, limit=None):
+    """
+    Fetch food inspections of Madison and Dane County WI (see the section
+    notes). Window: since_date, never later than MDN_REREAD_DAYS ago; test
+    mode MDN_TEST_PLACES places over MDN_TEST_WINDOW_DAYS; no since and no
+    limit from MDN_HISTORY_START, which no window starts before. A backfill
+    chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=MDN_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=MDN_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = MDN_HISTORY_START
+    start = max(start, MDN_HISTORY_START)
+    until = _backfill_until('MDN') or '9999-12-31'
+    log.info(f"Fetching {MDN_GROUP} data (since={start}, until={until}, limit={limit})")
+    try:
+        rows = _mdn_list_rows(_MdnSession().search('%'))
+    except _MdnUnread as e:
+        _hold_window_start(MDN_SOURCE, start, key='list')
+        _set_group_status(MDN_GROUP, 'error', f'the establishment list was not read ({e})')
+        return []
+    if len(rows) < MDN_MIN_ROWS:
+        raise RuntimeError(f"{MDN_GROUP}: the establishment list has {len(rows)} rows (expected {MDN_MIN_ROWS}+)")
+    todo, listed = [], collections_Counter()
+    for row in rows:
+        why = _mdn_ships(row['listed'], row['type'])
+        if not why and not (row['street'] and row['city']):
+            why = 'no street or town'
+        if why:
+            listed[why] += 1
+            continue
+        row['kind'] = _mdn_kind(row['listed'])
+        if _kinds_only() and not row['kind']:
+            continue
+        terms = _mdn_terms(row['listed'])
+        if not terms:
+            listed['a name no search can ask for'] += 1
+            continue
+        row['term'] = terms[0]
+        todo.append(row)
+    todo.sort(key=lambda r: (r['term'].lower(), r['id']))
+    if limit:
+        step = max(1, len(todo) // MDN_TEST_PLACES)
+        todo = todo[::step][:MDN_TEST_PLACES]
+    groups = defaultdict(list)
+    for row in todo:
+        groups[row['term'].lower()].append(row)
+
+    local = threading.local()
+
+    def read_place(place):
+        """(records, unread visits, Counter of visits left out) of a place."""
+        if getattr(local, 's', None) is None:
+            local.s = _MdnSession()
+        sess = local.s
+        hist, stored = _mdn_open_place(sess, place)
+        place = dict(place, name=_mdn_name(stored))
+        state = {'hist': hist, 'stale': False, 'rows': {}}
+
+        def read(visit, want_rows):
+            if visit['id'] in state['rows']:
+                return state['rows'][visit['id']]
+            if state['stale']:
+                # A failed postback leaves the session on an unknown page.
+                local.s = _MdnSession()
+                state['hist'], _stored = _mdn_open_place(local.s, place)
+                state['stale'] = False
+            try:
+                got = _mdn_visit(local.s, state['hist'], visit, want_rows)
+            except _MdnUnread:
+                state['stale'] = True
+                raise
+            if want_rows:
+                state['rows'][visit['id']] = got
+            return got
+
+        skipped = collections_Counter()
+        records, lost = _mdn_place_records(_mdn_history(hist), place, start, until, read, skipped)
+        return records, lost, skipped
+
+    def read_group(places):
+        out = []
+        for place in places:
+            if _past_deadline():
+                out.append((place, None, 'deadline'))
+                continue
+            got, why = None, ''
+            for attempt in range(2):
+                try:
+                    got = read_place(place)
+                    break
+                except _MdnUnread as e:
+                    local.s, why = None, str(e)
+                    if why == 'no search lists it' or _past_deadline():
+                        break
+                    time.sleep(5)
+            out.append((place, got, why))
+        return out
+
+    with ThreadPoolExecutor(max_workers=MDN_WORKERS) as pool:
+        answers = [a for group in pool.map(read_group, [groups[k] for k in sorted(groups)]) for a in group]
+
+    results, failed, lost_all = [], [], []
+    skipped = collections_Counter()
+    for place, got, why in answers:
+        if got is None:
+            failed.append((place['id'], why))
+            continue
+        records, lost, left = got
+        results.extend(records)
+        lost_all.extend(lost)
+        skipped.update(left)
+    cut = sum(1 for _, why in failed if why == 'deadline')
+    if cut:
+        _hold_window_start(MDN_SOURCE, start, counted=False, key='cut')
+    for ident, why in failed:
+        if why != 'deadline':
+            _hold_window_start(MDN_SOURCE, start, counted=True, key=f'place:{ident}')
+    for day, ident, _why in lost_all:
+        _hold_freshness(MDN_SOURCE, day, counted=not _past_deadline(), key=f'visit:{ident}')
+    reasons = collections_Counter(why for _, why in failed if why != 'deadline')
+    reasons.update(why for _d, _i, why in lost_all)
+    log.info(f"  {MDN_GROUP}: {len(rows)} establishments listed ({dict(listed)}), {len(todo)} opened; "
+             f"left out {dict(skipped)}; unread {dict(reasons.most_common(8))}")
+    unread = len(failed) - cut
+    if unread >= MDN_UNREAD_ERROR_MIN and unread * 2 > len(todo):
+        raise RuntimeError(f"{MDN_GROUP}: {unread} of {len(todo)} establishments unread; the site changed")
+    if failed or lost_all:
+        _set_group_status(MDN_GROUP, 'skipped' if cut == len(failed) and not lost_all else 'error',
+                          f"{len(failed)} establishments not opened ({cut} cut by the deadline), "
+                          f"{len(lost_all)} inspections unread")
+    best = {}
+    for rec in results:
+        best[rec['source_id']] = rec
+    results = sorted(best.values(), key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(results) > limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not lost_all and until > now.strftime(fmt):
+        _note_source_lag(MDN_GROUP, newest_date)
+    log.info(f"{MDN_GROUP}: {len(results)} inspections and follow-ups (newest {newest_date or 'none'})")
+    return results
+
+
 # ─── ARKANSAS (ADH Food Protection public inspection search, statewide) ──────
 # The Arkansas Department of Health inspects every food establishment in the
 # state (no local health departments do). Its public search
@@ -53026,7 +53930,10 @@ def write_records_json(all_inspections, output_path):
 def read_records_json(paths):
     """Load inspection records written by write_records_json (any number of
     files; a file may be gzipped). Each record must carry the fetcher
-    contract's identity and date keys or the file is refused."""
+    contract's identity and date keys or the file is refused. An ungraded
+    follow-up (a reopening clearance, a visit that found everything
+    corrected) carries no score: until 2026-12-12 it was refused here, so a
+    run that shipped one could not be merged again from its records."""
     records = []
     for path in paths:
         opener = gzip.open if str(path).endswith('.gz') else open
@@ -53039,7 +53946,8 @@ def read_records_json(paths):
                     or not all(isinstance(rec.get(k), str) for k in ('name', 'address', 'city', 'state', 'source'))
                     or not rec['name'] or not rec['source']
                     or not sane_inspection_date(rec.get('inspection_date'))
-                    or not isinstance(rec.get('risk_score'), (int, float)) or isinstance(rec.get('risk_score'), bool)
+                    or not (isinstance(rec.get('risk_score'), (int, float)) and not isinstance(rec.get('risk_score'), bool)
+                            or rec.get('risk_score') is None and rec.get('followup_status') in FOLLOWUP_STATUSES)
                     or not isinstance(rec.get('violations'), list)):
                 raise ValueError(f"{path}: record {i} is not a complete inspection record")
         log.info(f"Loaded {len(data)} inspection records from {path}")
@@ -53740,7 +54648,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 
 # Sources whose reopening rows have no page of their own: the follow-up links
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
-FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL})
+FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE})
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -55158,6 +56066,7 @@ def main():
             (('santacruz', 'santacruzca', 'watsonville'), SCZ_GROUP, fetch_santa_cruz),
             (('washoe', 'reno'), WASH_GROUP, fetch_washoe),
             (('denver',), DNV_GROUP, fetch_denver),
+        (('madison', 'danecounty'), MDN_GROUP, fetch_madison_wi),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
