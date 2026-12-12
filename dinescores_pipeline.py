@@ -39839,6 +39839,316 @@ def fetch_burleson(since_date=None, limit=None, until_date=None):
     return results
 
 
+# ─── FLOWER MOUND, TX (the town's monthly score report) ──────────────────────
+# The Town of Flower Mound's Environmental Health Services inspects every food
+# establishment in town (Denton County's program does not reach it; the five
+# 'Flower Mound' records before 2026-12 were Tarrant County's temporary event
+# vendors). The Food Inspections page (FMD_PAGE) links one PDF, rebuilt at
+# the start of each month ("December-2026-Food-Scores" at
+# /DocumentCenter/View/<id>: the id changes with every rebuild, so the link
+# is read from the page each run). robots.txt asks for ten seconds between
+# requests (FMD_DELAY): a run is two requests.
+# The report is SQL Server Reporting Services output whose Identity-H fonts
+# carry ToUnicode maps, which `_oc_pdf_text_rows` reads as it stands. Every
+# licensed establishment is a block (394 on 2026-12-01): name, street,
+# licence number ('FE17-2908', one per permit) and its last four visits, each
+# a type ('FE INSPECTION', thrice 'FOOD INSPECTION'), a date (M/D/YYYY) and
+# the town's 0-100 score (the Texas form's demerits "translated into a raw
+# score 100 point system", the page says: 100 - demerits). No town (every
+# record is Flower Mound), no ZIP, no point (geocoded), no findings.
+# A score cell can hold words instead, wrapped over two lines: 'PASSED' and
+# 'FOLLOW UP' (re-checks with no score), 'NEW FOOD ESTABLISHMENT' and
+# 'PREOPENING' (the visit before opening), 'CHANGED OWNERSHIP', 'CLOSED FOR
+# SEASON', 'NOT OPERATING', 'Temporarily closed' (nobody to inspect) and
+# twice 'IMMINENT HEALTH HAZARD OBSERVED' (2026-03-18, a café reinspected at
+# 95 the next day; 2026-10-29, a child care centre). None ships: only a
+# number is a score, and grading an unscored hazard visit is a policy call
+# not made (FMD_UNSCORED_RE; an unknown word is logged and counted).
+# Cells wrap: SSRS breaks a line after a space or a hyphen and keeps it, so
+# a name's lines join with '' ('7-ELEVEN #36315' + 'A'). Columns are placed
+# from each block's own header row. A store's departments share its id
+# ('KROGER #456 - BAKERY', '- DELI', '- PRODUCE' ship as 'Kroger #456';
+# its Starbucks and sushi counters keep their names); concessions, vending
+# canteens, fuel centres, pharmacies and church halls go by name; schools,
+# child care, care homes and the two hospitals ship tagged.
+# The whole report is read every run and the visits dated in the window
+# ship, never later than FMD_REREAD_DAYS ago (a visit reaches the report at
+# the next monthly rebuild). Nothing is held: a report under
+# FMD_MIN_PLACES blocks, more than FMD_UNREAD_MAX blocks that do not read
+# (no name, street or licence) or a visit with no readable date raises.
+FMD_GROUP = 'Flower Mound TX'
+FMD_SOURCE = 'Town of Flower Mound Environmental Health Services'
+FMD_BASE = 'https://www.flowermound.gov'
+FMD_PAGE = FMD_BASE + '/380/Food-Inspections'
+FMD_DELAY = 10.0                   # robots.txt Crawl-delay
+FMD_HISTORY_START = '2020-01-01'
+FMD_REREAD_DAYS = 75
+FMD_TEST_WINDOW_DAYS = 120
+FMD_MIN_PLACES = 250               # 394 blocks on 2026-12-01
+FMD_UNREAD_MAX = 10
+FMD_LINK_RE = re.compile(
+    r'<a\b[^>]*href="(?P<href>(?:https://www\.flowermound\.gov)?/DocumentCenter/View/\d+[^"]*)"[^>]*>'
+    r'(?P<text>(?:(?!</a>).){0,3000}?)</a>', re.I | re.S)
+FMD_LICENCE_RE = re.compile(r'^FE[- ]?\d{2}-?\d{3,5}$', re.I)
+FMD_DATE_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{4})$')
+FMD_UNSCORED_RE = re.compile(
+    r'^(?:passed|follow ?up|new food establishment|pre-?opening|changed ownership|'
+    r'clos(?:ed)?(?: for (?:the )?season| on weekdays| due to covid)|not operating|temporarily closed|'
+    r'immin[ae]n?t health hazard observed)$', re.I)
+FMD_DEPARTMENT_RE = re.compile(
+    r'\s*-\s*(?:bakery|deli|grocery(?: store)?|general store|produce|store|bulk foods|'
+    r'meat(?: (?:and|&) seafood)?(?: market)?|seafood)\s*$', re.I)
+FMD_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:concessions?|canteen|fuel (?:center|station)|vending|mobile|food ?trucks?|catering|temporary|'
+    r"cvs|walgreens?|break ?room|church(?!'?s\b)|parish hall)\b", re.I)
+
+
+def _fmd_get(session, url, binary=False):
+    for attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(FMD_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+        except requests.RequestException:
+            time.sleep(FMD_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _fmd_report_url(page):
+    """The report's address from the Food Inspections page: the Document
+    Center link whose text names the inspection scores."""
+    for m in FMD_LINK_RE.finditer(page or ''):
+        text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group('text'))).split())
+        if re.search(r'inspection scores?', text, re.I) or re.search(r'food-scores', m.group('href'), re.I):
+            href = html_lib.unescape(m.group('href'))
+            return href if href.startswith('http') else FMD_BASE + href
+    return None
+
+
+def _fmd_join(runs):
+    """A wrapped cell's runs (y, x, text), top line first, left to right,
+    joined as SSRS laid them out (each line keeps its breaking space)."""
+    lines = []
+    for y, x, t in sorted(runs, key=lambda r: (-r[0], r[1])):
+        if lines and abs(lines[-1][0] - y) <= 3:
+            lines[-1][1].append((x, t))
+        else:
+            lines.append([y, [(x, t)]])
+    return ' '.join(''.join(''.join(t for _, t in sorted(parts)) for _, parts in lines).split())
+
+
+def _fmd_blocks(pages):
+    """The report's pages (from `_oc_pdf_text_rows`) -> (report date, [block]),
+    a block {'name', 'address', 'licence', 'visits': [{'type', 'date',
+    'result'}]} with the raw strings. Raises when no block header is found."""
+    report_date, blocks, cur = '', [], None
+    for page in pages:
+        for row in page:
+            texts = [t for _, _, _, t in row]
+            first = texts[0].strip() if texts else ''
+            if first.startswith('FOOD ESTABLISHMENT INSPECTION REPORT') or first == 'AS OF':
+                for t in texts:
+                    m = FMD_DATE_RE.match(t.strip())
+                    if m and not report_date:
+                        report_date = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+                continue
+            head = {t.strip(): x for _, x, b, t in row if b}
+            if 'ESTABLISHMENT' in head and 'SCORE' in head:
+                cur = {'cols': (head.get('TYPE OF INSPECTION', 200), head.get('DATE OF INSPECTION', 345),
+                                head['SCORE']),
+                       'runs': [], 'labels': {}}
+                blocks.append(cur)
+                continue
+            if cur is None:
+                continue
+            for y, x, b, t in row:
+                if b and t.strip() in ('LOCATION ADDRESS', 'LICENSE NUMBER'):
+                    cur['labels'][t.strip()] = y
+                elif not b and t.strip():
+                    cur['runs'].append((y, x, t))
+    if not blocks:
+        raise RuntimeError(f'{FMD_GROUP}: no establishment block in the report (layout changed); not shipping')
+    out = []
+    for blk in blocks:
+        type_x, date_x, score_x = blk['cols']
+        addr_y = blk['labels'].get('LOCATION ADDRESS')
+        lic_y = blk['labels'].get('LICENSE NUMBER')
+        fields = {'name': [], 'address': [], 'licence': []}
+        lines = []
+        for y, x, t in blk['runs']:
+            if x < type_x - 5:
+                if addr_y is None or lic_y is None:
+                    continue
+                key = 'name' if y > addr_y + 2 else 'address' if y > lic_y + 2 else 'licence'
+                fields[key].append((y, x, t))
+                continue
+            col = 'type' if x < date_x - 5 else 'date' if x < score_x - 40 else 'result'
+            if lines and abs(lines[-1][0] - y) <= 3:
+                lines[-1][1].setdefault(col, []).append((y, x, t))
+            else:
+                lines.append([y, {col: [(y, x, t)]}])
+        visits = []
+        for _, cells in sorted(lines, key=lambda ln: -ln[0]):
+            cell = {k: _fmd_join(v) for k, v in cells.items()}
+            if cell.get('date'):
+                visits.append({'type': cell.get('type', ''), 'date': cell['date'], 'result': cell.get('result', '')})
+            elif visits:                          # a wrapped type or result cell
+                for k in ('type', 'result'):
+                    if cell.get(k):
+                        visits[-1][k] = ' '.join((visits[-1][k] + ' ' + cell[k]).split())
+            else:
+                visits.append({'type': cell.get('type', ''), 'date': '', 'result': cell.get('result', '')})
+        out.append({k: _fmd_join(v) for k, v in fields.items()} | {'visits': visits})
+    return report_date, out
+
+
+def _fmd_name(raw):
+    """'KROGER #456 - BAKERY' -> 'Kroger #456'; 'SONIC DRIVE - IN # 3967' ->
+    'Sonic Drive-In #3967'; 'PHAM EATERIES DBA MAHA THAI' -> 'Maha Thai'."""
+    s = ' '.join((raw or '').split())
+    s = _sheet_trade_name(s)
+    s = re.sub(r'(?i)\bdrive\s*-\s*in\b', 'DRIVE-IN', s)
+    s = re.sub(r'#\s+(?=\d)', '#', s)
+    s = re.sub(r'(?<=\w)- (?=\w)', ' - ', s)              # 'MARKET STREET- PRODUCE'
+    s = FMD_DEPARTMENT_RE.sub('', s)
+    if sum(c.isupper() for c in s) > 2 * sum(c.islower() for c in s):
+        s = s.upper()                                     # 'Circle R RANCH - CHISHOLM KITCHEN'
+    return re.sub(r"\bMc([a-z])", lambda m: 'Mc' + m.group(1).upper(), _wm_title(s))
+
+
+def fetch_flower_mound(since_date=None, limit=None):
+    """
+    Fetch the Town of Flower Mound's food inspection scores from its monthly
+    report (see the section notes): the whole report every run, the visits
+    dated in the window shipped. With a since_date the window never starts
+    later than FMD_REREAD_DAYS ago; without one, the last
+    FMD_TEST_WINDOW_DAYS when `limit` is set (test mode), else every visit
+    since FMD_HISTORY_START. Oldest first; `limit` keeps the newest.
+    """
+    requested = str(since_date)[:10] if since_date else None
+    today = datetime.now().strftime('%Y-%m-%d')
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=FMD_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=FMD_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else FMD_HISTORY_START)
+    since = max(since, FMD_HISTORY_START)
+    log.info(f"Fetching {FMD_GROUP} data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(FMD_GROUP, 'skipped', 'fetch deadline reached before the report was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _fmd_get(s, FMD_PAGE)
+    if not page:
+        raise RuntimeError(f'{FMD_GROUP}: the Food Inspections page did not answer; not shipping')
+    url = _fmd_report_url(page)
+    if not url:
+        raise RuntimeError(f'{FMD_GROUP}: no inspection scores link on the page (layout changed); not shipping')
+    pdf = _fmd_get(s, url, binary=True)
+    if not pdf:
+        raise RuntimeError(f'{FMD_GROUP}: the score report ({url}) did not download; not shipping')
+    report_date, blocks = _fmd_blocks(_oc_pdf_text_rows(pdf))
+    if len(blocks) < FMD_MIN_PLACES:
+        raise RuntimeError(f'{FMD_GROUP}: only {len(blocks)} establishments in the report '
+                           f'(under {FMD_MIN_PLACES}); not shipping')
+    built, seen, newest = [], set(), ''
+    skipped, unread, unknown = defaultdict(int), [], defaultdict(int)
+    for blk in blocks:
+        licence = re.sub(r'\s+', '', blk['licence'])
+        if not blk['name'] or not blk['address'] or not FMD_LICENCE_RE.match(licence):
+            unread.append(blk['name'] or blk['licence'] or '?')
+            continue
+        for v in blk['visits']:
+            m = FMD_DATE_RE.match(v['date'])
+            if not m:
+                raise RuntimeError(f"{FMD_GROUP}: a visit of {blk['name']!r} has no readable date "
+                                   f"({v!r}); not shipping")
+            try:
+                day = datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+            except ValueError:
+                skipped['impossible date'] += 1
+                continue
+            if day > today:
+                skipped['date in the future (typing slip)'] += 1
+                continue
+            newest = max(newest, day)
+            result = v['result']
+            if not re.fullmatch(r'\d{1,3}', result) or int(result) > 100:
+                if FMD_UNSCORED_RE.match(result):
+                    skipped[f'not scored ({result.lower()})'] += 1
+                else:
+                    unknown[result] += 1
+                continue
+            if day < since:
+                continue
+            name = _fmd_name(blk['name'])
+            address = _wm_address(blk['address'])
+            if FMD_EXCLUDED_NAME_RE.search(name) or SGN_EXCLUDED_NAME_RE.search(name):
+                skipped['concession, canteen or shop (by name)'] += 1
+                continue
+            kind = institution_kind(name, state='TX')
+            if institution_excluded(name) or (not kind and _tx_score_only_institutional(name)):
+                skipped['jail, pantry or concession stand'] += 1
+                continue
+            score = int(result)
+            rid = make_restaurant_id(name, address, 'Flower Mound')
+            if (licence, day, score) in seen:
+                skipped['the same visit listed twice'] += 1
+                continue
+            seen.add((licence, day, score))
+            rec = {
+                'name': name,
+                'address': address,
+                'city': 'Flower Mound',
+                'state': 'TX',
+                'zip': '',
+                'latitude': None,
+                'longitude': None,
+                'inspection_date': day,
+                'original_score': score,
+                'risk_score': score,
+                'priority_violations': 0,
+                'priority_foundation_violations': 0,
+                'core_violations': 0,
+                'total_violations': 0,
+                'violations': [],
+                'inspection_type': 'Inspection',
+                'results': f'Score {score}',
+                'source': FMD_SOURCE,
+                'source_url': FMD_PAGE,                 # the report's address changes monthly
+                'source_id': f"fmd_{licence.upper()}_{day.replace('-', '')}",
+                'metro': 'DFW',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            built.append((licence, day, (score,), rec))
+    if len(unread) > FMD_UNREAD_MAX:
+        raise RuntimeError(f'{FMD_GROUP}: {len(unread)} establishment blocks do not read '
+                           f'(e.g. {unread[:3]}); not shipping')
+    if unread:
+        log.warning(f"  {FMD_GROUP}: {len(unread)} blocks without a name, street or licence: {unread}")
+    if unknown:
+        log.warning(f"  {FMD_GROUP}: visit results that are not a score or a known word: {dict(unknown)}")
+        skipped['unknown result'] += sum(unknown.values())
+    if skipped:
+        log.info(f"  {FMD_GROUP}: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(FMD_GROUP, newest)
+    log.info(f"{FMD_GROUP}: {len(records)} inspections of {len(blocks)} establishments "
+             f"(report as of {report_date or 'n/a'}, newest visit {newest or 'n/a'})")
+    return records
+
+
 # ─── SUGAR LAND, TX ──────────────────────────────────────────────────────────
 # The City of Sugar Land inspects its own food businesses (Fort Bend County's
 # source covers the county outside it) and posts one PDF table a quarter on
@@ -45046,6 +45356,7 @@ def main():
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
             (('brazos', 'bryan', 'collegestation'), BRZ_GROUP, fetch_brazos),
             (('burleson',), BUR_GROUP, fetch_burleson),
+            (('flowermound',), FMD_GROUP, fetch_flower_mound),
             (('sugarland',), SGL_GROUP, fetch_sugar_land),
             (('beaumont', 'beaumonttx'), BMT_GROUP, fetch_beaumont),
             (('mendocino',), MENDO_GROUP, fetch_mendocino),

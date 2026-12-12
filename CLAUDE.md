@@ -129,6 +129,7 @@ and New Braunfels, Seguin, Rowlett and Nacogdoches TX (each city's
 scores, since 2026-12-11)
 and Burleson TX (the city's report PDFs, since 2026-12-12; Joshua and
 Alvarado addresses on its edge)
+and Flower Mound TX (the town's monthly score report, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -275,7 +276,7 @@ Cloudflare Pages builds on deploy, serves public/
   before their lines were). For a department that publishes scores only
   (Arlington, El Paso, Williamson County, Waco, Denton, Lewisville, San
   Bernardino County, Alabama, Albuquerque, Somerset County NJ, New
-  Braunfels, Seguin, Rowlett, Nacogdoches, Louisville outside its failed inspections) the note says the department does not
+  Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
   (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
@@ -4151,6 +4152,37 @@ read yet. The ones worth building next:
   older layout and are not read. Sample (2026-12-12, 2024-2026 routine
   reports): 178 read, 2 old-layout unread; A 169, B 8, F 1 (the closure).
   Tests: `tests/test_burleson.py`.
+- **Flower Mound TX publishes one PDF a month: each place's last four
+  scores.** `fetch_flower_mound` (`FMD_`, group 'Flower Mound TX', slug
+  `flowermound`, Sundays, 2026-12-12) reads the Food Inspections page
+  (www.flowermound.gov/380; robots.txt asks 10 s between requests,
+  `FMD_DELAY`) for the link whose text names the inspection scores, then the
+  report it points to (`/DocumentCenter/View/<id>`, a new id every monthly
+  rebuild, so the link is never stored). The report is SSRS output whose
+  Identity-H fonts carry ToUnicode maps; `_oc_pdf_text_rows` reads it as it
+  stands. Each establishment is a block (394 on 2026-12-01): name, street,
+  licence ('FE17-2908') and its last four visits (type, M/D/YYYY date, the
+  town's 0-100 score, 100 - the Texas form's demerits). `_fmd_blocks` places
+  the columns from each block's own header row and joins a wrapped cell's
+  lines with '' (SSRS keeps the breaking space: '7-ELEVEN #36315' + 'A'). A
+  score cell holding words ships nothing (`FMD_UNSCORED_RE`: follow-ups,
+  'PASSED', pre-opening and new-establishment visits, changed ownership,
+  closed for the season, and twice 'IMMINENT HEALTH HAZARD OBSERVED', left
+  unscored: grading it would be the owner's call); an unknown word is
+  counted and logged. A store's departments share its id (`FMD_DEPARTMENT_RE`:
+  'Kroger #456 - Bakery' ships as 'Kroger #456'; its Starbucks and sushi
+  counters keep their names); concessions, canteens, fuel centres,
+  pharmacies and church halls go by name, schools, child care, care homes
+  and hospitals ship tagged. No town, ZIP or point: every record is Flower
+  Mound, metro 'DFW', geocoded. Score only: the card links the town's open
+  records portal (`src/detailsRequest.js`) and the page is in
+  `SEARCH_PAGES`. The whole report is read every run and visits in the
+  window ship, never later than `FMD_REREAD_DAYS` (75) ago, from
+  `FMD_HISTORY_START` (2020); nothing is held. Under `FMD_MIN_PLACES`
+  blocks, more than `FMD_UNREAD_MAX` blocks with no name, street or licence,
+  or a visit with no readable date raises. First read: 1,312 inspections at
+  329 places (nearly all 2024-2026), A 1,225, B 82, C 5. Tests:
+  `tests/test_flower_mound.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail

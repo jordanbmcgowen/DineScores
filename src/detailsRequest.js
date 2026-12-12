@@ -102,6 +102,14 @@ export const DETAILS_SOURCES = [
     url: 'https://nacogdochestx.justfoia.com/publicportal/home/newrequest',
   },
   {
+    sources: ['Town of Flower Mound Environmental Health Services'],
+    urlPrefix: 'https://www.flowermound.gov/380/',
+    how: 'request',
+    agency: 'the Town of Flower Mound',
+    channel: 'an open records request',
+    url: 'https://flowermoundtx.justfoia.com/publicportal/home/newrequest',
+  },
+  {
     sources: ['San Bernardino County Environmental Health Services'],
     urlPrefix: 'https://ehscsp.dph.sbcounty.gov/',
     how: 'request',
