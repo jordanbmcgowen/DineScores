@@ -159,6 +159,8 @@ visit, since 2026-12-12)
 and San Patricio County TX (Portland, Aransas Pass, Sinton, Ingleside,
 Mathis, Odem, Taft; the county's monthly report PDF, since 2026-12-12)
 and Corinth TX (the city's yearly score PDF, since 2026-12-12)
+and Hardin County TX (Silsbee, Lumberton, Kountze, Sour Lake; the county's
+monthly report PDFs, dated to the month, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4106,6 +4108,56 @@ read yet. The ones worth building next:
   read (the 2025 file, posted 2026-03-23): 92 inspections at 47 places, A
   91, B 1. Tests: `tests/test_corinth.py` (a synthetic PDF with an inline
   descendant font).
+- **Hardin County TX posts one free-text PDF a month: a paragraph per
+  inspection, the county's score in the words, no day.** `fetch_hardin`
+  (`HDN_`, group 'Hardin County TX', slug `hardincounty`, Sundays,
+  2026-12-12) reads Hardin County Health Services' Health Inspections page
+  (www.hardincountytx.gov/page/Health.Inspections, no robots.txt) for the
+  report links (`/upload/page/0130/<file>.pdf`; the month and year are read
+  from the file name, `_hdn_reports`), then the reports whose month ends in
+  the window (from January 2025; never later than `HDN_REREAD_DAYS`, 75,
+  ago). Each report is a Word print typed four ways over the months
+  (bulleted 2025 paragraphs with the findings as a comma list, sentences
+  from August 2025, no bullets from March 2026, the findings as indented
+  bullets from September 2026): '<name> – <street>, <town>[, TX] – Earned a
+  score of N. <the inspector's findings>' ('Scored a 96', 'earned a perfect
+  score of 100'). `_hdn_lines` joins Sugar Land's runs (`_sgl_page_runs`)
+  into lines and maps a font's WinAnsi bytes 0x80-0x9f to cp1252 when it
+  has no ToUnicode map; `_hdn_entries` groups lines into paragraphs (a
+  bullet, a blank line or a head line '<name> – <number>' starts one; an
+  indented bullet is a finding, or a later re-inspection's score: 'A
+  reinspection was conducted at a later date ... 98' ships as its own
+  Re-Inspection record). A paragraph needs exactly one score; none or two
+  is skipped and counted. The report ends with the department's staff
+  names, titles, e-mail addresses and phone: a block holding an e-mail
+  address or a phone number is never read, e-mail addresses are cut from
+  findings, and the records link the county's page, never the file (file
+  names carry a staff name; `SEARCH_PAGES`). The town is the address's
+  last town word (`HDN_TOWNS`, its ZIP the town's; 'Batson Prairie Rd' is
+  a street), 'LHS' is Lumberton. A paragraph with no town or no street
+  takes it from another paragraph (same house number and street, or the
+  one place of that name); with none or two it is skipped. Store
+  departments ('produce dept - 100') are the store; '(Re-Inspection)'
+  makes a re-inspection. 'Imminent Health Hazard Closure' caps at 65 and
+  ships 'Closed' (at 65 when no score is printed), unless it is a fire or
+  building closure with no hazard (`CCEH_NOT_HEALTH_RE`); a door's "proper
+  closure" is not one. A paragraph printed twice ships once. A place's
+  spellings across months (one town and house number, names alike,
+  `_hdn_same_place`: 'Soda Go' / 'SodaGo', two schools of one level) take
+  the newest month's name and street. Records are dated on the month's
+  last day (today if sooner) and `src/datePrecision.js` shows the month
+  alone. The score ships as the county's (`SOURCE_TIER_SOURCES`); the
+  findings are the inspector's words split into sentences, so recorded
+  droppings reach the text rule. Commissaries, hotels, food trucks, ball
+  park concessions and the shops `_citytbl_name_ships` drops go by name
+  (a curly apostrophe is straightened first: Church's Chicken is not a
+  church); schools, child care and care homes ship tagged (`HDN_KINDS`).
+  No point (geocoded), `metro` ''. A report that does not download or reads
+  no paragraph holds its month and turns the group red; fewer than
+  `HDN_MIN_LINKS` (6) reports linked raises. First read (21 reports,
+  January 2025 to September 2026): 503 inspections at 250 places, A 451,
+  B 40, C 9, F 3 (by score); 107 school, child care or care home kitchens.
+  Tests: `tests/test_hardin.py` (synthetic PDFs, made-up places).
 - **Brazos County TX (Bryan, College Station) is an Inspect2Go portal with
   no date filter: every run lists every permit, then opens one report PDF
   per routine visit.** `fetch_brazos` (`BRZ_`, group 'Brazos County TX',

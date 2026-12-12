@@ -2069,6 +2069,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # 0-100 score beside the inspector's findings; a keyword tier only
     # labels a line: never re-tiered or re-scored.
     'City of Huntsville Health Inspections',
+    # Hardin County TX (2026-12-12): the county's monthly reports print its
+    # own 0-100 score beside the inspector's findings; a keyword tier only
+    # labels a line: never re-tiered or re-scored.
+    'Hardin County Health Services',
     # Sugar Land TX (2026-12-11): the city's quarterly table prints its own
     # 0-100 score beside the cited sections; the Food Code tier only labels
     # a line: never re-tiered or re-scored.
