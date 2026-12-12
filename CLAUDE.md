@@ -135,6 +135,8 @@ and Farmers Branch TX (the city's public score report, since 2026-12-12)
 and Santa Cruz County CA (Santa Cruz, Watsonville, Capitola, Scotts Valley,
 Aptos; the county's report PDFs, since 2026-12-12)
 and San Angelo TX (the city's monthly grade list, since 2026-12-12)
+and Midland TX (the Health Department's Inspect2Go report PDFs, since
+2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4341,6 +4343,44 @@ read yet. The ones worth building next:
   an archived month that does not download is skipped. First read (nine
   lists, since 2024-01): 1,367 inspections at 509 places, A 1,309, B 42,
   C 14, F 2. Tests: `tests/test_san_angelo.py`.
+- **Midland TX is Brazos's Inspect2Go form plus the inspector's words by
+  item; only routine visits in the city ship.** `fetch_midland` (`MDL_`,
+  group 'Midland TX', slug `midland`, Sundays, 2026-12-12) reads
+  midland.inspect2go33.com (live since February 2026, no robots.txt, no
+  session): `GetAllPublicFacilities?ApplicationType=RF` lists every retail
+  food record (~1,090), `GetAllPublicInspections?id=` a record's visits and
+  `GetInspectionPdf?id=<record>&iId=<visit>` the report. The listing and the
+  visit rows carry the owner's name and e-mail and the inspector's name:
+  never kept. Page 1 is Brazos's Texas 47-item form, read by `_brz_report`
+  (it now takes `pages=` so a report is parsed once): the date and score
+  must be the listed ones and the cited items' 3 / 2 / 1 points must add up
+  to 100 - the score. Page 2's "OBSERVATIONS AND CORRECTIVE ACTIONS" gives
+  the inspector's words by item number (`_mdl_sections`; a wrapped row
+  continues the item above, a row under no number or an item outside 1-47
+  leaves the report unread) and page 3 the comments ('* ' paragraphs). Each
+  section ends at the signature block ('Received By:' / 'Inspected By'),
+  which names the person in charge, the inspector and a business e-mail and
+  is never read; page 4's photo grid comes after it. A cited item ships as
+  'NN: <its words>' (else its title) with "Corrected on site." / "Repeat
+  violation." from the COS and R boxes; words under an item not cited (an
+  inspector who wrote a cold-hold temperature under item 1, or a "COS-"
+  finding left unmarked) and the comments ship as inspector's notes, so Jev
+  can count them. `_mdl_clean` takes e-mail addresses, phone numbers,
+  people's names and zero-width spaces out. The department's score ships as
+  it is (`SOURCE_TIER_SOURCES`). Routine visits only (purposeId 3):
+  Compliance visits are scored follow-ups, Opening, Field Investigation and
+  Plan Review are other forms. Only records whose city is Midland ship (a
+  few are filed under Odessa, Stanton, Monahans or Terrell); a store's
+  '/Deli' or '/Bakery' record shares the store's name; hotel breakfast
+  rooms, shops with no kitchen, shelters, caterers and churches go by name,
+  schools and senior centres ship tagged. Visits are entered late (95 of
+  659 after a later-dated one; 11 days at the median of those, 43 at the
+  90th percentile), so every run re-reads `MDL_REREAD_DAYS` (60). A visit
+  list or report that does not download holds (two reports answered 500 on
+  every try in the sample: given up after three runs); a report that does
+  not read is logged, never held. Sample (58 reports, 2026-02 to 2026-11): every one read; of the
+  52 that ship A 41, B 10, C 1, no F. Tests: `tests/test_midland.py`
+  (the PDF reader's rows of four real reports, names X'd out).
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail

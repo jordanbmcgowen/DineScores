@@ -2047,6 +2047,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # items with their 3 / 2 / 1 points, which add up to 100 minus the
     # district's score: never re-tiered or re-scored.
     'Brazos County Health District',
+    # Midland TX (2026-12-12): the department's Inspect2Go reports, the
+    # same Texas form as Brazos, its cited points adding up to 100 minus
+    # the score, with the inspector's words by item: never re-tiered or
+    # re-scored.
+    'Midland Health Department',
     # Burleson TX (2026-12-12): the city's report prints its own score and
     # the inspector's words under each item written about; the item's form
     # weight only labels a line: never re-tiered or re-scored.
