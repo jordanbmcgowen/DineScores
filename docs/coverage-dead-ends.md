@@ -56,6 +56,9 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Cleburne TX | Monthly score PDFs, but the city's site answers a Cloudflare 403: not worked around. | 2026-12-12 | 2027-03-12 |
 | Terrell TX | The city's site answers a Cloudflare "Just a moment..." challenge: not worked around. | 2026-12-12 | 2027-03-12 |
 | Wylie TX | Yearly score PDFs, but robots.txt disallows the whole site. | 2026-12-12 | 2027-06-12 |
+| Duncanville TX | The food score page went away with the city's site move; the last scores seen were from February 2024. | 2026-12-12 | 2027-06-12 |
+| Grayson County TX (Sherman, Denison) | The county's grade directory PDF lists letters with no inspection dates; monthly lists appear only in the newspaper. | 2026-12-12 | 2027-03-12 |
+| Kerrville TX | Monthly letter PDFs in the city's Document Center, but the folder listing is reachable only through `/Admin/` paths robots.txt disallows. Needs another way to find the documents. | 2026-12-12 | 2027-03-12 |
 | The Colony TX | One monthly PDF of names and scores with no addresses. | 2026-12-12 | 2027-03-12 |
 | Waxahachie TX | Nothing online. | 2026-12-12 | 2027-06-12 |
 | Granbury TX | News releases naming places, no addresses or scores table. | 2026-12-12 | 2027-06-12 |
@@ -131,3 +134,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Fredericksburg / Gillespie County TX | 2026-12-12 | The health division's report site: every routine visit since 2022 with the inspector's words by item. |
 | Huntsville TX | 2026-12-12 | The city's monthly routine and re-inspection lists (PDF): the score and findings of every visit since December 2025, dated to the month. |
 | Midlothian TX | 2026-12-12 | The city's cumulative score report PDF (every visit since 2023). |
+| Celina TX | 2026-12-12 | The city's Inspector A score page (current and previous visit). |

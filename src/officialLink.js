@@ -42,6 +42,8 @@ export const SEARCH_PAGES = new Set([
   // Rosenberg's and Greenville's score tables: every place on one page
   'https://rosenbergtx.gov/177/Restaurant-Scores',
   'https://www.greenvilletx.gov/440/Food-Establishment-Scores',
+  // Celina's score page on its inspection vendor's site: every place on one page
+  'https://app.myinspectora.com/ia/public/e5c2a5a6-b9da-4eaf-9d72-76c569f3cfa8',
   'https://www.southernnevadahealthdistrict.org/permits-and-regulations/restaurant-inspections/restaurant-inspection-search',
   'https://foodserviceprod.adh.arkansas.gov/Web/inspection/publicinspectionsearch.aspx',
   'https://data.kingcounty.gov/resource/f29f-zza5.json',

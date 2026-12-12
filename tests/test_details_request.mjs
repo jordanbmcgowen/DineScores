@@ -22,6 +22,7 @@ test('falls back to the source URL', () => {
   assert.equal(detailsSource({ source_url: 'https://www.waco-texas.com/Departments/Health-District/Environmental-Health/x' }).agency, 'the City of Waco');
   assert.equal(detailsSource({ src: 'Some Renamed Label', url: 'https://data.saccounty.gov' }).how, 'online');
   assert.equal(detailsSource({ url: 'https://www.midlothian.tx.us/Archive.aspx?ADID=9566' }).agency, 'the City of Midlothian');
+  assert.equal(detailsSource({ url: 'https://app.myinspectora.com/ia/public/e5c2a5a6-b9da-4eaf-9d72-76c569f3cfa8/' }).agency, 'the City of Celina');
 });
 
 test('a source that publishes findings, or none at all, is null', () => {
