@@ -1171,17 +1171,14 @@
    "latest": "2026-09-09"
   },
   "Prosper TX": {
-   "fail_streak": 1,
    "last_run": {
-    "alert": false,
     "at": "2026-12-12",
-    "detail": "9 monthly reports unread",
-    "fail_streak": 1,
+    "detail": "",
     "latest": "2026-11-30",
-    "records": 671,
-    "status": "error"
+    "records": 848,
+    "status": "ok"
    },
-   "latest": "2021-04-29"
+   "latest": "2026-11-30"
   },
   "Rhode Island": {
    "fail_streak": 1,
@@ -1584,8 +1581,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T231646Z_weekly.jsonl.gz",
-  "counted_notes": 245,
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -1596,51 +1592,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1945,
-    "regex": 8198
+    "jev": 0,
+    "regex": 0
    },
    "summary": {
-    "jev": 8675,
-    "regex": 1468
+    "jev": 0,
+    "regex": 0
    }
   },
-  "distinct_texts": 9251,
-  "elapsed_s": 70.6,
+  "distinct_texts": 0,
+  "elapsed_s": 0.6,
   "f_vs_regex": {
-   "agree": 2728,
-   "jev_only": 25,
-   "regex_only": 2
+   "agree": 0,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 10143,
-  "lines_with_judgment": 10143,
+  "lines": 0,
+  "lines_with_judgment": 0,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 87,
-   "hazard_verified_alone": 15,
-   "input_tokens": 258734,
-   "latency_max": 0.22402286529541016,
-   "latency_total": 4.149682521820068,
-   "lines_asked": 149,
-   "lines_cached": 9102,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 149,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 62382,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 62,
-    "summary": 149
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 28
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 3529,
-  "records_with_violations": 2755,
+  "records": 848,
+  "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4985,21 +4981,7 @@
   },
   "Town of Prosper Health Inspections": {
    "group": "Prosper TX",
-   "hold": {
-    "date": "2021-04-30",
-    "failures": {
-     "2021-04-30|doc:74": 1,
-     "2021-05-31|doc:75": 1,
-     "2021-06-30|doc:76": 1,
-     "2021-07-31|doc:77": 1,
-     "2021-08-31|doc:78": 1,
-     "2021-09-30|doc:79": 1,
-     "2021-10-31|doc:80": 1,
-     "2021-11-30|doc:81": 1,
-     "2021-12-31|doc:82": 1
-    }
-   },
-   "latest": "2021-04-29"
+   "latest": "2026-11-30"
   },
   "Trempealeau County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
