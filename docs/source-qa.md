@@ -79,10 +79,7 @@ inventory`).
 3. **Record against document.**
    - `line_not_in_source` (review): a shipped line whose words are not in the
      document. A parser that mixed up two reports, or a rewrite that invented
-     wording. The marks the site writes itself at the end of a line
-     ("Corrected on site.", "Corrected during inspection.", "Repeat
-     violation.", `SITE_MARK_RE`) are taken off first: they stand for a box or
-     a value the source words its own way ('Corrected Onsite').
+     wording.
    - `source_text_not_shown` (review): a sentence of the document that reads
      like a finding (an observation, a violation, a temperature, a pest word)
      and is on no shipped line. Sentences printed on 30% or more of the

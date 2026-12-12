@@ -735,17 +735,6 @@ CITED_PEST_ITEM_TITLES = {
         'pests_unspecified',
     '6.4(K) - Controlling Pests The presence of insects, rodents, and other pests is not being adequately '
     'controlled or minimized.': 'pests_unspecified',
-    # Montgomery County MD: the fetcher's own line for the county's "Rodents
-    # and Insects" column, the model the comment above names, and the three
-    # ways it ships once the county's marks are on it (_moco_line). The
-    # county never publishes what was seen. Until 2026-12-12 only Jev's
-    # cached answer for the first wording kept the regex's F off it (the
-    # regex reads "evidence of rodents" as a sighting); a marked line is a
-    # new text with no cached answer.
-    'Evidence of rodents or insects observed': 'pests_unspecified',
-    'Evidence of rodents or insects observed. Corrected on site.': 'pests_unspecified',
-    'Evidence of rodents or insects observed. Repeat violation.': 'pests_unspecified',
-    'Evidence of rodents or insects observed. Corrected on site. Repeat violation.': 'pests_unspecified',
 }
 CITED_PEST_ITEM_PREFIXES = {
     # San Francisco: the state code's standard description, never an observation
@@ -2463,12 +2452,6 @@ def _apply_to_record(rec, vio, judgments, use, stats, dp):
         if j:
             any_judged = True
         d = decide(t, j, source_severity=(s0 if tp == 'fixed' else None), use=use)
-        if d['used'].get('hazard') == 'cited_item':
-            # The code reads a cited pest item itself, with or without an
-            # answer. Left to the regex when no line of the record had one
-            # (a new wording in a run Jev did not answer), Montgomery
-            # County's item would have been an F.
-            any_judged = True
         if d.get('forces_f') and dp.is_note_line((c0, s0, t)) and dp.note_is_fixed(t):
             # a note whose pest or sewage words sit only in sentences that
             # report an earlier problem fixed cannot make an F
