@@ -119,6 +119,16 @@
         "field": "^program_identifier$",
         "reason": "the permit's label in the county's program (the place's name and where in the building it is), not a finding"
       }
+    ],
+    "mobileal": [
+      {
+        "field": "^USER_EstablishmentName$",
+        "reason": "a permit's name on the layer ('NO 1 Sushi', 'Certified Gas Stop'); the excerpt holds every permit at the place's address, and a name is not a finding (the layer publishes scores only)"
+      },
+      {
+        "field": "^USER_EstablishmentStreetAddress$",
+        "reason": "a permit's street address ('1600 Roach Street'), not a finding"
+      }
     ]
   },
   "strip": {
