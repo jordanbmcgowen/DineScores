@@ -89,6 +89,15 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Lake Jackson, Lockhart, Alice TX | No score list online; Alice's Vertex portal lists permits only. | 2026-12-12 | 2027-06-12 |
 | Rockport, Fulton / Aransas County TX | The county's score page answers an Incapsula (Imperva) bot challenge: not worked around. | 2026-12-12 | 2027-03-12 |
 | Mission, Bastrop, Uvalde, Bay City, El Campo, Athens, Jacksonville, Henderson, Pampa, Hereford, Decatur TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
+| Baytown TX | EnerGov self-service lists permits and their status only, no score list. | 2026-12-12 | 2027-06-12 |
+| Pasadena TX | The city's food page lists no scores. | 2026-12-12 | 2027-06-12 |
+| Montgomery County TX, Live Oak County TX | Scores appear only in the newspaper. | 2026-12-12 | 2027-06-12 |
+| Brazoria County TX | Permitting pages only, no inspection list. | 2026-12-12 | 2027-06-12 |
+| Pecos TX | The newest grade list posted is from December 2022. | 2026-12-12 | 2027-06-12 |
+| Fannin County TX (Bonham) | Monthly letter lists with no inspection dates. | 2026-12-12 | 2027-03-12 |
+| Helotes TX | Scanned monthly summaries, no addresses, newest from 2021. | 2026-12-12 | 2027-06-12 |
+| Levelland, Donna, Clute, Beeville, Dumas, Trophy Club, San Benito, Universal City TX | No score list or reports found online (each city's site and a web search). | 2026-12-12 | 2027-06-12 |
+| Corinth TX, 2023 and 2024 | Corinth ships from 2025 on; the older yearly files answer 404 on the city's site, and the legacy archive that holds them disallows every robot. | 2026-12-12 | none |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |

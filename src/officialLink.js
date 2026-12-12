@@ -52,6 +52,8 @@ export const SEARCH_PAGES = new Set([
   'https://princetontx.gov/197/Restaurant-Health-Inspection-Scores',
   // San Patricio County's monthly report, replaced (and the old file emptied) each month
   'https://www.sanpatriciocountytx.gov/page/health.environmental',
+  // Corinth's yearly score file: every place in one PDF, linked from this page
+  'https://corinthtx.gov/2921/Building-Services',
   'https://www.southernnevadahealthdistrict.org/permits-and-regulations/restaurant-inspections/restaurant-inspection-search',
   'https://foodserviceprod.adh.arkansas.gov/Web/inspection/publicinspectionsearch.aspx',
   'https://data.kingcounty.gov/resource/f29f-zza5.json',

@@ -158,6 +158,7 @@ and Grand Prairie TX (the city's letter-grade list, each place's latest
 visit, since 2026-12-12)
 and San Patricio County TX (Portland, Aransas Pass, Sinton, Ingleside,
 Mathis, Odem, Taft; the county's monthly report PDF, since 2026-12-12)
+and Corinth TX (the city's yearly score PDF, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4068,6 +4069,43 @@ read yet. The ones worth building next:
   2026): 44 visits, 40 shipped (two dollar stores, a pre-opening visit and
   a complaint follow-up left out), A 33, B 5, C 2. Tests:
   `tests/test_san_patricio.py` (a synthetic report).
+- **Corinth TX posts one score PDF a year, read as it fills; its font is
+  one the shared PDF reader skips.** `fetch_corinth` (`COR_`, group
+  'Corinth TX', slug `corinthtx`, Sundays, 2026-12-12) reads the Building
+  Services page (corinthtx.gov/2921; CivicPlus, robots.txt asks 10 s
+  between requests, `COR_DELAY`) for the links whose text names health
+  inspection scores and a year ('2025 Health Inspections Scores',
+  `/DocumentCenter/View/<id>`, `_cor_files`) and reads each linked year:
+  a table of business, street, date ('05-02-25') and the city's 0-100
+  score, two routine visits a year by the city's contracted sanitarian.
+  The file is a Microsoft Print to PDF whose Type0 font carries its
+  descendant font inline, which `_pdf_fonts` skips (it drops any object
+  that names CIDFontType2), so `_cor_fonts` adds such fonts through their
+  ToUnicode map; the shared reader is unchanged. Rows are runs on one line
+  (`_cor_lines`, 2 points apart at most): the columns drift right down a
+  page, so a row is read from its date cell (`_cor_row`: the name is the
+  cells left of x 250, the street the cells before the date, the score the
+  one after). A date more than `COR_YEAR_SLACK_DAYS` (45) outside the
+  file's year, or after today, is a typing slip and skipped; a row with no
+  name printed (6 in 2025), a row printed twice and a score that does not
+  read are skipped and counted. The score ships as the city's; no findings
+  are published (the card links the city's JustFOIA portal,
+  `src/detailsRequest.js`, and the page is in `SEARCH_PAGES`). A grocery's
+  counters are the store ('Albertsons - Deli' is Albertsons) and a brand's
+  counter in a host its brand ('Albertsons - Starbucks' is Starbucks,
+  `COR_STORE_RE`). Ballfield concessions go by `COR_EXCLUDED_NAME_RE`,
+  pharmacies and hotels by `_citytbl_name_ships`; schools ship tagged, and
+  the care homes and child care whose names do not say are tagged by
+  `COR_KINDS` (checked before the name rules: 'Rehabilitation Suites' read
+  as a hotel). No ZIP or point (geocoded), metro 'DFW'. Only the current
+  year is linked: the 2023 and 2024 files on the old site answer 404, and
+  the legacy archive that still holds them disallows every robot, so it is
+  not read. Every run re-reads `COR_REREAD_DAYS` (550) so a year's file
+  is shipped again as it fills; a file that does not download or read
+  turns the group red, under `COR_MIN_ROWS` (60) dated rows raises. First
+  read (the 2025 file, posted 2026-03-23): 92 inspections at 47 places, A
+  91, B 1. Tests: `tests/test_corinth.py` (a synthetic PDF with an inline
+  descendant font).
 - **Brazos County TX (Bryan, College Station) is an Inspect2Go portal with
   no date filter: every run lists every permit, then opens one report PDF
   per routine visit.** `fetch_brazos` (`BRZ_`, group 'Brazos County TX',

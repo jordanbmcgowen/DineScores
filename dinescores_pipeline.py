@@ -44509,6 +44509,281 @@ def fetch_celina(since_date=None, limit=None):
     return records
 
 
+# ─── CORINTH, TX (the city's yearly health inspection score PDF) ─────────────
+# The City of Corinth (Denton County, about 22,000 people) contracts a
+# sanitarian registered with the State to inspect its food businesses twice a
+# year and posts one PDF a year, "Health Inspection Scores <year>", linked from
+# its Building Services page (COR_PAGE, CivicPlus; robots.txt asks 10 s
+# between requests, COR_DELAY). 2025's was posted 2026-03-23; earlier years'
+# files were on the city's old site and are gone (a vendor's copy of 2023's
+# answers, but its robots.txt disallows everything and asks AI agents to stay
+# out: never read). A file is a table, a row per visit: business, street (no
+# town or ZIP), MM-DD-YY and the 0-100 score (100 - the Texas form's demerits;
+# 90 to 100 in 2025). No finding or visit type is published: every visit
+# ships as 'Inspection' with the city's score (the card links the city's
+# JustFOIA portal, src/detailsRequest.js). The file is Microsoft Print to PDF
+# output whose Type0 fonts carry their descendant font inline, which
+# `_pdf_fonts` skips (it drops any object naming a CIDFontType), so
+# `_cor_fonts` maps them through their own ToUnicode and Sugar Land's run
+# reader places the cells; the columns drift right from row to row (the
+# street at x 282 to 325), so a row is read by its date cell: the name is
+# what sits left of COR_NAME_MAX_X, the street the rest before the date, the
+# score the cell after it. A few rows print no name at all (the text layer
+# is empty there in every reader): skipped and counted. A store's counter
+# ships under its brand ('Albertsons - Starbucks' is Starbucks at the store's
+# street, COR_STORE_RE), a department under the store. Hotels, pharmacies and
+# the softball fields' concession go by name (COR_EXCLUDED_NAME_RE, then
+# `_citytbl_name_ships`); schools, child care and care homes ship tagged
+# (COR_KINDS for names that do not say). A row printed twice ships once.
+# Every record is Corinth, metro 'DFW', geocoded. Every run reads every
+# linked year file and ships visits of the last COR_REREAD_DAYS (a year's file
+# lands a quarter after the year ends); nothing is held. A file that does not
+# download or read, or fewer than COR_MIN_ROWS dated rows in all, turns the
+# group red.
+COR_GROUP = 'Corinth TX'
+COR_SOURCE = 'City of Corinth Health Inspections'
+COR_BASE = 'https://corinthtx.gov'
+COR_PAGE = COR_BASE + '/2921/Building-Services'
+COR_LINK_RE = re.compile(r'<a\b[^>]*?href="(?P<href>(?:https?://(?:www\.)?corinthtx\.gov)?'
+                         r'/DocumentCenter/View/(?P<id>\d+)[^"]*)"[^>]*>(?P<text>.*?)</a>', re.I | re.S)
+COR_REPORT_TEXT_RE = re.compile(r'\bhealth\s+inspections?\s+scores?\b', re.I)
+COR_YEAR_RE = re.compile(r'\b(20\d\d)\b')
+COR_DELAY = 10.0                        # robots.txt Crawl-delay
+COR_REREAD_DAYS = 550
+COR_TEST_WINDOW_DAYS = 730
+COR_MIN_ROWS = 60                       # 112 dated rows in 2025's file
+COR_YEAR_SLACK_DAYS = 45                # a date this far outside its file's year is a typing slip
+COR_NAME_MAX_X = 250                    # the name column starts at 53, the street at 282 or right of it
+COR_DATE_RE = re.compile(r'(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})')
+COR_SCORE_RE = re.compile(r'\d{1,3}')
+COR_STORE_RE = re.compile(r'^(?P<store>albertsons|kroger|tom thumb|walmart|target|aldi|h-?e-?b)\s*[-:]\s*(?P<rest>\S.*)$',
+                          re.I)
+COR_EXCLUDED_NAME_RE = re.compile(r'\bsoftball\b|\bbaseball\b|\bballpark\b|\bconcessions?\b', re.I)
+COR_KINDS = (                           # names that do not say what they are
+    (re.compile(r'^autumn oaks\b', re.I), 'care'),                       # assisted living
+    (re.compile(r'\brehabilitation suites\b', re.I), 'care'),            # a nursing and rehabilitation centre
+    (re.compile(r'^tree\s?house academy$', re.I), 'childcare'),          # licensed child care centre
+    (re.compile(r'^xplor$', re.I), 'childcare'),                         # Xplor Preschool & School Age Care
+)
+
+
+def _cor_get(session, url, binary=False):
+    """GET the page or one score file (None on 404 or after three tries),
+    then wait COR_DELAY seconds."""
+    for _attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(COR_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+            elif r.status_code == 404:
+                return None
+        except requests.RequestException:
+            time.sleep(COR_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _cor_files(page):
+    """[(year, url)] of the page's score files, newest year first."""
+    found = {}
+    for m in COR_LINK_RE.finditer(page or ''):
+        text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group('text'))).split())
+        label = f"{text} {m.group('href').replace('-', ' ')}"
+        year = COR_YEAR_RE.search(label)
+        if COR_REPORT_TEXT_RE.search(label) and year:
+            href = m.group('href')
+            found.setdefault(int(year.group(1)), href if href.startswith('http') else COR_BASE + href)
+    return sorted(found.items(), reverse=True)
+
+
+def _cor_fonts(objs):
+    """`_pdf_fonts`, plus the Type0 fonts that carry their descendant font
+    inline (Microsoft Print to PDF), which `_pdf_fonts` skips."""
+    fonts = _pdf_fonts(objs)
+    for num, body in objs.items():
+        if num in fonts or not re.search(rb'/Type\s*/Font\b', body) or not re.search(rb'/Subtype\s*/Type0\b', body):
+            continue
+        base = re.search(rb'/BaseFont\s*/([^\s/>\]]+)', body)
+        tu = re.search(rb'/ToUnicode\s+(\d+)\s+0\s+R', body)
+        cmap = _pdf_tounicode(_pdf_stream(objs[int(tu.group(1))])) if tu and int(tu.group(1)) in objs else {}
+        fonts[num] = (cmap, bool(base and re.search(rb'bold', base.group(1), re.I)))
+    return fonts
+
+
+def _cor_lines(pdf):
+    """Every text line of a score file: [[(x, text)]], top to bottom, page by page."""
+    objs = _sgl_objects(pdf)
+    fonts = _cor_fonts(objs)
+    out = []
+    for pn in _pdf_page_order(objs):
+        _rules, runs = _sgl_page_runs(objs, fonts, pn)
+        lines = []
+        for run in sorted(runs, key=lambda r: (r[0], r[1])):
+            if not run[2].strip():
+                continue
+            if lines and abs(lines[-1][0] - run[0]) <= 2.0:
+                lines[-1][1].append(run)
+            else:
+                lines.append((run[0], [run]))
+        out += [[(r[1], ' '.join(r[2].split())) for r in sorted(line, key=lambda r: r[1])] for _y, line in lines]
+    return out
+
+
+def _cor_day(text, year, today):
+    """'05-02-25' -> '2025-05-02' when within COR_YEAR_SLACK_DAYS of the
+    file's year and not after today, else None."""
+    m = COR_DATE_RE.fullmatch(text)
+    if not m:
+        return None
+    y = int(m.group(3)) + (2000 if len(m.group(3)) == 2 else 0)
+    try:
+        d = datetime(y, int(m.group(1)), int(m.group(2)))
+    except ValueError:
+        return None
+    slack = timedelta(days=COR_YEAR_SLACK_DAYS)
+    if year and not datetime(year, 1, 1) - slack <= d <= datetime(year, 12, 31) + slack:
+        return None
+    day = d.strftime('%Y-%m-%d')
+    return day if day <= today else None
+
+
+def _cor_row(line):
+    """(name, street, date text, score text) of a table row, or None for a
+    line with no date cell (titles, the header)."""
+    at = next((i for i, (_x, t) in enumerate(line) if COR_DATE_RE.fullmatch(t)), None)
+    if at is None:
+        return None
+    name = ' '.join(t for x, t in line[:at] if x < COR_NAME_MAX_X)
+    street = ' '.join(t for x, t in line[:at] if x >= COR_NAME_MAX_X)
+    score = ' '.join(t for _x, t in line[at + 1:])
+    return name, street, line[at][1], score
+
+
+def _cor_name(raw):
+    """The place's name and kind: a store's counter is its brand ('Albertsons -
+    Starbucks' is Starbucks), its department the store."""
+    name = _citytbl_name(raw)
+    m = COR_STORE_RE.match(name)
+    if m:
+        rest = m.group('rest').strip()
+        name = m.group('store') if CITYTBL_DEPT_RE.search(rest) or not re.search(r'[A-Za-z]{2}', rest) else rest
+        name = _citytbl_name(name)
+    kind = next((k for pattern, k in COR_KINDS if pattern.search(name)), None)
+    return name, kind
+
+
+def fetch_corinth(since_date=None, limit=None):
+    """
+    Fetch the City of Corinth, TX inspection scores from its yearly score
+    PDFs (see the section notes). With a since_date the window never starts
+    later than COR_REREAD_DAYS ago; without one, the last COR_TEST_WINDOW_DAYS
+    when `limit` is set (test mode), else every visit the files hold. Oldest
+    first.
+    """
+    today = datetime.now().strftime('%Y-%m-%d')
+    if since_date:
+        since = min(str(since_date)[:10], (datetime.now() - timedelta(days=COR_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    else:
+        since = ((datetime.now() - timedelta(days=COR_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+                 if limit else '2000-01-01')
+    log.info(f"Fetching {COR_GROUP} data (since={since}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(COR_GROUP, 'skipped', 'fetch deadline reached before the scores were read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _cor_get(s, COR_PAGE)
+    files = _cor_files(page)
+    if not files:
+        _set_group_status(COR_GROUP, 'error', 'the Building Services page links no score file' if page else
+                          'the Building Services page did not download')
+        return []
+    built, seen, newest, dated, unread = [], set(), '', 0, []
+    skipped = collections_Counter()
+    for year, url in files:
+        pdf = _cor_get(s, url, binary=True)
+        try:
+            lines = _cor_lines(pdf) if pdf else None
+        except Exception as e:                      # not a PDF the reader knows
+            log.warning(f"  {COR_GROUP}: the {year} file does not read ({e})")
+            lines = None
+        if lines is None:
+            unread.append(str(year))
+            continue
+        for line in lines:
+            row = _cor_row(line)
+            if not row:
+                continue
+            raw_name, raw_street, date_text, score_text = row
+            day = _cor_day(date_text, year, today)
+            if not day:
+                skipped["date outside the file's year"] += 1
+                continue
+            dated += 1
+            if not COR_SCORE_RE.fullmatch(score_text) or not 30 <= int(score_text) <= 100:
+                skipped['score does not read'] += 1
+                continue
+            score = int(score_text)
+            street = _wm_address(raw_street)
+            if not re.search(r'[A-Za-z]{2}', raw_name):
+                skipped['no name printed'] += 1
+                continue
+            if not re.match(r'\d', street):
+                skipped['no street'] += 1
+                continue
+            name, kind = _cor_name(raw_name)
+            if not kind:
+                if COR_EXCLUDED_NAME_RE.search(name):
+                    skipped['concession stand'] += 1
+                    continue
+                ok, why = _citytbl_name_ships(name, _wm_title(raw_name))
+                if not ok:
+                    skipped[why] += 1
+                    continue
+                kind = institution_kind(name, state='TX')
+            rid = make_restaurant_id(name, street, 'Corinth')
+            if (rid, day, score) in seen:
+                skipped['row printed twice'] += 1
+                continue
+            seen.add((rid, day, score))
+            newest = max(newest, day)
+            if day < since:
+                continue
+            rec = {
+                'name': name, 'address': street, 'city': 'Corinth', 'state': 'TX', 'zip': '',
+                'latitude': None, 'longitude': None,
+                'inspection_date': day,
+                'original_score': score, 'risk_score': score,
+                'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+                'total_violations': 0, 'violations': [],
+                'inspection_type': 'Inspection', 'results': '',
+                'source': COR_SOURCE, 'source_url': COR_PAGE,      # the year's file moves; the page stays
+                'source_id': f"cor_{rid}_{day.replace('-', '')}",
+                'metro': 'DFW',
+            }
+            if kind:
+                rec['facility_kind'] = kind
+            built.append((rid, day, (score,), rec))
+    if unread:
+        _set_group_status(COR_GROUP, 'error', f"score file(s) {', '.join(unread)} did not download or read")
+    if not unread and dated < COR_MIN_ROWS:
+        raise RuntimeError(f'{COR_GROUP}: only {dated} dated rows (under {COR_MIN_ROWS}); not shipping')
+    if skipped:
+        log.info(f"  {COR_GROUP}: skipped {dict(skipped)}")
+    records = _tx_same_day_suffixes(built)
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif not limit:
+        _note_source_lag(COR_GROUP, newest)
+    log.info(f"{COR_GROUP}: {len(records)} inspections from {len(files)} file(s) (newest {newest or 'n/a'})")
+    return records
+
+
 # ─── PROSPER, TX (the town's monthly Development Services report) ───────────
 # The Town of Prosper (Collin and Denton counties, about 45,000 people)
 # inspects its own food businesses and posts one PDF a month in its CivicPlus
@@ -51865,6 +52140,7 @@ def main():
             (('mountpleasanttx',), MTP_GROUP, fetch_mount_pleasant),
             (('galveston', 'galvestoncounty', 'leaguecity', 'texascity'), GAL_GROUP, fetch_galveston),
             (('princetontx',), PRN_GROUP, fetch_princeton),
+            (('corinthtx',), COR_GROUP, fetch_corinth),
             (('grandprairie',), GPR_GROUP, fetch_grand_prairie),
             (('sanpatricio', 'sanpatriciocounty'), SPC_GROUP, fetch_san_patricio),
             (('flowermound',), FMD_GROUP, fetch_flower_mound),
