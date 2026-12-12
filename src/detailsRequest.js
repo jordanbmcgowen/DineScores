@@ -230,6 +230,16 @@ export const DETAILS_SOURCES = [
     url: 'https://adph.nextrequest.com/',
   },
   {
+    // No request portal: the department's contact page lists Inspection
+    // Services (food and lodging), which keeps the inspection sheets.
+    sources: ['Mobile County Health Department'],
+    urlPrefix: 'https://services5.arcgis.com/iTkvnIp1V0G8Aliu/',
+    how: 'request',
+    agency: 'the Mobile County Health Department',
+    channel: 'a records request to its Inspection Services office',
+    url: 'https://mchd.org/who-we-are/',
+  },
+  {
     sources: ['City of Albuquerque Environmental Health Department'],
     urlPrefix: 'https://www.cabq.gov/environmentalhealth',
     how: 'request',

@@ -187,6 +187,9 @@ jobs:
           # Candidate sources that reset every connection from a cloud
           # container (2026-12-12): does a runner get through?
           probe "Andrews County TX PHIMS" 'https://tx.phims.org/Andrews/'
+          probe "Florida FDACS food permit search" 'https://foodpermit.fdacs.gov/Reports/SearchFoodEntity.aspx'
+          # Mobile County AL's score layer (ArcGIS Online, shipped 2026-12-12)
+          probe "Mobile County AL score layer" 'https://services5.arcgis.com/iTkvnIp1V0G8Aliu/arcgis/rest/services/Inspections_Geocoded/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json'
           if [ -n "$PORTAL_PROXY_URL" ]; then
             echo "PORTAL_PROXY_URL is configured — repeating the blocked-portal probes through it"
             mhd_search " via proxy" -x "$PORTAL_PROXY_URL"

@@ -1,0 +1,1254 @@
+{
+ "objectIdFieldName": "ObjectID",
+ "geometryType": "esriGeometryPoint",
+ "spatialReference": {
+  "wkid": 4326
+ },
+ "features": [
+  {
+   "attributes": {
+    "ObjectID": 25,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36610",
+    "USER_EstablishmentName": "A1-Stop",
+    "USER_EstablishmentStreetAddress": "928 Telegraph Road",
+    "USER_EstablishmentZip": "36610",
+    "USER_F1": "7/27/2026: Score 79",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 79",
+    "Match_addr": "928 Telegraph Rd, Mobile, Alabama, 36610"
+   },
+   "geometry": {
+    "x": -88.06862590299994,
+    "y": 30.74387038200007
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 41,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36607",
+    "USER_EstablishmentName": "AFC Sushi @ Publix #1604",
+    "USER_EstablishmentStreetAddress": "100 N Florida Street",
+    "USER_EstablishmentZip": "36607",
+    "USER_F1": "5/12/2025: Score 98",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 98",
+    "Match_addr": "100 N Florida St, Mobile, Alabama, 36607"
+   },
+   "geometry": {
+    "x": -88.09917073099996,
+    "y": 30.692609763000064
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 80,
+    "Status": "M",
+    "Score": 98.3,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36606",
+    "USER_EstablishmentName": "American Legion Post #76",
+    "USER_EstablishmentStreetAddress": "1918 Duval Street",
+    "USER_EstablishmentZip": "36605",
+    "USER_F1": "3/30/2026: Score 94",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 94",
+    "Match_addr": "1918 Duval St, Mobile, Alabama, 36606"
+   },
+   "geometry": {
+    "x": -88.08537713599998,
+    "y": 30.663351473000034
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 86,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Dauphin Island",
+    "Postal": "36528",
+    "USER_EstablishmentName": "Ancient Mariner, The",
+    "USER_EstablishmentStreetAddress": "1514 Bienville Boulevard",
+    "USER_EstablishmentZip": "36528",
+    "USER_F1": "8/15/2007: Score 95",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 95",
+    "Match_addr": "1514 Bienville Blvd, Dauphin Island, Alabama, 36528"
+   },
+   "geometry": {
+    "x": -88.12775084199995,
+    "y": 30.250510974000065
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 91,
+    "Status": "M",
+    "Score": 98.47,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36609",
+    "USER_EstablishmentName": "American Grill-Hilton Garden Inn",
+    "USER_EstablishmentStreetAddress": "828 I-65 Service Road",
+    "USER_EstablishmentZip": "36609",
+    "USER_F1": "2/2/2026: Score 95",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 95",
+    "Match_addr": "828 W I65 Service Rd S, Mobile, Alabama, 36609"
+   },
+   "geometry": {
+    "x": -88.12915346999995,
+    "y": 30.674466840000036
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 103,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36602",
+    "USER_EstablishmentName": "ARAMARK - Regions Bank",
+    "USER_EstablishmentStreetAddress": "106 St. Francis Street",
+    "USER_EstablishmentZip": "36602",
+    "USER_F1": "8/3/2007: Score 94",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 94",
+    "Match_addr": "106 Saint Francis St, Mobile, Alabama, 36602"
+   },
+   "geometry": {
+    "x": -88.04169006999996,
+    "y": 30.693315855000037
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 105,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36688",
+    "USER_EstablishmentName": "Aramark Northeast Concourse A",
+    "USER_EstablishmentStreetAddress": "500 Stadium Drive",
+    "USER_EstablishmentZip": "36688",
+    "USER_F1": "9/3/2026: Score 96",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 96",
+    "Match_addr": "500 Stadium Dr, Mobile, Alabama, 36688"
+   },
+   "geometry": {
+    "x": -88.19198798799994,
+    "y": 30.695899995000048
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 194,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36604",
+    "USER_EstablishmentName": "Bacon & Butter Café",
+    "USER_EstablishmentStreetAddress": "1717 Dauphin Street",
+    "USER_EstablishmentZip": "36604",
+    "USER_F1": "5/11/2018: Score 0",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": "e 0",
+    "Match_addr": "1717 Dauphin St, Mobile, Alabama, 36604"
+   },
+   "geometry": {
+    "x": -88.07894519899997,
+    "y": 30.686446382000042
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 243,
+    "Status": "M",
+    "Score": 99,
+    "Addr_type": "PointAddress",
+    "City": "Eight Mile",
+    "Postal": "36613",
+    "USER_EstablishmentName": "Barn The",
+    "USER_EstablishmentStreetAddress": "5751 1/2 Highway 45",
+    "USER_EstablishmentZip": "36613",
+    "USER_F1": "5/20/2025: Score 96",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 96",
+    "Match_addr": "5751 Highway 45, Eight Mile, Alabama, 36613"
+   },
+   "geometry": {
+    "x": -88.15316116799994,
+    "y": 30.81057708700007
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 248,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36602",
+    "USER_EstablishmentName": "Battle House Trellis Room",
+    "USER_EstablishmentStreetAddress": "26 North Royal Street",
+    "USER_EstablishmentZip": "36602",
+    "USER_F1": "8/21/2025: Score 90",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 90",
+    "Match_addr": "26 N Royal St, Mobile, Alabama, 36602"
+   },
+   "geometry": {
+    "x": -88.04105748799998,
+    "y": 30.693145618000074
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 249,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36602",
+    "USER_EstablishmentName": "Battle House/ Main Kitchen",
+    "USER_EstablishmentStreetAddress": "26 North Royal Street",
+    "USER_EstablishmentZip": "36602",
+    "USER_F1": "9/23/2025: Score 92",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 92",
+    "Match_addr": "26 N Royal St, Mobile, Alabama, 36602"
+   },
+   "geometry": {
+    "x": -88.04105748799998,
+    "y": 30.693145618000074
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 274,
+    "Status": "U",
+    "Score": 0,
+    "Addr_type": "",
+    "City": "",
+    "Postal": "",
+    "USER_EstablishmentName": "Bayou Grille",
+    "USER_EstablishmentStreetAddress": "13655 North Wintzell Avenue",
+    "USER_EstablishmentZip": "36504",
+    "USER_F1": "2/11/2026: Score 98",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 98",
+    "Match_addr": ""
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 313,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Dauphin Island",
+    "Postal": "36528",
+    "USER_EstablishmentName": "BGH Café",
+    "USER_EstablishmentStreetAddress": "114 Bienville Boulevard",
+    "USER_EstablishmentZip": "36528",
+    "USER_F1": "3/28/2025: Score 99",
+    "USER_F2": "1/13/2017: Score 97",
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 99",
+    "Match_addr": "114 Bienville Blvd, Dauphin Island, Alabama, 36528"
+   },
+   "geometry": {
+    "x": -88.08243936299993,
+    "y": 30.251545804000045
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 379,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36608",
+    "USER_EstablishmentName": "Boar Hog's Barbeque & Catering",
+    "USER_EstablishmentStreetAddress": "106 Cody Road South",
+    "USER_EstablishmentZip": "36608",
+    "USER_F1": "12/11/2025: Score 90",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 90",
+    "Match_addr": "106 Cody Rd S, Mobile, Alabama, 36608"
+   },
+   "geometry": {
+    "x": -88.20790186899995,
+    "y": 30.689137811000023
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 546,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Citronelle",
+    "Postal": "36522",
+    "USER_EstablishmentName": "Camp Whispering Pines (Kitchen)",
+    "USER_EstablishmentStreetAddress": "7740 Union Street",
+    "USER_EstablishmentZip": "36522",
+    "USER_F1": "7/8/2025: Score 97",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 97",
+    "Match_addr": "7740 Union St, Citronelle, Alabama, 36522"
+   },
+   "geometry": {
+    "x": -88.22555717499995,
+    "y": 31.09238040200006
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 639,
+    "Status": "U",
+    "Score": 0,
+    "Addr_type": "",
+    "City": "",
+    "Postal": "",
+    "USER_EstablishmentName": "Charm Thai Kitchen",
+    "USER_EstablishmentStreetAddress": "960 Schillinger Road, Suite K",
+    "USER_EstablishmentZip": "36693",
+    "USER_F1": "8/8/2025: Score 90",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 90",
+    "Match_addr": ""
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 652,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "StreetAddress",
+    "City": "Mobile",
+    "Postal": "36608",
+    "USER_EstablishmentName": "Checker's #6296",
+    "USER_EstablishmentStreetAddress": "312 Schillinger Road North",
+    "USER_EstablishmentZip": "36608",
+    "USER_F1": "9/17/2025: Score 93",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 93",
+    "Match_addr": "312 Schillinger Rd N, Mobile, Alabama, 36608"
+   },
+   "geometry": {
+    "x": -88.22542737099997,
+    "y": 30.697248055000045
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 654,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "StreetAddress",
+    "City": "Mobile",
+    "Postal": "36608",
+    "USER_EstablishmentName": "Checkers #6296",
+    "USER_EstablishmentStreetAddress": "312 Schillinger Road North",
+    "USER_EstablishmentZip": "36608",
+    "USER_F1": "6/26/2026: Score 65",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 65",
+    "Match_addr": "312 Schillinger Rd N, Mobile, Alabama, 36608"
+   },
+   "geometry": {
+    "x": -88.22542737099997,
+    "y": 30.697248055000045
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 678,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36602",
+    "USER_EstablishmentName": "Chick-fil-A",
+    "USER_EstablishmentStreetAddress": "12 North Royal Street",
+    "USER_EstablishmentZip": "36602",
+    "USER_F1": "2/3/2026: Score 94",
+    "USER_F2": "7/22/2025: Score 95",
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 94",
+    "Match_addr": "12 N Royal St, Mobile, Alabama, 36602"
+   },
+   "geometry": {
+    "x": -88.04093083699996,
+    "y": 30.692738425000073
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 679,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36688",
+    "USER_EstablishmentName": "Chick-Fil-A",
+    "USER_EstablishmentStreetAddress": "350 Campus Drive",
+    "USER_EstablishmentZip": "36688",
+    "USER_F1": "4/7/2026: Score 95",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 95",
+    "Match_addr": "350 Campus Dr, Mobile, Alabama, 36688"
+   },
+   "geometry": {
+    "x": -88.17874399399994,
+    "y": 30.695839981000063
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 680,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36608",
+    "USER_EstablishmentName": "Chick-Fil-A",
+    "USER_EstablishmentStreetAddress": "4707 Airport Boulevard",
+    "USER_EstablishmentZip": "36608",
+    "USER_F1": "10/1/2025: Score 95",
+    "USER_F2": "8/21/2017: Score 90",
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 95",
+    "Match_addr": "4707 Airport Blvd, Mobile, Alabama, 36608"
+   },
+   "geometry": {
+    "x": -88.17405783999999,
+    "y": 30.675526271000024
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 693,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36602",
+    "USER_EstablishmentName": "Chick-fil-A RSA Battlehouse OCV",
+    "USER_EstablishmentStreetAddress": "12 North Royal Street",
+    "USER_EstablishmentZip": "36602",
+    "USER_F1": "6/17/2026: Score 97",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 97",
+    "Match_addr": "12 N Royal St, Mobile, Alabama, 36602"
+   },
+   "geometry": {
+    "x": -88.04093083699996,
+    "y": 30.692738425000073
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 971,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36606",
+    "USER_EstablishmentName": "Costco Wholesale (Deli Dish) #1192",
+    "USER_EstablishmentStreetAddress": "1450 Tingle Circle West",
+    "USER_EstablishmentZip": "36606",
+    "USER_F1": "7/31/2026: Score 95",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 95",
+    "Match_addr": "1450 Tingle Cir W, Mobile, Alabama, 36606"
+   },
+   "geometry": {
+    "x": -88.11879922099996,
+    "y": 30.648781504000056
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 973,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36606",
+    "USER_EstablishmentName": "Costco Wholesale (Food Court) #1192",
+    "USER_EstablishmentStreetAddress": "1450 Tingle Circle West",
+    "USER_EstablishmentZip": "36606",
+    "USER_F1": "7/31/2026: Score 97",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 97",
+    "Match_addr": "1450 Tingle Cir W, Mobile, Alabama, 36606"
+   },
+   "geometry": {
+    "x": -88.11879922099996,
+    "y": 30.648781504000056
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 975,
+    "Status": "M",
+    "Score": 85.24,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36606",
+    "USER_EstablishmentName": "Costco Wholesale (Demo Kitchen) #1192",
+    "USER_EstablishmentStreetAddress": "1450 Tingle Drive West",
+    "USER_EstablishmentZip": "36606",
+    "USER_F1": "7/31/2026: Score 98",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 98",
+    "Match_addr": "1450 Tingle Cir W, Mobile, Alabama, 36606"
+   },
+   "geometry": {
+    "x": -88.11879922099996,
+    "y": 30.648781504000056
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 1159,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36607",
+    "USER_EstablishmentName": "Dew Drop Inn ",
+    "USER_EstablishmentStreetAddress": "1808 Old Shell Road",
+    "USER_EstablishmentZip": "36607",
+    "USER_F1": "9/24/2025: Score 93",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 93",
+    "Match_addr": "1808 Old Shell Rd, Mobile, Alabama, 36607"
+   },
+   "geometry": {
+    "x": -88.08158088899995,
+    "y": 30.68872605000007
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 1191,
+    "Status": "M",
+    "Score": 98.3,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36688",
+    "USER_EstablishmentName": "DJC Concessions",
+    "USER_EstablishmentStreetAddress": "500 Stadium Drive",
+    "USER_EstablishmentZip": "36608",
+    "USER_F1": "9/3/2026: Score 98",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 98",
+    "Match_addr": "500 Stadium Dr, Mobile, Alabama, 36688"
+   },
+   "geometry": {
+    "x": -88.19198798799994,
+    "y": 30.695899995000048
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 1261,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36609",
+    "USER_EstablishmentName": "Drury Plaza Hotel Mobile (F&B Area)",
+    "USER_EstablishmentStreetAddress": "812 West I-65 Service Road South",
+    "USER_EstablishmentZip": "36609",
+    "USER_F1": "7/1/2026: Score 96",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 96",
+    "Match_addr": "812 W I65 Service Rd S, Mobile, Alabama, 36609"
+   },
+   "geometry": {
+    "x": -88.12999576699997,
+    "y": 30.67529120000006
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 1346,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Irvington",
+    "Postal": "36544",
+    "USER_EstablishmentName": "Extramile",
+    "USER_EstablishmentStreetAddress": "8362 I-10 Service Road",
+    "USER_EstablishmentZip": "36544",
+    "USER_F1": "11/25/2026: Score 96",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 96",
+    "Match_addr": "8362 I 10 Service Rd, Irvington, Alabama, 36544"
+   },
+   "geometry": {
+    "x": -88.24353727899995,
+    "y": 30.541205476000073
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 1636,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36603",
+    "USER_EstablishmentName": "Gulf City Lodge",
+    "USER_EstablishmentStreetAddress": "601 State Street",
+    "USER_EstablishmentZip": "36603",
+    "USER_F1": "9/11/2025: Score 87",
+    "USER_F2": "3/24/2011: Score 92",
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 87",
+    "Match_addr": "601 State St, Mobile, Alabama, 36603"
+   },
+   "geometry": {
+    "x": -88.05152656899998,
+    "y": 30.69296616200006
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 2279,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36606",
+    "USER_EstablishmentName": "Logan's Roadhouse #405",
+    "USER_EstablishmentStreetAddress": "3250 Airport Boulevard",
+    "USER_EstablishmentZip": "36606",
+    "USER_F1": "11/25/2025: Score 90",
+    "USER_F2": "5/6/2025: Score 86",
+    "USER_F3": "12/18/2019: Score 90",
+    "USER_F4": null,
+    "USER_Last_score": " 90",
+    "Match_addr": "3250 Airport Blvd, Mobile, Alabama, 36606"
+   },
+   "geometry": {
+    "x": -88.12245708299997,
+    "y": 30.67763276900007
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 2429,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Theodore",
+    "Postal": "36582",
+    "USER_EstablishmentName": "McDonad's #000006",
+    "USER_EstablishmentStreetAddress": "7040 Theodore Dawes Road",
+    "USER_EstablishmentZip": "36582",
+    "USER_F1": "12/11/2025: Score 97",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 97",
+    "Match_addr": "7040 Theodore Dawes Rd, Theodore, Alabama, 36582"
+   },
+   "geometry": {
+    "x": -88.20658515599996,
+    "y": 30.561127165000073
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 2437,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Theodore",
+    "Postal": "36582",
+    "USER_EstablishmentName": "McDonald's #00006",
+    "USER_EstablishmentStreetAddress": "7040 Theodore Dawes Road",
+    "USER_EstablishmentZip": "36582",
+    "USER_F1": "11/27/2023: Score 96",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 96",
+    "Match_addr": "7040 Theodore Dawes Rd, Theodore, Alabama, 36582"
+   },
+   "geometry": {
+    "x": -88.20658515599996,
+    "y": 30.561127165000073
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 2475,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Theodore",
+    "Postal": "36582",
+    "USER_EstablishmentName": "McDonald's #6",
+    "USER_EstablishmentStreetAddress": "7040 Theodore Dawes Road",
+    "USER_EstablishmentZip": "36582",
+    "USER_F1": "8/28/2026: Score 97",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 97",
+    "Match_addr": "7040 Theodore Dawes Rd, Theodore, Alabama, 36582"
+   },
+   "geometry": {
+    "x": -88.20658515599996,
+    "y": 30.561127165000073
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 2612,
+    "Status": "U",
+    "Score": 0,
+    "Addr_type": "",
+    "City": "",
+    "Postal": "",
+    "USER_EstablishmentName": "Mobile County Aquatics Center Concession",
+    "USER_EstablishmentStreetAddress": "500 Sportsplex Drive",
+    "USER_EstablishmentZip": "36693",
+    "USER_F1": "10/23/2026: Score 99",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 99",
+    "Match_addr": ""
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 2643,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36604",
+    "USER_EstablishmentName": "Monroe's",
+    "USER_EstablishmentStreetAddress": "1455 Monroe Street",
+    "USER_EstablishmentZip": "36604",
+    "USER_F1": "10/27/2026: Score 99",
+    "USER_F2": "10/27/2026: Score 95",
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 99",
+    "Match_addr": "1455 Monroe St, Mobile, Alabama, 36604"
+   },
+   "geometry": {
+    "x": -88.07044058499997,
+    "y": 30.67867313100004
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 2693,
+    "Status": "U",
+    "Score": 0,
+    "Addr_type": "",
+    "City": "",
+    "Postal": "",
+    "USER_EstablishmentName": "Murphy High School Culinary Kitchen",
+    "USER_EstablishmentStreetAddress": "100 South Carlen Street",
+    "USER_EstablishmentZip": "36602",
+    "USER_F1": "3/26/2026: Score 95",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 95",
+    "Match_addr": ""
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3069,
+    "Status": "M",
+    "Score": 99.22,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36610",
+    "USER_EstablishmentName": "Potato Head",
+    "USER_EstablishmentStreetAddress": "512 Wilson Avenue Suite A",
+    "USER_EstablishmentZip": "36610",
+    "USER_F1": "4/22/2026: Score 95",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 95",
+    "Match_addr": "512 N Wilson Ave, Mobile, Alabama, 36610"
+   },
+   "geometry": {
+    "x": -88.08028102299994,
+    "y": 30.73973701400007
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3071,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "StreetAddress",
+    "City": "Prichard",
+    "Postal": "36610",
+    "USER_EstablishmentName": "Potatoe Head",
+    "USER_EstablishmentStreetAddress": "512 South Wilson Avenue",
+    "USER_EstablishmentZip": "36610",
+    "USER_F1": "10/7/2026: Score 96",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 96",
+    "Match_addr": "512 S Wilson Ave, Prichard, Alabama, 36610"
+   },
+   "geometry": {
+    "x": -88.08280298799997,
+    "y": 30.730137650000074
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3086,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36607",
+    "USER_EstablishmentName": "Publix #1604 - Deli",
+    "USER_EstablishmentStreetAddress": "100 North Florida Street",
+    "USER_EstablishmentZip": "36607",
+    "USER_F1": "10/7/2025: Score 97",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 97",
+    "Match_addr": "100 N Florida St, Mobile, Alabama, 36607"
+   },
+   "geometry": {
+    "x": -88.09917073099996,
+    "y": 30.692609763000064
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3253,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Saraland",
+    "Postal": "36571",
+    "USER_EstablishmentName": "Rouses Market #52 Deli/Bakery",
+    "USER_EstablishmentStreetAddress": "112 Saraland Loop",
+    "USER_EstablishmentZip": "36571",
+    "USER_F1": "1/15/2026: Score 91",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 91",
+    "Match_addr": "112 Saraland Loop, Saraland, Alabama, 36571"
+   },
+   "geometry": {
+    "x": -88.07495767599994,
+    "y": 30.825317460000065
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3326,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Irvington",
+    "Postal": "36544",
+    "USER_EstablishmentName": "Sandie's Beer Wine & Spirits",
+    "USER_EstablishmentStreetAddress": "9196 Irvington BLB Highway",
+    "USER_EstablishmentZip": "36544",
+    "USER_F1": "10/6/2026: Score 98",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 98",
+    "Match_addr": "9196 Irvington Blb Hwy, Irvington, Alabama, 36544"
+   },
+   "geometry": {
+    "x": -88.23434132499995,
+    "y": 30.49976794500003
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3541,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36608",
+    "USER_EstablishmentName": "Springhill Memorial Hospital",
+    "USER_EstablishmentStreetAddress": "3719 Dauphin Street",
+    "USER_EstablishmentZip": "36608",
+    "USER_F1": "5/14/2026: Score 95",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 95",
+    "Match_addr": "3719 Dauphin St, Mobile, Alabama, 36608"
+   },
+   "geometry": {
+    "x": -88.13180609099999,
+    "y": 30.684627216000024
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3645,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Bayou La Batre",
+    "Postal": "36509",
+    "USER_EstablishmentName": "Subway #23099",
+    "USER_EstablishmentStreetAddress": "13280 North Wintzell Avenue",
+    "USER_EstablishmentZip": "36509",
+    "USER_F1": "7/10/2026: Score 97",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 97",
+    "Match_addr": "13280 N Wintzell Ave, Bayou La Batre, Alabama, 36509"
+   },
+   "geometry": {
+    "x": -88.24629207499999,
+    "y": 30.415198985000075
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3647,
+    "Status": "M",
+    "Score": 99.22,
+    "Addr_type": "PointAddress",
+    "City": "Bayou La Batre",
+    "Postal": "36509",
+    "USER_EstablishmentName": "Subway #23099",
+    "USER_EstablishmentStreetAddress": "13280 Wintzell Avenue",
+    "USER_EstablishmentZip": "36509",
+    "USER_F1": "10/13/2026: Score 98",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 98",
+    "Match_addr": "13280 N Wintzell Ave, Bayou La Batre, Alabama, 36509"
+   },
+   "geometry": {
+    "x": -88.24629207499999,
+    "y": 30.415198985000075
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3757,
+    "Status": "M",
+    "Score": 98.3,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36604",
+    "USER_EstablishmentName": "Taco Bell #23756",
+    "USER_EstablishmentStreetAddress": "1115 Government Street",
+    "USER_EstablishmentZip": "36603",
+    "USER_F1": "6/10/2025: Score 95",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 95",
+    "Match_addr": "1115 Government St, Mobile, Alabama, 36604"
+   },
+   "geometry": {
+    "x": -88.06092846599995,
+    "y": 30.68374435000004
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3767,
+    "Status": "M",
+    "Score": 98.3,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36604",
+    "USER_EstablishmentName": "Taco Bell #42818",
+    "USER_EstablishmentStreetAddress": "1115 Government Street",
+    "USER_EstablishmentZip": "36603",
+    "USER_F1": "9/3/2026: Score 96",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 96",
+    "Match_addr": "1115 Government St, Mobile, Alabama, 36604"
+   },
+   "geometry": {
+    "x": -88.06092846599995,
+    "y": 30.68374435000004
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3854,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Mobile",
+    "Postal": "36693",
+    "USER_EstablishmentName": "The Learning Tree",
+    "USER_EstablishmentStreetAddress": "5451 Able Court",
+    "USER_EstablishmentZip": "36693",
+    "USER_F1": "9/14/2026: Score 99",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 99",
+    "Match_addr": "5451 Able Ct, Mobile, Alabama, 36693"
+   },
+   "geometry": {
+    "x": -88.16597424799994,
+    "y": 30.64543201200007
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3982,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Eight Mile",
+    "Postal": "36613",
+    "USER_EstablishmentName": "University of Mobile-Cafeteria",
+    "USER_EstablishmentStreetAddress": "5735 College Parkway",
+    "USER_EstablishmentZip": "36613",
+    "USER_F1": "9/14/2016: Score 97",
+    "USER_F2": "9/22/2003: Score 97",
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 97",
+    "Match_addr": "5735 College Pkwy, Eight Mile, Alabama, 36613"
+   },
+   "geometry": {
+    "x": -88.12959050199999,
+    "y": 30.796792168000025
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3984,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Eight Mile",
+    "Postal": "36613",
+    "USER_EstablishmentName": "University of Mobile-Coffee Shop",
+    "USER_EstablishmentStreetAddress": "5735 College Parkway",
+    "USER_EstablishmentZip": "36613",
+    "USER_F1": "4/1/2025: Score 98",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 98",
+    "Match_addr": "5735 College Pkwy, Eight Mile, Alabama, 36613"
+   },
+   "geometry": {
+    "x": -88.12959050199999,
+    "y": 30.796792168000025
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3985,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Eight Mile",
+    "Postal": "36613",
+    "USER_EstablishmentName": "University of Mobile-Deli",
+    "USER_EstablishmentStreetAddress": "5735 College Parkway",
+    "USER_EstablishmentZip": "36613",
+    "USER_F1": "4/1/2025: Score 99",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 99",
+    "Match_addr": "5735 College Pkwy, Eight Mile, Alabama, 36613"
+   },
+   "geometry": {
+    "x": -88.12959050199999,
+    "y": 30.796792168000025
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3988,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Eight Mile",
+    "Postal": "36613",
+    "USER_EstablishmentName": "University of Mobile -Grill",
+    "USER_EstablishmentStreetAddress": "5735 College Parkway",
+    "USER_EstablishmentZip": "36613",
+    "USER_F1": "4/1/2025: Score 98",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 98",
+    "Match_addr": "5735 College Pkwy, Eight Mile, Alabama, 36613"
+   },
+   "geometry": {
+    "x": -88.12959050199999,
+    "y": 30.796792168000025
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 3990,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Eight Mile",
+    "Postal": "36613",
+    "USER_EstablishmentName": "University of Mobile Cafeteria",
+    "USER_EstablishmentStreetAddress": "5735 College Parkway",
+    "USER_EstablishmentZip": "36613",
+    "USER_F1": "4/1/2025: Score 97",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 97",
+    "Match_addr": "5735 College Pkwy, Eight Mile, Alabama, 36613"
+   },
+   "geometry": {
+    "x": -88.12959050199999,
+    "y": 30.796792168000025
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 4083,
+    "Status": "M",
+    "Score": 100,
+    "Addr_type": "PointAddress",
+    "City": "Theodore",
+    "Postal": "36582",
+    "USER_EstablishmentName": "Wal-Mart #5744 Deli/Bakery",
+    "USER_EstablishmentStreetAddress": "7320 Theodore Dawes Road",
+    "USER_EstablishmentZip": "36582",
+    "USER_F1": "11/24/2026: Score 97",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 97",
+    "Match_addr": "7320 Theodore Dawes Rd, Theodore, Alabama, 36582"
+   },
+   "geometry": {
+    "x": -88.21312354299994,
+    "y": 30.563733685000045
+   }
+  },
+  {
+   "attributes": {
+    "ObjectID": 4100,
+    "Status": "U",
+    "Score": 0,
+    "Addr_type": "",
+    "City": "",
+    "Postal": "",
+    "USER_EstablishmentName": "Wal-Mart Supercenter Deli #5174",
+    "USER_EstablishmentStreetAddress": "7855 Moffett Road",
+    "USER_EstablishmentZip": "72716",
+    "USER_F1": "7/9/2026: Score 85",
+    "USER_F2": null,
+    "USER_F3": null,
+    "USER_F4": null,
+    "USER_Last_score": " 85",
+    "Match_addr": ""
+   }
+  }
+ ]
+}

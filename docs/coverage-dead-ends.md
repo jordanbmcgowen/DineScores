@@ -148,7 +148,10 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Tazewell IL, Iroquois IL, Wabash IN | Tyler tenants stale (newest rows 2024 to mid-2026). San Angelo's Tyler tenant is stale too, but the city's own grade list ships (below). | 2026-12-06 | 2027-03-06 |
 | Nebraska statewide (Tyler shell) | Search answers 500 / no rows. | 2026-12-03 | 2027-03-03 |
 | Fargo, Bismarck ND | Nothing readable online. | 2026-12-03 | 2027-06-03 |
-| Mobile County AL | App only. | 2026-12-06 | 2027-06-06 |
+| Florida schools, bars, care homes (Department of Health food hygiene) | The DOH inspection search is a Caspio embed whose host's robots.txt disallows every robot (not read, as with other hosts that ask robots to stay out); it shows results with no score either. Florida's restaurants ship from DBPR. | 2026-12-12 | 2027-06-12 |
+| Florida groceries and convenience stores (FDACS) | `foodpermit.fdacs.gov/Reports/SearchFoodEntity.aspx` resets the TLS handshake from a cloud container. Not worked around; `probe-sources.yml` asks it from the three GitHub runner types. First answer (2026-12-12): the ubuntu and windows runners got a page titled "ABS System Login" and a curl error, the macOS runner HTTP 200 with another page, so the search may sit behind a sign-in (never worked around). Read a later probe run's lines before sampling. | 2026-12-12 | 2027-01-12 |
+| Baltimore County MD | Only a list of licensed facilities online, no inspection results. | 2026-12-12 | 2027-06-12 |
+| Harford County MD | Posts a monthly PDF of inspections with a percentage score since October 2026. Looks buildable; not sampled in depth yet (how the percentage maps to a grade may need Jordan's call). | 2026-12-12 | 2026-12-19 |
 | Highland Park TX | Publishes nothing (scores page empty, archive holds minutes only). | 2026-12-10 | 2027-06-10 |
 | Connecticut outside Chatham | Fairfield: monthly scanned PDFs; Naugatuck Valley and Northeast District: scanned reports. Candidates for reading images. | 2026-12-07 | 2027-01-07 |
 | Massachusetts outside Cambridge | Every town tried as a Tyler host and path; no Socrata sets. | 2026-12-03 | 2027-06-03 |
@@ -178,6 +181,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Burleson TX | 2026-12-12 | The city's Inspect2Go portal: one report PDF per visit, the inspector's comments by item. |
 | Flower Mound TX | 2026-12-12 | The town's monthly score report PDF: each place's last four scores. |
 | Grand Prairie TX | 2026-12-12 | The city's letter-grade list on healthinspections.us: each place's latest visit, dated (frozen since April 2026). |
+| Mobile County AL | 2026-12-12 | The Health Department's score map layer (ArcGIS Online): one row per permit with its last four scores, folded into places; scores only. Was listed here as "app only". |
 | Rockwall TX | 2026-12-12 | The city's inspection map layer: a letter grade per routine inspection since 2020 (report PDFs behind a firewall, not read). |
 | Farmers Branch TX | 2026-12-12 | The city's public Power BI score report (routine inspections since 2025-02, scores only). |
 | Santa Cruz County CA | 2026-12-12 | The county's Laserfiche document archive: one EHS 224 report PDF per routine visit (the MHD tenant and the county's results page were empty). |
