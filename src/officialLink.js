@@ -46,6 +46,8 @@ export const SEARCH_PAGES = new Set([
   'https://app.myinspectora.com/ia/public/e5c2a5a6-b9da-4eaf-9d72-76c569f3cfa8',
   // Mount Pleasant's score lists: every place in one file
   'https://mpcity.net/wp-file-download/restaurant-grades',
+  // Galveston County Health District's inspection search: no page per place
+  'https://gchdanalytics.my.site.com/gchdForms/s/gchdinspectionsearch',
   'https://www.southernnevadahealthdistrict.org/permits-and-regulations/restaurant-inspections/restaurant-inspection-search',
   'https://foodserviceprod.adh.arkansas.gov/Web/inspection/publicinspectionsearch.aspx',
   'https://data.kingcounty.gov/resource/f29f-zza5.json',

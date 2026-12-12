@@ -38,7 +38,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Genesee County MI (Flint) | FetchGIS map (public.fetchgis.com, map genFoodEH). Its data is ArcGIS-style FeatureServer layers on app.fetchgis.com/geoservices/genFoodEH/ehFood (facilities, inspections, violations), but those answer an empty reply without the map app's session; the app is a 2 MB script with its own login flow. Not worth reverse-engineering yet. | 2026-12-12 | 2027-02-12 |
 | Oklahoma City, Tulsa (city sites) | Covered by Oklahoma's state site. | 2026-11-30 | none |
 | Pasadena CA | The inspection site is a Blazor app (a live connection per visitor, no plain requests); the old JSON permits and SSRS reports are gone. | 2026-12-11 | 2027-03-11 |
-| Galveston County TX | Salesforce guest site with scores only; newest posting October 2026. | 2026-12-11 | 2027-01-11 |
 | Laredo TX | Tyler publicportals frozen at 2026-01-30; `inspectionsData` answers 500. | 2026-12-11 | 2027-03-11 |
 | Odessa / Ector County TX | The inspection portal answers 404. | 2026-12-11 | 2027-03-11 |
 | Irving TX | Live page behind a Cloudflare challenge; the ArcGIS layers are abandoned snapshots. | 2026-12-11 | 2027-03-11 |
@@ -71,6 +70,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Mansfield TX | Inspections live in the OpenGov permitting portal; no public score list. | 2026-12-12 | 2027-06-12 |
 | Missouri City TX | The city's site answers a Cloudflare challenge and its robots.txt disallows ClaudeBot. | 2026-12-12 | 2027-06-12 |
 | Murphy TX | Lists names and the month only: no scores or addresses. | 2026-12-12 | 2027-03-12 |
+| Palestine TX | The city's site answers a Cloudflare 'Attention Required' block page to a script: not worked around. | 2026-12-12 | 2027-03-12 |
 | Brenham TX | The city's report card (a JSON file) lists facility, date and score only: no address, so a place cannot be placed or told from a namesake (like Ennis and Kingsville). | 2026-12-12 | 2027-03-12 |
 | Allen TX | Scores stopped with the city's move to EnerGov; inspections now show Pass / Fail only. | 2026-12-12 | 2027-03-12 |
 | DeSoto TX | Publishes each place's risk level only, no scores. | 2026-12-12 | 2027-06-12 |
@@ -156,3 +156,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Celina TX | 2026-12-12 | The city's Inspector A score page (current and previous visit). |
 | Prosper TX | 2026-12-12 | The town's monthly Development Services report PDFs: a score per visit since December 2022, dated to the month. |
 | Mount Pleasant TX | 2026-12-12 | The city's two score list PDFs (each place's latest visit; visits since December 2024). |
+| Galveston County TX | 2026-12-12 | The Health District's Salesforce search (scores only), every ZIP each week, cut answers split by street; history back to 2016. |
