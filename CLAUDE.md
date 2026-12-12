@@ -122,6 +122,9 @@ and Sugar Land TX (the city's quarterly score tables, since 2026-12-11)
 and San Mateo County CA (San Mateo, Redwood City, Daly City, South San
 Francisco, Menlo Park, Burlingame, SFO; the county's inspection search,
 since 2026-12-11)
+and Contra Costa County CA (Concord, Richmond, Walnut Creek, Antioch, San
+Ramon, Pittsburg, Martinez, Danville; the county's report PDFs, since
+2026-12-11)
 and New Braunfels, Seguin, Rowlett and Nacogdoches TX (each city's
 scores, since 2026-12-11)
 and Burleson TX (the city's report PDFs, since 2026-12-12; Joshua and
@@ -3797,6 +3800,66 @@ read yet. The ones worth building next:
   the text F's in CI). Every run lists every permit's visits (about 3,700
   calls) and reads citations in the window, never later than
   `SMC_REREAD_DAYS` (30) ago. Tests: `tests/test_san_mateo.py`.
+- **Contra Costa County CA is a postback search plus one report PDF per
+  visit; the placard and the Major mark carry the grade.**
+  `fetch_contra_costa` (`CCEH_`, group 'Contra Costa County CA', slug
+  `contracosta`, Sundays, 2026-12-11) reads hsdmobile.cchealth.org's
+  ASP.NET search: every run lists every facility ZIP by ZIP (`CCEH_ZIPS`,
+  4,316 rows; a ZIP's "N matches" must be its rows), opens each by a
+  narrow name and ZIP search and a row postback (its history: date, visit
+  type, each cited item, the visit's Green / Yellow / Red placard), and for
+  a facility with a visit in the window posts "View full inspection
+  reports" (every report since about 2021 with its permit and permit type)
+  and downloads the reports in the window from
+  `ViewOBDInspectionReport.aspx?IRG=` (no session; some answers are an
+  error page a fresh try reads). The site answers an unknown client with
+  ASP.NET's "downlevel" markup (`<font><b>` instead of styles):
+  `CCEH_HISTORY_ROW_RE` reads both. About five minutes a run. The report
+  (`_cceh_report`, read by position) has the placard (PASS, CONDITIONAL
+  PASS: two or more majors, CLOSURE, PLACARD PENDING), each cited item
+  'NN. <title>' with Major / Minor / Corrected On Site marks (a mark row
+  printed a few points off its heading goes with it), the inspector's
+  Observations (the county's standard Corrective Action never ships) and
+  General Inspection Observations (notes; bold standard sentences, names,
+  contacts, fees and the placard dropped). The letterhead sits higher on
+  complaint reports and is told by its text; rows below `CCEH_FOOTER_Y`
+  are the footer's e-mail addresses, cut off at the page edge. No score is
+  published: Major is priority, any other citation on items 1-22 (the risk
+  factors: 21 sewage, 22 vermin) priority foundation, 23 on core, each item
+  once, 100 - 5P - 2PF - C; a Conditional Pass caps at 79, a closure at 65.
+  Routine visits ship, and re-placarding visits and re-inspections that
+  print a placard (the history's colour stands when the report prints
+  none). Complaint and other visits ship only when they closed the place; a
+  closure is read in the present tense ("hereby closed", "permit
+  suspended", "remain closed"; never "was closed on 3/4"). A visit that
+  finds the place still closed within `CCEH_STILL_CLOSED_DAYS` (30) of the
+  closure ships nothing, and the first visit after it that says it may
+  reopen ships as the `cleared_to_reopen` follow-up. A closure for a fire
+  or building work with no pest or sewage in the report ships nothing
+  (`CCEH_NOT_HEALTH_RE`, the owner's rule of 2026-12-10: a fire at a Jack
+  in the Box, a remodel after fire damage). A report is read only when its
+  date is the listed one, every page is there and its cited items number
+  the history's for that visit (an item printed with no observation that
+  the history leaves out is dropped; the history's Major / Minor is not
+  compared: it calls some a minor that the report marks Major, and lists a
+  closure's items unmarked); else held. Two reports of one permit, day and
+  kind are one visit filed twice, and the one the history matches ships.
+  An observation printed under no item heading (about 1 report in 100:
+  a sink with no soap, rice cooled covered, a certificate brought in) is
+  one the county's history counts under no item either: it ships whole as
+  an inspector's note, so Jev decides whether it counts. A report whose
+  layout does not read otherwise is logged, never held. The line is 'NN: <the
+  words>' with contacts and cut-off addresses removed and people written
+  as 'staff' (`_smc_unname`), "Corrected on site." when marked; with no
+  words the pest and sewage items ship in the registered wording.
+  `CCEH_SHIP_TYPE_RE` permit types only (restaurants, bakeries, bars,
+  school kitchens tagged school, skilled nursing kitchens tagged care);
+  markets, snack bars, caterers, event centres, charitable feeding and
+  school feeding programs do not. The official record is the report PDF
+  itself. Every run re-reads `CCEH_REREAD_DAYS` (45). Sample (637 reports
+  of 190 facilities, 2025 on): 485 inspections, A 337, B 92, C 35, F 12
+  (closures and recorded roaches or droppings). Tests:
+  `tests/test_contra_costa.py` (synthetic PDFs and pages).
 - **Beaumont TX is a case layer plus one Texas-form report PDF per case;
   the city's score ships.** `fetch_beaumont` (`BMT_`, group 'Beaumont TX',
   slug `beaumont`, Sundays, 2026-12-11) reads the city's ArcGIS layer

@@ -44,7 +44,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Irving TX | Live page behind a Cloudflare challenge; the ArcGIS layers are abandoned snapshots. | 2026-12-11 | 2027-03-11 |
 | Grand Prairie TX | Letter grades only, no ids or dates, not updated. | 2026-12-11 | 2027-03-11 |
 | Kern County CA | The inspection map's layer needs a token; no public list or report. | 2026-12-11 | 2027-03-11 |
-| Contra Costa County CA | Reachable again from cloud containers: a postback search (name, city, ZIP) and one report PDF per inspection with the placard. Buildable; next in the California thread. | 2026-12-11 | 2026-12-18 |
 | Riverside County CA | Cloudflare challenge; its MyHealthDepartment slug answered no rows in November. | 2026-12-11 | 2027-03-11 |
 | Solano CA, Davis County UT | Accela with no public inspections. | 2026-12-06 | 2027-03-06 |
 | Santa Barbara, Humboldt CA | Accela; inspections need a login. | 2026-12-11 | 2027-03-11 |
@@ -53,7 +52,12 @@ agency for an extract instead (only with Jordan's go-ahead).
 | San Joaquin County CA | The public search answers no rows for any query. | 2026-12-11 | 2027-02-11 |
 | Stanislaus County CA | Scanned reports only (candidates for reading images). | 2026-12-11 | 2027-03-11 |
 | Tulare County CA | One score-only PDF for the current month, in a DAM viewer; nothing older. | 2026-12-11 | 2027-03-11 |
-| Kings, Sutter CA | One PDF per facility (Kings: latest report only; Sutter: reports by letter); not tried. | 2026-12-11 | 2027-01-11 |
+| Kings County CA | One scanned PDF per facility, latest report only (no text). | 2026-12-12 | 2027-03-12 |
+| Sutter County CA | Reports listed by letter and "last 90 days", but the county site answers 403 (Akamai) to cloud containers. | 2026-12-12 | 2027-03-12 |
+| Imperial County CA | Reports are e-mailed to the operator; nothing is posted online. | 2026-12-12 | 2027-06-12 |
+| Madera County CA | No online reports (the 2025 grand jury found the promised system never built). | 2026-12-12 | 2027-06-12 |
+| Siskiyou, Lassen, Glenn, Plumas CA | Scanned (partly handwritten) report PDFs only. | 2026-12-12 | 2027-06-12 |
+| Amador County CA | Reports only at the facility or the county office. | 2026-12-12 | 2027-06-12 |
 | El Dorado County CA | Hedgerow tenant stale (newest inspection 2026-06-01). | 2026-12-11 | 2027-02-11 |
 | Long Beach CA | Publishes closures only. | 2026-12-11 | 2027-06-11 |
 | Santa Cruz, Lake County CA (MHD `santa-cruz-ca`, `ca-lakecounty`) | Portal tenants not sampled yet; probe through the relay when no refresh is running. | 2026-12-11 | 2026-12-18 |
@@ -90,6 +94,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Victoria County TX | 2026-12-11 | The weekly report PDFs, found by document id (Victoria, Cuero, Yoakum, Port Lavaca). |
 | Brazos County TX | 2026-12-11 | The district's Inspect2Go report PDFs (Bryan, College Station, Navasota). |
 | San Mateo County CA | 2026-12-11 | The county's Salesforce search, read through its guest Apex class. |
+| Contra Costa County CA | 2026-12-11 | The county's postback search plus one report PDF per visit. |
 | Sugar Land TX | 2026-12-11 | The city's quarterly score tables, every quarter since 2024. |
 | New Braunfels TX | 2026-12-11 | City restaurant map layer, scores only. |
 | Seguin TX | 2026-12-11 | ArcGIS layer of scores, dated by each inspection's EnerGov record. |
