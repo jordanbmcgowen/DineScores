@@ -102,3 +102,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Nacogdoches TX | 2026-12-11 | The city's published Google Sheet: each place's latest demerits. |
 | Burleson TX | 2026-12-12 | The city's Inspect2Go portal: one report PDF per visit, the inspector's comments by item. |
 | Flower Mound TX | 2026-12-12 | The town's monthly score report PDF: each place's last four scores. |
+| Rockwall TX | 2026-12-12 | The city's inspection map layer: a letter grade per routine inspection since 2020 (report PDFs behind a firewall, not read). |

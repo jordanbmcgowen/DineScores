@@ -130,6 +130,7 @@ scores, since 2026-12-11)
 and Burleson TX (the city's report PDFs, since 2026-12-12; Joshua and
 Alvarado addresses on its edge)
 and Flower Mound TX (the town's monthly score report, since 2026-12-12)
+and Rockwall TX (the city's letter grades, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4183,6 +4184,28 @@ read yet. The ones worth building next:
   or a visit with no readable date raises. First read: 1,312 inspections at
   329 places (nearly all 2024-2026), A 1,225, B 82, C 5. Tests:
   `tests/test_flower_mound.py`.
+- **Rockwall TX publishes a letter per inspection; its reports are behind
+  a firewall.** `fetch_rockwall` (`RKW_`, group 'Rockwall TX', slug
+  `rockwall`, Sundays, 2026-12-12) reads the city's inspection map layer,
+  found through the web map item the city's dashboard draws
+  (`RKW_WEBMAP_ITEM`; `RKW_LAYER`, a utility.arcgis.com proxy URL, when the
+  item cannot be read): one row per active food permit (200), its Cityworks
+  case number, name, street, a point and two slots a year from 2020,
+  '<letter> — <YYYY-MM-DD>' plus the report PDF's address. The slots are
+  routine inspections. The PDFs print the score ('10/90/A'), but
+  www.rockwall.com's web application firewall refuses automated downloads,
+  so they are never fetched (do not try another client): the PDF is only
+  the official record link, which a reader's browser opens. The city's
+  letters share DineScores' bands, so a letter ships as the middle of its
+  band (`RKW_LETTER_SCORE`: A 95, B 85, C 75, D 65, South Carolina's old
+  letter rule; owner to confirm), `original_score` None, `results` 'Grade
+  <letter>'; a letter not in the table raises. The whole layer is read every
+  run and the slots dated in the window ship, never later than
+  `RKW_REREAD_DAYS` (60) ago, from 2020; nothing is held. Exact duplicate
+  rows ship once; '(TA) ' moves to the end of a name and ', LLC' / ', INC'
+  go; food trailers and a vending canteen go by name. `metro` 'DFW'. First
+  read: 1,857 inspections at 195 places, A 1,230, B 542, C 83, D 2. Tests:
+  `tests/test_rockwall.py`.
 - **Kansas, Iowa and Connecticut (checked 2026-12-07).** Kansas's new KDA
   portal (`portal.kda.ks.gov/Food/FoodInspectionSearch`) gates search,
   map and export behind reCAPTCHA v3: never worked around (its detail

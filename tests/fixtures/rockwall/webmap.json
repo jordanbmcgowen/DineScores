@@ -1,0 +1,14 @@
+{
+ "operationalLayers": [
+  {
+   "title": "Rockwall Restaurants",
+   "url": "https://utility.arcgis.com/usrsvcs/servers/b563ef7a6db849caa48ae0bab6ef094e/rest/services/FoodInspections/FeatureServer/0",
+   "itemId": "b563ef7a6db849caa48ae0bab6ef094e"
+  },
+  {
+   "title": "City Limits",
+   "url": "https://gis.rockwall.com/arcgis/rest/services/CityLimits/FeatureServer/0",
+   "itemId": "9a1b0c0d502b4ad9a5d295871539cfa0"
+  }
+ ]
+}
