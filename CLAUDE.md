@@ -132,6 +132,8 @@ Alvarado addresses on its edge)
 and Flower Mound TX (the town's monthly score report, since 2026-12-12)
 and Rockwall TX (the city's letter grades, since 2026-12-12)
 and Farmers Branch TX (the city's public score report, since 2026-12-12)
+and Santa Cruz County CA (Santa Cruz, Watsonville, Capitola, Scotts Valley,
+Aptos; the county's report PDFs, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -3863,6 +3865,64 @@ read yet. The ones worth building next:
   of 190 facilities, 2025 on): 485 inspections, A 337, B 92, C 35, F 12
   (closures and recorded roaches or droppings). Tests:
   `tests/test_contra_costa.py` (synthetic PDFs and pages).
+- **Santa Cruz County CA is read from its document archive: one EHS 224
+  report PDF per routine visit; the form's grid is the record of what was
+  cited.** `fetch_santa_cruz` (`SCZ_`, group 'Santa Cruz County CA', slug
+  `santacruz`; `santacruzaz` is Nogales AZ; Sundays, 2026-12-12). The
+  county's results page and its MyHealthDepartment tenant list nothing;
+  every report is filed in the county's public Laserfiche WebLink archive
+  (sccdocs.santacruzcounty.us/ENV, repository EnvironmentalHealth) with
+  the facility, program element, document type, type of inspection and
+  document date as metadata. A run asks the archive's own search
+  (`SearchService.aspx/GetSearchListing`, the call its search page makes;
+  program elements 1100-1199, 'Inspection Report', dated on or after the
+  window start, 500 a page, the count checked against hitCount), keeps the
+  electronic 'Routine Inspection' reports (re-inspections and reports
+  before about 2025 are scans, not read) and downloads each
+  (`ElectronicFile.aspx?docid=`, no session needed: it is the official
+  record link). Program elements choose what ships (`SCZ_SHIP_ELEMENTS`:
+  restaurants, bars, bakeries, markets with food preparation, hospital,
+  care home and school kitchens tagged; the elements that cover camps,
+  churches and the like ship only when the name names a kind;
+  `_cceh_name_ships` on top). The report (`_scz_report`, read by position):
+  the header labels (name, record id, M/D/YYYY date, 'street, CITY CA zip'
+  with a ZIP+4 sometimes typed with no hyphen, program element), the grid
+  (the 24 critical items' IN / N/O / N/A / MAJ / MIN / COS boxes and the 36
+  good retail practices' OUT box; page 1, page 2 on one variant, items
+  58-60 on the next page), then the list: 'NNN <title>' in bold ('10M' on
+  some: the M is not reliable, two of three such codes were notes) and the
+  inspector's words with OBSERVATION / CORRECTIVE ACTION / COS / NOTE
+  labels, the inspection comments and the temperature table. No score and
+  no verdict are published (the status box is never ticked): MAJ is
+  priority, MIN priority foundation, a good retail practice OUT core, each
+  item once, 100 - 5P - 2PF - C. Item 60 (permit suspension) OUT, or a
+  closure in the present tense ("permit to operate is being temporarily
+  suspended", "facility is closed due to rodent activity"), caps at 65; a
+  closure for a fire or building work with no pest or sewage on the report
+  does not (`CCEH_NOT_HEALTH_RE`). Items 59 and 60 never ship as lines. A
+  cited item with no words ships its title (the vermin item in the wording
+  `CITED_PEST_ITEM_TITLES` registers, the sewage item as 'Wastewater
+  properly disposed'); a list entry under an item the grid does not cite
+  (notes, recommendations, an out-of-temperature reading the inspector
+  left IN) ships as an inspector's note, so Jev can count it, and the
+  comments do too without the manager-certificate, report-sent and
+  handout sentences (`SCZ_NOTE_DROP_RE`). The county's warnings and
+  pest-control advice name pests and report nothing ("If active rodent
+  activity is evident ... the facility may be subject to closure", "check
+  deliveries for vermin", whose 'deLIVEries' the text rule read as a live
+  pest): a sentence that names a pest or sewage and is conditional or
+  advice with nothing seen is cut from the line (`_scz_unwarned`). A report
+  that does not read (no grid, a grid with no mark, a header that does not
+  parse) is logged, never held (it reads the same next week); one that
+  does not download holds its day. Two reports of one record and day are
+  one visit filed twice: the later filing ships. Filing lag: median a day,
+  99% within 19 days, so the window never starts later than
+  `SCZ_REREAD_DAYS` (30) ago. One request a second (`SCZ_DELAY`). Sample of
+  220 reports (2026): A 166, B 31, C 6, F 17 (every F a recorded roach or
+  droppings line or a closure); a live month (2026-11-12 to 12-09) read 80
+  inspections in two minutes, none unread: A 64, B 8, C 5, F 3, 15 school
+  kitchens among them. Tests: `tests/test_santa_cruz.py`
+  (synthetic PDFs).
 - **Beaumont TX is a case layer plus one Texas-form report PDF per case;
   the city's score ships.** `fetch_beaumont` (`BMT_`, group 'Beaumont TX',
   slug `beaumont`, Sundays, 2026-12-11) reads the city's ArcGIS layer

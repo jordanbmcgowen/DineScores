@@ -2099,6 +2099,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # retail practices) fix the tier, scored by the fetcher with each item
     # once.
     'Contra Costa Environmental Health',
+    # Santa Cruz County, CA (2026-12-12): the MAJ / MIN marks of the form's
+    # 24 critical items and the OUT marks of its good retail practices, each
+    # item once, scored by the fetcher.
+    'Santa Cruz County Environmental Health',
     # Columbia / Boone County, MO: the Food Code section cited fixes the tier.
     'Columbia/Boone County Public Health',
     # Pennsylvania: the Food Code provision cited (the state) or the FDA form

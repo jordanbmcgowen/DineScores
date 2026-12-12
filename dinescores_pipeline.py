@@ -13247,9 +13247,9 @@ _TP_STATS_LOCK = threading.Lock()
 # live rows (2026-11-03): one line with no city ('402 N CARROLLTON AVE LA
 # 70119 ', the city is in the 'City:' column) and a two-line address with a
 # corrupted zip ('PAULINA, LA 7.076').
-_TP_ADDR_CITY_RE = re.compile(r'^\s*(.+?),\s*([A-Za-z]{2})\s+(\d{5})(?:-\d{4})?\s*$')
+_TP_ADDR_CITY_RE = re.compile(r'^\s*(.+?),\s*([A-Za-z]{2})\s+(\d{5})(?:-?\d{4})?\s*$')
 _TP_ADDR_CITY_NO_ZIP_RE = re.compile(r'^\s*(.+?),\s*([A-Za-z]{2})\b')
-_TP_ADDR_ONE_LINE_RE = re.compile(r'^\s*(.*?\S)\s+([A-Za-z]{2})\s+(\d{5})(?:-\d{4})?\s*$')
+_TP_ADDR_ONE_LINE_RE = re.compile(r'^\s*(.*?\S)\s+([A-Za-z]{2})\s+(\d{5})(?:-?\d{4})?\s*$')
 _TP_PO_BOX_RE = re.compile(r'^\s*P\.?\s*O\.?\s*BOX\b', re.I)
 # Inspectors' work e-mail addresses and phone numbers turn up in a few notes
 # ('send an update to first.last@dph.ga.gov', 8 of 3,045 live lines); they
@@ -18437,7 +18437,7 @@ def _mck_clean_name(raw):
     return _dfw_hole_title(' '.join(seen))
 
 
-_MCK_CITY_RE = re.compile(r'^\s*([^,]+?)\s*,?\s*([A-Za-z]{2})\s+(\d{5})(?:-\d{4})?\s*$')
+_MCK_CITY_RE = re.compile(r'^\s*([^,]+?)\s*,?\s*([A-Za-z]{2})\s+(\d{5})(?:-?\d{4})?\s*$')
 
 
 def _mck_city_state_zip(addr2):
@@ -36080,7 +36080,7 @@ CCEH_HISTORY_ROW_RE = re.compile(r'<td valign="top"(?: style="font-weight:bold;"
 CCEH_PAGE_RE = re.compile(r'\bPage (\d+) of (\d+)\b')
 CCEH_ITEM_RE = re.compile(r'^(\d{2})\.\s+(\S.*)$')
 CCEH_DATE_RE = re.compile(r'^(\d{2})/(\d{2})/(\d{4})$')
-CCEH_CITY_ZIP_RE = re.compile(r'^(.*?),?\s*(?:CA\s*)?(\d{5})(?:-\d{4})?\s*$')
+CCEH_CITY_ZIP_RE = re.compile(r'^(.*?),?\s*(?:CA\s*)?(\d{5})(?:-?\d{4})?\s*$')
 # A closure said in the present tense: "was closed on 3/4" in a later
 # report is the closure being recalled, not a new one.
 CCEH_CLOSED_RE = re.compile(
@@ -36096,7 +36096,7 @@ CCEH_REOPEN_RE = re.compile(
 # (owner, 2026-12-10: a closure for a renovation or the like changes no
 # grade), unless the same report records pests or sewage.
 CCEH_NOT_HEALTH_RE = re.compile(
-    r'\bfire damage|\bexperienced a fire\b|\bdue to (?:a |the )?fire\b|\bfire[- ]suppress\w* (?:powder|chemical)|'
+    r'\bfire damage|\bexperienced a fire\b|\bdue to (?:a |the )?(?:kitchen |grease |structure )?fire\b|\bfire[- ]suppress\w* (?:powder|chemical)|'
     r'\bremodel|\brenovat|\bconstruction work', re.I)
 CCEH_HAZARD_RE = re.compile(r'roach|rodent|dropping|vermin|\bmice\b|\bmouse\b|\brats?\b|sewage|infest', re.I)
 CCEH_STILL_CLOSED_DAYS = 30
@@ -36854,6 +36854,650 @@ def fetch_contra_costa(since_date=None, limit=None):
         results = results[-limit:]
     newest = max((r['inspection_date'] for r in results), default='')
     log.info(f"{CCEH_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+# ─── SANTA CRUZ COUNTY CA (the county's document archive, report PDFs) ──────
+#
+# Santa Cruz County Environmental Health files every inspection report in its
+# public Laserfiche WebLink archive (sccdocs.santacruzcounty.us/ENV, repository
+# EnvironmentalHealth), with the facility, its program element (the permit
+# type's code) and the report's date as metadata. The county's own results
+# page (www2.santacruzcountyca.gov/EHRestaurantInspection) lists nothing and
+# scceh.com says the scores are "Unavailable - Under Construction" (checked
+# 2026-12-12). Since about 2025 a routine inspection is an electronic report
+# (EHS 224, "Food Facility Official Inspection Report"); re-inspections and
+# older reports are scans and are not read.
+#
+# A search (SearchService.aspx/GetSearchListing, the archive's own search
+# page's call) lists the reports of the food program elements (1100-1199)
+# dated on or after the window start, 500 a page; each report is a PDF
+# (ElectronicFile.aspx?docid=, no session needed, so it is the record's
+# official link). Page 1 (2 on some reports) is the form's grid: the 24
+# critical items with IN / N/O / N/A / MAJ / MIN / COS boxes and the 36 good
+# retail practices with an OUT box. Then the violations, each 'NNN <title>'
+# and the inspector's words (OBSERVED:, CORRECTIVE ACTION:, cos:, NOTE:), the
+# inspection comments, a temperature table and the code summary page.
+#
+# No score and no verdict are published (the STATUS box is printed but never
+# ticked): a critical item marked MAJ is priority, MIN priority foundation, a
+# good retail practice marked OUT core; each item once, 100 - 5P - 2PF - C,
+# like Sonoma's and Mendocino's forms. Item 60 (permit suspension) marked OUT
+# or a closure written in the comments ("Facility is closed due to rodent
+# activities") caps at 65; a closure for a fire or building work with no pest
+# or sewage on the report does not (CCEH_NOT_HEALTH_RE). Items 59 (VC&D) and
+# 60 are never lines. The grid is the record of what was cited: a cited item
+# with no words ships its title, a list entry under an item the grid does not
+# cite ships as an inspector's note, so Jev can still count it.
+
+SCZ_BASE = 'https://sccdocs.santacruzcounty.us/ENV/'
+SCZ_REPO = 'EnvironmentalHealth'
+SCZ_SEARCH_URL = SCZ_BASE + 'SearchService.aspx/GetSearchListing'
+SCZ_REPORT_URL = SCZ_BASE + 'ElectronicFile.aspx?docid={}&dbid=0&repo=' + SCZ_REPO
+SCZ_GROUP = 'Santa Cruz County CA'
+SCZ_SOURCE = 'Santa Cruz County Environmental Health'
+SCZ_REREAD_DAYS = 30            # 99.5% of 2026's reports were filed within 30 days of the visit
+SCZ_HISTORY_DAYS = 400
+SCZ_TEST_WINDOW_DAYS = 21
+SCZ_TEST_REPORTS = 25
+SCZ_DELAY = 1.0
+SCZ_PAGE = 500
+SCZ_TIMEOUT = 300
+SCZ_TRIES = 3
+SCZ_UNREAD_ERROR_MIN = 10
+SCZ_CLOSED_CAP = 65
+SCZ_CRITICAL_ITEMS = range(1, 25)
+SCZ_GRP_ITEMS = range(25, 61)
+SCZ_NOT_LINES = frozenset({59, 60})       # VC&D and permit suspension: enforcement, not findings
+SCZ_SUSPENSION_ITEM = 60
+SCZ_PEST_ITEM, SCZ_SEWAGE_ITEM = 24, 22
+SCZ_PEST_TITLE = '24. No rodents, insects, birds or animals'
+SCZ_SEWAGE_TITLE = 'Wastewater properly disposed'
+SCZ_ITEMS = {
+    1: 'Demonstration of food safety knowledge; Food Safety Certificate; Food Handler Cards',
+    2: 'Communicable disease procedures in place: restrictions; exclusions; reporting',
+    3: 'No staff with discharge: eyes; nose; mouth',
+    4: 'Staff hygiene: eating; drinking; tobacco use',
+    5: 'Clean hands and bare hand contact minimized: handwashing procedure; proper glove use',
+    6: 'Handwash facilities supplied and accessible',
+    7: 'Holding temperature of potentially hazardous foods: hot at 135°F or more; cold at 41°F or less',
+    8: 'Time as a public health control: procedures; records; food marked/monitored',
+    9: 'Cooling methods and rate: 135°F to 70°F within 2 hours; 70°F to 41°F within 4 hours',
+    10: 'Cooking temperature and duration',
+    11: 'Reheating for hot holding (165°F or more)',
+    12: 'No re-service of returned food',
+    13: 'Food free of contamination and adulteration',
+    14: 'Sanitizing contact surfaces and wares: frequency; sanitizer concentration; procedure',
+    15: 'Food is obtained from an approved source',
+    16: 'Shell stock regulations: tags; storage; display; separation of lots',
+    17: 'Gulf Oyster Regulations',
+    18: 'Adherence to specialized processes: variance, reduced oxygen packaging (ROP); HACCP Plan',
+    19: 'Notice regarding raw and undercooked foods',
+    20: 'Prohibited foods are excluded from licensed health care facilities and schools',
+    21: 'Water is from a potable source; hot and cold water is available at all sinks',
+    22: 'Sewage and wastewater disposal',
+    23: 'Restrooms are functional and accessible',
+    24: 'Vermin and animal exclusion',
+    25: 'A person in charge is present and performs duties',
+    26: 'Personal cleanliness: hair restraints; nail care',
+    27: 'Approved thawing procedures are used',
+    28: 'Food is separated and protected',
+    29: 'Fruits and vegetables are washed when required',
+    30: 'Toxic substances: labeled, separated; use training',
+    31: 'Food is stored off the floor and protected',
+    32: 'Working food storage containers are labeled',
+    33: 'Consumer self-service is set-up to protect food',
+    34: 'Food is properly labeled and honestly presented',
+    35: 'Compliance with Trans Fat; menu labeling',
+    36: 'Non-food contact surfaces are kept clean',
+    37: 'Ware-washing facilities: present; maintained, used',
+    38: 'Sanitizer test strips; verification of sanitizing step',
+    39: 'Approved equipment/utensils: clean, good repair',
+    40: 'Equipment and linen are properly stored and used',
+    41: 'Vending machines are safe and maintained',
+    42: 'There is adequate ventilation and lighting',
+    43: 'Thermometers: present, functional; accurate',
+    44: 'Wiping cloths: proper use, condition, storage',
+    45: 'Plumbing: good repair, backflow prevention',
+    46: 'Refuse container: provided; maintained, covered',
+    47: 'Toilet facilities: clean, supplied, maintained',
+    48: 'Facility premises: free of debris and excess equipment; maintained',
+    49: 'Employee lockers: personal belongings storage',
+    50: 'Janitorial facilities: present, good repair, clean',
+    51: 'Premises vermin-proofed',
+    52: 'Floors, walls, ceilings: present, clean, maintained',
+    53: 'No living or sleeping quarters inside the facility',
+    54: 'Placard and required signs are posted and visible',
+    55: 'Last inspection report is available for review',
+    56: 'Food safety training documentation is on file',
+    57: 'Compliance with plan review requirements',
+    58: 'Current and valid permit(s)',
+    59: 'VC&D and/or impoundment',
+    60: 'Permit suspension',
+}
+# Program elements that ship (the permit type's code, the archive's
+# 'Program Element'): restaurants, bars, bakeries and the markets that
+# prepare food ('+N FOOD PREP'); schools, hospitals and licensed health care
+# kitchens ship tagged. Non-profit food service and charitable feeding
+# kitchens ship only when the name names a kind (a school's PTA kitchen).
+# Markets without preparation, limited food sales, caterers, camps, hotel
+# breakfasts, production kitchens, commissaries, concessions, satellites,
+# detention kitchens and farmers markets do not.
+SCZ_SHIP_ELEMENTS = {
+    **{code: '' for code in range(1101, 1116)}, 1118: '',
+    1123: '', 1124: '', 1125: '',
+    **{code: '' for code in (1136, 1137, 1139, 1145, 1146, 1148, 1152, 1153, 1158, 1161, 1162)},
+    1173: 'hospital', 1174: 'care', 1176: 'school', 1177: 'school',
+}
+SCZ_NAMED_KIND_ELEMENTS = frozenset({1185, 1186, 1187, 1190})
+SCZ_FOOD_ELEMENTS = ('1100', '1199')
+# The grid's columns (x, points) on the electronic form
+SCZ_CRIT_NUMBER_X = (76, 91)
+SCZ_CRIT_COLS = (('in', 18, 36), ('no', 38, 53), ('na', 54, 74), ('maj', 262, 288), ('min', 289, 314),
+                 ('cos', 315, 340))
+SCZ_GRP_NUMBER_X = (350, 366)
+SCZ_OUT_X = (570, 590)
+SCZ_NUMBER_RE = re.compile(r'(\d{1,2})\.?\s*')
+SCZ_ITEM_START_X = (23, 30)
+SCZ_TEXT_X = (25, 40)
+SCZ_COMMENT_X = (130, 160)
+SCZ_ITEM_CODE_RE = re.compile(r'^(\d{2,3})(M)?$')    # 'M': the inspector's major
+SCZ_DATE_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{4})$')
+SCZ_ADDRESS_RE = re.compile(r'^(.*?),\s*([A-Za-z][A-Za-z .\'-]*?)\s*,?\s+CA\b\.?\s*(\d{5})?(?:-?\d{4})?\s*$')
+SCZ_LIST_START = 'VIOLATION CODE/DESCRIPTION'
+SCZ_SUMMARY_RE = re.compile(r'SUMMARY OF THE CORRESPONDING')
+SCZ_STOP_RE = re.compile(r'^(?:MEASURED OBSERVATIONS|SUMMARY OF THE CORRESPONDING)')
+SCZ_LABELS = (
+    (re.compile(r'\b(?:OBSERVED|OBSERVATIONS?)\s*:\s*', re.I), 'Observed: '),
+    (re.compile(r'\b(?:CORRECTIVE\s+ACTIONS?|CORRECTION|COMPLIANCE\s+ACTION)\s*:\s*', re.I), 'Corrective action: '),
+    (re.compile(r'\bcos\s*:\s*', re.I), 'Corrected on site: '),
+    (re.compile(r'\bNOTE\s*:\s*', re.I), 'Note: '),
+    (re.compile(r'\bRECOMMEND(?:ED|ATIONS?)?\s*:\s*', re.I), 'Recommended: '),
+)
+# A closure written in the report: present tense, never "at risk of
+# closure" or "may warrant facility closure" (CCEH_CLOSED_RE, plus the
+# county's own "the permit to operate is being temporarily suspended").
+SCZ_CLOSED_RE = re.compile(
+    r'\bpermit to operate (?:is |has been |was )?(?:being |hereby )*(?:temporarily )?suspended|'
+    r'\bfacility (?:is|has been) (?:hereby )?closed\b|\bordered to (?:remain )?closed?\b', re.I)
+SCZ_NOTE_DROP_RE = re.compile(
+    r'\bFSMC\b|\bCFPM\b|\bCFM\b|\bFSM\b|food safety (?:manager|certificat)|certified food|manager certificat|'
+    r'\bexp(?:ires?|iration)?\b\W{0,2}\d|signed off|\bcaptured\b|\breport (?:was )?(?:issued|emailed|sent)|'
+    r'\bissued (?:the )?report\b|\bhandouts?\b', re.I)
+# The county's warnings and pest-control advice are not findings: "If active
+# rodent activity is evident in food areas the facility may be subject to
+# closure", "check deliveries for vermin before bringing into facility"
+# (whose 'deLIVEries' the text rule reads as a live pest), "do weekly bright
+# flash light vermin checks". A sentence that names a pest or sewage and is
+# conditional, or is advice (advice_sentence, or one of the county's own
+# openings below) and reports nothing seen, is left out of the line; every
+# other sentence ships as written.
+SCZ_SENTENCE_SPLIT_RE = re.compile(r'(?<=[.!?])\s+(?=\S)')
+SCZ_LEAD_RE = re.compile(r'^\W*(?:\d{1,2}\s*[).]\s*)?(?:(?:note|recommend(?:ed|ation)?|strong recommendation|'
+                         r'corrective action|corrected on site)\s*:\s*)*', re.I)
+SCZ_CONDITIONAL_RE = re.compile(r'^(?:if|should|in the event|unless|whenever)\b', re.I)
+SCZ_ADVICE_OPENING_RE = re.compile(
+    r'^(?:check|look|inspect|consider|conduct|perform|do|recommend\w*|(?:highly |strongly )?recommend\w*|'
+    r'it is (?:highly |strongly )?recommended|at (?:a )?minimum)\b', re.I)
+SCZ_PARAGRAPH_ROW = 90          # a comment row this long or longer wraps into the next one
+SCZ_PARAGRAPH_START_RE = re.compile(r'^(?:[-•*]|\d{1,2}[).]|[A-Z][A-Z /&]{2,20}:)')
+
+
+def _scz_session():
+    """One archive session for the run (Browse.aspx sets its cookies)."""
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    r = s.get(f'{SCZ_BASE}Browse.aspx?dbid=0&repo={SCZ_REPO}', timeout=60)
+    time.sleep(SCZ_DELAY)
+    if r.status_code != 200:
+        raise RuntimeError(f'{SCZ_GROUP}: the archive did not open a session (HTTP {r.status_code})')
+    return s
+
+
+def _scz_query(start):
+    """The archive's search syntax: the food program elements' inspection
+    reports dated on or after `start` (YYYY-MM-DD)."""
+    y, m, d = start.split('-')
+    lo, hi = SCZ_FOOD_ELEMENTS
+    return (f'{{[]:[Program Element]>="{lo}"}} & {{[]:[Program Element]<="{hi}"}} & '
+            f'{{[]:[Document Type]="Inspection Report"}} & {{[]:[Document Date]>={int(m)}/{int(d)}/{y}}}')
+
+
+def _scz_search(s, start):
+    """Every report the search lists: [entry] (the archive's own JSON)."""
+    query = _scz_query(start)
+    uid = hashlib.sha1(f"{start}|{time.time()}".encode()).hexdigest()
+    uid = f"{uid[:8]}-{uid[8:12]}-{uid[12:16]}-{uid[16:20]}-{uid[20:32]}"
+    out, offset, total = [], 0, None
+    while total is None or offset < total:
+        data = None
+        for attempt in range(SCZ_TRIES):
+            try:
+                r = s.post(SCZ_SEARCH_URL, timeout=SCZ_TIMEOUT, headers={'X-Lf-Suppress-Login-Redirect': '1'},
+                           json={'repoName': SCZ_REPO, 'searchSyn': query, 'searchUuid': uid, 'sortColumn': '',
+                                 'startIdx': offset, 'endIdx': offset + SCZ_PAGE, 'getNewListing': offset == 0,
+                                 'sortOrder': 2, 'displayInGridView': False})
+                time.sleep(SCZ_DELAY)
+                if r.status_code == 200:
+                    data = (r.json() or {}).get('data')
+                    if isinstance(data, dict) and isinstance(data.get('results'), list):
+                        break
+                    data = None
+            except (requests.RequestException, ValueError):
+                pass
+            time.sleep(10 * (attempt + 1))
+        if data is None:
+            raise RuntimeError(f'{SCZ_GROUP}: the archive search did not answer (offset {offset})')
+        total = int(data.get('hitCount') or 0)
+        out.extend(data['results'])
+        if not data['results']:
+            break
+        offset += len(data['results'])
+    if total is not None and len(out) < total:
+        raise RuntimeError(f'{SCZ_GROUP}: the search listed {len(out)} of {total} reports')
+    return out
+
+
+def _scz_meta(entry):
+    """{field: first value} of a search entry's metadata."""
+    return {m.get('name'): ((m.get('values') or [''])[0] or '').strip()
+            for m in entry.get('metadata') or [] if isinstance(m, dict)}
+
+
+def _scz_element(meta):
+    """The program element's code (an int), or None."""
+    m = re.match(r'\s*(\d{4})\b', meta.get('Program Element') or '')
+    return int(m.group(1)) if m else None
+
+
+def _scz_ships(meta, name):
+    """(ships, kind) for a report's program element and facility name."""
+    code = _scz_element(meta)
+    if not _cceh_name_ships(name):
+        return False, ''
+    kind = institution_kind(name, '', 'CA')
+    if code in SCZ_SHIP_ELEMENTS:
+        return True, kind or SCZ_SHIP_ELEMENTS[code]
+    if code in SCZ_NAMED_KIND_ELEMENTS and kind:
+        return True, kind
+    return False, ''
+
+
+def _scz_download(s, entry_id):
+    for attempt in range(SCZ_TRIES):
+        try:
+            r = s.get(SCZ_REPORT_URL.format(entry_id), timeout=180)
+            time.sleep(SCZ_DELAY)
+            if r.status_code == 200 and r.content[:5] == b'%PDF-':
+                return r.content
+        except requests.RequestException:
+            pass
+        if _past_deadline():
+            return None
+        time.sleep(10 * (attempt + 1))
+    return None
+
+
+def _scz_runs(page):
+    return [(y, x, b, (t or '').strip()) for row in page for (y, x, b, t) in row]
+
+
+def _scz_under(runs, label, xtol=30):
+    """The value printed just under a header label."""
+    at = [(y, x) for (y, x, b, t) in runs if t == label]
+    if not at:
+        return ''
+    y0, x0 = at[0]
+    near = sorted((y0 - y, abs(x - x0), t) for (y, x, b, t) in runs
+                  if 3 <= y0 - y <= 16 and abs(x - x0) <= xtol and t)
+    return near[0][2] if near else ''
+
+
+def _scz_header(runs):
+    """Name, record id, date (ISO), street, city, ZIP and program element
+    printed at the top of page 1; ValueError when they do not read."""
+    name = ' '.join(_scz_under(runs, 'DBA/FACILITY NAME').split())
+    record = _scz_under(runs, 'RECORD ID')
+    dm = SCZ_DATE_RE.match(_scz_under(runs, 'DATE'))
+    address = ' '.join(_scz_under(runs, 'ADDRESS/LOCATION').split())
+    am = SCZ_ADDRESS_RE.match(address)
+    if not name or not dm or not am or not am.group(1).strip():
+        raise ValueError(f'header: name {name!r}, date {bool(dm)}, address {address!r}')
+    return {'name': name, 'record': record, 'date': f'{dm.group(3)}-{int(dm.group(1)):02d}-{int(dm.group(2)):02d}',
+            'street': am.group(1).strip(), 'city': am.group(2).strip(), 'zip': am.group(3) or '',
+            'element': _scz_under(runs, 'PRO. ELEMENT')}
+
+
+def _scz_grid(pages, first):
+    """({critical item: {marks}}, {good retail practice items marked OUT})
+    from the grid starting on page `first`."""
+    runs = _scz_runs(pages[first])
+    numbers = {}
+    for (y, x, b, t) in sorted(runs, key=lambda r: -r[0]):
+        m = SCZ_NUMBER_RE.fullmatch(t + ' ') if SCZ_CRIT_NUMBER_X[0] <= x <= SCZ_CRIT_NUMBER_X[1] else None
+        if m and int(m.group(1)) in SCZ_CRITICAL_ITEMS:
+            numbers.setdefault(int(m.group(1)), y)
+    if len(numbers) != len(SCZ_CRITICAL_ITEMS):
+        raise ValueError(f'grid: {len(numbers)} of 24 critical items found')
+    rows = sorted(numbers.items(), key=lambda kv: -kv[1])
+    critical = {n: set() for n in numbers}
+    for (y, x, b, t) in runs:
+        if t != 'X':
+            continue
+        col = next((c for c, lo, hi in SCZ_CRIT_COLS if lo <= x <= hi), None)
+        if not col:
+            continue
+        for i, (n, ny) in enumerate(rows):
+            bottom = rows[i + 1][1] + 5 if i + 1 < len(rows) else ny - 25
+            if bottom < y <= ny + 5:
+                critical[n].add(col)
+                break
+    grp_rows, out = {}, set()
+    for page in pages[first:]:
+        page_runs = _scz_runs(page)
+        here = {}
+        for (y, x, b, t) in page_runs:
+            m = SCZ_NUMBER_RE.fullmatch(t + ' ') if SCZ_GRP_NUMBER_X[0] <= x <= SCZ_GRP_NUMBER_X[1] else None
+            if m and int(m.group(1)) in SCZ_GRP_ITEMS and int(m.group(1)) not in grp_rows:
+                here[int(m.group(1))] = y
+        for (y, x, b, t) in page_runs:
+            if t == 'X' and SCZ_OUT_X[0] <= x <= SCZ_OUT_X[1]:
+                near = sorted((abs(y - gy), n) for n, gy in here.items() if abs(y - gy) <= 3)
+                if near:
+                    out.add(near[0][1])
+        grp_rows.update(here)
+        if len(grp_rows) == len(SCZ_GRP_ITEMS) or any(SCZ_SUMMARY_RE.search(t) for (_, _, _, t) in page_runs):
+            break
+    if len(grp_rows) != len(SCZ_GRP_ITEMS):
+        raise ValueError(f'grid: {len(grp_rows)} of 36 good retail practices found')
+    return critical, out
+
+
+def _scz_unwarned(text):
+    """The text without the warnings and the pest-control advice that
+    report nothing seen (see SCZ_CONDITIONAL_RE)."""
+    kept = []
+    for sentence in SCZ_SENTENCE_SPLIT_RE.split(text or ''):
+        bare = SCZ_LEAD_RE.sub('', sentence).strip()
+        if bare and ADVICE_HAZARD_RE.search(bare) and (
+                SCZ_CONDITIONAL_RE.match(bare)
+                or ((advice_sentence(bare) or SCZ_ADVICE_OPENING_RE.match(bare))
+                    and not ADVICE_SEEN_RE.search(ADVICE_CONDITION_RE.sub(' ', bare)))):
+            continue
+        kept.append(sentence)
+    return ' '.join(kept).strip()
+
+
+def _scz_words(lines):
+    """An item's lines as one text, the county's labels written out."""
+    text = ' '.join(' '.join(lines).split())
+    for rx, label in SCZ_LABELS:
+        text = rx.sub(label, text)
+    return _scz_unwarned(_cceh_words(text))
+
+
+def _scz_body(pages):
+    """([{'item', 'title', 'words'}], [comment paragraphs]) after the grid."""
+    items, rows_out, comments = [], [], []
+    started = in_comments = False
+    cur = None
+    for page in pages:
+        page_runs = [r for r in _scz_runs(page)]
+        if any(SCZ_SUMMARY_RE.search(t) for (_, _, _, t) in page_runs):
+            break
+        skip_to = None
+        for i, row in enumerate(page):
+            texts = ' '.join((t or '').strip() for (_, _, _, t) in row)
+            if SCZ_LIST_START in texts or texts.startswith('VIOLATION/OBSERVATION/CORRECTIVE ACTION'):
+                skip_to = i
+        for i, row in enumerate(page):
+            runs = [(y, x, b, (t or '').strip()) for (y, x, b, t) in row if (t or '').strip()]
+            if not runs:
+                continue
+            if skip_to is not None and i <= skip_to:
+                started = started or i == skip_to
+                continue
+            if not started:
+                continue
+            first_x, first_t = runs[0][1], runs[0][3]
+            joined = ' '.join(t for (_, _, _, t) in runs)
+            if SCZ_STOP_RE.match(joined) or any(SCZ_STOP_RE.match(t) for (_, _, _, t) in runs):
+                in_comments, cur = False, None
+                if SCZ_SUMMARY_RE.search(joined):
+                    return items, comments
+                started = False
+                continue
+            if first_t.upper().startswith('INSPECTION COMMENTS'):
+                in_comments, cur = True, None
+                rest = ' '.join(t for (_, x, _, t) in runs[1:])
+                if rest:
+                    comments.append(rest)
+                continue
+            if SCZ_COMMENT_X[0] <= first_x <= SCZ_COMMENT_X[1]:
+                comments.append(joined)     # a comment row printed just above its label, too
+                continue
+            if in_comments:
+                continue
+            m = SCZ_ITEM_CODE_RE.match(first_t)
+            if m and runs[0][2] and SCZ_ITEM_START_X[0] <= first_x <= SCZ_ITEM_START_X[1] and len(runs) > 1:
+                n = int(m.group(1))
+                if 1 <= n <= 60:
+                    cur = {'item': n, 'title': ' '.join(t for (_, _, _, t) in runs[1:]), 'lines': []}
+                    items.append(cur)
+                    continue
+            if cur is not None and SCZ_TEXT_X[0] <= first_x <= SCZ_TEXT_X[1]:
+                cur['lines'].append(joined)
+    return items, comments
+
+
+def _scz_paragraphs(rows):
+    """Comment rows joined into paragraphs: a long row runs on into the next,
+    and so does one that ends mid-sentence before a row in lower case."""
+    out = []
+    for row in rows:
+        row = ' '.join(row.split())
+        runs_on = out and (len(out[-1][1]) >= SCZ_PARAGRAPH_ROW
+                           or (row[:1].islower() and not re.search(r'[.!?:]$', out[-1][1])))
+        if runs_on and not SCZ_PARAGRAPH_START_RE.match(row):
+            out[-1] = (out[-1][0] + ' ' + row, row)
+        else:
+            out.append((row, row))
+    return [p for p, _ in out]
+
+
+def _scz_report(data):
+    """One report PDF -> {'header': {...}, 'critical': {item: marks}, 'out':
+    {items}, 'items': [...], 'comments': [...], 'closed': bool}; ValueError
+    when it is not the electronic form or does not read."""
+    pages = _oc_pdf_text_rows(data, y_tolerance=0.5)
+    if not pages:
+        raise ValueError('not a PDF with text (a scan?)')
+    every = [t for page in pages for (_, _, _, t) in _scz_runs(page)]
+    if not any('EHS 224' in t for t in every) or not any('OFFICIAL INSPECTION REPORT' in t for t in every):
+        raise ValueError('not the EHS 224 form')
+    header = _scz_header(_scz_runs(pages[0]))
+    grid_page = next((i for i, page in enumerate(pages)
+                      if any(t == 'CRITICAL VIOLATIONS' for (_, _, _, t) in _scz_runs(page))), None)
+    if grid_page is None:
+        raise ValueError('no form grid')
+    critical, out = _scz_grid(pages, grid_page)
+    if not any(critical.values()) and not out:
+        raise ValueError('the grid is not filled in')
+    items, comment_rows = _scz_body(pages[grid_page + 1:] if grid_page else pages[1:])
+    items = [dict(it, words=_scz_words(it['lines'])) for it in items]
+    comments = _scz_paragraphs(comment_rows)
+    said = ' '.join(comments + [it['words'] for it in items])
+    closed = SCZ_SUSPENSION_ITEM in out or bool(SCZ_CLOSED_RE.search(said) or CCEH_CLOSED_RE.search(said))
+    not_health = closed and bool(CCEH_NOT_HEALTH_RE.search(said)) and not CCEH_HAZARD_RE.search(said)
+    return {'header': header, 'critical': critical, 'out': out, 'items': items, 'comments': comments,
+            'closed': closed and not not_health, 'closed_not_health': not_health}
+
+
+def _scz_notes(report, worded):
+    """The comments and the list entries under items the grid does not
+    cite, as inspector's notes."""
+    kept = []
+    for it in worded:
+        kept.append(f"{it['item']:02d}: {it['words']}")
+    for p in report['comments']:
+        p = _scz_unwarned(_cceh_words(p))
+        sentences = [s for s in SMC_NOTE_SPLIT_RE.split(p)
+                     if s.strip() and not SMC_NOTE_DROP_RE.search(s) and not CCEH_NOTE_DROP_RE.search(s)
+                     and not SCZ_NOTE_DROP_RE.search(s)]
+        if sentences:
+            kept.append(' '.join(sentences))
+    return note_lines(kept, min_words=3)
+
+
+def _scz_record(entry, meta, report, kind):
+    """The record of one inspection."""
+    h = report['header']
+    cited = {}
+    for n, marks in report['critical'].items():
+        if 'maj' in marks:
+            cited[n] = ['priority', 'cos' in marks]
+        elif 'min' in marks:
+            cited[n] = ['priority_foundation', 'cos' in marks]
+    for n in report['out']:
+        if n not in SCZ_NOT_LINES:
+            cited[n] = ['core', False]
+    words = defaultdict(list)
+    loose = []
+    for it in report['items']:
+        if it['item'] in cited:
+            if len(re.findall(r'[A-Za-z]{2,}', it['words'])) >= 2:
+                words[it['item']].append(it['words'])
+        elif it['words'] and not re.fullmatch(r'(?i)\W*(?:note:\s*)?thank you\b.*', it['words']):
+            loose.append(it)
+    violations = []
+    for n in sorted(cited):
+        tier, cos = cited[n]
+        texts = [f'{n:02d}: {w}' for w in dict.fromkeys(words.get(n, []))]
+        if not texts:
+            title = (SCZ_PEST_TITLE if n == SCZ_PEST_ITEM else SCZ_SEWAGE_TITLE if n == SCZ_SEWAGE_ITEM
+                     else f'{n:02d}. {SCZ_ITEMS[n]}')
+            texts = [title + (' Corrected on site.' if cos else '')]
+        elif cos and not any('corrected on site' in t.lower() for t in texts):
+            texts[-1] += ' Corrected on site.'
+        for text in texts:
+            violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
+    tiers = [t for t, _ in cited.values()]
+    pv, pfv, cv = tiers.count('priority'), tiers.count('priority_foundation'), tiers.count('core')
+    score = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    if report['closed']:
+        score = min(score, SCZ_CLOSED_CAP)
+        result = 'Closure'
+    else:
+        result = 'Inspected'
+    record = h['record'] or meta.get('Record ID') or str(entry.get('entryId'))
+    return {
+        'name': _tp_title(h['name']), 'address': _tp_title(h['street']), 'city': _tp_title(h['city']),
+        'state': 'CA', 'zip': h['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': h['date'], 'source': SCZ_SOURCE,
+        'source_url': SCZ_REPORT_URL.format(entry.get('entryId')),
+        'source_id': f"santacruz_{re.sub(r'[^a-z0-9]+', '', record.lower())}_{h['date'].replace('-', '')}",
+        'metro': '', 'facility_kind': kind,
+        'original_score': None, 'risk_score': score,
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations),
+        'violations': violations + _scz_notes(report, loose),
+        'inspection_type': 'Routine', 'results': result,
+    }
+
+
+def fetch_santa_cruz(since_date=None, limit=None):
+    """
+    Fetch Santa Cruz County, CA food inspections (see the section notes).
+    Window: reports dated on or after since_date, never later than
+    SCZ_REREAD_DAYS ago (reports are filed days to weeks after the visit);
+    test mode SCZ_TEST_WINDOW_DAYS and the newest SCZ_TEST_REPORTS reports;
+    no since and no limit SCZ_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=SCZ_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=SCZ_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = (now - timedelta(days=SCZ_HISTORY_DAYS)).strftime(fmt)
+    test = bool(limit and not since_date)
+    log.info(f"Fetching {SCZ_GROUP} data (since={start}, limit={limit})")
+    s = _scz_session()
+    entries = _scz_search(s, start)
+    kinds, jobs, left_out = collections_Counter(), [], 0
+    for e in entries:
+        meta = _scz_meta(e)
+        kinds[(meta.get('Type of Inspection') or '?', bool(e.get('isEdoc')))] += 1
+        if not e.get('isEdoc') or meta.get('Document Type') != 'Inspection Report':
+            continue            # a scan (re-inspections, older reports): not read
+        if meta.get('Type of Inspection') != 'Routine Inspection':
+            continue
+        ships, kind = _scz_ships(meta, meta.get('Facility Name') or '')
+        if not ships:
+            left_out += 1
+            continue
+        jobs.append((e, meta, kind))
+    jobs.sort(key=lambda j: int(j[0].get('entryId') or 0))
+    if test:
+        jobs = jobs[-SCZ_TEST_REPORTS:]
+    log.info(f"  {SCZ_GROUP}: {len(entries)} reports listed ({dict(kinds)}); {len(jobs)} to read, "
+             f"{left_out} of program elements or names left out")
+
+    results, unread, unreadable, outside = {}, [], [], 0
+    closures = collections_Counter()
+    for e, meta, kind in jobs:
+        if _past_deadline():
+            unread.append((e, meta, 'deadline'))
+            continue
+        data = _scz_download(s, e.get('entryId'))
+        if data is None:
+            unread.append((e, meta, 'download'))
+            continue
+        try:
+            report = _scz_report(data)
+        except ValueError as err:
+            unreadable.append((e, meta, str(err)[:100]))
+            continue
+        h = report['header']
+        if h['date'] < start or h['date'] > now.strftime(fmt):
+            outside += 1
+            continue
+        ships, kind2 = _scz_ships(meta, h['name'])
+        if not ships:
+            left_out += 1
+            continue
+        rec = _scz_record(e, meta, report, kind2 or kind)
+        closures['closed' if report['closed'] else 'not a health closure' if report['closed_not_health']
+                 else 'open'] += 1
+        prev = results.get(rec['source_id'])
+        if prev is None or int(e.get('entryId') or 0) > prev[0]:
+            results[rec['source_id']] = (int(e.get('entryId') or 0), rec)
+    results = [rec for _, rec in results.values()]
+    for e, meta, why in unread:
+        day = SCZ_DATE_RE.match(meta.get('Document Date') or '')
+        date = f'{day.group(3)}-{int(day.group(1)):02d}-{int(day.group(2)):02d}' if day else start
+        _hold_freshness(SCZ_SOURCE, max(date, start), counted=(why != 'deadline'), key=str(e.get('entryId')))
+    for e, meta, why in unreadable:
+        log.warning(f"  {SCZ_GROUP}: report {e.get('entryId')} ({meta.get('Facility Name')}, "
+                    f"{meta.get('Document Date')}) does not read: {why}")
+    log.info(f"  {SCZ_GROUP}: {closures.get('closed', 0)} closures, {closures.get('not a health closure', 0)} "
+             f"closures for repairs; {outside} reports dated outside the window")
+    if unread:
+        whys = collections_Counter(w for _, _, w in unread)
+        log.warning(f"  {SCZ_GROUP}: {len(unread)} reports unread, held: {dict(whys)}")
+    if len(unreadable) >= SCZ_UNREAD_ERROR_MIN and len(unreadable) * 2 > len(results):
+        raise RuntimeError(f"{SCZ_GROUP}: {len(unreadable)} reports do not read against {len(results)} read; "
+                           f"the report changed")
+    cut = sum(1 for _, _, w in unread if w == 'deadline')
+    if (len(unread) + len(unreadable)) * 20 > max(20, len(results)):
+        _set_group_status(SCZ_GROUP, 'skipped' if unread and cut == len(unread) else 'error',
+                          f"{len(unread)} reports unread, {len(unreadable)} do not read")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    log.info(f"{SCZ_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
     return results
 
 
@@ -38070,7 +38714,7 @@ ACR_HEADER_RE = re.compile(r'Inspections Between|Public Health (?:District|Depar
                            r'^\s*Establishment\s+Type\b|^\s*Page \d+\s*$', re.I)
 ACR_ITEM_RE = re.compile(r'^(.*?[A-Za-z)].*?)\s*-\s*(\d{1,2})\s*$')
 ACR_EMPTY_ITEM_RE = re.compile(r'^\s*-*\s*$')
-ACR_ZIP_RE = re.compile(r'\s*\b(7\d{4})(?:-\d{4})?\s*$')
+ACR_ZIP_RE = re.compile(r'\s*\b(7\d{4})(?:-?\d{4})?\s*$')
 ACR_SCORE_RE = re.compile(r'^\s*(\d{1,3})\s*$')
 ACR_PARAGRAPH_GAP = 15.0       # rows of one paragraph are 9-13.5 points apart, paragraphs 18+
 ACR_DOUBLE_SPACE_MAX = 17.0    # double-spaced notes: lines 15.7 points apart
@@ -45972,6 +46616,7 @@ def main():
             (('merced',), MERC_GROUP, fetch_merced),
             (('sanmateo',), SMC_GROUP, fetch_san_mateo),
             (('contracosta',), CCEH_GROUP, fetch_contra_costa),
+            (('santacruz', 'santacruzca', 'watsonville'), SCZ_GROUP, fetch_santa_cruz),
             (('washoe', 'reno'), WASH_GROUP, fetch_washoe),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
