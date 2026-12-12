@@ -173,6 +173,16 @@
    },
    "latest": "2026-09-08"
   },
+  "Brazos County TX": {
+   "last_run": {
+    "at": "2026-12-12",
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 3882,
+    "status": "ok"
+   },
+   "latest": "2025-12-17"
+  },
   "Calhoun County MI": {
    "last_run": {
     "at": "2026-12-10",
@@ -1261,8 +1271,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261212T081759Z_weekly.jsonl.gz",
-  "counted_notes": 254,
+  "cache_file": "jev_20261212T085834Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1273,51 +1282,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1952,
-    "regex": 8982
+    "jev": 204,
+    "regex": 11259
    },
    "summary": {
-    "jev": 9431,
-    "regex": 1503
+    "jev": 10439,
+    "regex": 1024
    }
   },
-  "distinct_texts": 9669,
-  "elapsed_s": 106.0,
+  "distinct_texts": 149,
+  "elapsed_s": 53.9,
   "f_vs_regex": {
-   "agree": 2990,
-   "jev_only": 24,
-   "regex_only": 3
+   "agree": 2911,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 10934,
-  "lines_with_judgment": 10934,
+  "lines": 11463,
+  "lines_with_judgment": 11463,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 16,
-   "hazard_not_asked": 6872,
-   "hazard_verified_alone": 383,
-   "input_tokens": 14123003,
-   "latency_max": 0.40050244331359863,
-   "latency_total": 126.49790143966675,
-   "lines_asked": 9662,
-   "lines_cached": 7,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 102,
+   "hazard_verified_alone": 2,
+   "input_tokens": 136820,
+   "latency_max": 0.14437317848205566,
+   "latency_total": 1.472550868988037,
+   "lines_asked": 112,
+   "lines_cached": 37,
    "lines_fallback": 0,
-   "lines_judged": 9662,
+   "lines_judged": 112,
    "mode": "decide",
-   "output_tokens": 3690553,
+   "output_tokens": 39806,
    "questions_asked": {
     "category": 0,
-    "hazard": 2790,
-    "summary": 9662
+    "hazard": 10,
+    "summary": 112
    },
    "request_failures": 0,
-   "requests": 1189
+   "requests": 12
   },
   "record_errors": 0,
-  "records": 3954,
-  "records_with_violations": 3017,
+  "records": 3882,
+  "records_with_violations": 2911,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1886,6 +1895,20 @@
   "Boulder County Public Health": {
    "group": "Boulder County CO",
    "latest": "2026-09-08"
+  },
+  "Brazos County Health District": {
+   "group": "Brazos County TX",
+   "hold": {
+    "date": "2025-12-18",
+    "failures": {
+     "2025-12-18|insp:3142": 1,
+     "2025-12-18|insp:3144": 1,
+     "2025-12-18|insp:3164": 1,
+     "2025-12-18|insp:3165": 1,
+     "2026-05-07|insp:4067": 1
+    }
+   },
+   "latest": "2025-12-17"
   },
   "Broomfield Health Dept": {
    "group": "MHD metros (midweek)",
