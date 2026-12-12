@@ -165,6 +165,8 @@ and Sealy TX (the city's weekly inspection press releases, since 2026-12-12)
 and Mobile County AL (Mobile, Saraland, Theodore, Semmes, Grand Bay, Bayou
 La Batre, Dauphin Island, Citronelle; the Health Department's score map
 layer, scores only, since 2026-12-12)
+and Denver CO (the Department of Public Health & Environment's report
+PDFs, one per inspection, since 2026-12-12)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -630,7 +632,9 @@ middleware.
   `saltlake` and `oklahoma` (2026-11-30: neither site has a date filter, so
   each re-reads every establishment, ~45 and ~55 minutes, in the pool beside
   the MHD group), and since 2026-12-03 `oregoncounties` ('MHD Oregon
-  counties', about 2,000 rows a month before the filters). The
+  counties', about 2,000 rows a month before the filters), and since
+  2026-12-12 `denver` (no date filter either: every food facility record
+  is opened each run, about 75 minutes, in the same pool). The
   Wednesday run took 54 of its 300 minutes before them. The "Pick the sources for this run"
   step sets `--cities` from the weekday (a manual run takes a `cities`
   input); all three runs share the same merge/commit flow and freshness file.
@@ -996,11 +1000,12 @@ people covered per unit of work:
   department, not on the county portal). Earlier findings stand: Boulder
   County's old set stale (the new one shipped 2026-11-30), Alameda County (shipped 2026-11-30 from its own Hedgerow portal; the ArcGIS layer is months late), Allegheny
   placards only, Hawaii's Tyler host resets connections, Albuquerque's CSV
-  header-only since 2020; no machine-readable source for Denver,
+  header-only since 2020; no machine-readable source for
   Charlotte, Milwaukee, Madison,
   Philadelphia, Baltimore, Riverside/San Bernardino, Spokane, Tacoma.
   (Kansas City MO turned out to be on Paragon Inspections Online and
-  shipped 2026-11-23.)
+  shipped 2026-11-23; Denver files a report PDF per inspection on its
+  Accela site and shipped 2026-12-12, see its invariant.)
 
 ### Second survey, 2026-11-22 (`docs/expansion-2026-11b/`)
 
@@ -3863,6 +3868,84 @@ read yet. The ones worth building next:
   the registered wording. Every run re-reads `WASH_REREAD_DAYS` (21) of
   report stamps; about 3,000 permits are opened each week (~2 requests
   each, 4 workers). Tests: `tests/test_washoe.py`.
+- **Denver CO is Accela too: an export of every food facility record,
+  then one report PDF per inspection, read only through a session that
+  opened the search page.** `fetch_denver` (`DNV_`: `DEN_` is Denton's;
+  group 'Denver CO', slug `denver`, Wednesdays, 2026-12-12) reads
+  aca-prod.accela.com/DENVER (no robots.txt). A record link asked cold is
+  answered by a Cloudflare challenge; a session that opened the public
+  search page first is served normally, so every session starts there
+  (`_DnvSession`), and a challenge anywhere stops the read, holds the
+  window and reports the group 'blocked' (`_DnvBlocked`, `_dnv_check`):
+  never answered, retried around or worked around. There is no date
+  filter: a run searches the records named 'Food - ...' and takes the
+  grid's own CSV export (8,555 rows on 2026-12-12; under
+  `DNV_MIN_RECORDS`, 6,000, raises), opens each Active record that ships
+  (about 5,600, two requests each, `DNV_WORKERS` 4) and downloads the
+  reports stamped in the window ('DDPHE_FOOD_INSPECTION_<YYYYMMDD>_
+  <HHMMSS>_ID_<n>.pdf', filed since October 2024; the stamp is the FILING
+  day, three to thirty-odd days after the visit, so the window is by
+  stamp, `DNV_REREAD_DAYS` 45 back, and a report dated more than
+  `DNV_FILED_SLACK_DAYS` before its stamp is another inspection's).
+  About 75 minutes a run. The report is read by position with
+  `_oc_pdf_text_rows(array_strings=True)`: its subset fonts have glyph
+  bytes that are ']', which ended a TJ array early and lost the rest of
+  the line; the switch reads the array's strings one by one and is off
+  for every other PDF source. Each page has a header (visit type, date,
+  inspection number, facility id, 'Reinspection Required' / 'Not
+  Required', name and address; a 'Manager' label ends the address and
+  the person named after it is never read), page 1 the form's grid (62
+  sub-items in 15 sections, each V, VC, C, NA or NO; two layouts, the
+  grid moved in January 2026), then 'Violations:' (a bold heading per
+  cited sub-item, each citation with the department's standard sentence
+  and the inspector's words), 'Comments:', the enforcement actions and
+  their notes, a temperature table and the signatures (never read). A
+  report is read only when its pages are all there, the grid's sub-items
+  read (`DNV_MIN_MARKS` 55) and the headings under 'Violations:' are
+  exactly the sub-items the grid marks V or VC; else it is logged by its
+  reason, never held (it reads the same next week; `DNV_UNREAD_ERROR_MIN`
+  20 unread turn the group red). A report that does not download or a
+  record that does not open holds. No score is published: sections 1-8
+  are the form's critical items and an asterisk marks a citation that is
+  a foodborne illness risk factor: an asterisked citation is priority,
+  any other citation on a critical sub-item priority foundation, sections
+  9-15 core, each sub-item once at its most severe, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SOURCES`). 'Reinspection Required' goes to `results` and
+  caps nothing, like the Colorado portals. 'Closure for Imminent Hazard'
+  or 'Closure for Cleaning' marked Yes, or a closure written in the
+  present tense, caps at 65 ('Closed'), unless the report names a fire or
+  building work and no pest or sewage (`CCEH_NOT_HEALTH_RE`); a cease and
+  desist for one cooler or one process is not a closure. Routine visits
+  ship; a Limited visit (follow-up, complaint, remote check) only when it
+  closed the place, and the first visit within `CCEH_STILL_CLOSED_DAYS`
+  of a closure that says the place may reopen ships as the
+  `cleared_to_reopen` follow-up. A line is '<sub-item>: <the inspector's
+  words>' ('7a: ...'); the standard sentence ships only when the
+  inspector wrote nothing and never when it names pests or sewage (then
+  the registered pest wording or 'Wastewater properly disposed').
+  Comments and enforcement notes ship as inspector's notes without the
+  sentences that say who got the report; a surname after 'Investigator'
+  or 'Inspector' is cut (`DNV_STAFF_NAME_RE`). A place's name is its
+  record's ('Food - <NAME> (<street>)') without bracketed notes, an
+  address typed into it, 'RFE', legal suffixes and the company before
+  'dba' / 'aka'; its address the newest report's. A record filed under
+  its holder's own name ('Surname, Given', `DNV_PERSON_NAME_RE`) never
+  ships, unless it is a school named for a person
+  (`DNV_PERSON_SCHOOL_RE`, reordered). Left out by name: temporary
+  events, mobile units, the stadium, arena and amusement park stands,
+  wholesalers, warehouses, market stalls, churches, lodges and hotels
+  with no food word (`DNV_EXCLUDED_NAME_RE`, `_cceh_name_ships`);
+  schools, hospitals, child care and care homes ship tagged. Left out by
+  address: P.O. boxes and the shared production kitchens
+  (`DNV_SHARED_KITCHENS`: caterers, trucks and packaged-food makers each
+  hold a record at the kitchen's address); delivery-only kitchens ship.
+  Out-of-town event vendors are filed with a bare '<street>, CO' address
+  and have no report. No point (geocoded), `metro` ''. Sample (262
+  reports of 83 records, 2024-10 on): 173 shipped, A 127, B 35, C 4, F 5
+  (two closures, three by recorded droppings or roaches), 2 reopenings,
+  78 limited visits left out; a live run over 160 random records read 22
+  routine visits, none unread. Tests: `tests/test_denver.py` (the PDF
+  reader's rows of six reports, names replaced).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

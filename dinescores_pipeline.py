@@ -12064,6 +12064,20 @@ _PDF_TEXT_OP_RE = re.compile(
     rb'|<(?P<hex>[0-9A-Fa-f\s]*)>\s*Tj'
     rb'|\((?P<lit>(?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*)\)\s*Tj')
 _PDF_STRING_RE = re.compile(rb'<([0-9A-Fa-f\s]*)>|\(((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*)\)')
+# The same operators with a TJ array read string by string. The pattern above
+# ends an array at the first ']' it meets, so an array whose strings hold a
+# ']' never matches and its text is lost: in a subset font any glyph can sit
+# on that byte, and Denver's reports lost half a sentence of an inspector's
+# closure note that way (2026-12-12). Opt-in (array_strings), like the other
+# reader switches, so the sources already reading their PDFs see no change.
+_PDF_TEXT_OP_STRINGS_RE = re.compile(
+    rb'/(?P<font>[^\s/\[\]<>()]+)\s+(?P<size>-?[\d.]+)\s+Tf'
+    rb'|(?P<tm>(?:-?[\d.]+\s+){6})Tm'
+    rb'|(?P<td>-?[\d.]+\s+-?[\d.]+)\s+T[dD]'
+    rb'|\[(?P<arr>(?:\((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*\)'
+    rb'|<[0-9A-Fa-f\s]*>|[^\]()<>\\])*)\]\s*TJ'
+    rb'|<(?P<hex>[0-9A-Fa-f\s]*)>\s*Tj'
+    rb'|\((?P<lit>(?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*)\)\s*Tj')
 # A content stream's text blocks run from a BT operator to its ET. The two
 # are found as tokens outside strings (a string may hold one level of
 # unescaped, balanced parentheses, as PDF allows): a plain search for
@@ -12253,7 +12267,7 @@ def _pdf_text_blocks(content):
 
 
 def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, keep_spaces=False,
-                       simple_tounicode=False):
+                       simple_tounicode=False, array_strings=False):
     """Text of each page as rows of runs, top to bottom and left to right:
     [[(y, x, bold, text), ...] per row] per page. Each BT..ET block yields one
     run per string operator, positioned by its Tm (plus Td/TD offsets); runs
@@ -12272,9 +12286,14 @@ def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, keep_spaces=False
     a row's words are told apart only by those space runs.
 
     simple_tounicode reads simple fonts through their ToUnicode CMaps
-    (_pdf_fonts); also off by default for the same reason."""
+    (_pdf_fonts); also off by default for the same reason.
+
+    array_strings reads a TJ array string by string
+    (_PDF_TEXT_OP_STRINGS_RE), so a ']' inside one of its strings no longer
+    loses the whole array; off by default too."""
     if not data or not data.lstrip()[:5].startswith(b'%PDF'):
         return []
+    text_op_re = _PDF_TEXT_OP_STRINGS_RE if array_strings else _PDF_TEXT_OP_RE
     objs = _pdf_objects(data)
     fonts = _pdf_fonts(objs, simple_tounicode=simple_tounicode)
     root_pages = [b for b in objs.values() if re.search(rb'/Type\s*/Pages\b', b)]
@@ -12301,7 +12320,7 @@ def _oc_pdf_text_rows(data, y_tolerance=3.0, carry_font=False, keep_spaces=False
             else:
                 cmap, bold = None, False
             prev_end = blk_end
-            for op in _PDF_TEXT_OP_RE.finditer(blk):
+            for op in text_op_re.finditer(blk):
                 if op.group('font') is not None:
                     cmap, bold = fonts.get(fmap.get(op.group('font')), (None, False))
                 elif op.group('tm') is not None:
@@ -38076,6 +38095,1041 @@ def fetch_washoe(since_date=None, limit=None):
     return results
 
 
+# ─── DENVER CO (Accela Citizen Access: every food facility, a report PDF per visit) ──
+# Denver's Department of Public Health & Environment (DDPHE) files each
+# food inspection's report as a PDF on the facility's record in the city's
+# Accela Citizen Access site (aca-prod.accela.com/DENVER, the vendor site
+# Washoe County uses; it has no robots.txt). There is no date filter: a run
+# searches the facility records named 'Food - ...' and takes the result
+# grid's own CSV export (every record at once, about 8,600: number, name,
+# address, status), opens each Active record that ships (about 5,600, two
+# requests each: the record and its attachments list) and downloads the
+# reports stamped in the window ('DDPHE_FOOD_INSPECTION_<YYYYMMDD>_<HHMMSS>
+# _ID_<n>.pdf', filed since October 2024, the stamp three to thirty-odd
+# days after the visit). About 75 minutes a run at four workers, which is
+# why Denver is on the Wednesday list.
+#
+# Every session starts at the public search page. A record link asked cold,
+# with no session, is answered by a Cloudflare challenge; a session that
+# opened the search page first is served normally. A challenge is never
+# answered or worked around: the run stops reading, holds its window and
+# reports the group 'blocked' (_DnvBlocked).
+#
+# The report (_dnv_report, read by position with the PDF reader's
+# array_strings switch: a subset font's glyph byte can be ']', which ended a
+# TJ array early and lost its text) has on every page a header (type of
+# inspection, date, inspection number, facility id, 'Reinspection Required'
+# or 'Not Required', name and address), on page 1 the form's grid, 62
+# sub-items in 15 sections each marked V (violation), VC (violation
+# corrected), C, NA or NO, then 'Violations:' (a bold heading per cited
+# sub-item, '07A. Pest Control. Evidence of insects or rodents', then each
+# citation with the department's standard sentence and the inspector's
+# words under it), 'Comments:', the enforcement actions (Yes / No), their
+# notes, a temperature table and the signatures, which name people and are
+# never read. Two layouts (the grid moved in January 2026) read the same
+# way. A report is read only when its pages are all there, the grid's 62
+# sub-items read and the headings under 'Violations:' are exactly the
+# sub-items the grid marks V or VC; else it is logged by its reason alone,
+# never held (it reads the same next week). Only a report that does not
+# download holds.
+#
+# No score is published. Sections 1-8 are the form's critical items and the
+# report puts an asterisk on a citation that is a foodborne illness risk
+# factor ('the most dangerous critical violations'): an asterisked citation
+# is priority, any other citation on a critical sub-item priority
+# foundation, sections 9-15 core; each sub-item once at its most severe
+# citation, 100 - 5P - 2PF - C. 'Reinspection Required' goes to results and
+# caps nothing (the rule for the Colorado portals). 'Closure for Imminent
+# Hazard' or 'Closure for Cleaning' marked Yes caps the visit at 65
+# ('Closed'), unless the report names a fire or building work and no pest
+# or sewage (CCEH_NOT_HEALTH_RE, the owner's rule of 2026-12-10); an order
+# to stop one process (a cease and desist for a cooler or a prep line) is
+# not a closure. Routine visits ship. A Limited visit (follow-up, complaint,
+# remote check) ships only when it closed the place, and the first visit
+# within CCEH_STILL_CLOSED_DAYS of a closure that is no longer a closure and
+# says no reinspection is required (or that the place may reopen) ships as
+# the cleared_to_reopen follow-up. A line is '<sub-item>: <the inspector's
+# words>' ('7a: ...'); the department's standard sentence ships only when
+# the inspector wrote nothing, and never when it names pests or sewage (the
+# pest sub-items then ship in the registered wording). Comments and
+# enforcement notes ship as inspector's notes, without the sentences that
+# only say who got the report; a surname after 'Investigator' or
+# 'Inspector' is cut.
+#
+# A place's name is its record's ('Food - <NAME> (<street>)': the report's
+# header runs the name into the address, and a person's name after it), its
+# address the newest report's, read by pattern only. Bracketed notes, an
+# address typed into the name, 'RFE', legal suffixes and the company before
+# 'dba' / 'aka' go. Left out by name: temporary events, mobile units,
+# unlicensed vendors, the stadium, arena and amusement park stands,
+# wholesalers, warehouses, farmers-market stalls, churches, lodges, hotels
+# and shops with no food word, plus the shared rules (_cceh_name_ships);
+# schools, hospitals, child care and care homes ship tagged by name. A
+# record filed under its holder's own name ('Surname, Given') never ships
+# (DNV_PERSON_NAME_RE; a name in another shape cannot be told from a trade
+# name and still ships). Left out by address: P.O. boxes and the shared
+# production kitchens (DNV_SHARED_KITCHENS: caterers, trucks and packaged-
+# food makers, each with a record at the kitchen's address); delivery-only
+# kitchens ship, they are restaurants people order from. Event vendors from
+# out of town are filed with a bare '<street>, CO' address and have no
+# report, so nothing of theirs ships; a Denver place filed the same way
+# ships with no ZIP (geocoded).
+DNV_GROUP = 'Denver CO'
+DNV_SOURCE = 'Denver Department of Public Health & Environment'
+DNV_ORIGIN = 'https://aca-prod.accela.com'
+DNV_BASE = DNV_ORIGIN + '/DENVER/'
+DNV_SEARCH = DNV_BASE + 'Cap/CapHome.aspx?module=Licenses&TabName=Licenses'
+DNV_ATTACH = (DNV_BASE + 'FileUpload/AttachmentsList.aspx?iframeid=ctl00_PlaceHolderMain_attachmentEdit'
+              '&module=Licenses&isInConfirm=False&isdetail=True&isaccountmanager=False&isAdmin=False'
+              '&isPeopleDocument=&agencyCode=DENVER&isForConditionDocument=N')
+DNV_FORM = 'ctl00$PlaceHolderMain$generalSearchForm$'
+DNV_RECORD_TYPE = 'Licenses/DDPHE/Facility/NA'
+DNV_NAME_QUERY = 'Food -%'
+DNV_HISTORY_START = '2024-09-01'
+DNV_REREAD_DAYS = 45
+DNV_TEST_WINDOW_DAYS = 60
+DNV_WORKERS = 4
+DNV_DELAY = 0.2
+DNV_PDF_TRIES = 3
+DNV_FILED_SLACK_DAYS = 60
+DNV_MIN_RECORDS = 6000
+DNV_UNREAD_ERROR_MIN = 20
+DNV_CLOSED_CAP = 65
+DNV_REPORT_NAME_RE = re.compile(r'^DDPHE_FOOD_INSPECTION_(\d{8})_(\d{6})_ID_(\d+)\.pdf$', re.I)
+DNV_EXPORT_TARGET = 'ctl00$PlaceHolderMain$dgvPermitList$gdvPermitList$gdvPermitListtop4btnExport'
+DNV_FILE_TARGET_RE = re.compile(r"__doPostBack\((?:&#39;|')([^&']*lnkFileName)(?:&#39;|')")
+DNV_CHALLENGE_RE = re.compile(r'Just a moment\.\.\.|challenge-platform|cf-chl-', re.I)
+# The form: section -> its sub-items. Sections 1-8 are the critical items.
+DNV_GRID = {1: 'abcdef', 2: 'abcdefg', 3: 'abcdefg', 4: 'abc', 5: 'abcd', 6: 'abc', 7: 'abc', 8: 'abc',
+            9: 'ab', 10: 'abc', 11: 'abc', 12: 'abcd', 13: 'abc', 14: 'abcdefghi', 15: 'ab'}
+DNV_GRID_ITEMS = frozenset((sec, ch) for sec, letters in DNV_GRID.items() for ch in letters)
+DNV_CRITICAL_MAX = 8
+DNV_PEST_ITEMS = frozenset({(7, 'a'), (7, 'c')})
+DNV_SEWAGE_ITEM = (5, 'd')
+DNV_MIN_MARKS = 55
+DNV_MARKS = frozenset({'V', 'VC', 'C', 'NA', 'NO'})
+# (section heading, sub-item label, mark) x ranges of the grid's two columns
+DNV_GRID_COLUMNS = (((0, 66), (66, 330), (330, 365)), ((380, 428), (428, 580), (688, 725)))
+DNV_GRID_SECTION_RE = re.compile(r'^\s*(\d{1,2})\s*\.')
+DNV_GRID_ITEM_RE = re.compile(r'^([a-i])\.(?:\s|$)')
+DNV_MARK_REACH = 9.5
+DNV_HEADER_END = 'NO = Not Observed'
+DNV_HEADER_SLACK = 12.0
+DNV_FOOTER_RE = re.compile(r'^Food Establishment Inspection Report - Page (\d+) of (\d+)$')
+DNV_HEADER_MID_RE = re.compile(r'Type of Inspection\s*:?\s*(.*?)\s*Inspection #:\s*(\d+)\s*(.*?)\s*Phone:')
+DNV_DATE_RE = re.compile(r'(\d{1,2})/(\d{1,2})/(\d{4})')
+DNV_FACILITY_ID_RE = re.compile(r'\d{4}-DDPHEFAC-\d+')
+DNV_ADDRESS_RE = re.compile(r"^(.*?),\s*([A-Za-z .'-]+?),?\s*CO\b\.?,?\s*(\d{5})?")
+DNV_ADDRESS_NO_CITY_RE = re.compile(r'^(.*?),?\s*\bCO\b\.?,?\s*(\d{5})?\s*$')
+DNV_HEADING_RE = re.compile(r'^(\d\d)\s*([A-Ia-i])\s*\.\s*(.*)$')
+DNV_CITATION_RE = re.compile(
+    r'^(\*{0,2})\s*(?:\d\d\s*[A-Ia-i]\s+(?:[A-Z]{1,2}\s+)?)?Section\s+(\d[\w.-]*)\s*([^:]*?)\s*:\s*(.*)$', re.S)
+# A municipal code section cited among the violations ('23-6: It shall be
+# unlawful to refuse to comply with any order ...'): not a form sub-item.
+DNV_ORDINANCE_RE = re.compile(r'^(?:Sec(?:tion)?\.?\s*)?\d{1,2}-\d+[\w.()]*\s*[:.-]')
+DNV_ORDINANCE_TEXT_RE = re.compile(r'^Sec(?:tion)?\.?\s*\d')
+DNV_PARAGRAPH_GAP = 22.0
+
+
+def _dnv_text(runs):
+    return ''.join(t for (_y, _x, _b, t) in runs)
+
+
+def _dnv_pages(pages):
+    """(page 1's header rows, [(page, row)] of every page's rows between
+    its header and its footer), or (None, why). A page's header ends at the
+    legend's last line, its content at 'Page N of M'; the pages must number
+    1..M."""
+    header, content, seen, total = None, [], [], None
+    for pi, rows in enumerate(pages):
+        legend = foot = None
+        for row in rows:
+            text = _dnv_text(row).strip()
+            if legend is None and DNV_HEADER_END in text:
+                legend = row[0][0]
+            m = DNV_FOOTER_RE.match(text)
+            if m:
+                foot = (row[0][0], int(m.group(1)), int(m.group(2)))
+        if legend is None or foot is None:
+            return None, 'page layout not read'
+        if total is not None and foot[2] != total:
+            return None, 'pages of two reports'
+        total = foot[2]
+        seen.append(foot[1])
+        top = legend - DNV_HEADER_SLACK
+        if header is None:
+            header = [row for row in rows if row[0][0] >= top]
+        content.extend((pi, row) for row in rows if foot[0] < row[0][0] < top)
+    if not seen or sorted(seen) != list(range(1, total + 1)):
+        return None, 'pages missing'
+    return header, content
+
+
+def _dnv_header(rows):
+    """The fields every page's header prints."""
+    mid, name, addr = [], [], []
+    date = fid = part = ''
+    for row in rows:
+        labels = [(x, t.strip()) for (_y, x, _b, t) in row]
+        if any(x < 80 and t.startswith('Facility Name') for x, t in labels):
+            part = 'name'
+        elif any(x < 80 and t.startswith('Address') for x, t in labels):
+            part = 'addr'
+        elif any(x < 80 and t.startswith('Manager') for x, t in labels):
+            part = ''
+        if any(t.startswith('Date:') for _x, t in labels):
+            date = ''.join(t for (_y, x, _b, t) in row if x >= 575)
+        if any(t.startswith('Facility ID') for _x, t in labels):
+            fid = ''.join(t for (_y, x, _b, t) in row if x >= 575)
+        mid.append(''.join(t for (_y, x, b, t) in row if 390 <= x < 515 and not b))
+        if part == 'name':
+            name.append(''.join(t for (_y, x, b, t) in row if 95 <= x < 390 and not b))
+        elif part == 'addr':
+            addr.append(''.join(t for (_y, x, b, t) in row if 80 <= x < 390 and not b))
+    m = DNV_HEADER_MID_RE.search(' '.join(' '.join(mid).split()))
+    d = DNV_DATE_RE.search(date)
+    f = DNV_FACILITY_ID_RE.search(''.join(fid.split()))
+    return {
+        'type': m.group(1) if m else '', 'number': m.group(2) if m else '',
+        'status': m.group(3) if m else '',
+        'date': f'{d.group(3)}-{int(d.group(1)):02d}-{int(d.group(2)):02d}' if d else '',
+        'facility_id': f.group(0) if f else '',
+        'name': ' '.join(' '.join(name).split()), 'address': ' '.join(' '.join(addr).split()),
+    }
+
+
+def _dnv_section_of(bold):
+    """(kind, detail) of the row a bold label starts."""
+    label = ' '.join(bold.split())
+    m = DNV_HEADING_RE.match(label)
+    if m:
+        return 'violation', m
+    low = label.lower().rstrip(' :')
+    if low == 'violations':
+        return 'violations', None
+    if low in ('comments', 'comment'):
+        return 'comments', None
+    if low.endswith(' notes'):
+        return 'notes', label.rstrip(' :')[:-6].strip()
+    if low.startswith('enforcement actions') or low == 'other':
+        return 'enforcement', None
+    if low.startswith(('inspected by', 'received by', 'email', 'e-mail', 'signature')):
+        return 'signature', None
+    if DNV_ORDINANCE_RE.match(label):
+        return 'ordinance', None
+    if low.startswith(('type of osd', 'complaint record', 'name of commissary', 'temperatures', 'item',
+                       'critical violations', 'critical items', 'non-critical items')):
+        return 'skip', None
+    return 'unknown', None
+
+
+def _dnv_grid(content):
+    """({(section, sub-item letter): mark}, '' or why the grid did not
+    read, the index of the first content row after the grid)."""
+    labels, marks, cur = ([], []), ([], []), [None, None]
+    started, end = False, None
+    for i, (pi, row) in enumerate(content):
+        text = _dnv_text(row).strip()
+        if not started:
+            if text.startswith('Critical Items'):
+                started = True
+            elif row[0][2]:
+                end = i                 # a body section and no grid before it
+                break
+            continue
+        if text.startswith('An inspection of your establishment') or (
+                row[0][2] and not text.startswith(('Critical Items', 'Non-critical Items'))):
+            end = i
+            break
+        for col, (sec, item, mark) in enumerate(DNV_GRID_COLUMNS):
+            m = DNV_GRID_SECTION_RE.match(''.join(t for (_y, x, _b, t) in row if sec[0] <= x < sec[1]))
+            if m:
+                cur[col] = int(m.group(1))
+            for (y, x, _b, t) in row:
+                if item[0] <= x < item[1]:
+                    m = DNV_GRID_ITEM_RE.match(t)
+                    if m and cur[col] is not None:
+                        labels[col].append((pi, y, cur[col], m.group(1)))
+                elif mark[0] <= x < mark[1] and t.strip() in DNV_MARKS:
+                    marks[col].append((pi, y, t.strip()))
+    if end is None:
+        end = len(content) if started else 0
+    grid, why = {}, ''
+    for col in (0, 1):
+        for (pi, y, mark) in marks[col]:
+            near = [(abs(ly - y), sec, ch) for (lp, ly, sec, ch) in labels[col]
+                    if lp == pi and -3.0 <= ly - y <= DNV_MARK_REACH]
+            if not near:
+                why = why or 'a mark beside no sub-item'
+                continue
+            _dist, sec, ch = min(near)
+            if (sec, ch) in grid:
+                why = why or 'two marks on one sub-item'
+            grid[(sec, ch)] = mark
+    items = [(sec, ch) for col in (0, 1) for (_p, _y, sec, ch) in labels[col]]
+    if not started:
+        why = 'no grid'
+    elif len(items) != len(DNV_GRID_ITEMS) or set(items) != DNV_GRID_ITEMS:
+        why = 'grid sub-items not read'
+    elif not why and len(grid) < DNV_MIN_MARKS:
+        why = 'grid not filled in'
+    return grid, why, end
+
+
+def _dnv_sections(content):
+    """([[kind, detail, [(page, y, runs)]]], unknown bold labels) of the
+    rows after the grid: a row whose first run is bold starts a section.
+    The signature block's rows are never kept."""
+    out, cur, unknown = [], None, 0
+    for pi, row in content:
+        if row[0][2]:
+            kind, detail = _dnv_section_of(''.join(t for (_y, _x, b, t) in row if b))
+            if kind == 'enforcement' and cur is not None and cur[0] == 'enforcement':
+                continue                # 'Other:' inside the enforcement table
+            cur = [kind, detail, []]
+            out.append(cur)
+            unknown += kind == 'unknown'
+            rest = [r for r in row if not r[2]]
+            if rest and kind in ('comments', 'notes'):
+                cur[2].append((pi, rest[0][0], rest))
+            continue
+        if cur is not None and cur[0] in ('violation', 'comments', 'notes', 'enforcement', 'ordinance'):
+            cur[2].append((pi, row[0][0], row))
+    return out, unknown
+
+
+def _dnv_paragraphs(rows):
+    """[text] of a section's rows: a blank line (rows more than
+    DNV_PARAGRAPH_GAP apart) starts a paragraph; across a page break a row
+    continues the paragraph unless it starts a citation or the paragraph
+    ended a sentence."""
+    out, prev = [], None
+    for pi, y, runs in rows:
+        text = ' '.join(_dnv_text(runs).split())
+        if not text:
+            continue
+        if prev is None:
+            new = True
+        elif pi == prev[0]:
+            new = prev[1] - y > DNV_PARAGRAPH_GAP
+        else:
+            new = bool(DNV_CITATION_RE.match(text)) or out[-1].endswith(('.', '!', '?', '*', ':', ')'))
+        if new:
+            out.append(text)
+        else:
+            out[-1] += ' ' + text
+        prev = (pi, y)
+    return out
+
+
+def _dnv_violation(heading, rows):
+    """One cited sub-item: its citations, each with the department's
+    standard sentence and the inspector's words under it."""
+    cites, loose = [], []
+    for para in _dnv_paragraphs(rows):
+        m = DNV_CITATION_RE.match(para)
+        if m:
+            cites.append({'star': bool(m.group(1)), 'code': m.group(2), 'title': m.group(3),
+                          'statement': m.group(4).strip(), 'words': []})
+        elif cites:
+            cites[-1]['words'].append(para)
+        else:
+            loose.append(para)
+    return {'section': int(heading.group(1)), 'letter': heading.group(2).lower(),
+            'title': ' '.join(heading.group(3).split()), 'cites': cites, 'loose': loose}
+
+
+def _dnv_flags(rows):
+    """{label: True / False} of the enforcement table ('Closure for Cleaning
+    | No')."""
+    flags = {}
+    for _pi, _y, runs in rows:
+        label = ''
+        for (_yy, _x, _b, t) in runs:
+            if t.strip() in ('Yes', 'No', 'N/A'):
+                key = ' '.join(label.split()).rstrip(' :').lower()
+                if key:
+                    flags[key] = t.strip() == 'Yes'
+                label = ''
+            else:
+                label += t
+    return flags
+
+
+def _dnv_report(data=None, pages=None):
+    """(report, '') for one DDPHE report PDF, or (None, why it did not
+    read). `pages` takes the PDF reader's rows (the tests' fixtures).
+    report: {'type', 'kind' ('routine' or 'limited'), 'number', 'status',
+    'date', 'facility_id', 'name', 'address', 'grid', 'grid_why',
+    'violations', 'comments', 'notes', 'flags', 'unknown'}."""
+    if pages is None:
+        try:
+            pages = _oc_pdf_text_rows(data, simple_tounicode=True, carry_font=True, array_strings=True)
+        except Exception as e:
+            return None, f'the PDF did not read ({type(e).__name__})'
+    header, content = _dnv_pages(pages)
+    if header is None:
+        return None, content
+    rep = _dnv_header(header)
+    for field in ('date', 'number', 'facility_id', 'name', 'type'):
+        if not rep[field]:
+            return None, f'no {field.replace("_", " ")}'
+    rep['kind'] = 'routine' if rep['type'].lower().startswith('routine') else 'limited'
+    rep['grid'], rep['grid_why'], body = _dnv_grid(content)
+    sections, rep['unknown'] = _dnv_sections(content[body:])
+    rep.update({'violations': [], 'comments': [], 'notes': [], 'flags': {}})
+    for kind, detail, rows in sections:
+        if kind == 'violation':
+            rep['violations'].append(_dnv_violation(detail, rows))
+        elif kind == 'comments':
+            rep['comments'].extend(_dnv_paragraphs(rows))
+        elif kind == 'notes':
+            rep['notes'].append((detail, _dnv_paragraphs(rows)))
+        elif kind == 'ordinance':
+            rep['notes'].append(('', [p for p in _dnv_paragraphs(rows) if not DNV_ORDINANCE_TEXT_RE.match(p)]))
+        elif kind == 'enforcement':
+            rep['flags'].update(_dnv_flags(rows))
+    return rep, ''
+
+
+def _dnv_unread(rep):
+    """Why a report's cited lines cannot be trusted, or ''."""
+    if rep['grid_why']:
+        return rep['grid_why']
+    if rep['unknown']:
+        return 'a section the reader does not know'
+    cited = {key for key, mark in rep['grid'].items() if mark in ('V', 'VC')}
+    if cited != {(v['section'], v['letter']) for v in rep['violations']}:
+        return "the violations listed are not the grid's"
+    return ''
+
+
+# ── names and scope ──
+DNV_NAME_PREFIX_RE = re.compile(r'^food\s*-\s*', re.I)
+DNV_STREET_WORDS = r'(?:St|Ave|Blvd|Dr|Rd|Way|Pl|Ct|Pkwy|Ln|Cir|Street|Avenue|Boulevard|Drive|Road|Broadway)'
+# '... - 1102 S Federal Blvd, Denver CO 80219' (the hyphen is not always there)
+DNV_NAME_ADDRESS_TAIL_RE = re.compile(r'(?:^|\s+-\s+|\s+)\d+\s[^()]*?,\s*Denver\b,?\s*CO\b[\s\d,-]*$', re.I)
+# '3131 S Federal Blvd - Heights Post Acute'
+DNV_NAME_ADDRESS_HEAD_RE = re.compile(
+    r'^\d+\s+(?:[NSEW]\.?\s+)?[\w .]{2,30}?\b' + DNV_STREET_WORDS + r'\.?\s+-\s+(?=\S)', re.I)
+DNV_NAME_ADDRESS_GROUP_RE = re.compile(r'\s*\((?:[^()]*\d[^()]*|null|unknown|tbd)?\)?\s*$', re.I)
+DNV_NAME_GROUP_RE = re.compile(r'\s*\([^()]*\)?')
+DNV_LEGAL_SUFFIX_RE = re.compile(r',?\s+(?:L\.?\s?L\.?\s?C|INC|CORP|LTD)\.?\s*$', re.I)
+DNV_NAME_RFE_RE = re.compile(r'\s*-?\s*\bRFE\s*$', re.I)
+DNV_NAME_DBA_RE = re.compile(r'^.*?\b(?:d\.?/?b\.?/?a|a\.?k\.?a)\b[.:]?\s+(.+)$', re.I)
+# '... - 3000 E 1st Ave, Ste 261' and '... - , CO' (an address typed with no town)
+DNV_NAME_STREET_TAIL_RE = re.compile(
+    r'\s+-\s+(?:\d+\s+(?:[NSEW]\.?\s+)?[\w .]{2,30}?\b' + DNV_STREET_WORDS + r'\b.*|,\s*CO)\s*$', re.I)
+# 'Mijos Coffee, LLC K6': a suite or kiosk code after the legal suffix
+DNV_LEGAL_UNIT_RE = re.compile(r',?\s+(?:L\.?\s?L\.?\s?C|INC|CORP|LTD)\.?\s+[A-Z]{0,2}\d{1,4}\s*$', re.I)
+# A record filed under its licence holder's own name, 'Surname, Given': never
+# shipped (a person is not a place), unless the name after 'aka' / 'dba' is a
+# trade name. A school named for a person is filed the same way ('Surname,
+# Given Elementary School') and ships with the name in reading order. A
+# person's name typed in any other shape cannot be told from a trade name
+# and still ships.
+DNV_PERSON_NAME_RE = re.compile(r"^[A-Za-z'’-]+,\s+[A-Za-z'’.-]+(?:\s+[A-Za-z'’.-]+){0,2}$")
+DNV_PERSON_SCHOOL_RE = re.compile(
+    r"^([A-Za-z'’-]+),\s+([A-Za-z'’.-]+(?:\s+[A-Za-z]\.)?)\s+"
+    r"((?:Elementary|Middle|High|K-?8|Academy|School|Early|Charter|Preparatory|Prep)\b.*)$", re.I)
+# Left out by name: temporary events, unlicensed vendors, mobile units, the
+# stands of Empower Field (MH), Coors Field (CF), Ball Arena (BA), 'HD' and
+# Elitch Gardens, wholesalers, warehouses, concession fleets and
+# farmers-market stalls.
+DNV_EXCLUDED_NAME_RE = re.compile(
+    r"\bTEMP\b|\bTEMPORARY\b|\bUNLICEN[SC]ED\b|\bILLEGAL\b(?!\s+PETE)|\bMOBILE\b|-\s*CLOSED\b|"
+    r"^(?:MH|CF|BA|HD)\s*-|^ELITCH\b|^FELD CONSUMER\b|(?<!COSTCO )\bWHOLESALE\b|\bDISTRIBUT\w+\b|"
+    r"\bWAREHOUSE\b|"
+    r"\bCONCESSIONS?\b|\bPORTABLES?\b|\bARAMARK STAND\b|^420 EVENT\b|(?<!SPROUTS )\bFARMERS?'? MARKET\b|"
+    r"\bSELLS[- ]?FLOTO\b|\bFOOD VENDOR\b|\bVENDOR\s*$", re.I)
+# Shared production kitchens: their tenants are caterers, trucks, market
+# vendors and packaged-food makers, each with a facility record at the
+# kitchen's address. (house number, street word); 2026-12-12, from the
+# addresses holding six or more active records.
+DNV_SHARED_KITCHENS = frozenset({
+    ('4986', 'MORRISON'), ('4897', 'OAKLAND'), ('3600', '40TH'), ('1895', 'QUEBEC'), ('1785', 'QUEBEC'),
+    ('5155', '39TH'), ('970', 'YUMA'), ('4695', 'WINDERMERE'), ('1670', 'JASPER'), ('1594', 'ACOMA'),
+    ('3225', '42ND')})
+# A hotel's or a shop's own bar, cafe or counter ships ('Starbucks - Embassy
+# Suites', 'Fireside Lounge - Quality Inn'); a hotel breakfast room does not.
+DNV_FOOD_WORD_RE = re.compile(
+    r'\b(?:saloon|bar|caf[eé]|restaurant|grill|kitchen|creamery|diner|bistro|starbucks|lounge|pub|tavern|coffee|'
+    r'pizza|deli|bakery|brewery|cantina|taqueria|steakhouse|sushi)\b', re.I)
+DNV_PO_BOX_RE = re.compile(r'\bP\.?\s*O\.?\s*BOX\b', re.I)
+DNV_UNIT_RE = re.compile(r'^(?:suite|ste|unit|bldg|building|apt|floor|fl|rm|room|space|#)\b', re.I)
+DNV_STREET_TWICE_RE = re.compile(r'\b(ST|AVE|BLVD|DR|RD|CT|PL|WAY|PKWY|CIR)\s+\1\b', re.I)
+
+
+def _dnv_name_core(record_name):
+    """A record's name without 'Food - ' and the address typed before or
+    after it; its bracketed notes stay (scope and kind are read from them:
+    '(DPS SUMMER PROGRAM)', '(BEST WESTERN)', '(Care & Rehabilitation)')."""
+    n = DNV_NAME_PREFIX_RE.sub('', ' '.join(str(record_name or '').split()))
+    n = DNV_NAME_ADDRESS_GROUP_RE.sub('', n)
+    n = DNV_NAME_ADDRESS_TAIL_RE.sub('', n)
+    n = DNV_NAME_ADDRESS_GROUP_RE.sub('', n)
+    n = DNV_NAME_STREET_TAIL_RE.sub('', n)
+    return DNV_NAME_ADDRESS_HEAD_RE.sub('', n).strip(' -,')
+
+
+def _dnv_name(record_name):
+    """The name a record ships under: 'Food - FUDMILL (C) (4250 N MILWAUKEE
+    ST)' is 'Fudmill'. Bracketed notes go ('(C)' marks a kitchen other
+    businesses also work from; others name a location, an owner or a former
+    name); the trade name after 'dba' is the name."""
+    n = DNV_NAME_GROUP_RE.sub(' ', _dnv_name_core(record_name))
+    n = DNV_NAME_RFE_RE.sub('', n.strip())
+    m = DNV_NAME_DBA_RE.match(n)
+    if m and len(m.group(1).strip()) > 1:
+        n = m.group(1)
+    n = DNV_LEGAL_UNIT_RE.sub('', ' '.join(n.split()).strip(' -,'))
+    n = DNV_LEGAL_SUFFIX_RE.sub('', n).strip(' -,')
+    m = re.match(r'^(.*\S),\s*THE(?:\s+(-\s.*))?$', n, re.I)
+    if m:
+        n = ('THE ' if n.isupper() else 'The ') + m.group(1) + (' ' + m.group(2) if m.group(2) else '')
+    m = DNV_PERSON_SCHOOL_RE.match(n)
+    if m:
+        n = f'{m.group(2)} {m.group(1)} {m.group(3)}'
+    return _tp_title(n)
+
+
+def _dnv_street_key(address):
+    """(house number, street word) of an address, or None."""
+    m = re.match(r'\s*(\d+)\s+(?:[NSEW]\.?\s+)?(\w+)', str(address or '').upper())
+    return (m.group(1), m.group(2)) if m and m.group(1).strip('0') else None
+
+
+def _dnv_ships(record_name, address):
+    """Whether a facility record is a place the site lists (see the section
+    notes): a street address that is no shared kitchen, a name that is no
+    event, vendor, venue stand or wholesaler."""
+    key = _dnv_street_key(address)
+    if key is None or key in DNV_SHARED_KITCHENS or DNV_PO_BOX_RE.search(str(address or '')):
+        return False
+    core = _dnv_name_core(record_name)
+    name = _dnv_name(record_name)
+    if len(name) < 2 or DNV_EXCLUDED_NAME_RE.search(core) or not _cceh_name_ships(core):
+        return False
+    if DNV_PERSON_NAME_RE.match(name):
+        return False
+    if institution_kind(core, '', 'CO'):
+        return True
+    if SJT_CHURCH_RE.search(core) or CITYTBL_EXCLUDED_NAME_RE.search(core) or _tx_score_only_institutional(core):
+        return False
+    return not ((SGN_EXCLUDED_NAME_RE.search(core) or CITYTBL_HOTEL_RE.search(core))
+                and not DNV_FOOD_WORD_RE.search(core))
+
+
+def _dnv_address(text):
+    """(street, city, ZIP) of a report's or a record's address, or ('', '',
+    ''). Only what the pattern reads is kept: a report's header can run a
+    person's name in after the ZIP."""
+    t = ' '.join(str(text or '').split())
+    street = city = zip5 = ''
+    m = DNV_ADDRESS_RE.match(t)
+    if m:
+        street, city, zip5 = m.group(1).strip(' ,'), ' '.join(m.group(2).split()), m.group(3) or ''
+        if DNV_UNIT_RE.match(city) or len(city.split()) > 3:
+            street, city = f'{street}, {city}', ''
+    else:
+        m = DNV_ADDRESS_NO_CITY_RE.match(t)
+        if m:
+            street, zip5 = m.group(1).strip(' ,'), m.group(2) or ''
+    if not street or not re.match(r'\d', street):
+        return '', '', ''
+    street = DNV_STREET_TWICE_RE.sub(r'\1', street)
+    return _ec_ordinals(_tp_title(street)), _tp_title((city or 'Denver').upper()), zip5
+
+
+# ── a report's lines, closure and notes ──
+# The sub-items whose citations the report stars as foodborne illness risk
+# factors: the tier of a cited sub-item printed with no citation under it.
+DNV_RISK_FACTOR_ITEMS = frozenset(
+    (int(k[:-1]), k[-1]) for k in '1a 1c 2a 2b 2c 2d 2g 3a 3b 3c 3d 3e 5a 5b 6a 6b'.split())
+DNV_REINSPECT_MARK_RE = re.compile(r'\*+\s*RE-?INSPECTION (?:IS )?REQUIRED\s*\*+', re.I)
+# The whole place ordered shut, in the present tense. An order to stop one
+# process or one room ('cease and desist the use of the bakery portion',
+# 'the production of injera') is not a closure, nor is a remodel's 'will be
+# closed approximately nine months'.
+DNV_CLOSED_RE = re.compile(
+    r'\b(?:facility|establishment|restaurant|business)\b[^.;]{0,25}?\b(?:is |was |are )?(?:hereby )?'
+    r'(?:ordered to|shall|must)\s+(?:close\b|remain closed\b|'
+    r'cease (?:all )?(?:operations?|food (?:handling|service|preparation)|business)\b)', re.I)
+DNV_REOPEN_RE = re.compile(
+    r'\bapproved to (?:be )?(?:re-?open|resum)|\bmay (?:re-?open|resume)\b|\b(?:now )?able to (?:re-?open|resume)\b|'
+    r'\b(?:closure|cease and desist) order (?:is |has been |was )?lifted|\bapproved for re-?opening', re.I)
+DNV_STILL_CLOSED_RE = re.compile(
+    r'\b(?:remains?|still|shall remain|must remain|will remain) closed\b|'
+    r'\bnot (?:yet )?(?:approved|allowed|able) to (?:re-?open|resume)', re.I)
+# Sentences of the comments that report nothing about the kitchen.
+DNV_NOTE_DROP_RE = re.compile(
+    r'\[email\]|\[phone\]|@'
+    r'|\b(?:inspection report|this report|copy of (?:the|this) (?:report|inspection))\b[^.]{0,80}'
+    r'\b(?:e-?mailed|sent|provided|reviewed|given|printed|left|delivered)\b'
+    r'|\breport (?:was |will be |is |has been )?(?:e-?mailed|sent|provided|printed|delivered)\b'
+    r'|^(?:the )?report\b[^.]{0,200}\b(?:e-?mailed|sent to|provided to|reviewed with|left with|given to)\b'
+    r'|\bco-?authored\b|\bjoint inspection\b|\bjoined by\b|\baccompanied by\b|\bshadow(?:ed|ing)\b'
+    r'|^(?:a )?(?:routine|regular|limited|follow-?up|re-?inspection|complaint)(?: remote)? inspection'
+    r'(?: was)? (?:conducted|performed|completed)(?: today| on site| at (?:the|this) (?:facility|establishment))*\.?$'
+    r'|^(?:no )?(?:critical |non-?critical )?violations?(?: were| was)?(?: not)? (?:observed|cited|noted)'
+    r'(?: (?:during|at)(?: the| this| today\'s)? inspection)?\.?$'
+    r'|^re-?inspection (?:is )?(?:not )?required\.?$|^written compliance (?:is |was )?requested\.?$'
+    r'|\brisk assessment (?:changed|remains|updated|was)\b'
+    r'|\bfailure to comply with (?:these|this|the) orders? may result\b', re.I)
+# A licence application pasted into the comments: only what follows its
+# 'COMMENTS:' is the inspector's.
+DNV_APPLICATION_RE = re.compile(
+    r'\b(?:ACTIVITY TYPE|FACILITY TYPE|OLD BFN|NEW BFN|RECORD NAME|BUSINESS (?:PHONE|EMAIL)|FIXTURE COUNT)\s*:')
+DNV_APPLICATION_COMMENTS_RE = re.compile(r'\bCOMMENTS\s*:\s*(.*)$', re.S)
+DNV_DROP_NOTE_LABEL_RE = re.compile(r'recycl|compost', re.I)
+DNV_INITIAL_RE = re.compile(r'\b([A-Z])\.\s+(?=[A-Z][a-z])')
+# 'When Investigator <surname> went to wash her hands': the name goes.
+DNV_STAFF_NAME_RE = re.compile(
+    r"\b((?:Investigator|Inspector|EHI|Supervisor)s?)\s+(?!(?:The|An?|In|On|At|No|Was|Is|Did|Has|Had|Also|Then|Will|"
+    r"Shall|Could|Would|Observed|Discussed|Noted|Found|Measured|Verified|Reviewed|Asked|Provided|Demonstrated|"
+    r"Explained|Informed|Instructed|Tested|Attempted|Went|Used|Took|And|Or|To|Of|For|With)\b)"
+    r"[A-Z][a-z'-]+(?:\s+(?:and|&)\s+[A-Z][a-z'-]+)?")
+DNV_TYPE_TAIL_RE = re.compile(r'\s*-\s*Food(?:\s*/\s*Cannabis)?\s*$', re.I)
+
+
+def _dnv_words(text):
+    """An inspector's words as they ship: the report's re-inspection banner
+    and rows of asterisks removed, contacts and people's names taken out."""
+    t = DNV_REINSPECT_MARK_RE.sub(' ', str(text or ''))
+    t = DNV_STAFF_NAME_RE.sub(r'\1', re.sub(r'\*{2,}', ' ', t))
+    return ' '.join(_cceh_words(t).split()).strip(' *')
+
+
+def _dnv_fallback(key, code, statement, title):
+    """The wording of a citation the inspector added no words to: the
+    department's standard sentence, never one that names pests or sewage
+    (the pest and sewage sub-items ship in the registered wording)."""
+    if key in DNV_PEST_ITEMS:
+        return MHD_PEST_ITEM_TITLE
+    if key == DNV_SEWAGE_ITEM:
+        return 'Wastewater properly disposed'
+    for text in (statement, title):
+        text = ' '.join(str(text or '').split()).strip(' *')
+        if text and not _mi_title_names_pest(text) and not has_active_pest_or_sewage(text):
+            return text
+    return f'Food Code {code}' if code else 'Cited on the report'
+
+
+def _dnv_lines(rep):
+    """(violation lines, priority, priority foundation, core) of a report:
+    a line per citation, each sub-item counted once at its most severe."""
+    rank = {'priority': 0, 'priority_foundation': 1, 'core': 2}
+    lines, worst = [], {}
+    for v in rep['violations']:
+        key = (v['section'], v['letter'])
+        below = 'priority_foundation' if v['section'] <= DNV_CRITICAL_MAX else 'core'
+        corrected = rep['grid'].get(key) == 'VC'
+        cites = v['cites'] or [{'star': None, 'code': '', 'statement': '', 'words': []}]
+        for i, c in enumerate(cites):
+            if c['star'] is None:
+                tier = 'priority' if key in DNV_RISK_FACTOR_ITEMS else below
+            else:
+                tier = 'priority' if c['star'] else below
+            words = _dnv_words(' '.join((v['loose'] if i == 0 else []) + c['words']))
+            if not words:
+                words = _dnv_fallback(key, c['code'], c['statement'], v['title'])
+            if corrected and 'correct' not in words.lower():
+                words += ('' if words.endswith(('.', '!', '?')) else '.') + ' Corrected during inspection.'
+            text = f"{v['section']}{v['letter']}: {words}"
+            lines.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
+            if key not in worst or rank[tier] < rank[worst[key]]:
+                worst[key] = tier
+    tiers = list(worst.values())
+    return lines, tiers.count('priority'), tiers.count('priority_foundation'), tiers.count('core')
+
+
+def _dnv_report_text(rep):
+    """Everything the inspector wrote on a report, as one text."""
+    parts = list(rep['comments'])
+    for _label, paras in rep['notes']:
+        parts.extend(paras)
+    for v in rep['violations']:
+        parts.extend(v['loose'])
+        for c in v['cites']:
+            parts.extend(c['words'])
+    return ' '.join(parts)
+
+
+def _dnv_closure(rep):
+    """'health' when the visit closed the place for a hazard, 'other' when
+    it closed it for a fire or building work alone (no grade changes for
+    that: the owner's rule of 2026-12-10), else ''."""
+    text = _dnv_report_text(rep)
+    if not (rep['flags'].get('closure for imminent hazard') or rep['flags'].get('closure for cleaning')
+            or DNV_CLOSED_RE.search(text)):
+        return ''
+    if CCEH_NOT_HEALTH_RE.search(text) and not CCEH_HAZARD_RE.search(text):
+        return 'other'
+    return 'health'
+
+
+def _dnv_reopens(rep):
+    """Whether a visit after a closure says the place may operate again."""
+    text = _dnv_report_text(rep)
+    if DNV_STILL_CLOSED_RE.search(text) or DNV_CLOSED_RE.search(text):
+        return False
+    return bool(DNV_REOPEN_RE.search(text) or CCEH_REOPEN_RE.search(text)
+                or 'not required' in rep['status'].lower())
+
+
+def _dnv_note_text(para):
+    """One paragraph of the comments as it ships, or ''."""
+    para = str(para or '')
+    if DNV_APPLICATION_RE.search(para):
+        m = DNV_APPLICATION_COMMENTS_RE.search(para)
+        if not m:
+            return ''
+        para = m.group(1)
+    para = DNV_INITIAL_RE.sub(lambda m: m.group(1) + '.\ue000', _tp_strip_contacts(para))
+    kept = [s for s in SMC_NOTE_SPLIT_RE.split(para)
+            if s.strip() and not DNV_NOTE_DROP_RE.search(s.replace('\ue000', ' ').strip())]
+    return _dnv_words(' '.join(kept).replace('\ue000', ' '))
+
+
+def _dnv_notes(rep):
+    """The comments and the enforcement notes as inspector's notes."""
+    pieces = [_dnv_note_text(p) for p in rep['comments']]
+    for label, paras in rep['notes']:
+        if DNV_DROP_NOTE_LABEL_RE.search(label or ''):
+            continue
+        texts = [t for t in (_dnv_note_text(p) for p in paras) if t]
+        if texts and label:
+            texts[0] = f'{label}: {texts[0]}'
+        pieces.extend(texts)
+    return note_lines([p for p in pieces if p], min_words=3)
+
+
+def _dnv_base(rep, place, cap_query):
+    return {
+        'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'CO',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': rep['date'], 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [],
+        'source': DNV_SOURCE, 'source_url': DNV_BASE + 'Cap/CapDetail.aspx?' + cap_query,
+        'source_id': f"denver_{rep['number']}", 'metro': '', 'facility_kind': place.get('kind') or '',
+    }
+
+
+def _dnv_record(rep, place, cap_query, closure=''):
+    """The record of one graded visit: 100 - 5P - 2PF - C, each sub-item
+    once; a closure for a hazard capped at DNV_CLOSED_CAP."""
+    lines, pv, pfv, cv = _dnv_lines(rep)
+    score = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    results = rep['status'] or ''
+    if closure == 'health':
+        score, results = min(score, DNV_CLOSED_CAP), 'Closed'
+    rec = _dnv_base(rep, place, cap_query)
+    rec.update({
+        'risk_score': score, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(lines), 'violations': lines + _dnv_notes(rep),
+        'inspection_type': DNV_TYPE_TAIL_RE.sub('', rep['type']).strip() or 'Inspection', 'results': results,
+    })
+    return rec
+
+
+def _dnv_reopening(rep, place, cap_query):
+    rec = _dnv_base(rep, place, cap_query)
+    rec.update({'inspection_type': 'Re-inspection', 'results': 'Cleared to reopen',
+                'followup_status': 'cleared_to_reopen'})
+    return rec
+
+
+def _dnv_place(row_name, row_address, reports):
+    """{'name', 'address', 'city', 'zip'} of a facility, or None when it
+    ships nothing: the record's current name, the address its newest report
+    prints (else the record's). A facility whose report gives a shared
+    kitchen's address is a tenant of it."""
+    street = city = zip5 = ''
+    for rep in sorted(reports, key=lambda r: (r['date'], r['number']), reverse=True):
+        street, city, zip5 = _dnv_address(rep['address'])
+        if street:
+            break
+    if not street:
+        street, city, zip5 = _dnv_address(row_address)
+    if not street or _dnv_street_key(street) in DNV_SHARED_KITCHENS or DNV_PO_BOX_RE.search(street):
+        return None
+    return {'name': _dnv_name(row_name), 'address': street, 'city': city, 'zip': zip5,
+            'kind': institution_kind(_dnv_name_core(row_name), '', 'CO')}
+
+
+def _dnv_place_records(reports, place, cap_query, skipped):
+    """The records of one facility's reports. Routine visits ship; a limited
+    visit ships when it closed the place for a hazard, and the first limited
+    visit within CCEH_STILL_CLOSED_DAYS of such a closure that lets the
+    place operate again ships as the reopening. `skipped` counts what is
+    left out and why."""
+    out, closed_on = [], None
+    for rep in sorted(reports, key=lambda r: (r['date'], r['number'])):
+        why = _dnv_unread(rep)
+        if why:
+            skipped[f"unread ({rep['kind']}): {why}"] += 1
+            continue
+        closure = _dnv_closure(rep)
+        if closure == 'health':
+            out.append(_dnv_record(rep, place, cap_query, closure))
+            closed_on = rep['date']
+        elif rep['kind'] == 'routine':
+            out.append(_dnv_record(rep, place, cap_query))
+            closed_on = None
+        elif closed_on and _dnv_reopens(rep) and (
+                datetime.strptime(rep['date'], '%Y-%m-%d')
+                - datetime.strptime(closed_on, '%Y-%m-%d')).days <= CCEH_STILL_CLOSED_DAYS:
+            out.append(_dnv_reopening(rep, place, cap_query))
+            closed_on = None
+        else:
+            skipped['limited visit (follow-up, complaint, remote check)'] += 1
+    return out
+
+
+# ── the site ──
+class _DnvBlocked(RuntimeError):
+    """The site answered with a challenge or refused the session. Never
+    answered, retried around or evaded: the run stops reading."""
+
+
+def _dnv_check(r):
+    """The response, or _DnvBlocked when it is a challenge or a refusal."""
+    if r.status_code in (401, 403) or (r.status_code in (429, 503) and (
+            r.headers.get('Cf-Mitigated') or DNV_CHALLENGE_RE.search(r.text[:20000]))):
+        raise _DnvBlocked(f'HTTP {r.status_code}' + (' challenge' if r.headers.get('Cf-Mitigated') else ''))
+    return r
+
+
+class _DnvSession:
+    """One browser-like session. It opens the public search page first (see
+    the section notes) and keeps that page's form for every search."""
+
+    def __init__(self):
+        self.s = requests.Session()
+        self.s.headers['User-Agent'] = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+        self.form = None
+
+    def _get(self, url, referer=None, timeout=120):
+        time.sleep(DNV_DELAY)
+        return _dnv_check(self.s.get(url, headers={'Referer': referer} if referer else None, timeout=timeout))
+
+    def _post(self, url, data, timeout=120):
+        time.sleep(DNV_DELAY)
+        return _dnv_check(self.s.post(url, data=data, headers={'Referer': url, 'Origin': DNV_ORIGIN},
+                                      timeout=timeout))
+
+    def _search(self, timeout=180, **fields):
+        if self.form is None:
+            r = self._get(DNV_SEARCH)
+            if r.status_code != 200 or 'btnNewSearch' not in r.text:
+                raise RuntimeError(f'search page HTTP {r.status_code}')
+            self.form = _wash_form(r.text)
+        d = dict(self.form)
+        for key, value in fields.items():
+            d[DNV_FORM + key] = value
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = 'ctl00$PlaceHolderMain$btnNewSearch', ''
+        return self._post(DNV_SEARCH, d, timeout=timeout)
+
+    def export(self):
+        """Every 'Food - ...' facility record, as the rows of the result
+        grid's own CSV export."""
+        r = self._search(ddlGSPermitType=DNV_RECORD_TYPE, txtGSProjectName=DNV_NAME_QUERY)
+        if r.status_code != 200 or 'gdvPermitList' not in r.text:
+            raise RuntimeError(f'record search HTTP {r.status_code}')
+        d = _wash_form(r.text)
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = DNV_EXPORT_TARGET, ''
+        p = self._post(DNV_SEARCH, d, timeout=900)
+        if p.status_code != 200:
+            raise RuntimeError(f'export HTTP {p.status_code}')
+        c = self._get(DNV_BASE + 'Export2CSV.ashx?flag=' + datetime.now().strftime('%S%M'),
+                      referer=DNV_SEARCH, timeout=900)
+        if c.status_code != 200 or 'csv' not in c.headers.get('content-type', '').lower():
+            raise RuntimeError(f"export file HTTP {c.status_code} {c.headers.get('content-type', '')[:40]}")
+        return list(csv.DictReader(io.StringIO(c.content.decode('utf-8-sig', 'replace'))))
+
+    def record(self, number):
+        """(the record page's query, its attachments page, [(file name,
+        postback target)]) of one facility record."""
+        r = self._search(ddlGSPermitType='', txtGSPermitNumber=number)
+        if r.status_code != 200 or 'CapDetail.aspx' not in r.url or number not in r.text:
+            raise RuntimeError(f'record page HTTP {r.status_code}')
+        a = self._get(DNV_ATTACH, referer=r.url)
+        if a.status_code != 200 or '__VIEWSTATE' not in a.text:
+            raise RuntimeError(f'attachments HTTP {a.status_code}')
+        files = []
+        for row in re.findall(r'<tr[^>]*>(.*?)</tr>', a.text, re.S):
+            target = DNV_FILE_TARGET_RE.search(row)
+            cells = [' '.join(html_lib.unescape(re.sub(r'<[^>]+>', '', c)).split())
+                     for c in re.findall(r'<td[^>]*>(.*?)</td>', row, re.S)]
+            cells = [c for c in cells if c]
+            if target and cells:
+                files.append((cells[0], target.group(1)))
+        return r.url.split('?', 1)[1], a.text, files
+
+    def download(self, page, target):
+        d = _wash_form(page)
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
+        r = self._post(DNV_ATTACH, d)
+        return r.content if r.status_code == 200 and r.content[:5] == b'%PDF-' else b''
+
+
+def fetch_denver(since_date=None, limit=None):
+    """
+    Fetch food inspections of the City and County of Denver (see the section
+    notes). Window, by the day a report was filed: since_date, never later
+    than DNV_REREAD_DAYS ago; test mode DNV_TEST_WINDOW_DAYS; no since and no
+    limit from DNV_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=DNV_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=DNV_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = DNV_HISTORY_START
+    until = _backfill_until('DNV') or '9999-12-31'
+    last_filed = '9999-12-31'
+    if until < '9999':
+        last_filed = (datetime.strptime(until, fmt) + timedelta(days=DNV_FILED_SLACK_DAYS)).strftime(fmt)
+    try:
+        rows = _DnvSession().export()
+    except _DnvBlocked as e:
+        _hold_window_start(DNV_SOURCE, start, counted=False, key='list')
+        _set_group_status(DNV_GROUP, 'blocked', f'the site refused the record list ({e})')
+        return []
+    if len(rows) < DNV_MIN_RECORDS or 'License Number' not in rows[0] or 'Record Name' not in rows[0]:
+        raise RuntimeError(f"{DNV_GROUP}: the record list has {len(rows)} rows "
+                           f"(columns {sorted(k for k in (rows[0] if rows else {}) if k)[:8]})")
+    todo, listed = [], collections_Counter()
+    for row in rows:
+        number = (row.get('License Number') or '').strip()
+        if (row.get('Status') or '').strip() != 'Active' or not DNV_FACILITY_ID_RE.fullmatch(number):
+            listed['not active'] += 1
+        elif not _dnv_ships(row.get('Record Name'), row.get('Address')):
+            listed['not a restaurant by name or address'] += 1
+        else:
+            todo.append((number, row.get('Record Name') or '', row.get('Address') or ''))
+    todo.sort()
+    if limit:
+        todo = todo[:max(5, min(limit, 40))]
+
+    local, blocked = threading.local(), []
+
+    def read_record(item):
+        """(item, (query, [report], [(filed day, id)] not downloaded,
+        Counter of reports not parsed) or None, why not)."""
+        number = item[0]
+        if blocked:
+            return item, None, 'blocked'
+        if _past_deadline():
+            return item, None, 'deadline'
+        got, why = None, ''
+        for _ in range(2):
+            try:
+                if getattr(local, 's', None) is None:
+                    local.s = _DnvSession()
+                got = local.s.record(number)
+                break
+            except _DnvBlocked as e:
+                blocked.append(str(e))
+                return item, None, 'blocked'
+            except Exception as e:
+                local.s, why = None, type(e).__name__
+                time.sleep(5)
+        if got is None:
+            return item, None, why
+        query, page, files = got
+        newest = {}
+        for fname, target in files:
+            m = DNV_REPORT_NAME_RE.match(fname)
+            if not m:
+                continue
+            day = f'{m.group(1)[:4]}-{m.group(1)[4:6]}-{m.group(1)[6:]}'
+            if start <= day <= last_filed and (m.group(3) not in newest or newest[m.group(3)][0] < (day, m.group(2))):
+                newest[m.group(3)] = ((day, m.group(2)), fname, target)
+        reports, lost, bad = [], [], collections_Counter()
+        for rid, ((day, _clock), fname, target) in sorted(newest.items(), key=lambda kv: kv[1][0]):
+            data = b''
+            for attempt in range(DNV_PDF_TRIES):
+                if blocked or _past_deadline():
+                    break
+                try:
+                    if attempt:
+                        time.sleep(3)
+                        _q, page, again = local.s.record(number)
+                        target = dict(again).get(fname, target)
+                    data = local.s.download(page, target)
+                except _DnvBlocked as e:
+                    blocked.append(str(e))
+                    break
+                except Exception:
+                    local.s, data = _DnvSession(), b''
+                if data:
+                    break
+            if not data:
+                lost.append((day, rid))
+                continue
+            rep, rwhy = _dnv_report(data)
+            if rep is None:
+                bad[rwhy] += 1
+            elif rep['number'] != rid:
+                bad['another inspection than the file is named for'] += 1
+            elif rep['date'] <= until:
+                reports.append(rep)
+        return item, (query, reports, lost, bad), ''
+
+    with ThreadPoolExecutor(max_workers=DNV_WORKERS) as pool:
+        answers = list(pool.map(read_record, todo))
+
+    results, failed, lost_all = [], [], []
+    skipped, n_reports = collections_Counter(), 0
+    for (number, row_name, row_address), got, why in answers:
+        if got is None:
+            failed.append((number, why))
+            continue
+        query, reports, lost, bad = got
+        lost_all.extend(lost)
+        n_reports += len(reports) + sum(bad.values())
+        for rwhy, n in bad.items():
+            skipped[f'unread: {rwhy}'] += n
+        if not reports:
+            continue
+        place = _dnv_place(row_name, row_address, reports)
+        if place is None:
+            skipped['a shared kitchen or no street address on the report'] += len(reports)
+            continue
+        results.extend(_dnv_place_records(reports, place, query, skipped))
+    cut = sum(1 for _, w in failed if w in ('deadline', 'blocked'))
+    if cut:
+        _hold_window_start(DNV_SOURCE, start, counted=False, key='cut')
+    for number, why in failed:
+        if why not in ('deadline', 'blocked'):
+            _hold_window_start(DNV_SOURCE, start, counted=True, key=f'record:{number}')
+    for day, rid in lost_all:
+        _hold_freshness(DNV_SOURCE, day, counted=not (blocked or _past_deadline()), key=f'report:{rid}')
+    unread = sum(n for k, n in skipped.items() if k.startswith('unread'))
+    log.info(f"  {DNV_GROUP}: {len(rows)} facility records listed ({dict(listed)}), {len(todo)} opened, "
+             f"{n_reports} reports read; left out {dict(skipped.most_common(12))}")
+    if unread >= DNV_UNREAD_ERROR_MIN and unread * 2 > n_reports:
+        raise RuntimeError(f"{DNV_GROUP}: {unread} of {n_reports} reports unread; the report changed")
+    if blocked:
+        _set_group_status(DNV_GROUP, 'blocked', f"the site refused the session ({blocked[0]}); "
+                                                f"{len(failed)} records not opened")
+    elif failed or lost_all:
+        _set_group_status(DNV_GROUP, 'skipped' if cut == len(failed) and not lost_all else 'error',
+                          f"{len(failed)} records not opened, {len(lost_all)} reports not downloaded")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not lost_all and not blocked:
+        _note_source_lag(DNV_GROUP, newest_date)
+    log.info(f"{DNV_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
 # ─── COLUMBIA / BOONE COUNTY MO (Tyler publicportals, Food Code citations) ──
 # Columbia/Boone County Public Health and Human Services (Columbia,
 # Centralia, Ashland, Hallsville) runs a Tyler publicportals tenant the
@@ -53876,6 +54930,7 @@ def main():
             (('contracosta',), CCEH_GROUP, fetch_contra_costa),
             (('santacruz', 'santacruzca', 'watsonville'), SCZ_GROUP, fetch_santa_cruz),
             (('washoe', 'reno'), WASH_GROUP, fetch_washoe),
+            (('denver',), DNV_GROUP, fetch_denver),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
