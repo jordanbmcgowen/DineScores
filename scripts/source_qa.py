@@ -1125,7 +1125,7 @@ class NameIndex:
         return '\n'.join(pieces)
 
 
-def link(record, docs, url_counts, max_docs=3, names=None):
+def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
     """(doc, excerpt text, how, [(doc, its part of the text)]) for the
     document(s) this record came from, or (None, '', 'unlinked', []). Candidates, best first: the page at the record's
     own URL, a page whose URL is that URL with fewer parameters (a facility
@@ -1162,7 +1162,7 @@ def link(record, docs, url_counts, max_docs=3, names=None):
                     cands.append((1, d, needles))
     # The id scan reads every document: only when the record's own URL did
     # not already hold its lines.
-    if not any(_grounding(lines, excerpt(d, nd, day=day, lines=lines)) >= 0.95 for _, d, nd in cands):
+    if not any(_grounding(lines, excerpt(d, nd, day=day, lines=lines, dates=dates)) >= 0.95 for _, d, nd in cands):
         for needle in needles:
             for d in docs:
                 if sibling(d):
@@ -1225,14 +1225,14 @@ def link(record, docs, url_counts, max_docs=3, names=None):
             continue
         seen.add(id(d))
         text = excerpt(d, nd, name=record.get('name') if rank >= 4 else None, day=day, lines=lines,
-                       row=(names, record) if rank >= 4 and names is not None else None)
+                       row=(names, record) if rank >= 4 and names is not None else None, dates=dates)
         scored.append((rank, d, text, _grounding(lines, text)))
     # nothing that names the record holds its lines: look for the report
     if lines and max(c[3] for c in scored) < 0.5:
         for rank, d, nd in by_lines():
             if id(d) not in seen:
                 seen.add(id(d))
-                text = excerpt(d, nd, day=day, lines=lines)
+                text = excerpt(d, nd, day=day, lines=lines, dates=dates)
                 scored.append((rank, d, text, _grounding(lines, text)))
     # the best kind that holds the lines; else whatever holds most of them
     good = [c for c in scored if c[3] >= 0.8]
@@ -1305,27 +1305,93 @@ def _on_day(values, variants):
     return any(v in str(x).lower() for x in values for v in variants)
 
 
-def excerpt(doc, needles, name=None, day=None, lines=None, row=None):
+_ZONES = {}
+
+
+def _zone(name):
+    """An IANA zone by name; UTC when the machine has no zone data."""
+    if name not in _ZONES:
+        try:
+            from zoneinfo import ZoneInfo
+            _ZONES[name] = ZoneInfo(name)
+        except Exception:
+            _ZONES[name] = timezone.utc
+    return _ZONES[name]
+
+
+def _epoch_day(value, zone='UTC'):
+    """'YYYY-MM-DD' of an epoch moment in a zone (seconds, or the
+    milliseconds ArcGIS stores a date as; digits in a string too), else ''."""
+    if isinstance(value, bool):
+        return ''
+    if isinstance(value, (int, float)):
+        n = float(value)
+    else:
+        s = str(value or '').strip()
+        if not re.fullmatch(r'\d{9,14}(?:\.0+)?', s):
+            return ''
+        n = float(s)
+    if abs(n) >= 1e11:
+        n /= 1000.0
+    if not 6.3e8 <= n <= 4.2e9:     # 1990 to 2100: a count or a code is not a moment
+        return ''
+    try:
+        return datetime.fromtimestamp(n, _zone(zone)).strftime('%Y-%m-%d')
+    except (OverflowError, OSError, ValueError):
+        return ''
+
+
+def _node_days(node, dates):
+    """The days a JSON row's allowlisted epoch date fields name ([] when the
+    row carries none): `dates` is [(field regex, zone)]."""
+    out = []
+    for key, value in flatten(node):
+        field = re.sub(r'\[\d+\]', '', key).split('.')[-1]
+        for rx, zone in dates:
+            if rx.search(field):
+                d = _epoch_day(value, zone)
+                if d:
+                    out.append(d)
+                break
+    return out
+
+
+def excerpt(doc, needles, name=None, day=None, lines=None, row=None, dates=None):
     """The part of a document that is this record's: its JSON rows, its CSV
     rows, or the whole page (a window around the id when the page is a long
     list). Rows that carry a date keep only those of the record's day: a
     feed with a row per violation lists a place's every inspection under one
-    id."""
+    id. `dates` ([(field regex, zone)], the allowlist's `dates`) names JSON
+    fields that hold the date as an epoch number: a row carrying one is the
+    record's only when that moment is the record's day in the zone, and a
+    document whose rows for the id are all another day's gives nothing (a
+    feed with no visit id: the place's other visits are not this record)."""
     variants = [v.lower() for v in date_variants(day)] if day else []
     # Of the record's ids the one naming fewest rows is its own (a visit id
     # over the inspection number its callback shares).
     if doc.kind == 'json':
         found = []
+        other_day = False
         for needle in needles:
             nodes = json_nodes_of(doc, needle)
             if variants:
-                dated = [n for n in nodes if _on_day([v for _, v in flatten(n)], variants)]
-                nodes = dated or nodes
+                marked = [(n, _node_days(n, dates)) for n in nodes] if dates else []
+                if any(days for _, days in marked):
+                    want = str(day)[:10]
+                    kept = [n for n, days in marked
+                            if (want in days if days else _on_day([v for _, v in flatten(n)], variants))]
+                    other_day = other_day or not kept
+                    nodes = kept
+                else:
+                    dated = [n for n in nodes if _on_day([v for _, v in flatten(n)], variants)]
+                    nodes = dated or nodes
             if nodes:
                 found.append(nodes)
         if found:
             nodes = min(found, key=len)
             return '\n'.join(f'{k}: {v}' for n in nodes for k, v in flatten(n))
+        if other_day:
+            return ''
     if doc.kind == 'csv' and needles:
         rows = doc.raw.splitlines()
         found = []
@@ -1482,6 +1548,17 @@ def load_allowlist(path=ALLOWLIST):
             try:
                 out[('rows', scope)].append((re.compile(e['end'], re.I | re.M), e.get('reason', '')))
             except (re.error, KeyError, TypeError):
+                pass
+    # JSON fields that hold a date as an epoch number (ArcGIS: milliseconds
+    # since 1970): {'field': regex, 'zone': IANA zone, 'reason'}. A row that
+    # carries one is a record's only on that record's day in the zone (a
+    # feed with a row per violation and no visit id: Suffolk County).
+    for scope, entries in (data.get('dates') or {}).items():
+        for e in entries:
+            try:
+                out[('dates', scope)].append((re.compile(e['field'], re.I), str(e.get('zone') or 'UTC'),
+                                              e.get('reason', '')))
+            except (re.error, KeyError, TypeError, AttributeError):
                 pass
     for scope, entries in (data.get('notes') or {}).items():
         for e in entries:
@@ -1733,8 +1810,9 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
     names = NameIndex(records, ends=[rx for scope in _scopes(unit) for rx, _ in allow.get(('rows', scope), ())])
     linked = []
     parts = []
+    dates = [(rx, zone) for scope in _scopes(unit) for rx, zone, _ in allow.get(('dates', scope), ())]
     for r in records:
-        d, text, how, picked = link(r, docs, url_counts, names=names)
+        d, text, how, picked = link(r, docs, url_counts, names=names, dates=dates or None)
         linked.append((r, d, text, how))
         parts.append(picked)
     # A document found only by the record's street address is another

@@ -183,6 +183,10 @@ addresses; Jeffco Public Health's citizen portal, since 2026-12-12)
 and Pinal County AZ (Casa Grande, Maricopa, San Tan Valley, Apache
 Junction, Florence, Coolidge, Eloy; the county's own inspection search
 and report pages, since 2026-12-13)
+and Suffolk County NY (Long Island's east: Huntington, Bay Shore,
+Patchogue, Riverhead, Smithtown, Lindenhurst, the Hamptons, Montauk; the
+county's yearly restaurant violation tables, newest year 2025, since
+2026-12-13)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -841,8 +845,9 @@ middleware.
   are compared: before the day after which a refresh would re-read
   (`settled_days`, from the unit's re-read margin), so a late posting is
   not a miss. `data/qa/allowlist.json` holds what is not a finding
-  (patterns, JSON / CSV `fields`, `strip` marks), every entry with its
-  reason; `"known": true` marks a finding the site leaves out on purpose.
+  (patterns, JSON / CSV `fields`, `strip` marks, and `dates`: a JSON row
+  that carries the named epoch date field is a record's only on that
+  record's day in the named zone), every entry with its reason; `"known": true` marks a finding the site leaves out on purpose.
   `data/qa/audit_log.json` (committed by the scheduled run) drives the
   rotation. **The gate**: `source-qa-gate.yml` fails a pull request that
   changes a source's fetcher unless its body links a passing branch-mode
@@ -4517,6 +4522,108 @@ read yet. The ones worth building next:
   places in 664 seconds, none unread; A 165, B 4, C 1 (the one Needs
   Improvement); 2 with no ZIP. Tests: `tests/test_pinal.py` (pages built in
   the site's markup, made-up places).
+- **Suffolk County NY posts one table of cited violations a year; a
+  weekly run never loads one, and a place ships for good under its first
+  spelling.** `fetch_suffolk` (`SFK_`, group 'Suffolk County NY', slugs
+  `suffolk` / `suffolkny` / `longisland`, Sundays, 2026-12-13). New York
+  State's dataset leaves Suffolk out (the county runs its own program; the
+  stored 'Hempstead' and 'Oyster Bay' places are Nassau's) and the county's
+  lookup page answers a Cloudflare challenge, which is never worked around.
+  What is read is Suffolk County GIS's open data on ArcGIS Online
+  (`SFK_SERVICES_URL`): one "Restaurant Violations" service a year, posted
+  between late January and April for the year before, so the newest
+  inspection is up to sixteen months old and the group is STALE on every
+  report with a note saying why. The services are found by listing the
+  organisation's services (`SFK_SERVICE_RE`; the county spells them five
+  ways), never by a stored name; every layer and table of a service is read
+  (2025: a point layer and a 'Review' table of 188 more rows); a year
+  missing between `SFK_FIRST_YEAR` (2024) and the newest, two services for
+  one year, a table under `SFK_MIN_ROWS` (10,000), a missing field or a
+  short read raises. 2023's table carries owners' mailing addresses and is
+  not read. A row is one section of the county Sanitary Code cited on one
+  visit: facility id, name, address, hamlet, ZIP, the visit's timestamp (a
+  UTC instant with a time of day: the visit's day is its Eastern date,
+  `_us_eastern_date`), the section and a text of two parts,
+  '<section> - <the rule's own sentence>' on the first line and then the
+  inspector's words (2024 breaks lines with a lone \r, 2025 with \n). The
+  rule's sentence never ships (760-1356's names every pest); more than
+  `SFK_HEAD_UNREAD_MIN` (25) rows and 2% of a read whose text does not start
+  that way means the layout changed and raises. **Only visits that cited
+  something are published**: no clean visit, no score, no visit type, no
+  closure, so a place's grade is built from its visits with a citation and a
+  clean visit between them is never seen (Boulder County's shape). A
+  Facility ID is one site, and the county re-types its name and address
+  from year to year (114 ids carry more than one address, 330 more than
+  one name), so a facility's rows are put in time order and its names
+  grouped into tenancies (`_sfk_same_business`: the same letters, one name
+  the start of the other, or half of the shorter name's own words found in
+  the longer; a lone shared word only when both names lead with it); a
+  tenancy ships for good under the name, address, hamlet and ZIP of its
+  FIRST row from 2024 on, so a later table that types it another way moves
+  no id, and a new business at the site is a place of its own. Graded on
+  the county's own inspection form, which is close to the 2017 FDA form:
+  each section belongs to a county form item (`SFK_ITEM_SECTIONS`, 162
+  sections; an inspector's own item code before their words, '12E:',
+  wins), each county item to an FDA form item (`SFK_FDA`; a thermometer,
+  label or in-use utensil cited under the item it was found with goes to
+  its own, `SFK_SECTION_FDA`), and the FDA item's usual tier is the line's
+  (`CO_ITEM_TIERS`, `FDA_FORM_EXTRA_TIERS`, `SFK_FDA_TIER`; plumbing core
+  unless the section or the words name backflow; the sanitizer's strength
+  and chemical labels priority foundation, `SFK_SECTION_TIER`). Each form
+  item counts once at its most severe line, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SOURCES`, never re-tiered). The state's allergy notice and
+  the county's allergen poster and latex glove laws are core items
+  (`SFK_CORE_LAW_RE`). What is not food safety ships as a note that is
+  never counted (`NOTE_TIER_ON_CITED`) and never scores (owner to confirm):
+  the form's permit and posting items, 53 on (seats over the permit's
+  number, insurance papers, a certificate or choking poster not on
+  display; 8,700 rows, and scored as core they made 127 more visits an F),
+  and straws, smoking, fees and the other county and state laws, like
+  Philadelphia's ordinance items. A visit that cited only those ships at
+  100 with its notes (44 in two years). A line is the inspector's words: a
+  'CORRECTIVE ACTION' paragraph joins the one before, list numbers and
+  '***' lines go, the closing sentence that gives the office's phone or
+  e-mail is dropped; a section with no words ships its form item's plain
+  title (the pest item in the wording `CITED_PEST_ITEM_TITLES` registers).
+  The inspectors' stock clause for a propped door or a gap ("ALLOWING THE
+  POTENTIAL ENTRY OF VERMIN") names a route, not a pest seen, and the text
+  rule read 14 such paragraphs as an F: inside entry, harbourage and food
+  source clauses VERMIN ships as PESTS (`_sfk_route_pests`), which the same
+  inspectors write there too; nothing else is reworded, so recorded
+  droppings and roaches reach the text rule. Schools, child care, hospital
+  and senior nutrition kitchens ship tagged; food trucks, carts, concession
+  stands, gyms and cinemas with no food word and the like go by name
+  (`SFK_EXCLUDED_NAME_RE`). The pin is the 2025 layer's point inside
+  `SFK_BOX`, else geocoded; `metro` is ''. The record link is an ArcGIS
+  query page of the visit's own rows. **A weekly run never loads a table**:
+  a year is about 54,000 lines nobody has read, and shipped in a Sunday run
+  it would spend that run's Jev budget and leave most of its own lines to
+  the regex. A weekly run reads only the tables' metadata (nine requests):
+  a table with no recorded signature (edit date and row count, kept under
+  `tables` in the source's freshness entry) is reported as an error that
+  names the manual run which loads it (`refresh-data.yml` by hand,
+  `cities=suffolk`, `since_date=<year>-01-01`, `until_date=<year>-12-31`);
+  a loaded table whose signature moved has every visit with a row in it
+  shipped again (their lines are in the Jev cache). A run with an
+  until_date, a since_date well before the recorded latest
+  (`SFK_LOOKBACK_SLACK_DAYS`) or a record limit reads every table, ships
+  the visits in its window and records the signature of each table it
+  covered whole (never on a limit or kinds-only run). So each spring the
+  refresh goes red once for the new year's table: load it by hand, one
+  dispatch. The audit: the allowlist's `fields` entry for `suffolk` drops
+  the rule's sentence, and its `dates` entry makes a row a record's only
+  on that record's Eastern day (a facility's other visits are in the same
+  captured page). The scheduled audit's window ends at the source's newest
+  inspection, so it reads the last days of the newest table; before the
+  first load a branch audit needs the `days` input at about 400 to reach
+  them. Two-year read (2026-12-12, 107,843 rows and the Review table):
+  8,571 inspections at 4,979 places, 131 hamlets, every score reproduced
+  by a second implementation; median score 82; by place, on the regex
+  alone, A 29%, B 26%, C 26%, F 18.5% (its inspectors write a median of
+  thirteen lines a visit and clean visits are not published); 677 school
+  kitchen visits; 7,523 visits pinned from the layer. Tests:
+  `tests/test_suffolk.py` (an in-memory ArcGIS organisation, made-up
+  places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx
