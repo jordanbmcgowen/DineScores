@@ -811,6 +811,16 @@
    },
    "latest": "2026-12-09"
   },
+  "Madison / Dane County WI": {
+   "last_run": {
+    "at": "2026-12-13",
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 6002,
+    "status": "ok"
+   },
+   "latest": "2026-12-11"
+  },
   "Madison County IN": {
    "last_run": {
     "at": "2026-12-10",
@@ -1598,8 +1608,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261213T134222Z_weekly.jsonl.gz",
-  "counted_notes": 208,
+  "cache_file": "jev_20261213T145401Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1610,51 +1619,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 3165,
-    "regex": 13828
+    "jev": 3905,
+    "regex": 20493
    },
    "summary": {
-    "jev": 15763,
-    "regex": 1230
+    "jev": 22072,
+    "regex": 2326
    }
   },
-  "distinct_texts": 16418,
-  "elapsed_s": 179.4,
+  "distinct_texts": 22059,
+  "elapsed_s": 231.1,
   "f_vs_regex": {
-   "agree": 4433,
-   "jev_only": 18,
-   "regex_only": 6
+   "agree": 4788,
+   "jev_only": 14,
+   "regex_only": 4
   },
-  "lines": 16993,
-  "lines_with_judgment": 16993,
+  "lines": 24398,
+  "lines_with_judgment": 24398,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 23,
-   "hazard_not_asked": 12291,
-   "hazard_verified_alone": 540,
-   "input_tokens": 23748763,
-   "latency_max": 0.4404335021972656,
-   "latency_total": 218.91619992256165,
-   "lines_asked": 16288,
-   "lines_cached": 130,
+   "hazard_changed_on_verify": 3,
+   "hazard_not_asked": 17956,
+   "hazard_verified_alone": 416,
+   "input_tokens": 29670230,
+   "latency_max": 0.5480847358703613,
+   "latency_total": 300.26682138442993,
+   "lines_asked": 22059,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 16288,
+   "lines_judged": 22059,
    "mode": "decide",
-   "output_tokens": 6113270,
+   "output_tokens": 8042135,
    "questions_asked": {
     "category": 0,
-    "hazard": 3997,
-    "summary": 16288
+    "hazard": 4103,
+    "summary": 22059
    },
    "request_failures": 0,
-   "requests": 1898
+   "requests": 2255
   },
   "record_errors": 0,
-  "records": 4485,
-  "records_with_violations": 4457,
+  "records": 6002,
+  "records_with_violations": 4806,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4813,6 +4822,10 @@
   "Portsmouth OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-10"
+  },
+  "Public Health Madison & Dane County (WI)": {
+   "group": "Madison / Dane County WI",
+   "latest": "2026-12-11"
   },
   "Public Health Muskegon County": {
    "group": "Michigan counties",
