@@ -55376,6 +55376,864 @@ def fetch_jeffco(since_date=None, limit=None):
     return results
 
 
+# ── Pinal County AZ (Casa Grande, Maricopa, San Tan Valley, Apache Junction, Florence) ──
+#
+# Pinal County Environmental Health Services posts every food inspection of
+# the last twelve months on its own search page (app1.pinal.gov/search/
+# foodinspection-search.aspx: ASP.NET WebForms, no robots.txt, no captcha,
+# posted within a day or two of the visit). Maricopa County's source stops at
+# the county line, so the city of Maricopa, Casa Grande, San Tan Valley and
+# the Pinal side of Apache Junction and Queen Creek were not covered.
+#
+# The search has no date filter and no "all" option: a run picks RATING CLASS,
+# then asks each class (Excellent, Satisfactory, Needs Improvement,
+# Unacceptable) of each year the form lists and walks the result grid ten
+# rows a page (about 260 pages, a request a second). The form's event
+# validation admits only the pager links a page printed, so pages are walked
+# one by one. A row is a link to the inspection's own page (which opens with
+# no session and is the official record link), the establishment's name, the
+# date, the rating letter, the street and the town.
+#
+# An inspection's page prints the establishment, its type, the rating, the
+# date and the purpose, then the 2017 FDA form as 57 rows (the form's 56
+# items: the page prints item 47 twice), each risk-factor row In / Out /
+# Out-Corrected / Out-Repeat / N/A / N/O and a good-retail row an X when
+# out, the inspector's comments, a temperature log, and a table of the items
+# written up: the form's item number and a cell of lines. The table is the
+# record of what was cited: the page never marks the rows of items 31, 38,
+# 47, 50 to 53 and 55, written up or not (121 such items on 69 of 228
+# sampled pages), while every item the grid does mark out is in the table.
+# A good-retail row's Corrected and Repeat boxes are ticked together or not
+# at all and are not read. A line that starts
+# with a Food Code section is a citation ('3-501.16(A)(2) <the section's
+# title> (P)': the county prints the Food Code's tier, sometimes several);
+# the lines under it are the Food Code's text pasted in, hard-wrapped, and
+# the inspector's own words. A page is read only when its grid is the 57
+# rows, every mark is one the reader knows, its name and date are the listed
+# ones and every item the grid marks out is in the table; an item written up
+# under a row the grid leaves unmarked counts. A page that downloads and
+# does not read that way reads the same next week: it is logged, never
+# held. One that does not download holds its day.
+#
+# No score is published. Each form item counts once at its most severe
+# citation, 100 - 5P - 2PF - C: the tier the county prints (where it prints
+# several, the Food Code's for the paragraph cited if it is one of them, else
+# the keyword tier if it is one of them, else the least severe printed), with
+# none printed the Food Code's tier for the section, else the form item's
+# usual tier. The rating is the county's verdict (county code 8-407.11) and
+# goes to `results`: Excellent (no priority or priority foundation item out),
+# Satisfactory (all priority items corrected during the visit), Needs
+# Improvement (a priority violation NOT corrected during the visit: capped at
+# 79, a C at best, the settled rule for a conditional verdict, like Taney
+# County's Fail and Maine's Failed; 28 of the year's 2,581 visits, which on
+# their items alone would read A 10, B 12, C 4, F 2) and Unacceptable (an
+# imminent health hazard under 8-404.11, the closure rule: capped at 65
+# unless the report names a fire or building work and no pest or sewage;
+# none in the year). The inspector gives the rating on the whole visit: 7 of
+# 104 sampled Excellent visits cite a priority or priority foundation item
+# and 10 of 75 Satisfactory ones only core items, so it is never used to
+# check the lines. Excellent and Satisfactory cap nothing.
+#
+# A line is 'NN: <sections> <the inspector's words>' plus "Corrected on
+# site." / "Repeat violation." from the grid. The pasted Food Code text never
+# ships (6-501.111's names every pest): a line with no observation word that
+# says 'shall' or 'may not', starts with a paragraph label, carries one of
+# the Food Code's capitalised terms or continues such a line is dropped. A
+# block left with next to nothing ships the section's title, never one that
+# names pests or sewage (item 38 then ships in the registered pest wording,
+# item 52 as 'Wastewater properly disposed', each as the whole line so the
+# registered wording matches). Comments ship as inspector's notes without
+# the county's standard sentences (one of them names pests) and with staff
+# addresses and people's names taken out. Some inspectors use the
+# temperature box as a second comments box: its lines that name something
+# wrong or read 46 to 134 F ship as notes like any comment, the rest as one
+# 'Temperatures recorded' note that is shown and never counted.
+#
+# Scope: 'Eating Establishment', 'Eating & Drinking Establishment',
+# 'Drinking Establishment', 'Bakery' and 'Retail Outlet' ship (groceries and
+# convenience stores; liquor stores, pharmacies, dollar stores and fuel
+# counters go by name); 'School - Eating' and 'Day Care Facility' ship
+# tagged; concession stands, the Renaissance festival's seasonal stands and
+# food processors do not. Jails, pantries, culinary classes, commissaries,
+# hotel breakfast rooms and lodge and church kitchens go by name before a
+# page is opened. Routine visits only. A store's deli, bakery and meat
+# counters are the store (the counter goes to the visit type); a town typed
+# after the name is cut.
+PNL_GROUP = 'Pinal County AZ'
+PNL_SOURCE = 'Pinal County Environmental Health (AZ)'
+PNL_BASE = 'https://app1.pinal.gov/search/'
+PNL_SEARCH_URL = PNL_BASE + 'foodinspection-search.aspx'
+PNL_REPORT_URL = PNL_BASE + 'FoodInspection-Details.aspx?id='
+PNL_SEARCH_TYPE = 'RATING CLASS'
+PNL_HISTORY_START = '2025-01-01'
+PNL_REREAD_DAYS = 30
+PNL_TEST_PAGES = 2          # a test run reads this many grid pages of each class and year
+PNL_TEST_VISITS = 40
+PNL_MAX_PAGES = 800
+PNL_MIN_ROWS = 1200         # 2,581 rows on 2026-12-12
+PNL_WORKERS = int(os.environ.get('PNL_WORKERS', '2'))
+PNL_DELAY = float(os.environ.get('PNL_DELAY', '1.0'))
+PNL_TIMEOUT = 60
+PNL_SEARCH_TIMEOUT = 120
+PNL_TRIES = 3
+PNL_UNREAD_ERROR_MIN = 20
+PNL_MIN_WORDS = 4           # fewer of the inspector's words than this: the section's title ships too
+PNL_TITLE_MAX = 90
+PNL_PEST_ITEM, PNL_SEWAGE_ITEM, PNL_PLUMBING_ITEM = 38, 52, 51
+PNL_SEWAGE_TITLE = 'Wastewater properly disposed'
+PNL_RATINGS = {'E': 'Excellent', 'S': 'Satisfactory', 'N': 'Needs Improvement', 'U': 'Unacceptable'}
+PNL_RATING_CAPS = {'N': VERDICT_CONDITIONAL_RISK_CAP, 'U': VERDICT_FAIL_RISK_CAP}
+PNL_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
+PNL_TIER_WORDS = {'p': 'priority', 'pf': 'priority_foundation', 'c': 'core'}
+PNL_SHIP_TYPES = frozenset({'eating establishment', 'eating & drinking establishment', 'drinking establishment',
+                            'bakery', 'retail outlet'})
+PNL_OUT_TYPE_RE = re.compile(r'concession|seasonal|processor|mobile|temporary|cater|commissary|vending|warehouse',
+                             re.I)
+PNL_TOWNS = ('Apache Junction', 'Arizona City', 'Casa Grande', 'Coolidge', 'Eloy', 'Florence', 'Gold Canyon',
+             'Kearny', 'Mammoth', 'Maricopa', 'Oracle Junction', 'Oracle', 'Picacho', 'Queen Creek', 'Queen Valley',
+             'Red Rock', 'Saddlebrooke', 'San Manuel', 'San Tan Valley', 'Stanfield', 'Superior', 'Toltec',
+             'Tucson', 'Winkelman')
+PNL_TOWN_CUTOFF = 0.85
+# Initials the county types after a name for the town the row is in.
+PNL_TOWN_TAGS = {'cg': 'Casa Grande', 'stv': 'San Tan Valley', 'aj': 'Apache Junction'}
+PNL_TAIL_RE = re.compile(r'\s*[-–]\s*([^-–]+?)\s*$')
+# A store's own counters: one place, the counter in the visit type. A brand's
+# counter ('- Starbucks'), a bar, a grill or a snack bar keeps its name.
+PNL_DEPARTMENT_RE = re.compile(r'deli|bakery|meat(?: market)?|produce|seafood|eating|drinking|kitchen|cafeteria|'
+                               r'retail|food|grocery|made to go', re.I)
+PNL_EXCLUDED_NAME_RE = re.compile(r'\bculinary (?:arts?|class(?:es)?|program|lab)\b|[-–]\s*culinary\s*$|'
+                                  r'\brenaissance\b|\bfestival\b|\bsnack shack\b', re.I)
+PNL_RETAIL_EXCLUDED_RE = re.compile(r'\bliquors?\b|\bfuel\b|\bgas station\b|\bpharmacy\b|\bdrug ?store\b|'
+                                    r'\b99 cents?\b|\bbig lots\b|\bhardware\b|\bcar wash\b|\bgift shop\b|'
+                                    r'\bnutrition\b|\bvitamins?\b|\bfeed (?:store|barn)\b|\bthrift\b', re.I)
+PNL_CHALLENGE_RE = re.compile(r'captcha|incapsula|cf-chl|access denied', re.I)
+PNL_HIDDEN_RE = re.compile(r'<input type="hidden" name="([^"]+)" id="[^"]*" value="([^"]*)"')
+PNL_PAGER_RE = re.compile(r"__doPostBack\(&#39;(gv\w+)&#39;,&#39;Page\$")
+PNL_ROW_RE = re.compile(r'<a href="FoodInspection-Details\.aspx\?id=([0-9]+(?:\.[0-9]+)?)">(.*?)</a>\s*</td>'
+                        + r'\s*<td[^>]*>(.*?)</td>' * 4, re.S | re.I)
+PNL_LABEL_RE = re.compile(r'<span id="lbl([A-Za-z]+)">(.*?)</span>', re.S)
+PNL_GRID_RE = re.compile(r'<span id="lblCompliance(\d+)">(.*?)</span>(.*?)<span id="lblCOS\1">(.*?)</span>'
+                         r'.*?<span id="lblRepeat\1">(.*?)</span>', re.S)
+# The numbers the page gives its 57 grid rows, in the form's order: a page
+# that lists any others is not the form the reader knows.
+PNL_GRID_SUFFIXES = (6, 7, 8, 11, 12, 15, 16, 19, 21, 24, 25, 27, 28, 29, 33, 34, 36, 39, 40, 41, 42, 43, 44, 45,
+                     48, 51, 54, 55, 59, 62, 63, 65, 68, 69, 70, 71, 74, 78, 79, 80, 81, 82, 85, 86, 87, 89, 91,
+                     93, 94, 95, 98, 100, 102, 104, 106, 107, 109)
+PNL_GRID_MARKS = frozenset({'in', 'n/a', 'n/o', '-select-', '', 'out', 'out-corrected', 'out-repeat', 'x'})
+PNL_RISK_ROWS = 29          # the grid's first rows are the form's risk-factor items
+PNL_TABLE_RE = re.compile(r'id="gvObsCorActions"[^>]*>(.*?)</table>', re.S | re.I)
+PNL_TABLE_ROW_RE = re.compile(r'<tr[^>]*>\s*<td[^>]*>(.*?)</td>\s*<td[^>]*>(.*?)</td>\s*</tr>', re.S | re.I)
+PNL_ITEM_CELL_RE = re.compile(r'^\*?\s*(\d{1,2})\s*\.?$')
+PNL_SECTION_RE = re.compile(r'^(\d-\d{3}\.\d{1,3})(?!\d)\s*')
+PNL_PARAS_RE = re.compile(r'^(?:\s*(?:\((?:[A-Za-z]|\d{1,2})\)|,|&|\band\b|\bor\b|-))+\s*', re.I)
+PNL_TIER_BRACKET_RE = re.compile(r'\(\s*((?:Pf|P|C)(?:\s*,\s*(?:Pf|P|C)?)*)\s*\)', re.I)
+PNL_LEAD_TIER_RE = re.compile(r'^\((?:Pf|P|C)\)\s*', re.I)
+# Words an inspector writes and the Food Code does not.
+PNL_OBSERVED_RE = re.compile(
+    r'\b(?:observed|at (?:the )?time of|during (?:the )?inspection|stated|noted|found|discussed|informed|'
+    r'explained|corrected|removed|discarded|moved|relocated|educated|was|were|had|did not|could not|unable)\b',
+    re.I)
+PNL_STAFF_WORD_RE = re.compile(r'\b(?:PIC|EHS|COS)\b|\b[Pp]erson in charge\b')
+PNL_RULE_WORD_RE = re.compile(r'\bshall\b|\bmay not\b|[§¶]', re.I)
+PNL_RULE_PARA_RE = re.compile(r'^\(?(?:[A-Z]|\d{1,2})\)\s')
+# The Food Code prints its defined terms in capitals.
+PNL_RULE_TERM_RE = re.compile(
+    r'\b(?:FOOD EMPLOYEES?|FOOD ESTABLISHMENT|FOOD-CONTACT SURFACES?|FOOD|EQUIPMENT|UTENSILS|PERSON IN CHARGE|'
+    r'PERMIT HOLDER|TIME/TEMPERATURE CONTROL FOR SAFETY|HANDWASHING SINKS?|PLUMBING (?:FIXTURE|SYSTEM)S?|'
+    r'SANITIZ(?:ING|ED|ATION)|PACKAGED|LAW|EMPLOYEES|READY-TO-EAT|PREMISES|SINGLE-SERVICE|SINGLE-USE|ARTICLES|'
+    r'LINENS|WAREWASHING|REGULATORY AUTHORITY|CONSUMERS?|POISONOUS OR TOXIC MATERIALS|PHYSICAL FACILITIES|REFUSE|'
+    r'APPROVED|TEMPERATURE MEASURING DEVICES?|KITCHENWARE|TABLEWARE|RECEPTACLES|SEWAGE|PESTS|DRINKING WATER|'
+    r'HAZARD)\b')
+# Filler inside an inspector's words under a citation (web addresses are
+# taken out first, so the programs sentence ends at 'at').
+PNL_LINE_FILLER_RE = re.compile(
+    r'Information regarding accredit+ed programs may be found at\s*\.?|'
+    r'\bThank you(?: for your (?:time|cooperation))?\s*[.!]*', re.I)
+# The county's standard sentences, which report nothing seen (note_lines
+# takes web addresses out first, so the resources sentence ends at 'at').
+PNL_NOTE_BOILER_RE = re.compile(
+    r'All staff shall maintain healthy behaviors[^.]*\.?|'
+    r'Any changes made to the menu[^.]*\.?|'
+    r'The federal, state,? and local food codes[^.]*?may be found at\s*\.?|'
+    r'In an effort to reduce food ?borne illness[^.]*\.?|'
+    r'In an effort to lower the risk of food ?borne illness[^.]*\.?|'
+    r'All food (?:must|shall|should) (?:be|remain|continue to be) protected and separated[^.]*\.?|'
+    r'Food was observed to be in good condition and all items where packaging[^.]*\.?|'
+    r'All items where packaging has been compromised[^.]*\.?|'
+    r'Ready[- ]to[- ]eat food items shall only be handled[^.]*\.?|'
+    r'All hot food shall continue to be held above[^.]*\.?|'
+    r'Lastly,? all refrigerated food items should continue[^.]*\.?|'
+    r'Please read (?:all |the |each )*violations?(?: section)? carefully[^.]*\.?|'
+    r'Please read carefully and[^.]*\.?|'
+    r'(?:and )?Happy Holidays\s*[.!]*|'
+    r'EHS contact\s*:(?=[^A-Za-z]*$)|'    # a label left when its address is taken out
+    r'Information regarding accredit+ed programs may be found at\s*\.?|'
+    r'If (?:any |you have any |there are any )?questions(?: or concerns)? arise[^.]*\.?|'
+    r'EHS will return in approximately[^.]*\.?|'
+    r'8-407\.11 Rating and Rating Cards\.?|'
+    r'A rating card displaying the adjective rating[^.]*\.?|'
+    r'\bNo violations(?:\s*-+\s*thank you)?\s*[.!]+|'
+    r'\bThank you(?: for your (?:time|cooperation))?\s*[.!]*', re.I)
+
+
+class _PnlBlocked(RuntimeError):
+    """The site refused the request (401 / 403 or a challenge page)."""
+
+
+class _PnlUnread(RuntimeError):
+    """A search or a report page that did not answer."""
+
+
+class _PnlShape(RuntimeError):
+    """A report page that is not the form the reader knows."""
+
+
+def _pnl_text(raw):
+    """A cell's or a label's text, its line breaks kept."""
+    t = re.sub(r'<br\s*/?>', '\n', str(raw or ''), flags=re.I)
+    t = html_lib.unescape(t).replace('\xa0', ' ').replace('\r', '\n')
+    return '\n'.join(filter(None, (' '.join(line.split()) for line in t.split('\n'))))
+
+
+def _pnl_flat(raw):
+    return ' '.join(_pnl_text(raw).split())
+
+
+def _pnl_day(text):
+    """'12/09/26' -> '2026-12-09', '' when it is no date."""
+    for fmt in ('%m/%d/%y', '%m/%d/%Y'):
+        try:
+            return datetime.strptime(str(text or '').strip(), fmt).strftime('%Y-%m-%d')
+        except ValueError:
+            pass
+    return ''
+
+
+def _pnl_check(resp, marker):
+    """The page's text; _PnlBlocked on a refusal, _PnlUnread when it is not
+    the page asked for."""
+    if resp.status_code in (401, 403):
+        raise _PnlBlocked(f'HTTP {resp.status_code}')
+    text = resp.text or ''
+    if resp.status_code != 200 or marker not in text:
+        if PNL_CHALLENGE_RE.search(text[:20000]):
+            raise _PnlBlocked('a challenge page')
+        raise _PnlUnread(f'HTTP {resp.status_code}, not the page asked for')
+    return text
+
+
+def _pnl_hidden(text):
+    return {m.group(1): html_lib.unescape(m.group(2)) for m in PNL_HIDDEN_RE.finditer(text)}
+
+
+def _pnl_options(text, select):
+    m = re.search(r'<select[^>]*\bname="%s"[^>]*>(.*?)</select>' % re.escape(select), text, re.S | re.I)
+    return re.findall(r'<option[^>]*\bvalue="([^"]*)"', m.group(1), re.I) if m else []
+
+
+def _pnl_rows(text):
+    """The inspections one result page lists."""
+    rows = []
+    for m in PNL_ROW_RE.finditer(text):
+        ident, name, day, rating, street, town = (_pnl_flat(g) for g in m.groups())
+        rows.append({'id': ident, 'listed': name, 'date': _pnl_day(day), 'rating': rating.upper(),
+                     'street': street, 'town': town})
+    return rows
+
+
+class _PnlSearch:
+    """One cookie session on the search page: a rating class and a year,
+    then the pages of its result grid, each a postback of the one before."""
+
+    def __init__(self):
+        self.s = requests.Session()
+        self.s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+        self.text = ''
+
+    def _call(self, data=None, timeout=PNL_TIMEOUT, marker='__VIEWSTATE'):
+        try:
+            if data is None:
+                resp = self.s.get(PNL_SEARCH_URL, timeout=timeout)
+            else:
+                time.sleep(PNL_DELAY)
+                resp = self.s.post(PNL_SEARCH_URL, data=dict(_pnl_hidden(self.text), **data), timeout=timeout)
+        except requests.RequestException as e:
+            raise _PnlUnread(f'the search page did not answer ({type(e).__name__})')
+        self.text = _pnl_check(resp, marker)
+        return self.text
+
+    def open(self):
+        self._call()
+        return self._call({'__EVENTTARGET': 'ddlSearchType', '__EVENTARGUMENT': '',
+                           'ddlSearchType': PNL_SEARCH_TYPE}, marker='ddlRatingClass')
+
+    def search(self, cls, year):
+        return self._call({'__EVENTTARGET': '', '__EVENTARGUMENT': '', 'ddlSearchType': PNL_SEARCH_TYPE,
+                           'ddlRatingClass': cls, 'ddlRatingClassYear': year, 'btnRatingClass': 'Search'},
+                          timeout=PNL_SEARCH_TIMEOUT)
+
+    def page(self, grid, number, cls, year):
+        return self._call({'__EVENTTARGET': grid, '__EVENTARGUMENT': f'Page${number}',
+                           'ddlSearchType': PNL_SEARCH_TYPE, 'ddlRatingClass': cls,
+                           'ddlRatingClassYear': year}, timeout=PNL_SEARCH_TIMEOUT)
+
+
+def _pnl_class_rows(cls, year, max_pages=None):
+    """Every inspection of one rating class and year, in the grid's order
+    (oldest first). The pager prints the next page's link whenever there is
+    one ('...' past each ten), and only a printed link can be posted."""
+    search = _PnlSearch()
+    search.open()
+    text = search.search(cls, year)
+    rows = _pnl_rows(text)
+    seen = {r['id'] for r in rows}
+    grid = PNL_PAGER_RE.search(text)
+    page = 1
+    while grid and re.search(r"Page\$%d&#39;" % (page + 1), text):
+        if max_pages and page >= max_pages:
+            break
+        if page >= PNL_MAX_PAGES:
+            raise _PnlUnread(f'class {cls} of {year} runs past {PNL_MAX_PAGES} pages')
+        page += 1
+        text = search.page(grid.group(1), page, cls, year)
+        fresh = [r for r in _pnl_rows(text) if r['id'] not in seen]
+        if not fresh:
+            raise _PnlUnread(f'page {page} of class {cls} of {year} lists nothing new')
+        seen.update(r['id'] for r in fresh)
+        rows.extend(fresh)
+    return rows
+
+
+def _pnl_listing(max_pages=None):
+    """(every inspection the search lists, True when the deadline cut the
+    read): each rating class of each year the form offers."""
+    form = _PnlSearch().open()
+    classes = [c for c in _pnl_options(form, 'ddlRatingClass') if re.fullmatch(r'[A-Z]', c)]
+    years = sorted(y for y in _pnl_options(form, 'ddlRatingClassYear') if re.fullmatch(r'\d{4}', y))
+    if not classes or not years:
+        raise _PnlUnread('the search form lists no rating class or no year')
+    rows, seen = [], set()
+    for year in years:
+        for cls in classes:
+            if _past_deadline():
+                return rows, True
+            got, why = None, ''
+            for attempt in range(2):
+                try:
+                    got = _pnl_class_rows(cls, year, max_pages)
+                    break
+                except _PnlUnread as e:
+                    why = str(e)
+                    if attempt == 0:
+                        time.sleep(5)
+            if got is None:
+                raise _PnlUnread(why)
+            for row in got:
+                if row['id'] not in seen:
+                    seen.add(row['id'])
+                    rows.append(row)
+    return rows, False
+
+
+def _pnl_get_page(ident):
+    """An inspection's page: a cookie-less GET, tried PNL_TRIES times."""
+    why = ''
+    for attempt in range(1, PNL_TRIES + 1):
+        try:
+            resp = requests.get(PNL_REPORT_URL + ident, headers={'User-Agent': NOMINATIM_USER_AGENT},
+                                timeout=PNL_TIMEOUT)
+            text = _pnl_check(resp, 'lblEstablishment')
+            time.sleep(PNL_DELAY)
+            return text
+        except requests.RequestException as e:
+            why = type(e).__name__
+        except _PnlUnread as e:
+            why = str(e)
+        if attempt < PNL_TRIES:
+            time.sleep(3 * attempt)
+    raise _PnlUnread(why)
+
+
+def _pnl_grid(text):
+    """({form item: {'out', 'corrected', 'repeat'}}, {form item: its title})
+    from the page's 57 grid rows: rows 1-47 are the 2017 FDA form's items,
+    row 48 prints item 47 again and rows 49-57 are items 48-56."""
+    found = PNL_GRID_RE.findall(text)
+    if tuple(int(f[0]) for f in found) != PNL_GRID_SUFFIXES:
+        raise _PnlShape('the grid is not the 57 rows of the form')
+    marks, titles = {}, {}
+    for pos, (_suffix, status, middle, cos, repeat) in enumerate(found, 1):
+        item = pos if pos <= 47 else (47 if pos == 48 else pos - 1)
+        status, cos, repeat = (_pnl_flat(v).lower() for v in (status, cos, repeat))
+        if not {status, cos, repeat} <= PNL_GRID_MARKS:
+            raise _PnlShape('a grid mark the reader does not know')
+        title = re.search(r'<p[^>]*>(.*?)</p>', middle, re.S | re.I)
+        titles.setdefault(item, _pnl_flat(re.sub(r'<[^>]+>', ' ', title.group(1))) if title else '')
+        out = status.startswith('out') or status == 'x'
+        if pos > PNL_RISK_ROWS and cos == 'x' and repeat == 'x':
+            # the page ticks both boxes of a good-retail row or neither
+            # (12 rows of 71 sampled, never one alone): it says nothing
+            cos = repeat = ''
+        mark = marks.setdefault(item, {'out': False, 'corrected': False, 'repeat': False})
+        mark['out'] = mark['out'] or out
+        mark['corrected'] = mark['corrected'] or status == 'out-corrected' or cos == 'x'
+        mark['repeat'] = mark['repeat'] or status == 'out-repeat' or repeat == 'x'
+    return marks, titles
+
+
+def _pnl_table(text):
+    """([(form item, the cell's text)], [the text of rows under no item])
+    from the table of items written up; no table when nothing was."""
+    cells, other = [], []
+    table = PNL_TABLE_RE.search(text)
+    for head, body in PNL_TABLE_ROW_RE.findall(table.group(1)) if table else []:
+        head, body = _pnl_flat(head), _pnl_text(body)
+        m = PNL_ITEM_CELL_RE.match(head)
+        if not m:
+            if body:
+                other.append(body)
+        elif 1 <= int(m.group(1)) <= 56:
+            cells.append((int(m.group(1)), body))
+        else:
+            raise _PnlShape('an item number the form does not have')
+    return cells, other
+
+
+def _pnl_page(text):
+    """An inspection's page as a dict; _PnlShape when it is not the form."""
+    labels = {}
+    for name, value in PNL_LABEL_RE.findall(text):
+        labels.setdefault(name, value)
+    missing = [k for k in ('Establishment', 'Address', 'EstType', 'Rating', 'Date', 'Purpose') if k not in labels]
+    if missing:
+        raise _PnlShape(f"no {' / '.join(missing)} on the page")
+    marks, titles = _pnl_grid(text)
+    cells, other = _pnl_table(text)
+    return {'name': _pnl_flat(labels['Establishment']), 'address': _pnl_flat(labels['Address']),
+            'type': _pnl_flat(labels['EstType']), 'rating': _pnl_flat(labels['Rating']).upper(),
+            'date': _pnl_day(_pnl_flat(labels['Date'])), 'purpose': _pnl_flat(labels['Purpose']),
+            'marks': marks, 'titles': titles, 'cells': cells, 'other': other,
+            'comments': _pnl_text(labels.get('Comments', '')), 'temps': _pnl_text(labels.get('TempObs', ''))}
+
+
+def _pnl_citation(line):
+    """A line that starts with a Food Code section, as {'section', 'code'
+    (the section and its paragraphs), 'title', 'tiers' (the tiers printed
+    after the title), 'words' (what follows them on the line)}; else None."""
+    m = PNL_SECTION_RE.match(line)
+    if not m:
+        return None
+    section, rest = m.group(1), line[m.end():]
+    paras = PNL_PARAS_RE.match(rest)
+    brackets = re.findall(r'\(([A-Za-z]|\d{1,2})\)', paras.group(0)) if paras else []
+    rest = (rest[paras.end():] if paras else rest).strip()
+    title, words, tiers = '', '', []
+    printed = PNL_TIER_BRACKET_RE.search(rest)
+    if printed:
+        title, words = rest[:printed.start()], rest[printed.end():]
+        tiers = [PNL_TIER_WORDS[t.lower()] for t in re.findall(r'Pf|P|C', printed.group(1), re.I)]
+    elif not rest:
+        # '6-501.12 (C)': the last bracket is a paragraph when the Food Code
+        # has a tier for it, else the tier the county printed
+        if brackets and brackets[-1] in ('P', 'C') and not _pa_code_tier(
+                section + ''.join(f'({b})' for b in brackets)):
+            tiers = [PNL_TIER_WORDS[brackets.pop().lower()]]
+    elif PNL_OBSERVED_RE.search(rest) or PNL_STAFF_WORD_RE.search(rest) or len(rest) > PNL_TITLE_MAX:
+        words = rest
+    else:
+        title = rest
+    return {'section': section, 'code': section + ''.join(f'({b})' for b in brackets),
+            'title': title.strip(' .,;:-'), 'tiers': list(dict.fromkeys(tiers)), 'words': words.strip(' -:;,')}
+
+
+def _pnl_blocks(cell):
+    """A table cell as blocks, each {'cites': [citations], 'words': [the
+    lines under them]}: a citation after words starts the next block, lines
+    before the first citation go with it, and a cell that cites no section is
+    one block."""
+    blocks, lead = [], []
+    for line in cell.split('\n'):
+        line = ' '.join(line.split())
+        if not line:
+            continue
+        cite = _pnl_citation(line)
+        if cite:
+            if not blocks or blocks[-1]['words']:
+                blocks.append({'cites': [], 'words': []})
+            blocks[-1]['cites'].append(cite)
+            if cite['words']:
+                blocks[-1]['words'].append(cite['words'])
+        elif blocks:
+            blocks[-1]['words'].append(line)
+        else:
+            lead.append(line)
+    if not blocks:
+        blocks.append({'cites': [], 'words': []})
+    blocks[0]['words'][:0] = lead
+    return blocks
+
+
+def _pnl_own_words(lines):
+    """A block's lines less the Food Code text pasted under its citation:
+    what the inspector wrote."""
+    kept, in_rule = [], False
+    for line in lines:
+        line = PNL_LEAD_TIER_RE.sub('', line).strip()
+        if not line:
+            continue
+        if not (PNL_OBSERVED_RE.search(line) or PNL_STAFF_WORD_RE.search(line)):
+            letters = [ch for ch in line if ch.isalpha()]
+            capitals = bool(letters) and sum(ch.isupper() for ch in letters) > 0.7 * len(letters)
+            if (in_rule or PNL_RULE_WORD_RE.search(line) or PNL_RULE_PARA_RE.match(line)
+                    or (not capitals and PNL_RULE_TERM_RE.search(line))):
+                in_rule = not re.search(r'[.;:]\s*$', line)
+                continue
+        in_rule = False
+        kept.append(line)
+    words = PNL_LINE_FILLER_RE.sub(' ', NOTE_URL_RE.sub(' ', ' '.join(kept)))
+    return re.sub(r'\s+([.,;:])', r'\1', _dnv_words(words))
+
+
+def _pnl_item_tier(item, words):
+    """A form item's usual tier, for a line that cites no section the Food
+    Code table knows; plumbing is core unless the words name backflow."""
+    tier = CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item) or 'core'
+    if item == PNL_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(words):
+        tier = 'core'
+    return tier
+
+
+def _pnl_cite_tier(cite, item, words):
+    """One citation's tier: the one the county printed; of several printed,
+    the Food Code's for the paragraph cited, else the keyword tier, when it
+    is one of them, else the least severe; with none printed the Food
+    Code's, else the form item's."""
+    printed = cite['tiers']
+    if len(printed) == 1:
+        return printed[0]
+    coded = _pa_code_tier(cite['code'])
+    if not printed:
+        return coded or _pnl_item_tier(item, words)
+    if coded in printed:
+        return coded
+    keyword = classify_violation(f"{cite['title']}: {words}")[1]
+    if keyword in printed:
+        return keyword
+    return min(printed, key=PNL_TIER_RANK.get)
+
+
+def _pnl_fallback(item, cites, row_title):
+    """The wording of a block the inspector wrote next to nothing under: the
+    section's title or the form row's, never one that names pests or sewage."""
+    if item == PNL_PEST_ITEM:
+        return MHD_PEST_ITEM_TITLE
+    if item == PNL_SEWAGE_ITEM:
+        return PNL_SEWAGE_TITLE
+    for title in [c['title'] for c in cites] + [row_title]:
+        title = (title or '').strip(' .,;:-')
+        if (4 <= len(title) <= PNL_TITLE_MAX and not _mi_title_names_pest(title)
+                and not has_active_pest_or_sewage(title)):
+            return title
+    return f"Food Code {cites[0]['section']}" if cites else 'Cited on the report'
+
+
+def _pnl_lines(page):
+    """(violation lines, priority, priority foundation, core): a line per
+    block of the table, each form item counted once at its most severe."""
+    lines, worst = [], {}
+    for item, cell in page['cells']:
+        mark = page['marks'].get(item) or {}
+        for block in _pnl_blocks(cell):
+            words = _pnl_own_words(block['words'])
+            tiers = [_pnl_cite_tier(c, item, words) for c in block['cites']] or [_pnl_item_tier(item, words)]
+            tier = max(tiers, key=PNL_TIER_RANK.get)
+            text, whole = words, False
+            if len(re.findall(r'[A-Za-z]{2,}', words)) < PNL_MIN_WORDS:
+                head = _pnl_fallback(item, block['cites'], page['titles'].get(item, '')).rstrip(' .')
+                # the registered pest and wastewater wording matches whole lines only
+                whole = not words and head in (MHD_PEST_ITEM_TITLE, PNL_SEWAGE_TITLE)
+                text = f'{head}. {words}' if words else head
+            if not whole:
+                codes = ', '.join(dict.fromkeys(c['code'] for c in block['cites']))
+                if codes:
+                    text = f'{codes} {text}'
+                if mark.get('corrected') and not re.search(r'correct', text, re.I):
+                    text = f"{text.rstrip(' .')}. Corrected on site."
+                if mark.get('repeat') and not re.search(r'repeat', text, re.I):
+                    text = f"{text.rstrip(' .')}. Repeat violation."
+            text = f'{item}: {text}'[:LINE_TEXT_MAX]
+            lines.append([classify_violation(text)[0], tier, text])
+            if PNL_TIER_RANK[tier] > PNL_TIER_RANK.get(worst.get(item), -1):
+                worst[item] = tier
+    counts = collections_Counter(worst.values())
+    return lines, counts['priority'], counts['priority_foundation'], counts['core']
+
+
+def _pnl_notes(page):
+    """The inspector's comments as notes, the county's standard sentences
+    and people's names out. The temperature box is a log of readings and,
+    for some inspectors, a second comments box: a line that may count (a
+    remark that names something wrong, a reading between 46 and 134 F) is a
+    note like any comment, the rest one note that is shown and never
+    counted."""
+    pieces = [_cceh_words(line) for line in page['comments'].split('\n')]
+    readings = []
+    for line in '\n'.join([page['temps']] + page['other']).split('\n'):
+        line = ' '.join(PNL_NOTE_BOILER_RE.sub(' ', NOTE_URL_RE.sub(' ', _cceh_words(line))).split()).strip(' ;,')
+        if note_may_count(line):
+            pieces.append(line)         # a remark or a reading in the danger zone
+        elif line:
+            readings.append(line)
+    notes = note_lines([p for p in pieces if p], boiler=PNL_NOTE_BOILER_RE)
+    if readings:
+        notes += note_lines(['Temperatures recorded: ' + '; '.join(readings)], tier=NOTE_TIER_ON_CITED)
+    return notes
+
+
+def _pnl_name(listed, town):
+    """(the name a row ships under, its counter or ''): legal suffixes, the
+    town typed after a dash and a store's own counter cut."""
+    name = SGN_SUFFIX_RE.sub('', _hh_title(listed)).strip(' ,-–')
+    counter = ''
+    for _ in range(2):
+        m = PNL_TAIL_RE.search(name)
+        head = name[:m.start()].strip(' ,-–') if m else ''
+        if len(head) < 2:
+            break
+        tail = m.group(1).strip()
+        if town and town.lower() in (tail.lower(), PNL_TOWN_TAGS.get(tail.lower(), '').lower()):
+            name = _hh_title(head)
+        elif not counter and PNL_DEPARTMENT_RE.fullmatch(tail):
+            name, counter = _hh_title(head), _hh_title(tail)
+        else:
+            break
+    return name, counter
+
+
+def _pnl_town(typed, address=''):
+    """A listed town as the town: a typing slip reads as the county town it
+    nearly spells; a blank one is read off the end of the page's address."""
+    town = ' '.join(str(typed or '').split())
+    if not town:
+        flat = re.sub(r'[\s,]*(?:\bAZ\b[\s,.]*)?(?:\d{5}(?:-\d{4})?)?\s*$', '', address or '', flags=re.I).lower()
+        return next((t for t in sorted(PNL_TOWNS, key=len, reverse=True) if flat.endswith(t.lower())), '')
+    known = {t.lower(): t for t in PNL_TOWNS}
+    close = difflib.get_close_matches(town.lower(), list(known), n=1, cutoff=PNL_TOWN_CUTOFF)
+    return known[close[0]] if close else _hh_title(town)
+
+
+def _pnl_name_out(name):
+    """Why a listed name ships nothing, or ''."""
+    if len(name) < 2:
+        return 'no name'
+    if institution_excluded(name):
+        return 'a jail, pantry or stand by name'
+    if not _cceh_name_ships(name):
+        rest = JFC_CATERING_RE.sub(' ', name)
+        if not (JFC_CATERING_RE.search(name) and _cceh_name_ships(rest)):
+            return 'not a restaurant by name'
+    if JFC_EXCLUDED_NAME_RE.search(name) or PNL_EXCLUDED_NAME_RE.search(name):
+        return 'a stand, class, fuel centre or wholesaler by name'
+    if institution_kind(name, '', 'AZ'):
+        return ''
+    if JFC_CLUB_RE.search(name) and not DNV_FOOD_WORD_RE.search(name):
+        return 'a hall or church kitchen by name'
+    if ((SGN_EXCLUDED_NAME_RE.search(name) or CITYTBL_HOTEL_RE.search(name) or PNL_RETAIL_EXCLUDED_RE.search(name))
+            and not DNV_FOOD_WORD_RE.search(name)):
+        return 'a hotel or shop by name'
+    return ''
+
+
+def _pnl_place(row):
+    """(the place a listed row ships under, '') or (None, why it ships
+    nothing): name, street and town from the row."""
+    town = _pnl_town(row['town'])
+    name, counter = _pnl_name(row['listed'], town)
+    why = _pnl_name_out(name)
+    if why:
+        return None, why
+    street = _hh_title(row['street'])
+    if len(street) < 3:
+        return None, 'no street'
+    return {'name': name, 'counter': counter, 'street': street, 'city': town}, ''
+
+
+def _pnl_type_out(est_type, name):
+    """Why an establishment type ships nothing, or ''."""
+    low = ' '.join(est_type.lower().split())
+    if PNL_OUT_TYPE_RE.search(low):
+        return f'type {est_type}'
+    if low in PNL_SHIP_TYPES or institution_kind(name, est_type, 'AZ'):
+        return ''
+    return f"type {est_type or '(none)'}"
+
+
+def _pnl_record(place, row, page):
+    """(the record of a listed inspection, '') or (None, why it ships
+    nothing); _PnlShape when the page is not the listed inspection's or its
+    grid marks an item out that the table does not hold."""
+    if page['date'] != row['date']:
+        raise _PnlShape("another day's report")
+    if _jfc_key(page['name']) != _jfc_key(row['listed']):
+        raise _PnlShape("another establishment's report")
+    if page['rating'] not in PNL_RATINGS:
+        raise _PnlShape('a rating the reader does not know')
+    if not re.match(r'routine\b', page['purpose'], re.I):
+        return None, f"a {page['purpose'].lower() or 'visit of no stated purpose'}"
+    why = _pnl_type_out(page['type'], place['name'])
+    if why:
+        return None, why
+    kind = institution_kind(place['name'], page['type'], 'AZ')
+    if _kinds_only() and not kind:
+        return None, 'no kind (a kitchens-only read)'
+    cited = {item for item, _ in page['cells']}
+    if any(mark['out'] and item not in cited for item, mark in page['marks'].items()):
+        raise _PnlShape('an item marked out is not in the table')
+    city = place['city'] or _pnl_town('', page['address'])
+    if not city:
+        return None, 'no town'
+    lines, pv, pfv, cv = _pnl_lines(page)
+    notes = _pnl_notes(page)
+    score = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    cap = PNL_RATING_CAPS.get(page['rating'])
+    if page['rating'] == 'U':
+        said = ' '.join([line[2] for line in lines + notes])
+        if CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said):
+            cap = None
+    if cap is not None:
+        score = min(score, cap)
+    zipcode = re.search(r'(\d{5})(?:-\d{4})?\s*$', page['address'])
+    visit = f"Routine ({place['counter']})" if place['counter'] else 'Routine'
+    return {
+        'name': place['name'], 'address': place['street'], 'city': city, 'state': 'AZ',
+        'zip': zipcode.group(1) if zipcode else '', 'latitude': None, 'longitude': None,
+        'inspection_date': row['date'], 'original_score': None, 'risk_score': score,
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(lines), 'violations': lines + notes,
+        'inspection_type': visit, 'results': PNL_RATINGS[page['rating']],
+        'source': PNL_SOURCE, 'source_url': PNL_REPORT_URL + row['id'],
+        'source_id': f"pinal_{row['id'].split('.')[0]}",
+        'metro': '', 'facility_type': page['type'], 'facility_kind': kind,
+    }, ''
+
+
+def fetch_pinal(since_date=None, limit=None):
+    """Pinal County AZ food inspections from the county's search page:
+    every routine visit dated in the window, each from its own page."""
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    today = now.strftime(fmt)
+    if since_date and not limit:
+        start = min(str(since_date)[:10], (now - timedelta(days=PNL_REREAD_DAYS)).strftime(fmt))
+    else:
+        start = PNL_HISTORY_START       # a test run ships what its few grid pages list
+    start = max(start, PNL_HISTORY_START)
+    until = _backfill_until('PNL') or '9999-12-31'
+    log.info(f"Fetching {PNL_GROUP} data (since={start}, until={until}, limit={limit})")
+    try:
+        rows, cut = _pnl_listing(PNL_TEST_PAGES if limit else None)
+    except _PnlBlocked as e:
+        _hold_window_start(PNL_SOURCE, start, counted=False, key='list')
+        _set_group_status(PNL_GROUP, 'blocked', f'the search page refused the request ({e})')
+        return []
+    except _PnlUnread as e:
+        _hold_window_start(PNL_SOURCE, start, key='list')
+        _set_group_status(PNL_GROUP, 'error', f'the list of inspections was not read ({e})')
+        return []
+    if cut:
+        _hold_window_start(PNL_SOURCE, start, counted=False, key='list')
+        _set_group_status(PNL_GROUP, 'skipped', 'the deadline cut the list of inspections')
+        return []
+    if not limit and len(rows) < PNL_MIN_ROWS:
+        raise RuntimeError(f"{PNL_GROUP}: only {len(rows)} inspections listed; the search changed")
+
+    todo, listed = [], collections_Counter()
+    last = min(until, today)
+    for row in rows:
+        if not row['date']:
+            listed['no date'] += 1
+        elif not start <= row['date'] <= last:
+            listed['outside the window'] += 1
+        else:
+            place, why = _pnl_place(row)
+            if place and _kinds_only() and not institution_kind(place['name'], '', 'AZ'):
+                place, why = None, 'no kind (a kitchens-only read)'
+            if place:
+                todo.append((place, row))
+            else:
+                listed[why] += 1
+    if limit:
+        step = max(1, len(todo) // PNL_TEST_VISITS)
+        todo = todo[::step][:PNL_TEST_VISITS]
+
+    blocked = []
+
+    def work(job):
+        place, row = job
+        if blocked:
+            return job, None, 'blocked'
+        if _past_deadline():
+            return job, None, 'deadline'
+        try:
+            text = _pnl_get_page(row['id'])
+        except _PnlBlocked as e:
+            blocked.append(str(e))
+            return job, None, 'blocked'
+        except _PnlUnread as e:
+            return job, None, f'unread: {e}'
+        try:
+            record, why = _pnl_record(place, row, _pnl_page(text))
+        except _PnlShape as e:
+            return job, None, f'shape: {e}'
+        return job, record, why
+
+    with ThreadPoolExecutor(max_workers=PNL_WORKERS) as pool:
+        answers = list(pool.map(work, todo))
+
+    results, cut, unread, shapes = [], 0, 0, 0
+    skipped, reasons = collections_Counter(), collections_Counter()
+    for (_place, row), record, why in answers:
+        if record is not None:
+            results.append(record)
+        elif why in ('blocked', 'deadline'):
+            cut += 1
+            _hold_freshness(PNL_SOURCE, row['date'], counted=False, key=f"visit:{row['id']}")
+        elif why.startswith('unread: '):
+            unread += 1
+            reasons[why] += 1
+            _hold_freshness(PNL_SOURCE, row['date'], counted=not (blocked or _past_deadline()),
+                            key=f"visit:{row['id']}")
+        elif why.startswith('shape: '):
+            shapes += 1
+            reasons[why] += 1
+        else:
+            skipped[why] += 1
+    log.info(f"  {PNL_GROUP}: {len(rows)} inspections listed, {len(todo)} opened "
+             f"(not opened {dict(listed.most_common(10))}); left out {dict(skipped.most_common(12))}; "
+             f"unread {dict(reasons.most_common(8))}; {cut} cut by the deadline or a block")
+    for n, what in ((unread, 'did not download'), (shapes, 'are not the form the reader knows')):
+        if n >= PNL_UNREAD_ERROR_MIN and n * 2 > len(todo):
+            raise RuntimeError(f"{PNL_GROUP}: {n} of {len(todo)} report pages {what}")
+    if blocked:
+        _set_group_status(PNL_GROUP, 'blocked', f'the site refused a report page ({blocked[0]}); '
+                                                f'{cut} inspections not read')
+    elif unread or cut or shapes >= PNL_UNREAD_ERROR_MIN:
+        _set_group_status(PNL_GROUP, 'skipped' if cut and not unread and shapes < PNL_UNREAD_ERROR_MIN else 'error',
+                          f'{cut} inspections cut by the deadline, {unread} pages that did not download, '
+                          f'{shapes} that do not read as the form')
+    best = {}
+    for rec in results:
+        best[rec['source_id']] = rec
+    results = sorted(best.values(), key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(results) > limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not blocked and not unread and not cut and until > today:
+        _note_source_lag(PNL_GROUP, newest_date)
+    log.info(f"{PNL_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -57619,6 +58477,7 @@ def main():
         (('madison', 'danecounty'), MDN_GROUP, fetch_madison_wi),
             (('macomb', 'macombcounty'), MCMB_GROUP, fetch_macomb),
             (('jeffco', 'jeffersoncountyco'), JFC_GROUP, fetch_jeffco),
+            (('pinal', 'pinalcounty'), PNL_GROUP, fetch_pinal),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
