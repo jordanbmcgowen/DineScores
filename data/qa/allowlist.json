@@ -158,6 +158,12 @@
         "reason": "the state's status tags in the bracketed note, also where a PDF line cuts them in two; they ship reworded as 'Corrected during inspection.' and 'Repeat violation.' (_sc_line)"
       }
     ],
+    "montgomery": [
+      {
+        "strip": "\\bCorrected\\s+On-?\\s?site\\b|\\bRepeat\\s+Violation\\b",
+        "reason": "the column's marks on a cited category; they ship at the end of the category's line as 'Corrected on site.' and 'Repeat violation.' (_moco_line)"
+      }
+    ],
     "nys": [
       {
         "strip": "\\bItem\\s+[0-9]{1,2}[A-Za-z]?\\s*-\\s*|\\b(?:Not\\s+)?Critical\\s+Violation\\s*(?:\\[RED\\])?\\s*[-:]?",

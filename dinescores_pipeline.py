@@ -6510,6 +6510,17 @@ def fetch_delaware(since_date=None, limit=None):
 # The raw table duplicates each inspection ~180x (snapshot appends) — the
 # $group query dedupes server-side, then rows are merged per inspection.
 #
+# A column holds one of seven values: 'In Compliance', 'Not Observed', 'Not
+# Applicable', 'Not In Compliance', 'Not In Compliance Repeat Violation',
+# 'Corrected Onsite' and 'Corrected Onsite Repeat Violation'. The last four
+# are all citations: a violation fixed while the inspector was there was
+# still found (Florida, South Carolina and the Texas forms count theirs).
+# Until 2026-12-12 only the 'Not In Compliance' values were read, so 1,904
+# of 14,863 inspections since 2024-06 whose every citation was corrected on
+# site read as clean, and the repeat mark was never shown. A cited category
+# ships its line, plus 'Corrected on site.' and 'Repeat violation.' when the
+# county marks it (_moco_line); the tier is the unmarked line's.
+#
 # The county types a place's name, address and town again on every licence
 # record, and an inspection carries its licence's spelling: 'SILVER SPRING'
 # and 'Silver\xa0Spring' (a no-break space), 'Gaitherburg', 'Ave' and 'Ave.',
@@ -6541,6 +6552,39 @@ MOCO_CATEGORIES = {
     'trans_fat_ban': 'Trans fat ban not in compliance',
     'nosmoking_sign_posted': 'No-smoking sign not posted',
 }
+
+
+# A column value that cites its category, and the marks it can carry.
+MOCO_CITED_RE = re.compile(r'not\s+in\s+compliance|corrected\s*on[\s-]?site', re.I)
+MOCO_CORRECTED_RE = re.compile(r'corrected\s*on[\s-]?site', re.I)
+MOCO_REPEAT_RE = re.compile(r'repeat', re.I)
+
+
+def _moco_line(col, value):
+    """The line a cited category ships: its phrase, then the county's marks
+    in the words the other sources use. The unmarked line is the phrase
+    alone, as it always was."""
+    text = MOCO_CATEGORIES[col]
+    extra = ' '.join(w for w, on in (
+        ('Corrected on site.', MOCO_CORRECTED_RE.search(value or '')),
+        ('Repeat violation.', MOCO_REPEAT_RE.search(value or ''))) if on)
+    return f'{text}. {extra}' if extra else text
+
+
+def _moco_violations(group):
+    """[category, tier, line] for every category any snapshot variant of an
+    inspection cites, in column order. The marks are those of the newest
+    variant that cites it; the tier is the unmarked phrase's, so a mark never
+    moves a score."""
+    out = []
+    for col in sorted(MOCO_CATEGORIES):
+        citing = [v for v in group if MOCO_CITED_RE.search(v.get(col) or '')]
+        if not citing:
+            continue
+        newest = max(citing, key=lambda v: str(v.get('last_seen') or ''))
+        category, tier, _ = classify_violation(MOCO_CATEGORIES[col])
+        out.append((category, tier, _moco_line(col, newest.get(col))))
+    return out
 
 
 MOCO_NO_TOWN = 'Montgomery County'
@@ -6726,8 +6770,8 @@ def fetch_montgomery(since_date=None, limit=None):
     log.info(f"  Montgomery: {len(rows)} deduped rows")
 
     # Snapshot variants of the same inspection can still differ in a column —
-    # merge them: any variant out of compliance marks the category, any Fail
-    # marks the inspection failed.
+    # merge them: any variant that cites a category marks it, any Fail marks
+    # the inspection failed.
     by_insp = defaultdict(list)
     for rec in rows:
         key = rec.get('inspection_number')
@@ -6760,13 +6804,7 @@ def fetch_montgomery(since_date=None, limit=None):
             continue
 
         failed = any((v.get('status') or '').strip().lower() == 'fail' for v in group)
-        out = set()
-        for v in group:
-            for col in MOCO_CATEGORIES:
-                val = (v.get(col) or '').strip().lower()
-                if val and 'not in compliance' in val:
-                    out.add(col)
-        violations = [classify_violation(MOCO_CATEGORIES[col]) for col in sorted(out)]
+        violations = _moco_violations(group)
         risk_score, pv, pfv, cv = calc_risk_score(violations)
         if failed:
             risk_score = min(risk_score, 65)  # a failed inspection is an F

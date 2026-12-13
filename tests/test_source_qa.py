@@ -229,6 +229,27 @@ class CoverageTest(unittest.TestCase):
         cov = q.Coverage(['Floors soiled under the fryer; clean and maintain. Corrected during inspection.'])
         self.assertTrue(cov.covers('Floors soiled under the fryer; clean and maintain.'))
 
+    def test_the_sites_own_marks_are_not_looked_for_in_the_source(self):
+        # Montgomery County MD, 2026-12-12: the county's value is 'Corrected
+        # Onsite' and the line ends 'Corrected on site.'; three of its short
+        # category lines read as words the county never published.
+        doc = set(q.tokens('toxic_substances_and_pesticides: Corrected Onsite rodents_and_insects: '
+                           'Not Observed workers_restricted: Corrected Onsite food_from_approved_source: '
+                           'In Compliance'.replace('_', ' ')))
+        marked = ('Toxic substances or pesticides not properly stored. Corrected on site.',
+                  'Ill food workers not restricted from working. Corrected on site.')
+        for line in marked:
+            # with the mark's words counted, under six tokens in ten are the county's
+            toks = set(q.tokens(line))
+            self.assertLess(len(toks & doc), 0.6 * len(toks), line)
+        for line in marked + ('Ill food workers not restricted from working. Corrected on site. Repeat violation.',
+                              'Evidence of rodents or insects observed. Corrected on site.',
+                              'Toxic substances or pesticides not properly stored'):
+            self.assertTrue(q.grounded(line, doc), line)
+        # words the source does not hold are still caught, marked or not
+        self.assertFalse(q.grounded('Mouse droppings behind the fryer line. Corrected on site.', doc))
+        self.assertFalse(q.grounded('Mouse droppings behind the fryer line', doc))
+
     def test_stated_counts(self):
         def counts(text):
             return [int(m.group(1)) for rx in q.STATED_COUNT_RES for m in rx.finditer(text)]

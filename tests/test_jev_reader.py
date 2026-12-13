@@ -1062,6 +1062,42 @@ class PipelinePassTests(unittest.TestCase):
         self.assertFalse(dp._text_forces_f(joined, {'forces_f': False}))  # a Jev decision wins either way
         self.assertTrue(dp._text_forces_f('floor dirty', {'forces_f': True}))
 
+    def test_a_cited_pest_item_is_read_by_the_code_when_jev_answers_nothing(self):
+        # Montgomery County MD's line for its "Rodents and Insects" column, as it ships once the
+        # county's marks are on it. The regex reads "evidence of rodents" as a sighting.
+        bare = 'Evidence of rodents or insects observed'
+        marked = [bare + tail for tail in ('. Corrected on site.', '. Repeat violation.',
+                                           '. Corrected on site. Repeat violation.')]
+        for text in [bare] + marked:
+            self.assertTrue(dp.has_active_pest_or_sewage(text), text)
+            d = jr.decide(text, None, use={'hazard', 'summary'})
+            self.assertEqual((d['forces_f'], d['hazard'], d['used']['hazard']),
+                             (False, 'pests_unspecified', 'cited_item'), text)
+            self.assertEqual((d['summary'], d['summary_severity'], d['chips']), ('Pests found', 'CRITICAL', ['pests']))
+        # the wording followed by an observation is still Jev's (or the regex's) to read
+        self.assertIsNone(jr.cited_pest_item(bare + ' in the dry storage room'))
+        # a run in which every request fails: no line of the record has an answer
+        for text in marked:
+            rec = {'source': 'Montgomery County Open Data', 'original_score': None, 'risk_score': 99,
+                   'violations': [list(dp.classify_violation(bare)[:2]) + [text]]}
+            reader, _ = make_reader([('http', 529, b'overloaded')] * 40, decide={'hazard', 'summary'})
+            stats = jr.apply_to_inspections([rec], reader)
+            self.assertEqual(stats['lines_with_judgment'], 0)
+            self.assertIs(rec['_jev']['forces_f'], False, text)
+            self.assertFalse(dp._text_forces_f(dp.build_violation_text(rec['violations']), rec['_jev']))
+            self.assertEqual(rec['risk_score'], 99)
+        # a line that is not a cited item, in the same kind of run, is still the regex's
+        rec = {'source': 'Chicago Open Data', 'original_score': None, 'risk_score': 95,
+               'violations': [['pest_control', 'core', ROACH]]}
+        reader, _ = make_reader([('http', 529, b'overloaded')] * 40, decide={'hazard', 'summary'})
+        jr.apply_to_inspections([rec], reader)
+        self.assertEqual(rec['_jev'], {'forces_f': None, 'chips': None, 'summaries': None})
+        # shadow and off modes decide nothing, a cited item included
+        rec = {'source': 'Montgomery County Open Data', 'original_score': None, 'risk_score': 99,
+               'violations': [['pest_control', 'core', marked[0]]]}
+        jr.apply_to_inspections([rec], pass_reader(mode='shadow')[0])
+        self.assertEqual(rec['_jev'], {'forces_f': None, 'chips': None, 'summaries': None})
+
     def test_a_bad_record_is_skipped_and_counted(self):
         good = chicago_record()
         bad = {'source': 'Chicago Open Data', 'violations': 5, 'risk_score': 99}      # not even iterable
