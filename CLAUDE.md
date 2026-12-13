@@ -180,6 +180,9 @@ foundation violations only, since 2026-12-12)
 and Jefferson County CO (Lakewood, Arvada, Golden, Wheat Ridge, Edgewater,
 Evergreen, Conifer, Morrison and the county's Littleton and Westminster
 addresses; Jeffco Public Health's citizen portal, since 2026-12-12)
+and Pinal County AZ (Casa Grande, Maricopa, San Tan Valley, Apache
+Junction, Florence, Coolidge, Eloy; the county's own inspection search
+and report pages, since 2026-12-13)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4387,6 +4390,91 @@ read yet. The ones worth building next:
   child care kitchens.
   Tests: `tests/test_jeffco.py` (pages built in the portal's markup,
   made-up places).
+- **Pinal County AZ lists a rolling twelve months by rating class; its
+  rating caps a Needs Improvement at a C and an Unacceptable at an F.**
+  `fetch_pinal` (`PNL_`, group 'Pinal County AZ', slugs `pinal` /
+  `pinalcounty`, Sundays, 2026-12-13) reads the county's own ASP.NET search
+  (app1.pinal.gov/search/foodinspection-search.aspx; no robots.txt, no
+  captcha). The form searches by town and month or by rating class and year;
+  a run reads every rating class (E, S, N, U) of every year the form offers,
+  ten rows a page, each page a postback of the page before (its view state),
+  a session per class and year (`_pnl_class_rows`; the pager links ten pages
+  at a time and '...' for the next ten). The listing reaches back twelve
+  months and no further (2,581 rows at 1,238 places on 2026-12-12: E 2,369,
+  S 184, N 28, U 0), so older history builds from the runs. A class that
+  fails is read once more; a listing that still does not read, or the
+  deadline cutting it, ships nothing and holds the window (a partial list
+  must never read as a quiet month), and one under `PNL_MIN_ROWS` (1,200)
+  raises. A row is the name, date, rating letter, street, town and the id of
+  its page, `FoodInspection-Details.aspx?id=<n>.0000`, which opens with no
+  session and is the official record link (`_pnl_get_page`, a cookie-less
+  GET). The page: labels (establishment, 'street TOWN zip', type, rating,
+  date, purpose), the 2017 FDA form as 57 grid rows (item 47 is printed on
+  two rows; `PNL_GRID_SUFFIXES` are the rows' ids; In / Out / Out-Corrected
+  / Out-Repeat / N/A / N/O on the risk factors, an X on the good retail
+  practices, a COS and a Repeat box), a table of the items written up (item
+  number, then each Food Code citation as '3-501.16 (A)(2) <title> (P)', the
+  rule's text pasted under it and the inspector's words), the inspector's
+  Comments and a temperature box. The page's phone, permit holder and permit
+  number are never read. No score is published: a citation's tier is the one
+  the county prints after its title; where it prints several ('(Pf, C)') the
+  Food Code's for the paragraph cited (`_pa_code_tier`), else the keyword
+  tier when it is one of those printed, else the least severe; with none
+  printed the Food Code's, else the form item's usual tier (plumbing, item
+  51, core unless the words name backflow). Each form item once at its most
+  severe citation, 100 - 5P - 2PF - C (`SOURCE_TIER_SOURCES`). The county's
+  rating (its code 8-407.11) goes to `results`: Excellent (no priority or
+  priority foundation item out), Satisfactory (some out, every priority item
+  corrected), Needs Improvement (a priority violation not corrected during
+  the visit), Unacceptable (an imminent health hazard). Needs Improvement
+  caps at 79 and Unacceptable at 65 (`PNL_RATING_CAPS`, the settled verdict
+  rule; an Unacceptable for a fire or building damage with no pest or sewage
+  on the page does not cap, `CCEH_NOT_HEALTH_RE`); Excellent and
+  Satisfactory cap nothing. A line is '<item>: <sections> <the inspector's
+  words>' plus "Corrected on site." / "Repeat violation." from the grid when
+  the words do not already say so. The pasted rule never ships
+  (`_pnl_own_words` drops lines that read as the rule: paragraph letters,
+  'shall', the code's capitalised terms), nor does the citation's title
+  beside words; under four words the title ships with them, and a pest or
+  sewage title never does: item 38 ships in the registered pest wording
+  (pest chip, no F), item 52 as 'Wastewater properly disposed', any other as
+  the form row's title. An item written up under a row the grid leaves In
+  counts (121 of 435 sampled blocks: inspectors write up core items without
+  ticking the row); an item marked out that the table does not write up,
+  another day's or place's page, an unknown mark or rating or a grid that is
+  not the 57 rows leaves the page unread: logged by its reason, never held
+  (it reads the same next week; `PNL_UNREAD_ERROR_MIN`, 20, that are most of
+  a run raise). A page that does not download holds its day; a 401 / 403 or
+  a challenge page stops the run and reports 'blocked', never retried.
+  Comments ship as inspector's notes without the county's standard sentences
+  (`PNL_NOTE_BOILER_RE`) and contacts; the temperature box ships as one
+  'Temperatures recorded: ...' note that is never counted, except a remark
+  or a 46-134 F reading in it, which ships as a note Jev may count. Routine
+  visits only (follow-ups, complaints and pre-opening visits ship nothing).
+  Eating, drinking, bakery and retail outlet types ship; a school, day care
+  or institution type ships tagged by its kind; mobile, seasonal, temporary,
+  concession, catering, commissary, vending and processor types do not. By
+  name: jails, pantries, fuel stations, liquor and dollar stores,
+  pharmacies, culinary classes, festival stands, hotels with no food word
+  and lodge or church kitchens that name no kind. Names lose legal suffixes,
+  a town or its initials typed after a dash ('- CG', '- STV', '- AJ') and a
+  store's own counter ('- Deli', which goes to the visit type: 'Routine
+  (Deli)'); a brand's counter or a bar keeps its name. The town is the list
+  row's (`PNL_TOWNS`, a slip within `PNL_TOWN_CUTOFF`; a town outside the
+  list stays as typed), else read off the end of the page's address; the ZIP
+  is the page's. No point (geocoded), `metro` ''. Every run re-reads
+  `PNL_REREAD_DAYS` (30), one request a second (`PNL_DELAY`), two workers on
+  the report pages: the whole listing (about 260 postbacks, some ten
+  minutes; nothing is logged until it ends) and the report pages of the last
+  30 days (178 on 2026-12-13), eleven minutes in all. Sample (228 pages
+  across the four classes, 2026-12-12): 207 ship, none unread; Excellent
+  104, all A; Satisfactory 75, A 63 and B 12; Needs Improvement 28, C 26 and
+  F 2 (on their items alone A 10, B 12, C 4, F 2); nine records with a
+  recorded pest or sewage line. Live window (2026-11-13 to 12-11, run
+  2026-12-13): 2,581 visits listed, 178 opened, 170 inspections at 163
+  places in 664 seconds, none unread; A 165, B 4, C 1 (the one Needs
+  Improvement); 2 with no ZIP. Tests: `tests/test_pinal.py` (pages built in
+  the site's markup, made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx
