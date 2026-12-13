@@ -789,12 +789,15 @@
    "latest": "2026-12-11"
   },
   "MHD metros (midweek)": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-12",
-    "detail": "",
-    "latest": "2026-09-21",
-    "records": 2715,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-13",
+    "detail": "fetch deadline reached: not fetched \u2014 VDH Lord Fairfax (deadline), VDH Mount Rogers (deadline), VDH New River (deadline), VDH Piedmont (deadline), VDH Pittsylvania-Danville (deadline), VDH Rappahannock (deadline), VDH Southside (deadline), VDH Three Rivers (deadline), VDH West Piedmont (deadline)",
+    "fail_streak": 1,
+    "latest": "2026-10-14",
+    "records": 4450,
+    "status": "skipped"
    },
    "latest": "2026-12-09"
   },
@@ -1575,7 +1578,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261213T011923Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261213T062227Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1586,51 +1589,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 7298,
-    "regex": 2331
+    "jev": 1714,
+    "regex": 6997
    },
    "summary": {
-    "jev": 7489,
-    "regex": 2140
+    "jev": 7986,
+    "regex": 725
    }
   },
-  "distinct_texts": 2975,
-  "elapsed_s": 59.7,
+  "distinct_texts": 8638,
+  "elapsed_s": 102.5,
   "f_vs_regex": {
-   "agree": 1960,
-   "jev_only": 1,
-   "regex_only": 0
+   "agree": 2357,
+   "jev_only": 12,
+   "regex_only": 3
   },
-  "lines": 9629,
-  "lines_with_judgment": 9629,
+  "lines": 8711,
+  "lines_with_judgment": 8711,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 150,
-   "hazard_verified_alone": 10,
-   "input_tokens": 299803,
-   "latency_max": 0.3065333366394043,
-   "latency_total": 4.461994886398315,
-   "lines_asked": 204,
-   "lines_cached": 2771,
+   "hazard_changed_on_verify": 12,
+   "hazard_not_asked": 6580,
+   "hazard_verified_alone": 388,
+   "input_tokens": 12684624,
+   "latency_max": 4.238335609436035,
+   "latency_total": 126.93925261497498,
+   "lines_asked": 8608,
+   "lines_cached": 30,
    "lines_fallback": 0,
-   "lines_judged": 204,
+   "lines_judged": 8608,
    "mode": "decide",
-   "output_tokens": 78363,
+   "output_tokens": 3269971,
    "questions_asked": {
     "category": 0,
-    "hazard": 54,
-    "summary": 204
+    "hazard": 2028,
+    "summary": 8608
    },
    "request_failures": 0,
-   "requests": 27
+   "requests": 1106
   },
   "record_errors": 0,
-  "records": 2725,
-  "records_with_violations": 1961,
+  "records": 4450,
+  "records_with_violations": 2372,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
