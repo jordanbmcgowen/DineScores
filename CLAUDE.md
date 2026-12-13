@@ -5422,7 +5422,10 @@ read yet. The ones worth building next:
   B 215, C 78, F 10 (eight closures, two scores under 70), 7 reopenings.
   The first backfill (since 2020) shipped 671 of them before 2021's
   continued pages read: six records it filed under a spelling or street the
-  fix folds into another place are left in D1. Tests:
+  fix folds into another place were merged after the re-read
+  (`data/d1_seed_2026-12-13_prosper_dedupe.sql.gz`: five old ids 301 to
+  their keepers through `restaurant_redirects`, the liquor store deleted;
+  an old id goes only if its keeper holds every one of its dates). Tests:
   `tests/test_prosper.py` (a synthetic Calibri PDF).
 - **Mount Pleasant TX posts two score lists as PDFs: each place's latest
   visit, scores only.** `fetch_mount_pleasant` (`MTP_`, group 'Mount
