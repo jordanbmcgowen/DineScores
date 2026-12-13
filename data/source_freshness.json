@@ -353,6 +353,16 @@
    },
    "latest": "2026-11-25"
   },
+  "Denver CO": {
+   "last_run": {
+    "at": "2026-12-13",
+    "detail": "",
+    "latest": "2026-12-10",
+    "records": 2870,
+    "status": "ok"
+   },
+   "latest": "2026-12-10"
+  },
   "Detroit": {
    "last_run": {
     "at": "2026-12-06",
@@ -1588,7 +1598,8 @@
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261213T114556Z_weekly.jsonl.gz",
+  "counted_notes": 138,
   "decide": [
    "hazard",
    "summary"
@@ -1599,51 +1610,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 0,
-    "regex": 0
+    "jev": 1921,
+    "regex": 8256
    },
    "summary": {
-    "jev": 0,
-    "regex": 0
+    "jev": 9484,
+    "regex": 693
    }
   },
-  "distinct_texts": 0,
-  "elapsed_s": 0.5,
+  "distinct_texts": 9758,
+  "elapsed_s": 139.6,
   "f_vs_regex": {
-   "agree": 0,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 2828,
+   "jev_only": 9,
+   "regex_only": 1
   },
-  "lines": 0,
-  "lines_with_judgment": 0,
+  "lines": 10177,
+  "lines_with_judgment": 10177,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 21,
+   "hazard_not_asked": 7307,
+   "hazard_verified_alone": 366,
+   "input_tokens": 14369607,
+   "latency_max": 0.4523313045501709,
+   "latency_total": 129.6001353263855,
+   "lines_asked": 9757,
+   "lines_cached": 1,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 9757,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 3684669,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 2450,
+    "summary": 9757
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 1180
   },
   "record_errors": 0,
-  "records": 1093,
-  "records_with_violations": 0,
+  "records": 2869,
+  "records_with_violations": 2838,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2622,6 +2633,10 @@
   "Denton Open Data": {
    "group": "Denton",
    "latest": "2026-11-25"
+  },
+  "Denver Department of Public Health & Environment": {
+   "group": "Denver CO",
+   "latest": "2026-12-10"
   },
   "Deschutes County OR Health Dept": {
    "group": "MHD Oregon counties",
