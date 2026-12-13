@@ -1200,6 +1200,16 @@
    },
    "latest": "2026-11-11"
   },
+  "Pinal County AZ": {
+   "last_run": {
+    "at": "2026-12-13",
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 2254,
+    "status": "ok"
+   },
+   "latest": "2026-12-11"
+  },
   "Platte County MO": {
    "last_run": {
     "at": "2026-12-10",
@@ -1641,7 +1651,8 @@
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261213T210352Z_weekly.jsonl.gz",
+  "counted_notes": 52,
   "decide": [
    "hazard",
    "summary"
@@ -1652,51 +1663,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 0,
-    "regex": 0
+    "jev": 384,
+    "regex": 5087
    },
    "summary": {
-    "jev": 0,
-    "regex": 0
+    "jev": 5213,
+    "regex": 258
    }
   },
-  "distinct_texts": 0,
-  "elapsed_s": 0.8,
+  "distinct_texts": 4387,
+  "elapsed_s": 75.4,
   "f_vs_regex": {
-   "agree": 0,
+   "agree": 2239,
    "jev_only": 0,
-   "regex_only": 0
+   "regex_only": 3
   },
-  "lines": 0,
-  "lines_with_judgment": 0,
+  "lines": 5471,
+  "lines_with_judgment": 5471,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 3,
+   "hazard_not_asked": 3924,
+   "hazard_verified_alone": 51,
+   "input_tokens": 5537607,
+   "latency_max": 0.3025197982788086,
+   "latency_total": 52.745304107666016,
+   "lines_asked": 4375,
+   "lines_cached": 12,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 4375,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 1549297,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 451,
+    "summary": 4375
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 416
   },
   "record_errors": 0,
-  "records": 0,
-  "records_with_violations": 0,
+  "records": 2254,
+  "records_with_violations": 2242,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4825,6 +4836,10 @@
     }
    },
    "latest": "2026-11-11"
+  },
+  "Pinal County Environmental Health (AZ)": {
+   "group": "Pinal County AZ",
+   "latest": "2026-12-11"
   },
   "Placer County Health Dept": {
    "group": "MHD metros (midweek)",
