@@ -68,6 +68,79 @@ class NeedlesAndJsonTest(unittest.TestCase):
         self.assertNotIn('Another place', text)
 
 
+class DatedFieldTest(unittest.TestCase):
+    """A feed with a row per cited item, no visit id and the date as an epoch
+    moment (Suffolk County NY): a place's rows are a record's only on the
+    record's own day in the agency's time zone."""
+    DATES = [(re.compile('^Inspection_?Date$', re.I), 'America/New_York')]
+
+    @staticmethod
+    def feed(*rows):
+        return doc(json.dumps({'features': [{'attributes': {'Facility_ID': fid, 'Inspection_Date': ms,
+                                                              'Violation_Text': text}} for fid, ms, text in rows]}),
+                   url='https://services.example/FeatureServer/0/query?resultOffset=0', ctype='application/json')
+
+    def test_epoch_day_in_the_agencys_zone(self):
+        # 2025-12-31 20:45 UTC is 15:45 Eastern; 2026-01-01 01:30 UTC is still New Year's Eve there
+        self.assertEqual(q._epoch_day(1767213900000, 'America/New_York'), '2025-12-31')
+        self.assertEqual(q._epoch_day(1767231000000, 'America/New_York'), '2025-12-31')
+        self.assertEqual(q._epoch_day(1767231000000), '2026-01-01')
+        self.assertEqual(q._epoch_day('1767213900000', 'America/New_York'), '2025-12-31')
+        self.assertEqual(q._epoch_day(1767213900, 'America/New_York'), '2025-12-31')    # seconds
+        for not_a_moment in ('12/31/2025', '', None, True, 3, 'FA0002967'):
+            self.assertEqual(q._epoch_day(not_a_moment, 'America/New_York'), '')
+
+    def test_rows_of_the_records_day_only(self):
+        d = self.feed(('FA1', 1767213900000, 'Raw chicken stored over lettuce'),
+                      ('FA1', 1767231000000, 'An evening line of the same visit day'),
+                      ('FA1', 1751400000000, 'Mouse droppings at the July visit'),
+                      ('FA2', 1767213900000, 'Another place'))
+        text = q.excerpt(d, ['FA1'], day='2025-12-31', dates=self.DATES)
+        self.assertIn('Raw chicken', text)
+        self.assertIn('An evening line', text)          # 01:30 UTC on Jan 1 is Dec 31 in New York
+        self.assertNotIn('July visit', text)
+        self.assertNotIn('Another place', text)
+        # read as UTC the evening row would be another day's
+        utc = [(self.DATES[0][0], 'UTC')]
+        self.assertNotIn('An evening line', q.excerpt(d, ['FA1'], day='2025-12-31', dates=utc))
+
+    def test_a_page_with_only_other_days_gives_nothing(self):
+        d = self.feed(('FA1', 1751400000000, 'Mouse droppings at the July visit'))
+        self.assertEqual(q.excerpt(d, ['FA1'], day='2025-12-31', dates=self.DATES), '')
+        # without the entry the whole place is the excerpt, as before
+        self.assertIn('July visit', q.excerpt(d, ['FA1'], day='2025-12-31'))
+
+    def test_rows_without_the_field_are_matched_on_their_text(self):
+        d = doc(json.dumps([{'id': 'FA1', 'when': '2025-12-31T00:00:00', 'note': 'Kept by its text date'},
+                            {'id': 'FA1', 'when': '2025-07-01T00:00:00', 'note': 'Old visit'}]),
+                ctype='application/json')
+        text = q.excerpt(d, ['FA1'], day='2025-12-31', dates=self.DATES)
+        self.assertIn('Kept by its text date', text)
+        self.assertNotIn('Old visit', text)
+
+    def test_check_unit_leaves_an_earlier_visit_out(self):
+        rows, recs = [], []
+        for n in range(6):
+            rows.append((f'FA000{n}77', 1767213900000, f'Cold holding at 5{n}F observed in the walk-in cooler'))
+            recs.append(record(name=f'Place {n}', address=f'{n} Elm St', day='2025-12-31',
+                               lines=[f'Cold holding at 5{n}F observed in the walk-in cooler'],
+                               source_id=f'sfk_FA000{n}77_20251231'))
+        rows.append(('FA000077', 1751400000000, 'Mouse droppings observed behind the fryer line'))
+        d = self.feed(*rows)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'allow.json')
+            with open(path, 'w') as f:
+                json.dump({'dates': {'testunit': [{'field': '^Inspection_?Date$', 'zone': 'America/New_York',
+                                                   'reason': 'a row per cited item, no visit id'}]}}, f)
+            allow = q.load_allowlist(path)
+        chk = q.check_unit(UNIT, recs, [d], DP, allow=allow, site=None)
+        self.assertEqual((chk['verdict'], chk['counts']['linked']), ('pass', 6))
+        # without the entry July's line reads as text the December record left out
+        chk = q.check_unit(UNIT, recs, [d], DP, allow={}, site=None)
+        self.assertEqual(chk['verdict'], 'review')
+        self.assertIn('Mouse droppings', chk['results'][0]['flags'][0][2])
+
+
 class DaySliceTest(unittest.TestCase):
     PAGE = ('Facility: Taco Place\nInspection 12/03/2026 Routine\nCold holding at 50F observed.\n'
             'Inspection 11/01/2026 Routine\nHand sink blocked by boxes.\nFooter text')
@@ -330,6 +403,13 @@ class AllowlistTest(unittest.TestCase):
             for e in entries:
                 self.assertTrue(e.get('reason'), f'{scope}: every note entry says why')
                 self.assertTrue({'field', 'section', 'pattern'} & set(e))
+        import zoneinfo
+        for scope, entries in (data.get('dates') or {}).items():
+            for e in entries:
+                self.assertTrue(e.get('reason'), f'{scope}: every dated field says why')
+                re.compile(e['field'])
+                zoneinfo.ZoneInfo(e.get('zone') or 'UTC')      # an unknown zone raises
+                self.assertTrue(allow.get(('dates', scope)))
 
 
 class CompareSiteTest(unittest.TestCase):

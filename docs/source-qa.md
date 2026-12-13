@@ -180,9 +180,13 @@ For each FAIL or REVIEW flag, open the packet and decide:
   unshown text is known, by field regexes: South Carolina's follow-up at
   100 reprints the routine visit's items), `notes` (where the inspector's
   general notes are: a `field`, a `section` from a start to an end line, or
-  a `pattern`) and `rows` (the line where a list page's row ends when no
-  listed name follows it). Never allowlist a sentence to silence a real
-  miss, and never a note: notes ship.
+  a `pattern`), `rows` (the line where a list page's row ends when no
+  listed name follows it) and `dates` (for a JSON source whose page holds
+  several visits of one place: `field` names an epoch date field and
+  `zone` its time zone, and a row is then a record's only on that record's
+  day there; Suffolk County NY's tables hold every visit of a facility in
+  one page). Never allowlist a sentence to silence a real miss, and never
+  a note: notes ship.
 - **A checker false alarm** (wrong document linked, a date format the
   linker does not know): fix `source_qa.py` and add a case to
   `tests/test_source_qa.py`.
@@ -225,6 +229,11 @@ ships (a comment, a log line) says so instead:
 - The checker reads text. A scanned PDF or an image is linked but its words
   are not compared.
 - `source_text_not_shown` is a heuristic: it errs toward asking.
+- A source that posts once a year (Suffolk County NY) is audited at its
+  newest days: the window ends at the latest inspection the freshness file
+  records for it. Before its first load nothing is recorded and the default
+  window is empty, so dispatch the branch audit with `inputs[days]` long
+  enough to reach the newest table (about 400).
 - An agency that edits a record after the refresh last read it shows as
   `line_changed_at_source` or `score_differs`: the source moved, not the
   site. The packet shows both versions.

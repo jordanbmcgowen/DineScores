@@ -56272,6 +56272,822 @@ def fetch_pinal(since_date=None, limit=None):
     return results
 
 
+# ─── SUFFOLK COUNTY NY (the county's yearly restaurant violation tables) ────
+#
+# Long Island's eastern county (about 1.5 million people). New York State's
+# dataset leaves Suffolk out (the county runs its own program), and the
+# county's lookup page answers a Cloudflare challenge, which is never worked
+# around. What is read is Suffolk County GIS's open data on ArcGIS Online:
+# one hosted service a year ('RestaurantViolations2024',
+# 'RestaurantViolations2025' ...), posted once a year between late January
+# and April for the year before. The services are found by listing the
+# organisation's services, never by a stored name: the county spells them
+# five ways.
+#
+# A row is one section of the county Sanitary Code cited on one visit:
+# facility id, name, address, city, ZIP, the visit's timestamp (a UTC
+# instant, so the visit's day is its Eastern date), the section, and a text
+# of two parts: '<section> - <the rule's own sentence>' on the first line,
+# then the inspector's words (2024 breaks lines with a lone \r, 2025 with
+# \n). The rule's sentence never ships: 760-1356's names every pest. Only
+# visits that cited something are published: no clean visit, no score, no
+# visit type, no closure. A yearly service can hold more than one table
+# (2025: a point layer and a 'Review' table of 188 more rows), so every
+# layer and table of a service is read.
+#
+# One place, one id. A Facility ID is one site, and the county re-types its
+# name and address from year to year (114 ids carry more than one address,
+# 330 more than one name: renamed, re-spelled or under a new owner). Rows of
+# a facility are put in time order and its names grouped into tenancies
+# (_sfk_same_business: the same letters, one name the start of the other,
+# or half of the shorter name's own words found in the longer, a lone
+# shared word only when both names lead with it). A tenancy
+# ships for good under the name, address, town and ZIP of its FIRST row
+# from 2024 on, so a later table that types it another way moves no id. The
+# 2023 table lists the owner's mailing address and is not read; the first
+# year's service must be there, or every place would be filed again under
+# its 2025 spelling.
+#
+# Graded on the county's own inspection form, which is close to the 2017
+# FDA form: each section belongs to one of the county's form items
+# (SFK_ITEM_SECTIONS; an inspector's own item code at the start of a
+# paragraph, '12E:', wins), each county item to an FDA form item (SFK_FDA),
+# and the FDA item's usual tier is the line's (CO_ITEM_TIERS; the backflow
+# sections priority, three sections priority foundation). Each form item
+# counts once at its most severe line, 100 - 5P - 2PF - C. The allergy
+# notice and latex glove laws count as core items. What is not food safety
+# ships as a note and never scores: the form's permit and posting items (53
+# on: seats over the permit's number, insurance papers, a certificate or
+# choking poster not on display; 8,700 rows, and scored as core they made
+# 127 more visits an F), and straws, smoking, fees and the other county and
+# state laws. With no words under a section the form item's plain title
+# ships.
+#
+# The inspectors' stock clause for a propped door or a gap ('ALLOWING THE
+# POTENTIAL ENTRY OF VERMIN') names a route, not a pest seen, and the text
+# rule read 14 such paragraphs as an F: inside entry / harbourage / food
+# source clauses VERMIN ships as PESTS, which the same inspectors write
+# there too. Nothing else in a line is reworded.
+#
+# A weekly run never loads a table. A year's table is about 54,000 lines
+# nobody has read before; shipped in a Sunday run it would spend the whole
+# Jev budget of that run and leave most of its own lines to the regex. So
+# a weekly run reads only the tables' metadata (nine requests): a table it
+# has no recorded signature for (edit date and row count, kept in the
+# freshness file) is reported, with the manual run that loads it; a loaded
+# table whose signature moved has its visits shipped again (their lines are
+# in the Jev cache). A run with an until_date, a since_date well before the
+# recorded latest, or a record limit reads every table and ships the visits
+# in its window, and records the signature of each table it covered whole.
+SFK_GROUP = 'Suffolk County NY'
+SFK_SOURCE = 'Suffolk County Department of Health Services'
+SFK_SERVICES_URL = 'https://services.arcgis.com/JsDD4qdG5r2a7hR5/arcgis/rest/services'
+SFK_SERVICE_RE = re.compile(r'^Restaurant_?Violations?(?:_Details)?_?(20\d\d)$', re.I)
+SFK_LOOSE_SERVICE_RE = re.compile(r'restaurant.*violation', re.I)
+SFK_FIELD_NAME_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
+SFK_FIRST_YEAR = 2024                 # 2023's table carries the owner's mailing address
+SFK_HISTORY_START = f'{SFK_FIRST_YEAR}-01-01'
+SFK_LOOKBACK_SLACK_DAYS = 14          # a since_date this far before the recorded latest is a load
+SFK_MIN_ROWS = 10000                  # a year's main table (55,566 and 52,277 rows)
+SFK_PAGE_MAX = 2000
+SFK_HEAD_UNREAD_MIN = 25              # rows whose text does not start with its section ...
+SFK_HEAD_UNREAD_SHARE = 0.02          # ... and this share of the rows read: the layout changed
+SFK_BOX = (40.55, 41.35, -73.55, -71.80)   # south, north, west, east
+# Field names differ by year ('FacilityID', 'Facility_ID'): matched in lower
+# case without the underscores.
+SFK_FIELDS = ('facilityid', 'facilityname', 'address', 'city', 'zip', 'inspectiondate',
+              'scsanitarycodesection', 'violationtext')
+# County form item -> the food article's sections filed under it, from the
+# item codes inspectors type before their words (2024 and 2025: each section
+# under the item most of its coded paragraphs carry).
+SFK_ITEM_SECTIONS = {
+    1: '760-1340.11 760-1340.15 760-1340.6',
+    3: '760-1340.5',
+    4: '760-1341.1.g 760-1341.1.h',
+    5: '760-1335.2',
+    6: '760-1341.1.b 760-1354.1 760-1354.2',
+    7: '760-1315.i 760-1321.2.b',
+    9: '760-1330.1',
+    10: '760-1318.3 760-1318.4 760-1318.6 760-1319.11.b 760-1319.11.c 760-1319.11.d',
+    11: '760-1334.3 760-1341.1.c 760-1346.3.b 760-1346.3.c',
+    12: ('760-1346.1 760-1346.13.g.2 760-1346.13.g.3 760-1346.14.e 760-1346.14.i '
+         '760-1346.3.a 760-1346.5'),
+    14: '760-1333.14 760-1333.8',
+    15: '760-1333.10 760-1333.6',
+    16: '760-1333.5',
+    17: '760-1319.10 760-1321.2.a 760-1332.3 760-1333.3 760-1333.4',
+    18: '760-1330.4.a&b 760-1330.4.c',
+    19: '760-1330.6',
+    20: '760-1333.9',
+    23: ('760-1337.1 760-1337.2 760-1337.3 760-1337.4 760-1337.5 760-1356.2 760-1356.3 '
+         '760-1356.4'),
+    24: '760-1337.7',
+    25: '760-1315.d 760-1315.j',
+    26: '760-1350.13',
+    27: '760-1351',
+    28: '760-1334.6 760-1335.3 760-1350.1 760-1352.2.a 760-1352.3',
+    29: '760-1309',
+    30: '760-1332.1 760-1336.2 760-1336.3',
+    32: '760-1332.4 760-1333.1',
+    34: '760-1330.2',
+    35: '760-1356.1 760-1356.6 760-1356.7 760-1366.4',
+    36: '760-1315.c 760-1334.1 760-1334.2 760-1334.5 760-1334.7 760-1335.1 760-1341.1.j',
+    38: '760-1333.13 760-1346.8',
+    40: '760-1335.4',
+    41: ('760-1341.1.i 760-1346.14.j.1 760-1346.14.j.2 760-1346.14.j.3 760-1346.14.j.4 '
+         '760-1346.2 760-1346.9 760-1366.3.d'),
+    42: '760-1335.7 760-1346.10 760-1346.14.k.1 760-1346.14.k.2 760-1346.14.k.3',
+    43: ('760-1311.3 760-1345.1 760-1345.2 760-1345.4.b 760-1345.4.d 760-1345.4.e '
+         '760-1345.4.g 760-1345.6.e 760-1346.4 760-1346.6'),
+    44: ('760-1346.11 760-1346.12 760-1346.13 760-1346.13.a 760-1346.14 760-1346.14.a '
+         '760-1346.14.b 760-1346.14.c 760-1346.14.g 760-1346.14.h'),
+    45: '760-1346.13.b 760-1350.12 760-1350.14 760-1350.14.a',
+    46: '760-1352.1.b 760-1352.1.c 760-1352.1.c.1',
+    47: ('760-1353.1.a 760-1353.1.c 760-1353.1.d 760-1353.2.a 760-1353.2.b 760-1353.2.c '
+         '760-1353.2.d 760-1353.2.e 760-1353.3'),
+    48: '760-1355.1 760-1355.2 760-1355.3 760-1355.4 760-1355.5 760-1355.6',
+    49: '760-1363.1 760-1363.2 760-1364.1 760-1364.2 760-1364.3 760-1364.5',
+    50: '760-1360.1 760-1360.2.a 760-1360.3.a 760-1360.4',
+    51: '60-1365.1 760-1361.3 760-1365.1',          # '60-1365.1' is the county's own slip
+    52: '760-1366.1 760-1366.2.a',
+    53: '760-1302.1',
+    54: '760-1305.3.b 760-1312 760-1340.8',
+    55: '760-1303.1 760-1303.2 760-1304.1.a 760-1304.1.b 760-1304.2',
+}
+SFK_SECTION_ITEM = {_sec: _item for _item, _secs in SFK_ITEM_SECTIONS.items() for _sec in _secs.split()}
+# County form item -> the 2017 FDA form item it stands for. Items 53 to 56
+# (the permit's conditions, plans, insurance papers, the certificate, last
+# report notice and choking poster on display) have no FDA item: they ship
+# as notes and never score, like Philadelphia's ordinance items.
+SFK_FDA = {1: 1, 2: 3, 3: 4, 4: 6, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17,
+           14: 18, 15: 19, 16: 20, 17: 22, 18: 23, 19: 24, 20: 25, 21: 26, 22: 27, 23: 28, 24: 28,
+           25: 29, 26: 50, 27: 52, 28: 51, 29: 32, 30: 33, 31: 34, 32: 35, 33: 36, 34: 37, 35: 38,
+           36: 39, 37: 40, 38: 41, 39: 42, 40: 43, 41: 44, 42: 45, 43: 47, 44: 48, 45: 50, 46: 51,
+           47: 53, 48: 54, 49: 56, 50: 55, 51: 55, 52: 55}
+# Sections whose FDA item is not their county item's: a thermometer, a label
+# or an in-use utensil cited under the cooking, plumbing or temperature item
+# it was found with (only when the paragraph's own code is one of those),
+# and three that always are: the food manager's certificate, food in good
+# condition, hands washed.
+SFK_SECTION_FDA = {'760-1332.2': 36, '760-1334.6': 37, '760-1335.3': 43}
+SFK_SECTION_FDA_SHARED_ITEMS = (18, 36, 51)
+SFK_SECTION_FDA_ALWAYS = {'760-1340.6': 2, '760-1315.c': 13, '760-1341.1.b': 8}
+# Sections the county files under a priority item that are procedures: the
+# sanitizer's strength and test, labels on chemical containers.
+SFK_SECTION_TIER = {'760-1346.3.a': 'priority_foundation', '760-1337.3': 'priority_foundation',
+                    '760-1337.1': 'priority_foundation'}
+SFK_BACKFLOW_SECTIONS = frozenset({'760-1352.2.a', '760-1352.1.c', '760-1352.1.c.1'})
+# The two FDA items the shared tables give no usual tier (returned or unsafe
+# food served again, unapproved additives): priority in the Food Code. No
+# row of 2024 or 2025 lands on either.
+SFK_FDA_TIER = {17: 'priority', 27: 'priority'}
+SFK_FOOD_SECTION_RE = re.compile(r'^7?60-13\d\d')      # Article 13, food service
+# Laws outside the food article that are food safety all the same: the
+# state's allergy notice, the county's allergen poster and latex glove law.
+SFK_CORE_LAW_RE = re.compile(r'Section 1356|Sec\. 700-9|Sec\. 558-3')
+SFK_CA_RE = re.compile(r'^\s*CORRECTIVE ACTIONS?\b', re.I)
+SFK_ITEM_RE = re.compile(r'^\s*(\d{1,2})\s*([A-Z])\s*[:\-]')
+SFK_LIST_PREFIX_RE = re.compile(r'^\s*\d{1,2}\s*[:.)]\s*(?=\D)')     # '2:', '1.', '1)': a list number
+SFK_STAR_RE = re.compile(r'^\s*\*{2,}\s*$')
+SFK_TIER_RANK = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+SFK_ROUTE_VERMIN_RE = re.compile(
+    r'\b((?:ENTRY|ENTRANCE|INGRESS|HARBORAGE|FEEDING)\s+OF\s+|SOURCE\s+FOR\s+)VERMIN\b'
+    r'|\bPESTS?\s*/\s*VERMIN\b|\bVERMIN(?=\s+TO\s+ENTER\b)', re.I)
+# A closing sentence that only gives a number or address to contact ("Register
+# today [phone]") is not part of the finding. It needs a sentence before it,
+# so a line is never emptied.
+SFK_CONTACT_TAIL_RE = re.compile(r'(?<=[.!?])\s+[^.!?]*\[(?:phone|email)\][^.!?]*[.!?]?\s*$')
+# Words a food place's name shares with every other; a name's own words are
+# what is left once these and its town's words are taken out.
+SFK_GENERIC_WORDS = frozenset(
+    'restaurant restaurante rest pizza pizzeria pasta pastaria deli delicatessen cafe caffe coffee '
+    'bagel bagels bakery kitchen bar grill grille pub bistro house chinese japanese asian mexican '
+    'italian thai indian cuisine ramen noodles sushi taqueria pupuseria brick oven wood fire fired '
+    'dining food foods new the and of el la las los y n to go inc llc corp co at in on a'.split())
+SFK_TOWN_FIXES = {
+    'AQUEBOUGE': 'Aquebogue',
+    "FISHER'S ISLAND": 'Fishers Island',
+    'MT SINAI': 'Mount Sinai',
+    'MT. SINAI': 'Mount Sinai',
+    'PORT JEFF STATION': 'Port Jefferson Station',
+    'PORT JEFFERSON STA.': 'Port Jefferson Station',
+    'WATERMILL': 'Water Mill',
+}
+# The county licenses no finer type. Food trucks, vending and commissary
+# permits, state park, beach, pool, water park, raceway, stadium and ballpark
+# stands, camps, soup kitchens, the county jail, staff cafeterias, town and
+# village halls and faith or charity kitchens that name no kind go by name
+# on top of the shared
+# rules; snack bars, clubs, lodges and posts stay (they run a kitchen or a
+# bar). A stand a named operator runs at a park ("<operator> @ <park>")
+# stays. 'Shelter Island' is a town, not a shelter, and a golf course's
+# 'Halfway House' is its snack bar: both are blanked before any rule reads
+# the name.
+SFK_EXCLUDED_NAME_RE = re.compile(
+    r"\bfood\s*trucks?\b|\bvending\b|\bcommissary\b|\bconcessions?\b|\bcamp\b|\braceway\b|\bstadium\b"
+    r"|\bballpark\b|\bsoup\s+kitchen\b|\bsplish\s+splash\b|^[^@]*\bstate\s+park\b"
+    r"|^sunken\s+meadow\s+\w+\s+beach$|\brecreational\s+field\b|\bpool$"
+    r"|\b(?:maximum|medium|minimum)\s+security\b|\bcafeteria\b"
+    r"|\bsalvation\s+army\b|\bjewish\s+center\b|\bchabad\b|\bministr(?:y|ies)\b"
+    r"|\bislamic\s+(?:association|cent(?:er|re))\b|\bchristian\s+cultural\b|\bcommunity\s+supper\b"
+    r"|\bfoundation\b|^(?:town|village)\s+of\s", re.I)
+# A gym's, cinema's or amusement park's counter ships only when its name
+# says what it serves ('Oasis Cafe @ Golds Gym').
+SFK_VENUE_RE = re.compile(r"\b(?:fitness|gyms?|cinemas?|theat(?:er|re)s?|action\s+park)\b", re.I)
+SFK_VENUE_FOOD_RE = re.compile(
+    r"\b(?:caf[eé]|bar|grill|juice|kitchen|restaurant|lounge|pub|bistro|deli|pizza|coffee|diner|tavern)\b", re.I)
+SFK_HOTEL_RE = re.compile(r"\bhomes?\s*2\s+suites\b", re.I)
+_SFK_SHELTER_ISLAND_RE = re.compile(r'\bshelter\s+island\b', re.I)
+_SFK_HALFWAY_HOUSE_RE = re.compile(r'\bhalfway\s+house\b', re.I)
+# The county types school kitchens the way districts abbreviate them
+# ('Brook Avenue Es', 'Cold Spring Harbor H.S.', 'Mt. Sinai Jhs', 'Half
+# Hollow Hills Hs West', 'Remsenburg-Speonk Ufsd', '... Boces/Brennan Hsms')
+# and cuts a name at 30 characters ('Westhampton Beach Middle Schoo'). A
+# name that reads this way is a school's kitchen: the shared rules then see
+# it with the word School. An 'academy' alone is not one.
+SFK_SCHOOL_RE = re.compile(
+    r"\b(?:e\.?s|m\.?s|h\.?s|j\.?h\.?s|hsms)\.?(?:\s+(?:east|west|north|south))?\s*$"
+    r"|\bd\.h\.s\b|\bufsd\b|\bboces\b|\bschoo$|\bsch$|\bprimary\b|\bintermediate\b"
+    r"|\bkindergarten\b|\blearning\s+cent(?:er|re)\b|\bacademic\s+cent(?:er|re)\b"
+    r"|\bfreshman\s+cent(?:er|re)\b|\bsixth\s+grade\s+cent(?:er|re)\b|\bsenior\s+high\b", re.I)
+# ... unless it also says it looks after small children.
+SFK_CHILDCARE_RE = re.compile(
+    r"\b(?:day ?care|child\w*|kids?|kiddie|pre-?school|pre-?k|montessori|nursery|head ?start|early|tots?)\b", re.I)
+# Senior meal sites the 30-character cut leaves without their kind word,
+# two towns' senior centres named 'Human Resource Center', and two senior
+# apartment houses that serve meals.
+SFK_SENIOR_RE = re.compile(
+    r"\bsenior\s+(?:nutri\w*|cente\w*)|\bnutrition\s+program\b|\bhome\s+delivered\s+meals\b"
+    r"|\bgardens\s+hdfc\b|\bhuman\s+res(?:ource|\.)?\s+c(?:enter|tr)\b", re.I)
+
+
+def _sfk_get_json(url, params=None):
+    """A JSON answer of the county's ArcGIS organisation; an `error` payload
+    raises (the shared getter hands most of them back)."""
+    data = _dfw_hole_get(url, params=params, label=SFK_GROUP)
+    if not isinstance(data, dict) or 'error' in data:
+        raise RuntimeError(f"{SFK_GROUP}: unexpected answer from {url}: {str(data)[:200]}")
+    return data
+
+
+def _sfk_norm(field):
+    return re.sub(r'[^a-z0-9]', '', str(field or '').lower())
+
+
+def _sfk_tables():
+    """([table, ...], [stray service names]): every layer and table of each
+    yearly service from SFK_FIRST_YEAR on, with its fields' actual names,
+    object id field, row count and signature (edit date and row count). The
+    years must run from the first without a gap, one service each, and each
+    year's main table must be whole, or the fetch stops: a place's id hangs
+    on its first row."""
+    listing = _sfk_get_json(SFK_SERVICES_URL, {'f': 'json'})
+    years, strays = {}, []
+    for svc in listing.get('services') or []:
+        if not isinstance(svc, dict) or svc.get('type') != 'FeatureServer':
+            continue
+        name = str(svc.get('name') or '')
+        m = SFK_SERVICE_RE.match(name)
+        if not m:
+            if SFK_LOOSE_SERVICE_RE.search(name):
+                strays.append(name)
+            continue
+        year = int(m.group(1))
+        if year < SFK_FIRST_YEAR:
+            continue
+        if year in years:
+            raise RuntimeError(f"{SFK_GROUP}: two services for {year}: {years[year]}, {name}")
+        years[year] = name
+    if SFK_FIRST_YEAR not in years:
+        raise RuntimeError(f"{SFK_GROUP}: no {SFK_FIRST_YEAR} service in the listing "
+                           f"({len(listing.get('services') or [])} services)")
+    span = sorted(years)
+    if span != list(range(SFK_FIRST_YEAR, span[-1] + 1)):
+        raise RuntimeError(f"{SFK_GROUP}: a year is missing from the services: {span}")
+    tables = []
+    for year in span:
+        # The address is built from the name the pattern accepted, never
+        # taken from the listing's own `url`.
+        base = f'{SFK_SERVICES_URL}/{years[year]}/FeatureServer'
+        info = _sfk_get_json(base, {'f': 'json'})
+        found = []
+        for entry in (info.get('layers') or []) + (info.get('tables') or []):
+            lid = int(entry['id'])
+            url = f'{base}/{lid}'
+            meta = _sfk_get_json(url, {'f': 'json'})
+            fields = {}
+            for fld in meta.get('fields') or []:
+                actual = str((fld or {}).get('name') or '')
+                if SFK_FIELD_NAME_RE.match(actual):
+                    fields.setdefault(_sfk_norm(actual), actual)
+            oid = str(meta.get('objectIdField') or '')
+            missing = [k for k in SFK_FIELDS if k not in fields]
+            if missing or not SFK_FIELD_NAME_RE.match(oid):
+                raise RuntimeError(f"{SFK_GROUP}: {years[year]}/{lid} lacks {missing or 'an object id field'}")
+            count = _sfk_get_json(url + '/query', {'where': '1=1', 'returnCountOnly': 'true',
+                                                   'f': 'json'}).get('count')
+            if not isinstance(count, int) or isinstance(count, bool):
+                raise RuntimeError(f"{SFK_GROUP}: {years[year]}/{lid} answered no row count")
+            edit = meta.get('editingInfo') or {}
+            stamp = edit.get('dataLastEditDate') or edit.get('lastEditDate') or 0
+            page = meta.get('maxRecordCount')
+            found.append({
+                'year': year, 'lid': lid, 'key': f'{year}/{lid}', 'url': url, 'oid': oid,
+                'fields': fields, 'count': count, 'sig': f'{stamp}:{count}',
+                'page': max(1, min(page if isinstance(page, int) and page > 0 else 1000, SFK_PAGE_MAX)),
+            })
+        if not found or max(t['count'] for t in found) < SFK_MIN_ROWS:
+            raise RuntimeError(f"{SFK_GROUP}: {years[year]} holds "
+                               f"{max((t['count'] for t in found), default=0)} rows, "
+                               f"under {SFK_MIN_ROWS}")
+        tables.extend(found)
+    return tables, strays
+
+
+def _sfk_read(table):
+    """Every row of one table: the eight fields under their plain keys, the
+    object id, the point where the table has one, and the table itself."""
+    f = table['fields']
+    out_fields = ','.join(dict.fromkeys([table['oid']] + [f[k] for k in SFK_FIELDS]))
+    feats = _arcgis_query_all(table['url'], where='1=1', out_fields=out_fields,
+                              page_size=table['page'], strict=True, object_id_field=table['oid'])
+    if len(feats) != table['count']:
+        raise RuntimeError(f"{SFK_GROUP}: {table['key']} read {len(feats)} rows of {table['count']}")
+    rows = []
+    for feat in feats:
+        a = feat.get('attributes') or {}
+        row = {k: a.get(f[k]) for k in SFK_FIELDS}
+        g = feat.get('geometry') or {}
+        x, y = g.get('x'), g.get('y')
+        row['_xy'] = ((y, x) if isinstance(x, (int, float)) and isinstance(y, (int, float))
+                      and not isinstance(x, bool) and not isinstance(y, bool) else None)
+        row['_oid'] = a.get(table['oid'])
+        row['_table'] = table
+        rows.append(row)
+    return rows
+
+
+def _sfk_ts(value):
+    """Epoch milliseconds of a date field, or None (a date can arrive as a
+    string of digits)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    s = str(value or '').strip()
+    return int(s) if re.fullmatch(r'\d{9,14}', s) else None
+
+
+def _sfk_letters(name):
+    key = re.sub(r'[^a-z]', '', name.lower())
+    return key[3:] if key.startswith('the') and len(key) > 6 else key
+
+
+def _sfk_words(name, city):
+    words = re.findall(r'[a-z]+', name.lower().replace("'", '').replace('’', ''))
+    drop = SFK_GENERIC_WORDS | set(re.findall(r'[a-z]+', (city or '').lower()))
+    return [w for w in words if w not in drop and len(w) > 1]
+
+
+def _sfk_same_business(a, b, city=''):
+    """Two names typed for one facility are one business: the same letters,
+    one the start of the other, or at least half of the shorter name's own
+    words (generic food words and the town's left out) found in the longer,
+    a typing slip allowed; a single shared word of two must lead both
+    names. Two names of one kind of kitchen (a school, a senior centre) are
+    one. Names with no word of their own are compared whole."""
+    ka, kb = _sfk_letters(a), _sfk_letters(b)
+    if not ka or not kb:
+        return False
+    if ka == kb:
+        return True
+    short, long_ = sorted((ka, kb), key=len)
+    if len(short) >= 5 and long_.startswith(short):
+        return True
+    kind = _sfk_name(a)[1]
+    if kind and kind == _sfk_name(b)[1]:
+        return True                      # a school's or senior centre's kitchen under a new name
+    wa, wb = _sfk_words(a, city), _sfk_words(b, city)
+    if not wa or not wb:
+        return difflib.SequenceMatcher(None, ka, kb).ratio() >= 0.85
+    alike = lambda w, x: w == x or difflib.SequenceMatcher(None, w, x).ratio() >= 0.8
+    small, big = sorted((set(wa), set(wb)), key=len)
+    hits = sum(1 for w in small if any(alike(w, x) for x in big))
+    if hits * 2 < len(small):
+        return False
+    # One word of two in common is one business only when both names lead
+    # with it ('Zaza Japan', 'Zaza Asian Bistro'): 'The Halal Guys' and
+    # "Shah's Halal Food" at one site are two.
+    return hits >= 2 or len(small) == 1 or alike(wa[0], wb[0])
+
+
+def _sfk_name(raw):
+    """(name as it ships, kind or '', reason it does not ship or '')."""
+    name = SGN_SUFFIX_RE.sub('', _dfw_hole_title(raw)).strip(' ,-')
+    if not name:
+        return '', '', 'no name'
+    probe = _SFK_HALFWAY_HOUSE_RE.sub(' ', _SFK_SHELTER_ISLAND_RE.sub('S Island', name))
+    schoolish = bool(SFK_SCHOOL_RE.search(probe))
+    if schoolish:
+        probe += ' School'
+    bare_canteen = _sfk_letters(name) == 'canteen'      # a restaurant on Fire Island
+    if (scope_name_excluded(MI_EXCLUDED_NAME_RE, probe, '', 'NY') or _tp_institutional(probe)
+            or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, probe, '', 'NY')
+            or scope_name_excluded(SFK_EXCLUDED_NAME_RE, probe, '', 'NY')
+            or (SGN_EXCLUDED_NAME_RE.search(probe) and not _MCMB_BAR_RE.search(probe)
+                and not bare_canteen)):
+        return name, '', 'not a restaurant (by name)'
+    kind = institution_kind(probe, '', 'NY')
+    if schoolish and kind == 'childcare' and not SFK_CHILDCARE_RE.search(name):
+        kind = 'school'
+    if not kind and SFK_SENIOR_RE.search(name):
+        kind = 'senior'
+    if kind == 'school' and _MCMB_SCHOOL_EXTRA_RE.search(probe):
+        return name, '', "a school's store, stand or class (by name)"
+    if kind:
+        return name, kind, ''
+    if _MCMB_CATERING_RE.search(probe) and not _MCMB_CATERING_PLACE_RE.search(probe):
+        return name, '', 'catering only (by name)'
+    if ((_MCMB_HOTEL_RE.search(probe) or SFK_HOTEL_RE.search(probe))
+            and not CITYTBL_FOOD_WORD_RE.search(probe)):
+        return name, '', 'hotel (by name)'
+    if SFK_VENUE_RE.search(probe) and not SFK_VENUE_FOOD_RE.search(probe):
+        return name, '', 'a gym, cinema or park counter (by name)'
+    return name, '', ''
+
+
+def _sfk_town(raw):
+    key = ' '.join(str(raw or '').upper().split())
+    return SFK_TOWN_FIXES.get(key) or _dfw_hole_title(key)
+
+
+def _sfk_zip(raw):
+    """Five digits; a ZIP typed with four is Fishers Island's 06390 without
+    its zero."""
+    m = re.match(r'\s*(\d+)', str(raw or ''))
+    digits = m.group(1) if m else ''
+    if len(digits) == 4:
+        return '0' + digits
+    return digits[:5] if len(digits) >= 5 else ''
+
+
+def _sfk_row_order(row):
+    return (row['_ts'], row['_name'], str(row.get('address') or ''), str(row.get('city') or ''),
+            str(row.get('zip') or ''), row['_table']['year'], row['_table']['lid'],
+            row['_oid'] if isinstance(row['_oid'], int) else -1)
+
+
+def _sfk_visits(rows):
+    """([(tenancy, facility id, day, the visit's rows)], {reason: rows
+    skipped}). Each facility's rows go in time order; its names are grouped
+    into tenancies, and a tenancy keeps the name, address, town and ZIP of
+    its first row (each the first one typed). A visit is a facility and an
+    Eastern day, filed under the tenancy of its first row."""
+    by_fac, skipped = defaultdict(list), collections_Counter()
+    for row in rows:
+        fid = re.sub(r'[^A-Za-z0-9]', '', str(row.get('facilityid') or ''))
+        ts = _sfk_ts(row.get('inspectiondate'))
+        if not fid or ts is None:
+            skipped['no facility id or no date'] += 1
+            continue
+        row['_ts'], row['_day'] = ts, _us_eastern_date(ts)
+        row['_name'] = ' '.join(str(row.get('facilityname') or '').split())
+        by_fac[fid].append(row)
+    visits = []
+    for fid in sorted(by_fac):
+        frows = sorted(by_fac[fid], key=_sfk_row_order)
+        tenancies, by_name, pending, current = [], {}, [], None
+
+        def attach(ten, row):
+            row['_ten'] = ten
+            for field in ('address', 'city', 'zip'):
+                if not ten[field]:
+                    ten[field] = ' '.join(str(row.get(field) or '').split())
+
+        for row in frows:
+            raw = row['_name']
+            if raw:
+                ten = by_name.get(raw)
+                if ten is None:
+                    city = str(row.get('city') or '')
+                    ten = next((t for t in reversed(tenancies)
+                                if any(_sfk_same_business(raw, s, city) for s in t['names'])), None)
+                    if ten is None:
+                        ten = {'fid': fid, 'name': raw, 'names': [], 'address': '', 'city': '', 'zip': ''}
+                        tenancies.append(ten)
+                    ten['names'].append(raw)
+                    by_name[raw] = ten
+                for early in pending:
+                    attach(ten, early)
+                pending = []
+                current = ten
+            elif current is None:
+                pending.append(row)             # typed with no name before any named row
+                continue
+            attach(current, row)
+        if current is None:
+            skipped['a facility with no name'] += len(frows)
+            continue
+        days = {}
+        for row in frows:
+            days.setdefault(row['_day'], []).append(row)
+        for day, vrows in days.items():
+            visits.append((vrows[0]['_ten'], fid, day, vrows))
+    return visits, skipped
+
+
+def _sfk_paragraphs(text, section):
+    """([the inspector's paragraphs], the rule line was recognised). The
+    first line is '<section> - <the rule>' and never ships; the rest is the
+    inspector's: blank lines part the paragraphs, '***' lines and list
+    numbers go, and a CORRECTIVE ACTION paragraph joins the finding above
+    it. A text that is empty or the word NULL has no words."""
+    text = str(text or '').replace('\r\n', '\n').replace('\r', '\n').lstrip()
+    if not text.strip() or text.strip().upper() == 'NULL':
+        return [], True
+    head, _, tail = text.partition('\n')
+    known = ' '.join(head.split()).startswith(section)
+    out = []
+    for block in re.split(r'\n\s*\n', tail if known else text):
+        para = ' '.join(ln.strip() for ln in block.split('\n') if ln.strip() and not SFK_STAR_RE.match(ln))
+        para = SFK_LIST_PREFIX_RE.sub('', para).strip()
+        if not para:
+            continue
+        if out and SFK_CA_RE.match(para):
+            out[-1] += ' ' + para
+        else:
+            out.append(para)
+    return out, known
+
+
+def _sfk_route_pests(text):
+    """'... ALLOWING THE POTENTIAL ENTRY OF VERMIN' -> '... ENTRY OF PESTS':
+    a route, not a pest seen (see the section comment)."""
+    return SFK_ROUTE_VERMIN_RE.sub(
+        lambda m: (m.group(1) or '') + ('PESTS' if m.group(0).upper() == m.group(0) else 'pests'), text)
+
+
+def _sfk_key_tier(section, para):
+    """(what the citation counts as, its tier) for one section and one of
+    its paragraphs (None for a section cited with no words): ('fda', n) a
+    2017 FDA form item, ('sec', section) a food section in no table,
+    ('law', which) the allergy and latex laws; (None, None) for what is not
+    food safety: another law, or the county form's permit and posting items
+    (53 on), which have no FDA item."""
+    if not SFK_FOOD_SECTION_RE.match(section):
+        if SFK_CORE_LAW_RE.search(section):
+            return ('law', 'latex' if '558' in section else 'allergy'), 'core'
+        return None, None
+    m = SFK_ITEM_RE.match(para or '')
+    item = int(m.group(1)) if m else SFK_SECTION_ITEM.get(section)
+    if section in SFK_SECTION_FDA_ALWAYS:
+        fda = SFK_SECTION_FDA_ALWAYS[section]
+    elif section in SFK_SECTION_FDA and (not m or SFK_FDA.get(item) in SFK_SECTION_FDA_SHARED_ITEMS):
+        fda = SFK_SECTION_FDA[section]
+    elif item is None:
+        return ('sec', section), 'core'
+    else:
+        fda = SFK_FDA.get(item)
+    if not fda:
+        return None, None
+    if fda == 51:
+        tier = ('priority' if section in SFK_BACKFLOW_SECTIONS or PHL_BACKFLOW_RE.search(para or '')
+                else 'core')
+    elif section in SFK_SECTION_TIER:
+        tier = SFK_SECTION_TIER[section]
+    else:
+        tier = (CO_ITEM_TIERS.get(fda) or FDA_FORM_EXTRA_TIERS.get(fda) or SFK_FDA_TIER.get(fda)
+                or 'core')
+    return ('fda', fda), tier
+
+
+def _sfk_title(key, section):
+    """The line a section cited with no words ships as."""
+    if key[0] == 'fda':
+        return ACR_FDA17_TITLES.get(key[1]) or f'Sanitary Code {section}'
+    if key[0] == 'law':
+        return section
+    return f'Sanitary Code {section}'
+
+
+def _sfk_shown(para):
+    """A paragraph as it ships: the inspector's words, VERMIN as PESTS inside
+    an entry or harbourage clause, no phone number or e-mail address."""
+    return SFK_CONTACT_TAIL_RE.sub('', _tp_strip_contacts(_sfk_route_pests(para)))[:LINE_TEXT_MAX]
+
+
+def _sfk_record(place, fid, day, rows, pin, stats):
+    """One visit's record: every paragraph a line (once, at the most severe
+    tier of the sections that carry it), each form item once in the score."""
+    name, kind, street, town, zip5 = place
+    keys, lines, notes = {}, {}, []
+    rows = sorted(rows, key=lambda r: (r['_ts'], r['_table']['year'], r['_table']['lid'],
+                                       r['_oid'] if isinstance(r['_oid'], int) else -1))
+    for row in rows:
+        section = ' '.join(str(row.get('scsanitarycodesection') or '').split())
+        if not section:
+            stats['a row with no section'] += 1
+            continue
+        paras, known = _sfk_paragraphs(row.get('violationtext'), section)
+        stats['rows read'] += 1
+        if not known:
+            stats['rows whose text does not start with its section'] += 1
+        for para in paras or [None]:
+            key, tier = _sfk_key_tier(section, para)
+            if key is None:
+                notes.append(_sfk_shown(para) if para else f'Cited under {section}')
+                continue
+            if SFK_TIER_RANK[tier] > SFK_TIER_RANK.get(keys.get(key), 0):
+                keys[key] = tier
+            text = _sfk_shown(para) if para else _sfk_title(key, section)
+            if SFK_TIER_RANK[tier] > SFK_TIER_RANK.get(lines.get(text), 0):
+                lines[text] = tier              # a dict keeps the order lines first appear in
+    p = sum(1 for t in keys.values() if t == 'priority')
+    pf = sum(1 for t in keys.values() if t == 'priority_foundation')
+    c = len(keys) - p - pf
+    violations = [[classify_violation(text)[0], tier, text] for text, tier in lines.items()]
+    violations += note_lines([n for n in dict.fromkeys(notes) if n not in lines], tier=NOTE_TIER_ON_CITED)
+    if not violations:
+        return None
+    first = rows[0]
+    tbl = first['_table']
+    stamps = [r['_ts'] for r in rows if r['_table'] is tbl]
+    as_sql = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+    date_field = tbl['fields']['inspectiondate']
+    where = (f"{tbl['fields']['facilityid']} = {_sql_str(first.get('facilityid'))}"
+             f" AND {date_field} >= TIMESTAMP '{as_sql(min(stamps) // 1000 * 1000)}'"
+             f" AND {date_field} <= TIMESTAMP '{as_sql(-(-max(stamps) // 1000) * 1000)}'")
+    lat, lng = pin or (None, None)
+    rec = {
+        'name': name,
+        'address': street,
+        'city': town,
+        'state': 'NY',
+        'zip': zip5,
+        'latitude': lat,
+        'longitude': lng,
+        'inspection_date': day,
+        'original_score': None,                        # the county publishes no score
+        'risk_score': max(0, 100 - 5 * p - 2 * pf - c),
+        'priority_violations': p,                      # each form item once, at its most severe line
+        'priority_foundation_violations': pf,
+        'core_violations': c,
+        'total_violations': len(keys),
+        'violations': violations,
+        'inspection_type': 'Inspection',               # the county names no visit type
+        'results': (f'{p} priority, {pf} priority foundation, {c} core items cited' if keys
+                    else 'No food safety item cited (permit, posting or other county and state rules only)'),
+        'source': SFK_SOURCE,
+        'source_url': arcgis_record_url(tbl['url'], where),
+        'source_id': f"sfk_{fid}_{day.replace('-', '')}",
+        'metro': '',
+    }
+    if kind:
+        rec['facility_kind'] = kind
+    return rec
+
+
+def fetch_suffolk(since_date=None, limit=None, until_date=None):
+    """Suffolk County NY: the county's yearly restaurant violation tables on
+    ArcGIS Online, one record per facility and day with every paragraph the
+    inspector wrote, graded on the county form's items. A weekly run reads
+    the tables' metadata only and ships a loaded table again when it was
+    edited; a table nobody has loaded is reported with the manual run that
+    loads it (see the section comment)."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else ''
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    state = ((_FRESHNESS or {}).get('sources') or {}).get(SFK_SOURCE) or {}
+    latest = str(state.get('latest') or '')[:10]
+    seen = state.get('tables') if isinstance(state.get('tables'), dict) else {}
+    try:
+        floor = (datetime.strptime(latest or today, '%Y-%m-%d')
+                 - timedelta(days=SFK_LOOKBACK_SLACK_DAYS)).strftime('%Y-%m-%d')
+    except ValueError:
+        floor = today
+    full = until <= today or bool(limit) or bool(requested and requested < floor)
+    log.info(f"Fetching {SFK_GROUP} (since={requested or 'none'}, until={until}, "
+             f"{'every table' if full else 'tables that changed'}, limit={limit})")
+
+    tables, strays = _sfk_tables()
+    problems = []
+    if strays:
+        problems.append(f"service name(s) the reader does not know: {', '.join(sorted(strays))[:120]}")
+    new = [t for t in tables if t['key'] not in seen]
+    changed = [t for t in tables if t['key'] in seen and seen[t['key']] != t['sig']]
+    newest_note = (f"the county posts one table a year, January to April; "
+                   f"newest inspection {latest or 'none yet'}")
+    if not full:
+        for t in new:
+            problems.append(
+                f"table {t['key']} ({t['count']} rows) is not loaded: run refresh-data.yml by hand with "
+                f"cities=suffolk, since_date={t['year']}-01-01, until_date={t['year']}-12-31, "
+                f"fetch_minutes lowered and jev_minutes raised")
+        if not changed:
+            if problems:
+                _set_group_status(SFK_GROUP, 'error', '; '.join(problems))
+            else:
+                _GROUP_NOTES[SFK_GROUP] = newest_note
+            log.info(f"{SFK_GROUP}: {len(tables)} tables, none of the loaded ones changed; "
+                     f"{len(new)} not loaded")
+            return []
+
+    rows = []
+    for t in tables:
+        if _past_deadline():
+            _set_group_status(SFK_GROUP, 'skipped', 'the fetch deadline cut the read of the tables')
+            return []
+        got = _sfk_read(t)
+        log.info(f"  {SFK_GROUP}: {t['key']} {len(got)} rows")
+        rows.extend(got)
+    visits, skipped = _sfk_visits(rows)
+
+    # A facility's point: the newest table that has one, its first row.
+    pins = {}
+    for row in sorted((r for r in rows if r.get('_xy') and '_ten' in r),
+                      key=lambda r: (-r['_table']['year'], r['_table']['lid'],
+                                     r['_oid'] if isinstance(r['_oid'], int) else -1)):
+        pins.setdefault(row['_ten']['fid'], row['_xy'])
+    south, north, west, east = SFK_BOX
+
+    lo = max(requested or SFK_HISTORY_START, SFK_HISTORY_START)
+    hi = min(until, today)
+    changed_keys = {t['key'] for t in changed}
+    spans = {}                                  # table key -> (first, last) day it could ship
+    records, stats, future = [], collections_Counter(), 0
+    for ten, fid, day, vrows in visits:
+        if day < SFK_HISTORY_START:
+            skipped['dated before the first year read'] += len(vrows)
+            continue
+        if day > today:
+            future += len(vrows)
+            continue
+        for row in vrows:
+            key = row['_table']['key']
+            first, last = spans.get(key, (day, day))
+            spans[key] = (min(first, day), max(last, day))
+        if full:
+            if not lo <= day <= hi:
+                continue
+        elif not any(r['_table']['key'] in changed_keys for r in vrows):
+            continue
+        if 'place' not in ten:
+            name, kind, why = _sfk_name(ten['name'])
+            street = _hh_title(ten['address']).strip(' ,')
+            town = _sfk_town(ten['city'])
+            if not why and not (street and town):
+                why = 'no address or town'
+            ten['place'] = (name, kind, street, town, _sfk_zip(ten['zip']), why)
+        name, kind, street, town, zip5, why = ten['place']
+        if why:
+            skipped[why] += 1
+            continue
+        if _kinds_only() and not kind:
+            continue
+        pin = pins.get(fid)
+        if pin and not (south <= pin[0] <= north and west <= pin[1] <= east
+                        and coords_plausible(pin[0], pin[1], 'NY')):
+            pin = None
+        rec = _sfk_record((name, kind, street, town, zip5), fid, day, vrows, pin, stats)
+        if rec is None:
+            skipped['a visit with nothing to show'] += 1
+            continue
+        records.append(rec)
+    unread = stats['rows whose text does not start with its section']
+    if unread > SFK_HEAD_UNREAD_MIN and unread > SFK_HEAD_UNREAD_SHARE * stats['rows read']:
+        raise RuntimeError(f"{SFK_GROUP}: {unread} of {stats['rows read']} rows do not start with "
+                           f"their section; the text layout changed")
+    if future:
+        log.warning(f"  {SFK_GROUP}: {future} rows dated after today, not shipped")
+    for why, n in sorted(skipped.items()):
+        log.info(f"  {SFK_GROUP}: left out, {why}: {n}")
+    for what, n in sorted(stats.items()):
+        if what != 'rows read':
+            log.info(f"  {SFK_GROUP}: {what}: {n}")
+
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    if not limit and not _kinds_only() and _FRESHNESS is not None:
+        # A table is loaded once a run shipped every day it holds.
+        covered = ([t for t in tables
+                    if t['key'] not in spans or (lo <= spans[t['key']][0] and spans[t['key']][1] <= hi)]
+                   if full else changed)
+        entry = _FRESHNESS['sources'].setdefault(SFK_SOURCE, {'group': SFK_GROUP})
+        marks = dict(entry.get('tables') or {}) if isinstance(entry.get('tables'), dict) else {}
+        marks.update({t['key']: t['sig'] for t in covered})
+        entry['tables'] = marks
+    if problems:
+        _set_group_status(SFK_GROUP, 'error', '; '.join(problems))
+    elif until > today:
+        newest = max((r['inspection_date'] for r in records), default=latest)
+        _GROUP_NOTES[SFK_GROUP] = (f"the county posts one table a year, January to April; "
+                                   f"newest inspection {max(newest, latest) or 'none yet'}")
+    log.info(f"{SFK_GROUP}: {len(records)} inspections "
+             f"(newest {max((r['inspection_date'] for r in records), default='none')})")
+    return records
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -58516,6 +59332,7 @@ def main():
             (('macomb', 'macombcounty'), MCMB_GROUP, fetch_macomb),
             (('jeffco', 'jeffersoncountyco'), JFC_GROUP, fetch_jeffco),
             (('pinal', 'pinalcounty'), PNL_GROUP, fetch_pinal),
+            (('suffolk', 'suffolkny', 'longisland'), SFK_GROUP, fetch_suffolk),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),

@@ -1875,6 +1875,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Macomb County Health Department',
     'Jefferson County Public Health (CO)',
     'Pinal County Environmental Health (AZ)',
+    # Suffolk County NY (2026-12-13): no score published; each cited county
+    # sanitary code section at the usual tier of its FDA form item, each
+    # item once (the fetcher's count, never recomputed from the lines).
+    'Suffolk County Department of Health Services',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -2132,6 +2136,12 @@ SOURCE_TIER_SOURCES = frozenset({
     # severe citation and caps on the county's rating: never re-tiered or
     # re-scored.
     'Pinal County Environmental Health (AZ)',
+    # Suffolk County NY (2026-12-13): the county's yearly violation tables
+    # cite a sanitary code section on every row; the fetcher maps it to the
+    # county form's item and that item's FDA form item, counts each item
+    # once at its usual tier and ships permit, posting and other-law
+    # paragraphs as notes: never re-tiered or re-scored.
+    'Suffolk County Department of Health Services',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those

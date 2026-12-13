@@ -1,5 +1,5 @@
 {
-  "note": "Source text the audit may see unshown on the site, each with the reason it is left out on purpose. Scope '*' is every unit, 'mhd:*' every MyHealthDepartment tenant, else a unit (source_qa.py inventory) or a source label. 'patterns' are case-insensitive regexes matched against one sentence of the agency's document; 'known': true marks a finding the site leaves out on purpose (reported as info, so the unit does not stay in review). 'fields' are JSON / CSV keys that are not findings. 'strip' removes marks the site words differently before a sentence is matched. Add an entry only for text that is not a finding (standard advice, a form's instructions, a legend) or a documented decision, never to silence a real miss. docs/source-qa.md. 'notes' are the inspector's general notes (a comments box, a footnote, a reminder: not a cited item): a 'field', a 'section' {start, end} of the document's lines or a 'pattern'; they are reported once per record as notes_not_shown, apart from text that may be a missed finding. 'records' lists records ({'where': {field: regex}}) whose cited text the site leaves out on purpose; it is reported as known.",
+  "note": "Source text the audit may see unshown on the site, each with the reason it is left out on purpose. Scope '*' is every unit, 'mhd:*' every MyHealthDepartment tenant, else a unit (source_qa.py inventory) or a source label. 'patterns' are case-insensitive regexes matched against one sentence of the agency's document; 'known': true marks a finding the site leaves out on purpose (reported as info, so the unit does not stay in review). 'fields' are JSON / CSV keys that are not findings. 'strip' removes marks the site words differently before a sentence is matched. Add an entry only for text that is not a finding (standard advice, a form's instructions, a legend) or a documented decision, never to silence a real miss. docs/source-qa.md. 'notes' are the inspector's general notes (a comments box, a footnote, a reminder: not a cited item): a 'field', a 'section' {start, end} of the document's lines or a 'pattern'; they are reported once per record as notes_not_shown, apart from text that may be a missed finding. 'records' lists records ({'where': {field: regex}}) whose cited text the site leaves out on purpose; it is reported as known. 'dates' names JSON fields that hold a date as an epoch number (ArcGIS: milliseconds since 1970) and the time zone to read it in: a row carrying one is a record's only on that record's day, for a feed with a row per violation and no visit id.",
   "patterns": {
     "*": [
       {
@@ -128,6 +128,21 @@
       {
         "field": "^USER_EstablishmentStreetAddress$",
         "reason": "a permit's street address ('1600 Roach Street'), not a finding"
+      }
+    ],
+    "suffolk": [
+      {
+        "field": "^Violation_?Text$",
+        "reason": "the first line of the text is the section number and the sanitary code's own sentence ('760-1334.1 - Containers of food shall be stored above the floor ...'), never a finding and never shipped (_sfk_paragraphs); the inspector's words are the lines after it, which stay in the excerpt and are checked"
+      }
+    ]
+  },
+  "dates": {
+    "suffolk": [
+      {
+        "field": "^Inspection_?Date$",
+        "zone": "America/New_York",
+        "reason": "the county's yearly tables have a row per cited section and no visit id; the date is an epoch moment (an evening visit is the next day in UTC), so a place's rows are a record's only on that record's Eastern day"
       }
     ]
   },
