@@ -1503,6 +1503,18 @@
    },
    "latest": "2026-12-11"
   },
+  "Suffolk County NY": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-13",
+    "detail": "Suffolk County NY: HTTP 504 after 3 attempt(s) (https://services.arcgis.com/JsDD4qdG5r2a7hR5/arcgis/rest/services/RestaurantViolations2024/FeatureServer/0/query)",
+    "fail_streak": 1,
+    "latest": "",
+    "records": 0,
+    "status": "error"
+   }
+  },
   "Sugar Land TX": {
    "last_run": {
     "at": "2026-12-12",
@@ -1651,7 +1663,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261213T210710Z_weekly.jsonl.gz",
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -1662,51 +1674,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1613,
-    "regex": 7798
+    "jev": 0,
+    "regex": 0
    },
    "summary": {
-    "jev": 6137,
-    "regex": 3274
+    "jev": 0,
+    "regex": 0
    }
   },
-  "distinct_texts": 53,
-  "elapsed_s": 47.0,
+  "distinct_texts": 0,
+  "elapsed_s": 0.7,
   "f_vs_regex": {
-   "agree": 3196,
+   "agree": 0,
    "jev_only": 0,
-   "regex_only": 2762
+   "regex_only": 0
   },
-  "lines": 9411,
-  "lines_with_judgment": 9411,
+  "lines": 0,
+  "lines_with_judgment": 0,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 31,
-   "hazard_verified_alone": 2,
-   "input_tokens": 50574,
-   "latency_max": 0.13941693305969238,
-   "latency_total": 0.577190637588501,
-   "lines_asked": 37,
-   "lines_cached": 16,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 37,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 13972,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 6,
-    "summary": 37
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 6
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 14893,
-  "records_with_violations": 5958,
+  "records": 0,
+  "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
