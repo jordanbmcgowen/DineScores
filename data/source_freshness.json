@@ -811,6 +811,16 @@
    },
    "latest": "2026-12-09"
   },
+  "Macomb County MI": {
+   "last_run": {
+    "at": "2026-12-13",
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 2397,
+    "status": "ok"
+   },
+   "latest": "2026-12-11"
+  },
   "Madison / Dane County WI": {
    "last_run": {
     "at": "2026-12-13",
@@ -1556,6 +1566,16 @@
    },
    "latest": "2026-12-11"
   },
+  "Weber-Morgan UT": {
+   "last_run": {
+    "at": "2026-12-13",
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 4256,
+    "status": "ok"
+   },
+   "latest": "2025-08-21"
+  },
   "Wichita Falls": {
    "last_run": {
     "at": "2026-12-10",
@@ -1608,7 +1628,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261213T145401Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261213T172654Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1619,51 +1639,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 3905,
-    "regex": 20493
+    "jev": 1756,
+    "regex": 11466
    },
    "summary": {
-    "jev": 22072,
-    "regex": 2326
+    "jev": 11865,
+    "regex": 1357
    }
   },
-  "distinct_texts": 22059,
-  "elapsed_s": 231.1,
+  "distinct_texts": 9164,
+  "elapsed_s": 100.4,
   "f_vs_regex": {
-   "agree": 4788,
-   "jev_only": 14,
-   "regex_only": 4
+   "agree": 4138,
+   "jev_only": 15,
+   "regex_only": 1
   },
-  "lines": 24398,
-  "lines_with_judgment": 24398,
+  "lines": 13222,
+  "lines_with_judgment": 13222,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 3,
-   "hazard_not_asked": 17956,
-   "hazard_verified_alone": 416,
-   "input_tokens": 29670230,
-   "latency_max": 0.5480847358703613,
-   "latency_total": 300.26682138442993,
-   "lines_asked": 22059,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 4,
+   "hazard_not_asked": 7531,
+   "hazard_verified_alone": 105,
+   "input_tokens": 11927795,
+   "latency_max": 0.4090604782104492,
+   "latency_total": 146.56324768066406,
+   "lines_asked": 9139,
+   "lines_cached": 25,
    "lines_fallback": 0,
-   "lines_judged": 22059,
+   "lines_judged": 9139,
    "mode": "decide",
-   "output_tokens": 8042135,
+   "output_tokens": 3296284,
    "questions_asked": {
     "category": 0,
-    "hazard": 4103,
-    "summary": 22059
+    "hazard": 1608,
+    "summary": 9139
    },
    "request_failures": 0,
-   "requests": 2255
+   "requests": 867
   },
   "record_errors": 0,
-  "records": 6002,
-  "records_with_violations": 4806,
+  "records": 6653,
+  "records_with_violations": 4154,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3326,6 +3346,10 @@
    ],
    "group": "Lubbock",
    "latest": "2026-12-05"
+  },
+  "Macomb County Health Department": {
+   "group": "Macomb County MI",
+   "latest": "2026-12-11"
   },
   "Madison County IN Health Department": {
    "group": "Madison County IN",
@@ -5415,6 +5439,20 @@
   "Wayne County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-11-24"
+  },
+  "Weber-Morgan Health Department": {
+   "group": "Weber-Morgan UT",
+   "hold": {
+    "date": "2025-08-22",
+    "failures": {
+     "2025-08-22|C2ECE86F9A01F7B886258CEE005C9076": 1,
+     "2025-08-26|CE77273EA85C446687258CF200685336": 1,
+     "2026-01-23|88A335548659E77C87258D88006C6F3B": 1,
+     "2026-07-30|1F48E4B511BBCED687258E44005AE56A": 1,
+     "2026-09-10|95357588B4320CA387258E72006FDE2D": 1
+    }
+   },
+   "latest": "2025-08-21"
   },
   "Weld County Health Dept": {
    "group": "MHD metros",
