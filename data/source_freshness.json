@@ -1517,17 +1517,17 @@
    "latest": "2026-12-03"
   },
   "Washoe County NV": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-12",
-    "detail": "41 permits and 67 reports unread",
-    "fail_streak": 1,
+    "alert": true,
+    "at": "2026-12-13",
+    "detail": "60 permits and 2 reports unread",
+    "fail_streak": 2,
     "latest": "2026-12-11",
-    "records": 2446,
+    "records": 2643,
     "status": "error"
    },
-   "latest": "2026-11-11"
+   "latest": "2025-05-02"
   },
   "Wichita Falls": {
    "last_run": {
@@ -1581,7 +1581,7 @@
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261213T000701Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1592,51 +1592,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 0,
-    "regex": 0
+    "jev": 1274,
+    "regex": 4202
    },
    "summary": {
-    "jev": 0,
-    "regex": 0
+    "jev": 5053,
+    "regex": 423
    }
   },
-  "distinct_texts": 0,
-  "elapsed_s": 0.6,
+  "distinct_texts": 5128,
+  "elapsed_s": 80.1,
   "f_vs_regex": {
-   "agree": 0,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 1733,
+   "jev_only": 1,
+   "regex_only": 14
   },
-  "lines": 0,
-  "lines_with_judgment": 0,
+  "lines": 5476,
+  "lines_with_judgment": 5476,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
-   "lines_cached": 0,
+   "hazard_not_asked": 314,
+   "hazard_verified_alone": 20,
+   "input_tokens": 658886,
+   "latency_max": 0.2245948314666748,
+   "latency_total": 7.119426488876343,
+   "lines_asked": 428,
+   "lines_cached": 4700,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 428,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 163836,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 114,
+    "summary": 428
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 56
   },
   "record_errors": 0,
-  "records": 848,
-  "records_with_violations": 0,
+  "records": 2643,
+  "records_with_violations": 1748,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4207,15 +4207,73 @@
    ],
    "group": "Washoe County NV",
    "hold": {
-    "date": "2026-11-12",
+    "date": "2025-05-03",
     "failures": {
-     "2026-11-12|H24-0478FOOD_20261112114215": 1,
-     "2026-12-01|H19-0914FOOD_20261201121435": 1,
-     "2026-12-02|H19-0915FOOD_20261202113803": 1,
-     "2026-12-03|H19-0833FOOD_20261203125039": 1
+     "2025-05-03|permit:H17-0459FOOD": 1,
+     "2025-05-03|permit:H17-0593FOOD": 1,
+     "2025-05-03|permit:H18-0805FOOD": 1,
+     "2025-05-03|permit:H18-0924FOOD": 1,
+     "2025-05-03|permit:H18-0999FOOD": 1,
+     "2025-05-03|permit:H18-1118FOOD": 1,
+     "2025-05-03|permit:H19-0346FOOD": 1,
+     "2025-05-03|permit:H19-0404FOOD": 1,
+     "2025-05-03|permit:H19-0598FOOD": 1,
+     "2025-05-03|permit:H19-0599FOOD": 1,
+     "2025-05-03|permit:H19-0979FOOD": 1,
+     "2025-05-03|permit:H19-0980FOOD": 1,
+     "2025-05-03|permit:H19-1645FOOD": 1,
+     "2025-05-03|permit:H20-1230FOOD": 1,
+     "2025-05-03|permit:H21-0424FOOD": 1,
+     "2025-05-03|permit:H22-0412FOOD": 1,
+     "2025-05-03|permit:H22-0413FOOD": 1,
+     "2025-05-03|permit:H22-0558FOOD": 1,
+     "2025-05-03|permit:H22-0576FOOD": 1,
+     "2025-05-03|permit:H22-0577FOOD": 1,
+     "2025-05-03|permit:H26-0309FOOD": 1,
+     "2025-05-03|permit:H26-0311FOOD": 1,
+     "2025-05-03|permit:H26-0315FOOD": 1,
+     "2025-05-03|permit:H26-0318FOOD": 1,
+     "2025-05-03|permit:H26-0326FOOD": 1,
+     "2025-05-03|permit:H26-0327FOOD": 1,
+     "2025-05-03|permit:H26-0328FOOD": 1,
+     "2025-05-03|permit:H26-0331FOOD": 1,
+     "2025-05-03|permit:H26-0336FOOD": 1,
+     "2025-05-03|permit:H26-0337FOOD": 1,
+     "2025-05-03|permit:H26-0338FOOD": 1,
+     "2025-05-03|permit:H26-0339FOOD": 1,
+     "2025-05-03|permit:H26-0340FOOD": 1,
+     "2025-05-03|permit:H26-0341FOOD": 1,
+     "2025-05-03|permit:H26-0342FOOD": 1,
+     "2025-05-03|permit:H26-0343FOOD": 1,
+     "2025-05-03|permit:H26-0344FOOD": 1,
+     "2025-05-03|permit:H26-0347FOOD": 1,
+     "2025-05-03|permit:H26-0348FOOD": 1,
+     "2025-05-03|permit:H26-0349FOOD": 1,
+     "2025-05-03|permit:H26-0433FOOD": 1,
+     "2025-05-03|permit:H26-0439FOOD": 1,
+     "2025-05-03|permit:H26-0444FOOD": 1,
+     "2025-05-03|permit:H26-0453FOOD": 1,
+     "2025-05-03|permit:H26-0459FOOD": 1,
+     "2025-05-03|permit:H26-0464FOOD": 1,
+     "2025-05-03|permit:H26-0465FOOD": 1,
+     "2025-05-03|permit:H26-0470FOOD": 1,
+     "2025-05-03|permit:H26-0476FOOD": 1,
+     "2025-05-03|permit:H26-0478FOOD": 1,
+     "2025-05-03|permit:H26-0480FOOD": 1,
+     "2025-05-03|permit:H26-0481FOOD": 1,
+     "2025-05-03|permit:H26-0484FOOD": 1,
+     "2025-05-03|permit:H26-0487FOOD": 1,
+     "2025-05-03|permit:H26-0488FOOD": 1,
+     "2025-05-03|permit:H26-0489FOOD": 1,
+     "2025-05-03|permit:H26-0490FOOD": 1,
+     "2025-05-03|permit:H26-0491FOOD": 1,
+     "2025-05-03|permit:H26-0492FOOD": 1,
+     "2025-05-03|permit:H26-0504FOOD": 1,
+     "2025-08-13|H19-1517FOOD_20250813115111": 1,
+     "2025-08-13|H19-1660FOOD_20250813110059": 1
     }
    },
-   "latest": "2026-11-11"
+   "latest": "2025-05-02"
   },
   "Oak Creek Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -5294,5 +5352,5 @@
    "latest": "2026-12-04"
   }
  },
- "updated": "2026-12-12"
+ "updated": "2026-12-13"
 }
