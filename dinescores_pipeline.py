@@ -51318,6 +51318,9 @@ HSP_EXCLUDED_TYPE_RE = re.compile(r'not serving|mobile|transient|\bdpi\b|school|
 HSP_ROUTINE_RE = re.compile(r'^(?:30\s*day\s+)?routine\b', re.I)
 HSP_COUNTS_RE = re.compile(r'(\d+)\s+(priority foundation|priority|core)\b', re.I)
 HSP_EXTRA_COUNTS_RE = re.compile(r'\b\d+\s+(?:repeat|corrected(?: on site)?)\b', re.I)   # not tiers
+# Citations a facility's history may leave out of its tier counts: the
+# licence-posting rule (Milwaukee, 2026-12-13: two reports one core line over)
+HSP_UNCOUNTED_CODE_RE = re.compile(r'^ATCP\s*75\.06\b', re.I)
 HSP_PEST_OR_SEWAGE_RE = re.compile(r'insect|rodent|pest|animal|vermin|sewage|waste ?water', re.I)
 HSP_TIER_WORDS = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core'}
 HSP_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
@@ -51507,6 +51510,13 @@ def _hsp_report_lines(page):
     return lines
 
 
+def _hsp_tier_counts(cited):
+    """(P, PF, C) over a report's distinct (item, code, tier) citations."""
+    return (sum(1 for c in cited if c[2] == 'priority'),
+            sum(1 for c in cited if c[2] == 'priority_foundation'),
+            sum(1 for c in cited if c[2] == 'core'))
+
+
 def _hsp_violations(lines):
     """The shipped lines and the score: each form item once at its most
     severe line (100 - 5P - 2PF - C over the items)."""
@@ -51619,11 +51629,14 @@ def _hsp_client(path, start, end, stats):
                 log.warning(f"  HealthSpace {dept}: report {insp['unid']} unread ({e})")
                 continue
             # The history counts each cited code once: a code written up for
-            # three foods is three lines and one count.
+            # three foods is three lines and one count. It can also leave the
+            # licence-posting citation out (ATCP 75.06, item 57): that report
+            # agrees once the citation is set aside, and still ships it.
             cited = {(ln[0], ln[1], ln[3]) for ln in lines}
-            got = (sum(1 for c in cited if c[2] == 'priority'),
-                   sum(1 for c in cited if c[2] == 'priority_foundation'),
-                   sum(1 for c in cited if c[2] == 'core'))
+            got = _hsp_tier_counts(cited)
+            if got != insp['counts'] and _hsp_tier_counts(
+                    {c for c in cited if not HSP_UNCOUNTED_CODE_RE.match(c[1])}) == insp['counts']:
+                got = insp['counts']
             if got != insp['counts']:
                 unread += 1
                 _hold_freshness(source, insp['date'], key=insp['unid'])
@@ -52058,6 +52071,12 @@ MARI_TIMEOUT = 60
 MARI_RETRIES = 3
 MARI_DELAY = 0.3
 MARI_MIN_FEATURES = 3000              # a licence list below this is a changed or broken answer
+# When most report pages of a run fail (the site answered HTTP 500 on every
+# /Violations page on 2026-12-13 while its licence and visit lists read),
+# the visits are held but not counted, so an outage of the county's site
+# cannot give them up after three runs.
+MARI_OUTAGE_MIN = 10
+MARI_OUTAGE_SHARE = 0.5
 MARI_SEVERITY = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core',
                'non-critical': 'core', 'noncritical': 'core'}
 MARI_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
@@ -52149,14 +52168,16 @@ def _mari_build(lines):
 
 
 def _mari_licence(session, props, start, end, stats):
-    """(records, unread count) for one licence."""
+    """(records, unread count, [(date, visit id, why)] of report pages that
+    did not read) for one licence. The caller holds those pages: counted, or
+    not counted when most of the run's pages failed (a site outage)."""
     lic = f"MCPHD-{props['b1_per_id1']}-{props['b1_per_id2']}-{props['b1_per_id3']}"
     try:
         visits = _mari_inspections(_mari_get(session, f'/Inspection/Index?id={lic}&filterStart=&filterEnd=&name=x&licenseType=x'))
     except _MariUnread as e:
         _hold_window_start(MARI_SOURCE, start, key=lic)
         log.warning(f"  Marion County: {lic} inspection list unread ({e})")
-        return [], 1
+        return [], 1, []
     name = _tp_title(' '.join((props.get('b1_special_text') or '').split()))
     full = ' '.join((props.get('b1_full_address') or '').split())
     city = _wm_title(props.get('b1_situs_city') or 'Indianapolis')
@@ -52165,7 +52186,7 @@ def _mari_licence(session, props, start, end, stats):
                     full, flags=re.I)
     street = _wm_title(street, road_codes=True)
     lat, lon = props.get('lat'), props.get('lon')
-    records, unread = [], 0
+    records, unread, failed = [], 0, []
     for vtype, vdate, result, vid in visits:
         if not (start <= vdate <= end):
             continue
@@ -52176,9 +52197,10 @@ def _mari_licence(session, props, start, end, stats):
             lines = _mari_violations(_mari_get(session, f'/Violations/Index?id={vid}&name=x&licenseId={lic}'))
         except _MariUnread as e:
             unread += 1
-            _hold_freshness(MARI_SOURCE, vdate, key=vid)
+            failed.append((vdate, vid, str(e)))
             log.warning(f"  Marion County: visit {vid} unread ({e})")
             continue
+        stats['report pages read'] += 1
         if not lines and re.search(r'violation', result, re.I) and not re.search(r'compliance', result, re.I):
             unread += 1
             _hold_freshness(MARI_SOURCE, vdate, key=vid)
@@ -52199,7 +52221,7 @@ def _mari_licence(session, props, start, end, stats):
                               or MARI_TYPE_KINDS.get(props.get('establishmenttype') or '', '')),
         })
         stats['inspections'] += 1
-    return records, unread
+    return records, unread, failed
 
 
 def fetch_marion_in(since_date=None, limit=None):
@@ -52251,18 +52273,28 @@ def fetch_marion_in(since_date=None, limit=None):
         todo.append(p)
     if limit:
         todo = todo[:MARI_TEST_LICENCES]
-    records, unread = [], 0
+    records, unread, failed = [], 0, []
     with ThreadPoolExecutor(max_workers=MARI_WORKERS) as pool:
         futures = [pool.submit(_mari_licence, _RelayFallbackSession(), p, start, end, stats) for p in todo]
         for fut in as_completed(futures):
-            recs, bad = fut.result()
+            recs, bad, pages = fut.result()
             records.extend(recs)
             unread += bad
+            failed.extend(pages)
             if _past_deadline():
                 break
     log.info(f"  Marion County: {len(todo)} licences read; {dict(stats)}")
+    outage = (len(failed) >= MARI_OUTAGE_MIN
+              and len(failed) >= MARI_OUTAGE_SHARE * (len(failed) + stats['report pages read']))
+    for vdate, vid, _why in failed:
+        _hold_freshness(MARI_SOURCE, vdate, key=vid, counted=not outage)
+    if outage:
+        whys = collections_Counter(why for _d, _v, why in failed)
+        log.warning(f"  Marion County: {len(failed)} of {len(failed) + stats['report pages read']} report "
+                    f"pages unread {dict(whys)}: the site looks down; held, not counted")
     if unread:
-        _set_group_status(MARI_GROUP, 'error', f'{unread} inspection lists or visits unread')
+        _set_group_status(MARI_GROUP, 'error', f'{unread} inspection lists or visits unread'
+                          + (' (report pages down site-wide; held, not counted)' if outage else ''))
     best = {}
     for rec in records:
         key = (make_restaurant_id(rec['name'], rec['address'], rec['city']), rec['inspection_date'])
@@ -58813,6 +58845,15 @@ def _set_group_status(group, status, detail=''):
     _GROUP_STATUS[group] = (status, detail)
 
 
+def _dated_after_tomorrow(rec):
+    """An inspection dated after tomorrow is a typing slip (Oklahoma shipped a
+    visit dated 2026-12-23 on 2026-12-13): main() drops it, and it never moves
+    a recorded latest date."""
+    d = str(rec.get('inspection_date') or '')[:10]
+    return (bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}', d))
+            and d > (datetime.now() + timedelta(days=1)).strftime('%Y-%m-%d'))
+
+
 def _record_group(group, records, status=None, detail=''):
     """Remember a fetch group's outcome this run and advance the recorded
     latest dates (per group and per record source). Only records that will
@@ -58829,7 +58870,8 @@ def _record_group(group, records, status=None, detail=''):
         status = 'ok' if records else 'empty'
     if _kinds_only():
         records = [r for r in records if record_facility_kind(r)]
-    latest = max((str(r.get('inspection_date') or '')[:10] for r in records), default='')
+    latest = max((str(r.get('inspection_date') or '')[:10] for r in records
+                  if not _dated_after_tomorrow(r)), default='')
     outcome = {'status': status, 'records': len(records), 'latest': latest,
                'detail': (detail or '')[:300],
                'at': datetime.now().strftime('%Y-%m-%d')}
@@ -58863,6 +58905,8 @@ def _record_group(group, records, status=None, detail=''):
     for r in records:
         d = str(r.get('inspection_date') or '')[:10]
         s = r.get('source') or ''
+        if _dated_after_tomorrow(r):
+            continue
         if s and d > by_source[s]:
             by_source[s] = d
     if _kinds_only():
@@ -59662,6 +59706,13 @@ def main():
 
     if args.input_records:
         all_inspections.extend(read_records_json(args.input_records))
+
+    # A visit dated after tomorrow is a typing slip: it would show as the
+    # place's newest inspection until that day comes.
+    future = collections_Counter(r.get('source') or '?' for r in all_inspections if _dated_after_tomorrow(r))
+    if future:
+        log.warning(f"Dropping {sum(future.values())} inspection(s) dated after tomorrow: {dict(future)}")
+        all_inspections[:] = [r for r in all_inspections if not _dated_after_tomorrow(r)]
 
     # Drop coordinates that are obviously wrong before any output is written
     drop_implausible_coords(all_inspections)

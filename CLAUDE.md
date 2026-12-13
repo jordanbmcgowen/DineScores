@@ -1376,6 +1376,13 @@ read yet. The ones worth building next:
   `MHD_OWN_FAILURE_MAX` per jurisdiction), or one bad page pins the window
   at its date for good (Tennessee's ZIP-prefix search sat at 2026-09-10 for
   three Thursdays). Register every new fetch group with `_record_group`.
+  An inspection dated after tomorrow is a typing slip (Oklahoma shipped
+  2026-12-23 on 2026-12-13): `main()` drops it before the merge and
+  `_record_group` never lets one set a group's or a source's latest
+  (`_dated_after_tomorrow`), or the next window would start past every
+  real visit. A latest already recorded in the future stays: set it back
+  by hand for a source with no re-read margin (Oklahoma re-reads 45 days
+  every run, so its 2026-12-23 needs nothing).
 - **MHD history backfills need score calibration.** Search-only backfills
   (no detail pages) are safe ONLY where the portal's `score` field is a
   real 0-100 score (Dallas, Plano, Frisco, Fort Worth, Portland-metro OR,
@@ -3482,7 +3489,12 @@ read yet. The ones worth building next:
   applied anyway) or repeats one is unread, and the list is read again in
   a fresh session before the client holds (`HSP_LIST_TRIES`). Milwaukee's
   60-odd pages take 10-30 s each (`HSP_LIST_TIMEOUT` 180): at 60 s it was
-  unread on five Thursdays in a row to 2026-12-11. Sample (2026-11-12 on, eight departments): 152
+  unread on five Thursdays in a row to 2026-12-11. Milwaukee's history
+  leaves its licence-posting citation (item 57, 'ATCP 75.06 (1) (b)',
+  "posting a retail food license") out of its counts while the report
+  lists it (two reports on 2026-12-13): a report that matches the history
+  once that code is left out is read (`HSP_UNCOUNTED_CODE_RE`), and the
+  line still ships, as core. Sample (2026-11-12 on, eight departments): 152
   routine inspections, A 97, B 41, C 11, F 3.
 - **Kentucky is a snapshot list with the state's score and the cited
   items' titles, mixed with every other program.** `fetch_kentucky`
@@ -3540,7 +3552,14 @@ read yet. The ones worth building next:
   pantries and hotel breakfasts are left out. The constants are `MARI_`:
   `MC_` is Montgomery County PA. Sample (2026-11-03 on): 279 inspections,
   A 186, B 47, C 26, F 20 (its inspectors cite many core items; the F's by
-  score have 4+ priority items or a dozen lines).
+  score have 4+ priority items or a dozen lines). On 2026-12-13 every
+  `/Violations/Index` page answered HTTP 500 while the licence and visit
+  lists read: when at least `MARI_OUTAGE_MIN` (10) report pages fail and
+  they are `MARI_OUTAGE_SHARE` (half) or more of the run's, the visits are
+  held NOT counted, so an outage of the county's site never gives them up
+  after three runs; a few failed pages stay counted. The site's
+  `/Accela/GetInspectionReport` (JSON in, a base64 PDF out) still answered
+  that day: a fallback if the outage lasts.
 
 - **Maine (CDC Health Inspection Program) is scored on the state's
   critical mark; Vermont ships the state's Rating Score.** Both statewide,
