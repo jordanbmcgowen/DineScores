@@ -610,12 +610,15 @@
    "latest": "2026-12-03"
   },
   "Jefferson County CO": {
+   "fail_streak": 1,
    "last_run": {
+    "alert": false,
     "at": "2026-12-13",
-    "detail": "",
-    "latest": "2026-12-11",
-    "records": 3001,
-    "status": "ok"
+    "detail": "Jefferson County CO: 1875 of 1977 establishments unread; the portal changed",
+    "fail_streak": 1,
+    "latest": "",
+    "records": 0,
+    "status": "error"
    },
    "latest": "2026-12-11"
   },
@@ -1638,7 +1641,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261213T181008Z_weekly.jsonl.gz",
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -1649,51 +1652,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1280,
-    "regex": 11878
+    "jev": 0,
+    "regex": 0
    },
    "summary": {
-    "jev": 12084,
-    "regex": 1074
+    "jev": 0,
+    "regex": 0
    }
   },
-  "distinct_texts": 12372,
-  "elapsed_s": 141.4,
+  "distinct_texts": 0,
+  "elapsed_s": 0.8,
   "f_vs_regex": {
-   "agree": 2539,
+   "agree": 0,
    "jev_only": 0,
-   "regex_only": 3
+   "regex_only": 0
   },
-  "lines": 13158,
-  "lines_with_judgment": 13158,
+  "lines": 0,
+  "lines_with_judgment": 0,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 2,
-   "hazard_not_asked": 11004,
-   "hazard_verified_alone": 328,
-   "input_tokens": 15847727,
-   "latency_max": 0.4530649185180664,
-   "latency_total": 210.95738291740417,
-   "lines_asked": 12369,
-   "lines_cached": 3,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 12369,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 4472994,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 1365,
-    "summary": 12369
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 1359
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 3001,
-  "records_with_violations": 2542,
+  "records": 0,
+  "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
