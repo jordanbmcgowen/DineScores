@@ -1894,6 +1894,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # FDA form item it stands for, each item once, capped by the county's
     # evaluation (the fetcher's count, never recomputed from the lines).
     'Monmouth County NJ Health Department',
+    # Monroe County IN (2026-12-14): no score published; the county's own
+    # Priority / Priority Foundation / Core counts of each visit (no lines).
+    'Monroe County Health Department (IN)',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -2178,6 +2181,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # scanned report ships the county's rating alone: never re-tiered or
     # re-scored.
     'Monmouth County NJ Health Department',
+    # Monroe County IN (2026-12-14): the county's own Priority / Priority
+    # Foundation / Core counts of each visit, no finding published: never
+    # re-scored.
+    'Monroe County Health Department (IN)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those

@@ -282,6 +282,16 @@ export const DETAILS_SOURCES = [
     agency: 'Sacramento County',
     url: 'https://inspections.myhealthdepartment.com/sacramento',
   },
+  {
+    // The dashboard layer has the county's counts only; the dashboard links
+    // each inspection's report PDF, on a SharePoint site whose robots.txt
+    // keeps every robot out (2026-12-14).
+    sources: ['Monroe County Health Department (IN)'],
+    urlPrefix: 'https://services1.arcgis.com/nYfGJ9xFTKW6VPqW/arcgis/rest/services/Food_Dashboard_Layer/',
+    how: 'online',
+    agency: 'the Monroe County Health Department',
+    url: 'https://experience.arcgis.com/experience/cfec8ef461304070b0cd46d854716df4',
+  },
 ];
 
 /**

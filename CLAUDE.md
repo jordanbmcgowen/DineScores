@@ -200,6 +200,9 @@ and Monmouth County NJ (Middletown, Howell, Asbury Park, Red Bank,
 Marlboro, Neptune, Hazlet, Holmdel; the 35 towns the county Health
 Department inspects, from each place's newest report PDF, since
 2026-12-14)
+and Monroe County IN (Bloomington, Ellettsville, Stinesville, Unionville;
+the Health Department's dashboard layer, the county's counts per visit and
+no findings, visits since April 2025, since 2026-12-14)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -349,7 +352,7 @@ Cloudflare Pages builds on deploy, serves public/
   Braunfels, Seguin, Rowlett, Nacogdoches, Flower Mound, Farmers Branch, San Angelo, Rosenberg, Greenville TX, Mobile County AL, Louisville outside its failed inspections) the note says the department does not
   list them online and links its public records request portal (owner,
   2026-12-10); for one that posts findings on a site we do not read yet
-  (Austin, Sacramento) it links that site (`src/detailsRequest.js`, keyed by
+  (Austin, Sacramento, Monroe County IN) it links that site (`src/detailsRequest.js`, keyed by
   source label, then source URL; `node tests/test_details_request.mjs`;
   `official_record` via `records_request` / `department_search`). Drop a
   source from the table once its findings ship. The restaurant page does the same, and lists
@@ -5095,6 +5098,60 @@ read yet. The ones worth building next:
   247 school, child care, hospital and care kitchens; a weekly run after it
   downloaded 351 files and shipped 235. Tests: `tests/test_monmouth.py`
   (PDF forms and pages built in the site's layout, made-up places).
+- **Monroe County IN (Bloomington) publishes the county's Priority /
+  Priority Foundation / Core counts per visit and no finding; the report
+  PDFs sit where robots may not go.** `fetch_monroe_in` (`MNR_`: `MC_`,
+  `MOCO_`, `MAD_`, `MDN_` and `MCMB_` are other sources'; group 'Monroe
+  County IN', slugs `monroecountyin` / `bloomingtonin`, never a bare
+  `bloomington`: that is Bloomington MN; Sundays, 2026-12-14) reads layer 19
+  of the Health Department's `Food_Dashboard_Layer` on ArcGIS Online
+  (`MNR_LAYER`, behind the public dashboard `MNR_PAGE`): one row per visit
+  since the county's current form began in late April 2025 (1,873 rows,
+  1,140 facilities on 2026-12-14; a facility number, name, street, permit
+  TYPE, purpose, a UTC timestamp read as its Eastern date, and the counts
+  `pri`, `prif`, `corei`). The whole layer is read every run (one strict
+  paged query, `_arcgis_query_all(strict=True)`, naming its fields: the
+  county's other layers carry owners, inspectors and contacts, and nothing
+  but `MNR_FIELDS` is ever asked for); under `MNR_MIN_ROWS` (1,200) rows or a
+  field gone raises. The counts were checked against the county's Survey123
+  form layer (678 of 688 joined visits equal) and against the items its form
+  marks out (844 of 937); the layer's `Most_Severe_Violation` disagrees with
+  both on about a fifth of visits (a join artefact) and is never read. No
+  score is published: 100 - 5P - 2PF - C on the county's counts
+  (`SOURCE_TIER_SCORE_SOURCES`), `original_score` None, `results` the counts
+  in words, no lines. Each row's `pdf_rep` is the report on the county's
+  SharePoint (monroecounty99.sharepoint.com), whose robots.txt is `Disallow:
+  /`: never fetched; the card links the dashboard as the place the findings
+  are posted (`src/detailsRequest.js`, 'online'). Routine visits of REST
+  permits ship, SCHL permits ship tagged school; TEMP, MOBL, SEAS, Pushcart,
+  PANTRY and Multi-Market (a market's vendors) permits and complaint,
+  follow-up, emergency, temporary, seasonal and other visits ship nothing
+  (each reports on one thing, or on a stand). A facility
+  number is one place with one name and street. A visit listed twice with
+  the same counts is one; two different reports of one place and day both
+  ship, numbered worst first (`source_id` 'mnr_<facility>_<YYYYMMDD>', plus
+  '_<p>-<pf>-<c>' on the second). A row with no street number ships nothing;
+  one whose counts are not whole numbers is unread (a warning, and
+  `MNR_UNREAD_ERROR_MIN`, 20, turn the group red). `IsArchived` marks a
+  closed facility, whose inspections still ship. The layer names no town or
+  ZIP: a point within `MNR_TOWNS`' radius of Ellettsville, Stinesville,
+  Harrodsburg, Unionville or Smithville is that town, every other point
+  Bloomington (the county's postal town; its older layers file places a few
+  km out of Ellettsville under Bloomington); the id hashes the town, so keep
+  the table. The layer's own point ships when inside `MNR_BOX`. Names: the
+  Indiana rules (`_vbh_name_out`, `_vbh_ship_name`) plus community and
+  recreation centres, a recovery house and a day shelter, two store-counter
+  vendors and staff cafeterias that name no kind (`MNR_EXCLUDED_NAME_RE`); a
+  pizza place named 'Pantry' ships (`MNR_PIZZA_PANTRY_RE`); hospital and care
+  home kitchens ship tagged. Window: since_date, never later than
+  `MNR_REREAD_DAYS` (60) ago, from `MNR_HISTORY_START` (2025-04-28); nothing
+  is held. Not read: the Survey123 form layer, which carries each cited item
+  but stopped in October 2025, and the 2011-2025 history layer (an older
+  form). First read (2026-12-14, whole history): 965 inspections at 481
+  places, A 880, B 66, C 15, F 4; Bloomington 923, Ellettsville 36,
+  Stinesville 3, Unionville 3; 94 school, 15 hospital and 5 care home
+  kitchens; none without a point; one row unread. Tests:
+  `tests/test_monroe_in.py` (made-up features).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

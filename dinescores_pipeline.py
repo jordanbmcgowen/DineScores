@@ -62013,6 +62013,258 @@ def fetch_monmouth(since_date=None, limit=None):
     return records
 
 
+# ---------------------------------------------------------------------------
+# Monroe County IN (Bloomington): the Health Department's food inspection
+# dashboard (an ArcGIS Experience, 2026-12-14). Its layer lists every
+# inspection since the county moved to its current form in late April 2025:
+# facility number, name, street, permit type, the visit's purpose and date
+# and the county's own Priority / Priority Foundation / Core counts, plus a
+# link to the report PDF on the county's SharePoint, whose robots.txt keeps
+# every robot out: the reports are never fetched. No town, ZIP or finding is
+# published. The counts equal the county's Survey123 form layer (678 of 688
+# joined visits) and the items its form marks out (844 of 937); the layer's
+# Most_Severe_Violation field disagrees with both (a join artefact) and is
+# never read. Prefix MNR_ (MC_, MOCO_, MAD_, MDN_ and MCMB_ are other
+# sources'). Fields that name people (the county's other layers carry
+# owners, inspectors and contacts) are never asked for: the query names its
+# fields.
+# ---------------------------------------------------------------------------
+MNR_LAYER = ('https://services1.arcgis.com/nYfGJ9xFTKW6VPqW/arcgis/rest/services/'
+             'Food_Dashboard_Layer/FeatureServer/19')
+MNR_PAGE = 'https://experience.arcgis.com/experience/cfec8ef461304070b0cd46d854716df4'
+MNR_GROUP = 'Monroe County IN'
+MNR_SOURCE = 'Monroe County Health Department (IN)'
+MNR_FIELDS = ('OBJECTID', 'facilityID', 'Facility__Name', 'TYPE', 'Facility_Address',
+              'inspectionpurpose', 'inspectiondate', 'pri', 'prif', 'corei')
+MNR_MIN_ROWS = 1200              # 1,873 rows on 2026-12-14
+MNR_HISTORY_START = '2025-04-28'  # the dashboard's "Current Inspections" begin
+MNR_REREAD_DAYS = 60
+MNR_TEST_WINDOW_DAYS = 60
+MNR_UNREAD_ERROR_MIN = 20
+# Permit types that ship (restaurants; school kitchens tagged). TEMP, MOBL,
+# SEAS, Pushcart, PANTRY and Multi-Market (a market's vendors) do not.
+MNR_SHIP_TYPES = {'REST': '', 'SCHL': 'school'}
+MNR_CITY = 'Bloomington'
+# The layer names no town. A point within this many km of a town's centre is
+# that town's; every other point, and a row with none, is Bloomington, which
+# is the postal town of nearly all the county (the county's older layers file
+# places 3 to 6 km out of Ellettsville under Bloomington). The id hashes the
+# town, so keep these unless a place is seen filed wrongly.
+MNR_TOWNS = (
+    ('Ellettsville', 39.2339, -86.6250, 2.0),
+    ('Stinesville', 39.2995, -86.6497, 1.0),
+    ('Harrodsburg', 39.0167, -86.5486, 1.0),
+    ('Unionville', 39.2292, -86.4231, 1.0),
+    ('Smithville', 39.0717, -86.5100, 1.0),
+)
+MNR_BOX = (38.97, 39.37, -86.70, -86.30)      # lat, lat, lng, lng: Monroe County
+MNR_STREET_RE = re.compile(r'^\d+[A-Za-z]?\s+\S')
+# Restaurant permits that are not restaurants, on top of the Indiana name
+# rules: community and recreation centres, a recovery house and a day
+# shelter, a product-demo company's and a cut-produce vendor's counters in a
+# store, a staff cafeteria. Tied to this county's list (2026-12-14).
+MNR_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:community cent(?:er|re)|recreation cent(?:er|re)|amethyst house|shalom cent(?:er|re)|'
+    r'crossmark|supreme produce)\b', re.I)
+MNR_CAFETERIA_RE = re.compile(r'\bcafeteria\b', re.I)
+# A pizza place named 'Pantry' is a restaurant, not a food pantry or the
+# Village Pantry convenience chain.
+MNR_PIZZA_PANTRY_RE = re.compile(r'^(?=.*\bpantry\b)(?=.*\bpizz)(?!.*\b(?:food|village) pantry\b)', re.I)
+
+
+def _mnr_km(lat1, lng1, lat2, lng2):
+    """Distance in km (flat-earth: towns a few km apart)."""
+    dy = (lat1 - lat2) * 111.2
+    dx = (lng1 - lng2) * 111.2 * math.cos(math.radians((lat1 + lat2) / 2))
+    return math.hypot(dx, dy)
+
+
+def _mnr_point(geometry):
+    """(lat, lng) of a feature's point inside the county, else (None, None)."""
+    g = geometry or {}
+    x, y = g.get('x'), g.get('y')
+    if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+        return None, None
+    if not (MNR_BOX[0] <= y <= MNR_BOX[1] and MNR_BOX[2] <= x <= MNR_BOX[3]):
+        return None, None
+    return round(y, 6), round(x, 6)
+
+
+def _mnr_town(lat, lng):
+    if lat is None:
+        return MNR_CITY
+    for town, tlat, tlng, km in MNR_TOWNS:
+        if _mnr_km(lat, lng, tlat, tlng) <= km:
+            return town
+    return MNR_CITY
+
+
+def _mnr_name_out(raw):
+    """Why a permit's name ships nothing, or ''."""
+    if MNR_PIZZA_PANTRY_RE.search(raw or ''):
+        return ''
+    why = _vbh_name_out(raw)
+    if why:
+        return why
+    name = _tipp_name(raw)
+    if MNR_EXCLUDED_NAME_RE.search(name):
+        return 'not a restaurant by name'
+    if MNR_CAFETERIA_RE.search(name) and not institution_kind(name, '', 'IN'):
+        return 'a staff cafeteria by name'
+    return ''
+
+
+def _mnr_count(value):
+    """A count field as an int, or None when it is not a whole number >= 0."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if value < 0 or value != int(value):
+        return None
+    return int(value)
+
+
+def _mnr_results(p, pf, c):
+    if not (p or pf or c):
+        return 'No violations'
+    parts = [f'{n} {w}' for n, w in ((p, 'priority'), (pf, 'priority foundation'), (c, 'core')) if n]
+    return ', '.join(parts) + (' violation' if p + pf + c == 1 else ' violations')
+
+
+def _mnr_visits(features):
+    """Routine visits of shipping permit types: [(attrs, geometry, day, (p, pf, c),
+    i)], stats Counter, unread [why]. A visit listed twice with the same
+    counts is one; two different reports of one place and day both ship, i
+    numbering them worst first."""
+    stats, unread = collections_Counter(), []
+    by_day = defaultdict(list)
+    for f in features:
+        a = f.get('attributes') or {}
+        ptype = (a.get('TYPE') or '').strip()
+        purpose = (a.get('inspectionpurpose') or '').strip()
+        if not a.get('inspectiondate'):
+            stats['a permit with no inspection'] += 1
+            continue
+        if ptype not in MNR_SHIP_TYPES:
+            stats[f'a {ptype or "blank"} permit'] += 1
+            continue
+        if purpose.lower() != 'routine':
+            stats[f'a {(purpose or "blank").lower()} visit'] += 1
+            continue
+        if not isinstance(a.get('facilityID'), int) or not (a.get('Facility__Name') or '').strip():
+            unread.append('no facility number or name')
+            continue
+        if not MNR_STREET_RE.match((a.get('Facility_Address') or '').strip()):
+            stats['no street address'] += 1
+            continue
+        counts = tuple(_mnr_count(a.get(k)) for k in ('pri', 'prif', 'corei'))
+        if None in counts:
+            unread.append('counts that do not read')
+            continue
+        day = _us_eastern_date(a['inspectiondate'])
+        seen = by_day[(a['facilityID'], day)]
+        if any(v[3] == counts for v in seen):
+            stats['listed twice'] += 1
+            continue
+        seen.append((a, f.get('geometry'), day, counts))
+    visits = []
+    for vs in by_day.values():
+        vs.sort(key=lambda v: (5 * v[3][0] + 2 * v[3][1] + v[3][2], v[3]), reverse=True)
+        visits += [(a, g, day, counts, i) for i, (a, g, day, counts) in enumerate(vs)]
+    return visits, stats, unread
+
+
+def _mnr_record(a, geometry, day, counts, i=0):
+    """One visit as a record. A second report of one place and day (i > 0)
+    carries its counts in its source_id."""
+    p, pf, c = counts
+    lat, lng = _mnr_point(geometry)
+    name = _vbh_ship_name(' '.join(a['Facility__Name'].split()))
+    address = _wm_address(a['Facility_Address'])
+    fid = a['facilityID']
+    sid = f"mnr_{fid}_{day.replace('-', '')}"
+    if i:
+        sid += f'_{p}-{pf}-{c}'
+    return {
+        'name': name, 'address': address, 'city': _mnr_town(lat, lng), 'state': 'IN', 'zip': '',
+        'latitude': lat, 'longitude': lng,
+        'inspection_date': day, 'original_score': None,
+        'risk_score': max(0, 100 - 5 * p - 2 * pf - c),
+        'priority_violations': p, 'priority_foundation_violations': pf, 'core_violations': c,
+        'total_violations': p + pf + c, 'violations': [],
+        'inspection_type': 'Routine', 'results': _mnr_results(p, pf, c),
+        'source': MNR_SOURCE, 'source_url': arcgis_record_url(MNR_LAYER, f'facilityID = {fid}'),
+        'source_id': sid, 'metro': '',
+    }
+
+
+def fetch_monroe_in(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the Monroe County (IN) Health Department's routine inspections from
+    its dashboard layer (see the section notes): the whole layer every run,
+    the visits dated in the window shipping. Window: since_date, never later
+    than MNR_REREAD_DAYS ago; test mode the last MNR_TEST_WINDOW_DAYS; no
+    since and no limit from MNR_HISTORY_START. Nothing is held: the layer is
+    read whole each run. Oldest first.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=MNR_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=MNR_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = MNR_HISTORY_START
+    start = max(start, MNR_HISTORY_START)
+    until = str(until_date or _backfill_until('MNR') or '9999-12-31')[:10]
+    log.info(f"Fetching {MNR_GROUP} data (since={start}, until={until if until < '9999' else 'today'}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(MNR_GROUP, 'skipped', 'fetch deadline reached before the layer was read')
+        return []
+    features = _arcgis_query_all(MNR_LAYER, out_fields=','.join(MNR_FIELDS), strict=True)
+    if len(features) < MNR_MIN_ROWS:
+        raise RuntimeError(f'{MNR_GROUP}: {len(features)} rows in the dashboard layer (under {MNR_MIN_ROWS}); '
+                           'not shipping')
+    missing = [k for k in MNR_FIELDS if k not in (features[0].get('attributes') or {})]
+    if missing:
+        raise RuntimeError(f"{MNR_GROUP}: the layer lost its fields {', '.join(missing)}; not shipping")
+    visits, stats, unread = _mnr_visits(features)
+    results = []
+    n_window = 0
+    for a, geometry, day, counts, i in sorted(visits, key=lambda v: (v[2], v[0]['facilityID'], v[4])):
+        if not start <= day <= until:
+            continue
+        n_window += 1
+        why = _mnr_name_out(a['Facility__Name']) if MNR_SHIP_TYPES[a['TYPE'].strip()] != 'school' else ''
+        if why:
+            stats[why] += 1
+            continue
+        rec = _mnr_record(a, geometry, day, counts, i)
+        kind = MNR_SHIP_TYPES[(a.get('TYPE') or '').strip()] or institution_kind(rec['name'], '', 'IN')
+        if _kinds_only() and not kind:
+            continue
+        if kind:
+            rec['facility_kind'] = kind
+        results.append(rec)
+    if stats:
+        log.info(f"  {MNR_GROUP}: shipped nothing for " + '; '.join(f'{n} {w}' for w, n in stats.most_common(12)))
+    n_unread = len(unread)
+    if unread:
+        log.warning(f"  {MNR_GROUP}: unread rows: " + '; '.join(
+            f'{n} {w}' for w, n in collections_Counter(unread).most_common()))
+    newest = max((r['inspection_date'] for r in results), default='')
+    if n_unread >= MNR_UNREAD_ERROR_MIN:
+        _set_group_status(MNR_GROUP, 'error', f'{n_unread} routine visits whose counts do not read')
+    if limit and len(results) > limit:
+        results = results[-limit:]
+    elif not limit and n_unread < MNR_UNREAD_ERROR_MIN and until >= '9999':
+        _note_source_lag(MNR_GROUP, newest)
+    no_pin = sum(1 for r in results if r['latitude'] is None)
+    log.info(f"{MNR_GROUP}: {len(results)} inspections from {len(features)} layer rows "
+             f"({n_window} routine visits in the window, {n_unread} unread, {no_pin} with no point; "
+             f"newest {newest or 'none'})")
+    return results
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -64352,7 +64604,8 @@ def main():
             (('suffolk', 'suffolkny', 'longisland'), SFK_GROUP, fetch_suffolk),
             (('daviscounty', 'davisut'), DVS_GROUP, fetch_davis),
             (('tippecanoe', 'lafayettein'), TIPP_GROUP, fetch_tippecanoe),
-    (('vanderburgh', 'evansville'), VBH_GROUP, fetch_vanderburgh),
+            (('vanderburgh', 'evansville'), VBH_GROUP, fetch_vanderburgh),
+            (('monroecountyin', 'bloomingtonin'), MNR_GROUP, fetch_monroe_in),
             (('monmouth', 'monmouthnj'), MONM_GROUP, fetch_monmouth),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
