@@ -1889,6 +1889,11 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Vanderburgh County IN (2026-12-14): no score published; the tier the
     # county prints on each finding (P / Pf / C), 100 - 5P - 2PF - C.
     'Vanderburgh County Health Department (IN)',
+    # Monmouth County NJ (2026-12-14): no score published; each item of New
+    # Jersey's form F-35 marked or written up takes the usual tier of the
+    # FDA form item it stands for, each item once, capped by the county's
+    # evaluation (the fetcher's count, never recomputed from the lines).
+    'Monmouth County NJ Health Department',
     # Monroe County IN (2026-12-14): no score published; the county's own
     # Priority / Priority Foundation / Core counts of each visit (no lines).
     'Monroe County Health Department (IN)',
@@ -2171,6 +2176,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # each finding of its weekly report; a blank tier takes the keyword
     # tier once, in the fetcher: never re-tiered or re-scored.
     'Vanderburgh County Health Department (IN)',
+    # Monmouth County NJ (2026-12-14): each F-35 item marked or written up
+    # at its FDA form item's usual tier, each item once (_monm_grade); a
+    # scanned report ships the county's rating alone: never re-tiered or
+    # re-scored.
+    'Monmouth County NJ Health Department',
     # Monroe County IN (2026-12-14): the county's own Priority / Priority
     # Foundation / Core counts of each visit, no finding published: never
     # re-scored.

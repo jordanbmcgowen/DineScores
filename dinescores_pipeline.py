@@ -59724,6 +59724,2295 @@ def fetch_vanderburgh(since_date=None, limit=None, until_date=None):
     return results
 
 
+# ─── MONMOUTH COUNTY, NJ (the county's search page + form F-35 report PDFs) ────
+# The Monmouth County Health Department inspects 35 of the county's 53
+# municipalities (Middletown, Howell, Asbury Park, Red Bank, Marlboro,
+# Neptune ...; Freehold, Long Branch, Wall, Manalapan and fifteen more have
+# their own departments and list nothing here). Its search page (ASP.NET
+# WebForms, no robots.txt) answers one town at a time: each establishment's
+# name, street, the rating and date of its LATEST inspection and a link to
+# SansReports/<id>/report.pdf. The id is the establishment's and the file is
+# replaced at a later visit (the server honours If-Modified-Since).
+#
+# The report is New Jersey's form F-35 as a fillable PDF: nothing the
+# inspector entered is in the page's text, all of it is in the form's fields
+# (_pdf_form_fields). Four shapes: the full form with its 52-item grid (two
+# reports in three), a one-page form with citations and no grid, a narrative
+# form of free-text rows, and a scan or a flattened print with no field at
+# all (one in five: unreadable, the list's rating ships alone). Some ids
+# hold the county's pool inspections, which are not food.
+MONM_GROUP = 'Monmouth County NJ'
+MONM_SOURCE = 'Monmouth County NJ Health Department'
+MONM_BASE = 'https://mcapps.co.monmouth.nj.us/HealthDept/'
+MONM_SEARCH_URL = MONM_BASE + 'RestaurantInspection.aspx'
+MONM_REPORT_URL = MONM_BASE + 'SansReports/{}/report.pdf'
+
+_PDF_FORM_HEAD_RE = re.compile(rb'>>\s*stream\r?\n')
+_PDF_FORM_T_RE = re.compile(rb'/T\s*(?=\(|<(?!<))')
+_PDF_FORM_V_RE = re.compile(rb'/V\s*(?=\(|/|<(?!<)|\d+\s+\d+\s+R\b)')
+_PDF_FORM_NAME_RE = re.compile(rb'/([^\s/\[\]()<>{}%]*)')
+_PDF_FORM_PARENT_RE = re.compile(rb'/Parent\s+(\d+)\s+\d+\s+R')
+_PDF_FORM_PAGE_RE = re.compile(rb'/P\s+(\d+)\s+\d+\s+R')
+_PDF_FORM_FT_RE = re.compile(rb'/FT\s*/(\w+)')
+_PDF_FORM_AS_RE = re.compile(rb'/AS\s*/([^\s/\[\]()<>{}%]*)')
+_PDF_FORM_RECT_RE = re.compile(
+    rb'/Rect\s*\[\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)')
+_PDF_FORM_ANNOTS_RE = re.compile(rb'/Annots\s*(\[[^\]]*\]|\d+\s+\d+\s+R)')
+
+
+_PDF_FORM_STARTXREF_RE = re.compile(rb'startxref\s+(\d+)')
+_PDF_FORM_XREF_HEAD_RE = re.compile(rb'\s*xref\b')
+_PDF_FORM_XREF_SPAN_RE = re.compile(rb'\s*(\d+)\s+(\d+)\s*?\r?\n')
+_PDF_FORM_XREF_ROW_RE = re.compile(rb'\s*(\d{10})\s+(\d{5})\s+([nf])\b')
+_PDF_FORM_TRAILER_RE = re.compile(rb'\s*trailer\b')
+_PDF_FORM_W_RE = re.compile(rb'/W\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s*\]')
+_PDF_FORM_INDEX_RE = re.compile(rb'/Index\s*\[([\d\s]*)\]')
+_PDF_FORM_ROOT_RE = re.compile(rb'/Root\s+(\d+)\s+\d+\s+R')
+_PDF_FORM_PAGES_RE = re.compile(rb'/Pages\s+(\d+)\s+\d+\s+R')
+
+
+def _pdf_form_unpack(body):
+    """The objects packed in an object stream, in its order: [(number, bytes)]."""
+    n = re.search(rb'/N\s+(\d+)', body)
+    first = re.search(rb'/First\s+(\d+)', body)
+    data = _pdf_stream(body)
+    if not (n and first and data):
+        return []
+    base = int(first.group(1))
+    try:
+        head = [int(v) for v in data[:base].split()]
+    except ValueError:
+        return []
+    pairs = list(zip(head[0::2], head[1::2]))[:int(n.group(1))]
+    return [(num, data[base + off:base + pairs[i + 1][1] if i + 1 < len(pairs) else len(data)])
+            for i, (num, off) in enumerate(pairs)]
+
+
+def _pdf_form_scan(pdf):
+    """A PDF's objects by number as they come in the file, a later definition
+    replacing an earlier one: the reading of a file whose cross-reference
+    table does not read."""
+    objs = {}
+    for m in _PDF_OBJ_RE.finditer(pdf):
+        body = m.group(2)
+        objs[int(m.group(1))] = body
+        if re.search(rb'/Type\s*/ObjStm\b', body[:400]):
+            objs.update(_pdf_form_unpack(body))
+    return objs
+
+
+def _pdf_form_unpredict(data, columns):
+    """A stream's PNG row filters undone (a cross-reference stream is saved
+    with the Up filter, a filter byte before every row)."""
+    out = bytearray()
+    prev = bytes(columns)
+    for i in range(0, len(data) - columns, columns + 1):
+        kind = data[i]
+        row = bytearray(data[i + 1:i + 1 + columns])
+        for k in range(columns):
+            left = row[k - 1] if k else 0
+            up = prev[k]
+            if kind == 1:
+                row[k] = (row[k] + left) & 255
+            elif kind == 2:
+                row[k] = (row[k] + up) & 255
+            elif kind == 3:
+                row[k] = (row[k] + ((left + up) >> 1)) & 255
+            elif kind == 4:
+                corner = prev[k - 1] if k else 0
+                est = left + up - corner
+                da, db, dc = abs(est - left), abs(est - up), abs(est - corner)
+                row[k] = (row[k] + (left if da <= db and da <= dc else up if db <= dc else corner)) & 255
+        out += row
+        prev = bytes(row)
+    return bytes(out)
+
+
+def _pdf_form_xref_section(pdf, at):
+    """One cross-reference section, a table or a stream, at a file offset:
+    ({number: entry}, the offset of the section before it, the offset of a
+    hybrid file's stream section, the catalog's number), or None when it
+    does not read. An entry is (offset,) for an object in the file,
+    (stream, index) for one packed in an object stream and None for a free
+    number."""
+    entries = {}
+    m = _PDF_FORM_XREF_HEAD_RE.match(pdf, at)
+    if m:
+        pos = m.end()
+        while True:
+            span = _PDF_FORM_XREF_SPAN_RE.match(pdf, pos)
+            if not span:
+                break
+            pos = span.end()
+            for num in range(int(span.group(1)), int(span.group(1)) + int(span.group(2))):
+                row = _PDF_FORM_XREF_ROW_RE.match(pdf, pos)
+                if not row:
+                    return None
+                entries[num] = (int(row.group(1)),) if row.group(3) == b'n' else None
+                pos = row.end()
+        t = _PDF_FORM_TRAILER_RE.match(pdf, pos)
+        if not t:
+            return None
+        trailer = pdf[t.end():t.end() + 4000]
+        cut = trailer.find(b'startxref')
+        trailer = trailer[:cut] if cut >= 0 else trailer
+        prev = re.search(rb'/Prev\s+(\d+)', trailer)
+        stm = re.search(rb'/XRefStm\s+(\d+)', trailer)
+        root = _PDF_FORM_ROOT_RE.search(trailer)
+        return (entries, int(prev.group(1)) if prev else None, int(stm.group(1)) if stm else None,
+                int(root.group(1)) if root else None)
+    while at < len(pdf) and pdf[at:at + 1].isspace():
+        at += 1
+    m = _PDF_OBJ_RE.match(pdf, at)
+    if not m:
+        return None
+    body = m.group(2)
+    cut = _PDF_FORM_HEAD_RE.search(body)
+    head = body[:cut.start()] if cut else body
+    widths = _PDF_FORM_W_RE.search(head)
+    size = re.search(rb'/Size\s+(\d+)', head)
+    data = _pdf_stream(body)
+    if not (widths and size and data and re.search(rb'/Type\s*/XRef\b', head)):
+        return None
+    predictor = re.search(rb'/Predictor\s+(\d+)', head)
+    w = [int(v) for v in widths.groups()]
+    if predictor and int(predictor.group(1)) >= 10:
+        columns = re.search(rb'/Columns\s+(\d+)', head)
+        data = _pdf_form_unpredict(data, int(columns.group(1)) if columns else 1)
+    spans = _PDF_FORM_INDEX_RE.search(head)
+    spans = [int(v) for v in spans.group(1).split()] if spans else [0, int(size.group(1))]
+    pos = 0
+    for start, count in zip(spans[0::2], spans[1::2]):
+        for num in range(start, start + count):
+            if pos + sum(w) > len(data):
+                return None
+            f = []
+            for width in w:
+                f.append(int.from_bytes(data[pos:pos + width], 'big') if width else None)
+                pos += width
+            kind = 1 if f[0] is None else f[0]
+            if kind == 1:
+                entries[num] = (f[1] or 0,)
+            elif kind == 2:
+                entries[num] = (f[1] or 0, f[2] or 0)
+            else:
+                entries[num] = None
+    prev = re.search(rb'/Prev\s+(\d+)', head)
+    root = _PDF_FORM_ROOT_RE.search(head)
+    return entries, int(prev.group(1)) if prev else None, None, int(root.group(1)) if root else None
+
+
+def _pdf_form_xref(pdf):
+    """Where each object's CURRENT definition is, from the file's
+    cross-reference sections, newest first: ({number: entry} as
+    _pdf_form_xref_section gives them, the catalog's number), or
+    (None, None) when the chain does not read."""
+    starts = _PDF_FORM_STARTXREF_RE.findall(pdf)
+    if not starts:
+        return None, None
+    table, catalog = {}, None
+    todo, seen = [int(starts[-1])], set()
+    while todo:
+        at = todo.pop(0)
+        if at in seen:
+            continue
+        seen.add(at)
+        section = _pdf_form_xref_section(pdf, at) if 0 <= at < len(pdf) else None
+        if section is None:
+            return None, None
+        entries, prev, stm, root = section
+        if catalog is None:
+            catalog = root
+        for num, entry in entries.items():
+            table.setdefault(num, entry)
+        todo = [v for v in (stm, prev) if v is not None] + todo
+    return table, catalog
+
+
+def _pdf_form_objects(pdf):
+    """A PDF's objects by number, each in its current definition, and the
+    number of its catalog: (objects, catalog). A form that is filled in and
+    saved again leaves the earlier copies of its fields in the file:
+    appended saves put the new ones last, but a tool that rewrites the file
+    can leave a blank copy of a field in an object stream AFTER the filled
+    one (two of Monmouth County's reports read as empty forms in file
+    order). Only the cross-reference table says which copy a viewer shows, so
+    it is followed; a file whose table does not read falls back to file
+    order, with no catalog."""
+    table, catalog = _pdf_form_xref(pdf)
+    if not table:
+        return _pdf_form_scan(pdf), None
+    objs, packed = {}, {}
+
+    def direct(num):
+        entry = table.get(num)
+        if not entry or len(entry) != 1:
+            return None
+        at = entry[0]
+        while at < len(pdf) and pdf[at:at + 1].isspace():
+            at += 1
+        m = _PDF_OBJ_RE.match(pdf, at)
+        return m.group(2) if m and int(m.group(1)) == num else None
+
+    for num, entry in table.items():
+        if not entry:
+            continue
+        if len(entry) == 1:
+            body = direct(num)
+            if body is None:
+                return _pdf_form_scan(pdf), None
+            objs[num] = body
+            continue
+        stream, index = entry
+        if stream not in packed:
+            body = direct(stream)
+            if body is None:
+                return _pdf_form_scan(pdf), None
+            packed[stream] = _pdf_form_unpack(body)
+        members = packed[stream]
+        if index < len(members) and members[index][0] == num:
+            objs[num] = members[index][1]
+        else:
+            found = [data for n, data in members if n == num]
+            if not found:
+                return _pdf_form_scan(pdf), None
+            objs[num] = found[0]
+    return objs, catalog
+
+
+def _pdf_form_pages(objs, catalog):
+    """A PDF's page objects in document order and whether they are the
+    catalog's own: (numbers, True) from the page tree the catalog names,
+    else (every page tree in the file, False). A rewritten file can keep an
+    earlier page tree beside the one it shows."""
+    top = _PDF_FORM_PAGES_RE.search(objs.get(catalog) or b'') if catalog is not None else None
+    if not top:
+        return _pdf_page_order(objs), False
+    ordered = []
+
+    def walk(num, depth=0):
+        body = objs.get(num)
+        if body is None or depth > 32 or num in ordered:
+            return
+        kids = re.search(rb'/Kids\s*\[(.*?)\]', body, re.S)
+        if kids and not re.search(rb'/Type\s*/Page\b', body):
+            for k in _PDF_REF_RE.findall(kids.group(1)):
+                walk(int(k), depth + 1)
+        else:
+            ordered.append(num)
+    walk(int(top.group(1)))
+    return ordered, True
+
+
+def _pdf_form_text(raw):
+    """A form string's bytes as text: UTF-16 or UTF-8 when it opens with a
+    byte order mark, else the PDF's one-byte encoding (read as cp1252)."""
+    if raw[:2] == b'\xfe\xff':
+        return raw[2:].decode('utf-16-be', errors='replace')
+    if raw[:2] == b'\xff\xfe':
+        return raw[2:].decode('utf-16-le', errors='replace')
+    if raw[:3] == b'\xef\xbb\xbf':
+        return raw[3:].decode('utf-8', errors='replace')
+    return raw.decode('cp1252', errors='replace')
+
+
+def _pdf_form_str(data, i):
+    """Decode the PDF string that opens at data[i]: a literal '(...)' with
+    its escapes and nested parentheses, or a hex '<...>' one. Returns (text,
+    index after the string)."""
+    n = len(data)
+    if data[i:i + 1] == b'<':
+        j = data.find(b'>', i)
+        j = n if j < 0 else j
+        digits = re.sub(rb'[^0-9A-Fa-f]', b'', data[i + 1:j])
+        if len(digits) % 2:
+            digits += b'0'
+        return _pdf_form_text(bytes.fromhex(digits.decode('ascii'))), j + 1
+    buf = bytearray()
+    depth = 0
+    j = i
+    while j < n:
+        ch = data[j]
+        if ch == 0x5c:                       # backslash escape
+            j += 1
+            if j >= n:
+                break
+            e = data[j]
+            if e in _PDF_ESCAPES:
+                buf.append(_PDF_ESCAPES[e]); j += 1
+            elif 0x30 <= e <= 0x37:          # \ddd octal
+                k, code = j, 0
+                while k < n and k < j + 3 and 0x30 <= data[k] <= 0x37:
+                    code = code * 8 + (data[k] - 0x30); k += 1
+                buf.append(code & 0xff); j = k
+            elif e in (0x0d, 0x0a):          # line continuation
+                j += 1
+                if e == 0x0d and j < n and data[j] == 0x0a:
+                    j += 1
+            else:
+                buf.append(e); j += 1
+            continue
+        if ch == 0x28:                       # (
+            depth += 1
+            if depth > 1:
+                buf.append(ch)
+        elif ch == 0x29:                     # )
+            depth -= 1
+            if depth == 0:
+                j += 1
+                break
+            buf.append(ch)
+        else:
+            buf.append(ch)
+        j += 1
+    return _pdf_form_text(bytes(buf)), j
+
+
+def _pdf_form_value(head, objs):
+    """A field dictionary's /V: ('text', str) for a string (given in place,
+    or as a reference to a string or a stream), ('name', str) for a name (a
+    check box's state), else None. An /AA dictionary's /V is an action, not
+    a value: a match that reads as neither is passed over."""
+    for m in _PDF_FORM_V_RE.finditer(head):
+        k = m.end()
+        lead = head[k:k + 1]
+        if lead == b'/':
+            return 'name', _PDF_FORM_NAME_RE.match(head, k).group(1).decode('latin-1')
+        if lead in (b'(', b'<'):
+            return 'text', _pdf_form_str(head, k)[0]
+        target = objs.get(int(head[k:k + 12].split()[0]))
+        if target is None:
+            continue
+        if _PDF_FORM_HEAD_RE.search(target):
+            stream = _pdf_stream(target)
+            if stream is not None:
+                return 'text', _pdf_form_text(stream)
+            continue
+        t = target.lstrip()
+        if t[:1] == b'(' or (t[:1] == b'<' and t[:2] != b'<<'):
+            return 'text', _pdf_form_str(t, 0)[0]
+        if t[:1] == b'/':
+            return 'name', _PDF_FORM_NAME_RE.match(t).group(1).decode('latin-1')
+    return None
+
+
+def _pdf_form_fields(pdf):
+    """The fields of a PDF's fillable form, one dict per terminal field or
+    widget: 'name' (its /T and its parents', dotted), 'type' (Tx, Btn, Ch),
+    'value' (the text typed or chosen; None for a button), 'on' (a check box
+    that is ticked), 'rect' (x0, y0, x1, y1 on its page) and 'page' (the
+    page's index; None when the widget names none). What a form holds is not
+    in the page's text: the page readers see only the printed form. Only a
+    field a page shows is given: a publisher can take a field off the pages
+    (Monmouth County takes the owner's name, phone and e-mail off) and leave
+    its object, value and all, in the file."""
+    objs, catalog = _pdf_form_objects(pdf)
+    pages, rooted = _pdf_form_pages(objs, catalog)
+    order = {num: i for i, num in enumerate(pages)}
+    on_page = {}
+    for num, idx in order.items():
+        m = _PDF_FORM_ANNOTS_RE.search(objs.get(num) or b'')
+        if not m:
+            continue
+        arr = m.group(1)
+        if arr[:1] != b'[':
+            arr = objs.get(int(arr.split()[0])) or b''
+        for ref in _PDF_REF_RE.findall(arr):
+            on_page.setdefault(int(ref), idx)
+    nodes = {}
+    for num, body in objs.items():
+        cut = _PDF_FORM_HEAD_RE.search(body)
+        head = body[:cut.start()] if cut else body
+        t = _PDF_FORM_T_RE.search(head)
+        parent = _PDF_FORM_PARENT_RE.search(head)
+        if not t and not (parent and b'/Widget' in head):
+            continue
+        ftype = _PDF_FORM_FT_RE.search(head)
+        state = _PDF_FORM_AS_RE.search(head)
+        rect = _PDF_FORM_RECT_RE.search(head)
+        page = _PDF_FORM_PAGE_RE.search(head)
+        try:
+            box = tuple(float(v) for v in rect.groups()) if rect else None
+        except ValueError:
+            box = None
+        nodes[num] = {
+            't': _pdf_form_str(head, t.end())[0] if t else None,
+            'parent': int(parent.group(1)) if parent else None,
+            'head': head,
+            'ft': ftype.group(1).decode('latin-1') if ftype else None,
+            'as': state.group(1).decode('latin-1') if state else None,
+            'rect': box,
+            'page': order.get(int(page.group(1))) if page else on_page.get(num),
+            'kids': b'/Kids' in head,
+        }
+
+    def chain(num):
+        seen = []
+        while num in nodes and num not in seen:
+            seen.append(num)
+            num = nodes[num]['parent']
+        return seen
+
+    fields = []
+    for num, node in nodes.items():
+        if node['kids'] or (rooted and num not in on_page):
+            continue
+        up = chain(num)
+        ftype = next((nodes[k]['ft'] for k in up if nodes[k]['ft']), None)
+        if not ftype:
+            continue                         # a markup annotation, not a field
+        # A value is read only for a field the pages show: one taken off them
+        # is never decoded.
+        value = next((v for v in (_pdf_form_value(nodes[k]['head'], objs) for k in up) if v), None)
+        on = None
+        if ftype == 'Btn':
+            if node['as'] is not None:
+                on = node['as'] != 'Off'
+            else:
+                on = bool(value) and value[0] == 'name' and value[1] != 'Off'
+        fields.append({
+            'name': '.'.join(nodes[k]['t'] for k in reversed(up) if nodes[k]['t'] is not None),
+            'type': ftype,
+            'value': value[1] if value and value[0] == 'text' and ftype != 'Btn' else None,
+            'on': on, 'rect': node['rect'], 'page': node['page'],
+        })
+    return fields
+
+
+MONM_BOX_RE = re.compile(r'^Check Box (\d+)\.(\d+)(?:\.\d+)?$')
+MONM_REMARK_FIELD_RE = re.compile(
+    r'^(?:Text\d+(?:\.\d+)+|\d+|NJAC 824Row\d+'
+    r'|REMARKS R\s+Repeat violation from previous inspectionRow\d+|Item NoRow\d+|RemarksRow\d+)$')
+MONM_POOL_FIELDS = ('FACILITY', 'pH Value', 'Chlorine')
+# Why a file is not a food report: the words the fetcher counts them by.
+MONM_POOL_WHY = 'a pool form'
+MONM_SCAN_WHY = 'no form fields (a scan or a flattened form)'
+# A pool inspection typed on the food form (it cites the bathing code), and
+# a visit before a place may open, typed on a form with no Activity Type.
+MONM_POOL_WORDS_RE = re.compile(r'\bN\.?\s?J\.?\s?A\.?\s?C\.?\s*8\s*:\s*26\b|\bswimming\s+pool\b', re.I)
+MONM_PREOP_WORDS_RE = re.compile(
+    r'\bpre-?\s?op(?:erational|ening)?\b'
+    r'|\b(?:good|ok(?:ay)?|approved?|approval|cleared|permission)\s+to\s+(?:re-?)?open\b'
+    r'|\b(?:can\s?not|may\s+not|not\s+(?:approved|permitted|allowed)\s+to)\s+open\b'
+    r'|\bplan\s+review\b|\bfinal\s+(?:inspection|walk[- ]?through)\b', re.I)
+# The form's risk-factor items (1-24) carry five boxes each: IN, OUT, N.O.,
+# N/A and COS; its good-retail-practice items (25-52) two: OUT and COS.
+MONM_RISK_ITEMS = 24
+MONM_ITEMS = 52
+MONM_MONTHS = {m[:3].lower(): i for i, m in enumerate(
+    ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+     'September', 'October', 'November', 'December'), 1)}
+_MONM_DATE_NUM_RE = re.compile(r'^\s*(\d{1,2})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(\d{4}|\d{2})\s*$')
+_MONM_DATE_WORD_RE = re.compile(
+    r'^\s*([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*,?\s*(\d{4})\s*$')
+
+
+def _monm_date(text):
+    """A report's or a list row's date as YYYY-MM-DD: 'M/D/YYYY' (a two-digit
+    year is this century's) or 'April 2nd 2026'. '' for anything else: a
+    date typed '4/6/202' is no date."""
+    text = str(text or '')
+    m = _MONM_DATE_NUM_RE.match(text)
+    if m:
+        mo, d, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        y += 2000 if y < 100 else 0
+    else:
+        m = _MONM_DATE_WORD_RE.match(text)
+        mo = MONM_MONTHS.get(m.group(1)[:3].lower()) if m else None
+        if not mo:
+            return ''
+        d, y = int(m.group(2)), int(m.group(3))
+    try:
+        return datetime(y, mo, d).strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _monm_activity(text):
+    """The form's Activity Type as one of 'initial', 'reinspection', 'preop',
+    'complaint' or '' (blank, or a word the reader does not know)."""
+    t = re.sub(r'[^a-z]', '', str(text or '').lower())
+    if t.startswith('re'):
+        return 'reinspection'
+    if t.startswith('pre'):
+        return 'preop'
+    if 'complaint' in t:
+        return 'complaint'
+    if t.startswith(('initial', 'routine')):
+        return 'initial'
+    return ''
+
+
+def _monm_evaluation(text):
+    """The form's or the list's rating as the county words it, or ''."""
+    t = re.sub(r'[^a-z]', '', str(text or '').lower())
+    if t.startswith('condition'):
+        return 'Conditionally Satisfactory'
+    if t.startswith('unsat'):
+        return 'Unsatisfactory'
+    if t.startswith('satis'):
+        return 'Satisfactory'
+    return ''
+
+
+def _monm_report(pdf):
+    """Read one report PDF's form. Returns (report, '') or (None, why not).
+
+    report: 'family' ('grid', 'short' or 'narrative'), 'date' (YYYY-MM-DD or
+    ''), 'activity', 'evaluation', 'zip', 'out' and 'cos' (the form items
+    whose OUT and COS boxes are ticked), 'marked' (items with any box
+    ticked) and 'rows': the remarks table as (item cell, citation cell,
+    words cell) in reading order. The owner's, the inspector's and the
+    health officer's names, the phone number and the e-mail address are
+    fields of their own and are never read."""
+    try:
+        fields = _pdf_form_fields(pdf)
+    except Exception as e:                   # a damaged file must not stop a run
+        return None, f'an unreadable PDF ({type(e).__name__})'
+    if not fields:
+        return None, MONM_SCAN_WHY
+    by = {}
+    for f in fields:
+        by.setdefault(f['name'], f)
+    if any(name in by for name in MONM_POOL_FIELDS):
+        return None, MONM_POOL_WHY
+
+    def text(*names):
+        for name in names:
+            value = (by.get(name) or {}).get('value')
+            if value and value.strip():
+                return value.strip()
+        return ''
+
+    marks = defaultdict(set)
+    boxes = 0
+    for f in fields:
+        m = MONM_BOX_RE.match(f['name'])
+        if m:
+            boxes += 1
+            if f['on']:
+                marks[int(m.group(1))].add(int(m.group(2)))
+    if any(name.startswith('NJAC 824Row') for name in by):
+        family = 'short'
+    elif any(name.startswith('RemarksRow') for name in by):
+        family = 'narrative'
+    elif boxes >= 100:
+        family = 'grid'
+    else:
+        return None, 'a form the reader does not know'
+    out, cos = set(), set()
+    for item, ticked in marks.items():
+        if not 1 <= item <= MONM_ITEMS:
+            continue
+        risk = item <= MONM_RISK_ITEMS
+        if (2 if risk else 1) in ticked:
+            out.add(item)
+        if (5 if risk else 2) in ticked:
+            cos.add(item)
+    cells = [f for f in fields
+             if f['type'] == 'Tx' and f['rect'] and (f['value'] or '').strip()
+             and MONM_REMARK_FIELD_RE.match(f['name'])]
+    cells.sort(key=lambda f: (99 if f['page'] is None else f['page'], -f['rect'][1], f['rect'][0]))
+    rows = []
+    for f in cells:
+        x0, y0, x1, y1 = f['rect']
+        mid = (y0 + y1) / 2
+        if not rows or rows[-1]['page'] != f['page'] or abs(rows[-1]['y'] - mid) >= 4:
+            rows.append({'page': f['page'], 'y': mid, 'item': '', 'cite': '', 'words': ''})
+        if family == 'short':
+            col = 'cite' if x0 < 77 else 'words'
+        elif family == 'narrative':
+            col = 'item' if x1 - x0 < 120 else 'words'
+        else:
+            centre = (x0 + x1) / 2
+            col = ('item' if centre < 55 and x1 - x0 < 60
+                   else 'cite' if centre < 105 and x1 - x0 < 80 else 'words')
+        rows[-1][col] = (rows[-1][col] + ' ' + f['value'].strip()).strip()
+    typed = ' '.join(' '.join((r['item'], r['cite'], r['words'])) for r in rows)
+    if MONM_POOL_WORDS_RE.search(typed):
+        return None, MONM_POOL_WHY
+    activity = _monm_activity(text('Activity Type'))
+    if not activity and MONM_PREOP_WORDS_RE.search(typed):
+        activity = 'preop'
+    zip_code = re.search(r'\b(0[78]\d{3})\b', text('Zip Code'))
+    return {
+        'family': family,
+        'date': _monm_date(text('Date', 'Date_af_date')),
+        'activity': activity,
+        'evaluation': _monm_evaluation(text('Evaluation', 'Dropdown2')),
+        'zip': zip_code.group(1) if zip_code else '',
+        'out': out, 'cos': cos, 'marked': len(marks),
+        'rows': [(r['item'], r['cite'], r['words']) for r in rows],
+    }, ''
+
+
+# The remarks table. A row is three cells: the form item's number, the
+# N.J.A.C. 8:24 section cited and the inspector's words. Inspectors fill them
+# every way: all three, the section alone ("4.6c"), words alone under a
+# "Notes" heading typed into the section cell, one long field of many lines.
+# A finding is a row keyed by an item or a section; anything else is a note.
+MONM_LINE_CAPACITY = {'grid': 100, 'short': 95, 'narrative': 75}     # characters a words cell holds before it wraps
+# N.J.A.C. 8:24 section and first paragraph letter -> the form items it is
+# cited under, most common first (counted on the county's own reports that
+# number both). The first candidate the report marks or numbers is taken.
+MONM_CITE_ITEMS = {
+    '2.1b': (2,), '2.3b': (5, 4), '2.3f': (4,), '2.3g': (6,), '2.4c': (33,), '3.1': (27,),
+    '3.2f': (11,), '3.2q': (10,), '3.2r': (10, 26), '3.3': (27, 12),
+    '3.3a': (8, 28), '3.3c': (27, 12), '3.3e': (16,), '3.3f': (17,), '3.3h': (13, 27), '3.3i': (27,),
+    '3.3j': (13, 27),
+    '3.3k': (42,), '3.3m': (30,), '3.3q': (27,), '3.3s': (27,), '3.3t': (27,), '3.3z': (27, 13),
+    '3.4d': (10,), '3.4e': (10,), '3.4g': (20, 21), '3.5c': (37,), '3.5d': (18, 19), '3.5f': (17, 21), '3.5g': (22,), '3.5h': (23,),
+    '3.6': (26,), '3.6b': (26,), '3.6c': (26,), '3.6d': (26,), '4.1j': (40,), '4.2c': (34, 35, 41),
+    '4.3b': (50,),
+    '4.2h': (40, 44), '4.5': (40,), '4.5a': (40,), '4.5c': (40,), '4.6': (44,), '4.6a': (14,),
+    '4.6b': (44,), '4.6c': (44,), '4.6d': (14,), '4.6k': (14,), '4.7a': (14,), '4.7c': (14,),
+    '4.8a': (45,), '4.8h': (14, 45), '4.8j': (14, 45), '4.8k': (45,), '4.8l': (45,), '4.9h': (45,),
+    '4.9i': (45, 14), '4.9j': (14, 45), '4.9k': (14, 45), '4.11e': (42, 43),
+    '5.2a': (46,), '5.2g': (46,), '5.4': (47, 49), '5.5': (51,), '5.5m': (51,), '5.5o': (51,),
+    '6.2a': (49,), '6.2c': (49,), '6.2d': (51,), '6.2f': (49,), '6.2k': (32,), '6.2m': (32,), '6.2n': (32,),
+    '6.5a': (49,), '6.5b': (51, 49), '6.5d': (50, 51), '6.5e': (44,), '6.5f': (51,), '6.5j': (51,),
+    '6.5k': (32,),
+    '6.6': (49,), '6.6b': (48,), '6.6d': (48,), '6.6g': (48,), '6.6k': (48,), '6.7': (7, 48, 6),
+    '6.7a': (6,), '6.7d': (6, 7), '6.7e': (7,), '6.7i': (7,),
+    '6.7j': (7,), '6.7k': (7,), '6.7m': (52,), '6.7n': (6,), '6.7o': (6,), '6.7q': (6,), '6.8': (7, 6),
+    '7.2c': (31,), '7.2d': (31,), '7.2f': (31,), '8.12': (52,),
+}
+MONM_SECTION_ITEMS = {                 # a paragraph the table above does not know: its section's usual item
+    '2.1': 2, '2.3': 4, '3.2': 9, '3.3': 27, '3.4': 15, '3.5': 17, '3.6': 26, '4.1': 40, '4.2': 40,
+    '4.5': 40, '4.6': 44, '4.7': 14, '4.8': 45, '4.9': 45, '4.11': 43, '5.1': 25, '5.2': 46, '5.3': 46,
+    '5.4': 47, '5.5': 51, '6.1': 49, '6.2': 49, '6.3': 50, '6.5': 51, '6.6': 49, '6.7': 7, '7.1': 31,
+    '7.2': 31,
+}
+# What ships for a cited item the inspector wrote nothing under: the form's
+# title in plain words. The pest item ships in the wording jev_reader's
+# CITED_PEST_ITEM_TITLES registers (pest chip, no F from a title) and no
+# other title names a pest, sewage or backflow.
+MONM_ITEM_TITLES = {
+    1: 'Person in charge did not demonstrate knowledge of food safety',
+    2: 'No certified food protection manager',
+    3: 'Ill or injured food workers not restricted or excluded',
+    4: 'Hands not washed when required',
+    5: 'Handwashing not done properly',
+    6: 'Handwashing sinks missing, blocked or not convenient',
+    7: 'Handwashing sink without warm water, soap or hand drying',
+    8: 'Bare hand contact with ready-to-eat food',
+    9: 'Food, ice or water not from an approved source, or records missing',
+    10: 'Shellfish or seafood records, storage or handling not in compliance',
+    11: 'Food received above the required temperature',
+    12: 'Raw meats or raw eggs not separated from ready-to-eat food',
+    13: 'Food not protected from contamination',
+    14: 'Food contact surfaces not properly cleaned and sanitized',
+    15: 'Food not cooked to a safe temperature',
+    16: 'Pasteurized eggs not used in raw or undercooked egg dishes',
+    17: 'Cold food not held at 41°F or below',
+    18: 'Food not cooled fast enough',
+    19: 'Food made from room-temperature ingredients not cooled fast enough',
+    20: 'Food not reheated properly',
+    21: 'Hot food not held at 135°F or above',
+    22: 'Time as a public health control not followed',
+    23: 'Specialized processing not approved or not done properly',
+    24: 'Highly susceptible population rules not followed',
+    25: 'Hot or cold water not available, or low pressure',
+    26: 'Food not properly labeled',
+    27: 'Food not protected from contamination during preparation, storage or display',
+    28: 'Utensils or gloves not provided or not used properly',
+    29: 'Raw fruits and vegetables not washed before serving',
+    30: 'Wiping cloths not properly used or stored',
+    31: 'Toxic substances not properly identified, stored or used',
+    32: 'Insects, rodents, and animals not present',
+    33: 'Personal cleanliness not maintained (fingernails, jewelry, clothing, hair restraint)',
+    34: 'Food thermometer not provided or not calibrated',
+    35: 'Thin-probe thermometer not provided',
+    36: 'Frozen food not kept frozen',
+    37: 'Frozen food not properly thawed',
+    38: 'Plant food for hot holding not cooked to 135°F',
+    39: 'Cooling methods or equipment not adequate',
+    40: 'Equipment not in good repair or not properly installed or maintained',
+    41: 'Refrigerator thermometers not provided',
+    42: 'In-use utensils not properly stored',
+    43: 'Utensils, single-service items, equipment or linens not properly stored or handled',
+    44: 'Food or non-food contact surfaces not cleanable or not properly used',
+    45: 'Warewashing facilities or sanitizer test strips not in compliance',
+    46: 'Plumbing not properly installed or in poor repair',
+    47: 'Wastewater properly disposed',
+    48: 'Toilet facilities not adequate, maintained, supplied or clean',
+    49: 'Floors, walls or ceilings not properly built or maintained',
+    50: 'Ventilation, lighting or designated areas not adequate',
+    51: 'Premises, garbage or cleaning equipment not properly maintained',
+    52: 'Required signs not posted',
+}
+MONM_CERT_LINE = ('Food protection manager certificate not available, not current or expired '
+                  'at the time of inspection.')
+MONM_TIER_RANK = {'core': 1, 'priority_foundation': 2, 'priority': 3}
+MONM_WASTEWATER_ITEM = 47
+# A row that only names where the inspector was standing ("Kitchen:", "Bar
+# area") heads the rows after it and is no line of its own.
+MONM_AREA_WORDS = frozenset(
+    'kitchen kitchens bar bars area areas counter counters room rooms storage basement front rear back '
+    'restroom restrooms bathroom bathrooms dining patron patrons prep service deli bakery walk-in walkin '
+    'cooler freezer line main upstairs downstairs of the house and floor outside concession snack stand '
+    'pantry dish warewashing station seafood meat produce dairy department employee employees customer '
+    'customers ladies mens womens men women unisex public staff lower upper level exterior interior '
+    'cafeteria lobby garage dumpster general facility side'.split())
+_MONM_HEADING_RE = re.compile(r'^\W*(?:notes?|violations?|comments?|observations?|remarks?)\W*$', re.I)
+_MONM_HEADING_LEAD_RE = re.compile(r'^\W*notes?\s*[:\-]\s*(?=\S)', re.I)
+_MONM_BULLET_RE = re.compile(r'^[\s\-*•·>#.]*$')
+_MONM_COS_CELL_RE = re.compile(r'^\W*(?:cos|corrected(?: on[- ]?site)?)\W*$', re.I)
+_MONM_ITEM_NUM_RE = re.compile(r'(?<![\d.])(\d{1,2})(?!\d|\.\d)')
+_MONM_ITEM_CELL_RE = re.compile(r'^#?\s*(\d{1,2})\.?$')
+_MONM_CITE_RE = re.compile(
+    r'(?:8\s*[:.]\s*24\s*-\s*)?(?<![\d.])(\d{1,2})\.(\d{1,2})(?!\d)\s*\(?\s*([a-z])?(?![a-z])', re.I)
+_MONM_LEAD_CITE_RE = re.compile(
+    r'^\s*(?:N\.?J\.?A\.?C\.?\s*)?8\s*[:.]\s*24\s*-\s*(\d{1,2})\.(\d{1,2})\s*(?:\(\s*([a-z])\s*\))?'
+    r'(?:\s*\(\s*\d+\s*\))?[\s:;,.\-]*', re.I)
+_MONM_END_PUNCT_RE = re.compile(r'[.!?:;]["\')\]]*$')
+_MONM_LEAD_BULLET_RE = re.compile(r'^[\s\-–—*•·>]+')
+
+
+def _monm_cites(text):
+    """The N.J.A.C. 8:24 citations in a cell as keys like '3.5f' (section
+    and first paragraph letter)."""
+    out = []
+    for m in _MONM_CITE_RE.finditer(text):
+        sec, sub = int(m.group(1)), int(m.group(2))
+        if not 1 <= sec <= 10 or (sec, sub) == (8, 24):
+            continue
+        key = f'{sec}.{sub}{(m.group(3) or "").lower()}'
+        if key not in out:
+            out.append(key)
+    return out
+
+
+def _monm_key_cell(text, cite_cell=False):
+    """(items, citations, a heading?, corrected on site?) of one of a row's
+    two narrow cells. The item cell holds form item numbers ('14', '6/7'),
+    sometimes a citation; the citation cell a citation, sometimes a bare
+    item number, a 'Notes' heading, a bullet or 'COS'."""
+    t = ' '.join(str(text or '').split())
+    if not t or _MONM_BULLET_RE.match(t):
+        return [], [], False, False
+    if _MONM_HEADING_RE.match(t):
+        return [], [], True, False
+    if _MONM_COS_CELL_RE.match(t):
+        return [], [], False, True
+    if cite_cell:
+        m = _MONM_ITEM_CELL_RE.match(t)
+        if m and 1 <= int(m.group(1)) <= MONM_ITEMS:
+            return [int(m.group(1))], [], False, False
+        return [], _monm_cites(t), False, False
+    items = list(dict.fromkeys(int(n) for n in _MONM_ITEM_NUM_RE.findall(t) if 1 <= int(n) <= MONM_ITEMS))
+    return (items, [], False, False) if items else ([], _monm_cites(t), False, False)
+
+
+def _monm_subrows(rows):
+    """The remarks table's rows as sub-rows in reading order: a words cell
+    of several lines is a sub-row a line ('solo': such lines are never
+    joined to their neighbours; 'cell' numbers the row a sub-row came
+    from), a heading is a sub-row of its own
+    ({'heading': True}), and a citation typed before the words
+    ('8:24-4.6(c) ...') is moved to the sub-row's citations. Item numbers
+    are never read out of the words."""
+    out = []
+    for cell, (item_cell, cite_cell, words_cell) in enumerate(rows):
+        i_items, i_cites, i_head, i_cos = _monm_key_cell(item_cell)
+        c_items, c_cites, c_head, c_cos = _monm_key_cell(cite_cell, cite_cell=True)
+        items = list(dict.fromkeys(i_items + c_items))
+        cites = list(dict.fromkeys(i_cites + c_cites))
+        cos = i_cos or c_cos
+        if i_head or c_head:
+            out.append({'heading': True})
+        lines = [' '.join(part.split()) for part in re.split(r'[\r\n]+', str(words_cell or ''))]
+        lines = [part for part in lines if part]
+        if not lines:
+            if items or cites or cos:
+                out.append({'items': items, 'cites': cites, 'cos': cos, 'words': '', 'solo': False,
+                            'cell': cell})
+            continue
+        solo = len(lines) > 1
+        for n, line in enumerate(lines):
+            row = {'items': items if n == 0 else [], 'cites': list(cites) if n == 0 else [],
+                   'cos': cos and n == 0, 'words': line, 'solo': solo, 'cell': cell}
+            keyed = bool(row['items'] or row['cites'])
+            if _MONM_HEADING_RE.match(line):
+                if keyed or row['cos']:
+                    out.append(dict(row, words=''))
+                out.append({'heading': True})
+                continue
+            if not keyed:
+                m = _MONM_HEADING_LEAD_RE.match(line)
+                if m:
+                    out.append({'heading': True})
+                    row['words'] = line[m.end():]
+            m = _MONM_LEAD_CITE_RE.match(row['words'])
+            if m and 1 <= int(m.group(1)) <= 10:
+                key = f'{int(m.group(1))}.{int(m.group(2))}{(m.group(3) or "").lower()}'
+                if key not in row['cites']:
+                    row['cites'].append(key)
+                row['words'] = row['words'][m.end():].strip()
+            out.append(row)
+    return out
+
+
+def _monm_area_heading(words):
+    """True for a short row that only names a part of the building."""
+    tokens = re.findall(r"[A-Za-z][A-Za-z'\-]*", words)
+    if not tokens or len(tokens) > 4 or re.search(r'\d', words):
+        return False
+    if all(t.lower().replace("'", '') in MONM_AREA_WORDS for t in tokens):
+        return True
+    return (words.rstrip().endswith((':', '-', '\u2013', '\u2014'))
+            and any(t.lower() in MONM_AREA_WORDS for t in tokens))
+
+
+def _monm_quote_open(parts):
+    """True while an entry that opens on a quotation mark (rule text the
+    inspector pasted) has not closed it."""
+    text = _MONM_LEAD_BULLET_RE.sub('', ' '.join(parts))
+    if text[:1] not in '"\u201c':
+        return False
+    return text.count('"') % 2 == 1 or text.count('\u201c') > text.count('\u201d')
+
+
+def _monm_quote_closed(parts):
+    """True for an entry that is rule text in quotation marks, opened and
+    closed: the row after it starts something new, however full the
+    quotation left its last line."""
+    text = _MONM_LEAD_BULLET_RE.sub('', ' '.join(parts)).rstrip()
+    return text[:1] in '"\u201c' and text[-1:] in '"\u201d' and not _monm_quote_open(parts)
+
+
+# A remark that reports something in order: no pests seen, papers shown, a
+# sink equipped with soap, readings outside the danger zone. Inspectors who
+# list their item numbers first and write everything into one block under
+# them mix such remarks with the write-ups ("no pests observed at time of
+# inspection" stood under a sanitizer test strip item on four reports).
+_MONM_NO_PESTS_SEEN_RE = re.compile(
+    r"\bno\s+(?:(?:observations?|evidence|signs?|presence|sightings?|indications?)\s+of\s+)?pests?\b"
+    r"|\bpests?\s+(?:were\s+|was\s+|are\s+|is\s+)?not\s+(?:observed|seen|found|noted|present)\b", re.I)
+_MONM_PAPERS_SHOWN_RE = re.compile(
+    r"\b(?:documentation|documents?|records?|reports?|invoices?|logs?|tags?|labels?)\b"
+    r"[^.;]{0,60}\b(?:presented|provided|available|reviewed|on[- ](?:site|file|hand))\b", re.I)
+_MONM_SUPPLIED_RE = re.compile(r"\b(?:equipped|provided|stocked|supplied)\s+with\b", re.I)
+_MONM_READING_RE = re.compile(
+    r"(?<![\d.])(-?\d{1,3})(?:\.\d+)?\s*(?:[°º]\s*F?|deg(?:rees?)?\.?(?:\s*F\b)?|F\b)", re.I)
+_MONM_LABEL_RE = re.compile(r"^\W*(?:[A-Za-z][A-Za-z'\-]*\s*){1,3}:\s*$")
+
+
+def _monm_in_order(words):
+    """True for a remark that cannot be the write-up of a cited item: a
+    standard sentence, a label ("Complaint:"), or one that names nothing
+    wrong and says no pests were seen, papers were shown, something is
+    equipped with what it needs, or gives readings all outside 42-134 F
+    (water temperatures aside)."""
+    if _MONM_LABEL_RE.match(words):
+        return True
+    text, _, why = _monm_words(words)
+    if not text:
+        # A certificate holder's row or pasted rule text is its item's: the
+        # item takes it and ships its title. A standard sentence is nobody's.
+        return why not in ('dropped', 'rule')
+    rest = _MONM_NO_PESTS_SEEN_RE.sub(' ', text)
+    if NOTE_DEFECT_RE.search(rest):
+        return False
+    temps = [int(m.group(1)) for m in _MONM_READING_RE.finditer(rest)]
+    if any(41 < t < 135 for t in temps) and not re.search(r'\bwater\b', rest, re.I):
+        return False
+    return bool(rest != text or temps or _MONM_PAPERS_SHOWN_RE.search(rest)
+                or _MONM_SUPPLIED_RE.search(rest))
+
+
+def _monm_entries(subrows, family):
+    """Sub-rows -> entries: {'finding', 'items', 'cites', 'parts', 'cos',
+    'section'}. A sub-row keyed by an item or a citation starts a finding;
+    keyed sub-rows with no words wait for the words-only sub-rows after
+    them: the lines of a several-line cell go to them in step, a line a
+    sub-row (the inspector listed the numbers, then wrote the write-ups as
+    one block), a one-line cell to all of them, and the first remark that
+    reports something in order (_monm_in_order) ends the wait, each sub-row
+    still waiting shipping its item's title. A words-only sub-row continues
+    the one before only when that one ran to the cell's edge with no end
+    punctuation and is no closed quotation (or this one starts in lower
+    case, on a report whose inspector does not write that way), lists what
+    a finding's ':' announced, or sits inside a quotation the entry opened
+    and has not closed; else it is a note. A keyed sub-row continues the
+    finding above it only when its words start in lower case, it is the
+    report's one keyed sub-row that does, and the row above ran to the
+    cell's edge with no end punctuation: one write-up typed across two
+    numbered rows, a finding under both rows' items. 'section' is 'notes'
+    after a Notes heading, 'findings' before it and again after the next
+    keyed sub-row."""
+    capacity = MONM_LINE_CAPACITY.get(family, 100)
+    worded = [r for r in subrows if r.get('words')]
+    lower_style = (len(worded) >= 3
+                   and 2 * sum(1 for r in worded if r['words'][:1].islower()) > len(worded))
+    keyed_lower = sum(1 for r in worded if (r['items'] or r['cites']) and r['words'][:1].islower())
+    entries, pending = [], []
+    state = {'cur': None, 'prev': None, 'section': 'findings'}
+
+    def flush():
+        for row in pending:
+            entries.append({'finding': True, 'items': list(row['items']), 'cites': list(row['cites']),
+                            'parts': [], 'cos': row['cos'], 'section': 'findings'})
+        del pending[:]
+
+    for row in subrows:
+        if row.get('heading'):
+            # A heading right under item numbers with no words opens no notes
+            # section: what follows is most often their write-ups, which then
+            # ship as remarks on the cited items, never counted a second time.
+            waiting = bool(pending)
+            flush()
+            state.update(cur=None, prev=None, section='findings' if waiting else 'notes')
+            continue
+        keyed = bool(row['items'] or row['cites'])
+        words = row['words']
+        if keyed:
+            if words:
+                cur, prev = state['cur'], state['prev']
+                if (not pending and keyed_lower == 1 and words[:1].islower()
+                        and cur is not None and cur['finding'] and prev is not None
+                        and len(prev['words']) >= capacity
+                        and not _MONM_END_PUNCT_RE.search(prev['words'])
+                        and not _monm_quote_closed(cur['parts'])):
+                    cur['parts'].append(words)            # a write-up typed across two numbered rows
+                    cur['items'].extend(i for i in row['items'] if i not in cur['items'])
+                    cur['cites'].extend(c for c in row['cites'] if c not in cur['cites'])
+                    cur['cos'] = cur['cos'] or row['cos']
+                    state.update(prev=row, section='findings')
+                    continue
+                flush()
+                entry = {'finding': True, 'items': list(row['items']), 'cites': list(row['cites']),
+                         'parts': [words], 'cos': row['cos'], 'section': 'findings'}
+                entries.append(entry)
+                state.update(cur=entry, prev=row, section='findings')
+            else:
+                pending.append(row)
+                state.update(cur=None, prev=None, section='findings')
+            continue
+        if not words:
+            if row['cos']:
+                if pending:
+                    pending[-1] = dict(pending[-1], cos=True)
+                elif state['cur'] is not None and state['cur']['finding']:
+                    state['cur']['cos'] = True
+            continue
+        if _monm_area_heading(words):
+            state.update(cur=None, prev=None)
+            continue
+        cur, prev = state['cur'], state['prev']
+        if pending:
+            if (row['solo'] and cur is not None and cur.get('step') and prev['cell'] == row['cell']
+                    and words[:1].islower() and not lower_style
+                    and not _MONM_END_PUNCT_RE.search(prev['words'])):
+                cur['parts'].append(words)                # a write-up that wrapped onto the next line
+                state['prev'] = row
+                continue
+            if _monm_in_order(words):
+                flush()
+            else:
+                took = [pending.pop(0)] if row['solo'] else list(pending)
+                if not row['solo']:
+                    del pending[:]
+                entry = {'finding': True,
+                         'items': list(dict.fromkeys(i for r in took for i in r['items'])),
+                         'cites': list(dict.fromkeys(c for r in took for c in r['cites'])),
+                         'parts': [words], 'cos': any(r['cos'] for r in took) or row['cos'],
+                         'section': 'findings', 'step': row['solo']}
+                entries.append(entry)
+                state.update(cur=entry, prev=row)
+                continue
+        bullet = bool(re.match(r'^[\-*•·]', words))
+        joins = False
+        if cur is not None and len(cur['parts']) < 8 and _monm_quote_open(cur['parts']):
+            joins = True
+        elif cur is not None and prev is not None:
+            if bullet:
+                joins = cur['finding'] and cur['parts'][-1].rstrip().endswith(':')
+            elif (not prev['solo'] and not row['solo'] and not _MONM_END_PUNCT_RE.search(prev['words'])
+                  and not _monm_quote_closed(cur['parts'])):
+                joins = (len(prev['words']) >= capacity
+                         or (words[:1].islower() and not lower_style))
+        if joins:
+            cur['parts'].append(words)
+            cur['cos'] = cur['cos'] or row['cos']
+            state['prev'] = row
+            continue
+        entry = {'finding': False, 'items': [], 'cites': [], 'parts': [words], 'cos': row['cos'],
+                 'section': state['section']}
+        entries.append(entry)
+        state.update(cur=entry, prev=row)
+    flush()
+    return entries
+
+
+# What the inspectors type for "corrected on site" and "repeat violation",
+# measured over every remark line of the county's reports: 'COS' before,
+# after or inside the words, '(R)' and a leading 'R - '.
+_MONM_COS_LEAD_RE = re.compile(r'^\(?\s*cos\s*\)?(?![a-z])[\s\-–—.,:&]*', re.I)
+_MONM_COS_TAIL_RE = re.compile(r'[\s\-–—.,(/]*\bcos\b[\s.)]*$', re.I)
+_MONM_COS_INNER_RE = re.compile(r'\(\s*cos\s*\)|\bcos\b', re.I)
+_MONM_SAYS_COS_RE = re.compile(r'\bcorrected\s+on[- ]?site\b', re.I)
+_MONM_REPEAT_LEAD_RE = re.compile(r'^R\s*[\-–—:]\s+')
+_MONM_REPEAT_MARK_RE = re.compile(r'\(\s*r\s*\)', re.I)
+_MONM_QUOTED_RE = re.compile(r'["“][^"“”]*["”]')
+_MONM_RULE_WORDS_RE = re.compile(r'\b(?:shall|as\s+follows|may\s+not|means)\b', re.I)
+# The county's standard sentences: the placard issued, pointers to another
+# page, the correct-immediately and summons warnings, re-inspection
+# scheduling. Each is a whole sentence; the words around it stay.
+MONM_BOILER_RE = re.compile(
+    r'^\W*(?:'
+    r'(?:a\s+)?(?:conditionally\s+)?satisfactory(?:\s+(?:placard|rating|evaluation|card))?'
+    r'(?:\s+(?:was|is|has been|will be|to be))?(?:\s+(?:issued|posted|given|awarded))?'
+    r'(?:\s+(?:at this time|today|at time of inspection|at the time of inspection))?'
+    r'|see\s+(?:page|pg)\.?\s*#?\s*\d*\s*(?:for\s+(?:additional\s+|more\s+|further\s+)?(?:notes?|comments?|violations?))?'
+    r'|see\s+(?:attached|next page|notes?(?:\s+(?:below|above|on\s+(?:page|pg)\.?\s*\d+))?|additional notes?)'
+    r'|(?:please\s+)?correct\s+(?:all\s+)?(?:the\s+)?above\s+violations?(?:\(s\))?\s*(?:immediately|asap|as soon as possible)?'
+    r'|all\s+violations\s+(?:shall|must|should|are to)\s+be\s+corrected\b.*'
+    r'|(?:otherwise\s+)?summons(?:es)?(?:\s+(?:would|will|may|shall)\s+be\s+issued)?'
+    r'|(?:a\s+)?re-?inspection\s+(?:will|shall|is to|to)\s+be\s+(?:conducted|scheduled|performed|made|done)\b.*'
+    r'|(?:i|inspector)\s+will\s+return\b.*'
+    r'|(?:re-?)?inspection|violations?|notes?|(?:at\s+(?:the\s+)?time\s+)?of\s+inspection|at\s+(?:the\s+)?time\s+of\s+inspection'
+    r')\W*$', re.I)
+# How a reading was taken, alone on a row: a legend, not a note.
+MONM_LEGEND_RE = re.compile(
+    r"^\W*(?:\*+\s*)?(?:(?:all\s+)?(?:temperatures?|temps?|readings?)\s+(?:were\s+|was\s+)?(?:obtained|taken|measured)\s+)?"
+    r"(?:by\s+means\s+of\s+|using\s+|via\s+|with\s+)?(?:(?:an?\s+|the\s+)?(?:ambient\s+air(?:\s+(?:temperatures?|temps?|readings?))?"
+    r"|temperature\s+prob(?:e|ing)|probing|plate\s+simulating\s+dishwasher\s+tester"
+    r"|inspector'?s\s+(?:probe\s+)?thermometer))\W*$", re.I)
+_MONM_CRED = (r'(?:serve?[\s\-]?safe|learn\s?2\s?serve|food\s+protection\s+manager|cfpm|certificat(?:e|es|ion)s?'
+              r'|national\s+registry|360\s?training)')
+_MONM_CRED_RE = re.compile(r'\b' + _MONM_CRED + r'\b', re.I)
+_MONM_CRED_NAMED_RE = re.compile(
+    r'\b(?:serve?[\s\-]?safe|learn\s?2\s?serve|food\s+(?:protection|safety|handler|manager)|cfpm'
+    r'|national\s+registry|360\s?training)', re.I)
+# A certificate that is not a food worker's: the sentence stays as written.
+_MONM_OTHER_CERT_RE = re.compile(
+    r'\b(?:fire|hood|suppression|extinguishers?|ansul|bonding|grounding|backflow|sea\s?food|fish|shell\s?(?:fish|stock)'
+    r'|compliance|occupancy|insurance|pest|exterminat\w+|grease|boiler|elevator|septic|water|well)\b', re.I)
+_MONM_CRED_DEFECT_RE = re.compile(
+    r'\b(?:no|not|none|unable|without|missing|lacks?|no\s+one|expired)\b[^.;]{0,40}?\b' + _MONM_CRED + r'\b'
+    r'|\b' + _MONM_CRED + r'\b[^.;]{0,40}?(?:\bnot\s+(?:available|posted|provided|current\b|on[- ]?site|present|valid)'
+    r'|\bexpired\b|\bunavailable\b|\bmust\s+be\s+(?:obtained|renewed|provided|emailed))', re.I)
+_MONM_HOLDER_TAIL_RE = re.compile(
+    r'\bexp(?:\.|ires?|iration|iry|iring)?\b|\b\d{1,2}\s*[/\-]\s*\d{1,2}\s*[/\-]\s*\d{2,4}\b'
+    r'|\b\d{1,2}\s*/\s*\d{2,4}\b|\b(?:19|20)\d{2}\b', re.I)
+# A certificate holder's row that names no certificate: a name, an expiry word
+# and a date and nothing else ("<name> | exp: 2/20/2030"). A person's name
+# never ships. A product's, a permit's or a service's expiry is not such a
+# row, and "expired" is a finding, never a holder's row.
+_MONM_EXPIRY = r'exp(?:\.|ires|iration|iry)?(?![A-Za-z])(?:\s+date)?'
+_MONM_DAY = (r'(?:[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{2,4}|\d{1,2}\s*[/\-.]\s*\d{1,2}\s*[/\-.]\s*\d{2,4}'
+             r'|\d{1,2}\s*/\s*\d{2,4}|(?:19|20)\d{2})')
+_MONM_EXPIRY_RE = re.compile(r'\b' + _MONM_EXPIRY, re.I)
+_MONM_HOLDER_ROW_RE = re.compile(
+    r"^\W*(?:\d{1,4}\s+)?(?P<who>[A-Za-z][A-Za-z'.\-]*(?:[\s,]+[A-Za-z][A-Za-z'.\-]*){0,5}?)\s*(?P<bar>[|:,\-–—]*)\s*"
+    r'(?:' + _MONM_EXPIRY + r')\s*[:.\-]?\s*' + _MONM_DAY + r'\W*$', re.I)
+_MONM_NOT_A_HOLDER_RE = re.compile(
+    r'\b(?:milk|formula|foods?|creams?|eggs?|juices?|dairy|cheeses?|yogurts?|meats?|chicken|beef|pork|fish|seafood|deli'
+    r'|salads?|soups?|sauces?|butter|breads?|products?|items?|containers?|bottles?|cans?|cases?|packages?|bags?|box(?:es)?'
+    r'|labels?|stickers?|tags?|dates?|sanitizers?|strips?|kits?|chlorine|quat|licen[sc]es?|permits?|inspections?'
+    r'|certificat(?:e|es|ion)s?|registrations?|contracts?|services?|polic(?:y|ies)|extinguishers?|fire|hood|suppression'
+    r'|ansul|backflow|grease|septic|water|well|pest|the|is|are|was|were|has|have|had|all|no|not|both)\b', re.I)
+# A food worker's certificate named outright: with a date or an expiry word
+# beside it the sentence is a holder's line even where the word
+# "certificate" or "manager" is missing or misspelled.
+_MONM_CRED_EXACT_RE = re.compile(
+    r'\b(?:serve?[\s\-]?safe|learn\s?2\s?serve|food\s+protection|cfpm|national\s+registry|360\s?training)', re.I)
+# An e-mail address typed with a space before or after the @, which the
+# shared contact stripper does not see. The ending must be a real one:
+# "held @ 41F.Cold" is a reading.
+_MONM_SPACED_EMAIL_RE = re.compile(
+    r'[A-Za-z0-9][A-Za-z0-9._%+\-]*\s*@\s*[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.(?:com|org|net|gov|edu|us|info|biz)\b', re.I)
+_MONM_CONTACT_RE = re.compile(r'\[(?:email|phone)\]')
+_MONM_CONTACT_KEEP_RE = re.compile(
+    r'\b(?:must|shall|should|needs?|needed|required?|unable|receipts?|records?|sen[dt]|submit(?:ted)?|provided?'
+    r'|forward(?:ed)?|e-?mailed|due|within|by\s+\d)\b', re.I)
+# The inspector's signature typed into a remarks cell: a title, a licence
+# number and at most a few words.
+_MONM_SIGNATURE_RE = re.compile(
+    r'\bR\.?\s?E\.?\s?H\.?\s?S\b\.?|\bregistered\s+environmental\s+health\s+specialist\b|\bsanitarian\b', re.I)
+# "Inspector <Name> confirmed ...": the name goes, the title stays.
+_MONM_NOT_A_NAME = (
+    r"(?!(?:Thermometer|Probe|Notes?|Comments?|Observed|Noted|Confirmed|Verified|Found|Stated|Advised|Will|Was"
+    r"|Has|Had|Did|Also|Report|Visit|Present|Used|On|At|In|To|And|Of|The|Is|Returned|Arrived|Spoke|Explained"
+    r"|Reviewed|Discussed|Requested|Issued|Checked|Conducted|Performed|Took|Gave|Left|Called|Sent|Informed"
+    r"|Instructed|Educated|Provided|Recommended|Received|Witnessed|Measured|Tested|Asked|Told|Met|Saw|Can"
+    r"|Could|May|Must|Shall|Should|Would|For|From|With|Not|No)\b)")
+_MONM_INSPECTOR_NAME_RE = re.compile(
+    r"\b((?i:inspector))\s+" + _MONM_NOT_A_NAME + r"[A-Z][a-z'\-]{2,}\b"
+    r"(?:\s+" + _MONM_NOT_A_NAME + r"[A-Z][a-z'\-]{2,}\b)?")
+# "current owner: <Name>, phone: [phone]": the name and the contact go, the
+# role stays. A status after the label ("Manager: Not present") is no name.
+_MONM_ROLE_NAME_RE = re.compile(
+    r"\b((?i:(?:current|new|previous|former|prior)\s+[a-z]+|owner|operator|manager|proprietor|contact|licensee"
+    r"|tenant|person\s+in\s+charge|pic)s?)\s*[:=]\s*"
+    r"(?!(?:Not|None|No|Yes|Present|Absent|Unknown|Available|Unavailable|Same|See|On|Off|Is|Was|Has|Will|Did"
+    r"|Could|Unable|Stated|Advised|Informed|Aware|Trained|Certified|Knowledgeable|Demonstrated|Per|The|A|An)\b)"
+    r"(?:(?:Mr|Mrs|Ms|Dr)\.?\s+)?[A-Z][a-z'\-]+(?:\s+[A-Z]\.?(?![A-Za-z]))?(?:\s+[A-Z][a-z'\-]+){0,2}"
+    r"(?:\s*,?\s*(?i:phone|tel|cell|e-?mail)\s*[:#]?\s*\[(?:phone|email)\])?")
+_MONM_ROLE_WORD_RE = re.compile(
+    r'\b(?:general|assistant|kitchen|store|bar|shift|current|new|previous|former|prior|owner|operator|manager'
+    r'|proprietor|contact|licensee|tenant|person\s+in\s+charge|pic)s?\b', re.I)
+# A note that is only capitalized words: a heading, or a name on a row of its
+# own. It ships when all but one of its words are the form's own vocabulary
+# ("Cold Holding:", "Main Kitchen"); two or more words from outside it are a
+# person's or a firm's name, which alone on a row says nothing.
+MONM_HEADING_WORDS = MONM_AREA_WORDS | frozenset(
+    'satisfactory conditional conditionally placard issued public utilities routine pest control provided '
+    'readings reading obtained temperatures temperature temps temp ambient probed probe cold hot holding held '
+    'restaurant section church hall food foods drink drinks grill second first third only meat poultry in '
+    'refrigerator refrigeration refrigerators thermapen lunch breakfast dinner building location well see sheet '
+    'sanitization sanitation sanitizer sanitizing cafe cart manager notes note comments comment violations '
+    'violation observations observation inspection reinspection water city municipal sewer septic test strips '
+    'hand sink sinks wash washing three compartment machine dishwasher dish ice equipment items item general '
+    'good retail practices practice risk factors factor interventions summary additional other misc '
+    'miscellaneous cooking cooling reheating thawing receiving date marking labeling labels chemical chemicals '
+    'storage stored thermometers thermometer available provided present posted current valid approved source '
+    'time as health plumbing lighting ventilation garbage refuse toilet facilities physical premises utensils '
+    'linens single use gloves employees hygiene handwashing bare contact ready eat raw cooked '
+    'beverage coffee soda bakery pizza sushi salad sandwich buffet catering take out takeout dining indoor '
+    'outdoor patio deck tent truck trailer mobile unit units walk reach low high boy top bottom left right '
+    'middle center new old not no none all overall ph fee exempt paid'.split())
+_MONM_NAME_SHAPED_RE = re.compile(r"^\W*(?:[A-Z][A-Za-z'\-]*\.?[\s,&/\-]*|and\s+|&\s*){2,6}\W*$")
+# "No evidence of insect or rodent activity was observed": a clean remark on
+# hundreds of reports, which the text rule reads as a pest finding (its
+# evidence words look ahead to the pest word and it has no negation check).
+# Inside such a clause only, the pests named are written 'pests'.
+_MONM_NO_HEAD_RE = re.compile(
+    r'\b(?:no|n0|zero|without|free\s+(?:of|from)|absence\s+of'
+    r'|(?:not|never)\s+(?:been\s+)?(?:observed?|seen?|found|find|noted?|noticed?|detect(?:ed)?|reported))\b', re.I)
+_MONM_TOKEN_RE = re.compile(r"[A-Za-z']+|\S")
+_MONM_PEST_WORDS = (r'(?:insects?|rodents?|vermin|mice|mouse|rats?|roach(?:es)?|cockroach(?:es)?|ants?|maggots?'
+                    r'|larvae?|pests?)')
+_MONM_PEST_WORD_RE = re.compile(_MONM_PEST_WORDS + r'$', re.I)
+_MONM_RULE_PEST_RE = re.compile(
+    r'(?:rodents?|vermin|mice|mouse|rats?|roach(?:es)?|cockroach(?:es)?|ants?|maggots?|larvae?)$', re.I)
+MONM_NO_PEST_FILL = frozenset(
+    'visible visual apparent obvious noticeable current active live alive dead any other new fresh recent further '
+    'significant sign signs evidence indication indications observation observations observed observable noted '
+    'presence sighting sightings trace traces issue issues problem problems concern concerns activity '
+    'infestation infestations harborage of with for from the a an or and nor'.split())
+# Typing slips ("No visisble evidence of inscets or rodents"): a word of six
+# letters or more that is nearly a word of the list counts as that word.
+_MONM_FUZZY_FILL = tuple(sorted(w for w in MONM_NO_PEST_FILL if len(w) >= 6))
+_MONM_FUZZY_PESTS = ('insect', 'insects', 'rodent', 'rodents', 'roaches', 'vermin')
+MONM_FUZZY_CUTOFF = 0.8
+_MONM_PEST_RUN = _MONM_PEST_WORDS + r'(?:\s*(?:/|&|,|\bor\b|\band\b)\s*' + _MONM_PEST_WORDS + r')*'
+_MONM_PEST_NOT_RE = re.compile(
+    r'\b(' + _MONM_PEST_RUN + r')'
+    r'(?=\s+(?:(?:was|were|is|are)\s+)?not\s+(?:observed|found|seen|noted|present|detected|evident)\b)', re.I)
+# "Gap under the rear door, large enough to allow insect or rodent entry",
+# "potential roach food source": a way in or something to eat, not a pest
+# seen, and the text rule reads "observed ... rodent" as one. Inside such a
+# clause the pests named are written 'pests'. A sentence that reports anything
+# seen of a pest (droppings, a nest, activity, one dead or alive) is left as
+# written, and so is a pest that is the subject of what was seen ("holes in
+# which rodents entered").
+_MONM_ROUTE_RE = re.compile(
+    r'\b(?:('
+    r'(?:un)?protect\w*\s+(?:from|against)\s+(?:the\s+)?(?:(?:possible|potential)\s+)?'
+    r'(?:(?:entrance|entry|ingress|intrusion|access)\s+(?:of|by|for)\s+)?'
+    r'|(?:entrance|entry|ingress|intrusion|access)\s+(?:of|by|for)\s+(?:any\s+)?'
+    r'|(?:allow\w*|permit\w*|prevent\w*|preclud\w*|exclud\w*|discourag\w*|attract\w*)\s+'
+    r'(?:the\s+|any\s+)?(?:(?:possible|potential)\s+)?'
+    r'|(?:food|water)\s+sources?\s+(?:for|to)\s+(?:the\s+)?'
+    r'|harbou?rage\s+(?:and\s+food\s+)?(?:for|of)\s+'
+    r'|conditions?\s+for\s+'
+    r')(' + _MONM_PEST_RUN + r')\b'
+    r'(?!\s+(?:(?:was|were|is|are)\s+)?(?:observed|seen|found|present|noted|sighted|crawling|running)\b)'
+    r'|(' + _MONM_PEST_RUN + r')'
+    r'(?=\s+(?:entry|entrance|ingress|harbou?rage|food\s+sources?|to\s+enter|from\s+entering)\b))', re.I)
+_MONM_PEST_SEEN_RE = re.compile(
+    r'\b(?:droppings?|feces|fecal|excreta|gnaw\w*|chew\w*|carcass\w*|nest(?:s|ing)?|dead|live|alive|trapped|'
+    r'caught|sightings?|infest\w*|activity|crawling|running)\b', re.I)
+_MONM_ABBREV = frozenset(
+    'cert certs exp expir no nos approx temp temps mgr dept etc vs st rd ave blvd inc lic reg ref '
+    'sec min max qty wt hr hrs lb lbs oz mr mrs ms dr jr sr'.split())
+
+
+def _monm_sentences(text):
+    """The text split after . ! ? ; where a new sentence starts (not after
+    'cert.', 'exp.', 'approx.' and the like, nor inside a number)."""
+    out, start = [], 0
+    for m in re.finditer(r'[.!?;]+["\')\]]*\s+', text):
+        word = re.search(r"([A-Za-z]+)\W*$", text[start:m.start()])
+        if text[m.start()] == '.' and word and word.group(1).lower() in _MONM_ABBREV:
+            continue
+        out.append(text[start:m.end()].strip())
+        start = m.end()
+    if text[start:].strip():
+        out.append(text[start:].strip())
+    return out
+
+
+def _monm_unquote(text):
+    """(text without the rule text an inspector pasted in quotation marks,
+    cut?). An entry that opens on a quotation mark and quotes a rule is rule
+    text through its last quotation mark (all of it when the quotation never
+    closes); elsewhere a quoted passage of thirty characters or more that
+    reads as a rule goes."""
+    t, cut = text.lstrip(), False
+    if t[:1] in ('"', '\u201c'):
+        end = max(t.rfind('"'), t.rfind('\u201d'))
+        body = t[1:end] if end > 0 else t[1:]
+        if _MONM_RULE_WORDS_RE.search(body):
+            t, cut = (t[end + 1:] if end > 0 else ''), True
+
+    def one(m):
+        nonlocal cut
+        if len(m.group(0)) >= 30 and _MONM_RULE_WORDS_RE.search(m.group(0)):
+            cut = True
+            return ' '
+        return m.group(0)
+    t = _MONM_QUOTED_RE.sub(one, t)
+    return ' '.join(t.split()), cut
+
+
+def _monm_nearly(word, words):
+    """True when a word of six letters or more is one of `words` typed with
+    a slip ('visisble', 'inscets')."""
+    return len(word) >= 6 and any(
+        difflib.SequenceMatcher(None, word, w).ratio() >= MONM_FUZZY_CUTOFF for w in words)
+
+
+def _monm_pest_word(run):
+    """'pest' or 'pests' for a run of pest words the text rule knows, else
+    None (insects and flies alone are left as written)."""
+    words = re.findall(r"[A-Za-z']+", run)
+    named = [w for w in words if _MONM_PEST_WORD_RE.match(w)]
+    if not any(_MONM_RULE_PEST_RE.match(w) for w in named):
+        return None
+    last = named[-1].lower()
+    return 'pests' if last.endswith('s') or last in ('mice', 'vermin', 'larvae') else 'pest'
+
+
+def _monm_no_pests(text):
+    """One sentence with the pests of a NEGATED clause written 'pests' ("No
+    evidence of insect or rodent activity" -> "No evidence of pest
+    activity"). Between the 'no' and the pests only words of a fixed list
+    may stand, so "no soap at the hand sink, mouse droppings behind it"
+    is not touched, and anything after the clause stays as written."""
+    out, pos = [], 0
+    for head in _MONM_NO_HEAD_RE.finditer(text):
+        if head.start() < pos:
+            continue
+        # "X not observed and mouse droppings found": after 'not observed' a
+        # conjunction starts another clause, after 'no' it joins the list
+        # ("no signs or evidence of rodents").
+        joins = head.group(0)[:3].lower() not in ('not', 'nev')
+        first = last = None
+        for tok in _MONM_TOKEN_RE.finditer(text, head.end()):
+            w = tok.group(0).lower()
+            conj = w in ('or', 'and', 'nor')
+            if _MONM_PEST_WORD_RE.match(w) or (first is not None and _monm_nearly(w, _MONM_FUZZY_PESTS)):
+                first = tok.start() if first is None else first
+                last = tok.end()
+            elif w in '/&':
+                continue
+            elif first is not None:
+                if not conj:
+                    break
+            elif conj:
+                if not joins:
+                    break
+            elif w in MONM_NO_PEST_FILL or _monm_nearly(w, _MONM_FUZZY_FILL):
+                continue
+            elif _monm_nearly(w, _MONM_FUZZY_PESTS):
+                first, last = tok.start(), tok.end()
+            else:
+                break
+        word = _monm_pest_word(text[first:last]) if first is not None else None
+        if word:
+            out += [text[pos:first], word]
+            pos = last
+    text = ''.join(out) + text[pos:]
+    return _MONM_PEST_NOT_RE.sub(lambda m: _monm_pest_word(m.group(1)) or m.group(1), text)
+
+
+def _monm_route_pests(text):
+    """One sentence with the pests of an entry-route or food-source clause
+    written 'pests' ("large enough to allow insect or rodent entry" ->
+    "... to allow pest entry"); see _MONM_ROUTE_RE."""
+    if _MONM_PEST_SEEN_RE.search(text):
+        return text
+
+    def one(m):
+        run = m.group(2) or m.group(3)
+        word = _monm_pest_word(run)
+        return m.group(0) if not word else (m.group(1) or '') + word
+    return _MONM_ROUTE_RE.sub(one, text)
+
+
+def _monm_contacts(text):
+    """E-mail addresses and phone numbers out of a remark before it is read
+    sentence by sentence, an address typed with a space at its @ included."""
+    t = _tp_strip_contacts(_MONM_SPACED_EMAIL_RE.sub('[email]', text))
+    return re.sub(r'\[email\](?:\W*\[email\])+', '[email]', t)
+
+
+def _monm_cert_sentence(s):
+    """True for a sentence about a food worker's certificate: it names who
+    holds one, so it never ships (a missing or expired one ships as
+    MONM_CERT_LINE)."""
+    if _MONM_CRED_RE.search(s) and (_MONM_CRED_NAMED_RE.search(s) or not _MONM_OTHER_CERT_RE.search(s)):
+        return True
+    if _MONM_CRED_EXACT_RE.search(s) and (_MONM_EXPIRY_RE.search(s) or _MONM_HOLDER_TAIL_RE.search(s)):
+        return True
+    return bool(_MONM_CRED_NAMED_RE.search(s) and _MONM_EXPIRY_RE.search(s) and re.search(_MONM_DAY, s))
+
+
+def _monm_holder_row(s):
+    """True for a sentence that is a name, an expiry word and a date: a
+    certificate holder's row with the certificate left unnamed."""
+    m = _MONM_HOLDER_ROW_RE.match(s)
+    if not m or _MONM_NOT_A_HOLDER_RE.search(m.group('who')):
+        return False
+    return len(m.group('who').replace(',', ' ').split()) >= 2 or '|' in m.group('bar')
+
+
+def _monm_contact_only(s):
+    """True for a sentence that only gives someone's e-mail address or phone
+    number; one that says what must be sent there stays."""
+    if not _MONM_CONTACT_RE.search(s):
+        return False
+    rest = re.findall(r"[A-Za-z][A-Za-z'\-]*", _MONM_CONTACT_RE.sub(' ', s))
+    return len(rest) <= 8 and not _MONM_CONTACT_KEEP_RE.search(s)
+
+
+def _monm_signature(s):
+    """True for the inspector's signature typed as a remark."""
+    if not _MONM_SIGNATURE_RE.search(s):
+        return False
+    return len(re.findall(r"[A-Za-z][A-Za-z'\-]*", _MONM_SIGNATURE_RE.sub(' ', s))) <= 4
+
+
+def _monm_roster(s):
+    """True for a sentence that only says who holds a role ("Manager:
+    <name>; General Manager: <name>")."""
+    if not _MONM_ROLE_NAME_RE.search(s):
+        return False
+    rest = _MONM_ROLE_WORD_RE.sub(' ', _MONM_ROLE_NAME_RE.sub(' ', s))
+    return len(re.findall(r"[A-Za-z][A-Za-z'\-]*", rest)) <= 3
+
+
+def _monm_name_shaped(text):
+    """True for a note that is only capitalized words, two or more of them
+    outside the form's vocabulary: a name on a row of its own."""
+    if re.search(r'\d', text) or not _MONM_NAME_SHAPED_RE.match(text):
+        return False
+    words = [w.lower().strip("'.-") for w in re.findall(r"[A-Za-z][A-Za-z'\-]*", text)]
+    return sum(1 for w in words if w not in MONM_HEADING_WORDS and w != 'and') >= 2
+
+
+def _monm_words(text):
+    """(shown words, corrected on site?, why nothing is shown) of one entry:
+    bullets and the inspector's COS and repeat marks taken off and written
+    as the site's own marks, the county's standard sentences and rule text
+    in quotation marks dropped, a certificate sentence that reports a defect
+    written as one plain sentence and any other certificate sentence dropped
+    whole (it names the holder and the expiry date), the pests of a negated
+    clause written 'pests', e-mail addresses, phone numbers and people's
+    names removed. The third value says why an entry that had words shows
+    none: 'rule' (pasted rule text), 'boiler' (a standard sentence) or
+    'dropped' (a certificate holder's line, a legend)."""
+    t = _MONM_LEAD_BULLET_RE.sub('', ' '.join(str(text or '').split()))
+    if t.isupper():
+        t = _mi_sentence(t)
+    repeat = stripped = False
+    cut = _MONM_REPEAT_LEAD_RE.sub('', t)
+    if cut != t:
+        repeat, t = True, cut
+    cut = _MONM_REPEAT_MARK_RE.sub(' ', t)
+    if cut != t:
+        repeat, t = True, ' '.join(cut.split())
+    m = _MONM_COS_LEAD_RE.match(t)
+    if m and m.end():
+        stripped, t = True, t[m.end():]
+    cut = _MONM_COS_TAIL_RE.sub('', t)
+    if cut != t:
+        stripped, t = True, cut
+    cos = stripped
+    if _MONM_COS_INNER_RE.search(t):
+        cos, t = True, _MONM_COS_INNER_RE.sub('corrected on site', t)
+    had = bool(t.strip())
+    t, why = _monm_unquote(t)
+    why = 'rule' if why else ''
+    t = _monm_contacts(t)
+    kept, cert, after_cert = [], False, False
+    for s in _monm_sentences(t):
+        if MONM_BOILER_RE.match(s):
+            after_cert = False
+            why = why or 'boiler'
+            continue
+        if _monm_cert_sentence(s):
+            if _MONM_CRED_DEFECT_RE.search(s) and not cert:
+                kept.append(MONM_CERT_LINE)
+                cert = True
+            after_cert = True
+            why = why or 'dropped'
+            continue
+        if after_cert and _MONM_HOLDER_TAIL_RE.search(s) and len(s.split()) <= 8:
+            continue                      # the holder's name and expiry date on a sentence of their own
+        if _monm_holder_row(s) or _monm_contact_only(s) or _monm_signature(s) or _monm_roster(s):
+            why = why or 'dropped'
+            continue
+        after_cert = False
+        kept.append(_monm_route_pests(_monm_no_pests(s)))
+    t = ' '.join(kept).strip(' -–—,;')
+    if MONM_LEGEND_RE.match(t):
+        t, why = '', why or 'dropped'
+    if t:
+        t = _MONM_INSPECTOR_NAME_RE.sub(r'\1', _tp_strip_contacts(t))
+        t = _smc_unname(_MONM_ROLE_NAME_RE.sub(r'\1', t))
+        if t[:1].islower():
+            t = t[:1].upper() + t[1:]
+        if stripped and not _MONM_SAYS_COS_RE.search(t):
+            t = t.rstrip() + ('' if t.rstrip().endswith(('.', '!', '?')) else '.') + ' Corrected on site.'
+        if repeat and not re.search(r'\brepeat', t, re.I):
+            t = t.rstrip() + ('' if t.rstrip().endswith(('.', '!', '?')) else '.') + ' Repeat violation.'
+    return t[:LINE_TEXT_MAX], cos, ('' if t or not had else why or 'dropped')
+
+
+def _monm_cite_item(cite, known, after):
+    """The form item a citation with no item number stands for: the first of
+    the citation's usual items that the report marks or numbers, else its
+    most usual one, else its section's, else the item of the numbered
+    finding it follows, else the citation itself (a core item)."""
+    section = re.match(r'\d+\.\d+', cite).group(0)
+    cands = MONM_CITE_ITEMS.get(cite) or ()
+    wider = [i for key, items in MONM_CITE_ITEMS.items() if key.startswith(section)
+             and (len(key) == len(section) or key[len(section)].isalpha()) for i in items]
+    for item in list(cands) + ([] if cands else wider):
+        if item in known:
+            return item
+    if cands:
+        return cands[0]
+    if section in MONM_SECTION_ITEMS:
+        return MONM_SECTION_ITEMS[section]
+    return after if after else f'N.J.A.C. 8:24-{cite}'
+
+
+_MONM_WASTE_WORDS_RE = re.compile(
+    r"sewage|sewer|septic|waste\s*water|\bdrain|\bleak|back(?:ing|ed|s)?[- ]?up|overflow|grease\s+trap", re.I)
+
+
+def _monm_item_tier(item, words, firm):
+    """New Jersey's form item's usual tier (_cam_item_tier). The waste water
+    item is a priority item where the grid marks it, a row numbers it
+    (firm) or the words under it name sewage, waste water, a drain or a
+    leak; reached only through a citation of N.J.A.C. 8:24-5.4 typed beside
+    other words (dirty containers left in a sink), it is a core item."""
+    if not isinstance(item, int):
+        return 'core'
+    if item == MONM_WASTEWATER_ITEM and not firm and not _MONM_WASTE_WORDS_RE.search(words or ''):
+        return 'core'
+    return _cam_item_tier(item, words)
+
+
+def _monm_grade(report):
+    """A read report -> (violation lines, (priority, priority foundation,
+    core) items, score before the evaluation's cap).
+
+    Cited items are the ones the grid marks OUT or COS, the ones a remarks
+    row numbers and the ones a citation with no number stands for; each
+    counts once, at New Jersey's form item's usual tier (_cam_item_tier),
+    100 - 5P - 2PF - C. A finding is a line in the inspector's words at its
+    most severe item's tier; a cited item nobody wrote under ships its
+    title, once. A keyed row whose words were only a certificate holder's
+    line counts only where the grid marks its item, as does a citation
+    nobody numbered or wrote under on a report whose grid marks other
+    items, and a row whose typed number the grid does not mark counts
+    under its citation's item where the grid marks that one. The waste
+    water item reached only through a citation is a core item unless the
+    words name waste water (_monm_item_tier). Rows keyed by nothing are
+    the inspector's notes."""
+    entries = _monm_entries(_monm_subrows(report['rows']), report['family'])
+    marked = set(report['out']) | set(report['cos'])
+    known = set(marked)
+    for e in entries:
+        if e['finding']:
+            known.update(e['items'])
+    item_words = defaultdict(list)        # item -> the words written under it
+    shown = []                            # [items, text, says corrected?]
+    after = None
+    for e in entries:
+        if not e['finding']:
+            continue
+        items = list(e['items']) or [_monm_cite_item(c, known, after) for c in e['cites']]
+        if e['items'] and e['cites'] and not marked.intersection(e['items']):
+            # An item number typed a row off (41 beside the test strip rule):
+            # where the grid marks the citation's own item and not the typed
+            # one, the row is about the citation's.
+            cited = [i for c in e['cites'] for i in MONM_CITE_ITEMS.get(c, ()) if i in marked]
+            items = cited or items
+        items = list(dict.fromkeys(items))
+        if e['items']:
+            after = e['items'][-1]
+        text, cos, why = _monm_words(' '.join(e['parts']))
+        if why == 'dropped' or (not text and not why and not e['items'] and marked):
+            # A certificate holder's line is a finding only where the grid
+            # marks its item, and so is a bare citation nobody numbered or
+            # wrote under on a report whose grid marks other items.
+            items = [i for i in items if i in marked]
+            if not items:
+                continue
+        if text and (e['cos'] and not cos) and not re.search(r'\bcorrected\b', text, re.I):
+            text += ('' if text.endswith(('.', '!', '?')) else '.') + ' Corrected on site.'
+        cos = cos or e['cos']
+        for item in items:
+            item_words[item].append(text)
+        if text:
+            shown.append([items, text, cos or bool(re.search(r'\bcorrected\b', text, re.I))])
+        else:
+            for item in items:
+                shown.append([[item], '', cos])
+    for item in sorted(marked - set(item_words)):
+        item_words[item] = []
+        shown.append([[item], '', False])
+    tiers = {item: _monm_item_tier(item, ' '.join(words), item in known)
+             for item, words in item_words.items()}
+    worded = {item for items, text, _cos in shown if text for item in items}
+    cos_items = set(report['cos'])
+    lines, titled = [], set()
+    for items, text, cos in shown:
+        if text:
+            lines.append((items, text, cos))
+            continue
+        item = items[0]
+        if cos:
+            cos_items.add(item)
+        if item not in worded and item not in titled:     # one title an item, and none beside its words
+            titled.add(item)
+            lines.append((items, '', False))
+    said = defaultdict(bool)              # item -> one of its lines says it was corrected
+    for items, text, cos in lines:
+        for item in items:
+            said[item] = said[item] or cos
+    violations, done = [], set()
+    for items, text, cos in lines:
+        tier = max((tiers[i] for i in items), key=MONM_TIER_RANK.get)
+        if not text:
+            text = MONM_ITEM_TITLES.get(items[0]) or str(items[0])
+        for item in items:
+            if item in cos_items and not said[item] and item not in done:
+                text = text.rstrip() + ('' if text.rstrip().endswith(('.', '!', '?')) else '.') + ' Corrected on site.'
+                said[item] = True
+            done.add(item)
+        violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
+    unworded = any(not any(words) for words in item_words.values())
+    seen = {v[2].lower() for v in violations}
+    for e in entries:
+        if e['finding']:
+            continue
+        # a name typed on a row of its own inside a note goes before the rows are joined
+        text = _monm_words(' '.join(p for p in e['parts'] if not _monm_name_shaped(p)))[0]
+        tier = NOTE_TIER_ON_CITED if (unworded and e['section'] == 'findings') else NOTE_TIER
+        for line in note_lines([text], tier=tier):
+            if _monm_name_shaped(line[2]):
+                continue
+            if line[2].lower() not in seen:
+                seen.add(line[2].lower())
+                violations.append(line)
+    p = sum(1 for t in tiers.values() if t == 'priority')
+    pf = sum(1 for t in tiers.values() if t == 'priority_foundation')
+    c = len(tiers) - p - pf
+    return violations, (p, pf, c), max(0, 100 - 5 * p - 2 * pf - c)
+
+
+# Which listed places ship, and under what name. The list has no facility
+# type, so everything goes by the name and, for a few, the address.
+#
+# Notes the county types into a name say when a place is open or inspected
+# and are never part of the name: '(Summer)', '(2x/yr: ~Feb; Sept)',
+# "(Appt Req'd)", '(formerly: ...)', a bare '2x yr' at the end. The id
+# hashes the name, so a note that comes and goes must never reach it.
+MONM_NAME_NOTE_RE = re.compile(
+    r"\s*\(\s*(?:summer(?:\s+only)?|appt\.?\s+req'?d|\d\s*x\s*/?\s*yr[^)]*"
+    r"|evenings?\s+only|new\s+location|nov\s*>\s*march|spring\s*[+-][^)]*"
+    r"|(?:formerly|frmly)\b[^)]*)\)?"
+    r"|\s+\d\s*x\s*/?\s*yr\.?\s*$", re.I)
+# A golf course's 'Halfway House' is its snack bar, not a residence.
+_MONM_HALFWAY_RE = re.compile(r"\bhalf\s*way\s+house\b", re.I)
+# No street: a P.O. box (a league's mailing address), a mobile vendor, and
+# the racetrack's concession stands and floor kitchens, all filed at
+# 'Monmouth Park' with no house number.
+MONM_EXCLUDED_ADDRESS_RE = re.compile(
+    r"^\s*(?:p\.?\s*o\.?\s*box\b|mobile\s+vendor\b|monmouth\s+park(?:\s+race\s?track)?\s*(?:[,(#-].*)?$)", re.I)
+# Never a restaurant, whatever kind its name also carries: school, booster
+# and league snack stands, swim clubs, camps, book stores, arenas, trucks
+# and carts, shops, pharmacies and fuel stations.
+MONM_EXCLUDED_NAME_RE = re.compile(
+    r"\bsnack\s+stand\b|\b(?:touchdown|booster)\s+club\b|\bmusic\s+sponsors\b|\bpfa\b"
+    r"|\bpop\s+warner\b|\bstadium\s+stand\b|^stand\s+\d+"
+    r"|\b(?:soccer|football|baseball|softball|lacrosse|hockey)\s+snack\s+(?:bar|stand|shack)\b"
+    r"|\bswim\s+(?:club|school)\b|\b(?:sports|day)\s+camp\b"
+    r"|\bbook\s?store\b|\barena\b(?!\s+caf)|\b(?:truck|cart)\s*$"
+    r"|\bold\s+navy\b|\bsierra\s+trading\b|\bhome\s?goods\b|\bkohl['’`]?s\b|\bstaples\b"
+    r"|\bone\s+dollar\b|\bdollar\s+volume\b|\bfive\s+below\b"
+    r"|^burlington(?:\s+coat(?:\s+factory)?)?$|^michaels$|\bt\.?\s?j\.?\s?maxx\b|\bvitamin\s+shoppe\b"
+    r"|\bpharmac(?:y|ies)\b|\bdrugs?\b"
+    r"|\b(?:exxon|bp|lukoil|conoco|mobil|sunoco|gulf|citgo|valero|raceway|petrol\w*|tiger\s?mart)\b"
+    r"|\bgas(?:\s+station)?\b|\bservice\s+station\b"
+    r"|(?<!sea\s)\bshell(?:\s*$|\s+(?:food\s+mart|gas|station)\b)", re.I)
+_MONM_CAMP_RE = re.compile(r"^camp\s+\w+", re.I)
+# A food word that keeps a liquor store's bar, a fire-house pub or a temple's
+# cafe in ('Firehouse Subs', '<Name> Bar & Liquors').
+MONM_FOOD_NAME_RE = re.compile(
+    r"\b(?:bar|pub|deli|lounge|tavern|grille?|restaurant|trattoria|ristorante|caf[eé]|kitchen"
+    r"|bistro|pizz\w+|subs?|eatery|diner|italian|bbq)\b", re.I)
+# Out unless the name names a kind (a temple's preschool ships, tagged) or a
+# food word: liquor stores, fire houses and first aid squads, congregations
+# and missions, community, recreation and athletic centres, pantries.
+MONM_SOFT_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:liquors?|wines?|spirits?\s+shop|spirits|buy\s?rite|bottle\s+(?:shop|king))\b"
+    r"|\bfire\s*(?:house|co(?:mpany)?)\b|\bfirst\s+aid\b"
+    r"|\bcongregation\b|\bsynagogue\b|\btemple\b|\bjewish\s+(?:community\s+)?cent(?:er|re)\b|\bjcc\b"
+    r"|\bministr(?:y|ies)\b|\bmission\s*$|\bsalvation\s+army\b|\btorah\b"
+    r"|\bfamily\s+(?:and|&)\s+children'?s?\s+services\b|\bcommunity\s+development\b"
+    r"|\bcommunity\s+(?:cent(?:er|re)|ctr)\b|\bhousing\s+authority\b|\bscout\s+house\b"
+    r"|\bboys\s+(?:and|&)\s+girls\s+club\b|\brecreation\s+cent(?:er|re)\b|\bice\s+complex\b"
+    r"|\bfield\s?house\b|\bathletic\s+(?:cent(?:er|re)|club)\b|\bmemorial\s+park\b|\bfarm\s+park\b"
+    r"|\bfood\s+bank\b|\bpantry\b(?!\s+\d)|(?<!sprouts\s)\bfarmers'?\s+market\b", re.I)
+# Kinds the shared name rule does not read: a yeshiva, a school filed as
+# '<Name> (Mid)' / '(Ele)', the medical centre's cafes, a rehabilitation
+# centre (unless the name is a restaurant's).
+MONM_KINDS = (
+    (re.compile(r"\byeshiva\w*\b|\bcollege\s+achieve\b|\(\s*(?:mid|ele|elem|hs)\s*\)", re.I), 'school'),
+    (re.compile(r"\bjsumc\b", re.I), 'hospital'),
+    (re.compile(r"\bdayca\w*\b", re.I), 'childcare'),
+    (re.compile(r"\brehab(?:ilitation)?\b", re.I), 'care'),
+)
+
+
+def _monm_name(raw, address=''):
+    """A listed place's shipped name, its kind and why it does not ship:
+    (name, kind, why), why '' for a place that ships. The name is the
+    county's without its notes and legal suffix, capitals to title case."""
+    text = str(raw or '').replace('|', '/').replace('`', "'").replace('\u2019', "'")
+    text = MONM_NAME_NOTE_RE.sub(' ', ' '.join(text.split()))
+    name = SGN_SUFFIX_RE.sub('', _dfw_hole_title(text)).strip(' ,-/')
+    if not name:
+        return '', '', 'no name'
+    if MONM_EXCLUDED_ADDRESS_RE.search(' '.join(str(address or '').split())):
+        return name, '', 'no street address (a stand, a mobile vendor or a P.O. box)'
+    probe = _MONM_HALFWAY_RE.sub(' ', name)
+    if (scope_name_excluded(MI_EXCLUDED_NAME_RE, probe, '', 'NJ') or _tp_institutional(probe)
+            or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, probe, '', 'NJ')
+            or (SGN_EXCLUDED_NAME_RE.search(probe) and not _MCMB_BAR_RE.search(probe))):
+        return name, '', 'not a restaurant by name'
+    food = bool(MONM_FOOD_NAME_RE.search(probe))
+    if MONM_EXCLUDED_NAME_RE.search(probe) or (_MONM_CAMP_RE.search(probe) and not food):
+        return name, '', 'not a restaurant by name'
+    kind = institution_kind(probe, '', 'NJ')
+    if not kind:
+        for rx, k in MONM_KINDS:
+            if rx.search(probe) and not (k == 'care' and food):
+                kind = k
+                break
+    if kind == 'school' and _MCMB_SCHOOL_EXTRA_RE.search(probe):
+        return name, '', "a school's stand, store or class"
+    if kind:
+        return name, kind, ''
+    if MONM_SOFT_EXCLUDED_NAME_RE.search(probe) and not food:
+        return name, '', 'not a restaurant by name'
+    if _MCMB_CATERING_RE.search(probe) and not _MCMB_CATERING_PLACE_RE.search(probe):
+        return name, '', 'catering only'
+    if _MCMB_HOTEL_RE.search(probe) and not CITYTBL_FOOD_WORD_RE.search(probe):
+        return name, '', 'a hotel'
+    if SFK_VENUE_RE.search(probe) and not SFK_VENUE_FOOD_RE.search(probe):
+        return name, '', 'a gym, cinema or theatre'
+    return name, '', ''
+
+
+# The county's search page lists one row an establishment: name, street, the
+# newest visit's date and rating and a link to SansReports/<id>/report.pdf.
+# The id is the ESTABLISHMENT's: the county replaces the file with each later
+# report. A search of every town answers nothing, so the list is read town
+# by town; a town another department inspects answers "No results found."
+MONM_FIELD = 'ctl00$ContentPlaceHolder1$RestaurantGrid1$'
+MONM_DELAY = 1.0                   # between searches
+MONM_REPORT_DELAY = 0.5            # a worker's pause between report requests
+MONM_WORKERS = 3
+MONM_TIMEOUT = 60
+MONM_TRIES = 3
+MONM_REREAD_DAYS = 35              # every run ships this far back
+MONM_GRACE_DAYS = 14               # how long a listed visit waits for its report
+MONM_DATE_SLACK_DAYS = 7           # the list's day and the report's day of one visit
+MONM_MODIFIED_MARGIN_DAYS = 10     # a file written this long before the window is still read
+MONM_MEMORY_DAYS = 75              # how long a shipped report is remembered
+MONM_HISTORY_START = '2025-01-01'
+MONM_MIN_ROWS = 2000
+MONM_MIN_TOWNS = 28
+MONM_UNREAD_ERROR_MIN = 40
+MONM_OUTAGE_MIN = 12               # report requests failing in a row: the site is down
+MONM_TEST_TOWNS = 3
+MONM_TEST_PLACES = 40
+# A visit whose report cannot be read (a scan, a missing file) ships on the
+# county's rating alone, at the middle of the band the rating reads as.
+MONM_VERDICT_ONLY = True
+MONM_RATINGS = {'satisfactory': 'Satisfactory',
+                'conditionally satisfactory': 'Conditionally Satisfactory',
+                'unsatisfactory': 'Unsatisfactory'}
+MONM_VERDICT_SCORE = {'Satisfactory': 95, 'Conditionally Satisfactory': 75,
+                      'Unsatisfactory': VERDICT_FAIL_RISK_CAP}
+MONM_VERDICT_CAPS = {'Conditionally Satisfactory': VERDICT_CONDITIONAL_RISK_CAP,
+                     'Unsatisfactory': VERDICT_FAIL_RISK_CAP}
+MONM_RATING_RANK = {'': 0, 'Satisfactory': 1, 'Conditionally Satisfactory': 2, 'Unsatisfactory': 3}
+MONM_ACTIVITY_TYPES = {'initial': 'Initial Inspection', 'reinspection': 'Reinspection',
+                       'complaint': 'Complaint Inspection'}
+# The ZIP of a town that has one, for a place whose report prints none (the
+# list has no ZIP). Aberdeen, Marlboro, Middletown, Millstone, Ocean and
+# Upper Freehold townships and Ocean Grove span several and are not here.
+MONM_TOWN_ZIPS = {
+    'Allentown': '08501', 'Asbury Park': '07712', 'Atlantic Highlands': '07716',
+    'Avon By The Sea': '07717', 'Belmar': '07719', 'Bradley Beach': '07720',
+    'Eatontown': '07724', 'Englishtown': '07726', 'Farmingdale': '07727',
+    'Hazlet Township': '07730', 'Highlands': '07732', 'Holmdel Township': '07733',
+    'Howell Township': '07731', 'Keansburg': '07734', 'Keyport': '07735',
+    'Lake Como': '07719', 'Little Silver': '07739', 'Manasquan': '08736',
+    'Matawan': '07747', 'Neptune City': '07753', 'Neptune Township': '07753',
+    'Oceanport': '07757', 'Red Bank': '07701', 'Roosevelt': '08555',
+    'Shrewsbury': '07702', 'Union Beach': '07735', 'West Long Branch': '07764',
+}
+# A second ZIP some addresses of a MONM_TOWN_ZIPS town really carry (the
+# post office next door). Any other ZIP a report types for such a town is a
+# slip (Asbury Park under Farmingdale's, 1 report in 188) and the town's own
+# ships.
+MONM_TOWN_ALT_ZIPS = {'Howell Township': ('07727',), 'Holmdel Township': ('07730',),
+                      'Shrewsbury': ('07701',)}
+_MONM_HIDDEN_RE = re.compile(r'<input type="hidden" name="([^"]+)" id="[^"]*" value="([^"]*)"')
+_MONM_SELECT_RE = re.compile(r'<select[^>]*\bid="MunicipalityID"[^>]*>(.*?)</select>', re.S | re.I)
+_MONM_OPTION_RE = re.compile(r'<option[^>]*\bvalue="([^"]*)"[^>]*>([^<]*)</option>', re.I)
+_MONM_TOWN_HEAD_RE = re.compile(r"<td colspan='4' bgcolor='#DADADA'><strong>(.*?)</strong>", re.S)
+_MONM_LIST_ROW_RE = re.compile(
+    r"<tr><td>&nbsp;</td><td width='247'><strong>(.*?)</strong></td>"
+    r"<td width='255' colspan='2' nowrap>(.*?)</td></tr>\s*"
+    r"<tr><td>&nbsp;</td><td width='247'>(.*?)</td><td width='255' colspan='2' nowrap>(.*?)</td></tr>\s*"
+    r"<tr><td width='28' class='InspBottomLine'>&nbsp;</td>"
+    r"<td colspan='3' class='InspBottomLine'>(.*?)</td></tr>", re.S)
+_MONM_REPORT_LINK_RE = re.compile(r'SansReports/(\d+)/report\.pdf', re.I)
+
+
+class _MonmBlocked(Exception):
+    """The county's site refused a request (401 / 403 or a challenge page):
+    the run stops and reports 'blocked', never retried around."""
+
+
+def _monm_cell(cell):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', str(cell or ''))).split())
+
+
+def _monm_list_page(page):
+    """One town's result page -> (town, rows), rows of name, address, rating
+    (one of MONM_RATINGS' values, '' for 'Incomplete' or an unknown word,
+    the word itself under 'rating_word'), date (YYYY-MM-DD or '') and rid
+    (the establishment's id in its report link). ('', []) for a town with no
+    results. Raises ValueError when the rows read are not the report links
+    on the page: a layout change must never read as a short list."""
+    links = page.count('View Inspection Report')
+    if not links:
+        if 'No results found' in page:
+            return '', []
+        raise ValueError('neither a result row nor "No results found"')
+    towns = [_monm_cell(t) for t in _MONM_TOWN_HEAD_RE.findall(page)]
+    if len(towns) != 1 or not towns[0]:
+        raise ValueError(f'{len(towns)} town headings')
+    rows = []
+    for name, address, rating, day, cell in _MONM_LIST_ROW_RE.findall(page):
+        link = _MONM_REPORT_LINK_RE.search(cell)
+        if not link:
+            continue
+        word = _monm_cell(rating)
+        rows.append({'town': towns[0], 'name': _monm_cell(name), 'address': _monm_cell(address),
+                     'rating': MONM_RATINGS.get(word.lower(), ''), 'rating_word': word,
+                     'date': _monm_date(_monm_cell(day)), 'rid': link.group(1)})
+    if len(rows) != links:
+        raise ValueError(f'{len(rows)} rows read of {links} report links')
+    return towns[0], rows
+
+
+def _monm_search(session, data=None):
+    """The search page, or with `data` one town's result page, as text."""
+    last = ''
+    for attempt in range(MONM_TRIES):
+        if attempt:
+            time.sleep(2 * attempt)
+        try:
+            if data is None:
+                r = session.get(MONM_SEARCH_URL, timeout=MONM_TIMEOUT)
+            else:
+                r = session.post(MONM_SEARCH_URL, data=data, timeout=MONM_TIMEOUT)
+        except requests.RequestException as e:
+            last = type(e).__name__
+            continue
+        page = r.content.decode('utf-8', 'replace')
+        if r.status_code in (401, 403):
+            raise _MonmBlocked(f'HTTP {r.status_code}')
+        if r.headers.get('Cf-Mitigated') or DNV_CHALLENGE_RE.search(page[:20000]):
+            raise _MonmBlocked('a challenge page')
+        time.sleep(MONM_DELAY)
+        if r.status_code == 200:
+            return page
+        last = f'HTTP {r.status_code}'
+    raise RuntimeError(f'the search page did not answer ({last})')
+
+
+def _monm_list(limit=None):
+    """Every listed establishment -> (rows, towns that did not download,
+    towns with rows, cut by the deadline?). One row an establishment id (the
+    county prints some rows twice; a row with a rating is kept over the same
+    row marked 'Incomplete'). A test run (`limit`) reads the first towns."""
+    session = requests.Session()
+    session.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    first = _monm_search(session)
+    hidden = {k: html_lib.unescape(v) for k, v in _MONM_HIDDEN_RE.findall(first)}
+    select = _MONM_SELECT_RE.search(first)
+    options = [(value, ' '.join(html_lib.unescape(label).split()))
+               for value, label in _MONM_OPTION_RE.findall(select.group(1) if select else '')
+               if value.isdigit()]
+    if '__VIEWSTATE' not in hidden or len(options) < MONM_MIN_TOWNS:
+        raise RuntimeError(f'{MONM_GROUP}: the search form changed ({len(options)} towns offered)')
+    if limit:
+        options = options[:MONM_TEST_TOWNS]
+    rows, failed, towns, cut = {}, [], 0, False
+    for value, label in options:
+        if _past_deadline():
+            cut = True
+            break
+        data = dict(hidden)
+        data.update({MONM_FIELD + 'EstablishmentName': '', MONM_FIELD + 'MunicipalityID': value,
+                     MONM_FIELD + 'SearchBtn': 'Search'})
+        try:
+            page = _monm_search(session, data)
+        except RuntimeError as e:
+            log.warning(f"  {MONM_GROUP}: {label} not listed ({e})")
+            failed.append(label)
+            continue
+        try:
+            town, found = _monm_list_page(page)
+        except ValueError as e:
+            raise RuntimeError(f'{MONM_GROUP}: the list of {label} does not read ({e})')
+        if found and town.lower() != label.lower():
+            raise RuntimeError(f'{MONM_GROUP}: asked for {label}, answered {town}')
+        towns += bool(found)
+        for row in found:
+            kept = rows.get(row['rid'])
+            if kept is None or (row['rating'] and not kept['rating']):
+                rows[row['rid']] = row
+    return list(rows.values()), failed, towns, cut
+
+
+def _monm_modified(header):
+    """A Last-Modified header as the Eastern calendar date, '' when it does
+    not read."""
+    from email.utils import parsedate_to_datetime
+    try:
+        when = parsedate_to_datetime(str(header or ''))
+    except (TypeError, ValueError, IndexError):
+        return ''
+    if when is None:
+        return ''
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return _us_eastern_date(int(when.timestamp() * 1000))
+
+
+def _monm_report_get(rid, modified_since=''):
+    """One establishment's report file -> (status, body, modified, why):
+    'fresh' with the PDF and its Last-Modified date, 'unchanged' (HTTP 304:
+    not written since `modified_since`, an HTTP date), 'missing' (404: a
+    listed place with no file) or 'failed' with the reason. Raises
+    _MonmBlocked on 401 / 403 or a challenge page."""
+    headers = {'User-Agent': NOMINATIM_USER_AGENT}
+    if modified_since:
+        headers['If-Modified-Since'] = modified_since
+    last = ''
+    for attempt in range(MONM_TRIES):
+        if attempt:
+            time.sleep(2 * attempt)
+        try:
+            r = requests.get(MONM_REPORT_URL.format(rid), timeout=MONM_TIMEOUT, headers=headers)
+        except requests.RequestException as e:
+            last = type(e).__name__
+            continue
+        if r.status_code in (401, 403) or r.headers.get('Cf-Mitigated'):
+            raise _MonmBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 304:
+            return 'unchanged', b'', '', ''
+        if r.status_code == 404:
+            return 'missing', b'', '', ''
+        if r.status_code == 200:
+            body = r.content
+            if body[:1024].lstrip().startswith(b'%PDF-'):
+                return 'fresh', body, _monm_modified(r.headers.get('Last-Modified')), ''
+            if DNV_CHALLENGE_RE.search(body[:20000].decode('utf-8', 'replace')):
+                raise _MonmBlocked('a challenge page')
+            last = 'not a PDF'
+            continue
+        last = f'HTTP {r.status_code}'
+    return 'failed', b'', '', last
+
+
+def _monm_plan(listed, rating, status, report, why, modified, today):
+    """What ships for one listed establishment -> [plan, ...], a plan being
+    {'detail', 'date', 'when', 'evaluation', 'link'}: a report read whole
+    ('detail', graded on its lines) or the county's rating alone, linked to
+    the report file ('pdf') or the search page ('search'). 'when' is the day
+    whose place in a run's window decides whether the plan ships: the
+    visit's own, or the listed day for a report the county filed then.
+
+    `listed` and `rating` are the list row's newest visit, `status` and
+    `report` / `why` what its file answered (_monm_report_get, _monm_report),
+    `modified` the file's Last-Modified day. The file belongs to the
+    establishment and holds ONE report, which may be the listed visit's, an
+    earlier one's (the county lists a visit days or months before it files
+    the report) or a later one's (a reinspection the list does not show yet):
+
+    - a report dated within MONM_DATE_SLACK_DAYS of the listed day is the
+      listed visit, shipped under the list's day and the worse of the two
+      ratings (a reinspection dated after the listed day is a later visit);
+    - an earlier report in a file written on or after the listed day is the
+      listed entry too (the list's day is the filing day), under its own day;
+    - an earlier report in an older file is an earlier visit: it ships as
+      itself and the listed visit on its rating once it has waited
+      MONM_GRACE_DAYS for its report;
+    - a later report ships as itself and the listed visit on its rating;
+    - no readable report (a scan, a form the reader does not know, no file,
+      a file not written in the window): the listed visit on its rating, at
+      once when the file was written for it, else after the grace days.
+
+    A pool form ships nothing, nor does a visit before a place opens. A
+    report dated after today or after its file was written is a typing
+    slip and counts as undated."""
+    fmt = '%Y-%m-%d'
+
+    def days(a, b):
+        return (datetime.strptime(a, fmt) - datetime.strptime(b, fmt)).days
+
+    plans = []
+    verdict_ok = bool(MONM_VERDICT_ONLY and listed and rating)
+    aged = bool(listed) and days(today, listed) >= MONM_GRACE_DAYS
+    on_file = bool(listed and modified) and days(modified, listed) >= -1
+
+    def verdict(link, wait=True):
+        if verdict_ok and (aged or not wait):
+            plans.append({'detail': False, 'date': listed, 'when': listed,
+                          'evaluation': rating, 'link': link})
+
+    def detail(day, evaluation, when=''):
+        if report['activity'] != 'preop':
+            plans.append({'detail': True, 'date': day, 'when': when or day,
+                          'evaluation': evaluation, 'link': 'pdf'})
+
+    if status != 'fresh':
+        verdict('search')
+        return plans
+    if report is None:
+        if why == MONM_POOL_WHY:
+            return plans
+        if on_file:
+            verdict('pdf', wait=False)
+        else:
+            verdict('search')
+        return plans
+    found = report['date']
+    if found and (found > today or (modified and days(found, modified) > 1)):
+        found = ''
+    own = report['evaluation']
+    worse = max(own, rating, key=lambda e: MONM_RATING_RANK.get(e, 0))
+    if not found:
+        if on_file:
+            detail(listed, worse)
+        else:
+            verdict('search')
+        return plans
+    if not listed:
+        detail(found, own)
+        return plans
+    gap = days(found, listed)
+    if abs(gap) <= MONM_DATE_SLACK_DAYS and not (report['activity'] == 'reinspection' and gap > 0):
+        detail(listed, worse)
+    elif gap < 0:
+        if on_file:
+            detail(found, worse, when=listed)
+        else:
+            detail(found, own)
+            verdict('search')
+    elif report['activity'] != 'preop':
+        detail(found, own)
+        verdict('search', wait=False)
+    return plans
+
+
+def _monm_memory(state):
+    """The reports a source's freshness entry remembers shipping whole, as
+    {'<rid>|<YYYY-MM-DD>'} (stored by day: {'<day>': '<rid> <rid> ...'})."""
+    keys = set()
+    for day, rids in ((state or {}).get('detailed') or {}).items():
+        keys.update(f'{rid}|{day}' for rid in str(rids).split())
+    return keys
+
+
+def _monm_memory_state(keys):
+    by_day = defaultdict(list)
+    for key in keys:
+        rid, _, day = key.partition('|')
+        by_day[day].append(rid)
+    return {day: ' '.join(sorted(rids, key=lambda r: (len(r), r))) for day, rids in sorted(by_day.items())}
+
+
+def _monm_zip(town, typed=''):
+    """The ZIP a place ships with: the report's, unless its town has one ZIP
+    of its own and the report types another (MONM_TOWN_ALT_ZIPS aside)."""
+    own = MONM_TOWN_ZIPS.get(town, '')
+    if typed and (not own or typed == own or typed in MONM_TOWN_ALT_ZIPS.get(town, ())):
+        return typed
+    return own
+
+
+def _monm_record(row, name, kind, plan, report):
+    """One shipped visit. A report read whole and the same visit shipped on
+    its rating share one source_id, so the report replaces the rating-only
+    row when the county files it."""
+    day, evaluation, rid = plan['date'], plan['evaluation'], row['rid']
+    if plan['detail']:
+        violations, (p, pf, c), score = _monm_grade(report)
+        cap = MONM_VERDICT_CAPS.get(evaluation)
+        risk = score if cap is None else min(score, cap)
+        kind_of_visit = MONM_ACTIVITY_TYPES.get(report['activity'], 'Inspection')
+        zip_code = _monm_zip(row['town'], report['zip'])
+    else:
+        violations, p, pf, c = [], 0, 0, 0
+        risk = MONM_VERDICT_SCORE[evaluation]
+        kind_of_visit = 'Inspection'
+        zip_code = _monm_zip(row['town'])
+    rec = {
+        'name': name,
+        'address': _nc_title(row['address']),
+        'city': row['town'],
+        'state': 'NJ',
+        'zip': zip_code,
+        'latitude': None,
+        'longitude': None,
+        'inspection_date': day,
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': p,
+        'priority_foundation_violations': pf,
+        'core_violations': c,
+        'total_violations': p + pf + c,
+        'violations': violations,
+        'inspection_type': kind_of_visit,
+        'results': evaluation,
+        'source': MONM_SOURCE,
+        'source_url': MONM_REPORT_URL.format(rid) if plan['link'] == 'pdf' else MONM_SEARCH_URL,
+        'source_id': f"monm_{day.replace('-', '')}_{rid}",
+        'metro': '',
+    }
+    if kind:
+        rec['facility_kind'] = kind
+    return rec
+
+
+def fetch_monmouth(since_date=None, limit=None):
+    """Monmouth County NJ (the county Health Department's towns: Middletown,
+    Howell, Asbury Park, Ocean Township, Red Bank, Marlboro, Neptune,
+    Hazlet ...; not Long Branch, Freehold, Wall or Manalapan, which other
+    departments inspect).
+
+    Every run lists every establishment town by town, then asks for the
+    report file of each one that ships, with If-Modified-Since: a file not
+    written since MONM_MODIFIED_MARGIN_DAYS before the window answers 304
+    and is not downloaded. A report is New Jersey's form F-35 as a PDF form
+    (_monm_report), graded on its marked and written-up items (_monm_grade:
+    no score is published) and capped by the county's evaluation
+    (Conditionally Satisfactory 79, Unsatisfactory 65, as Camden County).
+    About a fifth of the reports are scans: such a visit ships on the
+    county's rating alone (MONM_VERDICT_ONLY). _monm_plan says which visits
+    a row and its file stand for. The source's freshness entry remembers
+    the reports shipped whole ('detailed'), so a file later replaced by a
+    scan never turns a graded visit back into its rating, and
+    'history_loaded' once a run has read back to MONM_HISTORY_START.
+
+    Nothing is held for a report that does not read (it reads the same next
+    week); a report that does not download holds its listed day, and a site
+    that stops answering (MONM_OUTAGE_MIN requests failing in a row), the
+    deadline or a block holds the window start, not counted."""
+    fmt = '%Y-%m-%d'
+    today = _us_eastern_date(int(time.time() * 1000))
+
+    def back(n, day=None):
+        return (datetime.strptime(day or today, fmt) - timedelta(days=n)).strftime(fmt)
+
+    floor = back(MONM_REREAD_DAYS)
+    start = max(min(str(since_date or floor)[:10], floor), MONM_HISTORY_START)
+    until = min(_backfill_until('MONM') or today, today)
+    log.info(f"Fetching {MONM_GROUP} data ({start} to {until}"
+             f"{', limit=' + str(limit) if limit else ''})...")
+    if _past_deadline():
+        _set_group_status(MONM_GROUP, 'skipped', 'fetch deadline reached before the list was read')
+        return []
+    try:
+        rows, failed_towns, towns, cut = _monm_list(limit)
+    except _MonmBlocked as e:
+        _hold_window_start(MONM_SOURCE, start, counted=False, key='list')
+        _set_group_status(MONM_GROUP, 'blocked', f'the site refused the list ({e})')
+        return []
+    if cut:
+        _hold_window_start(MONM_SOURCE, start, counted=False, key='list')
+        _set_group_status(MONM_GROUP, 'skipped', 'fetch deadline reached while the list was read')
+        return []
+    if not limit and not failed_towns and (len(rows) < MONM_MIN_ROWS or towns < MONM_MIN_TOWNS):
+        raise RuntimeError(f'{MONM_GROUP}: {len(rows)} establishments listed in {towns} towns '
+                           f'(expected {MONM_MIN_ROWS}+ in {MONM_MIN_TOWNS}+)')
+    skipped, odd_ratings, wanted = collections_Counter(), collections_Counter(), []
+    for row in rows:
+        name, kind, why = _monm_name(row['name'], row['address'])
+        if not why and not row['address']:
+            why = 'no street address (a stand, a mobile vendor or a P.O. box)'
+        if not why and _kinds_only() and not kind:
+            why = 'not a school, hospital or care kitchen (a kinds-only run)'
+        if why:
+            skipped[why] += 1
+            continue
+        if not row['rating'] and row['rating_word'].lower() not in ('', 'incomplete'):
+            odd_ratings[row['rating_word'][:40]] += 1
+        wanted.append((row, name, kind))
+    wanted.sort(key=lambda item: (len(item[0]['rid']), item[0]['rid']))
+    if limit:
+        wanted = wanted[:max(5, min(limit, MONM_TEST_PLACES))]
+
+    from email.utils import formatdate
+    cutoff = datetime.strptime(back(MONM_MODIFIED_MARGIN_DAYS, start), fmt).replace(tzinfo=timezone.utc)
+    modified_since = formatdate(cutoff.timestamp(), usegmt=True)
+    run = {'failed': 0, 'outage': False, 'blocked': ''}
+    lock = threading.Lock()
+
+    def one(item):
+        row = item[0]
+        if run['outage'] or run['blocked']:
+            return item, 'not tried', None, '', ''
+        if _past_deadline():
+            return item, 'deadline', None, '', ''
+        try:
+            status, body, modified, why = _monm_report_get(row['rid'], modified_since)
+        except _MonmBlocked as e:
+            with lock:
+                run['blocked'] = run['blocked'] or str(e)
+            return item, 'not tried', None, '', ''
+        with lock:
+            run['failed'] = run['failed'] + 1 if status == 'failed' else 0
+            if run['failed'] >= MONM_OUTAGE_MIN:
+                run['outage'] = True
+        report = None
+        if status == 'fresh':
+            try:
+                report, why = _monm_report(body)
+            except Exception as e:                          # one report must not cost the run
+                report, why = None, f'an unreadable PDF ({type(e).__name__})'
+        time.sleep(MONM_REPORT_DELAY)
+        return item, status, report, modified, why
+
+    state = ((_FRESHNESS or {}).get('sources') or {}).get(MONM_SOURCE) or {}
+    memory = _monm_memory(state)
+    loaded = bool(state.get('history_loaded'))
+    horizon = back(MONM_MEMORY_DAYS)
+    records, shipped, how, unread = [], set(), collections_Counter(), collections_Counter()
+    failed, untried, kept_rating = [], [], 0
+    with ThreadPoolExecutor(max_workers=MONM_WORKERS) as pool:
+        for (row, name, kind), status, report, modified, why in pool.map(one, wanted):
+            how[status] += 1
+            if status == 'failed':
+                failed.append((row, why))
+                continue
+            if status in ('not tried', 'deadline'):
+                untried.append(row)
+                continue
+            if status == 'fresh' and report is None:
+                unread[why] += 1
+            for plan in _monm_plan(row['date'], row['rating'], status, report, why, modified, today):
+                day = plan['date']
+                if not start <= plan['when'] <= until:
+                    continue
+                key = f"{row['rid']}|{day}"
+                if not plan['detail'] and (key in memory or (loaded and day < horizon)):
+                    kept_rating += 1
+                    continue
+                try:
+                    rec = _monm_record(row, name, kind, plan, report)
+                except Exception as e:                      # one report must not cost the run
+                    unread[f'did not grade ({type(e).__name__})'] += 1
+                    continue
+                if plan['detail']:
+                    shipped.add(key)
+                how['graded' if plan['detail'] else 'rating only'] += 1
+                records.append(rec)
+
+    cut_short = bool(run['blocked'] or run['outage'] or how['deadline'])
+    fresh = how['fresh']
+    bad_form = sum(n for why, n in unread.items() if why not in (MONM_SCAN_WHY, MONM_POOL_WHY))
+    if bad_form >= MONM_UNREAD_ERROR_MIN and bad_form * 2 > fresh:
+        raise RuntimeError(f'{MONM_GROUP}: {bad_form} of {fresh} reports do not read ({dict(unread)}); '
+                           f'the form changed?')
+    if cut_short or failed_towns:
+        _hold_window_start(MONM_SOURCE, start, counted=not cut_short,
+                           key='reports' if cut_short else 'list:' + failed_towns[0])
+    for row, _why in ([] if run['outage'] else failed):
+        if row['date'] and start <= row['date'] <= until:
+            _hold_freshness(MONM_SOURCE, row['date'], key=row['rid'])
+
+    complete = not (cut_short or failed_towns) and len(failed) <= max(5, len(wanted) // 100)
+    if not limit and not _kinds_only() and _FRESHNESS is not None:
+        entry = _FRESHNESS['sources'].setdefault(MONM_SOURCE, {'group': MONM_GROUP})
+        if complete and start <= MONM_HISTORY_START and until >= today:
+            loaded = True
+        keys = memory | shipped
+        if loaded:
+            keys = {k for k in keys if k.partition('|')[2] >= horizon}
+            entry['history_loaded'] = True
+        entry['detailed'] = _monm_memory_state(keys)
+
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    newest = max((r['date'] for r in rows if r['date'] and r['date'] <= today), default='')
+    if skipped:
+        log.info(f"  {MONM_GROUP}: left out {dict(skipped)}")
+    if unread:
+        log.info(f"  {MONM_GROUP}: reports not read {dict(unread)}")
+    if odd_ratings:
+        log.warning(f"  {MONM_GROUP}: ratings the reader does not know {dict(odd_ratings)}")
+    log.info(f"  {MONM_GROUP}: {len(rows)} establishments listed in {towns} towns, {len(wanted)} asked; "
+             f"{dict(how)}; {kept_rating} rating-only visits not shipped over a graded one")
+    if run['blocked']:
+        _set_group_status(MONM_GROUP, 'blocked', f"the site refused the run part way ({run['blocked']}); "
+                                                 f'{len(records)} visits read before it')
+    elif run['outage']:
+        _set_group_status(MONM_GROUP, 'error', f'the site stopped answering: {len(failed)} report requests '
+                                               f'failed and {len(untried)} were not tried; '
+                                               f'{len(records)} visits read before it')
+    elif how['deadline']:
+        _set_group_status(MONM_GROUP, 'skipped', f'fetch deadline reached with {len(untried)} of '
+                                                 f'{len(wanted)} reports not asked for')
+    elif failed_towns:
+        _set_group_status(MONM_GROUP, 'error', f'{len(failed_towns)} towns not listed '
+                                               f"({', '.join(failed_towns[:4])})")
+    elif len(failed) >= MONM_UNREAD_ERROR_MIN:
+        _set_group_status(MONM_GROUP, 'error', f'{len(failed)} of {len(wanted)} reports did not download '
+                                               f'({failed[0][1][:60]})')
+    elif unread.get(MONM_SCAN_WHY, 0) >= MONM_UNREAD_ERROR_MIN and unread[MONM_SCAN_WHY] * 5 > fresh * 3:
+        _set_group_status(MONM_GROUP, 'error', f'{unread[MONM_SCAN_WHY]} of {fresh} reports have no form '
+                                               f'fields (scans are about a fifth): the reader or the '
+                                               f"county's files changed")
+    elif failed:
+        _GROUP_NOTES[MONM_GROUP] = f'{len(failed)} reports did not download; they are asked for again next run'
+    truncated = bool(limit) and len(records) > limit
+    if truncated:
+        records = records[-limit:]
+    elif until >= today and not cut_short:
+        _note_source_lag(MONM_GROUP, newest)
+    log.info(f"{MONM_GROUP}: {len(records)} visits (list newest {newest or 'n/a'})")
+    return records
+
+
 # ---------------------------------------------------------------------------
 # Monroe County IN (Bloomington): the Health Department's food inspection
 # dashboard (an ArcGIS Experience, 2026-12-14). Its layer lists every
@@ -62317,6 +64606,7 @@ def main():
             (('tippecanoe', 'lafayettein'), TIPP_GROUP, fetch_tippecanoe),
             (('vanderburgh', 'evansville'), VBH_GROUP, fetch_vanderburgh),
             (('monroecountyin', 'bloomingtonin'), MNR_GROUP, fetch_monroe_in),
+            (('monmouth', 'monmouthnj'), MONM_GROUP, fetch_monmouth),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),

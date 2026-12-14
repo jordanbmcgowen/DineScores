@@ -9,6 +9,11 @@
  * place there blends only its visits with findings, and its grade can run
  * lower than a place's in a county that posts every visit.
  *
+ * Monmouth County NJ (owner, 2026-12-14): the county posts each place's
+ * newest report only, and about one in five is a scanned image with no
+ * text. Such a place is shown on the county's own rating (Satisfactory,
+ * Conditionally Satisfactory, Unsatisfactory) with no findings.
+ *
  * Matched on the record's source label (`src` in data.js and the API,
  * `source` in D1). Pure. Tests: node tests/test_source_notes.mjs
  */
@@ -17,6 +22,10 @@ export const SOURCE_NOTES = {
   'Suffolk County Department of Health Services':
     'Suffolk County posts only the inspections that found a violation. Visits with nothing wrong are never published, '
     + 'so grades here count only visits with findings and can run lower than in places whose health departments post every visit.',
+  'Monmouth County NJ Health Department':
+    'Monmouth County posts only the newest report for each place, and about one in five is a scanned image that DineScores cannot read. '
+    + "For those places the grade follows the county's own rating: Satisfactory reads as an A, Conditionally Satisfactory as a C "
+    + 'and Unsatisfactory as an F, with no findings listed.',
 };
 
 /** The note for a record's health department, or null. */

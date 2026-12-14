@@ -110,6 +110,8 @@ export const SEARCH_PAGES = new Set([
   'https://www3.tippecanoe.in.gov/HealthFood/RestaurantSearch.aspx',
   // Vanderburgh County IN: the weekly report PDFs' file names name a member of staff, so every record links the page that lists them
   'https://vanderburghhealth.org/food-inspection-report',
+  // Monmouth County NJ: a visit shipped on the county's rating before its report is filed links the town-by-town list
+  'https://mcapps.co.monmouth.nj.us/HealthDept/RestaurantInspection.aspx',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',

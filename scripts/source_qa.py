@@ -129,7 +129,8 @@ FINDING_RE = re.compile(
 OWN_WORDING_RE = re.compile(
     r"^(?:\d+[A-Za-z]?\s*:\s*)?(?:Food Code \S+|Form item \S+|CalCode \S+|N\.J\.A\.C\. \S+|"
     r"Wastewater properly disposed|Wastewater disposal|Insects, rodents,? and animals not present|"
-    r"Pests and animals\b|Plumbing and wastewater|Corrected during inspection|Repeat violation)", re.I)
+    r"Pests and animals\b|Plumbing and wastewater|Corrected during inspection|Repeat violation|"
+    r"Food protection manager certificate not available)", re.I)
 # The marks DineScores writes at the end of a line for a source's own mark (a
 # COS box, 'Corrected Onsite', an R column): its wording, not the source's.
 # They are taken off a line before it is looked for in the document, or a
@@ -733,12 +734,27 @@ def pdf_text(body, dp):
     try:
         pages = dp._oc_pdf_text_rows(body)
     except Exception:
-        return ''
+        pages = None
     out = []
     for page in pages or []:
         for row in page:
             out.append(' '.join(str(run[-1]) for run in row if str(run[-1]).strip()))
         out.append('')
+    # What a fillable form holds is not in its pages' text (Monmouth County
+    # NJ's report PDFs): the values typed or chosen are read from its fields,
+    # only those a page shows (the pipeline's reader never gives the others).
+    form = []
+    if b'/AcroForm' in body and hasattr(dp, '_pdf_form_fields'):
+        try:
+            form = [f for f in dp._pdf_form_fields(body) if f.get('value')]
+        except Exception:
+            form = []
+    form.sort(key=lambda f: (f.get('page') is None, f.get('page') or 0,
+                             -((f.get('rect') or (0, 0, 0, 0))[1]), (f.get('rect') or (0, 0, 0, 0))[0]))
+    for f in form:
+        out.extend(' '.join(line.split()) for line in str(f['value']).splitlines() if line.strip())
+    if pages is None and not form:
+        return ''
     return '\n'.join(out)
 
 
