@@ -595,6 +595,19 @@
    },
    "latest": "2026-12-11"
   },
+  "Hendricks County IN": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-14",
+    "detail": "2 establishments unread, 0 reports not downloaded and 54 that do not read",
+    "fail_streak": 1,
+    "latest": "2026-12-04",
+    "records": 2233,
+    "status": "error"
+   },
+   "latest": "2025-04-02"
+  },
   "Huntsville TX": {
    "last_run": {
     "at": "2026-12-14",
@@ -1724,7 +1737,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261214T193403Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261214T201350Z_weekly.jsonl.gz",
+  "counted_notes": 3,
   "decide": [
    "hazard",
    "summary"
@@ -1735,51 +1749,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 440,
-    "regex": 2728
+    "jev": 1118,
+    "regex": 4582
    },
    "summary": {
-    "jev": 2687,
-    "regex": 481
+    "jev": 5007,
+    "regex": 693
    }
   },
-  "distinct_texts": 2958,
-  "elapsed_s": 70.1,
+  "distinct_texts": 5029,
+  "elapsed_s": 86.2,
   "f_vs_regex": {
-   "agree": 656,
-   "jev_only": 3,
-   "regex_only": 4
+   "agree": 1563,
+   "jev_only": 9,
+   "regex_only": 0
   },
-  "lines": 3168,
-  "lines_with_judgment": 3168,
+  "lines": 5700,
+  "lines_with_judgment": 5700,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 2445,
-   "hazard_verified_alone": 89,
-   "input_tokens": 3940057,
-   "latency_max": 0.46660375595092773,
-   "latency_total": 57.42428183555603,
-   "lines_asked": 2958,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 3,
+   "hazard_not_asked": 3746,
+   "hazard_verified_alone": 189,
+   "input_tokens": 7137227,
+   "latency_max": 0.4771404266357422,
+   "latency_total": 69.01789855957031,
+   "lines_asked": 5024,
+   "lines_cached": 5,
    "lines_fallback": 0,
-   "lines_judged": 2958,
+   "lines_judged": 5024,
    "mode": "decide",
-   "output_tokens": 1090745,
+   "output_tokens": 1902966,
    "questions_asked": {
     "category": 0,
-    "hazard": 513,
-    "summary": 2958
+    "hazard": 1278,
+    "summary": 5024
    },
    "request_failures": 0,
-   "requests": 336
+   "requests": 608
   },
   "record_errors": 0,
-  "records": 816,
-  "records_with_violations": 663,
+  "records": 2233,
+  "records_with_violations": 1572,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3137,6 +3151,17 @@
   "Hawaii Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-12-09"
+  },
+  "Hendricks County Health Department (IN)": {
+   "group": "Hendricks County IN",
+   "hold": {
+    "date": "2025-04-03",
+    "failures": {
+     "2025-04-03|place:2595-427": 1,
+     "2025-04-03|place:2596-426": 1
+    }
+   },
+   "latest": "2025-04-02"
   },
   "Henry County IL Health Dept": {
    "group": "MHD metros (Thursday)",
