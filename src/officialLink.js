@@ -82,6 +82,7 @@ export const SEARCH_PAGES = new Set([
   'https://opendata.minneapolismn.gov/datasets/cityoflakes::food-inspections',
   'https://snohomishonline.envisionconnect.com/#/pa1/search',
   'https://vtdoh.safefoodinspection.com/Inspection/PublicInspectionSearch.aspx',
+  'https://iowa.safefoodinspection.com/Inspection/PublicInspectionSearch.aspx',
   'https://www.arcgis.com/home/item.html?id=e540546f30854288a5279898946f5ba2',
   'https://opendata.arlingtontx.gov/datasets/arlingtontx::food-establishments/about',
   'https://www.wcchd.org/healthy_spaces/inspection_scores.php',

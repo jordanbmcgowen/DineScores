@@ -63295,14 +63295,15 @@ def _hndr_named(sentence, plain=None):
     return False
 
 
-def _hndr_notes(comment_lines, plain=None):
-    """(note lines, sentences left out because they may name someone)."""
+def _hndr_notes(comment_lines, plain=None, drop=None):
+    """(note lines, sentences left out because they may name someone);
+    `drop` is a source's own standard sentences, on top of Hendricks's."""
     keep, dropped = [], 0
     for para in note_paragraphs(comment_lines):
         out = []
         for s in re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"(])', para):
             s = s.strip()
-            if not s or HNDR_NOTE_DROP_RE.fullmatch(s):
+            if not s or HNDR_NOTE_DROP_RE.fullmatch(s) or (drop is not None and drop.fullmatch(s)):
                 continue
             s = _hndr_unname(s)
             if _hndr_named(s, plain):
@@ -64197,6 +64198,572 @@ def fetch_floyd_in(since_date=None, limit=None):
     if not limit and not downloads and not cut and not blocked and until >= '9999':
         _note_source_lag(FLOYD_GROUP, newest_date)
     log.info(f"{FLOYD_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
+# ─── IOWA (DIAL Food Safety Bureau, safefoodinspection.com; frozen 2026-10-14)
+# Iowa's Department of Inspections, Appeals, and Licensing and the local
+# health departments that inspect under contract (Linn, Johnson, Scott, Black
+# Hawk, Siouxland and others) kept every food inspection on the vendor's
+# site Vermont uses (iowa.safefoodinspection.com; no robots.txt) until
+# 2026-10-14; the state moved to a new portal (SAFHER) on 2026-10-19, and
+# the old site keeps its history. It is the same ASP.NET WebForms search as
+# Vermont's (_vt_fields, VT_FIELD_PREFIX), with three differences: its
+# ASP.NET answers HTTP 500 to a user agent with no browser token, so the
+# reader sends IA_UA ('Mozilla/5.0 (compatible; DineScores/1.0; ...)', the
+# usual form for a crawler that names itself, never a browser's); the radius
+# search is on by default and must be turned off (hfUseRadius); and a search
+# answers at most IA_SEARCH_CAP (500) rows, so a range that fills it is split
+# in half until it does not. The date range filters on each establishment's
+# most recent routine inspection (the grid's column), so date chunks
+# partition the establishments; a search names one classification
+# (IA_CLASSES: restaurants and caterers, bars, bakeries, delis and the
+# institutional kitchens, which ship only when the name names a school,
+# hospital, care home or child care; groceries, convenience stores, trucks,
+# concession stands, hotels and processors are other classes). A grid row is
+# the establishment's name, its address ('street  Town, IA zip', two spaces
+# before the town; the telephone under it is never read), its latest routine
+# inspection (date, type, jurisdiction, report button) and a hidden table of
+# its other inspections back to 2017, each with a report button. Routine
+# visits since IA_HISTORY_START ship; each report is a postback answering a
+# script that opens /Common/ExternalFileViewer.aspx, a PDF (PDFsharp) of the
+# FDA form: the header (the inspecting department, the risk factor and repeat
+# counts, the date, the establishment, permit number, permit holder (never
+# read), inspection reason, type, risk category), the grid of 57 items (IN /
+# OUT / N/A / N/O; 'OUT, (*)' corrected on site, R repeat), then each cited
+# provision: item, Food Code section, the department's P / PF / C and the
+# inspector's comment ('Observation: ...', 'Corrected by ...'), then the
+# "Inspection Published Comment" and the guidance documents issued, then the
+# signatures (the person in charge and the inspector: never read; a comment
+# is read only from rows that start at its margin, IA_COMMENT_X). A report is
+# read only when its date is the grid's, its grid gives every item and the
+# items it marks OUT are exactly the items cited (60 of 60 sampled, 834 of
+# 834 in the October trial); else it is logged, never held (the site no
+# longer changes). The header's risk factor count is not checked: about one
+# report in fifty counts something else (every citation, or one more). Scored
+# 100 - 5P - 2PF - C, each cited provision (item and section) once at its
+# most severe level (SOURCE_TIER_SCORE_SOURCES); the department prints no
+# level for a few provisions (3-501.13 thawing, 4-303.11 cleaning agents),
+# which take the Food Code's tier for the section, else the form item's
+# usual tier (_ia_level); a closure in the present tense caps at 65
+# unless it is a fire or building closure with no pest or sewage. A line is
+# '<item>: <the observation>' plus "Corrected on site." / "Repeat violation."
+# from the grid; the published comment ships as notes without sentences that
+# may name a person and without the department's standard sentences
+# (IA_NOTE_DROP_RE). Follow-ups, complaints and pre-opening visits ship
+# nothing. A run lists every chunk of its window by class (IA_WORKERS
+# sessions at once, each its own search) and reads the reports of the
+# routine visits from IA_HISTORY_START on; a window that starts after
+# IA_LAST_DAY reads nothing (the site is frozen), so the source is on no
+# weekly list: it is loaded by manual runs, in chunks of the latest-visit
+# date (`since_date`, `until_date`).
+IA_URL = 'https://iowa.safefoodinspection.com/Inspection/PublicInspectionSearch.aspx'
+IA_HOST = 'https://iowa.safefoodinspection.com'
+IA_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+IA_GROUP = 'Iowa'
+IA_SOURCE = 'Iowa Department of Inspections, Appeals, and Licensing'
+IA_LAST_DAY = '2026-10-14'             # the old site's last inspection; SAFHER from 2026-10-19
+IA_HISTORY_START = '2024-10-01'        # routine visits shipped from here
+IA_CLASSES = ('Restaurant/Caterer', 'Bar/Tavern', 'Bakery', 'Deli', 'Institutional Food Service')
+IA_KIND_ONLY_CLASSES = frozenset({'Institutional Food Service'})
+IA_SEARCH_CAP = 500
+IA_CHUNK_DAYS = {'Restaurant/Caterer': 15}
+IA_DEFAULT_CHUNK_DAYS = 31
+IA_WORKERS = 3
+IA_DELAY = 0.4
+IA_TIMEOUT = 300
+IA_TRIES = 3
+IA_TEST_DAYS = 7
+IA_TEST_REPORTS = 25
+IA_MIN_GRID = 50                       # the grid lists 57 items
+IA_UNREAD_ERROR_MIN = 20
+IA_COMMENT_X = 60.0                    # comment rows start at x 41; signature names further right
+IA_ROW_SPLIT_RE = re.compile(r'<tr class="Grid(?:Alt)?Item" NonFormattedNameAddress="[^"]*">\s*<td style="width:20%;">')
+IA_MAIN_RE = re.compile(
+    r'^(.*?)</td><td align="center" style="width:10%;">(\d{1,2}/\d{1,2}/\d{4})</td>'
+    r'<td align="center" style="width:10%;">([^<]*)</td><td style="width:10%;">([^<]*)</td>', re.S)
+IA_MAIN_BTN_RE = re.compile(r'name="(ctl00\$MainContent\$gvInspections\$ctl\d+\$btnInspectionReport)"')
+IA_PAST_RE = re.compile(
+    r'<td align="center">(\d{1,2}/\d{1,2}/\d{4})</td><td align="center" style="width:10%;">([^<]*)</td>'
+    r'(?:(?!<tr).)*?name="([^"]+gvPastInspections\$ctl\d+\$btnInspectionReport)"', re.S)
+IA_ADDRESS_RE = re.compile(r'^(.*?\S)\s{2,}(\S.*?),\s*IA\s+(\d{5})(?:-\d{4})?\s*$', re.I)
+IA_ITEM_RE = re.compile(r'^(\d{1,2})\.$')
+IA_STATUS_RE = re.compile(r'^(IN|OUT|N/A|N/O)\b(.*)$')
+IA_LEVELS = {'p': 'priority', 'pf': 'priority_foundation', 'c': 'core'}
+IA_SKIP_ROW_RE = re.compile(r'^(?:Page \d|P - Priority|FOODBORNE|GOOD RETAIL|Good Retail Practices are|Item|Number)')
+IA_NOTE_DROP_RE = re.compile(
+    r"(?:An? |The )?(?:routine|follow-?up|re-?check|recheck|complaint|physical re-?check) inspection was "
+    r"(?:conducted|completed|performed)(?: on [^.]*)?\.?|"
+    r"(?:A )?follow-?up (?:is|will be) (?:required|completed|conducted)[^.]*\.?|"
+    r"Follow-?up will be (?:completed|conducted) on or after[^.]*\.?|"
+    r"(?:Manager|Owner|Person in charge|PIC) (?:was )?(?:on site|present) (?:during|for) (?:the )?inspection\.?|"
+    r"No (?:follow-?up|re-?inspection) (?:is |will be )?(?:required|needed)\.?", re.I)
+IA_PLAIN_WORDS = HNDR_PLAIN_WORDS | frozenset(
+    'iowa des moines cedar rapids davenport sioux city iowa city waterloo ames dubuque council bluffs ankeny '
+    'urbandale west bettendorf marion cedar falls mason dial dia linn johnson scott county public health '
+    'food code fda physical recheck re-check routine guidance quaternary ammonium chlorine cos inspection '
+    'follow up-letter letter reduced oxygen packaging haccp plan per warning long term long-term corrective '
+    'actions action service repeat risk factor factors violation violations control certified illness '
+    'complaint closed federal regulations establishment license licensed information toxic substances '
+    'pre-opening opening approved cfpm requirements requirement documents document tab facility for '
+    'norovirus clean employee health reporting agreement policy scope smoke free air none rop iac '
+    'administrative department appeals licensing bureau'.split())
+
+
+class _IaUnread(RuntimeError):
+    """A page or report that did not answer, or does not read."""
+
+
+def _ia_post(session, data=None, url=IA_URL, binary=False):
+    last = ''
+    for attempt in range(IA_TRIES):
+        if attempt and _past_deadline():
+            break
+        try:
+            if data is None:
+                r = session.get(url, timeout=IA_TIMEOUT)
+            else:
+                r = session.post(url, data=data, timeout=IA_TIMEOUT, headers={'Referer': IA_URL})
+            if r.status_code == 200:
+                time.sleep(IA_DELAY)
+                if binary:
+                    if r.content[:5] == b'%PDF-':
+                        return r.content
+                    last = 'not a PDF'
+                else:
+                    return r.text
+            elif r.status_code in (401, 403):
+                raise _IaUnread(f'HTTP {r.status_code} (refused)')
+            else:
+                last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = type(e).__name__
+        time.sleep(4 * (attempt + 1))
+    raise _IaUnread(last or 'no answer')
+
+
+def _ia_session():
+    s = requests.Session()
+    s.headers['User-Agent'] = IA_UA
+    return s
+
+
+def _ia_search(session, cls, d0, d1):
+    """(record count, first result page) of one class and range of the
+    latest routine inspection's date (YYYY-MM-DD)."""
+    first = _ia_post(session)
+    if '__VIEWSTATE' not in first:
+        raise _IaUnread('the search page did not read')
+    f = _vt_fields(first)
+    f[VT_FIELD_PREFIX + 'hfUseRadius'] = 'false'
+    f[VT_FIELD_PREFIX + 'ddlClassification'] = cls
+    f[VT_FIELD_PREFIX + 'dteInspectionBeginDate$txtDate'] = datetime.strptime(d0, '%Y-%m-%d').strftime('%m/%d/%Y')
+    f[VT_FIELD_PREFIX + 'dteInspectionEndDate$txtDate'] = datetime.strptime(d1, '%Y-%m-%d').strftime('%m/%d/%Y')
+    f[VT_FIELD_PREFIX + 'btnSearch'] = 'Search'
+    page = _ia_post(session, f)
+    m = VT_FOUND_RE.search(page)
+    if m:
+        return int(m.group(1)), page
+    if 'There are no records to display' in page or 'No records' in page:
+        return 0, page
+    raise _IaUnread('a search that answered no count')
+
+
+def _ia_rows(page):
+    """[{'name', 'address', 'latest', 'jurisdiction', 'visits': [(day, type,
+    button)]}] of one result page; the telephone is never read."""
+    out = []
+    for block in IA_ROW_SPLIT_RE.split(page)[1:]:
+        m = IA_MAIN_RE.match(block)
+        btn = IA_MAIN_BTN_RE.search(block)
+        if not m or not btn:
+            raise _IaUnread('a result row the reader does not know')
+        cell = m.group(1)
+        name = _me_text(cell.split('<BR>')[0] if '<BR>' in cell else cell)
+        divs = re.findall(r'<div[^>]*>(.*?)</div>', cell, re.S)
+        # the two spaces between the street and the town are kept: they are
+        # what tells them apart
+        address = (html_lib.unescape(re.sub(r'<[^>]+>', ' ', divs[0])).replace('\xa0', ' ').strip()
+                   if divs else '')
+        visits = [(_vt_date(m.group(2)), m.group(3).strip(), btn.group(1))]
+        for d, t, b in IA_PAST_RE.findall(block):
+            visits.append((_vt_date(d), t.strip(), b))
+        out.append({'name': name, 'address': address, 'jurisdiction': _me_text(m.group(4)), 'visits': visits})
+    return out
+
+
+def _ia_report(pdf):
+    """The report's header, grid, cited provisions and published comment;
+    'form' is None when it is not the state's report."""
+    pages = _oc_pdf_text_rows(pdf)
+    rep = {'form': None, 'day': '', 'rf_count': None, 'street': '', 'city': '', 'zip': '', 'licence': '',
+           'reason': '', 'status': {}, 'cos': set(), 'repeat': set(), 'entries': [], 'comments': [], 'stray': 0}
+    if not pages:
+        return rep
+
+    def clean(row):
+        return [(x, t) for (_y, x, _b, t) in row if x >= 0 and t.strip() and t.strip() != 'Unofficial Copy']
+    rows0 = [r for r in (clean(row) for row in pages[0]) if r]
+    texts0 = [_vt_join(r) for r in rows0]
+    if not any('Food Establishment Inspection Report' in t for t in texts0[:4]):
+        return rep
+    rep['form'] = 'ia'
+    for k, (r, t) in enumerate(zip(rows0, texts0)):
+        if 'No. Of Risk Factor/Intervention Violations' in t and rep['rf_count'] is None:
+            m = re.search(r'Violations\s*(\d+)', _vt_join(r, 228, 445))
+            rep['rf_count'] = int(m.group(1)) if m else None
+            m = re.search(r'(\d{1,2})/(\d{1,2})/(\d{4})', _vt_join(r, 445))
+            if m:
+                rep['day'] = '%04d-%02d-%02d' % (int(m.group(3)), int(m.group(1)), int(m.group(2)))
+        if t.startswith('Establishment:') and not rep['street']:
+            nxt = rows0[k + 1] if k + 1 < len(rows0) and not texts0[k + 1].startswith('License') else []
+            rep['street'] = ' '.join(filter(None, [_vt_join(r, 262, 338), _vt_join(nxt, 262, 338)]))
+            rep['city'] = re.sub(r'^City/State:\s*', '', ' '.join(filter(None, [_vt_join(r, 338, 403),
+                                                                                _vt_join(nxt, 338, 403)])))
+            rep['zip'] = re.sub(r'\D', '', _vt_join(r, 403, 494) + _vt_join(nxt, 403, 494))[:5]
+        if t.startswith('License/Permit#') and not rep['licence']:
+            vals = rows0[k + 1:k + 3]
+            m = re.search(r'(\d+)\s*-', ' '.join(_vt_join(v, 0, 230) for v in vals))
+            rep['licence'] = m.group(1) if m else ''
+            rep['reason'] = re.sub(r'^Reason:\s*', '', ' '.join(_vt_join(v, 338, 403) for v in vals)).strip()
+    for r in rows0:
+        for nx, sx in (((40, 50), (262, 292)), ((296, 308), (530, 562))):
+            num = [t for x, t in r if nx[0] <= x <= nx[1] and IA_ITEM_RE.match(t.strip())]
+            if not num:
+                continue
+            item = int(IA_ITEM_RE.match(num[0].strip()).group(1))
+            m = IA_STATUS_RE.match(_vt_join([(x, t) for x, t in r if sx[0] <= x <= sx[1]]))
+            if m:
+                rep['status'][item] = m.group(1)
+                if '(*)' in m.group(2):
+                    rep['cos'].add(item)
+                if re.search(r'\bR\b', m.group(2)):
+                    rep['repeat'].add(item)
+    cur, in_comment, stop = None, False, False
+    for pg in pages[1:]:
+        for row in pg:
+            r = clean(row)
+            if not r or stop:
+                continue
+            t = _vt_join(r)
+            if t.startswith('Inspection Published Comment'):
+                in_comment, cur = True, None
+                rest = re.sub(r'^Inspection Published Comment:?\s*', '', t)
+                if rest:
+                    rep['comments'].append(rest)
+                continue
+            if in_comment:
+                if r[0][0] >= IA_COMMENT_X or t.startswith('The following guidance documents'):
+                    in_comment, stop = False, True
+                    continue
+                rep['comments'].append(t)
+                continue
+            if IA_SKIP_ROW_RE.match(t):
+                cur = None
+                continue
+            m = IA_ITEM_RE.match(_vt_join(r, 0, 70))
+            if m:
+                cur = {'item': int(m.group(1)), 'code': _vt_join(r, 70, 122), 'level': _vt_join(r, 122, 170),
+                       'words': _vt_join(r, 170, 494), 'due': _vt_join(r, 494)}
+                rep['entries'].append(cur)
+            elif cur is not None and not _vt_join(r, 0, 70):
+                c, w = _vt_join(r, 70, 122), _vt_join(r, 170, 494)
+                if c:
+                    cur['code'] = (cur['code'] + c) if cur['code'].endswith('-') else f"{cur['code']} {c}".strip()
+                if w:
+                    cur['words'] = f"{cur['words']} {w}".strip()
+            else:
+                rep['stray'] += 1
+    return rep
+
+
+def _ia_place(row, rep):
+    """(name, street, town, zip) of a grid row, the report's when the grid's
+    address does not read."""
+    name = ' '.join(row['name'].split())
+    if name and not re.search(r'[a-z]', name):
+        name = _dvs_case(name)
+    m = re.match(r'^(.*?),\s*THE$', name, re.I)
+    if m:
+        name = f'The {m.group(1)}'
+
+    m = IA_ADDRESS_RE.match(row['address'])
+    if m:
+        street, town, zip5 = m.group(1), m.group(2), m.group(3)
+    else:
+        street = rep['street']
+        town = re.sub(r'\s*,\s*IA\b.*$', '', rep['city'], flags=re.I).strip(' ,')
+        zip5 = rep['zip']
+    street, town = ' '.join(street.split()), ' '.join(town.split())
+    return name, _tp_title(street) if street.isupper() else street, _tp_title(town) if town.isupper() else town, zip5
+
+
+def _ia_level(entry):
+    """The level a cited provision carries: the department's P / PF / C,
+    else (3-501.13 thawing and 4-303.11 cleaning agents print none) the
+    Food Code's for the section, else the form item's usual tier."""
+    level = IA_LEVELS.get(entry['level'].strip().lower())
+    if level:
+        return level
+    if entry['level'].strip():
+        return None
+    return _pa_code_tier(entry['code']) or _floyd_item_tier(entry['item'], entry['words'])
+
+
+def _ia_line(entry, cos, repeat):
+    words = re.sub(r'^Observation:\s*', '', entry['words'], flags=re.I).strip()
+    words = _hndr_unname(words)
+    item = entry['item']
+    if len(re.findall(r'[A-Za-z]{2,}', words)) < 2:
+        words = TIPP_SAFE_TITLES.get(item) or TIPP_FORM_TITLES.get(item) or f"Food Code {entry['code']}".strip()
+    text = f'{item}: {words}'
+    if (item in cos or entry['due'].upper().startswith('COS')) and not re.search(r'\bcorrected\b|\bCOS\b', words, re.I):
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    if item in repeat:
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return text[:LINE_TEXT_MAX]
+
+
+def _ia_record(row, day, rep, url):
+    """(record, '', note sentences left out) or (None, why it ships nothing,
+    0); RAISES _IaUnread for a report that does not read."""
+    if rep['form'] != 'ia':
+        raise _IaUnread('not the state report')
+    if rep['day'] != day:
+        raise _IaUnread("the report's date is not the grid's")
+    if not re.search(r'routine', rep['reason'], re.I):
+        return None, 'not a routine visit by its report', 0
+    if len(rep['status']) < IA_MIN_GRID:
+        raise _IaUnread('a grid that does not read')
+    if rep['stray']:
+        raise _IaUnread('a violation row the reader does not know')
+    entries = rep['entries']
+    out = {k for k, v in rep['status'].items() if v == 'OUT'}
+    if out != {e['item'] for e in entries}:
+        raise _IaUnread('items marked out are not the items cited')
+    levels = []
+    for e in entries:
+        level = _ia_level(e)
+        if not level:
+            raise _IaUnread('a priority level the reader does not know')
+        levels.append(level)
+    name, street, town, zip5 = _ia_place(row, rep)
+    if not name or not street or not town:
+        return None, 'no name or address', 0
+    base = {
+        'name': name, 'address': street, 'city': town, 'state': 'IA', 'zip': zip5,
+        'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'inspection_type': 'Routine', 'results': '',
+        'source': IA_SOURCE, 'source_url': url,
+        'source_id': f"ia_{rep['licence'] or make_restaurant_id(name, street, town)}_{day.replace('-', '')}",
+        'metro': '',
+    }
+    kind = institution_kind(name, '', 'IA')
+    if kind:
+        base['facility_kind'] = kind
+    worst, violations = {}, []
+    for e, level in zip(entries, levels):
+        key = (e['item'], e['code'])
+        if key not in worst or HNDR_TIER_RANK[level] > HNDR_TIER_RANK[worst[key]]:
+            worst[key] = level
+        text = _ia_line(e, rep['cos'], rep['repeat'])
+        violations.append([classify_violation(text)[0], level, text])
+    notes, dropped = _hndr_notes(rep['comments'], IA_PLAIN_WORDS, IA_NOTE_DROP_RE)
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    said = ' '.join(rep['comments'] + [e['words'] for e in entries])
+    if HNDR_CLOSED_RE.search(said) and not (CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said)):
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        base['results'] = 'Closed'
+    base.update({'risk_score': risk, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv, 'violations': violations + notes})
+    return base, '', dropped
+
+
+def _ia_chunks(start, until):
+    """[(class, from, to)] covering [start, until] per class, each chunk
+    IA_CHUNK_DAYS (or IA_DEFAULT_CHUNK_DAYS) long."""
+    out = []
+    for cls in IA_CLASSES:
+        step = IA_CHUNK_DAYS.get(cls, IA_DEFAULT_CHUNK_DAYS)
+        d = datetime.strptime(start, '%Y-%m-%d')
+        end = datetime.strptime(until, '%Y-%m-%d')
+        while d <= end:
+            e = min(d + timedelta(days=step - 1), end)
+            out.append((cls, d.strftime('%Y-%m-%d'), e.strftime('%Y-%m-%d')))
+            d = e + timedelta(days=1)
+    return out
+
+
+def _ia_job(job, visit_from, limit_reports, state):
+    """Read one chunk: its search (split while it fills IA_SEARCH_CAP), every
+    result page and the reports of its routine visits from visit_from."""
+    cls, d0, d1 = job
+    res = {'records': [], 'skipped': collections_Counter(), 'unread': collections_Counter(),
+           'listed': 0, 'reports': 0, 'dropped': 0, 'cut': False, 'failed': ''}
+    pending = [(d0, d1)]
+    while pending:
+        a, b = pending.pop(0)
+        if _past_deadline() or (limit_reports and state['reports'] >= limit_reports):
+            res['cut'] = True
+            return res
+        session = _ia_session()
+        try:
+            count, page = _ia_search(session, cls, a, b)
+        except _IaUnread as e:
+            res['failed'] = f'{cls} {a}..{b}: {e}'
+            return res
+        if count >= IA_SEARCH_CAP:
+            if a == b:
+                res['failed'] = f'{cls} {a}: one day fills the search ({count} rows)'
+                return res
+            mid = datetime.strptime(a, '%Y-%m-%d') + (datetime.strptime(b, '%Y-%m-%d')
+                                                       - datetime.strptime(a, '%Y-%m-%d')) / 2
+            m = mid.strftime('%Y-%m-%d')
+            pending[:0] = [(a, m), ((mid + timedelta(days=1)).strftime('%Y-%m-%d'), b)]
+            continue
+        seen, pn = 0, 1
+        while page and count:
+            try:
+                rows = _ia_rows(page)
+            except _IaUnread as e:
+                res['failed'] = f'{cls} {a}..{b} page {pn}: {e}'
+                return res
+            seen += len(rows)
+            fields = _vt_fields(page)
+            for row in rows:
+                if institution_excluded(row['name']) or _tp_institutional(row['name']):
+                    res['skipped']['an excluded institution by name'] += 1
+                    continue
+                if cls in IA_KIND_ONLY_CLASSES and not institution_kind(row['name'], '', 'IA'):
+                    res['skipped']['an institution that names no school, hospital or care home'] += 1
+                    continue
+                for day, typ, btn in row['visits']:
+                    if not day or day < visit_from or day > IA_LAST_DAY:
+                        continue
+                    if typ.lower() != 'routine':
+                        res['skipped']['not a routine visit'] += 1
+                        continue
+                    if _past_deadline() or (limit_reports and state['reports'] >= limit_reports):
+                        res['cut'] = True
+                        return res
+                    with state['lock']:
+                        state['reports'] += 1
+                    res['reports'] += 1
+                    data = dict(fields)
+                    data[btn + '.x'], data[btn + '.y'] = '5', '5'
+                    try:
+                        ans = _ia_post(session, data)
+                        mm = re.search(r"window\.open\('([^']+)'", ans)
+                        if not mm:
+                            raise _IaUnread('the report button opened nothing')
+                        url = IA_HOST + html_lib.unescape(mm.group(1))
+                        pdf = _ia_post(session, None, url=url, binary=True)
+                    except _IaUnread as e:
+                        res['unread'][f'download: {e}'] += 1
+                        continue
+                    try:
+                        record, why, dropped = _ia_record(row, day, _ia_report(pdf), IA_URL)
+                    except _IaUnread as e:
+                        res['unread'][str(e)] += 1
+                        continue
+                    except Exception as e:                # a PDF the reader cannot parse
+                        res['unread'][type(e).__name__] += 1
+                        continue
+                    res['dropped'] += dropped
+                    if record:
+                        res['records'].append(record)
+                    else:
+                        res['skipped'][why] += 1
+            if _past_deadline():
+                res['cut'] = True
+                return res
+            nxt = re.search(r"__doPostBack\(&#39;ctl00\$MainContent\$gvInspections&#39;,&#39;(Page\$%d)&#39;\)"
+                            % (pn + 1), page)
+            if not nxt:
+                break
+            data = dict(fields)
+            data['__EVENTTARGET'] = VT_FIELD_PREFIX + 'gvInspections'
+            data['__EVENTARGUMENT'] = nxt.group(1)
+            try:
+                page = _ia_post(session, data)
+            except _IaUnread as e:
+                res['failed'] = f'{cls} {a}..{b} page {pn + 1}: {e}'
+                return res
+            pn += 1
+        res['listed'] += seen
+        if seen != count:
+            res['failed'] = f'{cls} {a}..{b}: {seen} rows read of {count}'
+            return res
+    return res
+
+
+def fetch_iowa(since_date=None, limit=None):
+    """
+    Fetch Iowa's routine food inspections from the old statewide site (see
+    the section notes). The window [since, until] is the range of each
+    establishment's latest routine inspection; every listed establishment's
+    routine visits from IA_HISTORY_START ship. The site stopped at
+    IA_LAST_DAY: a window that starts after it reads nothing.
+    """
+    fmt = '%Y-%m-%d'
+    until = min(_backfill_until('IA') or IA_LAST_DAY, IA_LAST_DAY)
+    if limit:
+        start = (datetime.strptime(IA_LAST_DAY, fmt) - timedelta(days=IA_TEST_DAYS)).strftime(fmt)
+    else:
+        start = max(str(since_date)[:10] if since_date else IA_HISTORY_START, IA_HISTORY_START)
+    log.info(f"Fetching {IA_GROUP} data (latest routine visit {start}..{until}, limit={limit})")
+    if start > until:
+        log.info(f"{IA_GROUP}: the old statewide site stopped at {IA_LAST_DAY}; nothing to read")
+        return []
+    jobs = _ia_chunks(start, until)
+    if limit:
+        jobs = [j for j in jobs if j[0] == IA_CLASSES[0]]
+    state = {'reports': 0, 'lock': threading.Lock()}
+    with ThreadPoolExecutor(max_workers=IA_WORKERS) as pool:
+        answers = list(pool.map(lambda j: _ia_job(j, IA_HISTORY_START, IA_TEST_REPORTS if limit else 0, state), jobs))
+    results, skipped, unread, failed, cut = [], collections_Counter(), collections_Counter(), [], 0
+    listed = reports = dropped = 0
+    for job, res in zip(jobs, answers):
+        results.extend(res['records'])
+        skipped.update(res['skipped'])
+        unread.update(res['unread'])
+        listed += res['listed']
+        reports += res['reports']
+        dropped += res['dropped']
+        cut += res['cut']
+        if res['failed']:
+            failed.append(res['failed'])
+    seen, unique = set(), []
+    for r in sorted(results, key=lambda r: (r['inspection_date'], r['source_id'])):
+        if r['source_id'] in seen:
+            skipped['a report listed twice'] += 1
+            continue
+        seen.add(r['source_id'])
+        unique.append(r)
+    results = unique
+    n_unread = sum(unread.values())
+    log.info(f"{IA_GROUP}: {len(jobs)} searches, {listed} establishments listed, {reports} routine reports, "
+             f"{len(results)} shipped, {n_unread} unread, {len(failed)} searches failed, {cut} cut")
+    if skipped:
+        log.info(f"{IA_GROUP}: not shipped: " + '; '.join(f'{n} {why}' for why, n in skipped.most_common(10)))
+    if unread:
+        log.warning(f"{IA_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in unread.most_common(6)))
+    if dropped:
+        log.info(f"{IA_GROUP}: {dropped} comment sentences left out (they may name a person)")
+    if failed:
+        log.warning(f"{IA_GROUP}: searches that did not read: " + '; '.join(failed[:5]))
+        _set_group_status(IA_GROUP, 'error', f'{len(failed)} searches did not read ({failed[0]})')
+    elif n_unread >= IA_UNREAD_ERROR_MIN and n_unread * 10 > reports:
+        _set_group_status(IA_GROUP, 'error', f'{n_unread} of {reports} reports did not read')
+    elif cut and not limit:
+        _set_group_status(IA_GROUP, 'skipped', f'{cut} searches cut by the deadline')
+    if not limit and not failed and not cut:
+        _note_source_lag(IA_GROUP, max((r['inspection_date'] for r in results), default=''))
+    log.info(f"{IA_GROUP}: {len(results)} inspections (newest {max((r['inspection_date'] for r in results), default='none')})")
     return results
 
 
@@ -66515,6 +67082,7 @@ def main():
             (('madisonin', 'anderson'), MAD_GROUP, fetch_madison_in),
             (('maine', 'portlandme'), ME_GROUP, fetch_maine),
             (('vermont', 'burlingtonvt'), VT_GROUP, fetch_vermont),
+            (('iowa', 'iowastate'), IA_GROUP, fetch_iowa),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),

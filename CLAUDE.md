@@ -212,6 +212,10 @@ the Health Department's report PDFs, one per inspection, visits since April
 and Floyd County IN (New Albany, Floyds Knobs, Georgetown, Greenville; the
 Health Department's report PDFs on in.gov, one per inspection, visits since
 late July 2025, since 2026-12-14)
+and Iowa statewide (Des Moines, Cedar Rapids, Davenport, Sioux City, Iowa
+City and every county; the state's old inspection site, frozen at
+2026-10-14, routine visits since October 2024, loaded by hand since
+2026-12-14)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5289,6 +5293,60 @@ read yet. The ones worth building next:
   6, C 3, F 4 (rodent droppings twice, dead roaches, a drain backing up
   sewage); 33 school and child care kitchens. Tests: `tests/test_hendricks.py`
   (synthetic PDFs and pages, made-up places and people).
+- **Iowa is read from the state's old inspection site, which stopped at
+  2026-10-14; it is loaded by hand, never weekly.** `fetch_iowa` (`IA_`,
+  group 'Iowa', slugs `iowa` / `iowastate`, on no weekly list) reads
+  iowa.safefoodinspection.com (no robots.txt), the vendor's site Vermont
+  uses: the Department of Inspections, Appeals, and Licensing and the
+  local departments under contract (Linn, Johnson, Scott, Black Hawk,
+  Siouxland ...) kept every food inspection there until 2026-10-14; the
+  state moved to SAFHER (an Appian portal) on 2026-10-19. The site's
+  ASP.NET answers HTTP 500 to a user agent with no browser token, so the
+  reader sends `IA_UA`, 'Mozilla/5.0 (compatible; DineScores/1.0;
+  +https://dinescores.com)', the usual form for a crawler that names
+  itself, never a browser's; the radius search must be turned off
+  (`hfUseRadius`); and a search answers at most `IA_SEARCH_CAP` (500) rows,
+  so a range that fills it is split in half. The date range filters on each
+  establishment's most recent routine inspection, so date chunks partition
+  the establishments; a search names one class (`IA_CLASSES`: restaurants
+  and caterers, bars, bakeries, delis, and institutional kitchens, which
+  ship only when the name names a school, hospital, care home or child
+  care). A grid row is the name, 'street  Town, IA zip' (two spaces before
+  the town; the telephone under it is never read), the latest routine
+  inspection and a hidden table of every other inspection back to 2017, each
+  with a report button (a postback answering a script that opens
+  ExternalFileViewer.aspx). The report (PDFsharp, read by
+  `_oc_pdf_text_rows`): the inspecting department, the risk factor count,
+  the date, the establishment, the permit number, the permit holder (never
+  read), the inspection reason, the 57-item grid (IN / OUT / N/A / N/O;
+  '(*)' corrected on site, 'R' repeat), each cited provision (item, Food
+  Code section, the department's P / PF / C, 'Observation: ...' and
+  'Corrected by ...'), the "Inspection Published Comment", the guidance
+  documents issued and the signatures (the person in charge and the
+  inspector: never read; a comment is read only from rows starting at its
+  margin, `IA_COMMENT_X`). A report is read only when its date is the
+  grid's, its grid lists every item and the items it marks OUT are exactly
+  the items cited (every report of the trial); else it is logged, never
+  held (the site no longer changes). The header's risk factor count is not
+  checked: about one report in fifty counts something else. Scored 100 -
+  5P - 2PF - C, each cited provision once at its most severe level
+  (`SOURCE_TIER_SCORE_SOURCES`); a provision printed with no level
+  (3-501.13 thawing, 4-303.11 cleaning agents) takes the Food Code's tier
+  for its section, else the form item's usual tier (`_ia_level`); a present-tense
+  closure caps at 65 unless it is a fire or building closure. Routine
+  visits from `IA_HISTORY_START` (2024-10-01) ship; follow-ups (Physical
+  Recheck, Letter of Correction), complaints and pre-opening visits ship
+  nothing. A line is '<item>: <the observation> [Corrected by ...]' plus
+  "Corrected on site." / "Repeat violation."; the published comment ships
+  as notes without the department's standard sentences (`IA_NOTE_DROP_RE`)
+  or sentences that may name a person. A run reads its window's chunks by
+  class (`IA_WORKERS` sessions, each its own search) and the reports of
+  their routine visits; its window is the latest-visit range
+  (`since_date`, `until_date`), and one that starts after `IA_LAST_DAY`
+  reads nothing. Load it with `refresh-data.yml` by hand, `cities=iowa`, in
+  chunks of that range. The new portal's robots.txt allows other crawlers
+  but asks AI crawlers (ClaudeBot, GPTBot ...) to stay out: reading it is
+  Jordan's call. Tests: `tests/test_iowa.py`.
 - **Floyd County IN posts one State Form 57480 report PDF per visit on
   in.gov; a report is read only when its grid's risk factor items marked
   OUT are the items its citations name.** `fetch_floyd_in` (`FLOYD_`,
