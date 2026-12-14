@@ -909,8 +909,11 @@ middleware.
   the seeds (which lag it). With the `sources` input ("A|B") it exports only
   those source labels' restaurants, each with EVERY stored inspection (a
   regrade that moves scores needs the history; the six Front Range counties
-  are 4 MB and 30 seconds). Changes go back as a committed seed, never from
-  this workflow.
+  are 4 MB and 30 seconds). With `grades` it exports every restaurant's row
+  with the date, score and type of EVERY stored inspection and the text of
+  its newest day only (`--grades`, about 900k inspections, for a re-weight
+  of stored grades). Changes go back as a committed seed, never from this
+  workflow.
 - `geocode-backlog.yml` — cron Tuesday and Friday 12:00 UTC, plus manual
   (a dry run unless `apply`). The weekly only geocodes what it fetches
   (Census, then 150 OpenStreetMap lookups a run), so a Census miss stayed
@@ -1848,6 +1851,27 @@ read yet. The ones worth building next:
   (`data/d1_seed_2026-12-10_reopenings.sql.gz`); with the unscored closures
   added, all 30 follow an F. Tests: `tests/test_reopened_tag.py`, `node
   --test tests/test_public_followups.mjs`.
+- **D1's weighted score and letter are re-weighted from every inspection
+  D1 holds, not from the run's records** (2026-12-14). `write_d1_sql`'s
+  restaurant upsert writes the blend of the inspections the run READ, and a
+  weekly run reads only the newest visit: until this date every place
+  inspected since its first load showed that visit's score as its weighted
+  score (Montgomery County MD: 383 of 4,919 places, about 35 letters;
+  Chicago 17 of 40 sampled), and a backfill of older visits never changed
+  the row. data.js was right all along (it blends its `h`). After the
+  upsert `_d1_reweight_sql` (id-batched, `D1_RECOUNT_IDS` a statement)
+  re-weights every place in the file from its stored inspections: one entry
+  a day (`_d1_entries_sql`, the day's lowest score; the newest day is the
+  row's own `risk_score`, the day's worst report), the newest three blended
+  6 / 3 / 1 in whole numbers (`_D1_BLEND`: within a point of
+  `_weighted_from_history`'s float blend, never a letter apart, every score
+  triple checked), then the grade rules: a newest visit under 70 or a blend
+  under 70 is an F; the newest visit's text cap holds (this file's cap
+  where this file wrote the row, else a stored F stays an F and a stored C
+  over a blend of 80+ stays a C, as data.js keeps them); a counted
+  reopening on top is a C with the blend held in the C band. A row whose
+  newest stored scored day is not its `inspection_date` is left alone, and
+  only rows that change are written. Tests: `tests/test_d1_reweight.py`.
 - **States are two-letter codes on output.** Portals sometimes spell the
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
   (city, state) buckets and skipped the state's coordinate box;

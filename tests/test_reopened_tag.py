@@ -163,10 +163,11 @@ class ReopenedD1Tests(unittest.TestCase):
         # read again with the closure: nothing moves, no second bump
         self.run_sql([insp('2026-09-09', 60), clearance('2026-09-11')])
         self.assertEqual(self.place(), ('2026-09-11', 70, 70, 'C', 4, '[]', None))
-        # a newer scored visit takes over
+        # a newer scored visit takes over, blended with the reopening and the
+        # closure D1 holds (95, 70, 60: 84), as data.js blends its history;
+        # until 2026-12-14 the row kept the run's 95 alone, an A
         self.run_sql([insp('2026-11-01', 95)])
-        self.assertEqual(self.place()[:2], ('2026-11-01', 95))
-        self.assertEqual(self.place()[3], 'A')
+        self.assertEqual(self.place()[:4], ('2026-11-01', 95, 84, 'B'))
 
     def test_same_day_closure_and_reopening_in_one_new_place(self):
         self.run_sql([insp('2026-01-05', 90), insp('2026-10-13', 65), clearance('2026-10-13')])

@@ -28,6 +28,22 @@ exported, each with EVERY stored inspection, newest first, in place of
 
 A regrade that moves scores needs the history: the weighted score is built
 from a restaurant's last three inspections.
+
+With --grades every restaurant is exported with what its grade is built
+from and nothing more: its row's grade columns, every stored visit as
+[date, risk_score, inspection_type] (newest first) and the violations of the
+rows dated on its latest inspection day:
+
+    {"id", "name", "city", "state", "metro", "source", "inspection_date",
+     "risk_score", "weighted_score", "vetted_grade", "summaries",
+     "inspection_count", "updated_at",
+     "visits": [[date, risk_score, inspection_type], ...],
+     "latest": [{"risk_score", "inspection_type", "violations"}, ...]}
+
+That is what scripts/d1_reweight.py reads to re-weight every stored grade
+from the whole history (the weekly SQL re-weights only the places a run
+touches). Pages are paused between so the live site's reads are not queued
+behind the export.
 """
 import argparse
 import gzip
@@ -85,6 +101,25 @@ FROM (SELECT * FROM restaurants WHERE id > ?1 AND source IN ({marks}) ORDER BY i
 LEFT JOIN inspections AS i ON i.restaurant_id = r.id
 ORDER BY r.id, i.inspection_date DESC, i.id
 """
+
+# --grades: every restaurant, every visit, violations only on the latest day.
+GRADES_SQL = """
+SELECT r.id, r.name, r.city, r.state, r.metro, r.source, r.inspection_date,
+       r.risk_score, r.weighted_score, r.vetted_grade, r.summaries,
+       r.inspection_count, r.updated_at,
+       i.inspection_date AS insp_date, i.risk_score AS insp_risk_score,
+       i.inspection_type AS insp_type,
+       CASE WHEN i.inspection_date = r.inspection_date THEN i.violations END AS insp_violations
+FROM (SELECT id, name, city, state, metro, source, inspection_date, risk_score,
+             weighted_score, vetted_grade, summaries, inspection_count, updated_at
+        FROM restaurants WHERE id > ?1 ORDER BY id LIMIT ?2) AS r
+LEFT JOIN inspections AS i ON i.restaurant_id = r.id
+ORDER BY r.id, i.inspection_date DESC
+"""
+
+GRADE_COLS = ('id', 'name', 'city', 'state', 'metro', 'source', 'inspection_date',
+              'risk_score', 'weighted_score', 'vetted_grade', 'summaries',
+              'inspection_count', 'updated_at')
 
 REST_COLS = ('id', 'name', 'city', 'state', 'metro', 'source', 'inspection_date',
              'original_score', 'risk_score', 'weighted_score', 'vetted_grade',
@@ -250,6 +285,70 @@ def export_history(out, sources, page_size=500, summary=None):
     return stats
 
 
+def group_grade_rows(rows):
+    """{restaurant id: record} from one page of GRADES_SQL rows."""
+    grouped = {}
+    for row in rows:
+        rec = grouped.get(row['id'])
+        if rec is None:
+            rec = grouped[row['id']] = {k: row.get(k) for k in GRADE_COLS}
+            rec['visits'] = []
+            rec['latest'] = []
+        if row.get('insp_date') is None:
+            continue
+        rec['visits'].append([row['insp_date'], row.get('insp_risk_score'), row.get('insp_type')])
+        if row['insp_date'] == rec['inspection_date']:
+            rec['latest'].append({'risk_score': row.get('insp_risk_score'),
+                                  'inspection_type': row.get('insp_type'),
+                                  'violations': row.get('insp_violations')})
+    return grouped
+
+
+def export_grades(out, page_size=1000, summary=None, pause=0.25):
+    """Every restaurant with its stored visits (see the module docstring)."""
+    token = os.environ.get('CLOUDFLARE_API_TOKEN', '')
+    account = os.environ.get('CLOUDFLARE_ACCOUNT_ID', '')
+    if not token or not account:
+        raise SystemExit('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required')
+    url = API.format(account=account, database=database_id())
+    started = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    stats = Counter()
+    last = ''
+    t0 = time.time()
+    with gzip.open(out, 'wt', encoding='utf-8') as f:
+        f.write(json.dumps({'exported_at': started, 'page_size': page_size, 'grades': True}) + '\n')
+        while True:
+            rows = query(url, token, GRADES_SQL, [last, page_size])
+            if not rows:
+                break
+            grouped = group_grade_rows(rows)
+            for rid in sorted(grouped):
+                rec = grouped[rid]
+                stats['restaurants'] += 1
+                stats['inspections'] += len(rec['visits'])
+                days = {v[0] for v in rec['visits']}
+                if len(days) >= 2:
+                    stats['restaurants_with_2+_visit_days'] += 1
+                if not rec['latest']:
+                    stats['no_row_on_latest_day'] += 1
+                f.write(json.dumps(rec, ensure_ascii=False, separators=(',', ':')) + '\n')
+            last = max(grouped)
+            if stats['restaurants'] % 50000 < page_size:
+                print(f"  {stats['restaurants']} restaurants ({time.time() - t0:.0f}s)", flush=True)
+            if len(grouped) < page_size:
+                break
+            time.sleep(pause)
+    lines = [f"Exported {stats['restaurants']} restaurants and {stats['inspections']} inspections "
+             f"(grades) at {started} in {time.time() - t0:.0f}s",
+             '', '| check | count |', '|---|---|']
+    lines += [f'| {k} | {v} |' for k, v in sorted(stats.items())]
+    print('\n'.join(lines))
+    if summary:
+        with open(summary, 'a', encoding='utf-8') as f:
+            f.write('\n'.join(lines) + '\n')
+    return stats
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--out', default='d1_export.jsonl.gz')
@@ -258,9 +357,16 @@ def main(argv=None):
     ap.add_argument('--sources', default='',
                     help='source labels separated by "|": export only their restaurants, each with '
                          'every stored inspection (see the module docstring)')
+    ap.add_argument('--grades', action='store_true',
+                    help='every restaurant with its stored visits and latest-day violations, '
+                         'for scripts/d1_reweight.py (see the module docstring)')
     args = ap.parse_args(argv)
     sources = [s.strip() for s in args.sources.split('|') if s.strip()]
-    if sources:
+    if args.grades:
+        if sources:
+            raise SystemExit('--grades exports every restaurant; leave --sources out')
+        export_grades(args.out, args.page_size or 1000, args.summary)
+    elif sources:
         export_history(args.out, sources, args.page_size or 500, args.summary)
     else:
         export(args.out, args.page_size or 1000, args.summary)

@@ -103,6 +103,40 @@ class ExportTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 d1_export.export_history(os.devnull, [])
 
+    def test_grades_mode_exports_every_visit_and_only_the_latest_days_text(self):
+        self.db.execute("INSERT INTO inspections (id, restaurant_id, inspection_date, risk_score, "
+                        "inspection_type, violations) VALUES ('r00_20261002_reopen','r00','2026-10-02',70,"
+                        "'Reopening','[]')")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, 'export.jsonl.gz')
+            env = {'CLOUDFLARE_API_TOKEN': 'x', 'CLOUDFLARE_ACCOUNT_ID': 'y'}
+            with mock.patch.dict(os.environ, env), mock.patch.object(d1_export, 'query', self.fake_query), \
+                    mock.patch.object(d1_export.time, 'sleep'), mock.patch('builtins.print'):
+                stats = d1_export.export_grades(out, page_size=3)
+            with gzip.open(out, 'rt') as f:
+                header, *rows = [json.loads(line) for line in f]
+        self.assertTrue(header['grades'])
+        self.assertEqual([r['id'] for r in rows], [f'r{n:02d}' for n in range(7)])
+        self.assertEqual((stats['restaurants'], stats['inspections'], stats['no_row_on_latest_day']), (7, 13, 1))
+        first = rows[0]
+        self.assertEqual(sorted(first['visits'], key=lambda v: (v[0], v[2] or '')),
+                         [['2026-04-01', 95, None], ['2026-10-02', 95, None], ['2026-10-02', 70, 'Reopening']])
+        self.assertEqual(len(first['latest']), 2)
+        texts = [json.loads(x['violations']) for x in first['latest']]
+        self.assertIn([['pest_control', 'core', 'Line 0']], texts)
+        self.assertNotIn('Older line', json.dumps(first), 'older days carry no text')
+        self.assertEqual((first['weighted_score'], first['vetted_grade'], first['updated_at']),
+                         (93, 'A', '2026-10-03T00:00:00+00:00'))
+        self.assertEqual((rows[3]['visits'], rows[3]['latest']), ([], []))
+
+    def test_grades_mode_is_chosen_by_its_flag(self):
+        with mock.patch.object(d1_export, 'export_grades') as grades, mock.patch.object(d1_export, 'export') as plain:
+            d1_export.main(['--out', 'g.gz', '--grades'])
+            grades.assert_called_once_with('g.gz', 1000, None)
+            plain.assert_not_called()
+            with self.assertRaises(SystemExit):
+                d1_export.main(['--out', 'g.gz', '--grades', '--sources', 'A'])
+
     def test_needs_both_credentials(self):
         with mock.patch.dict(os.environ, {'CLOUDFLARE_API_TOKEN': '', 'CLOUDFLARE_ACCOUNT_ID': ''}):
             with self.assertRaises(SystemExit):
