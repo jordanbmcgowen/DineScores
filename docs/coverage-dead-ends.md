@@ -173,6 +173,13 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Massachusetts outside Cambridge | Every town tried as a Tyler host and path; no Socrata sets. | 2026-12-03 | 2027-06-03 |
 | New Hampshire's 15 self-inspecting towns (Manchester, Nashua, Concord ...) | Publish nothing. | 2026-12-07 | 2027-06-07 |
 | Charlotte (outside the state set), Milwaukee legacy, Tacoma | No machine-readable source found (Charlotte and Milwaukee are covered by the NC and HealthSpace sources). | 2026-11-02 | 2027-02-02 |
+| Kalamazoo County MI | The county's site (`kalcounty.gov`) answered a Cloudflare "you have been blocked" page (403) to a cloud container. Not retried. | 2026-12-14 | 2027-03-14 |
+| Berrien County MI (Hedgehog `bchd`) | The portal lists facilities but no inspections on them yet (mid-rollout). | 2026-12-14 | 2027-03-14 |
+| Branch-Hillsdale-St. Joseph MI | The district's inspection portal did not answer from a cloud container. | 2026-12-14 | 2027-02-14 |
+| Saginaw County MI | No public inspection search, dataset or report found on the county's site. | 2026-12-14 | 2027-03-14 |
+| Lake County IN (Gary, Hammond, East Chicago) | Nothing official found online: no county or city inspection search, dataset or report. | 2026-12-14 | 2027-03-14 |
+| Southwest Utah (St. George, Cedar City) | The district's Tyler site is a payment portal only; no inspection results. | 2026-12-14 | 2027-03-14 |
+| Mohave, Coconino and Yuma counties AZ | Rating lists only (no score or findings); building needs Jordan's call on how a rating grades. | 2026-12-14 | 2027-03-14 |
 
 ## Built after being listed here
 
@@ -230,3 +237,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Vanderburgh County IN (Evansville) | 2026-12-14 | The Health Department's two weekly report PDFs (every visit with its count; every finding with the county's P / Pf / C and the inspector's words), joined by place inside the week. Visits from September 2026; the older weeks print no counts. |
 | Monmouth County NJ (Middletown, Howell, Asbury Park, Red Bank) | 2026-12-14 | The county's search page town by town (each place's newest visit) and its form F-35 report PDFs, read from their form fields. About a fifth are scans: those places ship on the county's rating alone, with a note saying so. |
 | Monroe County IN (Bloomington) | 2026-12-14 | The Health Department's food inspection dashboard layer on ArcGIS Online: every visit since April 2025 with the county's Priority / Priority Foundation / Core counts, scored on them; no findings (each visit's report PDF is on a SharePoint site whose robots.txt disallows everything, so it is only linked). Not read yet: a Survey123 form layer with each cited item (stopped October 2025) and a 2011-2025 history layer on an older form. |
+| Porter County IN (Valparaiso, Portage, Chesterton) | 2026-12-14 | The Health Department's monthly report PDFs on in.gov (one table a month since March 2026, a row per finding with the county's P / PF / C and the inspector's words). The older two-file months are not read. |

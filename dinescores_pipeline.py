@@ -62265,6 +62265,595 @@ def fetch_monroe_in(since_date=None, limit=None, until_date=None):
     return results
 
 
+# ---------------------------------------------------------------------------
+# Porter County IN (Valparaiso, Portage, Chesterton, Hebron, Kouts; about
+# 175k people): the Health Department's Food Service Division posts one PDF
+# a month on in.gov (robots.txt allows everything), linked from its "Food
+# Service Inspections" page (2026-12-14). Since March 2026 each month is one
+# table, an Excel print with a row per cited item: number of violations,
+# facility name, address, city, date (M/D/YY), inspection type, the county's
+# P / PF / C, the observation, the 410 IAC 7-26 section cited, whether it
+# was corrected during the inspection (from June) and the inspector. A
+# visit's first row carries the name, address, city, date and type, its
+# other rows only the item; the count sits on the first row in most months
+# and on the last in some. Cells are bottom-aligned, so a wrapped name or
+# observation prints ABOVE its row. Read with Corinth's font reader (the
+# Type0 fonts carry their descendant inline) and Sugar Land's run reader.
+# August 2025 to February 2026 were posted as two files a month (visits and
+# violations), each month laid out differently: not read. The Inspector
+# column is never read: its run is dropped from every row, and on a clean
+# row (count 0) every cell after the type is dropped. Visits of one place
+# and day whose row count is not the printed count are unread (logged, not
+# held: the county's file reads the same next month). No score is
+# published: each section once at its most severe printed tier, 100 - 5P -
+# 2PF - C, like Marion County. Routine visits ship graded (count 0 at 100),
+# a follow-up with nothing left open is the "Corrected" tag; complaint,
+# pre-opening, enforcement, temporary-event and other visits ship nothing.
+# The page and its links are the record's (`SEARCH_PAGES`). No ZIP or point:
+# geocoded. Prefix PTR_.
+# ---------------------------------------------------------------------------
+PTR_PAGE = 'https://www.in.gov/localhealth/portercounty/food-service-division/food-service-inspections/'
+PTR_GROUP = 'Porter County IN'
+PTR_SOURCE = 'Porter County Health Department (IN)'
+PTR_HISTORY_START = '2026-03-01'     # the first month posted as one table
+PTR_REREAD_DAYS = 75
+PTR_TEST_WINDOW_DAYS = 75
+PTR_DELAY = 2.0
+PTR_MIN_LINKS = 6                    # 23 linked on 2026-12-14
+PTR_DATE_SLACK_DAYS = 45             # a visit dated this far outside its file's month is a typing slip
+PTR_UNREAD_FILE_SHARE = 0.5          # a file whose visits mostly do not read is unread
+PTR_LINK_RE = re.compile(r'<a\b[^>]*?\bhref\s*=\s*["\']([^"\']+?\.pdf(?:\?[^"\']*)?)["\'][^>]*>(.*?)</a>',
+                         re.S | re.I)
+PTR_MONTHS = {m.lower(): i + 1 for i, m in enumerate(
+    'January February March April May June July August September October November December'.split())}
+PTR_MONTH_RE = re.compile(r'(' + '|'.join(PTR_MONTHS) + r')[\s_-]*(20\d\d)', re.I)
+PTR_DATE_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$')
+PTR_TIERS = {'P': 'priority', 'PF': 'priority_foundation', 'C': 'core'}
+PTR_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
+PTR_YES_NO = {'yes', 'no'}
+PTR_XL_ERROR_RE = re.compile(r'^#[A-Z0/]+[!?]?$')     # '#VALUE!', '#N/A' typed where a name was copied
+PTR_SECTION_RE = re.compile(r'^\s*(\d{1,3})(?!\d)')
+PTR_HEADERS = ('Inspector', 'Inspected By')
+PTR_TOWNS = ('valparaiso', 'valpo', 'portage', 'chesterton', 'hebron', 'porter', 'kouts', 'burns harbor',
+             'michigan city', 'beverly shores', 'hobart', 'boone grove', 'wheeler', 'ogden dunes', 'dune acres',
+             'pines', 'westville')
+# '<trade name> / Chesterton', '<hotel> / Food Permit', '<trade name>/ <company>, Inc.'
+PTR_SLASH_TAIL_RE = re.compile(
+    r'\s*/\s*(?:(?:' + '|'.join(PTR_TOWNS) + r')\b(?:\s*\d+)?|foods?\b.*|[^/]*\b(?:inc|llc|corp(?:oration)?|co)\b\.?)\s*$',
+    re.I)
+PTR_SLASH_HEAD_RE = re.compile(r'^[^/]*\b(?:inc|llc|corp(?:oration)?)\b\.?\s*/\s*', re.I)
+# ball-field and park stands, a shaved-ice truck, camps, conservation and fraternal clubs
+PTR_EXCLUDED_NAME_RE = re.compile(
+    r'\((?:soccer|softball|baseball|football)\)|\b(?:soccer|softball|baseball)\b|\blittle league\b|'
+    r'\bloyal order of moose\b|\bizaak walton\b|\bcamp\s+[A-Z]|\bkona ice\b', re.I)
+PTR_CONVENIENCE_RE = re.compile(r'\bluke store\b', re.I)          # the region's fuel and convenience chain
+# a cuisine word keeps a name the shop rules would take ('... Thai Up-N-Smoke')
+PTR_CUISINE_RE = re.compile(r'\b(?:thai|bbq|smokehouse|grill|kitchen|cafe|café|restaurant|pizza|tacos?)\b', re.I)
+PTR_LEGAL_RE = re.compile(r'\b(?:inc|llc|corp(?:oration)?|co)\b\.?', re.I)
+PTR_TOWN_TAIL_RE = re.compile(r'\s*-+\s*(?:' + '|'.join(PTR_TOWNS) + r')\s*$', re.I)
+
+
+def _ptr_get(session, url, binary=False):
+    """GET the page or one PDF (None on 404 or after three tries), then wait
+    PTR_DELAY seconds."""
+    for _attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(PTR_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+            elif r.status_code == 404:
+                return None
+        except requests.RequestException:
+            time.sleep(PTR_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _ptr_links(page):
+    """The page's monthly report files: [(url, link text, 'YYYY-MM', kind)],
+    kind 'violations' for a link whose text names violations (the second
+    file of an older two-file month), else 'inspections'. The month is read
+    from the file's name; a link that names none is left out."""
+    out, seen = [], set()
+    for m in PTR_LINK_RE.finditer(page or ''):
+        text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group(2))).split())
+        href = html_lib.unescape(m.group(1)).strip()
+        name = urllib_unquote(urlsplit(href).path.rsplit('/', 1)[-1])
+        mm = PTR_MONTH_RE.search(name) or PTR_MONTH_RE.search(text)
+        if not mm or not re.search(r'\binspections?\b|\bviolations?\b', f'{text} {name}', re.I):
+            continue
+        url = urljoin(PTR_PAGE, href)
+        parts = urlsplit(url)
+        if parts.netloc.lower() in ('edit.in.gov', 'in.gov'):
+            url = urlunsplit(('https', 'www.in.gov') + tuple(parts[2:]))
+        url = re.sub(r'^http://', 'https://', requests.utils.requote_uri(url))
+        if url in seen:
+            continue
+        seen.add(url)
+        month = f'{mm.group(2)}-{PTR_MONTHS[mm.group(1).lower()]:02d}'
+        kind = 'violations' if re.search(r'\bviolations?\b', text, re.I) else 'inspections'
+        out.append((url, text, month, kind))
+    return out
+
+
+def _ptr_lines(data):
+    """A report's pages: [[(y, runs)]], each line's runs left to right (run =
+    (y, x0, text, x1, ...))."""
+    objs = _sgl_objects(data)
+    fonts = _cor_fonts(objs)
+    pages = []
+    for pn in _pdf_page_order(objs):
+        _rules, runs = _sgl_page_runs(objs, fonts, pn)
+        lines = []
+        for r in sorted(runs, key=lambda r: (round(r[0], 1), r[1])):
+            if not r[2].strip():
+                continue
+            if lines and abs(lines[-1][0] - r[0]) <= 2.0:
+                lines[-1][1].append(r)
+            else:
+                lines.append((r[0], [r]))
+        pages.append([(y, sorted(rs, key=lambda r: r[1])) for y, rs in lines])
+    return pages
+
+
+def _ptr_fix(text):
+    """Text with the file's double-encoded UTF-8 repaired ('CafÃ©')."""
+    text = ' '.join(str(text or '').replace('\xa0', ' ').split())
+    if 'Ã' in text or 'â€' in text:
+        try:
+            return text.encode('cp1252').decode('utf-8')
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            try:
+                return text.encode('latin-1').decode('utf-8')
+            except (UnicodeEncodeError, UnicodeDecodeError):
+                return text
+    return text
+
+
+def _ptr_rows(pages, stats):
+    """The table's rows: [dict(key, count, dated, tier, obs, code, corrected)],
+    key = (name, address, city, date, type) of the visit the row belongs to.
+    Raises ValueError when the column header does not read."""
+    hx = None
+    for _y, rs in pages[0][:15] if pages else []:
+        for r in rs:
+            if r[2].strip() in PTR_HEADERS:
+                hx = r[1]
+    if hx is None:
+        raise ValueError('no Inspector column header')
+    xs, name_xs = collections_Counter(), collections_Counter()
+    for lines in pages:
+        for _y, rs in lines:
+            texts = [r[2].strip() for r in rs]
+            di = next((i for i, t in enumerate(texts) if PTR_DATE_RE.match(t)), None)
+            if di is not None:
+                first = next((r for r in rs[:di] if not r[2].strip().isdigit()), None)
+                if first is not None:
+                    name_xs[round(first[1])] += 1
+            for r in rs:
+                s = r[2].strip()
+                if len(s) > 12 and not PTR_DATE_RE.match(s) and 300 < r[1] < hx - 60 and not re.match(r'\d{3}', s):
+                    xs[round(r[1])] += 1
+    if not xs or not name_xs:
+        raise ValueError('no observation or name column')
+    obs_x = xs.most_common(1)[0][0]
+    name_x = name_xs.most_common(1)[0][0]
+    insp_x = hx - 25
+
+    def count_of(r):
+        s = r[2].strip()
+        return s if s.isdigit() and r[1] < name_x - 5 else ''
+
+    rows, key = [], None
+    for pi, lines in enumerate(pages):
+        pending, seen_header = [], pi > 0
+        for _y, rs in lines:
+            texts = [r[2].strip() for r in rs]
+            if 'Facility Name' in texts:
+                seen_header, pending = True, []
+                continue
+            if not seen_header:
+                continue
+            di = next((i for i, t in enumerate(texts) if PTR_DATE_RE.match(t)), None)
+            inspector = rs[-1][1] >= insp_x
+            if di is None and not inspector:
+                pending.append(rs)
+                continue
+            body = [r for r in rs if r[1] < insp_x]          # the Inspector column is never read
+            count = ''
+            if di is not None:
+                before = []
+                for r in rs[:di]:
+                    if not before and not count and count_of(r):
+                        count = count_of(r)
+                    else:
+                        before.append(_ptr_fix(r[2]))
+                if len(before) < 3:
+                    stats['a row with too few cells'] += 1
+                    pending, key = [], None
+                    continue
+                after = [r for r in body if r[1] > rs[di][1]]
+                purpose = _ptr_fix(after[0][2]) if after else ''
+                inner = after[1:]
+                key = (before[0], ' '.join(before[1:-1]), before[-1], texts[di], purpose)
+                dated = True
+            else:
+                if key is None:
+                    stats['a row before any visit'] += 1
+                    pending = []
+                    continue
+                inner = list(body)
+                if inner and count_of(inner[0]):
+                    count, inner = count_of(inner[0]), inner[1:]
+                dated = False
+            if count == '0':
+                inner = []                                   # a clean row: nothing after the type is read
+            tier = corrected = ''
+            obs, code = [], []
+            for r in inner:
+                s = _ptr_fix(r[2])
+                if not tier and s.upper() in PTR_TIERS:
+                    tier = s.upper()
+                elif s.lower() in PTR_YES_NO:
+                    corrected = s.capitalize()
+                elif r[1] >= obs_x + 90:
+                    code.append(s)
+                elif r[1] >= obs_x - 45:
+                    obs.append(s)
+                else:
+                    stats['a cell in no column'] += 1
+            cobs, ccode, cname = [], [], []
+            for prs in pending:
+                for r in prs:
+                    s = _ptr_fix(r[2])
+                    if r[1] >= insp_x:
+                        continue
+                    if abs(r[1] - obs_x) <= 3:
+                        cobs.append(s)
+                    elif r[1] >= obs_x + 100 and s.lower() not in PTR_YES_NO:
+                        ccode.append(s)
+                    elif 40 < r[1] < 100 and dated:
+                        cname.append(s)
+                    else:
+                        stats['a wrapped cell in no column'] += 1
+            pending = []
+            if cname:
+                key = (' '.join(cname + [key[0]]),) + key[1:]
+            rows.append({'key': key, 'count': count, 'dated': dated, 'tier': tier,
+                         'obs': ' '.join(cobs + obs), 'code': ''.join(ccode + code), 'corrected': corrected})
+        if pending:
+            stats['lines left at the end of a page'] += len(pending)
+    return rows
+
+
+def _ptr_same_visit(a, b):
+    if a[1:] != b[1:]:
+        return False
+    return a[0] == b[0] or bool(PTR_XL_ERROR_RE.match(a[0]) or PTR_XL_ERROR_RE.match(b[0]))
+
+
+def _ptr_groups(rows, stats):
+    """Rows put together into visits: [(count, rows)], count None when the
+    rows do not number the printed count (or none is printed). A visit's
+    rows are consecutive; two visits of one place, day and type printed one
+    after the other are told apart by their counts."""
+    runs = []
+    for r in rows:
+        if runs and _ptr_same_visit(r['key'], runs[-1][0]['key']):
+            runs[-1].append(r)
+        else:
+            runs.append([r])
+    for run in runs:                                   # a name the spreadsheet printed as '#VALUE!'
+        if PTR_XL_ERROR_RE.match(run[0]['key'][0]):
+            named = next((x['key'] for x in run if not PTR_XL_ERROR_RE.match(x['key'][0])), None)
+            if named:
+                for x in run:
+                    x['key'] = named
+    pos = collections_Counter()
+    for run in runs:
+        ci = [i for i, x in enumerate(run) if x['count']]
+        if len(ci) == 1 and len(run) > 1:
+            pos['first' if ci[0] == 0 else 'last' if ci[0] == len(run) - 1 else 'middle'] += 1
+    last = pos['last'] > pos['first']
+    groups = []
+    for run in runs:
+        counts = [int(x['count']) for x in run if x['count']]
+        if not counts:
+            groups.append((None, run))
+            continue
+        if len(set(counts)) > 1 or (len(counts) > 1 and len(run) == counts[0] * len(counts)):
+            parts, cur = [], []
+            for x in run:
+                if not last and x['count'] and cur:
+                    parts.append(cur)
+                    cur = []
+                cur.append(x)
+                if last and x['count']:
+                    parts.append(cur)
+                    cur = []
+            if cur:
+                parts.append(cur)
+        else:
+            parts = [run]
+        for part in parts:
+            cs = [int(x['count']) for x in part if x['count']]
+            if len(set(cs)) != 1:
+                groups.append((None, part))
+                continue
+            n = cs[0]
+            if n == 0 and len(part) == 1:
+                groups.append((0, part))
+                continue
+            if len(part) == n:
+                groups.append((n, part))
+                continue
+            seen, once = set(), []
+            for x in part:
+                k = (x['tier'], x['obs'], x['code'], x['corrected'])
+                if k not in seen:
+                    seen.add(k)
+                    once.append(x)
+            if len(once) == n:
+                stats['a row printed twice'] += len(part) - n
+                groups.append((n, once))
+            else:
+                groups.append((None, part))
+    return groups
+
+
+def _ptr_day(raw):
+    m = PTR_DATE_RE.match(raw or '')
+    if not m:
+        return ''
+    mo, d, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    y = y + 2000 if y < 100 else y
+    try:
+        return datetime(y, mo, d).strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _ptr_name_parts(raw):
+    """(the name a visit ships under, the counter of the place it names or
+    ''): the trade name, without a town, a 'Food Permit' note or the
+    operating company typed after a slash or before the brand in brackets
+    ('<company> Inc. (<brand>)'); a counter typed after '--' ('<school>--
+    Extra Milk Cooler') goes to the visit type."""
+    name = _ptr_fix(raw)
+    m = re.match(r'^(.*\S)\s*\(([^()]+)\)\s*$', name)
+    if m and (PTR_LEGAL_RE.search(m.group(1)) or m.group(2).lower() in m.group(1).lower()):
+        name = m.group(2).strip()
+    counter = ''
+    m = re.match(r'^(.*?\S)\s*--\s*(.+)$', name)
+    if m:
+        name, counter = m.group(1), m.group(2).strip()
+    before = None
+    while before != name:
+        before = name
+        name = PTR_SLASH_TAIL_RE.sub('', name).strip()
+        name = PTR_SLASH_HEAD_RE.sub('', name).strip()
+        name = PTR_TOWN_TAIL_RE.sub('', name).strip()
+    return _vbh_ship_name(name), counter
+
+
+def _ptr_name(raw):
+    return _ptr_name_parts(raw)[0]
+
+
+def _ptr_name_out(raw):
+    """Why a visit's name ships nothing, or ''."""
+    name = _ptr_fix(raw)
+    cut = _ptr_name(name)
+    kind = institution_kind(cut, '', 'IN')
+    if PTR_EXCLUDED_NAME_RE.search(name) and not kind:
+        return 'a ball-field stand, truck, camp or club by name'
+    why = _tipp_name_out(cut)
+    if why:
+        return why
+    if not kind and not DNV_FOOD_WORD_RE.search(cut) and not PTR_CUISINE_RE.search(cut) and (
+            TIPP_RETAIL_OUT_RE.search(cut) or PTR_CONVENIENCE_RE.search(cut)):
+        return 'a fuel, convenience or liquor store by name'
+    return ''
+
+
+def _ptr_record(key, n, rows):
+    """(record, '') or (None, why it ships nothing)."""
+    name_raw, address_raw, city_raw, date_raw, purpose = key
+    name, counter = _ptr_name_parts(name_raw)
+    address = _wm_address(_ptr_fix(address_raw))
+    city = _wm_title(_ptr_fix(city_raw)).title() if _ptr_fix(city_raw).isupper() else _ptr_fix(city_raw)
+    day = _ptr_day(date_raw)
+    rid = make_restaurant_id(name, address, city)
+    kind = ' '.join(purpose.lower().replace('-', ' ').split())
+    base = {
+        'name': name, 'address': address, 'city': city, 'state': 'IN', 'zip': '',
+        'latitude': None, 'longitude': None,
+        'inspection_date': day, 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [],
+        'inspection_type': 'Routine', 'results': '',
+        'source': PTR_SOURCE, 'source_url': PTR_PAGE,
+        'source_id': f"ptr_{rid}_{day.replace('-', '')}", 'metro': '',
+    }
+    if kind in ('follow up', 'followup', 're inspection', 'reinspection'):
+        if n:
+            return None, 'a follow-up with items still open'
+        base.update({'inspection_type': 'Follow-up', 'results': 'Violations corrected',
+                     'followup_status': 'violations_corrected'})
+        return base, ''
+    if kind != 'routine':
+        kind = kind or 'untyped'
+        return None, f"{'an' if kind[0] in 'aeiou' else 'a'} {kind} visit"
+    if counter:
+        base['inspection_type'] = f'Routine ({counter})'
+    worst, violations = {}, []
+    for row in rows if n else []:
+        words = ' '.join(row['obs'].split())
+        sec = PTR_SECTION_RE.match(row['code'])
+        tier = PTR_TIERS.get(row['tier'])
+        if not tier:
+            tier = classify_violation(words)[1] if words else 'core'
+        key2 = sec.group(1) if sec else (words.lower() or row['code'])
+        if key2 not in worst or PTR_TIER_RANK[tier] > PTR_TIER_RANK[worst[key2]]:
+            worst[key2] = tier
+        if words:
+            text = f'Section {sec.group(1)}: {words}' if sec else words
+        else:
+            text = f'410 IAC 7-26-{sec.group(1)}' if sec else 'A violation (the report gives no description)'
+        if row['corrected'] == 'Yes' and not re.search(r'\bcorrected\b|\bCOS\b', text, re.I):
+            text += ' Corrected on site.'
+        violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    base.update({'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv), 'priority_violations': pv,
+                 'priority_foundation_violations': pfv, 'core_violations': cv,
+                 'total_violations': pv + pfv + cv, 'violations': violations})
+    return base, ''
+
+
+def _ptr_month_end(month):
+    y, m = int(month[:4]), int(month[5:7])
+    nxt = datetime(y + (m == 12), m % 12 + 1, 1)
+    return (nxt - timedelta(days=1)).strftime('%Y-%m-%d')
+
+
+def fetch_porter_in(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the Porter County Health Department's inspections from its monthly
+    report PDFs (see the section notes). Window: since_date, never later than
+    PTR_REREAD_DAYS ago; test mode the last PTR_TEST_WINDOW_DAYS; no since
+    and no limit from PTR_HISTORY_START. A backfill chunk ends at its until
+    date. Oldest first.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=PTR_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=PTR_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = PTR_HISTORY_START
+    start = max(start, PTR_HISTORY_START)
+    until = str(until_date or _backfill_until('PTR') or '9999-12-31')[:10]
+    log.info(f"Fetching {PTR_GROUP} data (since={start}, until={until if until < '9999' else 'today'}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(PTR_GROUP, 'skipped', 'fetch deadline reached before the page was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _ptr_get(s, PTR_PAGE)
+    if not page:
+        raise RuntimeError(f'{PTR_GROUP}: the Food Service Inspections page did not answer; not shipping')
+    links = _ptr_links(page)
+    if len(links) < PTR_MIN_LINKS:
+        raise RuntimeError(f'{PTR_GROUP}: {len(links)} report files linked (layout changed?); not shipping')
+    two_file = {month for _u, _t, month, kind in links if kind == 'violations'}
+    skipped, unread_visits = collections_Counter(), collections_Counter()
+    unread_files, cut = [], False
+    built, n_visits, n_files = [], 0, 0
+    for url, label, month, kind in sorted(links, key=lambda l: l[2]):
+        if month in two_file:
+            skipped['a file of a month posted as two files (an older layout, not read)'] += 1
+            continue
+        if month < PTR_HISTORY_START[:7] or _ptr_month_end(month) < start or f'{month}-01' > until:
+            continue
+        if _past_deadline():
+            cut = True
+            break
+        pdf = _ptr_get(s, url, binary=True)
+        why, groups, stats = '', [], collections_Counter()
+        if not pdf:
+            why = 'did not download'
+        else:
+            try:
+                rows = _ptr_rows(_ptr_lines(pdf), stats)
+                rows = [r for r in rows if r['key'][4].strip().lower() != 'temporary']
+                groups = _ptr_groups(rows, stats)
+            except Exception as e:                  # a PDF the reader cannot parse
+                why = f'did not read ({type(e).__name__}: {e})'[:160]
+            if not why and not groups:
+                why = 'no visit read'
+            elif not why and sum(1 for n, _g in groups if n is None) > PTR_UNREAD_FILE_SHARE * len(groups):
+                why = 'most visits do not number their printed count (layout changed?)'
+        if why:
+            unread_files.append((label, month, why))
+            _hold_window_start(PTR_SOURCE, start, key=f'report:{month}')
+            continue
+        n_files += 1
+        skipped.update(stats)
+        lo = (datetime.strptime(f'{month}-01', fmt) - timedelta(days=PTR_DATE_SLACK_DAYS)).strftime(fmt)
+        hi = (datetime.strptime(_ptr_month_end(month), fmt) + timedelta(days=PTR_DATE_SLACK_DAYS)).strftime(fmt)
+        for n, grows in groups:
+            key = grows[0]['key']
+            day = _ptr_day(key[3])
+            if not day or not lo <= day <= hi or day > now.strftime(fmt):
+                skipped['a visit dated outside its month (a typing slip)'] += 1
+                continue
+            if not start <= day <= until:
+                continue
+            n_visits += 1
+            if n is None:
+                unread_visits[key[4].strip().lower() or 'untyped'] += 1
+                continue
+            why = _ptr_name_out(key[0])
+            if why:
+                skipped[why] += 1
+                continue
+            rec, why = _ptr_record(key, n, grows)
+            if rec is None:
+                skipped[why] += 1
+                continue
+            kind = institution_kind(rec['name'], '', 'IN')
+            if _kinds_only() and not kind:
+                continue
+            if kind:
+                rec['facility_kind'] = kind
+            built.append(rec)
+    if cut:
+        _hold_window_start(PTR_SOURCE, start, counted=False, key='cut')
+    # A visit printed in two months' files ships once; two visits of one place,
+    # day and type keep ids of their own, the worse first.
+    results, seen = [], {}
+    for rec in sorted(built, key=lambda r: (r['inspection_date'], r['source_id'], -len(r['violations']),
+                                            r['risk_score'] if r['risk_score'] is not None else 101)):
+        ident = (rec['source_id'], rec['inspection_type'], rec['risk_score'],
+                 tuple(v[2] for v in rec['violations']))
+        if ident in seen:
+            skipped['a visit printed twice'] += 1
+            continue
+        same = sum(1 for k in seen if k[0] == rec['source_id'] and k[1] == rec['inspection_type'])
+        seen[ident] = True
+        if same:
+            rec['source_id'] += f'_{same + 1}'
+        results.append(rec)
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    for label, month, why in unread_files:
+        log.warning(f"  {PTR_GROUP}: unread report '{label}' ({month}): {why}")
+    if skipped:
+        log.info(f"  {PTR_GROUP}: shipped nothing for " + '; '.join(f'{n} {w}' for w, n in skipped.most_common(14)))
+    if unread_visits:
+        log.warning(f"  {PTR_GROUP}: visits whose rows do not number their count (by type): " + '; '.join(
+            f'{n} {w}' for w, n in unread_visits.most_common()))
+    newest = max((r['inspection_date'] for r in results), default='')
+    if cut:
+        _set_group_status(PTR_GROUP, 'skipped', 'deadline before every report file was read')
+    elif unread_files:
+        _set_group_status(PTR_GROUP, 'error', f'{len(unread_files)} monthly report files unread')
+    if limit and len(results) > limit:
+        results = results[-limit:]
+    elif not limit and not cut and not unread_files and until >= '9999':
+        _note_source_lag(PTR_GROUP, newest)
+    log.info(f"{PTR_GROUP}: {len(results)} inspections from {n_files} monthly report files "
+             f"({n_visits} visits in the window, {sum(unread_visits.values())} unread; newest {newest or 'none'})")
+    return results
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -63087,7 +63676,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # Sources whose reopening rows have no page of their own: the follow-up links
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
-                                   JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE})
+                                   JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE})
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -64607,6 +65196,7 @@ def main():
             (('vanderburgh', 'evansville'), VBH_GROUP, fetch_vanderburgh),
             (('monroecountyin', 'bloomingtonin'), MNR_GROUP, fetch_monroe_in),
             (('monmouth', 'monmouthnj'), MONM_GROUP, fetch_monmouth),
+            (('portercounty', 'valparaiso'), PTR_GROUP, fetch_porter_in),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
