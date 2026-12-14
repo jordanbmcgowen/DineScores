@@ -628,6 +628,16 @@
    },
    "latest": "2026-11-30"
   },
+  "Iowa": {
+   "last_run": {
+    "at": "2026-12-14",
+    "detail": "source's own newest row is 2026-10-14 (61d old); nothing newer published",
+    "latest": "2026-10-14",
+    "records": 6304,
+    "status": "ok"
+   },
+   "latest": "2026-10-14"
+  },
   "Jackson County MI": {
    "last_run": {
     "at": "2026-12-14",
@@ -1747,8 +1757,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261214T202143Z_weekly.jsonl.gz",
-  "counted_notes": 6,
+  "cache_file": "jev_20261214T213020Z_weekly.jsonl.gz",
+  "counted_notes": 75,
   "decide": [
    "hazard",
    "summary"
@@ -1759,51 +1769,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 108,
-    "regex": 963
+    "jev": 2524,
+    "regex": 29202
    },
    "summary": {
-    "jev": 954,
-    "regex": 117
+    "jev": 29090,
+    "regex": 2636
    }
   },
-  "distinct_texts": 917,
-  "elapsed_s": 57.2,
+  "distinct_texts": 27597,
+  "elapsed_s": 321.4,
   "f_vs_regex": {
-   "agree": 215,
-   "jev_only": 1,
-   "regex_only": 0
+   "agree": 5659,
+   "jev_only": 31,
+   "regex_only": 8
   },
-  "lines": 1071,
-  "lines_with_judgment": 1071,
+  "lines": 31726,
+  "lines_with_judgment": 31726,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 777,
-   "hazard_verified_alone": 20,
-   "input_tokens": 1181937,
-   "latency_max": 0.4758293628692627,
-   "latency_total": 16.82254672050476,
-   "lines_asked": 916,
-   "lines_cached": 1,
+   "hazard_changed_on_verify": 16,
+   "hazard_not_asked": 24718,
+   "hazard_verified_alone": 593,
+   "input_tokens": 34665146,
+   "latency_max": 11.419195175170898,
+   "latency_total": 827.3588242530823,
+   "lines_asked": 27576,
+   "lines_cached": 21,
    "lines_fallback": 0,
-   "lines_judged": 916,
+   "lines_judged": 27576,
    "mode": "decide",
-   "output_tokens": 332573,
+   "output_tokens": 9894320,
    "questions_asked": {
     "category": 0,
-    "hazard": 139,
-    "summary": 916
+    "hazard": 2858,
+    "summary": 27576
    },
    "request_failures": 0,
-   "requests": 97
+   "requests": 2891
   },
   "record_errors": 0,
-  "records": 276,
-  "records_with_violations": 216,
+  "records": 6304,
+  "records_with_violations": 5698,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3200,6 +3210,10 @@
   "Huron County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-11"
+  },
+  "Iowa Department of Inspections, Appeals, and Licensing": {
+   "group": "Iowa",
+   "latest": "2026-10-14"
   },
   "Iron County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
