@@ -25,6 +25,10 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Whatcom County WA (Bellingham) | Search shows each visit's date, type and result word only: no score and no findings. | 2026-12-14 | 2027-03-14 |
 | Newark NJ (QuickBase app) | The host's robots.txt asks ClaudeBot, GPTBot and other AI crawlers to stay out: Jordan's call. | 2026-12-14 | 2027-03-14 |
 | NE Tri-County WA (Ferry, Pend Oreille, Stevens) | EnvisionConnect site econline.netchd.org resets the TLS connection from a cloud container. | 2026-12-14 | 2027-02-14 |
+| Yakima Health District WA (Yakima, Union Gap, Sunnyside) | No inspection search online; reports viewed at the help desk or by records request. | 2026-12-14 | 2027-03-14 |
+| Kittitas County WA (Ellensburg) | The county's food establishment inspection page now answers 404; no replacement found. | 2026-12-14 | 2027-02-14 |
+| Cowlitz, Mason and Jefferson counties WA (Longview, Shelton, Port Townsend) | No official inspection search found online; food safety contacts only. | 2026-12-14 | 2027-03-14 |
+| Asotin County WA (Clarkston) | data.wa.gov set tb2x-p7u5 last updated 2020-08. | 2026-12-14 | 2027-03-14 |
 | Yakima WA | Monthly dashboard only. | 2026-12-03 | 2027-03-03 |
 | Prince George's County MD | Socrata `umjn-t2iz` has no rows after 2024-01. | 2026-12-06 | 2027-06-06 |
 | Columbus / Franklin County OH | Inspections on decadeonline.com, which refuses cloud and GitHub runners and answers 522 through the relay. Needs an ordinary network. | 2026-12-02 | 2027-02-02 |
