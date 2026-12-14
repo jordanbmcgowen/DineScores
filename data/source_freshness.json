@@ -1253,6 +1253,16 @@
    },
    "latest": "2026-12-10"
   },
+  "Porter County IN": {
+   "last_run": {
+    "at": "2026-12-14",
+    "detail": "",
+    "latest": "2026-11-30",
+    "records": 816,
+    "status": "ok"
+   },
+   "latest": "2026-11-30"
+  },
   "Princeton TX": {
    "last_run": {
     "at": "2026-12-14",
@@ -1714,8 +1724,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261214T192816Z_weekly.jsonl.gz",
-  "counted_notes": 182,
+  "cache_file": "jev_20261214T193403Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1726,51 +1735,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2382,
-    "regex": 16457
+    "jev": 440,
+    "regex": 2728
    },
    "summary": {
-    "jev": 17891,
-    "regex": 948
+    "jev": 2687,
+    "regex": 481
    }
   },
-  "distinct_texts": 13970,
-  "elapsed_s": 90.9,
+  "distinct_texts": 2958,
+  "elapsed_s": 70.1,
   "f_vs_regex": {
-   "agree": 1822,
-   "jev_only": 11,
-   "regex_only": 3
+   "agree": 656,
+   "jev_only": 3,
+   "regex_only": 4
   },
-  "lines": 18839,
-  "lines_with_judgment": 18839,
+  "lines": 3168,
+  "lines_with_judgment": 3168,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 8,
-   "hazard_not_asked": 12383,
-   "hazard_verified_alone": 148,
-   "input_tokens": 17032425,
-   "latency_max": 0.632676362991333,
-   "latency_total": 148.31671690940857,
-   "lines_asked": 13931,
-   "lines_cached": 39,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 2445,
+   "hazard_verified_alone": 89,
+   "input_tokens": 3940057,
+   "latency_max": 0.46660375595092773,
+   "latency_total": 57.42428183555603,
+   "lines_asked": 2958,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 13931,
+   "lines_judged": 2958,
    "mode": "decide",
-   "output_tokens": 4936750,
+   "output_tokens": 1090745,
    "questions_asked": {
     "category": 0,
-    "hazard": 1548,
-    "summary": 13931
+    "hazard": 513,
+    "summary": 2958
    },
    "request_failures": 0,
-   "requests": 1309
+   "requests": 336
   },
   "record_errors": 0,
-  "records": 2343,
-  "records_with_violations": 1836,
+  "records": 816,
+  "records_with_violations": 663,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -5755,6 +5764,10 @@
   "Portage County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-02"
+  },
+  "Porter County Health Department (IN)": {
+   "group": "Porter County IN",
+   "latest": "2026-11-30"
   },
   "Portsmouth OH Health Dept": {
    "group": "MHD Ohio counties",
