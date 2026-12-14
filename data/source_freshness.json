@@ -1023,6 +1023,16 @@
    },
    "latest": "2026-11-25"
   },
+  "Monroe County IN": {
+   "last_run": {
+    "at": "2026-12-14",
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 965,
+    "status": "ok"
+   },
+   "latest": "2026-12-11"
+  },
   "Monroe County MI": {
    "last_run": {
     "at": "2026-12-14",
@@ -1694,7 +1704,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261214T183346Z_weekly.jsonl.gz",
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -1705,51 +1715,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 35,
-    "regex": 227
+    "jev": 0,
+    "regex": 0
    },
    "summary": {
-    "jev": 238,
-    "regex": 24
+    "jev": 0,
+    "regex": 0
    }
   },
-  "distinct_texts": 239,
-  "elapsed_s": 42.2,
+  "distinct_texts": 0,
+  "elapsed_s": 1.0,
   "f_vs_regex": {
-   "agree": 119,
+   "agree": 0,
    "jev_only": 0,
-   "regex_only": 1
+   "regex_only": 0
   },
-  "lines": 262,
-  "lines_with_judgment": 262,
+  "lines": 0,
+  "lines_with_judgment": 0,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 196,
-   "hazard_verified_alone": 14,
-   "input_tokens": 325846,
-   "latency_max": 0.42270326614379883,
-   "latency_total": 3.775066614151001,
-   "lines_asked": 236,
-   "lines_cached": 3,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 236,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 89713,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 40,
-    "summary": 236
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 34
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 407,
-  "records_with_violations": 120,
+  "records": 965,
+  "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4481,6 +4491,10 @@
   },
   "Monongalia County WV Health Dept": {
    "group": "MHD West Virginia counties",
+   "latest": "2026-12-11"
+  },
+  "Monroe County Health Department (IN)": {
+   "group": "Monroe County IN",
    "latest": "2026-12-11"
   },
   "Monroe County Health Department (MI)": {
