@@ -8,6 +8,7 @@ const DATASET_URLS = new Set([
   'https://smcehs.my.site.com/s/inspection-report-search?language=en_US',
   'https://publichealthmdc.com/HealthInspections/Default.aspx',
   'https://citizenportal.jeffco.us/citizenportal/app/public-search4',
+  'https://aca-prod.accela.com/DAVISCO/GeneralProperty/PropertyLookUp.aspx?isLicensee=Y&TabName=APO',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.

@@ -1879,6 +1879,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # sanitary code section at the usual tier of its FDA form item, each
     # item once (the fetcher's count, never recomputed from the lines).
     'Suffolk County Department of Health Services',
+    # Davis County UT (2026-12-14): no score published; an entry marked
+    # MAJOR is priority, any other entry on a risk factor item priority
+    # foundation, the rest core, each form item once (the fetcher's count).
+    'Davis County Health Department (UT)',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -2012,6 +2016,7 @@ SOURCE_TIER_SOURCES = frozenset({
     'Macomb County Health Department',
     'Jefferson County Public Health (CO)',
     'Pinal County Environmental Health (AZ)',
+    'Davis County Health Department (UT)',
     # Colorado's state designation, printed by CDPHE and carried by the
     # cited section on Pueblo's and Mesa County's lines, printed in brackets
     # on El Paso County's, and read off the form's item number on the lines
@@ -2142,6 +2147,11 @@ SOURCE_TIER_SOURCES = frozenset({
     # once at its usual tier and ships permit, posting and other-law
     # paragraphs as notes: never re-tiered or re-scored.
     'Suffolk County Department of Health Services',
+    # Davis County UT (2026-12-14): the department's report marks an entry
+    # MAJOR and stars a risk factor's standard sentence; the fetcher counts
+    # each form item once at its most severe entry and caps a suspended
+    # permit: never re-tiered or re-scored.
+    'Davis County Health Department (UT)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those
