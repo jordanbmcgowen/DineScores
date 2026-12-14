@@ -4140,7 +4140,10 @@ read yet. The ones worth building next:
   Lines are 'NN: <words>'; with no words the pest and sewage items ship in
   the registered wording. Every run re-reads `WASH_REREAD_DAYS` (21) of
   report stamps; about 3,000 permits are opened each week (~2 requests
-  each, 4 workers). Tests: `tests/test_washoe.py`.
+  each, 4 workers). A permit page the site does not answer is read once
+  more at the end, after `WASH_REREAD_PAUSE`, with 2 workers (730 of 3,056
+  went unanswered on 2026-12-14), and the log counts unread permits by
+  reason. Tests: `tests/test_washoe.py`.
 - **Denver CO is Accela too: an export of every food facility record,
   then one report PDF per inspection, read only through a session that
   opened the search page.** `fetch_denver` (`DNV_`: `DEN_` is Denton's;

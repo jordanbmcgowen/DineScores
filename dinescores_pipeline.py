@@ -38028,6 +38028,8 @@ WASH_WORKERS = 4
 WASH_DELAY = 0.2
 WASH_MIN_PERMITS = 1500
 WASH_UNREAD_ERROR_MIN = 15
+WASH_REREAD_PAUSE = 120               # seconds before unread permits are read again
+WASH_REREAD_WORKERS = 2
 WASH_MIN_GRID = 55                # of the form's 67 items (a blank status leaves one out)
 WASH_ACTIVE = frozenset({'Active', 'Renewal', 'Late', 'Compliant'})
 WASH_SHIP_TYPES = {
@@ -38326,9 +38328,15 @@ class _WashSession:
     def record(self, permit):
         """(cap query, [(file name, list row target)], attachments page,
         [(street, town, zip) printed on the record page]) or None."""
+        self.why = 'search failed'
         r = self.search(permit)
-        if r.status_code != 200 or 'CapDetail.aspx' not in r.url or permit not in r.text:
+        if r.status_code != 200:
+            self.why = f'search HTTP {r.status_code}'
             return None
+        if 'CapDetail.aspx' not in r.url or permit not in r.text:
+            self.why = 'search did not open the record'
+            return None
+        self.why = 'attachments not read'
         q = r.url.split('?', 1)[1]
         places = [(html_lib.unescape(st).strip(), town.strip(), z)
                   for st, town, z in WASH_PAGE_ADDRESS_RE.findall(r.text)]
@@ -38390,18 +38398,20 @@ def fetch_washoe(since_date=None, limit=None):
         permit, ptype, pname = p
         if _past_deadline():
             return p, None, 'deadline'
+        why = 'record not read'
         for attempt in range(2):
             try:
                 rec = session().record(permit)
-            except requests.RequestException:
-                rec = None
+                why = getattr(session(), 'why', why)
+            except requests.RequestException as e:
+                rec, why = None, f'request failed ({type(e).__name__})'
             time.sleep(WASH_DELAY)
             if rec:
                 break
             local.__dict__.pop('s', None)
             time.sleep(5)
         if not rec:
-            return p, None, 'deadline' if _past_deadline() else 'record not read'
+            return p, None, 'deadline' if _past_deadline() else why
         q, files, page, places = rec
         reports = []
         for name, target in files:
@@ -38433,6 +38443,19 @@ def fetch_washoe(since_date=None, limit=None):
 
     with ThreadPoolExecutor(max_workers=WASH_WORKERS) as pool:
         answers = list(pool.map(read_permit, todo))
+    # A permit page the site did not answer (a busy hour answered 730 of 3,056
+    # that way on 2026-12-14) is read once more at the end, in fresh sessions
+    # with fewer workers, before it holds the window.
+    again = [i for i, (_, got, why) in enumerate(answers) if got is None and why != 'deadline']
+    if again and not limit and not _past_deadline():
+        log.info(f"  {WASH_GROUP}: {len(again)} permits not read "
+                 f"{dict(collections_Counter(answers[i][2] for i in again).most_common(5))}; "
+                 f"reading them again after {WASH_REREAD_PAUSE} s")
+        time.sleep(WASH_REREAD_PAUSE)
+        local = threading.local()
+        with ThreadPoolExecutor(max_workers=WASH_REREAD_WORKERS) as pool:
+            for i, ans in zip(again, pool.map(read_permit, [answers[i][0] for i in again])):
+                answers[i] = ans
 
     results, unread, failed = [], [], []
     skipped, visits, counted_types = collections_Counter(), collections_Counter(), collections_Counter()
@@ -38463,6 +38486,9 @@ def fetch_washoe(since_date=None, limit=None):
                 continue
             counted_types[ptype] += 1
             results.append(_wash_record(rep, stamp, q, ptype))
+    if failed:
+        log.warning(f"  {WASH_GROUP}: {len(failed)} permits unread, held: "
+                    f"{dict(collections_Counter(w for _, w in failed).most_common(6))}")
     for permit, why in failed:
         _hold_window_start(WASH_SOURCE, start, counted=(why != 'deadline'), key=f'permit:{permit}')
     for date, key, why in unread:
