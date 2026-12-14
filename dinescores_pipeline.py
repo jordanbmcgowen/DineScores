@@ -38681,7 +38681,12 @@ DNV_CLOSED_CAP = 65
 DNV_REPORT_NAME_RE = re.compile(r'^DDPHE_FOOD_INSPECTION_(\d{8})_(\d{6})_ID_(\d+)\.pdf$', re.I)
 DNV_EXPORT_TARGET = 'ctl00$PlaceHolderMain$dgvPermitList$gdvPermitList$gdvPermitListtop4btnExport'
 DNV_FILE_TARGET_RE = re.compile(r"__doPostBack\((?:&#39;|')([^&']*lnkFileName)(?:&#39;|')")
-DNV_CHALLENGE_RE = re.compile(r'Just a moment\.\.\.|challenge-platform|cf-chl-', re.I)
+# Cloudflare adds its passive script ('/cdn-cgi/challenge-platform/scripts/jsd/
+# main.js') to any HTML page it passes on, the origin's own "HTTP Error 503.
+# The service is unavailable." included (2026-12-14, every agency on the
+# host): that page is an outage, not a challenge.
+DNV_CHALLENGE_RE = re.compile(
+    r'Just a moment\.\.\.|cf-chl-|_cf_chl_|challenge-form|challenge-platform/(?![^"\'\s>]*scripts/jsd/)', re.I)
 # The form: section -> its sub-items. Sections 1-8 are the critical items.
 DNV_GRID = {1: 'abcdef', 2: 'abcdefg', 3: 'abcdefg', 4: 'abc', 5: 'abcd', 6: 'abc', 7: 'abc', 8: 'abc',
             9: 'ab', 10: 'abc', 11: 'abc', 12: 'abcd', 13: 'abc', 14: 'abcdefghi', 15: 'ab'}
@@ -54808,6 +54813,18 @@ JFC_TIMEOUT = 120
 JFC_TRIES = 3
 JFC_MIN_ROWS = 1800
 JFC_UNREAD_ERROR_MIN = 20
+# An outage is not a changed portal. On 2026-12-13 the portal answered HTTP
+# 500 to every buttonAction for two hours: a history run tried 1,877
+# establishments twice each, then raised and shipped nothing, the hundred
+# it had read included. JFC_OUTAGE_MIN establishments in a row answered
+# with a server error or no connection stop the run: what was read ships,
+# the rest are not tried, nothing the outage cost is counted toward giving
+# a record up, and the group reports that the portal stopped answering.
+# A portal that answers now and then never makes that streak: when most of
+# a run's unopened establishments failed that way it is read as the same
+# outage, not as a changed portal.
+JFC_OUTAGE_MIN = 12
+JFC_OUTAGE_RE = re.compile(r'HTTP 5\d\d\b|\w*(?:Timeout|ConnectionError|ProxyError|ChunkedEncodingError)\b')
 JFC_UNKNOWN_RESULT_MIN = 10
 JFC_CLOSED_CAP = 65
 JFC_OTHER_TYPE = 'another visit type: '          # counted and logged by its name, never shipped
@@ -55437,7 +55454,7 @@ def fetch_jeffco(since_date=None, limit=None):
         todo = todo[::step][:JFC_TEST_PLACES]
 
     local = threading.local()
-    blocked = []
+    blocked, down, streak, tally = [], [], [0], threading.Lock()
 
     def read_place(place):
         """(records, unread visits, Counter of what shipped nothing)."""
@@ -55464,6 +55481,8 @@ def fetch_jeffco(since_date=None, limit=None):
     def work(place):
         if blocked:
             return place, None, 'blocked'
+        if down:
+            return place, None, 'down'
         if _past_deadline():
             return place, None, 'deadline'
         got, why = None, ''
@@ -55478,9 +55497,17 @@ def fetch_jeffco(since_date=None, limit=None):
                 return place, None, 'blocked'
             except _JfcUnread as e:
                 local.s, why = None, str(e)
-                if blocked or _past_deadline():
+                if blocked or down or _past_deadline():
                     break
                 time.sleep(5)
+        with tally:
+            # any answer the portal gave, a wrong one included, ends the streak
+            if got is not None or not JFC_OUTAGE_RE.match(why):
+                streak[0] = 0
+            else:
+                streak[0] += 1
+                if streak[0] >= JFC_OUTAGE_MIN and not down:
+                    down.append(why)
         return place, got, why
 
     with ThreadPoolExecutor(max_workers=JFC_WORKERS) as pool:
@@ -55496,21 +55523,25 @@ def fetch_jeffco(since_date=None, limit=None):
         results.extend(records)
         lost_all.extend(lost)
         skipped.update(left)
-    cut = sum(1 for _, why in failed if why in ('deadline', 'blocked'))
+    not_tried = ('deadline', 'blocked', 'down')
+    server = collections_Counter(why for _, why in failed if JFC_OUTAGE_RE.match(why))
+    if not down and sum(server.values()) >= JFC_UNREAD_ERROR_MIN and sum(server.values()) * 2 > len(failed):
+        down.append(server.most_common(1)[0][0])
+    cut = sum(1 for _, why in failed if why in not_tried)
     if cut:
         _hold_window_start(JFC_SOURCE, start, counted=False, key='cut')
     for ident, why in failed:
-        if why not in ('deadline', 'blocked'):
-            _hold_window_start(JFC_SOURCE, start, counted=True, key=f'place:{ident}')
+        if why not in not_tried:
+            _hold_window_start(JFC_SOURCE, start, counted=not down, key=f'place:{ident}')
     for day, ident, _why in lost_all:
-        _hold_freshness(JFC_SOURCE, day, counted=not (blocked or _past_deadline()), key=f'visit:{ident}')
-    reasons = collections_Counter(why for _, why in failed if why not in ('deadline', 'blocked'))
+        _hold_freshness(JFC_SOURCE, day, counted=not (blocked or down or _past_deadline()), key=f'visit:{ident}')
+    reasons = collections_Counter(why for _, why in failed if why not in not_tried)
     reasons.update(why for _d, _i, why in lost_all)
     log.info(f"  {JFC_GROUP}: {len(rows)} establishments listed ({dict(listed)}), {len(todo)} opened"
              f"{'' if dated is None else ' (those the date search lists)'}; "
              f"left out {dict(skipped.most_common(14))}; unread {dict(reasons.most_common(8))}")
     unread = len(failed) - cut
-    if unread >= JFC_UNREAD_ERROR_MIN and unread * 2 > len(todo):
+    if not down and unread >= JFC_UNREAD_ERROR_MIN and unread * 2 > len(todo):
         raise RuntimeError(f"{JFC_GROUP}: {unread} of {len(todo)} establishments unread; the portal changed")
     unknown = sum(n for why, n in skipped.items() if why.startswith(JFC_OTHER_RESULT))
     if unknown >= JFC_UNKNOWN_RESULT_MIN and unknown * 20 > len(results):
@@ -55518,6 +55549,9 @@ def fetch_jeffco(since_date=None, limit=None):
     if blocked:
         _set_group_status(JFC_GROUP, 'blocked', f"the portal refused the session ({blocked[0]}); "
                                                 f"{len(failed)} establishments not opened")
+    elif down:
+        _set_group_status(JFC_GROUP, 'error', f"the county's portal stopped answering ({down[0]}); "
+                                              f"{len(failed)} of {len(todo)} establishments not opened")
     elif failed or lost_all:
         _set_group_status(JFC_GROUP, 'skipped' if cut == len(failed) and not lost_all else 'error',
                           f"{len(failed)} establishments not opened ({cut} cut by the deadline), "
@@ -57209,6 +57243,1191 @@ def fetch_suffolk(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ── Davis County UT (Layton, Bountiful, Farmington, Clearfield, Kaysville, Syracuse) ──
+#
+# The Davis County Health Department files every food inspection report as a
+# PDF on its Accela Citizen Access site (aca-prod.accela.com/DAVISCO; its
+# robots.txt answers a 404 page), under the LICENSEE, not under a record as
+# Denver's and Washoe County's sites do. The same vendor, the same rule: a
+# licensee link asked cold is answered by a Cloudflare challenge, a session
+# that first opens the site's home page is served normally. So every session
+# starts at Default.aspx, and a challenge or a 401 / 403 anywhere stops the
+# read, holds the window and reports the group 'blocked' (_DnvBlocked,
+# _dnv_check): never answered, retried around or worked around. A licensee
+# page is likewise served only to a request that carries the site's own
+# Referer, as its own links do; without one it is the challenge again
+# (measured 2026-12-14), so every request names the page it came from. A
+# reader's click on a record link meets that challenge, which a browser
+# passes.
+#
+# An outage is not a block. On 2026-12-14 at 08:20 UTC (midnight Pacific)
+# the vendor's host answered HTTP 502 for every agency for some minutes and
+# nine searches of a trial run failed in a row. DVS_OUTAGE_MIN searches that
+# fail one after another stop the run: what was read ships, every search not
+# done is held NOT counted (an outage must never give a licensee's reports
+# up after three runs) and the group reports an error that says the site
+# stopped answering. A roster that does not download is asked once more
+# after DVS_LIST_PAUSE.
+#
+# The list. The licensee search (GeneralProperty/PropertyLookUp.aspx, licence
+# type 'Inspection', a name that starts with the text typed, '%' the
+# wildcard) lists ten licensees a page, sorted by licence number, with a name
+# and an address and nothing else; the grid's own CSV export gives the whole
+# roster at once (1,056 rows on 2026-12-13). There is no date filter and no
+# link to a report: a row is opened by a postback, which answers a redirect
+# to LicenseeDetail.aspx?LicenseeNumber=<n>, and the licensee's files are
+# then listed by FileUpload/AttachmentsList.aspx in the same session. So a
+# run takes the roster, then walks the search one first character at a time
+# ('A%', 'B%' ...; 29 slices, the largest 112 rows), DVS_WORKERS sessions
+# side by side, opening every row whose name ships. A slice is complete when
+# its rows number the roster's for that character; a short walk is done
+# again in a new session, and a second walk that lists the same rows is
+# taken as the truth (a licensee added or removed since the export). A
+# search that finds one licensee opens it directly. About three requests a
+# licensee, one a second in each session: twenty minutes a run.
+#
+# The files are 'public_inspection_report_<YYYYMMDD>_<HHMMSS>.pdf', from
+# April 2025 on, none to five a licensee; the stamp is the filing day, the
+# report's own day or up to three weeks later, so the window is by stamp and
+# a report dated after its stamp or more than DVS_FILED_SLACK_DAYS before it
+# is unread. Two files of one licensee, day and kind are one report filed
+# twice: the later one ships.
+#
+# The report (read by position, _dvs_report): a bold title 'FOOD SANITATION
+# PROGRAM - <ROUTINE | CRITICAL ITEM | FOLLOW-UP | PRE-OPENING> INSPECTION
+# REPORT'; the establishment type beside 'PERMITTED ENTITY' ('SCHOOL FOOD
+# ESTABLISHMENT', 'FOOD ESTABLISHMENT - RISK 1' to 5); name and permit
+# number; address; date; the result; and a Violation Counts box (Total,
+# Major, Repeat, Corrected On Site; a blank is 0). Then the 2017 FDA form's
+# 56 items and Utah's 57 to 60, each IN COMPLIANCE, OUT OF COMPLIANCE, NOT
+# OBSERVED or NOT APPLICABLE. Under an item marked out, one 'Violation:'
+# entry per thing cited: the department's standard sentence (an asterisk
+# before it marks a risk factor), the inspector's own words in round
+# brackets at its end (which may hold brackets of their own) and the marks
+# REPEAT. / CORRECTED ON SITE. / MAJOR. A 'Comment:' under an item
+# is the inspector's remark; 'Overall Inspection Comments' close the report.
+# The read check (305 of 305 sampled): Total is, over the items marked out,
+# the entries of each (one for an item with none), and Major, Repeat and
+# Corrected the entries carrying that mark. A clean report can be one page
+# with no item rows at all (6 of the 305), so it is the printed Total that
+# says the box was read: a report with no digit there, or whose counts do
+# not add up, is unread: logged by its reason, never held (it reads the same next
+# week); DVS_UNREAD_ERROR_MIN unread that are most of a run raise. A report
+# that does not download holds its day.
+#
+# No score is published. An entry marked MAJOR is priority; any other entry
+# that is starred or sits on a risk factor item (1-29) priority foundation;
+# the rest core. An item marked out with no entry counts once at its group's
+# tier, its Comment the line. Each item once at its most severe entry,
+# 100 - 5P - 2PF - C (SOURCE_TIER_SOURCES, never re-tiered).
+#
+# Results. Routine reports ship graded with the result as printed: 'Meets
+# Minimum Standards', 'Critical Item Inspection Needed' and 'Follow-Up
+# Inspection Needed' cap nothing (a follow-up is due, as 'Reinspection
+# Required' on the Colorado portals). 'Permit Suspended' is the department's
+# closure and caps at 65 ('Closed'), on whatever kind of report it is
+# printed, unless the report names a fire or building work and no pest or
+# sewage (CCEH_NOT_HEALTH_RE: a routine report then ships uncapped, any
+# other nothing); a suspension that cites nothing and names no hazard ships
+# nothing. 'Permit Reinstated' ships as the cleared_to_reopen follow-up. A
+# critical item or follow-up report that meets minimum standards with no
+# item out is the violations_corrected follow-up; any other ships nothing,
+# as does a pre-opening report. Follow-ups link the search page
+# (FOLLOWUP_DATASET_URLS, functions/_lib/followups.js, SEARCH_PAGES);
+# graded reports link the licensee's page, which lists the report files.
+#
+# A line is '<item>: <the standard sentence> <the inspector's words>' plus
+# "Corrected on site." / "Repeat violation.". The department's sentence says
+# what was wrong and ships, with two kinds of exception (_dvs_sentence): a
+# placeholder the inspector did not fill ('(SPECIFY AREA)', '[EQUIPMENT]')
+# is taken out, and the sentences that name what a rule is meant to keep out
+# ("... protect against the entry of insects and rodents", "... attract or
+# harbor insects and rodents", "Rodent bait is not contained ...") are
+# reworded without the pest (DVS_SENTENCE_REWORDS); any other sentence that
+# names a vermin or sewage is dropped, so only the inspector's own words can
+# reach the text rule. An entry left with no text ships its item's title:
+# item 38 in the registered pest wording (no mark appended: the title
+# matches whole lines only), item 52 as 'Wastewater properly disposed'.
+# Remarks under items not marked out and the overall comments ship as
+# inspector's notes, without the sentences that carry an e-mail address, a
+# phone number or the department's contact line; people named in them are
+# written as 'staff' (_cceh_words). A Comment beside an item's entries is a
+# note on a cited item, never counted.
+#
+# A place is the roster's name and address: names are typed in capitals and
+# ship in title case with initialisms kept (_dvs_case), the trade name after
+# 'DBA', legal suffixes cut. About seventy licensees are listed with no
+# address: they take the newest report's. The town is one of the county's
+# (DVS_TOWNS), else as typed. A licensee filed under a person's name never
+# ships. There is no type on the list, so pools, recreation and event
+# centres, hotels with no food word, pantries, caterers that name no kitchen
+# and the like go by name before a row is opened (_dvs_name_out); schools
+# (the report's own type), child care and care homes ship tagged. The
+# licensee page's phone, e-mail and mailing address are never read.
+DVS_GROUP = 'Davis County UT'
+DVS_SOURCE = 'Davis County Health Department (UT)'
+DVS_BASE = 'https://aca-prod.accela.com/DAVISCO/'
+DVS_HOME = DVS_BASE + 'Default.aspx'
+DVS_SEARCH_PAGE = DVS_BASE + 'GeneralProperty/PropertyLookUp.aspx?isLicensee=Y&TabName=APO'
+DVS_DETAIL_URL = DVS_BASE + 'GeneralProperty/LicenseeDetail.aspx?LicenseeNumber={}&LicenseeType=Inspection'
+DVS_ATTACHMENTS = (DVS_BASE + 'FileUpload/AttachmentsList.aspx?readonly=true&module=EnvHealth'
+                   '&isLicenseeDetailPage=true&agencyCode=DAVISCO')
+DVS_EXPORT_URL = DVS_BASE + 'Export2CSV.ashx?flag='
+DVS_FORM = 'ctl00$PlaceHolderMain$refLicenseeSearchForm$'
+DVS_GRID = 'ctl00$PlaceHolderMain$refLicenseeList$gdvRefLicenseeList$'
+DVS_SEARCH_TARGET = 'ctl00$PlaceHolderMain$btnNewSearch'
+DVS_LICENSE_TYPE = 'Inspection'
+DVS_HISTORY_START = '2025-01-01'
+DVS_REREAD_DAYS = 30
+DVS_FILED_SLACK_DAYS = 60
+DVS_TEST_WINDOW_DAYS = 45
+DVS_WORKERS = int(os.environ.get('DVS_WORKERS', '4'))
+DVS_DELAY = float(os.environ.get('DVS_DELAY', '1.0'))
+DVS_TIMEOUT = 120
+DVS_PDF_TRIES = 3
+DVS_SLICE_TRIES = 3
+DVS_LIST_TRIES = 2                # the licensee list, read again once after a pause
+DVS_LIST_PAUSE = 30
+DVS_OUTAGE_MIN = 3                # searches failing in a row: the site is not answering, the rest are not tried
+DVS_MIN_ROSTER = 800
+DVS_UNREAD_ERROR_MIN = 20
+DVS_UNKNOWN_MIN = 10
+DVS_CLOSED_CAP = VERDICT_FAIL_RISK_CAP
+DVS_RISK_FACTOR_MAX = 29
+DVS_PEST_ITEM = 38
+DVS_SEWAGE_ITEM = 52
+
+DVS_ROW_NAME_RE = re.compile(r'gdvRefLicenseeList_(ctl\d+)_lnkBusinessName"[^>]*>(.*?)</a>', re.S)
+DVS_ROW_ADDRESS_RE = re.compile(r'gdvRefLicenseeList_(ctl\d+)_lblAddress"[^>]*>(.*?)</span>', re.S)
+DVS_PAGER_RE = re.compile(
+    r'__doPostBack\(&#39;(ctl00\$PlaceHolderMain\$refLicenseeList\$gdvRefLicenseeList\$ctl\d+\$ctl\d+)&#39;,'
+    r'&#39;&#39;\)[^>]*>(.*?)</a>', re.S)
+DVS_EXPORT_TARGET_RE = re.compile(
+    r'__doPostBack\(&#39;(ctl00\$PlaceHolderMain\$refLicenseeList\$gdvRefLicenseeList\$[A-Za-z0-9_$]*btnExport)&#39;')
+DVS_FILE_NAME_RE = re.compile(r'gdvAttachmentList_(ctl\d+)_lblName"[^>]*>([^<]+)<')
+DVS_FILE_TARGET_RE = re.compile(r'(attachmentList\$gdvAttachmentList\$(ctl\d+)\$lnkFileName)')
+DVS_REPORT_NAME_RE = re.compile(r'public_inspection_report_(\d{8})_(\d{6})\.pdf$', re.I)
+
+DVS_TITLE_RE = re.compile(r'^FOOD SANITATION PROGRAM\s*-\s*(.+?)\s+INSPECTION REPORT$', re.I)
+# The permit types whose reports ship. A report names its permit's type
+# beside PERMITTED ENTITY: 'FOOD ESTABLISHMENT - RISK 1' to 4 and 'SCHOOL
+# FOOD ESTABLISHMENT' on every one of the 305 sampled. The first live read
+# also met a 'MICROENTERPRISE HOME KITCHEN' (a kitchen in a private home,
+# on a 22-item form of its own) and a 'MOBILE FOOD BUSINESS': any other
+# type ships nothing and is counted by its name, never read as a
+# restaurant. A report printed with an empty header (no title, type, name
+# or date; one in the same read) is unread, 'no report title'.
+DVS_SHIP_TYPE_RE = re.compile(r'\bFOOD ESTABLISHMENT\b', re.I)
+DVS_TYPE_OUT = 'permit type '
+# A licensee's own page prints 'License Number:' and the number above its
+# details. For some licensees (9 of 1,006 on 2026-12-14, five of them
+# listed with no street) the site opens no page of its own: it shows again
+# the licensee the session opened before, without that line, and the files
+# frame, which follows the session, lists that licensee's reports (sample: 2 of 134 pages, both carrying the files of the
+# row before them, byte for byte; the first live read of 2026-12-14 shipped
+# three reports under another business's name that way). Such a licensee is
+# never read, and a report must print the licence number of the licensee it
+# is filed under (305 of 305 sampled) or it is unread.
+DVS_PAGE_LICENCE_RE = re.compile(r'License Number:\s*</td>\s*<td[^>]*>\s*([^<]*)<', re.I)
+DVS_NOT_OPENED = 'no page of its own on the site'
+DVS_ITEM_RE = re.compile(r'^(\d{2})\)\s*(.*)$')
+DVS_STATUS = {'IN COMPLIANCE': 'in', 'OUT OF COMPLIANCE': 'out', 'NOT OBSERVED': 'no', 'NOT APPLICABLE': 'na'}
+DVS_PAGE_RE = re.compile(r'^Page\s*\d+\s*of\s*\d+$')
+DVS_MARK_RE = re.compile(r'[\s.]*\b(REPEAT|CORRECTED ON SITE|MAJOR)\s*\.?\s*$')
+DVS_MARK_KEYS = {'REPEAT': 'repeat', 'CORRECTED ON SITE': 'corrected', 'MAJOR': 'major'}
+DVS_FOOTER_RE = re.compile(
+    r'^(Healthy Choices\.|This inspection report is provided as notice|but does not serve as an agreement)', re.I)
+DVS_DATE_RE = re.compile(r'^([A-Z][a-z]{2,8})\.?\s+(\d{1,2}),\s*(\d{4})$')
+DVS_MONTHS = {m[:3].lower(): i for i, m in enumerate(
+    ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+     'November', 'December'], 1)}
+DVS_KINDS = {'ROUTINE': 'Routine', 'CRITICAL ITEM': 'Critical Item', 'FOLLOW-UP': 'Follow-Up',
+             'PRE-OPENING': 'Pre-Opening'}
+DVS_KIND_ORDER = {'ROUTINE': 0, 'CRITICAL ITEM': 1, 'FOLLOW-UP': 2, 'PRE-OPENING': 3}
+DVS_RESULTS = frozenset({'meets minimum standards', 'critical item inspection needed', 'follow up inspection needed',
+                         'permit suspended', 'permit reinstated', 'permit approved', 'permit not approved'})
+
+# The standard sentences. A placeholder nobody filled in is taken out; the
+# sentences below name a pest only as the thing a rule keeps out and ship
+# without it; any other sentence naming a vermin or sewage does not ship.
+DVS_UNFILLED_PLACE_RE = re.compile(r'\s*\b(?:in|at|of|on) the \(SPECIFY [A-Z /]+\)')
+DVS_UNFILLED_RE = re.compile(r'\(SPECIFY ([A-Z /]+)\)')
+DVS_BRACKET_WORD_RE = re.compile(r'\[([A-Z][A-Z /]+)\]')
+DVS_VERMIN_WORD_RE = re.compile(
+    r'\b(?:rodents?|insects?|vermin|(?:cock)?roach(?:es)?|mice|mouse|rats?|flies|sewage)\b', re.I)
+DVS_SENTENCE_REWORDS = (
+    (re.compile(r'^outer openings\b.*\bentry of insects and rodents', re.I),
+     'Outer openings of the food establishment are not sealed or screened.'),
+    (re.compile(r'^doors and windows\b.*\bentry of insects and rodents', re.I),
+     'Doors and windows are being left open without screens or other protection.'),
+    (re.compile(r'^dead or trapped pests\b', re.I),
+     'Dead or trapped pests are not being removed often enough.'),
+    (re.compile(r'^refuse, recyclables,? and returnables are not removed\b', re.I),
+     'Refuse, recyclables and returnables are not removed from the premises often enough.'),
+    (re.compile(r'^rodent bait is not contained\b', re.I),
+     'Bait is not contained in a covered, tamper-resistant bait station.'),
+)
+DVS_PHONE_RE = re.compile(r'\(\s*\d{3}\s*\)\s*\d{3}[\s.-]*\d{4}')
+DVS_NOTE_DROP_RE = re.compile(
+    r'@|\(\s*\d{3}\s*\)\s*\d{3}[\s.-]*\d{4}|\b\d{3}[\s.-]\d{3}[\s.-]\d{4}\b|'
+    r'\bplease (?:contact|call|e-?mail|reach)\b|\bcontact (?:our|the|this|your) (?:department|office|division|'
+    r'inspector)\b|\b(?:questions?|concerns?)\b.*\b(?:contact|call|e-?mail|reach)\b|'
+    r'\bdavis county health\b|\benvironmental health (?:division|office|department|services)\b|'
+    r'^\W*no overall inspection comments\W*$|\bno violations? (?:were |was )?(?:observed|noted|found|cited)\b|'
+    r'^\W*meets minimum standards\W*$|'
+    r'\b(?:critical item|follow-?up|re-?) ?inspection (?:will|is to|must|needs to|shall) be (?:conducted|'
+    r'performed|completed|scheduled|required|needed)\b|\byou must schedule\b|'
+    r'\bfailure to comply\b|\bfurther enforcement\b', re.I)
+
+# Names are typed in capitals. Title case, then the initialisms: a word in
+# DVS_UPPER_WORDS, or two to five letters with no vowel that is no ordinary
+# abbreviation ('BBQ', 'VFW', 'KFC'; not 'Jr', 'Mrs', 'St').
+DVS_UPPER_WORDS = frozenset({'IHOP', 'II', 'III', 'IV', 'AMC', 'ABC', 'USA', 'UT', 'AFB', 'YMCA', 'KFC', 'DQ',
+                             'LDS', 'CVS', 'UPS', 'BYU', 'USU', 'NUAMES', 'HAFB', 'PTA', 'PTO', 'DATC', 'IFA'})
+DVS_ABBREVIATIONS = frozenset({'JR', 'SR', 'MR', 'MRS', 'MS', 'ST', 'DR', 'MT', 'FT', 'LN', 'RD', 'CT', 'BLVD',
+                               'CTR', 'HWY', 'PKWY', 'BLDG', 'HTS', 'MTN', 'MKT', 'GRL', 'SCHL', 'LTD', 'MC',
+                               'PL', 'PK', 'TRL', 'SQ', 'RM', 'FL', 'VS', 'NTH', 'STH', 'DEPT', 'MGMT', 'INTL'})
+DVS_NAME_WORD_RE = re.compile(r"(?<![0-9A-Za-z'’])[A-Za-z&]+")
+DVS_TOWNS = ('Layton', 'Bountiful', 'Farmington', 'Clearfield', 'Kaysville', 'Syracuse', 'North Salt Lake',
+             'Clinton', 'Centerville', 'Woods Cross', 'West Point', 'West Bountiful', 'Sunset', 'South Weber',
+             'Fruit Heights', 'Hill AFB')
+DVS_TOWN_ALIASES = {'n salt lake': 'North Salt Lake', 'no salt lake': 'North Salt Lake', 'nsl': 'North Salt Lake',
+                    'north salt lake city': 'North Salt Lake', 'w bountiful': 'West Bountiful',
+                    's weber': 'South Weber', 'so weber': 'South Weber', 'w point': 'West Point',
+                    'hill air force base': 'Hill AFB', 'hafb': 'Hill AFB', 'hill afb': 'Hill AFB'}
+DVS_TOWN_CUTOFF = 0.84
+DVS_REPORT_ADDRESS_RE = re.compile(
+    r"^(.*?),\s*([A-Za-z .']+?),?\s*UT\b[\s,]*(\d{4,5})?(?:-\d{4})?\s*$", re.I)
+# 'LLC' / 'Inc.' at the end of a name, or before its store number or a dash
+DVS_SUFFIX_RE = re.compile(r"\s*,?\s*\b(?:l\.?\s?l\.?\s?c|inc|ltd|corp)\b\.?(?=\s*(?:#|-|–|$))", re.I)
+DVS_GRID_TAIL_RE = re.compile(r"^(.*?)\s*\bUT\b[\s,]*(\d{4,5})?(?:-\d{4})?\s*$", re.I)
+# Left out by name on top of the shared rules: the list carries no type.
+DVS_EXCLUDED_NAME_RE = re.compile(
+    r"\b(?:municipal|city|community) pool\b|\baquatics?\b|\brec(?:reation)? (?:center|centre|complex)\b|"
+    r"\bsurf\W*n\W*swim\b|\bswim(?:ming)? (?:club|pool|team)\b|\bfitness\b|\bgym\b|"
+    r"\b(?:reception|event|events|wedding|conference) (?:center|centre|hall|venue)\b|"
+    r"\bhyatt (?:place|house)\b|\binn (?:&|and) suite?s\b", re.I)
+
+
+def _dvs_int(text):
+    text = (text or '').strip()
+    return int(text) if text.isdigit() else None
+
+
+def _dvs_entry(text):
+    """One 'Violation:' entry -> its sentence, the inspector's words and its
+    marks. The words are the last bracket of the text, which may hold
+    brackets of its own."""
+    text = re.sub(r'\s+', ' ', text or '').strip()
+    entry = {'star': text.startswith('*'), 'major': False, 'repeat': False, 'corrected': False}
+    text = text.lstrip('* ').strip()
+    while True:
+        m = DVS_MARK_RE.search(text)
+        if not m:
+            break
+        entry[DVS_MARK_KEYS[m.group(1)]] = True
+        text = text[:m.start()].rstrip()
+    words = ''
+    if text.endswith(')'):
+        depth = 0
+        for i in range(len(text) - 1, -1, -1):
+            if text[i] == ')':
+                depth += 1
+            elif text[i] == '(':
+                depth -= 1
+                if depth == 0:
+                    words, text = text[i + 1:-1].strip(), text[:i].rstrip()
+                    break
+    entry['sentence'] = text
+    entry['words'] = words
+    return entry
+
+
+def _dvs_report(data):
+    """A report PDF -> (report, '') or (None, why it does not read)."""
+    try:
+        pages = _oc_pdf_text_rows(data)
+    except Exception as exc:
+        return None, f'the PDF does not parse ({type(exc).__name__})'
+    rows = []
+    for page in pages:
+        for row in page:
+            runs = [(x, bold, text) for (_y, x, bold, text) in sorted(row, key=lambda r: r[1]) if text.strip()]
+            if not runs:
+                continue
+            joined = ''.join(t for (_x, _b, t) in runs).strip()
+            if DVS_PAGE_RE.match(re.sub(r'\s+', ' ', joined)) or DVS_FOOTER_RE.match(joined):
+                continue
+            rows.append(runs)
+    rep = {'kind': None, 'type': '', 'name': '', 'permit': '', 'address': '', 'date': None, 'result': '',
+           'total': 0, 'major': 0, 'repeat': 0, 'corrected': 0, 'counted': False, 'items': [], 'comments': []}
+    start = None
+    for i, runs in enumerate(rows):
+        for (_x, bold, text) in runs:
+            m = bold and DVS_TITLE_RE.match(text.strip())
+            if m:
+                rep['kind'] = re.sub(r'\s+', ' ', m.group(1)).upper()
+                start = i
+        if start is not None:
+            break
+    if start is None:
+        return None, 'no report title'
+    i, body = start + 1, None
+    while i < len(rows):
+        runs = rows[i]
+        bolds = [t.strip() for (_x, b, t) in runs if b]
+        nxt = rows[i + 1] if i + 1 < len(rows) else []
+        if 'PERMITTED ENTITY' in bolds:
+            rep['type'] = ' '.join(t.strip() for (x, b, t) in runs
+                                   if b and 150 <= x < 440 and t.strip() != 'PERMITTED ENTITY')
+            j = i + 1
+            while j < len(rows) and all(b for (_x, b, _t) in rows[j]):
+                j += 1
+            if j < len(rows):
+                rep['name'] = ' '.join(t.strip() for (x, b, t) in rows[j] if not b and x < 300)
+                rep['permit'] = ' '.join(t.strip() for (x, b, t) in rows[j] if not b and x >= 300)
+        elif 'ADDRESS' in bolds:
+            rep['address'] = ' '.join(t.strip() for (x, b, t) in nxt if not b and x < 430)
+            for (x, b, t) in nxt:
+                if not b and 430 <= x < 500:
+                    rep['total'] = _dvs_int(t) or 0
+                    rep['counted'] = _dvs_int(t) is not None
+                elif not b and x >= 500:
+                    rep['major'] = _dvs_int(t) or 0
+        elif 'DATE OF INSPECTION' in bolds:
+            day = ' '.join(t.strip() for (x, b, t) in nxt if not b and x < 250)
+            m = DVS_DATE_RE.match(day)
+            if m and m.group(1)[:3].lower() in DVS_MONTHS:
+                try:
+                    rep['date'] = datetime(int(m.group(3)), DVS_MONTHS[m.group(1)[:3].lower()],
+                                           int(m.group(2))).strftime('%Y-%m-%d')
+                except ValueError:
+                    pass
+            rep['result'] = ' '.join(t.strip() for (x, b, t) in nxt if not b and 250 <= x < 430)
+            for (x, b, t) in nxt:
+                if not b and 430 <= x < 500:
+                    rep['repeat'] = _dvs_int(t) or 0
+                elif not b and x >= 500:
+                    rep['corrected'] = _dvs_int(t) or 0
+            body = i + 2
+            break
+        i += 1
+    if body is None:
+        return None, 'no report header'
+    if not rep['type'].strip():
+        return None, 'no permit type'
+    if not DVS_SHIP_TYPE_RE.search(rep['type']):
+        return None, DVS_TYPE_OUT + ' '.join(rep['type'].split()).lower()[:60]
+    item, mode = None, None
+    for runs in rows[body:]:
+        first_x, first_bold, first = runs[0]
+        first = first.strip()
+        text = (' '.join(t.strip() for (_x, _b, t) in runs[1:]) if first_bold
+                else ' '.join(t.strip() for (_x, _b, t) in runs))
+        if first_bold and first == 'Violation:':
+            if item is None:
+                return None, 'an entry under no item'
+            item['entries'].append(text)
+            mode = 'violation'
+        elif first_bold and first == 'Comment:':
+            if item is None:
+                return None, 'a comment under no item'
+            item['notes'].append(text)
+            mode = 'note'
+        elif first_bold and first == 'Overall Inspection Comments':
+            mode, item = 'comments', None
+        elif first_bold:
+            if mode != 'comments':
+                mode = None
+            else:
+                rep['comments'].append(' '.join(t.strip() for (_x, _b, t) in runs))
+        else:
+            m = DVS_ITEM_RE.match(first) if (first_x < 60 and mode != 'comments') else None
+            if m:
+                status = [DVS_STATUS[t.strip()] for (_x, _b, t) in runs[1:] if t.strip() in DVS_STATUS]
+                title = m.group(2).strip()
+                if not status and len(runs) == 1:
+                    for word, key in DVS_STATUS.items():
+                        if title.endswith(word):
+                            status, title = [key], title[:-len(word)].strip()
+                if len(status) != 1:
+                    return None, 'an item with no status'
+                item = {'item': int(m.group(1)), 'title': title, 'status': status[0], 'entries': [], 'notes': []}
+                rep['items'].append(item)
+                mode = 'item'
+            elif mode == 'violation':
+                item['entries'][-1] += ' ' + text
+            elif mode == 'note':
+                item['notes'][-1] += ' ' + text
+            elif mode == 'item':
+                item['title'] = (item['title'] + ' ' + text).strip()
+            elif mode == 'comments':
+                rep['comments'].append(text)
+            else:
+                return None, 'text under no item'
+    for item in rep['items']:
+        item['entries'] = [e for e in (_dvs_entry(t) for t in item['entries']) if e['sentence'] or e['words']]
+    return rep, ''
+
+
+def _dvs_counts(rep):
+    """(Total, Major, Repeat, Corrected) as the report's entries give them."""
+    total = major = repeat = corrected = 0
+    for item in rep['items']:
+        if item['status'] != 'out':
+            continue
+        total += len(item['entries']) or 1
+        major += sum(1 for e in item['entries'] if e['major'])
+        repeat += sum(1 for e in item['entries'] if e['repeat'])
+        corrected += sum(1 for e in item['entries'] if e['corrected'])
+    return total, major, repeat, corrected
+
+
+def _dvs_licence_key(number):
+    return re.sub(r'[^A-Z0-9]', '', str(number or '').upper())
+
+
+def _dvs_unread(rep, filed, licence=None):
+    """Why a parsed report is not read, or ''. `filed` is its file's day,
+    `licence` the licensee it is filed under: a report prints its permit
+    number, which is that licensee's (305 of 305 sampled)."""
+    if not rep['date']:
+        return 'no date'
+    if not rep['name'].strip():
+        return 'no name'
+    if licence is not None and _dvs_licence_key(rep['permit']) != _dvs_licence_key(licence):
+        return "another licensee's report" if _dvs_licence_key(rep['permit']) else 'no permit number'
+    if not rep['counted']:
+        return 'no violation count'
+    if _dvs_counts(rep) != (rep['total'], rep['major'], rep['repeat'], rep['corrected']):
+        return 'its counts are not its entries'
+    if rep['date'] > filed:
+        return 'dated after it was filed'
+    floor = (datetime.strptime(filed, '%Y-%m-%d') - timedelta(days=DVS_FILED_SLACK_DAYS)).strftime('%Y-%m-%d')
+    if rep['date'] < floor:
+        return 'dated long before it was filed'
+    return ''
+
+
+def _dvs_sentence(sentence):
+    """The department's standard sentence as it ships, or ''."""
+    s = ' '.join(str(sentence or '').split())
+    if not s:
+        return ''
+    s = DVS_UNFILLED_PLACE_RE.sub('', s)
+    s = DVS_UNFILLED_RE.sub(lambda m: m.group(1).lower(), s)
+    s = DVS_BRACKET_WORD_RE.sub(lambda m: m.group(1).lower(), s)
+    for rx, text in DVS_SENTENCE_REWORDS:
+        if rx.search(s):
+            s = text
+            break
+    else:
+        if DVS_VERMIN_WORD_RE.search(s):
+            return ''
+    if has_active_pest_or_sewage(s):
+        return ''
+    s = ' '.join(s.split())
+    return s if s[-1:] in '.!?' else s + '.'
+
+
+def _dvs_words(text):
+    """The inspector's words: contacts out, people as 'staff', a sentence."""
+    t = _cceh_words(DVS_PHONE_RE.sub(' ', str(text or '')))
+    t = ' '.join(t.split()).strip(' ,;-')
+    if not t:
+        return ''
+    t = t[0].upper() + t[1:]
+    return t if t[-1] in '.!?' else t + '.'
+
+
+def _dvs_fallback(item):
+    """The line of an item cited with no text of its own."""
+    title = ' '.join(item['title'].split())
+    if item['item'] == DVS_PEST_ITEM:
+        return MHD_PEST_ITEM_TITLE
+    if item['item'] == DVS_SEWAGE_ITEM:
+        return 'Wastewater properly disposed'
+    if (not title or _mi_title_names_pest(title) or DVS_VERMIN_WORD_RE.search(title)
+            or has_active_pest_or_sewage(title)):
+        return 'Cited on the report'
+    return title
+
+
+def _dvs_lines(rep):
+    """(the cited lines, priority, priority foundation and core items):
+    each item counts once, at its most severe entry."""
+    rank = {'priority': 0, 'priority_foundation': 1, 'core': 2}
+    lines, worst = [], {}
+    for item in rep['items']:
+        if item['status'] != 'out':
+            continue
+        no = item['item']
+        group = 'priority_foundation' if no <= DVS_RISK_FACTOR_MAX else 'core'
+        cited = []
+        for e in item['entries']:
+            text = ' '.join(t for t in (_dvs_sentence(e['sentence']), _dvs_words(e['words'])) if t)
+            text = text or _dvs_fallback(item)
+            if text != MHD_PEST_ITEM_TITLE:
+                low = text.lower()
+                if e['corrected'] and 'corrected' not in low:
+                    text += ' Corrected on site.'
+                if e['repeat'] and 'repeat' not in low:
+                    text += ' Repeat violation.'
+            cited.append(('priority' if e['major'] else 'priority_foundation' if e['star'] else group, text))
+        if not cited:
+            # marked out with no entry: the inspector's Comment is the citation
+            said = ' '.join(w for w in (_dvs_words(n) for n in item['notes']) if w)
+            cited.append((group, said or _dvs_fallback(item)))
+        for tier, text in cited:
+            lines.append([classify_violation(text)[0], tier, f'{no}: {text}'[:LINE_TEXT_MAX]])
+            if no not in worst or rank[tier] < rank[worst[no]]:
+                worst[no] = tier
+    tiers = list(worst.values())
+    return lines, tiers.count('priority'), tiers.count('priority_foundation'), tiers.count('core')
+
+
+def _dvs_notes(rep):
+    """The inspector's remarks as notes: a Comment beside an item's entries
+    (on a cited item, never counted), remarks under items not marked out and
+    the overall comments."""
+    on_cited, loose, general = [], [], []
+    for item in rep['items']:
+        said = [w for w in (_dvs_words(n) for n in item['notes']) if w]
+        if item['status'] == 'out':
+            if item['entries']:
+                on_cited.extend(said)
+            continue
+        loose.extend(said)
+        for e in item['entries']:
+            w = _dvs_words(e['words']) or _dvs_sentence(e['sentence'])
+            if w:
+                loose.append(w)
+    for p in note_paragraphs(rep['comments']):
+        kept = [s for s in SMC_NOTE_SPLIT_RE.split(p) if s.strip() and not DVS_NOTE_DROP_RE.search(s)]
+        w = _dvs_words(' '.join(kept))
+        if w:
+            general.append(w)
+    return (note_lines(on_cited, min_words=3, tier=NOTE_TIER_ON_CITED) + note_lines(loose, min_words=3)
+            + note_lines(general, min_words=3))
+
+
+def _dvs_case(name):
+    """A name typed in capitals, in title case with its initialisms kept."""
+    s = _hh_title(name)
+
+    def word(m):
+        w = m.group(0)
+        u = w.upper()
+        if u in DVS_UPPER_WORDS:
+            return u
+        if 2 <= len(w) <= 5 and '&' not in w and not re.search(r'[AEIOUY]', u) and u not in DVS_ABBREVIATIONS:
+            return u
+        return w
+    s = DVS_NAME_WORD_RE.sub(word, s)
+    return re.sub(r'\bMc([a-z])', lambda m: 'Mc' + m.group(1).upper(), s)
+
+
+def _dvs_name(raw):
+    """The name a listed licensee ships under."""
+    name = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', str(raw or ''))).replace('\xa0', ' ').split())
+    if name.lower() == 'null':
+        return ''
+    m = DNV_NAME_DBA_RE.match(name)
+    if m and len(m.group(1).strip()) >= 2:
+        name = m.group(1).strip()
+    while name.count(')') > name.count('('):        # a bracket typed once too often
+        i = name.rfind(')')
+        name = (name[:i] + name[i + 1:]).strip()
+    while name.count('(') > name.count(')'):
+        i = name.find('(')
+        name = (name[:i] + ' ' + name[i + 1:]).strip()
+    before = None
+    while before != name:
+        before = name
+        name = ' '.join(DVS_SUFFIX_RE.sub('', name).split()).strip(' ,-–')
+    return _dvs_case(' '.join(name.split()))
+
+
+def _dvs_town(raw):
+    """A typed town as one of the county's, else as typed."""
+    t = ' '.join(re.sub(r"[^A-Za-z ]+", ' ', str(raw or '')).split())
+    if not t or t.lower() == 'null':
+        return ''
+    low = t.lower()
+    if low in DVS_TOWN_ALIASES:
+        return DVS_TOWN_ALIASES[low]
+    towns = {x.lower(): x for x in DVS_TOWNS}
+    if low in towns:
+        return towns[low]
+    near = difflib.get_close_matches(low, list(towns), n=1, cutoff=DVS_TOWN_CUTOFF)
+    return towns[near[0]] if near else _hh_title(t.upper())
+
+
+def _dvs_zip(text):
+    return text if text and len(text) == 5 else ''
+
+
+def _dvs_listed_address(raw):
+    """(street, town, ZIP) of the list's address cell ('STREET<br/> TOWN
+    UT ZIP'; the export prints the break as a run of spaces). The site
+    prints 'null' for a part it does not hold."""
+    parts = []
+    for part in re.split(r'<br\s*/?>|\s{3,}', str(raw or ''), flags=re.I):
+        part = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', part)).replace('\xa0', ' ').split())
+        part = ' '.join(w for w in part.split() if w.lower() != 'null')
+        if part:
+            parts.append(part)
+    if not parts:
+        return '', '', ''
+    m = DVS_GRID_TAIL_RE.match(parts[-1])
+    if not m:
+        return '', '', ''
+    street = ' '.join(parts[:-1])
+    return _hh_title(street).strip(' ,'), _dvs_town(m.group(1)), _dvs_zip(m.group(2))
+
+
+def _dvs_report_address(text):
+    """(street, town, ZIP) of a report's address line ('street, Town, UT zip')."""
+    m = DVS_REPORT_ADDRESS_RE.match(' '.join(str(text or '').split()))
+    if not m:
+        return '', '', ''
+    return _hh_title(m.group(1)).strip(' ,'), _dvs_town(m.group(2)), _dvs_zip(m.group(3))
+
+
+def _dvs_name_out(raw):
+    """Why a listed name ships nothing, or ''."""
+    typed = ' '.join(html_lib.unescape(str(raw or '')).replace('\xa0', ' ').split())
+    if DNV_PERSON_NAME_RE.match(typed) and not DNV_PERSON_SCHOOL_RE.match(typed):
+        return "filed under a person's name"
+    name = _dvs_name(typed)
+    if len(name) < 2:
+        return 'no name'
+    if institution_excluded(name):
+        return 'a jail, pantry or stand by name'
+    if not _cceh_name_ships(name):
+        rest = JFC_CATERING_RE.sub(' ', name)
+        if not (JFC_CATERING_RE.search(name) and _cceh_name_ships(rest) and DNV_FOOD_WORD_RE.search(rest)):
+            return 'not a restaurant by name'
+    if JFC_EXCLUDED_NAME_RE.search(name) or PNL_EXCLUDED_NAME_RE.search(name):
+        return 'a stand, class, fuel centre or wholesaler by name'
+    if institution_kind(name, '', 'UT'):
+        return ''
+    if DVS_EXCLUDED_NAME_RE.search(name):
+        return 'a pool, hall or hotel by name'
+    if JFC_CLUB_RE.search(name) and not DNV_FOOD_WORD_RE.search(name):
+        return 'a hall or church kitchen by name'
+    if ((SGN_EXCLUDED_NAME_RE.search(name) or CITYTBL_HOTEL_RE.search(name) or PNL_RETAIL_EXCLUDED_RE.search(name))
+            and not DNV_FOOD_WORD_RE.search(name)):
+        return 'a hotel or shop by name'
+    return ''
+
+
+def _dvs_place(licence, raw_name, raw_address, reports):
+    """(the place a licensee ships as, '') or (None, why it ships nothing).
+    The list's name and address; a part the list leaves out comes from the
+    newest report read."""
+    newest = max(reports, key=lambda r: (r['date'], r.get('stamp', ''))) if reports else None
+    name = _dvs_name(raw_name) or (_dvs_name(newest['name']) if newest else '')
+    street, town, zip_code = _dvs_listed_address(raw_address)
+    if newest and not (street and town):
+        street, town, zip_code = _dvs_report_address(newest['address'])
+    elif newest and not zip_code:
+        r_street, r_town, r_zip = _dvs_report_address(newest['address'])
+        if r_town == town:
+            zip_code = r_zip
+    if len(name) < 2:
+        return None, 'no name'
+    if not (street and town):
+        return None, 'no address'
+    return {'licence': licence, 'name': name, 'street': street, 'city': town, 'zip': zip_code}, ''
+
+
+def _dvs_base(place, rep, kind):
+    return {
+        'name': place['name'], 'address': place['street'], 'city': place['city'], 'state': 'UT',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': rep['date'], 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [],
+        'inspection_type': DVS_KINDS[rep['kind']], 'results': ' '.join(rep['result'].split()),
+        'source': DVS_SOURCE, 'source_url': DVS_DETAIL_URL.format(quote(place['licence'], safe='')),
+        'source_id': f"dvs_{place['licence']}_{rep['date'].replace('-', '')}",
+        'metro': '', 'facility_type': _hh_title(' '.join(rep['type'].split())), 'facility_kind': kind,
+    }
+
+
+def _dvs_graded(place, rep, kind, cap=None):
+    """The record of a graded report: 100 - 5P - 2PF - C, each item once; a
+    suspension capped at DVS_CLOSED_CAP."""
+    lines, pv, pfv, cv = _dvs_lines(rep)
+    score = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    rec = _dvs_base(place, rep, kind)
+    if cap is not None:
+        score = min(score, cap)
+        rec['results'] = 'Closed'
+    rec.update({'risk_score': score, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                'core_violations': cv, 'total_violations': len(lines), 'violations': lines + _dvs_notes(rep)})
+    return rec
+
+
+def _dvs_followup(place, rep, kind, status):
+    rec = _dvs_base(place, rep, kind)
+    rec.update({'results': 'Cleared to reopen' if status == REOPENING_STATUS else 'Violations corrected',
+                'followup_status': status, 'source_url': DVS_SEARCH_PAGE})
+    return rec
+
+
+def _dvs_record(place, rep):
+    """(the record one report ships as, '') or (None, why it ships nothing)."""
+    if rep['kind'] not in DVS_KINDS:
+        return None, f"unknown kind: {str(rep['kind'])[:40]}"
+    result = re.sub(r'[^a-z]+', ' ', rep['result'].lower()).strip()
+    if result not in DVS_RESULTS:
+        return None, f"unknown result: {rep['result'][:40]}"
+    if rep['kind'] == 'PRE-OPENING' or result in ('permit approved', 'permit not approved'):
+        return None, 'a pre-opening report'
+    kind = (institution_kind(place['name'], rep['type'], 'UT')
+            or ('school' if 'SCHOOL' in rep['type'].upper() else ''))
+    if _kinds_only() and not kind:
+        return None, 'no kind (a kitchens-only read)'
+    routine = rep['kind'] == 'ROUTINE'
+    if result == 'permit reinstated':
+        return _dvs_followup(place, rep, kind, REOPENING_STATUS), ''
+    if result == 'permit suspended':
+        lines = _dvs_lines(rep)[0]
+        said = ' '.join(line[2] for line in lines + _dvs_notes(rep))
+        if CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said):
+            if routine:
+                return _dvs_graded(place, rep, kind), ''
+            return None, 'a suspension for a fire or building work'
+        if not lines and not CCEH_HAZARD_RE.search(said):
+            return None, 'a suspension that names no reason'
+        return _dvs_graded(place, rep, kind, cap=DVS_CLOSED_CAP), ''
+    if not routine:
+        if result == 'meets minimum standards' and not any(it['status'] == 'out' for it in rep['items']):
+            return _dvs_followup(place, rep, kind, 'violations_corrected'), ''
+        return None, 'a follow-up report that is not graded'
+    return _dvs_graded(place, rep, kind), ''
+
+
+def _dvs_records(place, reports):
+    """(the records of a licensee's reports, Counter of why others ship
+    nothing). Two reports of one day and kind are one report filed twice."""
+    newest = {}
+    for rep in reports:
+        key = (rep['date'], rep['kind'])
+        if key not in newest or rep.get('stamp', '') > newest[key].get('stamp', ''):
+            newest[key] = rep
+    out, skipped = [], collections_Counter()
+    for rep in sorted(newest.values(),
+                      key=lambda r: (r['date'], DVS_KIND_ORDER.get(r['kind'], 9), r.get('stamp', ''))):
+        rec, why = _dvs_record(place, rep)
+        if rec is None:
+            skipped[why] += 1
+        else:
+            out.append(rec)
+    return out, skipped
+
+
+def _dvs_grid_rows(page):
+    """[(row control, typed name, address cell)] of one result page."""
+    cells = {m.group(1): m.group(2) for m in DVS_ROW_ADDRESS_RE.finditer(page)}
+    rows = []
+    for m in DVS_ROW_NAME_RE.finditer(page):
+        name = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group(2))).replace('\xa0', ' ').split())
+        rows.append((m.group(1), name, cells.get(m.group(1), '')))
+    return rows
+
+
+def _dvs_files(page):
+    """[(the day filed, its stamp, postback target)] of the report files a
+    licensee's attachments page lists."""
+    targets = {m.group(2): m.group(1) for m in DVS_FILE_TARGET_RE.finditer(html_lib.unescape(page))}
+    files = []
+    for m in DVS_FILE_NAME_RE.finditer(page):
+        name = html_lib.unescape(m.group(2)).strip().lstrip('/')
+        stamp = DVS_REPORT_NAME_RE.search(name)
+        if not stamp or m.group(1) not in targets:
+            continue
+        try:
+            day = datetime.strptime(stamp.group(1), '%Y%m%d').strftime('%Y-%m-%d')
+        except ValueError:
+            continue
+        files.append((day, stamp.group(1) + stamp.group(2), targets[m.group(1)]))
+    return files
+
+
+class _DvsCut(RuntimeError):
+    """A walk stopped by the deadline or by another session's block."""
+
+
+class _DvsSession:
+    """One browser-like session. It opens the site's home page first (see
+    the section notes); every postback carries the page it is made from."""
+
+    def __init__(self):
+        self.s = requests.Session()
+        self.s.headers['User-Agent'] = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+        self.query = ''
+        r = self._get(DVS_HOME)
+        if r.status_code != 200:
+            raise RuntimeError(f'home page HTTP {r.status_code}')
+
+    def _get(self, url, referer=None, timeout=DVS_TIMEOUT):
+        time.sleep(DVS_DELAY)
+        return _dnv_check(self.s.get(url, headers={'Referer': referer} if referer else None, timeout=timeout))
+
+    def _post(self, url, data, timeout=DVS_TIMEOUT):
+        time.sleep(DVS_DELAY)
+        return _dnv_check(self.s.post(url, data=data, headers={'Referer': url, 'Origin': DNV_ORIGIN},
+                                      timeout=timeout, allow_redirects=False))
+
+    def _fields(self, page, target):
+        d = _pa_hidden(page)
+        d[DVS_FORM + 'ddlLicenseType'] = DVS_LICENSE_TYPE
+        d[DVS_FORM + 'txtBusiName'] = self.query
+        for key in ('txtCity', 'txtZipCode', 'txtInsurancePolicy'):
+            d[DVS_FORM + key] = ''
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
+        return d
+
+    def search(self, query):
+        """(the first result page, None) of the licensees whose name starts
+        as `query` does, or (None, the redirect) when the site finds one
+        licensee and opens it."""
+        self.query = query
+        r = self._get(DVS_SEARCH_PAGE)
+        if r.status_code != 200 or 'btnNewSearch' not in r.text:
+            raise RuntimeError(f'search page HTTP {r.status_code}')
+        r = self._post(DVS_SEARCH_PAGE, self._fields(r.text, DVS_FORM + 'ddlLicenseType'))
+        if r.status_code != 200 or '__VIEWSTATE' not in r.text:
+            raise RuntimeError(f'licence type HTTP {r.status_code}')
+        r = self._post(DVS_SEARCH_PAGE, self._fields(r.text, DVS_SEARCH_TARGET), timeout=180)
+        if r.status_code in (301, 302) and 'LicenseeNumber=' in r.headers.get('Location', ''):
+            return None, r
+        if r.status_code != 200 or 'gdvRefLicenseeList' not in r.text:
+            raise RuntimeError(f'search HTTP {r.status_code}')
+        return r.text, None
+
+    def export(self):
+        """Every licensee, as the rows of the result grid's own CSV export."""
+        page, _one = self.search('%')
+        target = DVS_EXPORT_TARGET_RE.search(page or '')
+        if not target:
+            raise RuntimeError('the result page has no export link')
+        r = self._post(DVS_SEARCH_PAGE, self._fields(page, html_lib.unescape(target.group(1))), timeout=240)
+        if r.status_code != 200:
+            raise RuntimeError(f'export HTTP {r.status_code}')
+        c = self._get(DVS_EXPORT_URL + datetime.now().strftime('%S%M'), referer=DVS_SEARCH_PAGE, timeout=600)
+        if c.status_code != 200 or not c.content.strip():
+            raise RuntimeError(f'export file HTTP {c.status_code}')
+        return list(csv.DictReader(io.StringIO(c.content.decode('utf-8-sig', 'replace'))))
+
+    def open_row(self, page, ctl):
+        """(licence number, attachments page) of one row of a result page;
+        the page is None for a licensee the site opens no page of its own
+        for."""
+        return self.open_detail(self._post(DVS_SEARCH_PAGE, self._fields(page, DVS_GRID + ctl + '$lnkBusinessName')))
+
+    def open_detail(self, r):
+        """Follow a row's redirect to the licensee's page, then its files."""
+        m = re.search(r'LicenseeNumber=([^&]*)', r.headers.get('Location', ''))
+        if r.status_code not in (301, 302) or not m:
+            raise RuntimeError(f'row HTTP {r.status_code}')
+        licence = urllib_unquote(m.group(1)).strip()
+        url = urljoin(DVS_SEARCH_PAGE, r.headers['Location'])
+        d = self._get(url, referer=DVS_SEARCH_PAGE)
+        if d.status_code != 200 or not licence or (licence not in d.text and html_lib.escape(licence) not in d.text):
+            raise RuntimeError(f'licensee page HTTP {d.status_code}')
+        shown = DVS_PAGE_LICENCE_RE.search(d.text)
+        if not shown or _dvs_licence_key(html_lib.unescape(shown.group(1))) != _dvs_licence_key(licence):
+            # the page of the licensee this session opened before: the files
+            # frame would list that licensee's reports (see DVS_PAGE_LICENCE_RE)
+            return licence, None
+        a = self._get(DVS_ATTACHMENTS, referer=url)
+        if a.status_code != 200 or '__VIEWSTATE' not in a.text:
+            raise RuntimeError(f'attachments HTTP {a.status_code}')
+        return licence, a.text
+
+    def download(self, page, target):
+        d = _pa_hidden(page)
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
+        r = self._post(DVS_ATTACHMENTS, d, timeout=240)
+        return r.content if r.status_code == 200 and r.content[:5] == b'%PDF-' else b''
+
+    def next_page(self, page):
+        """The result page after `page`, or None on the last one."""
+        for m in DVS_PAGER_RE.finditer(page):
+            label = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', '', m.group(2))).split())
+            if label == 'Next >':
+                r = self._post(DVS_SEARCH_PAGE, self._fields(page, html_lib.unescape(m.group(1))), timeout=180)
+                if r.status_code != 200 or 'gdvRefLicenseeList' not in r.text:
+                    raise RuntimeError(f'next page HTTP {r.status_code}')
+                return r.text
+        return None
+
+
+def fetch_davis(since_date=None, limit=None):
+    """
+    Fetch food inspections of Davis County UT (see the section notes).
+    Window, by the day a report was filed: since_date, never later than
+    DVS_REREAD_DAYS ago; test mode DVS_TEST_WINDOW_DAYS; no since and no
+    limit from DVS_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=DVS_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=DVS_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = DVS_HISTORY_START
+    until = _backfill_until('DVS') or '9999-12-31'
+    last_filed = '9999-12-31'
+    if until < '9999':
+        last_filed = (datetime.strptime(until, fmt) + timedelta(days=DVS_FILED_SLACK_DAYS)).strftime(fmt)
+    roster = None
+    for attempt in range(DVS_LIST_TRIES):
+        try:
+            roster = _DvsSession().export()
+            break
+        except _DnvBlocked as e:
+            _hold_window_start(DVS_SOURCE, start, counted=False, key='list')
+            _set_group_status(DVS_GROUP, 'blocked', f'the site refused the licensee list ({e})')
+            return []
+        except Exception as e:
+            # an outage of the vendor's host (2026-12-14: HTTP 502 for every
+            # agency on it) or a dropped connection: once more, then the
+            # group fails and nothing moves
+            if attempt + 1 >= DVS_LIST_TRIES:
+                raise
+            log.warning(f"{DVS_GROUP}: the licensee list did not read ({type(e).__name__}: {str(e)[:120]}); "
+                        f"once more in {DVS_LIST_PAUSE} s")
+            time.sleep(DVS_LIST_PAUSE)
+    if len(roster) < DVS_MIN_ROSTER or 'Establishment Name' not in roster[0]:
+        raise RuntimeError(f"{DVS_GROUP}: the licensee list has {len(roster)} rows "
+                           f"(columns {sorted(k for k in (roster[0] if roster else {}) if k)[:6]})")
+    listed = defaultdict(list)
+    for row in roster:
+        name = ' '.join(str(row.get('Establishment Name') or '').split())
+        if name:
+            listed[name[:1].upper()].append((name, str(row.get('Address') or '')))
+    # a name's first character is the search; the two wildcards cannot be one
+    slices = sorted((ch for ch in listed if ch not in '%_'), key=lambda ch: (-len(listed[ch]), ch))
+    unsearched = sum(len(listed[ch]) for ch in listed if ch in '%_')
+    if limit:
+        want, picked = max(5, min(limit, 40)), []
+        for ch in sorted(slices, key=lambda ch: (len(listed[ch]), ch)):
+            picked.append(ch)
+            if sum(len(listed[c]) for c in picked) >= want:
+                break
+        slices = picked
+    blocked, down = [], []
+
+    def take(sess, licence, raw_name, raw_address, files_page, res):
+        """One opened licensee: its report files in the window, read."""
+        if files_page is None:
+            res['not_opened'] += 1
+            return
+        reports, lost, bad, typed, n_files = [], [], collections_Counter(), collections_Counter(), 0
+        for day, stamp, target in _dvs_files(files_page):
+            if not (start <= day <= last_filed):
+                continue
+            data = b''
+            for attempt in range(DVS_PDF_TRIES):
+                if attempt:
+                    time.sleep(3)
+                data = sess.download(files_page, target)
+                if data:
+                    break
+            if not data:
+                lost.append((day, f'{licence}:{stamp}'))
+                continue
+            n_files += 1
+            rep, why = _dvs_report(data)
+            if why.startswith(DVS_TYPE_OUT):
+                typed[why] += 1
+                continue
+            why = why or _dvs_unread(rep, day, licence)
+            if why:
+                bad[why] += 1
+                continue
+            if rep['date'] > until:
+                continue
+            rep['stamp'] = stamp
+            reports.append(rep)
+        records, skipped = [], collections_Counter()
+        if reports:
+            place, why = _dvs_place(licence, raw_name, raw_address, reports)
+            if place is None:
+                skipped[why] += len(reports)
+            else:
+                records, skipped = _dvs_records(place, reports)
+        res['records'].extend(records)
+        res['lost'].extend(lost)
+        res['bad'].update(bad)
+        res['skipped'].update(skipped)
+        res['skipped'].update(typed)
+        res['reports'] += n_files
+        res['opened'] += 1
+
+    def walk(ch, done, res):
+        """Every row of one slice, opened once; the rows listed."""
+        sess = _DvsSession()
+        page, one = sess.search(ch + '%')
+        if one is not None:
+            if len(listed[ch]) != 1:
+                raise RuntimeError('one licensee opened for a search that lists several')
+            name, address = listed[ch][0]
+            if ('one',) not in done:
+                why = _dvs_name_out(name)
+                if why:
+                    res['out'][why] += 1
+                else:
+                    licence, files_page = sess.open_detail(one)
+                    take(sess, licence, name, address, files_page, res)
+                done.add(('one',))
+            return 1
+        seen, nth, pages = 0, collections_Counter(), set()
+        for _page in range(len(listed[ch]) // 10 + 5):
+            rows = _dvs_grid_rows(page)
+            shape = tuple((name, cell) for _ctl, name, cell in rows)
+            if not rows or shape in pages:
+                raise RuntimeError('a result page with no rows, or one listed twice')
+            pages.add(shape)
+            for ctl, name, cell in rows:
+                if blocked:
+                    raise _DvsCut('blocked')
+                if _past_deadline():
+                    raise _DvsCut('deadline')
+                seen += 1
+                nth[(name, cell)] += 1
+                key = (name, cell, nth[(name, cell)])
+                if key in done:
+                    continue
+                why = _dvs_name_out(name)
+                if why:
+                    res['out'][why] += 1
+                else:
+                    licence, files_page = sess.open_row(page, ctl)
+                    take(sess, licence, name, cell, files_page, res)
+                done.add(key)
+            nxt = sess.next_page(page)
+            if nxt is None:
+                return seen
+            page = nxt
+        raise RuntimeError('the result pages did not end')
+
+    def read_slice(ch):
+        res = {'ch': ch, 'records': [], 'lost': [], 'bad': collections_Counter(),
+               'skipped': collections_Counter(), 'out': collections_Counter(),
+               'reports': 0, 'opened': 0, 'not_opened': 0, 'status': 'ok', 'why': ''}
+        want, done, before = len(listed[ch]), set(), None
+        for _try in range(DVS_SLICE_TRIES):
+            if blocked:
+                res['status'] = 'blocked'
+                return res
+            if len(down) >= DVS_OUTAGE_MIN:
+                res['status'] = 'down'
+                return res
+            if _past_deadline():
+                res['status'] = 'deadline'
+                return res
+            try:
+                seen = walk(ch, done, res)
+            except _DnvBlocked as e:
+                blocked.append(str(e))
+                res['status'] = 'blocked'
+                return res
+            except _DvsCut as e:
+                res['status'] = str(e)
+                return res
+            except Exception as e:
+                res['why'] = f'{type(e).__name__}: {str(e)[:120]}'
+                time.sleep(5)
+                continue
+            # the roster's count, or the same short count twice (a licensee
+            # removed since the export)
+            if seen >= want or seen == before:
+                res['why'] = '' if seen >= want else f'{seen} of {want} rows listed, twice'
+                down.clear()
+                return res
+            before, res['why'] = seen, f'{seen} of {want} rows listed'
+        res['status'] = 'failed'
+        down.append(ch)
+        return res
+
+    with ThreadPoolExecutor(max_workers=DVS_WORKERS) as pool:
+        done_slices = list(pool.map(read_slice, slices))
+
+    results, lost_all = [], []
+    bad, skipped, out_by_name = collections_Counter(), collections_Counter(), collections_Counter()
+    n_reports = opened = not_opened = 0
+    for res in done_slices:
+        results.extend(res['records'])
+        lost_all.extend(res['lost'])
+        bad.update(res['bad'])
+        skipped.update(res['skipped'])
+        out_by_name.update(res['out'])
+        n_reports += res['reports']
+        opened += res['opened']
+        not_opened += res['not_opened']
+    failed = [res for res in done_slices if res['status'] == 'failed']
+    cut = [res for res in done_slices if res['status'] in ('blocked', 'deadline', 'down')]
+    short = [res['ch'] for res in done_slices if res['status'] == 'ok' and res['why']]
+    # DVS_OUTAGE_MIN searches failed one after another: the site stopped
+    # answering. Nothing that outage cost is counted toward giving it up.
+    outage = len(down) >= DVS_OUTAGE_MIN
+    if cut:
+        _hold_window_start(DVS_SOURCE, start, counted=False, key='cut')
+    for res in failed:
+        _hold_window_start(DVS_SOURCE, start, counted=not outage, key=f"slice:{res['ch']}")
+    for day, key in lost_all:
+        _hold_freshness(DVS_SOURCE, day, counted=not (blocked or outage or _past_deadline()), key=f'report:{key}')
+    unread = sum(bad.values())
+    unknown = sum(n for why, n in skipped.items() if why.startswith('unknown '))
+    log.info(f"{DVS_GROUP}: {len(roster)} licensees listed, {len(slices)} searches, {opened} opened "
+             f"({sum(out_by_name.values())} left out by name, {not_opened} with {DVS_NOT_OPENED}), "
+             f"{n_reports} reports in the window, "
+             f"{len(results)} shipped, {unread} unread, {len(lost_all)} not downloaded, "
+             f"{len(failed)} searches failed, {len(cut)} cut"
+             + (f"; searches that list fewer rows than the roster: {', '.join(short)}" if short else '')
+             + (f"; {unsearched} licensees whose name starts with a wildcard not searched" if unsearched else ''))
+    if out_by_name:
+        log.info(f"{DVS_GROUP}: left out by name: " + '; '.join(f'{n} {why}' for why, n in out_by_name.most_common()))
+    if skipped:
+        log.info(f"{DVS_GROUP}: reports that ship nothing: "
+                 + '; '.join(f'{n} {why}' for why, n in skipped.most_common(12)))
+    if bad:
+        log.warning(f"{DVS_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in bad.most_common(8)))
+    for res in failed:
+        log.warning(f"{DVS_GROUP}: search '{res['ch']}' failed ({res['why']})")
+    if unread >= DVS_UNREAD_ERROR_MIN and unread * 2 > n_reports:
+        raise RuntimeError(f"{DVS_GROUP}: {unread} of {n_reports} reports do not read ({bad.most_common(3)})")
+    if unknown >= DVS_UNKNOWN_MIN and unknown * 20 > n_reports:
+        raise RuntimeError(f"{DVS_GROUP}: {unknown} of {n_reports} reports carry a kind or result the reader "
+                           f"does not know")
+    if blocked:
+        _set_group_status(DVS_GROUP, 'blocked', f'the site refused a session ({blocked[0]})')
+    elif outage:
+        _set_group_status(
+            DVS_GROUP, 'error',
+            f"the county's site stopped answering: {len(failed)} searches failed "
+            f"({failed[0]['why'] if failed else 'no answer'}), {len(cut)} not tried")
+    elif failed or cut or lost_all:
+        _set_group_status(
+            DVS_GROUP, 'skipped' if cut and not failed and not lost_all else 'error',
+            f"{len(failed)} searches failed, {len(cut)} cut by the deadline, {len(lost_all)} reports not downloaded")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id'], r['inspection_type']))
+    if limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not cut and not lost_all and not blocked:
+        _note_source_lag(DVS_GROUP, newest_date)
+    log.info(f"{DVS_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -58031,7 +59250,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # Sources whose reopening rows have no page of their own: the follow-up links
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
-                                   JFC_SEARCH_PAGE})
+                                   JFC_SEARCH_PAGE, DVS_SEARCH_PAGE})
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -59546,6 +60765,7 @@ def main():
             (('jeffco', 'jeffersoncountyco'), JFC_GROUP, fetch_jeffco),
             (('pinal', 'pinalcounty'), PNL_GROUP, fetch_pinal),
             (('suffolk', 'suffolkny', 'longisland'), SFK_GROUP, fetch_suffolk),
+            (('daviscounty', 'davisut'), DVS_GROUP, fetch_davis),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),

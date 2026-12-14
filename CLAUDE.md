@@ -187,6 +187,9 @@ and Suffolk County NY (Long Island's east: Huntington, Bay Shore,
 Patchogue, Riverhead, Smithtown, Lindenhurst, the Hamptons, Montauk; the
 county's yearly restaurant violation tables, newest year 2025, since
 2026-12-13)
+and Davis County UT (Layton, Bountiful, Farmington, Clearfield, Kaysville,
+Syracuse, Centerville, North Salt Lake; the Health Department's report
+PDFs, one per inspection, since 2026-12-14)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4214,7 +4217,10 @@ read yet. The ones worth building next:
   search page first is served normally, so every session starts there
   (`_DnvSession`), and a challenge anywhere stops the read, holds the
   window and reports the group 'blocked' (`_DnvBlocked`, `_dnv_check`):
-  never answered, retried around or worked around. There is no date
+  never answered, retried around or worked around. The host's own "HTTP
+  Error 503. The service is unavailable." page is an outage, not a
+  challenge, though Cloudflare adds its passive `scripts/jsd` script to it
+  (2026-12-14, see Davis County UT). There is no date
   filter: a run searches the records named 'Food - ...' and takes the
   grid's own CSV export (8,555 rows on 2026-12-12; under
   `DNV_MIN_RECORDS`, 6,000, raises), opens each Active record that ships
@@ -4511,7 +4517,17 @@ read yet. The ones worth building next:
   places (checked by address). An establishment that does not open holds
   the window start (the deadline or a block uncounted), an unread visit its
   day; `JFC_UNREAD_ERROR_MIN` (20) unread establishments that are most of a
-  run, or a list under `JFC_MIN_ROWS` (1,800), raise. Every run re-reads
+  run, or a list under `JFC_MIN_ROWS` (1,800), raise. An outage is not a
+  changed portal: on 2026-12-13 it answered HTTP 500 to every
+  `buttonAction` for two hours, and a history run tried 1,877
+  establishments twice each, raised and shipped nothing. Now
+  `JFC_OUTAGE_MIN` (12) establishments in a row answered with a server
+  error or no connection (`JFC_OUTAGE_RE`) stop the run: what was read
+  ships, the rest are not tried and are held NOT counted, and the group
+  reports that the portal stopped answering. A portal that answers now
+  and then never makes that streak: when most of a run's unopened
+  establishments failed that way it is read as the same outage, never as
+  "the portal changed". Every run re-reads
   `JFC_REREAD_DAYS` (21); history from `JFC_HISTORY_START` (2023-01-01).
   Trial (400 places, 500 days, 2026-12-12): 590 inspections and 5
   reopenings at 376 places in 459 seconds, none unread; by score A 361, B
@@ -4707,6 +4723,129 @@ read yet. The ones worth building next:
   kitchen visits; 7,523 visits pinned from the layer. Tests:
   `tests/test_suffolk.py` (an in-memory ArcGIS organisation, made-up
   places).
+- **Davis County UT files its reports under the licensee on Accela;
+  'follow-up needed' caps nothing, a suspended permit is the closure, and
+  an outage of the vendor's host is never counted.** `fetch_davis` (`DVS_`,
+  group 'Davis County UT', slugs `daviscounty` / `davisut`, Sundays,
+  2026-12-14) reads the Health Department's Accela Citizen Access site
+  (aca-prod.accela.com/DAVISCO, no robots.txt). Every session opens
+  `Default.aspx` first and every request carries the site's own Referer; a
+  challenge page or a 401 / 403 stops the run and reports 'blocked', never
+  retried around. There is no date filter and no list of reports: a run
+  searches the licensees of type 'Inspection' with every field empty and
+  takes the grid's own CSV export (1,056 rows; under `DVS_MIN_ROSTER`, 800,
+  raises), then walks the list by the first character of the name (29
+  slices, `DVS_WORKERS` 4 sessions, one request a second each), opening
+  every licensee whose name ships: its page and its attachment list, about
+  three requests a licensee, twenty minutes a run. A slice is complete when
+  its rows number the roster's for that character; a short walk is done
+  again in a new session. The files are
+  'public_inspection_report_<YYYYMMDD>_<HHMMSS>.pdf' (from April 2025,
+  none to five a licensee); the stamp is the FILING day, the report's own
+  day or up to three weeks later, so the window is by stamp
+  (`DVS_REREAD_DAYS` 30 back) and a report dated after its stamp or more
+  than `DVS_FILED_SLACK_DAYS` (60) before it is unread. Two files of one
+  licensee, day and kind are one report filed twice: the later one ships.
+  The report (`_dvs_report`, read by position): a bold title 'FOOD
+  SANITATION PROGRAM - <ROUTINE | CRITICAL ITEM | FOLLOW-UP | PRE-OPENING>
+  INSPECTION REPORT', the permit type beside 'PERMITTED ENTITY', name,
+  permit number, address, date, the result and a Violation Counts box
+  (Total, Major, Repeat, Corrected On Site), then the 2017 FDA form's 56
+  items and Utah's 57 to 60, each IN / OUT OF COMPLIANCE, NOT OBSERVED or
+  NOT APPLICABLE. Under an item marked out, one 'Violation:' entry per
+  thing cited: the department's standard sentence (an asterisk marks a
+  risk factor), the inspector's own words in round brackets at its end and
+  the marks REPEAT / CORRECTED ON SITE / MAJOR; a 'Comment:' is the
+  inspector's remark and 'Overall Inspection Comments' close the report.
+  A report is read only when the box's Total is, over the items marked out,
+  the entries of each (one for an item with none) and Major, Repeat and
+  Corrected are the entries carrying that mark (305 of 305 sampled); a
+  clean report can be one page with no item rows, so the printed Total is
+  what says the box was read. Unread reports are logged by their reason,
+  never held (they read the same next week; `DVS_UNREAD_ERROR_MIN`, 20,
+  that are most of a run raise); a report that does not download holds its
+  day. **Only 'FOOD ESTABLISHMENT' permit types ship** (`DVS_SHIP_TYPE_RE`:
+  'FOOD ESTABLISHMENT - RISK 1' to 4 and 'SCHOOL FOOD ESTABLISHMENT'): a
+  'MICROENTERPRISE HOME KITCHEN' (a kitchen in a private home, on a 22-item
+  form of its own, which first read as 'text under no item') and a 'MOBILE
+  FOOD BUSINESS' ship nothing and are counted by their type, not as unread.
+  No score is published: an entry marked MAJOR is priority, any other entry
+  that is starred or sits on a risk factor item (1-29) priority foundation,
+  the rest core; each item once at its most severe entry, 100 - 5P - 2PF -
+  C (`SOURCE_TIER_SOURCES`, never re-tiered). Results: 'Meets Minimum
+  Standards', 'Critical Item Inspection Needed' and 'Follow-Up Inspection
+  Needed' go to `results` and cap nothing (a follow-up is due, as
+  'Reinspection Required' on the Colorado portals). 'Permit Suspended' is
+  the department's closure and caps at 65 ('Closed') on whatever kind of
+  report prints it, unless the report names a fire or building work and no
+  pest or sewage (`CCEH_NOT_HEALTH_RE`: a routine report then ships
+  uncapped, any other nothing); a suspension that cites nothing and names
+  no hazard ships nothing. 'Permit Reinstated' ships as the
+  `cleared_to_reopen` follow-up; a critical item or follow-up report that
+  meets minimum standards with no item out is the `violations_corrected`
+  follow-up; any other such report and every pre-opening report ships
+  nothing. Follow-ups link the search page (`FOLLOWUP_DATASET_URLS`,
+  `functions/_lib/followups.js`, `SEARCH_PAGES`); graded reports link the
+  licensee's page, which lists the files. `source_id` is
+  'dvs_<licence>_<YYYYMMDD>', so D1 tells a day's reports apart by their
+  type. A line is '<item>: <the standard sentence> <the inspector's
+  words>' plus "Corrected on site." / "Repeat violation.". The sentence
+  says what was wrong and ships, except (`_dvs_sentence`): a placeholder
+  nobody filled in ('(SPECIFY AREA)', '[EQUIPMENT]') is taken out, the
+  sentences that name what a rule keeps out ("... protect against the
+  entry of insects and rodents") are reworded without the pest
+  (`DVS_SENTENCE_REWORDS`), and any other sentence naming vermin or sewage
+  is dropped, so only the inspector's own words reach the text rule. An
+  entry left with no text ships its item's title (item 38 in the
+  registered pest wording, item 52 as 'Wastewater properly disposed').
+  Remarks under items not marked out and the overall comments ship as
+  inspector's notes, without sentences carrying an e-mail address, a phone
+  number or the department's contact line, people written as 'staff'; a
+  Comment beside an item's entries is a note on a cited item, never
+  counted. A place is the roster's name and address (capitals to title
+  case with initialisms kept, `_dvs_case`; the trade name after 'DBA';
+  legal suffixes cut); a licensee listed with no address takes the newest
+  report's. **The site does not open every licensee**: a licensee's own
+  page prints 'License Number:' and its number above the details
+  (`DVS_PAGE_LICENCE_RE`); for some (9 of 1,006 on 2026-12-14, five of
+  them listed with no street) the site shows again the
+  licensee the session opened before, without that line, and the files
+  frame, which follows the session, lists THAT licensee's reports (2 of 134
+  sampled pages carried the row before's files byte for byte, and the first
+  live read shipped three reports under another business's name). Such a
+  licensee is never read (`open_detail` answers no files page; counted in
+  the log as 'no page of its own on the site', never a hold), and a report
+  must print the licence number of the licensee it is filed under (305 of
+  305 sampled) or it is unread ("another licensee's report"). The town is
+  one of the county's (`DVS_TOWNS`), else as typed. A licensee filed under
+  a person's name never ships, and the licensee page's phone, e-mail and
+  mailing address are never read. The list has no type, so pools, recreation and event
+  centres, hotels with no food word, pantries and caterers that name no
+  kitchen go by name before a row is opened (`_dvs_name_out`: 50 of
+  1,056); schools, child care and care homes ship tagged. **An outage is
+  never counted**: on 2026-12-14 the vendor's host answered HTTP 502 for
+  an hour. The licensee list is read again once after `DVS_LIST_PAUSE`;
+  `DVS_OUTAGE_MIN` (3) searches failing one after another stop the run,
+  what was read ships, and the slices and reports the outage cost are held
+  NOT counted. The host's own 503 page ("HTTP Error 503. The service is
+  unavailable.", every agency, about 09:00 UTC on 2026-12-13 and 12-14)
+  carries Cloudflare's passive script
+  (`/cdn-cgi/challenge-platform/scripts/jsd/main.js`, added to any HTML
+  page it passes on): it is an outage, and `DNV_CHALLENGE_RE` (Denver's
+  and this source's block check) no longer reads that script as a
+  challenge; "Just a moment...", `cf-chl-`, `_cf_chl_`, a challenge form,
+  an orchestrate script or a `Cf-Mitigated` header still are. No point
+  (geocoded), `metro` ''. Sample (305 reports of 129 licensees, 2025 and
+  2026, all read): routine A 234, B 34, C 6, F 3; 17 corrected
+  follow-ups, 2 reopenings; 743 cited lines. Live 45-day read
+  (2026-12-14): 1,056 licensees listed, 997 opened (50 left out by name, 9
+  with no page of their own), 203 reports stamped in the window, 1 unread
+  (a title row that does not read), none not downloaded, no search failed,
+  19 minutes; 194 records at 189 places: 184 routine inspections (A 149, B
+  27, C 7, F 1, a visit scored 56), 9 corrected follow-ups and 1
+  reopening; 86 school kitchen records; no two records share a day and
+  every line. Tests: `tests/test_davis.py` (reports built in
+  the form's layout, made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

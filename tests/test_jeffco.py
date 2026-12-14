@@ -778,6 +778,56 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(dp._GROUP_STATUS[dp.JFC_GROUP][0], 'error')
         self.assertIn(dp.JFC_SOURCE, dp._FRESHNESS_HOLDS)
 
+    def test_a_portal_that_stops_answering_ends_the_run_and_ships_what_it_read(self):
+        """2026-12-13: two hours of HTTP 500 at every establishment. The run
+        stops at the streak, ships what it read, holds without counting."""
+        more = [_site_place(700010 + n, f'Larch Grill #{n}', f'{20 + n} Elm ST', 'ARVADA', '80004', 'Full service',
+                            [visit(901000 + n, '11/09/2026', rows=[FLOOR])]) for n in range(6)]
+        _FakeSession.places = [SITE[0]] + more
+        _FakeSession.fail = {f'f{700010 + n}' for n in range(6)}
+        with mock.patch.object(dp, 'JFC_OUTAGE_MIN', 3):
+            out = self._run()
+        self.assertEqual({r['name'] for r in out}, {'Blue Heron Diner'})
+        # three establishments in a row not answered, twice each; the other three are not tried
+        self.assertEqual(_FakeSession.opened.count('f700012'), 2)
+        self.assertNotIn('f700013', _FakeSession.opened)
+        status, note = dp._GROUP_STATUS[dp.JFC_GROUP][:2]
+        self.assertEqual(status, 'error')
+        self.assertIn('stopped answering', note)
+        holds = dp._FRESHNESS_HOLDS[dp.JFC_SOURCE]
+        self.assertTrue(holds and all(not counted for counted, _adv in holds.values()))
+
+    def test_an_outage_is_not_the_portal_changed(self):
+        more = [_site_place(700010 + n, f'Larch Grill #{n}', f'{20 + n} Elm ST', 'ARVADA', '80004', 'Full service',
+                            [visit(901000 + n, '11/09/2026', rows=[FLOOR])]) for n in range(8)]
+        _FakeSession.places, _FakeSession.fail = more, {f'f{700010 + n}' for n in range(8)}
+        with mock.patch.object(dp, 'JFC_OUTAGE_MIN', 3), mock.patch.object(dp, 'JFC_UNREAD_ERROR_MIN', 2):
+            self.assertEqual(self._run(), [])                 # no "the portal changed" raise
+        self.assertEqual(dp._GROUP_STATUS[dp.JFC_GROUP][0], 'error')
+        # a wrong answer is still an answer: it is no outage, and many of them do raise
+        self.setUp()
+        _FakeSession.places = [dict(p, record_name='Red Fox Cafe') for p in more]
+        with mock.patch.object(dp, 'JFC_OUTAGE_MIN', 3), mock.patch.object(dp, 'JFC_UNREAD_ERROR_MIN', 2):
+            with self.assertRaisesRegex(RuntimeError, 'the portal changed'):
+                self._run()
+
+    def test_a_portal_that_answers_now_and_then_is_an_outage_too(self):
+        """No unbroken streak, but most of what failed was a server error:
+        what was read ships and nothing is counted."""
+        more = [_site_place(700010 + n, f'Larch Grill #{n}', f'{20 + n} Elm ST', 'ARVADA', '80004', 'Full service',
+                            [visit(901000 + n, '11/09/2026', rows=[FLOOR])]) for n in range(9)]
+        _FakeSession.places = more
+        _FakeSession.fail = {f'f{700010 + n}' for n in range(9) if n % 3}      # two fail, one answers, ...
+        with mock.patch.object(dp, 'JFC_OUTAGE_MIN', 3), mock.patch.object(dp, 'JFC_UNREAD_ERROR_MIN', 2):
+            out = self._run()
+        self.assertEqual(sorted(r['name'] for r in out), ['Larch Grill #0', 'Larch Grill #3', 'Larch Grill #6'])
+        self.assertEqual(len(set(_FakeSession.opened)), 9)                      # every one was tried
+        status, note = dp._GROUP_STATUS[dp.JFC_GROUP][:2]
+        self.assertEqual(status, 'error')
+        self.assertIn('stopped answering (HTTP 500)', note)
+        holds = dp._FRESHNESS_HOLDS[dp.JFC_SOURCE]
+        self.assertTrue(holds and all(not counted for counted, _adv in holds.values()))
+
     def test_an_unread_inspection_page_holds_that_inspection(self):
         _FakeSession.fail = {'p900200'}
         out = self._run()

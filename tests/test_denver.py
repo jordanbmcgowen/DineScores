@@ -594,6 +594,22 @@ class DenverSiteTest(unittest.TestCase):
         busy = _Response(503, 'Service Unavailable')
         self.assertIs(dp._dnv_check(busy), busy)
 
+    def test_the_hosts_own_503_page_is_an_outage_not_a_challenge(self):
+        """2026-12-14: the vendor's host answered its own 'HTTP Error 503.
+        The service is unavailable.' page for every agency. Cloudflare adds
+        its passive script to any HTML page it passes on, that one included."""
+        down = _Response(503, '<html><head><title>Service Unavailable</title></head><body>'
+                              '<h2>Service Unavailable</h2><p>HTTP Error 503. The service is unavailable.</p>'
+                              '<script>(function(){var a=document.createElement("script");a.src='
+                              '"/cdn-cgi/challenge-platform/scripts/jsd/main.js";'
+                              'document.body.appendChild(a);})();</script></body></html>')
+        self.assertIs(dp._dnv_check(down), down)
+        for body in ('<script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1?ray=0"></script>',
+                     '<form id="challenge-form" action="/?__cf_chl_f_tk=0">',
+                     '<script>window._cf_chl_opt={cvId:"3"};</script>'):
+            with self.assertRaises(dp._DnvBlocked):
+                dp._dnv_check(_Response(503, body))
+
     def test_every_session_starts_at_the_search_page(self):
         calls = []
 
