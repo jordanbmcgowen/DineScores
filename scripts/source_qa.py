@@ -1799,8 +1799,19 @@ def record_settled(record, settled):
     return settled or ''
 
 
+# Linking a record reads every captured document, so a unit whose fetcher
+# ships whole facility histories (Georgia: 5,813 records over 6,991 pages,
+# about 18 s a record) would check for a day: the scheduled run of
+# 2026-12-12 hit the job's 210-minute limit on Georgia and Louisiana and
+# committed nothing. Past CHECK_LINK_SECONDS the records not yet linked are
+# left out of the check (linked in a fixed random order, so what is checked
+# is a sample) and the result says how many were checked.
+CHECK_LINK_SECONDS = 25 * 60
+
+
 def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', settled='',
-               site_sample=SITE_SAMPLE, rng=None, fetch_history=site_history, fetch_search=site_search):
+               site_sample=SITE_SAMPLE, rng=None, fetch_history=site_history, fetch_search=site_search,
+               link_seconds=CHECK_LINK_SECONDS, clock=time.monotonic):
     """Compare a unit's re-read records with their documents and the site.
     Returns {'verdict', 'counts', 'records': [...], 'flags': Counter}."""
     allow = allow if allow is not None else load_allowlist()
@@ -1811,9 +1822,20 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
     linked = []
     parts = []
     dates = [(rx, zone) for scope in _scopes(unit) for rx, zone, _ in allow.get(('dates', scope), ())]
-    for r in records:
-        d, text, how, picked = link(r, docs, url_counts, names=names, dates=dates or None)
-        linked.append((r, d, text, how))
+    order = list(range(len(records)))
+    random.Random(len(records)).shuffle(order)
+    done = {}
+    started = clock()
+    for i in order:
+        if link_seconds is not None and clock() - started > link_seconds:
+            break
+        done[i] = link(records[i], docs, url_counts, names=names, dates=dates or None)
+    total = len(records)
+    records_by_index = records
+    records = [r for i, r in enumerate(records) if i in done]
+    for i in sorted(done):
+        d, text, how, picked = done[i]
+        linked.append((records_by_index[i], d, text, how))
         parts.append(picked)
     # A document found only by the record's street address is another
     # place's when another record names it more firmly (a store's deli and
@@ -1978,6 +2000,9 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
     linked_n = sum(1 for x in results if x['doc'] is not None)
     counts = {'records': len(records), 'linked': linked_n, 'site_checked': sum(1 for x in results if x['site_checked']),
               'documents': len(docs), 'boilerplate_sentences': len(boiler)}
+    if len(records) < total:
+        counts['records_read'] = total
+        flag_counts['info:check_time_cut'] += 1
     if records and linked_n < 0.5 * len(records):
         flag_counts['review:mostly_unlinked'] += 1
     verdict = 'pass'
@@ -1986,8 +2011,12 @@ def check_unit(unit, records, docs, dp, allow=None, site=SITE, mode='live', sett
     if any(k.startswith('fail:') for k in flag_counts):
         verdict = 'fail'
     if not records:
-        verdict = 'empty'
-    return {'unit': unit['unit'], 'verdict': verdict, 'counts': counts, 'flags': flag_counts, 'results': results}
+        verdict = 'empty' if not total else 'review'
+    out = {'unit': unit['unit'], 'verdict': verdict, 'counts': counts, 'flags': flag_counts, 'results': results}
+    if len(records) < total:
+        out['note'] = (f'checked a sample of {len(records)} of {total} records: '
+                       f'linking stopped after {link_seconds / 60:g} minutes')
+    return out
 
 
 # ─── packets: the side-by-side a reviewer reads ──────────────────────────────

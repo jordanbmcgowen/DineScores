@@ -853,7 +853,11 @@ middleware.
   changes a source's fetcher unless its body links a passing branch-mode
   run of `source-qa.yml` covering the affected units (`python3
   scripts/source_qa.py affected --base origin/main` lists them), or says
-  `Source QA: skip (<reason>)`. Tests: `python3 -m unittest
+  `Source QA: skip (<reason>)`. Linking records to documents stops after
+  `CHECK_LINK_SECONDS` (25 minutes) a unit and the rest are left out of the
+  check (a sample, noted in the result): Georgia's re-read of whole facility
+  histories took about 18 s a record, and the run of 2026-12-12 hit the
+  job's 210-minute limit and committed nothing. Tests: `python3 -m unittest
   tests.test_source_qa`.
 - `poll-orange-county.yml` — cron, 05:00 UTC Monday-Saturday. Orange
   County's MHD jurisdiction ignores every date filter and returns only its

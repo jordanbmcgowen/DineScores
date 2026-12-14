@@ -506,6 +506,32 @@ class CheckUnitTest(unittest.TestCase):
         self.assertEqual([(f[0], f[1]) for f in first], [('review', 'notes_not_shown')])
         self.assertIn('hot holding temperatures', first[0][2])
 
+    def test_linking_stops_at_its_time_budget_and_says_so(self):
+        docs, recs = [], []
+        for n in range(10):
+            body = 'Cold holding at 50F observed in the walk-in cooler.'
+            docs.append(self.page(f'Place {n}', '11/03/2026', body, n))
+            recs.append(record(name=f'Place {n}', address=f'{n} Elm St', lines=[body],
+                               url=f'https://a.example/r?id=R{n}', source_id=f'R{n}'))
+        ticks = iter(range(100))
+        chk = q.check_unit(UNIT, recs, docs, DP, allow={}, site=None, link_seconds=3,
+                           clock=lambda: next(ticks))
+        self.assertEqual(chk['counts']['records'], 3)
+        self.assertEqual(chk['counts']['records_read'], 10)
+        self.assertEqual(chk['flags']['info:check_time_cut'], 1)
+        self.assertIn('3 of 10 records', chk['note'])
+        # a sample, kept in the records' own order, not the first three
+        names = [x['record']['name'] for x in chk['results']]
+        self.assertEqual(names, sorted(names))
+        self.assertNotEqual(names, [f'Place {n}' for n in range(3)])
+        # the cut is a note, never a finding of its own
+        self.assertFalse([k for k in chk['flags'] if 'time_cut' in k and not k.startswith('info:')])
+        # no budget: everything is linked, no note
+        full = q.check_unit(UNIT, recs, docs, DP, allow={}, site=None, link_seconds=None)
+        self.assertEqual(full['counts']['records'], 10)
+        self.assertNotIn('records_read', full['counts'])
+        self.assertNotIn('note', full)
+
     def test_address_link_yields_to_a_firm_one(self):
         store = doc('HANNAFORD FOOD AND DRUG\n1127 NORTH AVE\n12/2/2026\nFloors in the deli cooler are dirty.',
                     url='https://a.example/r?id=H1')
