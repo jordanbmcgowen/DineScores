@@ -58396,8 +58396,20 @@ def _d1_entries_sql(where):
             f"FROM inspections WHERE {where} GROUP BY restaurant_id, inspection_date, ro)")
 
 
-_D1_WEIGHT = "CASE rn WHEN 1 THEN 0.6 WHEN 2 THEN 0.3 ELSE 0.1 END"
-_D1_BLEND = f"ROUND(SUM(s * {_D1_WEIGHT}) / SUM({_D1_WEIGHT}))"
+# Whole-number weights (6/3/1 of 10) keep the blend exact: an integer sum over
+# 10, 9 or 6, rounded half up. Python's float 60/30/10 blend rounds half to even
+# and can differ from it by a point on a .5, never by a letter (every score
+# triple 0-100 checked; 90, 80 and 70 are even).
+def _d1_weight_sql(rn='rn'):
+    return f"CASE {rn} WHEN 1 THEN 6 WHEN 2 THEN 3 ELSE 1 END"
+
+
+_D1_WEIGHT = _d1_weight_sql()
+_D1_BLEND = f"ROUND(SUM(s * {_D1_WEIGHT}) * 1.0 / SUM({_D1_WEIGHT}))"
+
+
+def _d1_letter_sql(x):
+    return f"CASE WHEN {x} >= 90 THEN 'A' WHEN {x} >= 80 THEN 'B' WHEN {x} >= 70 THEN 'C' ELSE 'F' END"
 
 
 def _d1_reopening_sql(events, now_iso):
@@ -58448,6 +58460,66 @@ def _d1_reopening_sql(events, now_iso):
     return out, updates, ids
 
 
+def _d1_reweight_sql(ids, caps, now_iso):
+    """SQL that re-weights each restaurant in `ids` from every inspection D1
+    holds for it, run after this file's inspections, restaurant upserts and
+    reopenings. The upsert writes the blend of what THIS run read: a weekly
+    run that read only the newest visit stored that visit's score alone as
+    the weighted score, and a backfill of older visits never changed the row
+    (found 2026-12-14: 383 of Montgomery County MD's 4,919 places held the
+    newest visit's score, about 35 letters off either way). data.js blends
+    through its `h` history and was right; D1 was not.
+
+    The rules are the pipeline's (`write_d1_sql`, `_apply_grades`): one entry
+    per day, the newest three blended 60/30/10; the newest day's score is the
+    restaurant row's own (the report the upsert kept, the worst of the day);
+    a newest visit under 70 is an F; the newest visit's text cap holds
+    (`caps`: {restaurant id: 'F' | 'C'} for this file's latest reports, used
+    when this file's upsert wrote the row, i.e. its updated_at is now_iso);
+    a row this file did not write keeps the cap its stored letter shows: a
+    stored F stays an F (data.js keeps an F the same way: never lifted
+    without the text), a C over a blend of 80 or more stays a C; a reopening
+    as the newest entry is a C with the blend held in the C band
+    (`reopening_grade`). Only a row whose newest stored day is its own
+    inspection_date is touched, and only when its score or letter moves.
+    Statements of D1_RECOUNT_IDS ids, read through the inspections'
+    restaurant index like the recount. Idempotent."""
+    out = []
+    q_now = _sql_quote(now_iso)
+    for start in range(0, len(ids), D1_RECOUNT_IDS):
+        chunk = ids[start:start + D1_RECOUNT_IDS]
+        id_list = ','.join(_sql_quote(r) for r in chunk)
+        cap_rows = [f"({_sql_quote(r)},{_sql_quote(caps[r])})" for r in chunk if caps.get(r) in ('F', 'C')]
+        cap_cte = ("c(rid, cap) AS (VALUES " + ','.join(cap_rows) + ")" if cap_rows
+                   else "c(rid, cap) AS (SELECT NULL, NULL WHERE 0)")
+        entries = _d1_entries_sql(f"restaurant_id IN ({id_list}) AND risk_score IS NOT NULL")
+        score = "(CASE WHEN e.rn = 1 AND NOT top.ro THEN COALESCE(r.risk_score, e.s) ELSE e.s END)"
+        weight = _d1_weight_sql('e.rn')
+        out.append(
+            f"WITH e AS ({entries}), {cap_cte}, "
+            "p AS (SELECT r.id AS rid, MAX(top.ro) AS ro, "
+            "MAX(CASE WHEN top.ro THEN top.s ELSE COALESCE(r.risk_score, top.s) END) AS s1, "
+            f"MAX(CASE WHEN top.ro THEN NULL WHEN r.updated_at = {q_now} THEN c.cap "
+            "WHEN r.vetted_grade = 'F' THEN 'F' "
+            "WHEN r.vetted_grade = 'C' AND r.weighted_score >= 80 THEN 'C' END) AS cap, "
+            f"CAST(ROUND(SUM({score} * {weight}) * 1.0 / SUM({weight})) AS INTEGER) AS ws "
+            "FROM restaurants r "
+            "JOIN e AS top ON top.rid = r.id AND top.rn = 1 AND top.d = r.inspection_date "
+            "JOIN e ON e.rid = r.id AND e.rn <= 3 "
+            "LEFT JOIN c ON c.rid = r.id "
+            f"WHERE r.id IN ({id_list}) GROUP BY r.id), "
+            "t AS (SELECT rid, CASE WHEN ro THEN (CASE " + _d1_letter_sql('s1') + " "
+            "WHEN 'A' THEN MAX(ws, 90) WHEN 'B' THEN MIN(MAX(ws, 80), 89) "
+            "WHEN 'C' THEN MIN(MAX(ws, 70), 79) ELSE MIN(ws, 69) END) ELSE ws END AS ws, "
+            "CASE WHEN ro THEN " + _d1_letter_sql('s1') + " "
+            "WHEN s1 < 70 OR cap = 'F' OR ws < 70 THEN 'F' "
+            "WHEN cap = 'C' AND ws >= 80 THEN 'C' ELSE " + _d1_letter_sql('ws') + " END AS vg FROM p) "
+            f"UPDATE restaurants SET weighted_score = t.ws, vetted_grade = t.vg, updated_at = {q_now} "
+            "FROM t WHERE restaurants.id = t.rid "
+            "AND (restaurants.weighted_score IS NOT t.ws OR restaurants.vetted_grade IS NOT t.vg);\n")
+    return out
+
+
 def write_d1_sql(all_inspections, output_path, include_schema=True):
     """
     Write idempotent D1 SQL: retain each source report and count each date
@@ -58476,6 +58548,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
     rest_rows = []
     rest_ids = []
     kinds = defaultdict(list)       # FACILITY_KINDS kind -> restaurant ids
+    caps = {}                       # restaurant id -> text cap of this file's latest report
     seen_insp_ids = set()
 
     for rest_id, inspections in restaurants.items():
@@ -58514,8 +58587,11 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         violation_text = build_violation_text(latest.get('violations', []))
         cited_text = build_violation_text(latest.get('violations', []), notes=False)
         jev = latest.get('_jev') or {}
+        text_cap = _text_cap(violation_text, jev)
+        if text_cap:
+            caps[rest_id] = text_cap
         ws = compute_weighted_score(ordered)
-        vg = cap_grade(calculate_vetted_grade(ws), _text_cap(violation_text, jev))
+        vg = cap_grade(calculate_vetted_grade(ws), text_cap)
         if calculate_vetted_grade(latest.get('risk_score', 0)) == 'F':
             vg = 'F'
         if reopen_days.get(rest_id):
@@ -58526,7 +58602,7 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                                        reopen_days[rest_id])
             if not _h_is_reopening(entries[0]):
                 ws = _weighted_from_history(entries)
-                vg = cap_grade(calculate_vetted_grade(ws), _text_cap(violation_text, jev))
+                vg = cap_grade(calculate_vetted_grade(ws), text_cap)
                 if calculate_vetted_grade(latest.get('risk_score', 0)) == 'F':
                     vg = 'F'
         if jev.get('summaries') is not None:
@@ -58638,6 +58714,10 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
             f.write(stmt)
         known_ids = set(rest_ids)
         rest_ids += [r for r in reopen_ids if r not in known_ids]
+        # The rows above hold the blend of what this file read; every place in
+        # it is re-weighted from everything D1 holds for it.
+        for stmt in _d1_reweight_sql(rest_ids, caps, now_iso):
+            f.write(stmt)
         # Recompute inspection_count from the accumulated inspections table so
         # weekly partial runs don't clobber the true history depth. Scoped to
         # this file's restaurants: the old unscoped form rewrote every
