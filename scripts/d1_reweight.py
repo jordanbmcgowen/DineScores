@@ -12,7 +12,9 @@ scripts/d1_export.py --grades): every restaurant row with the date, score and
 type of every stored inspection and the text of its newest day. The report
 (report.md, changes.jsonl.gz) is written either way; --seed writes the
 change. --data-js only measures: how many embedded records' letters agree
-with D1 before and after (data.js blends its own history and was right).
+with D1 before and after. data.js blends its own `h`, but a record that
+entered it in a run held only that run's visits: scripts/d1_fill_history.py
+fills those from the same export.
 
 Why: until 2026-12-14 `write_d1_sql` wrote a restaurant's weighted score and
 letter from the inspections the RUN read. A weekly run reads only the newest

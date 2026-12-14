@@ -1858,7 +1858,7 @@ read yet. The ones worth building next:
   inspected since its first load showed that visit's score as its weighted
   score (Montgomery County MD: 383 of 4,919 places, about 35 letters;
   Chicago 17 of 40 sampled), and a backfill of older visits never changed
-  the row. data.js was right all along (it blends its `h`). After the
+  the row. After the
   upsert `_d1_reweight_sql` (id-batched, `D1_RECOUNT_IDS` a statement)
   re-weights every place in the file from its stored inspections: one entry
   a day (`_d1_entries_sql`, the day's lowest score; the newest day is the
@@ -1872,6 +1872,27 @@ read yet. The ones worth building next:
   reopening on top is a C with the blend held in the C band. A row whose
   newest stored scored day is not its `inspection_date` is left alone, and
   only rows that change are written. Tests: `tests/test_d1_reweight.py`.
+  Rows written before were healed once by `scripts/d1_reweight.py` from a
+  `grades` export (`data/d1_seed_2026-12-14_reweight.sql.gz`: 110,347 of
+  841,770 rows, 12,691 letters; guarded on id, date, `updated_at` and the
+  old score and letter, so a row a refresh rewrote since is skipped and a
+  second load changes nothing; ambiguous text caps read from the newest
+  day's stored text, Jev's cached answer first). **data.js had the same gap
+  for a restaurant that ENTERS it in a run**: its `h` holds only what the
+  run read, usually one visit (19,563 of 62,451 embedded records lacked a
+  day of their blend, 1,612 letters differed). `scripts/d1_fill_history.py`
+  adds the stored days of the blend a record lacks (days up to its own `d`,
+  never replacing a day it holds) and writes the file through
+  `write_data_js`, so data.js's own rules re-grade it (a stored F and a `tc`
+  C cap stay) and the size cap trims. The refresh runs it after a good D1
+  update for the run's restaurants with fewer than three `h` entries
+  (indexed, 90 ids a query, fails open) and saves the fill, which
+  `push_refresh_commit.sh` applies again after a conflict re-merge
+  (`HISTORY_FILL`). It was run once over every embedded record from the
+  same export (60,685 of 60,698 then agreed with the healed D1; the fuller
+  histories cost 1,642 embedded records at the cap). A backfill
+  absorbed with `absorb.sh` carries its own history and needs no fill.
+  Tests: `tests/test_d1_fill_history.py`.
 - **States are two-letter codes on output.** Portals sometimes spell the
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
   (city, state) buckets and skipped the state's coordinate box;

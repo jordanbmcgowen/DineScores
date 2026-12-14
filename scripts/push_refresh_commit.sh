@@ -44,7 +44,13 @@ remerge_data_js() {
     --input-records "$RECORDS" \
     --merge-existing-data-js public/data.js \
     --output-data-js public/data.js \
-    --output "$REMERGE_OUTPUT"
+    --output "$REMERGE_OUTPUT" || return 1
+  # The earlier visits the run's new embedded records took from D1
+  # (scripts/d1_fill_history.py --save-fill): applied again, nothing asked.
+  # It fails open, leaving the re-merged file as it is.
+  if [ -n "${HISTORY_FILL:-}" ] && [ -s "$HISTORY_FILL" ]; then
+    python3 "$HERE/d1_fill_history.py" --data-js public/data.js --fill "$HISTORY_FILL"
+  fi
 }
 
 resolve_conflicts() {
