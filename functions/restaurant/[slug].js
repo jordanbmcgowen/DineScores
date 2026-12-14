@@ -34,6 +34,7 @@ import { officialScoreKind, officialScoreText } from '../../src/officialScore.js
 import { isSearchPage } from '../../src/officialLink.js';
 import { inspectorNotes, inspectionFindings } from '../../src/findings.js';
 import { detailsSource, agencyStart } from '../../src/detailsRequest.js';
+import { sourceNote } from '../../src/sourceNotes.js';
 import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
 
@@ -404,7 +405,8 @@ This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_u
 <div class="card">
 <div class="big">${gradeBadge(grade, score)}</div>
 <p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, based on up to three recent inspection dates.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} ${reopened ? 'Cleared to reopen' : 'Last scored inspection'} ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
-<p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>${isSearchPage(row.source_url) ? "Health department's site" : 'Official inspection report'}</a>` : ''}</p>
+${sourceNote(row) ? `<p class="mut">${esc(sourceNote(row))}</p>
+` : ''}<p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>${isSearchPage(row.source_url) ? "Health department's site" : 'Official inspection report'}</a>` : ''}</p>
 </div>
 <h2>${reopened ? 'Latest inspection: cleared to reopen' : 'Violations at the last scored inspection'}</h2>
 ${violations}

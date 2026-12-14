@@ -4724,7 +4724,12 @@ read yet. The ones worth building next:
   by a second implementation; median score 82; by place, on the regex
   alone, A 29%, B 26%, C 26%, F 18.5% (its inspectors write a median of
   thirteen lines a visit and clean visits are not published); 677 school
-  kitchen visits; 7,523 visits pinned from the layer. Tests:
+  kitchen visits; 7,523 visits pinned from the layer. Because clean
+  visits are never published, the card, the restaurant page and `/api/v1`
+  (`source_note`) say so on every Suffolk place (owner, 2026-12-14;
+  `src/sourceNotes.js`, keyed by source label, `node
+  tests/test_source_notes.mjs`): add a department there when how it
+  publishes changes how its grades read. Tests:
   `tests/test_suffolk.py` (an in-memory ArcGIS organisation, made-up
   places).
 - **Davis County UT files its reports under the licensee on Accela;
@@ -6365,7 +6370,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.
