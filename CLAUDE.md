@@ -209,6 +209,9 @@ Health Department's monthly report PDFs, visits since March 2026, since
 and Hendricks County IN (Avon, Brownsburg, Plainfield, Danville, Pittsboro;
 the Health Department's report PDFs, one per inspection, visits since April
 2025, since 2026-12-14)
+and Floyd County IN (New Albany, Floyds Knobs, Georgetown, Greenville; the
+Health Department's report PDFs on in.gov, one per inspection, visits since
+late July 2025, since 2026-12-14)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5286,6 +5289,87 @@ read yet. The ones worth building next:
   6, C 3, F 4 (rodent droppings twice, dead roaches, a drain backing up
   sewage); 33 school and child care kitchens. Tests: `tests/test_hendricks.py`
   (synthetic PDFs and pages, made-up places and people).
+- **Floyd County IN posts one State Form 57480 report PDF per visit on
+  in.gov; a report is read only when its grid's risk factor items marked
+  OUT are the items its citations name.** `fetch_floyd_in` (`FLOYD_`,
+  group 'Floyd County IN', slugs `floydcounty` / `newalbany`, Sundays,
+  2026-12-14) reads the Health Department's "Food Establishment
+  Inspections" page (`FLOYD_INDEX_URL`; www.in.gov's robots.txt asks
+  nothing), which links a page per year of retail food establishments
+  ('retail-inspections-2026') and of school kitchens
+  ('school-food-inspections-2026'; `FLOYD_PAGE_RE`; the temporary event,
+  school concession and festival pages are not read), each listing its
+  reports as '<name> [(<location>)] [Follow-Up] MM-DD-YYYY' linked to
+  `/dA/<hash>/<file>.pdf` (the official record; hrefs carry spaces, so
+  they are quoted). A run reads the year pages of its window and downloads
+  the reports listed within `FLOYD_LINK_SLACK_DAYS` (10) of it (a link's
+  date can be a day off the report's), never later than
+  `FLOYD_REREAD_DAYS` (75) ago, from `FLOYD_HISTORY_START` (2025-07-15):
+  the department posts in batches weeks late. Links that name a temporary
+  event, a mobile unit, a farmers market or a pre-operational visit are not
+  downloaded. Since late July 2025 the reports are drawn by the department's
+  software (Microsoft Reporting Services); the earlier Crystal Reports
+  layout prints owners' and food handlers' names and is not read ('a report
+  on the older layout'). A report (`_floyd_report`, read by position with
+  `_hdn_lines`): page 1's header (Release Date, the report's Date, "No. of
+  Risk Factor/Intervention Violations N", establishment, address,
+  town, ZIP, telephone; licence number, permit holder, purpose, establishment
+  type, risk category, in five columns, `FLOYD_HEAD_BOUNDS`), the FDA form's
+  grid (items 1-29 IN / OUT / N/O / N/A, items 30-56 an X when out, COS and
+  R boxes at fixed x, `FLOYD_GRID_COLUMNS`), then "OBSERVATIONS AND
+  CORRECTIVE ACTIONS": an entry per citation, 'NN Violation of Code [410 IAC
+  7-26-SSS(paragraphs)] (P|PF|Core): <the inspector's words>' and a
+  correct-by date at the right (`FLOYD_TEXT_X`); reports of 2025 print the
+  item and the words only, some with the section typed first ('37 222
+  Observed ...'). Then "Published Comment" and the signatures. **The
+  telephone column, the permit holder column (often a person) and the names
+  above the signature lines (the person in charge, the inspector) are never
+  read**: a comment is read only right of its label (`FLOYD_COMMENT_X`),
+  where no name is printed, and goes through `_hndr_notes` with Floyd's
+  plain words (`FLOYD_PLAIN_WORDS`). The software wraps long strings with a
+  backslash and a carriage return (a PDF line continuation, which stands for
+  nothing; the shared reader keeps both, so 'Chicken' read 'Chi cken'):
+  `_floyd_text` takes them out. Some links of December 2026 answer in.gov's
+  "not found" page (`FLOYD_NOT_FOUND_RE`, `_FloydMissing`): counted as a
+  link to a file not on the site, never held, tried again while it stays in
+  the window. A report is read only when its
+  date reads, its grid gives `FLOYD_MIN_GRID` (20) risk factor statuses, the
+  items 1-29 marked OUT are exactly the items 1-29 cited, and the header's
+  count is the number of those items or, as some reports print it, of every
+  item cited (87 of 87 sampled); else it is logged by its reason, never
+  held (it reads the same next week); a report that does not download holds
+  its day. No score is published: each citation (form item and section) once
+  at its most severe printed tier, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SCORE_SOURCES`); a 2025 citation takes its form item's usual
+  tier (`_floyd_item_tier`; plumbing core unless the words name backflow). A
+  closure written in the present tense caps at 65 unless it is a fire or
+  building closure with no pest or sewage (`CCEH_NOT_HEALTH_RE`). Routine
+  inspections ship graded; a Follow-up that cites nothing is the
+  `violations_corrected` follow-up (it links the index page:
+  `FOLLOWUP_DATASET_URLS`, `functions/_lib/followups.js`, `SEARCH_PAGES`);
+  other follow-ups and complaint, pre-operational and temporary visits ship
+  nothing, nor does an establishment typed only Mobile, Temporary or
+  Non-permanent (`FLOYD_SKIP_TYPE_RE`) or an address outside Indiana. A line
+  is '<item>: <the words>' plus "Corrected on site." / "Repeat violation."
+  from the grid's boxes; a citation with no words ships its form item's
+  title (the pest and sewage items in the registered wording). Names follow
+  Indiana's rules (`_vbh_name_out`): fuel, convenience and liquor stores,
+  dollar stores, pharmacies, halls and churches go; schools, hospitals, child
+  care and care homes ship tagged. `source_id` is
+  'floyd_<licence>_<YYYYMMDD>_<purpose>', so a report linked twice ships
+  once. No point (geocoded), `metro` '' (Louisville's own source is '').
+  Live read of the whole history (2026-12-14, 659 reports listed, 417 in
+  the window): 269 inspections at 238 places and 6 corrected follow-ups,
+  2025-07-22 to 2026-09-08; by score A 205, B 44, C 15, F 5, with the text
+  rules A 200, B 42, C 13, F 14 (rodent droppings, cockroaches); 28 school
+  kitchens; 4 reports unread ('Re-inspection' since read as a follow-up, one
+  grid), 6 links to files not on the site. 'Re-inspection' is a follow-up. Fixed with it: `_mdn_unname` took
+  one word of a full name ('Robin Placeholder stated' became 'Robin staff
+  stated'; 'spoke with Robin Placeholder' became 'spoke with staff
+  Placeholder'), so Madison's, Hendricks's and Floyd's lines could ship half
+  a name; it now takes both words, and `_hndr_named` drops a note sentence
+  that still holds 'staff <Name>'. Tests: `tests/test_floyd.py` (PDFs built in
+  the form's layout, made-up places and people).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

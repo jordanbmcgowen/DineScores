@@ -116,6 +116,8 @@ export const SEARCH_PAGES = new Set([
   'https://www.in.gov/localhealth/portercounty/food-service-division/food-service-inspections',
   // Hendricks County IN: a corrected follow-up has no report of its own; records link the county's establishment search
   'https://hcapps.co.hendricks.in.us/DataWarehouse/Food_InspectionSearch.aspx',
+  // Floyd County IN: a corrected follow-up links the page that lists the year pages of report PDFs
+  'https://www.in.gov/counties/floyd/health-department/environmental-health/food-service/food-establishment-inspections',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',

@@ -52584,10 +52584,17 @@ MDN_NOT_A_NAME = SMC_NOT_A_NAME | frozenset(
     'establishment establishments licensee licensees madison dane wisconsin datcp phmdc department agency '
     'office division code wfc person people individual individuals another other others nothing something '
     'anyone everybody somebody no none several many some few most'.split())
+# A person can be written by a first name or in full ('<First> <Last>
+# stated', 'spoke with <First> <Last>'): the word before a speaker and the
+# word after a person spoken to are taken with the name when they read as one
+# (until 2026-12-14 only one word was, and the other half of a full name
+# shipped: 'Robin staff stated').
 MDN_SPEAKER_RE = re.compile(
-    r"\b([A-Z][a-z'’-]+)((?:\s+(?:and|&)\s+[A-Z][a-z'’-]+)?)(?=,?\s+(?:also\s+|then\s+)?" + MDN_SPEECH_VERBS + r"\b)")
+    r"\b(?:([A-Z][a-z'’-]+)\s+)?([A-Z][a-z'’-]+)((?:\s+(?:and|&)\s+[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?)?)"
+    r"(?=,?\s+(?:also\s+|then\s+)?" + MDN_SPEECH_VERBS + r"\b)")
 MDN_SPOKE_WITH_RE = re.compile(
-    r"\b((?i:spoke|talked|met|discussed|reviewed|spoken)\s+(?i:with|to)\s+)([A-Z][a-z'’-]+)((?:\s+(?:and|&)\s+[A-Z][a-z'’-]+)?)")
+    r"\b((?i:spoke|talked|met|discussed|reviewed|spoken)\s+(?i:with|to)\s+)([A-Z][a-z'’-]+)((?:\s+[A-Z][a-z'’-]+)?)"
+    r"((?:\s+(?:and|&)\s+[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?)?)")
 _MDN_LIST_ROW_RE = re.compile(
     r'<td><a id="MainContent_([^"]+)"[^>]*>(.*?)</a></td><td>(.*?)</td><td class="MidColumn">(.*?)</td>', re.S)
 _MDN_HISTORY_ROW_RE = re.compile(
@@ -52868,17 +52875,23 @@ def _mdn_named(*words):
 def _mdn_unname(text):
     """A line with the people it names written as 'staff'."""
     def speaker(m):
-        second = re.sub(r"^\s+(?:and|&)\s+", '', m.group(2) or '')
-        if not _mdn_named(m.group(1), second):
+        lead, name = m.group(1), m.group(2)
+        second = re.sub(r"^\s+(?:and|&)\s+", '', m.group(3) or '').split()
+        if not _mdn_named(name, *second[:1]):
             return m.group(0)
+        if lead and not _mdn_named(lead):
+            # a word that is no one's name stays ('The manager ...' is not
+            # matched here: 'manager' is not a name)
+            return lead + ' staff'
         before = text[:m.start()].rstrip()
         return 'Staff' if not before or before[-1] in '.:;!?' else 'staff'
 
     def spoken_to(m):
-        second = re.sub(r"^\s+(?:and|&)\s+", '', m.group(3) or '')
-        if not _mdn_named(m.group(2), second):
+        surname = (m.group(3) or '').strip()
+        second = re.sub(r"^\s+(?:and|&)\s+", '', m.group(4) or '').split()
+        if not _mdn_named(m.group(2), *second[:1]):
             return m.group(0)
-        return m.group(1) + 'staff'
+        return m.group(1) + 'staff' + (m.group(3) if surname and not _mdn_named(surname) else '')
 
     text = SMC_HONORIFIC_RE.sub('staff', text or '')
     text = MDN_SPEAKER_RE.sub(speaker, text)
@@ -63267,17 +63280,22 @@ def _hndr_unname(text):
     return _tp_strip_contacts(t)
 
 
-def _hndr_named(sentence):
+def _hndr_named(sentence, plain=None):
     """True when a sentence still holds a capitalised pair of words the
-    reader does not know (a name, most likely)."""
+    reader does not know (a name, most likely); `plain` is the list of
+    words that are no one's name (HNDR_PLAIN_WORDS)."""
+    plain = HNDR_PLAIN_WORDS if plain is None else plain
+    for m in re.finditer(r"\b(?i:staff)\s+([A-Z][a-z'’-]+)", sentence):
+        if m.group(1).lower() not in plain:
+            return True                          # half a name left beside 'staff'
     for m in HNDR_TITLE_PAIR_RE.finditer(sentence):
         a, b = m.group(1).lower().strip("'’-"), m.group(2).lower().strip("'’-")
-        if a not in HNDR_PLAIN_WORDS or b not in HNDR_PLAIN_WORDS:
+        if a not in plain or b not in plain:
             return True
     return False
 
 
-def _hndr_notes(comment_lines):
+def _hndr_notes(comment_lines, plain=None):
     """(note lines, sentences left out because they may name someone)."""
     keep, dropped = [], 0
     for para in note_paragraphs(comment_lines):
@@ -63287,7 +63305,7 @@ def _hndr_notes(comment_lines):
             if not s or HNDR_NOTE_DROP_RE.fullmatch(s):
                 continue
             s = _hndr_unname(s)
-            if _hndr_named(s):
+            if _hndr_named(s, plain):
                 dropped += 1
                 continue
             out.append(s)
@@ -63585,6 +63603,600 @@ def fetch_hendricks_in(since_date=None, limit=None):
     if not limit and not failed and not cut and not blocked and not downloads and not towns_unread and until >= '9999':
         _note_source_lag(HNDR_GROUP, newest_date)
     log.info(f"{HNDR_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
+# ─── FLOYD COUNTY, IN (New Albany, Floyds Knobs, Georgetown, Greenville) ─────
+# The Floyd County Health Department (about 80,000 people across the Ohio
+# River from Louisville) posts one PDF per inspection on its in.gov pages
+# (www.in.gov's robots.txt asks nothing of crawlers): the "Food Establishment
+# Inspections" page (FLOYD_INDEX_URL) links a page per year for retail food
+# establishments ('retail-inspections-2026') and, for some years, for school
+# kitchens ('school-food-inspections-2026'); each lists its reports as
+# '<name> [(<location>)] [Follow-Up] MM-DD-YYYY', a link to /dA/<hash>/<file>.pdf
+# (the official record). The temporary event, school concession and festival
+# pages are not read. Since late July 2025 the reports are Indiana's State
+# Form 57480 drawn by the department's software (Microsoft Reporting
+# Services; the earlier Crystal Reports layout carries owners' and food
+# handlers' names and is not read): page 1's header (the report's date, the
+# number of risk factor violations, the establishment, address, town, ZIP and
+# telephone, the licence number, permit holder, purpose of inspection and
+# establishment type), the FDA form's grid (items 1-29 IN / OUT / N/O / N/A,
+# items 30-56 an X when out, COS and R boxes), then "OBSERVATIONS AND
+# CORRECTIVE ACTIONS": one entry per citation, 'NN Violation of Code [410 IAC
+# 7-26-SSS(paragraphs)] (P|PF|Core): <the inspector's words>' and a correct-by
+# date (reports of 2025 print the item and the words only), then "Published
+# Comment" and the signatures. The telephone, the permit holder (often a
+# person) and the names above the signature lines (the person in charge, the
+# inspector) are never read: a comment is read only from the column right of
+# its label, where no signature is printed. A report is read only when its
+# date reads, its grid's risk factor items marked OUT are exactly the items
+# 1-29 its entries cite, and the header's count is the number of those items
+# (or, as some reports print it, of every item cited); else it is logged by
+# its reason, never held (it reads the same next week). No score is
+# published: each citation (form item and section) once at its most severe
+# printed tier, 100 - 5P - 2PF - C (SOURCE_TIER_SCORE_SOURCES); a citation
+# with no printed tier takes its form item's usual tier (plumbing, item 51,
+# core unless the words name backflow). A closure written in the present
+# tense caps at 65 unless it is a fire or building closure with no pest or
+# sewage on the report (CCEH_NOT_HEALTH_RE). Routine inspections ship
+# graded; a Follow-up that cites nothing is the `violations_corrected`
+# follow-up (it links the index page: FOLLOWUP_DATASET_URLS,
+# functions/_lib/followups.js, SEARCH_PAGES); other follow-ups, complaint,
+# pre-operational and temporary visits ship nothing, nor does a mobile or
+# temporary establishment type. A line is '<item>: <the words>' plus
+# "Corrected on site." / "Repeat violation." from the grid's boxes; a
+# citation with no words ships its form item's title (the pest and sewage
+# items in the registered wording). The comment ships as inspector's notes
+# without sentences that may name a person (_hndr_notes). Name rules are
+# Indiana's (_vbh_name_out): fuel, convenience and liquor stores, hotels,
+# halls and shops with no food word go; schools, hospitals, child care and
+# care homes ship tagged. No point (geocoded), `metro` '' (Louisville's own
+# source is ''). Every run reads the year pages of its window and downloads
+# the reports listed within FLOYD_LINK_SLACK_DAYS of it (the link's date can
+# be a day off the report's), never later than FLOYD_REREAD_DAYS ago: the
+# department posts in batches weeks late.
+FLOYD_GROUP = 'Floyd County IN'
+FLOYD_SOURCE = 'Floyd County Health Department (IN)'
+FLOYD_METRO = ''
+FLOYD_SITE = 'https://www.in.gov'
+FLOYD_INDEX_URL = (FLOYD_SITE + '/counties/floyd/health-department/environmental-health/food-service/'
+                   'food-establishment-inspections/')
+FLOYD_HISTORY_START = '2025-07-15'       # the first reports on State Form 57480 (late July 2025)
+FLOYD_REREAD_DAYS = 75
+FLOYD_LINK_SLACK_DAYS = 10
+FLOYD_TEST_WINDOW_DAYS = 120
+FLOYD_TEST_REPORTS = 30
+FLOYD_WORKERS = 2
+FLOYD_DELAY = 1.0
+FLOYD_TIMEOUT = 90
+FLOYD_TRIES = 3
+FLOYD_MIN_LINKS = 120                    # 2025: 348 reports, 2026: 298 by October
+FLOYD_MIN_GRID = 20                      # risk factor statuses the grid must give
+FLOYD_OUTAGE_MIN = 12
+FLOYD_UNREAD_ERROR_MIN = 20
+FLOYD_HEAD_BOUNDS = (17, 130, 244, 358, 471)     # five header columns (the last is never read)
+FLOYD_TEXT_X = 515.0                     # right of this, an entry's correct-by date
+FLOYD_COMMENT_X = 100.0                  # a comment's text sits right of its label; names do not
+FLOYD_GRID_COLUMNS = (
+    # (item number x0 range, status x, out box x range, COS box x range, R box x range)
+    ((24, 41), 47, (55, 68), (248, 272), (278, 296)),
+    ((312, 330), 335, (343, 356), (536, 562), (566, 586)),
+)
+FLOYD_PAGE_RE = re.compile(r'/food-establishment-inspections/((?:retail|school-food)[a-z-]*?-(\d{4}))/?$')
+FLOYD_LINK_RE = re.compile(r'<a\b[^>]*\bhref\s*=\s*"([^"]+\.pdf[^"]*)"[^>]*>(.*?)</a>', re.I | re.S)
+FLOYD_LINK_DATE_RE = re.compile(r'(\d{1,2})-(\d{1,2})-(\d{4}|\d{2})\s*$')
+FLOYD_LINK_SKIP_RE = re.compile(r'\((?:Temporary|Mobile|Farmers?\s*Market)\)|\bPre-?Op(?:erational)?\b|\bTEMP\b', re.I)
+FLOYD_SKIP_TYPE_RE = re.compile(r'^(?:Mobile|Temporary|Non-permanent)(?:\s*,\s*(?:Mobile|Temporary|Non-permanent))*'
+                                r'(?:\s*-\s*Retail)?$', re.I)
+FLOYD_DATE_RE = re.compile(r'(?:^|\s)Date\s+(\d{1,2})/(\d{1,2})/(\d{4})\b')
+FLOYD_RF_COUNT_RE = re.compile(r'^No\. of Risk Factor/Intervention Violations\s+(\d+)\b')
+FLOYD_CITE_RE = re.compile(r'^Violation of Code\s*\[\s*410\s+IAC\s+7-26-(\d{2,3})\s*([^\]]*)\]\s*'
+                           r'\((P|PF|Pf|Core|C)\)\s*:?\s*(.*)$', re.S)
+FLOYD_STATUSES = frozenset({'IN', 'OUT', 'N/O', 'N/A'})
+FLOYD_NOT_FOUND_RE = re.compile(r'^https://(?:www\.)?in\.gov/core/404/?')
+# read by the first key the purpose holds (a follow-up before a routine visit)
+FLOYD_PURPOSES = (('follow', 'followup'), ('reinspect', 'followup'), ('complaint', 'a complaint visit'), ('preop', 'a pre-operational visit'),
+                  ('temporary', 'a temporary event'), ('investigation', 'an investigation'),
+                  ('routine', 'routine'), ('other', 'another kind of visit'))
+FLOYD_SKIP_LINE_RE = re.compile(r'^(?:Based on an inspection this day|Violations cited in this report|Item\b|Number\b|'
+                                r'Food Code\.|Complete by Date)')
+FLOYD_PLAIN_WORDS = HNDR_PLAIN_WORDS | frozenset(
+    'floyd floyds knobs new albany georgetown greenville galena lanesville edwardsville jeffersonville clarksville '
+    'louisville kentucky fchd idoh ensure review use provide keep store discard clean label declare written policy '
+    'procedure procedures allergen allergens illness vomit diarrhea reporting employee frozen fish reduced oxygen '
+    'packaging rop soda gun pesticides pesticide approved retail continuous non-continuous par-cooked'.split())
+
+
+class _FloydUnread(RuntimeError):
+    """A page or report that did not answer, or does not read."""
+
+
+class _FloydBlocked(RuntimeError):
+    """The site refused the request (401 / 403, a challenge page)."""
+
+
+class _FloydMissing(RuntimeError):
+    """A report link that in.gov answers with its 'not found' page: the file
+    the county linked is not there (some links of December 2026)."""
+
+
+_FLOYD_LOCAL = threading.local()
+
+
+def _floyd_get(url, pdf=False):
+    """A page's text, or a PDF's bytes (`pdf`). _FloydBlocked on a refusal;
+    _FloydUnread once the tries are spent."""
+    session = getattr(_FLOYD_LOCAL, 'session', None)
+    if session is None:
+        session = _FLOYD_LOCAL.session = requests.Session()
+        session.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    last = ''
+    for attempt in range(1, FLOYD_TRIES + 1):
+        r = None
+        try:
+            r = session.get(url, timeout=FLOYD_TIMEOUT)
+        except requests.exceptions.SSLError as e:
+            raise _FloydUnread(f'TLS verification failed: {e}')
+        except requests.RequestException as e:
+            last = type(e).__name__
+        if r is not None:
+            if r.status_code in (401, 403):
+                raise _FloydBlocked(f'HTTP {r.status_code}')
+            if pdf and (r.status_code == 404 or FLOYD_NOT_FOUND_RE.search(r.url or '')):
+                raise _FloydMissing('the linked file is not on the site')
+            if r.status_code == 200 and pdf and r.content[:5] == b'%PDF-':
+                time.sleep(FLOYD_DELAY)
+                return r.content
+            if r.status_code == 200 and not pdf and '<html' in r.text[:2000].lower():
+                time.sleep(FLOYD_DELAY)
+                return r.text
+            head = r.text[:20000] if r.content[:5] != b'%PDF-' else ''
+            if r.status_code < 500 and (PNL_CHALLENGE_RE.search(head) or DNV_CHALLENGE_RE.search(head)):
+                raise _FloydBlocked('a challenge page')
+            last = f'HTTP {r.status_code}' + ('' if r.status_code != 200 else ', not the document asked for')
+            if r.status_code != 200 and r.status_code not in DFW_HOLE_RETRY_STATUSES:
+                break
+        if attempt < FLOYD_TRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise _FloydUnread(last or 'no answer')
+
+
+def _floyd_pages(index_html, first_year, last_year):
+    """{year: [page url]} of the index's retail and school kitchen pages."""
+    out = defaultdict(list)
+    for href, _text in re.findall(r'<a\b[^>]*\bhref\s*=\s*"([^"]+)"[^>]*>(.*?)</a>', index_html, re.I | re.S):
+        m = FLOYD_PAGE_RE.search(html_lib.unescape(href).split('?')[0])
+        if m and first_year <= int(m.group(2)) <= last_year:
+            url = FLOYD_INDEX_URL + m.group(1)
+            if url not in out[int(m.group(2))]:
+                out[int(m.group(2))].append(url)
+    return dict(out)
+
+
+def _floyd_links(page_html):
+    """[(url, link day or '', link text)] of one year page's report PDFs."""
+    out, seen = [], set()
+    for href, text in FLOYD_LINK_RE.findall(page_html):
+        text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', text)).replace('\xa0', ' ').split())
+        href = html_lib.unescape(href).strip()
+        if href.startswith('/'):
+            href = FLOYD_SITE + href
+        if not href.startswith(FLOYD_SITE + '/'):
+            continue
+        url = quote(href, safe=":/?=&%#@+,;~")
+        if url in seen:
+            continue
+        seen.add(url)
+        day = ''
+        m = FLOYD_LINK_DATE_RE.search(text)
+        if m:
+            year = int(m.group(3)) + (2000 if len(m.group(3)) == 2 else 0)
+            try:
+                day = datetime(year, int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+            except ValueError:
+                day = ''
+        out.append((url, day, text))
+    return out
+
+
+def _floyd_text(t):
+    """Report text with the software's string wraps taken out: it breaks a
+    long string with a backslash and a carriage return (a PDF line
+    continuation, which stands for nothing), and the shared reader keeps
+    both, so 'Chicken' read as 'Chi', a backslash, a return, 'cken'."""
+    t = re.sub(r'\\(?:\r\n|\r|\n)', '', str(t or ''))
+    return ' '.join(t.replace('\\', '').split())
+
+
+def _floyd_cells(runs, bounds=FLOYD_HEAD_BOUNDS):
+    out = [''] * len(bounds)
+    for x0, _x1, t in runs:
+        i = max([k for k, b in enumerate(bounds) if x0 >= b] or [0])
+        out[i] = f'{out[i]} {t}' if out[i] else t
+    return [' '.join(c.split()) for c in out]
+
+
+def _floyd_report(pdf):
+    """A report as {'form', 'day', 'rf_count', 'name', 'street', 'citystate',
+    'zip', 'licence', 'purpose', 'est_type', 'status', 'grp_out', 'cos',
+    'repeat', 'entries', 'comments'}; 'form' is None for a report not on
+    State Form 57480 as the department's software draws it. Each entry:
+    {'item', 'section', 'para', 'tier', 'words'}."""
+    lines, _body = _hdn_lines(pdf, with_runs=True)
+    rep = {'form': None, 'day': '', 'rf_count': None, 'name': '', 'street': '', 'citystate': '', 'zip': '',
+           'licence': '', 'purpose': '', 'est_type': '', 'status': {}, 'grp_out': set(), 'cos': set(),
+           'repeat': set(), 'entries': [], 'comments': []}
+    text0 = ' '.join(' '.join(ln[4].split()) for ln in lines if ln[0] == 0)
+    if 'State Form 57480' not in text0 or 'RETAIL FOOD ESTABLISHMENT INSPECTION REPORT' not in text0:
+        return rep
+    rep['form'] = '57480'
+    for i, (pi, _y, _x, _size, t, _runs) in enumerate(lines):
+        if pi != 0:
+            break
+        if not rep['day'] and t.startswith('Release Date'):
+            m = FLOYD_DATE_RE.search(t[len('Release Date'):])
+            if m:
+                try:
+                    rep['day'] = datetime(int(m.group(3)), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+                except ValueError:
+                    rep['day'] = ''
+        m = FLOYD_RF_COUNT_RE.match(t)
+        if m and rep['rf_count'] is None:
+            rep['rf_count'] = int(m.group(1))
+        if t.startswith('Establishment') and 'Zip Code' in t and not rep['name']:
+            cols = [''] * 4
+            for ln in lines[i + 1:i + 4]:
+                if ln[0] != 0 or ln[4].startswith('License/Permit'):
+                    break
+                for k, c in enumerate(_floyd_cells(ln[5])[:4]):     # never the telephone
+                    if c:
+                        cols[k] = f'{cols[k]} {c}'.strip()
+            rep['name'], rep['street'], rep['citystate'], rep['zip'] = cols
+        if t.startswith('License/Permit') and 'Purpose' in t and not rep['licence']:
+            cols = [''] * 5
+            for ln in lines[i + 1:i + 4]:
+                if ln[0] != 0 or 'FOODBORNE' in ln[4]:
+                    break
+                for k, c in enumerate(_floyd_cells(ln[5])):
+                    if c and k in (0, 2, 3):                        # never the permit holder
+                        cols[k] = f'{cols[k]} {c}'.strip()
+            m = re.match(r'(\d+)\s*-\s*Retail Food License', cols[0])
+            rep['licence'] = m.group(1) if m else ''
+            rep['purpose'], rep['est_type'] = cols[2], cols[3]
+    in_grid = False
+    for pi, _y, _x, _size, t, runs in lines:
+        if pi > 1:
+            break
+        in_grid = in_grid or 'Compliance Status' in t
+        if not in_grid:
+            continue
+        for (nx, sx, outx, cosx, rx) in FLOYD_GRID_COLUMNS:
+            num = [tx.strip() for a, _b, tx in runs if nx[0] <= a <= nx[1] and re.fullmatch(r'\d{1,2}', tx.strip())]
+            if not num:
+                continue
+            item = int(num[0])
+            for a, _b, tx in runs:
+                s = tx.strip()
+                if abs(a - sx) <= 3 and s in FLOYD_STATUSES and item <= 29:
+                    rep['status'][item] = s
+                elif s == 'X' and outx[0] <= a <= outx[1]:
+                    rep['grp_out'].add(item)
+                elif s == 'X' and cosx[0] <= a <= cosx[1]:
+                    rep['cos'].add(item)
+                elif s == 'X' and rx[0] <= a <= rx[1]:
+                    rep['repeat'].add(item)
+    on, cur, in_comment = False, None, False
+    for pi, y, _x, _size, t, runs in lines:
+        if 'OBSERVATIONS AND CORRECTIVE ACTIONS' in t:
+            on, cur = True, None
+            continue
+        if not on or not runs:
+            continue
+        first = runs[0][0]
+        if t.startswith('Published Comment'):
+            in_comment, cur = True, None
+            rest = _hndr_join([r for r in runs if r[0] >= FLOYD_COMMENT_X]).strip()
+            if rest:
+                rep['comments'].append(rest)
+            continue
+        if in_comment:
+            if first >= FLOYD_COMMENT_X and 'Signature' not in t:
+                rep['comments'].append(_hndr_join(runs).strip())
+                continue
+            in_comment = False
+        if 'Signature' in t or first < 26:
+            cur = None
+            continue
+        num = runs[0][2].strip()
+        if first <= 50 and re.fullmatch(r'\d{1,2}', num):
+            cur = {'item': int(num), 'text': _hndr_join([r for r in runs[1:] if r[0] < FLOYD_TEXT_X]).strip(),
+                   'page': pi, 'y': y}
+            rep['entries'].append(cur)
+            continue
+        if (cur is not None and first >= 60 and pi == cur['page'] and y - cur['y'] <= 13.5
+                and not FLOYD_SKIP_LINE_RE.match(t)):
+            more = _hndr_join([r for r in runs if r[0] < FLOYD_TEXT_X]).strip()
+            cur['text'] = f"{cur['text']} {more}".strip()
+            cur['y'] = y
+    rep['comments'] = [_floyd_text(c) for c in rep['comments']]
+    for e in rep['entries']:
+        e['text'] = _floyd_text(e['text'])
+        m = FLOYD_CITE_RE.match(e['text'])
+        if m:
+            e.update(section=m.group(1), para=m.group(2).strip(), tier=m.group(3), words=m.group(4).strip())
+        else:
+            # a 2025 report prints the words alone; some inspectors typed the
+            # item and the 7-26 section before them ('37 222 Observed ...')
+            m = re.match(r'^(\d{1,2})\s+(\d{3})\s+(.*)$', e['text'], re.S)
+            if m and int(m.group(1)) == e['item']:
+                e.update(section=m.group(2), para='', tier=None, words=m.group(3).strip())
+            else:
+                e.update(section=None, para='', tier=None, words=e['text'])
+        del e['text'], e['page'], e['y']
+    return rep
+
+
+def _floyd_item_tier(item, words):
+    """The usual tier of a form item (a citation that prints none)."""
+    tier = CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item) or classify_violation(words)[1]
+    if item == TIPP_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(words or ''):
+        tier = 'core'
+    return tier if tier in HNDR_TIER_RANK else 'core'
+
+
+def _floyd_line(entry, cos, repeat):
+    words = _hndr_unname(entry['words'])
+    item = entry['item']
+    if len(re.findall(r'[A-Za-z]{2,}', words)) < 2:
+        words = (TIPP_SAFE_TITLES.get(item) or TIPP_FORM_TITLES.get(item)
+                 or (f"410 IAC 7-26-{entry['section']}" if entry['section'] else 'Food Code violation'))
+    text = f'{item}: {words}'
+    if item in cos and not re.search(r'\bcorrected\b|\bCOS\b|\bdiscarded\b', words, re.I):
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    if item in repeat:
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return text[:LINE_TEXT_MAX]
+
+
+def _floyd_record(rep, url):
+    """(record, '', note sentences left out) or (None, why it ships nothing,
+    0); RAISES _FloydUnread for a report that does not read."""
+    if rep['form'] != '57480':
+        return None, 'a report on the older layout', 0
+    if not rep['day']:
+        raise _FloydUnread('a report date that does not read')
+    if not rep['name'] or not rep['street']:
+        raise _FloydUnread('an establishment that does not read')
+    key = re.sub(r'[^a-z]', '', rep['purpose'].lower())
+    purpose = next((v for k, v in FLOYD_PURPOSES if k in key), '') if key else ''
+    if not purpose:
+        raise _FloydUnread('a purpose of inspection the reader does not know: '
+                           f"'{' '.join(rep['purpose'].split())[:40]}'")
+    if purpose not in ('routine', 'followup'):
+        return None, purpose, 0
+    entries = rep['entries']
+    rf = {e['item'] for e in entries if 1 <= e['item'] <= 29}
+    if len(rep['status']) < FLOYD_MIN_GRID:
+        raise _FloydUnread('a grid that does not read')
+    if {k for k, v in rep['status'].items() if v == 'OUT'} != rf:
+        raise _FloydUnread('risk factor items marked out are not the items cited')
+    if rep['rf_count'] not in (len(rf), len({e['item'] for e in entries})):
+        raise _FloydUnread("the report's violation count is not its citations")
+    if any(not 1 <= e['item'] <= 58 for e in entries):
+        raise _FloydUnread('an item the form does not have')
+    town, _, state = rep['citystate'].rpartition(',')
+    town, state = ' '.join(town.split()), state.strip().upper()
+    if state != 'IN' or not town:
+        return None, 'an address outside Indiana', 0
+    if FLOYD_SKIP_TYPE_RE.match(rep['est_type'].strip()):
+        return None, 'a mobile or temporary establishment', 0
+    name = _vbh_ship_name(rep['name'])
+    why = _vbh_name_out(rep['name'])
+    if why:
+        return None, why, 0
+    digits = re.sub(r'\D', '', rep['zip'])
+    base = {
+        'name': name, 'address': _wm_address(rep['street']), 'city': _dvs_case(town) if town.isupper() else town,
+        'state': 'IN', 'zip': digits[:5] if len(digits) >= 5 else '', 'latitude': None, 'longitude': None,
+        'inspection_date': rep['day'], 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'inspection_type': 'Routine', 'results': '',
+        'source': FLOYD_SOURCE, 'source_url': url,
+        'source_id': f"floyd_{rep['licence'] or hashlib.sha256(url.encode()).hexdigest()[:12]}_"
+                     f"{rep['day'].replace('-', '')}_{purpose[:8].replace(' ', '')}",
+        'metro': FLOYD_METRO,
+    }
+    kind = institution_kind(name, '', 'IN')
+    if kind:
+        base['facility_kind'] = kind
+    if _kinds_only() and not kind:
+        return None, 'not a school, hospital or care kitchen (kinds-only run)', 0
+    if purpose == 'followup':
+        if entries:
+            return None, 'a follow-up with items still open', 0
+        base.update({'inspection_type': 'Follow-up', 'results': 'Violations corrected',
+                     'followup_status': 'violations_corrected', 'source_url': FLOYD_INDEX_URL})
+        return base, '', 0
+    worst, violations = {}, []
+    for e in entries:
+        tier = HNDR_TIERS.get(str(e['tier'] or '').strip().lower()) or _floyd_item_tier(e['item'], e['words'])
+        key = (e['item'], e['section'])
+        if key not in worst or HNDR_TIER_RANK[tier] > HNDR_TIER_RANK[worst[key]]:
+            worst[key] = tier
+        text = _floyd_line(e, rep['cos'], rep['repeat'])
+        violations.append([classify_violation(text)[0], tier, text])
+    notes, dropped = _hndr_notes(rep['comments'], FLOYD_PLAIN_WORDS)
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    said = ' '.join(rep['comments'] + [e['words'] for e in entries])
+    if HNDR_CLOSED_RE.search(said) and not (CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said)):
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        base['results'] = 'Closed'
+    base.update({'risk_score': risk, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv, 'violations': violations + notes})
+    return base, '', dropped
+
+
+def _floyd_job(link, state):
+    """A pool job: ('cut', ...) once the deadline has passed, the site refused
+    a request or FLOYD_OUTAGE_MIN reports in a row went unanswered; else
+    ('ok', record, why, dropped) | ('unread', why) | ('download', why)."""
+    url, day, _text = link
+    if _past_deadline() or state['blocked'] or state['down']:
+        return ('cut',)
+    try:
+        pdf = _floyd_get(url, pdf=True)
+    except _FloydMissing as e:
+        return ('missing', str(e))
+    except _FloydBlocked as e:
+        with state['lock']:
+            state['blocked'].append(str(e))
+        return ('cut',)
+    except _FloydUnread as e:
+        with state['lock']:
+            if TIPP_OUTAGE_RE.match(str(e)):
+                state['streak'] += 1
+                if state['streak'] >= FLOYD_OUTAGE_MIN and not state['down']:
+                    state['down'].append(str(e))
+        return ('download', str(e))
+    with state['lock']:
+        state['streak'] = 0
+    try:
+        record, why, dropped = _floyd_record(_floyd_report(pdf), url)
+    except _FloydUnread as e:
+        return ('unread', str(e))
+    except Exception as e:                       # a PDF the reader cannot parse
+        return ('unread', type(e).__name__)
+    return ('ok', record, why, dropped)
+
+
+def fetch_floyd_in(since_date=None, limit=None):
+    """
+    Fetch food inspections of Floyd County IN (see the section notes).
+    Window: since_date, never later than FLOYD_REREAD_DAYS ago; test mode the
+    last FLOYD_TEST_WINDOW_DAYS, FLOYD_TEST_REPORTS reports; no since and no
+    limit from FLOYD_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=FLOYD_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=FLOYD_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = FLOYD_HISTORY_START
+    start = max(start, FLOYD_HISTORY_START)
+    until = _backfill_until('FLOYD') or '9999-12-31'
+    last_year = min(now.year, int(until[:4]))
+    log.info(f"Fetching {FLOYD_GROUP} data (since={start}, until={until if until < '9999' else 'today'}, limit={limit})")
+    lo = (datetime.strptime(start, fmt) - timedelta(days=FLOYD_LINK_SLACK_DAYS)).strftime(fmt)
+    hi = (datetime.strptime(min(until, now.strftime(fmt)), fmt) + timedelta(days=FLOYD_LINK_SLACK_DAYS)).strftime(fmt)
+    links, total = [], 0
+    try:
+        pages = _floyd_pages(_floyd_get(FLOYD_INDEX_URL), int(start[:4]), last_year)
+        for year in range(int(start[:4]), last_year + 1):
+            if not any('/retail' in u for u in pages.get(year, [])):
+                if year == now.year and now.month <= 2:
+                    log.info(f"{FLOYD_GROUP}: no {year} page posted yet")
+                    continue
+                raise _FloydUnread(f'the index lists no retail page for {year}')
+            for page_url in pages[year]:
+                got = _floyd_links(_floyd_get(page_url))
+                total += len(got)
+                links.extend(got)
+    except _FloydBlocked as e:
+        _hold_window_start(FLOYD_SOURCE, start, counted=False, key='list')
+        _set_group_status(FLOYD_GROUP, 'blocked', f'the site refused the report list ({e})')
+        return []
+    except _FloydUnread as e:
+        _hold_window_start(FLOYD_SOURCE, start, counted=not TIPP_OUTAGE_RE.match(str(e)), key='list')
+        _set_group_status(FLOYD_GROUP, 'error', f'the report list did not read ({e})')
+        return []
+    if total < FLOYD_MIN_LINKS and not limit:
+        raise RuntimeError(f"{FLOYD_GROUP}: the year pages list {total} reports (expected {FLOYD_MIN_LINKS}+)")
+    skipped = collections_Counter()
+    todo = []
+    for url, day, text in links:
+        if day and not (lo <= day <= hi):
+            continue
+        if FLOYD_LINK_SKIP_RE.search(text):
+            skipped['a temporary, mobile or pre-operational visit by its link'] += 1
+            continue
+        todo.append((url, day, text))
+    if limit:
+        todo = todo[-FLOYD_TEST_REPORTS:]
+    state = {'blocked': [], 'down': [], 'streak': 0, 'lock': threading.Lock()}
+    with ThreadPoolExecutor(max_workers=FLOYD_WORKERS) as pool:
+        answers = list(pool.map(lambda link: _floyd_job(link, state), todo))
+    results, layouts, downloads, cut, dropped = [], [], [], [], 0
+    for link, ans in zip(todo, answers):
+        if ans[0] == 'cut':
+            cut.append(link)
+        elif ans[0] == 'missing':
+            # the county's link is broken: nothing to hold, it is tried again
+            # while it stays in the window
+            skipped['a link to a file that is not on the site'] += 1
+        elif ans[0] == 'download':
+            downloads.append((link, ans[1]))
+        elif ans[0] == 'unread':
+            layouts.append((link, ans[1]))
+        else:
+            _ok, record, why, n = ans
+            dropped += n
+            if record is None:
+                skipped[why] += 1
+            elif start <= record['inspection_date'] <= until:
+                results.append(record)
+            else:
+                skipped['dated outside the window'] += 1
+    blocked, down = state['blocked'], state['down']
+    server = sum(1 for _l, why in downloads if TIPP_OUTAGE_RE.match(why))
+    outage = bool(down) or (server >= FLOYD_OUTAGE_MIN and server * 2 >= len(downloads) + len(results))
+    for (url, day, _text), why in downloads:
+        _hold_freshness(FLOYD_SOURCE, day or start, key=f'report:{url.rsplit("/", 2)[-2]}',
+                        counted=not (outage and TIPP_OUTAGE_RE.match(why)))
+    if cut:
+        _hold_window_start(FLOYD_SOURCE, start, counted=False, key='cut')
+    # one visit filed twice (two links to one report) ships once
+    seen, unique = set(), []
+    for r in sorted(results, key=lambda r: (r['inspection_date'], r['source_id'], r['source_url'])):
+        if r['source_id'] in seen:
+            skipped['a report linked twice'] += 1
+            continue
+        seen.add(r['source_id'])
+        unique.append(r)
+    results = unique
+    log.info(f"{FLOYD_GROUP}: {total} reports listed, {len(todo)} in the window, {len(results)} shipped, "
+             f"{len(layouts)} unread, {len(downloads)} not downloaded, {len(cut)} not tried")
+    if skipped:
+        log.info(f"{FLOYD_GROUP}: reports that ship nothing: "
+                 + '; '.join(f'{n} {why}' for why, n in skipped.most_common(12)))
+    if dropped:
+        log.info(f"{FLOYD_GROUP}: {dropped} comment sentences left out (they may name a person)")
+    if layouts or downloads:
+        log.warning(f"{FLOYD_GROUP}: unread reports: " + '; '.join(
+            f'{n} {why}' for why, n in collections_Counter(w for _l, w in layouts + downloads).most_common(6)))
+    if not outage and len(layouts) >= FLOYD_UNREAD_ERROR_MIN and len(layouts) * 2 > len(todo):
+        raise RuntimeError(f"{FLOYD_GROUP}: {len(layouts)} of {len(todo)} reports do not read")
+    if blocked:
+        _set_group_status(FLOYD_GROUP, 'blocked', f'the site refused a request ({blocked[0]})')
+    elif outage:
+        _set_group_status(FLOYD_GROUP, 'error', f"in.gov stopped answering ({(down or [downloads[0][1]])[0]}): "
+                          f"{len(downloads)} reports not downloaded and {len(cut)} not tried; held, not counted")
+    elif downloads or len(layouts) >= FLOYD_UNREAD_ERROR_MIN:
+        _set_group_status(FLOYD_GROUP, 'error', f'{len(downloads)} reports not downloaded and {len(layouts)} '
+                          f'that do not read')
+    elif cut:
+        _set_group_status(FLOYD_GROUP, 'skipped', f'{len(cut)} reports cut by the deadline')
+    if limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not downloads and not cut and not blocked and until >= '9999':
+        _note_source_lag(FLOYD_GROUP, newest_date)
+    log.info(f"{FLOYD_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
     return results
 
 
@@ -64411,7 +65023,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
-                                   HNDR_SEARCH_PAGE})
+                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL})
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -65933,6 +66545,7 @@ def main():
             (('monmouth', 'monmouthnj'), MONM_GROUP, fetch_monmouth),
             (('portercounty', 'valparaiso'), PTR_GROUP, fetch_porter_in),
     (('hendricks', 'hendrickscounty'), HNDR_GROUP, fetch_hendricks_in),
+            (('floydcounty', 'newalbany'), FLOYD_GROUP, fetch_floyd_in),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),

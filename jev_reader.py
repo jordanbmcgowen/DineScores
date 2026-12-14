@@ -1905,6 +1905,11 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # county prints on each cited provision (P / Pf / C), each form item and
     # section once at its most severe, 100 - 5P - 2PF - C.
     'Hendricks County Health Department (IN)',
+    # Floyd County IN (2026-12-14): no score published; the tier the county
+    # prints on each citation of its report PDF (P / PF / Core; a 2025
+    # report's citation takes its form item's usual tier, in the fetcher),
+    # each form item and section once at its most severe, 100 - 5P - 2PF - C.
+    'Floyd County Health Department (IN)',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -2200,6 +2205,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Hendricks County IN (2026-12-14): the county prints P / Pf / C on each
     # cited provision of its report PDF: never re-tiered or re-scored.
     'Hendricks County Health Department (IN)',
+    # Floyd County IN (2026-12-14): the county prints P / PF / Core on each
+    # citation of its report PDF: never re-tiered or re-scored.
+    'Floyd County Health Department (IN)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those
