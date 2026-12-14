@@ -13,6 +13,7 @@ const DATASET_URLS = new Set([
   'https://vanderburghhealth.org/food-inspection-report/',
   'https://www.in.gov/localhealth/portercounty/food-service-division/food-service-inspections/',
   'https://hcapps.co.hendricks.in.us/DataWarehouse/Food_InspectionSearch.aspx',
+  'https://www.in.gov/counties/floyd/health-department/environmental-health/food-service/food-establishment-inspections/',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.
