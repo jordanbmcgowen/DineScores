@@ -59232,6 +59232,498 @@ def _tipp_place_job(place, start, until, state):
     return status, res
 
 
+# ─── VANDERBURGH COUNTY, IN (Evansville; the weekly report PDFs) ────────────
+# The Vanderburgh County Health Department (Evansville, about 180,000
+# people) posts two PDFs a week on its Food Inspection Report page (VBH_PAGE;
+# robots.txt disallows only /wp-admin/): "<Month> Week N No Violations",
+# every inspection of the week (facility name, address, inspection date,
+# number of violations, comments), and "<Month> Week N Violations", each
+# cited finding (name, address, the county's tier P / Pf / C, the
+# inspector's observation, a comments column that is always blank). Both are
+# Chrome prints of the department's report, hand-edited before posting (rows
+# taken out leave gaps, a few cells are typed in at 12 points, a tier can be
+# blank); nothing hidden was found in them on 2026-12-14. The page links the
+# files as plain http on the bare host, which answers https too; the file
+# names are typed by hand and carry a staff member's first name, so nothing
+# of a link but its text and its upload month is read or logged, and every
+# record links the page. Each file's filter line gives its week ("Inspection
+# Date between 'MM/DD/YYYY and MM/DD/YYYY'", Sunday to Saturday) and its
+# column header row its kind, never the link text. A week ships only when
+# both files are there: a visit's findings are its place's rows in the
+# week's findings file (joined on name and address, letters and digits
+# only), and a visit ships only when they number its count. Before the week
+# of 2026-09-06 (VBH_HISTORY_START) the inspection list printed 0 for every
+# visit and no finding could be joined, so those weeks ship nothing, and a
+# later week whose findings mostly name no listed place (VBH_ORPHAN_SHARE)
+# is held as unread: the layout went back. No score is published: P is
+# priority, Pf priority foundation, C core (a blank tier takes the keyword
+# tier), 100 - 5P - 2PF - C over the rows (SOURCE_TIER_SCORE_SOURCES). No
+# visit type is published either: the comment says what a visit was. An
+# opening or re-opening approval ("Approved for operation.", "Approved for
+# re- opening.") ships nothing, a follow-up that found everything corrected
+# ("Prior violation corrected.") ships as the ungraded violations_corrected
+# follow-up and any other follow-up ships nothing; every other visit is an
+# inspection, graded, its comment shipped as an inspector's note unless it
+# only says nothing was found. In the eleven weeks read on 2026-12-14, 7 of
+# 458 places were visited twice, none on one day. No ZIP or town is printed
+# (every record is Evansville; geocoded). Gas stations, convenience and
+# liquor stores, hotels and shops go by name (Tippecanoe's rules); schools,
+# hospitals, child care and care homes ship tagged. Every run reads the
+# files uploaded since the window's month and ships VBH_REREAD_DAYS back:
+# the files are posted about three weeks after their week.
+VBH_PAGE = 'https://vanderburghhealth.org/food-inspection-report/'
+VBH_GROUP = 'Vanderburgh County IN'
+VBH_SOURCE = 'Vanderburgh County Health Department (IN)'
+VBH_CITY = 'Evansville'
+VBH_HISTORY_START = '2026-09-06'     # the first week whose inspection list counts its violations
+VBH_REREAD_DAYS = 45
+VBH_TEST_WINDOW_DAYS = 45
+VBH_DELAY = 2.0
+VBH_MIN_LINKS = 20                   # 50 linked on 2026-12-14
+VBH_COL_BOUNDS = (129.0, 241.0, 352.0, 463.0)   # the five columns start near x 37, 149, 261, 372, 483
+VBH_ROW_GAP = 20.0                   # printed lines further apart than this start a new row
+VBH_CELL_GAP = 8.0                   # runs closer than this are one cell
+VBH_SMALL = 7.6                      # page headers and footers
+VBH_BODY_SIZE = 9.0
+VBH_ORPHAN_SHARE = 0.5
+VBH_DATE_SLACK_DAYS = 7
+VBH_LINK_RE = re.compile(r'<a\b[^>]*?\bhref\s*=\s*["\']([^"\']+?\.pdf(?:\?[^"\']*)?)["\'][^>]*>(.*?)</a>',
+                         re.S | re.I)
+VBH_UPLOAD_RE = re.compile(r'/uploads/(20\d\d)/(\d\d)/')
+VBH_FILTER_RE = re.compile(r"Inspection Date between\s*'?\s*(\d{1,2}/\d{1,2}/\d{4})\s*and\s*(\d{1,2}/\d{1,2}/\d{4})",
+                           re.I)
+VBH_TYPE_RE = re.compile(r"Facility Type\s*=\s*'([^']*)'", re.I)
+VBH_HEADER = '(Facility) Facility Name'
+VBH_MONTHS = {m: i + 1 for i, m in enumerate(
+    'January February March April May June July August September October November December'.split())}
+VBH_DATE_RE = re.compile(r'\s*([A-Z][a-z]+)\.?\s*(\d{1,2})\s*,\s*(\d{4})\s*')
+VBH_COUNT_RE = re.compile(r'\d{1,3}')
+VBH_TIERS = {'p': 'priority', 'priority': 'priority', 'critical': 'priority',
+             'pf': 'priority_foundation', 'priority foundation': 'priority_foundation',
+             'c': 'core', 'core': 'core', 'non-critical': 'core', 'noncritical': 'core', 'non critical': 'core'}
+VBH_TIER_WORDS = {'priority': 'priority', 'priority_foundation': 'priority foundation', 'core': 'core'}
+VBH_OPENING_RE = re.compile(r'^\W*approved\s+(?:for|to)\s+(?:re-?\s*)?(?:operat\w*|open\w*)', re.I)
+VBH_FOLLOWUP_RE = re.compile(r'\b(?:prior|previous|earlier|past|last)\b[^.]{0,40}\bviolations?\b'
+                             r'|\bfollow[- ]?up\b|\bre-?\s*inspect', re.I)
+VBH_CORRECTED_RE = re.compile(r'\bviolations?\b[^.]{0,60}\bcorrected\b', re.I)
+VBH_NOT_CORRECTED_RE = re.compile(r'\bnot\s+(?:yet\s+|been\s+)?corrected\b|\buncorrected\b', re.I)
+# a comment that only says nothing was found ("No noted violations.",
+# "Observed no violations at time of inspection."); whole comment only
+VBH_NOTE_BOILER_RE = re.compile(r'^\W*(?:observed\s+)?no\b[^.]{0,40}\bviol\w*\b[^.]{0,60}\.?\W*$', re.I)
+
+
+def _vbh_get(session, url, binary=False):
+    """GET the page or one PDF (None on 404 or after three tries), then wait
+    VBH_DELAY seconds."""
+    for _attempt in range(3):
+        try:
+            r = session.get(url, timeout=120)
+            time.sleep(VBH_DELAY)
+            if r.status_code == 200:
+                if not binary:
+                    return r.text
+                if r.content[:5] == b'%PDF-':
+                    return r.content
+            elif r.status_code == 404:
+                return None
+        except requests.RequestException:
+            time.sleep(VBH_DELAY)
+        if _past_deadline():
+            break
+    return None
+
+
+def _vbh_links(page):
+    """The page's report files: [(url, link text, 'YYYY-MM' upload month or
+    '')], each file once, over https."""
+    out, seen = [], set()
+    for m in VBH_LINK_RE.finditer(page or ''):
+        text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group(2))).split())
+        if not re.search(r'\bviolations?\b', text, re.I):
+            continue
+        url = requests.utils.requote_uri(urljoin(VBH_PAGE, html_lib.unescape(m.group(1)).strip()))
+        url = re.sub(r'^http://', 'https://', url)
+        if url in seen:
+            continue
+        seen.add(url)
+        up = VBH_UPLOAD_RE.search(url)
+        out.append((url, text, f'{up.group(1)}-{up.group(2)}' if up else ''))
+    return out
+
+
+def _vbh_lines(data):
+    """A report's pages: [[(y, runs)]], each line's runs left to right (run =
+    (y, x0, text, x1, size), y counted down the page)."""
+    objs = _sgl_objects(data)
+    fonts = _pdf_fonts(objs, simple_tounicode=True)
+    pages = []
+    for pn in _pdf_page_order(objs):
+        _rules, runs = _sgl_page_runs(objs, fonts, pn, cid_widths=True)
+        runs = [(r[0], r[1], r[2].translate(I2G_WINANSI).translate(PRS_TEXT_LIGATURES), r[3], r[4])
+                for r in runs if r[2] and r[2].strip()]
+        lines = []
+        for r in sorted(runs, key=lambda r: (r[0], r[1])):
+            if lines and abs(lines[-1][0] - r[0]) <= 1.5:
+                lines[-1][1].append(r)
+            else:
+                lines.append([r[0], [r]])
+        pages.append([(y, sorted(rs, key=lambda r: r[1])) for y, rs in lines])
+    return pages
+
+
+def _vbh_cells(runs):
+    """One line's runs joined into cells: [(x0, text)]."""
+    out = []
+    for _y, x0, text, x1, _size in runs:
+        if out and x0 - out[-1][1] < VBH_CELL_GAP:
+            sep = ' ' if x0 - out[-1][1] > 1.0 else ''
+            out[-1] = [out[-1][0], x1, out[-1][2] + sep + text]
+        else:
+            out.append([x0, x1, text])
+    return [(x0, ' '.join(t.split())) for x0, _x1, t in out if t.strip()]
+
+
+def _vbh_col(x):
+    return sum(1 for b in VBH_COL_BOUNDS if x >= b)
+
+
+def _vbh_table(data):
+    """A report's (kind 'all' | 'vio' | None, (first day, last day) or None,
+    facility type or None, rows [[five cells]], problems [str])."""
+    pages = _vbh_lines(data)
+    kind, rng, ftype, rows, problems = None, None, None, [], []
+    head = ' '.join(' '.join(r[2] for r in rs) for _y, rs in (pages[0][:14] if pages else []))
+    head = ' '.join(head.split())
+    m = VBH_FILTER_RE.search(head)
+    if m:
+        try:
+            rng = tuple(datetime.strptime(g, '%m/%d/%Y').strftime('%Y-%m-%d') for g in m.groups())
+        except ValueError:
+            rng = None
+    m = VBH_TYPE_RE.search(head)
+    ftype = m.group(1) if m else None
+    for pi, lines in enumerate(pages):
+        head_y = None
+        for y, rs in lines:
+            joined = ' '.join(t for _x, t in _vbh_cells(rs))
+            if joined.startswith(VBH_HEADER):
+                head_y = y
+                k = 'all' if 'Inspection Date' in joined else ('vio' if 'Violation Type' in joined else None)
+                if k is None:
+                    problems.append('an unknown column header')
+                elif kind and k != kind:
+                    problems.append('two kinds of table')
+                kind = kind or k
+                break
+        if head_y is None and pi == 0:
+            problems.append('no column header on page 1')
+        body = []
+        for y, rs in lines:
+            if head_y is not None and y <= head_y + 1.5:
+                continue
+            if max(r[4] for r in rs) <= VBH_SMALL:
+                continue
+            if head_y is None and not any(abs(r[4] - VBH_BODY_SIZE) <= 0.3 or r[4] >= 11.0 for r in rs):
+                continue
+            body.append((y, rs))
+        # printed lines make the rows; lines typed in at another size join
+        # the nearest row (a cell a member of staff filled in)
+        printed = [(y, rs) for y, rs in body if any(abs(r[4] - VBH_BODY_SIZE) <= 0.3 for r in rs)]
+        typed = [(y, rs) for y, rs in body if not any(abs(r[4] - VBH_BODY_SIZE) <= 0.3 for r in rs)]
+        # a row's lines are 14 points apart and rows 32 or more; a second line
+        # with a date (or tier) cell starts a row however close it is
+        prow, last, dated = [], None, False
+        for y, rs in printed:
+            has_mid = any(_vbh_col(x0) == 2 for x0, _t in _vbh_cells(rs))
+            if last is None or y - last > VBH_ROW_GAP or (has_mid and dated):
+                prow.append([])
+                dated = False
+            prow[-1].append((y, rs))
+            dated = dated or has_mid
+            last = y
+        for y, rs in typed:
+            best, bd = None, None
+            for row in prow:
+                for py, _ in row:
+                    if bd is None or abs(py - y) < bd:
+                        best, bd = row, abs(py - y)
+            if best is not None and bd <= VBH_ROW_GAP:
+                best.append((y, rs))
+            else:
+                prow.append([(y, rs)])
+        for row in prow:
+            cols = defaultdict(list)
+            for _y, rs in sorted(row, key=lambda t: t[0]):
+                for x0, text in _vbh_cells(rs):
+                    cols[_vbh_col(x0)].append(text)
+            rows.append([' '.join(' '.join(cols.get(i, [])).split()) for i in range(5)])
+    return kind, rng, ftype, rows, problems
+
+
+def _vbh_day(s):
+    """'November 3, 2026' -> '2026-11-03', or None."""
+    m = VBH_DATE_RE.fullmatch(s or '')
+    if not m or m.group(1) not in VBH_MONTHS:
+        return None
+    try:
+        return datetime(int(m.group(3)), VBH_MONTHS[m.group(1)], int(m.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return None
+
+
+def _vbh_key(name, address):
+    return re.sub(r'[^a-z0-9]', '', f'{name}|{address}'.lower())
+
+
+def _vbh_name_out(raw):
+    """Why a listed name ships nothing, or ''."""
+    why = _tipp_name_out(raw)
+    if why:
+        return why
+    name = _tipp_name(raw)
+    if (not institution_kind(name, '', 'IN') and TIPP_RETAIL_OUT_RE.search(name)
+            and not DNV_FOOD_WORD_RE.search(name)):
+        return 'a fuel, convenience or liquor store by name'
+    return ''
+
+
+def _vbh_ship_name(raw):
+    name = _tipp_name(raw)
+    return _dvs_case(name) if name and not re.search(r'[a-z]', name) else name
+
+
+def _vbh_week(all_rows, vio_rows, rng, today):
+    """One week's visits: ([(name, address, day, count, comment, findings)],
+    stats Counter, unread [why], orphan places, finding places)."""
+    stats, unread = collections_Counter(), []
+    lo = (datetime.strptime(rng[0], '%Y-%m-%d') - timedelta(days=VBH_DATE_SLACK_DAYS)).strftime('%Y-%m-%d')
+    hi = min((datetime.strptime(rng[1], '%Y-%m-%d') + timedelta(days=VBH_DATE_SLACK_DAYS)).strftime('%Y-%m-%d'),
+             today)
+    findings = defaultdict(list)
+    for name, address, tier, obs, comment in vio_rows:
+        if not name.strip() and not address.strip():
+            stats['a finding with no place'] += 1
+            continue
+        findings[_vbh_key(name, address)].append((tier, obs, comment))
+    by_key = defaultdict(dict)
+    for name, address, day_text, count, comment in all_rows:
+        if not name.strip() or not address.strip():
+            stats['a visit with no name or address'] += 1
+            continue
+        day = _vbh_day(day_text)
+        if not day:
+            unread.append('a date that does not read')
+            continue
+        if not lo <= day <= hi:
+            stats['dated outside its week'] += 1
+            continue
+        key = _vbh_key(name, address)
+        prev = by_key[key].get(day)
+        if prev is None:
+            by_key[key][day] = [name, address, day, count, comment]
+        elif prev[3] == count:                      # one visit printed twice
+            if len(comment) > len(prev[4]):
+                prev[4] = comment
+            stats['printed twice'] += 1
+        else:                                       # two counts for one place and day
+            prev[3] = None
+    visits = []
+    for key, days in by_key.items():
+        rows = findings.get(key, [])
+        listed = sorted(days.values(), key=lambda v: v[2])
+        counts = [int(v[3]) if v[3] is not None and VBH_COUNT_RE.fullmatch(v[3].strip()) else None for v in listed]
+        if len(listed) == 1:
+            assigned = [rows] if counts[0] == len(rows) else [None]
+        else:
+            cited = [i for i, c in enumerate(counts) if c != 0]
+            assigned = [[] if c == 0 else None for c in counts]
+            if not cited and rows:
+                assigned = [None] * len(listed)
+            elif len(cited) == 1 and counts[cited[0]] == len(rows):
+                assigned[cited[0]] = rows
+        for v, c, rws in zip(listed, counts, assigned):
+            if rws is None:
+                unread.append('a count that does not read' if c is None else 'its findings do not number its count')
+                continue
+            visits.append((v[0], v[1], v[2], c, v[4], rws))
+    orphans = sum(1 for k in findings if k not in by_key)
+    return visits, stats, unread, orphans, len(findings)
+
+
+def _vbh_record(name, address, day, count, comment, rows):
+    """(record, '') or (None, why it ships nothing)."""
+    comment = ' '.join(comment.split())
+    rid = make_restaurant_id(name, address, VBH_CITY)
+    base = {
+        'name': name, 'address': address, 'city': VBH_CITY, 'state': 'IN', 'zip': '',
+        'latitude': None, 'longitude': None,
+        'inspection_date': day, 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [],
+        'inspection_type': 'Inspection', 'results': '',
+        'source': VBH_SOURCE, 'source_url': VBH_PAGE,
+        'source_id': f"vbh_{rid}_{day.replace('-', '')}", 'metro': '',
+    }
+    if VBH_OPENING_RE.search(comment):
+        return None, 'an opening or re-opening approval'
+    if VBH_FOLLOWUP_RE.search(comment) or (count == 0 and VBH_CORRECTED_RE.search(comment)):
+        if count == 0 and re.search(r'\bcorrected\b', comment, re.I) and not VBH_NOT_CORRECTED_RE.search(comment):
+            base.update({'inspection_type': 'Follow-up', 'results': 'Violations corrected',
+                         'followup_status': 'violations_corrected'})
+            return base, ''
+        return None, 'a follow-up'
+    violations = []
+    for tier_text, obs, note in rows:
+        text = ' '.join(obs.split())
+        tier = VBH_TIERS.get(' '.join(tier_text.lower().split()).strip(' .'))
+        cat, kw_tier = classify_violation(text)[:2] if text else ('unclassified', 'core')
+        tier = tier or kw_tier
+        if not text:
+            text = f"A {VBH_TIER_WORDS[tier]} violation (the county's report gives no description)"
+        violations.append([cat, tier, text[:LINE_TEXT_MAX]])
+        violations += note_lines(note, tier=NOTE_TIER_ON_CITED)
+    score, pv, pfv, cv = calc_risk_score(violations)
+    violations += note_lines(comment, boiler=VBH_NOTE_BOILER_RE)
+    base.update({'risk_score': score, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv, 'violations': violations})
+    return base, ''
+
+
+def fetch_vanderburgh(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the Vanderburgh County Health Department's inspections from its
+    weekly report PDFs (see the section notes). Window: since_date, never
+    later than VBH_REREAD_DAYS ago; test mode the last VBH_TEST_WINDOW_DAYS;
+    no since and no limit from VBH_HISTORY_START. A backfill chunk ends at
+    its until date. Oldest first.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    today = now.strftime(fmt)
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=VBH_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=VBH_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = VBH_HISTORY_START
+    start = max(start, VBH_HISTORY_START)
+    until = str(until_date or _backfill_until('VBH') or '9999-12-31')[:10]
+    log.info(f"Fetching {VBH_GROUP} data (since={start}, until={until if until < '9999' else 'today'}, limit={limit})")
+    if _past_deadline():
+        _set_group_status(VBH_GROUP, 'skipped', 'fetch deadline reached before the page was read')
+        return []
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    page = _vbh_get(s, VBH_PAGE)
+    if not page:
+        raise RuntimeError(f'{VBH_GROUP}: the Food Inspection Report page did not answer; not shipping')
+    links = _vbh_links(page)
+    if len(links) < VBH_MIN_LINKS:
+        raise RuntimeError(f'{VBH_GROUP}: {len(links)} report files linked (layout changed?); not shipping')
+    files, unread_files, skipped = {}, [], collections_Counter()
+    cut = False
+    for url, label, upload in links:
+        if upload and upload < start[:7]:
+            continue                                # uploaded before the window's month: an older week
+        if _past_deadline():
+            cut = True
+            break
+        pdf = _vbh_get(s, url, binary=True)
+        why = ''
+        if not pdf:
+            why = 'did not download'
+        else:
+            try:
+                kind, rng, ftype, rows, problems = _vbh_table(pdf)
+            except Exception as e:                  # a PDF the reader cannot parse
+                kind, rng, ftype, rows, problems = None, None, None, [], [type(e).__name__]
+            if kind is None or rng is None or problems:
+                why = '; '.join(problems) or ('no week range' if rng is None else 'no column header')
+            elif ftype and ftype.strip().lower() != 'restaurant':
+                log.warning(f"  {VBH_GROUP}: '{label}' lists facility type '{ftype}'")
+        if why:
+            unread_files.append((label, why))
+            _hold_window_start(VBH_SOURCE, start, key='report:' + re.sub(r'[^a-z0-9]+', '-', label.lower()).strip('-'))
+            continue
+        if rng[1] < start or rng[0] > until:
+            continue
+        if (kind, rng) in files:
+            skipped['a file linked twice'] += 1
+            continue
+        files[(kind, rng)] = rows
+    if cut:
+        _hold_window_start(VBH_SOURCE, start, counted=False, key='cut')
+    weeks = sorted({rng for _kind, rng in files})
+    results, unread_visits, bad_weeks, missing = [], collections_Counter(), [], []
+    n_visits = 0
+    for rng in weeks:
+        if rng[0] < VBH_HISTORY_START:
+            skipped['a week before the inspection list counted its violations'] += 1
+            continue
+        all_rows, vio_rows = files.get(('all', rng)), files.get(('vio', rng))
+        if all_rows is None or vio_rows is None:
+            if not cut:
+                key = f'week:{rng[0]}'
+                _hold_freshness(VBH_SOURCE, rng[0], key=key)
+                if not _hold_given_up(VBH_SOURCE, rng[0], key):
+                    missing.append(rng[0])
+            continue
+        visits, stats, unread, orphans, places = _vbh_week(all_rows, vio_rows, rng, today)
+        if places and orphans > VBH_ORPHAN_SHARE * places:
+            key = f'week:{rng[0]}'
+            _hold_freshness(VBH_SOURCE, rng[0], key=key)
+            if not _hold_given_up(VBH_SOURCE, rng[0], key):
+                bad_weeks.append(rng[0])
+            log.warning(f"  {VBH_GROUP}: week of {rng[0]}: {orphans} of {places} places with findings "
+                        f"are not on its inspection list (the layout went back?)")
+            continue
+        skipped.update(stats)
+        if orphans:
+            skipped['a finding whose place is not on the inspection list'] += orphans
+        unread_visits.update(unread)
+        for name_raw, address_raw, day, count, comment, rows in visits:
+            if not start <= day <= until:
+                continue
+            n_visits += 1
+            why = _vbh_name_out(name_raw)
+            if why:
+                skipped[why] += 1
+                continue
+            name = _vbh_ship_name(name_raw)
+            kind = institution_kind(name, '', 'IN')
+            if _kinds_only() and not kind:
+                continue
+            rec, why = _vbh_record(name, _wm_address(address_raw), day, count, comment, rows)
+            if rec is None:
+                skipped[why] += 1
+                continue
+            if kind:
+                rec['facility_kind'] = kind
+            results.append(rec)
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    for label, why in unread_files:
+        log.warning(f"  {VBH_GROUP}: unread report '{label}': {why}")
+    if skipped:
+        log.info(f"  {VBH_GROUP}: shipped nothing for " + '; '.join(f'{n} {w}' for w, n in skipped.most_common(12)))
+    if unread_visits:
+        log.warning(f"  {VBH_GROUP}: unread visits: " + '; '.join(f'{n} {w}' for w, n in unread_visits.most_common()))
+    if missing:
+        log.warning(f"  {VBH_GROUP}: weeks with one of their two files missing: {', '.join(missing)}")
+    newest = max((r['inspection_date'] for r in results), default='')
+    if cut:
+        _set_group_status(VBH_GROUP, 'skipped', 'deadline before every report file was read')
+    elif unread_files or missing or bad_weeks:
+        _set_group_status(VBH_GROUP, 'error', f'{len(unread_files)} report files unread, {len(missing)} weeks '
+                          f'missing a file, {len(bad_weeks)} weeks whose findings do not join')
+    if limit and len(results) > limit:
+        results = results[-limit:]
+    elif not limit and not cut and not unread_files and not missing and not bad_weeks and until >= '9999':
+        _note_source_lag(VBH_GROUP, newest)
+    log.info(f"{VBH_GROUP}: {len(results)} inspections from {len(files)} report files over {len(weeks)} weeks "
+             f"({n_visits} visits in the window, {sum(unread_visits.values())} unread; newest {newest or 'none'})")
+    return results
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -60054,7 +60546,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # Sources whose reopening rows have no page of their own: the follow-up links
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
-                                   JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE})
+                                   JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE})
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -61571,6 +62063,7 @@ def main():
             (('suffolk', 'suffolkny', 'longisland'), SFK_GROUP, fetch_suffolk),
             (('daviscounty', 'davisut'), DVS_GROUP, fetch_davis),
             (('tippecanoe', 'lafayettein'), TIPP_GROUP, fetch_tippecanoe),
+    (('vanderburgh', 'evansville'), VBH_GROUP, fetch_vanderburgh),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),

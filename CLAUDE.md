@@ -194,6 +194,8 @@ and Tippecanoe County IN (Lafayette, West Lafayette, Battle Ground,
 Dayton, Clarks Hill; the Health Department's own inspection pages, visits
 since July 2025, since 2026-12-14; not Purdue's dining halls, which the
 university inspects)
+and Vanderburgh County IN (Evansville; the Health Department's weekly
+report PDFs, visits since September 2026, since 2026-12-14)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4942,6 +4944,60 @@ read yet. The ones worth building next:
   18 Core) sit close to the form items' usual tiers (94, 52, 18). Tests:
   `tests/test_tippecanoe.py` (pages built in the site's markup, made-up
   places).
+- **Vanderburgh County IN (Evansville) posts two PDFs a week: every
+  visit with its count, and every finding with no date; a visit ships only
+  when its findings number its count.** `fetch_vanderburgh` (`VBH_`, group
+  'Vanderburgh County IN', slugs `vanderburgh` / `evansville`, Sundays,
+  2026-12-14) reads the Health Department's Food Inspection Report page
+  (vanderburghhealth.org/food-inspection-report/; robots.txt keeps out only
+  /wp-admin/): link text "<Month> Week N No Violations" is the week's
+  inspection list (name, address, date, number of violations, comments),
+  "<Month> Week N Violations" its findings (name, address, P / Pf / C,
+  observation, comments, no date). The page's hrefs are plain http on the
+  bare host and are read over https. **The file names are typed by hand and
+  carry a member of staff's first name**: a file is named in the log by its
+  link text only, and every record links the page (`SEARCH_PAGES`,
+  `FOLLOWUP_DATASET_URLS`). Each PDF is a Chrome print of a report whose
+  filter line gives the week ('Inspection Date between ... AND (Facility)
+  Facility Type = 'Restaurant''); the week comes from there, never from the
+  file name. Body text is 9 points, cells are told by x (`VBH_COL_BOUNDS`),
+  a cell's wrapped lines are 14 points apart and rows 32 or more; a second
+  line with a date or tier cell starts a row however close it is. Staff
+  hand-edit the prints: a cell typed in at another size joins the nearest
+  row, some rows were removed. Files are downloaded only when uploaded in or
+  after the window's month (the upload path names it), two seconds apart.
+  Weeks before the week of 2026-09-06 are the old layout, whose list prints
+  0 for every count, and ship nothing (`VBH_HISTORY_START`). A visit and its
+  findings join by name and address inside the week: a place listed once
+  ships when its count equals its finding rows; a place listed twice ships
+  its zero-count visits clean and gives the rows to its one cited visit when
+  the counts match; one visit printed twice is one. Anything else is an
+  unread visit, logged, never held (the file reads the same next week). No
+  score is published: the county's P / Pf / C on each finding, 100 - 5P -
+  2PF - C (`SOURCE_TIER_SCORE_SOURCES`); a blank tier takes the keyword tier
+  (one in 256 lines), a finding with no words still counts and says the
+  report gives no description. A finding's comment ships as a note on it
+  (never counted). No visit kind is printed, so it is read from the list's
+  comment: "Approved for operation / opening / re- opening" is an opening
+  approval and ships nothing; a comment naming prior violations, a
+  follow-up or a re-inspection with count 0 that says they were corrected
+  is the `violations_corrected` follow-up, any other such visit ships
+  nothing; every other visit is graded, its comment an inspector's note
+  unless it only says nothing was found (`VBH_NOTE_BOILER_RE`). The list
+  has no town or ZIP: every record is Evansville (some are Newburgh or
+  Darmstadt addresses in the county; the geocoder places them), no point.
+  Names lose legal suffixes and are title-cased when typed in capitals;
+  Tippecanoe's name rules leave out hotels, shops, jails, pantries, stands
+  and church halls, plus fuel, convenience and liquor stores with no food
+  word; schools, hospitals, child care and care homes ship tagged. A week
+  missing one of its two files, or whose findings name places off its list
+  (over half), holds that week; an unread file holds the window and turns
+  the group red. Every run re-reads `VBH_REREAD_DAYS` (45): the county posts
+  two to four weeks late. First read (2026-12-14, weeks of 2026-09-06 to
+  11-15): 464 visits, 1 unread, 407 inspections at 405 places (A 400, B 4,
+  C 3: two by score, one dead-pest cap), 31 school, hospital, child care or
+  care home kitchens; 57 left out by name and 12 opening approvals. Tests:
+  `tests/test_vanderburgh.py` (synthetic PDFs, made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

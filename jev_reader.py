@@ -1886,6 +1886,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Tippecanoe County IN (2026-12-14): no score published; the county's
     # own Priority / Priority Foundation / Core counts of each visit.
     'Tippecanoe County Health Department (IN)',
+    # Vanderburgh County IN (2026-12-14): no score published; the tier the
+    # county prints on each finding (P / Pf / C), 100 - 5P - 2PF - C.
+    'Vanderburgh County Health Department (IN)',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -2161,6 +2164,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # visit's lines add up to the county's counts: never re-tiered or
     # re-scored.
     'Tippecanoe County Health Department (IN)',
+    # Vanderburgh County IN (2026-12-14): the county prints P / Pf / C on
+    # each finding of its weekly report; a blank tier takes the keyword
+    # tier once, in the fetcher: never re-tiered or re-scored.
+    'Vanderburgh County Health Department (IN)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those
