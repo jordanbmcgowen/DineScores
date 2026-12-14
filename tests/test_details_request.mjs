@@ -31,6 +31,9 @@ test('falls back to the source URL', () => {
   assert.equal(detailsSource({ url: 'https://corinthtx.gov/2921/Building-Services' }).agency, 'the City of Corinth');
   assert.equal(detailsSource({ source: 'Mobile County Health Department' }).url, 'https://mchd.org/who-we-are/');
   assert.equal(detailsSource({ url: 'https://services5.arcgis.com/iTkvnIp1V0G8Aliu/arcgis/rest/services/Inspections_Geocoded/FeatureServer/0/query?where=x' }).agency, 'the Mobile County Health Department');
+  assert.equal(detailsSource({ source: 'Monroe County Health Department (IN)' }).how, 'online');
+  assert.equal(detailsSource({ url: 'https://services1.arcgis.com/nYfGJ9xFTKW6VPqW/arcgis/rest/services/Food_Dashboard_Layer/FeatureServer/19/query?where=x' }).agency, 'the Monroe County Health Department');
+  assert.equal(detailsSource({ source: 'Monroe County Health Department (MI)' }), null);
 });
 
 test('a source that publishes findings, or none at all, is null', () => {
