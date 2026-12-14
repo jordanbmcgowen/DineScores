@@ -2066,6 +2066,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # County's) and Anchorage marks each line critical or not under its own
     # 0-100 score: never re-tiered or re-scored.
     'Snohomish County Health Department', 'Anchorage Health Department',
+    # Kitsap County WA (2026-12-14): Washington's points recovered from the
+    # district's score, each line red (priority) or blue (core) as printed.
+    'Kitsap Public Health District',
     # Sioux Falls: the city's own 0-100 score and a critical flag per line.
     'Sioux Falls Health Department',
     # Jefferson County AL (Birmingham, 2026-12-06): the county's own 0-100
