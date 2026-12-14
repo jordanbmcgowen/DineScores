@@ -108,6 +108,8 @@ export const SEARCH_PAGES = new Set([
   'https://aca-prod.accela.com/DAVISCO/GeneralProperty/PropertyLookUp.aspx?isLicensee=Y&TabName=APO',
   // Tippecanoe County IN: a corrected follow-up links the county's finder (a visit's findings open only inside a session)
   'https://www3.tippecanoe.in.gov/HealthFood/RestaurantSearch.aspx',
+  // Vanderburgh County IN: the weekly report PDFs' file names name a member of staff, so every record links the page that lists them
+  'https://vanderburghhealth.org/food-inspection-report',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',
