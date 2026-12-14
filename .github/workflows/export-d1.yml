@@ -15,6 +15,11 @@ on:
         description: 'Optional: source labels separated by | (exports only their restaurants, with every stored inspection)'
         required: false
         default: ''
+      grades:
+        description: 'Export every restaurant with its stored visits instead (scripts/d1_reweight.py)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -22,7 +27,7 @@ permissions:
 jobs:
   export:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -41,7 +46,13 @@ jobs:
         env:
           # read from the environment, never interpolated into the script
           EXPORT_SOURCES: ${{ inputs.sources }}
-        run: python3 scripts/d1_export.py --out d1_export.jsonl.gz --summary "$GITHUB_STEP_SUMMARY" --sources "$EXPORT_SOURCES"
+          EXPORT_GRADES: ${{ inputs.grades }}
+        run: |
+          if [ "$EXPORT_GRADES" = "true" ]; then
+            python3 scripts/d1_export.py --out d1_export.jsonl.gz --summary "$GITHUB_STEP_SUMMARY" --grades
+          else
+            python3 scripts/d1_export.py --out d1_export.jsonl.gz --summary "$GITHUB_STEP_SUMMARY" --sources "$EXPORT_SOURCES"
+          fi
 
       - name: Upload the export
         uses: actions/upload-artifact@v4
