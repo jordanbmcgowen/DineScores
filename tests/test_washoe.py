@@ -218,6 +218,27 @@ class WashoeFetchTest(unittest.TestCase):
         self.assertIn(dp.WASH_SOURCE, dp._FRESHNESS_HOLDS)
 
 
+    def test_permit_the_site_did_not_answer_is_read_again_at_the_end(self):
+        calls = {}
+
+        class Busy(_FakeSession):
+            def record(self, permit):
+                calls[permit] = calls.get(permit, 0) + 1
+                if permit == 'H17-0073FOOD' and calls[permit] <= 2:
+                    self.why = 'search HTTP 503'
+                    return None
+                return super().record(permit)
+        with mock.patch.object(dp, '_WashSession', Busy), \
+                mock.patch.object(dp, 'WASH_DELAY', 0), \
+                mock.patch.object(dp, 'WASH_MIN_PERMITS', 1), \
+                mock.patch.object(dp, 'WASH_REREAD_DAYS', 100000), \
+                mock.patch.object(dp.time, 'sleep'):
+            recs = dp.fetch_washoe(since_date='2025-05-01')
+        self.assertEqual(calls['H17-0073FOOD'], 3)
+        self.assertEqual(len(recs), 2)
+        self.assertNotIn(dp.WASH_SOURCE, dp._FRESHNESS_HOLDS)
+        self.assertNotIn(dp.WASH_GROUP, dp._GROUP_STATUS)
+
 class WashoeWiringTest(unittest.TestCase):
 
     def test_score_is_never_re_tiered(self):
