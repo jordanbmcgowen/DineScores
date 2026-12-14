@@ -1510,16 +1510,14 @@
    "latest": "2026-12-11"
   },
   "Suffolk County NY": {
-   "fail_streak": 2,
    "last_run": {
-    "alert": true,
     "at": "2026-12-14",
-    "detail": "table 2024/0 (55566 rows) is not loaded: run refresh-data.yml by hand with cities=suffolk, since_date=2024-01-01, until_date=2024-12-31, fetch_minutes lowered and jev_minutes raised; table 2025/0 (52277 rows) is not loaded: run refresh-data.yml by hand with cities=suffolk, since_date=2025-01-01, unt",
-    "fail_streak": 2,
-    "latest": "",
-    "records": 0,
-    "status": "error"
-   }
+    "detail": "the county posts one table a year, January to April; newest inspection 2025-12-31",
+    "latest": "2025-12-31",
+    "records": 8571,
+    "status": "ok"
+   },
+   "latest": "2025-12-31"
   },
   "Sugar Land TX": {
    "last_run": {
@@ -1666,8 +1664,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261214T060808Z_weekly.jsonl.gz",
-  "counted_notes": 379,
+  "cache_file": "jev_20261214T082816Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1678,51 +1675,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 84228,
-    "regex": 124658
+    "jev": 23435,
+    "regex": 112248
    },
    "summary": {
-    "jev": 186001,
-    "regex": 22885
+    "jev": 120570,
+    "regex": 15113
    }
   },
-  "distinct_texts": 137928,
-  "elapsed_s": 749.5,
+  "distinct_texts": 101337,
+  "elapsed_s": 738.0,
   "f_vs_regex": {
-   "agree": 48656,
-   "jev_only": 192,
-   "regex_only": 524
+   "agree": 8389,
+   "jev_only": 179,
+   "regex_only": 3
   },
-  "lines": 208886,
-  "lines_with_judgment": 208886,
+  "lines": 135683,
+  "lines_with_judgment": 135683,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 58,
-   "hazard_not_asked": 28280,
-   "hazard_verified_alone": 1467,
-   "input_tokens": 53551189,
-   "latency_max": 5.745243072509766,
-   "latency_total": 506.261203289032,
-   "lines_asked": 37108,
-   "lines_cached": 100820,
+   "hazard_changed_on_verify": 20,
+   "hazard_not_asked": 74793,
+   "hazard_verified_alone": 1533,
+   "input_tokens": 141311173,
+   "latency_max": 5.245847463607788,
+   "latency_total": 1402.860275030136,
+   "lines_asked": 101305,
+   "lines_cached": 32,
    "lines_fallback": 0,
-   "lines_judged": 37108,
+   "lines_judged": 101305,
    "mode": "decide",
-   "output_tokens": 14010151,
+   "output_tokens": 37370214,
    "questions_asked": {
     "category": 0,
-    "hazard": 8828,
-    "summary": 37108
+    "hazard": 26512,
+    "summary": 101305
    },
    "request_failures": 0,
-   "requests": 4560
+   "requests": 9976
   },
   "record_errors": 0,
-  "records": 77450,
-  "records_with_violations": 49372,
+  "records": 8571,
+  "records_with_violations": 8571,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -6650,6 +6647,15 @@
   "Stark County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-11"
+  },
+  "Suffolk County Department of Health Services": {
+   "group": "Suffolk County NY",
+   "latest": "2025-12-31",
+   "tables": {
+    "2024/0": "1738356609259:55566",
+    "2025/0": "1769009822073:52277",
+    "2025/1": "1769009822073:188"
+   }
   },
   "Summit County OH Health Dept": {
    "group": "MHD metros (midweek)",
