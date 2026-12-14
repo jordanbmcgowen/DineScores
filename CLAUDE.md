@@ -206,6 +206,9 @@ no findings, visits since April 2025, since 2026-12-14)
 and Porter County IN (Valparaiso, Portage, Chesterton, Hebron, Kouts; the
 Health Department's monthly report PDFs, visits since March 2026, since
 2026-12-14)
+and Hendricks County IN (Avon, Brownsburg, Plainfield, Danville, Pittsboro;
+the Health Department's report PDFs, one per inspection, visits since April
+2025, since 2026-12-14)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5210,6 +5213,79 @@ read yet. The ones worth building next:
   follow-ups at 535 places, A 608, B 170, C 27, F 1; 50 school kitchens;
   every record has a street number. Tests: `tests/test_porter_in.py`
   (synthetic PDFs, made-up places).
+- **Hendricks County IN reads one report PDF per inspection, listed town
+  by town; the county's load balancer answers a slow list with a 504 page
+  that says "rejected", which is an outage, never a block.**
+  `fetch_hendricks_in` (`HNDR_`: `HDN_` is Hardin County TX; group
+  'Hendricks County IN', slugs `hendricks` / `hendrickscounty`, Sundays,
+  2026-12-14) reads the Health Department's DataWarehouse pages
+  (hcapps.co.hendricks.in.us; robots.txt keeps crawlers out of /WebApps,
+  /Health, /FoodInspections, /EH, /DWLookup and /Archive, not /DataWarehouse
+  or /webview, and the Archive is never read). The search form names the
+  towns (15, the 'ALL' and 'Mobile Unit' choices left out: asking for every
+  town at once answers a database error and is never sent); a town's list
+  (`Food_EstablishmentList.aspx?SearchEstName=&TownSelect=<town>`, the
+  form's own encoding, '+' for a space) is every establishment filed under
+  it, '<NAME> in <TOWN> at <STREET>', each linking its page
+  (`Food_InspectionList.aspx?p=<permit>&e=<establishment>`), which lists its
+  reports since January 2025, each a PDF under /webview/EnvHealth/
+  FoodInspections/ (the page writes a backslash; the URL is asked with a
+  forward slash, since the site's firewall answers "Request Rejected" to an
+  encoded one: never try other encodings). A town's list can take the
+  county's database 25 seconds, and the F5 load balancer gives up at 30
+  with an HTTP 504 page whose template says "The requested URL was
+  rejected": `_hndr_get` reads a refusal only below 500 (a 401 / 403, or a
+  rejection or challenge page with a 2xx-4xx status stops the run as
+  'blocked'), and any 5xx is retried and then an outage. A town whose list
+  does not answer is asked once more after the others, after
+  `HNDR_LIST_PAUSE` (60 s); one still unread holds the window (not counted
+  for a 5xx) and the other towns ship; more than `HNDR_LIST_UNREAD_MAX` (3)
+  unread make the whole list unread. The report is Indiana's 410 IAC 7-26
+  form (reports on the older 7-24 rule, before about April 2025, are not
+  read): page 1's header (establishment, street, town, ZIP, purpose, type,
+  "Risk Factor/Intervention Violations N Date: MM/DD/YYYY"), the grid, then
+  one entry per citation ('<form item>-<7-26 section>-<paragraph>', the
+  inspector's observation, then the rule's text quoted from its first
+  paragraph marker on, never shipped), each with 'Risk:' P / Pf / Core,
+  'COS:' and 'Repeat:', and "Summary of Violations: P: n Pf: n Core: n",
+  then the Published Comment. **The header's telephone, the permit holder
+  (often a person), the certified food handler and the person in charge and
+  inspector in the footer (below `HNDR_FOOTER_Y`) are never read.** A report
+  is read only when its header count is its entries, its summary their
+  tiers (162 of 162 sampled reports agreed) and its date the listed one;
+  else it is logged by its reason, never held (it reads the same next week);
+  one that does not download holds its day. No score is published: each
+  citation once at its most severe printed tier, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SCORE_SOURCES`). A closure written in the present tense caps
+  at 65 unless it is a fire or building closure with no pest or sewage on
+  the report (`CCEH_NOT_HEALTH_RE`). Routine visits ship graded; a Followup
+  that cites nothing is the `violations_corrected` follow-up (it links the
+  search page: `FOLLOWUP_DATASET_URLS`, `functions/_lib/followups.js`,
+  `SEARCH_PAGES`); other follow-ups, complaint, pre-operational and other
+  visits ship nothing. A line is '<item>: <the observation>' plus
+  "Corrected on site." / "Repeat violation."; a citation with no observation
+  ships its form item's title (the pest and sewage items in the registered
+  wording). The comments ship as inspector's notes without the county's
+  standard sentences (`HNDR_NOTE_DROP_RE`); a person they name becomes
+  'staff' or their role (`_hndr_unname`), and a sentence still holding a
+  capitalised pair of words not in `HNDR_PLAIN_WORDS` is left out
+  (`_hndr_notes`): names never ship. The town is the list's (the county's
+  mailing towns include Indianapolis, Camby and Mooresville addresses), the
+  ZIP the report's. Gas stations, convenience and liquor stores, hotels and
+  shops go by name (Vanderburgh's rules); schools, hospitals, child care and
+  care homes ship tagged. No point (geocoded), `metro` 'Indianapolis'. Every
+  run lists every town (about 1,000 establishments), opens each one in scope
+  (`HNDR_WORKERS` 2, a second between requests) and reads the reports dated
+  in the window, never later than `HNDR_REREAD_DAYS` (30) ago, from
+  `HNDR_HISTORY_START` (2025-04-01). `HNDR_OUTAGE_MIN` (12) establishments in
+  a row not answered stop the run: what was read ships and the rest is held,
+  not counted. Live sample (2026-12-14, the four largest towns' lists, 704
+  of their 813 places in scope by name, 200 of those read over visits since
+  2026-08-16): 166 reports, none unread, 130 inspections and 9 corrected
+  follow-ups; by score A 119, B 8, C 2, F 1, with the text rules A 117, B
+  6, C 3, F 4 (rodent droppings twice, dead roaches, a drain backing up
+  sewage); 33 school and child care kitchens. Tests: `tests/test_hendricks.py`
+  (synthetic PDFs and pages, made-up places and people).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx
