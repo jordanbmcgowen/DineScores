@@ -179,6 +179,12 @@
         "reason": "the column's marks on a cited category; they ship at the end of the category's line as 'Corrected on site.' and 'Repeat violation.' (_moco_line)"
       }
     ],
+    "tippecanoe": [
+      {
+        "strip": "\\bYou (?:have been|are being|were) assessed[^:]{0,400}:",
+        "reason": "the county's ordinance notice typed before a finding; the row's Warning and Fine marks ship as 'Warning issued.' and 'Fine assessed.' (_tipp_words, TIPP_ORDINANCE_RE)"
+      }
+    ],
     "nys": [
       {
         "strip": "\\bItem\\s+[0-9]{1,2}[A-Za-z]?\\s*-\\s*|\\b(?:Not\\s+)?Critical\\s+Violation\\s*(?:\\[RED\\])?\\s*[-:]?",
