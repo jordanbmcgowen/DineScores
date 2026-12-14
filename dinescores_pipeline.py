@@ -5629,6 +5629,22 @@ WAKE_BASE = ('https://maps.wake.gov/arcgis/rest/services/Inspections/'
              'RestaurantInspectionsOpenData/MapServer')
 
 
+# ArcGIS errors a server answers one request and not the next. McKinney's map
+# server sits behind two instances, and on 2026-12-13 one of them answered
+# about half of all requests to every layer with HTTP 200 and
+# {"error": {"code": 404, "message": "Layer not found"}} while the other
+# answered normally; a page that raised on it shipped nothing for the city.
+# A layer that really is gone still raises, after ARCGIS_PAGE_TRIES tries.
+ARCGIS_TRANSIENT_ERROR_RE = re.compile(r'^(?:layer not found|unable to complete operation)\.?$', re.I)
+ARCGIS_PAGE_TRIES = 6
+
+
+def _arcgis_transient_error(data):
+    error = data.get('error') if isinstance(data, dict) else None
+    return isinstance(error, dict) and bool(
+        ARCGIS_TRANSIENT_ERROR_RE.match(str(error.get('message') or '').strip()))
+
+
 def _arcgis_query_all(layer_url, where='1=1', out_fields='*', page_size=2000,
                       strict=False, object_id_field='OBJECTID'):
     """Fetch every row of an ArcGIS layer via resultOffset pagination."""
@@ -5636,7 +5652,8 @@ def _arcgis_query_all(layer_url, where='1=1', out_fields='*', page_size=2000,
     offset = 0
     last_oid = -1
     while True:
-        for attempt in (1, 2, 3):
+        data = None
+        for attempt in range(1, ARCGIS_PAGE_TRIES + 1):
             r = requests.get(layer_url + '/query', params={
                 'where': where, 'outFields': out_fields, 'outSR': '4326',
                 'orderByFields': object_id_field, 'resultOffset': offset,
@@ -5644,11 +5661,21 @@ def _arcgis_query_all(layer_url, where='1=1', out_fields='*', page_size=2000,
             }, headers={'User-Agent': CHROME_UA}, timeout=120)
             # Hosted feature services intermittently 5xx on deep pagination;
             # back off and retry before giving up on the whole layer.
-            if r.status_code < 500 or attempt == 3:
+            if r.status_code >= 500:
+                if attempt >= 3:
+                    break
+                time.sleep(2 * attempt)
+                continue
+            if r.status_code >= 400:
                 break
-            time.sleep(2 * attempt)
+            data = r.json()
+            if _arcgis_transient_error(data) and attempt < ARCGIS_PAGE_TRIES:
+                time.sleep(min(2 * attempt, 6))
+                continue
+            break
         r.raise_for_status()
-        data = r.json()
+        if data is None:
+            data = r.json()
         if 'error' in data:
             raise RuntimeError(f"ArcGIS error: {data['error'].get('message')}")
         feats = data.get('features', [])
@@ -7686,6 +7713,16 @@ SC_DETAIL_WORKERS = int(os.environ.get('SC_DETAIL_WORKERS', '6'))
 SC_DETAIL_ATTEMPTS = 3
 SC_REREAD_PAUSE = 60
 SC_UNREAD_ERROR_MIN = 25
+# The report site can be down for hours (2026-12-14: every one of 830
+# reports timed out or failed its TLS handshake from 00:54 to 05:55 UTC
+# while the layer read; the reads took five hours of the fetch deadline and
+# each failure counted toward giving the report up). SC_OUTAGE_STREAK
+# reports in a row not answered, with none read between them, mean the
+# site is down: the rest of the pass is not asked, and the reports that
+# were not answered are held without counting.
+SC_OUTAGE_STREAK = 30
+SC_SITE_DOWN = 'report site not answering'
+SC_CONNECT_TIMEOUT = 20
 SC_TIERS = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core'}
 # The facility layer leaves CITY blank on about four permits in ten (9,006
 # of 23,864 on 2026-12-12), and until then such a place was filed under the
@@ -7980,7 +8017,8 @@ def _sc_read(rec, session=None):
         if attempt:
             time.sleep(2 * attempt)
         try:
-            r = (session or requests).get(url, headers={'User-Agent': CHROME_UA}, timeout=60)
+            r = (session or requests).get(url, headers={'User-Agent': CHROME_UA},
+                                          timeout=(SC_CONNECT_TIMEOUT, 60))
         except requests.RequestException as e:
             why = f'report not answered ({type(e).__name__})'
             continue
@@ -8043,17 +8081,35 @@ def _sc_details(results):
     if not todo:
         return results
     local = threading.local()
+    lock = threading.Lock()
+    site = {'streak': 0, 'down': False}
+
+    def retry(why):
+        return (why.startswith('report not answered') or why.startswith('report answered 5')
+                or why == SC_SITE_DOWN)
 
     def one(rec):
         if _past_deadline():
             return rec, None, 'fetch deadline reached'
+        if site['down']:
+            return rec, None, SC_SITE_DOWN
         s = getattr(local, 's', None)
         if s is None:
             s = local.s = requests.Session()
         rep, why = _sc_read(rec, s)
+        with lock:
+            if rep is not None:
+                site['streak'] = 0
+            elif retry(why):
+                site['streak'] += 1
+                if site['streak'] >= SC_OUTAGE_STREAK and not site['down']:
+                    site['down'] = True
+                    log.warning(f"  SC: {site['streak']} reports in a row not answered; "
+                                f"the report site looks down, the rest of this pass is not asked")
         return rec, rep, why
 
     def run(batch):
+        site.update(streak=0, down=False)
         failed = []
         with ThreadPoolExecutor(max_workers=max(1, SC_DETAIL_WORKERS)) as pool:
             for rec, rep, why in pool.map(one, batch):
@@ -8062,9 +8118,6 @@ def _sc_details(results):
                 else:
                     failed.append((rec, why))
         return failed
-
-    def retry(why):
-        return why.startswith('report not answered') or why.startswith('report answered 5')
 
     t0 = time.time()
     failed = run(todo)
@@ -8083,9 +8136,10 @@ def _sc_details(results):
         failed = [(rec, why) for rec, why in failed if id(rec) not in gone]
     if not failed:
         return results
+    outage = site['down']                       # the last pass found the site down
     drop, shipped_bare = set(), 0
     for rec, why in failed:
-        counted = why != 'fetch deadline reached'
+        counted = why != 'fetch deadline reached' and not (outage and retry(why))
         _hold_freshness(SC_SOURCE, rec['inspection_date'], counted=counted, key=rec['source_id'])
         if counted and _hold_given_up(SC_SOURCE, rec['inspection_date'], rec['source_id']):
             shipped_bare += 1                  # given up: the letter alone
@@ -8094,10 +8148,13 @@ def _sc_details(results):
     reasons = collections_Counter(why for _, why in failed)
     log.warning(f"  SC: {len(failed)} inspection report(s) not read ({dict(reasons)}); "
                 f"{len(drop)} held for the next run, {shipped_bare} shipped with the letter alone")
-    counted = sum(1 for _, why in failed if why != 'fetch deadline reached')
+    counted = sum(1 for _, why in failed if why != 'fetch deadline reached' and not (outage and retry(why)))
     _GROUP_NOTES['South Carolina'] = '; '.join(x for x in (
         _GROUP_NOTES.get('South Carolina', ''), f"{len(failed)} inspection report(s) not read, held") if x)
-    if counted >= SC_UNREAD_ERROR_MIN and counted > 0.05 * len(todo):
+    if outage:
+        _set_group_status('South Carolina', 'error', f"the report site was not answering: "
+                                                     f"{len(failed)} reports held, not counted")
+    elif counted >= SC_UNREAD_ERROR_MIN and counted > 0.05 * len(todo):
         _set_group_status('South Carolina', 'error', f'{counted} inspection reports unreadable')
     if 'fetch deadline reached' in reasons:
         _set_group_status('South Carolina', 'skipped', f"fetch deadline reached "
@@ -18421,10 +18478,10 @@ def _dfw_hole_get(url, params=None, label='', verify=True, timeout=None):
                     raise RuntimeError(f'{label}: non-JSON answer from {url} '
                                        f'({ctype or "no content-type"}, {len(r.content)} bytes)')
                 error = data.get('error') if isinstance(data, dict) else None
-                # ArcGIS can wrap a server-side failure in HTTP 200 / code 400.
-                # Retry only this generic operation failure, never invalid queries.
-                if (isinstance(error, dict)
-                        and str(error.get('message') or '').strip().lower() == 'unable to complete operation.'):
+                # ArcGIS can wrap a server-side failure in HTTP 200 / code 400,
+                # or a load-balanced instance's "Layer not found" (McKinney).
+                # Retry only those, never invalid queries.
+                if _arcgis_transient_error(data):
                     last = f"ArcGIS error {error.get('code')}: {error.get('message')}"
                 else:
                     return data

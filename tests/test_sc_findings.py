@@ -286,6 +286,34 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual(len(out), 2)
         self.assertEqual((out[0]['risk_score'], out[0]['violations']), (dp.SC_GRADE_RISK['B'], []))
 
+    def test_a_site_outage_stops_asking_and_holds_without_counting(self):
+        calls = []
+        get = _Session.get
+
+        def counted_get(sess, url, headers=None, timeout=None):
+            calls.append(url)
+            return get(sess, url, headers, timeout)
+        recs = [_rec(f'2026-11-{d:02d}', 'A', f'gone{d}') for d in range(1, 21)]
+        _Session.down = {r['_sc_gid'] for r in recs}
+        with mock.patch.object(dp, 'SC_OUTAGE_STREAK', 3), mock.patch.object(dp, 'SC_DETAIL_WORKERS', 1), \
+                mock.patch.object(_Session, 'get', counted_get):
+            out = dp._sc_details(recs)
+        self.assertEqual(out, [])
+        # three reports a pass, each read SC_DETAIL_ATTEMPTS times, two passes
+        self.assertEqual(len(calls), 2 * 3 * dp.SC_DETAIL_ATTEMPTS)
+        hold = dp._FRESHNESS_HOLDS[dp.SC_SOURCE]
+        self.assertEqual(len(hold), 20)
+        self.assertTrue(all(not counted for counted, _ in hold.values()))
+        self.assertEqual(dp._GROUP_STATUS['South Carolina'][0], 'error')
+        self.assertIn('not answering', dp._GROUP_STATUS['South Carolina'][1])
+
+    def test_a_few_failures_still_count(self):
+        _Session.down = {'routine_b'}
+        with mock.patch.object(dp, 'SC_OUTAGE_STREAK', 3):
+            dp._sc_details(self.recs())
+        self.assertNotIn('South Carolina', dp._GROUP_STATUS)
+        self.assertEqual(list(dp._FRESHNESS_HOLDS[dp.SC_SOURCE].values()), [(True, False)])
+
     def test_another_inspection_is_not_retried(self):
         recs = self.recs()
         recs[0]['inspection_date'] = '2026-11-19'

@@ -637,6 +637,20 @@ class FailureTests(McKinneyBase):
                 dp.fetch_mckinney(since_date='2026-10-01')
             self.assertEqual(get.call_count, 1)
 
+    def test_layer_not_found_from_one_server_instance_is_retried(self):
+        # 2026-12-13: one of the map server's two instances answered about half the
+        # requests to every layer with HTTP 200 and this error; the next try read.
+        gone = _Resp({'error': {'code': 404, 'message': 'Layer not found', 'details': []}})
+        full, _ = run_fetch(since='2026-10-01')
+        for layer in ('4/count', '4', '0', '1', '2', '3'):
+            records, calls = run_fetch(since='2026-10-01', answers={layer: [gone, gone]})
+            self.assertEqual(len(records), len(full), msg=layer)
+        # A layer that stays gone still raises: nothing ships.
+        with self.assertRaises(RuntimeError):
+            run_fetch(since='2026-10-01', answers={'4': [gone] * dp.ARCGIS_PAGE_TRIES})
+        with self.assertRaises(RuntimeError):
+            run_fetch(since='2026-10-01', answers={'4/count': [gone] * dp.DFW_HOLE_RETRIES})
+
     def test_html_answer_is_a_block_not_data(self):
         with self.assertRaises(RuntimeError):
             run_fetch(since='2026-10-01',
