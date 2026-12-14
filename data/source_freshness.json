@@ -1559,6 +1559,16 @@
    },
    "latest": "2026-07-16"
   },
+  "Vanderburgh County IN": {
+   "last_run": {
+    "at": "2026-12-14",
+    "detail": "source's own newest row is 2026-11-19 (25d old); nothing newer published",
+    "latest": "2026-11-19",
+    "records": 407,
+    "status": "ok"
+   },
+   "latest": "2026-11-19"
+  },
   "Ventura County": {
    "last_run": {
     "at": "2026-12-14",
@@ -1684,7 +1694,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261214T182918Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261214T183346Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1695,51 +1705,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 543,
-    "regex": 2349
+    "jev": 35,
+    "regex": 227
    },
    "summary": {
-    "jev": 2565,
-    "regex": 327
+    "jev": 238,
+    "regex": 24
    }
   },
-  "distinct_texts": 2762,
-  "elapsed_s": 69.2,
+  "distinct_texts": 239,
+  "elapsed_s": 42.2,
   "f_vs_regex": {
-   "agree": 1033,
+   "agree": 119,
    "jev_only": 0,
    "regex_only": 1
   },
-  "lines": 2892,
-  "lines_with_judgment": 2892,
+  "lines": 262,
+  "lines_with_judgment": 262,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 3,
-   "hazard_not_asked": 2196,
-   "hazard_verified_alone": 43,
-   "input_tokens": 3682221,
-   "latency_max": 2.916315793991089,
-   "latency_total": 54.55427145957947,
-   "lines_asked": 2762,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 196,
+   "hazard_verified_alone": 14,
+   "input_tokens": 325846,
+   "latency_max": 0.42270326614379883,
+   "latency_total": 3.775066614151001,
+   "lines_asked": 236,
+   "lines_cached": 3,
    "lines_fallback": 0,
-   "lines_judged": 2762,
+   "lines_judged": 236,
    "mode": "decide",
-   "output_tokens": 1008183,
+   "output_tokens": 89713,
    "questions_asked": {
     "category": 0,
-    "hazard": 566,
-    "summary": 2762
+    "hazard": 40,
+    "summary": 236
    },
    "request_failures": 0,
-   "requests": 274
+   "requests": 34
   },
   "record_errors": 0,
-  "records": 1755,
-  "records_with_violations": 1034,
+  "records": 407,
+  "records_with_violations": 120,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -6923,6 +6933,10 @@
   "VDH Western Tidewater Health Dept": {
    "group": "MHD metros (midweek)",
    "latest": "2026-12-03"
+  },
+  "Vanderburgh County Health Department (IN)": {
+   "group": "Vanderburgh County IN",
+   "latest": "2026-11-19"
   },
   "Ventura County Environmental Health Division": {
    "group": "Ventura County",
