@@ -54727,6 +54727,382 @@ def fetch_macomb(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── KITSAP COUNTY WA (Kitsap Public Health District) ────────────────────────
+# Kitsap Public Health District (Bremerton, Silverdale, Port Orchard,
+# Poulsbo, Bainbridge Island, Kingston; about 1,300 food establishments)
+# posts every inspection on its own site. The district's "Emoji Food Map"
+# is an ArcGIS Online layer (KIT_LAYER) of every OPEN establishment: id
+# (EstID), name, street, town, ZIP, permit type, point, and the latest score
+# and placard; no date. Each establishment's page,
+# secure.kitsappublichealth.org/FoodProgram/FoodScoreRecords.aspx?EstID=<id>
+# (a plain GET, no session; no robots.txt on the host), lists every
+# inspection under the current owner: date, the district's score, the
+# visit's type ("ROUTINE INSPECTION.") and each violation as the form
+# item's short phrase, red items in a red span and blue items in a blue
+# one. "View report" is a postback to a PDF of the Washington form, which
+# names the person in charge and the e-mail it was sent to; it is never
+# read.
+#
+# The district's score is 100 - the Washington form's violation points / 4
+# (cold holding 10 points reads 97.50; the report prints TOTAL POINTS 15
+# over FINAL SCORE 96.25, checked on the PDF). The site ships Washington's
+# points as 100 - points, like King, Snohomish and Benton-Franklin
+# counties, so the points are recovered as (100 - score) * 4 (every sampled
+# score is a multiple of 0.25) and `original_score` is the points
+# (src/officialScore.js). A red item is priority, a blue one core; the
+# tiers only label the lines. An "ESTABLISHMENT CLOSURE: closed during
+# inspection" phrase caps the inspection at 65 ('Closed'); a closure the
+# district left unscored ships at 65 with its lines.
+#
+# Routine and Probation inspections ship (a probation visit is the full
+# inspection of a place on probation, scored like a routine one); follow-up,
+# complaint, illness, education, pre-opening, hearing and attempted visits
+# ship nothing, unless they closed the place. A scored visit under 100 that
+# names no violation, or one at 100 that names some, leaves the page unread
+# (it never happened in 1,328 sampled visits). Permit types are a whitelist
+# (KIT_SHIP_TYPES): mobile units, commissary caterers, warewashing-only and
+# special-process permits and hotel breakfast rooms ship nothing; school
+# kitchens ship tagged school, Head Start childcare. Five phrases are
+# worded as the item's title in the positive ("Wiping cloths properly
+# used, stored.") and are reworded as findings (KIT_PHRASE_FIXES); the pest
+# item ships in the registered pest wording (pest chip, no F from the title).
+# Every run reads every shipping establishment's page (about 1,150, some
+# twenty minutes at KIT_WORKERS 2: the host resets connections when asked
+# faster) and ships the visits dated in the window, never later than
+# KIT_REREAD_DAYS ago, from KIT_HISTORY_START. An unread page holds the
+# window start; a 401 / 403 stops the run ('blocked').
+KIT_GROUP = 'Kitsap County WA'
+KIT_SOURCE = 'Kitsap Public Health District'
+KIT_LAYER = ('https://services3.arcgis.com/rM2bN63KIgsKua6J/arcgis/rest/services/'
+             'Emoji_Food_Map_(Public_Map)/FeatureServer/0')
+KIT_PAGE_URL = 'https://secure.kitsappublichealth.org/FoodProgram/FoodScoreRecords.aspx?EstID='
+KIT_HISTORY_START = '2024-01-01'
+KIT_REREAD_DAYS = 45
+KIT_TEST_WINDOW_DAYS = 120
+KIT_WORKERS = int(os.environ.get('KIT_WORKERS', '2'))
+KIT_DELAY = float(os.environ.get('KIT_DELAY', '0.5'))
+KIT_TIMEOUT = 60
+KIT_TRIES = 4
+KIT_MIN_ROWS = 1000                     # 1,323 open establishments on 2026-12-14
+KIT_UNREAD_ERROR_MIN = 25
+KIT_FIELDS = ('EstID', 'EstName', 'Street', 'Address2', 'City', 'Zipcode', 'Type')
+KIT_SHIP_TYPES = {
+    'RESTAURANT': '', 'RESTAURANT WITH LOUNGE': '', 'LIMITED MENU': '', 'BAKERY (HIGH-RISK)': '',
+    'BAKERY (LOW-RISK)': '', 'MEAT MARKET': '', 'GROCERY': '', 'SUPERMARKET': '',
+    'SCHOOL/WARMING KITCHEN': 'school', 'SCHOOL/CENTRAL KITCHEN': 'school', 'SCHOOL/HEADSTART': 'childcare',
+}
+KIT_ROUTINE_TYPES = {'ROUTINE INSPECTION': 'Routine', 'PROBATION INSPECTION': 'Probation'}
+KIT_ROW_RE = re.compile(r'<td class="col-date">\s*([^<]+?)\s*</td>\s*<td class="col-score">\s*([^<]*?)\s*</td>'
+                        r'\s*<td>[^<]*</td>\s*<td>(.*?)</td>', re.S)
+KIT_SPAN_RE = re.compile(r'<span style="color:\s*(\w+)\s*">(.*?)</span>', re.S | re.I)
+KIT_TYPE_RE = re.compile(r'^\s*([A-Za-z][A-Za-z /&-]*?INSPECTION)\.', re.I)
+KIT_CLOSURE_RE = re.compile(r'^\s*ESTABLISHMENT CLOSURE:\s*closed during inspection'
+                            r'(?:\s+due to [^.]*)?\.\s*', re.I)
+KIT_NO_SCORES_RE = re.compile(r'no inspection scores available', re.I)
+KIT_PEST_PHRASE = 'Presence of pests not effectively controlled.'
+KIT_PHRASE_FIXES = {
+    'PIC certified, code compliant, correct answers.':
+        'Person in charge: certification, code compliance or correct answers not demonstrated.',
+    'Wiping cloths properly used, stored.': 'Wiping cloths not properly used or stored.',
+    'Food properly labeled.': 'Food not properly labeled.',
+    'Employee cleanliness and hygiene.': 'Employee cleanliness and hygiene not maintained.',
+    KIT_PEST_PHRASE: 'Insects, rodents, and animals not present',     # CITED_PEST_ITEM_TITLES
+}
+# the blue (good retail practice) phrases, which keep their tier when a
+# closure folds every phrase into one red span
+KIT_BLUE_PHRASES = {
+    'Floors, walls or ceilings unclean or in disrepair.', 'Incorrect dishwashing or sanitizer.',
+    'Improper thawing methods.', 'Wiping cloths properly used, stored.', 'Food properly labeled.',
+    'Foods not protected from potential contamination.', KIT_PEST_PHRASE, 'Inadequate plumbing.',
+    'Food contact surfaces unclean.', 'Improper storage or use of utensils or equipment.',
+    'In-use utensils not properly stored.', 'Surfaces not properly used or easily cleanable.',
+    'Garbage, refuse not properly disposed.', 'Employee cleanliness and hygiene.',
+    'Permit not posted as required.', 'Toilet facilities inadequate or unclean.',
+    'Nonfood contact surfaces unclean.',
+}
+KIT_LEGAL_RE = re.compile(r',?\s+\b(?:LLC|L\.L\.C\.?|INC\.?|CORP\.?|CO\.)\s*$', re.I)
+# a store's departments are permits of their own ('SAFEWAY #1234 (DELI)',
+# 'QFC - BAKERY'): they share the store's id, the department goes to the
+# visit type, so the day's worst department grades it
+KIT_DEPT_RE = re.compile(r'\s*(?:\(\s*|-\s+)(GROCERY(?: AND MEAT)?|DELI|BAKERY|PRODUCE PREP|SUPERMARKET|'
+                         r'MEATS?(?: MARKET)?(?:/SEAFOOD)?|MEAT/SEAFOOD|SEAFOOD|ESPRESSO|SUSHI|RESTAURANT(?:/CAFE)?|'
+                         r'BAR|PIZZA|NO LOUNGE)\s*\)?\s*$', re.I)
+KIT_NOTE_RE = re.compile(r'\s*\((?:TRAILER|TRUCK|CART|KIOSK|SEASONAL)\)\s*$', re.I)
+
+
+class _KitBlocked(Exception):
+    pass
+
+
+def _kit_get(url):
+    """One establishment page with no cookies; connection resets are tried
+    again after a pause. Raises _KitBlocked on a refusal."""
+    last = None
+    for attempt in range(KIT_TRIES):
+        if attempt:
+            time.sleep(5 * attempt)
+        try:
+            r = requests.get(url, timeout=KIT_TIMEOUT, headers={'User-Agent': NOMINATIM_USER_AGENT})
+        except requests.RequestException as e:
+            last = e
+            continue
+        if r.status_code in (401, 403):
+            raise _KitBlocked(f'HTTP {r.status_code}')
+        page = r.text or ''
+        if r.status_code == 200 and ('GridViewAppStatus' in page or KIT_NO_SCORES_RE.search(page)):
+            if KIT_DELAY:
+                time.sleep(KIT_DELAY)
+            return page
+        last = RuntimeError(f'HTTP {r.status_code}, {len(page)} bytes, not an establishment page')
+    raise RuntimeError(f'{url.rsplit("=", 1)[-1]}: {last}')
+
+
+def _kit_name(raw):
+    name = ' '.join(html_lib.unescape(str(raw or '')).split())
+    name = KIT_NOTE_RE.sub('', name)
+    name = KIT_LEGAL_RE.sub('', name).strip(' ,')
+    name = _wm_title(name)
+    return re.sub(r"\b(Mc)([a-z])", lambda m: m.group(1) + m.group(2).upper(), name)
+
+
+def _kit_phrases(desc):
+    """The visit's cell -> (visit type, closed?, [(phrase, 'red' | 'blue')])."""
+    text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', desc or '')).split())
+    m = KIT_TYPE_RE.match(text)
+    vtype = m.group(1).upper() if m else ''
+    closed, out = False, []
+    for color, inner in KIT_SPAN_RE.findall(desc or ''):
+        span = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', inner)).split())
+        c = KIT_CLOSURE_RE.match(span)
+        if c:
+            closed = True
+            span = span[c.end():]
+            for ph in re.split(r'(?<=\.)\s+', span):
+                ph = ph.strip()
+                if ph:
+                    out.append((ph, 'blue' if ph in KIT_BLUE_PHRASES else 'red'))
+            continue
+        out.append((span, 'red' if color.lower() == 'red' else 'blue'))
+    if not closed and re.match(r'^\s*ESTABLISHMENT CLOSURE', text, re.I):
+        closed = True
+    return vtype, closed, out
+
+
+def _kit_page_rows(page):
+    """[(date 'YYYY-MM-DD', score text, cell html)]; ValueError when the page
+    names inspections that do not read."""
+    rows = KIT_ROW_RE.findall(page or '')
+    if not rows and 'GridViewAppStatus' in (page or '') and 'col-date' in page:
+        raise ValueError('inspection rows do not read')
+    out = []
+    for d, s, cell in rows:
+        m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', d.strip())
+        if not m:
+            raise ValueError(f'unreadable date {d!r}')
+        out.append((f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}',
+                    html_lib.unescape(s).strip(), cell))
+    return out
+
+
+def _kit_record(est, day, score_text, cell):
+    """(record, None) or (None, why) for one listed visit of an establishment
+    (est: the layer row, cleaned); ValueError for a visit that does not read."""
+    vtype, closed, phrases = _kit_phrases(cell)
+    kind_label = KIT_ROUTINE_TYPES.get(vtype)
+    if not kind_label and not closed:
+        return None, f'{vtype.title() or "other"} visit'
+    try:
+        score = float(score_text)
+    except ValueError:
+        score = None
+    if score is None and not closed:
+        return None, 'not scored'
+    if score is not None:
+        if not 0 <= score <= 100 or abs(score * 4 - round(score * 4)) > 1e-6:
+            raise ValueError(f'score {score_text!r} is not the district\'s quarter-point scale')
+        if score < 100 and not phrases:
+            raise ValueError(f'score {score_text} names no violation')
+        if score == 100 and phrases and not closed:
+            raise ValueError('a score of 100 names violations')
+    points = int(round((100 - score) * 4)) if score is not None else None
+    risk = max(0, 100 - points) if points is not None else VERDICT_FAIL_RISK_CAP
+    if closed:
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+    violations = []
+    for ph, color in phrases:
+        shown = KIT_PHRASE_FIXES.get(ph, ph).rstrip('.') if ph != KIT_PEST_PHRASE else KIT_PHRASE_FIXES[ph]
+        tier = 'priority' if color == 'red' else 'core'
+        violations.append([classify_violation(shown)[0], tier, shown[:LINE_TEXT_MAX]])
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    itype = kind_label or ' '.join(w.capitalize() for w in vtype.replace('INSPECTION', '').split()) or 'Inspection'
+    if est.get('dept'):
+        itype += f" ({est['dept']})"
+    rec = {
+        'name': est['name'],
+        'address': est['address'],
+        'city': est['city'],
+        'state': 'WA',
+        'zip': est['zip'],
+        'latitude': est['lat'],
+        'longitude': est['lon'],
+        'inspection_date': day,
+        'original_score': points,                 # Washington violation points (the report's TOTAL POINTS)
+        'risk_score': risk,
+        'priority_violations': pv,
+        'priority_foundation_violations': 0,
+        'core_violations': len(violations) - pv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': itype,
+        'results': 'Closed' if closed else (f'Score {score_text}' if score is not None else ''),
+        'source': KIT_SOURCE,
+        'source_url': KIT_PAGE_URL + est['id'],
+        'source_id': f"kit_{est['id']}_{day.replace('-', '')}_{re.sub(r'[^a-z]', '', itype.lower())[:24]}",
+        'metro': '',
+    }
+    if est['kind']:
+        rec['facility_kind'] = est['kind']
+    return rec, None
+
+
+def _kit_establishment(a, geometry):
+    """The layer row cleaned: dict, or (None, why) when it does not ship."""
+    est_id = ' '.join(str(a.get('EstID') or '').split())
+    ptype = ' '.join(str(a.get('Type') or '').split()).upper()
+    if ptype not in KIT_SHIP_TYPES:
+        return None, f'type {ptype or "(none)"}'
+    raw_name = ' '.join(str(a.get('EstName') or '').split())
+    dept_m = KIT_DEPT_RE.search(raw_name)
+    dept = dept_m.group(1).title() if dept_m else ''
+    if dept.upper() in ('RESTAURANT', 'RESTAURANT/CAFE', 'NO LOUNGE'):
+        dept = ''                       # the place itself, not a counter
+    name = _kit_name(raw_name[:dept_m.start()] if dept_m else raw_name)
+    street = ' '.join(f"{a.get('Street') or ''} {a.get('Address2') or ''}".split())
+    city = _wm_title(' '.join(str(a.get('City') or '').split()))
+    if not est_id or not re.fullmatch(r'[A-Za-z0-9]+', est_id) or not name or not street or not city:
+        return None, 'no id, name, street or town'
+    kind = KIT_SHIP_TYPES[ptype] or institution_kind(name, '', 'WA')
+    if not kind and (institution_excluded(name) or not _cceh_name_ships(name)):
+        return None, 'not a restaurant (by name)'
+    lon = lat = None
+    if isinstance(geometry, dict):
+        try:
+            lon, lat = float(geometry.get('x')), float(geometry.get('y'))
+        except (TypeError, ValueError):
+            lon = lat = None
+    zip_m = re.match(r'\d{5}', str(a.get('Zipcode') or '').strip())
+    return {'id': est_id, 'name': name, 'address': _wm_address(street), 'city': city,
+            'zip': zip_m.group() if zip_m else '', 'lat': lat, 'lon': lon, 'kind': kind,
+            'dept': dept}, None
+
+
+def fetch_kitsap(since_date=None, limit=None, until_date=None):
+    """Kitsap County WA: every inspection on each open establishment's page
+    (see the section comment)."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=KIT_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    elif limit:
+        since = (datetime.now() - timedelta(days=KIT_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+    else:
+        since = KIT_HISTORY_START
+    since = max(since, KIT_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {KIT_GROUP} data (since={since}"
+             + (f", until={until}" if until != '9999-12-31' else '') + f", limit={limit})")
+    if _past_deadline():
+        _set_group_status(KIT_GROUP, 'skipped', 'fetch deadline reached before the layer was read')
+        return []
+    expected = _tx_layer_count(KIT_LAYER, '1=1', KIT_GROUP)
+    try:
+        rows = _arcgis_query_all(KIT_LAYER, where='1=1', out_fields=','.join(KIT_FIELDS + ('ESRI_OID',)),
+                                 page_size=2000, strict=True,
+                                 object_id_field='ESRI_OID')
+    except Exception as e:
+        raise RuntimeError(f'{KIT_GROUP}: layer unreadable ({e}); nothing shipped') from e
+    if len(rows) < expected:
+        raise RuntimeError(f'{KIT_GROUP}: read {len(rows)} of {expected} rows; not shipping a partial layer')
+    if not limit and len(rows) < KIT_MIN_ROWS:
+        raise RuntimeError(f'{KIT_GROUP}: only {len(rows)} establishments on the layer (under {KIT_MIN_ROWS})')
+    ests, skipped = {}, collections_Counter()
+    for f in rows:
+        a = f.get('attributes') if isinstance(f, dict) else None
+        if not isinstance(a, dict) or any(k not in a for k in KIT_FIELDS):
+            raise RuntimeError(f'{KIT_GROUP}: a row lacks the layer fields {KIT_FIELDS}; the layer changed')
+        est, why = _kit_establishment(a, f.get('geometry'))
+        if est is None:
+            skipped[why] += 1
+            continue
+        ests.setdefault(est['id'], est)
+    ids = sorted(ests)
+    if limit:
+        ids = ids[:max(10, limit)]
+    log.info(f"  {KIT_GROUP}: {len(rows)} establishments on the layer, {len(ests)} of shipping types")
+
+    records, unread, blocked, newest, stopped = [], [], [], '', False
+
+    def one(est_id):
+        if blocked or _past_deadline():
+            return est_id, None, 'not read'
+        try:
+            return est_id, _kit_page_rows(_kit_get(KIT_PAGE_URL + est_id)), ''
+        except _KitBlocked as e:
+            blocked.append(str(e))
+            return est_id, None, 'blocked'
+        except (RuntimeError, ValueError) as e:
+            return est_id, None, str(e)
+
+    with ThreadPoolExecutor(max_workers=KIT_WORKERS) as pool:
+        for est_id, page_rows, err in pool.map(one, ids):
+            if page_rows is None:
+                if err in ('not read', 'blocked'):
+                    stopped = True
+                else:
+                    unread.append((est_id, err))
+                continue
+            for day, score_text, cell in page_rows:
+                if day > today:
+                    skipped['dated after today'] += 1
+                    continue
+                newest = max(newest, day)
+                if not (since <= day <= until):
+                    continue
+                try:
+                    rec, why = _kit_record(ests[est_id], day, score_text, cell)
+                except ValueError as e:
+                    unread.append((est_id, f'{day}: {e}'))
+                    continue
+                if rec is None:
+                    skipped[why] += 1
+                    continue
+                records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {KIT_GROUP}: skipped {dict(skipped)}")
+    if unread:
+        log.warning(f"  {KIT_GROUP}: {len(unread)} pages or visits unread, e.g. {unread[0][0]} {unread[0][1][:120]}")
+        for est_id, _err in unread:
+            _hold_window_start(KIT_SOURCE, since, key=f'est:{est_id}')
+    if blocked:
+        _set_group_status(KIT_GROUP, 'blocked', f'the site refused the run part way ({blocked[0]}); '
+                                                f'{len(records)} inspections read before it')
+        _hold_window_start(KIT_SOURCE, since, counted=False, key='blocked')
+    elif stopped:
+        _set_group_status(KIT_GROUP, 'skipped', 'fetch deadline reached while the establishment pages were read')
+        _hold_window_start(KIT_SOURCE, since, counted=False, key='deadline')
+    elif len(unread) >= KIT_UNREAD_ERROR_MIN:
+        _set_group_status(KIT_GROUP, 'error', f'{len(unread)} of {len(ids)} establishment pages unread '
+                                              f'({unread[0][1][:100]})')
+    truncated = bool(limit) and len(records) > limit
+    if truncated:
+        records = records[-limit:]
+    elif until == '9999-12-31' and not (blocked or stopped):
+        _note_source_lag(KIT_GROUP, newest)
+    log.info(f"{KIT_GROUP}: {len(records)} inspections (site newest {newest or 'n/a'})")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -67114,6 +67490,7 @@ def main():
             (('portercounty', 'valparaiso'), PTR_GROUP, fetch_porter_in),
     (('hendricks', 'hendrickscounty'), HNDR_GROUP, fetch_hendricks_in),
             (('floydcounty', 'newalbany'), FLOYD_GROUP, fetch_floyd_in),
+            (('kitsap', 'kitsapcounty', 'bremerton'), KIT_GROUP, fetch_kitsap),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),

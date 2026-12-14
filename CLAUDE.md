@@ -216,6 +216,9 @@ and Iowa statewide (Des Moines, Cedar Rapids, Davenport, Sioux City, Iowa
 City and every county; the state's old inspection site, frozen at
 2026-10-14, routine visits since October 2024, loaded by hand since
 2026-12-14)
+and Kitsap County WA (Bremerton, Silverdale, Port Orchard, Poulsbo,
+Bainbridge Island, Kingston; Kitsap Public Health District's own score
+pages, visits since 2024, since 2026-12-14)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5428,6 +5431,46 @@ read yet. The ones worth building next:
   a name; it now takes both words, and `_hndr_named` drops a note sentence
   that still holds 'staff <Name>'. Tests: `tests/test_floyd.py` (PDFs built in
   the form's layout, made-up places and people).
+- **Kitsap County WA posts every inspection on a public page per
+  establishment; its score is Washington's points divided by four, and
+  the site ships the points.** `fetch_kitsap` (`KIT_`, group 'Kitsap
+  County WA', slugs `kitsap` / `kitsapcounty` / `bremerton`, Sundays,
+  2026-12-14). The district's "Emoji Food Map" layer (`KIT_LAYER`, ArcGIS
+  Online, object id `ESRI_OID`) lists every OPEN establishment (1,323:
+  EstID, name, street, town, ZIP, permit type, point) with no date; each
+  establishment's page (`KIT_PAGE_URL` + EstID, a plain GET, no robots.txt)
+  lists every visit under the current owner: date, the district's score,
+  '<TYPE> INSPECTION.' and each violation as the form item's short phrase
+  in a red (high-risk) or blue (low-risk) span. "View report" posts back to
+  a PDF that names the person in charge and an e-mail: never read. The
+  score is 100 - points / 4 (a report printed TOTAL POINTS 15 over FINAL
+  SCORE 96.25; every score is a multiple of 0.25), so the points are
+  (100 - score) * 4 and ship like King's, Snohomish's and Benton-Franklin's:
+  risk 100 - points (floor 0), `original_score` the points
+  (`src/officialScore.js`); red is priority, blue core, labels only
+  (`SOURCE_TIER_SOURCES`). The district's own number is much kinder (63
+  points read 84.25): the Washington rule is kept so the state's counties
+  grade alike. An "ESTABLISHMENT CLOSURE: closed during inspection" span
+  caps at 65 ('Closed'), on any visit type; one left unscored ships at 65.
+  Routine and Probation visits ship; follow-up, complaint, illness,
+  education, pre-opening, hearing, 'Other' and attempted visits do not. A
+  score under 100 with no phrase, or 100 with phrases, leaves the page
+  unread (held; none in 1,328 sampled visits). Five phrases are the item's
+  title in the positive and ship reworded (`KIT_PHRASE_FIXES`); the pest
+  phrase ships in the registered pest wording (pest chip, no F). Permit
+  types are a whitelist (`KIT_SHIP_TYPES`): mobile units, caterers (a
+  restaurant's catering permit too: the restaurant has its own), special
+  process, warewashing and hotel permits ship nothing; school kitchens ship
+  tagged school, Head Start childcare; fuel stations, pharmacies, dollar
+  stores and the jail go by name. A store's departments are permits of
+  their own ('... (DELI)', '... - BAKERY'): `KIT_DEPT_RE` cuts the
+  department into the visit type ('Routine (Deli)'), so they share the
+  store's id. Every run reads every shipping page (about 1,000, some twenty
+  minutes at `KIT_WORKERS` 2: the host resets connections at three) and
+  ships visits since `KIT_REREAD_DAYS` (45) ago, from `KIT_HISTORY_START`
+  (2024-01-01). Trial over 405 places (2026-12-14): 1,686 inspections, A
+  1,212, B 133, C 160, F 181 (Washington's points are harsh, as in King
+  County). Tests: `tests/test_kitsap.py` (made-up pages).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

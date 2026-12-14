@@ -21,7 +21,10 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Idaho North Central (Lewiston, Moscow) | Tyler site ignores its date filter; newest visit seen 2026-06. | 2026-12-03 | 2027-01-03 |
 | Pierce County WA (Tacoma) | Accela pages give only the current score; per-inspection PDFs need an id no public page shows. | 2026-12-06 | 2027-03-06 |
 | Thurston County WA (Olympia) | List has points and deficiencies but newest row 2026-09-30. | 2026-12-03 | 2027-01-03 |
-| Kitsap County WA | ArcGIS layer has the last score but no dates. | 2026-12-03 | 2027-03-03 |
+| Skagit County WA (Mount Vernon) | No inspection reports online; records request only. | 2026-12-14 | 2027-03-14 |
+| Whatcom County WA (Bellingham) | Search shows each visit's date, type and result word only: no score and no findings. | 2026-12-14 | 2027-03-14 |
+| Newark NJ (QuickBase app) | The host's robots.txt asks ClaudeBot, GPTBot and other AI crawlers to stay out: Jordan's call. | 2026-12-14 | 2027-03-14 |
+| NE Tri-County WA (Ferry, Pend Oreille, Stevens) | EnvisionConnect site econline.netchd.org resets the TLS connection from a cloud container. | 2026-12-14 | 2027-02-14 |
 | Yakima WA | Monthly dashboard only. | 2026-12-03 | 2027-03-03 |
 | Prince George's County MD | Socrata `umjn-t2iz` has no rows after 2024-01. | 2026-12-06 | 2027-06-06 |
 | Columbus / Franklin County OH | Inspections on decadeonline.com, which refuses cloud and GitHub runners and answers 522 through the relay. Needs an ordinary network. | 2026-12-02 | 2027-02-02 |

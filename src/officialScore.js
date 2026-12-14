@@ -19,6 +19,7 @@ export const OFFICIAL_POINT_SCALES = {
   // Washington's red and blue points.
   'King County Open Data': POINTS,
   'Snohomish County Health Department': POINTS,
+  'Kitsap Public Health District': POINTS,
   'Benton-Franklin WA Health Dept': POINTS,
   'Grant County WA Health Dept': POINTS,
   'Clallam County WA Health Dept': POINTS,
