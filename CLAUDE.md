@@ -4766,6 +4766,11 @@ read yet. The ones worth building next:
   2025-02-02, 2026-12-12). Only a report that does not download holds.
   Two reports of one permit, day and
   kind are one visit filed twice, and the one the history matches ships.
+  Reports download oldest first, so a run the deadline cuts holds at the
+  oldest report it did not read and the next window starts there (in
+  facility order the cut fell on every date: the Sunday of 2026-12-13
+  re-read 13 months, hit the deadline with 2,289 left and held at the
+  window's first day again).
   An observation printed under no item heading (about 1 report in 100:
   a sink with no soap, rice cooled covered, a certificate brought in) is
   one the county's history counts under no item either: it ships whole as
