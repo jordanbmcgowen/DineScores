@@ -1519,7 +1519,13 @@ read yet. The ones worth building next:
   of the complete-or-raise read: without them schools, mobile units and
   splash pads would ship as restaurants for good. The city label stays
   `Mckinney` (plain `.title()`, the label the Plano portal's rows already
-  carry); `McKinney` would split the town.
+  carry); `McKinney` would split the town. The map server answers from two
+  instances, and on 2026-12-13 one of them answered about half the requests
+  to every layer with HTTP 200 and `{"error": {"code": 404, "message":
+  "Layer not found"}}`: `_arcgis_query_all` (`ARCGIS_PAGE_TRIES`, 6) and
+  `_dfw_hole_get` retry that answer and "Unable to complete operation."
+  (`_arcgis_transient_error`) for every ArcGIS source; any other error
+  payload still raises at once.
 - **Never disable TLS verification; ship the chain instead.** Lewisville's
   web service omits its GoDaddy G2 intermediate; `fetch_lewisville` verifies
   against `data/certs/lewisville_ca_bundle.pem` (certifi plus that public
@@ -2768,7 +2774,13 @@ read yet. The ones worth building next:
   and permit, pre-opening and change-of-ownership visits (AC_CODE COMPL /
   COO / Permit, or "Results: Permit Issued", no Points) are not
   inspections: both are left out, never held. `FL_DETAILS=0` / `SC_DETAILS=0` skip the
-  reads. Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+  reads. The report site can be down for hours while the layer reads
+  (2026-12-14: 0 of 830 reports in five hours of timeouts and failed TLS
+  handshakes, the whole fetch deadline): `SC_OUTAGE_STREAK` (30) reports in
+  a row not answered, none read between them, stop the pass, and when the
+  re-read pass finds the site down too the unread reports are held NOT
+  counted (never given up for an outage) and the group goes red as "the
+  report site was not answering". Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
 - **South Carolina's layer leaves the town blank on about four permits in
   ten; such a place takes its ZIP's town, and the table that says so must
   be there** (2026-12-12). Until then `fetch_sc` filed every place with no
