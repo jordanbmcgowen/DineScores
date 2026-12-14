@@ -339,6 +339,16 @@
    },
    "latest": "2026-12-12"
   },
+  "Davis County UT": {
+   "last_run": {
+    "at": "2026-12-14",
+    "detail": "",
+    "latest": "2026-12-11",
+    "records": 1823,
+    "status": "ok"
+   },
+   "latest": "2026-12-11"
+  },
   "Delaware": {
    "last_run": {
     "at": "2026-12-14",
@@ -1661,7 +1671,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261214T164427Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261214T172510Z_weekly.jsonl.gz",
+  "counted_notes": 8,
   "decide": [
    "hazard",
    "summary"
@@ -1672,51 +1683,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1276,
-    "regex": 4959
+    "jev": 1381,
+    "regex": 5372
    },
    "summary": {
-    "jev": 5699,
-    "regex": 536
+    "jev": 6119,
+    "regex": 634
    }
   },
-  "distinct_texts": 6176,
-  "elapsed_s": 108.5,
+  "distinct_texts": 5935,
+  "elapsed_s": 94.6,
   "f_vs_regex": {
-   "agree": 1583,
-   "jev_only": 7,
+   "agree": 1435,
+   "jev_only": 5,
    "regex_only": 0
   },
-  "lines": 6235,
-  "lines_with_judgment": 6235,
+  "lines": 6753,
+  "lines_with_judgment": 6753,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 14,
-   "hazard_not_asked": 4647,
-   "hazard_verified_alone": 246,
-   "input_tokens": 9045183,
-   "latency_max": 21.115984439849854,
-   "latency_total": 105.27770924568176,
-   "lines_asked": 6137,
-   "lines_cached": 39,
+   "hazard_changed_on_verify": 4,
+   "hazard_not_asked": 4467,
+   "hazard_verified_alone": 91,
+   "input_tokens": 8164755,
+   "latency_max": 0.28651881217956543,
+   "latency_total": 70.39559435844421,
+   "lines_asked": 5934,
+   "lines_cached": 1,
    "lines_fallback": 0,
-   "lines_judged": 6137,
+   "lines_judged": 5934,
    "mode": "decide",
-   "output_tokens": 2321640,
+   "output_tokens": 2183421,
    "questions_asked": {
     "category": 0,
-    "hazard": 1490,
-    "summary": 6137
+    "hazard": 1467,
+    "summary": 5934
    },
    "request_failures": 0,
-   "requests": 758
+   "requests": 586
   },
   "record_errors": 0,
-  "records": 2913,
-  "records_with_violations": 1590,
+  "records": 1823,
+  "records_with_violations": 1440,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2639,6 +2650,10 @@
   },
   "DataSF": {
    "group": "SF",
+   "latest": "2026-12-11"
+  },
+  "Davis County Health Department (UT)": {
+   "group": "Davis County UT",
    "latest": "2026-12-11"
   },
   "De Pere Health Department (WI)": {
