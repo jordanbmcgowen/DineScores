@@ -1536,6 +1536,19 @@
    },
    "latest": "2026-09-30"
   },
+  "Tippecanoe County IN": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-14",
+    "detail": "0 establishments and 7 visits unread",
+    "fail_streak": 1,
+    "latest": "2026-12-04",
+    "records": 1755,
+    "status": "error"
+   },
+   "latest": "2025-10-26"
+  },
   "University Park TX": {
    "last_run": {
     "at": "2026-12-14",
@@ -1671,7 +1684,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261214T181205Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261214T182918Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1682,51 +1695,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1414,
-    "regex": 15142
+    "jev": 543,
+    "regex": 2349
    },
    "summary": {
-    "jev": 15131,
-    "regex": 1425
+    "jev": 2565,
+    "regex": 327
    }
   },
-  "distinct_texts": 15564,
-  "elapsed_s": 173.2,
+  "distinct_texts": 2762,
+  "elapsed_s": 69.2,
   "f_vs_regex": {
-   "agree": 3084,
-   "jev_only": 10,
+   "agree": 1033,
+   "jev_only": 0,
    "regex_only": 1
   },
-  "lines": 16556,
-  "lines_with_judgment": 16556,
+  "lines": 2892,
+  "lines_with_judgment": 2892,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 7,
-   "hazard_not_asked": 13834,
-   "hazard_verified_alone": 284,
-   "input_tokens": 19233283,
-   "latency_max": 4.79310154914856,
-   "latency_total": 326.85881757736206,
-   "lines_asked": 15388,
-   "lines_cached": 176,
+   "hazard_changed_on_verify": 3,
+   "hazard_not_asked": 2196,
+   "hazard_verified_alone": 43,
+   "input_tokens": 3682221,
+   "latency_max": 2.916315793991089,
+   "latency_total": 54.55427145957947,
+   "lines_asked": 2762,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 15388,
+   "lines_judged": 2762,
    "mode": "decide",
-   "output_tokens": 5500005,
+   "output_tokens": 1008183,
    "questions_asked": {
     "category": 0,
-    "hazard": 1554,
-    "summary": 15388
+    "hazard": 566,
+    "summary": 2762
    },
    "request_failures": 0,
-   "requests": 1567
+   "requests": 274
   },
   "record_errors": 0,
-  "records": 3661,
-  "records_with_violations": 3095,
+  "records": 1755,
+  "records_with_violations": 1034,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -6718,6 +6731,22 @@
   "Tillamook County OR Health Dept": {
    "group": "MHD Oregon counties",
    "latest": "2026-11-24"
+  },
+  "Tippecanoe County Health Department (IN)": {
+   "group": "Tippecanoe County IN",
+   "hold": {
+    "date": "2025-10-27",
+    "failures": {
+     "2025-10-27|103657": 1,
+     "2025-10-28|103673": 1,
+     "2025-10-30|103697": 1,
+     "2025-11-06|103741": 1,
+     "2025-12-11|103920": 1,
+     "2026-04-29|107687": 1,
+     "2026-06-01|107849": 1
+    }
+   },
+   "latest": "2025-10-26"
   },
   "Town of Flower Mound Environmental Health Services": {
    "group": "Flower Mound TX",
