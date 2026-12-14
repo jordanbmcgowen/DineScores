@@ -196,6 +196,10 @@ since July 2025, since 2026-12-14; not Purdue's dining halls, which the
 university inspects)
 and Vanderburgh County IN (Evansville; the Health Department's weekly
 report PDFs, visits since September 2026, since 2026-12-14)
+and Monmouth County NJ (Middletown, Howell, Asbury Park, Red Bank,
+Marlboro, Neptune, Hazlet, Holmdel; the 35 towns the county Health
+Department inspects, from each place's newest report PDF, since
+2026-12-14)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4998,6 +5002,99 @@ read yet. The ones worth building next:
   C 3: two by score, one dead-pest cap), 31 school, hospital, child care or
   care home kitchens; 57 left out by name and 12 opening approvals. Tests:
   `tests/test_vanderburgh.py` (synthetic PDFs, made-up places).
+- **Monmouth County NJ lists each place's newest visit, and its report is a
+  PDF form whose entries are all in form fields; a place whose report is a
+  scan ships on the county's rating alone.** `fetch_monmouth` (`MONM_`,
+  group 'Monmouth County NJ', slugs `monmouth` / `monmouthnj`, Sundays,
+  2026-12-14) reads the county Health Department's search page
+  (mcapps.co.monmouth.nj.us/HealthDept/RestaurantInspection.aspx, ASP.NET
+  WebForms, no robots.txt). A search of every town answers nothing, so a run
+  posts each of the page's 54 town options, one a second (35 list rows; the
+  other towns, Long Branch, Freehold, Wall, Manalapan and more, have their
+  own departments and answer "No results found."); under `MONM_MIN_ROWS`
+  (2,000) establishments or `MONM_MIN_TOWNS` (28) towns raises, a town page
+  whose layout does not read raises, a refused list is 'blocked'. A row is
+  the name, street, the date and rating of the place's NEWEST visit
+  (Satisfactory, Conditionally Satisfactory, Unsatisfactory or
+  "Incomplete") and a link to `SansReports/<id>/report.pdf`: the id is the
+  ESTABLISHMENT's and the county replaces the file at each later report, so
+  the source is a snapshot and history builds from the runs. The file is
+  asked for with If-Modified-Since (`MONM_MODIFIED_MARGIN_DAYS`, 10, before
+  the window), so a week downloads only the new reports. **The report is New
+  Jersey's form F-35 as a fillable PDF and nothing the inspector entered is
+  in the page text**: `_pdf_form_fields` (the Monmouth section's own reader;
+  the shared PDF helpers are untouched) follows the file's cross-reference
+  chain (saved forms are rewritten with object streams and PNG-predicted
+  xref streams) and reads only fields a page shows; hidden fields (the
+  owner's name and contact) are never read. `scripts/source_qa.py`'s
+  `pdf_text` reads the same shown values, or every line read "not in
+  source". Four shapes (`_monm_report`): the full form with its 52-item grid
+  (two in three), a one-page form with the remarks and no grid, a narrative
+  form of free-text rows, and a scan or flattened print with no field (one
+  in five); a pool form (the bathing code, pH and chlorine fields) ships
+  nothing, nor does a pre-operational visit. No score is published: each
+  form item marked OUT, or written up in the remarks, counts once at the
+  usual tier of the FDA form item it stands for (Camden County's
+  `CAM_ITEM_FDA` / `_cam_item_tier`; plumbing core unless the words name
+  backflow), 100 - 5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`), capped by the
+  county's rating (Conditionally Satisfactory 79, Unsatisfactory 65, as
+  Camden). A remark is three cells (item, N.J.A.C. 8:24 section, words) that
+  inspectors fill every way: a section alone takes its item from
+  `MONM_CITE_ITEMS` (counted on the county's own reports that number both),
+  else `MONM_SECTION_ITEMS`; a row keyed by neither is a note. A line is
+  'NN: <the inspector's words>' plus "Corrected on site." / "Repeat
+  violation." from the COS box or the typed marks; a cited item with no
+  words ships its plain title (`MONM_ITEM_TITLES`; the pest item in the
+  registered wording, item 47 as 'Wastewater properly disposed'). The
+  county's standard sentences (placard, summons and re-inspection warnings,
+  `MONM_BOILER_RE`), area headings, legends, signatures, e-mail addresses,
+  phone numbers and people's names never ship; a certificate holder's row
+  ships as `MONM_CERT_LINE` without the name. **Pest words inside a
+  negation or an entry route are written 'pests'**: "No evidence of insect
+  or rodent activity was observed" is on hundreds of reports and the text
+  rule reads it as a pest finding (556 false pest flags before this), so inside
+  such a clause, typing slips included (`MONM_FUZZY_CUTOFF`), and inside a
+  way in or a food source ("gap ... large enough to allow rodent entry",
+  "potential roach food source") the pests named are written 'pests'; a
+  sentence that reports anything seen of a pest is left as written. Known
+  residuals (2026-12-14): a few misspelled negations and "have not
+  observed ... roaches" wordings still read as findings, which Jev decides.
+  **Scan-only places** (owner decision 2026-12-14): a visit whose report
+  cannot be read (a scan, a form the reader does not know, no file) ships on
+  the list's rating alone (`MONM_VERDICT_ONLY`), at the middle of the band
+  it reads as (`MONM_VERDICT_SCORE`: Satisfactory 95, Conditionally
+  Satisfactory 75, Unsatisfactory 65), with no line, linked to the file or,
+  when the file is another visit's, to the search page (`SEARCH_PAGES`);
+  the card, the restaurant page and `/api/v1` say so on every Monmouth place
+  (`src/sourceNotes.js`). `_monm_plan` decides what a row and its file stand
+  for: a report within `MONM_DATE_SLACK_DAYS` (7) of the listed day is the
+  listed visit (the worse of the two ratings), an earlier report in a file
+  written after the listed day is the listed entry under its own day, an
+  older or a later report ships as itself beside the listed visit on its
+  rating, and a listed visit with no report of its own waits
+  `MONM_GRACE_DAYS` (14) before shipping on its rating. The source's
+  freshness entry remembers the reports shipped whole (`detailed`, by day,
+  `MONM_MEMORY_DAYS` 75), so a file later replaced by a scan never turns a
+  graded visit back into its rating. The town is the list's town; the ZIP
+  the report's, else the town's one ZIP (`MONM_TOWN_ZIPS`, with
+  `MONM_TOWN_ALT_ZIPS` for the post offices next door; townships that span
+  several ZIPs have none). The list has no type: notes typed into a name
+  ('(Summer)', '(2x/yr ...)') are cut, the racetrack's stands, P.O. boxes,
+  school and league stands, swim clubs, camps, trucks, shops, pharmacies
+  and fuel stations go by name or address, liquor stores, fire houses,
+  congregations and community centres unless a food word or a kind is
+  named; schools, child care, hospitals and care homes ship tagged
+  (`MONM_KINDS`). A report that answers no file ships the rating after the
+  grace days; one that does not download holds its listed day;
+  `MONM_OUTAGE_MIN` (12) requests failing in a row, the deadline or a block
+  hold the window start, not counted. Every run ships `MONM_REREAD_DAYS`
+  (35) back, from `MONM_HISTORY_START` (2025-01-01). No point (geocoded),
+  `metro` ''. Trial over the whole site's files (list of 2026-12-13): 2,343
+  inspections at 2,261 places; 1,839 graded on their reports (A 1,622, B
+  171, C 44, F 2) and 504 on the rating alone at 422 places (A 461, C 43);
+  247 school, child care, hospital and care kitchens; a weekly run after it
+  downloaded 351 files and shipped 235. Tests: `tests/test_monmouth.py`
+  (PDF forms and pages built in the site's layout, made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

@@ -19,6 +19,12 @@ test('Suffolk County says it posts no clean visits, in either record shape', () 
   assert.equal(sourceNote({ source: ' Suffolk County Department of Health Services ' }), note);
 });
 
+test('Monmouth County says its scanned reports are graded on the county rating', () => {
+  const note = sourceNote({ src: 'Monmouth County NJ Health Department' });
+  assert.match(note, /scanned image/);
+  assert.match(note, /Satisfactory reads as an A, Conditionally Satisfactory as a C/);
+});
+
 test('other sources, and nothing, have no note', () => {
   assert.equal(sourceNote({ src: 'NYC Open Data' }), null);
   assert.equal(sourceNote({ src: 'toString' }), null);
