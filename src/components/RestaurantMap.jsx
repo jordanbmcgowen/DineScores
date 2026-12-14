@@ -276,8 +276,11 @@ function createDonutChart(props, dark, minR) {
  *   - `flyTo` ({lng, lat, zoom, key}) centers the camera once per key — used
  *     to open on the user's own location. When it arrives before the first
  *     fit, it wins over that initial nationwide framing.
- * `onViewportChange({ zoom, bounds })` fires (debounced) after the user pans or
- * zooms, so the parent can lazy-load whatever is now in view.
+ * `onViewportChange({ zoom, bounds, center })` fires (debounced) after the
+ * user pans or zooms, and once when the map loads, so the parent can
+ * lazy-load whatever is now in view and remember the view.
+ * `initialView` ({ center, zoom }, read once) opens the map there instead of
+ * the nationwide view, and the first fit is skipped.
  * `onGeolocate({ lat, lng })` fires when the GPS button gets a fix (the
  * control moves the camera itself; the parent just learns the position).
  * `onGeolocateError(kind)` fires when a tap on it found no location
@@ -295,6 +298,7 @@ export default function RestaurantMap({
   restaurants, onMarkerClick, onBackgroundClick, onStackClick, onViewportChange,
   fitSignal, fitBox = null, narrowSignal, flyTo, selectedId, dark = false,
   onGeolocate, onGeolocateError, userPos, cells = null, locateRef = null,
+  initialView = null,
 }) {
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
@@ -322,6 +326,7 @@ export default function RestaurantMap({
   const didInitialFitRef = useRef(false);
   const fitDoneRef = useRef(undefined); // the fitSignal the fit effect last ran for
   const narrowInitRef = useRef(true);
+  const initialViewRef = useRef(initialView); // read once, at creation
   restaurantsRef.current = restaurants;
   onViewportChangeRef.current = onViewportChange;
 
@@ -329,11 +334,15 @@ export default function RestaurantMap({
   useEffect(() => {
     if (mapRef.current) return;
 
+    // A view restored from this tab (src/mapSession.js) opens where the
+    // user left, and the first fit is skipped as if GPS had centered it.
+    const start = initialViewRef.current;
+    if (start) gpsCenteredRef.current = true;
     const map = new maplibregl.Map({
       container: mapContainer.current,
       style: basemapStyle(darkRef.current),
-      center: [-96.9, 36.5],
-      zoom: 4,
+      center: start ? start.center : [-96.9, 36.5],
+      zoom: start ? start.zoom : 4,
       maxZoom: MAP_MAX_ZOOM,
       attributionControl: { compact: true },
     });
@@ -399,14 +408,19 @@ export default function RestaurantMap({
       };
     };
     let moveTimer;
+    const reportView = () => {
+      const cb = onViewportChangeRef.current;
+      if (!cb) return;
+      const c = map.getCenter();
+      cb({ zoom: map.getZoom(), bounds: visibleBounds(), center: [c.lng, c.lat] });
+    };
     map.on('moveend', () => {
       clearTimeout(moveTimer);
-      moveTimer = setTimeout(() => {
-        const cb = onViewportChangeRef.current;
-        if (!cb) return;
-        cb({ zoom: map.getZoom(), bounds: visibleBounds() });
-      }, 350);
+      moveTimer = setTimeout(reportView, 350);
     });
+    // The opening view counts too: a restored view loads its area without
+    // waiting for the first pan.
+    map.on('load', () => { clearTimeout(moveTimer); moveTimer = setTimeout(reportView, 0); });
 
     mapRef.current = map;
     if (typeof window !== 'undefined') window.__dsMap = map; // support/debug handle

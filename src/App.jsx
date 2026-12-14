@@ -23,6 +23,7 @@ import { reopenedLabel } from './reopened.js';
 import { facilityKindLabel } from './facilityKind.js';
 import { track, setUserProperties, restaurantParams, cleanSearchTerm, deepLinkVia } from './analytics.js';
 import { formatInspectionDate } from './datePrecision.js';
+import { readMapSession, writeMapSession, reportIdFromHash } from './mapSession.js';
 
 // A picked city or metro with fewer pins loaded than this is framed again
 // once its roster arrives from D1
@@ -39,7 +40,30 @@ const LOCATE_MESSAGES = {
   unsupported: "This browser can't share your location.",
 };
 
+// sessionStorage, or null where the browser blocks it
+const tabStorage = () => {
+  try { return window.sessionStorage; } catch { return null; }
+};
+
+// What this tab's map was showing a moment ago (mapSession.js), read once per
+// page load. A report link to another restaurant than the one open then
+// (another site's link, the restaurant page's "Open on the map") starts
+// fresh at that restaurant instead.
+function restoredMapView() {
+  if (typeof window === 'undefined') return null;
+  const saved = readMapSession(tabStorage());
+  if (!saved) return null;
+  const linked = reportIdFromHash(window.location.hash);
+  if (linked && linked !== saved.report) return null;
+  return saved;
+}
+
 export default function App() {
+  // Back from another page (or a reload) restores the view, filters and
+  // search the user left, not the default view (owner, 2026-12-14)
+  const restoredRef = useRef(undefined);
+  if (restoredRef.current === undefined) restoredRef.current = restoredMapView();
+  const restored = restoredRef.current;
   const [allData, setAllData] = useState([]);
   // The pool behind `allData`: the embedded records first, then whatever was
   // loaded on demand, oldest first. Merges and trims work on this ref so two
@@ -52,8 +76,8 @@ export default function App() {
   const [sourceAreas, setSourceAreas] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [searchTerm, setSearchTerm] = useState(() => restored?.q || '');
+  const [debouncedSearch, setDebouncedSearch] = useState(() => restored?.q || '');
   // `preview` is the restaurant picked on the map or list (its pin keeps a
   // halo); `selectedRestaurant` is the full-report modal, which every pick
   // opens at once. Closing the report clears both.
@@ -70,19 +94,20 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   // Default ordering: most recent inspections; upgraded to nearest-first the
   // moment a GPS fix lands (unless the user has picked a sort themselves).
-  const [sortBy, setSortBy] = useState('date-desc');
-  const sortTouchedRef = useRef(false);
+  const [sortBy, setSortBy] = useState(() => restored?.sort || 'date-desc');
+  const sortTouchedRef = useRef(!!(restored?.sort && restored.sortTouched));
 
   // Filters
-  const [cityFilter, setCityFilter] = useState('all');
+  const [cityFilter, setCityFilter] = useState(() => restored?.area.city || 'all');
   // The picked city's state ('TX'), so Arlington TX is not Arlington VA;
   // null for a city of the loaded records with no state
-  const [cityStateFilter, setCityStateFilter] = useState(null);
-  const [metroFilter, setMetroFilter] = useState(null);
+  const [cityStateFilter, setCityStateFilter] = useState(() => (restored?.area.city ? restored.area.state : null));
+  const [metroFilter, setMetroFilter] = useState(() => restored?.area.metro || null);
   // A named area that is not a city in the data (Seaside, WaterColor, ...):
   // a place id from places.js, matched on coordinates. Mutually exclusive
   // with city/metro, like city is with metro.
-  const [placeFilter, setPlaceFilter] = useState(null);
+  const [placeFilter, setPlaceFilter] = useState(
+    () => (restored?.area.place && PLACE_BY_ID[restored.area.place] ? restored.area.place : null));
   const activePlace = placeFilter ? PLACE_BY_ID[placeFilter] || null : null;
   // The selected city's key in loadedAreasRef ('c:<city>|<state>')
   const cityKey = cityFilter !== 'all' ? `c:${cityFilter}|${cityStateFilter || ''}` : null;
@@ -91,8 +116,8 @@ export default function App() {
   const [fitKey, setFitKey] = useState(0);
   // The database's city index (/api/cities), what the search box offers
   const [cityIndex, setCityIndex] = useState(null);
-  const [gradeFilter, setGradeFilter] = useState([]);
-  const [infractionFilter, setInfractionFilter] = useState([]);
+  const [gradeFilter, setGradeFilter] = useState(() => restored?.grades || []);
+  const [infractionFilter, setInfractionFilter] = useState(() => restored?.issues || []);
 
   // Progressive loading from the D1 API when it is reachable
   const [mapView, setMapView] = useState(null); // { zoom, bounds:{w,s,e,n} }
@@ -131,7 +156,11 @@ export default function App() {
   // now, so a location fix that lands later must not fly it back to them
   // (owner, 2026-12-11: an iPhone's first fix can take seconds, and picking
   // Austin from Dallas ended on Dallas). The GPS button still moves it.
-  const areaPickedRef = useRef(false);
+  // A restored view counts too: the user left the map there.
+  const areaPickedRef = useRef(!!restored);
+  // A restored area keeps the restored camera: its roster arriving must not
+  // re-frame it (cleared by the next area pick)
+  const keepRestoredViewRef = useRef(!!restored);
   // The on-open location ask: 'asking', 'found', or 'failed' (denied, no fix,
   // or no answer at all), which offers "Show restaurants near me" instead
   const [openLocate, setOpenLocate] = useState('asking');
@@ -182,7 +211,8 @@ export default function App() {
   }, [searchTerm]);
   // Analytics: one 'search' per settled term (typing paused 1.5 s), so a
   // word typed letter by letter is one search, not seven.
-  const lastTrackedSearchRef = useRef('');
+  // (a search restored from this tab's last view was already counted)
+  const lastTrackedSearchRef = useRef(restored?.q ? cleanSearchTerm(restored.q) || '' : '');
   useEffect(() => {
     const term = cleanSearchTerm(searchTerm);
     if (!term || term === lastTrackedSearchRef.current) return;
@@ -538,7 +568,9 @@ export default function App() {
       mergeRecords(records);
       setLoadingArea(prev => (prev === label ? null : prev));
       if (records.length === 0) loadedAreasRef.current.delete(key); // allow retry
-      else if (held < REFRAME_BELOW && poolUseRef.current.areaKey === key) setFitKey(k => k + 1);
+      else if (held < REFRAME_BELOW && poolUseRef.current.areaKey === key && !keepRestoredViewRef.current) {
+        setFitKey(k => k + 1);
+      }
     }).catch(() => {
       loadedAreasRef.current.delete(key);
       setLoadingArea(prev => (prev === label ? null : prev));
@@ -573,21 +605,23 @@ export default function App() {
   }, [commitPool]);
 
   // Shareable deep link: #r/<id> opens that restaurant's full report on load
-  // (fetched from the API when it isn't in the embedded dataset).
+  // (fetched from the API when it isn't in the embedded dataset). The report
+  // the user had open before a reload or Back opens where the map was left.
   function openDeepLink(seeded) {
-    const m = window.location.hash.match(/^#r\/([a-f0-9]{16})$/);
-    if (!m) return;
+    const id = reportIdFromHash(window.location.hash);
+    if (!id) return;
+    const sameAsRestored = restored?.report === id;
     const openRec = (rec) => {
       setPreview(rec);
       setSelectedRestaurant(rec);
       track('view_report', { ...restaurantParams(rec), via: deepLinkVia(document.referrer, window.location.host) });
-      if (rec.lt && rec.ln) setFlyTo({ lng: rec.ln, lat: rec.lt, zoom: 16, key: Date.now() });
+      if (rec.lt && rec.ln && !sameAsRestored) setFlyTo({ lng: rec.ln, lat: rec.lt, zoom: 16, key: Date.now() });
     };
-    const rec = seeded.find(x => x.i === m[1]);
+    const rec = seeded.find(x => x.i === id);
     if (rec) {
       openRec(rec);
     } else {
-      fetchRestaurantDetail(m[1]).then(full => {
+      fetchRestaurantDetail(id).then(full => {
         if (!full) return;
         const vetted = ensureVettedFields(full);
         mergeRecords([vetted]);
@@ -596,20 +630,94 @@ export default function App() {
     }
   }
 
-  // Keep the URL in sync with the open report, so the address bar is always
-  // copy-pasteable. Cleared when the report closes.
+  // The open report is a page of its own in the browser's history: opening
+  // one adds an entry (#r/<id>, copy-pasteable), so the phone's Back button
+  // or swipe closes the report and leaves the map, its zoom, filters and
+  // list exactly as they were (owner, 2026-12-14: Back used to leave the
+  // site, and coming back started over). Until then the hash was swapped in
+  // place and Back skipped past the map.
+  const reportEntryRef = useRef(false); // the current #r/ entry is one we added
+  const hadReportRef = useRef(false);
   useEffect(() => {
-    if (selectedRestaurant?.i) {
-      window.history.replaceState(null, '', `#r/${selectedRestaurant.i}`);
-    } else if (window.location.hash.startsWith('#r/')) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    const id = selectedRestaurant?.i;
+    const shown = reportIdFromHash(window.location.hash);
+    // Until a report has been open, a #r/ link is still being opened
+    // (openDeepLink, after the data loads): leave it
+    if (!id && !hadReportRef.current) return;
+    hadReportRef.current = true;
+    if (id) {
+      if (shown === id) return; // opened from the link itself, or by Forward
+      const url = `${window.location.pathname}${window.location.search}#r/${id}`;
+      if (reportEntryRef.current || shown) {
+        window.history.replaceState({ dsReport: id }, '', url); // one report replaces another
+      } else {
+        window.history.pushState({ dsReport: id }, '', url);
+        reportEntryRef.current = true;
+      }
+    } else if (shown) {
+      if (reportEntryRef.current) {
+        reportEntryRef.current = false;
+        window.history.back(); // drop the report's entry: Forward can reopen it
+      } else {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
     }
   }, [selectedRestaurant]);
 
+  // Back (or Forward) moved between the map and a report
+  useEffect(() => {
+    const onPop = () => {
+      const id = reportIdFromHash(window.location.hash);
+      if (!id) {
+        reportEntryRef.current = false;
+        setSelectedRestaurant(null);
+        setPreview(null);
+        return;
+      }
+      const rec = poolRef.current.find(x => x.i === id);
+      if (!rec) return;
+      reportEntryRef.current = true;
+      setPreview(rec);
+      setSelectedRestaurant(prev => (prev?.i === id ? prev : rec));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Remember this tab's view (camera, filters, search, area, sort, open
+  // card) in sessionStorage, so a reload, or coming back from a restaurant
+  // page or another site, lands where the user left (owner, 2026-12-14).
+  // It stays on the device, ends with the tab and is never sent anywhere.
+  useEffect(() => {
+    if (!mapView?.center) return;
+    writeMapSession(tabStorage(), {
+      center: mapView.center,
+      zoom: mapView.zoom,
+      grades: gradeFilter,
+      issues: infractionFilter,
+      area: {
+        city: cityFilter !== 'all' ? cityFilter : null,
+        state: cityFilter !== 'all' ? cityStateFilter : null,
+        metro: metroFilter,
+        place: placeFilter,
+      },
+      sort: sortBy,
+      sortTouched: sortTouchedRef.current,
+      q: debouncedSearch,
+      report: selectedRestaurant?.i || null,
+    });
+  }, [mapView, gradeFilter, infractionFilter, cityFilter, cityStateFilter,
+      metroFilter, placeFilter, sortBy, debouncedSearch, selectedRestaurant]);
+
+  const closeReport = useCallback(() => {
+    setSelectedRestaurant(null);
+    setPreview(null);
+  }, []);
+
   // Viewport changed: remember it, and (when zoomed in) lazy-load its records.
-  const handleViewportChange = useCallback(({ zoom, bounds }) => {
-    setMapView({ zoom, bounds });
-    mapViewRef.current = { zoom, bounds };
+  const handleViewportChange = useCallback(({ zoom, bounds, center }) => {
+    setMapView({ zoom, bounds, center });
+    mapViewRef.current = { zoom, bounds, center };
     if (!apiAvailableRef.current || zoom < VIEWPORT_ZOOM) return;
 
     // Pad the box ~18% so small pans don't re-fetch
@@ -732,6 +840,7 @@ export default function App() {
     setPlaceFilter(opt.place || null);
     setFitKey(k => k + 1);
     areaPickedRef.current = true;
+    keepRestoredViewRef.current = false;
     // The pick clears the search text: clear the debounced copy in the same
     // render, so the narrow effect does not run 300 ms later, mid-fit, and
     // pull the camera back toward where it started
@@ -938,7 +1047,8 @@ export default function App() {
   const handleMarkerClick = useCallback((restaurant) => {
     track('select_restaurant', { ...restaurantParams(restaurant), via: 'map' });
     setPreview(restaurant);
-    setSheetCollapseKey(k => k + 1); // free up the map on mobile
+    // The sheet stays as it was: closing the card returns to the same list
+    // and map (owner, 2026-12-14: opening a place reset the page).
     openReport(restaurant, 'map');
   }, [openReport]);
 
@@ -957,15 +1067,33 @@ export default function App() {
     setSheetExpandKey(k => k + 1);
   }, []);
 
-  // List card / search suggestion → full report + glide the camera there
+  // List card / search suggestion → full report. A search pick glides the
+  // camera there; a list pick leaves the map and the sheet where they are
+  // (`fly: 'ifHidden'` moves only when the place is off screen), so closing
+  // the card goes straight back to the same list (owner, 2026-12-14).
   const focusRestaurant = useCallback((restaurant, { fly = true, via = 'list' } = {}) => {
     const rec = ensureVettedFields(restaurant);
     track('select_restaurant', { ...restaurantParams(rec), via });
     mergeRecords([rec]); // no-op if already loaded
     setPreview(rec);
-    setSheetCollapseKey(k => k + 1);
     openReport(rec, via);
+    if (fly === 'ifHidden') {
+      const b = mapViewRef.current?.bounds;
+      const inView = !b || !rec.lt || !rec.ln
+        || (rec.lt >= b.s && rec.lt <= b.n && rec.ln >= b.w && rec.ln <= b.e);
+      if (!inView) {
+        setFlyTo(() => ({
+          lng: rec.ln, lat: rec.lt,
+          zoom: Math.max(15, mapViewRef.current?.zoom || 0),
+          key: Date.now(),
+        }));
+      }
+      return;
+    }
     if (fly && rec.lt && rec.ln) {
+      // A search or alert pick moves the map: lower the sheet so the place
+      // shows when the card closes.
+      setSheetCollapseKey(k => k + 1);
       // Deep enough that only same-address stacks remain grouped; a target
       // inside such a stack stays in its counted donut (the report
       // identifies it), otherwise it shows individually with a halo.
@@ -1106,6 +1234,7 @@ export default function App() {
           userPos={userPos}
           cells={shownCells}
           locateRef={locateRef}
+          initialView={restored ? { center: restored.center, zoom: restored.zoom } : null}
         />
       </div>
 
@@ -1186,7 +1315,7 @@ export default function App() {
               key={r.i}
               restaurant={r}
               formatDate={formatDate}
-              onClick={() => focusRestaurant(r, { fly: !stack })}
+              onClick={() => focusRestaurant(r, { fly: stack ? false : 'ifHidden' })}
               selected={preview?.i === r.i || selectedRestaurant?.i === r.i}
             />
           ))}
@@ -1222,7 +1351,7 @@ export default function App() {
             key={r.i}
             restaurant={r}
             formatDate={formatDate}
-            onClick={() => focusRestaurant(r, { fly: !stack })}
+            onClick={() => focusRestaurant(r, { fly: stack ? false : 'ifHidden' })}
             selected={preview?.i === r.i}
           />
         ))}
@@ -1245,7 +1374,7 @@ export default function App() {
       {selectedRestaurant && (
         <InspectionModal
           restaurant={selectedRestaurant}
-          onClose={() => { setSelectedRestaurant(null); setPreview(null); }}
+          onClose={closeReport}
           formatDate={formatDate}
           onUpgrade={upgradeRecord}
           sourceAreas={sourceAreas}

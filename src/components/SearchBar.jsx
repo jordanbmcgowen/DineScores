@@ -106,8 +106,10 @@ export default function SearchBar({
       // Drop a phone's keyboard so the map shows the area just picked
       inputRef.current?.blur();
     } else {
-      onChange(item.r.n || '');
+      // The typed words stay in the box (owner, 2026-12-14): closing the
+      // card returns to the same search, one tap from its other matches.
       onPickRestaurant(item.r);
+      inputRef.current?.blur();
     }
   };
 

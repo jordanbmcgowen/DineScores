@@ -405,6 +405,25 @@ Cloudflare Pages builds on deploy, serves public/
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.
+  **Opening a restaurant never resets the map, and Back closes it**
+  (owner, 2026-12-14: "whenever you click into one of the restaurants, it
+  goes back to the default page"). A list pick no longer flies to street
+  level or collapses the phone sheet: the camera moves only when the place
+  is off screen (`focusRestaurant(..., { fly: 'ifHidden' })`); a search pick
+  or the at-restaurant alert still flies in. A marker tap leaves the sheet
+  as it is. An open card is a history entry: opening pushes `#r/<id>`
+  (`pushState`, `{dsReport}`), closing goes `history.back()` when the entry
+  is ours, and a `popstate` with no hash closes the card (Forward reopens
+  it), so a phone's Back swipe returns to the same map, list and scroll
+  instead of leaving the site. Until then the hash was `replaceState`d.
+  The camera, grade and issue filters, picked area, sort, typed search and
+  open card are kept in sessionStorage (`src/mapSession.js`,
+  `ds-map-view`, 30 minutes, `node tests/test_map_session.mjs`) and restored
+  on a reload or a return from a `/restaurant/` page; a `#r/` link to
+  another place wins over it. The restored camera skips the GPS start
+  (`initialView` on `RestaurantMap`) and the on-open fix only moves the
+  blue dot. Nothing leaves the tab; /privacy/ says so. Picking a restaurant
+  in the search box keeps the typed words (it replaced them with the name).
   **There is no city dropdown** (owner, 2026-12-11): a city, metro or place
   is picked by typing it into the search box (`src/areaSearch.js`, `node
   tests/test_area_search.mjs`). It offers every city of the city index
@@ -6899,7 +6918,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.
