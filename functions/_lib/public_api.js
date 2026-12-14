@@ -22,6 +22,7 @@ import { facilityKind } from '../../src/facilityKind.js';
 import { officialScoreKind } from '../../src/officialScore.js';
 import { isSearchPage } from '../../src/officialLink.js';
 import { datePrecision } from '../../src/datePrecision.js';
+import { sourceNote } from '../../src/sourceNotes.js';
 import { parseJson } from '../api/_utils.js';
 
 export const API_VERSION = '1.0.0';
@@ -211,6 +212,9 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     // data record; 'search': only a department search page or dataset, where
     // the restaurant still has to be looked up (src/officialLink.js)
     official_report_kind: row.source_url ? (isSearchPage(row.source_url) ? 'search' : 'record') : null,
+    // How the department publishes, where that changes how its grades read
+    // (Suffolk County posts no clean visits; src/sourceNotes.js), else null
+    source_note: sourceNote(row),
     dinescores_url: SITE + path,
     map_url: `${SITE}/#r/${row.id}`,
   };

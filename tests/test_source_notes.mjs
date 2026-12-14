@@ -1,0 +1,44 @@
+// node tests/test_source_notes.mjs
+// A note on how a health department publishes (src/sourceNotes.js), shown on
+// the card, the restaurant page and /api/v1.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { SOURCE_NOTES, sourceNote } from '../src/sourceNotes.js';
+
+let failed = 0;
+function test(name, fn) {
+  try { fn(); console.log(`ok - ${name}`); }
+  catch (e) { failed++; console.error(`not ok - ${name}\n  ${e.stack}`); }
+}
+
+const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+test('Suffolk County says it posts no clean visits, in either record shape', () => {
+  const note = sourceNote({ src: 'Suffolk County Department of Health Services' });
+  assert.match(note, /only the inspections that found a violation/);
+  assert.equal(sourceNote({ source: ' Suffolk County Department of Health Services ' }), note);
+});
+
+test('other sources, and nothing, have no note', () => {
+  assert.equal(sourceNote({ src: 'NYC Open Data' }), null);
+  assert.equal(sourceNote({ src: 'toString' }), null);
+  assert.equal(sourceNote({}), null);
+  assert.equal(sourceNote(null), null);
+});
+
+test('every label is the pipeline source label, and every note is plain text', () => {
+  const pipeline = read('../dinescores_pipeline.py');
+  for (const [label, note] of Object.entries(SOURCE_NOTES)) {
+    assert.ok(pipeline.includes(`'${label}'`), label);
+    assert.doesNotMatch(note, /[<>—]/, label);
+  }
+});
+
+test('the card, the restaurant page and the public API show it', () => {
+  assert.match(read('../src/components/InspectionModal.jsx'), /sourceNote\(/);
+  assert.match(read('../functions/restaurant/[slug].js'), /sourceNote\(/);
+  assert.match(read('../functions/_lib/public_api.js'), /source_note: sourceNote\(/);
+  assert.match(read('../functions/_lib/openapi.js'), /source_note:/);
+});
+
+if (failed) { console.error(`${failed} failed`); process.exit(1); }

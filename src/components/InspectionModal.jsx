@@ -8,6 +8,7 @@ import { findingTitle, severityLabel } from '../findingText.js';
 import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount } from '../findings.js';
 import { detailsSource, agencyStart } from '../detailsRequest.js';
 import { sourceLag } from '../sourceLag.js';
+import { sourceNote } from '../sourceNotes.js';
 import { visitLetters, trendInfo, scoreLetter } from '../visitGrade.js';
 import { officialScoreText } from '../officialScore.js';
 import { isSearchPage, officialLinkText } from '../officialLink.js';
@@ -62,6 +63,9 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [expandedSummary, setExpandedSummary] = useState(null);
   const [detail, setDetail] = useState(null);
+  // How this place's health department publishes, where that changes how
+  // its grades read (src/sourceNotes.js; owner, 2026-12-14)
+  const publishNote = sourceNote({ src: detail?.src ?? r.src });
   // Every date on the card is this place's: a department that publishes
   // only the month shows the month (src/datePrecision.js)
   const formatDate = d => formatDay(d, detail?.src ?? r.src);
@@ -294,6 +298,11 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
             {lag && (
               <p className="text-[12.5px] leading-snug text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/15 ring-1 ring-amber-200 dark:ring-amber-500/25 rounded-2xl px-4 py-3 shadow-sm">
                 This area's health department has published nothing newer than {formatDate(lag.newest)}, so a more recent visit may not show here yet.
+              </p>
+            )}
+            {publishNote && (
+              <p className="text-[12.5px] leading-snug text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/15 ring-1 ring-amber-200 dark:ring-amber-500/25 rounded-2xl px-4 py-3 shadow-sm">
+                {publishNote}
               </p>
             )}
 

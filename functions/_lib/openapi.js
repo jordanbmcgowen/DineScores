@@ -36,6 +36,7 @@ const restaurant = {
     inspected_by: str('Health department that inspected'),
     official_report_url: { type: ['string', 'null'], description: "The health department's own record of the latest inspection, or its search page where it links no single record (official_report_kind)" },
     official_report_kind: { type: ['string', 'null'], enum: ['record', 'search', null], description: "'record' when official_report_url opens the inspection's report, the restaurant's own page or the department's data record of it; 'search' when it opens only a search page or dataset" },
+    source_note: { type: ['string', 'null'], description: "How the inspecting department publishes, where that changes how its grades read (Suffolk County NY posts only inspections that found a violation, so its grades can run lower), else null" },
     dinescores_url: str('Page on dinescores.com to cite'),
     map_url: str('The restaurant on the DineScores map'),
     grade_note: str('Why an F or a C was given despite a higher score'),
