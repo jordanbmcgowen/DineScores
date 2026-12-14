@@ -11,6 +11,7 @@ const DATASET_URLS = new Set([
   'https://aca-prod.accela.com/DAVISCO/GeneralProperty/PropertyLookUp.aspx?isLicensee=Y&TabName=APO',
   'https://www3.tippecanoe.in.gov/HealthFood/RestaurantSearch.aspx',
   'https://vanderburghhealth.org/food-inspection-report/',
+  'https://www.in.gov/localhealth/portercounty/food-service-division/food-service-inspections/',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.

@@ -112,6 +112,8 @@ export const SEARCH_PAGES = new Set([
   'https://vanderburghhealth.org/food-inspection-report',
   // Monmouth County NJ: a visit shipped on the county's rating before its report is filed links the town-by-town list
   'https://mcapps.co.monmouth.nj.us/HealthDept/RestaurantInspection.aspx',
+  // Porter County IN: one report PDF a month lists every visit; records link the page that lists the months
+  'https://www.in.gov/localhealth/portercounty/food-service-division/food-service-inspections',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',

@@ -203,6 +203,9 @@ Department inspects, from each place's newest report PDF, since
 and Monroe County IN (Bloomington, Ellettsville, Stinesville, Unionville;
 the Health Department's dashboard layer, the county's counts per visit and
 no findings, visits since April 2025, since 2026-12-14)
+and Porter County IN (Valparaiso, Portage, Chesterton, Hebron, Kouts; the
+Health Department's monthly report PDFs, visits since March 2026, since
+2026-12-14)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5152,6 +5155,61 @@ read yet. The ones worth building next:
   Stinesville 3, Unionville 3; 94 school, 15 hospital and 5 care home
   kitchens; none without a point; one row unread. Tests:
   `tests/test_monroe_in.py` (made-up features).
+- **Porter County IN (Valparaiso) posts one report PDF a month: a table
+  row per finding, with the county's P / PF / C on each.** `fetch_porter_in`
+  (`PTR_`, group 'Porter County IN', slugs `portercounty` / `valparaiso`,
+  Sundays, 2026-12-14) reads the Health Department's Food Service
+  Inspections page on in.gov (`PTR_PAGE`; www.in.gov's robots.txt allows
+  it; some links point at edit.in.gov or plain http and are read on
+  https://www.in.gov), one link a month; the month is read from the file
+  name, else the link text. From March 2026 (`PTR_HISTORY_START`) a month is
+  one file; earlier months were posted as two files (visits, violations), an
+  older layout that is not read. A file is an Excel print read with Sugar
+  Land's `_sgl_page_runs` and Corinth's `_cor_fonts` (inline descendant
+  fonts: `_oc_pdf_text_rows` garbles it): a row per finding, a visit's rows
+  one after the other, each with the visit's count of violations (on its
+  first row, or in some months its last: whichever most visits of the file
+  use), name, street, town, M/D/YY date, type, the county's P / PF / C, the
+  observation, the 410 IAC 7-26 section, Corrected Yes / No and the
+  inspector. The Inspector column is cut off by the header's position
+  before a row is read and is never kept. A cell that wraps prints its
+  extra lines ABOVE its row (bottom-aligned), and they join the next row's
+  name, observation or section by position. A visit's rows must number its
+  count once rows printed twice are dropped; two visits of one place, day
+  and type printed one after the other are split by their counts; a visit
+  that does not number its count is unread (logged by type, never held: it
+  reads the same next week). A file that does not download or read, or
+  whose visits mostly do not number their count, holds the window
+  (`report:<month>`) and turns the group red. A name the spreadsheet
+  printed as '#VALUE!' takes the name of its visit's other rows, and
+  double-encoded UTF-8 ('CafÃ©') is repaired (`_ptr_fix`). No score is
+  published: each section once at its most severe tier, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SCORE_SOURCES`); a row with no tier takes the keyword tier.
+  A line is 'Section NN: <the observation>' plus "Corrected on site." when
+  marked, '410 IAC 7-26-<section>' when the row has no words. Routine visits
+  ship graded; a follow-up whose count is 0 is the `violations_corrected`
+  follow-up (it links the page: `FOLLOWUP_DATASET_URLS`,
+  `functions/_lib/followups.js`, `SEARCH_PAGES`), any other follow-up ships
+  nothing, nor do complaint, pre-opening, enforcement and other visits;
+  Temporary visits (event stands) are dropped before the rows are grouped.
+  Names: a brand in brackets after its company ships as the brand, a
+  counter typed after '--' ('<school>--Extra Milk Cooler') goes to the
+  visit type ('Routine (Extra Milk Cooler)'), and a town, 'Food Permit' note
+  or company typed after a slash, or a town after a dash, is cut. Left out
+  by name: ball-field stands, shaved-ice trucks, camps, lodges and
+  conservation clubs (`PTR_EXCLUDED_NAME_RE`), the region's fuel and
+  convenience chain (`PTR_CONVENIENCE_RE`) and Tippecanoe's rules (fuel,
+  convenience and liquor stores with no food word, hotels, halls, churches,
+  jails, pantries); a cuisine word keeps a place (`PTR_CUISINE_RE`: a Thai
+  smokehouse is not a smoke shop). Schools, care homes and senior centres
+  ship tagged. No ZIP or point (geocoded), `metro` ''. Every run re-reads
+  `PTR_REREAD_DAYS` (75); a visit dated more than `PTR_DATE_SLACK_DAYS` (45)
+  outside its file's month is a typing slip. A visit printed in two months'
+  files ships once. First read (2026-12-14, nine files, March to November
+  2026): 1,036 visits, none unread; 806 inspections and 10 corrected
+  follow-ups at 535 places, A 608, B 170, C 27, F 1; 50 school kitchens;
+  every record has a street number. Tests: `tests/test_porter_in.py`
+  (synthetic PDFs, made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx
