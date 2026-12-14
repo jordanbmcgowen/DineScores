@@ -297,17 +297,17 @@
    "latest": "2026-12-12"
   },
   "Contra Costa County CA": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
+    "alert": true,
     "at": "2026-12-14",
-    "detail": "0 ZIPs, 0 facilities and 2294 reports unread",
-    "fail_streak": 1,
-    "latest": "2026-12-08",
-    "records": 3561,
+    "detail": "0 ZIPs, 0 facilities and 2484 reports unread",
+    "fail_streak": 2,
+    "latest": "2026-06-30",
+    "records": 3329,
     "status": "error"
    },
-   "latest": "2025-11-09"
+   "latest": "2026-02-17"
   },
   "Corinth TX": {
    "last_run": {
@@ -1661,7 +1661,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261214T084725Z_weekly.jsonl.gz",
+  "cache_file": null,
+  "counted_notes": 101,
   "decide": [
    "hazard",
    "summary"
@@ -1672,51 +1673,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 286,
-    "regex": 1264
+    "jev": 2906,
+    "regex": 14682
    },
    "summary": {
-    "jev": 1406,
-    "regex": 144
+    "jev": 16099,
+    "regex": 1489
    }
   },
-  "distinct_texts": 1534,
-  "elapsed_s": 63.5,
+  "distinct_texts": 14870,
+  "elapsed_s": 108.6,
   "f_vs_regex": {
-   "agree": 468,
-   "jev_only": 4,
-   "regex_only": 0
+   "agree": 3167,
+   "jev_only": 18,
+   "regex_only": 21
   },
-  "lines": 1550,
-  "lines_with_judgment": 1550,
+  "lines": 17588,
+  "lines_with_judgment": 17588,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 6,
-   "hazard_not_asked": 1189,
-   "hazard_verified_alone": 58,
-   "input_tokens": 2213938,
-   "latency_max": 0.20883893966674805,
-   "latency_total": 21.94937539100647,
-   "lines_asked": 1525,
-   "lines_cached": 9,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 14870,
    "lines_fallback": 0,
-   "lines_judged": 1525,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 572578,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 336,
-    "summary": 1525
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 186
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 1031,
-  "records_with_violations": 472,
+  "records": 3329,
+  "records_with_violations": 3206,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2581,25 +2582,25 @@
    "latest": "2026-12-12"
   },
   "Contra Costa Environmental Health": {
+   "given_up": [
+    "2026-03-04|2FAABDBA-DAB0-4677-85A9-68A95291A849",
+    "2026-03-09|B13DC89D-8598-4CE1-AAE6-FC3C0F6FCA69",
+    "2026-03-13|1AF5DA19-2DFE-4FF8-B3FE-569484E329A7"
+   ],
    "group": "Contra Costa County CA",
    "hold": {
-    "date": "2025-11-10",
+    "date": "2026-02-18",
     "failures": {
-     "2025-11-13|F2A88F79-A48E-40B6-AAD7-54ED998AAEE1": 1,
-     "2025-12-01|16977876-8FD7-488F-AB0F-7EA66EBBF019": 1,
-     "2025-12-30|920A2F1C-33BE-4648-A58D-BEE68A65CE3A": 1,
-     "2026-03-04|2FAABDBA-DAB0-4677-85A9-68A95291A849": 2,
-     "2026-03-09|B13DC89D-8598-4CE1-AAE6-FC3C0F6FCA69": 2,
-     "2026-03-12|CFEC3E8F-9427-472A-8C2A-838C4FDEA633": 1,
-     "2026-03-13|1AF5DA19-2DFE-4FF8-B3FE-569484E329A7": 2,
-     "2026-03-19|C20FF4A8-CAC7-4114-8B4C-8521018CA195": 1,
-     "2026-04-13|A561D025-06B6-4D38-9D84-522115F964DD": 1,
-     "2026-06-29|3B2A8EF2-5365-4CF6-B5E1-14F2A088D1E3": 1,
+     "2026-02-18|9130F7BC-D912-45E7-90A4-9BBE84E8036D": 1,
+     "2026-03-06|AFAFDC52-EF02-47ED-8BCF-40B572615387": 1,
+     "2026-03-12|CFEC3E8F-9427-472A-8C2A-838C4FDEA633": 2,
+     "2026-03-19|C20FF4A8-CAC7-4114-8B4C-8521018CA195": 2,
+     "2026-06-29|F26DA8C5-95AB-4340-8E1D-4D25BAF7CF56": 1,
      "2026-07-09|8A7D17EE-586F-4ECF-B674-B1F49C77A64A": 1,
      "2026-10-29|48FF7E2C-AF1E-4355-A41A-4B6322F0F888": 1
     }
    },
-   "latest": "2025-11-09"
+   "latest": "2026-02-17"
   },
   "Coos County OR Health Dept": {
    "group": "MHD Oregon counties",
