@@ -190,6 +190,10 @@ county's yearly restaurant violation tables, newest year 2025, since
 and Davis County UT (Layton, Bountiful, Farmington, Clearfield, Kaysville,
 Syracuse, Centerville, North Salt Lake; the Health Department's report
 PDFs, one per inspection, since 2026-12-14)
+and Tippecanoe County IN (Lafayette, West Lafayette, Battle Ground,
+Dayton, Clarks Hill; the Health Department's own inspection pages, visits
+since July 2025, since 2026-12-14; not Purdue's dining halls, which the
+university inspects)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4846,6 +4850,93 @@ read yet. The ones worth building next:
   reopening; 86 school kitchen records; no two records share a day and
   every line. Tests: `tests/test_davis.py` (reports built in
   the form's layout, made-up places).
+- **Tippecanoe County IN is scored on the county's own Priority / Priority
+  Foundation / Core counts; its findings pages open only in the session
+  that opened the establishment.** `fetch_tippecanoe` (`TIPP_`, group
+  'Tippecanoe County IN', slugs `tippecanoe` / `lafayettein`, never a bare
+  `lafayette`: that reads as Louisiana's; Sundays, 2026-12-14) reads the
+  Health Department's inspection pages (www3.tippecanoe.in.gov/HealthFood;
+  the host has no robots.txt, the address answers the site's own error
+  page). Three WebForms pages. `RestaurantSearch.aspx` is a grid of
+  establishments, 100 a page (number, name, street, town, ZIP, type,
+  status): a search posts the select options' VALUES (their text answers
+  HTTP 500) and the page's own button, and the next page is a postback of
+  the page before it. A search that matches nothing answers the grid's
+  header alone under "Page 1 of 1" ('New This Year' on 2026-12-14; the
+  first live run read that as an unread list and shipped nothing).
+  `Inspections.aspx?establishment_id=<id>` opens cold and lists every
+  visit since 2025-07-18 with its date, inspection type and the county's
+  Priority / Priority Foundation / Core counts and a No Violations flag; it
+  is the official record link. `Violations.aspx?inspection_id=<n>` answers
+  HTTP 500 unless the cookie session opened that establishment's page, so
+  each establishment is read in a session of its own (`_tipp_session`) and
+  a findings page that answers 500 has the establishment read once more in
+  a new one (`_TippSessionLost`). A findings row is the 2017 FDA form's
+  item number, a 410 IAC 7-26 section, the inspector's narrative and
+  Warning / Fine / Repeat marks; a clean visit is one row numbered 0, "No
+  Violations at Time of Inspection". There is no date filter: every run
+  lists the open 'Food Service' and 'Retail Food Market' establishments
+  (771 on 2026-12-14; under `TIPP_MIN_PLACES`, 500, raises), opens each one
+  that ships by name and reads the findings of its visits in the window
+  (`TIPP_WORKERS` 2, half a second between requests, about five
+  minutes a run).
+  **No score is published.** The county counts every ROW of a visit as
+  Priority, Priority Foundation or Core (rows == P + PF + C on every one
+  of 199 sampled visits) and does not say which row is which, so the score
+  is the county's counts, 100 - 5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`,
+  never recomputed, floor 0), and the tier shown on a line is an estimate:
+  rows are ranked by their form item's usual tier (`_tipp_item_rank`;
+  plumbing, item 51, core unless the words name backflow) and the county's
+  P rows, then its PF rows, are handed out in that order. A visit whose
+  rows do not number its counts is unread (dropped, held per visit); once
+  that hold is given up it ships on the county's counts with the rows it
+  has. A graded visit with zero counts ships at 100 only when the list's
+  No Violations flag or the clean row says so; with neither it ships
+  nothing. 'Routine' and 'Routine from Complaint' visits ship graded; a
+  'Follow-up to Routine' with zero counts and no cited row is the
+  `violations_corrected` follow-up (it links the search page:
+  `FOLLOWUP_DATASET_URLS`, `functions/_lib/followups.js`, `SEARCH_PAGES`);
+  any other follow-up and complaint, pre-opening, temporary event and
+  investigation visits ship nothing. A line is 'NN: <the inspector's
+  narrative>' plus "Warning issued." / "Fine assessed." / "Repeat
+  violation." from the marks. Cut from the narrative: the county's
+  ordinance notice ("You have been assessed a warning as per Tippecanoe
+  County Ordinance ...:", `TIPP_ORDINANCE_RE`; the marks already say it,
+  and the audit strips it too: `data/qa/allowlist.json`, `strip` >
+  `tippecanoe`) and a form item title or short rule heading typed before
+  the words, so "Insects, rodents, & animals not present." never reaches
+  the text rule as a finding. A row left with no words ships its form
+  item's title (`TIPP_FORM_TITLES`; the pest item in the registered
+  wording, the sewage item as 'Wastewater properly disposed'), else '410
+  IAC 7-26-<section>'. A row numbered 0 with other words is an inspector's
+  note. The list has a type and no finer kind: fuel stations, convenience,
+  liquor and hardware stores go by name among the retail markets
+  (`TIPP_RETAIL_OUT_RE`), hotels, halls and shops with no food word among
+  both, a row filed under a person's name never ships; schools, hospitals,
+  child care and care homes ship tagged. Mobile, temporary, vending,
+  commissary, farmers-market, micro-market, warehouse and bed-and-breakfast
+  types are never listed. Purdue's dining halls are inspected by the
+  university and are not on the site. Reports go public ten days after the
+  visit, so every run re-reads `TIPP_REREAD_DAYS` (30); visits before
+  2025-07-18 sit on separate archive pages and are not read
+  (`TIPP_HISTORY_START`). A 401 / 403 or a challenge page stops the run and
+  reports 'blocked', never retried. An outage is never counted:
+  `TIPP_OUTAGE_MIN` (10) establishments in a row not answered stop the run,
+  what was read ships, and the rest are held NOT counted ("the county's
+  site stopped answering"). `TIPP_UNREAD_ERROR_MIN` (20) unread visits that
+  are most of a run raise. The log prints counts only. No point
+  (geocoded), `metro` ''. Sample (60 establishments, 204 visits, saved
+  2026-12-14): 159 graded visits, the line tiers reproduce the county's
+  counts on all 159; A 134, B 15, C 6, F 4; 7 corrected follow-ups. Live
+  30-day read (2026-12-14): 771 establishments listed, 631 opened (140
+  left out by name), 77 visits in the window, none unread, 288 seconds; 66
+  graded inspections and 3 corrected follow-ups at 65 places: A 44, B 14,
+  C 6, F 2 (visits scored 65 and 66); 8 visits ship nothing (3
+  complaint visits, 3 follow-ups with items still open, 1 training visit,
+  1 with no findings and no clean mark); the county's counts (90 P, 56 PF,
+  18 Core) sit close to the form items' usual tiers (94, 52, 18). Tests:
+  `tests/test_tippecanoe.py` (pages built in the site's markup, made-up
+  places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

@@ -1883,6 +1883,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # MAJOR is priority, any other entry on a risk factor item priority
     # foundation, the rest core, each form item once (the fetcher's count).
     'Davis County Health Department (UT)',
+    # Tippecanoe County IN (2026-12-14): no score published; the county's
+    # own Priority / Priority Foundation / Core counts of each visit.
+    'Tippecanoe County Health Department (IN)',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -2152,6 +2155,12 @@ SOURCE_TIER_SOURCES = frozenset({
     # each form item once at its most severe entry and caps a suspended
     # permit: never re-tiered or re-scored.
     'Davis County Health Department (UT)',
+    # Tippecanoe County IN (2026-12-14): the county counts each visit's
+    # Priority / Priority Foundation / Core rows and the fetcher hands those
+    # counts to the rows in the order of their form item's usual tier, so a
+    # visit's lines add up to the county's counts: never re-tiered or
+    # re-scored.
+    'Tippecanoe County Health Department (IN)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those

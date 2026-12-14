@@ -136,7 +136,8 @@ OWN_WORDING_RE = re.compile(
 # short line plus a mark reads as words nobody published (Montgomery County
 # MD, 2026-12-12: 'Toxic substances or pesticides not properly stored.
 # Corrected on site.' against the county's 'Corrected Onsite').
-SITE_MARK_RE = re.compile(r"\b(?:Corrected on site|Corrected during inspection|Repeat violation)\.", re.I)
+SITE_MARK_RE = re.compile(
+    r"\b(?:Corrected on site|Corrected during inspection|Repeat violation|Warning issued|Fine assessed)\.", re.I)
 # A form grid's OUT mark, not the word in capitalised prose ('FOOD ITEMS OUT
 # OF THE ORIGINAL CONTAINERS', 'TAKE OUT', 'WALK-IN COOLER OUT OF ORDER') nor
 # the column legend ('IN OUT NA NO CV', 'OUT = Out of Compliance'), which

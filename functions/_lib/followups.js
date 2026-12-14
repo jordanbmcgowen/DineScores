@@ -9,6 +9,7 @@ const DATASET_URLS = new Set([
   'https://publichealthmdc.com/HealthInspections/Default.aspx',
   'https://citizenportal.jeffco.us/citizenportal/app/public-search4',
   'https://aca-prod.accela.com/DAVISCO/GeneralProperty/PropertyLookUp.aspx?isLicensee=Y&TabName=APO',
+  'https://www3.tippecanoe.in.gov/HealthFood/RestaurantSearch.aspx',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.

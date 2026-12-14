@@ -58428,6 +58428,810 @@ def fetch_davis(since_date=None, limit=None):
     return results
 
 
+# ─── TIPPECANOE COUNTY IN (Lafayette, West Lafayette) ────────────────────────
+# The Tippecanoe County Health Department's own "Restaurant Inspection
+# Finder" (www3.tippecanoe.in.gov/HealthFood, ASP.NET WebForms; the host has
+# no robots.txt). Three pages:
+#   RestaurantSearch.aspx  a grid of establishments, 100 a page: number,
+#     name, street, town, ZIP, type, status. A search posts the select
+#     options' VALUES (their text answers HTTP 500) and the page's own
+#     button; the next page is a postback of the page before it
+#     (__EVENTTARGET gvEstablishments, __EVENTARGUMENT Page$N).
+#   Inspections.aspx?establishment_id=<id>  opens cold: every visit since
+#     2025-07-18 with its date, inspection type, event type and the
+#     county's own Priority / Priority Foundation / Core counts.
+#   Violations.aspx?inspection_id=<n>  only inside the cookie session that
+#     opened the establishment's page (cold it answers HTTP 500): one row per
+#     cited thing with the 2017 FDA form's item number, the 410 IAC 7-26
+#     section, the inspector's narrative and Warning / Fine / Repeat marks.
+#     A clean visit is one row numbered 0, "No Violations at Time of
+#     Inspection".
+# There is no date filter: a run lists the open 'Food Service' and 'Retail
+# Food Market' establishments (771 on 2026-12-14), opens each one that ships
+# and reads the findings of its visits in the window. Each establishment gets
+# a cookie session of its own, because the site keeps "the establishment
+# open" in the session and the findings page follows it.
+#
+# No score is published. The county counts every ROW of a visit as Priority,
+# Priority Foundation or Core (rows == P + PF + C on every one of 199 sampled
+# visits) but does not say which row is which, so the score is the county's
+# counts, 100 - 5P - 2PF - C, never recomputed, and the tier shown on a line
+# is an estimate: rows are ranked by their form item's usual tier and the
+# county's P rows, then its PF rows, are handed out in that order. A visit
+# whose rows do not number its counts is unread (dropped and held); once that
+# hold is given up it ships on the county's counts with the rows it has.
+#
+# 'Routine' and 'Routine from Complaint' visits ship graded. A 'Follow-up to
+# Routine' that cites nothing is the "violations corrected" follow-up; any
+# other follow-up, a complaint or pre-opening visit, a temporary event and an
+# investigation ship nothing. A line is 'NN: <the inspector's narrative>'
+# plus the marks as words. Cut from the narrative: the county's ordinance
+# notice ("You have been assessed a warning as per Tippecanoe County
+# Ordinance ...: "), which the Warning / Fine marks already say, and a form
+# item title or rule heading typed before the words ("Insects, rodents, &
+# animals not present." must never reach the text rule as a finding). A row
+# left with no words ships its form item's title, the pest item in the
+# registered wording and the sewage item as 'Wastewater properly disposed'.
+#
+# The list has a type and no finer kind: fuel stations, convenience and
+# liquor stores and the like go by name among the retail markets, hotels,
+# halls and shops with no food word among both; schools, hospitals, child
+# care and care homes ship tagged. Mobile, temporary, vending, commissary,
+# farmers-market, micro-market, warehouse and bed-and-breakfast types are
+# never listed. Purdue's dining halls are inspected by the university and are
+# not on this site. Reports go public ten days after the visit, so every run
+# re-reads TIPP_REREAD_DAYS. Visits before 2025-07-18 sit on separate
+# archive pages and are not read.
+TIPP_BASE = 'https://www3.tippecanoe.in.gov/HealthFood/'
+TIPP_SEARCH_PAGE = TIPP_BASE + 'RestaurantSearch.aspx'
+TIPP_PLACE_URL = TIPP_BASE + 'Inspections.aspx?establishment_id={}'
+TIPP_VISIT_URL = TIPP_BASE + 'Violations.aspx?inspection_id={}'
+TIPP_GROUP = 'Tippecanoe County IN'
+TIPP_SOURCE = 'Tippecanoe County Health Department (IN)'
+TIPP_SHIP_TYPES = ('Food Service', 'Retail Food Market')
+TIPP_SHIP_STATUSES = ('Open', 'New This Year')
+TIPP_GRADED_TYPES = frozenset({'routine', 'routine from complaint'})
+TIPP_FOLLOWUP_TYPE = 'follow-up to routine'
+TIPP_HISTORY_START = '2025-07-17'
+TIPP_REREAD_DAYS = 30
+TIPP_TEST_WINDOW_DAYS = 90
+TIPP_TEST_PLACES = 25
+TIPP_WORKERS = 2
+TIPP_DELAY = 0.5
+TIPP_TIMEOUT = 60
+TIPP_RETRIES = 3
+TIPP_PAGE_ROWS = 100
+TIPP_MAX_PAGES = 30
+TIPP_MIN_PLACES = 500                 # a list below this is a changed or broken answer
+TIPP_OUTAGE_MIN = 10                  # establishments in a row not answered: the site is down, the rest are not tried
+TIPP_OUTAGE_SHARE = 0.5
+TIPP_UNREAD_ERROR_MIN = 20
+TIPP_LIST_ROW_RE = re.compile(
+    r'<tr[^>]*>((?:(?!</tr>).)*?Inspections\.aspx\?establishment_id=(\d+)(?:(?!</tr>).)*)</tr>', re.S | re.I)
+TIPP_OUTAGE_RE = re.compile(r'^(?:findings pages answer )?(?:HTTP 5\d\d|no answer|\w*(?:Timeout|ConnectionError|ChunkedEncodingError|ProxyError)\b)')
+TIPP_PAGE_OF_RE = re.compile(r'Page\s+(\d+)\s+of\s+(\d+)', re.I)
+TIPP_VISIT_LINK_RE = re.compile(r'Violations\.aspx\?inspection_id=(\d+)', re.I)
+TIPP_NUMBER_RE = re.compile(r'\d+-\d+')
+TIPP_ORDINANCE_RE = re.compile(r'^\s*You (?:have been|are being|were) assessed[^:]{0,400}:\s*', re.I)
+TIPP_OPENER_RE = re.compile(r'\b(?:Found|Measured|Observed)\b')
+TIPP_HEAD_VERB_RE = re.compile(r'\b(?:was|were|is|are|had|has|have)\b', re.I)
+TIPP_SENTENCE_END_RE = re.compile(r'[.:](?=\s|$)')
+TIPP_CLEAN_ROW_RE = re.compile(r'^\s*no violations?\b', re.I)
+TIPP_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
+TIPP_PEST_ITEM, TIPP_SEWAGE_ITEM, TIPP_PLUMBING_ITEM = 38, 52, 51
+# Fuel stations, convenience, liquor and hardware stores among the 'Retail
+# Food Market' type (90 of its 178 rows on 2026-12-14); markets, groceries,
+# bakeries and supercenters stay.
+TIPP_RETAIL_OUT_RE = re.compile(
+    r"\bpetroleum\b|\bspeedway\b|\bcircle k\b|\bmarathon\b|\bshell\b|\bbp\b|\bphillips\b|\bsunoco\b|\bmobil\b|"
+    r"\bcitgo\b|\bfamily express\b|\bvillage pantry\b|\bgas\b|\bfuel\b|\btruck stop\b|\btravel (?:center|plaza)\b|"
+    r"\bpilot\b|\bflying j\b|\blove'?s\b|\bcasey'?s\b|\bmenard'?s\b|\bhardware\b|\btractor supply\b|"
+    r"\brural king\b|\bfive below\b|\bbig lots\b|\bliquors?\b|\bspirits\b|\btobacco\b|\bsmoke\b|\bvape\b|"
+    r"\bfood mart\b|\bquick (?:mart|stop|shop)\b|\bmini mart\b|\bexpress mart\b|\bconvenience\b|\b7[- ]eleven\b",
+    re.I)
+# The 2017 FDA form's item titles: what a row ships as when the inspector
+# wrote nothing, and what is cut when typed before the words.
+TIPP_FORM_TITLES = {
+    1: 'Person in charge present, demonstrates knowledge, and performs duties',
+    2: 'Certified Food Protection Manager',
+    3: 'Management, food employee and conditional employee; knowledge, responsibilities and reporting',
+    4: 'Proper use of restriction and exclusion',
+    5: 'Procedures for responding to vomiting and diarrheal events',
+    6: 'Proper eating, tasting, drinking, or tobacco use',
+    7: 'No discharge from eyes, nose, and mouth',
+    8: 'Hands clean & properly washed',
+    9: 'No bare hand contact with RTE food or a pre-approved alternative procedure properly allowed',
+    10: 'Adequate handwashing sinks properly supplied and accessible',
+    11: 'Food obtained from approved source',
+    12: 'Food received at proper temperature',
+    13: 'Food in good condition, safe, & unadulterated',
+    14: 'Required records available: shellstock tags, parasite destruction',
+    15: 'Food separated and protected',
+    16: 'Food-contact surfaces; cleaned & sanitized',
+    17: 'Proper disposition of returned, previously served, reconditioned & unsafe food',
+    18: 'Proper cooking time & temperatures',
+    19: 'Proper reheating procedures for hot holding',
+    20: 'Proper cooling time and temperature',
+    21: 'Proper hot holding temperatures',
+    22: 'Proper cold holding temperatures',
+    23: 'Proper date marking and disposition',
+    24: 'Time as a Public Health Control; procedures & records',
+    25: 'Consumer advisory provided for raw/undercooked food',
+    26: 'Pasteurized foods used; prohibited foods not offered',
+    27: 'Food additives: approved & properly used',
+    28: 'Toxic substances properly identified, stored, & used',
+    29: 'Compliance with variance/specialized process/HACCP',
+    30: 'Pasteurized eggs used where required',
+    31: 'Water & ice from approved source',
+    32: 'Variance obtained for specialized processing methods',
+    33: 'Proper cooling methods used; adequate equipment for temperature control',
+    34: 'Plant food properly cooked for hot holding',
+    35: 'Approved thawing methods used',
+    36: 'Thermometers provided & accurate',
+    37: 'Food properly labeled; original container',
+    38: 'Insects, rodents, & animals not present',
+    39: 'Contamination prevented during food preparation, storage & display',
+    40: 'Personal cleanliness',
+    41: 'Wiping cloths: properly used & stored',
+    42: 'Washing fruits & vegetables',
+    43: 'In-use utensils: properly stored',
+    44: 'Utensils, equipment & linens: properly stored, dried, & handled',
+    45: 'Single-use/single-service articles: properly stored & used',
+    46: 'Gloves used properly',
+    47: 'Food & non-food contact surfaces cleanable, properly designed, constructed, & used',
+    48: 'Warewashing facilities: installed, maintained, & used; test strips',
+    49: 'Non-food contact surfaces clean',
+    50: 'Hot & cold water available; adequate pressure',
+    51: 'Plumbing installed; proper backflow devices',
+    52: 'Sewage & waste water properly disposed',
+    53: 'Toilet facilities: properly constructed, supplied, & cleaned',
+    54: 'Garbage & refuse properly disposed; facilities maintained',
+    55: 'Physical facilities installed, maintained, & clean',
+    56: 'Adequate ventilation & lighting; designated areas used',
+}
+# What a row with no words ships as when its title names pests or sewage: the
+# wording jev_reader.CITED_PEST_ITEM_TITLES registers (pest chip, no F).
+TIPP_SAFE_TITLES = {TIPP_PEST_ITEM: 'Insects, rodents, and animals not present',
+                    TIPP_SEWAGE_ITEM: 'Wastewater properly disposed'}
+
+
+class _TippUnread(RuntimeError):
+    """A page that did not answer or is not the page asked for."""
+
+
+class _TippSessionLost(_TippUnread):
+    """The findings page answered HTTP 500: the session no longer holds the
+    establishment (the caller opens the place again in a new session)."""
+
+
+class _TippBlocked(RuntimeError):
+    """The site refused the request (401 / 403 or a challenge page)."""
+
+
+def _tipp_text(raw):
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', str(raw or ''))).replace('\xa0', ' ').split())
+
+
+def _tipp_session():
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    return s
+
+
+def _tipp_request(session, url, marker, data=None, referer='', session_page=False):
+    """The text of one page that carries `marker`. A POST when `data` is
+    given. _TippBlocked on a refusal; _TippSessionLost for a findings page
+    (`session_page`) that answers 500; _TippUnread once the tries are spent."""
+    last = ''
+    headers = {'Referer': referer} if referer else {}
+    for attempt in range(1, TIPP_RETRIES + 1):
+        r = None
+        try:
+            if data is not None:
+                r = session.post(url, data=data, headers=headers, timeout=TIPP_TIMEOUT)
+            else:
+                r = session.get(url, headers=headers, timeout=TIPP_TIMEOUT)
+        except requests.exceptions.SSLError as e:
+            raise _TippUnread(f'TLS verification failed: {e}')
+        except requests.RequestException as e:
+            last = type(e).__name__
+        if r is not None:
+            if r.status_code in (401, 403):
+                raise _TippBlocked(f'HTTP {r.status_code}')
+            text = r.text or ''
+            if r.status_code == 200 and marker in text:
+                time.sleep(TIPP_DELAY)
+                return text
+            if PNL_CHALLENGE_RE.search(text[:20000]) or DNV_CHALLENGE_RE.search(text[:20000]):
+                raise _TippBlocked('a challenge page')
+            if r.status_code == 500 and session_page:
+                raise _TippSessionLost('HTTP 500')
+            last = f'HTTP {r.status_code}' + ('' if r.status_code != 200 else ', not the page asked for')
+            if r.status_code != 200 and r.status_code not in DFW_HOLE_RETRY_STATUSES:
+                break
+        if attempt < TIPP_RETRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise _TippUnread(last or 'no answer')
+
+
+def _tipp_options(text, select):
+    """{option text: value} of one select of the search form."""
+    m = re.search(r'<select[^>]*\bname="%s"[^>]*>(.*?)</select>' % re.escape(select), text, re.S | re.I)
+    if not m:
+        return {}
+    return {_tipp_text(label): value
+            for value, label in re.findall(r'<option[^>]*\bvalue="([^"]*)"[^>]*>([^<]*)<', m.group(1), re.I)}
+
+
+def _tipp_form(text):
+    """The page's hidden fields, as a postback sends them."""
+    data = _pnl_hidden(text)
+    data.setdefault('__EVENTTARGET', '')
+    data.setdefault('__EVENTARGUMENT', '')
+    return data
+
+
+def _tipp_list_rows(text):
+    """The establishments one list page shows, or RAISES _TippUnread when a
+    row is not the ten cells the reader knows."""
+    rows = []
+    for m in TIPP_LIST_ROW_RE.finditer(text):
+        cells = [_tipp_text(c) for c in re.findall(r'<td[^>]*>(.*?)</td>', m.group(1), re.S | re.I)]
+        if len(cells) != 10:
+            raise _TippUnread(f'a list row of {len(cells)} cells')
+        zip_code = cells[6] if re.fullmatch(r'\d{5}(?:-\d{4})?', cells[6]) else ''
+        rows.append({'id': m.group(2), 'number': cells[1], 'name': cells[2], 'street': cells[3].rstrip(' .,'),
+                     'city': cells[4], 'state': cells[5].upper(), 'zip': zip_code[:5], 'type': cells[7],
+                     'status': cells[9]})
+    return rows
+
+
+def _tipp_list(session, type_name, status_name):
+    """Every establishment of one type and status. RAISES RuntimeError when
+    the form no longer offers the option (the site changed) and _TippUnread
+    when a page does not read whole."""
+    first = _tipp_request(session, TIPP_SEARCH_PAGE, 'btnSearch')
+    types = _tipp_options(first, 'cboEstablishmentType')
+    statuses = _tipp_options(first, 'cboEstablishmentStatus')
+    if type_name not in types or status_name not in statuses:
+        raise RuntimeError(f"{TIPP_GROUP}: the search form has no '{type_name}' / '{status_name}' option "
+                           f"(types {sorted(types)[:12]}, statuses {sorted(statuses)[:8]})")
+    button = re.search(r'<input[^>]*\bname="btnSearch"[^>]*\bvalue="([^"]*)"', first, re.I)
+    form = {'cboEstablishmentType': types[type_name], 'cboEstablishmentStatus': statuses[status_name],
+            'cboCity': '0', 'txtEstNameSearch': '', 'txtAddressSearch': ''}
+    data = dict(_tipp_form(first), **form)
+    data['btnSearch'] = html_lib.unescape(button.group(1)) if button else 'Search'
+    page = _tipp_request(session, TIPP_SEARCH_PAGE, 'btnSearch', data=data, referer=TIPP_SEARCH_PAGE)
+    rows, n = [], 1
+    while True:
+        got = _tipp_list_rows(page)
+        label = TIPP_PAGE_OF_RE.search(_tipp_text(page))
+        if not got:
+            # A search with no result is the grid's header alone under
+            # "Page 1 of 1" ('New This Year' on 2026-12-14), or no grid.
+            if n == 1 and (not label or label.group(1, 2) == ('1', '1')) \
+                    and not _tipp_grid(page, 'gvEstablishments')[1]:
+                return []
+            raise _TippUnread(f'list page {n} shows no row')
+        pages = int(label.group(2)) if label else 1
+        if label and int(label.group(1)) != n:
+            raise _TippUnread(f'asked for list page {n}, got page {label.group(1)}')
+        if (n < pages and len(got) != TIPP_PAGE_ROWS) or (not label and len(got) >= TIPP_PAGE_ROWS):
+            raise _TippUnread(f'list page {n} of {pages} shows {len(got)} rows')
+        rows.extend(got)
+        if n >= pages:
+            return rows
+        if n >= TIPP_MAX_PAGES:
+            raise _TippUnread(f'a list of {pages} pages')
+        n += 1
+        data = dict(_tipp_form(page), **form)
+        data['__EVENTTARGET'], data['__EVENTARGUMENT'] = 'gvEstablishments', f'Page${n}'
+        page = _tipp_request(session, TIPP_SEARCH_PAGE, 'btnSearch', data=data, referer=TIPP_SEARCH_PAGE)
+
+
+def _tipp_label(text, label_id):
+    """A label's text, None when the page has no such label."""
+    m = re.search(r'<span[^>]*\bid="%s"[^>]*>(.*?)</span>' % re.escape(label_id), text, re.S | re.I)
+    return _tipp_text(m.group(1)) if m else None
+
+
+def _tipp_grid(text, grid_id):
+    """(header cells, [each data row's raw cells]) of one grid; (None, [])
+    when the page has no such grid. Pager rows are left out."""
+    m = re.search(r'<table[^>]*\bid="%s"[^>]*>(.*?)</table>' % re.escape(grid_id), text, re.S | re.I)
+    if not m:
+        return None, []
+    head, rows = [], []
+    # A pager row holds a table of its own, so the cut at the first </table>
+    # ends inside it: that row never closes and is never read as data.
+    for tr in re.findall(r'<tr[^>]*>(.*?)</tr>', m.group(1), re.S | re.I):
+        if '__doPostBack' in tr or '<table' in tr.lower():
+            break                                           # the pager row ends the grid's own rows
+        th = re.findall(r'<th[^>]*>(.*?)</th>', tr, re.S | re.I)
+        if th:
+            if head:
+                break                                       # another table's header
+            head = [_tipp_text(c) for c in th]
+            continue
+        td = re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S | re.I)
+        if td and head and len(td) == len(head):
+            rows.append(td)
+        elif td:
+            break
+    return head, rows
+
+
+def _tipp_count(text, label_id):
+    """The number a count label starts with ('3 INSPECTION RECORDS'), None
+    when it prints none."""
+    m = re.match(r'\s*(\d+)\b', _tipp_label(text, label_id) or '')
+    return int(m.group(1)) if m else None
+
+
+def _tipp_paged(session, url, first, grid_id, count_id, referer):
+    """Every data row of a grid that may run over several pages: the first
+    page's rows, then a postback per further page while the count label says
+    there are more. RAISES _TippUnread when the rows do not number the count."""
+    head, rows = _tipp_grid(first, grid_id)
+    want = _tipp_count(first, count_id)
+    if want is None:
+        raise _TippUnread(f'no {count_id} count')
+    if head is None:
+        if want == 0:
+            return [], 1
+        raise _TippUnread(f'no {grid_id} grid')
+    page, n = first, 1
+    while len(rows) < want:
+        label = TIPP_PAGE_OF_RE.search(_tipp_label(page, 'lblPageCount') or '')
+        if not label or n >= int(label.group(2)) or n >= TIPP_MAX_PAGES:
+            break
+        n += 1
+        data = _tipp_form(page)
+        data['__EVENTTARGET'], data['__EVENTARGUMENT'] = grid_id, f'Page${n}'
+        page = _tipp_request(session, url, grid_id, data=data, referer=referer, session_page=True)
+        more = _tipp_grid(page, grid_id)[1]
+        if not more:
+            break
+        rows.extend(more)
+    if len(rows) != want:
+        raise _TippUnread(f'{len(rows)} {grid_id} rows, the page counts {want}')
+    return rows, n
+
+
+def _tipp_day(text):
+    try:
+        return datetime.strptime(str(text or '').strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _tipp_visits(rows):
+    """The visits an establishment's page lists, or RAISES _TippUnread."""
+    visits = []
+    for cells in rows:
+        link = TIPP_VISIT_LINK_RE.search(cells[0])
+        day = _tipp_day(_tipp_text(cells[1])) if len(cells) >= 8 else ''
+        counts = [_tipp_text(c) for c in cells[4:7]] if len(cells) >= 8 else []
+        if not link or not day or len(counts) != 3 or not all(c.isdigit() for c in counts):
+            raise _TippUnread('a visit row that does not read')
+        visits.append({'id': link.group(1), 'date': day, 'type': _tipp_text(cells[2]),
+                       'event': _tipp_text(cells[3]), 'p': int(counts[0]), 'pf': int(counts[1]),
+                       'c': int(counts[2]), 'clean': _tipp_text(cells[7]) == '1'})
+    return visits
+
+
+def _tipp_findings(rows):
+    """[(form item, section, narrative, warning, fine, repeat)] of a visit's
+    page, or RAISES _TippUnread."""
+    out = []
+    for cells in rows:
+        if len(cells) != 6:
+            raise _TippUnread(f'a findings row of {len(cells)} cells')
+        item, sec, words = (_tipp_text(c) for c in cells[:3])
+        marks = [_tipp_text(c).lower() for c in cells[3:]]
+        if not item.isdigit() or any(m not in ('', 'yes', 'no') for m in marks):
+            raise _TippUnread('a findings row that does not read')
+        out.append((int(item), sec, words, marks[0] == 'yes', marks[1] == 'yes', marks[2] == 'yes'))
+    return out
+
+
+def _tipp_title_key(text):
+    return ' '.join(re.sub(r'[^a-z0-9 ]+', ' ', str(text or '').lower().replace('&', ' and ')).split())
+
+
+def _tipp_is_title(item, head):
+    """True when `head` is the form's title for `item`: the same words, a
+    head of the title, or nearly the same (a typed variant)."""
+    title = _tipp_title_key(TIPP_FORM_TITLES.get(item, ''))
+    key = _tipp_title_key(head)
+    if not title or not key:
+        return False
+    if key == title or (len(key.split()) >= 2 and title.startswith(key + ' ')):
+        return True
+    return difflib.SequenceMatcher(None, key, title).ratio() >= 0.9
+
+
+def _tipp_words(item, raw):
+    """The inspector's own words of one row: the county's ordinance notice
+    and a form title or rule heading typed before them are cut."""
+    text = ' '.join(str(raw or '').split())
+    before = None
+    while before != text:
+        before = text
+        text = TIPP_ORDINANCE_RE.sub('', text).strip()
+    # (a) the row's form title, typed as the first sentence or sentences
+    opener = TIPP_OPENER_RE.search(text)
+    limit = opener.start() if opener else len(text)
+    ends = [m.end() for m in TIPP_SENTENCE_END_RE.finditer(text) if m.end() <= limit or not opener][:4]
+    for end in sorted(ends, reverse=True):
+        if _tipp_is_title(item, text[:end]):
+            text = text[end:].strip()
+            break
+    else:
+        if not ends and _tipp_is_title(item, text):
+            return ''
+    # (b) a rule heading before the words: one short sentence, no number, no verb
+    opener = TIPP_OPENER_RE.search(text)
+    if opener and opener.start() > 0:
+        head = text[:opener.start()].strip()
+        if (head and head[-1] in '.:' and len(head.split()) <= 12 and not re.search(r'\d', head)
+                and not TIPP_SENTENCE_END_RE.search(head[:-1]) and not TIPP_HEAD_VERB_RE.search(head)):
+            text = text[opener.start():].strip()
+    return text
+
+
+def _tipp_item_rank(item, words):
+    tier = CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item) or classify_violation(words)[1]
+    if item == TIPP_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(words or ''):
+        tier = 'core'
+    return TIPP_TIER_RANK.get(tier, 0)
+
+
+def _tipp_lines(findings, p, pf):
+    """(cited lines, notes) of a visit. The county's P rows and PF rows are
+    handed to the rows whose form item is usually the most severe; the rest
+    are core. Row 0 with words of its own is an inspector's note."""
+    cited, notes = [], []
+    for item, sec, raw, warning, fine, repeat in findings:
+        if item == 0:
+            if not TIPP_CLEAN_ROW_RE.match(raw):
+                notes.extend(note_lines([raw]))
+            continue
+        words = _tipp_words(item, raw)
+        if not words:
+            title = TIPP_SAFE_TITLES.get(item) or TIPP_FORM_TITLES.get(item)
+            words = title or (f'410 IAC 7-26-{sec}' if sec else 'Food Code violation')
+        text = f'{item}: {words}'
+        if text[-1:] not in '.!?':
+            text += '.'
+        for mark, word in ((warning, 'Warning issued.'), (fine, 'Fine assessed.'), (repeat, 'Repeat violation.')):
+            if mark and word.lower() not in text.lower():
+                text += ' ' + word
+        cited.append((item, words, text))
+    order = sorted(range(len(cited)), key=lambda i: (-_tipp_item_rank(cited[i][0], cited[i][1]), i))
+    tiers = {}
+    for pos, i in enumerate(order):
+        tiers[i] = 'priority' if pos < p else 'priority_foundation' if pos < p + pf else 'core'
+    lines = [[classify_violation(text)[0], tiers[i], text[:LINE_TEXT_MAX]] for i, (_item, _w, text) in enumerate(cited)]
+    return lines, notes
+
+
+def _tipp_name(raw):
+    """The name a listed establishment ships under: the trade name after
+    'dba', legal suffixes cut."""
+    name = ' '.join(str(raw or '').replace('\xa0', ' ').split())
+    m = DNV_NAME_DBA_RE.match(name)
+    if m and len(m.group(1).strip()) >= 2:
+        name = m.group(1).strip()
+    before = None
+    while before != name:
+        before = name
+        name = ' '.join(DVS_SUFFIX_RE.sub('', name).split()).strip(' ,-–')
+    return name
+
+
+def _tipp_name_out(raw, facility_type=''):
+    """Why a listed name ships nothing, or ''."""
+    typed = ' '.join(str(raw or '').replace('\xa0', ' ').split())
+    if DNV_PERSON_NAME_RE.match(typed) and not DNV_PERSON_SCHOOL_RE.match(typed):
+        return "filed under a person's name"
+    name = _tipp_name(typed)
+    if len(name) < 2:
+        return 'no name'
+    if institution_excluded(name):
+        return 'a jail, pantry or stand by name'
+    if not _cceh_name_ships(name):
+        rest = JFC_CATERING_RE.sub(' ', name)
+        if not (JFC_CATERING_RE.search(name) and _cceh_name_ships(rest) and DNV_FOOD_WORD_RE.search(rest)):
+            return 'not a restaurant by name'
+    if JFC_EXCLUDED_NAME_RE.search(name) or PNL_EXCLUDED_NAME_RE.search(name):
+        return 'a stand, class, fuel centre or wholesaler by name'
+    if institution_kind(name, '', 'IN'):
+        return ''
+    if JFC_CLUB_RE.search(name) and not DNV_FOOD_WORD_RE.search(name):
+        return 'a hall or church kitchen by name'
+    if ((SGN_EXCLUDED_NAME_RE.search(name) or CITYTBL_HOTEL_RE.search(name) or PNL_RETAIL_EXCLUDED_RE.search(name))
+            and not DNV_FOOD_WORD_RE.search(name)):
+        return 'a hotel or shop by name'
+    if facility_type == 'Retail Food Market' and TIPP_RETAIL_OUT_RE.search(name):
+        return 'a fuel, convenience or liquor store by name'
+    return ''
+
+
+def _tipp_same(a, b):
+    return re.sub(r'[^a-z0-9]+', '', str(a or '').lower()) == re.sub(r'[^a-z0-9]+', '', str(b or '').lower())
+
+
+def _tipp_base(place, visit):
+    return {
+        'name': place['ship_name'], 'address': place['street'], 'city': place['city'], 'state': 'IN',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': visit['date'], 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [],
+        'inspection_type': visit['type'], 'results': '',
+        'source': TIPP_SOURCE, 'source_url': TIPP_PLACE_URL.format(place['id']),
+        'source_id': f"tipp_{visit['id']}", 'metro': '',
+        'facility_type': place['type'], 'facility_kind': place['kind'],
+    }
+
+
+def _tipp_record(place, visit, findings, counts_only=False):
+    """(record, '') for a visit that ships, (None, why) for one that ships
+    nothing, or RAISES _TippUnread when its rows are not the county's counts
+    (`counts_only`: ship it on the counts with the rows it has)."""
+    kind = visit['type'].lower()
+    cited = [f for f in findings if f[0] != 0]
+    total = visit['p'] + visit['pf'] + visit['c']
+    if kind == TIPP_FOLLOWUP_TYPE:
+        if total == 0 and not cited:
+            rec = _tipp_base(place, visit)
+            rec.update({'results': 'Violations corrected', 'followup_status': 'violations_corrected',
+                        'source_url': TIPP_SEARCH_PAGE})
+            return rec, ''
+        return None, 'a follow-up with items still open'
+    if kind not in TIPP_GRADED_TYPES:
+        return None, f"a '{visit['type'] or 'blank'}' visit"
+    if len(cited) != total and not counts_only:
+        raise _TippUnread(f"{len(cited)} rows, the county counts {total}")
+    if not total and not cited and not visit.get('clean') and not any(
+            f[0] == 0 and TIPP_CLEAN_ROW_RE.match(f[2]) for f in findings):
+        # zero counts, no row and neither the list's No Violations flag nor
+        # the clean row: a visit nobody finished typing up, never a clean 100
+        return None, 'a visit with no findings and no clean mark'
+    p, pf = min(visit['p'], len(cited)), 0
+    pf = min(visit['pf'], len(cited) - p)
+    lines, notes = _tipp_lines(findings, p, pf)
+    rec = _tipp_base(place, visit)
+    rec.update({
+        'risk_score': max(0, 100 - 5 * visit['p'] - 2 * visit['pf'] - visit['c']),
+        'priority_violations': visit['p'], 'priority_foundation_violations': visit['pf'],
+        'core_violations': visit['c'], 'total_violations': total, 'violations': lines + notes,
+    })
+    return rec, ''
+
+
+def _tipp_read_place(place, start, until):
+    """One establishment, in a cookie session of its own: {'records', 'skipped'
+    (why -> n), 'unread' [(date, visit id, why)], 'paged' n, 'visits' n,
+    'counts_only' n (visits shipped on the county's counts once given up)}.
+    RAISES _TippUnread when its page does not read, _TippSessionLost when a
+    findings page lost the session, _TippBlocked on a refusal."""
+    session = _tipp_session()
+    url = TIPP_PLACE_URL.format(place['id'])
+    page = _tipp_request(session, url, 'lblEstablishmentName')
+    number = TIPP_NUMBER_RE.search(_tipp_label(page, 'lblEstablishmentNumber') or '')
+    if not number or number.group(0) != place['number'] or not _tipp_same(_tipp_label(page, 'lblEstablishmentName'),
+                                                                         place['name']):
+        raise _TippUnread("another establishment's page")
+    rows, pages = _tipp_paged(session, url, page, 'gvInspections', 'lblInspectionCount', url)
+    out = {'records': [], 'skipped': collections_Counter(), 'unread': [], 'paged': int(pages > 1), 'visits': 0,
+           'counts_only': 0}
+    for visit in _tipp_visits(rows):
+        if not (start <= visit['date'] <= until):
+            continue
+        out['visits'] += 1
+        kind = visit['type'].lower()
+        if kind not in TIPP_GRADED_TYPES and kind != TIPP_FOLLOWUP_TYPE:
+            out['skipped'][f"a '{visit['type'] or 'blank'}' visit"] += 1
+            continue
+        if _past_deadline():
+            out['unread'].append((visit['date'], visit['id'], 'deadline'))
+            continue
+        vurl = TIPP_VISIT_URL.format(visit['id'])
+        try:
+            vpage = _tipp_request(session, vurl, 'lblViolationsCount', referer=url, session_page=True)
+            vnumber = TIPP_NUMBER_RE.search(_tipp_label(vpage, 'lblEstablishmentNumber') or '')
+            if not vnumber or vnumber.group(0) != place['number']:
+                raise _TippUnread("another establishment's findings")
+            vrows, vpages = _tipp_paged(session, vurl, vpage, 'gvViolations', 'lblViolationsCount', vurl)
+            out['paged'] += int(vpages > 1)
+            findings = _tipp_findings(vrows)
+            try:
+                rec, why = _tipp_record(place, visit, findings)
+            except _TippUnread:
+                if not _hold_given_up(TIPP_SOURCE, visit['date'], visit['id']):
+                    raise
+                rec, why = _tipp_record(place, visit, findings, counts_only=True)
+                out['counts_only'] += 1
+        except _TippSessionLost:
+            raise
+        except _TippUnread as e:
+            out['unread'].append((visit['date'], visit['id'], str(e)))
+            continue
+        if rec is None:
+            out['skipped'][why] += 1
+        else:
+            out['records'].append(rec)
+    return out
+
+
+def _tipp_place(place, start, until):
+    """_tipp_read_place, once more in a new session when a findings page lost
+    the first one. ('ok', result), ('unread', why) or ('blocked', why)."""
+    for attempt in (1, 2):
+        try:
+            return 'ok', _tipp_read_place(place, start, until)
+        except _TippBlocked as e:
+            return 'blocked', str(e)
+        except _TippSessionLost as e:
+            if attempt == 2 or _past_deadline():
+                return 'unread', f'findings pages answer {e}'
+            time.sleep(2)
+        except _TippUnread as e:
+            return 'unread', str(e)
+
+
+def fetch_tippecanoe(since_date=None, limit=None):
+    """
+    Fetch food inspections of Tippecanoe County IN (see the section notes).
+    Window: since_date, never later than TIPP_REREAD_DAYS ago; test mode
+    TIPP_TEST_PLACES places over TIPP_TEST_WINDOW_DAYS; no since and no limit
+    from TIPP_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=TIPP_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=TIPP_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = TIPP_HISTORY_START
+    start = max(start, TIPP_HISTORY_START)
+    until = _backfill_until('TIPP') or '9999-12-31'
+    log.info(f"Fetching {TIPP_GROUP} data (since={start}, until={until if until < '9999' else 'today'}, limit={limit})")
+    listed = {}
+    try:
+        session = _tipp_session()
+        for type_name in TIPP_SHIP_TYPES:
+            for status_name in TIPP_SHIP_STATUSES:
+                for row in _tipp_list(session, type_name, status_name):
+                    listed.setdefault(row['id'], row)
+    except _TippBlocked as e:
+        _hold_window_start(TIPP_SOURCE, start, counted=False, key='list')
+        _set_group_status(TIPP_GROUP, 'blocked', f'the site refused the establishment list ({e})')
+        return []
+    except _TippUnread as e:
+        _hold_window_start(TIPP_SOURCE, start, counted=not TIPP_OUTAGE_RE.match(str(e)), key='list')
+        _set_group_status(TIPP_GROUP, 'error', f'the establishment list did not read ({e})')
+        return []
+    if len(listed) < TIPP_MIN_PLACES:
+        raise RuntimeError(f"{TIPP_GROUP}: only {len(listed)} establishments listed (expected {TIPP_MIN_PLACES}+)")
+    out_by_name = collections_Counter()
+    todo = []
+    for row in sorted(listed.values(), key=lambda r: int(r['id'])):
+        if row['type'] not in TIPP_SHIP_TYPES:
+            out_by_name['another type'] += 1
+            continue
+        if row['state'] != 'IN' or not row['street'] or not row['city'] or not TIPP_NUMBER_RE.fullmatch(row['number']):
+            out_by_name['no address or number'] += 1
+            continue
+        why = _tipp_name_out(row['name'], row['type'])
+        if why:
+            out_by_name[why] += 1
+            continue
+        place = dict(row, ship_name=_tipp_name(row['name']), city=' '.join(row['city'].split()))
+        place['kind'] = institution_kind(place['ship_name'], '', 'IN')
+        if _kinds_only() and not place['kind']:
+            continue
+        todo.append(place)
+    if limit:
+        todo = todo[:TIPP_TEST_PLACES]
+    results, skipped, unread_visits, failed, cut = [], collections_Counter(), [], [], []
+    opened = paged = n_visits = counts_only = 0
+    state = {'blocked': [], 'down': [], 'streak': 0, 'lock': threading.Lock()}
+    with ThreadPoolExecutor(max_workers=TIPP_WORKERS) as pool:
+        answers = list(pool.map(lambda place: _tipp_place_job(place, start, until, state), todo))
+    for place, (status, res) in zip(todo, answers):
+        if status in ('cut', 'blocked'):
+            cut.append(place)
+        elif status == 'unread':
+            failed.append((place, res))
+        else:
+            opened += 1
+            paged += res['paged']
+            n_visits += res['visits']
+            counts_only += res['counts_only']
+            results.extend(res['records'])
+            skipped.update(res['skipped'])
+            unread_visits.extend(res['unread'])
+    blocked, down = state['blocked'], state['down']
+    whys = collections_Counter(why for _p, why in failed)
+    server = sum(n for why, n in whys.items() if TIPP_OUTAGE_RE.match(why))
+    # TIPP_OUTAGE_MIN establishments in a row not answered stop the run (the
+    # rest are not tried); a site that answers now and then never makes that
+    # streak, so the same call is made on the whole run's share.
+    outage = bool(down) or (server >= TIPP_OUTAGE_MIN and server >= TIPP_OUTAGE_SHARE * (len(failed) + opened))
+    for place, why in failed:
+        _hold_window_start(TIPP_SOURCE, start, counted=not (outage and TIPP_OUTAGE_RE.match(why)),
+                           key=f"place:{place['id']}")
+    if cut:
+        _hold_window_start(TIPP_SOURCE, start, counted=False, key='cut')
+    late = [u for u in unread_visits if u[2] == 'deadline']
+    for day, vid, why in unread_visits:
+        _hold_freshness(TIPP_SOURCE, day, key=vid,
+                        counted=why != 'deadline' and not (outage and TIPP_OUTAGE_RE.match(why)))
+    unread = len(unread_visits) - len(late)
+    # every report of a day ships: D1 keeps them apart by their source_id and
+    # the grade takes the day's worst
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    log.info(f"{TIPP_GROUP}: {len(listed)} establishments listed, {len(todo)} in scope "
+             f"({sum(out_by_name.values())} left out), {opened} opened, {n_visits} visits in the window, "
+             f"{len(results)} shipped, {unread} visits unread, {len(failed)} establishments unread, "
+             f"{len(cut)} not tried, {paged} paged grids")
+    if out_by_name:
+        log.info(f"{TIPP_GROUP}: left out: " + '; '.join(f'{n} {why}' for why, n in out_by_name.most_common()))
+    if skipped:
+        log.info(f"{TIPP_GROUP}: visits that ship nothing: "
+                 + '; '.join(f'{n} {why}' for why, n in skipped.most_common(12)))
+    if counts_only:
+        log.info(f"{TIPP_GROUP}: {counts_only} visits shipped on the county's counts (their rows never matched)")
+    if unread:
+        log.warning(f"{TIPP_GROUP}: unread visits: " + '; '.join(
+            f'{n} {why}' for why, n in collections_Counter(u[2] for u in unread_visits if u[2] != 'deadline').most_common(6)))
+    if failed:
+        log.warning(f"{TIPP_GROUP}: unread establishments: " + '; '.join(f'{n} {why}' for why, n in whys.most_common(6))
+                    + ('; the site is not answering: held, not counted' if outage else ''))
+    if not outage and unread >= TIPP_UNREAD_ERROR_MIN and unread * 2 > n_visits:
+        raise RuntimeError(f"{TIPP_GROUP}: {unread} of {n_visits} visits do not read")
+    if blocked:
+        _set_group_status(TIPP_GROUP, 'blocked', f'the site refused a session ({blocked[0]})')
+    elif outage:
+        _set_group_status(TIPP_GROUP, 'error', f"the county's site stopped answering ({(down or [whys.most_common(1)[0][0]])[0]}): "
+                          f"{len(failed)} establishments unread and {len(cut)} not tried; held, not counted")
+    elif failed or unread:
+        _set_group_status(TIPP_GROUP, 'error', f'{len(failed)} establishments and {unread} visits unread')
+    elif cut or late:
+        _set_group_status(TIPP_GROUP, 'skipped', f'{len(cut)} establishments and {len(late)} visits cut by the deadline')
+    if limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not cut and not blocked and not unread_visits and until >= '9999':
+        _note_source_lag(TIPP_GROUP, newest_date)
+    log.info(f"{TIPP_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
+def _tipp_place_job(place, start, until, state):
+    """A pool job: ('cut', None) once the deadline has passed, the site
+    refused a session or TIPP_OUTAGE_MIN establishments in a row went
+    unanswered; else _tipp_place's answer, counted into that streak."""
+    if _past_deadline() or state['blocked'] or state['down']:
+        return 'cut', None
+    status, res = _tipp_place(place, start, until)
+    with state['lock']:
+        if status == 'blocked':
+            state['blocked'].append(res)
+        elif status == 'unread' and TIPP_OUTAGE_RE.match(res or ''):
+            state['streak'] += 1
+            if state['streak'] >= TIPP_OUTAGE_MIN and not state['down']:
+                state['down'].append(res)
+        else:
+            # any answer the site gave, a wrong one included, ends the streak
+            state['streak'] = 0
+    return status, res
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -59250,7 +60054,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # Sources whose reopening rows have no page of their own: the follow-up links
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
-                                   JFC_SEARCH_PAGE, DVS_SEARCH_PAGE})
+                                   JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE})
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -60766,6 +61570,7 @@ def main():
             (('pinal', 'pinalcounty'), PNL_GROUP, fetch_pinal),
             (('suffolk', 'suffolkny', 'longisland'), SFK_GROUP, fetch_suffolk),
             (('daviscounty', 'davisut'), DVS_GROUP, fetch_davis),
+            (('tippecanoe', 'lafayettein'), TIPP_GROUP, fetch_tippecanoe),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),

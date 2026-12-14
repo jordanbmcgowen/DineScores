@@ -106,6 +106,8 @@ export const SEARCH_PAGES = new Set([
   'https://citizenportal.jeffco.us/citizenportal/app/public-search4',
   // Davis County UT: a follow-up report has no page of its own; the licensee search lists every licensee
   'https://aca-prod.accela.com/DAVISCO/GeneralProperty/PropertyLookUp.aspx?isLicensee=Y&TabName=APO',
+  // Tippecanoe County IN: a corrected follow-up links the county's finder (a visit's findings open only inside a session)
+  'https://www3.tippecanoe.in.gov/HealthFood/RestaurantSearch.aspx',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',
