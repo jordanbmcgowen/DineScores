@@ -37251,6 +37251,12 @@ def fetch_contra_costa(since_date=None, limit=None):
                 left_out += 1
                 continue
             jobs.append((fac, rep))
+    # Oldest first, so a run the deadline cuts drops the NEWEST reports and
+    # its hold moves forward. In facility order the cut fell on every date
+    # of the window, the hold stayed at the window's first day and each
+    # Sunday re-read the same 13 months until the deadline again
+    # (2026-12-13: 2,289 reports cut, held at 2025-11-10).
+    jobs.sort(key=lambda j: (j[1]['date'], j[1]['irg']))
     log.info(f"  {CCEH_GROUP}: permit types {dict(types.most_common(25))}")
 
     def read_report(job):

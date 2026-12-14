@@ -272,6 +272,37 @@ class ContraCostaHoldTest(unittest.TestCase):
         self.assertTrue(any("does not read: 4 items against the history's 2" in m for m in logs.output))
         dp._GROUP_STATUS.pop(dp.CCEH_GROUP, None)
 
+    def test_a_deadline_cut_drops_the_newest_reports(self):
+        """Reports are read oldest first, so a deadline cut holds at the
+        oldest report NOT read and the next window starts later. Read in
+        facility order, the cut held the county at its window's first day
+        every Sunday (2026-12-13)."""
+        from unittest import mock
+        reps = [dict(REP, irg=f'0A1B2C3D-0000-4000-8000-00000000001{i}', date=d)
+                for i, d in enumerate(('2026-11-20', '2026-11-15', '2026-11-10'))]
+        full = dict(FAC, reports=reps)
+        row = {'name': FAC['name'], 'street': FAC['street'], 'zip': FAC['zip']}
+        read, cut = [], []
+
+        def pdf(irg):
+            read.append(irg)
+            cut.append(True)       # the deadline passes after the first report
+            return _routine_report()
+        holds = {}
+        with mock.patch.multiple(dp, CCEH_ZIPS=('94553',), CCEH_MIN_FACILITIES=0, CCEH_REREAD_PAUSE=0,
+                                 CCEH_WORKERS=1, _past_deadline=lambda: bool(cut),
+                                 _cceh_list_zip=lambda z: [row], _cceh_open=lambda r: [(FAC, 'page')],
+                                 _cceh_full=lambda page: page, _cceh_facility=lambda page: full,
+                                 _cceh_pdf=pdf, _FRESHNESS_HOLDS=holds), \
+                self.assertLogs(dp.log, 'INFO'):
+            out = dp.fetch_contra_costa(since_date='2026-11-01')
+        self.assertEqual(read, [reps[2]['irg']])
+        self.assertEqual([r['inspection_date'] for r in out], ['2026-11-10'])
+        self.assertEqual(sorted(holds.get(dp.CCEH_SOURCE, {})),
+                         [f"2026-11-15|{reps[1]['irg']}", f"2026-11-20|{reps[0]['irg']}"])
+        self.assertTrue(all(not counted for counted, _ in holds[dp.CCEH_SOURCE].values()))
+        dp._GROUP_STATUS.pop(dp.CCEH_GROUP, None)
+
 
 def _r(date, kind, placard='', closed=False, reopened=False, not_health=False):
     return ({'irg': date + kind, 'date': date, 'kind': kind},
