@@ -448,9 +448,33 @@ jobs:
           # import that finished (2026-11-29); see scripts/d1_import.sh.
           bash scripts/d1_import.sh dinescores /tmp/dinescores_weekly.sql
 
+      - name: Give new embedded records their earlier visits
+        # A restaurant that enters data.js this run brings only the visits
+        # the run read, usually one, so the map graded it on that visit alone
+        # while D1 held the two before it (2026-12-14: 19,579 embedded
+        # records lacked a day of their blend). Once D1 has this run's rows,
+        # ask it for the run's restaurants with fewer than three visits in
+        # data.js and re-grade them (scripts/d1_fill_history.py, indexed, 90
+        # ids a query). Fails open: data.js is left as the pipeline wrote it.
+        # The fill is saved so a re-merge after a conflict applies it again.
+        if: steps.d1.outcome == 'success'
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ ! -s /tmp/run_records.json.gz ]; then
+            echo "No Cloudflare secrets or no records file: history fill skipped."
+            exit 0
+          fi
+          python3 scripts/d1_fill_history.py --data-js public/data.js \
+            --records /tmp/run_records.json.gz --save-fill /tmp/history_fill.json.gz \
+            --deadline-minutes 10
+
       - name: Commit updated data.js
         env:
           D1_OUTCOME: ${{ steps.d1.outcome }}
+          HISTORY_FILL: /tmp/history_fill.json.gz
         run: |
           git config --global user.name "DineScores Bot"
           git config --global user.email "bot@dinescores.com"
