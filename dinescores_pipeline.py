@@ -62854,6 +62854,740 @@ def fetch_porter_in(since_date=None, limit=None, until_date=None):
     return results
 
 
+# ─── HENDRICKS COUNTY, IN (Avon, Brownsburg, Plainfield, Danville) ──────────
+# The Hendricks County Health Department (about 185,000 people west of
+# Indianapolis) publishes its food inspections on the county's DataWarehouse
+# site (hcapps.co.hendricks.in.us; robots.txt keeps crawlers out of /WebApps,
+# /Health, /FoodInspections, /EH, /DWLookup and /Archive, not /DataWarehouse
+# or /webview, and the Archive is never read). Three plain pages: the search
+# form (HNDR_SEARCH_PAGE) names the towns in its TownSelect list; a town's
+# list (Food_EstablishmentList.aspx?SearchEstName=&TownSelect=<town>) is
+# every establishment filed under it, "<NAME> in <TOWN> at <STREET>", each a
+# link to Food_InspectionList.aspx?p=<permit>&e=<establishment>, which lists
+# the establishment's reports since January 2025 ("Inspection Dated:
+# MM/DD/YYYY"), each a PDF at /webview/EnvHealth/FoodInspections/<permit>_
+# <inspection>_F.pdf (the page writes a backslash; the URL is asked with a
+# forward slash: the site refuses an encoded backslash). The town list is
+# read every run, one town at a time (asking for every town at once answers
+# a database error and is never sent), the 'Mobile Unit' town is not read.
+# A town's list can take the county's database 25 seconds or more, and the
+# load balancer gives up at 30 with an HTTP 504 page whose template says the
+# URL was "rejected": a 5xx is an outage, only a 401 / 403 or a rejection
+# page below 500 is a refusal. A town that does not answer is asked once more
+# after the others; one still unread waits for the next run (the window held)
+# while the others ship. On 2026-12-14 every list answered in seconds at
+# 13:10 UTC and none within 30 seconds from 14:00.
+# A report is published ten days after the visit; an establishment with
+# none published yet says so and lists nothing.
+# The report is Indiana's form (410 IAC 7-26; reports on the older 7-24 rule,
+# before about April 2025, are not read): page 1's header (establishment,
+# street, town, ZIP, telephone, permit number, permit holder, purpose of
+# inspection, type, risk category, "Risk Factor/Intervention Violations N
+# Date: MM/DD/YYYY"), the form's grid, then "Based on an inspection this
+# day, the items noted below identify ..." and one entry per citation:
+# '<form item>-<7-26 section>-<paragraph>' at the left, the inspector's
+# observation and then the rule's text quoted from its first paragraph
+# marker ('(a)', '(1)') on, the date it is to be corrected by at the right,
+# and under the citation 'Risk:' P / Pf / Core, 'COS:' Yes / No and
+# 'Repeat:'. "Summary of Violations: P: n Pf: n Core: n" closes the list,
+# then "Published Comment" and the inspector's comments. The telephone, the
+# permit holder (often a person), the certified food handler's name and the
+# person in charge and inspector named in the footer are never read. On 162
+# reports of 2025-2026 (2026-12-14) the header's violation count was the
+# number of entries on every one and the summary the entries' tiers on every
+# report that cited something (its 'Repeat ... Violations' count is not kept
+# in step and is not read); a report that disagrees, an entry with a tier the
+# reader does not know or a date that is not the listed one is unread:
+# logged by its reason, never held (it reads the same next week). A report
+# that does not download holds its day. No score is published: the tier the
+# county prints, each citation (item and section) once at its most severe,
+# 100 - 5P - 2PF - C (SOURCE_TIER_SCORE_SOURCES). A closure written in the
+# comments or an observation (a present-tense order, as Contra Costa's and
+# Burleson's) caps at 65, unless it is a fire or building closure with no
+# pest or sewage on the report (CCEH_NOT_HEALTH_RE). Routine visits ship
+# graded; a Followup that cites nothing is the violations_corrected
+# follow-up (it links the search page), any other follow-up ships nothing,
+# nor do complaint, pre-operational and other visits. A line is '<item>:
+# <the inspector's observation>' plus "Corrected on site." / "Repeat
+# violation." from the marks; the rule's text never ships, and a citation
+# with no observation ships its form item's title (the pest and sewage items
+# in the registered wording). The comments ship as inspector's notes without
+# the county's standard sentences; people they name are written 'staff' or
+# by their role (_hndr_unname), and a sentence still holding a capitalised
+# pair of words the reader does not know is left out (_hndr_notes): names
+# never ship. The town is the list's (the county's own mailing towns, some
+# outside it: Indianapolis, Camby, Mooresville), the ZIP the report's.
+# Gas stations, convenience and liquor stores, hotels and shops go by name
+# (Vanderburgh's rules); schools, hospitals, child care and care homes ship
+# tagged. No point (geocoded), metro 'Indianapolis' (Marion County's). Every
+# run lists every town (about 1,000 establishments), opens each one in
+# scope and reads the reports dated in the window, never later than
+# HNDR_REREAD_DAYS ago: about 25 minutes at HNDR_WORKERS, one request a
+# second each. HNDR_OUTAGE_MIN establishments in a row not answered stop the
+# run: what was read ships and the rest is held, not counted.
+HNDR_BASE = 'https://hcapps.co.hendricks.in.us/DataWarehouse/'
+HNDR_SEARCH_PAGE = HNDR_BASE + 'Food_InspectionSearch.aspx'
+HNDR_LIST_URL = HNDR_BASE + 'Food_EstablishmentList.aspx'
+HNDR_PLACE_URL = HNDR_BASE + 'Food_InspectionList.aspx'
+HNDR_REPORT_PREFIX = 'https://hcapps.co.hendricks.in.us/webview/EnvHealth/FoodInspections/'
+HNDR_GROUP = 'Hendricks County IN'
+HNDR_SOURCE = 'Hendricks County Health Department (IN)'
+HNDR_METRO = 'Indianapolis'
+HNDR_HISTORY_START = '2025-04-01'    # the first months on the 7-26 form
+HNDR_REREAD_DAYS = 30
+HNDR_TEST_WINDOW_DAYS = 45
+HNDR_TEST_PLACES = 40
+HNDR_WORKERS = 2
+HNDR_DELAY = 1.0
+HNDR_TIMEOUT = 60
+HNDR_TRIES = 3
+HNDR_MIN_PLACES = 600                # 1,000-odd on 2026-12-14 (Avon 226, Plainfield 313)
+HNDR_MIN_TOWNS = 8                   # 15 towns besides ALL and Mobile Unit
+HNDR_SKIP_TOWNS = frozenset({'ALL', 'Mobile Unit'})
+HNDR_LIST_PAUSE = 60                 # before a town's list is asked again
+HNDR_LIST_UNREAD_MAX = 3             # towns whose lists may wait for the next run
+HNDR_OUTAGE_MIN = 12
+HNDR_OUTAGE_SHARE = 0.5
+HNDR_UNREAD_ERROR_MIN = 20
+HNDR_FOOTER_Y = -64                  # page footers (the person in charge, the inspector) sit below
+HNDR_TEXT_X = (100.0, 530.0)         # the observation column; the correct-by date is right of it
+HNDR_LABEL_X = 100.0                 # citations and the Risk / COS / Repeat labels are left of it
+HNDR_PARA_GAP = 12.0                 # lines further apart than this start a new paragraph
+HNDR_SEARCH_MARK = 'TownSelect'
+HNDR_LIST_MARK = 'Results of Search for ['
+HNDR_PLACE_MARK = 'Go Back to Establishment List'
+HNDR_NONE_RE = re.compile(r'There are no published records for this permit', re.I)
+HNDR_TOWN_RE = re.compile(r'<option\s+value\s*=\s*"([^"]*)"', re.I)
+HNDR_ROW_RE = re.compile(r'href\s*=\s*"?Food_InspectionList\.aspx\?p=(\d+)&(?:amp;)?e=(\d+)&(?:amp;)?src=web"?\s*>([^<]*)<',
+                         re.I)
+HNDR_LINK_RE = re.compile(r'<a\s+href\s*=\s*"?([^\s">]+)"?[^>]*>\s*Inspection Dated:\s*(\d\d)/(\d\d)/(\d{4})\s*</a>',
+                          re.I)
+HNDR_REPORT_RE = re.compile(r'FoodInspections[\\/](\d+)_(\d+)_F\.pdf$', re.I)
+HNDR_REJECTED_RE = re.compile(r'Request Rejected|The requested URL was rejected', re.I)
+HNDR_HEADER_COUNT_RE = re.compile(r'Risk Factor/\s*Interventions?\s+Violations\s+(\d+)\s+Date:\s*(\d\d)/(\d\d)/(\d{4})')
+HNDR_SUMMARY_RE = re.compile(r'Summary of\s*Violations\s*:\s*P:\s*(\d+)\s*Pf:\s*(\d+)\s*Core:\s*(\d+)', re.I)
+HNDR_CITE_RE = re.compile(r'^(\d{1,2})-(\d{1,3})-?(.*)$')
+HNDR_RULE_START_RE = re.compile(r'^\((?:[a-z]|\d{1,2}|[A-Z]|[ivx]+)\)')
+HNDR_TIERS = {'p': 'priority', 'pf': 'priority_foundation', 'core': 'core', 'c': 'core'}
+HNDR_TIER_RANK = {'core': 0, 'priority_foundation': 1, 'priority': 2}
+HNDR_EST_BOUNDS = (17, 174, 309, 417, 492)     # Establishment, Address, City/State, Zip Code, Telephone
+HNDR_LIC_BOUNDS = (17, 125, 309, 417, 535)     # License/Permit #, Permit Holder, Purpose, Est Type, Risk Category
+HNDR_PURPOSES = {'routine': 'routine', 'followup': 'followup', 'complaint': 'a complaint visit',
+                 'preoperational': 'a pre-operational visit', 'other': 'another kind of visit'}
+HNDR_CLOSED_RE = re.compile(CCEH_CLOSED_RE.pattern + '|' + BUR_CLOSURE_RE.pattern, re.I)
+# The county's standard sentences: what every report says, or what says
+# nothing about the place.
+HNDR_NOTE_DROP_RE = re.compile(
+    r"(?:No|Zero) violations? (?:were |was )?(?:noted|observed|found)(?: (?:at|during) (?:the )?(?:time of )?inspection)?\.?|"
+    r"(?:Went over|Reviewed|Discussed) (?:the )?complaint(?: with (?:the )?(?:manager|person[- ]in[- ]charge|PIC|owner|staff))?\.?|"
+    r"Complaint (?:number|#|no\.?)\s*:?\s*#?\s*\d+\.?(?:\s*(?:Went over|Reviewed|Discussed) (?:the )?complaint"
+    r"(?: with (?:the )?(?:manager|person[- ]in[- ]charge|PIC|owner|staff))?\.?)?|"
+    r"(?:Reviewed|Went over|Discussed) (?:the )?(?:new )?(?:food code|regulatory changes)"
+    r"(?: and (?:provided|gave) (?:handouts|documents|documentation))?\.?|"
+    r"(?:Provided )?handouts?(?: (?:were )?(?:provided|available|given)(?: on [^.]{0,40}| via e-?mail)?)?\.?|"
+    r"Handouts? for regulatory changes provided via e-?mail\.?|"
+    r"Permit (?:was )?issued(?: on-?site)?\.?|Permit is non-?transferable to (?:a )?new owner\.?|"
+    r"Permit fee and application shall be submitted to the Hendricks County Health Department to continue operation\.?|"
+    r"Establishment meets (?:all )?(?:requirements|food safety regulations)\.?|"
+    r"Follow-?up inspection (?:was )?(?:performed|conducted|completed)\.?|"
+    r"All violations noted (?:on|in|during) (?:the )?(?:previous inspection(?: report)?|[0-9/]+) (?:have been|were) corrected\.?",
+    re.I)
+# People a comment names: '<Name Name>, the person-in-charge' and 'the store
+# leader, <Name Name>' keep the role; '<Name> walked me through' becomes
+# 'Staff walked me through'.
+HNDR_ROLES = (r"(?i:person[- ]in[- ]charge|PIC|store leader|store manager|general manager|kitchen manager|"
+              r"assistant manager|district manager|shift (?:leader|manager)|manager|owner|operator|chef|cook)")
+HNDR_NAME = r"[A-Z][a-z'’-]+(?:\s+[A-Z]\.)?(?:\s+[A-Z][a-z'’-]+){0,2}"
+# The name parts are case-sensitive (a name is capitalised); the roles and
+# articles are not.
+HNDR_NAME_ROLE_RE = re.compile(r"\b(" + HNDR_NAME + r")\s*,\s*((?i:the|a|an|our)\s+)?(" + HNDR_ROLES + r")\b")
+HNDR_ROLE_NAME_RE = re.compile(r"\b((?i:the|a|an|our)\s+)?(" + HNDR_ROLES + r")\s*,?\s+(" + HNDR_NAME + r")(?=[\s,.;:)]|$)")
+HNDR_ACTOR_RE = re.compile(
+    r"(?:(?<=^)|(?<=[.!?;:]\s))([A-Z][a-z'’-]+)(?=\s+(?:walked|showed|demonstrated|provided|explained|stated|said|"
+    r"informed|advised|mentioned|indicated|reported|confirmed|agreed|told|took|removed|discarded|threw|poured|"
+    r"moved|relocated|cleaned|washed|sanitized|brought|placed|put|pulled|voluntarily)\b)")
+# Words a comment capitalises that are no one's name: a sentence holding a
+# capitalised pair of words not all in this list is left out of the notes.
+HNDR_PLAIN_WORDS = frozenset(
+    'a an and the of in on at to for with by from or as all any no not this that these those it its is was were be '
+    'been has have had will shall must should can may please per i we you he she they me us him her them our your '
+    'his their my there here when while after before during until upon if so then also but only each every both '
+    'food foods code codes indiana hendricks county health department division environmental state iac rule rules '
+    'person in charge pic manager managers store leader owner operator chef cook staff employee employees team '
+    'certified certificate certification handler handlers protection servsafe safety safe serve '
+    'complaint complaints inspection inspections inspector report reports follow up followup routine visit '
+    'permit permits license fee fees application establishment facility restaurant kitchen '
+    'walk walk-in reach reach-in cooler coolers freezer freezers prep line front back bar dining room area areas '
+    'hand sink sinks dish machine mop three two one compartment vat '
+    'monday tuesday wednesday thursday friday saturday sunday january february march april may june july '
+    'august september october november december '
+    'avon brownsburg plainfield danville pittsboro lizton clayton coatesville stilesville amo belleville '
+    'north salem camby mooresville indianapolis '
+    'temperature temperatures sanitizer quat chlorine ppm test strips strip thermometer '
+    'tcs ready eat rte date marking best sell use expiration retail merchant certificate provide community middle high '
+    'elementary school intermediate junior primary academy'.split())
+HNDR_TITLE_PAIR_RE = re.compile(r"\b([A-Z][A-Za-z'’-]+)\s+([A-Z][A-Za-z'’-]+)\b")
+
+
+class _HndrUnread(RuntimeError):
+    """A page or report that did not answer, or is not the one asked for."""
+
+
+class _HndrBlocked(RuntimeError):
+    """The site refused the request (401 / 403, a rejection or challenge page)."""
+
+
+_HNDR_LOCAL = threading.local()
+
+
+def _hndr_session():
+    s = getattr(_HNDR_LOCAL, 'session', None)
+    if s is None:
+        s = requests.Session()
+        s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+        _HNDR_LOCAL.session = s
+    return s
+
+
+def _hndr_get(url, marker=None, pdf=False):
+    """The text of a page that carries `marker`, or a PDF's bytes (`pdf`).
+    _HndrBlocked on a refusal; _HndrUnread once the tries are spent."""
+    session = _hndr_session()
+    last = ''
+    for attempt in range(1, HNDR_TRIES + 1):
+        r = None
+        try:
+            r = session.get(url, timeout=HNDR_TIMEOUT)
+        except requests.exceptions.SSLError as e:
+            raise _HndrUnread(f'TLS verification failed: {e}')
+        except requests.RequestException as e:
+            last = type(e).__name__
+        if r is not None:
+            if r.status_code in (401, 403):
+                raise _HndrBlocked(f'HTTP {r.status_code}')
+            if r.status_code == 200 and pdf and r.content[:5] == b'%PDF-':
+                time.sleep(HNDR_DELAY)
+                return r.content
+            text = r.text if not pdf or r.content[:5] != b'%PDF-' else ''
+            if r.status_code == 200 and not pdf and marker in text:
+                time.sleep(HNDR_DELAY)
+                return text
+            head = text[:20000]
+            # the load balancer's error template says "The requested URL was
+            # rejected" on a gateway timeout too (a 504 after 30 s, when the
+            # county's database is slow): a 5xx is an outage, never a block
+            if r.status_code < 500 and (HNDR_REJECTED_RE.search(head) or PNL_CHALLENGE_RE.search(head)
+                                        or DNV_CHALLENGE_RE.search(head)):
+                raise _HndrBlocked('a rejection or challenge page')
+            last = f'HTTP {r.status_code}' + ('' if r.status_code != 200 else ', not the page asked for')
+            if r.status_code == 404 and pdf:
+                break
+            if r.status_code != 200 and r.status_code not in DFW_HOLE_RETRY_STATUSES:
+                break
+        if attempt < HNDR_TRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise _HndrUnread(last or 'no answer')
+
+
+def _hndr_towns(text):
+    """The towns of the search form, 'ALL' and 'Mobile Unit' left out."""
+    m = re.search(r'<select[^>]*\bname\s*=\s*"TownSelect"[^>]*>(.*?)</select>', text, re.S | re.I)
+    towns = [html_lib.unescape(v).strip() for v in HNDR_TOWN_RE.findall(m.group(1) if m else '')]
+    return [t for t in dict.fromkeys(towns) if t and t not in HNDR_SKIP_TOWNS]
+
+
+def _hndr_list_rows(text, town):
+    """[{'p', 'e', 'name', 'street', 'town'}] of one town's list. A row whose
+    text is not '<NAME> in <TOWN> at <STREET>' keeps '' for the street."""
+    rows = []
+    for p, e, label in HNDR_ROW_RE.findall(text):
+        label = ' '.join(html_lib.unescape(label).replace('\xa0', ' ').split())
+        m = (re.match(r'^(.*) in %s at (.*)$' % re.escape(town), label, re.I)
+             or re.match(r'^(.*?) in (.+?) at (.*)$', label))
+        if m:
+            name, street = m.group(1), m.groups()[-1]
+        else:
+            name, street = label, ''
+        rows.append({'p': p, 'e': e, 'name': name.strip(), 'street': street.strip(), 'town': town})
+    return rows
+
+
+def _hndr_reports(text, permit):
+    """[(url, day, inspection id)] an establishment page lists, oldest
+    first; [] when it says none is published yet. Raises _HndrUnread when a
+    link is not one of the permit's report PDFs."""
+    out = []
+    for href, mm, dd, yyyy in HNDR_LINK_RE.findall(text):
+        url = html_lib.unescape(href).replace('\\', '/')
+        m = HNDR_REPORT_RE.search(url)
+        if not m or not url.startswith(HNDR_REPORT_PREFIX):
+            raise _HndrUnread('a report link the reader does not know')
+        if m.group(1) != permit:
+            raise _HndrUnread("another permit's report")
+        try:
+            day = datetime(int(yyyy), int(mm), int(dd)).strftime('%Y-%m-%d')
+        except ValueError:
+            raise _HndrUnread('a report date that does not read')
+        out.append((url, day, m.group(2)))
+    if not out and not HNDR_NONE_RE.search(text) and 'Inspection Dated' in text:
+        raise _HndrUnread('report links that do not read')
+    return sorted(set(out), key=lambda r: (r[1], int(r[2])))
+
+
+def _hndr_cells(runs, bounds):
+    """A header row's runs, split into columns by where they start."""
+    out = [''] * len(bounds)
+    for x0, _x1, t in runs:
+        i = max([k for k, b in enumerate(bounds) if x0 >= b - 3] or [0])
+        out[i] = f'{out[i]} {t}' if out[i] else t
+    return [' '.join(c.split()) for c in out]
+
+
+def _hndr_join(runs):
+    """Runs of one line joined as _hdn_lines joins them."""
+    text, prev_end = '', None
+    for x0, x1, t in runs:
+        if prev_end is not None and x0 - prev_end > 1.0 and not text.endswith(' ') and not t.startswith(' '):
+            text += ' '
+        text += t
+        prev_end = x1
+    return text
+
+
+def _hndr_report(pdf):
+    """A report as {'form', 'day', 'count', 'zip', 'purpose', 'entries',
+    'summary', 'comments'}; 'form' is '7-24' (or None) for a report the
+    reader does not read. Each entry: {'item', 'section', 'para', 'tier',
+    'cos', 'repeat', 'lines': [(page, y, text)]}."""
+    lines, _body = _hdn_lines(pdf, with_runs=True)
+    text = ' '.join(ln[4] for ln in lines)
+    rep = {'form': '7-26' if '410 IAC 7-26' in text else ('7-24' if '7-24' in text else None),
+           'day': '', 'count': None, 'zip': '', 'purpose': '', 'entries': [], 'summary': None, 'comments': []}
+    if rep['form'] != '7-26':
+        return rep
+    for i, ln in enumerate(lines):
+        if ln[0] != 0:
+            break
+        t = ln[4]
+        if t.startswith('Establishment') and 'Address' in t and i + 1 < len(lines) and not rep['zip']:
+            cells = _hndr_cells(lines[i + 1][5], HNDR_EST_BOUNDS)
+            digits = re.sub(r'\D', '', cells[3])
+            rep['zip'] = digits[:5] if len(digits) >= 5 else ''
+        if t.startswith('License/Permit') and 'Purpose' in t and i + 1 < len(lines) and not rep['purpose']:
+            rep['purpose'] = _hndr_cells(lines[i + 1][5], HNDR_LIC_BOUNDS)[2]
+        m = HNDR_HEADER_COUNT_RE.search(t)
+        if m and rep['count'] is None:
+            rep['count'] = int(m.group(1))
+            try:
+                rep['day'] = datetime(int(m.group(4)), int(m.group(2)), int(m.group(3))).strftime('%Y-%m-%d')
+            except ValueError:
+                rep['day'] = ''
+    zone_top = {}
+    for ln in lines:
+        if ln[0] > 0 and ln[4].startswith('Establishment') and 'Address' in ln[4]:
+            zone_top.setdefault(ln[0], ln[1] + 12)      # the repeated header's values row sits just below
+    on, in_comment, cur = False, False, None
+    for pi, y, _x, _size, t, runs in lines:
+        if 'Based on an inspection this day' in t:
+            on = True
+            zone_top[pi] = y + 16
+            continue
+        if not on or y < zone_top.get(pi, -1e9) or y > HNDR_FOOTER_Y:
+            continue
+        m = HNDR_SUMMARY_RE.search(t)
+        if m:
+            rep['summary'] = tuple(int(g) for g in m.groups())
+            cur = None
+            continue
+        if t.strip() == 'Published Comment':
+            in_comment = True
+            continue
+        if in_comment:
+            rep['comments'].append(t)
+            continue
+        left = [(x0, tx.strip()) for x0, _x1, tx in runs if x0 < HNDR_LABEL_X and tx.strip()]
+        words = [r for r in runs if HNDR_TEXT_X[0] <= r[0] < HNDR_TEXT_X[1]]
+        if left and left[0][0] < 24 and re.match(r'\d{1,2}-\d', left[0][1]):
+            cm = HNDR_CITE_RE.match(''.join(tx for _x0, tx in left))
+            if not cm:
+                raise _HndrUnread('a citation that does not read')
+            cur = {'item': int(cm.group(1)), 'section': cm.group(2), 'para': cm.group(3).strip('- '),
+                   'tier': None, 'cos': '', 'repeat': '', 'lines': []}
+            rep['entries'].append(cur)
+        elif left and cur is not None:
+            label = left[0][1].rstrip(':').strip().lower()
+            value = ' '.join(tx for _x0, tx in left[1:]).strip()
+            if ':' in left[0][1] and not value:
+                label, _, value = left[0][1].partition(':')
+                label, value = label.strip().lower(), value.strip()
+            if label in ('risk', 'type'):
+                cur['tier'] = value
+            elif label == 'cos':
+                cur['cos'] = value
+            elif label == 'repeat':
+                cur['repeat'] = value
+        if words and cur is not None:
+            cur['lines'].append((pi, y, _hndr_join(words).strip()))
+    return rep
+
+
+def _hndr_observation(entry):
+    """The inspector's observation of one entry ('' when there is none): its
+    paragraphs before the quoted rule, which starts at the first paragraph
+    opening with a paragraph marker, or else is the last paragraph of a
+    citation that names a paragraph."""
+    paras, prev = [], None
+    for pi, y, t in entry['lines']:
+        if not t:
+            continue
+        if prev is None or pi != prev[0] or y - prev[1] > HNDR_PARA_GAP:
+            paras.append([])
+        paras[-1].append(t)
+        prev = (pi, y)
+    paras = [' '.join(' '.join(p).split()) for p in paras]
+    cut = next((i for i, p in enumerate(paras) if HNDR_RULE_START_RE.match(p)), None)
+    if cut is None and entry['para'] and len(paras) >= 2:
+        cut = len(paras) - 1
+    return ' '.join(paras[:cut] if cut is not None else paras).strip()
+
+
+def _hndr_unname(text):
+    """The text with the people it names written by their role or 'staff'."""
+    t = HNDR_NAME_ROLE_RE.sub(lambda m: (m.group(2) or 'the ') + m.group(3)
+                              if m.group(1).split()[0].lower() not in HNDR_PLAIN_WORDS else m.group(0), text or '')
+
+    def role_name(m):
+        if m.group(3).split()[0].lower() in HNDR_PLAIN_WORDS:
+            return m.group(0)
+        return (m.group(1) or '') + m.group(2)
+    t = HNDR_ROLE_NAME_RE.sub(role_name, t)
+    t = HNDR_ACTOR_RE.sub(lambda m: m.group(1) if (m.group(1).lower() in HNDR_PLAIN_WORDS | MDN_NOT_A_NAME
+                                                   or re.fullmatch(HNDR_ROLES, m.group(1))) else 'Staff', t)
+    t = _mdn_unname(t)
+    return _tp_strip_contacts(t)
+
+
+def _hndr_named(sentence):
+    """True when a sentence still holds a capitalised pair of words the
+    reader does not know (a name, most likely)."""
+    for m in HNDR_TITLE_PAIR_RE.finditer(sentence):
+        a, b = m.group(1).lower().strip("'’-"), m.group(2).lower().strip("'’-")
+        if a not in HNDR_PLAIN_WORDS or b not in HNDR_PLAIN_WORDS:
+            return True
+    return False
+
+
+def _hndr_notes(comment_lines):
+    """(note lines, sentences left out because they may name someone)."""
+    keep, dropped = [], 0
+    for para in note_paragraphs(comment_lines):
+        out = []
+        for s in re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"(])', para):
+            s = s.strip()
+            if not s or HNDR_NOTE_DROP_RE.fullmatch(s):
+                continue
+            s = _hndr_unname(s)
+            if _hndr_named(s):
+                dropped += 1
+                continue
+            out.append(s)
+        if out:
+            keep.append(' '.join(out))
+    return note_lines(keep), dropped
+
+
+def _hndr_line(entry):
+    """The shipped text of one citation."""
+    words = _hndr_unname(_hndr_observation(entry))
+    item = entry['item']
+    if len(re.findall(r'[A-Za-z]{2,}', words)) < 2:
+        words = TIPP_SAFE_TITLES.get(item) or TIPP_FORM_TITLES.get(item) or f"410 IAC 7-26-{entry['section']}"
+    text = f'{item}: {words}'
+    if entry['cos'].lower().startswith('y') and not re.search(r'\bcorrected\b|\bCOS\b', words, re.I):
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    if entry['repeat'].strip() and entry['repeat'].strip().lower() not in ('no', 'n', '0'):
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return text[:LINE_TEXT_MAX]
+
+
+def _hndr_record(place, rep, url, day, inspection):
+    """(record, '', note sentences left out) or (None, why it ships
+    nothing, 0); RAISES _HndrUnread for a report that does not read."""
+    if rep['form'] != '7-26':
+        return None, 'a report on the older 7-24 form', 0
+    if rep['day'] != day:
+        raise _HndrUnread("the report's date is not the listed one")
+    entries = rep['entries']
+    if rep['count'] is None or rep['count'] != len(entries):
+        raise _HndrUnread("the report's violation count is not its citations")
+    tiers = []
+    for e in entries:
+        tier = HNDR_TIERS.get(str(e['tier'] or '').strip().lower())
+        if not tier:
+            raise _HndrUnread('a citation with no tier the reader knows')
+        tiers.append(tier)
+    stated = (tiers.count('priority'), tiers.count('priority_foundation'), tiers.count('core'))
+    if (rep['summary'] or (0, 0, 0)) != stated or (entries and rep['summary'] is None):
+        raise _HndrUnread("the report's summary is not its citations")
+    purpose = HNDR_PURPOSES.get(re.sub(r'[^a-z]', '', rep['purpose'].lower()))
+    if not purpose:
+        raise _HndrUnread('a purpose of inspection the reader does not know')
+    base = {
+        'name': place['ship_name'], 'address': place['address'], 'city': place['town'], 'state': 'IN',
+        'zip': rep['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': day, 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [],
+        'inspection_type': 'Routine', 'results': '',
+        'source': HNDR_SOURCE, 'source_url': url,
+        'source_id': f"hndr_{place['p']}_{inspection}", 'metro': HNDR_METRO,
+    }
+    if place.get('kind'):
+        base['facility_kind'] = place['kind']
+    if purpose == 'followup':
+        if entries:
+            return None, 'a follow-up with items still open', 0
+        base.update({'inspection_type': 'Follow-up', 'results': 'Violations corrected',
+                     'followup_status': 'violations_corrected', 'source_url': HNDR_SEARCH_PAGE})
+        return base, '', 0
+    if purpose != 'routine':
+        return None, purpose, 0
+    worst, violations = {}, []
+    for e, tier in zip(entries, tiers):
+        key = (e['item'], e['section'])
+        if key not in worst or HNDR_TIER_RANK[tier] > HNDR_TIER_RANK[worst[key]]:
+            worst[key] = tier
+        text = _hndr_line(e)
+        violations.append([classify_violation(text)[0], tier, text])
+    notes, dropped = _hndr_notes(rep['comments'])
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    said = ' '.join([' '.join(rep['comments'])] + [_hndr_observation(e) for e in entries])
+    if HNDR_CLOSED_RE.search(said) and not (CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said)):
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        base['results'] = 'Closed'
+    base.update({'risk_score': risk, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv, 'violations': violations + notes})
+    return base, '', dropped
+
+
+def _hndr_place(place, start, until):
+    """('ok', {...}) | ('unread', why) | ('blocked', why) for one
+    establishment: its page, then the reports dated in the window."""
+    query = urlencode({'p': place['p'], 'e': place['e'], 'src': 'web'})
+    try:
+        page = _hndr_get(f'{HNDR_PLACE_URL}?{query}', marker=HNDR_PLACE_MARK)
+        links = _hndr_reports(page, place['p'])
+    except _HndrBlocked as e:
+        return 'blocked', str(e)
+    except _HndrUnread as e:
+        return 'unread', str(e)
+    res = {'records': [], 'skipped': collections_Counter(), 'unread': [], 'reports': 0, 'dropped': 0}
+    for url, day, inspection in links:
+        if not (start <= day <= until):
+            continue
+        res['reports'] += 1
+        if _past_deadline():
+            res['unread'].append((day, f'report:{inspection}', 'deadline'))
+            continue
+        try:
+            pdf = _hndr_get(url, pdf=True)
+        except _HndrBlocked as e:
+            return 'blocked', str(e)
+        except _HndrUnread as e:
+            res['unread'].append((day, f'report:{inspection}', f'download: {e}'))
+            continue
+        try:
+            record, why, dropped = _hndr_record(place, _hndr_report(pdf), url, day, inspection)
+        except _HndrUnread as e:
+            res['unread'].append((day, f'report:{inspection}', f'layout: {e}'))
+            continue
+        except Exception as e:                   # a PDF the reader cannot parse
+            res['unread'].append((day, f'report:{inspection}', f'layout: {type(e).__name__}'))
+            continue
+        res['dropped'] += dropped
+        if record:
+            res['records'].append(record)
+        else:
+            res['skipped'][why] += 1
+    return 'ok', res
+
+
+def _hndr_place_job(place, start, until, state):
+    """A pool job: ('cut', None) once the deadline has passed, the site
+    refused a request or HNDR_OUTAGE_MIN establishments in a row went
+    unanswered; else _hndr_place's answer, counted into that streak."""
+    if _past_deadline() or state['blocked'] or state['down']:
+        return 'cut', None
+    status, res = _hndr_place(place, start, until)
+    with state['lock']:
+        if status == 'blocked':
+            state['blocked'].append(res)
+        elif status == 'unread' and TIPP_OUTAGE_RE.match(res or ''):
+            state['streak'] += 1
+            if state['streak'] >= HNDR_OUTAGE_MIN and not state['down']:
+                state['down'].append(res)
+        else:
+            state['streak'] = 0
+    return status, res
+
+
+def fetch_hendricks_in(since_date=None, limit=None):
+    """
+    Fetch food inspections of Hendricks County IN (see the section notes).
+    Window: since_date, never later than HNDR_REREAD_DAYS ago; test mode
+    HNDR_TEST_PLACES places over HNDR_TEST_WINDOW_DAYS; no since and no
+    limit from HNDR_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=HNDR_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=HNDR_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = HNDR_HISTORY_START
+    start = max(start, HNDR_HISTORY_START)
+    until = _backfill_until('HNDR') or '9999-12-31'
+    log.info(f"Fetching {HNDR_GROUP} data (since={start}, until={until if until < '9999' else 'today'}, limit={limit})")
+    listed, towns_unread = {}, {}
+    try:
+        towns = _hndr_towns(_hndr_get(HNDR_SEARCH_PAGE, marker=HNDR_SEARCH_MARK))
+        if len(towns) < HNDR_MIN_TOWNS:
+            raise RuntimeError(f"{HNDR_GROUP}: the search form names {len(towns)} towns (expected {HNDR_MIN_TOWNS}+)")
+        # a town's list can take the county's database 25 seconds, and the
+        # load balancer gives up at 30 (a 504): a town that does not answer is
+        # asked once more after the others, after a pause
+        for pending in (towns, None):
+            if pending is None:
+                pending = sorted(towns_unread)
+                if not pending or _past_deadline():
+                    break
+                time.sleep(HNDR_LIST_PAUSE)
+            for town in pending:
+                # the form's own GET: a space goes as '+', as a browser sends it
+                query = urlencode({'SearchEstName': '', 'TownSelect': town})
+                try:
+                    rows = _hndr_list_rows(_hndr_get(f'{HNDR_LIST_URL}?{query}', marker=HNDR_LIST_MARK), town)
+                except _HndrUnread as e:
+                    towns_unread[town] = str(e)
+                    continue
+                towns_unread.pop(town, None)
+                for row in rows:
+                    listed.setdefault((row['p'], row['e']), row)
+        if len(towns_unread) > HNDR_LIST_UNREAD_MAX:
+            raise _HndrUnread(collections_Counter(towns_unread.values()).most_common(1)[0][0]
+                              + f' ({len(towns_unread)} towns)')
+    except _HndrBlocked as e:
+        _hold_window_start(HNDR_SOURCE, start, counted=False, key='list')
+        _set_group_status(HNDR_GROUP, 'blocked', f'the site refused the establishment list ({e})')
+        return []
+    except _HndrUnread as e:
+        _hold_window_start(HNDR_SOURCE, start, counted=not TIPP_OUTAGE_RE.match(str(e)), key='list')
+        _set_group_status(HNDR_GROUP, 'error', f'the establishment list did not read ({e})')
+        return []
+    for town, why in sorted(towns_unread.items()):
+        # the other towns ship; this town's places wait, the window held
+        _hold_window_start(HNDR_SOURCE, start, counted=not TIPP_OUTAGE_RE.match(why), key=f'list:{town}')
+    if not towns_unread and len(listed) < HNDR_MIN_PLACES:
+        raise RuntimeError(f"{HNDR_GROUP}: only {len(listed)} establishments listed (expected {HNDR_MIN_PLACES}+)")
+    out_by_name = collections_Counter()
+    todo = []
+    for row in sorted(listed.values(), key=lambda r: (int(r['p']), int(r['e']))):
+        if not row['street'] or not re.match(r'\d', row['street']):
+            out_by_name['no street address'] += 1
+            continue
+        why = _vbh_name_out(row['name'])
+        if why:
+            out_by_name[why] += 1
+            continue
+        place = dict(row, ship_name=_vbh_ship_name(row['name']), address=_wm_address(row['street']))
+        place['kind'] = institution_kind(place['ship_name'], '', 'IN')
+        if _kinds_only() and not place['kind']:
+            continue
+        todo.append(place)
+    if limit:
+        todo = todo[:HNDR_TEST_PLACES]
+    results, skipped, unread_reports, failed, cut = [], collections_Counter(), [], [], []
+    opened = n_reports = dropped = 0
+    state = {'blocked': [], 'down': [], 'streak': 0, 'lock': threading.Lock()}
+    with ThreadPoolExecutor(max_workers=HNDR_WORKERS) as pool:
+        answers = list(pool.map(lambda place: _hndr_place_job(place, start, until, state), todo))
+    for place, (status, res) in zip(todo, answers):
+        if status in ('cut', 'blocked'):
+            cut.append(place)
+        elif status == 'unread':
+            failed.append((place, res))
+        else:
+            opened += 1
+            n_reports += res['reports']
+            dropped += res['dropped']
+            results.extend(res['records'])
+            skipped.update(res['skipped'])
+            unread_reports.extend(res['unread'])
+    blocked, down = state['blocked'], state['down']
+    whys = collections_Counter(why for _p, why in failed)
+    server = sum(n for why, n in whys.items() if TIPP_OUTAGE_RE.match(why))
+    outage = bool(down) or (server >= HNDR_OUTAGE_MIN and server >= HNDR_OUTAGE_SHARE * (len(failed) + opened))
+    for place, why in failed:
+        _hold_window_start(HNDR_SOURCE, start, counted=not (outage and TIPP_OUTAGE_RE.match(why)),
+                           key=f"place:{place['p']}-{place['e']}")
+    if cut:
+        _hold_window_start(HNDR_SOURCE, start, counted=False, key='cut')
+    late = [u for u in unread_reports if u[2] == 'deadline']
+    downloads = [u for u in unread_reports if u[2].startswith('download: ')]
+    layouts = [u for u in unread_reports if u[2].startswith('layout: ')]
+    for day, key, why in late + downloads:
+        # a report that did not download holds its day; one that downloaded
+        # and does not read is the county's and reads the same next week
+        _hold_freshness(HNDR_SOURCE, day, key=key,
+                        counted=why != 'deadline' and not (outage and TIPP_OUTAGE_RE.match(why[10:])))
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    log.info(f"{HNDR_GROUP}: {len(listed)} establishments listed ({len(towns_unread)} towns unread), "
+             f"{len(todo)} in scope "
+             f"({sum(out_by_name.values())} left out), {opened} opened, {n_reports} reports in the window, "
+             f"{len(results)} shipped, {len(layouts)} reports unread, {len(downloads)} not downloaded, "
+             f"{len(failed)} establishments unread, {len(cut)} not tried")
+    if out_by_name:
+        log.info(f"{HNDR_GROUP}: left out: " + '; '.join(f'{n} {why}' for why, n in out_by_name.most_common()))
+    if skipped:
+        log.info(f"{HNDR_GROUP}: reports that ship nothing: "
+                 + '; '.join(f'{n} {why}' for why, n in skipped.most_common(12)))
+    if dropped:
+        log.info(f"{HNDR_GROUP}: {dropped} comment sentences left out (they may name a person)")
+    if layouts or downloads:
+        log.warning(f"{HNDR_GROUP}: unread reports: " + '; '.join(
+            f'{n} {why}' for why, n in collections_Counter(u[2] for u in layouts + downloads).most_common(6)))
+    if failed:
+        log.warning(f"{HNDR_GROUP}: unread establishments: " + '; '.join(f'{n} {why}' for why, n in whys.most_common(6))
+                    + ('; the site is not answering: held, not counted' if outage else ''))
+    if not outage and len(layouts) >= HNDR_UNREAD_ERROR_MIN and len(layouts) * 2 > n_reports:
+        raise RuntimeError(f"{HNDR_GROUP}: {len(layouts)} of {n_reports} reports do not read")
+    if blocked:
+        _set_group_status(HNDR_GROUP, 'blocked', f'the site refused a request ({blocked[0]})')
+    elif outage:
+        _set_group_status(HNDR_GROUP, 'error', f"the county's site stopped answering "
+                          f"({(down or [whys.most_common(1)[0][0]])[0]}): {len(failed)} establishments unread and "
+                          f"{len(cut)} not tried; held, not counted")
+    elif failed or downloads or len(layouts) >= HNDR_UNREAD_ERROR_MIN:
+        _set_group_status(HNDR_GROUP, 'error', f'{len(failed)} establishments unread, {len(downloads)} reports not '
+                          f'downloaded and {len(layouts)} that do not read')
+    elif towns_unread:
+        _set_group_status(HNDR_GROUP, 'error', f"the list of {', '.join(sorted(towns_unread))} did not read "
+                          f"({next(iter(towns_unread.values()))}); its places wait for the next run")
+    elif cut or late:
+        _set_group_status(HNDR_GROUP, 'skipped', f'{len(cut)} establishments and {len(late)} reports cut by the deadline')
+    if limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not cut and not blocked and not downloads and not towns_unread and until >= '9999':
+        _note_source_lag(HNDR_GROUP, newest_date)
+    log.info(f"{HNDR_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -63676,7 +64410,8 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # Sources whose reopening rows have no page of their own: the follow-up links
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
-                                   JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE})
+                                   JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
+                                   HNDR_SEARCH_PAGE})
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -65197,6 +65932,7 @@ def main():
             (('monroecountyin', 'bloomingtonin'), MNR_GROUP, fetch_monroe_in),
             (('monmouth', 'monmouthnj'), MONM_GROUP, fetch_monmouth),
             (('portercounty', 'valparaiso'), PTR_GROUP, fetch_porter_in),
+    (('hendricks', 'hendrickscounty'), HNDR_GROUP, fetch_hendricks_in),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),

@@ -114,6 +114,8 @@ export const SEARCH_PAGES = new Set([
   'https://mcapps.co.monmouth.nj.us/HealthDept/RestaurantInspection.aspx',
   // Porter County IN: one report PDF a month lists every visit; records link the page that lists the months
   'https://www.in.gov/localhealth/portercounty/food-service-division/food-service-inspections',
+  // Hendricks County IN: a corrected follow-up has no report of its own; records link the county's establishment search
+  'https://hcapps.co.hendricks.in.us/DataWarehouse/Food_InspectionSearch.aspx',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',

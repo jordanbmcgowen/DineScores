@@ -178,6 +178,9 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Branch-Hillsdale-St. Joseph MI | The district's inspection portal did not answer from a cloud container. | 2026-12-14 | 2027-02-14 |
 | Saginaw County MI | No public inspection search, dataset or report found on the county's site. | 2026-12-14 | 2027-03-14 |
 | Lake County IN (Gary, Hammond, East Chicago) | Nothing official found online: no county or city inspection search, dataset or report. | 2026-12-14 | 2027-03-14 |
+| St. Joseph County IN (South Bend, Mishawaka) | No inspection search, dataset or report online; the Health Department gives reports out through its JustFOIA records portal on request. | 2026-12-14 | 2027-03-14 |
+| Elkhart County IN (Elkhart, Goshen) | No inspection search, dataset or report online; reports on request only. | 2026-12-14 | 2027-03-14 |
+| Clark County IN (Jeffersonville, Clarksville) | No inspection search, dataset or report online; reports on request only. | 2026-12-14 | 2027-03-14 |
 | Southwest Utah (St. George, Cedar City) | The district's Tyler site is a payment portal only; no inspection results. | 2026-12-14 | 2027-03-14 |
 | Mohave, Coconino and Yuma counties AZ | Rating lists only (no score or findings); building needs Jordan's call on how a rating grades. | 2026-12-14 | 2027-03-14 |
 
@@ -238,3 +241,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Monmouth County NJ (Middletown, Howell, Asbury Park, Red Bank) | 2026-12-14 | The county's search page town by town (each place's newest visit) and its form F-35 report PDFs, read from their form fields. About a fifth are scans: those places ship on the county's rating alone, with a note saying so. |
 | Monroe County IN (Bloomington) | 2026-12-14 | The Health Department's food inspection dashboard layer on ArcGIS Online: every visit since April 2025 with the county's Priority / Priority Foundation / Core counts, scored on them; no findings (each visit's report PDF is on a SharePoint site whose robots.txt disallows everything, so it is only linked). Not read yet: a Survey123 form layer with each cited item (stopped October 2025) and a 2011-2025 history layer on an older form. |
 | Porter County IN (Valparaiso, Portage, Chesterton) | 2026-12-14 | The Health Department's monthly report PDFs on in.gov (one table a month since March 2026, a row per finding with the county's P / PF / C and the inspector's words). The older two-file months are not read. |
+| Hendricks County IN (Avon, Brownsburg, Plainfield, Danville) | 2026-12-14 | The Health Department's establishment pages (hcapps.co.hendricks.in.us/DataWarehouse), town by town, and one report PDF per visit on the state's 410 IAC 7-26 form: each cited provision with the county's P / Pf / C and the inspector's words. Reports since about April 2025; the older 7-24 form is not read. |
