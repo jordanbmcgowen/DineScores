@@ -35,6 +35,7 @@ import {
   evAttrs, restaurantEvParams,
 } from '../../functions/_lib/seo.js';
 import { contactFormHtml, CONTACT_SCRIPT } from '../../functions/_lib/contact.js';
+import { GRADE_LABELS } from '../../src/gradeLabels.js';
 
 // Pages with fewer restaurants than this are kept (a URL Google already found
 // still resolves) but marked noindex, left out of the sitemap and NOT linked
@@ -414,10 +415,10 @@ ${TALLY_HTML}
 <h2 id="grade">The grade</h2>
 <p>The grade blends a restaurant's last three inspection days, 60% for the latest, 30% for the one before and 10% for the third, so one bad day does not define a place and a long record counts. When a department files several reports on one day, such as an inspection and a same-day follow-up, that day counts once, at its worst report.</p>
 <table><thead><tr><th>Grade</th><th>Blended score</th><th>Meaning</th></tr></thead><tbody>
-<tr><td>${gradeBadge('A')}</td><td>90 to 100</td><td>Few or minor violations</td></tr>
-<tr><td>${gradeBadge('B')}</td><td>80 to 89</td><td>Some violations worth a look</td></tr>
-<tr><td>${gradeBadge('C')}</td><td>70 to 79</td><td>Several or serious violations, or dead or trapped pests noted</td></tr>
-<tr><td>${gradeBadge('F')}</td><td>Below 70</td><td>Many serious violations, live pests, droppings or sewage, or a closure</td></tr>
+<tr><td>${gradeBadge('A')} <strong>${GRADE_LABELS.A}</strong></td><td>90 to 100</td><td>Few or minor violations</td></tr>
+<tr><td>${gradeBadge('B')} <strong>${GRADE_LABELS.B}</strong></td><td>80 to 89</td><td>Some violations worth a look</td></tr>
+<tr><td>${gradeBadge('C')} <strong>${GRADE_LABELS.C}</strong></td><td>70 to 79</td><td>Several or serious violations, or dead or trapped pests noted</td></tr>
+<tr><td>${gradeBadge('F')} <strong>${GRADE_LABELS.F}</strong></td><td>Below 70</td><td>Many serious violations, live pests, droppings or sewage, or a closure</td></tr>
 </tbody></table>
 <p>Three rules override the blend. If the latest inspection on its own scores below 70, the grade is an F. A report or note of live roaches, rodents or their droppings, or of sewage, makes the grade an F whatever the score. A report of only dead or trapped pests, or of ants, caps the grade at C.</p>
 <h2 id="reopenings">Reopenings and follow-ups</h2>

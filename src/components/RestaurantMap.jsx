@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { reopenedLabel } from '../reopened.js';
 import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
+import { GRADE_LABELS } from '../gradeLabels.js';
 import { inkMetrics, opticalShift, opticalWeightFor } from '../letterCentering.js';
 import LocateControl from '../locateControl.js';
 import { cellsGeojson, cellDonutProps, cellDonutCenter, AGGREGATE_MAX_ZOOM, donutPosKey, mergeOverlapping } from '../mapCells.js';
@@ -21,9 +22,10 @@ const NAME_COLORS = {
   dark: { text: '#e2e8f0', halo: '#0f172a' },
 };
 
-// Cluster ring segments use the same status vocabulary as everything else:
-// Safe (A) / Good (B) / Caution (C) / Avoid (F) / Unrated, in the colors of
-// GRADE_META.
+// Cluster ring segments, one per grade in the colors of GRADE_META. The keys
+// are internal names (safe = A, good = B, caution = C, avoid = F) kept from
+// the first grade words; mapCells.js and the cluster properties share them.
+// What a reader sees or hears is the word in src/gradeLabels.js.
 const DONUT_COLORS = { safe: '#10b981', good: '#facc15', caution: '#f97316', avoid: '#ef4444', unrated: '#94a3b8' };
 const DONUT_KEYS = ['safe', 'good', 'caution', 'avoid'];
 
@@ -268,8 +270,9 @@ function createDonutChart(props, dark, minR) {
   el.style.cursor = 'pointer';
   el.setAttribute('role', 'button');
   el.setAttribute('aria-label',
-    `${total} restaurants: ${counts.safe} safe, ${counts.good} good, ${counts.caution} caution, ` +
-    `${counts.avoid} avoid${counts.unrated ? `, ${counts.unrated} unrated` : ''}. ` +
+    `${total} restaurants: ${counts.safe} A (${GRADE_LABELS.A}), ${counts.good} B (${GRADE_LABELS.B}), ` +
+    `${counts.caution} C (${GRADE_LABELS.C}), ${counts.avoid} F (${GRADE_LABELS.F})` +
+    `${counts.unrated ? `, ${counts.unrated} unrated` : ''}. ` +
     'Tap to zoom in or list them.');
   el.title = el.getAttribute('aria-label');
   return el;

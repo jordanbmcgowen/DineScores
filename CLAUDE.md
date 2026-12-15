@@ -409,9 +409,16 @@ Cloudflare Pages builds on deploy, serves public/
   count the inspections table in the function: a whole-table COUNT holds D1.
   Tests: `node tests/test_totals.mjs`.
   Each grade has its own color and word (`GRADE_META` in
-  `GradeBadge.jsx`: A Safe green, B Good yellow with dark ink, C Caution
+  `GradeBadge.jsx`: A Safe green, B Caution yellow with dark ink, C Warning
   orange, F Avoid red); B and C shared one amber until 2026-11-27, so an 89
-  looked like a 70. Cluster donuts carry a segment per grade and the filter
+  looked like a 70. The words live in `src/gradeLabels.js` alone, which the
+  map, the card, `/about/`, the restaurant pages, `/api/v1` (`grade_label`)
+  and the MCP instructions all read (owner, 2026-12-15: B was "Good" and C
+  "Caution", but a B has findings on record; the words now follow the
+  ANSI hazard scale the colors already match). The share card and
+  `index.html`'s og:image:alt spell them out: change those by hand and
+  re-render the card. The donuts' internal keys (`safe`, `good`, `caution`,
+  `avoid`) are the old words and only names. Cluster donuts carry a segment per grade and the filter
   rail one chip per letter (letter only on phones, so all four fit beside
   "Low scores near me"). Grade letters are centred optically, not by
   their font box (owner, 2026-12-10: B, C and F sat up and to the left

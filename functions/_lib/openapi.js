@@ -6,6 +6,7 @@
  */
 import { SITE } from './seo.js';
 import { API_VERSION, LIMITS } from './public_api.js';
+import { GRADE_LABELS } from '../../src/gradeLabels.js';
 
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const int = (description, extra = {}) => ({ type: 'integer', description, ...extra });
@@ -24,6 +25,7 @@ const restaurant = {
     latitude: { type: ['number', 'null'] },
     longitude: { type: ['number', 'null'] },
     grade: { type: ['string', 'null'], enum: ['A', 'B', 'C', 'F', null], description: 'DineScores grade: A 90-100, B 80-89, C 70-79, F below 70 or live pests/sewage/closure; dead or trapped pests cap it at C' },
+    grade_label: { type: ['string', 'null'], enum: [...Object.values(GRADE_LABELS), null], description: `The grade's word, as the site shows it beside the letter: ${Object.entries(GRADE_LABELS).map(([g, w]) => `${g} ${w}`).join(', ')}` },
     grade_meaning: str('Plain-English meaning of the grade'),
     score: { type: ['integer', 'null'], description: '0-100, blend of the last three inspections (60/30/10)' },
     latest_inspection_date: str('Date of the latest inspection (YYYY-MM-DD)'),
