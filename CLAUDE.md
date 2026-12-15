@@ -436,7 +436,14 @@ Cloudflare Pages builds on deploy, serves public/
   (CSS `text-box: trim-both cap alphabetic`) so the flex box centres the
   capital, not the font's ascent and descent (Firefox lacks it and keeps
   the old placement). Re-measure the nudges if the font or weight
-  changes. Search suggestions rank nearest to the map's centre
+  changes. Chip, pill and button labels beside a letter tile are trimmed
+  the same way (`.label-trim`) inside a flex row, so their capitals sit on
+  the chip's middle (owner, 2026-12-15: they sat about 2 px high); the
+  card's grade pill shares its middle with the Share and close buttons,
+  and a bar's letter sits in the middle of its bar. Body text is the
+  self-hosted Inter only since 2026-12-15: the Tailwind stack named
+  'InterVariable', which nothing registers (fontsource's family is 'Inter
+  Variable'), so phones and PCs drew SF Pro or Segoe UI. Search suggestions rank nearest to the map's centre
   first (`src/searchRank.js`, `node tests/test_search_rank.mjs`): the API's
   `q=` orders by inspection date, so the box also asks it for a `bbox` of 30
   miles around that centre.

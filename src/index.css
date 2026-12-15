@@ -49,6 +49,15 @@ body {
   text-box: trim-both cap alphabetic;
 }
 
+/* A one-line label inside a pill or chip (FilterBar, the card's grade pill):
+   trimmed the same way, so a flex row centres the capitals on the pill's
+   middle and beside the letter tile. Untrimmed, the label sat by its font's
+   ascent and descent, about 2 px above the tile and the chip's middle
+   (owner, 2026-12-15). */
+.label-trim {
+  text-box: trim-both cap alphabetic;
+}
+
 /* iOS safe areas */
 .pt-safe {
   padding-top: env(safe-area-inset-top);
