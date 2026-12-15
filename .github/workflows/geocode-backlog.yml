@@ -40,7 +40,14 @@ permissions:
   contents: read
 
 jobs:
+  # Waits while the site is in a traffic spike, so this run does not take
+  # D1 from visitors (scripts/spike_guard.py, docs/traffic-spike-runbook.md).
+  spike-guard:
+    uses: ./.github/workflows/spike-guard.yml
+    secrets: inherit
+
   geocode:
+    needs: spike-guard
     if: ${{ !inputs.from_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
@@ -95,9 +102,9 @@ jobs:
           if-no-files-found: error
 
   apply:
-    needs: geocode
+    needs: [spike-guard, geocode]
     # always() so a from_run apply runs although the geocode job is skipped
-    if: ${{ always() && (github.event_name == 'schedule' || inputs.apply) && (needs.geocode.result == 'success' || (inputs.from_run && needs.geocode.result == 'skipped')) }}
+    if: ${{ always() && needs.spike-guard.result == 'success' && (github.event_name == 'schedule' || inputs.apply) && (needs.geocode.result == 'success' || (inputs.from_run && needs.geocode.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Shared with the refresh and the Orange County poll: one job at a time

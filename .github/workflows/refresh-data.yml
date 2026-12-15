@@ -96,7 +96,14 @@ concurrency:
   queue: max
 
 jobs:
+  # Waits while the site is in a traffic spike, so this run does not take
+  # D1 from visitors (scripts/spike_guard.py, docs/traffic-spike-runbook.md).
+  spike-guard:
+    uses: ./.github/workflows/spike-guard.yml
+    secrets: inherit
+
   refresh-data:
+    needs: spike-guard
     runs-on: ubuntu-latest
     timeout-minutes: 350
     permissions:
