@@ -498,13 +498,40 @@ Cloudflare Pages builds on deploy, serves public/
   per state), which `/api/cities` returns as `states` and
   `/api/v1/coverage` counts from: the city index lists cities with 25+
   pinned places only, so Connecticut (Chatham's small towns) was missing
-  from coverage on 2026-12-07 while its restaurants were live. Responses carry `X-Edge-Cache: HIT|MISS`; only 2xx responses with a
+  from coverage on 2026-12-07 while its restaurants were live. An index
+  read that fails or comes back empty answers 503 (the last good copy, see
+  below); only missing index TABLES fall back to the live GROUP BY.
+  Responses carry `X-Edge-Cache: HIT|MISS|SHARED|STALE`; only 2xx responses with a
   positive max-age are stored (a 503 while D1 is down must never be pinned
   for an hour). A deploy does NOT clear them: the key is the URL alone, so
   each datacenter keeps its copy for the response's max-age (an hour for the
   API, six hours for `/restaurant/` pages). On 2026-12-04 the new "Nearby
   restaurants" table reached a cached page only once its copy expired; a
   query string (`?v=1`) is a new key and shows the deployed code at once.
+  **Built for a traffic spike** (2026-12-15, `docs/traffic-spike-runbook.md`:
+  D1 answers one query at a time and is what falls over first). The cache
+  key drops ad and analytics tags (`utm_*`, `fbclid`, `gclid` ...;
+  `cacheKeyUrl`) and sorts the query string, so a link shared on social
+  media is one entry, not one per click; the handler still sees the URL as
+  sent. Requests for a key whose answer is being built wait for that build
+  (`SHARED`, per isolate, `COALESCE_WAIT_MS` 15 s). `staleIfError` is on
+  for every route: each stored answer is also kept 7 days under a
+  `__stale=1` key and served when the handler answers 5xx (`STALE`). A
+  handler that throws answers 503 with Retry-After 30 (`guarded`,
+  `busyResponse`: HTML for a browser, JSON otherwise), never Cloudflare's
+  1101 page. Every read goes through `readDb(env)`
+  (`withSession('first-unconstrained')`), so turning on D1 read replication
+  in the dashboard needs no deploy; writes (`contact.js`) keep `env.DB`.
+  `/api/restaurants` has no shape that scans the table: `cursor=` answers
+  410, a `grade=` needs a city, metro, box or name, a box is at most
+  `BBOX_MAX_WIDTH` x `BBOX_MAX_HEIGHT` (36 x 24 degrees; the map's widest
+  is about 32 x 21) and 5,000 rows, a name search 100 rows (a city or
+  metro keeps its caps), a nationwide name search the index can't answer is
+  400, and a busy D1 is an error, never a fallback to the `LIKE '%q%'`
+  scan (only a missing index falls back: 16 such scans of 750k+ rows ran
+  on 2026-12-14, most likely because any error fell back). The follow-ups every answer
+  joins (`attachReopened`) are read once per isolate per 15 minutes. Tests:
+  `node tests/test_edge_cache.mjs`.
 - **Public API and MCP server (for AI assistants)**: `/api/v1/*`
   (`functions/api/v1/[[path]].js`, queries and the public record shape in
   `functions/_lib/public_api.js`, OpenAPI at `/api/v1/openapi.json`) and a
@@ -567,9 +594,9 @@ Cloudflare Pages builds on deploy, serves public/
   artifact or a precomputed table, never as whole-table scans on live D1.
   Google counts that 503 as "Server error (5xx)" too (validation of the
   2026-12-07 fix failed 2026-12-10), so restaurant pages and sitemap shards
-  use `edgeCached(..., { staleIfError: true })`: every good response is also
-  kept for 7 days under a `__stale=1` cache key, and a 5xx is replaced by
-  that copy (`X-Edge-Cache: STALE`). `scripts/seo/build_seo.mjs` writes a
+  (and since 2026-12-15 every `edgeCached` route) keep every good response
+  for 7 days under a `__stale=1` cache key, and a 5xx is replaced by that
+  copy (`X-Edge-Cache: STALE`). `scripts/seo/build_seo.mjs` writes a
   top-level `404.html` (noindex, no canonical). Without it Cloudflare Pages
   runs in SPA mode and answers every unknown address 200 with the home page
   and its canonical `/`, which Search Console filed as "Alternate page with
@@ -6928,7 +6955,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.

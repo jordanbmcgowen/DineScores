@@ -29,21 +29,51 @@ export function jsonResponse(data, { status = 200, maxAge = 3600 } = {}) {
  *
  * Only successful responses with a positive max-age are stored, so a 503
  * while D1 is down or a 400 for a bad query never gets pinned for an hour.
- * Responses carry X-Edge-Cache: HIT, MISS or STALE for checking from the
- * outside.
+ * Responses carry X-Edge-Cache: HIT, MISS, SHARED or STALE for checking from
+ * the outside.
  *
- * staleIfError (restaurant pages and sitemaps): each stored response is also
- * kept as a "last good copy" for STALE_MAX_AGE, and when the handler answers
- * 5xx (every D1 retry failed) that copy is served instead. A 503 with
- * Retry-After is still a "Server error (5xx)" to Google: the 503s that
- * replaced Cloudflare's 500s on 2026-12-07 failed Search Console's
- * validation on 2026-12-10. A copy up to a week old beats an error page.
+ * Built for a traffic spike (2026-12-15, docs/traffic-spike-runbook.md):
+ *
+ * - The cache key ignores ad-click and analytics tags (utm_*, fbclid,
+ *   gclid ...; `cacheKeyUrl`) and the order of the query string. A link
+ *   shared on Facebook or in a newsletter arrives with a different fbclid per
+ *   visitor, and each one was a miss that went to D1. The handler still sees
+ *   the request as sent.
+ * - Requests for one key that arrive while its first copy is being built
+ *   wait for that build instead of each asking D1 (X-Edge-Cache: SHARED).
+ *   Only within one isolate, and a waiter that hears nothing in
+ *   COALESCE_WAIT_MS builds its own.
+ * - A handler that throws answers 503 with Retry-After instead of
+ *   Cloudflare's error page (`guarded`).
+ * - staleIfError is on by default: each stored response is also kept as a
+ *   "last good copy" for STALE_MAX_AGE, and when the handler answers 5xx
+ *   (D1 down or overloaded) that copy is served instead. A 503 with
+ *   Retry-After is still a "Server error (5xx)" to Google: the 503s that
+ *   replaced Cloudflare's 500s on 2026-12-07 failed Search Console's
+ *   validation on 2026-12-10. A copy up to a week old beats an error page.
  *
  * The Cache API itself never turns a page into an error: a failing match
  * is a miss and a failing put is ignored.
  */
 export const STALE_MAX_AGE = 7 * 86400;
 const STALE_PARAM = '__stale';
+export const COALESCE_WAIT_MS = 15000;
+
+// Tags ad networks, mail tools and analytics add to a shared link. None of
+// them changes what a page or API answer holds.
+const TRACKING_PARAM_RE =
+  /^(?:utm_.*|fbclid|gclid|gbraid|wbraid|dclid|msclkid|ttclid|twclid|igshid|igsh|mc_cid|mc_eid|li_fat_id|yclid|_hsenc|_hsmi|srsltid|_ga|_gl)$/i;
+
+/** The URL a request is cached under: tracking tags dropped, params sorted. */
+export function cacheKeyUrl(url) {
+  const u = new URL(url);
+  for (const name of [...new Set(u.searchParams.keys())]) {
+    if (TRACKING_PARAM_RE.test(name)) u.searchParams.delete(name);
+  }
+  u.searchParams.sort();
+  u.hash = '';
+  return u.toString();
+}
 
 function staleKey(url) {
   const u = new URL(url);
@@ -67,13 +97,104 @@ async function cacheMatch(cache, key) {
   }
 }
 
-export async function edgeCached(context, handler, { staleIfError = false } = {}) {
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
+
+// A response held as plain bytes, so every waiter gets a Response of its own
+// (a body can be read once, and is tied to the request that made it).
+async function toSnapshot(response, headerChanges = {}) {
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(headerChanges)) headers.set(name, value);
+  const body = NULL_BODY_STATUSES.has(response.status) ? null : await response.arrayBuffer();
+  return { status: response.status, statusText: response.statusText, headers: [...headers], body };
+}
+
+function fromSnapshot(snap, edgeTag) {
+  const headers = new Headers(snap.headers);
+  if (edgeTag) headers.set('X-Edge-Cache', edgeTag);
+  return new Response(snap.body === null ? null : snap.body.slice(0), {
+    status: snap.status, statusText: snap.statusText, headers,
+  });
+}
+
+function wantsHtml(request) {
+  return /text\/html/i.test(request.headers.get('Accept') || '');
+}
+
+/**
+ * Run a handler; if it throws, answer 503 with Retry-After (HTML for a
+ * browser, JSON for the API) instead of Cloudflare's error 1101 page. Only
+ * the error's first line is logged, never the request.
+ */
+export async function guarded(context, handler) {
+  try {
+    return await handler(context);
+  } catch (error) {
+    logFailure(error);
+    return busyResponse(context.request);
+  }
+}
+
+function logFailure(error) {
+  console.error('handler failed:', String(error && error.message || error).split('\n')[0].slice(0, 200));
+}
+
+/** A 503 that says "try again shortly", in the form the client asked for. */
+export function busyResponse(request) {
+  const headers = { 'Cache-Control': 'no-store', 'Retry-After': '30' };
+  if (wantsHtml(request)) {
+    return new Response(
+      '<!doctype html><meta charset="utf-8"><title>Busy</title>' +
+      '<p>DineScores is very busy right now. Please try again in a minute.</p>',
+      { status: 503, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } });
+  }
+  return new Response(JSON.stringify({ error: 'temporarily_unavailable' }), {
+    status: 503,
+    headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' },
+  });
+}
+
+// render() never rejects: a body that fails to read is a busy answer too.
+function safeRender(context, handler, cache, key, url, staleIfError) {
+  return render(context, handler, cache, key, url, staleIfError).catch(async error => {
+    logFailure(error);
+    return { snap: await toSnapshot(busyResponse(context.request)), tag: null };
+  });
+}
+
+// Builds in progress in this isolate, by cache key: a promise of
+// { snap, tag }. Never rejects (guarded answers every error).
+const inflight = new Map();
+
+async function render(context, handler, cache, key, url, staleIfError) {
+  const response = await guarded(context, handler);
+  const cacheControl = response.headers.get('Cache-Control') || '';
+  if (response.ok && /max-age=[1-9]/.test(cacheControl)) {
+    const snap = await toSnapshot(response, { 'X-Edge-Cache': 'MISS' });
+    const writes = [cachePut(cache, key, fromSnapshot(snap))];
+    if (staleIfError) {
+      const lastGood = fromSnapshot(snap);
+      lastGood.headers.set('Cache-Control', `public, max-age=${STALE_MAX_AGE}`);
+      writes.push(cachePut(cache, staleKey(url), lastGood));
+    }
+    const stored = Promise.all(writes);
+    if (typeof context.waitUntil === 'function') context.waitUntil(stored);
+    else await stored;
+    return { snap, tag: 'MISS' };
+  }
+  if (staleIfError && response.status >= 500) {
+    const old = await cacheMatch(cache, staleKey(url));
+    if (old) return { snap: await toSnapshot(old, { 'Cache-Control': 'no-store' }), tag: 'STALE' };
+  }
+  return { snap: await toSnapshot(response), tag: null };
+}
+
+export async function edgeCached(context, handler, { staleIfError = true, coalesceWaitMs = COALESCE_WAIT_MS } = {}) {
   const { request } = context;
   if (request.method !== 'GET' || typeof caches === 'undefined') {
-    return handler(context);
+    return guarded(context, handler);
   }
   const cache = caches.default;
-  const url = new URL(request.url).toString();
+  const url = cacheKeyUrl(request.url);
   const key = new Request(url, { method: 'GET' });
   const hit = await cacheMatch(cache, key);
   if (hit) {
@@ -81,31 +202,43 @@ export async function edgeCached(context, handler, { staleIfError = false } = {}
     served.headers.set('X-Edge-Cache', 'HIT');
     return served;
   }
-  let response = await handler(context);
-  const cacheControl = response.headers.get('Cache-Control') || '';
-  if (response.ok && /max-age=[1-9]/.test(cacheControl)) {
-    response = new Response(response.body, response);
-    response.headers.set('X-Edge-Cache', 'MISS');
-    const writes = [cachePut(cache, key, response.clone())];
-    if (staleIfError) {
-      const copy = response.clone();
-      const lastGood = new Response(copy.body, copy);
-      lastGood.headers.set('Cache-Control', `public, max-age=${STALE_MAX_AGE}`);
-      writes.push(cachePut(cache, staleKey(url), lastGood));
-    }
-    const stored = Promise.all(writes);
-    if (typeof context.waitUntil === 'function') context.waitUntil(stored);
-    else await stored;
-  } else if (staleIfError && response.status >= 500) {
-    const old = await cacheMatch(cache, staleKey(url));
-    if (old) {
-      const served = new Response(old.body, old);
-      served.headers.set('X-Edge-Cache', 'STALE');
-      served.headers.set('Cache-Control', 'no-store');
-      return served;
+  const pending = inflight.get(url);
+  if (pending) {
+    let timer;
+    const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), coalesceWaitMs); });
+    const shared = await Promise.race([pending, timeout]);
+    clearTimeout(timer);
+    if (shared) return fromSnapshot(shared.snap, shared.tag === 'MISS' ? 'SHARED' : shared.tag);
+    // the first build is stuck: build our own, uncoalesced
+    const own = await safeRender(context, handler, cache, key, url, staleIfError);
+    return fromSnapshot(own.snap, own.tag);
+  }
+  const build = safeRender(context, handler, cache, key, url, staleIfError)
+    .finally(() => { if (inflight.get(url) === build) inflight.delete(url); });
+  inflight.set(url, build);
+  // Keep building if this visitor leaves: others may be waiting on it.
+  if (typeof context.waitUntil === 'function') context.waitUntil(build);
+  const { snap, tag } = await build;
+  return fromSnapshot(snap, tag);
+}
+
+/**
+ * The D1 binding for reads: a Sessions API session that may be answered by
+ * a read replica (`first-unconstrained`), once read replication is turned on
+ * for the database (D1 > database > Settings). Until then it reads the
+ * primary exactly as env.DB does. Never use it for writes (contact.js keeps
+ * env.DB). Falls back to env.DB where the binding has no sessions (tests).
+ */
+export function readDb(env) {
+  const db = env && env.DB;
+  if (db && typeof db.withSession === 'function') {
+    try {
+      return db.withSession('first-unconstrained');
+    } catch {
+      return db;
     }
   }
-  return response;
+  return db;
 }
 
 /**
@@ -140,10 +273,13 @@ export async function retryRead(read, waits = DB_RETRY_WAITS_MS) {
 }
 
 export function dbUnavailable() {
-  return jsonResponse(
+  const response = jsonResponse(
     { error: 'database_unavailable' },
     { status: 503, maxAge: 0 }
   );
+  response.headers.set('Cache-Control', 'no-store');
+  response.headers.set('Retry-After', '30');
+  return response;
 }
 
 function parseJson(text, fallback) {

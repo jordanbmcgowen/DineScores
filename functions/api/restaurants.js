@@ -1,37 +1,50 @@
 /**
  * GET /api/restaurants — query the D1 restaurants table.
  *
- * Query params (at least one of city/metro/bbox/q/cursor required):
+ * Query params (at least one of city/metro/bbox/q required):
  *   city=Dallas                 restaurants in a city (indexed)
  *   state=TX                    with city=: that city in that state only
  *                               (Arlington TX, not Arlington VA)
  *   metro=DFW                   restaurants in a metro area
- *   bbox=west,south,east,north  restaurants inside a map viewport
+ *   bbox=west,south,east,north  restaurants inside a map viewport (at most
+ *                               BBOX_MAX_WIDTH x BBOX_MAX_HEIGHT degrees)
  *   q=chipotle                  name search: any part of the name when
  *                               city/metro/bbox narrows it, else names that
  *                               start with it ("the " before it too), read
  *                               from idx_restaurants_name_nocase
- *   grade=F                     filter by vetted grade
+ *   grade=F                     filter by vetted grade (beside one of the
+ *                               above; alone it would read the whole table)
  *   fields=lite                 omit violation summaries (bulk transfers —
  *                               whole-city loads; higher row limit applies)
- *   cursor=<id>                 full-database sync page (lite only): keyset
- *                               pagination ordered by id; pass '' for the
- *                               first page, then the last id of each page.
- *                               Deterministic URLs, so the CDN caches the
- *                               whole chain between weekly refreshes.
  *   limit=2000                  max rows (default 2000; cap 5000 full,
- *                               30000 lite)
+ *                               30000 lite for a city or metro, 5000 for a
+ *                               box, 100 for a name search)
  *
  * Returns compact records with the same field names as data.js.
+ *
+ * Every shape here must be cheap for D1, which answers one query at a time
+ * (docs/traffic-spike-runbook.md). The whole-database `cursor=` sync is gone
+ * (410: it was 185 MB a visit and the site stopped using it on 2026-11-28),
+ * and a grade alone, a box bigger than the map ever asks for or a nationwide
+ * name search that can't use the name index answer 400 instead of scanning
+ * the table.
  */
 import {
   jsonResponse, dbUnavailable, toCompactRecord, toLiteRecord, LITE_COLUMNS,
-  edgeCached,
+  edgeCached, readDb,
 } from './_utils.js';
 import { attachReopened } from '../_lib/followups.js';
 
 const MAX_LIMIT_FULL = 5000;
 const MAX_LIMIT_LITE = 30000;
+const MAX_LIMIT_BBOX = 5000;
+const MAX_LIMIT_SEARCH = 100;
+// The map asks for a box only from zoom 9 (fetchBboxFromApi, snapped by
+// areaGrid.js): the widest seen is about 32 x 21 degrees on a big screen.
+export const BBOX_MAX_WIDTH = 36;
+export const BBOX_MAX_HEIGHT = 24;
+// Followups change once a week: one grouped read per isolate per 15 minutes.
+const FOLLOWUPS_CACHE_MS = 15 * 60 * 1000;
 
 // A name search with no city, metro or box used to be `name LIKE '%q%'` over
 // every restaurant: 784k rows and about a second for each search box query
@@ -75,6 +88,7 @@ export const onRequestGet = context => edgeCached(context, handleGet);
 
 export async function handleGet({ request, env }) {
   if (!env.DB) return dbUnavailable();
+  const db = readDb(env);
 
   const url = new URL(request.url);
   const city = url.searchParams.get('city');
@@ -83,29 +97,25 @@ export async function handleGet({ request, env }) {
   const bbox = url.searchParams.get('bbox');
   const q = url.searchParams.get('q');
   const grade = url.searchParams.get('grade');
-  const cursor = url.searchParams.get('cursor'); // null = absent, '' = first page
   const lite = url.searchParams.get('fields') === 'lite';
-  const maxLimit = lite ? MAX_LIMIT_LITE : MAX_LIMIT_FULL;
+
+  // The whole-database sync the map used until 2026-11-28 (keyset pages of
+  // 30,000). Nothing on the site asks for it, and anyone else paging the
+  // whole table would hold D1 for everyone.
+  if (url.searchParams.has('cursor')) {
+    return jsonResponse(
+      { error: 'cursor_removed', hint: 'load by city=, metro= or bbox=' },
+      { status: 410, maxAge: 0 }
+    );
+  }
+
+  let maxLimit = lite ? MAX_LIMIT_LITE : MAX_LIMIT_FULL;
+  if (!city && !metro) maxLimit = Math.min(maxLimit, bbox ? MAX_LIMIT_BBOX : MAX_LIMIT_SEARCH);
+  if (q && !city && !metro) maxLimit = Math.min(maxLimit, MAX_LIMIT_SEARCH);
   const limit = Math.min(
     parseInt(url.searchParams.get('limit') || '2000', 10) || 2000,
     maxLimit
   );
-
-  // Full-database sync: lite-only keyset pagination over the id primary key
-  // (stable order, no OFFSET scans). Used by the client to converge the map
-  // to the complete dataset right after first paint.
-  if (cursor !== null) {
-    if (!lite) {
-      return jsonResponse(
-        { error: 'cursor_requires_lite', hint: 'pass fields=lite' },
-        { status: 400, maxAge: 0 }
-      );
-    }
-    const { results } = await env.DB.prepare(
-      `SELECT ${LITE_COLUMNS} FROM restaurants WHERE id > ? ORDER BY id LIMIT ?`
-    ).bind(cursor, limit).all();
-    return jsonResponse(results.map(toLiteRecord));
-  }
 
   const where = [];
   const binds = [];
@@ -125,10 +135,19 @@ export async function handleGet({ request, env }) {
   }
   if (bbox) {
     const parts = bbox.split(',').map(Number);
-    if (parts.length !== 4 || parts.some(Number.isNaN)) {
+    if (parts.length !== 4 || parts.some(n => !Number.isFinite(n))) {
       return jsonResponse({ error: 'invalid_bbox' }, { status: 400, maxAge: 0 });
     }
     const [west, south, east, north] = parts;
+    if (south > north || west > east) {
+      return jsonResponse({ error: 'invalid_bbox' }, { status: 400, maxAge: 0 });
+    }
+    if (east - west > BBOX_MAX_WIDTH || north - south > BBOX_MAX_HEIGHT) {
+      return jsonResponse(
+        { error: 'bbox_too_large', hint: `at most ${BBOX_MAX_WIDTH} x ${BBOX_MAX_HEIGHT} degrees` },
+        { status: 400, maxAge: 0 }
+      );
+    }
     where.push('lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?');
     binds.push(south, north, west, east);
   }
@@ -137,21 +156,30 @@ export async function handleGet({ request, env }) {
     if (q.length < 2) {
       return jsonResponse({ error: 'query_too_short' }, { status: 400, maxAge: 0 });
     }
-    if (where.length === 0) prefix = namePrefixRanges(q);
-    if (!prefix) {
+    if (where.length === 0) {
+      prefix = namePrefixRanges(q);
+      // Nationwide and not readable from the name index (a leading space, an
+      // emoji): the only other plan is a scan of every restaurant.
+      if (!prefix) {
+        return jsonResponse(
+          { error: 'query_unsupported', hint: 'add city=, metro= or bbox=' },
+          { status: 400, maxAge: 0 }
+        );
+      }
+    } else {
       where.push('name LIKE ?');
       binds.push(`%${q}%`);
     }
-  }
-  if (grade) {
-    where.push('vetted_grade = ?');
-    binds.push(grade);
   }
   if (where.length === 0 && !prefix) {
     return jsonResponse(
       { error: 'missing_filter', hint: 'pass city=, metro=, bbox=, or q=' },
       { status: 400, maxAge: 0 }
     );
+  }
+  if (grade) {
+    where.push('vetted_grade = ?');
+    binds.push(grade);
   }
 
   const columns = lite ? LITE_COLUMNS : '*';
@@ -164,15 +192,19 @@ export async function handleGet({ request, env }) {
       const sql = prefix
         .map(r => select('restaurants INDEXED BY idx_restaurants_name_nocase', [...where, r.where]))
         .join(' UNION ') + ORDER;
-      ({ results } = await env.DB.prepare(sql)
+      ({ results } = await db.prepare(sql)
         .bind(...prefix.flatMap(r => [...binds, ...r.binds]), limit).all());
-    } catch {
-      // No such index yet: the old scan, any part of the name.
-      ({ results } = await env.DB.prepare(select('restaurants', [...where, 'name LIKE ?']) + ORDER)
+    } catch (error) {
+      // No such index (a database restored from before 2026-12-11): the old
+      // scan, any part of the name. Any other error (D1 busy) is not retried
+      // as a scan: it would make the overload worse.
+      if (!/no such index/i.test(String(error && error.message || error))) throw error;
+      ({ results } = await db.prepare(select('restaurants', [...where, 'name LIKE ?']) + ORDER)
         .bind(...binds, `%${q}%`, limit).all());
     }
   } else {
-    ({ results } = await env.DB.prepare(select('restaurants', where) + ORDER).bind(...binds, limit).all());
+    ({ results } = await db.prepare(select('restaurants', where) + ORDER).bind(...binds, limit).all());
   }
-  return jsonResponse(await attachReopened(env.DB, results.map(lite ? toLiteRecord : toCompactRecord)));
+  const records = results.map(lite ? toLiteRecord : toCompactRecord);
+  return jsonResponse(await attachReopened(db, records, { cacheMs: FOLLOWUPS_CACHE_MS }));
 }

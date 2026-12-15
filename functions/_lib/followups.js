@@ -56,21 +56,54 @@ export async function readFollowups(db, id, restaurantPath, limit = 30, followup
 // row per clearance and stays small, so one grouped read per uncached area
 // request is cheaper than a bound IN list over thousands of ids. Fails soft:
 // records go out unchanged if the table is missing or the read fails.
-export async function attachReopened(db, records) {
-  if (!records.length) return records;
-  let rows;
-  try {
-    ({ results: rows } = await db.prepare(
-      `SELECT restaurant_id, status, MAX(inspection_date) AS d FROM inspection_followups
-        GROUP BY restaurant_id, status`
-    ).all());
-  } catch {
-    return records;
-  }
+//
+// With `cacheMs` the grouped read is kept in the isolate that made it for
+// that long (the table changes with the weekly refresh): under a traffic
+// spike every uncached map area would otherwise read the whole table again.
+let latestCache = null; // { at, latest }
+let latestPending = null; // the read in progress, shared by concurrent requests
+
+/** Forget the isolate's copy of the grouped follow-ups (tests). */
+export function resetFollowupsCache() {
+  latestCache = null;
+  latestPending = null;
+}
+
+async function readLatest(db) {
+  const { results: rows } = await db.prepare(
+    `SELECT restaurant_id, status, MAX(inspection_date) AS d FROM inspection_followups
+      GROUP BY restaurant_id, status`
+  ).all();
   const latest = new Map();
   for (const row of rows || []) {
     const kind = KINDS[row.status];
     if (kind) latest.set(`${kind.field}|${row.restaurant_id}`, row.d);
+  }
+  return latest;
+}
+
+export async function attachReopened(db, records, { cacheMs = 0, now = Date.now() } = {}) {
+  if (!records.length) return records;
+  let latest;
+  if (cacheMs > 0 && latestCache && now - latestCache.at < cacheMs) {
+    ({ latest } = latestCache);
+  } else if (cacheMs > 0) {
+    if (!latestPending) {
+      latestPending = readLatest(db)
+        .then(map => { latestCache = { at: now, latest: map }; return map; })
+        .finally(() => { latestPending = null; });
+    }
+    try {
+      latest = await latestPending;
+    } catch {
+      return records;
+    }
+  } else {
+    try {
+      latest = await readLatest(db);
+    } catch {
+      return records;
+    }
   }
   for (const rec of records) {
     for (const { field } of Object.values(KINDS)) {

@@ -3,7 +3,7 @@
  * restaurant, newest first. Shaped like the modal's history rows.
  */
 import { INSPECTION_HISTORY_ORDER } from '../../../_lib/inspection_order.js';
-import { jsonResponse, dbUnavailable, parseJson, edgeCached } from '../../_utils.js';
+import { jsonResponse, dbUnavailable, parseJson, edgeCached, readDb } from '../../_utils.js';
 
 export const onRequestGet = context => edgeCached(context, handleGet);
 
@@ -15,7 +15,7 @@ async function handleGet({ params, env }) {
     return jsonResponse({ error: 'invalid_id' }, { status: 400, maxAge: 0 });
   }
 
-  const { results } = await env.DB.prepare(
+  const { results } = await readDb(env).prepare(
     `SELECT id, inspection_date, risk_score, original_score,
             inspection_type, results, violations, source_url
        FROM inspections

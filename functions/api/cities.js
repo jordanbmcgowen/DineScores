@@ -8,9 +8,12 @@
  * SQL file the pipeline writes rebuilds (D1_CITY_INDEX_SQL). Grouping the
  * whole restaurants table per request took ~3 s at 500k rows and failed
  * uncached requests with Worker error 1101 (2026-11-28). The live query is
- * only the fallback for a database that has no index yet.
+ * only the fallback for a database that has no index tables at all: an index
+ * read that fails or comes back empty (D1 busy, a rebuild in progress) is a
+ * 503, which edgeCached answers with the last good copy. Running the 3-second
+ * GROUP BY then would hold D1 for every other request.
  */
-import { jsonResponse, dbUnavailable, edgeCached } from './_utils.js';
+import { jsonResponse, dbUnavailable, edgeCached, readDb } from './_utils.js';
 
 export const onRequestGet = context => edgeCached(context, handleGet);
 
@@ -28,21 +31,27 @@ const LIVE_CITIES_SQL = `SELECT city, state,
        HAVING COUNT(*) >= 25
         ORDER BY restaurant_count DESC`;
 
+const NO_TABLE_RE = /no such table/i;
+
+/**
+ * The city index, or null when its tables do not exist (the live query's
+ * case). Throws on any other failure, and when the index is empty.
+ */
 export async function readCityIndex(db) {
+  let meta, cities;
   try {
-    const [{ results: meta }, { results: cities }] = await Promise.all([
+    [{ results: meta }, { results: cities }] = await Promise.all([
       db.prepare('SELECT total FROM city_index_meta WHERE id = 1').all(),
       db.prepare(`SELECT city, state, restaurant_count, grade_a, grade_f, avg_score,
                          south, north, west, east, latest_inspection
                     FROM city_index ORDER BY restaurant_count DESC`).all(),
     ]);
-    if (meta.length && cities.length) {
-      return { total: meta[0].total ?? 0, cities, states: await readStateIndex(db) };
-    }
-  } catch {
-    // no index tables yet: fall through to the live query
+  } catch (error) {
+    if (NO_TABLE_RE.test(String(error && error.message || error))) return null;
+    throw error;
   }
-  return null;
+  if (!meta.length || !cities.length) throw new Error('city index is empty');
+  return { total: meta[0].total ?? 0, cities, states: await readStateIndex(db) };
 }
 
 /**
@@ -63,12 +72,13 @@ async function readStateIndex(db) {
 
 async function handleGet({ env }) {
   if (!env.DB) return dbUnavailable();
+  const db = readDb(env);
   try {
-    const indexed = await readCityIndex(env.DB);
+    const indexed = await readCityIndex(db);
     if (indexed) return jsonResponse(indexed);
     const [{ results: totals }, { results: cities }] = await Promise.all([
-      env.DB.prepare('SELECT COUNT(*) AS total FROM restaurants').all(),
-      env.DB.prepare(LIVE_CITIES_SQL).all(),
+      db.prepare('SELECT COUNT(*) AS total FROM restaurants').all(),
+      db.prepare(LIVE_CITIES_SQL).all(),
     ]);
     return jsonResponse({ total: totals[0]?.total ?? 0, cities });
   } catch {
