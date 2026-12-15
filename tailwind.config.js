@@ -8,9 +8,13 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['InterVariable', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        // '@fontsource-variable/inter' registers 'Inter Variable'. Until
+        // 2026-12-15 the stack named only 'InterVariable', which nothing
+        // registers, so phones and PCs drew body text in their system font
+        // (SF Pro, Segoe UI) and only machines with Inter installed saw Inter.
+        sans: ['"Inter Variable"', 'InterVariable', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
         // Headings, names and grade letters (design refresh, 2026-11-27)
-        display: ['"Bricolage Grotesque Variable"', 'InterVariable', 'system-ui', 'sans-serif'],
+        display: ['"Bricolage Grotesque Variable"', '"Inter Variable"', 'system-ui', 'sans-serif'],
       },
       colors: {
         brand: {

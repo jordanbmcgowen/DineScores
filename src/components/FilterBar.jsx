@@ -18,7 +18,7 @@ function Chip({ active, onClick, children, activeClass, label }) {
       aria-pressed={active}
       aria-label={label}
       title={label}
-      className={`shrink-0 px-3.5 h-10 md:h-9 rounded-full text-[13px] font-bold transition-colors whitespace-nowrap ${
+      className={`shrink-0 inline-flex items-center justify-center px-3.5 h-10 md:h-9 rounded-full text-[13px] font-bold transition-colors whitespace-nowrap ${
         active
           ? activeClass || 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
           : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 ring-1 ring-slate-900/5 dark:ring-white/10 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-md shadow-slate-900/10'
@@ -53,7 +53,7 @@ export default function FilterBar({
               <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
               <circle cx="12" cy="9.5" r="2.5" />
             </svg>
-            Low scores near me
+            <span className="label-trim">Low scores near me</span>
           </span>
         </Chip>
       )}
@@ -82,7 +82,7 @@ export default function FilterBar({
               >
                 <GradeLetter grade={grade} />
               </span>
-              <span className="hidden md:inline">{meta.label}</span>
+              <span className="hidden md:inline label-trim">{meta.label}</span>
             </span>
           </Chip>
         );
@@ -97,7 +97,7 @@ export default function FilterBar({
           active={infractionFilter.includes(cat)}
           onClick={() => toggleInfraction(cat)}
         >
-          {meta.label}
+          <span className="label-trim">{meta.label}</span>
         </Chip>
       ))}
     </div>

@@ -237,7 +237,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
               <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
               <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>
             </svg>
-            {copied ? 'Copied!' : 'Share'}
+            <span className="label-trim">{copied ? 'Copied!' : 'Share'}</span>
           </button>
           <button
             onClick={onClose}
@@ -252,29 +252,36 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
 
         <div className="overflow-y-auto flex-1 overscroll-contain">
           {/* Grade header: the grade owns the top of the card */}
-          <header className={`relative overflow-hidden px-5 md:px-6 pt-5 pb-14 ${meta.hero}`}>
+          {/* pt-[18px]: the 32 px pill row shares its middle with the 36 px
+              Share and close buttons at top-4 (16 + 18 = 18 + 16). */}
+          <header className={`relative overflow-hidden px-5 md:px-6 pt-[18px] pb-14 ${meta.hero}`}>
             <span
               aria-hidden="true"
               className="pointer-events-none select-none absolute -right-6 -top-10 font-display font-extrabold text-[220px] leading-none opacity-[0.16]"
             >
               {grade || '–'}
             </span>
-            <div className="relative inline-flex items-center gap-2 rounded-full bg-white/25 dark:bg-black/15 pl-1 pr-3 py-1 text-[13px] font-bold">
-              <span className="w-6 h-6 rounded-full bg-white text-slate-900 flex items-center justify-center font-display font-extrabold text-[13px]">
-                <GradeLetter grade={grade} />
-              </span>
-              {meta.label}
+            {/* The grade pill and its tags share one centred row; labels are
+                trimmed to their capitals so they sit on the pill's middle,
+                beside the letter disc (owner, 2026-12-15). */}
+            <div className="relative flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 h-8 rounded-full bg-white/25 dark:bg-black/15 pl-1 pr-3 text-[13px] font-bold">
+                <span className="w-6 h-6 rounded-full bg-white text-slate-900 flex items-center justify-center font-display font-extrabold text-[13px]">
+                  <GradeLetter grade={grade} />
+                </span>
+                <span className="label-trim">{meta.label}</span>
+              </div>
+              {kindLabel && (
+                <span className="inline-flex items-center h-8 rounded-full bg-white/80 dark:bg-black/25 text-slate-800 dark:text-slate-100 px-3 text-[13px] font-bold">
+                  <span className="label-trim">{kindLabel}</span>
+                </span>
+              )}
+              {reopenTag && (
+                <span className="inline-flex items-center h-8 rounded-full bg-white/80 dark:bg-black/25 text-emerald-800 dark:text-emerald-200 px-3 text-[13px] font-bold">
+                  <span className="label-trim">{reopenTag}</span>
+                </span>
+              )}
             </div>
-            {kindLabel && (
-              <span className="relative ml-2 inline-flex items-center rounded-full bg-white/80 dark:bg-black/25 text-slate-800 dark:text-slate-100 px-3 py-1 text-[13px] font-bold align-middle">
-                {kindLabel}
-              </span>
-            )}
-            {reopenTag && (
-              <span className="relative ml-2 inline-flex items-center rounded-full bg-white/80 dark:bg-black/25 text-emerald-800 dark:text-emerald-200 px-3 py-1 text-[13px] font-bold align-middle">
-                {reopenTag}
-              </span>
-            )}
             <h2 className="relative font-display font-extrabold text-[30px] md:text-[34px] leading-[1.05] tracking-tight mt-3 pr-16 line-clamp-3">
               {r.n}
             </h2>
@@ -704,12 +711,12 @@ function GradeBars({ history, letterOf, formatShort, selectedId, onSelect }) {
               onClick={() => h.id != null && onSelect(h.id)}
               aria-label={`Show what they found on ${h.date}`}
               aria-selected={on}
-              className={`w-full rounded-xl flex items-start justify-center pt-1 font-display font-extrabold text-[14px] transition-all ${gradeMeta(g).tile} ${on ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900' : 'opacity-70 hover:opacity-100'}`}
+              className={`w-full rounded-xl flex items-center justify-center font-display font-extrabold text-[14px] transition-all ${gradeMeta(g).tile} ${on ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900' : 'opacity-70 hover:opacity-100'}`}
               style={{ height: BAR_HEIGHT[g] }}
               title={h.date}
             >
-              {/* Top-aligned in its bar, so only the sideways nudge applies */}
-              <GradeLetter grade={g} fallback="" trim={false} />
+              {/* In the middle of its bar (owner, 2026-12-15: it sat at the top) */}
+              <GradeLetter grade={g} fallback="" />
             </button>
             <span className={`text-[10.5px] leading-tight tabular-nums text-center max-w-full ${on ? 'font-extrabold text-slate-900 dark:text-white' : 'font-semibold text-slate-500 dark:text-slate-400'}`}>
               {ok ? t.toLocaleDateString('en-US', { month: 'short' }) : formatShort(h.date)}
