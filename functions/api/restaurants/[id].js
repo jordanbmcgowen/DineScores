@@ -2,7 +2,7 @@
  * GET /api/restaurants/:id — one restaurant's full compact record, including
  * the violation summaries omitted from lite bulk transfers.
  */
-import { jsonResponse, dbUnavailable, toCompactRecord, edgeCached } from '../_utils.js';
+import { jsonResponse, dbUnavailable, toCompactRecord, edgeCached, readDb } from '../_utils.js';
 
 export const onRequestGet = context => edgeCached(context, handleGet);
 
@@ -14,7 +14,7 @@ async function handleGet({ params, env }) {
     return jsonResponse({ error: 'invalid_id' }, { status: 400, maxAge: 0 });
   }
 
-  const row = await env.DB.prepare('SELECT * FROM restaurants WHERE id = ?')
+  const row = await readDb(env).prepare('SELECT * FROM restaurants WHERE id = ?')
     .bind(id).first();
   if (!row) {
     return jsonResponse({ error: 'not_found' }, { status: 404, maxAge: 0 });

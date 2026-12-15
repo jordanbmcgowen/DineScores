@@ -11,7 +11,7 @@
  * dropped the highest ids of every shard without a word. The
  * one-digit form still answers (capped) for crawlers that remember it.
  */
-import { edgeCached, retryRead } from '../api/_utils.js';
+import { edgeCached, retryRead, readDb } from '../api/_utils.js';
 import { SITE, esc, restaurantPath } from '../_lib/seo.js';
 
 const MAX_AGE = 86400;
@@ -34,7 +34,8 @@ export async function handleGet({ params, env }) {
 
   const lo = m[1];
   const hi = shardEnd(lo);
-  const read = () => env.DB.prepare(
+  const db = readDb(env);
+  const read = () => db.prepare(
     `SELECT id, name, inspection_date FROM restaurants
       WHERE id >= ? AND id < ? ORDER BY id LIMIT ${MAX_URLS}`
   ).bind(lo, hi).all();

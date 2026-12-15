@@ -15,7 +15,7 @@
  * like the rest of the API (edgeCached). The MCP server (functions/mcp.js)
  * calls handleApi directly, so its tool calls share these cache entries.
  */
-import { jsonResponse, dbUnavailable, edgeCached } from '../_utils.js';
+import { jsonResponse, dbUnavailable, edgeCached, readDb } from '../_utils.js';
 import { onRequestGet as citiesGet } from '../cities.js';
 import {
   ATTRIBUTION, API_VERSION, ApiError, getRestaurant, searchRestaurants,
@@ -99,7 +99,7 @@ export async function route(context) {
       return fail(404, 'unknown_endpoint', 'See /api/v1 for the list of endpoints.');
     }
     if (!env.DB) return dbUnavailable();
-    const db = env.DB;
+    const db = readDb(env);
 
     switch (parts[1]) {
       case 'search':

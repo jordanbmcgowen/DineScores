@@ -20,7 +20,7 @@
  * edge holds a last good copy of the page (up to a week old) that copy is
  * served instead (edgeCached's staleIfError).
  */
-import { edgeCached, parseJson, retryRead } from '../api/_utils.js';
+import { edgeCached, parseJson, retryRead, readDb } from '../api/_utils.js';
 import {
   SITE, esc, displayName, restaurantPath, statePath, cityPath, stateName,
   slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
@@ -139,9 +139,10 @@ async function renderGet({ request, params, env }) {
   if (!m) return notFound('That link does not point to a restaurant.');
   const id = m[1];
 
-  const row = await retryRead(() => env.DB.prepare('SELECT * FROM restaurants WHERE id = ?').bind(id).first());
+  const db = readDb(env);
+  const row = await retryRead(() => db.prepare('SELECT * FROM restaurants WHERE id = ?').bind(id).first());
   if (!row) {
-    const moved = await redirectTarget(env.DB, id);
+    const moved = await redirectTarget(db, id);
     if (moved && moved.id && moved.id !== id) {
       return new Response(null, {
         status: 301,
@@ -163,20 +164,20 @@ async function renderGet({ request, params, env }) {
   }
 
   const [{ results: history }, cities, followups, requested, nearby] = await Promise.all([
-    retryRead(() => env.DB.prepare(
+    retryRead(() => db.prepare(
       `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url, violations
          FROM inspections WHERE restaurant_id = ?
         ORDER BY ${INSPECTION_HISTORY_ORDER} LIMIT ${HISTORY_ROWS}`
     ).bind(id).all()),
     cityIndex(env, request, row.state),
-    retryRead(() => readFollowups(env.DB, id, canonical)),
-    focus ? retryRead(() => readFollowups(env.DB, id, canonical, 1, focus)) : [],
-    nearbyRestaurants(env.DB, row),
+    retryRead(() => readFollowups(db, id, canonical)),
+    focus ? retryRead(() => readFollowups(db, id, canonical, 1, focus)) : [],
+    nearbyRestaurants(db, row),
   ]);
 
   if (focus && !requested.length) return notFound('That inspection follow-up could not be found.');
   const entries = [...new Map([...followups, ...requested].map(f => [f.id, f])).values()];
-  const sameCity = nearby.length ? [] : await sameCityRestaurants(env.DB, row);
+  const sameCity = nearby.length ? [] : await sameCityRestaurants(db, row);
   return html(withAnalytics(
     renderRestaurant(row, history || [], cities, entries, nearby, sameCity), env.VITE_GA_MEASUREMENT_ID));
 }
