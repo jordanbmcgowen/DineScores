@@ -550,6 +550,15 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.ok(about.indexOf("Start from the department's own score") < about.indexOf("Inspector's notes take points off")
     && about.indexOf("Inspector's notes take points off") < about.indexOf('sets a ceiling'), 'the score in the order it is worked out');
   assert.match(about, /comments only/);
+  // The running tally of inspections, right under the intro, read from
+  // /api/totals in the browser; the box hides itself if the count fails.
+  assert.ok(about.includes('id="tally"') && about.includes("fetch('/api/totals'"), 'the tally reads /api/totals');
+  assert.ok(about.indexOf('id="tally"') > about.indexOf('<h1>') && about.indexOf('id="tally"') < about.indexOf('id="score"'),
+    'the tally sits above the first section');
+  assert.ok(about.includes('catch(hide)') && about.includes('prefers-reduced-motion'));
+  assert.ok(about.includes('/^(\\d{4})-(\\d{2})-(\\d{2})/'), 'the date pattern survives the template literal');
+  // The logo on every built page opens How grades work; the map is the button beside it.
+  assert.ok(about.includes('<a class="brand" href="/about/"') && about.includes('class="cta" href="/"'));
   assert.ok(about.includes('id="reopenings"') && /DineScores counts it as a C, scored 70/.test(about)
     && /renovation, a new owner or the off season, keeps the grade it had/.test(about));
   assert.ok(about.includes('id="report"') && about.includes('action="/api/contact"'), 'a grade form at the end');

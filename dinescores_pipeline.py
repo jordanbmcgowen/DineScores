@@ -66189,6 +66189,29 @@ SELECT 0, 0, 0, {_cell_json()} FROM top WHERE true;
 # back to it only while map_cell_tiles does not exist yet.
 D1_MAP_CELLS_SQL = D1_MAP_CELL_TILES_SQL + "DROP TABLE IF EXISTS map_cells;\n"
 
+# The site-wide totals /api/totals serves (the running tally on /about/):
+# every stored inspection and every restaurant, one row, rebuilt with the
+# city index at the end of every SQL file, plus one row a day kept for a
+# year so the page can say how many were added in the last week. Counting
+# the inspections table is a scan of its smallest index (about a million
+# rows), run once per file like the city index, never per visitor and never
+# by hand on the live database. The restaurant count is the city index's.
+D1_SITE_TOTALS_SQL = """\
+CREATE TABLE IF NOT EXISTS site_totals (
+  id INTEGER PRIMARY KEY, restaurants INTEGER, inspections INTEGER,
+  built_at TEXT
+);
+CREATE TABLE IF NOT EXISTS site_totals_daily (
+  day TEXT PRIMARY KEY, restaurants INTEGER, inspections INTEGER
+);
+INSERT OR REPLACE INTO site_totals (id, restaurants, inspections, built_at)
+  SELECT 1, (SELECT total FROM city_index_meta WHERE id = 1),
+  (SELECT COUNT(*) FROM inspections), datetime('now');
+INSERT OR REPLACE INTO site_totals_daily (day, restaurants, inspections)
+  SELECT date(built_at), restaurants, inspections FROM site_totals WHERE id = 1;
+DELETE FROM site_totals_daily WHERE day < date('now', '-400 days');
+"""
+
 # /api/cities reads this precomputed index instead of grouping the whole
 # restaurants table per request: at 500k rows the GROUP BY took ~3 s and
 # ~1M rows read, and uncached requests failed with Worker error 1101
@@ -66220,7 +66243,7 @@ DELETE FROM state_index;
 INSERT INTO state_index SELECT state, COUNT(*), COUNT(DISTINCT city),
   MAX(inspection_date) FROM restaurants
   WHERE state IS NOT NULL AND state != '' GROUP BY state;
-""" + D1_MAP_CELLS_SQL
+""" + D1_SITE_TOTALS_SQL + D1_MAP_CELLS_SQL
 
 D1_BATCH_ROWS = 40       # max rows per multi-row INSERT
 D1_RECOUNT_IDS = 500     # restaurant ids per inspection_count recount statement

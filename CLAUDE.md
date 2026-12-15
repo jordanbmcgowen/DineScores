@@ -394,6 +394,20 @@ Cloudflare Pages builds on deploy, serves public/
   loading screen in `index.html`, `scripts/brand/social-card.html`, the
   `static/` favicons and icons and the masters in `docs/brand/logo-*.svg`.
   Change them together.
+  The logo opens How grades work (`/about/`; owner, 2026-12-15), on the
+  map (the brand pill, and the shield alone on phones, where there was no
+  logo before) and on every built page's header (`renderPage`; the "Open the
+  map" button beside it goes to the map). `/about/` starts with a running
+  tally of the inspections in the database (`TALLY_HTML` in
+  `build_seo.mjs`): the static page asks `/api/totals` in the browser, counts
+  up once (set at once under prefers-reduced-motion) and hides the box if the
+  answer fails. `/api/totals` (`functions/api/totals.js`, 15-minute cache)
+  reads the one-row `site_totals` table and `site_totals_daily` (one row a
+  day, 400 days kept, for "N added in the last 7 days"), which
+  `D1_SITE_TOTALS_SQL` rebuilds with the city index at the end of every SQL
+  file (first loaded by `data/d1_seed_2026-12-15_site_totals.sql.gz`). Never
+  count the inspections table in the function: a whole-table COUNT holds D1.
+  Tests: `node tests/test_totals.mjs`.
   Each grade has its own color and word (`GRADE_META` in
   `GradeBadge.jsx`: A Safe green, B Good yellow with dark ink, C Caution
   orange, F Avoid red); B and C shared one amber until 2026-11-27, so an 89
@@ -6975,7 +6989,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.

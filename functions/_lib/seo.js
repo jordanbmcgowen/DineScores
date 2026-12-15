@@ -127,6 +127,10 @@ form.contact .req{color:var(--acc);font-weight:700}form.contact .status{font-wei
 form.contact .status.err{color:#b42318;background:#fef3f2;border:1px solid #fda29b;border-radius:8px;padding:10px 12px}
 form.contact [aria-invalid=true]{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.15)}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.tally{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:18px 0 8px}.tally[hidden]{display:none}.tally p{margin:0}
+.tally-label{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.tally .tally-n{font-size:clamp(38px,10vw,60px);font-weight:800;line-height:1.1;letter-spacing:-.02em;color:var(--acc);font-variant-numeric:tabular-nums;margin:6px 0 4px;min-height:1.1em}
+.tally-sub{font-size:15px;color:var(--mut)}
 .sent{font-size:17px;max-width:640px;background:#ecfdf3;color:#05603a;border:1px solid #6ce9a6;border-radius:12px;padding:16px 18px;margin:12px 0}
 .sent strong::before{content:"✓  "}.sent:focus{outline:none}
 @media (prefers-color-scheme:dark){form.contact .status.err{color:#fecdca;background:#55160c;border-color:#912018}.sent{background:#053321;color:#a6f4c5;border-color:#085d3a}}
@@ -228,7 +232,7 @@ ${canonical ? `<meta property="og:url" content="${esc(url)}">\n` : ''}<meta prop
 ${ld.map(d => `<script type="application/ld+json">${jsonLd(d)}</script>`).join('\n')}
 </head>
 <body>
-<header><a class="brand" href="/">${BRAND_MARK}<span>Dine<em>Scores</em></span></a><a class="cta" href="${esc(mapLink)}"${evAttrs('open_map', { via: 'header' })}>Open the map</a></header>
+<header><a class="brand" href="/about/" title="How DineScores grades restaurants">${BRAND_MARK}<span>Dine<em>Scores</em></span></a><a class="cta" href="${esc(mapLink)}"${evAttrs('open_map', { via: 'header' })}>Open the map</a></header>
 <main>
 ${crumbs}
 ${body}
