@@ -40,7 +40,7 @@ const CLUSTER_MAX_ZOOM = 19;
 const DONUT_GAP = 6;
 
 // The records' layers, hidden while the map shows cells (src/mapCells.js)
-const RECORD_LAYERS = ['clusters', 'selected-halo', 'unclustered-point', 'unclustered-letter'];
+const RECORD_LAYERS = ['clusters', 'selected-halo', 'unclustered-point', 'unclustered-name', 'pin-blocker', 'donut-blocker', 'unclustered-letter'];
 const MAP_MAX_ZOOM = 19.9;
 
 /**
@@ -127,14 +127,24 @@ const NAME_TEXT_SIZE = 11.5;
 // Restaurant-name font, in order of preference. A glyph request that fails
 // fails the WHOLE restaurants tile it belongs to, and MapLibre then overzooms
 // the last tile that did load: CARTO (the basemap until 2026-11-28) stopped serving 'Montserrat Bold'
-// (404, found 2026-11-27), so every tile from z13 up (where names start)
+// (404, found 2026-11-27), so every tile from z13 up (where names started then)
 // errored and the map kept showing z12's clusters at street level (a "34"
 // donut over a block of 10 restaurants, never splitting into pins).
 // pickNameFont probes the candidates once and falls back to no names at all,
 // so a missing font can only ever cost the labels, never the markers.
 const GLYPHS_URL = OFM_GLYPHS_URL;
 const NAME_FONT_CANDIDATES = ['Noto Sans Bold', 'Noto Sans Regular'];
-const NAME_TEXT_FIELD = ['step', ['zoom'], '', 13, ['get', 'label']];
+// Names show from this zoom on, beside every pin they fit next to. It was 13
+// until 2026-12-15, when the owner asked for names a few levels higher (a
+// city, not a region: at 10 a phone shows about 50 km). Below it, none.
+const NAME_MIN_ZOOM = 10;
+const NAME_TEXT_FIELD = ['step', ['zoom'], '', NAME_MIN_ZOOM, ['get', 'label']];
+
+// Donuts are HTML markers, outside MapLibre's label collision, so names were
+// placed under them (half a name peeking out of a donut). Each drawn donut
+// gets an invisible blocker symbol of its size on 'donut-blockers', which the
+// names must keep clear of. Blocker image: 8 px, scaled to the donut.
+const BLOCKER_IMG = 8;
 
 async function pickNameFont() {
   for (const font of NAME_FONT_CANDIDATES) {
@@ -157,6 +167,14 @@ function haloRadiusExpr(density) {
 function nameOffsetExpr(density) {
   return ['interpolate', ['linear'], ['zoom'],
     ...RADIUS_STOPS.flatMap(([z, r]) => [z, (r * density + 5) / NAME_TEXT_SIZE])];
+}
+
+// Each pin's keep-out square for the names: the disc, a pixel short of its
+// white rim, so a name (offset r + 5 with 3 px of padding) still fits beside
+// its own disc but never lands on a neighbour's, lettered or not.
+function pinBlockerSizeExpr(density) {
+  return ['interpolate', ['linear'], ['zoom'],
+    ...RADIUS_STOPS.flatMap(([z, r]) => [z, (2 * (r * density + 1)) / BLOCKER_IMG])];
 }
 
 // Marker radius in px at an exact zoom (the JS twin of circleRadiusExpr),
@@ -539,9 +557,77 @@ export default function RestaurantMap({
     });
     const names = NAME_COLORS[darkRef.current ? 'dark' : 'light'];
 
-    // One symbol per restaurant: the grade letter (mandatory icon) plus the
-    // restaurant name beside the disc (text-optional — it drops out where
-    // space is tight, the letter never does). Names appear from z13 up.
+    // Three symbol layers, placed top first (MapLibre places the topmost
+    // layer's labels first and later layers keep clear of them):
+    //   1. 'unclustered-letter': the grade letters, so a name never costs a
+    //      pin its letter (one combined symbol did: a letter that touched a
+    //      neighbour's name was dropped and the disc showed blank);
+    //   2. 'donut-blocker' and 'pin-blocker': invisible squares the size of
+    //      each drawn donut and each disc (a disc whose letter lost to a
+    //      touching neighbour's has no letter to keep names off it);
+    //   3. 'unclustered-name': the names, each beside its own disc, from
+    //      NAME_MIN_ZOOM up, only where they clear every letter, disc, donut
+    //      and other name. The basemap's labels come after all of them.
+    // The blockers come after the letters, so they never cost a pin its
+    // letter. Layers are added bottom first: names, blockers, letters.
+    map.addLayer({
+      id: 'unclustered-name',
+      type: 'symbol',
+      source: 'restaurants',
+      filter: ['!', ['has', 'point_count']],
+      layout: {
+        'symbol-sort-key': ['-', 4, ['get', 'priority']],
+        'text-field': NAME_TEXT_FIELD,
+        'text-font': [NAME_FONT_CANDIDATES[0]],
+        'text-size': NAME_TEXT_SIZE,
+        'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+        'text-radial-offset': nameOffsetExpr(densityRef.current),
+        'text-justify': 'auto',
+        'text-max-width': 9,
+        'text-padding': 3,
+      },
+      paint: {
+        'text-color': names.text,
+        'text-halo-color': names.halo,
+        'text-halo-width': 1.6,
+      },
+    });
+
+    if (!map.hasImage('donut-blocker')) {
+      map.addImage('donut-blocker', {
+        width: BLOCKER_IMG, height: BLOCKER_IMG,
+        data: new Uint8Array(BLOCKER_IMG * BLOCKER_IMG * 4),
+      });
+    }
+    map.addLayer({
+      id: 'pin-blocker',
+      type: 'symbol',
+      source: 'restaurants',
+      filter: ['!', ['has', 'point_count']],
+      layout: {
+        'icon-image': 'donut-blocker',
+        'icon-size': pinBlockerSizeExpr(densityRef.current),
+        'icon-allow-overlap': true,
+        'icon-padding': 0,
+      },
+      paint: { 'icon-opacity': 0 },
+    });
+    map.addSource('donut-blockers', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({
+      id: 'donut-blocker',
+      type: 'symbol',
+      source: 'donut-blockers',
+      layout: {
+        'icon-image': 'donut-blocker',
+        // The donut's diameter, its drop shadow included
+        'icon-size': ['/', ['*', 2, ['+', ['get', 'r'], 2]], BLOCKER_IMG],
+        'icon-allow-overlap': true,
+        'icon-padding': 0,
+      },
+      paint: { 'icon-opacity': 0 },
+    });
+
+    // The grade letter of each pin, over its disc
     map.addLayer({
       id: 'unclustered-letter',
       type: 'symbol',
@@ -554,28 +640,15 @@ export default function RestaurantMap({
         // priority so F letters beat the A's they overlap.
         'symbol-sort-key': ['-', 4, ['get', 'priority']],
         'icon-padding': 0,
-        'text-field': NAME_TEXT_FIELD,
-        'text-font': [NAME_FONT_CANDIDATES[0]],
-        'text-size': NAME_TEXT_SIZE,
-        'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
-        'text-radial-offset': nameOffsetExpr(densityRef.current),
-        'text-justify': 'auto',
-        'text-max-width': 9,
-        'text-optional': true,
-      },
-      paint: {
-        'text-color': names.text,
-        'text-halo-color': names.halo,
-        'text-halo-width': 1.6,
       },
     });
     // Confirm the name font is served; switch to the next one, or drop the
     // names, if not (see pickNameFont). The first candidate is the normal case
     // and costs one cached request.
     pickNameFont().then(font => {
-      if (!map.getLayer('unclustered-letter') || font === NAME_FONT_CANDIDATES[0]) return;
-      if (font) map.setLayoutProperty('unclustered-letter', 'text-font', [font]);
-      else map.setLayoutProperty('unclustered-letter', 'text-field', '');
+      if (!map.getLayer('unclustered-name') || font === NAME_FONT_CANDIDATES[0]) return;
+      if (font) map.setLayoutProperty('unclustered-name', 'text-font', [font]);
+      else map.setLayoutProperty('unclustered-name', 'text-field', '');
     });
 
     // Clusters render as HTML donut markers (grade distribution + count),
@@ -585,6 +658,23 @@ export default function RestaurantMap({
     // id-keyed donuts blink out and back on every merge. A position key
     // survives re-clustering, and the donut at that spot just has its
     // contents redrawn in place as its count converges.
+
+    // The names' keep-out squares follow the donuts as drawn (merged ones
+    // included); the source is set only when that set changes, so a pan,
+    // which moves no donut on the map, costs nothing.
+    let blockerSig = '';
+    const syncBlockers = (groups, minR) => {
+      const feats = groups.map(g => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [g.lng, g.lat] },
+        properties: { r: donutRadius(g.total, minR) },
+      }));
+      const sig = feats.map(f => `${f.geometry.coordinates[0].toFixed(6)},${f.geometry.coordinates[1].toFixed(6)},${f.properties.r}`).join('|');
+      if (sig === blockerSig) return;
+      blockerSig = sig;
+      const src = map.getSource('donut-blockers');
+      if (src) src.setData({ type: 'FeatureCollection', features: feats });
+    };
 
     const updateDonuts = () => {
       const cache = donutsRef.current.byPos;
@@ -620,6 +710,7 @@ export default function RestaurantMap({
       // Donuts that would overlap become one (src/mapCells.js), so groups
       // merge as they meet while zooming out instead of piling up
       const groups = mergeOverlapping(items, t => donutRadius(t, minR), DONUT_GAP);
+      if (!cellsMode) syncBlockers(groups, minR);
       for (const g of groups) {
         const merged = g.ids.length > 1;
         const props = {
@@ -726,7 +817,8 @@ export default function RestaurantMap({
         densityRef.current = next;
         map.setPaintProperty('unclustered-point', 'circle-radius', circleRadiusExpr(next));
         map.setLayoutProperty('unclustered-letter', 'icon-size', letterSizeExpr(next));
-        map.setLayoutProperty('unclustered-letter', 'text-radial-offset', nameOffsetExpr(next));
+        map.setLayoutProperty('unclustered-name', 'text-radial-offset', nameOffsetExpr(next));
+        map.setLayoutProperty('pin-blocker', 'icon-size', pinBlockerSizeExpr(next));
         map.setPaintProperty('selected-halo', 'circle-radius', haloRadiusExpr(next));
       }
     };
@@ -834,8 +926,9 @@ export default function RestaurantMap({
     if (!map || !mapLoaded || !map.getLayer('selected-halo')) return;
     const id = selectedId || '___none';
     map.setFilter('selected-halo', ['==', ['get', 'id'], id]);
-    map.setLayoutProperty('unclustered-letter', 'symbol-sort-key',
-      ['case', ['==', ['get', 'id'], id], -1, ['-', 4, ['get', 'priority']]]);
+    const sortKey = ['case', ['==', ['get', 'id'], id], -1, ['-', 4, ['get', 'priority']]];
+    map.setLayoutProperty('unclustered-letter', 'symbol-sort-key', sortKey);
+    map.setLayoutProperty('unclustered-name', 'symbol-sort-key', sortKey);
   }, [selectedId, mapLoaded, restaurants]);
 
   // Theme effect: swap basemap flavor and label colors in place (never
@@ -850,9 +943,9 @@ export default function RestaurantMap({
       map.setLayoutProperty(id, 'visibility', visibility);
     }
     const names = NAME_COLORS[dark ? 'dark' : 'light'];
-    if (map.getLayer('unclustered-letter')) {
-      map.setPaintProperty('unclustered-letter', 'text-color', names.text);
-      map.setPaintProperty('unclustered-letter', 'text-halo-color', names.halo);
+    if (map.getLayer('unclustered-name')) {
+      map.setPaintProperty('unclustered-name', 'text-color', names.text);
+      map.setPaintProperty('unclustered-name', 'text-halo-color', names.halo);
     }
     const cache = donutsRef.current.byPos;
     for (const key of Object.keys(cache)) {
