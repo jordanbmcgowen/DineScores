@@ -17,6 +17,7 @@ import { handleApi } from './api/v1/[[path]].js';
 import { ATTRIBUTION, API_VERSION, normalizeState } from './_lib/public_api.js';
 import { checkRateLimit, limitFor } from './_lib/rate_limit.js';
 import { SITE } from './_lib/seo.js';
+import { GRADE_LABELS } from '../src/gradeLabels.js';
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_BODY_BYTES = 64 * 1024;
@@ -31,7 +32,7 @@ const CORS = {
 
 const INSTRUCTIONS = `DineScores has restaurant health inspection grades from official US city, county and state health department records (over 750,000 restaurants and other food kitchens such as schools and hospitals, refreshed weekly).
 
-Grades: A 90-100 (few or minor violations), B 80-89, C 70-79, F below 70. Active pests, sewage, a closure or a failed inspection make it an F whatever the score. The score blends the last three inspections 60/30/10.
+Grades: A 90-100 (${GRADE_LABELS.A}: few or minor violations), B 80-89 (${GRADE_LABELS.B}), C 70-79 (${GRADE_LABELS.C}), F below 70 (${GRADE_LABELS.F}). Active pests, sewage, a closure or a failed inspection make it an F whatever the score. The score blends the last three inspections 60/30/10.
 
 How to use: find a restaurant with search_restaurants (name plus city or state), then get_restaurant for its violations and history. find_restaurants_near takes coordinates or a US street address; pass grades ["C","F"] for low scores nearby. lowest_scores_in_city lists a city's worst recent grades. get_coverage says which places are covered; if a city is missing, say DineScores does not cover it rather than guessing.
 

@@ -13,6 +13,7 @@
 
 import { DEFAULT_GA_ID, LIVE_HOSTS } from './analytics_id.js';
 import { formatInspectionDate } from '../../src/datePrecision.js';
+import { GRADE_LABELS } from '../../src/gradeLabels.js';
 
 export const SITE = 'https://dinescores.com';
 export const SITE_NAME = 'DineScores';
@@ -80,11 +81,15 @@ export function cityPath(state, city) {
   return `${statePath(state)}${slugify(city)}/`;
 }
 
-export const GRADE_WORDS = { A: 'A (90-100)', B: 'B (80-89)', C: 'C (70-79)', F: 'F (below 70)' };
+// 'A (Safe, 90-100)': the letter, its word (src/gradeLabels.js) and its band.
+const GRADE_BANDS = { A: '90-100', B: '80-89', C: '70-79', F: 'below 70' };
+export const GRADE_WORDS = Object.fromEntries(
+  Object.entries(GRADE_BANDS).map(([g, band]) => [g, `${g} (${GRADE_LABELS[g]}, ${band})`]),
+);
 
 export function gradeBadge(grade, score) {
   const g = ['A', 'B', 'C', 'F'].includes(grade) ? grade : '';
-  const label = g ? `Grade ${g}` : 'Unrated';
+  const label = g ? `Grade ${g}: ${GRADE_LABELS[g]}` : 'Unrated';
   const num = Number.isFinite(score) ? `<span class="sc">${esc(score)}</span>` : '';
   return `<span class="g g-${g || 'x'}" title="${esc(label)}">${g || '?'}</span>${num}`;
 }
@@ -220,7 +225,7 @@ ${canonical ? `<link rel="canonical" href="${esc(url)}">\n` : ''}${noindex ? '<m
 <meta property="og:site_name" content="${SITE_NAME}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-${canonical ? `<meta property="og:url" content="${esc(url)}">\n` : ''}<meta property="og:image" content="${SITE}/og-image.png?v=4">
+${canonical ? `<meta property="og:url" content="${esc(url)}">\n` : ''}<meta property="og:image" content="${SITE}/og-image.png?v=5">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">

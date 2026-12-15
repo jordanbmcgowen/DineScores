@@ -125,6 +125,8 @@ await test('search: every word must match, scoped by city and state, exact name 
   assert.equal(joe.name, "Joe's Pizza");
   assert.equal(joe.grade, 'A');
   assert.match(joe.grade_meaning, /^A \(90-100\)/);
+  assert.equal(joe.grade_label, 'Safe', 'the word the site shows beside the letter');
+  assert.match(joe.grade_meaning, /Safe/);
   assert.equal(joe.dinescores_url, 'https://dinescores.com/restaurant/joes-pizza-aaaaaaaaaaaaaaa1');
   assert.equal(joe.official_report_url, 'https://example.gov/r/1');
   assert.equal(joe.violations, undefined, 'lists stay lean');

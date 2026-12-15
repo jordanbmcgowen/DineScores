@@ -23,6 +23,7 @@ import { officialScoreKind } from '../../src/officialScore.js';
 import { isSearchPage } from '../../src/officialLink.js';
 import { datePrecision } from '../../src/datePrecision.js';
 import { sourceNote } from '../../src/sourceNotes.js';
+import { GRADE_LABELS } from '../../src/gradeLabels.js';
 import { parseJson } from '../api/_utils.js';
 
 export const API_VERSION = '1.0.0';
@@ -35,11 +36,12 @@ export const ATTRIBUTION = {
   terms: `${SITE}/developers/#terms`,
 };
 
+// Each grade's word (src/gradeLabels.js) is `grade_label` and leads the meaning.
 export const GRADE_MEANINGS = {
-  A: 'A (90-100): few or minor violations',
-  B: 'B (80-89): some violations worth a look',
-  C: 'C (70-79): several or serious violations, or dead or trapped pests noted',
-  F: 'F (below 70): many serious violations, live pests, droppings or sewage, or a closure',
+  A: `A (90-100), ${GRADE_LABELS.A}: few or minor violations`,
+  B: `B (80-89), ${GRADE_LABELS.B}: some violations worth a look`,
+  C: `C (70-79), ${GRADE_LABELS.C}: several or serious violations, or dead or trapped pests noted`,
+  F: `F (below 70), ${GRADE_LABELS.F}: many serious violations, live pests, droppings or sewage, or a closure`,
 };
 
 const GRADES = ['A', 'B', 'C', 'F'];
@@ -192,6 +194,7 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     latitude: Number.isFinite(row.lat) ? row.lat : null,
     longitude: Number.isFinite(row.lng) ? row.lng : null,
     grade,
+    grade_label: grade ? GRADE_LABELS[grade] : null,
     grade_meaning: grade ? GRADE_MEANINGS[grade] : 'Not yet graded',
     score,
     latest_inspection_date: row.inspection_date || null,

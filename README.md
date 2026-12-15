@@ -1,7 +1,7 @@
 # DineScores — Restaurant Health Inspection Transparency
 
 Multi-city restaurant health inspection scores with proprietary safety grading.
-Shows weighted scores, grade badges (A Safe, B Good, C Caution, F Avoid), infraction detection,
+Shows weighted scores, grade badges (A Safe, B Caution, C Warning, F Avoid), infraction detection,
 and violation summaries for ~100 metros and ten whole states: NYC and New York
 State, Chicago, San Francisco, San Jose, Los Angeles and San Diego counties,
 Sacramento, Orange County, Seattle, Portland, Las Vegas, Phoenix, Houston,
@@ -66,8 +66,8 @@ Summersville and Grafton WV and more), and more
 ## How grading works
 
 Every inspection becomes a 0-100 score and a letter. The letter always means
-the same thing, whatever the city: **A 90+ (Safe), B 80-89 (Good), C 70-79
-(Caution), F below 70 (Avoid)**. The rules live in `calculate_vetted_grade`
+the same thing, whatever the city: **A 90+ (Safe), B 80-89 (Caution), C
+70-79 (Warning), F below 70 (Avoid)**. The words are in `src/gradeLabels.js`. The rules live in `calculate_vetted_grade`
 in `dinescores_pipeline.py` (the source of truth) and `src/grading.js` (the
 frontend mirror); change both together.
 

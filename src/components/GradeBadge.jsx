@@ -1,5 +1,6 @@
 import React from 'react';
 import { displayLetterStyle } from '../letterCentering.js';
+import { GRADE_LABELS, UNRATED_LABEL } from '../gradeLabels.js';
 
 /**
  * Grade display vocabulary, used consistently across map, cards, and modal.
@@ -8,7 +9,7 @@ import { displayLetterStyle } from '../letterCentering.js';
  */
 export const GRADE_META = {
   A: {
-    label: 'Safe',
+    label: GRADE_LABELS.A,
     // Full-bleed header of the restaurant card; a shade deeper at night.
     hero: 'bg-emerald-500 text-white dark:bg-emerald-700',
     tile: 'bg-emerald-500 text-white',
@@ -16,10 +17,11 @@ export const GRADE_META = {
     dot: '#10b981',
   },
   // B and C used to share one amber and one label, so an 89 looked exactly
-  // like a 70. Each letter now has its own color and word. The yellow tile
-  // carries dark text (white on yellow is unreadable).
+  // like a 70. Each letter now has its own color and word (the words live in
+  // src/gradeLabels.js). The yellow tile carries dark text (white on yellow
+  // is unreadable).
   B: {
-    label: 'Good',
+    label: GRADE_LABELS.B,
     hero: 'bg-yellow-400 text-slate-900 dark:bg-yellow-500',
     tile: 'bg-yellow-400 text-slate-900',
     soft: 'bg-yellow-50 text-yellow-800 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-300 dark:ring-yellow-300/20',
@@ -27,14 +29,14 @@ export const GRADE_META = {
     ink: '#1e293b',
   },
   C: {
-    label: 'Caution',
+    label: GRADE_LABELS.C,
     hero: 'bg-orange-500 text-white dark:bg-orange-600',
     tile: 'bg-orange-500 text-white',
     soft: 'bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-400 dark:ring-orange-400/20',
     dot: '#f97316',
   },
   F: {
-    label: 'Avoid',
+    label: GRADE_LABELS.F,
     hero: 'bg-red-500 text-white dark:bg-red-700',
     tile: 'bg-red-500 text-white',
     soft: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-500/10 dark:text-red-400 dark:ring-red-400/20',
@@ -43,7 +45,7 @@ export const GRADE_META = {
 };
 
 const FALLBACK = {
-  label: 'Unrated',
+  label: UNRATED_LABEL,
   hero: 'bg-slate-500 text-white dark:bg-slate-700',
   tile: 'bg-slate-400 text-white',
   soft: 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-500/10 dark:text-slate-400 dark:ring-slate-400/20',
