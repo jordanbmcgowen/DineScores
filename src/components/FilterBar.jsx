@@ -71,7 +71,11 @@ export default function FilterBar({
           >
             <span className="inline-flex items-center gap-1.5">
               <span
-                className={`w-5 h-5 -ml-1.5 rounded-md flex items-center justify-center font-display font-extrabold text-[12px] ${meta.tile} ${
+                // 24 px tile, 16 px letter (owner, 2026-12-15: the 12 px
+                // letter in a 20 px tile read small and high). On a phone
+                // the tile is the chip's only content and sits in its
+                // middle; beside the label it moves toward the chip's edge.
+                className={`w-6 h-6 md:-ml-1.5 rounded-md flex items-center justify-center font-display font-extrabold text-base leading-none ${meta.tile} ${
                   active ? 'ring-1 ring-black/10' : ''
                 }`}
                 aria-hidden="true"

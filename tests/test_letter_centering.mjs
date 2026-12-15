@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  OPTICAL_WEIGHT, inkMetrics, opticalShift, DISPLAY_LETTER_NUDGE_EM, displayLetterStyle,
+  OPTICAL_WEIGHT, inkMetrics, opticalShift, opticalWeightFor, DISPLAY_LETTER_NUDGE_EM, displayLetterStyle,
 } from '../src/letterCentering.js';
 
 // A size x size RGBA canvas with the given cells painted opaque.
@@ -44,6 +44,30 @@ assert.ok(Math.abs(fs.dx - OPTICAL_WEIGHT * (20 - f.massX)) < 1e-9);
 assert.ok(Math.abs(fs.dy - OPTICAL_WEIGHT * (20 - f.massY)) < 1e-9);
 // ... but not all the way to its centroid (that reads low and right)
 assert.ok(fs.dx < 20 - f.massX && fs.dy < 20 - f.massY);
+
+// Per-letter weights: a C, open on the right, has its centroid left of its
+// box, and the shared weight pushed it visibly right (owner, 2026-12-15). It
+// takes far less of the centroid horizontally and the shared weight
+// vertically; the other letters keep the shared weight on both axes.
+assert.deepEqual(opticalWeightFor('A'), [OPTICAL_WEIGHT, OPTICAL_WEIGHT]);
+assert.deepEqual(opticalWeightFor('F'), [OPTICAL_WEIGHT, OPTICAL_WEIGHT]);
+assert.deepEqual(opticalWeightFor('?'), [OPTICAL_WEIGHT, OPTICAL_WEIGHT]);
+const [cwx, cwy] = opticalWeightFor('C');
+assert.ok(cwx < 0.35, 'a C barely follows its centroid sideways');
+assert.equal(cwy, OPTICAL_WEIGHT);
+const C = (x, y) => (x >= 10 && x < 16 && y >= 8 && y < 32)   // spine
+  || (x >= 10 && x < 30 && y >= 8 && y < 13)                    // top arm
+  || (x >= 10 && x < 30 && y >= 27 && y < 32);                  // bottom arm
+const c = inkMetrics(canvas(S, C), S, S);
+assert.equal(c.boxX, 20);
+assert.ok(c.massX < 20, 'a C is heavy on the left');
+const shared = opticalShift(c, 20, 20);
+const own = opticalShift(c, 20, 20, opticalWeightFor('C'));
+assert.ok(own.dx > 0 && own.dx < shared.dx, 'so it moves right, less than the shared weight would');
+assert.ok(Math.abs(own.dx - cwx * (20 - c.massX)) < 1e-9);
+assert.equal(own.dy, shared.dy);
+// A single number still means both axes
+assert.deepEqual(opticalShift(c, 20, 20, 0.5), opticalShift(c, 20, 20, [0.5, 0.5]));
 
 // Faint anti-aliasing fringe does not widen the box
 const fringe = canvas(S, (x, y) => x >= 10 && x < 30 && y >= 8 && y < 32);

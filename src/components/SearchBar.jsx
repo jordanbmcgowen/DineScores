@@ -1,5 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { gradeMeta } from './GradeBadge.jsx';
+import { gradeMeta, GradeLetter } from './GradeBadge.jsx';
 import { facilityKindLabel } from '../facilityKind.js';
 import { fetchSearchFromApi } from '../api.js';
 import { matchAreas, namesArea } from '../areaSearch.js';
@@ -266,8 +266,8 @@ export default function SearchBar({
                 </>
               ) : (
                 <>
-                  <span className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center font-black text-sm ${gradeMeta(item.r.vg).tile}`}>
-                    {item.r.vg || '–'}
+                  <span className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center font-display font-extrabold text-xl leading-none ${gradeMeta(item.r.vg).tile}`}>
+                    <GradeLetter grade={item.r.vg} />
                   </span>
                   <span className="flex-1 min-w-0">
                     <span className="block font-bold text-[14px] truncate">{item.r.n}</span>
