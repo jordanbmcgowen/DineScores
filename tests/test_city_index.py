@@ -51,6 +51,28 @@ class CityIndexTest(unittest.TestCase):
         self.assertEqual(db.execute('SELECT COUNT(*) FROM city_index_meta').fetchone()[0], 1)
         self.assertEqual(db.execute('SELECT COUNT(*) FROM state_index').fetchone()[0], 1)
 
+    def test_site_totals_count_every_stored_inspection(self):
+        rows = [record(f'Place {i}', 'Dallas', 32.7, 95) for i in range(3)]
+        rows.append(record('Place 0', 'Dallas', 32.7, 80, date='2026-10-01'))
+        db, sql = self.build(rows)
+        self.assertEqual(db.execute('SELECT restaurants, inspections FROM site_totals').fetchall(),
+                         [(3, 4)])
+        # one row a day: a second file the same day replaces it
+        db.executescript(sql)
+        self.assertEqual(db.execute('SELECT COUNT(*) FROM site_totals').fetchone()[0], 1)
+        day = db.execute("SELECT day, restaurants, inspections FROM site_totals_daily").fetchall()
+        self.assertEqual(day, [(db.execute("SELECT date('now')").fetchone()[0], 3, 4)])
+        # a row older than the year it keeps goes
+        db.execute("INSERT INTO site_totals_daily VALUES (date('now', '-401 days'), 1, 1)")
+        db.execute("INSERT INTO site_totals_daily VALUES (date('now', '-7 days'), 2, 2)")
+        db.executescript(dp.D1_SITE_TOTALS_SQL)
+        self.assertEqual(db.execute('SELECT COUNT(*) FROM site_totals_daily').fetchone()[0], 2)
+
+    def test_site_totals_seed_matches_the_pipeline(self):
+        seed = Path(__file__).resolve().parent.parent / 'data' / 'd1_seed_2026-12-15_site_totals.sql.gz'
+        import gzip
+        self.assertEqual(gzip.decompress(seed.read_bytes()).decode(), dp.D1_SITE_TOTALS_SQL)
+
     @staticmethod
     def cells(db, level):
         """Every cell of a level, [lat, lng, n, a, b, c, f, gy, gx], with its tile."""

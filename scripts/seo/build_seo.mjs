@@ -349,6 +349,52 @@ ${FAQ_HTML}`;
   });
 }
 
+// The running tally at the top of How grades work (owner, 2026-12-15:
+// "a running tally of the total quantity of inspections that are captured in
+// the database"; the map's logo opens this page). The page is static, so the
+// count comes from /api/totals in the browser (the precomputed site_totals
+// table, rebuilt whenever a refresh or seed lands), counts up once, and the
+// box goes away if the count cannot be read. Nothing is sent but the GET.
+export const TALLY_HTML = `<section class="tally" id="tally" aria-labelledby="tally-label">
+<p class="tally-label" id="tally-label">Inspections in the database</p>
+<p class="tally-n" id="tally-n">&nbsp;</p>
+<p class="tally-sub" id="tally-sub">Counting&hellip;</p>
+</section>
+<script>
+(function () {
+  var box = document.getElementById('tally');
+  if (!box || !window.fetch) return;
+  var num = document.getElementById('tally-n'), sub = document.getElementById('tally-sub');
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function hide() { box.hidden = true; }
+  fetch('/api/totals', { headers: { Accept: 'application/json' } }).then(function (r) {
+    if (!r.ok) throw new Error('totals ' + r.status);
+    return r.json();
+  }).then(function (t) {
+    var total = Number(t && t.inspections);
+    if (!(total > 0)) return hide();
+    var parts = [];
+    if (t.restaurants > 0) parts.push('From ' + fmt(t.restaurants) + ' restaurants and other food kitchens.');
+    if (t.added_7d > 0) parts.push(fmt(t.added_7d) + ' added in the last 7 days.');
+    var d = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(t.built_at || '');
+    if (d) parts.push('Last counted ' + MONTHS[+d[2] - 1] + ' ' + (+d[3]) + ', ' + d[1] + '.');
+    sub.textContent = parts.join(' ');
+    num.setAttribute('aria-label', fmt(total) + ' inspections');
+    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still || !window.requestAnimationFrame) { num.textContent = fmt(total); return; }
+    var start = null, ms = 1800;
+    function step(now) {
+      if (start === null) start = now;
+      var k = Math.min(1, (now - start) / ms);
+      num.textContent = fmt(total * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) window.requestAnimationFrame(step);
+    }
+    window.requestAnimationFrame(step);
+  }).catch(hide);
+})();
+</script>`;
+
 function aboutPage(generated, states) {
   const stateList = [...states.keys()].map(stateName).sort().join(', ');
   const title = 'How DineScores Grades Restaurant Health Inspections';
@@ -357,6 +403,7 @@ function aboutPage(generated, states) {
 <h1>How DineScores grades restaurants</h1>
 <p class="mut">Updated ${esc(formatDate(generated))}</p>
 <p>DineScores collects restaurant health inspection results from city, county and state health departments and shows them on one map with a simple letter grade, so you can check a restaurant before you go.</p>
+${TALLY_HTML}
 <h2 id="score">The score for one inspection</h2>
 <p>Every inspection gets a score from 0 to 100, worked out in three steps.</p>
 <ol>

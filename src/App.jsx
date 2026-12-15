@@ -1241,11 +1241,27 @@ export default function App() {
       {/* Floating header */}
       <div className="absolute top-0 inset-x-0 z-20 pt-safe pointer-events-none">
         <div className="px-3 md:px-4 pt-3 pb-2 flex items-center gap-2 pointer-events-auto">
-          {/* Brand */}
-          <div className="hidden sm:flex items-center gap-2 h-11 pl-2.5 pr-4 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xl shadow-slate-900/20 shrink-0">
+          {/* Brand. Opens How grades work, which carries the running count
+              of inspections in the database (owner, 2026-12-15). Phones get
+              the shield alone, the same link; the map's view is kept in the
+              tab (mapSession), so Back returns to it. */}
+          <a
+            href="/about/"
+            aria-label="DineScores: how grades work"
+            title="How grades work"
+            className="hidden sm:flex items-center gap-2 h-11 pl-2.5 pr-4 rounded-full bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 shadow-xl shadow-slate-900/20 shrink-0 transition-colors"
+          >
             <BrandMark className="w-6 h-6 text-brand-500 dark:text-brand-600" />
             <span className="font-display text-[18px] font-extrabold tracking-tight">Dine<span className="text-teal-400 dark:text-brand-600">Scores</span></span>
-          </div>
+          </a>
+          <a
+            href="/about/"
+            aria-label="DineScores: how grades work"
+            title="How grades work"
+            className="sm:hidden h-11 w-11 shrink-0 rounded-full bg-slate-900 dark:bg-white shadow-xl shadow-slate-900/20 flex items-center justify-center"
+          >
+            <BrandMark className="w-6 h-6 text-brand-500 dark:text-brand-600" />
+          </a>
 
           {/* Search with suggestions. The idle pill shows total database
               coverage; the results list header stays viewport-scoped. */}
