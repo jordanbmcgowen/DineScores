@@ -28,7 +28,8 @@ query at a time.
    missing.
 4. **The pipeline.** The weekly refresh, the storefront and geocode jobs and
    seed loads all write to or scan the same D1. During a spike they compete
-   with visitors. Pause them (below).
+   with visitors. Since 2026-12-15 they wait on their own (the spike guard,
+   below).
 5. **Rate limiting.** The API's per-IP limit lives in each isolate's memory,
    so it slows a runaway script but doesn't stop a distributed one. The WAF
    rule below does.
@@ -41,9 +42,12 @@ Cloudflare Pages for free with no request limit. Cost: Workers Paid includes
 10M function requests and 25B D1 rows read a month; a spike of a million
 visitors adds a few dollars.
 
-## One-time settings (Jordan, in the Cloudflare dashboard)
+## One-time settings (done 2026-12-15)
 
-### 1. Turn on D1 read replication
+Both were set in the Cloudflare dashboard on 2026-12-15. What they are, and
+how to undo them:
+
+### 1. D1 read replication (on)
 
 Workers & Pages > D1 > the DineScores database > Settings > **Enable Read
 Replication**. Free (billing is the same rows read and written). D1 then keeps
@@ -68,14 +72,14 @@ curl -X PUT "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/d1/datab
 To turn it off, the same call with `"mode": "disabled"` (copies stop within 24
 hours; the code is safe either way).
 
-### 2. Add one rate limiting rule
+### 2. One rate limiting rule (live)
 
-Security > WAF > Rate limiting rules > Create rule. The zone is on the Free
-plan, which allows one rule with these fixed choices:
+Security > WAF > Rate limiting rules, "API per-IP limit (traffic spike)". The
+zone is on the Free plan, which allows one rule with these fixed choices:
 
 | Setting | Value |
 |---|---|
-| If incoming requests match | URI Path starts with `/api/` |
+| If incoming requests match | URI Path starts with `/api/` and is not `/api/relay` |
 | Same characteristics | IP (counted per data center) |
 | When rate exceeds | 150 requests per 10 seconds |
 | Then | Block |
@@ -85,6 +89,12 @@ A person using the map sends a handful of API requests a second at most
 (panning, typing). 150 in 10 seconds is a script. The block lasts 10 seconds
 and repeats while the script keeps going. `/mcp` is left out on purpose:
 ChatGPT's and Claude's connector traffic arrives from a few shared addresses.
+So is `/api/relay`: the refresh, the Orange County poll and the source audits
+read the MyHealthDepartment portal and SNHD through it from one GitHub runner,
+with several workers at once, and a block there would fail those reads for the run. The
+relay checks its own callers (a GitHub OIDC token for this repository).
+Expression: `(starts_with(http.request.uri.path, "/api/") and
+http.request.uri.path ne "/api/relay")`.
 
 Leave these off:
 
@@ -96,7 +106,46 @@ Leave these off:
 
 ## When a spike starts
 
-### Pause the jobs that write to D1
+### The background jobs wait on their own (the spike guard)
+
+Every workflow that reads or writes D1 in bulk (refresh-data,
+poll-orange-county, storefront-pins, geocode-backlog, source-qa,
+audit-stuck-closures, load-d1-seeds, export-d1, setup-database) starts with a
+`spike-guard` job (`.github/workflows/spike-guard.yml`, a reusable workflow
+running `scripts/spike_guard.py`, stdlib, `python3 -m unittest
+tests.test_spike_guard`). It asks Cloudflare's GraphQL API two numbers:
+dinescores.com page loads in the last hour (Web Analytics) and the share of
+the last 30 minutes D1 spent answering queries. If either is over its line,
+it waits and asks again every 15 minutes; the job's real work starts once the
+spike has passed. After 5 hours of spike the run fails as skipped (a red run,
+so the owner is told), and the next scheduled run or a manual one catches up:
+every source's window starts at its last shipped inspection. It costs no AI
+tokens and nothing between runs: it only looks when a job is about to start.
+
+| Repository variable | Default | Meaning |
+|---|---|---|
+| `SPIKE_PAGELOADS_PER_HOUR` | 2500 | page loads in the last hour that count as a spike (busiest hour Dec 8 to 15: 283) |
+| `SPIKE_D1_BUSY` | 0.35 | share of the last 30 minutes D1 was busy (busiest 15 minutes Dec 8 to 15: 0.20) |
+| `SPIKE_CHECK_MINUTES` | 15 | minutes between looks while waiting |
+| `SPIKE_MAX_WAIT_MINUTES` | 300 | how long a run waits before it is skipped |
+| `SPIKE_GUARD` | (unset) | `off` lets every job run whatever the traffic |
+
+Settings > Secrets and variables > Actions > Variables. The guard reads the
+analytics with the `CLOUDFLARE_ANALYTICS_TOKEN` secret if there is one
+(Account Analytics: Read), else `CLOUDFLARE_API_TOKEN`. When it cannot read
+them (no token, a token without analytics, Cloudflare down) it lets the job
+run, with a warning in the run, so a broken guard never stops the refresh.
+Run "Spike guard" by hand (Actions > Spike guard > Run workflow) to see the
+two numbers now; a manual or pull request run only reports and fails if it
+cannot read them.
+
+A run waits inside its concurrency group, so the refresh, the Orange County
+poll and the apply jobs queue behind it (`queue: max` keeps them all), which
+is what should happen during a spike.
+
+### Pausing by hand (fallback)
+
+To stop the scheduled jobs from starting at all (a spike that lasts days):
 
 ```sh
 for id in 240235337 380646918 440514276 435002262 447103422 438899956; do

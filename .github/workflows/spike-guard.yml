@@ -1,0 +1,80 @@
+name: Spike guard
+
+# Holds the background data jobs while the site is under a traffic spike, so
+# they do not compete with visitors for D1, which answers one query at a time
+# (docs/traffic-spike-runbook.md). Every workflow that reads or writes live D1
+# on a schedule calls this one first: its job `needs` the guard, and the guard
+# waits while page loads or D1's busy time are over their lines, checking
+# every 15 minutes for up to 5 hours, then lets the job run. A spike that
+# outlasts the wait fails the guard and the job is skipped (the next
+# scheduled run heals the window). It fails open: a token that cannot read
+# the analytics never stops a job.
+#
+# Repository variables (Settings > Secrets and variables > Actions >
+# Variables), all optional:
+#   SPIKE_GUARD=off              turn the guard off without a commit
+#   SPIKE_PAGELOADS_PER_HOUR     real-browser page loads in the last hour
+#                                (default 2500; the busiest hour of
+#                                2026-12-08 to 12-15 was 283)
+#   SPIKE_D1_BUSY                share of the last 30 minutes D1 spent
+#                                answering queries (default 0.35; the busiest
+#                                15 minutes of that week were 0.20)
+#   SPIKE_CHECK_MINUTES          minutes between checks (default 15)
+#   SPIKE_MAX_WAIT_MINUTES       longest wait before giving up (default 300;
+#                                keep it under the job's timeout below)
+# The analytics token is the CLOUDFLARE_ANALYTICS_TOKEN secret when set
+# (Account Analytics: Read), else CLOUDFLARE_API_TOKEN.
+#
+# Run it by hand, or open a pull request that changes it, to see the numbers
+# it reads now: those runs never wait, and fail when the token cannot read
+# the analytics.
+
+on:
+  workflow_call:
+    inputs:
+      wait:
+        description: Wait out a spike (false reads the numbers once)
+        type: boolean
+        default: true
+    outputs:
+      go:
+        description: "'true' when the calling job may run"
+        value: ${{ jobs.guard.outputs.go }}
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/spike-guard.yml
+      - scripts/spike_guard.py
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    outputs:
+      go: ${{ steps.guard.outputs.go }}
+    steps:
+      - name: Checkout the guard
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            scripts/spike_guard.py
+            wrangler.toml
+          sparse-checkout-cone-mode: false
+
+      - name: Wait out a traffic spike
+        id: guard
+        env:
+          CF_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Only a call from another workflow waits; a run by hand or on a
+          # pull request reports.
+          SPIKE_GUARD_MODE: ${{ inputs.wait && 'wait' || 'report' }}
+          SPIKE_GUARD: ${{ vars.SPIKE_GUARD }}
+          SPIKE_PAGELOADS_PER_HOUR: ${{ vars.SPIKE_PAGELOADS_PER_HOUR }}
+          SPIKE_D1_BUSY: ${{ vars.SPIKE_D1_BUSY }}
+          SPIKE_CHECK_MINUTES: ${{ vars.SPIKE_CHECK_MINUTES }}
+          SPIKE_MAX_WAIT_MINUTES: ${{ vars.SPIKE_MAX_WAIT_MINUTES }}
+        run: python3 scripts/spike_guard.py

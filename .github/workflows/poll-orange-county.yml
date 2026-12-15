@@ -20,7 +20,14 @@ concurrency:
   queue: max          # keep pending runs; see refresh-data.yml
 
 jobs:
+  # Waits while the site is in a traffic spike, so this run does not take
+  # D1 from visitors (scripts/spike_guard.py, docs/traffic-spike-runbook.md).
+  spike-guard:
+    uses: ./.github/workflows/spike-guard.yml
+    secrets: inherit
+
   poll:
+    needs: spike-guard
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

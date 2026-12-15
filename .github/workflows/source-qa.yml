@@ -48,9 +48,16 @@ permissions:
   contents: read
 
 jobs:
+  # Waits while the site is in a traffic spike, so this run does not take
+  # D1 from visitors (scripts/spike_guard.py, docs/traffic-spike-runbook.md).
+  spike-guard:
+    uses: ./.github/workflows/spike-guard.yml
+    secrets: inherit
+
   # The plan decides what this run audits, and whether any of it reads
   # through the site's relay (the MyHealthDepartment portal, SNHD).
   plan:
+    needs: spike-guard
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

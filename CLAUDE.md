@@ -520,8 +520,12 @@ Cloudflare Pages builds on deploy, serves public/
   handler that throws answers 503 with Retry-After 30 (`guarded`,
   `busyResponse`: HTML for a browser, JSON otherwise), never Cloudflare's
   1101 page. Every read goes through `readDb(env)`
-  (`withSession('first-unconstrained')`), so turning on D1 read replication
-  in the dashboard needs no deploy; writes (`contact.js`) keep `env.DB`.
+  (`withSession('first-unconstrained')`), which uses D1's read replicas
+  (turned on in the dashboard 2026-12-15, no deploy needed); writes
+  (`contact.js`) keep `env.DB`. One WAF rate limiting rule (the Free plan's
+  only one) blocks an IP for 10 s past 150 `/api/` requests in 10 s; `/mcp`
+  and `/api/relay` are left out (shared AI connector addresses; the refresh
+  runners' relay reads).
   `/api/restaurants` has no shape that scans the table: `cursor=` answers
   410, a `grade=` needs a city, metro, box or name, a box is at most
   `BBOX_MAX_WIDTH` x `BBOX_MAX_HEIGHT` (36 x 24 degrees; the map's widest
@@ -532,6 +536,22 @@ Cloudflare Pages builds on deploy, serves public/
   on 2026-12-14, most likely because any error fell back). The follow-ups every answer
   joins (`attachReopened`) are read once per isolate per 15 minutes. Tests:
   `node tests/test_edge_cache.mjs`.
+  **Background jobs wait out a spike** (owner's ask, 2026-12-15): every
+  workflow that reads or writes D1 in bulk starts with a `spike-guard` job
+  (`.github/workflows/spike-guard.yml`, reusable, `scripts/spike_guard.py`,
+  `python3 -m unittest tests.test_spike_guard`). It reads dinescores.com
+  page loads in the last hour (Web Analytics) and D1's busy share of the
+  last 30 minutes from Cloudflare's GraphQL API and waits, looking every 15
+  minutes, while either is over its line (2,500 an hour, 35%; the busiest
+  hour of Dec 8-15 had 283, the busiest 15 minutes 20%); after 5 hours the
+  run fails as skipped. Repository variables `SPIKE_*` move the lines,
+  `SPIKE_GUARD=off` turns it off; a guard that cannot read the analytics
+  lets the job run with a warning. A new workflow that touches D1 needs the
+  same job and a `needs: spike-guard` (with `always()`, check
+  `needs.spike-guard.result` too). Inside a called workflow `github` is the
+  caller's context: the guard tells a call from a direct run by its
+  `inputs.wait` (true on every call; manual and pull request runs of the
+  guard only report).
 - **Public API and MCP server (for AI assistants)**: `/api/v1/*`
   (`functions/api/v1/[[path]].js`, queries and the public record shape in
   `functions/_lib/public_api.js`, OpenAPI at `/api/v1/openapi.json`) and a
