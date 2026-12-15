@@ -629,12 +629,15 @@
    "latest": "2026-11-30"
   },
   "Iowa": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-14",
-    "detail": "source's own newest row is 2026-10-14 (61d old); nothing newer published",
+    "alert": false,
+    "at": "2026-12-15",
+    "detail": "6 searches did not read (Institutional Food Service 2025-09-07..2025-10-07 page 12: HTTP 503)",
+    "fail_streak": 1,
     "latest": "2026-10-14",
-    "records": 6304,
-    "status": "ok"
+    "records": 11760,
+    "status": "error"
    },
    "latest": "2026-10-14"
   },
@@ -1757,8 +1760,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261214T213020Z_weekly.jsonl.gz",
-  "counted_notes": 75,
+  "cache_file": "jev_20261215T000947Z_weekly.jsonl.gz",
+  "counted_notes": 148,
   "decide": [
    "hazard",
    "summary"
@@ -1769,51 +1772,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2524,
-    "regex": 29202
+    "jev": 4784,
+    "regex": 55772
    },
    "summary": {
-    "jev": 29090,
-    "regex": 2636
+    "jev": 55548,
+    "regex": 5008
    }
   },
-  "distinct_texts": 27597,
-  "elapsed_s": 321.4,
+  "distinct_texts": 51647,
+  "elapsed_s": 222.5,
   "f_vs_regex": {
-   "agree": 5659,
-   "jev_only": 31,
-   "regex_only": 8
+   "agree": 10654,
+   "jev_only": 54,
+   "regex_only": 13
   },
-  "lines": 31726,
-  "lines_with_judgment": 31726,
+  "lines": 60556,
+  "lines_with_judgment": 60556,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 16,
-   "hazard_not_asked": 24718,
-   "hazard_verified_alone": 593,
-   "input_tokens": 34665146,
-   "latency_max": 11.419195175170898,
-   "latency_total": 827.3588242530823,
-   "lines_asked": 27576,
-   "lines_cached": 21,
+   "hazard_changed_on_verify": 15,
+   "hazard_not_asked": 25963,
+   "hazard_verified_alone": 565,
+   "input_tokens": 36420825,
+   "latency_max": 1.1893420219421387,
+   "latency_total": 344.21682381629944,
+   "lines_asked": 29038,
+   "lines_cached": 22609,
    "lines_fallback": 0,
-   "lines_judged": 27576,
+   "lines_judged": 29038,
    "mode": "decide",
-   "output_tokens": 9894320,
+   "output_tokens": 10399359,
    "questions_asked": {
     "category": 0,
-    "hazard": 2858,
-    "summary": 27576
+    "hazard": 3075,
+    "summary": 29038
    },
    "request_failures": 0,
-   "requests": 2891
+   "requests": 2985
   },
   "record_errors": 0,
-  "records": 6304,
-  "records_with_violations": 5698,
+  "records": 11760,
+  "records_with_violations": 10721,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -7244,5 +7247,5 @@
    "latest": "2026-12-11"
   }
  },
- "updated": "2026-12-14"
+ "updated": "2026-12-15"
 }
