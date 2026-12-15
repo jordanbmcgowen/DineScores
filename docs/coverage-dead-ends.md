@@ -29,6 +29,9 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Kittitas County WA (Ellensburg) | The county's food establishment inspection page now answers 404; no replacement found. | 2026-12-14 | 2027-02-14 |
 | Cowlitz, Mason and Jefferson counties WA (Longview, Shelton, Port Townsend) | No official inspection search found online; food safety contacts only. | 2026-12-14 | 2027-03-14 |
 | Asotin County WA (Clarkston) | data.wa.gov set tb2x-p7u5 last updated 2020-08. | 2026-12-14 | 2027-03-14 |
+| Ottawa County MI (Holland, Grand Haven) | Hedgerow portal odph-portal-prod: 6 of 928 facilities show an inspection since 2025-10 (sampled 2026-12-15); too few to ship. | 2026-12-15 | 2027-02-15 |
+| Berrien County MI (St. Joseph, Benton Harbor, Niles) | Hedgerow portal bchd-portal: the food inspection results need a sign-in (allowAnonymous false). | 2026-12-15 | 2027-03-15 |
+| Kalamazoo County MI | No inspection search online found; complaint form only. | 2026-12-15 | 2027-03-15 |
 | Yakima WA | Monthly dashboard only. | 2026-12-03 | 2027-03-03 |
 | Prince George's County MD | Socrata `umjn-t2iz` has no rows after 2024-01. | 2026-12-06 | 2027-06-06 |
 | Columbus / Franklin County OH | Inspections on decadeonline.com, which refuses cloud and GitHub runners and answers 522 through the relay. Needs an ordinary network. | 2026-12-02 | 2027-02-02 |
