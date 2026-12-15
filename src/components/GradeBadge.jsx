@@ -79,9 +79,11 @@ export function GradeLetter({ grade, fallback = '–', className = '', trim = tr
  */
 export default function GradeBadge({ grade, size = 'md' }) {
   const meta = gradeMeta(grade);
+  // The letter fills about 60% of the tile: at 24 px in a 48 px tile it read
+  // small and lost in the list (owner, 2026-12-15).
   const dims = size === 'sm'
-    ? { box: 'w-12 h-12 rounded-2xl', letter: 'text-2xl' }
-    : { box: 'w-16 h-16 rounded-2xl', letter: 'text-4xl' };
+    ? { box: 'w-12 h-12 rounded-2xl', letter: 'text-[30px]' }
+    : { box: 'w-16 h-16 rounded-2xl', letter: 'text-[40px]' };
 
   return (
     <div className={`flex items-center justify-center shrink-0 ${dims.box} ${meta.tile} shadow-sm`}>

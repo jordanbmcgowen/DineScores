@@ -419,7 +419,11 @@ Cloudflare Pages builds on deploy, serves public/
   tests/test_letter_centering.mjs`). A map pin's letter is drawn on a
   canvas in the device's own font, so `makeLetterIcon` measures the ink
   it drew and moves it until 0.7 of its centroid plus 0.3 of its ink box
-  sits on the disc centre (A stays where it was). The card, list and
+  sits on the disc centre (A stays where it was); a C takes 0.2 of its
+  centroid sideways (`LETTER_WEIGHTS`, `opticalWeightFor`; owner,
+  2026-12-15: at 0.7 its open right side pushed it visibly right). The
+  chip tile is 24 px with a 16 px letter and the list tile's letter 30 px
+  in 48 (owner, 2026-12-15: they read small and high). The card, list and
   chip letters (`GradeLetter` in `GradeBadge.jsx`) are Bricolage
   Grotesque, so a fixed nudge per letter does it, plus `.grade-letter`
   (CSS `text-box: trim-both cap alphabetic`) so the flex box centres the

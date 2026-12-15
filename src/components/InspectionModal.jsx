@@ -573,7 +573,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                       className={`flex items-center justify-between gap-2 px-1 py-2 border-t first:border-t-0 border-slate-100 dark:border-slate-800 rounded-xl transition-colors ${isSelected && selectedId != null ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}
                     >
                       <Left {...leftProps} className="flex flex-1 items-center gap-3 min-w-0 text-left">
-                        <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-base ${tile}`} aria-label={insp.ungraded ? 'Ungraded' : undefined}>
+                        <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-[22px] leading-none ${tile}`} aria-label={insp.ungraded ? 'Ungraded' : undefined}>
                           <GradeLetter grade={g} />
                         </span>
                         <div className="min-w-0">

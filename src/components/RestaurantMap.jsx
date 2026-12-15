@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { reopenedLabel } from '../reopened.js';
 import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
-import { inkMetrics, opticalShift } from '../letterCentering.js';
+import { inkMetrics, opticalShift, opticalWeightFor } from '../letterCentering.js';
 import LocateControl from '../locateControl.js';
 import { cellsGeojson, cellDonutProps, cellDonutCenter, AGGREGATE_MAX_ZOOM, donutPosKey, mergeOverlapping } from '../mapCells.js';
 import { buildBasemapStyle, basemapVisibility, OFM_GLYPHS_URL } from '../basemap/style.js';
@@ -84,7 +84,7 @@ function makeLetterIcon(letter) {
   for (let pass = 0; pass < 3; pass++) {
     ctx.clearRect(0, 0, s, s);
     ctx.fillText(letter, x, y);
-    const { dx, dy } = opticalShift(inkMetrics(ctx.getImageData(0, 0, s, s).data, s, s), s / 2, s / 2);
+    const { dx, dy } = opticalShift(inkMetrics(ctx.getImageData(0, 0, s, s).data, s, s), s / 2, s / 2, opticalWeightFor(letter));
     const err = Math.hypot(dx, dy);
     if (!best || err < best.err) best = { x, y, err };
     if (err < 0.5) break;
