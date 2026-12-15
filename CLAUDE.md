@@ -258,7 +258,17 @@ Cloudflare Pages builds on deploy, serves public/
   → `App.jsx`. Map is `src/components/RestaurantMap.jsx` (donut-chart
   cluster markers, GPS-centered start). Clusters split down to z19 (map
   max 19.9) so neighbours a few doors apart become pins; only places at one
-  point stay a donut, and tapping that lists them. The name labels' font is
+  point stay a donut, and tapping that lists them. Restaurant names show
+  beside pins from z10 (`NAME_MIN_ZOOM`; z13 until 2026-12-15, owner's ask:
+  names a few levels higher, only where they fit, never overlapping), so a
+  big metro shows them once its cells give way to records (about z12) and a
+  smaller town from z10. Three symbol layers are placed letters first
+  ('unclustered-letter'), then invisible keep-out squares the size of each
+  drawn donut ('donut-blocker', set from the HTML donuts in `updateDonuts`,
+  which MapLibre's collision cannot see) and each disc ('pin-blocker'), then
+  names ('unclustered-name'): a name never sits on a donut, a disc or a
+  letter, and never costs a pin its letter (one combined letter-and-name
+  symbol did, and names ran under the donuts). The name labels' font is
   probed at load (`pickNameFont`): a glyph 404 fails the whole restaurants
   tile, so when CARTO dropped 'Montserrat Bold' every tile from z13 up broke
   and the map froze on z12's clusters (a '34' donut at street level,
