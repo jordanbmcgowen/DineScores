@@ -722,7 +722,7 @@
     "records": 4222,
     "status": "ok"
    },
-   "latest": "2024-01-02"
+   "latest": "2026-12-14"
   },
   "LA County": {
    "last_run": {
@@ -3357,13 +3357,7 @@
   },
   "Kitsap Public Health District": {
    "group": "Kitsap County WA",
-   "hold": {
-    "date": "2024-01-03",
-    "failures": {
-     "2024-01-03|est:KC2432": 1
-    }
-   },
-   "latest": "2024-01-02"
+   "latest": "2026-12-14"
   },
   "Klamath County OR Health Dept": {
    "group": "MHD Oregon counties",
