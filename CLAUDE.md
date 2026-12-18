@@ -382,7 +382,12 @@ Cloudflare Pages builds on deploy, serves public/
   shows that inspection's own lines from `/history`, newest by default
   (`src/findings.js`, `node tests/test_findings.mjs`): every line, with its
   severity, not only the summary phrases, so an A that cited eight items
-  shows eight findings. An inspection with no line says whether it was a
+  shows eight findings. A finding is never blank (2026-12-18, Palladino's,
+  Dallas: 3,142 code-only lines at 1,298 places showed nothing once the
+  code was stripped): `findingTitle` falls back to a plain title for the
+  section cited (`src/foodCodeTitles.js`, Food Code, Texas TFER and Dallas
+  sections), else 'Code <cite>', else "Item cited, no description given".
+  An inspection with no line says whether it was a
   clean 100; one that lost points says its details are not on DineScores
   and links the department's record (`emptyFindingsNote`; owner, 2026-12-10:
   never claim the department lists nothing, older visits were often read
@@ -1550,6 +1555,11 @@ read yet. The ones worth building next:
   sewage title as 'Wastewater properly disposed' (`_mhd_item_title`), so a
   title alone never forces an F. On a no-score tenant these lines count
   toward the computed score, as any cited item does.
+  A line that cites only a section ('5: 2-501.11', '14: 3-203.12(B)':
+  Dallas and Fort Bend inspectors often write no words) ships as 'NN:
+  <section> <the item's title>' the same way (`_mhd_citation_only`; the
+  section stays first, so form tiers read the same), pest and sewage
+  items as the safe titles alone; with no grid title it ships as printed.
 - **MHD detail-page bans are temporary, search blocks are not.** The portal
   bans detail pages after a few hundred per ~15 min window and lifts it
   ~15 min later (measured Aug 2026); `_mhd_fetch_details_bulk` waits it
