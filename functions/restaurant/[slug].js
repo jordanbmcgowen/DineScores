@@ -26,6 +26,7 @@ import {
   slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
   evAttrs, restaurantEvParams,
 } from '../_lib/seo.js';
+import { isThinPage } from '../_lib/thin_pages.js';
 
 import { INSPECTION_HISTORY_ORDER } from '../_lib/inspection_order.js';
 import { inspectionTimeline, isReopening } from '../../src/inspectionTimeline.js';
@@ -449,7 +450,10 @@ ${nearbySection(nearby, city, state) || sameCitySection(sameCity, city, state)}
     { name, path },
   ];
 
+  // One score and nothing else: kept for people, hidden from search
+  // engines (functions/_lib/thin_pages.js).
   return renderPage({
     title, description, path, body, structured, breadcrumbs, mapLink: `/#r/${row.id}`,
+    noindex: isThinPage(row, history, followups),
   });
 }

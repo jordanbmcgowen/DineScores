@@ -35,7 +35,9 @@ function fakeDb({ row = ROW, history = [], rows = [] } = {}) {
           calls.push({ sql, args });
           return {
             first: async () => (args[0] === row?.id ? row : null),
-            all: async () => ({ results: /FROM inspections/.test(sql) ? history : rows }),
+            // The table the query reads first: a sitemap shard's NOT EXISTS
+            // over inspections is a filter on restaurants, not a history read.
+            all: async () => ({ results: (sql.match(/\bFROM\s+(\w+)/) || [])[1] === 'inspections' ? history : rows }),
           };
         },
       };

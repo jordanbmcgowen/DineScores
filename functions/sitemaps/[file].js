@@ -10,9 +10,12 @@
  * held ~46,850 of its 50,000 URLs, and the 50,000-row LIMIT would soon have
  * dropped the highest ids of every shard without a word. The
  * one-digit form still answers (capped) for crawlers that remember it.
+ * Since 2026-12-18 a thin page (one score, no finding, no second visit) is
+ * left out, as its page carries noindex.
  */
 import { edgeCached, retryRead, readDb } from '../api/_utils.js';
 import { SITE, esc, restaurantPath } from '../_lib/seo.js';
+import { thinSql } from '../_lib/thin_pages.js';
 
 const MAX_AGE = 86400;
 const MAX_URLS = 50000;
@@ -35,10 +38,13 @@ export async function handleGet({ params, env }) {
   const lo = m[1];
   const hi = shardEnd(lo);
   const db = readDb(env);
+  // Thin pages (one score, nothing else) carry noindex and stay out of the
+  // sitemaps (functions/_lib/thin_pages.js).
+  const thin = thinSql();
   const read = () => db.prepare(
-    `SELECT id, name, inspection_date FROM restaurants
-      WHERE id >= ? AND id < ? ORDER BY id LIMIT ${MAX_URLS}`
-  ).bind(lo, hi).all();
+    `SELECT r.id AS id, r.name AS name, r.inspection_date AS inspection_date FROM restaurants r
+      WHERE r.id >= ? AND r.id < ?${thin ? ` AND NOT (${thin.sql})` : ''} ORDER BY r.id LIMIT ${MAX_URLS}`
+  ).bind(lo, hi, ...(thin ? thin.args : [])).all();
   let results;
   try {
     ({ results } = await retryRead(read));
