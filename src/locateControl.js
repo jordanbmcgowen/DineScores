@@ -7,8 +7,14 @@
  * greyed out ("Location not available") until a reload, even though the
  * browser would happily ask again. This button is never disabled. Every tap
  * asks the browser again (which re-prompts wherever the browser allows it),
- * zooms to the user, and keeps the camera on them live as fixes arrive,
- * until they pan or zoom the map themselves. A tap after that re-centers.
+ * zooms to the user, and keeps them in view live as fixes arrive, until
+ * they pan or zoom the map themselves. A tap after that re-centers.
+ *
+ * Following moves the camera only when the user nears the edge of the view
+ * or a sharper fix allows a closer zoom (`followMoveNeeded`). It used to
+ * re-center on every fix, and a phone's fix wanders by tens of meters every
+ * second or two while standing still: the map drifted constantly, and the
+ * pins around the user changed size with it (2026-12-18).
  *
  * Reuses the stock control's class names, so the stock icon, its blue
  * following/background states and its spinner apply unchanged.
@@ -27,6 +33,24 @@
 const LOCATE_ZOOM = 15;
 // Never zoom out past this for a coarse (IP or cell tower) fix.
 const LOCATE_MIN_ZOOM = 10;
+// While following, a fix moves the camera only once the user is this share
+// of the view's shorter side (and at least FOLLOW_MIN_PX) away from where
+// the camera put them, or a sharper fix allows FOLLOW_ZOOM_STEP more zoom.
+const FOLLOW_SHARE = 0.25;
+const FOLLOW_MIN_PX = 60;
+const FOLLOW_ZOOM_STEP = 0.5;
+
+/**
+ * Whether a follow-mode fix should move the camera: `dx`, `dy` are the
+ * fix's pixel distance from the point the camera keeps the user on,
+ * `width` and `height` the map's size, `zoomGain` how much closer the fix's
+ * accuracy now allows. Pure, for `node tests/test_locate_follow.mjs`.
+ */
+export function followMoveNeeded({ dx, dy, width, height, zoomGain = 0 }) {
+  if (zoomGain >= FOLLOW_ZOOM_STEP) return true;
+  const limit = Math.max(FOLLOW_MIN_PX, FOLLOW_SHARE * Math.min(width, height));
+  return Math.hypot(dx, dy) > limit;
+}
 
 const BUTTON_CLASS = 'maplibregl-ctrl-geolocate';
 const STATE_CLASSES = {
@@ -167,10 +191,26 @@ export default class LocateControl {
     const target = recenter
       ? Math.min(Math.max(zoom, LOCATE_ZOOM), fit)
       : Math.max(zoom, Math.min(LOCATE_ZOOM, fit));
+    const offset = this._getOffset ? this._getOffset() : [0, 0];
+    // A follow update leaves the camera alone while the user is still well
+    // inside the view (a moment's GPS wander is not a walk), unless the map
+    // is still moving from an earlier update
+    if (!recenter && !map.isMoving()) {
+      const el = map.getContainer();
+      const p = map.project([longitude, latitude]);
+      const needed = followMoveNeeded({
+        dx: p.x - (el.clientWidth / 2 + offset[0]),
+        dy: p.y - (el.clientHeight / 2 + offset[1]),
+        width: el.clientWidth,
+        height: el.clientHeight,
+        zoomGain: target - zoom,
+      });
+      if (!needed) return;
+    }
     map.easeTo({
       center: [longitude, latitude],
       zoom: Math.min(Math.max(target, LOCATE_MIN_ZOOM), map.getMaxZoom()),
-      offset: this._getOffset ? this._getOffset() : [0, 0],
+      offset,
       duration: recenter ? 900 : 600,
     }, { geolocateSource: true });
   }
