@@ -289,10 +289,24 @@ Cloudflare Pages builds on deploy, serves public/
   2026-12-08 it was a single high-accuracy watch whose errors were dropped,
   and an iPhone that answered "unavailable" or never prompted stayed on the
   whole country (Jordan's phone). Now when nothing comes back within 12 s
-  the map offers "Show restaurants near me" (a tap is a GPS-button tap,
+  a phone offers "Show restaurants near me" (a tap is a GPS-button tap,
   through `locateRef`), and the outcome is a `locate` event with `via`
   'load' (or 'prompt' / 'button'). The GPS button retries a failed ask once
-  with low accuracy before saying it failed.
+  with low accuracy before saying it failed. **No pulsing, no breathing
+  pins** (owner, 2026-12-18: a desktop showed the pill over the map, then
+  every pin grew and shrank on repeat). A computer never shows the pill
+  (its silence is usually the browser's own prompt still waiting; a late
+  fix still centers the map). Following the user moves the camera only
+  when the dot nears the edge or a fix is much sharper
+  (`followMoveNeeded` in `src/locateControl.js`, `node
+  tests/test_locate_follow.mjs`): easing on every GPS wobble moved the view,
+  the pins in view crossed a size step (`updateDensity`) and every pin
+  animated between two sizes each fix. The size steps have a margin both
+  ways (`nextDensity`, `src/pinDensity.js`, `node
+  tests/test_pin_density.mjs`), so a count hovering on an edge keeps its
+  size. The you-are-here dot has a still halo, not an endless pulse. A
+  GPS-button fix before the map has loaded sets `gpsCenteredRef`, or the
+  first framing of the whole country undid it.
   **Zoomed out, the donuts and the list header count the database, not the
   sample** (`src/mapCells.js`, `node tests/test_map_cells.mjs`):
   `/api/map-cells` (`functions/api/map-cells.js`) serves grid cells (count,
@@ -7102,7 +7116,7 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
 `python3 -m unittest discover -s tests` (no network: every fetcher test
 uses captured fixtures under `tests/fixtures/`) and `node
 tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
-`node tests/test_near_me.mjs`, `node tests/test_area_grid.mjs`, `node tests/test_source_lag.mjs`,
+`node tests/test_near_me.mjs`, `node tests/test_pin_density.mjs`, `node tests/test_locate_follow.mjs`, `node tests/test_area_grid.mjs`, `node tests/test_source_lag.mjs`,
 `node tests/test_search_rank.mjs`, `node tests/test_area_search.mjs`,
 `node tests/test_finding_text.mjs`,
 `node tests/test_map_cells.mjs`,

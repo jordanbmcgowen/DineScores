@@ -249,10 +249,13 @@ export default function App() {
   // small GPS button (Jordan's phone, 2026-12-07). Now a coarse fix (Wi-Fi or
   // cell tower, or one from the last two minutes) centers the map, a failed
   // ask is retried once, the precise watch follows for the at-restaurant
-  // alert, and when nothing works within twelve seconds the map offers
+  // alert, and when nothing works within twelve seconds a phone shows
   // "Show restaurants near me" (a tap re-asks, which re-prompts where the
-  // browser allows it, and explains a block). Each outcome is a 'locate'
-  // event with via 'load': whether a fix was found, never where.
+  // browser allows it, and explains a block). A computer shows nothing: there
+  // the silence is usually the browser's own location prompt still waiting,
+  // and a fix that comes late still centers the map (owner, 2026-12-18). Each
+  // outcome is a 'locate' event with via 'load': whether a fix was found,
+  // never where.
   useEffect(() => {
     let settled = false;
     const settle = result => {
@@ -1397,9 +1400,14 @@ export default function App() {
         />
       )}
 
-      {/* The on-open location ask found nothing: offer it as a tap */}
+      {/* The on-open location ask found nothing: offer it as a tap. Phones
+          only (an iPhone that answered "unavailable" stayed on the whole
+          country, 2026-12-07). On a computer it mostly meant the browser's
+          own location prompt was still waiting, and a big pill over the map
+          read as a glitch (owner, 2026-12-18); a late answer there still
+          centers the map, and the GPS button is in reach. */}
       {showLocatePrompt && (
-        <div className="fixed inset-x-0 md:left-[416px] top-[calc(env(safe-area-inset-top)+132px)] md:top-[124px] z-30 flex justify-center pointer-events-none">
+        <div className="md:hidden fixed inset-x-0 top-[calc(env(safe-area-inset-top)+132px)] z-30 flex justify-center pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-white dark:bg-slate-800 shadow-xl shadow-slate-900/20 ring-1 ring-slate-900/5 dark:ring-white/10 animate-fade-in">
           <button
             type="button"

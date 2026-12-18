@@ -5,6 +5,7 @@ import { gradeMeta } from './GradeBadge.jsx';
 import { GRADE_LABELS } from '../gradeLabels.js';
 import { inkMetrics, opticalShift, opticalWeightFor } from '../letterCentering.js';
 import LocateControl from '../locateControl.js';
+import { nextDensity } from '../pinDensity.js';
 import { cellsGeojson, cellDonutProps, cellDonutCenter, AGGREGATE_MAX_ZOOM, donutPosKey, mergeOverlapping } from '../mapCells.js';
 import { buildBasemapStyle, basemapVisibility, OFM_GLYPHS_URL } from '../basemap/style.js';
 import positronStyle from '../basemap/openfreemap-positron.json';
@@ -198,15 +199,6 @@ function radiusAtZoom(zoom, density) {
   return r * density;
 }
 
-function densityFactor(count) {
-  if (count <= 12) return 1.5;
-  if (count <= 30) return 1.3;
-  if (count <= 80) return 1.12;
-  if (count <= 200) return 1.0;
-  if (count <= 500) return 0.85;
-  return 0.72; // floor: ~14px marker at mid zoom, letter still readable
-}
-
 function donutSegment(start, end, r, r0, color) {
   if (end - start === 1) end -= 0.00001;
   const a0 = 2 * Math.PI * (start - 0.25);
@@ -390,6 +382,10 @@ export default function RestaurantMap({
         // Every fix moves the dot at once (App only re-sorts the list after
         // ~25m of movement, so userPos alone would lag the followed camera).
         if (userMarkerRef.current) userMarkerRef.current.setLngLat([pos.lng, pos.lat]);
+        // The control has moved the camera to the user: a fix that lands
+        // before the map loads must not be undone by the initial
+        // nationwide framing
+        gpsCenteredRef.current = true;
         if (onGeolocateRef.current) onGeolocateRef.current({ lat: pos.lat, lng: pos.lng });
       },
       onError: kind => {
@@ -809,13 +805,16 @@ export default function RestaurantMap({
 
     // Density-adaptive marker size: count the individual markers currently
     // rendered and rescale so sparse views get big, tappable markers and
-    // packed views shrink them only as far as legibility allows.
+    // packed views shrink them only as far as legibility allows. The size
+    // changes only once the count is well past a band's edge (src/pinDensity.js):
+    // at the edge itself every small camera move flipped all pins between two
+    // sizes, over and over (2026-12-18).
     const updateDensity = () => {
       let feats = [];
       try {
         feats = map.queryRenderedFeatures({ layers: ['unclustered-point'] });
       } catch (e) { return; }
-      const next = densityFactor(feats.length);
+      const next = nextDensity(feats.length, densityRef.current);
       if (next !== densityRef.current) {
         densityRef.current = next;
         map.setPaintProperty('unclustered-point', 'circle-radius', circleRadiusExpr(next));
@@ -960,7 +959,7 @@ export default function RestaurantMap({
 
   // You-are-here dot: one custom marker kept on the latest fix (App merges
   // the on-load watch and the GPS button into userPos). Styling and the
-  // pulse animation live in index.css; pointer-events:none there keeps the
+  // halo live in index.css; pointer-events:none there keeps the
   // dot from stealing taps on restaurant markers underneath it.
   useEffect(() => {
     const map = mapRef.current;
