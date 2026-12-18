@@ -1,6 +1,7 @@
 /**
  * DineScores API client (Cloudflare Pages Functions backed by D1).
- * All helpers fail soft (return empty results) so callers can fall back
+ * All helpers fail soft (empty results, or null where "could not load" must
+ * differ from "none") so callers can fall back
  * to other data sources.
  */
 
@@ -8,17 +9,49 @@ import { bboxParam, snapBbox } from './areaGrid.js';
 
 async function getJson(path) {
   const res = await fetch(path, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`API ${path} -> ${res.status}`);
+  if (!res.ok) {
+    const error = new Error(`API ${path} -> ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
   return res.json();
 }
 
-/** Full inspection history for a restaurant, newest first. */
+// Waits before the second and third try of a read the restaurant card needs
+// (its record, its inspections). A busy D1 answers 503 and usually reads a
+// second later: on 2026-12-18 one card showed an A with "No history
+// available" and no findings after a single 503 on each read.
+export const CARD_RETRY_WAITS_MS = [700, 2000];
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * getJson, tried again after a network error, a 5xx or a 429. A 4xx answer
+ * (not found, a bad id) is final.
+ */
+export async function getJsonRetry(path, waits = CARD_RETRY_WAITS_MS) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await getJson(path);
+    } catch (error) {
+      const final = error.status && error.status < 500 && error.status !== 429;
+      if (final || attempt >= waits.length) throw error;
+      await sleep(waits[attempt]);
+    }
+  }
+}
+
+/**
+ * Full inspection history for a restaurant, newest first: [] when it has
+ * none, null when it could not be read (the card then says so and offers to
+ * try again, rather than "No history available").
+ */
 export async function fetchHistoryFromApi(restaurantId) {
   try {
-    const rows = await getJson(`/api/restaurants/${restaurantId}/history`);
+    const rows = await getJsonRetry(`/api/restaurants/${restaurantId}/history`);
     return Array.isArray(rows) ? rows : [];
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -65,7 +98,7 @@ export async function fetchSearchFromApi(q, limit = 10, bbox = null) {
 /** One restaurant's full record (including violation summaries). */
 export async function fetchRestaurantDetail(id) {
   try {
-    const rec = await getJson(`/api/restaurants/${id}`);
+    const rec = await getJsonRetry(`/api/restaurants/${id}`);
     return rec && rec.i ? rec : null;
   } catch {
     return null;
@@ -148,7 +181,7 @@ export async function fetchMapCellTile(level, ty, tx) {
 /** Official ungraded follow-ups, separate from scored inspection history. */
 export async function fetchFollowupsFromApi(restaurantId) {
   try {
-    const rows = await getJson(`/api/restaurants/${encodeURIComponent(restaurantId)}/followups`);
+    const rows = await getJsonRetry(`/api/restaurants/${encodeURIComponent(restaurantId)}/followups`);
     return Array.isArray(rows) ? rows : [];
   } catch {
     return [];

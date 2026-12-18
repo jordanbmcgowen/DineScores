@@ -241,6 +241,24 @@ export function readDb(env) {
   return db;
 }
 
+// Waits before the second and third try of a restaurant card's reads
+// (/api/restaurants/:id, /history, /followups). Shorter than a page's: the
+// card waits on them, and it tries again itself (src/api.js).
+export const CARD_DB_RETRY_WAITS_MS = [250, 1000];
+
+/**
+ * A read the restaurant card needs, tried again when D1 fails it: the tries
+ * before the last go through a replica session (readDb), the last through
+ * the primary binding (env.DB), so a replica that keeps failing is not the
+ * only way in. `read` takes the database to read from. On 2026-12-18 all
+ * three of one card's reads answered 503 at once (T Bar M Racquet Club,
+ * Dallas: an A with "No history available" and no findings); they read
+ * fine a minute later.
+ */
+export function readCardDb(env, read, waits = CARD_DB_RETRY_WAITS_MS) {
+  return retryRead(attempt => read(attempt < waits.length ? readDb(env) : env.DB), waits);
+}
+
 /**
  * Waits between tries of a D1 read, in milliseconds: four tries over about
  * four seconds. D1 runs one query at a time, so a read queued behind a
@@ -264,7 +282,7 @@ const PERMANENT_DB_ERROR_RE = /no such (?:table|column)|syntax error/i;
 export async function retryRead(read, waits = DB_RETRY_WAITS_MS) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await read();
+      return await read(attempt);
     } catch (error) {
       if (attempt >= waits.length || PERMANENT_DB_ERROR_RE.test(String(error))) throw error;
       await new Promise(resolve => setTimeout(resolve, waits[attempt]));
