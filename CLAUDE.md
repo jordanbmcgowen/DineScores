@@ -646,8 +646,8 @@ Cloudflare Pages builds on deploy, serves public/
   that merges records writes the redirect in the same seed; the NYC merge of
   2026-12-03 deleted 1,212 ids and Google reported their URLs as 404s). A
   deleted non-restaurant (Chicago's not-inspected rows, 2026-11-27) stays a
-  plain 404, which is right. A D1 read that fails is tried again three times
-  over about four seconds (`retryRead`, `DB_RETRY_WAITS_MS` in
+  plain 404, which is right. A D1 read that fails is tried again four times
+  over about nine seconds (`retryRead`, `DB_RETRY_WAITS_MS` in
   `functions/api/_utils.js`; a missing table or column throws at once), then
   the page or sitemap answers 503 with Retry-After, never an uncaught 500.
   D1 runs one query at a time, so a read queued behind a multi-second
@@ -818,7 +818,9 @@ middleware.
   marker row as the file's last statement: on 2026-11-29 wrangler exited
   1 with "Not currently importing anything" after the whole file had
   landed, and the run held back data.js and freshness for nothing; a
-  failed import whose marker is in D1 counts as done), commits, and then FAILS the run if any fetch group
+  failed import whose marker is in D1 counts as done; since 2026-12-18 the
+  file goes in through `scripts/d1_apply.py` in small requests first, see
+  the small-requests invariant), commits, and then FAILS the run if any fetch group
   was blocked, errored or skipped (the last step, after the commit, so a red
   run never costs data). Since 2026-11-30 only on a group's SECOND failing
   run in a row, then every sixth (`fail_streak` in the group's freshness
@@ -1382,9 +1384,34 @@ read yet. The ones worth building next:
   Mendocino, Snohomish, Anchorage and Michigan would have read 40 to 80
   facilities or two counties on their first Sunday.
   `tests/test_weekly_limits.py`.
-- **D1 rejects any SQL statement over 100KB** (`SQLITE_TOOBIG`), and its
-  file imports are atomic. `write_d1_sql` caps multi-row INSERTs at 40 rows
-  AND 80KB (`_d1_row_batches`) — keep both caps on anything that emits SQL.
+- **D1 rejects any SQL statement over 100KB** (`SQLITE_TOOBIG`).
+  `write_d1_sql` caps multi-row INSERTs at 40 rows AND 80KB
+  (`_d1_row_batches`) — keep both caps on anything that emits SQL.
+- **Writes go to D1 in small requests, and every statement must survive
+  being run twice** (2026-12-18). A wrangler file import holds the database
+  for the whole file (26 s for the weekly refresh's on 2026-12-17), and D1
+  answers one query at a time: every page, card and city list read in that
+  time queued and failed ("D1 DB is overloaded. Requests queued for too
+  long."). 411 of the 704 restaurant pages that answered 503 from 12-11 to
+  12-18 fell within a minute of a D1 write step. `scripts/d1_import.sh` now
+  hands the file to `scripts/d1_apply.py` first, which sends the same
+  statements through D1's query API, about `TARGET_MS` (700 ms) of database
+  time a request with a pause between, the statements that read a whole
+  table (GROUP BY, COUNT(*), NOT INDEXED: the city, state and map-cell
+  indexes, the site totals) one to a request, and a whole-table `DELETE FROM
+  t;` in the same request as its rebuild `INSERT INTO t` so a reader never
+  sees the table empty; a busy answer is waited out, a refused request is
+  split to find the statement. When it fails part way the whole file is
+  imported with wrangler as before, so a statement can run twice: write
+  upserts, guarded UPDATEs and rebuilds, never a bare INSERT that a second
+  run would duplicate or a step that needs the one before it in the same
+  transaction. A file that renames or drops a table (without IF EXISTS),
+  makes a trigger or a temporary table, or controls a transaction is
+  imported whole (exit 3). Readers can see a file half applied for a few
+  seconds. `D1_APPLY=off` turns it off. The longest a read now waits behind
+  is one rebuild statement (the map cells, about 5 s), which
+  `DB_RETRY_WAITS_MS` outlasts. Tests: `python3 -m unittest
+  tests.test_d1_apply`.
 - **A violation line is kept whole, and every line of an inspection is
   stored** (2026-12-09). Fetchers cut lines at `LINE_TEXT_MAX` (4,000; it was
   500 or 600) and D1 stores up to `D1_VIOLATION_LINES` (100; it was 20) lines

@@ -144,8 +144,8 @@ function flakyDb(failures, opts) {
   };
 }
 
-await test('D1 reads: tried four times over a few seconds; a missing table throws at once', async () => {
-  assert.deepEqual(DB_RETRY_WAITS_MS, [300, 1000, 3000]);
+await test('D1 reads: tried five times over about nine seconds; a missing table throws at once', async () => {
+  assert.deepEqual(DB_RETRY_WAITS_MS, [300, 1000, 3000, 5000]);
   const failing = (n, message = 'D1_ERROR: D1 DB is overloaded. Requests queued for too long.') => {
     const state = { calls: 0 };
     state.read = async () => { state.calls += 1; if (state.calls <= n) throw new Error(message); return 'ok'; };
@@ -163,7 +163,7 @@ await test('D1 reads: tried four times over a few seconds; a missing table throw
 });
 
 // The tests below fail reads on purpose: no real waits between the tries.
-DB_RETRY_WAITS_MS.splice(0, DB_RETRY_WAITS_MS.length, 0, 0, 0);
+DB_RETRY_WAITS_MS.splice(0, DB_RETRY_WAITS_MS.length, ...DB_RETRY_WAITS_MS.map(() => 0));
 
 await test('restaurant page: a failed D1 read is tried again; when every try fails it answers 503, never a crash', async () => {
   const canonical = restaurantPath(ROW.id, ROW.name);
