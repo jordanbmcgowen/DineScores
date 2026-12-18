@@ -2509,9 +2509,105 @@ def display_summary_text(phrase):
     return SUMMARY_DISPLAY_NAMES.get(phrase, phrase)
 
 
+# Two summary phrases were read too widely (2026-12-18, owner's example: a
+# Dallas "52: 19-126.2(c) MISSING GREASE REPORT" shown as "No pest control
+# records"). Over the 3M lines Jev had read, 'No pest control records' was its
+# answer for any missing record (food manager certificates, grease trap
+# invoices, parasite destruction letters, employee health policies: 254 of
+# 1,099), and 'Gaps/Openings (Risk of entry)' for any loose seal or open lid
+# (torn cooler door gaskets, dumpster lids, floor drain covers: about 10,700
+# of 70,050). `summary_phrase_fix` gives such a line the phrase that says what
+# it is. The regex reader (`_paraphrase_violation`) and Jev's decide() both
+# call it, so no question to Jev changes and its cached answers stay valid.
+# The new phrases keep the old level (INFO) and, for records, the 'docs' chip,
+# so no grade, tier or issue tile moves.
+SUMMARY_PEST_RECORDS = 'No pest control records'
+SUMMARY_GAPS = 'Gaps/Openings (Risk of entry)'
+_SUMMARY_PEST_WORD_RE = re.compile(
+    r'\b(?:pests?|pesticides?|pcos?|extermin\w*|vermin|rodents?|insects?|(?:cock)?roach(?:es)?|'
+    r'mice|mouse|rats?|baits?|fumigat\w*|orkin|terminix|rentokil|bugs?|termites?|ipm|'
+    r'fl(?:y|ies)|gnats?|ants?)\b|\b(?:est|les) control\b', re.I)   # 'est'/'les': typed for 'pest'
+_SUMMARY_TRAP_RE = re.compile(r'\btraps?\b', re.I)
+_SUMMARY_GREASE_RE = re.compile(r'grease|intercept|19-126|trip tickets?|manifests?', re.I)
+SUMMARY_RECORD_PHRASES = (
+    (_SUMMARY_GREASE_RE, 'No grease trap records'),
+    (re.compile(r'\b(?:cfpmc?s?|rsfms?|rfsms?|fpmcs?|cpfms?|cfps|cfms?|fmcs?|cfp)\b'
+                r'|food (?:protection |safety )?managers?|manager\W+(?:\w+\W+){0,3}certif'
+                r'|certified (?:food|manager|kitchen manager)|servsafe', re.I),
+     'No certified food manager'),
+    (re.compile(r'\bc?fhs?\b|food handlers?|handler cards?|food workers? cards?', re.I), 'No food handler cards'),
+    (re.compile(r'parasit', re.I), 'No parasite destruction records'),
+    (re.compile(r'\btphc\b|time\W+as\W+(?:a\W+)?(?:public\W+)?health\W+control', re.I),
+     'No time-as-control records'),
+    (re.compile(r'\behpa?\b|employee health|exclusions? and restrictions?|restrictions? and exclusions?|reporting agreement', re.I),
+     'No employee health policy'),
+    (re.compile(r'vomit|diarr|fecal|\bv\s*(?:&|and)\s*d\b|bodily fluids?|clean[- ]?up (?:plan|procedure|kit)', re.I),
+     'No vomit/diarrhea cleanup plan'),
+)
+SUMMARY_RECORDS_OTHER = 'Required records missing'
+# An opening into the building keeps 'Gaps/Openings': a named door to the
+# outside, a sweep, daylight, a hole or crack in a wall or ceiling, a window or
+# screen, or a pest named. Only a line with none of these is looked at again.
+_SUMMARY_BUILDING_OPENING_RE = re.compile(
+    r'outer openings?|door sweeps?|daylight|weather\s*-?strip\w*|thresholds?|windows?|screens?|roofs?|'
+    r'\bholes?\b|\bcracks?\b|crevices?|walls?\b|ceilings?|penetrat\w*|caulk\w*|air curtains?|'
+    r'\b(?:back|rear|front|side|delivery|service|receiving|exterior|outer|outside|exit|entry|entrance|'
+    r'patio|dock|employee|kitchen) doors?\b|'
+    r'\b(?:pests?|vermin|rodents?|insects?|(?:cock)?roach(?:es)?|mice|mouse|rats?|fl(?:y|ies)|birds?)\b', re.I)
+_SUMMARY_GASKET_RE = re.compile(
+    r'gaskets?|(?:cooler|freezer|refrigerat\w*|reach[- ]?ins?|walk[- ]?ins?|units?|ice machines?|ovens?|'
+    r'(?:prep|make)[- ](?:table|cooler|unit)s?|doors?)\W+(?:door\W+)?seals?\b', re.I)
+_SUMMARY_WASTE_RE = re.compile(
+    r'dumpsters?|trash|garbage|refuse|recycl\w*|compactors?|roll[- ]?offs?|(?:outdoor|outside) (?:storage )?receptacles?|'
+    r'waste (?:containers?|cans?|bins?)|grease (?:bins?|barrels?|containers?|dumpsters?)', re.I)
+_SUMMARY_DRAIN_RE = re.compile(r'drains?\W+(?:\w+\W+){0,2}(?:covers?|grates?|grills?|caps?|lids?)\b', re.I)
+SUMMARY_GASKET = 'Door gaskets torn or dirty'
+SUMMARY_WASTE = 'Trash bins open or damaged'
+SUMMARY_DRAIN = 'Floor drain cover missing or broken'
+# (severity, category) of the phrases only `summary_phrase_fix` gives, for the
+# regex reader (jev_reader's SUMMARY_LEVEL_BY_PHRASE holds the same).
+SUMMARY_FIX_LEVELS = {
+    **{p: ('INFO', 'Documentation') for _, p in SUMMARY_RECORD_PHRASES},
+    SUMMARY_RECORDS_OTHER: ('INFO', 'Documentation'),
+    SUMMARY_GASKET: ('INFO', 'Maintenance'),
+    SUMMARY_WASTE: ('INFO', 'Maintenance'),
+    SUMMARY_DRAIN: ('INFO', 'Maintenance'),
+}
+
+
+def summary_phrase_fix(phrase, text):
+    """The phrase a line should carry instead of `phrase`, or None when
+    `phrase` is right for it (see SUMMARY_RECORD_PHRASES above)."""
+    if phrase not in (SUMMARY_PEST_RECORDS, SUMMARY_GAPS) or not text:
+        return None
+    found = finding_text(text)
+    if phrase == SUMMARY_PEST_RECORDS:
+        if _SUMMARY_PEST_WORD_RE.search(found) or (
+                _SUMMARY_TRAP_RE.search(found) and not _SUMMARY_GREASE_RE.search(found)):
+            return None
+        for rx, fixed in SUMMARY_RECORD_PHRASES:
+            if rx.search(found):
+                return fixed
+        return SUMMARY_RECORDS_OTHER
+    if _SUMMARY_BUILDING_OPENING_RE.search(found):
+        return None
+    if _SUMMARY_GASKET_RE.search(found):
+        return SUMMARY_GASKET
+    if _SUMMARY_WASTE_RE.search(found):
+        return SUMMARY_WASTE
+    if _SUMMARY_DRAIN_RE.search(found):
+        return SUMMARY_DRAIN
+    return None
+
+
 def _paraphrase_violation(text):
     """Convert technical violation text to user-friendly summary (read from
     what was found, never the department's advice: finding_text)."""
+    phrase = _paraphrase_violation_raw(text)
+    return summary_phrase_fix(phrase, text) or phrase
+
+
+def _paraphrase_violation_raw(text):
     lower = finding_text(text).lower()
 
     # Structural / entry points (check first)
@@ -2637,8 +2733,11 @@ def summarize_violations(full_text):
             severity = 'INFO'
             category = 'Documentation'
 
+        phrase = _paraphrase_violation(clean_raw)
+        if phrase in SUMMARY_FIX_LEVELS:
+            severity, category = SUMMARY_FIX_LEVELS[phrase]
         summaries.append({
-            'text': display_summary_text(_paraphrase_violation(clean_raw)),
+            'text': display_summary_text(phrase),
             'verbatim': clean_raw,
             'severity': severity,
             'category': category,
