@@ -10358,6 +10358,21 @@ class _MHDTitleLine(str):
 
 # A bare item number in the observations block: 'NN:' with nothing after it.
 _MHD_BARE_ITEM_RE = re.compile(r'^(\d{1,3})\s*:$')
+# An item number and citations with no words: '5: 2-501.11', '14:
+# 3-203.12(B)', '2: 228.31(b)', '52: 19-126.5(c)' (Dallas, Fort Bend,
+# 2026-12-18: 3,142 such lines at 1,298 places showed a blank finding).
+_MHD_ITEM_LINE_RE = re.compile(r'^(\d{1,3})\s*:\s*(\S.*)$')
+_MHD_CITE_TOKEN_RE = re.compile(r'\d+[A-Za-z]?(?:[-.]\d+[A-Za-z]?)+')
+
+
+def _mhd_citation_only(rest):
+    """True when the text after 'NN:' is only code citations: sections,
+    their paragraph letters in brackets and 'and' / '&' / ',' between them."""
+    s = re.sub(r'\([^()]{0,12}\)', ' ', rest or '')
+    s = re.sub(r'\b(?:and|or)\b|[,;&/*]', ' ', s, flags=re.I)
+    toks = [t.strip('.') for t in s.split()]
+    toks = [t for t in toks if t]
+    return bool(toks) and all(_MHD_CITE_TOKEN_RE.fullmatch(t) for t in toks)
 # The compliance grid under the block lists every form item as its status
 # ('IN', 'OUT', 'NO', 'NA', 'Yes', 'No') then 'NN <title>' (Tennessee,
 # 2026-12-09). Read tag by tag, so the markup around them does not matter.
@@ -10427,7 +10442,12 @@ def _mhd_parse_detail_html(html):
     'NN:' in that block (Tennessee: "37: <br /><br />45: ..."); it ships as
     'NN: <the item's title>' from the page's compliance grid
     (_mhd_out_item_titles), a _MHDTitleLine. Until 2026-12-09 it was
-    dropped, and a follow-up citing five items read "no findings".
+    dropped, and a follow-up citing five items read "no findings". A line
+    that cites a section and says nothing else ('5: 2-501.11', Dallas)
+    ships as 'NN: <section> <the item's title>' the same way (a pest or
+    sewage item as 'NN: <safe title>', the wording jev_reader registers);
+    with no title in the grid it ships as printed. The section stays first,
+    so the form-item tier readers see the same line start.
 
     Returns a list of observation strings (one per violation).
     """
@@ -10444,6 +10464,18 @@ def _mhd_parse_detail_html(html):
             text = re.sub(r'<[^>]+>', ' ', part)
             text = html_lib.unescape(text)
             text = re.sub(r'\s+', ' ', text).strip()
+            cited = _MHD_ITEM_LINE_RE.match(text)
+            if cited and _mhd_citation_only(cited.group(2)):
+                if out_titles is None:
+                    out_titles = _mhd_out_item_titles(html)
+                title = out_titles.get(cited.group(1).lstrip('0') or '0')
+                if title:
+                    num, cite = cited.group(1), ' '.join(cited.group(2).split())
+                    line = (f'{num}: {title}'
+                            if title in (MHD_PEST_ITEM_TITLE, MHD_SEWAGE_ITEM_TITLE)
+                            else f'{num}: {cite} {title}')
+                    observations.append(_MHDTitleLine(line[:LINE_TEXT_MAX]))
+                    continue
             if len(text) > 5 and not text.lower().startswith('no observation')\
                     and 'window.seenitemnums' not in text.lower():
                 observations.append(text[:LINE_TEXT_MAX])

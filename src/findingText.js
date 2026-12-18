@@ -5,6 +5,14 @@
 // the code citation ("15: 3717-1-03.2(J) Food in contact with an un...").
 // For those, take the description from the full verbatim with the item
 // number and code citations stripped, up to the first sentence.
+//
+// A finding is never blank: inspectors often cite an item and a code with
+// no words ("5: 2-501.11"), which strips to nothing. Such a row takes the
+// plain title of the section cited (`foodCodeTitle`), else the citation
+// itself ("Code 11-50-20(c)"), else says no description was given
+// (2026-12-18: Palladino's, Dallas, showed eight blank findings).
+
+import { foodCodeTitle } from './foodCodeTitles.js';
 
 export const SEVERITY_LABEL = {
   CRITICAL: 'Serious',
@@ -69,11 +77,27 @@ function capitalize(s) {
 const looksRaw = t =>
   /(\.\.\.|…)\s*$/.test(t) || ITEM_NO_RE.test(t) || CITE_RE.test(t);
 
+export const NO_DESCRIPTION = 'Item cited, no description given';
+
+// The row for a citation with no words: the section's plain title, the
+// citation itself, or NO_DESCRIPTION.
+function citationTitle(source) {
+  const title = foodCodeTitle(source);
+  if (title) return title;
+  const cite = source.replace(ITEM_NO_RE, '').replace(/[\s.,;:*-]+$/, '').trim();
+  if (/\d+[A-Za-z]?(?:[-.]\d+)+/.test(cite)) {
+    return clip(/^(?:\d+[-.]){1,2}\d/.test(cite) ? `Code ${cite}` : cite);
+  }
+  if (/corrected on[\s-]*site|\bcos\b/i.test(source)) return 'Corrected on site';
+  return NO_DESCRIPTION;
+}
+
 export function findingTitle(item) {
   const text = String(item?.text || '').trim();
   const verbatim = String(item?.verbatim || '').trim();
   if (text && !looksRaw(text)) return text;
   const source = verbatim || text.replace(/(\.\.\.|…)\s*$/, '');
+  if (!source) return '';
   const cleaned = clip(capitalize(firstSentence(stripCodes(source))));
-  return cleaned || text;
+  return cleaned || citationTitle(source);
 }
