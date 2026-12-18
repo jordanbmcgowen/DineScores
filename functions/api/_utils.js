@@ -260,14 +260,17 @@ export function readCardDb(env, read, waits = CARD_DB_RETRY_WAITS_MS) {
 }
 
 /**
- * Waits between tries of a D1 read, in milliseconds: four tries over about
- * four seconds. D1 runs one query at a time, so a read queued behind a
+ * Waits between tries of a D1 read, in milliseconds: five tries over about
+ * nine seconds. D1 runs one query at a time, so a read queued behind a
  * multi-second scan (a whole-table COUNT, a map-cells rebuild) fails, and a
  * single retry 250 ms later failed too: 144 restaurant pages answered 503 in
  * four hours on 2026-12-11, and Google's 5xx check failed on Dec 7 the same
- * way. Exported so a test can shorten them.
+ * way. Since 2026-12-18 refreshes write in small requests
+ * (scripts/d1_apply.py), and the longest thing a read waits behind is one
+ * rebuild statement, the map cells' 5 s: the last wait outlasts it.
+ * Exported so a test can shorten them.
  */
-export const DB_RETRY_WAITS_MS = [300, 1000, 3000];
+export const DB_RETRY_WAITS_MS = [300, 1000, 3000, 5000];
 
 // Errors no wait will fix: a missing table or column, a malformed statement.
 const PERMANENT_DB_ERROR_RE = /no such (?:table|column)|syntax error/i;

@@ -8,15 +8,40 @@
 # The workflow read that as a failed D1 update and held back data.js and the
 # freshness file for a week.
 #
-# D1 file imports are atomic, so this appends one marker row as the file's
-# last statement: if wrangler fails but the marker is in the database, the
-# whole file landed and the import counts as done. No marker = a real failure.
+# 2026-12-18: a file import also holds the database for the whole file (26 s
+# for the weekly refresh's on 2026-12-17), and every page, card and city list
+# read in that time queued and failed: 411 of the 704 restaurant pages that
+# answered 503 in a week fell within a minute of a D1 write step. So the file
+# goes in through scripts/d1_apply.py first: the same statements, a fraction
+# of a second of database time a request, the whole-table rebuilds alone,
+# with pauses between that let the queued reads through. Every statement the
+# pipeline and the seeds write can be run twice, so when d1_apply.py fails
+# part way, or says the file must land whole (it renames or drops a table,
+# makes a trigger, controls a transaction), the whole file is imported below
+# as before. D1_APPLY=off skips it.
+#
+# A wrangler import lands whole or not at all, so this appends one marker row
+# as the file's last statement: if wrangler fails but the marker is in the
+# database, the whole file landed and the import counts as done. No marker =
+# a real failure.
 #
 # Usage: scripts/d1_import.sh <database> <file.sql>
 set -uo pipefail
 
 DB="$1"
 FILE="$2"
+
+if [ "${D1_APPLY:-on}" != "off" ] && command -v python3 >/dev/null 2>&1; then
+  python3 "$(dirname "$0")/d1_apply.py" "$DB" "$FILE"
+  RC=$?
+  if [ "$RC" -eq 0 ]; then
+    exit 0
+  fi
+  if [ "$RC" -ne 3 ]; then
+    echo "::warning title=D1 import::The small-request load of $(basename "$FILE") stopped (exit ${RC}); importing the whole file with wrangler instead."
+  fi
+fi
+
 MARK="import-$(date -u +%Y%m%dT%H%M%SZ)-$$-${RANDOM}"
 
 {
