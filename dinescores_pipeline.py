@@ -3434,13 +3434,45 @@ AUSTIN_AREA_CITIES = {
     'Austin': 'Austin',
 }
 
+# Since about December 2026 the dataset writes every address with the state
+# and ZIP after the town ("8300 N FM 620 Rd Austin, TX 78726-4007"; "...
+# Manor,  78653" with no state), on its old rows too. The town suffix was
+# then never read, the whole string was hashed as the street, and every
+# place inspected since filed under a second id with one visit (1,270 of
+# 7,464 stored places on 2026-12-18). The tail is cut first, so the id is
+# the one the place had before.
+AUSTIN_ADDR_TAIL_RE = re.compile(r',\s*(?:TX\b\.?)?\s*(?:\d{5}(?:-\d{4})?)?\s*$', re.I)
+# The dataset's own point, kept when it lies in the Austin area.
+AUSTIN_BOX = (29.6, 31.2, -98.6, -96.9)
+
+
+def _austin_address(raw):
+    """(street, town) of a dataset address: the state and ZIP cut off, then
+    the town read off the end (AUSTIN_AREA_CITIES), else Austin."""
+    raw = AUSTIN_ADDR_TAIL_RE.sub('', (raw or '').strip()).strip()
+    for c in sorted(AUSTIN_AREA_CITIES, key=len, reverse=True):
+        if raw.lower().endswith(' ' + c.lower()):
+            return raw[:-(len(c) + 1)].strip(), AUSTIN_AREA_CITIES[c]
+    return raw, 'Austin'
+
+
+def _austin_point(rec):
+    """The row's own lat / lng when both read and lie in AUSTIN_BOX."""
+    try:
+        lat, lng = float(rec.get('lat')), float(rec.get('lng'))
+    except (TypeError, ValueError):
+        return None, None
+    s, n, w, e = AUSTIN_BOX
+    return (lat, lng) if s <= lat <= n and w <= lng <= e else (None, None)
+
 
 def fetch_austin(since_date=None, limit=100000):
     """
     Fetch Austin/Travis County food establishment inspection scores
-    (datahub.austintexas.gov ecmv-9xxi). Scores are 0-100 (higher is
-    better); the dataset publishes no violation text and no coordinates,
-    so records are geocoded via the Census batch geocoder downstream.
+    (datahub.austintexas.gov ecmv-9xxi, a rolling three years). Scores are
+    0-100 (higher is better); the dataset publishes no violation text. Its
+    own point ships when it lies in the area (AUSTIN_BOX), else the Census
+    batch geocoder places the record downstream.
     """
     log.info(f"Fetching Austin data (since={since_date}, limit={limit})")
     base_url = 'https://datahub.austintexas.gov/resource/ecmv-9xxi.json'
@@ -3470,9 +3502,6 @@ def fetch_austin(since_date=None, limit=100000):
     except (requests.RequestException, ValueError, IndexError, KeyError) as e:
         log.debug(f"Austin: source-max probe failed ({e})")
 
-    # Address field embeds the city as a suffix: "1625 E 6th St Austin"
-    city_suffixes = sorted(AUSTIN_AREA_CITIES, key=len, reverse=True)
-
     results = []
     for rec in rows:
         name = (rec.get('restaurant_name') or '').strip()
@@ -3492,14 +3521,10 @@ def fetch_austin(since_date=None, limit=100000):
         if score <= 0:
             continue
 
-        raw_addr = (rec.get('address') or '').strip()
-        city = 'Austin'
-        street = raw_addr
-        for c in city_suffixes:
-            if raw_addr.lower().endswith(' ' + c.lower()):
-                city = AUSTIN_AREA_CITIES[c]
-                street = raw_addr[:-(len(c) + 1)].strip()
-                break
+        # Address field embeds the town, state and ZIP after the street:
+        # "1625 E 6th St Austin, TX 78702-1234" (_austin_address).
+        street, city = _austin_address(rec.get('address'))
+        lat, lng = _austin_point(rec)
 
         results.append({
             'name': _dfw_hole_title(name),
@@ -3507,8 +3532,8 @@ def fetch_austin(since_date=None, limit=100000):
             'city': city,
             'state': 'TX',
             'zip': (rec.get('zip_code') or '').split('-')[0],
-            'latitude': None,
-            'longitude': None,
+            'latitude': lat,
+            'longitude': lng,
             'inspection_date': insp_date,
             'original_score': score,
             'risk_score': max(0, min(100, score)),
