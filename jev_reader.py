@@ -274,6 +274,15 @@ CHIP_BY_SUMMARY = {
     'Permit not posted': 'docs',
     'No pest control records': 'docs',
     'Missing thermometers': 'temp',
+    # phrases only dinescores_pipeline.summary_phrase_fix gives: a record
+    # 'No pest control records' had named wrongly keeps its 'docs' chip
+    'No grease trap records': 'docs',
+    'No certified food manager': 'docs',
+    'No food handler cards': 'docs',
+    'No parasite destruction records': 'docs',
+    'No time-as-control records': 'docs',
+    'No employee health policy': 'docs',
+    'Required records missing': 'docs',
 }
 
 # A pest or sewage summary phrase is only true when the hazard question saw
@@ -335,6 +344,17 @@ SUMMARY_LEVEL_BY_PHRASE = {
     'Dirty equipment surfaces': MAINT,
     'Lights missing shields': MAINT,
     'Vent hood grease buildup': MAINT,
+    # summary_phrase_fix only (dinescores_pipeline.SUMMARY_FIX_LEVELS)
+    'No grease trap records': DOCS,
+    'No certified food manager': DOCS,
+    'No food handler cards': DOCS,
+    'No parasite destruction records': DOCS,
+    'No time-as-control records': DOCS,
+    'No employee health policy': DOCS,
+    'Required records missing': DOCS,
+    'Door gaskets torn or dirty': MAINT,
+    'Trash bins open or damaged': MAINT,
+    'Floor drain cover missing or broken': MAINT,
 }
 SUMMARY_LEVEL_BY_CATEGORY = {
     'temperature_control': RISK,
@@ -1733,8 +1753,14 @@ def decide(text, judgment=None, source_severity=None, floors=None, use=None, for
         summary = _truncate(text)
         used['summary'] = 'hazard_override'
         jsum = None
+    # a phrase read too widely ('No pest control records' for a grease trap
+    # report, 'Gaps/Openings' for a cooler gasket) is named for what it is
+    fixed = dp.summary_phrase_fix(summary, text)
+    if fixed:
+        summary, jsum = fixed, None
+        used['summary'] = 'phrase_guard'
 
-    any_jev = any(v in ('jev', 'form_title', 'cited_item', 'not_asked') for v in used.values())
+    any_jev = any(v in ('jev', 'form_title', 'cited_item', 'not_asked', 'phrase_guard') for v in used.values())
     if any_jev:
         phrase = jsum if (jsum and jsum != SUMMARY_NO_MATCH) else (summary if summary in SUMMARY_LEVEL_BY_PHRASE else None)
         sum_sev, sum_cat = summary_level(jhaz, phrase, category)
@@ -2436,7 +2462,7 @@ NOTE_TIER_BY_LEVEL = {'CRITICAL': 'priority', 'WARNING': 'priority_foundation', 
 
 def note_problem(d):
     """The phrase a note line's reading names as a problem, else None."""
-    if d is None or d['used'].get('summary') != 'jev':
+    if d is None or d['used'].get('summary') not in ('jev', 'phrase_guard'):
         return None
     phrase = d['summary']
     return phrase if phrase in SUMMARY_LEVEL_BY_PHRASE else None

@@ -6970,6 +6970,25 @@ impact and the open policy decisions; `scripts/jev_shadow.py` reproduces it.
   San Diego, Santa Clara) and the Food Code pest sections Houston, Delaware,
   Detroit and Cincinnati print. Titles match the whole line only: a title
   followed by an observation stays with Jev, so a named roach keeps its F.
+- **Two summary phrases are checked against the line** (2026-12-18, owner's
+  example: T Bar M Racquet Club, Dallas, showed "No pest control records" for
+  "MISSING GREASE REPORT"). Jev and the regex both read "No pest control
+  records" as any missing record and "Gaps/Openings" as any torn seal or open
+  lid. `summary_phrase_fix` (pipeline, run by `decide()` and
+  `_paraphrase_violation`, `used['summary']` 'phrase_guard') keeps the pest
+  phrase only when the finding names pests, pest control or traps, else names
+  the record (grease trap, certified food manager, food handler cards,
+  parasite destruction, time as control, employee health, vomit cleanup plan,
+  or "Required records missing"), and turns a gap that is a door gasket, a
+  trash bin or a floor drain cover into its own phrase. The new phrases live
+  in code (`SUMMARY_FIX_LEVELS`, `CHIP_BY_SUMMARY`), never in Jev's options,
+  so the question set and cache stay as they are; chips, scores and grades do
+  not move. Measured on 3M cached lines: about 260 records lines and 7,700
+  gap lines renamed. Stored rows were healed by `scripts/summary_phrase_heal.py`
+  on a full export (seed `data/d1_seed_2026-12-18_summary_phrases.sql.gz`,
+  guarded on id and the stored summaries text; a cut verbatim is read whole
+  from the Jev cache). Tests: `tests/test_summary_phrase_fix.py`,
+  `tests/test_summary_phrase_heal.py`.
 - **Pinned model + versioned questions.** `JEV_MODEL` and
   `QUESTION_SET_VERSION` are part of every cache key; a wording change must
   bump the version (a fingerprint test enforces it). Cache files under

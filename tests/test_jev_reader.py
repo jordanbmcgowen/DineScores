@@ -729,7 +729,7 @@ class PurityTests(unittest.TestCase):
     def test_options_match_the_pipeline(self):
         self.assertEqual(jr.category_options(), list(dp.VIOLATION_CATEGORIES) + ['unclassified'])
         self.assertEqual(len(jr.SUMMARY_PHRASES), 27)
-        src = inspect.getsource(dp._paraphrase_violation)
+        src = inspect.getsource(dp._paraphrase_violation_raw)
         for phrase in jr.SUMMARY_PHRASES:
             self.assertIn(f'return "{phrase}"', src, phrase)
         qs = jr.build_questions([3])
