@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { fetchHistoryFromApi, fetchRestaurantDetail, fetchFollowupsFromApi } from '../api.js';
 import { reopenedDate, reopenedLabel } from '../reopened.js';
 import { facilityKindLabel } from '../facilityKind.js';
-import { inspectionForGrade, inspectionTimeline, ungradedFollowups } from '../inspectionTimeline.js';
+import { inspectionForGrade, inspectionTimeline, ungradedFollowups, recordHistory } from '../inspectionTimeline.js';
 import { gradeMeta, GradeLetter } from './GradeBadge.jsx';
 import { findingTitle, severityLabel } from '../findingText.js';
 import { inspectionFindings, defaultInspectionId, emptyFindingsNote, inspectorNotes, findingCount } from '../findings.js';
@@ -74,6 +74,13 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
   const [followupResult, setFollowupResult] = useState(null);
   // The inspection "What they found" shows; null = the latest scored visit.
   const [selectedId, setSelectedId] = useState(null);
+  // A request that failed even after its retries (src/api.js) offers "Try
+  // again", which bumps reloadKey and asks once more (2026-12-18: a card
+  // whose three requests met a busy database said "No history available"
+  // under an A with five inspections on file).
+  const [reloadKey, setReloadKey] = useState(0);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const retry = () => setReloadKey(k => k + 1);
   const findingsRef = useRef(null);
   const restaurantId = r?.i;
   useEffect(() => {
@@ -83,7 +90,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
       if (active) setFollowupResult({ restaurantId, items });
     });
     return () => { active = false; };
-  }, [restaurantId]);
+  }, [restaurantId, reloadKey]);
 
   // Lite records (bulk-loaded from the API) omit the `vs` key entirely.
   // Fetch the full record before showing findings, so we never display
@@ -104,27 +111,28 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
       }
     }).catch(() => { if (!cancelled) setLoadingDetail(false); });
     return () => { cancelled = true; };
-  }, [r, isLite, onUpgrade]);
+  }, [r, isLite, onUpgrade, reloadKey]);
 
   // Inspection history sources, best first: the D1-backed API (full history
-  // with violations), then the embedded score history
-  // (r.h = [[date, score], ...]) shipped in data.js.
+  // with violations), then what the record itself carries: the embedded score
+  // history (r.h = [[date, score], ...]), else its latest visit, so a card
+  // with a grade never lists no inspection at all (recordHistory).
   useEffect(() => {
     if (!r) return;
     setExpandedSummary(null);
     setSelectedId(null);
     setLoadingHistory(true);
-    const embeddedHistory = () =>
-      (Array.isArray(r.h) ? r.h : [])
-        .filter(entry => Array.isArray(entry) && entry[0])
-        .map(([date, rs, flag]) => ({ id: `${r.i}_${date}${flag === 'r' ? '_reopen' : ''}`, date, rs: rs || 0,
-          type: flag === 'r' ? 'Reopening' : '' }));
+    setHistoryFailed(false);
+    let cancelled = false;
     (async () => {
       const h = await fetchHistoryFromApi(r.i);
-      setHistory(h && h.length > 0 ? h : embeddedHistory());
+      if (cancelled) return;
+      setHistory(h && h.length > 0 ? h : recordHistory(r));
+      setHistoryFailed(h === null);
       setLoadingHistory(false);
     })();
-  }, [r]);
+    return () => { cancelled = true; };
+  }, [r, reloadKey]);
 
   // Close on Escape
   useEffect(() => {
@@ -432,23 +440,9 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                       Loading findings…
                     </div>
                   ) : !summariesReady && selectedIsLatest ? (
-                    <div className="py-4 px-1">
-                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
-                        Couldn't load the inspection findings.
-                      </p>
-                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                        Check your connection and reopen this restaurant.
-                      </p>
-                    </div>
+                    <LoadFailed what="the inspection findings" onRetry={retry} />
                   ) : !findings ? (
-                    <div className="py-4 px-1">
-                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
-                        Couldn't load this visit's findings.
-                      </p>
-                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
-                        Check your connection and reopen this restaurant.
-                      </p>
-                    </div>
+                    <LoadFailed what="this visit's findings" onRetry={retry} />
                   ) : (selected ? emptyFindingsNote(selected) : latestNote) === 'clean' ? (
                     <div className="py-4 px-1">
                       <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
@@ -549,7 +543,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
             {/* Inspection history */}
             <Panel>
               <h3 className="font-display font-bold text-[19px] tracking-tight">Every inspection</h3>
-              {loadingHistory && timeline.length === 0 && (
+              {loadingHistory && (timeline.length === 0 || reloadKey > 0) && (
                 <div className="flex items-center gap-2 text-slate-400 text-sm py-3">
                   <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
                   Loading history…
@@ -625,8 +619,16 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                     </div>
                   );
                 })}
-                {!loadingHistory && timeline.length === 0 && (
-                  <div className="text-slate-400 py-3 px-1 text-sm">No history available.</div>
+                {historyFailed && !loadingHistory && (
+                  <LoadFailed
+                    what={timeline.length > 0 && inspections > timeline.length
+                      ? `the other ${plural(inspections - timeline.length, 'inspection')}`
+                      : 'every inspection'}
+                    onRetry={retry}
+                  />
+                )}
+                {!loadingHistory && !historyFailed && timeline.length === 0 && (
+                  <div className="text-slate-400 py-3 px-1 text-sm">No inspections on file yet.</div>
                 )}
               </div>
             </Panel>
@@ -671,6 +673,25 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
           </a>
         </div>
       </div>
+    </div>
+  );
+}
+
+// A request that failed after its retries: say so plainly and offer to ask
+// again. "Check your connection" was wrong when the server was the one busy.
+function LoadFailed({ what, onRetry }) {
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  return (
+    <div className="py-3 px-1">
+      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+        Couldn't load {what}.
+      </p>
+      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+        {offline ? 'You seem to be offline. ' : 'DineScores didn\'t answer just now. '}
+        <button type="button" onClick={onRetry} className="font-semibold underline underline-offset-2 text-slate-700 dark:text-slate-200">
+          Try again
+        </button>
+      </p>
     </div>
   );
 }

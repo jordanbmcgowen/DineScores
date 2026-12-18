@@ -383,6 +383,17 @@ Cloudflare Pages builds on deploy, serves public/
   `official_record` via `records_request` / `department_search`). Drop a
   source from the table once its findings ship. The restaurant page does the same, and lists
   the inspection's own lines when it has no summary phrases.
+  **A busy database never empties the card** (2026-12-18: T Bar M Racquet
+  Club, Dallas, an A with "5 inspections on file", showed "No history
+  available" and no findings after one 503 on each of its three reads).
+  The card's reads try again: the browser after 0.7 and 2 s on a network
+  error, a 5xx or a 429 (`getJsonRetry` in `src/api.js`), the Functions
+  behind `/api/restaurants/:id`, `/history` and `/followups` after 0.25 and
+  1 s, the last try on the primary binding (`readCardDb` in `_utils.js`).
+  History that still fails is `null`, not `[]`: the card lists what the
+  record carries (`recordHistory`: its `h`, else its latest visit) and says
+  "Couldn't load the other N inspections" with a Try again button, as the
+  findings panel does. Tests: `node --test tests/test_card_fallback.mjs`.
   Headings, names and grade letters use Bricolage Grotesque (`font-display`,
   self-hosted via @fontsource), body text Inter. Every surface has a dark
   variant (the moon/sun toggle, `html.dark`).
@@ -7007,7 +7018,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.
