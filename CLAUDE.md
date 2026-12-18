@@ -1971,6 +1971,19 @@ read yet. The ones worth building next:
   now runs in the open-data pool (`socrata_jobs['houston']`, about half an
   hour of detail pages) with `HOUSTON_REREAD_DAYS`, and skips inspections
   in the known list before reading their detail pages.
+- **Austin's addresses carry the state and ZIP since about December 2026;
+  the id is the street and town without them.** The dataset (`ecmv-9xxi`, a
+  rolling three years: 19,991 visits at 6,432 facilities on 2026-12-18) was
+  republished with every address written '<street> <Town>, TX <zip>'
+  ('... Manor,  78653' with no state), old rows too. `fetch_austin` read the
+  town only off the end, so the whole string was hashed as the street and
+  every place inspected since filed under a second id with one visit: 1,270
+  of 7,464 stored places, and Austin's pages held about one visit each where
+  the city lists three. `_austin_address` cuts the tail
+  (`AUSTIN_ADDR_TAIL_RE`) before reading the town, which reproduces the 6,030
+  ids stored before the change. The dataset's own point ships when it lies
+  in `AUSTIN_BOX` (`_austin_point`; 19,376 of 19,941 rows), else the Census
+  geocoder places the record as before. Tests: `tests/test_austin.py`.
 - **San Antonio's portal stops at Metro Health's platform move, and a
   failed search day no longer costs the run.** `fetch_san_antonio` (Tyler
   `sanantonio-tx.healthinspections.us`) searches one day at a time (about 18
