@@ -15,10 +15,12 @@
  * the 1,220 clicks that restaurant pages drew, about a sixth.
  */
 
-// Days a thin page's one inspection must be older than before the page is
-// hidden. 0 hides every thin page, 365 only those inspected over a year ago,
-// null none (the switch is off).
-export const THIN_NOINDEX_MIN_AGE_DAYS = 0;
+// The switch. minAgeDays: days a thin page's one inspection must be older
+// than before the page is hidden; 0 hides every thin page, 365 only those
+// inspected over a year ago, null none. Off until the owner picks (decision
+// card of 2026-12-18: all 171K, the 26K over a year old, or none). Read at
+// call time, so a test can turn it on.
+export const THIN_NOINDEX = { minAgeDays: null };
 
 const EMPTY_JSON = ['', '[]', 'null', '{}'];
 
@@ -29,7 +31,7 @@ function emptyJson(value) {
 }
 
 /** The inspection date before which a thin page is hidden, or null for any date. */
-export function thinCutoff(minAgeDays = THIN_NOINDEX_MIN_AGE_DAYS, today = new Date()) {
+export function thinCutoff(minAgeDays = THIN_NOINDEX.minAgeDays, today = new Date()) {
   if (!Number.isFinite(minAgeDays) || minAgeDays <= 0) return null;
   const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
   d.setUTCDate(d.getUTCDate() - minAgeDays);
@@ -56,7 +58,7 @@ function lineCount(inspection) {
  * leave them out to judge the row alone.
  */
 export function isThinPage(row, history = [], followups = [], {
-  minAgeDays = THIN_NOINDEX_MIN_AGE_DAYS, today = new Date(),
+  minAgeDays = THIN_NOINDEX.minAgeDays, today = new Date(),
 } = {}) {
   if (!row || minAgeDays == null) return false;
   if ((Number(row.inspection_count) || 0) > 1) return false;
@@ -76,7 +78,7 @@ export function isThinPage(row, history = [], followups = [], {
  * The NOT EXISTS reads idx_inspections_restaurant, and only for the rows the
  * cheaper terms leave.
  */
-export function thinSql({ minAgeDays = THIN_NOINDEX_MIN_AGE_DAYS, today = new Date() } = {}) {
+export function thinSql({ minAgeDays = THIN_NOINDEX.minAgeDays, today = new Date() } = {}) {
   if (minAgeDays == null) return null;
   const cutoff = thinCutoff(minAgeDays, today);
   const empty = col => `COALESCE(TRIM(${col}), '') IN ('', '[]', 'null', '{}')`;

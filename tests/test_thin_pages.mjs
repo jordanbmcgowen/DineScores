@@ -3,7 +3,7 @@
 // of the sitemap shards: functions/_lib/thin_pages.js.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { isThinPage, thinSql, thinCutoff } from '../functions/_lib/thin_pages.js';
+import { isThinPage, thinSql, thinCutoff, THIN_NOINDEX } from '../functions/_lib/thin_pages.js';
 import { renderRestaurant } from '../functions/restaurant/[slug].js';
 import { handleGet as sitemapGet } from '../functions/sitemaps/[file].js';
 
@@ -19,6 +19,16 @@ const THIN = {
   inspection_count: 1, summaries: null, infractions: null, source: 'Test Source',
 };
 const ONE_VISIT = [{ id: 'x', inspection_date: '2026-11-02', risk_score: 100, violations: null }];
+
+await test('the switch ships off: no page hidden, every shard whole', async () => {
+  assert.equal(THIN_NOINDEX.minAgeDays, null);
+  assert.equal(isThinPage(THIN, ONE_VISIT, [], { today: TODAY }), false);
+  assert.equal(thinSql(), null);
+  assert.ok(!renderRestaurant(THIN, ONE_VISIT, null, [], []).includes('noindex'));
+});
+
+// Every test below runs with the switch on, hiding every thin page.
+THIN_NOINDEX.minAgeDays = 0;
 
 await test('one score and nothing else is thin', () => {
   assert.equal(isThinPage(THIN, ONE_VISIT, [], { today: TODAY }), true);

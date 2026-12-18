@@ -656,10 +656,18 @@ Cloudflare Pages builds on deploy, serves public/
   (`functions/_lib/thin_pages.js`: `isThinPage` for the page, `thinSql` for
   the shard, a NOT EXISTS on `idx_inspections_restaurant`). People see the
   page as before, and it returns to the index on its own once a second
-  visit or a finding is stored. `THIN_NOINDEX_MIN_AGE_DAYS` is the switch:
-  0 hides every thin page, 365 only those inspected over a year ago, null
-  none. Thin pages drew about a sixth of the restaurant pages' Google
-  clicks in Dec 1-9. Tests: `node tests/test_thin_pages.mjs`.
+  visit or a finding is stored. `THIN_NOINDEX.minAgeDays` is the switch:
+  0 hides every thin page, 365 only those inspected over a year ago (about
+  26K), null none; it is OFF (null) until the owner picks (decision card
+  of 2026-12-18). Thin pages drew about a sixth of the restaurant pages'
+  Google clicks in Dec 1-9. Tests: `node tests/test_thin_pages.mjs`.
+  **"How it compares"** (2026-12-18): the page's grade card says what share
+  of its town's places on the map hold an A and an F and the town's average
+  score, and whether this place's score is above or below it, from one row
+  of `city_index` read through `idx_city_index_city_state` (`townStats`;
+  `INDEXED BY`, so without the index the line is left out rather than the
+  4,000-row table scanned; the index is in `D1_CITY_INDEX_SQL` and
+  `data/d1_seed_2026-12-18_city_index_lookup.sql.gz`).
   A D1 read that fails is tried again four times
   over about nine seconds (`retryRead`, `DB_RETRY_WAITS_MS` in
   `functions/api/_utils.js`; a missing table or column throws at once), then

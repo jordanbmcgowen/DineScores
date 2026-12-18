@@ -10,7 +10,8 @@
  * merge of 2026-12-03 folded 1,212 records, and Google reported 14 of their
  * URLs as 404s within days). Edge cached like the API (edgeCached): two
  * indexed reads per miss, plus one or two small lat/lng boxes for the nearby
- * restaurants (or, for a place with no pin, one read of its city).
+ * restaurants (or, for a place with no pin, one read of its city) and one
+ * row of the city index for "How it compares".
  *
  * A D1 read that fails is tried again over about four seconds (retryRead: a
  * read queued behind a long scan fails until the scan ends); if every try
@@ -164,7 +165,7 @@ async function renderGet({ request, params, env }) {
     });
   }
 
-  const [{ results: history }, cities, followups, requested, nearby] = await Promise.all([
+  const [{ results: history }, cities, followups, requested, nearby, town] = await Promise.all([
     retryRead(() => db.prepare(
       `SELECT id, inspection_date, risk_score, original_score, inspection_type, results, source_url, violations
          FROM inspections WHERE restaurant_id = ?
@@ -174,13 +175,62 @@ async function renderGet({ request, params, env }) {
     retryRead(() => readFollowups(db, id, canonical)),
     focus ? retryRead(() => readFollowups(db, id, canonical, 1, focus)) : [],
     nearbyRestaurants(db, row),
+    townStats(db, row),
   ]);
 
   if (focus && !requested.length) return notFound('That inspection follow-up could not be found.');
   const entries = [...new Map([...followups, ...requested].map(f => [f.id, f])).values()];
   const sameCity = nearby.length ? [] : await sameCityRestaurants(db, row);
   return html(withAnalytics(
-    renderRestaurant(row, history || [], cities, entries, nearby, sameCity), env.VITE_GA_MEASUREMENT_ID));
+    renderRestaurant(row, history || [], cities, entries, nearby, sameCity, town), env.VITE_GA_MEASUREMENT_ID));
+}
+
+/**
+ * The row's town in the precomputed city index (cities with 25+ pinned
+ * places, rebuilt with every SQL file: D1_CITY_INDEX_SQL), or null. Read
+ * through idx_city_index_city_state only: without the index the read fails
+ * and the page goes without the comparison rather than scan 4,000 rows.
+ * Fails soft like the nearby boxes.
+ */
+export async function townStats(db, row) {
+  if (!db || !row?.city || !row?.state) return null;
+  try {
+    return await db.prepare(
+      `SELECT city, state, restaurant_count, grade_a, grade_f, avg_score
+         FROM city_index INDEXED BY idx_city_index_city_state
+        WHERE city = ? AND state = ? LIMIT 1`
+    ).bind(row.city, row.state).first() || null;
+  } catch {
+    return null;
+  }
+}
+
+function sharePct(part, whole) {
+  const pct = (100 * part) / whole;
+  if (pct > 0 && pct < 1) return 'under 1%';
+  return `${Math.round(pct)}%`;
+}
+
+/**
+ * "How it compares" with its town: the town's share of A's and F's and its
+ * average score, and where this place's score sits against that average.
+ * '' when the town is not in the index or the numbers do not read.
+ */
+export function townComparison(town, { city, score, grade } = {}) {
+  const num = v => (v === null || v === undefined || v === '' ? NaN : Number(v));
+  const count = num(town?.restaurant_count);
+  const a = num(town?.grade_a);
+  const f = num(town?.grade_f);
+  const avg = num(town?.avg_score);
+  if (!town || !city || !(count >= 25) || ![a, f, avg].every(Number.isFinite)) return '';
+  const where = `${count.toLocaleString('en-US')} places on the DineScores map in ${city}`;
+  let line = `<p><strong>How it compares:</strong> of the ${esc(where)}, ${esc(sharePct(a, count))} hold an A and ${esc(sharePct(f, count))} an F, and the average score is ${esc(avg.toFixed(1))}.`;
+  if (Number.isFinite(score) && grade) {
+    const diff = score - avg;
+    const side = Math.abs(diff) < 1 ? 'about the same as' : diff > 0 ? 'above' : 'below';
+    line += ` Its score of ${esc(score)} is ${side} the ${esc(city)} average.`;
+  }
+  return `${line}</p>`;
 }
 
 /**
@@ -335,7 +385,7 @@ const KIND_SCHEMA_TYPES = {
   school: 'School', childcare: 'ChildCare', hospital: 'Hospital', care: 'LocalBusiness', senior: 'LocalBusiness',
 };
 
-export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = []) {
+export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = [], town = null) {
   const name = displayName(row.name);
   const state = String(row.state || '').toUpperCase();
   const sn = stateName(state);
@@ -407,6 +457,7 @@ This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_u
 <div class="card">
 <div class="big">${gradeBadge(grade, score)}</div>
 <p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, based on up to three recent inspection dates.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} ${reopened ? 'Cleared to reopen' : 'Last scored inspection'} ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
+${townComparison(town, { city, score, grade })}
 ${sourceNote(row) ? `<p class="mut">${esc(sourceNote(row))}</p>
 ` : ''}<p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>${isSearchPage(row.source_url) ? "Health department's site" : 'Official inspection report'}</a>` : ''}</p>
 </div>

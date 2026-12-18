@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage } from '../functions/_lib/seo.js';
-import { handleGet as restaurantGet, onRequestGet as restaurantRequest, renderRestaurant, nearbyRestaurants, nearbyCells, NEARBY_CELL_SQL, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT } from '../functions/restaurant/[slug].js';
+import { handleGet as restaurantGet, onRequestGet as restaurantRequest, renderRestaurant, nearbyRestaurants, nearbyCells, NEARBY_CELL_SQL, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT, townStats, townComparison } from '../functions/restaurant/[slug].js';
+import { DatabaseSync } from 'node:sqlite';
 import { handleGet as sitemapGet, onRequestGet as sitemapRequest, renderSitemap, shardEnd } from '../functions/sitemaps/[file].js';
 import { retryRead, DB_RETRY_WAITS_MS } from '../functions/api/_utils.js';
 import {
@@ -806,6 +807,36 @@ await test('restaurant page: a place with no pin lists its town instead of nearb
   const failing = { prepare() { throw new Error('D1 down'); } };
   assert.deepEqual(await sameCityRestaurants(failing, unpinned), []);
   assert.deepEqual(await sameCityRestaurants(db, { ...unpinned, city: '' }), []);
+});
+
+await test('restaurant page: how it compares with its town, from one indexed row of the city index', async () => {
+  const town = { city: 'Dallas', state: 'TX', restaurant_count: 4812, grade_a: 3750, grade_f: 31, avg_score: 91.44 };
+  const line = townComparison(town, { city: 'Dallas', score: 95, grade: 'A' });
+  assert.ok(line.includes('of the 4,812 places on the DineScores map in Dallas, 78% hold an A and under 1% an F, and the average score is 91.4.'));
+  assert.ok(line.includes('Its score of 95 is above the Dallas average.'));
+  assert.ok(townComparison(town, { city: 'Dallas', score: 72, grade: 'C' }).includes('is below the Dallas average'));
+  assert.ok(townComparison(town, { city: 'Dallas', score: 91, grade: 'A' }).includes('is about the same as the Dallas average'));
+  assert.ok(!townComparison(town, { city: 'Dallas', score: 95, grade: '' }).includes('Its score'), 'ungraded: the town only');
+  assert.equal(townComparison(null, { city: 'Dallas' }), '');
+  assert.equal(townComparison({ ...town, restaurant_count: 10 }, { city: 'Dallas' }), '');
+  assert.equal(townComparison({ ...town, avg_score: null }, { city: 'Dallas' }), '');
+  const page = renderRestaurant(ROW, [], null, [], [], [], town);
+  assert.ok(page.includes('<strong>How it compares:</strong>'));
+  assert.ok(!renderRestaurant(ROW, [], null, [], []).includes('How it compares'));
+
+  // The real SQL: through the index, and no row (not a scan) without it.
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(`CREATE TABLE city_index (city TEXT, state TEXT, restaurant_count INTEGER, grade_a INTEGER,
+    grade_f INTEGER, avg_score REAL, south REAL, north REAL, west REAL, east REAL, latest_inspection TEXT);
+    INSERT INTO city_index (city, state, restaurant_count, grade_a, grade_f, avg_score)
+      VALUES ('Dallas', 'TX', 4812, 3750, 31, 91.4), ('Dallas', 'GA', 300, 200, 9, 90.1);`);
+  const d1 = { prepare: sql => ({ bind: (...args) => ({ first: async () => sqlite.prepare(sql).get(...args) ?? null }) }) };
+  assert.equal(await townStats(d1, { city: 'Dallas', state: 'TX' }), null, 'no index: no comparison');
+  sqlite.exec('CREATE INDEX idx_city_index_city_state ON city_index(city, state)');
+  assert.equal((await townStats(d1, { city: 'Dallas', state: 'TX' })).restaurant_count, 4812);
+  assert.equal((await townStats(d1, { city: 'Dallas', state: 'GA' })).restaurant_count, 300, 'name AND state');
+  assert.equal(await townStats(d1, { city: 'Nowhere', state: 'TX' }), null);
+  assert.equal(await townStats(d1, { city: '', state: 'TX' }), null);
 });
 
 await test('restaurant page: a clean report reads as a finding, not an empty page', () => {
