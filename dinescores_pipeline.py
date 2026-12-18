@@ -66323,6 +66323,7 @@ CREATE TABLE IF NOT EXISTS city_index (
   grade_f INTEGER, avg_score REAL, south REAL, north REAL, west REAL,
   east REAL, latest_inspection TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_city_index_city_state ON city_index(city, state);
 CREATE TABLE IF NOT EXISTS city_index_meta (
   id INTEGER PRIMARY KEY, total INTEGER, built_at TEXT
 );

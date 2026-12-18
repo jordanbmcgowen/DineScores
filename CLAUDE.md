@@ -646,7 +646,29 @@ Cloudflare Pages builds on deploy, serves public/
   that merges records writes the redirect in the same seed; the NYC merge of
   2026-12-03 deleted 1,212 ids and Google reported their URLs as 404s). A
   deleted non-restaurant (Chicago's not-inspected rows, 2026-11-27) stays a
-  plain 404, which is right. A D1 read that fails is tried again four times
+  plain 404, which is right. **Thin pages are hidden from search engines**
+  (2026-12-18, after Google dropped the site from its results Dec 10-13,
+  two weeks after the indexed pages went from 19K to 143K): a restaurant
+  with at most one stored inspection, no summary phrase or issue chip, no
+  stored line on any inspection and no ungraded follow-up is a name, an
+  address and one score (171,191 of 881,517 pages on 2026-12-18), so its
+  page carries `noindex, follow` and its sitemap shard leaves it out
+  (`functions/_lib/thin_pages.js`: `isThinPage` for the page, `thinSql` for
+  the shard, a NOT EXISTS on `idx_inspections_restaurant`). People see the
+  page as before, and it returns to the index on its own once a second
+  visit or a finding is stored. `THIN_NOINDEX.minAgeDays` is the switch:
+  0 hides every thin page, 365 only those inspected over a year ago (about
+  26K), null none; it is OFF (null) until the owner picks (decision card
+  of 2026-12-18). Thin pages drew about a sixth of the restaurant pages'
+  Google clicks in Dec 1-9. Tests: `node tests/test_thin_pages.mjs`.
+  **"How it compares"** (2026-12-18): the page's grade card says what share
+  of its town's places on the map hold an A and an F and the town's average
+  score, and whether this place's score is above or below it, from one row
+  of `city_index` read through `idx_city_index_city_state` (`townStats`;
+  `INDEXED BY`, so without the index the line is left out rather than the
+  4,000-row table scanned; the index is in `D1_CITY_INDEX_SQL` and
+  `data/d1_seed_2026-12-18_city_index_lookup.sql.gz`).
+  A D1 read that fails is tried again four times
   over about nine seconds (`retryRead`, `DB_RETRY_WAITS_MS` in
   `functions/api/_utils.js`; a missing table or column throws at once), then
   the page or sitemap answers 503 with Retry-After, never an uncaught 500.
@@ -7064,7 +7086,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_thin_pages.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.
