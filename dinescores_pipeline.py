@@ -25981,7 +25981,7 @@ def fetch_pennsylvania(since_date=None, limit=None):
     since = str(since_date)[:10] if since_date else (
         (datetime.now() - timedelta(days=PA_TEST_WINDOW_DAYS if limit else PA_HISTORY_DAYS))
         .strftime('%Y-%m-%d'))
-    until = os.environ.get('PA_UNTIL_DATE', '')[:10] or datetime.now().strftime('%Y-%m-%d')
+    until = _backfill_until('PA') or datetime.now().strftime('%Y-%m-%d')
     log.info(f"Fetching Pennsylvania data (since={since}, until={until}, limit={limit})")
     days = []
     d = datetime.strptime(since, '%Y-%m-%d')
@@ -28459,7 +28459,7 @@ def fetch_mississippi(since_date=None, limit=None):
         since = min(str(since_date)[:10], (now - timedelta(days=MS_REREAD_DAYS)).strftime('%Y-%m-%d'))
     else:
         since = (now - timedelta(days=MS_TEST_WINDOW_DAYS if limit else MS_HISTORY_DAYS)).strftime('%Y-%m-%d')
-    until = os.environ.get('MS_UNTIL_DATE', '')[:10] or now.strftime('%Y-%m-%d')   # backfill chunks only
+    until = _backfill_until('MS') or now.strftime('%Y-%m-%d')   # backfill chunks only
     log.info(f"Fetching Mississippi data (since={since}, until={until}, limit={limit}, workers={MS_WORKERS})")
     session = requests.Session()
     session.headers.update({'User-Agent': CHROME_UA})
@@ -53813,7 +53813,7 @@ def fetch_arkansas(since_date=None, limit=None):
     else:
         since = (datetime.now() - timedelta(days=AR_TEST_WINDOW_DAYS if limit else AR_HISTORY_DAYS)
                  ).strftime('%Y-%m-%d')
-    until = os.environ.get('AR_UNTIL_DATE', '')[:10] or datetime.now().strftime('%Y-%m-%d')
+    until = _backfill_until('AR') or datetime.now().strftime('%Y-%m-%d')
     log.info(f"Fetching Arkansas data (since={since}, until={until}, limit={limit})")
     days, d = [], datetime.strptime(since, '%Y-%m-%d')
     while d.strftime('%Y-%m-%d') <= until:
