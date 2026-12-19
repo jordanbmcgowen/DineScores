@@ -1,5 +1,303 @@
 {
  "note": "What each unit's last source QA audit found (scripts/source_qa.py audit --update-log). The rotation plan reads it.",
- "units": {},
- "updated": ""
+ "units": {
+  "arkansas": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:out_marks_exceed_lines": 1,
+    "review:source_text_not_shown": 3
+   },
+   "records": 567,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-12-01..2026-12-03"
+  },
+  "birmingham": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:source_text_not_shown": 770
+   },
+   "records": 278,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-11-25..2026-11-27"
+  },
+  "boston": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:source_text_not_shown": 24179
+   },
+   "records": 1631,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-11-01..2026-11-03"
+  },
+  "chicago": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "fail:missing_on_site": 3,
+    "review:out_marks_exceed_lines": 3
+   },
+   "records": 1075,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "fail",
+   "window": "2026-11-01..2026-11-03"
+  },
+  "cincinnati": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:line_not_in_source": 4
+   },
+   "records": 263,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-11-01..2026-11-03"
+  },
+  "delaware": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {},
+   "records": 11,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "pass",
+   "window": "2026-12-03..2026-12-05"
+  },
+  "denver": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:line_not_in_source": 25,
+    "review:source_text_not_shown": 31
+   },
+   "records": 5,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-11-01..2026-11-03"
+  },
+  "fairfax": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:source_text_not_shown": 1046,
+    "review:stated_count_exceeds_lines": 36
+   },
+   "records": 59,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-10-23..2026-10-25"
+  },
+  "florida": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "fail:missing_on_site": 1,
+    "review:source_text_not_shown": 21
+   },
+   "records": 2502,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "fail",
+   "window": "2026-12-08..2026-12-10"
+  },
+  "georgia": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:source_text_not_shown": 1858
+   },
+   "records": 645,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-12-02..2026-12-04"
+  },
+  "harris": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "fail:line_not_in_source": 1,
+    "fail:official_score_differs": 1,
+    "fail:score_differs": 1,
+    "review:source_text_not_shown": 3647
+   },
+   "records": 2425,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "fail",
+   "window": "2026-11-18..2026-11-20"
+  },
+  "la": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "fail:line_missing_on_site": 4,
+    "fail:line_not_in_source": 16,
+    "fail:official_score_differs": 4,
+    "fail:score_differs": 4
+   },
+   "records": 329,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "fail",
+   "window": "2026-09-26..2026-09-28"
+  },
+  "louisiana": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "fail:line_missing_on_site": 41,
+    "fail:line_not_in_source": 46,
+    "fail:score_differs": 3,
+    "review:source_text_not_shown": 580
+   },
+   "records": 404,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "fail",
+   "window": "2026-11-27..2026-11-29"
+  },
+  "louisville": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:source_text_not_shown": 18
+   },
+   "records": 429,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-12-01..2026-12-03"
+  },
+  "maine": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {},
+   "records": 134,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "pass",
+   "window": "2026-10-02..2026-10-04"
+  },
+  "mississippi": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "fail:missing_on_site": 1,
+    "review:source_text_not_shown": 3
+   },
+   "records": 103,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "fail",
+   "window": "2026-11-30..2026-12-02"
+  },
+  "montgomery": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {},
+   "records": 1066,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "pass",
+   "window": "2026-11-01..2026-11-03"
+  },
+  "multco-eh": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "fail:missing_on_site": 2
+   },
+   "records": 121,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "fail",
+   "window": "2026-11-25..2026-11-27"
+  },
+  "northcarolina": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:source_text_not_shown": 6215
+   },
+   "records": 727,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-11-11..2026-11-13"
+  },
+  "nyc": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "fail:official_score_differs": 1
+   },
+   "records": 3336,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "fail",
+   "window": "2026-11-01..2026-11-03"
+  },
+  "pennsylvania": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "fail:missing_on_site": 9,
+    "review:out_marks_exceed_lines": 1,
+    "review:source_text_not_shown": 4,
+    "review:stated_count_exceeds_lines": 3
+   },
+   "records": 676,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "fail",
+   "window": "2026-12-08..2026-12-10"
+  },
+  "pima": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:line_not_in_source": 1189
+   },
+   "records": 690,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-11-11..2026-11-13"
+  },
+  "seattle": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {},
+   "records": 931,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "pass",
+   "window": "2026-12-07..2026-12-09"
+  },
+  "southcarolina": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {},
+   "records": 0,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "empty",
+   "window": "2026-11-27..2026-11-29"
+  },
+  "tennessee:rest": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "fail:missing_on_site": 1,
+    "review:out_marks_exceed_lines": 6,
+    "review:source_text_not_shown": 641,
+    "review:stated_count_exceeds_lines": 1
+   },
+   "records": 590,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "fail",
+   "window": "2026-12-08..2026-12-10"
+  },
+  "vegas": {
+   "audited": "2026-12-19",
+   "commit": "f6dc438ca80ca2221ed7b1f344eada02c65d229e",
+   "flags": {
+    "review:source_text_not_shown": 2385
+   },
+   "records": 337,
+   "run": "https://github.com/jordanbmcgowen/DineScores/actions/runs/50471499224",
+   "verdict": "review",
+   "window": "2026-12-02..2026-12-04"
+  }
+ },
+ "updated": "2026-12-19"
 }
