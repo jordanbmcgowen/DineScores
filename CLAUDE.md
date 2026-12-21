@@ -5803,7 +5803,12 @@ read yet. The ones worth building next:
   oldest report it did not read and the next window starts there (in
   facility order the cut fell on every date: the Sunday of 2026-12-13
   re-read 13 months, hit the deadline with 2,289 left and held at the
-  window's first day again).
+  window's first day again). A report that does not download holds only
+  when its visit is within `CCEH_REREAD_DAYS`: an older one is read only
+  while a backlog drains, an earlier run already shipped it, and holding it
+  pinned the window at its date (2026-12-20: nine months re-read, held at
+  2026-03-03 by eight failed downloads, four of them reports the site never
+  serves); it is logged and left as stored.
   An observation printed under no item heading (about 1 report in 100:
   a sink with no soap, rice cooled covered, a certificate brought in) is
   one the county's history counts under no item either: it ships whole as

@@ -262,6 +262,7 @@ class ContraCostaHoldTest(unittest.TestCase):
             return report
         holds = {}
         with mock.patch.multiple(dp, CCEH_ZIPS=('94553',), CCEH_MIN_FACILITIES=0, CCEH_REREAD_PAUSE=0,
+                                 CCEH_REREAD_DAYS=3650,
                                  _cceh_list_zip=lambda z: [row], _cceh_open=lambda r: [(fac, 'page')],
                                  _cceh_full=lambda page: page, _cceh_facility=lambda page: full,
                                  _cceh_pdf=pdf, _FRESHNESS_HOLDS=holds, _FETCH_DEADLINE=None), \
@@ -270,6 +271,36 @@ class ContraCostaHoldTest(unittest.TestCase):
         self.assertEqual(out, [])
         self.assertEqual(sorted(holds.get(dp.CCEH_SOURCE, {})), [f"2026-11-12|{lost['irg']}"])
         self.assertTrue(any("does not read: 4 items against the history's 2" in m for m in logs.output))
+        dp._GROUP_STATUS.pop(dp.CCEH_GROUP, None)
+
+    def test_an_old_failed_download_does_not_hold(self):
+        """While a backlog drains, a report older than the re-read margin
+        that does not download is logged, not held: an earlier run read it,
+        and holding it pinned the window at its date every week
+        (2026-12-20). A recent one still holds."""
+        import requests
+        from datetime import date, timedelta
+        from unittest import mock
+        old = (date.today() - timedelta(days=dp.CCEH_REREAD_DAYS + 60)).isoformat()
+        recent = (date.today() - timedelta(days=5)).isoformat()
+        reps = [dict(REP, irg='0A1B2C3D-0000-4000-8000-000000000021', date=old),
+                dict(REP, irg='0A1B2C3D-0000-4000-8000-000000000022', date=recent)]
+        fac = dict(FAC, history=[dict(FAC['history'][0], date=recent)])
+        full = dict(fac, reports=reps)
+        row = {'name': FAC['name'], 'street': FAC['street'], 'zip': FAC['zip']}
+
+        def pdf(irg):
+            raise requests.ConnectionError('reset')
+        holds = {}
+        with mock.patch.multiple(dp, CCEH_ZIPS=('94553',), CCEH_MIN_FACILITIES=0, CCEH_REREAD_PAUSE=0,
+                                 _cceh_list_zip=lambda z: [row], _cceh_open=lambda r: [(fac, 'page')],
+                                 _cceh_full=lambda page: page, _cceh_facility=lambda page: full,
+                                 _cceh_pdf=pdf, _FRESHNESS_HOLDS=holds, _FETCH_DEADLINE=None), \
+                self.assertLogs(dp.log, 'WARNING') as logs:
+            out = dp.fetch_contra_costa(since_date=(date.today() - timedelta(days=200)).isoformat())
+        self.assertEqual(out, [])
+        self.assertEqual(sorted(holds.get(dp.CCEH_SOURCE, {})), [f"{recent}|{reps[1]['irg']}"])
+        self.assertTrue(any('1 reports from before' in m and 'not held' in m for m in logs.output))
         dp._GROUP_STATUS.pop(dp.CCEH_GROUP, None)
 
     def test_a_deadline_cut_drops_the_newest_reports(self):
