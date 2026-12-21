@@ -268,3 +268,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Iowa statewide (SAFHER) | 2026-12-21 | Appian portal read as DineScores (Jordan's call, 2026-12-14); report PDFs for visits since 2026-10-19. |
 | Mohave County AZ | 2026-12-21 | The department's monthly rating PDFs; ratings graded at band middle (Jordan's call, 2026-12-14). |
 | Yuma County AZ | 2026-12-21 | The ratings map layer on the county's ArcGIS server, each permit's latest rating. |
+| Tooele County UT | 2026-12-21 | The Health Department's CDP lookup; critical counts per visit, lines by section. |

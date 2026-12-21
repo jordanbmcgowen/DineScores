@@ -239,6 +239,9 @@ monthly rating lists, ratings only, since 2026-12-21)
 and Yuma County AZ (Yuma, San Luis, Somerton, Wellton; the Public Health
 Services District's ratings map, each permit's latest rating, since
 2026-12-21)
+and Tooele County UT (Tooele, Grantsville, Stansbury Park, Erda, Wendover;
+the Health Department's inspection lookup, routine visits since 2024,
+since 2026-12-21)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5716,6 +5719,31 @@ read yet. The ones worth building next:
   history builds from the runs (the layer reaches back to 2024-04 only for
   permits not inspected since). No ZIP or point (geocoded), `metro` ''. First
   read: 784 inspections, A 510, B 222, C 49, F 3. Tests: `tests/test_yuma.py`.
+- **Tooele County UT counts critical and non-critical lines but does not
+  say which is which.** `fetch_tooele` (`TOO_`, group 'Tooele County UT',
+  slugs `tooele` / `tooelecounty`, Sundays, 2026-12-21) reads the Health
+  Department's lookup on the CDP Utah site (public.cdpehs.com/UTEnvPbl2,
+  `DISTRICT=45`; the site's robots.txt is a 404; requests carry the honest
+  DineScores user agent, unlike Salt Lake County's reader on the same
+  vendor's other site). The establishment list is put on one page by its
+  own pager (`TOO_PAGE_SIZE` 999; 381 places on 2026-12-21, under
+  `TOO_MIN_ROWS` raises; the form posts its select filters too,
+  `_too_form`), each place opens by its row's postback (about 3 s), its
+  history lists date, type ('01 - Routine', '02 - Followup'), a blank score
+  and the critical and non-critical counts, and each routine visit in the
+  window that cites anything opens its violation page (Food Code or Utah
+  R392 section, the section's title, the inspector's words). A page whose
+  lines do not number the counts is unread and held. No tier is printed:
+  the county's critical count goes to the lines whose section the Food Code
+  rates most severe (priority where it says so, else priority foundation),
+  the rest are core; each section once, 100 - 5P - 2PF - C. A line is the
+  section and the inspector's words (Wyoming's name filter); with no words
+  it ships the section's title, never a pest or sewage title. Routine
+  visits only; places go by name (`_citytbl_name_ships`, the institution
+  rules). Every run re-reads `TOO_REREAD_DAYS` (45), history from 2024; the
+  whole list is opened each run (about 20 minutes). No point (geocoded),
+  `metro` ''. Live sample (60 places since 2025): 115 inspections, A 110,
+  B 4, C 1, none unread. Tests: `tests/test_tooele.py`.
 - **Iowa's SAFHER portal is an Appian site answered as JSON; a facility
   opens with a save request, and a report's observation cells are centred
   on their item number.** `fetch_iowa_safher` (`SFH_`, group 'Iowa

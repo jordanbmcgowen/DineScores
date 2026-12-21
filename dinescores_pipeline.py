@@ -68216,6 +68216,260 @@ def fetch_yuma(since_date=None, limit=None):
     return results
 
 
+# ---------------------------------------------------------------------------
+# Tooele County UT (Tooele, Grantsville, Stansbury Park, Erda, Wendover):
+# the Health Department's lookup on the CDP Utah site. See the CLAUDE.md
+# invariant.
+# ---------------------------------------------------------------------------
+
+TOO_ROOT = 'https://public.cdpehs.com/UTEnvPbl2/VW_EST_PUBLIC2/'
+TOO_LIST_URL = TOO_ROOT + 'ShowVW_EST_PUBLIC3Table.aspx?DISTRICT=45'
+TOO_GROUP = 'Tooele County UT'
+TOO_SOURCE = 'Tooele County Health Department (UT)'
+TOO_UA = 'DineScores/1.0 (+https://dinescores.com)'
+TOO_PAGER = 'ctl00$PageContent$VW_EST_PUBLIC3Pagination$'
+TOO_PAGE_SIZE = 999                    # the pager's own maximum
+TOO_MIN_ROWS = 250                     # establishments (381 on 2026-12-21)
+TOO_REREAD_DAYS = 45
+TOO_HISTORY_START = '2024-01-01'
+TOO_DELAY = 0.3
+TOO_TIMEOUT = 120
+TOO_TEST_ROWS = 25
+TOO_TIER_RANK = {'priority': 2, 'priority_foundation': 1, None: 1, 'core': 0}
+
+
+class _TooUnread(RuntimeError):
+    """A page that did not answer, or does not read."""
+
+
+def _too_form(page):
+    """The page's form: hidden and text inputs and each select's chosen
+    option (the lookup's district and area filters are selects)."""
+    f = {}
+    for m in re.finditer(r'<input[^>]*>', page):
+        tag = m.group(0)
+        n, v, t = (re.search(r'name="([^"]+)"', tag), re.search(r'value="([^"]*)"', tag),
+                   re.search(r'type="([^"]+)"', tag))
+        if n and (not t or t.group(1) in ('hidden', 'text')):
+            f[html_lib.unescape(n.group(1))] = html_lib.unescape(v.group(1)) if v else ''
+    for m in re.finditer(r'<select[^>]*name="([^"]+)"[^>]*>(.*?)</select>', page, re.S):
+        sel = (re.search(r'<option[^>]*selected="selected"[^>]*value="([^"]*)"', m.group(2))
+               or re.search(r'<option[^>]*value="([^"]*)"', m.group(2)))
+        f[html_lib.unescape(m.group(1))] = sel.group(1) if sel else ''
+    return f
+
+
+def _too_post(session, url, page, target, extra=None):
+    f = _too_form(page)
+    f.update(extra or {})
+    f['__EVENTTARGET'], f['__EVENTARGUMENT'] = target, ''
+    last = ''
+    for attempt in range(3):
+        try:
+            r = session.post(url, data=f, timeout=TOO_TIMEOUT)
+            if r.status_code == 200 and 'Internal_Server_Error' not in r.url:
+                time.sleep(TOO_DELAY)
+                return r
+            if r.status_code in (401, 403):
+                raise _TooUnread(f'HTTP {r.status_code} (refused)')
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = type(e).__name__
+        if _past_deadline():
+            break
+        time.sleep(4 * (attempt + 1))
+    raise _TooUnread(last or 'no answer')
+
+
+def _too_cells(page):
+    return [re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', x))).strip()
+            for x in re.findall(r'<td class="ttc"[^>]*>(.*?)</td>', page, re.S)]
+
+
+def _too_list_rows(page):
+    """[{'button', 'number', 'name', 'street', 'town', 'zip'}] of the list."""
+    buttons = re.findall(r"__doPostBack\(&#39;(ctl00\$PageContent\$VW_EST_PUBLIC3TableControlRepeater\$ctl\d+"
+                         r"\$btnInspection\$_Button)&#39;", page)
+    cells = _too_cells(page)
+    if len(cells) != 6 * len(buttons):
+        raise _TooUnread('list cells and rows do not match')
+    out = []
+    for i, b in enumerate(buttons):
+        _blank, number, name, street, town, zip5 = cells[6 * i:6 * i + 6]
+        out.append({'button': b, 'number': number, 'name': name, 'street': street, 'town': town, 'zip': zip5})
+    return out
+
+
+def _too_history(page):
+    """[(button, [date, type, score, critical, non-critical])] of a place's
+    inspections."""
+    buttons = re.findall(r"__doPostBack\(&#39;(ctl00\$PageContent\$INSPECTIONTableControlRepeater\$ctl\d+"
+                         r"\$btnViolations\$_Button)&#39;", page)
+    cells = _too_cells(page)
+    rows = [cells[i:i + 5] for i, c in enumerate(cells) if re.match(r'\d{1,2}/\d{1,2}/\d{4}$', c)]
+    if len(rows) != len(buttons) or any(len(r) < 5 for r in rows):
+        raise _TooUnread('inspection rows and buttons do not match')
+    return list(zip(buttons, rows))
+
+
+def _too_violations(page):
+    """[(code, title, words)] of one inspection's violation page: the cells
+    after the 'Violation Code / Violation Title / Comments' header, three a
+    line (the first code can share the header's cell)."""
+    i = page.find('Violation Code')
+    if i < 0:
+        raise _TooUnread('no violation table')
+    cells = []
+    for _cls, val in re.findall(r'<td[^>]*class="(tre|ttc)"[^>]*>(.*?)</td>', page[i - 2000:], re.S):
+        t = re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', val))).strip()
+        if 'Violation Code' in t:
+            t = re.sub(r'^.*?Comments\s*', '', t)
+            if not t:
+                continue
+        cells.append(t)
+    if len(cells) % 3:
+        raise _TooUnread('violation cells are not whole lines')
+    return [tuple(cells[k:k + 3]) for k in range(0, len(cells), 3)]
+
+
+def _too_record(row, hist_row, lines, url):
+    """(record, '') or (None, why); RAISES _TooUnread when the lines do not
+    number the county's counts."""
+    date_s, itype, _score, crit_s, other_s = hist_row[:5]
+    try:
+        day = datetime.strptime(date_s, '%m/%d/%Y').strftime('%Y-%m-%d')
+        crit, other = int(crit_s or 0), int(other_s or 0)
+    except ValueError:
+        raise _TooUnread('an inspection row that does not read')
+    if len(lines) != crit + other:
+        raise _TooUnread('violation lines do not number the counts')
+    # The county counts critical and non-critical lines but does not mark
+    # which: the lines whose Food Code section is most severe take the
+    # critical count (priority where the code says so, else priority
+    # foundation), the rest are core.
+    order = sorted(range(len(lines)), key=lambda i: -TOO_TIER_RANK[_pa_code_tier(lines[i][0])])
+    critical = set(order[:crit])
+    worst, violations = {}, []
+    for i, (code, title, words) in enumerate(lines):
+        tier = (('priority' if _pa_code_tier(code) == 'priority' else 'priority_foundation')
+                if i in critical else 'core')
+        m = re.match(r'(\d-\d{3}\.\d+|R\d{3}-\d+-\d+)', code)
+        key = m.group(1) if m else (code or title)
+        if key not in worst or HNDR_TIER_RANK[tier] > HNDR_TIER_RANK[worst[key]]:
+            worst[key] = tier
+        kept, _d = _wda_clean(words)
+        if len(re.findall(r'[A-Za-z]{2,}', kept)) < 3:
+            kept = _tp_title(title) if title else f'Food Code {code}'
+            if re.search(r'pest|insect|rodent|vermin|sewage', kept, re.I):
+                kept = f'Food Code {code}'
+        text = f'{code} {kept}'.strip()
+        violations.append([classify_violation(text)[0], tier, text[:LINE_TEXT_MAX]])
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    name = _dvs_case(row['name']) if not re.search(r'[a-z]', row['name']) else row['name']
+    street = _tp_title(row['street']) if row['street'].isupper() else row['street']
+    town = _tp_title(row['town']) if row['town'].isupper() else row['town']
+    rec = {
+        'name': ' '.join(name.split()), 'address': ' '.join(street.split()), 'city': town, 'state': 'UT',
+        'zip': row['zip'][:5], 'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': None,
+        'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv), 'priority_violations': pv,
+        'priority_foundation_violations': pfv, 'core_violations': cv, 'total_violations': pv + pfv + cv,
+        'violations': violations, 'inspection_type': re.sub(r'^\d+\s*-\s*', '', itype), 'results': '',
+        'source': TOO_SOURCE, 'source_url': url, 'source_id': f"too_{row['number']}_{day.replace('-', '')}",
+        'metro': '',
+    }
+    kind = institution_kind(rec['name'], '', 'UT')
+    if kind:
+        rec['facility_kind'] = kind
+    return rec, ''
+
+
+def fetch_tooele(since_date=None, limit=None):
+    """
+    Fetch Tooele County's routine inspections (see the section notes): the
+    whole establishment list on one page, each place's inspections, and the
+    violation page of each routine visit in the window.
+    """
+    fmt = '%Y-%m-%d'
+    today = datetime.now().strftime(fmt)
+    until = min(_backfill_until('TOO') or today, today)
+    reread = (datetime.now() - timedelta(days=TOO_REREAD_DAYS)).strftime(fmt)
+    start = max(min(str(since_date)[:10] if since_date else reread, reread), TOO_HISTORY_START)
+    log.info(f"{TOO_GROUP}: fetching ({start}..{until}, limit={limit})")
+    s = requests.Session()
+    s.headers['User-Agent'] = TOO_UA
+    try:
+        r = s.get(TOO_LIST_URL, timeout=TOO_TIMEOUT)
+        if r.status_code != 200:
+            raise _TooUnread(f'HTTP {r.status_code}')
+        listing = _too_post(s, r.url, r.text, TOO_PAGER + '_PageSizeButton',
+                            {TOO_PAGER + '_PageSize': str(TOO_PAGE_SIZE)})
+        list_url, list_page = listing.url, listing.text
+        rows = _too_list_rows(list_page)
+    except _TooUnread as e:
+        _set_group_status(TOO_GROUP, 'blocked' if 'refused' in str(e) else 'error', f'the list did not read ({e})')
+        _hold_freshness(TOO_SOURCE, start, counted=False)
+        return []
+    if len(rows) < TOO_MIN_ROWS:
+        raise RuntimeError(f'{TOO_GROUP}: the list shows {len(rows)} establishments')
+    skipped, unread, results = collections_Counter(), collections_Counter(), []
+    opened = 0
+    for row in rows:
+        if limit and opened >= TOO_TEST_ROWS:
+            break
+        name = row['name']
+        ships, why = _citytbl_name_ships(name)
+        if not ships or institution_excluded(name) or _tp_institutional(name):
+            skipped['left out by name'] += 1
+            continue
+        if _past_deadline():
+            unread['cut by the deadline'] += 1
+            continue
+        opened += 1
+        try:
+            hist = _too_post(s, list_url, list_page, row['button'])
+            visits = _too_history(hist.text)
+        except _TooUnread as e:
+            unread[f'history: {e}'] += 1
+            _hold_freshness(TOO_SOURCE, start, key=row['number'])
+            continue
+        for button, hrow in visits:
+            try:
+                day = datetime.strptime(hrow[0], '%m/%d/%Y').strftime(fmt)
+            except ValueError:
+                unread['an undated row'] += 1
+                continue
+            if day < start or day > until:
+                continue
+            if not re.search(r'routine', hrow[1], re.I):
+                skipped['not a routine visit'] += 1
+                continue
+            try:
+                if (hrow[3] or '0') == '0' and (hrow[4] or '0') == '0':
+                    lines, url = [], hist.url
+                else:
+                    vp = _too_post(s, hist.url, hist.text, button)
+                    lines, url = _too_violations(vp.text), vp.url
+                rec, why = _too_record(row, hrow, lines, url)
+            except _TooUnread as e:
+                unread[str(e)] += 1
+                _hold_freshness(TOO_SOURCE, day, key=f"{row['number']}|{day}")
+                continue
+            if rec:
+                results.append(rec)
+            else:
+                skipped[why] += 1
+    log.info(f"{TOO_GROUP}: {len(rows)} establishments, {opened} opened, {len(results)} inspections")
+    if skipped:
+        log.info(f"{TOO_GROUP}: not shipped: " + '; '.join(f'{n} {w}' for w, n in skipped.most_common(8)))
+    if unread:
+        log.warning(f"{TOO_GROUP}: unread: " + '; '.join(f'{n} {w}' for w, n in unread.most_common(6)))
+        if sum(unread.values()) >= 10:
+            _set_group_status(TOO_GROUP, 'error', f'{sum(unread.values())} pages unread')
+    return results
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -70560,6 +70814,7 @@ def main():
             (('safher', 'iowasafher'), SFH_GROUP, fetch_iowa_safher),
             (('mohave', 'kingman', 'lakehavasu'), MOH_GROUP, fetch_mohave),
             (('yuma', 'yumacounty'), YUM_GROUP, fetch_yuma),
+            (('tooele', 'tooelecounty'), TOO_GROUP, fetch_tooele),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
