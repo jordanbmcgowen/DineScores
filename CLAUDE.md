@@ -1861,6 +1861,18 @@ read yet. The ones worth building next:
   `TP_REREAD_MAX`): Georgia serves ~0.5% of histories incomplete under load,
   all complete on a re-read, and each run's earliest one had held the
   state's freshness at the window start since September.
+  **Older history comes from a `tp_history` chunk** (2026-12-21): the
+  listing filters on each facility's LAST inspection, so a chunk with
+  `since_date` and `until_date` lists the places last inspected in that
+  window and, by default, ships their visits from 14 days before
+  `since_date`. With `refresh-data.yml`'s `tp_history` input
+  ('FROM..BEFORE', `TP_HISTORY`, `_tp_history_window`; only with an
+  `until_date`) it ships each listed place's visits from FROM to the day
+  before BEFORE instead: older visits behind what earlier runs stored, never
+  those again (Louisiana's stored notice text would give way to the
+  history's titles). Georgia, Louisiana, Rhode Island, Montgomery County PA,
+  Madison County IN and Columbia MO all read through `_tp_fetch`. Tests:
+  `tests/test_tp_history.py`.
 - **A pest item TITLE must never reach the text-F regex on its own.** The
   Texas TFER criterion 'No evidence of Insect Contamination, Rodent, Other
   Animals' trips the regex (an evidence word before a pest word) by itself
@@ -3258,8 +3270,10 @@ read yet. The ones worth building next:
   University Park.
 - **A history backfill chunk ends at `until_date` and never touches
   holds.** `refresh-data.yml`'s `until_date` input sets
-  `BACKFILL_UNTIL_DATE` (`_backfill_until`; `NC_`, `FL_`, `SC_UNTIL_DATE`
-  per source), which North Carolina, Florida and South Carolina honour.
+  `BACKFILL_UNTIL_DATE` (`_backfill_until`; `NC_`, `FL_`, `SC_`,
+  `TP_UNTIL_DATE` per source), which North Carolina, Florida, South
+  Carolina, Pennsylvania, Mississippi, Arkansas and the Tyler publicportals
+  (Georgia, Louisiana and the rest of `_tp_fetch`, since 2026-12-21) honour.
   `main()` also hands it to the fetchers that take `until_date` (the MHD
   tenants, Houston, San Antonio, DC, Richardson; before 2026-12-08 an MHD
   chunk read on to today).

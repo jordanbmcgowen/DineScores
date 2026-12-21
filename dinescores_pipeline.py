@@ -13768,7 +13768,7 @@ TP_WORKERS = 2             # inspectionsData and printable workers
 TP_RETRIES = 4             # attempts per request (429/5xx/timeouts/resets)
 TP_BACKOFF = 10            # seconds × attempt between retries
 TP_TIMEOUT = 90
-TP_UNTIL_DATE = os.environ.get('TP_UNTIL_DATE', '')[:10]   # backfill chunks only
+TP_UNTIL_DATE = os.environ.get('TP_UNTIL_DATE', '')[:10]   # backfill chunks only (else BACKFILL_UNTIL_DATE)
 TP_DAY_REREADS = 2         # re-reads of a day whose pages shifted under the run
 TP_MAX_DAY_PAGES = 2000    # runaway guard for one day's list (10,000 rows)
 TP_REREAD_MAX = 1000       # facilities re-read at the end of a run (failed or held); more means the portal is down
@@ -14235,6 +14235,20 @@ def _tp_abs_url(portal, path):
     return requests.utils.requote_uri(urljoin(portal, path))
 
 
+def _tp_history_window():
+    """(from, before) of a Tyler publicportals history backfill, else None.
+    TP_HISTORY is 'YYYY-MM-DD..YYYY-MM-DD' (the refresh workflow's
+    `tp_history` input) and counts only in a backfill chunk (an until date
+    set), so a weekly run can never ship history by mistake."""
+    raw = os.environ.get('TP_HISTORY', '').strip()
+    if not raw or not (TP_UNTIL_DATE or _backfill_until('TP')):
+        return None
+    m = re.fullmatch(r'(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})', raw)
+    if not m or m.group(1) >= m.group(2):
+        raise ValueError(f'TP_HISTORY must be FROM..BEFORE (YYYY-MM-DD..YYYY-MM-DD, FROM first), got {raw!r}')
+    return m.group(1), m.group(2)
+
+
 def _tp_fetch(cfg, since_date, limit):
     """Shared Tyler publicportals fetch (see the section comment). `cfg` holds
     api, portal, group, source, history_start, day_filters(day) and
@@ -14259,12 +14273,24 @@ def _tp_fetch(cfg, since_date, limit):
     ship_from = ((datetime.strptime(since, '%Y-%m-%d') - timedelta(days=TP_REREAD_MARGIN_DAYS)).strftime('%Y-%m-%d')
                  if since else None)
     today = datetime.now().strftime('%Y-%m-%d')
-    # Backfills only: TP_UNTIL_DATE ends the listing at that day, so a history
-    # chunk lists only facilities whose LAST inspection is older than what
-    # the weekly runs already shipped (never set in the workflows).
-    if TP_UNTIL_DATE and since and TP_UNTIL_DATE < today:
-        today = TP_UNTIL_DATE
-    log.info(f"Fetching {group} data (since={since_date}, until={today}, limit={limit})")
+    # Backfills only: the chunk's until date (TP_UNTIL_DATE, else the refresh
+    # workflow's until_date) ends the listing at that day, so chunks split
+    # the facilities by the day of their LAST inspection.
+    until = TP_UNTIL_DATE or _backfill_until('TP')
+    if until and since and until < today:
+        today = until
+    # A history backfill (TP_HISTORY 'FROM..BEFORE', with an until date) ships
+    # each listed facility's OLDER visits only: from FROM to the day before
+    # BEFORE. The list filter is on a facility's last inspection, so a plain
+    # chunk can only ship visits after its window start; this reaches back
+    # behind what earlier runs stored without shipping those visits again
+    # (Louisiana's stored notice text would give way to the history's titles).
+    history = _tp_history_window()
+    before = None
+    if history and since:
+        ship_from, before = history
+    log.info(f"Fetching {group} data (since={since_date}, until={today}, limit={limit}"
+             f"{f', history {ship_from}..{before}' if before else ''})")
     local = threading.local()
 
     def session():
@@ -14442,6 +14468,8 @@ def _tp_fetch(cfg, since_date, limit):
         for d in holds:
             _hold_freshness(source, d, counted=True, key=key)
         for r in recs:
+            if before and str(r.get('inspection_date') or '')[:10] >= before:
+                continue               # a history backfill: shipped by an earlier run
             if r['source_id'] in seen:
                 continue
             seen.add(r['source_id'])
