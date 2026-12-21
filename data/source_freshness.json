@@ -1666,6 +1666,16 @@
    },
    "latest": "2026-09-30"
   },
+  "Summit County UT": {
+   "last_run": {
+    "at": "2026-12-21",
+    "detail": "",
+    "latest": "2026-12-17",
+    "records": 827,
+    "status": "ok"
+   },
+   "latest": "2026-12-17"
+  },
   "Tippecanoe County IN": {
    "fail_streak": 2,
    "last_run": {
@@ -1857,7 +1867,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261221T154123Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261221T154547Z_weekly.jsonl.gz",
+  "counted_notes": 142,
   "decide": [
    "hazard",
    "summary"
@@ -1868,51 +1879,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 139,
-    "regex": 1282
+    "jev": 72,
+    "regex": 1193
    },
    "summary": {
-    "jev": 1230,
-    "regex": 191
+    "jev": 997,
+    "regex": 268
    }
   },
-  "distinct_texts": 1261,
-  "elapsed_s": 69.7,
+  "distinct_texts": 549,
+  "elapsed_s": 55.4,
   "f_vs_regex": {
-   "agree": 528,
-   "jev_only": 1,
+   "agree": 503,
+   "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 1421,
-  "lines_with_judgment": 1421,
+  "lines": 1265,
+  "lines_with_judgment": 1265,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 1112,
+   "hazard_changed_on_verify": 6,
+   "hazard_not_asked": 472,
    "hazard_verified_alone": 15,
-   "input_tokens": 1568093,
-   "latency_max": 0.39951014518737793,
-   "latency_total": 22.18955421447754,
-   "lines_asked": 1261,
+   "input_tokens": 707544,
+   "latency_max": 0.5426511764526367,
+   "latency_total": 7.0990965366363525,
+   "lines_asked": 549,
    "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 1261,
+   "lines_judged": 549,
    "mode": "decide",
-   "output_tokens": 448940,
+   "output_tokens": 199997,
    "questions_asked": {
     "category": 0,
-    "hazard": 149,
-    "summary": 1261
+    "hazard": 77,
+    "summary": 549
    },
    "request_failures": 0,
-   "requests": 121
+   "requests": 61
   },
   "record_errors": 0,
-  "records": 709,
-  "records_with_violations": 529,
+  "records": 827,
+  "records_with_violations": 503,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -6168,6 +6179,10 @@
     "2025/0": "1769009822073:52277",
     "2025/1": "1769009822073:188"
    }
+  },
+  "Summit County Health Department (UT)": {
+   "group": "Summit County UT",
+   "latest": "2026-12-17"
   },
   "Summit County OH Health Dept": {
    "group": "MHD metros (midweek)",
