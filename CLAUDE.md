@@ -221,6 +221,8 @@ Bainbridge Island, Kingston; Kitsap Public Health District's own score
 pages, visits since 2024, since 2026-12-14)
 and Adair County MO (Kirksville, Novinger, Brashear; the Health
 Department's own pages, visits since 2021, since 2026-12-21)
+and Polk County MO (Bolivar, Pleasant Hope, Humansville; the Health
+Center's monthly tables, visits since December 2024, since 2026-12-21)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5710,6 +5712,42 @@ read yet. The ones worth building next:
   848 routine inspections, A 779, B 65, C 4; 197 school, child care, care,
   senior or hospital kitchens. Tests: `tests/test_adair.py` (made-up
   places).
+- **Polk County MO (Bolivar) posts one table a month; its Priority and
+  Core columns are lists typed by hand, each item one violation.**
+  `fetch_polk_mo` (`PLK_`, group 'Polk County MO', slugs `polkmo` /
+  `bolivarmo`, Sundays, 2026-12-21) reads the Polk County Health Center's
+  Restaurant Inspections page (polkcountyhealthcenter.org, robots.txt allows
+  all) for its '<Month> <Year>' links (September 2026's is
+  '/__trashed/', a post the site trashed and still serves; July to December
+  2025 are not linked and answer 404), then every month page from December
+  2024 (`PLK_HISTORY_START`; November 2024 is an older five-column layout and
+  is not read). A page is one table, a row per visit: date, name, address
+  (typed by hand: '706 N. Leonard Place, Bolivar, MO-65613', '1027 W
+  Broadway'), inspection type, core violations, comments, priority
+  violations, comments, follow-up date. A blank row is skipped. Routine
+  visits only (`PLK_ROUTINE_RE`: 'Routine', 'ROUTINE', '30-Day Routine', a
+  slip like 'Rouine', and a visit with a date and no type); follow-ups,
+  re-inspections, complaints, pre-opening, temporary event, mobile and
+  sanitary visits ship nothing. No score is published: each item of a list
+  (split on commas and semicolons outside brackets; a cell that only says
+  none is empty) is one violation at its column's tier, each item once,
+  100 - 5P - C (`SOURCE_TIER_SCORE_SOURCES`); some 2025 months list Food Code
+  sections alone ('4-204.112'), which ship as typed. The comments ship as
+  notes on the cited items, never counted. The town is the address's
+  (`PLK_TOWNS`), else the ZIP's, else the town another row at the same house
+  number and street word names, else the same name's; a ZIP outside the
+  county (a vendor based elsewhere) or no town ships nothing. Addresses
+  'Operating at <event>', mobile units and commissaries ship nothing; Dollar
+  General, food trucks, kettle corn and shaved ice stands, lodges and the
+  Indiana name rules (fuel and convenience stores, Casey's) go by name;
+  schools and senior centres ship tagged. `source_id` hashes name and
+  street with the day; `source_url` is the month page. A month page that
+  does not read holds its month (`month:YYYY-MM`); half of them unread turns
+  the group red, under `PLK_MIN_MONTHS` (12) links raises. Every run re-reads
+  `PLK_REREAD_DAYS` (75). No point (geocoded), `metro` ''. Local read of
+  every month (2026-12-21): 501 routine inspections at 347 places, A 383, B
+  77, C 30, F 11 (by score: some visits list a dozen priority items); 57
+  school kitchens. Tests: `tests/test_polk.py` (made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx
