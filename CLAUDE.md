@@ -233,6 +233,9 @@ Department's list of each place's latest visit, since 2026-12-21)
 and Mohave County AZ (Kingman, Lake Havasu City, Bullhead City, Fort
 Mohave, Golden Valley, Colorado City; the Department of Public Health's
 monthly rating lists, ratings only, since 2026-12-21)
+and Yuma County AZ (Yuma, San Luis, Somerton, Wellton; the Public Health
+Services District's ratings map, each permit's latest rating, since
+2026-12-21)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5687,6 +5690,29 @@ read yet. The ones worth building next:
   turns the group red. No point (geocoded), `metro` ''. First read
   (2026-12-21, January 2025 to October 2026): 4,037 inspections at about
   2,400 places, A 2,100, B 1,278, C 654, F 5. Tests: `tests/test_mohave.py`.
+- **Yuma County AZ's ratings layer keeps each permit's latest rating;
+  the permit number's letter is its class.** `fetch_yuma` (`YUM_`, group
+  'Yuma County AZ', slugs `yuma` / `yumacounty`, Sundays, 2026-12-21) reads
+  the layer behind the Public Health Services District's Restaurant Ratings
+  app (`YUM_LAYER`, the county's own ArcGIS server; the app is the official
+  record link): one row per permit (1,090 on 2026-12-21; under
+  `YUM_MIN_ROWS` raises) with its code, name, street, town, the date of its
+  latest inspection (noon Arizona time, stored as 19:00 UTC) and a rating,
+  E / S / N / U (a few spelled 'E=EXCELLENT'), or NIO (not in operation,
+  ships nothing). Read in ONE query checked against the layer's count: the
+  server fails any `resultOffset` query (`_yum_layer`). Ratings are graded at
+  their band middle like Mohave's (Jordan's decision of 2026-12-14: 95 / 85 /
+  75 / 65), no lines. The code's first letter is the permit class
+  (`YUM_SHIP_CLASSES`): E eating and drinking, B a store's bakery, G a school
+  (tagged school), K care homes and senior kitchens (tagged by name), F
+  preschools and child care (tagged childcare) ship; R retail, M markets,
+  D distributors, I and P stands and events, A and C others ship nothing.
+  Foothills is filed under Yuma (its postal town); a town typed after the
+  street ('... SOM') is cut. The whole layer is read every run and rows
+  dated in the window ship, never later than `YUM_REREAD_DAYS` (90) ago, so
+  history builds from the runs (the layer reaches back to 2024-04 only for
+  permits not inspected since). No ZIP or point (geocoded), `metro` ''. First
+  read: 784 inspections, A 510, B 222, C 49, F 3. Tests: `tests/test_yuma.py`.
 - **Iowa's SAFHER portal is an Appian site answered as JSON; a facility
   opens with a save request, and a report's observation cells are centred
   on their item number.** `fetch_iowa_safher` (`SFH_`, group 'Iowa

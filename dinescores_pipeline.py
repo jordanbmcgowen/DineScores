@@ -67718,6 +67718,7 @@ def _moh_records(rows, start, until, url):
             skipped['an excluded institution by name'] += 1
             continue
         street = _tp_title(street) if street.isupper() else street
+        street = re.sub(r'(\d)(St|Nd|Rd|Th)\b', lambda m: m.group(1) + m.group(2).lower(), street)
         short = _moh_kind_label(permit)
         rec = {
             'name': name, 'address': street, 'city': town, 'state': 'AZ', 'zip': zip5,
@@ -67790,6 +67791,130 @@ def fetch_mohave(since_date=None, limit=None):
     if failed:
         _set_group_status(MOH_GROUP, 'error', f'{len(failed)} monthly lists did not read ({failed[0]})')
     return unique
+
+
+# ---------------------------------------------------------------------------
+# Yuma County AZ (Yuma, San Luis, Somerton, Wellton): the Public Health
+# Services District's restaurant ratings map layer, each permit's latest
+# rating. See the CLAUDE.md invariant.
+# ---------------------------------------------------------------------------
+
+YUM_LAYER = 'https://arcgis.yumacountyaz.gov/webgis/rest/services/E_D_Recent_Inspections/MapServer/0'
+YUM_PAGE = 'https://experience.arcgis.com/experience/c1488833f0cf4920b5ba85aac3a9610f'
+YUM_GROUP = 'Yuma County AZ'
+YUM_SOURCE = 'Yuma County Public Health Services District (AZ)'
+YUM_REREAD_DAYS = 90
+YUM_MIN_ROWS = 600                     # permits on the layer (1,090 on 2026-12-21)
+YUM_FIELDS = ('CODE', 'ESTABLISHMENT', 'ADDRESS', 'CITY', 'INSPECTION_DATE', 'RATING')
+# Jordan's decision (2026-12-14): a rating is graded at the middle of its band.
+YUM_RATING_SCORE = {'E': 95, 'S': 85, 'N': 75, 'U': 65}
+# The permit number's letter is its class: E eating and drinking, B a
+# store's bakery, G a school, K a care home or senior kitchen, F a preschool
+# or child care kitchen. Retail (R), markets (M), distributors (D),
+# temporary and seasonal stands (I, P), caterers and the like (A, C) ship
+# nothing.
+YUM_SHIP_CLASSES = {'E': '', 'B': '', 'G': 'school', 'K': '', 'F': 'childcare'}
+YUM_TOWNS = {'YUMA': 'Yuma', 'FOOTHILLS': 'Yuma', 'SAN LUIS': 'San Luis', 'SOMERTON': 'Somerton',
+             'WELLTON': 'Wellton', 'TACNA': 'Tacna', 'MARTINEZ LAKE': 'Martinez Lake', 'DATELAND': 'Dateland',
+             'GADSDEN': 'Gadsden', 'ROLL': 'Roll'}
+YUM_STREET_TOWN_RE = re.compile(r'\s+(?:SOM|SL|YUMA|SAN LUIS|SOMERTON|WELLTON|FOOTHILLS)\.?$', re.I)
+
+
+def _yum_records(features, start, until):
+    """(records, Counter of rows left out) of the layer's rows dated in the
+    window."""
+    skipped = collections_Counter()
+    out = []
+    for f in features:
+        a = f.get('attributes') or {}
+        code = (a.get('CODE') or '').strip().upper()
+        cls = code[:1]
+        if cls not in YUM_SHIP_CLASSES:
+            skipped[f'permit class {cls or "none"}'] += 1
+            continue
+        rating = re.sub(r'=.*$', '', (a.get('RATING') or '').strip().upper())
+        if rating not in YUM_RATING_SCORE:
+            skipped[f'rating {rating or "none"}'] += 1
+            continue
+        ts = a.get('INSPECTION_DATE')
+        if not isinstance(ts, (int, float)):
+            skipped['no date'] += 1
+            continue
+        # stored as noon in Arizona (UTC-7, no daylight saving)
+        day = (datetime(1970, 1, 1) + timedelta(milliseconds=ts) - timedelta(hours=7)).strftime('%Y-%m-%d')
+        if day < start or day > until:
+            continue
+        town = YUM_TOWNS.get(' '.join((a.get('CITY') or '').upper().split()))
+        street = YUM_STREET_TOWN_RE.sub('', ' '.join((a.get('ADDRESS') or '').split())).rstrip(' ,')
+        name = ' '.join((a.get('ESTABLISHMENT') or '').split())
+        if not town or not street or not name or not re.match(r'\d', street):
+            skipped['no town or street'] += 1
+            continue
+        name = _dvs_case(name) if not re.search(r'[a-z]', name) else name
+        if institution_excluded(name) or _tp_institutional(name):
+            skipped['an excluded institution by name'] += 1
+            continue
+        street = _tp_title(street) if street.isupper() else street
+        street = re.sub(r'(\d)(St|Nd|Rd|Th)\b', lambda m: m.group(1) + m.group(2).lower(), street)
+        word = {'E': 'Excellent', 'S': 'Satisfactory', 'N': 'Needs Improvement', 'U': 'Unacceptable'}[rating]
+        rec = {
+            'name': name, 'address': street, 'city': town, 'state': 'AZ', 'zip': '',
+            'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': None,
+            'risk_score': YUM_RATING_SCORE[rating],
+            'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+            'total_violations': 0, 'violations': [], 'inspection_type': 'Inspection', 'results': f'Rating {word}',
+            'source': YUM_SOURCE, 'source_url': YUM_PAGE,
+            'source_id': f'yum_{code}_{day.replace("-", "")}',
+            'metro': '',
+        }
+        kind = institution_kind(name, '', 'AZ') or YUM_SHIP_CLASSES[cls]
+        if kind:
+            rec['facility_kind'] = kind
+        out.append(rec)
+    return out, skipped
+
+
+def _yum_layer():
+    """Every row of the layer in one query (its server does not page: a
+    resultOffset query fails), checked against the layer's own count."""
+    hdr = {'User-Agent': 'DineScores/1.0 (+https://dinescores.com)'}
+    base = {'where': '1=1', 'f': 'json'}
+    count = requests.get(YUM_LAYER + '/query', params=dict(base, returnCountOnly='true'), headers=hdr,
+                         timeout=90).json().get('count')
+    data = requests.get(YUM_LAYER + '/query', params=dict(base, outFields=','.join(YUM_FIELDS), returnGeometry='false'),
+                        headers=hdr, timeout=120).json()
+    if 'error' in data:
+        raise RuntimeError(f"{YUM_GROUP}: ArcGIS error: {data['error'].get('message')}")
+    features = data.get('features') or []
+    if data.get('exceededTransferLimit') or not isinstance(count, int) or len(features) != count:
+        raise RuntimeError(f'{YUM_GROUP}: the layer answered {len(features)} rows of {count}')
+    return features
+
+
+def fetch_yuma(since_date=None, limit=None):
+    """
+    Fetch Yuma County's ratings (see the section notes): the whole layer,
+    one row per permit with its latest rating, every run; the rows dated in
+    the window ship.
+    """
+    fmt = '%Y-%m-%d'
+    today = datetime.now().strftime(fmt)
+    until = min(_backfill_until('YUM') or today, today)
+    reread = (datetime.now() - timedelta(days=YUM_REREAD_DAYS)).strftime(fmt)
+    start = min(str(since_date)[:10] if since_date else reread, reread)
+    log.info(f"{YUM_GROUP}: fetching ({start}..{until}, limit={limit})")
+    features = _yum_layer()
+    if len(features) < YUM_MIN_ROWS:
+        raise RuntimeError(f'{YUM_GROUP}: the layer holds {len(features)} rows')
+    if any(k not in (features[0].get('attributes') or {}) for k in YUM_FIELDS):
+        raise RuntimeError(f'{YUM_GROUP}: a field is gone from the layer')
+    results, skipped = _yum_records(features, start, until)
+    if limit:
+        results = results[:limit]
+    log.info(f"{YUM_GROUP}: {len(features)} permits, {len(results)} inspections in the window")
+    if skipped:
+        log.info(f"{YUM_GROUP}: not shipped: " + '; '.join(f'{n} {w}' for w, n in skipped.most_common(8)))
+    return results
 
 
 def save_to_json(all_inspections, output_path):
@@ -70135,6 +70260,7 @@ def main():
             (('wyomingstate', 'wyag'), WDA_GROUP, fetch_wyoming_ag),
             (('safher', 'iowasafher'), SFH_GROUP, fetch_iowa_safher),
             (('mohave', 'kingman', 'lakehavasu'), MOH_GROUP, fetch_mohave),
+            (('yuma', 'yumacounty'), YUM_GROUP, fetch_yuma),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
