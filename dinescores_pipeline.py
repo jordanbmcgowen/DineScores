@@ -56212,6 +56212,305 @@ def fetch_laclede_mo(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── STONE COUNTY MO (Kimberling City, Reeds Spring, Branson West) ───────────
+# The Stone County Health Department posts a PDF a month, "Food Service
+# Inspections", on its Restaurant Inspections page (robots.txt allows all):
+# '<Month>-<Year>-Inspections.pdf' from July 2024 to October 2025, then
+# 'foodstories<mon><yy>-on-letterhead.pdf' (September 2026 on). Each file
+# prints its period ('10/1/25 - 10/31/25') and an entry per visit: the name in
+# capitals and 'street, Town, MO [zip]' on one line, the visit type and date,
+# 'Priority N' with the priority violations numbered under it in the
+# inspector's words ('*' = corrected on the spot), and 'Core N', a count with
+# no description. A pre-opening visit prints a sentence instead of counts.
+# No score is published: 100 - 5 per priority item - 1 per core item. Only
+# routine visits ship ('Routine', 'Routine/Complaint'). An entry whose
+# numbered items do not number its Priority count is unread (logged, never
+# held: the file reads the same next week). Silver Dollar City's stands, all
+# filed '(SDC)' at the park's one address, are left out like the amusement
+# park stands elsewhere.
+STN_GROUP = 'Stone County MO'
+STN_SOURCE = 'Stone County Health Department (MO)'
+STN_PAGE_URL = 'https://stonecountyhealthdepartment.com/services/environmental-services/restaurant-inspections/'
+STN_FILE_RE = re.compile(r'(?:https://stonecountyhealthdepartment\.com)?(/wp-content/uploads/\d{4}/\d{2}/'
+                         r'[^"\'<>\s]*?(?:Inspections|foodstories)[^"\'<>\s]*?\.pdf)', re.I)
+STN_HISTORY_START = '2024-07-01'
+STN_REREAD_DAYS = 75
+STN_TIMEOUT = 90
+STN_TRIES = 3
+STN_DELAY = 1.0
+STN_MIN_FILES = 10
+STN_MONTHS = {m: i for i, m in enumerate(
+    ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], 1)}
+STN_TOWNS = {'reeds spring': '65737', 'galena': '65656', 'kimberling city': '65686',
+             'branson west': '65737', 'crane': '65633', 'blue eye': '65611', 'shell knob': '65747',
+             'cape fair': '65624', 'lampe': '65681', 'hurley': '65675', 'abesville': '65610',
+             'branson': '65616', 'indian point': '65616', 'hollister': '65672', 'kimberling': '65686'}
+STN_DATE_RE = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$')
+STN_PERIOD_RE = re.compile(r'(\d{1,2})/(\d{1,2})/(\d{2,4})\s*-\s*(\d{1,2})/(\d{1,2})/(\d{2,4})')
+STN_COUNT_RE = re.compile(r'^(Priority|Core)\s*(\d+)$', re.I)
+STN_ITEM_RE = re.compile(r'^(\d{1,2})\.$')
+STN_SDC_RE = re.compile(r'\(\s*SDC\s*[)0]?\s*$', re.I)
+STN_EXCLUDED_NAME_RE = re.compile(r'\b(?:storage|toys?|younglife|camp|candle|production|spa|wellness)\b', re.I)
+
+
+class _StnBlocked(Exception):
+    pass
+
+
+def _stn_get(url, binary=False):
+    last = None
+    for attempt in range(STN_TRIES):
+        if attempt:
+            time.sleep(5 * attempt)
+        try:
+            r = requests.get(url, timeout=STN_TIMEOUT, headers={'User-Agent': NOMINATIM_USER_AGENT})
+        except requests.RequestException as e:
+            last = e
+            continue
+        if r.status_code in (401, 403):
+            raise _StnBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 200 and r.content:
+            return r.content if binary else r.text
+        last = RuntimeError(f'HTTP {r.status_code}')
+    raise RuntimeError(f'{url}: {last}')
+
+
+def _stn_files(page):
+    """[(url, first day of its month or None)] of the linked monthly files."""
+    out, seen = [], set()
+    for m in STN_FILE_RE.finditer(page):
+        path = m.group(1)
+        if path in seen:
+            continue
+        seen.add(path)
+        name = path.rsplit('/', 1)[-1].lower()
+        month = None
+        a = re.match(r'([a-z]+)-(\d{4})-inspections', name)
+        b = re.match(r'foodstories([a-z]+?)(\d{2})\b', name)
+        if a and a.group(1)[:3] in STN_MONTHS:
+            month = f'{a.group(2)}-{STN_MONTHS[a.group(1)[:3]]:02d}-01'
+        elif b and b.group(1)[:3] in STN_MONTHS:
+            month = f'20{b.group(2)}-{STN_MONTHS[b.group(1)[:3]]:02d}-01'
+        out.append(('https://stonecountyhealthdepartment.com' + path, month))
+    return out
+
+
+def _stn_day(text):
+    m = STN_DATE_RE.match(text.strip())
+    if not m:
+        return None
+    y = int(m.group(3))
+    y = y + 2000 if y < 100 else y
+    try:
+        return datetime(y, int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return None
+
+
+def _stn_clean(s):
+    s = (s or '').replace('’', "'").replace('‘', "'").replace('–', '-').replace('\xa0', ' ')
+    return ' '.join(s.split())
+
+
+def _stn_lines(data):
+    """[(x of the first run, [(x, text)])] of the report's body, in order."""
+    out = []
+    for page in _oc_pdf_text_rows(data):
+        for row in page:
+            y = row[0][0]
+            if y >= 690 or y < 40:
+                continue
+            runs = [(r[1], r[3]) for r in row if r[3].strip()]
+            if runs:
+                out.append(runs)
+    return out
+
+
+def _stn_entries(data):
+    """[(name, address, type, day, priority, core, items, why)] of a file;
+    why is set when the entry does not read."""
+    lines = _stn_lines(data)
+    # The margin is 72 points on the files before May 2025 and 36 since.
+    left = min((runs[0][0] for runs in lines), default=36)
+    entries, cur = [], None
+    for runs in lines:
+        x0, text = runs[0][0], _stn_clean(''.join(t for _, t in runs))
+        addr_i = next((i for i, (x, t) in enumerate(runs) if x >= left + 170 and i), None)
+        is_name = (abs(x0 - left) < 3 and addr_i is not None
+                   and re.search(r',\s*MO\b', ''.join(t for _, t in runs[addr_i:])))
+        if is_name:
+            name = _stn_clean(''.join(t for _, t in runs[:addr_i]))
+            address = _stn_clean(''.join(t for _, t in runs[addr_i:]))
+            cur = {'name': name, 'address': address, 'type': None, 'day': None, 'counts': {},
+                   'items': [], 'last': None}
+            entries.append(cur)
+            continue
+        if cur is None:
+            continue
+        if cur['type'] is None:
+            vtype = _stn_clean(''.join(t for x, t in runs if x < 400))
+            right = _stn_clean(''.join(t for x, t in runs if x >= 400))
+            cur['type'], cur['day'] = vtype, _stn_day(right)
+            continue
+        m = STN_COUNT_RE.match(text)
+        if m and abs(x0 - left) < 3:
+            cur['counts'][m.group(1).lower()] = int(m.group(2))
+            cur['last'] = m.group(1).lower()
+            continue
+        if cur['last'] == 'priority' and x0 >= left + 24:
+            if STN_ITEM_RE.match(runs[0][1].strip()):
+                cur['items'].append(_stn_clean(''.join(t for _, t in runs[1:])))
+            elif cur['items'] and x0 >= left + 49:
+                cur['items'][-1] = _stn_clean(cur['items'][-1] + ' ' + text)
+    out = []
+    for e in entries:
+        why = None
+        if not e['day']:
+            why = 'date does not read'
+        elif 'priority' in e['counts'] and e['counts']['priority'] != len(e['items']):
+            why = 'items do not number the priority count'
+        out.append((e['name'], e['address'], e['type'] or '', e['day'], e['counts'].get('priority'),
+                    e['counts'].get('core'), e['items'], why))
+    return out
+
+
+def _stn_place(address):
+    """(street, town, zip) or None."""
+    parts = [p.strip() for p in address.split(',') if p.strip()]
+    if len(parts) < 3 or not re.match(r'^MO\b', parts[-1]):
+        return None
+    zm = re.search(r'\b(\d{5})\b', parts[-1])
+    town = parts[-2]
+    street = ', '.join(parts[:-2])
+    if not re.match(r'^\d', street):
+        return None
+    key = town.lower()
+    if key not in STN_TOWNS:
+        return None
+    zip_code = zm.group(1) if zm else STN_TOWNS.get(key, '')
+    return street, ' '.join(w.capitalize() for w in town.split()), zip_code
+
+
+def _stn_record(entry, url):
+    """(record, None) or (None, why not shipped)."""
+    name, address, vtype, day, prio, core, items, why = entry
+    if why:
+        return None, why
+    if not re.match(r'routine', vtype, re.I):
+        return None, f'{vtype.lower() or "unknown"} visit'
+    if prio is None or core is None:
+        return None, 'counts do not read'
+    if STN_SDC_RE.search(name):
+        return None, 'Silver Dollar City stand'
+    place = _stn_place(address)
+    if not place:
+        return None, 'address does not read'
+    street, town, zip_code = place
+    name = _dvs_case(name)
+    name = re.sub(r',?\s+\b(?:LLC|Inc)\.?$', '', name, flags=re.I).strip(' ,')
+    kind = institution_kind(name, '', 'MO')
+    if not kind and (STN_EXCLUDED_NAME_RE.search(name) or _vbh_name_out(name) or institution_excluded(name)):
+        return None, 'not a restaurant (by name)'
+    violations = []
+    for item in items:
+        fixed = item.rstrip().endswith('*')
+        text = item.rstrip(' *')
+        if fixed:
+            text += ' Corrected on site.'
+        violations.append([classify_violation(text)[0], 'priority', text[:LINE_TEXT_MAX]])
+    key = hashlib.md5((re.sub(r'[^a-z0-9]', '', name.lower()) + '|'
+                       + re.sub(r'[^a-z0-9]', '', street.lower())).encode()).hexdigest()[:10]
+    rec = {
+        'name': name, 'address': _wm_address(street), 'city': town, 'state': 'MO',
+        'zip': zip_code, 'latitude': None, 'longitude': None,
+        'inspection_date': day,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * prio - core),
+        'priority_violations': prio,
+        'priority_foundation_violations': 0,
+        'core_violations': core,
+        'total_violations': prio + core,
+        'violations': violations,
+        'inspection_type': 'Routine',
+        'results': '',
+        'source': STN_SOURCE,
+        'source_url': url,
+        'source_id': f"stn_{key}_{day.replace('-', '')}",
+        'metro': '',
+    }
+    if kind:
+        rec['facility_kind'] = kind
+    return rec, None
+
+
+def fetch_stone_mo(since_date=None, limit=None, until_date=None):
+    """Stone County MO: the Health Department's monthly inspection PDFs (see
+    the section comment)."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else None
+    floor = (datetime.now() - timedelta(days=STN_REREAD_DAYS)).strftime('%Y-%m-%d')
+    since = min(requested, floor) if requested else (floor if limit else STN_HISTORY_START)
+    since = max(since, STN_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {STN_GROUP} data (since={since}"
+             + (f", until={until}" if until != '9999-12-31' else '') + f", limit={limit})")
+    try:
+        files = _stn_files(_stn_get(STN_PAGE_URL))
+    except _StnBlocked as e:
+        _set_group_status(STN_GROUP, 'blocked', f'the inspections page was refused ({e})')
+        _hold_window_start(STN_SOURCE, since, counted=False, key='blocked')
+        return []
+    if len(files) < STN_MIN_FILES:
+        raise RuntimeError(f'{STN_GROUP}: only {len(files)} monthly files linked (under {STN_MIN_FILES})')
+    records, skipped, latest, seen, failed = [], collections_Counter(), '', set(), []
+    for url, month in sorted(files, key=lambda f: f[1] or '9999'):
+        if month:
+            month_end = (datetime.strptime(month, '%Y-%m-%d') + timedelta(days=32)).replace(day=1)
+            if month_end.strftime('%Y-%m-%d') <= since or month > until:
+                continue
+        time.sleep(STN_DELAY)
+        try:
+            entries = _stn_entries(_stn_get(url, binary=True))
+        except _StnBlocked as e:
+            _set_group_status(STN_GROUP, 'blocked', f'a monthly file was refused ({e})')
+            _hold_window_start(STN_SOURCE, since, counted=False, key='blocked')
+            return []
+        except Exception as e:
+            log.warning(f"  {STN_GROUP}: {url.rsplit('/', 1)[-1]} did not read ({e})")
+            failed.append(url)
+            _hold_window_start(STN_SOURCE, month or since, key='file:' + url.rsplit('/', 1)[-1])
+            continue
+        if not entries:
+            failed.append(url)
+            continue
+        for entry in entries:
+            rec, why = _stn_record(entry, url)
+            if why:
+                skipped[why] += 1
+                continue
+            if rec['inspection_date'] > today:
+                skipped['dated after today'] += 1
+                continue
+            if rec['source_id'] in seen:
+                skipped['listed twice'] += 1
+                continue
+            seen.add(rec['source_id'])
+            latest = max(latest, rec['inspection_date'])
+            if since <= rec['inspection_date'] <= until:
+                records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {STN_GROUP}: skipped {dict(skipped)}")
+    if failed:
+        _set_group_status(STN_GROUP, 'error', f'{len(failed)} monthly files did not read')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif until == '9999-12-31':
+        _note_source_lag(STN_GROUP, latest)
+    log.info(f"{STN_GROUP}: {len(records)} inspections (newest visit {latest or 'n/a'})")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -70296,6 +70595,7 @@ def main():
             (('adair', 'kirksville'), ADR_GROUP, fetch_adair),
             (('polkmo', 'bolivarmo'), PLK_GROUP, fetch_polk_mo),
             (('lacledemo', 'lebanonmo'), LCL_GROUP, fetch_laclede_mo),
+            (('stonemo', 'kimberlingcity'), STN_GROUP, fetch_stone_mo),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
