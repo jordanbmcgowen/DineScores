@@ -10,6 +10,16 @@
    },
    "latest": "2026-12-18"
   },
+  "Adair County MO": {
+   "last_run": {
+    "at": "2026-12-21",
+    "detail": "",
+    "latest": "2026-12-18",
+    "records": 849,
+    "status": "ok"
+   },
+   "latest": "2026-12-18"
+  },
   "Alabama": {
    "last_run": {
     "at": "2026-12-20",
@@ -1764,8 +1774,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261221T102216Z_weekly.jsonl.gz",
-  "counted_notes": 69,
+  "cache_file": "jev_20261221T103232Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1776,51 +1785,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2364,
-    "regex": 11275
+    "jev": 164,
+    "regex": 1887
    },
    "summary": {
-    "jev": 12434,
-    "regex": 1205
+    "jev": 1751,
+    "regex": 300
    }
   },
-  "distinct_texts": 11726,
-  "elapsed_s": 87.7,
+  "distinct_texts": 1892,
+  "elapsed_s": 75.9,
   "f_vs_regex": {
-   "agree": 2415,
-   "jev_only": 18,
-   "regex_only": 18
+   "agree": 720,
+   "jev_only": 5,
+   "regex_only": 0
   },
-  "lines": 13639,
-  "lines_with_judgment": 13639,
+  "lines": 2051,
+  "lines_with_judgment": 2051,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 2,
-   "hazard_verified_alone": 2,
-   "input_tokens": 14907,
-   "latency_max": 0.18606138229370117,
-   "latency_total": 0.32446956634521484,
-   "lines_asked": 6,
-   "lines_cached": 11720,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 1662,
+   "hazard_verified_alone": 64,
+   "input_tokens": 2440466,
+   "latency_max": 0.8917758464813232,
+   "latency_total": 50.80073952674866,
+   "lines_asked": 1891,
+   "lines_cached": 1,
    "lines_fallback": 0,
-   "lines_judged": 6,
+   "lines_judged": 1891,
    "mode": "decide",
-   "output_tokens": 3227,
+   "output_tokens": 692145,
    "questions_asked": {
     "category": 0,
-    "hazard": 4,
-    "summary": 6
+    "hazard": 229,
+    "summary": 1891
    },
    "request_failures": 0,
-   "requests": 3
+   "requests": 222
   },
   "record_errors": 0,
-  "records": 2562,
-  "records_with_violations": 2451,
+  "records": 849,
+  "records_with_violations": 725,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1828,6 +1837,10 @@
  "sources": {
   "Abilene Environmental Health": {
    "group": "Abilene",
+   "latest": "2026-12-18"
+  },
+  "Adair County MO Health Department": {
+   "group": "Adair County MO",
    "latest": "2026-12-18"
   },
   "Adams County Health Dept": {
