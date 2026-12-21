@@ -67518,6 +67518,280 @@ def fetch_iowa_safher(since_date=None, limit=None):
     return results
 
 
+# ---------------------------------------------------------------------------
+# Mohave County AZ (Kingman, Lake Havasu City, Bullhead City): the
+# Department of Public Health's monthly lists of inspections and ratings.
+# See the CLAUDE.md invariant.
+# ---------------------------------------------------------------------------
+
+MOH_PAGE = ('https://www.mohave.gov/departments/public-health/environmental-health/reports-public-information/'
+            'food-safety-inspection-reports/')
+MOH_HOST = 'https://www.mohave.gov'
+MOH_GROUP = 'Mohave County AZ'
+MOH_SOURCE = 'Mohave County Department of Public Health (AZ)'
+MOH_UA = 'DineScores/1.0 (+https://dinescores.com)'
+MOH_HISTORY_START = '2025-01-01'
+MOH_REREAD_DAYS = 75                   # a month's list is posted weeks after it ends
+MOH_DELAY = 1.0
+MOH_MIN_LINKS = 12
+MOH_MIN_ROWS = 100                     # rated rows a month (143 to 362 in 2025-2026)
+MOH_LINK_RE = re.compile(r'href="([^"]*food-safety-inspections_(\d{4})-(\d{2})-[a-z]+\.pdf)"', re.I)
+MOH_DATE_RE = re.compile(r'^(\d{2})/(\d{2})/(\d{2})$')
+# Jordan's decision (2026-12-14): a rating is graded at the middle of the
+# band it reads as, like a letter.
+MOH_RATING_SCORE = {'EXCELLENT': 95, 'SATISFACTORY': 85, 'NEEDS IMPROVEMENT': 75, 'UNACCEPTABLE': 65}
+MOH_SHIP_RE = re.compile(r'TYPE I|BAR|BAKERY|PUBLIC SCHOOL|DAY CARE|NURSING|SENIOR', re.I)
+MOH_SKIP_RE = re.compile(r'MOBILE|RETAIL|PEDDLER|SATELLITE|CONCESSION|DRINK DISPENSER|MEAT MARKET|CATERING|COMMISSARY'
+                         r'|TEMPORARY|SPECIAL EVENT|CUTTING BOARD|PRE-?PKG', re.I)
+MOH_ZIP_TOWNS = {
+    '86401': 'Kingman', '86409': 'Kingman', '86403': 'Lake Havasu City', '86404': 'Lake Havasu City',
+    '86405': 'Lake Havasu City', '86406': 'Lake Havasu City', '86429': 'Bullhead City', '86430': 'Bullhead City',
+    '86439': 'Bullhead City', '86442': 'Bullhead City', '86426': 'Fort Mohave', '86427': 'Fort Mohave',
+    '86440': 'Mohave Valley', '86413': 'Golden Valley', '86021': 'Colorado City', '86432': 'Littlefield',
+    '86436': 'Topock', '86438': 'Yucca', '86431': 'Chloride', '86441': 'Dolan Springs', '86444': 'Meadview',
+    '86433': 'Oatman', '86434': 'Peach Springs', '86437': 'Valentine', '86411': 'Hackberry', '85360': 'Wikieup',
+    '86443': 'Temple Bar', '86445': 'Willow Beach'}
+# How towns are typed: the longest that ends the text before 'AZ' wins.
+MOH_TOWN_WORDS = {
+    'LAKE HAVASU CITY': 'Lake Havasu City', 'HAVASU CITY': 'Lake Havasu City', 'LHC': 'Lake Havasu City',
+    'BULLHEAD CITY': 'Bullhead City', 'BHC': 'Bullhead City', 'KINGMAN': 'Kingman', 'GOLDEN VALLEY': 'Golden Valley',
+    'GV': 'Golden Valley', 'MOHAVE VALLEY': 'Mohave Valley', 'MV': 'Mohave Valley', 'FORT MOHAVE': 'Fort Mohave',
+    'FT MOHAVE': 'Fort Mohave', 'COLORADO CITY': 'Colorado City', 'BEAVER DAM': 'Beaver Dam',
+    'LITTLEFIELD': 'Littlefield', 'TOPOCK': 'Topock', 'YUCCA': 'Yucca', 'CHLORIDE': 'Chloride',
+    'DOLAN SPRINGS': 'Dolan Springs', 'MEADVIEW': 'Meadview', 'OATMAN': 'Oatman', 'PEACH SPRINGS': 'Peach Springs',
+    'TRUXTON': 'Truxton', 'VALENTINE': 'Valentine', 'HACKBERRY': 'Hackberry', 'WIKIEUP': 'Wikieup',
+    'WHITE HILLS': 'White Hills', 'TEMPLE BAR': 'Temple Bar', 'MOHAVE': 'Fort Mohave'}
+MOH_AREA_TOWNS = {'BULLHEAD CITY AREA': 'Bullhead City', 'LAKE HAVASU CITY AREA': 'Lake Havasu City'}
+
+
+class _MohUnread(RuntimeError):
+    """A list that did not answer, or does not read."""
+
+
+def _moh_get(url, binary=False):
+    last = ''
+    for attempt in range(3):
+        try:
+            r = requests.get(url, headers={'User-Agent': MOH_UA}, timeout=90)
+            if r.status_code == 200:
+                time.sleep(MOH_DELAY)
+                if binary and r.content[:5] != b'%PDF-':
+                    raise _MohUnread('not a PDF')
+                return r.content if binary else r.text
+            if r.status_code in (401, 403):
+                raise _MohUnread(f'HTTP {r.status_code} (refused)')
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = type(e).__name__
+        time.sleep(4 * (attempt + 1))
+    raise _MohUnread(last or 'no answer')
+
+
+def _moh_links(page):
+    """{(year, month): url} of the monthly lists the page links."""
+    out = {}
+    for href, y, m in MOH_LINK_RE.findall(page):
+        out[(int(y), int(m))] = href if href.startswith('http') else MOH_HOST + href
+    return out
+
+
+def _moh_rows(lines):
+    """[{'date', 'rating', 'name', 'address', 'permit', 'area'}] of one list
+    ([[(x, text)]] lines, top to bottom). Columns are placed from each
+    header row ('Inspection Date / Rating (or Status) / Establishment /
+    Address / Description')."""
+    rows, cols, area, cur = [], None, '', None
+    for ln in lines:
+        texts = [t.strip() for _x, t in ln if t.strip()]
+        if not texts:
+            continue
+        joined = ' '.join(texts)
+        if len(ln) == 1 and re.search(r'\bAREA$', joined):
+            area, cur = joined.upper(), None
+            continue
+        if texts[0].startswith('Inspection') and len(ln) >= 5:
+            cols = [x for x, _t in ln[:5]]
+            cur = None
+            continue
+        if cols is None or joined in ('Date',) or re.match(r'^(?:MOHAVE COUNTY|FOOD SAFETY INSPECTIONS)', joined):
+            continue
+        if re.match(r'^(?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER) \d{4}$',
+                    joined):
+            continue
+        cells = ['', '', '', '', '']
+        for x, t in ln:
+            k = max((i for i, c in enumerate(cols) if x >= c - 14), default=0)
+            cells[k] = f'{cells[k]} {t.strip()}'.strip()
+        if MOH_DATE_RE.match(cells[0]):
+            cur = {'date': cells[0], 'rating': cells[1], 'name': cells[2], 'address': cells[3], 'permit': cells[4],
+                   'area': area}
+            rows.append(cur)
+        elif cur is not None and not cells[0]:
+            for k, key in ((1, 'rating'), (2, 'name'), (3, 'address'), (4, 'permit')):
+                if cells[k]:
+                    cur[key] = f'{cur[key]} {cells[k]}'.strip()
+    return rows
+
+
+def _moh_address(text):
+    """(street, town, zip) of an address cell; town '' when it does not say."""
+    t = ' '.join(text.replace(' ,', ',').split())
+    m = re.match(r'^(.*?)[,\s]+AZ\.?,?\s*(\d{5})?(?:-\d{4})?\s*$', t, re.I)
+    zip5 = ''
+    if m:
+        before, zip5 = m.group(1).rstrip(' ,'), m.group(2) or ''
+    else:
+        before = t.rstrip(' ,')
+    typed = ''
+    up = before.upper()
+    for words in sorted(MOH_TOWN_WORDS, key=len, reverse=True):
+        if re.search(r'(?:^|[\s,])' + re.escape(words) + r'$', up):
+            typed = MOH_TOWN_WORDS[words]
+            before = before[:len(before) - len(words)].rstrip(' ,')
+            break
+    else:
+        if ',' in before:
+            before = before.rsplit(',', 1)[0].rstrip(' ,')
+    town = MOH_ZIP_TOWNS.get(zip5, '')
+    if typed == 'Beaver Dam' or not town:
+        town = typed or town
+    return before.strip(' ,'), town, zip5 if zip5 in MOH_ZIP_TOWNS else ''
+
+
+def _moh_day(mmddyy):
+    m = MOH_DATE_RE.match(mmddyy)
+    return '20%s-%s-%s' % (m.group(3), m.group(1), m.group(2)) if m else ''
+
+
+def _moh_permit(text):
+    p = re.sub(r'^\s*\d{4}\s*-?\s*', '', ' '.join(text.split()))
+    return re.sub(r'(?<=[A-Z]{6})\s(?=[A-Z]\b)', '', p)   # 'CONFECTIONAR Y', never 'TYPE I'
+
+
+def _moh_kind_label(permit):
+    """One wording per permit kind (the lists word each several ways)."""
+    for pat, label in ((r'SCHOOL', 'School kitchen'), (r'DAY CARE|NURSING|SENIOR', 'Care kitchen'),
+                       (r'BAKERY', 'Bakery'), (r'BAR|TAVERN|LOUNGE', 'Bar'), (r'TYPE I', 'Food service')):
+        if re.search(pat, permit, re.I):
+            return label
+    return 'Food service'
+
+
+def _moh_records(rows, start, until, url):
+    """(records, Counter of rows left out) of the rows dated in the window."""
+    skipped = collections_Counter()
+    known = {}
+    for r in rows:
+        street, town, zip5 = _moh_address(r['address'])
+        r['street'], r['town'], r['zip'] = street, town, zip5
+        if town:
+            known.setdefault((r['name'].upper(), (re.match(r'\d+', street) or [''])[0]), (street, town, zip5))
+    out = []
+    for r in rows:
+        day = _moh_day(r['date'])
+        if not day or day < start or day > until:
+            continue
+        rating = ' '.join(r['rating'].upper().split())
+        closed = rating == 'CLOSED'
+        if rating not in MOH_RATING_SCORE and not closed:
+            skipped[f'rating {rating or "none"}'] += 1
+            continue
+        permit = _moh_permit(r['permit'])
+        if MOH_SKIP_RE.search(permit) or not MOH_SHIP_RE.search(permit):
+            skipped['a permit that is not a kitchen (mobile, retail, satellite ...)'] += 1
+            continue
+        if re.match(r'^P\.?\s*O\.?\s*BOX', r['address'], re.I):
+            skipped['a post office box'] += 1
+            continue
+        street, town, zip5 = r['street'], r['town'], r['zip']
+        if not town:
+            hit = known.get((r['name'].upper(), (re.match(r'\d+', street) or [''])[0]))
+            if hit:
+                street, town, zip5 = hit
+            else:
+                town = MOH_AREA_TOWNS.get(r['area'], '')
+        if not r['name'] or not street or not town or not re.match(r'\d', street):
+            skipped['no town or street'] += 1
+            continue
+        name = _dvs_case(' '.join(r['name'].split()))
+        if institution_excluded(name) or _tp_institutional(name):
+            skipped['an excluded institution by name'] += 1
+            continue
+        street = _tp_title(street) if street.isupper() else street
+        short = _moh_kind_label(permit)
+        rec = {
+            'name': name, 'address': street, 'city': town, 'state': 'AZ', 'zip': zip5,
+            'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': None,
+            'risk_score': VERDICT_FAIL_RISK_CAP if closed else MOH_RATING_SCORE[rating],
+            'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+            'total_violations': 0, 'violations': [], 'inspection_type': f'Inspection ({short})',
+            'results': 'Closed' if closed else f'Rating {rating.title()}',
+            'source': MOH_SOURCE, 'source_url': url,
+            'source_id': 'moh_' + hashlib.md5(f"{name}|{street}|{day}|{permit}".encode()).hexdigest()[:16],
+            'metro': '',
+        }
+        kind = institution_kind(name, '', 'AZ') or ('school' if re.search(r'SCHOOL', permit) else '')
+        if kind:
+            rec['facility_kind'] = kind
+        out.append(rec)
+    return out, skipped
+
+
+def fetch_mohave(since_date=None, limit=None):
+    """
+    Fetch Mohave County's rated inspections from the department's monthly
+    lists (see the section notes): every list whose month reaches the
+    window, read whole.
+    """
+    fmt = '%Y-%m-%d'
+    today = datetime.now().strftime(fmt)
+    until = min(_backfill_until('MOH') or today, today)
+    reread = (datetime.now() - timedelta(days=MOH_REREAD_DAYS)).strftime(fmt)
+    start = max(min(str(since_date)[:10] if since_date else reread, reread), MOH_HISTORY_START)
+    log.info(f"{MOH_GROUP}: fetching ({start}..{until}, limit={limit})")
+    try:
+        links = _moh_links(_moh_get(MOH_PAGE))
+    except _MohUnread as e:
+        _set_group_status(MOH_GROUP, 'blocked' if 'refused' in str(e) else 'error', f'the list page did not read ({e})')
+        _hold_freshness(MOH_SOURCE, start, counted=False)
+        return []
+    if len(links) < MOH_MIN_LINKS:
+        raise RuntimeError(f'{MOH_GROUP}: the page links {len(links)} monthly lists')
+    wanted = sorted(k for k in links if '%04d-%02d-31' % k >= start)
+    if limit:
+        wanted = wanted[-1:]
+    results, skipped, failed = [], collections_Counter(), []
+    for key in wanted:
+        url = links[key]
+        try:
+            rows = _moh_rows(_cor_lines(_moh_get(url, binary=True)))
+        except _MohUnread as e:
+            failed.append(f'{key[0]}-{key[1]:02d}: {e}')
+            _hold_freshness(MOH_SOURCE, '%04d-%02d-01' % key)
+            continue
+        rated = sum(1 for r in rows if ' '.join(r['rating'].upper().split()) in MOH_RATING_SCORE)
+        if rated < MOH_MIN_ROWS:
+            failed.append(f'{key[0]}-{key[1]:02d}: {rated} rated rows')
+            _hold_freshness(MOH_SOURCE, '%04d-%02d-01' % key)
+            continue
+        recs, why = _moh_records(rows, start, until, url)
+        results += recs
+        skipped.update(why)
+    seen, unique = set(), []
+    for r in sorted(results, key=lambda r: (r['inspection_date'], r['source_id'])):
+        if r['source_id'] in seen:
+            skipped['a row printed twice'] += 1
+            continue
+        seen.add(r['source_id'])
+        unique.append(r)
+    log.info(f"{MOH_GROUP}: {len(wanted)} monthly lists, {len(unique)} inspections, {len(failed)} lists unread")
+    if skipped:
+        log.info(f"{MOH_GROUP}: not shipped: " + '; '.join(f'{n} {w}' for w, n in skipped.most_common(8)))
+    if failed:
+        _set_group_status(MOH_GROUP, 'error', f'{len(failed)} monthly lists did not read ({failed[0]})')
+    return unique
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -69860,6 +70134,7 @@ def main():
             (('iowa', 'iowastate'), IA_GROUP, fetch_iowa),
             (('wyomingstate', 'wyag'), WDA_GROUP, fetch_wyoming_ag),
             (('safher', 'iowasafher'), SFH_GROUP, fetch_iowa_safher),
+            (('mohave', 'kingman', 'lakehavasu'), MOH_GROUP, fetch_mohave),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
