@@ -1945,6 +1945,11 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # no score; the P / PF / C each report prints on each cited provision,
     # each item and section once at its most severe, 100 - 5P - 2PF - C.
     'Iowa Department of Inspections, Appeals, and Licensing',
+    # Wyoming Department of Agriculture (2026-12-21): no score published;
+    # the state's C / NC on each cited item (C at the item's usual FDA form
+    # tier, priority or priority foundation; NC core), each item once,
+    # 100 - 5P - 2PF - C, in the fetcher.
+    'Wyoming Department of Agriculture',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -2253,6 +2258,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Iowa (2026-12-14): each report prints P / PF / C on each cited
     # provision: never re-tiered or re-scored.
     'Iowa Department of Inspections, Appeals, and Licensing',
+    # Wyoming Department of Agriculture (2026-12-21): each report prints C /
+    # NC on each cited item: never re-tiered or re-scored.
+    'Wyoming Department of Agriculture',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those

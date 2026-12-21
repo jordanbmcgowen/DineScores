@@ -65516,7 +65516,7 @@ def _ia_post(session, data=None, url=IA_URL, binary=False):
             if data is None:
                 r = session.get(url, timeout=IA_TIMEOUT)
             else:
-                r = session.post(url, data=data, timeout=IA_TIMEOUT, headers={'Referer': IA_URL})
+                r = session.post(url, data=data, timeout=IA_TIMEOUT, headers={'Referer': url})
             if r.status_code == 200:
                 time.sleep(IA_DELAY)
                 if binary:
@@ -65957,6 +65957,659 @@ def fetch_iowa(since_date=None, limit=None):
     if not limit and not failed and not cut:
         _note_source_lag(IA_GROUP, max((r['inspection_date'] for r in results), default=''))
     log.info(f"{IA_GROUP}: {len(results)} inspections (newest {max((r['inspection_date'] for r in results), default='none')})")
+    return results
+
+
+# ---------------------------------------------------------------------------
+# Wyoming Department of Agriculture (statewide, outside the three county
+# departments on the MyHealthDepartment portal): the vendor's site Vermont
+# and Iowa use. See the CLAUDE.md invariant.
+# ---------------------------------------------------------------------------
+
+WDA_URL = 'https://wda.safefoodinspection.com/Inspection/PublicInspectionSearch.aspx'
+WDA_HOST = 'https://wda.safefoodinspection.com'
+WDA_GROUP = 'Wyoming Dept of Agriculture'
+WDA_SOURCE = 'Wyoming Department of Agriculture'
+WDA_HISTORY_START = '2025-01-01'       # routine visits shipped from here
+WDA_CHUNK_DAYS = 12                    # a month answers HTTP 500
+WDA_SEARCH_CAP = 500
+WDA_WORKERS = 3
+WDA_REREAD_DAYS = 30                   # reports are filed days to weeks late
+WDA_MIN_GRID = 40                      # the 2013 form's 54 items plus Wyoming's 55-58
+WDA_UNREAD_ERROR_MIN = 20
+WDA_TEST_DAYS = 12
+WDA_TEST_REPORTS = 25
+WDA_VOCAB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'plain_words.txt')
+WDA_VOCAB_MIN = 5000
+# Establishment types that ship: a place that prepares food. A store selling
+# packaged food only, a hotel's continental breakfast and the state's pool,
+# spa and meat plant licences (other forms) ship nothing.
+WDA_SHIP_TYPE_RE = re.compile(r'Food Service|Cafeteria|Bar/Tavern|Bakery|Restaurant|Caterer|Deli|Mobile? ?Kitchen'
+                              r'|Commissary|Food Processing|Child Care|Senior|Nursing|Hospital', re.I)
+WDA_SKIP_TYPE_RE = re.compile(r'^(?:Retail Pre-?Packaged|Convenience|Hotel/Continental Breakfast|Indoor Pool|Indoor Spa'
+                              r'|Outdoor Pool|Mobile|Temporary|Institution/Group Home)(?:\s*,\s*(?:Retail Pre-?Packaged|Convenience'
+                              r'|Hotel/Continental Breakfast|Indoor Pool|Indoor Spa|Outdoor Pool))*$', re.I)
+# Towns whose county inspects for itself (Laramie, Natrona and Teton
+# counties, the MHD 'wyoming' slug): a state report there would be a second
+# copy of a place.
+WDA_COUNTY_DEPT_TOWNS = frozenset(
+    'cheyenne|burns|pine bluffs|albin|carpenter|casper|mills|evansville|bar nunn|mountain view|edgerton|midwest'
+    '|jackson|wilson|teton village|moose|alta|kelly|moran'.split('|'))
+# Wyoming's items after the 2013 FDA form's 54.
+WDA_WY_TITLES = {55: 'License to operate', 56: 'Expired baby food or medicine', 57: 'Meat and poultry compliance',
+                 58: 'USDA required grind records'}
+WDA_SURVEY_ITEM = 57                   # its note answers a survey question ("Yes")
+
+
+class _WdaUnread(RuntimeError):
+    """A page or report that did not answer, or does not read."""
+
+
+WDA_MAIN_RE = re.compile(
+    r'^(.*?)</td><td align="center" style="width:10%;">(\d{1,2}/\d{1,2}/\d{4})</td>'
+    r'<td align="center" style="width:10%;">([^<]*)</td>'
+    r'(?:<td align="center" style="width:7%;">(?:(?!</td>).)*</td>)?'
+    r'<td style="width:10%;">([^<]*)</td>', re.S)
+WDA_ADDRESS_RE = re.compile(r'^(.*?\S)\s{2,}(.*?),\s*WY\s+(\d{5})', re.S)
+WDA_ITEM_RE = re.compile(r'^(\d{1,2})$')
+WDA_STATUS_RE = re.compile(r'^(IN|OUT|N/A|N/O)\b,?\s*(.*)$')
+WDA_LEVELS = {'c': 'priority', 'nc': 'core'}
+WDA_LEGEND_RE = re.compile(r'^(?:(?:IN|OUT|N/A|N/O|COS|R)\s+\W*\s*(?:Item is|Not Applicable|Not Observed|Corrected)|The following guidance documents|Document Name)')
+
+
+def _wda_report(pdf):
+    """The report's header, grid, cited items, comments on items not cited and
+    published comment; 'form' is 'retail' for the retail food form, the
+    title otherwise. The telephone, permit holder and signature block
+    (the person in charge, the inspector) are never read."""
+    pages = _oc_pdf_text_rows(pdf)
+    rep = {'form': None, 'day': '', 'street': '', 'city': '', 'zip': '', 'licence': '', 'licence_type': '',
+           'est_type': '', 'reason': '', 'status': {}, 'cos': set(), 'repeat': set(), 'entries': [],
+           'item_notes': [], 'comments': [], 'stray': 0}
+    if not pages:
+        return rep
+
+    def clean(row):
+        return [(x, t) for (_y, x, _b, t) in row if x >= 0 and t.strip() and t.strip() != 'Unofficial Copy']
+    rows0 = [r for r in (clean(row) for row in pages[0]) if r]
+    texts0 = [_vt_join(r) for r in rows0]
+    title = next((t for t in texts0[:4] if re.search(r'Inspection\s*Report', t) and not t.startswith('Page')), '')
+    rep['form'] = 'retail' if re.search(r'\bRetail\s*Food\s*Inspection\s*Report\b', title) else (title or None)
+    for k, (r, t) in enumerate(zip(rows0, texts0)):
+        if not rep['day']:
+            m = re.search(r'Date:\s*(\d{1,2})/(\d{1,2})/(\d{4})', _vt_join(r, 430, 560))
+            if m:
+                rep['day'] = '%04d-%02d-%02d' % (int(m.group(3)), int(m.group(1)), int(m.group(2)))
+        if t.startswith('Establishment:') and not rep['street']:
+            nxt = rows0[k + 1] if k + 1 < len(rows0) and not texts0[k + 1].startswith('License') else []
+            rep['street'] = re.sub(r'^Address:\s*', '', ' '.join(filter(None, [_vt_join(r, 195, 300),
+                                                                              _vt_join(nxt, 195, 300)])))
+            rep['city'] = re.sub(r'^City/State:\s*', '', ' '.join(filter(None, [_vt_join(r, 300, 362),
+                                                                                _vt_join(nxt, 300, 362)])))
+            rep['zip'] = re.sub(r'\D', '', _vt_join(r, 362, 478) + _vt_join(nxt, 362, 478))[:5]
+        if t.startswith('License/Permit#') and not rep['licence']:
+            rep['est_type'] = re.sub(r'^.*?Est\. Type:\s*', '', _vt_join(r, 362, 478))
+            vals = rows0[k + 1:k + 3]
+            lic = ' '.join(_vt_join(v, 0, 195) for v in vals)
+            lic = re.split(r'\(\*\)|\bR = Repeat', lic)[0]
+            m = re.search(r'(\d+)\s*-\s*(.*)$', lic)
+            if m:
+                rep['licence'], rep['licence_type'] = m.group(1), ' '.join(m.group(2).split())
+            rep['reason'] = re.sub(r'^Reason:\s*', '', ' '.join(_vt_join(v, 300, 362) for v in vals)).strip()
+            rep['est_type'] = ' '.join(filter(None, [rep['est_type']] + [_vt_join(v, 362, 478) for v in vals[:1]]))
+    last = {0: None, 1: None}
+    for r in rows0:
+        for col, (nx, sx) in enumerate((((50, 66), (262, 296)), ((294, 310), (510, 560)))):
+            num = [t for x, t in r if nx[0] <= x <= nx[1] and WDA_ITEM_RE.match(t.strip())]
+            st = _vt_join([(x, t) for x, t in r if sx[0] <= x <= sx[1]])
+            if num:
+                item = int(num[0].strip())
+                last[col] = item
+                m = WDA_STATUS_RE.match(st)
+                if m:
+                    rep['status'][item] = m.group(1)
+                    st = m.group(2)
+                else:
+                    continue
+            elif last[col] is None or not st:
+                continue
+            item = last[col]
+            if '(*)' in st:
+                rep['cos'].add(item)
+            if re.search(r'\bR\b', st):
+                rep['repeat'].add(item)
+    mode, cur, stop = None, None, False
+    for pi, pg in enumerate(pages):
+        for row in pg:
+            r = clean(row)
+            if not r or stop:
+                continue
+            t = _vt_join(r)
+            if t.startswith('Page ') and re.match(r'^Page \d+ of \d+$', t):
+                continue
+            if t.startswith('Observations and Corrective Actions'):
+                mode, cur = 'obs', None
+                continue
+            if mode is None:
+                continue
+            if re.match(r'^Non Violation Comments\b', t):
+                mode, cur = 'nvc', None
+                continue
+            if t.startswith('Inspection Published Comment'):
+                mode, cur = 'comment', None
+                rest = re.sub(r'^Inspection Published Comment:?\s*', '', t)
+                if rest:
+                    rep['comments'].append(rest)
+                continue
+            if t.startswith('TEMPERATURE OBSERVATIONS'):
+                mode, cur = 'temp', None
+                continue
+            if t.count('Person In Charge') >= 2 or re.match(r'^\S+ Date Person In Charge', t):
+                stop = True
+                continue
+            if mode == 'temp':
+                continue
+            if mode == 'comment':
+                if WDA_LEGEND_RE.match(t):
+                    mode = 'legend'           # the grid's legend, then the guidance handed out
+                    continue
+                rep['comments'].append(t)
+                continue
+            if mode == 'legend':
+                continue
+            if mode == 'obs':
+                if re.match(r'^(?:Violations cited in this report|Priority Item|Level ?Number)', t) \
+                        or re.match(r'^Priority\b', t):
+                    continue
+                lvl, item = _vt_join(r, 0, 70), _vt_join(r, 70, 105)
+                if WDA_ITEM_RE.match(item) and re.match(r'\d{1,2}/\d{1,2}/\d{4}$', _vt_join(r, 312, 360)) \
+                        and (lvl or cur is not None):
+                    # The level is printed once over a run of entries of
+                    # the same level: a blank one carries the one above.
+                    lvl = lvl or cur['level']
+                    cur = {'level': lvl, 'item': int(item), 'code': _vt_join(r, 105, 158),
+                           'desc': _vt_join(r, 158, 250), 'insp': _vt_join(r, 250, 312),
+                           'date': _vt_join(r, 312, 360), 'words': _vt_join(r, 360, 505), 'due': _vt_join(r, 505)}
+                    rep['entries'].append(cur)
+                elif cur is not None and not lvl and not item:
+                    c, d, w = _vt_join(r, 105, 158), _vt_join(r, 158, 250), _vt_join(r, 360, 505)
+                    if c:
+                        cur['code'] = f"{cur['code']} {c}".strip()
+                    if d:
+                        cur['desc'] = f"{cur['desc']} {d}".strip()
+                    if w:
+                        cur['words'] = f"{cur['words']} {w}".strip()
+                else:
+                    rep['stray'] += 1
+                    rep.setdefault('stray_rows', []).append(t)
+                continue
+            if mode == 'nvc':
+                if re.match(r'^Item ?Number', t):
+                    continue
+                item = _vt_join(r, 0, 90)
+                if WDA_ITEM_RE.match(item):
+                    cur = {'item': int(item), 'code': _vt_join(r, 90, 155), 'words': _vt_join(r, 155)}
+                    rep['item_notes'].append(cur)
+                elif cur is not None and not item:
+                    w = _vt_join(r, 155)
+                    if w:
+                        cur['words'] = f"{cur['words']} {w}".strip()
+                else:
+                    rep['stray'] += 1
+                    rep.setdefault('stray_rows', []).append(t)
+    return rep
+
+
+WDA_ABBREV = frozenset('''PIC TCS PHF RTE CFPM CFP PPM CDC FDA USDA WDA WY QAC QUAT HACCP ROP GFCI NSF EPA SDS MSDS COS
+CIP AM PM OK ID II III IV FIFO HVAC LED UV CO DBA LLC INC SOP SOPS ADA ANSI UL HACCPS TV NA ETC IE EG F C ALL
+WFSR FSR CFR WAC CH SEC NO DSHS ADH EHS RSS''' .split())
+# first names that are also everyday words: a Title-case one is read as a name
+WDA_NAME_WORDS = frozenset('''mark will frank grant rose dawn joy hope faith ray jack bill sue pat chase hunter mason
+carol lily ivy holly penny summer autumn crystal amber ruby pearl rich bud buck sky cliff dale glen
+heather iris jade jasmine olive daisy violet robin wade drew gene guy hank jay jean jerry jim joe kim lee les lou
+max mo nick norm pete rob ron sandy shelby skip stan ted terry tom tony victor walt wes will willy wolf art bob
+carl clay dean don earl ed eli gale gil harry homer jo ken kit liz marsh nat neil pam rex roger rod roy sal
+sid sonny tim val vic warren barb ben candy cookie misty rusty sunny stormy brandy ginger honey sugar cherry
+angel chance destiny dusty grace harmony kelly lane lindsay page paige reed rich rocky tucker wren'''.split())
+WDA_TITLE_NAME_RE = re.compile(r"\b(IIC|REHS|EHS|RS|Inspector|Specialist|Mr|Mrs|Ms|Miss|Dr)\.?\s+[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+)?")
+WDA_RULE_SENT_RE = re.compile(
+    r'^(?:According to|Per (?:the )?(?:Wyoming|WFSR|Chapter|Food Code)|Wyoming Food Safety Rule|Chapter \d)'
+    r'|Centers? for Disease Control|top five|has been identified as one of'
+    r'|Violation Correction Report|\bVCR\b|\bcorrect(?:ed)? by\b|copy of (?:the|this) (?:inspection )?report'
+    r'|returned to (?:the )?(?:department|WDA|inspector)|Please (?:call|contact|e-?mail)'
+    r'|\b\d{3}[-.)]\s?\d{4}\b|\(\d{3}\)|\S@\S', re.I)
+WDA_NOTE_DROP_RE = re.compile(
+    r'\b(?:present|point of contact|available|assist(?:ed|ing)|made contact|conducted (?:a|an|the)|completed by'
+    r'|routine inspection|people working|follow[- ]?up|thank|hours of operation|lunch consists|inspection was'
+    r'|is the (?:new )?(?:on-?site )?(?:\w+ )?(?:manager|supervisor|owner|chef|cook|pic|person in charge|gm))\b', re.I)
+WDA_SURVEY_RE = re.compile(r'^(?:(?:Was surveillance conducted on meat(?:/| and )poultry\?|Were there any [^?]*\?|If so,? describe[^)]*\)?)\s*)+', re.I)
+
+
+_WDA_VOCAB = []
+
+
+def _wda_vocab():
+    """The everyday words a sentence may hold without naming anyone: the
+    lower-case words of the Jev cache's lines (data/plain_words.txt, built by
+    scripts/plain_words.py) plus Hendricks's and Iowa's plain words."""
+    if not _WDA_VOCAB:
+        try:
+            with open(WDA_VOCAB_PATH, encoding='utf-8') as fh:
+                words = frozenset(w for w in fh.read().split() if not w.startswith('#'))
+        except OSError:
+            words = frozenset()
+        if len(words) < WDA_VOCAB_MIN:
+            raise RuntimeError(f'{WDA_VOCAB_PATH} is missing or short ({len(words)} words): '
+                               'without it every sentence would read as naming someone')
+        _WDA_VOCAB.append(words | HNDR_PLAIN_WORDS | IA_PLAIN_WORDS)
+    return _WDA_VOCAB[0]
+
+
+def _wda_named(sentence):
+    """True when a sentence holds a word that may be someone's name: a
+    capitalised word the reader does not know, or a Title-case first name
+    that is also a word ('Mark', 'Will')."""
+    vocab = _wda_vocab()
+    for w in re.findall(r"[A-Za-z][A-Za-z'’]*", sentence):
+        if w.islower():
+            continue
+        lw = re.sub(r"['’]s?$", '', w.lower())
+        if w.upper() in WDA_ABBREV or re.sub(r"['’]S?$", '', w) in WDA_ABBREV:
+            continue
+        if not w.isupper() and lw in WDA_NAME_WORDS:
+            return True
+        if lw not in vocab:
+            return True
+    return False
+
+
+def _wda_clean(text, note=False):
+    """(the text a line or note ships, sentences left out). Rule quotes,
+    correction-report and contact sentences never ship, nor a sentence that
+    may name someone."""
+    t = re.sub(r'^\s*Observations?:\s*', '', text or '', flags=re.I)
+    t = WDA_SURVEY_RE.sub('', t.strip())
+    t = WDA_TITLE_NAME_RE.sub('the inspector', t)
+    out, dropped = [], 0
+    for s in re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"(])', ' '.join(t.split())):
+        s = s.strip()
+        if not s or WDA_RULE_SENT_RE.search(s) or (note and WDA_NOTE_DROP_RE.search(s)):
+            continue
+        if _wda_named(s):
+            dropped += 1
+            continue
+        out.append(s)
+    return ' '.join(out), dropped
+
+
+WDA_PAST_RE = IA_PAST_RE
+
+
+def _wda_rows(page):
+    """[{'name', 'address', 'visits': [(day, type, button)]}] of one result
+    page; the telephone is never read."""
+    out = []
+    for block in IA_ROW_SPLIT_RE.split(page)[1:]:
+        m = WDA_MAIN_RE.match(block)
+        btn = IA_MAIN_BTN_RE.search(block)
+        if not m or not btn:
+            raise _WdaUnread('a result row the reader does not know')
+        cell = m.group(1)
+        name = _me_text(cell.split('<BR>')[0] if '<BR>' in cell else cell)
+        divs = re.findall(r'<div[^>]*>(.*?)</div>', cell, re.S)
+        address = (html_lib.unescape(re.sub(r'<[^>]+>', ' ', divs[0])).replace('\xa0', ' ').strip()
+                   if divs else '')
+        visits = [(_vt_date(m.group(2)), m.group(3).strip(), btn.group(1))]
+        for d, t, b in WDA_PAST_RE.findall(block):
+            visits.append((_vt_date(d), t.strip(), b))
+        out.append({'name': name, 'address': address, 'visits': visits})
+    return out
+
+
+def _wda_search(session, d0, d1):
+    """(record count, first result page) of a range of each establishment's
+    latest inspection date (YYYY-MM-DD)."""
+    first = _ia_post(session, url=WDA_URL)
+    if '__VIEWSTATE' not in first:
+        raise _WdaUnread('the search page did not read')
+    f = _vt_fields(first)
+    f[VT_FIELD_PREFIX + 'hfUseRadius'] = 'false'
+    f[VT_FIELD_PREFIX + 'dteInspectionBeginDate$txtDate'] = datetime.strptime(d0, '%Y-%m-%d').strftime('%m/%d/%Y')
+    f[VT_FIELD_PREFIX + 'dteInspectionEndDate$txtDate'] = datetime.strptime(d1, '%Y-%m-%d').strftime('%m/%d/%Y')
+    f[VT_FIELD_PREFIX + 'btnSearch'] = 'Search'
+    page = _ia_post(session, f, url=WDA_URL)
+    m = VT_FOUND_RE.search(page)
+    if m:
+        return int(m.group(1)), page
+    if 'There are no records to display' in page or 'No records' in page:
+        return 0, page
+    raise _WdaUnread('a search that answered no count')
+
+
+def _wda_item17(item):
+    """The 2017 FDA form's number for a 2013 item (1-54), else None."""
+    if item == 1:
+        return 1
+    if 2 <= item <= 3:
+        return item + 1
+    if 4 <= item <= 54:
+        return item + 2
+    return None
+
+
+def _wda_title(item):
+    """The item's plain title, the pest and sewage items in the registered
+    wording (never an F from a title)."""
+    m = _wda_item17(item)
+    if m:
+        return TIPP_SAFE_TITLES.get(m) or TIPP_FORM_TITLES.get(m) or f'Item {item}'
+    return WDA_WY_TITLES.get(item, f'Item {item}')
+
+
+def _wda_level(entry):
+    """The tier of a cited item: the state's C (critical) is the item's usual
+    tier on the FDA form when that is priority, else priority foundation
+    (the 2013 form's critical items hold both); NC is core."""
+    lv = entry['level'].strip().lower()
+    if lv not in WDA_LEVELS:
+        return None
+    if lv == 'nc':
+        return 'core'
+    return 'priority' if fda2013_item_tier(entry['item']) == 'priority' else 'priority_foundation'
+
+
+def _wda_place(row, rep):
+    name = ' '.join(row['name'].split())
+    if name and not re.search(r'[a-z]', name):
+        name = _dvs_case(name)
+    m = re.match(r'^(.*?),\s*THE$', name, re.I)
+    if m:
+        name = f'The {m.group(1)}'
+    m = WDA_ADDRESS_RE.match(row['address'])
+    if m:
+        street, town, zip5 = m.group(1), m.group(2), m.group(3)
+    else:
+        street = rep['street']
+        town = re.sub(r'\s*,\s*(?:WY\b.*)?$', '', rep['city'], flags=re.I).strip(' ,')
+        zip5 = rep['zip']
+    street, town = ' '.join(street.split()), ' '.join(town.split())
+    return name, _tp_title(street) if street.isupper() else street, _tp_title(town) if town.isupper() else town, zip5
+
+
+def _wda_line(entry, cos, repeat):
+    words, dropped = _wda_clean(entry['words'])
+    item = entry['item']
+    if len(re.findall(r'[A-Za-z]{2,}', words)) < 3:
+        words = _wda_title(item)
+    text = f'{item}: {words}'
+    if item in cos and not re.search(r'\bcorrected\b|\bCOS\b', words, re.I):
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    if item in repeat:
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return text[:LINE_TEXT_MAX], dropped
+
+
+def _wda_record(row, day, rep, url):
+    """(record, '', sentences left out) or (None, why it ships nothing, 0);
+    RAISES _WdaUnread for a report that does not read."""
+    if not rep['form']:
+        raise _WdaUnread('no report title')
+    if rep['form'] != 'retail':
+        return None, 'another program\'s report (meat plant, pool)', 0
+    if rep['day'] != day:
+        raise _WdaUnread("the report's date is not the listed one")
+    if not re.search(r'routine', rep['reason'], re.I):
+        return None, 'not a routine visit by its report', 0
+    est = ' '.join(rep['est_type'].split())
+    if WDA_SKIP_TYPE_RE.match(est) or not WDA_SHIP_TYPE_RE.search(est):
+        return None, f'establishment type {est or "none"}', 0
+    if len(rep['status']) < WDA_MIN_GRID:
+        raise _WdaUnread('a grid that does not read')
+    if rep['stray']:
+        raise _WdaUnread('a violation row the reader does not know')
+    # An item written up under a grid row left IN counts (inspectors write
+    # up core items without ticking the row); an item marked OUT with no
+    # entry is a finding too, under its title at its usual tier.
+    entries = list(rep['entries'])
+    out = {k for k, v in rep['status'].items() if v == 'OUT'}
+    cited = {e['item'] for e in entries}
+    for item in sorted(out - cited):
+        usual = fda2013_item_tier(item)
+        entries.append({'level': 'C' if usual in ('priority', 'priority_foundation') else 'NC', 'item': item,
+                        'code': '', 'desc': '', 'insp': '', 'date': '', 'words': '', 'due': ''})
+    levels = []
+    for e in entries:
+        level = _wda_level(e)
+        if not level:
+            raise _WdaUnread('a level the reader does not know')
+        levels.append(level)
+    name, street, town, zip5 = _wda_place(row, rep)
+    if not name or not street or not town:
+        return None, 'no name or address', 0
+    if town.lower() in WDA_COUNTY_DEPT_TOWNS:
+        return None, 'a town its county department inspects', 0
+    base = {
+        'name': name, 'address': street, 'city': town, 'state': 'WY', 'zip': zip5,
+        'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'inspection_type': 'Routine', 'results': '',
+        'source': WDA_SOURCE, 'source_url': url,
+        'source_id': f"wda_{rep['licence'] or make_restaurant_id(name, street, town)}_{day.replace('-', '')}",
+        'metro': '',
+    }
+    kind = institution_kind(name, '', 'WY') or ('childcare' if re.search(r'Child Care', est, re.I) else '')
+    if kind:
+        base['facility_kind'] = kind
+    worst, violations, dropped = {}, [], 0
+    for e, level in zip(entries, levels):
+        if e['item'] not in worst or HNDR_TIER_RANK[level] > HNDR_TIER_RANK[worst[e['item']]]:
+            worst[e['item']] = level
+        text, d = _wda_line(e, rep['cos'], rep['repeat'])
+        dropped += d
+        violations.append([classify_violation(text)[0], level, text])
+    notes = []
+    for n in rep['item_notes']:
+        kept, d = _wda_clean(n['words'], note=True)
+        dropped += d
+        if n['item'] == WDA_SURVEY_ITEM and len(kept.split()) < 4:
+            continue                       # "Yes": the survey's answer
+        if len(re.findall(r'[A-Za-z]{2,}', kept)) >= 3:
+            notes.append(f"{n['item']}: {kept}")
+    comment, d = _wda_clean(' '.join(rep['comments']), note=True)
+    dropped += d
+    if len(re.findall(r'[A-Za-z]{2,}', comment)) >= 3:
+        notes.append(comment)
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    said = ' '.join([comment] + [e['words'] for e in entries])
+    if HNDR_CLOSED_RE.search(said) and not (CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said)):
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        base['results'] = 'Closed'
+    base.update({'risk_score': risk, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv,
+                 'violations': violations + note_lines(notes)})
+    return base, '', dropped
+
+
+def _wda_chunks(start, until):
+    out = []
+    d = datetime.strptime(start, '%Y-%m-%d')
+    end = datetime.strptime(until, '%Y-%m-%d')
+    while d <= end:
+        e = min(d + timedelta(days=WDA_CHUNK_DAYS - 1), end)
+        out.append((d.strftime('%Y-%m-%d'), e.strftime('%Y-%m-%d')))
+        d = e + timedelta(days=1)
+    return out
+
+
+def _wda_job(job, visit_from, limit_reports, state):
+    """Read one chunk of latest-inspection dates: its search (split while it
+    fills WDA_SEARCH_CAP), every result page and the reports of its routine
+    visits from visit_from."""
+    res = {'records': [], 'skipped': collections_Counter(), 'unread': collections_Counter(),
+           'listed': 0, 'reports': 0, 'dropped': 0, 'cut': False, 'failed': '', 'unread_days': []}
+    pending = [job]
+    while pending:
+        a, b = pending.pop(0)
+        if _past_deadline() or (limit_reports and state['reports'] >= limit_reports):
+            res['cut'] = True
+            return res
+        session = _ia_session()
+        try:
+            count, page = _wda_search(session, a, b)
+        except (_WdaUnread, _IaUnread) as e:
+            res['failed'] = f'{a}..{b}: {e}'
+            return res
+        if count >= WDA_SEARCH_CAP:
+            if a == b:
+                res['failed'] = f'{a}: one day fills the search ({count} rows)'
+                return res
+            mid = datetime.strptime(a, '%Y-%m-%d') + (datetime.strptime(b, '%Y-%m-%d')
+                                                       - datetime.strptime(a, '%Y-%m-%d')) / 2
+            pending[:0] = [(a, mid.strftime('%Y-%m-%d')), ((mid + timedelta(days=1)).strftime('%Y-%m-%d'), b)]
+            continue
+        seen, pn = 0, 1
+        while page and count:
+            try:
+                rows = _wda_rows(page)
+            except _WdaUnread as e:
+                res['failed'] = f'{a}..{b} page {pn}: {e}'
+                return res
+            seen += len(rows)
+            fields = _vt_fields(page)
+            for row in rows:
+                if institution_excluded(row['name']) or _tp_institutional(row['name']):
+                    res['skipped']['an excluded institution by name'] += 1
+                    continue
+                for day, typ, btn in row['visits']:
+                    if not day or day < visit_from:
+                        continue
+                    if not typ.lower().startswith('routine'):
+                        res['skipped']['not a routine visit'] += 1
+                        continue
+                    if _past_deadline() or (limit_reports and state['reports'] >= limit_reports):
+                        res['cut'] = True
+                        return res
+                    with state['lock']:
+                        state['reports'] += 1
+                    res['reports'] += 1
+                    data = dict(fields)
+                    data[btn + '.x'], data[btn + '.y'] = '5', '5'
+                    try:
+                        ans = _ia_post(session, data, url=WDA_URL)
+                        mm = re.search(r"window\.open\('([^']+)'", ans)
+                        if not mm:
+                            raise _WdaUnread('the report button opened nothing')
+                        url = WDA_HOST + html_lib.unescape(mm.group(1))
+                        pdf = _ia_post(session, None, url=url, binary=True)
+                    except (_WdaUnread, _IaUnread) as e:
+                        res['unread'][f'download: {e}'] += 1
+                        res['unread_days'].append(day)
+                        continue
+                    try:
+                        record, why, dropped = _wda_record(row, day, _wda_report(pdf), WDA_URL)
+                    except _WdaUnread as e:
+                        res['unread'][str(e)] += 1
+                        continue
+                    except Exception as e:                # a PDF the reader cannot parse
+                        res['unread'][type(e).__name__] += 1
+                        continue
+                    res['dropped'] += dropped
+                    if record:
+                        res['records'].append(record)
+                    else:
+                        res['skipped'][why] += 1
+            if _past_deadline():
+                res['cut'] = True
+                return res
+            nxt = re.search(r"__doPostBack\(&#39;ctl00\$MainContent\$gvInspections&#39;,&#39;(Page\$%d)&#39;\)"
+                            % (pn + 1), page)
+            if not nxt:
+                break
+            data = dict(fields)
+            data['__EVENTTARGET'] = VT_FIELD_PREFIX + 'gvInspections'
+            data['__EVENTARGUMENT'] = nxt.group(1)
+            try:
+                page = _ia_post(session, data, url=WDA_URL)
+            except _IaUnread as e:
+                res['failed'] = f'{a}..{b} page {pn + 1}: {e}'
+                return res
+            pn += 1
+        res['listed'] += seen
+        if seen != count:
+            res['failed'] = f'{a}..{b}: {seen} rows read of {count}'
+            return res
+    return res
+
+
+def fetch_wyoming_ag(since_date=None, limit=None):
+    """
+    Fetch the Wyoming Department of Agriculture's routine retail food
+    inspections (see the section notes). The search filters on each
+    establishment's latest inspection, so the window [start, today] lists
+    every place inspected since start, and their routine visits from start
+    ship (from WDA_HISTORY_START on a history read).
+    """
+    fmt = '%Y-%m-%d'
+    today = datetime.now().strftime(fmt)
+    until = min(_backfill_until('WDA') or today, today)
+    if limit:
+        start = (datetime.now() - timedelta(days=WDA_TEST_DAYS)).strftime(fmt)
+    else:
+        reread = (datetime.now() - timedelta(days=WDA_REREAD_DAYS)).strftime(fmt)
+        start = min(str(since_date)[:10] if since_date else reread, reread)
+        start = max(start, WDA_HISTORY_START)
+    log.info(f"{WDA_GROUP}: fetching (latest inspection {start}..{until}, limit={limit})")
+    _wda_vocab()                           # raises when the word list is missing
+    jobs = _wda_chunks(start, until)
+    state = {'reports': 0, 'lock': threading.Lock()}
+    with ThreadPoolExecutor(max_workers=WDA_WORKERS) as pool:
+        answers = list(pool.map(lambda j: _wda_job(j, start, WDA_TEST_REPORTS if limit else 0, state), jobs))
+    results, skipped, unread, failed, cut = [], collections_Counter(), collections_Counter(), [], 0
+    listed = reports = dropped = 0
+    unread_days = []
+    for res in answers:
+        results.extend(res['records'])
+        skipped.update(res['skipped'])
+        unread.update(res['unread'])
+        unread_days.extend(res['unread_days'])
+        listed += res['listed']
+        reports += res['reports']
+        dropped += res['dropped']
+        cut += res['cut']
+        if res['failed']:
+            failed.append(res['failed'])
+    seen, unique = set(), []
+    for r in sorted(results, key=lambda r: (r['inspection_date'], r['source_id'])):
+        if r['source_id'] in seen:
+            skipped['a report listed twice'] += 1
+            continue
+        seen.add(r['source_id'])
+        unique.append(r)
+    results = unique
+    n_unread = sum(unread.values())
+    log.info(f"{WDA_GROUP}: {len(jobs)} searches, {listed} establishments listed, {reports} routine reports, "
+             f"{len(results)} shipped, {n_unread} unread, {len(failed)} searches failed, {cut} cut")
+    if skipped:
+        log.info(f"{WDA_GROUP}: not shipped: " + '; '.join(f'{n} {why}' for why, n in skipped.most_common(10)))
+    if unread:
+        log.warning(f"{WDA_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in unread.most_common(6)))
+    if dropped:
+        log.info(f"{WDA_GROUP}: {dropped} sentences left out (they may name a person)")
+    for day in sorted(set(unread_days)):
+        _hold_freshness(WDA_SOURCE, day)   # a report that did not download is read again next run
+    if failed:
+        log.warning(f"{WDA_GROUP}: searches that did not read: " + '; '.join(failed[:5]))
+        _hold_freshness(WDA_SOURCE, start, counted=False)
+        _set_group_status(WDA_GROUP, 'error', f'{len(failed)} searches did not read ({failed[0]})')
+    elif n_unread >= WDA_UNREAD_ERROR_MIN and n_unread * 10 > reports:
+        _set_group_status(WDA_GROUP, 'error', f'{n_unread} of {reports} reports did not read')
+    elif cut and not limit:
+        _hold_freshness(WDA_SOURCE, start, counted=False)
+        _set_group_status(WDA_GROUP, 'skipped', f'{cut} searches cut by the deadline')
+    log.info(f"{WDA_GROUP}: {len(results)} inspections (newest {max((r['inspection_date'] for r in results), default='none')})")
     return results
 
 
@@ -68300,6 +68953,7 @@ def main():
             (('maine', 'portlandme'), ME_GROUP, fetch_maine),
             (('vermont', 'burlingtonvt'), VT_GROUP, fetch_vermont),
             (('iowa', 'iowastate'), IA_GROUP, fetch_iowa),
+            (('wyomingstate', 'wyag'), WDA_GROUP, fetch_wyoming_ag),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
