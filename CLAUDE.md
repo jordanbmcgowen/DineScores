@@ -242,6 +242,9 @@ Services District's ratings map, each permit's latest rating, since
 and Tooele County UT (Tooele, Grantsville, Stansbury Park, Erda, Wendover;
 the Health Department's inspection lookup, routine visits since 2024,
 since 2026-12-21)
+and Summit County UT (Park City, Kamas, Coalville, Oakley, Wanship; the
+Health Department's inspection map layer, visits since 2025, since
+2026-12-21)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5758,6 +5761,34 @@ read yet. The ones worth building next:
   whole list is opened each run (about 20 minutes). No point (geocoded),
   `metro` ''. Live sample (60 places since 2025): 115 inspections, A 110,
   B 4, C 1, none unread. Tests: `tests/test_tooele.py`.
+- **Summit County UT's inspection map layer is a Survey123 form: one row
+  per inspection, the county's score and each cited section filed under its
+  tier.** `fetch_summit_ut` (`SUMUT_`, group 'Summit County UT', slugs
+  `summitut` / `parkcity`, Sundays, 2026-12-21) reads the hosted layer behind
+  the Health Department's inspection map (`SUMUT_LAYER`; the web map is the
+  official record link). The layer also holds the inspector's user name and
+  e-mail and the manager's e-mail: only `SUMUT_BASE_FIELDS` and the ITEM
+  fields are ever requested, by POST (the field list is too long for a URL;
+  `_sumut_rows`, checked against the layer's count; dates in the where
+  clause as `timestamp 'YYYY-MM-DD 00:00:00'`). Each row: the inspection
+  time, the establishment as a code of the layer's coded-value list
+  (`_sumut_names`; '(DBA <name>)' gives the trade name; a code missing from
+  the list takes its establishment id's name only where that name is known
+  at the row's house number), street, a hand-typed town (`SUMUT_TOWNS`),
+  the risk category ('Exempt' ships nothing), TOTAL_SCORE (0-100) and, per
+  2017 FDA form item, IN / OUT / N/A with the cited Food Code sections in a
+  field per tier (`ITEMn_P_VIOLATIONS`, `_Pf_`, `_PF_`, `_C_`) and the
+  points taken (`ITEMn_SCORE`: 3 per P, 2 per Pf, 1 per C section). The
+  score ships as the county's (`SOURCE_TIER_SOURCES`) and must equal 100
+  plus the item points, else the row ships nothing; a line is '<item>:
+  <title> (<sections>)' per tier field, the inspector's words for a group
+  of items (`ITEMn_m_NOTES`) joined to the group's first cited line (else a
+  note), NOTES and ADDITIONAL_NOTES as notes, all through Wyoming's name
+  filter. Dates are the Mountain day (`_us_central_date`, the same day in
+  working hours). Rows with no address (about one in ten) ship nothing.
+  Every run re-reads `SUMUT_REREAD_DAYS` (60), history from 2025. First read:
+  827 inspections at 324 places, A 807, B 15, C 5. Tests:
+  `tests/test_summit_ut.py`.
 - **Iowa's SAFHER portal is an Appian site answered as JSON; a facility
   opens with a save request, and a report's observation cells are centred
   on their item number.** `fetch_iowa_safher` (`SFH_`, group 'Iowa

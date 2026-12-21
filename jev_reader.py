@@ -2265,6 +2265,10 @@ SOURCE_TIER_SOURCES = frozenset({
     # Wyoming Department of Agriculture (2026-12-21): each report prints C /
     # NC on each cited item: never re-tiered or re-scored.
     'Wyoming Department of Agriculture',
+    # Summit County UT (2026-12-21): the county's own 0-100 score and the
+    # P / Pf / C field each cited Food Code section is filed under: never
+    # re-tiered or re-scored.
+    'Summit County Health Department (UT)',
     # Corpus Christi-Nueces County: each cited TX-form item carries the
     # district's 3 / 2 / 1 points (priority / priority foundation / core) and
     # its risk_score is the district's published 0-100 score (100 - those

@@ -68498,6 +68498,221 @@ def fetch_tooele(since_date=None, limit=None):
     return results
 
 
+# ---------------------------------------------------------------------------
+# Summit County UT (Park City, Kamas, Coalville, Oakley, Wanship): the
+# Health Department's inspection map layer, one row per inspection with the
+# county's score and the cited items. See the CLAUDE.md invariant.
+# ---------------------------------------------------------------------------
+
+SUMUT_LAYER = ('https://services2.arcgis.com/gyfpgFh2Wj2gglYD/arcgis/rest/services/'
+               'Summit_County_Food_Public_2025/FeatureServer/0')
+SUMUT_PAGE = ('https://summitcounty.maps.arcgis.com/apps/webappviewer/index.html'
+              '?id=b13200855e6a4c2590b13181bd8c5df2')
+SUMUT_GROUP = 'Summit County UT'
+SUMUT_SOURCE = 'Summit County Health Department (UT)'
+SUMUT_UA = 'DineScores/1.0 (+https://dinescores.com)'
+SUMUT_REREAD_DAYS = 60
+SUMUT_HISTORY_START = '2025-01-01'
+SUMUT_MIN_ESTABLISHMENTS = 300         # names in the layer's list (733 on 2026-12-21)
+# Only these fields are asked for: the layer also holds the inspector's user
+# name and e-mail and the manager's e-mail, which are never requested.
+SUMUT_BASE_FIELDS = ('objectid', 'INSP_START', 'ESTABLISHMENT', 'ADDRESS', 'CTYZIP', 'RISKCAT', 'TOTAL_SCORE',
+                     'NOTES', 'ADDITIONAL_NOTES')
+SUMUT_TIER_FIELDS = (('_P_VIOLATIONS', 'priority'), ('_PF_VIOLATIONS', 'priority_foundation'),
+                     ('_Pf_VIOLATIONS', 'priority_foundation'), ('_C_VIOLATIONS', 'core'))
+SUMUT_TOWNS = {'park city': 'Park City', 'kamas': 'Kamas', 'coalville': 'Coalville', 'oakley': 'Oakley',
+               'wanship': 'Wanship', 'peoa': 'Peoa', 'francis': 'Francis', 'henefer': 'Henefer',
+               'echo': 'Echo', 'woodland': 'Woodland', 'hoytsville': 'Hoytsville', 'marion': 'Marion'}
+
+
+def _sumut_get(params):
+    r = requests.get(SUMUT_LAYER + ('/query' if params else ''), params=dict(params or {}, f='json'),
+                     headers={'User-Agent': SUMUT_UA}, timeout=120)
+    if r.status_code in (401, 403):
+        raise RuntimeError(f'{SUMUT_GROUP}: HTTP {r.status_code}')
+    data = r.json()
+    if 'error' in data:
+        raise RuntimeError(f"{SUMUT_GROUP}: ArcGIS error: {data['error'].get('message')}")
+    return data
+
+
+def _sumut_rows(where, fields):
+    """Every row matching `where`, paged by POST (the field list is too long
+    for a URL), checked against the layer's own count."""
+    hdr = {'User-Agent': SUMUT_UA}
+    count = requests.post(SUMUT_LAYER + '/query', data={'where': where, 'returnCountOnly': 'true', 'f': 'json'},
+                          headers=hdr, timeout=120).json().get('count')
+    rows, offset = [], 0
+    while True:
+        data = requests.post(SUMUT_LAYER + '/query', headers=hdr, timeout=180, data={
+            'where': where, 'outFields': ','.join(fields), 'returnGeometry': 'false', 'orderByFields': 'objectid',
+            'resultOffset': offset, 'resultRecordCount': 1000, 'f': 'json'}).json()
+        if 'error' in data:
+            raise RuntimeError(f"{SUMUT_GROUP}: ArcGIS error: {data['error'].get('message')}")
+        feats = data.get('features') or []
+        rows += feats
+        if not feats or not data.get('exceededTransferLimit'):
+            break
+        offset += len(feats)
+    if not isinstance(count, int) or len(rows) != count:
+        raise RuntimeError(f'{SUMUT_GROUP}: read {len(rows)} rows of {count}')
+    return rows
+
+
+def _sumut_names(meta):
+    """{code: establishment name} from the layer's coded-value domain."""
+    for f in meta.get('fields') or []:
+        if f.get('name') == 'ESTABLISHMENT':
+            return {c['code']: c['name'] for c in ((f.get('domain') or {}).get('codedValues') or [])}
+    return {}
+
+
+def _sumut_item_fields(meta):
+    return [f['name'] for f in meta.get('fields') or [] if f['name'].startswith('ITEM')]
+
+
+def _sumut_house(street):
+    m = re.match(r'\s*(\d+)', street or '')
+    return m.group(1) if m else ''
+
+
+def _sumut_name(a, names, houses):
+    """The establishment's name: its code's in the layer's list, else its
+    establishment id's, which the list also names (they agree on 882 of 902
+    rows that carry both), taken only where that name is already known at
+    the row's house number."""
+    name = names.get(a.get('ESTABLISHMENT') or '')
+    if name:
+        return name
+    alt = names.get(a.get('ESTABLISHMENTID') or '')
+    if alt and _sumut_house(a.get('ADDRESS')) in houses.get(alt, ()):
+        return alt
+    return ''
+
+
+def _sumut_record(a, names, start, until, houses=None):
+    """(record, '') or (None, why) of one row."""
+    day = _us_central_date(a.get('INSP_START'))         # the inspection's local day (Mountain time)
+    if not day or day < start or day > until:
+        return None, 'outside the window'
+    score = a.get('TOTAL_SCORE')
+    if not isinstance(score, int):
+        return None, 'no score'
+    if (a.get('RISKCAT') or '').strip().lower() == 'exempt':
+        return None, 'an exempt permit'
+    points = 0
+    for k, v in a.items():
+        if re.fullmatch(r'ITEM\d+_SCORE', k) and str(v or '').strip():
+            try:
+                points += int(str(v).strip())
+            except ValueError:
+                return None, 'an item score that does not read'
+    if 100 + points != score:
+        return None, 'item scores do not add up to the score'
+    name = ' '.join(str(_sumut_name(a, names, houses or {})).split())
+    m = re.search(r'\(DBA\s+(.+?)\)\s*$', name, re.I)
+    if m:
+        name = m.group(1)
+    street = ' '.join(str(a.get('ADDRESS') or '').split()).rstrip(' ,')
+    town = SUMUT_TOWNS.get(re.sub(r',?\s*ut\.?$', '', ' '.join(str(a.get('CTYZIP') or '').lower().split())))
+    if not name or not street or not town or not re.match(r'\d', street):
+        return None, 'no name, street or town'
+    if institution_excluded(name) or _tp_institutional(name):
+        return None, 'an excluded institution by name'
+    violations, cited = [], {}
+    for k in sorted(a, key=lambda x: [int(n) for n in re.findall(r'\d+', x)] or [0]):
+        m = re.fullmatch(r'ITEM(\d+)', k)
+        if not m or str(a.get(k) or '').upper() != 'OUT':
+            continue
+        item = int(m.group(1))
+        for suffix, tier in SUMUT_TIER_FIELDS:
+            codes = str(a.get(f'ITEM{item}{suffix}') or '').strip()
+            if not codes:
+                continue
+            title = TIPP_SAFE_TITLES.get(item) or TIPP_FORM_TITLES.get(item) or f'Item {item}'
+            cited[item] = len(violations)
+            violations.append([None, tier, f"{item}: {title} ({codes.replace(',', ', ')})"])
+    # The inspector's words come per group of items ('ITEM9_9_10_NOTES'):
+    # they join the first cited item of the group, else ship as a note.
+    notes = []
+    for k in sorted(a):
+        m = re.fullmatch(r'ITEM(\d+)((?:_\d+)*)_?NOTES', k)
+        words, _d = _wda_clean(str(a.get(k) or ''))
+        if not m or len(re.findall(r'[A-Za-z]{2,}', words)) < 3:
+            continue
+        group = [int(m.group(1))] + [int(n) for n in re.findall(r'\d+', m.group(2))]
+        hit = [cited[i] for i in group if i in cited]
+        if hit:
+            v = violations[min(hit)]
+            v[2] = f"{v[2]}. {words}"[:LINE_TEXT_MAX]
+        else:
+            notes.append(words)
+    for key in ('NOTES', 'ADDITIONAL_NOTES'):
+        words, _d = _wda_clean(str(a.get(key) or ''), note=True)
+        if len(re.findall(r'[A-Za-z]{2,}', words)) >= 3:
+            notes.append(words)
+    for v in violations:
+        v[0] = classify_violation(v[2])[0]
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    pfv = sum(1 for v in violations if v[1] == 'priority_foundation')
+    cv = len(violations) - pv - pfv
+    rec = {
+        'name': _dvs_case(name) if not re.search(r'[a-z]', name) else name,
+        'address': _tp_title(street.upper()) if (street.isupper() or street.islower()) else street,
+        'city': town, 'state': 'UT', 'zip': '',
+        'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': score,
+        'risk_score': max(0, min(100, score)), 'priority_violations': pv, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(violations), 'violations': violations + note_lines(notes),
+        'inspection_type': 'Inspection', 'results': '', 'source': SUMUT_SOURCE, 'source_url': SUMUT_PAGE,
+        'source_id': f"sumut_{a.get('objectid')}", 'metro': '',
+    }
+    kind = institution_kind(rec['name'], '', 'UT')
+    if kind:
+        rec['facility_kind'] = kind
+    return rec, ''
+
+
+def fetch_summit_ut(since_date=None, limit=None):
+    """
+    Fetch Summit County UT's inspections from the Health Department's map
+    layer (see the section notes): the rows dated in the window, the
+    county's score as published.
+    """
+    fmt = '%Y-%m-%d'
+    today = datetime.now().strftime(fmt)
+    until = min(_backfill_until('SUMUT') or today, today)
+    reread = (datetime.now() - timedelta(days=SUMUT_REREAD_DAYS)).strftime(fmt)
+    start = max(min(str(since_date)[:10] if since_date else reread, reread), SUMUT_HISTORY_START)
+    log.info(f"{SUMUT_GROUP}: fetching ({start}..{until}, limit={limit})")
+    meta = _sumut_get(None)
+    names = _sumut_names(meta)
+    if len(names) < SUMUT_MIN_ESTABLISHMENTS:
+        raise RuntimeError(f'{SUMUT_GROUP}: the layer names {len(names)} establishments')
+    fields = list(SUMUT_BASE_FIELDS) + _sumut_item_fields(meta)
+    since = (datetime.strptime(start, fmt) - timedelta(days=1)).strftime(fmt)
+    rows = _sumut_rows(f"INSP_START >= timestamp '{since} 00:00:00'", fields)
+    houses = defaultdict(set)
+    for f in rows:
+        a = f.get('attributes') or {}
+        if a.get('ESTABLISHMENT') in names:
+            houses[names[a['ESTABLISHMENT']]].add(_sumut_house(a.get('ADDRESS')))
+    results, skipped = [], collections_Counter()
+    for f in rows:
+        rec, why = _sumut_record(f.get('attributes') or {}, names, start, until, houses)
+        if rec:
+            results.append(rec)
+        elif why != 'outside the window':
+            skipped[why] += 1
+    if limit:
+        results = results[:limit]
+    log.info(f"{SUMUT_GROUP}: {len(rows)} rows, {len(results)} inspections")
+    if skipped:
+        log.info(f"{SUMUT_GROUP}: not shipped: " + '; '.join(f'{n} {w}' for w, n in skipped.most_common(8)))
+        if skipped['item scores do not add up to the score'] >= 10:
+            _set_group_status(SUMUT_GROUP, 'error', 'item scores that do not add up to the score')
+    return results
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -70843,6 +71058,7 @@ def main():
             (('mohave', 'kingman', 'lakehavasu'), MOH_GROUP, fetch_mohave),
             (('yuma', 'yumacounty'), YUM_GROUP, fetch_yuma),
             (('tooele', 'tooelecounty'), TOO_GROUP, fetch_tooele),
+            (('summitut', 'parkcity'), SUMUT_GROUP, fetch_summit_ut),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
