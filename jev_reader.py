@@ -1936,6 +1936,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # report's citation takes its form item's usual tier, in the fetcher),
     # each form item and section once at its most severe, 100 - 5P - 2PF - C.
     'Floyd County Health Department (IN)',
+    # Adair County MO (2026-12-21): no score published; the department's
+    # Critical / Non-Critical heading on each line (priority / core), each
+    # Food Code section once, 100 - 5P - C.
+    'Adair County MO Health Department',
     # Iowa (2026-12-14): the state's old site (frozen 2026-10-14) publishes
     # no score; the P / PF / C each report prints on each cited provision,
     # each item and section once at its most severe, 100 - 5P - 2PF - C.
@@ -2241,6 +2245,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Floyd County IN (2026-12-14): the county prints P / PF / Core on each
     # citation of its report PDF: never re-tiered or re-scored.
     'Floyd County Health Department (IN)',
+    # Adair County MO (2026-12-21): the department's Critical /
+    # Non-Critical heading: never re-tiered or re-scored.
+    'Adair County MO Health Department',
     # Iowa (2026-12-14): each report prints P / PF / C on each cited
     # provision: never re-tiered or re-scored.
     'Iowa Department of Inspections, Appeals, and Licensing',

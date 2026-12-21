@@ -219,6 +219,8 @@ City and every county; the state's old inspection site, frozen at
 and Kitsap County WA (Bremerton, Silverdale, Port Orchard, Poulsbo,
 Bainbridge Island, Kingston; Kitsap Public Health District's own score
 pages, visits since 2024, since 2026-12-14)
+and Adair County MO (Kirksville, Novinger, Brashear; the Health
+Department's own pages, visits since 2021, since 2026-12-21)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5676,6 +5678,38 @@ read yet. The ones worth building next:
   (2024-01-01). Trial over 405 places (2026-12-14): 1,686 inspections, A
   1,212, B 133, C 160, F 181 (Washington's points are harsh, as in King
   County). Tests: `tests/test_kitsap.py` (made-up pages).
+- **Adair County MO (Kirksville) posts a page per establishment with every
+  visit; its Critical / Non-Critical headings are the tiers.** `fetch_adair`
+  (`ADR_`, group 'Adair County MO', slugs `adair` / `kirksville`, Sundays,
+  2026-12-21) reads the Health Department's Restaurant Inspections page
+  (adair.lphamo.org/environmental-services/restaurant-inspections/, no
+  robots.txt; the only Missouri county on lphamo.org) for its links to
+  `/inspection-results/<slug>/` (149; under `ADR_MIN_PAGES`, 100, raises),
+  then every page each run (two workers, half a second apart). A page is
+  a header ('<name>', street, 'Town, MO zip'; the phone under it is never
+  read) and an accordion per visit labelled 'M/D/YY - <type>', each panel
+  'Critical Items' and 'Non-Critical Items' lists of '<Food Code section>
+  <the inspector's words>' or 'None'. No score is published: critical is
+  priority and non-critical core, each section once at its most severe,
+  100 - 5P - C (`SOURCE_TIER_SCORE_SOURCES`); a county ordinance line
+  (food handler cards) is core and ships as 'County ordinance: ...'.
+  Routine visits ship; follow-ups, complaints and pre-opening visits do
+  not. A label with a date and no type ('3/9/23', or the date typed twice)
+  is a routine visit (Jordan: keep a fully graded visit with no type); an
+  empty label is skipped. A page whose header or a label does not read is
+  unread and holds the window (`page:<slug>`); `ADR_UNREAD_ERROR_MIN` (15)
+  turn the group red. Only `ADR_TOWNS` (Kirksville, Novinger, Brashear,
+  Greentop, Gibbs) ship: a vendor based elsewhere is skipped. Fuel and
+  convenience stores, a cinema, the pool's and fair's concessions, lodges,
+  the detention centre and a meal ministry go by name
+  (`ADR_EXCLUDED_NAME_RE`, then the Indiana rules); schools, child care,
+  care homes (`ADR_KINDS` for three whose names do not say), senior
+  centres and the hospital ship tagged. No point (geocoded), `metro` ''.
+  Every run re-reads `ADR_REREAD_DAYS` (45), history from
+  `ADR_HISTORY_START` (2021-01-01). Local read of every page (2026-12-21):
+  848 routine inspections, A 779, B 65, C 4; 197 school, child care, care,
+  senior or hospital kitchens. Tests: `tests/test_adair.py` (made-up
+  places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx
