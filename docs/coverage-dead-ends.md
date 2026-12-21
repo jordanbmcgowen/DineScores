@@ -14,7 +14,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | --- | --- | --- | --- |
 | Spokane County WA (SRHD) | Only public data is one PDF of violations (`assets.srhd.org/.../FoodReportWebsite.pdf`), last updated 2026-01-21 (covers 2025); its font has no text map, so dates need glyph decoding. Full reports by records request only. | 2026-12-11 | 2027-01-11 |
 | Coeur d'Alene / Panhandle Health District ID | `www2.phd1.idaho.gov/Foodsearch/foodsearch.asp` holds inspections July 2016 to spring 2022 only; nothing newer online. | 2026-12-11 | 2027-03-11 |
-| Kansas statewide (KDA) | Search, map and export behind reCAPTCHA v3. Needs a data request (Jordan's call). | 2026-12-07 | 2027-03-07 |
+| Kansas statewide (KDA) | The new portal (inspections from 2026-07-06) is behind reCAPTCHA v3: never worked around. The OLD search (foodsafety.kda.ks.gov/FoodSafety/Web/Inspection/PublicInspectionSearch.aspx, the vendor site Iowa, Vermont and Wyoming use) still holds Aug 2015 to 2026-07-05, frozen like Iowa's old site: a strong candidate for a one-time history load with the Iowa reader. It answers 502 through this cloud container's proxy; try it from a GitHub runner first. | 2026-12-21 | 2026-12-28 |
 | Boise / Central District Health ID | Moved to Accela Citizen Access (`aca-prod.accela.com/CDH`); sampled food permits showed no completed inspections. | 2026-12-06 | 2027-02-06 |
 | South Central District ID (PHD5) | Hedgehog portal whose checklists list cited items only, with no count or flag: a clean visit can't be told from an unpublished one. | 2026-12-03 | 2027-03-03 |
 | Idaho North Central (Lewiston, Moscow) | Tyler site ignores its date filter; newest visit seen 2026-06. | 2026-12-03 | 2027-01-03 |
