@@ -173,6 +173,11 @@ jobs:
           probe "Waco ArcGIS view" 'https://services2.arcgis.com/oUXiR7ziAPAzGw6X/arcgis/rest/services/foodScoresView/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json'
           probe "Garland MapServer" 'https://maps2.garlandtx.gov/server2/rest/services/Health/Restaurant_Scores/MapServer/4?f=json'
           probe "Corpus Christi InspectHub" 'https://app.inspecthub.com/public/remote.cfm'
+          # Kansas's old KDA search (2015 to 2026-07-05), the vendor site Iowa
+          # reads; asked with the honest crawler agent Iowa's reader uses.
+          KSUA='Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+          code=$(curl -s -o ks_body.txt -w '%{http_code}' --max-time 60 -A "$KSUA" 'https://foodsafety.kda.ks.gov/FoodSafety/Web/Inspection/PublicInspectionSearch.aspx' || echo curl-error)
+          echo "Kansas old KDA search: HTTP $code | $(grep -o '<title>[^<]*' ks_body.txt | head -1) | captcha mentions: $(grep -ci captcha ks_body.txt || true) | viewstate: $(grep -c __VIEWSTATE ks_body.txt || true)"
           probe "Abilene EnerGov" 'https://cityofabilenetx-energovweb.tylerhost.net/apps/civic-access-public/'
           probe "Wichita Falls Hedgerow portal" 'https://wfeh-portal.hedgerowsoftware.com/'
           probe "Paragon Inspections Online (Missoula)" 'https://www.inspectionsonline.us/foodsafety/mtmissoulamissoula/search.htm'
