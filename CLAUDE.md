@@ -233,6 +233,12 @@ Department's list of each place's latest visit, since 2026-12-21)
 and Stone County MO (Kimberling City, Branson West, Reeds Spring, Galena,
 Blue Eye, Crane; the Health Department's monthly inspection PDFs, routine
 visits since July 2024, since 2026-12-21)
+and Mohave County AZ (Kingman, Lake Havasu City, Bullhead City, Fort
+Mohave, Golden Valley, Colorado City; the Department of Public Health's
+monthly rating lists, ratings only, since 2026-12-21)
+and Yuma County AZ (Yuma, San Luis, Somerton, Wellton; the Public Health
+Services District's ratings map, each permit's latest rating, since
+2026-12-21)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5650,6 +5656,66 @@ read yet. The ones worth building next:
   a name; it now takes both words, and `_hndr_named` drops a note sentence
   that still holds 'staff <Name>'. Tests: `tests/test_floyd.py` (PDFs built in
   the form's layout, made-up places and people).
+- **Mohave County AZ publishes a rating per inspection in a monthly PDF
+  list; a rating is graded at the middle of its band.** `fetch_mohave`
+  (`MOH_`, group 'Mohave County AZ', slugs `mohave` / `kingman` /
+  `lakehavasu`, Sundays, 2026-12-21) reads the Department of Public
+  Health's Food Safety Inspection Reports page (mohave.gov; robots.txt
+  keeps crawlers out of /bin/, /config/, /umbraco/ and the like only) for
+  the links 'food-safety-inspections_<YYYY>-<MM>-<mon>.pdf' (one a month
+  since January 2025; under `MOH_MIN_LINKS` raises), then every list whose
+  month reaches the window, never later than `MOH_REREAD_DAYS` (75) ago.
+  A list is three areas ('KINGMAN & NORTH STRIP AREA', 'BULLHEAD CITY
+  AREA', 'LAKE HAVASU CITY AREA'), each a table of inspection date,
+  rating (headed 'Status' before September 2025), establishment, address
+  and permit description, cells wrapping to lines below; the fonts are
+  Type0 with their descendant font inline, read with Corinth's `_cor_lines`,
+  and the columns come from each header row (`_moh_rows`). No score or
+  finding is published: Jordan's decision of 2026-12-14 grades Excellent
+  95, Satisfactory 85, Needs Improvement 75, Unacceptable 65
+  (`MOH_RATING_SCORE`, the letter rule's band middles), 'Closed' at 65 as
+  every closure, `original_score` None, `results` 'Rating <word>'; 'N/A'
+  (packaged retail, follow-ups), 'Scheduled' and 'UnSelected' rows ship
+  nothing. Permits: food service types I-III, bars and lounges, bakeries,
+  school main kitchens (tagged school) and day care / nursing home / senior
+  kitchens (tagged by name) ship; mobile units and peddlers, retail and
+  packaged food, satellites, concessions, drink dispensers, meat markets
+  and caterers do not (`MOH_SKIP_RE`; a word wrapped mid-word, 'CONFECTIONAR
+  Y', is joined, never 'TYPE I'). The visit type names the permit kind
+  (`_moh_kind_label`), so a restaurant's food and bar permits inspected the
+  same day are two reports and the worse grades the day. The town is the
+  ZIP's (`MOH_ZIP_TOWNS`, typed towns in `MOH_TOWN_WORDS`: 'LHC', 'BHC', 'GV'
+  ...; Beaver Dam shares Littlefield's ZIP and is read as typed); an
+  address with no town takes the town of the same name and house number on
+  another row, else its area's one town (Bullhead City, Lake Havasu City),
+  else ships nothing; P.O. boxes ship nothing. A list that does not
+  download or holds under `MOH_MIN_ROWS` rated rows holds its month and
+  turns the group red. No point (geocoded), `metro` ''. First read
+  (2026-12-21, January 2025 to October 2026): 4,037 inspections at about
+  2,400 places, A 2,100, B 1,278, C 654, F 5. Tests: `tests/test_mohave.py`.
+- **Yuma County AZ's ratings layer keeps each permit's latest rating;
+  the permit number's letter is its class.** `fetch_yuma` (`YUM_`, group
+  'Yuma County AZ', slugs `yuma` / `yumacounty`, Sundays, 2026-12-21) reads
+  the layer behind the Public Health Services District's Restaurant Ratings
+  app (`YUM_LAYER`, the county's own ArcGIS server; the app is the official
+  record link): one row per permit (1,090 on 2026-12-21; under
+  `YUM_MIN_ROWS` raises) with its code, name, street, town, the date of its
+  latest inspection (noon Arizona time, stored as 19:00 UTC) and a rating,
+  E / S / N / U (a few spelled 'E=EXCELLENT'), or NIO (not in operation,
+  ships nothing). Read in ONE query checked against the layer's count: the
+  server fails any `resultOffset` query (`_yum_layer`). Ratings are graded at
+  their band middle like Mohave's (Jordan's decision of 2026-12-14: 95 / 85 /
+  75 / 65), no lines. The code's first letter is the permit class
+  (`YUM_SHIP_CLASSES`): E eating and drinking, B a store's bakery, G a school
+  (tagged school), K care homes and senior kitchens (tagged by name), F
+  preschools and child care (tagged childcare) ship; R retail, M markets,
+  D distributors, I and P stands and events, A and C others ship nothing.
+  Foothills is filed under Yuma (its postal town); a town typed after the
+  street ('... SOM') is cut. The whole layer is read every run and rows
+  dated in the window ship, never later than `YUM_REREAD_DAYS` (90) ago, so
+  history builds from the runs (the layer reaches back to 2024-04 only for
+  permits not inspected since). No ZIP or point (geocoded), `metro` ''. First
+  read: 784 inspections, A 510, B 222, C 49, F 3. Tests: `tests/test_yuma.py`.
 - **Iowa's SAFHER portal is an Appian site answered as JSON; a facility
   opens with a save request, and a report's observation cells are centred
   on their item number.** `fetch_iowa_safher` (`SFH_`, group 'Iowa
