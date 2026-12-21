@@ -227,6 +227,8 @@ and the rest of Wyoming (Laramie, Cody, Rawlins, Gillette, Riverton,
 Lander, Sheridan, Powell, Evanston and every town outside the Cheyenne,
 Casper and Jackson county departments; the Department of Agriculture's
 report PDFs, routine visits since 2025, since 2026-12-21)
+and Laclede County MO (Lebanon, Conway, Richland; the Health
+Department's list of each place's latest visit, since 2026-12-21)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5813,6 +5815,38 @@ read yet. The ones worth building next:
   every month (2026-12-21): 501 routine inspections at 347 places, A 383, B
   77, C 30, F 11 (by score: some visits list a dozen priority items); 57
   school kitchens. Tests: `tests/test_polk.py` (made-up places).
+- **Laclede County MO (Lebanon) lists each place's latest visit on one
+  page; history builds from the runs.** `fetch_laclede_mo` (`LCL_`, group
+  'Laclede County MO', slugs `lacledemo` / `lebanonmo`, Sundays,
+  2026-12-21) reads the Health Department's Food Establishments page
+  (lacledecountyhealth.com/environmental-services/food-establishments/,
+  no robots.txt) from its "Restaurants" heading: a paragraph per place,
+  the name in bold, the address typed by hand, the date of its LATEST
+  visit, the visit type and 'Critical Items:' / 'Non-Critical Items:',
+  each '0' or numbered findings '(1) ... (2) ...'. A store's departments
+  are written 'Deli - Routine Critical Items: ...' in one paragraph and
+  ship as the store with the department in the visit type ('Routine
+  (Deli)'); a town that runs into a department's name gives its words back
+  to the address. Text is flattened before reading: lines run together,
+  dates are typed '09/11 /2025', a name continues on the address line (its
+  words before the house number join the name). No score is published:
+  critical is priority and non-critical core, 100 - 5P - C
+  (`SOURCE_TIER_SCORE_SOURCES`). Routine visits only (temporary event
+  stands and pre-opening visits ship nothing). Only `LCL_TOWNS` (Lebanon,
+  Conway, Richland, Phillipsburg, Stoutland, Falcon, Eldridge, Lynchburg)
+  ship, each with its ZIP: vendors based elsewhere (about 100 rows) and
+  P.O. / HC boxes do not. Trucks, shaved ice and kettle corn stands,
+  concessions, lodges, camps, the jail and stores with no kitchen go by
+  name (`LCL_EXCLUDED_NAME_RE`, then the Indiana rules); schools, senior
+  centres and the hospital ship tagged. The page is read whole every run
+  and visits of the last `LCL_REREAD_DAYS` (400) ship, from
+  `LCL_HISTORY_START` (2024-01-01); nothing is held. Under
+  `LCL_MIN_ENTRIES` (200) paragraphs raises; a refused page is 'blocked'.
+  No point (geocoded), `metro` ''. First read (2026-12-21): 386
+  paragraphs, 145 routine inspections at about 140 places, all A (the
+  county cites few items: 33 visits with any). Lincoln County MO
+  (lchdmo.org) asks AI crawlers to stay out in its robots.txt: not read.
+  Tests: `tests/test_laclede.py` (made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

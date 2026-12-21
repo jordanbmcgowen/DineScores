@@ -159,6 +159,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | St. Charles MO, Jefferson County MO | citizenserve reports behind reCAPTCHA. | 2026-12-06 | 2027-06-06 |
 | Jefferson City MO | Laserfiche Cloud portal (portal.laserfiche.com, repo r-49e9e584, folder 280353): one "Violation Report" a month, about 36 routine inspections with each finding's PRIORITY / CORE tier, clean visits listed too. The page-text service answers, but the folder listing that names each month's document sits behind a Cloudflare challenge (403 "Just a moment" from a cloud container and from all three GitHub runner types, 2026-12-12), and so does the PDF download. Never worked around; ask the city for a direct link or a feed. | 2026-12-12 | 2027-01-12 |
 | Independence MO | Nothing online. | 2026-12-03 | 2027-06-03 |
+| Lincoln County MO (Troy) | The Health Department's site (lchdmo.org) posts inspections, but its robots.txt names AI crawlers (ClaudeBot, GPTBot) to stay out. Owner decision; nothing fetched past robots.txt. | 2026-12-21 | 2027-06-21 |
 | Minnesota outside Minneapolis and Bloomington | Nothing published. | 2026-12-03 | 2027-06-03 |
 | Allegheny County / Pittsburgh PA | Placards only (WPRDC), no score or lines, last updated 2026-08. | 2026-12-03 | 2027-03-03 |
 | Allen County IN (Fort Wayne) | Cloudflare 403. | 2026-12-03 | 2027-03-03 |
