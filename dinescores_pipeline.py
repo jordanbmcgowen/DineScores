@@ -55920,6 +55920,298 @@ def fetch_polk_mo(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── LACLEDE COUNTY MO (the Health Department's food establishment list) ────
+# The Laclede County Health Department (Lebanon, Conway, Richland,
+# Phillipsburg, Stoutland, Falcon, Eldridge) posts one page listing every
+# food establishment with its LATEST inspection (lacledecountyhealth.com,
+# a WordPress site whose robots.txt keeps crawlers out of /wp-admin/ only):
+# a paragraph per place with its name in bold, the street and town, the
+# date, the visit type (Routine, Temporary, Pre-Opening) and 'Critical
+# Items:' and 'Non-Critical Items:', each '0' or the inspector's numbered
+# findings, '(1) <words> (2) <words>'. Typed by hand: lines run together, a
+# store's departments sit in one paragraph ('Deli - Routine Critical Items:
+# ...') or a paragraph each ('King Cash Saver - Deli'), and a later
+# follow-up or complaint is written after the findings ('Follow Up from
+# 9/15/26 ...'). The page is a snapshot: history builds from the runs. No
+# score is published: each numbered finding is one violation, critical
+# priority and non-critical core, 100 - 5P - C.
+LCL_GROUP = 'Laclede County MO'
+LCL_SOURCE = 'Laclede County Health Department (MO)'
+LCL_PAGE_URL = 'https://lacledecountyhealth.com/environmental-services/food-establishments/'
+LCL_HISTORY_START = '2024-01-01'
+LCL_REREAD_DAYS = 400
+LCL_TIMEOUT = 60
+LCL_TRIES = 3
+LCL_MIN_ENTRIES = 200
+# The county's towns and their ZIPs; keys are lower case with no spaces.
+LCL_TOWNS = {'lebanon': ('Lebanon', '65536'), 'conway': ('Conway', '65632'),
+             'richland': ('Richland', '65556'), 'phillipsburg': ('Phillipsburg', '65722'),
+             'stoutland': ('Stoutland', '65567'), 'falcon': ('Falcon', '65470'),
+             'eldridge': ('Eldridge', '65463'), 'lynchburg': ('Lynchburg', '65543')}
+LCL_PARA_RE = re.compile(r'<p\b[^>]*>(.*?)</p>', re.S)
+LCL_BOLD_RE = re.compile(r'<strong>(.*?)</strong>', re.S)
+LCL_DATE_RE = re.compile(r'\b(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})\b')
+LCL_SEGMENT_RE = re.compile(
+    r'(?:\b([A-Z][A-Za-z ]{1,20}?)\s+-\s+)?(Routine|Temporary|Pre-?\s?Opening)?(?:\s*\(([^)]{1,20})\))?\s*'
+    r'Critical\s+Items?\s*:?(.*?)Non[- ]?Critical\s+Items?\s*:?(.*?)'
+    r'(?=(?:\b[A-Z][A-Za-z ]{1,20}?\s+-\s+)?(?:Routine|Temporary|Pre-?\s?Opening)\b|$)', re.S | re.I)
+LCL_LABEL_RE = re.compile(r'(?:\b([A-Z][A-Za-z ]{1,20}?)\s+-\s+)?(Routine|Temporary|Pre-?\s?Opening)'
+                          r'(?:\s*\(([^)]{1,20})\))?\s*$', re.I)
+LCL_TAIL_RE = re.compile(r'\s*(?:\d{1,2}\s*/\s*\d{1,2}\s*/\s*\d{2,4}|Follow[- ]?Up\b|Complaint\b).*$', re.S | re.I)
+LCL_ITEM_RE = re.compile(r'\((\d{1,2})\)\s*(.*?)(?=\(\d{1,2}\)|$)', re.S)
+LCL_STREET_RE = re.compile(r'^(.*?\D)\s+(\d+\s+\S.*,\s*[A-Za-z .]+)$')
+LCL_DEPT_RE = re.compile(r'\s+-\s+(Deli|Bakery|Meat Cutting|Meat|Grocery|Produce)$', re.I)
+LCL_EXCLUDED_NAME_RE = re.compile(
+    r"\bTruck\b|Shaved Ice|Kettle Corn|Concession|Speedway|\bShriners?\b|\bLodge\b|\bVFW\b|"
+    r"American Legion|\bCamp\b|Salvation Army|\bJail\b|Stockyard|Cattle|Meat Processing|"
+    r"Ollies|Dollar General|\bKOA\b|Resort", re.I)
+
+
+class _LclBlocked(Exception):
+    pass
+
+
+def _lcl_get(url):
+    last = None
+    for attempt in range(LCL_TRIES):
+        if attempt:
+            time.sleep(5 * attempt)
+        try:
+            r = requests.get(url, timeout=LCL_TIMEOUT, headers={'User-Agent': NOMINATIM_USER_AGENT})
+        except requests.RequestException as e:
+            last = e
+            continue
+        if r.status_code in (401, 403):
+            raise _LclBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 200 and r.text:
+            return r.text
+        last = RuntimeError(f'HTTP {r.status_code}')
+    raise RuntimeError(f'{url}: {last}')
+
+
+def _lcl_text(s):
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', s or ''))
+    t = (t.replace('’', "'").replace('‘', "'").replace('–', '-').replace('—', '-')
+         .replace('\xa0', ' ').replace('\u200b', ''))
+    return ' '.join(t.split())
+
+
+def _lcl_entries(page):
+    """[(name, rest)] of every paragraph that carries 'Critical Items'."""
+    i = page.find('id="restaurants"')
+    if i < 0:
+        raise ValueError('the inspection list heading is gone')
+    out = []
+    for para in LCL_PARA_RE.findall(page[i:]):
+        if not re.search(r'Critical\s+Items?', _lcl_text(para), re.I):
+            continue
+        lines = [_lcl_text(x) for x in re.split(r'<br\s*/?>', para)]
+        lines = [x for x in lines if x]
+        if not lines:
+            continue
+        bold = LCL_BOLD_RE.search(para)
+        name = _lcl_text(bold.group(1)) if bold else lines[0]
+        first = lines[0]
+        if name and first.startswith(name):
+            rest = (first[len(name):] + ' ' + ' '.join(lines[1:])).strip()
+        else:
+            m = LCL_STREET_RE.match(first)
+            if m:
+                name, rest = m.group(1), (m.group(2) + ' ' + ' '.join(lines[1:])).strip()
+            else:
+                name, rest = first, ' '.join(lines[1:])
+        out.append((name.strip(), rest))
+    return out
+
+
+def _lcl_items(text):
+    """The numbered findings of one cell, each once ([] for '0' / '(0)')."""
+    t = LCL_TAIL_RE.sub('', text or '').strip()
+    out, seen = [], set()
+    for _n, words in LCL_ITEM_RE.findall(t):
+        words = words.strip(' .;')
+        if not words or words == '0' or not re.search(r'[A-Za-z]', words):
+            continue
+        if words.lower() not in seen:
+            seen.add(words.lower())
+            out.append(words[0].upper() + words[1:] + '.')
+    return out
+
+
+def _lcl_place(address):
+    """(street, town, zip, words) of a typed address in the county, else a
+    reason; words are a name's end typed after the bold ('Eagle Stop' +
+    'Richland 701 W. Washington')."""
+    a = re.sub(r',?\s*(?:MO|Missouri)\.?$', '', (address or '').strip(' ,.'), flags=re.I)
+    if not a or re.match(r'^(?:P\.?\s*O\.?|HC\s*\d+|R\.?R\.?\s*\d+)\s*Box', a, re.I):
+        return 'no street (a P.O. box)'
+    town = None
+    if ',' in a:
+        street, town_raw = a.rsplit(',', 1)
+        town = LCL_TOWNS.get(re.sub(r'[^a-z]', '', town_raw.lower()))
+    else:
+        street = ''
+        for key, value in LCL_TOWNS.items():
+            mm = re.search(r'[\s.]+' + key + r'$', a, re.I)
+            if mm:
+                street, town = a[:mm.start()], value
+                break
+    if not town:
+        return 'outside the county'
+    street, words = street.strip(' ,.'), ''
+    if not re.match(r'\d', street):
+        m = re.match(r'^(.*\D)\s+(\d+\s+[A-Za-z].*)$', street)
+        if not m:
+            return 'no street'
+        words, street = m.group(1).strip(), m.group(2)
+    return street, town[0], town[1], words
+
+
+def _lcl_parse(rest):
+    """(day, street, town, zip, [(department, type, critical, non-critical)])
+    or a reason the entry does not read."""
+    dm = LCL_DATE_RE.search(rest)
+    first_seg = re.search(r'Critical\s+Items?', rest, re.I)
+    if not dm or dm.start() > first_seg.start():
+        return 'date does not read'
+    try:
+        day = datetime(int(dm.group(3)), int(dm.group(1)), int(dm.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return 'date does not read'
+    head = ' '.join((rest[:dm.start()] + ' ' + rest[dm.end():first_seg.start()]).split())
+    label = LCL_LABEL_RE.search(head)
+    cut = label.start() if label else len(head)
+    place = _lcl_place(head[:cut])
+    if isinstance(place, str) and label and label.group(1):
+        # The town can run into a department's name ('..., Lebanon Deli -
+        # Routine'): give the department's first words back to the address.
+        words = label.group(1).split()
+        for k in range(1, len(words)):
+            cand = cut + len(' '.join(words[:k]))
+            if not isinstance(_lcl_place(head[:cand]), str):
+                cut, place = cand, _lcl_place(head[:cand])
+                break
+    if isinstance(place, str):
+        return place
+    body = (head[cut:] if label else '') + ' ' + LCL_TAIL_RE.sub('', rest[first_seg.start():])
+    visits = []
+    for seg in LCL_SEGMENT_RE.finditer(body):
+        dept = (seg.group(1) or seg.group(3) or '').strip()
+        visits.append((dept, seg.group(2) or '', _lcl_items(seg.group(4)), _lcl_items(seg.group(5))))
+    if not visits:
+        return 'findings do not read'
+    return (day,) + place + (visits,)
+
+
+def _lcl_name(raw, words=''):
+    """(name, department) of a listed name."""
+    name = (raw + (' ' + words if words else '')).strip()
+    name = re.sub(r'^\(The\)\s+(.*)$', r'The \1', name)
+    name = re.sub(r'^(.*?)\s+\(The\)$', r'The \1', name)
+    name = re.sub(r',?\s+\b(?:LLC|Inc)\.?$', '', name, flags=re.I).strip(' ,')
+    dept = ''
+    m = LCL_DEPT_RE.search(name)
+    if m:
+        dept, name = m.group(1).title(), name[:m.start()].strip()
+    return name, dept
+
+
+def _lcl_records(raw_name, rest):
+    """([record], None) or ([], why not shipped)."""
+    parsed = _lcl_parse(rest)
+    if isinstance(parsed, str):
+        return [], parsed
+    day, street, town, zip_code, words, visits = parsed
+    name, name_dept = _lcl_name(raw_name, words)
+    if not name:
+        return [], 'no name'
+    kind = institution_kind(name, '', 'MO')
+    if not kind and (LCL_EXCLUDED_NAME_RE.search(name) or _vbh_name_out(name) or institution_excluded(name)):
+        return [], 'not a restaurant (by name)'
+    out, why = [], ''
+    key = hashlib.md5((re.sub(r'[^a-z0-9]', '', name.lower()) + '|'
+                       + re.sub(r'[^a-z0-9]', '', street.lower())).encode()).hexdigest()[:10]
+    for dept, vtype, crit, noncrit in visits:
+        if not re.match(r'routine', vtype or 'routine', re.I):
+            why = f'{vtype.lower()} visit'
+            continue
+        dept = (dept or name_dept).title()
+        violations = [[classify_violation(x)[0], 'priority', x[:LINE_TEXT_MAX]] for x in crit]
+        violations += [[classify_violation(x)[0], 'core', x[:LINE_TEXT_MAX]] for x in noncrit]
+        rec = {
+            'name': name, 'address': _wm_address(street), 'city': town, 'state': 'MO',
+            'zip': zip_code, 'latitude': None, 'longitude': None,
+            'inspection_date': day,
+            'original_score': None,
+            'risk_score': max(0, 100 - 5 * len(crit) - len(noncrit)),
+            'priority_violations': len(crit),
+            'priority_foundation_violations': 0,
+            'core_violations': len(noncrit),
+            'total_violations': len(crit) + len(noncrit),
+            'violations': violations,
+            'inspection_type': f'Routine ({dept})' if dept else 'Routine',
+            'results': '',
+            'source': LCL_SOURCE,
+            'source_url': LCL_PAGE_URL,
+            'source_id': f"lcl_{key}_{day.replace('-', '')}" + (f"_{re.sub(r'[^a-z]', '', dept.lower())}"
+                                                                 if dept else ''),
+            'metro': '',
+        }
+        if kind:
+            rec['facility_kind'] = kind
+        out.append(rec)
+    return out, (None if out else why or 'no routine visit')
+
+
+def fetch_laclede_mo(since_date=None, limit=None, until_date=None):
+    """Laclede County MO: each place's latest routine visit on the county's
+    list (see the section comment)."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else None
+    floor = (datetime.now() - timedelta(days=LCL_REREAD_DAYS)).strftime('%Y-%m-%d')
+    since = min(requested, floor) if requested else (floor if limit else LCL_HISTORY_START)
+    since = max(since, LCL_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {LCL_GROUP} data (since={since}"
+             + (f", until={until}" if until != '9999-12-31' else '') + f", limit={limit})")
+    try:
+        entries = _lcl_entries(_lcl_get(LCL_PAGE_URL))
+    except _LclBlocked as e:
+        _set_group_status(LCL_GROUP, 'blocked', f'the list page was refused ({e})')
+        _hold_window_start(LCL_SOURCE, since, counted=False, key='blocked')
+        return []
+    if len(entries) < LCL_MIN_ENTRIES:
+        raise RuntimeError(f'{LCL_GROUP}: only {len(entries)} entries on the list (under {LCL_MIN_ENTRIES})')
+    records, skipped, latest, seen = [], collections_Counter(), '', set()
+    for raw_name, rest in entries:
+        recs, why = _lcl_records(raw_name, rest)
+        if why:
+            skipped[why] += 1
+        for rec in recs:
+            if rec['inspection_date'] > today:
+                skipped['dated after today'] += 1
+                continue
+            if rec['source_id'] in seen:
+                skipped['listed twice'] += 1
+                continue
+            seen.add(rec['source_id'])
+            latest = max(latest, rec['inspection_date'])
+            if since <= rec['inspection_date'] <= until:
+                records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {LCL_GROUP}: skipped {dict(skipped)}")
+    unread = skipped['date does not read'] + skipped['findings do not read']
+    if unread * 5 > len(entries):
+        _set_group_status(LCL_GROUP, 'error', f'{unread} of {len(entries)} entries do not read')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif until == '9999-12-31':
+        _note_source_lag(LCL_GROUP, latest)
+    log.info(f"{LCL_GROUP}: {len(records)} inspections (newest visit {latest or 'n/a'})")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -68988,6 +69280,7 @@ def main():
             (('kitsap', 'kitsapcounty', 'bremerton'), KIT_GROUP, fetch_kitsap),
             (('adair', 'kirksville'), ADR_GROUP, fetch_adair),
             (('polkmo', 'bolivarmo'), PLK_GROUP, fetch_polk_mo),
+            (('lacledemo', 'lebanonmo'), LCL_GROUP, fetch_laclede_mo),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
