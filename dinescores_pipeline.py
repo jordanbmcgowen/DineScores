@@ -37526,6 +37526,22 @@ def fetch_contra_costa(since_date=None, limit=None):
         _hold_window_start(CCEH_SOURCE, start, counted=(why != 'deadline'), key=f"{row['zip']}|{row['name']}")
     for z, why in zip_failed:
         _hold_window_start(CCEH_SOURCE, start, counted=(why != 'deadline'), key=f'zip|{z}')
+    # A report that does not download holds only when its visit is inside
+    # the re-read margin. An older one is read only while a backlog drains,
+    # and it was already shipped by the run that read it first (the history
+    # load and every run since read the same reports). Holding it pinned the
+    # window at its date, so each Sunday re-read nine months and stopped at
+    # the deadline again (2026-12-20: held at 2026-03-03 by eight failed
+    # downloads, four of them the same reports the site never serves). The
+    # deadline's drops still hold: they are the newest tail, and they are
+    # what moves the window forward.
+    hold_from = (now - timedelta(days=CCEH_REREAD_DAYS)).strftime(fmt)
+    old_fails = [(job, why) for job, why in unread if why != 'deadline' and job[1]['date'] < hold_from]
+    if old_fails:
+        unread = [(job, why) for job, why in unread if why == 'deadline' or job[1]['date'] >= hold_from]
+        log.warning(f"  {CCEH_GROUP}: {len(old_fails)} reports from before {hold_from} did not download; "
+                    f"not held (read before by an earlier run): "
+                    f"{dict(collections_Counter(w for _, w in old_fails).most_common(4))}")
     for (fac, rep), why in unread:
         _hold_freshness(CCEH_SOURCE, rep['date'], counted=(why != 'deadline'), key=rep['irg'])
     for (fac, rep), why in unreadable:
