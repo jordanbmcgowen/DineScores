@@ -750,6 +750,16 @@
    },
    "latest": "2026-09-30"
   },
+  "Laclede County MO": {
+   "last_run": {
+    "at": "2026-12-21",
+    "detail": "",
+    "latest": "2026-11-30",
+    "records": 145,
+    "status": "ok"
+   },
+   "latest": "2026-11-30"
+  },
   "Lake County IL": {
    "last_run": {
     "at": "2026-12-20",
@@ -1797,8 +1807,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261221T142059Z_weekly.jsonl.gz",
-  "counted_notes": 144,
+  "cache_file": "jev_20261221T142420Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1809,51 +1818,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 906,
-    "regex": 12175
+    "jev": 4,
+    "regex": 46
    },
    "summary": {
-    "jev": 12510,
-    "regex": 571
+    "jev": 45,
+    "regex": 5
    }
   },
-  "distinct_texts": 10691,
-  "elapsed_s": 84.7,
+  "distinct_texts": 50,
+  "elapsed_s": 54.5,
   "f_vs_regex": {
-   "agree": 1868,
-   "jev_only": 3,
-   "regex_only": 40
+   "agree": 32,
+   "jev_only": 1,
+   "regex_only": 0
   },
-  "lines": 13081,
-  "lines_with_judgment": 13081,
+  "lines": 50,
+  "lines_with_judgment": 50,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 2,
-   "hazard_not_asked": 9783,
-   "hazard_verified_alone": 68,
-   "input_tokens": 12843694,
-   "latency_max": 0.41843724250793457,
-   "latency_total": 109.31653618812561,
-   "lines_asked": 10683,
-   "lines_cached": 8,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 39,
+   "hazard_verified_alone": 2,
+   "input_tokens": 67397,
+   "latency_max": 0.3096487522125244,
+   "latency_total": 1.3010451793670654,
+   "lines_asked": 49,
+   "lines_cached": 1,
    "lines_fallback": 0,
-   "lines_judged": 10683,
+   "lines_judged": 49,
    "mode": "decide",
-   "output_tokens": 3741835,
+   "output_tokens": 18412,
    "questions_asked": {
     "category": 0,
-    "hazard": 900,
-    "summary": 10683
+    "hazard": 10,
+    "summary": 49
    },
    "request_failures": 0,
-   "requests": 959
+   "requests": 7
   },
   "record_errors": 0,
-  "records": 1925,
-  "records_with_violations": 1911,
+  "records": 145,
+  "records_with_violations": 33,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3404,6 +3413,10 @@
   "La Crosse County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-09"
+  },
+  "Laclede County Health Department (MO)": {
+   "group": "Laclede County MO",
+   "latest": "2026-11-30"
   },
   "Lake County IL Health Department": {
    "given_up": [
