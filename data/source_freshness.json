@@ -1752,6 +1752,19 @@
    },
    "latest": "2026-11-20"
   },
+  "Wyoming Dept of Agriculture": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-21",
+    "detail": "12 searches did not read (2025-01-13..2025-01-24: HTTP 500)",
+    "fail_streak": 1,
+    "latest": "2026-12-17",
+    "records": 1925,
+    "status": "error"
+   },
+   "latest": "2024-12-31"
+  },
   "dc": {
    "last_run": {
     "at": "2026-12-20",
@@ -1784,7 +1797,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261221T103730Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261221T142059Z_weekly.jsonl.gz",
+  "counted_notes": 144,
   "decide": [
    "hazard",
    "summary"
@@ -1795,51 +1809,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 132,
-    "regex": 1425
+    "jev": 906,
+    "regex": 12175
    },
    "summary": {
-    "jev": 1397,
-    "regex": 160
+    "jev": 12510,
+    "regex": 571
    }
   },
-  "distinct_texts": 1227,
-  "elapsed_s": 63.4,
+  "distinct_texts": 10691,
+  "elapsed_s": 84.7,
   "f_vs_regex": {
-   "agree": 343,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 1868,
+   "jev_only": 3,
+   "regex_only": 40
   },
-  "lines": 1557,
-  "lines_with_judgment": 1557,
+  "lines": 13081,
+  "lines_with_judgment": 13081,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 1096,
-   "hazard_verified_alone": 30,
-   "input_tokens": 1504626,
-   "latency_max": 0.6244080066680908,
-   "latency_total": 17.091463804244995,
-   "lines_asked": 1215,
-   "lines_cached": 12,
+   "hazard_changed_on_verify": 2,
+   "hazard_not_asked": 9783,
+   "hazard_verified_alone": 68,
+   "input_tokens": 12843694,
+   "latency_max": 0.41843724250793457,
+   "latency_total": 109.31653618812561,
+   "lines_asked": 10683,
+   "lines_cached": 8,
    "lines_fallback": 0,
-   "lines_judged": 1215,
+   "lines_judged": 10683,
    "mode": "decide",
-   "output_tokens": 437232,
+   "output_tokens": 3741835,
    "questions_asked": {
     "category": 0,
-    "hazard": 119,
-    "summary": 1215
+    "hazard": 900,
+    "summary": 10683
    },
    "request_failures": 0,
-   "requests": 132
+   "requests": 959
   },
   "record_errors": 0,
-  "records": 501,
-  "records_with_violations": 343,
+  "records": 1925,
+  "records_with_violations": 1911,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -6450,6 +6464,14 @@
   "Wyandot County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-16"
+  },
+  "Wyoming Department of Agriculture": {
+   "group": "Wyoming Dept of Agriculture",
+   "hold": {
+    "date": "2025-01-01",
+    "failures": {}
+   },
+   "latest": "2024-12-31"
   },
   "Yamhill County OR Health Dept": {
    "group": "MHD Oregon counties",
