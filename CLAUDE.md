@@ -219,6 +219,10 @@ City and every county; the state's old inspection site, frozen at
 and Kitsap County WA (Bremerton, Silverdale, Port Orchard, Poulsbo,
 Bainbridge Island, Kingston; Kitsap Public Health District's own score
 pages, visits since 2024, since 2026-12-14)
+and the rest of Wyoming (Laramie, Cody, Rawlins, Gillette, Riverton,
+Lander, Sheridan, Powell, Evanston and every town outside the Cheyenne,
+Casper and Jackson county departments; the Department of Agriculture's
+report PDFs, routine visits since 2025, since 2026-12-21)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5636,6 +5640,67 @@ read yet. The ones worth building next:
   a name; it now takes both words, and `_hndr_named` drops a note sentence
   that still holds 'staff <Name>'. Tests: `tests/test_floyd.py` (PDFs built in
   the form's layout, made-up places and people).
+- **The Wyoming Department of Agriculture is Iowa's site and report
+  layout on the 2013 FDA form; C is critical, NC not, and the search
+  answers HTTP 500 to a range longer than about two weeks.**
+  `fetch_wyoming_ag` (`WDA_`, group 'Wyoming Dept of Agriculture', slugs
+  `wyomingstate` / `wyag`, never `wyoming`: that is the MHD county slug;
+  Sundays, 2026-12-21) reads wda.safefoodinspection.com (no robots.txt;
+  the honest `IA_UA`, `_ia_post` and `_vt_fields` as Iowa). The department
+  inspects every town outside Laramie, Natrona and Teton counties, whose
+  own departments are on the MyHealthDepartment portal: a report in one of
+  their towns ships nothing (`WDA_COUNTY_DEPT_TOWNS`). The search filters
+  on each establishment's LATEST inspection, with no class filter, in
+  ranges of `WDA_CHUNK_DAYS` (12; a month answers 500), split while one
+  fills `WDA_SEARCH_CAP`; each row lists the place's past visits too. The
+  same licence carries the meat plant, pool and spa inspections, each a
+  report of its own on another form ('State Meat Inspection Report',
+  'Aquatic Facilities ...'): only the 'Retail Food Inspection Report'
+  ships, and only routine visits by the list's type and the report's
+  Reason. The report (`_wda_report`, by position like Iowa's): the header,
+  a grid of the 2013 FDA form's 54 items plus Wyoming's 55 (licence), 56
+  (expired baby food, medicine), 57 (meat and poultry compliance, whose
+  note answers a survey question) and 58 (USDA grind records), each IN /
+  OUT / N/A / N/O with '(*)' corrected and 'R' repeat, the cited items
+  (level C or NC printed once over a run of entries, item, code, the
+  inspector's words, a correct-by date), "Non Violation Comments" by item,
+  the published comment, a temperature table and the signatures (never
+  read: the person in charge and the inspector; nor the permit holder,
+  inspector id or telephone in the header). A report is read only when its
+  date is the listed one and the grid reads (`WDA_MIN_GRID`); else it is
+  logged, never held (it reads the same next week); one that does not
+  download holds its day. The grid and the entries disagree on about one
+  report in forty: an item written up under a row left IN counts (as
+  Pinal's), and an item marked OUT with no entry ships under its title at
+  its usual tier (as the MHD reader's bare 'NN:'). Scoring:
+  each item once at its most severe entry, C at the item's usual 2017 FDA
+  form tier when that is priority, else priority foundation (the 2013
+  form's critical items hold both), NC core, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SCORE_SOURCES`); a closure in the present tense caps at 65
+  unless it is a fire or building closure. Establishment types: a place
+  that prepares food ships (`WDA_SHIP_TYPE_RE`: food service, cafeteria,
+  bar, bakery ...; schools tagged by name, child care centres by their
+  type), a store of packaged food only,
+  a convenience store, a hotel's continental breakfast, group homes and
+  pools do not (`WDA_SKIP_TYPE_RE`). Inspectors write names into their
+  words ("Discussed cooling with <first name>"), so every sentence of a
+  line, item note and comment goes through `_wda_clean`: rule quotes,
+  correction-report, contact and phone sentences go, a title before a name
+  ('IIC <Name>') becomes 'the inspector', and a sentence holding a
+  capitalised word not in `data/plain_words.txt` (the lower-case words of
+  the Jev cache's lines, `scripts/plain_words.py`; a missing or short file
+  stops the fetch) or a first name that is also a word ('Mark', 'Will') is
+  left out (about one in four comments loses a sentence). A cited item
+  left with no words ships its title (2013 item n is 2017's n+2 from 4 on:
+  the pest item 36 in the registered pest wording, sewage 50 as
+  'Wastewater properly disposed'). Every run re-reads `WDA_REREAD_DAYS`
+  (30) of latest-inspection dates and ships their routine visits in the
+  window; history from `WDA_HISTORY_START` (2025-01-01). No point
+  (geocoded), `metro` ''. Live 30 days (2026-12-21): 208 places listed,
+  321 routine reports, 138 of them meat plant or pool forms, 123 shipped
+  (A 118, B 5; 27 school and 3 senior kitchens), 8 that the grid and the
+  entries disagreed on, read since. Tests:
+  `tests/test_wyoming_ag.py` (synthetic PDFs, made-up places and people).
 - **Kitsap County WA posts every inspection on a public page per
   establishment; its score is Washington's points divided by four, and
   the site ships the points.** `fetch_kitsap` (`KIT_`, group 'Kitsap
