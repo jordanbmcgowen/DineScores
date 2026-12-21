@@ -219,6 +219,10 @@ City and every county; the state's old inspection site, frozen at
 and Kitsap County WA (Bremerton, Silverdale, Port Orchard, Poulsbo,
 Bainbridge Island, Kingston; Kitsap Public Health District's own score
 pages, visits since 2024, since 2026-12-14)
+and Adair County MO (Kirksville, Novinger, Brashear; the Health
+Department's own pages, visits since 2021, since 2026-12-21)
+and Polk County MO (Bolivar, Pleasant Hope, Humansville; the Health
+Center's monthly tables, visits since December 2024, since 2026-12-21)
 and the rest of Wyoming (Laramie, Cody, Rawlins, Gillette, Riverton,
 Lander, Sheridan, Powell, Evanston and every town outside the Cheyenne,
 Casper and Jackson county departments; the Department of Agriculture's
@@ -5741,6 +5745,74 @@ read yet. The ones worth building next:
   (2024-01-01). Trial over 405 places (2026-12-14): 1,686 inspections, A
   1,212, B 133, C 160, F 181 (Washington's points are harsh, as in King
   County). Tests: `tests/test_kitsap.py` (made-up pages).
+- **Adair County MO (Kirksville) posts a page per establishment with every
+  visit; its Critical / Non-Critical headings are the tiers.** `fetch_adair`
+  (`ADR_`, group 'Adair County MO', slugs `adair` / `kirksville`, Sundays,
+  2026-12-21) reads the Health Department's Restaurant Inspections page
+  (adair.lphamo.org/environmental-services/restaurant-inspections/, no
+  robots.txt; the only Missouri county on lphamo.org) for its links to
+  `/inspection-results/<slug>/` (149; under `ADR_MIN_PAGES`, 100, raises),
+  then every page each run (two workers, half a second apart). A page is
+  a header ('<name>', street, 'Town, MO zip'; the phone under it is never
+  read) and an accordion per visit labelled 'M/D/YY - <type>', each panel
+  'Critical Items' and 'Non-Critical Items' lists of '<Food Code section>
+  <the inspector's words>' or 'None'. No score is published: critical is
+  priority and non-critical core, each section once at its most severe,
+  100 - 5P - C (`SOURCE_TIER_SCORE_SOURCES`); a county ordinance line
+  (food handler cards) is core and ships as 'County ordinance: ...'.
+  Routine visits ship; follow-ups, complaints and pre-opening visits do
+  not. A label with a date and no type ('3/9/23', or the date typed twice)
+  is a routine visit (Jordan: keep a fully graded visit with no type); an
+  empty label is skipped. A page whose header or a label does not read is
+  unread and holds the window (`page:<slug>`); `ADR_UNREAD_ERROR_MIN` (15)
+  turn the group red. Only `ADR_TOWNS` (Kirksville, Novinger, Brashear,
+  Greentop, Gibbs) ship: a vendor based elsewhere is skipped. Fuel and
+  convenience stores, a cinema, the pool's and fair's concessions, lodges,
+  the detention centre and a meal ministry go by name
+  (`ADR_EXCLUDED_NAME_RE`, then the Indiana rules); schools, child care,
+  care homes (`ADR_KINDS` for three whose names do not say), senior
+  centres and the hospital ship tagged. No point (geocoded), `metro` ''.
+  Every run re-reads `ADR_REREAD_DAYS` (45), history from
+  `ADR_HISTORY_START` (2021-01-01). Local read of every page (2026-12-21):
+  848 routine inspections, A 779, B 65, C 4; 197 school, child care, care,
+  senior or hospital kitchens. Tests: `tests/test_adair.py` (made-up
+  places).
+- **Polk County MO (Bolivar) posts one table a month; its Priority and
+  Core columns are lists typed by hand, each item one violation.**
+  `fetch_polk_mo` (`PLK_`, group 'Polk County MO', slugs `polkmo` /
+  `bolivarmo`, Sundays, 2026-12-21) reads the Polk County Health Center's
+  Restaurant Inspections page (polkcountyhealthcenter.org, robots.txt allows
+  all) for its '<Month> <Year>' links (September 2026's is
+  '/__trashed/', a post the site trashed and still serves; July to December
+  2025 are not linked and answer 404), then every month page from December
+  2024 (`PLK_HISTORY_START`; November 2024 is an older five-column layout and
+  is not read). A page is one table, a row per visit: date, name, address
+  (typed by hand: '706 N. Leonard Place, Bolivar, MO-65613', '1027 W
+  Broadway'), inspection type, core violations, comments, priority
+  violations, comments, follow-up date. A blank row is skipped. Routine
+  visits only (`PLK_ROUTINE_RE`: 'Routine', 'ROUTINE', '30-Day Routine', a
+  slip like 'Rouine', and a visit with a date and no type); follow-ups,
+  re-inspections, complaints, pre-opening, temporary event, mobile and
+  sanitary visits ship nothing. No score is published: each item of a list
+  (split on commas and semicolons outside brackets; a cell that only says
+  none is empty) is one violation at its column's tier, each item once,
+  100 - 5P - C (`SOURCE_TIER_SCORE_SOURCES`); some 2025 months list Food Code
+  sections alone ('4-204.112'), which ship as typed. The comments ship as
+  notes on the cited items, never counted. The town is the address's
+  (`PLK_TOWNS`), else the ZIP's, else the town another row at the same house
+  number and street word names, else the same name's; a ZIP outside the
+  county (a vendor based elsewhere) or no town ships nothing. Addresses
+  'Operating at <event>', mobile units and commissaries ship nothing; Dollar
+  General, food trucks, kettle corn and shaved ice stands, lodges and the
+  Indiana name rules (fuel and convenience stores, Casey's) go by name;
+  schools and senior centres ship tagged. `source_id` hashes name and
+  street with the day; `source_url` is the month page. A month page that
+  does not read holds its month (`month:YYYY-MM`); half of them unread turns
+  the group red, under `PLK_MIN_MONTHS` (12) links raises. Every run re-reads
+  `PLK_REREAD_DAYS` (75). No point (geocoded), `metro` ''. Local read of
+  every month (2026-12-21): 501 routine inspections at 347 places, A 383, B
+  77, C 30, F 11 (by score: some visits list a dozen priority items); 57
+  school kitchens. Tests: `tests/test_polk.py` (made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx
@@ -5868,7 +5940,12 @@ read yet. The ones worth building next:
   oldest report it did not read and the next window starts there (in
   facility order the cut fell on every date: the Sunday of 2026-12-13
   re-read 13 months, hit the deadline with 2,289 left and held at the
-  window's first day again).
+  window's first day again). A report that does not download holds only
+  when its visit is within `CCEH_REREAD_DAYS`: an older one is read only
+  while a backlog drains, an earlier run already shipped it, and holding it
+  pinned the window at its date (2026-12-20: nine months re-read, held at
+  2026-03-03 by eight failed downloads, four of them reports the site never
+  serves); it is logged and left as stored.
   An observation printed under no item heading (about 1 report in 100:
   a sink with no soap, rice cooled covered, a certificate brought in) is
   one the county's history counts under no item either: it ships whole as

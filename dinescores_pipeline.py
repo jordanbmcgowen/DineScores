@@ -37526,6 +37526,22 @@ def fetch_contra_costa(since_date=None, limit=None):
         _hold_window_start(CCEH_SOURCE, start, counted=(why != 'deadline'), key=f"{row['zip']}|{row['name']}")
     for z, why in zip_failed:
         _hold_window_start(CCEH_SOURCE, start, counted=(why != 'deadline'), key=f'zip|{z}')
+    # A report that does not download holds only when its visit is inside
+    # the re-read margin. An older one is read only while a backlog drains,
+    # and it was already shipped by the run that read it first (the history
+    # load and every run since read the same reports). Holding it pinned the
+    # window at its date, so each Sunday re-read nine months and stopped at
+    # the deadline again (2026-12-20: held at 2026-03-03 by eight failed
+    # downloads, four of them the same reports the site never serves). The
+    # deadline's drops still hold: they are the newest tail, and they are
+    # what moves the window forward.
+    hold_from = (now - timedelta(days=CCEH_REREAD_DAYS)).strftime(fmt)
+    old_fails = [(job, why) for job, why in unread if why != 'deadline' and job[1]['date'] < hold_from]
+    if old_fails:
+        unread = [(job, why) for job, why in unread if why == 'deadline' or job[1]['date'] >= hold_from]
+        log.warning(f"  {CCEH_GROUP}: {len(old_fails)} reports from before {hold_from} did not download; "
+                    f"not held (read before by an earlier run): "
+                    f"{dict(collections_Counter(w for _, w in old_fails).most_common(4))}")
     for (fac, rep), why in unread:
         _hold_freshness(CCEH_SOURCE, rep['date'], counted=(why != 'deadline'), key=rep['irg'])
     for (fac, rep), why in unreadable:
@@ -55259,6 +55275,651 @@ def fetch_kitsap(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── ADAIR COUNTY MO (Adair County Health Department, Kirksville) ───────────
+# The Adair County Health Department (Kirksville, Novinger, Brashear,
+# Greentop) posts every food inspection on its own WordPress site
+# (adair.lphamo.org, no robots.txt): a list page links one page per
+# establishment (149 on 2026-12-20), and each page lists every visit since
+# 2022, newest first, as an accordion: 'M/D/YY - Routine Inspection' (also
+# 'Routine', 'Follow Up', 'Complaint'), then "Critical Items" and
+# "Non-Critical Items", each a list of '<Food Code section> <the
+# inspector's words>' or 'None'. A line under Critical that cites the
+# county's food handler ordinance ('Ordinance: no one present with manager
+# certification') is a training rule, not a hazard. The page's phone number
+# is never read.
+#
+# No score is published: a critical line is priority and a non-critical one
+# core (an ordinance line core, as the Food Code's certified-manager rule
+# is), each Food Code section once at its most severe line, 100 - 5P - C,
+# like Maine's critical / non-critical split. Routine visits only: a follow
+# up reports on what was open and a complaint visit on one thing. Two
+# identical visits listed under one day are one. Only places in the county
+# ship (event vendors filed with a Columbia or Lee's Summit address do not);
+# hotels, gas and convenience stores, dollar stores, concession stands,
+# lodges, the jail and the behavioural health homes go by name; schools,
+# child care and care homes ship tagged. Every run reads every page (about
+# three minutes) and ships the routine visits since the window start, never
+# later than ADR_REREAD_DAYS ago.
+ADR_GROUP = 'Adair County MO'
+ADR_SOURCE = 'Adair County MO Health Department'
+ADR_LIST_URL = 'https://adair.lphamo.org/environmental-services/restaurant-inspections/'
+ADR_PAGE_RE = re.compile(r'href="(https://adair\.lphamo\.org/inspection-results/[a-z0-9-]+/?)"', re.I)
+ADR_HISTORY_START = '2021-01-01'
+ADR_REREAD_DAYS = 45
+ADR_TEST_WINDOW_DAYS = 365
+ADR_WORKERS = int(os.environ.get('ADR_WORKERS', '2'))
+ADR_DELAY = float(os.environ.get('ADR_DELAY', '0.5'))
+ADR_TIMEOUT = 60
+ADR_TRIES = 3
+ADR_MIN_PAGES = 100
+ADR_UNREAD_ERROR_MIN = 15
+ADR_TOWNS = {'kirksville': ('Kirksville', '63501'), 'kirskville': ('Kirksville', '63501'),
+             'novinger': ('Novinger', '63559'), 'brashear': ('Brashear', '63533'),
+             'greentop': ('Greentop', '63546'), 'gibbs': ('Gibbs', '63540')}
+ADR_HEADER_RE = re.compile(r'class="fl-rich-text">\s*<p>(.*?)</p>', re.S)
+ADR_VISIT_RE = re.compile(r'pp-accordion-button-label[^>]*>(.*?)</span>.*?'
+                          r'pp-accordion-content[^>]*>(.*?)</div>\s*</div>', re.S)
+ADR_LABEL_RE = re.compile(r'(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})(?:\s*[-–]\s*(.*))?$')
+ADR_SECTION_RE = re.compile(r'<h\d[^>]*>(.*?)</h\d>', re.S)
+ADR_NONE_RE = re.compile(r'^(?:\d+\.\s*)?none\.?$', re.I)
+ADR_CODE_RE = re.compile(r'^(\d{0,2}-\d{1,4}[.,/]*\d*)')
+ADR_ORDINANCE_RE = re.compile(r'^(?:Adair Co(?:unty|\.)?\s+)?Ordinance\s*[:–-]*\s*', re.I)
+ADR_ROUTINE_RE = re.compile(r'^routine\b', re.I)
+ADR_EXCLUDED_NAME_RE = re.compile(
+    r"\bMart\b|\bAyerco\b|\bGas\b|C-Store|Energy Spot|Ollie'?s|Menards|Cinema|Aquatic|"
+    r"Concessions?\b|Stables\b|Marina\b|\bYMCA\b|Moose\b|Shrine Club|Centerstone|Hope'?s Kitchen|"
+    r"Detention|Juvenile", re.I)
+ADR_KINDS = {'arbors @ highland crest': 'care', 'kirksville manor care': 'care', 'the pines': 'care'}
+
+
+class _AdrBlocked(Exception):
+    pass
+
+
+def _adr_get(url):
+    last = None
+    for attempt in range(ADR_TRIES):
+        if attempt:
+            time.sleep(5 * attempt)
+        try:
+            r = requests.get(url, timeout=ADR_TIMEOUT, headers={'User-Agent': NOMINATIM_USER_AGENT})
+        except requests.RequestException as e:
+            last = e
+            continue
+        if r.status_code in (401, 403):
+            raise _AdrBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 200 and r.text:
+            if ADR_DELAY:
+                time.sleep(ADR_DELAY)
+            return r.text
+        last = RuntimeError(f'HTTP {r.status_code}')
+    raise RuntimeError(f'{url}: {last}')
+
+
+def _adr_text(s):
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', s or '')).replace('’', "'").replace('‘', "'")
+    t = ' '.join(t.split())
+    return re.sub(r'\s+([.,;:)])', r'\1', t)
+
+
+def _adr_place(page):
+    """(name, street, town, zip) from the page header, or None."""
+    m = ADR_HEADER_RE.search(page or '')
+    if not m:
+        return None
+    parts = [p for p in (_adr_text(x) for x in re.split(r'<br\s*/?>', m.group(1))) if p]
+    if len(parts) < 3:
+        return None
+    town_m = re.match(r'(.+?)\s*,\s*MO\b\.?\s*(\d*)', parts[2], re.I)
+    if not town_m:
+        return None
+    return parts[0], parts[1], town_m.group(1).strip(), town_m.group(2)
+
+
+def _adr_visits(page):
+    """[(day, visit type, [(section heading, line)])], identical same-day
+    visits once; ValueError when a label does not read."""
+    out, seen = [], set()
+    for label, body in ADR_VISIT_RE.findall(page or ''):
+        lab = _adr_text(label)
+        if not lab:
+            # An accordion left with no label: the department's own blank
+            # panel; nothing to date it by.
+            continue
+        m = ADR_LABEL_RE.match(lab)
+        if not m:
+            raise ValueError(f'visit label {lab[:40]!r} does not read')
+        year = int(m.group(3))
+        year += 2000 if year < 100 else 0
+        try:
+            day = datetime(year, int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+        except ValueError:
+            raise ValueError(f'visit date {lab[:20]!r} does not read')
+        parts = ADR_SECTION_RE.split(body)
+        if len(parts) < 3:
+            raise ValueError(f'{day}: no Critical / Non-Critical sections')
+        lines = []
+        for i in range(1, len(parts), 2):
+            head = _adr_text(parts[i]).lower()
+            for li in re.findall(r'<li[^>]*>(.*?)</li>', parts[i + 1], re.S):
+                text = _adr_text(li)
+                if text and not ADR_NONE_RE.match(text):
+                    lines.append(('non' if head.startswith('non') else 'critical', text))
+        # A label with a date and no type is a graded visit (the owner,
+        # 2026-12: keep a visit with no type when it is fully graded).
+        vtype = ' '.join((m.group(4) or '').split())
+        if not vtype or re.fullmatch(r'[\d/]+', vtype):
+            vtype = 'Routine Inspection'
+        key = (day, vtype.lower(), tuple(lines))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append((day, vtype, lines))
+    return out
+
+
+def _adr_line(section, text):
+    """(tier, shipped text, distinct key) for one listed line."""
+    o = ADR_ORDINANCE_RE.match(text)
+    if o and (o.end() > 0):
+        words = text[o.end():].strip(' .') or 'food handler training'
+        return 'core', f'County ordinance: {words}.', 'ordinance:' + words.lower()[:40]
+    c = ADR_CODE_RE.match(text)
+    key = re.sub(r'[^0-9-]', '', c.group(1)) if c and re.search(r'\d-\d', c.group(1)) else text.lower()
+    return ('priority' if section == 'critical' else 'core'), text, key
+
+
+def _adr_name(raw):
+    name = re.sub(r'\s*\((?:Morrison Mgmt|Brashear)\)\s*$', '', raw.replace('’', "'")).strip()
+    name = name.replace(' – ', ' - ').replace('–', '-')
+    name = re.sub(r',?\s+\b(?:Inc|LLC)\.?$', '', name).strip(' ,')
+    return name
+
+
+def _adr_establishment(slug, page):
+    """(est dict, None) or (None, why not shipped); ValueError when the page
+    does not read."""
+    place = _adr_place(page)
+    if not place:
+        raise ValueError('the page header does not read')
+    raw, street, town, zip_code = place
+    tz = ADR_TOWNS.get(town.lower().replace(' ', ''))
+    if not tz:
+        return None, 'outside the county (a vendor based elsewhere)'
+    name = _adr_name(raw)
+    kind = ADR_KINDS.get(name.lower()) or institution_kind(name, '', 'MO')
+    if not kind and (ADR_EXCLUDED_NAME_RE.search(name) or _vbh_name_out(name)
+                     or institution_excluded(name)):
+        return None, 'not a restaurant (by name)'
+    if kind and ADR_EXCLUDED_NAME_RE.search(name) and re.search(r'Detention|Juvenile', name, re.I):
+        return None, 'a jail kitchen'
+    zip_code = zip_code if re.fullmatch(r'6\d{4}', zip_code or '') else tz[1]
+    return {'slug': slug, 'name': name, 'address': _wm_address(street), 'city': tz[0], 'zip': zip_code,
+            'kind': kind}, None
+
+
+def _adr_record(est, day, vtype, lines, n=0):
+    """One routine visit's record, or None for another kind of visit."""
+    if not ADR_ROUTINE_RE.match(vtype):
+        return None
+    best = {}
+    violations = []
+    rank = {'priority': 2, 'core': 1}
+    for section, text in lines:
+        tier, shown, key = _adr_line(section, text)
+        if rank[tier] > rank.get(best.get(key), 0):
+            best[key] = tier
+        violations.append([classify_violation(shown)[0], tier, shown[:LINE_TEXT_MAX]])
+    p = sum(1 for t in best.values() if t == 'priority')
+    c = sum(1 for t in best.values() if t == 'core')
+    pv = sum(1 for v in violations if v[1] == 'priority')
+    rec = {
+        'name': est['name'], 'address': est['address'], 'city': est['city'], 'state': 'MO',
+        'zip': est['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': day,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * p - c),
+        'priority_violations': pv,
+        'priority_foundation_violations': 0,
+        'core_violations': len(violations) - pv,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': 'Routine',
+        'results': '',
+        'source': ADR_SOURCE,
+        'source_url': f"https://adair.lphamo.org/inspection-results/{est['slug']}/",
+        'source_id': f"adr_{est['slug']}_{day.replace('-', '')}" + (f'_{n + 1}' if n else ''),
+        'metro': '',
+    }
+    if est['kind']:
+        rec['facility_kind'] = est['kind']
+    return rec
+
+
+def fetch_adair(since_date=None, limit=None, until_date=None):
+    """Adair County MO: every routine visit on each establishment's page
+    (see the section comment)."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=ADR_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    elif limit:
+        since = (datetime.now() - timedelta(days=ADR_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+    else:
+        since = ADR_HISTORY_START
+    since = max(since, ADR_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {ADR_GROUP} data (since={since}"
+             + (f", until={until}" if until != '9999-12-31' else '') + f", limit={limit})")
+    if _past_deadline():
+        _set_group_status(ADR_GROUP, 'skipped', 'fetch deadline reached before the list was read')
+        return []
+    try:
+        listing = _adr_get(ADR_LIST_URL)
+    except _AdrBlocked as e:
+        _set_group_status(ADR_GROUP, 'blocked', f'the list page was refused ({e})')
+        _hold_window_start(ADR_SOURCE, since, counted=False, key='blocked')
+        return []
+    urls = list(dict.fromkeys(u.rstrip('/') + '/' for u in ADR_PAGE_RE.findall(listing)))
+    if not limit and len(urls) < ADR_MIN_PAGES:
+        raise RuntimeError(f'{ADR_GROUP}: only {len(urls)} establishment links on the list (under {ADR_MIN_PAGES})')
+    if limit:
+        urls = urls[:max(10, limit)]
+    records, unread, blocked, skipped, newest, stopped = [], [], [], collections_Counter(), '', False
+
+    def one(url):
+        if blocked or _past_deadline():
+            return url, None, 'not read'
+        try:
+            return url, _adr_get(url), ''
+        except _AdrBlocked as e:
+            blocked.append(str(e))
+            return url, None, 'blocked'
+        except RuntimeError as e:
+            return url, None, str(e)
+
+    with ThreadPoolExecutor(max_workers=ADR_WORKERS) as pool:
+        for url, page, err in pool.map(one, urls):
+            slug = url.rstrip('/').rsplit('/', 1)[-1]
+            if page is None:
+                if err in ('not read', 'blocked'):
+                    stopped = True
+                else:
+                    unread.append((slug, err))
+                continue
+            try:
+                est, why = _adr_establishment(slug, page)
+                visits = _adr_visits(page) if est else []
+            except ValueError as e:
+                unread.append((slug, str(e)))
+                continue
+            if est is None:
+                skipped[why] += 1
+                continue
+            per_day = collections_Counter()
+            for day, vtype, lines in visits:
+                if day > today:
+                    skipped['dated after today'] += 1
+                    continue
+                newest = max(newest, day)
+                if not (since <= day <= until):
+                    continue
+                rec = _adr_record(est, day, vtype, lines, per_day[day])
+                if rec is None:
+                    skipped[f'{vtype.lower()} visit'] += 1
+                    continue
+                per_day[day] += 1
+                records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {ADR_GROUP}: skipped {dict(skipped)}")
+    if unread:
+        log.warning(f"  {ADR_GROUP}: {len(unread)} pages unread, e.g. {unread[0][0]} {unread[0][1][:120]}")
+        for slug, _err in unread:
+            _hold_window_start(ADR_SOURCE, since, key=f'page:{slug}')
+    if blocked:
+        _set_group_status(ADR_GROUP, 'blocked', f'the site refused the run part way ({blocked[0]}); '
+                                                f'{len(records)} inspections read before it')
+        _hold_window_start(ADR_SOURCE, since, counted=False, key='blocked')
+    elif stopped:
+        _set_group_status(ADR_GROUP, 'skipped', 'fetch deadline reached while the pages were read')
+        _hold_window_start(ADR_SOURCE, since, counted=False, key='deadline')
+    elif len(unread) >= ADR_UNREAD_ERROR_MIN:
+        _set_group_status(ADR_GROUP, 'error', f'{len(unread)} of {len(urls)} pages unread ({unread[0][1][:100]})')
+    truncated = bool(limit) and len(records) > limit
+    if truncated:
+        records = records[-limit:]
+    elif until == '9999-12-31' and not (blocked or stopped):
+        _note_source_lag(ADR_GROUP, newest)
+    log.info(f"{ADR_GROUP}: {len(records)} inspections (site newest {newest or 'n/a'})")
+    return records
+
+
+# ─── POLK COUNTY MO (Polk County Health Center's monthly tables) ────────────
+# The Polk County Health Center (Bolivar, Pleasant Hope, Humansville,
+# Morrisville, Brighton, Halfway, Fair Play, Flemington, Aldrich) posts a page
+# a month on its WordPress site (polkcountyhealthcenter.org; robots.txt allows
+# everything), linked from its Restaurant Inspections page as '<Month>
+# <Year>'. Since December 2024 each page is one table, a row per visit: date,
+# establishment, address (typed by hand: '706 N. Leonard Place, Bolivar,
+# MO-65613', '1027 W Broadway', 'Operating at <event>'), inspection type,
+# core violations, comments, priority violations, comments, follow-up date.
+# The violations are the inspector's own words as a list split by commas or
+# semicolons, or 'No violations cited.' No score is published: each listed
+# item is one violation at the tier of its column, each item once, 100 - 5P -
+# C; the comments (corrected on site, rechecked at the next visit) ship as
+# notes on the cited items, never counted. November 2024's page is an older
+# five-column layout with no address or lists and is not read.
+PLK_GROUP = 'Polk County MO'
+PLK_SOURCE = 'Polk County Health Center (MO)'
+PLK_INDEX_URL = 'https://polkcountyhealthcenter.org/restaurant-inspections/'
+PLK_HISTORY_START = '2024-12-01'
+PLK_REREAD_DAYS = 75
+PLK_TEST_WINDOW_DAYS = 120
+PLK_DELAY = 1.0
+PLK_TIMEOUT = 60
+PLK_TRIES = 3
+PLK_MIN_MONTHS = 12
+PLK_MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august',
+              'september', 'october', 'november', 'december')
+PLK_LINK_RE = re.compile(r'<a[^>]+href="(https://polkcountyhealthcenter\.org/[^"#?]+)"[^>]*>(.*?)</a>', re.S)
+PLK_MONTH_RE = re.compile(r'\b(' + '|'.join(PLK_MONTHS) + r')\s*(20\d\d)\b', re.I)
+PLK_ROW_RE = re.compile(r'<tr\b.*?</tr>', re.S)
+PLK_CELL_RE = re.compile(r'<t[dh]\b[^>]*>(.*?)</t[dh]>', re.S)
+# The towns of the county and their ZIPs; keys are lower case with no spaces.
+PLK_TOWNS = {'bolivar': ('Bolivar', '65613'), 'boivar': ('Bolivar', '65613'),
+             'pleasanthope': ('Pleasant Hope', '65725'), 'humansville': ('Humansville', '65674'),
+             'morrisville': ('Morrisville', '65710'), 'brighton': ('Brighton', '65617'),
+             'halfway': ('Halfway', '65663'), 'fairplay': ('Fair Play', '65649'),
+             'flemington': ('Flemington', '65650'), 'aldrich': ('Aldrich', '65601'),
+             'dunnegan': ('Dunnegan', '65640')}
+PLK_ZIP_TOWNS = {z: t for t, z in PLK_TOWNS.values()}
+PLK_TOWN_RE = re.compile(r'[,\s]+(bolivar|boivar|pleasant\s*hope|humansville|morrisville|brighton|halfway|'
+                         r'fair\s*play|flemington|aldrich|dunnegan)\b.*$', re.I)
+PLK_ROUTINE_RE = re.compile(r'^[`\'\s]*(?:30[- ]?day\s*)?(?:routine|rouine)?(?:\s*\+\s*complaint)?\s*$', re.I)
+PLK_NONE_RE = re.compile(r'^(?:n/?a|none|no\s+(?:\w+\s+)?violations?\b.*)$', re.I)
+PLK_NOT_A_PLACE_RE = re.compile(r'^(?:operating at|mobile|comm?iss?ary)\b', re.I)
+PLK_EXCLUDED_NAME_RE = re.compile(
+    r"\bDollar General\b|\bMobile\b|\bTruck\b|Shaved Ice|Kettle Corn|Squeals on Wheels|Concession|"
+    r"\bElks?\b|\bLodge\b|\bVFW\b|American Legion|\bFair\b", re.I)
+
+
+class _PlkBlocked(Exception):
+    pass
+
+
+def _plk_get(url):
+    last = None
+    for attempt in range(PLK_TRIES):
+        if attempt:
+            time.sleep(5 * attempt)
+        try:
+            r = requests.get(url, timeout=PLK_TIMEOUT, headers={'User-Agent': NOMINATIM_USER_AGENT})
+        except requests.RequestException as e:
+            last = e
+            continue
+        if r.status_code in (401, 403):
+            raise _PlkBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 200 and r.text:
+            if PLK_DELAY:
+                time.sleep(PLK_DELAY)
+            return r.text
+        last = RuntimeError(f'HTTP {r.status_code}')
+    raise RuntimeError(f'{url}: {last}')
+
+
+def _plk_text(s):
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', s or ''))
+    t = t.replace('’', "'").replace('‘', "'").replace('–', '-').replace('\xa0', ' ')
+    return ' '.join(t.split())
+
+
+def _plk_months(index):
+    """[(YYYY-MM, url)] of the month pages the index links, newest first."""
+    out = {}
+    for url, text in PLK_LINK_RE.findall(index or ''):
+        m = PLK_MONTH_RE.search(_plk_text(text))
+        if not m:
+            continue
+        month = f"{m.group(2)}-{PLK_MONTHS.index(m.group(1).lower()) + 1:02d}"
+        out.setdefault(month, url)
+    return sorted(out.items(), reverse=True)
+
+
+def _plk_rows(page):
+    """The month table's rows as 9 cells each; ValueError when the table is
+    not the 9-column layout."""
+    rows = [[_plk_text(c) for c in PLK_CELL_RE.findall(r)] for r in PLK_ROW_RE.findall(page or '')]
+    if not rows:
+        raise ValueError('no table on the page')
+    head = ' '.join(rows[0]).lower()
+    if len(rows[0]) != 9 or 'priority violation' not in head or 'core violation' not in head:
+        raise ValueError(f'the table header does not read ({head[:80]!r})')
+    return [r for r in rows[1:] if len(r) == 9 and any(r[:4])]
+
+
+def _plk_day(cell, month):
+    """The visit's date, or None when it does not read or sits outside its
+    page's month by more than 45 days."""
+    m = re.search(r'(\d{1,2})/(\d{1,2})/\D?(\d{4}|\d{2})\b', cell or '')
+    if not m:
+        return None
+    year = int(m.group(3))
+    year += 2000 if year < 100 else 0
+    try:
+        day = datetime(year, int(m.group(1)), int(m.group(2)))
+    except ValueError:
+        return None
+    first = datetime.strptime(month + '-01', '%Y-%m-%d')
+    if not (first - timedelta(days=45) <= day <= first + timedelta(days=76)):
+        return None
+    return day.strftime('%Y-%m-%d')
+
+
+def _plk_name(raw):
+    name = re.sub(r'\s*\((?:formerly|fka)\b[^)]*\)', '', raw or '', flags=re.I)
+    name = re.sub(r',?\s+\b(?:LLC|Inc)\.?$', '', name.strip(), flags=re.I).strip(' ,')
+    return name
+
+
+def _plk_key(name):
+    return re.sub(r'[^a-z0-9]', '', (name or '').lower())
+
+
+def _plk_place(address):
+    """(street, town, zip or '') from a typed address; town '' when the
+    address names none; None when it is not a place (an event, a unit)."""
+    a = (address or '').strip()
+    if not a or PLK_NOT_A_PLACE_RE.match(a):
+        return None
+    zips = re.findall(r'\b(\d{5})\b', a)
+    zip_code = zips[-1] if zips else ''
+    town = ''
+    m = PLK_TOWN_RE.search(a)
+    if m:
+        town = PLK_TOWNS[re.sub(r'\s+', '', m.group(1).lower())][0]
+        street = a[:m.start()]
+    else:
+        street = re.sub(r',?\s*\bMO\b.*$', '', a)
+    street = street.strip(' ,.')
+    if zip_code and not town:
+        town = PLK_ZIP_TOWNS.get(zip_code, '')
+    return street, town, zip_code
+
+
+def _plk_items(cell):
+    """The listed violations of one column, in order, each once."""
+    t = (cell or '').strip()
+    if PLK_NONE_RE.match(t.rstrip('.!')) or not re.search(r'[A-Za-z]', t):
+        return []
+    out, seen = [], set()
+    for piece in re.split(r'[;,](?![^()]*\))', t):
+        piece = piece.strip(' .')
+        if len(piece) < 3 or PLK_NONE_RE.match(piece):
+            continue
+        k = piece.lower()
+        if k not in seen:
+            seen.add(k)
+            out.append(piece[0].upper() + piece[1:])
+    return out
+
+
+def _plk_record(month, url, cells, towns_by_street, towns_by_name, n=0):
+    """(record, None) or (None, why not shipped)."""
+    date_cell, raw_name, address, vtype, core, core_note, prio, prio_note, _follow = cells
+    day = _plk_day(date_cell, month)
+    if not day:
+        return None, 'date does not read'
+    if not PLK_ROUTINE_RE.match(vtype or ''):
+        return None, f'{(vtype or "").strip().lower()} visit'
+    place = _plk_place(address)
+    if place is None:
+        return None, 'an event or mobile unit'
+    street, town, zip_code = place
+    name = _plk_name(raw_name)
+    if not name or not street:
+        return None, 'no name or street'
+    if zip_code and zip_code not in PLK_ZIP_TOWNS:
+        return None, 'outside the county'
+    if not town:
+        num = re.match(r'(\d+)\s+(?:[NSEW]\.?\s+)?(\w+)', street)
+        town = (towns_by_street.get((num.group(1), num.group(2).lower())) if num else '') \
+            or towns_by_name.get(_plk_key(name), '')
+    if not town:
+        return None, 'no town'
+    kind = institution_kind(name, '', 'MO')
+    if not kind and (PLK_EXCLUDED_NAME_RE.search(name) or _vbh_name_out(name) or institution_excluded(name)):
+        return None, 'not a restaurant (by name)'
+    violations = []
+    pitems, citems = _plk_items(prio), _plk_items(core)
+    for item in pitems:
+        violations.append([classify_violation(item)[0], 'priority', item[:LINE_TEXT_MAX]])
+    for item in citems:
+        violations.append([classify_violation(item)[0], 'core', item[:LINE_TEXT_MAX]])
+    for note, items in ((prio_note, pitems), (core_note, citems)):
+        if items and note and not PLK_NONE_RE.match(note.strip(' .')):
+            violations.append([NOTE_CATEGORY, NOTE_TIER_ON_CITED, note[:LINE_TEXT_MAX]])
+    zip_code = zip_code or next(z for t, z in PLK_TOWNS.values() if t == town)
+    rec = {
+        'name': name, 'address': _wm_address(street), 'city': town, 'state': 'MO',
+        'zip': zip_code, 'latitude': None, 'longitude': None,
+        'inspection_date': day,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * len(pitems) - len(citems)),
+        'priority_violations': len(pitems),
+        'priority_foundation_violations': 0,
+        'core_violations': len(citems),
+        'total_violations': len(pitems) + len(citems),
+        'violations': violations,
+        'inspection_type': 'Routine',
+        'results': '',
+        'source': PLK_SOURCE,
+        'source_url': url,
+        'source_id': (f"plk_{hashlib.md5((_plk_key(name) + '|' + _plk_key(street)).encode()).hexdigest()[:10]}"
+                      f"_{day.replace('-', '')}" + (f'_{n + 1}' if n else '')),
+        'metro': '',
+    }
+    if kind:
+        rec['facility_kind'] = kind
+    return rec, None
+
+
+def _plk_town_maps(all_rows):
+    """Where a typed address names no town, the town another row at the same
+    house number and street word names, else the town the same name names."""
+    by_street, by_name = {}, {}
+    for _month, _url, cells in all_rows:
+        place = _plk_place(cells[2])
+        if not place or not place[1]:
+            continue
+        street, town, _z = place
+        num = re.match(r'(\d+)\s+(?:[NSEW]\.?\s+)?(\w+)', street)
+        if num:
+            by_street.setdefault((num.group(1), num.group(2).lower()), town)
+        by_name.setdefault(_plk_key(_plk_name(cells[1])), town)
+    return by_street, by_name
+
+
+def fetch_polk_mo(since_date=None, limit=None, until_date=None):
+    """Polk County MO: every routine visit on the monthly pages (see the
+    section comment)."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=PLK_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    elif limit:
+        since = (datetime.now() - timedelta(days=PLK_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+    else:
+        since = PLK_HISTORY_START
+    since = max(since, PLK_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {PLK_GROUP} data (since={since}"
+             + (f", until={until}" if until != '9999-12-31' else '') + f", limit={limit})")
+    try:
+        months = _plk_months(_plk_get(PLK_INDEX_URL))
+    except _PlkBlocked as e:
+        _set_group_status(PLK_GROUP, 'blocked', f'the index page was refused ({e})')
+        _hold_window_start(PLK_SOURCE, since, counted=False, key='blocked')
+        return []
+    if len(months) < PLK_MIN_MONTHS:
+        raise RuntimeError(f'{PLK_GROUP}: only {len(months)} month links on the index (under {PLK_MIN_MONTHS})')
+    newest = months[0][0]
+    all_rows, unread = [], []
+    for month, url in months:
+        if month < PLK_HISTORY_START[:7]:
+            continue
+        if _past_deadline():
+            _set_group_status(PLK_GROUP, 'skipped', 'fetch deadline reached while the month pages were read')
+            _hold_window_start(PLK_SOURCE, since, counted=False, key='deadline')
+            return []
+        try:
+            rows = _plk_rows(_plk_get(url))
+        except _PlkBlocked as e:
+            _set_group_status(PLK_GROUP, 'blocked', f'a month page was refused ({e})')
+            _hold_window_start(PLK_SOURCE, since, counted=False, key='blocked')
+            return []
+        except (RuntimeError, ValueError) as e:
+            unread.append((month, str(e)))
+            continue
+        all_rows.extend((month, url, r) for r in rows)
+    by_street, by_name = _plk_town_maps(all_rows)
+    records, skipped, latest = [], collections_Counter(), ''
+    per_key = collections_Counter()
+    for month, url, cells in all_rows:
+        rec, why = _plk_record(month, url, cells, by_street, by_name)
+        if rec is None:
+            skipped[why] += 1
+            continue
+        if rec['inspection_date'] > today:
+            skipped['dated after today'] += 1
+            continue
+        latest = max(latest, rec['inspection_date'])
+        if not (since <= rec['inspection_date'] <= until):
+            continue
+        key = rec['source_id']
+        if per_key[key]:
+            if any(r['source_id'] == key and r['violations'] == rec['violations'] for r in records):
+                continue
+            rec['source_id'] = f'{key}_{per_key[key] + 1}'
+        per_key[key] += 1
+        records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {PLK_GROUP}: skipped {dict(skipped)}")
+    for month, err in unread:
+        log.warning(f"  {PLK_GROUP}: month {month} unread ({err[:120]})")
+        if month >= since[:7]:
+            _hold_window_start(PLK_SOURCE, since, key=f'month:{month}')
+    if unread and len(unread) * 2 >= len(months):
+        _set_group_status(PLK_GROUP, 'error', f'{len(unread)} of {len(months)} month pages unread')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif until == '9999-12-31':
+        _note_source_lag(PLK_GROUP, latest)
+    log.info(f"{PLK_GROUP}: {len(records)} inspections (newest month {newest}, newest visit {latest or 'n/a'})")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -68325,6 +68986,8 @@ def main():
     (('hendricks', 'hendrickscounty'), HNDR_GROUP, fetch_hendricks_in),
             (('floydcounty', 'newalbany'), FLOYD_GROUP, fetch_floyd_in),
             (('kitsap', 'kitsapcounty', 'bremerton'), KIT_GROUP, fetch_kitsap),
+            (('adair', 'kirksville'), ADR_GROUP, fetch_adair),
+            (('polkmo', 'bolivarmo'), PLK_GROUP, fetch_polk_mo),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
