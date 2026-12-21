@@ -1626,6 +1626,16 @@
    },
    "latest": "2026-12-18"
   },
+  "Stone County MO": {
+   "last_run": {
+    "at": "2026-12-21",
+    "detail": "source's own newest row is 2026-10-29 (53d old); nothing newer published",
+    "latest": "2026-10-29",
+    "records": 185,
+    "status": "ok"
+   },
+   "latest": "2026-10-29"
+  },
   "Suffolk County NY": {
    "last_run": {
     "at": "2026-12-20",
@@ -1817,8 +1827,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261221T145031Z_weekly.jsonl.gz",
-  "counted_notes": 6,
+  "cache_file": "jev_20261221T145455Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1829,51 +1838,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 316,
-    "regex": 3309
+    "jev": 6,
+    "regex": 41
    },
    "summary": {
-    "jev": 3254,
-    "regex": 371
+    "jev": 45,
+    "regex": 2
    }
   },
-  "distinct_texts": 3454,
-  "elapsed_s": 74.5,
+  "distinct_texts": 47,
+  "elapsed_s": 45.9,
   "f_vs_regex": {
-   "agree": 968,
-   "jev_only": 3,
+   "agree": 40,
+   "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 3625,
-  "lines_with_judgment": 3625,
+  "lines": 47,
+  "lines_with_judgment": 47,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 3,
-   "hazard_not_asked": 2928,
-   "hazard_verified_alone": 51,
-   "input_tokens": 4081537,
-   "latency_max": 0.2015361785888672,
-   "latency_total": 33.1536762714386,
-   "lines_asked": 3279,
-   "lines_cached": 175,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 41,
+   "hazard_verified_alone": 1,
+   "input_tokens": 60235,
+   "latency_max": 0.13726472854614258,
+   "latency_total": 0.5281200408935547,
+   "lines_asked": 47,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 3279,
+   "lines_judged": 47,
    "mode": "decide",
-   "output_tokens": 1169557,
+   "output_tokens": 17010,
    "questions_asked": {
     "category": 0,
-    "hazard": 351,
-    "summary": 3279
+    "hazard": 6,
+    "summary": 47
    },
    "request_failures": 0,
-   "requests": 325
+   "requests": 5
   },
   "record_errors": 0,
-  "records": 1146,
-  "records_with_violations": 971,
+  "records": 185,
+  "records_with_violations": 40,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -6112,6 +6121,10 @@
   "Stark County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-17"
+  },
+  "Stone County Health Department (MO)": {
+   "group": "Stone County MO",
+   "latest": "2026-10-29"
   },
   "Suffolk County Department of Health Services": {
    "group": "Suffolk County NY",
