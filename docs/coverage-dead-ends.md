@@ -15,7 +15,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Spokane County WA (SRHD) | Only public data is one PDF of violations (`assets.srhd.org/.../FoodReportWebsite.pdf`), last updated 2026-01-21 (covers 2025); its font has no text map, so dates need glyph decoding. Full reports by records request only. | 2026-12-11 | 2027-01-11 |
 | Coeur d'Alene / Panhandle Health District ID | `www2.phd1.idaho.gov/Foodsearch/foodsearch.asp` holds inspections July 2016 to spring 2022 only; nothing newer online. | 2026-12-11 | 2027-03-11 |
 | Kansas statewide (KDA) | Search, map and export behind reCAPTCHA v3. Needs a data request (Jordan's call). | 2026-12-07 | 2027-03-07 |
-| Iowa statewide (SAFHER, inspections since 2026-10-19) | Appian portal; a PDF per inspection. Its robots.txt allows other crawlers but asks AI crawlers (ClaudeBot, GPTBot and others) to stay out, with a "no AI training" content signal: reading it is Jordan's call. The old site's history (to 2026-10-14) ships as the Iowa source. | 2026-12-14 | 2027-01-14 |
 | Boise / Central District Health ID | Moved to Accela Citizen Access (`aca-prod.accela.com/CDH`); sampled food permits showed no completed inspections. | 2026-12-06 | 2027-02-06 |
 | South Central District ID (PHD5) | Hedgehog portal whose checklists list cited items only, with no count or flag: a clean visit can't be told from an unpublished one. | 2026-12-03 | 2027-03-03 |
 | Idaho North Central (Lewiston, Moscow) | Tyler site ignores its date filter; newest visit seen 2026-06. | 2026-12-03 | 2027-01-03 |
@@ -201,7 +200,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Vigo County IN (Terre Haute) | Weekly results go to local TV and newspapers (WTHI, MyWabashValley); no county search, dataset or report found. | 2026-12-14 | 2027-03-14 |
 | Morgan County IN (Martinsville) | New Inspect2Go public portal (morgan.inspect2go33.com, 2026 on, about 275 places): an establishment list, each place's visits and a State Form 57480 report PDF with the inspector's words by item but no printed tier, and the grid's circled statuses are drawn, not text. Buildable; next after Floyd. | 2026-12-14 | 2027-01-14 |
 | Southwest Utah (St. George, Cedar City) | The district's Tyler site is a payment portal only; no inspection results. | 2026-12-14 | 2027-03-14 |
-| Mohave, Coconino and Yuma counties AZ | Rating lists only (no score or findings); building needs Jordan's call on how a rating grades. | 2026-12-14 | 2027-03-14 |
+| Coconino County AZ (Flagstaff) | Rating lists only, and coconino.az.gov answers a Cloudflare managed challenge to a script (even robots.txt): never worked around. Ask the county for an extract (Jordan's call). | 2026-12-21 | 2027-03-21 |
 
 ## Built after being listed here
 
@@ -263,3 +262,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Hendricks County IN (Avon, Brownsburg, Plainfield, Danville) | 2026-12-14 | The Health Department's establishment pages (hcapps.co.hendricks.in.us/DataWarehouse), town by town, and one report PDF per visit on the state's 410 IAC 7-26 form: each cited provision with the county's P / Pf / C and the inspector's words. Reports since about April 2025; the older 7-24 form is not read. |
 | Floyd County IN (New Albany, Floyds Knobs, Georgetown) | 2026-12-14 | The Health Department's year pages on in.gov (retail and school kitchens), one State Form 57480 report PDF per visit since late July 2025: the form's grid and each citation with the county's P / PF / Core (2025 reports print the item only) and the inspector's words. The older Crystal Reports layout is not read. |
 | Iowa statewide (old site, to 2026-10-14) | 2026-12-14 | iowa.safefoodinspection.com, the vendor's site Vermont uses: every licensed establishment by class and latest-visit date, one report PDF per inspection with the 57-item grid and each cited provision's P / PF / C and observation. Frozen since the state moved to SAFHER on 2026-10-19: loaded by hand, never weekly. |
+| Iowa statewide (SAFHER) | 2026-12-21 | Appian portal read as DineScores (Jordan's call, 2026-12-14); report PDFs for visits since 2026-10-19. |
+| Mohave County AZ | 2026-12-21 | The department's monthly rating PDFs; ratings graded at band middle (Jordan's call, 2026-12-14). |
+| Yuma County AZ | 2026-12-21 | The ratings map layer on the county's ArcGIS server, each permit's latest rating. |
