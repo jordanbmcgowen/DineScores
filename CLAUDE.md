@@ -230,6 +230,9 @@ Casper and Jackson county departments; the Department of Agriculture's
 report PDFs, routine visits since 2025, since 2026-12-21)
 and Laclede County MO (Lebanon, Conway, Richland; the Health
 Department's list of each place's latest visit, since 2026-12-21)
+and Stone County MO (Kimberling City, Branson West, Reeds Spring, Galena,
+Blue Eye, Crane; the Health Department's monthly inspection PDFs, routine
+visits since July 2024, since 2026-12-21)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -5898,6 +5901,31 @@ read yet. The ones worth building next:
   county cites few items: 33 visits with any). Lincoln County MO
   (lchdmo.org) asks AI crawlers to stay out in its robots.txt: not read.
   Tests: `tests/test_laclede.py` (made-up places).
+- **Stone County MO (Table Rock Lake) posts one PDF a month: a paragraph
+  per visit with the department's Priority and Core counts and the priority
+  items numbered.** `fetch_stone_mo` (`STN_`, group 'Stone County MO', slugs
+  `stonemo` / `kimberlingcity`, Sundays, 2026-12-21) reads the Health
+  Department's Restaurant Inspections page
+  (stonecountyhealthdepartment.com, robots.txt allows all) for its links to
+  `/wp-content/uploads/YYYY/MM/<Month>-<Year>-Inspections.pdf` (older ones
+  'foodstories<mon><yy>'), and reads only the files whose month overlaps the
+  window. Each entry (`_stn_entries`, by position: the left margin is 72
+  points before May 2025, 36 since) is the name at the margin with 'street,
+  Town, MO' to its right, then the visit type and date, 'Priority N' and
+  'Core N', and the priority items numbered '1.' (a trailing '*' means
+  corrected on site). An entry whose items do not number its Priority count,
+  or whose date does not read, is unread and logged, never held. No score is
+  published: 100 - 5P - C (`SOURCE_TIER_SCORE_SOURCES`); core items are only
+  counted. Routine visits only. Silver Dollar City's stands ('(SDC)') are not
+  read (the park's concessions), nor festival booths with no street, trucks,
+  storage, camps, dollar and fuel stores and lodges (`STN_EXCLUDED_NAME_RE`,
+  the Indiana rules); schools ship tagged. Only `STN_TOWNS` ship (Clever and
+  Billings vendors are Christian County's). `source_id` hashes name and
+  street with the day; the record links the month's PDF. A file that does
+  not download holds its month and turns the group red. Every run re-reads
+  `STN_REREAD_DAYS` (75), history from July 2024. No point (geocoded),
+  `metro` ''. Local read (18 files): about 185 routine inspections, nearly all
+  A; 33 school kitchens. Tests: `tests/test_stone.py` (made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx
