@@ -1679,6 +1679,16 @@
    },
    "latest": "2025-12-10"
   },
+  "Tooele County UT": {
+   "last_run": {
+    "at": "2026-12-21",
+    "detail": "",
+    "latest": "2026-12-17",
+    "records": 709,
+    "status": "ok"
+   },
+   "latest": "2025-04-06"
+  },
   "University Park TX": {
    "last_run": {
     "at": "2026-12-20",
@@ -1847,7 +1857,7 @@
   }
  },
  "jev": {
-  "cache_file": null,
+  "cache_file": "jev_20261221T154123Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1858,51 +1868,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 0,
-    "regex": 0
+    "jev": 139,
+    "regex": 1282
    },
    "summary": {
-    "jev": 0,
-    "regex": 0
+    "jev": 1230,
+    "regex": 191
    }
   },
-  "distinct_texts": 0,
-  "elapsed_s": 0.7,
+  "distinct_texts": 1261,
+  "elapsed_s": 69.7,
   "f_vs_regex": {
-   "agree": 0,
-   "jev_only": 0,
+   "agree": 528,
+   "jev_only": 1,
    "regex_only": 0
   },
-  "lines": 0,
-  "lines_with_judgment": 0,
+  "lines": 1421,
+  "lines_with_judgment": 1421,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 0,
-   "hazard_verified_alone": 0,
-   "input_tokens": 0,
-   "latency_max": 0.0,
-   "latency_total": 0.0,
-   "lines_asked": 0,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 1112,
+   "hazard_verified_alone": 15,
+   "input_tokens": 1568093,
+   "latency_max": 0.39951014518737793,
+   "latency_total": 22.18955421447754,
+   "lines_asked": 1261,
    "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 0,
+   "lines_judged": 1261,
    "mode": "decide",
-   "output_tokens": 0,
+   "output_tokens": 448940,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 0
+    "hazard": 149,
+    "summary": 1261
    },
    "request_failures": 0,
-   "requests": 0
+   "requests": 121
   },
   "record_errors": 0,
-  "records": 784,
-  "records_with_violations": 0,
+  "records": 709,
+  "records_with_violations": 529,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -6221,6 +6231,17 @@
     }
    },
    "latest": "2025-12-10"
+  },
+  "Tooele County Health Department (UT)": {
+   "group": "Tooele County UT",
+   "hold": {
+    "date": "2025-04-07",
+    "failures": {
+     "2025-04-07|45-000814|2025-04-07": 1,
+     "2026-05-08|45-001563|2026-05-08": 1
+    }
+   },
+   "latest": "2025-04-06"
   },
   "Town of Flower Mound Environmental Health Services": {
    "group": "Flower Mound TX",
