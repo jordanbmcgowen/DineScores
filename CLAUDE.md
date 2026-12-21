@@ -215,7 +215,8 @@ late July 2025, since 2026-12-14)
 and Iowa statewide (Des Moines, Cedar Rapids, Davenport, Sioux City, Iowa
 City and every county; the state's old inspection site, frozen at
 2026-10-14, routine visits since October 2024, loaded by hand since
-2026-12-14)
+2026-12-14; and since 2026-12-21 the state's new SAFHER portal, visits
+since 2026-10-19 with a report posted)
 and Kitsap County WA (Bremerton, Silverdale, Port Orchard, Poulsbo,
 Bainbridge Island, Kingston; Kitsap Public Health District's own score
 pages, visits since 2024, since 2026-12-14)
@@ -5646,6 +5647,56 @@ read yet. The ones worth building next:
   a name; it now takes both words, and `_hndr_named` drops a note sentence
   that still holds 'staff <Name>'. Tests: `tests/test_floyd.py` (PDFs built in
   the form's layout, made-up places and people).
+- **Iowa's SAFHER portal is an Appian site answered as JSON; a facility
+  opens with a save request, and a report's observation cells are centred
+  on their item number.** `fetch_iowa_safher` (`SFH_`, group 'Iowa
+  SAFHER', slugs `safher` / `iowasafher`, Sundays, 2026-12-21; source label
+  the old site's, `IA_SOURCE`) reads safher-portal.dial.iowa.gov, the
+  Department of Inspections, Appeals, and Licensing's system since
+  2026-10-19. Its robots.txt (Cloudflare's managed template) lets `*` in and
+  shuts out named AI crawlers: Jordan chose to read it as DineScores
+  (2026-12-14), with `SFH_UA` 'DineScores/1.0 (+https://dinescores.com)',
+  never as an AI crawler and never past a challenge (a 401 / 403 or
+  challenge page is 'blocked'). The page `_/ui/page/g.public-search.p.
+  inspections` answers GET and POST with the portal's own headers
+  (`_sfh_headers`: Accept `application/vnd.appian.tv.ui+json`,
+  `X-Client-Mode: PORTALS`, without which the page answers 500, and the
+  client feature flags, the binary constant in the portal's
+  `portals-*.cache.js`, `SFH_FEATURES`; an answer of "Client not supported"
+  makes the reader read the constant from the script again). A click is a
+  POST of the page's context and uuid with one SaveRequest
+  (`_sfh_save`). The list is every facility (27,169 on 2026-12-21; under
+  `SFH_MIN_TOTAL` raises), sorted newest first on "Date of Most Recently
+  Completed Inspection", `SFH_BATCH` (100) a page, read down to the window.
+  Facilities of type Retail Food & Lodging whose operation types are not
+  only hotel, mobile unit, warehouse, unattended market, grocery or stand
+  are opened: a facility's "Public Inspections" (type, reason, completed
+  date shown as 7:00 PM CDT the day before: it is midnight UTC,
+  `_sfh_utc_day`) and a report PDF (`/content/<opaque id>`, no session)
+  for visits since the portal began; some visits are listed weeks after the
+  facility's list date (so every run re-reads `SFH_REREAD_DAYS`, 45).
+  Retail Food routine visits ship; the report (`_sfh_report`) must be the
+  'Retail Food Report' of a 'Food Service' program (K-12 school programs
+  tagged school; groceries, hotels, temporary, farmers market, mobile and
+  processing reports ship nothing) and its start or end date the listed
+  day. It prints the 2017 FDA form's grid (56 items plus Iowa's 57, IN /
+  OUT with '*' corrected and 'R' repeat, N/O, N/A) and an observation table
+  (item, Food Code section, the inspector's words, Repeat Yes/No, a
+  correct-by date or COS) with NO tier: each row's lines are centred on its
+  item number, so `_sfh_rows` picks the cuts between items that centre every
+  row best (a page's first lines that centre on nothing continue the last
+  row of the page before); a row that cannot be centred within
+  `SFH_CENTRE_SLACK` leaves the report unread. Tier: the Food Code's for the
+  section, else the form item's usual one; items 55-57 core; each item once,
+  100 - 5P - 2PF - C. An item marked OUT with no row ships its title, a row
+  under an item left IN counts. The published comments ship as notes, "No
+  comments exist" does not; the owner, telephone and signature page are
+  never read, and every line and note goes through Wyoming's name filter
+  (`_wda_clean`, `data/plain_words.txt`). A facility that does not open or
+  a report that does not download holds its day. The old site's places may
+  sit under a second id here when the new system spells them differently.
+  Sample (45 reports, 2026-11 and 12): 29 shipped, A 24, B 4, C 1. Tests:
+  `tests/test_iowa_safher.py`.
 - **The Wyoming Department of Agriculture is Iowa's site and report
   layout on the 2013 FDA form; C is critical, NC not, and the search
   answers HTTP 500 to a range longer than about two weeks.**

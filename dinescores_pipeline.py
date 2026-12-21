@@ -66905,6 +66905,619 @@ def fetch_wyoming_ag(since_date=None, limit=None):
     return results
 
 
+# ---------------------------------------------------------------------------
+# Iowa's SAFHER portal (the Department of Inspections, Appeals, and
+# Licensing's inspection system since 2026-10-19; an Appian portal). See the
+# CLAUDE.md invariant.
+# ---------------------------------------------------------------------------
+
+SFH_ROOT = 'https://safher-portal.dial.iowa.gov/safher-portal'
+SFH_PAGE_URL = SFH_ROOT + '/_/ui/page/g.public-search.p.inspections'
+SFH_SEARCH_PAGE = SFH_ROOT + '/group/public-search/page/inspections'
+SFH_CONTENT_URL = SFH_ROOT + '/content/'
+SFH_GROUP = 'Iowa SAFHER'
+SFH_SOURCE = IA_SOURCE                 # the same department as the old site
+SFH_UA = 'DineScores/1.0 (+https://dinescores.com)'
+SFH_HISTORY_START = '2026-10-19'       # the portal's first inspections
+SFH_REREAD_DAYS = 45                   # the public list trails some places by weeks
+SFH_BATCH = 100
+SFH_WORKERS = 3
+SFH_DELAY = 0.5
+SFH_TIMEOUT = 90
+SFH_TRIES = 3
+SFH_MIN_TOTAL = 15000                  # facilities in the list (27,169 on 2026-12-21)
+SFH_MIN_GRID = 40                      # the 2017 FDA form's 56 items
+SFH_UNREAD_ERROR_MIN = 20
+SFH_TEST_FACILITIES = 30
+# The portal's client feature flags (the binary constant in its
+# portals-*.cache.js); an unknown client is answered "Client not supported",
+# and then the constant is read from the portal's script again.
+SFH_FEATURES = int('111111111111111110111011110011111111111111101101111111111011111110100100111011100000111111111111111'
+                   '001110111010111100', 2)
+SFH_FEATURES_RE = re.compile(r'BigInt\("0b([01]{60,})"\),\w+=\w+\.default\.bitwiseAnd\(')
+SFH_SHIP_PROGRAM_RE = re.compile(r'Food Service', re.I)
+SFH_DATE_RE = re.compile(r'(\d{1,2})/(\d{1,2})/(\d{4})')
+SFH_TZ_RE = re.compile(r'(\d{1,2})/(\d{1,2})/(\d{4})\s+(\d{1,2}):(\d{2})\s*([AP]M)\s*(CDT|CST)')
+SFH_ADDRESS_RE = re.compile(r'^(.*?),\s*([^,]+?),\s*[^,]*County,\s*IA\s+(\d{5})', re.I)
+SFH_CENTRE_SLACK = 3.0
+
+
+class _SfhUnread(RuntimeError):
+    """A page or report that did not answer, or does not read."""
+
+
+def _sfh_headers(features):
+    return {'User-Agent': SFH_UA, 'Accept': 'application/vnd.appian.tv.ui+json',
+            'Content-Type': 'application/vnd.appian.tv+json', 'X-Appian-Features': format(features & 0x7fffffff, 'x'),
+            'X-Appian-Features-Extended': format(features, 'x'), 'X-Appian-Ui-State': 'stateful',
+            'X-Client-Mode': 'PORTALS', 'x-appian-suppress-www-authenticate': 'true'}
+
+
+def _sfh_features_from_script():
+    """The feature constant read from the portal's own script, or None."""
+    try:
+        page = requests.get(SFH_SEARCH_PAGE, headers={'User-Agent': SFH_UA}, timeout=SFH_TIMEOUT).text
+        m = re.search(r'src="([^"]+portals-[0-9a-f]+\.cache\.js)"', page)
+        if not m:
+            return None
+        js = requests.get(m.group(1), headers={'User-Agent': SFH_UA}, timeout=SFH_TIMEOUT).text
+        m = SFH_FEATURES_RE.search(js)
+        return int(m.group(1), 2) if m else None
+    except requests.RequestException:
+        return None
+
+
+def _sfh_call(session, body=None):
+    last = ''
+    for attempt in range(SFH_TRIES):
+        if attempt and _past_deadline():
+            break
+        try:
+            if body is None:
+                r = session.get(SFH_PAGE_URL, timeout=SFH_TIMEOUT)
+            else:
+                r = session.post(SFH_PAGE_URL, data=json.dumps(body), timeout=SFH_TIMEOUT)
+            if r.status_code == 200 and r.headers.get('content-type', '').startswith('application/'):
+                time.sleep(SFH_DELAY)
+                return r.json()
+            if r.status_code in (401, 403) or re.search(r'Just a moment|cf-chl-|_cf_chl_', r.text[:5000]):
+                raise _SfhUnread(f'HTTP {r.status_code} (refused)')
+            last = f'HTTP {r.status_code}'
+        except (requests.RequestException, ValueError) as e:
+            last = type(e).__name__
+        time.sleep(4 * (attempt + 1))
+    raise _SfhUnread(last or 'no answer')
+
+
+def _sfh_session(state):
+    s = requests.Session()
+    s.headers.update(_sfh_headers(state['features']))
+    try:
+        return s, _sfh_call(s)
+    except _SfhUnread:
+        with state['lock']:
+            if not state.get('features_checked'):
+                state['features_checked'] = True
+                found = _sfh_features_from_script()
+                if found and found != state['features']:
+                    state['features'] = found
+        s.headers.update(_sfh_headers(state['features']))
+        return s, _sfh_call(s)
+
+
+def _sfh_walk(o, pred, out=None):
+    out = [] if out is None else out
+    if isinstance(o, dict):
+        if pred(o):
+            out.append(o)
+        for v in o.values():
+            _sfh_walk(v, pred, out)
+    elif isinstance(o, list):
+        for v in o:
+            _sfh_walk(v, pred, out)
+    return out
+
+
+def _sfh_save(session, page, component, value, model_t):
+    body = {'#t': 'UiConfig', 'context': page['context'], 'uuid': page['uuid'],
+            'sailContextVersion': page.get('sailContextVersion'),
+            'updates': {'#t': 'SaveRequest?list', '#v': [{
+                '#t': 'SaveRequest', '_cId': component['_cId'], 'model': {'#t': model_t},
+                'value': value, 'saveInto': component['saveInto'], 'saveType': 'PRIMARY'}]}}
+    return _sfh_call(session, body)
+
+
+def _sfh_columns(node):
+    return {c.get('label'): c.get('data') or [] for c in _sfh_walk(node, lambda o: o.get('#t') == 'GridFieldColumn')}
+
+
+def _sfh_cell_text(cell):
+    """The text of a grid cell (a string, or rich text of items)."""
+    if isinstance(cell, dict) and '#v' in cell:
+        return str(cell['#v'] or '')
+    parts = []
+    for v in ((cell or {}).get('value') or {}).get('values') or []:
+        parts += [i.get('#v', '') for i in v.get('items') or [] if isinstance(i, dict)]
+        parts += [i.get('#v', '') for i in v.get('text') or [] if isinstance(i, dict)]
+    return ', '.join(p for p in parts if p)
+
+
+def _sfh_list_page(session, page, start):
+    """(facility rows, total, the page answer) of the list sorted by the
+    latest completed inspection, newest first, from 1-based `start`."""
+    grids = _sfh_walk(page, lambda o: o.get('#t') == 'PagingGridLayout')
+    if not grids:
+        raise _SfhUnread('no facility list on the page')
+    g = grids[0]
+    datecol = [c for c in _sfh_walk(g, lambda o: o.get('#t') == 'GridFieldColumn')
+               if 'Most Recently Completed' in (c.get('label') or '')]
+    if not datecol or not datecol[0].get('field'):
+        raise _SfhUnread('the list has no date column')
+    value = json.loads(json.dumps(g['value']))
+    value['pagingInfo']['sort'] = [{'field': datecol[0]['field'], 'ascending': False}]
+    value['pagingInfo']['startIndex'] = start
+    value['pagingInfo']['batchSize'] = SFH_BATCH
+    ans = _sfh_save(session, page, g, value, 'PagingGridLayout')
+    g2 = _sfh_walk(ans, lambda o: o.get('#t') == 'PagingGridLayout')
+    if not g2:
+        raise _SfhUnread('the list did not page')
+    cols = _sfh_columns(g2[0])
+    links = _sfh_walk(g2[0], lambda o: o.get('#t') == 'AnyLinkField')
+    names = cols.get('Facility') or []
+    need = ('Address', 'Facility Type', 'Operation Type', 'Date of Most Recently Completed Inspection')
+    if any(len(cols.get(k) or []) != len(names) for k in need) or len(links) != len(names):
+        raise _SfhUnread('list columns of different lengths')
+    rows = []
+    for i, link in enumerate(links):
+        m = SFH_DATE_RE.search(_sfh_cell_text(cols['Date of Most Recently Completed Inspection'][i]))
+        rows.append({'link': link['links'][0], 'name': link['links'][0].get('label', ''),
+                     'address': _sfh_cell_text(cols['Address'][i]),
+                     'ftype': _sfh_cell_text(cols['Facility Type'][i]),
+                     'otype': _sfh_cell_text(cols['Operation Type'][i]),
+                     'latest': '%04d-%02d-%02d' % (int(m.group(3)), int(m.group(1)), int(m.group(2))) if m else ''})
+    return rows, int(g2[0].get('totalCount') or 0), ans
+
+
+def _sfh_utc_day(text):
+    """The UTC date of 'M/D/YYYY 7:00 PM CDT' (the portal stores the visit
+    day as midnight UTC and shows it in Central time)."""
+    m = SFH_TZ_RE.search(text or '')
+    if not m:
+        return ''
+    mo, d, y, hh, mm, ap, tz = m.groups()
+    hour = int(hh) % 12 + (12 if ap == 'PM' else 0)
+    local = datetime(int(y), int(mo), int(d), hour, int(mm))
+    return (local + timedelta(hours=5 if tz == 'CDT' else 6)).strftime('%Y-%m-%d')
+
+
+def _sfh_visits(answer):
+    """[(day, type, reason, document id or '')] of a facility's public
+    inspections."""
+    cols = _sfh_columns(answer)
+    types = [_sfh_cell_text(x) for x in cols.get('Inspection Type') or []]
+    reasons = [_sfh_cell_text(x) for x in cols.get('Primary Reason') or []]
+    dates = [_sfh_cell_text(x) for x in cols.get('Completed Date') or []]
+    reports = cols.get('Inspection Report') or []
+    if not (len(types) == len(reasons) == len(dates) == len(reports)):
+        raise _SfhUnread('inspection columns of different lengths')
+    out = []
+    for t, r, d, rep in zip(types, reasons, dates, reports):
+        ids = [w['link'].get('_documentDownloadLink') for w in ((rep or {}).get('value') or {}).get('values') or []
+               if isinstance(w.get('link'), dict) and w['link'].get('_documentDownloadLink')]
+        out.append((_sfh_utc_day(d), t, r, ids[0] if ids else ''))
+    return out
+
+
+def _sfh_header(rows):
+    """The report's header values; the owner, telephone and organisation
+    address are never read."""
+    rep = {'title': '', 'name': '', 'facility_id': '', 'program': '', 'street': '', 'city': '', 'zip': '',
+           'insp_id': '', 'start': '', 'end': '', 'reason': ''}
+    texts = [(_vt_join(r), r) for r in rows if r]
+    if texts:
+        rep['title'] = texts[0][0]
+    prog_row = None
+    for k, (t, r) in enumerate(texts):
+        left, right = _vt_join(r, 0, 345), _vt_join(r, 345, 700)
+        m = re.match(r'^Facility:\s*(.*?)\s*Facility ID:\s*(\S*)', left)
+        if m:
+            rep['name'], rep['facility_id'] = m.group(1), m.group(2)
+        if left.startswith('Street:'):
+            rep['street'] = left[len('Street:'):].strip()
+        if left.startswith('City/State:'):
+            rep['city'] = re.sub(r',\s*Iowa\s*$', '', left[len('City/State:'):].strip(), flags=re.I)
+        m = re.match(r'^Zip:\s*(\d{5})', left)
+        if m:
+            rep['zip'] = m.group(1)
+        if right.startswith('Program:'):
+            rep['program'], prog_row = right[len('Program:'):].strip(), k
+        elif prog_row is not None and k == prog_row + 1 and right and not re.match(r'^Insp\.', right):
+            rep['program'] += ' ' + right
+        for key, label in (('insp_id', 'Insp. ID:'), ('start', 'Insp. Start Date:'), ('end', 'Insp. End Date:'),
+                           ('reason', 'Insp. Reason:')):
+            if right.startswith(label):
+                rep[key] = right[len(label):].strip()
+    return rep
+
+
+def _sfh_local_day(text):
+    m = SFH_DATE_RE.search(text or '')
+    return '%04d-%02d-%02d' % (int(m.group(3)), int(m.group(1)), int(m.group(2))) if m else ''
+
+
+def _sfh_grid(pages):
+    """{item: IN/OUT/N/O/N/A} of the 2017 form's grid."""
+    status = {}
+    nums = {0: [], 1: []}
+    marks = {0: [], 1: []}
+    on = False
+    for pg_i, pg in enumerate(pages):
+        for row in pg:
+            y = row[0][0]
+            r = [(x, t.strip()) for (_y, x, _b, t) in row if t.strip()]
+            t = _vt_join(r)
+            if t.startswith('FOODBORNE ILLNESS') or t.startswith('GOOD RETAIL'):
+                on = True
+                continue
+            if t.startswith('OBSERVATIONS AND'):
+                on = False
+            if not on:
+                continue
+            for x, s in r:
+                for col, (nx, sx) in enumerate((((60, 100), (265, 300)), ((310, 340), (505, 545)))):
+                    if nx[0] <= x <= nx[1] and re.fullmatch(r'\d{1,2}', s):
+                        nums[col].append((pg_i, y, int(s)))
+                    m = re.match(r'^(IN|OUT|N/O|N/A)(?![\w/])', s)
+                    if sx[0] <= x <= sx[1] and m:
+                        marks[col].append((pg_i, y, m.group(1)))
+    for col in (0, 1):
+        for pg_i, y, s in marks[col]:
+            near = [(abs(ny - y), n) for p, ny, n in nums[col] if p == pg_i and abs(ny - y) <= 9]
+            if near:
+                status[min(near)[1]] = s
+    return status
+
+
+def _sfh_rows(lines):
+    """Group one page's observation lines [(y, {col: text})], top down, into
+    table rows, each holding one item number. A row's lines are centred on
+    its item number, so the cuts between items are the ones that centre
+    every row best; lines above the first row that do not belong to it
+    continue the last row of the page before. RAISES _SfhUnread."""
+    if not lines:
+        return []
+    items = [i for i, (_y, c) in enumerate(lines) if re.fullmatch(r'\d{1,2}', c.get('item', ''))]
+    if not items:
+        if all(not c.get('item') for _y, c in lines):
+            return [('continued', lines)]
+        raise _SfhUnread('an observation row with no item number')
+    ys = [y for y, _c in lines]
+
+    def cost(a, b, i):
+        return abs((ys[a] + ys[b]) / 2 - ys[i])
+
+    n, k = len(lines), len(items)
+    best = None
+    for start in range(items[0] + 1):
+        # dp: {next row start: (total cost, worst row, cuts)}
+        dp = {start: (0.0, 0.0, [])}
+        for j, it in enumerate(items):
+            nxt = {}
+            ends = range(it, items[j + 1]) if j + 1 < k else [n - 1]
+            for a, (tot, worst, cuts) in dp.items():
+                for e in ends:
+                    c = cost(a, e, it)
+                    cand = (tot + c, max(worst, c), cuts + [(a, e)])
+                    if e + 1 not in nxt or cand[0] < nxt[e + 1][0]:
+                        nxt[e + 1] = cand
+            dp = nxt
+        tot, worst, cuts = dp[n]
+        key = (worst > SFH_CENTRE_SLACK, tot + 0.5 * start)
+        if best is None or key < best[0]:
+            best = (key, start, worst, cuts)
+    _key, start, worst, cuts = best
+    if worst > SFH_CENTRE_SLACK:
+        raise _SfhUnread('an observation row that does not centre on its item')
+    out = [('continued', lines[:start])] if start else []
+    return out + [('row', lines[a:e + 1]) for a, e in cuts]
+
+
+def _sfh_report(pdf):
+    """The report's header, grid, observations and published comments. The
+    signature page (the person in charge and the inspector) is never read."""
+    pages = _oc_pdf_text_rows(pdf)
+    rep = {'header': {}, 'status': {}, 'entries': [], 'comments': [], 'none_noted': False}
+    if not pages:
+        return rep
+    rep['header'] = _sfh_header([[(x, t) for (_y, x, _b, t) in row if t.strip()] for row in pages[0][:14]])
+    rep['status'] = _sfh_grid(pages)
+    mode = None
+    for pg in pages:
+        obs_lines = []
+        for row in pg:
+            y = row[0][0]
+            r = [(x, t) for (_y, x, _b, t) in row if t.strip()]
+            t = _vt_join(r)
+            if not r:
+                continue
+            if t.startswith('SIGNATURE PAGE'):
+                mode = 'stop'
+            if mode == 'stop':
+                break
+            if t.startswith('OBSERVATIONS AND'):
+                mode = 'obs'
+                continue
+            if t.startswith('PUBLISHED COMMENTS'):
+                mode = 'comment'
+                continue
+            if mode == 'obs':
+                if re.match(r'^(?:Item\s*Requirement|Comment$|Number\s*Code)', t):
+                    continue
+                if re.match(r'^No\s*(?:violations|findings|comments\s+exist)\b', t, re.I):
+                    rep['none_noted'] = True
+                    continue
+                cells = {'item': _vt_join(r, 0, 100), 'code': _vt_join(r, 100, 153), 'words': _vt_join(r, 153, 455),
+                         'repeat': _vt_join(r, 455, 495), 'due': _vt_join(r, 495, 700)}
+                if cells['item'] in ('Item', 'Number') or t == 'Comment':
+                    continue
+                obs_lines.append((y, cells))
+            elif mode == 'comment':
+                if not re.match(r'^No\s*comments\s+exist', t, re.I):
+                    rep['comments'].append(t)
+        for kind, piece in _sfh_rows(obs_lines):
+            if kind == 'continued':
+                if not rep['entries']:
+                    raise _SfhUnread('a continued observation with nothing before it')
+                rep['entries'][-1]['words'] += ' ' + ' '.join(c['words'] for _y, c in piece if c['words'])
+                rep['entries'][-1]['code'] += ' ' + ' '.join(c['code'] for _y, c in piece if c['code'])
+                continue
+            e = {'item': 0, 'code': '', 'words': '', 'repeat': '', 'due': ''}
+            for _y, c in piece:
+                if re.fullmatch(r'\d{1,2}', c['item']):
+                    e['item'] = int(c['item'])
+                for k in ('code', 'words', 'repeat', 'due'):
+                    if c[k]:
+                        e[k] = f"{e[k]} {c[k]}".strip()
+            rep['entries'].append(e)
+        if mode == 'stop':
+            break
+    return rep
+
+
+SFH_LABEL_RE = re.compile(r'\b(Observation|Corrective Action|Corrected By)\s*:\s*', re.I)
+
+
+def _sfh_line(e, status):
+    words, dropped = _wda_clean(SFH_LABEL_RE.sub(lambda m: m.group(1).capitalize() + ': ', e['words']))
+    item = e['item']
+    if len(re.findall(r'[A-Za-z]{2,}', re.sub(r'(?i)\b(?:observation|corrective action|corrected by):', '', words))) < 3:
+        words = TIPP_SAFE_TITLES.get(item) or TIPP_FORM_TITLES.get(item) or f"Food Code {e['code']}".strip()
+    text = f'{item}: {words}'
+    if e['due'].upper().startswith('COS') and not re.search(r'\bcorrected\b|\bCOS\b', words, re.I):
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    if e['repeat'].lower().startswith('y'):
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return text[:LINE_TEXT_MAX], dropped
+
+
+def _sfh_record(row, day, rep, url):
+    """(record, '', sentences left out) or (None, why it ships nothing, 0);
+    RAISES _SfhUnread for a report that does not read."""
+    h = rep['header']
+    if not h.get('title'):
+        raise _SfhUnread('no report title')
+    if not re.match(r'^Retail Food Report', h['title']):
+        return None, f"a {h['title'] or 'report'} (another program)", 0
+    if not re.search(r'routine', h.get('reason', ''), re.I):
+        return None, 'not a routine visit by its report', 0
+    if not SFH_SHIP_PROGRAM_RE.search(h.get('program', '')):
+        return None, f"program {re.sub(r'^[0-9]+ - ', '', h.get('program', '')) or 'none'}", 0
+    if _sfh_local_day(h.get('end')) != day and _sfh_local_day(h.get('start')) != day:
+        raise _SfhUnread("the report's date is not the listed one")
+    if len(rep['status']) < SFH_MIN_GRID:
+        raise _SfhUnread('a grid that does not read')
+    entries = list(rep['entries'])
+    if any(not e['item'] for e in entries):
+        raise _SfhUnread('an observation with no item')
+    out = {k for k, v in rep['status'].items() if v == 'OUT'}
+    for item in sorted(out - {e['item'] for e in entries}):
+        entries.append({'item': item, 'code': '', 'words': '', 'repeat': '', 'due': ''})
+    m = SFH_ADDRESS_RE.match(row['address'] or '')
+    street, town, zip5 = (m.group(1), m.group(2), m.group(3)) if m else (h['street'], h['city'], h['zip'])
+    street, town = ' '.join(street.split()), ' '.join(town.split())
+    name = ' '.join((row['name'] or h['name']).split())
+    if name and not re.search(r'[a-z]', name):
+        name = _dvs_case(name)
+    street = _tp_title(street) if street.isupper() else street
+    town = _tp_title(town) if town.isupper() else town
+    if not name or not street or not town:
+        return None, 'no name or address', 0
+    day_key = day.replace('-', '')
+    base = {
+        'name': name, 'address': street, 'city': town, 'state': 'IA', 'zip': zip5,
+        'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'inspection_type': 'Routine', 'results': '',
+        'source': SFH_SOURCE, 'source_url': url,
+        'source_id': f"sfh_{h.get('insp_id') or h.get('facility_id') or make_restaurant_id(name, street, town)}_{day_key}",
+        'metro': '',
+    }
+    kind = institution_kind(name, '', 'IA') or ('school' if re.search(r'K-12', h.get('program', '')) else '')
+    if kind:
+        base['facility_kind'] = kind
+    worst, violations, dropped = {}, [], 0
+    for e in entries:
+        # items 55-57 (physical facilities, ventilation, Iowa's licence item)
+        # are core whatever section the line cites
+        level = 'core' if e['item'] > 54 else (_pa_code_tier(e['code']) or _floyd_item_tier(e['item'], e['words'])
+                                               or 'core')
+        if e['item'] not in worst or HNDR_TIER_RANK[level] > HNDR_TIER_RANK[worst[e['item']]]:
+            worst[e['item']] = level
+        text, d = _sfh_line(e, rep['status'])
+        dropped += d
+        violations.append([classify_violation(text)[0], level, text])
+    comment, d = _wda_clean(' '.join(rep['comments']), note=True)
+    dropped += d
+    notes = [comment] if len(re.findall(r'[A-Za-z]{2,}', comment)) >= 3 else []
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    said = ' '.join([comment] + [e['words'] for e in entries])
+    if HNDR_CLOSED_RE.search(said) and not (CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said)):
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        base['results'] = 'Closed'
+    base.update({'risk_score': risk, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv,
+                 'violations': violations + note_lines(notes)})
+    return base, '', dropped
+
+
+def _sfh_facility(state, row, visit_from, until, res):
+    """Open one facility and read the reports of its routine visits in the
+    window. A session is the worker's own (`state['local']`)."""
+    local = state['local']
+    for attempt in range(2):
+        try:
+            if getattr(local, 'page', None) is None:
+                local.session, local.page = _sfh_session(state)
+                local.list_start = None
+            if local.list_start != row['list_start']:
+                _rows, _total, local.list_page = _sfh_list_page(local.session, local.page, row['list_start'])
+                local.list_start = row['list_start']
+                local.links = {(r['name'], r['address']): r['link'] for r in _rows}
+            link = local.links.get((row['name'], row['address']))
+            if link is None:
+                raise _SfhUnread('the facility is no longer on its list page')
+            answer = _sfh_save(local.session, local.list_page, link, link['value'], 'DynamicLink')
+            visits = _sfh_visits(answer)
+            break
+        except _SfhUnread as e:
+            local.page = None
+            if attempt or 'refused' in str(e):
+                res['unread'][f'facility: {e}'] += 1
+                res['held'].append(row['latest'])
+                return
+    for day, typ, reason, doc in visits:
+        if not day or day < visit_from or day > until:
+            continue
+        if typ != 'Retail Food' or not re.search(r'routine', reason, re.I):
+            res['skipped']['not a routine retail food visit'] += 1
+            continue
+        if not doc:
+            res['skipped']['a visit with no report posted'] += 1
+            continue
+        res['reports'] += 1
+        url = SFH_CONTENT_URL + doc
+        try:
+            r = requests.get(url, headers={'User-Agent': SFH_UA}, timeout=SFH_TIMEOUT)
+            if r.status_code != 200 or r.content[:5] != b'%PDF-':
+                raise _SfhUnread(f'HTTP {r.status_code}')
+            time.sleep(SFH_DELAY)
+        except (requests.RequestException, _SfhUnread) as e:
+            res['unread'][f'download: {type(e).__name__}'] += 1
+            res['held'].append(day)
+            continue
+        try:
+            record, why, dropped = _sfh_record(row, day, _sfh_report(r.content), SFH_SEARCH_PAGE)
+        except _SfhUnread as e:
+            res['unread'][str(e)] += 1
+            continue
+        except Exception as e:                    # a PDF the reader cannot parse
+            res['unread'][type(e).__name__] += 1
+            continue
+        res['dropped'] += dropped
+        if record:
+            res['records'].append(record)
+        else:
+            res['skipped'][why] += 1
+
+
+def fetch_iowa_safher(since_date=None, limit=None):
+    """
+    Fetch Iowa's routine food service inspections from the SAFHER portal
+    (see the section notes): the facility list newest first down to the
+    window, then each facility's public inspections and their reports.
+    """
+    fmt = '%Y-%m-%d'
+    today = datetime.now().strftime(fmt)
+    until = min(_backfill_until('SFH') or today, today)
+    reread = (datetime.now() - timedelta(days=SFH_REREAD_DAYS)).strftime(fmt)
+    start = max(min(str(since_date)[:10] if since_date else reread, reread), SFH_HISTORY_START)
+    log.info(f"{SFH_GROUP}: fetching (latest inspection {start}..{until}, limit={limit})")
+    _wda_vocab()                           # raises when the word list is missing
+    state = {'features': SFH_FEATURES, 'lock': threading.Lock(), 'local': threading.local()}
+    res = {'records': [], 'skipped': collections_Counter(), 'unread': collections_Counter(), 'reports': 0,
+           'dropped': 0, 'held': []}
+    rows, total, pos, failed = [], 0, 1, ''
+    try:
+        session, page = _sfh_session(state)
+        while True:
+            batch, total, _ans = _sfh_list_page(session, page, pos)
+            if total < SFH_MIN_TOTAL:
+                raise _SfhUnread(f'the facility list holds {total}')
+            for r in batch:
+                r['list_start'] = pos
+            rows += [r for r in batch if r['latest'] and start <= r['latest']]
+            if not batch or not batch[-1]['latest'] or batch[-1]['latest'] < start or pos + SFH_BATCH > total:
+                break
+            if limit and len(rows) >= SFH_TEST_FACILITIES:
+                break
+            pos += SFH_BATCH
+    except _SfhUnread as e:
+        failed = str(e)
+    listed = len(rows)
+    rows = [r for r in rows if 'Retail Food' in r['ftype']
+            and not re.fullmatch(r'(?:Hotel|Mobile Food Unit|Food Storage Warehouse|Unattended Food Establishment'
+                                 r'|Retail Food Store|Concession Stand|Temporary Food Establishment'
+                                 r'|Farmers Market)(?:, (?:Hotel|Mobile Food Unit|Food Storage Warehouse'
+                                 r'|Unattended Food Establishment|Retail Food Store|Concession Stand))*', r['otype'])
+            and not institution_excluded(r['name']) and not _tp_institutional(r['name'])]
+    if limit:
+        rows = rows[:SFH_TEST_FACILITIES]
+    cut = 0
+    if not failed:
+        def work(row):
+            if _past_deadline():
+                return 'cut'
+            _sfh_facility(state, row, start, until, res)
+            return ''
+        with ThreadPoolExecutor(max_workers=SFH_WORKERS) as pool:
+            cut = sum(1 for a in pool.map(work, rows) if a == 'cut')
+    seen, unique = set(), []
+    for r in sorted(res['records'], key=lambda r: (r['inspection_date'], r['source_id'])):
+        if r['source_id'] in seen:
+            res['skipped']['a report listed twice'] += 1
+            continue
+        seen.add(r['source_id'])
+        unique.append(r)
+    results = unique
+    n_unread = sum(res['unread'].values())
+    log.info(f"{SFH_GROUP}: {total} facilities, {listed} inspected in the window, {len(rows)} opened, "
+             f"{res['reports']} routine reports, {len(results)} shipped, {n_unread} unread, {cut} cut")
+    if res['skipped']:
+        log.info(f"{SFH_GROUP}: not shipped: " + '; '.join(f'{n} {w}' for w, n in res['skipped'].most_common(10)))
+    if res['unread']:
+        log.warning(f"{SFH_GROUP}: unread: " + '; '.join(f'{n} {w}' for w, n in res['unread'].most_common(6)))
+    if res['dropped']:
+        log.info(f"{SFH_GROUP}: {res['dropped']} sentences left out (they may name a person)")
+    for day in sorted(set(res['held'])):
+        _hold_freshness(SFH_SOURCE, day)
+    if failed:
+        log.warning(f"{SFH_GROUP}: the facility list did not read: {failed}")
+        _hold_freshness(SFH_SOURCE, start, counted=False)
+        _set_group_status(SFH_GROUP, 'blocked' if 'refused' in failed else 'error',
+                          f'the facility list did not read ({failed})')
+    elif n_unread >= SFH_UNREAD_ERROR_MIN and n_unread * 10 > max(res['reports'], 1):
+        _set_group_status(SFH_GROUP, 'error', f"{n_unread} of {res['reports']} reports did not read")
+    elif cut and not limit:
+        _hold_freshness(SFH_SOURCE, start, counted=False)
+        _set_group_status(SFH_GROUP, 'skipped', f'{cut} facilities cut by the deadline')
+    log.info(f"{SFH_GROUP}: {len(results)} inspections "
+             f"(newest {max((r['inspection_date'] for r in results), default='none')})")
+    return results
+
+
 def save_to_json(all_inspections, output_path):
     """Save processed inspections to a JSON file for review/embedding."""
     
@@ -69246,6 +69859,7 @@ def main():
             (('vermont', 'burlingtonvt'), VT_GROUP, fetch_vermont),
             (('iowa', 'iowastate'), IA_GROUP, fetch_iowa),
             (('wyomingstate', 'wyag'), WDA_GROUP, fetch_wyoming_ag),
+            (('safher', 'iowasafher'), SFH_GROUP, fetch_iowa_safher),
             (('northcarolina', 'charlotte'), NC_GROUP, fetch_north_carolina),
             (('saltlake',), SL_GROUP, fetch_salt_lake),
             (('marin',), MARIN_GROUP, fetch_marin),
