@@ -1805,6 +1805,16 @@
    },
    "latest": "2024-12-31"
   },
+  "Yuma County AZ": {
+   "last_run": {
+    "at": "2026-12-21",
+    "detail": "",
+    "latest": "2026-12-18",
+    "records": 784,
+    "status": "ok"
+   },
+   "latest": "2026-12-18"
+  },
   "dc": {
    "last_run": {
     "at": "2026-12-20",
@@ -1857,7 +1867,7 @@
    }
   },
   "distinct_texts": 0,
-  "elapsed_s": 0.8,
+  "elapsed_s": 0.7,
   "f_vs_regex": {
    "agree": 0,
    "jev_only": 0,
@@ -1891,7 +1901,7 @@
    "requests": 0
   },
   "record_errors": 0,
-  "records": 4037,
+  "records": 784,
   "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
@@ -6534,6 +6544,10 @@
   },
   "Yolo County Health Dept": {
    "group": "MHD metros",
+   "latest": "2026-12-18"
+  },
+  "Yuma County Public Health Services District (AZ)": {
+   "group": "Yuma County AZ",
    "latest": "2026-12-18"
   }
  },
