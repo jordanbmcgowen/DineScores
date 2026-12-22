@@ -233,6 +233,9 @@ Department's list of each place's latest visit, since 2026-12-21)
 and Stone County MO (Kimberling City, Branson West, Reeds Spring, Galena,
 Blue Eye, Crane; the Health Department's monthly inspection PDFs, routine
 visits since July 2024, since 2026-12-21)
+and Perry County MO (Perryville, Altenburg, Frohna, McBride; the Health
+Department's report PDFs, read from their form fields, routine visits since
+2023, since 2026-12-22)
 and Mohave County AZ (Kingman, Lake Havasu City, Bullhead City, Fort
 Mohave, Golden Valley, Colorado City; the Department of Public Health's
 monthly rating lists, ratings only, since 2026-12-21)
@@ -6065,6 +6068,44 @@ read yet. The ones worth building next:
   `STN_REREAD_DAYS` (75), history from July 2024. No point (geocoded),
   `metro` ''. Local read (18 files): about 185 routine inspections, nearly all
   A; 33 school kitchens. Tests: `tests/test_stone.py` (made-up places).
+- **Perry County MO (Perryville) posts one fillable report PDF per visit;
+  the entries are in form fields, and the comments that name people are never
+  read.** `fetch_perry_mo` (`PRY_`, group 'Perry County MO', slugs `perrymo` /
+  `perryville`, Sundays, 2026-12-22) reads the Health Department's Food
+  Inspections page (www.perrycountyhealth.com/inspections-food.php; the site
+  has no robots.txt) for its establishment pages (148; under `PRY_MIN_PAGES`,
+  80, raises), each a name, 'street' and 'Town, MO zip' (a truck's reads
+  'Mobile' and ships nothing) and a link per report, '<kind> <date>' typed by
+  hand ('Routine inspection 3.2.' with no year: the file name's date). Only
+  links that say routine are downloaded (pre-opening, follow-up and desk
+  approvals are not), dated in the window or undated. The report is
+  Missouri's form MO 580-1814 as a fillable PDF, read with `_pdf_form_fields`:
+  page 1's 'date' field, the establishment type and purpose check boxes; on
+  the next pages 'Priority Items' and 'Core Items' boxes, each beside a 'Code
+  Reference' box (one Food Code section per finding) and a 'Correct By Date'
+  box ('COS' or a date), paired by page and position. A finding is a
+  paragraph: 'Observed: <the inspector's words>' ships, 'Required: <the
+  rule>' never does, 'Corrected:' or COS adds "Corrected on site."; a
+  paragraph that starts 'Note:' is an inspector's note. The owner, person in
+  charge, inspector, telephone and the Comments boxes (which name people and
+  give an e-mail address) are never read. No score is published: each section
+  once at its most severe tier, a Priority-column section at the Food Code's
+  tier for it (priority unless the code says priority foundation), a
+  Core-column section core, 100 - 5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`);
+  codes and paragraphs are paired only when they number alike, else the lines
+  ship without codes at their column's tier. The form's purpose boxes must
+  include routine when any is ticked. Types: c.store alone, mobile,
+  temporary, summer food program and caterer ship nothing; school and senior
+  center ship tagged, institution only when the name names a kind; stands,
+  hotels, clubs with no kitchen named and Dollar General go by name. A scan
+  with no field (about one in eight) or a form whose date is not the link's
+  is logged, never held; a page or report that does not download holds. Only
+  `PRY_TOWNS` ship. Every run reads every page and re-reads
+  `PRY_REREAD_DAYS` (60), history from 2023. No point (geocoded), `metro`
+  ''. Live read (2026-12-22): 101 routine inspections at about 50 places,
+  A 36, B 35, C 16, F 14 (its inspectors cite a dozen items a visit: harsh,
+  same rule as everywhere); 39 school kitchens. Tests:
+  `tests/test_perry_mo.py` (made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

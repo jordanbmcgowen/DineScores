@@ -162,6 +162,8 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Audrain County MO (Mexico) | The Health Department's site (myachd.org) posts inspections, but its robots.txt names AI crawlers (ClaudeBot, GPTBot) to stay out. Owner decision; nothing fetched past robots.txt. | 2026-12-21 | 2027-06-21 |
 | Dunklin County MO (Kennett) | A page per place (about 720) links one DHSS form MO 580-1814 PDF per visit, but the PDFs carry only the blank form's text: the filled-in entries are an image. Candidate for image reading, not the text reader. | 2026-12-21 | 2027-06-21 |
 | Shannon County MO (Eminence) | Restaurant, store, school and lodging pages link one PDF per visit (about 130 for restaurants), but every PDF sampled is a scan with no text. Candidate for image reading. | 2026-12-21 | 2027-06-21 |
+| Douglas County MO (Ava) | dchd.org posts inspection reports as scanned PDFs and JPEG images: no text to read (a candidate for image reading). | 2026-12-22 | 2027-06-22 |
+| Miller County MO (Eldon, Tuscumbia) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
 | Minnesota outside Minneapolis and Bloomington | Nothing published. | 2026-12-03 | 2027-06-03 |
 | Allegheny County / Pittsburgh PA | Placards only (WPRDC), no score or lines, last updated 2026-08. | 2026-12-03 | 2027-03-03 |
 | Allen County IN (Fort Wayne) | Cloudflare 403. | 2026-12-03 | 2027-03-03 |
