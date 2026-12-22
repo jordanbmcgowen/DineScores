@@ -164,6 +164,10 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Shannon County MO (Eminence) | Restaurant, store, school and lodging pages link one PDF per visit (about 130 for restaurants), but every PDF sampled is a scan with no text. Candidate for image reading. | 2026-12-21 | 2027-06-21 |
 | Douglas County MO (Ava) | dchd.org posts inspection reports as scanned PDFs and JPEG images: no text to read (a candidate for image reading). | 2026-12-22 | 2027-06-22 |
 | Miller County MO (Eldon, Tuscumbia) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
+| Butler County MO (Poplar Bluff) | The Health Department's site carries program information only, no inspection results. | 2026-12-22 | 2027-06-22 |
+| Webster County MO (Marshfield) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
+| Texas County MO (Houston) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
+| Benton County MO (Warsaw) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
 | Minnesota outside Minneapolis and Bloomington | Nothing published. | 2026-12-03 | 2027-06-03 |
 | Allegheny County / Pittsburgh PA | Placards only (WPRDC), no score or lines, last updated 2026-08. | 2026-12-03 | 2027-03-03 |
 | Allen County IN (Fort Wayne) | Cloudflare 403. | 2026-12-03 | 2027-03-03 |
@@ -275,3 +279,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Yuma County AZ | 2026-12-21 | The ratings map layer on the county's ArcGIS server, each permit's latest rating. |
 | Tooele County UT | 2026-12-21 | The Health Department's CDP lookup; critical counts per visit, lines by section. |
 | Summit County UT (Park City) | 2026-12-21 | The Health Department's inspection map layer: score and cited sections per inspection. |
+| Grundy County MO (Trenton) | 2026-12-22 | A Google Doc per establishment, linked from the Health Department's Wix page. |
