@@ -57893,6 +57893,453 @@ def fetch_illinois_cdp(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── CHAMPAIGN COUNTY IL (Champaign-Urbana Public Health District) ──────────
+# CUPHD moved its food inspections to Tyler EnerGov Citizen Self Service in
+# 2024 (champaignurbanapublichdil-energovweb.tylerhost.net/apps/selfservice;
+# the Tyler Digital Health Department tenant it left stopped in 2025). The
+# app's own public API answers with no sign-in when the tenant headers are
+# sent: `inspections/todaysinspections/` lists every inspection scheduled on
+# one day (number, type, status, address; no name), and
+# `energov/report/single?value=<inspection id>&reportName=<name>` serves the
+# inspection's report PDF (the report name per inspection type comes from
+# `report/inspectionReportName`). Both read with no session; the report is
+# the official record link. The checklist and violation APIs need a sign-in
+# and are never asked.
+# The report is the Illinois form: page 1's header (establishment, address,
+# date, inspection type, the Green / Yellow / Red placard, the count of
+# Priority and Priority Foundation violations; the person in charge is never
+# read), the 59-item grid, then "OBSERVATIONS AND CORRECTIVE ACTIONS": one
+# block per citation, 'Code: <section> - <the rule's text>', 'Violation
+# Observed: <the inspector's words>', 'COS: <what was done>', and X marks in
+# the P / Pf / C / R columns; the form item number sits in the left margin,
+# centred on its group of citations, so a block without one takes the
+# nearest. Then NOTES (the inspector's comments) and the signatures (never
+# read). A report is read only when its date is the listed day (or the
+# report's own within CUPHD_DATE_SLACK_DAYS) and its blocks marked P or Pf
+# number the header's count; else it is logged and held. No score is
+# published: each form item once at its most severe mark, 100 - 5P - 2PF - C;
+# the placard caps (Yellow, a Food Safety Alert, 79; Red, a closure, 65).
+# A line is what the inspector saw plus 'Corrected on site: ...' and "Repeat
+# violation." from the R column; the rule's text, '(R2)' counters, the
+# repeat-history sentences and 'VCF:' requests never ship, nor a sentence that
+# may name someone (`_wda_clean`). Routine inspections only ('Follow Up Site
+# Visit', 'Opening' and the septic types ship nothing). Every run re-reads
+# CUPHD_REREAD_DAYS (inspections are completed days after the scheduled day
+# they are listed under).
+CUPHD_BASE = 'https://champaignurbanapublichdil-energovweb.tylerhost.net/apps/selfservice'
+CUPHD_API = CUPHD_BASE + '/api'
+CUPHD_TENANT = 'champaignurbanapublichdilprod'
+CUPHD_GROUP = 'Champaign County IL'
+CUPHD_SOURCE = 'Champaign-Urbana Public Health District'
+CUPHD_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+CUPHD_HEADERS = {'User-Agent': CUPHD_UA, 'Accept': 'application/json, text/plain, */*',
+                 'tenantId': '1', 'tenantName': CUPHD_TENANT, 'Tyler-TenantUrl': CUPHD_TENANT,
+                 'Tyler-Tenant-Culture': 'en-US', 'Referer': CUPHD_BASE}
+CUPHD_SHIP_TYPES = frozenset({'Routine Inspection'})
+CUPHD_REREAD_DAYS = 30
+CUPHD_HISTORY_DAYS = 400
+CUPHD_TEST_DAYS = 10
+CUPHD_DATE_SLACK_DAYS = 45
+CUPHD_WORKERS = 3
+CUPHD_DELAY = 0.4
+CUPHD_TIMEOUT = 120
+CUPHD_TRIES = 3
+CUPHD_UNREAD_ERROR_MIN = 15
+CUPHD_PLACARD_CAPS = {'Yellow': 79, 'Red': 65}
+CUPHD_MARK_COLUMNS = (('priority', 55.0, 75.0), ('priority_foundation', 75.0, 96.0), ('core', 96.0, 116.0),
+                      ('repeat', 116.0, 136.0))
+CUPHD_ADDRESS_RE = re.compile(r'^(.*?),\s*([^,]+?),\s*([A-Z]{2})\s+(\d{5})(?:-\d{4})?\s*$')
+CUPHD_REPEAT_NOTE_RE = re.compile(r'\(R\s*\d+\)\s*:\s*This is the [^.]*?(?:documented|cited)[^.]*\.'
+                                  r'|\*?See the Inspection Comments at the end of the report\.?', re.I)
+CUPHD_COUNTER_RE = re.compile(r'\s*\(R\s*\d+\)')
+CUPHD_NOTE_BOILER_RE = re.compile(r'Please (?:call|contact|email|e-mail)\b.*?(?:questions|concerns)[^.]*\.'
+                                  r'|Please (?:call|contact|send|email|e-mail)[^.@]*\.|[^.]*\bVCF\b[^.]*\.'
+                                  r'|Thank you for your time[^.]*\.', re.I | re.S)
+
+
+class _CuphdUnread(Exception):
+    pass
+
+
+class _CuphdBlocked(Exception):
+    pass
+
+
+def _cuphd_request(method, url, **kw):
+    last = ''
+    for attempt in range(CUPHD_TRIES):
+        if attempt:
+            time.sleep(4 * attempt)
+        try:
+            r = requests.request(method, url, headers=CUPHD_HEADERS, timeout=CUPHD_TIMEOUT, **kw)
+        except requests.RequestException as e:
+            last = type(e).__name__
+            continue
+        if r.status_code in (401, 403):
+            raise _CuphdBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 200:
+            time.sleep(CUPHD_DELAY)
+            return r
+        last = f'HTTP {r.status_code}'
+    raise _CuphdUnread(last or 'no answer')
+
+
+def _cuphd_day(day):
+    """Every inspection listed under one scheduled day."""
+    out, page = [], 1
+    while True:
+        body = {'Keyword': '', 'ScheduledDate': day + 'T00:00:00', 'PageNumber': page, 'PageSize': 200,
+                'SortField': '', 'IsSortedInAscendingOrder': True}
+        j = _cuphd_request('POST', CUPHD_API + '/energov/inspections/todaysinspections/', json=body).json()
+        if not j.get('Success', True) or j.get('Result') is None:
+            raise _CuphdUnread(f"the day's list did not read ({j.get('ErrorMessage') or 'no result'})")
+        out.extend(j['Result'])
+        if len(out) >= int(j.get('TotalFound') or 0) or not j['Result']:
+            return out
+        page += 1
+
+
+def _cuphd_report_name(type_id, cache):
+    if type_id not in cache:
+        j = _cuphd_request('GET', CUPHD_API + '/report/inspectionReportName',
+                           params={'category': 'HealthInspection', 'inspectionTypeId': type_id}).json()
+        cache[type_id] = j.get('Result') or ''
+    return cache[type_id]
+
+
+def _cuphd_report_url(insp_id, report_name):
+    return (f'{CUPHD_API}/energov/report/single?value={insp_id}'
+            f'&reportName={report_name}&tenantId=1')
+
+
+def _cuphd_header(rows):
+    """{'name', 'street', 'city', 'state', 'zip', 'date', 'itype', 'placard',
+    'npf', 'risk'} from page 1's rows (the person in charge never read)."""
+    h = {}
+    for i, row in enumerate(rows):
+        texts = [(x, b, t.strip()) for _, x, b, t in row]
+        labels = {t for x, b, t in texts if b}
+        if 'Establishment' in labels:
+            h['name'] = ' '.join(t for x, b, t in texts if not b and 60 <= x < 285).strip()
+        if 'Address' in labels:
+            h['address'] = ''.join(t if t.startswith(',') else ' ' + t
+                                   for x, b, t in texts if not b and 60 <= x < 475).strip()
+        if 'Date' in labels:
+            h['date'] = next((t for x, b, t in texts if not b and x > 520), '')
+        if 'No. of P/Pf Violations' in labels:
+            h['npf'] = next((t for x, b, t in texts if not b and 430 <= x < 475), '')
+        if 'Inspection Result' in labels and i + 1 < len(rows):
+            nxt = [t.strip() for _, x, b, t in rows[i + 1] if x > 470]
+            if not nxt and i + 2 < len(rows):
+                nxt = [t.strip() for _, x, b, t in rows[i + 2] if x > 470]
+            h['placard'] = nxt[0] if nxt else ''
+        if 'Inspection Type' in labels and i + 1 < len(rows):
+            nr = rows[i + 1]
+            h['itype'] = ' '.join(t.strip() for _, x, b, t in nr if x < 285)
+            h['risk'] = ' '.join(t.strip() for _, x, b, t in nr if x > 470)
+    m = CUPHD_ADDRESS_RE.match(' '.join(h.get('address', '').split()))
+    if m:
+        h['street'], h['city'], h['state'], h['zip'] = (m.group(1).strip(), m.group(2).strip(),
+                                                        m.group(3), m.group(4))
+    try:
+        h['date'] = datetime.strptime(h.get('date', ''), '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        h['date'] = ''
+    return h
+
+
+def _cuphd_blocks(pages):
+    """[{'section', 'body', 'marks': set, 'item'}] of the observations
+    section, and the NOTES paragraphs."""
+    elems, started, notes, in_notes = [], False, [], False
+    for pi, rows in enumerate(pages):
+        for row in rows:
+            texts = [t.strip() for _, _, _, t in row]
+            if not started:
+                if any('OBSERVATIONS AND CORRECTIVE ACTIONS' in t for t in texts):
+                    started = True
+                continue
+            if any(b and t.strip() == 'NOTES' for _, _, b, t in row):
+                in_notes = True
+                continue
+            if in_notes:
+                if any(b and t.strip().startswith(('Person in Charge', 'Inspector')) for _, _, b, t in row):
+                    in_notes = False
+                    started = False
+                    continue
+                notes.append(' '.join(t for _, x, _, t in row if x < 600))
+                continue
+            for y, x, b, t in row:
+                if t.strip():
+                    elems.append((pi, -y, x, b, t))
+    blocks, items = [], []
+    order = 0
+    for pi, ny, x, b, t in elems:
+        order += 1
+        s = t.strip()
+        if b and s == 'Code:' and 135 <= x <= 150:
+            blocks.append({'section': '', 'lines': [], 'marks': set(), 'item': None,
+                           'pos': (pi, ny), 'end': (pi, ny)})
+            continue
+        if s.isdigit() and x < 50:
+            items.append(((pi, ny), int(s)))
+            continue
+        if not blocks:
+            continue                     # the column headings
+        blk = blocks[-1]
+        blk['end'] = (pi, ny)
+        if s == 'X':
+            for tier, lo, hi in CUPHD_MARK_COLUMNS:
+                if lo <= x < hi:
+                    blk['marks'].add(tier)
+            continue
+        if x >= 528:
+            continue                     # the correction date column
+        if x >= 138:
+            blk['lines'].append(((pi, ny), x, t))
+    for blk in blocks:
+        blk['lines'].sort(key=lambda e: (e[0][0], e[0][1], e[1]))
+        text, last = '', None
+        for pos, x, t in blk['lines']:
+            if last is not None and pos != last:
+                text += ' '
+            text += t
+            last = pos
+        blk['body'] = ' '.join(text.split())
+        m = re.match(r'([0-9][0-9\-. ]*\.\d+(?:\s*\([A-Za-z0-9]{1,4}\))*)', blk['body'])
+        blk['section'] = m.group(1).strip() if m else ''
+    # each item number to the block it sits in, else the block nearest it
+    def dist(pos, blk):
+        a, b = blk['pos'], blk['end']
+        if (a[0], a[1]) <= pos <= (b[0], b[1]):
+            return 0.0
+        ref = a if pos < a else b
+        return abs(pos[1] - ref[1]) + 1000.0 * abs(pos[0] - ref[0])
+    for pos, n in items:
+        if not blocks:
+            break
+        best = min(range(len(blocks)), key=lambda i: dist(pos, blocks[i]))
+        if blocks[best]['item'] is None:
+            blocks[best]['item'] = n
+    for i, blk in enumerate(blocks):
+        if blk['item'] is None and items:
+            blk['item'] = min(items, key=lambda it: dist(it[0], blk))[1]
+    return blocks, note_paragraphs(notes)
+
+
+def _cuphd_line(blk):
+    """[category, tier, text] of one citation block."""
+    body = blk['body']
+    m = re.search(r'Violation Observed:\s*(.*)', body)
+    seen = m.group(1) if m else ''
+    seen = re.split(r'\bVCF:', seen)[0]
+    seen = CUPHD_REPEAT_NOTE_RE.sub(' ', seen)
+    parts = re.split(r'\bCOS:\s*', seen, maxsplit=1)
+    words = CUPHD_COUNTER_RE.sub('', parts[0]).strip()
+    cos = CUPHD_COUNTER_RE.sub('', parts[1]).strip() if len(parts) > 1 else ''
+    text = ' '.join(words.split())
+    if cos:
+        text = _nc_join([text, 'Corrected on site: ' + ' '.join(cos.split())]) if text else 'Corrected on site: ' + cos
+    text, _ = _wda_clean(text)
+    item = blk['item'] or 0
+    if not text:
+        text = NC_ITEM_TITLES.get(item) or (f"Food Code {blk['section']}" if blk['section'] else f'Item {item}')
+    if 'repeat' in blk['marks']:
+        text = _nc_join([text, 'Repeat violation'])
+    cat, kw_tier, _ = classify_violation(text)
+    tiers = [t for t in ('priority', 'priority_foundation', 'core') if t in blk['marks']]
+    tier = tiers[0] if tiers else (_pa_code_tier(re.sub(r'\s+', '', blk['section'])) if blk['section'] else None)
+    if not tier:
+        tier = ILC_OWN_ITEMS.get(item) or CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item) or kw_tier
+    return [cat, tier, text[:LINE_TEXT_MAX]]
+
+
+def _cuphd_report(pdf):
+    """(header, [(item, line)], notes) of one report; raises _CuphdUnread."""
+    try:
+        pages = _oc_pdf_text_rows(pdf)
+    except Exception as e:                       # noqa: BLE001 - a PDF the reader cannot parse
+        raise _CuphdUnread(f'the PDF did not read ({type(e).__name__})')
+    if not pages or not any('Food Establishment Inspection Report' in t for _, _, _, t in pages[0][0]):
+        raise _CuphdUnread('not a food establishment report')
+    head = _cuphd_header(pages[0])
+    if not head.get('date') or not head.get('name'):
+        raise _CuphdUnread('the header did not read')
+    blocks, notes = _cuphd_blocks(pages)
+    marked = sum(1 for b in blocks if b['marks'] & {'priority', 'priority_foundation'})
+    if not head.get('npf', '').isdigit() or int(head['npf']) != marked:
+        raise _CuphdUnread('the citations marked P or Pf do not number the header count')
+    return head, [(b['item'] or 0, _cuphd_line(b)) for b in blocks], notes
+
+
+def _cuphd_record(row, head, lines, notes, url):
+    rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+    items, loose = {}, []
+    for item, line in lines:
+        if not item:
+            loose.append(line[1])
+        elif rank.get(line[1], 1) > rank.get(items.get(item), 0):
+            items[item] = line[1]
+    points = {'priority': 5, 'priority_foundation': 2, 'core': 1}
+    risk = max(0, 100 - sum(points.get(t, 1) for t in list(items.values()) + loose))
+    placard = head.get('placard', '')
+    if placard in CUPHD_PLACARD_CAPS:
+        risk = min(risk, CUPHD_PLACARD_CAPS[placard])
+    violations = [line for _, line in lines]
+    texts = []
+    for p in notes:
+        t, _ = _wda_clean(CUPHD_NOTE_BOILER_RE.sub(' ', CUPHD_REPEAT_NOTE_RE.sub(' ', p)), note=True)
+        texts.append(CUPHD_COUNTER_RE.sub('', t))
+    violations += note_lines(texts)
+    name = _vbh_ship_name(head['name'])
+    street = head['street']
+    city = _dvs_case(head['city']) if not re.search(r'[a-z]', head['city']) else head['city']
+    rec = {
+        'name': name, 'address': street, 'city': city, 'state': 'IL', 'zip': head['zip'],
+        'latitude': None, 'longitude': None,
+        'inspection_date': head['date'],
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': sum(1 for _, v in lines if v[1] == 'priority'),
+        'priority_foundation_violations': sum(1 for _, v in lines if v[1] == 'priority_foundation'),
+        'core_violations': sum(1 for _, v in lines if v[1] == 'core'),
+        'total_violations': len(lines),
+        'violations': violations,
+        'inspection_type': 'Routine',
+        'results': f'{placard} placard' if placard in ('Green', 'Yellow', 'Red') else '',
+        'source': CUPHD_SOURCE,
+        'source_url': url,
+        'source_id': f"cuphd_{row['InspectionNumber']}",
+        'metro': '',
+    }
+    kind = institution_kind(name, '', 'IL')
+    if kind:
+        rec['facility_kind'] = kind
+    return rec
+
+
+def _cuphd_read(row, cache):
+    """(record, None) or (None, why) for one listed inspection."""
+    try:
+        rname = _cuphd_report_name(row['InspectionTypeID'], cache)
+    except _CuphdUnread as e:
+        return None, f'report name: {e}'
+    if not rname:
+        return None, 'no report for this inspection type'
+    url = _cuphd_report_url(row['InspectionID'], rname)
+    try:
+        r = _cuphd_request('GET', url)
+    except _CuphdUnread as e:
+        return None, f'download: {e}'
+    if r.content[:5] != b'%PDF-':
+        return None, 'download: not a PDF'
+    try:
+        head, lines, _pdf_notes = _cuphd_report(r.content)
+    except _CuphdUnread as e:
+        return None, str(e)
+    # the report's NOTES are clipped at the page edge; the inspection's own
+    # comment is the whole text
+    try:
+        j = _cuphd_request('GET', CUPHD_API + '/energov/inspections/getById/' + row['InspectionID']).json()
+        comment = ((j or {}).get('Result') or {}).get('Comment') or ''
+    except _CuphdUnread as e:
+        return None, f'comment: {e}'
+    notes = [p for p in re.split(r'\n\s*\n', comment.replace('\r', '')) if p.strip()]
+    listed = (row.get('_day') or '')[:10]
+    if listed and abs((datetime.strptime(head['date'], '%Y-%m-%d')
+                       - datetime.strptime(listed, '%Y-%m-%d')).days) > CUPHD_DATE_SLACK_DAYS:
+        return None, 'the report is dated far from the listed day'
+    if head.get('state') != 'IL' or not head.get('street'):
+        return None, 'skip: an address outside Illinois or none'
+    why = _vbh_name_out(head['name'])
+    if why:
+        return None, 'skip: ' + why
+    return _cuphd_record(row, head, lines, notes, url), None
+
+
+def fetch_champaign_il(since_date=None, limit=None, until_date=None):
+    """
+    Fetch the Champaign-Urbana Public Health District's routine food
+    inspections (see the section comment). Window: since_date, never later
+    than CUPHD_REREAD_DAYS ago; test mode the last CUPHD_TEST_DAYS; no since
+    and no limit CUPHD_HISTORY_DAYS.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=CUPHD_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        since = (now - timedelta(days=CUPHD_TEST_DAYS)).strftime(fmt)
+    else:
+        since = (now - timedelta(days=CUPHD_HISTORY_DAYS)).strftime(fmt)
+    until = str(until_date or _backfill_until('CUPHD') or now.strftime(fmt))[:10]
+    log.info(f"Fetching {CUPHD_GROUP} data (since={since}, until={until}, limit={limit})")
+    listed, skipped, failed_days = [], collections_Counter(), []
+    day = datetime.strptime(since, fmt)
+    end = datetime.strptime(until, fmt)
+    try:
+        while day <= end:
+            if _past_deadline():
+                failed_days.append('deadline')
+                break
+            d = day.strftime(fmt)
+            try:
+                for row in _cuphd_day(d):
+                    row['_day'] = d
+                    if row.get('InspectionTypeName') not in CUPHD_SHIP_TYPES:
+                        skipped[f"{row.get('InspectionTypeName') or 'untyped'} visit"] += 1
+                    elif row.get('InspectionStatusName') != 'Complete':
+                        skipped['not complete yet'] += 1
+                    else:
+                        listed.append(row)
+            except _CuphdUnread as e:
+                failed_days.append(f'{d}: {e}')
+            day += timedelta(days=1)
+    except _CuphdBlocked as e:
+        _set_group_status(CUPHD_GROUP, 'blocked', f'the inspection list was refused ({e})')
+        _hold_window_start(CUPHD_SOURCE, since, counted=False, key='blocked')
+        return []
+    if limit:
+        listed = listed[:max(limit, 10)]
+    records, unread, cache = [], [], {}
+    with ThreadPoolExecutor(max_workers=CUPHD_WORKERS) as pool:
+        futs = {pool.submit(_cuphd_read, row, cache): row for row in listed}
+        for fut in as_completed(futs):
+            row = futs[fut]
+            try:
+                rec, why = fut.result()
+            except _CuphdBlocked as e:
+                rec, why = None, f'download: refused ({e})'
+            if rec:
+                records.append(rec)
+            elif why.startswith('skip: '):
+                skipped[why[6:]] += 1
+            else:
+                unread.append((row, why))
+    if skipped:
+        log.info(f"  {CUPHD_GROUP}: skipped {dict(skipped.most_common(12))}")
+    if unread:
+        reasons = collections_Counter(w for _, w in unread)
+        log.warning(f"  {CUPHD_GROUP}: {len(unread)} reports unread: {dict(reasons)}")
+        for row, why in unread:
+            _hold_freshness(CUPHD_SOURCE, row['_day'], counted=not why.startswith('download'),
+                            key=row['InspectionNumber'])
+        if len(unread) >= CUPHD_UNREAD_ERROR_MIN and len(unread) * 10 > len(records):
+            _set_group_status(CUPHD_GROUP, 'error', f'{len(unread)} reports did not read '
+                                                    f'({reasons.most_common(1)[0][0]})')
+    if failed_days:
+        _set_group_status(CUPHD_GROUP, 'skipped' if failed_days[-1] == 'deadline' else 'error',
+                          f'{len(failed_days)} days of the list did not read ({failed_days[0]})')
+        _hold_window_start(CUPHD_SOURCE, since, counted=failed_days[-1] != 'deadline', key='list')
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif records and not failed_days and until >= now.strftime(fmt):
+        _note_source_lag(CUPHD_GROUP, max(r['inspection_date'] for r in records))
+    log.info(f"{CUPHD_GROUP}: {len(records)} routine inspections ({len(listed)} listed)")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -72980,6 +73427,7 @@ def main():
             (('perrymo', 'perryville'), PRY_GROUP, fetch_perry_mo),
             (('grundymo', 'trentonmo'), GRU_GROUP, fetch_grundy_mo),
             (('ilcdp', 'illinoiscounties', 'springfieldil', 'peoriail'), ILC_GROUP, fetch_illinois_cdp),
+            (('champaignil', 'champaign', 'urbana'), CUPHD_GROUP, fetch_champaign_il),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),

@@ -1945,6 +1945,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Laclede County Health Department (MO)',
     'Stone County Health Department (MO)',
     'Perry County Health Department (MO)',
+    'Champaign-Urbana Public Health District',
     'Grundy County Health Department (MO)',
     # Iowa (2026-12-14): the state's old site (frozen 2026-10-14) publishes
     # no score; the P / PF / C each report prints on each cited provision,
@@ -2264,6 +2265,7 @@ SOURCE_TIER_SOURCES = frozenset({
     'Laclede County Health Department (MO)',
     'Stone County Health Department (MO)',
     'Perry County Health Department (MO)',
+    'Champaign-Urbana Public Health District',
     'Grundy County Health Department (MO)',
     # Iowa (2026-12-14): each report prints P / PF / C on each cited
     # provision: never re-tiered or re-scored.
