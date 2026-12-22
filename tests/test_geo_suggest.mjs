@@ -59,20 +59,32 @@ await test('helpers', () => {
 await test('suggestAddresses asks Photon with the region, US only, and fails soft', async () => {
   const asked = [];
   const ok = async url => { asked.push(String(url)); return new Response(JSON.stringify(PHOTON)); };
-  const s = await suggestAddresses('1500 Marilla', [33, -97], ok);
+  const { suggestions: s, upstream } = await suggestAddresses('1500 Marilla', [33, -97], ok);
   assert.equal(s.length, 4);
+  assert.equal(upstream, 200);
   const u = new URL(asked[0]);
   assert.equal(`${u.origin}${u.pathname}`, PHOTON_URL);
   assert.equal(u.searchParams.get('q'), '1500 marilla');
   assert.equal(u.searchParams.get('lat'), '33');
   assert.equal(u.searchParams.get('lon'), '-97');
+  assert.equal(u.searchParams.get('zoom'), '9');
   assert.ok(u.searchParams.get('bbox'));
   await suggestAddresses('1500 Marilla', [51, 0], ok);
   assert.equal(new URL(asked[1]).searchParams.get('lat'), null, 'no bias outside the US');
-  assert.deepEqual(await suggestAddresses('ab', null, ok), [], 'under three letters: nothing asked');
+  assert.deepEqual((await suggestAddresses('ab', null, ok)).suggestions, [], 'under three letters: nothing asked');
   assert.equal(asked.length, 2);
-  assert.deepEqual(await suggestAddresses('1500 Marilla', null, async () => new Response('busy', { status: 503 })), []);
-  assert.deepEqual(await suggestAddresses('1500 Marilla', null, async () => { throw new Error('down'); }), []);
+  let tries = 0;
+  const busy = async () => { tries++; return new Response('busy', { status: 429 }); };
+  assert.deepEqual(await suggestAddresses('1500 Marilla', null, busy, { retryMs: 1 }), { suggestions: [], upstream: 429 });
+  assert.equal(tries, 2, 'a busy answer is asked again once');
+  tries = 0;
+  const onceBusy = async () => (++tries === 1 ? new Response('busy', { status: 503 }) : new Response(JSON.stringify(PHOTON)));
+  assert.equal((await suggestAddresses('1500 Marilla', null, onceBusy, { retryMs: 1 })).suggestions.length, 4);
+  tries = 0;
+  const bad = async () => { tries++; return new Response('no', { status: 400 }); };
+  assert.equal((await suggestAddresses('1500 Marilla', null, bad, { retryMs: 1 })).upstream, 400);
+  assert.equal(tries, 1, 'a refused question is not asked again');
+  assert.deepEqual(await suggestAddresses('1500 Marilla', null, async () => { throw new Error('down'); }, { retryMs: 1 }), { suggestions: [], upstream: 'error' });
 });
 
 await test('the endpoint: the region comes from Cloudflare, never the request; misses are rate limited', async () => {
@@ -91,6 +103,7 @@ await test('the endpoint: the region comes from Cloudflare, never the request; m
   assert.equal(res.status, 200);
   assert.equal(data.suggestions.length, 4);
   assert.match(res.headers.get('Cache-Control'), /max-age=86400/);
+  assert.equal(res.headers.get('X-Geo-Upstream'), '200');
   res = await handleSuggest(ctx('https://dinescores.com/api/geo/suggest?q=ab'), fetchOk);
   assert.deepEqual((await res.json()).suggestions, []);
   res = await handleSuggest(ctx('https://dinescores.com/api/geo/suggest?q=main+st'), async () => { throw new Error('down'); });

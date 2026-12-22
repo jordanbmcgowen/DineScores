@@ -97,25 +97,41 @@ export function toSuggestions(features, typed = '') {
   return out;
 }
 
-/** Photon's suggestions for the text, near `bias` ([lat, lng]) when given; [] on any failure. */
-export async function suggestAddresses(q, bias = null, fetchImpl = fetch) {
+/**
+ * Photon's suggestions for the text, near `bias` ([lat, lng]) when given:
+ * { suggestions, upstream } where upstream is Photon's HTTP status, or
+ * 'error' when it did not answer. Asked twice at most (a busy answer or a
+ * dropped connection is tried again after a moment); [] on any failure.
+ */
+export async function suggestAddresses(q, bias = null, fetchImpl = fetch, { retryMs = 250 } = {}) {
   const text = normalizeQuery(q);
-  if (text.length < SUGGEST_MIN_CHARS) return [];
+  if (text.length < SUGGEST_MIN_CHARS) return { suggestions: [], upstream: 'skipped' };
   const params = new URLSearchParams({ q: text, limit: String(PHOTON_LIMIT), lang: 'en', bbox: US_BBOX });
   if (bias && inUS(bias[0], bias[1])) {
     params.set('lat', String(bias[0]));
     params.set('lon', String(bias[1]));
+    // a region about 100 km across, and the words still count for most
+    params.set('zoom', '9');
+    params.set('location_bias_scale', '0.5');
   }
-  try {
-    const init = { headers: { 'User-Agent': UA, Accept: 'application/json' } };
-    if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) init.signal = AbortSignal.timeout(4000);
-    const res = await fetchImpl(`${PHOTON_URL}?${params}`, init);
-    if (!res.ok) return [];
-    const data = await res.json();
-    return toSuggestions(data && data.features, text);
-  } catch {
-    return [];
+  let upstream = 'error';
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt) await new Promise(r => setTimeout(r, retryMs));
+    try {
+      const init = { headers: { 'User-Agent': UA, Accept: 'application/json' } };
+      if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) init.signal = AbortSignal.timeout(4000);
+      const res = await fetchImpl(`${PHOTON_URL}?${params}`, init);
+      upstream = res.status;
+      if (res.ok) {
+        const data = await res.json();
+        return { suggestions: toSuggestions(data && data.features, text), upstream };
+      }
+      if (res.status !== 429 && res.status < 500) break;
+    } catch {
+      upstream = 'error';
+    }
   }
+  return { suggestions: [], upstream };
 }
 
 /** 'Dallas, TX' from the Census answer's geographies; '' when it names none. */
