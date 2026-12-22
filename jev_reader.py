@@ -1952,6 +1952,12 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # risk, 100 - 5H - 2M - L, and the placard caps (Consumer Alert 79,
     # Ordered to Close 65): never re-tiered or re-scored.
     'Allegheny County Health Department',
+    # YourFoodSafety Ohio counties (2026-12-22): the county marks each cited
+    # section critical or not (priority / core), each section once,
+    # 100 - 5P - C: never re-tiered or re-scored.
+    'Mahoning County Public Health (OH)',
+    'Greene County Public Health (OH)',
+    'Sandusky County Health Department (OH)',
     # Iowa (2026-12-14): the state's old site (frozen 2026-10-14) publishes
     # no score; the P / PF / C each report prints on each cited provision,
     # each item and section once at its most severe, 100 - 5P - 2PF - C.
@@ -2277,6 +2283,12 @@ SOURCE_TIER_SOURCES = frozenset({
     # risk, 100 - 5H - 2M - L, and the placard caps (Consumer Alert 79,
     # Ordered to Close 65): never re-tiered or re-scored.
     'Allegheny County Health Department',
+    # YourFoodSafety Ohio counties (2026-12-22): the county marks each cited
+    # section critical or not (priority / core), each section once,
+    # 100 - 5P - C: never re-tiered or re-scored.
+    'Mahoning County Public Health (OH)',
+    'Greene County Public Health (OH)',
+    'Sandusky County Health Department (OH)',
     # Iowa (2026-12-14): each report prints P / PF / C on each cited
     # provision: never re-tiered or re-scored.
     'Iowa Department of Inspections, Appeals, and Licensing',

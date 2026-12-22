@@ -15,6 +15,9 @@ const DATASET_URLS = new Set([
   'https://hcapps.co.hendricks.in.us/DataWarehouse/Food_InspectionSearch.aspx',
   'https://www.in.gov/counties/floyd/health-department/environmental-health/food-service/food-establishment-inspections/',
   'https://aca-prod.accela.com/ALLEGHENYCO/Cap/CapHome.aspx?module=EnvHealth&TabName=Home',
+  'https://www.yourfoodsafety.com/mahoning/',
+  'https://www.yourfoodsafety.com/greene/',
+  'https://www.yourfoodsafety.com/sandusky/',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.
