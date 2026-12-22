@@ -70,7 +70,7 @@ const LIST_ROWS = 15;
 // sitemap's dates only while they are true.
 export const PAGE_UPDATED = {
   about: '2026-12-22',
-  developers: '2026-12-21',
+  developers: '2026-12-22',
   privacy: '2026-12-22',
   contact: '2026-12-22',
 };
@@ -259,7 +259,7 @@ function rowsTable(records, { showCity = false, via = 'city_page' } = {}) {
 
 const FAQ_HTML = `
 <h2>About these grades</h2>
-<p><strong>How is the grade worked out?</strong> Each inspection is scored 0 to 100 from the violations the inspector recorded, or from the health department's own score where it publishes one. The grade blends the last three inspections (60%, 30%, 10%): A is 90 or above, B 80 to 89, C 70 to 79 and F below 70. Live pests, droppings or sewage make it an F whatever the score, and dead or trapped pests cap it at C. <a href="/about/">More on the method</a>.</p>
+<p><strong>How is the grade worked out?</strong> Each inspection is scored 0 to 100 from what the inspector found, or from the health department's own score where it publishes one. The grade blends the last three inspections (60%, 30%, 10%): A is 90 or above, B 80 to 89, C 70 to 79 and F below 70. Live pests, droppings or sewage make it an F whatever the score, and dead or trapped pests cap it at C. <a href="/about/">More on the method</a>.</p>
 <p><strong>Where does the data come from?</strong> Official inspection records published by the local health department, linked from every restaurant's page.</p>
 <p><strong>How current is it?</strong> DineScores refreshes every week. Some departments post their reports days or weeks after the visit.</p>`;
 
@@ -481,17 +481,17 @@ ${TALLY_HTML}
 <h2 id="score">The score for one inspection</h2>
 <p>Every inspection gets a score from 0 to 100, worked out in three steps.</p>
 <ol>
-<li><strong>Start from the department's own score.</strong> Where the health department publishes a 0 to 100 score, that is the starting point. Where it publishes points taken off instead, the score is 100 minus those points. Where it publishes no score at all, the score is worked out from the violations the inspector cited, weighted by how serious each one is: 5 points for a priority violation (one that can directly make someone sick, such as food held at the wrong temperature), 2 for a priority foundation item (such as missing thermometers or soap) and 1 for a core item (general upkeep and cleaning).</li>
-<li><strong>Inspector's notes take points off too.</strong> Inspectors sometimes write a real problem into their general notes or comments instead of citing it, including where the department says the notes are comments only. A note that records a food-safety problem the report does not cite elsewhere, such as a cooler running warm, takes the same points off as a cited violation of that kind, even off the department's own score. A note that says something was fixed, or that repeats a cited item, counts for nothing. Every note is shown in full on the restaurant's page.</li>
+<li><strong>Start from the department's own score.</strong> Where the health department publishes a 0 to 100 score, that is the starting point. Where it publishes points taken off instead, the score is 100 minus those points. Where it publishes no score at all, the score is worked out from what the inspector cited, weighted by how serious each finding is: 5 points for a priority item (one that can directly make someone sick, such as food held at the wrong temperature), 2 for a priority foundation item (such as missing thermometers or soap) and 1 for a core item (general upkeep and cleaning).</li>
+<li><strong>Inspector's notes take points off too.</strong> Inspectors sometimes write a real problem into their general notes or comments instead of citing it, including where the department says the notes are comments only. A note that records a food-safety problem the report does not cite elsewhere, such as a cooler running warm, takes the same points off as a cited finding of that kind, even off the department's own score. A note that says something was fixed, or that repeats a cited item, counts for nothing. Every note is shown in full on the restaurant's page.</li>
 <li><strong>The department's verdict sets a ceiling.</strong> A closure caps the score at 65, an F. So does a failed inspection in most places; where a department fails restaurants for smaller things, a fail or a conditional pass caps it at 79, a C at best. Where the department posts its own letter grade, the score never goes above that letter.</li>
 </ol>
 <h2 id="grade">The grade</h2>
 <p>The grade blends a restaurant's last three inspection days, 60% for the latest, 30% for the one before and 10% for the third, so one bad day does not define a place and a long record counts. When a department files several reports on one day, such as an inspection and a same-day follow-up, that day counts once, at its worst report.</p>
 <table><thead><tr><th>Grade</th><th>Blended score</th><th>Meaning</th></tr></thead><tbody>
-<tr><td>${gradeBadge('A')} <strong>${GRADE_LABELS.A}</strong></td><td>90 to 100</td><td>Few or minor violations</td></tr>
-<tr><td>${gradeBadge('B')} <strong>${GRADE_LABELS.B}</strong></td><td>80 to 89</td><td>Some violations worth a look</td></tr>
-<tr><td>${gradeBadge('C')} <strong>${GRADE_LABELS.C}</strong></td><td>70 to 79</td><td>Several or serious violations, or dead or trapped pests noted</td></tr>
-<tr><td>${gradeBadge('F')} <strong>${GRADE_LABELS.F}</strong></td><td>Below 70</td><td>Many serious violations, live pests, droppings or sewage, or a closure</td></tr>
+<tr><td>${gradeBadge('A')} <strong>${GRADE_LABELS.A}</strong></td><td>90 to 100</td><td>Few or minor findings</td></tr>
+<tr><td>${gradeBadge('B')} <strong>${GRADE_LABELS.B}</strong></td><td>80 to 89</td><td>Some findings worth a look</td></tr>
+<tr><td>${gradeBadge('C')} <strong>${GRADE_LABELS.C}</strong></td><td>70 to 79</td><td>Several or serious findings, or dead or trapped pests noted</td></tr>
+<tr><td>${gradeBadge('F')} <strong>${GRADE_LABELS.F}</strong></td><td>Below 70</td><td>Many serious findings, live pests, droppings or sewage, or a closure</td></tr>
 </tbody></table>
 <p>Three rules override the blend. If the latest inspection on its own scores below 70, the grade is an F. A report or note of live roaches, rodents or their droppings, or of sewage, makes the grade an F whatever the score. A report of only dead or trapped pests, or of ants, caps the grade at C.</p>
 <h2 id="reopenings">Reopenings and follow-ups</h2>
@@ -520,7 +520,7 @@ ${CONTACT_SCRIPT}`;
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
       mainEntity: [
-        ['How does DineScores grade restaurants?', "Each inspection is scored 0 to 100: the health department's own score where it publishes one, otherwise computed from the cited violations (5 points per priority, 2 per priority foundation, 1 per core). Problems written only in the inspector's notes take the same points off, and a closure or failed inspection caps the score. The grade blends the last three inspections (60/30/10): A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C."],
+        ['How does DineScores grade restaurants?', "Each inspection is scored 0 to 100: the health department's own score where it publishes one, otherwise computed from the cited findings (5 points per priority, 2 per priority foundation, 1 per core). Problems written only in the inspector's notes take the same points off, and a closure or failed inspection caps the score. The grade blends the last three inspections (60/30/10): A is 90+, B 80-89, C 70-79, F below 70. Live pests, droppings or sewage make it an F; dead or trapped pests cap it at C."],
         ['What happens when a restaurant is cleared to reopen?', 'A closure that comes out of an inspection is an F, and the reopening after it counts as one of the three inspections, scored as a C when the department publishes no score for it. A place closed for a renovation, a new owner or the season keeps the grade it had.'],
         ['Where can I ask a question about a grade?', "Use the form at the end of the How grades work page. If the question is about one inspection, include the link to the health department's own report of it, and the grade is checked against that record."],
         ['Where does DineScores get its data?', 'From official public restaurant inspection records published by city, county and state health departments.'],
@@ -565,7 +565,7 @@ function developersPage(generated) {
 <p><strong>Claude:</strong> Settings, Connectors, Add custom connector, paste the URL. <strong>ChatGPT:</strong> Settings, Apps and Connectors, Create (developer mode), paste the URL, authentication None. <strong>Other clients</strong> (Claude Code, Cursor, VS Code, Gemini CLI): add a remote HTTP MCP server with that URL.</p>
 <table><thead><tr><th>Tool</th><th>What it answers</th></tr></thead><tbody>
 <tr><td><code>search_restaurants</code></td><td>A restaurant's grade by name, city and state</td></tr>
-<tr><td><code>get_restaurant</code></td><td>Its latest violations, inspection history and official report</td></tr>
+<tr><td><code>get_restaurant</code></td><td>Its latest findings, inspection history and official report</td></tr>
 <tr><td><code>find_restaurants_near</code></td><td>Grades near a point or a US street address, for example low scores near me</td></tr>
 <tr><td><code>lowest_scores_in_city</code></td><td>A city's lowest recent grades</td></tr>
 <tr><td><code>get_coverage</code></td><td>Which states and cities are covered</td></tr>
@@ -737,9 +737,9 @@ function llmsTxt(states, generated, total, dbTotal = 0) {
 
 > DineScores (${SITE}) shows restaurant health inspection results from official city, county and state health department records across the United States, with an A, B, C or F grade for each restaurant. ${upperFirst(aboutCount(dbTotal))} locations in ${codes.length} states (restaurants, plus school, hospital, child care and care home kitchens), refreshed weekly (last update ${generated}).
 
-Each restaurant has a page at ${SITE}/restaurant/<name>-<id> with its grade, latest inspection date, the violations recorded and its inspection history, plus a link to the health department's own report. City pages (${SITE}/inspections/<state>/<city>/) list every restaurant DineScores holds for a city with its grade, the city's grade mix and average score, and its lowest current grades.
+Each restaurant has a page at ${SITE}/restaurant/<name>-<id> with its grade, latest inspection date, what the inspector found and its inspection history, plus a link to the health department's own report. City pages (${SITE}/inspections/<state>/<city>/) list every restaurant DineScores holds for a city with its grade, the city's grade mix and average score, and its lowest current grades.
 
-Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from violations: 5 points per priority, 2 per priority foundation, 1 per core violation); problems recorded only in the inspector's notes take the same points off. The grade blends the last three inspections 60/30/10, and an unscored reopening after a closure counts as one of them, as a C (a closure for a renovation or a new owner changes nothing). A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
+Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from the findings: 5 points per priority, 2 per priority foundation, 1 per core item); problems recorded only in the inspector's notes take the same points off. The grade blends the last three inspections 60/30/10, and an unscored reopening after a closure counts as one of them, as a C (a closure for a renovation or a new owner changes nothing). A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
 
 ## Key pages
 

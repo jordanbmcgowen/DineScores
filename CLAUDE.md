@@ -365,6 +365,13 @@ reads it there. Never guess a value.
   the book.
 - **Words:** "grade", never "rating"; A Safe, B Caution, C Warning, F Avoid
   (`src/gradeLabels.js`); American spelling (color, center, gray).
+  "Finding" (and "what they found"), never "violation" (owner, 2026-12-22):
+  that is the health department's word. Two exceptions: a page's search
+  title and meta description may say "violations" (what people type into a
+  search engine: the restaurant page's description), and a department's own
+  unit keeps its name ("violation points", also an `/api/v1`
+  `official_score_kind` value). API field names (`violations`) and the
+  pipeline's stored `results` words are not reader copy and stay.
 - **Grade colors stay bright and clearly apart.** White on a grade fill is
   held to 3:1, the standard for a large bold letter, not 4.5:1 (owner,
   2026-12-22: an orange darkened to reach 4.5:1 read as "too close to the

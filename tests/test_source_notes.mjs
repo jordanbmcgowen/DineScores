@@ -15,7 +15,7 @@ const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('Suffolk County says it posts no clean visits, in either record shape', () => {
   const note = sourceNote({ src: 'Suffolk County Department of Health Services' });
-  assert.match(note, /only the inspections that found a violation/);
+  assert.match(note, /only the inspections that found a problem/);
   assert.equal(sourceNote({ source: ' Suffolk County Department of Health Services ' }), note);
 });
 

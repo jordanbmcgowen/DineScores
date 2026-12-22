@@ -20,7 +20,7 @@
 
 export const SOURCE_NOTES = {
   'Suffolk County Department of Health Services':
-    'Suffolk County posts only the inspections that found a violation. Visits with nothing wrong are never published, '
+    'Suffolk County posts only the inspections that found a problem. Visits with nothing wrong are never published, '
     + 'so grades here count only visits with findings and can run lower than in places whose health departments post every visit.',
   'Monmouth County NJ Health Department':
     'Monmouth County posts only the newest report for each place, and about one in five is a scanned image that DineScores cannot read. '
