@@ -1105,13 +1105,16 @@ MHD_METRO_JURISDICTIONS = {
     # Mobile units, support kitchens for them, manufacturers and warehouses
     # share the slug. Needs OUTSIDE_CONUS_BOUNDS['HI'].
     # Lines: 'NN: <HAR 11-50 section> <words>' on the 2017 FDA form
-    # ('wv-form' since 2026-12-10).
+    # ('wv-form' since 2026-12-10). A Follow-up is a recheck of the items a
+    # yellow placard cited, graded only when it closes the place (red);
+    # otherwise it is the "Corrected" tag or nothing (placard_followups,
+    # _mhd_placard_followups, 2026-12-22).
     'soh':                  {'display_name': 'Hawaii', 'default_city': 'Honolulu',
                              'state': 'HI', 'score_scale': 'none', 'metro': '',
                              'programs': ['Food'], 'tiers': 'wv-form',
                              'purpose_allow': ['Routine', 'Follow-up', 'Complaint'],
                              'exclude': {'permitType': r'(?i)\bmobile\b|manufacturer|warehouse'},
-                             'placard_caps': True,
+                             'placard_caps': True, 'placard_followups': True,
                              'group': MHD_MIDWEEK_GROUP},
     # Summit County Public Health, OH (Akron, Cuyahoga Falls, Stow, Hudson,
     # Barberton): Ohio's form like Cuyahoga's, no score (0 on every row),
@@ -12205,6 +12208,8 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
 
     if config.get('placard_caps'):
         _mhd_apply_placards(all_records, display_name)
+        if config.get('placard_followups'):
+            all_records = _mhd_placard_followups(all_records, display_name)
 
     if config.get('verdict_field'):
         _mhd_apply_verdicts(all_records, config.get('verdict_caps') or (), display_name)
@@ -12265,6 +12270,60 @@ def _mhd_apply_placards(records, display_name):
         raise RuntimeError(f"{display_name}: {missing} of {len(records)} inspections carry no "
                            f"readable placard — the portal's placard field or page has changed")
     log.info(f"{display_name}: placards {dict(counts)}; {capped} capped, {missing} without one")
+
+
+# Hawaii rechecks a yellow-placard visit within a few days and posts the
+# recheck as an inspection of purpose 'Follow-up' on the same form. A recheck
+# looks only at the items already cited: it reprints the ones still open,
+# with notes, or nothing once they are fixed, and the department then posts a
+# green placard. Graded as a full inspection, a place that failed on Monday
+# read as an A on Wednesday (24 of 45 sampled Honolulu places with several
+# visits, 2026-12-22). So, with 'placard_followups' in a config (after
+# _mhd_apply_placards): a follow-up with a red placard is a closure and stays
+# graded (an F by the red cap); a green follow-up after a red one in this run
+# is the reopening clearance (a counted C at output, REOPENINGS); any other
+# green follow-up is the ungraded "Corrected" event; a yellow follow-up, or
+# one with no placard read, ships nothing (the visit it rechecks carries the
+# yellow cap already). Routine and complaint visits are graded as before.
+MHD_PLACARD_FOLLOWUP_RE = re.compile(r'follow[\s-]*up|re[\s-]*inspect|re[\s-]*check', re.I)
+
+
+def _mhd_placard_followups(records, display_name):
+    def place(r):
+        return tuple(str(r.get(k) or '').strip().lower() for k in ('name', 'address', 'city'))
+
+    def is_followup(r):
+        return bool(MHD_PLACARD_FOLLOWUP_RE.search(str(r.get('purpose') or '')))
+
+    last_color = {}                 # place -> placard of its previous visit in this run
+    out, counts = [], defaultdict(int)
+    for r in sorted(records, key=lambda x: (str(x.get('inspection_date') or ''),
+                                            is_followup(x))):
+        m = re.match(r'(green|yellow|red)\b', str(r.get('results') or ''), re.I)
+        color = m.group(1).lower() if m else ''
+        key = place(r)
+        prior = last_color.get(key, '')
+        if color:
+            last_color[key] = color
+        if not is_followup(r):
+            out.append(r)
+            continue
+        if color == 'red':
+            counts['closure'] += 1
+            out.append(r)
+            continue
+        if color != 'green':
+            counts['yellow' if color else 'no placard'] += 1
+            continue
+        status = REOPENING_STATUS if prior == 'red' else 'violations_corrected'
+        counts[status] += 1
+        r.update(risk_score=None, original_score=None, violations=[], total_violations=0,
+                 priority_violations=0, priority_foundation_violations=0, core_violations=0,
+                 results='Cleared to reopen' if prior == 'red' else 'Violations corrected',
+                 followup_status=status)
+        out.append(r)
+    log.info(f"{display_name}: follow-up visits {dict(counts)} (graded only when red)")
+    return out
 
 
 # MHD portals mix programs (food, swimming pools, septic, ...) in one search.
