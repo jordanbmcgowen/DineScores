@@ -141,9 +141,17 @@ jobs:
           fi
 
       - name: Move embedded data.js records and commit
+        # Applied to main's tip and pushed; when main moved meanwhile (a
+        # refresh in a backfill lane runs beside this job since 2026-12-22)
+        # it is applied again to the new tip, never rebased onto it: data.js
+        # is one line, so a rebase conflicts.
         run: |
-          cp out/storefront_pins.json data/storefront_pins.json
-          cp out/storefront_tried.json data/storefront_tried.json
+          git config --global user.name "DineScores Bot"
+          git config --global user.email "bot@dinescores.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            cp out/storefront_pins.json data/storefront_pins.json
+            cp out/storefront_tried.json data/storefront_tried.json
           python3 - <<'EOF'
           import sys
           sys.path.insert(0, 'scripts'); sys.path.insert(0, '.')
@@ -156,13 +164,16 @@ jobs:
           if moved:
               open('public/data.js', 'w', encoding='utf-8').write(new)
           EOF
-          git config --global user.name "DineScores Bot"
-          git config --global user.email "bot@dinescores.com"
-          git add public/data.js data/storefront_pins.json data/storefront_tried.json
-          if git diff --staged --quiet; then
-            echo "Nothing to commit"
-          else
-            git commit -m "Storefront pins: $(date -u '+%Y-%m-%d')"
-            git pull --rebase --autostash origin main
-            git push origin HEAD:main
-          fi
+            git add public/data.js data/storefront_pins.json data/storefront_tried.json
+            if git diff --staged --quiet; then
+              echo "Nothing to commit"
+              exit 0
+            fi
+            git commit -q -m "Storefront pins: $(date -u '+%Y-%m-%d')"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "main moved during the push; applying again to its new tip ($attempt of 5)."
+          done
+          echo "::error::could not push after five tries."
+          exit 1
