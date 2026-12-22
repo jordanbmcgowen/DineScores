@@ -4,7 +4,7 @@ import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
 import { GRADE_LABELS } from '../gradeLabels.js';
 import { inkMetrics, opticalShift, opticalWeightFor } from '../letterCentering.js';
-import LocateControl from '../locateControl.js';
+import LocateControl, { LOCATE_ZOOM, PHONE_LOCATE_ZOOM, openZoom, isPhoneWidth } from '../locateControl.js';
 import { nextDensity } from '../pinDensity.js';
 import { cellsGeojson, cellDonutProps, cellDonutCenter, AGGREGATE_MAX_ZOOM, donutPosKey, mergeOverlapping } from '../mapCells.js';
 import { buildBasemapStyle, basemapVisibility, OFM_GLYPHS_URL } from '../basemap/style.js';
@@ -286,9 +286,13 @@ function createDonutChart(props, dark, minR) {
  *     ({w,s,e,n}, a place's bounding box) is set, the fit frames THAT box
  *     rather than the loaded records, so a place frames correctly even when
  *     none (or only a few) of its records have loaded yet;
- *   - `flyTo` ({lng, lat, zoom, key}) centers the camera once per key — used
- *     to open on the user's own location. When it arrives before the first
- *     fit, it wins over that initial nationwide framing.
+ *   - `flyTo` ({lng, lat, zoom, key}) centers the camera once per key. With
+ *     `locate: true` (and the fix's `accuracy`) it is the open on the user's
+ *     own location: a phone goes to street level (openZoom in
+ *     src/locateControl.js), centered in the part of the map the header and
+ *     the sheet leave, and a sharper fix moments later zooms in the rest of
+ *     the way once, unless the user moved the map. When it arrives before
+ *     the first fit, it wins over that initial nationwide framing.
  * `onViewportChange({ zoom, bounds, center })` fires (debounced) after the
  * user pans or zooms, and once when the map loads, so the parent can
  * lazy-load whatever is now in view and remember the view.
@@ -333,6 +337,11 @@ export default function RestaurantMap({
   const darkRef = useRef(dark); // read live by donut redraws (closures below)
   darkRef.current = dark;
   const gpsCenteredRef = useRef(false);
+  const visibleInsetRef = useRef(() => null);
+  // The open on the user's fix, while a sharper fix may still zoom it in:
+  // { zoom } until it reaches street level, the user moves the map or
+  // anything else moves the camera.
+  const openFixRef = useRef(null);
   const cellsModeRef = useRef(false); // donuts from `cells`, not the records
   const syncDonutsRef = useRef(null);
   const userMarkerRef = useRef(null);
@@ -372,13 +381,19 @@ export default function RestaurantMap({
         || inset.top + inset.bottom > el.clientHeight * 0.8) return null;
       return inset;
     };
+    visibleInsetRef.current = visibleInset;
+    // A drag, pinch, wheel or zoom button: the user has the camera now
+    map.on('movestart', e => { if (e.originalEvent) openFixRef.current = null; });
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     // GPS button: zooms to the user and follows them live until they pan.
     // It draws no dot of its own; the userPos marker (below) is the single
     // you-are-here dot, fed by both the on-load watch and this control.
     const locateControl = new LocateControl({
+      // A phone's tap goes as close as its open does
+      getZoom: () => (isPhoneWidth(window.innerWidth) ? PHONE_LOCATE_ZOOM : LOCATE_ZOOM),
       onFix: pos => {
+        openFixRef.current = null; // the control has the camera
         // Every fix moves the dot at once (App only re-sorts the list after
         // ~25m of movement, so userPos alone would lag the followed camera).
         if (userMarkerRef.current) userMarkerRef.current.setLngLat([pos.lng, pos.lat]);
@@ -984,8 +999,43 @@ export default function RestaurantMap({
     const map = mapRef.current;
     if (!map || !mapLoaded || !flyTo || !flyTo.key) return;
     gpsCenteredRef.current = true;
+    openFixRef.current = null;
+    if (flyTo.locate) {
+      const zoom = openFixZoom(map, flyTo.lat, flyTo.accuracy);
+      map.easeTo({ center: [flyTo.lng, flyTo.lat], zoom, offset: openFixOffset(), duration: 900 });
+      if (isPhoneWidth(window.innerWidth) && zoom < PHONE_LOCATE_ZOOM) openFixRef.current = { zoom };
+      return;
+    }
     map.easeTo({ center: [flyTo.lng, flyTo.lat], zoom: flyTo.zoom || 12.5, duration: 900 });
   }, [flyTo, mapLoaded]);
+
+  // The open's zoom for this map and fix, and on a phone the shift that
+  // centers the user between the header and the sheet
+  function openFixZoom(map, lat, accuracy) {
+    const el = map.getContainer();
+    return openZoom({
+      phone: isPhoneWidth(window.innerWidth), lat, accuracy,
+      side: Math.min(el.clientWidth, el.clientHeight),
+    });
+  }
+  function openFixOffset() {
+    if (!isPhoneWidth(window.innerWidth)) return [0, 0];
+    const inset = visibleInsetRef.current();
+    return inset ? [(inset.left - inset.right) / 2, (inset.top - inset.bottom) / 2] : [0, 0];
+  }
+
+  // A coarse first fix (Wi-Fi or a cell tower) opened a phone wider than
+  // street level: when the precise watch's fix allows half a level more,
+  // zoom in once on it. Only while nothing else has moved the camera.
+  useEffect(() => {
+    const map = mapRef.current;
+    const open = openFixRef.current;
+    if (!map || !mapLoaded || !open || !userPos || map.isMoving()) return;
+    const zoom = openFixZoom(map, userPos.lat, userPos.accuracy);
+    if (zoom < open.zoom + 0.5) return;
+    openFixRef.current = zoom < PHONE_LOCATE_ZOOM ? { zoom } : null;
+    map.easeTo({ center: [userPos.lng, userPos.lat], zoom, offset: openFixOffset(), duration: 700 });
+  }, [userPos, mapLoaded]);
 
   // Narrow effect: grade/issue/search filters must not throw the user back
   // to a nationwide view. If matches are already on screen, the camera stays
@@ -1037,6 +1087,7 @@ export default function RestaurantMap({
     fitDoneRef.current = fitSignal;
     // An area picked before the map loaded (fitSignal past 0) still wins
     if (isInitialFit && gpsCenteredRef.current && !fitSignal) return;
+    openFixRef.current = null; // an area or search frames the map now
     const desktop = window.innerWidth >= 768;
     const padding = desktop
       ? { top: 150, left: 440, right: 40, bottom: 40 }

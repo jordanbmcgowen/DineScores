@@ -406,7 +406,9 @@ export default function App() {
 
   // Center on the user only when we actually cover their area (~within
   // 100km of any loaded restaurant) — recentring onto an empty map would
-  // be worse than the default nationwide view.
+  // be worse than the default nationwide view. A phone opens at street level
+  // as far as the fix's accuracy allows, a computer at 12.5 as before
+  // (`locate`, RestaurantMap; owner, 2026-12-22).
   useEffect(() => {
     if (!userPos || flyTo || allData.length === 0) return;
     if (gpsFromControlRef.current) return; // GPS button already moved the camera
@@ -415,7 +417,11 @@ export default function App() {
       r.lt && r.ln &&
       Math.abs(r.lt - userPos.lat) < 0.9 &&
       Math.abs(r.ln - userPos.lng) < 0.9);
-    if (near) setFlyTo({ lng: userPos.lng, lat: userPos.lat, zoom: 12.5, key: Date.now() });
+    if (near) {
+      setFlyTo({
+        lng: userPos.lng, lat: userPos.lat, accuracy: userPos.accuracy, locate: true, key: Date.now(),
+      });
+    }
   }, [userPos, allData, flyTo]);
 
   // Load data
@@ -1515,7 +1521,7 @@ function RestaurantCard({ restaurant: r, formatDate, onClick, selected }) {
           {r.a}{r.c ? ` · ${r.c}` : ''}
         </p>
         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-          <span className="text-[11px] text-slate-400 tabular-nums">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
             Inspected {formatDate(r.d, r.src)}
           </span>
           {facilityKindLabel(r) && (
