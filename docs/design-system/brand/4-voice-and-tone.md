@@ -16,7 +16,7 @@ The voice is always the same: clear, calm, straight, on your side. The tone shif
 | Instead of | Write |
 | --- | --- |
 | Yikes! This place FAILED its inspection | Avoid. Live roaches found in the kitchen on Dec 3. |
-| Sparkling clean, a perfect score! | Safe. No violations cited on Dec 3. |
+| Sparkling clean, a perfect score! | Safe. Nothing cited on Dec 3. |
 | Multiple critical violations were observed | 3 serious findings |
 | Violation 3-501.16(A)(2), priority | Cold food held too warm |
 | This restaurant was shut down | Closed by the health department on Dec 3. Cleared to reopen Dec 6. |
@@ -48,6 +48,7 @@ The voice is always the same: clear, calm, straight, on your side. The tone shif
 
 - Dirty, gross, filthy, nasty, disgusting, busted, shamed.
 - Rating, review, stars, ranking, "best" and "worst". It is a grade.
+- Violation, infraction, citation. That is the health department's word. Ours is finding. Two exceptions: a page's search title and description may say "violations", because that is what people type into a search engine, and a department's own unit keeps its name ("violation points").
 - "Official" about ourselves. The record is official; we are not.
 - "Failed", unless it is the department's own verdict.
 - Regulator words: critical, priority foundation, risk factor, demerits, non-compliance.

@@ -18,8 +18,9 @@
  *
  * Drawn from the brand book (docs/design-system/): every color is a token
  * (src/designTokens.js), the grade's green is on the A tile and nowhere
- * else, teal is the logo's alone, the words are plain ("No violations
- * cited on Dec 3"), and nothing has a gradient or a glow. The share image
+ * else, teal is the logo's alone, the words are plain ("Nothing cited
+ * on Dec 3"; a finding is never a "violation": that is the department's
+ * word), and nothing has a gradient or a glow. The share image
  * is the night theme, like the brand pill and the site's share card.
  *
  * Exports no onRequest handler, so Pages routes nothing here.
@@ -53,7 +54,7 @@ function scoreOnly(row) {
 /** The one-line fact the badge rests on: what happened, and when. */
 export function perfectFact(row, record) {
   const date = formatDate(record.date, row.source);
-  return scoreOnly(row) ? `Scored 100 out of 100 on ${date}` : `No violations cited on ${date}`;
+  return scoreOnly(row) ? `Scored 100 out of 100 on ${date}` : `Nothing cited on ${date}`;
 }
 
 // The book's neutral wash (6% ink over the surface), as one color for the
@@ -142,7 +143,7 @@ export function perfectCardHtml(row, record, { ev = {}, rowLimit = 0, historyRow
   const atLeast = record.ranOut && rowLimit > 0 && historyRows >= rowLimit;
   const what = scoreOnly(row)
     ? `It scored 100 out of 100 on ${esc(date)}.`
-    : `No violations cited on ${esc(date)}.`;
+    : `Nothing cited on ${esc(date)}.`;
   const run = record.streak >= 2
     ? ` That makes ${atLeast ? 'at least ' : ''}${record.streak} perfect inspections in a row, going back to ${esc(formatDate(record.since, row.source))}.`
     : '';

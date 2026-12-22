@@ -365,6 +365,13 @@ reads it there. Never guess a value.
   the book.
 - **Words:** "grade", never "rating"; A Safe, B Caution, C Warning, F Avoid
   (`src/gradeLabels.js`); American spelling (color, center, gray).
+  "Finding" (and "what they found"), never "violation" (owner, 2026-12-22):
+  that is the health department's word. Two exceptions: a page's search
+  title and meta description may say "violations" (what people type into a
+  search engine: the restaurant page's description), and a department's own
+  unit keeps its name ("violation points", also an `/api/v1`
+  `official_score_kind` value). API field names (`violations`) and the
+  pipeline's stored `results` words are not reader copy and stay.
 - **Grade colors stay bright and clearly apart.** White on a grade fill is
   held to 3:1, the standard for a large bold letter, not 4.5:1 (owner,
   2026-12-22: an orange darkened to reach 4.5:1 read as "too close to the
@@ -1219,8 +1226,8 @@ Cloudflare Pages builds on deploy, serves public/
   findings counted in SQL by `PERFECT_CITED_SQL`, never the lines' text; six
   hour edge cache, `X-Robots-Tag: noindex`): live, so a record that stops
   being perfect turns it into a plain "Health inspection record" badge. A
-  score-only department's card says "scored 100 out of 100", never "no
-  violations cited". **Drawn from the brand book**: every color is a token
+  score-only department's card says "scored 100 out of 100", never
+  "nothing cited". **Drawn from the brand book**: every color is a token
   (`src/designTokens.js`; the test fails on any other), the grade's green
   is on the A tile alone, teal on the logo alone, no gradient or glow; the
   share image is the night theme, like the brand pill, with sizes on the
@@ -1230,9 +1237,9 @@ Cloudflare Pages builds on deploy, serves public/
   `scripts/design/build_badge_glyphs.py`, which needs fonttools and is run
   by hand when the font changes), because an SVG in an `<img>` cannot load
   a web font; its other words are the reader's system font. The words are
-  the book's ("No violations cited on Dec 3"; "DineScores is independent
-  and is not affiliated with any health department"; a grade is never a
-  "rating"). **Keep it honest**: dated, never "certified" or "official",
+  the book's ("Nothing cited on Dec 3", never "violation"; "DineScores is
+  independent and is not affiliated with any health department"; a grade
+  is never a "rating"). **Keep it honest**: dated, never "certified" or "official",
   never for sale, and the embed link is `rel="nofollow"` with no anchor text
   (Google lists links in widgets handed out across sites, and goods traded
   for links, as link spam; the site was demoted in December 2026, so no
@@ -2468,8 +2475,13 @@ read yet. The ones worth building next:
   visits). With `placard_followups` (`_mhd_placard_followups`, after the
   caps): a red recheck is a closure and stays graded (an F); a green one
   after a red one in the same run is the reopening clearance (a counted C);
-  any other green one is the ungraded "Corrected" event (`fx`); a yellow
-  one, or one with no placard read, ships nothing. Routine and complaint
+  any other green one is the ungraded "Corrected" event (`fx`) only when
+  its report lists no finding (`_mhd_cited_lines`; inspector's notes
+  aside), as every other source's tag requires; a green one that still
+  lists findings, a yellow one, or one with no placard read, ships nothing
+  (Jordan, 2026-12-22: Hideaway By Aloha Prime, Kihei, showed "Corrected
+  Oct 28" over a green recheck listing four findings, one new; 283 of 709
+  green rechecks stored then listed some). Routine and complaint
   visits are graded as before. Rechecks stored before were taken out with
   `scripts/hawaii_followups.py` (a history export plus the probe's
   `mhd_row_ids` list of every row's purpose: a report stored before
@@ -2478,7 +2490,14 @@ read yet. The ones worth building next:
   places, 645 "Corrected" events and 5 reopenings; letters of the 2,415
   stored places A 2,284 to 1,929, B 80 to 25, C 33 to 412, F 18 to 49); a
   place whose only stored visit is a recheck (65) is left until its
-  history is loaded and the script is run again. Tests: `tests/test_hawaii_followups.py`,
+  history is loaded and the script is run again. The "Corrected" events
+  that seed wrote for rechecks that still listed findings were taken off
+  by `--retract` on the same export
+  (`data/d1_seed_2026-12-22_hawaii_followups_retract.sql.gz`: 260 events
+  at 214 places, 9 embedded tags); the first history chunk (2026-04-01 to
+  08-31) ran on the first rule, so its window's Hawaii "Corrected" events
+  go with `--chunk-window` once it has landed (a true one comes back when
+  that window is read again). Tests: `tests/test_hawaii_followups.py`,
   `tests/test_hawaii_followups_cleanup.py`. Placer County's rechecks are
   not changed yet.
 - **NYC places split when the city re-spells them.** The id hashes name and

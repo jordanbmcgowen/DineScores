@@ -41,7 +41,7 @@ const INSTRUCTIONS = `DineScores has restaurant health inspection grades from of
 
 Grades: A 90-100 (${GRADE_LABELS.A}: few or minor violations), B 80-89 (${GRADE_LABELS.B}), C 70-79 (${GRADE_LABELS.C}), F below 70 (${GRADE_LABELS.F}). Active pests, sewage, a closure or a failed inspection make it an F whatever the score. The score blends the last three inspections 60/30/10.
 
-How to use: find a restaurant with search_restaurants (name plus city or state), then get_restaurant for its violations and history. find_restaurants_near takes coordinates or a US street address; pass grades ["C","F"] for low scores nearby. lowest_scores_in_city lists a city's worst recent grades. get_coverage says which places are covered; if a city is missing, say DineScores does not cover it rather than guessing.
+How to use: find a restaurant with search_restaurants (name plus city or state), then get_restaurant for its findings and history. find_restaurants_near takes coordinates or a US street address; pass grades ["C","F"] for low scores nearby. lowest_scores_in_city lists a city's worst recent grades. get_coverage says which places are covered; if a city is missing, say DineScores does not cover it rather than guessing.
 
 When answering: give the grade, the latest inspection date and the inspecting department, link the dinescores_url (and official_report_url when present), and say grades summarise what inspectors recorded on the days they visited; they are not an official rating or a review of the food.`;
 
@@ -70,7 +70,7 @@ export const TOOLS = [
   {
     name: 'get_restaurant',
     title: 'Get a restaurant\'s inspection report',
-    description: 'One restaurant\'s full record: grade, score, the violations from its latest inspection (Serious / Moderate / Minor, with the inspector\'s notes), its inspection history and a link to the health department\'s own report.',
+    description: 'One restaurant\'s full record: grade, score, the findings from its latest inspection (Serious / Moderate / Minor, with the inspector\'s notes), its inspection history and a link to the health department\'s own report.',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'Restaurant id from search_restaurants (16 hex characters)' } },
@@ -416,7 +416,7 @@ async function fetchRecord(id, context) {
     `Latest inspection: ${x.latest_inspection_date || 'unknown'}${x.inspection_date_precision === 'month' ? ' (the department publishes the month only)' : ''}${x.inspected_by ? ` by ${x.inspected_by}` : ''}. Inspections on file: ${x.inspections_on_file}.`,
     x.official_report_url ? `${x.official_report_kind === 'search' ? "Health department's search page" : 'Official report'}: ${x.official_report_url}` : '',
     '',
-    x.violations.length ? 'Violations at the latest inspection:' : 'No violations recorded at the latest inspection.',
+    x.violations.length ? 'Findings at the latest inspection:' : 'No findings recorded at the latest inspection.',
     ...x.violations.map(v => `- [${v.severity}] ${v.finding}${v.inspector_notes && v.inspector_notes !== v.finding ? `: ${v.inspector_notes}` : ''}`),
     '',
     x.inspection_history.length ? 'Inspection history:' : '',

@@ -40,10 +40,10 @@ export const ATTRIBUTION = {
 
 // Each grade's word (src/gradeLabels.js) is `grade_label` and leads the meaning.
 export const GRADE_MEANINGS = {
-  A: `A (90-100), ${GRADE_LABELS.A}: few or minor violations`,
-  B: `B (80-89), ${GRADE_LABELS.B}: some violations worth a look`,
-  C: `C (70-79), ${GRADE_LABELS.C}: several or serious violations, or dead or trapped pests noted`,
-  F: `F (below 70), ${GRADE_LABELS.F}: many serious violations, live pests, droppings or sewage, or a closure`,
+  A: `A (90-100), ${GRADE_LABELS.A}: few or minor findings`,
+  B: `B (80-89), ${GRADE_LABELS.B}: some findings worth a look`,
+  C: `C (70-79), ${GRADE_LABELS.C}: several or serious findings, or dead or trapped pests noted`,
+  F: `F (below 70), ${GRADE_LABELS.F}: many serious findings, live pests, droppings or sewage, or a closure`,
 };
 
 const GRADES = ['A', 'B', 'C', 'F'];

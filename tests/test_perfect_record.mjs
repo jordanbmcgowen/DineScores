@@ -182,7 +182,7 @@ await test('the website badge: perfect with its month and streak, plain otherwis
   assert.ok(svg.includes('3 in a row · December 2026'));
   assert.ok(svg.includes('>See the record<'));
   assert.ok(svg.includes('See the record on DineScores'), 'the spoken label names the site');
-  assert.ok(!/official|certif|rating/i.test(svg), 'never official or certified, and a grade is not a rating');
+  assert.ok(!/official|certif|rating|violation/i.test(svg), 'never official or certified; a grade is not a rating, a finding not a violation');
   // The brand book: every color is a token, the grade's green is on the
   // tile, the grade letter and the wordmark are the display face's own
   // outlines (an <img> cannot load a font), teal is the logo's alone.
@@ -212,17 +212,18 @@ await test('the embed code links the restaurant page with nofollow and a plain i
 await test('the card states the fact, the streak and what the kit is', () => {
   const record = { streak: 3, date: '2026-12-14', since: '2025-11-20', ranOut: false };
   const card = perfectCardHtml(ROW, record, { ev: { city: 'Dallas' }, rowLimit: 20, historyRows: 6 });
-  assert.ok(card.includes('<strong>Perfect inspection.</strong> No violations cited on Dec 14, 2026.'));
+  assert.ok(card.includes('<strong>Perfect inspection.</strong> Nothing cited on Dec 14, 2026.'));
   assert.ok(card.includes('That makes 3 perfect inspections in a row, going back to Nov 20, 2025.'));
   assert.ok(card.includes('Run this restaurant? Get the free badge'));
   assert.ok(card.includes('/badge/a000000000000001.svg'));
   assert.ok(card.includes('never for sale'));
   assert.ok(card.includes('DineScores is independent and is not affiliated with any health department.'));
   assert.ok(!/\brating\b/i.test(card), 'a grade, never a rating');
+  assert.ok(!/violation/i.test(card), 'a finding, never a violation');
   assert.ok(card.includes('rel=&quot;nofollow noopener&quot;'), 'the code to paste is shown escaped');
   const data = JSON.parse(card.match(/data-badge="([^"]*)"/)[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
   assert.deepEqual(data, { name: "Sample Kitchen's", place: 'Dallas, TX',
-    fact: 'No violations cited on Dec 14, 2026', streak: 3, since: 'November 2025', source: 'Dallas Health Dept' });
+    fact: 'Nothing cited on Dec 14, 2026', streak: 3, since: 'November 2025', source: 'Dallas Health Dept' });
   // The share image is drawn from the book's tokens too: no color of its
   // own, no gradient, no glow.
   const script = card.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -239,13 +240,13 @@ await test('the card states the fact, the streak and what the kit is', () => {
   assert.ok(!exact.includes('at least'));
 });
 
-await test('a score-only department: "scored 100 out of 100", never "no violations cited"', () => {
+await test('a score-only department: "scored 100 out of 100", never "nothing cited"', () => {
   const row = { ...ROW, source: 'Arlington Open Data' };
   const record = { streak: 1, date: '2026-12-14', since: '2026-12-14', ranOut: false };
   assert.equal(perfectFact(row, record), 'Scored 100 out of 100 on Dec 14, 2026');
   const card = perfectCardHtml(row, record);
   assert.ok(card.includes('It scored 100 out of 100 on Dec 14, 2026.'));
-  assert.ok(!/violations cited/i.test(card));
+  assert.ok(!/nothing cited/i.test(card));
 });
 
 await test('the restaurant page shows the card only for a perfect record', () => {

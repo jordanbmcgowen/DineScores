@@ -484,7 +484,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                   ) : (selected ? emptyFindingsNote(selected) : latestNote) === 'clean' ? (
                     <div className="py-4 px-1">
                       <p className="font-semibold text-sm text-ink-muted">
-                        No violations cited on this visit.
+                        Nothing cited on this visit.
                       </p>
                     </div>
                   ) : (selected ? emptyFindingsNote(selected) : latestNote) === 'reopened' ? (
