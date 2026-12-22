@@ -64,6 +64,11 @@ on:
           body, then again through the relay (relay_url, else the live one).
           Only the probe job runs these.
         default: ''
+      explore:
+        description: >-
+          Temporary (branch only): 'true' runs scripts/relay_explore.py
+          through the relay and keeps the pages as an artifact.
+        default: ''
       relay_url:
         description: >-
           Relay to probe through instead of the live one (a branch preview's
@@ -108,8 +113,31 @@ jobs:
           path: mhd_probe.json
           retention-days: 7
 
+  relay-explore:
+    if: inputs.explore == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PORTAL_RELAY_URL: ${{ inputs.relay_url || 'https://dinescores.com/api/relay' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - run: python3 scripts/relay_explore.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relay-explore
+          path: relay_explore
+          retention-days: 3
+
   probe:
-    if: inputs.mhd_slugs == ''
+    if: inputs.mhd_slugs == '' && inputs.explore != 'true'
     strategy:
       fail-fast: false
       matrix:
