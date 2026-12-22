@@ -207,7 +207,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Grant County IN (Marion) | One PDF per visit on in.gov, but every one sampled is a scanner image with no text. A candidate for image reading. | 2026-12-14 | 2027-03-14 |
 | Delaware County IN (Muncie) | The Health Department's page points to the Muncie Star Press for inspection results; nothing posted by the county. | 2026-12-14 | 2027-03-14 |
 | Vigo County IN (Terre Haute) | Weekly results go to local TV and newspapers (WTHI, MyWabashValley); no county search, dataset or report found. | 2026-12-14 | 2027-03-14 |
-| Morgan County IN (Martinsville) | New Inspect2Go public portal (morgan.inspect2go33.com, 2026 on, about 275 places): an establishment list, each place's visits and a State Form 57480 report PDF with the inspector's words by item but no printed tier, and the grid's circled statuses are drawn, not text. Buildable; next after Floyd. | 2026-12-14 | 2027-01-14 |
 | Southwest Utah (St. George, Cedar City) | The district's Tyler site is a payment portal only; no inspection results. | 2026-12-14 | 2027-03-14 |
 | Coconino County AZ (Flagstaff) | Rating lists only, and coconino.az.gov answers a Cloudflare managed challenge to a script (even robots.txt): never worked around. Ask the county for an extract (Jordan's call). | 2026-12-21 | 2027-03-21 |
 | TriCounty Health Department UT (Vernal, Roosevelt) | A Survey123 layer of food inspections (658 since 2025-07, item IN / OUT with comments, no score), but the establishment name is blank on 657 of them and the address is often a town name alone: there is nothing to say which place was inspected. Not buildable unless the department starts filling in the name. | 2026-12-22 | 2027-03-22 |
@@ -281,3 +280,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Tooele County UT | 2026-12-21 | The Health Department's CDP lookup; critical counts per visit, lines by section. |
 | Summit County UT (Park City) | 2026-12-21 | The Health Department's inspection map layer: score and cited sections per inspection. |
 | Grundy County MO (Trenton) | 2026-12-22 | A Google Doc per establishment, linked from the Health Department's Wix page. |
+| Morgan County IN (Martinsville) | 2026-12-22 | The Health Department's Inspect2Go portal: each place's visits and a report PDF with the inspector's words by item; the risk factor grid is read from its coloured boxes. |
