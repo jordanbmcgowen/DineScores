@@ -282,6 +282,10 @@ and Buffalo / Erie County NY (Buffalo, Amherst, Cheektowaga, Tonawanda,
 West Seneca, Hamburg, Orchard Park, Depew, Kenmore, Lackawanna; the
 Department of Health's HealthSpace pages, visits since 2024, since
 2026-12-22)
+and Branch, Hillsdale and St. Joseph counties MI (Coldwater, Hillsdale,
+Sturgis, Three Rivers, Jonesville, Bronson, Constantine; the Community
+Health Agency's inspection portal, visits since November 2025, since
+2026-12-22)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4326,7 +4330,15 @@ read yet. The ones worth building next:
   seasonal, mobile, transitory and service sites go by `skip_types`), the
   other two go by name. Ottawa County (`odph`) answered but showed an
   inspection on 7 of 928 facilities: re-check later. District 2
-  (`mid2`) is still empty.
+  (`mid2`) is still empty. **Branch-Hillsdale-St. Joseph MI** (`bhsj`,
+  slugs `bhsj` / `coldwater` / `hillsdale` / `sturgis`, 2026-12-22) is the
+  same tenant on the agency's own host, eh.bhsj.org (listed as not
+  answering a cloud container; it answers now): 'Risk Based Inspection'
+  visits with reason 'Routine' ship, and every row carries hasInfractions,
+  which decides whether an empty checklist is a clean visit (140 of 246
+  routine visits since 2026-09-17 were flagged clean and listed nothing).
+  No facility type; Indiana mailing addresses go by state. First read: A
+  241, B 5.
 - **Idaho: Eastern Idaho Public Health is a Paragon database; Southwest
   District Health a Hedgehog portal whose inspection rows count the
   citations.** Sundays (2026-12-03). **Eastern Idaho** (`IO_PORTALS['eiph']`,

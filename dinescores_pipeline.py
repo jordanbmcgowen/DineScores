@@ -51602,6 +51602,25 @@ HH_PORTALS.update({
         'ship_reason_re': re.compile(r'^routine$', re.I),
         'city_fixes': {'Clarklake': 'Clark Lake'},
     }),
+    # Branch-Hillsdale-St. Joseph Community Health Agency (Coldwater,
+    # Hillsdale, Sturgis, Three Rivers, Jonesville, Bronson, Constantine,
+    # White Pigeon; 2026-12-22): the tenant sits on the agency's own host,
+    # eh.bhsj.org (the dead-ends list had it as not answering a cloud
+    # container; it answers now). Barry-Eaton's shape, but every row carries
+    # hasInfractions (False on 140 of 246 routine visits since 2026-09-17,
+    # each with an empty checklist), so the flag, not 'empty_is_clean',
+    # tells a clean visit. No facility type; names decide. Its list also
+    # holds Indiana addresses (licence holders' mail): left out by state.
+    'bhsj': dict(HH_MI_TENANT_BASE, **{
+        'group': 'Branch-Hillsdale-St. Joseph MI',
+        'source': 'Branch-Hillsdale-St. Joseph Community Health Agency (MI)',
+        'prefix': 'bhsj',
+        'base': 'https://eh.bhsj.org/api/v0/portal/',
+        'site': 'https://eh.bhsj.org/',
+        'program': '8137e27e-a105-47aa-b7a9-f0ef7b34104c',
+        'default_city': 'Coldwater', 'list_min_rows': 600,         # 922 rows on 2026-12-22
+        'ship_reason_re': re.compile(r'^routine$', re.I),
+    }),
 })
 
 
@@ -51619,6 +51638,10 @@ def fetch_dhd4_mi(since_date=None, limit=None):
 
 def fetch_jackson_mi(since_date=None, limit=None):
     return _fetch_hedgehog('jacksonmi', since_date, limit)
+
+
+def fetch_bhsj_mi(since_date=None, limit=None):
+    return _fetch_hedgehog('bhsj', since_date, limit)
 
 
 def fetch_lincoln_ne(since_date=None, limit=None):
@@ -75486,6 +75509,7 @@ def main():
             (('calhounmi', 'battlecreek'), HH_PORTALS['calhounmi']['group'], fetch_calhoun_mi),
             (('dhd4',), HH_PORTALS['dhd4']['group'], fetch_dhd4_mi),
             (('jacksonmi',), HH_PORTALS['jacksonmi']['group'], fetch_jackson_mi),
+            (('bhsj', 'coldwater', 'hillsdale', 'sturgis'), HH_PORTALS['bhsj']['group'], fetch_bhsj_mi),
             (('sanbernardino',), SB_GROUP, fetch_san_bernardino),
             (('springfieldmo', 'greenecountymo'), SGF_GROUP, fetch_springfield_mo),
             (('mississippi',), MS_GROUP, fetch_mississippi),

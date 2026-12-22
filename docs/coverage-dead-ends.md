@@ -200,7 +200,6 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Charlotte (outside the state set), Milwaukee legacy, Tacoma | No machine-readable source found (Charlotte and Milwaukee are covered by the NC and HealthSpace sources). | 2026-11-02 | 2027-02-02 |
 | Kalamazoo County MI | The county's site (`kalcounty.gov`) answered a Cloudflare "you have been blocked" page (403) to a cloud container. Not retried. | 2026-12-14 | 2027-03-14 |
 | Berrien County MI (Hedgehog `bchd`) | The portal lists facilities but no inspections on them yet (mid-rollout). | 2026-12-14 | 2027-03-14 |
-| Branch-Hillsdale-St. Joseph MI | The district's inspection portal did not answer from a cloud container. | 2026-12-14 | 2027-02-14 |
 | Saginaw County MI | No public inspection search, dataset or report found on the county's site. | 2026-12-14 | 2027-03-14 |
 | Lake County IN (Gary, Hammond, East Chicago) | Nothing official found online: no county or city inspection search, dataset or report. | 2026-12-14 | 2027-03-14 |
 | St. Joseph County IN (South Bend, Mishawaka) | No inspection search, dataset or report online; the Health Department gives reports out through its JustFOIA records portal on request. | 2026-12-14 | 2027-03-14 |
@@ -298,3 +297,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Farmington Valley Health District CT | 2026-12-22 | A page per town lists each place's 2025-system rating (A / B / C / U) and history; shipped as the band middle, like Mohave County's ratings. |
 | Columbus OH (Columbus Public Health) | 2026-12-22 | Listed as unreachable: the old PressAgent host no longer resolves. The department moved to an EnvisionConnect ECO portal (col-eco-prod.envisionconnect.com) in November 2026, read like Snohomish County's: every licence, every inspection with critical / non-critical lines and the inspector's words. |
 | Buffalo / Erie County NY | 2026-12-22 | Listed as unreadable (`www.healthspace.com` answered 403 on 2026-12-12). It answers a cloud container and GitHub's runners again: the Department of Health's HealthSpace views list every facility, its inspections and each cited item with the inspector's words. The bare `healthspace.com` host still has an expired certificate and is never read. |
+| Branch-Hillsdale-St. Joseph MI | 2026-12-22 | Listed as not answering a cloud container: its portal (eh.bhsj.org) answers now and is a Hedgerow tenant on the agency's own host, read like Kent County's with the rows' hasInfractions flag. |
