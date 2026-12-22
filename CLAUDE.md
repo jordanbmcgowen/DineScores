@@ -528,7 +528,9 @@ Cloudflare Pages builds on deploy, serves public/
   Each grade has its own color and word (`GRADE_META` in
   `GradeBadge.jsx`: A Safe green, B Caution yellow with dark ink, C Warning
   orange, F Avoid red); B and C shared one amber until 2026-11-27, so an 89
-  looked like a 70. The words live in `src/gradeLabels.js` alone, which the
+  looked like a 70. The card's A and C headers are one shade deeper than
+  the pins and tiles (emerald-600, orange-600 by day; owner, 2026-12-22):
+  white text on the brighter shade read at about 2.5:1 in the screen check. The words live in `src/gradeLabels.js` alone, which the
   map, the card, `/about/`, the restaurant pages, `/api/v1` (`grade_label`)
   and the MCP instructions all read (owner, 2026-12-15: B was "Good" and C
   "Caution", but a B has findings on record; the words now follow the
