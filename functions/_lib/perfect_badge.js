@@ -112,9 +112,10 @@ export function perfectCardHtml(row, record, { ev = {}, rowLimit = 0, historyRow
 <details class="follow-d" id="badge-box" data-badge="${esc(JSON.stringify(data))}" data-evp="${esc(JSON.stringify(ev))}">
 <summary class="share-btn">Run this restaurant? Get the free badge</summary>
 <div class="pf-kit">
-<p><strong>Share it.</strong> An image for Instagram, Facebook or your front counter.</p>
+<p><strong>Share it.</strong> An image for Instagram, Facebook, your Google Business Profile or your front counter.</p>
 <p><img class="pf-prev" id="badge-preview" alt="Preview of the share image" width="270" height="270" hidden></p>
 <p class="pf-row"><button type="button" class="cta" data-fmt="square">Get the square image</button> <button type="button" class="share-btn" data-fmt="story">Get the story image</button></p>
+<p class="mut">On Google Maps: add the image as an update on your Google Business Profile, so people who find you there see it.</p>
 <p><strong>Put it on your website.</strong> This badge links to your record and updates itself when the health department posts a new inspection.</p>
 <p><img src="/badge/${esc(row.id)}.svg" alt="The website badge" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}" loading="lazy"></p>
 <p><textarea class="pf-code" id="badge-code" readonly rows="5" aria-label="Code for your website">${esc(embedCode(row))}</textarea></p>
