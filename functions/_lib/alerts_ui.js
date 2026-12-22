@@ -16,14 +16,22 @@ import { esc } from './seo.js';
 export const ALERT_EMAIL_KEY = 'ds-alerts-email';
 export const ALERT_TOKEN_KEY = 'ds-alerts-token';
 
-/** The follow form for one restaurant: its id, and its public facts for the GA event. */
+const BELL_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+
+/**
+ * The follow form for one restaurant: its id, and its public facts for the GA
+ * event. Folded behind a small "Alert me" button (owner, 2026-12-22: the
+ * signup should be subtle).
+ */
 export function followFormHtml(restaurantId, ev = {}) {
-  return `<form class="follow" id="follow-form" data-restaurant="${esc(restaurantId)}" data-evp="${esc(JSON.stringify(ev))}" novalidate>
-<label for="follow-email"><strong>Get an email if this grade changes</strong></label>
+  return `<details class="follow-d" id="follow-box"><summary class="share-btn">${BELL_SVG} Alert me if this grade changes</summary>
+<form class="follow" id="follow-form" data-restaurant="${esc(restaurantId)}" data-evp="${esc(JSON.stringify(ev))}" novalidate>
+<label for="follow-email"><strong>Email me if this grade changes</strong></label>
 <div class="follow-row"><input type="email" id="follow-email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required maxlength="254"><button type="submit">Follow</button></div>
 <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
-<p class="follow-status mut" role="status" aria-live="polite">One email when the grade moves, nothing else. <a href="/privacy/#alerts">Privacy</a></p>
+<p class="follow-status mut" role="status" aria-live="polite">One email to confirm, then one when the grade changes. <a href="/privacy/#alerts">Privacy</a></p>
 </form>
+</details>
 <script>
 (function () {
   var f = document.getElementById('follow-form');
@@ -34,6 +42,12 @@ export function followFormHtml(restaurantId, ev = {}) {
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   if (!email.value) email.value = get('${ALERT_EMAIL_KEY}');
+  var box = document.getElementById('follow-box');
+  if (box) box.addEventListener('toggle', function () {
+    if (!box.open) return;
+    email.focus();
+    if (window.gtag) { var q = {}; try { q = JSON.parse(f.getAttribute('data-evp') || '{}'); } catch (x) {} q.via = 'restaurant_page'; gtag('event', 'follow_open', q); }
+  });
   function say(text, bad) { status.textContent = text; status.className = 'follow-status' + (bad ? ' err' : ''); }
   f.addEventListener('submit', function (e) {
     e.preventDefault();

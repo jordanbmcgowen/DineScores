@@ -235,8 +235,10 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
         aria-label={`Inspection details for ${r.n}`}
         className="relative bg-slate-100 dark:bg-slate-950 w-full md:max-w-xl max-h-[92dvh] md:max-h-[88vh] rounded-t-[28px] md:rounded-[28px] shadow-2xl flex flex-col overflow-hidden animate-slide-up md:animate-scale-in"
       >
-        {/* Share / close float over the grade header */}
+        {/* Alert / share / close float over the grade header. Alert opens a
+            small email box under the row (src/components/FollowAlerts.jsx). */}
         <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+          <FollowAlerts key={r.i} r={r} buttonClass={FLOAT_BUTTON} />
           <button
             onClick={share}
             className={`h-9 px-3 flex items-center gap-1.5 rounded-full transition-colors text-[12px] font-bold ${FLOAT_BUTTON}`}
@@ -273,7 +275,8 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
             {/* The grade pill and its tags share one centred row; labels are
                 trimmed to their capitals so they sit on the pill's middle,
                 beside the letter disc (owner, 2026-12-15). */}
-            <div className="relative flex flex-wrap items-center gap-2">
+            {/* pr: the tags wrap before they reach the Alert, Share and close buttons */}
+            <div className="relative flex flex-wrap items-center gap-2 pr-[212px]">
               <div className="inline-flex items-center gap-2 h-8 rounded-full bg-white/25 dark:bg-black/15 pl-1 pr-3 text-[13px] font-bold">
                 <span className="w-6 h-6 rounded-full bg-white text-slate-900 flex items-center justify-center font-display font-extrabold text-[13px]">
                   <GradeLetter grade={grade} />
@@ -540,10 +543,6 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
               </div>
             </Panel>
             </div>
-
-            {/* Grade alerts: an email when this place's grade changes
-                (src/components/FollowAlerts.jsx, functions/_lib/alerts.js) */}
-            <FollowAlerts key={r.i} r={r} />
 
             {/* Inspection history */}
             <Panel>
