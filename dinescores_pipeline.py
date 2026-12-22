@@ -51602,6 +51602,25 @@ HH_PORTALS.update({
         'ship_reason_re': re.compile(r'^routine$', re.I),
         'city_fixes': {'Clarklake': 'Clark Lake'},
     }),
+    # Branch-Hillsdale-St. Joseph Community Health Agency (Coldwater,
+    # Hillsdale, Sturgis, Three Rivers, Jonesville, Bronson, Constantine,
+    # White Pigeon; 2026-12-22): the tenant sits on the agency's own host,
+    # eh.bhsj.org (the dead-ends list had it as not answering a cloud
+    # container; it answers now). Barry-Eaton's shape, but every row carries
+    # hasInfractions (False on 140 of 246 routine visits since 2026-09-17,
+    # each with an empty checklist), so the flag, not 'empty_is_clean',
+    # tells a clean visit. No facility type; names decide. Its list also
+    # holds Indiana addresses (licence holders' mail): left out by state.
+    'bhsj': dict(HH_MI_TENANT_BASE, **{
+        'group': 'Branch-Hillsdale-St. Joseph MI',
+        'source': 'Branch-Hillsdale-St. Joseph Community Health Agency (MI)',
+        'prefix': 'bhsj',
+        'base': 'https://eh.bhsj.org/api/v0/portal/',
+        'site': 'https://eh.bhsj.org/',
+        'program': '8137e27e-a105-47aa-b7a9-f0ef7b34104c',
+        'default_city': 'Coldwater', 'list_min_rows': 600,         # 922 rows on 2026-12-22
+        'ship_reason_re': re.compile(r'^routine$', re.I),
+    }),
 })
 
 
@@ -51619,6 +51638,10 @@ def fetch_dhd4_mi(since_date=None, limit=None):
 
 def fetch_jackson_mi(since_date=None, limit=None):
     return _fetch_hedgehog('jacksonmi', since_date, limit)
+
+
+def fetch_bhsj_mi(since_date=None, limit=None):
+    return _fetch_hedgehog('bhsj', since_date, limit)
 
 
 def fetch_lincoln_ne(since_date=None, limit=None):
@@ -59878,6 +59901,908 @@ def fetch_fvhd(since_date=None, limit=None):
     log.info(f"{FVHD_GROUP}: {places} places, {len(results)} ratings (newest {newest or 'none'}); "
              f"left out {dict(skipped)}")
     return results
+
+
+# ─── ERIE COUNTY NY (Buffalo; the Department of Health's HealthSpace site) ──
+# The Erie County Department of Health inspects every food service in the
+# county (Buffalo, Amherst, Cheektowaga, Tonawanda, Hamburg, Lackawanna ...);
+# New York State's dataset leaves the county out. Its inspections are on
+# HealthSpace's site, www.healthspace.com/Clients/NewYork/Erie/ (no
+# robots.txt; the bare healthspace.com host answers an expired certificate
+# and is never read). Three Domino views, each a plain GET:
+#   Food-ByInspectionDate?OpenView&Count=1000&Start=N  every facility, newest
+#       last inspection first: name, street, town, last inspection
+#   Food-FacilityHistory?OpenView&RestrictToCategory=<32 hex>  a facility's
+#       name, 'street, Town', type, a map link with the ZIP (the phone is never
+#       read) and every inspection: type, date, 'N critical & N non-critical'
+#   Food-InspectionDetails?OpenView&RestrictToCategory=<32 hex>  one
+#       inspection: type, date and each cited item, '<Part 14 section> /
+#       <the department's description>', a red 'Critical' and / or 'Repeat'
+#       mark, 'Corrected During Inspection', the inspector's words and, in
+#       green, what was done about it.
+# No score is published: each section once at its most severe line, critical
+# 5 points and non-critical 1 (100 - 5P - C, as for New York State's own
+# dataset). The permit and insurance-placard sections (14-1.190, 14-1.191)
+# ship as notes that never count, as Suffolk County's permit items do.
+ERNY_BASE = 'https://www.healthspace.com/Clients/NewYork/Erie/Erie_Live_Web.nsf/'
+ERNY_PAGE = ERNY_BASE + 'Food-List-ByName?OpenView'
+ERNY_GROUP = 'Erie County NY'
+ERNY_SOURCE = 'Erie County Department of Health (NY)'
+ERNY_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+ERNY_HISTORY_START = '2024-01-01'
+ERNY_REREAD_DAYS = 60           # the list dates a visit weeks before its report posts
+ERNY_TEST_WINDOW_DAYS = 21
+ERNY_PAGE_SIZE = 1000
+ERNY_PAGE_STEP = 950           # pages overlap, so a facility moved up between reads is not lost
+ERNY_MIN_LIST = 3000           # facilities on the whole list (4,124 on 2026-12-22)
+ERNY_WORKERS = 3
+ERNY_DELAY = 0.3
+ERNY_OUTAGE_MIN = 12
+ERNY_UNREAD_ERROR_MIN = 20
+ERNY_ROW_RE = re.compile(
+    r'<tr><td[^>]*><a href="[^"]*RestrictToCategory=([0-9A-F]{32})">([^<]*)</a></td>'
+    r'<td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td></tr>', re.I)
+ERNY_VISIT_RE = re.compile(
+    r'RestrictToCategory=([0-9A-F]{32})">\s*([^<]*?)\s*</a></td><td[^>]*>(?:&nbsp;|\s)*'
+    r'(\d{1,2}-[A-Za-z]{3}-\d{4})</td><td[^>]*>(?:&nbsp;|\s)*(\d+) critical (?:&amp;|&) (\d+) non-critical', re.I)
+ERNY_LABEL_RE = r'%s:(?:&nbsp;|\s)*</t[dh]>\s*<td[^>]*>(?:&nbsp;|\s)*([^<]*)'
+ERNY_ITEM_RE = re.compile(r'<TR><TD>(.*?)</TD></TR>', re.I | re.S)
+ERNY_HEAD_RE = re.compile(r'^\s*([^/<]+?)\s*/\s*(.*)$', re.S)
+# What ships by the facility's type, and the kind it ships as ('' = by name);
+# a type not listed ships nothing (mobile units, carts, catering, commissaries,
+# temporary events) and is counted by its name in the log.
+ERNY_SHIP_TYPES = {
+    'food service establishment': '',
+    'school k-12 food service': 'school',
+    'college food service': '',
+    'state office for the aging satellite site': 'senior',
+    'religious charitable, fraternal organization': None,   # only when the name names a kind
+}
+ERNY_ADMIN_SECTION_RE = re.compile(r'^14-1\.19[01]\b')
+ERNY_PEST_SECTION_RE = re.compile(r'^14-1\.160\b')
+ERNY_EXCLUDED_NAME_RE = re.compile(
+    r'\bconcessions?\b|\bstand\b|\bstadium\b|\barena\b|\bfood ?truck\b|\bvending\b|\bpantry\b|'
+    r'\bsoup kitchen\b|\bfire (?:company|co\b|hall|dept|department)|\bvolunteer fire\b|\bvfd\b', re.I)
+ERNY_NOTE_DROP_RE = re.compile(r'e-?mail|\bphone\b|\bcall\b.*\d{3}', re.I)
+
+
+def _erny_day(text, fmt):
+    try:
+        return datetime.strptime(' '.join(str(text or '').split()), fmt).strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _erny_text(fragment):
+    t = re.sub(r'<br\s*/?>', ' ', fragment or '', flags=re.I)
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', t)).split())
+
+
+def _erny_list(page):
+    """The facilities of one list page: (id, name, street, town, last
+    inspection day or '')."""
+    return [(fid, _erny_text(n), _erny_text(s), _erny_text(c), _erny_day(_erny_text(d), '%d-%b-%Y'))
+            for fid, n, s, c, d in ERNY_ROW_RE.findall(page)]
+
+
+def _erny_label(page, label):
+    m = re.search(ERNY_LABEL_RE % re.escape(label), page, re.I)
+    return _erny_text(m.group(1)) if m else ''
+
+
+def _erny_history(page):
+    """A facility page: name, location, type, ZIP and its inspections
+    [(id, type, day, critical, non-critical)]; None when the page has no
+    facility on it."""
+    name = _erny_label(page, 'Facility Name')
+    if not name or 'Facility Inspection History' not in page:
+        return None
+    m = re.search(r'\+USA\+(\d{5})', page)
+    return {
+        'name': name, 'location': _erny_label(page, 'Facility Location'),
+        'type': re.sub(r'^\[\?\]\s*', '', _erny_label(page, 'Facility Type')),
+        'zip': m.group(1) if m else '',
+        'visits': [(iid, _erny_text(t), _erny_day(d, '%d-%b-%Y'), int(c), int(n))
+                   for iid, t, d, c, n in ERNY_VISIT_RE.findall(page)],
+    }
+
+
+def _erny_section(code):
+    """'14-1.110(b .)', '14-1.44 (critical)', '14-1.175(b) -1' -> the
+    section as shown and the key it counts under."""
+    shown = re.sub(r'\(\s*critical\s*\)', '', code, flags=re.I)
+    shown = re.sub(r'\s+', '', shown).rstrip('.')
+    shown = re.sub(r'\.\)', ')', shown)
+    key = re.sub(r'-\d+$', '', shown).lower()
+    return shown, key
+
+
+def _erny_report(page):
+    """One inspection page: (report, why) with report {'kind', 'day',
+    'items': [{section, key, desc, critical, repeat, corrected, words,
+    action}]}; report None and the reason when it does not read."""
+    kind = _erny_label(page, 'Inspection type')
+    day = _erny_day(_erny_label(page, 'Inspection date'), '%d-%B-%Y')
+    if not day:
+        return None, 'no inspection date'
+    if 'Inspection date' not in page:
+        return None, 'no inspection on the page'
+    # A visit that cited nothing has no violations table at all.
+    i = page.find('Violations:')
+    items = []
+    for td in (ERNY_ITEM_RE.findall(page[i:]) if i >= 0 else []):
+        parts = re.split(r'<br\s*/?>', td, maxsplit=1, flags=re.I)
+        head = ERNY_HEAD_RE.match(_erny_text(parts[0]))
+        red = re.search(r'<FONT COLOR\s*=\s*"RED">(.*?)</FONT>', td, re.I | re.S)
+        if not head or len(parts) < 2 or not red:
+            return None, 'an item that does not read'
+        section, key = _erny_section(head.group(1))
+        if not re.match(r'^\d', section):
+            return None, 'an item with no section'
+        rest = parts[1].split(red.group(0), 1)[-1]
+        rest = re.sub(r"<B>\s*<FONT COLOR='#6883CC'>Corrected During Inspection</FONT>\s*</B>", ' ', rest,
+                      flags=re.I)
+        green = re.split(r'<FONT COLOR=Green>', rest, maxsplit=1, flags=re.I)
+        mark = _erny_text(red.group(1)).lower()
+        items.append({
+            'section': section, 'key': key, 'desc': head.group(2).strip(),
+            'critical': 'critical' in mark,
+            'repeat': 'repeat' in mark,
+            'corrected': 'corrected during inspection' in td.lower(),
+            'words': _erny_text(green[0]),
+            'action': _erny_text(green[1]) if len(green) > 1 else '',
+        })
+    return {'kind': kind, 'day': day, 'items': items}, ''
+
+
+def _erny_desc(item):
+    """The department's description as it ships beside the words: a pest
+    title for the pest section, the wastewater title for sewage, nothing for
+    another description that names pests (garbage cans 'rodent-proof')."""
+    desc = item['desc'].rstrip(' .')
+    if ERNY_PEST_SECTION_RE.match(item['section']):
+        return HH_PEST_TITLE
+    if re.search(r'\bsewage\b', desc, re.I):
+        return EC_SEWAGE_TITLE
+    if _mi_title_names_pest(desc) or has_active_pest_or_sewage(desc):
+        return ''
+    return desc
+
+
+def _erny_lines(rep):
+    """(lines, notes, critical, non-critical): a line per cited item, each
+    section counted once at its most severe."""
+    worst, lines, notes = {}, [], []
+    for it in rep['items']:
+        words = _achd_words(it['words'])
+        desc = _erny_desc(it)
+        if words:
+            text = f"{it['section']} {desc}: {words}" if desc else f"{it['section']} {words}"
+        elif ERNY_PEST_SECTION_RE.match(it['section']):
+            text = f"{it['section']} {MHD_PEST_ITEM_TITLE}"
+        else:
+            text = f"{it['section']} {desc or 'NY Sanitary Code'}"
+        if it['corrected']:
+            text += ' Corrected on site.'
+        if it['repeat']:
+            text += ' Repeat violation.'
+        action = _achd_words(it['action'])
+        if action and not ERNY_NOTE_DROP_RE.search(action):
+            text += f' Corrective action: {action}'
+        text = text[:LINE_TEXT_MAX]
+        if ERNY_ADMIN_SECTION_RE.match(it['section']):
+            notes.append(text)
+            continue
+        tier = 'priority' if it['critical'] else 'core'
+        lines.append([classify_violation(text)[0], tier, text])
+        if it['key'] not in worst or tier == 'priority':
+            worst[it['key']] = tier
+    tiers = list(worst.values())
+    return lines, note_lines(notes, min_words=1, tier=NOTE_TIER_ON_CITED), tiers.count('priority'), tiers.count('core')
+
+
+def _erny_place(fid, row, hist):
+    """The place a facility ships as, or (None, why it ships nothing)."""
+    name = ' '.join((hist or {}).get('name', '').split()) or row[1]
+    ftype = (hist or {}).get('type', '')
+    if ftype.lower() not in ERNY_SHIP_TYPES:
+        return None, f"type: {ftype or 'none'}"
+    street, town = row[2], row[3]
+    loc = (hist or {}).get('location', '')
+    if (not street or not town) and ',' in loc:
+        street, town = (x.strip() for x in loc.rsplit(',', 1))
+    if not name or not street or not town:
+        return None, 'no name, street or town'
+    kind = institution_kind(name, '', 'NY') or ERNY_SHIP_TYPES[ftype.lower()]
+    if kind is None:
+        return None, 'a church, lodge or club kitchen that names no kind'
+    if not kind:
+        if ERNY_EXCLUDED_NAME_RE.search(name):
+            return None, 'a stand, truck, pantry or fire hall by name'
+        why = _achd_name_out(name)
+        if why:
+            return None, why
+    return {'fid': fid, 'name': ACHD_LEGAL_SUFFIX_RE.sub('', name).strip(), 'street': street,
+            'city': _hh_title(town), 'zip': hist.get('zip', ''), 'facility_kind': kind or ''}, ''
+
+
+def _erny_record(place, iid, day, kind, rep=None, followup=''):
+    rec = {
+        'name': place['name'], 'address': place['street'], 'city': place['city'], 'state': 'NY',
+        'zip': place['zip'], 'latitude': None, 'longitude': None, 'inspection_date': day,
+        'original_score': None, 'risk_score': None, 'priority_violations': 0,
+        'priority_foundation_violations': 0, 'core_violations': 0, 'total_violations': 0, 'violations': [],
+        'inspection_type': kind, 'results': '', 'source': ERNY_SOURCE,
+        'source_url': ERNY_BASE + 'Food-InspectionDetails?OpenView&RestrictToCategory=' + iid,
+        'source_id': 'erny_' + iid.lower(), 'metro': 'Buffalo', 'facility_kind': place['facility_kind'],
+    }
+    if followup:
+        rec.update({'results': 'Violations corrected', 'followup_status': followup, 'source_url': ERNY_PAGE})
+        return rec
+    lines, notes, pv, cv = _erny_lines(rep)
+    rec.update({'risk_score': max(0, 100 - 5 * pv - cv), 'priority_violations': pv, 'core_violations': cv,
+                'total_violations': len(lines), 'violations': lines + notes})
+    return rec
+
+
+def _erny_get(session, path):
+    time.sleep(ERNY_DELAY)
+    r = session.get(ERNY_BASE + path, timeout=90)
+    if r.status_code in (401, 403, 429):
+        raise _AchdBlocked(f'HTTP {r.status_code}')
+    r.raise_for_status()
+    return r.text
+
+
+def fetch_erie_ny(since_date=None, limit=None):
+    """
+    Fetch the Erie County Department of Health's food inspections (see the
+    section notes). Window: since_date, never later than ERNY_REREAD_DAYS
+    ago; test mode ERNY_TEST_WINDOW_DAYS; no since and no limit from
+    ERNY_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=ERNY_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=ERNY_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = ERNY_HISTORY_START
+    start = max(start, ERNY_HISTORY_START)
+    end = min(_backfill_until('ERNY') or now.strftime(fmt), now.strftime(fmt))
+    local = threading.local()
+
+    def session():
+        if getattr(local, 's', None) is None:
+            local.s = requests.Session()
+            local.s.headers['User-Agent'] = ERNY_UA
+        return local.s
+
+    # The list, newest last inspection first, down to the window's start.
+    facilities, offset, whole = {}, 1, False
+    while True:
+        try:
+            page = _erny_get(session(), f'Food-ByInspectionDate?OpenView&Count={ERNY_PAGE_SIZE}&Start={offset}')
+        except _AchdBlocked as e:
+            _set_group_status(ERNY_GROUP, 'blocked', f'the list was refused ({e})')
+            _hold_window_start(ERNY_SOURCE, start, counted=False, key='list')
+            return []
+        except Exception as e:
+            _set_group_status(ERNY_GROUP, 'error', f'the list did not read ({type(e).__name__})')
+            _hold_window_start(ERNY_SOURCE, start, counted=True, key='list')
+            return []
+        rows = _erny_list(page)
+        for row in rows:
+            facilities.setdefault(row[0], row)
+        if len(rows) < ERNY_PAGE_SIZE:
+            whole = True
+            break
+        if all(r[4] and r[4] < start for r in rows[-50:]):
+            break
+        offset += ERNY_PAGE_STEP
+    if whole and len(facilities) < ERNY_MIN_LIST:
+        raise RuntimeError(f'{ERNY_GROUP}: {len(facilities)} facilities listed; the list changed')
+    if not facilities:
+        raise RuntimeError(f'{ERNY_GROUP}: the list read no facility; the page changed')
+    todo = [row for row in facilities.values() if row[4] and row[4] >= start]
+    if limit:
+        todo = todo[:max(10, min(limit, 40))]
+    results, skipped, unread, failed, blocked = [], collections_Counter(), collections_Counter(), [], []
+    streak = [0]
+
+    def read_facility(row):
+        if blocked or _past_deadline() or streak[0] >= ERNY_OUTAGE_MIN:
+            return row, None, [], 'cut', 'cut'
+        try:
+            hist = _erny_history(_erny_get(session(), 'Food-FacilityHistory?OpenView&RestrictToCategory=' + row[0]))
+            if hist is None:
+                return row, None, [], 'a facility page with no facility on it', 'unread'
+            place, why = _erny_place(row[0], row, hist)
+            if place is None:
+                return row, None, [], why, None
+            visits = []
+            for iid, kind, day, c, n in hist['visits']:
+                if not day or not (start <= day <= end):
+                    continue
+                routine = kind.lower().startswith('routine')
+                followup = kind.lower().startswith('re-inspection')
+                if not routine and not (followup and c == 0 and n == 0):
+                    visits.append((iid, kind, day, c, n, None, f'not graded ({kind or "no type"})'))
+                    continue
+                if followup:
+                    visits.append((iid, kind, day, c, n, None, ''))
+                    continue
+                rep, rwhy = _erny_report(_erny_get(session(), 'Food-InspectionDetails?OpenView&RestrictToCategory=' + iid))
+                if rep and rep['day'] != day:
+                    rep, rwhy = None, 'a report of another day'
+                visits.append((iid, kind, day, c, n, rep, rwhy))
+            streak[0] = 0
+            return row, place, visits, '', None
+        except _AchdBlocked as e:
+            blocked.append(str(e))
+            return row, None, [], 'blocked', 'cut'
+        except Exception as e:
+            local.s = None
+            streak[0] += 1
+            return row, None, [], type(e).__name__, 'error'
+
+    with ThreadPoolExecutor(max_workers=ERNY_WORKERS) as pool:
+        answers = list(pool.map(read_facility, todo))
+    for row, place, visits, why, fail in answers:
+        if fail in ('cut', 'error'):
+            failed.append(f'{row[1]}: {why}')
+            _hold_window_start(ERNY_SOURCE, row[4] if fail == 'error' else start,
+                               counted=fail == 'error', key=f'facility:{row[0]}')
+            continue
+        if fail == 'unread':
+            unread[why] += 1
+            continue
+        if why:
+            skipped[why] += 1
+            continue
+        for iid, kind, day, c, n, rep, rwhy in visits:
+            if rwhy.startswith('not graded'):
+                skipped[rwhy] += 1
+            elif kind.lower().startswith('re-inspection'):
+                results.append(_erny_record(place, iid, day, 'Re-inspection', followup='violations_corrected'))
+            elif rep is None:
+                unread[rwhy] += 1
+                _hold_freshness(ERNY_SOURCE, day, key=iid)
+            else:
+                crit = sum(1 for it in rep['items'] if it['critical'])
+                if crit < c or len(rep['items']) < c + n:
+                    unread['the cited items do not number the counts'] += 1
+                    _hold_freshness(ERNY_SOURCE, day, key=iid)
+                    continue
+                results.append(_erny_record(place, iid, day, 'Routine Inspection', rep))
+    n_unread = sum(unread.values())
+    log.info(f"  {ERNY_GROUP}: {len(facilities)} facilities listed, {len(todo)} inspected since {start}; "
+             f"left out {dict(skipped.most_common(12))}; unread {dict(unread)}")
+    if n_unread >= ERNY_UNREAD_ERROR_MIN and n_unread * 2 > n_unread + len(results):
+        raise RuntimeError(f'{ERNY_GROUP}: {n_unread} reports unread; the page changed')
+    if blocked:
+        _set_group_status(ERNY_GROUP, 'blocked', f'the site refused the session ({blocked[0]})')
+    elif streak[0] >= ERNY_OUTAGE_MIN:
+        _set_group_status(ERNY_GROUP, 'error', f'the site stopped answering ({len(failed)} facilities not read)')
+    elif failed:
+        _set_group_status(ERNY_GROUP, 'error', f"{len(failed)} facilities not read ({failed[0]})")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not blocked:
+        _note_source_lag(ERNY_GROUP, newest)
+    log.info(f"{ERNY_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+# ─── FLORIDA FDACS (groceries, convenience stores, bakeries; through the relay)
+# The Florida Department of Agriculture and Consumer Services inspects the
+# food businesses DBPR does not: supermarkets and grocery stores (their
+# delis and bakeries), convenience stores with food service, retail
+# bakeries, meat and seafood markets, coffee and juice shops. Its Food
+# Permit Center (foodpermit.fdacs.gov, no robots.txt) resets the TLS
+# handshake from a cloud container and shows GitHub's runners a sign-in
+# page, but answers the site's relay (Cloudflare's network; 2026-12-22,
+# Jordan's ask), so every request goes through it (`_PortalSession`). The
+# relay drops cookies, so nothing here may need a session:
+#   Reports/SearchFoodEntity.aspx  an ASP.NET search by county and a date
+#       range on each establishment's LAST visit (the range's end is
+#       exclusive: one day is [day, day + 1)); 20 rows a page, and the pager
+#       needs a session, so a run searches county by county, day by day, and
+#       a day that fills a page is unread (held).
+#   Visit/VisitList.aspx?id=<entity>  name, 'street, Town, FL zip (County
+#       County)', FE number, FE type and every visit: visit number, date and
+#       inspection summary.
+#   Visit/Default.aspx?id=<visit>  the visit's report PDF (the official
+#       record), followed by any supplemental stop-sale notices.
+# Graded: visits summarised 'Met (Sanitation) Inspection Requirements'
+# (with or without a check-back), 'Re-Inspection Required' and 'Did not Meet
+# Inspection Requirements'; 'Focused Inspection' (one product or aspect),
+# 'Product Re-inspection Required', preoperational visits, FDA contract
+# inspections and visits for a permit application ('Minimum Construction
+# Standards' in the comments) ship nothing. No score is published: each
+# cited item of the RISK BASED and GRP sections counts once at the tier
+# printed beside it (P, Pf, else core), 100 - 5P - 2PF - C. Hemp, kratom,
+# controlled-substance and labelling sections and items past the food form
+# (99, the permit not posted) are product and paperwork citations: shown
+# as notes that never count. A re-inspection required caps nothing (as on
+# the Colorado portals).
+FDACS_ROOT = 'https://foodpermit.fdacs.gov/'
+FDACS_SEARCH = FDACS_ROOT + 'Reports/SearchFoodEntity.aspx'
+FDACS_VISITS = FDACS_ROOT + 'Visit/VisitList.aspx?id='
+FDACS_REPORT = FDACS_ROOT + 'Visit/Default.aspx?id='
+FDACS_GROUP = 'Florida FDACS'
+FDACS_SOURCE = 'Florida Department of Agriculture and Consumer Services'
+FDACS_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+FDACS_HDR = {'Referer': FDACS_SEARCH, 'Origin': 'https://foodpermit.fdacs.gov'}
+FDACS_HISTORY_START = '2026-10-01'
+FDACS_REREAD_DAYS = 10
+FDACS_TEST_WINDOW_DAYS = 3
+FDACS_PAGE_ROWS = 20
+FDACS_WORKERS = 4
+FDACS_TIMEOUT = 120
+FDACS_TRIES = 3
+FDACS_MIN_COUNTIES = 60          # 67 counties on 2026-12-22
+FDACS_OUTAGE_MIN = 15
+FDACS_UNREAD_ERROR_MIN = 25
+FDACS_ADMIN_ITEMS = (99,)     # the permit not posted, or operating without one
+FDACS_COUNTED_SECTIONS = ('RISK BASED', 'GRP')
+FDACS_ROW_RE = re.compile(
+    r'VisitList\.aspx\?id=(\d+)">([^<]*)</a></td><td>\s*(\d*)\s*</td>.*?lblAddress">([^<]*)<.*?'
+    r'lblRating">([^<]*)<.*?lblinspectionDate">([^<]*)<', re.S)
+FDACS_VISIT_RE = re.compile(r'Default\.aspx\?id=(\d+)"[^>]*>\d+</a></td><td>([^<]*)</td><td>([^<]*)<')
+FDACS_ADDRESS_RE = re.compile(r'^(.*?),\s*([^,]+?),\s*FL\s*(\d{5})(?:-\d{4})?\s*(?:\(([^)]*?)\s*County\))?\s*$', re.I)
+FDACS_GRADED_RE = re.compile(
+    r'^(?:operating without a valid food permit\s*[-;]\s*)?'
+    r'(?:met (?:sanitation )?inspection requirements|re-?inspection required|did not meet inspection requirements)'
+    r'(?:\s*[-;]\s*check[- ]?back needed)?\s*$', re.I)
+FDACS_PERMIT_VISIT_RE = re.compile(r'minimum construction standards|permit application', re.I)
+FDACS_SHIP_TYPE_RE = re.compile(
+    r'supermarket|grocery|convenience store.*\bfs\b|food service|bakery|meat market|seafood market|'
+    r'specialty food shop|\bdeli\b|juice|smoothie|coffee shop|caf[eé]|ice cream|yogurt|donut|bagel', re.I)
+FDACS_SKIP_TYPE_RE = re.compile(
+    r'processor|processing|warehouse|vend|hemp|mobile|cold storage|salvage|bottled|\bice\b|dairy|packer|'
+    r'distribut|manufactur|perishables|without|wholesale|storage', re.I)
+FDACS_NOTE_DROP_RE = re.compile(
+    r'corrected and initialed|e-?mailed to|please note each|thank you for submitting|permit fee|payment|'
+    r'money order|application|a copy of this report|foodpermit|guidance|handout|provided (?:a )?cop|'
+    r'release (?:was )?issued|stop sale|products not cited|responsibility of every|minimum construction|'
+    r'in response to request|request ?#|found to be in violation|impose up to|reporting agreement|'
+    r'employee health guidelines|issues? described|re-?inspection (?:visit )?(?:will|required)|stop use|'
+    r'\(\d{3}\)\s*\d{3}|\d{3}-\d{3}-\d{4}|@', re.I)
+FDACS_ENTITY_OUT_RE = re.compile(r'^vw\s|vending|water (?:store|station|depot)', re.I)
+
+
+class _FdacsBlocked(RuntimeError):
+    """The site or the relay refused us."""
+
+
+def _fdacs_get(session, url, data=None):
+    last = ''
+    for attempt in range(1, FDACS_TRIES + 1):
+        try:
+            if data is None:
+                r = session.get(url, headers=FDACS_HDR, timeout=FDACS_TIMEOUT)
+            else:
+                r = session.post(url, data=data, headers=FDACS_HDR, timeout=FDACS_TIMEOUT)
+            if r.status_code in (401, 403, 429):
+                raise _FdacsBlocked(f'HTTP {r.status_code}')
+            if r.status_code == 200:
+                return r
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = type(e).__name__
+        if attempt < FDACS_TRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise RuntimeError(last or 'no answer')
+
+
+def _fdacs_counties(page):
+    """{county name: option value} of the search form."""
+    m = re.search(r'<select[^>]*ddlCounty[^>]*>(.*?)</select>', page, re.S)
+    if not m:
+        return {}
+    return {html_lib.unescape(t).strip(): v for v, t in re.findall(r'<option[^>]*value="([^"]+)"[^>]*>([^<]+)<',
+                                                                     m.group(1)) if v.strip()}
+
+
+def _fdacs_form(page, county, day, next_day):
+    d = _pa_hidden(page)
+    for k in list(d):
+        if k.endswith(('btnShowSearchOptions', 'btnBack')):
+            d.pop(k)
+    d.update({'ctl00$cphMain$txtName': '', 'ctl00$cphMain$txtNumber': '', 'ctl00$cphMain$txtAddress': '',
+              'ctl00$cphMain$txtCity': '', 'ctl00$cphMain$ddlCounty': county, 'ctl00$cphMain$txtZipCode': '',
+              'ctl00$cphMain$txtFromDate': day, 'ctl00$cphMain$txtToDate': next_day,
+              'ctl00$cphMain$btnSearch': 'Search'})
+    return d
+
+
+def _fdacs_rows(page):
+    """(rows, full): the establishments of one result page, and whether the
+    page is full or paged (more may follow); None when the page is neither a
+    result nor 'No Data Found'."""
+    if 'No Data Found' in page:
+        return [], False
+    if 'gvFoodEntity' not in page:
+        return None, False
+    rows = [{'id': i, 'name': html_lib.unescape(n).strip(), 'number': num, 'address': html_lib.unescape(a).strip(),
+             'summary': html_lib.unescape(s).strip(), 'last': d.strip()}
+            for i, n, num, a, s, d in FDACS_ROW_RE.findall(page)]
+    return rows, len(rows) >= FDACS_PAGE_ROWS or bool(re.search(r'Page\$\d', page))
+
+
+def _fdacs_entity(page):
+    """The visit list page -> {'name', 'street', 'city', 'zip', 'county',
+    'type', 'number', 'visits': [(visit, day, summary)]}; None when it is
+    not an establishment's page."""
+    def span(key):
+        m = re.search(r'id="ctl00_cphMain_lbl' + key + r'"[^>]*>([^<]*)<', page)
+        return ' '.join(html_lib.unescape(m.group(1)).split()) if m else ''
+    name = span('FEName')
+    if not name or 'gvVisitList' not in page:
+        return None
+    m = FDACS_ADDRESS_RE.match(span('FEAddress'))
+    visits = []
+    for vid, day, summary in FDACS_VISIT_RE.findall(page):
+        try:
+            iso = datetime.strptime(day.strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+        except ValueError:
+            continue
+        visits.append((vid, iso, ' '.join(html_lib.unescape(summary).split())))
+    return {'name': name, 'street': m.group(1).strip() if m else '', 'city': m.group(2).strip() if m else '',
+            'zip': m.group(3) if m else '', 'county': (m.group(4) or '').strip() if m else '',
+            'type': span('FEType'), 'number': span('FENumber'), 'visits': visits}
+
+
+def _fdacs_cells(row):
+    return [(x[1], _floyd_text(x[-1])) for x in row if _floyd_text(x[-1])]
+
+
+def _fdacs_pages(pages):
+    """The main report's pages in order (the reader returns them out of
+    order, the supplemental notices after); None when they do not number
+    1..N."""
+    main = {}
+    total = None
+    for page in pages:
+        text = [' '.join(t for _x, t in _fdacs_cells(r)) for r in page]
+        if any(t.startswith('Supplemental Key #') or 'SUPPLEMENTAL REPORT' in t for t in text):
+            continue
+        foot = next((re.match(r'^Page (\d+) of (\d+)$', t) for t in reversed(text) if re.match(r'^Page \d+ of \d+$', t)),
+                    None)
+        if not foot:
+            continue
+        n, of = int(foot.group(1)), int(foot.group(2))
+        if any('FOOD SAFETY INSPECTION REPORT' in t for t in text):
+            total = of
+        main.setdefault((of, n), page)
+    if not total or any((total, n) not in main for n in range(1, total + 1)):
+        return None
+    return [main[(total, n)] for n in range(1, total + 1)]
+
+
+def _fdacs_report(data, visit_id):
+    """The report PDF -> (report, why): {'day', 'summary', 'type', 'items':
+    [{'section', 'item', 'tier', 'repeat', 'cos', 'desc', 'words'}],
+    'comments'}; report None and the reason when it does not read."""
+    raw = _oc_pdf_text_rows(data, y_tolerance=1.5) or []
+    if not any(any(_fdacs_cells(r) for r in page) for page in raw):
+        return None, 'a scanned report'
+    pages = _fdacs_pages(raw)
+    if pages is None:
+        return None, 'pages that do not read'
+    rep = {'day': '', 'summary': '', 'type': '', 'items': [], 'comments': [], 'visit': ''}
+    section, item, field, in_comments, in_summary = '', None, None, False, False
+    for page in pages:
+        for row in page:
+            cells = _fdacs_cells(row)
+            if not cells:
+                continue
+            text = ' '.join(t for _x, t in cells)
+            first_x, first = cells[0]
+            if re.match(r'^(?:Print Date:|Page \d+ of \d+$)', text):
+                continue
+            m = re.search(r'Visit #:\s*([\d-]+)', text)
+            if m:
+                rep['visit'] = re.sub(r'\D', '', m.group(1))
+            if 'Date of Visit:' in text:
+                try:
+                    rep['day'] = datetime.strptime(cells[-1][1], '%B %d, %Y').strftime('%Y-%m-%d')
+                except ValueError:
+                    pass
+            if first == 'Type:' and len(cells) > 1:
+                rep['type'] = cells[1][1]
+            if text.startswith('INSPECTION SUMMARY -'):
+                rep['summary'] = text.split('-', 1)[1].strip()
+                in_summary = True
+                continue
+            if in_summary:
+                in_summary = False
+                if first_x < 30 and len(text) < 40 and not re.match(r'(?:Any|The|A|NOTICE)\b', text):
+                    rep['summary'] += ' ' + text
+                    continue
+            if text.startswith('INSPECTION:'):
+                section, item, field, in_comments = text.split(':', 1)[1].strip().upper(), None, None, False
+                continue
+            if text == 'COMMENTS':
+                item, field, in_comments = None, None, True
+                continue
+            if in_comments:
+                if text.startswith('A copy of this report') or first_x > 300 or 'Name and Title' in text:
+                    in_comments = False
+                    continue
+                rep['comments'].append(text)
+                continue
+            if not section or text.startswith('Violation No.'):
+                continue
+            if text.startswith('Initial if all stated'):
+                field = None
+                continue
+            for x, t in cells:
+                if x < 60 and re.fullmatch(r'\d{1,3}', t):
+                    item = {'section': section, 'item': int(t), 'tier': 'core', 'repeat': False, 'cos': False,
+                            'desc': '', 'words': ''}
+                    rep['items'].append(item)
+                    field = None
+                elif item is None:
+                    continue
+                elif x < 60 and t in ('P', 'Pf'):
+                    item['tier'] = 'priority' if t == 'P' else 'priority_foundation'
+                elif t.startswith('Citation Description:'):
+                    field = 'desc'
+                    item['desc'] += ' ' + t[len('Citation Description:'):]
+                elif t.startswith('Observation:'):
+                    field = 'words'
+                    item['words'] += ' ' + t[len('Observation:'):]
+                elif 525 <= x < 560 and t == 'Y':
+                    item['repeat'] = True
+                elif x >= 560 and t.lower() in ('x', 'o'):
+                    item['cos'] = t.lower() == 'x'
+                elif field and 80 <= x < 525:
+                    item[field] += ' ' + t
+    if not rep['day']:
+        return None, 'no date of visit'
+    if rep['visit'] and visit_id and rep['visit'] != visit_id:
+        return None, "another visit's report"
+    for it in rep['items']:
+        it['desc'] = ' '.join(it['desc'].split())
+        it['words'] = ' '.join(it['words'].split())
+    return rep, ''
+
+
+def _fdacs_lines(rep):
+    """(lines, notes, P, PF, C): a line per cited item; the food form's
+    items in the RISK BASED and GRP sections count, each item once at its
+    most severe tier."""
+    worst, lines, notes = {}, [], []
+    rank = {'priority': 0, 'priority_foundation': 1, 'core': 2}
+    for it in rep['items']:
+        words = _achd_words(it['words'])
+        if not words:
+            desc = re.sub(r'\s+\d-\d{3}\.\d+.*$', '', it['desc']).strip()
+            words = desc if desc and not has_active_pest_or_sewage(desc) else 'Item cited'
+        text = f"{it['item']}: {words}"
+        if it['cos']:
+            text += ' Corrected on site.'
+        if it['repeat']:
+            text += ' Repeat violation.'
+        text = text[:LINE_TEXT_MAX]
+        if it['section'] not in FDACS_COUNTED_SECTIONS or it['item'] in FDACS_ADMIN_ITEMS:
+            notes.append(text)
+            continue
+        lines.append([classify_violation(text)[0], it['tier'], text])
+        if it['item'] not in worst or rank[it['tier']] < rank[worst[it['item']]]:
+            worst[it['item']] = it['tier']
+    tiers = list(worst.values())
+    return (lines, note_lines(notes, min_words=1, tier=NOTE_TIER_ON_CITED),
+            tiers.count('priority'), tiers.count('priority_foundation'), tiers.count('core'))
+
+
+def _fdacs_comments(rep):
+    kept = []
+    for s in SMC_NOTE_SPLIT_RE.split(' '.join(rep['comments'])):
+        if s.strip() and not FDACS_NOTE_DROP_RE.search(s):
+            kept.append(s.strip())
+    text, _dropped = _wda_clean(' '.join(kept), note=True)
+    return note_lines([text], min_words=3) if text else []
+
+
+def _fdacs_place(ent):
+    """The place an establishment ships as, or (None, why)."""
+    ftype = ent['type']
+    if FDACS_SKIP_TYPE_RE.search(ftype) or not FDACS_SHIP_TYPE_RE.search(ftype):
+        return None, f'type: {ftype or "none"}'
+    name = ' '.join(ent['name'].split())
+    shown = _dvs_case(name) if not re.search(r'[a-z]', name) else name
+    if not shown or not ent['street'] or not ent['city']:
+        return None, 'no name or address'
+    kind = institution_kind(shown, '', 'FL')
+    return {'name': ACHD_LEGAL_SUFFIX_RE.sub('', shown).strip(), 'street': _dvs_case(ent['street']),
+            'city': _hh_title(ent['city']), 'zip': ent['zip'], 'facility_kind': kind or '',
+            'county': ent['county']}, ''
+
+
+def _fdacs_record(place, vid, rep):
+    lines, notes, pv, pfv, cv = _fdacs_lines(rep)
+    return {
+        'name': place['name'], 'address': place['street'], 'city': place['city'], 'state': 'FL',
+        'zip': place['zip'], 'latitude': None, 'longitude': None, 'inspection_date': rep['day'],
+        'original_score': None, 'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv), 'priority_violations': pv,
+        'priority_foundation_violations': pfv, 'core_violations': cv, 'total_violations': len(lines),
+        'violations': lines + notes + _fdacs_comments(rep), 'inspection_type': 'Inspection',
+        'results': rep['summary'], 'source': FDACS_SOURCE, 'source_url': FDACS_REPORT + vid,
+        'source_id': f'fdacs_{vid}', 'metro': '', 'facility_kind': place['facility_kind'],
+    }
+
+
+def fetch_fdacs(since_date=None, limit=None, counties=None):
+    """
+    Fetch Florida FDACS's food establishment inspections through the relay
+    (see the section notes). Window: since_date, never later than
+    FDACS_REREAD_DAYS ago; test mode FDACS_TEST_WINDOW_DAYS; no since and no
+    limit from FDACS_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=FDACS_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=FDACS_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = FDACS_HISTORY_START
+    end = min(_backfill_until('FDACS') or now.strftime(fmt), now.strftime(fmt))
+    local = threading.local()
+
+    def session():
+        if getattr(local, 's', None) is None:
+            local.s = _PortalSession()
+            local.s.headers['User-Agent'] = FDACS_UA
+        if getattr(local, 'form', None) is None:
+            local.form = _fdacs_get(local.s, FDACS_SEARCH).text
+        return local.s
+
+    try:
+        session()
+        all_counties = _fdacs_counties(local.form)
+    except _FdacsBlocked as e:
+        _set_group_status(FDACS_GROUP, 'blocked', f'the search page was refused ({e})')
+        _hold_window_start(FDACS_SOURCE, start, counted=False, key='search')
+        return []
+    if len(all_counties) < FDACS_MIN_COUNTIES:
+        raise RuntimeError(f'{FDACS_GROUP}: {len(all_counties)} counties on the search form; the page changed')
+    wanted = {k: v for k, v in all_counties.items() if not counties or k in counties}
+    days = []
+    d = datetime.strptime(start, fmt)
+    while d.strftime(fmt) <= end:
+        days.append(d)
+        d += timedelta(days=1)
+    jobs = [(c, v, day) for c, v in sorted(wanted.items()) for day in days]
+    if limit:
+        jobs = jobs[:max(4, min(limit, 40))]
+    blocked, failed, full_days, streak = [], [], [], [0]
+
+    def search(job):
+        county, value, day = job
+        if blocked or _past_deadline() or streak[0] >= FDACS_OUTAGE_MIN:
+            return job, None, 'cut'
+        try:
+            s = session()
+            r = _fdacs_get(s, FDACS_SEARCH, _fdacs_form(local.form, value, day.strftime('%m/%d/%Y'),
+                                                        (day + timedelta(days=1)).strftime('%m/%d/%Y')))
+            rows, full = _fdacs_rows(r.text)
+            if rows is None:
+                local.form = None
+                return job, None, 'a result page that does not read'
+            streak[0] = 0
+            return job, (rows, full), ''
+        except _FdacsBlocked as e:
+            blocked.append(str(e))
+            return job, None, 'blocked'
+        except Exception as e:
+            local.s, local.form = None, None
+            streak[0] += 1
+            return job, None, type(e).__name__
+
+    entities = {}
+    with ThreadPoolExecutor(max_workers=FDACS_WORKERS) as pool:
+        for (county, _v, day), got, why in pool.map(search, jobs):
+            iso = day.strftime(fmt)
+            if got is None:
+                failed.append(f'{county} {iso}: {why}')
+                _hold_freshness(FDACS_SOURCE, iso, key=f'search:{county}:{iso}',
+                                counted=why not in ('cut', 'blocked') and 'Error' not in why)
+                continue
+            rows, full = got
+            if full:
+                full_days.append(f'{county} {iso}')
+                _hold_freshness(FDACS_SOURCE, iso, key=f'full:{county}:{iso}')
+            for row in rows:
+                if not FDACS_ENTITY_OUT_RE.search(row['name']):
+                    entities.setdefault(row['id'], row)
+    results, skipped, unread = [], collections_Counter(), collections_Counter()
+    todo = list(entities.values())
+
+    def read_entity(row):
+        if blocked or _past_deadline() or streak[0] >= FDACS_OUTAGE_MIN:
+            return row, None, [], 'cut'
+        try:
+            s = session()
+            ent = _fdacs_entity(_fdacs_get(s, FDACS_VISITS + row['id']).text)
+            if ent is None:
+                return row, None, [], 'a visit list that does not read'
+            place, why = _fdacs_place(ent)
+            if place is None:
+                return row, None, [], why
+            out = []
+            for vid, day, summary in ent['visits']:
+                if not (start <= day <= end):
+                    continue
+                if not FDACS_GRADED_RE.match(summary):
+                    out.append((vid, day, None, f'not graded ({summary or "no summary"})'))
+                    continue
+                rep, rwhy = _fdacs_report(_fdacs_get(s, FDACS_REPORT + vid).content, vid)
+                if rep and rep['day'] != day:
+                    rep, rwhy = None, 'a report of another day'
+                if rep and FDACS_PERMIT_VISIT_RE.search(' '.join(rep['comments'])):
+                    rep, rwhy = None, 'not graded (a permit application visit)'
+                out.append((vid, day, rep, rwhy))
+            streak[0] = 0
+            return row, place, out, ''
+        except _FdacsBlocked as e:
+            blocked.append(str(e))
+            return row, None, [], 'cut'
+        except Exception as e:
+            local.s, local.form = None, None
+            streak[0] += 1
+            return row, None, [], f'error {type(e).__name__}'
+
+    with ThreadPoolExecutor(max_workers=FDACS_WORKERS) as pool:
+        answers = list(pool.map(read_entity, todo))
+    for row, place, visits, why in answers:
+        if why == 'cut' or why.startswith('error'):
+            failed.append(f"{row['name']}: {why}")
+            _hold_freshness(FDACS_SOURCE, _fdacs_iso(row['last']) or start, key=f"entity:{row['id']}",
+                            counted=why.startswith('error'))
+            continue
+        if place is None:
+            skipped[why if not why.startswith('type: ') else 'type: ' + why[6:40]] += 1
+            continue
+        for vid, day, rep, rwhy in visits:
+            if rwhy.startswith('not graded') or rwhy == 'a scanned report':
+                skipped[rwhy[:60]] += 1
+            elif rep is None:
+                unread[rwhy] += 1
+                _hold_freshness(FDACS_SOURCE, day, key=vid)
+            else:
+                results.append(_fdacs_record(place, vid, rep))
+    n_unread = sum(unread.values())
+    log.info(f"  {FDACS_GROUP}: {len(jobs)} county-days searched, {len(entities)} establishments listed; "
+             f"left out {dict(skipped.most_common(15))}; unread {dict(unread)}; full days {len(full_days)}")
+    if n_unread >= FDACS_UNREAD_ERROR_MIN and n_unread * 2 > n_unread + len(results):
+        raise RuntimeError(f'{FDACS_GROUP}: {n_unread} reports unread; the report changed')
+    if blocked:
+        _set_group_status(FDACS_GROUP, 'blocked', f'the site or the relay refused us ({blocked[0]})')
+    elif failed or full_days:
+        what = failed[0] if failed else f'{full_days[0]} filled a result page'
+        _set_group_status(FDACS_GROUP, 'error', f'{len(failed) + len(full_days)} searches or lists not read ({what})')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not blocked:
+        _note_source_lag(FDACS_GROUP, newest)
+    log.info(f"{FDACS_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+def _fdacs_iso(day):
+    try:
+        return datetime.strptime(str(day or '').strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
 
 
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
@@ -73404,7 +74329,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
-                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH}) | YFS_PAGES | frozenset(
+                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE}) | YFS_PAGES | frozenset(
     f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail'))
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
@@ -73697,7 +74622,9 @@ INSERT INTO state_index SELECT state, COUNT(*), COUNT(DISTINCT city),
 # as src/visitGrade.js. Each SQL file refreshes the rows of its own places
 # (_d1_recent_lows_sql) and drops rows past the window; added_at is when a
 # visit first came in, kept across re-reads, so a page can say what is new
-# this week. data/d1_seed_2026-12-22_recent_lows.sql.gz filled it once.
+# this week (and the weekly area alerts, functions/_lib/alert_areas.js, read
+# a week of it by added_at). data/d1_seed_2026-12-22_recent_lows_and_alerts.sql.gz
+# filled it once.
 RECENT_LOW_DAYS = 62
 D1_RECENT_LOWS_SCHEMA_SQL = """\
 CREATE TABLE IF NOT EXISTS recent_lows (
@@ -73711,6 +74638,7 @@ CREATE TABLE IF NOT EXISTS recent_lows (
 CREATE INDEX IF NOT EXISTS idx_recent_lows_place ON recent_lows(state, city, inspection_date);
 CREATE INDEX IF NOT EXISTS idx_recent_lows_date ON recent_lows(inspection_date);
 CREATE INDEX IF NOT EXISTS idx_recent_lows_restaurant ON recent_lows(restaurant_id);
+CREATE INDEX IF NOT EXISTS idx_recent_lows_added ON recent_lows(added_at);
 """
 _RECENT_LOW_WINDOW = (f"i.inspection_date >= date('now', '-{RECENT_LOW_DAYS} days') "
                       "AND i.inspection_date <= date('now', '+1 day')")
@@ -75046,6 +75974,7 @@ def main():
             (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh'),
              YFS_GROUP, fetch_yourfoodsafety),
             (('fvhd', 'farmingtonvalley', 'farmingtonct', 'simsbury', 'avonct'), FVHD_GROUP, fetch_fvhd),
+    (('erieny', 'buffalo', 'eriecountyny'), ERNY_GROUP, fetch_erie_ny),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
@@ -75088,6 +76017,8 @@ def main():
             (('calhounmi', 'battlecreek'), HH_PORTALS['calhounmi']['group'], fetch_calhoun_mi),
             (('dhd4',), HH_PORTALS['dhd4']['group'], fetch_dhd4_mi),
             (('jacksonmi',), HH_PORTALS['jacksonmi']['group'], fetch_jackson_mi),
+            (('bhsj', 'coldwater', 'hillsdale', 'sturgis'), HH_PORTALS['bhsj']['group'], fetch_bhsj_mi),
+            (('fdacs', 'floridaag', 'floridagrocery'), FDACS_GROUP, fetch_fdacs),
             (('sanbernardino',), SB_GROUP, fetch_san_bernardino),
             (('springfieldmo', 'greenecountymo'), SGF_GROUP, fetch_springfield_mo),
             (('mississippi',), MS_GROUP, fetch_mississippi),
