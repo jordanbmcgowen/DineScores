@@ -15,7 +15,7 @@
  */
 import { jsonResponse, dbUnavailable, edgeCached, readDb } from './_utils.js';
 
-export const onRequestGet = context => edgeCached(context, handleGet);
+export const onRequestGet = context => edgeCached(context, handleGet, { params: [] });
 
 const LIVE_CITIES_SQL = `SELECT city, state,
               COUNT(*) AS restaurant_count,

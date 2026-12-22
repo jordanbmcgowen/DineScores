@@ -51,7 +51,9 @@ export async function onRequestGet(context) {
 }
 
 /** Edge-cached API handler without the rate limit (the MCP server's entry). */
-export const handleApi = context => edgeCached(context, route);
+// Every parameter any /api/v1 route reads; the cache key keeps these alone.
+export const CACHE_PARAMS = ['address', 'city', 'grade', 'lat', 'limit', 'lng', 'name', 'q', 'radius_miles', 'since_months', 'state'];
+export const handleApi = context => edgeCached(context, route, { params: CACHE_PARAMS });
 
 const ok = payload => jsonResponse({ ...payload, attribution: ATTRIBUTION });
 

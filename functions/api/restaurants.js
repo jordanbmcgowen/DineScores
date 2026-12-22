@@ -16,7 +16,8 @@
  *                               above; alone it would read the whole table)
  *   fields=lite                 omit violation summaries (bulk transfers —
  *                               whole-city loads; higher row limit applies)
- *   limit=2000                  max rows (default 2000; cap 5000 full,
+ *   limit=2000                  max rows (default 2000, also for a value that
+ *                               is not a positive number; cap 5000 full,
  *                               30000 lite for a city or metro, 5000 for a
  *                               box, 100 for a name search)
  *
@@ -40,9 +41,14 @@ const MAX_LIMIT_LITE = 30000;
 const MAX_LIMIT_BBOX = 5000;
 const MAX_LIMIT_SEARCH = 100;
 // The map asks for a box only from zoom 9 (fetchBboxFromApi, snapped by
-// areaGrid.js): the widest seen is about 32 x 21 degrees on a big screen.
-export const BBOX_MAX_WIDTH = 36;
-export const BBOX_MAX_HEIGHT = 24;
+// areaGrid.js), padded 18% a side: about 4 x 2 degrees on a laptop, 7 x 4 on
+// a 4K screen. The client crops its box to 10 x 6 before snapping it out by
+// at most a 0.8-degree cell a side (src/areaGrid.js), inside these. Until
+// 2026-12-22 a box could be 36 x 24 degrees, half the country: one request
+// read and sorted several hundred thousand rows on every cache miss
+// (security scan).
+export const BBOX_MAX_WIDTH = 12;
+export const BBOX_MAX_HEIGHT = 8;
 // Followups change once a week: one grouped read per isolate per 15 minutes.
 const FOLLOWUPS_CACHE_MS = 15 * 60 * 1000;
 
@@ -84,7 +90,9 @@ export function namePrefixRanges(q) {
   return ranges;
 }
 
-export const onRequestGet = context => edgeCached(context, handleGet);
+// The parameters handleGet reads; the cache key keeps these alone.
+export const CACHE_PARAMS = ['bbox', 'city', 'cursor', 'fields', 'grade', 'limit', 'metro', 'q', 'state'];
+export const onRequestGet = context => edgeCached(context, handleGet, { params: CACHE_PARAMS });
 
 export async function handleGet({ request, env }) {
   if (!env.DB) return dbUnavailable();
@@ -112,10 +120,11 @@ export async function handleGet({ request, env }) {
   let maxLimit = lite ? MAX_LIMIT_LITE : MAX_LIMIT_FULL;
   if (!city && !metro) maxLimit = Math.min(maxLimit, bbox ? MAX_LIMIT_BBOX : MAX_LIMIT_SEARCH);
   if (q && !city && !metro) maxLimit = Math.min(maxLimit, MAX_LIMIT_SEARCH);
-  const limit = Math.min(
-    parseInt(url.searchParams.get('limit') || '2000', 10) || 2000,
-    maxLimit
-  );
+  // A positive whole number, else the default: SQLite reads a negative
+  // LIMIT as no limit at all, and `limit=-1` once lifted every cap here
+  // (security scan, 2026-12-22).
+  const asked = parseInt(url.searchParams.get('limit') || '', 10);
+  const limit = Math.min(Number.isFinite(asked) && asked > 0 ? asked : 2000, maxLimit);
 
   const where = [];
   const binds = [];

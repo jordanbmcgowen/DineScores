@@ -33,7 +33,7 @@ export const CELL_LEVELS = [
 ];
 export const MAP_CELL_DEG = CELL_LEVELS[0].cell;
 
-export const onRequestGet = context => edgeCached(context, handleGet);
+export const onRequestGet = context => edgeCached(context, handleGet, { params: ['level', 'tile'] });
 
 /**
  * The request's level and tile, or an error string. No parameters is level

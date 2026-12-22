@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage } from '../functions/_lib/seo.js';
+import { slugify, displayName, restaurantPath, esc, jsonLd, renderPage, safeHref } from '../functions/_lib/seo.js';
 import { handleGet as restaurantGet, onRequestGet as restaurantRequest, renderRestaurant, nearbyRestaurants, nearbyCells, NEARBY_CELL_SQL, NEARBY_COUNT, sameCityRestaurants, SAME_CITY_COUNT, townStats, townComparison } from '../functions/restaurant/[slug].js';
 import { DatabaseSync } from 'node:sqlite';
 import { handleGet as sitemapGet, onRequestGet as sitemapRequest, renderSitemap, shardEnd } from '../functions/sitemaps/[file].js';
@@ -892,6 +892,27 @@ await test('restaurant page: with no summary phrases the inspection\'s own lines
   assert.ok(page.includes(', 1 violation noted.'));
   assert.ok(!page.includes("aren't on DineScores"));
   assert.ok(page.includes("Inspector's notes") && page.includes('Walk-in at 38F.'));
+});
+
+await test('scraped report links: only http(s) reaches an href', () => {
+  // Security scan, 2026-12-22: a javascript: URL from a source portal was
+  // escaped but still ran on dinescores.com when clicked.
+  assert.equal(safeHref('https://example.gov/r/1'), 'https://example.gov/r/1');
+  assert.equal(safeHref(' http://example.gov/r?a=1 '), 'http://example.gov/r?a=1');
+  for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,<b>x</b>', 'vbscript:x',
+    '//evil.example/x', '/relative', 'https://', 'https://ex\u0000ample.gov', '', null, undefined]) {
+    assert.equal(safeHref(bad), '', String(bad));
+  }
+  const evil = 'javascript:fetch("//x/"+document.domain)';
+  const history = [
+    { id: 'i1', inspection_date: '2026-11-20', risk_score: 72, source_url: evil, violations: '[]' },
+    { id: 'i2', inspection_date: '2026-06-01', risk_score: 95, source_url: 'data:text/html,hi', violations: '[]' },
+  ];
+  const page = renderRestaurant({ ...ROW, summaries: '[]', source_url: evil }, history, null);
+  assert.ok(!/href="(?:javascript|data):/i.test(page), 'no script or data link');
+  assert.ok(!page.includes('Official inspection report'), 'the link is left out, not rewritten');
+  const good = renderRestaurant(ROW, [], null);
+  assert.ok(good.includes('href="https://example.gov/r/1"'));
 });
 
 console.log(`test_seo: ${passed} passed`);

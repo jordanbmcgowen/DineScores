@@ -25,7 +25,7 @@ import { edgeCached, parseJson, retryRead, readDb } from '../api/_utils.js';
 import {
   SITE, esc, displayName, restaurantPath, statePath, cityPath, stateName,
   slugify, gradeBadge, formatDate, renderPage, withAnalytics, GRADE_WORDS,
-  evAttrs, restaurantEvParams,
+  evAttrs, restaurantEvParams, safeHref,
 } from '../_lib/seo.js';
 import { isThinPage } from '../_lib/thin_pages.js';
 
@@ -71,7 +71,7 @@ const NEARBY_MAX_CELLS = 1500;
 export const SAME_CITY_COUNT = 10;
 const SAME_CITY_SCAN_ROWS = 400;
 
-export const onRequestGet = context => edgeCached(context, handleGet, { staleIfError: true });
+export const onRequestGet = context => edgeCached(context, handleGet, { staleIfError: true, params: ['followup'] });
 
 function html(body, status = 200, maxAge = MAX_AGE) {
   return new Response(body, {
@@ -386,6 +386,10 @@ const KIND_SCHEMA_TYPES = {
 };
 
 export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = [], town = null) {
+  // The links come from the health departments' data: only http(s) ones are
+  // rendered (safeHref), whatever a source portal sent.
+  row = { ...row, source_url: safeHref(row.source_url) };
+  history = (history || []).map(h => ({ ...h, source_url: safeHref(h.source_url) }));
   const name = displayName(row.name);
   const state = String(row.state || '').toUpperCase();
   const sn = stateName(state);

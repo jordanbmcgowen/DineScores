@@ -20,7 +20,7 @@ import { thinSql } from '../_lib/thin_pages.js';
 const MAX_AGE = 86400;
 const MAX_URLS = 50000;
 
-export const onRequestGet = context => edgeCached(context, handleGet, { staleIfError: true });
+export const onRequestGet = context => edgeCached(context, handleGet, { staleIfError: true, params: [] });
 
 /** The exclusive upper bound of a hex prefix's id range: 'a' -> 'b', '0f' -> '10', 'ff' -> 'g'. */
 export function shardEnd(prefix) {

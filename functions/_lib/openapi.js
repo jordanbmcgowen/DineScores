@@ -112,7 +112,7 @@ export function openApiSpec() {
         get: {
           operationId: 'searchRestaurants',
           summary: 'Find restaurants by name, optionally in a city or state',
-          description: 'Use this first to find a restaurant\'s id and grade. Every word of the name must appear in the restaurant\'s name.',
+          description: 'Use this first to find a restaurant\'s id and grade. Every word of the name must appear in the restaurant\'s name. Without a city, only restaurants whose name starts with one of the words (or with "The" and one of them) are found, so add the city whenever you know it.',
           parameters: [
             q('name', str('Restaurant name, e.g. "Joe\'s Pizza"'), true),
             q('city', str('City, e.g. "Dallas"')),

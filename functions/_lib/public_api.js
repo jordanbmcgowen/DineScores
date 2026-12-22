@@ -12,11 +12,13 @@ import { isReopening, ungradedFollowups } from '../../src/inspectionTimeline.js'
  *
  * D1 reads are metered (CLAUDE.md), so every query is bounded: a city filter
  * uses idx_restaurants_city, a location search a small lat/lng box on
- * idx_restaurants_geo, an id the primary key. A name search with no city is a
- * table scan and is capped at 25 rows; the edge cache and the rate limiter
- * keep repeats cheap.
+ * idx_restaurants_geo, an id the primary key. A name search with no city
+ * reads the names that start with one of its words from
+ * idx_restaurants_name_nocase (`seedRanges`): until 2026-12-22 it was a scan
+ * of every restaurant, about a second of D1 each, and an MCP batch ran twenty
+ * of them per request (security scan).
  */
-import { SITE, STATE_NAMES, displayName, restaurantPath } from './seo.js';
+import { SITE, STATE_NAMES, displayName, restaurantPath, safeHref } from './seo.js';
 import { findingTitle, severityLabel } from '../../src/findingText.js';
 import { facilityKind } from '../../src/facilityKind.js';
 import { officialScoreKind } from '../../src/officialScore.js';
@@ -148,6 +150,43 @@ export function nameTokens(value) {
 const NAME_EXPR = "replace(lower(name), '''', '')";
 const likeEscape = s => s.replace(/[\\%_]/g, c => `\\${c}`);
 
+/**
+ * A nationwide name search (no city) reads only names that START with one of
+ * its words, or with "the " and one: a range of idx_restaurants_name_nocase
+ * for each, read as a UNION (SQLite's OR-of-ranges plan scans the whole index
+ * under INDEXED BY), each range at most SEED_ROWS matching rows. Every word
+ * must still appear anywhere in the name, so "pizza joe" finds "Joe's Pizza"
+ * through its first word. A word of three letters or more is a seed, "the"
+ * and "and" never; a trailing s is dropped, so "joes" reads the "joe" range
+ * and finds "Joe's" (apostrophes are in the stored name, not the word).
+ * Returns null when no word can seed a range: the caller asks for a city.
+ */
+export const SEED_MAX = 3;
+export const SEED_ROWS = 1000;
+const SEED_SKIP = new Set(['the', 'and']);
+
+export function seedRanges(tokens) {
+  const seeds = [];
+  for (const t of tokens) {
+    if (t.length < 3 || SEED_SKIP.has(t)) continue;
+    const seed = t.length >= 4 && t.endsWith('s') ? t.slice(0, -1) : t;
+    if (!seeds.includes(seed)) seeds.push(seed);
+    if (seeds.length >= SEED_MAX) break;
+  }
+  if (!seeds.length) return null;
+  const ranges = [];
+  for (const seed of seeds) {
+    for (const p of [seed, `the ${seed}`]) {
+      const upper = p.slice(0, -1) + String.fromCharCode(p.charCodeAt(p.length - 1) + 1);
+      ranges.push({
+        where: "name >= ? COLLATE NOCASE AND name < ? COLLATE NOCASE AND name LIKE ? ESCAPE '\\'",
+        binds: [p, upper, `${likeEscape(p)}%`],
+      });
+    }
+  }
+  return ranges;
+}
+
 function parseGrades(value) {
   if (!value) return [];
   const list = String(value).toUpperCase().split(/[\s,]+/).filter(Boolean);
@@ -210,11 +249,11 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
     inspections_on_file: row.inspection_count || 1,
     issue_types: parseJson(row.infractions, []),
     inspected_by: row.source || null,
-    official_report_url: row.source_url || null,
+    official_report_url: safeHref(row.source_url) || null,
     // 'record': the inspection's report, the place's page or the agency's own
     // data record; 'search': only a department search page or dataset, where
     // the restaurant still has to be looked up (src/officialLink.js)
-    official_report_kind: row.source_url ? (isSearchPage(row.source_url) ? 'search' : 'record') : null,
+    official_report_kind: safeHref(row.source_url) ? (isSearchPage(row.source_url) ? 'search' : 'record') : null,
     // How the department publishes, where that changes how its grades read
     // (Suffolk County posts no clean visits; src/sourceNotes.js), else null
     source_note: sourceNote(row),
@@ -241,7 +280,7 @@ export function publicRestaurant(row, { history = null, distance = null } = {}) 
       score: Number.isFinite(h.risk_score) ? h.risk_score : null,
       type: h.inspection_type || null,
       result: h.results || null,
-      report_url: h.source_url || null,
+      report_url: safeHref(h.source_url) || null,
       official_score: Number.isFinite(h.original_score) ? h.original_score : null,
     }));
   }
@@ -290,12 +329,32 @@ export async function searchRestaurants(db, { name, city, state, limit }) {
     binds.push(st);
   }
   const phrase = String(name).trim().toLowerCase().replace(/['’‘]/g, '').replace(/\s+/g, ' ');
-  const sql =
-    `SELECT ${LIST_COLUMNS} FROM restaurants WHERE ${where.join(' AND ')}
-      ORDER BY (${NAME_EXPR} = ?) DESC, (${NAME_EXPR} LIKE ? ESCAPE '\\') DESC, inspection_date DESC
+  const order = `ORDER BY (${NAME_EXPR} = ?) DESC, (${NAME_EXPR} LIKE ? ESCAPE '\\') DESC, inspection_date DESC
       LIMIT ?`;
-  binds.push(phrase, `${likeEscape(tokens[0])}%`, n);
-  const { results } = await db.prepare(sql).bind(...binds).all();
+  const orderBinds = [phrase, `${likeEscape(tokens[0])}%`, n];
+  let results;
+  if (cities.length) {
+    ({ results } = await db.prepare(`SELECT ${LIST_COLUMNS} FROM restaurants WHERE ${where.join(' AND ')} ${order}`)
+      .bind(...binds, ...orderBinds).all());
+  } else {
+    const ranges = seedRanges(tokens);
+    if (!ranges) {
+      throw bad('name_too_short', 'Without a city, give at least one word of three letters or more from the name, or add city=');
+    }
+    const parts = ranges.map(r =>
+      `SELECT * FROM (SELECT ${LIST_COLUMNS} FROM restaurants INDEXED BY idx_restaurants_name_nocase
+        WHERE ${[r.where, ...where].join(' AND ')} LIMIT ${SEED_ROWS})`);
+    try {
+      ({ results } = await db.prepare(`SELECT * FROM (${parts.join(' UNION ')}) ${order}`)
+        .bind(...ranges.flatMap(r => [...r.binds, ...binds]), ...orderBinds).all());
+    } catch (error) {
+      // Never fall back to the scan: a busy database would get the slow plan.
+      if (/no such index/i.test(String(error && error.message || error))) {
+        throw bad('city_required', 'Add city= to search by name');
+      }
+      throw error;
+    }
+  }
   return {
     query: { name: String(name), city: city || null, state: st || null },
     count: results.length,

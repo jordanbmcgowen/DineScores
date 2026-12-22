@@ -64,11 +64,21 @@ export const COALESCE_WAIT_MS = 15000;
 const TRACKING_PARAM_RE =
   /^(?:utm_.*|fbclid|gclid|gbraid|wbraid|dclid|msclkid|ttclid|twclid|igshid|igsh|mc_cid|mc_eid|li_fat_id|yclid|_hsenc|_hsmi|srsltid|_ga|_gl)$/i;
 
-/** The URL a request is cached under: tracking tags dropped, params sorted. */
-export function cacheKeyUrl(url) {
+/**
+ * The URL a request is cached under: tracking tags dropped, params sorted.
+ * With `params` (the query parameters the route reads), every other
+ * parameter is dropped too: until 2026-12-22 any made-up one (`?x=1`, `?x=2`
+ * ...) was a new key and a fresh read of D1, so anyone could send a sitemap
+ * shard's 50,000-row read or a restaurant page's six reads as often as they
+ * liked (security scan). The handler still sees the URL as sent, and ignores
+ * what it does not read, so the copy stored under the shorter key is the
+ * same answer.
+ */
+export function cacheKeyUrl(url, params = null) {
   const u = new URL(url);
+  const keep = params ? new Set(params) : null;
   for (const name of [...new Set(u.searchParams.keys())]) {
-    if (TRACKING_PARAM_RE.test(name)) u.searchParams.delete(name);
+    if (TRACKING_PARAM_RE.test(name) || (keep && !keep.has(name))) u.searchParams.delete(name);
   }
   u.searchParams.sort();
   u.hash = '';
@@ -188,13 +198,13 @@ async function render(context, handler, cache, key, url, staleIfError) {
   return { snap: await toSnapshot(response), tag: null };
 }
 
-export async function edgeCached(context, handler, { staleIfError = true, coalesceWaitMs = COALESCE_WAIT_MS } = {}) {
+export async function edgeCached(context, handler, { staleIfError = true, coalesceWaitMs = COALESCE_WAIT_MS, params = null } = {}) {
   const { request } = context;
   if (request.method !== 'GET' || typeof caches === 'undefined') {
     return guarded(context, handler);
   }
   const cache = caches.default;
-  const url = cacheKeyUrl(request.url);
+  const url = cacheKeyUrl(request.url, params);
   const key = new Request(url, { method: 'GET' });
   const hit = await cacheMatch(cache, key);
   if (hit) {

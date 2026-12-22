@@ -21,6 +21,13 @@ import { GRADE_LABELS } from '../src/gradeLabels.js';
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_BODY_BYTES = 64 * 1024;
+// A JSON-RPC batch (MCP dropped batching in 2025-06-18; older clients may
+// still send one). Each tools/call in it counts against the rate limit, at
+// most MAX_BATCH_TOOL_CALLS of them, run one after another: a batch of 20
+// searches used to count as one request and run 20 queries at once on the
+// database (security scan, 2026-12-22).
+export const MAX_BATCH_MESSAGES = 20;
+export const MAX_BATCH_TOOL_CALLS = 5;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -46,7 +53,7 @@ export const TOOLS = [
   {
     name: 'search_restaurants',
     title: 'Search restaurants by name',
-    description: 'Find restaurants by name and get each one\'s health inspection grade (A, B, C or F), score, latest inspection date and links. Add city and/or state whenever you know them; every word of the name must appear in the restaurant\'s name.',
+    description: 'Find restaurants by name and get each one\'s health inspection grade (A, B, C or F), score, latest inspection date and links. Add city and/or state whenever you know them; every word of the name must appear in the restaurant\'s name. Without a city, only restaurants whose name starts with one of the words are found.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -193,8 +200,26 @@ export async function onRequestPost(context) {
   }
 
   if (Array.isArray(message)) {
-    if (!message.length || message.length > 20) return reply(rpcError(null, -32600, 'Invalid batch'), 400);
-    const out = (await Promise.all(message.map(m => handleMessage(m, context)))).filter(Boolean);
+    if (!message.length || message.length > MAX_BATCH_MESSAGES) return reply(rpcError(null, -32600, 'Invalid batch'), 400);
+    const toolCalls = message.filter(m => m && typeof m === 'object' && m.method === 'tools/call').length;
+    if (toolCalls > MAX_BATCH_TOOL_CALLS) {
+      return reply(rpcError(null, -32600, `Invalid batch: at most ${MAX_BATCH_TOOL_CALLS} tool calls in one request`), 400);
+    }
+    if (toolCalls > 1) {
+      // The POST itself was counted above; charge the other calls too.
+      const over = await checkRateLimit(request, env, {
+        scope: 'mcp', perMinute: limitFor(env, 'MCP_RATE_PER_MIN', 300), cost: toolCalls - 1,
+      });
+      if (over) {
+        return reply(rpcError(null, -32000, `Rate limited. Try again in ${over.retryAfter} seconds.`), 429,
+          { 'Retry-After': String(over.retryAfter) });
+      }
+    }
+    const out = [];
+    for (const m of message) {
+      const answer = await handleMessage(m, context);
+      if (answer) out.push(answer);
+    }
     return reply(out.length ? out : null);
   }
   const out = await handleMessage(message, context);

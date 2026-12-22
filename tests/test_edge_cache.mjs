@@ -52,6 +52,47 @@ await test('cache key: tracking tags dropped, params sorted, cache-busters kept'
   assert.equal(cacheKeyUrl('https://dinescores.com/?srsltid=abc&_gl=1*x'), 'https://dinescores.com/');
 });
 
+await test('cache key: a route keeps only the parameters it reads', async () => {
+  // Security scan, 2026-12-22: `?x=<n>` was a new key, so every request with
+  // a made-up parameter went to D1 (a sitemap shard reads 50,000 rows).
+  assert.equal(cacheKeyUrl('https://dinescores.com/sitemaps/restaurants-0.xml?x=1&utm_source=a', []),
+    'https://dinescores.com/sitemaps/restaurants-0.xml');
+  assert.equal(cacheKeyUrl('https://dinescores.com/restaurant/a-1?x=9&followup=f1', ['followup']),
+    'https://dinescores.com/restaurant/a-1?followup=f1');
+  assert.equal(cacheKeyUrl('https://dinescores.com/api/restaurants/ab/history?qa=s1&zz=2', ['qa']),
+    'https://dinescores.com/api/restaurants/ab/history?qa=s1', 'the QA audit still reaches past the cache');
+  useCache(fakeCache());
+  let calls = 0;
+  const handler = async () => { calls++; return json({ n: calls }); };
+  const params = { params: [] };
+  for (const qs of ['', '?x=1', '?x=2', '?__stale=1', '?a=b&c=d']) {
+    const c = ctx(`https://dinescores.com/sitemaps/restaurants-0.xml${qs}`);
+    await edgeCached(c, handler, params);
+    await settle(c);
+  }
+  assert.equal(calls, 1, 'made-up parameters are the same cached answer');
+  // Each route names what it reads
+  const { CACHE_PARAMS: restaurantParams } = await import('../functions/api/restaurants.js');
+  const { CACHE_PARAMS: v1Params } = await import('../functions/api/v1/[[path]].js');
+  assert.ok(['bbox', 'city', 'state', 'metro', 'q', 'grade', 'fields', 'limit', 'cursor'].every(p => restaurantParams.includes(p)));
+  assert.ok(['name', 'q', 'city', 'state', 'limit', 'lat', 'lng', 'address', 'radius_miles', 'grade', 'since_months'].every(p => v1Params.includes(p)));
+  // Every parameter a route's source reads is in its list: a parameter left
+  // out would be served another request's answer from the cache.
+  const { readFileSync } = await import('node:fs');
+  const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const named = src => new Set([...src.matchAll(/(?:searchParams|\bp)\.(?:get|has)\('([a-z_]+)'\)/g)].map(m => m[1]));
+  const declared = src => {
+    const m = src.match(/params: (\[[^\]]*\])|CACHE_PARAMS = (\[[^\]]*\])/);
+    return JSON.parse((m[1] || m[2]).replace(/'/g, '"'));
+  };
+  for (const f of ['functions/api/restaurants.js', 'functions/api/v1/[[path]].js', 'functions/restaurant/[slug].js',
+    'functions/api/map-cells.js', 'functions/sitemaps/[file].js', 'functions/api/cities.js', 'functions/api/totals.js']) {
+    const src = read(f);
+    const keep = declared(src);
+    for (const p of named(src)) assert.ok(keep.includes(p), `${f} reads ${p} but its cache key drops it`);
+  }
+});
+
 await test('a crowd on one cold URL asks the handler once', async () => {
   const cache = useCache(fakeCache());
   let calls = 0;
@@ -220,6 +261,12 @@ await test('restaurants: row caps follow the shape', async () => {
   assert.equal(await limitOf('q=pizza&bbox=-97.2,32.6,-96.5,33.1&limit=1000'), 100);
   assert.equal(await limitOf('q=pizza&city=Dallas&state=TX&limit=1000'), 1000);
   assert.equal(await limitOf('bbox=-97.2,32.6,-96.5,33.1&grade=F'), 2000);
+  // SQLite reads a negative LIMIT as none at all (security scan, 2026-12-22)
+  assert.equal(await limitOf('bbox=-97.2,32.6,-96.5,33.1&limit=-1'), 2000);
+  assert.equal(await limitOf('city=Dallas&state=TX&fields=lite&limit=-30000'), 2000);
+  assert.equal(await limitOf('q=pizza&limit=-5'), 100);
+  assert.equal(await limitOf('q=pizza&limit=0'), 100);
+  assert.equal(await limitOf('city=Dallas&limit=abc'), 2000);
 });
 
 await test('restaurants: a busy D1 is a 503 with the stale copy, never a fallback scan', async () => {

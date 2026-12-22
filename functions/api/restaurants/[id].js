@@ -4,7 +4,7 @@
  */
 import { jsonResponse, dbUnavailable, toCompactRecord, edgeCached, readCardDb } from '../_utils.js';
 
-export const onRequestGet = context => edgeCached(context, handleGet);
+export const onRequestGet = context => edgeCached(context, handleGet, { params: ['qa'] });
 
 async function handleGet({ params, env }) {
   if (!env.DB) return dbUnavailable();

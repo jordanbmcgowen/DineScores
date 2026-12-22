@@ -3,13 +3,13 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { onRequestGet as apiGet, route } from '../functions/api/v1/[[path]].js';
-import { onRequestPost as mcpPost, onRequestGet as mcpGet, TOOLS, parseFreeText, SUPPORTED_PROTOCOL_VERSIONS } from '../functions/mcp.js';
+import { onRequestPost as mcpPost, onRequestGet as mcpGet, TOOLS, parseFreeText, SUPPORTED_PROTOCOL_VERSIONS, MAX_BATCH_TOOL_CALLS } from '../functions/mcp.js';
 import {
   cityVariants, CITY_VARIANTS_MAX, nameTokens, normalizeState, distanceMiles, publicRestaurant,
-  coverageFrom, geocodeAddress, monthsAgo, ATTRIBUTION,
+  coverageFrom, geocodeAddress, monthsAgo, ATTRIBUTION, seedRanges, searchRestaurants,
 } from '../functions/_lib/public_api.js';
 import { openApiSpec } from '../functions/_lib/openapi.js';
-import { resetRateLimits, checkRateLimit } from '../functions/_lib/rate_limit.js';
+import { resetRateLimits, checkRateLimit, clientKey, ipv6Network } from '../functions/_lib/rate_limit.js';
 
 let passed = 0;
 async function test(name, fn) {
@@ -23,6 +23,7 @@ CREATE TABLE restaurants (id TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT,
   inspection_count INTEGER DEFAULT 1, source TEXT, source_url TEXT, updated_at TEXT, kind TEXT);
 CREATE INDEX idx_restaurants_city ON restaurants(city);
 CREATE INDEX idx_restaurants_geo ON restaurants(lat, lng);
+CREATE INDEX idx_restaurants_name_nocase ON restaurants(name COLLATE NOCASE);
 CREATE TABLE inspections (id TEXT PRIMARY KEY, restaurant_id TEXT NOT NULL, inspection_date TEXT,
   risk_score INTEGER, original_score INTEGER, inspection_type TEXT, results TEXT, violations TEXT,
   source_id TEXT, source_url TEXT);`;
@@ -137,6 +138,42 @@ await test('search: every word must match, scoped by city and state, exact name 
   assert.equal(mck.body.count, 1, 'McKinney finds the stored Mckinney');
 });
 
+await test('search: without a city it reads the name index, never the whole table', async () => {
+  // Security scan, 2026-12-22: a name search with no city was a LIKE scan
+  // of every restaurant, and an MCP batch ran twenty of them per request.
+  const db = makeDb();
+  const env = { DB: db };
+  const r = await apiGet(ctx('/api/v1/restaurants/search?name=joes%20pizza&state=TX', { env }));
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).results.map(x => x.id).sort(),
+    ['aaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaa2', 'aaaaaaaaaaaaaaa4'], "'joes' reads the joe range and finds Joe's");
+  const sql = db.queries.at(-1);
+  assert.match(sql, /INDEXED BY idx_restaurants_name_nocase/);
+  assert.match(sql, / UNION /);
+  // Each range is read on the index, never as a scan of the table
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(SCHEMA);
+  const plan = sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...Array(sql.split('?').length - 1).fill('x'))
+    .map(row => row.detail);
+  assert.ok(!plan.some(d => /SCAN restaurants\b(?! USING)/.test(d)), plan.join(' | '));
+  assert.ok(plan.filter(d => /USING INDEX idx_restaurants_name_nocase \(name>\? AND name<\?\)/.test(d)).length >= 2,
+    plan.join(' | '));
+  // Seeds: words of three letters or more, never "the" or "and", at most three
+  assert.equal(seedRanges(nameTokens('la el')), null);
+  assert.equal(seedRanges(nameTokens('the and')), null);
+  assert.equal(seedRanges(nameTokens('one two three four five')).length, 6);
+  assert.deepEqual(seedRanges(['mcdonalds'])[0].binds.slice(0, 2), ['mcdonald', 'mcdonale']);
+  const short = await apiGet(ctx('/api/v1/restaurants/search?name=la%20el', { env }));
+  assert.equal(short.status, 400);
+  assert.equal((await short.json()).error, 'name_too_short');
+  // A city still matches the words anywhere in the name
+  const city = await getJson('/api/v1/restaurants/search?name=pizza&city=Dallas');
+  assert.equal(city.body.count, 3);
+  // A database without the index is refused, never scanned
+  const noIndex = { prepare(q) { if (/INDEXED BY/.test(q)) throw new Error('no such index: idx_restaurants_name_nocase'); return db.prepare(q); } };
+  await assert.rejects(searchRestaurants(noIndex, { name: 'pizza' }), e => e.code === 'city_required');
+});
+
 await test('search: LIKE wildcards are word breaks, never patterns', async () => {
   assert.deepEqual(nameTokens('100% Burger_Bar'), ['100', 'burger', 'bar']);
   assert.equal((await getJson('/api/v1/restaurants/search?name=100%25%20burger_bar')).body.count, 1);
@@ -249,6 +286,31 @@ await test('rate limit: per client, per minute, 429 with Retry-After', async () 
   assert.equal(await checkRateLimit(new Request('https://x/'), {}, { scope: 't', perMinute: 1, now: 60001 }), null, 'window resets');
   const bound = { API_RATE_LIMITER: { limit: async () => ({ success: false }) } };
   assert.deepEqual(await checkRateLimit(new Request('https://x/'), bound, { scope: 'b', perMinute: 99 }), { retryAfter: 60 });
+  resetRateLimits();
+});
+
+await test('rate limit: an IPv6 sender is keyed on its /64', () => {
+  assert.equal(ipv6Network('2001:db8:85a3:1:2:3:4:5'), '2001:db8:85a3:1::/64');
+  assert.equal(ipv6Network('2001:0db8:0000:0042::abcd'), '2001:db8:0:42::/64');
+  assert.equal(ipv6Network('[2001:db8:1:2:3::4]'), '2001:db8:1:2::/64');
+  assert.equal(ipv6Network('1.2.3.4'), null);
+  assert.equal(ipv6Network('::ffff:1.2.3.4'), null, 'an IPv4 sender stays keyed on its address');
+  assert.equal(ipv6Network('2001:db8:1:2:3:4:5:6:7'), null);
+  const req = ip => new Request('https://x/', { headers: { 'cf-connecting-ip': ip } });
+  assert.equal(clientKey(req('2001:db8:1:2::a')), clientKey(req('2001:db8:1:2:ffff:1:2:3')));
+  assert.notEqual(clientKey(req('2001:db8:1:2::a')), clientKey(req('2001:db8:1:3::a')));
+  assert.equal(clientKey(req('9.9.9.9')), '9.9.9.9');
+});
+
+await test('rate limit: a cost counts one request as several', async () => {
+  resetRateLimits();
+  const req = new Request('https://x/', { headers: { 'cf-connecting-ip': '7.7.7.7' } });
+  assert.equal(await checkRateLimit(req, {}, { scope: 'c', perMinute: 5, cost: 4, now: 0 }), null);
+  assert.ok(await checkRateLimit(req, {}, { scope: 'c', perMinute: 5, cost: 2, now: 1 }));
+  let calls = 0;
+  const bound = { API_RATE_LIMITER: { limit: async () => ({ success: (calls += 1) < 3 }) } };
+  assert.deepEqual(await checkRateLimit(req, bound, { scope: 'd', perMinute: 99, cost: 5 }), { retryAfter: 60 });
+  assert.equal(calls, 3, 'the binding is asked once per unit, stopping at the first refusal');
   resetRateLimits();
 });
 
@@ -372,12 +434,43 @@ await test('mcp: rate limited with a JSON-RPC error', async () => {
   resetRateLimits();
 });
 
+await test('mcp: a batch charges each tool call and runs at most a few', async () => {
+  resetRateLimits();
+  const tool = id => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'get_restaurant', arguments: { id: 'aaaaaaaaaaaaaaa1' } } });
+  const post = (body, env, ip) => mcpPost(ctx('/mcp', { method: 'POST', body, env, ip }));
+  const env = { DB: makeDb(), MCP_RATE_PER_MIN: '4' };
+  const three = await post([tool(1), tool(2), tool(3)], env, '8.8.4.4');
+  assert.equal(three.status, 200);
+  assert.deepEqual((await three.json()).map(m => m.id), [1, 2, 3], 'answered in order');
+  // 3 of 4 spent: a batch of two more is over the limit
+  const two = await post([tool(4), tool(5)], env, '8.8.4.4');
+  assert.equal(two.status, 429);
+  assert.equal((await two.json()).error.code, -32000);
+  const many = await post(Array.from({ length: MAX_BATCH_TOOL_CALLS + 1 }, (_, i) => tool(i)), { DB: makeDb() }, '8.8.8.8');
+  assert.equal(many.status, 400);
+  assert.match((await many.json()).error.message, /at most 5 tool calls/);
+  // pings and notifications are not tool calls
+  const pings = await post(Array.from({ length: 20 }, (_, i) => ({ jsonrpc: '2.0', id: i, method: 'ping' })), { DB: makeDb() }, '8.8.8.9');
+  assert.equal(pings.status, 200);
+  resetRateLimits();
+});
+
 await test('publicRestaurant: missing fields are null, not undefined', () => {
   const r = publicRestaurant({ id: 'aaaaaaaaaaaaaaa9', name: 'X', city: 'Y' });
   assert.equal(r.grade, null);
   assert.equal(r.score, null);
   assert.equal(r.latitude, null);
   assert.deepEqual(r.issue_types, []);
+});
+
+await test('publicRestaurant: a report link is http(s) or null', () => {
+  const r = publicRestaurant({ id: 'aaaaaaaaaaaaaaa9', name: 'X', city: 'Y', source_url: 'javascript:alert(1)' }, {
+    history: [{ id: 'h', inspection_date: '2026-01-01', risk_score: 90, source_url: 'data:text/html,x' }],
+  });
+  assert.equal(r.official_report_url, null);
+  assert.equal(r.official_report_kind, null);
+  assert.equal(r.inspection_history[0].report_url, null);
+  assert.equal(publicRestaurant({ id: 'aaaaaaaaaaaaaaa9', name: 'X', city: 'Y', source_url: 'https://e.gov/r' }).official_report_url, 'https://e.gov/r');
 });
 
 await test('publicRestaurant: facility_type names institutional kitchens', () => {

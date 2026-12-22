@@ -217,11 +217,21 @@ All in `functions/api/_utils.js` (`edgeCached`) and the API functions:
   never cached.
 - **No shape that scans the table.** `/api/restaurants`: the old `cursor=`
   whole-database sync answers 410; a grade filter needs a city, metro, box or
-  name; a box is at most 36 x 24 degrees (the map's widest is about 32 x 21);
-  a box loads at most 5,000 rows, a name search 100; a nationwide name search
+  name; a box is at most 12 x 8 degrees (36 x 24 until 2026-12-22; the map
+  crops its view to 10 x 6 and a 4K screen's view at zoom 9 is about 7 x 4);
+  a `limit` that is not a positive number is the default (`limit=-1` was no
+  limit at all); a box loads at most 5,000 rows, a name search 100; a nationwide name search
   that can't use the name index answers 400 instead of scanning; and a busy
   D1 is an error, not a fallback to the scan. `/api/cities` answers 503 when
   its index can't be read instead of rebuilding it from the table.
+- **Made-up query parameters are one cache entry** (2026-12-22, security
+  scan). Each route's cache key keeps only the parameters it reads, so
+  `?x=1`, `?x=2` ... no longer reach D1 (a sitemap shard is 50,000 rows, and
+  `/sitemaps/` and `/restaurant/` are outside the WAF rule).
+- **The public API and MCP cannot be used as an amplifier** (2026-12-22). A
+  nationwide name search reads the name index, not the table; an MCP batch
+  runs at most 5 tool calls, one after another, each counted against the
+  limit; rate limits key an IPv6 sender on its /64.
 - **Fewer repeated reads.** The reopened-follow-up lookup every
   `/api/restaurants` answer joins is read once per isolate per 15 minutes.
 

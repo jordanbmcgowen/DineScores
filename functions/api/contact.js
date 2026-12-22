@@ -7,18 +7,23 @@
  * Answers JSON to the page's script (Accept: application/json) and a page of
  * its own to a browser that posted the form without script.
  *
- * Abuse brakes: a per-client rate limit (CONTACT_RATE_PER_MIN, default 5), a
- * honeypot field, a 20 KB body cap and CONTACT_DAILY_MAX messages a UTC day.
- * Nothing here is cached: it is a POST, and every answer says no-store.
+ * Abuse brakes: a per-client rate limit (CONTACT_RATE_PER_MIN, default 5) and
+ * daily quota (CONTACT_SENDER_DAILY_MAX, the first CONTACT_SENDER_EMAIL_MAX
+ * e-mailed), a client being an IPv4 address or an IPv6 /64; a post from
+ * another site refused (a page elsewhere could make its visitors' browsers
+ * fill the form); a honeypot field, a 20 KB body cap and CONTACT_DAILY_MAX
+ * messages a UTC day in all. Nothing here is cached: it is a POST, and every
+ * answer says no-store.
  *
  * Once stored, a copy goes by e-mail to contactform@dinescores.com when the
  * CONTACT_EMAIL_TOKEN secret is set (functions/_lib/contact_email.js), after
  * the answer, through waitUntil: a failed e-mail never fails the form.
  */
-import { checkRateLimit, limitFor } from '../_lib/rate_limit.js';
+import { checkRateLimit, countToday, limitFor } from '../_lib/rate_limit.js';
 import { renderPage, esc } from '../_lib/seo.js';
 import {
-  CONTACT_DAILY_MAX, CONTACT_KEEP_DAYS, CONTACT_TABLE_SQL, sentNote, validateContact,
+  CONTACT_DAILY_MAX, CONTACT_KEEP_DAYS, CONTACT_SENDER_DAILY_MAX, CONTACT_SENDER_EMAIL_MAX,
+  CONTACT_TABLE_SQL, sentNote, validateContact,
 } from '../_lib/contact.js';
 import { sendContactEmail } from '../_lib/contact_email.js';
 
@@ -98,6 +103,22 @@ async function store(db, record, now) {
   }
 }
 
+/**
+ * A post another site's page sent through its visitor's browser: the browser
+ * says so in Sec-Fetch-Site, or names another host in Origin. A request with
+ * neither (a script, an old browser) is not refused here; the quotas apply.
+ */
+export function crossSite(request) {
+  if (/^cross-site$/i.test(request.headers.get('Sec-Fetch-Site') || '')) return true;
+  const origin = request.headers.get('Origin');
+  if (!origin || origin === 'null') return false;
+  try {
+    return new URL(origin).host !== new URL(request.url).host;
+  } catch {
+    return true;
+  }
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   if (request.method !== 'POST') {
@@ -107,6 +128,9 @@ export async function onRequest(context) {
   }
   const wantsJson = /application\/json/i.test(request.headers.get('Accept') || '')
     || /application\/json/i.test(request.headers.get('Content-Type') || '');
+  if (crossSite(request)) {
+    return answer(wantsJson, 403, { ok: false, error: 'Please send your message from the form on dinescores.com.' });
+  }
 
   const limited = await checkRateLimit(request, env, {
     scope: 'contact', perMinute: limitFor(env, 'CONTACT_RATE_PER_MIN', 5),
@@ -133,16 +157,23 @@ export async function onRequest(context) {
   if (!env || !env.DB) {
     return answer(wantsJson, 503, { ok: false, error: 'The form is not working right now. Please try again later.' });
   }
+  const fromSender = countToday(request, 'contact');
+  if (fromSender > limitFor(env, 'CONTACT_SENDER_DAILY_MAX', CONTACT_SENDER_DAILY_MAX)) {
+    return answer(wantsJson, 429, { ok: false, error: 'You have sent several messages today. Please send this one tomorrow.' },
+      { 'Retry-After': '3600' });
+  }
   try {
     const result = await store(env.DB, checked.record, new Date());
     if (result.status === 'full') {
       return answer(wantsJson, 503, { ok: false, error: 'We have had a lot of messages today. Please try again tomorrow.' },
         { 'Retry-After': '3600' });
     }
-    const mailing = sendContactEmail(env, checked.record,
-      { id: result.id, created: result.created, sentToday: result.today });
-    if (typeof context.waitUntil === 'function') context.waitUntil(mailing);
-    else await mailing;
+    if (fromSender <= CONTACT_SENDER_EMAIL_MAX) {
+      const mailing = sendContactEmail(env, checked.record,
+        { id: result.id, created: result.created, sentToday: result.today });
+      if (typeof context.waitUntil === 'function') context.waitUntil(mailing);
+      else await mailing;
+    }
   } catch {
     return answer(wantsJson, 503, { ok: false, error: 'The form is not working right now. Please try again in a few minutes.' },
       { 'Retry-After': '120' });

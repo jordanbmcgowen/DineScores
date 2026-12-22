@@ -4,8 +4,8 @@
  * Two layers, both optional to configure:
  *   - a Workers Rate Limiting binding, if one is bound as env.API_RATE_LIMITER
  *     (shared across Cloudflare's network; see docs/public-api-and-mcp.md);
- *   - otherwise a fixed one-minute window per client IP in this isolate's
- *     memory. Isolates are many and short-lived, so this is a brake on a
+ *   - otherwise a fixed one-minute window per client in this isolate's
+ *     memory, a client being an IPv4 address or an IPv6 /64 (`clientKey`). Isolates are many and short-lived, so this is a brake on a
  *     runaway loop, not an exact quota. The edge cache already makes repeats
  *     cheap; this keeps a scraper from walking the database through misses.
  *
@@ -19,19 +19,53 @@ const WINDOW_MS = 60_000;
 const MAX_TRACKED = 5000;
 const windows = new Map(); // key -> { start, count }
 
-export function clientKey(request) {
-  return request.headers.get('cf-connecting-ip')
-    || (request.headers.get('x-forwarded-for') || '').split(',')[0].trim()
-    || 'unknown';
+/**
+ * The network an IPv6 address belongs to: its first four groups (the /64).
+ * One home or phone is handed a whole /64 and can pick any address in it, so
+ * keyed on the full address one sender was an unlimited number of clients
+ * (security scan, 2026-12-22). Returns null for anything that is not IPv6.
+ */
+export function ipv6Network(ip) {
+  const s = String(ip || '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  if (!s.includes(':') || !/^[0-9a-f:.]+$/.test(s)) return null;
+  const halves = s.split('::');
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  // An embedded IPv4 tail (::ffff:1.2.3.4) is two groups.
+  const tail = right.length ? right : left;
+  if (tail.length && tail[tail.length - 1].includes('.')) tail.splice(-1, 1, '0', '0');
+  const missing = 8 - left.length - right.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 0) return null;
+  const groups = [...left, ...Array(halves.length === 2 ? missing : 0).fill('0'), ...right];
+  if (groups.length !== 8 || groups.some(g => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  // ::ffff:a.b.c.d is an IPv4 sender: key it on the whole address.
+  if (groups.slice(0, 5).every(g => /^0+$/.test(g)) && groups[5] === 'ffff') return null;
+  return `${groups.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
 
-/** Returns null when the request may proceed, else { retryAfter } seconds. */
-export async function checkRateLimit(request, env, { scope, perMinute, now = Date.now() }) {
+export function clientKey(request) {
+  const ip = request.headers.get('cf-connecting-ip')
+    || (request.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  if (!ip) return 'unknown';
+  return ipv6Network(ip) || ip;
+}
+
+/**
+ * Returns null when the request may proceed, else { retryAfter } seconds.
+ * `cost` counts one request as several: an MCP batch of tool calls is charged
+ * one per call.
+ */
+export async function checkRateLimit(request, env, { scope, perMinute, cost = 1, now = Date.now() }) {
   const key = `${scope}:${clientKey(request)}`;
+  const n = Math.max(1, Math.floor(cost) || 1);
   if (env && env.API_RATE_LIMITER && typeof env.API_RATE_LIMITER.limit === 'function') {
     try {
-      const { success } = await env.API_RATE_LIMITER.limit({ key });
-      return success ? null : { retryAfter: 60 };
+      for (let i = 0; i < n; i += 1) {
+        const { success } = await env.API_RATE_LIMITER.limit({ key });
+        if (!success) return { retryAfter: 60 };
+      }
+      return null;
     } catch {
       // A binding failure must never take the API down; fall through.
     }
@@ -45,11 +79,31 @@ export async function checkRateLimit(request, env, { scope, perMinute, now = Dat
     w = { start: now, count: 0 };
     windows.set(key, w);
   }
-  w.count += 1;
+  w.count += n;
   if (w.count > perMinute) {
     return { retryAfter: Math.max(1, Math.ceil((w.start + WINDOW_MS - now) / 1000)) };
   }
   return null;
+}
+
+// Per-client counts of one UTC day, in this isolate's memory (a brake like
+// the minute window, not an exact quota): day -> key -> count.
+const days = new Map();
+
+/**
+ * Count one more for this client today and return today's count, this one
+ * included. Nothing is kept past the day, and nothing leaves the isolate.
+ */
+export function countToday(request, scope, now = Date.now()) {
+  const day = new Date(now).toISOString().slice(0, 10);
+  for (const d of days.keys()) if (d !== day) days.delete(d);
+  let counts = days.get(day);
+  if (!counts) days.set(day, counts = new Map());
+  if (counts.size >= MAX_TRACKED) counts.clear();
+  const key = `${scope}:${clientKey(request)}`;
+  const n = (counts.get(key) || 0) + 1;
+  counts.set(key, n);
+  return n;
 }
 
 export function limitFor(env, name, fallback) {
@@ -60,4 +114,5 @@ export function limitFor(env, name, fallback) {
 /** Test hook. */
 export function resetRateLimits() {
   windows.clear();
+  days.clear();
 }
