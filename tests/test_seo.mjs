@@ -763,9 +763,11 @@ await test('restaurant page: the map, official report and header links send even
   const evs = [...page.matchAll(/ data-ev="([a-z_]+)" data-evp="([^"]*)"/g)]
     .map(m => [m[1], JSON.parse(m[2].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))]);
   const vias = evs.map(([e, p]) => `${e}:${p.via}`);
-  assert.deepEqual(vias.sort(), ['official_record:page', 'official_record:page_history', 'open_map:header', 'open_map:restaurant_page'].sort());
-  const map = evs.find(([e, p]) => e === 'open_map' && p.via === 'restaurant_page')[1];
-  assert.deepEqual(map, { restaurant_name: ROW.name, grade: 'F', city: 'Dallas', state: 'TX', via: 'restaurant_page' });
+  assert.deepEqual(vias.sort(), ['directions:restaurant_page', 'official_record:page', 'official_record:page_history', 'official_record:page_verify',
+    'open_alerts:restaurant_page', 'open_city:restaurant_state', 'open_map:header', 'open_map:nearby_button',
+    'select_inspection:restaurant_page'].sort());
+  const map = evs.find(([e, p]) => e === 'open_map' && p.via === 'nearby_button')[1];
+  assert.deepEqual(map, { restaurant_name: ROW.name, grade: 'F', city: 'Dallas', state: 'TX', via: 'nearby_button' });
   for (const [, p] of evs) {
     assert.ok(!Object.keys(p).some(k => /lat|lng|mile|dist|zip|address/.test(k)), 'public facts only');
   }
@@ -782,7 +784,10 @@ await test("restaurant page: the inspector's notes of the last scored inspection
   const page = renderRestaurant(ROW, history, null, [], []);
   assert.ok(page.includes("<h2>Inspector's notes</h2>"));
   assert.ok(page.includes('Walk-in floor drain slow; &lt;b&gt;discussed&lt;/b&gt; repair.'), 'escaped, whole');
-  assert.ok(!page.includes('Old note'), 'the last scored inspection only');
+  const notesBlock = page.slice(page.indexOf("<h2>Inspector's notes</h2>"), page.indexOf('<h2>Every inspection</h2>'));
+  assert.ok(!notesBlock.includes('Old note'), 'the last scored inspection only');
+  const older = page.slice(page.indexOf('<h2>Every inspection</h2>'));
+  assert.ok(/<details class="visit"[^>]*>[\s\S]*Old note[\s\S]*<\/details>/.test(older), "an older visit's notes open in its own row");
   assert.ok(!page.includes('<li>Roaches behind the line</li>'), 'a counted note is a finding, shown with the summaries');
   assert.ok(!renderRestaurant(ROW, [], null, [], []).includes("Inspector's notes"));
 });
@@ -924,6 +929,91 @@ await test('scraped report links: only http(s) reaches an href', () => {
   assert.ok(!page.includes('Official inspection report'), 'the link is left out, not rewritten');
   const good = renderRestaurant(ROW, [], null);
   assert.ok(good.includes('href="https://example.gov/r/1"'));
+});
+
+await test('restaurant page: "See nearby on the map" leads, then the alert and the official report', () => {
+  const page = renderRestaurant(ROW, [], { dallas: 'Dallas' }, [], []);
+  const near = '/#near/0123456789abcdef/32.78,-96.8';
+  const button = page.match(/<a class="btn-map" href="([^"]+)"([^>]*)>/);
+  assert.ok(button, 'a map button');
+  assert.equal(button[1], near, 'opens the map at the place');
+  assert.ok(button[2].includes('&quot;via&quot;:&quot;nearby_button&quot;'));
+  assert.ok(page.includes(`<a class="cta" href="${near}"`), 'the header button goes there too');
+  const at = s => page.indexOf(s);
+  assert.ok(at('class="btn-map"') < at('id="follow-box"') && at('id="follow-box"') < at('Official inspection report'),
+    'map, then alert, then the official report');
+  assert.ok(at('Official inspection report') < at('DineScores grade <strong>'), 'all three above the grade explanation');
+  // The address opens the place in Google Maps, one tap from directions
+  const addr = page.match(/<a class="addr" href="([^"]+)" target="_blank" rel="nofollow noopener"([^>]*)>([^<]+)<\/a>/);
+  assert.ok(addr, 'the address is a link');
+  assert.equal(addr[1], 'https://www.google.com/maps/search/?api=1&amp;query=Joe&#39;s%20%3CGrill%3E%20%26%20Bar%201%20Main%20St%20Dallas');
+  assert.equal(addr[3], '1 Main St, Dallas, TX 75201');
+  assert.ok(addr[2].includes('data-ev="directions"') && addr[2].includes('&quot;via&quot;:&quot;restaurant_page&quot;'));
+  assert.ok(!renderRestaurant({ ...ROW, address: '' }, [], null).includes('class="addr"'), 'no street, no link');
+  // No pin: the card on the map
+  const unpinned = renderRestaurant({ ...ROW, lat: null, lng: null }, [], null, [], []);
+  assert.ok(unpinned.includes('<a class="btn-map" href="/#r/0123456789abcdef"'));
+  assert.ok(unpinned.includes('Open on the map</span>') && !unpinned.includes('#near/'));
+});
+
+await test('restaurant page: every line of the last visit, whole, with a title and what was cited', () => {
+  const long = `Observed ${'mouse droppings along the wall base behind the fryer and '.repeat(20)}end of note.`;
+  const lines = [
+    ['temp', 'priority', '10: 5-205.11(A) PRIVATE BAR HAND SINK MUST BE ACCESSIBLE'],
+    ['x', 'core', '5: 2-501.11'],
+    ['x', 'core', long],
+    ...Array.from({ length: 9 }, (_, k) => ['x', 'core', `${20 + k}: 3-302.11 Raw item ${k} stored over ready to eat food`]),
+  ];
+  const row = { ...ROW, vetted_grade: 'B', risk_score: 82, weighted_score: 82,
+    summaries: JSON.stringify([{ text: 'Hand sink blocked/dirty', verbatim: lines[0][2], severity: 'WARNING' }]) };
+  const history = [{ id: 'h1', inspection_date: ROW.inspection_date, risk_score: 82, inspection_type: 'Routine', source_url: 'https://example.gov/r/1',
+    violations: JSON.stringify(lines) }];
+  const page = renderRestaurant(row, history, null, [], []);
+  const block = page.slice(page.indexOf('<h2 id="findings">'), page.indexOf('<h2>Every inspection</h2>'));
+  assert.equal((block.match(/<li>/g) || []).length, 12, 'every stored line, not the one summary phrase');
+  assert.ok(block.includes('<strong>Hand sink blocked/dirty</strong>') && block.includes('Private bar hand sink must be accessible'));
+  assert.ok(block.includes('No plan for cleaning up vomit or diarrhea') && block.includes('Item 5 · 2-501.11'), 'a bare code gets its title');
+  assert.ok(block.includes('end of note.') && !/…|\.\.\.</.test(block), 'never cut');
+  assert.ok(block.includes('class="sev sev-s">Serious</span>'), 'droppings read as serious');
+  assert.ok(block.includes('12 findings, 1 serious'));
+  assert.ok(block.includes('Compare with the official report'), 'proof beside the findings');
+  assert.ok(page.includes(', 12 violations noted.'));
+});
+
+await test('restaurant page: every inspection opens to its own findings and report', () => {
+  const history = [
+    { id: 'a', inspection_date: ROW.inspection_date, risk_score: 72, inspection_type: 'Routine', results: 'Fail', source_url: 'https://example.gov/r/a',
+      violations: JSON.stringify([['p', 'priority', 'Live roaches </script> in kitchen']]) },
+    { id: 'b', inspection_date: '2026-05-02', risk_score: 88, original_score: 12, inspection_type: 'Routine', source_url: 'https://example.gov/r/b',
+      violations: JSON.stringify([['t', 'priority', 'Cold holding at 47F in the prep cooler'], ['note', 'note', 'Discussed cooling logs.']]) },
+    { id: 'c', inspection_date: '2025-11-02', risk_score: 100, inspection_type: 'Routine', violations: '[]' },
+    { id: 'd', inspection_date: '2025-05-02', risk_score: 84, inspection_type: 'Routine', violations: '[]' },
+  ];
+  const page = renderRestaurant(ROW, history, null, [], []);
+  const list = page.slice(page.indexOf('<h2>Every inspection</h2>'));
+  assert.ok(/id="inspection-a"[^>]*>[\s\S]*?href="#findings">Findings above</.test(list), 'the graded visit points up');
+  const b = list.slice(list.indexOf('id="inspection-b"'), list.indexOf('id="inspection-c"'));
+  assert.ok(b.startsWith('id="inspection-b" data-ev="select_inspection"'), 'opening it is an event');
+  assert.ok(b.includes('Cold holding at 47F in the prep cooler') && b.includes('Discussed cooling logs.'));
+  assert.ok(b.includes('g-B') && b.includes('1 finding') && b.includes('href="https://example.gov/r/b"'));
+  assert.ok(list.slice(list.indexOf('id="inspection-c"')).includes('Nothing cited at this visit.'));
+  assert.ok(list.slice(list.indexOf('id="inspection-d"')).includes("what was cited isn't on DineScores"), 'lost points with no lines is not clean');
+});
+
+await test('restaurant page: more in the city: the city page, its closures and alerts near this place', () => {
+  const town = { city: 'Dallas', state: 'TX', restaurant_count: 4812, grade_a: 3750, grade_f: 31, avg_score: 91.44 };
+  const clean = { ...ROW, vetted_grade: 'A', risk_score: 96, weighted_score: 96, summaries: '[]' };
+  const page = renderRestaurant(clean, [], { dallas: 'Dallas' }, [], [], [], town);
+  const more = page.slice(page.indexOf('<h2>More in Dallas</h2>'));
+  assert.ok(more.includes('href="/inspections/tx/dallas/"') && more.includes('All 4,812 places in Dallas and their grades'));
+  assert.ok(more.includes('href="/closures/tx/dallas/"') && more.includes('&quot;via&quot;:&quot;restaurant_more&quot;'));
+  const alerts = more.match(/href="(\/alerts\/#near[^"]+)" rel="nofollow"([^>]*)>/);
+  assert.ok(alerts, 'weekly alerts near this place');
+  assert.equal(alerts[1], '/alerts/#near&amp;addr=1%20Main%20St%2C%20Dallas%2C%20TX%2075201&amp;at=32.78,-96.8');
+  assert.ok(!/lat|lng|addr|address/.test(alerts[2]), 'the event carries public facts only');
+  // A town with no city page: its state's page; no closures link
+  const lone = renderRestaurant(clean, [], null, [], [], [], null);
+  assert.ok(lone.includes('href="/inspections/tx/"') && !lone.includes('/closures/tx/dallas/'));
 });
 
 console.log(`test_seo: ${passed} passed`);
