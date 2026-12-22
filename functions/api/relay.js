@@ -41,6 +41,7 @@ const ALLOWED_HOSTS = new Set([
   'www.decadeonline.com',
   'buncombe-nc.healthinspections.us',
   'foodpermit.fdacs.gov',
+  'co.shasta.ca.us',
 ]);
 
 // The audience the pipeline asks for (RELAY_OIDC_AUDIENCE in
