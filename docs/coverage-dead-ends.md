@@ -171,7 +171,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Minnesota outside Minneapolis and Bloomington | Nothing published. | 2026-12-03 | 2027-06-03 |
 | Allegheny County / Pittsburgh PA | Placards only (WPRDC), no score or lines, last updated 2026-08. | 2026-12-03 | 2027-03-03 |
 | Allen County IN (Fort Wayne) | Cloudflare 403. | 2026-12-03 | 2027-03-03 |
-| Champaign IL, Howard County IN, Bucks County PA, Sussex County NJ | Tyler tenants with nothing recent. | 2026-11-30 | 2027-05-30 |
+| Howard County IN, Bucks County PA, Sussex County NJ | Tyler tenants with nothing recent. (Champaign IL moved to a Tyler EnerGov portal and ships, below.) | 2026-12-22 | 2027-05-30 |
 | Wabash IN | Tyler tenant stale (newest rows 2024 to mid-2026). San Angelo's Tyler tenant is stale too, but the city's own grade list ships (below); Tazewell and Iroquois IL moved to CDP's Illinois site and ship (below). | 2026-12-22 | 2027-03-06 |
 | Nebraska statewide (Tyler shell) | Search answers 500 / no rows. | 2026-12-03 | 2027-03-03 |
 | Fargo, Bismarck ND | Nothing readable online. | 2026-12-03 | 2027-06-03 |
@@ -215,6 +215,11 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Phelps-Maries, Pulaski and Cape Girardeau counties MO (Rolla, Waynesville, St. Robert, Cape Girardeau, Jackson) and other Missouri counties on webapp.sanswrite.com/mo_doh/<county> | A public portal per county with every establishment and its inspection reports since 2012 (Priority / Core violations), but webapp.sanswrite.com's robots.txt disallows everything for every crawler. Not read; asking the departments for an extract is Jordan's call. | 2026-12-22 | 2027-06-22 |
 | Jefferson City MO | The city's "Food Establishment Inspection Reports" page is a Revize document center with no category or document posted. | 2026-12-22 | 2027-03-22 |
 | Wasatch County UT (Heber City) | On the MyHealthDepartment portal (slug `wchd`): sample it through CI and the relay before adding a config. | 2026-12-21 | 2027-01-21 |
+| Suburban Cook County IL (Cook County Department of Public Health: Schaumburg, Cicero, Arlington Heights, Palatine, Orland Park) | No online inspection lookup found; the department takes complaints only. Evanston, Skokie and Stickney Township inspect on their own and were not checked one by one. | 2026-12-22 | 2027-03-22 |
+| DuPage County IL (Naperville, Aurora, Wheaton) | Inspection reports moved to Accela (aca-prod.accela.com/DUPAGE); the public view reportedly shows permits only. Not checked record by record yet. | 2026-12-22 | 2027-01-22 |
+| Will, Kane and Winnebago counties IL (Joliet, Aurora, Elgin, Rockford) | Nothing online: reports on request or by FOIA (Kane answers through NextRequest). | 2026-12-22 | 2027-06-22 |
+| McHenry County IL (Crystal Lake, McHenry, Woodstock) | ABS PHIMS search (central.phims.org/Mchenry/Result.aspx): a name search of three or more letters lists at most the 40 newest inspections, and each View posts back a report PDF. No list of every place, so a full read needs another way in. | 2026-12-22 | 2027-01-22 |
+| Buncombe County NC (Asheville) | Its Tyler site (buncombe-nc.healthinspections.us) answers 503 to a cloud container and to all three GitHub runner types (probe run 50982923333); the county's North Carolina CDP page lists nothing. | 2026-12-22 | 2027-01-22 |
 
 ## Built after being listed here
 
@@ -284,3 +289,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Grundy County MO (Trenton) | 2026-12-22 | A Google Doc per establishment, linked from the Health Department's Wix page. |
 | Morgan County IN (Martinsville) | 2026-12-22 | The Health Department's Inspect2Go portal: each place's visits and a report PDF with the inspector's words by item; the risk factor grid is read from its coloured boxes. |
 | Nineteen Illinois county health departments (Springfield, Peoria, Bloomington-Normal, Madison and St. Clair counties, Pekin, Danville, Galesburg, Quincy, Morris, Sterling, Dixon and more) | 2026-12-22 | CDP's Illinois public site (public.cdpehs.com/ILENVPBL), North Carolina's application: a date-filtered table per department and a details page per visit with every cited line. The site lists no tenants; each department's page token was found by search. |
+| Champaign-Urbana / Champaign County IL | 2026-12-22 | The Public Health District's Tyler EnerGov self-service portal: its public API lists inspections by day and serves each report PDF (the Illinois form with P / Pf / C marks per citation). |

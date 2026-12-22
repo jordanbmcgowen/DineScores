@@ -262,6 +262,9 @@ Knox, Quincy / Adams, Morris / Grundy, Sterling / Whiteside, Dixon / Lee,
 Watseka / Iroquois, Lincoln / Logan, Taylorville / Christian, Carrollton /
 Greene, Petersburg / Menard, Mt. Sterling / Brown and the seven Southern
 Seven counties; routine visits, since 2026-12-22)
+and Champaign-Urbana / Champaign County IL (Champaign, Urbana, Rantoul,
+Savoy, Mahomet; the Public Health District's Tyler self-service portal,
+routine visits with each report PDF, since 2026-12-22)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -6262,6 +6265,45 @@ read yet. The ones worth building next:
   and Champaign's Tyler sites are stale; Tazewell and Iroquois are read here.
   Tests: `tests/test_illinois_cdp.py` (pages built in the site's markup,
   made-up places).
+- **Champaign-Urbana Public Health District is a Tyler EnerGov self-service
+  portal whose public API lists inspections by day and serves each report
+  PDF.** `fetch_champaign_il` (`CUPHD_`, group 'Champaign County IL', slugs
+  `champaignil` / `champaign` / `urbana`, Thursdays, 2026-12-22) reads
+  champaignurbanapublichdil-energovweb.tylerhost.net/apps/selfservice (no
+  robots.txt answer; the old Tyler Digital Health Department tenant stopped
+  in 2025). The app's API answers with no sign-in when the tenant headers
+  are sent (`CUPHD_HEADERS`: tenantId 1, tenant name
+  champaignurbanapublichdilprod): `energov/inspections/todaysinspections/`
+  lists every inspection scheduled on one day (number, type, status,
+  address; no name), `energov/inspections/getById/<id>` gives the
+  inspector's comment, and `energov/report/single?value=<id>&reportName=
+  IM_FoodEstablishmentInspection&tenantId=1` (the name from
+  `report/inspectionReportName`) is the report PDF, read with no session and
+  the official record link. The checklist and violation APIs need a sign-in
+  and are never asked. The report is the Illinois form: page 1's header
+  (establishment, address, date, the Green / Yellow / Red placard, the count
+  of P and Pf violations; the person in charge is never read), the grid, then
+  one block per citation ('Code: <section> - <the rule's text>', 'Violation
+  Observed:', 'COS:', X marks in the P / Pf / C / R columns, the form item in
+  the margin centred on its group of citations: a block without one takes
+  the nearest), then NOTES (clipped at the page edge, so the comment comes
+  from the API) and the signatures (never read). A report is read only when
+  its blocks marked P or Pf number the header's count; else it is logged and
+  held. No score is published: each form item once at its most severe mark,
+  100 - 5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`); a Yellow placard (a Food
+  Safety Alert) caps at 79, Red (a closure) at 65. A line is what the
+  inspector saw plus 'Corrected on site: ...' and "Repeat violation." from
+  the R column; the rule's text, '(R2)' counters, repeat-history sentences
+  and 'VCF:' requests never ship, nor a sentence that may name someone
+  (`_wda_clean`); the comment ships as inspector's notes without contact and
+  VCF sentences (`CUPHD_NOTE_BOILER_RE`). Routine Inspections only (Follow Up
+  Site Visit, Opening, Construction and the septic types ship nothing); the
+  Indiana name rules apply. Every run re-reads `CUPHD_REREAD_DAYS` (30): an
+  inspection is listed under its scheduled day and completed later.
+  Thirty-day live read (2026-12-22): 153 routine visits listed, 122 shipped,
+  1 unread; A 67, B 41, C 12, F 2; 3 Yellow placards. Tests:
+  `tests/test_champaign_il.py` (rows in the PDF reader's shape, made-up
+  places).
 - **Grundy County MO (Trenton) publishes a Google Doc per establishment;
   a critical paragraph is priority, a non-critical one core.**
   `fetch_grundy_mo` (`GRU_`, group 'Grundy County MO', slugs `grundymo` /
