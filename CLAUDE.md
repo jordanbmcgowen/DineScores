@@ -236,6 +236,9 @@ visits since July 2024, since 2026-12-21)
 and Perry County MO (Perryville, Altenburg, Frohna, McBride; the Health
 Department's report PDFs, read from their form fields, routine visits since
 2023, since 2026-12-22)
+and Grundy County MO (Trenton, Galt, Spickard, Laredo; the Health
+Department's Google Doc per establishment, routine visits since 2024,
+since 2026-12-22)
 and Mohave County AZ (Kingman, Lake Havasu City, Bullhead City, Fort
 Mohave, Golden Valley, Colorado City; the Department of Public Health's
 monthly rating lists, ratings only, since 2026-12-21)
@@ -6106,6 +6109,36 @@ read yet. The ones worth building next:
   A 36, B 35, C 16, F 14 (its inspectors cite a dozen items a visit: harsh,
   same rule as everywhere); 39 school kitchens. Tests:
   `tests/test_perry_mo.py` (made-up places).
+- **Grundy County MO (Trenton) publishes a Google Doc per establishment;
+  a critical paragraph is priority, a non-critical one core.**
+  `fetch_grundy_mo` (`GRU_`, group 'Grundy County MO', slugs `grundymo` /
+  `trentonmo`, Sundays, 2026-12-22) reads the Health Department's Food
+  Inspections page (grundycountyhealth.org/foodinspections, a Wix site whose
+  robots.txt allows all) for its links to Google Docs published to the web
+  (`docs.google.com/document/d/e/<id>/pub`; Google's robots.txt allows
+  /document with Crawl-delay 1, so one request a second), those under the
+  Schools heading tagged school. A doc is the place's name, its street (or
+  the name again: about a third print no street and ship with an empty
+  address, geocoded to the town if at all), then a table, a row per visit:
+  date ('6/1/26', '8/4/2025', a slip like '3/.3/25') and type, the critical
+  and the non-critical findings, a paragraph each in the inspector's words
+  ('Ice machine is dirty. Clean.'). Placeholder sentences ("No critical
+  violations noted", "approved to open", "All ... corrected") are dropped,
+  and a paragraph that starts with advice ('All surfaces must be ...',
+  'Discard', 'Repair') joins the finding before it. No score is published:
+  100 - 5 per critical paragraph - 1 per non-critical one
+  (`SOURCE_TIER_SCORE_SOURCES`). Routine visits and visits with a date and
+  no type ship; pre-opening visits and follow-ups ship nothing. The town is
+  Trenton unless the name or street names Galt, Spickard or Laredo. Fuel
+  and convenience stores, dollar stores, a furniture liquidator, a discount
+  store and a lemonade stand go by name; the North 65 Center (senior meals)
+  is tagged senior. Every run reads every doc (57, about a minute) and ships
+  visits since `GRU_REREAD_DAYS` (60) ago, from 2024. An unread doc holds
+  the window (`doc:<key>`); `GRU_UNREAD_ERROR_MIN` (8) turn the group red,
+  under `GRU_MIN_DOCS` (35) links raises. Local read (2026-12-22): 102
+  routine inspections, A 94, B 8; 36 school kitchen visits; 59 with no
+  street. Tests:
+  `tests/test_grundy_mo.py` (made-up places).
 - **Merced County CA ships the county's points; its server speaks one
   old cipher.** `fetch_merced` (`MERC_`, group 'Merced County CA', slug
   `merced`, Sundays, 2026-12-11) reads apps.co.merced.ca.us: FoodInspect.aspx

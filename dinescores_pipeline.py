@@ -56946,6 +56946,300 @@ def fetch_perry_mo(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── GRUNDY COUNTY MO (Grundy County Health Department's Google Docs) ──────
+# The Grundy County Health Department (Trenton, Galt, Spickard, Laredo)
+# lists its food establishments on a Wix page (grundycountyhealth.org/
+# foodinspections; robots.txt allows everything) under two headings,
+# Restaurants and Schools, each place a link to a Google Doc published to the
+# web (docs.google.com/document/d/e/<id>/pub; Google's robots.txt allows
+# /document, Crawl-delay 1). A doc is the place's name, its street (or the
+# name again), then a table, a row per visit: date and type ('Routine',
+# 'Pre-Opening', 'Follow-up', or none), the critical findings and the
+# non-critical findings, each a paragraph in the inspector's words ('Ice
+# machine is dirty. Clean.'), or 'No critical violations noted at time of
+# inspection.'. No score is published: each critical paragraph is a priority
+# violation and each non-critical one core, 100 - 5P - C. Routine visits and
+# visits with a date and no type ship; pre-opening visits and follow-ups
+# ('All critical violations have been corrected.') ship nothing.
+GRU_GROUP = 'Grundy County MO'
+GRU_SOURCE = 'Grundy County Health Department (MO)'
+GRU_LIST_URL = 'https://www.grundycountyhealth.org/foodinspections'
+GRU_DOC_RE = re.compile(r'href="(https://docs\.google\.com/document/d/e/[A-Za-z0-9_-]+/pub)"')
+GRU_SCHOOLS_RE = re.compile(r'>\s*Schools\s*<')
+GRU_HISTORY_START = '2024-01-01'
+GRU_REREAD_DAYS = 60
+GRU_TEST_WINDOW_DAYS = 365
+GRU_DELAY = float(os.environ.get('GRU_DELAY', '1.0'))
+GRU_TIMEOUT = 60
+GRU_TRIES = 3
+GRU_MIN_DOCS = 35
+GRU_UNREAD_ERROR_MIN = 8
+# The county's towns and their ZIPs; a place names its town in its name or
+# address, else it is in Trenton.
+GRU_TOWNS = {'galt': ('Galt', '64641'), 'spickard': ('Spickard', '64679'),
+             'laredo': ('Laredo', '64652')}
+GRU_TRENTON = ('Trenton', '64683')
+GRU_EXCLUDED_NAME_RE = re.compile(
+    r"Casey'?s|Fastgas|\bAmoco\b|Dollar (?:General|Tree)|^DG Market|Furniture|Liquidation|"
+    r"Discount Store|Lemonade|^Washington Street$", re.I)
+GRU_KINDS = {'north 65 center': 'senior'}
+GRU_NO_FINDING_RE = re.compile(
+    r'^(?:no (?:critical|non-critical|critical or non-critical) violations noted'
+    r'|(?:this (?:establishment|facility) is )?approved to open'
+    r'|(?:all )?(?:critical|non-critical)(?: and non-critical)? violations have been corrected)', re.I)
+GRU_CONTINUE_RE = re.compile(r'^(?:All|Store|Discard|Repair|Clean|Replace|Remove)\b')
+GRU_ROUTINE_RE = re.compile(r'^routine\b', re.I)
+
+
+class _GruBlocked(Exception):
+    pass
+
+
+def _gru_get(url):
+    last = None
+    for attempt in range(GRU_TRIES):
+        if attempt:
+            time.sleep(5 * attempt)
+        try:
+            r = requests.get(url, timeout=GRU_TIMEOUT, headers={'User-Agent': NOMINATIM_USER_AGENT})
+        except requests.RequestException as e:
+            last = e
+            continue
+        if r.status_code in (401, 403):
+            raise _GruBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 200 and r.text:
+            if GRU_DELAY:
+                time.sleep(GRU_DELAY)
+            return r.text
+        last = RuntimeError(f'HTTP {r.status_code}')
+    raise RuntimeError(f'{url[:80]}: {last}')
+
+
+def _gru_paragraphs(fragment):
+    out = []
+    for p in re.findall(r'<p\b[^>]*>(.*?)</p>', fragment or '', re.S):
+        t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', p)).replace('’', "'").replace('‘', "'")
+        t = ' '.join(t.replace('”', '"').replace('“', '"').split()).strip(' "')
+        t = re.sub(r'\s+([.,;:)])', r'\1', t)
+        if t:
+            out.append(t)
+    return out
+
+
+def _gru_links(page):
+    """[(doc url, is under the Schools heading)] in page order."""
+    m = GRU_SCHOOLS_RE.search(page or '')
+    cut = m.start() if m else len(page or '')
+    out, seen = [], set()
+    for d in GRU_DOC_RE.finditer(page or ''):
+        if d.group(1) in seen:
+            continue
+        seen.add(d.group(1))
+        out.append((d.group(1), d.start() > cut))
+    return out
+
+
+def _gru_day(raw):
+    s = re.sub(r'[^\d/]', '', raw or '')
+    m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})', s)
+    if not m:
+        return None
+    year = int(m.group(3))
+    year += 2000 if year < 100 else 0
+    try:
+        return datetime(year, int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return None
+
+
+def _gru_findings(paras):
+    """The cell's findings: placeholder sentences dropped, an advice paragraph
+    joined to the finding before it."""
+    out = []
+    for p in paras:
+        if GRU_NO_FINDING_RE.match(p):
+            continue
+        if out and GRU_CONTINUE_RE.match(p) and not out[-1].endswith(('Corrected.', 'Corrected')):
+            out[-1] = f'{out[-1]} {p}'
+            continue
+        out.append(p)
+    return out
+
+
+def _gru_doc(doc):
+    """(name, street, [(day or None, type, critical, non-critical)]);
+    ValueError when the doc does not read."""
+    i = (doc or '').find('doc-content')
+    j = (doc or '').find('<table', max(i, 0))
+    if i < 0 or j < 0:
+        raise ValueError('no table in the document')
+    head = _gru_paragraphs(doc[i:j])
+    if not head:
+        raise ValueError('no name above the table')
+    name = head[0]
+    street = head[1] if len(head) > 1 and re.match(r'\d', head[1]) else ''
+    visits = []
+    rows = re.findall(r'<tr\b[^>]*>(.*?)</tr>', doc[j:], re.S)
+    for row in rows[1:]:
+        cells = [_gru_paragraphs(c) for c in re.findall(r'<td\b[^>]*>(.*?)</td>', row, re.S)]
+        if not any(cells):
+            continue
+        if len(cells) < 3:
+            raise ValueError('a row without three cells')
+        first = cells[0]
+        day = _gru_day(first[0]) if first else None
+        vtype = ' '.join(first[1:]) if len(first) > 1 else ''
+        visits.append((day, vtype, _gru_findings(cells[1]), _gru_findings(cells[2]),
+                       first[0] if first else ''))
+    return name, street, visits
+
+
+def _gru_place(name, street, school):
+    """The establishment dict, or (None, why not shipped)."""
+    name = name.replace('’', "'").strip()
+    dept = ''
+    m = re.match(r'^(Hy-Vee)\s+(Kitchen)$', name, re.I)
+    if m:
+        name, dept = m.group(1), m.group(2).title()
+    name = re.sub(r'\s*\((?:Amoco)?$', '', name).strip()
+    kind = GRU_KINDS.get(name.lower()) or ('school' if school else institution_kind(name, '', 'MO'))
+    if not kind and (GRU_EXCLUDED_NAME_RE.search(name) or _vbh_name_out(name)
+                     or institution_excluded(name)):
+        return None, 'not a restaurant (by name)'
+    town = GRU_TRENTON
+    hay = f'{name} {street}'.lower()
+    for word, tz in GRU_TOWNS.items():
+        if re.search(rf'\b{word}\b', hay):
+            town = tz
+            break
+    street = re.sub(r',\s*(?:Galt|Spickard|Laredo|Trenton)\b.*$', '', street, flags=re.I).strip(' ,')
+    return {'name': name, 'address': street, 'city': town[0], 'zip': town[1], 'kind': kind,
+            'dept': dept}, None
+
+
+def _gru_record(est, url, day, vtype, crit, non, n=0):
+    """One routine visit's record, or None for another kind of visit."""
+    if vtype and not GRU_ROUTINE_RE.match(vtype):
+        return None
+    violations = [[classify_violation(t)[0], 'priority', t[:LINE_TEXT_MAX]] for t in dict.fromkeys(crit)]
+    violations += [[classify_violation(t)[0], 'core', t[:LINE_TEXT_MAX]] for t in dict.fromkeys(non)]
+    p = sum(1 for v in violations if v[1] == 'priority')
+    c = len(violations) - p
+    doc_key = hashlib.md5(url.encode()).hexdigest()[:10]
+    itype = 'Routine' + (f" ({est['dept']})" if est['dept'] else '')
+    rec = {
+        'name': est['name'], 'address': est['address'], 'city': est['city'], 'state': 'MO',
+        'zip': est['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': day,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * p - c),
+        'priority_violations': p,
+        'priority_foundation_violations': 0,
+        'core_violations': c,
+        'total_violations': len(violations),
+        'violations': violations,
+        'inspection_type': itype,
+        'results': '',
+        'source': GRU_SOURCE,
+        'source_url': url,
+        'source_id': f"gru_{doc_key}_{day.replace('-', '')}" + (f'_{n + 1}' if n else ''),
+        'metro': '',
+    }
+    if est['kind']:
+        rec['facility_kind'] = est['kind']
+    return rec
+
+
+def fetch_grundy_mo(since_date=None, limit=None, until_date=None):
+    """Grundy County MO: every routine visit in each establishment's Google Doc
+    (see the section comment)."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else None
+    if requested:
+        since = min(requested, (datetime.now() - timedelta(days=GRU_REREAD_DAYS)).strftime('%Y-%m-%d'))
+    elif limit:
+        since = (datetime.now() - timedelta(days=GRU_TEST_WINDOW_DAYS)).strftime('%Y-%m-%d')
+    else:
+        since = GRU_HISTORY_START
+    since = max(since, GRU_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {GRU_GROUP} data (since={since}"
+             + (f", until={until}" if until != '9999-12-31' else '') + f", limit={limit})")
+    if _past_deadline():
+        _set_group_status(GRU_GROUP, 'skipped', 'fetch deadline reached before the list was read')
+        return []
+    try:
+        listing = _gru_get(GRU_LIST_URL)
+    except _GruBlocked as e:
+        _set_group_status(GRU_GROUP, 'blocked', f'the list page was refused ({e})')
+        _hold_window_start(GRU_SOURCE, since, counted=False, key='blocked')
+        return []
+    links = _gru_links(listing)
+    if not limit and len(links) < GRU_MIN_DOCS:
+        raise RuntimeError(f'{GRU_GROUP}: only {len(links)} document links on the list (under {GRU_MIN_DOCS})')
+    if limit:
+        links = links[:max(10, limit)]
+    records, unread, skipped, newest, stopped, blocked = [], [], collections_Counter(), '', False, ''
+    used_ids = collections_Counter()
+    for url, school in links:
+        if _past_deadline():
+            stopped = True
+            break
+        key = hashlib.md5(url.encode()).hexdigest()[:10]
+        try:
+            doc = _gru_get(url)
+            name, street, visits = _gru_doc(doc)
+        except _GruBlocked as e:
+            blocked = str(e)
+            break
+        except (RuntimeError, ValueError) as e:
+            unread.append((key, str(e)))
+            continue
+        est, why = _gru_place(name, street, school)
+        if est is None:
+            skipped[why] += 1
+            continue
+        for day, vtype, crit, non, raw in visits:
+            if not day:
+                skipped['a visit whose date does not read'] += 1
+                continue
+            if day > today:
+                skipped['dated after today'] += 1
+                continue
+            newest = max(newest, day)
+            if not (since <= day <= until):
+                continue
+            rec = _gru_record(est, url, day, vtype, crit, non, used_ids[(key, day)])
+            if rec is None:
+                skipped[f"{vtype.lower() or 'untyped'} visit"] += 1
+                continue
+            used_ids[(key, day)] += 1
+            records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {GRU_GROUP}: skipped {dict(skipped)}")
+    if unread:
+        log.warning(f"  {GRU_GROUP}: {len(unread)} documents unread, e.g. {unread[0][1][:120]}")
+        for key, _err in unread:
+            _hold_window_start(GRU_SOURCE, since, key=f'doc:{key}')
+    if blocked:
+        _set_group_status(GRU_GROUP, 'blocked', f'a document was refused ({blocked}); '
+                                                f'{len(records)} inspections read before it')
+        _hold_window_start(GRU_SOURCE, since, counted=False, key='blocked')
+    elif stopped:
+        _set_group_status(GRU_GROUP, 'skipped', 'fetch deadline reached while the documents were read')
+        _hold_window_start(GRU_SOURCE, since, counted=False, key='deadline')
+    elif len(unread) >= GRU_UNREAD_ERROR_MIN:
+        _set_group_status(GRU_GROUP, 'error', f'{len(unread)} of {len(links)} documents unread ({unread[0][1][:100]})')
+    truncated = bool(limit) and len(records) > limit
+    if truncated:
+        records = records[-limit:]
+    elif until == '9999-12-31' and not (blocked or stopped):
+        _note_source_lag(GRU_GROUP, newest)
+    log.info(f"{GRU_GROUP}: {len(records)} inspections (site newest {newest or 'n/a'})")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -71502,7 +71796,8 @@ def main():
             (('polkmo', 'bolivarmo'), PLK_GROUP, fetch_polk_mo),
             (('lacledemo', 'lebanonmo'), LCL_GROUP, fetch_laclede_mo),
             (('stonemo', 'kimberlingcity'), STN_GROUP, fetch_stone_mo),
-    (('perrymo', 'perryville'), PRY_GROUP, fetch_perry_mo),
+            (('perrymo', 'perryville'), PRY_GROUP, fetch_perry_mo),
+            (('grundymo', 'trentonmo'), GRU_GROUP, fetch_grundy_mo),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
