@@ -56,9 +56,11 @@ def search(county_text, d1, d2, name):
 try:
     r = search('Alachua', '10/01/2026', '12/15/2026', 'fdacs_alachua_q4.html')
     ids = re.findall(r'VisitList\.aspx\?id=(\d+)', r.text)
-    SUMMARY.append(f'alachua q4 rows {len(ids)} pager {re.findall(r"Page\$\w+", r.text)[:8]}')
+    pager = re.findall(r'Page\$\w+', r.text)[:8]
+    SUMMARY.append(f'alachua q4 rows {len(ids)} pager {pager}')
     r = search('Miami-Dade', '12/01/2026', '12/02/2026', 'fdacs_dade_2d.html')
-    SUMMARY.append(f'dade 2 days rows {len(re.findall(r"VisitList", r.text))}')
+    n_dade = len(re.findall(r'VisitList', r.text))
+    SUMMARY.append(f'dade 2 days rows {n_dade}')
     for i, fid in enumerate(ids[:2]):
         v = keep(f'fdacs_visits_{fid}.html', S.get(ROOT + 'Visit/VisitList.aspx?id=' + fid, timeout=120, headers=HDR))
         links = [l.replace('&amp;', '&') for l in re.findall(r'href="([^"]+)"', v.text)
