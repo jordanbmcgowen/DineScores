@@ -1,0 +1,12 @@
+<!-- @dsCard group="Brand" height=96 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>BrandLockup</title></head>
+<body>
+<div id="root" class="ds-stage"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment, null, h(D.BrandLockup, { variant: 'pill' }), h(D.BrandLockup, { variant: 'shield' }), h(D.BrandLockup, { variant: 'page' }), h(D.BrandLockup, { variant: 'mark' }), h(D.BrandLockup, { variant: 'mark', size: 48 })));
+</script>
+</body>
+</html>

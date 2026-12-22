@@ -327,8 +327,11 @@ the owner). **Read it before front-end or wording work**: `list_artifacts`
 with type "Design System", then `read_file` on `project/README.md`,
 `project/brand/7-look-and-feel.md` (grades, color, type, space, layout),
 `project/brand/4-voice-and-tone.md` (words) and `project/tokens.json`;
-components are in `project/components/` (`window.DineScores`). A session
-with no artifact tools asks the owner rather than guessing a value.
+components are in `project/components/` (`window.DineScores`). **A copy of
+every file is in `docs/design-system/`** (owner, 2026-12-22: "save the
+design system into the public repo as well"; start at its `README.md`,
+`ABOUT.md` says what each part is), so a session with no artifact tools
+reads it there. Never guess a value.
 
 - **The book says how DineScores should be; where the site differs, the
   book wins.** Its section 8 (`project/brand/8-what-changes-from-the-site-today.md`)
@@ -347,9 +350,11 @@ with no artifact tools asks the owner rather than guessing a value.
   held to 3:1, the standard for a large bold letter, not 4.5:1 (owner,
   2026-12-22: an orange darkened to reach 4.5:1 read as "too close to the
   red"). B is the one fill with dark text. Teal belongs to the logo alone.
-- The book itself is changed in the artifact (`publish_files`, mode patch,
-  `project/design-system.json` last), never by a copy in this repository:
-  the repository is public and the book is the owner's private document.
+- The book is changed in the artifact (`publish_files`, mode patch,
+  `project/design-system.json` last) and `docs/design-system/` is brought
+  in step in the same piece of work (copy the changed `project/` files over
+  it; fonts and PNGs are not copied). The two must not differ; if they do,
+  the artifact is the newer one.
 
 ## Architecture
 

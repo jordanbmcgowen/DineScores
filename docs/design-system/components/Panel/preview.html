@@ -1,0 +1,12 @@
+<!-- @dsCard group="Restaurant card" height=150 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Panel</title></head>
+<body>
+<div id="root" class="ds-stage ds-stage--col" style="max-width:576px"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(D.Panel, { title: 'What they found', aside: 'Dec 3, 2026' }, h('p', { style: { margin: '8px 0 0', font: '400 16px/24px var(--font-sans)' } }, 'No violations cited on this visit.')));
+</script>
+</body>
+</html>

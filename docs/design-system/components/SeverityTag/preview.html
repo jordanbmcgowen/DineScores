@@ -1,0 +1,12 @@
+<!-- @dsCard group="Findings" height=64 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SeverityTag</title></head>
+<body>
+<div id="root" class="ds-stage ds-stage--surface" style="background:var(--surface)"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment, null, h(D.SeverityTag, { severity: 'CRITICAL' }), h(D.SeverityTag, { severity: 'WARNING' }), h(D.SeverityTag, { severity: 'INFO' })));
+</script>
+</body>
+</html>

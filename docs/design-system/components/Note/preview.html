@@ -1,0 +1,12 @@
+<!-- @dsCard group="Restaurant card" height=330 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Note</title></head>
+<body>
+<div id="root" style="max-width:576px;padding:16px"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { style: { borderRadius: 'var(--radius-2xl)', overflow: 'hidden', background: 'var(--page)' } }, h(D.CardHeader, { grade: 'A', buttons: false, name: 'Sunset Grill', address: '5300 Sunset Blvd, Los Angeles 90027', meta: 'Last scored Aug 14, 2026 · 6 inspections on file' }), h('div', { className: 'ds-overlap' }, h(D.Note, null, "This area's health department has published nothing newer than Sep 30, 2026, so a more recent visit may not show here yet."))));
+</script>
+</body>
+</html>

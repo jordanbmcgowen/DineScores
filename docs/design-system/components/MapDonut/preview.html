@@ -1,0 +1,12 @@
+<!-- @dsCard group="Map" height=110 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>MapDonut</title></head>
+<body>
+<div id="root" class="ds-stage ds-stage--map" style="min-height:78px"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment, null, h(D.MapDonut, { counts: { A: 9, B: 2, C: 1, F: 0 } }), h(D.MapDonut, { counts: { A: 30, B: 9, C: 4, F: 2 } }), h(D.MapDonut, { counts: { A: 160, B: 44, C: 18, F: 8 } }), h(D.MapDonut, { counts: { A: 980, B: 180, C: 52, F: 28 } }), h(D.MapDonut, { total: 14820, counts: { A: 11600, B: 2200, C: 640, F: 300 } })));
+</script>
+</body>
+</html>

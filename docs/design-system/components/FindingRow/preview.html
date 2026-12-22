@@ -1,0 +1,12 @@
+<!-- @dsCard group="Findings" height=342 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>FindingRow</title></head>
+<body>
+<div id="root" class="ds-stage ds-stage--col" style="max-width:576px"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(D.Panel, { title: 'What they found', aside: 'Dec 3, 2026' }, h('div', { className: 'ds-findings' }, h(D.FindingRow, { severity: 'CRITICAL', title: 'Raw chicken stored above ready-to-eat food', defaultExpanded: true, detail: 'Observed raw chicken on the top shelf of the walk-in cooler above containers of cut lettuce. Corrected on site: moved to the bottom shelf.' }), h(D.FindingRow, { severity: 'WARNING', title: 'Hand sink blocked by a mop bucket', detail: 'Hand sink at the prep line blocked by a mop bucket; staff could not reach it.' }), h(D.FindingRow, { severity: 'INFO', title: 'Floor tiles broken under the fryer', detail: 'Broken floor tiles under the fryer line. Repair.' }))));
+</script>
+</body>
+</html>

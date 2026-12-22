@@ -1,0 +1,16 @@
+<!-- @dsCard group="Actions" height=150 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Button</title></head>
+<body>
+<div class="ds-stage ds-stage--col">
+<div id="a" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
+<div id="b" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
+</div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('a')).render(h(React.Fragment, null, h(D.Button, { variant: 'primary' }, 'Open the map'), h(D.Button, { icon: 'directions' }, 'Directions'), h(D.Button, { variant: 'quiet' }, 'Try again'), h(D.Button, { icon: 'share', ariaLabel: 'Share' })));
+  ReactDOM.createRoot(document.getElementById('b')).render(h(React.Fragment, null, h(D.Button, { variant: 'primary', size: 'sm' }, 'Send'), h(D.Button, { size: 'sm', icon: 'alert' }, 'Alert'), h(D.Button, { variant: 'quiet', size: 'sm' }, 'Cancel'), h(D.Button, { variant: 'primary', disabled: true }, 'Sending')));
+</script>
+</body>
+</html>
