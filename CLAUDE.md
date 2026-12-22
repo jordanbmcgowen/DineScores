@@ -251,6 +251,14 @@ since 2026-12-21)
 and Summit County UT (Park City, Kamas, Coalville, Oakley, Wanship; the
 Health Department's inspection map layer, visits since 2025, since
 2026-12-21)
+and nineteen Illinois county health departments on CDP's inspection site
+(Springfield / Sangamon, Peoria, Bloomington-Normal / McLean, Madison and
+St. Clair counties by St. Louis (Edwardsville, Granite City, Alton,
+Belleville, O'Fallon), Pekin / Tazewell, Danville / Vermilion, Galesburg /
+Knox, Quincy / Adams, Morris / Grundy, Sterling / Whiteside, Dixon / Lee,
+Watseka / Iroquois, Lincoln / Logan, Taylorville / Christian, Carrollton /
+Greene, Petersburg / Menard, Mt. Sterling / Brown and the seven Southern
+Seven counties; routine visits, since 2026-12-22)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -1215,7 +1223,8 @@ people covered per unit of work:
   answers 404, so every US county name was tried as `<county>-<st>.` host
   and as a path, and every city over 25,000 people as a host. Live and
   not built: **Tazewell** county IL (newest report June 2026 on
-  2026-12-06) and **Idaho North Central District** (`il.../kankakee`,
+  2026-12-06; the county now files on CDP's Illinois site, read since
+  2026-12-22, as is Iroquois) and **Idaho North Central District** (`il.../kankakee`,
   `il.../tazewell`, `id.../idaho`: the older search.cfm template, Kankakee
   with scores), and the publicportals SPA tenants **Iroquois IL**, **Wabash IN**
   and **San Angelo TX**: all three stale (newest rows 2024-06, 2025-04,
@@ -6109,6 +6118,57 @@ read yet. The ones worth building next:
   A 36, B 35, C 16, F 14 (its inspectors cite a dozen items a visit: harsh,
   same rule as everywhere); 39 school kitchens. Tests:
   `tests/test_perry_mo.py` (made-up places).
+- **Nineteen Illinois health departments publish on CDP's Illinois site;
+  a visit ships only when its cited lines number the row's counts.**
+  `fetch_illinois_cdp` (`ILC_`, group 'Illinois counties (CDP)', slugs
+  `ilcdp` / `illinoiscounties` / `springfieldil` / `peoriail`, Thursdays,
+  2026-12-22) reads public.cdpehs.com/ILENVPBL (no robots.txt), North
+  Carolina's CDP application: one table per department, named by an opaque
+  page token (`ILC_DEPTS`; the site lists no tenants, the tokens were found
+  by search: a department that moves to the site needs its token added), a
+  date-filter search postback, 100 rows a page. A row is the date, the
+  establishment number and name, the address ('street', 'TOWN IL ZIP'), the
+  inspection type and the establishment type (Lee County prints no
+  inspection type: every visit there counts), the inspector (never read)
+  and three counts: repeat violations, risk factor items (1-29) and good
+  retail practices (30 up, with Illinois's 57 food handler training, 58
+  allergen training, 59 allergen notice). The row's Details postback answers
+  a 302 to ShowViolationTablePage.aspx?ESTABLISHMENT=..&VIOLATION_INSPECTION=..,
+  which reads with no session and is the official record link: the
+  inspector's general comments and each cited line (form item, the item's
+  title, the comment: the Food Code section, the inspector's words, often
+  the rule's text and the advice). A visit is read only when its date and
+  name are the row's and its lines (or distinct items) number the two counts
+  (every sampled visit did; departments count either way), else it is
+  dropped and held. No score is published: each form item once at its most
+  severe line, 100 - 5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES` by family:
+  `_healthspace_source` in `jev_reader` also takes `ILC_SOURCES`); the tier
+  is Sangamon's printed '[P]' / '[Pf]' / '[C]', else the Food Code's for the
+  section cited (`_pa_code_tier`), else the item's usual tier (plumbing core
+  unless the words name backflow; 57-59 core). A line is what the inspector
+  saw (`_nc_comment` cuts the citation, the rule's text and the advice;
+  'Reference 3-501.18' and 'FIRST REPEAT' marks go, the latter as "Repeat
+  violation."), else the instructions, else the item's title (pest and
+  sewage items in the registered wording), and a sentence that may name
+  someone never ships (`_wda_clean`). The general comments ship as
+  inspector's notes without the departments' standard sentences
+  (`ILC_NOTE_BOILER_RE`: Smoke-Free Illinois, Whiteside's structural-item
+  note, Adams's repeated-violation notice, correction contacts). Routine
+  visits only (`ILC_ROUTINE_RE`: Routine, Regular, Sangamon's Original,
+  Christian's Routine 2-4, routine visits joined with a complaint or a
+  re-inspection); mobile, temporary, seasonal, concession, vending, cottage,
+  market, pantry, lodging and prepackaged-only types ship nothing, church and
+  not-for-profit types only when the name names a kind, the Indiana name
+  rules (`_vbh_name_out`: fuel and convenience chains, liquor and dollar
+  stores, halls) apply to every row, and an address outside Illinois or a
+  P.O. box ships nothing. Each department is its own source label
+  (department + ' (IL)'); every run re-reads `ILC_REREAD_DAYS` (30). Test
+  run (2026-11-22 to 12-22, six departments): 418 routine inspections, none
+  unread; Sangamon A 94, B 25, C 8, F 1; Madison A 140, B 7, C 1; Whiteside
+  (its inspectors cite many items) A 21, B 3, C 11, F 8. Tazewell, Iroquois
+  and Champaign's Tyler sites are stale; Tazewell and Iroquois are read here.
+  Tests: `tests/test_illinois_cdp.py` (pages built in the site's markup,
+  made-up places).
 - **Grundy County MO (Trenton) publishes a Google Doc per establishment;
   a critical paragraph is priority, a non-critical one core.**
   `fetch_grundy_mo` (`GRU_`, group 'Grundy County MO', slugs `grundymo` /

@@ -172,7 +172,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Allegheny County / Pittsburgh PA | Placards only (WPRDC), no score or lines, last updated 2026-08. | 2026-12-03 | 2027-03-03 |
 | Allen County IN (Fort Wayne) | Cloudflare 403. | 2026-12-03 | 2027-03-03 |
 | Champaign IL, Howard County IN, Bucks County PA, Sussex County NJ | Tyler tenants with nothing recent. | 2026-11-30 | 2027-05-30 |
-| Tazewell IL, Iroquois IL, Wabash IN | Tyler tenants stale (newest rows 2024 to mid-2026). San Angelo's Tyler tenant is stale too, but the city's own grade list ships (below). | 2026-12-06 | 2027-03-06 |
+| Wabash IN | Tyler tenant stale (newest rows 2024 to mid-2026). San Angelo's Tyler tenant is stale too, but the city's own grade list ships (below); Tazewell and Iroquois IL moved to CDP's Illinois site and ship (below). | 2026-12-22 | 2027-03-06 |
 | Nebraska statewide (Tyler shell) | Search answers 500 / no rows. | 2026-12-03 | 2027-03-03 |
 | Fargo, Bismarck ND | Nothing readable online. | 2026-12-03 | 2027-06-03 |
 | Florida schools, bars, care homes (Department of Health food hygiene) | The DOH inspection search is a Caspio embed whose host's robots.txt disallows every robot (not read, as with other hosts that ask robots to stay out); it shows results with no score either. Florida's restaurants ship from DBPR. | 2026-12-12 | 2027-06-12 |
@@ -281,3 +281,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Tooele County UT | 2026-12-21 | The Health Department's CDP lookup; critical counts per visit, lines by section. |
 | Summit County UT (Park City) | 2026-12-21 | The Health Department's inspection map layer: score and cited sections per inspection. |
 | Grundy County MO (Trenton) | 2026-12-22 | A Google Doc per establishment, linked from the Health Department's Wix page. |
+| Nineteen Illinois county health departments (Springfield, Peoria, Bloomington-Normal, Madison and St. Clair counties, Pekin, Danville, Galesburg, Quincy, Morris, Sterling, Dixon and more) | 2026-12-22 | CDP's Illinois public site (public.cdpehs.com/ILENVPBL), North Carolina's application: a date-filtered table per department and a details page per visit with every cited line. The site lists no tenants; each department's page token was found by search. |

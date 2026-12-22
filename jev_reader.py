@@ -2421,9 +2421,12 @@ def _mhd_form_tier_jurisdictions():
 
 def _healthspace_source(source):
     """The Wisconsin HealthSpace departments (one source label each, from
-    the pipeline's HSP_CLIENTS): no score published, risk computed from the
-    tier each department states on a line, so never re-tiered."""
-    return source in _pipeline().HSP_SOURCES
+    the pipeline's HSP_CLIENTS) and the Illinois departments on CDP's site
+    (ILC_DEPTS): no score published, risk computed from the tier each line
+    carries (the department's own, the Food Code section's or the form
+    item's), so never re-tiered."""
+    dp = _pipeline()
+    return source in dp.HSP_SOURCES or source in dp.ILC_SOURCES
 
 
 def score_policy(source, original_score=None):

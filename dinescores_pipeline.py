@@ -57240,6 +57240,600 @@ def fetch_grundy_mo(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── ILLINOIS COUNTY HEALTH DEPARTMENTS (CDP's Illinois public site) ────────
+# Nineteen Illinois local health departments file their food inspections in
+# Custom Data Processing's system, published at public.cdpehs.com/ILENVPBL
+# (found 2026-12-22: Sangamon, Peoria, McLean, Madison, St. Clair, Tazewell,
+# Vermilion, Knox, Adams, Grundy, Whiteside, Lee, Southern Seven, Iroquois,
+# Logan, Christian, Greene, Menard and Brown; the site has no robots.txt and
+# no list of its tenants, so each is named by its page's token). The site is
+# North Carolina's CDP application: one ASP.NET table per department,
+# filtered by inspection date (a search postback), 100 rows a page, each row
+# the inspection's date, establishment number and name, address, inspection
+# type and establishment type, the inspector (never read) and three counts:
+# repeat violations, risk factor items (form items 1-29) and good retail
+# practice items (30 up). Each row's "Details" postback answers a 302 to
+# ShowViolationTablePage.aspx?ESTABLISHMENT=..&VIOLATION_INSPECTION=.., which
+# reads without a session and is the official record link: the inspector's
+# general comments and one row per cited item (the Illinois form: the 2017
+# FDA form's 56 items plus 57 food handler training, 58 allergen training
+# for the CFPM, 59 the allergen notice), the item's title and the comment
+# (the Food Code section, the inspector's words, often the rule's text and
+# the department's advice). A visit is read only when its date and name are
+# the row's and its cited lines (or distinct items) number the row's two
+# counts (every sampled report did), else it is dropped and held. No score is
+# published: each form item once at its most severe line, 100 - 5P - 2PF - C,
+# the tier being the one Sangamon prints ('[P]', '[Pf]', '[C]'), else the Food
+# Code's for the section cited, else the item's usual tier (plumbing core
+# unless the words name backflow; 57-59 core). The line is what the inspector
+# saw (`_nc_comment`: the citation, rule text and advice cut), else the
+# instructions, else the item's title (the pest and sewage items in the
+# registered wording); a sentence that may name someone never ships
+# (`_wda_clean`). The general comments ship as inspector's notes without the
+# departments' standard sentences. Routine visits only: 'Routine', 'Regular',
+# 'Original' (Sangamon), 'Routine 2-4' (Christian) and routine visits joined
+# with a complaint or a re-inspection; Lee County prints no inspection type
+# and every visit there counts. Follow-ups, re-inspections, complaints,
+# openings and fee visits ship nothing. Establishment types differ per
+# department; mobile, temporary, seasonal, concession, vending, cottage food,
+# market, pantry, lodging and prepackaged-only types ship nothing, church and
+# not-for-profit types only when the name names a kind, and the Indiana name
+# rules (`_vbh_name_out`: fuel and convenience chains, liquor and dollar
+# stores, halls) apply to every row. Each department is its own source label
+# (department + ' (IL)'). The window starts at since_date, never later than
+# ILC_REREAD_DAYS ago (inspections are entered days to weeks late).
+ILC_HOST = 'https://public.cdpehs.com'
+ILC_URL = ILC_HOST + '/ILENVPBL/ESTABLISHMENT/ShowESTABLISHMENTTablePage.aspx?ESTTST_CTY='
+ILC_GROUP = 'Illinois counties (CDP)'
+ILC_SOURCE_SUFFIX = ' (IL)'
+ILC_PAGE = 'ctl00$PageContent$'
+ILC_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+ILC_DEPTS = {
+    # page token (url-decoded): department
+    'sJRNEgWYzzs=': 'Sangamon County Department of Public Health',
+    'asgGk3ztR6c=': 'Peoria City/County Health Department',
+    'a0ov9k8JLuw=': 'McLean County Health Department',
+    '+/DlrHDHYEY=': 'Madison County Health Department',
+    'E+cnA1lR4lg=': 'St. Clair County Health Department',
+    'MA1VGc3/VuQ=': 'Tazewell County Health Department',
+    '8vOeKKLxPNs=': 'Vermilion County Health Department',
+    'j2Q0x75oioQ=': 'Knox County Health Department',
+    'fD2Y9yV2DFs=': 'Adams County Health Department',
+    'KHjkrHZgzOA=': 'Grundy County Health Department',
+    'CgZaukZQ3Fo=': 'Whiteside County Health Department',
+    '773duOBtqQU=': 'Lee County Health Department',
+    'nh2hEeOWYrU=': 'Southern Seven Health Department',
+    'xJQhfQIAZPA=': 'Iroquois County Public Health Department',
+    '/aDA3o5CzWI=': 'Logan County Department of Public Health',
+    'tMFw8hgrsgs=': 'Christian County Health Department',
+    'j38yhi+NGbU=': 'Greene County Health Department',
+    'DY+9na33l1Y=': 'Menard County Health Department',
+    'RC+d9B2JWzo=': 'Brown County Health Department',
+}
+ILC_SOURCES = frozenset(d + ILC_SOURCE_SUFFIX for d in ILC_DEPTS.values())
+ILC_TEST_DEPTS = ('DY+9na33l1Y=', 'RC+d9B2JWzo=')         # Menard, Brown: a few rows a month
+ILC_REREAD_DAYS = 30
+ILC_HISTORY_DAYS = 400
+ILC_TEST_WINDOW_DAYS = 30
+ILC_PAGE_SIZE = 100
+ILC_DELAY = 0.5
+ILC_TIMEOUT = 180
+ILC_TRIES = 3
+ILC_WORKERS = 4                     # departments at a time
+ILC_DETAIL_WORKERS = 3              # reports at a time within a department
+ILC_UNREAD_ERROR_MIN = 20
+ILC_ROW_SPLIT_RE = re.compile(r'id="ctl00_PageContent_VW_PUBLIC_ESTINSPTableControlRepeater_(ctl\d+)_col')
+ILC_PLAIN_TD_RE = re.compile(r'<td class="ttc" style="text-align:left;">(.*?)</td>', re.S)
+ILC_COUNT_TD_RE = re.compile(r'_(Repeat|Risk|GoodRetail)Td" class="ttc"[^>]*>(.*?)</td>', re.S)
+ILC_DETAIL_PATH_RE = re.compile(
+    r'^/ILENVPBL/ESTABLISHMENT/ShowViolationTablePage\.aspx\?ESTABLISHMENT=(\d+)&ESTTST_CTY=[^&]+'
+    r'&VIOLATION_INSPECTION=(\d+)&INSPECTION_NN=\d+$', re.I)
+ILC_CITY_RE = re.compile(r'^(.*?)\s+([A-Z]{2})\s+(\d{5})(?:-?\d{4})?$')
+ILC_VROW_SPLIT_RE = re.compile(r'<tr id="ctl00_PageContent_VW_INSP_VIOLTableControlRepeater_ctl\d+_\w+">')
+ILC_ROUTINE_RE = re.compile(r'^(?:regular\s*/\s*)?(?:routine|regular|original)\b', re.I)
+ILC_SKIP_TYPE_RE = re.compile(
+    r'mobile|food truck|\btruck\b|temporary|seasonal|concession|vending|\bvendor\b|cottage|market \(eggs|'
+    r'farmers?\s*market|river ?front market|pantr|soup kitchen|\bcamp|bed\s*(?:and|&|/)\s*b|\bb&b\b|lodging|'
+    r'hotel|motel|kiosk|shaved ice|tropical sno|snack stand|meat broker|exempt|pre-?packaged|without food|'
+    r'with ?out\b|/nf\b|pharmacy|retail ice|sports center|^catering$|after school|catered-serving|'
+    r'hunting lodge|ice cream truck|\bgaming\b', re.I)
+ILC_KIND_ONLY_TYPE_RE = re.compile(r'church|not[- ]for[- ]profit|\bnfp\b|n-f-p|government owned', re.I)
+ILC_TYPE_KINDS = (
+    (re.compile(r'school', re.I), 'school'),
+    (re.compile(r'day ?care|preschool|child', re.I), 'childcare'),
+    (re.compile(r'hospital', re.I), 'hospital'),
+    (re.compile(r'nursing|long[- ]?term|\bltc\b|assisted|retirement|institution|healthcare|adult nursing', re.I), 'care'),
+    (re.compile(r'senior|adult food program|meal site', re.I), 'senior'),
+)
+ILC_TIER_MARK_RE = re.compile(r'\[\s*(P|Pf|PF|C)\s*\]')
+# 'FIRST REPEAT', '1ST REPEAT:', 'THIRD REPEAT -': the department's repeat mark
+# 'Reference 3-602.12.', 'Ref: 4-601.11', 'sections of 3-501.17': the words that
+# point at a citation, cut with it
+ILC_SECTIONS_OF_RE = re.compile(r'\bapplicable sections? of\s*\d\s?[-.]\s?\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,4}\))*', re.I)
+ILC_REFERENCE_RE = re.compile(r'\b(?:Reference|Ref\.?|see section)\s*:?\s*'
+                              r'(?=\d\s?[-.]\s?\d{3}\.\d)', re.I)
+ILC_REPEAT_RE = re.compile(r'\b(?:FIRST|SECOND|THIRD|FOURTH|FIFTH|\d+(?:ST|ND|RD|TH))\s+REPEAT\b\s*[:.\-]?\s*', re.I)
+ILC_TIER_WORDS = {'p': 'priority', 'pf': 'priority_foundation', 'c': 'core'}
+ILC_ITEM_TITLES = NC_ITEM_TITLES
+ILC_OWN_ITEMS = {57: 'core', 58: 'core', 59: 'core'}     # Illinois: food handler and allergen training, allergen notice
+ILC_NOTE_BOILER_RE = re.compile(
+    r'Smoke[- ]free Illinois[^.]*(?:\.|$)|AS OF JANUARY 1, 2008[^.]*\.|Note: Structural, non-critical violations[^.]*\.'
+    r'(?:\s*If the violation[^.]*\.)?(?:\s*However[^.]*\.)?|\*{3}What.s new for \d{4}\?.*$'
+    r'|NOTICE OF REPEATED VIOLATION INSPECTION PROCEDURE.*$|Corrections can be sent to.*$'
+    r'|(?:Inspection )?report written by[^.]*\.?|PIC.?s signature is on paper report only\.?'
+    r'|This is a supplementary electronic copy of the paper report[^.]*\.|Permit posted in public view'
+    r'|Documentation verifying a sufficient corrective action.*$', re.I | re.S)
+
+
+class _IlcUnread(Exception):
+    pass
+
+
+class _IlcBlocked(Exception):
+    pass
+
+
+def _ilc_cell(x):
+    """The lines of one table cell."""
+    x = re.sub(r'<br\s*/?>', '\n', x or '')
+    x = html_lib.unescape(re.sub(r'<[^>]+>', ' ', x)).replace('\xa0', ' ')
+    return [' '.join(line.split()) for line in x.split('\n') if line.strip()]
+
+
+def _ilc_int(s):
+    s = (s or '').strip()
+    return int(s) if s.isdigit() else 0
+
+
+def _ilc_rows(page):
+    """[{'ctl', 'date', 'number', 'name', 'street', 'city', 'state', 'zip',
+    'itype', 'etype', 'counts'}] of one table page; the inspector cell (an
+    id'd cell) is never read. A row whose cells do not read is returned with
+    'bad' set."""
+    order, segs = [], {}
+    parts = ILC_ROW_SPLIT_RE.split(page)
+    for i in range(1, len(parts), 2):
+        ctl, seg = parts[i], parts[i + 1]
+        if ctl not in segs:
+            order.append(ctl)
+            segs[ctl] = ''
+        segs[ctl] += seg
+    typed = 'INSP_TYPELabel' in page
+    rows = []
+    for ctl in order:
+        seg = segs[ctl]
+        cells = [_ilc_cell(c) for c in ILC_PLAIN_TD_RE.findall(seg)]
+        counts = {k: _ilc_int((_ilc_cell(v) or [''])[0]) for k, v in ILC_COUNT_TD_RE.findall(seg)}
+        row = {'ctl': ctl, 'bad': '', 'counts': counts if len(counts) == 3 else None,
+               'details': 'ViewDetailsButton' in seg}
+        if len(cells) < 4 or not cells[0] or len(cells[1]) < 2:
+            row['bad'] = 'a row whose cells do not read'
+            rows.append(row)
+            continue
+        try:
+            row['date'] = datetime.strptime(cells[0][0], '%m/%d/%Y').strftime('%Y-%m-%d')
+        except ValueError:
+            row['bad'] = 'a row whose date does not read'
+            rows.append(row)
+            continue
+        row['number'], row['name'] = cells[1][0], ' '.join(cells[1][1:])
+        addr, types = cells[-2], cells[-1]
+        m = ILC_CITY_RE.match(addr[-1]) if addr else None
+        row['street'] = ' '.join(addr[:-1]) if m else ' '.join(addr)
+        row['city'], row['state'], row['zip'] = (m.group(1), m.group(2), m.group(3)) if m else ('', '', '')
+        if typed:
+            row['itype'] = types[0] if types else ''
+            row['etype'] = types[1] if len(types) > 1 else ''
+        else:
+            row['itype'], row['etype'] = '', types[0] if types else ''
+        rows.append(row)
+    return rows
+
+
+class _IlcTable:
+    """One department's table filtered to [start, end], 100 rows a page, and
+    each row's 'Details' postback (a 302 to the report's own address)."""
+
+    def __init__(self, token, start, end):
+        self.url = ILC_URL + requests.utils.quote(token, safe='')
+        self.a = datetime.strptime(start, '%Y-%m-%d').strftime('%m/%d/%Y')
+        self.b = datetime.strptime(end, '%Y-%m-%d').strftime('%m/%d/%Y')
+        self.s = requests.Session()
+        self.s.headers.update({'User-Agent': ILC_UA})
+        self.page, self.number, self.pages, self.total = '', 0, 0, 0
+        self.lock = threading.Lock()
+
+    def _form(self, extra):
+        form = _pa_hidden(self.page)
+        form.update({ILC_PAGE + 'INSPECTION_DATEFromFilter': self.a, ILC_PAGE + 'INSPECTION_DATEToFilter': self.b})
+        if self.number:
+            form.update({ILC_PAGE + 'Pagination$_PageSize': str(ILC_PAGE_SIZE),
+                         ILC_PAGE + 'Pagination$_CurrentPage': str(self.number)})
+        form.update(extra)
+        return form
+
+    def _post(self, extra):
+        last = ''
+        for attempt in range(ILC_TRIES):
+            if attempt:
+                time.sleep(5 * attempt)
+            time.sleep(ILC_DELAY)
+            try:
+                r = self.s.post(self.url, data=self._form(extra), timeout=ILC_TIMEOUT)
+            except requests.RequestException as e:
+                last = type(e).__name__
+                continue
+            if r.status_code in (401, 403):
+                raise _IlcBlocked(f'HTTP {r.status_code}')
+            if r.status_code == 200 and 'VW_PUBLIC_ESTINSPTableControl' in r.text:
+                return r.text
+            last = f'HTTP {r.status_code} on a table postback'
+        raise _IlcUnread(last or 'no answer')
+
+    def _counts(self):
+        cur = re.search(r'name="ctl00\$PageContent\$Pagination\$_CurrentPage" type="text" value="(\d+)"', self.page)
+        tot = re.search(r'_TotalItems">\s*(\d+)', self.page)
+        pages = re.search(r'_TotalPages">\s*(\d+)', self.page)
+        size = re.search(r'name="ctl00\$PageContent\$Pagination\$_PageSize" type="text" value="(\d+)"', self.page)
+        if not (cur and tot and pages and size) or int(size.group(1)) != ILC_PAGE_SIZE:
+            raise _IlcUnread('the inspection table pager changed')
+        return int(cur.group(1)), int(tot.group(1)), int(pages.group(1))
+
+    def open(self):
+        try:
+            r = self.s.get(self.url, timeout=ILC_TIMEOUT)
+        except requests.RequestException as e:
+            raise _IlcUnread(type(e).__name__)
+        if r.status_code in (401, 403):
+            raise _IlcBlocked(f'HTTP {r.status_code}')
+        if r.status_code != 200 or 'SearchButton1' not in r.text:
+            raise _IlcUnread(f'HTTP {r.status_code} on the department page')
+        self.page = r.text
+        self.page = self._post({'__EVENTTARGET': ILC_PAGE + 'SearchButton1$_Button', '__EVENTARGUMENT': ''})
+        self.number = 1
+        self.page = self._post({'__EVENTTARGET': ILC_PAGE + 'Pagination$_PageSizeButton', '__EVENTARGUMENT': ''})
+        cur, self.total, self.pages = self._counts()
+        if cur != 1:
+            raise _IlcUnread('the inspection table did not open on page 1')
+
+    def next(self):
+        """Move to the next page; False after the last."""
+        if self.number >= self.pages:
+            return False
+        page = self._post({ILC_PAGE + 'Pagination$_NextPage.x': '5', ILC_PAGE + 'Pagination$_NextPage.y': '5'})
+        prev, self.page = self.page, page
+        cur, _, _ = self._counts()
+        if cur != self.number + 1:
+            self.page = prev
+            raise _IlcUnread(f'the next page answered page {cur}, not {self.number + 1}')
+        self.number = cur
+        return True
+
+    def report_url(self, ctl):
+        form = self._form({'__EVENTTARGET': ILC_PAGE + f'VW_PUBLIC_ESTINSPTableControlRepeater${ctl}$ViewDetailsButton',
+                           '__EVENTARGUMENT': ''})
+        time.sleep(ILC_DELAY)
+        r = self.s.post(self.url, data=form, timeout=ILC_TIMEOUT, allow_redirects=False)
+        loc = r.headers.get('location') or ''
+        if r.status_code != 302 or not ILC_DETAIL_PATH_RE.match(loc):
+            raise requests.RequestException(f'HTTP {r.status_code} on a Details postback')
+        return loc
+
+
+def _ilc_report(page):
+    """{'name', 'date', 'comments', 'rows': [(item, title, comment)]} of one
+    details page, or None when it is not one."""
+    i = page.find('Establishment and Inspection Information')
+    j = page.find('Violations for this Inspection')
+    if i < 0 or j < i:
+        return None
+    head = page[i:j]
+    name = re.search(r'>Name</td>.*?<td class="dfv">([^<]*)</td>', head, re.S)
+    date = re.search(r'>Inspection Date</td>\s*<td class="dfv">([^<]*)</td>', head)
+    comm = re.search(r'>Comments</td>\s*<td class="dfv"[^>]*>(.*?)</td>', head, re.S)
+    if not (name and date):
+        return None
+    try:
+        day = datetime.strptime(date.group(1).strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return None
+    rows = []
+    body = page[j:]
+    end = body.find('VW_INSP_VIOLTableControl_PostbackTracker')
+    chunks = ILC_VROW_SPLIT_RE.split(body[:end if end > 0 else len(body)])[1:]
+    for chunk in chunks:
+        cells = re.split(r'<td class="ttc"', chunk)[1:]
+        if len(cells) < 3:
+            return None
+        texts = []
+        for c in cells[:3]:
+            c = c.split('>', 1)[1] if '>' in c else c
+            c = re.sub(r'</td>\s*</tr>\s*(?:</table>.*)?$', '', c.strip(), flags=re.S)
+            texts.append(' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', c)).replace('\xa0', ' ').split()))
+        if not texts[0].isdigit():
+            return None
+        rows.append((int(texts[0]), texts[1], texts[2]))
+    return {'name': ' '.join(html_lib.unescape(name.group(1)).split()).upper(), 'date': day,
+            'comments': ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', comm.group(1))).split()) if comm else '',
+            'rows': rows}
+
+
+def _ilc_counts_match(rows, counts):
+    """True when the cited lines (or distinct items) number the row's risk
+    factor and good retail practice counts."""
+    if counts is None:
+        return True
+    rf = [item for item, _, _ in rows if item <= 29]
+    gr = [item for item, _, _ in rows if item > 29]
+    return (counts['Risk'] in (len(rf), len(set(rf)))) and (counts['GoodRetail'] in (len(gr), len(set(gr))))
+
+
+def _ilc_line(item, title, comment):
+    """[category, tier, text] for one cited item (see the section comment)."""
+    c = re.sub(r'^\s*%d\b\s*[-.:)]?\s*' % item, '', comment or '')
+    repeat = bool(ILC_REPEAT_RE.search(c))
+    c = ILC_REPEAT_RE.sub(' ', c)
+    c = ILC_SECTIONS_OF_RE.sub('the Food Code', c)
+    c = ILC_REFERENCE_RE.sub(' ', c)
+    marks = [ILC_TIER_WORDS[m.lower()] for m in ILC_TIER_MARK_RE.findall(c)]
+    c = ILC_TIER_MARK_RE.sub(' ', c)
+    seen, imperatives, notes, _tiers, sections = _nc_comment(c)
+    if seen:
+        text = _nc_join(seen + notes)
+    elif item in ILC_ITEM_TITLES:
+        text = ILC_ITEM_TITLES[item]
+    elif imperatives:
+        text = _nc_join(imperatives + notes)
+    else:
+        text = ''
+    if text and text != ILC_ITEM_TITLES.get(item):
+        text, _ = _wda_clean(text)
+    if not text:
+        text = ILC_ITEM_TITLES.get(item) or ' '.join((title or '').split()) or f'Item {item}'
+    if repeat:
+        text = _nc_join([text, 'Repeat violation'])
+    cat, kw_tier, _ = classify_violation(text)
+    tier = max(marks, key=_NC_TIER_RANK.get) if marks else None
+    if not tier and sections:
+        m = NC_SECTION_RE.match(sections[0])
+        tier = _pa_code_tier(f'{m.group(1)}-{m.group(2)}.{m.group(3)}' + (f'({m.group(4)})' if m.group(4) else ''))
+    if not tier:
+        tier = ILC_OWN_ITEMS.get(item) or CO_ITEM_TIERS.get(item) or FDA_FORM_EXTRA_TIERS.get(item)
+        if item == NC_PLUMBING_ITEM and tier and not PHL_BACKFLOW_RE.search(text):
+            tier = 'core'
+    return [cat, tier or kw_tier, text[:LINE_TEXT_MAX]]
+
+
+def _ilc_kind(name, etype):
+    kind = institution_kind(name, '', 'IL')
+    if kind:
+        return kind
+    for rx, k in ILC_TYPE_KINDS:
+        if rx.search(etype or ''):
+            return k
+    return ''
+
+
+def _ilc_scope(row):
+    """(ship name, kind) of a listed row in scope, or (None, why)."""
+    etype = row.get('etype') or ''
+    if row['itype'] and not ILC_ROUTINE_RE.match(row['itype']):
+        return None, 'not a routine visit'
+    if ILC_SKIP_TYPE_RE.search(etype):
+        return None, f'establishment type {etype}'
+    if row['state'] != 'IL':
+        return None, 'an address outside Illinois'
+    if not re.match(r'\s*\d', row['street'] or '') or re.match(r'\s*P\.?\s*O\.?\s*Box', row['street'] or '', re.I):
+        return None, 'no street address'
+    why = _vbh_name_out(row['name'])
+    if why:
+        return None, why
+    name = _vbh_ship_name(row['name'])
+    kind = _ilc_kind(name, etype)
+    if ILC_KIND_ONLY_TYPE_RE.search(etype) and not institution_kind(name, '', 'IL'):
+        return None, 'a church or not-for-profit that names no school, hospital or care home'
+    return name, kind
+
+
+def _ilc_record(row, dept, name, kind, loc, insp_id, report):
+    source = dept + ILC_SOURCE_SUFFIX
+    lines = [_ilc_line(item, title, comment) for item, title, comment in report['rows']]
+    rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+    items = {}
+    for (item, _, _), (_, tier, _) in zip(report['rows'], lines):
+        if rank.get(tier, 1) > rank.get(items.get(item), 0):
+            items[item] = tier
+    points = {'priority': 5, 'priority_foundation': 2, 'core': 1}
+    risk = max(0, 100 - sum(points.get(t, 1) for t in items.values()))
+    notes = []
+    if report['comments']:
+        text, _ = _wda_clean(ILC_NOTE_BOILER_RE.sub(' ', report['comments']), note=True)
+        notes = note_lines([text])
+    violations = lines + notes
+    street = _dvs_case(row['street']) if not re.search(r'[a-z]', row['street']) else row['street']
+    city = _dvs_case(row['city']) if not re.search(r'[a-z]', row['city']) else row['city']
+    rec = {
+        'name': name, 'address': street, 'city': city, 'state': 'IL', 'zip': row['zip'],
+        'latitude': None, 'longitude': None,
+        'inspection_date': row['date'],
+        'original_score': None,
+        'risk_score': risk,
+        'priority_violations': sum(1 for v in lines if v[1] == 'priority'),
+        'priority_foundation_violations': sum(1 for v in lines if v[1] == 'priority_foundation'),
+        'core_violations': sum(1 for v in lines if v[1] == 'core'),
+        'total_violations': len(lines),
+        'violations': violations,
+        'inspection_type': 'Routine',
+        'results': '',
+        'source': source,
+        'source_url': ILC_HOST + loc,
+        'source_id': f'ilc_{insp_id}',
+        'metro': '',
+        'facility_type': row.get('etype') or '',
+    }
+    if kind:
+        rec['facility_kind'] = kind
+    return rec
+
+
+def _ilc_read(table, row, dept, name, kind, viewer):
+    """(record, None) or (None, why) for one listed routine visit."""
+    why = 'not read'
+    for attempt in range(ILC_TRIES):
+        if attempt:
+            time.sleep(4 * attempt)
+        try:
+            loc = table.report_url(row['ctl'])
+            r = viewer.get(ILC_HOST + loc, timeout=ILC_TIMEOUT)
+            if r.status_code != 200:
+                raise requests.RequestException(f'HTTP {r.status_code} on a report')
+        except requests.RequestException as e:
+            why = str(e)[:80]
+            continue
+        report = _ilc_report(r.text)
+        if report is None:
+            why = 'report layout'
+            continue
+        if report['date'] != row['date'] or report['name'] != ' '.join(row['name'].split()).upper():
+            why = 'the report is another inspection'
+            continue
+        if not _ilc_counts_match(report['rows'], row['counts']):
+            return None, 'the cited items do not number the counts'
+        insp_id = ILC_DETAIL_PATH_RE.match(loc).group(2)
+        return _ilc_record(row, dept, name, kind, loc, insp_id, report), None
+    return None, why
+
+
+def _ilc_department(token, since, until, limit=None):
+    """One department: (records, skipped Counter, unread [(row, why)], problem)."""
+    dept = ILC_DEPTS[token]
+    skipped, unread, records = collections_Counter(), [], []
+    table = _IlcTable(token, since, until)
+    viewer = requests.Session()
+    viewer.headers.update({'User-Agent': ILC_UA})
+    try:
+        table.open()
+    except _IlcBlocked as e:
+        return [], skipped, [], f'{dept}: refused ({e})'
+    except _IlcUnread as e:
+        return [], skipped, [], f'{dept}: the table did not read ({e})'
+    listed = 0
+    try:
+        while True:
+            jobs = []
+            for row in _ilc_rows(table.page):
+                listed += 1
+                if row['bad']:
+                    skipped[row['bad']] += 1
+                    continue
+                if not (since <= row['date'] <= until):
+                    continue
+                name, kind = _ilc_scope(row)
+                if name is None:
+                    skipped[kind] += 1
+                    continue
+                if _kinds_only() and not kind:
+                    continue
+                if not row['details']:
+                    skipped['a row with no Details link'] += 1
+                    continue
+                jobs.append((row, name, kind))
+                if limit and len(records) + len(jobs) >= limit:
+                    break
+            with ThreadPoolExecutor(max_workers=ILC_DETAIL_WORKERS) as pool:
+                futs = {pool.submit(_ilc_read, table, row, dept, name, kind, viewer): row
+                        for row, name, kind in jobs}
+                for fut in as_completed(futs):
+                    rec, why = fut.result()
+                    if rec:
+                        records.append(rec)
+                    else:
+                        unread.append((futs[fut], why))
+            if (limit and len(records) >= limit) or _past_deadline():
+                break
+            if not table.next():
+                break
+    except _IlcBlocked as e:
+        return records, skipped, unread, f'{dept}: refused at page {table.number} ({e})'
+    except _IlcUnread as e:
+        return records, skipped, unread, f'{dept}: the table stopped at page {table.number} ({e})'
+    if not limit and not _past_deadline() and listed < table.total:
+        return records, skipped, unread, f'{dept}: {listed} rows read of {table.total}'
+    log.info(f"  {ILC_GROUP} {dept}: {table.total} listed, {len(records)} routine visits read, "
+             f"{len(unread)} unread")
+    return records, skipped, unread, ''
+
+
+def fetch_illinois_cdp(since_date=None, limit=None, until_date=None):
+    """
+    Fetch routine food inspections of the Illinois local health departments
+    on CDP's public site (see the section comment). Window: since_date, never
+    later than ILC_REREAD_DAYS ago; test mode (limit) two small departments
+    over ILC_TEST_WINDOW_DAYS; no since and no limit ILC_HISTORY_DAYS. The
+    ILC_DEPARTMENTS environment variable (comma-separated department names or
+    page tokens) narrows a run.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        since = min(str(since_date)[:10], (now - timedelta(days=ILC_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        since = (now - timedelta(days=ILC_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        since = (now - timedelta(days=ILC_HISTORY_DAYS)).strftime(fmt)
+    until = str(until_date or _backfill_until('ILC') or now.strftime(fmt))[:10]
+    env = [p.strip() for p in os.environ.get('ILC_DEPARTMENTS', '').split(',') if p.strip()]
+    tokens = [t for t, d in ILC_DEPTS.items() if (t in env or d in env)] if env else (
+        list(ILC_TEST_DEPTS) if limit else list(ILC_DEPTS))
+    log.info(f"Fetching {ILC_GROUP} data ({len(tokens)} departments, since={since}, until={until}, limit={limit})")
+    records, skipped, unread, problems = [], collections_Counter(), [], []
+    with ThreadPoolExecutor(max_workers=ILC_WORKERS) as pool:
+        futs = {pool.submit(_ilc_department, t, since, until, limit): t for t in tokens}
+        for fut in as_completed(futs):
+            token = futs[fut]
+            source = ILC_DEPTS[token] + ILC_SOURCE_SUFFIX
+            try:
+                recs, why_skipped, dept_unread, problem = fut.result()
+            except Exception as e:                      # noqa: BLE001 - one department must not sink the rest
+                recs, why_skipped, dept_unread, problem = [], collections_Counter(), [], f'{ILC_DEPTS[token]}: {type(e).__name__}: {e}'
+            records.extend(recs)
+            skipped.update(why_skipped)
+            for row, why in dept_unread:
+                unread.append((source, row, why))
+            if problem:
+                problems.append(problem)
+                _hold_window_start(source, since, counted=not ('refused' in problem or _past_deadline()),
+                                   key='table')
+    if skipped:
+        log.info(f"  {ILC_GROUP}: skipped {dict(skipped.most_common(14))}")
+    if unread:
+        reasons = collections_Counter(why for _, _, why in unread)
+        log.warning(f"  {ILC_GROUP}: {len(unread)} visits dropped, report not read: {dict(reasons)}")
+        for source, row, why in unread:
+            _hold_freshness(source, row['date'], key=f"ilc:{row['number']}:{row['date']}")
+        if len(unread) >= ILC_UNREAD_ERROR_MIN and len(unread) * 10 > len(records):
+            _set_group_status(ILC_GROUP, 'error', f'{len(unread)} reports did not read ({reasons.most_common(1)[0][0]})')
+    if problems:
+        for p in problems:
+            log.warning(f"  {ILC_GROUP}: {p}")
+        status = 'blocked' if any('refused' in p for p in problems) else (
+            'skipped' if _past_deadline() else 'error')
+        _set_group_status(ILC_GROUP, status, '; '.join(sorted(problems)[:4]))
+    seen, unique = set(), []
+    for r in sorted(records, key=lambda r: (r['inspection_date'], r['source_id'])):
+        if r['source_id'] in seen:
+            continue
+        seen.add(r['source_id'])
+        unique.append(r)
+    records = unique
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif records and not problems and until >= now.strftime(fmt):
+        _note_source_lag(ILC_GROUP, max(r['inspection_date'] for r in records))
+    log.info(f"{ILC_GROUP}: {len(records)} routine inspections")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -71798,6 +72392,7 @@ def main():
             (('stonemo', 'kimberlingcity'), STN_GROUP, fetch_stone_mo),
             (('perrymo', 'perryville'), PRY_GROUP, fetch_perry_mo),
             (('grundymo', 'trentonmo'), GRU_GROUP, fetch_grundy_mo),
+            (('ilcdp', 'illinoiscounties', 'springfieldil', 'peoriail'), ILC_GROUP, fetch_illinois_cdp),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
