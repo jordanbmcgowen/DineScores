@@ -28,8 +28,8 @@ export function sanitizeMapSession(raw, now = Date.now()) {
   const zoom = num(raw.zoom, 0, 22);
   if (lng == null || lat == null || zoom == null) return null;
   const grades = Array.isArray(raw.grades) ? [...new Set(raw.grades.filter(g => GRADES.has(g)))] : [];
-  const issues = Array.isArray(raw.issues)
-    ? [...new Set(raw.issues.map(x => str(x, 40)).filter(Boolean))].slice(0, 12) : [];
+  // An `issues` list saved before the issue chips were removed (2026-12-22)
+  // is ignored: nothing on the map reads it any more.
   const a = raw.area && typeof raw.area === 'object' ? raw.area : {};
   const area = {
     city: str(a.city),
@@ -44,7 +44,6 @@ export function sanitizeMapSession(raw, now = Date.now()) {
     center: [lng, lat],
     zoom,
     grades,
-    issues,
     area,
     sort: SORTS.has(raw.sort) ? raw.sort : null,
     sortTouched: raw.sortTouched === true,

@@ -154,10 +154,3 @@ html.dark .maplibregl-ctrl-group {
    right next to it. */
 input[type='search']::-webkit-search-cancel-button { display: none; }
 
-/* Phone filter rail: fade the right edge so the row reads as scrollable. */
-@media (max-width: 767px) {
-  .rail-fade {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  }
-}

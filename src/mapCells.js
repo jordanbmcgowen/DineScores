@@ -160,7 +160,7 @@ export const FINE_ONLY_ZOOM = 11;
  *  - viewComplete: every restaurant in the visible area has loaded (a
  *    viewport load that was not cut at its row limit covers it)
  *  - narrowed: a question the cells cannot answer is active (a city, metro
- *    or place, an issue filter, a search, Low scores near me); the grade
+ *    or place, a search, Low scores near me); the grade
  *    filter is fine, the cells carry the grade mix
  *  - fineCovered: the finest level's tiles cover the view (only asked from
  *    FINE_ONLY_ZOOM on)

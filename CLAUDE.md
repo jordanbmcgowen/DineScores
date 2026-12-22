@@ -398,7 +398,7 @@ Cloudflare Pages builds on deploy, serves public/
   is named by its integer index, a 1- or 2-degree square, never a point. While the records in view are not
   complete (below z9 always; z9-z12 until a viewport load covers the view
   uncut; from z11 only once level 2 covers the view, `FINE_ONLY_ZOOM`) and
-  no area, issue, search or Near me narrows the map, it draws
+  no area, search or Near me narrows the map, it draws
   cell donuts (their own clustered source, the records' layers hidden) and
   the header sums the cells in view; the grade filter applies to the cells.
   Before this the whole country read "60,347 restaurants" (2026-12-07).
@@ -521,7 +521,11 @@ Cloudflare Pages builds on deploy, serves public/
   re-render the card. The donuts' internal keys (`safe`, `good`, `caution`,
   `avoid`) are the old words and only names. Cluster donuts carry a segment per grade and the filter
   rail one chip per letter (letter only on phones, so all four fit beside
-  "Low scores near me"). Grade letters are centred optically, not by
+  "Low scores near me"). The rail had Pests / Temperature / Hygiene /
+  Equipment chips too until 2026-12-22 (owner's ask): GA4 counted 7 users
+  of them from Nov 27 to Dec 21, against about 850 map visitors and 135
+  users of the grade chips, so they went; the issue tiles stay on the card.
+  Grade letters are centred optically, not by
   their font box (owner, 2026-12-10: B, C and F sat up and to the left
   in their circles, F by 3 px on a pin; `src/letterCentering.js`, `node
   tests/test_letter_centering.mjs`). A map pin's letter is drawn on a
@@ -559,7 +563,7 @@ Cloudflare Pages builds on deploy, serves public/
   is ours, and a `popstate` with no hash closes the card (Forward reopens
   it), so a phone's Back swipe returns to the same map, list and scroll
   instead of leaving the site. Until then the hash was `replaceState`d.
-  The camera, grade and issue filters, picked area, sort, typed search and
+  The camera, grade filter, picked area, sort, typed search and
   open card are kept in sessionStorage (`src/mapSession.js`,
   `ds-map-view`, 30 minutes, `node tests/test_map_session.mjs`) and restored
   on a reload or a return from a `/restaurant/` page; a `#r/` link to
@@ -832,7 +836,7 @@ Cloudflare Pages builds on deploy, serves public/
   `functions/restaurant/[slug].js` (`withAnalytics` in
   `functions/_lib/seo.js`). Events: `search`
   (once typing pauses 1.5 s; `cleanSearchTerm` drops emails, phone numbers
-  and street addresses), `select_area`, `filter_grade`, `filter_issue`,
+  and street addresses), `select_area`, `filter_grade`,
   `near_me`, `near_me_alert_shown/_dismiss`, `locate`, `select_restaurant`
   and `view_report` (with `via`), `open_stack`, `sort_change`,
   `theme_toggle` (plus a `theme` user property), `share`, `directions`,
