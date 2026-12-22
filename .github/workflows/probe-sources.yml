@@ -135,10 +135,11 @@ jobs:
           URLS: ${{ inputs.urls }}
         run: |
           for u in $URLS; do
+            : > url_body.txt
             code=$(curl -s -o url_body.txt -w '%{http_code}' --max-time 60 \
               -A 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)' "$u" || echo curl-error)
             echo "== $u: HTTP $code, $(wc -c < url_body.txt) bytes"
-            head -c 600 url_body.txt | tr '\n\r' '  '; echo
+            head -c 600 url_body.txt | tr '\n\r' '  ' || true; echo
           done
       - name: Probe portals
         if: inputs.urls == ''
