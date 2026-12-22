@@ -151,8 +151,8 @@ form.contact [aria-invalid=true]{border-color:#d92d20;box-shadow:0 0 0 3px rgba(
 .finds{margin:4px 0 6px;padding-left:20px;font-size:15px}.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--mut);vertical-align:middle}
 .tag-new{background:#0d9488;border-color:#0d9488;color:#fff}
 .share-btn{font:inherit;font-weight:600;font-size:14px;cursor:pointer;border:1px solid var(--acc);color:var(--acc);background:transparent;border-radius:999px;padding:6px 14px}
-form.follow{display:grid;gap:6px;margin:14px 0 6px}.follow-row{display:flex;gap:8px;flex-wrap:wrap}
-.follow-row input{flex:1 1 160px;min-width:0;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+details.follow-d{margin:4px 0 10px}details.follow-d summary{list-style:none;display:inline-block}details.follow-d summary::-webkit-details-marker{display:none}form.follow{display:grid;gap:6px;margin:12px 0 6px}.follow-row{display:flex;gap:8px;flex-wrap:wrap}
+.follow-row input{flex:1 1 160px;min-width:0;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
 .follow-row button,button.cta{font:inherit;font-weight:700;border:0;border-radius:999px;background:var(--acc);color:#fff;padding:9px 18px;cursor:pointer}.follow-row button:disabled,button.cta:disabled{opacity:.6}
 .follow-status{font-size:14px;margin:0}.err{color:#b42318}@media (prefers-color-scheme:dark){.err{color:#fda29b}}
 .sent{font-size:17px;max-width:640px;background:#ecfdf3;color:#05603a;border:1px solid #6ce9a6;border-radius:12px;padding:16px 18px;margin:12px 0}
