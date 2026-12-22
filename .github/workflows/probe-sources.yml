@@ -52,6 +52,12 @@ on:
           Bucket-mode search terms to measure on the slugs instead of
           sampling them (space separated; rows per term and day, cap hits)
         default: ''
+      urls:
+        description: >-
+          Space-separated URLs to GET from each runner type (with the honest
+          DineScores user agent), printing the status and the start of the
+          body. Only the probe job runs these.
+        default: ''
       relay_url:
         description: >-
           Relay to probe through instead of the live one (a branch preview's
@@ -122,7 +128,20 @@ jobs:
           echo "::add-mask::$TOKEN"
           echo "PORTAL_RELAY_TOKEN=$TOKEN" >> "$GITHUB_ENV"
           echo "minted an OIDC token for the relay (${#TOKEN} chars)"
+      - name: Probe the given URLs
+        if: inputs.urls != ''
+        shell: bash
+        env:
+          URLS: ${{ inputs.urls }}
+        run: |
+          for u in $URLS; do
+            code=$(curl -s -o url_body.txt -w '%{http_code}' --max-time 60 \
+              -A 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)' "$u" || echo curl-error)
+            echo "== $u: HTTP $code, $(wc -c < url_body.txt) bytes"
+            head -c 600 url_body.txt | tr '\n\r' '  '; echo
+          done
       - name: Probe portals
+        if: inputs.urls == ''
         shell: bash
         run: |
           UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
