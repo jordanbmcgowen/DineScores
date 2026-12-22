@@ -795,7 +795,15 @@ Cloudflare Pages builds on deploy, serves public/
   inspection date, a state page its cities' newest, and the fixed pages
   (`PAGE_UPDATED` in `build_seo.mjs`: bump it when you edit one) the day
   their words changed; until then every page said "Updated" with the last
-  data refresh's date. Tests: `node tests/test_city_page.mjs`.
+  data refresh's date. **A town under 3 places has no built file**: the
+  build wrote 18,374 files on 2026-12-22, 6,700 of them noindex small-town
+  pages, against Cloudflare Pages' 20,000 files a deployment (100,000 on a
+  paid plan with `PAGES_WRANGLER_MAJOR_VERSION=4`, not relied on), and
+  coverage had added 1,900 towns in ten days. `spellings.json` `small`
+  names them and the function renders them from D1, noindex; with no row
+  the address is a 404, with D1 down and no stored copy a 503. Watch the
+  count the build prints: about 11,700 files now, and every indexed city
+  still costs one. Tests: `node tests/test_city_page.mjs`.
   `functions/restaurant/[slug].js` renders `/restaurant/<name>-<id>` from D1
   (a stale name or bare id 301s to the canonical URL; Restaurant JSON-LD,
   no aggregateRating: a grade is not a review; a "Nearby restaurants" table
