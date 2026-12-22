@@ -12,8 +12,14 @@
  * restaurant pages, with a last good copy served when D1 fails; with no
  * copy, the built static page (the embedded sample) answers instead of an
  * error, so a busy database never costs a visitor or a crawler the page.
+ *
+ * A town under three places (spellings.json `small`) has no built page: it
+ * is rendered here from the database, noindex, so its address still
+ * resolves without a file in the deployment (the build's small-town pages
+ * were a third of its files, against Pages' 20,000-file limit). With no
+ * row it is a 404; with the database down and no stored copy, a 503.
  */
-import { edgeCached, retryRead, readDb } from '../api/_utils.js';
+import { edgeCached, retryRead, readDb, busyResponse } from '../api/_utils.js';
 import { STATE_NAMES, cityPath, statePath, withAnalytics } from '../_lib/seo.js';
 import { stateCities } from '../_lib/closures.js';
 import { cityNames, readCityRows, renderCityDbPage, MIN_CITY_PLACES } from '../_lib/city_page.js';
@@ -69,25 +75,32 @@ export async function handleGet(context) {
     stateCities(env, request, st),
     stateSpellings(env, request, st),
   ]);
-  const name = cityMap && typeof cityMap[slug] === 'string' ? cityMap[slug] : '';
+  const built = cityMap && typeof cityMap[slug] === 'string' ? cityMap[slug] : '';
+  const smallTowns = (spellings && spellings.small) || {};
+  const small = !built && typeof smallTowns[slug] === 'string' ? smallTowns[slug] : '';
+  const name = built || small;
   if (!name) {
     const to = spellings && spellings.moved && spellings.moved[slug];
-    if (to && cityMap && cityMap[to]) return redirect(cityPath(st, to));
+    if (to && ((cityMap && cityMap[to]) || smallTowns[to])) return redirect(cityPath(st, to));
     return useStatic(404);
   }
   const canonical = cityPath(st, slug);
   if (url.pathname !== canonical) return redirect(canonical);
-  if (!env.DB) return useStatic();
+  // A small town has no built page to fall back on: a real 503 when the
+  // database cannot be read (edgeCached serves the last good copy first).
+  const unreadable = () => (small ? busyResponse(request) : useStatic());
+  if (!env.DB) return unreadable();
   let rows;
   try {
     const names = cityNames(name, spellings && spellings.spellings && spellings.spellings[slug]);
     rows = await retryRead(() => readCityRows(readDb(env), st, names));
   } catch {
-    return useStatic();
+    return unreadable();
   }
-  // Fewer places than the built page needed to exist: the database and the
-  // build disagree (a town renamed since), so the built page stands.
-  if (rows.length < MIN_CITY_PLACES) return useStatic(404);
+  // A built city the database holds fewer places for than a page needs:
+  // the build and the database disagree (a town renamed since), so the
+  // built page stands. A small town with no row at all has no page.
+  if (small ? rows.length < 1 : rows.length < MIN_CITY_PLACES) return useStatic(404);
   const page = renderCityDbPage({ state: st, slug, name, rows, now: new Date() });
   return new Response(withAnalytics(page, env.VITE_GA_MEASUREMENT_ID), {
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': `public, max-age=${MAX_AGE}` },
@@ -103,5 +116,13 @@ export async function onRequestGet(context) {
   } catch {
     return assets(context);
   }
-  return res.headers.get(USE_STATIC) ? assets(context) : res;
+  if (res.headers.get(USE_STATIC)) return assets(context);
+  if (res.status >= 500) {
+    // an error with no stored copy: the built page if the city has one
+    try {
+      const built = await assets(context);
+      if (built.ok) return built;
+    } catch { /* the error stands */ }
+  }
+  return res;
 }

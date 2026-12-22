@@ -39,7 +39,11 @@ function setup() {
 }
 
 const CITIES = { GA: { suwanee: 'Suwanee', 'st-marys': 'St. Marys', tiny: 'Tiny' }, TX: { suwanee: 'Suwanee' } };
-const SPELLINGS = { GA: { spellings: { 'st-marys': ['Saint Marys', 'St Marys'] }, moved: { 'saint-marys': 'st-marys' } } };
+const SPELLINGS = { GA: {
+  spellings: { 'st-marys': ['Saint Marys', 'St Marys'], hamlet: ['Hamlet Town'] },
+  moved: { 'saint-marys': 'st-marys', 'hamlet-town': 'hamlet' },
+  small: { hamlet: 'Hamlet', ghost: 'Ghost' },
+} };
 
 function assetsFor(log = []) {
   return {
@@ -52,6 +56,10 @@ function assetsFor(log = []) {
         return body
           ? new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
           : new Response('nf', { status: 404 });
+      }
+      const page = url.match(/\/inspections\/([a-z]{2})\/([a-z0-9-]+)\/$/);
+      if (page && !(CITIES[page[1].toUpperCase()] || {})[page[2]]) {
+        return new Response('<html>NOT FOUND PAGE</html>', { status: 404, headers: { 'Content-Type': 'text/html' } });
       }
       return new Response('<html>STATIC PAGE</html>', { headers: { 'Content-Type': 'text/html' } });
     },
@@ -175,9 +183,10 @@ await test('an old spelling\'s address and a missing slash answer 301', async ()
 await test('the built static page answers when the database cannot, or has no such city', async () => {
   const { db, place } = setup();
   place('Only One', { city: 'Tiny' });
-  // a city the build has no page for: the static file (or its 404)
+  // an address the build knows no town for: the site's 404 page
   const unknown = await onRequestGet(ctx(db, '/inspections/ga/nowhere/'));
-  assert.equal(await unknown.text(), '<html>STATIC PAGE</html>');
+  assert.equal(unknown.status, 404);
+  assert.equal(await unknown.text(), '<html>NOT FOUND PAGE</html>');
   // fewer places than a page needs: the built page stands
   const tiny = await onRequestGet(ctx(db, '/inspections/ga/tiny/'));
   assert.equal(await tiny.text(), '<html>STATIC PAGE</html>');
@@ -196,6 +205,31 @@ await test('the built static page answers when the database cannot, or has no su
   assert.deepEqual(log, ['https://dinescores.com/inspections/ga/']);
 });
 
+await test('a town under three places has no built page: rendered here, noindex', async () => {
+  const { db, place } = setup();
+  place('Lone <Diner>', { city: 'Hamlet', ws: 100 });
+  place('Second Stop', { city: 'Hamlet Town', ws: 88, vg: 'B' });
+  const res = await onRequestGet(ctx(db, '/inspections/ga/hamlet/'));
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /<meta name="robots" content="noindex, follow">/);
+  assert.match(html, /grades for 2 places in Hamlet, Georgia/);
+  assert.ok(html.includes('Lone &lt;Diner&gt;') && html.includes('Second Stop'), 'both spellings\' places');
+  assert.ok(!html.includes('Lowest grades in'), 'no city sections on a two-place page');
+  // its old spelling's address moves to it
+  const moved = await onRequestGet(ctx(db, '/inspections/ga/hamlet-town/'));
+  assert.equal(moved.status, 301);
+  assert.equal(moved.headers.get('Location'), '/inspections/ga/hamlet/');
+  // a small town the database holds nothing for is a 404
+  const ghost = await onRequestGet(ctx(db, '/inspections/ga/ghost/'));
+  assert.equal(ghost.status, 404);
+  // the database down and no stored copy: a 503 to try again, never a 404
+  const broken = { prepare() { throw new Error('no such table: restaurants'); } };
+  const down = await onRequestGet({ ...ctx(broken, '/inspections/ga/hamlet/'), request: new Request('https://dinescores.com/inspections/ga/hamlet/', { headers: { Accept: 'text/html' } }) });
+  assert.equal(down.status, 503);
+  assert.equal(down.headers.get('Retry-After'), '30');
+});
+
 await test('the read can only use the city index', () => {
   const src = fs.readFileSync(new URL('../functions/_lib/city_page.js', import.meta.url), 'utf8');
   assert.match(src, /FROM restaurants INDEXED BY idx_restaurants_city/);
@@ -209,6 +243,7 @@ await test('the build writes each state\'s spellings and true dates', () => {
   const records = [
     rec(1, 'St. Petersburg', '2026-11-03'), rec(2, 'St. Petersburg', '2026-10-01'), rec(3, 'St. Petersburg', '2026-09-01'),
     rec(4, 'Tampa', '2026-12-01'), rec(5, 'Tampa', '2026-08-01'), rec(6, 'Tampa', '2026-07-01'),
+    rec(7, 'Key Largo', '2026-06-01'),
   ];
   const dataFile = path.join(dir, 'data.js');
   fs.writeFileSync(dataFile, `// auto-generated 2026-12-22\nwindow.DATA = ${JSON.stringify(records)};`);
@@ -221,13 +256,16 @@ await test('the build writes each state\'s spellings and true dates', () => {
   const sp = JSON.parse(fs.readFileSync(path.join(out, 'inspections/fl/spellings.json'), 'utf8'));
   assert.deepEqual(sp.spellings, { 'st-petersburg': ['Saint Petersburg', 'St Petersburg'] });
   assert.deepEqual(sp.moved, { 'saint-petersburg': 'st-petersburg' });
+  assert.deepEqual(sp.small, { 'key-largo': 'Key Largo' });
+  assert.ok(!fs.existsSync(path.join(out, 'inspections/fl/key-largo/index.html')), 'no file for a town under three places');
+  assert.ok(fs.existsSync(path.join(out, 'inspections/fl/tampa/index.html')));
   const sitemap = fs.readFileSync(path.join(out, 'sitemap-pages.xml'), 'utf8');
   assert.ok(sitemap.includes('<loc>https://dinescores.com/inspections/fl/</loc><lastmod>2026-12-01</lastmod>'), 'a state is dated by its newest inspection');
   assert.ok(sitemap.includes('<loc>https://dinescores.com/inspections/fl/st-petersburg/</loc><lastmod>2026-11-03</lastmod>'));
   assert.ok(sitemap.includes(`<loc>https://dinescores.com/about/</loc><lastmod>${PAGE_UPDATED.about}</lastmod>`));
   assert.ok(sitemap.includes(`<loc>https://dinescores.com/privacy/</loc><lastmod>${PAGE_UPDATED.privacy}</lastmod>`));
   const state = fs.readFileSync(path.join(out, 'inspections/fl/index.html'), 'utf8');
-  assert.match(state, /Newest inspection Dec 1, 2026 &middot; 3,038 restaurants and food kitchens in 2 cities and towns/);
+  assert.match(state, /Newest inspection Dec 1, 2026 &middot; 3,039 restaurants and food kitchens in 3 cities and towns/);
   assert.match(state, /St\. Petersburg<\/a> <span class="mut">\(1,038\)<\/span>/);
   const city = fs.readFileSync(path.join(out, 'inspections/fl/st-petersburg/index.html'), 'utf8');
   assert.match(city, /DineScores holds 1038 restaurants and food kitchens in St\. Petersburg, Florida\. This page lists the 3 most recently inspected/);
@@ -238,7 +276,7 @@ await test('the build writes each state\'s spellings and true dates', () => {
   // pure helpers
   const states = groupCities(records, {}, {});
   assert.equal(stateLatest(states.get('FL')), '2026-12-01');
-  assert.deepEqual(stateSpellings('FL', states.get('FL'), {}), { spellings: {}, moved: {} });
+  assert.deepEqual(stateSpellings('FL', states.get('FL'), {}), { spellings: {}, moved: {}, small: { 'key-largo': 'Key Largo' } });
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

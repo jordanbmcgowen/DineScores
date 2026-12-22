@@ -498,9 +498,11 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.ok(dallas.includes('data-ev="select_restaurant"') && dallas.includes('&quot;via&quot;:&quot;city_lowest&quot;'));
   assert.ok(dallas.includes('data-ev="open_map" data-evp="{&quot;via&quot;:&quot;city_page&quot;}"'));
   assert.ok(!dallas.includes('noindex'));
-  const tiny = fs.readFileSync(path.join(out, 'inspections/tx/tiny/index.html'), 'utf8');
-  assert.ok(tiny.includes('noindex, follow'), 'thin city pages are not indexed');
-  assert.ok(tiny.includes('Lone &lt;Diner&gt;'));
+  // A town under three places has no built page (functions/inspections
+  // renders it from the database, noindex): spellings.json names it.
+  assert.ok(!fs.existsSync(path.join(out, 'inspections/tx/tiny/index.html')), 'no file for a small town');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'inspections/tx/spellings.json'), 'utf8')),
+    { spellings: {}, moved: {}, small: { tiny: 'Tiny' } });
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'inspections/tx/cities.json'), 'utf8')), { dallas: 'Dallas' },
     'restaurant pages never link a noindex city page');
   const state = fs.readFileSync(path.join(out, 'inspections/tx/index.html'), 'utf8');

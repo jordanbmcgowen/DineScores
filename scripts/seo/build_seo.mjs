@@ -15,7 +15,8 @@
  *                                  sample: the fallback behind the page
  *                                  functions/inspections renders from D1
  *   /inspections/<st>/cities.json  slug -> name, read by the restaurant pages
- *   /inspections/<st>/spellings.json  a town's other spellings and old
+ *   /inspections/<st>/spellings.json  the small towns with no built page, a
+ *                                  town's other spellings and old
  *                                  addresses, read by the city pages
  *   /robots.txt, /sitemap.xml, /sitemap-pages.xml, /llms.txt
  *   /_redirects (old city page addresses, read by Cloudflare Pages)
@@ -42,12 +43,17 @@ import { ALERTS_PAGE_BODY } from '../../functions/_lib/alerts_ui.js';
 import { contactFormHtml, CONTACT_SCRIPT } from '../../functions/_lib/contact.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
 
-// Pages with fewer restaurants than this are kept (a URL Google already found
-// still resolves) but marked noindex, left out of the sitemap and NOT linked
-// from anywhere: the state page lists their restaurants itself under "Smaller
-// towns", and cities.json leaves them out so restaurant pages do not link them
-// either. Linked, Google crawled ~2,900 of them after the 2026-11-29 expansion
-// and reported "Excluded by 'noindex' tag". A page about one taco truck is thin.
+// A town with fewer restaurants than this still answers at its address (a
+// URL Google already found resolves) but noindex, left out of the sitemap
+// and NOT linked from anywhere: the state page lists their restaurants
+// itself under "Smaller towns", and cities.json leaves them out so
+// restaurant pages do not link them either. Linked, Google crawled ~2,900 of
+// them after the 2026-11-29 expansion and reported "Excluded by 'noindex'
+// tag". A page about one taco truck is thin. Since 2026-12-22 the build
+// writes no file for them: functions/inspections renders them from the
+// database (spellings.json `small` names them). They were a third of the
+// build's files (6,700 of 18,400), against Cloudflare Pages' limit of 20,000
+// files a deployment, with coverage adding 1,900 towns in ten days.
 export const MIN_INDEXED_CITY = 3;
 // Two hex digits of the restaurant id: 256 shards of ~2,900 URLs at 736k
 // restaurants (functions/sitemaps/[file].js; 16 one-digit shards were at
@@ -339,21 +345,24 @@ export function stateLatest(cities) {
 
 /**
  * A state's spellings.json, read by the city pages (functions/inspections):
+ * `small` names the towns under MIN_INDEXED_CITY places (slug -> name),
+ * which have no built page and are rendered from the database, noindex;
  * `spellings` gives, per city slug, the minor spellings the alias table
- * folds into the town (the database may still hold a row under one), and
+ * folds into the town (the database may still hold a row under one); and
  * `moved` sends the address of a spelling that was once a page of its own
  * to the town's page. Pages applies _redirects only where no Function takes
  * the request, and one takes every city page now.
  */
 export function stateSpellings(state, cities, aliases = {}) {
-  const out = { spellings: {}, moved: {} };
+  const out = { spellings: {}, moved: {}, small: {} };
+  for (const c of cities.values()) if (!c.indexed) out.small[c.slug] = c.name;
   const table = aliases[String(state).toUpperCase()];
   if (!table || typeof table !== 'object') return out;
   for (const [spelling, shown] of Object.entries(table)) {
     const from = slugify(spelling);
     const to = slugify(shown);
     const city = cities.get(to);
-    if (!from || !to || !city || !city.indexed) continue;
+    if (!from || !to || !city) continue;
     if (spelling !== city.name) (out.spellings[to] ||= []).push(spelling);
     if (from !== to && !cities.has(from)) out.moved[from] = to;
   }
@@ -764,7 +773,15 @@ ${top.slice(0, 80).map(c => `- [${c.name}, ${c.state}](${SITE}${cityPath(c.state
 // from its URL fragment (alertsPage).
 const NO_ANALYTICS = new Set(['alerts/index.html']);
 
+// Cloudflare Pages takes at most 20,000 files in a deployment and fails the
+// deploy past it. The build warns from PAGES_FILE_WARN (its own files; Vite's
+// and static/'s add about fifty).
+export const PAGES_FILE_LIMIT = 20000;
+export const PAGES_FILE_WARN = 17000;
+let filesWritten = 0;
+
 function write(out, rel, content) {
+  filesWritten += 1;
   const file = path.join(out, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // The GA tag (if the build has an id) goes on every HTML page but those
@@ -785,9 +802,10 @@ export function buildSeo({ dataFile, out, sizesFile, aliasesFile }) {
     write(out, `${statePath(st)}index.html`, statePage(st, cities, generated));
     const index = {};
     for (const c of cities.values()) {
-      write(out, `${cityPath(st, c.slug)}index.html`, cityPage(c, generated));
-      if (c.indexed) index[c.slug] = c.name;
       pages += 1;
+      if (!c.indexed) continue;
+      write(out, `${cityPath(st, c.slug)}index.html`, cityPage(c, generated));
+      index[c.slug] = c.name;
     }
     write(out, `${statePath(st)}cities.json`, JSON.stringify(index));
     write(out, `${statePath(st)}spellings.json`, JSON.stringify(stateSpellings(st, cities, aliases)));
@@ -815,5 +833,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     sizesFile: arg('--sizes', 'data/city_sizes.json'),
     aliasesFile: arg('--aliases', 'data/city_aliases.json'),
   });
-  console.log(`SEO pages: ${summary.states} states, ${summary.cities} cities, ${summary.records} records, ${summary.redirects} old city addresses redirected`);
+  console.log(`SEO pages: ${summary.states} states, ${summary.cities} cities, ${summary.records} records, ${summary.redirects} old city addresses redirected, ${filesWritten} files written`);
+  if (filesWritten > PAGES_FILE_WARN) {
+    console.warn(`WARNING: ${filesWritten} files written; Cloudflare Pages refuses a deployment over ${PAGES_FILE_LIMIT}. See MIN_INDEXED_CITY in this file.`);
+  }
 }

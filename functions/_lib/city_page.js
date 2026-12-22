@@ -187,9 +187,18 @@ export function renderCityDbPage({ state, slug, name, rows, now = new Date() }) 
   const lowestNote = c.lowestTotal > c.lowest.length
     ? `<p class="mut">The ${c.lowest.length} lowest of ${num(c.lowestTotal)} places graded C or F at an inspection in the last ${LOW_GRADE_MONTHS} months.</p>`
     : '';
-  const body = `
+  const heading = `
 <h1>${esc(name)}, ${esc(st)} restaurant health inspections</h1>
-<p class="mut">${c.latest ? `Newest inspection ${esc(formatDate(c.latest))}` : 'No dated inspection yet'}${c.sources.length ? ` &middot; Source: ${c.sources.map(esc).join(', ')}` : ''}</p>
+<p class="mut">${c.latest ? `Newest inspection ${esc(formatDate(c.latest))}` : 'No dated inspection yet'}${c.sources.length ? ` &middot; Source: ${c.sources.map(esc).join(', ')}` : ''}</p>`;
+  // A town under MIN_CITY_PLACES places: its places and nothing else (the
+  // page is noindex; the state page lists them too).
+  const small = c.total < MIN_CITY_PLACES;
+  const body = small ? `${heading}
+<div class="card">
+<p>DineScores has health inspection grades for ${num(c.total)} ${c.total === 1 ? 'place' : 'places'} in ${esc(name)}, ${esc(sn)}. <a href="${esc(statePath(st))}">See every ${esc(sn)} city and town</a> or <a href="/"${evAttrs('open_map', { via: 'city_page' })}>open the map</a>.</p>
+</div>
+${rowsTable(c.listed, st, name, 'city_all')}
+${FAQ_HTML}` : `${heading}
 <div class="card">
 <p>DineScores has health inspection grades for ${num(c.total)} restaurants and other food kitchens in ${esc(name)}, ${esc(sn)}. ${num(c.counts.A)} (${share('A')}%) hold an A, ${num(c.counts.B)} (${share('B')}%) a B, ${num(c.counts.C)} (${share('C')}%) a C and ${num(c.counts.F)} (${share('F')}%) an F${c.average !== null ? `, and the average score is ${c.average.toFixed(1)} out of 100` : ''}.${c.total ? ` ${num(c.inYear)} of them (${pct(c.inYear, c.total)}%) were inspected in the last 12 months.` : ''}${kindsSentence(c.kinds)}</p>
 <table><thead><tr><th>Grade</th><th>Places</th><th>Share</th></tr></thead><tbody>${gradeRows}</tbody></table>
