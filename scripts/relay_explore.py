@@ -70,7 +70,9 @@ try:
     pages = re.findall(r'Page[$](\w+)', r.text)
     SUMMARY.append(f'orange 15 days rows {len(total)} pages {pages}')
     r = search('Orange', '', '', 'fdacs_orange_nodate.html')
-    SUMMARY.append(f"orange no date rows {len(re.findall(r'VisitList', r.text))} pages {re.findall(r'Page[$](\\w+)', r.text)[-3:]}")
+    nd_rows = len(re.findall(r'VisitList', r.text))
+    nd_pages = re.findall(r'Page[$](\w+)', r.text)[-3:]
+    SUMMARY.append(f'orange no date rows {nd_rows} pages {nd_pages}')
 except Exception as e:
     SUMMARY.append(f'error {type(e).__name__} {str(e)[:200]}')
     print(SUMMARY[-1])
