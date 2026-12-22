@@ -46,18 +46,22 @@ class PlanTests(unittest.TestCase):
         self.a = _row('aaaa000000000001', [
             _insp('aaaa000000000001', '2026-10-01', G('a1'), 'Yellow', 79, lines=3),
             _insp('aaaa000000000001', '2026-10-03', G('f1'), 'Yellow', 79, ftype=True, lines=3),
-            _insp('aaaa000000000001', '2026-10-05', G('f2'), 'Green', 98)], 'A', 93)
+            _insp('aaaa000000000001', '2026-10-05', G('f2'), 'Green', 100, lines=0)], 'A', 93)
         # a routine visit only: untouched
         self.b = _row('bbbb000000000002', [_insp('bbbb000000000002', '2026-10-01', G('a2'), 'Green', 95)], 'A', 95)
         # only a recheck stored: left for after the history load
         self.c = _row('cccc000000000003', [_insp('cccc000000000003', '2026-09-02', G('f3'), 'Green', 100)], 'A', 100)
+        # a green recheck that still lists findings (Hideaway By Aloha Prime, Kihei)
+        self.e = _row('eeee000000000005', [
+            _insp('eeee000000000005', '2026-10-27', G('a5'), 'Yellow', 76, lines=6),
+            _insp('eeee000000000005', '2026-10-28', G('f6'), 'Green', 89, lines=4)], 'B', 85)
         # red recheck then green: closure graded, reopening counted
         self.d = _row('dddd000000000004', [
             _insp('dddd000000000004', '2026-11-01', G('a4'), 'Yellow', 79),
             _insp('dddd000000000004', '2026-11-03', G('f4'), 'Red', 65),
             _insp('dddd000000000004', '2026-11-04', G('f5'), 'Green', 100)], 'B', 88)
-        self.purposes = {G(t).upper(): 'Follow-up' for t in ('f2', 'f3', 'f4', 'f5')}
-        self.purposes.update({G(t).upper(): 'Routine' for t in ('a1', 'a2', 'a4')})
+        self.purposes = {G(t).upper(): 'Follow-up' for t in ('f2', 'f3', 'f4', 'f5', 'f6')}
+        self.purposes.update({G(t).upper(): 'Routine' for t in ('a1', 'a2', 'a4', 'a5')})
 
     def test_plan(self):
         p = hf.plan([self.a, self.b, self.c, self.d], self.purposes)
@@ -72,6 +76,42 @@ class PlanTests(unittest.TestCase):
         self.assertEqual([i['source_id'] for i in d['remove']], [G('f5')])
         self.assertEqual([(i['source_id'], s) for i, s in d['events']], [(G('f5'), dp.REOPENING_STATUS)])
         self.assertEqual(p['stats']['left alone: no full visit stored'], 1)
+
+    def test_a_recheck_that_still_lists_findings_gets_no_event(self):
+        p = hf.plan([self.e], self.purposes)
+        (item,) = p['items']
+        self.assertEqual([i['source_id'] for i in item['remove']], [G('f6')])
+        self.assertEqual(item['events'], [])
+        self.assertEqual(item['history'], [['2026-10-27', 76]])
+
+    def test_retract_the_first_seeds_wrong_events(self):
+        wrong = hf.retract_plan([self.a, self.b, self.c, self.d, self.e], self.purposes)
+        self.assertEqual([(rid, i['source_id']) for rid, i in wrong], [('eeee000000000005', G('f6'))],
+                         'only a green recheck that still listed findings, at a place that kept a full visit')
+        sql = hf.retract_sql(wrong, ('2026-04-01', '2026-08-31'))
+        db = sqlite3.connect(':memory:')
+        db.executescript(dp.D1_FOLLOWUP_SCHEMA_SQL)
+        rows = [('eeee000000000005', '2026-10-28', G('f6')), ('aaaa000000000001', '2026-10-05', G('f2')),
+                ('aaaa000000000001', '2026-05-02', G('f7')), ('aaaa000000000001', '2026-03-30', G('f8'))]
+        for rid, day, iid in rows:
+            v = dp._d1_followup_row(rid, {'followup_status': 'violations_corrected', 'inspection_date': day,
+                                          'source_url': hf.URL.format(iid)})
+            db.execute('INSERT INTO inspection_followups VALUES ' + v)
+        for _ in range(2):
+            db.executescript(sql)
+        left = sorted(r[0] for r in db.execute('SELECT inspection_date FROM inspection_followups'))
+        self.assertEqual(left, ['2026-03-30', '2026-10-05'],
+                         'the wrong event and the chunk window go; a true event and older ones stay')
+        content = 'window.DATA = ' + json.dumps([
+            {'i': 'eeee000000000005', 's': 'HI', 'd': '2026-10-27', 'fx': '2026-10-28'},
+            {'i': 'aaaa000000000001', 's': 'HI', 'd': '2026-10-01', 'fx': '2026-10-05'},
+            {'i': 'ffff000000000006', 's': 'HI', 'd': '2026-05-01', 'fx': '2026-05-02'}]) + ';\n'
+        new, n = hf.retract_data_js(content, wrong, ('2026-04-01', '2026-08-31'))
+        out = {r['i']: r for r in json.loads(new.split('window.DATA = ', 1)[1].rstrip().rstrip(';'))}
+        self.assertEqual(n, 2)
+        self.assertNotIn('fx', out['eeee000000000005'])
+        self.assertNotIn('fx', out['ffff000000000006'])
+        self.assertEqual(out['aaaa000000000001']['fx'], '2026-10-05')
 
     def test_seed_in_sqlite(self):
         p = hf.plan([self.a, self.b, self.d], self.purposes)

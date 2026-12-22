@@ -2410,8 +2410,13 @@ read yet. The ones worth building next:
   visits). With `placard_followups` (`_mhd_placard_followups`, after the
   caps): a red recheck is a closure and stays graded (an F); a green one
   after a red one in the same run is the reopening clearance (a counted C);
-  any other green one is the ungraded "Corrected" event (`fx`); a yellow
-  one, or one with no placard read, ships nothing. Routine and complaint
+  any other green one is the ungraded "Corrected" event (`fx`) only when
+  its report lists no finding (`_mhd_cited_lines`; inspector's notes
+  aside), as every other source's tag requires; a green one that still
+  lists findings, a yellow one, or one with no placard read, ships nothing
+  (Jordan, 2026-12-22: Hideaway By Aloha Prime, Kihei, showed "Corrected
+  Oct 28" over a green recheck listing four findings, one new; 283 of 709
+  green rechecks stored then listed some). Routine and complaint
   visits are graded as before. Rechecks stored before were taken out with
   `scripts/hawaii_followups.py` (a history export plus the probe's
   `mhd_row_ids` list of every row's purpose: a report stored before
@@ -2420,7 +2425,14 @@ read yet. The ones worth building next:
   places, 645 "Corrected" events and 5 reopenings; letters of the 2,415
   stored places A 2,284 to 1,929, B 80 to 25, C 33 to 412, F 18 to 49); a
   place whose only stored visit is a recheck (65) is left until its
-  history is loaded and the script is run again. Tests: `tests/test_hawaii_followups.py`,
+  history is loaded and the script is run again. The "Corrected" events
+  that seed wrote for rechecks that still listed findings were taken off
+  by `--retract` on the same export
+  (`data/d1_seed_2026-12-22_hawaii_followups_retract.sql.gz`: 260 events
+  at 214 places, 9 embedded tags); the first history chunk (2026-04-01 to
+  08-31) ran on the first rule, so its window's Hawaii "Corrected" events
+  go with `--chunk-window` once it has landed (a true one comes back when
+  that window is read again). Tests: `tests/test_hawaii_followups.py`,
   `tests/test_hawaii_followups_cleanup.py`. Placer County's rechecks are
   not changed yet.
 - **NYC places split when the city re-spells them.** The id hashes name and
