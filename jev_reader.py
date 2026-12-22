@@ -2035,6 +2035,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Lincoln-Lancaster County Health Department', 'Kent County Health Department (MI)',
     'Barry-Eaton District Health Department (MI)', 'Calhoun County Public Health Department (MI)',
     'District Health Department #4 (MI)', 'Jackson County Health Department (MI)',
+    'Branch-Hillsdale-St. Joseph Community Health Agency (MI)',
     # Baltimore City MD (2026-12-06): no score; the report's critical items
     # (priority) and good retail items (core), each item once.
     'Baltimore City Health Department',
@@ -2372,6 +2373,7 @@ SOURCE_TIER_SOURCES = frozenset({
     'Lincoln-Lancaster County Health Department', 'Kent County Health Department (MI)',
     'Barry-Eaton District Health Department (MI)', 'Calhoun County Public Health Department (MI)',
     'District Health Department #4 (MI)', 'Jackson County Health Department (MI)',
+    'Branch-Hillsdale-St. Joseph Community Health Agency (MI)',
     # Baltimore City MD (2026-12-06): no score; the report's critical items
     # (priority) and good retail items (core), each item once.
     'Baltimore City Health Department',

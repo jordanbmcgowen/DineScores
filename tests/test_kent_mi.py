@@ -140,6 +140,28 @@ class MichiganTenantsTest(unittest.TestCase):
         for slug in ('barryeaton', 'calhounmi', 'dhd4', 'jacksonmi'):
             self.assertIn(slug, sunday.split())
 
+    def test_bhsj(self):
+        # Branch-Hillsdale-St. Joseph: the row's hasInfractions flag, not the
+        # empty list, says whether a visit with no cited item is clean
+        cfg = dp.HH_PORTALS['bhsj']
+        self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
+        self.assertIn(cfg['source'], jev_reader.SOURCE_TIER_SOURCES)
+        cand, _ = dp._hh_candidates(cfg, {'id': 'f'}, [
+            {'id': 'a', 'inspectionDate': '2026-10-01T10:00:00-04:00', 'inspectionType': 'Risk Based Inspection',
+             'inspectionReason': ' Routine', 'hasInfractions': False},
+            {'id': 'b', 'inspectionDate': '2026-10-08T10:00:00-04:00', 'inspectionType': 'Risk Based Inspection',
+             'inspectionReason': ' Routine', 'hasInfractions': True},
+            {'id': 'c', 'inspectionDate': '2026-10-15T10:00:00-04:00', 'inspectionType': 'Risk Based Inspection',
+             'inspectionReason': 'Follow-up', 'hasInfractions': False},
+        ], '2026-09-01', __import__('collections').Counter())
+        self.assertEqual([c['id'] for c in cand], ['a', 'b'])
+        self.assertTrue(dp._hh_clean_is_believable(cfg, cand[0], []))
+        self.assertFalse(dp._hh_clean_is_believable(cfg, cand[1], []))
+        with open(os.path.join(os.path.dirname(__file__), '..', '.github', 'workflows',
+                               'refresh-data.yml')) as f:
+            sunday = next(l for l in f.read().splitlines() if l.strip().startswith('SUNDAY=')).replace('"', ' ')
+        self.assertIn('bhsj', sunday.split())
+
 
 if __name__ == '__main__':
     unittest.main()
