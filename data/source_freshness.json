@@ -193,6 +193,16 @@
    },
    "latest": "2026-09-08"
   },
+  "Branch-Hillsdale-St. Joseph MI": {
+   "last_run": {
+    "at": "2026-12-22",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 1571,
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Brazos County TX": {
    "last_run": {
     "at": "2026-12-20",
@@ -1907,8 +1917,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261222T210945Z_weekly.jsonl.gz",
-  "counted_notes": 8,
+  "cache_file": "jev_20261222T212220Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1919,51 +1928,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 927,
-    "regex": 7668
+    "jev": 242,
+    "regex": 1124
    },
    "summary": {
-    "jev": 7995,
-    "regex": 600
+    "jev": 1259,
+    "regex": 107
    }
   },
-  "distinct_texts": 7537,
-  "elapsed_s": 115.4,
+  "distinct_texts": 1352,
+  "elapsed_s": 77.6,
   "f_vs_regex": {
-   "agree": 921,
-   "jev_only": 2,
-   "regex_only": 1
+   "agree": 727,
+   "jev_only": 1,
+   "regex_only": 3
   },
-  "lines": 8595,
-  "lines_with_judgment": 8595,
+  "lines": 1366,
+  "lines_with_judgment": 1366,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 14,
-   "hazard_not_asked": 6402,
-   "hazard_verified_alone": 190,
-   "input_tokens": 9876855,
-   "latency_max": 0.5486667156219482,
-   "latency_total": 92.44791054725647,
-   "lines_asked": 7532,
-   "lines_cached": 5,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 1038,
+   "hazard_verified_alone": 52,
+   "input_tokens": 1926809,
+   "latency_max": 0.26247239112854004,
+   "latency_total": 20.21024250984192,
+   "lines_asked": 1350,
+   "lines_cached": 2,
    "lines_fallback": 0,
-   "lines_judged": 7532,
+   "lines_judged": 1350,
    "mode": "decide",
-   "output_tokens": 2743738,
+   "output_tokens": 508500,
    "questions_asked": {
     "category": 0,
-    "hazard": 1130,
-    "summary": 7532
+    "hazard": 312,
+    "summary": 1350
    },
    "request_failures": 0,
-   "requests": 818
+   "requests": 165
   },
   "record_errors": 0,
-  "records": 957,
-  "records_with_violations": 924,
+  "records": 1571,
+  "records_with_violations": 731,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2525,6 +2534,10 @@
   "Boulder County Public Health": {
    "group": "Boulder County CO",
    "latest": "2026-09-08"
+  },
+  "Branch-Hillsdale-St. Joseph Community Health Agency (MI)": {
+   "group": "Branch-Hillsdale-St. Joseph MI",
+   "latest": "2026-12-22"
   },
   "Brazos County Health District": {
    "given_up": [
