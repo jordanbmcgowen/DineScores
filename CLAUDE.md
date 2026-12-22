@@ -1103,13 +1103,31 @@ middleware.
     asked again), a freshness-file conflict gets a three-way JSON merge
     (`scripts/merge_json_3way.py`: each side's own changes, the run's value
     where both changed), any other conflict aborts as before; a push that
-    loses a race is retried, three tries. An ungraded follow-up (a
+    loses a race is retried, five tries. An ungraded follow-up (a
     reopening clearance, a "violations corrected" visit) has no score and
     is a record all the same: until 2026-12-12 `read_records_json` refused
     it, so a run that shipped one (Michigan, Lake County IL, Arlington, the
     MHD clearances) could not have been merged again from its records.
     Tests: `tests/test_push_refresh_commit.py`,
     `tests/test_records_roundtrip.py`.
+  - **History backfills can run in a lane of their own** (2026-12-22,
+    owner's ask: 21 backfills from several threads stood in the one
+    `data-refresh` queue, days of runner time, with the scheduled refreshes
+    behind them). A manual run with `until_date` may set the `lane` input to
+    a, b or c: it then runs in `data-refresh-lane-<x>`, beside the shared
+    lane and the other two, each lane one job at a time (at most four
+    refresh runs writing at once). `scripts/refresh_lane.py` refuses a lane
+    for the scheduled lists and for any source whose limits are shared
+    between runs: the MyHealthDepartment tenants (anything
+    `_mhd_metro_keys` or `DFW_JURISDICTIONS` names, `dfw`), Las Vegas and
+    Orange County CA stay in the shared lane. Never put one source in two
+    lanes (each would re-read the other's window and double the site's
+    load); a lane cannot see that, so it is the dispatcher's rule. Runs in
+    different lanes push data.js and the freshness file through
+    `push_refresh_commit.sh` (re-merge, three-way merge, five tries), and
+    the map pins and storefront jobs apply their data.js change again to
+    main's new tip when a lane pushed first, instead of rebasing a one-line
+    file. Tests: `python3 -m unittest tests.test_refresh_lane`.
   - **A green job used to mean nothing about coverage** (2026-09-06 through
     2026-10-04 every scheduled run shipped 0 records for DFW, Portland, the
     CO Front Range, Utah County, Yolo and Las Vegas and still passed). The

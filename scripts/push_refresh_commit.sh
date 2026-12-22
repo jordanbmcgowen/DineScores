@@ -100,7 +100,7 @@ finish_rebase() {
   done
 }
 
-for attempt in 1 2 3; do
+for attempt in 1 2 3 4 5; do
   if ! git pull --rebase --autostash origin main; then
     if ! rebase_in_progress; then
       echo "::error::git pull --rebase failed before the rebase started."
@@ -114,7 +114,7 @@ for attempt in 1 2 3; do
   if git push origin HEAD:main; then
     exit 0
   fi
-  echo "Push refused (main moved again); trying again ($attempt of 3)."
+  echo "Push refused (main moved again); trying again ($attempt of 5)."
 done
-echo "::error::could not push after three tries."
+echo "::error::could not push after five tries."
 exit 1
