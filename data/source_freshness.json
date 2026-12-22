@@ -1061,14 +1061,17 @@
    "latest": "2026-12-15"
   },
   "Mississippi": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-20",
-    "detail": "",
-    "latest": "2026-12-19",
-    "records": 837,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-22",
+    "detail": "72 inspection(s) unread",
+    "fail_streak": 1,
+    "latest": "2026-12-21",
+    "records": 33420,
+    "status": "error"
    },
-   "latest": "2026-12-19"
+   "latest": "2026-12-21"
   },
   "Missoula County": {
    "last_run": {
@@ -1462,13 +1465,13 @@
   },
   "San Bernardino County": {
    "last_run": {
-    "at": "2026-12-20",
+    "at": "2026-12-22",
     "detail": "",
-    "latest": "2026-12-18",
-    "records": 777,
+    "latest": "2026-12-21",
+    "records": 12971,
     "status": "ok"
    },
-   "latest": "2026-12-18"
+   "latest": "2026-12-21"
   },
   "San Diego County": {
    "last_run": {
@@ -1864,7 +1867,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261222T023612Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261222T053701Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1875,51 +1878,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 112666,
-    "regex": 550099
+    "jev": 8989,
+    "regex": 607
    },
    "summary": {
-    "jev": 607289,
-    "regex": 55476
+    "jev": 6152,
+    "regex": 3444
    }
   },
-  "distinct_texts": 530595,
-  "elapsed_s": 2938.3,
+  "distinct_texts": 85,
+  "elapsed_s": 76.9,
   "f_vs_regex": {
-   "agree": 115028,
-   "jev_only": 174,
-   "regex_only": 51
+   "agree": 4618,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 662765,
-  "lines_with_judgment": 662765,
+  "lines": 9596,
+  "lines_with_judgment": 9596,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 182,
-   "hazard_not_asked": 397692,
-   "hazard_verified_alone": 12934,
-   "input_tokens": 699863308,
-   "latency_max": 6.194574594497681,
-   "latency_total": 6103.660734176636,
-   "lines_asked": 508485,
-   "lines_cached": 22110,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 12,
+   "hazard_verified_alone": 0,
+   "input_tokens": 13196,
+   "latency_max": 0.19538664817810059,
+   "latency_total": 0.19538664817810059,
+   "lines_asked": 12,
+   "lines_cached": 73,
    "lines_fallback": 0,
-   "lines_judged": 508485,
+   "lines_judged": 12,
    "mode": "decide",
-   "output_tokens": 188113428,
+   "output_tokens": 4087,
    "questions_asked": {
     "category": 0,
-    "hazard": 110793,
-    "summary": 508485
+    "hazard": 0,
+    "summary": 12
    },
    "request_failures": 0,
-   "requests": 55308
+   "requests": 1
   },
   "record_errors": 0,
-  "records": 140362,
-  "records_with_violations": 115253,
+  "records": 46391,
+  "records_with_violations": 4618,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -4579,7 +4582,7 @@
     "2026-09-16|6236697|668941"
    ],
    "group": "Mississippi",
-   "latest": "2026-12-19"
+   "latest": "2026-12-21"
   },
   "Missoula Public Health": {
    "group": "Missoula County",
@@ -6057,7 +6060,7 @@
   },
   "San Bernardino County Environmental Health Services": {
    "group": "San Bernardino County",
-   "latest": "2026-12-18"
+   "latest": "2026-12-21"
   },
   "San Diego County DEH": {
    "group": "San Diego County",
