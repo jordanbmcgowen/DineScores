@@ -691,8 +691,14 @@ Cloudflare Pages builds on deploy, serves public/
   or with one of its words (a trailing s dropped so "joes" finds "Joe's" and
   "bjs" "BJ's"; or "the " and either), each a range of
   `idx_restaurants_name_nocase` read as a UNION, at most 1,000 matches a
-  range (`seedRanges`); every word must still appear in the name, so a word
-  from the middle of a name ("pollo loco") needs a city. Until
+  range (`seedRanges`), one statement a range sent as one `db.batch` (D1
+  answered a UNION of six ranges with an internal error, where SQLite takes
+  it; merged and ordered in the function); every word must still appear in
+  the name, so a word from the middle of a name ("pollo loco") needs a city.
+  **D1 refuses a LIKE pattern over 50 bytes** ("LIKE or GLOB pattern too
+  complex"): a 60-letter search answered 503 on `/api/restaurants` and 500
+  on `/api/v1` until 2026-12-22; every pattern is cut to fit (`fitLike` in
+  both files), which still matches the longer text. Until
   2026-12-22 it was a scan of all ~890k restaurants, about a second of D1,
   and an MCP JSON-RPC batch ran twenty at once while counting as one
   request (security scan). A batch now runs its messages one after another,

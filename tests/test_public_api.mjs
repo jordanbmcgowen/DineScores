@@ -57,6 +57,8 @@ function makeDb(rows = ROWS) {
   const queries = [];
   return {
     queries,
+    // D1's batch: every statement's result, in order
+    async batch(list) { return Promise.all(list.map(st => st.all())); },
     prepare(sql) {
       const stmt = sqlite.prepare(sql);
       let args = [];
@@ -149,14 +151,15 @@ await test('search: without a city it reads the name index, never the whole tabl
     ['aaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaa2', 'aaaaaaaaaaaaaaa4'], "'joes' reads the joe range and finds Joe's");
   const sql = db.queries.at(-1);
   assert.match(sql, /INDEXED BY idx_restaurants_name_nocase/);
-  assert.match(sql, / UNION /);
+  assert.ok(!/ UNION /.test(sql), 'one statement a range: D1 refused a UNION of six');
+  assert.ok(db.queries.filter(q => /INDEXED BY idx_restaurants_name_nocase/.test(q)).length >= 4);
   // Each range is read on the index, never as a scan of the table
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(SCHEMA);
   const plan = sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...Array(sql.split('?').length - 1).fill('x'))
     .map(row => row.detail);
   assert.ok(!plan.some(d => /SCAN restaurants\b(?! USING)/.test(d)), plan.join(' | '));
-  assert.ok(plan.filter(d => /USING INDEX idx_restaurants_name_nocase \(name>\? AND name<\?\)/.test(d)).length >= 2,
+  assert.ok(plan.some(d => /USING INDEX idx_restaurants_name_nocase \(name>\? AND name<\?\)/.test(d)),
     plan.join(' | '));
   // Seeds: the name as typed, then its words (a trailing s dropped), never
   // "the" or "and", at most four, each also after "the "
@@ -190,6 +193,21 @@ await test('search: without a city it reads the name index, never the whole tabl
   // A database without the index is refused, never scanned
   const noIndex = { prepare(q) { if (/INDEXED BY/.test(q)) throw new Error('no such index: idx_restaurants_name_nocase'); return db.prepare(q); } };
   await assert.rejects(searchRestaurants(noIndex, { name: 'pizza' }), e => e.code === 'city_required');
+});
+
+await test('search: every LIKE pattern fits D1\'s 50-byte limit', async () => {
+  // A 60-letter name was an internal error on D1 (2026-12-22)
+  const bytes = v => new TextEncoder().encode(v).length;
+  const long = `${'a'.repeat(60)} ${'é'.repeat(40)} pizza`;
+  for (const t of nameTokens(long)) assert.ok(bytes(`%${t}%`) <= 48, t);
+  for (const r of seedRanges(nameTokens(long), long)) assert.ok(bytes(r.binds[2]) <= 48, r.binds[2]);
+  const db = makeDb();
+  const seen = [];
+  const spy = { ...db, prepare(sql) { const st = db.prepare(sql); return { bind(...a) { seen.push(...a); return st.bind(...a); }, all: st.all }; },
+    batch: db.batch };
+  await searchRestaurants(spy, { name: long });
+  await searchRestaurants(spy, { name: long, city: 'Dallas' });
+  for (const b of seen.filter(v => typeof v === 'string' && v.includes('%'))) assert.ok(bytes(b) <= 50, b);
 });
 
 await test('search: LIKE wildcards are word breaks, never patterns', async () => {
