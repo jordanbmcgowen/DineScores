@@ -195,7 +195,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Worcester (Ocean City) and Calvert counties MD | Inspection reports by Maryland Public Information Act request only; nothing online. | 2026-12-12 | 2027-06-12 |
 | Cecil and Queen Anne's counties MD | Each department's food page describes the program and its forms; no inspection results, dataset or portal found. | 2026-12-12 | 2027-06-12 |
 | Highland Park TX | Publishes nothing (scores page empty, archive holds minutes only). | 2026-12-10 | 2027-06-10 |
-| Connecticut outside Chatham | Fairfield: monthly scanned PDFs; Naugatuck Valley and Northeast District: scanned reports. Candidates for reading images. | 2026-12-07 | 2027-01-07 |
+| Connecticut outside Chatham and Farmington Valley | Fairfield: monthly scanned PDFs; Naugatuck Valley and Northeast District: scanned reports (candidates for reading images). Stamford's relaunched page (2026-10-30) answers Akamai's "Access Denied" to a script, robots.txt included: a bot block, never worked around. Newtown lists each place's class and last date only. Hartford, New Haven and Bridgeport post nothing current. | 2026-12-22 | 2027-02-22 |
 | Massachusetts outside Cambridge | Every town tried as a Tyler host and path; no Socrata sets. | 2026-12-03 | 2027-06-03 |
 | New Hampshire's 15 self-inspecting towns (Manchester, Nashua, Concord ...) | Publish nothing. | 2026-12-07 | 2027-06-07 |
 | Charlotte (outside the state set), Milwaukee legacy, Tacoma | No machine-readable source found (Charlotte and Milwaukee are covered by the NC and HealthSpace sources). | 2026-11-02 | 2027-02-02 |
@@ -296,3 +296,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Champaign-Urbana / Champaign County IL | 2026-12-22 | The Public Health District's Tyler EnerGov self-service portal: its public API lists inspections by day and serves each report PDF (the Illinois form with P / Pf / C marks per citation). |
 | Allegheny County / Pittsburgh PA | 2026-12-22 | Listed as placards only (WPRDC). The county moved to Accela Citizen Access in August 2025 and files every inspection report PDF on the permit record (risk-rated violations, placard). Reports before August 2025 are migrated Oracle Reports PDFs not read yet. |
 | Mahoning, Greene and Sandusky counties OH | 2026-12-22 | Found by asking YourFoodSafety's host for every Ohio county: each county's AJAX search gives every inspection with its cited sections, Ohio's critical mark and the inspector's words. |
+| Farmington Valley Health District CT | 2026-12-22 | A page per town lists each place's 2025-system rating (A / B / C / U) and history; shipped as the band middle, like Mohave County's ratings. |

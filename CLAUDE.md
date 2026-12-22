@@ -272,6 +272,9 @@ and Mahoning County OH (Boardman, Austintown, Canfield, Struthers, Poland;
 not Youngstown proper), Greene County OH (Xenia, Beavercreek, Fairborn) and
 Sandusky County OH (Fremont, Clyde; each county's YourFoodSafety site,
 visits since 2024, since 2026-12-22)
+and the Farmington Valley CT (Avon, Simsbury, Farmington, Canton, Granby,
+East Granby, New Hartford, Barkhamsted; the Health District's ratings by
+town, ratings only, since 2026-12-22)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -6448,6 +6451,30 @@ read yet. The ones worth building next:
   licences, 183 records (Mahoning 140, Greene 43), A 130, B 34, C 7, F 2,
   10 corrected follow-ups, none unread. Tests: `tests/test_yourfoodsafety.py`
   (markup in the site's shape, made-up places).
+- **The Farmington Valley Health District CT posts a rating per inspection
+  on a page per town; a rating ships as the middle of its band.**
+  `fetch_fvhd` (`FVHD_`, group 'Farmington Valley Health District CT', slugs
+  `fvhd` / `farmingtonvalley` / `farmingtonct` / `simsbury` / `avonct`,
+  Sundays, 2026-12-22) reads fvhd.org/environmental-health/food/
+  food-ratings/<town>/ for its ten towns (robots.txt allows it): an
+  accordion item per place with its street (or the mall or store a counter
+  sits in), 'Current Rating: <letter> – <date>' and the ratings before it,
+  under the system the district adopted in 2025 (A Excellent, B Good, C Fair,
+  U Unsatisfactory, given with each inspection from the violations likely to
+  cause illness, repeats and the history). The pages are typed by hand (the
+  dash, the year's century or a tag in the middle of the date vary): a
+  paragraph is read with its tags stripped. No score or finding is
+  published: a rating ships as its band middle (A 95, B 85, C 75, U 65, the
+  settled rule for letter-only sources: Mohave, Rockwall, Longview),
+  `original_score` None, `results` 'Rating <letter>'; the pre-2025 archive
+  pages are another system and are not read. The town is the page's; no ZIP
+  (geocoded); a 'Mobile' location, camps, food trucks and stands ship
+  nothing, schools and care homes ship tagged. Records link the town page
+  (`SEARCH_PREFIXES`). Every run reads the ten pages and ships ratings from
+  `FVHD_REREAD_DAYS` (120) back, from 2025-01-01; nothing is held; under
+  `FVHD_MIN_PLACES` (300) places raises. `metro` 'Hartford'. First read
+  (2026-12-22): 526 places, 1,368 ratings, A 1,143, B 158, C 37, U 30.
+  Tests: `tests/test_fvhd.py`.
 - **Grundy County MO (Trenton) publishes a Google Doc per establishment;
   a critical paragraph is priority, a non-critical one core.**
   `fetch_grundy_mo` (`GRU_`, group 'Grundy County MO', slugs `grundymo` /

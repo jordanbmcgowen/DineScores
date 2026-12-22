@@ -138,6 +138,8 @@ export const SEARCH_PREFIXES = [
   'https://swordsolutions.com/inspections',
   // Grand Prairie's letter-grade list: a name search is the place's only page
   'https://grandprairie-tx.healthinspections.us/search.cfm',
+  // Farmington Valley Health District CT: one ratings page per town lists every place
+  'https://fvhd.org/environmental-health/food/food-ratings/',
 ];
 
 function normalize(url) {
