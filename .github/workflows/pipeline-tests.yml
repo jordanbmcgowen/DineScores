@@ -8,6 +8,7 @@ on:
       - 'src/places.js'
       - 'src/areaSearch.js'
       - 'src/searchRank.js'
+      - 'src/alertsClient.js'
       - 'functions/**'
       - 'scripts/**'
       - 'tests/**'
@@ -41,4 +42,6 @@ jobs:
       - run: node tests/test_name_search.mjs
       - run: node tests/test_indexnow.mjs
       - run: node tests/test_contact.mjs
+      - run: node tests/test_closures.mjs
+      - run: node tests/test_alerts.mjs
       - run: python -m py_compile dinescores_pipeline.py jev_reader.py

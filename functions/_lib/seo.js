@@ -147,6 +147,14 @@ form.contact [aria-invalid=true]{border-color:#d92d20;box-shadow:0 0 0 3px rgba(
 .tally-label{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .tally .tally-n{font-size:clamp(38px,10vw,60px);font-weight:800;line-height:1.1;letter-spacing:-.02em;color:var(--acc);font-variant-numeric:tabular-nums;margin:6px 0 4px;min-height:1.1em}
 .tally-sub{font-size:15px;color:var(--mut)}
+.low{border-top:1px solid var(--line);padding:12px 0 4px}.low h3{font-size:17px;margin:0}.low p{margin:4px 0}.low .g{width:24px;height:24px;font-size:13px;vertical-align:middle;margin-right:4px}
+.finds{margin:4px 0 6px;padding-left:20px;font-size:15px}.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--mut);vertical-align:middle}
+.tag-new{background:#0d9488;border-color:#0d9488;color:#fff}
+.share-btn{font:inherit;font-weight:600;font-size:14px;cursor:pointer;border:1px solid var(--acc);color:var(--acc);background:transparent;border-radius:999px;padding:6px 14px}
+form.follow{display:grid;gap:6px;margin:14px 0 6px}.follow-row{display:flex;gap:8px;flex-wrap:wrap}
+.follow-row input{flex:1 1 160px;min-width:0;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.follow-row button,button.cta{font:inherit;font-weight:700;border:0;border-radius:999px;background:var(--acc);color:#fff;padding:9px 18px;cursor:pointer}.follow-row button:disabled,button.cta:disabled{opacity:.6}
+.follow-status{font-size:14px;margin:0}.err{color:#b42318}@media (prefers-color-scheme:dark){.err{color:#fda29b}}
 .sent{font-size:17px;max-width:640px;background:#ecfdf3;color:#05603a;border:1px solid #6ce9a6;border-radius:12px;padding:16px 18px;margin:12px 0}
 .sent strong::before{content:"✓  "}.sent:focus{outline:none}
 @media (prefers-color-scheme:dark){form.contact .status.err{color:#fecdca;background:#55160c;border-color:#912018}.sent{background:#053321;color:#a6f4c5;border-color:#085d3a}}

@@ -39,6 +39,8 @@ import { detailsSource, agencyStart } from '../../src/detailsRequest.js';
 import { sourceNote } from '../../src/sourceNotes.js';
 import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
+import { closuresPath, WINDOW_DAYS } from '../_lib/closures.js';
+import { followFormHtml } from '../_lib/alerts_ui.js';
 
 const MAX_AGE = 21600; // six hours; data changes weekly
 const RETRY_AFTER = '300';
@@ -452,6 +454,13 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
     : '<p class="mut">No earlier inspections on file.</p>';
 
   const recentFollowup = timeline[0]?.ungraded && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
+  // A C or F from the last month: point at the town's closures page, which
+  // lists this place with the others (functions/_lib/closures.js).
+  const recentLow = cityLink && (grade === 'C' || grade === 'F') && row.inspection_date
+    && row.inspection_date >= new Date(Date.now() - WINDOW_DAYS * 86400000).toISOString().slice(0, 10);
+  const closuresLink = recentLow
+    ? `<p><a href="${esc(closuresPath(state, citySlug))}"${evAttrs('open_closures', { ...evp, via: 'restaurant_page' })}>Other restaurants closed or graded C or F in ${esc(city)} this month</a></p>`
+    : '';
 
   const body = `
 <h1>${esc(name)} health inspection</h1>
@@ -464,10 +473,12 @@ This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_u
 ${townComparison(town, { city, score, grade })}
 ${sourceNote(row) ? `<p class="mut">${esc(sourceNote(row))}</p>
 ` : ''}<p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>${isSearchPage(row.source_url) ? "Health department's site" : 'Official inspection report'}</a>` : ''}</p>
+${followFormHtml(row.id, evp)}
 </div>
 <h2>${reopened ? 'Latest inspection: cleared to reopen' : 'Violations at the last scored inspection'}</h2>
 ${violations}
 ${notesSection}
+${closuresLink}
 <h2>Every inspection</h2>
 ${historyTable}
 ${nearbySection(nearby, city, state) || sameCitySection(sameCity, city, state)}

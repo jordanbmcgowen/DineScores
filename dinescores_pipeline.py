@@ -73685,6 +73685,72 @@ INSERT INTO state_index SELECT state, COUNT(*), COUNT(DISTINCT city),
   WHERE state IS NOT NULL AND state != '' GROUP BY state;
 """ + D1_SITE_TOTALS_SQL + D1_MAP_CELLS_SQL
 
+# The closures pages (/closures/, functions/closures/[[path]].js): every
+# inspection of the last RECENT_LOW_DAYS days that ended in a C or an F, one
+# row each, keyed by its town. The pages read it through its own small
+# indexes and join each row to its inspection and restaurant by primary key,
+# so no page ever scans restaurants or inspections for "this month's low
+# grades" (owner's ask, 2026-12-22: a page per city of the week's closures
+# and new low grades). A visit is low when its own score is under 80, or when
+# it is the place's newest visit and the text rule capped the letter (pests,
+# sewage: vetted_grade worse than the weighted score's letter), the same rule
+# as src/visitGrade.js. Each SQL file refreshes the rows of its own places
+# (_d1_recent_lows_sql) and drops rows past the window; added_at is when a
+# visit first came in, kept across re-reads, so a page can say what is new
+# this week. data/d1_seed_2026-12-22_recent_lows.sql.gz filled it once.
+RECENT_LOW_DAYS = 62
+D1_RECENT_LOWS_SCHEMA_SQL = """\
+CREATE TABLE IF NOT EXISTS recent_lows (
+  inspection_id TEXT PRIMARY KEY,
+  restaurant_id TEXT NOT NULL,
+  city TEXT,
+  state TEXT,
+  inspection_date TEXT NOT NULL,
+  added_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_recent_lows_place ON recent_lows(state, city, inspection_date);
+CREATE INDEX IF NOT EXISTS idx_recent_lows_date ON recent_lows(inspection_date);
+CREATE INDEX IF NOT EXISTS idx_recent_lows_restaurant ON recent_lows(restaurant_id);
+"""
+_RECENT_LOW_WINDOW = (f"i.inspection_date >= date('now', '-{RECENT_LOW_DAYS} days') "
+                      "AND i.inspection_date <= date('now', '+1 day')")
+_RECENT_LOW_VISIT = (
+    "(i.risk_score < 80 OR (i.inspection_date = r.inspection_date "
+    "AND i.risk_score IS r.risk_score AND ("
+    "(r.vetted_grade = 'F' AND COALESCE(r.weighted_score, r.risk_score) >= 70) "
+    "OR (r.vetted_grade = 'C' AND COALESCE(r.weighted_score, r.risk_score) >= 80))))")
+D1_RECENT_LOWS_PRUNE_SQL = (f"DELETE FROM recent_lows WHERE inspection_date < "
+                            f"date('now', '-{RECENT_LOW_DAYS} days');\n")
+
+
+def _recent_lows_select(where, added_at_sql):
+    return ("SELECT i.id, r.id, r.city, r.state, i.inspection_date, " + added_at_sql + " "
+            "FROM restaurants r JOIN inspections i ON i.restaurant_id = r.id "
+            f"WHERE {where} AND i.risk_score IS NOT NULL AND {_RECENT_LOW_WINDOW} AND {_RECENT_LOW_VISIT}")
+
+
+def _d1_recent_lows_sql(ids, now_iso):
+    """SQL that refreshes recent_lows for the places in `ids`, run after the
+    re-weighting (the newest visit's cap reads the final letter): their low
+    visits of the window are upserted (added_at kept from the first time a
+    visit came in) and their rows that no longer qualify are dropped. Read
+    through the inspections' restaurant index; idempotent."""
+    out = []
+    for start in range(0, len(ids), D1_RECOUNT_IDS):
+        id_list = ','.join(_sql_quote(r) for r in ids[start:start + D1_RECOUNT_IDS])
+        where = f"r.id IN ({id_list})"
+        out.append(
+            "INSERT INTO recent_lows (inspection_id, restaurant_id, city, state, inspection_date, added_at) "
+            + _recent_lows_select(where, _sql_quote(now_iso))
+            + " ON CONFLICT(inspection_id) DO UPDATE SET restaurant_id = excluded.restaurant_id, "
+            "city = excluded.city, state = excluded.state, inspection_date = excluded.inspection_date;\n")
+        out.append(
+            f"DELETE FROM recent_lows WHERE restaurant_id IN ({id_list}) AND inspection_id NOT IN "
+            f"(SELECT i.id FROM restaurants r JOIN inspections i ON i.restaurant_id = r.id "
+            f"WHERE {where} AND i.risk_score IS NOT NULL AND {_RECENT_LOW_WINDOW} AND {_RECENT_LOW_VISIT});\n")
+    return out
+
+
 D1_BATCH_ROWS = 40       # max rows per multi-row INSERT
 D1_RECOUNT_IDS = 500     # restaurant ids per inspection_count recount statement
                          # (~10KB of literals, far under the 100KB cap)
@@ -74116,6 +74182,13 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
         # it is re-weighted from everything D1 holds for it.
         for stmt in _d1_reweight_sql(rest_ids, caps, now_iso):
             f.write(stmt)
+        # The closures pages' recent low visits, for this file's places,
+        # once their letters are final.
+        if rest_ids:
+            f.write(D1_RECENT_LOWS_SCHEMA_SQL)
+            for stmt in _d1_recent_lows_sql(rest_ids, now_iso):
+                f.write(stmt)
+            f.write(D1_RECENT_LOWS_PRUNE_SQL)
         # Recompute inspection_count from the accumulated inspections table so
         # weekly partial runs don't clobber the true history depth. Scoped to
         # this file's restaurants: the old unscoped form rewrote every

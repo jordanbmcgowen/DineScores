@@ -825,7 +825,7 @@ Cloudflare Pages builds on deploy, serves public/
   and `view_report` (with `via`), `open_stack`, `sort_change`,
   `theme_toggle` (plus a `theme` user property), `share`, `directions`,
   `official_record`, `finding_expand`, `select_inspection` (with `via` and
-  `latest`), and `contact_submit` (its `topic` only, from the contact form's
+  `latest`), `follow_open`, `follow_restaurant`, and `contact_submit` (its `topic` only, from the contact form's
   script). The restaurant, city and state pages
   send events too, from links marked with `evAttrs` (`functions/_lib/seo.js`;
   one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
@@ -891,6 +891,65 @@ Cloudflare Pages builds on deploy, serves public/
   The repository is public: messages are read through D1 (the Monday health
   check, `docs/refresh-health.md`), never printed in an Actions log or
   summary. Tests: `node tests/test_contact.mjs`.
+- **Closures pages** (owner's ask, 2026-12-22): `/closures/` (the country:
+  latest closures, cities with the most), `/closures/<st>/` and
+  `/closures/<st>/<city-slug>/` list the restaurants closed or graded C or F
+  in the last 30 days (`WINDOW_DAYS`), newest first, each with its top
+  findings, "New this week" (came in within 7 days), "Cleared to reopen" and
+  "Inspected again ...: now graded B" (`functions/_lib/closures.js`,
+  `functions/closures/[[path]].js` and `index.js`). Read from D1
+  `recent_lows` (inspection id, restaurant, city, state, date, added_at):
+  every C and F visit of the last `RECENT_LOW_DAYS` (62), the visit's own
+  letter as on the card (score, or the record's text cap for the graded
+  visit: src/visitGrade.js). Each SQL file `write_d1_sql` emits refreshes the
+  rows of its own places after the re-weighting (`_d1_recent_lows_sql`:
+  upsert keeping `added_at`, then drop rows that no longer qualify) and
+  prunes past the window; `data/d1_seed_2026-12-22_recent_lows_and_alerts.sql.gz`
+  filled it once (16 primary-key ranges). Pages read it through
+  `idx_recent_lows_place` / `idx_recent_lows_date` and join by primary key,
+  never a scan; a city page exists only for a city in the state's
+  `cities.json`; under `MIN_INDEXED` (3) visits a page is noindex.
+  `/sitemaps/closures.xml` (in `sitemap.xml`) lists the rest. Linked from
+  city pages whose sample has a recent C or F (`recentLows` in
+  build_seo.mjs), state pages, `/inspections/`, llms.txt and restaurant
+  pages with a C or F from the last month. Tests: `node
+  tests/test_closures.mjs`, `python3 -m unittest tests.test_recent_lows`.
+- **Grade alerts** (owner's ask, 2026-12-22): "Get an email if this grade
+  changes" on every restaurant page (`followFormHtml`,
+  `functions/_lib/alerts_ui.js`) and map card (`src/components/FollowAlerts.jsx`,
+  `src/alertsClient.js`) posts to `/api/alerts/follow`. Double opt-in: the
+  follow is pending until the address's owner opens the e-mailed link to
+  `/alerts/#confirm=<token>` and presses Confirm (a button, never the link
+  alone: mail scanners open links). One 64-hex token per address
+  (`alert_addresses`), carried in the URL FRAGMENT of `/alerts/` (static,
+  built WITHOUT the GA tag, `NO_ANALYTICS`, robots-disallowed) so no server,
+  log or analytics sees it; only the List-Unsubscribe one-click URL
+  (`/api/alerts/unsubscribe?t=`, RFC 8058 POST) has it in a query string. A
+  browser that confirmed keeps the token (localStorage `ds-alerts-token`,
+  and the typed e-mail `ds-alerts-email`) and follows more places at once
+  with it; "Forget this browser" clears them. Stop deletes the follow; stop
+  all, one-click unsubscribe, a bounce or a suppressed address delete the
+  address and its follows. Re-following an active place from a browser
+  without the token answers "check your email" and mails the owner the
+  alerts link (never reveals the follow). Brakes: crossSite 403, honeypot,
+  6/min per client, 20 follows a day per client, `MAX_FOLLOWS` (50) an
+  address, 3 confirmation e-mails an address a day (10 minutes apart), 300
+  confirmations and `ALERT_EMAIL_DAILY_MAX` (300) alerts a UTC day in all
+  (`alert_sends`), unconfirmed requests deleted after 7 days. Sending:
+  `.github/workflows/send-alerts.yml` (after each refresh, Orange County poll
+  and seed load, and daily; spike guard) mints a GitHub OIDC token
+  (audience `dinescores-alerts`, `functions/_lib/github_oidc.js`, shared with
+  the relay) and calls `POST /api/alerts/dispatch`, which e-mails, from
+  Cloudflare, every confirmed follow whose restaurant's letter is not the one
+  last told (one e-mail per address, claimed before sending so two runs
+  never send twice, released on failure) and answers counts only: the
+  repository is public, so no address ever reaches a run log. Sent through
+  Email Sending with the contact form's `CONTACT_EMAIL_TOKEN` (or
+  `ALERT_EMAIL_TOKEN`), from alerts@dinescores.com, reply-to contact@. The
+  tables are made by the same seed and by the functions if missing. Events:
+  `follow_open`, `follow_restaurant` (via card / restaurant_page, status),
+  never the e-mail. `/privacy/#alerts` describes it. Tests: `node
+  tests/test_alerts.mjs`.
 - **Pipeline**: one file, `dinescores_pipeline.py`. One `fetch_<city>()`
   per source (Socrata, ArcGIS, state portals, SNHD, MyHealthDepartment
   scraper for DFW). Seattle/King County is Socrata dataset `r878-4sxa`

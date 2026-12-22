@@ -13,6 +13,7 @@ import { visitLetters, trendInfo, scoreLetter } from '../visitGrade.js';
 import { officialScoreText } from '../officialScore.js';
 import { isSearchPage, officialLinkText } from '../officialLink.js';
 import { track, restaurantParams } from '../analytics.js';
+import FollowAlerts from './FollowAlerts.jsx';
 
 // Issue-type tiles on the card, keyed by the record's `inf` categories.
 const ISSUE_TILES = {
@@ -539,6 +540,10 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
               </div>
             </Panel>
             </div>
+
+            {/* Grade alerts: an email when this place's grade changes
+                (src/components/FollowAlerts.jsx, functions/_lib/alerts.js) */}
+            <FollowAlerts key={r.i} r={r} />
 
             {/* Inspection history */}
             <Panel>
