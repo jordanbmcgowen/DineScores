@@ -495,7 +495,7 @@ ${TALLY_HTML}
 <h2>How often it updates</h2>
 <p>Weekly. Some departments publish days or weeks after the inspection, and the site notes when an area's department is running late.</p>
 <h2 id="who">Who runs DineScores</h2>
-<p>DineScores is an independent project. It is not affiliated with any health department, it carries no advertising, and no restaurant pays to be listed or graded. Every grade comes from the rules on this page, applied the same way to every restaurant in every city.</p>
+<p>DineScores is an independent project built and run by Jordan McGowen in Dallas, Texas. It is not affiliated with any health department, it carries no advertising, and no restaurant pays to be listed or graded. Every grade comes from the rules on this page, applied the same way to every restaurant in every city, and the code that reads each department's records and works out the grades is <a href="https://github.com/jordanbmcgowen/DineScores" rel="noopener">public on GitHub</a>.</p>
 <h2 id="corrections">Corrections</h2>
 <p>If a grade or a detail on a restaurant's page does not match the health department's report, tell us with the form at the end of this page and include a link to the report. We check it against the official record and fix what is wrong on our side. DineScores cannot change what an inspector wrote: a restaurant that disputes the report itself should take it up with the department that issued it, and the grade follows the record once the department updates it.</p>
 <h2>What a grade is not</h2>
