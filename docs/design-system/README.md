@@ -28,7 +28,7 @@ DineScores makes restaurant health inspections something everyone can use. This 
 - **Writing anything** (a screen, a post, an email, a pitch): read Voice and tone, and lift lines from Key statements as written.
 - **Designing anything:** read Look and feel, then build with the tokens in `tokens.json` and the components in `components/` (`window.DineScores`). Grades use `grade-a`, `grade-b`, `grade-c`, `grade-f` with `on-dark` or `on-light`; text is `ink` or `ink-muted`; teal (`brand`) belongs to the logo and never signals a grade; the primary button is `ink`.
 - **Deciding anything:** run the six tests in Holding ourselves to it. A Stop on any test means it does not ship.
-- This book describes DineScores as it should be. Where the live site differs, the book wins; the last section lists the differences.
+- This book describes DineScores as it should be. Where the live site differs, the book wins. The site was moved onto it on December 22, 2026, and its colors are generated from `tokens.json`; the last section lists what changed and the few things still different on purpose.
 
 ## For Claude and other agents
 
@@ -48,4 +48,4 @@ This is the standard for everything DineScores makes: the site, its pages and em
 5. Key statements (`brand/5-key-statements.md`)
 6. Holding ourselves to it: commitments, the six tests, what we watch (`brand/6-holding-ourselves-to-it.md`)
 7. Look and feel: grades, color, type, shape, layout, motion (`brand/7-look-and-feel.md`)
-8. What changes from the site today (`brand/8-what-changes-from-the-site-today.md`)
+8. What the site took from this book (`brand/8-what-changes-from-the-site-today.md`)

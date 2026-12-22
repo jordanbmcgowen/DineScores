@@ -81,7 +81,7 @@ export default function BottomSheet({ header, children, collapseKey, expandKey, 
     <div
       ref={sheetRef}
       aria-hidden={hidden}
-      className={`md:hidden sheet bg-white dark:bg-slate-900 shadow-2xl ring-1 ring-slate-900/10 dark:ring-white/10 flex flex-col ${
+      className={`md:hidden sheet bg-surface shadow-3 ring-1 ring-line flex flex-col ${
         hidden ? 'sheet-hidden' : `sheet-${state}`
       }`}
     >
@@ -97,7 +97,7 @@ export default function BottomSheet({ header, children, collapseKey, expandKey, 
         aria-label="Drag or tap to resize the results list"
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycle(); } }}
       >
-        <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto mt-3 mb-2" />
+        <div className="w-10 h-1.5 bg-ink-muted/40 rounded-full mx-auto mt-3 mb-2" />
         {header}
       </div>
       <div className="flex-1 overflow-y-auto pb-safe overscroll-contain" style={{ touchAction: 'pan-y' }}>

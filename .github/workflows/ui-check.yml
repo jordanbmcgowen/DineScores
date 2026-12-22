@@ -19,6 +19,9 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'scripts/ux/**'
+      - 'scripts/design/**'
+      - 'docs/design-system/tokens.*'
+      - 'functions/_lib/seo.js'
       - 'tests/test_*.mjs'
       - '.github/workflows/ui-check.yml'
   workflow_dispatch:
@@ -45,7 +48,7 @@ jobs:
         run: |
           set -e
           for t in analytics area_grid area_search basemap client_load date_precision \
-                   details_request facility_kind finding_text findings grading \
+                   design_tokens details_request facility_kind finding_text findings grading \
                    letter_centering locate_follow map_cells map_session near_me \
                    official_link official_score pin_density places record_pool \
                    reopened search_rank source_lag source_notes visit_grade; do

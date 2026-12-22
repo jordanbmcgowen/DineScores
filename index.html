@@ -11,7 +11,7 @@
   <meta property="og:title" content="DineScores: Restaurant Health Inspection Scores Near You">
   <meta property="og:description" content="A, B, C and F grades for more than 875,000 restaurants, school cafeterias and other food kitchens from official health department records. Know before you go.">
   <meta property="og:url" content="https://dinescores.com/">
-  <meta property="og:image" content="https://dinescores.com/og-image.png?v=5">
+  <meta property="og:image" content="https://dinescores.com/og-image.png?v=6">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="DineScores: every health inspection, one simple grade. A Safe, B Caution, C Warning, F Avoid.">
@@ -58,7 +58,9 @@
   </script>
 
   <style>
-    /* Pre-hydration loading overlay (self-contained — no framework CSS yet) */
+    /* Pre-hydration loading overlay (self-contained: no framework CSS yet,
+       so the brand book's colors are written out: surface, ink, line and
+       the one teal, src/tokens.css) */
     #loading-overlay {
       position: fixed; inset: 0; z-index: 99999;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -70,11 +72,11 @@
     #loading-overlay.fade-out { opacity: 0; pointer-events: none; }
     #loading-overlay .spinner {
       width: 36px; height: 36px;
-      border: 3px solid #99f6e4; border-top-color: #0d9488;
+      border: 3px solid #e2e8f0; border-top-color: #0f172a;
       border-radius: 50%;
       animation: ds-spin 0.8s linear infinite;
     }
-    #loading-overlay .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 18px; letter-spacing: -0.02em; color: #0f172a; }
+    #loading-overlay .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; letter-spacing: -0.02em; color: #0f172a; }
     #loading-overlay .brand svg { width: 26px; height: 26px; color: #0d9488; }
     #loading-overlay .brand span { color: #0d9488; }
     @keyframes ds-spin { to { transform: rotate(360deg); } }
@@ -82,8 +84,8 @@
        media query, so a saved light/dark choice applies to the overlay too. */
     html.dark #loading-overlay { background: #0f172a; }
     html.dark #loading-overlay .brand { color: #f1f5f9; }
-    html.dark #loading-overlay .brand svg { color: #14b8a6; }
-    html.dark #loading-overlay .brand span { color: #2dd4bf; }
+    html.dark #loading-overlay .spinner { border-color: #334155; border-top-color: #f1f5f9; }
+    /* The logo is the same teal by day and by night */
   </style>
 </head>
 <body>

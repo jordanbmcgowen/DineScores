@@ -1,0 +1,85 @@
+/* DineScores design tokens for the site.
+ *
+ * Generated from docs/design-system/tokens.json (the brand book's tokens) by
+ * scripts/design/build_tokens.py: do not edit by hand, change the book and
+ * run the script. Each color is given twice: as written (for CSS and the
+ * map's canvas) and as its red, green and blue (for Tailwind's opacity
+ * classes, tailwind.config.js). `html.dark` is the site's night mode (the
+ * moon / sun toggle); data-theme on an element pins one theme inside the
+ * other (the map's brand pill is always dark).
+ */
+:root, [data-theme="light"] {
+  --grade-a: #12994a;
+  --grade-a-rgb: 18 153 74;
+  --grade-b: #facc15;
+  --grade-b-rgb: 250 204 21;
+  --grade-c: #e8650a;
+  --grade-c-rgb: 232 101 10;
+  --grade-f: #dc2626;
+  --grade-f-rgb: 220 38 38;
+  --grade-unrated: #64748b;
+  --grade-unrated-rgb: 100 116 139;
+  --on-dark: #ffffff;
+  --on-dark-rgb: 255 255 255;
+  --on-light: #0f172a;
+  --on-light-rgb: 15 23 42;
+  --page: #f1f5f9;
+  --page-rgb: 241 245 249;
+  --surface: #ffffff;
+  --surface-rgb: 255 255 255;
+  --surface-raised: #ffffff;
+  --surface-raised-rgb: 255 255 255;
+  --line: #e2e8f0;
+  --line-rgb: 226 232 240;
+  --ink: #0f172a;
+  --ink-rgb: 15 23 42;
+  --ink-muted: #475569;
+  --ink-muted-rgb: 71 85 105;
+  --brand: #0d9488;
+  --brand-rgb: 13 148 136;
+  --location: #2563eb;
+  --location-rgb: 37 99 235;
+  --shadow-1: 0 1px 2px rgba(15,23,42,0.06);
+  --shadow-2: 0 4px 12px rgba(15,23,42,0.12);
+  --shadow-3: 0 24px 48px rgba(15,23,42,0.24);
+  --shadow-marker: 0 1px 3px rgba(0,0,0,0.35);
+}
+html.dark, [data-theme="dark"] {
+  --page: #020617;
+  --page-rgb: 2 6 23;
+  --surface: #0f172a;
+  --surface-rgb: 15 23 42;
+  --surface-raised: #1e293b;
+  --surface-raised-rgb: 30 41 59;
+  --line: #334155;
+  --line-rgb: 51 65 85;
+  --ink: #f1f5f9;
+  --ink-rgb: 241 245 249;
+  --ink-muted: #94a3b8;
+  --ink-muted-rgb: 148 163 184;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-pill: 9999px;
+  --size-touch: 44px;
+  --size-control: 36px;
+  --size-grade-tile: 64px;
+  --size-grade-tile-sm: 48px;
+  --size-chip-tile: 24px;
+  --size-icon: 20px;
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, sans-serif;
+}
