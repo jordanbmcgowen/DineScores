@@ -580,12 +580,19 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.ok(contact.includes('A question or comment about a grade') && !/grade looks wrong|grade you think is wrong/.test(contact));
   assert.ok(pages.includes('https://dinescores.com/contact/'));
   for (const page of [about, contact, dev, privacy]) assert.ok(page.includes('<a href="/contact/">Contact</a>'), 'footer link');
-  // No owner's name or GitHub account on any page the build writes.
+  // The owner's name is on How grades work alone, under "Who runs
+  // DineScores" (his pick, 2026-12-22: name and city), and no page the build
+  // writes carries his GitHub account.
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(
     (e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  const aboutFile = path.join(out, 'about/index.html');
   for (const f of walk(out)) {
-    assert.ok(!/jordanbmcgowen|mcgowen|github\.com/i.test(fs.readFileSync(f, 'utf8')), f);
+    const text = fs.readFileSync(f, 'utf8');
+    assert.ok(!/jordanbmcgowen|github\.com/i.test(text), f);
+    if (f !== aboutFile) assert.ok(!/mcgowen/i.test(text), f);
   }
+  assert.equal((about.match(/McGowen/g) || []).length, 1);
+  assert.match(about, /built and run by Jordan McGowen in Dallas, Texas/);
   assert.match(fs.readFileSync(path.join(out, 'llms.txt'), 'utf8'), /\/api\/v1\/openapi\.json/);
   assert.ok(pages.includes('https://dinescores.com/developers/'));
   fs.rmSync(dir, { recursive: true, force: true });
