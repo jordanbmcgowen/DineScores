@@ -62,15 +62,17 @@ try:
     counties = dict((html.unescape(t).strip(), v) for v, t in re.findall(r'<option[^>]*value="([^"]*)"[^>]*>([^<]+)<', r0.text))
     SUMMARY.append(f'counties {len(counties)}')
     entities = {}
-    for county, day in (('Miami-Dade', '12/09/2026'), ('Broward', '12/09/2026'), ('Orange', '12/10/2026'),
-                        ('Hillsborough', '12/08/2026'), ('Palm Beach', '12/03/2026'), ('Duval', '12/02/2026'),
-                        ('Pinellas', '11/18/2026'), ('Leon', '12/01/2026')):
+    for county, day, day2 in (('Miami-Dade', '12/09/2026', '12/10/2026'), ('Broward', '12/09/2026', '12/10/2026'),
+                              ('Orange', '12/10/2026', '12/11/2026'), ('Hillsborough', '12/08/2026', '12/09/2026'),
+                              ('Palm Beach', '12/03/2026', '12/04/2026'), ('Duval', '12/02/2026', '12/03/2026'),
+                              ('Pinellas', '11/18/2026', '11/19/2026'), ('Leon', '12/01/2026', '12/02/2026'),
+                              ('Orange', '06/10/2026', '06/11/2026')):
         f = dict(form0)
         f.update({'ctl00$cphMain$txtName': '', 'ctl00$cphMain$txtNumber': '', 'ctl00$cphMain$txtAddress': '',
                   'ctl00$cphMain$txtCity': '', 'ctl00$cphMain$ddlCounty': counties.get(county, ''),
-                  'ctl00$cphMain$txtZipCode': '', 'ctl00$cphMain$txtFromDate': day, 'ctl00$cphMain$txtToDate': day,
+                  'ctl00$cphMain$txtZipCode': '', 'ctl00$cphMain$txtFromDate': day, 'ctl00$cphMain$txtToDate': day2,
                   'ctl00$cphMain$btnSearch': 'Search'})
-        rr = keep(f'fdacs_s_{county}.html', S.post(BASE, data=f, timeout=180, headers=HDR), f'{county} {day}')
+        rr = keep(f'fdacs_s_{county}_{day[:2]}.html', S.post(BASE, data=f, timeout=180, headers=HDR), f'{county} {day}')
         rows = re.findall(r'VisitList\.aspx\?id=(\d+)">([^<]*)</a></td><td>(\d+)</td>.*?lblRating">([^<]*)<.*?lblinspectionDate">([^<]*)<', rr.text, re.S)
         pager = re.findall(r'Page[$](\w+)', rr.text)
         SUMMARY.append(f'{county} {day}: {len(rows)} rows, pager {pager[:4]}, dates {sorted(set(x[4] for x in rows))[:6]}')
