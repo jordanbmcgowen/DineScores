@@ -46,9 +46,9 @@ test('public HTML preserves grade, shows ungraded clearance and links to origina
   assert.match(html, /Cleared to reopen on Nov(?:ember)? 16, 2026/);
   assert.match(html, /Last scored inspection Nov(?:ember)? 10, 2026/);
   assert.match(html, /id="followup-aaaaaaaaaaaaaaaaaaaaaaaa"/);
-  const table = html.match(/<h2>Every inspection<\/h2>\s*(<table>[\s\S]*?<\/table>)/)?.[1] ?? '';
+  const table = html.split('<h2>Every inspection</h2>')[1].split('<h2>')[0];
   assert.ok(table.includes(report));
-  assert.match(table, /Ungraded<\/td><td>Follow-up/);
+  assert.match(table, /Ungraded follow-up: <strong>Cleared to reopen<\/strong>/);
   const latest = table.indexOf('Nov 16, 2026');
   const earlier = table.indexOf('Nov 10, 2026');
   assert.ok(latest >= 0 && earlier > latest);
@@ -143,11 +143,11 @@ test('two scored reports on one day remain distinct in the site and both APIs', 
     risk_score: 95, inspection_type: 'Follow-Up', source_url: 'https://example.test/recheck' };
   const db = database({ list: [], history: [morning, later] });
   const html = await (await open('', db)).text();
-  const table = html.split('<h2>Every inspection</h2>')[1].split('</table>')[0];
+  const table = html.split('<h2>Every inspection</h2>')[1].split('<h2>')[0];
   assert.ok(table.includes('inspection-' + morning.id));
   assert.ok(table.includes('inspection-' + later.id));
-  assert.match(table, /95<\/td><td>Follow-Up/);
-  assert.match(table, /86<\/td><td>Routine/);
+  assert.match(table, /<span class="sc">95<\/span><span class="vt">Follow-Up/);
+  assert.match(table, /<span class="sc">86<\/span><span class="vt">Routine/);
   assert.ok(table.indexOf(later.source_url) < table.indexOf(morning.source_url));
 
   const response = await historyApi({ request: new Request('https://dinescores.com/api/restaurants/' +
@@ -169,15 +169,15 @@ test('a counted reopening (2026-12-10) is the latest graded visit and is listed 
     original_score: null, inspection_type: 'Reopening', results: 'Cleared to reopen', source_url: report };
   const db = database({ history: [reopening, routine], place });
   const html = await (await open('', db)).text();
-  assert.match(html, /<h2>Latest inspection: cleared to reopen<\/h2>/);
+  assert.match(html, /<h2 id="findings">Latest inspection: cleared to reopen<\/h2>/);
   assert.match(html, /counts it as a C, the grade a place reopens at after a closure/);
   assert.match(html, /Cleared to reopen Nov(?:ember)? 16, 2026/);
   assert.doesNotMatch(html, /did not issue a new score/);
   assert.ok(html.includes('Grade C'));
-  const table = html.match(/<h2>Every inspection<\/h2>\s*(<table>[\s\S]*?<\/table>)/)?.[1] ?? '';
+  const table = html.split('<h2>Every inspection</h2>')[1].split('<h2>')[0];
   assert.doesNotMatch(table, /Ungraded/);
   assert.equal(table.split('Nov 16, 2026').length - 1, 1);
-  assert.match(table, /<td>70<\/td><td>Reopening<\/td>/);
+  assert.match(table, /<span class="g g-C"[^>]*><span class="gl">C<\/span><\/span><span class="sc">70<\/span><span class="vt">Reopening/);
 
   const { restaurant } = await getRestaurant(db, id);
   assert.deepEqual(restaurant.ungraded_followups, []);

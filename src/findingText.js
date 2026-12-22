@@ -101,3 +101,65 @@ export function findingTitle(item) {
   const cleaned = clip(capitalize(firstSentence(stripCodes(source))));
   return cleaned || citationTitle(source);
 }
+
+// Sentence case for an all-caps line: every sentence starts with a capital.
+function sentenceCase(s) {
+  const letters = s.replace(/[^A-Za-z]/g, '');
+  if (!(letters.length > 8 && letters === letters.toUpperCase())) return s ? s[0].toUpperCase() + s.slice(1) : s;
+  return s.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+}
+
+/**
+ * A finding laid out for a page that shows everything (the restaurant
+ * page): `title`, the plain phrase, else the first part of the inspector's
+ * line (the form item's title before a code, or its first sentence);
+ * `words`, the rest of the line in full, never cut; `cite`, what was cited
+ * ("Item 43 · 3-304.12"). The item number and code citations come off the
+ * front of the words into `cite`; nothing the line says is dropped.
+ */
+export function findingParts(item) {
+  const text = String(item?.text || '').trim();
+  const phrase = text && !looksRaw(text) ? text : '';
+  const verbatim = String(item?.verbatim || '').trim() || text.replace(/(\.\.\.|…)\s*$/, '');
+  const rest = stripCodes(verbatim);
+  const prefix = verbatim.slice(0, verbatim.length - rest.length).replace(/[\s.,;:*-]+$/, '').trim();
+  const m = /^(?:item\s*)?(\d{1,3}[a-z]?)(?:\s*[:.)-](?:\s+(.*))?)?$/i.exec(prefix);
+  const cites = m ? [`Item ${m[1]}`, m[2] || ''] : [prefix];
+  const cite = () => cites.filter(Boolean).join(' · ');
+  const full = rest && /[a-z]/i.test(rest) ? sentenceCase(rest) : '';
+  const clean = t => t.replace(/\s*\*\*\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  if (phrase) {
+    const words = clean(full);
+    const same = words.replace(/[.\s]+$/, '').toLowerCase() === phrase.replace(/[.\s]+$/, '').toLowerCase();
+    return { title: phrase, words: same ? '' : words, cite: cite() };
+  }
+  if (!full) return { title: verbatim ? citationTitle(verbatim) : '', words: '', cite: cite() || verbatim };
+  // Ohio's form: the code's own text, then the inspector's words after '**'
+  const star = full.indexOf('**');
+  if (star >= 8) {
+    const tail = clean(full.slice(star));
+    if (tail) return { title: clean(full.slice(0, star)).replace(/[\s.]+$/, ''), words: sentenceCase(tail), cite: cite() };
+  }
+  const line = clean(full);
+  // The form item's title, then a code and the inspector's words (Chicago:
+  // "Thermometers provided & accurate: 6-301.14 observed ...")
+  const mid = line.search(MID_CITE_RE);
+  if (mid >= 12) {
+    let tail = line.slice(mid).trim();
+    if (/^corrective actions:/i.test(tail)) return { title: line.slice(0, mid).replace(/[\s.:]+$/, ''), words: tail, cite: cite() };
+    tail = tail.replace(/^:\s*/, '');
+    const code = /^(\d+-\d+\.\d+[A-Za-z0-9()]*)\s*[:.,-]?\s*/.exec(tail);
+    if (code) { cites.push(code[1]); tail = tail.slice(code[0].length); }
+    if (/[a-z]/i.test(tail)) {
+      return { title: line.slice(0, mid).replace(/[\s.:]+$/, ''), words: sentenceCase(tail), cite: cite() };
+    }
+  }
+  // A form item's title, a colon and what was seen (Chicago before codes:
+  // "Adequate handwashing sinks properly supplied and accessible: observed ...")
+  const colon = /^([^:\d]{8,80}):\s+(\S+(?:\s+\S+){2,}.*)$/.exec(line);
+  if (colon) return { title: colon[1].trim(), words: colon[2][0].toUpperCase() + colon[2].slice(1), cite: cite() };
+  // Else the first sentence leads and the rest follows
+  const s1 = /^(.{12,}?[a-z0-9)%])\.\s+([A-Z].*)$/.exec(line);
+  if (s1) return { title: s1[1], words: s1[2], cite: cite() };
+  return { title: line, words: '', cite: cite() };
+}
