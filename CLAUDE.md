@@ -754,6 +754,32 @@ Cloudflare Pages builds on deploy, serves public/
   count per city), not on the sample data.js holds: ranked on the sample
   they led with Salt Lake City, Winston Salem and West Valley City
   (2026-11-30).
+  **City pages list the whole city from D1** (2026-12-22, the readiness
+  review before Google's January 2027 core update): the built city page
+  holds the embedded sample only, so Suwanee GA listed 7 of its 225 places
+  and Clarksville TN 23 of 793, and Google had dropped both from its index.
+  `functions/inspections/[[path]].js` now answers
+  `/inspections/<st>/<city-slug>/` for every city the build has a page for
+  (the state's `cities.json`): one read of the city's rows through
+  `idx_restaurants_city` (INDEXED BY, seven small columns, `CITY_READ_MAX`
+  30,000), then the grade mix, average score, share inspected in the last
+  year, the lowest C and F grades of the last 18 months, the 30 newest
+  inspections and every place A to Z (a city over `FULL_LIST_MAX`, 500,
+  lists its 300 most recently inspected; `functions/_lib/city_page.js`).
+  The built page stays as the fallback: a D1 failure with no stale copy, a
+  city the database holds under 3 places for, a small town's noindex page
+  and every other address under `/inspections/` (state pages, the JSON
+  files) are passed to `env.ASSETS`, so a busy database never costs the
+  page. A Function now takes these requests, and Pages applies `_redirects`
+  only where none does, so the build also writes
+  `/inspections/<st>/spellings.json` (`stateSpellings`): a town's other
+  spellings for the read (`city IN (...)`, at most 8) and `moved`, each old
+  spelling's slug, which the function answers with a 301. Dates on these
+  pages are the data's: a city page and its JSON-LD carry its newest
+  inspection date, a state page its cities' newest, and the fixed pages
+  (`PAGE_UPDATED` in `build_seo.mjs`: bump it when you edit one) the day
+  their words changed; until then every page said "Updated" with the last
+  data refresh's date. Tests: `node tests/test_city_page.mjs`.
   `functions/restaurant/[slug].js` renders `/restaurant/<name>-<id>` from D1
   (a stale name or bare id 301s to the canonical URL; Restaurant JSON-LD,
   no aggregateRating: a grade is not a review; a "Nearby restaurants" table
@@ -848,7 +874,8 @@ Cloudflare Pages builds on deploy, serves public/
   `restaurant_page`, `city_page`), `official_record` (via `page`,
   `page_history`, `page_followup`, `page_findings`, `records_request`,
   `department_search`) and `select_restaurant` (via `nearby`,
-  `same_city`, `city_lowest`, `city_perfect`, `city_recent`, `state_page`); the map's
+  `same_city`, `city_lowest`, `city_perfect`, `city_recent`, `city_all`,
+  `state_page`); the map's
   `view_report` from a `#r/` link says `restaurant_page`, `site_page` or
   `shared_link` (`deepLinkVia`, from the referrer's host and path). Key
   events (set in GA4 on 2026-12-04): `view_report`, `select_restaurant`,
@@ -8248,7 +8275,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_thin_pages.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_thin_pages.mjs`, `node tests/test_city_page.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.

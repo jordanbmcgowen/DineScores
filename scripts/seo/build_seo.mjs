@@ -11,9 +11,12 @@
  *   /privacy/                      privacy policy (the connector directories require one)
  *   /inspections/                  every state
  *   /inspections/<st>/             every city in a state
- *   /inspections/<st>/<city>/      a city's recent inspections, lowest and
- *                                  highest scores, links to each restaurant
+ *   /inspections/<st>/<city>/      the city's page built from the embedded
+ *                                  sample: the fallback behind the page
+ *                                  functions/inspections renders from D1
  *   /inspections/<st>/cities.json  slug -> name, read by the restaurant pages
+ *   /inspections/<st>/spellings.json  a town's other spellings and old
+ *                                  addresses, read by the city pages
  *   /robots.txt, /sitemap.xml, /sitemap-pages.xml, /llms.txt
  *   /_redirects (old city page addresses, read by Cloudflare Pages)
  *
@@ -53,6 +56,18 @@ const HEX = '0123456789abcdef'.split('');
 export const RESTAURANT_SITEMAP_SHARDS = HEX.flatMap(a => HEX.map(b => a + b));
 const RECENT_ROWS = 60;
 const LIST_ROWS = 15;
+
+// The day each fixed page's words last changed: shown on the page and sent
+// as its sitemap date. Bump a page's date when you edit the page. Until
+// 2026-12-22 these pages carried the date of the last data refresh, a new
+// "Updated" most days on pages that had not changed; Google trusts a
+// sitemap's dates only while they are true.
+export const PAGE_UPDATED = {
+  about: '2026-12-22',
+  developers: '2026-12-21',
+  privacy: '2026-12-22',
+  contact: '2026-12-22',
+};
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(name);
@@ -273,9 +288,9 @@ function cityPage(city, generated) {
   const description = `Health inspection scores and grades for ${total} recently inspected restaurants in ${name}, ${sn}: ${pct(counts.A, total)}% grade A, ${pct(counts.F, total)}% F. Latest inspection ${formatDate(city.latest)}.`;
   const body = `
 <h1>${esc(name)}, ${esc(state)} restaurant health inspections</h1>
-<p class="mut">Updated ${esc(formatDate(generated))}${sources.length ? ` &middot; Source: ${sources.map(esc).join(', ')}` : ''}</p>
+<p class="mut">Newest inspection ${esc(formatDate(city.latest))}${sources.length ? ` &middot; Source: ${sources.map(esc).join(', ')}` : ''}</p>
 <div class="card">
-<p>DineScores has ${total} recently inspected restaurants in ${esc(name)}, ${esc(sn)}, inspected between ${esc(formatDate(oldest))} and ${esc(formatDate(city.latest))}. ${counts.A} (${pct(counts.A, total)}%) earned an A, ${counts.B + counts.C} (${pct(counts.B + counts.C, total)}%) a B or C, and ${counts.F} (${pct(counts.F, total)}%) an F.</p>
+<p>${city.size > total ? `DineScores holds ${city.size} restaurants and food kitchens in ${esc(name)}, ${esc(sn)}. This page lists the ${total} most recently inspected` : `DineScores has ${total} recently inspected restaurants in ${esc(name)}, ${esc(sn)}`}, inspected between ${esc(formatDate(oldest))} and ${esc(formatDate(city.latest))}. ${counts.A} (${pct(counts.A, total)}%) earned an A, ${counts.B + counts.C} (${pct(counts.B + counts.C, total)}%) a B or C, and ${counts.F} (${pct(counts.F, total)}%) an F.</p>
 <p><a href="/"${evAttrs('open_map', { via: 'city_page' })}>Open the map</a> to see every ${esc(name)} restaurant, including older inspections, and filter by grade.</p>
 ${recentLows(city, generated) ? `<p><a href="${esc(closuresPath(state, city.slug))}"${evAttrs('open_closures', { via: 'city_page', city: name, state })}>Restaurants closed or graded C or F in ${esc(name)} in the last ${WINDOW_DAYS} days</a></p>` : ''}
 </div>
@@ -292,7 +307,7 @@ ${FAQ_HTML}`;
     name: `${name}, ${state} restaurant health inspections`,
     description,
     url: SITE + path,
-    dateModified: generated,
+    dateModified: city.latest || generated,
     about: { '@type': 'City', name, containedInPlace: { '@type': 'State', name: sn } },
     mainEntity: {
       '@type': 'ItemList',
@@ -313,22 +328,55 @@ ${FAQ_HTML}`;
   });
 }
 
+const thousands = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** The newest inspection date among a state's cities ('' if none). */
+export function stateLatest(cities) {
+  let latest = '';
+  for (const c of cities.values()) if (c.latest && c.latest > latest) latest = c.latest;
+  return latest;
+}
+
+/**
+ * A state's spellings.json, read by the city pages (functions/inspections):
+ * `spellings` gives, per city slug, the minor spellings the alias table
+ * folds into the town (the database may still hold a row under one), and
+ * `moved` sends the address of a spelling that was once a page of its own
+ * to the town's page. Pages applies _redirects only where no Function takes
+ * the request, and one takes every city page now.
+ */
+export function stateSpellings(state, cities, aliases = {}) {
+  const out = { spellings: {}, moved: {} };
+  const table = aliases[String(state).toUpperCase()];
+  if (!table || typeof table !== 'object') return out;
+  for (const [spelling, shown] of Object.entries(table)) {
+    const from = slugify(spelling);
+    const to = slugify(shown);
+    const city = cities.get(to);
+    if (!from || !to || !city || !city.indexed) continue;
+    if (spelling !== city.name) (out.spellings[to] ||= []).push(spelling);
+    if (from !== to && !cities.has(from)) out.moved[from] = to;
+  }
+  return out;
+}
+
 function statePage(state, cities, generated) {
   const sn = stateName(state);
   const list = [...cities.values()];
-  const total = list.reduce((n, c) => n + c.records.length, 0);
+  const total = list.reduce((n, c) => n + c.size, 0);
+  const latest = stateLatest(cities) || generated;
   const big = list.filter(c => c.indexed).sort((a, b) => b.size - a.size || b.records.length - a.records.length).slice(0, 12);
   const all = list.filter(c => c.indexed).sort((a, b) => a.name.localeCompare(b.name));
   const small = list.filter(c => !c.indexed).sort((a, b) => a.name.localeCompare(b.name));
   const path = statePath(state);
   const title = `${sn} Restaurant Health Inspections by City | DineScores`;
-  const description = `Restaurant health inspection scores and A to F grades in ${list.length} ${sn} cities and towns, from official health department records. Updated ${formatDate(generated)}.`;
+  const description = `Restaurant health inspection scores and A to F grades in ${list.length} ${sn} cities and towns, from official health department records. Newest inspection ${formatDate(latest)}.`;
   const body = `
 <h1>${esc(sn)} restaurant health inspections</h1>
-<p class="mut">Updated ${esc(formatDate(generated))} &middot; ${total} recently inspected restaurants in ${list.length} cities and towns</p>
+<p class="mut">Newest inspection ${esc(formatDate(latest))} &middot; ${thousands(total)} restaurants and food kitchens in ${list.length} cities and towns</p>
 <p><a href="${esc(closuresPath(state))}"${evAttrs('open_closures', { via: 'state_page', state })}>Recent restaurant closures and low grades in ${esc(sn)}</a></p>
 <h2>Largest cities</h2>
-<ul class="cols">${big.map(c => `<li><a href="${esc(cityPath(state, c.slug))}">${esc(c.name)}</a> <span class="mut">(${c.records.length})</span></li>`).join('')}</ul>
+<ul class="cols">${big.map(c => `<li><a href="${esc(cityPath(state, c.slug))}">${esc(c.name)}</a> <span class="mut">(${thousands(c.size)})</span></li>`).join('')}</ul>
 <h2>All ${esc(sn)} cities and towns</h2>
 <ul class="cols">${all.map(c => `<li><a href="${esc(cityPath(state, c.slug))}">${esc(c.name)}</a></li>`).join('')}</ul>
 ${small.length ? `<h2>Smaller towns</h2>
@@ -418,7 +466,7 @@ function aboutPage(generated, states) {
   const description = 'How DineScores turns official restaurant health inspection reports into A, B, C and F grades: the 0 to 100 score, inspector notes, closures, reopenings, the three-inspection blend, pest and sewage rules, and where to send questions or comments about a grade.';
   const body = `
 <h1>How DineScores grades restaurants</h1>
-<p class="mut">Updated ${esc(formatDate(generated))}</p>
+<p class="mut">Updated ${esc(formatDate(PAGE_UPDATED.about))}</p>
 <p>DineScores collects restaurant health inspection results from city, county and state health departments and shows them on one map with a simple letter grade, so you can check a restaurant before you go.</p>
 ${TALLY_HTML}
 <h2 id="score">The score for one inspection</h2>
@@ -446,6 +494,10 @@ ${TALLY_HTML}
 <p>Where a department's record leaves out a restaurant's town, DineScores files it under its ZIP code's town, using ZIP code place names from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0).</p>
 <h2>How often it updates</h2>
 <p>Weekly. Some departments publish days or weeks after the inspection, and the site notes when an area's department is running late.</p>
+<h2 id="who">Who runs DineScores</h2>
+<p>DineScores is an independent project. It is not affiliated with any health department, it carries no advertising, and no restaurant pays to be listed or graded. Every grade comes from the rules on this page, applied the same way to every restaurant in every city.</p>
+<h2 id="corrections">Corrections</h2>
+<p>If a grade or a detail on a restaurant's page does not match the health department's report, tell us with the form at the end of this page and include a link to the report. We check it against the official record and fix what is wrong on our side. DineScores cannot change what an inspector wrote: a restaurant that disputes the report itself should take it up with the department that issued it, and the grade follows the record once the department updates it.</p>
 <h2>What a grade is not</h2>
 <p>A grade is a summary of what inspectors recorded on the days they visited. It is not a health department's own rating, a review of the food, or a guarantee. Read the full report for the details.</p>
 <h2 id="report">Questions or comments about a grade?</h2>
@@ -487,7 +539,7 @@ ${CONTACT_SCRIPT}`;
       '@type': 'ContactPage',
       name: title,
       url: `${SITE}/contact/`,
-      dateModified: generated,
+      dateModified: PAGE_UPDATED.contact,
     }],
   });
 }
@@ -497,7 +549,7 @@ function developersPage(generated) {
   const description = 'Free, read-only access to DineScores restaurant health inspection grades: a JSON API and an MCP server for Claude, ChatGPT and other AI assistants. No key needed.';
   const body = `
 <h1>DineScores for developers and AI assistants</h1>
-<p class="mut">Updated ${esc(formatDate(generated))}</p>
+<p class="mut">Updated ${esc(formatDate(PAGE_UPDATED.developers))}</p>
 <p>DineScores restaurant health inspection grades are free to use in apps and AI assistants. Two ways in, both read-only, no key, no sign-in:</p>
 <h2>MCP server (Claude, ChatGPT and other AI assistants)</h2>
 <p>Server URL: <code>${SITE}/mcp</code> (Streamable HTTP, no authentication).</p>
@@ -553,7 +605,7 @@ function privacyPage(generated) {
   const description = 'What DineScores, its map, its API and its MCP server for AI assistants collect, use, share and keep, including Google Analytics and how to opt out.';
   const body = `
 <h1>Privacy policy</h1>
-<p class="mut">Updated ${esc(formatDate(generated))}</p>
+<p class="mut">Updated ${esc(formatDate(PAGE_UPDATED.privacy))}</p>
 <p>DineScores publishes restaurant health inspection results from official public records. It has no accounts, no sign-in and no advertising. The only personal information it keeps is what you choose to send: a contact form message, or the email address you give for grade alerts.</p>
 <h2>What we collect</h2>
 <ul>
@@ -653,9 +705,11 @@ ${maps.map(p => `<sitemap><loc>${SITE}${p}</loc><lastmod>${generated}</lastmod><
 }
 
 function pagesSitemap(states, generated) {
-  const urls = [['/', generated], ['/about/', generated], ['/developers/', generated], ['/privacy/', generated], ['/contact/', generated], ['/inspections/', generated]];
+  // A page's date is the day what it shows last changed: the fixed pages'
+  // words (PAGE_UPDATED), a state's or a city's newest inspection.
+  const urls = [['/', generated], ['/about/', PAGE_UPDATED.about], ['/developers/', PAGE_UPDATED.developers], ['/privacy/', PAGE_UPDATED.privacy], ['/contact/', PAGE_UPDATED.contact], ['/inspections/', generated]];
   for (const [st, cities] of states) {
-    urls.push([statePath(st), generated]);
+    urls.push([statePath(st), stateLatest(cities) || generated]);
     for (const c of cities.values()) if (c.indexed) urls.push([cityPath(st, c.slug), c.latest || generated]);
   }
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -674,7 +728,7 @@ function llmsTxt(states, generated, total, dbTotal = 0) {
 
 > DineScores (${SITE}) shows restaurant health inspection results from official city, county and state health department records across the United States, with an A, B, C or F grade for each restaurant. ${upperFirst(aboutCount(dbTotal))} locations in ${codes.length} states (restaurants, plus school, hospital, child care and care home kitchens), refreshed weekly (last update ${generated}).
 
-Each restaurant has a page at ${SITE}/restaurant/<name>-<id> with its grade, latest inspection date, the violations recorded and its inspection history, plus a link to the health department's own report. City pages list a city's lowest and highest recent scores.
+Each restaurant has a page at ${SITE}/restaurant/<name>-<id> with its grade, latest inspection date, the violations recorded and its inspection history, plus a link to the health department's own report. City pages (${SITE}/inspections/<state>/<city>/) list every restaurant DineScores holds for a city with its grade, the city's grade mix and average score, and its lowest current grades.
 
 Grading: each inspection is scored 0 to 100 (the department's own score where published, otherwise computed from violations: 5 points per priority, 2 per priority foundation, 1 per core violation); problems recorded only in the inspector's notes take the same points off. The grade blends the last three inspections 60/30/10, and an unscored reopening after a closure counts as one of them, as a C (a closure for a renovation or a new owner changes nothing). A = 90-100, B = 80-89, C = 70-79, F = below 70. Live pests, droppings or sewage, a closure, or a failed inspection make it an F; dead or trapped pests or ants cap it at C. DineScores is not affiliated with any health department.
 
@@ -736,6 +790,7 @@ export function buildSeo({ dataFile, out, sizesFile, aliasesFile }) {
       pages += 1;
     }
     write(out, `${statePath(st)}cities.json`, JSON.stringify(index));
+    write(out, `${statePath(st)}spellings.json`, JSON.stringify(stateSpellings(st, cities, aliases)));
   }
   write(out, 'inspections/index.html', indexPage(states, generated, total, dbTotal));
   write(out, 'about/index.html', aboutPage(generated, states));
