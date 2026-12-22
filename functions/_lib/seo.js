@@ -154,7 +154,10 @@ form.contact [aria-invalid=true]{border-color:#d92d20;box-shadow:0 0 0 3px rgba(
 details.follow-d{margin:4px 0 10px}form.follow .area-in{font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%;max-width:420px}details.follow-d summary{list-style:none;display:inline-block}details.follow-d summary::-webkit-details-marker{display:none}form.follow{display:grid;gap:6px;margin:12px 0 6px}.follow-row{display:flex;gap:8px;flex-wrap:wrap}
 .follow-row input{flex:1 1 160px;min-width:0;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
 .follow-row button,button.cta{font:inherit;font-weight:700;border:0;border-radius:999px;background:var(--acc);color:#fff;padding:9px 18px;cursor:pointer}.follow-row button:disabled,button.cta:disabled{opacity:.6}
-.follow-status{font-size:14px;margin:0}.err{color:#b42318}@media (prefers-color-scheme:dark){.err{color:#fda29b}}
+.follow-status{font-size:14px;margin:0}.follow-more{font-size:14px;margin:2px 0 0;padding-top:8px;border-top:1px solid var(--line)}
+.addr-wrap{position:relative;max-width:420px}form.follow .addr-in{max-width:none;padding-right:46px}form.follow .area-in:focus,.follow-row input:focus{outline:2px solid var(--acc);outline-offset:1px;border-color:var(--acc)}.loc-btn{position:absolute;top:50%;right:5px;transform:translateY(-50%);width:36px;height:36px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:transparent;color:var(--acc);cursor:pointer}.loc-btn:hover{background:var(--card)}.loc-btn:disabled{opacity:.5;cursor:progress}.loc-btn[hidden]{display:none}
+ul.sugg{position:absolute;z-index:30;left:0;right:0;top:100%;margin:4px 0 0;padding:4px 0;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.14);max-height:300px;overflow:auto}ul.sugg[hidden]{display:none}ul.sugg li{padding:9px 12px;cursor:pointer;font-size:15px;line-height:1.3}ul.sugg li[aria-selected=true],ul.sugg li:hover{background:var(--card)}ul.sugg li.gps{display:flex;align-items:center;gap:6px;color:var(--acc);font-weight:600}ul.sugg li.src{cursor:default;font-size:12px;color:var(--mut);padding:4px 12px}ul.sugg li.src:hover{background:none}
+.err{color:#b42318}@media (prefers-color-scheme:dark){.err{color:#fda29b}}
 .sent{font-size:17px;max-width:640px;background:#ecfdf3;color:#05603a;border:1px solid #6ce9a6;border-radius:12px;padding:16px 18px;margin:12px 0}
 .sent strong::before{content:"✓  "}.sent:focus{outline:none}
 @media (prefers-color-scheme:dark){form.contact .status.err{color:#fecdca;background:#55160c;border-color:#912018}.sent{background:#053321;color:#a6f4c5;border-color:#085d3a}}
@@ -263,7 +266,7 @@ ${body}
 </main>
 <footer>
 <p>DineScores shows restaurant health inspection results from official city, county and state health department records, with a simple A, B, C or F grade. Not affiliated with any health department; always check the official report for the full record.</p>
-<p><a href="/">Map</a> &middot; <a href="/inspections/">Browse by state and city</a> &middot; <a href="/about/">How grades work</a> &middot; <a href="/developers/">API and AI assistants</a> &middot; <a href="/privacy/">Privacy</a> &middot; <a href="/contact/">Contact</a></p>
+<p><a href="/">Map</a> &middot; <a href="/inspections/">Browse by state and city</a> &middot; <a href="/about/">How grades work</a> &middot; <a href="/developers/">API and AI assistants</a> &middot; <a href="/alerts/">Alerts</a> &middot; <a href="/privacy/">Privacy</a> &middot; <a href="/contact/">Contact</a></p>
 </footer>
 </body>
 </html>

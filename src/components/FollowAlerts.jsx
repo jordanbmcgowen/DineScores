@@ -115,6 +115,11 @@ export default function FollowAlerts({ r, buttonClass = '' }) {
               </p>
             </form>
           )}
+          {/* the alerts page: an area, several places, the alerts on file (owner, 2026-12-22) */}
+          <p className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-700 text-[12.5px] font-semibold flex flex-wrap gap-x-3 gap-y-1">
+            <a href="/alerts/#near" className="text-teal-700 dark:text-teal-300 hover:underline">Alerts for multiple locations</a>
+            <a href="/alerts/" className="text-teal-700 dark:text-teal-300 hover:underline">My alerts</a>
+          </p>
         </div>
       )}
     </>

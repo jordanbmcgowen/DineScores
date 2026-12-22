@@ -30,6 +30,7 @@ export function followFormHtml(restaurantId, ev = {}) {
 <div class="follow-row"><input type="email" id="follow-email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required maxlength="254"><button type="submit">Follow</button></div>
 <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
 <p class="follow-status mut" role="status" aria-live="polite">One email to confirm, then one when the grade changes. <a href="/privacy/#alerts">Privacy</a></p>
+${ALERTS_MORE_HTML}
 </form>
 </details>
 <script>
@@ -73,74 +74,220 @@ export function followFormHtml(restaurantId, ev = {}) {
 </script>`;
 }
 
+const PIN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+
+/**
+ * Links to the alerts page at the end of every alert form (owner,
+ * 2026-12-22: "how does a user get to the alerts page?"). /alerts/#near
+ * holds the area form and says how to follow several restaurants.
+ */
+export const ALERTS_MORE_HTML = '<p class="follow-more mut"><a href="/alerts/#near">Alerts for multiple locations</a> &middot; <a href="/alerts/">My alerts</a></p>';
+
 /**
  * The weekly area alert's form (functions/_lib/alert_areas.js): an address,
- * a distance and an e-mail, folded behind a small button like the follow
- * form. On the closures pages; `via` names the page for the GA event.
+ * a distance and an e-mail. Folded behind a small button like the follow
+ * form on the closures pages, open on /alerts/; `via` names the page for the
+ * GA event. The address suggests US addresses as people type
+ * (/api/geo/suggest, functions/_lib/geo_suggest.js; owner, 2026-12-22: "like
+ * most modern websites") and the target button inside the field uses the
+ * device's location, rounded in the browser to three decimals (about a
+ * block) before it is sent. The location and the text typed are never sent
+ * to Google Analytics; the event says only how the place was given.
  */
-export function areaFormHtml(via = 'closures_page') {
-  return `<details class="follow-d" id="area-box"><summary class="share-btn">${BELL_SVG} Weekly alerts near an address</summary>
-<form class="follow" id="area-form" novalidate>
+export function areaFormHtml(via = 'closures_page', { folded = true, more = true } = {}) {
+  const form = `<form class="follow" id="area-form" novalidate>
 <p class="follow-status mut" style="margin:0">Once a week, the restaurants near you that were closed or graded C or F. Only when there is something to report.</p>
 <label for="area-address"><strong>Address</strong></label>
-<input class="area-in" type="text" id="area-address" name="address" autocomplete="street-address" placeholder="123 Main St, Dallas, TX" required maxlength="200">
+<div class="addr-wrap"><input class="area-in addr-in" type="text" id="area-address" name="address" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="area-sugg" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="Start typing an address" required maxlength="200"><button type="button" class="loc-btn" id="area-loc" aria-label="Use my location" title="Use my location">${PIN_SVG}</button><ul class="sugg" id="area-sugg" role="listbox" aria-label="Suggested addresses" hidden></ul></div>
 <label for="area-radius"><strong>Within</strong></label>
 <select class="area-in" id="area-radius" name="radius"><option value="0.5">half a mile</option><option value="1" selected>1 mile</option><option value="3">3 miles</option></select>
 <label for="area-email"><strong>Email</strong></label>
 <div class="follow-row"><input type="email" id="area-email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required maxlength="254"><button type="submit">Sign up</button></div>
 <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
 <p class="follow-status mut" id="area-status" role="status" aria-live="polite">We keep a point rounded to about a block, never your address. <a href="/privacy/#alerts">Privacy</a></p>
-</form>
-</details>
+${more ? ALERTS_MORE_HTML : ''}
+</form>`;
+  const box = folded
+    ? `<details class="follow-d" id="area-box"><summary class="share-btn">${BELL_SVG} Weekly alerts near an address</summary>\n${form}\n</details>`
+    : form;
+  return `${box}
 <script>
 (function () {
   var f = document.getElementById('area-form');
   if (!f) return;
   var status = document.getElementById('area-status');
-  var button = f.querySelector('button');
+  var NOTE = status.innerHTML;
+  var button = f.querySelector('button[type=submit]');
+  var input = f.address, list = document.getElementById('area-sugg'), loc = document.getElementById('area-loc');
+  var PIN = ${JSON.stringify(PIN_SVG)};
+  var geo = !!(navigator.geolocation);
+  if (!geo) loc.hidden = true;
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   if (!f.email.value) f.email.value = get('${ALERT_EMAIL_KEY}');
   function say(text, bad) { status.textContent = text; status.className = 'follow-status' + (bad ? ' err' : ''); }
+  function note() { status.innerHTML = NOTE; status.className = 'follow-status mut'; }
+  function round(x, d) { var m = Math.pow(10, d); return Math.round(x * m) / m; }
   var box = document.getElementById('area-box');
-  box.addEventListener('toggle', function () {
+  if (box) box.addEventListener('toggle', function () {
     if (box.open && window.gtag) gtag('event', 'area_alert_open', { via: ${JSON.stringify(via)} });
   });
+  // chosen: { how: 'gps' | 'suggestion', lat, lng } once a place is picked; typing clears it
+  var chosen = null, items = [], active = -1, seq = 0, timer = null, memo = {};
+  function close() {
+    list.hidden = true; items = []; active = -1;
+    input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
+  }
+  function draw(rows, source) {
+    items = rows; active = -1; list.innerHTML = '';
+    rows.forEach(function (row, i) {
+      var li = document.createElement('li');
+      li.id = 'area-opt-' + i; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+      if (row.gps) { li.className = 'gps'; li.innerHTML = PIN; li.appendChild(document.createTextNode(' Use my current location')); }
+      else li.textContent = row.label;
+      li.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      li.addEventListener('click', function () { pick(i); });
+      list.appendChild(li);
+    });
+    if (rows.length && !rows[0].gps) {
+      var src = document.createElement('li');
+      src.className = 'src'; src.setAttribute('role', 'presentation');
+      src.textContent = (source === 'geoapify' ? 'Powered by Geoapify \u00b7 ' : 'Address suggestions ') + '\u00a9 OpenStreetMap contributors';
+      list.appendChild(src);
+    }
+    list.hidden = !rows.length;
+    input.setAttribute('aria-expanded', rows.length ? 'true' : 'false');
+  }
+  function highlight(i) {
+    active = i;
+    Array.prototype.forEach.call(list.querySelectorAll('[role=option]'), function (li, j) { li.setAttribute('aria-selected', j === i ? 'true' : 'false'); });
+    var li = document.getElementById('area-opt-' + i);
+    if (li) { input.setAttribute('aria-activedescendant', li.id); if (li.scrollIntoView) li.scrollIntoView({ block: 'nearest' }); }
+  }
+  function pick(i) {
+    var row = items[i];
+    close();
+    if (!row) return;
+    if (row.gps) { locate(); return; }
+    input.value = row.label;
+    chosen = row.lat != null ? { how: 'suggestion', lat: row.lat, lng: row.lng } : { how: 'suggestion' };
+    note();
+    f.radius.focus();
+  }
+  function lookup() {
+    var q = input.value.replace(/\\s+/g, ' ').trim().toLowerCase();
+    if (document.activeElement !== input) return;
+    if (q.length < 3) { draw(!q && geo ? [{ gps: true }] : []); return; }
+    if (memo[q]) { draw(memo[q].rows, memo[q].source); return; }
+    var mine = ++seq;
+    fetch('/api/geo/suggest?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var rows = (d && d.suggestions) || [];
+        if (d && d.ok && rows.length) memo[q] = { rows: rows, source: d.source };
+        if (mine === seq && document.activeElement === input) draw(rows, d && d.source);
+      }).catch(function () {});
+  }
+  input.addEventListener('input', function () {
+    chosen = null;
+    if (items.length && items[0].gps && input.value) close();
+    clearTimeout(timer); timer = setTimeout(lookup, 200);
+  });
+  input.addEventListener('focus', function () {
+    if (chosen && chosen.how === 'gps') { input.select(); return; }
+    if (!input.value.trim() && geo) draw([{ gps: true }]);
+  });
+  input.addEventListener('blur', function () { setTimeout(close, 150); });
+  input.addEventListener('keydown', function (e) {
+    var open = !list.hidden && items.length;
+    // Enter here goes to the next field (a phone's Next), or picks the highlighted row
+    if (e.key === 'Enter') { e.preventDefault(); if (open && active >= 0) pick(active); else { close(); f.radius.focus(); } return; }
+    if (!open) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); highlight((active + 1) % items.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); highlight(active <= 0 ? items.length - 1 : active - 1); }
+    else if (e.key === 'Escape') { close(); }
+  });
+  function locate() {
+    if (!geo) return;
+    close();
+    loc.disabled = true;
+    say('Finding your location...');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      loc.disabled = false;
+      // about a block: the precise fix never leaves this page
+      var lat = round(pos.coords.latitude, 3), lng = round(pos.coords.longitude, 3);
+      chosen = { how: 'gps', lat: lat, lng: lng };
+      input.value = 'My current location';
+      note();
+      fetch('/api/geo/where?lat=' + round(lat, 2) + '&lng=' + round(lng, 2), { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!chosen || chosen.how !== 'gps') return;
+          if (d && d.place) input.value = 'My current location (' + d.place + ')';
+          else if (d && d.error === 'outside_us') { chosen = null; input.value = ''; say('Area alerts cover the United States. Please type a US address.', true); }
+        }).catch(function () {});
+    }, function (err) {
+      loc.disabled = false;
+      say(err && err.code === 1
+        ? 'Location is off for this site. Type an address, or allow location in your browser settings.'
+        : 'We could not get your location. Please type an address instead.', true);
+      input.focus();
+    }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 120000 });
+  }
+  loc.addEventListener('click', locate);
   f.addEventListener('submit', function (e) {
     e.preventDefault();
-    var email = f.email.value.trim(), address = f.address.value.trim();
-    if (address.length < 5) { say('Please enter a street address, city and state.', true); f.address.focus(); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say('Please enter a valid email address.', true); f.email.focus(); return; }
+    close();
+    var email = f.email.value.trim();
+    var point = chosen && chosen.lat != null ? chosen : null;
+    var address = chosen && chosen.how === 'gps' ? '' : input.value.trim();
+    if (!point && address.length < 5) { say('Please enter a street address, city and state.', true); input.focus(); return; }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { say('Please enter a valid email address.', true); f.email.focus(); return; }
+    var how = chosen ? chosen.how : 'typed';
     button.disabled = true;
-    say('Finding that address...');
+    say(how === 'gps' ? 'Signing up...' : 'Finding that address...');
+    var body = { email: email, address: address, radius: f.radius.value, website: f.website.value, t: get('${ALERT_TOKEN_KEY}') };
+    if (point) { body.lat = point.lat; body.lng = point.lng; }
     fetch('/api/alerts/area', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ email: email, address: address, radius: f.radius.value, website: f.website.value, t: get('${ALERT_TOKEN_KEY}') })
+      body: JSON.stringify(body)
     }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); }).then(function (d) {
       button.disabled = false;
       if (!d || !d.ok) { say((d && d.error) || 'That did not work. Please try again in a minute.', true); return; }
       set('${ALERT_EMAIL_KEY}', email);
-      f.address.value = '';
+      input.value = '';
+      chosen = null;
       say(d.status === 'active'
         ? 'Done. Every week we will email ' + email + ' about everything ' + (d.label || 'near that address') + '.'
         : 'Almost done: open the email we sent to ' + email + ' and confirm. Nothing is sent until you do.');
-      if (window.gtag) gtag('event', 'area_alert', { via: ${JSON.stringify(via)}, status: d.status, radius: Number(f.radius.value) });
+      if (window.gtag) gtag('event', 'area_alert', { via: ${JSON.stringify(via)}, status: d.status, radius: Number(f.radius.value), how: how });
+      try { document.dispatchEvent(new CustomEvent('ds-alerts-changed')); } catch (x) {}
     }).catch(function () { button.disabled = false; say('That did not work. Please try again in a minute.', true); });
   });
 })();
 </script>`;
 }
 
-/** The /alerts/ page's body: everything is drawn by its script from the URL fragment. */
+/**
+ * The /alerts/ page's body: your alerts, drawn by its script from the URL
+ * fragment or the token this browser kept, then the area form (open) and how
+ * to follow several restaurants. Every alert form links here ("Alerts for
+ * multiple locations", "My alerts"), and so do the site footers.
+ */
 export const ALERTS_PAGE_BODY = `
-<h1>Your grade alerts</h1>
+<h1>Alerts</h1>
+<p>An email when a restaurant's grade changes, or once a week about every restaurant near an address that was closed or graded C or F.</p>
 <div id="alerts-app" aria-live="polite">
 <noscript><p>This page needs JavaScript to read your alerts link.</p></noscript>
 <p class="mut" id="alerts-msg">Loading&hellip;</p>
 </div>
+<h2 id="near">Weekly alerts near an address</h2>
+${areaFormHtml('alerts_page', { folded: false, more: false })}
+<h2 id="several">Alerts for several restaurants</h2>
+<p>Open each restaurant on the <a href="/">map</a> or on its page and tap <strong>Alert</strong>. You can follow up to 50, and when several change on the same day they come in one email.</p>
 <h2>How alerts work</h2>
-<p>On any restaurant's page, or its card on the map, enter your email under "Get an email if this grade changes". We send one email to confirm, and after that one email when that restaurant's DineScores grade changes (for example from a B to a C, or back to an A), with what the inspector found. On a <a href="/closures/">closures page</a> you can also ask for a weekly email about every restaurant within half a mile, 1 or 3 miles of an address that was closed or graded C or F. Nothing else: no newsletter, no marketing, and your email is never shared. Every alert has a link to stop it. <a href="/privacy/#alerts">Privacy</a> &middot; <a href="/about/">How grades work</a></p>
+<p>We send one email to confirm, and after that one email when a restaurant you follow changes grade (for example from a B to a C, or back to an A), with what the inspector found, or one email a week for an area when something there was closed or graded C or F. Nothing else: no newsletter, no marketing, and your email is never shared. Every alert has a link to stop it. <a href="/privacy/#alerts">Privacy</a> &middot; <a href="/about/">How grades work</a></p>
 <script>
 (function () {
   var app = document.getElementById('alerts-app');
@@ -153,11 +300,13 @@ export const ALERTS_PAGE_BODY = `
   location.hash.replace(/^#/, '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) params[kv.slice(0, i)] = kv.slice(i + 1); });
   var mode = params.confirm ? 'confirm' : 'manage';
   var token = params.confirm || params.t || get(TK);
-  if (location.hash) history.replaceState(null, '', location.pathname);
+  // the alerts link's token leaves the address bar at once; #near stays
+  if (params.confirm || params.t) history.replaceState(null, '', location.pathname);
   if (!/^[a-f0-9]{64}$/.test(token || '')) {
-    app.innerHTML = '<p>Open the link in one of our alert emails to see and manage your alerts here. To follow a restaurant, open its page on DineScores and enter your email under "Get an email if this grade changes".</p>';
+    app.innerHTML = '<p class="mut">Your alerts show here once you confirm one in this browser. The link in any alert email opens them too.</p>';
     return;
   }
+  document.addEventListener('ds-alerts-changed', function () { call('list').then(function (d) { draw(d); }); });
   var armed = false;
   function call(action, follow) {
     return fetch('/api/alerts/manage', {
@@ -207,9 +356,6 @@ export const ALERTS_PAGE_BODY = `
       }).join('') + '</tbody></table>';
     } else {
       html += '<p>You are not following any restaurant right now.</p>';
-    }
-    if (!areas.length) {
-      html += '<p class="mut">For a weekly email about every restaurant near an address that is closed or graded C or F, use "Weekly alerts near an address" on a <a href="/closures/">closures page</a>.</p>';
     }
     html += '<p><button type="button" class="share-btn" id="stop-all">Stop all alerts and delete my email</button> <button type="button" class="share-btn" id="forget">Forget this browser</button></p>';
     app.innerHTML = html;

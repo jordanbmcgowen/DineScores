@@ -1152,6 +1152,8 @@ export default function App() {
       <span aria-hidden="true"> · </span>
       <a href="/inspections/" className="hover:text-slate-700 dark:hover:text-slate-200">Browse by city</a>
       <span aria-hidden="true"> · </span>
+      <a href="/alerts/" className="hover:text-slate-700 dark:hover:text-slate-200">Alerts</a>
+      <span aria-hidden="true"> · </span>
       <a href="/privacy/" className="hover:text-slate-700 dark:hover:text-slate-200">Privacy</a>
       <span aria-hidden="true"> · </span>
       <a href="/contact/" className="hover:text-slate-700 dark:hover:text-slate-200">Contact</a>

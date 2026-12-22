@@ -976,8 +976,35 @@ Cloudflare Pages builds on deploy, serves public/
   sends one e-mail per address with every area that has something; a quiet
   week sends nothing and moves on (`functions/_lib/alert_areas.js`). The
   index and table came with `data/d1_seed_2026-12-22_z_area_alerts.sql.gz`.
-  Events `area_alert_open`, `area_alert` (via, status, radius). Tests: `node
-  tests/test_alert_areas.mjs`.
+  Events `area_alert_open`, `area_alert` (via, status, radius, `how`:
+  typed / suggestion / gps). Tests: `node tests/test_alert_areas.mjs`.
+  **The address field suggests addresses as people type and has a "Use my
+  location" button** (owner, 2026-12-22): `/api/geo/suggest?q=` asks Photon
+  (photon.komoot.io, komoot's OpenStreetMap search; no key, fair use), or
+  Geoapify when the Pages secret `GEOAPIFY_KEY` is set (free plan, 3,000 a
+  day; "Powered by Geoapify" under the list), from the server, US only.
+  Photon answered only 6 of 16 tries from Cloudflare's network on
+  2026-12-22 (HTTP 521 from komoot's side; `X-Geo-Upstream` says which
+  service answered what), so without the key suggestions often do not show
+  and the form works as before. Results are biased to Cloudflare's guess at the visitor's region
+  rounded to a whole degree (`b`, set by the function and part of the cache
+  key, never taken from the request), a day's edge cache per prefix and
+  region, rate limited on misses (`GEO_RATE_PER_MIN`, 90), "©
+  OpenStreetMap contributors" under the list (`functions/_lib/geo_suggest.js`,
+  `functions/api/geo/suggest.js`). A pick sends its label and its point; the
+  server still places the label with the Census and uses the point only
+  when the Census cannot (a street with a typed number has no point). The
+  target button rounds the browser's fix to three decimals before anything
+  leaves the page, shows the town from `/api/geo/where` (two decimals, the
+  Census coordinates lookup) and signs up with the point alone; the town is
+  then the Census's for the point (`townAt`). Neither the text nor a point
+  ever reaches GA. Tests: `node tests/test_geo_suggest.mjs`.
+  **/alerts/ is the alerts hub**: your alerts (token), the area form open
+  (`#near`) and how to follow several restaurants; every alert box (the map
+  card's popover, the restaurant page's fold-out, the closures pages' area
+  form) ends with "Alerts for multiple locations" (`/alerts/#near`) and "My
+  alerts" (`ALERTS_MORE_HTML`), and the page footers and the map's site
+  links list "Alerts". It still carries no GA tag.
 - **Pipeline**: one file, `dinescores_pipeline.py`. One `fetch_<city>()`
   per source (Socrata, ArcGIS, state portals, SNHD, MyHealthDepartment
   scraper for DFW). Seattle/King County is Socrata dataset `r878-4sxa`

@@ -8,7 +8,10 @@
  *
  * The address typed is sent once to the Census Bureau's geocoder and never
  * stored: only its point rounded to three decimals (about a block), the
- * radius and the town for the e-mail's wording. Signup, confirmation,
+ * radius and the town for the e-mail's wording. "Use my location" sends the
+ * browser's point already rounded to three decimals, and a picked suggestion
+ * (functions/_lib/geo_suggest.js) its point, used when the Census cannot
+ * place the label; the town is then the Census Bureau's for that point. Signup, confirmation,
  * stopping and the caps are the grade alerts' (functions/_lib/alerts.js):
  * the same address row, token, confirmation e-mail and daily e-mail slots.
  * Pure apart from the functions that take a db or fetch;
@@ -17,6 +20,7 @@
 import { SITE, displayName, restaurantPath } from './seo.js';
 import { distanceMiles } from './public_api.js';
 import { buildEntries } from './closures.js';
+import { inUS } from './geo_suggest.js';
 import { findingTitle } from '../../src/findingText.js';
 import { formatInspectionDate } from '../../src/datePrecision.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
@@ -45,19 +49,31 @@ export function placeFromMatch(matched) {
   return /^[A-Z]{2}$/.test(st) ? `${town}, ${st}` : town;
 }
 
-/** The area form's fields: { ok, email, address, radius, token } or { ok: false, field, error }. */
+/**
+ * The area form's fields: { ok, email, address, point, radius, token } or
+ * { ok: false, field, error }. `point` ({ lat, lng }, rounded to about a
+ * block) is the browser's location or a picked suggestion's; with one the
+ * address may be empty.
+ */
 export function validateArea(fields = {}) {
   if (String(fields.website || '').trim()) return { ok: true, spam: true };
   const email = normalizeEmail(fields.email);
   if (!email) return { ok: false, field: 'email', error: 'Please enter a valid email address.' };
   const address = String(fields.address || '').replace(/\s+/g, ' ').trim();
-  if (address.length < 5 || address.length > 200) {
+  const hasPoint = fields.lat != null && fields.lng != null && String(fields.lat) !== '' && String(fields.lng) !== '';
+  const lat = hasPoint ? roundCoord(fields.lat) : NaN;
+  const lng = hasPoint ? roundCoord(fields.lng) : NaN;
+  if (hasPoint && !inUS(lat, lng)) {
+    return { ok: false, field: 'address', error: 'Area alerts cover places in the United States. Please type a US address.' };
+  }
+  const point = hasPoint ? { lat, lng } : null;
+  if (address.length > 200 || (!point && address.length < 5)) {
     return { ok: false, field: 'address', error: 'Please enter a street address, city and state.' };
   }
   const radius = Number(fields.radius);
   if (!AREA_RADII.includes(radius)) return { ok: false, field: 'radius', error: 'Please pick a distance.' };
   const token = TOKEN_RE.test(String(fields.t || '')) ? String(fields.t) : null;
-  return { ok: true, email, address, radius, token };
+  return { ok: true, email, address, point, radius, token };
 }
 
 /**
