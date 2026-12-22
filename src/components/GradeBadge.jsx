@@ -11,7 +11,9 @@ export const GRADE_META = {
   A: {
     label: GRADE_LABELS.A,
     // Full-bleed header of the restaurant card; a shade deeper at night.
-    hero: 'bg-emerald-500 text-white dark:bg-emerald-700',
+    // emerald-600 by day since 2026-12-22 (owner): white text on the
+    // brighter 500 read at 2.5:1, hard in sunlight; now 3.8:1.
+    hero: 'bg-emerald-600 text-white dark:bg-emerald-700',
     tile: 'bg-emerald-500 text-white',
     soft: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-400/20',
     dot: '#10b981',
@@ -30,7 +32,9 @@ export const GRADE_META = {
   },
   C: {
     label: GRADE_LABELS.C,
-    hero: 'bg-orange-500 text-white dark:bg-orange-600',
+    // One shade deeper than the tiles, day and night (2026-12-22, owner):
+    // white text on orange-500 read at 2.8:1
+    hero: 'bg-orange-600 text-white dark:bg-orange-700',
     tile: 'bg-orange-500 text-white',
     soft: 'bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-400 dark:ring-orange-400/20',
     dot: '#f97316',
