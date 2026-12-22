@@ -212,6 +212,9 @@ the Health Department's report PDFs, one per inspection, visits since April
 and Floyd County IN (New Albany, Floyds Knobs, Georgetown, Greenville; the
 Health Department's report PDFs on in.gov, one per inspection, visits since
 late July 2025, since 2026-12-14)
+and Morgan County IN (Martinsville, Mooresville, Monrovia, Morgantown,
+Paragon; the Health Department's Inspect2Go report PDFs, visits since
+January 2026, since 2026-12-22)
 and Iowa statewide (Des Moines, Cedar Rapids, Davenport, Sioux City, Iowa
 City and every county; the state's old inspection site, frozen at
 2026-10-14, routine visits since October 2024, loaded by hand since
@@ -2027,6 +2030,27 @@ read yet. The ones worth building next:
   placard the template changed and the fetch raises: a closure must never
   read as an A. Hawaii's clean reports print the whole IN/OUT grid, so an
   empty observation block there is a real clean read.
+  **A Hawaii recheck is not a full inspection** (Jordan's pick, 2026-12-22).
+  A yellow placard is rechecked within days as purpose 'Follow-up'; the
+  recheck looks only at the items cited (it reprints the open ones or
+  nothing) and was graded as a full visit, so a place that failed on Monday
+  read as an A on Wednesday (24 of 45 sampled Honolulu places with several
+  visits). With `placard_followups` (`_mhd_placard_followups`, after the
+  caps): a red recheck is a closure and stays graded (an F); a green one
+  after a red one in the same run is the reopening clearance (a counted C);
+  any other green one is the ungraded "Corrected" event (`fx`); a yellow
+  one, or one with no placard read, ships nothing. Routine and complaint
+  visits are graded as before. Rechecks stored before were taken out with
+  `scripts/hawaii_followups.py` (a history export plus the probe's
+  `mhd_row_ids` list of every row's purpose: a report stored before
+  2026-12-08 does not name its purpose in its type;
+  `data/d1_seed_2026-12-22_hawaii_followups.sql.gz`: 804 rechecks at 599
+  places, 645 "Corrected" events and 5 reopenings; letters of the 2,415
+  stored places A 2,284 to 1,929, B 80 to 25, C 33 to 412, F 18 to 49); a
+  place whose only stored visit is a recheck (65) is left until its
+  history is loaded and the script is run again. Tests: `tests/test_hawaii_followups.py`,
+  `tests/test_hawaii_followups_cleanup.py`. Placer County's rechecks are
+  not changed yet.
 - **NYC places split when the city re-spells them.** The id hashes name and
   address, so "55 Water St" becoming "55 Water Street" files a new record
   and leaves the old one on the map with its last grade (1,208 CAMIS over
@@ -5691,6 +5715,40 @@ read yet. The ones worth building next:
   a name; it now takes both words, and `_hndr_named` drops a note sentence
   that still holds 'staff <Name>'. Tests: `tests/test_floyd.py` (PDFs built in
   the form's layout, made-up places and people).
+- **Morgan County IN (Martinsville) is an Inspect2Go portal whose report
+  draws the risk factor grid as coloured boxes and prints no tier.**
+  `fetch_morgan_in` (`MGN_`, group 'Morgan County IN', slugs
+  `morgancountyin` / `martinsville`, never a bare `morgan`: 'wv:morgan' is
+  Morgan County WV; Sundays, 2026-12-22) reads morgan.inspect2go33.com
+  (`/PublicPortal/AutoComplete` lists every establishment as
+  '<name>_<street>, <town>, IN, <zip>', about 275; `/PublicPortal/GetAll/<id>`
+  a place's visits; `GenerateFoodInspectionpdf?id=` the report). The report
+  is Indiana's 410 IAC 7-26 form: the risk factor items 1-29 are filled
+  boxes whose colour is the status (green IN, red OUT, grey N/A, blue N/O,
+  mapped through the page's matrix to the nearest item label, `_mgn_grid`),
+  the good retail practices 30-58 an X mark, then "Observations and
+  corrective actions" by item number in the inspector's words and a final
+  comment. No tier is printed: each item takes its usual FDA form tier
+  (`_floyd_item_tier`), once, 100 - 5P - 2PF - C
+  (`SOURCE_TIER_SCORE_SOURCES`). A risk factor counts only when its box is
+  OUT; words under an item left IN ship as an inspector's note, except item
+  2 (the certified food manager, whose words name the holder), which never
+  ships. An OUT item with no words ships its title. Routine visits ship
+  graded; a follow-up with nothing OUT is the `violations_corrected`
+  follow-up, any other ships nothing, nor do pre-operational, complaint and
+  other visits. A report whose date is not the visit's or whose purpose or
+  item numbers do not read is unread (logged, never held); one that does not
+  download holds its day. The header's telephone and permit holder and the
+  person in charge and inspector are never read. Names: the trade name
+  around 'dba', bracketed notes cut; pools, sports clubs, lodges, the
+  fairgrounds and church kitchens go by name (`MGN_EXCLUDED_NAME_RE`, then
+  Indiana's rules, but Church's Chicken stays); schools, care homes and the
+  senior centre ship tagged (`MGN_KINDS` for two whose names do not say).
+  Every run re-reads `MGN_REREAD_DAYS` (45), history from 2026-01-01. No
+  point (geocoded), `metro` ''. Live read (2026-12-22): 275 listed, 207
+  opened, 268 records (A 179, B 62, C 20, F 3, 4 corrected follow-ups),
+  none unread; 42 school kitchens. Tests: `tests/test_morgan_in.py`
+  (synthetic PDFs, made-up places).
 - **Mohave County AZ publishes a rating per inspection in a monthly PDF
   list; a rating is graded at the middle of its band.** `fetch_mohave`
   (`MOH_`, group 'Mohave County AZ', slugs `mohave` / `kingman` /
