@@ -948,15 +948,15 @@
    "latest": "2026-10-23"
   },
   "Maricopa County": {
-   "fail_streak": 5,
+   "fail_streak": 6,
    "last_run": {
     "alert": false,
-    "at": "2026-12-20",
-    "detail": "38 detail pages answered but gave no inspection (8 not readable, 0 'Inspection Not Available', 29 missing published tiers, 1 'Data Not Currently Available'); 38 pending; ids in the log; new this run: FD-08333/INSP-101991-2026, FD-57782/INSP-156348-2026, FD-19949/INSP-145736-2026, FD-53755/INSP-16860",
-    "fail_streak": 5,
-    "latest": "2026-12-17",
-    "records": 1625,
-    "status": "error"
+    "at": "2026-12-22",
+    "detail": "fetch deadline reached; 52987 detail pages not read; 36 detail pages answered but gave no inspection (0 not readable, 0 'Inspection Not Available', 33 missing published tiers, 3 'Data Not Currently Available'); 74 pending; ids in the log; new this run: FD-53755/INSP-095509-2025, FD-45454/INSP-108746",
+    "fail_streak": 6,
+    "latest": "2025-10-31",
+    "records": 8650,
+    "status": "skipped"
    },
    "latest": "2026-12-17"
   },
@@ -1867,7 +1867,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261222T053701Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261222T101410Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1878,51 +1878,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 8989,
-    "regex": 607
+    "jev": 1838,
+    "regex": 4610
    },
    "summary": {
-    "jev": 6152,
-    "regex": 3444
+    "jev": 5917,
+    "regex": 531
    }
   },
-  "distinct_texts": 85,
-  "elapsed_s": 76.9,
+  "distinct_texts": 5631,
+  "elapsed_s": 133.5,
   "f_vs_regex": {
-   "agree": 4618,
-   "jev_only": 0,
-   "regex_only": 0
+   "agree": 3231,
+   "jev_only": 10,
+   "regex_only": 7
   },
-  "lines": 9596,
-  "lines_with_judgment": 9596,
+  "lines": 6448,
+  "lines_with_judgment": 6448,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 12,
-   "hazard_verified_alone": 0,
-   "input_tokens": 13196,
-   "latency_max": 0.19538664817810059,
-   "latency_total": 0.19538664817810059,
-   "lines_asked": 12,
-   "lines_cached": 73,
+   "hazard_changed_on_verify": 8,
+   "hazard_not_asked": 3977,
+   "hazard_verified_alone": 272,
+   "input_tokens": 8424787,
+   "latency_max": 1.4661974906921387,
+   "latency_total": 118.99341082572937,
+   "lines_asked": 5514,
+   "lines_cached": 117,
    "lines_fallback": 0,
-   "lines_judged": 12,
+   "lines_judged": 5514,
    "mode": "decide",
-   "output_tokens": 4087,
+   "output_tokens": 2123877,
    "questions_asked": {
     "category": 0,
-    "hazard": 0,
-    "summary": 12
+    "hazard": 1537,
+    "summary": 5514
    },
    "request_failures": 0,
-   "requests": 1
+   "requests": 732
   },
   "record_errors": 0,
-  "records": 46391,
-  "records_with_violations": 4618,
+  "records": 8650,
+  "records_with_violations": 3248,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3654,6 +3654,27 @@
       "status": "Re-inspection required"
      }
     },
+    "FD-06573/INSP-074455-2025": {
+     "date": "2025-09-17",
+     "permit": {
+      "address": "9410 E Mckellips Rd",
+      "city": "Mesa",
+      "name": "James K Zaharis Elementary",
+      "permit": "FD-06573",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85207"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "9/17/2025",
+      "grade": "B",
+      "inspection": "INSP-074455-2025",
+      "permit": "FD-06573",
+      "priority": "1",
+      "purpose": "Food Routine Inspection",
+      "status": "Re-inspection required"
+     }
+    },
     "FD-07879/INSP-201975-2026": {
      "date": "2026-11-02",
      "permit": {
@@ -3801,6 +3822,69 @@
       "status": "Completed"
      }
     },
+    "FD-23-00708/INSP-117341-2025": {
+     "date": "2025-10-27",
+     "permit": {
+      "address": "2815 E Indian School Rd",
+      "city": "Phoenix",
+      "name": "Taco Viva",
+      "permit": "FD-23-00708",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85016"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/27/2025",
+      "grade": "A",
+      "inspection": "INSP-117341-2025",
+      "permit": "FD-23-00708",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-23-02694/INSP-120264-2025": {
+     "date": "2025-09-23",
+     "permit": {
+      "address": "6245 E Bell Rd",
+      "city": "Scottsdale",
+      "name": "Mamma Lucy",
+      "permit": "FD-23-02694",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85254"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "9/23/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-120264-2025",
+      "permit": "FD-23-02694",
+      "priority": "1",
+      "purpose": "Food Routine Inspection",
+      "status": "Re-inspection required"
+     }
+    },
+    "FD-23-02695/INSP-120380-2025": {
+     "date": "2025-09-23",
+     "permit": {
+      "address": "6245 E Bell Rd",
+      "city": "Scottsdale",
+      "name": "Mamma Lucy",
+      "permit": "FD-23-02695",
+      "type": "Food Establishment - Food Catering",
+      "zip": "85254"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "9/23/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-120380-2025",
+      "permit": "FD-23-02695",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
     "FD-23-03178/INSP-116456-2026": {
      "date": "2026-12-01",
      "permit": {
@@ -3864,6 +3948,300 @@
       "status": "Completed"
      }
     },
+    "FD-24-00731/INSP-119140-2025": {
+     "date": "2025-10-24",
+     "permit": {
+      "address": "3210 W Bell Rd",
+      "city": "Phoenix",
+      "name": "Subway #10469",
+      "permit": "FD-24-00731",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85053"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/24/2025",
+      "grade": "A",
+      "inspection": "INSP-119140-2025",
+      "permit": "FD-24-00731",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00731/INSP-211633-2025": {
+     "date": "2025-10-24",
+     "permit": {
+      "address": "3210 W Bell Rd",
+      "city": "Phoenix",
+      "name": "Subway #10469",
+      "permit": "FD-24-00731",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85053"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/24/2025",
+      "grade": "A",
+      "inspection": "INSP-211633-2025",
+      "permit": "FD-24-00731",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00736/INSP-217959-2025": {
+     "date": "2025-10-28",
+     "permit": {
+      "address": "3655 W Anthem Way",
+      "city": "Phoenix",
+      "name": "Subway #22363",
+      "permit": "FD-24-00736",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85086"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/28/2025",
+      "grade": "A",
+      "inspection": "INSP-217959-2025",
+      "permit": "FD-24-00736",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00738/INSP-211797-2025": {
+     "date": "2025-10-24",
+     "permit": {
+      "address": "8345 W Thunderbird Rd",
+      "city": "Peoria",
+      "name": "Subway #25726",
+      "permit": "FD-24-00738",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85381"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/24/2025",
+      "grade": "R",
+      "inspection": "INSP-211797-2025",
+      "permit": "FD-24-00738",
+      "priority": "0",
+      "purpose": "Re-Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00738/INSP-241552-2025": {
+     "date": "2025-10-24",
+     "permit": {
+      "address": "8345 W Thunderbird Rd",
+      "city": "Peoria",
+      "name": "Subway #25726",
+      "permit": "FD-24-00738",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85381"
+     },
+     "reason": "source_unavailable",
+     "row": {
+      "date": "10/24/2025",
+      "grade": "R",
+      "inspection": "INSP-241552-2025",
+      "permit": "FD-24-00738",
+      "priority": "0",
+      "purpose": "Re-Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00739/INSP-005831-2025": {
+     "date": "2025-10-28",
+     "permit": {
+      "address": "3120 W Carefree Hwy",
+      "city": "Phoenix",
+      "name": "Subway #25887",
+      "permit": "FD-24-00739",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85086"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/28/2025",
+      "grade": "A",
+      "inspection": "INSP-005831-2025",
+      "permit": "FD-24-00739",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00805/INSP-214127-2025": {
+     "date": "2025-10-28",
+     "permit": {
+      "address": "1501 N 43Rd Ave",
+      "city": "Phoenix",
+      "name": "Subway #5562",
+      "permit": "FD-24-00805",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85009"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/28/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-214127-2025",
+      "permit": "FD-24-00805",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00806/INSP-120246-2025": {
+     "date": "2025-10-28",
+     "permit": {
+      "address": "13853 N 19Th Ave",
+      "city": "Phoenix",
+      "name": "Subway #6676",
+      "permit": "FD-24-00806",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85023"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/28/2025",
+      "grade": "A",
+      "inspection": "INSP-120246-2025",
+      "permit": "FD-24-00806",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00809/INSP-218709-2025": {
+     "date": "2025-10-29",
+     "permit": {
+      "address": "6825 N 16Th St",
+      "city": "Phoenix",
+      "name": "Subway #12331",
+      "permit": "FD-24-00809",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85016"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/29/2025",
+      "grade": "A",
+      "inspection": "INSP-218709-2025",
+      "permit": "FD-24-00809",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00810/INSP-115309-2025": {
+     "date": "2025-10-22",
+     "permit": {
+      "address": "23425 N 39Th Dr",
+      "city": "Glendale",
+      "name": "Subway #18603",
+      "permit": "FD-24-00810",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85310"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/22/2025",
+      "grade": "A",
+      "inspection": "INSP-115309-2025",
+      "permit": "FD-24-00810",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00819/INSP-211411-2025": {
+     "date": "2025-10-24",
+     "permit": {
+      "address": "742 E Glendale Ave",
+      "city": "Phoenix",
+      "name": "Subway #27187",
+      "permit": "FD-24-00819",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85020"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/24/2025",
+      "grade": "A",
+      "inspection": "INSP-211411-2025",
+      "permit": "FD-24-00819",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00819/INSP-213435-2025": {
+     "date": "2025-10-24",
+     "permit": {
+      "address": "742 E Glendale Ave",
+      "city": "Phoenix",
+      "name": "Subway #27187",
+      "permit": "FD-24-00819",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85020"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/24/2025",
+      "grade": "A",
+      "inspection": "INSP-213435-2025",
+      "permit": "FD-24-00819",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-24-00820/INSP-218673-2025": {
+     "date": "2025-10-28",
+     "permit": {
+      "address": "4326 E Cactus RD",
+      "city": "Phoenix",
+      "name": "Subway #27188",
+      "permit": "FD-24-00820",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85032"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/28/2025",
+      "grade": "A",
+      "inspection": "INSP-218673-2025",
+      "permit": "FD-24-00820",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-28817/INSP-082487-2025": {
+     "date": "2025-09-16",
+     "permit": {
+      "address": "5750 W Thomas Rd",
+      "city": "Phoenix",
+      "name": "McDonald's",
+      "permit": "FD-28817",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85031"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "9/16/2025",
+      "grade": "A",
+      "inspection": "INSP-082487-2025",
+      "permit": "FD-28817",
+      "priority": "0",
+      "purpose": "CI Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
     "FD-32395/INSP-121115-2026": {
      "date": "2026-10-07",
      "permit": {
@@ -3880,6 +4258,27 @@
       "grade": "Not Participating",
       "inspection": "INSP-121115-2026",
       "permit": "FD-32395",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-45454/INSP-108746-2025": {
+     "date": "2025-09-15",
+     "permit": {
+      "address": "4175 N Goldwater Blvd",
+      "city": "Scottsdale",
+      "name": "Evo",
+      "permit": "FD-45454",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85251"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "9/15/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-108746-2025",
+      "permit": "FD-45454",
       "priority": "0",
       "purpose": "Food Routine Inspection",
       "status": "Completed"
@@ -3902,6 +4301,90 @@
       "inspection": "INSP-113477-2026",
       "permit": "FD-47187",
       "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-50665/INSP-136746-2025": {
+     "date": "2025-09-30",
+     "permit": {
+      "address": "9980 W Happy Valley Pkwy",
+      "city": "Peoria",
+      "name": "Lakeside Bar & Grill",
+      "permit": "FD-50665",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85383"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "9/30/2025",
+      "grade": "A",
+      "inspection": "INSP-136746-2025",
+      "permit": "FD-50665",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-51352/INSP-085378-2025": {
+     "date": "2025-10-02",
+     "permit": {
+      "address": "15030 N Scottsdale RD",
+      "city": "Scottsdale",
+      "name": "Shake Shack",
+      "permit": "FD-51352",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85254"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/2/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-085378-2025",
+      "permit": "FD-51352",
+      "priority": "1",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-52571/INSP-032670-2025": {
+     "date": "2025-10-29",
+     "permit": {
+      "address": "2620 S 83Rd Ave",
+      "city": "Phoenix",
+      "name": "Palermo's Pizza and Wings",
+      "permit": "FD-52571",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85043"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/29/2025",
+      "grade": "A",
+      "inspection": "INSP-032670-2025",
+      "permit": "FD-52571",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-53755/INSP-095509-2025": {
+     "date": "2025-09-02",
+     "permit": {
+      "address": "10199 E Bell Rd",
+      "city": "Scottsdale",
+      "name": "The Vig",
+      "permit": "FD-53755",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85260"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "9/2/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-095509-2025",
+      "permit": "FD-53755",
+      "priority": "3",
       "purpose": "Food Routine Inspection",
       "status": "Completed"
      }
@@ -4030,6 +4513,48 @@
       "priority": "0",
       "purpose": "Re-Inspection",
       "status": "Re-Inspection Completed"
+     }
+    },
+    "FD-76228/INSP-155424-2025": {
+     "date": "2025-09-18",
+     "permit": {
+      "address": "4734 W Glendale Ave",
+      "city": "Glendale",
+      "name": "New Africa Super Market",
+      "permit": "FD-76228",
+      "type": "Food Establishment - Retail Food",
+      "zip": "85301"
+     },
+     "reason": "source_unavailable",
+     "row": {
+      "date": "9/18/2025",
+      "grade": "A",
+      "inspection": "INSP-155424-2025",
+      "permit": "FD-76228",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-80480/INSP-086263-2025": {
+     "date": "2025-10-08",
+     "permit": {
+      "address": "4539 E Thomas Rd",
+      "city": "Phoenix",
+      "name": "Maskadores Taco Shop",
+      "permit": "FD-80480",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85018"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/8/2025",
+      "grade": "A",
+      "inspection": "INSP-086263-2025",
+      "permit": "FD-80480",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
      }
     },
     "FD-81379/INSP-129487-2026": {
@@ -4179,6 +4704,69 @@
       "status": "Completed"
      }
     },
+    "FD-88930/INSP-091327-2025": {
+     "date": "2025-10-29",
+     "permit": {
+      "address": "5135 W Baseline Rd",
+      "city": "Laveen",
+      "name": "Peter Piper",
+      "permit": "FD-88930",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85339"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/29/2025",
+      "grade": "A",
+      "inspection": "INSP-091327-2025",
+      "permit": "FD-88930",
+      "priority": "0",
+      "purpose": "CI Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-89302/INSP-098404-2025": {
+     "date": "2025-10-15",
+     "permit": {
+      "address": "6821 W Peoria Ave",
+      "city": "Peoria",
+      "name": "Peter Piper",
+      "permit": "FD-89302",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85345"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/15/2025",
+      "grade": "B",
+      "inspection": "INSP-098404-2025",
+      "permit": "FD-89302",
+      "priority": "1",
+      "purpose": "CI Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD-90067/INSP-058343-2025": {
+     "date": "2025-09-18",
+     "permit": {
+      "address": "6929 N Hayden Rd",
+      "city": "Scottsdale",
+      "name": "Domino's Pizza",
+      "permit": "FD-90067",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85250"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "9/18/2025",
+      "grade": "A",
+      "inspection": "INSP-058343-2025",
+      "permit": "FD-90067",
+      "priority": "0",
+      "purpose": "CI Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
     "FD-90324/INSP-090483-2026": {
      "date": "2026-11-23",
      "permit": {
@@ -4284,6 +4872,48 @@
       "status": "Completed"
      }
     },
+    "FD2404349/INSP-084547-2025": {
+     "date": "2025-10-27",
+     "permit": {
+      "address": "6625 E Southern Ave",
+      "city": "Mesa",
+      "name": "AZ Chop Shop",
+      "permit": "FD2404349",
+      "type": "Food Establishment - Food Catering",
+      "zip": "85206"
+     },
+     "reason": "source_unavailable",
+     "row": {
+      "date": "10/27/2025",
+      "grade": "A",
+      "inspection": "INSP-084547-2025",
+      "permit": "FD2404349",
+      "priority": "0",
+      "purpose": "Mobile Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD2404904/INSP-071222-2025": {
+     "date": "2025-10-09",
+     "permit": {
+      "address": "10273 W Mcdowell Rd",
+      "city": "Avondale",
+      "name": "Dollar Tree",
+      "permit": "FD2404904",
+      "type": "Food Establishment - Retail Food",
+      "zip": "85392"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/9/2025",
+      "grade": "A",
+      "inspection": "INSP-071222-2025",
+      "permit": "FD2404904",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
     "FD2405224/INSP-070365-2026": {
      "date": "2026-09-21",
      "permit": {
@@ -4366,6 +4996,132 @@
       "priority": "3",
       "purpose": "Food Routine Inspection",
       "status": "Re-inspection required"
+     }
+    },
+    "FD2503867/INSP-205068-2025": {
+     "date": "2025-10-17",
+     "permit": {
+      "address": "350 W Washington ST",
+      "city": "Tempe",
+      "name": "Canteen",
+      "permit": "FD2503867",
+      "type": "Food Establishment - Micro Market",
+      "zip": "85288"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/17/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-205068-2025",
+      "permit": "FD2503867",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD2503867/INSP-211725-2025": {
+     "date": "2025-10-24",
+     "permit": {
+      "address": "350 W Washington ST",
+      "city": "Tempe",
+      "name": "Canteen",
+      "permit": "FD2503867",
+      "type": "Food Establishment - Micro Market",
+      "zip": "85288"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/24/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-211725-2025",
+      "permit": "FD2503867",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Re-inspection required"
+     }
+    },
+    "FD2503932/INSP-195527-2025": {
+     "date": "2025-10-10",
+     "permit": {
+      "address": "3816 E La Salle",
+      "city": "Phoenix",
+      "name": "Premier Vending Llc",
+      "permit": "FD2503932",
+      "type": "Food Establishment - Micro Market",
+      "zip": "85040"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/10/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-195527-2025",
+      "permit": "FD2503932",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD2503955/INSP-196581-2025": {
+     "date": "2025-10-08",
+     "permit": {
+      "address": "8377 E Hartford Dr",
+      "city": "Scottsdale",
+      "name": "Premier Vending Llc",
+      "permit": "FD2503955",
+      "type": "Food Establishment - Micro Market",
+      "zip": "85255"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/8/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-196581-2025",
+      "permit": "FD2503955",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
+     }
+    },
+    "FD2503987/INSP-202861-2025": {
+     "date": "2025-10-22",
+     "permit": {
+      "address": "7421 N Reems Rd",
+      "city": "Glendale",
+      "name": "Premier Vending Llc",
+      "permit": "FD2503987",
+      "type": "Food Establishment - Micro Market",
+      "zip": "85309"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/22/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-202861-2025",
+      "permit": "FD2503987",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Re-inspection required"
+     }
+    },
+    "FD2503996/INSP-198030-2025": {
+     "date": "2025-10-09",
+     "permit": {
+      "address": "1721 W 10Th St",
+      "city": "Tempe",
+      "name": "Premier Vending Llc",
+      "permit": "FD2503996",
+      "type": "Food Establishment - Micro Market",
+      "zip": "85281"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "10/9/2025",
+      "grade": "Not Participating",
+      "inspection": "INSP-198030-2025",
+      "permit": "FD2503996",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
      }
     },
     "FD2602973/INSP-225287-2026": {
