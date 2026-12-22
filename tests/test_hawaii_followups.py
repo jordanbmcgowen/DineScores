@@ -12,13 +12,13 @@ import test_expansion_2026_11_27 as t27  # noqa: E402
 from test_mhd_buckets import _row  # noqa: E402
 
 
-def _rec(name, day, purpose, color, risk, iid=None):
+def _rec(name, day, purpose, color, risk, iid=None, lines=1):
     return {'name': name, 'address': f'1 {name} St', 'city': 'Honolulu', 'state': 'HI',
             'inspection_date': day, 'purpose': purpose,
             'inspection_type': 'SoH Food Inspection (NEW)' + (' (Follow-up)' if purpose == 'Follow-up' else ''),
             'results': f'{color} placard' if color else '', 'risk_score': risk, 'original_score': None,
-            'violations': [['temperature_control', 'priority', '22: 11-50-34(f) Cold holding at 50F.']],
-            'total_violations': 1, 'priority_violations': 1,
+            'violations': [['temperature_control', 'priority', '22: 11-50-34(f) Cold holding at 50F.']] * lines,
+            'total_violations': lines, 'priority_violations': lines,
             'source_id': iid or f'{name}-{day}',
             'source_url': f'https://inspections.myhealthdepartment.com/soh/inspection/?inspectionID={iid or "X"}'}
 
@@ -32,7 +32,7 @@ class FollowupRuleTests(unittest.TestCase):
     def test_yellow_then_rechecks(self):
         recs = [_rec('Cafe', '2026-06-01', 'Routine', 'Yellow', 79),
                 _rec('Cafe', '2026-06-03', 'Follow-up', 'Yellow', 79),
-                _rec('Cafe', '2026-06-05', 'Follow-up', 'Green', 98)]
+                _rec('Cafe', '2026-06-05', 'Follow-up', 'Green', 100, lines=0)]
         out = dp._mhd_placard_followups(recs, 'Hawaii')
         self.assertEqual([r['inspection_date'] for r in out], ['2026-06-01', '2026-06-05'])
         routine, fixed = out
@@ -42,10 +42,27 @@ class FollowupRuleTests(unittest.TestCase):
         self.assertEqual(fixed['violations'], [])
         self.assertEqual(fixed['results'], 'Violations corrected')
 
+    def test_a_green_recheck_that_still_lists_findings_is_no_tag(self):
+        # Hideaway By Aloha Prime, Kihei (2026-10-28): green placard, four
+        # findings still listed, one of them new. "Corrected" would be false.
+        recs = [_rec('Cafe', '2026-10-27', 'Routine', 'Yellow', 76, lines=6),
+                _rec('Cafe', '2026-10-28', 'Follow-up', 'Green', 89, lines=4),
+                _rec('Bar', '2026-10-27', 'Routine', 'Yellow', 79, lines=3),
+                _rec('Bar', '2026-10-29', 'Follow-up', 'Green', 100, lines=0)]
+        notes_only = _rec('Deli', '2026-10-30', 'Follow-up', 'Green', 100, lines=0)
+        notes_only['violations'] = [[dp.NOTE_CATEGORY, 'note', 'Discussed cooling logs with staff.']]
+        out = dp._mhd_placard_followups(recs + [notes_only], 'Hawaii')
+        by = {(r['name'], r['inspection_date']): r for r in out}
+        self.assertNotIn(('Cafe', '2026-10-28'), by, 'findings still listed: no "Corrected" tag')
+        self.assertEqual(by[('Cafe', '2026-10-27')]['risk_score'], 76)
+        self.assertEqual(by[('Bar', '2026-10-29')]['followup_status'], 'violations_corrected')
+        self.assertEqual(by[('Deli', '2026-10-30')]['followup_status'], 'violations_corrected',
+                         "an inspector's note is not a finding")
+
     def test_a_closing_recheck_is_graded_and_the_next_green_reopens(self):
         recs = [_rec('Grill', '2026-06-01', 'Routine', 'Yellow', 79),
                 _rec('Grill', '2026-06-03', 'Follow-up', 'Red', 65),
-                _rec('Grill', '2026-06-04', 'Follow-up', 'Green', 100)]
+                _rec('Grill', '2026-06-04', 'Follow-up', 'Green', 100, lines=1)]
         out = dp._mhd_placard_followups(recs, 'Hawaii')
         self.assertEqual([r['inspection_date'] for r in out], ['2026-06-01', '2026-06-03', '2026-06-04'])
         self.assertEqual(out[1]['risk_score'], 65)
@@ -63,7 +80,7 @@ class FollowupRuleTests(unittest.TestCase):
 
     def test_places_are_kept_apart(self):
         recs = [_rec('One', '2026-06-01', 'Routine', 'Red', 65),
-                _rec('Two', '2026-06-02', 'Follow-up', 'Green', 100)]
+                _rec('Two', '2026-06-02', 'Follow-up', 'Green', 100, lines=0)]
         out = dp._mhd_placard_followups(recs, 'Hawaii')
         self.assertEqual(out[1]['followup_status'], 'violations_corrected',
                          "another place's red placard is not this one's closure")
@@ -71,7 +88,7 @@ class FollowupRuleTests(unittest.TestCase):
     def test_a_corrected_recheck_is_a_tag_in_both_outputs(self):
         recs = dp._mhd_placard_followups(
             [_rec('Cafe', '2026-06-01', 'Routine', 'Yellow', 79, iid='11111111-2222-3333-4444-555555555555'),
-             _rec('Cafe', '2026-06-03', 'Follow-up', 'Green', 98, iid='AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE')],
+             _rec('Cafe', '2026-06-03', 'Follow-up', 'Green', 100, iid='AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', lines=0)],
             'Hawaii')
         rid = dp.make_restaurant_id('Cafe', '1 Cafe St', 'Honolulu')
         self.assertIsNotNone(dp._d1_followup_row(rid, recs[1]))
@@ -90,7 +107,7 @@ class FetchTests(unittest.TestCase):
                 _row('Y', name='Cafe Y', addr='3 Kapiolani Blvd', program='Food', state='HI', city='Honolulu',
                      date='2026-11-20T00:00:00.000Z', score=0, purpose='Follow-up')]
         one = ['10: 11-50-72(c) Handwashing sink did not have paper towels.']
-        pages = {'R': t27._hawaii_page('Yellow', one), 'F': t27._hawaii_page('Green', one),
+        pages = {'R': t27._hawaii_page('Yellow', one), 'F': t27._hawaii_page('Green'),
                  'Y': t27._hawaii_page('Yellow', one)}
         recs = self._fetch('soh', rows, pages)
         self.assertEqual(sorted(recs), ['F', 'R'])

@@ -12282,10 +12282,24 @@ def _mhd_apply_placards(records, display_name):
 # _mhd_apply_placards): a follow-up with a red placard is a closure and stays
 # graded (an F by the red cap); a green follow-up after a red one in this run
 # is the reopening clearance (a counted C at output, REOPENINGS); any other
-# green follow-up is the ungraded "Corrected" event; a yellow follow-up, or
-# one with no placard read, ships nothing (the visit it rechecks carries the
-# yellow cap already). Routine and complaint visits are graded as before.
+# green follow-up is the ungraded "Corrected" event, but only when its report
+# lists nothing (Jordan, 2026-12-22: Hideaway By Aloha Prime, Kihei, showed
+# "Corrected Oct 28" while that green recheck listed four violations, one of
+# them new, as every other source's tag requires); a green one that still
+# lists something, a yellow one, or one with no placard read, ships nothing
+# (the visit it rechecks carries the yellow cap already). Routine and
+# complaint visits are graded as before.
 MHD_PLACARD_FOLLOWUP_RE = re.compile(r'follow[\s-]*up|re[\s-]*inspect|re[\s-]*check', re.I)
+
+
+def _mhd_cited_lines(violations):
+    """The violation lines of a record that are not inspector's notes."""
+    out = []
+    for v in violations or ():
+        cat = v[0] if isinstance(v, (list, tuple)) and v else (v.get('category') if isinstance(v, dict) else None)
+        if cat != NOTE_CATEGORY:
+            out.append(v)
+    return out
 
 
 def _mhd_placard_followups(records, display_name):
@@ -12314,6 +12328,9 @@ def _mhd_placard_followups(records, display_name):
             continue
         if color != 'green':
             counts['yellow' if color else 'no placard'] += 1
+            continue
+        if prior != 'red' and _mhd_cited_lines(r.get('violations')):
+            counts['green, items still listed'] += 1
             continue
         status = REOPENING_STATUS if prior == 'red' else 'violations_corrected'
         counts[status] += 1

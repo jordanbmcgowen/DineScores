@@ -80,6 +80,16 @@ def color_of(insp):
     return m.group(1).lower() if m else ''
 
 
+def listed(insp):
+    """The findings a stored report lists (inspector's notes aside): a green
+    recheck that still lists one is not the "Corrected" event (2026-12-22)."""
+    try:
+        vio = json.loads(insp.get('violations') or '[]')
+    except (TypeError, ValueError):
+        return []
+    return dp._mhd_cited_lines([v for v in vio if isinstance(v, (list, tuple)) and len(v) >= 3])
+
+
 def plan_row(row, purposes):
     """(remove, events, kept) for one exported restaurant: the graded rechecks
     to delete, the follow-up events [(inspection, status)] and the graded
@@ -96,7 +106,7 @@ def plan_row(row, purposes):
         if not is_followup(i, purposes) or color == 'red':
             continue
         remove.append(i)
-        if color == 'green':
+        if color == 'green' and (prior == 'red' or not listed(i)):
             events.append((i, dp.REOPENING_STATUS if prior == 'red' else 'violations_corrected'))
     gone = {id(i) for i in remove}
     kept = sorted((i for i in insps if id(i) not in gone),
@@ -251,6 +261,79 @@ def clean_data_js(content, p):
     return head + 'window.DATA = ' + json.dumps(recs, separators=(',', ':'), default=str) + ';\n', stats
 
 
+def retract_plan(rows, purposes):
+    """The "Corrected" events the first seed (2026-12-22, PR #320) wrote for
+    green rechecks that still listed findings, read from the export taken
+    before it: [(restaurant id, recheck)]. Only places that seed changed
+    (at least one full visit stored) got events."""
+    out = []
+    for row in rows:
+        if (row.get('source') or '') != SOURCE:
+            continue
+        insps = [i for i in row.get('inspections') or []
+                 if (i.get('inspection_type') or '') != dp.REOPENING_TYPE]
+        order = sorted(insps, key=lambda i: (i.get('inspection_date') or '', is_followup(i, purposes)))
+        last, wrong, full = '', [], False
+        for i in order:
+            color = color_of(i)
+            prior = last
+            if color:
+                last = color
+            if not is_followup(i, purposes) or color == 'red':
+                full = full or not is_followup(i, purposes) or color == 'red'
+                continue
+            if color == 'green' and prior != 'red' and listed(i):
+                wrong.append(i)
+        if wrong and full:
+            out += [(row['id'], i) for i in wrong]
+    return out
+
+
+def retract_sql(wrong, chunk_window=None):
+    """Guarded deletes of those events; with chunk_window (from, to) also
+    every "Corrected" event of a Hawaii recheck dated in that window (a
+    history chunk that ran on the first rule; no report text is stored for
+    an event, so they cannot be told apart: a true one comes back when the
+    window is read again)."""
+    q = dp._sql_quote
+    parts = []
+    for rid, i in wrong:
+        rec = {'followup_status': 'violations_corrected', 'inspection_date': i.get('inspection_date'),
+               'source_url': URL.format(str(i.get('source_id') or '').strip())}
+        row = dp._d1_followup_row(rid, rec)
+        if row:
+            fid = row[1:].split(',', 1)[0]
+            parts.append(f"DELETE FROM inspection_followups WHERE id = {fid} AND restaurant_id = {q(rid)} "
+                         f"AND status = 'violations_corrected';\n")
+    if chunk_window:
+        lo, hi = chunk_window
+        parts.append("DELETE FROM inspection_followups WHERE status = 'violations_corrected' "
+                     "AND source_url LIKE 'https://inspections.myhealthdepartment.com/soh/inspection/%' "
+                     f"AND inspection_date >= {q(lo)} AND inspection_date <= {q(hi)};\n")
+    return ''.join(parts)
+
+
+def retract_data_js(content, wrong, chunk_window=None):
+    """An embedded record's "Corrected" tag (`fx`) goes when its day is a
+    retracted event's (or in the chunk window), unless another event of
+    the place stands on that day."""
+    head, body = content.split('window.DATA = ', 1)
+    recs = json.loads(body.rstrip().rstrip(';'))
+    days = defaultdict(set)
+    for rid, i in wrong:
+        days[rid].add(i.get('inspection_date') or '')
+    n = 0
+    for rec in recs:
+        fx = rec.get('fx')
+        if not fx or rec.get('s') != 'HI':
+            continue
+        in_window = bool(chunk_window) and chunk_window[0] <= fx <= chunk_window[1]
+        if fx in days.get(rec.get('i'), ()) or in_window:
+            rec.pop('fx')
+            n += 1
+    return head + 'window.DATA = ' + json.dumps(recs, separators=(',', ':'), default=str) + ';\n', n
+
+
 def load_judgments(rows, cache_dir):
     need = set()
     for row in rows:
@@ -275,10 +358,38 @@ def main(argv=None):
     ap.add_argument('--seed', default=None)
     ap.add_argument('--data-js', default=None)
     ap.add_argument('--write-data-js', action='store_true')
+    ap.add_argument('--retract', action='store_true',
+                    help='write only the deletes of the "Corrected" events the first seed put on '
+                         'green rechecks that still listed findings (the export must predate it)')
+    ap.add_argument('--chunk-window', default=None,
+                    help='with --retract: FROM..TO, also every Hawaii "Corrected" event dated in it')
     args = ap.parse_args(argv)
 
     header, rows = cn.load_export(args.export)
     purposes = load_row_ids(args.row_ids)
+    if args.retract:
+        window = tuple(args.chunk_window.split('..')) if args.chunk_window else None
+        wrong = retract_plan(rows, purposes)
+        print(f"{len(wrong)} \"Corrected\" events on rechecks that still listed findings, "
+              f"{len({r for r, _ in wrong})} places" + (f"; plus every event dated {window[0]}..{window[1]}"
+                                                        if window else ''))
+        if args.seed:
+            sql = retract_sql(wrong, window)
+            with gzip.open(args.seed, 'wt', encoding='utf-8') as f:
+                f.write("-- Hawaii: a green recheck that still lists findings is not \"Corrected\" "
+                        f"(Jordan, 2026-12-22); export {header.get('exported_at')}. Safe to load twice.\n")
+                f.write(sql)
+            print(f'wrote {sql.count(chr(10))} statements to {args.seed}')
+        if args.data_js:
+            with open(args.data_js, encoding='utf-8') as f:
+                content = f.read()
+            new_content, n = retract_data_js(content, wrong, window)
+            print(f'data.js: {n} "Corrected" tags removed')
+            if args.write_data_js and n:
+                with open(args.data_js, 'w', encoding='utf-8') as f:
+                    f.write(new_content)
+                print('data.js written')
+        return 0
     judgments = load_judgments(rows, args.cache_dir)
     p = plan(rows, purposes, judgments)
     print(f"{len(rows)} restaurants in the export taken {header.get('exported_at')}; "
