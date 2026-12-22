@@ -16,11 +16,19 @@
  *     turns into a plain "health inspection record" badge, so a page that
  *     embeds it never shows stale praise.
  *
+ * Drawn from the brand book (docs/design-system/): every color is a token
+ * (src/designTokens.js), the grade's green is on the A tile and nowhere
+ * else, teal is the logo's alone, the words are plain ("No violations
+ * cited on Dec 3"), and nothing has a gradient or a glow. The share image
+ * is the night theme, like the brand pill and the site's share card.
+ *
  * Exports no onRequest handler, so Pages routes nothing here.
  */
 import { SITE, esc, formatDate, restaurantPath, displayName } from './seo.js';
 import { perfectLabel } from '../../src/perfectRecord.js';
 import { detailsSource } from '../../src/detailsRequest.js';
+import { LIGHT, DARK } from '../../src/designTokens.js';
+import { GLYPH_EM, GRADE_GLYPHS, WORDMARK } from './badge_glyphs.js';
 
 export const BADGE_WIDTH = 300;
 export const BADGE_HEIGHT = 88;
@@ -45,13 +53,44 @@ function scoreOnly(row) {
 /** The one-line fact the badge rests on: what happened, and when. */
 export function perfectFact(row, record) {
   const date = formatDate(record.date, row.source);
-  return scoreOnly(row) ? `Scored a perfect 100 on ${date}` : `Zero violations on ${date}`;
+  return scoreOnly(row) ? `Scored 100 out of 100 on ${date}` : `No violations cited on ${date}`;
+}
+
+// The book's neutral wash (6% ink over the surface), as one color for the
+// places CSS color-mix cannot reach: the share image's canvas.
+function mix(top, under, share) {
+  const ch = (hex, i) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
+  return '#' + [0, 1, 2].map(i => Math.round(ch(top, i) * share + ch(under, i) * (1 - share)).toString(16).padStart(2, '0')).join('');
+}
+
+/** The shield at (x, y), `size` across, in the logo's one teal. */
+function shieldSvg(x, y, size) {
+  const k = (size / 90).toFixed(4);
+  return `<g transform="translate(${x} ${y}) scale(${k}) translate(-5 -6.2)"><path d="${SHIELD}" fill="${LIGHT.brand}" stroke="${LIGHT.brand}" stroke-width="12" stroke-linejoin="round"/><g transform="translate(2.2 -1.5)"><path d="${CHECK}" fill="none" stroke="${LIGHT['on-dark']}" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(60.07 47.44) rotate(42)" d="${FORK}" fill="${LIGHT['on-dark']}"/></g></g>`;
+}
+
+/** The wordmark as outlines, its baseline at (x, y): "Dine" in ink, "Scores" in teal. */
+function wordmarkSvg(x, y, size) {
+  const k = (size / GLYPH_EM).toFixed(4);
+  return `<g transform="translate(${x} ${y}) scale(${k})"><path d="${WORDMARK.dine}" fill="${LIGHT.ink}"/><path d="${WORDMARK.scores}" fill="${LIGHT.brand}"/></g>`;
+}
+
+/** A grade tile at (x, y): the grade's fill, its letter at 0.625 of the tile, centered on its ink. */
+function gradeTileSvg(x, y, size) {
+  const glyph = GRADE_GLYPHS.A;
+  const k = (size * 0.625) / GLYPH_EM;
+  const [x0, y0, x1, y1] = glyph.box;
+  const tx = (x + size / 2 - ((x0 + x1) / 2) * k).toFixed(2);
+  const ty = (y + size / 2 - ((y0 + y1) / 2) * k).toFixed(2);
+  return `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${size / 4}" fill="${LIGHT['grade-a']}"/><path transform="translate(${tx} ${ty}) scale(${k.toFixed(4)})" d="${glyph.d}" fill="${LIGHT['on-dark']}"/>`;
 }
 
 /**
- * The website badge as an SVG. With a record it says so and when; without
- * one it is a plain link badge. System fonts only: an SVG shown through an
- * <img> tag cannot load a web font.
+ * The website badge as an SVG. With a record it leads with the grade's
+ * tile and says what the record shows and when; without one it is a plain
+ * link badge under the shield. The grade letter and the wordmark are
+ * outlines (functions/_lib/badge_glyphs.js) and the rest is the reader's
+ * system font: an SVG shown through an <img> tag cannot load a web font.
  */
 export function badgeSvg(row, record) {
   const perfect = Boolean(record);
@@ -63,13 +102,21 @@ export function badgeSvg(row, record) {
     ? `${perfectLabel(record)}, ${month}. See the record on DineScores.`
     : 'See our health inspection record on DineScores.';
   const font = "system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const lead = perfect ? gradeTileSvg(16, 16, 56) : shieldSvg(16, 16, 56);
+  // The lockup on the last line: the small shield only where the big one
+  // is not already the badge's lead.
+  const wordSize = 14;
+  const wordX = perfect ? 108 : 88;
+  const wordEnd = wordX + (WORDMARK.advance * wordSize) / GLYPH_EM;
+  const lockup = `${perfect ? shieldSvg(88, 60, 16) : ''}${wordmarkSvg(wordX, 73, wordSize)}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}" viewBox="0 0 ${BADGE_WIDTH} ${BADGE_HEIGHT}" role="img" aria-label="${esc(label)}">
 <title>${esc(label)}</title>
-<rect x="1.5" y="1.5" width="${BADGE_WIDTH - 3}" height="${BADGE_HEIGHT - 3}" rx="16" fill="#ffffff" stroke="#0d9488" stroke-width="3"/>
-<g transform="translate(12 12) scale(0.711) translate(-5 -6.2)"><path d="${SHIELD}" fill="#0d9488" stroke="#0d9488" stroke-width="12" stroke-linejoin="round"/><g transform="translate(2.2 -1.5)"><path d="${CHECK}" fill="none" stroke="#ffffff" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(60.07 47.44) rotate(42)" d="${FORK}" fill="#ffffff"/></g></g>
-<text x="88" y="35" font-family="${font}" font-size="20" font-weight="800" fill="#0f172a">${esc(title)}</text>
-<text x="88" y="55" font-family="${font}" font-size="13.5" font-weight="600" fill="#475569">${esc(second)}</text>
-<text x="88" y="74" font-family="${font}" font-size="12.5" font-weight="700" fill="#0d9488">See the record on DineScores</text>
+<rect x="0.5" y="0.5" width="${BADGE_WIDTH - 1}" height="${BADGE_HEIGHT - 1}" rx="16" fill="${LIGHT.surface}" stroke="${LIGHT.line}"/>
+${lead}
+<text x="88" y="33" font-family="${font}" font-size="16" font-weight="700" fill="${LIGHT.ink}">${esc(title)}</text>
+<text x="88" y="51" font-family="${font}" font-size="12" font-weight="600" fill="${LIGHT['ink-muted']}">${esc(second)}</text>
+${lockup}
+<text x="${(wordEnd + 10).toFixed(1)}" y="73" font-family="${font}" font-size="12" font-weight="700" fill="${LIGHT.ink}" text-decoration="underline">See the record</text>
 </svg>
 `;
 }
@@ -94,21 +141,21 @@ export function perfectCardHtml(row, record, { ev = {}, rowLimit = 0, historyRow
   const fact = perfectFact(row, record);
   const atLeast = record.ranOut && rowLimit > 0 && historyRows >= rowLimit;
   const what = scoreOnly(row)
-    ? `It scored a perfect 100 on ${esc(date)}.`
-    : `The inspector cited nothing on ${esc(date)}.`;
+    ? `It scored 100 out of 100 on ${esc(date)}.`
+    : `No violations cited on ${esc(date)}.`;
   const run = record.streak >= 2
     ? ` That makes ${atLeast ? 'at least ' : ''}${record.streak} perfect inspections in a row, going back to ${esc(formatDate(record.since, row.source))}.`
     : '';
   const data = {
     name,
     place,
-    month: monthLabel(record.date),
     fact,
     streak: record.streak,
+    since: record.streak >= 2 ? monthLabel(record.since) : '',
     source: row.source || 'public health department',
   };
   return `<aside class="card perfect" id="perfect">
-<p><span class="pf-ic" aria-hidden="true">&#10003;</span> <strong>Perfect inspection.</strong> ${what}${run}</p>
+<p><strong>Perfect inspection.</strong> ${what}${run}</p>
 <details class="follow-d" id="badge-box" data-badge="${esc(JSON.stringify(data))}" data-evp="${esc(JSON.stringify(ev))}">
 <summary class="share-btn">Run this restaurant? Get the free badge</summary>
 <div class="pf-kit">
@@ -117,49 +164,62 @@ export function perfectCardHtml(row, record, { ev = {}, rowLimit = 0, historyRow
 <p class="pf-row"><button type="button" class="cta" data-fmt="square">Get the square image</button> <button type="button" class="share-btn" data-fmt="story">Get the story image</button></p>
 <p class="mut">On Google Maps: add the image as an update on your Google Business Profile, so people who find you there see it.</p>
 <p><strong>Put it on your website.</strong> This badge links to your record and updates itself when the health department posts a new inspection.</p>
-<p><img src="/badge/${esc(row.id)}.svg" alt="The website badge" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}" loading="lazy"></p>
+<p><img class="pf-badge" src="/badge/${esc(row.id)}.svg" alt="The website badge" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}" loading="lazy"></p>
 <p><textarea class="pf-code" id="badge-code" readonly rows="5" aria-label="Code for your website">${esc(embedCode(row))}</textarea></p>
 <p class="pf-row"><button type="button" class="share-btn" id="badge-copy">Copy the code</button> <span class="mut" id="badge-status" role="status" aria-live="polite"></span></p>
-<p class="mut">The badge is free and is never for sale. It says what public health department records show. DineScores is independent, and this is not an official rating. <a href="/about/#perfect">How the badge works</a></p>
+<p class="mut">The badge is free and is never for sale. It says what public health department records show. DineScores is independent and is not affiliated with any health department. <a href="/about/#perfect">How the badge works</a></p>
 </div>
 </details>
 ${KIT_SCRIPT}
 </aside>`;
 }
 
+// The share image's colors: the book's night theme (the brand pill and the
+// site's share card are dark too), every one a token.
+const SHARE = {
+  ground: DARK.surface,
+  ink: DARK.ink,
+  muted: DARK['ink-muted'],
+  line: DARK.line,
+  wash: mix(DARK.ink, DARK.surface, 0.06),
+  gradeA: LIGHT['grade-a'],
+  onDark: LIGHT['on-dark'],
+  brand: LIGHT.brand,
+};
+
 // Draws the share image on a canvas in the visitor's browser (nothing is
-// uploaded, no server renders an image): the site's two fonts are loaded
-// only when the kit is opened, and a phone gets its share sheet where the
-// browser offers one, a computer a download.
+// uploaded, no server renders an image), in the page's own two fonts, and
+// a phone gets its share sheet where the browser offers one, a computer a
+// download. Sizes are the book's type scale in units of 1/400 of the
+// width (display 40, title-lg 32, title 28, heading 20, body 16, body-sm
+// and label 14, caption 12); the grade letter is 0.625 of its tile.
 const KIT_SCRIPT = `<script>
 (function () {
   var box = document.getElementById('badge-box');
   if (!box) return;
   var D = {}, EV = {};
   try { D = JSON.parse(box.getAttribute('data-badge') || '{}'); EV = JSON.parse(box.getAttribute('data-evp') || '{}'); } catch (x) {}
+  var C = ${JSON.stringify(SHARE)};
   var status = document.getElementById('badge-status');
   function ev(name, extra) { if (!window.gtag) return; var p = {}; for (var k in EV) p[k] = EV[k]; for (var j in (extra || {})) p[j] = extra[j]; gtag('event', name, p); }
+  var DISPLAY = '"Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif';
+  var TEXT = '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
   var fontsReady = null;
   function fonts() {
     if (fontsReady) return fontsReady;
-    if (!window.FontFace || !document.fonts) return (fontsReady = Promise.resolve(false));
-    var a = new FontFace('DSDisplay', 'url(/fonts/bricolage-grotesque.woff2)', { weight: '200 800' });
-    var b = new FontFace('DSText', 'url(/fonts/inter.woff2)', { weight: '100 900' });
-    fontsReady = Promise.all([a.load(), b.load()]).then(function (l) { l.forEach(function (f) { document.fonts.add(f); }); return true; }).catch(function () { return false; });
+    if (!document.fonts || !document.fonts.load) return (fontsReady = Promise.resolve(false));
+    fontsReady = Promise.all([document.fonts.load('800 40px ' + DISPLAY), document.fonts.load('700 20px ' + DISPLAY), document.fonts.load('600 16px ' + TEXT), document.fonts.load('700 16px ' + TEXT)]).then(function () { return true; }, function () { return false; });
     return fontsReady;
   }
-  var DISPLAY = 'DSDisplay, system-ui, -apple-system, "Segoe UI", sans-serif';
-  var TEXT = 'DSText, system-ui, -apple-system, "Segoe UI", sans-serif';
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function mark(c, x, y, size) {
     c.save(); c.translate(x, y); c.scale(size / 90, size / 90); c.translate(-5, -6.2);
     var s = new Path2D('${SHIELD}');
-    c.fillStyle = '#14b8a6'; c.strokeStyle = '#14b8a6'; c.lineWidth = 12; c.lineJoin = 'round'; c.fill(s); c.stroke(s);
-    c.translate(2.2, -1.5); c.strokeStyle = '#fff'; c.lineWidth = 12.5; c.lineCap = 'round'; c.stroke(new Path2D('${CHECK}'));
-    c.translate(60.07, 47.44); c.rotate(42 * Math.PI / 180); c.fillStyle = '#fff'; c.fill(new Path2D('${FORK}'));
+    c.fillStyle = C.brand; c.strokeStyle = C.brand; c.lineWidth = 12; c.lineJoin = 'round'; c.fill(s); c.stroke(s);
+    c.translate(2.2, -1.5); c.strokeStyle = C.onDark; c.lineWidth = 12.5; c.lineCap = 'round'; c.stroke(new Path2D('${CHECK}'));
+    c.translate(60.07, 47.44); c.rotate(42 * Math.PI / 180); c.fillStyle = C.onDark; c.fill(new Path2D('${FORK}'));
     c.restore();
   }
-  function spaced(c, text, x, y, gap) { for (var i = 0; i < text.length; i++) { c.fillText(text[i], x, y); x += c.measureText(text[i]).width + gap; } }
   function wrap(c, text, max) {
     var words = String(text || '').split(/\\s+/), lines = [], line = '';
     for (var i = 0; i < words.length; i++) {
@@ -169,62 +229,73 @@ const KIT_SCRIPT = `<script>
     if (line) lines.push(line);
     return lines;
   }
+  // A grade tile: the grade's fill, its letter centered on the ink it draws.
+  function tile(c, x, y, size) {
+    rr(c, x, y, size, size, size / 4); c.fillStyle = C.gradeA; c.fill();
+    c.font = '800 ' + Math.round(size * 0.625) + 'px ' + DISPLAY; c.fillStyle = C.onDark;
+    var m = c.measureText('A'), l = m.actualBoundingBoxLeft || 0, r = m.actualBoundingBoxRight || m.width, up = m.actualBoundingBoxAscent || size * 0.41, dn = m.actualBoundingBoxDescent || 0;
+    c.fillText('A', x + size / 2 - (r - l) / 2, y + size / 2 + (up - dn) / 2);
+  }
   function draw(fmt) {
-    var W = 1080, H = fmt === 'story' ? 1920 : 1080, P = 72;
+    var story = fmt === 'story';
+    var W = 1080, H = story ? 1920 : 1080, U = W / 400, P = 28 * U;
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var c = cv.getContext('2d');
-    var g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0b1222'); g.addColorStop(0.55, '#0f172a'); g.addColorStop(1, '#0d1d2a');
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    var r1 = c.createRadialGradient(W * 1.05, -H * 0.08, 0, W * 1.05, -H * 0.08, W * 0.9); r1.addColorStop(0, 'rgba(45,212,191,.30)'); r1.addColorStop(1, 'rgba(45,212,191,0)');
-    c.fillStyle = r1; c.fillRect(0, 0, W, H);
-    var r2 = c.createRadialGradient(-W * 0.1, H * 1.08, 0, -W * 0.1, H * 1.08, W * 0.8); r2.addColorStop(0, 'rgba(13,148,136,.28)'); r2.addColorStop(1, 'rgba(13,148,136,0)');
-    c.fillStyle = r2; c.fillRect(0, 0, W, H);
+    c.fillStyle = C.ground; c.fillRect(0, 0, W, H);
     c.textBaseline = 'alphabetic';
-    var top = fmt === 'story' ? 170 : 72;
-    mark(c, P, top, 64);
-    c.font = '800 44px ' + DISPLAY; c.fillStyle = '#fff'; c.fillText('Dine', P + 80, top + 47);
-    var dw = c.measureText('Dine').width; c.fillStyle = '#2dd4bf'; c.fillText('Scores', P + 80 + dw, top + 47);
-    if (D.month) {
-      c.font = '600 26px ' + TEXT; var pw = c.measureText(D.month).width + 52;
-      rr(c, W - P - pw, top + 6, pw, 52, 26); c.fillStyle = 'rgba(255,255,255,.08)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1.5; c.stroke();
-      c.fillStyle = '#e2e8f0'; c.fillText(D.month, W - P - pw + 26, top + 41);
+    // A story keeps clear of the app's own controls at the top and bottom.
+    var top = story ? 96 * U : P, bottom = H - (story ? 128 * U : P), inner = W - 2 * P;
+    // The lockup, and where to find the record.
+    mark(c, P, top, 28 * U);
+    var base = top + 20.6 * U;
+    c.font = '800 ' + 20 * U + 'px ' + DISPLAY;
+    if ('letterSpacing' in c) c.letterSpacing = (-0.4 * U) + 'px';
+    c.fillStyle = C.ink; c.fillText('Dine', P + 36 * U, base);
+    var dw = c.measureText('Dine').width; c.fillStyle = C.brand; c.fillText('Scores', P + 36 * U + dw, base);
+    if ('letterSpacing' in c) c.letterSpacing = '0px';
+    c.font = '700 ' + 14 * U + 'px ' + TEXT; c.fillStyle = C.muted;
+    var site = 'dinescores.com'; c.fillText(site, W - P - c.measureText(site).width, base);
+    // The source, at the foot.
+    c.font = '600 ' + 12 * U + 'px ' + TEXT;
+    var fine = wrap(c, 'From ' + D.source + ' records. DineScores is independent and is not affiliated with any health department.', inner).slice(0, 3);
+    var fy = bottom - (fine.length - 1) * 16 * U - 3 * U;
+    c.fillStyle = C.muted;
+    for (var f = 0; f < fine.length; f++) c.fillText(fine[f], P, fy + f * 16 * U);
+    var rule = fy - 12 * U - 12 * U;
+    c.fillStyle = C.line; c.fillRect(P, rule, inner, Math.max(1, Math.round(U / 2)));
+    // The middle: the grade's tile and the claim, the place, the fact.
+    var T = (story ? 88 : 72) * U, headPx = (story ? 40 : 32) * U, headLine = (story ? 44 : 36) * U;
+    var nameSize = 28, nameLine = 32, nameWeight = 800, names;
+    c.font = nameWeight + ' ' + nameSize * U + 'px ' + DISPLAY; names = wrap(c, D.name, inner);
+    if (names.length > 2) { nameSize = 20; nameLine = 28; nameWeight = 700; c.font = nameWeight + ' ' + nameSize * U + 'px ' + DISPLAY; names = wrap(c, D.name, inner).slice(0, 3); }
+    var tag = D.streak >= 2 ? D.streak + ' in a row' + (D.since ? ' since ' + D.since : '') : '';
+    var total = T + 20 * U + names.length * nameLine * U + (D.place ? 22 * U : 0) + 8 * U + 24 * U + (tag ? 30 * U : 0);
+    var areaTop = top + 28 * U, y = areaTop + Math.max(16 * U, (rule - areaTop - total) / 2);
+    tile(c, P, y, T);
+    c.font = '800 ' + headPx + 'px ' + DISPLAY; c.fillStyle = C.ink;
+    if ('letterSpacing' in c) c.letterSpacing = (-0.02 * headPx) + 'px';
+    var hx = P + T + 16 * U, hy = y + (T - 2 * headLine) / 2 + headLine * 0.5 + headPx * 0.33;
+    c.fillText('Perfect', hx, hy); c.fillText('inspection', hx, hy + headLine);
+    y += T + 20 * U;
+    c.font = nameWeight + ' ' + nameSize * U + 'px ' + DISPLAY;
+    if ('letterSpacing' in c) c.letterSpacing = (-0.02 * nameSize * U) + 'px';
+    for (var i = 0; i < names.length; i++) { c.fillText(names[i], P, y + nameLine * U * 0.5 + nameSize * U * 0.33); y += nameLine * U; }
+    if ('letterSpacing' in c) c.letterSpacing = '0px';
+    if (D.place) { c.font = '500 ' + 14 * U + 'px ' + TEXT; c.fillStyle = C.muted; c.fillText(D.place, P, y + 2 * U + 15 * U); y += 22 * U; }
+    y += 8 * U;
+    c.font = '600 ' + 16 * U + 'px ' + TEXT; c.fillStyle = C.ink; c.fillText(D.fact, P, y + 17.5 * U); y += 24 * U;
+    if (tag) {
+      c.font = '700 ' + 12 * U + 'px ' + TEXT;
+      var tw = c.measureText(tag).width + 16 * U;
+      rr(c, P, y + 8 * U, tw, 22 * U, 8 * U); c.fillStyle = C.wash; c.fill();
+      c.fillStyle = C.muted; c.fillText(tag, P + 8 * U, y + 8 * U + 15.5 * U);
     }
-    var y = fmt === 'story' ? 640 : 300;
-    c.font = '700 30px ' + TEXT; c.fillStyle = '#5eead4'; spaced(c, 'HEALTH INSPECTION', P, y, 4.8);
-    c.font = '800 148px ' + DISPLAY; c.fillStyle = '#fff'; c.fillText('Perfect', P - 6, y + 152);
-    c.fillStyle = '#2dd4bf'; c.fillText('inspection.', P - 6, y + 290);
-    y += 290;
-    if (D.streak >= 2) {
-      var chip = D.streak + ' in a row';
-      c.font = '700 30px ' + TEXT; var cw = c.measureText(chip).width + 44;
-      rr(c, P, y + 34, cw, 54, 27); c.fillStyle = '#0d9488'; c.fill(); c.fillStyle = '#fff'; c.fillText(chip, P + 22, y + 71);
-      y += 74;
-    }
-    var size = 64, lines;
-    do { c.font = '700 ' + size + 'px ' + DISPLAY; lines = wrap(c, D.name, W - 2 * P); size -= 6; } while (lines.length > 2 && size >= 40);
-    size += 6;
-    lines = lines.slice(0, 3);
-    y += fmt === 'story' ? 120 : 96;
-    c.fillStyle = '#fff';
-    for (var i = 0; i < lines.length; i++) { c.fillText(lines[i], P, y); y += Math.round(size * 1.1); }
-    c.font = '500 32px ' + TEXT; c.fillStyle = '#cbd5e1';
-    var where = [D.place, D.fact].filter(Boolean).join('  \\u00b7  ');
-    var wl = wrap(c, where, W - 2 * P);
-    y += 2;
-    for (var k = 0; k < wl.length && k < 2; k++) { c.fillText(wl[k], P, y); y += 44; }
-    var fy = H - (fmt === 'story' ? 210 : 64);
-    c.font = '500 20px ' + TEXT; c.fillStyle = '#64748b';
-    var fine = wrap(c, 'From ' + D.source + ' records. DineScores is independent and this is not an official rating.', W - 2 * P);
-    for (var f = fine.length - 1, ly = fy; f >= 0; f--, ly -= 28) c.fillText(fine[f], P, ly);
-    fy -= fine.length * 28 + 22;
-    c.font = '700 40px ' + DISPLAY; c.fillStyle = '#5eead4'; c.fillText('dinescores.com', P, fy);
-    c.font = '500 26px ' + TEXT; c.fillStyle = '#94a3b8'; c.fillText("See the inspector's report", P, fy - 52);
     return cv;
   }
   function say(t) { if (status) status.textContent = t; }
   function deliver(cv, fmt) {
     cv.toBlob(function (blob) {
-      if (!blob) { say('That did not work in this browser.'); return; }
+      if (!blob) { say("Couldn't make the image in this browser."); return; }
       var file = 'dinescores-perfect-inspection-' + fmt + '.png';
       var touch = window.matchMedia && matchMedia('(pointer:coarse)').matches;
       try {
@@ -249,7 +320,7 @@ const KIT_SCRIPT = `<script>
   for (var b = 0; b < buttons.length; b++) buttons[b].addEventListener('click', function (e) {
     var fmt = e.currentTarget.getAttribute('data-fmt');
     ev('badge_download', { via: fmt });
-    fonts().then(function () { try { deliver(draw(fmt), fmt); } catch (x) { say('That did not work in this browser.'); } });
+    fonts().then(function () { try { deliver(draw(fmt), fmt); } catch (x) { say("Couldn't make the image in this browser."); } });
   });
   var copy = document.getElementById('badge-copy'), code = document.getElementById('badge-code');
   if (copy && code) copy.addEventListener('click', function () {

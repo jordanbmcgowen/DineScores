@@ -1,0 +1,18 @@
+<!-- @dsCard group="Map" height=272 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>FilterChip</title></head>
+<body>
+<div class="ds-stage ds-stage--col ds-stage--map">
+<div class="ds-caption">Resting</div><div id="rest" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+<div class="ds-caption">Pressed</div><div id="on" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+<div class="ds-caption">Phones: the letter alone</div><div id="phone" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+</div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('rest')).render(h(React.Fragment, null, h(D.FilterChip, { nearMe: true }), ['A','B','C','F'].map(function (g) { return h(D.FilterChip, { key: g, grade: g }); })));
+  ReactDOM.createRoot(document.getElementById('on')).render(h(React.Fragment, null, h(D.FilterChip, { nearMe: true, active: true }), ['A','B','C','F'].map(function (g) { return h(D.FilterChip, { key: g, grade: g, active: true }); })));
+  ReactDOM.createRoot(document.getElementById('phone')).render(h(React.Fragment, null, ['A','B','C','F'].map(function (g, i) { return h(D.FilterChip, { key: g, grade: g, compact: true }); })));
+</script>
+</body>
+</html>

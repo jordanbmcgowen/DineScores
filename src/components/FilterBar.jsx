@@ -8,10 +8,13 @@ function Chip({ active, onClick, children, activeClass, label, pad = 'px-3.5' })
       aria-pressed={active}
       aria-label={label}
       title={label}
-      className={`shrink-0 inline-flex items-center justify-center ${pad} h-10 md:h-9 rounded-full text-[13px] font-bold transition-colors whitespace-nowrap ${
+      // 44 px tall under a finger, 36 px under a mouse (brand book: size-touch
+      // and size-control). Pressed, a chip with no color of its own turns to
+      // ink; a grade chip takes its grade's fill.
+      className={`shrink-0 inline-flex items-center justify-center ${pad} h-11 md:h-9 rounded-full text-[14px] font-bold transition-colors whitespace-nowrap ${
         active
-          ? activeClass || 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-          : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 ring-1 ring-slate-900/5 dark:ring-white/10 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-md shadow-slate-900/10'
+          ? activeClass || 'bg-ink text-surface shadow-2'
+          : 'bg-surface-raised text-ink ring-1 ring-line hover:bg-ink/[0.06] shadow-2'
       }`}
     >
       {children}
@@ -37,12 +40,12 @@ export default function FilterBar({
   nearMe = false, toggleNearMe,
 }) {
   return (
-    <div className="flex items-center gap-1.5 md:gap-2 overflow-x-auto no-scrollbar px-3 md:px-4 pb-1 pointer-events-auto">
+    <div className="flex items-center gap-1 md:gap-2 overflow-x-auto no-scrollbar px-3 md:px-4 pb-1 pointer-events-auto">
       {/* Near me: recent C/F grades within half a mile of the user */}
       {toggleNearMe && (
-        <Chip active={nearMe} onClick={toggleNearMe} activeClass="bg-red-500 text-white shadow-md">
+        <Chip active={nearMe} onClick={toggleNearMe} activeClass="bg-grade-f text-on-dark shadow-2" pad="px-3 md:px-3.5">
           <span className="inline-flex items-center gap-1.5">
-            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
               <circle cx="12" cy="9.5" r="2.5" />
             </svg>
@@ -59,7 +62,7 @@ export default function FilterBar({
             key={grade}
             active={active}
             onClick={() => toggleGrade(grade)}
-            activeClass={`${meta.tile} shadow-md`}
+            activeClass={`${meta.tile} shadow-2`}
             label={`Grade ${grade}: ${meta.label}`}
             pad="px-2 md:px-3.5"
           >
@@ -69,8 +72,10 @@ export default function FilterBar({
                 // letter in a 20 px tile read small and high). On a phone
                 // the tile is the chip's only content and sits in its
                 // middle; beside the label it moves toward the chip's edge.
-                className={`w-6 h-6 md:-ml-1.5 rounded-md flex items-center justify-center font-display font-extrabold text-base leading-none ${meta.tile} ${
-                  active ? 'ring-1 ring-black/10' : ''
+                // Pressed, the chip is the grade's fill, so the tile turns
+                // inside out to stand out on it (white with a green A).
+                className={`w-6 h-6 md:-ml-1.5 rounded-lg flex items-center justify-center font-display font-extrabold text-base leading-none ${
+                  active ? meta.inverse : meta.tile
                 }`}
                 aria-hidden="true"
               >

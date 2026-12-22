@@ -1,0 +1,12 @@
+<!-- @dsCard group="Map" height=110 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>MapPin</title></head>
+<body>
+<div id="root" class="ds-stage ds-stage--map" style="min-height:78px"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment, null, ['A','B','C','F',null].map(function (g, i) { return h(D.MapPin, { key: i, grade: g }); }), h(D.MapPin, { grade: 'C', selected: true }), h(D.MapPin, { grade: 'A', radius: 11 }), h(D.MapPin, { grade: 'F', radius: 20 })));
+</script>
+</body>
+</html>

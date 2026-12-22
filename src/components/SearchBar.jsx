@@ -158,7 +158,7 @@ export default function SearchBar({
     <div ref={boxRef} className="relative z-30 flex-1 min-w-0 max-w-xl">
       {/* The box: icon, the picked area's pill, the input, clear / count */}
       <div
-        className="w-full h-11 flex items-center gap-2 pl-3.5 pr-1.5 bg-white dark:bg-slate-800 rounded-full shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5 dark:ring-white/10 focus-within:ring-2 focus-within:ring-slate-900 dark:focus-within:ring-white cursor-text"
+        className="w-full h-11 flex items-center gap-1.5 sm:gap-2 pl-3 sm:pl-3.5 pr-1 sm:pr-1.5 bg-surface-raised rounded-full shadow-2 ring-1 ring-line focus-within:ring-2 focus-within:ring-ink cursor-text"
         onPointerDown={e => {
           // A tap on the box's padding, icon or pill goes to the input
           if (e.target.closest('button, input')) return;
@@ -166,12 +166,12 @@ export default function SearchBar({
           inputRef.current?.focus();
         }}
       >
-        <svg className="w-4 h-4 shrink-0 text-slate-400 pointer-events-none" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <svg className="w-4 h-4 shrink-0 text-ink-muted pointer-events-none" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" strokeWidth="1.8"/>
           <path d="M13 13l4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
         </svg>
         {area && (
-          <span className="shrink-0 max-w-[55%] h-7 pl-2.5 pr-0.5 -ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-[13px] font-bold">
+          <span className="shrink-0 max-w-[55%] h-7 pl-2.5 pr-0.5 -ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-ink text-surface text-[14px] font-bold">
             <svg className="w-3 h-3 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
             </svg>
@@ -179,7 +179,7 @@ export default function SearchBar({
             <button
               type="button"
               onClick={() => { onClearArea?.(); inputRef.current?.blur(); }}
-              className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center hover:bg-white/15 dark:hover:bg-slate-900/10"
+              className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center hover:bg-surface/15"
               aria-label={`Clear ${area.label}: show every area`}
               title="Show every area"
             >
@@ -198,7 +198,7 @@ export default function SearchBar({
           role="combobox"
           aria-expanded={showDropdown}
           aria-autocomplete="list"
-          className="flex-1 min-w-0 h-full bg-transparent text-slate-900 dark:text-white outline-none text-[15px] placeholder:text-slate-400"
+          className="flex-1 min-w-0 h-full bg-transparent text-ink outline-none text-[16px] text-ellipsis placeholder:text-ink-muted"
           value={value}
           onChange={e => { onChange(e.target.value); setOpen(true); setActive(-1); }}
           onFocus={() => setOpen(true)}
@@ -207,7 +207,7 @@ export default function SearchBar({
         {value ? (
           <button
             onClick={() => { onChange(''); setOpen(false); }}
-            className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-ink-muted hover:text-ink"
             aria-label="Clear search"
           >
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none">
@@ -215,7 +215,7 @@ export default function SearchBar({
             </svg>
           </button>
         ) : (
-          <span className="hidden sm:inline shrink-0 pr-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+          <span className="hidden sm:inline shrink-0 pr-2 text-[11px] font-bold text-ink-muted tabular-nums whitespace-nowrap">
             {count.toLocaleString()}
           </span>
         )}
@@ -223,7 +223,7 @@ export default function SearchBar({
 
       {showDropdown && (
         <div
-          className="absolute z-50 top-[50px] inset-x-0 rounded-3xl bg-white dark:bg-slate-900 shadow-2xl ring-1 ring-slate-900/10 dark:ring-white/10 overflow-y-auto overscroll-contain max-h-[60vh] animate-fade-in"
+          className="absolute z-50 top-[50px] inset-x-0 rounded-3xl bg-surface-raised shadow-3 ring-1 ring-line overflow-y-auto overscroll-contain max-h-[60vh] animate-fade-in"
           role="listbox"
           // Scrolling the results on mobile drops the keyboard so the list
           // has room; the input keeps its value and reopens on the next focus.
@@ -249,19 +249,19 @@ export default function SearchBar({
               }}
               onMouseEnter={() => setActive(idx)}
               className={`w-full text-left px-3.5 py-2.5 flex items-center gap-3 transition-colors ${
-                idx === active ? 'bg-slate-50 dark:bg-slate-800/70' : ''
+                idx === active ? 'bg-ink/[0.06]' : ''
               }`}
             >
               {item.kind === 'area' ? (
                 <>
-                  <span className="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400">
+                  <span className="w-8 h-8 shrink-0 rounded-lg bg-ink/[0.06] flex items-center justify-center text-ink-muted">
                     <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
                     </svg>
                   </span>
                   <span className="flex-1 min-w-0">
                     <span className="block font-bold text-[14px] truncate">{item.area.label}</span>
-                    <span className="block text-[12px] text-slate-400 truncate">{areaDetail(item.area)}</span>
+                    <span className="block text-[12px] text-ink-muted truncate">{areaDetail(item.area)}</span>
                   </span>
                 </>
               ) : (
@@ -271,12 +271,12 @@ export default function SearchBar({
                   </span>
                   <span className="flex-1 min-w-0">
                     <span className="block font-bold text-[14px] truncate">{item.r.n}</span>
-                    <span className="block text-[12px] text-slate-400 truncate">
+                    <span className="block text-[12px] text-ink-muted truncate">
                       {facilityKindLabel(item.r) ? `${facilityKindLabel(item.r)} · ` : ''}{item.r.a}{item.r.c ? ` · ${item.r.c}` : ''}
                     </span>
                   </span>
                   {formatMiles(item.dist) && (
-                    <span className="shrink-0 text-[12px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                    <span className="shrink-0 text-[12px] font-semibold text-ink-muted tabular-nums">
                       {formatMiles(item.dist)}
                     </span>
                   )}

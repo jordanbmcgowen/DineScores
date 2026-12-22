@@ -18,6 +18,7 @@
  * tests/test_alert_areas.mjs.
  */
 import { SITE, displayName, restaurantPath } from './seo.js';
+import { gradeFill, gradeInk } from '../../src/designTokens.js';
 import { distanceMiles } from './public_api.js';
 import { buildEntries } from './closures.js';
 import { inUS } from './geo_suggest.js';
@@ -185,7 +186,6 @@ export function areaEntries(rows, area, since) {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
-const COLORS = { A: '#059669', B: '#ca8a04', C: '#f97316', F: '#dc2626' };
 const FOOT = 'DineScores shows restaurant grades from official health department inspection records. Not affiliated with any health department.';
 
 function topFinding(e) {
@@ -213,16 +213,16 @@ export function buildAreaEmail({ email, token, groups }) {
       const found = topFinding(e);
       return {
         text: `- ${displayName(r.name)}, ${r.address || r.city} (${r.miles.toFixed(1)} mi): ${what}, ${when}.${found ? ` ${found}.` : ''}\n  ${url}`,
-        html: `<tr><td style="padding:6px 8px 6px 0;vertical-align:top"><span style="display:inline-block;min-width:22px;text-align:center;border-radius:6px;color:#fff;font-weight:800;background:${COLORS[e.letter] || '#64748b'}">${esc(e.letter)}</span></td>`
+        html: `<tr><td style="padding:6px 8px 6px 0;vertical-align:top"><span style="display:inline-block;min-width:22px;text-align:center;border-radius:8px;color:${gradeInk(e.letter)};font-weight:800;background:${gradeFill(e.letter)}">${esc(e.letter)}</span></td>`
           + `<td style="padding:6px 0"><a href="${esc(url)}" style="color:#0f172a;font-weight:700">${esc(displayName(r.name))}</a>`
-          + `<br><span style="color:#64748b;font-size:13px">${esc(r.address || r.city)} &middot; ${r.miles.toFixed(1)} mi</span>`
+          + `<br><span style="color:#475569;font-size:13px">${esc(r.address || r.city)} &middot; ${r.miles.toFixed(1)} mi</span>`
           + `<br><span style="font-size:14px">${esc(what)}, ${esc(when)}.${found ? ` ${esc(found)}.` : ''}</span></td></tr>`,
       };
     });
     const more = entries.length - shown.length;
     textParts.push(`${head}:\n${lines.map(l => l.text).join('\n')}${more > 0 ? `\n- and ${more} more` : ''}`);
     htmlParts.push(`<p style="margin:18px 0 4px;font-weight:700">${esc(head)}</p><table style="border-collapse:collapse">${lines.map(l => l.html).join('')}</table>`
-      + (more > 0 ? `<p style="color:#64748b;font-size:13px">and ${more} more</p>` : ''));
+      + (more > 0 ? `<p style="color:#475569;font-size:13px">and ${more} more</p>` : ''));
   }
   const manage = manageUrl(token);
   const why = `You get this weekly email because you asked DineScores to tell ${email} about new closures and low grades near an address. We only write when there is something to report.`;
@@ -234,8 +234,8 @@ export function buildAreaEmail({ email, token, groups }) {
     text: `New health inspection reports from the last week:\n\n${textParts.join('\n\n')}\n\n${why}\nChange or stop it: ${manage}\n\n${FOOT}\n`,
     html: '<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:15px;line-height:1.5;color:#0f172a;max-width:560px">'
       + '<p>New health inspection reports from the last week:</p>' + htmlParts.join('')
-      + `<p style="font-size:13px;color:#475569;margin-top:18px">${esc(why)} <a href="${esc(manage)}" style="color:#0d9488">Change or stop it</a>.</p>`
-      + `<p style="font-size:12px;color:#64748b">${esc(FOOT)}</p></div>`,
+      + `<p style="font-size:13px;color:#475569;margin-top:18px">${esc(why)} <a href="${esc(manage)}" style="color:#0f172a;font-weight:700">Change or stop it</a>.</p>`
+      + `<p style="font-size:12px;color:#475569">${esc(FOOT)}</p></div>`,
     headers: {
       'List-Unsubscribe': `<${unsubscribeUrl(token)}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

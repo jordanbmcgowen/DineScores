@@ -1,0 +1,49 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DineScores</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--page); color: var(--ink); font-family: var(--font-sans); overflow: hidden; }
+  /*
+    blocks      four grade tiles, 100x100 each: grade-a, grade-b, grade-c, grade-f, with the brand shield (brand) leading the name · about 15% of 960x288, kept spare on purpose: the book asks for clean
+    arrangement one row, A to F, the scale as people read it; tiles and name centered on one line, space-4 gutters, space-6 from the right edge
+    pattern     the grade letter itself, from "The letter comes first": one oversized glyph per tile in the display face at 0.625 of the tile, each in its grade's ink
+    scales      gutters space-4 (16); margins space-6 (24); tile corners radius-xl; letters by the 0.625 rule
+  */
+  .cover { position: relative; width: 960px; height: 288px; overflow: hidden; }
+  .tiles { position: absolute; right: var(--space-6); top: 50%; transform: translateY(-50%); display: flex; gap: var(--space-4); }
+  .tile { width: 100px; height: 100px; border-radius: var(--radius-xl); display: flex; align-items: center; justify-content: center; font: 800 62px/1 var(--font-display); }
+  .tile span { display: inline-block; text-box: trim-both cap alphabetic; }
+  .ga { background: var(--grade-a); color: var(--on-dark); }
+  .gb { background: var(--grade-b); color: var(--on-light); }
+  .gc { background: var(--grade-c); color: var(--on-dark); }
+  .gf { background: var(--grade-f); color: var(--on-dark); }
+  .words { position: absolute; left: var(--space-6); top: 50%; transform: translateY(-50%); max-width: 440px; }
+  .lockup { display: flex; align-items: center; gap: var(--space-3); }
+  .mark { width: 60px; height: 60px; flex: none; color: var(--brand); }
+  .name { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 64px; line-height: 1; letter-spacing: -0.02em; color: var(--ink); }
+  .name span { color: var(--brand); }
+  .tag { margin: var(--space-3) 0 0 2px; font-size: 16px; line-height: 24px; font-weight: 500; color: var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="tiles" aria-hidden="true">
+<div class="tile ga"><span style="transform:translate(0,-0.02em)">A</span></div>
+<div class="tile gb"><span style="transform:translate(0.007em,-0.002em)">B</span></div>
+<div class="tile gc"><span style="transform:translate(-0.004em,-0.004em)">C</span></div>
+<div class="tile gf"><span style="transform:translate(0.023em,0.04em)">F</span></div>
+</div>
+<div class="words">
+<div class="lockup">
+<svg class="mark" viewBox="5 6.2 90 90" aria-hidden="true"><path d="M50 12.6 L80.4 22.8 L80.4 47 C80.4 68.6 67.6 82.4 50 89.8 C32.4 82.4 19.6 68.6 19.6 47 L19.6 22.8 Z" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/><g transform="translate(2.2 -1.5)"><path d="M27.5 53 L42 67.5 L55.38 52.64" fill="none" style="stroke:var(--on-dark)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(60.07 47.44) rotate(42)" d="M-6.25 9 C-6.25 3.15 -7.2 3 -7.2 0 L-7.2 -2.4 L-6.85 -11.3 Q-6.85 -12.5 -5.65 -12.5 L-5.35 -12.5 Q-4.15 -12.5 -4.15 -11.3 L-3.8 -2.4 A1.05 1.05 0 0 0 -1.7 -2.4 L-1.35 -11.3 Q-1.35 -12.5 -0.15 -12.5 L0.15 -12.5 Q1.35 -12.5 1.35 -11.3 L1.7 -2.4 A1.05 1.05 0 0 0 3.8 -2.4 L4.15 -11.3 Q4.15 -12.5 5.35 -12.5 L5.65 -12.5 Q6.85 -12.5 6.85 -11.3 L7.2 -2.4 L7.2 0 C7.2 3 6.25 3.15 6.25 9 Z" style="fill:var(--on-dark)"/></g></svg>
+<h1 class="name">Dine<span>Scores</span></h1>
+</div>
+<p class="tag">Every health inspection, one simple grade.</p>
+</div>
+</div>
+</body>
+</html>

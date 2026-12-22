@@ -17,9 +17,9 @@ html,body{margin:0;padding:0;background:#0f172a}
 .copy{position:absolute;left:var(--padx);top:var(--top);width:var(--copyw)}
 .logo{display:flex;align-items:center;gap:14px}
 .logo .word{font-family:'Bricolage';font-weight:800;font-size:34px;letter-spacing:-.03em}
-.logo .word span{color:#2dd4bf}
+.logo .word span{color:#0d9488}
 h1{font-family:'Bricolage';font-weight:800;font-size:var(--h1);line-height:1.02;letter-spacing:-.025em;margin:var(--h1gap) 0 0}
-h1 .accent{color:#2dd4bf}
+h1 .accent{color:#fff}
 p.sub{font-size:var(--sub);line-height:1.38;color:#cbd5e1;margin:22px 0 0;font-weight:450}
 p.sub b{color:#fff;font-weight:650}
 .grades{display:flex;gap:12px;margin-top:var(--gradesgap)}
@@ -27,13 +27,13 @@ p.sub b{color:#fff;font-weight:650}
 .tile{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-family:'Bricolage';font-weight:800;font-size:27px}
 .chip span{font-weight:620;font-size:20px;color:#f1f5f9}
 .foot{position:absolute;left:var(--padx);bottom:var(--bottom);display:flex;align-items:center;gap:16px;font-size:19px;color:#94a3b8;font-weight:500}
-.foot .url{font-family:'Bricolage';font-weight:750;font-size:25px;color:#5eead4;letter-spacing:-.005em}
+.foot .url{font-family:'Bricolage';font-weight:750;font-size:25px;color:#fff;letter-spacing:-.005em}
 .foot .dot{width:5px;height:5px;border-radius:50%;background:#475569}
 .foot .gh{display:flex;align-items:center;gap:8px;color:#e2e8f0;font-weight:600;padding:6px 14px 6px 10px;border-radius:999px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 .pin{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Bricolage';font-weight:800;color:#fff;box-shadow:0 0 0 3px #fff,0 6px 16px rgba(0,0,0,.45);transform:translate(-50%,-50%)}
 .cluster{position:absolute;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
 .cluster span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;color:#0f172a}
-.me{position:absolute;width:22px;height:22px;border-radius:50%;background:#3b82f6;box-shadow:0 0 0 4px #fff,0 0 0 18px rgba(59,130,246,.22);transform:translate(-50%,-50%)}
+.me{position:absolute;width:22px;height:22px;border-radius:50%;background:#2563eb;box-shadow:0 0 0 4px #fff,0 0 0 18px rgba(37,99,235,.22);transform:translate(-50%,-50%)}
 .near{position:absolute;display:flex;align-items:center;gap:10px;background:#fff;color:#0f172a;font-weight:650;font-size:19px;padding:12px 20px 12px 16px;border-radius:999px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
 </style></head>
 <body>
@@ -42,16 +42,16 @@ p.sub b{color:#fff;font-weight:650}
   <div class="fade"></div>
   <div class="copy">
     <div class="logo">
-      <svg width="50" height="50" viewBox="5 6.2 90 90"><path d="M50 12.6 L80.4 22.8 L80.4 47 C80.4 68.6 67.6 82.4 50 89.8 C32.4 82.4 19.6 68.6 19.6 47 L19.6 22.8 Z" fill="#14b8a6" stroke="#14b8a6" stroke-width="12" stroke-linejoin="round"/><g transform="translate(2.2 -1.5)"><path d="M27.5 53 L42 67.5 L55.38 52.64" fill="none" stroke="#fff" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(60.07 47.44) rotate(42)" d="M-6.25 9 C-6.25 3.15 -7.2 3 -7.2 0 L-7.2 -2.4 L-6.85 -11.3 Q-6.85 -12.5 -5.65 -12.5 L-5.35 -12.5 Q-4.15 -12.5 -4.15 -11.3 L-3.8 -2.4 A1.05 1.05 0 0 0 -1.7 -2.4 L-1.35 -11.3 Q-1.35 -12.5 -0.15 -12.5 L0.15 -12.5 Q1.35 -12.5 1.35 -11.3 L1.7 -2.4 A1.05 1.05 0 0 0 3.8 -2.4 L4.15 -11.3 Q4.15 -12.5 5.35 -12.5 L5.65 -12.5 Q6.85 -12.5 6.85 -11.3 L7.2 -2.4 L7.2 0 C7.2 3 6.25 3.15 6.25 9 Z" fill="#fff"/></g></svg>
+      <svg width="50" height="50" viewBox="5 6.2 90 90"><path d="M50 12.6 L80.4 22.8 L80.4 47 C80.4 68.6 67.6 82.4 50 89.8 C32.4 82.4 19.6 68.6 19.6 47 L19.6 22.8 Z" fill="#0d9488" stroke="#0d9488" stroke-width="12" stroke-linejoin="round"/><g transform="translate(2.2 -1.5)"><path d="M27.5 53 L42 67.5 L55.38 52.64" fill="none" stroke="#fff" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(60.07 47.44) rotate(42)" d="M-6.25 9 C-6.25 3.15 -7.2 3 -7.2 0 L-7.2 -2.4 L-6.85 -11.3 Q-6.85 -12.5 -5.65 -12.5 L-5.35 -12.5 Q-4.15 -12.5 -4.15 -11.3 L-3.8 -2.4 A1.05 1.05 0 0 0 -1.7 -2.4 L-1.35 -11.3 Q-1.35 -12.5 -0.15 -12.5 L0.15 -12.5 Q1.35 -12.5 1.35 -11.3 L1.7 -2.4 A1.05 1.05 0 0 0 3.8 -2.4 L4.15 -11.3 Q4.15 -12.5 5.35 -12.5 L5.65 -12.5 Q6.85 -12.5 6.85 -11.3 L7.2 -2.4 L7.2 0 C7.2 3 6.25 3.15 6.25 9 Z" fill="#fff"/></g></svg>
       <div class="word">Dine<span>Scores</span></div>
     </div>
     <h1>Every health inspection,<br><span class="accent">one simple grade.</span></h1>
     <p class="sub">Official city, county and state records for <b>700,000+ restaurants</b>, turned into a grade anyone can read.</p>
     <div class="grades">
-      <div class="chip"><div class="tile" style="background:#10b981">A</div><span>Safe</span></div>
-      <div class="chip"><div class="tile" style="background:#facc15;color:#1e293b">B</div><span>Caution</span></div>
-      <div class="chip"><div class="tile" style="background:#f97316">C</div><span>Warning</span></div>
-      <div class="chip"><div class="tile" style="background:#ef4444">F</div><span>Avoid</span></div>
+      <div class="chip"><div class="tile" style="background:#12994a">A</div><span>Safe</span></div>
+      <div class="chip"><div class="tile" style="background:#facc15;color:#0f172a">B</div><span>Caution</span></div>
+      <div class="chip"><div class="tile" style="background:#e8650a">C</div><span>Warning</span></div>
+      <div class="chip"><div class="tile" style="background:#dc2626">F</div><span>Avoid</span></div>
     </div>
   </div>
   <div class="foot">
@@ -85,7 +85,7 @@ for (let i=0;i<9;i++) line(760+i*62,-20,760+i*62-40,700,i%3===0?13:6,i%3===0?maj
 for (let j=0;j<8;j++) line(700,40+j*84,1320,20+j*84,j%3===1?13:6,j%3===1?major:minor);
 line(760,640,1300,60,16,'#22334b');
 map.innerHTML = `<svg class="streets" width="${W}" height="${H}">${st.join('')}</svg>`;
-const colors = {A:['#10b981','#fff'],B:['#facc15','#1e293b'],C:['#f97316','#fff'],F:['#ef4444','#fff']};
+const colors = {A:['#12994a','#fff'],B:['#facc15','#0f172a'],C:['#e8650a','#fff'],F:['#dc2626','#fff']};
 const pins = [
  [920,112,'A',46],[1102,92,'A',50],[1222,166,'B',46],[990,214,'A',52],[1152,262,'A',46],
  [916,372,'B',46],[1052,392,'C',50],[1224,342,'A',48],[950,490,'A',48],[1126,506,'F',46],

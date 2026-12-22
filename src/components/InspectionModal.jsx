@@ -19,55 +19,56 @@ import FollowAlerts from './FollowAlerts.jsx';
 const ISSUE_TILES = {
   pests: {
     label: 'Pests', hint: 'Signs of pests',
-    tile: 'bg-red-50 dark:bg-red-500/10', ink: 'text-red-700 dark:text-red-300',
     icon: <><ellipse cx="12" cy="13" rx="4.5" ry="6" /><path d="M12 7V4M9 9 5 7M15 9l4-2M7.5 13H4M16.5 13H20M9 17l-3 3M15 17l3 3" /></>,
   },
   temp: {
     label: 'Temperature', hint: 'Held too warm or cold',
-    tile: 'bg-sky-50 dark:bg-sky-500/10', ink: 'text-sky-700 dark:text-sky-300',
     icon: <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" />,
   },
   hygiene: {
     label: 'Hygiene', hint: 'Handwashing, cleaning',
-    tile: 'bg-violet-50 dark:bg-violet-500/10', ink: 'text-violet-700 dark:text-violet-300',
     icon: <path d="M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0z" />,
   },
   equipment: {
     label: 'Equipment', hint: 'Repairs or upkeep',
-    tile: 'bg-slate-100 dark:bg-slate-800', ink: 'text-slate-600 dark:text-slate-300',
     icon: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z" />,
   },
   docs: {
     label: 'Paperwork', hint: 'Permits, certificates',
-    tile: 'bg-amber-50 dark:bg-amber-500/10', ink: 'text-amber-700 dark:text-amber-300',
     icon: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></>,
   },
 };
 
+// The issue tiles are neutral: color is for grades and for a finding's
+// severity, nothing else (brand book, 2026-12-22; until then each type had
+// its own tint).
+const ISSUE_TILE = 'bg-ink/[0.06]';
+
+// A finding's severity wears the grade it tends toward: Serious the F red,
+// Moderate the C orange, Minor no color.
 const SEVERITY_PILL = {
-  CRITICAL: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300',
-  WARNING: 'bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300',
-  INFO: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  CRITICAL: 'bg-grade-f text-on-dark',
+  WARNING: 'bg-grade-c text-on-dark',
+  INFO: 'bg-ink/[0.08] text-ink-muted',
 };
 
-// Share/close float over the grade header and, once scrolled, over the
-// panels, so they carry their own dark glass on every grade.
-const FLOAT_BUTTON = 'bg-black/25 text-white hover:bg-black/40 backdrop-blur-md';
-// On the yellow B header (yellow day and night) white text read at under
-// 2:1: the buttons and tags take dark ink there, as the header does.
-const FLOAT_BUTTON_LIGHT = 'bg-white/45 text-slate-900 hover:bg-white/65 backdrop-blur-md';
-// Scrolled past the header, the buttons float over white (or slate) panels,
-// where the see-through dark pill and white text read at under 2:1: they turn
-// solid until the header is back under them.
-const FLOAT_BUTTON_SCROLLED = 'bg-white/95 text-slate-800 shadow-md ring-1 ring-slate-900/10 hover:bg-white dark:bg-slate-800/95 dark:text-slate-100 dark:ring-white/10 dark:hover:bg-slate-700 backdrop-blur-md';
-const HEADER_TAG = 'bg-white/80 dark:bg-black/25 text-slate-800 dark:text-slate-100';
-const HEADER_TAG_LIGHT = 'bg-white/80 text-slate-800';
-// The late-posting and source notes. The card's first box is pulled up over
-// the grade header (-mt-9), so its background must be opaque: at night it was
-// amber at 15% and the header showed through its top half (2026-11-27 to
-// 2026-12-22). #261d15 is that amber over the card's slate-950, made solid.
+// Alert, Share and close float over the grade header on "glass": black at
+// 22% under the header's white text, white at 45% under B's dark text.
+const FLOAT_BUTTON = 'bg-black/[0.22] text-on-dark hover:bg-black/30 backdrop-blur-md';
+const FLOAT_BUTTON_LIGHT = 'bg-white/45 text-on-light hover:bg-white/60 backdrop-blur-md';
+// Scrolled past the header, the buttons float over the panels, where glass
+// and the header's text color read at under 2:1: they turn solid until the
+// header is back under them.
+const FLOAT_BUTTON_SCROLLED = 'bg-surface-raised/95 text-ink shadow-2 ring-1 ring-line hover:bg-surface-raised backdrop-blur-md';
+// The header's pill and tags sit on the same glass
+const HEADER_GLASS = 'bg-black/[0.22]';
+const HEADER_GLASS_LIGHT = 'bg-white/45';
+// The late-posting and source notes: neutral, like every note. The card's
+// first box is pulled up over the grade header (-mt-9), so its background
+// must be opaque, at night too (a see-through amber let the header show
+// through its top half from 2026-11-27 to 2026-12-22).
 // scripts/ux/ui_check.mjs fails on a see-through box over two surfaces.
-const NOTE_BOX = 'text-[12.5px] leading-snug text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-[#261d15] ring-1 ring-amber-200 dark:ring-amber-500/25 rounded-2xl px-4 py-3 shadow-sm';
+const NOTE_BOX = 'text-[14px] leading-5 font-medium text-ink bg-surface-raised ring-1 ring-line rounded-2xl px-4 py-3 shadow-1';
 
 export default function InspectionModal({ restaurant: r, onClose, formatDate: formatDay, onUpgrade, sourceAreas }) {
   const formatShort = d => {
@@ -174,6 +175,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
   const meta = gradeMeta(grade);
   const lightHero = grade === 'B'; // dark ink on the header, day and night
   const floatButton = pastHeader ? FLOAT_BUTTON_SCROLLED : lightHero ? FLOAT_BUTTON_LIGHT : FLOAT_BUTTON;
+  const headerGlass = lightHero ? HEADER_GLASS_LIGHT : HEADER_GLASS;
   const officialUrl = detail?.url ?? r.url;
   const allFollowups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
   const latestClearance = allFollowups.find(f => f.date >= (r.d || ''));
@@ -249,7 +251,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
     <div className="fixed inset-0 z-[9999] flex items-end md:items-center justify-center">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm animate-fade-in"
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-fade-in"
         onClick={onClose}
       />
 
@@ -258,7 +260,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
         role="dialog"
         aria-modal="true"
         aria-label={`Inspection details for ${r.n}`}
-        className="relative bg-slate-100 dark:bg-slate-950 w-full md:max-w-xl max-h-[92dvh] md:max-h-[88vh] rounded-t-[28px] md:rounded-[28px] shadow-2xl flex flex-col overflow-hidden animate-slide-up md:animate-scale-in"
+        className="relative bg-page w-full md:max-w-xl max-h-[92dvh] md:max-h-[88vh] rounded-t-4xl md:rounded-4xl shadow-3 flex flex-col overflow-hidden animate-slide-up md:animate-scale-in"
       >
         {/* Alert / share / close float over the grade header. Alert opens a
             small email box under the row (src/components/FollowAlerts.jsx). */}
@@ -266,18 +268,21 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
           <FollowAlerts key={r.i} r={r} buttonClass={floatButton} />
           <button
             onClick={share}
-            className={`h-9 px-3 flex items-center gap-1.5 rounded-full transition-colors text-[12px] font-bold ${floatButton}`}
+            // 44 px under a finger, 36 px under a mouse; under 480 px the
+            // label goes and the icon stands alone, so the grade pill keeps
+            // its room (brand book).
+            className={`h-11 md:h-9 min-w-11 md:min-w-9 px-3 flex items-center justify-center gap-1.5 rounded-full transition-colors text-[14px] font-bold ${floatButton}`}
             aria-label={`Share a link to ${r.n}`}
           >
-            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
               <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>
             </svg>
-            <span className="label-trim">{copied ? 'Copied!' : 'Share'}</span>
+            <span className="label-trim hidden xs:inline">{copied ? 'Copied!' : 'Share'}</span>
           </button>
           <button
             onClick={onClose}
-            className={`w-9 h-9 flex items-center justify-center rounded-full transition-colors ${floatButton}`}
+            className={`w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-full transition-colors ${floatButton}`}
             aria-label="Close"
           >
             <svg className="w-4 h-4" viewBox="0 0 20 20" fill="none">
@@ -288,12 +293,13 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
 
         <div className="overflow-y-auto flex-1 overscroll-contain" onScroll={onCardScroll}>
           {/* Grade header: the grade owns the top of the card */}
-          {/* pt-[18px]: the 32 px pill row shares its middle with the 36 px
-              Share and close buttons at top-4 (16 + 18 = 18 + 16). */}
-          <header ref={headerRef} className={`relative overflow-hidden px-5 md:px-6 pt-[18px] pb-14 ${meta.hero}`}>
+          {/* The 32 px pill row shares its middle with the Share and close
+              buttons at top-4: 44 px on a phone (16 + 22 = 22 + 16), 36 px
+              on a computer (16 + 18 = 18 + 16). */}
+          <header ref={headerRef} className={`relative overflow-hidden px-5 md:px-6 pt-[22px] md:pt-[18px] pb-14 ${meta.hero}`}>
             <span
               aria-hidden="true"
-              className="pointer-events-none select-none absolute -right-6 -top-10 font-display font-extrabold text-[220px] leading-none opacity-[0.16]"
+              className="pointer-events-none select-none absolute -right-6 -top-10 font-display font-extrabold text-[220px] leading-none opacity-[0.12]"
             >
               {grade || '–'}
             </span>
@@ -301,25 +307,28 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                 trimmed to their capitals so they sit on the pill's middle,
                 beside the letter disc (owner, 2026-12-15). */}
             {/* pr: the tags wrap before they reach the Alert, Share and close buttons */}
-            <div className="relative flex flex-wrap items-center gap-2 pr-[212px]">
-              <div className="inline-flex items-center gap-2 h-8 rounded-full bg-white/25 dark:bg-black/15 pl-1 pr-3 text-[13px] font-bold">
-                <span className="w-6 h-6 rounded-full bg-white text-slate-900 flex items-center justify-center font-display font-extrabold text-[13px]">
+            <div className="relative flex flex-wrap items-center gap-2 pr-[156px] xs:pr-[228px] md:pr-[212px]">
+              <div className={`inline-flex items-center gap-2 h-8 rounded-full pl-1 pr-3 text-[14px] font-bold ${headerGlass}`}>
+                {/* The letter disc sits ON its grade's fill, so the pair is
+                    turned inside out: the header's text color as the disc,
+                    the grade's color as the letter. */}
+                <span className={`w-6 h-6 rounded-full flex items-center justify-center font-display font-extrabold text-[16px] ${meta.inverse}`}>
                   <GradeLetter grade={grade} />
                 </span>
                 <span className="label-trim">{meta.label}</span>
               </div>
               {kindLabel && (
-                <span className={`inline-flex items-center h-8 rounded-full px-3 text-[13px] font-bold ${lightHero ? HEADER_TAG_LIGHT : HEADER_TAG}`}>
+                <span className={`inline-flex items-center h-8 rounded-full px-3 text-[14px] font-bold ${headerGlass}`}>
                   <span className="label-trim">{kindLabel}</span>
                 </span>
               )}
               {reopenTag && (
-                <span className={`inline-flex items-center h-8 rounded-full px-3 text-[13px] font-bold ${lightHero ? 'bg-white/80 text-emerald-800' : 'bg-white/80 dark:bg-black/25 text-emerald-800 dark:text-emerald-200'}`}>
+                <span className={`inline-flex items-center h-8 rounded-full px-3 text-[14px] font-bold ${headerGlass}`}>
                   <span className="label-trim">{reopenTag}</span>
                 </span>
               )}
             </div>
-            <h2 className="relative font-display font-extrabold text-[30px] md:text-[34px] leading-[1.05] tracking-tight mt-3 pr-16 line-clamp-3">
+            <h2 className="relative font-display font-extrabold text-[28px] leading-8 tracking-tight mt-3 line-clamp-3">
               {r.n}
             </h2>
             <a
@@ -327,11 +336,11 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => track('directions', { ...restaurantParams(r), via: 'address' })}
-              className="relative block mt-2 text-[14px] font-medium opacity-90 hover:opacity-100 hover:underline truncate"
+              className="relative block mt-2 text-[14px] leading-5 font-bold hover:underline truncate"
             >
               {r.a}, {r.c}{r.z ? ` ${r.z}` : ''}
             </a>
-            <p className="relative mt-0.5 text-[13px] font-medium opacity-80 tabular-nums">
+            <p className="relative mt-0.5 text-[14px] leading-5 font-bold tabular-nums">
               {reopenedLatest ? 'Cleared to reopen' : 'Last scored'} {formatDate(r.d)} · {plural(inspections, 'inspection')} on file
             </p>
           </header>
@@ -352,7 +361,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
 
             {followups.length > 0 && (
               <Panel>
-                <h3 className="font-display font-bold text-[19px] tracking-tight">
+                <h3 className="font-display font-bold text-[20px] tracking-tight">
                   {followups.find(f => f.date >= (r.d || ''))?.label || 'Earlier follow-ups'}
                 </h3>
                 <p className="text-sm mt-1">These follow-ups did not issue a new score. The grade reflects scored inspections.</p>
@@ -374,13 +383,13 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                   {tiles.map(cat => {
                     const t = ISSUE_TILES[cat];
                     return (
-                      <div key={cat} className={`rounded-2xl px-3 py-2.5 flex items-center gap-2.5 min-w-0 ${t.tile}`}>
-                        <svg className={`w-5 h-5 shrink-0 ${t.ink}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <div key={cat} className={`rounded-2xl px-3 py-2.5 flex items-center gap-2.5 min-w-0 ${ISSUE_TILE}`}>
+                        <svg className="w-5 h-5 shrink-0 text-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           {t.icon}
                         </svg>
                         <div className="min-w-0">
-                          <div className="font-bold text-[14px] leading-tight text-slate-900 dark:text-slate-100">{t.label}</div>
-                          <div className={`text-[11.5px] font-medium leading-tight mt-0.5 ${t.ink}`}>{t.hint}</div>
+                          <div className="font-bold text-[14px] leading-tight text-ink">{t.label}</div>
+                          <div className="text-[12px] font-medium leading-tight mt-0.5 text-ink-muted">{t.hint}</div>
                         </div>
                       </div>
                     );
@@ -395,11 +404,11 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
             <div ref={findingsRef} className="scroll-mt-3">
             <Panel>
               <div className="flex items-baseline justify-between gap-3">
-                <h3 className="font-display font-bold text-[19px] tracking-tight">What they found</h3>
+                <h3 className="font-display font-bold text-[20px] tracking-tight">What they found</h3>
                 {history.length >= 2 ? (
-                  <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 shrink-0">{trendInfo(scored, letters).label}</span>
+                  <span className="text-[12px] font-bold text-ink-muted shrink-0">{trendInfo(scored, letters).label}</span>
                 ) : selected && (
-                  <span className="text-[12px] font-bold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                  <span className="text-[12px] font-bold text-ink-muted tabular-nums shrink-0">
                     {formatDate(selected.date)}
                   </span>
                 )}
@@ -413,17 +422,17 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                   onSelect={id => selectInspection(id, 'track_record')}
                 />
               )}
-              <div className={history.length >= 2 ? 'mt-3 pt-3 border-t border-slate-100 dark:border-slate-800' : 'mt-1'}>
+              <div className={history.length >= 2 ? 'mt-3 pt-3 border-t border-line' : 'mt-1'}>
                 {selected && history.length >= 2 && (
-                  <p className="text-[13px] font-bold tabular-nums">
+                  <p className="text-[14px] font-bold tabular-nums">
                     {formatDate(selected.date)}
                     {selectedIsLatest && (
-                      <span className="ml-2 align-middle text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full">Latest</span>
+                      <span className="ml-2 align-middle text-[11px] font-bold bg-ink/[0.06] text-ink-muted px-2 py-0.5 rounded-full">Latest</span>
                     )}
                   </p>
                 )}
                 {selected && (selected.type || selected.os != null) && (
-                  <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400 truncate">
+                  <p className="mt-0.5 text-[12px] text-ink-muted truncate">
                     {[selected.type, officialScoreText(detail?.src ?? r.src, selected.os)]
                       .filter(Boolean).join(' · ')}
                   </p>
@@ -441,20 +450,20 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                             setExpandedSummary(prev => (prev === idx ? null : idx));
                           }}
                           aria-expanded={isExpanded}
-                          className="w-full text-left px-1 py-2.5 border-t first:border-t-0 border-slate-100 dark:border-slate-800"
+                          className="w-full text-left px-1 py-2.5 border-t first:border-t-0 border-line"
                         >
                           <div className="flex items-start gap-3">
-                            <span className={`mt-0.5 shrink-0 text-[10.5px] font-bold uppercase tracking-wide px-2 py-1 rounded-lg ${sev}`}>
+                            <span className={`mt-0.5 shrink-0 text-[11px] font-bold uppercase tracking-wide px-2 py-1 rounded-lg ${sev}`}>
                               {severityLabel(item.severity)}
                             </span>
-                            <p className="flex-1 min-w-0 text-[14.5px] font-semibold leading-snug">{findingTitle(item)}</p>
-                            <svg className={`w-4 h-4 mt-1 shrink-0 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="none">
+                            <p className="flex-1 min-w-0 text-[14px] font-semibold leading-snug">{findingTitle(item)}</p>
+                            <svg className={`w-4 h-4 mt-1 shrink-0 text-ink-muted transition-transform ${isExpanded ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="none">
                               <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
                             </svg>
                           </div>
                           {isExpanded && (
-                            <div className="mt-2 p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl text-[12.5px] text-slate-600 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap animate-fade-in">
-                              <span className="font-bold text-slate-400 uppercase tracking-wider text-[10px] block mb-1">
+                            <div className="mt-2 p-3 bg-ink/[0.06] rounded-xl text-[12px] text-ink-muted leading-relaxed break-words whitespace-pre-wrap animate-fade-in">
+                              <span className="font-bold text-ink-muted uppercase tracking-wider text-[11px] block mb-1">
                                 {item.fromNote ? "From the inspector's notes" : "Inspector's report"}
                               </span>
                               {item.verbatim || item.text}
@@ -464,8 +473,8 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                       );
                     })
                   ) : loadingDetail || (loadingHistory && !findings) ? (
-                    <div className="flex items-center gap-2 text-slate-400 text-sm py-3 px-1">
-                      <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
+                    <div className="flex items-center gap-2 text-ink-muted text-sm py-3 px-1">
+                      <div className="w-4 h-4 border-2 border-line border-t-ink rounded-full animate-spin" />
                       Loading findings…
                     </div>
                   ) : !summariesReady && selectedIsLatest ? (
@@ -474,26 +483,26 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                     <LoadFailed what="this visit's findings" onRetry={retry} />
                   ) : (selected ? emptyFindingsNote(selected) : latestNote) === 'clean' ? (
                     <div className="py-4 px-1">
-                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                      <p className="font-semibold text-sm text-ink-muted">
                         No violations cited on this visit.
                       </p>
                     </div>
                   ) : (selected ? emptyFindingsNote(selected) : latestNote) === 'reopened' ? (
                     <div className="py-4 px-1">
-                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                      <p className="font-semibold text-sm text-ink-muted">
                         The health department cleared this place to reopen.
                       </p>
-                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                      <p className="text-xs mt-1 text-ink-muted">
                         It published no score or findings for the visit, so DineScores counts it as a C, the grade a place reopens at after a closure.{' '}
                         <a className="underline font-semibold" href="/about/#reopenings">How reopenings are graded</a>
                       </p>
                     </div>
                   ) : detailsWhere?.how === 'request' ? (
                     <div className="py-4 px-1">
-                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                      <p className="font-semibold text-sm text-ink-muted">
                         This visit lost points, but the health department doesn't list what for online.
                       </p>
-                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                      <p className="text-xs mt-1 text-ink-muted">
                         To see what was cited, ask {detailsWhere.agency} for the inspection report through {detailsWhere.channel}.
                         {' '}Give the restaurant's name and address and the visit date ({formatDate((selected || gradeReport)?.date || r.d)}).{' '}
                         <a
@@ -509,10 +518,10 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                     </div>
                   ) : detailsWhere?.how === 'online' ? (
                     <div className="py-4 px-1">
-                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                      <p className="font-semibold text-sm text-ink-muted">
                         Details for this visit aren't on DineScores.
                       </p>
-                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                      <p className="text-xs mt-1 text-ink-muted">
                         {agencyStart(detailsWhere)} posts each inspection's findings on its own site: search for this restaurant there.{' '}
                         <a
                           className="underline font-semibold"
@@ -527,10 +536,10 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                     </div>
                   ) : (
                     <div className="py-4 px-1">
-                      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                      <p className="font-semibold text-sm text-ink-muted">
                         Details for this visit aren't on DineScores.
                       </p>
-                      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+                      <p className="text-xs mt-1 text-ink-muted">
                         {isSearchPage(findingsUrl)
                           ? "The health department's site may show what was cited: search for this restaurant there."
                           : "The health department's own record may show what was cited."}
@@ -553,12 +562,12 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                   )}
                 </div>
                 {notes.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <p className="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px] mb-1.5">Inspector's notes</p>
+                  <div className="mt-3 pt-3 border-t border-line">
+                    <p className="font-bold text-ink-muted uppercase tracking-wider text-[11px] mb-1.5">Inspector's notes</p>
                     {notes.map((note, idx) => (
                       <p
                         key={`${selected ? selected.id : 'latest'}-note-${idx}`}
-                        className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed break-words whitespace-pre-wrap mb-1.5 last:mb-0"
+                        className="text-[14px] text-ink-muted leading-relaxed break-words whitespace-pre-wrap mb-1.5 last:mb-0"
                       >
                         {note}
                       </p>
@@ -571,17 +580,17 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
 
             {/* Inspection history */}
             <Panel>
-              <h3 className="font-display font-bold text-[19px] tracking-tight">Every inspection</h3>
+              <h3 className="font-display font-bold text-[20px] tracking-tight">Every inspection</h3>
               {loadingHistory && (timeline.length === 0 || reloadKey > 0) && (
-                <div className="flex items-center gap-2 text-slate-400 text-sm py-3">
-                  <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
+                <div className="flex items-center gap-2 text-ink-muted text-sm py-3">
+                  <div className="w-4 h-4 border-2 border-line border-t-ink rounded-full animate-spin" />
                   Loading history…
                 </div>
               )}
               <div className="mt-2 -mx-1">
                 {timeline.map((insp, idx) => {
                   const g = insp.ungraded ? null : letterOf(insp);
-                  const tile = g ? gradeMeta(g).tile : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300';
+                  const tile = g ? gradeMeta(g).tile : 'bg-ink/[0.06] text-ink-muted';
                   // Per-inspection official record when the API provides one;
                   // otherwise the restaurant-level source link still applies.
                   const anyUrl = insp.ungraded ? insp.report_url : (insp.url || (insp.id === gradeReport?.id ? officialUrl : null));
@@ -600,27 +609,27 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                   return (
                     <div
                       key={`${insp.ungraded ? 'followup' : 'scored'}-${insp.id || idx}`}
-                      className={`flex items-center justify-between gap-2 px-1 py-2 border-t first:border-t-0 border-slate-100 dark:border-slate-800 rounded-xl transition-colors ${isSelected && selectedId != null ? 'bg-slate-50 dark:bg-slate-800/60' : ''}`}
+                      className={`flex items-center justify-between gap-2 px-1 py-2 border-t first:border-t-0 border-line rounded-xl transition-colors ${isSelected && selectedId != null ? 'bg-ink/[0.06]' : ''}`}
                     >
                       <Left {...leftProps} className="flex flex-1 items-center gap-3 min-w-0 text-left">
-                        <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-[22px] leading-none ${tile}`} aria-label={insp.ungraded ? 'Ungraded' : undefined}>
+                        <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-display font-extrabold text-[20px] leading-none ${tile}`} aria-label={insp.ungraded ? 'Ungraded' : undefined}>
                           <GradeLetter grade={g} />
                         </span>
                         <div className="min-w-0">
                           <div className="font-semibold text-sm tabular-nums">
                             {formatDate(insp.date)}
                             {(idx === 0 || idx === latestScoredIndex) && (
-                              <span className="ml-2 align-middle text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full">
+                              <span className="ml-2 align-middle text-[11px] font-bold bg-ink/[0.06] text-ink-muted px-2 py-0.5 rounded-full">
                                 {idx === 0 ? 'Latest' : 'Last scored'}
                               </span>
                             )}
                           </div>
                           {insp.ungraded ? (
-                            <div className="text-[11.5px] text-slate-600 dark:text-slate-300">
+                            <div className="text-[12px] text-ink-muted">
                               Follow-up · {insp.label} · Ungraded
                             </div>
                           ) : (
-                            <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
+                            <div className="text-[12px] text-ink-muted truncate">
                               {[insp.type, officialScoreText(detail?.src ?? r.src, insp.os), Array.isArray(insp.v)
                                 ? (findingCount(insp.v) ? plural(findingCount(insp.v), 'finding')
                                   : emptyFindingsNote(insp) === 'clean' ? 'No findings'
@@ -637,7 +646,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                           rel="noopener noreferrer"
                           onClick={() => track('official_record', { ...restaurantParams(r), via: 'history' })}
                           aria-label={`Official ${insp.ungraded ? 'follow-up report' : 'inspection record'} for ${formatDate(insp.date)}`}
-                          className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition-colors"
+                          className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-ink-muted hover:text-ink hover:bg-ink/[0.06] transition-colors"
                         >
                           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
@@ -657,12 +666,12 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                   />
                 )}
                 {!loadingHistory && !historyFailed && timeline.length === 0 && (
-                  <div className="text-slate-400 py-3 px-1 text-sm">No inspections on file yet.</div>
+                  <div className="text-ink-muted py-3 px-1 text-sm">No inspections on file yet.</div>
                 )}
               </div>
             </Panel>
 
-            <p className="px-2 text-[11.5px] text-slate-500 dark:text-slate-400">
+            <p className="px-2 text-[12px] text-ink-muted">
               Data: {(detail?.src ?? r.src) || 'official health department records'}
               {' · '}
               {/* How grades work, with the restaurant prefilled in the question
@@ -679,14 +688,14 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
         </div>
 
         {/* Actions */}
-        <div className="px-3 md:px-4 pt-3 pb-3 flex items-center gap-2.5 shrink-0 bg-slate-100/95 dark:bg-slate-950/95 border-t border-slate-200/70 dark:border-slate-800 pb-safe">
+        <div className="px-3 md:px-4 pt-3 pb-3 flex items-center gap-2.5 shrink-0 bg-page/95 border-t border-line pb-safe">
           {officialUrl && (
             <a
               href={officialUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => track('official_record', { ...restaurantParams(r), via: 'button' })}
-              className="flex-1 h-12 rounded-2xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800 flex items-center justify-center text-[14px] font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="flex-1 h-11 rounded-full bg-surface-raised ring-1 ring-line flex items-center justify-center text-[14px] font-bold text-ink hover:bg-ink/[0.06] transition-colors"
             >
               {officialLinkText(officialUrl).button} ↗
             </a>
@@ -696,7 +705,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => track('directions', { ...restaurantParams(r), via: 'button' })}
-            className="flex-1 h-12 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 flex items-center justify-center text-[14px] font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors"
+            className="flex-1 h-11 rounded-full bg-ink text-surface flex items-center justify-center text-[14px] font-bold hover:bg-ink/90 transition-colors"
           >
             Directions
           </a>
@@ -712,12 +721,12 @@ function LoadFailed({ what, onRetry }) {
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
   return (
     <div className="py-3 px-1">
-      <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+      <p className="font-semibold text-sm text-ink-muted">
         Couldn't load {what}.
       </p>
-      <p className="text-xs mt-1 text-slate-500 dark:text-slate-400">
+      <p className="text-xs mt-1 text-ink-muted">
         {offline ? 'You seem to be offline. ' : 'DineScores didn\'t answer just now. '}
-        <button type="button" onClick={onRetry} className="font-semibold underline underline-offset-2 text-slate-700 dark:text-slate-200">
+        <button type="button" onClick={onRetry} className="font-semibold underline underline-offset-2 text-ink">
           Try again
         </button>
       </p>
@@ -727,7 +736,7 @@ function LoadFailed({ what, onRetry }) {
 
 function Panel({ children }) {
   return (
-    <section className="rounded-3xl bg-white dark:bg-slate-900 ring-1 ring-slate-900/5 dark:ring-white/5 shadow-sm p-4 md:p-5">
+    <section className="rounded-3xl bg-surface ring-1 ring-line shadow-1 p-4 md:p-5">
       {children}
     </section>
   );
@@ -761,16 +770,16 @@ function GradeBars({ history, letterOf, formatShort, selectedId, onSelect }) {
               onClick={() => h.id != null && onSelect(h.id)}
               aria-label={`Show what they found on ${h.date}`}
               aria-selected={on}
-              className={`w-full rounded-xl flex items-center justify-center font-display font-extrabold text-[14px] transition-all ${gradeMeta(g).tile} ${on ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900' : 'opacity-70 hover:opacity-100'}`}
+              className={`w-full rounded-xl flex items-center justify-center font-display font-extrabold text-[14px] transition-all ${gradeMeta(g).tile} ${on ? 'ring-2 ring-offset-2 ring-ink ring-offset-surface' : ''}`}
               style={{ height: BAR_HEIGHT[g] }}
               title={h.date}
             >
               {/* In the middle of its bar (owner, 2026-12-15: it sat at the top) */}
               <GradeLetter grade={g} fallback="" />
             </button>
-            <span className={`text-[10.5px] leading-tight tabular-nums text-center max-w-full ${on ? 'font-extrabold text-slate-900 dark:text-white' : 'font-semibold text-slate-500 dark:text-slate-400'}`}>
+            <span className={`text-[11px] leading-tight tabular-nums text-center max-w-full ${on ? 'font-extrabold text-ink' : 'font-semibold text-ink-muted'}`}>
               {ok ? t.toLocaleDateString('en-US', { month: 'short' }) : formatShort(h.date)}
-              <span className={`block text-[9.5px] font-medium text-slate-500 dark:text-slate-400 ${showYear ? '' : 'invisible'}`}>{year || ' '}</span>
+              <span className={`block text-[11px] font-medium text-ink-muted ${showYear ? '' : 'invisible'}`}>{year || ' '}</span>
             </span>
           </div>
         );

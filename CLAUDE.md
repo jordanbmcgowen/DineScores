@@ -314,6 +314,67 @@ Rockdale on the MHD `gwinnett` slug), Louisiana (New Orleans, Baton Rouge,
 Shreveport, Lafayette) and Virginia (33 VDH districts; Fairfax County is
 its own source).
 
+## Brand book and design system
+
+Since 2026-12-22 DineScores has one brand book and design system, and it is
+the standard for anything a person sees or reads: screens, built pages,
+e-mails, share cards, decks and public wording (owner: "use it against all
+of our future development"). It is a Claude Design System artifact titled
+"DineScores" in the owner's account
+(https://claude.ai/artifact/5oXPsFMHWf78jXZe7B7nsx, slug
+`26e37fca-476e-4378-b9a6-a076bef5e16f`; private, so the link opens only for
+the owner). **Read it before front-end or wording work**: `list_artifacts`
+with type "Design System", then `read_file` on `project/README.md`,
+`project/brand/7-look-and-feel.md` (grades, color, type, space, layout),
+`project/brand/4-voice-and-tone.md` (words) and `project/tokens.json`;
+components are in `project/components/` (`window.DineScores`). **A copy of
+every file is in `docs/design-system/`** (owner, 2026-12-22: "save the
+design system into the public repo as well"; start at its `README.md`,
+`ABOUT.md` says what each part is), so a session with no artifact tools
+reads it there. Never guess a value.
+
+- **The book says how DineScores should be; where the site differs, the
+  book wins.** Its section 8 (`project/brand/8-what-changes-from-the-site-today.md`)
+  lists what the site took from it on 2026-12-22 (the refresh below) and
+  what is still different. Change a grade's color for every surface at once
+  (the tokens do that: map pins and donuts, tiles, chips, the card header,
+  the built pages, the e-mails, the share card), never one surface alone,
+  so a grade never shows in two colors.
+- **The site is drawn from the book's tokens** (2026-12-22, owner: "use
+  the new DineScores design system to refresh the website to match").
+  `scripts/design/build_tokens.py` writes `src/tokens.css` (CSS variables,
+  light on `:root`, dark on `html.dark`) and `src/designTokens.js` (the
+  same values as data: `LIGHT`, `DARK`, `tokenColor`, `gradeFill`,
+  `gradeInk`) from `docs/design-system/tokens.json`; never edit the two by
+  hand (`--check` fails when they are stale, and `node
+  tests/test_design_tokens.mjs` runs it). `tailwind.config.js` names the
+  tokens (`bg-grade-c`, `text-on-dark`, `bg-page`, `bg-surface`,
+  `bg-surface-raised`, `border-line`, `text-ink`, `text-ink-muted`,
+  `text-brand`, `shadow-1..3`, `rounded-4xl` 32px, `xs:` 480px), each
+  reading its variable, so a component is written once with no `dark:`
+  pair. Tailwind's own palette (`slate-500`, `emerald-600`, `brand-600`
+  ...) is not used in `src/` any more and the test fails on one. The
+  map's canvas (`RestaurantMap.jsx`), the built pages
+  (`functions/_lib/seo.js`) and the e-mails (`functions/_lib/alerts.js`,
+  `alert_areas.js`: e-mail clients take no variables, so hex from the
+  module) read `src/designTokens.js`. To change a color: the artifact,
+  `docs/design-system/`, then `python3 scripts/design/build_tokens.py`.
+- **New screens and components are built from the book's tokens and
+  parts.** Don't add a color, a type size, an icon or a new look for a
+  grade; if something is missing, build it from the tokens and add it to
+  the book.
+- **Words:** "grade", never "rating"; A Safe, B Caution, C Warning, F Avoid
+  (`src/gradeLabels.js`); American spelling (color, center, gray).
+- **Grade colors stay bright and clearly apart.** White on a grade fill is
+  held to 3:1, the standard for a large bold letter, not 4.5:1 (owner,
+  2026-12-22: an orange darkened to reach 4.5:1 read as "too close to the
+  red"). B is the one fill with dark text. Teal belongs to the logo alone.
+- The book is changed in the artifact (`publish_files`, mode patch,
+  `project/design-system.json` last) and `docs/design-system/` is brought
+  in step in the same piece of work (copy the changed `project/` files over
+  it; fonts and PNGs are not copied). The two must not differ; if they do,
+  the artifact is the newer one.
+
 ## Architecture
 
 ```
@@ -441,10 +502,14 @@ Cloudflare Pages builds on deploy, serves public/
   so whatever can come first (the late-posting and source notes, the
   tiles, "What they found") needs an opaque background, at night too**: the
   notes' dark amber was 15% see-through and the header showed through
-  their top half from 2026-11-27 to 2026-12-22 (`NOTE_BOX`). The Alert,
-  Share and close buttons take dark ink on the yellow B header and turn
-  solid white once the header scrolls out from under them (white on their
-  see-through pill over a white panel read at 1.8:1). A header in the grade's color, issue-type tiles from `inf`,
+  their top half from 2026-11-27 to 2026-12-22 (`NOTE_BOX`, a neutral
+  raised surface now). The Alert, Share and close buttons sit on glass
+  over the header (black at 22% under white text; white at 45% under dark
+  text on the yellow B header: `FLOAT_BUTTON`, `HEADER_GLASS`) and turn
+  into a solid raised surface once the header scrolls out from under them
+  (white on their see-through pill over a white panel read at 1.8:1). They
+  are 44 px on a phone (36 under a mouse), and Alert and Share are icons
+  alone under 480 px so the grade pill keeps its room. A header in the grade's color, issue-type tiles from `inf`,
   then one "What they found" panel: a bar per recent visit in its grade's
   color and height (month under each bar, the year where it changes), then
   that visit's findings tagged Serious / Moderate / Minor
@@ -502,10 +567,15 @@ Cloudflare Pages builds on deploy, serves public/
   findings panel does. Tests: `node --test tests/test_card_fallback.mjs`.
   Headings, names and grade letters use Bricolage Grotesque (`font-display`,
   self-hosted via @fontsource), body text Inter. Every surface has a dark
-  variant (the moon/sun toggle, `html.dark`).
+  variant (the moon/sun toggle, `html.dark`), which the tokens carry: a
+  class like `bg-surface` is white by day and slate by night.
   The logo (owner's pick, 2026-12-11) is a teal shield holding a white
   check whose long stroke ends in a small fork, beside "Dine" plus
-  "Scores" in teal. One drawing at every size, the favicon included (the
+  "Scores" in teal: one teal, #0d9488, by day and by night (the book,
+  2026-12-22; the shield used to lighten at night, where its white check
+  read at 2.5:1), and the map's brand pill is the same dark pill in both
+  themes (`data-theme="dark"`). Teal is the logo's and the selected pin's
+  halo alone: buttons are ink pills, links underlined ink. One drawing at every size, the favicon included (the
   owner turned down a plain-check cut for small sizes): `BrandMark.jsx`
   (map header), `BRAND_MARK` in `functions/_lib/seo.js` (page header), the
   loading screen in `index.html`, `scripts/brand/social-card.html`, the
@@ -528,9 +598,17 @@ Cloudflare Pages builds on deploy, serves public/
   Each grade has its own color and word (`GRADE_META` in
   `GradeBadge.jsx`: A Safe green, B Caution yellow with dark ink, C Warning
   orange, F Avoid red); B and C shared one amber until 2026-11-27, so an 89
-  looked like a 70. The card's A and C headers are one shade deeper than
-  the pins and tiles (emerald-600, orange-600 by day; owner, 2026-12-22):
-  white text on the brighter shade read at about 2.5:1 in the screen check. The words live in `src/gradeLabels.js` alone, which the
+  looked like a 70. One fill per grade on every surface since 2026-12-22
+  (`grade-a` #12994a, `grade-b` #facc15, `grade-c` #e8650a, `grade-f`
+  #dc2626, no letter yet `grade-unrated` #64748b): pins, donuts, tiles,
+  chips, the card header, bars, the built pages, the e-mails and the share
+  card. White on A reads at 3.7:1 and on C at 3.3:1 (the pins' old green
+  and orange were 2.5 and 2.8, and the card header had a second, deeper
+  shade to make up for it). A letter tile on its own grade's fill (the
+  header's grade pill, a pressed chip) turns inside out (`meta.inverse`).
+  Color means a grade or a finding's severity and nothing else: Serious
+  is the F red, Moderate the C orange, Minor neutral; issue tiles, notes
+  and tags are neutral. The words live in `src/gradeLabels.js` alone, which the
   map, the card, `/about/`, the restaurant pages, `/api/v1` (`grade_label`)
   and the MCP instructions all read (owner, 2026-12-15: B was "Good" and C
   "Caution", but a B has findings on record; the words now follow the
@@ -547,7 +625,10 @@ Cloudflare Pages builds on deploy, serves public/
   their font box (owner, 2026-12-10: B, C and F sat up and to the left
   in their circles, F by 3 px on a pin; `src/letterCentering.js`, `node
   tests/test_letter_centering.mjs`). A map pin's letter is drawn on a
-  canvas in the device's own font, so `makeLetterIcon` measures the ink
+  canvas, in Bricolage Grotesque 800 since 2026-12-22 (the device's own
+  font until then; `refreshLetterIcons` draws the icons again once the
+  font has loaded, and the capital is scaled to `LETTER_CAP`), so
+  `makeLetterIcon` measures the ink
   it drew and moves it until 0.7 of its centroid plus 0.3 of its ink box
   sits on the disc centre (A stays where it was); a C takes 0.2 of its
   centroid sideways (`LETTER_WEIGHTS`, `opticalWeightFor`; owner,
@@ -907,7 +988,16 @@ Cloudflare Pages builds on deploy, serves public/
   sends the state and city pages and the restaurants the run shipped (50,000
   at most) to IndexNow (Bing, Yandex; Bing's index feeds ChatGPT search);
   its key is public by design, served from `static/<key>.txt`. Tests: `node
-  tests/test_indexnow.mjs`. Shared template: `functions/_lib/seo.js`. `index.html` carries
+  tests/test_indexnow.mjs`. Shared template: `functions/_lib/seo.js`. Since
+  2026-12-22 its stylesheet is the app's palette (the tokens as CSS
+  variables; no color of its own, `node tests/test_design_tokens.mjs`), its
+  fonts the app's two (`static/fonts/*.woff2`, the latin files of the
+  @fontsource-variable packages, `font-display: swap`; copy them again if
+  the packages are upgraded) and its theme the map's: an inline script
+  reads `ds-theme` from localStorage before the styles and sets
+  `html.dark`, and the header's half-moon button flips and stores it, so a
+  reader who picked dark on the map gets dark pages (they followed only
+  the device setting before). `index.html` carries
   the meta/OG/JSON-LD and a crawlable summary inside `#root` that React
   replaces on mount. Tests: `node tests/test_seo.mjs`.
 - **Usage analytics**: Google Analytics 4, account "DineScores", property
@@ -1122,15 +1212,27 @@ Cloudflare Pages builds on deploy, serves public/
   same). The restaurant page shows a card under the grade
   (`perfectCardHtml`, `functions/_lib/perfect_badge.js`) with a fold-out
   kit: a share image drawn on a canvas in the visitor's browser (square and
-  story, the site's two fonts from `static/fonts/`, loaded only when the kit
-  opens; a phone gets its share sheet, a computer a download; nothing is
-  uploaded) and the code for a website badge. That badge is
+  story, in the page's two fonts; a phone gets its share sheet, a computer
+  a download; nothing is uploaded) and the code for a website badge. That
+  badge is
   `/badge/<id>.svg` (`functions/badge/[file].js`: two indexed reads, the
   findings counted in SQL by `PERFECT_CITED_SQL`, never the lines' text; six
   hour edge cache, `X-Robots-Tag: noindex`): live, so a record that stops
   being perfect turns it into a plain "Health inspection record" badge. A
-  score-only department's card says "scored a perfect 100", never "cited
-  nothing". **Keep it honest**: dated, never "certified" or "official",
+  score-only department's card says "scored 100 out of 100", never "no
+  violations cited". **Drawn from the brand book**: every color is a token
+  (`src/designTokens.js`; the test fails on any other), the grade's green
+  is on the A tile alone, teal on the logo alone, no gradient or glow; the
+  share image is the night theme, like the brand pill, with sizes on the
+  type scale in units of 1/400 of its width. The website badge's grade
+  letter and wordmark are outlines of Bricolage Grotesque 800
+  (`functions/_lib/badge_glyphs.js`, written by
+  `scripts/design/build_badge_glyphs.py`, which needs fonttools and is run
+  by hand when the font changes), because an SVG in an `<img>` cannot load
+  a web font; its other words are the reader's system font. The words are
+  the book's ("No violations cited on Dec 3"; "DineScores is independent
+  and is not affiliated with any health department"; a grade is never a
+  "rating"). **Keep it honest**: dated, never "certified" or "official",
   never for sale, and the embed link is `rel="nofollow"` with no anchor text
   (Google lists links in widgets handed out across sites, and goods traded
   for links, as link spam; the site was demoted in December 2026, so no
@@ -8379,7 +8481,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_thin_pages.mjs`, `node tests/test_city_page.mjs`, `node tests/test_perfect_record.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_design_tokens.mjs`, `node tests/test_thin_pages.mjs`, `node tests/test_city_page.mjs`, `node tests/test_perfect_record.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.
@@ -8396,7 +8498,8 @@ phone and a computer (36 screens, about four minutes), and fails on a
 see-through box over two different surfaces, text that runs off the card
 or is cut off without an ellipsis, and text under other text or a button;
 WCAG AA contrast misses are listed, never failed (white on the A green and
-the C orange is under AA by design for now). `.github/workflows/ui-check.yml`
+the C orange is under 4.5:1 by the book's rule: grade fills stay bright,
+held to 3:1 for a large bold letter). `.github/workflows/ui-check.yml`
 runs it and the front end's logic tests on every pull request that touches
 `src/`, and keeps the screenshots for 7 days. Add a fixture when the card
 gains a state that changes its layout.

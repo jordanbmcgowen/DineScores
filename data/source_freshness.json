@@ -193,6 +193,16 @@
    },
    "latest": "2026-09-08"
   },
+  "Branch-Hillsdale-St. Joseph MI": {
+   "last_run": {
+    "at": "2026-12-22",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 1571,
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Brazos County TX": {
    "last_run": {
     "at": "2026-12-20",
@@ -310,17 +320,14 @@
    "latest": "2026-12-18"
   },
   "Contra Costa County CA": {
-   "fail_streak": 4,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-21",
-    "detail": "0 ZIPs, 0 facilities and 1770 reports unread",
-    "fail_streak": 4,
-    "latest": "2026-09-23",
-    "records": 2562,
-    "status": "skipped"
+    "at": "2026-12-22",
+    "detail": "",
+    "latest": "2026-12-17",
+    "records": 1696,
+    "status": "ok"
    },
-   "latest": "2026-09-22"
+   "latest": "2026-12-17"
   },
   "Corinth TX": {
    "last_run": {
@@ -482,6 +489,16 @@
    },
    "latest": "2026-12-15"
   },
+  "Florida FDACS": {
+   "last_run": {
+    "at": "2026-12-22",
+    "detail": "",
+    "latest": "2026-12-21",
+    "records": 957,
+    "status": "ok"
+   },
+   "latest": "2026-12-21"
+  },
   "Flower Mound TX": {
    "last_run": {
     "at": "2026-12-20",
@@ -550,7 +567,7 @@
     "at": "2026-12-22",
     "detail": "",
     "latest": "2025-04-16",
-    "records": 21858,
+    "records": 19709,
     "status": "ok"
    },
    "latest": "2026-12-18"
@@ -584,6 +601,16 @@
     "status": "ok"
    },
    "latest": "2026-12-15"
+  },
+  "Grundy County MO": {
+   "last_run": {
+    "at": "2026-12-22",
+    "detail": "",
+    "latest": "2026-06-08",
+    "records": 102,
+    "status": "ok"
+   },
+   "latest": "2026-06-08"
   },
   "Hardin County TX": {
    "last_run": {
@@ -819,10 +846,10 @@
   },
   "Louisiana": {
    "last_run": {
-    "at": "2026-12-20",
+    "at": "2026-12-22",
     "detail": "",
-    "latest": "2026-12-12",
-    "records": 4463,
+    "latest": "2025-04-16",
+    "records": 653,
     "status": "ok"
    },
    "latest": "2026-12-02"
@@ -1153,6 +1180,16 @@
    },
    "latest": "2026-12-11"
   },
+  "Morgan County IN": {
+   "last_run": {
+    "at": "2026-12-22",
+    "detail": "source's own newest row is 2026-11-19 (33d old); nothing newer published",
+    "latest": "2026-11-19",
+    "records": 267,
+    "status": "ok"
+   },
+   "latest": "2026-11-19"
+  },
   "Mount Pleasant TX": {
    "last_run": {
     "at": "2026-12-20",
@@ -1287,11 +1324,21 @@
    "last_run": {
     "at": "2026-12-22",
     "detail": "",
-    "latest": "2025-02-28",
-    "records": 9273,
+    "latest": "2025-06-30",
+    "records": 14058,
     "status": "ok"
    },
    "latest": "2026-12-19"
+  },
+  "Perry County MO": {
+   "last_run": {
+    "at": "2026-12-22",
+    "detail": "",
+    "latest": "2026-11-17",
+    "records": 92,
+    "status": "ok"
+   },
+   "latest": "2026-11-17"
   },
   "Philadelphia": {
    "last_run": {
@@ -1847,10 +1894,10 @@
   },
   "houston": {
    "last_run": {
-    "at": "2026-12-20",
+    "at": "2026-12-22",
     "detail": "",
-    "latest": "2026-11-17",
-    "records": 4,
+    "latest": "2025-08-31",
+    "records": 7919,
     "status": "ok"
    },
    "latest": "2026-11-24"
@@ -1867,7 +1914,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261222T194252Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261222T213032Z_weekly.jsonl.gz",
+  "counted_notes": 38,
   "decide": [
    "hazard",
    "summary"
@@ -1878,51 +1926,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 6868,
-    "regex": 31400
+    "jev": 1414,
+    "regex": 6927
    },
    "summary": {
-    "jev": 35200,
-    "regex": 3068
+    "jev": 7605,
+    "regex": 736
    }
   },
-  "distinct_texts": 36793,
-  "elapsed_s": 338.6,
+  "distinct_texts": 6947,
+  "elapsed_s": 82.9,
   "f_vs_regex": {
-   "agree": 13268,
-   "jev_only": 18,
-   "regex_only": 101
+   "agree": 1600,
+   "jev_only": 11,
+   "regex_only": 11
   },
-  "lines": 38268,
-  "lines_with_judgment": 38268,
+  "lines": 8341,
+  "lines_with_judgment": 8341,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 173,
-   "hazard_not_asked": 28633,
-   "hazard_verified_alone": 2246,
-   "input_tokens": 52093647,
-   "latency_max": 0.47061657905578613,
-   "latency_total": 608.5107409954071,
-   "lines_asked": 35853,
-   "lines_cached": 940,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 523,
+   "hazard_verified_alone": 22,
+   "input_tokens": 926817,
+   "latency_max": 0.5129785537719727,
+   "latency_total": 11.907996654510498,
+   "lines_asked": 665,
+   "lines_cached": 6282,
    "lines_fallback": 0,
-   "lines_judged": 35853,
+   "lines_judged": 665,
    "mode": "decide",
-   "output_tokens": 13785295,
+   "output_tokens": 247815,
    "questions_asked": {
     "category": 0,
-    "hazard": 7220,
-    "summary": 35853
+    "hazard": 142,
+    "summary": 665
    },
    "request_failures": 0,
-   "requests": 5234
+   "requests": 78
   },
   "record_errors": 0,
-  "records": 21858,
-  "records_with_violations": 13387,
+  "records": 1696,
+  "records_with_violations": 1622,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2485,6 +2533,10 @@
    "group": "Boulder County CO",
    "latest": "2026-09-08"
   },
+  "Branch-Hillsdale-St. Joseph Community Health Agency (MI)": {
+   "group": "Branch-Hillsdale-St. Joseph MI",
+   "latest": "2026-12-22"
+  },
   "Brazos County Health District": {
    "given_up": [
     "2026-05-07|insp:4067"
@@ -2803,14 +2855,7 @@
     "2026-03-13|1AF5DA19-2DFE-4FF8-B3FE-569484E329A7"
    ],
    "group": "Contra Costa County CA",
-   "hold": {
-    "date": "2026-09-23",
-    "failures": {
-     "2026-11-13|6451790A-0427-45CC-8294-1F8C92A12E5C": 1,
-     "2026-11-13|6942E016-4CBD-4B63-BD0E-1069849BD3FB": 1
-    }
-   },
-   "latest": "2026-09-22"
+   "latest": "2026-12-17"
   },
   "Coos County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -3106,6 +3151,10 @@
     }
    }
   },
+  "Florida Department of Agriculture and Consumer Services": {
+   "group": "Florida FDACS",
+   "latest": "2026-12-21"
+  },
   "Floyd County Health Department (IN)": {
    "group": "Floyd County IN",
    "latest": "2026-12-16"
@@ -3199,6 +3248,10 @@
   "Greenfield Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-30"
+  },
+  "Grundy County Health Department (MO)": {
+   "group": "Grundy County MO",
+   "latest": "2026-06-08"
   },
   "Guernsey County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -5458,6 +5511,10 @@
    "group": "Montgomery County",
    "latest": "2026-12-18"
   },
+  "Morgan County Health Department (IN)": {
+   "group": "Morgan County IN",
+   "latest": "2026-11-19"
+  },
   "Morgan County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-12-16"
@@ -5616,6 +5673,10 @@
   "Pepin County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-08"
+  },
+  "Perry County Health Department (MO)": {
+   "group": "Perry County MO",
+   "latest": "2026-11-17"
   },
   "Philadelphia Dept of Public Health": {
    "given_up": [

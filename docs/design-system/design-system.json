@@ -1,0 +1,209 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-22T19:37:59Z"
+ },
+ "title": "DineScores",
+ "namespace": "DineScores",
+ "libraries": [
+  {
+   "name": "react",
+   "version": "18"
+  },
+  {
+   "name": "react-dom",
+   "version": "18"
+  }
+ ],
+ "sections": {},
+ "groups": [
+  "Logos",
+  "Icons",
+  "Social"
+ ],
+ "assetGroups": {
+  "Logos": {
+   "name": "Logos",
+   "tile": "l",
+   "order": [
+    "logo-mark.svg",
+    "logo-mark-dark.svg",
+    "logo-app-icon.svg",
+    "favicon.svg",
+    "icon-512.png",
+    "apple-touch-icon.png",
+    "icon-maskable-512.png"
+   ],
+   "files": {
+    "logo-mark.svg": {
+     "name": "logo-mark.svg",
+     "blob": "8f7c44fb74a379046bccaa4226f812b6",
+     "size": 909,
+     "type": "image/svg+xml"
+    },
+    "logo-mark-dark.svg": {
+     "name": "logo-mark-dark.svg",
+     "blob": "7117699ffc01e216c666e4445cf996eb",
+     "size": 909,
+     "type": "image/svg+xml"
+    },
+    "logo-app-icon.svg": {
+     "name": "logo-app-icon.svg",
+     "blob": "c5f55367d67f25051fa28ada1a25b4d4",
+     "size": 1041,
+     "type": "image/svg+xml"
+    },
+    "favicon.svg": {
+     "name": "favicon.svg",
+     "blob": "e9754d28c5caa43f5edff889de7acfe4",
+     "size": 909,
+     "type": "image/svg+xml"
+    },
+    "icon-512.png": {
+     "name": "icon-512.png",
+     "blob": "6a067e9ab0e47101f5c6a16d365ef019",
+     "size": 23769,
+     "type": "image/png"
+    },
+    "apple-touch-icon.png": {
+     "name": "apple-touch-icon.png",
+     "blob": "ee7217949d50a5160ea3f631a3ba2294",
+     "size": 4543,
+     "type": "image/png"
+    },
+    "icon-maskable-512.png": {
+     "name": "icon-maskable-512.png",
+     "blob": "c932394abfa38280b4feb957d08f8c2a",
+     "size": 15231,
+     "type": "image/png"
+    }
+   }
+  },
+  "Icons": {
+   "name": "Icons",
+   "tile": "s",
+   "order": [
+    "pests.svg",
+    "temperature.svg",
+    "hygiene.svg",
+    "equipment.svg",
+    "paperwork.svg",
+    "near-me.svg",
+    "alert.svg",
+    "share.svg",
+    "close.svg",
+    "chevron-down.svg",
+    "info.svg",
+    "directions.svg"
+   ],
+   "files": {
+    "pests.svg": {
+     "name": "pests.svg",
+     "blob": "8d63e52c306ea58bfdc4f96906479ca5",
+     "size": 297,
+     "type": "image/svg+xml"
+    },
+    "temperature.svg": {
+     "name": "temperature.svg",
+     "blob": "bfb64b8102a0de4071b187d96c7892cc",
+     "size": 238,
+     "type": "image/svg+xml"
+    },
+    "hygiene.svg": {
+     "name": "hygiene.svg",
+     "blob": "6416bb8a4223ef43554a2f37ef19777d",
+     "size": 215,
+     "type": "image/svg+xml"
+    },
+    "equipment.svg": {
+     "name": "equipment.svg",
+     "blob": "8d11dee77b8f7b331028a572c328cd16",
+     "size": 268,
+     "type": "image/svg+xml"
+    },
+    "paperwork.svg": {
+     "name": "paperwork.svg",
+     "blob": "95f97bd541c6ebd43b58b9f470232d4b",
+     "size": 257,
+     "type": "image/svg+xml"
+    },
+    "near-me.svg": {
+     "name": "near-me.svg",
+     "blob": "65fa617447775fe9f80fce7d178a6bba",
+     "size": 284,
+     "type": "image/svg+xml"
+    },
+    "alert.svg": {
+     "name": "alert.svg",
+     "blob": "f18e8bad96e55a38ace02b4ad79538ac",
+     "size": 271,
+     "type": "image/svg+xml"
+    },
+    "share.svg": {
+     "name": "share.svg",
+     "blob": "0e78c12fa4a211ea3ec1f796503283bb",
+     "size": 328,
+     "type": "image/svg+xml"
+    },
+    "close.svg": {
+     "name": "close.svg",
+     "blob": "82ce2b9d04c4ae0e05d02b8298ff801a",
+     "size": 202,
+     "type": "image/svg+xml"
+    },
+    "chevron-down.svg": {
+     "name": "chevron-down.svg",
+     "blob": "8117827b66fc146c75805cb666335cc5",
+     "size": 194,
+     "type": "image/svg+xml"
+    },
+    "info.svg": {
+     "name": "info.svg",
+     "blob": "56cb5b041f3dc4d8ae44ad1a2374a07e",
+     "size": 239,
+     "type": "image/svg+xml"
+    },
+    "directions.svg": {
+     "name": "directions.svg",
+     "blob": "0feb0107706e4f9a6836c86ff2d7667f",
+     "size": 206,
+     "type": "image/svg+xml"
+    }
+   }
+  },
+  "Social": {
+   "name": "Social",
+   "tile": "l",
+   "order": [
+    "og-image.png",
+    "github-social-preview.png"
+   ],
+   "files": {
+    "og-image.png": {
+     "name": "og-image.png",
+     "blob": "542db6f5596e54fa45f6c0e1d0f03fd1",
+     "size": 356929,
+     "type": "image/png"
+    },
+    "github-social-preview.png": {
+     "name": "github-social-preview.png",
+     "blob": "ac6745532f162862fb5970ca69d640d2",
+     "size": 380315,
+     "type": "image/png"
+    }
+   }
+  }
+ },
+ "blobs": {},
+ "docs": {
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Jordan",
+  "at": "2026-12-22T23:30:00Z",
+  "via": "Claude Code",
+  "note": "The site now runs on this system: section 8 lists what it took and what is still different on purpose."
+ }
+}

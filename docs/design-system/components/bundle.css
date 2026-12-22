@@ -1,0 +1,200 @@
+/* DineScores components. Colors, sizes, radii and shadows are tokens from
+   tokens.css. The neutral wash (6% ink over the surface) is mixed here from
+   tokens rather than stored as another near-white swatch. */
+
+body { margin: 0; font-family: var(--font-sans); color: var(--ink); background: var(--page); -webkit-font-smoothing: antialiased; }
+.ds-stage { padding: var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.ds-stage--col { flex-direction: column; align-items: stretch; }
+.ds-stage--map { background: color-mix(in srgb, var(--ink) 10%, var(--page)); }
+.ds-caption { font: 600 12px/16px var(--font-sans); color: var(--ink-muted); }
+
+/* Letters and one-line labels are trimmed to their capitals, so a flex box
+   centers the letter itself, not the font's line box. */
+.ds-letter { font-family: var(--font-display); font-weight: 800; line-height: 1; text-box: trim-both cap alphabetic; }
+.ds-label { text-box: trim-both cap alphabetic; white-space: nowrap; }
+.ds-icon { width: var(--size-icon); height: var(--size-icon); flex-shrink: 0; }
+
+/* Grade tones: a fill and the one ink that reads on it. */
+.ds-tone-a { background: var(--grade-a); color: var(--on-dark); }
+.ds-tone-b { background: var(--grade-b); color: var(--on-light); }
+.ds-tone-c { background: var(--grade-c); color: var(--on-dark); }
+.ds-tone-f { background: var(--grade-f); color: var(--on-dark); }
+.ds-tone-unrated { background: var(--grade-unrated); color: var(--on-dark); }
+/* The same pair turned inside out, for a letter disc that sits ON its grade's fill. */
+.ds-inv-a { background: var(--on-dark); color: var(--grade-a); }
+.ds-inv-b { background: var(--on-light); color: var(--grade-b); }
+.ds-inv-c { background: var(--on-dark); color: var(--grade-c); }
+.ds-inv-f { background: var(--on-dark); color: var(--grade-f); }
+.ds-inv-unrated { background: var(--on-dark); color: var(--grade-unrated); }
+
+/* Keyboard focus: a two-tone ring that shows on any ground. */
+.ds-btn:focus-visible, .ds-chip:focus-visible, .ds-row:focus-visible, .ds-finding__row:focus-visible,
+.ds-bars__col:focus-visible, .ds-brand:focus-visible, .ds-glass--btn:focus-visible, .ds-hero__address:focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* BrandLockup. The pill carries data-theme="dark" itself, so it is the same
+   dark pill by day and by night and its teal is always the bright one. */
+.ds-brand { display: inline-flex; align-items: center; gap: var(--space-2); text-decoration: none; flex-shrink: 0; color: var(--ink); }
+.ds-brand__mark { display: block; width: 24px; height: 24px; color: var(--brand); }
+.ds-brand__word { font: 800 18px/1 var(--font-display); letter-spacing: -0.02em; }
+.ds-brand__scores { color: var(--brand); }
+.ds-brand--pill, .ds-brand--shield { height: var(--size-touch); border-radius: var(--radius-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-2); }
+.ds-brand--pill { padding: 0 var(--space-4) 0 var(--space-3); }
+.ds-brand--shield { width: var(--size-touch); justify-content: center; }
+.ds-brand--mark { min-width: var(--size-touch); min-height: var(--size-touch); justify-content: center; }
+.ds-brand--page .ds-brand__mark { width: 28px; height: 28px; }
+.ds-brand--page .ds-brand__word { font-size: 20px; }
+
+/* Button */
+.ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); height: var(--size-touch); padding: 0 var(--space-5); border: 0; border-radius: var(--radius-pill); font: 700 14px/20px var(--font-sans); text-decoration: none; cursor: pointer; transition: background-color 0.15s; }
+.ds-btn--sm { height: var(--size-control); padding: 0 var(--space-4); }
+.ds-btn--sm .ds-icon { width: 16px; height: 16px; }
+.ds-btn--icon { width: var(--size-touch); padding: 0; }
+.ds-btn--icon.ds-btn--sm { width: var(--size-control); }
+.ds-btn--primary { background: var(--ink); color: var(--surface); }
+.ds-btn--primary:hover { background: color-mix(in srgb, var(--ink) 85%, var(--surface)); }
+.ds-btn--secondary { background: var(--surface-raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.ds-btn--secondary:hover { background: color-mix(in srgb, var(--ink) 6%, var(--surface-raised)); }
+.ds-btn--quiet { background: none; color: var(--ink); }
+.ds-btn--quiet:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.ds-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Tag */
+.ds-tag { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink-muted); font: 600 12px/16px var(--font-sans); white-space: nowrap; }
+
+/* GradeTile */
+.ds-grade-tile { display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: var(--radius-lg); }
+.ds-grade-tile--sm { width: var(--size-grade-tile-sm); height: var(--size-grade-tile-sm); font-size: 30px; }
+.ds-grade-tile--md { width: var(--size-grade-tile); height: var(--size-grade-tile); font-size: 40px; }
+
+/* FilterChip */
+.ds-chip { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); flex-shrink: 0; height: var(--size-touch); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); font: 700 14px/20px var(--font-sans); cursor: pointer; background: var(--surface-raised); color: var(--ink); box-shadow: 0 0 0 1px var(--line), var(--shadow-2); transition: background-color 0.15s; }
+.ds-chip:hover { background: color-mix(in srgb, var(--ink) 6%, var(--surface-raised)); }
+.ds-chip--grade { padding-left: var(--space-3); }
+.ds-chip--compact { padding: 0 var(--space-3); }
+.ds-chip.is-active { background: var(--ink); color: var(--surface); }
+.ds-chip.ds-tone-a, .ds-chip.ds-tone-a:hover { background: var(--grade-a); color: var(--on-dark); }
+.ds-chip.ds-tone-b, .ds-chip.ds-tone-b:hover { background: var(--grade-b); color: var(--on-light); }
+.ds-chip.ds-tone-c, .ds-chip.ds-tone-c:hover { background: var(--grade-c); color: var(--on-dark); }
+.ds-chip.ds-tone-f, .ds-chip.ds-tone-f:hover { background: var(--grade-f); color: var(--on-dark); }
+.ds-chip[aria-pressed="true"] { box-shadow: var(--shadow-2); }
+.ds-chip__tile { width: var(--size-chip-tile); height: var(--size-chip-tile); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 15px; }
+@media (min-width: 768px) and (pointer: fine) { .ds-chip { height: var(--size-control); } }
+
+/* RestaurantRow */
+.ds-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 72px; padding: var(--space-3) var(--space-4); border: 0; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; transition: background-color 0.15s; }
+.ds-row:hover, .ds-row.is-selected { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); }
+.ds-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ds-row__name { font: 700 16px/24px var(--font-display); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-row__address { font: 500 14px/20px var(--font-sans); color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
+.ds-row__date { font: 600 12px/16px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+/* CardHeader. Everything on it is the grade's own ink at full strength;
+   pills and buttons are a glass of that ink's opposite. */
+.ds-hero { position: relative; overflow: hidden; padding: var(--space-4) var(--space-5) calc(var(--space-10) + var(--space-4)); border-radius: var(--radius-2xl) var(--radius-2xl) 0 0; }
+.ds-hero__mark { position: absolute; right: -16px; top: -44px; font: 800 224px/1 var(--font-display); opacity: 0.12; pointer-events: none; user-select: none; }
+.ds-glass { display: inline-flex; align-items: center; gap: var(--space-2); border: 0; border-radius: var(--radius-pill); color: inherit; font: 700 14px/20px var(--font-sans); background: rgba(0, 0, 0, 0.22); }
+.ds-tone-b .ds-glass { background: rgba(255, 255, 255, 0.45); }
+.ds-hero__buttons { position: absolute; top: var(--space-4); right: var(--space-4); z-index: 1; display: flex; gap: var(--space-2); }
+.ds-glass--btn { height: var(--size-touch); padding: 0 var(--space-4); cursor: pointer; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.ds-glass--round { width: var(--size-touch); padding: 0; justify-content: center; }
+.ds-hero__row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--size-touch); padding-right: 156px; }
+.ds-hero--bare .ds-hero__row { padding-right: 0; }
+/* Under 480px Alert and Share are icons alone, so the grade pill keeps its room. */
+.ds-glass--btn .ds-label { display: none; }
+.ds-glass--btn:not(.ds-glass--round) { width: var(--size-touch); padding: 0; justify-content: center; }
+@media (min-width: 480px) {
+  .ds-glass--btn .ds-label { display: inline; }
+  .ds-glass--btn:not(.ds-glass--round) { width: auto; padding: 0 var(--space-4); }
+  .ds-hero__row { padding-right: 264px; }
+}
+.ds-hero__pill { height: 32px; padding: 0 var(--space-3) 0 var(--space-1); }
+.ds-hero__disc { width: var(--size-chip-tile); height: var(--size-chip-tile); border-radius: var(--radius-pill); display: flex; align-items: center; justify-content: center; font-size: 15px; }
+.ds-hero__tag { height: 32px; padding: 0 var(--space-3); }
+.ds-hero__name { position: relative; margin: var(--space-3) 0 var(--space-2); font: 800 28px/32px var(--font-display); letter-spacing: -0.02em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 768px) { .ds-hero__name { font-size: 32px; line-height: 36px; } }
+.ds-hero__line { position: relative; display: block; margin: 0; font: 600 14px/20px var(--font-sans); color: inherit; font-variant-numeric: tabular-nums; }
+.ds-hero__address { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-hero__address:hover { text-decoration-color: currentColor; }
+/* What follows the header is pulled up over it, so it must be opaque. */
+.ds-overlap { position: relative; margin-top: calc(-1 * var(--space-10)); padding: 0 var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+
+/* Note: about the source, not the restaurant. Neutral on purpose (yellow
+   and orange are grades), and opaque because it can sit on the header. */
+.ds-note { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-raised); box-shadow: 0 0 0 1px var(--line), var(--shadow-1); }
+.ds-note .ds-icon { color: var(--ink-muted); }
+.ds-note__text { margin: 0; font: 500 14px/20px var(--font-sans); color: var(--ink); }
+
+/* Panel */
+.ds-panel { border-radius: var(--radius-xl); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-1); padding: var(--space-4); }
+@media (min-width: 768px) { .ds-panel { padding: var(--space-5); } }
+.ds-panel__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.ds-panel__title { margin: 0; font: 700 20px/28px var(--font-display); letter-spacing: -0.01em; color: var(--ink); }
+.ds-panel__aside { flex-shrink: 0; font: 500 14px/20px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+/* IssueTile: the icon and the words say which kind; color stays with grades. */
+.ds-issue-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.ds-issue { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-3); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--ink) 6%, var(--surface)); }
+.ds-issue__icon { color: var(--ink); }
+.ds-issue__text { min-width: 0; }
+.ds-issue__label { font: 700 14px/20px var(--font-sans); color: var(--ink); }
+.ds-issue__hint { font: 600 12px/16px var(--font-sans); color: var(--ink-muted); }
+
+/* SeverityTag */
+.ds-sev { display: inline-block; flex-shrink: 0; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); font: 700 11px/16px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; }
+.ds-sev--serious { color: var(--on-dark); background: var(--grade-f); }
+.ds-sev--moderate { color: var(--on-dark); background: var(--grade-c); }
+.ds-sev--minor { color: var(--ink-muted); background: color-mix(in srgb, var(--ink) 6%, var(--surface)); }
+
+/* FindingRow */
+.ds-findings { margin-top: var(--space-2); }
+.ds-finding { border-top: 1px solid var(--line); }
+.ds-finding:first-child { border-top: 0; }
+.ds-finding__row { display: flex; align-items: flex-start; gap: var(--space-3); width: 100%; min-height: var(--size-touch); padding: var(--space-3) 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.ds-finding__title { flex: 1; min-width: 0; font: 600 16px/24px var(--font-sans); }
+.ds-finding__chev { margin-top: 2px; color: var(--ink-muted); transition: transform 0.15s; }
+.ds-finding__chev.is-open { transform: rotate(180deg); }
+.ds-finding__detail { margin-bottom: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); font: 400 14px/20px var(--font-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ds-finding__source { display: block; margin-bottom: var(--space-1); font: 700 11px/16px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
+
+/* VisitBars: every bar at full color; the shown one is ringed and its date goes bold. */
+.ds-bars { display: flex; align-items: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
+.ds-bars__col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: var(--space-1) 0 0; border: 0; border-radius: var(--radius-md); background: none; font: inherit; cursor: pointer; }
+.ds-bars__bar { width: 100%; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-size: 15px; transition: box-shadow 0.15s; }
+.ds-bars__col.is-on .ds-bars__bar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.ds-bars__month { margin-top: var(--space-2); font: 600 12px/16px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.ds-bars__col.is-on .ds-bars__month { font-weight: 800; color: var(--ink); }
+.ds-bars__year { font: 600 12px/16px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.ds-bars__year.is-hidden { visibility: hidden; }
+
+/* MapPin */
+.ds-pin { display: block; overflow: visible; filter: drop-shadow(var(--shadow-marker)); }
+.ds-pin__disc { stroke: var(--on-dark); stroke-width: 2; }
+.ds-pin__halo { fill: var(--brand); fill-opacity: 0.3; stroke: var(--brand); stroke-width: 2; }
+.ds-pin__letter { font-family: var(--font-display); font-weight: 800; }
+.ds-pin--a .ds-pin__disc { fill: var(--grade-a); }
+.ds-pin--a .ds-pin__letter { fill: var(--on-dark); }
+.ds-pin--b .ds-pin__disc { fill: var(--grade-b); }
+.ds-pin--b .ds-pin__letter { fill: var(--on-light); }
+.ds-pin--c .ds-pin__disc { fill: var(--grade-c); }
+.ds-pin--c .ds-pin__letter { fill: var(--on-dark); }
+.ds-pin--f .ds-pin__disc { fill: var(--grade-f); }
+.ds-pin--f .ds-pin__letter { fill: var(--on-dark); }
+.ds-pin--unrated .ds-pin__disc { fill: var(--grade-unrated); }
+.ds-pin--unrated .ds-pin__letter { fill: var(--on-dark); }
+
+/* MapDonut */
+.ds-donut { display: block; filter: drop-shadow(var(--shadow-marker)); }
+.ds-donut__a { fill: var(--grade-a); }
+.ds-donut__b { fill: var(--grade-b); }
+.ds-donut__c { fill: var(--grade-c); }
+.ds-donut__f { fill: var(--grade-f); }
+.ds-donut__unrated { fill: var(--grade-unrated); }
+.ds-donut__center { fill: var(--surface-raised); }
+.ds-donut__count { font-family: var(--font-sans); font-weight: 700; fill: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-btn, .ds-chip, .ds-row, .ds-finding__chev, .ds-bars__bar { transition: none; }
+}

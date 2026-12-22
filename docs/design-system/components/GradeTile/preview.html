@@ -1,0 +1,12 @@
+<!-- @dsCard group="Grades" height=112 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>GradeTile</title></head>
+<body>
+<div id="root" class="ds-stage"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment, null, ['A','B','C','F',null].map(function (g, i) { return h(D.GradeTile, { key: 's' + i, grade: g, size: 'sm' }); }), ['A','B','C','F'].map(function (g) { return h(D.GradeTile, { key: 'm' + g, grade: g }); })));
+</script>
+</body>
+</html>
