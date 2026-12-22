@@ -1,0 +1,75 @@
+name: Send grade alerts
+
+# Sends the e-mails of DineScores' grade alerts (functions/_lib/alerts.js):
+# each call of POST /api/alerts/dispatch reads the confirmed follows whose
+# restaurant's grade changed and sends one e-mail per address from
+# Cloudflare, so no address, name or token ever reaches this run or its log
+# (the repository is public). The call is authenticated with a GitHub OIDC
+# token this job mints (audience dinescores-alerts, checked by
+# functions/_lib/github_oidc.js): nothing to configure. The function answers
+# counts only, and the loop stops when nothing is due or the day's cap
+# (ALERT_EMAIL_DAILY_MAX, a Pages variable, default 300) is reached.
+#
+# Runs after every data refresh, Orange County poll and seed load, and once a
+# day. The dispatch's reads are a small table plus a primary-key lookup per
+# follow, but it waits out a traffic spike like every job on D1.
+
+on:
+  workflow_run:
+    workflows: ['Refresh DineScores Data', 'Poll Orange County (daily)', 'Load D1 seeds']
+    types: [completed]
+  schedule:
+    - cron: '41 16 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: send-alerts
+  cancel-in-progress: false
+
+jobs:
+  spike-guard:
+    uses: ./.github/workflows/spike-guard.yml
+    secrets: inherit
+
+  send:
+    needs: spike-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # the OIDC token /api/alerts/dispatch accepts
+    steps:
+      - name: Send the e-mails due
+        env:
+          DISPATCH_URL: https://dinescores.com/api/alerts/dispatch
+        run: |
+          set -euo pipefail
+          total=0
+          for i in $(seq 1 40); do
+            token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=dinescores-alerts" \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
+            echo "::add-mask::$token"
+            out=$(curl -sS -X POST -H "X-Alerts-Token: $token" -w '\n%{http_code}' "$DISPATCH_URL" || true)
+            code=$(printf '%s' "$out" | tail -n 1)
+            body=$(printf '%s' "$out" | sed '$d')
+            # counts only: {"addresses":..,"sent":..,"changes":..,"remaining":..}
+            echo "call $i: HTTP $code $body"
+            if [ "$code" != "200" ]; then
+              echo "::warning::The alert dispatch answered HTTP $code"
+              break
+            fi
+            read -r sent remaining stop < <(printf '%s' "$body" | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)
+          stop = 1 if (d.get("capped") or d.get("off")) else 0
+          print(int(d.get("sent", 0)), int(d.get("remaining", 0)), stop)')
+            total=$((total + sent))
+            if [ "$stop" = "1" ] || [ "$remaining" = "0" ]; then
+              break
+            fi
+          done
+          echo "Grade alert e-mails sent: $total" >> "$GITHUB_STEP_SUMMARY"

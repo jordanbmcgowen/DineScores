@@ -34,6 +34,8 @@ import {
   statePath, cityPath, gradeBadge, formatDate, renderPage, withAnalytics,
   evAttrs, restaurantEvParams,
 } from '../../functions/_lib/seo.js';
+import { closuresPath, WINDOW_DAYS } from '../../functions/_lib/closures.js';
+import { ALERTS_PAGE_BODY } from '../../functions/_lib/alerts_ui.js';
 import { contactFormHtml, CONTACT_SCRIPT } from '../../functions/_lib/contact.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
 
@@ -240,6 +242,17 @@ const FAQ_HTML = `
 <p><strong>Where does the data come from?</strong> Official inspection records published by the local health department, linked from every restaurant's page.</p>
 <p><strong>How current is it?</strong> DineScores refreshes every week. Some departments post their reports days or weeks after the visit.</p>`;
 
+/**
+ * Whether the city's sample holds a C or an F inspected in the last
+ * WINDOW_DAYS days: its closures page (functions/closures) then has
+ * something on it, so the city page links it. The sample keeps each city's
+ * newest records, so a recent low grade is in it.
+ */
+export function recentLows(city, generated) {
+  const since = new Date(new Date(`${generated}T00:00:00Z`).getTime() - WINDOW_DAYS * 86400000).toISOString().slice(0, 10);
+  return city.records.some(r => (r.vg === 'C' || r.vg === 'F') && String(r.d || '') >= since);
+}
+
 function cityPage(city, generated) {
   const { name, state, records } = city;
   const sn = stateName(state);
@@ -264,6 +277,7 @@ function cityPage(city, generated) {
 <div class="card">
 <p>DineScores has ${total} recently inspected restaurants in ${esc(name)}, ${esc(sn)}, inspected between ${esc(formatDate(oldest))} and ${esc(formatDate(city.latest))}. ${counts.A} (${pct(counts.A, total)}%) earned an A, ${counts.B + counts.C} (${pct(counts.B + counts.C, total)}%) a B or C, and ${counts.F} (${pct(counts.F, total)}%) an F.</p>
 <p><a href="/"${evAttrs('open_map', { via: 'city_page' })}>Open the map</a> to see every ${esc(name)} restaurant, including older inspections, and filter by grade.</p>
+${recentLows(city, generated) ? `<p><a href="${esc(closuresPath(state, city.slug))}"${evAttrs('open_closures', { via: 'city_page', city: name, state })}>Restaurants closed or graded C or F in ${esc(name)} in the last ${WINDOW_DAYS} days</a></p>` : ''}
 </div>
 <h2>Lowest recent scores in ${esc(name)}</h2>
 ${rowsTable(lowest, { via: 'city_lowest' })}
@@ -312,6 +326,7 @@ function statePage(state, cities, generated) {
   const body = `
 <h1>${esc(sn)} restaurant health inspections</h1>
 <p class="mut">Updated ${esc(formatDate(generated))} &middot; ${total} recently inspected restaurants in ${list.length} cities and towns</p>
+<p><a href="${esc(closuresPath(state))}"${evAttrs('open_closures', { via: 'state_page', state })}>Recent restaurant closures and low grades in ${esc(sn)}</a></p>
 <h2>Largest cities</h2>
 <ul class="cols">${big.map(c => `<li><a href="${esc(cityPath(state, c.slug))}">${esc(c.name)}</a> <span class="mut">(${c.records.length})</span></li>`).join('')}</ul>
 <h2>All ${esc(sn)} cities and towns</h2>
@@ -339,6 +354,7 @@ function indexPage(states, generated, total, dbTotal = 0) {
   const body = `
 <h1>Restaurant health inspections by state and city</h1>
 <p class="mut">Updated ${esc(formatDate(generated))} &middot; ${total} recently inspected restaurants listed here, and ${aboutCount(dbTotal)} locations on the map</p>
+<p><a href="/closures/"${evAttrs('open_closures', { via: 'inspections_page' })}>Restaurant closures and failed inspections in the last ${WINDOW_DAYS} days</a></p>
 <h2>States</h2>
 <ul class="cols">${codes.map(st => `<li><a href="${esc(statePath(st))}">${esc(stateName(st))}</a> <span class="mut">(${states.get(st).size} cities)</span></li>`).join('')}</ul>
 <h2>Popular cities</h2>
@@ -538,14 +554,15 @@ function privacyPage(generated) {
   const body = `
 <h1>Privacy policy</h1>
 <p class="mut">Updated ${esc(formatDate(generated))}</p>
-<p>DineScores publishes restaurant health inspection results from official public records. It has no accounts, no sign-in and no advertising.</p>
+<p>DineScores publishes restaurant health inspection results from official public records. It has no accounts, no sign-in and no advertising. The only personal information it keeps is what you choose to send: a contact form message, or the email address you give for grade alerts.</p>
 <h2>What we collect</h2>
 <ul>
 <li><strong>Your location on the map.</strong> If you allow location, or tap the location button or "Low scores near me", your device's position stays in your browser: centring the map, sorting by distance and finding nearby low grades all happen there. To load the restaurants around you or around the part of the map you are looking at, the map asks our server for an area rounded out to a fixed grid at least about 3 miles (5 km) across, so a request shows roughly which part of town is on the map, never your position. Your position is never stored, and it is never sent to us or to Google Analytics.</li>
 <li><strong>What the map remembers in your tab.</strong> So that going back from a restaurant, or reloading the page, returns you to where you were, the map keeps the part of the map on screen, your filters and search, the sort order and the restaurant you had open in your browser's session storage for this tab. It never leaves your device, is never sent to us or to Google Analytics, is forgotten after 30 minutes and is deleted when you close the tab. If the map was centred on you, the saved view shows roughly where you were, so it stays on your device like your position does.</li>
-<li><strong>How the site is used (Google Analytics).</strong> On dinescores.com we use Google Analytics 4 to count visits and see which features people use. It sets first-party cookies (named <code>_ga</code>) to tell return visits from new ones and records pages viewed, your approximate city or region (worked out by Google from your IP address, which Google Analytics does not store), device and browser type, and how you arrived. We also record actions on the map: searches, the area you pick, grade and issue filters, turning "Low scores near me" on or off, whether the map could find your location (never the location itself), opening a restaurant, its full report or one of its past inspections, sorting, switching light or dark mode, and taps on share, directions or the official record. When you send the contact form we record that a message was sent and its topic, never what it says. On the restaurant, city and state pages we record clicks on a restaurant, on "Open the map" and on the official inspection report. A restaurant action records only the restaurant's public name, grade, city and state. A search is recorded only when it looks like a restaurant, food or place name: anything containing an email address, a phone number or a street address is dropped before it leaves your browser. Google signals and ad personalisation are turned off, and the data is not used for advertising.</li>
+<li><strong>How the site is used (Google Analytics).</strong> On dinescores.com we use Google Analytics 4 to count visits and see which features people use. It sets first-party cookies (named <code>_ga</code>) to tell return visits from new ones and records pages viewed, your approximate city or region (worked out by Google from your IP address, which Google Analytics does not store), device and browser type, and how you arrived. We also record actions on the map: searches, the area you pick, grade and issue filters, turning "Low scores near me" on or off, whether the map could find your location (never the location itself), opening a restaurant, its full report or one of its past inspections, sorting, switching light or dark mode, and taps on share, directions or the official record. When you send the contact form we record that a message was sent and its topic, never what it says. When you follow a restaurant for grade alerts we record that you did and for which restaurant, never your email address. On the restaurant, city, state and closures pages we record clicks on a restaurant, on "Open the map", on the closures pages and on the official inspection report. A restaurant action records only the restaurant's public name, grade, city and state. A search is recorded only when it looks like a restaurant, food or place name: anything containing an email address, a phone number or a street address is dropped before it leaves your browser. Google signals and ad personalisation are turned off, and the data is not used for advertising.</li>
 <li><strong>Requests to the site, the API and the MCP server.</strong> Like any website, our host (Cloudflare) receives your IP address and the page or API request. We use the IP address only for a short time, in memory, to apply rate limits. We do not build profiles.</li>
 <li><strong>Messages you send us.</strong> The <a href="/contact/">contact form</a> stores what you type (your message, the topic, the restaurant and report link if you give them, and your email address only if you choose to add one), the page you sent it from and the time, and sends a copy of the same to our own inbox by email (through Cloudflare, which hosts the site). Your IP address is used for a minute, in memory, to stop floods of messages and is not stored with the message. Messages are read only to answer you and correct the data, are never shared or used for marketing, and are deleted within a year.</li>
+<li id="alerts"><strong>Grade alerts.</strong> If you ask to be emailed when a restaurant's grade changes, we store your email address, the restaurants you follow, the grade each had when we last wrote to you, and when you confirmed. They are used only to send the email that asks you to confirm and, once you have, one email when a followed restaurant's grade changes. The emails are sent through Cloudflare, which hosts the site. Your browser keeps the email address you typed and, once you confirm, your alerts link, so you can follow more places without confirming again; "Forget this browser" on your alerts page clears them. Every alert links to a page where you can stop one alert, or stop them all and delete your email at once, and mail apps' one-click unsubscribe does the same. A request nobody confirms is deleted after a week. Your email is never shared, sold or used for anything else, and your IP address is used for a minute, in memory, to stop floods of requests and is not stored.</li>
 <li><strong>What an AI assistant sends.</strong> When an assistant uses the DineScores MCP server, it sends the search you asked for (a restaurant name, a city, coordinates or an address). We do not receive your conversation, your name or your account.</li>
 </ul>
 <h2>Opting out of analytics</h2>
@@ -553,7 +570,7 @@ function privacyPage(generated) {
 <h2>Sharing</h2>
 <p>We do not sell personal information or share it for advertising. Google processes the analytics described above on our behalf under its own <a href="https://policies.google.com/privacy">privacy policy</a>. The map's background comes from OpenFreeMap, which, like any online map provider, receives requests for the map tiles on your screen. A street address sent to the nearby search is passed to the US Census Bureau's public geocoder to find its coordinates, and nothing else is sent with it.</p>
 <h2>Retention</h2>
-<p>Rate-limit counters last about a minute. Contact form messages are deleted from the site's database within a year. Cloudflare keeps standard request logs under its own policy. Google Analytics keeps event data for its default retention period (two months for detailed reports) and its <code>_ga</code> cookie lasts up to two years unless you clear it. Inspection records are public data and are kept as part of each restaurant's history.</p>
+<p>Rate-limit counters last about a minute. Contact form messages are deleted from the site's database within a year. Grade alert addresses are kept until you stop the alerts (unconfirmed ones are deleted after a week), and deleted at once when you do. Cloudflare keeps standard request logs under its own policy. Google Analytics keeps event data for its default retention period (two months for detailed reports) and its <code>_ga</code> cookie lasts up to two years unless you clear it. Inspection records are public data and are kept as part of each restaurant's history.</p>
 <h2>Restaurants</h2>
 <p>Inspection records come from health departments. If a record is wrong, the health department's report is the source of truth; <a href="/contact/?topic=grade">send us a message</a> with a link to that report and we will correct anything DineScores displayed in error.</p>
 <h2>Contact</h2>
@@ -561,6 +578,20 @@ function privacyPage(generated) {
   return renderPage({
     title, description, path: '/privacy/', body,
     breadcrumbs: [{ name: 'Home', path: '/' }, { name: 'Privacy', path: '/privacy/' }],
+  });
+}
+
+/**
+ * /alerts/: an address's grade alerts, read with the token in the URL
+ * fragment of the links in our e-mails (functions/_lib/alerts.js). noindex,
+ * kept out of robots.txt and built WITHOUT the analytics tag, so the page
+ * address with its fragment never reaches Google.
+ */
+function alertsPage() {
+  return renderPage({
+    title: 'Your grade alerts | DineScores',
+    description: 'Confirm, see and stop your DineScores grade alerts.',
+    path: '/alerts/', body: ALERTS_PAGE_BODY, noindex: true,
   });
 }
 
@@ -600,6 +631,8 @@ Disallow: /api/
 Disallow: /about/?
 Disallow: /contact/?
 Disallow: /contact?
+# Each visitor's own grade alerts page.
+Disallow: /alerts/
 
 # SEO tools that build link databases for marketers: they send no readers
 # (2026-12-11). Search engines and AI assistants stay welcome.
@@ -611,7 +644,7 @@ Sitemap: ${SITE}/sitemap.xml
 }
 
 function sitemapIndex(generated) {
-  const maps = ['/sitemap-pages.xml', ...RESTAURANT_SITEMAP_SHARDS.map(h => `/sitemaps/restaurants-${h}.xml`)];
+  const maps = ['/sitemap-pages.xml', '/sitemaps/closures.xml', ...RESTAURANT_SITEMAP_SHARDS.map(h => `/sitemaps/restaurants-${h}.xml`)];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${maps.map(p => `<sitemap><loc>${SITE}${p}</loc><lastmod>${generated}</lastmod></sitemap>`).join('\n')}
@@ -649,6 +682,7 @@ Grading: each inspection is scored 0 to 100 (the department's own score where pu
 
 - [How grades work](${SITE}/about/): method, sources, update schedule
 - [Browse by state and city](${SITE}/inspections/)
+- [Restaurant closures and low grades](${SITE}/closures/): restaurants closed or graded C or F in the last ${WINDOW_DAYS} days, by state and city
 - [Interactive map](${SITE}/): every restaurant, filterable by grade
 - [API and MCP server](${SITE}/developers/): free, read-only, no key
 - [Contact](${SITE}/contact/): questions or comments about a grade, or anything else
@@ -672,11 +706,15 @@ ${top.slice(0, 80).map(c => `- [${c.name}, ${c.state}](${SITE}${cityPath(c.state
 `;
 }
 
+// Built pages that never carry the analytics tag: /alerts/ reads a secret
+// from its URL fragment (alertsPage).
+const NO_ANALYTICS = new Set(['alerts/index.html']);
+
 function write(out, rel, content) {
   const file = path.join(out, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  // The GA tag (if the build has an id) goes on every HTML page
-  const body = rel.endsWith('.html') ? withAnalytics(content, process.env.VITE_GA_MEASUREMENT_ID) : content;
+  // The GA tag (if the build has an id) goes on every HTML page but those
+  const body = rel.endsWith('.html') && !NO_ANALYTICS.has(rel) ? withAnalytics(content, process.env.VITE_GA_MEASUREMENT_ID) : content;
   fs.writeFileSync(file, body);
 }
 
@@ -704,6 +742,7 @@ export function buildSeo({ dataFile, out, sizesFile, aliasesFile }) {
   write(out, 'developers/index.html', developersPage(generated));
   write(out, 'privacy/index.html', privacyPage(generated));
   write(out, 'contact/index.html', contactPage(generated));
+  write(out, 'alerts/index.html', alertsPage());
   write(out, '404.html', notFoundPage());
   write(out, 'robots.txt', robotsTxt());
   write(out, 'sitemap.xml', sitemapIndex(generated));

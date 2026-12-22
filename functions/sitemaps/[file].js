@@ -16,6 +16,7 @@
 import { edgeCached, retryRead, readDb } from '../api/_utils.js';
 import { SITE, esc, restaurantPath } from '../_lib/seo.js';
 import { thinSql } from '../_lib/thin_pages.js';
+import { closuresSitemap, readCityCounts, sinceDate, stateCities } from '../_lib/closures.js';
 
 const MAX_AGE = 86400;
 const MAX_URLS = 50000;
@@ -30,7 +31,8 @@ export function shardEnd(prefix) {
 
 const unavailable = () => new Response('Unavailable', { status: 503, headers: { 'Retry-After': '3600' } });
 
-export async function handleGet({ params, env }) {
+export async function handleGet({ params, env, request }) {
+  if (String(params.file || '') === 'closures.xml') return closuresMap(env, request);
   const m = String(params.file || '').match(/^restaurants-([0-9a-f]{1,2})\.xml$/);
   if (!m) return new Response('Not found', { status: 404 });
   if (!env.DB) return unavailable();
@@ -68,4 +70,30 @@ export function renderSitemap(rows) {
       return `<url><loc>${esc(SITE + restaurantPath(r.id, r.name))}</loc>${lastmod}</url>`;
     });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
+/**
+ * GET /sitemaps/closures.xml: the closures pages (functions/_lib/closures.js)
+ * with enough on them to be indexed: the country page, each state and each
+ * city with a page. One grouped read of the small recent_lows table.
+ */
+async function closuresMap(env, request) {
+  if (!env.DB) return unavailable();
+  const now = new Date();
+  let counts;
+  try {
+    counts = await retryRead(() => readCityCounts(readDb(env), sinceDate(now)));
+  } catch {
+    return unavailable();
+  }
+  const cities = {};
+  await Promise.all([...new Set(counts.map(r => String(r.state).toUpperCase()))].map(async st => {
+    cities[st] = (await stateCities(env, request, st)) || {};
+  }));
+  return new Response(closuresSitemap(counts, cities, now.toISOString().slice(0, 10)), {
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=21600',
+    },
+  });
 }

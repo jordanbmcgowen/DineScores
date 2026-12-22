@@ -513,7 +513,9 @@ await test('build: pages, robots, sitemaps and llms.txt from a data.js', () => {
   assert.ok(pages.includes('https://dinescores.com/inspections/tx/dallas/'));
   assert.ok(!pages.includes('/tiny/'));
   const index = fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8');
-  assert.equal((index.match(/<sitemap>/g) || []).length, 257);
+  // the page sitemap, the closures pages' and the 256 restaurant shards
+  assert.equal((index.match(/<sitemap>/g) || []).length, 258);
+  assert.ok(index.includes('<loc>https://dinescores.com/sitemaps/closures.xml</loc>'));
   assert.ok(index.includes('<loc>https://dinescores.com/sitemaps/restaurants-00.xml</loc>'));
   assert.ok(index.includes('<loc>https://dinescores.com/sitemaps/restaurants-ff.xml</loc>'));
   const robots = fs.readFileSync(path.join(out, 'robots.txt'), 'utf8');
