@@ -32,6 +32,15 @@ const ALLOWED_HOSTS = new Set([
   // Oklahoma State Department of Health's inspection search.
   'hhcwebfood.hhcorp.org',
   'www.phin.state.ok.us',
+  // Hosts that refused a cloud container (and some GitHub's runners) in the
+  // coverage survey, tried through the relay on 2026-12-22 (Jordan's ask):
+  // NE Tri-County WA's EnvisionConnect site, Franklin County OH's
+  // decadeonline pages, Buncombe County NC's Tyler site and Florida
+  // FDACS's food permit search.
+  'econline.netchd.org',
+  'www.decadeonline.com',
+  'buncombe-nc.healthinspections.us',
+  'foodpermit.fdacs.gov',
 ]);
 
 // The audience the pipeline asks for (RELAY_OIDC_AUDIENCE in
