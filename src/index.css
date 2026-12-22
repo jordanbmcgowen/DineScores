@@ -1,3 +1,5 @@
+@import './tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -17,7 +19,7 @@ body,
 }
 
 body {
-  @apply font-sans antialiased text-slate-900 dark:text-slate-100 bg-slate-100 dark:bg-slate-950;
+  @apply font-sans antialiased text-ink bg-page;
 }
 
 /* Thin, unobtrusive scrollbars */
@@ -29,7 +31,7 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  @apply bg-slate-300 dark:bg-slate-600 rounded-full;
+  @apply bg-ink-muted/40 rounded-full;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -93,11 +95,11 @@ html.dark .maplibregl-ctrl-group {
   }
 }
 .maplibregl-ctrl-attrib {
-  font-size: 10px;
-  @apply !bg-white/70 dark:!bg-slate-900/70 dark:!text-slate-400;
+  font-size: 11px;
+  @apply !bg-surface/70 !text-ink-muted;
 }
 .maplibregl-ctrl-attrib a {
-  @apply dark:!text-slate-400;
+  @apply !text-ink-muted;
 }
 
 /* The you-are-here dot (custom marker in RestaurantMap): blue core, white
@@ -110,10 +112,10 @@ html.dark .maplibregl-ctrl-group {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #3b82f6;
-  border: 2.5px solid #fff;
+  background: var(--location);
+  border: 2.5px solid var(--on-dark);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 4px rgb(0 0 0 / 0.35),
-    0 0 0 9px rgb(59 130 246 / 0.18);
+    0 0 0 9px rgb(var(--location-rgb) / 0.18);
   pointer-events: none; /* never intercept taps on markers underneath */
   z-index: 2; /* above the donut cluster markers added after it */
 }
@@ -127,7 +129,7 @@ html.dark .maplibregl-ctrl-group {
     left: 0;
     right: 0;
     z-index: 30;
-    border-radius: 28px 28px 0 0;
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
     transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
     max-height: 78dvh;
     height: 78dvh;

@@ -1,59 +1,72 @@
 import React from 'react';
 import { displayLetterStyle } from '../letterCentering.js';
 import { GRADE_LABELS, UNRATED_LABEL } from '../gradeLabels.js';
+import { gradeFill, gradeInk, GRADE_UNRATED_FILL } from '../designTokens.js';
 
 /**
  * Grade display vocabulary, used consistently across map, cards, and modal.
  * Grades are STATUS colors and are never shown by color alone — the letter
  * (and usually a label) always accompanies the color.
  */
+// One fill per grade, everywhere it shows (pin, donut, tile, chip, bar, card
+// header), and the one text color that reads on it: white on A, C and F,
+// dark on B, the one yellow (brand book, docs/design-system/, 2026-12-22;
+// until then the card header was a shade deeper than the tiles, and each
+// grade had a pale "soft" tint too). The colors are the design tokens
+// (src/tokens.css, Tailwind's `grade-*`); the map's canvas reads the same
+// values from src/designTokens.js. `inverse` is the pair turned inside out,
+// for a letter disc that sits ON its grade's fill (the card header's pill,
+// a pressed chip's tile).
 export const GRADE_META = {
   A: {
     label: GRADE_LABELS.A,
-    // Full-bleed header of the restaurant card; a shade deeper at night.
-    // emerald-600 by day since 2026-12-22 (owner): white text on the
-    // brighter 500 read at 2.5:1, hard in sunlight; now 3.8:1.
-    hero: 'bg-emerald-600 text-white dark:bg-emerald-700',
-    tile: 'bg-emerald-500 text-white',
-    soft: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-400/20',
-    dot: '#10b981',
+    hero: 'bg-grade-a text-on-dark',
+    tile: 'bg-grade-a text-on-dark',
+    inverse: 'bg-on-dark text-grade-a',
+    dot: gradeFill('A'),
+    ink: gradeInk('A'),
   },
   // B and C used to share one amber and one label, so an 89 looked exactly
-  // like a 70. Each letter now has its own color and word (the words live in
-  // src/gradeLabels.js). The yellow tile carries dark text (white on yellow
-  // is unreadable).
+  // like a 70. Each letter has its own color and word (the words live in
+  // src/gradeLabels.js). No yellow can carry white text and still be
+  // yellow, so B takes dark text.
   B: {
     label: GRADE_LABELS.B,
-    hero: 'bg-yellow-400 text-slate-900 dark:bg-yellow-500',
-    tile: 'bg-yellow-400 text-slate-900',
-    soft: 'bg-yellow-50 text-yellow-800 ring-yellow-600/30 dark:bg-yellow-400/10 dark:text-yellow-300 dark:ring-yellow-300/20',
-    dot: '#facc15',
-    ink: '#1e293b',
+    hero: 'bg-grade-b text-on-light',
+    tile: 'bg-grade-b text-on-light',
+    inverse: 'bg-on-light text-grade-b',
+    dot: gradeFill('B'),
+    ink: gradeInk('B'),
+    light: true,
   },
+  // A bright orange that stays clearly apart from the F red, with white
+  // text (owner, 2026-12-22: a darker orange read as "too close to the
+  // red", and dark text on orange was turned down).
   C: {
     label: GRADE_LABELS.C,
-    // One shade deeper than the tiles, day and night (2026-12-22, owner):
-    // white text on orange-500 read at 2.8:1
-    hero: 'bg-orange-600 text-white dark:bg-orange-700',
-    tile: 'bg-orange-500 text-white',
-    soft: 'bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-400 dark:ring-orange-400/20',
-    dot: '#f97316',
+    hero: 'bg-grade-c text-on-dark',
+    tile: 'bg-grade-c text-on-dark',
+    inverse: 'bg-on-dark text-grade-c',
+    dot: gradeFill('C'),
+    ink: gradeInk('C'),
   },
   F: {
     label: GRADE_LABELS.F,
-    hero: 'bg-red-500 text-white dark:bg-red-700',
-    tile: 'bg-red-500 text-white',
-    soft: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-500/10 dark:text-red-400 dark:ring-red-400/20',
-    dot: '#ef4444',
+    hero: 'bg-grade-f text-on-dark',
+    tile: 'bg-grade-f text-on-dark',
+    inverse: 'bg-on-dark text-grade-f',
+    dot: gradeFill('F'),
+    ink: gradeInk('F'),
   },
 };
 
 const FALLBACK = {
   label: UNRATED_LABEL,
-  hero: 'bg-slate-500 text-white dark:bg-slate-700',
-  tile: 'bg-slate-400 text-white',
-  soft: 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-500/10 dark:text-slate-400 dark:ring-slate-400/20',
-  dot: '#94a3b8',
+  hero: 'bg-grade-unrated text-on-dark',
+  tile: 'bg-grade-unrated text-on-dark',
+  inverse: 'bg-on-dark text-grade-unrated',
+  dot: GRADE_UNRATED_FILL,
+  ink: gradeInk(null),
 };
 
 export function gradeMeta(grade) {
@@ -88,11 +101,11 @@ export default function GradeBadge({ grade, size = 'md' }) {
   // The letter fills about 60% of the tile: at 24 px in a 48 px tile it read
   // small and lost in the list (owner, 2026-12-15).
   const dims = size === 'sm'
-    ? { box: 'w-12 h-12 rounded-2xl', letter: 'text-[30px]' }
+    ? { box: 'w-12 h-12 rounded-xl', letter: 'text-[30px]' }
     : { box: 'w-16 h-16 rounded-2xl', letter: 'text-[40px]' };
 
   return (
-    <div className={`flex items-center justify-center shrink-0 ${dims.box} ${meta.tile} shadow-sm`}>
+    <div className={`flex items-center justify-center shrink-0 ${dims.box} ${meta.tile} shadow-1`}>
       <GradeLetter grade={grade} className={`font-display font-extrabold leading-none ${dims.letter}`} />
     </div>
   );

@@ -3,6 +3,7 @@ import { reopenedLabel } from '../reopened.js';
 import maplibregl from 'maplibre-gl';
 import { gradeMeta } from './GradeBadge.jsx';
 import { GRADE_LABELS } from '../gradeLabels.js';
+import { LIGHT as TOKENS, tokenColor, gradeFill, GRADE_UNRATED_FILL } from '../designTokens.js';
 import { inkMetrics, opticalShift, opticalWeightFor } from '../letterCentering.js';
 import LocateControl, { LOCATE_ZOOM, PHONE_LOCATE_ZOOM, openZoom, isPhoneWidth } from '../locateControl.js';
 import { nextDensity } from '../pinDensity.js';
@@ -19,16 +20,20 @@ function basemapStyle(dark) {
 
 // Label/halo colors for the restaurant-name text, per theme
 const NAME_COLORS = {
-  light: { text: '#334155', halo: '#ffffff' },
-  dark: { text: '#e2e8f0', halo: '#0f172a' },
+  light: { text: tokenColor('ink-muted'), halo: tokenColor('surface') },
+  dark: { text: tokenColor('ink', true), halo: tokenColor('surface', true) },
 };
 
-// Cluster ring segments, one per grade in the colors of GRADE_META. The keys
+// Cluster ring segments, one per grade, in the grade's one color (the design
+// tokens, src/designTokens.js: the same fill as the pins and tiles). The keys
 // are internal names (safe = A, good = B, caution = C, avoid = F) kept from
 // the first grade words; mapCells.js and the cluster properties share them.
 // What a reader sees or hears is the word in src/gradeLabels.js.
-const DONUT_COLORS = { safe: '#10b981', good: '#facc15', caution: '#f97316', avoid: '#ef4444', unrated: '#94a3b8' };
+const DONUT_COLORS = { safe: gradeFill('A'), good: gradeFill('B'), caution: gradeFill('C'), avoid: gradeFill('F'), unrated: GRADE_UNRATED_FILL };
 const DONUT_KEYS = ['safe', 'good', 'caution', 'avoid'];
+// The count in a donut's middle, in the display face (single quotes: it sits
+// inside a style attribute)
+const DONUT_FONT = "'Bricolage Grotesque Variable', system-ui, sans-serif";
 
 // Clustering runs all the way to max zoom: restaurants stacked at one
 // street address (casinos, food halls) stay a counted donut forever instead
@@ -59,6 +64,39 @@ const LETTER_BASE = 24; // logical px of the letter glyph box at icon-size 1
                         // (kept tight around the glyph — the box doubles as
                         // the letter's collision footprint)
 
+// The capital's height at icon-size 1 (letterSizeExpr scales it to 0.625 of
+// the disc's width), and the font that draws it.
+const LETTER_CAP = 18;
+const LETTER_FONT = '"Bricolage Grotesque Variable", system-ui, -apple-system, sans-serif';
+
+// Rows of a canvas that hold ink (alpha at least half): a drawn glyph's height
+function inkHeight(rgba, width, height) {
+  let y0 = -1;
+  let y1 = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (rgba[(y * width + x) * 4 + 3] >= 128) {
+        if (y0 < 0) y0 = y;
+        y1 = y;
+        break;
+      }
+    }
+  }
+  return y0 < 0 ? 0 : y1 - y0 + 1;
+}
+
+// The pins' letters are drawn once, when the map loads, which can be before
+// the display font has arrived: draw them again in it once it has.
+function refreshLetterIcons(map) {
+  if (typeof document === 'undefined' || !document.fonts || !document.fonts.load) return;
+  document.fonts.load(`800 26px ${LETTER_FONT.split(',')[0]}`, GRADE_LETTERS.join('')).then(() => {
+    for (const letter of GRADE_LETTERS) {
+      if (!map.hasImage || !map.hasImage(`letter-${letter}`)) return;
+      map.updateImage(`letter-${letter}`, makeLetterIcon(letter).data);
+    }
+  }).catch(() => {});
+}
+
 function makeLetterIcon(letter) {
   // Drawn at 6 canvas px per logical px (it was 3): MapLibre scales the
   // icon up to fill the disc (icon-size reaches ~1.9), and at 3 the letters
@@ -71,10 +109,21 @@ function makeLetterIcon(letter) {
   canvas.height = s;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   // White on every disc but B's yellow, which needs dark ink to be read.
-  ctx.fillStyle = gradeMeta(letter).ink || '#ffffff';
-  ctx.font = `900 ${26 * pr}px system-ui, -apple-system, sans-serif`;
+  ctx.fillStyle = gradeMeta(letter).ink || TOKENS['on-dark'];
+  // The brand's display face, as on the tiles and the card (brand book,
+  // 2026-12-22; until then each device drew the letter in its own system
+  // font). Sized by measuring: the capital is LETTER_CAP logical px tall
+  // whatever font ends up drawing it (the system font stands in until
+  // Bricolage has loaded, see refreshLetterIcons).
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  const probe = 26 * pr;
+  ctx.font = `800 ${probe}px ${LETTER_FONT}`;
+  ctx.fillText('H', s / 2, s / 2);
+  const cap = inkHeight(ctx.getImageData(0, 0, s, s).data, s, s);
+  ctx.clearRect(0, 0, s, s);
+  const fontPx = cap ? probe * (LETTER_CAP * pr) / cap : probe;
+  ctx.font = `800 ${fontPx}px ${LETTER_FONT}`;
   // Draw, read where the ink landed, move it so the letter is centred by eye
   // (src/letterCentering.js), and check again: text snaps to whole pixels
   // vertically, so one correction can land half a pixel off. The device's
@@ -120,9 +169,9 @@ function circleRadiusExpr(density) {
 }
 
 function letterSizeExpr(density) {
-  // Glyph cap height is ~18 logical px at icon-size 1 (26px font, 900 weight)
+  // The capital is LETTER_CAP (18) logical px tall at icon-size 1
   return ['interpolate', ['linear'], ['zoom'],
-    ...RADIUS_STOPS.flatMap(([z, r]) => [z, (r * density * 1.25) / 18])];
+    ...RADIUS_STOPS.flatMap(([z, r]) => [z, (r * density * 1.25) / LETTER_CAP])];
 }
 
 const NAME_TEXT_SIZE = 11.5;
@@ -248,13 +297,13 @@ function createDonutChart(props, dark, minR) {
     html += donutSegment(offset / total, (offset + counts[key]) / total, r, r0, DONUT_COLORS[key]);
     offset += counts[key];
   }
-  const centerBg = dark ? '#1e293b' : '#ffffff';
-  const centerFg = dark ? '#f1f5f9' : '#0f172a';
+  const centerBg = tokenColor('surface-raised', dark);
+  const centerFg = tokenColor('ink', dark);
   const label = total >= 10000 ? `${Math.round(total / 1000)}k`
     : total >= 1000 ? `${(total / 1000).toFixed(1)}k` : String(total);
   html += `<circle cx="${r}" cy="${r}" r="${r0}" fill="${centerBg}"/>` +
     `<text x="${r}" y="${r}" text-anchor="middle" dominant-baseline="central" ` +
-    `style="font: 700 ${r >= 26 ? 13 : 12}px system-ui, sans-serif; fill:${centerFg};">${label}</text></svg>`;
+    `style="font: 800 ${r >= 26 ? 14 : 12}px ${DONUT_FONT}; fill:${centerFg};">${label}</text></svg>`;
 
   const el = document.createElement('div');
   el.innerHTML = html;
@@ -499,6 +548,7 @@ export default function RestaurantMap({
       const { data, pixelRatio } = makeLetterIcon(letter);
       map.addImage(`letter-${letter}`, data, { pixelRatio });
     }
+    refreshLetterIcons(map);
 
     map.addSource('restaurants', {
       type: 'geojson',
@@ -541,9 +591,9 @@ export default function RestaurantMap({
       filter: ['==', ['get', 'id'], '___none'],
       paint: {
         'circle-radius': haloRadiusExpr(densityRef.current),
-        'circle-color': '#0d9488',
+        'circle-color': TOKENS.brand,
         'circle-opacity': 0.30,
-        'circle-stroke-color': '#0d9488',
+        'circle-stroke-color': TOKENS.brand,
         'circle-stroke-width': 2,
         'circle-stroke-opacity': 0.65,
       },
@@ -566,7 +616,7 @@ export default function RestaurantMap({
         'circle-color': ['get', 'color'],
         'circle-radius': circleRadiusExpr(densityRef.current),
         'circle-stroke-width': 2,
-        'circle-stroke-color': '#ffffff',
+        'circle-stroke-color': TOKENS['on-dark'],
       },
     });
     const names = NAME_COLORS[darkRef.current ? 'dark' : 'light'];

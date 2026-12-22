@@ -340,7 +340,7 @@ const FOOT_TEXT = 'DineScores shows restaurant grades from official health depar
 
 function wrapHtml(inner) {
   return '<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:15px;line-height:1.55;color:#0f172a;max-width:560px">'
-    + inner + `<p style="font-size:12px;color:#64748b;margin-top:24px">${esc(FOOT_TEXT)}</p></div>`;
+    + inner + `<p style="font-size:12px;color:#475569;margin-top:24px">${esc(FOOT_TEXT)}</p></div>`;
 }
 
 const placeLine = p => [p.city, p.state].filter(Boolean).join(', ');
@@ -367,7 +367,7 @@ export function buildConfirmEmail({ email, token, places, areas = [], already = 
         + `To see or stop your alerts, or to follow more places from this browser without confirming each one, open:\n${manage}\n\n`
         + "If that wasn't you, you can ignore this email.\n\n" + FOOT_TEXT + '\n',
       html: wrapHtml(`<p>Someone (we hope you) asked to follow <b>${esc(name)}</b> with ${esc(email)}. This address already gets those alerts.</p>`
-        + `<p><a href="${esc(manage)}" style="color:#0d9488;font-weight:700">See or stop your alerts</a>, or open it to follow more places from this browser without confirming each one.</p>`
+        + `<p><a href="${esc(manage)}" style="color:#0f172a;font-weight:700">See or stop your alerts</a>, or open it to follow more places from this browser without confirming each one.</p>`
         + "<p>If that wasn't you, you can ignore this email.</p>"),
     };
   }
@@ -388,7 +388,7 @@ export function buildConfirmEmail({ email, token, places, areas = [], already = 
     `<p>Someone (we hope you) asked DineScores to email <b>${esc(email)}</b>:</p>`
     + `<ul>${names.map(n => `<li>when the health inspection grade changes for ${esc(n)}</li>`).join('')}`
     + `${zones.map(z => `<li>once a week, about new closures and C or F grades at ${esc(z)}</li>`).join('')}</ul>`
-    + `<p><a href="${esc(link)}" style="display:inline-block;background:#0d9488;color:#fff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px">Confirm alerts</a></p>`
+    + `<p><a href="${esc(link)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:999px">Confirm alerts</a></p>`
     + "<p>If you didn't ask for this, ignore this email: nothing else will be sent, and the request is deleted in a week.</p>");
   return {
     to: email,
@@ -439,10 +439,10 @@ export function buildAlertEmail({ email, token, changes }) {
         + `Details: ${url}\n`,
       html: `<div style="border-top:1px solid #e2e8f0;padding:12px 0">`
         + `<p style="margin:0;font-size:17px;font-weight:700"><a href="${esc(url)}" style="color:#0f172a">${esc(name)}</a></p>`
-        + (where ? `<p style="margin:2px 0;color:#64748b;font-size:13px">${esc(where)}</p>` : '')
+        + (where ? `<p style="margin:2px 0;color:#475569;font-size:13px">${esc(where)}</p>` : '')
         + `<p style="margin:6px 0">Now <b>${esc(gradeWord(c.newGrade))}</b>, was ${esc(gradeWord(c.oldGrade))}.${when ? ` Latest inspection ${esc(when)}${c.source ? ` by ${esc(c.source)}` : ''}.` : ''}</p>`
         + (found.length && !up ? `<p style="margin:6px 0">What the inspector found:</p><ul style="margin:0 0 6px">${found.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '')
-        + `<p style="margin:6px 0"><a href="${esc(url)}" style="color:#0d9488;font-weight:700">See the inspection and the official report</a></p></div>`,
+        + `<p style="margin:6px 0"><a href="${esc(url)}" style="color:#0f172a;font-weight:700">See the inspection and the official report</a></p></div>`,
     };
   });
   const manage = manageUrl(token);
@@ -450,7 +450,7 @@ export function buildAlertEmail({ email, token, changes }) {
   const text = blocks.map(b => b.text).join('\n')
     + `\n${why}\nFollow more places, or stop these alerts: ${manage}\n\n${FOOT_TEXT}\n`;
   const html = wrapHtml(blocks.map(b => b.html).join('')
-    + `<p style="font-size:13px;color:#475569;margin-top:18px">${esc(why)} <a href="${esc(manage)}" style="color:#0d9488">Manage or stop your alerts</a>.</p>`);
+    + `<p style="font-size:13px;color:#475569;margin-top:18px">${esc(why)} <a href="${esc(manage)}" style="color:#0f172a;font-weight:700">Manage or stop your alerts</a>.</p>`);
   return {
     to: email,
     from: { address: ALERT_FROM, name: 'DineScores alerts' },

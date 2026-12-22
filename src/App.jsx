@@ -23,6 +23,7 @@ import { reopenedLabel } from './reopened.js';
 import { facilityKindLabel } from './facilityKind.js';
 import { track, setUserProperties, restaurantParams, cleanSearchTerm, deepLinkVia } from './analytics.js';
 import { formatInspectionDate } from './datePrecision.js';
+import { tokenColor } from './designTokens.js';
 import { readMapSession, writeMapSession, reportIdFromHash, nearFromHash, NEAR_ZOOM } from './mapSession.js';
 
 // A picked city or metro with fewer pins loaded than this is framed again
@@ -199,7 +200,7 @@ export default function App() {
     document.documentElement.classList.toggle('dark', dark);
     // Keep the browser/OS chrome (status bar, tab strip) matching the app
     document.querySelectorAll('meta[name="theme-color"]')
-      .forEach(m => m.setAttribute('content', dark ? '#0f172a' : '#ffffff'));
+      .forEach(m => m.setAttribute('content', tokenColor('surface', dark)));
     setUserProperties({ theme: dark ? 'dark' : 'light' });
   }, [dark]);
   const toggleTheme = useCallback(() => {
@@ -1174,16 +1175,16 @@ export default function App() {
   // Small footer at the end of the results list: the static pages the map
   // itself never links to, the privacy policy above all.
   const siteLinks = (
-    <nav aria-label="About DineScores" className="px-4 py-4 text-center text-[12px] font-semibold text-slate-400 dark:text-slate-500">
-      <a href="/about/" className="hover:text-slate-700 dark:hover:text-slate-200">How grades work</a>
+    <nav aria-label="About DineScores" className="px-4 py-4 text-center text-[12px] font-semibold text-ink-muted">
+      <a href="/about/" className="hover:text-ink">How grades work</a>
       <span aria-hidden="true"> · </span>
-      <a href="/inspections/" className="hover:text-slate-700 dark:hover:text-slate-200">Browse by city</a>
+      <a href="/inspections/" className="hover:text-ink">Browse by city</a>
       <span aria-hidden="true"> · </span>
-      <a href="/alerts/" className="hover:text-slate-700 dark:hover:text-slate-200">Alerts</a>
+      <a href="/alerts/" className="hover:text-ink">Alerts</a>
       <span aria-hidden="true"> · </span>
-      <a href="/privacy/" className="hover:text-slate-700 dark:hover:text-slate-200">Privacy</a>
+      <a href="/privacy/" className="hover:text-ink">Privacy</a>
       <span aria-hidden="true"> · </span>
-      <a href="/contact/" className="hover:text-slate-700 dark:hover:text-slate-200">Contact</a>
+      <a href="/contact/" className="hover:text-ink">Contact</a>
     </nav>
   );
 
@@ -1213,13 +1214,13 @@ export default function App() {
     ? <NearMeEmpty locating={!userPos} />
     : <EmptyState areaLabel={areaLabel} />;
   const stackBanner = stack && (
-    <div className="shrink-0 px-4 py-2.5 bg-brand-50/70 dark:bg-brand-900/20 border-b border-brand-100 dark:border-brand-900/40 flex items-center justify-between gap-2">
-      <span className="text-xs font-bold text-brand-800 dark:text-brand-100 min-w-0 truncate">
+    <div className="shrink-0 px-4 py-2.5 bg-ink/[0.06] border-b border-line flex items-center justify-between gap-2">
+      <span className="text-xs font-bold text-ink min-w-0 truncate">
         {stack.records.length} locations at {stack.records[0]?.a || 'this address'}
       </span>
       <button
         onClick={() => setStack(null)}
-        className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 dark:text-brand-100 hover:text-brand-900 dark:hover:text-white"
+        className="shrink-0 inline-flex items-center gap-1 text-[12px] font-bold text-ink underline underline-offset-2"
         aria-label="Back to all results"
       >
         <svg viewBox="0 0 20 20" width="12" height="12" fill="none">
@@ -1234,7 +1235,7 @@ export default function App() {
     <select
       value={sortBy}
       onChange={e => { sortTouchedRef.current = true; setSortBy(e.target.value); track('sort_change', { sort: e.target.value }); }}
-      className="text-xs font-semibold bg-transparent text-slate-500 dark:text-slate-400 border-0 outline-none cursor-pointer pr-1"
+      className="text-xs font-semibold bg-transparent text-ink-muted border-0 outline-none cursor-pointer pr-1"
       aria-label="Sort results"
     >
       {userPos && <option value="distance">Nearest first</option>}
@@ -1246,7 +1247,7 @@ export default function App() {
   );
 
   return (
-    <div className="h-dvh relative overflow-hidden font-sans text-slate-900 dark:text-slate-100">
+    <div className="h-dvh relative overflow-hidden font-sans text-ink">
       {/* Map canvas */}
       <div className="absolute inset-0">
         <RestaurantMap
@@ -1282,18 +1283,23 @@ export default function App() {
             href="/about/"
             aria-label="DineScores: how grades work"
             title="How grades work"
-            className="hidden sm:flex items-center gap-2 h-11 pl-2.5 pr-4 rounded-full bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 shadow-xl shadow-slate-900/20 shrink-0 transition-colors"
+            // Always a dark pill, by day and by night (brand book): data-theme
+            // pins the night tokens inside it, so surface, ink and line are
+            // their night values whatever the page's theme.
+            data-theme="dark"
+            className="hidden sm:flex items-center gap-2 h-11 pl-2.5 pr-4 rounded-full bg-surface text-ink ring-1 ring-line shadow-2 shrink-0"
           >
-            <BrandMark className="w-6 h-6 text-brand-500 dark:text-brand-600" />
-            <span className="font-display text-[18px] font-extrabold tracking-tight">Dine<span className="text-teal-400 dark:text-brand-600">Scores</span></span>
+            <BrandMark className="w-6 h-6 text-brand" />
+            <span className="font-display text-[20px] font-extrabold tracking-tight">Dine<span className="text-brand">Scores</span></span>
           </a>
           <a
             href="/about/"
             aria-label="DineScores: how grades work"
             title="How grades work"
-            className="sm:hidden h-11 w-11 shrink-0 rounded-full bg-slate-900 dark:bg-white shadow-xl shadow-slate-900/20 flex items-center justify-center"
+            data-theme="dark"
+            className="sm:hidden h-11 w-11 shrink-0 rounded-full bg-surface ring-1 ring-line shadow-2 flex items-center justify-center"
           >
-            <BrandMark className="w-6 h-6 text-brand-500 dark:text-brand-600" />
+            <BrandMark className="w-6 h-6 text-brand" />
           </a>
 
           {/* Search with suggestions. The idle pill shows total database
@@ -1317,7 +1323,7 @@ export default function App() {
             onClick={toggleTheme}
             aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
             title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="h-11 w-11 shrink-0 rounded-full bg-white dark:bg-slate-800 shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5 dark:ring-white/10 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white transition-colors"
+            className="h-11 w-11 shrink-0 rounded-full bg-surface-raised shadow-2 ring-1 ring-line flex items-center justify-center text-ink-muted hover:text-ink transition-colors"
           >
             {dark ? (
               <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -1342,14 +1348,14 @@ export default function App() {
       </div>
 
       {/* Desktop results panel */}
-      <aside className="hidden md:flex flex-col absolute left-4 top-[118px] bottom-4 w-[400px] z-10 rounded-[28px] bg-white/95 dark:bg-slate-900/95 backdrop-blur shadow-2xl ring-1 ring-slate-900/5 dark:ring-white/10 overflow-hidden">
+      <aside className="hidden md:flex flex-col absolute left-4 top-[118px] bottom-4 w-[400px] z-10 rounded-4xl bg-surface/95 backdrop-blur shadow-3 ring-1 ring-line overflow-hidden">
         {stackBanner}
-        <div className="px-4 h-11 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
-          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums flex items-center gap-2">
+        <div className="px-4 h-11 border-b border-line flex items-center justify-between shrink-0">
+          <span className="text-xs font-bold text-ink-muted tabular-nums flex items-center gap-2">
             {countLabel}
             {loadingArea && (
-              <span className="inline-flex items-center gap-1 text-brand-600 dark:text-brand-500 normal-case">
-                <span className="w-3 h-3 border-2 border-brand-200 border-t-brand-600 rounded-full animate-spin" />
+              <span className="inline-flex items-center gap-1 text-ink-muted normal-case">
+                <span className="w-3 h-3 border-2 border-line border-t-ink rounded-full animate-spin" />
                 loading {loadingArea}…
               </span>
             )}
@@ -1367,7 +1373,7 @@ export default function App() {
             />
           ))}
           {shownTotal > 100 && listItems.length > 0 && (
-            <p className="p-4 text-center text-xs text-slate-400">
+            <p className="p-4 text-center text-xs text-ink-muted">
               Showing {Math.min(100, listItems.length)} of {shownTotal.toLocaleString()}. Zoom in or search to narrow.
             </p>
           )}
@@ -1383,7 +1389,7 @@ export default function App() {
         hidden={searchOpen}
         header={
           <div className="w-full px-4 pb-2 flex items-center justify-between">
-            <span className="font-display text-[17px] font-bold tracking-tight tabular-nums">
+            <span className="font-display text-[16px] font-bold tracking-tight tabular-nums">
               {countLabel}
             </span>
             <span onClick={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>
@@ -1436,13 +1442,13 @@ export default function App() {
           centers the map, and the GPS button is in reach. */}
       {showLocatePrompt && (
         <div className="md:hidden fixed inset-x-0 top-[calc(env(safe-area-inset-top)+132px)] z-30 flex justify-center pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-white dark:bg-slate-800 shadow-xl shadow-slate-900/20 ring-1 ring-slate-900/5 dark:ring-white/10 animate-fade-in">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-surface-raised shadow-2 ring-1 ring-line animate-fade-in">
           <button
             type="button"
             onClick={locateFromPrompt}
-            className="flex items-center gap-2 h-11 pl-4 pr-2 text-[15px] font-bold text-slate-900 dark:text-white whitespace-nowrap"
+            className="flex items-center gap-2 h-11 pl-4 pr-2 text-[16px] font-bold text-ink whitespace-nowrap"
           >
-            <svg className="w-5 h-5 text-brand-600 dark:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <svg className="w-5 h-5 text-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
               <circle cx="12" cy="12" r="3.5" />
               <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
               <circle cx="12" cy="12" r="7.5" />
@@ -1453,7 +1459,7 @@ export default function App() {
             type="button"
             onClick={() => setLocatePromptClosed(true)}
             aria-label="Not now"
-            className="h-11 w-10 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            className="h-11 w-10 flex items-center justify-center text-ink-muted hover:text-ink"
           >
             <svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true">
               <path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
@@ -1469,16 +1475,16 @@ export default function App() {
           type="button"
           role="status"
           onClick={() => setLocateNotice(null)}
-          className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 text-left rounded-2xl p-4 z-50 animate-slide-up bg-white/95 dark:bg-slate-800/95 backdrop-blur shadow-xl ring-1 ring-slate-900/5 dark:ring-white/10"
+          className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 text-left rounded-2xl p-4 z-50 animate-slide-up bg-surface-raised/95 backdrop-blur shadow-2 ring-1 ring-line"
         >
-          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{locateNotice.text}</p>
+          <p className="text-sm font-medium text-ink">{locateNotice.text}</p>
         </button>
       )}
 
       {/* Error banner */}
       {error && (
-        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-red-50 dark:bg-red-900/60 border border-red-200 dark:border-red-800 rounded-2xl p-4 shadow-xl z-50 animate-slide-up">
-          <p className="text-sm font-medium text-red-700 dark:text-red-200">{error}</p>
+        <div role="alert" className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-surface-raised ring-1 ring-line rounded-2xl p-4 shadow-2 z-50 animate-slide-up">
+          <p className="text-sm font-semibold text-ink">{error}</p>
         </div>
       )}
     </div>
@@ -1487,11 +1493,11 @@ export default function App() {
 
 function EmptyState({ areaLabel }) {
   return (
-    <div className="p-10 text-center text-slate-400">
+    <div className="p-10 text-center text-ink-muted">
       <svg className="w-10 h-10 mx-auto mb-3 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
         <circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/>
       </svg>
-      <p className="font-semibold text-slate-500 dark:text-slate-400">
+      <p className="font-semibold text-ink-muted">
         {areaLabel ? `No locations found in ${areaLabel}` : 'No locations found'}
       </p>
       <p className="text-xs mt-1">Try adjusting your search or filters</p>
@@ -1501,8 +1507,8 @@ function EmptyState({ areaLabel }) {
 
 function NearMeEmpty({ locating }) {
   return (
-    <div className="p-10 text-center text-slate-400">
-      <p className="font-semibold text-slate-500 dark:text-slate-400">
+    <div className="p-10 text-center text-ink-muted">
+      <p className="font-semibold text-ink-muted">
         {locating ? 'Finding your location…' : 'No recent C or F grades within half a mile'}
       </p>
       <p className="text-xs mt-1">
@@ -1516,12 +1522,11 @@ function NearMeEmpty({ locating }) {
 
 // Paperwork (docs) is deliberately absent: not decision-relevant enough for
 // the result cards. It still appears in the detail modal.
-const CARD_TAGS = {
-  pests: 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400',
-  temp: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-400',
-  hygiene: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400',
-  equipment: 'bg-slate-100 text-slate-600 dark:bg-slate-500/10 dark:text-slate-400',
-};
+// Tags are neutral (brand book: color is for grades and for a finding's
+// severity, nothing else; until 2026-12-22 each issue type had its own tint
+// and "Reopened" was green).
+const TAG = 'text-[11px] leading-4 px-2 py-0.5 rounded-lg font-bold bg-ink/[0.08] text-ink-muted';
+const CARD_TAGS = { pests: TAG, temp: TAG, hygiene: TAG, equipment: TAG };
 const CARD_TAG_LABELS = {
   pests: 'Pests', temp: 'Temp', hygiene: 'Hygiene', equipment: 'Equipment',
 };
@@ -1530,32 +1535,32 @@ function RestaurantCard({ restaurant: r, formatDate, onClick, selected }) {
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left px-4 py-3 border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors flex items-start gap-3 ${
-        selected ? 'bg-slate-100 dark:bg-slate-800' : ''
+      className={`w-full text-left px-4 py-3 border-b border-line hover:bg-ink/[0.06] transition-colors flex items-start gap-3 ${
+        selected ? 'bg-ink/[0.06]' : ''
       }`}
     >
       <GradeBadge grade={r.vg} size="sm" />
       <div className="flex-1 min-w-0">
         <h3 className="font-display font-bold text-[16px] leading-snug tracking-tight truncate">{r.n}</h3>
-        <p className="text-[13px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+        <p className="text-[14px] text-ink-muted truncate mt-0.5">
           {r.a}{r.c ? ` · ${r.c}` : ''}
         </p>
         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+          <span className="text-[12px] text-ink-muted tabular-nums">
             Inspected {formatDate(r.d, r.src)}
           </span>
           {facilityKindLabel(r) && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300">
+            <span className={TAG}>
               {facilityKindLabel(r)}
             </span>
           )}
           {reopenedLabel(r) && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+            <span className={TAG}>
               {reopenedLabel(r)}
             </span>
           )}
           {(r.inf || []).filter(cat => CARD_TAGS[cat]).slice(0, 3).map(cat => (
-            <span key={cat} className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold ${CARD_TAGS[cat]}`}>
+            <span key={cat} className={CARD_TAGS[cat]}>
               {CARD_TAG_LABELS[cat]}
             </span>
           ))}
