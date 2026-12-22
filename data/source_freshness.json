@@ -320,17 +320,14 @@
    "latest": "2026-12-18"
   },
   "Contra Costa County CA": {
-   "fail_streak": 4,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-21",
-    "detail": "0 ZIPs, 0 facilities and 1770 reports unread",
-    "fail_streak": 4,
-    "latest": "2026-09-23",
-    "records": 2562,
-    "status": "skipped"
+    "at": "2026-12-22",
+    "detail": "",
+    "latest": "2026-12-17",
+    "records": 1696,
+    "status": "ok"
    },
-   "latest": "2026-09-22"
+   "latest": "2026-12-17"
   },
   "Corinth TX": {
    "last_run": {
@@ -1917,7 +1914,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261222T212933Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261222T213032Z_weekly.jsonl.gz",
+  "counted_notes": 38,
   "decide": [
    "hazard",
    "summary"
@@ -1928,51 +1926,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1194,
-    "regex": 497
+    "jev": 1414,
+    "regex": 6927
    },
    "summary": {
-    "jev": 1607,
-    "regex": 84
+    "jev": 7605,
+    "regex": 736
    }
   },
-  "distinct_texts": 651,
-  "elapsed_s": 53.5,
+  "distinct_texts": 6947,
+  "elapsed_s": 82.9,
   "f_vs_regex": {
-   "agree": 451,
-   "jev_only": 8,
-   "regex_only": 0
+   "agree": 1600,
+   "jev_only": 11,
+   "regex_only": 11
   },
-  "lines": 1691,
-  "lines_with_judgment": 1691,
+  "lines": 8341,
+  "lines_with_judgment": 8341,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 279,
-   "hazard_verified_alone": 11,
-   "input_tokens": 580286,
-   "latency_max": 0.14921951293945312,
-   "latency_total": 4.887360095977783,
-   "lines_asked": 401,
-   "lines_cached": 250,
+   "hazard_not_asked": 523,
+   "hazard_verified_alone": 22,
+   "input_tokens": 926817,
+   "latency_max": 0.5129785537719727,
+   "latency_total": 11.907996654510498,
+   "lines_asked": 665,
+   "lines_cached": 6282,
    "lines_fallback": 0,
-   "lines_judged": 401,
+   "lines_judged": 665,
    "mode": "decide",
-   "output_tokens": 151398,
+   "output_tokens": 247815,
    "questions_asked": {
     "category": 0,
-    "hazard": 122,
-    "summary": 401
+    "hazard": 142,
+    "summary": 665
    },
    "request_failures": 0,
-   "requests": 45
+   "requests": 78
   },
   "record_errors": 0,
-  "records": 653,
-  "records_with_violations": 459,
+  "records": 1696,
+  "records_with_violations": 1622,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2857,14 +2855,7 @@
     "2026-03-13|1AF5DA19-2DFE-4FF8-B3FE-569484E329A7"
    ],
    "group": "Contra Costa County CA",
-   "hold": {
-    "date": "2026-09-23",
-    "failures": {
-     "2026-11-13|6451790A-0427-45CC-8294-1F8C92A12E5C": 1,
-     "2026-11-13|6942E016-4CBD-4B63-BD0E-1069849BD3FB": 1
-    }
-   },
-   "latest": "2026-09-22"
+   "latest": "2026-12-17"
   },
   "Coos County OR Health Dept": {
    "group": "MHD Oregon counties",
