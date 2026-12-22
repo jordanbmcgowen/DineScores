@@ -45,4 +45,5 @@ jobs:
       - run: node tests/test_closures.mjs
       - run: node tests/test_alerts.mjs
       - run: node tests/test_alert_areas.mjs
+      - run: node tests/test_geo_suggest.mjs
       - run: python -m py_compile dinescores_pipeline.py jev_reader.py

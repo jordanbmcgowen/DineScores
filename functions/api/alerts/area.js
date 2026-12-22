@@ -3,12 +3,15 @@
  * grades within half a mile, 1 or 3 miles of an address
  * (functions/_lib/alert_areas.js). The address is sent once to the Census
  * Bureau's geocoder and never stored: only its point rounded to about a
- * block, the radius and the town. Same answers, brakes and confirmation as
- * /api/alerts/follow.
+ * block, the radius and the town. With "Use my location" the form sends the
+ * point alone, rounded in the browser; a picked suggestion sends its label
+ * and its point, the point used when the Census cannot place the label.
+ * Same answers, brakes and confirmation as /api/alerts/follow.
  */
 import { checkRateLimit, countToday, limitFor } from '../../_lib/rate_limit.js';
 import { crossSite } from '../contact.js';
 import { geocodeAddress } from '../../_lib/public_api.js';
+import { townAt } from '../../_lib/geo_suggest.js';
 import {
   CONFIRM_DAILY_MAX, SENDER_DAILY_MAX, buildConfirmEmail, radiusText, sendEmail, takeDailySlot, withTables,
 } from '../../_lib/alerts.js';
@@ -48,11 +51,15 @@ export async function onRequest(context) {
   if (countToday(request, 'alerts') > limitFor(env, 'ALERT_SENDER_DAILY_MAX', SENDER_DAILY_MAX)) {
     return answer(429, { ok: false, error: 'You have signed up many times today. Please try again tomorrow.' }, { 'Retry-After': '3600' });
   }
-  const found = await geocodeAddress(checked.address);
-  if (!found) {
+  let point = null;
+  if (checked.address) {
+    const found = await geocodeAddress(checked.address);
+    if (found) point = { lat: roundCoord(found.lat), lng: roundCoord(found.lng), place: placeFromMatch(found.matched_address) };
+  }
+  if (!point && checked.point) point = { ...checked.point, place: await townAt(checked.point.lat, checked.point.lng) };
+  if (!point) {
     return answer(400, { ok: false, field: 'address', error: "We couldn't find that address. Try the street number and name, city and state." });
   }
-  const point = { lat: roundCoord(found.lat), lng: roundCoord(found.lng), place: placeFromMatch(found.matched_address) };
   let result;
   try {
     result = await withTables(env.DB, () => addArea(env.DB, {
@@ -64,7 +71,7 @@ export async function onRequest(context) {
   if (result.status === 'limit') {
     return answer(400, { ok: false, error: `This email already has ${MAX_AREAS} areas, the most DineScores allows. Stop one from your alerts page first.` });
   }
-  const label = `within ${radiusText(checked.radius)} of ${point.place || 'that address'}`;
+  const label = `within ${radiusText(checked.radius)} of ${point.place || (checked.address ? 'that address' : 'your location')}`;
   if (result.status === 'active') return answer(200, { ok: true, status: 'active', label });
   if (result.confirm && (result.confirm.length || (result.areas && result.areas.length) || result.reminder)) {
     const mailing = (async () => {

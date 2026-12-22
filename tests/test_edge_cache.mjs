@@ -86,7 +86,8 @@ await test('cache key: a route keeps only the parameters it reads', async () => 
     return JSON.parse((m[1] || m[2]).replace(/'/g, '"'));
   };
   for (const f of ['functions/api/restaurants.js', 'functions/api/v1/[[path]].js', 'functions/restaurant/[slug].js',
-    'functions/api/map-cells.js', 'functions/sitemaps/[file].js', 'functions/api/cities.js', 'functions/api/totals.js']) {
+    'functions/api/map-cells.js', 'functions/sitemaps/[file].js', 'functions/api/cities.js', 'functions/api/totals.js',
+    'functions/api/geo/suggest.js', 'functions/api/geo/where.js']) {
     const src = read(f);
     const keep = declared(src);
     for (const p of named(src)) assert.ok(keep.includes(p), `${f} reads ${p} but its cache key drops it`);

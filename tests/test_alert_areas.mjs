@@ -44,8 +44,15 @@ function setup() {
 }
 
 const mails = [];
+const coordinateAsks = [];
 globalThis.fetch = async (url, init = {}) => {
   url = String(url);
+  if (url.startsWith('https://geocoding.geo.census.gov/geocoder/geographies/coordinates')) {
+    coordinateAsks.push(url);
+    return new Response(JSON.stringify({ result: { geographies: {
+      States: [{ STUSAB: 'TX', NAME: 'Texas' }], 'Incorporated Places': [{ BASENAME: 'Dallas', NAME: 'Dallas city' }],
+    } } }));
+  }
   if (url.startsWith('https://geocoding.geo.census.gov/')) {
     if (/nowhere/i.test(decodeURIComponent(url))) return new Response(JSON.stringify({ result: { addressMatches: [] } }));
     return new Response(JSON.stringify({ result: { addressMatches: [{
@@ -76,6 +83,56 @@ await test('the form: an address, a listed distance, an email', () => {
   assert.equal(roundCoord(32.7801234), 32.78);
   assert.equal(roundCoord(-96.7998765), -96.8);
   assert.ok(areaFormHtml('x').includes('/api/alerts/area'));
+  // a location instead of an address: rounded to about a block, US only
+  const gps = validateArea({ email: 'a@b.co', address: '', lat: 32.780491, lng: -96.800213, radius: '1' });
+  assert.deepEqual(gps.point, { lat: 32.78, lng: -96.8 });
+  assert.equal(gps.address, '');
+  assert.equal(validateArea({ email: 'a@b.co', address: '', lat: 51.5, lng: -0.12, radius: '1' }).field, 'address', 'London');
+  assert.equal(validateArea({ email: 'a@b.co', address: '', lat: 'x', lng: '', radius: '1' }).field, 'address');
+  assert.equal(validateArea({ email: 'a@b.co', address: '', lat: 21.3, lng: -157.85, radius: '3' }).point.lat, 21.3, 'Honolulu');
+});
+
+await test('the form script: its checks survive the template literal', () => {
+  const html = areaFormHtml('closures_city');
+  // a '\s' written in the template once became a bare 's', refusing every email with an s after the @
+  assert.ok(html.includes('/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/'), 'the email check keeps its backslashes');
+  assert.ok(html.includes("replace(/\\s+/g, ' ')"));
+  assert.ok(html.includes('/api/geo/suggest?q='));
+  assert.ok(html.includes('id="area-loc"') && html.includes('getCurrentPosition'));
+  assert.ok(html.includes('round(pos.coords.latitude, 3)'), 'the fix is rounded before it leaves the page');
+  assert.ok(html.includes('href="/alerts/#near"') && html.includes('href="/alerts/"'));
+  assert.ok(!areaFormHtml('alerts_page', { folded: false, more: false }).includes('<details'), 'open on /alerts/');
+  assert.ok(!areaFormHtml('alerts_page', { folded: false, more: false }).includes('/alerts/#near'));
+  assert.ok(!/gtag\([^)]*(address|lat|lng|input\.value)/.test(html), 'GA never gets the place');
+  new Function(html.match(/<script>([\s\S]*)<\/script>/)[1]);
+});
+
+await test('sign up with "Use my location": the point, the town from the Census', async () => {
+  const db = setup();
+  mails.length = 0;
+  coordinateAsks.length = 0;
+  const r = await call(area, post('/api/alerts/area', { email: 'g@example.com', address: '', lat: 32.78, lng: -96.8, radius: 1 }), ENV(db));
+  assert.equal(r.res.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.label, 'within 1 mile of Dallas, TX');
+  assert.equal(coordinateAsks.length, 1);
+  assert.match(coordinateAsks[0], /x=-96\.8&y=32\.78&/);
+  const stored = db.sqlite.prepare('SELECT lat, lng, place, status FROM alert_areas').get();
+  assert.deepEqual({ ...stored }, { lat: 32.78, lng: -96.8, place: 'Dallas, TX', status: 'pending' });
+  assert.equal(mails.length, 1);
+});
+
+await test("a picked suggestion the Census can't place uses the suggestion's point", async () => {
+  const db = setup();
+  coordinateAsks.length = 0;
+  let r = await call(area, post('/api/alerts/area', { email: 'p@example.com', address: 'Nowhere Park, Dallas, TX', lat: 32.7891, lng: -96.8012, radius: 0.5 }), ENV(db));
+  assert.equal(r.res.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.label, 'within half a mile of Dallas, TX');
+  assert.deepEqual({ ...db.sqlite.prepare('SELECT lat, lng FROM alert_areas').get() }, { lat: 32.789, lng: -96.801 });
+  // a label the Census places wins over the suggestion's point
+  r = await call(area, post('/api/alerts/area', { email: 'p@example.com', address: '1500 Main St, Dallas, TX', lat: 30, lng: -97, radius: 1 }), ENV(db));
+  assert.equal(r.res.status, 200);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM alert_areas WHERE lat = 32.78 AND radius_mi = 1').get().n, 1);
+  assert.equal(coordinateAsks.length, 1, 'the Census reverse lookup only when needed');
 });
 
 await test('sign up, confirm, and the first weekly email lists what is near and new', async () => {
