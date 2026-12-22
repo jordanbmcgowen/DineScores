@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
   perfectRecord, reportIsPerfect, isFullInspection, perfectLabel,
-  PARTIAL_RECORD_SOURCES, PERFECT_MAX_AGE_DAYS, PERFECT_CITED_SQL,
+  PARTIAL_RECORD_SOURCES, PERFECT_MAX_AGE_DAYS, PERFECT_CITED_SQL, PERFECT_CYCLE_GAP_DAYS,
 } from '../src/perfectRecord.js';
 import { findingCount } from '../src/findings.js';
 import { badgeSvg, embedCode, perfectCardHtml, perfectFact, monthLabel, BADGE_WIDTH, BADGE_HEIGHT } from '../functions/_lib/perfect_badge.js';
@@ -93,6 +93,31 @@ await test('a day counts once, and every report of the day has to be clean', () 
     visit('2026-12-14', 100), { ...visit('2026-12-14', 100, CITED), id: 'second' },
   ], TODAY);
   assert.equal(mixed, null, 'a second report of the day cites an item');
+});
+
+await test('quick return visits are one inspection, never a streak (Plano files rechecks as routine)', () => {
+  // An 88, then five clean visits in eight weeks, all under the routine form's type.
+  const rechecks = [
+    visit('2026-12-14', 100), visit('2026-12-03', 100), visit('2026-12-01', 100), visit('2026-11-23', 100),
+    visit('2026-11-12', 100), visit('2026-10-19', 88, CITED), visit('2026-08-19', 100),
+  ];
+  assert.equal(perfectRecord(ROW, rechecks, TODAY), null, 'the newest visit is a recheck of the 88');
+  // Three clean visits close together with nothing wrong before them: one inspection.
+  const close = [visit('2026-12-14', 100), visit('2026-11-30', 100), visit('2026-10-16', 100), visit('2026-03-01', 100)];
+  assert.deepEqual(perfectRecord(ROW, close, TODAY), { streak: 2, date: '2026-12-14', since: '2026-03-01', ranOut: true });
+  // 59 days apart is one inspection, 60 is two.
+  assert.equal(perfectRecord(ROW, [visit('2026-12-14', 100), visit('2026-10-16', 100)], TODAY).streak, 1);
+  assert.equal(perfectRecord(ROW, [visit('2026-12-14', 100), visit('2026-10-15', 100)], TODAY).streak, 2);
+  assert.equal(PERFECT_CYCLE_GAP_DAYS, 60);
+});
+
+await test('a history cut at the row limit: its oldest inspection is never counted', () => {
+  const history = [visit('2026-12-14', 100), visit('2026-06-02', 100), visit('2025-11-20', 100)];
+  assert.equal(perfectRecord(ROW, history, TODAY).streak, 3);
+  const cut = perfectRecord(ROW, history, TODAY, { truncated: true });
+  assert.deepEqual(cut, { streak: 2, date: '2026-12-14', since: '2026-06-02', ranOut: true });
+  assert.equal(perfectRecord(ROW, [visit('2026-12-14', 100), visit('2026-12-01', 100)], TODAY, { truncated: true }), null,
+    'the only inspection in view may be missing its first visit');
 });
 
 await test('a streak that runs to the end of the history given says so', () => {

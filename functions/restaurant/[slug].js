@@ -467,7 +467,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   // A latest full inspection at 100 with nothing cited, and how many in a
   // row: a dated note and a badge the restaurant can share
   // (src/perfectRecord.js, functions/_lib/perfect_badge.js).
-  const perfect = reopened ? null : perfectRecord(row, history, today);
+  const perfect = reopened ? null : perfectRecord(row, history, today, { truncated: (history || []).length >= HISTORY_ROWS });
   const perfectCard = perfectCardHtml(row, perfect, { ev: evp, rowLimit: HISTORY_ROWS, historyRows: (history || []).length });
 
   const body = `

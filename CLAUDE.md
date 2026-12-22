@@ -1072,6 +1072,12 @@ Cloudflare Pages builds on deploy, serves public/
   inspections before it that were perfect too. A day counts once and every
   report of it must be clean; a clean follow-up, recheck or complaint visit
   is skipped (`PARTIAL_VISIT_RE`), one that cites anything ends the streak.
+  **Visits under 60 days apart are one inspection** (`PERFECT_CYCLE_GAP_DAYS`)
+  and it is perfect only when every visit in it is: Plano files a return
+  visit under the routine form's own type, and a Plano grill with an 88 on
+  Oct 19 and five clean rechecks by Dec 14 first read "5 perfect inspections
+  in a row" on the preview. A history cut at the page's row limit never
+  counts its oldest inspection (`truncated`).
   It is computed on read from the history the page already loads: no table,
   no pipeline step, nothing in grading. About 1 restaurant in 3 qualifies
   (19,409 of the 59,698 embedded on 2026-12-22) and 11% of those with three

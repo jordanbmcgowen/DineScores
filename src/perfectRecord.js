@@ -18,6 +18,11 @@ import { isNoteLine, isCountedNote } from './findings.js';
 // The latest inspection must be this recent for the page to call it out.
 export const PERFECT_MAX_AGE_DAYS = 548; // 18 months, as "Low scores near me"
 
+// Visits closer together than this are one inspection: the routine visit
+// and its return visits. Routine inspections come months apart; follow-ups
+// come within days or weeks.
+export const PERFECT_CYCLE_GAP_DAYS = 60;
+
 // Departments whose public record leaves out part of what an inspector
 // cites, so "nothing cited" there does not mean a clean visit. Keyed by
 // source label; add a source here when its fetcher's note says the same.
@@ -93,14 +98,24 @@ function daysBetween(a, b) {
  * `row` is the restaurants row (vetted_grade, risk_score, inspection_date,
  * source); `history` its stored inspections (any order), each with
  * inspection_date, risk_score, inspection_type and violations. `today` is
- * 'YYYY-MM-DD'. A day counts once: every report of the day must be perfect,
- * and at least one must be a full inspection for the day to count toward
- * the streak. A clean follow-up day is skipped; any day with a finding or a
- * score under 100 ends the streak. `ranOut` is true when the streak runs to
- * the end of the history given: with a history cut at a row limit it may be
- * longer than counted.
+ * 'YYYY-MM-DD'.
+ *
+ * Visits are grouped into inspections first: a visit less than
+ * PERFECT_CYCLE_GAP_DAYS after the one before it belongs to the same
+ * inspection. Many departments file a return visit under the routine form's
+ * own type (Plano: an 88 on Oct 19, then five clean visits by Dec 14, all
+ * "Retail Food Establishment 2025"), so a run of quick clean rechecks after
+ * a finding would otherwise read as "5 perfect inspections in a row". An
+ * inspection is perfect only when every visit in it is, and it counts
+ * toward the streak when at least one of its visits is a full inspection by
+ * its type. A clean follow-up on its own is skipped; an inspection with a
+ * finding or a score under 100 anywhere in it ends the streak.
+ *
+ * `truncated` says the history was cut at a row limit: the oldest
+ * inspection in it may be missing its first visit, so it is never counted.
+ * `ranOut` is true when the streak runs to the end of what was given.
  */
-export function perfectRecord(row, history, today = new Date().toISOString().slice(0, 10)) {
+export function perfectRecord(row, history, today = new Date().toISOString().slice(0, 10), { truncated = false } = {}) {
   if (!row || row.vetted_grade !== 'A' || row.risk_score !== 100) return null;
   if (PARTIAL_RECORD_SOURCES.has(String(row.source ?? row.src ?? '').trim())) return null;
   const latest = dateOf(row);
@@ -117,18 +132,34 @@ export function perfectRecord(row, history, today = new Date().toISOString().sli
     if (isFullInspection(h)) day.full = true;
     days.set(d, day);
   }
-  const first = days.get(latest);
-  if (!first || !first.perfect || !first.full) return null;
+  if (!days.has(latest)) return null;
+
+  // Oldest first: a gap of PERFECT_CYCLE_GAP_DAYS or more starts a new inspection.
+  const cycles = [];
+  let prev = null;
+  for (const d of [...days.keys()].sort()) {
+    const day = days.get(d);
+    if (prev === null || daysBetween(prev, d) >= PERFECT_CYCLE_GAP_DAYS) {
+      cycles.push({ start: d, perfect: true, full: false });
+    }
+    const cycle = cycles[cycles.length - 1];
+    if (!day.perfect) cycle.perfect = false;
+    if (day.full) cycle.full = true;
+    prev = d;
+  }
+  if (truncated) cycles.shift();
+  const newest = cycles[cycles.length - 1];
+  if (!newest || !newest.perfect || !newest.full) return null;
 
   let streak = 0;
   let since = latest;
   let ranOut = true;
-  for (const d of [...days.keys()].sort().reverse()) {
-    const day = days.get(d);
-    if (!day.perfect) { ranOut = false; break; }
-    if (!day.full) continue;
+  for (let i = cycles.length - 1; i >= 0; i--) {
+    const cycle = cycles[i];
+    if (!cycle.perfect) { ranOut = false; break; }
+    if (!cycle.full) continue;
     streak += 1;
-    since = d;
+    since = cycle.start;
   }
   return { streak, date: latest, since, ranOut };
 }

@@ -63,7 +63,7 @@ export async function handleGet({ params, env }) {
          FROM inspections WHERE restaurant_id = ?
         ORDER BY inspection_date DESC LIMIT ${BADGE_HISTORY_ROWS}`
     ).bind(id).all());
-    record = perfectRecord(row, results || []);
+    record = perfectRecord(row, results || [], undefined, { truncated: (results || []).length >= BADGE_HISTORY_ROWS });
   }
   return svg(badgeSvg(row, record));
 }
