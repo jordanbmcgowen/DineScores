@@ -173,7 +173,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Webster County MO (Marshfield) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
 | Texas County MO (Houston) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
 | Benton County MO (Warsaw) | No inspection results found online. | 2026-12-22 | 2027-06-22 |
-| Minnesota outside Minneapolis and Bloomington | Nothing published. | 2026-12-03 | 2027-06-03 |
+| Minnesota outside Minneapolis and Bloomington | Nothing published (re-checked for Duluth, Rochester and St. Cloud). | 2026-12-22 | 2027-06-22 |
 | Allen County IN (Fort Wayne) | Cloudflare 403. | 2026-12-03 | 2027-03-03 |
 | Howard County IN, Bucks County PA, Sussex County NJ | Tyler tenants with nothing recent. (Champaign IL moved to a Tyler EnerGov portal and ships, below.) | 2026-12-22 | 2027-05-30 |
 | Wabash IN | Tyler tenant stale (newest rows 2024 to mid-2026). San Angelo's Tyler tenant is stale too, but the city's own grade list ships (below); Tazewell and Iroquois IL moved to CDP's Illinois site and ship (below). | 2026-12-22 | 2027-03-06 |
@@ -212,6 +212,7 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Coconino County AZ (Flagstaff) | Rating lists only, and coconino.az.gov answers a Cloudflare managed challenge to a script (even robots.txt): never worked around. Ask the county for an extract (Jordan's call). | 2026-12-21 | 2027-03-21 |
 | Cochise County AZ (Sierra Vista, Douglas, Bisbee) | No inspection search on the county's site (the Inspections page now redirects to Licenses), and cochise.az.gov's robots.txt names ClaudeBot, GPTBot and other AI crawlers to stay out: owner decision, not built. | 2026-12-22 | 2027-06-22 |
 | Las Cruces / Doña Ana County NM | The New Mexico Environment Department posts nothing online; the only list is the Las Cruces New Mexican's weekly column, a newspaper's, not read. | 2026-12-22 | 2027-06-22 |
+| Santa Fe NM | The New Mexico Environment Department posts nothing online; the only list is the Santa Fe New Mexican's weekly inspections column, a newspaper's, not read. | 2026-12-22 | 2027-06-22 |
 | TriCounty Health Department UT (Vernal, Roosevelt) | A Survey123 layer of food inspections (658 since 2025-07, item IN / OUT with comments, no score), but the establishment name is blank on 657 of them and the address is often a town name alone: there is nothing to say which place was inspected. Not buildable unless the department starts filling in the name. | 2026-12-22 | 2027-03-22 |
 | Phelps-Maries, Pulaski and Cape Girardeau counties MO (Rolla, Waynesville, St. Robert, Cape Girardeau, Jackson) and other Missouri counties on webapp.sanswrite.com/mo_doh/<county> | A public portal per county with every establishment and its inspection reports since 2012 (Priority / Core violations), but webapp.sanswrite.com's robots.txt disallows everything for every crawler. Not read; asking the departments for an extract is Jordan's call. | 2026-12-22 | 2027-06-22 |
 | Jefferson City MO | The city's "Food Establishment Inspection Reports" page is a Revize document center with no category or document posted. | 2026-12-22 | 2027-03-22 |
