@@ -76,8 +76,12 @@ def top(counter, n=12):
     return [[k, v] for k, v in counter.most_common(n)]
 
 
-def probe_slug(session, slug, days, end_offset):
+def probe_slug(session, slug, days, end_offset, row_ids=False):
     out = {'slug': slug, 'days': {}, 'rows': 0, 'errors': []}
+    if row_ids:
+        # [inspectionID, date, purpose] of every row: no names, enough to tell
+        # a stored report's visit kind (scripts/hawaii_followups.py)
+        out['row_ids'] = []
     counts = {k: collections.Counter() for k in COUNTED}
     purposes, cities, scores, extra = (collections.Counter() for _ in range(4))
     food_scores = collections.Counter()
@@ -121,6 +125,9 @@ def probe_slug(session, slug, days, end_offset):
                     if len(extra_values[k]) <= 40:
                         extra_values[k][str(v)[:60]] += 1
             row_date = dp._mhd_row_date(r)
+            if row_ids:
+                out['row_ids'].append([str(r.get('inspectionID') or ''), row_date or key,
+                                       dp._mhd_row_purpose(r)[:40]])
             if row_date and row_date != key:
                 out.setdefault('date_mismatch', 0)
                 out['date_mismatch'] += 1
@@ -209,6 +216,7 @@ def probe_details(session, slug, food_rows, want, keep_lines=4, printables=0, ci
             break
         lines = dp._mhd_fetch_inspection_detail(session, slug, r.get('inspectionID'))
         out.append({
+            'inspectionID': str(r.get('inspectionID') or ''),
             'date': dp._mhd_row_date(r), 'purpose': dp._mhd_row_purpose(r)[:40],
             'permitType': str(r.get('permitType') or '')[:40],
             'inspectionType': str(r.get('inspectionType') or '')[:40],
@@ -320,6 +328,8 @@ def main(argv=None):
     ap.add_argument('--terms', default='',
                     help='bucket-mode search terms to measure instead of sampling (space separated)')
     ap.add_argument('--purposes', default='Routine,Follow-Up')
+    ap.add_argument('--row-ids', action='store_true',
+                    help="also write every row's [inspectionID, date, purpose] (no names)")
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
@@ -341,7 +351,7 @@ def main(argv=None):
         return 0
     results, food = [], {}
     for slug in slugs:
-        res, food_rows = probe_slug(session, slug, args.days, args.end_offset)
+        res, food_rows = probe_slug(session, slug, args.days, args.end_offset, args.row_ids)
         results.append(res)
         food[slug] = food_rows
         print(f"{slug}: {res['rows']} rows in {len(res['days'])} days, {res['food_rows']} food; "
