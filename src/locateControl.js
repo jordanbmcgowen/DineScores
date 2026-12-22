@@ -26,11 +26,27 @@
  *   getOffset()                    [x, y] px to shift the center by, so the
  *                                  user lands in the part of the map not
  *                                  hidden by the sidebar, header or sheet
+ *   getZoom()                      the street-level zoom a tap goes to
+ *                                  (default LOCATE_ZOOM)
  */
 
 // Street level, about 800m across a phone screen: the restaurants around
-// the user show as individual grade markers rather than clusters.
-const LOCATE_ZOOM = 15;
+// the user show as individual grade markers rather than clusters. The
+// computer's GPS button still goes here.
+export const LOCATE_ZOOM = 15;
+// A phone opens on its location closer still (owner, 2026-12-22: "for
+// someone who is at a restaurant or near a group of restaurants to
+// immediately see those that are right near them"): about 390 m across the
+// screen, two blocks each way, the places a few doors apart as separate
+// pins with their names. Measured on the live API, a phone's view held
+// 10 (Plano Legacy West) to 124 (Midtown Manhattan) places at 16, against
+// 600 to 5,000 at the old 12.5. Its GPS button goes here too.
+export const PHONE_LOCATE_ZOOM = 16;
+// Where the map opened on the user's fix until 2026-12-22, and still does
+// on a computer and for a coarse fix on a phone.
+export const OPEN_ZOOM = 12.5;
+// A phone, by the app's own breakpoint (md: 768 px, as everywhere else)
+export const isPhoneWidth = width => width < 768;
 // Never zoom out past this for a coarse (IP or cell tower) fix.
 const LOCATE_MIN_ZOOM = 10;
 // While following, a fix moves the camera only once the user is this share
@@ -46,6 +62,28 @@ const FOLLOW_ZOOM_STEP = 0.5;
  * `width` and `height` the map's size, `zoomGain` how much closer the fix's
  * accuracy now allows. Pure, for `node tests/test_locate_follow.mjs`.
  */
+/**
+ * The zoom at which a fix's accuracy circle spans about half the map's
+ * shorter side `side` px (512 px tiles, Web Mercator). A precise phone fix
+ * allows more than street level; a coarse one shows the area it could be in.
+ * Pure, for `node tests/test_locate_follow.mjs`.
+ */
+export function fitZoom(lat, accuracy, side) {
+  const radius = Math.max(accuracy || 0, 10);
+  const metersAcross = 40075016.686 * Math.cos((lat * Math.PI) / 180) * Math.max(side, 200) / 512;
+  return Math.log2(metersAcross / (4 * radius));
+}
+
+/**
+ * The zoom the map opens at on the user's first fix: on a phone street level
+ * (PHONE_LOCATE_ZOOM) as far as the fix's accuracy allows, never wider than
+ * OPEN_ZOOM; on a computer OPEN_ZOOM, as before. Pure.
+ */
+export function openZoom({ phone, lat, accuracy, side }) {
+  if (!phone) return OPEN_ZOOM;
+  return Math.max(OPEN_ZOOM, Math.min(PHONE_LOCATE_ZOOM, fitZoom(lat, accuracy, side)));
+}
+
 export function followMoveNeeded({ dx, dy, width, height, zoomGain = 0 }) {
   if (zoomGain >= FOLLOW_ZOOM_STEP) return true;
   const limit = Math.max(FOLLOW_MIN_PX, FOLLOW_SHARE * Math.min(width, height));
@@ -61,10 +99,11 @@ const STATE_CLASSES = {
 };
 
 export default class LocateControl {
-  constructor({ onFix, onError, getOffset } = {}) {
+  constructor({ onFix, onError, getOffset, getZoom } = {}) {
     this._onFix = onFix;
     this._onErrorCb = onError;
     this._getOffset = getOffset;
+    this._getZoom = getZoom || (() => LOCATE_ZOOM);
     this._state = 'off'; // off | waiting | follow | background
     this._watchId = null;
     this._last = null; // latest GeolocationPosition
@@ -185,12 +224,13 @@ export default class LocateControl {
     const { latitude, longitude, accuracy } = pos.coords;
     const fit = accuracyZoom(map, latitude, accuracy);
     const zoom = map.getZoom();
+    const street = this._getZoom();
     // A tap goes to street level (or stays closer if already there), but
     // never closer than the fix's accuracy supports. Follow updates only
     // ever zoom IN, as accuracy improves, so walking never jolts the zoom.
     const target = recenter
-      ? Math.min(Math.max(zoom, LOCATE_ZOOM), fit)
-      : Math.max(zoom, Math.min(LOCATE_ZOOM, fit));
+      ? Math.min(Math.max(zoom, street), fit)
+      : Math.max(zoom, Math.min(street, fit));
     const offset = this._getOffset ? this._getOffset() : [0, 0];
     // A follow update leaves the camera alone while the user is still well
     // inside the view (a moment's GPS wander is not a walk), unless the map
@@ -239,13 +279,8 @@ export default class LocateControl {
   }
 }
 
-// The zoom at which the fix's accuracy circle spans about half the map's
-// shorter side (512px tiles, Web Mercator). A precise phone fix allows far
-// more than LOCATE_ZOOM; a coarse fix shows the whole area it could be in.
-function accuracyZoom(map, lat, accuracy) {
+// fitZoom for this map's size
+export function accuracyZoom(map, lat, accuracy) {
   const el = map.getContainer();
-  const side = Math.max(Math.min(el.clientWidth, el.clientHeight), 200);
-  const radius = Math.max(accuracy || 0, 10);
-  const metersAcross = 40075016.686 * Math.cos((lat * Math.PI) / 180) * side / 512;
-  return Math.log2(metersAcross / (4 * radius));
+  return fitZoom(lat, accuracy, Math.min(el.clientWidth, el.clientHeight));
 }

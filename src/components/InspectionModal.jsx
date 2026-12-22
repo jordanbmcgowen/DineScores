@@ -53,6 +53,21 @@ const SEVERITY_PILL = {
 // Share/close float over the grade header and, once scrolled, over the
 // panels, so they carry their own dark glass on every grade.
 const FLOAT_BUTTON = 'bg-black/25 text-white hover:bg-black/40 backdrop-blur-md';
+// On the yellow B header (yellow day and night) white text read at under
+// 2:1: the buttons and tags take dark ink there, as the header does.
+const FLOAT_BUTTON_LIGHT = 'bg-white/45 text-slate-900 hover:bg-white/65 backdrop-blur-md';
+// Scrolled past the header, the buttons float over white (or slate) panels,
+// where the see-through dark pill and white text read at under 2:1: they turn
+// solid until the header is back under them.
+const FLOAT_BUTTON_SCROLLED = 'bg-white/95 text-slate-800 shadow-md ring-1 ring-slate-900/10 hover:bg-white dark:bg-slate-800/95 dark:text-slate-100 dark:ring-white/10 dark:hover:bg-slate-700 backdrop-blur-md';
+const HEADER_TAG = 'bg-white/80 dark:bg-black/25 text-slate-800 dark:text-slate-100';
+const HEADER_TAG_LIGHT = 'bg-white/80 text-slate-800';
+// The late-posting and source notes. The card's first box is pulled up over
+// the grade header (-mt-9), so its background must be opaque: at night it was
+// amber at 15% and the header showed through its top half (2026-11-27 to
+// 2026-12-22). #261d15 is that amber over the card's slate-950, made solid.
+// scripts/ux/ui_check.mjs fails on a see-through box over two surfaces.
+const NOTE_BOX = 'text-[12.5px] leading-snug text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-[#261d15] ring-1 ring-amber-200 dark:ring-amber-500/25 rounded-2xl px-4 py-3 shadow-sm';
 
 export default function InspectionModal({ restaurant: r, onClose, formatDate: formatDay, onUpgrade, sourceAreas }) {
   const formatShort = d => {
@@ -83,6 +98,14 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
   const [historyFailed, setHistoryFailed] = useState(false);
   const retry = () => setReloadKey(k => k + 1);
   const findingsRef = useRef(null);
+  const headerRef = useRef(null);
+  // The header has scrolled out from under the Alert, Share and close buttons
+  const [pastHeader, setPastHeader] = useState(false);
+  const onCardScroll = e => {
+    const h = headerRef.current;
+    const past = !!h && e.currentTarget.scrollTop > h.offsetHeight - 56;
+    if (past !== pastHeader) setPastHeader(past);
+  };
   const restaurantId = r?.i;
   useEffect(() => {
     if (!restaurantId) return;
@@ -149,6 +172,8 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
   const infractions = (detail ? detail.inf : r.inf) || [];
   const grade = r.vg;
   const meta = gradeMeta(grade);
+  const lightHero = grade === 'B'; // dark ink on the header, day and night
+  const floatButton = pastHeader ? FLOAT_BUTTON_SCROLLED : lightHero ? FLOAT_BUTTON_LIGHT : FLOAT_BUTTON;
   const officialUrl = detail?.url ?? r.url;
   const allFollowups = followupResult?.restaurantId === restaurantId ? followupResult.items : [];
   const latestClearance = allFollowups.find(f => f.date >= (r.d || ''));
@@ -238,10 +263,10 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
         {/* Alert / share / close float over the grade header. Alert opens a
             small email box under the row (src/components/FollowAlerts.jsx). */}
         <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
-          <FollowAlerts key={r.i} r={r} buttonClass={FLOAT_BUTTON} />
+          <FollowAlerts key={r.i} r={r} buttonClass={floatButton} />
           <button
             onClick={share}
-            className={`h-9 px-3 flex items-center gap-1.5 rounded-full transition-colors text-[12px] font-bold ${FLOAT_BUTTON}`}
+            className={`h-9 px-3 flex items-center gap-1.5 rounded-full transition-colors text-[12px] font-bold ${floatButton}`}
             aria-label={`Share a link to ${r.n}`}
           >
             <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -252,7 +277,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
           </button>
           <button
             onClick={onClose}
-            className={`w-9 h-9 flex items-center justify-center rounded-full transition-colors ${FLOAT_BUTTON}`}
+            className={`w-9 h-9 flex items-center justify-center rounded-full transition-colors ${floatButton}`}
             aria-label="Close"
           >
             <svg className="w-4 h-4" viewBox="0 0 20 20" fill="none">
@@ -261,11 +286,11 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 overscroll-contain">
+        <div className="overflow-y-auto flex-1 overscroll-contain" onScroll={onCardScroll}>
           {/* Grade header: the grade owns the top of the card */}
           {/* pt-[18px]: the 32 px pill row shares its middle with the 36 px
               Share and close buttons at top-4 (16 + 18 = 18 + 16). */}
-          <header className={`relative overflow-hidden px-5 md:px-6 pt-[18px] pb-14 ${meta.hero}`}>
+          <header ref={headerRef} className={`relative overflow-hidden px-5 md:px-6 pt-[18px] pb-14 ${meta.hero}`}>
             <span
               aria-hidden="true"
               className="pointer-events-none select-none absolute -right-6 -top-10 font-display font-extrabold text-[220px] leading-none opacity-[0.16]"
@@ -284,12 +309,12 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                 <span className="label-trim">{meta.label}</span>
               </div>
               {kindLabel && (
-                <span className="inline-flex items-center h-8 rounded-full bg-white/80 dark:bg-black/25 text-slate-800 dark:text-slate-100 px-3 text-[13px] font-bold">
+                <span className={`inline-flex items-center h-8 rounded-full px-3 text-[13px] font-bold ${lightHero ? HEADER_TAG_LIGHT : HEADER_TAG}`}>
                   <span className="label-trim">{kindLabel}</span>
                 </span>
               )}
               {reopenTag && (
-                <span className="inline-flex items-center h-8 rounded-full bg-white/80 dark:bg-black/25 text-emerald-800 dark:text-emerald-200 px-3 text-[13px] font-bold">
+                <span className={`inline-flex items-center h-8 rounded-full px-3 text-[13px] font-bold ${lightHero ? 'bg-white/80 text-emerald-800' : 'bg-white/80 dark:bg-black/25 text-emerald-800 dark:text-emerald-200'}`}>
                   <span className="label-trim">{reopenTag}</span>
                 </span>
               )}
@@ -315,12 +340,12 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
             {/* The health department posts late: say so, or an old date reads
                 as "not inspected in months" */}
             {lag && (
-              <p className="text-[12.5px] leading-snug text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/15 ring-1 ring-amber-200 dark:ring-amber-500/25 rounded-2xl px-4 py-3 shadow-sm">
+              <p className={NOTE_BOX}>
                 This area's health department has published nothing newer than {formatDate(lag.newest)}, so a more recent visit may not show here yet.
               </p>
             )}
             {publishNote && (
-              <p className="text-[12.5px] leading-snug text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/15 ring-1 ring-amber-200 dark:ring-amber-500/25 rounded-2xl px-4 py-3 shadow-sm">
+              <p className={NOTE_BOX}>
                 {publishNote}
               </p>
             )}
@@ -529,7 +554,7 @@ export default function InspectionModal({ restaurant: r, onClose, formatDate: fo
                 </div>
                 {notes.length > 0 && (
                   <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <p className="font-bold text-slate-400 uppercase tracking-wider text-[10px] mb-1.5">Inspector's notes</p>
+                    <p className="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px] mb-1.5">Inspector's notes</p>
                     {notes.map((note, idx) => (
                       <p
                         key={`${selected ? selected.id : 'latest'}-note-${idx}`}
@@ -745,7 +770,7 @@ function GradeBars({ history, letterOf, formatShort, selectedId, onSelect }) {
             </button>
             <span className={`text-[10.5px] leading-tight tabular-nums text-center max-w-full ${on ? 'font-extrabold text-slate-900 dark:text-white' : 'font-semibold text-slate-500 dark:text-slate-400'}`}>
               {ok ? t.toLocaleDateString('en-US', { month: 'short' }) : formatShort(h.date)}
-              <span className={`block text-[9.5px] font-medium text-slate-400 dark:text-slate-500 ${showYear ? '' : 'invisible'}`}>{year || ' '}</span>
+              <span className={`block text-[9.5px] font-medium text-slate-500 dark:text-slate-400 ${showYear ? '' : 'invisible'}`}>{year || ' '}</span>
             </span>
           </div>
         );

@@ -1,0 +1,66 @@
+name: UI check
+
+# The front end's own checks. Until 2026-12-22 a pull request that changed
+# only src/ ran no test at all, and nothing ever looked at the screens: the
+# late-posting note sat half over the card's green header in dark mode for
+# 25 days. This runs the front end's logic tests, then scripts/ux/ui_check.mjs,
+# which opens the restaurant card and the map in light and dark, on a phone
+# and a computer, and fails on a see-through box over two surfaces, text
+# that spills or is cut off, and text under other text or a button.
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'index.html'
+      - 'tailwind.config.js'
+      - 'postcss.config.js'
+      - 'vite.config.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/ux/**'
+      - 'tests/test_*.mjs'
+      - '.github/workflows/ui-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Front-end logic tests
+        run: |
+          set -e
+          for t in analytics area_grid area_search basemap client_load date_precision \
+                   details_request facility_kind finding_text findings grading \
+                   letter_centering locate_follow map_cells map_session near_me \
+                   official_link official_score pin_density places record_pool \
+                   reopened search_rank source_lag source_notes visit_grade; do
+            node "tests/test_$t.mjs"
+          done
+          node --test tests/test_card_fallback.mjs
+      - name: Install Playwright's Chromium
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Card and map screens, light and dark, phone and computer
+        run: node scripts/ux/ui_check.mjs --out ui-check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-check-screens
+          path: ui-check
+          retention-days: 7

@@ -215,7 +215,7 @@ export default function SearchBar({
             </svg>
           </button>
         ) : (
-          <span className="hidden sm:inline shrink-0 pr-2 text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
+          <span className="hidden sm:inline shrink-0 pr-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
             {count.toLocaleString()}
           </span>
         )}
