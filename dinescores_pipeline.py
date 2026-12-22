@@ -59880,6 +59880,400 @@ def fetch_fvhd(since_date=None, limit=None):
     return results
 
 
+# ─── ERIE COUNTY NY (Buffalo; the Department of Health's HealthSpace site) ──
+# The Erie County Department of Health inspects every food service in the
+# county (Buffalo, Amherst, Cheektowaga, Tonawanda, Hamburg, Lackawanna ...);
+# New York State's dataset leaves the county out. Its inspections are on
+# HealthSpace's site, www.healthspace.com/Clients/NewYork/Erie/ (no
+# robots.txt; the bare healthspace.com host answers an expired certificate
+# and is never read). Three Domino views, each a plain GET:
+#   Food-ByInspectionDate?OpenView&Count=1000&Start=N  every facility, newest
+#       last inspection first: name, street, town, last inspection
+#   Food-FacilityHistory?OpenView&RestrictToCategory=<32 hex>  a facility's
+#       name, 'street, Town', type, a map link with the ZIP (the phone is never
+#       read) and every inspection: type, date, 'N critical & N non-critical'
+#   Food-InspectionDetails?OpenView&RestrictToCategory=<32 hex>  one
+#       inspection: type, date and each cited item, '<Part 14 section> /
+#       <the department's description>', a red 'Critical' and / or 'Repeat'
+#       mark, 'Corrected During Inspection', the inspector's words and, in
+#       green, what was done about it.
+# No score is published: each section once at its most severe line, critical
+# 5 points and non-critical 1 (100 - 5P - C, as for New York State's own
+# dataset). The permit and insurance-placard sections (14-1.190, 14-1.191)
+# ship as notes that never count, as Suffolk County's permit items do.
+ERNY_BASE = 'https://www.healthspace.com/Clients/NewYork/Erie/Erie_Live_Web.nsf/'
+ERNY_PAGE = ERNY_BASE + 'Food-List-ByName?OpenView'
+ERNY_GROUP = 'Erie County NY'
+ERNY_SOURCE = 'Erie County Department of Health (NY)'
+ERNY_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+ERNY_HISTORY_START = '2024-01-01'
+ERNY_REREAD_DAYS = 60           # the list dates a visit weeks before its report posts
+ERNY_TEST_WINDOW_DAYS = 21
+ERNY_PAGE_SIZE = 1000
+ERNY_PAGE_STEP = 950           # pages overlap, so a facility moved up between reads is not lost
+ERNY_MIN_LIST = 3000           # facilities on the whole list (4,124 on 2026-12-22)
+ERNY_WORKERS = 3
+ERNY_DELAY = 0.3
+ERNY_OUTAGE_MIN = 12
+ERNY_UNREAD_ERROR_MIN = 20
+ERNY_ROW_RE = re.compile(
+    r'<tr><td[^>]*><a href="[^"]*RestrictToCategory=([0-9A-F]{32})">([^<]*)</a></td>'
+    r'<td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td></tr>', re.I)
+ERNY_VISIT_RE = re.compile(
+    r'RestrictToCategory=([0-9A-F]{32})">\s*([^<]*?)\s*</a></td><td[^>]*>(?:&nbsp;|\s)*'
+    r'(\d{1,2}-[A-Za-z]{3}-\d{4})</td><td[^>]*>(?:&nbsp;|\s)*(\d+) critical (?:&amp;|&) (\d+) non-critical', re.I)
+ERNY_LABEL_RE = r'%s:(?:&nbsp;|\s)*</t[dh]>\s*<td[^>]*>(?:&nbsp;|\s)*([^<]*)'
+ERNY_ITEM_RE = re.compile(r'<TR><TD>(.*?)</TD></TR>', re.I | re.S)
+ERNY_HEAD_RE = re.compile(r'^\s*([^/<]+?)\s*/\s*(.*)$', re.S)
+# What ships by the facility's type, and the kind it ships as ('' = by name);
+# a type not listed ships nothing (mobile units, carts, catering, commissaries,
+# temporary events) and is counted by its name in the log.
+ERNY_SHIP_TYPES = {
+    'food service establishment': '',
+    'school k-12 food service': 'school',
+    'college food service': '',
+    'state office for the aging satellite site': 'senior',
+    'religious charitable, fraternal organization': None,   # only when the name names a kind
+}
+ERNY_ADMIN_SECTION_RE = re.compile(r'^14-1\.19[01]\b')
+ERNY_PEST_SECTION_RE = re.compile(r'^14-1\.160\b')
+ERNY_EXCLUDED_NAME_RE = re.compile(
+    r'\bconcessions?\b|\bstand\b|\bstadium\b|\barena\b|\bfood ?truck\b|\bvending\b|\bpantry\b|'
+    r'\bsoup kitchen\b|\bfire (?:company|co\b|hall|dept|department)|\bvolunteer fire\b|\bvfd\b', re.I)
+ERNY_NOTE_DROP_RE = re.compile(r'e-?mail|\bphone\b|\bcall\b.*\d{3}', re.I)
+
+
+def _erny_day(text, fmt):
+    try:
+        return datetime.strptime(' '.join(str(text or '').split()), fmt).strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
+def _erny_text(fragment):
+    t = re.sub(r'<br\s*/?>', ' ', fragment or '', flags=re.I)
+    return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', t)).split())
+
+
+def _erny_list(page):
+    """The facilities of one list page: (id, name, street, town, last
+    inspection day or '')."""
+    return [(fid, _erny_text(n), _erny_text(s), _erny_text(c), _erny_day(_erny_text(d), '%d-%b-%Y'))
+            for fid, n, s, c, d in ERNY_ROW_RE.findall(page)]
+
+
+def _erny_label(page, label):
+    m = re.search(ERNY_LABEL_RE % re.escape(label), page, re.I)
+    return _erny_text(m.group(1)) if m else ''
+
+
+def _erny_history(page):
+    """A facility page: name, location, type, ZIP and its inspections
+    [(id, type, day, critical, non-critical)]; None when the page has no
+    facility on it."""
+    name = _erny_label(page, 'Facility Name')
+    if not name or 'Facility Inspection History' not in page:
+        return None
+    m = re.search(r'\+USA\+(\d{5})', page)
+    return {
+        'name': name, 'location': _erny_label(page, 'Facility Location'),
+        'type': re.sub(r'^\[\?\]\s*', '', _erny_label(page, 'Facility Type')),
+        'zip': m.group(1) if m else '',
+        'visits': [(iid, _erny_text(t), _erny_day(d, '%d-%b-%Y'), int(c), int(n))
+                   for iid, t, d, c, n in ERNY_VISIT_RE.findall(page)],
+    }
+
+
+def _erny_section(code):
+    """'14-1.110(b .)', '14-1.44 (critical)', '14-1.175(b) -1' -> the
+    section as shown and the key it counts under."""
+    shown = re.sub(r'\(\s*critical\s*\)', '', code, flags=re.I)
+    shown = re.sub(r'\s+', '', shown).rstrip('.')
+    shown = re.sub(r'\.\)', ')', shown)
+    key = re.sub(r'-\d+$', '', shown).lower()
+    return shown, key
+
+
+def _erny_report(page):
+    """One inspection page: (report, why) with report {'kind', 'day',
+    'items': [{section, key, desc, critical, repeat, corrected, words,
+    action}]}; report None and the reason when it does not read."""
+    kind = _erny_label(page, 'Inspection type')
+    day = _erny_day(_erny_label(page, 'Inspection date'), '%d-%B-%Y')
+    if not day:
+        return None, 'no inspection date'
+    if 'Inspection date' not in page:
+        return None, 'no inspection on the page'
+    # A visit that cited nothing has no violations table at all.
+    i = page.find('Violations:')
+    items = []
+    for td in (ERNY_ITEM_RE.findall(page[i:]) if i >= 0 else []):
+        parts = re.split(r'<br\s*/?>', td, maxsplit=1, flags=re.I)
+        head = ERNY_HEAD_RE.match(_erny_text(parts[0]))
+        red = re.search(r'<FONT COLOR\s*=\s*"RED">(.*?)</FONT>', td, re.I | re.S)
+        if not head or len(parts) < 2 or not red:
+            return None, 'an item that does not read'
+        section, key = _erny_section(head.group(1))
+        if not re.match(r'^\d', section):
+            return None, 'an item with no section'
+        rest = parts[1].split(red.group(0), 1)[-1]
+        rest = re.sub(r"<B>\s*<FONT COLOR='#6883CC'>Corrected During Inspection</FONT>\s*</B>", ' ', rest,
+                      flags=re.I)
+        green = re.split(r'<FONT COLOR=Green>', rest, maxsplit=1, flags=re.I)
+        mark = _erny_text(red.group(1)).lower()
+        items.append({
+            'section': section, 'key': key, 'desc': head.group(2).strip(),
+            'critical': 'critical' in mark,
+            'repeat': 'repeat' in mark,
+            'corrected': 'corrected during inspection' in td.lower(),
+            'words': _erny_text(green[0]),
+            'action': _erny_text(green[1]) if len(green) > 1 else '',
+        })
+    return {'kind': kind, 'day': day, 'items': items}, ''
+
+
+def _erny_desc(item):
+    """The department's description as it ships beside the words: a pest
+    title for the pest section, the wastewater title for sewage, nothing for
+    another description that names pests (garbage cans 'rodent-proof')."""
+    desc = item['desc'].rstrip(' .')
+    if ERNY_PEST_SECTION_RE.match(item['section']):
+        return HH_PEST_TITLE
+    if re.search(r'\bsewage\b', desc, re.I):
+        return EC_SEWAGE_TITLE
+    if _mi_title_names_pest(desc) or has_active_pest_or_sewage(desc):
+        return ''
+    return desc
+
+
+def _erny_lines(rep):
+    """(lines, notes, critical, non-critical): a line per cited item, each
+    section counted once at its most severe."""
+    worst, lines, notes = {}, [], []
+    for it in rep['items']:
+        words = _achd_words(it['words'])
+        desc = _erny_desc(it)
+        if words:
+            text = f"{it['section']} {desc}: {words}" if desc else f"{it['section']} {words}"
+        elif ERNY_PEST_SECTION_RE.match(it['section']):
+            text = f"{it['section']} {MHD_PEST_ITEM_TITLE}"
+        else:
+            text = f"{it['section']} {desc or 'NY Sanitary Code'}"
+        if it['corrected']:
+            text += ' Corrected on site.'
+        if it['repeat']:
+            text += ' Repeat violation.'
+        action = _achd_words(it['action'])
+        if action and not ERNY_NOTE_DROP_RE.search(action):
+            text += f' Corrective action: {action}'
+        text = text[:LINE_TEXT_MAX]
+        if ERNY_ADMIN_SECTION_RE.match(it['section']):
+            notes.append(text)
+            continue
+        tier = 'priority' if it['critical'] else 'core'
+        lines.append([classify_violation(text)[0], tier, text])
+        if it['key'] not in worst or tier == 'priority':
+            worst[it['key']] = tier
+    tiers = list(worst.values())
+    return lines, note_lines(notes, min_words=1, tier=NOTE_TIER_ON_CITED), tiers.count('priority'), tiers.count('core')
+
+
+def _erny_place(fid, row, hist):
+    """The place a facility ships as, or (None, why it ships nothing)."""
+    name = ' '.join((hist or {}).get('name', '').split()) or row[1]
+    ftype = (hist or {}).get('type', '')
+    if ftype.lower() not in ERNY_SHIP_TYPES:
+        return None, f"type: {ftype or 'none'}"
+    street, town = row[2], row[3]
+    loc = (hist or {}).get('location', '')
+    if (not street or not town) and ',' in loc:
+        street, town = (x.strip() for x in loc.rsplit(',', 1))
+    if not name or not street or not town:
+        return None, 'no name, street or town'
+    kind = institution_kind(name, '', 'NY') or ERNY_SHIP_TYPES[ftype.lower()]
+    if kind is None:
+        return None, 'a church, lodge or club kitchen that names no kind'
+    if not kind:
+        if ERNY_EXCLUDED_NAME_RE.search(name):
+            return None, 'a stand, truck, pantry or fire hall by name'
+        why = _achd_name_out(name)
+        if why:
+            return None, why
+    return {'fid': fid, 'name': ACHD_LEGAL_SUFFIX_RE.sub('', name).strip(), 'street': street,
+            'city': _hh_title(town), 'zip': hist.get('zip', ''), 'facility_kind': kind or ''}, ''
+
+
+def _erny_record(place, iid, day, kind, rep=None, followup=''):
+    rec = {
+        'name': place['name'], 'address': place['street'], 'city': place['city'], 'state': 'NY',
+        'zip': place['zip'], 'latitude': None, 'longitude': None, 'inspection_date': day,
+        'original_score': None, 'risk_score': None, 'priority_violations': 0,
+        'priority_foundation_violations': 0, 'core_violations': 0, 'total_violations': 0, 'violations': [],
+        'inspection_type': kind, 'results': '', 'source': ERNY_SOURCE,
+        'source_url': ERNY_BASE + 'Food-InspectionDetails?OpenView&RestrictToCategory=' + iid,
+        'source_id': 'erny_' + iid.lower(), 'metro': 'Buffalo', 'facility_kind': place['facility_kind'],
+    }
+    if followup:
+        rec.update({'results': 'Violations corrected', 'followup_status': followup, 'source_url': ERNY_PAGE})
+        return rec
+    lines, notes, pv, cv = _erny_lines(rep)
+    rec.update({'risk_score': max(0, 100 - 5 * pv - cv), 'priority_violations': pv, 'core_violations': cv,
+                'total_violations': len(lines), 'violations': lines + notes})
+    return rec
+
+
+def _erny_get(session, path):
+    time.sleep(ERNY_DELAY)
+    r = session.get(ERNY_BASE + path, timeout=90)
+    if r.status_code in (401, 403, 429):
+        raise _AchdBlocked(f'HTTP {r.status_code}')
+    r.raise_for_status()
+    return r.text
+
+
+def fetch_erie_ny(since_date=None, limit=None):
+    """
+    Fetch the Erie County Department of Health's food inspections (see the
+    section notes). Window: since_date, never later than ERNY_REREAD_DAYS
+    ago; test mode ERNY_TEST_WINDOW_DAYS; no since and no limit from
+    ERNY_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=ERNY_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=ERNY_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = ERNY_HISTORY_START
+    start = max(start, ERNY_HISTORY_START)
+    end = min(_backfill_until('ERNY') or now.strftime(fmt), now.strftime(fmt))
+    local = threading.local()
+
+    def session():
+        if getattr(local, 's', None) is None:
+            local.s = requests.Session()
+            local.s.headers['User-Agent'] = ERNY_UA
+        return local.s
+
+    # The list, newest last inspection first, down to the window's start.
+    facilities, offset, whole = {}, 1, False
+    while True:
+        try:
+            page = _erny_get(session(), f'Food-ByInspectionDate?OpenView&Count={ERNY_PAGE_SIZE}&Start={offset}')
+        except _AchdBlocked as e:
+            _set_group_status(ERNY_GROUP, 'blocked', f'the list was refused ({e})')
+            _hold_window_start(ERNY_SOURCE, start, counted=False, key='list')
+            return []
+        except Exception as e:
+            _set_group_status(ERNY_GROUP, 'error', f'the list did not read ({type(e).__name__})')
+            _hold_window_start(ERNY_SOURCE, start, counted=True, key='list')
+            return []
+        rows = _erny_list(page)
+        for row in rows:
+            facilities.setdefault(row[0], row)
+        if len(rows) < ERNY_PAGE_SIZE:
+            whole = True
+            break
+        if all(r[4] and r[4] < start for r in rows[-50:]):
+            break
+        offset += ERNY_PAGE_STEP
+    if whole and len(facilities) < ERNY_MIN_LIST:
+        raise RuntimeError(f'{ERNY_GROUP}: {len(facilities)} facilities listed; the list changed')
+    if not facilities:
+        raise RuntimeError(f'{ERNY_GROUP}: the list read no facility; the page changed')
+    todo = [row for row in facilities.values() if row[4] and row[4] >= start]
+    if limit:
+        todo = todo[:max(10, min(limit, 40))]
+    results, skipped, unread, failed, blocked = [], collections_Counter(), collections_Counter(), [], []
+    streak = [0]
+
+    def read_facility(row):
+        if blocked or _past_deadline() or streak[0] >= ERNY_OUTAGE_MIN:
+            return row, None, [], 'cut', 'cut'
+        try:
+            hist = _erny_history(_erny_get(session(), 'Food-FacilityHistory?OpenView&RestrictToCategory=' + row[0]))
+            if hist is None:
+                return row, None, [], 'a facility page with no facility on it', 'unread'
+            place, why = _erny_place(row[0], row, hist)
+            if place is None:
+                return row, None, [], why, None
+            visits = []
+            for iid, kind, day, c, n in hist['visits']:
+                if not day or not (start <= day <= end):
+                    continue
+                routine = kind.lower().startswith('routine')
+                followup = kind.lower().startswith('re-inspection')
+                if not routine and not (followup and c == 0 and n == 0):
+                    visits.append((iid, kind, day, c, n, None, f'not graded ({kind or "no type"})'))
+                    continue
+                if followup:
+                    visits.append((iid, kind, day, c, n, None, ''))
+                    continue
+                rep, rwhy = _erny_report(_erny_get(session(), 'Food-InspectionDetails?OpenView&RestrictToCategory=' + iid))
+                if rep and rep['day'] != day:
+                    rep, rwhy = None, 'a report of another day'
+                visits.append((iid, kind, day, c, n, rep, rwhy))
+            streak[0] = 0
+            return row, place, visits, '', None
+        except _AchdBlocked as e:
+            blocked.append(str(e))
+            return row, None, [], 'blocked', 'cut'
+        except Exception as e:
+            local.s = None
+            streak[0] += 1
+            return row, None, [], type(e).__name__, 'error'
+
+    with ThreadPoolExecutor(max_workers=ERNY_WORKERS) as pool:
+        answers = list(pool.map(read_facility, todo))
+    for row, place, visits, why, fail in answers:
+        if fail in ('cut', 'error'):
+            failed.append(f'{row[1]}: {why}')
+            _hold_window_start(ERNY_SOURCE, row[4] if fail == 'error' else start,
+                               counted=fail == 'error', key=f'facility:{row[0]}')
+            continue
+        if fail == 'unread':
+            unread[why] += 1
+            continue
+        if why:
+            skipped[why] += 1
+            continue
+        for iid, kind, day, c, n, rep, rwhy in visits:
+            if rwhy.startswith('not graded'):
+                skipped[rwhy] += 1
+            elif kind.lower().startswith('re-inspection'):
+                results.append(_erny_record(place, iid, day, 'Re-inspection', followup='violations_corrected'))
+            elif rep is None:
+                unread[rwhy] += 1
+                _hold_freshness(ERNY_SOURCE, day, key=iid)
+            else:
+                crit = sum(1 for it in rep['items'] if it['critical'])
+                if crit < c or len(rep['items']) < c + n:
+                    unread['the cited items do not number the counts'] += 1
+                    _hold_freshness(ERNY_SOURCE, day, key=iid)
+                    continue
+                results.append(_erny_record(place, iid, day, 'Routine Inspection', rep))
+    n_unread = sum(unread.values())
+    log.info(f"  {ERNY_GROUP}: {len(facilities)} facilities listed, {len(todo)} inspected since {start}; "
+             f"left out {dict(skipped.most_common(12))}; unread {dict(unread)}")
+    if n_unread >= ERNY_UNREAD_ERROR_MIN and n_unread * 2 > n_unread + len(results):
+        raise RuntimeError(f'{ERNY_GROUP}: {n_unread} reports unread; the page changed')
+    if blocked:
+        _set_group_status(ERNY_GROUP, 'blocked', f'the site refused the session ({blocked[0]})')
+    elif streak[0] >= ERNY_OUTAGE_MIN:
+        _set_group_status(ERNY_GROUP, 'error', f'the site stopped answering ({len(failed)} facilities not read)')
+    elif failed:
+        _set_group_status(ERNY_GROUP, 'error', f"{len(failed)} facilities not read ({failed[0]})")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not blocked:
+        _note_source_lag(ERNY_GROUP, newest)
+    log.info(f"{ERNY_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -73404,7 +73798,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
-                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH}) | YFS_PAGES | frozenset(
+                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE}) | YFS_PAGES | frozenset(
     f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail'))
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
@@ -75046,6 +75440,7 @@ def main():
             (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh'),
              YFS_GROUP, fetch_yourfoodsafety),
             (('fvhd', 'farmingtonvalley', 'farmingtonct', 'simsbury', 'avonct'), FVHD_GROUP, fetch_fvhd),
+    (('erieny', 'buffalo', 'eriecountyny'), ERNY_GROUP, fetch_erie_ny),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
