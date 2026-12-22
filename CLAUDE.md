@@ -314,6 +314,43 @@ Rockdale on the MHD `gwinnett` slug), Louisiana (New Orleans, Baton Rouge,
 Shreveport, Lafayette) and Virginia (33 VDH districts; Fairfax County is
 its own source).
 
+## Brand book and design system
+
+Since 2026-12-22 DineScores has one brand book and design system, and it is
+the standard for anything a person sees or reads: screens, built pages,
+e-mails, share cards, decks and public wording (owner: "use it against all
+of our future development"). It is a Claude Design System artifact titled
+"DineScores" in the owner's account
+(https://claude.ai/artifact/5oXPsFMHWf78jXZe7B7nsx, slug
+`26e37fca-476e-4378-b9a6-a076bef5e16f`; private, so the link opens only for
+the owner). **Read it before front-end or wording work**: `list_artifacts`
+with type "Design System", then `read_file` on `project/README.md`,
+`project/brand/7-look-and-feel.md` (grades, color, type, space, layout),
+`project/brand/4-voice-and-tone.md` (words) and `project/tokens.json`;
+components are in `project/components/` (`window.DineScores`). A session
+with no artifact tools asks the owner rather than guessing a value.
+
+- **The book says how DineScores should be; where the site differs, the
+  book wins.** Its section 8 (`project/brand/8-what-changes-from-the-site-today.md`)
+  lists the differences. Moving the site over is a front-end change of its
+  own, not made yet on 2026-12-22: do a grade's color for every surface at
+  once (map pins and donuts, tiles, chips, the card header, the built pages'
+  palette in `functions/_lib/seo.js`, the share card), never one surface
+  alone, so a grade never shows in two colors.
+- **New screens and components are built from the book's tokens and
+  parts.** Don't add a color, a type size, an icon or a new look for a
+  grade; if something is missing, build it from the tokens and add it to
+  the book.
+- **Words:** "grade", never "rating"; A Safe, B Caution, C Warning, F Avoid
+  (`src/gradeLabels.js`); American spelling (color, center, gray).
+- **Grade colors stay bright and clearly apart.** White on a grade fill is
+  held to 3:1, the standard for a large bold letter, not 4.5:1 (owner,
+  2026-12-22: an orange darkened to reach 4.5:1 read as "too close to the
+  red"). B is the one fill with dark text. Teal belongs to the logo alone.
+- The book itself is changed in the artifact (`publish_files`, mode patch,
+  `project/design-system.json` last), never by a copy in this repository:
+  the repository is public and the book is the owner's private document.
+
 ## Architecture
 
 ```
