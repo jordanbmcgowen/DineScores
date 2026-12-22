@@ -17,33 +17,60 @@ S.headers['User-Agent'] = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://din
 SUMMARY = []
 
 
-def get(url, name, **kw):
-    try:
-        r = S.get(url, timeout=90, **kw)
-        with open(os.path.join(OUT, name), 'wb') as fh:
-            fh.write(r.content)
-        line = f'{name}: HTTP {r.status_code}, {len(r.content)} bytes, {r.headers.get("content-type", "")}'
-    except Exception as e:
-        r, line = None, f'{name}: {type(e).__name__} {str(e)[:120]}'
+def keep(name, r, extra=''):
+    with open(os.path.join(OUT, name), 'wb') as fh:
+        fh.write(r.content)
+    line = f'{name}: HTTP {r.status_code}, {len(r.content)} bytes, {r.headers.get("content-type", "")} {extra}'
     print(line, flush=True)
     SUMMARY.append(line)
     time.sleep(1)
     return r
 
 
-for base, tag in (('https://econline.netchd.org/', 'netchd'),
-                  ('https://www.decadeonline.com/', 'decade'),
-                  ('https://buncombe-nc.healthinspections.us/', 'buncombe'),
-                  ('https://foodpermit.fdacs.gov/', 'fdacs')):
-    get(base + 'robots.txt', f'{tag}_robots.txt')
-    r = get(base, f'{tag}_root.html')
-    if tag == 'netchd' and r is not None and r.status_code == 200:
-        for oid in sorted(set(re.findall(r'PressAgent/PressAgent/([0-9a-f-]{36})', r.text)))[:4]:
-            get(f'{base}PressAgent/PressAgent/{oid}', f'netchd_pa_{oid}.html')
-            get(f'{base}api/pressAgentClient/searchFacilities?PressAgentOid={oid}', f'netchd_search_{oid}.json')
-get('https://www.decadeonline.com/main.phtml?agency=COL', 'decade_col.html')
-get('https://buncombe-nc.healthinspections.us/buncombe/', 'buncombe_buncombe.html')
-get('https://foodpermit.fdacs.gov/Reports/SearchFoodEntity.aspx', 'fdacs_search.html')
+def fields(html):
+    out = {}
+    for m in re.finditer(r'<input[^>]*name="([^"]+)"[^>]*>', html):
+        tag = m.group(0)
+        if 'type="hidden"' in tag or "type='hidden'" in tag:
+            v = re.search(r'value="([^"]*)"', tag)
+            out[m.group(1)] = (v.group(1) if v else '').replace('&amp;', '&')
+    return out
+
+
+BASE = 'https://foodpermit.fdacs.gov/Reports/SearchFoodEntity.aspx'
+try:
+    r = keep('fdacs_get.html', S.get(BASE, timeout=90))
+    form = fields(r.text)
+    form.update({'ctl00$cphMain$txtName': '', 'ctl00$cphMain$txtNumber': '', 'ctl00$cphMain$txtAddress': '',
+                 'ctl00$cphMain$txtCity': '', 'ctl00$cphMain$ddlCounty': 'Alachua', 'ctl00$cphMain$txtZipCode': '',
+                 'ctl00$cphMain$txtFromDate': '12/01/2026', 'ctl00$cphMain$txtToDate': '12/15/2026',
+                 'ctl00$cphMain$btnSearch': 'Search'})
+    opts = re.findall(r'<option[^>]*value="([^"]*)"[^>]*>\s*Alachua', r.text)
+    if opts:
+        form['ctl00$cphMain$ddlCounty'] = opts[0]
+    r2 = keep('fdacs_results.html', S.post(BASE, data=form, timeout=120,
+                                           headers={'Referer': BASE, 'Origin': 'https://foodpermit.fdacs.gov'}),
+              f'county={form["ctl00$cphMain$ddlCounty"]}')
+    links = re.findall(r'href="([^"]+)"', r2.text)
+    keep_links = [l for l in links if re.search(r'Report|Inspection|aspx\?', l, re.I)][:20]
+    print('links', keep_links, flush=True)
+    SUMMARY.append('links ' + ' | '.join(keep_links))
+    for i, l in enumerate([l for l in keep_links if 'javascript' not in l][:3]):
+        url = l.replace('&amp;', '&')
+        if not url.startswith('http'):
+            url = 'https://foodpermit.fdacs.gov/Reports/' + url.lstrip('./')
+        keep(f'fdacs_detail_{i}.html', S.get(url, timeout=120))
+    posts = re.findall(r"__doPostBack\(&#39;([^&]+)&#39;,&#39;([^&]*)&#39;\)", r2.text)[:6]
+    SUMMARY.append('postbacks ' + repr(posts))
+    if posts:
+        form2 = fields(r2.text)
+        form2.update({'__EVENTTARGET': posts[0][0], '__EVENTARGUMENT': posts[0][1]})
+        keep('fdacs_postback0.html', S.post(BASE, data=form2, timeout=120,
+                                            headers={'Referer': BASE, 'Origin': 'https://foodpermit.fdacs.gov'}),
+             f'target={posts[0]}')
+except Exception as e:
+    SUMMARY.append(f'error {type(e).__name__} {str(e)[:200]}')
+    print(SUMMARY[-1])
 
 with open(os.path.join(OUT, 'summary.txt'), 'w') as fh:
     fh.write('\n'.join(SUMMARY) + '\n')
