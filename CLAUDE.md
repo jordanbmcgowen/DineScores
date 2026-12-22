@@ -275,6 +275,9 @@ visits since 2024, since 2026-12-22)
 and the Farmington Valley CT (Avon, Simsbury, Farmington, Canton, Granby,
 East Granby, New Hartford, Barkhamsted; the Health District's ratings by
 town, ratings only, since 2026-12-22)
+and Columbus OH (Columbus Public Health: the city of Columbus and
+Worthington; the department's EnvisionConnect portal, visits since 2024,
+since 2026-12-22)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -1313,9 +1316,10 @@ people covered per unit of work:
   (693k)**: Tyler ColdFusion portal with an inert date filter, inspection-id
   enumeration only, every result 'Compliant'; **Pasadena CA (138k)**: JSON
   permits + SSRS PDF reports; **Iowa statewide**: the new SAFHER (Appian)
-  portal, a fragile SAIL protocol plus PDFs; **Columbus/Franklin County OH**:
-  Columbus Public Health's PressAgent portal was down (522) during the
-  survey and Franklin County's Accela carries PDFs only; its inspection
+  portal, a fragile SAIL protocol plus PDFs; **Franklin County OH** (Columbus
+  itself shipped 2026-12-22 from the department's new EnvisionConnect
+  portal, see the EnvisionConnect invariant): Franklin County's Accela
+  carries PDFs only; its inspection
   site on decadeonline.com resets connections from a cloud container and
   from all three GitHub runner types and answers 522 through the site's
   relay (tried 2026-12-02 from a branch preview; the host was never added
@@ -3890,6 +3894,39 @@ read yet. The ones worth building next:
   Anchorage from 2023-11-01 because routine visits are a year or more
   apart, 1,681 inspections, 998 places (A 83%, F 1%).
 
+- **Columbus OH is EnvisionConnect too, on two press agents, and grades
+  on the department's critical mark.** `fetch_columbus` (`EC_SITES`
+  'columbus' and 'columbusretail', group 'Columbus OH', slugs `columbus` /
+  `columbusoh` / `worthington`, Sundays, 2026-12-22) reads
+  col-eco-prod.envisionconnect.com (no robots.txt; answers a cloud
+  container and GitHub's runners directly). Columbus Public Health's old
+  PressAgent host (`pressagent.envisionconnect.com`) no longer resolves:
+  the department moved to this portal in November 2026, and the relay was
+  never needed. Two press agents carry food, Food Service Operations (pa1,
+  ~4,200 licences) and Retail Food Establishments (pa2, ~1,360): each is
+  its own `EC_SITES` entry with its `route` (the detail and search links
+  use it) and `categories` (the program categories that ship); a licensee
+  holding both is listed by both and an inspection ships once. The search
+  is a prefix match capped at 50, split like Snohomish's. No score: each
+  line is marked C (critical) or N with the inspector's words in its memo;
+  scale 'oh-critical' scores each item (the line's title) once at its most
+  severe mark, critical = priority, 100 - 5P - C (Ohio's YourFoodSafety
+  rule, `SOURCE_TIER_SCORE_SOURCES`). The portal cuts titles at 50
+  characters, so a cut word goes (`EC_TITLE_CUT`). Standard (with or
+  without CCP / PPR) and 30-day visits are graded; a follow-up that lists
+  nothing is the ungraded `violations_corrected` event (it links the press
+  agent's search page, in `FOLLOWUP_DATASET_URLS`), one with items open
+  ships nothing, nor do pre-operation, plan, complaint and other visits.
+  The list has no type: trucks, vending, carts, concession, stadium and
+  arena stands and catering-only names go by name (`_EC_COLUMBUS_NAMES`),
+  and the Indiana rules (fuel, convenience, liquor and dollar stores,
+  pharmacies, hotels, halls; `name_rules` 'indiana') apply. History from
+  January 2024. Sample (180 licences since 2025-06): 435 graded visits, A
+  368, B 44, C 17, F 6 by score, 22 with a recorded pest line, 52
+  corrected follow-ups. Tests: `tests/test_columbus.py`. Dayton
+  (`inspections.phdmc.org`) drops every connection whose user agent names
+  DineScores, from anywhere (relay, runners, container) while answering
+  others: a block on our crawler, left alone (`docs/coverage-dead-ends.md`).
 - **Wisconsin's local health departments on HealthSpace are scored on the
   tier each line states, each code counted once.** `fetch_healthspace_wi`
   (`HSP_CLIENTS`, group 'HealthSpace Wisconsin', slug `healthspacewi`,
