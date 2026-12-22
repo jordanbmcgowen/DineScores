@@ -278,6 +278,10 @@ town, ratings only, since 2026-12-22)
 and Columbus OH (Columbus Public Health: the city of Columbus and
 Worthington; the department's EnvisionConnect portal, visits since 2024,
 since 2026-12-22)
+and Buffalo / Erie County NY (Buffalo, Amherst, Cheektowaga, Tonawanda,
+West Seneca, Hamburg, Orchard Park, Depew, Kenmore, Lackawanna; the
+Department of Health's HealthSpace pages, visits since 2024, since
+2026-12-22)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4002,6 +4006,61 @@ read yet. The ones worth building next:
   (`inspections.phdmc.org`) drops every connection whose user agent names
   DineScores, from anywhere (relay, runners, container) while answering
   others: a block on our crawler, left alone (`docs/coverage-dead-ends.md`).
+- **Erie County NY (Buffalo) is HealthSpace's legacy site: one list of
+  every facility, a page per facility, a page per inspection; the list's
+  date runs ahead of the inspection's page.** `fetch_erie_ny` (`ERNY_`,
+  group 'Erie County NY', slugs `erieny` / `buffalo` / `eriecountyny`,
+  Sundays, 2026-12-22) reads
+  www.healthspace.com/Clients/NewYork/Erie/Erie_Live_Web.nsf/ (no
+  robots.txt; answers a cloud container and GitHub's runners; the bare
+  `healthspace.com` host has an expired certificate and is never read; New
+  York State's dataset leaves the county out). Three Domino views, plain
+  GETs with the honest user agent: `Food-ByInspectionDate?OpenView&Count=
+  1000&Start=N` (every facility, 4,124 on 2026-12-22, newest "last
+  inspection" first: name, street, town; pages overlap by 50
+  (`ERNY_PAGE_STEP`) and are read down to the window's start; a whole list
+  under `ERNY_MIN_LIST` raises), `Food-FacilityHistory?...RestrictToCategory=
+  <32 hex>` (name, 'street, Town', type, the ZIP from the map link; the
+  phone is never read; every inspection with its type, date and 'N
+  critical & N non-critical') and `Food-InspectionDetails?...` (the
+  official record: each cited Part 14 section with the department's
+  description, a red Critical / Repeat mark, 'Corrected During Inspection',
+  the inspector's words and, in green, what was done). The list's date can
+  be weeks ahead of the inspection's page (73 of the 80 newest-dated
+  facilities on 2026-12-22 showed no visit since December 2025): it is never
+  earlier than the newest posted visit (228 of 228 sampled), so it chooses
+  which facilities to open, and every run re-reads `ERNY_REREAD_DAYS` (60)
+  so a report posted late is still in a window. No score is published: a
+  red Critical line is priority, any other core, each section once at its
+  most severe (`_erny_section` folds '14-1.110(b .)' and '14-1.44
+  (critical)'), 100 - 5P - C, New York State's own dataset's rule
+  (`SOURCE_TIER_SCORE_SOURCES`). The permit and insurance-placard sections
+  (14-1.190, 14-1.191) ship as notes that never count, as Suffolk County's
+  permit items do. A report is read only when its critical lines reach the
+  history's critical count and its lines the total (more lines ship: a 0
+  & 0 routine visit can list a line corrected on the spot); else dropped
+  and held. A clean visit's page has no violations table. Routine
+  inspections ship graded; a Re-inspection that the history counts 0 & 0
+  is the `violations_corrected` follow-up (it links the search page,
+  `ERNY_PAGE`, in `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js and
+  `SEARCH_PAGES`); other re-inspections and complaint visits ship nothing.
+  A line is '<section> <description>: <the inspector's words>' plus
+  "Corrected on site." / "Repeat violation." and 'Corrective action: <what
+  was done>' (contacts and people out, `_achd_words`); the pest section
+  (14-1.160) ships its description as 'Pests and animals' (or the registered
+  pest wording with no words), a description naming sewage as 'Wastewater
+  properly disposed', any other naming pests ('insect-proof and
+  rodent-proof containers') is left out, so only the inspector's words reach
+  the text rule. Types: Food Service Establishment and College Food Service
+  ship, School K-12 Food Service tagged school, State Office for the Aging
+  sites tagged senior, church and fraternal kitchens only when the name names
+  a kind; mobile units, carts, caterers, commissaries and soup kitchens
+  ('Nutrition for the Indigent') ship nothing; stands, fire halls, pantries
+  and the Indiana name rules (`_achd_name_out`) by name. `metro` 'Buffalo',
+  no point (geocoded). Live read (2026-09-01 to 12-22): 2,167 facilities
+  opened, 1,666 records none unread, by score A 1,274, B 81, C 11, F 1,
+  about 30 more with a recorded pest line, 299 corrected follow-ups, 319
+  school kitchen visits. Tests: `tests/test_erie_ny.py`.
 - **Wisconsin's local health departments on HealthSpace are scored on the
   tier each line states, each code counted once.** `fetch_healthspace_wi`
   (`HSP_CLIENTS`, group 'HealthSpace Wisconsin', slug `healthspacewi`,

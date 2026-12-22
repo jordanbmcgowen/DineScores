@@ -1951,7 +1951,7 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # Medium or Low risk on its report PDF; each category counts once per
     # risk, 100 - 5H - 2M - L, and the placard caps (Consumer Alert 79,
     # Ordered to Close 65): never re-tiered or re-scored.
-    'Allegheny County Health Department', 'Columbus Public Health',
+    'Allegheny County Health Department', 'Columbus Public Health', 'Erie County Department of Health (NY)',
     # YourFoodSafety Ohio counties (2026-12-22): the county marks each cited
     # section critical or not (priority / core), each section once,
     # 100 - 5P - C: never re-tiered or re-scored.
@@ -2282,7 +2282,7 @@ SOURCE_TIER_SOURCES = frozenset({
     # Medium or Low risk on its report PDF; each category counts once per
     # risk, 100 - 5H - 2M - L, and the placard caps (Consumer Alert 79,
     # Ordered to Close 65): never re-tiered or re-scored.
-    'Allegheny County Health Department', 'Columbus Public Health',
+    'Allegheny County Health Department', 'Columbus Public Health', 'Erie County Department of Health (NY)',
     # YourFoodSafety Ohio counties (2026-12-22): the county marks each cited
     # section critical or not (priority / core), each section once,
     # 100 - 5P - C: never re-tiered or re-scored.
