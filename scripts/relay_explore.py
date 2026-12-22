@@ -54,21 +54,23 @@ def search(county_text, d1, d2, name):
 
 
 try:
+    VR = ROOT + 'Visit/Default.aspx?id='
+    for vid in ('99997182344451', '99997182332237', '99997182324622', '99997182344406'):
+        keep(f'fdacs_report_{vid}.html', S.get(VR + vid, timeout=120, headers=HDR))
     r = search('Alachua', '10/01/2026', '12/15/2026', 'fdacs_alachua_q4.html')
-    ids = re.findall(r'VisitList\.aspx\?id=(\d+)', r.text)
-    pager = re.findall(r'Page\$\w+', r.text)[:8]
-    SUMMARY.append(f'alachua q4 rows {len(ids)} pager {pager}')
-    r = search('Miami-Dade', '12/01/2026', '12/02/2026', 'fdacs_dade_2d.html')
-    n_dade = len(re.findall(r'VisitList', r.text))
-    SUMMARY.append(f'dade 2 days rows {n_dade}')
-    for i, fid in enumerate(ids[:2]):
-        v = keep(f'fdacs_visits_{fid}.html', S.get(ROOT + 'Visit/VisitList.aspx?id=' + fid, timeout=120, headers=HDR))
-        links = [l.replace('&amp;', '&') for l in re.findall(r'href="([^"]+)"', v.text)
-                 if re.search(r'Visit|Report|Inspection', l) and 'javascript' not in l]
-        SUMMARY.append(f'visit links {fid}: ' + ' | '.join(links[:12]))
-        for j, l in enumerate(links[:2]):
-            url = l if l.startswith('http') else ROOT + re.sub(r'^(\.\./|\./|/)+', '', l) if l.startswith(('../', '/')) else ROOT + 'Visit/' + l
-            keep(f'fdacs_report_{fid}_{j}.html', S.get(url, timeout=120, headers=HDR), url)
+    form = fields(r.text)
+    form.update({'__EVENTTARGET': 'ctl00$cphMain$gvFoodEntity', '__EVENTARGUMENT': 'Page$2'})
+    for k in list(form):
+        if k.endswith('btnSearch'):
+            form.pop(k)
+    r2 = keep('fdacs_alachua_p2.html', S.post(BASE, data=form, timeout=180, headers=HDR), 'page 2')
+    SUMMARY.append(f"page2 rows {len(re.findall(r'VisitList', r2.text))} first {re.findall(r'VisitList[^>]*>([^<]*)', r2.text)[:2]}")
+    r = search('Orange', '12/01/2026', '12/15/2026', 'fdacs_orange.html')
+    total = re.findall(r'VisitList', r.text)
+    pages = re.findall(r'Page[$](\w+)', r.text)
+    SUMMARY.append(f'orange 15 days rows {len(total)} pages {pages}')
+    r = search('Orange', '', '', 'fdacs_orange_nodate.html')
+    SUMMARY.append(f"orange no date rows {len(re.findall(r'VisitList', r.text))} pages {re.findall(r'Page[$](\\w+)', r.text)[-3:]}")
 except Exception as e:
     SUMMARY.append(f'error {type(e).__name__} {str(e)[:200]}')
     print(SUMMARY[-1])
