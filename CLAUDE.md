@@ -2018,6 +2018,24 @@ read yet. The ones worth building next:
   placard the template changed and the fetch raises: a closure must never
   read as an A. Hawaii's clean reports print the whole IN/OUT grid, so an
   empty observation block there is a real clean read.
+  **A Hawaii recheck is not a full inspection** (Jordan's pick, 2026-12-22).
+  A yellow placard is rechecked within days as purpose 'Follow-up'; the
+  recheck looks only at the items cited (it reprints the open ones or
+  nothing) and was graded as a full visit, so a place that failed on Monday
+  read as an A on Wednesday (24 of 45 sampled Honolulu places with several
+  visits). With `placard_followups` (`_mhd_placard_followups`, after the
+  caps): a red recheck is a closure and stays graded (an F); a green one
+  after a red one in the same run is the reopening clearance (a counted C);
+  any other green one is the ungraded "Corrected" event (`fx`); a yellow
+  one, or one with no placard read, ships nothing. Routine and complaint
+  visits are graded as before. Rechecks stored before were taken out with
+  `scripts/hawaii_followups.py` (a history export plus the probe's
+  `mhd_row_ids` list of every row's purpose: a report stored before
+  2026-12-08 does not name its purpose in its type); a place whose only
+  stored visit is a recheck is left until its history is loaded and the
+  script is run again. Tests: `tests/test_hawaii_followups.py`,
+  `tests/test_hawaii_followups_cleanup.py`. Placer County's rechecks are
+  not changed yet.
 - **NYC places split when the city re-spells them.** The id hashes name and
   address, so "55 Water St" becoming "55 Water Street" files a new record
   and leaves the old one on the map with its last grade (1,208 CAMIS over
