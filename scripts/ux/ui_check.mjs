@@ -395,14 +395,22 @@ function freePort() {
 async function startVite() {
   const port = await freePort();
   const vite = spawn(path.join(ROOT, 'node_modules', '.bin', 'vite'), ['--port', String(port), '--strictPort'], {
-    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, NO_COLOR: '1' },
   });
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Vite did not start in 60 s')), 60000);
-    vite.stdout.on('data', d => { if (/Local:/.test(String(d))) { clearTimeout(timer); resolve(); } });
-    vite.on('exit', code => reject(new Error(`Vite exited ${code}`)));
-  });
-  return { url: `http://localhost:${port}`, stop: () => vite.kill() };
+  let exited = null;
+  vite.on('exit', code => { exited = code; });
+  const url = `http://localhost:${port}`;
+  // Ready when it answers (its log line is colored on CI, so not read)
+  for (let waited = 0; ; waited += 500) {
+    if (exited !== null) throw new Error(`Vite exited ${exited}`);
+    try {
+      const res = await fetch(url);
+      if (res.ok) break;
+    } catch { /* not listening yet */ }
+    if (waited > 60000) { vite.kill(); throw new Error('Vite did not start in 60 s'); }
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return { url, stop: () => vite.kill() };
 }
 
 async function mockApi(page) {
