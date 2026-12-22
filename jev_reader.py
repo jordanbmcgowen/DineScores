@@ -2036,6 +2036,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     'Barry-Eaton District Health Department (MI)', 'Calhoun County Public Health Department (MI)',
     'District Health Department #4 (MI)', 'Jackson County Health Department (MI)',
     'Branch-Hillsdale-St. Joseph Community Health Agency (MI)',
+    # Florida FDACS (2026-12-22): no score; the P / Pf printed beside each
+    # cited item of the report (else core), each item once.
+    'Florida Department of Agriculture and Consumer Services',
     # Baltimore City MD (2026-12-06): no score; the report's critical items
     # (priority) and good retail items (core), each item once.
     'Baltimore City Health Department',
@@ -2374,6 +2377,9 @@ SOURCE_TIER_SOURCES = frozenset({
     'Barry-Eaton District Health Department (MI)', 'Calhoun County Public Health Department (MI)',
     'District Health Department #4 (MI)', 'Jackson County Health Department (MI)',
     'Branch-Hillsdale-St. Joseph Community Health Agency (MI)',
+    # Florida FDACS (2026-12-22): no score; the P / Pf printed beside each
+    # cited item of the report (else core), each item once.
+    'Florida Department of Agriculture and Consumer Services',
     # Baltimore City MD (2026-12-06): no score; the report's critical items
     # (priority) and good retail items (core), each item once.
     'Baltimore City Health Department',

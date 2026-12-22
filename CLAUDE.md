@@ -286,6 +286,10 @@ and Branch, Hillsdale and St. Joseph counties MI (Coldwater, Hillsdale,
 Sturgis, Three Rivers, Jonesville, Bronson, Constantine; the Community
 Health Agency's inspection portal, visits since November 2025, since
 2026-12-22)
+and Florida's supermarkets, grocery and convenience stores, bakeries, meat
+markets and coffee shops (the Department of Agriculture and Consumer
+Services' inspection reports, read through the site's relay, visits since
+October 2026, since 2026-12-22)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4065,6 +4069,61 @@ read yet. The ones worth building next:
   opened, 1,666 records none unread, by score A 1,274, B 81, C 11, F 1,
   about 30 more with a recorded pest line, 299 corrected follow-ups, 319
   school kitchen visits. Tests: `tests/test_erie_ny.py`.
+- **Florida FDACS answers only the site's relay, and its search pages
+  need a session the relay cannot carry: read county by county, day by
+  day.** `fetch_fdacs` (`FDACS_`, group 'Florida FDACS', slugs `fdacs` /
+  `floridaag` / `floridagrocery`, Sundays, 2026-12-22) reads the Department
+  of Agriculture and Consumer Services' Food Permit Center
+  (foodpermit.fdacs.gov, no robots.txt), which inspects what DBPR does not:
+  supermarkets (their delis, bakeries and seafood counters), grocery and
+  convenience stores with food service, retail bakeries, meat markets and
+  coffee and tea shops. It resets the TLS handshake from a cloud container
+  and shows GitHub's runners a sign-in page (never worked around), and
+  answers a fetch from Cloudflare's network, so every request goes through
+  the relay (`_PortalSession`; `foodpermit.fdacs.gov` on the relay's
+  allowlist, Jordan's ask of 2026-12-22 to try the relay on the remaining
+  dead ends). The relay drops cookies, so nothing may need a session:
+  `Reports/SearchFoodEntity.aspx` is posted with one GET's form, by county
+  and a one-day range on each establishment's LAST visit (the end date is
+  exclusive: one day is [day, day + 1); from = to finds nothing), 20 rows a
+  page with a pager that needs a session, so a day that fills the page is
+  searched again ZIP by ZIP of the rows it shows (an inspector's sweep of
+  water machines), and one still full holds the day. Each establishment's
+  `Visit/VisitList.aspx?id=` gives its name, address, FE type and every
+  visit (number, date, inspection summary); `Visit/Default.aspx?id=<visit>`
+  is the report PDF, the official record. Read with `_oc_pdf_text_rows(
+  y_tolerance=1.5)`: the reader hands pages over out of order and the
+  supplemental stop-sale notices follow, so the main report's pages are put
+  in order by their 'Page N of M' footers (`_fdacs_pages`), text has the
+  software's backslash-return wraps (`_floyd_text`), a scan is skipped. Each
+  cited item: its number in the margin (x < 60), P or Pf printed below it
+  (else core), Citation Description, Observation (the inspector's words,
+  which ship), Repeat 'Y' and COS 'x' (else 'o'). No score is published:
+  items of the RISK BASED and GRP sections count once at their most severe
+  tier, 100 - 5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`); item 99 (the
+  permit not posted or missing) and the HEMP RETAIL, KRATOM PRODUCTS and
+  CONTROLLED SUBSTANCE sections (product compliance) ship as notes that
+  never count. Graded: visits summarised Met (Sanitation) Inspection
+  Requirements (with or without a check-back), Re-Inspection Required (caps
+  nothing, as on the Colorado portals) and Did not Meet Inspection
+  Requirements, with or without an 'Operating Without a Valid Food Permit' /
+  'Failure to Renew Food Permit' prefix; Focused Inspections (one product
+  or aspect, most visits), Product Re-inspection Required, preoperational
+  visits, FDA contract inspections and permit application visits ('Minimum
+  Construction Standards' in the comments) ship nothing. FE types are a
+  whitelist (`FDACS_SHIP_TYPE_RE`, `FDACS_SKIP_TYPE_RE`): vended water (four
+  in ten listed establishments; 'VW ...' names are dropped before their
+  list is read), packaged ice, hemp shops, processors, warehouses, dairies,
+  mobile vendors and minor outlets with packaged food only ship nothing.
+  The comments ship as notes without the department's standard sentences
+  (`FDACS_NOTE_DROP_RE`) and through `_wda_clean`; the inspector, owner and
+  person in charge on the report are never read. Every run re-reads
+  `FDACS_REREAD_DAYS` (10); history from `FDACS_HISTORY_START`
+  (2026-10-01). Statewide trial through a branch preview's relay (two days,
+  2026-12-09 and 10): 134 county-days in 49 seconds, 181 establishments,
+  26 graded inspections, none unread; eight counties over five days: 28
+  inspections, A 14, B 8, C 2, F 4 (supermarkets cite a dozen items or
+  more). Tests: `tests/test_fdacs.py` (rows in the PDF reader's shape).
 - **Wisconsin's local health departments on HealthSpace are scored on the
   tier each line states, each code counted once.** `fetch_healthspace_wi`
   (`HSP_CLIENTS`, group 'HealthSpace Wisconsin', slug `healthspacewi`,

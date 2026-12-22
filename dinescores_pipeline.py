@@ -60297,6 +60297,537 @@ def fetch_erie_ny(since_date=None, limit=None):
     return results
 
 
+# ─── FLORIDA FDACS (groceries, convenience stores, bakeries; through the relay)
+# The Florida Department of Agriculture and Consumer Services inspects the
+# food businesses DBPR does not: supermarkets and grocery stores (their
+# delis and bakeries), convenience stores with food service, retail
+# bakeries, meat and seafood markets, coffee and juice shops. Its Food
+# Permit Center (foodpermit.fdacs.gov, no robots.txt) resets the TLS
+# handshake from a cloud container and shows GitHub's runners a sign-in
+# page, but answers the site's relay (Cloudflare's network; 2026-12-22,
+# Jordan's ask), so every request goes through it (`_PortalSession`). The
+# relay drops cookies, so nothing here may need a session:
+#   Reports/SearchFoodEntity.aspx  an ASP.NET search by county and a date
+#       range on each establishment's LAST visit (the range's end is
+#       exclusive: one day is [day, day + 1)); 20 rows a page, and the pager
+#       needs a session, so a run searches county by county, day by day, and
+#       a day that fills a page is unread (held).
+#   Visit/VisitList.aspx?id=<entity>  name, 'street, Town, FL zip (County
+#       County)', FE number, FE type and every visit: visit number, date and
+#       inspection summary.
+#   Visit/Default.aspx?id=<visit>  the visit's report PDF (the official
+#       record), followed by any supplemental stop-sale notices.
+# Graded: visits summarised 'Met (Sanitation) Inspection Requirements'
+# (with or without a check-back), 'Re-Inspection Required' and 'Did not Meet
+# Inspection Requirements'; 'Focused Inspection' (one product or aspect),
+# 'Product Re-inspection Required', preoperational visits, FDA contract
+# inspections and visits for a permit application ('Minimum Construction
+# Standards' in the comments) ship nothing. No score is published: each
+# cited item of the RISK BASED and GRP sections counts once at the tier
+# printed beside it (P, Pf, else core), 100 - 5P - 2PF - C. Hemp, kratom,
+# controlled-substance and labelling sections and items past the food form
+# (99, the permit not posted) are product and paperwork citations: shown
+# as notes that never count. A re-inspection required caps nothing (as on
+# the Colorado portals).
+FDACS_ROOT = 'https://foodpermit.fdacs.gov/'
+FDACS_SEARCH = FDACS_ROOT + 'Reports/SearchFoodEntity.aspx'
+FDACS_VISITS = FDACS_ROOT + 'Visit/VisitList.aspx?id='
+FDACS_REPORT = FDACS_ROOT + 'Visit/Default.aspx?id='
+FDACS_GROUP = 'Florida FDACS'
+FDACS_SOURCE = 'Florida Department of Agriculture and Consumer Services'
+FDACS_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+FDACS_HDR = {'Referer': FDACS_SEARCH, 'Origin': 'https://foodpermit.fdacs.gov'}
+FDACS_HISTORY_START = '2026-10-01'
+FDACS_REREAD_DAYS = 10
+FDACS_TEST_WINDOW_DAYS = 3
+FDACS_PAGE_ROWS = 20
+FDACS_WORKERS = 4
+FDACS_TIMEOUT = 120
+FDACS_TRIES = 3
+FDACS_MIN_COUNTIES = 60          # 67 counties on 2026-12-22
+FDACS_OUTAGE_MIN = 15
+FDACS_UNREAD_ERROR_MIN = 25
+FDACS_ADMIN_ITEMS = (99,)     # the permit not posted, or operating without one
+FDACS_COUNTED_SECTIONS = ('RISK BASED', 'GRP')
+FDACS_ROW_RE = re.compile(
+    r'VisitList\.aspx\?id=(\d+)">([^<]*)</a></td><td>\s*(\d*)\s*</td>.*?lblAddress">([^<]*)<.*?'
+    r'lblRating">([^<]*)<.*?lblinspectionDate">([^<]*)<', re.S)
+FDACS_VISIT_RE = re.compile(r'Default\.aspx\?id=(\d+)"[^>]*>\d+</a></td><td>([^<]*)</td><td>([^<]*)<')
+FDACS_ADDRESS_RE = re.compile(r'^(.*?),\s*([^,]+?),\s*FL\s*(\d{5})(?:-\d{4})?\s*(?:\(([^)]*?)\s*County\))?\s*$', re.I)
+FDACS_GRADED_RE = re.compile(
+    r'^(?:(?:operating without a valid food permit|failure to renew food permit)\s*[-;]\s*)?'
+    r'(?:met (?:sanitation )?inspection requirements|re-?inspection required|did not meet inspection requirements)'
+    r'(?:\s*[-;]\s*check[- ]?back needed)?\s*$', re.I)
+FDACS_PERMIT_VISIT_RE = re.compile(r'minimum construction standards|permit application', re.I)
+FDACS_SHIP_TYPE_RE = re.compile(
+    r'supermarket|grocery|convenience store.*\bfs\b|food service|bakery|meat market|seafood market|'
+    r'specialty food shop|\bdeli\b|juice|smoothie|coffee shop|caf[eé]|ice cream|yogurt|donut|bagel', re.I)
+FDACS_SKIP_TYPE_RE = re.compile(
+    r'processor|processing|warehouse|self vending|vended|hemp|mobile|cold storage|salvage|bottled|^packaged ice|'
+    r'dairy|packer|'
+    r'distribut|manufactur|perishables|without|wholesale|storage', re.I)
+FDACS_NOTE_DROP_RE = re.compile(
+    r'corrected and initialed|e-?mailed to|please note each|thank you for submitting|permit fee|payment|'
+    r'money order|application|a copy of this report|foodpermit|guidance|handout|provided (?:a )?cop|'
+    r'release (?:was )?issued|stop sale|products not cited|responsibility of every|minimum construction|'
+    r'in response to request|request ?#|found to be in violation|impose up to|reporting agreement|'
+    r'employee health guidelines|issues? described|re-?inspection (?:visit )?(?:will|required)|stop use|'
+    r'\(\d{3}\)\s*\d{3}|\d{3}-\d{3}-\d{4}|@', re.I)
+FDACS_KEEP_CAPS = frozenset({'NE', 'NW', 'SE', 'SW', 'US', 'SR', 'CR', 'FL', 'II', 'III', 'IV'})
+FDACS_ENTITY_OUT_RE = re.compile(r'^vw\s|vending|water (?:store|station|depot)', re.I)
+
+
+class _FdacsBlocked(RuntimeError):
+    """The site or the relay refused us."""
+
+
+def _fdacs_get(session, url, data=None):
+    last = ''
+    for attempt in range(1, FDACS_TRIES + 1):
+        try:
+            if data is None:
+                r = session.get(url, headers=FDACS_HDR, timeout=FDACS_TIMEOUT)
+            else:
+                r = session.post(url, data=data, headers=FDACS_HDR, timeout=FDACS_TIMEOUT)
+            if r.status_code in (401, 403, 429):
+                raise _FdacsBlocked(f'HTTP {r.status_code}')
+            if r.status_code == 200:
+                return r
+            last = f'HTTP {r.status_code}'
+        except requests.RequestException as e:
+            last = type(e).__name__
+        if attempt < FDACS_TRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise RuntimeError(last or 'no answer')
+
+
+def _fdacs_counties(page):
+    """{county name: option value} of the search form."""
+    m = re.search(r'<select[^>]*ddlCounty[^>]*>(.*?)</select>', page, re.S)
+    if not m:
+        return {}
+    return {html_lib.unescape(t).strip(): v for v, t in re.findall(r'<option[^>]*value="([^"]+)"[^>]*>([^<]+)<',
+                                                                     m.group(1)) if v.strip()}
+
+
+def _fdacs_form(page, county, day, next_day, zip_code=''):
+    d = _pa_hidden(page)
+    for k in list(d):
+        if k.endswith(('btnShowSearchOptions', 'btnBack')):
+            d.pop(k)
+    d.update({'ctl00$cphMain$txtName': '', 'ctl00$cphMain$txtNumber': '', 'ctl00$cphMain$txtAddress': '',
+              'ctl00$cphMain$txtCity': '', 'ctl00$cphMain$ddlCounty': county, 'ctl00$cphMain$txtZipCode': zip_code,
+              'ctl00$cphMain$txtFromDate': day, 'ctl00$cphMain$txtToDate': next_day,
+              'ctl00$cphMain$btnSearch': 'Search'})
+    return d
+
+
+def _fdacs_rows(page):
+    """(rows, full): the establishments of one result page, and whether the
+    page is full or paged (more may follow); None when the page is neither a
+    result nor 'No Data Found'."""
+    if 'No Data Found' in page:
+        return [], False
+    if 'gvFoodEntity' not in page:
+        return None, False
+    rows = [{'id': i, 'name': html_lib.unescape(n).strip(), 'number': num, 'address': html_lib.unescape(a).strip(),
+             'summary': html_lib.unescape(s).strip(), 'last': d.strip()}
+            for i, n, num, a, s, d in FDACS_ROW_RE.findall(page)]
+    return rows, len(rows) >= FDACS_PAGE_ROWS or bool(re.search(r'Page\$\d', page))
+
+
+def _fdacs_entity(page):
+    """The visit list page -> {'name', 'street', 'city', 'zip', 'county',
+    'type', 'number', 'visits': [(visit, day, summary)]}; None when it is
+    not an establishment's page."""
+    def span(key):
+        m = re.search(r'id="ctl00_cphMain_lbl' + key + r'"[^>]*>([^<]*)<', page)
+        return ' '.join(html_lib.unescape(m.group(1)).split()) if m else ''
+    name = span('FEName')
+    if not name or 'gvVisitList' not in page:
+        return None
+    m = FDACS_ADDRESS_RE.match(span('FEAddress'))
+    visits = []
+    for vid, day, summary in FDACS_VISIT_RE.findall(page):
+        try:
+            iso = datetime.strptime(day.strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+        except ValueError:
+            continue
+        visits.append((vid, iso, ' '.join(html_lib.unescape(summary).split())))
+    return {'name': name, 'street': m.group(1).strip() if m else '', 'city': m.group(2).strip() if m else '',
+            'zip': m.group(3) if m else '', 'county': (m.group(4) or '').strip() if m else '',
+            'type': span('FEType'), 'number': span('FENumber'), 'visits': visits}
+
+
+def _fdacs_cells(row):
+    return [(x[1], _floyd_text(x[-1])) for x in row if _floyd_text(x[-1])]
+
+
+def _fdacs_pages(pages):
+    """The main report's pages in order (the reader returns them out of
+    order, the supplemental notices after); None when they do not number
+    1..N."""
+    main = {}
+    total = None
+    for page in pages:
+        text = [' '.join(t for _x, t in _fdacs_cells(r)) for r in page]
+        if any(t.startswith('Supplemental Key #') or 'SUPPLEMENTAL REPORT' in t for t in text):
+            continue
+        foot = next((re.match(r'^Page (\d+) of (\d+)$', t) for t in reversed(text) if re.match(r'^Page \d+ of \d+$', t)),
+                    None)
+        if not foot:
+            continue
+        n, of = int(foot.group(1)), int(foot.group(2))
+        if any('FOOD SAFETY INSPECTION REPORT' in t for t in text):
+            total = of
+        main.setdefault((of, n), page)
+    if not total or any((total, n) not in main for n in range(1, total + 1)):
+        return None
+    return [main[(total, n)] for n in range(1, total + 1)]
+
+
+def _fdacs_report(data, visit_id):
+    """The report PDF -> (report, why): {'day', 'summary', 'type', 'items':
+    [{'section', 'item', 'tier', 'repeat', 'cos', 'desc', 'words'}],
+    'comments'}; report None and the reason when it does not read."""
+    raw = _oc_pdf_text_rows(data, y_tolerance=1.5) or []
+    if not any(any(_fdacs_cells(r) for r in page) for page in raw):
+        return None, 'a scanned report'
+    pages = _fdacs_pages(raw)
+    if pages is None:
+        return None, 'pages that do not read'
+    rep = {'day': '', 'summary': '', 'type': '', 'items': [], 'comments': [], 'visit': ''}
+    section, item, field, in_comments, in_summary = '', None, None, False, False
+    for page in pages:
+        for row in page:
+            cells = _fdacs_cells(row)
+            if not cells:
+                continue
+            text = ' '.join(t for _x, t in cells)
+            first_x, first = cells[0]
+            if re.match(r'^(?:Print Date:|Page \d+ of \d+$)', text):
+                continue
+            m = re.search(r'Visit #:\s*([\d-]+)', text)
+            if m:
+                rep['visit'] = re.sub(r'\D', '', m.group(1))
+            if 'Date of Visit:' in text:
+                try:
+                    rep['day'] = datetime.strptime(cells[-1][1], '%B %d, %Y').strftime('%Y-%m-%d')
+                except ValueError:
+                    pass
+            if first == 'Type:' and len(cells) > 1:
+                rep['type'] = cells[1][1]
+            if text.startswith('INSPECTION SUMMARY -'):
+                rep['summary'] = text.split('-', 1)[1].strip()
+                in_summary = True
+                continue
+            if in_summary:
+                in_summary = False
+                if first_x < 30 and len(text) < 40 and not re.match(r'(?:Any|The|A|NOTICE)\b', text):
+                    rep['summary'] += ' ' + text
+                    continue
+            if text.startswith('INSPECTION:'):
+                section, item, field, in_comments = text.split(':', 1)[1].strip().upper(), None, None, False
+                continue
+            if text == 'COMMENTS':
+                item, field, in_comments = None, None, True
+                continue
+            if in_comments:
+                if text.startswith('A copy of this report') or first_x > 300 or 'Name and Title' in text:
+                    in_comments = False
+                    continue
+                rep['comments'].append(text)
+                continue
+            if not section or text.startswith('Violation No.'):
+                continue
+            if text.startswith('Initial if all stated'):
+                field = None
+                continue
+            for x, t in cells:
+                if x < 60 and re.fullmatch(r'\d{1,3}', t):
+                    item = {'section': section, 'item': int(t), 'tier': 'core', 'repeat': False, 'cos': False,
+                            'desc': '', 'words': ''}
+                    rep['items'].append(item)
+                    field = None
+                elif item is None:
+                    continue
+                elif x < 60 and t in ('P', 'Pf'):
+                    item['tier'] = 'priority' if t == 'P' else 'priority_foundation'
+                elif t.startswith('Citation Description:'):
+                    field = 'desc'
+                    item['desc'] += ' ' + t[len('Citation Description:'):]
+                elif t.startswith('Observation:'):
+                    field = 'words'
+                    item['words'] += ' ' + t[len('Observation:'):]
+                elif 525 <= x < 560 and t == 'Y':
+                    item['repeat'] = True
+                elif x >= 560 and t.lower() in ('x', 'o'):
+                    item['cos'] = t.lower() == 'x'
+                elif field and 80 <= x < 525:
+                    item[field] += ' ' + t
+    if not rep['day']:
+        return None, 'no date of visit'
+    if rep['visit'] and visit_id and rep['visit'] != visit_id:
+        return None, "another visit's report"
+    for it in rep['items']:
+        it['desc'] = ' '.join(it['desc'].split())
+        it['words'] = ' '.join(it['words'].split())
+    return rep, ''
+
+
+def _fdacs_lines(rep):
+    """(lines, notes, P, PF, C): a line per cited item; the food form's
+    items in the RISK BASED and GRP sections count, each item once at its
+    most severe tier."""
+    worst, lines, notes = {}, [], []
+    rank = {'priority': 0, 'priority_foundation': 1, 'core': 2}
+    for it in rep['items']:
+        words = _achd_words(it['words'])
+        if not words:
+            desc = re.sub(r'\s+\d-\d{3}\.\d+.*$', '', it['desc']).strip()
+            words = desc if desc and not has_active_pest_or_sewage(desc) else 'Item cited'
+        text = f"{it['item']}: {words}"
+        if it['cos']:
+            text += ' Corrected on site.'
+        if it['repeat']:
+            text += ' Repeat violation.'
+        text = text[:LINE_TEXT_MAX]
+        if it['section'] not in FDACS_COUNTED_SECTIONS or it['item'] in FDACS_ADMIN_ITEMS:
+            notes.append(text)
+            continue
+        lines.append([classify_violation(text)[0], it['tier'], text])
+        if it['item'] not in worst or rank[it['tier']] < rank[worst[it['item']]]:
+            worst[it['item']] = it['tier']
+    tiers = list(worst.values())
+    return (lines, note_lines(notes, min_words=1, tier=NOTE_TIER_ON_CITED),
+            tiers.count('priority'), tiers.count('priority_foundation'), tiers.count('core'))
+
+
+def _fdacs_comments(rep):
+    kept = []
+    for s in SMC_NOTE_SPLIT_RE.split(' '.join(rep['comments'])):
+        if s.strip() and not FDACS_NOTE_DROP_RE.search(s):
+            kept.append(s.strip())
+    text, _dropped = _wda_clean(' '.join(kept), note=True)
+    return note_lines([text], min_words=3) if text else []
+
+
+def _fdacs_place(ent):
+    """The place an establishment ships as, or (None, why)."""
+    ftype = ent['type']
+    if FDACS_SKIP_TYPE_RE.search(ftype) or not FDACS_SHIP_TYPE_RE.search(ftype):
+        return None, f'type: {ftype or "none"}'
+    name = ' '.join(ent['name'].split())
+    shown = _dvs_case(name) if not re.search(r'[a-z]', name) else name
+    if not shown or not ent['street'] or not ent['city']:
+        return None, 'no name or address'
+    kind = institution_kind(shown, '', 'FL')
+    street = ent['street'] if re.search(r'[A-Z]', ent['street']) else ent['street'].title()
+    street = re.sub(r'\b([A-Z]{2,})\b', lambda m: m.group(1) if m.group(1) in FDACS_KEEP_CAPS else m.group(1).title(),
+                    street)
+    city = ent['city'] if re.search(r'[a-z]', ent['city']) and re.search(r'[A-Z]', ent['city']) \
+        else ent['city'].title()
+    return {'name': ACHD_LEGAL_SUFFIX_RE.sub('', shown).strip(), 'street': street,
+            'city': city, 'zip': ent['zip'], 'facility_kind': kind or '', 'county': ent['county']}, ''
+
+
+def _fdacs_record(place, vid, rep):
+    lines, notes, pv, pfv, cv = _fdacs_lines(rep)
+    return {
+        'name': place['name'], 'address': place['street'], 'city': place['city'], 'state': 'FL',
+        'zip': place['zip'], 'latitude': None, 'longitude': None, 'inspection_date': rep['day'],
+        'original_score': None, 'risk_score': max(0, 100 - 5 * pv - 2 * pfv - cv), 'priority_violations': pv,
+        'priority_foundation_violations': pfv, 'core_violations': cv, 'total_violations': len(lines),
+        'violations': lines + notes + _fdacs_comments(rep), 'inspection_type': 'Inspection',
+        'results': rep['summary'], 'source': FDACS_SOURCE, 'source_url': FDACS_REPORT + vid,
+        'source_id': f'fdacs_{vid}', 'metro': '', 'facility_kind': place['facility_kind'],
+    }
+
+
+def fetch_fdacs(since_date=None, limit=None, counties=None):
+    """
+    Fetch Florida FDACS's food establishment inspections through the relay
+    (see the section notes). Window: since_date, never later than
+    FDACS_REREAD_DAYS ago; test mode FDACS_TEST_WINDOW_DAYS; no since and no
+    limit from FDACS_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=FDACS_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=FDACS_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = FDACS_HISTORY_START
+    end = min(_backfill_until('FDACS') or now.strftime(fmt), now.strftime(fmt))
+    local = threading.local()
+
+    def session():
+        if getattr(local, 's', None) is None:
+            local.s = _PortalSession()
+            local.s.headers['User-Agent'] = FDACS_UA
+        if getattr(local, 'form', None) is None:
+            local.form = _fdacs_get(local.s, FDACS_SEARCH).text
+        return local.s
+
+    try:
+        session()
+        all_counties = _fdacs_counties(local.form)
+    except _FdacsBlocked as e:
+        _set_group_status(FDACS_GROUP, 'blocked', f'the search page was refused ({e})')
+        _hold_window_start(FDACS_SOURCE, start, counted=False, key='search')
+        return []
+    if len(all_counties) < FDACS_MIN_COUNTIES:
+        raise RuntimeError(f'{FDACS_GROUP}: {len(all_counties)} counties on the search form; the page changed')
+    wanted = {k: v for k, v in all_counties.items() if not counties or k in counties}
+    days = []
+    d = datetime.strptime(start, fmt)
+    while d.strftime(fmt) <= end:
+        days.append(d)
+        d += timedelta(days=1)
+    jobs = [(c, v, day) for c, v in sorted(wanted.items()) for day in days]
+    if limit:
+        jobs = jobs[:max(4, min(limit, 40))]
+    blocked, failed, full_days, streak = [], [], [], [0]
+
+    def search(job):
+        county, value, day = job
+        if blocked or _past_deadline() or streak[0] >= FDACS_OUTAGE_MIN:
+            return job, None, 'cut'
+        try:
+            s = session()
+            r = _fdacs_get(s, FDACS_SEARCH, _fdacs_form(local.form, value, day.strftime('%m/%d/%Y'),
+                                                        (day + timedelta(days=1)).strftime('%m/%d/%Y')))
+            rows, full = _fdacs_rows(r.text)
+            if rows is None:
+                local.form = None
+                return job, None, 'a result page that does not read'
+            if full:
+                # a day that fills the page (an inspector's sweep of water
+                # machines): searched again ZIP by ZIP of the rows it shows
+                seen = {x['id']: x for x in rows}
+                full = False
+                for zip_code in sorted({m.group(1) for x in rows for m in [re.search(r'(\d{5})\s*$', x['address'])]
+                                        if m}):
+                    rz = _fdacs_get(s, FDACS_SEARCH, _fdacs_form(
+                        local.form, value, day.strftime('%m/%d/%Y'), (day + timedelta(days=1)).strftime('%m/%d/%Y'),
+                        zip_code))
+                    zrows, zfull = _fdacs_rows(rz.text)
+                    if zrows is None:
+                        return job, None, 'a result page that does not read'
+                    full = full or zfull
+                    for x in zrows:
+                        seen.setdefault(x['id'], x)
+                rows = list(seen.values())
+            streak[0] = 0
+            return job, (rows, full), ''
+        except _FdacsBlocked as e:
+            blocked.append(str(e))
+            return job, None, 'blocked'
+        except Exception as e:
+            local.s, local.form = None, None
+            streak[0] += 1
+            return job, None, type(e).__name__
+
+    entities = {}
+    with ThreadPoolExecutor(max_workers=FDACS_WORKERS) as pool:
+        for (county, _v, day), got, why in pool.map(search, jobs):
+            iso = day.strftime(fmt)
+            if got is None:
+                failed.append(f'{county} {iso}: {why}')
+                _hold_freshness(FDACS_SOURCE, iso, key=f'search:{county}:{iso}',
+                                counted=why not in ('cut', 'blocked') and 'Error' not in why)
+                continue
+            rows, full = got
+            if full:
+                full_days.append(f'{county} {iso}')
+                _hold_freshness(FDACS_SOURCE, iso, key=f'full:{county}:{iso}')
+            for row in rows:
+                if not FDACS_ENTITY_OUT_RE.search(row['name']):
+                    entities.setdefault(row['id'], row)
+    results, skipped, unread = [], collections_Counter(), collections_Counter()
+    todo = list(entities.values())
+
+    def read_entity(row):
+        if blocked or _past_deadline() or streak[0] >= FDACS_OUTAGE_MIN:
+            return row, None, [], 'cut'
+        try:
+            s = session()
+            ent = _fdacs_entity(_fdacs_get(s, FDACS_VISITS + row['id']).text)
+            if ent is None:
+                return row, None, [], 'a visit list that does not read'
+            place, why = _fdacs_place(ent)
+            if place is None:
+                return row, None, [], why
+            out = []
+            for vid, day, summary in ent['visits']:
+                if not (start <= day <= end):
+                    continue
+                if not FDACS_GRADED_RE.match(summary):
+                    out.append((vid, day, None, f'not graded ({summary or "no summary"})'))
+                    continue
+                rep, rwhy = _fdacs_report(_fdacs_get(s, FDACS_REPORT + vid).content, vid)
+                if rep and rep['day'] != day:
+                    rep, rwhy = None, 'a report of another day'
+                if rep and FDACS_PERMIT_VISIT_RE.search(' '.join(rep['comments'])):
+                    rep, rwhy = None, 'not graded (a permit application visit)'
+                out.append((vid, day, rep, rwhy))
+            streak[0] = 0
+            return row, place, out, ''
+        except _FdacsBlocked as e:
+            blocked.append(str(e))
+            return row, None, [], 'cut'
+        except Exception as e:
+            local.s, local.form = None, None
+            streak[0] += 1
+            return row, None, [], f'error {type(e).__name__}'
+
+    with ThreadPoolExecutor(max_workers=FDACS_WORKERS) as pool:
+        answers = list(pool.map(read_entity, todo))
+    for row, place, visits, why in answers:
+        if why == 'cut' or why.startswith('error'):
+            failed.append(f"{row['name']}: {why}")
+            _hold_freshness(FDACS_SOURCE, _fdacs_iso(row['last']) or start, key=f"entity:{row['id']}",
+                            counted=why.startswith('error'))
+            continue
+        if place is None:
+            skipped[why[:80]] += 1
+            continue
+        for vid, day, rep, rwhy in visits:
+            if rwhy.startswith('not graded') or rwhy == 'a scanned report':
+                skipped[rwhy[:60]] += 1
+            elif rep is None:
+                unread[rwhy] += 1
+                _hold_freshness(FDACS_SOURCE, day, key=vid)
+            else:
+                results.append(_fdacs_record(place, vid, rep))
+    n_unread = sum(unread.values())
+    log.info(f"  {FDACS_GROUP}: {len(jobs)} county-days searched, {len(entities)} establishments listed; "
+             f"left out {dict(skipped.most_common(15))}; unread {dict(unread)}; full days {len(full_days)}")
+    if n_unread >= FDACS_UNREAD_ERROR_MIN and n_unread * 2 > n_unread + len(results):
+        raise RuntimeError(f'{FDACS_GROUP}: {n_unread} reports unread; the report changed')
+    if blocked:
+        _set_group_status(FDACS_GROUP, 'blocked', f'the site or the relay refused us ({blocked[0]})')
+    elif failed or full_days:
+        what = failed[0] if failed else f'{full_days[0]} filled a result page'
+        _set_group_status(FDACS_GROUP, 'error', f'{len(failed) + len(full_days)} searches or lists not read ({what})')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not blocked:
+        _note_source_lag(FDACS_GROUP, newest)
+    log.info(f"{FDACS_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
+def _fdacs_iso(day):
+    try:
+        return datetime.strptime(str(day or '').strip(), '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        return ''
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -75510,6 +76041,7 @@ def main():
             (('dhd4',), HH_PORTALS['dhd4']['group'], fetch_dhd4_mi),
             (('jacksonmi',), HH_PORTALS['jacksonmi']['group'], fetch_jackson_mi),
             (('bhsj', 'coldwater', 'hillsdale', 'sturgis'), HH_PORTALS['bhsj']['group'], fetch_bhsj_mi),
+            (('fdacs', 'floridaag', 'floridagrocery'), FDACS_GROUP, fetch_fdacs),
             (('sanbernardino',), SB_GROUP, fetch_san_bernardino),
             (('springfieldmo', 'greenecountymo'), SGF_GROUP, fetch_springfield_mo),
             (('mississippi',), MS_GROUP, fetch_mississippi),
