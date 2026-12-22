@@ -53,7 +53,7 @@ export const TOOLS = [
   {
     name: 'search_restaurants',
     title: 'Search restaurants by name',
-    description: 'Find restaurants by name and get each one\'s health inspection grade (A, B, C or F), score, latest inspection date and links. Add city and/or state whenever you know them; every word of the name must appear in the restaurant\'s name. Without a city, only restaurants whose name starts with one of the words are found.',
+    description: 'Find restaurants by name and get each one\'s health inspection grade (A, B, C or F), score, latest inspection date and links. Add city and/or state whenever you know them; every word of the name must appear in the restaurant\'s name. Without a city, only restaurants whose name starts with the name given or one of its words are found.',
     inputSchema: {
       type: 'object',
       properties: {

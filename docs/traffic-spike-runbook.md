@@ -231,7 +231,8 @@ All in `functions/api/_utils.js` (`edgeCached`) and the API functions:
 - **The public API and MCP cannot be used as an amplifier** (2026-12-22). A
   nationwide name search reads the name index, not the table; an MCP batch
   runs at most 5 tool calls, one after another, each counted against the
-  limit; rate limits key an IPv6 sender on its /64.
+  limit; the contact form keys an IPv6 sender on its /64 (the API and MCP keep
+  per-address limits: AI connectors share their providers' server networks).
 - **Fewer repeated reads.** The reopened-follow-up lookup every
   `/api/restaurants` answer joins is read once per isolate per 15 minutes.
 

@@ -133,7 +133,7 @@ export async function onRequest(context) {
   }
 
   const limited = await checkRateLimit(request, env, {
-    scope: 'contact', perMinute: limitFor(env, 'CONTACT_RATE_PER_MIN', 5),
+    scope: 'contact', perMinute: limitFor(env, 'CONTACT_RATE_PER_MIN', 5), network: true,
   });
   if (limited) {
     return answer(wantsJson, 429, { ok: false, error: 'Too many messages at once. Please wait a minute and send it again.' },

@@ -680,16 +680,19 @@ Cloudflare Pages builds on deploy, serves public/
   auth, every tool read-only and titled, as the connector directories
   require). Each MCP tool is a GET through `handleApi`, so both share the
   edge cache. Answers carry an `attribution` block; `/developers/` (docs and
-  terms) and `/privacy/` are built by `build_seo.mjs`. Per-client rate limits,
-  a client being an IPv4 address or an IPv6 /64 (`clientKey`, since
-  2026-12-22: a whole /64 is one home's, and keyed per address one sender
-  was unlimited) (`functions/_lib/rate_limit.js`: 60/min API, 300/min MCP, Pages variables
+  terms) and `/privacy/` are built by `build_seo.mjs`. Per-address rate limits
+  (the contact form alone keys an IPv6 sender on its /64, `clientKey(...,
+  { network: true })`: ChatGPT's and Claude's connectors call from a few
+  shared server addresses, which must not share one bucket)
+  (`functions/_lib/rate_limit.js`: 60/min API, 300/min MCP, Pages variables
   override; an `API_RATE_LIMITER` binding is used if bound). Keep every query
   on an index or capped. A name search with no city reads the names that
-  START with one of its words (three letters or more, a trailing s dropped
-  so "joes" finds "Joe's"; or "the " and the word), each a range of
+  START with the name as typed ("El Pollo Loco", "P.F. Chang's", "7-Eleven")
+  or with one of its words (a trailing s dropped so "joes" finds "Joe's" and
+  "bjs" "BJ's"; or "the " and either), each a range of
   `idx_restaurants_name_nocase` read as a UNION, at most 1,000 matches a
-  range (`seedRanges`); every word must still appear in the name. Until
+  range (`seedRanges`); every word must still appear in the name, so a word
+  from the middle of a name ("pollo loco") needs a city. Until
   2026-12-22 it was a scan of all ~890k restaurants, about a second of D1,
   and an MCP JSON-RPC batch ran twenty at once while counting as one
   request (security scan). A batch now runs its messages one after another,
