@@ -22,10 +22,12 @@ export async function handleSuggest(context, fetchImpl = fetch) {
   const limited = await checkRateLimit(request, env, { scope: 'geo', perMinute: limitFor(env, 'GEO_RATE_PER_MIN', 90) });
   if (limited) return answer(429, { ok: false, suggestions: [] }, 'no-store', { 'Retry-After': String(limited.retryAfter) });
   const b = String(url.searchParams.get('b') || '').split(',').map(Number);
-  const { suggestions, upstream } = await suggestAddresses(q, b.length === 2 ? b : null, fetchImpl);
+  const { suggestions, upstream, source } = await suggestAddresses(q, b.length === 2 ? b : null, fetchImpl, {
+    geoapifyKey: (env && env.GEOAPIFY_KEY) || '',
+  });
   // An answer Photon did not give is never kept; one it gave empty is, for an hour.
   const cache = upstream === 200 ? `public, max-age=${suggestions.length ? 86400 : 3600}` : 'no-store';
-  return answer(200, { ok: true, suggestions }, cache, { 'X-Geo-Upstream': String(upstream) });
+  return answer(200, { ok: true, suggestions, source }, cache, { 'X-Geo-Upstream': `${source} ${upstream}` });
 }
 
 /** The URL the cache keys: the text as normalized and the server's own region. */

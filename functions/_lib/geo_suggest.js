@@ -5,7 +5,9 @@
  * phone's or computer's location).
  *
  * Suggestions come from Photon (photon.komoot.io), komoot's free search over
- * OpenStreetMap, asked by this site's server (functions/api/geo/suggest.js),
+ * OpenStreetMap, or from Geoapify (OpenStreetMap and other open address data)
+ * when the GEOAPIFY_KEY secret is set, asked by this site's server
+ * (functions/api/geo/suggest.js),
  * so the visitor's own address and IP never reach it, only the text typed
  * and a rough region: Cloudflare's guess at the visitor's place from the IP,
  * rounded to a whole degree (about 100 km), so nearby matches come first.
@@ -17,6 +19,10 @@
 import { normalizeState } from './public_api.js';
 
 export const PHOTON_URL = 'https://photon.komoot.io/api/';
+// With a GEOAPIFY_KEY (Pages secret; free plan, 3,000 a day) suggestions come
+// from Geoapify instead: the public Photon answered 6 of 16 tries from
+// Cloudflare's network on 2026-12-22 (the rest HTTP 521).
+export const GEOAPIFY_URL = 'https://api.geoapify.com/v1/geocode/autocomplete';
 export const CENSUS_COORDINATES = 'https://geocoding.geo.census.gov/geocoder/geographies/coordinates';
 export const SUGGEST_MIN_CHARS = 3;
 export const SUGGEST_MAX_CHARS = 120;
@@ -97,22 +103,53 @@ export function toSuggestions(features, typed = '') {
   return out;
 }
 
+// Geoapify's result types as Photon's, which toSuggestions reads.
+const GEOAPIFY_TYPES = { building: 'house', amenity: 'house', street: 'street', city: 'city', suburb: 'district', district: 'district' };
+
+/** Geoapify's results (format=json) as Photon-shaped features. */
+export function geoapifyFeatures(results) {
+  return (Array.isArray(results) ? results : []).map(r => {
+    const type = GEOAPIFY_TYPES[r && r.result_type] || 'skip';
+    const name = type === 'street' ? r.street : type === 'city' ? r.city : type === 'district' ? (r.suburb || r.district || r.name) : (r.result_type === 'amenity' ? r.name : '');
+    return {
+      geometry: { coordinates: [r && r.lon, r && r.lat] },
+      properties: {
+        type, name: name || '', countrycode: String((r && r.country_code) || '').toUpperCase(),
+        housenumber: r && r.housenumber, street: r && r.street, city: r && r.city, county: r && r.county,
+        state: (r && (r.state_code || r.state)) || '', postcode: r && r.postcode,
+      },
+    };
+  });
+}
+
 /**
- * Photon's suggestions for the text, near `bias` ([lat, lng]) when given:
- * { suggestions, upstream } where upstream is Photon's HTTP status, or
- * 'error' when it did not answer. Asked twice at most (a busy answer or a
- * dropped connection is tried again after a moment); [] on any failure.
+ * Suggestions for the text, near `bias` ([lat, lng]) when given:
+ * { suggestions, upstream, source } where upstream is the service's HTTP
+ * status, or 'error' when it did not answer. Geoapify when a key is given,
+ * else Photon. Asked twice at most (a busy answer or a dropped connection is
+ * tried again after a moment); no suggestions on any failure.
  */
-export async function suggestAddresses(q, bias = null, fetchImpl = fetch, { retryMs = 250 } = {}) {
+export async function suggestAddresses(q, bias = null, fetchImpl = fetch, { retryMs = 250, geoapifyKey = '' } = {}) {
   const text = normalizeQuery(q);
-  if (text.length < SUGGEST_MIN_CHARS) return { suggestions: [], upstream: 'skipped' };
-  const params = new URLSearchParams({ q: text, limit: String(PHOTON_LIMIT), lang: 'en', bbox: US_BBOX });
-  if (bias && inUS(bias[0], bias[1])) {
-    params.set('lat', String(bias[0]));
-    params.set('lon', String(bias[1]));
-    // a region about 100 km across, and the words still count for most
-    params.set('zoom', '9');
-    params.set('location_bias_scale', '0.5');
+  const source = geoapifyKey ? 'geoapify' : 'photon';
+  if (text.length < SUGGEST_MIN_CHARS) return { suggestions: [], upstream: 'skipped', source };
+  const near = bias && inUS(bias[0], bias[1]);
+  let url;
+  if (geoapifyKey) {
+    const params = new URLSearchParams({ text, filter: 'countrycode:us', format: 'json', limit: String(PHOTON_LIMIT), lang: 'en' });
+    if (near) params.set('bias', `proximity:${bias[1]},${bias[0]}`);
+    params.set('apiKey', geoapifyKey);
+    url = `${GEOAPIFY_URL}?${params}`;
+  } else {
+    const params = new URLSearchParams({ q: text, limit: String(PHOTON_LIMIT), lang: 'en', bbox: US_BBOX });
+    if (near) {
+      params.set('lat', String(bias[0]));
+      params.set('lon', String(bias[1]));
+      // a region about 100 km across, and the words still count for most
+      params.set('zoom', '9');
+      params.set('location_bias_scale', '0.5');
+    }
+    url = `${PHOTON_URL}?${params}`;
   }
   let upstream = 'error';
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -120,18 +157,19 @@ export async function suggestAddresses(q, bias = null, fetchImpl = fetch, { retr
     try {
       const init = { headers: { 'User-Agent': UA, Accept: 'application/json' } };
       if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) init.signal = AbortSignal.timeout(4000);
-      const res = await fetchImpl(`${PHOTON_URL}?${params}`, init);
+      const res = await fetchImpl(url, init);
       upstream = res.status;
       if (res.ok) {
         const data = await res.json();
-        return { suggestions: toSuggestions(data && data.features, text), upstream };
+        const features = geoapifyKey ? geoapifyFeatures(data && data.results) : (data && data.features);
+        return { suggestions: toSuggestions(features, text), upstream, source };
       }
       if (res.status !== 429 && res.status < 500) break;
     } catch {
       upstream = 'error';
     }
   }
-  return { suggestions: [], upstream };
+  return { suggestions: [], upstream, source };
 }
 
 /** 'Dallas, TX' from the Census answer's geographies; '' when it names none. */

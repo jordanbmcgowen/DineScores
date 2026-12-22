@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   toSuggestions, normalizeQuery, inUS, townFromGeographies, suggestAddresses, townAt, PHOTON_URL,
+  GEOAPIFY_URL, geoapifyFeatures,
 } from '../functions/_lib/geo_suggest.js';
 import { handleSuggest, suggestKeyUrl } from '../functions/api/geo/suggest.js';
 import { handleWhere } from '../functions/api/geo/where.js';
@@ -75,7 +76,7 @@ await test('suggestAddresses asks Photon with the region, US only, and fails sof
   assert.equal(asked.length, 2);
   let tries = 0;
   const busy = async () => { tries++; return new Response('busy', { status: 429 }); };
-  assert.deepEqual(await suggestAddresses('1500 Marilla', null, busy, { retryMs: 1 }), { suggestions: [], upstream: 429 });
+  assert.deepEqual(await suggestAddresses('1500 Marilla', null, busy, { retryMs: 1 }), { suggestions: [], upstream: 429, source: 'photon' });
   assert.equal(tries, 2, 'a busy answer is asked again once');
   tries = 0;
   const onceBusy = async () => (++tries === 1 ? new Response('busy', { status: 503 }) : new Response(JSON.stringify(PHOTON)));
@@ -84,7 +85,7 @@ await test('suggestAddresses asks Photon with the region, US only, and fails sof
   const bad = async () => { tries++; return new Response('no', { status: 400 }); };
   assert.equal((await suggestAddresses('1500 Marilla', null, bad, { retryMs: 1 })).upstream, 400);
   assert.equal(tries, 1, 'a refused question is not asked again');
-  assert.deepEqual(await suggestAddresses('1500 Marilla', null, async () => { throw new Error('down'); }, { retryMs: 1 }), { suggestions: [], upstream: 'error' });
+  assert.deepEqual(await suggestAddresses('1500 Marilla', null, async () => { throw new Error('down'); }, { retryMs: 1 }), { suggestions: [], upstream: 'error', source: 'photon' });
 });
 
 await test('the endpoint: the region comes from Cloudflare, never the request; misses are rate limited', async () => {
@@ -103,7 +104,7 @@ await test('the endpoint: the region comes from Cloudflare, never the request; m
   assert.equal(res.status, 200);
   assert.equal(data.suggestions.length, 4);
   assert.match(res.headers.get('Cache-Control'), /max-age=86400/);
-  assert.equal(res.headers.get('X-Geo-Upstream'), '200');
+  assert.equal(res.headers.get('X-Geo-Upstream'), 'photon 200');
   res = await handleSuggest(ctx('https://dinescores.com/api/geo/suggest?q=ab'), fetchOk);
   assert.deepEqual((await res.json()).suggestions, []);
   res = await handleSuggest(ctx('https://dinescores.com/api/geo/suggest?q=main+st'), async () => { throw new Error('down'); });
@@ -129,6 +130,40 @@ await test('where: two decimals, US only, the Census town', async () => {
   assert.equal((await res.json()).ok, false);
   assert.equal(asked.length, 1);
   assert.equal(await townAt(32.78, -96.8, async () => { throw new Error('down'); }), '');
+});
+
+await test('with a Geoapify key: its results, the same labels, the key never echoed', async () => {
+  const GEO = { results: [
+    { result_type: 'building', housenumber: '1500', street: 'Marilla Street', city: 'Dallas', state: 'Texas', state_code: 'TX', postcode: '75201', country_code: 'us', lat: 32.7766, lon: -96.797 },
+    { result_type: 'amenity', name: 'Dallas City Hall', housenumber: '1500', street: 'Marilla Street', city: 'Dallas', state_code: 'TX', postcode: '75201', country_code: 'us', lat: 32.7762, lon: -96.7969 },
+    { result_type: 'street', street: 'Marilla Street', city: 'Dallas', state_code: 'TX', country_code: 'us', lat: 32.776, lon: -96.79 },
+    { result_type: 'city', city: 'Plano', state_code: 'TX', country_code: 'us', lat: 33.01, lon: -96.69 },
+    { result_type: 'postcode', postcode: '75201', state_code: 'TX', country_code: 'us', lat: 32.78, lon: -96.8 },
+    { result_type: 'building', housenumber: '1', street: 'Rue X', city: 'Montreal', state_code: 'QC', country_code: 'ca', lat: 45.5, lon: -73.6 },
+  ] };
+  assert.equal(geoapifyFeatures(GEO.results).length, 6);
+  const asked = [];
+  const geo = async url => { asked.push(String(url)); return new Response(JSON.stringify(GEO)); };
+  const r = await suggestAddresses('1500 Marilla', [33, -97], geo, { geoapifyKey: 'k123' });
+  assert.equal(r.source, 'geoapify');
+  assert.deepEqual(r.suggestions.map(x => x.label), [
+    '1500 Marilla Street, Dallas, TX 75201',
+    'Dallas City Hall, 1500 Marilla Street, Dallas, TX 75201',
+    'Plano, TX',
+  ]);
+  const u = new URL(asked[0]);
+  assert.equal(`${u.origin}${u.pathname}`, GEOAPIFY_URL);
+  assert.equal(u.searchParams.get('text'), '1500 marilla');
+  assert.equal(u.searchParams.get('filter'), 'countrycode:us');
+  assert.equal(u.searchParams.get('bias'), 'proximity:-97,33', 'lon first');
+  assert.equal(u.searchParams.get('format'), 'json');
+  assert.equal(u.searchParams.get('apiKey'), 'k123');
+  resetRateLimits();
+  const res = await handleSuggest({ request: new Request('https://dinescores.com/api/geo/suggest?q=1500+marilla'), env: { GEOAPIFY_KEY: 'k123' } }, geo);
+  const text = await res.text();
+  assert.ok(!text.includes('k123') && ![...res.headers.values()].some(v => v.includes('k123')), 'the key stays on the server');
+  assert.equal(JSON.parse(text).source, 'geoapify');
+  assert.equal(res.headers.get('X-Geo-Upstream'), 'geoapify 200');
 });
 
 console.log(`test_geo_suggest: ${passed} passed`);

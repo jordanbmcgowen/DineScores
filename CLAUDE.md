@@ -980,8 +980,13 @@ Cloudflare Pages builds on deploy, serves public/
   typed / suggestion / gps). Tests: `node tests/test_alert_areas.mjs`.
   **The address field suggests addresses as people type and has a "Use my
   location" button** (owner, 2026-12-22): `/api/geo/suggest?q=` asks Photon
-  (photon.komoot.io, komoot's OpenStreetMap search; no key, fair use) from
-  the server, US only, biased to Cloudflare's guess at the visitor's region
+  (photon.komoot.io, komoot's OpenStreetMap search; no key, fair use), or
+  Geoapify when the Pages secret `GEOAPIFY_KEY` is set (free plan, 3,000 a
+  day; "Powered by Geoapify" under the list), from the server, US only.
+  Photon answered only 6 of 16 tries from Cloudflare's network on
+  2026-12-22 (HTTP 521 from komoot's side; `X-Geo-Upstream` says which
+  service answered what), so without the key suggestions often do not show
+  and the form works as before. Results are biased to Cloudflare's guess at the visitor's region
   rounded to a whole degree (`b`, set by the function and part of the cache
   key, never taken from the request), a day's edge cache per prefix and
   region, rate limited on misses (`GEO_RATE_PER_MIN`, 90), "©

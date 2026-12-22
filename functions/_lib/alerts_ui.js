@@ -138,7 +138,7 @@ ${more ? ALERTS_MORE_HTML : ''}
     list.hidden = true; items = []; active = -1;
     input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
   }
-  function draw(rows) {
+  function draw(rows, source) {
     items = rows; active = -1; list.innerHTML = '';
     rows.forEach(function (row, i) {
       var li = document.createElement('li');
@@ -152,7 +152,7 @@ ${more ? ALERTS_MORE_HTML : ''}
     if (rows.length && !rows[0].gps) {
       var src = document.createElement('li');
       src.className = 'src'; src.setAttribute('role', 'presentation');
-      src.textContent = 'Address suggestions \u00a9 OpenStreetMap contributors';
+      src.textContent = (source === 'geoapify' ? 'Powered by Geoapify \u00b7 ' : 'Address suggestions ') + '\u00a9 OpenStreetMap contributors';
       list.appendChild(src);
     }
     list.hidden = !rows.length;
@@ -178,14 +178,14 @@ ${more ? ALERTS_MORE_HTML : ''}
     var q = input.value.replace(/\\s+/g, ' ').trim().toLowerCase();
     if (document.activeElement !== input) return;
     if (q.length < 3) { draw(!q && geo ? [{ gps: true }] : []); return; }
-    if (memo[q]) { draw(memo[q]); return; }
+    if (memo[q]) { draw(memo[q].rows, memo[q].source); return; }
     var mine = ++seq;
     fetch('/api/geo/suggest?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var rows = (d && d.suggestions) || [];
-        if (d && d.ok) memo[q] = rows;
-        if (mine === seq && document.activeElement === input) draw(rows);
+        if (d && d.ok && rows.length) memo[q] = { rows: rows, source: d.source };
+        if (mine === seq && document.activeElement === input) draw(rows, d && d.source);
       }).catch(function () {});
   }
   input.addEventListener('input', function () {
