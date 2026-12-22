@@ -482,6 +482,16 @@
    },
    "latest": "2026-12-15"
   },
+  "Florida FDACS": {
+   "last_run": {
+    "at": "2026-12-22",
+    "detail": "",
+    "latest": "2026-12-21",
+    "records": 957,
+    "status": "ok"
+   },
+   "latest": "2026-12-21"
+  },
   "Flower Mound TX": {
    "last_run": {
     "at": "2026-12-20",
@@ -1897,8 +1907,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261222T204832Z_weekly.jsonl.gz",
-  "counted_notes": 5,
+  "cache_file": "jev_20261222T210945Z_weekly.jsonl.gz",
+  "counted_notes": 8,
   "decide": [
    "hazard",
    "summary"
@@ -1909,51 +1919,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 6419,
-    "regex": 28787
+    "jev": 927,
+    "regex": 7668
    },
    "summary": {
-    "jev": 32521,
-    "regex": 2685
+    "jev": 7995,
+    "regex": 600
    }
   },
-  "distinct_texts": 34017,
-  "elapsed_s": 358.3,
+  "distinct_texts": 7537,
+  "elapsed_s": 115.4,
   "f_vs_regex": {
-   "agree": 11967,
-   "jev_only": 10,
-   "regex_only": 98
+   "agree": 921,
+   "jev_only": 2,
+   "regex_only": 1
   },
-  "lines": 35206,
-  "lines_with_judgment": 35206,
+  "lines": 8595,
+  "lines_with_judgment": 8595,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 185,
-   "hazard_not_asked": 26130,
-   "hazard_verified_alone": 2288,
-   "input_tokens": 48337380,
-   "latency_max": 0.6217758655548096,
-   "latency_total": 874.7725176811218,
-   "lines_asked": 32871,
-   "lines_cached": 1146,
+   "hazard_changed_on_verify": 14,
+   "hazard_not_asked": 6402,
+   "hazard_verified_alone": 190,
+   "input_tokens": 9876855,
+   "latency_max": 0.5486667156219482,
+   "latency_total": 92.44791054725647,
+   "lines_asked": 7532,
+   "lines_cached": 5,
    "lines_fallback": 0,
-   "lines_judged": 32871,
+   "lines_judged": 7532,
    "mode": "decide",
-   "output_tokens": 12745057,
+   "output_tokens": 2743738,
    "questions_asked": {
     "category": 0,
-    "hazard": 6741,
-    "summary": 32871
+    "hazard": 1130,
+    "summary": 7532
    },
    "request_failures": 0,
-   "requests": 5028
+   "requests": 818
   },
   "record_errors": 0,
-  "records": 19709,
-  "records_with_violations": 12075,
+  "records": 957,
+  "records_with_violations": 924,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3136,6 +3146,10 @@
      "extract": "6fdinspi.csv"
     }
    }
+  },
+  "Florida Department of Agriculture and Consumer Services": {
+   "group": "Florida FDACS",
+   "latest": "2026-12-21"
   },
   "Floyd County Health Department (IN)": {
    "group": "Floyd County IN",
