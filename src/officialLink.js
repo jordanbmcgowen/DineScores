@@ -119,6 +119,8 @@ export const SEARCH_PAGES = new Set([
   'https://hcapps.co.hendricks.in.us/DataWarehouse/Food_InspectionSearch.aspx',
   // Floyd County IN: a corrected follow-up links the page that lists the year pages of report PDFs
   'https://www.in.gov/counties/floyd/health-department/environmental-health/food-service/food-establishment-inspections',
+  // Allegheny County PA: a follow-up links the permit search (each permit's page opens only inside a session)
+  'https://aca-prod.accela.com/ALLEGHENYCO/Cap/CapHome.aspx?module=EnvHealth&TabName=Home',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',

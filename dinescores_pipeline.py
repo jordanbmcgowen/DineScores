@@ -58340,6 +58340,946 @@ def fetch_champaign_il(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── ALLEGHENY COUNTY PA (Pittsburgh; the Health Department's Accela site) ──
+# The Allegheny County Health Department moved its food program to Accela
+# Citizen Access (aca-prod.accela.com/ALLEGHENYCO, no robots.txt) in August
+# 2025 and files every inspection report there as an attachment of the
+# facility's permit record ("all recent inspection reports", the county's
+# Search Inspection Reports page). Until then the county published only
+# placards (WPRDC). Built 2026-12-22. Like Denver, the site answers a
+# record link asked cold with a Cloudflare challenge and serves a session
+# that opened the public search page first, so every session starts there
+# and any challenge stops the run as 'blocked' (`_dnv_check`): never
+# retried around. There is no date filter: a run takes the permit search's
+# own CSV export (every 'Permanent Food Facility Permit', 13,246 on
+# 2026-12-22; the search's default date range must be emptied or it keeps
+# three years), opens each permit that can have a report in the window
+# (Active and About to Expire, or any status but Withdrawn whose permit
+# expires on or after the window start; about 8,500), lists its attachments
+# (five a page in upload order: a permit with more is sorted newest first by
+# two clicks on the date header) and downloads the reports in the window.
+# A report is 'FoodSafety_Inspection_Report_567_[DIT_]<YYYYMMDD>_<HHMMSS>.pdf'
+# (the stamp is the day the report was made, the inspection's day or a few
+# days later); the migrated 'FPREP_<permit>_<MMYYYY>_...' reports of 2020 to
+# 2025 are Oracle Reports PDFs in ASCII85 streams the shared reader does not
+# read, and are left for a history reader of their own. A short permit
+# number ('810') answers a list of the permits it starts; the exact one is
+# opened from it.
+# The report (one layout since August 2025, read by `_oc_pdf_text_rows`):
+# page 1 is the header (Client ID, Client Name, Address, City, State, Zip,
+# Inspection Date, Purpose, Municipality, Category Code, Class; the
+# Inspector, never read) and the county's 33 Food Safety Assessment
+# Categories, each with an X under its status (Diamond Exceptional, S, NA,
+# NO, V) and, for a violation, under one or more Violation Risks (High,
+# Med., Low, Imminent), with a totals row per section. Page 2 on: the
+# placard (Inspected & Permitted, Follow Up Required, Consumer Alert,
+# Ordered to Close; the Contact, a person, is never read), then a block per
+# violated category: its comments, a typed '*HIGH RISK*' / '*MEDIUM RISK*' /
+# '*LOW RISK*' heading over the inspector's bullets ('-' lines), the
+# county's code sections and its standard Corrective Action (never
+# shipped), then Satisfactory Observations, Exceptional Observations and
+# General Comments. A report is read only when its blocks are exactly the
+# categories marked V and every section's V and risk totals are the marks
+# counted; else it is logged by its reason, never held (it reads the same
+# next week). One that does not download holds its day.
+# Grading: no score is published. The county rates each violation High
+# (can directly cause illness), Medium (raises the chance) or Low (upkeep):
+# priority, priority foundation and core (the county's own examples: unsafe
+# holding temperatures and hand washing High; soap, a probe thermometer and
+# a certified manager Medium; floors and lighting Low). Each category counts
+# once per risk it is marked with, 100 - 5 (High, Imminent) - 2 (Medium) - 1
+# (Low, or a violation marked with no risk: 'Administrative'), never
+# re-scored (`SOURCE_TIER_SCORE_SOURCES`). The placard is the county's
+# verdict and caps (the settled placard rule, Hawaii's and Alameda's): a
+# Consumer Alert (yellow: high or medium risk violations remaining or
+# recurring, ten days to correct) at 79, Ordered to Close (red) at 65 unless
+# the report names a fire or building work and no pest or sewage
+# (`CCEH_NOT_HEALTH_RE`); Follow Up Required caps nothing. Comprehensive
+# inspections ship graded, and any visit that posts a Consumer Alert or
+# orders the place closed (a re-inspection after an alert can close it). A
+# re-inspection that finds the place may reopen within
+# `CCEH_STILL_CLOSED_DAYS` of a closure ships as the `cleared_to_reopen`
+# follow-up; one with a green placard and nothing marked V is the
+# `violations_corrected` follow-up (both link the search page:
+# `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js, `SEARCH_PAGES`).
+# Complaint, service request, consultation, change of ownership and
+# pre-operational visits ship nothing otherwise. A line is '<category>:
+# <the inspector's bullet>' (sub-points typed '>' join it) plus "Repeat
+# violation." for a '*REPEAT VIOLATION*' mark, at the risk heading it sits
+# under; a violated category with no bullet ships its title. Contacts and
+# people's names go (`_cceh_words`). The three observation sections ship as
+# inspector's notes without the placard and re-inspection instructions.
+# Scope: the header's Class (the county's: 1 and 2 handle packaged food
+# only, 3 and 4 prepare food) must be 3 or 4; pool snack bars and the like
+# go by category, fuel, convenience and liquor stores, halls and churches
+# by name (`_vbh_name_out`); schools, child food service (child care),
+# hospitals and care homes ship tagged. The record links the permit's page
+# (a session-bound Accela page, like Denver's). The town is the report's
+# City (the postal town; the Municipality is never shipped as the town).
+# `metro` 'Pittsburgh'. Every run re-reads `ACHD_REREAD_DAYS` (30) of report
+# stamps; history from `ACHD_HISTORY_START` (2025-08-01).
+ACHD_GROUP = 'Allegheny County PA'
+ACHD_SOURCE = 'Allegheny County Health Department'
+ACHD_ORIGIN = 'https://aca-prod.accela.com'
+ACHD_BASE = ACHD_ORIGIN + '/ALLEGHENYCO/'
+ACHD_SEARCH = ACHD_BASE + 'Cap/CapHome.aspx?module=EnvHealth&TabName=Home'
+ACHD_ATTACH = (ACHD_BASE + 'FileUpload/AttachmentsList.aspx?iframeid=ctl00_PlaceHolderMain_attachmentEdit'
+               '&module=EnvHealth&isInConfirm=False&isdetail=True&isaccountmanager=False&isAdmin=False'
+               '&isPeopleDocument=&agencyCode=ALLEGHENYCO&isForConditionDocument=N')
+ACHD_FORM = 'ctl00$PlaceHolderMain$generalSearchForm$'
+ACHD_RECORD_TYPE = 'EnvHealth/Food Retail/Food Facility/Permit'
+ACHD_EXPORT_TARGET = 'ctl00$PlaceHolderMain$dgvPermitList$gdvPermitList$gdvPermitListtop4btnExport'
+ACHD_SORT_TARGET = 'attachmentList$gdvAttachmentList$ctl01$lnkDateHeader'
+ACHD_NEXT_RE = re.compile(r"__doPostBack\((?:&#39;|')(attachmentList\$gdvAttachmentList\$ctl\d+\$ctl\d+)"
+                          r"(?:&#39;|'),(?:&#39;|')(?:&#39;|')\)\"?>\s*Next")
+ACHD_HISTORY_START = '2025-08-01'
+ACHD_REREAD_DAYS = 30
+ACHD_TEST_WINDOW_DAYS = 45
+ACHD_WORKERS = 5
+ACHD_DELAY = 0.2
+ACHD_PDF_TRIES = 3
+ACHD_MAX_PAGES = 8
+ACHD_MIN_RECORDS = 10000
+ACHD_UNREAD_ERROR_MIN = 20
+ACHD_DATE_SLACK_DAYS = 45
+ACHD_REPORT_NAME_RE = re.compile(r'FoodSafety_Inspection_Report_\d+_(?:DIT_)?(\d{8})_(\d{6})\.pdf$', re.I)
+ACHD_REPORT_TYPE = 'final inspection report'
+ACHD_OPEN_STATUSES = frozenset({'Active', 'About to Expire'})
+ACHD_HEAD_TOP = 685.0
+ACHD_FOOT_Y = 35.0
+ACHD_NEVER_READ = frozenset({'Inspector:', 'Inspector Name:', 'Contact:', 'Balance Amount:'})
+ACHD_STATUS_COLS = (('D', 305.0, 328.0), ('S', 328.0, 348.0), ('NA', 348.0, 368.0), ('NO', 368.0, 390.0),
+                    ('V', 390.0, 415.0))
+ACHD_RISK_COLS = (('high', 415.0, 455.0), ('medium', 455.0, 482.0), ('low', 482.0, 510.0),
+                  ('imminent', 510.0, 565.0))
+ACHD_RISK_ORDER = ('high', 'medium', 'low', 'imminent')
+ACHD_TIERS = {'high': 'priority', 'imminent': 'priority', 'medium': 'priority_foundation', 'low': 'core',
+              None: 'core'}
+ACHD_POINTS = {'high': 5, 'imminent': 5, 'medium': 2, 'low': 1, None: 1}
+ACHD_CATEGORIES = 33
+ACHD_SECTION_ONE = 25
+ACHD_PEST_ITEM = 19
+ACHD_SEWAGE_ITEM = 16
+ACHD_ALERT_CAP = 79
+ACHD_CLOSED_CAP = 65
+ACHD_RISK_MARK_RE = re.compile(r'\*+\s*(HIGH|MED(?:IUM)?|LOW|IMMINENT)\s*(?:R[A-Z]{1,4})?\s*\*+', re.I)
+ACHD_REPEAT_RE = re.compile(r'\*+\s*REPEAT(?:\s+VIOLATION)?\s*\*+', re.I)
+ACHD_BULLET_RE = re.compile(r'^\s*[-–•]\s*')
+ACHD_SUB_BULLET_RE = re.compile(r'^\s*>\s*')
+ACHD_ALERT_RE = re.compile(r'consumer\s+alert', re.I)
+ACHD_CLOSED_RE = re.compile(r'\bclos', re.I)
+ACHD_GREEN_RE = re.compile(r'inspected\s*&?\s*(?:and\s+)?permitted', re.I)
+ACHD_ROUTINE_RE = re.compile(r'^comprehensive\b', re.I)
+ACHD_REINSPECT_RE = re.compile(r'^re-?\s*inspection\b', re.I)
+ACHD_NO_GRADE_PURPOSE_RE = re.compile(r'pre-?\s*operational|consultation|plan\s+review', re.I)
+ACHD_SHIP_CLASSES = frozenset({'3', '4'})
+ACHD_SKIP_CATEGORY_RE = re.compile(
+    r'pool|snack\s*bar|concession|vending|mobile|temporary|seasonal|commissary|warehouse|'
+    r'manufactur|processor|wholesale|distribut|packaged|shared\s+kitchen|farm(?:er)?s?\s+market', re.I)
+ACHD_SCHOOL_CATEGORY_RE = re.compile(r'school', re.I)
+ACHD_CHILD_CATEGORY_RE = re.compile(r'child', re.I)
+ACHD_INSTITUTION_CATEGORY_RE = re.compile(r'hospital|institution|nursing|senior|personal\s+care', re.I)
+ACHD_NOTE_SECTIONS = (('Satisfactory Observations:', 'Satisfactory'), ('Exceptional Observations:', 'Exceptional'),
+                      ('General Comments:', ''))
+ACHD_NOTE_DROP_RE = re.compile(
+    r'do not (?:remove|conceal)|\bplacard\b|(?:re-?\s*)?inspection will (?:take place|occur)|'
+    r'reinspection will|re-inspection will|must be (?:provided|submitted|sent|emailed) to (?:the )?inspector|'
+    r'\binvoices?\b|\breceipts?\b|\bcontact\b|\bemail\b|\bphone\b|questions|'
+    r'see you next|thank you|have a (?:great|good)|'
+    # the department's demands are not observations ("Remove all mice and
+    # roaches", "Facility shall install a handsink")
+    r'\b(?:must|shall|needs? to)\b|^(?:please\s+)?(?:remove|increase|provide|clean|install|ensure|repair|'
+    r'replace|maintain|keep|store|discard|submit|have|obtain|schedule|post|label|seal|eliminate|continue|'
+    r'retain|call|send|do not)\b', re.I)
+ACHD_CODE_LEAD_RE = re.compile(r'^\d{3}(?:\.\d+)?\s*[-–:]\s*')
+ACHD_LEGAL_SUFFIX_RE = re.compile(r',?\s+(?:L\.?\s?L\.?\s?C|INC|CORP|LTD)\.?\s*$', re.I)
+
+
+class _AchdBlocked(RuntimeError):
+    """The site answered with a challenge or refused the session."""
+
+
+def _achd_check(r):
+    try:
+        return _dnv_check(r)
+    except _DnvBlocked as e:
+        raise _AchdBlocked(str(e)) from None
+
+
+def _achd_clean(text):
+    """A line closed up the way the report's runs split it."""
+    t = ' '.join(str(text or '').split())
+    t = re.sub(r'(\d)\s+-\s*(?=[a-z])', r'\1-', t)
+    t = re.sub(r'([“"(\[])\s+', r'\1', t)
+    t = re.sub(r'\s+([”")\],.;:!?])', r'\1', t)
+    t = re.sub(r'\s*’\s*s\b', '’s', t)
+    return t.strip()
+
+
+def _achd_col(x, cols):
+    for key, lo, hi in cols:
+        if lo <= x < hi:
+            return key
+    return None
+
+
+def _achd_labels(rows):
+    """{label: value} of the bold 'Label:' runs and the plain runs after
+    them; the inspector, the contact and the balance are never read."""
+    out = {}
+    for r in rows:
+        i = 0
+        while i < len(r):
+            label = r[i][3].strip()
+            if r[i][2] and label.endswith(':'):
+                vals, j = [], i + 1
+                while j < len(r) and not (r[j][2] and r[j][3].strip().endswith(':')):
+                    if not r[j][2]:
+                        vals.append(r[j][3])
+                    j += 1
+                if label not in ACHD_NEVER_READ:
+                    out.setdefault(label, ' '.join(' '.join(vals).split()))
+                i = j
+            else:
+                i += 1
+    return out
+
+
+def _achd_grid(rows):
+    """({category: (title, [status], [risk])}, [totals row]) of page 1."""
+    grid, totals = {}, []
+    for r in rows:
+        first = r[0][3].strip()
+        if (r[0][1] < 62 and not r[0][2] and re.fullmatch(r'\d{1,2}', first) and len(r) > 1
+                and 1 <= int(first) <= ACHD_CATEGORIES):
+            status, risk = [], []
+            for _y, x, _b, t in r[2:]:
+                if t.strip().upper() != 'X':
+                    continue
+                c = _achd_col(x, ACHD_STATUS_COLS)
+                if c:
+                    status.append(c)
+                else:
+                    c = _achd_col(x, ACHD_RISK_COLS)
+                    if c:
+                        risk.append(c)
+            grid[int(first)] = (r[1][3].strip(), status, risk)
+            continue
+        nums = [(x, int(t)) for _y, x, _b, t in r if re.fullmatch(r'\d+', t.strip()) and x > 305]
+        if len(nums) >= 5 and len(nums) == sum(1 for _y, x, _b, _t in r if x > 305):
+            totals.append({k: n for x, n in nums for k in [_achd_col(x, ACHD_STATUS_COLS + ACHD_RISK_COLS)] if k})
+    return grid, totals
+
+
+def _achd_items(lines):
+    """[(risk or None, text, repeat)] of a block's comment lines: a '-' line
+    starts a point, a '>' line is a sub-point of the point before, any other
+    line continues it; a line of risk headings sets the risk of the points
+    under it."""
+    points, risk = [], None
+    prev = ''
+    for raw in lines:
+        line = str(raw or '').strip()
+        if not line:
+            continue
+        marks = [m.group(1).lower() for m in ACHD_RISK_MARK_RE.finditer(line)]
+        rest = ACHD_RISK_MARK_RE.sub(' ', line).strip(' *')
+        if marks and not rest:
+            if len(marks) == 1:
+                risk = {'med': 'medium'}.get(marks[0], marks[0])
+            prev = line
+            continue
+        if ACHD_BULLET_RE.match(line) and not (re.match(r'^-\s*[a-z]', line) and re.search(r'\d$', prev)):
+            points.append([risk, ACHD_BULLET_RE.sub('', line), False])
+        elif ACHD_SUB_BULLET_RE.match(line) and points:
+            sep = ' ' if points[-1][1].rstrip().endswith(':') else '; '
+            points[-1][1] += sep + ACHD_SUB_BULLET_RE.sub('', line)
+        elif points:
+            joint = '' if re.search(r'\d$', points[-1][1]) and line.startswith('-') else ' '
+            points[-1][1] += joint + line
+        else:
+            points.append([risk, line, False])
+        prev = line
+    out = []
+    for risk_of, text, _ in points:
+        repeat = bool(ACHD_REPEAT_RE.search(text))
+        text = ACHD_REPEAT_RE.sub(' ', text)
+        text = ACHD_RISK_MARK_RE.sub(' ', text)
+        text = _achd_clean(re.sub(r'(?:^|\s)\*+(?=\s|$)', ' ', text))
+        text = ACHD_CODE_LEAD_RE.sub('', text)
+        if text:
+            out.append((risk_of, text, repeat))
+    return out
+
+
+def _achd_details(pages):
+    """(blocks, {note section: [lines]}) of the pages after the first."""
+    blocks, notes = [], defaultdict(list)
+    mode, cur, field = None, None, None
+    for page in pages[1:]:
+        for r in page:
+            if not (ACHD_FOOT_Y < r[0][0] < ACHD_HEAD_TOP):
+                continue
+            label = r[0][3].strip()
+            text = ' '.join(x[3] for x in r).strip()
+            if 'I N S P E C T I O N' in text:
+                continue
+            if r[0][2] and label == 'Violation:':
+                rest = [x[3].strip() for x in r[1:]]
+                cur = {'item': int(rest[0]) if rest and rest[0].isdigit() else None,
+                       'title': ' '.join(rest[1:]).strip(), 'lines': []}
+                blocks.append(cur)
+                mode, field = 'violation', 'title'
+                continue
+            if r[0][2] and label.startswith('OTHER ASSESSMENT OBSERVATIONS'):
+                mode, cur, field = 'notes', None, None
+                continue
+            if mode == 'violation' and cur is not None:
+                if r[0][2] and label.endswith(':'):
+                    rest = ' '.join(x[3] for x in r[1:]).strip()
+                    field = 'comments' if label == 'Comments:' else None
+                    if field and rest:
+                        cur['lines'].append(rest)
+                elif field == 'comments':
+                    cur['lines'].append(text)
+                elif field == 'title':
+                    cur['title'] = (cur['title'] + ' ' + text).strip()
+            elif mode == 'notes':
+                if r[0][2] and len(r) == 1 and label in dict(ACHD_NOTE_SECTIONS):
+                    field = label
+                elif field:
+                    notes[field].append(text)
+    return blocks, dict(notes)
+
+
+def _achd_report(data=None, pages=None):
+    """(report dict, '') or (None, why not read)."""
+    if pages is None:
+        try:
+            pages = _oc_pdf_text_rows(data)
+        except Exception:
+            return None, 'the PDF did not read'
+    if not pages or not pages[0]:
+        return None, 'no text'
+    p1 = [r for r in pages[0] if ACHD_FOOT_Y < r[0][0] < ACHD_HEAD_TOP]
+    head = _achd_labels(p1)
+    rest = [r for page in pages[1:] for r in page if ACHD_FOOT_Y < r[0][0] < ACHD_HEAD_TOP]
+    tail = _achd_labels(rest)
+    m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', head.get('Inspection Date:', ''))
+    if not m:
+        # a report printed with no date and no inspection number is not a
+        # finished report (2 of 62 sampled)
+        return None, 'no inspection date'
+    date = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+    # an address that wraps continues on the rows between its label and City
+    address, wrap = head.get('Address:', ''), False
+    for r in p1:
+        label = r[0][3].strip()
+        if r[0][2] and label == 'Address:':
+            wrap = True
+        elif r[0][2] and label == 'City:':
+            wrap = False
+        elif wrap and not r[0][2] and 115 <= r[0][1] <= 135 and len(r) == 1:
+            address += ' ' + r[0][3]
+    grid, totals = _achd_grid(p1)
+    if len(grid) != ACHD_CATEGORIES:
+        return None, f'the category grid read {len(grid)} of {ACHD_CATEGORIES} rows'
+    blocks, notes = _achd_details(pages)
+    number = ''
+    for page in pages:
+        for r in page:
+            if r[0][0] < ACHD_FOOT_Y and r[0][3].strip().startswith('Client #'):
+                tail_run = r[-1][3].strip()
+                if re.fullmatch(r'\d{8,14}', tail_run):
+                    number = tail_run
+    rep = {
+        'client_id': head.get('Client ID:', ''), 'name': head.get('Client Name:', ''),
+        'address': ' '.join(address.split()), 'city': head.get('City:', ''), 'state': head.get('State:', ''),
+        'zip': head.get('Zip:', ''), 'date': date, 'purpose': head.get('Purpose:', ''),
+        'category': head.get('Category Code:', ''), 'class': head.get('Class:', ''),
+        'placard': tail.get('Placarding:', ''), 'number': number,
+        'grid': grid, 'totals': totals, 'blocks': blocks, 'notes': notes,
+    }
+    return rep, _achd_unread(rep)
+
+
+def _achd_unread(rep):
+    """Why a parsed report cannot be trusted, or ''."""
+    violated = {n for n, (_t, st, _r) in rep['grid'].items() if 'V' in st}
+    if any(len(st) > 1 for _t, st, _r in rep['grid'].values()):
+        return 'a category with two statuses'
+    items = [b['item'] for b in rep['blocks']]
+    if len(items) != len(set(items)) or set(items) != violated:
+        return 'the violation blocks are not the categories marked V'
+    if len(rep['totals']) < 2:
+        return 'no totals rows'
+    for section, rows in ((rep['totals'][0], range(1, ACHD_SECTION_ONE + 1)),
+                          (rep['totals'][1], range(ACHD_SECTION_ONE + 1, ACHD_CATEGORIES + 1))):
+        marks = collections_Counter()
+        for n in rows:
+            _t, st, rk = rep['grid'][n]
+            marks.update(st)
+            marks.update(rk)
+        for key in ('V',) + ACHD_RISK_ORDER:
+            if section.get(key, 0) != marks.get(key, 0):
+                return f'the {key} total is not the marks counted'
+    return ''
+
+
+ACHD_CONTACT_CLAUSE_RE = re.compile(
+    r'[,;]?\s*(?:please\s+)?(?:call|contact|reach|text|e-?mail)\b[^.;]*?\[(?:phone|email)\][^.;]*', re.I)
+
+
+def _achd_words(text):
+    """An inspector's words as they ship: people written as 'staff', a
+    clause that gives a phone number or an e-mail address left out."""
+    t = ACHD_CONTACT_CLAUSE_RE.sub('', _cceh_words(text))
+    t = re.sub(r'\s*\[(?:phone|email)\]', '', t)
+    return _achd_clean(t)
+
+
+def _achd_town(city):
+    t = _hh_title(' '.join(str(city or '').split()))
+    return re.sub(r'\bMc\s?([A-Za-z])', lambda m: 'Mc' + m.group(1).upper(), t)
+
+
+ACHD_FOOD_NAME_RE = re.compile(
+    r'brew ?works|brewery|bread|bakery|coffee|caf[eé]|grill|restaurant|pizz|kitchen|take ?out|tavern|'
+    r'\bpub\b|diner|\bdeli\b|bistro|eatery', re.I)
+ACHD_NEVER_FOOD_RE = re.compile(r'commissary|pantry|warehouse|vending|micro ?market|concession', re.I)
+ACHD_FIRM_NAME_OUT = frozenset({'a jail, pantry or stand by name', 'a stand, class, fuel centre or wholesaler by name',
+                                "filed under a person's name", 'no name'})
+
+
+def _achd_name_out(name):
+    """Why a permit's name ships nothing, or '' (the Indiana name rules,
+    with a restaurant word keeping a brewpub called a church, a coffee shop
+    called Gasoline or a bakery in Fox Chapel)."""
+    why = _vbh_name_out(name)
+    if why and why not in ACHD_FIRM_NAME_OUT and ACHD_FOOD_NAME_RE.search(name) and not ACHD_NEVER_FOOD_RE.search(name):
+        return ''
+    return why
+
+
+ACHD_CHILD_SITE_OUT_RE = re.compile(
+    r'librar|\bparks?\b|recreation|\brec\b|\bpool|summer|community cent|playground|citiparks|'
+    r'housing|apartments|\bchurch|\bministr|\bymca\b', re.I)
+ACHD_CARE_NAME_RE = re.compile(
+    r'personal care|senior ?care|nursing|assisted|retirement|rehab|\bhomes?\b|\bmanor\b|'
+    r'senior living|\bliving\b|care community|care center|long[- ]term', re.I)
+ACHD_HOSPITAL_NAME_RE = re.compile(r'hospital|medical cent|\bupmc\b|\bahn\b|health system', re.I)
+
+
+def _achd_kind(name, category):
+    """The kind of an institutional kitchen, '' for a restaurant, or None
+    when the permit ships nothing. 'Child Food Service' holds child care
+    centres and summer meal sites (a library, a park, a church hall: left
+    out); 'Hospitals, Other Institutions' ships a hospital or care home."""
+    kind = institution_kind(name, '', 'PA')
+    if ACHD_SCHOOL_CATEGORY_RE.search(category):
+        return kind or 'school'
+    if ACHD_CHILD_CATEGORY_RE.search(category):
+        if kind:
+            return kind
+        return None if ACHD_CHILD_SITE_OUT_RE.search(name) or INSTITUTION_EXCLUDED_RE.search(name) else 'childcare'
+    if ACHD_INSTITUTION_CATEGORY_RE.search(category):
+        if kind:
+            return kind
+        if INSTITUTION_EXCLUDED_RE.search(name):
+            return None
+        if ACHD_HOSPITAL_NAME_RE.search(name):
+            return 'hospital'
+        return 'care' if ACHD_CARE_NAME_RE.search(name) else None
+    return kind
+
+
+ACHD_STREET_SUFFIXES = {
+    'AV': 'Ave', 'AVE': 'Ave', 'BO': 'Blvd', 'BLVD': 'Blvd', 'HI': 'Hwy', 'HWY': 'Hwy', 'PI': 'Pike',
+    'PIKE': 'Pike', 'WA': 'Way', 'WAY': 'Way', 'LA': 'Ln', 'LN': 'Ln', 'CI': 'Cir', 'CIR': 'Cir', 'RD': 'Rd',
+    'ST': 'St', 'DR': 'Dr', 'PL': 'Pl', 'SQ': 'Sq', 'CT': 'Ct', 'PZ': 'Plz', 'PLZ': 'Plz', 'EX': 'Expy',
+    'VI': 'Vlg', 'VLG': 'Vlg', 'TER': 'Ter', 'CTR': 'Ctr', 'RUN': 'Run'}
+ACHD_UNIT_RE = re.compile(r'^(?:STE|SUITE|UNIT|#\S*|\d+[A-Z]?|FL|FLOOR|BLDG|RM|SPACE|VENUE|LOWER|UPPER|REAR)$', re.I)
+ACHD_DIRECTIONS = frozenset({'N', 'S', 'E', 'W', 'NE', 'NW', 'SE', 'SW'})
+ACHD_PERMIT_ADDRESS_RE = re.compile(r'^(.*?)\s+PA\s+(\d{5})(?:-?\d{4})?\s*$', re.I)
+
+
+def _achd_street(text):
+    """A street as it ships: title case, directions in capitals and the
+    county's suffix abbreviation (AV, BO, HI, PI ...) spelled the usual way
+    where it ends the street name."""
+    words = ' '.join(str(text or '').split()).split(' ')
+    out = []
+    for w in words:
+        if not w:
+            continue
+        u = w.upper()
+        if u in ACHD_DIRECTIONS:
+            out.append(u)
+        elif re.fullmatch(r'\d+(?:ST|ND|RD|TH)', u):
+            out.append(u.lower())
+        elif re.search(r'\d', w) or (len(w) <= 4 and not re.search(r'[AEIOUY]', u) and u not in ACHD_STREET_SUFFIXES):
+            out.append(u)
+        else:
+            out.append(re.sub(r"^Mc([a-z])", lambda m: 'Mc' + m.group(1).upper(), w[:1].upper() + w[1:].lower()))
+    # the suffix: the last word before a unit, never the street's first word
+    end = len(out)
+    while end > 2 and ACHD_UNIT_RE.match(out[end - 1]):
+        end -= 1
+    for i in (end - 1, end - 2):
+        if i >= 2 and out[i].upper() in ACHD_STREET_SUFFIXES:
+            out[i] = ACHD_STREET_SUFFIXES[out[i].upper()]
+            break
+    return ' '.join(out)
+
+
+def _achd_place(rep, row_name, row_address):
+    """{'name', 'address', 'city', 'zip', 'kind'} of a report's place (the
+    permit's own name and address, which every report of the permit
+    shares; the report's when the permit's does not read), or (None, why
+    it ships nothing)."""
+    if rep['class'] not in ACHD_SHIP_CLASSES:
+        return None, 'packaged food only (class 1 or 2)'
+    if ACHD_SKIP_CATEGORY_RE.search(rep['category']):
+        return None, 'a stand, snack bar or packaged food by category'
+    name = ACHD_LEGAL_SUFFIX_RE.sub('', ' '.join(str(row_name or rep['name']).split())).strip()
+    if not name:
+        return None, 'no name'
+    if not re.search(r'[a-z]', name):
+        name = _dvs_case(name)
+    kind = _achd_kind(name, rep['category'])
+    if kind is None:
+        return None, 'an institution that names no kind'
+    if not kind:
+        why = _achd_name_out(name)
+        if why:
+            return None, why
+    city = ' '.join(rep['city'].split())
+    street, zip5 = rep['address'], (re.match(r'\d{5}', rep['zip']) or [''])[0]
+    m = ACHD_PERMIT_ADDRESS_RE.match(' '.join(str(row_address or '').split()))
+    if m and city and m.group(1).upper().endswith(' ' + city.upper()):
+        street, zip5 = m.group(1)[:-len(city)].strip(), m.group(2)
+    if not re.match(r'\d', street or ''):
+        return None, 'no street address'
+    return {'name': name, 'address': _achd_street(street), 'city': _achd_town(city), 'zip': zip5,
+            'kind': kind}, ''
+
+
+def _achd_lines(rep):
+    """(violation lines, priority, priority foundation, core): a line per
+    bullet at its risk heading, each category once per risk it is marked
+    with."""
+    lines, pv, pfv, cv = [], 0, 0, 0
+    blocks = {b['item']: b for b in rep['blocks']}
+    for n in sorted(blocks):
+        title, _st, risks = rep['grid'][n]
+        risks = [r for r in ACHD_RISK_ORDER if r in risks]
+        for r in (risks or [None]):
+            tier = ACHD_TIERS[r]
+            pv += tier == 'priority'
+            pfv += tier == 'priority_foundation'
+            cv += tier == 'core'
+        default = risks[0] if risks else None
+        points = _achd_items(blocks[n]['lines'])
+        if not points:
+            if n == ACHD_PEST_ITEM:
+                text = f'{n}: {MHD_PEST_ITEM_TITLE}'
+            elif n == ACHD_SEWAGE_ITEM:
+                text = f'{n}: Wastewater properly disposed'
+            else:
+                text = f'{n}: {title}'
+            lines.append([classify_violation(text)[0], ACHD_TIERS[default], text])
+            continue
+        for risk, words, repeat in points:
+            risk = risk if risk in risks else default
+            words = _achd_words(words)
+            if not words:
+                words = title
+            if repeat:
+                words += ('' if words.endswith(('.', '!', '?')) else '.') + ' Repeat violation.'
+            text = f'{n}: {words}'[:LINE_TEXT_MAX]
+            lines.append([classify_violation(text)[0], ACHD_TIERS[risk], text])
+    return lines, pv, pfv, cv
+
+
+def _achd_notes(rep):
+    pieces = []
+    for section, label in ACHD_NOTE_SECTIONS:
+        texts = []
+        for _risk, words, _rep in _achd_items(rep['notes'].get(section, [])):
+            kept = [s for s in SMC_NOTE_SPLIT_RE.split(words) if s.strip() and not ACHD_NOTE_DROP_RE.search(s)]
+            words = _achd_words(' '.join(kept))
+            if words:
+                texts.append(words)
+        if texts and label:
+            texts[0] = f'{label}: {texts[0]}'
+        pieces.extend(texts)
+    return note_lines(pieces, min_words=3)
+
+
+def _achd_text(rep):
+    parts = [l for b in rep['blocks'] for l in b['lines']]
+    for lines in rep['notes'].values():
+        parts.extend(lines)
+    return ' '.join(parts)
+
+
+def _achd_verdict(rep):
+    """'closed', 'closed-other' (a fire or building work), 'alert', 'green'
+    or '' (Follow Up Required, or no placard)."""
+    placard = rep['placard']
+    if ACHD_CLOSED_RE.search(placard):
+        text = _achd_text(rep)
+        return 'closed-other' if CCEH_NOT_HEALTH_RE.search(text) and not CCEH_HAZARD_RE.search(text) else 'closed'
+    if ACHD_ALERT_RE.search(placard):
+        return 'alert'
+    if ACHD_GREEN_RE.search(placard):
+        return 'green'
+    return ''
+
+
+def _achd_base(rep, place, cap_query):
+    return {
+        'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'PA',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': rep['date'], 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'source': ACHD_SOURCE,
+        'source_url': ACHD_BASE + 'Cap/CapDetail.aspx?' + cap_query if cap_query else ACHD_SEARCH,
+        'source_id': f"achd_{rep['number'] or rep['client_id'] + '_' + rep['date'].replace('-', '')}",
+        'metro': 'Pittsburgh', 'facility_kind': place['kind'] or '',
+    }
+
+
+def _achd_record(rep, place, cap_query, verdict):
+    lines, pv, pfv, cv = _achd_lines(rep)
+    score = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    results = rep['placard'] or ''
+    if verdict == 'alert':
+        score, results = min(score, ACHD_ALERT_CAP), 'Consumer Alert'
+    elif verdict == 'closed':
+        score, results = min(score, ACHD_CLOSED_CAP), 'Closed'
+    rec = _achd_base(rep, place, cap_query)
+    rec.update({
+        'risk_score': score, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+        'core_violations': cv, 'total_violations': len(lines), 'violations': lines + _achd_notes(rep),
+        'inspection_type': rep['purpose'] or 'Inspection', 'results': results,
+    })
+    return rec
+
+
+def _achd_followup(rep, place, status):
+    rec = _achd_base(rep, place, '')
+    rec.update({'source_url': ACHD_SEARCH, 'inspection_type': rep['purpose'] or 'Reinspection',
+                'results': 'Cleared to reopen' if status == 'cleared_to_reopen' else 'Violations corrected',
+                'followup_status': status})
+    return rec
+
+
+def _achd_place_records(reports, row_name, row_address, cap_query, skipped):
+    """The records of one permit's reports, oldest first."""
+    out, closed_on = [], None
+    for rep in sorted(reports, key=lambda r: (r['date'], r['number'])):
+        place, why = _achd_place(rep, row_name, row_address)
+        if place is None:
+            skipped[why] += 1
+            continue
+        verdict = _achd_verdict(rep)
+        purpose = rep['purpose']
+        violated = any('V' in st for _t, st, _r in rep['grid'].values())
+        if verdict == 'closed':
+            out.append(_achd_record(rep, place, cap_query, verdict))
+            closed_on = rep['date']
+        elif closed_on and verdict == 'green' and (
+                datetime.strptime(rep['date'], '%Y-%m-%d')
+                - datetime.strptime(closed_on, '%Y-%m-%d')).days <= CCEH_STILL_CLOSED_DAYS:
+            out.append(_achd_followup(rep, place, 'cleared_to_reopen'))
+            closed_on = None
+        elif ACHD_NO_GRADE_PURPOSE_RE.search(purpose):
+            skipped[f'not an inspection ({purpose})'] += 1
+        elif ACHD_ROUTINE_RE.match(purpose) or verdict == 'alert':
+            out.append(_achd_record(rep, place, cap_query, verdict))
+            closed_on = None
+        elif ACHD_REINSPECT_RE.match(purpose) and verdict == 'green' and not violated:
+            out.append(_achd_followup(rep, place, 'violations_corrected'))
+        else:
+            skipped[f'not graded ({purpose or "no purpose"})'] += 1
+    return out
+
+
+class _AchdSession:
+    """One session that opened the public search page first."""
+
+    def __init__(self):
+        self.s = requests.Session()
+        self.s.headers['User-Agent'] = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+        self.form = None
+
+    def _get(self, url, referer=None, timeout=120):
+        time.sleep(ACHD_DELAY)
+        return _achd_check(self.s.get(url, headers={'Referer': referer} if referer else None, timeout=timeout))
+
+    def _post(self, url, data, timeout=120):
+        time.sleep(ACHD_DELAY)
+        return _achd_check(self.s.post(url, data=data, headers={'Referer': url, 'Origin': ACHD_ORIGIN},
+                                       timeout=timeout))
+
+    def _search(self, timeout=180, **fields):
+        if self.form is None:
+            r = self._get(ACHD_SEARCH)
+            if r.status_code != 200 or 'btnNewSearch' not in r.text:
+                raise RuntimeError(f'search page HTTP {r.status_code}')
+            self.form = _wash_form(r.text)
+        d = dict(self.form)
+        d[ACHD_FORM + 'txtGSStartDate'] = d[ACHD_FORM + 'txtGSEndDate'] = ''
+        for key, value in fields.items():
+            d[ACHD_FORM + key] = value
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = 'ctl00$PlaceHolderMain$btnNewSearch', ''
+        return self._post(ACHD_SEARCH, d, timeout=timeout)
+
+    def export(self):
+        """Every food facility permit, as the result grid's CSV export."""
+        r = self._search(ddlGSPermitType=ACHD_RECORD_TYPE, timeout=600)
+        if r.status_code != 200 or 'gdvPermitList' not in r.text:
+            raise RuntimeError(f'permit search HTTP {r.status_code}')
+        d = _wash_form(r.text)
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = ACHD_EXPORT_TARGET, ''
+        p = self._post(ACHD_SEARCH, d, timeout=900)
+        if p.status_code != 200:
+            raise RuntimeError(f'export HTTP {p.status_code}')
+        c = self._get(ACHD_BASE + 'Export2CSV.ashx?flag=' + datetime.now().strftime('%S%M'),
+                      referer=ACHD_SEARCH, timeout=900)
+        if c.status_code != 200 or 'csv' not in c.headers.get('content-type', '').lower():
+            raise RuntimeError(f"export file HTTP {c.status_code} {c.headers.get('content-type', '')[:40]}")
+        return list(csv.DictReader(io.StringIO(c.content.decode('utf-8-sig', 'replace'))))
+
+    def record(self, number, start):
+        """(the permit page's query, [(file name, upload day, page, target)])
+        of the report files uploaded on or after `start` (back to the oldest
+        file listed when the list is shorter)."""
+        r = self._search(ddlGSPermitType='', txtGSPermitNumber=number)
+        if r.status_code == 200 and 'CapDetail.aspx' not in r.url:
+            # a short number lists every permit it starts: open the exact one
+            for href, text in re.findall(r'<a[^>]+href="([^"]*CapDetail\.aspx[^"]*)"[^>]*>\s*'
+                                         r'(?:<[^>]+>\s*)*([^<]+?)\s*<', r.text):
+                if text.strip() == number:
+                    r = self._get(urljoin(ACHD_ORIGIN, html_lib.unescape(href)), referer=ACHD_SEARCH)
+                    break
+        if r.status_code != 200 or 'CapDetail.aspx' not in r.url or number not in r.text:
+            raise RuntimeError(f'permit page HTTP {r.status_code}')
+        query = r.url.split('?', 1)[1]
+        a = self._get(ACHD_ATTACH, referer=r.url)
+        if a.status_code != 200 or '__VIEWSTATE' not in a.text:
+            raise RuntimeError(f'attachments HTTP {a.status_code}')
+        page = a.text
+        if ACHD_NEXT_RE.search(page):
+            for _ in range(2):   # newest first: the second click on the date header
+                d = _wash_form(page)
+                d['__EVENTTARGET'], d['__EVENTARGUMENT'] = ACHD_SORT_TARGET, ''
+                page = self._post(ACHD_ATTACH, d).text
+        files = []
+        for _ in range(ACHD_MAX_PAGES):
+            oldest = '9999-99-99'
+            for row in re.findall(r'<tr[^>]*>(.*?)</tr>', page, re.S):
+                target = DNV_FILE_TARGET_RE.search(row)
+                cells = [' '.join(html_lib.unescape(re.sub(r'<[^>]+>', '', c)).split())
+                         for c in re.findall(r'<td[^>]*>(.*?)</td>', row, re.S)]
+                cells = [c for c in cells if c]
+                if not target or not cells:
+                    continue
+                day = ''
+                for c in cells[1:]:
+                    m = re.fullmatch(r'(\d{2})/(\d{2})/(\d{4})', c)
+                    if m:
+                        day = f'{m.group(3)}-{m.group(1)}-{m.group(2)}'
+                        break
+                oldest = min(oldest, day or oldest)
+                files.append((cells[0], cells[1] if len(cells) > 1 else '', day, page, target.group(1)))
+            nxt = ACHD_NEXT_RE.search(page)
+            if not nxt or oldest < start:
+                break
+            d = _wash_form(page)
+            d['__EVENTTARGET'], d['__EVENTARGUMENT'] = nxt.group(1), ''
+            page = self._post(ACHD_ATTACH, d).text
+        return query, files
+
+    def download(self, page, target):
+        d = _wash_form(page)
+        d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
+        r = self._post(ACHD_ATTACH, d)
+        return r.content if r.status_code == 200 and r.content[:5] == b'%PDF-' else b''
+
+
+def _achd_report_files(files, start, last):
+    """[(stamp day, file name, page, target)] of the report files filed in
+    [start, last], newest file per stamp."""
+    out = {}
+    for fname, ftype, upload_day, page, target in files:
+        if fname.lstrip('/').upper().startswith('FPREP') or ftype.strip().lower() != ACHD_REPORT_TYPE:
+            continue
+        m = ACHD_REPORT_NAME_RE.search(fname)
+        day = f'{m.group(1)[:4]}-{m.group(1)[4:6]}-{m.group(1)[6:]}' if m else upload_day
+        if day and start <= day <= last:
+            out[fname] = (day, fname, page, target)
+    return sorted(out.values())
+
+
+def _achd_open(row, start):
+    """Whether a permit can have a report filed on or after `start`."""
+    status = (row.get('Status') or '').strip()
+    if status in ACHD_OPEN_STATUSES:
+        return True
+    if not status or status == 'Withdrawn':
+        return False
+    m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', (row.get('Expiration Date') or '').strip())
+    return bool(m) and f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}' >= start
+
+
+def fetch_allegheny(since_date=None, limit=None):
+    """
+    Fetch Allegheny County's food inspections (Pittsburgh; see the section
+    notes). Window, by the day a report was made: since_date, never later
+    than ACHD_REREAD_DAYS ago; test mode ACHD_TEST_WINDOW_DAYS; no since and
+    no limit from ACHD_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=ACHD_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=ACHD_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = ACHD_HISTORY_START
+    start = max(start, ACHD_HISTORY_START)
+    until = _backfill_until('ACHD') or '9999-12-31'
+    last = '9999-12-31'
+    if until < '9999':
+        last = (datetime.strptime(until, fmt) + timedelta(days=ACHD_DATE_SLACK_DAYS)).strftime(fmt)
+    try:
+        rows = _AchdSession().export()
+    except _AchdBlocked as e:
+        _hold_window_start(ACHD_SOURCE, start, counted=False, key='list')
+        _set_group_status(ACHD_GROUP, 'blocked', f'the site refused the permit list ({e})')
+        return []
+    if len(rows) < ACHD_MIN_RECORDS or 'Record Number' not in rows[0] or 'Facility Name' not in rows[0]:
+        raise RuntimeError(f"{ACHD_GROUP}: the permit list has {len(rows)} rows "
+                           f"(columns {sorted(k for k in (rows[0] if rows else {}) if k)[:8]})")
+    todo, listed = [], collections_Counter()
+    for row in rows:
+        number = (row.get('Record Number') or '').strip()
+        if not number or not _achd_open(row, start):
+            listed['closed before the window'] += 1
+        elif _achd_name_out(row.get('Facility Name') or ''):
+            listed['not a restaurant by name'] += 1
+        else:
+            todo.append((number, ' '.join((row.get('Facility Name') or '').split()),
+                         ' '.join((row.get('Address') or '').split())))
+    todo.sort()
+    if limit:
+        todo = todo[:max(5, min(limit, 40))]
+
+    local, blocked = threading.local(), []
+
+    def read_permit(item):
+        number = item[0]
+        if blocked:
+            return item, None, 'blocked'
+        if _past_deadline():
+            return item, None, 'deadline'
+        got, why = None, ''
+        for _ in range(2):
+            try:
+                if getattr(local, 's', None) is None:
+                    local.s = _AchdSession()
+                got = local.s.record(number, start)
+                break
+            except _AchdBlocked as e:
+                blocked.append(str(e))
+                return item, None, 'blocked'
+            except Exception as e:
+                local.s, why = None, type(e).__name__
+                time.sleep(5)
+        if got is None:
+            return item, None, why
+        query, files = got
+        reports, lost, bad = {}, [], collections_Counter()
+        for day, fname, page, target in _achd_report_files(files, start, last):
+            data = b''
+            for attempt in range(ACHD_PDF_TRIES):
+                if blocked or _past_deadline():
+                    break
+                try:
+                    if attempt:
+                        time.sleep(3)
+                        _q, again = local.s.record(number, start)
+                        hit = [f for f in again if f[0] == fname]
+                        if hit:
+                            page, target = hit[0][3], hit[0][4]
+                    data = local.s.download(page, target)
+                except _AchdBlocked as e:
+                    blocked.append(str(e))
+                    break
+                except Exception:
+                    local.s, data = _AchdSession(), b''
+                if data:
+                    break
+            if not data:
+                lost.append((day, fname))
+                continue
+            rep, rwhy = _achd_report(data)
+            if rep is None or rwhy:
+                bad[rwhy] += 1
+            elif rep['client_id'] and rep['client_id'] != number:
+                bad["another permit's report"] += 1
+            elif rep['date'] <= until:
+                # a report made twice for one inspection ships once
+                reports[rep['number'] or fname] = rep
+        return item, (query, list(reports.values()), lost, bad), ''
+
+    with ThreadPoolExecutor(max_workers=ACHD_WORKERS) as pool:
+        answers = list(pool.map(read_permit, todo))
+
+    results, failed, lost_all = [], [], []
+    skipped, n_reports = collections_Counter(), 0
+    for (number, row_name, row_address), got, why in answers:
+        if got is None:
+            failed.append((number, why))
+            continue
+        query, reports, lost, bad = got
+        lost_all.extend(lost)
+        n_reports += len(reports) + sum(bad.values())
+        for rwhy, n in bad.items():
+            skipped[f'unread: {rwhy}'] += n
+        if reports:
+            results.extend(_achd_place_records(reports, row_name, row_address, query, skipped))
+    cut = sum(1 for _, w in failed if w in ('deadline', 'blocked'))
+    if cut:
+        _hold_window_start(ACHD_SOURCE, start, counted=False, key='cut')
+    for number, why in failed:
+        if why not in ('deadline', 'blocked'):
+            _hold_window_start(ACHD_SOURCE, start, counted=True, key=f'permit:{number}')
+    for day, fname in lost_all:
+        _hold_freshness(ACHD_SOURCE, day, counted=not (blocked or _past_deadline()), key=f'report:{fname}')
+    unread = sum(n for k, n in skipped.items() if k.startswith('unread'))
+    log.info(f"  {ACHD_GROUP}: {len(rows)} permits listed ({dict(listed)}), {len(todo)} opened, "
+             f"{n_reports} reports read; left out {dict(skipped.most_common(14))}")
+    if unread >= ACHD_UNREAD_ERROR_MIN and unread * 2 > n_reports:
+        raise RuntimeError(f"{ACHD_GROUP}: {unread} of {n_reports} reports unread; the report changed")
+    if blocked:
+        _set_group_status(ACHD_GROUP, 'blocked', f"the site refused the session ({blocked[0]}); "
+                                                 f"{len(failed)} permits not opened")
+    elif failed or lost_all:
+        _set_group_status(ACHD_GROUP, 'skipped' if cut == len(failed) and not lost_all else 'error',
+                          f"{len(failed)} permits not opened, {len(lost_all)} reports not downloaded")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not lost_all and not blocked:
+        _note_source_lag(ACHD_GROUP, newest_date)
+    log.info(f"{ACHD_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -71864,7 +72804,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
-                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL})
+                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH})
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -73428,6 +74368,7 @@ def main():
             (('grundymo', 'trentonmo'), GRU_GROUP, fetch_grundy_mo),
             (('ilcdp', 'illinoiscounties', 'springfieldil', 'peoriail'), ILC_GROUP, fetch_illinois_cdp),
             (('champaignil', 'champaign', 'urbana'), CUPHD_GROUP, fetch_champaign_il),
+            (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
