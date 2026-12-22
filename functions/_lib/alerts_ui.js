@@ -93,7 +93,7 @@ export const ALERTS_PAGE_BODY = `
       body: JSON.stringify({ t: token, action: action, follow: follow })
     }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
   }
-  function draw(d, note) {
+  function draw(d, note, hint) {
     if (!d || !d.ok) {
       if (d && /no longer valid/.test(d.error || '')) forget();
       app.innerHTML = '<p class="status err">' + esc((d && d.error) || 'That did not work. Please try again in a minute.') + '</p>';
@@ -106,7 +106,7 @@ export const ALERTS_PAGE_BODY = `
     }
     if (d.confirmed) set(TK, token);
     var pending = d.follows.filter(function (f) { return f.status !== 'active'; }).length;
-    var html = note ? '<p class="sent">' + note + '</p>' : '';
+    var html = note ? '<p class="sent">' + note + '</p>' : hint ? '<p><strong>' + hint + '</strong></p>' : '';
     html += '<p>Alerts for <strong>' + esc(d.email) + '</strong>' + (d.confirmed ? '' : ' (not confirmed yet)') + '.</p>';
     if (pending) {
       html += '<p><button type="button" class="cta" id="confirm-btn">Confirm ' + (pending === 1 ? 'this alert' : 'these ' + pending + ' alerts') + '</button></p>';
@@ -135,7 +135,7 @@ export const ALERTS_PAGE_BODY = `
     document.getElementById('forget').onclick = function () { forget(); app.innerHTML = '<p>This browser no longer remembers your email or your alerts link. Your alerts keep coming; use the link in any alert email to manage them.</p>'; };
   }
   call('list').then(function (d) {
-    draw(d, mode === 'confirm' && d && d.ok && d.follows.some(function (f) { return f.status !== 'active'; })
+    draw(d, '', mode === 'confirm' && d && d.ok && d.follows.some(function (f) { return f.status !== 'active'; })
       ? 'Press Confirm to start your alerts.' : '');
   }).catch(function () { draw(null); });
 })();
