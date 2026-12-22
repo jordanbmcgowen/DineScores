@@ -15,7 +15,7 @@ const memory = () => {
 };
 const NOW = 1_800_000_000_000;
 const view = {
-  center: [-96.8, 32.78], zoom: 13.4, grades: ['C', 'F'], issues: ['pests'],
+  center: [-96.8, 32.78], zoom: 13.4, grades: ['C', 'F'],
   area: { city: 'Dallas', state: 'TX', metro: null, place: null },
   sort: 'score-asc', sortTouched: true, q: 'pizza', report: '0123456789abcdef',
 };
@@ -27,7 +27,6 @@ test('a written view reads back the same', () => {
   assert.deepEqual(r.center, view.center);
   assert.equal(r.zoom, 13.4);
   assert.deepEqual(r.grades, ['C', 'F']);
-  assert.deepEqual(r.issues, ['pests']);
   assert.deepEqual(r.area, { city: 'Dallas', state: 'TX', metro: null, place: null });
   assert.equal(r.sort, 'score-asc');
   assert.equal(r.sortTouched, true);
@@ -60,16 +59,21 @@ test('bad camera values are refused whole', () => {
 
 test('unknown grades, sorts and odd values are dropped, not kept', () => {
   const r = sanitizeMapSession({
-    ...view, v: 1, t: NOW, grades: ['A', 'Z', 'A', 3], issues: ['x'.repeat(41), 'temp', 'temp'],
+    ...view, v: 1, t: NOW, grades: ['A', 'Z', 'A', 3],
     sort: 'distance', q: 'q'.repeat(101), report: 'not-an-id',
     area: { city: 7, state: 'TEXAS', metro: 'DFW', place: '' },
   }, NOW);
   assert.deepEqual(r.grades, ['A']);
-  assert.deepEqual(r.issues, ['temp']);
   assert.equal(r.sort, null); // 'distance' needs a fresh fix
   assert.equal(r.q, '');
   assert.equal(r.report, null);
   assert.deepEqual(r.area, { city: null, state: null, metro: 'DFW', place: null });
+});
+
+test('a view saved with the old issue chips restores without them', () => {
+  const r = sanitizeMapSession({ ...view, v: 1, t: NOW, issues: ['pests', 'temp'] }, NOW);
+  assert.deepEqual(r.grades, ['C', 'F']);
+  assert.equal('issues' in r, false);
 });
 
 test('unreadable or blocked storage reads as nothing and never throws', () => {

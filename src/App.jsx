@@ -117,7 +117,6 @@ export default function App() {
   // The database's city index (/api/cities), what the search box offers
   const [cityIndex, setCityIndex] = useState(null);
   const [gradeFilter, setGradeFilter] = useState(() => restored?.grades || []);
-  const [infractionFilter, setInfractionFilter] = useState(() => restored?.issues || []);
 
   // Progressive loading from the D1 API when it is reachable
   const [mapView, setMapView] = useState(null); // { zoom, bounds:{w,s,e,n} }
@@ -361,7 +360,7 @@ export default function App() {
     }
   }, [nearMe, applyUserPos, handleGeolocateError]);
   // Any other filter or a search is a different question: Near me steps aside
-  const otherFilters = `${cityFilter}|${cityStateFilter}|${metroFilter}|${placeFilter}|${gradeFilter.join('')}|${infractionFilter.join('')}|${debouncedSearch}`;
+  const otherFilters = `${cityFilter}|${cityStateFilter}|${metroFilter}|${placeFilter}|${gradeFilter.join('')}|${debouncedSearch}`;
   const otherFiltersRef = useRef(otherFilters);
   useEffect(() => {
     if (otherFiltersRef.current === otherFilters) return;
@@ -697,7 +696,6 @@ export default function App() {
       center: mapView.center,
       zoom: mapView.zoom,
       grades: gradeFilter,
-      issues: infractionFilter,
       area: {
         city: cityFilter !== 'all' ? cityFilter : null,
         state: cityFilter !== 'all' ? cityStateFilter : null,
@@ -709,7 +707,7 @@ export default function App() {
       q: debouncedSearch,
       report: selectedRestaurant?.i || null,
     });
-  }, [mapView, gradeFilter, infractionFilter, cityFilter, cityStateFilter,
+  }, [mapView, gradeFilter, cityFilter, cityStateFilter,
       metroFilter, placeFilter, sortBy, debouncedSearch, selectedRestaurant]);
 
   const closeReport = useCallback(() => {
@@ -886,13 +884,6 @@ export default function App() {
       data = data.filter(r => gradeFilter.includes(r.vg));
     }
 
-    // Infraction filter
-    if (infractionFilter.length > 0) {
-      data = data.filter(r =>
-        r.inf && infractionFilter.some(cat => r.inf.includes(cat))
-      );
-    }
-
     // Search
     if (debouncedSearch) {
       const q = debouncedSearch.toLowerCase();
@@ -934,7 +925,7 @@ export default function App() {
     }
 
     return sorted;
-  }, [nearList, allData, cityFilter, cityStateFilter, metroFilter, activePlace, gradeFilter, infractionFilter, debouncedSearch, sortBy, userPos]);
+  }, [nearList, allData, cityFilter, cityStateFilter, metroFilter, activePlace, gradeFilter, debouncedSearch, sortBy, userPos]);
 
   // The list and header count mirror the VISIBLE map exactly, at every zoom
   // (the map reports bounds that exclude the sidebar/header/sheet overlays).
@@ -954,13 +945,13 @@ export default function App() {
   // box), so the map draws its donuts and the header counts from the
   // database's per-cell totals instead (mapCells.js), until every record in
   // view has loaded or the map is at street level. A question the cells
-  // cannot answer (an area, an issue, a search, Near me) stays on records.
+  // cannot answer (an area, a search, Near me) stays on records.
   const viewComplete = useMemo(
     () => !!mapView && boxCovered(coveredBoxesRef.current, mapView.bounds),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [mapView, coverTick]);
   const narrowed = !!nearList || cityFilter !== 'all' || !!metroFilter || !!activePlace
-    || infractionFilter.length > 0 || !!debouncedSearch;
+    || !!debouncedSearch;
   // Would the map show cells here, given fine enough ones? Then the area on
   // screen asks for the finer level its zoom wants (one 1- or 2-degree tile
   // at a time, edge-cached; a tile is a few KB) and the map clusters them
@@ -1027,7 +1018,7 @@ export default function App() {
   // Camera signals: picking a city/metro/place re-frames the map to that
   // area (fitSignal, i.e. fitKey — a place fits to its own bounding box, so
   // it frames correctly even before any of its records have loaded);
-  // clearing it leaves the camera alone. Grade/issue/search changes only
+  // clearing it leaves the camera alone. Grade and search changes only
   // ever zoom OUT to the nearest match if none is on screen (narrowSignal).
   // Sort and lazy-load merges never move the camera.
   const fitSignal = fitKey;
@@ -1036,7 +1027,7 @@ export default function App() {
   // states and such
   const areaLabel = activePlace ? activePlace.label
     : (metroFilter || (cityFilter !== 'all' ? cityAreaLabel(cityFilter, cityStateFilter) : null));
-  const narrowSignal = `${gradeFilter.join('')}|${infractionFilter.join('')}|${debouncedSearch}`;
+  const narrowSignal = `${gradeFilter.join('')}|${debouncedSearch}`;
 
   // Full report, with where it was opened from
   const openReport = useCallback((rec, via) => {
@@ -1133,14 +1124,6 @@ export default function App() {
       const on = !prev.includes(grade);
       track('filter_grade', { grade, action: on ? 'on' : 'off' });
       return on ? [...prev, grade] : prev.filter(g => g !== grade);
-    });
-  }, []);
-
-  const toggleInfraction = useCallback((cat) => {
-    setInfractionFilter(prev => {
-      const on = !prev.includes(cat);
-      track('filter_issue', { issue: cat, action: on ? 'on' : 'off' });
-      return on ? [...prev, cat] : prev.filter(c => c !== cat);
     });
   }, []);
 
@@ -1308,8 +1291,6 @@ export default function App() {
         <FilterBar
           gradeFilter={gradeFilter}
           toggleGrade={toggleGrade}
-          infractionFilter={infractionFilter}
-          toggleInfraction={toggleInfraction}
           nearMe={nearMe}
           toggleNearMe={toggleNearMe}
         />

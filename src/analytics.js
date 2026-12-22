@@ -8,7 +8,7 @@
 //
 // What is sent, and what never is:
 // - Page views, and named events for what people do on the map (searches,
-//   area picks, grade/issue filters, "Low scores near me", restaurant
+//   area picks, grade filters, "Low scores near me", restaurant
 //   previews and full reports, sort, theme, share, directions).
 // - A restaurant event carries the restaurant's public name, grade, city and
 //   state: the same facts the site itself publishes.
