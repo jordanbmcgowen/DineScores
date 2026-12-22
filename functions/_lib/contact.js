@@ -30,8 +30,15 @@ export const CONTACT_LIMITS = {
 // Messages are kept a year at most; the insert removes older ones.
 export const CONTACT_KEEP_DAYS = 365;
 // Past this many messages in a UTC day the form answers "try tomorrow", so a
-// flood cannot fill the database.
-export const CONTACT_DAILY_MAX = 500;
+// flood cannot fill the database. It was 500 until 2026-12-22, and one
+// sender rotating addresses could use it up and shut the form for everyone
+// (security scan): each sender now has a quota of its own, well inside it.
+export const CONTACT_DAILY_MAX = 1000;
+// Messages one sender (an IPv4 address or an IPv6 /64) may send in a UTC day,
+// and how many of them are e-mailed: the owner's 100 e-mails a day are not
+// one sender's to spend. Counted in memory only (rate_limit.js countToday).
+export const CONTACT_SENDER_DAILY_MAX = 10;
+export const CONTACT_SENDER_EMAIL_MAX = 3;
 
 export const CONTACT_TABLE_SQL = [
   `CREATE TABLE IF NOT EXISTS contact_messages (

@@ -46,6 +46,17 @@ export function esc(value) {
     .replace(/'/g, '&#39;');
 }
 
+/**
+ * A link from a health department's data, fit for an href: an http(s) URL,
+ * else ''. esc() keeps a value inside its attribute but would let a
+ * `javascript:` or `data:` URL from a scraped portal run on dinescores.com
+ * when clicked (security scan, 2026-12-22).
+ */
+export function safeHref(value) {
+  const s = String(value ?? '').trim();
+  return /^https?:\/\/[^\s/?#]+/i.test(s) && !/[\u0000-\u001f\u007f]/.test(s) ? s : '';
+}
+
 /** JSON for a <script type="application/ld+json"> block: '<' can never close it. */
 export function jsonLd(data) {
   return JSON.stringify(data).replace(/</g, '\\u003c');

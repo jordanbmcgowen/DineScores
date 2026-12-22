@@ -611,8 +611,16 @@ Cloudflare Pages builds on deploy, serves public/
   for an hour). A deploy does NOT clear them: the key is the URL alone, so
   each datacenter keeps its copy for the response's max-age (an hour for the
   API, six hours for `/restaurant/` pages). On 2026-12-04 the new "Nearby
-  restaurants" table reached a cached page only once its copy expired; a
-  query string (`?v=1`) is a new key and shows the deployed code at once.
+  restaurants" table reached a cached page only once its copy expired. A
+  made-up query string (`?v=1`) no longer reaches past the cache: each route
+  names the parameters it reads (`edgeCached(..., { params })`, `CACHE_PARAMS`
+  in `restaurants.js` and `v1/[[path]].js`) and the key keeps those alone, so
+  `?x=1`, `?x=2` ... are one entry (security scan, 2026-12-22: every made-up
+  parameter was a fresh D1 read, a sitemap shard's 50,000 rows or a
+  restaurant page's six reads, on routes with no rate limit). The card and
+  history routes keep `qa`, the source QA audit's way past the cache; a new
+  parameter a route reads goes in its list (`node tests/test_edge_cache.mjs`
+  checks each route's source against it).
   **Built for a traffic spike** (2026-12-15, `docs/traffic-spike-runbook.md`:
   D1 answers one query at a time and is what falls over first). The cache
   key drops ad and analytics tags (`utm_*`, `fbclid`, `gclid` ...;
@@ -633,9 +641,14 @@ Cloudflare Pages builds on deploy, serves public/
   runners' relay reads).
   `/api/restaurants` has no shape that scans the table: `cursor=` answers
   410, a `grade=` needs a city, metro, box or name, a box is at most
-  `BBOX_MAX_WIDTH` x `BBOX_MAX_HEIGHT` (36 x 24 degrees; the map's widest
-  is about 32 x 21) and 5,000 rows, a name search 100 rows (a city or
-  metro keeps its caps), a nationwide name search the index can't answer is
+  `BBOX_MAX_WIDTH` x `BBOX_MAX_HEIGHT` (12 x 8 degrees since 2026-12-22, was
+  36 x 24: half the country read and sorted on every miss; the map crops its
+  box to 10 x 6 around the view's centre and snaps it out by cells of at
+  most 0.8 degrees, `cropBox` and `GRID_MAX_STEP` in `src/areaGrid.js`; a 4K
+  screen's view at z9 is about 7 x 4) and 5,000 rows, a name search 100 rows
+  (a city or metro keeps its caps), a `limit` that is not a positive number
+  is the default 2,000 (SQLite reads `LIMIT -1` as none, and `limit=-1`
+  lifted every cap until 2026-12-22), a nationwide name search the index can't answer is
   400, and a busy D1 is an error, never a fallback to the `LIKE '%q%'`
   scan (only a missing index falls back: 16 such scans of 750k+ rows ran
   on 2026-12-14, most likely because any error fell back). The follow-ups every answer
@@ -664,11 +677,25 @@ Cloudflare Pages builds on deploy, serves public/
   auth, every tool read-only and titled, as the connector directories
   require). Each MCP tool is a GET through `handleApi`, so both share the
   edge cache. Answers carry an `attribution` block; `/developers/` (docs and
-  terms) and `/privacy/` are built by `build_seo.mjs`. Per-IP rate limits
-  (`functions/_lib/rate_limit.js`: 60/min API, 300/min MCP, Pages variables
+  terms) and `/privacy/` are built by `build_seo.mjs`. Per-client rate limits,
+  a client being an IPv4 address or an IPv6 /64 (`clientKey`, since
+  2026-12-22: a whole /64 is one home's, and keyed per address one sender
+  was unlimited) (`functions/_lib/rate_limit.js`: 60/min API, 300/min MCP, Pages variables
   override; an `API_RATE_LIMITER` binding is used if bound). Keep every query
-  on an index or capped: a name search without city/state is the one table
-  scan, capped at 25 rows. Directory listings (MCP Registry, Claude, ChatGPT)
+  on an index or capped. A name search with no city reads the names that
+  START with one of its words (three letters or more, a trailing s dropped
+  so "joes" finds "Joe's"; or "the " and the word), each a range of
+  `idx_restaurants_name_nocase` read as a UNION, at most 1,000 matches a
+  range (`seedRanges`); every word must still appear in the name. Until
+  2026-12-22 it was a scan of all ~890k restaurants, about a second of D1,
+  and an MCP JSON-RPC batch ran twenty at once while counting as one
+  request (security scan). A batch now runs its messages one after another,
+  at most `MAX_BATCH_TOOL_CALLS` (5) tool calls, each charged to the rate
+  limit (MCP dropped batching in 2025-06-18). A response's
+  `official_report_url` and history `report_url` are http(s) or null
+  (`safeHref` in `seo.js`, which the restaurant page applies to every
+  scraped link too: a `javascript:` URL from a portal was escaped but ran
+  on click). Directory listings (MCP Registry, Claude, ChatGPT)
   are drafted in `docs/public-api-and-mcp.md` and are the owner's to submit.
   Tests: `node tests/test_public_api.mjs`.
 - **Crawlable pages (SEO / AI search)**: the map is an SPA that crawlers
@@ -818,8 +845,16 @@ Cloudflare Pages builds on deploy, serves public/
   (`validateContact`, `functions/_lib/contact.js`, which also builds the
   form and its script: `?topic=` and `?restaurant=` prefill it). Brakes: a
   honeypot (`website`, answered as sent, stored nowhere), a 20 KB body,
-  `CONTACT_DAILY_MAX` (500) a UTC day, and messages older than a year are
-  deleted on each insert. The table is created by
+  `CONTACT_DAILY_MAX` (1,000) a UTC day, and messages older than a year are
+  deleted on each insert. Since 2026-12-22 (security scan: one sender
+  rotating addresses filled the 500 a day and shut the form for everyone,
+  and spent the owner's 100 e-mails) each sender, an IPv4 address or an IPv6
+  /64, may send `CONTACT_SENDER_DAILY_MAX` (10) a day and only its first
+  `CONTACT_SENDER_EMAIL_MAX` (3) are e-mailed, counted in the isolate's
+  memory (`countToday`), and a post another site's page sends through its
+  visitor's browser (Sec-Fetch-Site cross-site, or another host in Origin)
+  answers 403 (`crossSite`). A real fix for a determined flood is Turnstile,
+  which needs a site key from the owner's dashboard. The table is created by
   `data/d1_seed_2026-12-10_contact_messages.sql.gz` and, if missing, by the
   function itself. Every "get in touch" links it: the page footer, the map's
   site links, the developers page (button at the end, `?topic=api`), the

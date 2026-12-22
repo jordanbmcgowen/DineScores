@@ -5,7 +5,8 @@
 import { INSPECTION_HISTORY_ORDER } from '../../../_lib/inspection_order.js';
 import { jsonResponse, dbUnavailable, parseJson, edgeCached, readCardDb } from '../../_utils.js';
 
-export const onRequestGet = context => edgeCached(context, handleGet);
+// `qa` is the source QA audit's way past the cache (scripts/source_qa.py).
+export const onRequestGet = context => edgeCached(context, handleGet, { params: ['qa'] });
 
 async function handleGet({ params, env }) {
   if (!env.DB) return dbUnavailable();

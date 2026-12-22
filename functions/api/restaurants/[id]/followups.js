@@ -2,7 +2,7 @@ import { jsonResponse, dbUnavailable, edgeCached, readCardDb } from '../../_util
 import { restaurantPath } from '../../../_lib/seo.js';
 import { readFollowups } from '../../../_lib/followups.js';
 
-export const onRequestGet = context => edgeCached(context, handleGet);
+export const onRequestGet = context => edgeCached(context, handleGet, { params: ['qa'] });
 
 export async function handleGet({ params, env }) {
   if (!env.DB) return dbUnavailable();

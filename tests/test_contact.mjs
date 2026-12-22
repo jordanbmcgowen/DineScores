@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {
   validateContact, contactFormHtml, CONTACT_SCRIPT, CONTACT_TOPICS, CONTACT_DAILY_MAX, CONTACT_TABLE_SQL,
+  CONTACT_SENDER_DAILY_MAX, CONTACT_SENDER_EMAIL_MAX,
 } from '../functions/_lib/contact.js';
-import { onRequest } from '../functions/api/contact.js';
+import { onRequest, crossSite } from '../functions/api/contact.js';
 import { buildContactEmail, sendContactEmail, CONTACT_EMAIL_TO } from '../functions/_lib/contact_email.js';
 import { resetRateLimits } from '../functions/_lib/rate_limit.js';
 
@@ -45,8 +46,8 @@ function fakeDb({ missingTable = false, count = 0, failInsert = false } = {}) {
   };
 }
 
-function post(body, { json = true, accept = json, ip = '203.0.113.9', type } = {}) {
-  const headers = { 'cf-connecting-ip': ip };
+function post(body, { json = true, accept = json, ip = '203.0.113.9', type, extra = {} } = {}) {
+  const headers = { 'cf-connecting-ip': ip, ...extra };
   if (accept) headers.Accept = 'application/json';
   headers['Content-Type'] = type || (json ? 'application/json' : 'application/x-www-form-urlencoded');
   return new Request('https://dinescores.com/api/contact', {
@@ -226,6 +227,47 @@ await test('brakes: rate limit, daily cap, honeypot, body size, method, D1 down'
   const down = await onRequest({ request: post(GRADE), env: { DB: fakeDb({ failInsert: true }) } });
   assert.equal(down.status, 503);
   assert.equal((await down.json()).ok, false);
+});
+
+await test('security scan 2026-12-22: posts from other sites are refused', async () => {
+  resetRateLimits();
+  const page = { Origin: 'https://dinescores.com', 'Sec-Fetch-Site': 'same-origin' };
+  assert.equal(crossSite(post(GRADE, { extra: page })), false);
+  assert.equal(crossSite(post(GRADE)), false, 'no browser headers: a script, quotas still apply');
+  assert.equal(crossSite(post(GRADE, { extra: { Origin: 'null' } })), false);
+  assert.equal(crossSite(post(GRADE, { extra: { 'Sec-Fetch-Site': 'cross-site' } })), true);
+  assert.equal(crossSite(post(GRADE, { extra: { Origin: 'https://evil.example' } })), true);
+  assert.equal(crossSite(post(GRADE, { extra: { Origin: 'https://dinescores.com.evil.example' } })), true);
+  const DB = fakeDb();
+  const res = await onRequest({ request: post(GRADE, { extra: { Origin: 'https://evil.example', 'Sec-Fetch-Site': 'cross-site' } }), env: { DB } });
+  assert.equal(res.status, 403);
+  assert.equal(DB.calls.length, 0, 'nothing read or stored');
+  const ours = await onRequest({ request: post(GRADE, { extra: page }), env: { DB: fakeDb() } });
+  assert.equal(ours.status, 200);
+});
+
+await test('security scan 2026-12-22: one sender, even across its /64, has a daily quota', async () => {
+  resetRateLimits();
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { sent.push(init); return new Response('{}', { status: 200 }); };
+  try {
+    const env = { DB: fakeDb(), CONTACT_EMAIL_TOKEN: 't', CONTACT_RATE_PER_MIN: '1000' };
+    const codes = [];
+    for (let i = 0; i < CONTACT_SENDER_DAILY_MAX + 2; i += 1) {
+      // A new address in the same IPv6 /64 each time
+      const res = await onRequest({ request: post(GRADE, { ip: `2001:db8:7:9::${(i + 1).toString(16)}` }), env });
+      codes.push(res.status);
+    }
+    assert.deepEqual(codes, [...Array(CONTACT_SENDER_DAILY_MAX).fill(200), 429, 429]);
+    assert.equal(sent.length, CONTACT_SENDER_EMAIL_MAX, "one sender cannot spend the owner's e-mails");
+    const other = await onRequest({ request: post(GRADE, { ip: '2001:db8:7:a::1' }), env });
+    assert.equal(other.status, 200, 'another /64 is another sender');
+    assert.ok(CONTACT_DAILY_MAX >= 100 * CONTACT_SENDER_DAILY_MAX, 'the site-wide cap takes a hundred senders to reach');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  resetRateLimits();
 });
 
 await test('the e-mail copy: subject, body, reply-to only for a real address', () => {

@@ -16,7 +16,7 @@
  */
 import { jsonResponse, dbUnavailable, edgeCached, readDb, retryRead } from './_utils.js';
 
-export const onRequestGet = context => edgeCached(context, handleGet);
+export const onRequestGet = context => edgeCached(context, handleGet, { params: [] });
 
 // The totals change when a refresh or seed lands (several times a week, the
 // Orange County poll daily); fifteen minutes keeps the tally close behind.

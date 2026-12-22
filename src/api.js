@@ -5,7 +5,7 @@
  * to other data sources.
  */
 
-import { bboxParam, snapBbox } from './areaGrid.js';
+import { bboxParam, snapBbox, cropBox } from './areaGrid.js';
 
 async function getJson(path) {
   const res = await fetch(path, { headers: { Accept: 'application/json' } });
@@ -113,15 +113,19 @@ export async function fetchRestaurantDetail(id) {
  * and box is the grid-snapped area actually requested.
  */
 export async function fetchBboxFromApi(bbox, limit = 5000) {
+  // At most MAP_BOX_MAX_* around the view's centre (the server refuses a
+  // wider box), then snapped to a coarse grid (areaGrid.js): never a box
+  // around the user. `box` is what was asked for, so a cropped view is not
+  // marked covered past its crop.
+  const asked = cropBox(bbox);
   try {
-    // Snapped to a coarse grid (areaGrid.js): never a box around the user
     const rows = await getJson(
-      `/api/restaurants?bbox=${bboxParam(bbox)}&fields=lite&limit=${limit}`
+      `/api/restaurants?bbox=${bboxParam(asked)}&fields=lite&limit=${limit}`
     );
     const records = Array.isArray(rows) ? rows : [];
-    return { records, truncated: records.length >= limit, box: snapBbox(bbox) };
+    return { records, truncated: records.length >= limit, box: snapBbox(asked) };
   } catch {
-    return { records: [], truncated: false, box: snapBbox(bbox) };
+    return { records: [], truncated: false, box: snapBbox(asked) };
   }
 }
 

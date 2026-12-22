@@ -1,7 +1,8 @@
 // node tests/test_area_grid.mjs
 // The map's area requests must never be a box around the user's position.
 import assert from 'node:assert/strict';
-import { snapBbox, bboxParam, gridStep, GRID_MIN_STEP } from '../src/areaGrid.js';
+import { snapBbox, bboxParam, gridStep, cropBox, GRID_MIN_STEP, GRID_MAX_STEP, MAP_BOX_MAX_WIDTH, MAP_BOX_MAX_HEIGHT } from '../src/areaGrid.js';
+import { BBOX_MAX_WIDTH, BBOX_MAX_HEIGHT } from '../functions/api/restaurants.js';
 import { nearbyBbox } from '../src/searchRank.js';
 
 let tests = 0;
@@ -51,6 +52,25 @@ test('a box on a grid line keeps a cell of width, and the poles clamp', () => {
   assert.ok(s.e > s.w && s.n > s.s);
   const p = snapBbox({ w: -10, s: 89.99, e: 10, n: 90 });
   assert.ok(p.n <= 90 && p.s < 90);
+});
+
+test('the widest box the map sends stays inside what the server takes', () => {
+  // A 4K screen at zoom 9 asks about 7 x 4 degrees; cells stop at 0.8
+  const fourK = { w: -101.6, s: 30.9, e: -94.4, n: 35.1 };
+  assert.equal(gridStep(fourK), GRID_MAX_STEP);
+  assert.deepEqual(cropBox(fourK), fourK, 'not cropped');
+  // A browser zoomed far out: cropped around its centre, then snapped
+  const huge = { w: -110, s: 25, e: -80, n: 45 };
+  const c = cropBox(huge);
+  assert.ok(Math.abs((c.w + c.e) / 2 + 95) < 1e-9 && Math.abs((c.s + c.n) / 2 - 35) < 1e-9);
+  assert.ok(c.e - c.w <= MAP_BOX_MAX_WIDTH + 1e-9 && c.n - c.s <= MAP_BOX_MAX_HEIGHT + 1e-9);
+  for (let lng = -125; lng < -66; lng += 3.7) {
+    for (let lat = 25; lat < 49; lat += 2.9) {
+      const s = snapBbox(cropBox({ w: lng, s: lat, e: lng + 30, n: lat + 20 }));
+      assert.ok(s.e - s.w <= BBOX_MAX_WIDTH && s.n - s.s <= BBOX_MAX_HEIGHT, JSON.stringify(s));
+    }
+  }
+  assert.equal(cropBox(null), null);
 });
 
 test('a bad box is passed through', () => {
