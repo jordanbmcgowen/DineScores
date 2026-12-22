@@ -29,6 +29,7 @@ import { inspectionFindings } from '../../src/findings.js';
 import { findingTitle } from '../../src/findingText.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
+import { areaFormHtml } from './alerts_ui.js';
 
 // What a page lists: visits of the last WINDOW_DAYS days; "new" = came in
 // within NEW_DAYS. The table keeps two months (RECENT_LOW_DAYS).
@@ -324,6 +325,7 @@ export function renderCityPage({ state, slug, city, entries, generated, cityPage
 ${intro(c, city)}
 <p>${cityPageExists ? `<a href="${esc(cityPath(st, slug))}">Every ${esc(city)} restaurant's grade</a> &middot; ` : ''}<a href="${esc(closuresPath(st))}">Closures elsewhere in ${esc(sn)}</a> &middot; <a href="/"${evAttrs('open_map', { via: 'closures_page' })}>Open the map</a></p>
 ${SHARE_HTML}
+${areaFormHtml('closures_city')}
 </div>
 ${sections(entries, 'closures_city')}
 ${ABOUT_HTML}`;
@@ -364,6 +366,7 @@ export function renderStatePage({ state, counts, cities, generated }) {
 <div class="card">
 <p>${total ? `${plural(total, 'inspection')} in ${plural(sorted.length, 'city', 'cities')} and towns of ${esc(sn)} ended in a C, an F or a closure in the last ${WINDOW_DAYS} days.` : `No inspection in ${esc(sn)} ended in a C, an F or a closure in the last ${WINDOW_DAYS} days of reports DineScores holds.`} Pick a city to see each restaurant and what the inspector found.</p>
 <p><a href="${esc(statePath(st))}">Every ${esc(sn)} city's grades</a> &middot; <a href="/closures/">Closures across the US</a></p>
+${areaFormHtml('closures_state')}
 </div>
 ${sorted.length ? `<h2>Cities</h2>\n<ul class="cols">${cityLinks(sorted, cities)}</ul>` : ''}
 ${ABOUT_HTML}`;
@@ -396,6 +399,7 @@ export function renderHubPage({ counts, latest, cities, generated }) {
 <div class="card">
 <p>Every week DineScores reads health inspection reports from city, county and state health departments across the country. These pages list the restaurants that were closed or graded C or F in the last ${WINDOW_DAYS} days, with what the inspector found.</p>
 ${SHARE_HTML}
+${areaFormHtml('closures_hub')}
 </div>
 ${closures.length ? `<h2>Latest closures</h2>
 <table><thead><tr><th>Restaurant</th><th>Closed</th></tr></thead><tbody>${closures.map(e => {

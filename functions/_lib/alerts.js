@@ -73,6 +73,21 @@ export const ALERT_TABLE_SQL = [
   UNIQUE (address_id, restaurant_id)
 )`,
   'CREATE INDEX IF NOT EXISTS idx_alert_follows_status ON alert_follows(status, address_id)',
+  // Area alerts (functions/_lib/alert_areas.js): a point rounded to about a
+  // block (never the address typed), a radius, the town for the e-mail.
+  `CREATE TABLE IF NOT EXISTS alert_areas (
+  id TEXT PRIMARY KEY,
+  address_id TEXT NOT NULL,
+  lat REAL NOT NULL,
+  lng REAL NOT NULL,
+  radius_mi REAL NOT NULL,
+  place TEXT,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  last_sent_at TEXT
+)`,
+  'CREATE INDEX IF NOT EXISTS idx_alert_areas_address ON alert_areas(address_id)',
+  'CREATE INDEX IF NOT EXISTS idx_alert_areas_status ON alert_areas(status, address_id)',
   `CREATE TABLE IF NOT EXISTS alert_sends (
   day TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -157,9 +172,24 @@ async function cleanup(db, now) {
   await db.batch([
     db.prepare(`DELETE FROM alert_follows WHERE address_id IN
       (SELECT id FROM alert_addresses WHERE confirmed_at IS NULL AND created_at < ?)`).bind(cutoff),
+    db.prepare(`DELETE FROM alert_areas WHERE address_id IN
+      (SELECT id FROM alert_addresses WHERE confirmed_at IS NULL AND created_at < ?)`).bind(cutoff),
     db.prepare('DELETE FROM alert_addresses WHERE confirmed_at IS NULL AND created_at < ?').bind(cutoff),
     db.prepare("DELETE FROM alert_follows WHERE status = 'pending' AND created_at < ?").bind(cutoff),
+    db.prepare("DELETE FROM alert_areas WHERE status = 'pending' AND created_at < ?").bind(cutoff),
   ]);
+}
+
+/** Clear old unconfirmed requests, then the address row for `email` (made if new). */
+export async function addressFor(db, email, now = new Date()) {
+  await cleanup(db, now);
+  await db.prepare(
+    `INSERT INTO alert_addresses (id, email, token, created_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(email) DO NOTHING`
+  ).bind(newId(), email, newToken(), now.toISOString()).run();
+  const address = await db.prepare('SELECT * FROM alert_addresses WHERE email = ?').bind(email).first();
+  if (!address) throw new Error('address not stored');
+  return address;
 }
 
 export async function readRestaurant(db, id) {
@@ -179,16 +209,10 @@ export async function readRestaurant(db, id) {
  *                CONFIRM_RESEND_MINUTES, or the address's daily share is used)
  */
 export async function addFollow(db, { email, restaurantId, token = null, now = new Date() }) {
-  await cleanup(db, now);
   const restaurant = await readRestaurant(db, restaurantId);
   if (!restaurant) return { status: 'not_found' };
   const iso = now.toISOString();
-  await db.prepare(
-    `INSERT INTO alert_addresses (id, email, token, created_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT(email) DO NOTHING`
-  ).bind(newId(), email, newToken(), iso).run();
-  const address = await db.prepare('SELECT * FROM alert_addresses WHERE email = ?').bind(email).first();
-  if (!address) throw new Error('address not stored');
+  const address = await addressFor(db, email, now);
   const already = await db.prepare(
     'SELECT status FROM alert_follows WHERE address_id = ? AND restaurant_id = ?'
   ).bind(address.id, restaurantId).first();
@@ -222,7 +246,7 @@ export async function addFollow(db, { email, restaurantId, token = null, now = n
  * address has had CONFIRM_PER_ADDRESS today. `confirm` is the places waiting
  * (an empty list for a reminder), or null for no e-mail.
  */
-async function confirmDecision(db, address, now, result) {
+export async function confirmDecision(db, address, now, result) {
   const iso = now.toISOString();
   const day = iso.slice(0, 10);
   const sendsToday = address.confirm_day === day ? Number(address.confirm_sends) || 0 : 0;
@@ -233,10 +257,14 @@ async function confirmDecision(db, address, now, result) {
     `SELECT r.id, r.name, r.city, r.state FROM alert_follows f JOIN restaurants r ON r.id = f.restaurant_id
       WHERE f.address_id = ? AND f.status = 'pending' ORDER BY f.created_at DESC LIMIT ${MAX_FOLLOWS}`
   ).bind(address.id).all();
+  const areas = await db.prepare(
+    `SELECT radius_mi, place FROM alert_areas WHERE address_id = ? AND status = 'pending'
+      ORDER BY created_at DESC LIMIT 10`
+  ).bind(address.id).all();
   await db.prepare(
     'UPDATE alert_addresses SET confirm_day = ?, confirm_sends = ?, confirm_last_at = ? WHERE id = ?'
   ).bind(day, sendsToday + 1, iso, address.id).run();
-  return { ...result, confirm: results || [] };
+  return { ...result, confirm: results || [], areas: areas.results || [] };
 }
 
 export async function addressByToken(db, token) {
@@ -274,6 +302,10 @@ export async function confirmAddress(db, address, now = new Date()) {
          last_date = (SELECT inspection_date FROM restaurants WHERE restaurants.id = alert_follows.restaurant_id)
        WHERE address_id = ? AND status = 'pending'`
     ).bind(address.id),
+    // the first weekly e-mail covers the week before: due at the next run
+    db.prepare(`UPDATE alert_areas SET status = 'active', last_sent_at = ?
+       WHERE address_id = ? AND status = 'pending'`)
+      .bind(new Date(now.getTime() - 7 * 86400000).toISOString(), address.id),
   ]);
 }
 
@@ -286,6 +318,7 @@ export async function stopFollow(db, addressId, followId) {
 export async function dropAddress(db, addressId) {
   await db.batch([
     db.prepare('DELETE FROM alert_follows WHERE address_id = ?').bind(addressId),
+    db.prepare('DELETE FROM alert_areas WHERE address_id = ?').bind(addressId),
     db.prepare('DELETE FROM alert_addresses WHERE id = ?').bind(addressId),
   ]);
 }
@@ -313,9 +346,16 @@ function wrapHtml(inner) {
 const placeLine = p => [p.city, p.state].filter(Boolean).join(', ');
 
 /** The confirmation e-mail: the places waiting and the one link that confirms them. */
-export function buildConfirmEmail({ email, token, places, already = null }) {
+export const areaLine = a => `everything within ${radiusText(a.radius_mi)} of ${a.place || 'the address you gave'}`;
+
+export function radiusText(mi) {
+  const n = Number(mi);
+  return n === 0.5 ? 'half a mile' : n === 1 ? '1 mile' : `${n} miles`;
+}
+
+export function buildConfirmEmail({ email, token, places, areas = [], already = null }) {
   const list = (places || []).slice(0, MAX_FOLLOWS);
-  if (!list.length && already) {
+  if (!list.length && !areas.length && already) {
     const name = displayName(already.name);
     const manage = manageUrl(token);
     return {
@@ -323,26 +363,31 @@ export function buildConfirmEmail({ email, token, places, already = null }) {
       from: { address: ALERT_FROM, name: 'DineScores alerts' },
       reply_to: ALERT_REPLY_TO,
       subject: 'Your DineScores grade alerts',
-      text: `Someone (we hope you) asked to follow ${name} with ${email}. This address already gets an email when its grade changes.\n\n`
+      text: `Someone (we hope you) asked to follow ${name} with ${email}. This address already gets those alerts.\n\n`
         + `To see or stop your alerts, or to follow more places from this browser without confirming each one, open:\n${manage}\n\n`
         + "If that wasn't you, you can ignore this email.\n\n" + FOOT_TEXT + '\n',
-      html: wrapHtml(`<p>Someone (we hope you) asked to follow <b>${esc(name)}</b> with ${esc(email)}. This address already gets an email when its grade changes.</p>`
+      html: wrapHtml(`<p>Someone (we hope you) asked to follow <b>${esc(name)}</b> with ${esc(email)}. This address already gets those alerts.</p>`
         + `<p><a href="${esc(manage)}" style="color:#0d9488;font-weight:700">See or stop your alerts</a>, or open it to follow more places from this browser without confirming each one.</p>`
         + "<p>If that wasn't you, you can ignore this email.</p>"),
     };
   }
   const names = list.map(p => `${displayName(p.name)}${placeLine(p) ? `, ${placeLine(p)}` : ''}`);
-  const one = names.length === 1;
-  const subject = one ? `Confirm grade alerts for ${displayName(list[0].name)}` : 'Confirm your DineScores grade alerts';
+  const zones = (areas || []).map(areaLine);
+  const one = names.length === 1 && !zones.length;
+  const subject = one ? `Confirm grade alerts for ${displayName(list[0].name)}`
+    : !names.length && zones.length ? 'Confirm your weekly DineScores area alert' : 'Confirm your DineScores grade alerts';
   const link = confirmUrl(token);
-  const text = `Someone (we hope you) asked DineScores to email ${email} when the health inspection grade changes for:\n\n`
-    + names.map(n => `- ${n}`).join('\n')
+  const text = `Someone (we hope you) asked DineScores to email ${email}:\n\n`
+    + names.map(n => `- when the health inspection grade changes for ${n}`).join('\n')
+    + (names.length && zones.length ? '\n' : '')
+    + zones.map(z => `- once a week, about new closures and C or F grades at ${z}`).join('\n')
     + `\n\nTo start these alerts, open this link and press Confirm:\n${link}\n\n`
     + "If you didn't ask for this, ignore this email: nothing else will be sent, and the request is deleted in a week.\n\n"
     + FOOT_TEXT + '\n';
   const html = wrapHtml(
-    `<p>Someone (we hope you) asked DineScores to email <b>${esc(email)}</b> when the health inspection grade changes for:</p>`
-    + `<ul>${names.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
+    `<p>Someone (we hope you) asked DineScores to email <b>${esc(email)}</b>:</p>`
+    + `<ul>${names.map(n => `<li>when the health inspection grade changes for ${esc(n)}</li>`).join('')}`
+    + `${zones.map(z => `<li>once a week, about new closures and C or F grades at ${esc(z)}</li>`).join('')}</ul>`
     + `<p><a href="${esc(link)}" style="display:inline-block;background:#0d9488;color:#fff;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:999px">Confirm alerts</a></p>`
     + "<p>If you didn't ask for this, ignore this email: nothing else will be sent, and the request is deleted in a week.</p>");
   return {

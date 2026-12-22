@@ -256,7 +256,9 @@ await test('brakes: other sites, bad input, unknown places, the per-address and 
   assert.equal(r.res.status, 404);
   r = await call(follow, post('/api/alerts/follow', { email: 'e@example.com', restaurant: R1, website: 'http://spam' }), ENV(db));
   assert.equal(r.data.status, 'check_email');
-  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM alert_addresses').get().n, 0, 'the honeypot stores nothing');
+  const stored = db.sqlite.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'alert_addresses'").get().n
+    && db.sqlite.prepare('SELECT COUNT(*) AS n FROM alert_addresses').get().n;
+  assert.equal(stored, 0, 'the honeypot stores nothing');
   assert.equal(mails.length, 0);
 
   // at most CONFIRM_PER_ADDRESS confirmation e-mails an address a day

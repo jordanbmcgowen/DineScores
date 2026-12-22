@@ -1,8 +1,8 @@
 /**
  * POST /api/alerts/manage: what the /alerts/ page does with an address's
  * alerts link (the token from its URL fragment). JSON in:
- *   { t, action: 'list' | 'confirm' | 'stop' | 'stop_all', follow? }
- * JSON out: { ok, email (masked), confirmed, follows: [...] }, or
+ *   { t, action: 'list' | 'confirm' | 'stop' | 'stop_area' | 'stop_all', follow?, area? }
+ * JSON out: { ok, email (masked), confirmed, follows: [...], areas: [...] }, or
  * { ok: false, error } with 400 or 404 (a link that is no longer valid).
  * Never cached; a post from another site's page is refused.
  */
@@ -11,6 +11,7 @@ import { crossSite } from '../contact.js';
 import {
   addressByToken, confirmAddress, dropAddress, listFollows, maskEmail, stopFollow, withTables,
 } from '../../_lib/alerts.js';
+import { listAreas, stopArea } from '../../_lib/alert_areas.js';
 
 function answer(status, data, extra = {}) {
   return new Response(JSON.stringify(data), {
@@ -38,7 +39,7 @@ export async function onRequest({ request, env }) {
   }
   if (!body || typeof body !== 'object') return answer(400, { ok: false, error: 'That request could not be read.' });
   const action = String(body.action || 'list');
-  if (!['list', 'confirm', 'stop', 'stop_all'].includes(action)) return answer(400, { ok: false, error: 'Unknown action.' });
+  if (!['list', 'confirm', 'stop', 'stop_area', 'stop_all'].includes(action)) return answer(400, { ok: false, error: 'Unknown action.' });
   if (!env || !env.DB) return answer(503, { ok: false, error: 'Alerts are not working right now. Please try again later.' });
   try {
     return await withTables(env.DB, async () => {
@@ -47,16 +48,18 @@ export async function onRequest({ request, env }) {
       if (!address) return answer(404, { ok: false, error: GONE });
       if (action === 'stop_all') {
         await dropAddress(db, address.id);
-        return answer(200, { ok: true, stopped: true, follows: [] });
+        return answer(200, { ok: true, stopped: true, follows: [], areas: [] });
       }
       if (action === 'confirm') await confirmAddress(db, address);
       if (action === 'stop') {
         if (!/^[a-f0-9]{24}$/.test(String(body.follow || ''))) return answer(400, { ok: false, error: 'Unknown restaurant.' });
         await stopFollow(db, address.id, body.follow);
       }
+      if (action === 'stop_area') await stopArea(db, address.id, body.area);
       const confirmed = action === 'confirm' || !!address.confirmed_at;
       return answer(200, {
-        ok: true, email: maskEmail(address.email), confirmed, follows: await listFollows(db, address.id),
+        ok: true, email: maskEmail(address.email), confirmed,
+        follows: await listFollows(db, address.id), areas: await listAreas(db, address.id),
       });
     });
   } catch {

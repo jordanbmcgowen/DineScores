@@ -78,12 +78,12 @@ export async function onRequest(context) {
   }
   if (result.status === 'active') return answer(200, { ok: true, status: 'active' });
 
-  if (result.confirm && (result.confirm.length || result.reminder)) {
+  if (result.confirm && (result.confirm.length || (result.areas && result.areas.length) || result.reminder)) {
     const mailing = (async () => {
       const max = limitFor(env, 'ALERT_CONFIRM_DAILY_MAX', CONFIRM_DAILY_MAX);
       if (!(await takeDailySlot(env.DB, 'confirm', max))) return;
       await sendEmail(env, buildConfirmEmail({
-        email: checked.email, token: result.address.token, places: result.confirm,
+        email: checked.email, token: result.address.token, places: result.confirm, areas: result.areas || [],
         already: result.reminder ? result.restaurant : null,
       }));
     })().catch(() => {});

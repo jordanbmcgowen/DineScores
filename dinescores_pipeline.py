@@ -73697,7 +73697,9 @@ INSERT INTO state_index SELECT state, COUNT(*), COUNT(DISTINCT city),
 # as src/visitGrade.js. Each SQL file refreshes the rows of its own places
 # (_d1_recent_lows_sql) and drops rows past the window; added_at is when a
 # visit first came in, kept across re-reads, so a page can say what is new
-# this week. data/d1_seed_2026-12-22_recent_lows.sql.gz filled it once.
+# this week (and the weekly area alerts, functions/_lib/alert_areas.js, read
+# a week of it by added_at). data/d1_seed_2026-12-22_recent_lows_and_alerts.sql.gz
+# filled it once.
 RECENT_LOW_DAYS = 62
 D1_RECENT_LOWS_SCHEMA_SQL = """\
 CREATE TABLE IF NOT EXISTS recent_lows (
@@ -73711,6 +73713,7 @@ CREATE TABLE IF NOT EXISTS recent_lows (
 CREATE INDEX IF NOT EXISTS idx_recent_lows_place ON recent_lows(state, city, inspection_date);
 CREATE INDEX IF NOT EXISTS idx_recent_lows_date ON recent_lows(inspection_date);
 CREATE INDEX IF NOT EXISTS idx_recent_lows_restaurant ON recent_lows(restaurant_id);
+CREATE INDEX IF NOT EXISTS idx_recent_lows_added ON recent_lows(added_at);
 """
 _RECENT_LOW_WINDOW = (f"i.inspection_date >= date('now', '-{RECENT_LOW_DAYS} days') "
                       "AND i.inspection_date <= date('now', '+1 day')")
