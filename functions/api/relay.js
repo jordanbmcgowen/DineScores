@@ -32,6 +32,11 @@ const ALLOWED_HOSTS = new Set([
   // Oklahoma State Department of Health's inspection search.
   'hhcwebfood.hhcorp.org',
   'www.phin.state.ok.us',
+  // Florida FDACS's food permit search (groceries, convenience stores,
+  // bakeries): it resets the TLS handshake from a cloud container and shows
+  // GitHub's runners a sign-in page, and answers a fetch from Cloudflare's
+  // network (tried 2026-12-22 from a branch preview, Jordan's ask).
+  'foodpermit.fdacs.gov',
 ]);
 
 // The audience the pipeline asks for (RELAY_OIDC_AUDIENCE in
