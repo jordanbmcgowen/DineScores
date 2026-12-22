@@ -399,6 +399,18 @@ export function mapLinks(row) {
   return near ? { href: `/${near}`, near: true } : { href: `/#r/${row?.id || ''}`, near: false };
 }
 
+/**
+ * The address, linked to the place in Google Maps (the map card's address
+ * link: on a phone it opens the maps app, one tap from directions). A
+ * `directions` event, as on the card. With no street, plain text.
+ */
+export function addressHtml(row, place, evp) {
+  const text = `${row.address ? `${row.address}, ` : ''}${place}${row.zip ? ` ${row.zip}` : ''}`;
+  if (!row.address) return esc(text);
+  const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${displayName(row.name)} ${row.address} ${row.city || ''}`.trim())}`;
+  return `<a class="addr" href="${esc(url)}" target="_blank" rel="nofollow noopener"${evAttrs('directions', { ...evp, via: 'restaurant_page' })}>${esc(text)}</a>`;
+}
+
 const SEV_CLASS = { CRITICAL: 's', WARNING: 'm', INFO: 'n' };
 
 /**
@@ -600,18 +612,18 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   // 2026-12-22: 69% of visitors are on phones and the map link sat below a
   // screenful of text): the map first and largest, then the alert and the
   // department's own report.
-  const mapButton = `<a class="btn-map" href="${esc(map.href)}"${evAttrs('open_map', { ...evp, via: map.near ? 'nearby_button' : 'restaurant_page' })}>${MAP_PIN_SVG}<span>${map.near ? 'See nearby on the map' : 'Open on the map'}</span></a>`;
+  const mapButton = `<a class="btn-map" href="${esc(map.href)}"${evAttrs('open_map', { ...evp, via: map.near ? 'nearby_button' : 'restaurant_page' })}>${MAP_PIN_SVG}<span class="lt">${map.near ? 'See nearby on the map' : 'Open on the map'}</span></a>`;
   const officialButton = row.source_url
-    ? `<a class="btn-2" href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>${isSearchPage(row.source_url) ? "Health department's site" : 'Official inspection report'}</a>`
+    ? `<a class="btn-2" href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}><span class="lt">${isSearchPage(row.source_url) ? "Health department's site" : 'Official inspection report'}</span></a>`
     : '';
   const nearbyHtml = nearbySection(nearby, city, state);
   const nearbyMap = nearbyHtml && map.near
-    ? `<p><a class="btn-2" href="${esc(map.href)}"${evAttrs('open_map', { ...evp, via: 'nearby_table' })}>${MAP_PIN_SVG}<span>See these and more on the map</span></a></p>`
+    ? `<p><a class="btn-2" href="${esc(map.href)}"${evAttrs('open_map', { ...evp, via: 'nearby_table' })}>${MAP_PIN_SVG}<span class="lt">See these and more on the map</span></a></p>`
     : '';
 
   const body = `
 <h1>${esc(name)} health inspection</h1>
-<p class="mut">${kindLabel ? `${esc(kindLabel)} kitchen &middot; ` : ''}${esc(row.address || '')}${row.address ? ', ' : ''}${esc(place)}${row.zip ? ` ${esc(row.zip)}` : ''}</p>
+<p class="mut">${kindLabel ? `${esc(kindLabel)} kitchen &middot; ` : ''}${addressHtml(row, place, evp)}</p>
 ${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on ${esc(formatDate(recentFollowup.date, row.source))}</strong>.
 This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener"${official('page_followup')}>View the official follow-up report</a>.</aside>` : ''}
 <div class="card hero">

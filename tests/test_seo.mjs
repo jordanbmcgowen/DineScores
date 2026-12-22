@@ -763,7 +763,7 @@ await test('restaurant page: the map, official report and header links send even
   const evs = [...page.matchAll(/ data-ev="([a-z_]+)" data-evp="([^"]*)"/g)]
     .map(m => [m[1], JSON.parse(m[2].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))]);
   const vias = evs.map(([e, p]) => `${e}:${p.via}`);
-  assert.deepEqual(vias.sort(), ['official_record:page', 'official_record:page_history', 'official_record:page_verify',
+  assert.deepEqual(vias.sort(), ['directions:restaurant_page', 'official_record:page', 'official_record:page_history', 'official_record:page_verify',
     'open_alerts:restaurant_page', 'open_city:restaurant_state', 'open_map:header', 'open_map:nearby_button',
     'select_inspection:restaurant_page'].sort());
   const map = evs.find(([e, p]) => e === 'open_map' && p.via === 'nearby_button')[1];
@@ -943,6 +943,13 @@ await test('restaurant page: "See nearby on the map" leads, then the alert and t
   assert.ok(at('class="btn-map"') < at('id="follow-box"') && at('id="follow-box"') < at('Official inspection report'),
     'map, then alert, then the official report');
   assert.ok(at('Official inspection report') < at('DineScores grade <strong>'), 'all three above the grade explanation');
+  // The address opens the place in Google Maps, one tap from directions
+  const addr = page.match(/<a class="addr" href="([^"]+)" target="_blank" rel="nofollow noopener"([^>]*)>([^<]+)<\/a>/);
+  assert.ok(addr, 'the address is a link');
+  assert.equal(addr[1], 'https://www.google.com/maps/search/?api=1&amp;query=Joe&#39;s%20%3CGrill%3E%20%26%20Bar%201%20Main%20St%20Dallas');
+  assert.equal(addr[3], '1 Main St, Dallas, TX 75201');
+  assert.ok(addr[2].includes('data-ev="directions"') && addr[2].includes('&quot;via&quot;:&quot;restaurant_page&quot;'));
+  assert.ok(!renderRestaurant({ ...ROW, address: '' }, [], null).includes('class="addr"'), 'no street, no link');
   // No pin: the card on the map
   const unpinned = renderRestaurant({ ...ROW, lat: null, lng: null }, [], null, [], []);
   assert.ok(unpinned.includes('<a class="btn-map" href="/#r/0123456789abcdef"'));

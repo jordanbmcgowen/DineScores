@@ -177,7 +177,7 @@ test('a counted reopening (2026-12-10) is the latest graded visit and is listed 
   const table = html.split('<h2>Every inspection</h2>')[1].split('<h2>')[0];
   assert.doesNotMatch(table, /Ungraded/);
   assert.equal(table.split('Nov 16, 2026').length - 1, 1);
-  assert.match(table, /<span class="g g-C"[^>]*>C<\/span><span class="sc">70<\/span><span class="vt">Reopening/);
+  assert.match(table, /<span class="g g-C"[^>]*><span class="gl">C<\/span><\/span><span class="sc">70<\/span><span class="vt">Reopening/);
 
   const { restaurant } = await getRestaurant(db, id);
   assert.deepEqual(restaurant.ungraded_followups, []);

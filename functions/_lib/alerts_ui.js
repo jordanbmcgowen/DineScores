@@ -24,7 +24,7 @@ const BELL_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" st
  * signup should be subtle).
  */
 export function followFormHtml(restaurantId, ev = {}) {
-  return `<details class="follow-d" id="follow-box"><summary class="share-btn">${BELL_SVG} Alert me if this grade changes</summary>
+  return `<details class="follow-d" id="follow-box"><summary class="share-btn">${BELL_SVG}<span class="lt">Alert me if this grade changes</span></summary>
 <form class="follow" id="follow-form" data-restaurant="${esc(restaurantId)}" data-evp="${esc(JSON.stringify(ev))}" novalidate>
 <label for="follow-email"><strong>Email me if this grade changes</strong></label>
 <div class="follow-row"><input type="email" id="follow-email" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required maxlength="254"><button type="submit">Follow</button></div>
@@ -108,7 +108,7 @@ export function areaFormHtml(via = 'closures_page', { folded = true, more = true
 ${more ? ALERTS_MORE_HTML : ''}
 </form>`;
   const box = folded
-    ? `<details class="follow-d" id="area-box"><summary class="share-btn">${BELL_SVG} Weekly alerts near an address</summary>\n${form}\n</details>`
+    ? `<details class="follow-d" id="area-box"><summary class="share-btn">${BELL_SVG}<span class="lt">Weekly alerts near an address</span></summary>\n${form}\n</details>`
     : form;
   return `${box}
 <script>
