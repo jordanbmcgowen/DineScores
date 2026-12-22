@@ -231,6 +231,21 @@ function fakeD1({ fail } = {}) {
 const get = (env, qs) => handleGet({ request: new Request(`https://dinescores.com/api/restaurants?${qs}`), env });
 const errorOf = async r => (await r.json()).error;
 
+await test('restaurants: a long search fits D1\'s 50-byte LIKE limit', async () => {
+  // A 60-letter search answered 503: D1 refuses a LIKE pattern over 50 bytes.
+  const likeBinds = calls => calls.flatMap(c => c.args).filter(a => typeof a === 'string' && a.includes('%'));
+  const bytes = v => new TextEncoder().encode(v).length;
+  for (const q of ['a'.repeat(60), 'é'.repeat(40), `${'%_'.repeat(30)}x`]) {
+    for (const area of ['&city=Dallas&state=TX', '&bbox=-97.2,32.6,-96.5,33.1', '']) {
+      const d = fakeD1();
+      await get(d.env, `q=${encodeURIComponent(q)}${area}&fields=lite&limit=5`);
+      const binds = likeBinds(d.calls);
+      assert.ok(binds.length, `${area}: a LIKE was sent`);
+      for (const b of binds) assert.ok(bytes(b) <= 50, `${bytes(b)} bytes: ${b}`);
+    }
+  }
+});
+
 await test('restaurants: shapes that would read the whole table answer 400 or 410', async () => {
   const d = fakeD1();
   let r = await get(d.env, 'cursor=&fields=lite&limit=30000');

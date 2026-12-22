@@ -133,6 +133,18 @@ export function cityVariants(value) {
   return [...all].slice(0, CITY_VARIANTS_MAX);
 }
 
+// D1 refuses a LIKE pattern over 50 bytes ("LIKE or GLOB pattern too
+// complex"): a 60-letter word made the search an internal error. A word or
+// a typed name is cut to fit; the shorter pattern still matches the longer.
+export const LIKE_MAX_BYTES = 48;
+const utf8Length = v => new TextEncoder().encode(v).length;
+/** `raw` cut until `wrap(escaped raw)` is at most LIKE_MAX_BYTES. */
+export function fitLike(raw, wrap) {
+  let v = String(raw);
+  while (v && utf8Length(wrap(likeEscape(v))) > LIKE_MAX_BYTES) v = v.slice(0, -1);
+  return v;
+}
+
 /**
  * Name words for a LIKE-per-word match ("pizza joe's" and "joes pizza" both
  * find "Joe'S Pizza"). Apostrophes are dropped on both sides (NAME_EXPR).
@@ -144,39 +156,47 @@ export function nameTokens(value) {
     .replace(/'/g, '')
     .split(/[^a-z0-9&]+/)
     .filter(t => t.length >= 2)
-    .slice(0, 6);
+    .slice(0, 6)
+    .map(t => fitLike(t, e => `%${e}%`));
 }
 
 const NAME_EXPR = "replace(lower(name), '''', '')";
 const likeEscape = s => s.replace(/[\\%_]/g, c => `\\${c}`);
 
 /**
- * A nationwide name search (no city) reads only names that START with one of
- * its words, or with "the " and one: a range of idx_restaurants_name_nocase
- * for each, read as a UNION (SQLite's OR-of-ranges plan scans the whole index
- * under INDEXED BY), each range at most SEED_ROWS matching rows. Every word
- * must still appear anywhere in the name, so "pizza joe" finds "Joe's Pizza"
- * through its first word. A word of three letters or more is a seed, "the"
- * and "and" never; a trailing s is dropped, so "joes" reads the "joe" range
- * and finds "Joe's" (apostrophes are in the stored name, not the word).
- * Returns null when no word can seed a range: the caller asks for a city.
+ * A nationwide name search (no city) reads only names that START with the
+ * name as typed or with one of its words, or with "the " and one: a range of
+ * idx_restaurants_name_nocase for each, one statement a range sent as one
+ * batch (SQLite's OR-of-ranges plan scans the whole index under INDEXED BY,
+ * and D1 refused a UNION of six), each range at most SEED_ROWS matching rows. Every word must still appear anywhere in the
+ * name, so "pizza joe" finds "Joe's Pizza" through its first word, and the
+ * typed name finds "P.F. Chang's", "7-Eleven" and "El Pollo Loco", whose
+ * first words are too short or not letters. A word's trailing s is dropped
+ * ("joes" reads the "joe" range, "bjs" the "bj" range), which finds the
+ * name with or without its apostrophe. "the" and "and" never seed a range.
+ * Returns null when nothing can: the caller asks for a city.
  */
-export const SEED_MAX = 3;
+export const SEED_MAX = 4;
 export const SEED_ROWS = 1000;
 const SEED_SKIP = new Set(['the', 'and']);
+// NOCASE folds ASCII letters only, so only those are lowered.
+const asciiLower = v => v.replace(/[A-Z]/g, c => c.toLowerCase());
 
-export function seedRanges(tokens) {
+export function seedRanges(tokens, typed = '') {
   const seeds = [];
+  const phrase = fitLike(asciiLower(String(typed || '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim()),
+    e => `the ${e}%`).trimEnd();
+  if (phrase.length >= 2 && phrase.charCodeAt(phrase.length - 1) < 0xd800 && !SEED_SKIP.has(phrase)) seeds.push(phrase);
   for (const t of tokens) {
-    if (t.length < 3 || SEED_SKIP.has(t)) continue;
-    const seed = t.length >= 4 && t.endsWith('s') ? t.slice(0, -1) : t;
-    if (!seeds.includes(seed)) seeds.push(seed);
     if (seeds.length >= SEED_MAX) break;
+    if (SEED_SKIP.has(t)) continue;
+    const seed = fitLike(t.length >= 3 && t.endsWith('s') ? t.slice(0, -1) : t, e => `the ${e}%`);
+    if (seed.length >= 2 && !seeds.includes(seed)) seeds.push(seed);
   }
   if (!seeds.length) return null;
   const ranges = [];
   for (const seed of seeds) {
-    for (const p of [seed, `the ${seed}`]) {
+    for (const p of seed.startsWith('the ') ? [seed] : [seed, `the ${seed}`]) {
       const upper = p.slice(0, -1) + String.fromCharCode(p.charCodeAt(p.length - 1) + 1);
       ranges.push({
         where: "name >= ? COLLATE NOCASE AND name < ? COLLATE NOCASE AND name LIKE ? ESCAPE '\\'",
@@ -337,16 +357,29 @@ export async function searchRestaurants(db, { name, city, state, limit }) {
     ({ results } = await db.prepare(`SELECT ${LIST_COLUMNS} FROM restaurants WHERE ${where.join(' AND ')} ${order}`)
       .bind(...binds, ...orderBinds).all());
   } else {
-    const ranges = seedRanges(tokens);
+    const ranges = seedRanges(tokens, name);
     if (!ranges) {
-      throw bad('name_too_short', 'Without a city, give at least one word of three letters or more from the name, or add city=');
+      throw bad('name_too_short', 'Without a city, give more of the name, or add city=');
     }
-    const parts = ranges.map(r =>
-      `SELECT * FROM (SELECT ${LIST_COLUMNS} FROM restaurants INDEXED BY idx_restaurants_name_nocase
-        WHERE ${[r.where, ...where].join(' AND ')} LIMIT ${SEED_ROWS})`);
+    // One statement a range, sent together (db.batch): D1 refused a UNION of
+    // six ranges with an internal error, where SQLite takes it. Each returns
+    // its best n; the merge below orders them as the SQL does.
     try {
-      ({ results } = await db.prepare(`SELECT * FROM (${parts.join(' UNION ')}) ${order}`)
-        .bind(...ranges.flatMap(r => [...r.binds, ...binds]), ...orderBinds).all());
+      const stmts = ranges.map(r => db.prepare(
+        `SELECT * FROM (SELECT ${LIST_COLUMNS} FROM restaurants INDEXED BY idx_restaurants_name_nocase
+          WHERE ${[r.where, ...where].join(' AND ')} LIMIT ${SEED_ROWS}) ${order}`
+      ).bind(...r.binds, ...binds, ...orderBinds));
+      const answers = typeof db.batch === 'function'
+        ? await db.batch(stmts)
+        : await Promise.all(stmts.map(st => st.all()));
+      const byId = new Map();
+      for (const a of answers) for (const row of (a && a.results) || []) if (!byId.has(row.id)) byId.set(row.id, row);
+      const key = v => String(v || '').replace(/[A-Z]/g, c => c.toLowerCase()).replace(/'/g, '');
+      const rank = row => [key(row.name) === phrase ? 0 : 1, key(row.name).startsWith(tokens[0]) ? 0 : 1];
+      results = [...byId.values()].sort((a, b) => {
+        const [ra, rb] = [rank(a), rank(b)];
+        return ra[0] - rb[0] || ra[1] - rb[1] || String(b.inspection_date || '').localeCompare(String(a.inspection_date || ''));
+      }).slice(0, n);
     } catch (error) {
       // Never fall back to the scan: a busy database would get the slow plan.
       if (/no such index/i.test(String(error && error.message || error))) {

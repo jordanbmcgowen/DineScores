@@ -57,6 +57,8 @@ function makeDb(rows = ROWS) {
   const queries = [];
   return {
     queries,
+    // D1's batch: every statement's result, in order
+    async batch(list) { return Promise.all(list.map(st => st.all())); },
     prepare(sql) {
       const stmt = sqlite.prepare(sql);
       let args = [];
@@ -149,29 +151,63 @@ await test('search: without a city it reads the name index, never the whole tabl
     ['aaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaa2', 'aaaaaaaaaaaaaaa4'], "'joes' reads the joe range and finds Joe's");
   const sql = db.queries.at(-1);
   assert.match(sql, /INDEXED BY idx_restaurants_name_nocase/);
-  assert.match(sql, / UNION /);
+  assert.ok(!/ UNION /.test(sql), 'one statement a range: D1 refused a UNION of six');
+  assert.ok(db.queries.filter(q => /INDEXED BY idx_restaurants_name_nocase/.test(q)).length >= 4);
   // Each range is read on the index, never as a scan of the table
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(SCHEMA);
   const plan = sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...Array(sql.split('?').length - 1).fill('x'))
     .map(row => row.detail);
   assert.ok(!plan.some(d => /SCAN restaurants\b(?! USING)/.test(d)), plan.join(' | '));
-  assert.ok(plan.filter(d => /USING INDEX idx_restaurants_name_nocase \(name>\? AND name<\?\)/.test(d)).length >= 2,
+  assert.ok(plan.some(d => /USING INDEX idx_restaurants_name_nocase \(name>\? AND name<\?\)/.test(d)),
     plan.join(' | '));
-  // Seeds: words of three letters or more, never "the" or "and", at most three
-  assert.equal(seedRanges(nameTokens('la el')), null);
-  assert.equal(seedRanges(nameTokens('the and')), null);
-  assert.equal(seedRanges(nameTokens('one two three four five')).length, 6);
+  // Seeds: the name as typed, then its words (a trailing s dropped), never
+  // "the" or "and", at most four, each also after "the "
+  assert.equal(seedRanges([], ''), null);
+  assert.equal(seedRanges(['the'], 'the'), null);
+  assert.equal(seedRanges(nameTokens('one two three four five'), 'one two three four five').length, 8);
   assert.deepEqual(seedRanges(['mcdonalds'])[0].binds.slice(0, 2), ['mcdonald', 'mcdonale']);
-  const short = await apiGet(ctx('/api/v1/restaurants/search?name=la%20el', { env }));
+  assert.deepEqual(seedRanges(['bjs'])[0].binds.slice(0, 2), ['bj', 'bk'], "BJ's with or without the apostrophe");
+  assert.deepEqual(seedRanges(['pf', 'changs'], 'P.F. Chang’s')[0].binds[0], "p.f. chang's", 'the typed name first');
+  const short = await apiGet(ctx('/api/v1/restaurants/search?name=the', { env }));
   assert.equal(short.status, 400);
   assert.equal((await short.json()).error, 'name_too_short');
+  // Names that start with a short word or a number, typed in full, are found
+  const chains = makeDb([...ROWS,
+    R('bbbbbbbbbbbbbbb1', 'El Pollo Loco', 'Phoenix', 'AZ', 33.4, -112, 'A', 96),
+    R('bbbbbbbbbbbbbbb2', "P.F. Chang'S", 'Austin', 'TX', 30.3, -97.7, 'B', 86),
+    R('bbbbbbbbbbbbbbb3', "Bj'S Restaurant & Brewhouse", 'Plano', 'TX', 33.0, -96.7, 'A', 93),
+    R('bbbbbbbbbbbbbbb4', '7-Eleven #35112', 'Dallas', 'TX', 32.8, -96.8, 'A', 98),
+  ]);
+  const found = async q => (await (await apiGet(ctx(`/api/v1/restaurants/search?name=${encodeURIComponent(q)}`, { env: { DB: chains } }))).json()).results.map(x => x.id);
+  assert.deepEqual(await found('El Pollo Loco'), ['bbbbbbbbbbbbbbb1']);
+  assert.deepEqual(await found("P.F. Chang's"), ['bbbbbbbbbbbbbbb2']);
+  assert.deepEqual(await found('BJs Restaurant'), ['bbbbbbbbbbbbbbb3']);
+  assert.deepEqual(await found("BJ's"), ['bbbbbbbbbbbbbbb3']);
+  assert.deepEqual(await found('7-Eleven'), ['bbbbbbbbbbbbbbb4']);
+  assert.deepEqual(await found('pollo loco'), [], 'a word inside the name needs a city');
+  assert.deepEqual((await (await apiGet(ctx('/api/v1/restaurants/search?name=pollo%20loco&city=Phoenix', { env: { DB: chains } }))).json()).results.map(x => x.id), ['bbbbbbbbbbbbbbb1']);
   // A city still matches the words anywhere in the name
   const city = await getJson('/api/v1/restaurants/search?name=pizza&city=Dallas');
   assert.equal(city.body.count, 3);
   // A database without the index is refused, never scanned
   const noIndex = { prepare(q) { if (/INDEXED BY/.test(q)) throw new Error('no such index: idx_restaurants_name_nocase'); return db.prepare(q); } };
   await assert.rejects(searchRestaurants(noIndex, { name: 'pizza' }), e => e.code === 'city_required');
+});
+
+await test('search: every LIKE pattern fits D1\'s 50-byte limit', async () => {
+  // A 60-letter name was an internal error on D1 (2026-12-22)
+  const bytes = v => new TextEncoder().encode(v).length;
+  const long = `${'a'.repeat(60)} ${'é'.repeat(40)} pizza`;
+  for (const t of nameTokens(long)) assert.ok(bytes(`%${t}%`) <= 48, t);
+  for (const r of seedRanges(nameTokens(long), long)) assert.ok(bytes(r.binds[2]) <= 48, r.binds[2]);
+  const db = makeDb();
+  const seen = [];
+  const spy = { ...db, prepare(sql) { const st = db.prepare(sql); return { bind(...a) { seen.push(...a); return st.bind(...a); }, all: st.all }; },
+    batch: db.batch };
+  await searchRestaurants(spy, { name: long });
+  await searchRestaurants(spy, { name: long, city: 'Dallas' });
+  for (const b of seen.filter(v => typeof v === 'string' && v.includes('%'))) assert.ok(bytes(b) <= 50, b);
 });
 
 await test('search: LIKE wildcards are word breaks, never patterns', async () => {
@@ -289,7 +325,7 @@ await test('rate limit: per client, per minute, 429 with Retry-After', async () 
   resetRateLimits();
 });
 
-await test('rate limit: an IPv6 sender is keyed on its /64', () => {
+await test('rate limit: an IPv6 sender is keyed on its /64 where asked (the contact form)', () => {
   assert.equal(ipv6Network('2001:db8:85a3:1:2:3:4:5'), '2001:db8:85a3:1::/64');
   assert.equal(ipv6Network('2001:0db8:0000:0042::abcd'), '2001:db8:0:42::/64');
   assert.equal(ipv6Network('[2001:db8:1:2:3::4]'), '2001:db8:1:2::/64');
@@ -297,9 +333,12 @@ await test('rate limit: an IPv6 sender is keyed on its /64', () => {
   assert.equal(ipv6Network('::ffff:1.2.3.4'), null, 'an IPv4 sender stays keyed on its address');
   assert.equal(ipv6Network('2001:db8:1:2:3:4:5:6:7'), null);
   const req = ip => new Request('https://x/', { headers: { 'cf-connecting-ip': ip } });
-  assert.equal(clientKey(req('2001:db8:1:2::a')), clientKey(req('2001:db8:1:2:ffff:1:2:3')));
-  assert.notEqual(clientKey(req('2001:db8:1:2::a')), clientKey(req('2001:db8:1:3::a')));
-  assert.equal(clientKey(req('9.9.9.9')), '9.9.9.9');
+  const net = { network: true };
+  assert.equal(clientKey(req('2001:db8:1:2::a'), net), clientKey(req('2001:db8:1:2:ffff:1:2:3'), net));
+  assert.notEqual(clientKey(req('2001:db8:1:2::a'), net), clientKey(req('2001:db8:1:3::a'), net));
+  assert.equal(clientKey(req('9.9.9.9'), net), '9.9.9.9');
+  // The API and MCP count by address: AI connectors share their servers' networks
+  assert.notEqual(clientKey(req('2001:db8:1:2::a')), clientKey(req('2001:db8:1:2::b')));
 });
 
 await test('rate limit: a cost counts one request as several', async () => {

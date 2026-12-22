@@ -5,7 +5,8 @@
  *   - a Workers Rate Limiting binding, if one is bound as env.API_RATE_LIMITER
  *     (shared across Cloudflare's network; see docs/public-api-and-mcp.md);
  *   - otherwise a fixed one-minute window per client in this isolate's
- *     memory, a client being an IPv4 address or an IPv6 /64 (`clientKey`). Isolates are many and short-lived, so this is a brake on a
+ *     memory, a client being its address, or for the contact form an IPv6
+ *     sender's /64 (`clientKey`). Isolates are many and short-lived, so this is a brake on a
  *     runaway loop, not an exact quota. The edge cache already makes repeats
  *     cheap; this keeps a scraper from walking the database through misses.
  *
@@ -44,11 +45,18 @@ export function ipv6Network(ip) {
   return `${groups.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
 
-export function clientKey(request) {
+/**
+ * Who a request counts against: its address, or with `network` an IPv6
+ * sender's /64. The contact form counts by network. The public API and the
+ * MCP server count by address: ChatGPT's and Claude's connectors call from
+ * a few shared server addresses for all their users, and one /64 of theirs
+ * must not share one bucket (2026-12-22).
+ */
+export function clientKey(request, { network = false } = {}) {
   const ip = request.headers.get('cf-connecting-ip')
     || (request.headers.get('x-forwarded-for') || '').split(',')[0].trim();
   if (!ip) return 'unknown';
-  return ipv6Network(ip) || ip;
+  return (network && ipv6Network(ip)) || ip;
 }
 
 /**
@@ -56,8 +64,8 @@ export function clientKey(request) {
  * `cost` counts one request as several: an MCP batch of tool calls is charged
  * one per call.
  */
-export async function checkRateLimit(request, env, { scope, perMinute, cost = 1, now = Date.now() }) {
-  const key = `${scope}:${clientKey(request)}`;
+export async function checkRateLimit(request, env, { scope, perMinute, cost = 1, network = false, now = Date.now() }) {
+  const key = `${scope}:${clientKey(request, { network })}`;
   const n = Math.max(1, Math.floor(cost) || 1);
   if (env && env.API_RATE_LIMITER && typeof env.API_RATE_LIMITER.limit === 'function') {
     try {
@@ -94,13 +102,13 @@ const days = new Map();
  * Count one more for this client today and return today's count, this one
  * included. Nothing is kept past the day, and nothing leaves the isolate.
  */
-export function countToday(request, scope, now = Date.now()) {
+export function countToday(request, scope, now = Date.now(), { network = true } = {}) {
   const day = new Date(now).toISOString().slice(0, 10);
   for (const d of days.keys()) if (d !== day) days.delete(d);
   let counts = days.get(day);
   if (!counts) days.set(day, counts = new Map());
   if (counts.size >= MAX_TRACKED) counts.clear();
-  const key = `${scope}:${clientKey(request)}`;
+  const key = `${scope}:${clientKey(request, { network })}`;
   const n = (counts.get(key) || 0) + 1;
   counts.set(key, n);
   return n;

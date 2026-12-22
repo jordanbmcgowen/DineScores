@@ -61,6 +61,16 @@ const FOLLOWUPS_CACHE_MS = 15 * 60 * 1000;
 // box query still matches any part of the name. Until the index exists the
 // old scan answers.
 const LIKE_ESCAPE = s => s.replace(/[\\%_]/g, c => `\\${c}`);
+// D1 refuses a LIKE pattern over 50 bytes ("LIKE or GLOB pattern too
+// complex"): a search of 50+ letters answered 503 (2026-12-22). The text is
+// cut to fit; the shorter pattern still matches the longer.
+const LIKE_MAX_BYTES = 48;
+const utf8Length = v => new TextEncoder().encode(v).length;
+export function fitLike(raw, wrap) {
+  let v = String(raw);
+  while (v && utf8Length(wrap(LIKE_ESCAPE(v))) > LIKE_MAX_BYTES) v = v.slice(0, -1);
+  return v;
+}
 // NOCASE folds ASCII letters only, so only those are lowered.
 const asciiLower = s => s.replace(/[A-Z]/g, c => c.toLowerCase());
 
@@ -73,7 +83,7 @@ const asciiLower = s => s.replace(/[A-Z]/g, c => c.toLowerCase());
  * is off under INDEXED BY, which then scans the whole index.
  */
 export function namePrefixRanges(q) {
-  const base = asciiLower(String(q || '').replace(/^\s+/, ''));
+  const base = fitLike(asciiLower(String(q || '').replace(/^\s+/, '')), e => `the ${e}%`);
   if (base.length < 2) return null;
   const prefixes = [base];
   if (!base.startsWith('the ')) prefixes.push(`the ${base}`);
@@ -177,7 +187,7 @@ export async function handleGet({ request, env }) {
       }
     } else {
       where.push('name LIKE ?');
-      binds.push(`%${q}%`);
+      binds.push(`%${fitLike(q, e => `%${e}%`)}%`);
     }
   }
   if (where.length === 0 && !prefix) {
@@ -209,7 +219,7 @@ export async function handleGet({ request, env }) {
       // as a scan: it would make the overload worse.
       if (!/no such index/i.test(String(error && error.message || error))) throw error;
       ({ results } = await db.prepare(select('restaurants', [...where, 'name LIKE ?']) + ORDER)
-        .bind(...binds, `%${q}%`, limit).all());
+        .bind(...binds, `%${fitLike(q, e => `%${e}%`)}%`, limit).all());
     }
   } else {
     ({ results } = await db.prepare(select('restaurants', where) + ORDER).bind(...binds, limit).all());

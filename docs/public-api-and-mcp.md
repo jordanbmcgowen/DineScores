@@ -24,13 +24,13 @@ terms). Tests: `node tests/test_public_api.mjs` (node:sqlite stands in for D1).
   matched as `IN (title-cased, word-capitalised, as typed)` so the index stays
   usable), nearby uses a lat/lng box on `idx_restaurants_geo` (max 10 miles,
   2,000 rows scanned), ids the primary key. A name search with no city reads
-  the names that start with one of its words from `idx_restaurants_name_nocase`
+  the names that start with the typed name or one of its words from `idx_restaurants_name_nocase`
   (at most 1,000 matches a word; until 2026-12-22 it scanned the whole table,
   about a second of D1 each) and is capped at 25 rows; the edge cache absorbs
   repeats, and its key keeps only the parameters the API reads.
-- Rate limits (`functions/_lib/rate_limit.js`): 60/min per client for the API,
-  300/min for MCP (ChatGPT and Claude call from a few shared server IPs). A
-  client is an IPv4 address or an IPv6 /64. An MCP JSON-RPC batch runs at most
+- Rate limits (`functions/_lib/rate_limit.js`): 60/min per IP for the API,
+  300/min for MCP (ChatGPT and Claude call from a few shared server IPs, so
+  these count by address, not by IPv6 /64). An MCP JSON-RPC batch runs at most
   5 tool calls, one after another, and each counts against the limit.
   Override with Pages variables `PUBLIC_API_RATE_PER_MIN` / `MCP_RATE_PER_MIN`.
   The in-memory window is per isolate, so it is a brake, not a quota. For a
