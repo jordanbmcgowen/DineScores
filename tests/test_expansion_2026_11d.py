@@ -593,7 +593,7 @@ class EnvisionConnectTest(unittest.TestCase):
     def test_sources_are_registered(self):
         for site in dp.EC_SITES.values():
             self.assertIn(site['source'], jev_reader.SOURCE_TIER_SOURCES)
-            if site['scale'] == 'ca-degree':        # no published score: ours, from the degrees
+            if site['scale'] in ('ca-degree', 'oh-critical'):   # no published score: ours, from the marks
                 self.assertIn(site['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)
                 continue
             self.assertNotIn(site['source'], jev_reader.SOURCE_TIER_SCORE_SOURCES)

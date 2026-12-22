@@ -31746,6 +31746,16 @@ def fetch_camden_nj(since_date=None, limit=None):
 # complaints and ownership changes are not shipped. Snohomish's permit type
 # (PE_DESCRIPTION) leaves out schools, mobile units, caterers and vending
 # machines; Anchorage has no type, so those go by name.
+# Columbus lists every licence with no type: food trucks, vending, carts,
+# concession and stadium stands and catering-only kitchens go by name, and
+# the Indiana rules (fuel and convenience stores, pharmacies, dollar stores,
+# halls) apply as on Allegheny County's permits.
+_EC_COLUMBUS_NAMES = {
+    'name_rules': 'indiana',
+    'name_exclude': re.compile(
+        r'\b(?:food )?truck\b|\bmobile\b|\bvending\b|\bcarts?\b|\bconcessions?\b|\bstadium\b|\barena\b|'
+        r'^(?!.*(?:carry ?out|diner|restaurant|caf[eé]|grill|bakery|pizz|kitchen)).*\bcater(?:ing|ed|ers?)\b', re.I),
+}
 EC_SITES = {
     'snohomish': {
         'base': 'https://snohomishonline.envisionconnect.com',
@@ -31792,6 +31802,41 @@ EC_SITES = {
             r'farmers|certified|vending|swap meet|host facility|plan check|wholesale|warehouse|'
             r'water|pool|\bspa\b|body art|\bmarket\b|liquor|swim', re.I),
     },
+    # Columbus Public Health (2026-12-22; col-eco-prod.envisionconnect.com,
+    # the city of Columbus and Worthington). Its PressAgent site
+    # (pressagent.envisionconnect.com) no longer resolves: the department
+    # moved to this ECO portal in November 2026. Two press agents carry
+    # food: Food Service Operations (pa1) and Retail Food Establishments
+    # (pa2), the Ohio licence types. No score; each line is marked C
+    # (critical) or N (non-critical) and carries the inspector's words:
+    # critical = priority, the rest core, each item once at its most severe,
+    # 100 - 5P - C (Ohio's YourFoodSafety counties' rule). Standard and
+    # 30-day visits are graded; a follow-up that lists nothing is the
+    # ungraded "Corrected" event, any other follow-up ships nothing, nor do
+    # pre-operation and plan visits. The search is a prefix match capped at
+    # 50 rows, sorted by name (Snohomish's).
+    'columbus': {
+        **_EC_COLUMBUS_NAMES,
+        'base': 'https://col-eco-prod.envisionconnect.com',
+        'oid': 'ba852aaa-ce50-4bb1-93fb-b505012bbe47', 'route': 'pa1',
+        'group': 'Columbus OH', 'source': 'Columbus Public Health',
+        'state': 'OH', 'id_prefix': 'col', 'scale': 'oh-critical', 'search_cap': 50,
+        'min_facilities': 3300, 'reread_days': 30,
+        'categories': ('FOOD SERVICE OPERATION',),
+        'service_re': re.compile(r'^INSPECTION - (?:STANDARD|30 DAY)\b', re.I),
+        'followup_re': re.compile(r'^INSPECTION - FOLLOW-?UP$', re.I),
+    },
+    'columbusretail': {
+        **_EC_COLUMBUS_NAMES,
+        'base': 'https://col-eco-prod.envisionconnect.com',
+        'oid': 'ef9ff3cc-bb31-4aaa-9ebd-b505013d879b', 'route': 'pa2',
+        'group': 'Columbus OH', 'source': 'Columbus Public Health',
+        'state': 'OH', 'id_prefix': 'col', 'scale': 'oh-critical', 'search_cap': 50,
+        'min_facilities': 1000, 'reread_days': 30,
+        'categories': ('RETAIL FOOD ESTABLISHMENT',),
+        'service_re': re.compile(r'^INSPECTION - (?:STANDARD|30 DAY)\b', re.I),
+        'followup_re': re.compile(r'^INSPECTION - FOLLOW-?UP$', re.I),
+    },
 }
 EC_WORKERS = int(os.environ.get('EC_WORKERS', '3'))
 EC_DELAY = float(os.environ.get('EC_DELAY', '0.1'))
@@ -31807,6 +31852,7 @@ EC_CONTAINS_CHARS = list('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') + list(" &'.-#"
 EC_WA_RED_CODES = 27                  # Washington's form: items 1-27 are red (food safety)
 EC_SEWAGE_TITLE = 'Wastewater properly disposed'
 EC_SUSPENDED_CODE = '9998'            # Ventura's 'PERMIT SUSPENDED' note
+EC_TITLE_CUT = 50                     # Columbus cuts a line's title at this length
 _EC_LOCAL = threading.local()
 
 
@@ -31935,12 +31981,15 @@ def _ec_facility_ships(fac, cfg):
     name = str(fac.get('FacilityName') or '')
     if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
         return False
+    if cfg.get('name_rules') == 'indiana' and _achd_name_out(name):
+        return False
     ex = cfg.get('name_exclude')
     return not (ex and ex.search(name))
 
 
 def _ec_program_ships(program, cfg, name=''):
-    if str(program.get('ProgramCategory') or '').strip().upper() not in ('FOOD', 'FOOD PROGRAM'):
+    if (str(program.get('ProgramCategory') or '').strip().upper()
+            not in cfg.get('categories', ('FOOD', 'FOOD PROGRAM'))):
         return False
     ex = cfg.get('program_exclude')
     desc = str(program.get('PE_DESCRIPTION') or program.get('FinDescription') or '')
@@ -31954,7 +32003,7 @@ def _ec_observation(memo, scale):
     lines, some of them the quoted rule '(WAC 246-215-...) ...' (which
     names every pest and must not travel with the observation)."""
     memo = str(memo or '').replace('\r', '')
-    if scale == 'ca-degree':                        # the memo is the inspector's words
+    if scale in ('ca-degree', 'oh-critical'):       # the memo is the inspector's words
         return _mi_sentence(' '.join(memo.split()))
     if scale == 'score':
         m = re.search(r'\*{2,}', memo)
@@ -31979,6 +32028,10 @@ def _ec_line(v, scale):
     code = re.match(r'\d+', str(v.get('violation_code') or '') or title)
     title = re.sub(r'^\d+\s*-\s*', '', title)
     title = re.sub(r'\s*\(\d+ points[^)]*\)', '', title)
+    if scale == 'oh-critical' and len(title) >= EC_TITLE_CUT:
+        # Columbus cuts its titles at 50 characters ('... capacities.Handwa'):
+        # the cut word goes
+        title = re.sub(r'[\s.,;:/-]*[^\s.,;:/-]*$', '', title) or title
     if title.isupper():
         title = title.capitalize()
     if scale == 'wa-points':
@@ -32008,9 +32061,10 @@ def ec_detail_url(cfg, facility_id, program_id):
     """The portal's own page for one food permit: every inspection of it with
     the cited lines (opens directly, no session needed)."""
     fid, pid = str(facility_id or '').strip(), str(program_id or '').strip()
+    route = cfg.get('route', 'pa1')
     if not re.fullmatch(r'[A-Za-z0-9]+', fid) or not re.fullmatch(r'[A-Za-z0-9]+', pid):
-        return f"{cfg['base']}/#/pa1/search"
-    return f"{cfg['base']}/#/pa1/detail/{fid}/{pid}"
+        return f"{cfg['base']}/#/{route}/search"
+    return f"{cfg['base']}/#/{route}/detail/{fid}/{pid}"
 
 
 def _ec_record(cfg, fac, insp):
@@ -32018,23 +32072,30 @@ def _ec_record(cfg, fac, insp):
     date = sane_inspection_date(str(insp.get('activity_date') or '')[:10])
     if not date:
         return None, 'no date'
+    service = ' '.join(str(insp.get('service') or '').split())
+    lines = insp.get('violations') or []
+    fu_re = cfg.get('followup_re')
+    followup = bool(fu_re and fu_re.match(service))
+    if followup and lines:
+        return None, 'a follow-up with items still open'
     svc_re = cfg.get('service_re')
-    if svc_re and not svc_re.match(' '.join(str(insp.get('service') or '').split())):
-        return None, f"service {' '.join(str(insp.get('service') or '').split()) or '(none)'}"
+    if not followup and svc_re and not svc_re.match(service):
+        return None, f"service {service or '(none)'}"
     codes = cfg.get('service_codes')
     if codes and (str(insp.get('servicecode') or '') not in codes
                   or str(insp.get('Category') or '01') != '01'):
-        return None, f"service {' '.join(str(insp.get('service') or '').split()) or '(none)'}"
-    try:
-        score = float(insp.get('score'))
-    except (TypeError, ValueError):
-        return None, 'no score'
+        return None, f"service {service or '(none)'}"
+    score = None
+    if cfg['scale'] != 'oh-critical':
+        try:
+            score = float(insp.get('score'))
+        except (TypeError, ValueError):
+            return None, 'no score'
     name = ' '.join(str(fac.get('FacilityName') or '').split())
     street, city, zp = _ec_place(fac, cfg)
     oid = str(insp.get('Oid') or '')
     if not name or not street or not city or not oid:
         return None, 'no name, address or id'
-    lines = insp.get('violations') or []
     closed = False
     if cfg['scale'] == 'ca-degree':
         notes = [v for v in lines if re.match(r'99\d\d$', str(v.get('violation_code') or ''))]
@@ -32051,10 +32112,21 @@ def _ec_record(cfg, fac, insp):
         original = None
     elif cfg['scale'] == 'wa-points':
         risk, original = max(0, min(100, 100 - int(round(score)))), int(round(score))
+    elif cfg['scale'] == 'oh-critical':
+        # each item once, at its most severe line: 100 - 5P - C
+        worst = {}
+        for v in lines:
+            key = ' '.join(str(v.get('violation_description') or v.get('violation_text') or '').split()).lower()
+            crit = str(v.get('violation_degree') or '').strip().upper() == 'C'
+            worst[key] = worst.get(key, False) or crit
+        p_items = sum(1 for c in worst.values() if c)
+        risk, original = max(0, 100 - 5 * p_items - (len(worst) - p_items)), None
     else:
         risk = original = max(0, min(100, int(round(score))))
     pv = sum(1 for v in violations if v[1] == 'priority')
     pf = sum(1 for v in violations if v[1] == 'priority_foundation')
+    if followup:
+        risk = None
     return {
         'name': re.sub(r'(?<=\d)(St|Nd|Rd|Th)\b', lambda m: m.group().lower(), _ok_name(name)),
         'address': street,
@@ -32071,12 +32143,13 @@ def _ec_record(cfg, fac, insp):
         'core_violations': len(violations) - pv - pf,
         'total_violations': len(violations),
         'violations': violations,
-        'inspection_type': _nc_title(' '.join(str(insp.get('service') or '').split())),
-        'results': 'Permit suspended' if closed else '',
+        'inspection_type': _nc_title(service),
+        'results': 'Permit suspended' if closed else ('Violations corrected' if followup else ''),
         'source': cfg['source'],
-        'source_url': f"{cfg['base']}/#/pa1/search",
+        'source_url': f"{cfg['base']}/#/{cfg.get('route', 'pa1')}/search",
         'source_id': f"{cfg['id_prefix']}_{oid}",
         'metro': '',
+        **({'followup_status': 'violations_corrected'} if followup else {}),
     }, None
 
 
@@ -32135,7 +32208,8 @@ def _ec_fetch(site, since_date=None, limit=None):
                         skipped[reason] += 1
                         continue
                     rec['facility_type'] = str(program.get('PE_DESCRIPTION') or program.get('FinDescription') or '')
-                    rec['source_url'] = ec_detail_url(cfg, fid, program.get('ProgramId'))
+                    if not rec.get('followup_status'):     # a follow-up keeps the search page
+                        rec['source_url'] = ec_detail_url(cfg, fid, program.get('ProgramId'))
                     newest = max(newest, rec['inspection_date'])
                     if rec['inspection_date'] < start or rec['source_id'] in seen:
                         continue
@@ -32175,6 +32249,21 @@ def fetch_anchorage(since_date=None, limit=None):
 def fetch_ventura(since_date=None, limit=None):
     """Ventura County CA (Oxnard, Thousand Oaks, Simi Valley, Ventura)."""
     return _ec_fetch('ventura', since_date, limit)
+
+
+def fetch_columbus(since_date=None, limit=None):
+    """Columbus Public Health (the city of Columbus and Worthington OH):
+    its Food Service Operations and Retail Food Establishments. A licensee
+    holding both licences is listed by both press agents; an inspection
+    ships once."""
+    out, seen = [], set()
+    for site in ('columbus', 'columbusretail'):
+        for rec in _ec_fetch(site, since_date, limit):
+            if rec['source_id'] not in seen:
+                seen.add(rec['source_id'])
+                out.append(rec)
+    out.sort(key=lambda r: r['inspection_date'])
+    return out
 
 
 # ─── MONTGOMERY COUNTY, PA (Tyler publicportals, the Georgia/Louisiana API) ──
@@ -73315,7 +73404,8 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
-                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH}) | YFS_PAGES
+                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH}) | YFS_PAGES | frozenset(
+    f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail'))
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -74933,6 +75023,7 @@ def main():
             (('snohomish', 'everett'), EC_SITES['snohomish']['group'], fetch_snohomish),
             (('anchorage',), EC_SITES['anchorage']['group'], fetch_anchorage),
             (('ventura', 'oxnard'), EC_SITES['ventura']['group'], fetch_ventura),
+            (('columbus', 'columbusoh', 'worthington'), EC_SITES['columbus']['group'], fetch_columbus),
             (('lakeil', 'waukegan'), LAKE_GROUP, fetch_lake_il),
             (('camdennj', 'cherryhill'), CAM_GROUP, fetch_camden_nj),
             (('kankakee', 'kankakeeil'), KK_GROUP, fetch_kankakee),

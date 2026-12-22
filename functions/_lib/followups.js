@@ -18,6 +18,8 @@ const DATASET_URLS = new Set([
   'https://www.yourfoodsafety.com/mahoning/',
   'https://www.yourfoodsafety.com/greene/',
   'https://www.yourfoodsafety.com/sandusky/',
+  'https://col-eco-prod.envisionconnect.com/#/pa1/search',
+  'https://col-eco-prod.envisionconnect.com/#/pa2/search',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.
