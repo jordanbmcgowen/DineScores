@@ -1,6 +1,6 @@
 // node tests/test_finding_text.mjs
 import assert from 'node:assert/strict';
-import { findingTitle, severityLabel, NO_DESCRIPTION } from '../src/findingText.js';
+import { findingTitle, findingParts, severityLabel, NO_DESCRIPTION } from '../src/findingText.js';
 
 const cases = [
   [{ text: 'Food not kept cold enough', verbatim: '22: 3717-1-03.4(F)(1)(b)(Repeat) TCS foods ...' }, 'Food not kept cold enough'],
@@ -32,6 +32,35 @@ const cases = [
   [{ text: '', verbatim: '(improvement)' }, NO_DESCRIPTION],
 ];
 for (const [item, want] of cases) assert.equal(findingTitle(item), want, JSON.stringify(item));
+
+// The restaurant page shows every finding whole: a title, the rest of the
+// line and what was cited. Nothing the line says may be lost.
+const parts = [
+  [{ text: 'Hand sink blocked/dirty', verbatim: '10: 5-205.11(A) PRIVATE BAR HAND SINK MUST BE ACCESSIBLE' },
+    { title: 'Hand sink blocked/dirty', words: 'Private bar hand sink must be accessible', cite: 'Item 10 · 5-205.11(A)' }],
+  [{ text: '43: 3-304.12 KEEP THE ICE SCOOP HANDLE OUT OF...', verbatim: '43: 3-304.12 KEEP THE ICE SCOOP HANDLE OUT OF THE ICE IN THE BAR ICE BIN. DO NOT STORE BENCH SCRAPER IN THE CRACK BETWEEN EQUIPMENT' },
+    { title: 'Keep the ice scoop handle out of the ice in the bar ice bin', words: 'Do not store bench scraper in the crack between equipment', cite: 'Item 43 · 3-304.12' }],
+  [{ text: '', verbatim: '5: 2-501.11' }, { title: 'No plan for cleaning up vomit or diarrhea', words: '', cite: 'Item 5 · 2-501.11' }],
+  [{ text: '', verbatim: 'Raw chicken stored over lettuce' }, { title: 'Raw chicken stored over lettuce', words: '', cite: '' }],
+  [{ text: '15: 3717-1-03.2(J) Food in contact with an un...', verbatim: '15: 3717-1-03.2(J) Food in contact with an unclean surface or linens. **Observed cut broccoli stored in the original produce container.' },
+    { title: 'Food in contact with an unclean surface or linens', words: 'Observed cut broccoli stored in the original produce container.', cite: 'Item 15 · 3717-1-03.2(J)' }],
+  [{ text: '', verbatim: '36. THERMOMETERS PROVIDED & ACCURATE: 6-301.14 OBSERVED NO THERMOMETER IN THE REACH-IN. INSTRUCTED TO PROVIDE.' },
+    { title: 'Thermometers provided & accurate', words: 'Observed no thermometer in the reach-in. Instructed to provide.', cite: 'Item 36 · 6-301.14' }],
+  [{ text: '', verbatim: 'ADEQUATE VENTILATION & LIGHTING: OBSERVED DIRT ON THE EXHAUST VENT. INSTRUCTED TO CLEAN.' },
+    { title: 'Adequate ventilation & lighting', words: 'Observed dirt on the exhaust vent. Instructed to clean.', cite: '' }],
+  [{ text: '', verbatim: 'Observed approx. 20 mouse droppings under the prep table' },
+    { title: 'Observed approx. 20 mouse droppings under the prep table', words: '', cite: '' }],
+  [{ text: '', verbatim: '2: 11-50-20(c)' }, { title: 'Code 11-50-20(c)', words: '', cite: 'Item 2 · 11-50-20(c)' }],
+];
+for (const [item, want] of parts) {
+  const got = findingParts(item);
+  assert.deepEqual(got, want, JSON.stringify(item));
+  // every word of the line is on the page: in the title, the words or the citation
+  const shown = `${got.title} ${got.words} ${got.cite}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+  for (const w of item.verbatim.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ')) {
+    if (w !== 'item') assert.ok(shown.includes(w), `"${w}" kept from ${item.verbatim}`);
+  }
+}
 assert.equal(severityLabel('CRITICAL'), 'Serious');
 assert.equal(severityLabel('WARNING'), 'Moderate');
 assert.equal(severityLabel(undefined), 'Minor');

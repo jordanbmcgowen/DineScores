@@ -80,3 +80,33 @@ export function reportIdFromHash(hash) {
   const m = /^#r\/([a-f0-9]{16})$/.exec(hash || '');
   return m ? m[1] : null;
 }
+
+// The zoom a "See nearby on the map" link opens at: street level, about
+// 390 m across on a phone (the phone open's PHONE_LOCATE_ZOOM, 2026-12-22),
+// so the place and its neighbours show with their letters and names.
+export const NEAR_ZOOM = 16;
+
+/**
+ * A restaurant page's "See nearby on the map" link, `#near/<id>/<lat>,<lng>`
+ * (the place's own public position; the map opens there, its pin marked,
+ * the card closed), else null. The position is optional: `#near/<id>` waits
+ * for the record to load. Read once on load and then cleared from the
+ * address bar, so a reload or Back does not open it again.
+ */
+export function nearFromHash(hash) {
+  const m = /^#near\/([a-f0-9]{16})(?:\/(-?\d{1,2}(?:\.\d{1,7})?),(-?\d{1,3}(?:\.\d{1,7})?))?$/.exec(hash || '');
+  if (!m) return null;
+  const lat = m[2] === undefined ? null : Number(m[2]);
+  const lng = m[3] === undefined ? null : Number(m[3]);
+  const placed = lat !== null && lng !== null && Math.abs(lat) <= 85 && Math.abs(lng) <= 180
+    && !(lat === 0 && lng === 0);
+  return { id: m[1], lat: placed ? lat : null, lng: placed ? lng : null };
+}
+
+/** The `#near/...` link for a record with a position, else null. */
+export function nearHash(id, lat, lng) {
+  if (!/^[a-f0-9]{16}$/.test(id || '')) return null;
+  const ok = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 85 && Math.abs(lng) <= 180
+    && !(lat === 0 && lng === 0);
+  return ok ? `#near/${id}/${Number(lat.toFixed(6))},${Number(lng.toFixed(6))}` : null;
+}

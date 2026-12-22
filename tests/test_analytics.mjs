@@ -125,6 +125,21 @@ test('a marked link sends its event with its public parameters', () => {
   assert.equal(ctx.dataLayer.filter(a => a[0] === 'event').length, 1, 'an unmarked link sends nothing');
 });
 
+test('a marked <details> sends its event when it is opened, not when it closes', () => {
+  const { ctx, listeners } = runTag(withAnalytics('<head></head>'));
+  const toggles = listeners.filter(l => l.type === 'toggle');
+  assert.equal(toggles.length, 1);
+  const html = `<details class="visit"${evAttrs('select_inspection', { restaurant_name: 'X', grade: 'B', city: 'Waco', state: 'TX', via: 'restaurant_page' })}>`;
+  const el = open => ({ open, getAttribute: n => attr(html, n) });
+  toggles[0].fn({ target: el(true) });
+  toggles[0].fn({ target: el(false) });
+  toggles[0].fn({ target: { open: true, getAttribute: () => null } });
+  const sent = ctx.dataLayer.filter(a => a[0] === 'event');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0][1], 'select_inspection');
+  assert.deepEqual({ ...sent[0][2] }, { restaurant_name: 'X', grade: 'B', city: 'Waco', state: 'TX', via: 'restaurant_page' });
+});
+
 test('event attributes refuse bad names and keep only short public values', () => {
   assert.equal(evAttrs('Open-Map', { via: 'x' }), '');
   assert.equal(evAttrs('', {}), '');

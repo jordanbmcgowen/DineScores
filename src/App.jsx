@@ -23,7 +23,7 @@ import { reopenedLabel } from './reopened.js';
 import { facilityKindLabel } from './facilityKind.js';
 import { track, setUserProperties, restaurantParams, cleanSearchTerm, deepLinkVia } from './analytics.js';
 import { formatInspectionDate } from './datePrecision.js';
-import { readMapSession, writeMapSession, reportIdFromHash } from './mapSession.js';
+import { readMapSession, writeMapSession, reportIdFromHash, nearFromHash, NEAR_ZOOM } from './mapSession.js';
 
 // A picked city or metro with fewer pins loaded than this is framed again
 // once its roster arrives from D1
@@ -51,6 +51,8 @@ const tabStorage = () => {
 // fresh at that restaurant instead.
 function restoredMapView() {
   if (typeof window === 'undefined') return null;
+  // A restaurant page's "See nearby on the map" starts at that place
+  if (nearFromHash(window.location.hash)) return null;
   const saved = readMapSession(tabStorage());
   if (!saved) return null;
   const linked = reportIdFromHash(window.location.hash);
@@ -64,6 +66,15 @@ export default function App() {
   const restoredRef = useRef(undefined);
   if (restoredRef.current === undefined) restoredRef.current = restoredMapView();
   const restored = restoredRef.current;
+  // "See nearby on the map" from a restaurant page (#near/<id>/<lat>,<lng>):
+  // the map opens at street level on that place with its pin marked and the
+  // card closed, so its neighbours and their grades are what shows
+  // (2026-12-22: Google visitors read one restaurant page for 22 s and left).
+  const nearRef = useRef(undefined);
+  if (nearRef.current === undefined) {
+    nearRef.current = typeof window === 'undefined' ? null : nearFromHash(window.location.hash);
+  }
+  const nearLink = nearRef.current;
   const [allData, setAllData] = useState([]);
   // The pool behind `allData`: the embedded records first, then whatever was
   // loaded on demand, oldest first. Merges and trims work on this ref so two
@@ -156,7 +167,7 @@ export default function App() {
   // (owner, 2026-12-11: an iPhone's first fix can take seconds, and picking
   // Austin from Dallas ended on Dallas). The GPS button still moves it.
   // A restored view counts too: the user left the map there.
-  const areaPickedRef = useRef(!!restored);
+  const areaPickedRef = useRef(!!restored || !!nearLink);
   // A restored area keeps the restored camera: its roster arriving must not
   // re-frame it (cleared by the next area pick)
   const keepRestoredViewRef = useRef(!!restored);
@@ -438,6 +449,7 @@ export default function App() {
           commitPool(seeded);
           setSourceAreas(newestByArea(seeded));
           openDeepLink(seeded);
+          openNearLink(seeded);
         } else {
           setError('Failed to load restaurant data. Please refresh.');
         }
@@ -634,6 +646,32 @@ export default function App() {
         const vetted = ensureVettedFields(full);
         mergeRecords([vetted]);
         openRec(vetted);
+      });
+    }
+  }
+
+  // "See nearby on the map": mark the place's pin (the halo `preview` draws)
+  // and, when the link carried no position, fly there once it is known. The
+  // link is then cleared from the address bar, so a reload or Back returns
+  // to the map as the user leaves it, not to the link.
+  function openNearLink(seeded) {
+    const near = nearRef.current;
+    if (!near) return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    const mark = (rec) => {
+      setPreview(rec);
+      track('view_nearby', { ...restaurantParams(rec), via: deepLinkVia(document.referrer, window.location.host) });
+      if (near.lat == null && rec.lt && rec.ln) setFlyTo({ lng: rec.ln, lat: rec.lt, zoom: NEAR_ZOOM, key: Date.now() });
+    };
+    const rec = seeded.find(x => x.i === near.id);
+    if (rec) {
+      mark(rec);
+    } else {
+      fetchRestaurantDetail(near.id).then(full => {
+        if (!full) return;
+        const vetted = ensureVettedFields(full);
+        mergeRecords([vetted]);
+        mark(vetted);
       });
     }
   }
@@ -1228,7 +1266,8 @@ export default function App() {
           userPos={userPos}
           cells={shownCells}
           locateRef={locateRef}
-          initialView={restored ? { center: restored.center, zoom: restored.zoom } : null}
+          initialView={restored ? { center: restored.center, zoom: restored.zoom }
+            : nearLink?.lat != null ? { center: [nearLink.lng, nearLink.lat], zoom: NEAR_ZOOM } : null}
         />
       </div>
 

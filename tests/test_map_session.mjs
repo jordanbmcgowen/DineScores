@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   MAP_SESSION_KEY, MAP_SESSION_TTL_MS, sanitizeMapSession, readMapSession,
-  writeMapSession, reportIdFromHash,
+  writeMapSession, reportIdFromHash, nearFromHash, nearHash, NEAR_ZOOM,
 } from '../src/mapSession.js';
 
 let tests = 0;
@@ -90,6 +90,27 @@ test('report links', () => {
   assert.equal(reportIdFromHash('#r/0123'), null);
   assert.equal(reportIdFromHash(''), null);
   assert.equal(reportIdFromHash(undefined), null);
+});
+
+test('"See nearby on the map" links', () => {
+  assert.deepEqual(nearFromHash('#near/0123456789abcdef/32.894962,-96.806136'),
+    { id: '0123456789abcdef', lat: 32.894962, lng: -96.806136 });
+  assert.deepEqual(nearFromHash('#near/0123456789abcdef'), { id: '0123456789abcdef', lat: null, lng: null });
+  assert.deepEqual(nearFromHash('#near/0123456789abcdef/0,0'), { id: '0123456789abcdef', lat: null, lng: null },
+    'no pin is no position');
+  assert.deepEqual(nearFromHash('#near/0123456789abcdef/89.5,10'), { id: '0123456789abcdef', lat: null, lng: null },
+    'beyond the map: wait for the record');
+  for (const bad of ['#near/0123', '#near/0123456789ABCDEF', '#r/0123456789abcdef', '#near/0123456789abcdef/x,y',
+    '#near/0123456789abcdef/1,2,3', '', undefined]) {
+    assert.equal(nearFromHash(bad), null, String(bad));
+  }
+  assert.equal(nearHash('0123456789abcdef', 32.8949615371, -96.806136254554), '#near/0123456789abcdef/32.894962,-96.806136');
+  assert.equal(nearHash('0123456789abcdef', 0, 0), null);
+  assert.equal(nearHash('0123456789abcdef', null, -96.8), null);
+  assert.equal(nearHash('nope', 32.8, -96.8), null);
+  const h = nearHash('0123456789abcdef', 61.2181, -149.9003);
+  assert.deepEqual(nearFromHash(h), { id: '0123456789abcdef', lat: 61.2181, lng: -149.9003 }, 'round trip');
+  assert.equal(NEAR_ZOOM, 16);
 });
 
 console.log(`test_map_session: ${tests} passed`);

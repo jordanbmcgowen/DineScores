@@ -160,6 +160,9 @@ const STATES = [
   { name: 'card-alert-popover', card: 'late-note', click: 'Alert' },
   { name: 'map-start', map: true },
   { name: 'map-located', map: true, geo: { latitude: 34.0478, longitude: -118.2551, accuracy: 20 } },
+  // A restaurant page's "See nearby on the map": street level on the place,
+  // its pin marked, the card closed, the link gone from the address bar
+  { name: 'map-near', map: true, hash: `#near/${FIXTURES['late-note'].rec.i}/34.0522,-118.2437` },
 ];
 
 // ---- In-page checks -----------------------------------------------------
@@ -477,8 +480,13 @@ async function runState(browser, url, state, screen, theme) {
         out.warnings.push(...res.warnings);
       }
     } else {
-      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${url}/${state.hash || ''}`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(state.geo ? 6000 : 4000);
+      if (state.hash) {
+        const left = await page.evaluate(() => ({ hash: location.hash, dialog: !!document.querySelector('[role=dialog]') }));
+        if (left.hash) out.findings.push(`the link stayed in the address bar: ${left.hash}`);
+        if (left.dialog) out.findings.push('a card opened; "See nearby" leaves the map in view');
+      }
       await page.screenshot({ path: path.join(OUT, `${state.name}-${theme}-${screen.name}.png`) });
       const res = await page.evaluate(pageChecks, {
         rootSel: 'body',

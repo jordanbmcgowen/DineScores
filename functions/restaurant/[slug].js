@@ -34,18 +34,21 @@ import { inspectionTimeline, isReopening } from '../../src/inspectionTimeline.js
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
 import { officialScoreKind, officialScoreText } from '../../src/officialScore.js';
 import { isSearchPage } from '../../src/officialLink.js';
-import { inspectorNotes, inspectionFindings } from '../../src/findings.js';
+import { inspectorNotes, inspectionFindings, emptyFindingsNote } from '../../src/findings.js';
+import { findingParts, severityLabel } from '../../src/findingText.js';
+import { visitLetters } from '../../src/visitGrade.js';
+import { nearHash } from '../../src/mapSession.js';
+import { GRADE_LABELS } from '../../src/gradeLabels.js';
 import { detailsSource, agencyStart } from '../../src/detailsRequest.js';
 import { sourceNote } from '../../src/sourceNotes.js';
 import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
 import { closuresPath, WINDOW_DAYS } from '../_lib/closures.js';
-import { followFormHtml } from '../_lib/alerts_ui.js';
+import { followFormHtml, areaAlertLink } from '../_lib/alerts_ui.js';
 
 const MAX_AGE = 21600; // six hours; data changes weekly
 const RETRY_AFTER = '300';
 const HISTORY_ROWS = 20;
-const VIOLATION_ROWS = 25;
 // "Nearby restaurants": the closest places with their grades, so a visitor
 // from a search for one restaurant has a next click and every page links its
 // neighbours (Google had crawled 49.7k of these pages and left them out of
@@ -381,11 +384,139 @@ export function nearbySection(nearby, city, state = '') {
 <table><thead><tr><th>Restaurant</th><th>Grade</th><th>Distance</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+const MAP_PIN_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+
+/**
+ * Where the page's map buttons go: "See nearby on the map" opens the map at
+ * street level on this place, its pin marked and the card closed
+ * (`#near/<id>/<lat>,<lng>`, src/mapSession.js), so the next tap is a
+ * neighbour. A place with no pin opens its card on the map (`#r/<id>`).
+ * 2026-12-22: Google visitors read a restaurant page for 22 s and left, and
+ * "Open on the map", a small text link, got 30 clicks in a week.
+ */
+export function mapLinks(row) {
+  const near = nearHash(row?.id, Number(row?.lat), Number(row?.lng));
+  return near ? { href: `/${near}`, near: true } : { href: `/#r/${row?.id || ''}`, near: false };
+}
+
+const SEV_CLASS = { CRITICAL: 's', WARNING: 'm', INFO: 'n' };
+
+/**
+ * One finding: how serious it is, a plain title and the inspector's own
+ * words in full, never cut (owner, 2026-12-09: the inspector's notes are
+ * never truncated), and the item and code cited (src/findingText.js).
+ */
+export function findingItemHtml(item) {
+  const sev = SEV_CLASS[item?.severity] ? item.severity : 'INFO';
+  const { title, words, cite } = findingParts(item);
+  const sub = [words, cite].filter(Boolean).map(esc).join(' &middot; ');
+  return `<li><span class="sev sev-${SEV_CLASS[sev]}">${esc(severityLabel(sev))}</span> <strong>${esc(title)}</strong>`
+    + `${item?.fromNote ? ' <span class="mut">(from the inspector&#39;s notes)</span>' : ''}`
+    + `${sub ? `<span class="fw">${sub}</span>` : ''}</li>`;
+}
+
+/** A visit's findings as a list, '' when it has none. */
+export function findingsListHtml(items) {
+  return items && items.length ? `<ul class="fl">${items.map(findingItemHtml).join('')}</ul>` : '';
+}
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "5 findings, 2 serious" for a visit's summary line. */
+export function findingsCountText(items) {
+  if (!items || !items.length) return '';
+  const serious = items.filter(i => i.severity === 'CRITICAL').length;
+  return `${plural(items.length, 'finding')}${serious ? `, ${serious} serious` : ''}`;
+}
+
 // schema.org types for the kitchens that are not restaurants; a care home or
 // senior meal site is a plain LocalBusiness.
 const KIND_SCHEMA_TYPES = {
   school: 'School', childcare: 'ChildCare', hospital: 'Hospital', care: 'LocalBusiness', senior: 'LocalBusiness',
 };
+
+/**
+ * Every inspection, newest first, each a row that opens to what that visit
+ * found, in full (the stored lines and the inspector's notes), with its own
+ * official report link. The last scored visit's findings are listed above
+ * the table, so its row points there. Ungraded follow-ups keep their row and
+ * anchor (`#followup-<id>`, which `?followup=` links reach).
+ */
+export function visitsHtml(row, history, timeline, { gradeReport, official, evp }) {
+  if (!timeline.length) return '<p class="mut">No earlier inspections on file.</p>';
+  const scored = timeline.filter(h => !h.ungraded).map(h => ({ ...h, rs: h.risk_score }));
+  const record = { vg: row.vetted_grade, ws: row.weighted_score, rs: row.risk_score, d: row.inspection_date };
+  const gradeVisit = gradeReport && !isReopening(gradeReport)
+    ? scored.find(h => (gradeReport.id ? h.id === gradeReport.id : true)
+      && h.inspection_date === gradeReport.inspection_date && h.risk_score === gradeReport.risk_score) || null
+    : null;
+  const letters = visitLetters(scored, record, gradeVisit);
+  let i = 0;
+  const rows = timeline.map(h => {
+    const date = esc(formatDate(h.date, row.source));
+    if (h.ungraded) {
+      return `<div class="visit" id="followup-${esc(h.id)}"><div class="vs"><span class="vd">${date}</span><span class="vt">Ungraded follow-up: <strong>${esc(h.label)}</strong></span></div>
+<p class="vb"><a href="${esc(h.report_url)}" rel="nofollow noopener"${official('page_followup')}>Official follow-up report</a> &middot; <a href="${esc(h.path)}">Link to this follow-up</a></p></div>`;
+    }
+    const s = scored[i++];
+    const letter = letters.get(s) || '';
+    const score = Number.isFinite(h.risk_score) ? h.risk_score : null;
+    const os = Number.isFinite(h.original_score) && h.original_score !== h.risk_score
+      ? ` <span class="mut">(${esc(officialPart(row.source, h.original_score))})</span>` : '';
+    const type = [h.inspection_type, h.results].filter(Boolean).map(esc).join(' &middot; ');
+    const head = `<span class="vd">${date}</span>${score === null ? '<span class="g g-x">?</span>' : gradeBadge(isReopening(h) ? 'C' : letter, score)}${os}${type ? `<span class="vt">${type}</span>` : ''}`;
+    const id = h.id ? ` id="inspection-${esc(h.id)}"` : '';
+    const report = h.source_url && !isSearchPage(h.source_url)
+      ? `<a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>Official report for this visit</a>` : '';
+    if (s === gradeVisit) {
+      return `<div class="visit"${id}><div class="vs">${head}<a class="vn" href="#findings">Findings above</a></div>${report ? `<p class="vb">${report}</p>` : ''}</div>`;
+    }
+    const lines = parseJson(h.violations, []);
+    const items = inspectionFindings(lines);
+    const notes = inspectorNotes(lines);
+    let body = findingsListHtml(items);
+    if (notes.length) body += `<p class="vh">Inspector's notes</p><ul class="notes">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
+    if (!items.length && !isReopening(h)) {
+      body = (emptyFindingsNote({ rs: score }) === 'clean'
+        ? '<p>Nothing cited at this visit.</p>'
+        : `<p class="mut">This visit lost points, but what was cited isn't on DineScores.${report ? ' The official report may show it.' : ''}</p>`) + body;
+    }
+    if (isReopening(h)) body = `<p>Cleared to reopen after a closure: counted as a C (<a href="/about/#reopenings">how reopenings are graded</a>).</p>${body}`;
+    if (report) body += `<p class="vb">${report}</p>`;
+    const count = findingsCountText(items);
+    const ev = evAttrs('select_inspection', { ...evp, via: 'restaurant_page' });
+    return `<details class="visit"${id}${ev}><summary class="vs">${head}<span class="vn">${esc(count || (score === 100 ? 'Clean' : 'Details'))}</span></summary>
+<div class="vbody">${body}</div></details>`;
+  });
+  return `<div class="visits">${rows.join('\n')}</div>`;
+}
+
+/**
+ * "More in <city>": the city page (every place there, from D1), the city's
+ * closures page and weekly alerts near this restaurant, so a visit that came
+ * for one place has somewhere to go next. A town with no city page gets its
+ * state's page.
+ */
+export function moreHtml(row, { city, state, sn, cityLink, town, recentLow, evp }) {
+  const items = [];
+  const count = Number(town?.restaurant_count);
+  if (cityLink) {
+    items.push(`<li><a href="${esc(cityLink)}"${evAttrs('open_city', { ...evp, via: 'restaurant_page' })}>${count >= 25 ? `All ${esc(count.toLocaleString('en-US'))} places in ${esc(city)} and their grades` : `Every ${esc(city)} restaurant's grade`}</a></li>`);
+    // The closures page of a town that size always has something on it;
+    // a place graded C or F this month links it beside its findings.
+    if (!recentLow && count >= 100) {
+      items.push(`<li><a href="${esc(closuresPath(state, slugify(city)))}"${evAttrs('open_closures', { ...evp, via: 'restaurant_more' })}>Restaurants closed or graded C or F in ${esc(city)} in the last ${WINDOW_DAYS} days</a></li>`);
+    }
+  } else if (sn) {
+    items.push(`<li><a href="${esc(statePath(state))}"${evAttrs('open_city', { ...evp, via: 'restaurant_state' })}>${esc(sn)} restaurants by city</a></li>`);
+  }
+  const alerts = areaAlertLink(row);
+  if (alerts) {
+    items.push(`<li><a href="${esc(alerts)}" rel="nofollow"${evAttrs('open_alerts', { ...evp, via: 'restaurant_page' })}>A weekly email when a restaurant near this one is closed or graded C or F</a></li>`);
+  }
+  if (!items.length) return '';
+  return `<h2>${city ? `More in ${esc(city)}` : 'More nearby'}</h2>\n<ul class="more">${items.join('')}</ul>`;
+}
 
 export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = [], town = null) {
   // The links come from the health departments' data: only http(s) ones are
@@ -399,7 +530,7 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   const grade = ['A', 'B', 'C', 'F'].includes(row.vetted_grade) ? row.vetted_grade : '';
   const score = Number.isFinite(row.weighted_score) ? row.weighted_score : row.risk_score;
   const date = formatDate(row.inspection_date, row.source);
-  const summaries = parseJson(row.summaries, []).slice(0, VIOLATION_ROWS);
+  const summaries = parseJson(row.summaries, []);
   // The newest visit is a reopening clearance with no score of its own,
   // graded as a C after the closure (2026-12-10).
   const reopened = (history || []).some(h => h.inspection_date === row.inspection_date && isReopening(h));
@@ -410,16 +541,23 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
   // A school's, hospital's or care home's kitchen (src/facilityKind.js).
   const kind = facilityKind({ k: row.kind, n: row.name, s: state });
   const kindLabel = kind ? FACILITY_KINDS[kind] : '';
+  const map = mapLinks(row);
 
   const title = `${name}${place ? `, ${place}` : ''} Health Inspection${grade ? `: Grade ${grade}` : ''} | DineScores`;
-  // The last scored inspection's stored lines. With no summary phrases, its
-  // own lines are listed; with neither, a score under 100 means it lost
-  // points for findings DineScores does not hold (a score-only source, or
-  // an older visit read before its lines were), which is not a clean report.
-  const gradeReport = (history || []).find(h => h.inspection_date === row.inspection_date);
+  // The last scored inspection's findings: every stored line, worst first,
+  // each with a plain title and the inspector's words in full (the summary
+  // phrases give the title where they match a line; they cover at most five
+  // lines, one per phrase, so they are never the list itself unless the
+  // visit's lines were not stored). With neither, a score under 100 means
+  // it lost points for findings DineScores does not hold (a score-only
+  // source, or an older visit read before its lines were), which is not a
+  // clean report.
+  const sameDay = (history || []).filter(h => h.inspection_date === row.inspection_date);
+  const gradeReport = sameDay.find(h => h.risk_score === row.risk_score) || sameDay[0];
   const gradeLines = gradeReport ? parseJson(gradeReport.violations, []) : [];
-  const lineFindings = summaries.length ? [] : inspectionFindings(gradeLines).slice(0, VIOLATION_ROWS);
-  const shown = summaries.length ? summaries : lineFindings;
+  const lineItems = inspectionFindings(gradeLines, summaries);
+  const shown = lineItems.length ? lineItems
+    : summaries.map(v => ({ text: v.text || '', verbatim: v.verbatim || '', severity: v.severity || 'INFO' }));
   const latestScore = Number.isFinite(row.risk_score) ? row.risk_score : gradeReport?.risk_score;
   const lostPoints = Number.isFinite(latestScore) && latestScore < 100;
   const reportUrl = (gradeReport && gradeReport.source_url) || row.source_url || '';
@@ -429,37 +567,46 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
     ? `${name} at ${row.address || place} has a DineScores grade of ${grade} (${score}/100) from official health inspection records. ${reopened ? `Cleared to reopen ${date}.` : `Last scored inspection ${date}${shown.length ? `, ${shown.length} violation${shown.length === 1 ? '' : 's'} noted` : lostPoints ? '' : ', no violations noted'}.`}`
     : `Health inspection history for ${name}${place ? ` in ${place}` : ''} from official health department records.`;
 
+  const verify = reportUrl && !isSearchPage(reportUrl)
+    ? `<p class="mut">From the health department's report of ${esc(date)}. <a href="${esc(reportUrl)}" rel="nofollow noopener"${official('page_verify')}>Compare with the official report</a>.</p>`
+    : '';
   const violations = reopened
     ? `<p>The health department cleared this place to reopen on ${esc(date)}. It published no score or findings for that visit, so DineScores counts it as a C, the grade a place reopens at after a closure (<a href="/about/#reopenings">how reopenings are graded</a>). The inspections before it are listed below.</p>`
     : shown.length
-    ? `<ul>${shown.map(v => `<li>${esc(v.verbatim || v.text || '')}${v.severity === 'CRITICAL' ? ' <strong>(serious)</strong>' : ''}</li>`).join('')}</ul>`
+    ? `<p class="mut">${esc(date)}${gradeReport?.inspection_type ? ` &middot; ${esc(gradeReport.inspection_type)}` : ''} &middot; ${esc(findingsCountText(shown))}</p>\n${findingsListHtml(shown)}\n${verify}`
     : lostPoints
     ? lostPointsNote(detailsSource({ source: row.source, source_url: reportUrl }), reportUrl, date, official)
-    : '<p>A clean report: the inspector cited nothing at the last scored inspection.</p>';
+    : `<p>A clean report: the inspector cited nothing at the last scored inspection.</p>${verify}`;
   // The inspector's general notes on that inspection, in full (the stored
-  // lines' 'note' tier; a note counted as a finding is in the summaries).
+  // lines' 'note' tier; a note counted as a finding is in the list above).
   const notes = inspectorNotes(gradeLines);
   const notesSection = notes.length
-    ? `<h2>Inspector's notes</h2>\n<ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
+    ? `<h2>Inspector's notes</h2>\n<ul class="notes">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
     : '';
 
-
   const timeline = inspectionTimeline(history, followups);
-  const historyTable = timeline.length
-    ? `<table><thead><tr><th>Date</th><th>Score</th><th>Type</th><th>Result</th></tr></thead><tbody>${timeline.map(h => h.ungraded
-      ? `<tr id="followup-${esc(h.id)}"><td>${esc(formatDate(h.date, row.source))}</td><td>Ungraded</td><td>Follow-up</td><td><strong>${esc(h.label)}</strong>
-         <a href="${esc(h.report_url)}" rel="nofollow noopener"${official('page_followup')}>Official follow-up report</a>
-         &middot; <a href="${esc(h.path)}">Link to this follow-up</a></td></tr>`
-      : `<tr${h.id ? ` id="inspection-${esc(h.id)}"` : ''}><td>${esc(formatDate(h.date, row.source))}</td><td>${Number.isFinite(h.risk_score) ? esc(h.risk_score) : ''}${Number.isFinite(h.original_score) && h.original_score !== h.risk_score ? ` <span class="mut">(${esc(officialPart(row.source, h.original_score))})</span>` : ''}</td><td>${esc(h.inspection_type || '')}</td><td>${esc(h.results || '')}${h.source_url && !isSearchPage(h.source_url) ? ` <a href="${esc(h.source_url)}" rel="nofollow noopener"${official('page_history')}>report</a>` : ''}</td></tr>`).join('')}</tbody></table>`
-    : '<p class="mut">No earlier inspections on file.</p>';
+  const historyList = visitsHtml(row, history, timeline, { gradeReport, official, evp });
 
   const recentFollowup = timeline[0]?.ungraded && timeline[0].date >= (row.inspection_date || '') ? timeline[0] : null;
   // A C or F from the last month: point at the town's closures page, which
   // lists this place with the others (functions/_lib/closures.js).
-  const recentLow = cityLink && (grade === 'C' || grade === 'F') && row.inspection_date
-    && row.inspection_date >= new Date(Date.now() - WINDOW_DAYS * 86400000).toISOString().slice(0, 10);
+  const recentLow = !!(cityLink && (grade === 'C' || grade === 'F') && row.inspection_date
+    && row.inspection_date >= new Date(Date.now() - WINDOW_DAYS * 86400000).toISOString().slice(0, 10));
   const closuresLink = recentLow
     ? `<p><a href="${esc(closuresPath(state, citySlug))}"${evAttrs('open_closures', { ...evp, via: 'restaurant_page' })}>Other restaurants closed or graded C or F in ${esc(city)} this month</a></p>`
+    : '';
+
+  // The buttons sit right under the grade (owner's traffic review,
+  // 2026-12-22: 69% of visitors are on phones and the map link sat below a
+  // screenful of text): the map first and largest, then the alert and the
+  // department's own report.
+  const mapButton = `<a class="btn-map" href="${esc(map.href)}"${evAttrs('open_map', { ...evp, via: map.near ? 'nearby_button' : 'restaurant_page' })}>${MAP_PIN_SVG}<span>${map.near ? 'See nearby on the map' : 'Open on the map'}</span></a>`;
+  const officialButton = row.source_url
+    ? `<a class="btn-2" href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>${isSearchPage(row.source_url) ? "Health department's site" : 'Official inspection report'}</a>`
+    : '';
+  const nearbyHtml = nearbySection(nearby, city, state);
+  const nearbyMap = nearbyHtml && map.near
+    ? `<p><a class="btn-2" href="${esc(map.href)}"${evAttrs('open_map', { ...evp, via: 'nearby_table' })}>${MAP_PIN_SVG}<span>See these and more on the map</span></a></p>`
     : '';
 
   const body = `
@@ -467,22 +614,24 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
 <p class="mut">${kindLabel ? `${esc(kindLabel)} kitchen &middot; ` : ''}${esc(row.address || '')}${row.address ? ', ' : ''}${esc(place)}${row.zip ? ` ${esc(row.zip)}` : ''}</p>
 ${recentFollowup ? `<aside class="card"><strong>${esc(recentFollowup.label)} on ${esc(formatDate(recentFollowup.date, row.source))}</strong>.
 This follow-up did not issue a new score. <a href="${esc(recentFollowup.report_url)}" rel="nofollow noopener"${official('page_followup')}>View the official follow-up report</a>.</aside>` : ''}
-<div class="card">
-<div class="big">${gradeBadge(grade, score)}</div>
+<div class="card hero">
+<div class="hero-top"><div class="big">${gradeBadge(grade, score)}</div>${grade ? `<p class="hero-word">${esc(GRADE_LABELS[grade])}</p>` : ''}</div>
+<div class="acts">${mapButton}
+${followFormHtml(row.id, evp)}
+${officialButton}</div>
 <p>${grade ? `DineScores grade <strong>${esc(GRADE_WORDS[grade])}</strong>, based on up to three recent inspection dates.` : 'Not yet graded.'}${grade === 'F' && score >= 70 ? ' The grade is an F despite the score because the report notes pests, sewage, a closure or a failed inspection.' : ''} ${reopened ? 'Cleared to reopen' : 'Last scored inspection'} ${esc(date) || 'date unknown'}${row.source ? ` by ${esc(row.source)}` : ''}.</p>
 ${townComparison(town, { city, score, grade })}
 ${sourceNote(row) ? `<p class="mut">${esc(sourceNote(row))}</p>
-` : ''}<p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>${isSearchPage(row.source_url) ? "Health department's site" : 'Official inspection report'}</a>` : ''}</p>
-${followFormHtml(row.id, evp)}
-</div>
-<h2>${reopened ? 'Latest inspection: cleared to reopen' : 'Violations at the last scored inspection'}</h2>
+` : ''}</div>
+<h2 id="findings">${reopened ? 'Latest inspection: cleared to reopen' : 'Violations at the last scored inspection'}</h2>
 ${violations}
 ${notesSection}
 ${closuresLink}
 <h2>Every inspection</h2>
-${historyTable}
-${nearbySection(nearby, city, state) || sameCitySection(sameCity, city, state)}
-<p class="mut">Questions or comments about this grade? See <a href="/about/?restaurant=${esc(encodeURIComponent(SITE + path))}" rel="nofollow">how DineScores grades work</a>, and ask us with the form at the end of that page.${cityLink ? ` &middot; <a href="${esc(cityLink)}">More ${esc(city)} restaurants</a>` : ''}</p>`;
+${historyList}
+${nearbyHtml ? `${nearbyHtml}\n${nearbyMap}` : sameCitySection(sameCity, city, state)}
+${moreHtml(row, { city, state, sn, cityLink, town, recentLow, evp })}
+<p class="mut">Questions or comments about this grade? See <a href="/about/?restaurant=${esc(encodeURIComponent(SITE + path))}" rel="nofollow">how DineScores grades work</a>, and ask us with the form at the end of that page.</p>`;
 
   const structured = [{
     '@context': 'https://schema.org',
@@ -519,7 +668,7 @@ ${nearbySection(nearby, city, state) || sameCitySection(sameCity, city, state)}
   // One score and nothing else: kept for people, hidden from search
   // engines (functions/_lib/thin_pages.js).
   return renderPage({
-    title, description, path, body, structured, breadcrumbs, mapLink: `/#r/${row.id}`,
+    title, description, path, body, structured, breadcrumbs, mapLink: map.href,
     noindex: isThinPage(row, history, followups),
   });
 }

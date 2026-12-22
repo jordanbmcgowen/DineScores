@@ -581,6 +581,13 @@ Cloudflare Pages builds on deploy, serves public/
   is ours, and a `popstate` with no hash closes the card (Forward reopens
   it), so a phone's Back swipe returns to the same map, list and scroll
   instead of leaving the site. Until then the hash was `replaceState`d.
+  **A restaurant page's "See nearby on the map" opens `#near/<id>/<lat>,<lng>`**
+  (`nearHash` / `nearFromHash` in `src/mapSession.js`, `NEAR_ZOOM` 16;
+  2026-12-22): the map starts there at street level (`initialView`, no
+  restored view, no GPS move: `areaPickedRef`), marks the place's pin
+  (`preview`, the card stays closed), sends `view_nearby` (via
+  `deepLinkVia`) and clears the hash, so a reload or Back does not reopen
+  it. `#near/<id>` without a position flies there once the record loads.
   The camera, grade filter, picked area, sort, typed search and
   open card are kept in sessionStorage (`src/mapSession.js`,
   `ds-map-view`, 30 minutes, `node tests/test_map_session.mjs`) and restored
@@ -828,7 +835,32 @@ Cloudflare Pages builds on deploy, serves public/
   that merges records writes the redirect in the same seed; the NYC merge of
   2026-12-03 deleted 1,212 ids and Google reported their URLs as 404s). A
   deleted non-restaurant (Chicago's not-inspected rows, 2026-11-27) stays a
-  plain 404, which is right. **Thin pages are hidden from search engines**
+  plain 404, which is right. **The page leads with its buttons and shows
+  every finding in full** (2026-12-22, from the traffic review: Google
+  visitors read a restaurant page for 22 s and left, 69% on phones, and the
+  small "Open on the map" link got 30 clicks a week): under the grade, a
+  large "See nearby on the map" (`mapLinks`, `#near/...`; `#r/` for a place
+  with no pin; the header button goes there too), the alert fold-out and
+  the official report. "Violations at the last scored inspection" lists
+  EVERY stored line of that visit (`inspectionFindings` with the summaries
+  as titles, never the five phrases alone), each with its severity, a plain
+  title and the inspector's words and what was cited (`findingParts` in
+  `src/findingText.js`: the item number and codes come off the front into
+  `cite`, nothing is cut; `node tests/test_finding_text.mjs` checks every
+  word survives). "Every inspection" is a row per visit that opens
+  (`<details>`) to that visit's own findings, notes and report link
+  (`visitsHtml`); the graded visit points up to the list. After the
+  nearby table, "See these and more on the map"; then "More in <city>"
+  (`moreHtml`: the city page with its count, the city's closures page when
+  the town has 100+ places, and weekly alerts near this restaurant:
+  `areaAlertLink` opens `/alerts/#near&addr=...&at=...` with the address and
+  a point rounded to three decimals filled in, in the fragment only). GA
+  events: `open_map` via `nearby_button` / `nearby_table` / `header`,
+  `open_city`, `open_closures` via `restaurant_more`, `open_alerts`,
+  `official_record` via `page_verify`, `select_inspection` via
+  `restaurant_page` (a `<details data-ev>` sends its event when opened:
+  `withAnalytics`), `area_alert` `how` 'restaurant'.
+  **Thin pages are hidden from search engines**
   (2026-12-18, after Google dropped the site from its results Dec 10-13,
   two weeks after the indexed pages went from 19K to 143K): a restaurant
   with at most one stored inspection, no summary phrase or issue chip, no
