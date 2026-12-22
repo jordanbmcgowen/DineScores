@@ -121,6 +121,10 @@ export const SEARCH_PAGES = new Set([
   'https://www.in.gov/counties/floyd/health-department/environmental-health/food-service/food-establishment-inspections',
   // Allegheny County PA: a follow-up links the permit search (each permit's page opens only inside a session)
   'https://aca-prod.accela.com/ALLEGHENYCO/Cap/CapHome.aspx?module=EnvHealth&TabName=Home',
+  // YourFoodSafety (Mahoning, Greene, Sandusky counties OH): one search page per county, no page per inspection
+  'https://www.yourfoodsafety.com/mahoning',
+  'https://www.yourfoodsafety.com/greene',
+  'https://www.yourfoodsafety.com/sandusky',
   // fallbacks of sources that otherwise link each report
   'https://dataviz.dph.sc.gov/foodgrades',
   'https://www.fairfaxcounty.gov/health-humanservices/food',

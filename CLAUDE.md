@@ -268,6 +268,10 @@ routine visits with each report PDF, since 2026-12-22)
 and Pittsburgh / Allegheny County PA (Pittsburgh, McKeesport, Monroeville,
 Bethel Park, Carnegie, McKees Rocks, Sewickley; the Health Department's
 report PDFs on Accela, visits since August 2025, since 2026-12-22)
+and Mahoning County OH (Boardman, Austintown, Canfield, Struthers, Poland;
+not Youngstown proper), Greene County OH (Xenia, Beavercreek, Fairborn) and
+Sandusky County OH (Fremont, Clyde; each county's YourFoodSafety site,
+visits since 2024, since 2026-12-22)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -6400,6 +6404,50 @@ read yet. The ones worth building next:
   2025-08 to 2026-12): 38 shipped, A 19, B 8, C 8, F 3 (two by score, one
   closure), four Consumer Alerts; 10 from packaged-food-only permits. Tests:
   `tests/test_allegheny.py` (rows in the PDF reader's shape, made-up places).
+- **Mahoning, Greene and Sandusky counties OH are one YourFoodSafety site
+  answering AJAX calls; Ohio's critical mark is the tier.**
+  `fetch_yourfoodsafety` (`YFS_`, group 'YourFoodSafety Ohio counties',
+  slugs `yourfoodsafety` / `mahoning` / `boardman` / `greeneoh` / `xenia` /
+  `sanduskyoh` / `fremontoh`, Sundays, 2026-12-22) reads The Baldwin Group's
+  www.yourfoodsafety.com/<county>/ (no robots.txt; found by asking the host
+  for every Ohio county's name: Mahoning, Greene, Sandusky and Holmes, whose
+  last upload was 2026-01-14 and is not read). The page's script posts
+  'Remote=1&FunctionName=...' to YourFoodSafetyServices.php and the answer
+  is UPDATE commands carrying HTML (`_yfs_call` keeps the longest).
+  SearchForPlaces (FRF, `plShowInspectionOnly`, a date range) lists every
+  food licence with an inspection in the range; SearchForInspections a
+  licence's visits (date, type, GUID); InspectionDetails one visit: date,
+  'Violation List' ('*' before a critical item), the counts of violations
+  and critical violations, the inspector's comments, then a block per cited
+  item ('*CRITICAL VIOLATION*', the OAC section '3717-1-03.4(F)', its title,
+  any rule text the inspector pasted as '3717-1-...: ' lines, never
+  shipped, and the inspector's words). A report with no comments prints its
+  first item with no separator, so a block also starts at a critical mark
+  or a section. Variance records ('VR01.()' HACCP plan on premises) count
+  as violations on the site and are not findings: never shipped or scored.
+  Blocks with no section ('Employee Health: The operation had ...', 'NOTES:
+  ...') are inspector's notes. A report is read only when its cited blocks
+  number the violation count and the list, and its critical marks the
+  critical count (a section cited twice counts twice); else logged, never
+  held. No score is published: critical is priority, the rest core, each
+  section once at its most severe, 100 - 5P - C (`SOURCE_TIER_SCORE_SOURCES`;
+  Adair County MO's and Maine's rule). Visits whose type names 'Standard'
+  ship graded ('Standard, 30 Day Inspection' included); a 'Follow up' that
+  cites nothing is the `violations_corrected` follow-up, other follow-ups,
+  complaints, consultations and prelicensing visits ship nothing. A line is
+  '<section> <the inspector's words>' (contacts and people out,
+  `_achd_words`); with no words the title, or 'Ohio Food Code' when the
+  title names pests or sewage. Names and addresses are typed in capitals
+  (`_dvs_case`); `_achd_name_out` leaves out fuel, convenience and liquor
+  stores, halls and churches; schools, child care and care homes ship
+  tagged. Records link the county's page (no page per inspection;
+  `SEARCH_PAGES`, `FOLLOWUP_DATASET_URLS`). No point (geocoded), `metro` ''.
+  Every run re-reads `YFS_REREAD_DAYS` (30); history from 2024-01-01 (the
+  site holds Mahoning since 2019-12, Greene since 2019, Sandusky since 2021;
+  Sandusky last uploaded 2026-09-14). Live month (2026-11-15 to 12-22): 223
+  licences, 183 records (Mahoning 140, Greene 43), A 130, B 34, C 7, F 2,
+  10 corrected follow-ups, none unread. Tests: `tests/test_yourfoodsafety.py`
+  (markup in the site's shape, made-up places).
 - **Grundy County MO (Trenton) publishes a Google Doc per establishment;
   a critical paragraph is priority, a non-critical one core.**
   `fetch_grundy_mo` (`GRU_`, group 'Grundy County MO', slugs `grundymo` /

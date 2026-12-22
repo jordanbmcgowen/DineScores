@@ -58735,7 +58735,7 @@ def _achd_words(text):
     clause that gives a phone number or an e-mail address left out."""
     t = ACHD_CONTACT_CLAUSE_RE.sub('', _cceh_words(text))
     t = re.sub(r'\s*\[(?:phone|email)\]', '', t)
-    return _achd_clean(t)
+    return re.sub(r'([.!?])(?:\s*\.)+', r'\1', _achd_clean(t))
 
 
 def _achd_town(city):
@@ -59277,6 +59277,371 @@ def fetch_allegheny(since_date=None, limit=None):
     if not limit and not failed and not lost_all and not blocked:
         _note_source_lag(ACHD_GROUP, newest_date)
     log.info(f"{ACHD_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
+# ─── YOURFOODSAFETY OHIO COUNTIES (Mahoning, Greene, Sandusky) ──────────────
+# Three Ohio county health districts publish every food inspection on The
+# Baldwin Group's YourFoodSafety site (www.yourfoodsafety.com/<county>/; the
+# host has no robots.txt), found 2026-12-22 by asking the host for every
+# Ohio county's name: Mahoning County Public Health (Boardman, Austintown,
+# Canfield, Struthers, Poland, Campbell; not the city of Youngstown, which
+# has its own department and posts nothing), Greene County Public Health
+# (Xenia, Beavercreek, Fairborn, Yellow Springs) and Sandusky County Health
+# Department (Fremont, Clyde). Holmes County is on the site too, last
+# uploaded 2026-01-14: not read. Built 2026-12-22.
+# The page is a form whose script posts to YourFoodSafetyServices.php
+# ('Remote=1&FunctionName=...'); the answer is a list of UPDATE commands
+# carrying HTML. SearchForPlaces with plShowInspectionOnly and a date range
+# lists every food service / retail food licence (FRF) with an inspection
+# in the range (name, street, 'TOWN, OH ZIP', its GUID and number);
+# SearchForInspections lists that licence's inspections in the range (date,
+# type, an inspection GUID) and InspectionDetails gives one inspection:
+# date, 'Violation List' (Ohio Uniform Food Safety Code items, '*' before a
+# critical one), the number of violations and of critical violations, the
+# inspector's comments, then one block per cited item: '*CRITICAL
+# VIOLATION*' when critical, the section ('3717-1-03.4(F)'), its title, the
+# rule's text where the inspector pasted it ('3717-1-06.1.K.2: ...', never
+# shipped) and the inspector's words. Variance records ('VR01.()' HACCP plan
+# on premises) are counted as violations by the site and are not findings:
+# never shipped or scored. Other blocks ('Employee Health: The operation had
+# an employee health policy on file.', 'NOTES: ...') are the inspector's
+# notes. A report is read only when its cited sections are the Violation
+# List's and the critical marks number the critical count; else it is
+# logged, never held (it reads the same next week).
+# No score is published: the county's critical mark is priority, the rest
+# core (Adair County MO's and Maine's rule), each section once at its most
+# severe, 100 - 5P - C (`SOURCE_TIER_SCORE_SOURCES`). Standard inspections
+# ship graded ('Standard, 30 Day Inspection' is a standard one); a follow-up
+# that cites nothing is the `violations_corrected` follow-up, any other
+# follow-up and prelicensing, complaint, critical control point and process
+# review visits ship nothing. A line is '<section> <the inspector's words>';
+# with no words the section's title, or 'Ohio Food Code <section>' when the
+# title names pests or sewage. Names and addresses are typed in capitals
+# (`_dvs_case`); fuel, convenience and liquor stores, halls and churches go
+# by name (`_achd_name_out`), schools, child care and care homes ship
+# tagged. There is no page per inspection: records link the county's page
+# (`SEARCH_PAGES`, `FOLLOWUP_DATASET_URLS`). No point (geocoded), `metro`
+# ''. Every run re-reads `YFS_REREAD_DAYS` (30); history from
+# `YFS_HISTORY_START`.
+YFS_HOST = 'https://www.yourfoodsafety.com/'
+YFS_GROUP = 'YourFoodSafety Ohio counties'
+YFS_COUNTIES = {
+    'mahoning': 'Mahoning County Public Health (OH)',
+    'greene': 'Greene County Public Health (OH)',
+    'sandusky': 'Sandusky County Health Department (OH)',
+}
+YFS_SOURCES = frozenset(YFS_COUNTIES.values())
+YFS_PAGES = frozenset(YFS_HOST + slug + '/' for slug in YFS_COUNTIES)
+YFS_UA = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+YFS_HISTORY_START = '2024-01-01'
+YFS_REREAD_DAYS = 30
+YFS_TEST_WINDOW_DAYS = 30
+YFS_WORKERS = 3
+YFS_DELAY = 0.3
+YFS_UNREAD_ERROR_MIN = 15
+YFS_SEPARATOR_RE = re.compile(r'^(?:-\s*){8,}$')
+YFS_SECTION_RE = re.compile(r'^(?:\d{4}-\d+-)?(\d[0-9A-Z]{0,3}(?:\.[0-9A-Z]?)?)\(([A-Z0-9]{0,3})\)$')
+YFS_VARIANCE_RE = re.compile(r'^VR\d+\.?\(\)$', re.I)
+YFS_RULE_TEXT_RE = re.compile(r'^3717-\d+-\d{2}\.\d[.A-Za-z0-9]*:\s')
+YFS_ROUTINE_RE = re.compile(r'(?:^|,\s*)standard\b', re.I)
+YFS_FOLLOWUP_RE = re.compile(r'^follow[\s-]*up\b', re.I)
+YFS_NOTE_DROP_RE = re.compile(
+    r'digital copy|e-?mail|delivered to|\bphone\b|great work|keep up|thank you|no violations (?:noted|observed)|'
+    r'not critical violations observed', re.I)
+
+
+def _yfs_call(session, slug, function, data):
+    """The HTML the site's service sends for one call ('' for no answer)."""
+    body = (f'Remote=1&FunctionName={quote(function)}&' + urlencode(data)
+            + f'&RND={int(time.time() * 1000) % 1000000}&EndRequest=1')
+    time.sleep(YFS_DELAY)
+    r = session.post(YFS_HOST + slug + '/YourFoodSafetyServices.php', data=body, timeout=120,
+                     headers={'Content-Type': 'application/x-www-form-urlencoded',
+                              'Referer': YFS_HOST + slug + '/'})
+    if r.status_code in (401, 403, 429):
+        raise _AchdBlocked(f'HTTP {r.status_code}')
+    if r.status_code != 200:
+        raise RuntimeError(f'service HTTP {r.status_code}')
+    # the UPDATE commands' last field is the HTML; the longest is the answer
+    parts = [p.split('<!--FIELD-->')[-2] for p in r.text.split('<!--LINE-->') if p.count('<!--FIELD-->') >= 4]
+    return max(parts, key=len) if parts else ''
+
+
+def _yfs_cells(fragment):
+    return [' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', c)).split())
+            for c in re.findall(r'<td[^>]*>(.*?)</td>', fragment, re.S)]
+
+
+def _yfs_places(page):
+    """[{guid, number, name, kind, street, city, zip}] of SearchForPlaces."""
+    out = []
+    parts = re.split(r'(?=<a [^>]*onclick="var cEntityGUID)', page)
+    for part in parts[1:]:
+        m = re.search(r"cEntityGUID='([^']+)';var cEntityCNO;cEntityCNO='([^']*)';.*?pcEntityName='([^']*)'.*?"
+                      r"cEntityType=(\w+).*?>([^<]*)</a>", part, re.S)
+        if not m:
+            continue
+        cells = [c for c in _yfs_cells(part) if c]
+        street = cells[0] if cells else ''
+        town = cells[1] if len(cells) > 1 else ''
+        tm = re.match(r'^(.*?),\s*([A-Z]{2})\s+(\d{5})', town)
+        out.append({'guid': m.group(1), 'number': m.group(2), 'query_name': urllib_unquote(m.group(3)),
+                    'kind': m.group(4), 'name': ' '.join(html_lib.unescape(m.group(5)).split()),
+                    'street': street, 'city': tm.group(1).strip() if tm else '',
+                    'state': tm.group(2) if tm else '', 'zip': tm.group(3) if tm else ''})
+    return out
+
+
+def _yfs_inspections(page):
+    """[(day, type, guid, table)] of SearchForInspections."""
+    out = []
+    for row in re.findall(r'<tr[^>]*>(.*?)</tr>', page, re.S):
+        m = re.search(r"pcInspectionGUID='([^']+)';var pcInspectionTable;pcInspectionTable='([^']+)'", row)
+        cells = [c for c in _yfs_cells(row) if c]
+        d = re.fullmatch(r'(\d{2})/(\d{2})/(\d{4})', cells[0]) if cells else None
+        if m and d:
+            out.append((f'{d.group(3)}-{d.group(1)}-{d.group(2)}', cells[-1] if len(cells) > 1 else '',
+                        m.group(1), m.group(2)))
+    return out
+
+
+def _yfs_details(page):
+    """(report dict, '') or (None, why) of InspectionDetails."""
+    tokens = [' '.join(html_lib.unescape(t).split()) for t in re.split(r'<[^>]+>', page)]
+    tokens = [t for t in tokens if t and t != 'Close [X]']
+    head = {}
+    for t in tokens:
+        for label in ('Date', 'Violation List', 'Number of Violations', 'Number of Critical Violations'):
+            if t.startswith(label + ':') and label not in head:
+                head[label] = t[len(label) + 1:].strip()
+    d = re.fullmatch(r'(\d{2})/(\d{2})/(\d{4})', head.get('Date', ''))
+    if not d or 'Number of Violations' not in head:
+        return None, 'no date or violation count'
+    listed = [x.strip() for x in head.get('Violation List', '').split(',') if x.strip()]
+    i = next((k for k, t in enumerate(tokens) if t == 'Comments:'), len(tokens))
+    # a block starts at a separator line, at a critical mark, or at a cited
+    # section not right after a critical mark (a report with no comments
+    # prints its first item with no separator before it)
+    blocks = [[]]
+    for t in tokens[i + 1:]:
+        if YFS_SEPARATOR_RE.match(t):
+            blocks.append([])
+        elif t.strip('* ').upper() == 'CRITICAL VIOLATION' or (
+                YFS_SECTION_RE.match(t) and not (blocks[-1] and blocks[-1][-1].strip('* ').upper()
+                                                 == 'CRITICAL VIOLATION')):
+            blocks.append([t])
+        else:
+            blocks[-1].append(t)
+    comments, items, notes, variances = blocks[0], [], [], 0
+    for b in blocks[1:]:
+        if not b:
+            continue
+        critical = b[0].strip('* ').upper() == 'CRITICAL VIOLATION'
+        rest = b[1:] if critical else b
+        m = YFS_SECTION_RE.match(rest[0]) if rest else None
+        if rest and YFS_VARIANCE_RE.match(rest[0]):
+            variances += 1
+        elif m:
+            words = [t for t in rest[2:] if not YFS_RULE_TEXT_RE.match(t)]
+            items.append({'section': rest[0], 'key': (m.group(1), m.group(2)), 'critical': critical,
+                          'title': rest[1] if len(rest) > 1 else '', 'words': words})
+        else:
+            notes.append(' '.join(b))
+    rep = {'date': f'{d.group(3)}-{d.group(1)}-{d.group(2)}', 'items': items, 'comments': comments,
+           'notes': notes, 'count': head.get('Number of Violations', ''),
+           'critical_count': head.get('Number of Critical Violations', '')}
+    # the counts count every cited block (a section cited twice counts twice)
+    n_critical = sum(1 for it in items if it['critical'])
+    if not re.fullmatch(r'\d+', rep['count']) or int(rep['count']) != len(items) + variances:
+        return rep, 'the cited items do not number the violation count'
+    if len(listed) != len(items) + variances or sum(1 for x in listed if x.startswith('*')) != n_critical:
+        return rep, "the cited items are not the violation list's"
+    if not re.fullmatch(r'\d+', rep['critical_count']) or int(rep['critical_count']) != n_critical:
+        return rep, 'the critical marks do not number the critical count'
+    return rep, ''
+
+
+def _yfs_lines(rep):
+    """(lines, priority, core): a line per cited section, each once at its
+    most severe."""
+    worst = {}
+    lines = []
+    for it in rep['items']:
+        words = _achd_words(' '.join(it['words']))
+        if not words:
+            title = it['title']
+            if title and not _mi_title_names_pest(title) and not has_active_pest_or_sewage(title):
+                words = title
+            else:
+                words = 'Ohio Food Code'
+        tier = 'priority' if it['critical'] else 'core'
+        text = f"{it['section']} {words}"[:LINE_TEXT_MAX]
+        lines.append([classify_violation(text)[0], tier, text])
+        if it['key'] not in worst or tier == 'priority':
+            worst[it['key']] = tier
+    tiers = list(worst.values())
+    return lines, tiers.count('priority'), tiers.count('core')
+
+
+def _yfs_notes(rep):
+    pieces = []
+    for text in rep['comments'] + rep['notes']:
+        kept = [s for s in SMC_NOTE_SPLIT_RE.split(text) if s.strip() and not YFS_NOTE_DROP_RE.search(s)]
+        words = _achd_words(' '.join(kept))
+        if words:
+            pieces.append(words)
+    return note_lines(pieces, min_words=3)
+
+
+def _yfs_record(place, slug, day, kind, inspection_guid, rep=None, followup=''):
+    source = YFS_COUNTIES[slug]
+    rec = {
+        'name': place['ship_name'], 'address': _dvs_case(place['street']), 'city': _hh_title(place['city']),
+        'state': 'OH', 'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': day, 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'inspection_type': kind or 'Inspection', 'results': '',
+        'source': source, 'source_url': YFS_HOST + slug + '/', 'source_id': f'yfs_{inspection_guid.lower()}',
+        'metro': '', 'facility_kind': place['facility_kind'],
+    }
+    if followup:
+        rec.update({'results': 'Violations corrected', 'followup_status': followup})
+        return rec
+    lines, pv, cv = _yfs_lines(rep)
+    rec.update({'risk_score': max(0, 100 - 5 * pv - cv), 'priority_violations': pv, 'core_violations': cv,
+                'total_violations': len(lines), 'violations': lines + _yfs_notes(rep)})
+    return rec
+
+
+def _yfs_place(place):
+    """The place a licence ships as, or (None, why it ships nothing)."""
+    name = ' '.join(place['name'].split())
+    if not name or not place['street'] or place['state'] not in ('', 'OH'):
+        return None, 'no name or address, or another state'
+    shown = _dvs_case(name) if not re.search(r'[a-z]', name) else name
+    kind = institution_kind(shown, '', 'OH')
+    if not kind:
+        why = _achd_name_out(shown)
+        if why:
+            return None, why
+    return dict(place, ship_name=ACHD_LEGAL_SUFFIX_RE.sub('', shown).strip(), facility_kind=kind or ''), ''
+
+
+def fetch_yourfoodsafety(since_date=None, limit=None, counties=None):
+    """
+    Fetch the YourFoodSafety Ohio counties' food inspections (see the
+    section notes). Window: since_date, never later than YFS_REREAD_DAYS
+    ago; test mode YFS_TEST_WINDOW_DAYS; no since and no limit from
+    YFS_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=YFS_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=YFS_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = YFS_HISTORY_START
+    end = min(_backfill_until('YFS') or now.strftime(fmt), now.strftime(fmt))
+    results, skipped, unread, failed, blocked = [], collections_Counter(), collections_Counter(), [], []
+    local = threading.local()
+
+    def session():
+        if getattr(local, 's', None) is None:
+            local.s = requests.Session()
+            local.s.headers['User-Agent'] = YFS_UA
+        return local.s
+
+    for slug in (counties or YFS_COUNTIES):
+        source = YFS_COUNTIES[slug]
+        try:
+            page = _yfs_call(session(), slug, 'SearchForPlaces', {
+                'pcSearchName': '', 'plShowFRF': 'true', 'plShowFST': 'false', 'plShowFSV': 'false',
+                'plShowFSM': 'false', 'plShowInspectionOnly': 'true', 'pcAddressedAsked': '', 'pcCityAsked': '',
+                'pcStateAsked': '', 'pcZipAsked': '', 'pcShowInspectionOnlyStartDate': start,
+                'pcShowInspectionOnlyEndDate': end})
+        except _AchdBlocked as e:
+            blocked.append(f'{slug}: {e}')
+            _hold_window_start(source, start, counted=False, key='list')
+            continue
+        except Exception as e:
+            failed.append(f'{slug} list: {type(e).__name__}')
+            log.warning(f'  {YFS_GROUP} {slug}: the licence list did not read ({type(e).__name__})')
+            _hold_window_start(source, start, counted=True, key='list')
+            continue
+        places = _yfs_places(page)
+        if 'No Results Found' in page and not places:
+            places = []
+        if limit:
+            places = places[:max(5, min(limit, 30))]
+
+        def read_place(place):
+            got, why = _yfs_place(place)
+            if got is None:
+                return place, [], why, None
+            if blocked or _past_deadline():
+                return place, [], 'cut', 'cut'
+            try:
+                listing = _yfs_inspections(_yfs_call(session(), slug, 'SearchForInspections', {
+                    'cEntityType': place['kind'], 'cEntityGUID': place['guid'], 'cEntityCNO': place['number'],
+                    'pcEntityName': place['query_name'], 'pcStartDate': start, 'pcEndDate': end}))
+                visits = []
+                for day, kind, guid, table in listing:
+                    if not (start <= day <= end):
+                        continue
+                    routine = bool(YFS_ROUTINE_RE.search(kind))
+                    if not routine and not YFS_FOLLOWUP_RE.match(kind):
+                        visits.append((day, kind, guid, None, f'not graded ({kind or "no type"})'))
+                        continue
+                    rep, rwhy = _yfs_details(_yfs_call(session(), slug, 'InspectionDetails', {
+                        'pcInspectionGUID': guid, 'pcEntityName': place['query_name'], 'pcInspectionTable': table}))
+                    visits.append((day, kind, guid, rep, rwhy))
+                return got, visits, '', None
+            except _AchdBlocked as e:
+                blocked.append(f'{slug}: {e}')
+                return place, [], 'blocked', 'cut'
+            except Exception as e:
+                local.s = None
+                return place, [], type(e).__name__, 'error'
+
+        with ThreadPoolExecutor(max_workers=YFS_WORKERS) as pool:
+            answers = list(pool.map(read_place, places))
+        for got, visits, why, fail in answers:
+            if fail:
+                failed.append(f"{slug} {got.get('number')}: {why}")
+                _hold_window_start(source, start, counted=fail == 'error', key=f"licence:{got.get('number')}")
+                continue
+            if why:
+                skipped[why] += 1
+                continue
+            for day, kind, guid, rep, rwhy in visits:
+                if rep is None and rwhy.startswith('not graded'):
+                    skipped[rwhy] += 1
+                elif rwhy:
+                    unread[rwhy] += 1
+                elif YFS_ROUTINE_RE.search(kind):
+                    results.append(_yfs_record(got, slug, day, kind, guid, rep))
+                elif not rep['items']:
+                    results.append(_yfs_record(got, slug, day, kind, guid, followup='violations_corrected'))
+                else:
+                    skipped['a follow-up with items still open'] += 1
+        log.info(f"  {YFS_GROUP} {slug}: {len(places)} licences with an inspection since {start}")
+    n_unread = sum(unread.values())
+    log.info(f"  {YFS_GROUP}: left out {dict(skipped.most_common(12))}; unread {dict(unread)}")
+    if n_unread >= YFS_UNREAD_ERROR_MIN and n_unread * 2 > n_unread + len(results):
+        raise RuntimeError(f"{YFS_GROUP}: {n_unread} reports unread; the page changed")
+    if blocked:
+        _set_group_status(YFS_GROUP, 'blocked', f'the site refused the session ({blocked[0]})')
+    elif failed:
+        _set_group_status(YFS_GROUP, 'error', f"{len(failed)} lists or licences not read ({failed[0]})")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not blocked:
+        _note_source_lag(YFS_GROUP, newest)
+    log.info(f"{YFS_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
     return results
 
 
@@ -72804,7 +73169,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 # to the dataset and is keyed by its date. Mirrored in functions/_lib/followups.js.
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
-                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH})
+                                   HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH}) | YFS_PAGES
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.
@@ -74369,6 +74734,8 @@ def main():
             (('ilcdp', 'illinoiscounties', 'springfieldil', 'peoriail'), ILC_GROUP, fetch_illinois_cdp),
             (('champaignil', 'champaign', 'urbana'), CUPHD_GROUP, fetch_champaign_il),
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
+            (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh'),
+             YFS_GROUP, fetch_yourfoodsafety),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
