@@ -56539,6 +56539,413 @@ def fetch_stone_mo(since_date=None, limit=None, until_date=None):
     return records
 
 
+# ─── PERRY COUNTY MO (Perryville) ────────────────────────────────────────────
+# The Perry County Health Department lists every food establishment on its
+# Food Inspections page (www.perrycountyhealth.com/inspections-food.php; the
+# site has no robots.txt), one page each (inspectionsDetail.php?<slug>) with
+# the name, the street and 'Town, MO zip', and a link per report: '<kind>
+# <date>' ('Routine Inspection 09/03/2025') to a PDF of Missouri's food
+# inspection form (MO 580-1814) as a fillable form. The entries are in form
+# FIELDS, read with `_pdf_form_fields`: page 1's date, the type of
+# establishment and the purpose (check boxes); on the next pages 'Priority
+# Items' and 'Core Items' boxes, each beside a 'Code Reference' box (one Food
+# Code section per finding, blank lines between) and a 'Correct By Date' box
+# ('COS' or a date). A finding is a paragraph, 'Observed: <the inspector's
+# words>' then 'Required: <the rule>' (never shipped) and 'Corrected: ...'.
+# The owner, the person in charge, the inspector, telephone numbers and the
+# comments (which name people and give e-mail addresses) are never read.
+# No score is published: each section once at its most severe tier, a
+# Priority-column section at the Food Code's tier for it (priority when the
+# code does not say priority foundation), a Core-column section core,
+# 100 - 5P - 2PF - C. Routine visits only, by the link and the form's purpose
+# boxes. About one report in eight is a scan with no field: logged, never
+# held (it reads the same next week).
+PRY_GROUP = 'Perry County MO'
+PRY_SOURCE = 'Perry County Health Department (MO)'
+PRY_BASE = 'https://www.perrycountyhealth.com'
+PRY_LIST_URL = PRY_BASE + '/inspections-food.php'
+PRY_PAGE_RE = re.compile(r'<a href="(/inspectionsDetail\.php\?[^"]+)"', re.I)
+PRY_NAME_RE = re.compile(r'<h3 class="post-title">(.*?)</h3>', re.S)
+PRY_ADDR_RE = re.compile(r'<h3 class="post-title">.*?<p>(.*?)</p>', re.S)
+PRY_REPORT_RE = re.compile(r'<li><a href="(/cmsAdmin/uploads/[^"]+\.pdf)"[^>]*>(.*?)</a></li>', re.S | re.I)
+PRY_LINK_DATE_RE = re.compile(r'(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b')
+PRY_FILE_DATE_RE = re.compile(r'(\d{1,2})-(\d{1,2})-(\d{4}|\d{2})(?:_\d+)?\.pdf$', re.I)
+PRY_ROUTINE_RE = re.compile(r'\broutine\b', re.I)
+PRY_NOT_ROUTINE_RE = re.compile(r'pre-?\s*opening|follow|desk approval|reinspection', re.I)
+PRY_HISTORY_START = '2023-01-01'
+PRY_REREAD_DAYS = 60
+PRY_WORKERS = int(os.environ.get('PRY_WORKERS', '2'))
+PRY_DELAY = float(os.environ.get('PRY_DELAY', '0.5'))
+PRY_TIMEOUT = 90
+PRY_TRIES = 3
+PRY_MIN_PAGES = 80
+PRY_UNREAD_ERROR_MIN = 15
+PRY_TOWNS = {'perryville': '63775', 'mcbride': '63776', 'altenburg': '63732', 'frohna': '63748',
+             'uniontown': '63783', 'longtown': '63783', 'brazeau': '63737', 'biehle': '63775',
+             'lithium': '63775', 'silver lake': '63775', 'st. mary': '63673', 'st mary': '63673',
+             'wittenberg': '63748', 'claryville': '63775', 'menfro': '63775'}
+# Types on the form's check boxes ('c.store', 'summer f.p', ...).
+PRY_SHIP_TYPES = {'restaurant', 'bakery', 'deli', 'tavern', 'grocery'}
+PRY_KIND_TYPES = {'school': 'school', 'senior center': 'senior'}
+PRY_SKIP_TYPES = {'mobile', 'temp food', 'summer f.p', 'caterer', 'c.store'}
+PRY_PURPOSES = {'routine', 'followup', 'pre-opening', 'complaint', 'other'}
+PRY_CODE_RE = re.compile(r'\b(\d-\d{3}\.\d{1,3}(?:\s*\([A-Za-z0-9]{1,3}\))*)')
+PRY_NONE_RE = re.compile(r'\bno\s+(?:priority|core)\s+items?\s+(?:were\s+)?(?:found|observed|noted)', re.I)
+PRY_LABEL_RE = re.compile(r'^\s*(Observed|Observations?|Required|Corrected|Comments?|Correction|Notes?)\s*:\s*', re.I)
+PRY_EXCLUDED_NAME_RE = re.compile(
+    r"\bFood Truck\b|\bConcessions?\b|\bCatering\b(?!.*\b(?:Cafe|Restaurant|Grill|BBQ|Bar-?B-?Q)\b)|"
+    r"\bFair\b|\bShaved Ice\b|\bSno\b|\bKettle Corn\b|\bDollar General\b|\bVFW\b|\bAm ?Vets\b|"
+    r"\bAmerican Legion\b|\bKnights of Columbus\b|\bK of C\b|\bJail\b|\bDetention\b|\bFood Pantry\b|"
+    r"\bFood Stand\b|\bHotel\b|\bMotel\b|\bSportsman\b|\bEagles Club\b", re.I)
+
+
+class _PryBlocked(Exception):
+    pass
+
+
+def _pry_get(url, binary=False):
+    last = None
+    for attempt in range(PRY_TRIES):
+        if attempt:
+            time.sleep(5 * attempt)
+        try:
+            r = requests.get(url, timeout=PRY_TIMEOUT, headers={'User-Agent': NOMINATIM_USER_AGENT})
+        except requests.RequestException as e:
+            last = e
+            continue
+        if r.status_code in (401, 403):
+            raise _PryBlocked(f'HTTP {r.status_code}')
+        if r.status_code == 200 and r.content:
+            if PRY_DELAY:
+                time.sleep(PRY_DELAY)
+            return r.content if binary else r.text
+        last = RuntimeError(f'HTTP {r.status_code}')
+    raise RuntimeError(f'{url}: {last}')
+
+
+def _pry_text(s):
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', s or '')).replace('’', "'").replace('‘', "'")
+    return ' '.join(t.split())
+
+
+def _pry_day(m):
+    """'YYYY-MM-DD' from a (month, day, year) match, or None."""
+    if not m:
+        return None
+    mo, d, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if y < 100:
+        y += 2000
+    try:
+        return datetime(y, mo, d).strftime('%Y-%m-%d')
+    except ValueError:
+        return None
+
+
+def _pry_page(page):
+    """(name, street, town, zip, [(pdf url, link text, link day)]) or None
+    when the header does not read."""
+    nm = PRY_NAME_RE.search(page or '')
+    am = PRY_ADDR_RE.search(page or '')
+    if not nm or not am:
+        return None
+    name = _pry_text(nm.group(1))
+    parts = [p for p in (_pry_text(x) for x in re.split(r'<br\s*/?>', am.group(1))) if p]
+    reports = []
+    for href, label in PRY_REPORT_RE.findall(page):
+        text = _pry_text(label)
+        day = _pry_day(PRY_LINK_DATE_RE.search(text)) or _pry_day(PRY_FILE_DATE_RE.search(href))
+        reports.append((PRY_BASE + html_lib.unescape(href).replace('/./', '/'), text, day))
+    if len(parts) < 2:
+        return name, '', '', '', reports
+    town_m = re.match(r'(.+?)\s*,?\s*(?:MO|Missouri)?\.?\s*(\d{5})?$', parts[-1], re.I)
+    town = (town_m.group(1) if town_m else '').strip(' ,')
+    zip_code = (town_m.group(2) if town_m else '') or ''
+    return name, parts[0], town, zip_code, reports
+
+
+def _pry_blocks(text):
+    """The findings of an items box: [(observed words, corrected?, a note?)];
+    [] when the box says nothing was found. A paragraph that starts 'Note:'
+    is the inspector's note, not a finding."""
+    t = (text or '').replace('\r\n', '\n').replace('\r', '\n')
+    if not t.strip() or PRY_NONE_RE.search(t.split('\n\n')[0]):
+        return []
+    out = []
+    for block in re.split(r'\n\s*\n', t):
+        words, corrected, label, note = [], False, 'Observed', False
+        for n, line in enumerate(block.strip().split('\n')):
+            m = PRY_LABEL_RE.match(line)
+            if m:
+                label = m.group(1).capitalize()
+                line = line[m.end():]
+                if label.startswith('Note'):
+                    note = note or n == 0
+                    label = 'Observed'
+            if label.startswith('Corrected') or label.startswith('Correction'):
+                corrected = True
+                continue
+            if label.startswith('Observ') and line.strip():
+                words.append(line.strip())
+        text_out = ' '.join(words).strip()
+        text_out = re.sub(r'^\(\*[^)]*\)\s*|^\*\s*', '', text_out).strip()
+        if text_out:
+            out.append((text_out, corrected, note))
+    return out
+
+
+def _pry_overlap(a, b):
+    return max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+
+
+def _pry_report(pdf):
+    """{'date', 'types', 'purposes', 'findings': [(column, code, words,
+    cos)]} from a report's form fields; ValueError when it does not read."""
+    fields = _pdf_form_fields(pdf)
+    if not fields:
+        raise ValueError('a scan with no form field')
+    head = {f['name']: f for f in fields if f['page'] == 0}
+    day_m = PRY_LINK_DATE_RE.search(str((head.get('date') or {}).get('value') or ''))
+    day = _pry_day(day_m)
+    if not day:
+        raise ValueError('the date does not read')
+    on = {f['name'].strip().lower() for f in fields if f['page'] == 0 and f['type'] == 'Btn' and f['on']}
+    types = {n for n in on if n in PRY_SHIP_TYPES | set(PRY_KIND_TYPES) | PRY_SKIP_TYPES | {'institution'}}
+    purposes = on & PRY_PURPOSES
+    boxes = [f for f in fields if f['page'] > 0 and f['type'] == 'Tx']
+    findings = []
+    for box in boxes:
+        nm = box['name']
+        if not (nm.startswith('Priority Items') or nm.startswith('Core Items')):
+            continue
+        column = 'priority' if nm.startswith('Priority') else 'core'
+        blocks = _pry_blocks(str(box['value'] or ''))
+        if not blocks:
+            continue
+
+        def beside(prefix):
+            best, score = None, 0.0
+            for f in boxes:
+                if f['page'] == box['page'] and f['name'].startswith(prefix):
+                    s = _pry_overlap(f['rect'], box['rect'])
+                    if s > score:
+                        best, score = f, s
+            return str(best['value'] or '') if best else ''
+        codes = [m.group(1) for line in beside('Code Reference').replace('\r', '\n').split('\n')
+                 for m in [PRY_CODE_RE.search(line)] if m]
+        marks = [x.strip() for x in beside('Correct By').replace('\r', '\n').split('\n') if x.strip()]
+        cited = [b for b in blocks if not b[2]]
+        paired = len(codes) == len(cited)
+        i = 0
+        for words, corrected, note in blocks:
+            if note:
+                findings.append(('note', '', words, False))
+                continue
+            code = codes[i] if paired else ''
+            cos = corrected or (len(marks) == len(cited) and marks[i].upper().startswith('COS'))
+            findings.append((column, code, words, cos))
+            i += 1
+    return {'date': day, 'types': types, 'purposes': purposes, 'findings': findings}
+
+
+def _pry_tier(column, code):
+    if column == 'core':
+        return 'core'
+    tier = _pa_code_tier(code) if code else None
+    return tier if tier in ('priority', 'priority_foundation') else 'priority'
+
+
+def _pry_record(place, url, report):
+    """(record, None) or (None, why not shipped)."""
+    name, street, town, zip_code = place
+    types, purposes = report['types'], report['purposes']
+    if purposes and 'routine' not in purposes:
+        return None, 'not a routine visit (form)'
+    if types & PRY_SKIP_TYPES and not types & (PRY_SHIP_TYPES | set(PRY_KIND_TYPES)):
+        return None, 'not a restaurant (type)'
+    kind = next((PRY_KIND_TYPES[t] for t in types if t in PRY_KIND_TYPES), None)
+    kind = kind or institution_kind(name, '', 'MO')
+    if 'institution' in types and not kind:
+        return None, 'institution naming no kind'
+    if not kind and (PRY_EXCLUDED_NAME_RE.search(name) or _vbh_name_out(name) or institution_excluded(name)):
+        return None, 'not a restaurant (by name)'
+    worst = {}
+    violations = []
+    for column, code, words, cos in report['findings']:
+        if column == 'note':
+            text, _dropped = _wda_clean(words, note=True)
+            if text:
+                violations.append([NOTE_CATEGORY, NOTE_TIER, text[:LINE_TEXT_MAX]])
+            continue
+        tier = _pry_tier(column, code)
+        text, _dropped = _wda_clean(words)
+        if not text:
+            text = f'Food Code {code}' if code else ''
+        if not text:
+            continue
+        line = (f'{code} {text}' if code else text)
+        if cos:
+            line += ' Corrected on site.'
+        violations.append([classify_violation(text)[0], tier, line[:LINE_TEXT_MAX]])
+        key = re.sub(r'\s+', '', code).split('(')[0] if code else f'_{len(worst)}'
+        rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+        if rank[tier] > rank.get(worst.get(key), 0):
+            worst[key] = tier
+    p = sum(1 for t in worst.values() if t == 'priority')
+    pf = sum(1 for t in worst.values() if t == 'priority_foundation')
+    c = sum(1 for t in worst.values() if t == 'core')
+    day = report['date']
+    key = hashlib.md5((re.sub(r'[^a-z0-9]', '', name.lower()) + '|'
+                       + re.sub(r'[^a-z0-9]', '', street.lower())).encode()).hexdigest()[:10]
+    rec = {
+        'name': name, 'address': _wm_address(street), 'city': town, 'state': 'MO',
+        'zip': zip_code, 'latitude': None, 'longitude': None,
+        'inspection_date': day,
+        'original_score': None,
+        'risk_score': max(0, 100 - 5 * p - 2 * pf - c),
+        'priority_violations': p,
+        'priority_foundation_violations': pf,
+        'core_violations': c,
+        'total_violations': p + pf + c,
+        'violations': violations,
+        'inspection_type': 'Routine',
+        'results': '',
+        'source': PRY_SOURCE,
+        'source_url': url,
+        'source_id': f"pry_{key}_{day.replace('-', '')}",
+        'metro': '',
+    }
+    if kind:
+        rec['facility_kind'] = kind
+    return rec, None
+
+
+def _pry_place(name, street, town, zip_code):
+    """(name, street, town, zip) to ship under, or None."""
+    name = re.sub(r',?\s+\b(?:LLC|Inc)\.?$', '', name.strip(), flags=re.I).strip(' ,')
+    if not name or not re.match(r'^\d', street or ''):
+        return None
+    key = town.lower().strip()
+    if key not in PRY_TOWNS:
+        return None
+    town = 'St. Mary' if key.startswith('st') else ' '.join(w.capitalize() for w in key.split())
+    if town == 'Mcbride':
+        town = 'McBride'
+    return name, street, town, zip_code or PRY_TOWNS[key]
+
+
+def fetch_perry_mo(since_date=None, limit=None, until_date=None):
+    """Perry County MO: the Health Department's report PDFs, one per visit
+    (see the section comment)."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    requested = str(since_date)[:10] if since_date else None
+    floor = (datetime.now() - timedelta(days=PRY_REREAD_DAYS)).strftime('%Y-%m-%d')
+    since = min(requested, floor) if requested else (floor if limit else PRY_HISTORY_START)
+    since = max(since, PRY_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    log.info(f"Fetching {PRY_GROUP} data (since={since}"
+             + (f", until={until}" if until != '9999-12-31' else '') + f", limit={limit})")
+    try:
+        listing = _pry_get(PRY_LIST_URL)
+    except _PryBlocked as e:
+        _set_group_status(PRY_GROUP, 'blocked', f'the inspections page was refused ({e})')
+        _hold_window_start(PRY_SOURCE, since, counted=False, key='blocked')
+        return []
+    pages = list(dict.fromkeys(PRY_PAGE_RE.findall(listing)))
+    if len(pages) < PRY_MIN_PAGES:
+        raise RuntimeError(f'{PRY_GROUP}: only {len(pages)} establishment pages linked (under {PRY_MIN_PAGES})')
+    if limit:
+        pages = pages[:max(5, limit)]
+    skipped, unread, latest = collections_Counter(), collections_Counter(), ''
+    jobs = []
+    blocked = []
+
+    def read_page(path):
+        try:
+            return path, _pry_page(_pry_get(PRY_BASE + html_lib.unescape(path))), None
+        except _PryBlocked as e:
+            blocked.append(str(e))
+            return path, None, 'blocked'
+        except Exception as e:
+            return path, None, str(e)
+
+    failed_pages = 0
+    with ThreadPoolExecutor(max_workers=PRY_WORKERS) as pool:
+        for path, parsed, err in pool.map(read_page, pages):
+            if err or not parsed:
+                failed_pages += 1
+                if err != 'blocked':
+                    log.warning(f"  {PRY_GROUP}: a page did not read ({err or 'no header'})")
+                    _hold_window_start(PRY_SOURCE, since, key='page:' + path.split('?', 1)[-1][:60])
+                continue
+            name, street, town, zip_code, reports = parsed
+            place = _pry_place(name, street, town, zip_code)
+            if not place:
+                skipped['no street or a town outside the county'] += 1
+                continue
+            for url, label, day in reports:
+                if not PRY_ROUTINE_RE.search(label) or PRY_NOT_ROUTINE_RE.search(label):
+                    skipped['not a routine visit (link)'] += 1
+                    continue
+                if day and (day < since or day > until):
+                    continue
+                jobs.append((place, url, label, day))
+    if blocked:
+        _set_group_status(PRY_GROUP, 'blocked', f'pages were refused ({blocked[0]})')
+        _hold_window_start(PRY_SOURCE, since, counted=False, key='blocked')
+        return []
+
+    def read_report(job):
+        place, url, label, day = job
+        try:
+            return job, _pry_report(_pry_get(url, binary=True)), None
+        except ValueError as e:
+            return job, None, ('unread', str(e))
+        except Exception as e:
+            return job, None, ('download', str(e))
+
+    records, seen = [], set()
+    with ThreadPoolExecutor(max_workers=PRY_WORKERS) as pool:
+        for (place, url, label, day), report, err in pool.map(read_report, jobs):
+            if err:
+                if err[0] == 'download':
+                    log.warning(f"  {PRY_GROUP}: a report did not download ({err[1][:120]})")
+                    _hold_window_start(PRY_SOURCE, day or since, key='report:' + url.rsplit('/', 1)[-1][:60])
+                else:
+                    unread[err[1]] += 1
+                continue
+            if day and abs((datetime.strptime(report['date'], '%Y-%m-%d')
+                            - datetime.strptime(day, '%Y-%m-%d')).days) > 14:
+                unread['the form date is not the listed one'] += 1
+                continue
+            rec, why = _pry_record(place, url, report)
+            if why:
+                skipped[why] += 1
+                continue
+            if rec['inspection_date'] > today:
+                skipped['dated after today'] += 1
+                continue
+            if rec['source_id'] in seen:
+                skipped['listed twice'] += 1
+                continue
+            seen.add(rec['source_id'])
+            latest = max(latest, rec['inspection_date'])
+            if since <= rec['inspection_date'] <= until:
+                records.append(rec)
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if skipped:
+        log.info(f"  {PRY_GROUP}: skipped {dict(skipped)}")
+    if unread:
+        log.info(f"  {PRY_GROUP}: unread reports {dict(unread)}")
+    if failed_pages or sum(unread.values()) - unread.get('a scan with no form field', 0) >= PRY_UNREAD_ERROR_MIN:
+        _set_group_status(PRY_GROUP, 'error', f'{failed_pages} pages and {sum(unread.values())} reports did not read')
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif until == '9999-12-31':
+        _note_source_lag(PRY_GROUP, latest)
+    log.info(f"{PRY_GROUP}: {len(records)} inspections (newest visit {latest or 'n/a'})")
+    return records
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -71095,6 +71502,7 @@ def main():
             (('polkmo', 'bolivarmo'), PLK_GROUP, fetch_polk_mo),
             (('lacledemo', 'lebanonmo'), LCL_GROUP, fetch_laclede_mo),
             (('stonemo', 'kimberlingcity'), STN_GROUP, fetch_stone_mo),
+    (('perrymo', 'perryville'), PRY_GROUP, fetch_perry_mo),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
