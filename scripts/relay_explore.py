@@ -11,9 +11,11 @@ logging.basicConfig(level=logging.INFO, format='%(message)s')
 OUT = 'relay_explore'
 os.makedirs(OUT, exist_ok=True)
 dp._FETCH_DEADLINE = None
-os.environ['BACKFILL_UNTIL_DATE'] = '2026-12-12'
-recs = dp.fetch_fdacs(since_date='2026-12-08', counties=['Orange', 'Miami-Dade', 'Hillsborough', 'Alachua', 'Leon',
-                                                          'Duval', 'Broward', 'Pinellas'])
+os.environ['BACKFILL_UNTIL_DATE'] = '2026-12-10'
+import time
+t0 = time.time()
+recs = dp.fetch_fdacs(since_date='2026-12-09')
+print('seconds', round(time.time() - t0))
 with open(os.path.join(OUT, 'fdacs_records.json'), 'w') as fh:
     json.dump(recs, fh, indent=0)
 with open(os.path.join(OUT, 'summary.txt'), 'w') as fh:

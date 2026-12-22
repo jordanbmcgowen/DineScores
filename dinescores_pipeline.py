@@ -60355,7 +60355,7 @@ FDACS_ROW_RE = re.compile(
 FDACS_VISIT_RE = re.compile(r'Default\.aspx\?id=(\d+)"[^>]*>\d+</a></td><td>([^<]*)</td><td>([^<]*)<')
 FDACS_ADDRESS_RE = re.compile(r'^(.*?),\s*([^,]+?),\s*FL\s*(\d{5})(?:-\d{4})?\s*(?:\(([^)]*?)\s*County\))?\s*$', re.I)
 FDACS_GRADED_RE = re.compile(
-    r'^(?:operating without a valid food permit\s*[-;]\s*)?'
+    r'^(?:(?:operating without a valid food permit|failure to renew food permit)\s*[-;]\s*)?'
     r'(?:met (?:sanitation )?inspection requirements|re-?inspection required|did not meet inspection requirements)'
     r'(?:\s*[-;]\s*check[- ]?back needed)?\s*$', re.I)
 FDACS_PERMIT_VISIT_RE = re.compile(r'minimum construction standards|permit application', re.I)
@@ -60372,6 +60372,7 @@ FDACS_NOTE_DROP_RE = re.compile(
     r'in response to request|request ?#|found to be in violation|impose up to|reporting agreement|'
     r'employee health guidelines|issues? described|re-?inspection (?:visit )?(?:will|required)|stop use|'
     r'\(\d{3}\)\s*\d{3}|\d{3}-\d{3}-\d{4}|@', re.I)
+FDACS_KEEP_CAPS = frozenset({'NE', 'NW', 'SE', 'SW', 'US', 'SR', 'CR', 'FL', 'II', 'III', 'IV'})
 FDACS_ENTITY_OUT_RE = re.compile(r'^vw\s|vending|water (?:store|station|depot)', re.I)
 
 
@@ -60620,9 +60621,13 @@ def _fdacs_place(ent):
     if not shown or not ent['street'] or not ent['city']:
         return None, 'no name or address'
     kind = institution_kind(shown, '', 'FL')
-    return {'name': ACHD_LEGAL_SUFFIX_RE.sub('', shown).strip(), 'street': _dvs_case(ent['street']),
-            'city': _hh_title(ent['city']), 'zip': ent['zip'], 'facility_kind': kind or '',
-            'county': ent['county']}, ''
+    street = ent['street'] if re.search(r'[A-Z]', ent['street']) else ent['street'].title()
+    street = re.sub(r'\b([A-Z]{2,})\b', lambda m: m.group(1) if m.group(1) in FDACS_KEEP_CAPS else m.group(1).title(),
+                    street)
+    city = ent['city'] if re.search(r'[a-z]', ent['city']) and re.search(r'[A-Z]', ent['city']) \
+        else ent['city'].title()
+    return {'name': ACHD_LEGAL_SUFFIX_RE.sub('', shown).strip(), 'street': street,
+            'city': city, 'zip': ent['zip'], 'facility_kind': kind or '', 'county': ent['county']}, ''
 
 
 def _fdacs_record(place, vid, rep):
@@ -60768,7 +60773,7 @@ def fetch_fdacs(since_date=None, limit=None, counties=None):
                             counted=why.startswith('error'))
             continue
         if place is None:
-            skipped[why if not why.startswith('type: ') else 'type: ' + why[6:40]] += 1
+            skipped[why[:80]] += 1
             continue
         for vid, day, rep, rwhy in visits:
             if rwhy.startswith('not graded') or rwhy == 'a scanned report':
