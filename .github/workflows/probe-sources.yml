@@ -61,7 +61,8 @@ on:
         description: >-
           Space-separated URLs to GET from each runner type (with the honest
           DineScores user agent), printing the status and the start of the
-          body. Only the probe job runs these.
+          body, then again through the relay (relay_url, else the live one).
+          Only the probe job runs these.
         default: ''
       relay_url:
         description: >-
@@ -146,6 +147,17 @@ jobs:
               -A 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)' "$u" || echo curl-error)
             echo "== $u: HTTP $code, $(wc -c < url_body.txt) bytes"
             head -c 600 url_body.txt | tr '\n\r' '  ' || true; echo
+            if [ -n "$PORTAL_RELAY_URL" ] && [ -n "$PORTAL_RELAY_TOKEN" ]; then
+              # The same page through the relay (a host must be on its
+              # allowlist; a branch preview's relay_url tries one first).
+              enc=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$u")
+              : > url_body.txt
+              code=$(curl -s -o url_body.txt -w '%{http_code}' --max-time 90 \
+                -A 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)' \
+                -H "X-Relay-Token: $PORTAL_RELAY_TOKEN" "${PORTAL_RELAY_URL}?url=${enc}" || echo curl-error)
+              echo "== via relay $u: HTTP $code, $(wc -c < url_body.txt) bytes"
+              head -c 600 url_body.txt | tr '\n\r' '  ' || true; echo
+            fi
           done
       - name: Probe portals
         if: inputs.urls == ''

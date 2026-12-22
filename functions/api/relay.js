@@ -31,6 +31,12 @@ const ALLOWED_HOSTS = new Set([
   // Oklahoma State Department of Health's inspection search.
   'hhcwebfood.hhcorp.org',
   'www.phin.state.ok.us',
+  // Refuse every connection from a cloud container and from all three
+  // GitHub runner types (probe run 50989267998, 2026-12-22): Columbus Public
+  // Health's food inspections (EnvisionConnect PressAgent, agency COL) and
+  // Public Health Dayton & Montgomery County's inspection site.
+  'pressagent.envisionconnect.com',
+  'inspections.phdmc.org',
 ]);
 
 // The GitHub Actions OIDC issuer and the audience the pipeline asks for
