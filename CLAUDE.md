@@ -265,6 +265,9 @@ Seven counties; routine visits, since 2026-12-22)
 and Champaign-Urbana / Champaign County IL (Champaign, Urbana, Rantoul,
 Savoy, Mahomet; the Public Health District's Tyler self-service portal,
 routine visits with each report PDF, since 2026-12-22)
+and Pittsburgh / Allegheny County PA (Pittsburgh, McKeesport, Monroeville,
+Bethel Park, Carnegie, McKees Rocks, Sewickley; the Health Department's
+report PDFs on Accela, visits since August 2025, since 2026-12-22)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -6304,6 +6307,90 @@ read yet. The ones worth building next:
   1 unread; A 67, B 41, C 12, F 2; 3 Yellow placards. Tests:
   `tests/test_champaign_il.py` (rows in the PDF reader's shape, made-up
   places).
+- **Allegheny County PA (Pittsburgh) files one report PDF per inspection on
+  Accela; the county's High / Medium / Low risk marks are the tiers and its
+  placard caps.** `fetch_allegheny` (`ACHD_`, group 'Allegheny County PA',
+  slugs `allegheny` / `pittsburgh` / `alleghenypa`, Wednesdays, 2026-12-22)
+  reads the Health Department's Accela Citizen Access site
+  (aca-prod.accela.com/ALLEGHENYCO, no robots.txt), where the county moved
+  its food program in August 2025; the PDA's statewide source never covered
+  the county, and before this only placards were public (WPRDC). Like
+  Denver, a permit page asked cold answers a Cloudflare challenge and a
+  session that opened the public search page first is served, so every
+  session starts there and a challenge stops the run as 'blocked' (never
+  retried around; `_dnv_check`). No date filter: a run takes the permit
+  search's own CSV export ('EnvHealth/Food Retail/Food Facility/Permit',
+  13,246 permits on 2026-12-22, all 'Permanent Food Facility Permit'; the
+  search's default date range must be emptied or it keeps three years),
+  opens each permit that can have a report in the window (Active, About to
+  Expire, or any status but Withdrawn whose permit expires on or after the
+  window start; names the Indiana rules leave out are not opened, with a
+  restaurant word keeping 'The Church Brew Works'), lists its attachments
+  (five a page in upload order: a permit with more is sorted newest first
+  by two clicks on the date header and paged back to the window start) and
+  downloads the 'FoodSafety_Inspection_Report_567_[DIT_]<YYYYMMDD>_<HHMMSS>.pdf'
+  files stamped in the window (about 7,300 permits for a history window,
+  an hour a run at `ACHD_WORKERS` 5). A short permit number ('810') answers
+  a list of the permits it starts; the exact one is opened. The migrated
+  'FPREP_<permit>_<MMYYYY>_...' reports of 2020-2025 are Oracle Reports PDFs
+  with ASCII85 streams the shared reader does not read: not read (a history
+  reader of their own is possible). The report: page 1's header (Client ID,
+  Client Name, Address, City, Zip, Inspection Date, Purpose, Category Code,
+  Class; the Inspector is never read) and the county's 33 Food Safety
+  Assessment Categories, each with an X under its status (Diamond, S, NA,
+  NO, V) and, when violated, under one or more risks (High, Med., Low,
+  Imminent), with a totals row per section; page 2 on, the placard
+  (Inspected & Permitted, Follow Up Required, Consumer Alert, Ordered to
+  Close; the Contact, a person, is never read), a block per violated
+  category (typed '*HIGH RISK*' headings over the inspector's '-' bullets,
+  the county's code numbers, its standard Corrective Action, never shipped)
+  and Satisfactory / Exceptional Observations and General Comments. A
+  report is read only when its blocks are exactly the categories marked V
+  and each section's V and risk totals are the marks counted (64 of 66
+  sampled; the other two printed no date and no inspection number, not
+  finished reports); else it is logged, never held. One that does not
+  download holds its day. Scoring (no score published): the county's own
+  risks, High (and Imminent) priority, Medium priority foundation, Low (or a
+  V with no risk, 'Administrative') core, each violated category once per
+  risk it is marked with, 100 - 5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`).
+  The placard caps (the settled placard rule): Consumer Alert 79 (high or
+  medium risk violations remaining or recurring, ten days to correct),
+  Ordered to Close 65 unless the report names a fire or building work and
+  no pest or sewage (`CCEH_NOT_HEALTH_RE`); Follow Up Required caps nothing.
+  Comprehensive inspections ship graded, and any visit that posts a
+  Consumer Alert or closes the place (the closure usually comes on the
+  re-inspection ten days after an alert). A green re-inspection within
+  `CCEH_STILL_CLOSED_DAYS` of a closure is the `cleared_to_reopen`
+  follow-up; a green re-inspection with nothing marked V is the
+  `violations_corrected` follow-up (both link the permit search:
+  `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js, `SEARCH_PAGES`);
+  other re-inspections, complaint, service request, consultation, change of
+  ownership and pre-operational visits ship nothing. A line is '<category>:
+  <bullet>' ('>' sub-points join it, a leading county code number is cut,
+  "Repeat violation." for '*REPEAT VIOLATION*') at the risk heading it sits
+  under; a violated category with no bullet ships its title (pest and sewage
+  in the registered wording). People become 'staff' and a clause giving a
+  phone or e-mail goes (`_achd_words`). The observation sections ship as
+  inspector's notes without the placard instructions and the department's
+  demands ('must', 'shall', 'Remove all mice ...', which would otherwise
+  read as a pest finding). Scope: the header's Class must be 3 or 4 (the
+  county's classes 1 and 2 handle packaged food only); pool snack bars and
+  the like go by category; 'Child Food Service' ships as child care unless
+  the name is a library, park or church site (summer meals), 'Hospitals,
+  Other Institutions' as a hospital or care home by name, else nothing;
+  school kitchens ship tagged. The place is the permit's own name and
+  address (the export's 'street TOWN PA zip' cut at the report's City),
+  which every report of the permit shares (a report can type the address
+  another way: 'E Warrington' / 'Warrington', '5102 Baum' / '5102 Baum
+  Blvd'), with the county's suffix abbreviations spelled out (AV Ave, BO
+  Blvd, HI Hwy, PI Pike, WA Way, VI Vlg; `_achd_street`). The town is the
+  postal City, never the Municipality. `metro` 'Pittsburgh', no point
+  (geocoded). Every run re-reads `ACHD_REREAD_DAYS` (30) of report stamps;
+  history from `ACHD_HISTORY_START` (2025-08-01). Sample (66 reports: 70
+  random permits plus five reports the county posts on its alerts page,
+  2025-08 to 2026-12): 38 shipped, A 19, B 8, C 8, F 3 (two by score, one
+  closure), four Consumer Alerts; 10 from packaged-food-only permits. Tests:
+  `tests/test_allegheny.py` (rows in the PDF reader's shape, made-up places).
 - **Grundy County MO (Trenton) publishes a Google Doc per establishment;
   a critical paragraph is priority, a non-critical one core.**
   `fetch_grundy_mo` (`GRU_`, group 'Grundy County MO', slugs `grundymo` /
