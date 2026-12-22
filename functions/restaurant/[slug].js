@@ -635,7 +635,7 @@ ${officialButton}</div>
 ${townComparison(town, { city, score, grade })}
 ${sourceNote(row) ? `<p class="mut">${esc(sourceNote(row))}</p>
 ` : ''}</div>
-<h2 id="findings">${reopened ? 'Latest inspection: cleared to reopen' : 'Violations at the last scored inspection'}</h2>
+<h2 id="findings">${reopened ? 'Latest inspection: cleared to reopen' : 'What the inspector found at the last scored inspection'}</h2>
 ${violations}
 ${notesSection}
 ${closuresLink}
