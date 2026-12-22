@@ -1,0 +1,12 @@
+<!-- @dsCard group="Restaurant card" height=460 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>CardHeader</title></head>
+<body>
+<div id="root" class="ds-stage ds-stage--col" style="max-width:576px"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment, null, h(D.CardHeader, { grade: 'A', name: 'Lakeside Noodle House', address: '1812 Greenville Ave, Dallas 75206', meta: 'Last scored Dec 3, 2026 · 4 inspections on file' }), h(D.CardHeader, { grade: 'C', name: 'Maple Street Bakery', tags: ['School', 'Reopened Nov 18'], buttons: false, address: '402 Maple St, Plano 75074', meta: 'Last scored Nov 18, 2026 · 7 inspections on file' })));
+</script>
+</body>
+</html>

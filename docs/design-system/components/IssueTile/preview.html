@@ -1,0 +1,12 @@
+<!-- @dsCard group="Restaurant card" height=260 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>IssueTile</title></head>
+<body>
+<div id="root" class="ds-stage ds-stage--col" style="max-width:576px"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(D.Panel, null, h('div', { className: 'ds-issue-grid' }, ['pests','temp','hygiene','equipment','docs'].map(function (t) { return h(D.IssueTile, { key: t, type: t }); }))));
+</script>
+</body>
+</html>

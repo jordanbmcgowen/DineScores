@@ -1,0 +1,12 @@
+<!-- @dsCard group="Findings" height=230 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>VisitBars</title></head>
+<body>
+<div id="root" class="ds-stage ds-stage--col" style="max-width:576px"></div>
+<script>
+  var D = window.DineScores, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(D.Panel, { title: 'What they found', aside: 'Improving' }, h(D.VisitBars, { visits: [{ date: '2025-03-11', grade: 'C' }, { date: '2025-06-02', grade: 'B' }, { date: '2025-10-21', grade: 'F' }, { date: '2026-02-09', grade: 'B' }, { date: '2026-06-30', grade: 'A' }, { date: '2026-12-03', grade: 'A' }] })));
+</script>
+</body>
+</html>
