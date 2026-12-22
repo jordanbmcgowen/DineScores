@@ -949,7 +949,23 @@ Cloudflare Pages builds on deploy, serves public/
   tables are made by the same seed and by the functions if missing. Events:
   `follow_open`, `follow_restaurant` (via card / restaurant_page, status),
   never the e-mail. `/privacy/#alerts` describes it. Tests: `node
-  tests/test_alerts.mjs`.
+  tests/test_alerts.mjs`. **Area alerts** (owner's ask, the same day: "any
+  location within a specified radius of an address"): "Weekly alerts
+  near an address" on the closures pages (`areaFormHtml`) posts
+  an address, half a mile / 1 / 3 miles and an e-mail to
+  `/api/alerts/area`; the address goes once to the Census geocoder
+  (`geocodeAddress`) and only the point rounded to three decimals (about a
+  block), the radius and the town are stored (`alert_areas`), never the
+  address. Same address row, token, confirmation, stop and caps as the
+  grade alerts; at most `MAX_AREAS` (5) an address. Once confirmed, each
+  area is due weekly (`AREA_DUE_MS` 6.5 days; the first one at the next run,
+  covering the week before): the dispatch reads the low visits that came in
+  since (`recent_lows` through `idx_recent_lows_added`, one read a call) and
+  sends one e-mail per address with every area that has something; a quiet
+  week sends nothing and moves on (`functions/_lib/alert_areas.js`). The
+  index and table came with `data/d1_seed_2026-12-22_z_area_alerts.sql.gz`.
+  Events `area_alert_open`, `area_alert` (via, status, radius). Tests: `node
+  tests/test_alert_areas.mjs`.
 - **Pipeline**: one file, `dinescores_pipeline.py`. One `fetch_<city>()`
   per source (Socrata, ArcGIS, state portals, SNHD, MyHealthDepartment
   scraper for DFW). Seattle/King County is Socrata dataset `r878-4sxa`

@@ -9,6 +9,7 @@
  */
 import { allowedRepo, verifyGithubToken } from '../../_lib/github_oidc.js';
 import { dispatchAlerts, withTables } from '../../_lib/alerts.js';
+import { dispatchAreas } from '../../_lib/alert_areas.js';
 
 export const ALERTS_AUDIENCE = 'dinescores-alerts';
 
@@ -36,6 +37,15 @@ export async function onRequest({ request, env }) {
   if (!env.DB) return json(503, { error: 'no database' });
   try {
     const counts = await withTables(env.DB, () => dispatchAlerts(env, env.DB));
+    // the weekly area e-mails; a failure there never loses the grade alerts' counts
+    try {
+      Object.assign(counts, await dispatchAreas(env, env.DB));
+      counts.remaining += counts.area_remaining;
+      counts.capped = counts.capped || counts.area_capped;
+    } catch (e) {
+      console.error('area dispatch failed:', String(e && e.message || e).split('\n')[0].slice(0, 200));
+      counts.area_error = true;
+    }
     return json(200, counts);
   } catch (e) {
     console.error('alert dispatch failed:', String(e && e.message || e).split('\n')[0].slice(0, 200));

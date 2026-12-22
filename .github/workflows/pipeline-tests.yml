@@ -44,4 +44,5 @@ jobs:
       - run: node tests/test_contact.mjs
       - run: node tests/test_closures.mjs
       - run: node tests/test_alerts.mjs
+      - run: node tests/test_alert_areas.mjs
       - run: python -m py_compile dinescores_pipeline.py jev_reader.py
