@@ -59645,6 +59645,152 @@ def fetch_yourfoodsafety(since_date=None, limit=None, counties=None):
     return results
 
 
+# ─── FARMINGTON VALLEY HEALTH DISTRICT CT (ratings by town) ─────────────────
+# Connecticut's local health districts post little online (see the dead-ends
+# list): the Farmington Valley Health District (Avon, Barkhamsted, Canton,
+# Colebrook, East Granby, Farmington, Granby, Hartland, New Hartford,
+# Simsbury; Canton office) posts a page per town (fvhd.org/environmental-
+# health/food/food-ratings/<town>/, robots.txt allows it) listing each food
+# service establishment with its street, its current rating and date and
+# the ratings before it ('History'), under the rating system the district
+# adopted in 2025 (A Excellent, B Good, C Fair, U Unsatisfactory; a rating
+# is given with each inspection, whether violations were corrected on site
+# or not, from the violations likely to cause illness, repeats and the
+# inspection history). Built 2026-12-22. No score or finding is published:
+# a rating ships as the middle of its band (A 95, B 85, C 75, U 65; the
+# settled rule for letter-only sources such as Mohave County's, Rockwall's
+# and Longview's), `original_score` None, `results` 'Rating <letter>'. The
+# pages are typed by hand ('Current Rating: A – 9/9/2026', 'A– 3/3/26', the
+# dash or the year left out, tags splitting the date): a paragraph is read
+# once its tags are stripped, and a date that does not read is counted and
+# skipped. The pre-2025 archive pages use the old system and are not read.
+# The town is the page's (the street carries none); no ZIP (geocoded).
+# Camps and seasonal stands go by name, schools and care homes ship tagged.
+# Every run reads the ten pages whole and ships the ratings dated in the
+# window, never later than `FVHD_REREAD_DAYS` (120) ago (the district adds
+# ratings on a rolling basis), from `FVHD_HISTORY_START` (2025-01-01);
+# nothing is held. `metro` 'Hartford'.
+FVHD_GROUP = 'Farmington Valley Health District CT'
+FVHD_SOURCE = 'Farmington Valley Health District (CT)'
+FVHD_BASE = 'https://fvhd.org/environmental-health/food/food-ratings/'
+FVHD_TOWNS = {
+    'avon': 'Avon', 'barkhamsted': 'Barkhamsted', 'canton': 'Canton', 'colebrook': 'Colebrook',
+    'east-granby': 'East Granby', 'farmington': 'Farmington', 'granby': 'Granby', 'hartland': 'Hartland',
+    'new-hartford': 'New Hartford', 'simsbury': 'Simsbury',
+}
+FVHD_RATING_SCORE = {'A': 95, 'B': 85, 'C': 75, 'U': 65}
+FVHD_HISTORY_START = '2025-01-01'
+FVHD_REREAD_DAYS = 120
+FVHD_DELAY = 1.0
+FVHD_MIN_PLACES = 300
+FVHD_RATING_RE = re.compile(r'^(?:current\s+rating\s*:?\s*)?([ABCU])\s*[–—-]?\s*(\d{1,2})/(\d{1,2})/(\d{2,4})\b',
+                            re.I)
+FVHD_EXCLUDED_NAME_RE = re.compile(r'\bcamps?\b|\bfair\b|concession|snack shack|farmers?\s+market|food truck', re.I)
+
+
+def _fvhd_items(page):
+    """[(name, street, [(letter, day)])] of one town page."""
+    out = []
+    for item in re.split(r'<div[^>]+class="accordion-item"', page)[1:]:
+        m = re.search(r'class="accordion-title[^"]*"[^>]*>.*?<span>(.*?)</span>', item, re.S)
+        if not m:
+            continue
+        name = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', m.group(1))).split())
+        street, ratings, bad = '', [], 0
+        for para in re.findall(r'<p[^>]*>(.*?)</p>', item, re.S):
+            text = ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', '', para)).split())
+            if not text or text.lower() == 'history':
+                continue
+            r = FVHD_RATING_RE.match(text)
+            if r:
+                year = int(r.group(4))
+                year = year + 2000 if year < 100 else year
+                try:
+                    day = datetime(year, int(r.group(2)), int(r.group(3))).strftime('%Y-%m-%d')
+                except ValueError:
+                    bad += 1
+                    continue
+                ratings.append((r.group(1).upper(), day))
+            elif re.match(r'^(?:current\s+rating|[ABCU]\s*[–—-])', text, re.I):
+                bad += 1
+            elif not street:
+                # a street, or a mall or store a counter sits in
+                street = text
+        out.append((name, street, ratings, bad))
+    return out
+
+
+def fetch_fvhd(since_date=None, limit=None):
+    """
+    Fetch the Farmington Valley Health District's ratings (see the section
+    notes). Window: since_date, never later than FVHD_REREAD_DAYS ago; no
+    since from FVHD_HISTORY_START.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    start = FVHD_HISTORY_START
+    if since_date:
+        start = max(FVHD_HISTORY_START,
+                    min(str(since_date)[:10], (now - timedelta(days=FVHD_REREAD_DAYS)).strftime(fmt)))
+    end = min(_backfill_until('FVHD') or now.strftime(fmt), now.strftime(fmt))
+    s = requests.Session()
+    s.headers['User-Agent'] = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+    results, skipped, places, failed = [], collections_Counter(), 0, []
+    for slug, town in FVHD_TOWNS.items():
+        url = FVHD_BASE + slug + '/'
+        try:
+            time.sleep(FVHD_DELAY)
+            r = s.get(url, timeout=60)
+        except requests.RequestException as e:
+            failed.append(f'{slug}: {type(e).__name__}')
+            continue
+        if r.status_code in (401, 403, 429):
+            _set_group_status(FVHD_GROUP, 'blocked', f'{slug}: HTTP {r.status_code}')
+            return []
+        if r.status_code != 200 or 'accordion-item' not in r.text:
+            failed.append(f'{slug}: HTTP {r.status_code}')
+            continue
+        for name, street, ratings, bad in _fvhd_items(r.text):
+            places += 1
+            skipped['a rating whose date does not read'] += bad
+            name = ' '.join(name.split()).strip(' *')
+            if not name or not street or street.lower() in ('mobile', 'mobile unit'):
+                skipped['no name or street, or a mobile unit'] += 1
+                continue
+            kind = institution_kind(name, '', 'CT')
+            if not kind and (FVHD_EXCLUDED_NAME_RE.search(name) or _achd_name_out(name)):
+                skipped['a camp, stand, store or hall by name'] += 1
+                continue
+            for letter, day in sorted(set(ratings)):
+                if not (start <= day <= end):
+                    continue
+                results.append({
+                    'name': name, 'address': street, 'city': town, 'state': 'CT', 'zip': '',
+                    'latitude': None, 'longitude': None, 'inspection_date': day, 'original_score': None,
+                    'risk_score': FVHD_RATING_SCORE[letter], 'priority_violations': 0,
+                    'priority_foundation_violations': 0, 'core_violations': 0, 'total_violations': 0,
+                    'violations': [], 'inspection_type': 'Inspection', 'results': f'Rating {letter}',
+                    'source': FVHD_SOURCE, 'source_url': url,
+                    'source_id': 'fvhd_' + hashlib.sha1(f'{slug}|{name}|{street}|{day}'.lower().encode())
+                    .hexdigest()[:16],
+                    'metro': 'Hartford', 'facility_kind': kind or '',
+                })
+    if failed:
+        _set_group_status(FVHD_GROUP, 'error', f"{len(failed)} town pages not read ({failed[0]})")
+        _hold_window_start(FVHD_SOURCE, start, counted=True, key='pages')
+    elif places < FVHD_MIN_PLACES:
+        raise RuntimeError(f'{FVHD_GROUP}: {places} places on the ten town pages; the pages changed')
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest = max((r['inspection_date'] for r in results), default='')
+    if not failed:
+        _note_source_lag(FVHD_GROUP, newest)
+    log.info(f"{FVHD_GROUP}: {places} places, {len(results)} ratings (newest {newest or 'none'}); "
+             f"left out {dict(skipped)}")
+    return results
+
+
 # ─── SAVE TO JSON (for embedding in app as fallback) ─────────────────────────
 
 # ─── JEFFERSON COUNTY CO (Jeffco Public Health's citizen portal) ─────────────
@@ -74736,6 +74882,7 @@ def main():
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh'),
              YFS_GROUP, fetch_yourfoodsafety),
+            (('fvhd', 'farmingtonvalley', 'farmingtonct', 'simsbury', 'avonct'), FVHD_GROUP, fetch_fvhd),
             (('universitypark', 'universityparktx'), UP_GROUP, fetch_university_park),
             (('bellcounty', 'killeen', 'temple'), BELL_GROUP, fetch_bell_county),
             (('victoriacounty', 'victoriatx'), VIC_GROUP, fetch_victoria_county),
