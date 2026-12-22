@@ -38,36 +38,35 @@ def fields(html):
 
 
 BASE = 'https://foodpermit.fdacs.gov/Reports/SearchFoodEntity.aspx'
-try:
-    r = keep('fdacs_get.html', S.get(BASE, timeout=90))
+ROOT = 'https://foodpermit.fdacs.gov/'
+HDR = {'Referer': BASE, 'Origin': 'https://foodpermit.fdacs.gov'}
+
+
+def search(county_text, d1, d2, name):
+    r = S.get(BASE, timeout=90)
     form = fields(r.text)
+    opt = re.findall(r'<option[^>]*value="([^"]*)"[^>]*>\s*' + re.escape(county_text) + r'\s*<', r.text)
     form.update({'ctl00$cphMain$txtName': '', 'ctl00$cphMain$txtNumber': '', 'ctl00$cphMain$txtAddress': '',
-                 'ctl00$cphMain$txtCity': '', 'ctl00$cphMain$ddlCounty': 'Alachua', 'ctl00$cphMain$txtZipCode': '',
-                 'ctl00$cphMain$txtFromDate': '12/01/2026', 'ctl00$cphMain$txtToDate': '12/15/2026',
+                 'ctl00$cphMain$txtCity': '', 'ctl00$cphMain$ddlCounty': opt[0] if opt else '',
+                 'ctl00$cphMain$txtZipCode': '', 'ctl00$cphMain$txtFromDate': d1, 'ctl00$cphMain$txtToDate': d2,
                  'ctl00$cphMain$btnSearch': 'Search'})
-    opts = re.findall(r'<option[^>]*value="([^"]*)"[^>]*>\s*Alachua', r.text)
-    if opts:
-        form['ctl00$cphMain$ddlCounty'] = opts[0]
-    r2 = keep('fdacs_results.html', S.post(BASE, data=form, timeout=120,
-                                           headers={'Referer': BASE, 'Origin': 'https://foodpermit.fdacs.gov'}),
-              f'county={form["ctl00$cphMain$ddlCounty"]}')
-    links = re.findall(r'href="([^"]+)"', r2.text)
-    keep_links = [l for l in links if re.search(r'Report|Inspection|aspx\?', l, re.I)][:20]
-    print('links', keep_links, flush=True)
-    SUMMARY.append('links ' + ' | '.join(keep_links))
-    for i, l in enumerate([l for l in keep_links if 'javascript' not in l][:3]):
-        url = l.replace('&amp;', '&')
-        if not url.startswith('http'):
-            url = 'https://foodpermit.fdacs.gov/Reports/' + url.lstrip('./')
-        keep(f'fdacs_detail_{i}.html', S.get(url, timeout=120))
-    posts = re.findall(r"__doPostBack\(&#39;([^&]+)&#39;,&#39;([^&]*)&#39;\)", r2.text)[:6]
-    SUMMARY.append('postbacks ' + repr(posts))
-    if posts:
-        form2 = fields(r2.text)
-        form2.update({'__EVENTTARGET': posts[0][0], '__EVENTARGUMENT': posts[0][1]})
-        keep('fdacs_postback0.html', S.post(BASE, data=form2, timeout=120,
-                                            headers={'Referer': BASE, 'Origin': 'https://foodpermit.fdacs.gov'}),
-             f'target={posts[0]}')
+    return keep(name, S.post(BASE, data=form, timeout=180, headers=HDR), f'{county_text} {d1}-{d2}')
+
+
+try:
+    r = search('Alachua', '10/01/2026', '12/15/2026', 'fdacs_alachua_q4.html')
+    ids = re.findall(r'VisitList\.aspx\?id=(\d+)', r.text)
+    SUMMARY.append(f'alachua q4 rows {len(ids)} pager {re.findall(r"Page\$\w+", r.text)[:8]}')
+    r = search('Miami-Dade', '12/01/2026', '12/02/2026', 'fdacs_dade_2d.html')
+    SUMMARY.append(f'dade 2 days rows {len(re.findall(r"VisitList", r.text))}')
+    for i, fid in enumerate(ids[:2]):
+        v = keep(f'fdacs_visits_{fid}.html', S.get(ROOT + 'Visit/VisitList.aspx?id=' + fid, timeout=120, headers=HDR))
+        links = [l.replace('&amp;', '&') for l in re.findall(r'href="([^"]+)"', v.text)
+                 if re.search(r'Visit|Report|Inspection', l) and 'javascript' not in l]
+        SUMMARY.append(f'visit links {fid}: ' + ' | '.join(links[:12]))
+        for j, l in enumerate(links[:2]):
+            url = l if l.startswith('http') else ROOT + re.sub(r'^(\.\./|\./|/)+', '', l) if l.startswith(('../', '/')) else ROOT + 'Visit/' + l
+            keep(f'fdacs_report_{fid}_{j}.html', S.get(url, timeout=120, headers=HDR), url)
 except Exception as e:
     SUMMARY.append(f'error {type(e).__name__} {str(e)[:200]}')
     print(SUMMARY[-1])
