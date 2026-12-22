@@ -2,6 +2,7 @@
 
 Runs in probe-sources.yml's relay-explore job (branch only, never merged).
 Each response is saved under relay_explore/ with a summary line."""
+import html
 import os
 import re
 import sys
@@ -53,26 +54,40 @@ def search(county_text, d1, d2, name):
     return keep(name, S.post(BASE, data=form, timeout=180, headers=HDR), f'{county_text} {d1}-{d2}')
 
 
+import collections
 try:
     VR = ROOT + 'Visit/Default.aspx?id='
-    for vid in ('99997182344451', '99997182332237', '99997182324622', '99997182344406'):
-        keep(f'fdacs_report_{vid}.html', S.get(VR + vid, timeout=120, headers=HDR))
-    r = search('Alachua', '10/01/2026', '12/15/2026', 'fdacs_alachua_q4.html')
-    form = fields(r.text)
-    form.update({'__EVENTTARGET': 'ctl00$cphMain$gvFoodEntity', '__EVENTARGUMENT': 'Page$2'})
-    for k in list(form):
-        if k.endswith('btnSearch'):
-            form.pop(k)
-    r2 = keep('fdacs_alachua_p2.html', S.post(BASE, data=form, timeout=180, headers=HDR), 'page 2')
-    SUMMARY.append(f"page2 rows {len(re.findall(r'VisitList', r2.text))} first {re.findall(r'VisitList[^>]*>([^<]*)', r2.text)[:2]}")
-    r = search('Orange', '12/01/2026', '12/15/2026', 'fdacs_orange.html')
-    total = re.findall(r'VisitList', r.text)
-    pages = re.findall(r'Page[$](\w+)', r.text)
-    SUMMARY.append(f'orange 15 days rows {len(total)} pages {pages}')
-    r = search('Orange', '', '', 'fdacs_orange_nodate.html')
-    nd_rows = len(re.findall(r'VisitList', r.text))
-    nd_pages = re.findall(r'Page[$](\w+)', r.text)[-3:]
-    SUMMARY.append(f'orange no date rows {nd_rows} pages {nd_pages}')
+    r0 = S.get(BASE, timeout=90)
+    form0 = fields(r0.text)
+    counties = dict((html.unescape(t).strip(), v) for v, t in re.findall(r'<option[^>]*value="([^"]*)"[^>]*>([^<]+)<', r0.text))
+    SUMMARY.append(f'counties {len(counties)}')
+    entities = {}
+    for county, day in (('Miami-Dade', '12/09/2026'), ('Broward', '12/09/2026'), ('Orange', '12/10/2026'),
+                        ('Hillsborough', '12/08/2026'), ('Palm Beach', '12/03/2026'), ('Duval', '12/02/2026'),
+                        ('Pinellas', '11/18/2026'), ('Leon', '12/01/2026')):
+        f = dict(form0)
+        f.update({'ctl00$cphMain$txtName': '', 'ctl00$cphMain$txtNumber': '', 'ctl00$cphMain$txtAddress': '',
+                  'ctl00$cphMain$txtCity': '', 'ctl00$cphMain$ddlCounty': counties.get(county, ''),
+                  'ctl00$cphMain$txtZipCode': '', 'ctl00$cphMain$txtFromDate': day, 'ctl00$cphMain$txtToDate': day,
+                  'ctl00$cphMain$btnSearch': 'Search'})
+        rr = keep(f'fdacs_s_{county}.html', S.post(BASE, data=f, timeout=180, headers=HDR), f'{county} {day}')
+        rows = re.findall(r'VisitList\.aspx\?id=(\d+)">([^<]*)</a></td><td>(\d+)</td>.*?lblRating">([^<]*)<.*?lblinspectionDate">([^<]*)<', rr.text, re.S)
+        pager = re.findall(r'Page[$](\w+)', rr.text)
+        SUMMARY.append(f'{county} {day}: {len(rows)} rows, pager {pager[:4]}, dates {sorted(set(x[4] for x in rows))[:6]}')
+        for x in rows:
+            entities.setdefault(x[0], (county, day) + x)
+    types = collections.Counter()
+    picked = 0
+    for eid, info in list(entities.items())[:40]:
+        v = keep(f'fdacs_v_{eid}.html', S.get(ROOT + 'Visit/VisitList.aspx?id=' + eid, timeout=120, headers=HDR))
+        t = re.search(r'FE Type[^:]*:\s*(?:</[^>]+>\s*)*(?:<[^>]+>\s*)*([^<]+)', v.text)
+        types[t.group(1).strip() if t else '?'] += 1
+        for vid, vday, summ in re.findall(r'Default\.aspx\?id=(\d+)"[^>]*>\d+</a></td><td>([^<]*)</td><td>([^<]*)<', v.text)[:2]:
+            if 'Focused' in summ or picked >= 24:
+                continue
+            picked += 1
+            keep(f'fdacs_r_{vid}.pdf', S.get(VR + vid, timeout=120, headers=HDR), f'{eid} {vday} {summ}')
+    SUMMARY.append('types ' + repr(types.most_common()))
 except Exception as e:
     SUMMARY.append(f'error {type(e).__name__} {str(e)[:200]}')
     print(SUMMARY[-1])
