@@ -2034,9 +2034,12 @@ read yet. The ones worth building next:
   visits are graded as before. Rechecks stored before were taken out with
   `scripts/hawaii_followups.py` (a history export plus the probe's
   `mhd_row_ids` list of every row's purpose: a report stored before
-  2026-12-08 does not name its purpose in its type); a place whose only
-  stored visit is a recheck is left until its history is loaded and the
-  script is run again. Tests: `tests/test_hawaii_followups.py`,
+  2026-12-08 does not name its purpose in its type;
+  `data/d1_seed_2026-12-22_hawaii_followups.sql.gz`: 804 rechecks at 599
+  places, 645 "Corrected" events and 5 reopenings; letters of the 2,415
+  stored places A 2,284 to 1,929, B 80 to 25, C 33 to 412, F 18 to 49); a
+  place whose only stored visit is a recheck (65) is left until its
+  history is loaded and the script is run again. Tests: `tests/test_hawaii_followups.py`,
   `tests/test_hawaii_followups_cleanup.py`. Placer County's rechecks are
   not changed yet.
 - **NYC places split when the city re-spells them.** The id hashes name and

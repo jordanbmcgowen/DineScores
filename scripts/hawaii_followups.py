@@ -216,8 +216,12 @@ def clean_data_js(content, p):
         if nb:
             rec['d'], rec['rs'], rec['os'] = nb['inspection_date'], nb['risk_score'], nb['original_score']
             rec['inf'] = list(nb['infractions'])
-            rec['vs'] = [dict(s) for s in nb['summaries']]
-            rec.pop('url', None)
+            # data.js keeps summaries and links within a byte budget: a
+            # record that had none gets none (the file sits at its cap)
+            if 'vs' in rec:
+                rec['vs'] = [dict(s) for s in nb['summaries']]
+            if 'url' in rec:
+                rec['url'] = URL.format(str(m['kept'][0].get('source_id') or '').strip())
         h = [list(e) for e in m['history']][:dp.MAX_HISTORY]
         rec['h'] = h or [[rec.get('d', ''), rec.get('rs', 0)]]
         rec['ic'] = max(1, len(m['kept']))
