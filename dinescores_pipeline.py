@@ -66714,6 +66714,533 @@ def fetch_floyd_in(since_date=None, limit=None):
     return results
 
 
+# ─── MORGAN COUNTY IN (Martinsville; Inspect2Go, one report PDF per visit)
+#
+# The Health Department's Inspect2Go public portal (morgan.inspect2go33.com,
+# no robots.txt, no session): POST /PublicPortal/AutoComplete with an empty
+# prefix lists every establishment as '<name>_<street>, <town>, IN, <zip>'
+# with its id, GET /PublicPortal/GetAll/<id>?formId=1 its visits (inspection
+# id, date and time, purpose) and GenerateFoodInspectionpdf?id=<inspection>
+# the report, Indiana's 410 IAC 7-26 form drawn by the vendor: page 1 the
+# header and the grid (risk factor items 1-29 each a coloured box: green IN,
+# red OUT, grey N/A, blue N/O; items 30-58 an X when out), then
+# "OBSERVATIONS AND CORRECTIVE ACTIONS" (an item number, the inspector's
+# words, a completed-by date) and a Final Comment. No tier and no score are
+# printed. The header's permit holder and telephone and the signature rows
+# (person in charge, inspector) are never read; the report is read only from
+# its Date and Purpose labels, its grid and the observation and comment rows.
+MGN_GROUP = 'Morgan County IN'
+MGN_SOURCE = 'Morgan County Health Department (IN)'
+MGN_METRO = ''
+MGN_SITE = 'https://morgan.inspect2go33.com'
+MGN_LIST_URL = MGN_SITE + '/PublicPortal/AutoComplete'
+MGN_VISITS_URL = MGN_SITE + '/PublicPortal/GetAll/{id}?formId=1'
+MGN_REPORT_URL = MGN_SITE + '/PublicPortal/GenerateFoodInspectionpdf?id={id}'
+MGN_HISTORY_START = '2026-01-01'           # the portal's first visits (January 2026)
+MGN_REREAD_DAYS = 45
+MGN_TEST_WINDOW_DAYS = 90
+MGN_TEST_PLACES = 25
+MGN_WORKERS = 2
+MGN_DELAY = 1.0
+MGN_TIMEOUT = 90
+MGN_TRIES = 3
+MGN_MIN_LISTED = 200                       # 275 establishments on 2026-12-22
+MGN_OUTAGE_MIN = 12
+MGN_UNREAD_ERROR_MIN = 20
+MGN_LABEL_X = 860.0                        # right of this, an observation's completed-by date
+MGN_ITEM_X = 60.0                          # an observation's item number sits left of this
+MGN_GRID_COLOURS = {(0.0, 0.5, 0.0): 'IN', (1.0, 0.0, 0.0): 'OUT', (0.5, 0.5, 0.5): 'N/A', (0.0, 0.0, 1.0): 'N/O'}
+MGN_GRID_LABEL_RE = re.compile(r'(\d{1,2})\s*IN\s+OUT\s+NA\s+NO')
+MGN_TOKEN_RE = re.compile(rb'\((?:\\.|[^\\)])*\)|<<|>>|<[0-9A-Fa-f\s]*>|-?\d*\.?\d+|/[^\s/\[\]()<>{}]+|'
+                          rb'[A-Za-z*\'"]+|\[|\]')
+MGN_TOWN_FIX = {'mooresivlle': 'Mooresville', 'martinvsille': 'Martinsville'}
+MGN_SKIP_ROW_RE = re.compile(r'^(?:RETAIL FOOD ESTABLISHMENT|State Form|INDIANA DEPARTMENT|DIVISION$|License/Permit|'
+                             r'Date:|Establishment:|Address:|City/State|Zip Code|Item$|Comments$|Completed by$|'
+                             r'Number$|Follow Up|OBSERVATIONS AND CORRECTIVE|Page \d)')
+MGN_SIGNATURE_RE = re.compile(r'^(?:Person In Charge|Inspector|Signature|Received By)\b', re.I)
+MGN_NO_FINDING_RE = re.compile(r'^No violations? (?:noted|observed|found)\b.*\.?$', re.I)
+MGN_PURPOSES = (('follow', 'followup'), ('reinspect', 'followup'), ('complaint', 'a complaint visit'),
+                ('preop', 'a pre-operational visit'), ('routine', 'routine'), ('other', 'another kind of visit'))
+MGN_COMPANY_RE = re.compile(r'\b(?:L\.?L\.?C|Inc|Corp(?:oration)?|Enterprises?|Holdings|Co)\.?\s*$', re.I)
+MGN_DBA_RE = re.compile(r'^(.*?)\s*[,(]?\s*\bd\s*/?\s*b\s*/?\s*a\b\s*:?\s*(.*?)\)?\s*$', re.I)
+MGN_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:pool|aquatic|campground|futbol|soccer|boys\s*&\s*girls\s+club|churches\s+in\s+mission|'
+    r'eagles|lodge\s+#?\d|moose|elks|test\b.*inspect2go|fair\s*grounds?|concessions?)\b', re.I)
+MGN_KEEP_NAME_RE = re.compile(r"\bchurch'?s\s+(?:texas\s+)?chicken\b", re.I)
+MGN_KINDS = {'bellintermediateacademy': 'school', 'millersmerrymanor': 'care', 'asenior retreat': 'care',
+             'aseniorretreat': 'care'}
+MGN_PLAIN_WORDS = HNDR_PLAIN_WORDS | frozenset(
+    'morgan martinsville mooresville monrovia morgantown paragon brooklyn camby stilesville eminence gosport '
+    'quincy mchd idoh ensure provide keep store discard clean label policy procedure procedures vomit diarrhea '
+    'employee health hygiene kit signage handsinks food code assure left copy new information will email invoice '
+    'plumbing services roof repairs ceiling tile replacement cold line hot holding unit'.split())
+
+
+class _MgnUnread(RuntimeError):
+    """A list, a visit list or a report that did not answer, or does not read."""
+
+
+class _MgnBlocked(RuntimeError):
+    """The site refused the request (401 / 403, a challenge page)."""
+
+
+_MGN_LOCAL = threading.local()
+
+
+def _mgn_get(url, kind='json', data=None):
+    """A JSON answer (`kind` 'json') or a PDF's bytes ('pdf'). POSTs `data`
+    when given. _MgnBlocked on a refusal; _MgnUnread once the tries are spent."""
+    session = getattr(_MGN_LOCAL, 'session', None)
+    if session is None:
+        session = _MGN_LOCAL.session = requests.Session()
+        session.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    last = ''
+    for attempt in range(1, MGN_TRIES + 1):
+        r = None
+        try:
+            if data is not None:
+                r = session.post(url, data=data, timeout=MGN_TIMEOUT)
+            else:
+                r = session.get(url, timeout=MGN_TIMEOUT)
+        except requests.exceptions.SSLError as e:
+            raise _MgnUnread(f'TLS verification failed: {e}')
+        except requests.RequestException as e:
+            last = type(e).__name__
+        if r is not None:
+            if r.status_code in (401, 403):
+                raise _MgnBlocked(f'HTTP {r.status_code}')
+            if r.status_code == 200 and kind == 'pdf' and r.content[:5] == b'%PDF-':
+                time.sleep(MGN_DELAY)
+                return r.content
+            if r.status_code == 200 and kind == 'json':
+                try:
+                    out = r.json()
+                except ValueError:
+                    out = None
+                if isinstance(out, dict):
+                    time.sleep(MGN_DELAY)
+                    return out
+            head = r.text[:20000] if r.content[:5] != b'%PDF-' else ''
+            if r.status_code < 500 and (PNL_CHALLENGE_RE.search(head) or DNV_CHALLENGE_RE.search(head)):
+                raise _MgnBlocked('a challenge page')
+            last = f'HTTP {r.status_code}' + ('' if r.status_code != 200 else ', not the document asked for')
+            if r.status_code != 200 and r.status_code not in DFW_HOLE_RETRY_STATUSES:
+                break
+        if attempt < MGN_TRIES and not _past_deadline():
+            time.sleep(3 * attempt)
+    raise _MgnUnread(last or 'no answer')
+
+
+def _mgn_listing(label):
+    """(name, street, town, zip) of an AutoComplete label, or None."""
+    label = ' '.join(html_lib.unescape(str(label or '')).replace('\xa0', ' ').split())
+    name, sep, rest = label.rpartition('_')
+    if not sep:
+        return None
+    parts = [p.strip() for p in rest.split(',')]
+    if len(parts) < 4:
+        return None
+    street, town, state, zip_code = ', '.join(p for p in parts[:-3] if p), parts[-3], parts[-2], parts[-1]
+    town = MGN_TOWN_FIX.get(town.lower(), town)
+    if state.upper() != 'IN' or not name.strip() or not street or not re.match(r'[A-Za-z]', town or '') \
+            or town.upper() == 'NA':
+        return None
+    return name.strip(), street, town, re.sub(r'\D', '', zip_code)[:5]
+
+
+def _mgn_name(raw):
+    """The name a listed establishment ships under: the trade name after
+    'dba' (unless that is a company: 'Subway # 6721 DBA SUBIN 48 LLC' is
+    Subway), notes in brackets and the '(WM)' of a store's counter cut,
+    legal suffixes cut."""
+    name = ' '.join(str(raw or '').replace('"', '').replace('\u201c', '').replace('\u201d', '').split())
+    m = MGN_DBA_RE.match(name)
+    if m and m.group(2).strip(' ):'):
+        before, after = m.group(1).strip(' ,('), m.group(2).strip(' ):')
+        after = re.sub(r'\s*\([^)]*\)?', '', after).strip()
+        name = before if (MGN_COMPANY_RE.search(after) and before) else after
+    name = re.sub(r'\s*\([^)]*\)?', ' ', name)
+    name = _tipp_name(name)
+    return _dvs_case(name) if name.isupper() else name
+
+
+def _mgn_name_out(name):
+    """Why a listed name ships nothing, or ''."""
+    if MGN_EXCLUDED_NAME_RE.search(name):
+        return 'a pool, camp, club, lodge or stand by name'
+    if MGN_KEEP_NAME_RE.search(name):
+        return ''
+    return _vbh_name_out(name)
+
+
+def _mgn_kind(name):
+    return MGN_KINDS.get(re.sub(r'[^a-z]', '', name.lower())) or institution_kind(name, '', 'IN')
+
+
+def _mgn_mul(a, b):
+    return [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2],
+            a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]]
+
+
+def _mgn_grid(data, page0_segments):
+    """{item: 'IN' | 'OUT' | 'N/A' | 'N/O'} of the risk factor grid: each
+    filled box in one of the four colours, taken back to text space by the
+    transform in force at the first text block, goes to the item label it
+    sits right of on its row. An item with two boxes stays out."""
+    objs = _pdf_objects(data)
+    page = objs[_pdf_page_order(objs)[0]]
+    m = re.search(rb'/Contents\s*(\[[^\]]*\]|\d+\s+0\s+R)', page)
+    if not m:
+        return {}
+    stream = b''.join(_pdf_stream(objs[int(n)]) or b'' for n in re.findall(rb'(\d+)\s+0\s+R', m.group(1))
+                      if int(n) in objs)
+    ctm, stack, colour, nums, pending, boxes, text_ctm = [1, 0, 0, 1, 0, 0], [], None, [], [], [], None
+    for t in MGN_TOKEN_RE.findall(stream):
+        if re.fullmatch(rb'-?\d*\.?\d+', t):
+            nums.append(float(t))
+            continue
+        if t == b'q':
+            stack.append((ctm[:], colour))
+        elif t == b'Q' and stack:
+            ctm, colour = stack.pop()
+        elif t == b'cm' and len(nums) >= 6:
+            ctm = _mgn_mul(nums[-6:], ctm)
+        elif t in (b'scn', b'sc', b'rg') and len(nums) >= 3:
+            colour = tuple(round(v, 2) for v in nums[-3:])
+        elif t == b'BT' and text_ctm is None:
+            text_ctm = ctm[:]
+        elif t == b're' and len(nums) >= 4:
+            x, y, w, h = nums[-4:]
+            pending.append((ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5],
+                            ctm[0] * w, ctm[3] * h))
+        elif t in (b'f', b'f*', b'F'):
+            status = MGN_GRID_COLOURS.get(colour)
+            if status:
+                boxes.extend((status, r) for r in pending)
+            pending = []
+        elif t in (b'n', b'S', b's', b'B', b'b'):
+            pending = []
+        if not t.startswith(b'/'):
+            nums = []
+    if text_ctm is None or not text_ctm[0] or not text_ctm[3]:
+        return {}
+    labels = [(int(m.group(1)), x, abs(y)) for y, x, _b, t in page0_segments
+              for m in MGN_GRID_LABEL_RE.finditer(t)]
+    found = defaultdict(list)
+    for status, (x, y, w, h) in boxes:
+        tx = (x + w / 2 - text_ctm[4]) / text_ctm[0]
+        ty = abs((y + h / 2 - text_ctm[5]) / text_ctm[3])
+        near = [(abs(ty - ly), item) for item, lx, ly in labels if 0 < tx - lx < 130 and abs(ty - ly) < 9]
+        if near:
+            found[min(near)[1]].append(status)
+    return {item: v[0] for item, v in found.items() if len(v) == 1}
+
+
+def _mgn_report(data):
+    """The fields of one report the reader uses (never the header's permit
+    holder, telephone or the signature rows)."""
+    pages = _oc_pdf_text_rows(data, keep_spaces=True)
+    if not pages:
+        raise _MgnUnread('a PDF with no page')
+    s0 = _brz_segments(pages[0])
+    day = ''
+    for _y, x, _b, t in s0:
+        m = re.match(r'Date:\s*(\d\d)/(\d\d)/(\d{4})', t.strip())
+        if m and x > 600:
+            day = f'{m.group(3)}-{m.group(1)}-{m.group(2)}'
+            break
+    purpose = next((re.sub(r'.*Purpose of Inspection:\s*', '', t).strip() for _y, _x, _b, t in s0
+                    if 'Purpose of Inspection:' in t), '')
+    status = _mgn_grid(data, s0)
+    for _y, _x, _b, t in s0:                   # good retail practices: an X beside the item number
+        m = re.fullmatch(r'(\d{1,2})\s*\u2718', t.strip())
+        if m and 30 <= int(m.group(1)) <= 58:
+            status[int(m.group(1))] = 'OUT'
+    segs = [s for pg in pages[1:] for s in _brz_segments(pg)]
+    start = next((k for k, s in enumerate(segs) if s[3].strip() == 'Number'), None)
+    entries, comments = [], []
+    if start is not None:
+        mode = 'obs'
+        for _y, x, _b, t in segs[start + 1:]:
+            t = _floyd_text(t)
+            if not t:
+                continue
+            if t == 'Final Comment':
+                mode = 'com'
+                continue
+            if MGN_SIGNATURE_RE.match(t) or MGN_SKIP_ROW_RE.match(t):
+                continue
+            if mode == 'com':
+                comments.append(t)
+                continue
+            if x < MGN_ITEM_X and re.fullmatch(r'\d{1,2}', t):
+                entries.append({'item': int(t), 'words': '', 'section': ''})
+                continue
+            if x >= MGN_LABEL_X:
+                continue
+            if not entries:
+                raise _MgnUnread('observation text before any item number')
+            entries[-1]['words'] = f"{entries[-1]['words']} {t}".strip()
+    return {'day': day, 'purpose': purpose, 'status': status, 'entries': entries,
+            'comments': comments, 'observations': start is not None}
+
+
+def _mgn_record(est, visit, rep, url):
+    """(record, '', note sentences left out) or (None, why it ships nothing,
+    0); RAISES _MgnUnread for a report that does not read."""
+    if not rep['day']:
+        raise _MgnUnread('a report date that does not read')
+    if rep['day'] != visit['day']:
+        raise _MgnUnread("a report dated another day than its visit")
+    key = re.sub(r'[^a-z]', '', (rep['purpose'] or visit['purpose']).lower())
+    purpose = next((v for k, v in MGN_PURPOSES if k in key), '') if key else ''
+    if not purpose:
+        raise _MgnUnread(f"a purpose of inspection the reader does not know: '{rep['purpose'][:40]}'")
+    if purpose not in ('routine', 'followup'):
+        return None, purpose, 0
+    if any(not 1 <= e['item'] <= 58 for e in rep['entries']):
+        raise _MgnUnread('an item the form does not have')
+    name, street, town, zip_code = est['name'], est['street'], est['town'], est['zip']
+    base = {
+        'name': name, 'address': _wm_address(street), 'city': town, 'state': 'IN', 'zip': zip_code,
+        'latitude': None, 'longitude': None, 'inspection_date': rep['day'], 'original_score': None,
+        'risk_score': None, 'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'inspection_type': 'Routine', 'results': '',
+        'source': MGN_SOURCE, 'source_url': url, 'source_id': f"mgn_{visit['id']}", 'metro': MGN_METRO,
+    }
+    kind = _mgn_kind(name)
+    if kind:
+        base['facility_kind'] = kind
+    if _kinds_only() and not kind:
+        return None, 'not a school, hospital or care kitchen (kinds-only run)', 0
+    out = {k for k, v in rep['status'].items() if v == 'OUT'}
+    # a risk factor counts only when the grid marks it out; words under one
+    # left IN are the inspector's notes (certificate holders under item 2,
+    # "provided a copy" under item 5), and item 2's never ship: they name people
+    cited = [e for e in rep['entries'] if e['item'] >= 30 or e['item'] in out]
+    noted = [e for e in rep['entries'] if e['item'] < 30 and e['item'] not in out and e['item'] != 2]
+    if purpose == 'followup':
+        if cited or out:
+            return None, 'a follow-up with items still open', 0
+        base.update({'inspection_type': 'Follow-up', 'results': 'Violations corrected',
+                     'followup_status': 'violations_corrected'})
+        return base, '', 0
+    if not rep['observations'] and (out or rep['entries']):
+        raise _MgnUnread('items marked out and no observations page')
+    worst, violations = {}, []
+    for e in cited:
+        tier = _floyd_item_tier(e['item'], e['words'])
+        if e['item'] not in worst or HNDR_TIER_RANK[tier] > HNDR_TIER_RANK[worst[e['item']]]:
+            worst[e['item']] = tier
+        text = _floyd_line(e, set(), set())
+        violations.append([classify_violation(text)[0], tier, text])
+    for item in sorted(out - {e['item'] for e in cited}):
+        e = {'item': item, 'words': '', 'section': ''}
+        tier = _floyd_item_tier(item, '')
+        worst[item] = tier
+        text = _floyd_line(e, set(), set())
+        violations.append([classify_violation(text)[0], tier, text])
+    comments = [c for c in rep['comments'] if not MGN_NO_FINDING_RE.match(c)]
+    note_lines = [f"{e['item']}: {e['words']}" for e in noted if e['words']] + comments
+    notes, dropped = _hndr_notes(note_lines, MGN_PLAIN_WORDS)
+    pv = sum(1 for t in worst.values() if t == 'priority')
+    pfv = sum(1 for t in worst.values() if t == 'priority_foundation')
+    cv = sum(1 for t in worst.values() if t == 'core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    said = ' '.join(rep['comments'] + [e['words'] for e in rep['entries']])
+    if HNDR_CLOSED_RE.search(said) and not (CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said)):
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+        base['results'] = 'Closed'
+    base.update({'risk_score': risk, 'priority_violations': pv, 'priority_foundation_violations': pfv,
+                 'core_violations': cv, 'total_violations': pv + pfv + cv, 'violations': violations + notes})
+    return base, '', dropped
+
+
+def _mgn_visits(est, state, start, until):
+    """('ok', [visit]) of one establishment's visits in the window, or
+    ('cut',) / ('unread', why)."""
+    if _past_deadline() or state['blocked'] or state['down']:
+        return ('cut',)
+    try:
+        got = _mgn_get(MGN_VISITS_URL.format(id=est['id']))
+    except _MgnBlocked as e:
+        with state['lock']:
+            state['blocked'].append(str(e))
+        return ('cut',)
+    except _MgnUnread as e:
+        with state['lock']:
+            if TIPP_OUTAGE_RE.match(str(e)):
+                state['streak'] += 1
+                if state['streak'] >= MGN_OUTAGE_MIN and not state['down']:
+                    state['down'].append(str(e))
+        return ('unread', str(e))
+    with state['lock']:
+        state['streak'] = 0
+    visits = []
+    for row in got.get('data') or []:
+        m = re.match(r'(\d{1,2})/(\d{1,2})/(\d{4})', str(row.get('inspectionDate') or ''))
+        if not m or not str(row.get('id') or '').isdigit():
+            continue
+        day = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+        if start <= day <= until:
+            visits.append({'id': int(row['id']), 'day': day, 'purpose': str(row.get('purpose') or '')})
+    return ('ok', visits)
+
+
+def _mgn_job(job, state):
+    """A pool job over one visit: ('cut',) | ('download', why) | ('unread', why)
+    | ('ok', record, why, dropped)."""
+    est, visit = job
+    if _past_deadline() or state['blocked'] or state['down']:
+        return ('cut',)
+    url = MGN_REPORT_URL.format(id=visit['id'])
+    try:
+        pdf = _mgn_get(url, kind='pdf')
+    except _MgnBlocked as e:
+        with state['lock']:
+            state['blocked'].append(str(e))
+        return ('cut',)
+    except _MgnUnread as e:
+        with state['lock']:
+            if TIPP_OUTAGE_RE.match(str(e)):
+                state['streak'] += 1
+                if state['streak'] >= MGN_OUTAGE_MIN and not state['down']:
+                    state['down'].append(str(e))
+        return ('download', str(e))
+    with state['lock']:
+        state['streak'] = 0
+    try:
+        record, why, dropped = _mgn_record(est, visit, _mgn_report(pdf), url)
+    except _MgnUnread as e:
+        return ('unread', str(e))
+    except Exception as e:                       # a PDF the reader cannot parse
+        return ('unread', type(e).__name__)
+    return ('ok', record, why, dropped)
+
+
+def fetch_morgan_in(since_date=None, limit=None):
+    """
+    Fetch food inspections of Morgan County IN (see the section notes).
+    Window: since_date, never later than MGN_REREAD_DAYS ago; test mode the
+    last MGN_TEST_WINDOW_DAYS over MGN_TEST_PLACES establishments; no since
+    and no limit from MGN_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=MGN_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=MGN_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = MGN_HISTORY_START
+    start = max(start, MGN_HISTORY_START)
+    until = min(_backfill_until('MGN') or '9999-12-31', now.strftime(fmt))
+    log.info(f"Fetching {MGN_GROUP} data (since={start}, until={until}, limit={limit})")
+    try:
+        listed = _mgn_get(MGN_LIST_URL, data={'prefix': '', 'Form': '1'}).get('data') or []
+    except _MgnBlocked as e:
+        _hold_window_start(MGN_SOURCE, start, counted=False, key='list')
+        _set_group_status(MGN_GROUP, 'blocked', f'the portal refused the establishment list ({e})')
+        return []
+    except _MgnUnread as e:
+        _hold_window_start(MGN_SOURCE, start, counted=not TIPP_OUTAGE_RE.match(str(e)), key='list')
+        _set_group_status(MGN_GROUP, 'error', f'the establishment list did not read ({e})')
+        return []
+    if len(listed) < MGN_MIN_LISTED and not limit:
+        raise RuntimeError(f"{MGN_GROUP}: the portal lists {len(listed)} establishments (expected {MGN_MIN_LISTED}+)")
+    skipped = collections_Counter()
+    places = []
+    for row in listed:
+        parsed = _mgn_listing(row.get('label'))
+        if not parsed or not str(row.get('val') or '').isdigit():
+            skipped['a listing with no address'] += 1
+            continue
+        raw, street, town, zip_code = parsed
+        name = _mgn_name(raw)
+        why = _mgn_name_out(name) if len(name) >= 2 else 'no name'
+        if why:
+            skipped[why] += 1
+            continue
+        places.append({'id': int(row['val']), 'name': name, 'street': street, 'town': town, 'zip': zip_code})
+    if limit:
+        places = places[:MGN_TEST_PLACES]
+    state = {'blocked': [], 'down': [], 'streak': 0, 'lock': threading.Lock()}
+    with ThreadPoolExecutor(max_workers=MGN_WORKERS) as pool:
+        lists = list(pool.map(lambda est: _mgn_visits(est, state, start, until), places))
+    jobs, list_unread, cut = [], [], 0
+    for est, ans in zip(places, lists):
+        if ans[0] == 'cut':
+            cut += 1
+        elif ans[0] == 'unread':
+            list_unread.append((est, ans[1]))
+        else:
+            for visit in ans[1]:
+                key = re.sub(r'[^a-z]', '', visit['purpose'].lower())
+                purpose = next((v for k, v in MGN_PURPOSES if k in key), '')
+                if purpose in ('routine', 'followup'):
+                    jobs.append((est, visit))
+                else:
+                    skipped[purpose or 'a visit of a kind the reader does not know'] += 1
+    with ThreadPoolExecutor(max_workers=MGN_WORKERS) as pool:
+        answers = list(pool.map(lambda job: _mgn_job(job, state), jobs))
+    results, layouts, downloads, dropped = [], [], [], 0
+    for job, ans in zip(jobs, answers):
+        if ans[0] == 'cut':
+            cut += 1
+        elif ans[0] == 'download':
+            downloads.append((job, ans[1]))
+        elif ans[0] == 'unread':
+            layouts.append((job, ans[1]))
+        else:
+            _ok, record, why, n = ans
+            dropped += n
+            if record is None:
+                skipped[why] += 1
+            else:
+                results.append(record)
+    blocked, down = state['blocked'], state['down']
+    failures = [w for _j, w in downloads + list_unread]
+    server = sum(1 for w in failures if TIPP_OUTAGE_RE.match(w))
+    outage = bool(down) or (server >= MGN_OUTAGE_MIN and server * 2 >= len(failures) + len(results))
+    for (_est, visit), why in downloads:
+        _hold_freshness(MGN_SOURCE, visit['day'], key=f"report:{visit['id']}",
+                        counted=not (outage and TIPP_OUTAGE_RE.match(why)))
+    for est, why in list_unread:
+        _hold_window_start(MGN_SOURCE, start, key=f"place:{est['id']}",
+                           counted=not (outage and TIPP_OUTAGE_RE.match(why)))
+    if cut:
+        _hold_window_start(MGN_SOURCE, start, counted=False, key='cut')
+    log.info(f"{MGN_GROUP}: {len(listed)} establishments listed, {len(places)} opened, {len(jobs)} visits "
+             f"in the window, {len(results)} shipped, {len(layouts)} unread, {len(downloads)} not downloaded, "
+             f"{len(list_unread)} visit lists unread, {cut} not tried")
+    if skipped:
+        log.info(f"{MGN_GROUP}: left out: " + '; '.join(f'{n} {why}' for why, n in skipped.most_common(12)))
+    if dropped:
+        log.info(f"{MGN_GROUP}: {dropped} note sentences left out (they may name a person)")
+    if layouts or downloads:
+        log.warning(f"{MGN_GROUP}: unread reports: " + '; '.join(
+            f'{n} {why}' for why, n in collections_Counter(w for _j, w in layouts + downloads).most_common(6)))
+    if not outage and len(layouts) >= MGN_UNREAD_ERROR_MIN and len(layouts) * 2 > len(jobs):
+        raise RuntimeError(f"{MGN_GROUP}: {len(layouts)} of {len(jobs)} reports do not read")
+    if blocked:
+        _set_group_status(MGN_GROUP, 'blocked', f'the portal refused a request ({blocked[0]})')
+    elif outage:
+        _set_group_status(MGN_GROUP, 'error', f"the portal stopped answering ({(down or failures)[0]}): "
+                          f"held, not counted")
+    elif downloads or list_unread or len(layouts) >= MGN_UNREAD_ERROR_MIN:
+        _set_group_status(MGN_GROUP, 'error', f'{len(downloads)} reports not downloaded, {len(list_unread)} '
+                          f'visit lists unread and {len(layouts)} reports that do not read')
+    elif cut:
+        _set_group_status(MGN_GROUP, 'skipped', f'{cut} establishments or reports cut by the deadline')
+    if limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not downloads and not cut and not blocked and not list_unread:
+        _note_source_lag(MGN_GROUP, newest_date)
+    log.info(f"{MGN_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
 # ─── IOWA (DIAL Food Safety Bureau, safefoodinspection.com; frozen 2026-10-14)
 # Iowa's Department of Inspections, Appeals, and Licensing and the local
 # health departments that inspect under contract (Linn, Johnson, Scott, Black
@@ -71791,6 +72318,7 @@ def main():
             (('portercounty', 'valparaiso'), PTR_GROUP, fetch_porter_in),
     (('hendricks', 'hendrickscounty'), HNDR_GROUP, fetch_hendricks_in),
             (('floydcounty', 'newalbany'), FLOYD_GROUP, fetch_floyd_in),
+            (('morgancountyin', 'martinsville'), MGN_GROUP, fetch_morgan_in),
             (('kitsap', 'kitsapcounty', 'bremerton'), KIT_GROUP, fetch_kitsap),
             (('adair', 'kirksville'), ADR_GROUP, fetch_adair),
             (('polkmo', 'bolivarmo'), PLK_GROUP, fetch_polk_mo),
