@@ -9,6 +9,7 @@ on:
       - 'src/areaSearch.js'
       - 'src/searchRank.js'
       - 'src/alertsClient.js'
+      - 'src/perfectRecord.js'
       - 'functions/**'
       - 'scripts/**'
       - 'tests/**'
@@ -46,4 +47,5 @@ jobs:
       - run: node tests/test_alerts.mjs
       - run: node tests/test_alert_areas.mjs
       - run: node tests/test_geo_suggest.mjs
+      - run: node tests/test_perfect_record.mjs
       - run: python -m py_compile dinescores_pipeline.py jev_reader.py

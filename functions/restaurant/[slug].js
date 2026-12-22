@@ -41,6 +41,8 @@ import { readFollowups } from '../_lib/followups.js';
 import { distanceMiles } from '../_lib/public_api.js';
 import { closuresPath, WINDOW_DAYS } from '../_lib/closures.js';
 import { followFormHtml } from '../_lib/alerts_ui.js';
+import { perfectRecord } from '../../src/perfectRecord.js';
+import { perfectCardHtml } from '../_lib/perfect_badge.js';
 
 const MAX_AGE = 21600; // six hours; data changes weekly
 const RETRY_AFTER = '300';
@@ -387,7 +389,7 @@ const KIND_SCHEMA_TYPES = {
   school: 'School', childcare: 'ChildCare', hospital: 'Hospital', care: 'LocalBusiness', senior: 'LocalBusiness',
 };
 
-export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = [], town = null) {
+export function renderRestaurant(row, history, cities, followups = [], nearby = [], sameCity = [], town = null, today = undefined) {
   // The links come from the health departments' data: only http(s) ones are
   // rendered (safeHref), whatever a source portal sent.
   row = { ...row, source_url: safeHref(row.source_url) };
@@ -462,6 +464,12 @@ export function renderRestaurant(row, history, cities, followups = [], nearby = 
     ? `<p><a href="${esc(closuresPath(state, citySlug))}"${evAttrs('open_closures', { ...evp, via: 'restaurant_page' })}>Other restaurants closed or graded C or F in ${esc(city)} this month</a></p>`
     : '';
 
+  // A latest full inspection at 100 with nothing cited, and how many in a
+  // row: a dated note and a badge the restaurant can share
+  // (src/perfectRecord.js, functions/_lib/perfect_badge.js).
+  const perfect = reopened ? null : perfectRecord(row, history, today);
+  const perfectCard = perfectCardHtml(row, perfect, { ev: evp, rowLimit: HISTORY_ROWS, historyRows: (history || []).length });
+
   const body = `
 <h1>${esc(name)} health inspection</h1>
 <p class="mut">${kindLabel ? `${esc(kindLabel)} kitchen &middot; ` : ''}${esc(row.address || '')}${row.address ? ', ' : ''}${esc(place)}${row.zip ? ` ${esc(row.zip)}` : ''}</p>
@@ -475,6 +483,7 @@ ${sourceNote(row) ? `<p class="mut">${esc(sourceNote(row))}</p>
 ` : ''}<p><a href="/#r/${esc(row.id)}"${evAttrs('open_map', { ...evp, via: 'restaurant_page' })}>Open on the map</a>${row.source_url ? ` &middot; <a href="${esc(row.source_url)}" rel="nofollow noopener"${official('page')}>${isSearchPage(row.source_url) ? "Health department's site" : 'Official inspection report'}</a>` : ''}</p>
 ${followFormHtml(row.id, evp)}
 </div>
+${perfectCard}
 <h2>${reopened ? 'Latest inspection: cleared to reopen' : 'Violations at the last scored inspection'}</h2>
 ${violations}
 ${notesSection}

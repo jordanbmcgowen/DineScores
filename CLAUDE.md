@@ -893,7 +893,7 @@ Cloudflare Pages builds on deploy, serves public/
   and `view_report` (with `via`), `open_stack`, `sort_change`,
   `theme_toggle` (plus a `theme` user property), `share`, `directions`,
   `official_record`, `finding_expand`, `select_inspection` (with `via` and
-  `latest`), `follow_open`, `follow_restaurant`, and `contact_submit` (its `topic` only, from the contact form's
+  `latest`), `follow_open`, `follow_restaurant`, `badge_open`, `badge_download`, `badge_embed_copy` (the restaurant page's badge kit) and `contact_submit` (its `topic` only, from the contact form's
   script). The restaurant, city and state pages
   send events too, from links marked with `evAttrs` (`functions/_lib/seo.js`;
   one click listener in `withAnalytics`'s tag): `open_map` (via `header`,
@@ -1062,6 +1062,46 @@ Cloudflare Pages builds on deploy, serves public/
   form) ends with "Alerts for multiple locations" (`/alerts/#near`) and "My
   alerts" (`ALERTS_MORE_HTML`), and the page footers and the map's site
   links list "Alerts". It still carries no GA tag.
+- **Perfect-inspection badge** (owner's ask, 2026-12-22: something a
+  restaurant can share when it has "a health inspection with no
+  deviations", and more for three in a row). `src/perfectRecord.js` (pure,
+  `node tests/test_perfect_record.mjs`) reads a restaurant's row and stored
+  inspections: the grade is an A, the latest full inspection scored 100 with
+  nothing cited (notes aside; a counted note is a finding) and is under 18
+  months old (`PERFECT_MAX_AGE_DAYS`), and `streak` counts the full
+  inspections before it that were perfect too. A day counts once and every
+  report of it must be clean; a clean follow-up, recheck or complaint visit
+  is skipped (`PARTIAL_VISIT_RE`), one that cites anything ends the streak.
+  It is computed on read from the history the page already loads: no table,
+  no pipeline step, nothing in grading. About 1 restaurant in 3 qualifies
+  (19,409 of the 59,698 embedded on 2026-12-22) and 11% of those with three
+  visits have three in a row, so "perfect" is a note on the page and the
+  streak is what is rare; the share by department runs from Mississippi 84%
+  to New York City none, which is why the badge states the record and never
+  ranks places. Departments that publish only part of what is cited never
+  earn it (`PARTIAL_RECORD_SOURCES`: Anne Arundel, New Hampshire, Macomb,
+  Arkansas, Berkeley; add a source there when its fetcher's note says the
+  same). The restaurant page shows a card under the grade
+  (`perfectCardHtml`, `functions/_lib/perfect_badge.js`) with a fold-out
+  kit: a share image drawn on a canvas in the visitor's browser (square and
+  story, the site's two fonts from `static/fonts/`, loaded only when the kit
+  opens; a phone gets its share sheet, a computer a download; nothing is
+  uploaded) and the code for a website badge. That badge is
+  `/badge/<id>.svg` (`functions/badge/[file].js`: two indexed reads, the
+  findings counted in SQL by `PERFECT_CITED_SQL`, never the lines' text; six
+  hour edge cache, `X-Robots-Tag: noindex`): live, so a record that stops
+  being perfect turns it into a plain "Health inspection record" badge. A
+  score-only department's card says "scored a perfect 100", never "cited
+  nothing". **Keep it honest**: dated, never "certified" or "official",
+  never for sale, and the embed link is `rel="nofollow"` with no anchor text
+  (Google lists links in widgets handed out across sites, and goods traded
+  for links, as link spam; the site was demoted in December 2026, so no
+  sticker or badge is ever tied to a link). `/about/#perfect` states the
+  rule. Events: `badge_open`, `badge_download` (via square / story),
+  `badge_embed_copy`. Not built yet: the mailed window cling and postcards
+  for a streak, and any e-mail to restaurants (Cloudflare Email Sending is
+  transactional only and bans unsolicited mail: an e-mail may go only to an
+  owner who asked, never through `CONTACT_EMAIL_TOKEN` to a cold list).
 - **Pipeline**: one file, `dinescores_pipeline.py`. One `fetch_<city>()`
   per source (Socrata, ArcGIS, state portals, SNHD, MyHealthDepartment
   scraper for DFW). Seattle/King County is Socrata dataset `r878-4sxa`
@@ -8301,7 +8341,7 @@ tests/test_relay.mjs` for the relay function (plus `node tests/test_places.mjs`,
 `node tests/test_client_load.mjs`, `node tests/test_record_pool.mjs`,
 `node tests/test_analytics.mjs`, `node tests/test_public_api.mjs`,
 `node tests/test_indexnow.mjs`, `node tests/test_contact.mjs`, `node
-tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_thin_pages.mjs`, `node tests/test_city_page.mjs` and
+tests/test_official_score.mjs`, `node tests/test_letter_centering.mjs`, `node tests/test_details_request.mjs`, `node tests/test_visit_grade.mjs`, `node tests/test_official_link.mjs`, `node tests/test_date_precision.mjs`, `node tests/test_source_notes.mjs`, `node tests/test_map_session.mjs`, `node tests/test_edge_cache.mjs`, `node tests/test_totals.mjs`, `node --test tests/test_card_fallback.mjs`, `node tests/test_thin_pages.mjs`, `node tests/test_city_page.mjs`, `node tests/test_perfect_record.mjs` and
 `node tests/test_seo.mjs` and `node tests/test_name_search.mjs` for the
 frontend logic, crawlable pages and API search). Run them before
 pushing.
