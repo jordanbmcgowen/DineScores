@@ -585,6 +585,16 @@
    },
    "latest": "2026-12-15"
   },
+  "Grundy County MO": {
+   "last_run": {
+    "at": "2026-12-22",
+    "detail": "",
+    "latest": "2026-06-08",
+    "records": 102,
+    "status": "ok"
+   },
+   "latest": "2026-06-08"
+  },
   "Hardin County TX": {
    "last_run": {
     "at": "2026-12-20",
@@ -1153,6 +1163,16 @@
    },
    "latest": "2026-12-11"
   },
+  "Morgan County IN": {
+   "last_run": {
+    "at": "2026-12-22",
+    "detail": "source's own newest row is 2026-11-19 (33d old); nothing newer published",
+    "latest": "2026-11-19",
+    "records": 267,
+    "status": "ok"
+   },
+   "latest": "2026-11-19"
+  },
   "Mount Pleasant TX": {
    "last_run": {
     "at": "2026-12-20",
@@ -1292,6 +1312,16 @@
     "status": "ok"
    },
    "latest": "2026-12-19"
+  },
+  "Perry County MO": {
+   "last_run": {
+    "at": "2026-12-22",
+    "detail": "",
+    "latest": "2026-11-17",
+    "records": 92,
+    "status": "ok"
+   },
+   "latest": "2026-11-17"
   },
   "Philadelphia": {
    "last_run": {
@@ -1867,7 +1897,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261222T202250Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261222T203501Z_weekly.jsonl.gz",
+  "counted_notes": 5,
   "decide": [
    "hazard",
    "summary"
@@ -1878,51 +1909,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 5705,
-    "regex": 13921
+    "jev": 273,
+    "regex": 1700
    },
    "summary": {
-    "jev": 17831,
-    "regex": 1795
+    "jev": 1754,
+    "regex": 219
    }
   },
-  "distinct_texts": 17507,
-  "elapsed_s": 184.1,
+  "distinct_texts": 1853,
+  "elapsed_s": 60.2,
   "f_vs_regex": {
-   "agree": 6664,
-   "jev_only": 28,
-   "regex_only": 14
+   "agree": 365,
+   "jev_only": 0,
+   "regex_only": 0
   },
-  "lines": 19626,
-  "lines_with_judgment": 19626,
+  "lines": 1973,
+  "lines_with_judgment": 1973,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 7,
-   "hazard_not_asked": 12709,
-   "hazard_verified_alone": 440,
-   "input_tokens": 22573041,
-   "latency_max": 0.42816686630249023,
-   "latency_total": 199.13876509666443,
-   "lines_asked": 16281,
-   "lines_cached": 1226,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 1506,
+   "hazard_verified_alone": 44,
+   "input_tokens": 2442297,
+   "latency_max": 0.4497551918029785,
+   "latency_total": 33.015963554382324,
+   "lines_asked": 1844,
+   "lines_cached": 9,
    "lines_fallback": 0,
-   "lines_judged": 16281,
+   "lines_judged": 1844,
    "mode": "decide",
-   "output_tokens": 6034357,
+   "output_tokens": 675873,
    "questions_asked": {
     "category": 0,
-    "hazard": 3572,
-    "summary": 16281
+    "hazard": 338,
+    "summary": 1844
    },
    "request_failures": 0,
-   "requests": 1797
+   "requests": 198
   },
   "record_errors": 0,
-  "records": 14058,
-  "records_with_violations": 6706,
+  "records": 461,
+  "records_with_violations": 365,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3199,6 +3230,10 @@
   "Greenfield Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-30"
+  },
+  "Grundy County Health Department (MO)": {
+   "group": "Grundy County MO",
+   "latest": "2026-06-08"
   },
   "Guernsey County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -5458,6 +5493,10 @@
    "group": "Montgomery County",
    "latest": "2026-12-18"
   },
+  "Morgan County Health Department (IN)": {
+   "group": "Morgan County IN",
+   "latest": "2026-11-19"
+  },
   "Morgan County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-12-16"
@@ -5616,6 +5655,10 @@
   "Pepin County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-08"
+  },
+  "Perry County Health Department (MO)": {
+   "group": "Perry County MO",
+   "latest": "2026-11-17"
   },
   "Philadelphia Dept of Public Health": {
    "given_up": [
