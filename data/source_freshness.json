@@ -450,14 +450,14 @@
    "latest": "2026-12-17"
   },
   "Erie County NY": {
-   "fail_streak": 1,
+   "fail_streak": 2,
    "last_run": {
-    "alert": false,
+    "alert": true,
     "at": "2026-12-23",
-    "detail": "the site stopped answering (3956 facilities not read)",
-    "fail_streak": 1,
-    "latest": "2026-12-16",
-    "records": 159,
+    "detail": "the site stopped answering (3878 facilities not read)",
+    "fail_streak": 2,
+    "latest": "2025-05-27",
+    "records": 123,
     "status": "error"
    },
    "latest": "2026-12-16"
@@ -1930,7 +1930,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261223T050144Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261223T050456Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1941,51 +1941,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 94,
-    "regex": 408
+    "jev": 26,
+    "regex": 223
    },
    "summary": {
-    "jev": 469,
-    "regex": 33
+    "jev": 228,
+    "regex": 21
    }
   },
-  "distinct_texts": 494,
-  "elapsed_s": 75.7,
+  "distinct_texts": 245,
+  "elapsed_s": 57.1,
   "f_vs_regex": {
-   "agree": 96,
-   "jev_only": 1,
-   "regex_only": 2
+   "agree": 62,
+   "jev_only": 2,
+   "regex_only": 0
   },
-  "lines": 502,
-  "lines_with_judgment": 502,
+  "lines": 249,
+  "lines_with_judgment": 249,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 367,
-   "hazard_verified_alone": 21,
-   "input_tokens": 726857,
-   "latency_max": 0.3685595989227295,
-   "latency_total": 10.545997858047485,
-   "lines_asked": 494,
-   "lines_cached": 0,
+   "hazard_not_asked": 198,
+   "hazard_verified_alone": 6,
+   "input_tokens": 323636,
+   "latency_max": 0.17466211318969727,
+   "latency_total": 2.699491262435913,
+   "lines_asked": 240,
+   "lines_cached": 5,
    "lines_fallback": 0,
-   "lines_judged": 494,
+   "lines_judged": 240,
    "mode": "decide",
-   "output_tokens": 187892,
+   "output_tokens": 87873,
    "questions_asked": {
     "category": 0,
-    "hazard": 127,
-    "summary": 494
+    "hazard": 42,
+    "summary": 240
    },
    "request_failures": 0,
-   "requests": 63
+   "requests": 26
   },
   "record_errors": 0,
-  "records": 159,
-  "records_with_violations": 99,
+  "records": 123,
+  "records_with_violations": 64,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
