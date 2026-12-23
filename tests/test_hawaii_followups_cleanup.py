@@ -113,6 +113,17 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn('fx', out['ffff000000000006'])
         self.assertEqual(out['aaaa000000000001']['fx'], '2026-10-05')
 
+    def test_another_tenant(self):
+        try:
+            hf.set_source('Placer County Health Dept', 'pchd')
+            self.assertIn('/pchd/inspection/?inspectionID=', hf.URL)
+            rows = [dict(self.a, source='Placer County Health Dept'), self.b]
+            p = hf.plan(rows, self.purposes)
+            self.assertEqual([m['row']['id'] for m in p['items']], ['aaaa000000000001'],
+                             "only the named source's places")
+        finally:
+            hf.set_source('Hawaii Health Dept', 'soh')
+
     def test_seed_in_sqlite(self):
         p = hf.plan([self.a, self.b, self.d], self.purposes)
         sql, _ = hf.seed_sql(p, NOW)

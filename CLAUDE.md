@@ -2447,11 +2447,27 @@ read yet. The ones worth building next:
   by `--retract` on the same export
   (`data/d1_seed_2026-12-22_hawaii_followups_retract.sql.gz`: 260 events
   at 214 places, 9 embedded tags); the first history chunk (2026-04-01 to
-  08-31) ran on the first rule, so its window's Hawaii "Corrected" events
-  go with `--chunk-window` once it has landed (a true one comes back when
-  that window is read again). Tests: `tests/test_hawaii_followups.py`,
-  `tests/test_hawaii_followups_cleanup.py`. Placer County's rechecks are
-  not changed yet.
+  08-31) ran on the first rule (939 "Corrected" events, about 4 in 10
+  on rechecks that still listed findings; the run keeps no record file to
+  tell them apart), so every Hawaii "Corrected" event in that window was
+  deleted (`data/d1_seed_2026-12-23_hawaii_followups_chunk1.sql.gz`, from
+  `--retract --chunk-window 2026-04-01..2026-08-31`) and the window is
+  read again on the fixed rule, which writes the true ones back. The
+  history from 2025-01-01 to 2026-08-31 was loaded the same week (four
+  chunks, every report detailed, no deadline cut: 2,415 places to 7,416),
+  and the places whose only stored visit had been a recheck were done
+  again on a fresh export (`data/d1_seed_2026-12-23_hawaii_recheck_only.sql.gz`:
+  66 rechecks at 54 places; 11 places still have no full visit on the
+  portal since 2025 and keep their recheck). A backfill chunk leaves new
+  places unpinned for the geocode backlog, which waits in the
+  `data-refresh` queue: the history's 5,058 unpinned places were placed
+  from a local SQLite of the site's own records (`geocode_backlog_d1.py
+  --from-sqlite`) and shipped as a guarded seed
+  (`data/d1_seed_2026-12-23_hawaii_pins.sql.gz`). Tests: `tests/test_hawaii_followups.py`,
+  `tests/test_hawaii_followups_cleanup.py`. Placer County CA has the same
+  placards and rechecks; its stored rechecks are graded as full visits and
+  are not changed yet (the script takes `--source 'Placer County Health
+  Dept' --slug pchd`).
 - **NYC places split when the city re-spells them.** The id hashes name and
   address, so "55 Water St" becoming "55 Water Street" files a new record
   and leaves the old one on the map with its last grade (1,208 CAMIS over
