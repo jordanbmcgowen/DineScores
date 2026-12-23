@@ -164,3 +164,52 @@ class ErieTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class _Answer:
+    def __init__(self, code):
+        self.status_code, self.text = code, 'page'
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            err = P.requests.HTTPError(str(self.status_code))
+            err.response = self
+            raise err
+
+
+class _Site:
+    def __init__(self, codes):
+        self.codes = list(codes)
+
+    def get(self, url, timeout=None):
+        return _Answer(self.codes.pop(0) if self.codes else 200)
+
+
+class SlowDownTest(unittest.TestCase):
+    """A 405 or 429 is a request to slow down: wait and ask again, within a
+    budget; a 401 or 403 stops the run."""
+
+    def setUp(self):
+        P._ERNY_RATE.update(pauses=0, until=0.0)
+        self.patches = [mock.patch.object(P, 'ERNY_DELAY', 0), mock.patch.object(P, 'ERNY_RATE_PAUSE', 0.001)]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+
+    def test_pause_then_read(self):
+        self.assertEqual(P._erny_get(_Site([405, 200]), 'x'), 'page')
+        self.assertEqual(P._ERNY_RATE['pauses'], 1)
+
+    def test_budget_runs_out(self):
+        with mock.patch.object(P, 'ERNY_RATE_PAUSES', 2):
+            with self.assertRaises(P.requests.HTTPError):
+                P._erny_get(_Site([429] * 10), 'x')
+        self.assertEqual(P._ERNY_RATE['pauses'], 2)
+
+    def test_refusal_stops(self):
+        with self.assertRaises(P._AchdBlocked):
+            P._erny_get(_Site([403]), 'x')
+        self.assertEqual(P._ERNY_RATE['pauses'], 0)
