@@ -9,7 +9,11 @@
 // Tests: node tests/test_official_score.mjs
 
 const DEMERITS = 'demerits';
+// The kind's name is an /api/v1 value (official_score_kind) and stays; what a
+// reader sees is "penalty points" (owner's word rule, 2026-12-22: "violation"
+// is the health department's word, and only NYC calls its points that).
 const POINTS = 'violation points';
+const POINTS_SHOWN = 'penalty points';
 const DEDUCTED = 'points deducted';
 
 export const OFFICIAL_POINT_SCALES = {
@@ -59,7 +63,7 @@ export function officialScoreKind(source) {
   return OFFICIAL_POINT_SCALES[String(source || '').trim()] || 'score';
 }
 
-// "Official score 94", "0 demerits", "12 violation points",
+// "Official score 94", "0 demerits", "12 penalty points",
 // "22 points deducted"; '' when the department published no number.
 export function officialScoreText(source, os) {
   if (os === null || os === undefined || os === '') return '';
@@ -69,7 +73,7 @@ export function officialScoreText(source, os) {
   if (kind === 'score') return `Official score ${n}`;
   const v = Math.abs(n);
   if (kind === DEMERITS && v === 1) return '1 demerit';
-  if (kind === POINTS && v === 1) return '1 violation point';
+  if (kind === POINTS) return v === 1 ? '1 penalty point' : `${v} ${POINTS_SHOWN}`;
   if (kind === DEDUCTED && v === 1) return '1 point deducted';
   return `${v} ${kind}`;
 }
