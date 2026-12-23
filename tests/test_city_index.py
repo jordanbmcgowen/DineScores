@@ -3,7 +3,9 @@ import json
 import math
 import sqlite3
 import tempfile
+import os
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import dinescores_pipeline as dp
@@ -28,6 +30,22 @@ class CityIndexTest(unittest.TestCase):
             sql = path.read_text()
         db.executescript(sql)
         return db, sql
+
+    def test_backfill_chunk_leaves_the_rebuild_to_the_scheduled_runs(self):
+        rows = [record(f'Place {i}', 'Dallas', 32.7 + i / 1000, 95) for i in range(3)]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'out.sql'
+            with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': '2025-06-30',
+                                              'D1_REBUILD_INDEXES': ''}):
+                dp.write_d1_sql(rows, str(path))
+            sql = path.read_text()
+            self.assertNotIn('DELETE FROM city_index;', sql)
+            self.assertNotIn('map_cell_tiles', sql.split('INSERT INTO inspections')[-1])
+            self.assertIn('INSERT INTO restaurants', sql)
+            with mock.patch.dict(os.environ, {'BACKFILL_UNTIL_DATE': '2025-06-30',
+                                              'D1_REBUILD_INDEXES': '1'}):
+                dp.write_d1_sql(rows, str(path))
+            self.assertTrue(path.read_text().rstrip().endswith(dp.D1_CITY_INDEX_SQL.rstrip()))
 
     def test_every_sql_file_rebuilds_the_index(self):
         rows = [record(f'Place {i}', 'Dallas', 32.7 + i / 1000, 95) for i in range(30)]

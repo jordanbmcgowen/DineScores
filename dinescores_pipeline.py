@@ -75171,8 +75171,12 @@ def write_d1_sql(all_inspections, output_path, include_schema=True):
                     "(SELECT COUNT(*) FROM inspections "
                     "WHERE inspections.restaurant_id = restaurants.id) "
                     f"WHERE id IN ({ids});\n")
-        if rest_rows or reopen_ids:
+        if (rest_rows or reopen_ids) and not _d1_skip_index_rebuild():
             f.write(D1_CITY_INDEX_SQL)
+        elif rest_rows or reopen_ids:
+            log.info("Backfill chunk: the city, state and map-cell indexes and "
+                     "the site totals are left to the next scheduled run "
+                     "(D1_REBUILD_INDEXES=1 rebuilds them here)")
 
     log.info(f"Written D1 SQL: {len(rest_rows)} restaurants, {len(insp_rows)} "
              f"inspections to {output_path}")
@@ -75381,6 +75385,22 @@ def _backfill_until(prefix=''):
     workflow's `until_date` input)."""
     own = os.environ.get(f'{prefix}_UNTIL_DATE', '')[:10] if prefix else ''
     return own or os.environ.get('BACKFILL_UNTIL_DATE', '')[:10]
+
+
+def _d1_skip_index_rebuild():
+    """True when a SQL file should leave out the whole-table rebuilds
+    (D1_CITY_INDEX_SQL: the city and state indexes, the map cells and the
+    site totals): a history backfill chunk (BACKFILL_UNTIL_DATE set), unless
+    D1_REBUILD_INDEXES=1. The city index rebuild alone took 12.9 s of D1 on
+    2026-12-22 at about 900k restaurants, every page read queued behind it,
+    and with backfills running in three lanes beside the scheduled runs the
+    restaurant pages' 503s came in bursts at each run's D1 step (136 that
+    day, 6 and 28 the two days before). The scheduled refreshes and the
+    daily Orange County poll rebuild them, so a backfill's places reach the
+    indexes within a day."""
+    if os.environ.get('D1_REBUILD_INDEXES', '').strip().lower() in ('1', 'true', 'yes'):
+        return False
+    return bool(_backfill_until())
 
 
 def _kinds_only():
