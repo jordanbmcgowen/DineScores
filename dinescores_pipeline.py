@@ -1144,6 +1144,9 @@ MHD_METRO_JURISDICTIONS = {
                                                        r'stormwater|pool|body art',
                                          'purpose': r'(?i)consult|pre-?licens|pre-?op'},
                              'placard_caps': True, 'placard_field': 'InspectionOutcome',
+                             # a Follow-up rechecks what a visit cited: Hawaii's rule
+                             # (2026-12-23; 81 stored rechecks had been graded as full visits)
+                             'placard_followups': True,
                              'group': MHD_MIDWEEK_GROUP},
     # 2026-11-30 expansion: 39 Ohio health districts (see _mhd_oh_district),
     # sampled through the relay that day with scripts/mhd_probe.py (ten days

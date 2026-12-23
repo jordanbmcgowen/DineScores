@@ -54,6 +54,14 @@ import d1_reweight as rw           # noqa: E402
 
 SOURCE = 'Hawaii Health Dept'
 URL = 'https://inspections.myhealthdepartment.com/soh/inspection/?inspectionID={}'
+
+
+def set_source(source, slug):
+    """Run the cleanup for another placard tenant with the same rule
+    (Placer County CA, 'pchd', 2026-12-23)."""
+    global SOURCE, URL
+    SOURCE = source
+    URL = f'https://inspections.myhealthdepartment.com/{slug}/inspection/?inspectionID={{}}'
 PLACARD_RE = re.compile(r'(green|yellow|red)\b', re.I)
 
 
@@ -363,7 +371,11 @@ def main(argv=None):
                          'green rechecks that still listed findings (the export must predate it)')
     ap.add_argument('--chunk-window', default=None,
                     help='with --retract: FROM..TO, also every Hawaii "Corrected" event dated in it')
+    ap.add_argument('--source', default=SOURCE,
+                    help="the source label (default Hawaii's; Placer County: 'Placer County Health Dept')")
+    ap.add_argument('--slug', default='soh', help="the portal slug in the record links (Placer: 'pchd')")
     args = ap.parse_args(argv)
+    set_source(args.source, args.slug)
 
     header, rows = cn.load_export(args.export)
     purposes = load_row_ids(args.row_ids)
@@ -400,7 +412,7 @@ def main(argv=None):
         now_iso = datetime.now(timezone.utc).isoformat()
         sql, n = seed_sql(p, now_iso)
         with gzip.open(args.seed, 'wt', encoding='utf-8') as f:
-            f.write(f"-- Hawaii rechecks out of the grade (Jordan, 2026-12-22): {p['stats']['rechecks deleted']} "
+            f.write(f"-- {SOURCE}: rechecks out of the grade (Jordan, 2026-12-22): {p['stats']['rechecks deleted']} "
                     f"graded rechecks at {p['stats']['places changed']} places; export "
                     f"{header.get('exported_at')}.\n")
             f.write('-- Guarded: safe to load twice; a row rewritten since the export is left alone.\n')
