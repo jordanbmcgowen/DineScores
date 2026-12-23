@@ -59967,18 +59967,24 @@ ERNY_PAGE_SIZE = 1000
 ERNY_PAGE_STEP = 950           # pages overlap, so a facility moved up between reads is not lost
 ERNY_MIN_LIST = 3000           # facilities on the whole list (4,124 on 2026-12-22)
 # The site's load balancer answers HTTP 405 (sometimes 429) to a runner that
-# asks for a few hundred pages in about a minute: four history loads on
-# 2026-12-23 stopped after 70 to 160 records at two or three workers, while
-# the same pages read normally from elsewhere. One worker a second apart
-# (under one request a second), and an answer of 405 or 429 is a request to
-# slow down: every worker waits ERNY_RATE_PAUSE and asks again, at most
-# ERNY_RATE_PAUSES times a run, never past the fetch deadline. A 401 or 403
-# is a refusal and stops the run.
+# asks for more than about 100 pages in five minutes (an AWS rate rule):
+# four history loads on 2026-12-23 stopped after 70 to 160 records at two or
+# three workers, and at one request a second each five-minute pause bought
+# about 110 more pages before the next 405. One worker 3.5 s apart stays
+# under it (about 80 pages in five minutes), and an answer of 405 or 429 is a
+# request to slow down: every worker waits ERNY_RATE_PAUSE and asks again, at
+# most ERNY_RATE_PAUSES times a run, never past the fetch deadline. A 401 or
+# 403 is a refusal and stops the run.
 ERNY_WORKERS = 1
-ERNY_DELAY = 1.0
+ERNY_DELAY = 3.5
 ERNY_SLOW_CODES = (405, 429)
 ERNY_RATE_PAUSE = 300
-ERNY_RATE_PAUSES = 8
+ERNY_RATE_PAUSES = 12
+# A history load opens every facility of the list, about 9,000 pages: at this
+# pace more than one run's fetch deadline. ERNY_SLICE ('k/n', 0 <= k < n)
+# reads every n-th facility from the k-th, so n runs one after another in one
+# lane cover the list.
+_ERNY_SLICE_RE = re.compile(r'^\s*(\d+)\s*/\s*(\d+)\s*$')
 _ERNY_RATE = {'pauses': 0, 'until': 0.0}
 _ERNY_RATE_LOCK = threading.Lock()
 ERNY_OUTAGE_MIN = 12
@@ -60270,6 +60276,10 @@ def fetch_erie_ny(since_date=None, limit=None):
     if not facilities:
         raise RuntimeError(f'{ERNY_GROUP}: the list read no facility; the page changed')
     todo = [row for row in facilities.values() if row[4] and row[4] >= start]
+    m = _ERNY_SLICE_RE.match(os.environ.get('ERNY_SLICE') or '')
+    if m and 0 <= int(m.group(1)) < int(m.group(2)):
+        todo = todo[int(m.group(1))::int(m.group(2))]
+        log.info(f"  {ERNY_GROUP}: slice {m.group(1)}/{m.group(2)}, {len(todo)} facilities")
     if limit:
         todo = todo[:max(10, min(limit, 40))]
     results, skipped, unread, failed, blocked = [], collections_Counter(), collections_Counter(), [], []
@@ -76427,6 +76437,14 @@ def main():
     if future:
         log.warning(f"Dropping {sum(future.values())} inspection(s) dated after tomorrow: {dict(future)}")
         all_inspections[:] = [r for r in all_inspections if not _dated_after_tomorrow(r)]
+    # A date before 2000, or one that does not read, is a typing slip too: no
+    # records file can hold it, so a run whose data.js had to be merged again
+    # after a conflict failed on it (Allegheny County, 2026-12-23).
+    implausible = collections_Counter(r.get('source') or '?' for r in all_inspections
+                                      if not sane_inspection_date(r.get('inspection_date')))
+    if implausible:
+        log.warning(f"Dropping {sum(implausible.values())} inspection(s) with an implausible date: {dict(implausible)}")
+        all_inspections[:] = [r for r in all_inspections if sane_inspection_date(r.get('inspection_date'))]
 
     # Drop coordinates that are obviously wrong before any output is written
     drop_implausible_coords(all_inspections)

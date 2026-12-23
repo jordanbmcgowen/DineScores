@@ -213,3 +213,11 @@ class SlowDownTest(unittest.TestCase):
         with self.assertRaises(P._AchdBlocked):
             P._erny_get(_Site([403]), 'x')
         self.assertEqual(P._ERNY_RATE['pauses'], 0)
+
+
+class SliceTest(unittest.TestCase):
+    def test_slice_pattern(self):
+        self.assertTrue(P._ERNY_SLICE_RE.match('1/3'))
+        self.assertFalse(P._ERNY_SLICE_RE.match('a/3'))
+        self.assertLessEqual(60 / (P.ERNY_DELAY * P.ERNY_WORKERS) * 5, 100,
+                             'stay under about 100 pages in five minutes')

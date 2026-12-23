@@ -100,6 +100,14 @@ on:
           Orange County sources (shared limits), and one lane per source.
         required: false
         default: ''
+      facility_slice:
+        description: >-
+          Optional 'k/n' (0 <= k < n): a source whose history load opens
+          more pages than one run allows (Erie County NY) reads every n-th
+          facility from the k-th. Run the n slices one after another in one
+          lane.
+        required: false
+        default: ''
 
 # Shared with poll-orange-county.yml, storefront-pins.yml and
 # geocode-backlog.yml so no two jobs push at once. `queue: max` (GitHub, May
@@ -302,6 +310,7 @@ jobs:
           MHD_ONLY_PURPOSES: ${{ inputs.mhd_purposes }}
           BACKFILL_KINDS_ONLY: ${{ inputs.kinds_only }}
           TP_HISTORY: ${{ inputs.tp_history }}
+          ERNY_SLICE: ${{ inputs.facility_slice }}
           FETCH_MINUTES: ${{ inputs.fetch_minutes || '300' }}
           JEV_MINUTES: ${{ inputs.jev_minutes || '20' }}
           # Louisiana's notice budget (minutes); a manual catch-up may raise it.
@@ -315,6 +324,9 @@ jobs:
           if [ -n "$BACKFILL_UNTIL_DATE" ]; then
             [[ "$BACKFILL_UNTIL_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "until_date must be YYYY-MM-DD"; exit 1; }
             [ -n "$SINCE_DATE" ] || { echo "until_date needs since_date"; exit 1; }
+          fi
+          if [ -n "$ERNY_SLICE" ]; then
+            [[ "$ERNY_SLICE" =~ ^[0-9]+/[0-9]+$ ]] || { echo "facility_slice must be k/n"; exit 1; }
           fi
           if [ -n "$MHD_ONLY_PURPOSES" ]; then
             [[ "$MHD_ONLY_PURPOSES" =~ ^[A-Za-z][A-Za-z\ ,-]*$ ]] || { echo "mhd_purposes is words, commas and hyphens"; exit 1; }
