@@ -59811,6 +59811,10 @@ FVHD_RATING_SCORE = {'A': 95, 'B': 85, 'C': 75, 'U': 65}
 FVHD_HISTORY_START = '2025-01-01'
 FVHD_REREAD_DAYS = 120
 FVHD_DELAY = 1.0
+# A page that does not answer (a connection timeout, a 5xx) is asked again
+# after these pauses: on 2026-12-23 a runner timed out on all ten pages at
+# 10:02 UTC while the site answered every runner type minutes later.
+FVHD_RETRY_WAITS = (15, 60)
 FVHD_MIN_PLACES = 300
 FVHD_RATING_RE = re.compile(r'^(?:current\s+rating\s*:?\s*)?([ABCU])\s*[–—-]?\s*(\d{1,2})/(\d{1,2})/(\d{2,4})\b',
                             re.I)
@@ -59867,11 +59871,18 @@ def fetch_fvhd(since_date=None, limit=None):
     results, skipped, places, failed = [], collections_Counter(), 0, []
     for slug, town in FVHD_TOWNS.items():
         url = FVHD_BASE + slug + '/'
-        try:
-            time.sleep(FVHD_DELAY)
-            r = s.get(url, timeout=60)
-        except requests.RequestException as e:
-            failed.append(f'{slug}: {type(e).__name__}')
+        r, err = None, ''
+        for wait in (0,) + FVHD_RETRY_WAITS:
+            time.sleep(FVHD_DELAY + wait)
+            try:
+                r = s.get(url, timeout=60)
+            except requests.RequestException as e:
+                r, err = None, type(e).__name__
+                continue
+            if r.status_code < 500:
+                break
+        if r is None:
+            failed.append(f'{slug}: {err}')
             continue
         if r.status_code in (401, 403, 429):
             _set_group_status(FVHD_GROUP, 'blocked', f'{slug}: HTTP {r.status_code}')

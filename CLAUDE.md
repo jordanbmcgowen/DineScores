@@ -6994,7 +6994,10 @@ read yet. The ones worth building next:
   nothing, schools and care homes ship tagged. Records link the town page
   (`SEARCH_PREFIXES`). Every run reads the ten pages and ships ratings from
   `FVHD_REREAD_DAYS` (120) back, from 2025-01-01; nothing is held; under
-  `FVHD_MIN_PLACES` (300) places raises. `metro` 'Hartford'. First read
+  `FVHD_MIN_PLACES` (300) places raises. A page that does not answer is asked
+  twice more (`FVHD_RETRY_WAITS`, 15 and 60 s): the first history load timed
+  out on all ten pages at once (2026-12-23) while every runner type read
+  them minutes later. `metro` 'Hartford'. First read
   (2026-12-22): 526 places, 1,368 ratings, A 1,143, B 158, C 37, U 30.
   Tests: `tests/test_fvhd.py`.
 - **Grundy County MO (Trenton) publishes a Google Doc per establishment;
