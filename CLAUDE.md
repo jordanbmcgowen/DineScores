@@ -4341,11 +4341,18 @@ read yet. The ones worth building next:
   no point (geocoded). Live read (2026-09-01 to 12-22): 2,167 facilities
   opened, 1,666 records none unread, by score A 1,274, B 81, C 11, F 1,
   about 30 more with a recorded pest line, 299 corrected follow-ups, 319
-  school kitchen visits. Both history loads of 2026-12-23 (about 05:00
-  UTC, midnight in Buffalo) met a run of errors some 40 seconds in, at three
-  workers 0.3 s apart, and the site read normally an hour later: it is read
-  by `ERNY_WORKERS` 2, `ERNY_DELAY` 0.5 s since, and the outage note names
-  the errors it met. Tests: `tests/test_erie_ny.py`.
+  school kitchen visits. **The site's load balancer answers HTTP 405
+  (sometimes 429) to a GitHub runner that asks for a few hundred pages in
+  about a minute**: four history loads on 2026-12-23 stopped after 70 to
+  160 records at two or three workers, while the same pages read normally
+  from a cloud container. It is read by one worker a second apart
+  (`ERNY_WORKERS` 1, `ERNY_DELAY` 1.0), and a 405 or 429 is a request to
+  slow down: every worker waits `ERNY_RATE_PAUSE` (300 s) and asks again, at
+  most `ERNY_RATE_PAUSES` (8) times a run, never past the fetch deadline; a
+  401 or 403 stops the run as 'blocked'. Never add workers or route it
+  through the relay to go faster. At that pace a weekly run is about an
+  hour and a history chunk about three and a half. The outage note names
+  the errors it met and the pauses taken. Tests: `tests/test_erie_ny.py`.
 - **Florida FDACS answers only the site's relay, and its search pages
   need a session the relay cannot carry: read county by county, day by
   day.** `fetch_fdacs` (`FDACS_`, group 'Florida FDACS', slugs `fdacs` /
@@ -6991,7 +6998,10 @@ read yet. The ones worth building next:
   nothing, schools and care homes ship tagged. Records link the town page
   (`SEARCH_PREFIXES`). Every run reads the ten pages and ships ratings from
   `FVHD_REREAD_DAYS` (120) back, from 2025-01-01; nothing is held; under
-  `FVHD_MIN_PLACES` (300) places raises. `metro` 'Hartford'. First read
+  `FVHD_MIN_PLACES` (300) places raises. A page that does not answer is asked
+  twice more (`FVHD_RETRY_WAITS`, 15 and 60 s): the first history load timed
+  out on all ten pages at once (2026-12-23) while every runner type read
+  them minutes later. `metro` 'Hartford'. First read
   (2026-12-22): 526 places, 1,368 ratings, A 1,143, B 158, C 37, U 30.
   Tests: `tests/test_fvhd.py`.
 - **Grundy County MO (Trenton) publishes a Google Doc per establishment;
