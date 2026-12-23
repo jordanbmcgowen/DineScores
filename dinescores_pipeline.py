@@ -58574,6 +58574,11 @@ ACHD_MAX_PAGES = 8
 ACHD_MIN_RECORDS = 10000
 ACHD_UNREAD_ERROR_MIN = 20
 ACHD_DATE_SLACK_DAYS = 45
+# A report is filed within days of its visit; one whose own date is more than
+# this many days before its file stamp, or after it, carries a typing slip in
+# its year (a history load of 2026-12-23 shipped one dated before 2000, which
+# no records file can hold) and is unread.
+ACHD_REPORT_BEFORE_STAMP_DAYS = 120
 ACHD_REPORT_NAME_RE = re.compile(r'FoodSafety_Inspection_Report_\d+_(?:DIT_)?(\d{8})_(\d{6})\.pdf$', re.I)
 ACHD_REPORT_TYPE = 'final inspection report'
 ACHD_OPEN_STATUSES = frozenset({'Active', 'About to Expire'})
@@ -59107,6 +59112,20 @@ def _achd_followup(rep, place, status):
     return rec
 
 
+def _achd_date_fits(date, stamp):
+    """Whether a report's own date can be the visit its file stamp (YYYYMMDD
+    or YYYY-MM-DD) was filed after: a real date, not after the stamp and not
+    more than ACHD_REPORT_BEFORE_STAMP_DAYS before it."""
+    if not sane_inspection_date(date):
+        return False
+    try:
+        filed = datetime.strptime(str(stamp).replace('-', '')[:8], '%Y%m%d')
+        seen = datetime.strptime(date, '%Y-%m-%d')
+    except ValueError:
+        return True
+    return filed - timedelta(days=ACHD_REPORT_BEFORE_STAMP_DAYS) <= seen <= filed + timedelta(days=1)
+
+
 def _achd_place_records(reports, row_name, row_address, cap_query, skipped):
     """The records of one permit's reports, oldest first."""
     out, closed_on = [], None
@@ -59362,6 +59381,8 @@ def fetch_allegheny(since_date=None, limit=None):
                 bad[rwhy] += 1
             elif rep['client_id'] and rep['client_id'] != number:
                 bad["another permit's report"] += 1
+            elif not _achd_date_fits(rep['date'], day):
+                bad['a report dated far from its filing day'] += 1
             elif rep['date'] <= until:
                 # a report made twice for one inspection ships once
                 reports[rep['number'] or fname] = rep
@@ -59967,18 +59988,24 @@ ERNY_PAGE_SIZE = 1000
 ERNY_PAGE_STEP = 950           # pages overlap, so a facility moved up between reads is not lost
 ERNY_MIN_LIST = 3000           # facilities on the whole list (4,124 on 2026-12-22)
 # The site's load balancer answers HTTP 405 (sometimes 429) to a runner that
-# asks for a few hundred pages in about a minute: four history loads on
-# 2026-12-23 stopped after 70 to 160 records at two or three workers, while
-# the same pages read normally from elsewhere. One worker a second apart
-# (under one request a second), and an answer of 405 or 429 is a request to
-# slow down: every worker waits ERNY_RATE_PAUSE and asks again, at most
-# ERNY_RATE_PAUSES times a run, never past the fetch deadline. A 401 or 403
-# is a refusal and stops the run.
+# asks for more than about 100 pages in five minutes (an AWS rate rule):
+# four history loads on 2026-12-23 stopped after 70 to 160 records at two or
+# three workers, and at one request a second each five-minute pause bought
+# about 110 more pages before the next 405. One worker 3.5 s apart stays
+# under it (about 80 pages in five minutes), and an answer of 405 or 429 is a
+# request to slow down: every worker waits ERNY_RATE_PAUSE and asks again, at
+# most ERNY_RATE_PAUSES times a run, never past the fetch deadline. A 401 or
+# 403 is a refusal and stops the run.
 ERNY_WORKERS = 1
-ERNY_DELAY = 1.0
+ERNY_DELAY = 3.5
 ERNY_SLOW_CODES = (405, 429)
 ERNY_RATE_PAUSE = 300
-ERNY_RATE_PAUSES = 8
+ERNY_RATE_PAUSES = 12
+# A history load opens every facility of the list, about 9,000 pages: at this
+# pace more than one run's fetch deadline. ERNY_SLICE ('k/n', 0 <= k < n)
+# reads every n-th facility from the k-th, so n runs one after another in one
+# lane cover the list.
+_ERNY_SLICE_RE = re.compile(r'^\s*(\d+)\s*/\s*(\d+)\s*$')
 _ERNY_RATE = {'pauses': 0, 'until': 0.0}
 _ERNY_RATE_LOCK = threading.Lock()
 ERNY_OUTAGE_MIN = 12
@@ -60270,6 +60297,10 @@ def fetch_erie_ny(since_date=None, limit=None):
     if not facilities:
         raise RuntimeError(f'{ERNY_GROUP}: the list read no facility; the page changed')
     todo = [row for row in facilities.values() if row[4] and row[4] >= start]
+    m = _ERNY_SLICE_RE.match(os.environ.get('ERNY_SLICE') or '')
+    if m and 0 <= int(m.group(1)) < int(m.group(2)):
+        todo = todo[int(m.group(1))::int(m.group(2))]
+        log.info(f"  {ERNY_GROUP}: slice {m.group(1)}/{m.group(2)}, {len(todo)} facilities")
     if limit:
         todo = todo[:max(10, min(limit, 40))]
     results, skipped, unread, failed, blocked = [], collections_Counter(), collections_Counter(), [], []
@@ -76427,6 +76458,14 @@ def main():
     if future:
         log.warning(f"Dropping {sum(future.values())} inspection(s) dated after tomorrow: {dict(future)}")
         all_inspections[:] = [r for r in all_inspections if not _dated_after_tomorrow(r)]
+    # A date before 2000, or one that does not read, is a typing slip too: no
+    # records file can hold it, so a run whose data.js had to be merged again
+    # after a conflict failed on it (Allegheny County, 2026-12-23).
+    implausible = collections_Counter(r.get('source') or '?' for r in all_inspections
+                                      if not sane_inspection_date(r.get('inspection_date')))
+    if implausible:
+        log.warning(f"Dropping {sum(implausible.values())} inspection(s) with an implausible date: {dict(implausible)}")
+        all_inspections[:] = [r for r in all_inspections if sane_inspection_date(r.get('inspection_date'))]
 
     # Drop coordinates that are obviously wrong before any output is written
     drop_implausible_coords(all_inspections)

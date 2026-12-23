@@ -4342,17 +4342,21 @@ read yet. The ones worth building next:
   opened, 1,666 records none unread, by score A 1,274, B 81, C 11, F 1,
   about 30 more with a recorded pest line, 299 corrected follow-ups, 319
   school kitchen visits. **The site's load balancer answers HTTP 405
-  (sometimes 429) to a GitHub runner that asks for a few hundred pages in
-  about a minute**: four history loads on 2026-12-23 stopped after 70 to
-  160 records at two or three workers, while the same pages read normally
-  from a cloud container. It is read by one worker a second apart
-  (`ERNY_WORKERS` 1, `ERNY_DELAY` 1.0), and a 405 or 429 is a request to
-  slow down: every worker waits `ERNY_RATE_PAUSE` (300 s) and asks again, at
-  most `ERNY_RATE_PAUSES` (8) times a run, never past the fetch deadline; a
-  401 or 403 stops the run as 'blocked'. Never add workers or route it
-  through the relay to go faster. At that pace a weekly run is about an
-  hour and a history chunk about three and a half. The outage note names
-  the errors it met and the pauses taken. Tests: `tests/test_erie_ny.py`.
+  (sometimes 429) to a GitHub runner past about 100 pages in five minutes**
+  (an AWS rate rule): four history loads on 2026-12-23 stopped after 70 to
+  160 records at two or three workers, and at one request a second each
+  five-minute pause bought about 110 pages before the next 405, while the
+  same pages read normally from a cloud container. It is read by one worker
+  3.5 s apart (`ERNY_WORKERS` 1, `ERNY_DELAY` 3.5, about 80 pages in five
+  minutes), and a 405 or 429 is a request to slow down: every worker waits
+  `ERNY_RATE_PAUSE` (300 s) and asks again, at most `ERNY_RATE_PAUSES` (12)
+  times a run, never past the fetch deadline; a 401 or 403 stops the run as
+  'blocked'. Never add workers or route it through the relay to go faster.
+  At that pace a weekly run is about two hours; a history load (about 9,000
+  pages) is split with `refresh-data.yml`'s `facility_slice` input ('k/n',
+  `ERNY_SLICE`: every n-th facility from the k-th), the slices run one
+  after another in one lane. The outage note names the errors it met and
+  the pauses taken. Tests: `tests/test_erie_ny.py`.
 - **Florida FDACS answers only the site's relay, and its search pages
   need a session the relay cannot carry: read county by county, day by
   day.** `fetch_fdacs` (`FDACS_`, group 'Florida FDACS', slugs `fdacs` /
@@ -6927,7 +6931,13 @@ read yet. The ones worth building next:
   Blvd'), with the county's suffix abbreviations spelled out (AV Ave, BO
   Blvd, HI Hwy, PI Pike, WA Way, VI Vlg; `_achd_street`). The town is the
   postal City, never the Municipality. `metro` 'Pittsburgh', no point
-  (geocoded). Every run re-reads `ACHD_REREAD_DAYS` (30) of report stamps;
+  (geocoded). A report whose own date is not a real date, is after its file
+  stamp or is more than `ACHD_REPORT_BEFORE_STAMP_DAYS` (120) before it is
+  unread (`_achd_date_fits`): the second history chunk of 2026-12-23
+  shipped one with a mistyped year, which no records file can hold, and its
+  data.js re-merge after a conflict failed on it. Since then `main()` also
+  drops any record whose date `sane_inspection_date` refuses (before 2000,
+  or not a date), as it drops one dated after tomorrow. Every run re-reads `ACHD_REREAD_DAYS` (30) of report stamps;
   history from `ACHD_HISTORY_START` (2025-08-01). Sample (66 reports: 70
   random permits plus five reports the county posts on its alerts page,
   2025-08 to 2026-12): 38 shipped, A 19, B 8, C 8, F 3 (two by score, one
