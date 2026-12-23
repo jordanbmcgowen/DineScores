@@ -315,8 +315,11 @@ def retract_sql(wrong, chunk_window=None):
                          f"AND status = 'violations_corrected';\n")
     if chunk_window:
         lo, hi = chunk_window
+        # No LIKE: D1 refuses a pattern over 50 bytes ("LIKE or GLOB pattern
+        # too complex"), which this prefix is; the seed of 2026-12-23 failed so.
+        prefix = URL.split('?', 1)[0]
         parts.append("DELETE FROM inspection_followups WHERE status = 'violations_corrected' "
-                     "AND source_url LIKE 'https://inspections.myhealthdepartment.com/soh/inspection/%' "
+                     f"AND substr(source_url, 1, {len(prefix)}) = {q(prefix)} "
                      f"AND inspection_date >= {q(lo)} AND inspection_date <= {q(hi)};\n")
     return ''.join(parts)
 
