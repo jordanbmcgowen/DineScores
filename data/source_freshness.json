@@ -82,10 +82,10 @@
   },
   "Arkansas": {
    "last_run": {
-    "at": "2026-12-22",
+    "at": "2026-12-23",
     "detail": "",
-    "latest": "2025-10-31",
-    "records": 12845,
+    "latest": "2025-04-30",
+    "records": 12502,
     "status": "ok"
    },
    "latest": "2026-12-18"
@@ -319,6 +319,16 @@
    },
    "latest": "2026-12-18"
   },
+  "Columbus OH": {
+   "last_run": {
+    "at": "2026-12-23",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 26251,
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Contra Costa County CA": {
    "last_run": {
     "at": "2026-12-22",
@@ -450,14 +460,14 @@
    "latest": "2026-12-17"
   },
   "Erie County NY": {
-   "fail_streak": 2,
+   "fail_streak": 4,
    "last_run": {
-    "alert": true,
+    "alert": false,
     "at": "2026-12-23",
-    "detail": "the site stopped answering (3878 facilities not read)",
-    "fail_streak": 2,
+    "detail": "the site stopped answering (3938 facilities not read; HTTPError 405 x13)",
+    "fail_streak": 4,
     "latest": "2025-05-27",
-    "records": 123,
+    "records": 79,
     "status": "error"
    },
    "latest": "2026-12-16"
@@ -481,6 +491,18 @@
     "status": "ok"
    },
    "latest": "2026-12-10"
+  },
+  "Farmington Valley Health District CT": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-23",
+    "detail": "10 town pages not read (avon: ConnectTimeout)",
+    "fail_streak": 1,
+    "latest": "",
+    "records": 0,
+    "status": "error"
+   }
   },
   "Flathead County": {
    "last_run": {
@@ -680,6 +702,16 @@
     "status": "ok"
    },
    "latest": "2026-11-30"
+  },
+  "Illinois counties (CDP)": {
+   "last_run": {
+    "at": "2026-12-23",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 9795,
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
   },
   "Iowa": {
    "fail_streak": 1,
@@ -944,8 +976,8 @@
    "last_run": {
     "at": "2026-12-23",
     "detail": "",
-    "latest": "2026-03-31",
-    "records": 3504,
+    "latest": "2025-05-30",
+    "records": 2004,
     "status": "ok"
    },
    "latest": "2026-12-16"
@@ -1888,6 +1920,16 @@
    },
    "latest": "2024-12-31"
   },
+  "YourFoodSafety Ohio counties": {
+   "last_run": {
+    "at": "2026-12-23",
+    "detail": "",
+    "latest": "2026-12-17",
+    "records": 2467,
+    "status": "ok"
+   },
+   "latest": "2026-12-17"
+  },
   "Yuma County AZ": {
    "last_run": {
     "at": "2026-12-21",
@@ -1912,8 +1954,8 @@
    "last_run": {
     "at": "2026-12-23",
     "detail": "",
-    "latest": "2025-02-28",
-    "records": 8352,
+    "latest": "2025-06-30",
+    "records": 7747,
     "status": "ok"
    },
    "latest": "2026-11-24"
@@ -1930,7 +1972,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261223T050456Z_weekly.jsonl.gz",
+  "cache_file": null,
   "decide": [
    "hazard",
    "summary"
@@ -1941,51 +1983,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 26,
-    "regex": 223
+    "jev": 0,
+    "regex": 0
    },
    "summary": {
-    "jev": 228,
-    "regex": 21
+    "jev": 0,
+    "regex": 0
    }
   },
-  "distinct_texts": 245,
-  "elapsed_s": 57.1,
+  "distinct_texts": 0,
+  "elapsed_s": 0.2,
   "f_vs_regex": {
-   "agree": 62,
-   "jev_only": 2,
+   "agree": 0,
+   "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 249,
-  "lines_with_judgment": 249,
+  "lines": 0,
+  "lines_with_judgment": 0,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 198,
-   "hazard_verified_alone": 6,
-   "input_tokens": 323636,
-   "latency_max": 0.17466211318969727,
-   "latency_total": 2.699491262435913,
-   "lines_asked": 240,
-   "lines_cached": 5,
+   "hazard_not_asked": 0,
+   "hazard_verified_alone": 0,
+   "input_tokens": 0,
+   "latency_max": 0.0,
+   "latency_total": 0.0,
+   "lines_asked": 0,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 240,
+   "lines_judged": 0,
    "mode": "decide",
-   "output_tokens": 87873,
+   "output_tokens": 0,
    "questions_asked": {
     "category": 0,
-    "hazard": 42,
-    "summary": 240
+    "hazard": 0,
+    "summary": 0
    },
    "request_failures": 0,
-   "requests": 26
+   "requests": 0
   },
   "record_errors": 0,
-  "records": 123,
-  "records_with_violations": 64,
+  "records": 0,
+  "records_with_violations": 0,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1998,6 +2040,10 @@
   "Adair County MO Health Department": {
    "group": "Adair County MO",
    "latest": "2026-12-18"
+  },
+  "Adams County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-11"
   },
   "Adams County Health Dept": {
    "group": "MHD metros",
@@ -2563,6 +2609,10 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-12-15"
   },
+  "Brown County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-01"
+  },
   "Brown County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-10"
@@ -2645,6 +2695,10 @@
   "Chippewa County Department of Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-10"
+  },
+  "Christian County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-17"
   },
   "Christian County MO Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -2862,6 +2916,10 @@
   "Columbia/Boone County Public Health": {
    "group": "Columbia MO",
    "latest": "2026-12-18"
+  },
+  "Columbus Public Health": {
+   "group": "Columbus OH",
+   "latest": "2026-12-22"
   },
   "Contra Costa Environmental Health": {
    "given_up": [
@@ -3264,9 +3322,21 @@
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-11"
   },
+  "Greene County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-16"
+  },
+  "Greene County Public Health (OH)": {
+   "group": "YourFoodSafety Ohio counties",
+   "latest": "2026-12-17"
+  },
   "Greenfield Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-30"
+  },
+  "Grundy County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
   },
   "Grundy County Health Department (MO)": {
    "group": "Grundy County MO",
@@ -3401,6 +3471,10 @@
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-03"
   },
+  "Iroquois County Public Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
+  },
   "Island County WA Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-14"
@@ -3534,6 +3608,10 @@
    "group": "MHD Oregon counties",
    "latest": "2026-12-02"
   },
+  "Knox County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-17"
+  },
   "Knox County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-16"
@@ -3587,6 +3665,10 @@
    "group": "MHD Ohio counties",
    "latest": "2026-12-17"
   },
+  "Lee County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-21"
+  },
   "Lewis County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-12-14"
@@ -3626,6 +3708,10 @@
   "Livingston County Health Department": {
    "group": "Michigan counties",
    "latest": "2026-11-30"
+  },
+  "Logan County Department of Public Health (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-21"
   },
   "Lorain County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3670,6 +3756,10 @@
    "group": "Macomb County MI",
    "latest": "2026-12-18"
   },
+  "Madison County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
+  },
   "Madison County IN Health Department": {
    "group": "Madison County IN",
    "latest": "2026-12-10"
@@ -3677,6 +3767,10 @@
   "Madison County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-16"
+  },
+  "Mahoning County Public Health (OH)": {
+   "group": "YourFoodSafety Ohio counties",
+   "latest": "2026-12-17"
   },
   "Maine CDC Health Inspection Program": {
    "given_up": [
@@ -5319,9 +5413,17 @@
    "group": "McKinney",
    "latest": "2026-12-17"
   },
+  "McLean County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
+  },
   "Medina County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-16"
+  },
+  "Menard County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-15"
   },
   "Menasha Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -5688,6 +5790,10 @@
   "Pennsylvania Dept of Agriculture": {
    "group": "Pennsylvania",
    "latest": "2026-12-19"
+  },
+  "Peoria City/County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-01"
   },
   "Pepin County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -6914,6 +7020,14 @@
    "group": "San Patricio County TX",
    "latest": "2026-10-29"
   },
+  "Sandusky County Health Department (OH)": {
+   "group": "YourFoodSafety Ohio counties",
+   "latest": "2026-09-09"
+  },
+  "Sangamon County Department of Public Health (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
+  },
   "Santa Clara County Open Data": {
    "group": "Santa Clara County",
    "latest": "2026-12-19"
@@ -6979,6 +7093,10 @@
    "group": "Las Vegas",
    "latest": "2026-12-18"
   },
+  "Southern Seven Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-21"
+  },
   "Southwest District Health (ID)": {
    "given_up": [
     "2026-08-28|09924fd5-4aa8-412f-b9f6-1e27c813865b"
@@ -6989,6 +7107,10 @@
   "Springfield-Greene County Health Department": {
    "group": "Springfield-Greene County MO",
    "latest": "2026-12-18"
+  },
+  "St. Clair County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
   },
   "St. Croix County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -7034,6 +7156,10 @@
   "Taylor County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-04"
+  },
+  "Tazewell County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-10"
   },
   "Tehama County CA Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -7265,6 +7391,10 @@
    "group": "Ventura County",
    "latest": "2026-12-18"
   },
+  "Vermilion County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
+  },
   "Vermont Department of Health": {
    "group": "Vermont",
    "latest": "2026-12-18"
@@ -7348,6 +7478,10 @@
   "West Milwaukee Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-09-08"
+  },
+  "Whiteside County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
   },
   "Wichita Falls Environmental Health": {
    "given_up": [

@@ -1144,9 +1144,6 @@ MHD_METRO_JURISDICTIONS = {
                                                        r'stormwater|pool|body art',
                                          'purpose': r'(?i)consult|pre-?licens|pre-?op'},
                              'placard_caps': True, 'placard_field': 'InspectionOutcome',
-                             # a Follow-up rechecks what a visit cited: Hawaii's rule
-                             # (2026-12-23; 81 stored rechecks had been graded as full visits)
-                             'placard_followups': True,
                              'group': MHD_MIDWEEK_GROUP},
     # 2026-11-30 expansion: 39 Ohio health districts (see _mhd_oh_district),
     # sampled through the relay that day with scripts/mhd_probe.py (ten days
@@ -59955,8 +59952,11 @@ ERNY_TEST_WINDOW_DAYS = 21
 ERNY_PAGE_SIZE = 1000
 ERNY_PAGE_STEP = 950           # pages overlap, so a facility moved up between reads is not lost
 ERNY_MIN_LIST = 3000           # facilities on the whole list (4,124 on 2026-12-22)
-ERNY_WORKERS = 3
-ERNY_DELAY = 0.3
+# Two workers half a second apart (about three requests a second): at three
+# workers 0.3 s apart both history loads of 2026-12-23 met a run of errors
+# after about 40 seconds, and the site read normally an hour later.
+ERNY_WORKERS = 2
+ERNY_DELAY = 0.5
 ERNY_OUTAGE_MIN = 12
 ERNY_UNREAD_ERROR_MIN = 20
 ERNY_ROW_RE = re.compile(
@@ -60265,7 +60265,9 @@ def fetch_erie_ny(since_date=None, limit=None):
         except Exception as e:
             local.s = None
             streak[0] += 1
-            return row, None, [], type(e).__name__, 'error'
+            kind = type(e).__name__
+            code = getattr(getattr(e, 'response', None), 'status_code', None)
+            return row, None, [], f'{kind} {code}' if code else kind, 'error'
 
     with ThreadPoolExecutor(max_workers=ERNY_WORKERS) as pool:
         answers = list(pool.map(read_facility, todo))
@@ -60304,7 +60306,9 @@ def fetch_erie_ny(since_date=None, limit=None):
     if blocked:
         _set_group_status(ERNY_GROUP, 'blocked', f'the site refused the session ({blocked[0]})')
     elif streak[0] >= ERNY_OUTAGE_MIN:
-        _set_group_status(ERNY_GROUP, 'error', f'the site stopped answering ({len(failed)} facilities not read)')
+        errors = collections_Counter(f.rsplit(': ', 1)[-1] for f in failed if not f.endswith(': cut'))
+        _set_group_status(ERNY_GROUP, 'error', f'the site stopped answering ({len(failed)} facilities not read; '
+                                               f'{", ".join(f"{k} x{n}" for k, n in errors.most_common(3))})')
     elif failed:
         _set_group_status(ERNY_GROUP, 'error', f"{len(failed)} facilities not read ({failed[0]})")
     results.sort(key=lambda r: (r['inspection_date'], r['source_id']))

@@ -2452,15 +2452,22 @@ read yet. The ones worth building next:
   tell them apart), so every Hawaii "Corrected" event in that window was
   deleted (`data/d1_seed_2026-12-23_hawaii_followups_chunk1.sql.gz`, from
   `--retract --chunk-window 2026-04-01..2026-08-31`) and the window is
-  read again on the fixed rule, which writes the true ones back. Tests: `tests/test_hawaii_followups.py`,
+  read again on the fixed rule, which writes the true ones back. The
+  history from 2025-01-01 to 2026-08-31 was loaded the same week (four
+  chunks, every report detailed, no deadline cut: 2,415 places to 7,416),
+  and the places whose only stored visit had been a recheck were done
+  again on a fresh export (`data/d1_seed_2026-12-23_hawaii_recheck_only.sql.gz`:
+  66 rechecks at 54 places; 11 places still have no full visit on the
+  portal since 2025 and keep their recheck). A backfill chunk leaves new
+  places unpinned for the geocode backlog, which waits in the
+  `data-refresh` queue: the history's 5,058 unpinned places were placed
+  from a local SQLite of the site's own records (`geocode_backlog_d1.py
+  --from-sqlite`) and shipped as a guarded seed
+  (`data/d1_seed_2026-12-23_hawaii_pins.sql.gz`). Tests: `tests/test_hawaii_followups.py`,
   `tests/test_hawaii_followups_cleanup.py`. Placer County CA has the same
-  placards and rechecks and the same rule since 2026-12-23
-  (`placard_followups` on 'pchd'; the script's `--source 'Placer County
-  Health Dept' --slug pchd`, `data/d1_seed_2026-12-23_placer_followups.sql.gz`:
-  67 graded rechecks at 64 places, 28 "Corrected" events and 7 reopenings;
-  letters of its 1,046 places A 811 to 782, B 148 to 151, C 37 to 52, F 50
-  to 61; 10 places whose only stored visit is a recheck are left as they
-  are).
+  placards and rechecks; its stored rechecks are graded as full visits and
+  are not changed yet (the script takes `--source 'Placer County Health
+  Dept' --slug pchd`).
 - **NYC places split when the city re-spells them.** The id hashes name and
   address, so "55 Water St" becoming "55 Water Street" files a new record
   and leaves the old one on the map with its last grade (1,208 CAMIS over
@@ -4330,7 +4337,11 @@ read yet. The ones worth building next:
   no point (geocoded). Live read (2026-09-01 to 12-22): 2,167 facilities
   opened, 1,666 records none unread, by score A 1,274, B 81, C 11, F 1,
   about 30 more with a recorded pest line, 299 corrected follow-ups, 319
-  school kitchen visits. Tests: `tests/test_erie_ny.py`.
+  school kitchen visits. Both history loads of 2026-12-23 (about 05:00
+  UTC, midnight in Buffalo) met a run of errors some 40 seconds in, at three
+  workers 0.3 s apart, and the site read normally an hour later: it is read
+  by `ERNY_WORKERS` 2, `ERNY_DELAY` 0.5 s since, and the outage note names
+  the errors it met. Tests: `tests/test_erie_ny.py`.
 - **Florida FDACS answers only the site's relay, and its search pages
   need a session the relay cannot carry: read county by county, day by
   day.** `fetch_fdacs` (`FDACS_`, group 'Florida FDACS', slugs `fdacs` /
