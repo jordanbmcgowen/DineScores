@@ -450,14 +450,14 @@
    "latest": "2026-12-17"
   },
   "Erie County NY": {
-   "fail_streak": 3,
+   "fail_streak": 4,
    "last_run": {
     "alert": false,
     "at": "2026-12-23",
-    "detail": "the site stopped answering (3967 facilities not read; HTTPError 405 x13)",
-    "fail_streak": 3,
-    "latest": "2026-12-16",
-    "records": 136,
+    "detail": "the site stopped answering (3938 facilities not read; HTTPError 405 x13)",
+    "fail_streak": 4,
+    "latest": "2025-05-27",
+    "records": 79,
     "status": "error"
    },
    "latest": "2026-12-16"
@@ -1941,23 +1941,23 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 82,
-    "regex": 369
+    "jev": 21,
+    "regex": 141
    },
    "summary": {
-    "jev": 420,
-    "regex": 31
+    "jev": 150,
+    "regex": 12
    }
   },
-  "distinct_texts": 443,
-  "elapsed_s": 77.1,
+  "distinct_texts": 161,
+  "elapsed_s": 67.6,
   "f_vs_regex": {
-   "agree": 84,
-   "jev_only": 1,
-   "regex_only": 1
+   "agree": 42,
+   "jev_only": 2,
+   "regex_only": 0
   },
-  "lines": 451,
-  "lines_with_judgment": 451,
+  "lines": 162,
+  "lines_with_judgment": 162,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
@@ -1970,7 +1970,7 @@
    "latency_max": 0.0,
    "latency_total": 0.0,
    "lines_asked": 0,
-   "lines_cached": 443,
+   "lines_cached": 161,
    "lines_fallback": 0,
    "lines_judged": 0,
    "mode": "decide",
@@ -1984,8 +1984,8 @@
    "requests": 0
   },
   "record_errors": 0,
-  "records": 136,
-  "records_with_violations": 86,
+  "records": 79,
+  "records_with_violations": 44,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
