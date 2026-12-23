@@ -2438,9 +2438,12 @@ read yet. The ones worth building next:
   by `--retract` on the same export
   (`data/d1_seed_2026-12-22_hawaii_followups_retract.sql.gz`: 260 events
   at 214 places, 9 embedded tags); the first history chunk (2026-04-01 to
-  08-31) ran on the first rule, so its window's Hawaii "Corrected" events
-  go with `--chunk-window` once it has landed (a true one comes back when
-  that window is read again). Tests: `tests/test_hawaii_followups.py`,
+  08-31) ran on the first rule (939 "Corrected" events, about 4 in 10
+  on rechecks that still listed findings; the run keeps no record file to
+  tell them apart), so every Hawaii "Corrected" event in that window was
+  deleted (`data/d1_seed_2026-12-23_hawaii_followups_chunk1.sql.gz`, from
+  `--retract --chunk-window 2026-04-01..2026-08-31`) and the window is
+  read again on the fixed rule, which writes the true ones back. Tests: `tests/test_hawaii_followups.py`,
   `tests/test_hawaii_followups_cleanup.py`. Placer County CA has the same
   placards and rechecks and the same rule since 2026-12-23
   (`placard_followups` on 'pchd'; the script's `--source 'Placer County
