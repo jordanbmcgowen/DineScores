@@ -89,6 +89,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual([(rid, i['source_id']) for rid, i in wrong], [('eeee000000000005', G('f6'))],
                          'only a green recheck that still listed findings, at a place that kept a full visit')
         sql = hf.retract_sql(wrong, ('2026-04-01', '2026-08-31'))
+        self.assertNotIn('LIKE', sql, 'D1 refuses a LIKE pattern over 50 bytes')
         db = sqlite3.connect(':memory:')
         db.executescript(dp.D1_FOLLOWUP_SCHEMA_SQL)
         rows = [('eeee000000000005', '2026-10-28', G('f6')), ('aaaa000000000001', '2026-10-05', G('f2')),
