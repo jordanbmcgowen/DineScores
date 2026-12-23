@@ -4321,7 +4321,11 @@ read yet. The ones worth building next:
   no point (geocoded). Live read (2026-09-01 to 12-22): 2,167 facilities
   opened, 1,666 records none unread, by score A 1,274, B 81, C 11, F 1,
   about 30 more with a recorded pest line, 299 corrected follow-ups, 319
-  school kitchen visits. Tests: `tests/test_erie_ny.py`.
+  school kitchen visits. Both history loads of 2026-12-23 (about 05:00
+  UTC, midnight in Buffalo) met a run of errors some 40 seconds in, at three
+  workers 0.3 s apart, and the site read normally an hour later: it is read
+  by `ERNY_WORKERS` 2, `ERNY_DELAY` 0.5 s since, and the outage note names
+  the errors it met. Tests: `tests/test_erie_ny.py`.
 - **Florida FDACS answers only the site's relay, and its search pages
   need a session the relay cannot carry: read county by county, day by
   day.** `fetch_fdacs` (`FDACS_`, group 'Florida FDACS', slugs `fdacs` /
