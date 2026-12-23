@@ -59952,11 +59952,21 @@ ERNY_TEST_WINDOW_DAYS = 21
 ERNY_PAGE_SIZE = 1000
 ERNY_PAGE_STEP = 950           # pages overlap, so a facility moved up between reads is not lost
 ERNY_MIN_LIST = 3000           # facilities on the whole list (4,124 on 2026-12-22)
-# Two workers half a second apart (about three requests a second): at three
-# workers 0.3 s apart both history loads of 2026-12-23 met a run of errors
-# after about 40 seconds, and the site read normally an hour later.
-ERNY_WORKERS = 2
-ERNY_DELAY = 0.5
+# The site's load balancer answers HTTP 405 (sometimes 429) to a runner that
+# asks for a few hundred pages in about a minute: four history loads on
+# 2026-12-23 stopped after 70 to 160 records at two or three workers, while
+# the same pages read normally from elsewhere. One worker a second apart
+# (under one request a second), and an answer of 405 or 429 is a request to
+# slow down: every worker waits ERNY_RATE_PAUSE and asks again, at most
+# ERNY_RATE_PAUSES times a run, never past the fetch deadline. A 401 or 403
+# is a refusal and stops the run.
+ERNY_WORKERS = 1
+ERNY_DELAY = 1.0
+ERNY_SLOW_CODES = (405, 429)
+ERNY_RATE_PAUSE = 300
+ERNY_RATE_PAUSES = 8
+_ERNY_RATE = {'pauses': 0, 'until': 0.0}
+_ERNY_RATE_LOCK = threading.Lock()
 ERNY_OUTAGE_MIN = 12
 ERNY_UNREAD_ERROR_MIN = 20
 ERNY_ROW_RE = re.compile(
@@ -60165,13 +60175,32 @@ def _erny_record(place, iid, day, kind, rep=None, followup=''):
     return rec
 
 
+def _erny_rate_wait():
+    """Wait out a pause another worker started (or is starting)."""
+    left = _ERNY_RATE['until'] - time.time()
+    if left > 0:
+        time.sleep(left)
+
+
 def _erny_get(session, path):
-    time.sleep(ERNY_DELAY)
-    r = session.get(ERNY_BASE + path, timeout=90)
-    if r.status_code in (401, 403, 429):
-        raise _AchdBlocked(f'HTTP {r.status_code}')
-    r.raise_for_status()
-    return r.text
+    while True:
+        _erny_rate_wait()
+        time.sleep(ERNY_DELAY)
+        r = session.get(ERNY_BASE + path, timeout=90)
+        if r.status_code in (401, 403):
+            raise _AchdBlocked(f'HTTP {r.status_code}')
+        if r.status_code not in ERNY_SLOW_CODES:
+            r.raise_for_status()
+            return r.text
+        with _ERNY_RATE_LOCK:
+            if _ERNY_RATE['until'] > time.time():
+                continue                      # a pause is already running: wait it out
+            if _ERNY_RATE['pauses'] >= ERNY_RATE_PAUSES or _past_deadline():
+                r.raise_for_status()          # the outage rule stops the run
+            _ERNY_RATE['pauses'] += 1
+            _ERNY_RATE['until'] = time.time() + ERNY_RATE_PAUSE
+            log.warning(f'  {ERNY_GROUP}: the site answered HTTP {r.status_code} (slow down); '
+                        f'pause {_ERNY_RATE["pauses"]} of {ERNY_RATE_PAUSES}, {ERNY_RATE_PAUSE} s')
 
 
 def fetch_erie_ny(since_date=None, limit=None):
@@ -60191,6 +60220,7 @@ def fetch_erie_ny(since_date=None, limit=None):
         start = ERNY_HISTORY_START
     start = max(start, ERNY_HISTORY_START)
     end = min(_backfill_until('ERNY') or now.strftime(fmt), now.strftime(fmt))
+    _ERNY_RATE.update(pauses=0, until=0.0)
     local = threading.local()
 
     def session():
@@ -60300,7 +60330,8 @@ def fetch_erie_ny(since_date=None, limit=None):
                 results.append(_erny_record(place, iid, day, 'Routine Inspection', rep))
     n_unread = sum(unread.values())
     log.info(f"  {ERNY_GROUP}: {len(facilities)} facilities listed, {len(todo)} inspected since {start}; "
-             f"left out {dict(skipped.most_common(12))}; unread {dict(unread)}")
+             f"left out {dict(skipped.most_common(12))}; unread {dict(unread)}; "
+             f"slow-down pauses {_ERNY_RATE['pauses']}")
     if n_unread >= ERNY_UNREAD_ERROR_MIN and n_unread * 2 > n_unread + len(results):
         raise RuntimeError(f'{ERNY_GROUP}: {n_unread} reports unread; the page changed')
     if blocked:
@@ -60308,7 +60339,8 @@ def fetch_erie_ny(since_date=None, limit=None):
     elif streak[0] >= ERNY_OUTAGE_MIN:
         errors = collections_Counter(f.rsplit(': ', 1)[-1] for f in failed if not f.endswith(': cut'))
         _set_group_status(ERNY_GROUP, 'error', f'the site stopped answering ({len(failed)} facilities not read; '
-                                               f'{", ".join(f"{k} x{n}" for k, n in errors.most_common(3))})')
+                                               f'{", ".join(f"{k} x{n}" for k, n in errors.most_common(3))}; '
+                                               f'{_ERNY_RATE["pauses"]} slow-down pauses)')
     elif failed:
         _set_group_status(ERNY_GROUP, 'error', f"{len(failed)} facilities not read ({failed[0]})")
     results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
