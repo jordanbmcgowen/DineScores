@@ -319,6 +319,16 @@
    },
    "latest": "2026-12-18"
   },
+  "Columbus OH": {
+   "last_run": {
+    "at": "2026-12-23",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 26251,
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Contra Costa County CA": {
    "last_run": {
     "at": "2026-12-22",
@@ -1940,7 +1950,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261223T094311Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261223T094819Z_weekly.jsonl.gz",
   "counted_notes": 90,
   "decide": [
    "hazard",
@@ -1952,51 +1962,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 4310,
-    "regex": 23417
+    "jev": 11744,
+    "regex": 45299
    },
    "summary": {
-    "jev": 24673,
-    "regex": 3054
+    "jev": 51836,
+    "regex": 5207
    }
   },
-  "distinct_texts": 23590,
-  "elapsed_s": 178.9,
+  "distinct_texts": 53614,
+  "elapsed_s": 498.0,
   "f_vs_regex": {
-   "agree": 7599,
-   "jev_only": 36,
-   "regex_only": 9
+   "agree": 15682,
+   "jev_only": 35,
+   "regex_only": 72
   },
-  "lines": 27727,
-  "lines_with_judgment": 27727,
+  "lines": 57043,
+  "lines_with_judgment": 57043,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 19,
-   "hazard_not_asked": 18162,
-   "hazard_verified_alone": 556,
-   "input_tokens": 32589760,
-   "latency_max": 1.1851003170013428,
-   "latency_total": 272.8073182106018,
-   "lines_asked": 23528,
-   "lines_cached": 62,
+   "hazard_changed_on_verify": 38,
+   "hazard_not_asked": 40596,
+   "hazard_verified_alone": 1493,
+   "input_tokens": 75270695,
+   "latency_max": 0.5915186405181885,
+   "latency_total": 918.9688172340393,
+   "lines_asked": 53614,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 23528,
+   "lines_judged": 53614,
    "mode": "decide",
-   "output_tokens": 8705677,
+   "output_tokens": 20005242,
    "questions_asked": {
     "category": 0,
-    "hazard": 5366,
-    "summary": 23528
+    "hazard": 13018,
+    "summary": 53614
    },
    "request_failures": 0,
-   "requests": 2517
+   "requests": 5961
   },
   "record_errors": 0,
-  "records": 9795,
-  "records_with_violations": 7644,
+  "records": 26251,
+  "records_with_violations": 15789,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2885,6 +2895,10 @@
   "Columbia/Boone County Public Health": {
    "group": "Columbia MO",
    "latest": "2026-12-18"
+  },
+  "Columbus Public Health": {
+   "group": "Columbus OH",
+   "latest": "2026-12-22"
   },
   "Contra Costa Environmental Health": {
    "given_up": [
