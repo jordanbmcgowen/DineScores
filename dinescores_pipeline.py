@@ -58574,11 +58574,6 @@ ACHD_MAX_PAGES = 8
 ACHD_MIN_RECORDS = 10000
 ACHD_UNREAD_ERROR_MIN = 20
 ACHD_DATE_SLACK_DAYS = 45
-# A report is filed within days of its visit; one whose own date is more than
-# this many days before its file stamp, or after it, carries a typing slip in
-# its year (a history load of 2026-12-23 shipped one dated before 2000, which
-# no records file can hold) and is unread.
-ACHD_REPORT_BEFORE_STAMP_DAYS = 120
 ACHD_REPORT_NAME_RE = re.compile(r'FoodSafety_Inspection_Report_\d+_(?:DIT_)?(\d{8})_(\d{6})\.pdf$', re.I)
 ACHD_REPORT_TYPE = 'final inspection report'
 ACHD_OPEN_STATUSES = frozenset({'Active', 'About to Expire'})
@@ -59112,20 +59107,6 @@ def _achd_followup(rep, place, status):
     return rec
 
 
-def _achd_date_fits(date, stamp):
-    """Whether a report's own date can be the visit its file stamp (YYYYMMDD
-    or YYYY-MM-DD) was filed after: a real date, not after the stamp and not
-    more than ACHD_REPORT_BEFORE_STAMP_DAYS before it."""
-    if not sane_inspection_date(date):
-        return False
-    try:
-        filed = datetime.strptime(str(stamp).replace('-', '')[:8], '%Y%m%d')
-        seen = datetime.strptime(date, '%Y-%m-%d')
-    except ValueError:
-        return True
-    return filed - timedelta(days=ACHD_REPORT_BEFORE_STAMP_DAYS) <= seen <= filed + timedelta(days=1)
-
-
 def _achd_place_records(reports, row_name, row_address, cap_query, skipped):
     """The records of one permit's reports, oldest first."""
     out, closed_on = [], None
@@ -59381,8 +59362,6 @@ def fetch_allegheny(since_date=None, limit=None):
                 bad[rwhy] += 1
             elif rep['client_id'] and rep['client_id'] != number:
                 bad["another permit's report"] += 1
-            elif not _achd_date_fits(rep['date'], day):
-                bad['a report dated far from its filing day'] += 1
             elif rep['date'] <= until:
                 # a report made twice for one inspection ships once
                 reports[rep['number'] or fname] = rep

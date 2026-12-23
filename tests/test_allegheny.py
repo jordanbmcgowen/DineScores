@@ -262,13 +262,3 @@ class AlleghenyReportTest(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 
-
-class ReportDateTest(unittest.TestCase):
-    """A report's own date must be a real date near its file stamp."""
-
-    def test_dates(self):
-        self.assertTrue(P._achd_date_fits('2026-03-20', '2026-03-24'))
-        self.assertTrue(P._achd_date_fits('2026-03-20', '20260320'))
-        self.assertFalse(P._achd_date_fits('1926-03-20', '2026-03-24'))
-        self.assertFalse(P._achd_date_fits('2025-03-20', '2026-03-24'))
-        self.assertFalse(P._achd_date_fits('2026-04-20', '2026-03-24'))

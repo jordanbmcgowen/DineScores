@@ -6931,13 +6931,13 @@ read yet. The ones worth building next:
   Blvd'), with the county's suffix abbreviations spelled out (AV Ave, BO
   Blvd, HI Hwy, PI Pike, WA Way, VI Vlg; `_achd_street`). The town is the
   postal City, never the Municipality. `metro` 'Pittsburgh', no point
-  (geocoded). A report whose own date is not a real date, is after its file
-  stamp or is more than `ACHD_REPORT_BEFORE_STAMP_DAYS` (120) before it is
-  unread (`_achd_date_fits`): the second history chunk of 2026-12-23
-  shipped one with a mistyped year, which no records file can hold, and its
-  data.js re-merge after a conflict failed on it. Since then `main()` also
-  drops any record whose date `sane_inspection_date` refuses (before 2000,
-  or not a date), as it drops one dated after tomorrow. Every run re-reads `ACHD_REREAD_DAYS` (30) of report stamps;
+  (geocoded). Some permits carry the county's older reports in the new
+  layout, filed after the move (one place's visits from 1992 to 2015): they
+  ship as history. Two of them are dated before 2000, which no records file
+  can hold, and the second history chunk's data.js re-merge after a conflict
+  failed on them (2026-12-23); since then `main()` drops any record whose
+  date `sane_inspection_date` refuses (before 2000, or not a date), as it
+  drops one dated after tomorrow. Every run re-reads `ACHD_REREAD_DAYS` (30) of report stamps;
   history from `ACHD_HISTORY_START` (2025-08-01). Sample (66 reports: 70
   random permits plus five reports the county posts on its alerts page,
   2025-08 to 2026-12): 38 shipped, A 19, B 8, C 8, F 3 (two by score, one
