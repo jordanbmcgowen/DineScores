@@ -449,6 +449,19 @@
    },
    "latest": "2026-12-17"
   },
+  "Erie County NY": {
+   "fail_streak": 2,
+   "last_run": {
+    "alert": true,
+    "at": "2026-12-23",
+    "detail": "the site stopped answering (3878 facilities not read)",
+    "fail_streak": 2,
+    "latest": "2025-05-27",
+    "records": 123,
+    "status": "error"
+   },
+   "latest": "2026-12-16"
+  },
   "Fairfax County": {
    "last_run": {
     "at": "2026-12-20",
@@ -1917,7 +1930,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261223T045557Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261223T050456Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -1928,51 +1941,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 150818,
-    "regex": 37178
+    "jev": 26,
+    "regex": 223
    },
    "summary": {
-    "jev": 154589,
-    "regex": 33407
+    "jev": 228,
+    "regex": 21
    }
   },
-  "distinct_texts": 423,
-  "elapsed_s": 194.8,
+  "distinct_texts": 245,
+  "elapsed_s": 57.1,
   "f_vs_regex": {
-   "agree": 47673,
-   "jev_only": 0,
-   "regex_only": 58
+   "agree": 62,
+   "jev_only": 2,
+   "regex_only": 0
   },
-  "lines": 187996,
-  "lines_with_judgment": 187996,
+  "lines": 249,
+  "lines_with_judgment": 249,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 92,
-   "hazard_verified_alone": 0,
-   "input_tokens": 132760,
-   "latency_max": 0.19082069396972656,
-   "latency_total": 1.2967944145202637,
-   "lines_asked": 108,
-   "lines_cached": 315,
+   "hazard_not_asked": 198,
+   "hazard_verified_alone": 6,
+   "input_tokens": 323636,
+   "latency_max": 0.17466211318969727,
+   "latency_total": 2.699491262435913,
+   "lines_asked": 240,
+   "lines_cached": 5,
    "lines_fallback": 0,
-   "lines_judged": 108,
+   "lines_judged": 240,
    "mode": "decide",
-   "output_tokens": 38111,
+   "output_tokens": 87873,
    "questions_asked": {
     "category": 0,
-    "hazard": 16,
-    "summary": 108
+    "hazard": 42,
+    "summary": 240
    },
    "request_failures": 0,
-   "requests": 9
+   "requests": 26
   },
   "record_errors": 0,
-  "records": 62391,
-  "records_with_violations": 47731,
+  "records": 123,
+  "records_with_violations": 64,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2983,6 +2996,10 @@
   "El Paso County CO Health Dept": {
    "group": "MHD metros",
    "latest": "2026-12-18"
+  },
+  "Erie County Department of Health (NY)": {
+   "group": "Erie County NY",
+   "latest": "2026-12-16"
   },
   "Fairfax County Open Data": {
    "given_up": [
