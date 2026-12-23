@@ -1908,6 +1908,16 @@
    },
    "latest": "2024-12-31"
   },
+  "YourFoodSafety Ohio counties": {
+   "last_run": {
+    "at": "2026-12-23",
+    "detail": "",
+    "latest": "2026-12-17",
+    "records": 2467,
+    "status": "ok"
+   },
+   "latest": "2026-12-17"
+  },
   "Yuma County AZ": {
    "last_run": {
     "at": "2026-12-21",
@@ -1950,8 +1960,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261223T094819Z_weekly.jsonl.gz",
-  "counted_notes": 90,
+  "cache_file": "jev_20261223T100120Z_weekly.jsonl.gz",
+  "counted_notes": 128,
   "decide": [
    "hazard",
    "summary"
@@ -1962,51 +1972,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 11744,
-    "regex": 45299
+    "jev": 1440,
+    "regex": 10571
    },
    "summary": {
-    "jev": 51836,
-    "regex": 5207
+    "jev": 11235,
+    "regex": 776
    }
   },
-  "distinct_texts": 53614,
-  "elapsed_s": 498.0,
+  "distinct_texts": 8409,
+  "elapsed_s": 112.1,
   "f_vs_regex": {
-   "agree": 15682,
-   "jev_only": 35,
-   "regex_only": 72
+   "agree": 2203,
+   "jev_only": 3,
+   "regex_only": 10
   },
-  "lines": 57043,
-  "lines_with_judgment": 57043,
+  "lines": 12011,
+  "lines_with_judgment": 12011,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 38,
-   "hazard_not_asked": 40596,
-   "hazard_verified_alone": 1493,
-   "input_tokens": 75270695,
-   "latency_max": 0.5915186405181885,
-   "latency_total": 918.9688172340393,
-   "lines_asked": 53614,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 3,
+   "hazard_not_asked": 6942,
+   "hazard_verified_alone": 214,
+   "input_tokens": 11356934,
+   "latency_max": 2.4357752799987793,
+   "latency_total": 120.8953218460083,
+   "lines_asked": 8405,
+   "lines_cached": 4,
    "lines_fallback": 0,
-   "lines_judged": 53614,
+   "lines_judged": 8405,
    "mode": "decide",
-   "output_tokens": 20005242,
+   "output_tokens": 3076924,
    "questions_asked": {
     "category": 0,
-    "hazard": 13018,
-    "summary": 53614
+    "hazard": 1463,
+    "summary": 8405
    },
    "request_failures": 0,
-   "requests": 5961
+   "requests": 915
   },
   "record_errors": 0,
-  "records": 26251,
-  "records_with_violations": 15789,
+  "records": 2467,
+  "records_with_violations": 2216,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3305,6 +3315,10 @@
    "group": "Illinois counties (CDP)",
    "latest": "2026-12-16"
   },
+  "Greene County Public Health (OH)": {
+   "group": "YourFoodSafety Ohio counties",
+   "latest": "2026-12-17"
+  },
   "Greenfield Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-30"
@@ -3742,6 +3756,10 @@
   "Madison County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-16"
+  },
+  "Mahoning County Public Health (OH)": {
+   "group": "YourFoodSafety Ohio counties",
+   "latest": "2026-12-17"
   },
   "Maine CDC Health Inspection Program": {
    "given_up": [
@@ -6990,6 +7008,10 @@
   "San Patricio County Public Health Department": {
    "group": "San Patricio County TX",
    "latest": "2026-10-29"
+  },
+  "Sandusky County Health Department (OH)": {
+   "group": "YourFoodSafety Ohio counties",
+   "latest": "2026-09-09"
   },
   "Sangamon County Department of Public Health (IL)": {
    "group": "Illinois counties (CDP)",
