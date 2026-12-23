@@ -21,8 +21,8 @@ assert.equal(officialScoreText('NYC Open Data', undefined), '');
 assert.equal(officialScoreText('McKinney Health Inspections', 0), '0 demerits');
 assert.equal(officialScoreText('McKinney Health Inspections', 1), '1 demerit');
 assert.equal(officialScoreText('McKinney Health Inspections', 16), '16 demerits');
-assert.equal(officialScoreText('NYC Open Data', 12), '12 violation points');
-assert.equal(officialScoreText('King County Open Data', 1), '1 violation point');
+assert.equal(officialScoreText('NYC Open Data', 12), '12 penalty points');
+assert.equal(officialScoreText('King County Open Data', 1), '1 penalty point');
 assert.equal(officialScoreText('Southern Nevada Health District', 6), '6 demerits');
 // San Luis Obispo publishes the deduction as a negative number.
 assert.equal(officialScoreText('San Luis Obispo County Health Dept', -22), '22 points deducted');
