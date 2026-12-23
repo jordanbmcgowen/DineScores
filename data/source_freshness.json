@@ -50,6 +50,16 @@
    },
    "latest": "2026-12-18"
   },
+  "Allegheny County PA": {
+   "last_run": {
+    "at": "2026-12-23",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 3040,
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Anchorage": {
    "last_run": {
     "at": "2026-12-20",
@@ -1979,8 +1989,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261223T134427Z_weekly.jsonl.gz",
-  "counted_notes": 16,
+  "cache_file": "jev_20261223T143907Z_weekly.jsonl.gz",
+  "counted_notes": 56,
   "decide": [
    "hazard",
    "summary"
@@ -1991,51 +2001,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 62083,
-    "regex": 16422
+    "jev": 6254,
+    "regex": 23542
    },
    "summary": {
-    "jev": 66043,
-    "regex": 12462
+    "jev": 26292,
+    "regex": 3504
    }
   },
-  "distinct_texts": 3630,
-  "elapsed_s": 149.7,
+  "distinct_texts": 28556,
+  "elapsed_s": 265.9,
   "f_vs_regex": {
-   "agree": 18676,
-   "jev_only": 44,
-   "regex_only": 19
+   "agree": 2784,
+   "jev_only": 23,
+   "regex_only": 9
   },
-  "lines": 78505,
-  "lines_with_judgment": 78505,
+  "lines": 29796,
+  "lines_with_judgment": 29796,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 1894,
-   "hazard_verified_alone": 47,
-   "input_tokens": 3629359,
-   "latency_max": 0.42413973808288574,
-   "latency_total": 36.91902685165405,
-   "lines_asked": 2596,
-   "lines_cached": 1034,
+   "hazard_changed_on_verify": 34,
+   "hazard_not_asked": 20792,
+   "hazard_verified_alone": 1359,
+   "input_tokens": 41621426,
+   "latency_max": 0.5265743732452393,
+   "latency_total": 512.9951636791229,
+   "lines_asked": 28543,
+   "lines_cached": 13,
    "lines_fallback": 0,
-   "lines_judged": 2596,
+   "lines_judged": 28543,
    "mode": "decide",
-   "output_tokens": 963085,
+   "output_tokens": 10962338,
    "questions_asked": {
     "category": 0,
-    "hazard": 702,
-    "summary": 2596
+    "hazard": 7751,
+    "summary": 28543
    },
    "request_failures": 0,
-   "requests": 264
+   "requests": 3738
   },
   "record_errors": 0,
-  "records": 24221,
-  "records_with_violations": 18739,
+  "records": 3040,
+  "records_with_violations": 2816,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2076,6 +2086,10 @@
   "Allegan County Health Department": {
    "group": "Michigan counties",
    "latest": "2025-12-09"
+  },
+  "Allegheny County Health Department": {
+   "group": "Allegheny County PA",
+   "latest": "2026-12-22"
   },
   "Allen County OH Health Dept": {
    "group": "MHD Ohio counties",
