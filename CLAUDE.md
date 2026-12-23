@@ -1314,7 +1314,16 @@ middleware.
     `push_refresh_commit.sh` (re-merge, three-way merge, five tries), and
     the map pins and storefront jobs apply their data.js change again to
     main's new tip when a lane pushed first, instead of rebasing a one-line
-    file. Tests: `python3 -m unittest tests.test_refresh_lane`.
+    file. Tests: `python3 -m unittest tests.test_refresh_lane`. **A
+    backfill chunk's SQL file leaves out the whole-table rebuilds** (the
+    city and state indexes, the map cells, the site totals;
+    `_d1_skip_index_rebuild`, whenever `BACKFILL_UNTIL_DATE` is set;
+    `D1_REBUILD_INDEXES=1` forces them): the city index rebuild took 12.9 s
+    of D1 on 2026-12-22 at about 900k restaurants, and with three lanes
+    running the restaurant pages answered 503 in bursts at each run's D1
+    step (136 that day against 6 and 28 the days before). The scheduled
+    refreshes and the daily Orange County poll rebuild them, so a
+    backfill's places reach the indexes and the map's counts within a day.
   - **A green job used to mean nothing about coverage** (2026-09-06 through
     2026-10-04 every scheduled run shipped 0 records for DFW, Portland, the
     CO Front Range, Utah County, Yolo and Las Vegas and still passed). The
