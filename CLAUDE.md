@@ -2465,9 +2465,13 @@ read yet. The ones worth building next:
   --from-sqlite`) and shipped as a guarded seed
   (`data/d1_seed_2026-12-23_hawaii_pins.sql.gz`). Tests: `tests/test_hawaii_followups.py`,
   `tests/test_hawaii_followups_cleanup.py`. Placer County CA has the same
-  placards and rechecks; its stored rechecks are graded as full visits and
-  are not changed yet (the script takes `--source 'Placer County Health
-  Dept' --slug pchd`).
+  placards and rechecks and the same rule since 2026-12-23
+  (`placard_followups` on 'pchd'; the script's `--source 'Placer County
+  Health Dept' --slug pchd`, `data/d1_seed_2026-12-23_placer_followups.sql.gz`:
+  67 graded rechecks at 64 places, 28 "Corrected" events and 7 reopenings;
+  letters of its 1,046 places A 811 to 782, B 148 to 151, C 37 to 52, F 50
+  to 61; 10 places whose only stored visit is a recheck are left as they
+  are).
 - **NYC places split when the city re-spells them.** The id hashes name and
   address, so "55 Water St" becoming "55 Water Street" files a new record
   and leaves the old one on the map with its last grade (1,208 CAMIS over

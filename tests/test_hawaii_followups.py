@@ -24,10 +24,11 @@ def _rec(name, day, purpose, color, risk, iid=None, lines=1):
 
 
 class FollowupRuleTests(unittest.TestCase):
-    def test_only_hawaii_carries_the_rule(self):
+    def test_only_the_placard_tenants_carry_the_rule(self):
         on = sorted(k for k, c in dp.MHD_METRO_JURISDICTIONS.items() if c.get('placard_followups'))
-        self.assertEqual(on, ['soh'])
-        self.assertTrue(dp.MHD_METRO_JURISDICTIONS['soh'].get('placard_caps'))
+        self.assertEqual(on, ['pchd', 'soh'], 'Hawaii and Placer County CA')
+        for slug in on:
+            self.assertTrue(dp.MHD_METRO_JURISDICTIONS[slug].get('placard_caps'))
 
     def test_yellow_then_rechecks(self):
         recs = [_rec('Cafe', '2026-06-01', 'Routine', 'Yellow', 79),
