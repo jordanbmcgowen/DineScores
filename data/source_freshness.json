@@ -681,6 +681,16 @@
    },
    "latest": "2026-11-30"
   },
+  "Illinois counties (CDP)": {
+   "last_run": {
+    "at": "2026-12-23",
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 9795,
+    "status": "ok"
+   },
+   "latest": "2026-12-22"
+  },
   "Iowa": {
    "fail_streak": 1,
    "last_run": {
@@ -1930,7 +1940,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261223T092543Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261223T094311Z_weekly.jsonl.gz",
+  "counted_notes": 90,
   "decide": [
    "hazard",
    "summary"
@@ -1941,51 +1952,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 4857,
-    "regex": 8304
+    "jev": 4310,
+    "regex": 23417
    },
    "summary": {
-    "jev": 12720,
-    "regex": 441
+    "jev": 24673,
+    "regex": 3054
    }
   },
-  "distinct_texts": 11363,
-  "elapsed_s": 188.7,
+  "distinct_texts": 23590,
+  "elapsed_s": 178.9,
   "f_vs_regex": {
-   "agree": 6770,
-   "jev_only": 1,
-   "regex_only": 1
+   "agree": 7599,
+   "jev_only": 36,
+   "regex_only": 9
   },
-  "lines": 13161,
-  "lines_with_judgment": 13161,
+  "lines": 27727,
+  "lines_with_judgment": 27727,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 7821,
-   "hazard_verified_alone": 215,
-   "input_tokens": 15153905,
-   "latency_max": 0.45680856704711914,
-   "latency_total": 176.0922827720642,
-   "lines_asked": 10516,
-   "lines_cached": 847,
+   "hazard_changed_on_verify": 19,
+   "hazard_not_asked": 18162,
+   "hazard_verified_alone": 556,
+   "input_tokens": 32589760,
+   "latency_max": 1.1851003170013428,
+   "latency_total": 272.8073182106018,
+   "lines_asked": 23528,
+   "lines_cached": 62,
    "lines_fallback": 0,
-   "lines_judged": 10516,
+   "lines_judged": 23528,
    "mode": "decide",
-   "output_tokens": 3901429,
+   "output_tokens": 8705677,
    "questions_asked": {
     "category": 0,
-    "hazard": 2695,
-    "summary": 10516
+    "hazard": 5366,
+    "summary": 23528
    },
    "request_failures": 0,
-   "requests": 1092
+   "requests": 2517
   },
   "record_errors": 0,
-  "records": 12502,
-  "records_with_violations": 6772,
+  "records": 9795,
+  "records_with_violations": 7644,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -1998,6 +2009,10 @@
   "Adair County MO Health Department": {
    "group": "Adair County MO",
    "latest": "2026-12-18"
+  },
+  "Adams County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-11"
   },
   "Adams County Health Dept": {
    "group": "MHD metros",
@@ -2563,6 +2578,10 @@
    "group": "MHD metros (midweek)",
    "latest": "2026-12-15"
   },
+  "Brown County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-01"
+  },
   "Brown County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-10"
@@ -2645,6 +2664,10 @@
   "Chippewa County Department of Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-10"
+  },
+  "Christian County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-17"
   },
   "Christian County MO Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -3264,9 +3287,17 @@
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-11"
   },
+  "Greene County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-16"
+  },
   "Greenfield Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-11-30"
+  },
+  "Grundy County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
   },
   "Grundy County Health Department (MO)": {
    "group": "Grundy County MO",
@@ -3401,6 +3432,10 @@
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-03"
   },
+  "Iroquois County Public Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
+  },
   "Island County WA Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-14"
@@ -3534,6 +3569,10 @@
    "group": "MHD Oregon counties",
    "latest": "2026-12-02"
   },
+  "Knox County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-17"
+  },
   "Knox County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-16"
@@ -3587,6 +3626,10 @@
    "group": "MHD Ohio counties",
    "latest": "2026-12-17"
   },
+  "Lee County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-21"
+  },
   "Lewis County WV Health Dept": {
    "group": "MHD West Virginia counties",
    "latest": "2026-12-14"
@@ -3626,6 +3669,10 @@
   "Livingston County Health Department": {
    "group": "Michigan counties",
    "latest": "2026-11-30"
+  },
+  "Logan County Department of Public Health (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-21"
   },
   "Lorain County OH Health Dept": {
    "group": "MHD Ohio counties",
@@ -3669,6 +3716,10 @@
   "Macomb County Health Department": {
    "group": "Macomb County MI",
    "latest": "2026-12-18"
+  },
+  "Madison County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
   },
   "Madison County IN Health Department": {
    "group": "Madison County IN",
@@ -5319,9 +5370,17 @@
    "group": "McKinney",
    "latest": "2026-12-17"
   },
+  "McLean County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
+  },
   "Medina County OH Health Dept": {
    "group": "MHD Ohio counties",
    "latest": "2026-12-16"
+  },
+  "Menard County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-15"
   },
   "Menasha Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -5688,6 +5747,10 @@
   "Pennsylvania Dept of Agriculture": {
    "group": "Pennsylvania",
    "latest": "2026-12-19"
+  },
+  "Peoria City/County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-01"
   },
   "Pepin County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -6914,6 +6977,10 @@
    "group": "San Patricio County TX",
    "latest": "2026-10-29"
   },
+  "Sangamon County Department of Public Health (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
+  },
   "Santa Clara County Open Data": {
    "group": "Santa Clara County",
    "latest": "2026-12-19"
@@ -6979,6 +7046,10 @@
    "group": "Las Vegas",
    "latest": "2026-12-18"
   },
+  "Southern Seven Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-21"
+  },
   "Southwest District Health (ID)": {
    "given_up": [
     "2026-08-28|09924fd5-4aa8-412f-b9f6-1e27c813865b"
@@ -6989,6 +7060,10 @@
   "Springfield-Greene County Health Department": {
    "group": "Springfield-Greene County MO",
    "latest": "2026-12-18"
+  },
+  "St. Clair County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
   },
   "St. Croix County Public Health (WI)": {
    "group": "HealthSpace Wisconsin",
@@ -7034,6 +7109,10 @@
   "Taylor County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-04"
+  },
+  "Tazewell County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-10"
   },
   "Tehama County CA Health Dept": {
    "group": "MHD metros (Thursday)",
@@ -7265,6 +7344,10 @@
    "group": "Ventura County",
    "latest": "2026-12-18"
   },
+  "Vermilion County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
+  },
   "Vermont Department of Health": {
    "group": "Vermont",
    "latest": "2026-12-18"
@@ -7348,6 +7431,10 @@
   "West Milwaukee Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-09-08"
+  },
+  "Whiteside County Health Department (IL)": {
+   "group": "Illinois counties (CDP)",
+   "latest": "2026-12-22"
   },
   "Wichita Falls Environmental Health": {
    "given_up": [
