@@ -86318,13 +86318,17 @@ def main():
         socrata_jobs['Austin'] = _austin
     if 'boston' in args.cities:
         def _boston():
-            data = fetch_boston(since_date=api_since('Boston'), limit=record_limit)
+            # A manual run with since_date reads its whole window: the weekly
+            # record cap kept the newest 50,000 and cut a 2023-24 history load.
+            data = fetch_boston(since_date=api_since('Boston'),
+                                limit=None if args.since_date and args.mode != 'test' else record_limit)
             geocode_missing_coords(data)
             return data
         socrata_jobs['Boston'] = _boston
     if 'seattle' in args.cities:
         def _seattle():
-            data = fetch_seattle(since_date=api_since('Seattle'), limit=record_limit)
+            data = fetch_seattle(since_date=api_since('Seattle'),
+                                 limit=None if args.since_date and args.mode != 'test' else record_limit)
             geocode_missing_coords(data)
             return data
         socrata_jobs['Seattle'] = _seattle

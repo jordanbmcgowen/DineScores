@@ -21,6 +21,15 @@ class WeeklyLimitTests(unittest.TestCase):
         self.assertTrue(re.search(r'MI_TEST_COUNTIES\) if limit', inspect.getsource(dp.fetch_michigan)))
         self.assertTrue(re.search(r'OK_TEST_COUNTIES\) if limit', inspect.getsource(dp.fetch_oklahoma)))
 
+    def test_history_runs_of_capped_open_data_read_the_whole_window(self):
+        # A manual run with since_date (a history load) must not keep only the
+        # newest 50,000: King County's 2023-24 load kept 2024 and cut 2023.
+        src = inspect.getsource(dp.main)
+        for name in ('fetch_boston', 'fetch_seattle', 'fetch_florida'):
+            call = src[src.index(f'data = {name}('):]
+            call = call[:call.index(')\n')]
+            self.assertIn("None if args.since_date and args.mode != 'test' else record_limit", call, name)
+
 
 if __name__ == '__main__':
     unittest.main()
