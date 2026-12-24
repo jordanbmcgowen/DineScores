@@ -409,6 +409,16 @@
    },
    "latest": "2026-12-07"
   },
+  "Delaware County PA": {
+   "last_run": {
+    "at": "2026-12-24",
+    "detail": "",
+    "latest": "2026-12-23",
+    "records": 4820,
+    "status": "ok"
+   },
+   "latest": "2026-12-23"
+  },
   "Denton": {
    "last_run": {
     "at": "2026-12-20",
@@ -2010,7 +2020,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T093232Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T093742Z_weekly.jsonl.gz",
+  "counted_notes": 5,
   "decide": [
    "hazard",
    "summary"
@@ -2021,51 +2032,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 673,
-    "regex": 3907
+    "jev": 1085,
+    "regex": 9640
    },
    "summary": {
-    "jev": 4253,
-    "regex": 327
+    "jev": 10060,
+    "regex": 665
    }
   },
-  "distinct_texts": 4336,
-  "elapsed_s": 85.2,
+  "distinct_texts": 7554,
+  "elapsed_s": 119.5,
   "f_vs_regex": {
-   "agree": 1250,
-   "jev_only": 9,
-   "regex_only": 16
+   "agree": 3087,
+   "jev_only": 58,
+   "regex_only": 1
   },
-  "lines": 4580,
-  "lines_with_judgment": 4580,
+  "lines": 10725,
+  "lines_with_judgment": 10725,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 5,
-   "hazard_not_asked": 1470,
-   "hazard_verified_alone": 41,
-   "input_tokens": 2534493,
-   "latency_max": 0.4700131416320801,
-   "latency_total": 30.915823936462402,
-   "lines_asked": 1846,
-   "lines_cached": 2490,
+   "hazard_changed_on_verify": 1,
+   "hazard_not_asked": 6391,
+   "hazard_verified_alone": 397,
+   "input_tokens": 10098984,
+   "latency_max": 8.443304300308228,
+   "latency_total": 165.23683619499207,
+   "lines_asked": 7431,
+   "lines_cached": 123,
    "lines_fallback": 0,
-   "lines_judged": 1846,
+   "lines_judged": 7431,
    "mode": "decide",
-   "output_tokens": 677939,
+   "output_tokens": 2790831,
    "questions_asked": {
     "category": 0,
-    "hazard": 376,
-    "summary": 1846
+    "hazard": 1040,
+    "summary": 7431
    },
    "request_failures": 0,
-   "requests": 195
+   "requests": 1017
   },
   "record_errors": 0,
-  "records": 2419,
-  "records_with_violations": 1260,
+  "records": 4820,
+  "records_with_violations": 3146,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3903,6 +3914,10 @@
   "DeKalb County IL Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-17"
+  },
+  "Delaware County Health Department (PA)": {
+   "group": "Delaware County PA",
+   "latest": "2026-12-23"
   },
   "Delaware County OH Health Dept": {
    "group": "MHD Ohio counties",
