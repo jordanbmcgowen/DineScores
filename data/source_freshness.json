@@ -1919,14 +1919,14 @@
    "latest": "2026-12-17"
   },
   "Tacoma-Pierce County WA": {
-   "fail_streak": 2,
+   "fail_streak": 3,
    "last_run": {
-    "alert": true,
+    "alert": false,
     "at": "2026-12-24",
-    "detail": "1355 permits not opened, 26 reports not downloaded",
-    "fail_streak": 2,
-    "latest": "2026-06-30",
-    "records": 1437,
+    "detail": "0 permits not opened, 21 reports not downloaded",
+    "fail_streak": 3,
+    "latest": "2026-12-22",
+    "records": 1527,
     "status": "error"
    },
    "latest": "2026-12-23"
@@ -2142,7 +2142,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T212413Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T213424Z_weekly.jsonl.gz",
+  "counted_notes": 133,
   "decide": [
    "hazard",
    "summary"
@@ -2153,51 +2154,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 1838,
-    "regex": 6905
+    "jev": 2284,
+    "regex": 2808
    },
    "summary": {
-    "jev": 8040,
-    "regex": 703
+    "jev": 4736,
+    "regex": 356
    }
   },
-  "distinct_texts": 6201,
-  "elapsed_s": 130.3,
+  "distinct_texts": 4746,
+  "elapsed_s": 99.4,
   "f_vs_regex": {
-   "agree": 1247,
-   "jev_only": 16,
-   "regex_only": 6
+   "agree": 1410,
+   "jev_only": 3,
+   "regex_only": 4
   },
-  "lines": 8743,
-  "lines_with_judgment": 8743,
+  "lines": 5092,
+  "lines_with_judgment": 5092,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 10,
-   "hazard_not_asked": 4230,
-   "hazard_verified_alone": 327,
-   "input_tokens": 9275928,
-   "latency_max": 0.48583245277404785,
-   "latency_total": 124.09795761108398,
-   "lines_asked": 6045,
-   "lines_cached": 156,
+   "hazard_changed_on_verify": 5,
+   "hazard_not_asked": 1646,
+   "hazard_verified_alone": 53,
+   "input_tokens": 5258828,
+   "latency_max": 0.4793689250946045,
+   "latency_total": 45.81309795379639,
+   "lines_asked": 3169,
+   "lines_cached": 1577,
    "lines_fallback": 0,
-   "lines_judged": 6045,
+   "lines_judged": 3169,
    "mode": "decide",
-   "output_tokens": 2351878,
+   "output_tokens": 1225339,
    "questions_asked": {
     "category": 0,
-    "hazard": 1815,
-    "summary": 6045
+    "hazard": 1523,
+    "summary": 3169
    },
    "request_failures": 0,
-   "requests": 831
+   "requests": 318
   },
   "record_errors": 0,
-  "records": 1406,
-  "records_with_violations": 1269,
+  "records": 1527,
+  "records_with_violations": 1417,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
