@@ -2134,12 +2134,17 @@ read yet. The ones worth building next:
   lodge and other fee-exempt kitchens that name no kind. Name-only words
   that look like a kind and are not (`_KIND_NOISE_RE`): Old School, cooking
   and driving schools, car care. 'ISD' counts as a school in Texas only
-  ('Palazzo Isd' is a Las Vegas suite). **Not changed yet** (each needs a
-  sample of the agency's type values first): Vermont's licence whitelist,
-  Maine's `ME_SHIP_TYPE_RE`, Baltimore's `BAL_SHIP_CODES`, San Bernardino's
-  'Public Eating Pl' permit filter, Albuquerque's inspection type and Rhode
-  Island's 'Seats' licences; there schools still ship only where an agency
-  files them under the restaurant type. Known gaps: Alabama drops a place
+  ('Palazzo Isd' is a Las Vegas suite). The six sources whose own types
+  still left kitchens out were sampled and changed on 2026-12-24: Vermont's
+  'School License' (`VT_SCHOOL_LICENSE_RE`), Maine's school and senior
+  meal licences (`ME_KIND_TYPES`), Baltimore's school, child care, care
+  home, hospital and senior meal codes (`BAL_KIND_CODES`), San
+  Bernardino's school kitchen permits (`SB_SCHOOL_PERMIT_RE`) and Rhode
+  Island's 'Food Service (Non-Profit)' licence when the name names a kind
+  (`RI_NONPROFIT_LICENCE_RE`) ship tagged; Albuquerque needed nothing (its
+  schools, day cares and care homes file under the routine food
+  establishment inspection type and already shipped). Their older visits
+  come in with a `kinds_only` history run per source. Known gaps: Alabama drops a place
   whose street has no number ('One Hospital Drive'), and a kitchen whose
   name names no kind ships untagged (an El Paso career academy's food
   service). **Backfill only the kitchens** with `refresh-data.yml`'s
@@ -5085,41 +5090,61 @@ read yet. The ones worth building next:
   folded), A 976, B 111, C 5, F 1; 7 places with no pin. Tests:
   `tests/test_mobile_al.py`.
 
-- **Baltimore City MD is read from one PDF report per inspection, and its
-  portal has no date filter.** `fetch_baltimore` (`BAL_`, group 'Baltimore
-  City MD', slug `baltimore`, Thursdays, 2026-12-06) reads
-  baltimoreportal.jadian.com (ASP.NET WebForms; the view state carries the
-  whole result set). Every run lists every facility ZIP by ZIP (21200-21299,
-  about 4,200 rows, ~16 minutes at `BAL_LIST_WORKERS` 6, 71 on a slow day;
-  a ZIP that fails is read once more on its own, one still unread holds
-  the window and the others ship, and more than `BAL_LIST_UNREAD_MAX` (5)
-  unread or a list under `BAL_MIN_FACILITIES` raises; until 2026-12-11 one
-  unread ZIP threw the whole list away: 21201's pages take ~55 s,
-  `BAL_LIST_TIMEOUT` 300), then opens each shipped
-  facility by a narrow search (street number and street word, then name;
-  the row must match name and address exactly): the row click puts the
-  facility in the SESSION and Detail.aspx lists its report dates; a report
-  postback redirects to a PDF of BCHD form 1217 (COMAR 10.15.03). The PDF is
-  read by position (`_bal_pdf_runs`, one run per Tj): the purpose box, the
-  eleven critical items' IN / OUT / N/O / N/A, the good-retail X marks
-  (items 10-33, two columns; the COS / R columns are other x positions) and
-  page 2's observations by item. No score is published: 100 - 5 per
-  critical item OUT - 1 per good-retail item marked (and item 34 when
-  cited), each item once; item 40 (closure order) caps at 65. Comprehensive
-  and Monitoring visits ship; follow-up, complaint and outbreak visits do
-  not, and a report with no purpose box citing only items 35+ is an opening
-  approval. About one report in ten has no purpose box ticked at all,
-  its grid and observations filled in: it ships, graded like any other,
-  when its critical grid reads (owner decision 2026-12-07). A report whose date is not the listed one, or whose critical
-  grid does not read, is unread (dropped and held). The line is the
-  inspector's words: the regulation's sentence before the first citation
-  ("... eliminate rodents, flies, roaches, and other vermin ...") is cut, so
-  the text rule reads only what was recorded. `BAL_SHIP_CODES` is a
-  whitelist of the city's licence codes (restaurants, carryouts, bars,
+- **Baltimore City MD is read from one PDF report per inspection; its
+  portal moved to a JSON API and its reports to a new layout in December
+  2026.** `fetch_baltimore` (`BAL_`, group 'Baltimore City MD', slug
+  `baltimore`, Thursdays, 2026-12-06) reads baltimoreportal.jadian.com.
+  Until about 2026-12-16 that was an ASP.NET WebForms site read ZIP by ZIP
+  with postbacks; it then became a script page at /public-portal, and the
+  run of 2026-12-17 listed nothing (all 100 ZIPs "unreadable"). Since
+  2026-12-24 the reader uses the page's own API (`BAL_API`, plain requests,
+  no session): `POST search` with empty filters lists every facility, 100 a
+  page at most (`BAL_PAGE_SIZE`; more is HTTP 400), each with its ItemId,
+  name, street, business code, ZIP, council district, the date of its
+  newest inspection and its count of reports, ordered by that count, most
+  first, so `_bal_list` stops at the first page with no reports (about 81
+  pages, 8,038 facilities on 2026-12-24; if the counts ever rise again
+  down the list it reads every page); under `BAL_MIN_FACILITIES` raises.
+  Only facilities in a 212xx ZIP whose newest inspection falls in the
+  window are opened: `GET facilities/<ItemId>/reports` gives each report's
+  auditId and M/D date, `GET reports/<auditId>/download` the report PDF,
+  which is the official record link the record carries. A report list that
+  does not read holds the window start (counted). The PDF is BCHD form
+  1217 (COMAR 10.15.03) in two layouts: reports filed before about
+  2026-11-25 are read by position as before (`_bal_pdf_runs`, one run per
+  Tj); the new portal's (every text block at the same Tm and placed by
+  nested `cm` operators, Type0 fonts, a heavier file) fail that reader and
+  go to `_bal_report_v2` over `_sgl_page_runs` (`_bal_v2_pages`): the
+  purpose marked by an X just left of its label, the date M/D/YYYY under
+  "Date", the critical items' status beside their numbers (drawn in pieces,
+  '6' + 'a': `_bal_v2_cells` joins them row by row), an X beside a good
+  retail item's number in either column, and the observations by item
+  under "OBSERVATIONS AND CORRECTIVE ACTIONS" on the later pages. Never use
+  `_hdn_lines` on these: its small-type merge collapsed whole columns of
+  rows into one. Both give the same dict, graded by `_bal_build`. No score
+  is published: 100 - 5 per critical item OUT - 1 per good-retail item
+  marked (and item 34 when cited), each item once; item 40 (closure order)
+  caps at 65. Comprehensive and Monitoring visits ship; follow-up,
+  complaint and outbreak visits do not, and a report with no purpose box
+  citing only items 35+ is an opening approval. About one report in ten
+  has no purpose box ticked at all, its grid and observations filled in:
+  it ships, graded like any other, when its critical grid reads (owner
+  decision 2026-12-07). A report whose date is not the listed one, or
+  whose critical grid does not read, is unread (dropped and held). The line
+  is the inspector's words: the regulation's sentence before the first
+  citation ("... eliminate rodents, flies, roaches, and other vermin ...")
+  is cut, so the text rule reads only what was recorded. `BAL_SHIP_CODES`
+  is a whitelist of the city's licence codes (restaurants, carryouts, bars,
   taverns, cafes, delis, bakeries, ice cream, groceries, convenience and
-  corner stores); stadium stands, market stalls, caterers, trucks, schools,
-  programs and care homes ship nothing. Every run re-reads
-  `BAL_REREAD_DAYS` (30). Tests: `tests/test_baltimore.py`.
+  corner stores); since 2026-12-24 the school, Head Start, day care,
+  nursing home, assisted living, adult day care, hospital and Eating
+  Together (senior meal) codes ship tagged with their kind
+  (`BAL_KIND_CODES`), and a CAFETERIA when its name names a kind; stadium
+  stands, market stalls, caterers, trucks, supper and after-school
+  programs, soup kitchens, shelters, hotels and colleges ship nothing.
+  Every run re-reads `BAL_REREAD_DAYS` (30). Tests:
+  `tests/test_baltimore.py` (two new-layout reports' runs in
+  `reports_v2.json`, names removed).
 
 - **Albuquerque NM ships the city's score and verdict; New Hampshire
   publishes priority violations only.** Sundays (2026-12-07).

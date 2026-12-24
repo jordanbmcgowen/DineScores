@@ -213,6 +213,14 @@ class RhodeIslandTest(unittest.TestCase):
             self.assertEqual(out, [], name)
         out, _ = dp._ri_build(dict(row, name='ST MARY SCHOOL'), hist, '2026-11-01', RI_DAY)   # since 2026-12-09
         self.assertEqual([dp.record_facility_kind(r) for r in out], ['school'])
+        # a non-profit kitchen ships when its name names a kind (since 2026-12-24)
+        nonprofit = dict(row, columns={'2': 'License Type: Food Service (Non-Profit)'})
+        for name, kind in (('ST PHILIPS SCHOOL', 'school'), ('DUDLEY STREET CAFE RI HOSPITAL', 'hospital')):
+            out, _ = dp._ri_build(dict(nonprofit, name=name), hist, '2026-11-01', RI_DAY)
+            self.assertEqual([r['facility_kind'] for r in out], [kind], name)
+        for name in ('OAKLAND BEACH VOLUNTEER FIRE COMPANY', 'ST VINCENT DE PAUL FOOD PANTRY AT ST JOSEPH SCHOOL'):
+            out, _ = dp._ri_build(dict(nonprofit, name=name), hist, '2026-11-01', RI_DAY)
+            self.assertEqual(out, [], name)
         # Re-Inspections never ship
         re_insp = [dict(i, columns=dict(i['columns'], **{'1': 'Inspection Purpose: Re-Inspection'}))
                    for i in hist]

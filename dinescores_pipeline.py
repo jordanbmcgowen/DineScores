@@ -26443,8 +26443,9 @@ def fetch_north_dakota(since_date=None, limit=None):
 #     follow-ups and complaints 'N violations'. About 6 s an answer.
 # getViolations answers nothing for a public session, so a record has the
 # county's score and no lines, like North Carolina's. Only 'Public Eating
-# Pl' permits ship (markets, prepackaged, micromarkets, ice cream machines
-# and pools do not), and only routine and re-score visits with a numeric
+# Pl' permits and, since 2026-12-24, school kitchens' permits ship (markets,
+# prepackaged, micromarkets, ice cream machines and pools do not), and only
+# routine and re-score visits with a numeric
 # score. Every run re-reads SB_REREAD_DAYS; an unread facility holds
 # freshness at its newest listed inspection (key = its facility id).
 SB_BASE = 'https://ehscsp.dph.sbcounty.gov/'
@@ -26459,6 +26460,12 @@ SB_RETRIES = 3
 SB_MIN_TOTAL = 3000                 # 9,628 food facilities listed on 2026-12-03
 SB_UNREAD_ERROR_MIN = 25
 SB_SHIP_PERMIT_RE = re.compile(r'^public eating pl\b', re.I)
+# A school's kitchen holds a school permit: 'School Full Service Preparation'
+# or 'School Limited Food Preparation' (found 2026-12-24 by name searches;
+# 'School Prepackaged Food', 'School Distributor' and school snack bars are
+# not kitchens). They ship tagged as schools; hospitals, care homes and
+# senior centres already hold 'Public Eating Pl' permits.
+SB_SCHOOL_PERMIT_RE = re.compile(r'^school (?:full service|limited food) preparation\b', re.I)
 SB_SHIP_SERVICE_RE = re.compile(r'^(?:001 inspection - routine|033 re-score grade inspection)$', re.I)
 SB_ROW_RE = re.compile(
     r"ViewFacInfo\(\"(?P<fid>FA\w+)\"\).*?Facility: &nbsp;</span>(?P<name>[^<]*)</div>.*?"
@@ -26527,6 +26534,7 @@ def _sb_inspections(d):
 
 
 def _sb_record(fac, permit_desc, service, date, score):
+    school = bool(SB_SCHOOL_PERMIT_RE.match(permit_desc))
     return {
         'name': fac['name'],
         'address': fac['address'],
@@ -26549,6 +26557,7 @@ def _sb_record(fac, permit_desc, service, date, score):
         'source_url': f"{SB_BASE}Permits/{fac['permit']}",
         'source_id': f"sbc_{fac['permit']}_{date}",
         'metro': '',
+        'facility_kind': 'school' if school else institution_kind(fac['name'], '', 'CA'),
     }
 
 
@@ -26566,7 +26575,7 @@ def _sb_facility(fid, since):
     if _tp_institutional(name) or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
         return [], 'institution by name'
     permits = {pe.strip(): ds.strip() for pe, ds in zip(_sb_split(s, 'AllPE'), _sb_split(s, 'AllPEDesc'))
-               if pe.strip() and SB_SHIP_PERMIT_RE.match(ds.strip())}
+               if pe.strip() and (SB_SHIP_PERMIT_RE.match(ds.strip()) or SB_SCHOOL_PERMIT_RE.match(ds.strip()))}
     if not permits:
         return [], 'no eating-place permit'
     out = []
@@ -30758,33 +30767,34 @@ def fetch_jefferson_al(since_date=None, limit=None):
 
 # ─── BALTIMORE CITY, MD (the Health Department's Jadian portal) ─────────────
 # The Baltimore City Health Department posts every food facility inspection
-# report since 2016 on baltimoreportal.jadian.com (probed live 2026-12-06),
-# an ASP.NET WebForms site with no dates in its search:
-#   /            a search form (any part of the name, street number, street
-#                name or ZIP, or a council district) answering a grid of
-#                facilities, 20 a page: name, street address, business code
-#                (RESTAURANT, CARRYOUT, BAR ...), district. The whole result
-#                rides in the page's view state, so a big search is slow
-#                (a district takes minutes a page): the list is read ZIP by
-#                ZIP (21201-21299), BAL_LIST_WORKERS at a time.
-#   row click    a postback that puts the facility in the session and
-#                redirects to /Detail.aspx: the date of every report.
-#   report click a postback redirecting to /InspectionRoutineReport.aspx,
-#                the report as a PDF (~165 KB, BCHD Form #1217, COMAR
-#                10.15.03): page 1 the purpose boxes (Comprehensive,
-#                Monitoring, Follow-up, Complaint, Outbreak, Other), the
-#                eleven critical items with IN / OUT / N/O / N/A, and the
-#                good retail practice items 10-33 with an X when out; page 2
-#                on the observations, each under its item number: the
-#                regulation's own sentence and citation, the department's
-#                standard wording for the finding and the inspector's words
-#                (in capitals). Items 35 and up are notes: 39 approval to
-#                open, 40 a closure order, 41 a re-inspection's result, 43 a
-#                complaint's details, 46 recommendations.
-# Clicking a row from a ZIP's result would post its whole view state back, so
-# each facility is found again by a narrow search (its street number and
-# street name, a few KB) before its row is clicked: three small requests a
-# facility, each in its own session (the session holds the selection).
+# report since 2016 on baltimoreportal.jadian.com. Until about 2026-12-16 it
+# was an ASP.NET WebForms site read ZIP by ZIP with postbacks; it moved to a
+# new public portal at /public-portal (a script page) whose own JSON API
+# answers plain requests (found 2026-12-24, the Thursday run of 12-17 read
+# nothing):
+#   POST /api/public-portal/search {"filters": {}, "page": N, "pageSize":
+#                100}  every facility (42,158 rows on 2026-12-24, 100 a page
+#                at most), each with its ItemId, name, street, business code
+#                (RESTAURANT, CARRYOUT, BAR ...), ZIP, council district, the
+#                date of its newest inspection and its count of reports,
+#                ordered by that count, most first: the list is read until a
+#                page whose rows have none (about 81 pages, 8,000 facilities).
+#   GET  /api/public-portal/facilities/<ItemId>/reports  each report's
+#                auditId, name and date (MM/DD/YYYY).
+#   GET  /api/public-portal/reports/<auditId>/download   the report PDF
+#                (~165 KB, BCHD Form #1217, COMAR 10.15.03), the same file
+#                the old site served and the official record link: page 1
+#                the purpose boxes (Comprehensive, Monitoring, Follow-up,
+#                Complaint, Outbreak, Other), the eleven critical items with
+#                IN / OUT / N/O / N/A, and the good retail practice items
+#                10-33 with an X when out; page 2 on the observations, each
+#                under its item number: the regulation's own sentence and
+#                citation, the department's standard wording for the
+#                finding and the inspector's words (in capitals). Items 35
+#                and up are notes: 39 approval to open, 40 a closure order,
+#                41 a re-inspection's result, 43 a complaint's details, 46
+#                recommendations.
+# Only facilities whose newest inspection falls in the window are opened.
 #
 # The department publishes no score. Each critical item OUT is priority,
 # each good retail item marked (and item 34, no certified food manager) is
@@ -30799,45 +30809,50 @@ def fetch_jefferson_al(since_date=None, limit=None):
 # Monitoring visits ship; a follow-up, complaint, outbreak or 'other' visit
 # reports on one thing. A report whose purpose boxes, critical items or date
 # cannot be read is unread: dropped and held. Business codes are a whitelist
-# (BAL_SHIP_CODES); mobile units, caterers, schools, institutions and
-# processors ship nothing.
+# (BAL_SHIP_CODES, plus the school, child care, care home, hospital and
+# senior meal codes of BAL_KIND_CODES, which ship tagged with their kind);
+# mobile units, caterers, stadium and market stands, supper and after-school
+# programs, soup kitchens, shelters and processors ship nothing.
 BAL_URL = 'https://baltimoreportal.jadian.com/'
-BAL_DETAIL_URL = BAL_URL + 'Detail.aspx'
+BAL_API = BAL_URL + 'api/public-portal/'
 BAL_GROUP = 'Baltimore City MD'
 BAL_SOURCE = 'Baltimore City Health Department'
 BAL_HISTORY_START = '2025-11-01'
 BAL_REREAD_DAYS = 30
 BAL_TEST_WINDOW_DAYS = 45
-BAL_ZIPS = tuple('212%02d' % i for i in range(100))
-BAL_MIN_FACILITIES = 3000
-BAL_LIST_WORKERS = 6
+BAL_MIN_FACILITIES = 3000           # 8,038 with a report on 2026-12-24
+BAL_PAGE_SIZE = 100                 # the API refuses more (HTTP 400)
+BAL_LIST_MAX_PAGES = 600
 BAL_WORKERS = 4
 BAL_TIMEOUT = 120
 BAL_RETRIES = 3
-# A list page posts the whole result set back as view state: 21201's pages
-# took 55 s each unloaded from a cloud container (2026-12-11) and failed three
-# tries of 120 s from a runner beside five other ZIPs, which threw away the
-# other 99 ZIPs' lists (the run of 2026-12-11). A ZIP that fails in the pool
-# is read once more on its own; past BAL_LIST_UNREAD_MAX still unread, the
-# portal is down and the run raises, below it the rest ships and those ZIPs
-# hold the window.
-BAL_LIST_TIMEOUT = 300
-BAL_LIST_REREAD_PAUSE = 60
-BAL_LIST_UNREAD_MAX = 5
+BAL_LIST_TIMEOUT = 180
 BAL_DELAY = 0.2
 BAL_CLOSURE_CAP = 65
 BAL_UNREAD_ERROR_MIN = 10
-BAL_FIELD = 'ctl00$FeaturedContent$'
-# The city's licence codes (4,177 listed 2026-12-06): places that serve or
-# make food on the premises, plus grocery and convenience stores (Anne
-# Arundel's rule). Stadium stands, market stalls, food stands, caterers,
-# trucks, carts, schools, care homes, programs, gas stations, liquor and
-# drug stores ship nothing; a new code ships nothing until added.
+# The city's licence codes: places that serve or make food on the premises,
+# plus grocery and convenience stores (Anne Arundel's rule). Stadium stands,
+# market stalls, food stands, caterers, trucks, carts, programs, gas
+# stations, liquor and drug stores ship nothing; a new code ships nothing
+# until added.
 BAL_SHIP_CODES = frozenset({
     'RESTAURANT', 'CARRYOUT', 'BAR', 'TAVERN', 'CAFE/COFFEE SHOP', 'GROCERY - DELI',
     'BAKERY', 'ICE CREAM', 'CONFECTIONARY', 'GROCERY STORE', 'SUPERMARKET',
     'CONVENIENCE STORE - LOCAL', 'CONVENIENCE STORE - CHAIN', 'CORNER STORE',
 })
+# The kitchens that ship tagged with their kind since 2026-12-09 (counted on
+# 2026-12-24 among facilities with a report: public schools 204, private 44,
+# Head Start 60, day care 34, nursing homes 55, assisted living 16, adult day
+# care 39, hospitals 31, Eating Together senior meal sites 57). A cafeteria
+# ships when its name names one of these kinds (a school's, a hospital's),
+# not an office's or an apartment building's.
+BAL_KIND_CODES = {
+    'SCHOOL - PUBLIC': 'school', 'SCHOOL - PRIVATE': 'school', 'CHARTER SCHOOL': 'school',
+    'SCHOOL': 'school', 'HEAD START PROGRAM': 'childcare', 'DAYCARE CENTER': 'childcare',
+    'NURSING HOME': 'care', 'ASSISTED LIVING': 'care', 'ADULT DAY CARE': 'care',
+    'HOSPITAL': 'hospital', 'EATING TOGETHER': 'senior',
+}
+BAL_KIND_BY_NAME_CODES = frozenset({'CAFETERIA'})
 BAL_EXCLUDED_NAME_RE = re.compile(
     r'\bschool\b|\bacademy\b|\belementary\b|head start|\bchurch\b|\bnursing\b|\bhospital\b|'
     r'assisted living|\bsenior\b|day ?care|child ?care|\bcamp\b|\bshelter\b|\bjail\b|correctional|'
@@ -30883,29 +30898,25 @@ BAL_ITEM_RE = re.compile(r'^(?:[1-9]|[1-9][0-9])[ab]?$')
 BAL_DATE_RE = re.compile(r'^(\d\d)/(\d\d)/(\d{4})$')
 BAL_CITATION_RE = re.compile(r'\s*\[(?:10\.15\.03|Health Code|COMAR)[^\]]*\]\.?', re.I)
 BAL_COS_RE = re.compile(r'\s*Corrected On Site:\s*\[[^\]]*\]\s*$', re.I)
-BAL_ROW_RE = re.compile(
-    r'lblName_(\d+)"[^>]*>([^<]*)<.*?lblAddress_\1"[^>]*>([^<]*)<.*?lblCode_\1"[^>]*>([^<]*)<'
-    r'.*?lblDistrict_\1"[^>]*>([^<]*)<.*?GridViewPortal\$(ctl\d+)\$lbllink', re.S)
-BAL_REPORT_RE = re.compile(r'GridViewReport\$(ctl\d+)\$LinkButtonID[^>]*>\s*(\d\d/\d\d/\d{4})\s*<')
 BAL_TOWN = 'Baltimore'
 
 
-def _bal_request(session, url, data=None, binary=False, timeout=None):
-    """GET (or POST data to) one portal page; the body, or None after
-    BAL_RETRIES failed tries. Redirects are followed (a row or report click
-    answers 302)."""
+def _bal_api(session, path, body=None, binary=False, timeout=None):
+    """GET (or POST `body` as JSON to) one call of the portal's API: the
+    parsed answer, the bytes when `binary`, or None after BAL_RETRIES
+    failed tries."""
     timeout = timeout or BAL_TIMEOUT
     for attempt in range(BAL_RETRIES):
         if attempt and _past_deadline():
             break
         try:
-            if data is None:
-                r = session.get(url, timeout=timeout)
+            if body is None:
+                r = session.get(BAL_API + path, timeout=timeout)
             else:
-                r = session.post(url, data=data, timeout=timeout)
+                r = session.post(BAL_API + path, json=body, timeout=timeout)
             if r.status_code == 200:
-                return r.content if binary else r.text
-        except requests.RequestException:
+                return r.content if binary else r.json()
+        except (requests.RequestException, ValueError):
             pass
         time.sleep(3 * (attempt + 1))
     return None
@@ -30913,147 +30924,90 @@ def _bal_request(session, url, data=None, binary=False, timeout=None):
 
 def _bal_session():
     s = requests.Session()
-    s.headers.update({'User-Agent': NOMINATIM_USER_AGENT})
+    s.headers.update({'User-Agent': NOMINATIM_USER_AGENT, 'Accept': 'application/json, */*'})
     return s
 
 
-def _bal_state(page):
-    """The page's hidden ASP.NET fields."""
-    return {m.group(1): html_lib.unescape(m.group(2))
-            for m in re.finditer(r'<input[^>]*name="(__[A-Z]+)"[^>]*value="([^"]*)"', page or '')}
-
-
-def _bal_form(page, name='', number='', street='', zip5=''):
-    data = _bal_state(page)
-    data.update({BAL_FIELD + 'txtname': name, BAL_FIELD + 'txtstreetno': number,
-                 BAL_FIELD + 'txtstreetname': street, BAL_FIELD + 'txtcode': zip5,
-                 BAL_FIELD + 'ListDistrict': 'Select District'})
-    return data
-
-
-def _bal_search(session, timeout=None, **terms):
-    """The first result page of a search, or None."""
-    home = _bal_request(session, BAL_URL, timeout=timeout)
-    if not home or '__VIEWSTATE' not in home:
+def _bal_row(row):
+    """One search row as {'id', 'name', 'address', 'code', 'zip', 'district',
+    'last', 'reports'}, or None when it has no id or name."""
+    if not isinstance(row, dict) or not row.get('ItemId') or not str(row.get('FacilityName') or '').strip():
         return None
-    data = _bal_form(home, **terms)
-    data[BAL_FIELD + 'Button1'] = 'Search'
-    return _bal_request(session, BAL_URL, data, timeout=timeout)
-
-
-def _bal_rows(page):
-    """[{'name', 'address', 'code', 'district', 'ctl'}] of a result page."""
-    out = []
-    for m in BAL_ROW_RE.finditer(page or ''):
-        out.append({'name': ' '.join(html_lib.unescape(m.group(2)).split()),
-                    'address': ' '.join(html_lib.unescape(m.group(3)).split()),
-                    'code': ' '.join(html_lib.unescape(m.group(4)).split()).upper(),
-                    'district': m.group(5).strip(), 'ctl': m.group(6)})
-    return out
-
-
-def _bal_list_zip(zip5):
-    """Every facility a ZIP search lists, page by page; None when a page
-    could not be read (the list is the completeness check)."""
-    s = _bal_session()
-    page = _bal_search(s, timeout=BAL_LIST_TIMEOUT, zip5=zip5)
-    if page is None:
-        return None
-    out, pn = [], 1
-    while True:
-        out.extend(_bal_rows(page))
-        nxt = re.search(r"GridViewPortal&#39;,&#39;(Page\$%d)&#39;" % (pn + 1), page)
-        if not nxt:
-            return out
-        data = _bal_form(page, zip5=zip5)
-        data.update({'__EVENTTARGET': 'ctl00$MainContent$GridViewPortal', '__EVENTARGUMENT': nxt.group(1)})
-        page = _bal_request(s, BAL_URL, data, timeout=BAL_LIST_TIMEOUT)
-        pn += 1
-        if page is None or _past_deadline():
-            return None
+    try:
+        reports = int(row.get('ReportCount') or 0)
+    except (TypeError, ValueError):
+        reports = 0
+    return {
+        'id': str(row['ItemId']),
+        'name': ' '.join(str(row.get('FacilityName') or '').split()),
+        'address': ' '.join(str(row.get('AddressText') or '').split()),
+        'code': ' '.join(str(row.get('BusinessType') or '').split()).upper(),
+        'zip': re.sub(r'\D', '', str(row.get('ZipCode') or ''))[:5],
+        'district': str(row.get('CityCouncilDistrict') or '').strip(),
+        'last': str(row.get('LastInspectionDate') or '')[:10],
+        'reports': reports,
+    }
 
 
 def _bal_list():
-    """(every facility the portal lists, keyed by (name, address); the ZIPs
-    whose list could not be read). A ZIP that fails in the pool is read once
-    more on its own; raises when more than BAL_LIST_UNREAD_MAX ZIPs stay
-    unread or the list is implausibly short."""
-    facilities, failed, unread = {}, [], []
-
-    def add(zip5, rows):
+    """Every facility the portal lists with at least one report, keyed by its
+    ItemId. The search answers the facilities with the most reports first, so
+    the read stops at the first page with none; if the counts ever stop
+    falling, every page is read. Raises when a page cannot be read or the
+    list is implausibly short."""
+    s = _bal_session()
+    facilities, page, last_count, ordered = {}, 1, None, True
+    while page <= BAL_LIST_MAX_PAGES:
+        d = _bal_api(s, 'search', {'filters': {}, 'page': page, 'pageSize': BAL_PAGE_SIZE},
+                     timeout=BAL_LIST_TIMEOUT)
+        if not isinstance(d, dict) or not isinstance(d.get('rows'), list):
+            raise RuntimeError(f'{BAL_GROUP}: facility list page {page} could not be read')
+        rows = [r for r in (_bal_row(x) for x in d['rows']) if r]
         for r in rows:
-            facilities.setdefault((r['name'], r['address']), dict(r, zip=zip5))
-
-    with ThreadPoolExecutor(max_workers=BAL_LIST_WORKERS) as pool:
-        for zip5, rows in zip(BAL_ZIPS, pool.map(_bal_list_zip, BAL_ZIPS)):
-            if rows is None:
-                failed.append(zip5)
-            else:
-                add(zip5, rows)
-    if failed and not _past_deadline():
-        log.warning(f"  {BAL_GROUP}: the lists of {', '.join(failed)} did not read; "
-                    f"reading them again one at a time")
-        time.sleep(BAL_LIST_REREAD_PAUSE)
-    for zip5 in failed:
-        rows = None if _past_deadline() else _bal_list_zip(zip5)
-        if rows is None:
-            unread.append(zip5)
-        else:
-            add(zip5, rows)
-    if len(unread) > BAL_LIST_UNREAD_MAX and not _past_deadline():
-        raise RuntimeError(f'{BAL_GROUP}: the facility lists of {len(unread)} ZIPs could not be read '
-                           f'({", ".join(unread[:8])})')
+            if last_count is not None and r['reports'] > last_count:
+                ordered = False
+            last_count = r['reports']
+            if r['reports']:
+                facilities[r['id']] = r
+        try:
+            total = int(d.get('totalCount') or 0)
+        except (TypeError, ValueError):
+            total = 0
+        if not d['rows'] or page * BAL_PAGE_SIZE >= total:
+            break
+        if ordered and rows and not any(r['reports'] for r in rows):
+            break
+        if _past_deadline():
+            raise RuntimeError(f'{BAL_GROUP}: fetch deadline reached while listing facilities')
+        page += 1
+        time.sleep(BAL_DELAY)
     if len(facilities) < BAL_MIN_FACILITIES:
         raise RuntimeError(f'{BAL_GROUP}: only {len(facilities)} facilities listed; the portal changed')
-    return facilities, unread
+    return facilities
 
 
-def _bal_split_address(address):
-    """(street number, first word of the street name) for the narrow search."""
-    m = re.match(r'^(\d+)[A-Z-]*\s+(?:[NSEW]\s+)?([A-Z0-9\']+)', address.upper())
-    return (m.group(1), m.group(2)) if m else ('', '')
-
-
-def _bal_open(session, fac):
-    """The facility's Detail.aspx page in `session`, or None: a narrow search
-    (street number and street name, else the name), its row clicked."""
-    number, street = _bal_split_address(fac['address'])
-    tries = []
-    if number and street:
-        tries.append({'number': number, 'street': street})
-    plain = re.split(r'[\[%_]', fac['name'])[0].strip()
-    if plain:
-        tries.append({'name': plain[:40], 'number': number})
-    for terms in tries:
-        page = _bal_search(session, **terms)
-        if page is None:
-            return None
-        match = [r for r in _bal_rows(page) if (r['name'], r['address']) == (fac['name'], fac['address'])]
-        if len(match) != 1:
-            continue
-        data = _bal_form(page, **terms)
-        data.update({'__EVENTTARGET': f"ctl00$MainContent$GridViewPortal${match[0]['ctl']}$lbllink",
-                     '__EVENTARGUMENT': ''})
-        detail = _bal_request(session, BAL_URL, data)
-        if detail and ('GridViewReport' in detail or 'Food Facility Inspections' in detail):
-            return detail
+def _bal_reports(session, fac):
+    """[(YYYY-MM-DD, auditId)] of a facility's reports that have a file, or
+    None when the list cannot be read."""
+    d = _bal_api(session, f"facilities/{quote(fac['id'], safe='')}/reports")
+    if not isinstance(d, list):
         return None
-    return None
-
-
-def _bal_reports(detail):
-    """[(YYYY-MM-DD, ctl)] of a Detail.aspx page, newest first as listed."""
     out = []
-    for m in BAL_REPORT_RE.finditer(html_lib.unescape(detail or '')):
-        mm, dd, yy = m.group(2).split('/')
-        out.append((f'{yy}-{mm}-{dd}', m.group(1)))
+    for r in d:
+        if not isinstance(r, dict) or not r.get('auditId') or r.get('hasFile') is False:
+            continue
+        m = BAL_DATE_RE.match(str(r.get('inspectionDate') or '').strip())
+        if m:
+            out.append((f'{m.group(3)}-{m.group(1)}-{m.group(2)}', str(r['auditId'])))
     return out
 
 
-def _bal_pdf(session, detail, ctl):
-    data = _bal_state(detail)
-    data.update({'__EVENTTARGET': f'ctl00$MainContent$GridViewReport${ctl}$LinkButtonID', '__EVENTARGUMENT': ''})
-    body = _bal_request(session, BAL_DETAIL_URL, data, binary=True)
+def _bal_report_url(audit):
+    return f"{BAL_API}reports/{quote(audit, safe='')}/download"
+
+
+def _bal_pdf(session, audit):
+    body = _bal_api(session, f"reports/{quote(audit, safe='')}/download", binary=True)
     return body if body and body[:5] == b'%PDF-' else None
 
 
@@ -31128,8 +31082,127 @@ def _bal_pdf_pages(pdf):
 def _bal_report(pdf):
     """Read one report. Returns {'date', 'purposes', 'critical' {item:
     status}, 'grp' {items}, 'obs' [(item, text)], 'zip', 'street'} or None
-    when the form is not found."""
-    return _bal_report_pages(_bal_pdf_pages(pdf))
+    when the form is not found. Reports filed since about 2026-11-25 are
+    drawn by the new portal (every text block placed by nested 'cm'
+    operators, Type0 fonts): they read through `_bal_report_v2`."""
+    try:
+        rep = _bal_report_pages(_bal_pdf_pages(pdf))
+    except Exception:                                  # noqa: BLE001
+        rep = None
+    if rep is None and pdf:
+        try:
+            rep = _bal_report_v2(_bal_v2_pages(pdf))
+        except Exception:                              # noqa: BLE001
+            rep = None
+    return rep
+
+
+def _bal_v2_pages(pdf):
+    """[[(x, row, text)]] a page: the new portal's runs through the shared
+    content reader (rows grow down the page)."""
+    objs = _sgl_objects(pdf)
+    fonts = _pdf_fonts(objs, simple_tounicode=True)
+    out = []
+    for pn in _pdf_page_order(objs):
+        _rules, runs = _sgl_page_runs(objs, fonts, pn, cid_widths=True)
+        out.append([(r[1], r[0], r[2]) for r in runs if r[2] and r[2].strip()])
+    return out
+
+
+def _bal_v2_row_of(runs, text):
+    return next((y for x, y, t in runs if t.strip() == text), None)
+
+
+def _bal_v2_cells(runs, x0, x1):
+    """[(text, row)] of the runs between x0 and x1 joined row by row: an item
+    number is drawn in pieces ('6' + 'a')."""
+    rows = []
+    for x, y, t in sorted((r for r in runs if x0 < r[0] < x1), key=lambda r: (r[1], r[0])):
+        if rows and abs(rows[-1][0] - y) < 1.5:
+            rows[-1][1].append(t)
+        else:
+            rows.append([y, [t]])
+    return [(''.join(ts).strip(), y) for y, ts in rows]
+
+
+def _bal_report_v2(pages):
+    """_bal_report on the new portal's form (same boxes and items, its own
+    positions): the purpose marked by an 'X' just left of its label, the
+    date M/D/YYYY under 'Date', the critical items' status beside their
+    numbers, an 'X' beside a good retail item's number in either column,
+    and the observations by item number under 'OBSERVATIONS AND CORRECTIVE
+    ACTIONS' on the later pages."""
+    if not pages:
+        return None
+    p0 = pages[0]
+    rep = {'purposes': set(), 'critical': {}, 'grp': set(), 'obs': [], 'zip': '', 'street': '', 'date': ''}
+    if any('Plan Review Inspection Report' in t for x, y, t in p0):
+        # a plan review (pre-opening, permit status, outdoor seating) visit
+        # on the same form with other purpose boxes: not an inspection
+        return dict(rep, plan_review=True)
+    crit_top = _bal_v2_row_of(p0, 'CRITICAL ITEMS')
+    grp_top = _bal_v2_row_of(p0, 'GOOD RETAIL PRACTICES')
+    head = _bal_v2_row_of(p0, 'Purpose of Inspection')
+    if crit_top is None or grp_top is None or head is None:
+        return None
+    labels = [(x, y, t.strip()) for x, y, t in p0 if t.strip() in BAL_PURPOSES and head - 4 < y < crit_top]
+    for x, y, t in p0:
+        s = t.strip()
+        if s == 'X' and head - 4 < y < head + 25:
+            near = [(lx - x, lt) for lx, ly, lt in labels if abs(ly - y) < 6 and 0 < lx - x < 30]
+            if near:
+                rep['purposes'].add(min(near)[1])
+        m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', s)
+        if m and x < 80 and head < y < head + 25 and not rep['date']:
+            rep['date'] = f'{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}'
+    addr = _bal_v2_row_of(p0, 'Address')
+    if addr is not None:
+        street = [(x, t) for x, y, t in p0 if 0 < y - addr < 20 and 200 < x < 420]
+        rep['street'] = ' '.join(' '.join(t for _, t in sorted(street)).split())
+        zips = [t.strip() for x, y, t in p0 if 0 < y - addr < 20 and x > 500 and re.fullmatch(r'\d{5}', t.strip())]
+        rep['zip'] = zips[0] if zips else ''
+    if not rep['date'] or not labels:
+        return None
+    crit = {t: y for t, y in _bal_v2_cells([r for r in p0 if crit_top < r[1] < grp_top], 0, 30)
+            if t in BAL_CRITICAL_ITEMS}
+    for item, iy in crit.items():
+        status = [t.strip() for x, y, t in p0 if 30 < x < 130 and abs(y - iy) < 2.5
+                  and t.strip() in ('IN', 'OUT', 'N/O', 'N/A')]
+        if len(status) == 1:
+            rep['critical'][item] = status[0]
+    below = [r for r in p0 if r[1] > grp_top]
+    left = {t: y for t, y in _bal_v2_cells(below, 0, 30)
+            if BAL_ITEM_RE.match(t) and 10 <= int(re.sub(r'\D', '', t)) <= 33}
+    right = {t: y for t, y in _bal_v2_cells(below, 295, 316)
+             if BAL_ITEM_RE.match(t) and 10 <= int(re.sub(r'\D', '', t)) <= 33}
+    for x, y, t in p0:
+        if t.strip() != 'X' or y < grp_top:
+            continue
+        col = left if 30 < x < 47 else right if 316 < x < 333 else None
+        if col is None:
+            continue                       # a COS or R mark
+        hit = [item for item, iy in col.items() if abs(iy - y) < 4]
+        if len(hit) == 1:
+            rep['grp'].add(hit[0])
+    obs, cur = [], None
+    for runs in pages[1:]:
+        top = next((y for x, y, t in runs if 'OBSERVATIONS AND CORRECTIVE ACTIONS' in t), None)
+        foot = min((y for x, y, t in runs if t.strip().startswith('Person-in-charge')
+                    or t.strip().startswith('(Person-in-charge')), default=None)
+        if top is None:
+            continue
+        inside = [r for r in runs if r[1] > top + 1 and (foot is None or r[1] < foot - 1)
+                  and 'BCHD Form' not in r[2]]
+        items = {round(y, 1): t for t, y in _bal_v2_cells(inside, 0, 45) if BAL_ITEM_RE.match(t)}
+        for y in sorted({round(r[1], 1) for r in inside}):
+            if y in items:
+                cur = [items[y], []]
+                obs.append(cur)
+            if cur is not None:
+                cur[1].extend(t for x, yy, t in sorted(inside, key=lambda r: r[0])
+                              if round(yy, 1) == y and x >= 100)
+    rep['obs'] = [(item, ' '.join(' '.join(parts).split())) for item, parts in obs]
+    return rep
 
 
 def _bal_report_pages(pages):
@@ -31211,8 +31284,11 @@ def _bal_line(item, text):
     return t
 
 
-def _bal_build(fac, date, rep):
-    """(record, None) or (None, why) for one report read."""
+def _bal_build(fac, date, rep, url=None):
+    """(record, None) or (None, why) for one report read; `url` is the
+    report's own link (the portal's search page when not given)."""
+    if rep.get('plan_review'):
+        return None, 'a plan review visit, not an inspection'
     if rep['date'] != date:
         return None, 'unread: the report is not the listed date'
     if not rep['purposes']:
@@ -31271,14 +31347,33 @@ def _bal_build(fac, date, rep):
         'inspection_type': 'Routine',
         'results': 'Closed by the Health Department' if closed else '',
         'source': BAL_SOURCE,
-        'source_url': BAL_URL,
+        'source_url': url or BAL_URL,
         'source_id': f"bal_{make_restaurant_id(name, street, BAL_TOWN)}_{date}",
         'metro': 'Baltimore',
+        'facility_kind': _bal_kind(fac),
     }, None
 
 
+def _bal_kind(fac):
+    """The kitchen's kind from its code (a cafeteria's from its name), else
+    the name's, else ''."""
+    code = fac.get('code') or ''
+    if code in BAL_KIND_CODES:
+        return BAL_KIND_CODES[code]
+    return institution_kind(fac.get('name', ''), '', 'MD')
+
+
 def _bal_ships(fac):
-    if fac['code'] not in BAL_SHIP_CODES:
+    """In Baltimore City (a 212xx ZIP), a code that ships, and a name no
+    scope rule keeps out."""
+    if not (fac.get('zip') or '').startswith('212'):
+        return False
+    code = fac['code']
+    if code in BAL_KIND_CODES:
+        return not _tp_institutional(fac['name'])
+    if code in BAL_KIND_BY_NAME_CODES:
+        return bool(institution_kind(fac['name'], '', 'MD')) and not _tp_institutional(fac['name'])
+    if code not in BAL_SHIP_CODES:
         return False
     return not (_tp_institutional(fac['name']) or scope_name_excluded(BAL_EXCLUDED_NAME_RE, fac['name']))
 
@@ -31286,8 +31381,9 @@ def _bal_ships(fac):
 def fetch_baltimore(since_date=None, limit=None):
     """
     Fetch Baltimore City's comprehensive and monitoring food inspections (see
-    the section notes): the facility list ZIP by ZIP, then each facility's
-    report dates, then the report PDF of each date in the window.
+    the section notes): the facility list from the portal's API, then the
+    report list of each facility inspected in the window, then the report
+    PDF of each date in the window.
     """
     now = datetime.now()
     fmt = '%Y-%m-%d'
@@ -31300,28 +31396,28 @@ def fetch_baltimore(since_date=None, limit=None):
         start = BAL_HISTORY_START
     log.info(f"Fetching {BAL_GROUP} data (since={start}, workers={BAL_WORKERS}, limit={limit})")
     started = time.time()
-    facilities, unread_zips = _bal_list()
-    for zip5 in unread_zips:
-        _hold_window_start(BAL_SOURCE, start, counted=not _past_deadline(), key=f'zip:{zip5}')
-    if unread_zips:
-        log.warning(f"  {BAL_GROUP}: the facility lists of {', '.join(unread_zips)} could not be read "
-                    f"(held); the other ZIPs ship")
+    facilities = _bal_list()
     codes = collections_Counter(f['code'] for f in facilities.values())
-    ship = sorted((f for f in facilities.values() if _bal_ships(f)), key=lambda f: (f['name'], f['address']))
+    # The newest inspection's timestamp is the city's; a day's margin keeps a
+    # late-evening visit in the window.
+    edge = (datetime.strptime(start, fmt) - timedelta(days=1)).strftime(fmt)
+    ship = sorted((f for f in facilities.values()
+                   if _bal_ships(f) and (not f['last'] or f['last'] >= edge)),
+                  key=lambda f: (f['name'], f['address']))
     if limit:
         ship = ship[:max(10, min(limit, 80))]
-    log.info(f"  {BAL_GROUP}: {len(facilities)} facilities listed, {len(ship)} to read; "
-             f"codes {dict(codes.most_common(12))}")
+    log.info(f"  {BAL_GROUP}: {len(facilities)} facilities with reports listed, {len(ship)} inspected "
+             f"since {start} to read; codes {dict(codes.most_common(12))}")
 
     def read(fac):
         if _past_deadline():
             return fac, [], [(start, 'deadline')], collections_Counter()
         s = _bal_session()
-        detail = _bal_open(s, fac)
-        if detail is None:
+        reports = _bal_reports(s, fac)
+        if reports is None:
             return fac, [], [(start, 'facility page unread')], collections_Counter()
         recs, unread, stats = [], [], collections_Counter()
-        for date, ctl in _bal_reports(detail):
+        for date, audit in reports:
             if date < start:
                 continue
             key = (make_restaurant_id(_tp_title(re.sub(r'\s*\[[^\]]*\]', '', fac['name'])),
@@ -31332,13 +31428,13 @@ def fetch_baltimore(since_date=None, limit=None):
             if _past_deadline():
                 unread.append((date, 'deadline'))
                 continue
-            pdf = _bal_pdf(s, detail, ctl)
+            pdf = _bal_pdf(s, audit)
             time.sleep(BAL_DELAY)
             rep = _bal_report(pdf) if pdf else None
             if rep is None:
                 unread.append((date, 'report unread'))
                 continue
-            rec, why = _bal_build(fac, date, rep)
+            rec, why = _bal_build(fac, date, rep, url=_bal_report_url(audit))
             if rec is None:
                 if why.startswith('unread'):
                     unread.append((date, why))
@@ -31371,9 +31467,6 @@ def fetch_baltimore(since_date=None, limit=None):
         raise RuntimeError(f'{BAL_GROUP}: {real} reports or facilities unread; the portal changed')
     if cut:
         _set_group_status(BAL_GROUP, 'skipped', f'fetch deadline reached; {cut} reports not read')
-    elif unread_zips:
-        _set_group_status(BAL_GROUP, 'error', f'the facility lists of {", ".join(unread_zips)} '
-                                              f'could not be read (held)')
     elif real >= BAL_UNREAD_ERROR_MIN and real * 10 > len(results) + real:
         _set_group_status(BAL_GROUP, 'error', f'{real} reports or facilities unread (held)')
     results.sort(key=lambda r: r['inspection_date'])
@@ -31382,7 +31475,9 @@ def fetch_baltimore(since_date=None, limit=None):
     newest = max((r['inspection_date'] for r in results), default='')
     if newest and not cut:
         _note_source_lag(BAL_GROUP, newest)
-    log.info(f"{BAL_GROUP}: {len(results)} inspections; {dict(stats)}; {time.time() - started:.0f}s")
+    kinds = collections_Counter(r['facility_kind'] for r in results if r.get('facility_kind'))
+    log.info(f"{BAL_GROUP}: {len(results)} inspections ({dict(kinds)} tagged kitchens); {dict(stats)}; "
+             f"{time.time() - started:.0f}s")
     return results
 
 
@@ -32586,8 +32681,9 @@ def fetch_madison_in(since_date=None, limit=None):
 # inspector's: 'Pests found on premises due to not ...' names no pest and
 # carries the pest chip without an F. REGULAR visits only (NEWOWNER is the
 # opening visit of a new owner, FOLLOW_UP_FULL restates what was open);
-# eating-place licences only (school kitchens, mobile, temporary and
-# caterer-only licences, lodging and camps are left out). The state posts
+# eating-place licences, and since 2026-12-24 school kitchens and senior
+# meal sites tagged with their kind (ME_KIND_TYPES); mobile, temporary and
+# caterer-only licences, lodging, camps and jails are left out. The state posts
 # about a month late, so the window never starts later than
 # ME_REREAD_DAYS ago.
 ME_BASE = 'https://apps.web.maine.gov/online/hip_search/'
@@ -32603,6 +32699,24 @@ ME_TIMEOUT = 120
 ME_RETRIES = 3
 ME_SHIP_TYPE_RE = re.compile(
     r'^(?:MUN - )?EATING (?:PLACE(?: TIER \d| - TAKEOUT| TAKEOUT| - LIMITED MENU)?|AND (?:CATERING|LODGING|CAMPGROUND))\s*$')
+# The kitchens that ship tagged with their kind since 2026-12-24 (the owner's
+# rule of 2026-12-09): a school's own kitchen, the one that cooks for other
+# schools and a satellite that serves what they send (38 of 130 inspections
+# listed over 2026-10-15..11-30), and a senior meal site.
+ME_KIND_TYPES = (
+    (re.compile(r'^(?:MUN - )?EATING - SCHOOL(?: CATERING| SATELLITE)?\s*$'), 'school'),
+    (re.compile(r'^(?:MUN - )?SR CITIZEN MEALS\s*$'), 'senior'),
+)
+
+
+def _me_type_kind(ltype):
+    """'school' or 'senior' for a licence type that ships as that kind."""
+    for rx, kind in ME_KIND_TYPES:
+        if rx.match(ltype or ''):
+            return kind
+    return ''
+
+
 ME_ROUTINE = 'REGULAR'
 ME_ROW_RE = re.compile(r'<tr>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>', re.S)
 ME_FOUND_RE = re.compile(r'<strong>\s*(\d+) inspections? found\s*</strong>', re.I)
@@ -32765,7 +32879,7 @@ def fetch_maine(since_date=None, limit=None):
                 newest = max(newest, date)
                 if not (a <= date <= b):
                     continue
-                if not ME_SHIP_TYPE_RE.match(ltype):
+                if not ME_SHIP_TYPE_RE.match(ltype) and not _me_type_kind(ltype):
                     skipped[ltype or '(no type)'] += 1
                     continue
                 wanted[did] = (lic, name, addr, ltype, date)
@@ -32829,8 +32943,12 @@ def fetch_maine(since_date=None, limit=None):
             continue
         nm = _tp_title(name)
         am = ME_ADDR_RE.match(addr)
-        if not nm or not am or _tp_institutional(nm) or scope_name_excluded(ME_EXCLUDED_NAME_RE, nm) \
-                or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, nm):
+        type_kind = _me_type_kind(ltype)
+        # A school or senior meal licence names its kind; only the kitchens
+        # that never ship are left out by name there.
+        if not nm or not am or _tp_institutional(nm) or (not type_kind and (
+                scope_name_excluded(ME_EXCLUDED_NAME_RE, nm)
+                or scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, nm))):
             skipped['name or address out of scope'] += 1
             continue
         violations = _me_violations(lines)
@@ -32848,6 +32966,7 @@ def fetch_maine(since_date=None, limit=None):
             'results': 'Failed' if failed else 'Passed',
             'source': ME_SOURCE, 'source_url': f'{ME_BASE}detail-{did}.html',
             'source_id': f'me_{did}', 'metro': '',
+            'facility_kind': type_kind or institution_kind(nm, '', 'ME'),
         })
     if cut:
         _set_group_status(ME_GROUP, 'skipped', f'fetch deadline reached; {cut} inspections not read')
@@ -32880,9 +32999,10 @@ def fetch_maine(since_date=None, limit=None):
 # at least one line (and one with none cites nothing): otherwise it is
 # unread, dropped and held. Licence types come from the report: a
 # restaurant, commercial caterer (store delis and coffee shops are licensed
-# as caterers) or commercial bakery ships; school, home caterer, home
-# bakery, fair stand and lodging licences do not, and schools and churches
-# holding a caterer licence go by name. Routine visits only (Opening, Change
+# as caterers) or commercial bakery ships, and since 2026-12-24 a school
+# licence, tagged as a school; home caterer, home bakery, fair stand and
+# lodging licences do not, and churches holding a caterer licence go by
+# name. Routine visits only (Opening, Change
 # of Owner and Follow-up are not routine). The standard sentence of the pest
 # item ("Insects, rodents and vermin inadequately prevented from entering
 # ...") does not trip the text rule; a recorded "rodent excreta pellets"
@@ -32899,6 +33019,10 @@ VT_RETRIES = 3
 VT_DELAY = 0.3
 VT_FIELD_PREFIX = 'ctl00$MainContent$'
 VT_SHIP_LICENSE_RE = re.compile(r'\b(?:Restaurant|Caterer - Commercial|Bakery - (?:Small )?Commercial)', re.I)
+# A school's kitchen holds a 'School License' (29 of 274 reports sampled over
+# 2026-11-20..12-24) and ships tagged as a school, whatever its name says:
+# districts are typed 'USD # 17', 'SU', 'UNION SCH DIST 28'.
+VT_SCHOOL_LICENSE_RE = re.compile(r'\bSchool License\b', re.I)
 VT_EXCLUDED_NAME_RE = re.compile(
     r'\b(?:U?HSD|USD|SU|SCHOOLS?|SCH|ACADEMY|TECH(?:NICAL)? CENTER|CAREER CENTER|MEETING OF FRIENDS|'
     r'CHURCH|PARISH|SENIOR CENTER|MEALS ON WHEELS|DAY ?CARE|CHILD ?CARE|PRESCHOOL|CAMP)\b', re.I)
@@ -33121,7 +33245,11 @@ def fetch_vermont(since_date=None, limit=None):
                     if typ.lower() != 'routine':
                         stats['not routine'] += 1
                         continue
-                    if _tp_institutional(name) or scope_name_excluded(VT_EXCLUDED_NAME_RE, name):
+                    # Only the kitchens that never ship are left out before
+                    # the report says which licence the place holds: a
+                    # school's name can read as anything ('MT MANSFIELD USD #
+                    # 17'); the other name rules wait for the licence below.
+                    if _tp_institutional(name):
                         stats['institution by name'] += 1
                         continue
                     if limit and len(records) >= limit:
@@ -33145,8 +33273,12 @@ def fetch_vermont(since_date=None, limit=None):
                         stats['unread'] += 1
                         _hold_freshness(VT_SOURCE, date, counted=True, key=key)
                         continue
-                    if not VT_SHIP_LICENSE_RE.search(rep['licenses']):
+                    school = bool(VT_SCHOOL_LICENSE_RE.search(rep['licenses']))
+                    if not school and not VT_SHIP_LICENSE_RE.search(rep['licenses']):
                         stats['licence not shipped'] += 1
+                        continue
+                    if not school and scope_name_excluded(VT_EXCLUDED_NAME_RE, name):
+                        stats['institution by name'] += 1
                         continue
                     cm = VT_CSZ_RE.match(rep['csz'])
                     city = cm.group(1).strip() if cm else ''
@@ -33176,6 +33308,7 @@ def fetch_vermont(since_date=None, limit=None):
                         'inspection_type': 'Routine', 'results': '',
                         'source': VT_SOURCE, 'source_url': VT_URL,
                         'source_id': f"vt_{make_restaurant_id(nm, street, city)}_{date}", 'metro': '',
+                        'facility_kind': 'school' if school else institution_kind(nm, '', 'VT'),
                     })
             if _past_deadline():
                 break
@@ -33237,6 +33370,12 @@ RI_SOURCE = 'Rhode Island Department of Health'
 RI_HISTORY_START = '2025-11-01'
 RI_ROUTINE_RE = re.compile(r'^\s*routine\b', re.I)
 RI_SHIP_LICENCE_RE = re.compile(r'^\s*seats\b', re.I)
+# Non-profit kitchens hold one licence type, 'Food Service (Non-Profit)'
+# (58 of 297 facilities listed over 2026-11-02..22): schools, hospital
+# cafés and care homes beside food pantries, fire companies and community
+# action programs. It ships, tagged, when the name names one of the kinds
+# that ship since 2026-12-09; pantries and the rest stay out.
+RI_NONPROFIT_LICENCE_RE = re.compile(r'^\s*food service \(non-profit\)\s*$', re.I)
 RI_REPORT_WORKERS = 3
 RI_REPORT_DELAY = 0.3
 RI_ITEM_TITLES = {
@@ -33353,9 +33492,10 @@ def _ri_items_of(viol):
 def _ri_build(row, hist, ship_from, day):
     """Records for one Rhode Island facility (see _ga_build's contract)."""
     licence = _tp_column(row, 'License Type:')
-    if not RI_SHIP_LICENCE_RE.match(licence):
-        return [], []
     name = _tp_title(row.get('name'))
+    kind = institution_kind(name, '', 'RI')
+    if not (RI_SHIP_LICENCE_RE.match(licence) or (kind and RI_NONPROFIT_LICENCE_RE.match(licence))):
+        return [], []
     parsed = _ri_parse_address(row.get('mapAddress'))
     if not name or not parsed:
         if name:
@@ -33400,6 +33540,7 @@ def _ri_build(row, hist, ship_from, day):
             'source_url': _ri_report_url(insp.get('printablePath')),
             'source_id': f'ri_{insp_id}',
             'metro': 'Providence',
+            'facility_kind': kind,
             '_ri_viol': viol,
         })
     if day and not listed_seen:

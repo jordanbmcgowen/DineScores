@@ -75,6 +75,19 @@ class SanBernardinoTest(unittest.TestCase):
             recs, why = p._sb_facility('FA1', '2026-11-01')
         self.assertEqual(why, 'institution by name')
 
+    def test_school_permit(self):
+        # A school's kitchen permit ships tagged since 2026-12-24, whatever
+        # the name says; a prepackaged-only school permit does not.
+        s = dict(SUMMARY, FacilityName='CREEK VIEW', AllPEDesc='School Limited Food Preparation')
+        with mock.patch.object(p, '_sb_post', return_value=s):
+            recs, why = p._sb_facility('FA1', '2026-11-01')
+        self.assertTrue(recs)
+        self.assertEqual({r['facility_kind'] for r in recs}, {'school'})
+        s = dict(SUMMARY, FacilityName='CREEK VIEW', AllPEDesc='School Prepackaged Food')
+        with mock.patch.object(p, '_sb_post', return_value=s):
+            recs, why = p._sb_facility('FA1', '2026-11-01')
+        self.assertEqual((recs, why), ([], 'no eating-place permit'))
+
     def test_escaped_apostrophe_and_type(self):
         s = dict(SUMMARY, FacilityName="DALIA\\'S PIZZA")
         with mock.patch.object(p, '_sb_post', return_value=s):
