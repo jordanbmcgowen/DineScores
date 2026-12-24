@@ -48066,6 +48066,362 @@ def fetch_gillespie(since_date=None, limit=None, until_date=None):
     return results
 
 
+# ─── INSTANTINSPECTOR (Little Elm, Sachse, Pilot Point, Justin, Fannin County TX) ─
+# Four DFW towns and Fannin County (Bonham, Honey Grove, Leonard) post their
+# inspections as "Public Inspection Reports" on their inspection vendor's
+# site (www.instantinspector.com). Its robots.txt is Cloudflare's managed
+# file: `User-agent: *` is allowed (Content-Signal search=yes, ai-train=no,
+# use=reference) and named AI crawlers are sent away. The owner's standing
+# rule of 2026-12-24 covers such sites: read as DineScores (the honest user
+# agent), stop at any block, never past a challenge.
+#   * `pir.php?a=list&c=<client>`: one table of every location of a client
+#     (name, street, the score of its LATEST report, a link). Five client
+#     ids are public (INSI_CLIENTS; the others redirect to the client's own
+#     site). No date and no paging.
+#   * `pir.php?a=1&b=<location>&detail=1`: that location's latest report,
+#     and only that one, so history builds from the runs. Name, score,
+#     street and 'Town, TX zip', a permit number (0 on nearly all), 'Date
+#     of Inspection' (MM/DD/YYYY h:mm am), 'Inspection Type', then the
+#     Texas form's 47 items under three headings ('Priority Items 3 points
+#     each', 'Priority Foundation Items 2 points each', 'Core Items 1 point
+#     each'), each IN, OUT, NA or NO with the inspector's words under it.
+#     The score is 100 less the points of the items marked OUT on every one
+#     of 55 sampled reports: a report where it is not, or with another
+#     count of items, is unread (logged, never held: it reads the same next
+#     week).
+# The score ships as the town's (`SOURCE_TIER_SOURCES`); the heading an item
+# sits under is its line's tier. A line is 'NN: <the inspector's words>'
+# (_acr_line: with no words the item's title, the pest and sewage items in
+# the registered wording); words under an item not marked OUT ship as an
+# inspector's note unless they are only a reading ('200 ppm QAC'). The site
+# hides e-mail addresses ('[email protected]'): a sentence holding one, a
+# phone number or a person's name never ships (_mdl_clean). An inspector
+# who closes the place caps it at 65 (BUR_CLOSURE_RE), unless it is a fire
+# or building closure with no hazard recorded. Routine visits ship; another
+# type ships nothing and is counted by its name in the log. A store's
+# departments ('Walmart (Bakery)', 'Homeland Meat Department') are the
+# store, the department in the visit type; a brand's counter keeps its name
+# ('Snow Fruits (Kroger)' is Snow Fruits). Dollar stores, pharmacies and
+# hotels with no kitchen go by name (_citytbl_name_ships), trucks and
+# trailers too; schools, child care, care homes and senior centres ship
+# tagged. The town is the report's (a Frisco or Oak Point address on Little
+# Elm's list stays Frisco or Oak Point; a slip like 'Little' is the
+# client's own town). No point (geocoded). Every run reads every location
+# (about 500 pages, one a second) and ships the reports dated in the
+# window, never later than INSI_REREAD_DAYS ago; nothing is held. A 401 /
+# 403 or a challenge page stops the run as 'blocked'.
+INSI_URL = 'https://www.instantinspector.com/app/pir.php'
+INSI_GROUP = 'InstantInspector TX'
+INSI_CLIENTS = {
+    'littleelm': {'c': 6, 'source': 'Town of Little Elm Health Inspections', 'town': 'Little Elm',
+                  'metro': 'DFW', 'min': 120},          # 206 locations on 2026-12-24
+    'pilotpoint': {'c': 8, 'source': 'City of Pilot Point Health Inspections', 'town': 'Pilot Point',
+                   'metro': 'DFW', 'min': 25},          # 47
+    'sachse': {'c': 25, 'source': 'City of Sachse Health Inspections', 'town': 'Sachse',
+               'metro': 'DFW', 'min': 60},              # 111
+    'justin': {'c': 28, 'source': 'City of Justin Health Inspections', 'town': 'Justin',
+               'metro': 'DFW', 'min': 20},              # 37
+    'fannin': {'c': 33, 'source': 'Fannin County Health Inspections', 'town': 'Bonham',
+               'metro': '', 'min': 50},                 # 92
+}
+INSI_SOURCES = frozenset(c['source'] for c in INSI_CLIENTS.values())
+INSI_HISTORY_START = '2025-01-01'
+INSI_REREAD_DAYS = 45
+INSI_DELAY = 1.0
+INSI_TRIES = 3
+INSI_TEST_LOCATIONS = 12
+INSI_UNREAD_MIN = 5
+INSI_UNREAD_MAX_SHARE = 0.2
+INSI_OUTAGE_MIN = 12                   # report pages in a row not answered: the site is down
+INSI_LIST_ROW_RE = re.compile(
+    r'<tr[^>]*>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>\s*'
+    r'<a href="pir\.php\?a=1&(?:amp;)?b=(\d+)&(?:amp;)?detail=1">', re.S)
+INSI_NAME_RE = re.compile(r'<h5 class="card-title mb-3">(.*?)</h5>', re.S)
+INSI_SCORE_RE = re.compile(r'Score</small>\s*<h1[^>]*>\s*(.*?)\s*</h1>', re.S)
+INSI_FIELD_RE = re.compile(r'<h5 class="h6 card-title">(.*?)</h5>\s*<ul[^>]*>(.*?)</ul>', re.S)
+INSI_SECTION_RE = re.compile(r'<small class="text-muted">\s*(\d)\s+points?\s+each\s*</small>')
+INSI_ITEM_RE = re.compile(
+    r'<h5 class="mb-0[^"]*">\s*<span[^>]*>\s*</span>\s*([^<]*?)\s*</h5>\s*</div>\s*'
+    r'<div class="col-md-10">\s*<h5 class="mb-0">(.*?)</h5>\s*</div>\s*</div>\s*'
+    r'<div class="row mb-3">\s*<div class="col-md-10 offset-md-2[^"]*">(.*?)</div>', re.S)
+INSI_STATUSES = frozenset({'IN', 'OUT', 'NA', 'NO'})
+INSI_HIDDEN_CONTACT_RE = re.compile(r'\[email[^\]]*protected\]|email-protection', re.I)
+INSI_DEPARTMENT_RE = re.compile(
+    r'\s+(?:deli|grocery|meat|bakery|produce|seafood|kitchen)(?:\s+(?:and|&)\s+\w+)?\s+department\s*$', re.I)
+INSI_EXCLUDED_NAME_RE = re.compile(
+    r'\b(?:food truck|food trailer|mobile|trailer|concessions?|snow ?cones?|shaved ice|temporary|'
+    r'farmers market|vending|commissary)\b', re.I)
+INSI_NOT_A_NOTE_RE = re.compile(r'^(?:not observed|not applicable|n/?a|none|inspection (?:conducted )?by\b.*)\W*$', re.I)
+INSI_TOWN_FIXES = {'little': 'Little Elm', 'pilot': 'Pilot Point', 'honeygrove': 'Honey Grove'}
+
+
+class _InsiBlocked(Exception):
+    """The site refused us (401 / 403 or a challenge page): the run stops."""
+
+
+def _insi_get(session, params, tries=INSI_TRIES):
+    """One page of the site (text), or None. Raises _InsiBlocked when the
+    site refuses us: never retried, never worked around."""
+    for attempt in range(tries):
+        try:
+            r = session.get(INSI_URL, params=params, timeout=60, allow_redirects=False)
+            time.sleep(INSI_DELAY)
+            body = r.content.decode('utf-8', 'replace')
+            if r.status_code in (401, 403) or DNV_CHALLENGE_RE.search(body[:20000]) \
+                    or r.headers.get('Cf-Mitigated'):
+                raise _InsiBlocked(f'HTTP {r.status_code}')
+            if r.status_code == 200:
+                return body
+            if r.status_code in (301, 302, 404):
+                return None                  # a private directory, or a location that is gone
+        except requests.RequestException:
+            pass
+        if _past_deadline():
+            break
+        time.sleep(3 * (attempt + 1))
+    return None
+
+
+def _insi_text(fragment):
+    t = html_lib.unescape(re.sub(r'<[^>]+>', ' ', fragment or ''))
+    return ' '.join(re.sub(r'[\u200b-\u200d\ufeff\xa0]', ' ', t).split())
+
+
+def _insi_list(page):
+    """[(location id, name, street, listed score)] of a client's directory."""
+    out, seen = [], set()
+    for name, street, score, loc in INSI_LIST_ROW_RE.findall(page or ''):
+        if loc not in seen:
+            seen.add(loc)
+            out.append((loc, _insi_text(name), _insi_text(street), _insi_text(score)))
+    return out
+
+
+def _insi_report(page):
+    """(report, why): a location's report page read (see the section notes),
+    or (None, the reason it cannot be read)."""
+    if not page:
+        return None, 'empty page'
+    t = ' '.join(re.sub(r'<script.*?</script>|<style.*?</style>', ' ', page, flags=re.S).split())
+    nm, sm = INSI_NAME_RE.search(t), INSI_SCORE_RE.search(t)
+    if not nm or not sm:
+        return None, 'no name or score'
+    fields = {}
+    for label, body in INSI_FIELD_RE.findall(t):
+        fields[_insi_text(label).lower()] = [_insi_text(x) for x in re.findall(r'<li[^>]*>(.*?)</li>', body, re.S)]
+    dm = re.match(r'(\d{1,2})/(\d{1,2})/(\d{4})\b', (fields.get('date of inspection') or [''])[0])
+    if not dm:
+        return None, f"date {(fields.get('date of inspection') or [''])[0]!r}"
+    try:
+        day = datetime(int(dm.group(3)), int(dm.group(1)), int(dm.group(2))).strftime('%Y-%m-%d')
+    except ValueError:
+        return None, 'date'
+    score = _insi_text(sm.group(1))
+    sections = [(m.start(), int(m.group(1))) for m in INSI_SECTION_RE.finditer(t)]
+    items = {}
+    for m in INSI_ITEM_RE.finditer(t):
+        status, title, words = _insi_text(m.group(1)).upper(), _insi_text(m.group(2)), m.group(3)
+        im = re.match(r'(\d{1,2})\s*\.', title)
+        points = next((w for pos, w in reversed(sections) if pos < m.start()), None)
+        if not im or status not in INSI_STATUSES or points not in TX_FORM_WEIGHT_TIER:
+            return None, f'an item that does not read ({status!r}, {title[:30]!r})'
+        if int(im.group(1)) in items:
+            return None, f'item {im.group(1)} printed twice'
+        # the site hides e-mail addresses behind a link: the sentence goes whole
+        text = _insi_text(re.sub(r'<a [^>]*email-protection[^>]*>.*?</a>', ' [email protected] ', words, flags=re.S))
+        items[int(im.group(1))] = {'title': title, 'words': text, 'out': status == 'OUT', 'points': points}
+    if sorted(items) != list(range(1, 48)):
+        return None, f'{len(items)} form items read'
+    total = sum(it['points'] for it in items.values() if it['out'])
+    if not re.fullmatch(r'\d{1,3}', score) or int(score) != 100 - total:
+        return None, f'score {score!r} against items worth {total}'
+    address = fields.get('address') or []
+    return {'name': _insi_text(nm.group(1)), 'score': int(score), 'day': day,
+            'street': address[0] if address else '', 'town_line': address[1] if len(address) > 1 else '',
+            'type': (fields.get('inspection type') or [''])[0], 'items': items}, ''
+
+
+def _insi_words(text):
+    """An item's words without a sentence that holds a hidden e-mail address,
+    and without contacts or people's names."""
+    kept = [s for s in _fbg_sentences(text) if not INSI_HIDDEN_CONTACT_RE.search(s)]
+    return _mdl_clean(' '.join(kept)) if kept else ''
+
+
+def _insi_note(n, words):
+    """The inspector's note a row left IN makes ('' for none): what was used
+    ('Sani wipes', 'Digital. QAC'), a status said again ('Not observed') and
+    who inspected are not notes."""
+    note = _fbg_note(n, words)
+    if not note or INSI_NOT_A_NOTE_RE.match(note):
+        return ''
+    if len(re.findall(r"[A-Za-z']+", note)) < 4 and not FBG_FINDING_WORD_RE.search(note):
+        return ''
+    return note
+
+
+def _insi_place(rep, client):
+    """(name, department, street, town, zip): the place a report ships under."""
+    raw = ' '.join(str(rep['name'] or '').split())
+    dept = ''
+    dm = INSI_DEPARTMENT_RE.search(raw)
+    bm = re.search(r'\s*\(([^()]*)\)\s*$', raw)
+    if dm:
+        dept, raw = ' '.join(dm.group(0).split()[:-1]).title(), raw[:dm.start()]
+    elif bm and CITYTBL_DEPT_RE.search(bm.group(1)):
+        dept = bm.group(1).strip().title()
+    name = _citytbl_name(raw)
+    tm = re.match(r'\s*(.*?)\s*,\s*TX\b\s*(\d{5})?', rep['town_line'] or '', re.I)
+    town = ' '.join((tm.group(1) if tm else '').split())
+    town = INSI_TOWN_FIXES.get(re.sub(r'[^a-z]', '', town.lower()), town)
+    if not re.search(r'[A-Za-z]{3}', town):
+        town = client['town']
+    town = ' '.join(w.capitalize() for w in town.split())       # 'Little elm', 'HONEY GROVE'
+    return name, dept, _wm_address(rep['street']), town, (tm.group(2) if tm and tm.group(2) else '')
+
+
+def _insi_ships(name, raw=''):
+    """(ships, why not) by name."""
+    if not name or not re.search(r'[A-Za-z]', name):
+        return False, 'no name'
+    if INSI_EXCLUDED_NAME_RE.search(raw or name):
+        return False, 'mobile, temporary or a stand (by name)'
+    return _citytbl_name_ships(name, raw)
+
+
+def _insi_record(rep, client, loc):
+    """(record, why): a read report's record, or why it ships nothing."""
+    if not re.match(r'^\s*routine\b', rep['type'] or '', re.I):
+        return None, f"type {(rep['type'] or 'none').lower()}"
+    name, dept, street, town, zip5 = _insi_place(rep, client)
+    ok, why = _insi_ships(name, rep['name'])
+    if not ok:
+        return None, why
+    if not re.search(r'\d', street):
+        return None, 'no street address'
+    violations, notes = [], []
+    for n in sorted(rep['items']):
+        it = rep['items'][n]
+        words = _insi_words(it['words'])
+        if it['out']:
+            text = _acr_line('tx47', n, ACR_TX47_TITLES.get(n, ''), words)
+            violations.append([classify_violation(text)[0], TX_FORM_WEIGHT_TIER[it['points']],
+                               text[:LINE_TEXT_MAX]])
+        elif words:
+            note = _insi_note(n, words)
+            if note:
+                notes.append(f'{n}: {note}')
+    _score, pv, pfv, cv = calc_risk_score(violations)
+    said = ' '.join(it['words'] for it in rep['items'].values())
+    closed = bool(BUR_CLOSURE_RE.search(said)) and not (
+        CCEH_NOT_HEALTH_RE.search(said) and not CCEH_HAZARD_RE.search(said))
+    rec = {
+        'name': name, 'address': street, 'city': town, 'state': 'TX', 'zip': zip5,
+        'latitude': None, 'longitude': None,
+        'inspection_date': rep['day'],
+        'original_score': rep['score'],
+        'risk_score': min(rep['score'], VERDICT_FAIL_RISK_CAP) if closed else rep['score'],
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(violations), 'violations': violations + note_lines(notes),
+        'inspection_type': f'Routine ({dept})' if dept else 'Routine',
+        'results': 'Closed by the inspector' if closed else '',
+        'source': client['source'], 'source_url': f'{INSI_URL}?a=1&b={loc}&detail=1',
+        'source_id': f"insi_{loc}_{rep['day'].replace('-', '')}", 'metro': client['metro'],
+    }
+    kind = institution_kind(name, state='TX')
+    if kind:
+        rec['facility_kind'] = kind
+    return rec, ''
+
+
+def fetch_instant_inspector(since_date=None, limit=None, until_date=None, clients=None):
+    """
+    Fetch the latest report of every location of the towns and the county
+    that post on InstantInspector (see the section notes) and ship those
+    dated in the window. `clients`: INSI_CLIENTS keys (default all).
+    """
+    start = str(since_date)[:10] if since_date else INSI_HISTORY_START
+    floor = (datetime.now() - timedelta(days=INSI_REREAD_DAYS)).strftime('%Y-%m-%d')
+    start = max(min(start, floor), INSI_HISTORY_START)
+    until = str(until_date or _backfill_until() or '9999-12-31')[:10]
+    keys = [k for k in INSI_CLIENTS if not clients or k in clients]
+    log.info(f"Fetching {INSI_GROUP} data ({', '.join(keys)}; since={start}, until={until}, limit={limit})")
+    s = requests.Session()
+    s.headers['User-Agent'] = NOMINATIM_USER_AGENT
+    results, unread, problems = [], [], []
+    skipped = collections_Counter()
+    cut = blocked = False
+    opened = streak = 0
+    try:
+        for key in keys:
+            client = INSI_CLIENTS[key]
+            if _past_deadline():
+                cut = True
+                break
+            rows = _insi_list(_insi_get(s, {'a': 'list', 'c': client['c']}))
+            if len(rows) < client['min'] and not limit:
+                # a directory made private answers a redirect: nothing of it ships
+                problems.append(f"{client['town']}: the directory lists {len(rows)} locations")
+                continue
+            if limit:
+                rows = rows[:INSI_TEST_LOCATIONS]
+            shipped = 0
+            for loc, list_name, _street, _score in rows:
+                ok, why = _insi_ships(_citytbl_name(list_name), list_name)
+                if not ok:
+                    skipped[why] += 1
+                    continue
+                if _past_deadline():
+                    cut = True
+                    break
+                if streak >= INSI_OUTAGE_MIN:
+                    break
+                page = _insi_get(s, {'a': 1, 'b': loc, 'detail': 1})
+                opened += 1
+                if page is None:
+                    streak += 1
+                    unread.append((client['town'], list_name, 'did not download'))
+                    continue
+                streak = 0
+                rep, why = _insi_report(page)
+                if rep is None:
+                    unread.append((client['town'], list_name, why))
+                    continue
+                if not start <= rep['day'] <= until:
+                    skipped['dated outside the window'] += 1
+                    continue
+                rec, why = _insi_record(rep, client, loc)
+                if rec is None:
+                    skipped[why] += 1
+                    continue
+                results.append(rec)
+                shipped += 1
+            log.info(f"  {INSI_GROUP}: {client['town']}: {len(rows)} locations, {shipped} reports in the window")
+            if cut or streak >= INSI_OUTAGE_MIN:
+                break
+    except _InsiBlocked as e:
+        blocked = True
+        log.warning(f"  {INSI_GROUP}: the site refused us ({e}): stopping, nothing retried")
+    for u in unread[:20]:
+        log.warning(f"  {INSI_GROUP}: unread {u}")
+    log.info(f"  {INSI_GROUP}: skipped {dict(skipped)}")
+    newest = max((r['inspection_date'] for r in results), default='')
+    if blocked:
+        _set_group_status(INSI_GROUP, 'blocked', 'the site answered a refusal or a challenge')
+    elif streak >= INSI_OUTAGE_MIN:
+        _set_group_status(INSI_GROUP, 'error', f'the site stopped answering after {opened} reports')
+    elif cut:
+        _set_group_status(INSI_GROUP, 'skipped', 'deadline before every location was read')
+    elif problems:
+        _set_group_status(INSI_GROUP, 'error', '; '.join(problems))
+    elif len(unread) >= INSI_UNREAD_MIN and len(unread) > INSI_UNREAD_MAX_SHARE * max(1, opened):
+        _set_group_status(INSI_GROUP, 'error', f'{len(unread)} of {opened} reports unread')
+    elif not limit:
+        _note_source_lag(INSI_GROUP, newest)
+    log.info(f"{INSI_GROUP}: {len(results)} inspections (newest {newest or 'none'})")
+    return results
+
+
 # ─── HUNTSVILLE, TX (the city's monthly inspection lists) ───────────────────
 # The City of Huntsville's health inspectors (Walker County seat, about
 # 47,000 people with Sam Houston State University) post two PDFs a month on
@@ -86173,6 +86529,8 @@ def main():
             (('rosenberg',), ROS_GROUP, fetch_rosenberg),
             (('greenvilletx',), GVL_GROUP, fetch_greenville_tx),
             (('fredericksburg', 'gillespie'), FBG_GROUP, fetch_gillespie),
+            (('instantinspector', 'littleelm', 'sachse', 'pilotpoint', 'justintx', 'fannincounty',
+              'bonham'), INSI_GROUP, fetch_instant_inspector),
     (('huntsvilletx',), HVL_GROUP, fetch_huntsville),
             (('midlothian',), MLO_GROUP, fetch_midlothian),
             (('celina',), CEL_GROUP, fetch_celina),
