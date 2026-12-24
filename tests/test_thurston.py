@@ -122,6 +122,17 @@ class LinesTest(unittest.TestCase):
             (P.NOTE_TIER, 'Left a date marking handout.'),
             (P.NOTE_TIER, '#48 Floor drain cover missing. Ensure covers.')])
 
+    def test_marks_typed_loosely(self):
+        lines, notes = P._thur_lines(
+            '#11Proper disposition of returned food #15 Proper preparation of raw shell eggs #25 Toxic substances',
+            '#11 Milk undated. correction: date it. #15 Pooled eggs. CDI-corrected during inspection: discarded. '
+            'Correction- crack to order. #25 Sanitizer at 400 ppm. PIC remade. (CDI)')
+        self.assertEqual([v[2] for v in lines], [
+            '11: Milk undated. Corrective action: date it.',
+            '15: Pooled eggs. Corrected during inspection. discarded. Corrective action: crack to order.',
+            '25: Sanitizer at 400 ppm. PIC remade. Corrected during inspection.'])
+        self.assertEqual(notes, [])
+
     def test_nothing_cited(self):
         lines, notes = P._thur_lines('No violations observed at time of inspection', 'Walk in 38 Deg F. Store #1503.')
         self.assertEqual(lines, [])

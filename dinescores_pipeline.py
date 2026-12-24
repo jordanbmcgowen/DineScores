@@ -79687,7 +79687,7 @@ THUR_TYPE_WORDS = frozenset(THUR_STREET_TYPES) | frozenset(THUR_STREET_TYPES.val
 THUR_DIR_SHORT = {'NORTH': 'N', 'SOUTH': 'S', 'EAST': 'E', 'WEST': 'W', 'NORTHEAST': 'NE', 'NORTHWEST': 'NW',
                   'SOUTHEAST': 'SE', 'SOUTHWEST': 'SW'}
 THUR_SKIP_TYPE_RE = re.compile(r'mobile|cater|concession|temporary|event|new fe\b|pre-?open|vending|farmers', re.I)
-THUR_ITEM_RE = re.compile(r'#\s?0?(\d{1,2})\b\s*[-\u2013:.]?\s*')
+THUR_ITEM_RE = re.compile(r'#\s?0?(\d{1,2})(?!\d)\s*[-\u2013:.]?\s*')
 THUR_NO_ITEMS_RE = re.compile(r'^\W*no (?:violations?|items?)\b', re.I)
 THUR_PEST_TITLE = 'Insects, rodents, and animals not present'
 THUR_SEWAGE_TITLE = 'Wastewater properly disposed'
@@ -79856,8 +79856,9 @@ def _thur_day(text, today):
 
 
 def _thur_words(text):
-    t = re.sub(r'\bCorrect(?:ion|ed)\s*[:;]\s*', 'Corrective action: ', str(text or ''))
-    t = re.sub(r'\bCDI\b\.?', 'Corrected during inspection.', t)
+    t = re.sub(r'\(\s*CDI\s*\)|\bCDI\b[\s.:\-\u2013]*(?:corrected during (?:the )?inspection\b[.:]?)?',
+               ' Corrected during inspection. ', str(text or ''), flags=re.I)
+    t = re.sub(r'\bCorrection\s*[:;\-\u2013]\s*', 'Corrective action: ', t, flags=re.I)
     return re.sub(r'\s+([.,;:])', r'\1', _achd_words(' '.join(t.split()))).strip(' -\u2013')
 
 
