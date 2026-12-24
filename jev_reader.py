@@ -2154,6 +2154,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Thurston County WA: the county's own red and blue points; a line is red
     # (priority) or blue (core) by its form item.
     'Thurston County Public Health & Social Services',
+    # Spokane County WA: Washington's fixed points for each form item the
+    # district's report lists; a line is red (priority) or blue (core) by its item.
+    'Spokane Regional Health District',
     # Sioux Falls: the city's own 0-100 score and a critical flag per line.
     'Sioux Falls Health Department',
     # Jefferson County AL (Birmingham, 2026-12-06): the county's own 0-100

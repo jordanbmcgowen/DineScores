@@ -355,6 +355,9 @@ pages, since 2026-12-24
 and Little Elm, Sachse, Pilot Point and Justin TX and Fannin County TX
 (Bonham, Honey Grove, Leonard, Trenton; each place's latest report on the
 towns' InstantInspector pages, since 2026-12-24)
+and Spokane County WA (Spokane, Spokane Valley, Cheney, Liberty Lake, Airway
+Heights, Deer Park, Mead; the Health District's yearly report file, visits
+of 2025, the items cited with no points or words, since 2026-12-24)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -1800,7 +1803,8 @@ people covered per unit of work:
   placards only, Hawaii's Tyler host resets connections, Albuquerque's CSV
   header-only since 2020; no machine-readable source for
   Charlotte, Milwaukee, Madison,
-  Philadelphia, Baltimore, Riverside/San Bernardino, Spokane.
+  Philadelphia, Baltimore, Riverside/San Bernardino. (Spokane shipped
+  2026-12-24 from the Health District's yearly report file, its invariant.)
   (Tacoma / Pierce County shipped 2026-12-24 from the Health Department's
   own lookup page, see its invariant; Kansas City MO turned out to be on Paragon Inspections Online and
   shipped 2026-11-23; Denver files a report PDF per inspection on its
@@ -2760,8 +2764,9 @@ read yet. The ones worth building next:
   under the rule and not built (docs/coverage-dead-ends.md): Newark NJ
   (the city's lookup link now opens another city program's intake form on
   QuickBase, with no inspection table visible to the public: nothing more
-  was read there), Vineland NJ and Spokane County WA (leads, below in the
-  dead-ends list with what each publishes).
+  was read there) and Vineland NJ (a lead, in the dead-ends list with what
+  it publishes). Spokane County WA shipped the same day (its invariant,
+  below).
 - **Little Elm, Sachse, Pilot Point, Justin and Fannin County TX post each
   place's LATEST report on their inspection vendor's site; the score is the
   town's and must be 100 less the points of the items marked OUT.**
@@ -2811,6 +2816,84 @@ read yet. The ones worth building next:
   kitchens; newest 2026-12-16, oldest 2025-12-13. Tests:
   `tests/test_instant_inspector.py` (pages built in the site's markup,
   made-up places).
+- **Spokane County WA publishes one report file a year: the items each
+  visit cited, with no points, no words and no town; it is graded on
+  Washington's fixed points per item, and a place ships only once the town
+  table knows its street.** `fetch_spokane` (`SPK_`, group 'Spokane County
+  WA', slugs `spokane` / `spokanecounty` / `spokanevalley`, Sundays,
+  2026-12-24) reads Spokane Regional Health District's "Food Inspection
+  Violations" PDF (`SPK_FILE`, linked from `SPK_PAGE` as "Food
+  Establishments"; srhd.org and assets.srhd.org serve Cloudflare's managed
+  robots.txt, read under the owner's rule above). The file of 2026-01-21
+  covers 2024-12-31 to 2026-01-15: 2,047 facilities, 3,291 visits. It is
+  replaced about once a year, so the newest inspection is up to a year old,
+  the group reads as late between files (the note says why) and the card
+  says so on every Spokane place (`src/sourceNotes.js`). **The text has no
+  ToUnicode map**: each glyph is a two-byte code that is its ASCII code
+  less 29 (a Windows TrueType font's glyph order; past '~' it is Mac
+  Roman's, so 0x65 is 'É'), each run one BT block at its own Tm, the page
+  drawn top down. `_spk_pages` reads exactly that and `_oc_pdf_text_rows`
+  reads nothing in it; a file that reads as fewer than `SPK_MIN_FACILITIES`
+  facilities raises. The audit reads the file through `_spk_text`
+  (`pdf_text` in `scripts/source_qa.py`), which lists a facility's visits
+  newest first under 'Facility:' / 'Address:' lines (the allowlist's `rows`
+  entry ends a place's rows there). The file is alphabetical: a row per
+  facility (name, street), a row per visit ('Inspection Date: MM/DD/YYYY'
+  and its type) and the Washington form items cited (number and title; a
+  title is cut at 100 characters, `SPK_TITLES` has them whole). 'Violations'
+  with nothing under it is a clean visit. **Points**: the form fixes them
+  per item (`SPK_POINTS`, checked against King County's open data, where
+  every item carries one value except hot holding, 25 or 5, and cold
+  holding, 10 or 5). The report does not say which of the two applied, so
+  both count in full (King County: the full value on 65% and 54% of
+  citations); risk is 100 less the points, each item once; items 1-27 are
+  red (priority), the rest blue (core), labels only
+  (`SOURCE_TIER_SOURCES`). `original_score` is None: the district publishes
+  no number. The pest item (32) ships in the registered pest wording and
+  the sewage item (45) as 'Wastewater properly disposed'; an item whose
+  printed title is not the table's ships its printed words, and a file where
+  a fifth of the items are like that raises (the form changed). ROUTINE
+  INSPECTION visits ship graded. A re-inspection or follow-up that cites
+  nothing is the `violations_corrected` follow-up (it links the district's
+  page: `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js,
+  `SEARCH_PAGES`); one that still cites items ships nothing, as do
+  pre-operational, educational and site visits. **Towns**: the file names
+  none and the id hashes the town. `data/spokane_places.json` gives each
+  street (`_spk_key`: the address without its unit, in capitals) its postal
+  town, ZIP and point, or null for a street asked about and not found
+  (ships nothing). `scripts/spokane_towns.py` builds it: the Census
+  geocoder town by town (it matches a street only inside the town it is
+  given; exact matches only), other spellings of what it does not know (a
+  typing slip, a street with no type, a highway by its number), then
+  OpenStreetMap for the rest (only an answer with the same house number).
+  The town is the ZIP's postal town (the Spokane Valley ZIPs read 'Spokane
+  Valley'). A street the table has never been asked about ships nothing,
+  and when those are over `SPK_UNPLACED_MAX` (3%) of a file the group goes
+  red and the file is not marked as loaded: run the script, commit the
+  table, load again. A missing table, or one under `SPK_PLACES_MIN`, stops
+  the fetch. Never use Spokane County's own address points for this: its
+  licence is non-commercial share-alike. Names: the trade name after 'dba',
+  legal suffixes off, '(THE)' to the front; trucks, trailers, stadium,
+  arena and school concession stands, caterers that name no kitchen, a
+  commissary and the fairgrounds by address (`SPK_SKIP_ADDRESSES`), then the
+  shared rules (pharmacies, dollar, fuel, convenience and liquor stores,
+  hotels, churches and lodges); a name with a kitchen word ('Cafe and
+  Catering', 'Liquor Bar') is not left out for the catering or liquor in
+  it. **A weekly run downloads the file and ships it only when it is a new
+  one** (its printed date, period and counts: `report` in the source's
+  freshness entry), then every visit in it; a run with an until_date or a
+  since_date well before the recorded latest ships the visits in its
+  window whatever the file. There is no visit id: `source_id` is place and
+  day ('_re' for a follow-up; a second permit of the same name and street
+  on the same day gets '_2'). `metro` 'Spokane'. Trial over the file
+  (2026-12-24): 1,621 of 1,692 streets placed (Spokane 1,040, Spokane
+  Valley 364, Cheney 50, Liberty Lake 41, Airway Heights 29); 2,475 graded
+  visits and 173 corrected follow-ups at 1,701 places, none unread; by
+  score A 1,707, B 364, C 169, F 235 (Washington's points are harsh, as in
+  King County: an F here is 35 points or more, about where the district
+  itself orders a re-inspection; the file lists 251 of those); 973 visits
+  cite nothing; 45 distinct lines. Tests: `tests/test_spokane.py` (a PDF
+  built in the file's glyph codes, made-up places).
 - **Sacramento is graded on the findings in the county's own reports since
   2026-12-24 (the owner's card pick, thread "Close the hardest coverage
   gaps"); the open layer's reader is off the weekly list, and a visit is
@@ -2874,17 +2957,17 @@ read yet. The ones worth building next:
   report that lists two core items (`superseded_clause` in `write_d1_sql`,
   `_sups` in `write_data_js`). Any source that moves to a feed with other
   scores needs both keys; Austin's scores are the same on both feeds and it
-  carries only the first. **The layer's stored follow-ups are NOT taken
-  out yet**: 2,372 follow-up visits at 1,322 places sit in D1 as graded
-  100s (a follow-up that read PASS two days after a conditional pass), and
-  a place whose newest stored row is one still stands on it. Removing them
-  (a dry run on the export of 2026-12-24: 360 would become reopenings, 484
-  of 6,390 places would move a letter, 472 of them down) is deleting stored
-  data and waits on the owner's answer to the sitewide question "Stop
-  letting re-inspections lift a restaurant's grade?" (card of 2026-12-24,
-  thread "Compare our grading with Ecolab's method"), whose regrade covers
-  every source. Do not write a Sacramento-only cleanup ahead of that
-  answer. New follow-ups read from the portal are never graded (above).
+  carries only the first. **The layer's stored follow-ups stay stored and
+  are handled by the sitewide follow-up rule**: 2,372 follow-up visits at
+  1,322 places sit in D1 as rows typed 'FOLLOW-UP' with a made-up 100. The
+  owner's answer of 2026-12-24 ("Never lift; after F, a C": a follow-up or
+  re-inspection can lower a grade and never raise it) is applied when a
+  grade is computed, from the stored inspection type, and both Sacramento
+  labels are in that regrade (thread "Stop re-inspections from lifting
+  grades"). Nothing is deleted: do not write a Sacramento-only cleanup (one
+  was written and shelved the same day). The stored 'INITIAL/PERMIT (EH)'
+  rows are permit visits, not follow-ups, and stay graded. New follow-ups
+  read from the portal are never graded (above).
   The kept visits keep the layer's made-up scores until their days are read
   again from the portal: history chunks in the shared lane, newest months
   first (a chunk reads known days again: `_drop_known` is off for a tenant

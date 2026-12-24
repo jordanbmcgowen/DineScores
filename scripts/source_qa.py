@@ -735,6 +735,19 @@ def pdf_text(body, dp):
         pages = dp._oc_pdf_text_rows(body)
     except Exception:
         pages = None
+    def words(pp):
+        return sum(len(re.findall(r'[A-Za-z]{4,}', str(run[-1]))) for page in pp or [] for row in page for run in row)
+    # Spokane Regional Health District's report file has no ToUnicode map: its
+    # text is glyph codes that only the pipeline's own reader turns into
+    # characters (_spk_text answers '' for any other PDF). A facility's visits
+    # come newest first, as day_slice expects.
+    if hasattr(dp, '_spk_text') and words(pages) < 20:
+        try:
+            own = dp._spk_text(body)
+        except Exception:
+            own = ''
+        if own:
+            return own
     # Crystal Reports sets its subset fonts outside the text blocks that use
     # them (Tacoma-Pierce County WA's reports): read the way the pipeline's
     # reader does when that gives more words.
@@ -743,9 +756,6 @@ def pdf_text(body, dp):
             alt = dp._oc_pdf_text_rows(body, simple_tounicode=True, carry_font=True)
         except Exception:
             alt = None
-
-        def words(pp):
-            return sum(len(re.findall(r'[A-Za-z]{4,}', str(run[-1]))) for page in pp or [] for row in page for run in row)
         if alt and words(alt) > words(pages):
             pages = alt
     out = []

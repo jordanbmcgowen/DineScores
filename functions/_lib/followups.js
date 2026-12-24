@@ -39,6 +39,8 @@ const DATASET_URLS = new Set([
   // Sacramento County CA: a reopening on the day of the closure (one report on the portal), and the
   // reopenings of visits read from the county's open layer before 2026-12-24, link the county's page
   'https://inspections.myhealthdepartment.com/sacramento',
+  // Spokane County WA: a corrected re-inspection links the district's page (one report file, no page per visit)
+  'https://srhd.org/programs-and-services/foodsafety/food-establishment-inspections',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.
