@@ -986,8 +986,11 @@ Cloudflare Pages builds on deploy, serves public/
   and lines (`readReasonFacts`: by id and `idx_inspections_restaurant`, 40
   rows a statement, one batch, fails soft to no reason). With nothing to go
   on it links the inspection, never a guess, and a DineScores F is never
-  called a failed inspection unless the department's result says so. A date
-  after today is never the city's newest (`validDay`).
+  called a failed inspection unless the department's result says so. An F
+  under 70 names a closure, a failed result, pests or sewage too (Waco fails
+  a visit at 15 demerits, and "F 66" beside "15 demerits" read as a
+  contradiction), never "scored under 70", which its score already says. A
+  date after today is never the city's newest (`validDay`).
   `functions/restaurant/[slug].js` renders `/restaurant/<name>-<id>` from D1
   (a stale name or bare id 301s to the canonical URL; Restaurant JSON-LD,
   no aggregateRating: a grade is not a review; a "Nearby restaurants" table

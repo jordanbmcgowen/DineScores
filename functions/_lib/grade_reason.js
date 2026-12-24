@@ -24,8 +24,10 @@
 import { hasActivePestOrSewage, pestFindingIsMinor, noteHazardText, findingsOnly } from '../../src/grading.js';
 import { officialScoreKind, officialScoreText } from '../../src/officialScore.js';
 
-// A grade's reason is shown only from this score up: under it the score
-// already says why the place is an F.
+// From this score up an F owes a reason. Under it the score says why, so a
+// reason is shown there only when the record names a closure, a failed
+// result, live pests or sewage: Waco fails a visit at 15 demerits, and an F
+// at 66 beside "15 demerits" read as a contradiction.
 export const REASON_SCORE_MIN = 70;
 
 export const REASON_TEXT = {
@@ -69,6 +71,11 @@ export function shownScore(row) {
 export function needsReason(row) {
   const grade = row && (row.vetted_grade ?? row.vg);
   return grade === 'F' && shownScore(row) >= REASON_SCORE_MIN;
+}
+
+/** True for every F: the rows whose reason facts are read. */
+export function isF(row) {
+  return (row && (row.vetted_grade ?? row.vg)) === 'F';
 }
 
 function phraseTexts(summaries) {
@@ -115,10 +122,12 @@ export function verdictOf(results) {
  *   summaries      its summary phrases (restaurants.summaries, data.js vs)
  *   results        the latest day's results text, one per report
  *   lines          the latest day's stored lines ([category, tier, text])
- * Returns { code, text } with code closure | pests | sewage | failed | low.
+ * Returns { code, text } with code closure | pests | sewage | failed | low;
+ * under a score of 70 only the first four (the score already says the rest).
  */
 export function gradeReason({ grade, score, latestScore, summaries, results, lines } = {}) {
-  if (grade !== 'F' || !(num(score) >= REASON_SCORE_MIN)) return null;
+  if (grade !== 'F') return null;
+  const owed = num(score) >= REASON_SCORE_MIN;
   const verdict = verdictOf(results);
   const reason = code => ({ code, text: REASON_TEXT[code] });
   if (verdict === 'closure') return reason('closure');
@@ -128,8 +137,9 @@ export function gradeReason({ grade, score, latestScore, summaries, results, lin
       : hazardOfLines(lines);
   if (hazard) return reason(hazard);
   if (verdict === 'failed') return reason('failed');
+  // under 70 the score itself says this much
   const latest = num(latestScore);
-  if (Number.isFinite(latest) && latest < REASON_SCORE_MIN) return { code: 'low', text: lowText(Math.round(latest)) };
+  if (owed && Number.isFinite(latest) && latest < REASON_SCORE_MIN) return { code: 'low', text: lowText(Math.round(latest)) };
   return null;
 }
 
@@ -157,8 +167,8 @@ export function officialSentence(source, os) {
 // D1 refuses a statement with more than 100 bound parameters: an id and a
 // date each, 40 rows a statement.
 export const REASON_CHUNK = 40;
-// The most rows one page reads reasons for (the lowest, newest and A-Z
-// lists of a big city together hold about 360).
+// The most F rows one page reads reasons for (the lowest, newest and A-Z
+// lists of a big city together hold about 360 rows).
 export const REASON_ROWS_MAX = 400;
 
 const isoDay = d => (/^\d{4}-\d{2}-\d{2}/.test(d || '') ? String(d).slice(0, 10) : '');
@@ -173,7 +183,7 @@ export async function readReasonFacts(db, rows) {
   const want = [];
   const seen = new Set();
   for (const r of rows || []) {
-    if (!r || !r.id || seen.has(r.id) || !needsReason(r)) continue;
+    if (!r || !r.id || seen.has(r.id) || !isF(r)) continue;
     seen.add(r.id);
     want.push(r);
     if (want.length >= REASON_ROWS_MAX) break;
@@ -226,7 +236,7 @@ export async function readReasonFacts(db, rows) {
 
 /** The reason for a database row, from readReasonFacts's map. */
 export function rowReason(row, facts) {
-  if (!needsReason(row)) return null;
+  if (!isF(row)) return null;
   const f = (facts && facts.get(row.id)) || {};
   return gradeReason({
     grade: row.vetted_grade,

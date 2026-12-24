@@ -20,7 +20,7 @@ import {
 } from './seo.js';
 import { closuresPath, WINDOW_DAYS } from './closures.js';
 import { facilityKind, FACILITY_KINDS } from '../../src/facilityKind.js';
-import { needsReason, rowReason, officialCell, officialSentence, readReasonFacts } from './grade_reason.js';
+import { needsReason, isF, rowReason, officialCell, officialSentence, readReasonFacts } from './grade_reason.js';
 
 // Fewer places than this and the city's page is noindex (build_seo.mjs's
 // MIN_INDEXED_CITY: a page about one taco truck is thin).
@@ -190,9 +190,9 @@ export function summarizeCity(rows, now = new Date()) {
   };
 }
 
-/** The rows a page shows, the ones whose F may owe a reason. */
+/** The F rows a page shows: the ones whose reason facts are read. */
 export function shownRows(c) {
-  return [c.lead, ...c.lowest, ...c.recent, ...c.listed].filter(r => r && needsReason(r));
+  return [c.lead, ...c.lowest, ...c.recent, ...c.listed].filter(r => r && isF(r));
 }
 
 /**
@@ -214,14 +214,14 @@ function rowLink(r, state, city, via) {
   return `<a href="${esc(restaurantPath(r.id, r.name))}"${ev}>${esc(displayName(r.name))}</a>`;
 }
 
-// Under an F whose score is 70 or more: why it is an F (grade_reason.js),
-// else a pointer to its page, never a guess.
+// Under an F: why it is an F (grade_reason.js). One whose score is 70 or
+// more with nothing on record to say why points to its page, never a guess.
 function reasonHtml(r, facts) {
-  if (!needsReason(r)) return '';
   const reason = rowReason(r, facts);
-  return reason
-    ? `<span class="why">Why F: ${esc(reason.text)}</span>`
-    : `<span class="why">Why F: <a href="${esc(restaurantPath(r.id, r.name))}">see its inspection</a></span>`;
+  if (reason) return `<span class="why">Why F: ${esc(reason.text)}</span>`;
+  return needsReason(r)
+    ? `<span class="why">Why F: <a href="${esc(restaurantPath(r.id, r.name))}">see its inspection</a></span>`
+    : '';
 }
 
 /** The city tables: name and address with ZIP, grade (and why, for an F at

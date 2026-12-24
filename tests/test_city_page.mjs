@@ -318,6 +318,8 @@ await test('a date after today is never the newest', () => {
 await test('the reason beside an F at 70 or more, most serious first', () => {
   const F = (extra) => gradeReason({ grade: 'F', score: 88, latestScore: 88, ...extra });
   assert.equal(gradeReason({ grade: 'F', score: 55, latestScore: 55 }), null, 'under 70 the score says why');
+  assert.equal(gradeReason({ grade: 'F', score: 66, latestScore: 65, results: ['FAILED'] }).code, 'failed', 'a department\'s own result is named at any score');
+  assert.equal(gradeReason({ grade: 'F', score: 52, latestScore: 52, summaries: [{ text: 'Roaches found' }] }).code, 'pests');
   assert.equal(gradeReason({ grade: 'C', score: 75 }), null);
   assert.equal(F({ results: ['Closed by COA'] }).code, 'closure');
   assert.equal(F({ results: ['Establishment Closed by DOHMH'] }).code, 'closure');
@@ -375,6 +377,7 @@ function seedReasons() {
   withVisit('Low Visit Cafe', { ws: 76, rs: 64, vg: 'F', os: 64 });
   withVisit('Mystery F', { ws: 85, vg: 'F', os: 85, lines: [['equipment', 'core', 'Clean the ice machine']] });
   withVisit('Plain Low F', { ws: 52, vg: 'F', os: 52 });
+  withVisit('Waco Style Fail', { ws: 66, rs: 65, vg: 'F', os: 15, results: 'FAILED', source: 'Waco-McLennan County Public Health District' });
   withVisit('Points Place', { ws: 96, vg: 'A', os: 12, source: 'King County Open Data' });
   withVisit('Fine Diner', { ws: 99, vg: 'A', os: 99, d: ago(1) });
   return db;
@@ -393,6 +396,8 @@ await test('each shown F at 70 or more says why, read by id and index', async ()
   assert.match(row('Low Visit Cafe'), /Why F: Latest inspection scored 64/);
   assert.match(row('Mystery F'), /Why F: <a href="\/restaurant\/mystery-f-[0-9a-f]+">see its inspection<\/a>/);
   assert.ok(!row('Plain Low F').includes('Why F'), 'an F under 70 needs no reason');
+  assert.match(row('Waco Style Fail'), /Why F: Failed inspection/, 'a department\'s fail is named under 70 too');
+  assert.match(row('Waco Style Fail'), /<td>15 demerits<\/td>/);
   assert.ok(!row('Roach Corner').toLowerCase().includes('failed'), 'a pests F is never called a failed inspection');
   // the department's own number, with its unit
   assert.match(row('Roach Corner'), /<td>93<\/td>/);
@@ -418,7 +423,7 @@ await test('the reason read is bounded and fails soft', async () => {
   const statements = [];
   const spy = { prepare: sql => { statements.push(sql); return db.prepare(sql); }, batch: list => db.batch(list) };
   const facts = await readCityReasonFacts(spy, c);
-  assert.equal(facts.size, 6, 'only the F rows at 70 or more');
+  assert.equal(facts.size, 8, 'the F rows only');
   assert.ok(statements.every(sql => /WHERE id IN|INDEXED BY idx_inspections_restaurant/.test(sql)), 'by key and index only');
   const broken = { prepare() { throw new Error('D1 overloaded'); } };
   assert.equal((await readCityReasonFacts(broken, c)).size, 0);
