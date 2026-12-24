@@ -1463,12 +1463,15 @@
    "latest": "2026-12-11"
   },
   "Orange County": {
+   "fail_streak": 1,
    "last_run": {
-    "at": "2026-12-20",
-    "detail": "",
-    "latest": "2026-12-18",
-    "records": 961,
-    "status": "ok"
+    "alert": false,
+    "at": "2026-12-24",
+    "detail": "printable endpoint blocked; permit sweep: 30 ZIPs read this run (89 searches, 5125 permits, 3317 last inspected 2025-12-24..2026-10-06), 3307 shipped, 10 printables not read; 252 ZIPs left",
+    "fail_streak": 1,
+    "latest": "2026-10-06",
+    "records": 3307,
+    "status": "blocked"
    },
    "latest": "2026-12-18"
   },
@@ -2125,7 +2128,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T154923Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T162457Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2136,51 +2139,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 7,
-    "regex": 27
+    "jev": 3823,
+    "regex": 7368
    },
    "summary": {
-    "jev": 32,
-    "regex": 2
+    "jev": 10316,
+    "regex": 875
    }
   },
-  "distinct_texts": 34,
-  "elapsed_s": 69.0,
+  "distinct_texts": 10107,
+  "elapsed_s": 180.9,
   "f_vs_regex": {
-   "agree": 20,
-   "jev_only": 1,
-   "regex_only": 6
+   "agree": 2448,
+   "jev_only": 2,
+   "regex_only": 46
   },
-  "lines": 34,
-  "lines_with_judgment": 34,
+  "lines": 11191,
+  "lines_with_judgment": 11191,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 25,
-   "hazard_verified_alone": 7,
-   "input_tokens": 63511,
-   "latency_max": 0.22555947303771973,
-   "latency_total": 1.2244110107421875,
-   "lines_asked": 34,
-   "lines_cached": 0,
+   "hazard_changed_on_verify": 91,
+   "hazard_not_asked": 6213,
+   "hazard_verified_alone": 915,
+   "input_tokens": 16744797,
+   "latency_max": 3.3920350074768066,
+   "latency_total": 178.4263837337494,
+   "lines_asked": 9854,
+   "lines_cached": 253,
    "lines_fallback": 0,
-   "lines_judged": 34,
+   "lines_judged": 9854,
    "mode": "decide",
-   "output_tokens": 15349,
+   "output_tokens": 4052965,
    "questions_asked": {
     "category": 0,
-    "hazard": 9,
-    "summary": 34
+    "hazard": 3641,
+    "summary": 9854
    },
    "request_failures": 0,
-   "requests": 10
+   "requests": 1737
   },
   "record_errors": 0,
-  "records": 147,
-  "records_with_violations": 21,
+  "records": 3307,
+  "records_with_violations": 2496,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -7369,7 +7372,80 @@
   },
   "Orange County Health Care Agency": {
    "group": "Orange County",
-   "latest": "2026-12-18"
+   "latest": "2026-12-18",
+   "sweep": {
+    "done": {
+     "90620": 329,
+     "90621": 228,
+     "90622": 0,
+     "90623": 63,
+     "90624": 0,
+     "90625": 0,
+     "90626": 0,
+     "90627": 0,
+     "90628": 0,
+     "90629": 0,
+     "90630": 212,
+     "90631": 363,
+     "90632": 0,
+     "90633": 0,
+     "90680": 170,
+     "90720": 155,
+     "90721": 0,
+     "90740": 161,
+     "90741": 0,
+     "90742": 18,
+     "90743": 1,
+     "92602": 82,
+     "92603": 39,
+     "92604": 182,
+     "92605": 0,
+     "92606": 132,
+     "92607": 0,
+     "92608": 1,
+     "92609": 0,
+     "92610": 98,
+     "92611": 0,
+     "92612": 206,
+     "92613": 0,
+     "92614": 141,
+     "92615": 0,
+     "92616": 0,
+     "92617": 7,
+     "92618": 333,
+     "92619": 0,
+     "92620": 96,
+     "92621": 0,
+     "92622": 0,
+     "92623": 0,
+     "92624": 30,
+     "92625": 67,
+     "92626": 584,
+     "92627": 367,
+     "92628": 0,
+     "92629": 198,
+     "92630": 345,
+     "92631": 0,
+     "92632": 0,
+     "92633": 0,
+     "92634": 0,
+     "92635": 0,
+     "92636": 0,
+     "92637": 32,
+     "92638": 0,
+     "92639": 0,
+     "92640": 0,
+     "92641": 0,
+     "92642": 0,
+     "92643": 0,
+     "92644": 0,
+     "92645": 0,
+     "92646": 167,
+     "92647": 318
+    },
+    "since": "2025-12-24",
+    "until": "2026-10-06"
+   }
   },
   "Orange County TX Health Dept": {
    "group": "MHD metros (midweek)",
