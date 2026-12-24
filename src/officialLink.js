@@ -157,6 +157,8 @@ export const SEARCH_PREFIXES = [
   'https://grandprairie-tx.healthinspections.us/search.cfm',
   // Farmington Valley Health District CT: one ratings page per town lists every place
   'https://fvhd.org/environmental-health/food/food-ratings/',
+  // Stanislaus County CA: the county's page opens on a search for the place and day
+  'https://secure.stancounty.com/foodinspections',
 ];
 
 function normalize(url) {

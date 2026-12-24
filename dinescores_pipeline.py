@@ -78317,7 +78317,7 @@ def _sjq_lines(rep):
     for p in rep['notes']:
         kept = [s for s in re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"(])', ' '.join(p.split()))
                 if s.strip() and not SJQ_NOTE_BOILER_RE.match(s.strip())]
-        text, _dropped = _wda_clean(_sjq_words(' '.join(kept)), note=True)
+        text, _dropped = _wda_clean(_stan_no_pests(_sjq_words(' '.join(kept))), note=True)
         if text.strip(' -.'):
             pieces.append(text.strip())
     notes += note_lines(pieces, min_words=3)
@@ -78907,6 +78907,564 @@ def fetch_solano(since_date=None, limit=None):
         _note_source_lag(SLN_GROUP, latest)
     log.info(f"{SLN_GROUP}: {len(records)} routine inspections at {len(todo) - missing} facilities opened "
              f"of {len(todo)} (newest {latest or 'n/a'})")
+    return records
+
+
+# ─── STANISLAUS COUNTY CA (the county's inspection site) ────────────────────
+# Modesto, Turlock, Ceres, Riverbank, Oakdale, Patterson, Newman.
+# Logged as "scanned reports only": the Department of Environmental
+# Resources replaced that archive with a site of its own
+# (secure.stancounty.com/foodinspections, a single-page app; the host serves
+# no robots.txt, www.stancounty.com's allows everything but /common/,
+# /search/ and /cgi-bin/) whose pages read from a small JSON API:
+#   /api/facilities?startDate=&endDate=&page=&pageSize=   every inspection in
+#       a range of days, one row each (business id, name, street, town,
+#       inspection id, day, type, closed?); at most 1,000 a search
+#       (`isTruncated`), so a window is read two weeks at a time and a range
+#       that is cut is halved;
+#   /api/inspections/<id>/detail   one inspection: the ZIP, the counts of
+#       major and minor violations, each violation (the inspector's words,
+#       the department's standard correction with the CalCode sections it
+#       cites, major?, corrected on site?), comments, follow-up day and
+#       whether the facility was closed. It also carries the inspector's
+#       name, who received the report and the signature as an image: never
+#       kept.
+# Inspections are online from January 2024 (the site shows three years).
+# No score is published. Sonoma's and San Joaquin's rule: a major violation
+# is priority; a minor one priority foundation when the CalCode section its
+# correction cites belongs to one of the state form's risk factor items
+# (1-23: certificates, handwashing, holding temperatures, contamination,
+# sanitizing, hot water, sewage, vermin), else core (`STAN_SECTION_ITEMS`).
+# One violation in four has a correction the inspector typed with no
+# section: a minor one is then read by its topic (`STAN_RISK_TOPIC_RE`) and
+# counts on its own. Violations citing the same section count once, at the
+# most severe; 100 - 5P - 2PF - C. A detail whose violations do not number
+# its two counts is unread (dropped, held).
+# 'Routine' and 'Routine_Complaint' visits ship graded. One that cites
+# nothing ships at 100 only when the form's own fields (permit posted,
+# sanitizer, certificates, temperatures) are filled in: an attempted visit
+# ("the facility was closed", "denied permission") leaves them empty and
+# ships nothing, as does a visit whose comments approve a new business to
+# operate. A closure (`bFacClosed`, or a comment that the facility closed
+# on its own or is closed) caps at 65 on any kind of visit, unless it names
+# only a missing permit, a fire or building work. A reinspection that lists
+# nothing is the `violations_corrected` follow-up; 'Reopening following DER
+# closure' the `cleared_to_reopen` one; openings, complaints, illness
+# investigations, construction visits and other reinspections ship nothing.
+# Comments ship as inspector's notes without the department's standard
+# sentences, what a complaint alleged (never a finding) and any sentence
+# that gives a phone number or may name someone.
+STAN_GROUP = 'Stanislaus County CA'
+STAN_SOURCE = 'Stanislaus County Department of Environmental Resources'
+STAN_PAGE = 'https://secure.stancounty.com/foodinspections/'
+STAN_API = STAN_PAGE + 'api/'
+STAN_HISTORY_START = '2024-01-01'
+STAN_REREAD_DAYS = 21
+STAN_TEST_WINDOW_DAYS = 10
+STAN_WINDOW_DAYS = 14
+STAN_PAGE_SIZE = 500
+STAN_WORKERS = 2
+STAN_DELAY = 0.5
+STAN_TIMEOUT = 90
+STAN_TRIES = 3
+STAN_UNREAD_ERROR_MIN = 20
+STAN_OUTAGE_MIN = 12
+STAN_GRADED_RE = re.compile(r'^routine(?:_complaint)?$', re.I)
+STAN_REINSPECTION_RE = re.compile(r'^reinspection\b', re.I)
+STAN_REOPENING_RE = re.compile(r'^reopening\b', re.I)
+STAN_SECTION_RE = re.compile(r'\b(11[0-9]{4})(\.\d+)?')
+# The state inspection form's item for each CalCode section the department's
+# standard corrections cite (items 1-23 are the form's risk factors, 24 on
+# its good retail practices). A paragraph the form files apart from its
+# section is keyed with its decimal; 113984 is the item the department cites
+# it for ("All equipment and utensils shall be kept clean, fully operative,
+# and in good repair").
+STAN_SECTION_ITEMS = {
+    '113945': 24, '113947': 1, '113948': 1, '113949': 2, '113950': 2, '113952': 5, '113953': 6, '113953.3': 5,
+    '113953.4': 5, '113961': 5, '113967': 13, '113968': 5, '113969': 25, '113971': 25, '113973': 5, '113974': 3,
+    '113976': 13, '113977': 4, '113978': 47, '113980': 13, '113982': 15, '113984': 35, '113986': 27, '113988': 13,
+    '113990': 13, '113992': 28, '113996': 7, '113998': 7, '114000': 8, '114002': 9, '114004': 10, '114008': 10,
+    '114010': 10, '114012': 19, '114014': 11, '114016': 11, '114018': 26, '114020': 26, '114021': 15, '114035': 13,
+    '114037': 7, '114039': 16, '114041': 15, '114047': 30, '114049': 30, '114051': 30, '114053': 30, '114055': 30,
+    '114057': 18, '114060': 27, '114063': 31, '114065': 31, '114067': 27, '114069': 27, '114074': 36, '114077': 27,
+    '114079': 12, '114081': 36, '114083': 36, '114087': 32, '114089': 32, '114090': 32, '114091': 20, '114093': 19,
+    '114095': 34, '114097': 14, '114099': 34, '114099.1': 14, '114099.4': 14, '114099.6': 14, '114101': 34,
+    '114103': 34, '114105': 14, '114107': 34, '114109': 14, '114111': 14, '114113': 14, '114115': 14, '114117': 14,
+    '114119': 36, '114121': 36, '114125': 34, '114130': 35, '114132': 35, '114133': 35, '114135': 40, '114137': 35,
+    '114139': 35, '114141': 14, '114143': 44, '114145': 35, '114149': 38, '114153': 35, '114155': 35, '114157': 39,
+    '114159': 39, '114161': 36, '114163': 35, '114165': 35, '114167': 35, '114169': 35, '114171': 41, '114172': 35,
+    '114175': 35, '114177': 35, '114178': 36, '114179': 36, '114180': 35, '114182': 35, '114185': 36, '114189': 21,
+    '114190': 41, '114192': 21, '114193': 41, '114195': 21, '114197': 22, '114199': 41, '114201': 41, '114244': 42,
+    '114245': 42, '114250': 43, '114252': 38, '114254': 29, '114256': 44, '114257': 44, '114259': 44, '114259.1': 23,
+    '114259.4': 23, '114259.5': 23, '114266': 45, '114268': 45, '114269': 41, '114271': 45, '114272': 45,
+    '114276': 43, '114279': 44, '114281': 44, '114282': 44, '114285': 46, '114286': 46, '114380': 48, '114381': 49,
+    '114387': 49, '114393': 50, '114405': 51, '114409': 51}
+STAN_RISK_ITEMS = 23
+# a minor violation whose correction cites no section: the topics of the
+# form's risk factors (measured on the minors that do cite one: 9 in 10 agree)
+STAN_RISK_TOPIC_RE = re.compile(
+    r"hand ?-?wash|hand ?-?sink|\bsoap\b|paper towel|food handler|food safety (?:cert|manager)|"
+    r"certificat\w+ (?:is |was |are )?(?:lacking|expired|not)|\b(?:PHF|potentially hazardous)|hot[- ]h[eo]ld|"
+    r"cold[- ]h[eo]ld|out of temperature|\d\s*(?:\u00b0|\u00ba)?\s*(?:degrees?\s*)?F\b|"
+    r"sanitiz\w+ (?:is |was |solution |buckets? (?:is |are )?)?(?:lacking|not|noted at|at 0|measured)|"
+    r"lack\w* (?:of )?(?:chlorine |quat\w* )?sanitiz|no sanitiz|(?:hot|cold|warm) water|"
+    r"\bice (?:machine|bin|hopper|shield|maker)|adulterat|contaminat|spoil|\bmold|dented|roach|rodent|dropping|"
+    r"\bflies\b|vermin|sewage", re.I)
+STAN_TOWNS = frozenset({
+    'MODESTO', 'TURLOCK', 'CERES', 'RIVERBANK', 'OAKDALE', 'PATTERSON', 'NEWMAN', 'WATERFORD', 'HUGHSON',
+    'SALIDA', 'DENAIR', 'KEYES', 'EMPIRE', 'WESTLEY', 'CROWS LANDING', 'HICKMAN', 'KNIGHTS FERRY', 'LA GRANGE',
+    'VALLEY HOME', 'VERNALIS', 'GRAYSON', 'DEL RIO', 'DIABLO GRANDE'})
+STAN_EXCLUDED_NAME_RE = re.compile(
+    r'\bTRUCK\b|\bTRAILER\b|\bCART\b|\bMOBILE\b|\bCATERING\b|\bCATERERS?\b|\bCOMMISSARY\b|\bVENDING\b|'
+    r"FARMER'?S'? MARKET|\bSWAP MEET\b|\bFLEA MARKET\b|\bCONCESSIONS?\b|\bSNACK (?:BAR|SHACK)\b|\bLITTLE LEAGUE\b|"
+    r'\bKETTLE CORN\b|\bSHAVED? ICE\b|\bTEMPORARY\b|\bCIGARETTES?\b|\bTOBACCO\b|\bSMOKE SHOP\b|\bVAPE\b|'
+    r"\bAM ?/? ?PM\b|\bCAR ?WASH\b|\bJC ?PENNEY\b|\bMACY'?S\b|\bBARGAIN\b|\bOUTLET\b|\bTHEAT(?:RE|ER)S?\b|"
+    r'\bCINEMAS?\b|\bSTADIUM\b|\bINDOOR GOLF\b|\bPERMITS? & LICENSES\b|\bFOOD BANK\b|\bPANTRY\b|\bSHELTER\b', re.I)
+STAN_NAME_NOTE_RE = re.compile(r'\s*\((?:EH|DER|NEW|TEMP|CHOW|NEW OWNER|INC)\)\s*', re.I)
+STAN_CHARITY_NAME_RE = re.compile(
+    r'\bSALVATION ARMY\b|\bSAMARITANS?\b|\bFOUNDATION\b|\bADVENTIST\b|\bGOSPEL MISSION\b|\bRESCUE MISSION\b|'
+    r'\bCAMP\b|\bMERCHANDISE\b|\bGAS\b|\bSTATIONS?\b|\bSTOP N GO\b|\bROCKET #|\bCULINARY (?:LAB|CLASS|ARTS)\b', re.I)
+STAN_KEEP_NAME_RE = re.compile(r"\bchurch'?s (?:texas |fried )?chicken\b", re.I)
+STAN_KINDS = (
+    (re.compile(r'\bSR\.? (?:CENTER|CTR)\b|\bAGING\b|\bSENIOR (?:MEALS?|LUNCH\w*|CENTER|NUTRITION)\b', re.I), 'senior'),
+)
+# the form's own fields: an inspection that was carried out fills them in
+STAN_FORM_FIELDS = ('lPermitPosted', 'lSanPPM', 'lSanitizerType', 'lFoodSafetyCert', 'lFoodHandlersCardComp',
+                    'lTempHotHolding', 'lTempRefrigHolding', 'lTempHotWater')
+STAN_FORM_MIN = 3
+STAN_ATTEMPT_RE = re.compile(
+    r'\battempt\w*\b|\bdenied permission\b|\bfound to be closed\b|\bfacility was closed\b|\bwas not open\b|'
+    r'\bcall to schedule an inspection\b|\bnotice left at the door\b|\bout of business\b|'
+    r'\bno longer (?:in business|operating|in operation)\b', re.I)
+STAN_OPENING_RE = re.compile(
+    r'\bapp?(?:ro|or)ved to operate?d?\b|\bconditionally approved\b|\btemporary permit\b|'
+    r'\bnew business operating\b|\bpermit to operate is approved\b', re.I)
+# a closure of the facility itself, in the present tense: "the juice bar will
+# be closed until repairs" and "the facility was closed on arrival" are not
+STAN_CLOSED_RE = re.compile(
+    r"\bfacility (?:has |have |is |will |shall |must |agreed |decided )?(?:opted |agreed |decided )?(?:to )?"
+    r"(?:(?:hereby|now|voluntar(?:y|ily)|temporarily|immediately) )*clos(?:e|ed|es)\b"
+    r"(?!\s+(?:at\b|for the (?:day|season|winter|holidays?)\b|for business\b|on \w+days?\b|when\b|during\b|since\b|upon\b))|"
+    r"\bvoluntar(?:y|ily) closed the (?:facility|restaurant|business|establishment)\b|"
+    r"\b(?:facility|restaurant|establishment) (?:shall|must|will|is to) remain closed\b|"
+    r"\bpermit (?:is |has been )?(?:hereby )?suspended\b", re.I)
+STAN_PERMIT_CLOSURE_RE = re.compile(
+    r"(?:not possess\w*|does not have|without|lack\w*|no|expired)\s+(?:an?\s+)?(?:current\s+|valid\s+)?"
+    r"(?:health\s+)?permit[^.]{0,80}\bclosed\b", re.I)
+STAN_REOPEN_RE = re.compile(
+    r'\b(?:may|can|approved to|cleared to|allowed to|ok(?:ay)? to) (?:re-?open|resume|open)\b|'
+    r'\bclosure (?:is |has been )?lifted\b', re.I)
+# comments that are not the inspector's findings
+STAN_NOTE_DROP_RE = re.compile(
+    r'^\W*(?:no significant violations?\b.*|correct (?:all )?the above\b.*|'
+    r'.*\bcomplain\w*\b.*|.*\balleg\w+\b.*|.*\breporting party\b.*|.*\bservice request\b.*|'
+    r'.*\btranslated\b.*|inspected by\b.*|.*\bnotice of intent\b.*|.*\bofficial notice\b.*|'
+    r'.*\bcall (?:der|this department|the inspector)\b.*|.*\bcontact (?:der|the department)\b.*|'
+    r".*\bre-?inspection\b.*\b(?:conducted|scheduled|will be made|fee)\b.*|today'?s (?:routine )?inspection is\b.*|"
+    r'.*\bpost for public view\b.*|.*\bpenalty fees?\b.*|.*\bi arrived at\b.*)\W*$', re.I)
+
+
+class _StanBlocked(Exception):
+    """The site refused a request (401, 403 or a challenge page)."""
+
+
+def _stan_get(session, path, **params):
+    """One API answer as JSON. A refusal raises _StanBlocked; anything else
+    that is not a 200 with JSON raises RuntimeError."""
+    time.sleep(STAN_DELAY)
+    r = session.get(STAN_API + path, params=params or None, timeout=STAN_TIMEOUT)
+    if r.status_code in (401, 403) or DNV_CHALLENGE_RE.search(r.text[:3000] if 'html' in r.headers.get(
+            'content-type', '') else ''):
+        raise _StanBlocked(f'HTTP {r.status_code}')
+    if r.status_code != 200:
+        raise RuntimeError(f'{path} HTTP {r.status_code}')
+    return r.json()
+
+
+def _stan_session():
+    s = requests.Session()
+    s.headers.update({'User-Agent': NOMINATIM_USER_AGENT, 'Accept': 'application/json'})
+    return s
+
+
+def _stan_range(session, start, end):
+    """Every inspection row dated start..end (YYYY-MM-DD, inclusive). A range
+    the search cuts is halved; a single day that is cut raises."""
+    rows, page, total = [], 1, None
+    while total is None or len(rows) < total:
+        d = _stan_get(session, 'facilities', startDate=start, endDate=end, page=page, pageSize=STAN_PAGE_SIZE)
+        if not isinstance(d, dict) or not isinstance(d.get('items'), list):
+            raise RuntimeError('a search answer the reader does not know')
+        if d.get('isTruncated'):
+            a, b = datetime.strptime(start, '%Y-%m-%d'), datetime.strptime(end, '%Y-%m-%d')
+            if a >= b:
+                raise RuntimeError(f'the search is cut on a single day ({start})')
+            mid = a + (b - a) // 2
+            return (_stan_range(session, start, mid.strftime('%Y-%m-%d'))
+                    + _stan_range(session, (mid + timedelta(days=1)).strftime('%Y-%m-%d'), end))
+        total = int(d.get('totalCount') or 0)
+        if not d['items']:
+            break
+        rows.extend(d['items'])
+        page += 1
+    if total is not None and len(rows) < total:
+        raise RuntimeError(f'the search listed {len(rows)} of {total} inspections ({start} to {end})')
+    return rows
+
+
+def _stan_place(row):
+    """({'name', 'address', 'city', 'zip', 'kind'}, '') of a detail (or a
+    search row), or (None, why it ships nothing)."""
+    raw = ' '.join(str(row.get('sName') or '').replace('\u2019', "'").split())
+    if not raw:
+        return None, 'no name'
+    if STAN_EXCLUDED_NAME_RE.search(raw):
+        return None, 'a truck, caterer, stand or shop by name'
+    number = str(row.get('lStrNum') or '').strip()
+    street = ' '.join(str(row.get('sAddress') or '').split())
+    if not re.match(r'\d', number) or not street:
+        return None, 'no street address'
+    town = ' '.join(str(row.get('sCity') or '').upper().split())
+    if town not in STAN_TOWNS:
+        return None, 'an address outside the county'
+    name = STAN_NAME_NOTE_RE.sub(' ', raw).strip()
+    name = re.split(r'\bD\.?B\.?A\b\.?[:\s]*', name, flags=re.I)[-1].strip() or name
+    name = re.sub(r',?\s+\b(?:LLC|L\.L\.C\.|INC|CORP)\.?$', '', name, flags=re.I).strip(' ,-')
+    if re.match(r"^[A-Za-z'-]+, [A-Za-z'-]+(?: [A-Za-z]\.?)?$", name):
+        return None, "a permit filed under a person's name"
+    name = _dvs_case(name) if name.upper() == name else name
+    tail = re.match(r"^(.*?\S)\s+-\s+([A-Za-z.' ]+)$", name)
+    if tail and 2 <= len(tail.group(2).split()) <= 3 and _wda_named(tail.group(2)):
+        name = tail.group(1)                                # a person typed after the place
+    kind = next((k for rx, k in STAN_KINDS if rx.search(name)), '') or institution_kind(name, '', 'CA')
+    if not STAN_KEEP_NAME_RE.search(name) and (
+            institution_excluded(name) or not _cceh_name_ships(name) or _achd_name_out(name)
+            or (STAN_CHARITY_NAME_RE.search(name) and not kind)):
+        return None, 'not a restaurant by name'
+    parts = [number, str(row.get('sStrDir') or '').strip(), street]
+    address = _hh_title(' '.join(p for p in parts if p).upper())
+    suite = ' '.join(str(row.get('sSuite') or '').split())
+    if suite and suite.lower() not in address.lower():
+        address += ' ' + (_hh_title(suite.upper()) if re.match(r'(?i)(?:ste|suite|unit|bldg|spc|space)\b|#', suite)
+                          else f'Ste {suite.upper()}')
+    zip_code = re.sub(r'\D', '', str(row.get('sZip') or ''))[:5]
+    return {'name': name, 'address': address, 'city': _hh_title(town),
+            'zip': zip_code if len(zip_code) == 5 else '', 'kind': kind}, ''
+
+
+STAN_NO_GRUBS_RE = re.compile(
+    r'(\bno (?:evidence|signs?|presence) of )(?:worms?|maggots?|larvae|weevils?)'
+    r'(?:(?:,| or| and|/) ?(?:worms?|maggots?|larvae|weevils?))*', re.I)
+
+
+def _stan_no_pests(text):
+    """An inspector's words with the pests of a NEGATED clause written
+    'pests' ("no evidence of a cockroach infestation was observed"): nothing
+    was found, and the text rule must not read the pest's name as a
+    sighting. A sentence that reports anything seen is left as written."""
+    return ' '.join(STAN_NO_GRUBS_RE.sub(r'\1pests', _monm_no_pests(s)) for s in _monm_sentences(text or ''))
+
+
+def _stan_comments(detail):
+    """The detail's comments as plain strings, in order."""
+    out = []
+    for c in list(detail.get('comments') or []) + [detail.get('sComments')]:
+        if isinstance(c, dict):
+            c = c.get('sFoodOffNoticeComment') or ''
+        c = ' '.join(str(c or '').split())
+        if c:
+            out.append(c)
+    return out
+
+
+def _stan_notes(detail):
+    """The comments as inspector's notes: the department's standard
+    sentences, what a complaint alleged and sentences with a phone number or
+    a name are left out."""
+    pieces = []
+    for comment in _stan_comments(detail):
+        kept = [s for s in re.split(r'(?<=[.!?])\s+', comment) if s.strip() and not STAN_NOTE_DROP_RE.match(s)]
+        text, _dropped = _wda_clean(_stan_no_pests(_sjq_words(' '.join(kept))), note=True)
+        if text.strip(' -.'):
+            pieces.append(text.strip())
+    return note_lines(pieces, min_words=3)
+
+
+def _stan_tier(cited, major, words):
+    """The tier of one violation: major is priority; a minor one priority
+    foundation when the section its correction cites belongs to one of the
+    state form's risk factor items, else core (a section the table does not
+    know: Marin County's rule); with no section cited, by its topic."""
+    if major:
+        return 'priority'
+    if cited is None:
+        return 'priority_foundation' if STAN_RISK_TOPIC_RE.search(words or '') else 'core'
+    item = STAN_SECTION_ITEMS.get(cited.group(1) + (cited.group(2) or '')) or STAN_SECTION_ITEMS.get(cited.group(1))
+    if item is None:
+        return _marin_tier(cited.group(1), False)
+    return 'priority_foundation' if item <= STAN_RISK_ITEMS else 'core'
+
+
+def _stan_lines(detail):
+    """(lines, why unread or '') of a detail's violations: each the
+    inspector's words; the department's standard correction is only the
+    source of the section cited."""
+    violations = detail.get('violations')
+    if not isinstance(violations, list):
+        return None, 'no violation list'
+    majors = sum(1 for v in violations if v.get('bMajorViol'))
+    if (majors, len(violations) - majors) != (int(detail.get('lNumMajorViols') or 0),
+                                               int(detail.get('lNumMinorViols') or 0)):
+        return None, 'the violations do not number the counts'
+    cited = {}
+    for n, v in enumerate(violations):
+        rule = ' '.join(str(v.get('sViolCorrAction') or '').split())
+        found = STAN_SECTION_RE.search(rule)
+        section = found.group(1) if found else ''
+        words = _stan_no_pests(_sjq_words(str(v.get('sViolDesc') or '')))
+        tier = _stan_tier(found, bool(v.get('bMajorViol')), words)
+        if v.get('bCorrectedOnsite') and words and not re.search(r'corrected (?:on[- ]?site|during)', words, re.I):
+            words = words.rstrip() + ' Corrected on site.'
+        e = cited.setdefault(section or f'none-{n}', {'tier': tier, 'words': [], 'rule': rule})
+        if SJQ_TIER_RANK[tier] > SJQ_TIER_RANK[e['tier']]:
+            e['tier'] = tier
+        if words and words not in e['words']:
+            e['words'].append(words)
+    lines = []
+    for section, e in cited.items():
+        text = ' '.join(e['words'])
+        if not text:
+            # no words of the inspector's: the correction says what was cited,
+            # never when it names pests or sewage
+            rule = re.sub(r'\s*\(\s*11\d{4}[^()]*\)', '', e['rule']).strip()
+            if re.search(r'rodent|insect|vermin|roach|\bpest', rule, re.I):
+                text = SJQ_PEST_TITLE
+            elif re.search(r'sewage', rule, re.I):
+                text = SJQ_SEWAGE_TITLE
+            else:
+                text = rule or (f'CalCode {section}' if section.isdigit() else 'Item cited, no description given')
+        lines.append([classify_violation(text)[0], e['tier'], text[:LINE_TEXT_MAX]])
+    return lines, ''
+
+
+def _stan_kind_label(kind):
+    return re.sub(r'[^a-z0-9 _-]', '', kind.lower())[:30].strip(' -_') or 'no type'
+
+
+def _stan_record(detail, place):
+    """(record, '') of one inspection's detail, or (None, why it ships
+    nothing; 'unread: ...' when the detail did not read)."""
+    insp = detail.get('lInspectionID')
+    day = str(detail.get('dtInspection') or '')[:10]
+    kind = ' '.join(str(detail.get('inspectionType') or '').split())
+    if not insp or not sane_inspection_date(day):
+        return None, 'unread: no inspection id or date'
+    lines, why = _stan_lines(detail)
+    if why:
+        return None, 'unread: ' + why
+    comments = ' '.join(_stan_comments(detail))
+    rules = ' '.join(str(v.get('sViolCorrAction') or '') for v in detail.get('violations') or [])
+    closed = bool(detail.get('bFacClosed')) or bool(lines and STAN_CLOSED_RE.search(comments + ' ' + rules))
+    if closed:
+        said = comments + ' ' + rules + ' ' + ' '.join(v[2] for v in lines)
+        if (CCEH_NOT_HEALTH_RE.search(said) or STAN_PERMIT_CLOSURE_RE.search(said)) and not CCEH_HAZARD_RE.search(said):
+            closed = None                                   # a closure, not for a hazard: no cap
+    base = {'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'CA',
+            'zip': place['zip'], 'latitude': None, 'longitude': None,
+            'inspection_date': day, 'source': STAN_SOURCE, 'metro': '',
+            'source_id': f"stan_{detail.get('lBusinessID') or 0}_{insp}"}
+    if place['kind']:
+        base['facility_kind'] = place['kind']
+    graded = bool(STAN_GRADED_RE.match(kind))
+    if not graded and not closed:
+        if closed is None:
+            return None, 'a closure for a permit, a fire or building work'
+        if STAN_REOPENING_RE.match(kind):
+            base.update({'followup_status': 'cleared_to_reopen', 'source_url': STAN_PAGE})
+            return base, ''
+        if STAN_REINSPECTION_RE.match(kind):
+            prev, fixed = str(detail.get('lNumPrevViols') or ''), str(detail.get('lNumPrevViolsCor') or '')
+            if lines or (prev.isdigit() and fixed.isdigit() and int(fixed) < int(prev)):
+                return None, 'a reinspection with items still open'
+            base.update({'followup_status': 'cleared_to_reopen' if STAN_REOPEN_RE.search(comments)
+                         else 'violations_corrected', 'source_url': STAN_PAGE})
+            return base, ''
+        return None, f'not graded: {_stan_kind_label(kind)}'
+    if not lines:
+        if closed or not graded:
+            return None, 'a closure that cites nothing'
+        filled = sum(1 for k in STAN_FORM_FIELDS if str(detail.get(k) if detail.get(k) is not None else '').strip())
+        if STAN_ATTEMPT_RE.search(comments) or filled < STAN_FORM_MIN:
+            return None, 'a visit that was not carried out'
+    if graded and STAN_OPENING_RE.search(comments) and not closed:
+        return None, 'an opening approval'
+    notes = _stan_notes(detail)
+    tiers = [v[1] for v in lines]
+    pv, pfv, cv = tiers.count('priority'), tiers.count('priority_foundation'), tiers.count('core')
+    risk = max(0, 100 - 5 * pv - 2 * pfv - cv)
+    if closed:
+        risk = min(risk, VERDICT_FAIL_RISK_CAP)
+    base.update({
+        'original_score': None, 'risk_score': risk,
+        'priority_violations': pv, 'priority_foundation_violations': pfv, 'core_violations': cv,
+        'total_violations': len(lines), 'violations': lines + notes,
+        'inspection_type': 'Routine' if graded else kind.replace('_', ' '),
+        'results': 'Closed' if closed else '',
+        'source_url': STAN_PAGE + '?' + urlencode({'name': ' '.join(str(detail.get('sName') or '').split()),
+                                                   'startDate': day, 'endDate': day}),
+    })
+    return base, ''
+
+
+def _stan_reopenings(pairs):
+    """The records of [(business id, record)]: the first reinspection with
+    nothing left open within CCEH_STILL_CLOSED_DAYS of a business's closure
+    is its clearance to reopen, not a corrected follow-up."""
+    closed_on = {}
+    for business, rec in sorted(pairs, key=lambda p: (p[1]['inspection_date'], p[1]['source_id'])):
+        day = rec['inspection_date']
+        if rec.get('results') == 'Closed':
+            closed_on[business] = day
+        elif business in closed_on:
+            since = (datetime.strptime(day, '%Y-%m-%d') - datetime.strptime(closed_on[business], '%Y-%m-%d')).days
+            if rec.get('followup_status') == 'violations_corrected' and since <= CCEH_STILL_CLOSED_DAYS:
+                rec['followup_status'] = 'cleared_to_reopen'
+            del closed_on[business]
+    return [rec for _business, rec in pairs]
+
+
+def fetch_stanislaus(since_date=None, limit=None, until_date=None):
+    """
+    Fetch Stanislaus County, CA food inspections (see the section notes).
+    Window, by inspection day: since_date, never later than STAN_REREAD_DAYS
+    ago; test mode STAN_TEST_WINDOW_DAYS; no since and no limit from
+    STAN_HISTORY_START. A backfill chunk ends at its until date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=STAN_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=STAN_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = STAN_HISTORY_START
+    start = max(start, STAN_HISTORY_START)
+    until = min(str(until_date or _backfill_until('STAN') or '9999-12-31')[:10], now.strftime(fmt))
+    log.info(f"Fetching {STAN_GROUP} data (since={start}, until={until}, limit={limit})")
+    session = _stan_session()
+    rows, day = [], datetime.strptime(start, fmt)
+    last = datetime.strptime(until, fmt)
+    try:
+        while day <= last:
+            end = min(day + timedelta(days=STAN_WINDOW_DAYS - 1), last)
+            rows.extend(_stan_range(session, day.strftime(fmt), end.strftime(fmt)))
+            day = end + timedelta(days=1)
+    except _StanBlocked as e:
+        _hold_window_start(STAN_SOURCE, start, counted=False, key='blocked')
+        _set_group_status(STAN_GROUP, 'blocked', f'the site refused the search ({e})')
+        return []
+    todo, listed, seen = [], collections_Counter(), set()
+    for row in rows:
+        insp = row.get('lInspectionID')
+        if not insp or insp in seen:
+            continue
+        seen.add(insp)
+        kind = ' '.join(str(row.get('inspectionType') or '').split())
+        if not (STAN_GRADED_RE.match(kind) or STAN_REINSPECTION_RE.match(kind) or STAN_REOPENING_RE.match(kind)
+                or row.get('bFacClosed')):
+            listed[f'not graded: {_stan_kind_label(kind)}'] += 1
+            continue
+        place, why = _stan_place(row)
+        if place is None:
+            listed[why] += 1
+            continue
+        todo.append(row)
+    todo.sort(key=lambda r: (str(r.get('dtInspection') or ''), r['lInspectionID']))
+    if limit:
+        todo = todo[-max(5, min(limit, 40)):]
+    local, blocked, streak = threading.local(), [], [0]
+
+    def read(row):
+        if blocked:
+            return row, None, 'blocked'
+        if _past_deadline():
+            return row, None, 'deadline'
+        if streak[0] >= STAN_OUTAGE_MIN:
+            return row, None, 'outage'
+        why = ''
+        for attempt in range(STAN_TRIES):
+            try:
+                if getattr(local, 's', None) is None:
+                    local.s = _stan_session()
+                detail = _stan_get(local.s, f"inspections/{row['lInspectionID']}/detail")
+                if not isinstance(detail, dict) or detail.get('lInspectionID') != row['lInspectionID']:
+                    raise RuntimeError("another inspection's detail")
+                streak[0] = 0
+                # never kept: who inspected, who received the report, the signature
+                for private in ('signatureImage', 'inspectorFirstName', 'inspectorLastName', 'inspectorDisplay',
+                                'sRcvdBy'):
+                    detail.pop(private, None)
+                return row, detail, ''
+            except _StanBlocked as e:
+                blocked.append(str(e))
+                return row, None, 'blocked'
+            except Exception as e:                          # noqa: BLE001 - a detail that does not read is retried
+                local.s, why = None, type(e).__name__
+                time.sleep(2 + 3 * attempt)
+        streak[0] += 1
+        return row, None, why
+
+    records = []
+    skipped, unread, lost, latest = collections_Counter(), collections_Counter(), collections_Counter(), ''
+    with ThreadPoolExecutor(max_workers=STAN_WORKERS) as pool:
+        for row, detail, why in pool.map(read, todo):
+            day = str(row.get('dtInspection') or '')[:10]
+            if detail is None:
+                lost[why] += 1
+                if why not in ('blocked', 'deadline', 'outage'):
+                    _hold_freshness(STAN_SOURCE, max(day, start), key=f"detail:{row['lInspectionID']}")
+                continue
+            place, why = _stan_place(detail)
+            if place is None:
+                skipped[why] += 1
+                continue
+            rec, why = _stan_record(detail, place)
+            if rec is None:
+                if why.startswith('unread: '):
+                    unread[why[8:]] += 1
+                    _hold_freshness(STAN_SOURCE, max(day, start), key=f"detail:{row['lInspectionID']}")
+                else:
+                    skipped[why] += 1
+                continue
+            latest = max(latest, rec['inspection_date'])
+            records.append((row.get('lBusinessID'), rec))
+    records = _stan_reopenings(records)
+    if listed:
+        log.info(f"  {STAN_GROUP}: visits not opened {dict(listed.most_common(10))}")
+    if skipped:
+        log.info(f"  {STAN_GROUP}: visits left out {dict(skipped.most_common(10))}")
+    if unread:
+        log.info(f"  {STAN_GROUP}: unread details {dict(unread)}")
+    if blocked:
+        _hold_window_start(STAN_SOURCE, start, counted=False, key='blocked')
+        _set_group_status(STAN_GROUP, 'blocked', f'the site refused a detail ({blocked[0]})')
+        return []
+    waited = lost.get('deadline', 0) + lost.get('outage', 0)
+    if waited:
+        _hold_window_start(STAN_SOURCE, start, counted=False, key='details')
+        _set_group_status(STAN_GROUP, 'error' if lost.get('outage') else 'skipped',
+                          f"{sum(lost.values())} of {len(todo)} inspections were not read "
+                          f"({'the site stopped answering' if lost.get('outage') else 'the run ran out of time'})")
+    elif sum(lost.values()) + sum(unread.values()) >= STAN_UNREAD_ERROR_MIN:
+        _set_group_status(STAN_GROUP, 'error',
+                          f'{sum(lost.values()) + sum(unread.values())} inspections did not read')
+    records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit and len(records) > limit:
+        records = records[-limit:]
+    elif until >= now.strftime(fmt) and not lost:
+        _note_source_lag(STAN_GROUP, latest)
+    log.info(f"{STAN_GROUP}: {len(records)} records from {len(todo)} inspections opened of {len(seen)} listed "
+             f"(newest {latest or 'n/a'})")
     return records
 
 
@@ -79558,7 +80116,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
                                    HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE, MIAG_URL,
-                                   TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE}) | YFS_PAGES | frozenset(
+                                   TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE, STAN_PAGE}) | YFS_PAGES | frozenset(
     f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail')) | frozenset(
     _oha_search_url(a) for a in OHA_AGENCIES)
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
@@ -81228,6 +81786,7 @@ def main():
             (('lincolnmo', 'troymo', 'lincolncountymo'), LCMO_GROUP, fetch_lincoln_mo),
             (('sanjoaquin', 'stockton', 'sanjoaquincounty'), SJQ_GROUP, fetch_san_joaquin),
             (('solano', 'solanocounty', 'vallejo'), SLN_GROUP, fetch_solano),
+            (('stanislaus', 'modesto', 'turlock', 'stanislauscounty'), STAN_GROUP, fetch_stanislaus),
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('ohioaccela', 'franklincountyoh', 'warrencountyoh', 'springfieldoh'), OHA_GROUP,
              fetch_ohio_accela),

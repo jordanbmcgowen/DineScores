@@ -285,6 +285,9 @@ since 2025, since 2026-12-24)
 and Solano County CA (Vallejo, Fairfield, Vacaville, Benicia, Dixon, Suisun
 City, Rio Vista; the county's food facility pages, each routine visit's
 major violations only, visits since 2025, since 2026-12-24)
+and Stanislaus County CA (Modesto, Turlock, Ceres, Oakdale, Riverbank,
+Patterson, Newman; the Department of Environmental Resources' own
+inspection site, visits since 2024, since 2026-12-24)
 and Pittsburgh / Allegheny County PA (Pittsburgh, McKeesport, Monroeville,
 Bethel Park, Carnegie, McKees Rocks, Sewickley; the Health Department's
 report PDFs on Accela, visits since August 2025, since 2026-12-22)
@@ -7499,6 +7502,88 @@ read yet. The ones worth building next:
   74 routine visits since 2025, 16 with a major violation, A 70, B 3, F 1 (a
   sewage backup that closed the place). Tests: `tests/test_solano.py`
   (markup in the site's shape, made-up places).
+- **Stanislaus County CA replaced its scanned reports with an inspection
+  site whose pages read a small JSON API; a closed box with nothing cited
+  ships nothing, and only the facility closing is a closure.**
+  `fetch_stanislaus` (`STAN_`: `STN_` is Stone County MO; group 'Stanislaus
+  County CA', slugs `stanislaus` / `modesto` / `turlock`, Sundays,
+  2026-12-24). Logged as "scanned reports only": the Department of
+  Environmental Resources now has secure.stancounty.com/foodinspections (a
+  single-page app; the host serves no robots.txt and www.stancounty.com's
+  allows it), found by a web search on the dead end's name. **Search a dead
+  end's department again before calling it closed: counties replace their
+  sites.** `api/facilities?startDate=&endDate=&page=&pageSize=` lists every
+  inspection in a range of days (business id, name, street, town,
+  inspection id, day, type, closed?), at most 1,000 a search
+  (`isTruncated`): a window is read `STAN_WINDOW_DAYS` (14) at a time and a
+  cut range is halved. `api/inspections/<id>/detail` is one inspection: ZIP,
+  the form's own boxes (permit posted, sanitizer, certificates,
+  temperatures), the counts of major and minor violations, each violation
+  (`sViolDesc` the inspector's words, `sViolCorrAction` the department's
+  standard correction with the CalCode sections it cites, major?, corrected
+  on site?) and comments. It also carries the inspector's name, who received
+  the report and the signature image: dropped as soon as the answer is read,
+  never kept. Online from January 2024 (the site shows three years). No
+  score is published: a major violation is priority; a minor one priority
+  foundation when the section its correction cites belongs to one of the
+  state form's risk factor items (1-23), else core (`STAN_SECTION_ITEMS`:
+  the numeric rule Marin uses would call a permit not posted, 113978, and a
+  torn gasket, 113984, priority foundation and hot water, 114192, core; a
+  section the table does not know still takes it). One correction in four
+  is typed by hand with no section: a minor one is then read by its topic
+  (`STAN_RISK_TOPIC_RE`, which agrees with the form item on 161 of 176
+  minors that do cite a section) and counts on its own. Violations citing
+  one section count once at the most severe and ship as one line; 100 - 5P
+  - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`). A detail whose violations do not
+  number its two counts is unread (dropped, held). 'Routine' and
+  'Routine_Complaint' visits ship graded. One that cites nothing ships at
+  100 only when at least `STAN_FORM_MIN` (3) of the form's boxes are filled
+  in and its comments do not say the visit was attempted (the boxes are
+  empty on every "facility was closed" / "denied permission" visit); a
+  comment that approves a new business to operate makes it an opening
+  approval, which ships nothing. **Closures**: `bFacClosed`, or a comment or
+  correction that says the FACILITY closes ("Facility has opted to close on
+  its own due to the lack of hot water", "Facility is closed until this
+  violation is corrected"; `STAN_CLOSED_RE` needs the word: "the juice bar
+  will be voluntary closed until repairs" capped a supermarket at an F in
+  the first live read), caps at 65 on any kind of visit; one that names only
+  a missing permit, a fire or building work caps nothing; a closed box with
+  no violation ships nothing (two school kitchens had the box ticked on
+  clean visits). A reinspection that lists nothing (and whose own counts say
+  nothing is left) is the `violations_corrected` follow-up; 'Reopening
+  following DER closure', a reinspection that says the place may reopen and
+  the first clean reinspection within `CCEH_STILL_CLOSED_DAYS` of a closure
+  in the same run are `cleared_to_reopen` (they link the county's page:
+  `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js); openings, changes
+  of ownership, complaints, illness investigations, construction visits and
+  reinspections with items open ship nothing. A line is the inspector's
+  words plus "Corrected on site."; the standard correction ships only when
+  the inspector wrote nothing, never when it names pests or sewage.
+  Comments ship as inspector's notes without the department's standard
+  sentences, what a complaint alleged ("a reporting party alleging seeing
+  cockroaches" is not a finding; what the inspector then saw is a sentence
+  of its own) and sentences with a phone number or a possible name
+  (`STAN_NOTE_DROP_RE`, `_sjq_words`, `_wda_clean`). The pests of a NEGATED
+  clause are written 'pests' in lines and notes (`_stan_no_pests`, Monmouth's
+  helper): "no evidence of a cockroach infestation was observed" read as a
+  pest finding to the text rule on three records. The list has no facility
+  type: trucks, caterers, stands, fuel, liquor and tobacco shops, department
+  stores, charities and camps go by name (`STAN_EXCLUDED_NAME_RE`,
+  `STAN_CHARITY_NAME_RE`, the Indiana rules; Church's Chicken stays), a
+  person typed after the place ('<name> - <Given Surname>') is cut and a
+  permit filed under a person's name never ships; schools, senior meal sites
+  and hospitals ship tagged. Only the county's towns ship. `source_id` is
+  'stan_<business>_<inspection>'; the record links the county's page opened
+  on a search for the place and day (a search link: `SEARCH_PREFIXES`). An
+  unread detail holds its day; a 401 / 403 or challenge is 'blocked';
+  `STAN_OUTAGE_MIN` in a row stop the run, not counted. Every run re-reads
+  `STAN_REREAD_DAYS` (21). No point (geocoded), `metro` ''. Live read
+  (2026-09-15 to 12-23, run 2026-12-24): 736 inspections listed, 542 opened,
+  none unread, four minutes; 427 graded visits at 443 places (A 373, B 40,
+  C 9, F 5: four closures and one by score; two more by recorded live
+  cockroaches), 39 corrected follow-ups, 2 reopenings; 49 school kitchens.
+  Tests: `tests/test_stanislaus.py` (answers in the API's shape, made-up
+  places and people).
 - **Allegheny County PA (Pittsburgh) files one report PDF per inspection on
   Accela; the county's High / Medium / Low risk marks are the tiers and its
   placard caps.** `fetch_allegheny` (`ACHD_`, group 'Allegheny County PA',

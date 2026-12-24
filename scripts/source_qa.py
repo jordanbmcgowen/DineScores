@@ -1286,18 +1286,40 @@ def link(record, docs, url_counts, max_docs=3, names=None, dates=None):
     best = min(pool, key=lambda c: (c[0], -c[3], c[1].size)) if good else \
         max(pool, key=lambda c: (c[3], -c[0], -c[1].size))
     picked, texts = [best], [best[2]]
-    while len(picked) < max_docs and lines:
+    while len(picked) < max_docs + PAGE_DOCS_EXTRA and lines:
         have = _grounding(lines, '\n'.join(texts))
-        if have >= 0.95:
+        if have >= 0.999:
             break
         gain = max((c for c in scored if c not in picked),
                    key=lambda c: _grounding(lines, '\n'.join(texts + [c[2]])), default=None)
-        if gain is None or _grounding(lines, '\n'.join(texts + [gain[2]])) < have + 0.1:
+        if gain is None:
+            break
+        got = _grounding(lines, '\n'.join(texts + [gain[2]]))
+        # another page of a document already picked (the same address, only
+        # its page number differs) is added for any line it holds: a short
+        # line on a report's last page is a small share of the record's words
+        paged = best[0] <= 3 and any(_page_sibling(gain[1].url, p[1].url) for p in picked)
+        if got <= have or (not paged and (have >= 0.95 or len(picked) >= max_docs or got < have + 0.1)):
             break
         picked.append(gain)
         texts.append(gain[2])
     return (best[1], '\n'.join(texts), how_by_rank[best[0]] + (f'+{len(picked) - 1}' if len(picked) > 1 else ''),
             [(c[1], c[2]) for c in picked])
+
+
+PAGE_DOCS_EXTRA = 3               # pages of one report beyond max_docs
+PAGE_PARAMS = frozenset({'p', 'page', 'pg', 'pagenum', 'pageno'})
+
+
+def _page_sibling(a, b):
+    """True when two addresses are pages of one document: the same path and
+    parameters, only a page number apart."""
+    pa, qa = _url_parts(a)
+    pb, qb = _url_parts(b)
+    if pa != pb or qa == qb:
+        return False
+    diff = {k for k, _ in qa ^ qb}
+    return len(diff) == 1 and next(iter(diff)).lower() in PAGE_PARAMS
 
 
 DATE_IN_TEXT_RE = re.compile(

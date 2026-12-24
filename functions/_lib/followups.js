@@ -19,6 +19,8 @@ const DATASET_URLS = new Set([
   'https://www.lchdmo.org/permanent-food-establishments',
   // San Joaquin County CA: a corrected re-inspection links the archive's search page; graded visits link their report
   'https://lfweb.sjgov.org/EHD/CustomSearch.aspx?SearchName=FacilitySearch',
+  // Stanislaus County CA: a corrected reinspection or a reopening links the county's inspection page
+  'https://secure.stancounty.com/foodinspections/',
   'https://www.yourfoodsafety.com/mahoning/',
   'https://www.yourfoodsafety.com/greene/',
   'https://www.yourfoodsafety.com/sandusky/',

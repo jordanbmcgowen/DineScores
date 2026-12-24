@@ -2009,6 +2009,9 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # the county's page lists major violations only, 5 points an item.
     'San Joaquin County Environmental Health Department',
     'Solano County Environmental Health',
+    # Stanislaus County, CA: the department's Major mark and the state form's
+    # item for the section each correction cites, scored by the fetcher.
+    'Stanislaus County Department of Environmental Resources',
     # Columbia / Boone County, MO: the Food Code tier of the section cited.
     'Columbia/Boone County Public Health',
     # Pennsylvania (2026-11-29): no score anywhere. The Department of
@@ -2372,6 +2375,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # item once; Solano County, CA: every line is a major violation.
     'San Joaquin County Environmental Health Department',
     'Solano County Environmental Health',
+    # Stanislaus County, CA: the department's Major mark and the state form's
+    # item for the section each correction cites, scored by the fetcher.
+    'Stanislaus County Department of Environmental Resources',
     # Columbia / Boone County, MO: the Food Code section cited fixes the tier.
     'Columbia/Boone County Public Health',
     # Pennsylvania: the Food Code provision cited (the state) or the FDA form

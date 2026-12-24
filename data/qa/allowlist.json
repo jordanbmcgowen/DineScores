@@ -126,6 +126,18 @@
       {
         "pattern": "Food Program Service Request Inspection Report|Application Form|AUTHORIZATION TO RELEASE INFORMATION|BILLING ACKNOWLEDGEMENT|Plan Check/Report Review",
         "reason": "other pages of a permit's yearly file (applications, plan checks, service requests): not inspection reports"
+      },
+      {
+        "pattern": "\\bshall\\b|\\(11\\d{4}(?:\\.\\d+)?\\s*[-,)]|^\\(?(?:11\\d{4}(?:\\.\\d+)?(?:\\([a-z0-9,]+\\))?[,)\\s]*)+$|Light fixtures in areas where|to facilitate (?:cleaning|proper food storage)|in accordance with local building|Any food (?:handler hired|facility constructed)",
+        "reason": "the rule's own text under CALCODE DESCRIPTION wraps over several lines, and only its first carries the label: a line of the code's wording ('shall') or of its section numbers is never a finding and never shipped"
+      },
+      {
+        "pattern": "--\\s*\\d+\\s*º|º\\s*Fahrenheit\\b",
+        "reason": "the temperature table's rows, two to a line on the page: they ship as one 'Temperatures recorded' note, never counted"
+      },
+      {
+        "pattern": "^Routine inspection\\b|within \\d+ days to\\s*$",
+        "reason": "the note that only names the kind of visit and its result ('Routine inspection - No major violations'), and the start of a sentence that ends in the inspector's e-mail address: never shipped (SJQ_NOTE_BOILER_RE, _sjq_words)"
       }
     ],
     "solano": [
@@ -136,6 +148,20 @@
       {
         "pattern": "Inspection Type Descriptions|Inspection Result Descriptions|Major Violation Descriptions|A routine inspection is a site visit|A reinspection is a site visit|Under state law, major violations",
         "reason": "the page's own help text, on every facility page"
+      }
+    ],
+    "stanislaus": [
+      {
+        "pattern": "^no significant violations?\\b|^correct (?:all )?the above\\b|\\btranslated\\b|^inspected by\\b|\\bnotice of intent\\b|\\bofficial notice\\b|\\bcall (?:der|this department|the inspector)\\b|\\bcontact (?:der|the department)\\b|\\bpost for public view\\b|\\bpenalty fees?\\b|\\bi arrived at\\b|today'?s (?:routine )?inspection is\\b|\\(209\\) ?\\d{3}-\\d{4}|\\b209-\\d{3}-\\d{4}",
+        "reason": "the department's standard closing sentences, who inspected, and contact sentences with a phone number: never shipped (STAN_NOTE_DROP_RE, _sjq_words)"
+      },
+      {
+        "pattern": "\\bcomplain\\w*\\b|\\balleg\\w+\\b|\\breporting party\\b|\\bservice request\\b",
+        "reason": "what a complaint alleged, and whether it was verified: an allegation is not a finding (what the inspector then saw is a sentence of its own and ships)"
+      },
+      {
+        "pattern": "\\bre-?inspection\\b.*\\b(?:conducted|scheduled|will be made|fee)\\b",
+        "reason": "scheduling and fee sentences about the next visit"
       }
     ]
   },
@@ -180,6 +206,24 @@
       {
         "field": "^Violation_?Text$",
         "reason": "the first line of the text is the section number and the sanitary code's own sentence ('760-1334.1 - Containers of food shall be stored above the floor ...'), never a finding and never shipped (_sfk_paragraphs); the inspector's words are the lines after it, which stay in the excerpt and are checked"
+      }
+    ],
+    "stanislaus": [
+      {
+        "field": "^sViolCorrAction$",
+        "reason": "the department's standard correction for the violation (the rule and the CalCode sections it cites): it gives the line its tier and never ships; the inspector's words (sViolDesc) are the line"
+      },
+      {
+        "field": "^(?:inspectorFirstName|inspectorLastName|inspectorDisplay|sRcvdBy|signatureImage)$",
+        "reason": "who inspected, who received the report and the signature image: never kept"
+      },
+      {
+        "field": "^(?:sName|fullAddress|sAddress|sCity|sState|sZip|sSuite|sStrDir|lStrNum|inspectionType)$",
+        "reason": "the place's name and address and the visit's type, not findings"
+      },
+      {
+        "field": "^(?:lPermitPosted|lSanPPM|lSanitizerType|lFoodSafetyCert|lFoodHandlersCardComp|lTempHotHolding|lTempRefrigHolding|lTempHotWater|lTransFatLabeling|lNumPrevViols|lNumPrevViolsCor|lNumMinorViols|lNumMajorViols)$",
+        "reason": "the form's own boxes (codes and readings typed by the inspector: 'N/A', 'See below', a temperature) and the counts, which are checked against the violations; not sentences"
       }
     ]
   },
