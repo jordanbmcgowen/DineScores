@@ -59921,11 +59921,16 @@ def fetch_yourfoodsafety(since_date=None, limit=None, counties=None):
 # inspection is a 'Final Inspection Report' file named
 # 'Food_Inspection_HEA5302A_280_<YYYYMMDD>_<HHMMSS>.pdf' (sometimes with a
 # leading '/'), made the day of the visit, the official record. Other files
-# filed as reports (scans uploaded by hand in 2025) are not read. Some
-# agencies answer and publish nothing (Ashland, Brown on 2026-12-24) and are
-# not configured; districts already read from MyHealthDepartment, YourFood
-# Safety or Columbus's own portal are left there (`OHA_AGENCIES` lists only
-# the others), so no district is read twice.
+# filed as reports (scans uploaded by hand in 2025) are not read, nor is a
+# report of an earlier visit filed later (a 2021 report stamped 2026) or a
+# blank one. Many districts list their licences and attach no report
+# (sampled 2026-12-24: eight active licences each, none with a report) or
+# publish no food records at all; they are not configured (see
+# `OHA_AGENCIES`). Districts already read from MyHealthDepartment,
+# YourFoodSafety or Columbus's own portal are left there, so no district is
+# read twice. A store inspected department by department files several
+# reports a day: the source_id carries a hash of what each says, so they
+# stay apart while a report made twice ships once.
 # The report is the state's form HEA 5302 / AGR 1268 ("State of Ohio Food
 # Inspection Report"), read by position (`_oha_report`): page 1's header
 # (facility, licence number, date, address, 'Town OH zip', the licence
@@ -60259,9 +60264,8 @@ def _oha_search_url(agency):
 
 def _oha_session(agency):
     base = f'{OHA_ORIGIN}/{agency}/'
-    attach = (base + 'FileUpload/AttachmentsList.aspx?iframeid=ctl00_PlaceHolderMain_attachmentEdit'
-              '&module=EnvHealth&isInConfirm=False&isdetail=True&isaccountmanager=False&isAdmin=False'
-              f'&isPeopleDocument=&agencyCode={agency}&isForConditionDocument=N')
+    # the short form of the list: its second column is the file's type
+    attach = base + 'FileUpload/AttachmentsList.aspx?iframeid=ctl00_PlaceHolderMain_attachmentEdit&contents=Attachment&module=EnvHealth'
     return _AchdSession(base=base, search=_oha_search_url(agency), record_type=OHA_RECORD_TYPE, attach=attach)
 
 
@@ -60281,11 +60285,9 @@ def _oha_report_files(files, start, last):
     [start, last], newest file per day; and the count of other report files."""
     out, other = {}, 0
     for fname, ftype, upload_day, page, target in files:
-        if ftype.strip().lower() != OHA_REPORT_TYPE:
-            continue
-        m = OHA_REPORT_RE.match(fname.strip())
+        m = OHA_REPORT_RE.match(fname.strip())     # the name says what it is, whatever the columns
         if not m:
-            other += 1
+            other += ftype.strip().lower() == OHA_REPORT_TYPE
             continue
         day = f'{m.group(1)[:4]}-{m.group(1)[4:6]}-{m.group(1)[6:]}'
         if start <= day <= last:
@@ -75168,7 +75170,8 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
                                    HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE}) | YFS_PAGES | frozenset(
-    f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail'))
+    f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail')) | frozenset(
+    _oha_search_url(a) for a in OHA_AGENCIES)
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
 # closure, shown as "Reopened" (`ro` in data.js), and a follow-up that found
 # every cited item corrected, shown as "Corrected" (`fx`). Neither is graded.

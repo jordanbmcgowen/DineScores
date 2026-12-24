@@ -136,6 +136,7 @@ class OhioAccelaReportTest(unittest.TestCase):
         rep = dict(self.rep, types=['Follow up'], items=[], grid={i: 'IN' for i in range(1, 67)})
         recs = P._oha_records('WARRENCNTYHD', 'N1', 'Example Grill', [rep], 'a=1', collections.Counter())
         self.assertEqual(recs[0]['followup_status'], 'violations_corrected')
+        self.assertIn(recs[0]['source_url'], P.FOLLOWUP_DATASET_URLS)
         open_items = dict(self.rep, types=['Follow up'])
         skipped = collections.Counter()
         self.assertEqual(P._oha_records('WARRENCNTYHD', 'N1', 'Example Grill', [open_items], 'a=1', skipped), [])
