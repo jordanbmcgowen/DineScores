@@ -6841,7 +6841,10 @@ read yet. The ones worth building next:
   'Glen Mils', 'East Landsdowne'). The PDA's statewide site carries only a
   handful of places in the county (Tinicum and the like), so nothing
   overlaps. Sample (2026-11-23 to 12-23): 450 visits listed, 245 routine
-  inspections read, none unread; A 216, B 23, C 5, F 1.
+  inspections read, none unread; A 216, B 23, C 5, F 1. A live run of the
+  same month read 227 (four closure orders among them; the rule reads only
+  the order itself, never "failure to comply will result in a closure
+  order" or "closed for winter season").
   Tests: `tests/test_illinois_cdp.py` (pages built in the site's markup,
   made-up places).
 - **Champaign-Urbana Public Health District is a Tyler EnerGov self-service

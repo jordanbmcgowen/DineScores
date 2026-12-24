@@ -57522,14 +57522,16 @@ DCPA_GROUP = 'Delaware County PA'
 DCPA_SOURCE = 'Delaware County Health Department (PA)'
 DCPA_SKIP_TYPE_RE = re.compile(r'mobile|farmer|commissary|cater|retail outlet\s*-\s*exempt', re.I)
 DCPA_KIND_ONLY_TYPE_RE = re.compile(r'tax exempt', re.I)
-DCPA_CLOSURE_RE = re.compile(r'closure order|must (?:discontinue|cease) operat|cannot (?:operate|resume)[^.]{0,40}until'
-                             r'|(?:is|are|was) (?:hereby )?(?:ordered )?closed\b', re.I)
+# the order itself, never a warning ("failure to comply will result in a
+# closure order") or a seasonal closing ("closed for winter season")
+DCPA_CLOSURE_RE = re.compile(r'(?:^|[.!?]\s+)Closure Order\s*:|must (?:discontinue|cease) operat'
+                             r'|cannot (?:operate|resume)[^.]{0,40}until approved', re.I)
 DCPA_TOWN_FIXES = {'glen mils': 'Glen Mills', 'east landsdowne': 'East Lansdowne', 'landsdowne': 'Lansdowne'}
 DCPA_NOTE_BOILER_RE = re.compile(
-    r'This facility (?:does not |does )?(?:sells?|has)\b[^.]*(?:\.|$)'
+    r'This facility (?:does not |does |doesn.t )?(?:sells?|has|have)\b[^.]*(?:\.|$)'
     r'|An application and fee for renewal[^.]*(?:\.|$)|Application, fee and supporting documents[^.]*(?:\.|$)'
     r'|Licenses are not transferr?able[^.]*(?:\.|$)|EHS dropped off renewal[^.]*(?:\.|$)'
-    r'|(?<![A-Za-z0-9])\d{1,2}(?:\s*\.)?\s*$', re.I | re.M)
+    r'|(?<![A-Za-z0-9])\d{1,2}(?:\s*\.)?\s*$|^\s*(?:\d{1,2}\.\s+)+', re.I | re.M)
 ILC_TEST_DEPTS = ('DY+9na33l1Y=', 'RC+d9B2JWzo=')         # Menard, Brown: a few rows a month
 ILC_REREAD_DAYS = 30
 ILC_HISTORY_DAYS = 400
