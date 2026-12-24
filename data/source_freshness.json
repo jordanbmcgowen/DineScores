@@ -486,12 +486,15 @@
    "latest": "2026-12-17"
   },
   "Erie County NY": {
+   "fail_streak": 1,
    "last_run": {
+    "alert": false,
     "at": "2026-12-24",
-    "detail": "",
-    "latest": "2026-12-15",
-    "records": 2406,
-    "status": "ok"
+    "detail": "the site stopped answering (810 facilities not read; HTTPError 502 x12; 0 slow-down pauses)",
+    "fail_streak": 1,
+    "latest": "2026-12-16",
+    "records": 567,
+    "status": "error"
    },
    "latest": "2026-12-16"
   },
@@ -1044,17 +1047,17 @@
    "latest": "2026-10-23"
   },
   "Maricopa County": {
-   "fail_streak": 7,
+   "fail_streak": 8,
    "last_run": {
-    "alert": false,
-    "at": "2026-12-22",
-    "detail": "portal blocked (25 detail pages in a row unreadable); 52974 detail pages not read; 74 reports the county published incomplete are re-read every run (none new); ids in the log",
-    "fail_streak": 7,
-    "latest": "",
-    "records": 0,
-    "status": "blocked"
+    "alert": true,
+    "at": "2026-12-24",
+    "detail": "75 detail pages answered but gave no inspection (8 not readable, 0 'Inspection Not Available', 63 missing published tiers, 4 'Data Not Currently Available'); 75 pending; ids in the log; new this run: FD-04353/INSP-085571-2026",
+    "fail_streak": 8,
+    "latest": "2026-12-21",
+    "records": 1271,
+    "status": "error"
    },
-   "latest": "2026-12-17"
+   "latest": "2026-12-21"
   },
   "Marin County": {
    "last_run": {
@@ -1990,7 +1993,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T054933Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T071133Z_weekly.jsonl.gz",
   "decide": [
    "hazard",
    "summary"
@@ -2001,51 +2004,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 654,
-    "regex": 3648
+    "jev": 377,
+    "regex": 775
    },
    "summary": {
-    "jev": 3991,
-    "regex": 311
+    "jev": 1069,
+    "regex": 83
    }
   },
-  "distinct_texts": 4103,
-  "elapsed_s": 95.9,
+  "distinct_texts": 1059,
+  "elapsed_s": 69.2,
   "f_vs_regex": {
-   "agree": 1201,
-   "jev_only": 7,
-   "regex_only": 0
+   "agree": 562,
+   "jev_only": 0,
+   "regex_only": 2
   },
-  "lines": 4302,
-  "lines_with_judgment": 4302,
+  "lines": 1152,
+  "lines_with_judgment": 1152,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 2462,
-   "hazard_verified_alone": 56,
-   "input_tokens": 4324040,
-   "latency_max": 0.39228129386901855,
-   "latency_total": 34.92964458465576,
-   "lines_asked": 3143,
-   "lines_cached": 960,
+   "hazard_not_asked": 72,
+   "hazard_verified_alone": 4,
+   "input_tokens": 125637,
+   "latency_max": 0.2743046283721924,
+   "latency_total": 2.2614197731018066,
+   "lines_asked": 87,
+   "lines_cached": 972,
    "lines_fallback": 0,
-   "lines_judged": 3143,
+   "lines_judged": 87,
    "mode": "decide",
-   "output_tokens": 1151931,
+   "output_tokens": 32662,
    "questions_asked": {
     "category": 0,
-    "hazard": 681,
-    "summary": 3143
+    "hazard": 15,
+    "summary": 87
    },
    "request_failures": 0,
-   "requests": 318
+   "requests": 12
   },
   "record_errors": 0,
-  "records": 2406,
-  "records_with_violations": 1208,
+  "records": 1271,
+  "records_with_violations": 564,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -5204,7 +5207,7 @@
   },
   "Maricopa County Environmental Services": {
    "group": "Maricopa County",
-   "latest": "2026-12-17",
+   "latest": "2026-12-21",
    "pending_details": {
     "FD-02366/INSP-128983-2026": {
      "date": "2026-10-08",
@@ -5225,6 +5228,27 @@
       "priority": "1",
       "purpose": "Food Routine Inspection",
       "status": "Re-inspection required"
+     }
+    },
+    "FD-04353/INSP-085571-2026": {
+     "date": "2026-12-18",
+     "permit": {
+      "address": "3646 E Ray Rd",
+      "city": "Phoenix",
+      "name": "Florencia Pizza Bistro",
+      "permit": "FD-04353",
+      "type": "Food Establishment - Eating & Drinking",
+      "zip": "85044"
+     },
+     "reason": "missing_tiers",
+     "row": {
+      "date": "12/18/2026",
+      "grade": "Not Participating",
+      "inspection": "INSP-085571-2026",
+      "permit": "FD-04353",
+      "priority": "0",
+      "purpose": "Food Routine Inspection",
+      "status": "Completed"
      }
     },
     "FD-06573/INSP-074455-2025": {

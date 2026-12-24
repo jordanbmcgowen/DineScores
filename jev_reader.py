@@ -1968,6 +1968,10 @@ SOURCE_TIER_SCORE_SOURCES = frozenset({
     # tier, priority or priority foundation; NC core), each item once,
     # 100 - 5P - 2PF - C, in the fetcher.
     'Wyoming Department of Agriculture',
+    # Alaska DEC (2026-12-24): no score and no tier published; each cited
+    # item of the state's 50-item form takes the usual tier of the FDA form
+    # item it stands for, each item once, 100 - 5P - 2PF - C, in the fetcher.
+    'Alaska Department of Environmental Conservation',
     # Colorado: CDPHE prints the state's Priority / Priority Foundation /
     # Core designation on every line, and Pueblo's and Mesa County's lines
     # cite the same library's section, which carries it (the pipeline's
@@ -2301,6 +2305,9 @@ SOURCE_TIER_SOURCES = frozenset({
     # Wyoming Department of Agriculture (2026-12-21): each report prints C /
     # NC on each cited item: never re-tiered or re-scored.
     'Wyoming Department of Agriculture',
+    # Alaska DEC (2026-12-24): each cited item at its form item's usual
+    # tier, set by the fetcher: never re-tiered or re-scored.
+    'Alaska Department of Environmental Conservation',
     # Summit County UT (2026-12-21): the county's own 0-100 score and the
     # P / Pf / C field each cited Food Code section is filed under: never
     # re-tiered or re-scored.
@@ -2457,12 +2464,14 @@ def _mhd_form_tier_jurisdictions():
 
 def _healthspace_source(source):
     """The Wisconsin HealthSpace departments (one source label each, from
-    the pipeline's HSP_CLIENTS) and the Illinois departments and Delaware
-    County PA on CDP's site (ILC_DEPTS, DCPA_SOURCE): no score published, risk computed from the tier each line
-    carries (the department's own, the Food Code section's or the form
-    item's), so never re-tiered."""
+    the pipeline's HSP_CLIENTS), the Illinois departments and Delaware County
+    PA on CDP's site (ILC_DEPTS, DCPA_SOURCE) and the Ohio districts on the
+    state's Accela site (OHA_AGENCIES): no score published, risk computed
+    from the tier each line carries (the department's own, the Food Code
+    section's or the form item's), so never re-tiered."""
     dp = _pipeline()
-    return source in dp.HSP_SOURCES or source in dp.ILC_SOURCES or source == dp.DCPA_SOURCE
+    return (source in dp.HSP_SOURCES or source in dp.ILC_SOURCES or source == dp.DCPA_SOURCE
+            or source in dp.OHA_SOURCES)
 
 
 def score_policy(source, original_score=None):

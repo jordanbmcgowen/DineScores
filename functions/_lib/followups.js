@@ -21,6 +21,13 @@ const DATASET_URLS = new Set([
   'https://col-eco-prod.envisionconnect.com/#/pa1/search',
   'https://col-eco-prod.envisionconnect.com/#/pa2/search',
   'https://www.healthspace.com/Clients/NewYork/Erie/Erie_Live_Web.nsf/Food-List-ByName?OpenView',
+  'https://aca-prod.accela.com/CLARKCCHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/CRAWFORDCPH/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/ERIECGHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/FRANKLINCPH/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/NOBLECHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/WARRENCNTYHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://aca-prod.accela.com/WASHINGTONCHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.
