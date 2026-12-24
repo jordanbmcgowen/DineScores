@@ -54,6 +54,12 @@ class MaineTest(unittest.TestCase):
         for typ in ('MUN - EATING PLACE - MOBILE', 'MUN - EATING PLACE - TEMPORARY', 'MUN - EATING - SCHOOL',
                     'EATING PLACE - MOBILE STICK BUILT', 'MUN - CATERING'):
             self.assertFalse(dp.ME_SHIP_TYPE_RE.match(typ), typ)
+        # school kitchens and senior meal sites ship tagged (since 2026-12-24)
+        for typ, kind in (('EATING - SCHOOL', 'school'), ('MUN - EATING - SCHOOL CATERING', 'school'),
+                          ('EATING - SCHOOL SATELLITE', 'school'), ('SR CITIZEN MEALS', 'senior'),
+                          ('MUN - SR CITIZEN MEALS', 'senior'), ('EATING PLACE - MOBILE', ''),
+                          ('CORRECTIONAL FACILITY', ''), ('YOUTH CAMP - FOOD SERVICE', '')):
+            self.assertEqual(dp._me_type_kind(typ), kind, typ)
         # a row count that disagrees with the printed count raises
         page = _load('maine', 'results_2026-10-22.html').replace('29 inspections found', '30 inspections found')
         with self.assertRaises(RuntimeError):
@@ -87,6 +93,12 @@ class MaineTest(unittest.TestCase):
 
 
 class VermontTest(unittest.TestCase):
+    def test_school_licence(self):
+        # a school's kitchen ships tagged as a school since 2026-12-24
+        self.assertTrue(dp.VT_SCHOOL_LICENSE_RE.search('2494 - School License'))
+        self.assertFalse(dp.VT_SCHOOL_LICENSE_RE.search('14002 - Caterer - Home License'))
+        self.assertFalse(dp.VT_SHIP_LICENSE_RE.search('2494 - School License'))
+
     def test_result_rows_with_past_inspections(self):
         rows = dp._vt_rows(_load('vermont', 'results_page1.html'))
         self.assertEqual(len(rows), 15)
