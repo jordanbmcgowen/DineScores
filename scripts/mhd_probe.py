@@ -313,6 +313,73 @@ def probe_terms(session, slug, terms, purposes, days, end_offset):
     return out
 
 
+FIND_FIELDS = ('establishmentName', 'addressLine1', 'city', 'zip', 'inspectionDate', 'purpose',
+               'programName', 'permitType', 'inspectionType', 'score', 'inspectionID')
+
+
+def probe_find(session, slug, terms, since, purpose=''):
+    """Which permits a name, street or ZIP search finds, a calendar year at a
+    time from `since`. A window longer than a day answers one row per permit
+    (its latest inspection in the window), so each year's rows are the
+    permits inspected that year with their newest visit; a year at the cap
+    is marked. Business names and addresses only."""
+    out = {'slug': slug, 'find': {}}
+    start = datetime.strptime(since, '%Y-%m-%d')
+    today = datetime.now()
+    for term in terms:
+        years = {}
+        y = start
+        while y <= today:
+            end = min(datetime(y.year, 12, 31), today)
+            rng = f"{y:%Y-%m-%d} to {end:%Y-%m-%d}"
+            rows = dp._mhd_search_all_pages(session, dp._mhd_path(slug, {}), rng,
+                                            search_str='' if term == '*' else term,
+                                            purpose=purpose, label=slug)
+            if rows is None:
+                years[str(y.year)] = None
+            else:
+                keep = [{k: r.get(k) for k in FIND_FIELDS} for r in rows]
+                years[str(y.year)] = {'rows': keep, 'capped': len(rows) >= dp.MHD_QUERY_CAP}
+                out.setdefault('_raw', {}).setdefault(term, []).extend(rows)
+                print(f"{slug} '{term}' {y.year}: {len(rows)} rows"
+                      + (' (CAPPED)' if len(rows) >= dp.MHD_QUERY_CAP else ''), flush=True)
+                for r in keep[:60]:
+                    print(f"    {r.get('inspectionDate')} | {r.get('establishmentName')} | "
+                          f"{r.get('addressLine1')} | {r.get('city')} | {r.get('programName')} | "
+                          f"{r.get('permitType')} | {r.get('purpose')}", flush=True)
+            time.sleep(dp.MHD_DELAY)
+            if dp._MHD_PORTAL_BLOCKED:
+                out['find'][term] = years
+                return out
+            y = datetime(y.year + 1, 1, 1)
+        out['find'][term] = years
+    return out
+
+
+def probe_find_details(session, res, want, keep_lines):
+    """Detail pages of found rows: every row a named search found first, then
+    rows spread over a '*' search, `want` in all; with the page's placard."""
+    raw = res.pop('_raw', {})
+    named = [r for t, rows in raw.items() if t != '*' for r in rows]
+    spread = raw.get('*') or []
+    rest = max(0, want - len(named))
+    if spread and rest:
+        step = max(1, len(spread) // rest)
+        spread = spread[::step][:rest]
+    else:
+        spread = []
+    picked = (named + spread)[:want]
+    res['details'] = probe_details(session, res['slug'], picked, len(picked), keep_lines)
+    for d, r in zip(res['details'], picked):
+        d['name'] = str(r.get('establishmentName') or '')[:80]
+        d['placard'] = dp._MHD_PAGE_PLACARDS.get(str(r.get('inspectionID')))
+        print(f"  detail {d.get('date')} {d['name']} | {d.get('purpose')} | placard {d['placard']} | "
+              f"lines {d.get('lines')}", flush=True)
+        for line in d.get('sample') or []:
+            print(f"      {line[:300]}", flush=True)
+    return res
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--slugs', required=True, help='comma or space separated portal slugs')
@@ -328,12 +395,27 @@ def main(argv=None):
     ap.add_argument('--terms', default='',
                     help='bucket-mode search terms to measure instead of sampling (space separated)')
     ap.add_argument('--purposes', default='Routine,Follow-Up')
+    ap.add_argument('--find', default='',
+                    help="'|' separated name, street or ZIP searches: which permits each finds, "
+                         "a year at a time from --find-from")
+    ap.add_argument('--find-from', default='2024-01-01')
+    ap.add_argument('--find-purpose', default='', help='the purpose filter of the --find searches')
     ap.add_argument('--row-ids', action='store_true',
                     help="also write every row's [inspectionID, date, purpose] (no names)")
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
     session = dp._mhd_session()
+    if args.find.strip():
+        terms = [t.strip() for t in args.find.split('|') if t.strip()]
+        res = [probe_find(session, slug, terms, args.find_from, args.find_purpose) for slug in slugs]
+        for r in res:
+            if args.details:
+                probe_find_details(session, r, args.details, args.lines)
+            r.pop('_raw', None)
+        with open(args.out, 'w', encoding='utf-8') as f:
+            json.dump(res, f, separators=(",", ":"))
+        return 0
     if args.terms.strip():
         terms = [t for t in args.terms.split() if t]
         purposes = [p for p in args.purposes.split(',')] or ['']
