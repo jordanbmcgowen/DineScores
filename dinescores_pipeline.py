@@ -587,6 +587,7 @@ MHD_OH_CITY_MAP = {
     'Liberty Twp': 'Liberty Township', 'N Canton': 'North Canton', 'Aurora City': 'Aurora',
     'Mt Vernon': 'Mount Vernon', 'Mt Blanchard': 'Mount Blanchard', 'Mc Clure': 'Mcclure',
     'S Bloomfield': 'South Bloomfield', 'N College Hl': 'North College Hill',
+    'Mcconnelsville': 'McConnelsville',
 }
 
 
@@ -1205,6 +1206,13 @@ MHD_METRO_JURISDICTIONS = {
     'oh_madison':           _mhd_oh_district('Madison County OH', 'London'),
     'oh_henry':             _mhd_oh_district('Henry County OH', 'Napoleon'),
     'oh_highland':          _mhd_oh_district('Highland County OH', 'Hillsboro'),
+    # 2026-12-24: both were listed as dead ends (the state's Accela site lists
+    # their licences and attaches no report); a recheck of the portal's empty
+    # tenants found them publishing here. Jackson County: Jackson, Wellston,
+    # Oak Hill (20 food rows in 24 days, 11 of 12 sampled reports with lines);
+    # Morgan County: McConnelsville (9 rows, every sampled report with lines).
+    'jacksoncountyhd':      _mhd_oh_district('Jackson County OH', 'Jackson'),
+    'morgancountyhd':       _mhd_oh_district('Morgan County OH', 'McConnelsville'),
     # West Virginia (see _mhd_wv_district)
     'wv:kanawhacharleston':  _mhd_wv_district('kanawhacharleston', 'Kanawha-Charleston WV', 'Charleston'),
     'wv:cabellhuntington':   _mhd_wv_district('cabellhuntington', 'Cabell-Huntington WV', 'Huntington'),
@@ -1590,6 +1598,72 @@ MHD_METRO_JURISDICTIONS = {
                            'addressLine1': r'(?i)^\W*mobile\b',
                            'establishmentName': MHD_INSTITUTION_NAME_RE},
                'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # Union County NC (Monroe, Indian Trail, Waxhaw, Stallings, Wesley
+    # Chapel; about 250,000 people; 2026-12-24). The county left North
+    # Carolina's statewide site in April 2024 (fetch_north_carolina lists
+    # nothing for it since) and publishes here: the state's official 0-100
+    # score, shipped floored like every North Carolina county's (a 99.5
+    # reads 99, an 89.5 stays a B), on Inspections and Re-Inspections alike
+    # (a re-inspection is a full, scored inspection in North Carolina). A
+    # few rows print the score without its decimal point ('955' for 95.5,
+    # '970' for 97.0: 5 of 91 sampled): 'score_tenths' reads a score over
+    # 100 as tenths, and the official score keeps its half point. A line is
+    # 'NN: S-SSS.SS <the rule's text> (P|Pf|C) <the inspector's words>', the
+    # statewide comment, so 'nc-form' (_ncm_line) ships 'NN: <section>
+    # (<the county's mark>) <what was seen>' through the statewide reader's
+    # _nc_comment, and its tier reader (_ncm_form_tier) takes the county's
+    # mark, else the section's Food Code tier, else the item's (a label
+    # only: the score is the state's). The slug
+    # also carries institutions, child care, schools (building sanitation
+    # forms in demerits), pools and tattoo studios on other programs;
+    # mobile units, pushcarts, their commissaries and limited food service
+    # stands are left out by permit type, as on the statewide source.
+    'ucnc': {'display_name': 'Union County NC', 'default_city': 'Monroe', 'state': 'NC',
+             'score_scale': '100', 'score_tenths': True, 'metro': 'Charlotte',
+             'programs': ['Food Service'], 'inspection_types': ['Food Code 2017'],
+             'tiers': 'nc-form', 'line_rewrite': 'nc-form',
+             'exclude': {'permitType': r'(?i)\bmobile\b|pushcart|commissary|limited food|temporary'},
+             'group': MHD_THURSDAY_GROUP},
+    # Lenawee County MI (Adrian, Tecumseh, Blissfield, Hudson; about 100,000
+    # people; 2026-12-24): empty on 2026-11-22, 23 food rows in the thirty
+    # days to 2026-12-23. No score. A line is 'NN: S-SSS.SS (paragraphs)
+    # <the inspector's words> Corrective Actions: <what was done or is to be
+    # done>' on the 2009 / 2013 FDA form's numbers (08 the hand sink, 13
+    # separation, 53 premises), so Taney County's tier reader fits: the Food
+    # Code's tier for the section, else the 2013 item's usual tier, each
+    # item once. Nine of twelve sampled routine reports cite nothing
+    # ('clean_share_max' watches that). Routine visits only; a kitchen
+    # licensed under a charity's 501(c)(3) status, mobile and temporary
+    # units go by permit type.
+    'lenawee-mi': {'display_name': 'Lenawee County MI', 'default_city': 'Adrian', 'state': 'MI',
+                   'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                   'tiers': 'mo13-form', 'purpose_allow': ['Routine'],
+                   'exclude': {'permitType': r'(?i)501c|charitable|temporary|seasonal|\bmobile\b|transitory|vending'},
+                   'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # South Plains Public Health District TX (Lamesa, Seminole, Brownfield;
+    # 2026-12-24): started publishing 2026-11-30, 12 routine rows in its
+    # first month. The score is the Texas form's demerit total (0-20
+    # sampled), shipped as 100 - demerits like Smith County's, and a line is
+    # 'NN: <the inspector's words or the item's title>' on the Texas form's
+    # 47 items, which give the tier.
+    'tx_southplains': {'display_name': 'South Plains TX', 'default_city': 'Lamesa', 'state': 'TX',
+                       'score_scale': 'tx-demerit', 'metro': '', 'programs': ['RETAIL FOOD'],
+                       'tiers': 'tx-form', 'purpose_allow': ['Routine'],
+                       'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending'},
+                       'group': MHD_THURSDAY_GROUP},
+    # Ledge Light Health District CT (New London, Groton, Waterford, East
+    # Lyme, Old Lyme, Stonington, Ledyard; about 150,000 people;
+    # 2026-12-24): empty on 2026-11-22, a handful of rows a month so far.
+    # Chatham Health District's shape: no score (0 on every row), 'NN:
+    # S-SSS.SS (paragraph) <the inspector's words>' with no advice, the Food
+    # Code's tier for the section. Routine visits; charitable feeding sites
+    # go by permit type; 'Groton (City)' is Groton.
+    'llcthd': {'display_name': 'Ledge Light Health District CT', 'default_city': 'New London', 'state': 'CT',
+               'score_scale': 'none', 'metro': '', 'programs': ['Retail Food'],
+               'tiers': 'wv-form', 'purpose_allow': ['Routine'],
+               'exclude': {'permitType': r'(?i)charitable|temporary|seasonal|\bmobile\b|vending|itinerant'},
+               'city_map': {'Groton (City)': 'Groton', 'Groton (Town)': 'Groton'},
+               'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1674,6 +1748,11 @@ MHD_METRO_SLUG_GROUPS = {
     'jaspernewtontx': ['tx_jaspernewton'],
     'henrycountyil': ['henry-stark'],
     'navajocountyaz': ['navajo'],
+    # 2026-12-24
+    'unioncountync': ['ucnc'],
+    'lenaweemi': ['lenawee-mi'],
+    'southplainstx': ['tx_southplains'],
+    'ledgelightct': ['llcthd'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -11376,6 +11455,60 @@ def _ut_line(text):
     return f'{m.group(1)}: {words}' if words else text
 
 
+NCM_LINE_RE = re.compile(r'^\s*(\d{1,2})\s*:\s*(.*)$', re.S)
+NCM_TIER_MARKS = {'priority': 'P', 'priority_foundation': 'Pf', 'core': 'C'}
+# the mark _ncm_line prints: a bracket of its own after the section, whose
+# paragraph is printed glued to it ('2-102.12(A)'), so the two never mix
+NCM_STATED_RE = re.compile(r'^\s*\d{1,2}\s*:\s*(?:\d-\d{3}\.\d{2,3}(?:\([A-Za-z0-9]{1,2}\))*\s+)?'
+                           r'\((P|Pf|C)\)(?=\s|$)')
+
+
+def _ncm_line(text):
+    """One North Carolina observation from a portal tenant (Union County)
+    as it ships: 'NN: <section> (<the county's P / Pf / C>) <what the
+    inspector saw>', the statewide reader's reading of the comment
+    (_nc_comment: the rule's text and contacts cut; the county's tier mark,
+    printed after the rule, moves up beside the section). With nothing seen,
+    the pest and sewage items ship in the registered wording, any other item
+    its instructions, else the form's title."""
+    m = NCM_LINE_RE.match(text or '')
+    if not m:
+        return text
+    item = int(m.group(1))
+    seen, imperatives, notes, tiers, sections = _nc_comment(m.group(2))
+    head = ''
+    if sections:
+        s = NC_SECTION_RE.match(sections[0])
+        head = f'{s.group(1)}-{s.group(2)}.{s.group(3)}' + (f'({s.group(4).upper()})' if s.group(4) else '')
+    if tiers:
+        head = (head + ' ' if head else '') + f'({NCM_TIER_MARKS[max(tiers, key=_NC_TIER_RANK.get)]})'
+    if seen:
+        words = _nc_join(seen + notes)
+    elif item in NC_ITEM_TITLES:
+        return f'{item}: {NC_ITEM_TITLES[item]}'
+    else:
+        words = _nc_join(imperatives + notes) or BNC_TITLES.get(item, '')
+    if not words:
+        return text
+    return f'{item}: {head} {words}' if head else f'{item}: {words}'
+
+
+def _ncm_form_tier(text):
+    """(tier, basis) of one line _ncm_line wrote: the county's own mark
+    ('stated'), else the Food Code's tier for the section, else the form
+    item's usual tier (West Virginia's reading)."""
+    m = NCM_STATED_RE.match(text or '')
+    if m:
+        return IL_PRINTED_TIERS[m.group(1).upper()], 'stated'
+    return _wv_form_tier(text)
+
+
+def _ncm_form_score(texts):
+    """Each form item once at its most severe line (only for a row the
+    county left unscored: its own score ships otherwise)."""
+    return _form_item_once_score(texts, _ncm_form_tier)
+
+
 # 'tiers' in a jurisdiction's config → the function that reads a line's tier:
 # text -> (tier, basis) or (None, None).
 MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form': _oh_form_tier,
@@ -11384,17 +11517,33 @@ MHD_TIER_READERS = {'colorado': _co_tier, 'tx-form': _tx_form_tier, 'ohio-form':
                     'fda13-items': _fda13_item_tier,
                     # the California form where the county publishes no score
                     # (Tehama): the same tiers, and the score from them
-                    'ca-form-items': _ca_form_tier}
+                    'ca-form-items': _ca_form_tier,
+                    # North Carolina's comment as a portal tenant prints it (Union County)
+                    'nc-form': _ncm_form_tier}
 # ... and, for an inspection published without a score, the function that
 # works the score out from its lines (texts -> score or None).
 MHD_FORM_SCORERS = {'tx-form': _tx_form_score, 'ohio-form': _oh_form_score, 'wv-form': _wv_form_score,
                     'il-form': _il_form_score, 'mo13-form': _mo13_form_score,
-                    'fda13-items': _fda13_form_score, 'ca-form-items': _ca_form_score}
+                    'fda13-items': _fda13_form_score, 'ca-form-items': _ca_form_score,
+                    'nc-form': _ncm_form_score}
 # 'line_rewrite' in a config → the function that turns an observation line
 # into the line that ships (text -> text), applied before everything else.
+def _mhd_tenths(rec):
+    """A portal row whose score lost its decimal point ('955' for 95.5,
+    '970' for 97.0: Union County NC) with the score read as tenths."""
+    try:
+        score = float(str(rec.get('score')))
+    except (TypeError, ValueError):
+        return rec
+    if 100 < score <= 1000:
+        rec = dict(rec)
+        rec['score'] = score / 10.0
+    return rec
+
+
 MHD_LINE_REWRITERS = {'wv-form': _wv_line, 'wi-form': _wi_line, 'wa-form': _wa_line,
                       'ca-form': _ca_line, 'mo13-form': _mo13_line, 'ut-form': _ut_line,
-                      'hs-form': _hs_line}
+                      'hs-form': _hs_line, 'nc-form': _ncm_line}
 
 
 def _mhd_fetch_details_bulk(path, records, trust_official_score=True, label=None,
@@ -12025,8 +12174,16 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
             if _kinds_only() and not institution_kind(rec.get('establishmentName'), rec.get('permitType'),
                                                       default_state):
                 continue                 # a restaurant: stored already (kinds-only backfill)
+            if config.get('score_tenths'):
+                rec = _mhd_tenths(rec)
             parsed = _parse_mhd_record(rec, path, display_name, default_city,
                                        default_state, score_scale, metro)
+            if parsed and config.get('score_tenths') and parsed.get('original_score') is not None:
+                try:                     # the state's half points stay on the official score
+                    published = round(float(str(rec.get('score'))), 1)
+                    parsed['original_score'] = int(published) if published == int(published) else published
+                except (TypeError, ValueError):
+                    pass
             if parsed and config.get('placard_field'):
                 parsed['_placard'] = str(rec.get(config['placard_field']) or '')
             if parsed and config.get('verdict_field'):
@@ -80053,6 +80210,1017 @@ def fetch_thurston(since_date=None, limit=None):
     return out
 
 
+# ─── BUNCOMBE COUNTY NC (Asheville; report PDFs on the county's Accela site) ──
+# North Carolina's statewide site (fetch_north_carolina) lists nothing for
+# Buncombe County: the county left it, its Tyler site answers 503 for
+# everyone, and since 2025 Environmental Health files every inspection on
+# the county's Accela Citizen Access site (aca-prod.accela.com/BUNCOMBECONC,
+# module EnvHealth; no robots.txt; the county's own "search for inspection
+# scores" link). Found 2026-12-24 by searching the web for the county's
+# current instructions; the site's built-in food facility lookup is empty.
+# One record per permit ('Restaurant Permit', 'Food Stand Permit', 'Meat
+# Market Permit', the school lunchroom, college, elderly nutrition and
+# institutional food service types; BNC_TYPES, the types the statewide
+# reader ships), listed by the search grid's own CSV export (number, name,
+# 'street, unit, TOWN NC zip United States'); each record's attachments are
+# its reports, named by hand ('10/6/26', '012603INSPECT', '02_25_26'), so a
+# file is chosen by the day it was uploaded, never by its name. No date
+# filter: a run exports every type's permits, opens every record (Allegheny
+# County's session class, given this agency's addresses) and downloads the
+# files uploaded in the window.
+# The report is the state's "Food Establishment Inspection Report" (form
+# 10/2021), drawn by the state's software (Microsoft Reporting Services),
+# read by position: Score, the establishment id (the record's own number,
+# which the report must print), the date, the visit kind's check box
+# (Inspection, Re-Inspection; a Visit, Verification, Name or Status Change,
+# Pre-Opening or Education Visit ships nothing), the form's 56 items, each
+# with its IN / OUT / N/A / N/O box, the deduction box ticked (all, half or
+# none of the item's points: BNC_POINTS) and CDI / R / VR marks, and
+# "TOTAL DEDUCTIONS". On the next pages the "Comment Addendum": a
+# temperature table, then "Observations and Corrective Actions", the
+# inspector's words by item number, the number centred on its block (Iowa
+# SAFHER's layout, read by the same helper). The signature block (person in
+# charge, inspector, a phone number), the permittee and the telephone are
+# never read. A report is read only when its id is the record's, the grid
+# reads (BNC_MIN_MARKS), the deductions ticked add up to TOTAL DEDUCTIONS
+# and the score is 100 less that total; else it is logged by its reason,
+# never held (it reads the same next week). About one file in four is a
+# picture of a paper report (a scan, or a "Print To PDF" of one), a letter
+# or another document, and every report filed before about March 2025 is a
+# scan: those have no text and ship nothing, so such a visit is missing
+# here. A file that does not download holds its day. Runs on Thursdays.
+# The score is the state's, shipped floored like every North Carolina
+# county's (an 89.5 stays a B); a line is what the inspector saw for one
+# item (the statewide reader's _nc_line: citation, rule text and tier mark
+# cut), its tier a label only; an item marked OUT with no words ships its
+# title; words under an item the grid does not mark OUT ship as an
+# inspector's note; the temperatures ship as one note that is never
+# counted. The place is the permit list's name and address (the report's
+# own header wraps), the town one of the county's (BNC_TOWNS; 'BUNCOMBE' or
+# a slip takes the ZIP's town). Re-inspections are full, scored inspections
+# in North Carolina and ship graded.
+BNC_GROUP = 'Buncombe County NC'
+BNC_SOURCE = 'Buncombe County Environmental Health'
+BNC_BASE = ACHD_ORIGIN + '/BUNCOMBECONC/'
+BNC_SEARCH = BNC_BASE + 'Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth'
+BNC_ATTACH = (BNC_BASE + 'FileUpload/AttachmentsList.aspx?iframeid=ctl00_PlaceHolderMain_attachmentEdit'
+              '&module=EnvHealth&isInConfirm=False&isdetail=True&isaccountmanager=False&isAdmin=False'
+              '&isPeopleDocument=&agencyCode=BUNCOMBECONC&isForConditionDocument=N')
+# (Accela record type, the type as it ships, the kind of kitchen)
+BNC_TYPES = (
+    ('EnvHealth/Food Retail/Restaurant/Permit', 'Restaurant', ''),
+    ('EnvHealth/Food Retail/Food Stand/Permit', 'Food Stand', ''),
+    ('EnvHealth/Food Retail/Meat Market/Permit', 'Meat Market', ''),
+    ('EnvHealth/Institutions/Public School Lunchrooms/Permit', 'Public School Lunchroom', 'school'),
+    ('EnvHealth/Institutions/Private School Lunchroom/Permit', 'Private School Lunchroom', 'school'),
+    ('EnvHealth/Institutions/Educational Food Service/Permit', 'Education Food Service', ''),
+    ('EnvHealth/Food Retail/Elderly Nutrition Prep/Permit', 'Elderly Nutrition', 'senior'),
+    ('EnvHealth/Food Retail/Elderly Nutrition Catered/Permit', 'Elderly Nutrition', 'senior'),
+    ('EnvHealth/Institutions/Institutional Food Service/NA', 'Institutional Food Service', 'care'),
+)
+BNC_INSTITUTION_TYPES = frozenset({'Public School Lunchroom', 'Private School Lunchroom', 'Education Food Service',
+                                   'Elderly Nutrition', 'Institutional Food Service'})
+BNC_HISTORY_START = '2025-03-01'      # reports filed before about then are scans
+BNC_REREAD_DAYS = 30                  # by the day a file was uploaded
+BNC_TEST_WINDOW_DAYS = 21
+BNC_DATE_SLACK_DAYS = 45              # a report is uploaded up to a month after its visit
+BNC_WORKERS = int(os.environ.get('BNC_WORKERS', '4'))
+BNC_PDF_TRIES = 3
+BNC_MIN_RECORDS = 900                 # 1,279 on 2026-12-24 (955 restaurants)
+BNC_MIN_MARKS = 50                    # of the form's 56 items, with exactly one status box ticked
+BNC_UNREAD_ERROR_MIN = 20
+BNC_OUTAGE_MIN = 12                   # records in a row not answered: the site is down
+BNC_SKIP_FILE_RE = re.compile(r'letter|\.(?:jpe?g|png|gif|docx?|xlsx?|msg|txt)\s*$', re.I)
+BNC_ADDRESS_RE = re.compile(r"^(.*?),\s*([A-Za-z .'-]+?),?(?:\s+NC)?\s+(\d{5})(?:-\d{4})?\s*(?:United States)?\s*$")
+BNC_TOWNS = ('Asheville', 'Arden', 'Black Mountain', 'Weaverville', 'Candler', 'Swannanoa', 'Fairview',
+             'Fletcher', 'Leicester', 'Barnardsville', 'Woodfin', 'Montreat', 'Alexander', 'Enka',
+             'Skyland', 'Biltmore Forest', 'Ridgecrest')
+BNC_ZIP_TOWNS = {'28701': 'Alexander', '28704': 'Arden', '28709': 'Barnardsville', '28711': 'Black Mountain',
+                 '28715': 'Candler', '28728': 'Enka', '28730': 'Fairview', '28732': 'Fletcher',
+                 '28748': 'Leicester', '28757': 'Montreat', '28770': 'Ridgecrest', '28776': 'Skyland',
+                 '28778': 'Swannanoa', '28787': 'Weaverville'}
+BNC_TOWN_CUTOFF = 0.84
+BNC_KINDS = ('Inspection', 'Re-Inspection', 'Visit', 'Verification', 'Name Change', 'Status Change',
+             'Pre-Opening Visit', 'Education Visit', 'Other')
+BNC_GRADED_KINDS = frozenset({'Inspection', 'Re-Inspection'})
+# the form's two columns of items: the right one sits BNC_SIDE_DX further right
+BNC_SIDE_DX = 231.8
+BNC_ITEM_X = (66.0, 74.5)
+BNC_STATUS_X = ((78.5, 'IN'), (92.1, 'OUT'), (104.3, 'NA'), (117.0, 'NO'))
+BNC_DEDUCT_X = ((209.0, 1.0), (221.3, 0.5), (233.5, 0.0))
+BNC_FLAG_X = ((250.0, 'cdi'), (266.0, 'repeat'), (282.0, 'vr'))
+BNC_BOX_TOL = 4.0
+BNC_ROW_TOL = 9.0                     # a box sits within this of its item's number
+# each item's points (the form's "OUT" column; half of them is the middle box)
+BNC_POINTS = dict(zip(range(1, 57), (
+    1, 1, 2, 3, 1, 1, 1, 4, 4, 2, 2, 2, 2, 2, 3, 3, 2, 3, 3, 3, 3, 3, 3, 3, 1, 3, 1, 2, 2,
+    1, 2, 2, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1)))
+BNC_TITLES = dict(zip(range(1, 57), (
+    'PIC present, demonstrates knowledge, & performs duties',
+    'Certified Food Protection Manager',
+    'Management, food & conditional employee; knowledge, responsibilities & reporting',
+    'Proper use of reporting, restriction & exclusion',
+    'Procedures for responding to vomiting & diarrheal events',
+    'Proper eating, tasting, drinking, or tobacco use',
+    'No discharge from eyes, nose, and mouth',
+    'Hands clean & properly washed',
+    'No bare hand contact with RTE foods or a pre-approved alternate procedure properly allowed',
+    'Handwashing sinks supplied & accessible',
+    'Food obtained from approved source',
+    'Food received at proper temperature',
+    'Food in good condition, safe & unadulterated',
+    'Required records available: shellstock tags, parasite destruction',
+    'Food separated & protected',
+    'Food-contact surfaces: cleaned & sanitized',
+    'Proper disposition of returned, previously served, reconditioned, & unsafe food',
+    'Proper cooking time & temperatures',
+    'Proper reheating procedures for hot holding',
+    'Proper cooling time & temperatures',
+    'Proper hot holding temperatures',
+    'Proper cold holding temperatures',
+    'Proper date marking & disposition',
+    'Time as a public health control: procedures & records',
+    'Consumer advisory provided for raw or undercooked foods',
+    'Pasteurized foods used; prohibited foods not offered',
+    'Food additives: approved & properly used',
+    'Toxic substances properly identified, stored, & used',
+    'Compliance with variance, specialized process, reduced oxygen packaging criteria or HACCP plan',
+    'Pasteurized eggs used where required',
+    'Water and ice from approved source',
+    'Variance obtained for specialized processing methods',
+    'Proper cooling methods used; adequate equipment for temperature control',
+    'Plant food properly cooked for hot holding',
+    'Approved thawing methods used',
+    'Thermometers provided & accurate',
+    'Food properly labeled; original container',
+    'Insects & rodents not present; no unauthorized animals',
+    'Contamination prevented during food preparation, storage & display',
+    'Personal cleanliness',
+    'Wiping cloths: properly used & stored',
+    'Washing fruits & vegetables',
+    'In-use utensils: properly stored',
+    'Utensils, equipment & linens: properly stored, dried, & handled',
+    'Single-use & single-service articles: properly stored & used',
+    'Gloves used properly',
+    'Equipment, food & non-food-contact surfaces approved, cleanable, properly designed, constructed & used',
+    'Warewashing facilities: installed, maintained & used; test strips',
+    'Non-food contact surfaces clean',
+    'Hot & cold water available; adequate pressure',
+    'Plumbing installed; proper backflow devices',
+    'Sewage & waste water properly disposed',
+    'Toilet facilities: properly constructed, supplied, & cleaned',
+    'Garbage & refuse properly disposed; facilities maintained',
+    'Physical facilities installed, maintained & clean',
+    'Meets ventilation & lighting requirements; designated areas used')))
+BNC_OBS_HEAD_RE = re.compile(r'^(?:Item|Number|Violations cited in this report must be corrected\b.*)$', re.I)
+BNC_OBS_START_RE = re.compile(r'^Observations and Corrective Actions\b', re.I)
+BNC_TEMPS_START_RE = re.compile(r'^Temperature Observations\b', re.I)
+BNC_END_RE = re.compile(r'^(?:Person in Charge|Regulatory Authority) \(Print\b')
+BNC_END_X = 80.0                      # the signature labels start at the left margin
+BNC_LINE_PITCH = 8.75                 # one line of an observation below the next
+# the table's last row is the inspector's general remarks, labelled in the item column
+BNC_NOTES_LABEL_RE = re.compile(r'^Additional(?:\s+Notes)?$', re.I)
+BNC_NOTES_ITEM = '99'
+BNC_FOOT_Y = 40.0                     # the form's footer and page number sit below this
+# the temperature table's three pairs of columns: (item from, temperature from)
+BNC_TEMP_COLS = ((0.0, 175.0), (228.0, 340.0), (392.0, 504.0))
+BNC_TEMP_END = 575.0
+BNC_TEMP_NAME_REACH = 14.0            # a line of a name sits within this of its temperature
+BNC_REPEAT_SAID_RE = re.compile(r'\brepeat\b', re.I)
+# a section typed straight onto its title ('3-305.11Food Storage')
+BNC_GLUED_CITE_RE = re.compile(r'(\d-\d{3}\.\d{2,3})(?=[A-Z][a-z])')
+# the tier typed as a sentence or clause of its own ('... foods. Core. Observed', '; p; Observed')
+BNC_TIER_SENT_RE = re.compile(r'(?:^|(?<=[.;\d]))\s*(Priority Foundation|Priority|Core|Pf|P|C)\s*[.;]\s+', re.I)
+# the inspector's own shorthand for the grid's boxes, alone in a sentence: R, VR, 'R, VR'
+BNC_BARE_MARK_RE = re.compile(r'(?:(?<=[.!?])|^)\s*(?:R|VR)(?:\s*[,/&]\s*(?:R|VR))*\s*\.?(?=\s|$)')
+# who led or watched the inspection (the remark names people) and the
+# state's grade card rule, pasted whole: never shipped
+BNC_REMARK_DROP_RE = re.compile(
+    r'\b(?:inspection|visit)\b[^.]*\b(?:led|done|conducted|performed|observed|accompanied|supervis\w*|guidance|'
+    r'train\w*|shadow\w*)\b|\bREHS\b|\bEHSI?\b\s+[A-Z][a-z]+|\bgrade cards?\b', re.I)
+BNC_NOTE_LABEL_RE = re.compile(r'^[\s*]*General Comments?\s*[:.-]+\s*', re.I)
+
+
+class _BncUnread(RuntimeError):
+    """A file that is not a report the reader can use; .scan marks a file
+    with no report text (a picture of a paper report, or another document)."""
+
+    def __init__(self, why, scan=False):
+        super().__init__(why)
+        self.scan = scan
+
+
+def _bnc_session(record_type=None):
+    return _AchdSession(base=BNC_BASE, search=BNC_SEARCH, record_type=record_type or BNC_TYPES[0][0],
+                        attach=BNC_ATTACH)
+
+
+def _bnc_text(t):
+    return _floyd_text(str(t or '').replace('\xa0', ' '))
+
+
+def _bnc_raw(t):
+    """A piece of a line as drawn, its own leading and trailing spaces kept."""
+    return re.sub(r'\\(?:\r\n|\r|\n)', '', str(t or '').replace('\xa0', ' ')).replace('\\', '')
+
+
+def _bnc_side(x):
+    return 1 if x > 290.0 else 0
+
+
+def _bnc_col(x, cols):
+    """The value of the column a box at relative x belongs to, or None."""
+    for cx, value in cols:
+        if abs(x - cx) <= BNC_BOX_TOL:
+            return value
+    return None
+
+
+def _bnc_grid(tokens):
+    """{item: {'status': set, 'deduct': [factors], 'flags': set}} of page 1."""
+    numbers = {}
+    for y, x, _b, t in tokens:
+        t = t.strip()
+        rel = x - BNC_SIDE_DX * _bnc_side(x)
+        if re.fullmatch(r'\d{1,2}', t) and BNC_ITEM_X[0] <= rel <= BNC_ITEM_X[1] and 1 <= int(t) <= 56:
+            numbers.setdefault(int(t), (y, _bnc_side(x)))
+    grid = {n: {'status': set(), 'deduct': [], 'flags': set()} for n in numbers}
+    for y, x, _b, t in tokens:
+        t = t.strip()
+        if t not in ('ý', 'X', 'x'):
+            continue
+        side = _bnc_side(x)
+        near = [(abs(y - ny), n) for n, (ny, ns) in numbers.items() if ns == side and abs(y - ny) <= BNC_ROW_TOL]
+        if not near:
+            continue
+        item = min(near)[1]
+        rel = x - BNC_SIDE_DX * side
+        if t == 'ý':
+            status = _bnc_col(rel, BNC_STATUS_X)
+            factor = _bnc_col(rel, BNC_DEDUCT_X)
+            if status:
+                grid[item]['status'].add(status)
+            elif factor is not None:
+                grid[item]['deduct'].append(factor)
+        else:
+            flag = _bnc_col(rel, BNC_FLAG_X)
+            if flag:
+                grid[item]['flags'].add(flag)
+    return grid
+
+
+def _bnc_kind(pages):
+    """The visit kind whose box is ticked ('' when none reads)."""
+    for pg in reversed(pages[:2]):
+        tokens = [(y, x, _bnc_text(t)) for row in pg for (y, x, _b, t) in row]
+        ticked = []
+        for y, x, t in tokens:
+            if t not in BNC_KINDS:
+                continue
+            marks = [(abs(my - y), mt) for my, mx, mt in tokens
+                     if mt in ('ý', 'o') and abs(my - y) <= 5.0 and 6.0 <= x - mx <= 15.0]
+            if marks and min(marks)[1] == 'ý':
+                ticked.append(t)
+        if ticked:
+            return ticked[0] if len(set(ticked)) == 1 else ''
+    return ''
+
+
+def _bnc_temps(rows):
+    """['Sausage (hot holding cabinet) 138 F', ...] of the temperature
+    table's rows [(y, [(x, text)])]: three pairs of columns; a long item's
+    name wraps over two or three lines with its temperature beside their
+    middle, so each line of a name joins the temperature nearest to it."""
+    out = []
+    for k, (item_from, temp_from) in enumerate(BNC_TEMP_COLS):
+        upto = BNC_TEMP_COLS[k + 1][0] if k + 1 < len(BNC_TEMP_COLS) else BNC_TEMP_END
+        names, temps = [], []
+        for y, toks in rows:
+            for x, t in toks:
+                if not item_from <= x < upto or re.match(r'^(?:Item/Location|Temp)$', t, re.I):
+                    continue
+                if x >= temp_from:
+                    if re.search(r'\d', t):
+                        temps.append((y, t))
+                else:
+                    names.append((y, x, t))
+        words = {i: [] for i in range(len(temps))}
+        for y, x, t in names:
+            near = sorted((abs(ty - y), i) for i, (ty, _tt) in enumerate(temps))
+            if near and near[0][0] <= BNC_TEMP_NAME_REACH:
+                words[near[0][1]].append((-y, x, t))
+        for i, (_ty, temp) in enumerate(temps):
+            name = ' '.join(' '.join(t for _y, _x, t in sorted(words[i])).split())
+            temp = ' '.join(re.sub(r'\s*°\s*F?\s*$|\s*F\s*$', '', temp, flags=re.I).split())
+            if name and temp:
+                unit = ' F' if re.fullmatch(r'[-<>\d./ ]+', temp) else ''     # '50ppm' is a sanitizer reading
+                out.append(f'{_dfw_hole_title(name) if name.isupper() else name} {temp}{unit}')
+    return out
+
+
+def _bnc_report(pdf=None, pages=None):
+    """One report as {'id', 'date' ('' when its Date box is empty), 'timed',
+    'kind', 'score', 'total', 'grid', 'blocks': [(item, text)], 'remarks',
+    'temps'}. RAISES _BncUnread. `pages`: the PDF reader's rows (tests)."""
+    if pages is None:
+        try:
+            pages = _oc_pdf_text_rows(pdf)
+        except Exception:
+            pages = []
+    if not pages or not any(t.strip() for row in pages[0] for (_y, _x, _b, t) in row):
+        raise _BncUnread('a picture of a report or another document (no text)', scan=True)
+    first = [(y, x, b, _bnc_text(t)) for row in pages[0] for (y, x, b, t) in row if t.strip()]
+    if not any(t.startswith('Food Establishment Inspection Report') for _y, _x, _b, t in first):
+        raise _BncUnread('a picture of a report or another document (no text)', scan=True)
+    second = [(y, x, b, _bnc_text(t)) for row in pages[1] for (y, x, b, t) in row if t.strip()] if len(pages) > 1 else []
+
+    def after(label, pattern):
+        for page in (first, second):
+            for y, x, _b, t in page:
+                if t.startswith(label):
+                    found = sorted((tx, tt) for ty, tx, _tb, tt in page
+                                   if abs(ty - y) <= 3.0 and tx > x and re.fullmatch(pattern, tt))
+                    if found:
+                        return found[0][1]
+        return ''
+    score = after('Score:', r'\d{1,3}(?:\.\d+)?')
+    total = after('TOTAL DEDUCTIONS:', r'\d{1,3}(?:\.\d+)?')
+    day = after('Date:', r'\d{1,2}/\d{1,2}/\d{4}')
+    est = next((t for _y, _x, _b, t in first if re.fullmatch(r'\d{9,12}', t)), '')
+    if not score or not total:
+        raise _BncUnread('no score or total on the form')
+    try:
+        date = datetime.strptime(day, '%m/%d/%Y').strftime('%Y-%m-%d')
+    except ValueError:
+        date = ''                       # an empty Date box: the caller dates the visit by its file
+    timed = bool(after('Time In:', r'\d{1,2}:\d{2}\s*[AP]M'))
+    grid = _bnc_grid(first)
+    if len(grid) < 56:                  # the older layout runs the grid's last rows onto page 2
+        for n, g in _bnc_grid(second).items():
+            grid.setdefault(n, g)
+    marked = sum(1 for g in grid.values() if len(g['status']) == 1)
+    if len(grid) != 56 or marked < BNC_MIN_MARKS or any(len(g['status']) > 1 or len(g['deduct']) > 1
+                                                       for g in grid.values()):
+        raise _BncUnread('the grid of items does not read')
+    taken = sum(BNC_POINTS[n] * g['deduct'][0] for n, g in grid.items() if g['deduct'])
+    score, total = float(score), float(total)
+    if abs(taken - total) > 0.01:
+        raise _BncUnread('the deductions ticked are not the total printed')
+    if abs(100.0 - total - score) > 0.01:
+        raise _BncUnread('the score is not 100 less the deductions')
+    blocks, temps, mode = [], [], None
+    temp_rows, pending = [], []
+    for pg in pages[1:]:
+        obs = []
+        for row in pg:
+            toks = sorted((x, _bnc_text(t)) for (_y, x, _b, t) in row if t.strip())
+            toks = [(x, t) for x, t in toks if t]
+            if not toks or row[0][0] < BNC_FOOT_Y:
+                continue
+            y = row[0][0]
+            line = ' '.join(t for _x, t in toks)
+            if toks[0][0] < BNC_END_X and BNC_END_RE.match(line):
+                mode = 'stop'
+            if mode == 'stop':
+                break
+            if BNC_TEMPS_START_RE.match(line):
+                mode = 'temps'
+                continue
+            if BNC_OBS_START_RE.match(line):
+                mode = 'obs'
+                continue
+            if mode == 'temps':
+                temp_rows.append((y, toks))
+            elif mode == 'obs':
+                if BNC_OBS_HEAD_RE.match(line):
+                    continue
+                margin = ' '.join(t for x, t in toks if x < 125.0)
+                item = margin if re.fullmatch(r'\d{1,2}', margin) else (
+                    BNC_NOTES_ITEM if BNC_NOTES_LABEL_RE.match(margin) else '')
+                # the pieces of a line carry their own spaces ('(A)(', '2', ') Maintain');
+                # the 2025 layout draws a cell's third line over its second:
+                # a piece that starts back at the line's left edge is the next line
+                pieces = [(x, _bnc_raw(t)) for (_y, x, _b, t) in sorted(row, key=lambda c: c[1]) if x >= 125.0]
+                texts = []
+                for k, (x, t) in enumerate(pieces):
+                    if k and abs(x - pieces[0][0]) <= 2.5:
+                        texts.append('')
+                    if not texts:
+                        texts.append('')
+                    texts[-1] += t
+                for k, text in enumerate(texts or ['']):
+                    obs.append((y - BNC_LINE_PITCH * k, {'item': item if not k else '', 'text': ' '.join(text.split())}))
+        if mode == 'stop' and not obs:
+            break
+        try:
+            grouped = _sfh_rows(obs)
+        except _SfhUnread as e:
+            raise _BncUnread(str(e))
+        for what, lines in grouped:
+            words = ' '.join(c['text'] for _y, c in lines if c['text'])
+            if what == 'continued':
+                if blocks and words:
+                    blocks[-1] = (blocks[-1][0], (blocks[-1][1] + ' ' + words).strip())
+                elif words:
+                    pending.append(words)
+            else:
+                item = next(int(c['item']) for _y, c in lines if c['item'])
+                blocks.append((item, words))
+        if mode == 'stop':
+            break
+    if pending:
+        raise _BncUnread('observation text under no item')
+    remarks = [w for n, w in blocks if n == int(BNC_NOTES_ITEM) and w]
+    blocks = [(n, w) for n, w in blocks if n != int(BNC_NOTES_ITEM)]
+    if any(not 1 <= n <= 56 for n, _w in blocks):
+        raise _BncUnread('an observation under an item the form does not have')
+    return {'id': est, 'date': date, 'timed': timed, 'kind': _bnc_kind(pages), 'score': score, 'total': total,
+            'grid': grid, 'blocks': blocks, 'remarks': remarks, 'temps': _bnc_temps(temp_rows)}
+
+
+BNC_NAME_DATE_RE = re.compile(r'(?<!\d)(\d{1,2})[/_.-](\d{1,2})[/_.-](\d{4}|\d{2})(?!\d)')
+
+
+def _bnc_undated(rep, fname, upload_day):
+    """The day of a report whose Date box is empty: the date typed as its
+    file's name when that is on or shortly before the upload day, else the
+    upload day when the visit's times are filled in; '' when neither."""
+    m = BNC_NAME_DATE_RE.search(fname or '')
+    if m:
+        year = m.group(3) if len(m.group(3)) == 4 else '20' + m.group(3)
+        try:
+            day = datetime(int(year), int(m.group(1)), int(m.group(2))).strftime('%Y-%m-%d')
+            floor = (datetime.strptime(upload_day, '%Y-%m-%d') - timedelta(days=BNC_DATE_SLACK_DAYS)).strftime('%Y-%m-%d')
+            if floor <= day <= upload_day:
+                return day
+        except ValueError:
+            pass
+    return upload_day if rep.get('timed') else ''
+
+
+def _bnc_town(town, zip5):
+    """The town a record ships under: one of the county's, a slip read as
+    the town it nearly names, 'BUNCOMBE' or an unknown one as the ZIP's."""
+    t = ' '.join(str(town or '').replace('.', ' ').split()).title()
+    if t in BNC_TOWNS:
+        return t
+    if t and t != 'Buncombe':
+        close = difflib.get_close_matches(t, BNC_TOWNS, n=1, cutoff=BNC_TOWN_CUTOFF)
+        if close:
+            return close[0]
+    return BNC_ZIP_TOWNS.get(zip5) or ('Asheville' if zip5.startswith('288') else '')
+
+
+def _bnc_place(row, type_name, type_kind):
+    """({'name', 'address', 'city', 'zip', 'kind'}, '') of one permit, or
+    (None, why it ships nothing)."""
+    name = ' '.join((row.get('Facility Name') or '').replace('`', "'").split())
+    m = BNC_ADDRESS_RE.match(' '.join((row.get('Address') or '').split()))
+    if not name or not m:
+        return None, 'no name or address'
+    street, _sep, unit = (x.strip() for x in m.group(1).partition(','))
+    zip5 = m.group(3)
+    city = _bnc_town(m.group(2), zip5)
+    if not street or not city:
+        return None, 'no street or town'
+    if scope_name_excluded(DFW_HOLE_NON_RESTAURANT_RE, name):
+        return None, 'micro market by name'
+    if type_name in BNC_INSTITUTION_TYPES and institution_excluded(name):
+        return None, 'jail or shelter kitchen by name'
+    address = _hh_title(street.upper()) + (f' #{unit.upper()}' if unit else '')
+    shown = re.sub(r'^(.*\S)\s*,\s*(the)$', lambda a: f'{a.group(2)} {a.group(1)}', name, flags=re.I)
+    return {'name': _dfw_hole_title(shown.upper() if name.isupper() else shown), 'address': address, 'city': city,
+            'zip': zip5, 'kind': institution_kind(name, '', 'NC') or type_kind}, ''
+
+
+def _bnc_words(text):
+    """An inspector's words as they ship: contact details out, a person
+    they name written as 'staff' (Madison's rule: a name before 'stated',
+    after 'spoke with', after an honorific; roles and foods stay)."""
+    t = BNC_NOTE_LABEL_RE.sub('', ' '.join(str(text or '').split()))
+    return _mdn_unname(_tp_strip_contacts(t)).strip()
+
+
+def _bnc_lines(rep):
+    """(cited lines, notes) of a report: one line per item the grid marks
+    OUT, in the inspector's words (its title when there are none); words
+    under any other item as an inspector's note."""
+    words = {}
+    for item, text in rep['blocks']:
+        words[item] = (words.get(item, '') + ' ' + text).strip()
+    lines, notes = [], []
+    for item in sorted(set(words) | {n for n, g in rep['grid'].items() if 'OUT' in g['status']}):
+        g = rep['grid'][item]
+        typed = words.get(item, '')
+        said = BNC_TIER_SENT_RE.sub(lambda m: f' ({m.group(1)}) ', BNC_GLUED_CITE_RE.sub(r'\1 ', typed))
+        said = re.sub(r'\bCDI\s*[,;]', 'CDI:', said)
+        if 'OUT' in g['status']:
+            line = _nc_line(item, BNC_TITLES[item], said)
+            text = _bnc_words(BNC_BARE_MARK_RE.sub('', line[2])) or BNC_TITLES[item]
+            if ('repeat' in g['flags'] or BNC_REPEAT_SAID_RE.search(typed)) and not BNC_REPEAT_SAID_RE.search(text):
+                text = text.rstrip() + ' Repeat violation.'
+            line[2] = f'{item}: {text}'[:LINE_TEXT_MAX]
+            lines.append(line)
+        elif said:
+            seen, imperatives, extra, _tiers, _sections = _nc_comment(said)
+            notes += note_lines([_bnc_words(_nc_join(seen + extra) or _nc_join(imperatives))])
+    for remark in rep.get('remarks') or []:
+        kept = [s for s in re.split(r'(?<=[.!?])\s+', BNC_NOTE_LABEL_RE.sub('', ' '.join(remark.replace('*', ' ').split())))
+                if s and not BNC_REMARK_DROP_RE.search(s)]
+        notes += note_lines([_wda_clean(' '.join(kept), note=True)[0]])
+    if rep['temps']:
+        notes += note_lines('Temperatures recorded: ' + '; '.join(rep['temps']), tier=NOTE_TIER_ON_CITED)
+    return lines, notes
+
+
+def _bnc_record(rep, place, type_name, number, cap_query):
+    lines, notes = _bnc_lines(rep)
+    tiers = collections_Counter(l[1] for l in lines)
+    score = rep['score']
+    letter = 'A' if score >= 90 else 'B' if score >= 80 else 'C' if score >= 70 else ''
+    return {
+        'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'NC',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': rep['date'], 'original_score': score,
+        'risk_score': int(score),       # floor, as for every North Carolina county: an 89.5 is a B
+        'priority_violations': tiers.get('priority', 0),
+        'priority_foundation_violations': tiers.get('priority_foundation', 0),
+        'core_violations': tiers.get('core', 0), 'total_violations': len(lines),
+        'violations': lines + notes,
+        'inspection_type': type_name if rep['kind'] == 'Inspection' else f"{type_name} ({rep['kind']})",
+        'results': f'Grade {letter}' if letter else '',
+        'source': BNC_SOURCE, 'source_url': BNC_BASE + 'Cap/CapDetail.aspx?' + cap_query,
+        'source_id': f"bnc_{number}_{rep['date'].replace('-', '')}" + ('_re' if rep['kind'] != 'Inspection' else ''),
+        'metro': 'Asheville', 'facility_type': type_name, 'facility_kind': place['kind'] or '',
+    }
+
+
+def _bnc_download(session, page, target):
+    """(the file's bytes, '') of one attachment; (b'', 'other') for a file
+    that is not a PDF. RAISES when the site did not answer with a file."""
+    d = _wash_form(page)
+    d['__EVENTTARGET'], d['__EVENTARGUMENT'] = target, ''
+    r = session._post(session.attach_url, d)
+    if r.status_code == 200 and r.content[:5] == b'%PDF-':
+        return r.content, ''
+    kind = r.headers.get('content-type', '').lower()
+    if r.status_code == 200 and r.content and 'html' not in kind and r.content.lstrip()[:1] != b'<':
+        return b'', 'other'
+    raise RuntimeError(f'attachment HTTP {r.status_code}')
+
+
+def _bnc_roster():
+    """[(record number, type as it ships, kind, the list's row)] of every
+    permit type that ships. RAISES when the restaurant list does not read."""
+    out, seen = [], set()
+    for record_type, type_name, kind in BNC_TYPES:
+        try:
+            rows = _bnc_session(record_type).export()
+        except _AchdBlocked:
+            raise
+        except Exception as e:
+            if type_name == 'Restaurant':
+                raise
+            # a type with one permit opens that permit instead of a list
+            log.info(f"  {BNC_GROUP}: no list for {type_name} permits ({str(e)[:60]})")
+            continue
+        for row in rows:
+            number = (row.get('Record Number') or '').strip()
+            if number and number not in seen:
+                seen.add(number)
+                out.append((number, type_name, kind, row))
+    return out
+
+
+def fetch_buncombe(since_date=None, limit=None):
+    """
+    Fetch Buncombe County's food inspections (Asheville; see the section
+    notes). Window, by the day a report was uploaded: since_date, never
+    later than BNC_REREAD_DAYS ago; test mode BNC_TEST_WINDOW_DAYS; no since
+    and no limit from BNC_HISTORY_START. A backfill chunk ends at its until
+    date.
+    """
+    now = datetime.now()
+    fmt = '%Y-%m-%d'
+    if since_date:
+        start = min(str(since_date)[:10], (now - timedelta(days=BNC_REREAD_DAYS)).strftime(fmt))
+    elif limit:
+        start = (now - timedelta(days=BNC_TEST_WINDOW_DAYS)).strftime(fmt)
+    else:
+        start = BNC_HISTORY_START
+    start = max(start, BNC_HISTORY_START)
+    until = _backfill_until('BNC') or '9999-12-31'
+    last = '9999-12-31'
+    if until < '9999':
+        last = (datetime.strptime(until, fmt) + timedelta(days=BNC_DATE_SLACK_DAYS)).strftime(fmt)
+    try:
+        roster = _bnc_roster()
+    except _AchdBlocked as e:
+        _hold_window_start(BNC_SOURCE, start, counted=False, key='list')
+        _set_group_status(BNC_GROUP, 'blocked', f'the site refused the permit list ({e})')
+        return []
+    if len(roster) < BNC_MIN_RECORDS:
+        raise RuntimeError(f"{BNC_GROUP}: the permit lists have {len(roster)} rows")
+    todo, listed = [], collections_Counter()
+    for number, type_name, kind, row in roster:
+        place, why = _bnc_place(row, type_name, kind)
+        if place is None:
+            listed[why] += 1
+        elif _kinds_only() and not place['kind']:
+            listed['not a school, hospital or care kitchen (kitchens only)'] += 1
+        else:
+            todo.append((number, type_name, place))
+    todo.sort(key=lambda t: t[0])
+    if limit:
+        step = max(1, len(todo) // max(5, min(limit, 40)))
+        todo = todo[::step][:max(5, min(limit, 40))]
+
+    local, blocked, streak = threading.local(), [], [0]
+
+    def read_permit(item):
+        number = item[0]
+        if blocked:
+            return item, None, 'blocked'
+        if _past_deadline():
+            return item, None, 'deadline'
+        if streak[0] >= BNC_OUTAGE_MIN:
+            return item, None, 'outage'
+        got, why = None, ''
+        for _ in range(2):
+            try:
+                if getattr(local, 's', None) is None:
+                    local.s = _bnc_session()
+                got = local.s.record(number, start)
+                break
+            except _AchdBlocked as e:
+                blocked.append(str(e))
+                return item, None, 'blocked'
+            except Exception as e:
+                local.s, why = None, type(e).__name__
+                time.sleep(5)
+        if got is None:
+            streak[0] += 1
+            return item, None, why
+        streak[0] = 0
+        query, files = got
+        reports, lost, bad = {}, [], collections_Counter()
+        wanted = {}
+        for fname, _cell, day, page, target in files:
+            if day and start <= day <= last and not BNC_SKIP_FILE_RE.search(fname):
+                wanted[(fname, day)] = (day, fname, page, target)
+        for day, fname, page, target in sorted(wanted.values()):
+            data, other = b'', ''
+            for attempt in range(BNC_PDF_TRIES):
+                if blocked or _past_deadline():
+                    break
+                try:
+                    if attempt:
+                        time.sleep(3)
+                        _q, again = local.s.record(number, start)
+                        hit = [f for f in again if f[0] == fname and f[2] == day]
+                        if hit:
+                            page, target = hit[0][3], hit[0][4]
+                    data, other = _bnc_download(local.s, page, target)
+                except _AchdBlocked as e:
+                    blocked.append(str(e))
+                    break
+                except Exception:
+                    local.s, data = _bnc_session(), b''
+                if data or other:
+                    break
+            if other:
+                bad['not a report: a file that is not a PDF'] += 1
+                continue
+            if not data:
+                lost.append((day, f'{number}:{fname}'))
+                continue
+            try:
+                rep = _bnc_report(data)
+            except _BncUnread as e:
+                bad[('not a report: ' if e.scan else 'unread: ') + str(e)] += 1
+                continue
+            if not rep['date']:
+                rep['date'] = _bnc_undated(rep, fname, day)
+            if not rep['date']:
+                bad['unread: no date on the form'] += 1
+            elif rep['id'] and rep['id'] != number:
+                bad["unread: another permit's report"] += 1
+            elif rep['kind'] not in BNC_GRADED_KINDS:
+                bad[f"not an inspection ({rep['kind'] or 'no kind ticked'})"] += 1
+            elif BNC_HISTORY_START <= rep['date'] <= until and rep['date'] <= day:
+                # a report uploaded twice ships once
+                reports[(rep['date'], rep['kind'], rep['score'])] = rep
+            else:
+                bad['dated outside the window' if rep['date'] <= day else 'unread: dated after its upload'] += 1
+        return item, (query, list(reports.values()), lost, bad), ''
+
+    with ThreadPoolExecutor(max_workers=BNC_WORKERS) as pool:
+        answers = list(pool.map(read_permit, todo))
+
+    results, failed, lost_all = [], [], []
+    skipped, n_reports = collections_Counter(), 0
+    for (number, type_name, place), got, why in answers:
+        if got is None:
+            failed.append((number, why))
+            continue
+        query, reports, lost, bad = got
+        lost_all.extend(lost)
+        n_reports += len(reports) + sum(n for k, n in bad.items() if k.startswith('unread'))
+        skipped.update(bad)
+        for rep in sorted(reports, key=lambda r: (r['date'], r['kind'])):
+            results.append(_bnc_record(rep, place, type_name, number, query))
+    soft = ('deadline', 'blocked', 'outage')
+    cut = sum(1 for _, w in failed if w in soft)
+    if cut:
+        _hold_window_start(BNC_SOURCE, start, counted=False, key='cut')
+    for number, why in failed:
+        if why not in soft:
+            _hold_window_start(BNC_SOURCE, start, counted=True, key=f'permit:{number}')
+    for day, key in lost_all:
+        _hold_freshness(BNC_SOURCE, day, counted=not (blocked or _past_deadline()), key=f'report:{key}')
+    unread = sum(n for k, n in skipped.items() if k.startswith('unread'))
+    log.info(f"  {BNC_GROUP}: {len(roster)} permits listed ({dict(listed)}), {len(todo)} opened, "
+             f"{n_reports} reports read; left out {dict(skipped.most_common(14))}")
+    if unread >= BNC_UNREAD_ERROR_MIN and unread * 2 > n_reports:
+        raise RuntimeError(f"{BNC_GROUP}: {unread} of {n_reports} reports unread; the report changed")
+    if blocked:
+        _set_group_status(BNC_GROUP, 'blocked', f"the site refused the session ({blocked[0]}); "
+                                                f"{len(failed)} permits not opened")
+    elif streak[0] >= BNC_OUTAGE_MIN:
+        _set_group_status(BNC_GROUP, 'error', f"the county's site stopped answering; {len(failed)} permits not opened")
+    elif failed or lost_all:
+        _set_group_status(BNC_GROUP, 'skipped' if cut == len(failed) and not lost_all else 'error',
+                          f"{len(failed)} permits not opened, {len(lost_all)} reports not downloaded")
+    results.sort(key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        results = results[-limit:]
+    newest_date = max((r['inspection_date'] for r in results), default='')
+    if not limit and not failed and not lost_all and not blocked:
+        _note_source_lag(BNC_GROUP, newest_date)
+    log.info(f"{BNC_GROUP}: {len(results)} inspections (newest {newest_date or 'none'})")
+    return results
+
+
+# ─── ERIE COUNTY PA (the county's public report of the last thirty days) ────
+# The Erie County Department of Health inspects the county's 1,600 food
+# facilities itself; Pennsylvania's statewide site (fetch_pennsylvania)
+# names it as a jurisdiction and carries none of its places. Its own search
+# page answers an error, and its "Food Facility Inspection Reports" page
+# (eriecountypa.gov/food-facility-inspection-reports/) is an OpenGov
+# dashboard: a table of every inspection of the last thirty days with the
+# date, the establishment, 'street, MUNICIPALITY, PA zip', the overall
+# compliance status (IN / OUT), the number of violations, the number of
+# risk factor violations and the purpose (Regular, Follow-Up, Opening,
+# General Complaint). The table's rows are read from the report's own API
+# (controlpanel.opengov.com/api/reporting_service/v2, whose robots.txt
+# allows it; no session): the saved view's configuration is fetched and
+# posted back for the rows, and the row count is asked for and must be the
+# rows read. Each inspection's full report sits on the county's permitting
+# site (eriecountypa.viewpointcloud.com), whose robots.txt disallows every
+# robot: never read, so no finding ships and the card links that site for
+# them (src/detailsRequest.js). Was a dead end ("counts-only candidate");
+# built 2026-12-24.
+# No score is published. A risk factor violation is the form's critical
+# kind and counts as priority, any other as core: 100 - 5 per risk factor
+# violation - 1 per other violation, the rule of the other sources that
+# publish two kinds (Maine, Erie County NY, Columbus). OUT is not a verdict
+# of its own (every sampled visit with a risk factor violation is OUT and
+# no other is), so it caps nothing; it goes to `results` with the counts.
+# Regular inspections ship graded; a Follow-Up that is IN with no violation
+# left is the ungraded violations_corrected follow-up, any other follow-up
+# and Opening and complaint visits ship nothing. A blank count beside IN is
+# none. The town is the ZIP's postal town (Millcreek, Summit and
+# Harborcreek townships are Erie addresses; ERPA_ZIP_TOWNS), else the
+# municipality without 'City', 'Twp' or 'Boro'. No facility type: fuel,
+# convenience and dollar stores, vending and stands go by name (the Indiana
+# rules through Allegheny's _achd_name_out); schools, hospitals and care
+# homes ship tagged. The table holds thirty days and no more: every run
+# reads it whole and ships the visits in its window, so history builds from
+# the runs. Nothing is held; a table under ERPA_MIN_ROWS, a missing column
+# or a count that is not the rows read raises.
+ERPA_GROUP = 'Erie County PA'
+ERPA_SOURCE = 'Erie County Department of Health (PA)'
+ERPA_API = 'https://controlpanel.opengov.com/api/reporting_service/v2/'
+ERPA_REPORT = '491e1534-b636-4f90-bf06-cedc4d216197'
+ERPA_PAGE = 'https://eriecountypa.gov/food-facility-inspection-reports/'
+ERPA_COLUMNS = ('date_of_inspection', 'establishment_name', 'full_address', 'total_number_of_violations',
+                'number_of_risk_factor_violations', 'overall_compliance_status', 'purpose_of_inspection')
+ERPA_VIEW_RE = re.compile(r'last\s+30\s+days', re.I)
+ERPA_PAGE_SIZE = 1000
+ERPA_REREAD_DAYS = 35                 # the table's whole reach
+ERPA_MIN_ROWS = 50                    # 163 on 2026-12-24
+ERPA_TIMEOUT = 120
+ERPA_TRIES = 3
+ERPA_ADDRESS_RE = re.compile(r'^(.*),\s*([^,]+?),\s*PA\.?\s+(\d{5})(?:-\d{4})?\s*$', re.I)
+ERPA_MUNI_TAIL_RE = re.compile(r'\s+(?:city|twp\.?|township|boro(?:ugh)?)\s*$', re.I)
+ERPA_ZIP_TOWNS = {'16401': 'Albion', '16407': 'Corry', '16410': 'Cranesville', '16411': 'East Springfield',
+                  '16412': 'Edinboro', '16413': 'Elgin', '16415': 'Fairview', '16417': 'Girard',
+                  '16421': 'Harborcreek', '16423': 'Lake City', '16426': 'McKean', '16427': 'Mill Village',
+                  '16428': 'North East', '16430': 'North Springfield', '16438': 'Union City',
+                  '16441': 'Waterford', '16442': 'Wattsburg', '16443': 'West Springfield',
+                  '16444': 'Edinboro', '16475': 'Albion'}
+ERPA_DBA_RE = re.compile(r'\(?\s*\bd\.?\s?b\.?\s?a\b\.?\s*[:\-]?\s*([^()]{2,})\)?\s*$', re.I)
+ERPA_REGULAR_RE = re.compile(r'^\s*regular\b', re.I)
+ERPA_FOLLOWUP_RE = re.compile(r'follow[\s-]*up|re-?inspection', re.I)
+
+
+def _erpa_get(session, url, body=None):
+    """The JSON of one API call (a GET, or a POST of `body`). RAISES."""
+    last = ''
+    for attempt in range(ERPA_TRIES):
+        if attempt:
+            time.sleep(5 * attempt)
+        try:
+            r = (session.post(url, json=body, timeout=ERPA_TIMEOUT) if body is not None
+                 else session.get(url, timeout=ERPA_TIMEOUT))
+            if r.status_code in (401, 403):
+                raise _ErpaBlocked(f'HTTP {r.status_code}')
+            if r.status_code != 200:
+                raise requests.RequestException(f'HTTP {r.status_code}')
+            data = r.json()
+            if isinstance(data, dict) and data.get('state') not in (None, 'finished'):
+                raise requests.RequestException(f"query state {data.get('state')}")
+            return data
+        except (requests.RequestException, ValueError) as e:
+            last = str(e)[:80]
+    raise RuntimeError(f'{ERPA_GROUP}: the report did not answer ({last})')
+
+
+class _ErpaBlocked(RuntimeError):
+    """The report's host refused the request."""
+
+
+def _erpa_rows():
+    """Every row of the county's table as dicts keyed by ERPA_COLUMNS."""
+    s = requests.Session()
+    s.headers.update({'User-Agent': NOMINATIM_USER_AGENT, 'Accept': 'application/json'})
+    base = ERPA_API + f'reports/{ERPA_REPORT}'
+    views = _erpa_get(s, base + '/savedViews')
+    config_id = next((v.get('reportConfiguration') for v in views or []
+                      if ERPA_VIEW_RE.search(v.get('title') or '') and not v.get('isDeleted')), None)
+    if not config_id:
+        config_id = (_erpa_get(s, base) or {}).get('defaultReportConfiguration')
+    if not config_id:
+        raise RuntimeError(f'{ERPA_GROUP}: the report names no view of its table')
+    config = _erpa_get(s, ERPA_API + f'reportConfigurations/{config_id}')
+    query = config.get('detailTableQuery')
+    if not isinstance(query, dict):
+        raise RuntimeError(f'{ERPA_GROUP}: the view has no table')
+    rows, offset = [], 0
+    while True:
+        query['paginationLimit'], query['paginationOffset'] = ERPA_PAGE_SIZE, offset
+        got = _erpa_get(s, base + f'/queries/detailTable?useLargeScaleQueryLimit=undefined&useQueryService=true'
+                                  f'&limit={ERPA_PAGE_SIZE}', config)
+        result = got.get('jobResult') or {}
+        names = [c.get('name') for c in (result.get('metadata') or {}).get('columns') or []]
+        if any(c not in names for c in ERPA_COLUMNS):
+            raise RuntimeError(f'{ERPA_GROUP}: the table lost a column (has {names[:10]})')
+        page = [dict(zip(names, row)) for row in result.get('data') or []]
+        rows.extend(page)
+        if len(page) < ERPA_PAGE_SIZE:
+            break
+        offset += ERPA_PAGE_SIZE
+        time.sleep(1)
+    query['paginationLimit'], query['paginationOffset'] = ERPA_PAGE_SIZE, 0
+    count = _erpa_get(s, base + '/queries/detailTableCount?useLargeScaleQueryLimit=undefined&useQueryService=true',
+                      config)
+    try:
+        stated = int((count.get('jobResult') or {}).get('data')[0][0])
+    except (TypeError, ValueError, IndexError):
+        raise RuntimeError(f'{ERPA_GROUP}: the table gave no row count')
+    if stated != len(rows):
+        raise RuntimeError(f'{ERPA_GROUP}: {len(rows)} rows read of the {stated} the table counts')
+    return rows
+
+
+def _erpa_count(value):
+    """A count cell as an int; None when it is blank."""
+    if value in (None, ''):
+        return None
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        return -1
+    return int(n) if n >= 0 and n == int(n) else -1
+
+
+def _erpa_place(name, address):
+    """({'name', 'address', 'city', 'zip', 'kind'}, '') or (None, why)."""
+    name = ' '.join(str(name or '').replace('\u2019', "'").split())
+    m = ERPA_ADDRESS_RE.match(' '.join(str(address or '').split()))
+    if not name or not m:
+        return None, 'no name or address'
+    dba = ERPA_DBA_RE.search(name)
+    if dba and dba.start() > 0:
+        name = dba.group(1).strip(' -:)')
+    name = re.sub(r'\s*,?\s*\b(?:llc|inc|corp|co|ltd)\b\.?\s*$', '', name, flags=re.I).strip(' ,-') or name
+    street, zip5 = m.group(1).strip(' ,'), m.group(3)
+    if not re.match(r'\d', street):
+        return None, 'no street number'
+    town = 'Erie' if zip5.startswith('165') else ERPA_ZIP_TOWNS.get(zip5)
+    if not town:
+        town = _nc_title(ERPA_MUNI_TAIL_RE.sub('', m.group(2).strip()))
+    why = _achd_name_out(name)
+    if why:
+        return None, why
+    kind = institution_kind(name, '', 'PA') or ('hospital' if ACHD_HOSPITAL_NAME_RE.search(name) else '')
+    shown = (_dvs_case(name) if name.isupper() else _nc_title(name)).rstrip(" '")
+    return {'name': shown, 'address': _hh_title(street.upper()), 'city': town, 'zip': zip5, 'kind': kind}, ''
+
+
+def _erpa_record(row):
+    """(record, '') for one table row, or (None, why it ships nothing)."""
+    day = str(row.get('date_of_inspection') or '')[:10]
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day) or not sane_inspection_date(day):
+        return None, 'unread: no date'
+    purpose = ' '.join(str(row.get('purpose_of_inspection') or '').split())
+    status = str(row.get('overall_compliance_status') or '').strip().upper()
+    total, risk = _erpa_count(row.get('total_number_of_violations')), _erpa_count(row.get('number_of_risk_factor_violations'))
+    if status not in ('IN', 'OUT') or -1 in (total, risk):
+        return None, 'unread: a status or count the reader does not know'
+    if status == 'OUT' and total is None and risk is None:
+        return None, 'unread: out of compliance with no count'
+    risk = risk or 0
+    total = max(total or 0, risk)
+    regular, followup = bool(ERPA_REGULAR_RE.match(purpose)), bool(ERPA_FOLLOWUP_RE.search(purpose))
+    if not regular and not (followup and status == 'IN' and total == 0):
+        return None, f"not graded ({purpose or 'no purpose'})"
+    place, why = _erpa_place(row.get('establishment_name'), row.get('full_address'))
+    if place is None:
+        return None, why
+    key = hashlib.sha1('|'.join([str(row.get('establishment_name') or '').strip().lower(),
+                                 str(row.get('full_address') or '').strip().lower(), day,
+                                 purpose.lower()]).encode()).hexdigest()[:14]
+    rec = {
+        'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'PA',
+        'zip': place['zip'], 'latitude': None, 'longitude': None,
+        'inspection_date': day, 'original_score': None, 'risk_score': None,
+        'priority_violations': 0, 'priority_foundation_violations': 0, 'core_violations': 0,
+        'total_violations': 0, 'violations': [], 'inspection_type': purpose,
+        'results': '', 'source': ERPA_SOURCE, 'source_url': ERPA_PAGE, 'source_id': f'erpa_{key}',
+        'metro': '', 'facility_kind': place['kind'],
+    }
+    if not regular:
+        rec.update({'results': 'Violations corrected', 'followup_status': 'violations_corrected'})
+        return rec, ''
+    other = total - risk
+    counts = ''
+    if total:
+        counts = f": {total} violation{'s' if total != 1 else ''}" + (f', {risk} risk factor' if risk else '')
+    rec.update({
+        'risk_score': max(0, 100 - 5 * risk - other),
+        'priority_violations': risk, 'core_violations': other, 'total_violations': total,
+        'results': ('In compliance' if status == 'IN' else 'Out of compliance') + counts,
+    })
+    return rec, ''
+
+
+def fetch_erie_pa(since_date=None, limit=None):
+    """
+    Fetch Erie County PA's inspections (see the section notes): the whole
+    thirty-day table every run, the visits dated in the window shipped.
+    Window: since_date, never later than ERPA_REREAD_DAYS ago.
+    """
+    now = datetime.now()
+    floor = (now - timedelta(days=ERPA_REREAD_DAYS)).strftime('%Y-%m-%d')
+    start = min(str(since_date)[:10], floor) if since_date else floor
+    until = _backfill_until('ERPA') or '9999-12-31'
+    try:
+        rows = _erpa_rows()
+    except _ErpaBlocked as e:
+        _set_group_status(ERPA_GROUP, 'blocked', f'the report refused the request ({e})')
+        return []
+    if len(rows) < ERPA_MIN_ROWS:
+        raise RuntimeError(f"{ERPA_GROUP}: the table has {len(rows)} rows")
+    results, skipped = {}, collections_Counter()
+    for row in rows:
+        rec, why = _erpa_record(row)
+        if rec is None:
+            skipped[why] += 1
+        elif not start <= rec['inspection_date'] <= until:
+            skipped['outside the window'] += 1
+        elif _kinds_only() and not rec['facility_kind']:
+            skipped['not a school, hospital or care kitchen (kitchens only)'] += 1
+        else:
+            # one visit listed twice ships once, the worse of the two
+            have = results.get(rec['source_id'])
+            if have is None or (rec['risk_score'] is not None and (have['risk_score'] is None
+                                                                  or rec['risk_score'] < have['risk_score'])):
+                results[rec['source_id']] = rec
+    unread = sum(n for k, n in skipped.items() if k.startswith('unread'))
+    log.info(f"  {ERPA_GROUP}: {len(rows)} rows in the table; left out {dict(skipped.most_common(12))}")
+    if unread * 5 > len(rows):
+        raise RuntimeError(f"{ERPA_GROUP}: {unread} of {len(rows)} rows unread; the table changed")
+    out = sorted(results.values(), key=lambda r: (r['inspection_date'], r['source_id']))
+    if limit:
+        out = out[-limit:]
+    newest_date = max((r['inspection_date'] for r in out), default='')
+    if not limit:
+        _note_source_lag(ERPA_GROUP, newest_date)
+    log.info(f"{ERPA_GROUP}: {len(out)} inspections (newest {newest_date or 'none'})")
+    return out
+
+
 # ─── REOPENINGS ──────────────────────────────────────────────────────────────
 # A reopening after a closure that the agency publishes with no score and no
 # findings ('Reopened by COA', an MHD follow-up whose only text is "OK to
@@ -80701,7 +81869,7 @@ CREATE INDEX IF NOT EXISTS idx_followups_restaurant
 FOLLOWUP_DATASET_URLS = frozenset({ARLINGTON_SOURCE_URL, MI_PORTAL, SMC_PAGE_URL, MDN_SEARCH_PAGE,
                                    JFC_SEARCH_PAGE, DVS_SEARCH_PAGE, TIPP_SEARCH_PAGE, VBH_PAGE, PTR_PAGE,
                                    HNDR_SEARCH_PAGE, FLOYD_INDEX_URL, ACHD_SEARCH, ERNY_PAGE, MIAG_URL,
-                                   TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE, STAN_PAGE}) | YFS_PAGES | frozenset(
+                                   TPC_LOOKUP, LCMO_PAGE, SJQ_PAGE, STAN_PAGE, ERPA_PAGE}) | YFS_PAGES | frozenset(
     f"{EC_SITES[k]['base']}/#/{EC_SITES[k]['route']}/search" for k in ('columbus', 'columbusretail')) | frozenset(
     _oha_search_url(a) for a in OHA_AGENCIES)
 # Ungraded follow-up events (inspection_followups.status): a reopening after a
@@ -82373,6 +83541,8 @@ def main():
             (('solano', 'solanocounty', 'vallejo'), SLN_GROUP, fetch_solano),
             (('stanislaus', 'modesto', 'turlock', 'stanislauscounty'), STAN_GROUP, fetch_stanislaus),
             (('thurston', 'olympia', 'thurstoncounty'), THUR_GROUP, fetch_thurston),
+            (('buncombe', 'asheville', 'buncombecounty'), BNC_GROUP, fetch_buncombe),
+            (('eriepa', 'eriecountypa'), ERPA_GROUP, fetch_erie_pa),
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
             (('ohioaccela', 'franklincountyoh', 'warrencountyoh', 'springfieldoh'), OHA_GROUP,
              fetch_ohio_accela),

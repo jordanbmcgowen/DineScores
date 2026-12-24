@@ -292,6 +292,16 @@ export const DETAILS_SOURCES = [
     agency: 'the Monroe County Health Department',
     url: 'https://experience.arcgis.com/experience/cfec8ef461304070b0cd46d854716df4',
   },
+  {
+    // The county's public table has each visit's counts only; it files the
+    // full report on its permitting site, whose robots.txt keeps every
+    // robot out (2026-12-24), so a reader looks a place up there by address.
+    sources: ['Erie County Department of Health (PA)'],
+    urlPrefix: 'https://eriecountypa.gov/food-facility-inspection-reports',
+    how: 'online',
+    agency: 'the Erie County Department of Health',
+    url: 'https://eriecountypa.viewpointcloud.com/search',
+  },
 ];
 
 /**
