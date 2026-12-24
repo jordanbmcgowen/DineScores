@@ -340,6 +340,14 @@ report PDFs, routine visits since 2025, since 2026-12-24)
 and Michigan's grocery stores, supermarket delis and bakeries, meat and
 seafood counters and gas-station kitchens (the Department of Agriculture
 and Rural Development's report PDFs, visits since 2025, since 2026-12-24)
+and Cleveland OH (the city proper; the Department of Public Health's
+MyHealthDepartment pages, since 2026-12-24) and Toledo / Lucas County OH
+(Toledo, Maumee, Sylvania, Oregon, Holland; each permit's latest visit,
+visits since about June 2026), Lake County OH (Mentor, Willoughby,
+Painesville) and Geauga County OH (Chardon, Chesterland), St. Clair County
+MI (Port Huron, Fort Gratiot, Marysville, Marine City, Algonac), Van Wert
+County OH and Hardy County WV (Moorefield), each from its MyHealthDepartment
+pages, since 2026-12-24
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -1614,9 +1622,11 @@ middleware.
   together with the poll (both report as the 'Orange County' group). Try it
   on a few ZIPs without shipping anything with `probe-sources.yml`'s
   `oc_sweep` input. Run it again with a later window if the poll ever
-  misses days: every permit's latest inspection stays listed. Tests:
-  `tests/test_orange_county_sweep.py` (a stand-in search that answers as
-  the real one does).
+  misses days: every permit's latest inspection stays listed. The
+  enumeration is the general permit listing (`_mhd_permit_term_rows`, the
+  permit-list invariant below), which other tenants use as a config mode.
+  Tests: `tests/test_orange_county_sweep.py` (a stand-in search that
+  answers as the real one does).
 - `load-d1-seeds.yml` — on push to `main` touching `data/d1_seed*.sql.gz`
   (and manual with a glob): loads the seeds that push added or changed.
   Committing a seed IS loading it; the four 2026-09-15 catch-up seeds sat
@@ -5176,7 +5186,7 @@ read yet. The ones worth building next:
   tier (keywords had called a core item Serious); the state's score stands.
 
 - **Kankakee County IL is the older Tyler template: its date filter is
-  ignored.** `fetch_kankakee` (`KK_`, group 'Kankakee County IL', Sundays,
+  ignored.** (Since December 2026 the county posts on the MyHealthDepartment portal: see the Kankakee invariant by the permit-list one. This reader is off the weekly list.) `fetch_kankakee` (`KK_`, group 'Kankakee County IL', Sundays,
   2026-12-06) reads `kankakee-il.healthinspections.us/kankakee`: every range
   answers the same 100 facilities, so each run lists every facility by
   first letter (`search.cfm?searchType=letter&srchLetter=`, 10 a page; a
@@ -8036,10 +8046,99 @@ read yet. The ones worth building next:
   Groton (`city_map`), a row with no state is Connecticut's, charitable
   feeding sites go by permit type. **Jackson and Morgan counties OH**
   (`jacksoncountyhd`, `morgancountyhd`) are ordinary `_mhd_oh_district`
-  entries in the Ohio group (44 districts now); 'Mcconnelsville' ships as
+  entries in the Ohio group (44 districts then); 'Mcconnelsville' ships as
   'McConnelsville' (`MHD_OH_CITY_MAP`). Wasatch County UT (`wchd`) showed
   only lodging rows in its sample and is not configured. Tests:
   `tests/test_small_portals_2026_12d.py`.
+- **A portal tenant that looks empty may only need a search string, and
+  one that ignores its date filter is read as a permit list; a search term
+  is trusted only after a cross-check.** (2026-12-24.) Every tenant logged
+  as "answers no rows" or "the date filter is ignored" was asked again WITH
+  a search string (`probe-sources.yml`, `mhd_find` 'a'): seventeen answered.
+  Three shapes. (1) **The date filter works once a search string is sent**
+  (Cleveland, `oh_cleveland`: a plain date search answers nothing, so every
+  recheck called it empty): bucket mode, `search_terms` ['441',
+  'Cleveland'] with one-day windows; each of those two terms answered every
+  row any of six terms found on five sampled days (`mhd_terms`), 7 to 17
+  rows a day, the purpose filter ignored. An ordinary Ohio district
+  otherwise (the state form, 'MHD Ohio counties', Thursdays). (2) **The
+  date filter is ignored and a search answers one row a permit, its latest
+  inspection** (Orange County CA, Toledo-Lucas County, St. Clair County
+  MI): config `'permit_list': [terms]` (`_mhd_permit_rows`, one listing
+  for the whole window in `_fetch_mhd_jurisdiction_api`; the rows dated in
+  the window are kept). A term is a ZIP prefix: when its ascending and
+  descending inspectionID answers share a row they are the whole set, else
+  it is split (`_mhd_permit_children`: a prefix by its next digit, a ZIP by
+  the next ZIP+4 digit where most rows carry one, else by a digit of the
+  street address, '3 43615', up to three digits); a term that cannot be
+  split and is still short is named in the log and the group's detail.
+  Toledo ('434 435 436'): 2,373 permits, 2,140 food, 47 searches, seven
+  minutes; St. Clair ('480'): 738 permits in 13 searches. (3) **A rolling
+  three weeks whose search does not match every ZIP** (Lake County OH:
+  '440' listed 51 permits of the 113 the names found; Geauga's ZIPs
+  matched none): `permit_list` of `MHD_PERMIT_NAME_TERMS`, the 36 letters
+  and digits, complete while no one of them fills both ends of the cap
+  (Lake 113 permits, Geauga 49). **Never trust a term scheme unmeasured:**
+  Virginia's statewide slug silently drops 40% of permits under a search
+  string, and Lake's ZIP dropped half. The dry run is `probe-sources.yml`
+  with `mhd_permit_list` (terms, or '@names') and `mhd_permit_check` ('a
+  e': the two ends of broad name searches, whose rows inside the listing's
+  ZIPs must all be in the listing; St. Clair 0 of 449 missing). It ships
+  nothing and prints counts only. A permit list shows each permit's LATEST
+  visit only, so a permit inspected twice between two runs keeps the later
+  one: the group ('MHD permit lists', slug `mhdpermits`: `oh_toledolucas`,
+  `oh_lake`, `oh_geauga`, `st-clair-county`) runs on Sundays AND Thursdays,
+  and history builds from the runs (Toledo's tenant holds visits since
+  about June 2026, St. Clair's permits back to 2020, Lake and Geauga three
+  weeks). An unread listing ships nothing for the tenant and holds its
+  window (never a partial list). Toledo's event stands are the permit type
+  'Temporary FSO' (excluded there); St. Clair types a township or 'Port
+  Huron City' as the city, so the town is the ZIP's postal town
+  (`'zip_towns'`, `MHD_ST_CLAIR_ZIP_TOWNS`), its lines are Lenawee's shape
+  (`'tiers': 'mo13-form'`), Routine visits only, charitable licences,
+  STFUs, mobile units and camps by permit type. Van Wert County OH
+  (`oh_vanwert`) and Hardy County WV (`wv:wv-hardy`) simply started
+  publishing in 2026 and are ordinary district entries (46 Ohio districts
+  with Cleveland, 23 West Virginia departments). Not built: Grays Harbor
+  County WA (its search matches names only and 'a' fills both ends: it
+  needs a two-letter name sweep), Columbia County WA (26 permits), Shelby
+  OH (nothing since June 2026); `gdph` is Cobb and Douglas counties GA,
+  which the Georgia source already reads. All of these are MyHealthDepartment
+  tenants: shared lane only, never a lettered lane. Tests:
+  `tests/test_mhd_permit_list.py` (a stand-in LIKE search).
+- **Kankakee County IL moved to the MyHealthDepartment portal in December
+  2026; the portal reader ships each row under its place's stored spelling,
+  and the table that holds those spellings must be there.** The county's
+  Tyler site (`fetch_kankakee`, the invariant further up) holds nothing
+  dated after 2026-11-25 and nothing said so: found 2026-12-24 because the
+  portal tenant `il_kankakee`, one row in thirty days on 2026-12-02, showed
+  118 rows. The old reader is off the Sunday list (slug `kankakee`, kept for
+  history) and the tenant runs on Thursdays (slug `kankakeeportal`, 'MHD
+  metros (Thursday)', source label 'Kankakee County IL Health Dept'):
+  program 'RETAIL FOOD', 'Original Inspection' and 'Routine' visits as
+  before, lines 'NN: [section] <words>' on the 2017 FDA form's numbers with
+  no printed tier (`'tiers': 'wv-form'`: the old site printed the county's
+  P / PF / C, the portal does not, so a line takes the Food Code's tier for
+  its section, else its item's usual one). A restaurant id hashes name,
+  address and city, and the portal types some places another way ('739 S.
+  SANDBAR RD.' for '739 S SANDBAR RD', a suite left off, '<company> DBA
+  <trade name>'): `'place_rewrite': 'kankakee'` (`MHD_PLACE_REWRITERS`,
+  `_kkm_place`) gives a row the old reader's name (`KK_DBA_RE`, `_ok_name`),
+  address and city, leaves out what the old reader left out by name
+  (`_kk_ships`) and the portal's test rows, and where the row's key
+  (`_kkm_key`: the name's letters and digits, the house number, the town
+  with Saint read as St) is a stored place's, ships that place's own
+  spelling from `data/kankakee_places.json` (516 places;
+  `scripts/kankakee_places.py --export <export-d1.yml artifact of the old
+  source label> --write` builds it from the export's ids and the site's
+  public API, keeping a place only when its spelling reproduces its id). A
+  missing table, or one under `KKM_PLACES_MIN` (400), stops the tenant. On
+  118 sampled rows: 76 land on a stored id, 28 are places not stored before,
+  14 are left out by name. Rebuild the table only from an export that still
+  holds the old source's places. **When a county-run source goes quiet,
+  search the portal's tenants with a search string before waiting**
+  (`mhd_find` 'a' over the tenant list finds a tenant that started
+  publishing). Tests: `tests/test_kankakee_portal.py`.
 - **Allegheny County PA (Pittsburgh) files one report PDF per inspection on
   Accela; the county's High / Medium / Low risk marks are the tiers and its
   placard caps.** `fetch_allegheny` (`ACHD_`, group 'Allegheny County PA',

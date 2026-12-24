@@ -701,6 +701,33 @@ def _mhd_or_county(name, default_city):
             'group': MHD_OREGON_GROUP}
 
 
+# Tenants whose date filter is ignored (2026-12-24). A plain date search
+# answers nothing, or the same rows for every day, which is why they were
+# logged as empty or unreadable; a search WITH a search string lists one row
+# per permit, the permit's latest inspection ('permit_list', see "Permit
+# listing" above _mhd_fetch_window). A weekly run keeps the rows dated in
+# its window, so a permit inspected twice between two runs keeps only its
+# later visit: the group runs on Sundays AND Thursdays to keep that rare.
+MHD_PERMIT_GROUP = 'MHD permit lists'
+# On some of them the search string matches the name but not every permit's
+# ZIP (Lake County OH: '440' listed 51 permits of the 104 that 'a' showed;
+# Geauga County's ZIPs matched none). Every name holds a letter or a digit,
+# so these 36 one-character searches list every permit of a tenant small
+# enough that none of them fills both ends of the cap (the rolling three
+# weeks Lake and Geauga counties publish).
+MHD_PERMIT_NAME_TERMS = tuple('abcdefghijklmnopqrstuvwxyz0123456789')
+# St. Clair County MI: the postal town of each ZIP (the county types the
+# township, or 'Port Huron City', where a reader would look for the town)
+MHD_ST_CLAIR_ZIP_TOWNS = {
+    '48001': 'Algonac', '48002': 'Allenton', '48006': 'Avoca', '48014': 'Capac', '48022': 'Emmett',
+    '48023': 'Fair Haven', '48027': 'Goodells', '48028': 'Harsens Island', '48032': 'Jeddo',
+    '48039': 'Marine City', '48040': 'Marysville', '48041': 'Memphis', '48049': 'North Street',
+    '48054': 'East China', '48059': 'Fort Gratiot', '48060': 'Port Huron', '48061': 'Port Huron',
+    '48062': 'Richmond', '48063': 'Columbus', '48064': 'Casco', '48074': 'Smiths Creek',
+    '48079': 'St. Clair', '48097': 'Yale',
+}
+
+
 MHD_METRO_JURISDICTIONS = {
     # Portland, OR metro: Multnomah + Washington + Clackamas counties (official
     # OR 0-100 scores) and Clark County WA across the river (pass/fail only).
@@ -1213,6 +1240,39 @@ MHD_METRO_JURISDICTIONS = {
     # Morgan County: McConnelsville (9 rows, every sampled report with lines).
     'jacksoncountyhd':      _mhd_oh_district('Jackson County OH', 'Jackson'),
     'morgancountyhd':       _mhd_oh_district('Morgan County OH', 'McConnelsville'),
+    # 2026-12-24, later the same day: a search of every "empty" tenant WITH
+    # a search string. Van Wert County (Van Wert, Convoy, Delphos' west
+    # side) simply started publishing in 2026: an ordinary district.
+    'oh_vanwert':           _mhd_oh_district('Van Wert County OH', 'Van Wert'),
+    # Cleveland's own department (the city proper; the suburbs are Cuyahoga
+    # County's, 'ccbh'). Logged as empty since November: a plain date search
+    # answers no row. With a search string the date filter works, one row a
+    # permit a day, so it is read in bucket mode: '441' (every Cleveland ZIP)
+    # and 'Cleveland' each answered every row any of six terms found on five
+    # sampled days (7 to 17 rows a day; the purpose filter is ignored, the
+    # same rows under every purpose). Reports are the state form's lines.
+    'oh_cleveland':         dict(_mhd_oh_district('Cleveland OH', 'Cleveland', 'Cleveland'),
+                                 search_terms=['441', 'Cleveland']),
+    # Toledo-Lucas County, Lake County and Geauga County ignore the date
+    # filter: read as permit lists (MHD_PERMIT_GROUP). Toledo was logged as
+    # unreadable ("observations hidden"): its reports show the state form's
+    # lines now. Its ZIP prefixes list every permit's latest inspection.
+    # Lake (Mentor, Willoughby, Painesville) and Geauga (Chardon,
+    # Chesterland, Middlefield) publish a rolling three weeks, and their
+    # search string does not match every ZIP: the name terms.
+    # (Toledo, 2026-12-24: 2,373 permits, 2,140 of them food, in 47 searches
+    # and under seven minutes; the tenant holds visits since about June 2026.
+    # Its event stands are a permit type of their own, 'Temporary FSO'.)
+    'oh_toledolucas':       dict(_mhd_oh_district('Toledo-Lucas County OH', 'Toledo', 'Toledo'),
+                                 permit_list=['434', '435', '436'], group=MHD_PERMIT_GROUP,
+                                 exclude={'permitType': MHD_OH_PERMIT_EXCLUDE_RE + r'|temporary',
+                                          'purpose': MHD_OH_PURPOSE_EXCLUDE_RE},
+                                 city_map=dict(MHD_OH_CITY_MAP, **{'Sylvania Township': 'Sylvania'})),
+    'oh_lake':              dict(_mhd_oh_district('Lake County OH', 'Painesville', 'Cleveland'),
+                                 permit_list=list(MHD_PERMIT_NAME_TERMS), group=MHD_PERMIT_GROUP,
+                                 city_map=dict(MHD_OH_CITY_MAP, **{'Concord Twp': 'Concord'})),
+    'oh_geauga':            dict(_mhd_oh_district('Geauga County OH', 'Chardon', 'Cleveland'),
+                                 permit_list=list(MHD_PERMIT_NAME_TERMS), group=MHD_PERMIT_GROUP),
     # West Virginia (see _mhd_wv_district)
     'wv:kanawhacharleston':  _mhd_wv_district('kanawhacharleston', 'Kanawha-Charleston WV', 'Charleston'),
     'wv:cabellhuntington':   _mhd_wv_district('cabellhuntington', 'Cabell-Huntington WV', 'Huntington'),
@@ -1242,6 +1302,8 @@ MHD_METRO_JURISDICTIONS = {
     'wv:nicholas':           _mhd_wv_district('nicholas', 'Nicholas County WV', 'Summersville'),
     'wv:boone':              _mhd_wv_district('boone', 'Boone County WV', 'Danville'),
     'wv:wv-grafton-taylor':  _mhd_wv_district('wv-grafton-taylor', 'Grafton-Taylor WV', 'Grafton'),
+    # 2026-12-24: publishing since mid-2026 (Moorefield, Wardensville)
+    'wv:wv-hardy':           _mhd_wv_district('wv-hardy', 'Hardy County WV', 'Moorefield'),
     # Wisconsin DATCP: the state's own retail food inspections, in the
     # counties and cities that are not its agents (Sturgeon Bay, Portage,
     # Shawano, Dodgeville ...). The FDA form with the Food Code section on
@@ -1664,6 +1726,40 @@ MHD_METRO_JURISDICTIONS = {
                'exclude': {'permitType': r'(?i)charitable|temporary|seasonal|\bmobile\b|vending|itinerant'},
                'city_map': {'Groton (City)': 'Groton', 'Groton (Town)': 'Groton'},
                'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
+    # St. Clair County MI (Port Huron, Fort Gratiot, Marysville, Marine
+    # City, Algonac, St. Clair; 2026-12-24). Logged on 2026-11-30 as a tenant
+    # whose date filter is ignored: read as a permit list. '480' (every ZIP
+    # of the county) listed 738 permits in 13 searches, and none of the 449
+    # rows two broad name searches showed was missing from it. Lenawee's
+    # shape: 'NN: S-SSS.SS (paragraphs) <words> Corrective Actions: <the
+    # rule>' on the 2009 / 2013 FDA form's numbers, no score. Routine visits
+    # (a Pre-opening visit is the one before a licence). The county types a
+    # township or 'Port Huron City' as the city, so the town is the ZIP's
+    # postal town ('zip_towns'). Charitable licences (churches, halls), the
+    # special transitory units (STFU), mobile units, camps and vending go by
+    # permit type; school kitchens ('Schools') ship tagged.
+    'st-clair-county': {'display_name': 'St. Clair County MI', 'default_city': 'Port Huron', 'state': 'MI',
+                        'score_scale': 'none', 'metro': '', 'programs': ['Food'],
+                        'tiers': 'mo13-form', 'purpose_allow': ['Routine'],
+                        'exclude': {'permitType': r'(?i)charitable|\bSTFU\b|temporary|\bmobile\b|transitory|'
+                                                  r'vending|\bcamp\b|\bSPF\b'},
+                        'zip_towns': MHD_ST_CLAIR_ZIP_TOWNS,
+                        'city_map': {'Port Huron City': 'Port Huron', 'Saint Clair City': 'St. Clair',
+                                     'St Clair City': 'St. Clair', 'Saint Clair': 'St. Clair',
+                                     'St Clair': 'St. Clair', 'Fort Gratiot Twp': 'Fort Gratiot',
+                                     'Emmett Village': 'Emmett'},
+                        'permit_list': ['480'], 'clean_share_max': 0.9, 'group': MHD_PERMIT_GROUP},
+    # Kankakee County IL (Kankakee, Bourbonnais, Bradley, Manteno, Momence):
+    # on the portal since December 2026, where its Tyler site stops (see the
+    # KANKAKEE COUNTY section by _kkm_place: 'place_rewrite' keeps each
+    # place on its stored id). 60 food rows in 12 sampled days, 7 of 7
+    # reports with lines.
+    'il_kankakee': {'display_name': 'Kankakee County IL', 'default_city': 'Kankakee', 'state': 'IL',
+                    'score_scale': 'none', 'metro': '', 'programs': ['RETAIL FOOD'],
+                    'tiers': 'wv-form', 'purpose_allow': ['Original Inspection', 'Routine'],
+                    'exclude': {'permitType': r'(?i)temporary|seasonal|\bmobile\b|vending'},
+                    'place_rewrite': 'kankakee',
+                    'clean_share_max': 0.9, 'group': MHD_THURSDAY_GROUP},
 }
 
 MHD_DEFAULT_GROUP = 'MHD metros'   # fetch group of an entry without 'group'
@@ -1753,6 +1849,14 @@ MHD_METRO_SLUG_GROUPS = {
     'lenaweemi': ['lenawee-mi'],
     'southplainstx': ['tx_southplains'],
     'ledgelightct': ['llcthd'],
+    # 2026-12-24: the permit-list tenants (Sundays and Thursdays)
+    'mhdpermits': [k for k, c in MHD_METRO_JURISDICTIONS.items() if c.get('group') == MHD_PERMIT_GROUP],
+    'toledo': ['oh_toledolucas'],
+    'lakecountyoh': ['oh_lake'],
+    'geauga': ['oh_geauga'],
+    'stclairmi': ['st-clair-county'],
+    'clevelandoh': ['oh_cleveland'],
+    'kankakeeportal': ['il_kankakee'],
 }
 
 CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
@@ -11140,13 +11244,6 @@ MHD_PERMIT_DIGIT_DEPTH = 3              # 'ddd ZIP': three digits of the address
 MHD_PERMIT_ZIP_RE = re.compile(r'^\d{5}$')
 MHD_PERMIT_PLUS4_RE = re.compile(r'^\d{5}-\d{1,4}$')
 MHD_PERMIT_DIGITS_RE = re.compile(r'^(\d{1,3}) (\d{5})$')
-# On some tenants the search string matches the name but not every permit's
-# ZIP (Lake County OH: '440' listed 51 permits of the 104 that 'a' showed;
-# Geauga County's ZIPs matched none). Every name holds a letter or a digit, so
-# these 36 one-character searches list every permit of a tenant small enough
-# that none of them fills both ends of the cap (the rolling three weeks that
-# Lake and Geauga counties publish).
-MHD_PERMIT_NAME_TERMS = tuple('abcdefghijklmnopqrstuvwxyz0123456789')
 
 
 class _MhdPermitUnread(Exception):
@@ -13075,6 +13172,9 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
                     parsed['original_score'] = int(published) if published == int(published) else published
                 except (TypeError, ValueError):
                     pass
+            if parsed and config.get('place_rewrite'):
+                # the place's stored spelling (an unknown name raises)
+                parsed = MHD_PLACE_REWRITERS[config['place_rewrite']](parsed, rec)
             if parsed and config.get('placard_field'):
                 parsed['_placard'] = str(rec.get(config['placard_field']) or '')
             if parsed and config.get('verdict_field'):
@@ -13084,6 +13184,9 @@ def _fetch_mhd_jurisdiction_api(session, slug, config, since_date=None, limit=No
                 # city index is keyed on it ('Saint Louis' / 'St Louis' /
                 # 'St. Louis' would be three cities).
                 parsed['city'] = city_map.get(_mhd_norm_city(parsed['city']), parsed['city'])
+            if parsed and config.get('zip_towns'):
+                # the ZIP's postal town, where the tenant types a township
+                parsed['city'] = config['zip_towns'].get(str(parsed.get('zip') or '')[:5], parsed['city'])
             if parsed:
                 uid = parsed.get('source_id') or f"{parsed['name']}|{parsed['inspection_date']}"
                 if uid not in seen_ids:
@@ -31600,6 +31703,75 @@ def fetch_kankakee(since_date=None, limit=None):
     newest = max((r['inspection_date'] for r in results), default='')
     log.info(f"Kankakee County IL: {len(results)} routine inspections (newest {newest or 'none'})")
     return results
+
+
+# ─── KANKAKEE COUNTY, IL: on the MyHealthDepartment portal since December 2026 ─
+# The county's Tyler site (fetch_kankakee above) holds nothing dated after
+# 2026-11-25: from December the county posts on the portal (tenant
+# 'il_kankakee', found 2026-12-24 by searching every tenant logged as empty).
+# The portal tenant is an ordinary date-filtered one ('RETAIL FOOD' program,
+# 'Original Inspection' and 'Routine' visits as before, 'NN: [section]
+# <words>' on the 2017 FDA form's numbers with no printed tier, so each item
+# takes its usual tier: 'wv-form'). What needs care is the place: a
+# restaurant id hashes name, address and city, the old reader shipped
+# 'Brake Time' for '<company> DBA BRAKE TIME' and left out stores and
+# pantries by name, and the portal types some addresses another way ('739 S.
+# SANDBAR RD.' for '739 S SANDBAR RD', a suite left off). _kkm_place gives a
+# portal row the old reader's name, address and city, and where the row's
+# key (_kkm_key: the name's letters and digits, the house number, the town)
+# is a stored place's, that place's own spelling (data/kankakee_places.json,
+# scripts/kankakee_places.py). Without the table every place whose spelling
+# differs would be filed a second time, so a missing or short table stops
+# the tenant.
+KKM_PLACES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               'data', 'kankakee_places.json')
+KKM_PLACES_MIN = 400                   # 500-odd stored places on 2026-12-24
+_KKM_PLACES = None
+
+
+def _kkm_key(name, address, city):
+    """The key a stored place and a portal row of it share."""
+    house = re.match(r'\s*(\d+)', address or '')
+    town = re.sub(r'[^a-z]', '', re.sub(r'(?i)\bsaint\b', 'st', city or '').lower())
+    return f"{re.sub(r'[^a-z0-9]', '', (name or '').lower())}|{house.group(1) if house else ''}|{town}"
+
+
+def _kkm_places(path=None):
+    """{key: [name, address, city]} of the stored Kankakee County places.
+    Raises when the table is missing or short."""
+    global _KKM_PLACES
+    if _KKM_PLACES is None or path:
+        with open(path or KKM_PLACES_PATH, encoding='utf-8') as f:
+            places = json.load(f).get('places') or {}
+        if len(places) < KKM_PLACES_MIN:
+            raise RuntimeError(f"Kankakee County's place table holds {len(places)} places "
+                               f"(expected {KKM_PLACES_MIN}+): nothing fetched")
+        if path:
+            return places
+        _KKM_PLACES = places
+    return _KKM_PLACES
+
+
+def _kkm_place(parsed, rec):
+    """A portal row's record under the name, address and city its place is
+    stored with (see the section notes); None for a place the county's old
+    reader left out by name, and for the portal's test rows."""
+    name = _ok_name(KK_DBA_RE.sub('', ' '.join(str(rec.get('establishmentName') or '').split())))
+    address = _nc_title(' '.join(filter(None, [str(rec.get('addressLine1') or '').strip(),
+                                               str(rec.get('addressLine2') or '').strip()])))
+    city = _nc_title(str(rec.get('city') or '').strip()) or parsed.get('city') or ''
+    if not name or not _kk_ships(name) or re.fullmatch(r'(?i)test', city) or re.match(r'(?i)test\b', name):
+        return None
+    stored = _kkm_places().get(_kkm_key(name, address, city))
+    if stored:
+        name, address, city = stored
+    parsed.update(name=name, address=address, city=city)
+    return parsed
+
+
+# config 'place_rewrite' → (parsed record, raw row) -> the record under its
+# place's stored spelling, or None to leave the row out
+MHD_PLACE_REWRITERS = {'kankakee': _kkm_place}
 
 
 # ─── JEFFERSON COUNTY, AL (Birmingham; the county's own score pages) ────────
