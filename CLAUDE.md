@@ -2438,7 +2438,20 @@ read yet. The ones worth building next:
   (Jordan, 2026-12-22: Hideaway By Aloha Prime, Kihei, showed "Corrected
   Oct 28" over a green recheck listing four findings, one new; 283 of 709
   green rechecks stored then listed some). Routine and complaint
-  visits are graded as before. Rechecks stored before were taken out with
+  visits are graded as before. A foodborne illness investigation (purpose
+  'FBI', in `purpose_allow` since 2026-12-24, Jordan's pick) prints no
+  placard: one that records a finding is graded like any visit, one that
+  records nothing ships nothing, never a clean 100
+  (`MHD_ILLNESS_PURPOSE_RE`, in `_mhd_placard_followups`, so Placer's
+  illness visits follow it too). Jordan asked why the Fairmont Kea Lani
+  (Wailea) was missing: since 2025 the portal posts only one visit there,
+  an illness investigation at Ko on 2026-03-09 that recorded nothing; Four
+  Seasons' Komo (2026-08-26) recorded two findings. Older illness visits
+  come in only if Hawaii's history is read again. `scripts/mhd_probe.py
+  --find 'name|street|ZIP'` (probe-sources `mhd_find`, run on a branch ref)
+  lists the permits a portal search finds a year at a time, with
+  `--details` for their pages: how a reader's "why isn't X here" is
+  checked. Rechecks stored before were taken out with
   `scripts/hawaii_followups.py` (a history export plus the probe's
   `mhd_row_ids` list of every row's purpose: a report stored before
   2026-12-08 does not name its purpose in its type;

@@ -1112,7 +1112,9 @@ MHD_METRO_JURISDICTIONS = {
     'soh':                  {'display_name': 'Hawaii', 'default_city': 'Honolulu',
                              'state': 'HI', 'score_scale': 'none', 'metro': '',
                              'programs': ['Food'], 'tiers': 'wv-form',
-                             'purpose_allow': ['Routine', 'Follow-up', 'Complaint'],
+                             # 'FBI': a foodborne illness investigation (Jordan's pick,
+                             # 2026-12-24), graded only when it records a finding
+                             'purpose_allow': ['Routine', 'Follow-up', 'Complaint', 'FBI'],
                              'exclude': {'permitType': r'(?i)\bmobile\b|manufacturer|warehouse'},
                              'placard_caps': True, 'placard_followups': True,
                              'group': MHD_MIDWEEK_GROUP},
@@ -12293,6 +12295,13 @@ def _mhd_apply_placards(records, display_name):
 # (the visit it rechecks carries the yellow cap already). Routine and
 # complaint visits are graded as before.
 MHD_PLACARD_FOLLOWUP_RE = re.compile(r'follow[\s-]*up|re[\s-]*inspect|re[\s-]*check', re.I)
+# A foodborne illness investigation (Hawaii's purpose 'FBI'): the inspector
+# follows a diner's illness report, prints no placard, and writes up what
+# the investigation found. One that records a finding is graded like any
+# visit (Jordan's pick, 2026-12-24); one that records nothing (Fairmont Kea
+# Lani's Ko, 2026-03-09) says nothing about the kitchen and ships nothing,
+# never a clean 100.
+MHD_ILLNESS_PURPOSE_RE = re.compile(r'^\s*fbi\s*$|food[\s-]*borne|illness', re.I)
 
 
 def _mhd_cited_lines(violations):
@@ -12322,6 +12331,13 @@ def _mhd_placard_followups(records, display_name):
         prior = last_color.get(key, '')
         if color:
             last_color[key] = color
+        if MHD_ILLNESS_PURPOSE_RE.search(str(r.get('purpose') or '')):
+            if color or _mhd_cited_lines(r.get('violations')):
+                counts['illness investigation, graded'] += 1
+                out.append(r)
+            else:
+                counts['illness investigation, nothing recorded'] += 1
+            continue
         if not is_followup(r):
             out.append(r)
             continue
