@@ -145,7 +145,7 @@ Buncombe counties NC and Jefferson County CO. The rule lives in
 `followup_effective` / `mark_followups` (data.js, `h` entries flagged
 `'f'`) and `_d1_entries_sql` (D1), which must agree; the stored rows were
 re-weighted by `scripts/followup_regrade.py`
-(`data/d1_seed_2026-12-24_followups_never_lift.sql.gz`: about 25,600
+(`data/d1_seed_2026-12-24_followups_never_lift.sql.gz`: about 26,100
 letters, almost all down one).
 
 ### 4. Pests and sewage

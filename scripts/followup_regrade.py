@@ -25,10 +25,11 @@ letter that moves (report.md), the counts the live load will give.
 from the export's report types (dp.mark_followups) and writes the file
 through write_data_js, which re-grades every record.
 
-Left out: Sacramento, whose stored follow-ups the thread moving it to the
-county's own reports regrades as it re-reads them (SKIP_SOURCES); the
-departments whose re-inspection is a full inspection need nothing
-(dp.FULL_REINSPECTION_SOURCES: the rule never applies there).
+Left out: the departments whose re-inspection is a full inspection need
+nothing (dp.FULL_REINSPECTION_SOURCES: the rule never applies there).
+SKIP_SOURCES leaves out any other source label (none: Sacramento's stored
+'FOLLOW-UP' rows qualify by type like any other, and its new reader ships
+follow-ups only as ungraded events).
 """
 import argparse
 import gzip
@@ -46,7 +47,7 @@ sys.path.insert(0, HERE)
 
 import dinescores_pipeline as dp  # noqa: E402
 
-SKIP_SOURCES = frozenset({'Sacramento County Open Data', 'Sacramento County Health Dept'})
+SKIP_SOURCES = frozenset()
 
 
 def read_export(path):

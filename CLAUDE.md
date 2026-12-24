@@ -3069,15 +3069,16 @@ read yet. The ones worth building next:
   visit, so a clean re-check after it falls back to the blend without the
   re-check (usually a B), not a C. Stored rows were re-weighted by
   `scripts/followup_regrade.py` (`seed`: the refresh's own re-weight
-  statements for the 78,442 places with a lifting follow-up, with
+  statements for the 79,566 places with a lifting follow-up, with
   `file_wrote_rows=False` so a second load keeps stored text F's; checked
-  on a SQLite copy of the export with `--check`: 25,628 letters, A to B
-  15,074, B to C 7,412, A to C 3,053; `data-js`: flags and re-grades the
+  on a SQLite copy of the export with `--check`: 26,117 letters, A to B
+  15,363, B to C 7,499, A to C 3,160; `data-js`: flags and re-grades the
   embedded records), seed `data/d1_seed_2026-12-24_followups_never_lift.sql.gz`.
   A stored F stays an F there (the seed cannot tell a text F), so the few
   places a counted re-check would move from F to C wait for their next
-  refresh. Sacramento's stored layer follow-ups are left to the thread
-  that moved it to the county's own reports (PR 389). Tests:
+  refresh. Sacramento's stored layer follow-ups ('FOLLOW-UP') are in the
+  seed like any other; its new reader (PR 389) ships follow-ups only as
+  ungraded events. Tests:
   `tests/test_followups_never_lift.py`.
 - **States are two-letter codes on output.** Portals sometimes spell the
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
