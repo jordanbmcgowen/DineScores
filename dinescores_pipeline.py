@@ -31161,6 +31161,12 @@ def _bal_report_v2(pages):
         rep['street'] = ' '.join(' '.join(t for _, t in sorted(street)).split())
         zips = [t.strip() for x, y, t in p0 if 0 < y - addr < 20 and x > 500 and re.fullmatch(r'\d{5}', t.strip())]
         rep['zip'] = zips[0] if zips else ''
+    if not rep['date'] and not rep['purposes'] and not any(
+            t.strip() in BAL_CRITICAL_ITEMS and x < 30 and crit_top < y < grp_top for x, y, t in p0):
+        # a form filed with nothing filled in: no date, no purpose ticked,
+        # no critical item marked ("No critical items recorded"; two of
+        # the 2026-11-24..12-24 reports): not an inspection, never held
+        return dict(rep, blank=True)
     if not rep['date'] or not labels:
         return None
     crit = {t: y for t, y in _bal_v2_cells([r for r in p0 if crit_top < r[1] < grp_top], 0, 30)
@@ -31289,6 +31295,8 @@ def _bal_build(fac, date, rep, url=None):
     report's own link (the portal's search page when not given)."""
     if rep.get('plan_review'):
         return None, 'a plan review visit, not an inspection'
+    if rep.get('blank'):
+        return None, 'a form with nothing filled in, not an inspection'
     if rep['date'] != date:
         return None, 'unread: the report is not the listed date'
     if not rep['purposes']:
