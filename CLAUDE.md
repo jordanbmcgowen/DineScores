@@ -281,6 +281,12 @@ town, ratings only, since 2026-12-22)
 and Columbus OH (Columbus Public Health: the city of Columbus and
 Worthington; the department's EnvisionConnect portal, visits since 2024,
 since 2026-12-22)
+and seven more Ohio health districts on the Ohio Department of Health's
+Accela site: Franklin County outside Columbus (Dublin, Hilliard, Grove
+City, Reynoldsburg, Westerville, Whitehall, Gahanna), Warren County (Mason,
+Lebanon, Springboro, Franklin), Clark County (Springfield), Washington
+County (Marietta area), Erie County (Sandusky), Crawford and Noble counties;
+each inspection's report PDF, since 2026-12-24
 and Buffalo / Erie County NY (Buffalo, Amherst, Cheektowaga, Tonawanda,
 West Seneca, Hamburg, Orchard Park, Depew, Kenmore, Lackawanna; the
 Department of Health's HealthSpace pages, visits since 2024, since
@@ -4284,6 +4290,74 @@ read yet. The ones worth building next:
   Anchorage from 2023-11-01 because routine visits are a year or more
   apart, 1,681 inspections, 998 places (A 83%, F 1%).
 
+- **Ohio's health districts moved to the state's Accela site in 2025; a
+  district ships only if it attaches its report PDFs.** `fetch_ohio_accela`
+  (`OHA_`, group 'Ohio districts (Accela)', slugs `ohioaccela` /
+  `franklincountyoh` / `warrencountyoh` / `springfieldoh`, Wednesdays beside
+  Denver and Allegheny, 2026-12-24). In May 2025 the Ohio Department of
+  Health moved local districts' inspection records to Accela Citizen Access,
+  one agency code per district on aca-prod.accela.com (FRANKLINCPH,
+  WARRENCNTYHD, CLARKCCHD, WASHINGTONCHD, ERIECGHD, CRAWFORDCPH, NOBLECHD;
+  found by asking the host for each county's name with the usual suffixes:
+  an unknown agency answers 404, no robots.txt). Every district uses the
+  same record type, `EnvHealth/Food/NA/License`, so Allegheny's
+  `_AchdSession` reads them given the agency's addresses (its constructor
+  now takes them; Allegheny's defaults are unchanged). No date filter: a run
+  exports every licence, opens those that can have a report in the window
+  and reads the 'Food_Inspection_HEA5302A_280_<stamp>.pdf' files stamped in
+  it (matched by name: the list's columns differ by address; the short
+  attachments address is used). Many districts on the site list licences
+  and attach no report, or publish no food records; only districts with
+  reports are in `OHA_AGENCIES` (the others are in
+  docs/coverage-dead-ends.md), and districts already read from
+  MyHealthDepartment, YourFoodSafety or Columbus's portal are left there.
+  Franklin County posts reports from 2026-05-19 on (2025-05 to 2026-05 by
+  records request; older ones on its HealthSpace site, which Erie's reader
+  could read: not built). The report is the state form HEA 5302 / AGR 1268,
+  read by position (`_oha_report`): header (facility, licence number, date,
+  address, 'Town OH zip', licence category, type of inspection boxes; the
+  licence holder is never read), the 66-item grid ('þ' the checked box),
+  then a row per citation (item, Ohio code section, C or NC, the code's own
+  sentence and the inspector's words, COS / R boxes) and the remarks;
+  "Person in Charge" and below are never read. No score is published:
+  critical is priority, non-critical core, each form item once at its
+  most severe line, 100 - 5P - C (the MHD districts count this state form
+  the same way: a report cites an item once per paragraph of the rule;
+  counted per code section, a 30-day live read had 14 F's, per item 9). Rows
+  under items 35-37 (critical control point, process review, variance)
+  restate other citations and ship as notes on cited items; an item marked
+  OUT with no row ships its form title at its usual tier (pest and sewage
+  in the registered wording). A line is 'NN: <the comment>', 'Correction:'
+  read as the advice label, people written as 'staff' (`_achd_words`); the
+  remarks ship as one note without the districts' standard sentences and
+  never the manager certification line (a name). Standard visits ship
+  graded (with 30 Day / CCP / process review); a follow-up that cites
+  nothing is the `violations_corrected` follow-up (it links the agency's
+  search page: `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js,
+  `SEARCH_PAGES`); complaints, foodborne illness, pre-licensing and
+  consultation visits ship nothing. A present-tense closure caps at 65
+  unless it names only a fire or building work. Licence categories naming
+  mobile, vending, micro-market, temporary, seasonal or risk level I
+  (packaged food only) ship nothing, '- MKT' names neither; non-commercial
+  licences (schools, churches, care homes) only when the name names a kind;
+  fuel, convenience and liquor stores go by name (`_achd_name_out`). A store
+  inspected department by department files several reports a day: the
+  source_id carries a hash of each report's content, so they stay apart
+  while a report made twice ships once. A report whose date, facility or
+  grid does not read, or that is another licence's, is logged, never held;
+  one follow-up event a licence a day (a visit can file several);
+  a draft with no date and a report of an earlier visit filed later are
+  skipped; one
+  that does not download holds its day. `metro` 'Columbus' for Franklin,
+  'Cincinnati' for Warren, else ''. Every run re-reads `OHA_REREAD_DAYS`
+  (30); history from `OHA_HISTORY_START` (2025-05-01). A licence named
+  '<company> / <trade name>' ships the trade name (`OHA_COMPANY_RE`). Live
+  read of Franklin, Warren, Erie and Crawford (2026-11-24 to 12-24, 30
+  minutes: 4,730 licences opened, 1,538 reports): 391 records, by item A
+  254, B 94, C 29, F 9, 5 corrected follow-ups; 20 reports filed under
+  another licence and 23 whose grid did not read left out. Tests:
+  `tests/test_ohio_accela.py` (rows
+  in the PDF reader's shape, made-up places).
 - **Columbus OH is EnvisionConnect too, on two press agents, and grades
   on the department's critical mark.** `fetch_columbus` (`EC_SITES`
   'columbus' and 'columbusretail', group 'Columbus OH', slugs `columbus` /

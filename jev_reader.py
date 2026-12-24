@@ -2455,12 +2455,14 @@ def _mhd_form_tier_jurisdictions():
 
 def _healthspace_source(source):
     """The Wisconsin HealthSpace departments (one source label each, from
-    the pipeline's HSP_CLIENTS) and the Illinois departments and Delaware
-    County PA on CDP's site (ILC_DEPTS, DCPA_SOURCE): no score published, risk computed from the tier each line
-    carries (the department's own, the Food Code section's or the form
-    item's), so never re-tiered."""
+    the pipeline's HSP_CLIENTS), the Illinois departments and Delaware County
+    PA on CDP's site (ILC_DEPTS, DCPA_SOURCE) and the Ohio districts on the
+    state's Accela site (OHA_AGENCIES): no score published, risk computed
+    from the tier each line carries (the department's own, the Food Code
+    section's or the form item's), so never re-tiered."""
     dp = _pipeline()
-    return source in dp.HSP_SOURCES or source in dp.ILC_SOURCES or source == dp.DCPA_SOURCE
+    return (source in dp.HSP_SOURCES or source in dp.ILC_SOURCES or source == dp.DCPA_SOURCE
+            or source in dp.OHA_SOURCES)
 
 
 def score_policy(source, original_score=None):
