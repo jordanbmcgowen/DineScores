@@ -120,9 +120,33 @@ before it is not an F follows a closure no inspection records (a renovation,
 a new owner, the off season) and changes no grade: it is shown as a
 "Reopened" tag only. A reopening visit with its own
 score or findings is an ordinary inspection. A follow-up that only confirms
-the cited items were corrected is shown ("Corrected" tag) and never graded.
+the cited items were corrected is shown in the visit history ("Findings
+corrected") and never graded.
 Until 2026-12-10 an unscored reopening was a tag only and the closure stayed
 the grade.
+
+**A follow-up or re-inspection can lower a grade but never raise it**
+(owner decision 2026-12-24, after comparing the method with Ecolab's Hazel
+Score, which never scores a re-inspection). A re-check looks only at what the
+earlier visit cited, so a clean one is not a clean kitchen: until then a
+place that failed on Monday and passed its re-check on Tuesday showed an A,
+and 87% of Boston's newest visits were such a 100. Now a follow-up that
+scores higher than the visit before it is left out of the blend; after an F
+it counts as a 70, a C, held in the C band while it is the newest visit,
+like a reopening. A follow-up that scores the same or lower counts like any
+visit. A visit is a follow-up when its type says so (follow-up,
+re-inspection, recheck, revisit, compliance; never a type that also names a
+routine or standard visit, a re-score or a reopening), or, where the
+department publishes no type (Boston, Houston, Oklahoma), when it scores
+higher than the visit before it within 21 days. Departments whose
+re-inspection is a full inspection keep counting it: New York City (its
+letter comes from the re-inspection), North Carolina, Wake, Union and
+Buncombe counties NC and Jefferson County CO. The rule lives in
+`followup_effective` / `mark_followups` (data.js, `h` entries flagged
+`'f'`) and `_d1_entries_sql` (D1), which must agree; the stored rows were
+re-weighted by `scripts/followup_regrade.py`
+(`data/d1_seed_2026-12-24_followups_never_lift.sql.gz`: about 26,100
+letters, almost all down one).
 
 ### 4. Pests and sewage
 

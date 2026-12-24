@@ -2220,7 +2220,8 @@ read yet. The ones worth building next:
   bill of health, so a corrected follow-up is only a "Findings corrected"
   row of the card's and the restaurant page's visit history), an
   `h` entry `[date, score, 'r']` a counted reopening (see the reopenings
-  invariant), `k` the kind of a kitchen that is not a restaurant
+  invariant), `[date, score, 'f']` a follow-up (it never lifts the grade, see
+  the follow-up invariant), `k` the kind of a kitchen that is not a restaurant
   (`school`, `childcare`, `hospital`, `care`, `senior`; absent for a
   restaurant; D1 `restaurants.kind`, see the institutional-kitchens
   invariant).
@@ -3107,6 +3108,52 @@ read yet. The ones worth building next:
   histories cost 1,642 embedded records at the cap). A backfill
   absorbed with `absorb.sh` carries its own history and needs no fill.
   Tests: `tests/test_d1_fill_history.py`.
+- **A follow-up or re-inspection can lower a grade but never raise it**
+  (owner decision 2026-12-24, card "Never lift; after F, a C", after the
+  Ecolab / Hazel comparison: `https://claude.ai/artifact/BqsnaAe5HA9iYSCEiREkgq`).
+  A re-check looks only at what the visit before it cited; counted as a full
+  visit it took 60% of the blend, so a place that failed on Monday and
+  passed on Tuesday read as an A (87% of Boston's newest visits were such a
+  100). The rule (FOLLOW-UPS in the pipeline): a day is a follow-up when
+  every report of it names one in its type (`followup_type_class`:
+  FOLLOWUP_TYPE_WORDS, never a type naming a routine or standard visit, a
+  re-score or a reopening), or, for a report with NO type, when it scores
+  higher than the entry before it within FOLLOWUP_GAP_DAYS (21: Boston,
+  Houston and Oklahoma publish no type); a follow-up that scores higher than
+  the entry before it (and 70+) is left out of the blend, or after an F
+  counts as REOPENING_SCORE, a C held in the C band while newest (data.js
+  `[date, 70, 'r', 'f']` internally, D1 `fc`), exactly like a reopening;
+  one that scores the same or lower counts. "The entry before" is the raw
+  previous entry, a reopening or a dropped follow-up included, on both
+  sides. FULL_REINSPECTION_SOURCES (NYC: its letter comes from the
+  re-inspection; North Carolina, Wake, Union and Buncombe NC; Jefferson
+  County CO: full scored re-inspections) are left out. data.js flags a
+  follow-up day in `h` (`[date, score, 'f']`, `mark_followups`) when the
+  run read its report types (`_fc`, carried through the merge, stripped
+  before writing); a day from an earlier run keeps its flag, so the flags
+  are the record of which days were follow-ups. D1 applies it in
+  `_d1_entries_sql` from the stored `inspection_type` and the restaurant's
+  source, so every re-weight (`_d1_reweight_sql`) and reopening applies it;
+  the re-weight's guard is the place's newest stored day (`ld`), a dropped
+  follow-up included, and the row keeps that visit's date, score and
+  findings while its grade comes from the visits before it. The two sides
+  must agree: `tests/test_d1_reweight.py` runs 80 random histories with
+  types through both. A dropped follow-up's own text F still holds; a
+  text-forced F on a visit with a passing score is not remembered per
+  visit, so a clean re-check after it falls back to the blend without the
+  re-check (usually a B), not a C. Stored rows were re-weighted by
+  `scripts/followup_regrade.py` (`seed`: the refresh's own re-weight
+  statements for the 79,566 places with a lifting follow-up, with
+  `file_wrote_rows=False` so a second load keeps stored text F's; checked
+  on a SQLite copy of the export with `--check`: 26,117 letters, A to B
+  15,363, B to C 7,499, A to C 3,160; `data-js`: flags and re-grades the
+  embedded records), seed `data/d1_seed_2026-12-24_followups_never_lift.sql.gz`.
+  A stored F stays an F there (the seed cannot tell a text F), so the few
+  places a counted re-check would move from F to C wait for their next
+  refresh. Sacramento's stored layer follow-ups ('FOLLOW-UP') are in the
+  seed like any other; its new reader (PR 389) ships follow-ups only as
+  ungraded events. Tests:
+  `tests/test_followups_never_lift.py`.
 - **States are two-letter codes on output.** Portals sometimes spell the
   state out (38 VDH rows said 'VIRGINIA'), which split a town into two
   (city, state) buckets and skipped the state's coordinate box;
