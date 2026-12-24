@@ -40,6 +40,19 @@
    },
    "latest": "2026-12-18"
   },
+  "Alaska DEC": {
+   "fail_streak": 1,
+   "last_run": {
+    "alert": false,
+    "at": "2026-12-24",
+    "detail": "8 searches did not read (2025-01-01..2025-01-12: ConnectTimeout)",
+    "fail_streak": 1,
+    "latest": "2026-12-22",
+    "records": 1373,
+    "status": "error"
+   },
+   "latest": "2026-12-22"
+  },
   "Albuquerque NM": {
    "last_run": {
     "at": "2026-12-20",
@@ -2040,8 +2053,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T101221Z_weekly.jsonl.gz",
-  "counted_notes": 7,
+  "cache_file": "jev_20261224T103014Z_weekly.jsonl.gz",
+  "counted_notes": 193,
   "decide": [
    "hazard",
    "summary"
@@ -2052,51 +2065,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 118,
-    "regex": 638
+    "jev": 373,
+    "regex": 2563
    },
    "summary": {
-    "jev": 681,
-    "regex": 75
+    "jev": 2742,
+    "regex": 194
    }
   },
-  "distinct_texts": 753,
-  "elapsed_s": 79.3,
+  "distinct_texts": 2824,
+  "elapsed_s": 107.6,
   "f_vs_regex": {
-   "agree": 282,
+   "agree": 1368,
    "jev_only": 1,
    "regex_only": 0
   },
-  "lines": 756,
-  "lines_with_judgment": 756,
+  "lines": 2936,
+  "lines_with_judgment": 2936,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 1,
-   "hazard_not_asked": 630,
-   "hazard_verified_alone": 6,
-   "input_tokens": 978948,
-   "latency_max": 0.1861100196838379,
-   "latency_total": 7.744610786437988,
-   "lines_asked": 751,
-   "lines_cached": 2,
+   "hazard_changed_on_verify": 0,
+   "hazard_not_asked": 2388,
+   "hazard_verified_alone": 46,
+   "input_tokens": 3850710,
+   "latency_max": 0.41603684425354004,
+   "latency_total": 34.38145303726196,
+   "lines_asked": 2824,
+   "lines_cached": 0,
    "lines_fallback": 0,
-   "lines_judged": 751,
+   "lines_judged": 2824,
    "mode": "decide",
-   "output_tokens": 268581,
+   "output_tokens": 1018352,
    "questions_asked": {
     "category": 0,
-    "hazard": 121,
-    "summary": 751
+    "hazard": 436,
+    "summary": 2824
    },
    "request_failures": 0,
-   "requests": 69
+   "requests": 282
   },
   "record_errors": 0,
-  "records": 284,
-  "records_with_violations": 283,
+  "records": 1373,
+  "records_with_violations": 1370,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -2133,6 +2146,10 @@
   "Alameda County Environmental Health": {
    "group": "Alameda County CA",
    "latest": "2026-12-18"
+  },
+  "Alaska Department of Environmental Conservation": {
+   "group": "Alaska DEC",
+   "latest": "2026-12-22"
   },
   "Allegan County Health Department": {
    "group": "Michigan counties",
