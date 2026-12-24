@@ -72883,6 +72883,657 @@ def fetch_wyoming_ag(since_date=None, limit=None):
 
 
 # ---------------------------------------------------------------------------
+# Alaska Department of Environmental Conservation (every retail food
+# establishment outside the Municipality of Anchorage, which has its own
+# source). See the CLAUDE.md invariant.
+# ---------------------------------------------------------------------------
+# DEC's Food Safety & Sanitation Program posts inspections since August 2017
+# on adec.safefoodinspection.com (no robots.txt), the vendor site Wyoming's
+# and Iowa's old inspections use: the search filters on each establishment's
+# LATEST inspection, so chunks of `ADEC_CHUNK_DAYS` from the window start to
+# today list every place inspected since (split while one fills
+# `ADEC_SEARCH_CAP`); each row carries the place's earlier visits too, each
+# with a report button and, when anything was cited, a "Violation(s) N" link.
+# dec.alaska.gov itself sits behind a bot wall and is never read.
+# The report is DEC's own form 18.31.INS.01 ('Food Establishment
+# Inspection'; body art and pool reports are other forms and ship nothing),
+# read by position (`_adec_report`): page 1's header (permit id,
+# establishment, type of operation, purpose; the responsible party, e-mail,
+# telephone and person in charge are never read), the 25 risk factor items
+# (status 'In' / 'Out' / 'N/O' / 'N/A', COS and R marked X), the 25 good
+# retail practices, the two counts DEC prints ("NUMBER OF RISK FACTOR /
+# INTERVENTIONS", "... GOOD RETAIL PRACTICES"), a row per citation (item,
+# 18 AAC 31 section) and the published comment; the signature block is never
+# read. The inspector's words come from the list's violations postback (the
+# section, DEC's explanation '[Title] rule text', and the comments), in the
+# report's order: a visit is read only when the postback's sections are the
+# report's, in order, and the report's distinct risk factor and good retail
+# items number its two counts; else it is logged, never held (it reads the
+# same next week). No score is published: each item once at the usual tier of
+# the FDA form item it is (`ADEC_ITEM_FDA`; DEC's own items, food worker
+# cards, the food safety management system, fish labels and placards, are
+# core), 100 - 5P - 2PF - C. A line is 'NN: <the inspector's comments>' plus
+# "Corrected on site." / "Repeat violation." from the boxes; with no comment
+# the explanation's bracketed title (the pest item in the registered
+# wording). Routine visits only. Types of operation: food service, deli /
+# takeout / drive-in, food service and caterer, limited food service,
+# tavern / bar and bakery types ship; school food service ships tagged
+# school; church / institution food service only when the name names a
+# kind; labor camps, mobile and temporary units, retail stores, processors
+# and catering-only operations ship nothing. The town and ZIP are the list's
+# physical address. `metro` ''. Every run re-reads `ADEC_REREAD_DAYS`;
+# history from `ADEC_HISTORY_START`.
+ADEC_URL = 'https://adec.safefoodinspection.com/Inspection/PublicInspectionSearch.aspx'
+ADEC_HOST = 'https://adec.safefoodinspection.com'
+ADEC_GROUP = 'Alaska DEC'
+ADEC_SOURCE = 'Alaska Department of Environmental Conservation'
+ADEC_HISTORY_START = '2025-01-01'
+ADEC_CHUNK_DAYS = 12
+ADEC_SEARCH_CAP = 500
+ADEC_WORKERS = 3
+ADEC_REREAD_DAYS = 30
+ADEC_TEST_DAYS = 12
+ADEC_TEST_REPORTS = 25
+ADEC_UNREAD_ERROR_MIN = 20
+ADEC_FORM_TITLE = 'Food Establishment Inspection'
+ADEC_SHIP_TYPE_RE = re.compile(r'Food Service|Deli|Takeout|Drive-?in|Tavern|\bBar\b|Bakery|Coffee|Espresso', re.I)
+ADEC_SKIP_TYPE_RE = re.compile(r'Labor Camp|Mobile|Temporary|Retail|Processor|Wholesale|Catering Only|Vending|Seafood', re.I)
+ADEC_KIND_ONLY_TYPE_RE = re.compile(r'Church|Institution', re.I)
+ADEC_SCHOOL_TYPE_RE = re.compile(r'School', re.I)
+# DEC's form item: the 2017 FDA form item it is (None: DEC's own item, core)
+ADEC_ITEM_FDA = {
+    1: 2, 2: 1, 3: None, 4: 4, 5: 8, 6: 9, 7: 10, 8: 11, 9: 13, 10: 14, 11: 16, 12: 15, 13: 17,
+    14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 24, 20: 25, 21: 26, 22: 27, 23: 28, 24: 29, 25: None,
+    26: 33, 27: 35, 28: 36, 29: 37, 30: None, 31: None, 32: 38, 33: 39, 34: 40, 35: 41, 36: 42, 37: 43,
+    38: 44, 39: 45, 40: 46, 41: 47, 42: 48, 43: 49, 44: 51, 45: 53, 46: 54, 47: 55, 48: 56, 49: 50, 50: 52,
+}
+ADEC_PEST_ITEM, ADEC_SEWAGE_ITEM, ADEC_PLUMBING_ITEM = 32, 50, 44
+ADEC_ADDRESS_RE = re.compile(r'^(.*\S)\s{2,}(\S[^,]*?),\s*AK\s+(\d{5})(?:-\d{4})?', re.S)
+ADEC_PO_BOX_RE = re.compile(r'^\s*(?:P\.?\s*O\.?\s*Box|Box\s+\d|HC\s*\d|General Delivery)', re.I)
+# Lodges, Elks, Moose and Legion posts licensed as food service or a bar
+# serve the public in much of Alaska: they ship (the shared name rules drop halls)
+ADEC_CLUB_RE = re.compile(r'\b(?:Elks|Moose|Eagles|American Legion|VFW|Lodge)\b', re.I)
+ADEC_ANCHORAGE_TOWN_RE = re.compile(r'\s*(?:Anchorage|Eagle River|Chugiak|Girdwood|Joint Base Elmendorf)\b', re.I)
+ADEC_VESSEL_RE = re.compile(r'\b[FM]/V\b', re.I)
+ADEC_MAIN_RE = re.compile(r'^(.*?)</td><td align="center" style="width:10%;">(\d{1,2}/\d{1,2}/\d{4})</td>'
+                          r'<td align="center" style="width:10%;">([^<]*)</td>', re.S)
+ADEC_VIOL_LINK_RE = re.compile(r'(ctl00\$MainContent\$gvInspections\$ctl\d+(?:\$gvPastInspections\$ctl\d+)?'
+                               r'\$lnkViolations)&quot;[^>]*>\s*Violation\(s\)\s*(\d+)')
+ADEC_CODE_RE = re.compile(r'^\d{2}\.\d{3}')
+ADEC_PREOP_RE = re.compile(r'\bpre-?op(?:erational|ening)?\s+inspection', re.I)
+ADEC_NOTE_DROP_RE = re.compile(r'@|\bphone\b|\bcall\b|e-?mail|questions|attached to this (?:inspection )?report', re.I)
+
+
+class _AdecUnread(RuntimeError):
+    """A page or report that did not answer, or does not read."""
+
+
+def _adec_rows(page):
+    """[{'name', 'address', 'visits': [(day, type, report button, violations
+    target, count)]}] of one result page; the telephone is never read."""
+    out = []
+    for block in IA_ROW_SPLIT_RE.split(page)[1:]:
+        m = ADEC_MAIN_RE.match(block)
+        btn = IA_MAIN_BTN_RE.search(block)
+        if not m or not btn:
+            raise _AdecUnread('a result row the reader does not know')
+        cell = m.group(1)
+        name = _me_text(cell.split('<BR>')[0] if '<BR>' in cell else cell)
+        divs = re.findall(r'<div[^>]*>(.*?)</div>', cell, re.S)
+        address = (html_lib.unescape(re.sub(r'<[^>]+>', ' ', divs[0])).replace('\xa0', ' ').strip()
+                   if divs else '')
+        main, _, past = block.partition('gvPastInspections')
+        links = {t: int(n) for t, n in ADEC_VIOL_LINK_RE.findall(block)}
+        mv = ADEC_VIOL_LINK_RE.search(main)
+        visits = [(_vt_date(m.group(2)), m.group(3).strip(), btn.group(1),
+                   mv.group(1) if mv else '', int(mv.group(2)) if mv else 0)]
+        for d, t, b in IA_PAST_RE.findall(block):
+            vt = b.replace('$btnInspectionReport', '$lnkViolations')
+            visits.append((_vt_date(d), t.strip(), b, vt if vt in links else '', links.get(vt, 0)))
+        out.append({'name': name, 'address': address, 'visits': visits})
+    return out
+
+
+def _adec_violations(page):
+    """[(section, explanation, comments)] of a violations postback, and its
+    'Inspection Violations: M/D/YYYY' day."""
+    head = re.search(r'lblHeader">Inspection Violations:\s*(\d{1,2}/\d{1,2}/\d{4})', page)
+    out = []
+    for m in re.finditer(r'lblRegulatorCodeType_(\d+)"[^>]*>([^<]*)</span>', page):
+        k = m.group(1)
+        expl = re.search(r'lblCodeExplanation_%s"[^>]*>Code Explanation</span>\s*<div[^>]*>(.*?)</div>' % k, page, re.S)
+        com = re.search(r'lblCommentsHeader_%s"[^>]*>Inspector Comments</span>\s*<br\s*/?>(.*?)</div>' % k, page, re.S)
+
+        def text(mm):
+            return ' '.join(html_lib.unescape(re.sub(r'<[^>]+>', ' ', mm.group(1))).split()) if mm else ''
+        out.append((m.group(2).strip(), text(expl), re.sub(r'^-+\s*', '', text(com))))
+    return (_vt_date(head.group(1)) if head else ''), out
+
+
+ADEC_OBS_HEAD_RE = re.compile(r'^18 AAC 31\.900\(e\)\.?$')
+ADEC_DATE_CELL_RE = re.compile(r'^\d{1,2}/\d{1,2}/\d{4}$')
+
+
+def _adec_join(cells):
+    out = ''
+    for t in cells:
+        if out and not out.endswith(' ') and not t.startswith(' '):
+            out += ' '
+        out += t
+    return ' '.join(out.split())
+
+
+def _adec_pdf_obs(pages):
+    """[(item, section, rule, comments)] read from the report's observations:
+    each cited item's block starts at its '[Title]' line; the rule's
+    paragraph runs while the lines are a line apart, and what follows (after
+    a paragraph gap) is the inspector's words."""
+    lines, marks, on, done = [], [], False, False
+    for pi, page in enumerate(pages):
+        for row in page:
+            cells = [(y, x, t) for (y, x, _b, t) in row if t.strip() and x >= 0]
+            if not cells:
+                continue
+            whole = ' '.join(t.strip() for _, _, t in cells)
+            if not on:
+                if 'OBSERVATIONS AND CORRECTIVE ACTIONS' in whole:
+                    on = True
+                continue
+            if whole.startswith('Inspection Published Comment') or whole.startswith('Visit Date'):
+                done = True
+                break
+            if whole.startswith('Item Number') or whole.startswith('Form 18.31') or ADEC_OBS_HEAD_RE.match(whole):
+                continue
+            y = cells[0][0]
+            text = [t for (_y, x, t) in cells if 150 <= x < 530]
+            item = [t.strip() for (_y, x, t) in cells if 40 <= x < 70 and t.strip().isdigit()]
+            code = [t.strip() for (_y, x, t) in cells if 95 <= x < 135 and re.match(r'^\d{2}\.\d{3}', t.strip())]
+            if item and code:
+                marks.append((pi, y, int(item[0]), code[0]))
+            if text:
+                lines.append((pi, y, _adec_join(text)))
+        if done:
+            break
+    blocks = []
+    for pi, y, t in lines:
+        if t.startswith('['):
+            blocks.append({'lines': [(pi, y, t)], 'marks': []})
+        elif blocks:
+            blocks[-1]['lines'].append((pi, y, t))
+    for pi, y, item, code in marks:
+        for b in blocks:
+            first, last = b['lines'][0], b['lines'][-1]
+            if (pi, -y) >= (first[0], -first[1] - 4) and (pi, -y) <= (last[0], -last[1] + 4):
+                if (item, code) not in b['marks']:
+                    b['marks'].append((item, code))
+                break
+    out = []
+    for b in blocks:
+        ls = b['lines']
+        k = 1
+        while k < len(ls):
+            (p0, y0, t0), (p1, y1, t1) = ls[k - 1], ls[k]
+            if p1 == p0:
+                if y0 - y1 > 10:
+                    break
+            elif re.match(r'^[A-Z0-9"\'-]', t1) and t0.rstrip().endswith(('.', ':')):
+                break
+            k += 1
+        rule = ' '.join(t for _, _, t in ls[:k])
+        words = ' '.join(t for _, _, t in ls[k:])
+        for item, code in b['marks'][:1]:
+            out.append((item, code, rule, words))
+    return out
+
+def _adec_report(pdf=None, pages=None):
+    """The report as {'form', 'permit', 'name', 'optype', 'purpose', 'status':
+    {item: status}, 'cos', 'repeat', 'out_grp', 'counts': (risk, retail),
+    'cited': [(item, section)], 'comment'}."""
+    pages = pages if pages is not None else _oc_pdf_text_rows(pdf)
+    rep = {'form': '', 'permit': '', 'name': '', 'optype': '', 'purpose': '', 'status': {}, 'cos': set(),
+           'repeat': set(), 'out_grp': set(), 'counts': None, 'cited': [], 'comment': [], 'day': '',
+           'street': '', 'town': '', 'zip': '', 'obs': []}
+    if not pages:
+        return rep
+    rep['obs'] = _adec_pdf_obs(pages)
+
+    def clean(row):
+        return [(y, x, t) for (y, x, _b, t) in row if x >= 0 and t.strip() and t.strip() != 'Unofficial Copy']
+    rows0 = [r for r in (clean(row) for row in pages[0]) if r]
+    rep['form'] = ' '.join(t for _, _, t in rows0[0]).strip() if rows0 else ''
+    for k, r in enumerate(rows0[:20]):
+        labels = [t.strip() for _, _, t in r]
+        nxt = rows0[k + 1] if k + 1 < len(rows0) else []
+        if 'Permit ID' in labels and 'Type of Operation' in labels:
+            rep['permit'] = ' '.join(t for _, x, t in nxt if x < 150).strip()
+            rep['name'] = ' '.join(t for _, x, t in nxt if 150 <= x < 440).strip()
+            rep['optype'] = ' '.join(t for _, x, t in nxt if x >= 440).strip()
+        elif labels and labels[0] == 'Purpose of Inspection':
+            rep['purpose'] = ' '.join(t for _, x, t in nxt if x < 300).strip()
+        elif labels and labels[0] == 'Physical Location':
+            # the street, then 'Town, AK zip'; the telephone (x 453) is never read
+            rep['street'] = _adec_join([t for _, x, t in nxt if x < 440])
+            after = rows0[k + 2] if k + 2 < len(rows0) else []
+            m = re.match(r'^(.*?),\s*AK\s*(\d{5})?', _adec_join([t for _, x, t in after if x < 440]))
+            if m:
+                rep['town'], rep['zip'] = m.group(1).strip(), m.group(2) or ''
+    in_grid, in_obs, in_comment = True, False, False
+    for pi, page in enumerate(pages):
+        rows = [r for r in (clean(row) for row in page) if r]
+        items = []           # (y, column, item)
+        marks = []           # (y, x)
+        for r in rows:
+            text = ''.join(t for _, _, t in r)
+            if re.search(r'N\s*UMBER OF\s*R\s*ISK\s*F\s*ACTOR', text.replace(' ', ' ')):
+                m = re.search(r'(\d+)\s*$', text)
+                rep['counts'] = (int(m.group(1)) if m else None, rep['counts'][1] if rep['counts'] else None)
+                continue
+            if re.search(r'N\s*UMBER OF\s*G\s*OOD\s*R\s*ETAIL', text):
+                m = re.search(r'(\d+)\s*$', text)
+                rep['counts'] = (rep['counts'][0] if rep['counts'] else None, int(m.group(1)) if m else None)
+                continue
+            if 'OBSERVATIONS AND CORRECTIVE ACTIONS' in text:
+                in_grid, in_obs = False, True
+                continue
+            if text.startswith('Inspection Published Comment'):
+                in_obs, in_comment = False, True
+                continue
+            if text.startswith('Visit Date') or 'Received By' in text:
+                # the visit date alone: the names beside it are never read
+                k = rows.index(r)
+                if k + 1 < len(rows):
+                    first = [t.strip() for _, x, t in rows[k + 1] if x < 60]
+                    if first and ADEC_DATE_CELL_RE.match(first[0]):
+                        rep['day'] = _vt_date(first[0])
+                in_comment = False
+                break
+            if in_comment:
+                if r[0][1] < 40:
+                    rep['comment'].append(' '.join(' '.join(t for _, _, t in r).split()))
+                continue
+            if in_obs:
+                if len(r) >= 2 and 40 <= r[0][1] < 70 and r[0][2].strip().isdigit() and ADEC_CODE_RE.match(r[1][2].strip()):
+                    cite = (int(r[0][2].strip()), r[1][2].strip())
+                    if not rep['cited'] or rep['cited'][-1] != cite:   # a row carried onto the next page
+                        rep['cited'].append(cite)
+                continue
+            if in_grid:
+                for y, x, t in r:
+                    s = t.strip()
+                    if re.fullmatch(r'\d{1,2}', s) and (x < 30 or 285 < x < 315):
+                        items.append((y, 0 if x < 200 else 1, int(s)))
+                    elif s in ('In', 'Out', 'N/O', 'N/A', 'IN', 'OUT'):
+                        items.append((y, 'S' + ('0' if x < 200 else '1'), s.title() if s in ('IN', 'OUT') else s))
+                    elif s.upper() == 'X':
+                        marks.append((y, x))
+        # statuses (page 1's risk factor items) sit on their item's row
+        nums = [(y, c, it) for y, c, it in items if isinstance(c, int)]
+        for y, c, st in [(y, c, it) for y, c, it in items if isinstance(c, str)]:
+            col = int(c[1])
+            near = [(abs(iy - y), it) for iy, ic, it in nums if ic == col and abs(iy - y) <= 3]
+            if near:
+                rep['status'][min(near)[1]] = st
+        for y, x in marks:
+            col = 0 if x < 285 else 1
+            near = [(abs(iy - y), it) for iy, ic, it in nums if ic == col and abs(iy - y) <= 6]
+            if not near:
+                continue
+            item = min(near)[1]
+            if item <= 25:
+                kind = 'cos' if (250 <= x < 280 or 540 <= x < 565) else 'repeat' if (280 <= x < 300 or 565 <= x) else ''
+            else:
+                kind = ('out' if (x < 60 or 300 <= x < 330) else 'cos' if (235 <= x < 262 or 540 <= x < 565)
+                        else 'repeat' if (262 <= x < 285 or 565 <= x) else '')
+            if kind == 'cos':
+                rep['cos'].add(item)
+            elif kind == 'repeat':
+                rep['repeat'].add(item)
+            elif kind == 'out':
+                rep['out_grp'].add(item)
+    return rep
+
+
+def _adec_unread(rep, viol, count):
+    """Why a visit cannot be read as it stands, or ''."""
+    if rep['counts'] is None or None in rep['counts']:
+        return 'a report whose counts do not read'
+    if not rep['day']:
+        return 'a report with no visit date'
+    cited = [it for it, _ in rep['cited']]
+    rf = {it for it in cited if it <= 25}
+    gr = {it for it in cited if it > 25}
+    if (len(rf), len(gr)) != rep['counts']:
+        return "a report whose citations do not number its counts"
+    if count and len(viol) != count:
+        return 'a violations list that does not number the link'
+    if sorted(s for s, _, _ in viol) != sorted(s for _, s in rep['cited']):
+        return "a violations list that is not the report's"
+    return ''
+
+
+def _adec_tier(item, words):
+    fda = ADEC_ITEM_FDA.get(item)
+    tier = (CO_ITEM_TIERS.get(fda) or FDA_FORM_EXTRA_TIERS.get(fda)) if fda else None
+    if item == ADEC_PLUMBING_ITEM and not PHL_BACKFLOW_RE.search(words or ''):
+        tier = 'core'
+    return tier or 'core'
+
+
+def _adec_line(item, section, explanation, comments, cos, repeat):
+    words = _achd_words(comments)
+    if words:
+        words, _ = _wda_clean(words)
+    if not words:
+        title = re.match(r'^\[([^\]]+)\]', explanation or '')
+        title = title.group(1).strip() if title else ''
+        if item == ADEC_PEST_ITEM or _mi_title_names_pest(title):
+            words = 'Insects, rodents, and animals not present'
+        elif item == ADEC_SEWAGE_ITEM or re.search(r'sewage|wastewater', title, re.I):
+            words = 'Wastewater properly disposed'
+        else:
+            words = title or f'18 AAC {section}'
+    text = f'{item}: {words}'
+    if cos and not re.search(r'\bcorrected\b|\bCOS\b', words, re.I):
+        text = f"{text.rstrip(' .')}. Corrected on site."
+    if repeat and not re.search(r'\brepeat\b', words, re.I):
+        text = f"{text.rstrip(' .')}. Repeat violation."
+    return text[:LINE_TEXT_MAX]
+
+
+def _adec_place(row, rep):
+    """The place a listed row ships as, or (None, why)."""
+    optype = rep['optype']
+    if ADEC_SKIP_TYPE_RE.search(optype) or not ADEC_SHIP_TYPE_RE.search(optype):
+        return None, f'type of operation {optype[:40] or "none"}'
+    name = ' '.join((row['name'] or rep['name']).split())
+    shown = _dvs_case(name) if not re.search(r'[a-z]', name) else name
+    kind = institution_kind(shown, '', 'AK')
+    if ADEC_SCHOOL_TYPE_RE.search(optype):
+        kind = 'school'
+    elif ADEC_KIND_ONLY_TYPE_RE.search(optype) and not kind:
+        return None, 'a church or institution kitchen that names no school, hospital or care home'
+    if (not kind and not ADEC_CLUB_RE.search(shown)
+            and (_achd_name_out(shown) or institution_excluded(shown) or _tp_institutional(shown))):
+        return None, 'a shop, stand or institution by name'
+    if ADEC_ANCHORAGE_TOWN_RE.match(rep['town'] or row['address'].split('  ')[-1]):
+        return None, "a town the Municipality of Anchorage inspects"
+    if ADEC_VESSEL_RE.search(shown):
+        return None, 'a vessel'
+    street, town, zip5 = rep['street'], rep['town'], rep['zip']
+    m = ADEC_ADDRESS_RE.match(row['address'] or '')
+    if (not street or not town) and m:
+        street, town, zip5 = m.group(1), m.group(2), m.group(3)
+    if not street or not town or ADEC_PO_BOX_RE.match(street):
+        return None, 'no street address'
+    street = _adec_street(street)
+    city = _dvs_case(town) if not re.search(r'[a-z]', town) else town
+    return {'name': ACHD_LEGAL_SUFFIX_RE.sub('', shown).strip(), 'address': ' '.join(street.split()),
+            'city': ' '.join(city.split()), 'zip': zip5, 'kind': kind or ''}, ''
+
+
+def _adec_record(row, day, rep, viol, url):
+    """(record, why not)."""
+    place, why = _adec_place(row, rep)
+    if place is None:
+        return None, why
+    if not rep['cited'] and ADEC_PREOP_RE.search(' '.join(rep['comment'])):
+        return None, 'a pre-operational visit typed routine'
+    lines, items = [], {}
+    rank = {'priority': 3, 'priority_foundation': 2, 'core': 1}
+    by_section = {}
+    for v in viol:                         # the list's order is not the report's
+        by_section.setdefault(v[0], []).append(v)
+    for item, section in rep['cited']:
+        _s, expl, com = by_section[section].pop(0)
+        text = _adec_line(item, section, expl, com, item in rep['cos'], item in rep['repeat'])
+        tier = _adec_tier(item, com)
+        lines.append([classify_violation(text)[0], tier, text])
+        if rank[tier] > rank.get(items.get(item), 0):
+            items[item] = tier
+    pv = sum(1 for t in items.values() if t == 'priority')
+    pf = sum(1 for t in items.values() if t == 'priority_foundation')
+    cv = sum(1 for t in items.values() if t == 'core')
+    notes = []
+    if rep['comment']:
+        kept = [s for s in SMC_NOTE_SPLIT_RE.split(' '.join(rep['comment'])) if s.strip() and not ADEC_NOTE_DROP_RE.search(s)]
+        text, _ = _wda_clean(_achd_words(' '.join(kept)), note=True)
+        notes = note_lines([text] if text else [], min_words=3)
+    permit = re.sub(r'\D', '', rep['permit']) or re.sub(r'\W+', '', place['name'].lower())[:20]
+    rec = {
+        'name': place['name'], 'address': place['address'], 'city': place['city'], 'state': 'AK',
+        'zip': place['zip'], 'latitude': None, 'longitude': None, 'inspection_date': day,
+        'original_score': None, 'risk_score': max(0, 100 - 5 * pv - 2 * pf - cv),
+        'priority_violations': pv, 'priority_foundation_violations': pf, 'core_violations': cv,
+        'total_violations': len(lines), 'violations': lines + notes, 'inspection_type': 'Routine',
+        'results': '', 'source': ADEC_SOURCE, 'source_url': url,
+        'source_id': f"adec_{permit}_{day.replace('-', '')}", 'metro': '',
+    }
+    if place['kind']:
+        rec['facility_kind'] = place['kind']
+    return rec, ''
+
+
+def _adec_street(s):
+    """'498 Salmon WAY' -> '498 Salmon Way'; directions stay capitals."""
+    s = ' '.join((s or '').split())
+    if not re.search(r'[a-z]', s):
+        return _dvs_case(s)
+    return re.sub(r'\b([A-Z]{2,})\b', lambda m: m.group(1) if m.group(1) in ('NE', 'NW', 'SE', 'SW', 'PO', 'US')
+                  else m.group(1).title(), s)
+
+
+def _adec_search(session, a, b):
+    """(record count, first result page) of a range of latest inspection days."""
+    first = _ia_post(session, url=ADEC_URL)
+    if '__VIEWSTATE' not in first:
+        raise _AdecUnread('the search page did not read')
+    f = _vt_fields(first)
+    f[VT_FIELD_PREFIX + 'hfUseRadius'] = 'false'
+    f[VT_FIELD_PREFIX + 'dteInspectionBeginDate$txtDate'] = datetime.strptime(a, '%Y-%m-%d').strftime('%m/%d/%Y')
+    f[VT_FIELD_PREFIX + 'dteInspectionEndDate$txtDate'] = datetime.strptime(b, '%Y-%m-%d').strftime('%m/%d/%Y')
+    f[VT_FIELD_PREFIX + 'btnSearch'] = 'Search'
+    page = _ia_post(session, f, url=ADEC_URL)
+    m = VT_FOUND_RE.search(page)
+    if m:
+        return int(m.group(1)), page
+    if 'There are no records to display' in page or 'No records' in page:
+        return 0, page
+    raise _AdecUnread('a search that answered no count')
+
+
+def _adec_chunks(start, until):
+    out, d = [], datetime.strptime(start, '%Y-%m-%d')
+    end = datetime.strptime(until, '%Y-%m-%d')
+    while d <= end:
+        e = min(d + timedelta(days=ADEC_CHUNK_DAYS - 1), end)
+        out.append((d.strftime('%Y-%m-%d'), e.strftime('%Y-%m-%d')))
+        d = e + timedelta(days=1)
+    return out
+
+
+def _adec_visit(session, fields, day, btn, vtarget, count):
+    """(report, violations) of one visit: the report PDF from its button and,
+    when anything was cited, the violations postback."""
+    data = dict(fields)
+    data[btn + '.x'], data[btn + '.y'] = '5', '5'
+    ans = _ia_post(session, data, url=ADEC_URL)
+    mm = re.search(r"window\.open\('([^']+)'", ans)
+    if not mm:
+        raise _AdecUnread('the report button opened nothing')
+    pdf = _ia_post(session, None, url=ADEC_HOST + html_lib.unescape(mm.group(1)), binary=True)
+    rep = _adec_report(pdf)
+    viol = []
+    if vtarget and '$gvPastInspections$' in vtarget:
+        # the site answers a past visit's violations link with the search page:
+        # its findings are read from the report itself
+        viol = [(code, rule, words) for _item, code, rule, words in rep['obs']]
+    elif vtarget:
+        d2 = dict(fields)
+        d2['__EVENTTARGET'], d2['__EVENTARGUMENT'] = vtarget, ''
+        vday, viol = _adec_violations(_ia_post(session, d2, url=ADEC_URL))
+        if vday and vday != day:
+            raise _AdecUnread("the violations list is another visit's")
+    return rep, viol
+
+
+def _adec_job(job, visit_from, limit_reports, state):
+    """Read one chunk of latest-inspection days (split while it fills the cap),
+    every result page and the routine visits from visit_from."""
+    res = {'records': [], 'skipped': collections_Counter(), 'unread': collections_Counter(),
+           'listed': 0, 'reports': 0, 'cut': False, 'failed': '', 'lost_days': []}
+    pending = [job]
+    while pending:
+        a, b = pending.pop(0)
+        if _past_deadline() or (limit_reports and state['reports'] >= limit_reports):
+            res['cut'] = True
+            return res
+        session = _ia_session()
+        try:
+            count, page = _adec_search(session, a, b)
+        except (_AdecUnread, _IaUnread) as e:
+            res['failed'] = f'{a}..{b}: {e}'
+            return res
+        if count >= ADEC_SEARCH_CAP:
+            if a == b:
+                res['failed'] = f'{a}: one day fills the search ({count} rows)'
+                return res
+            mid = datetime.strptime(a, '%Y-%m-%d') + (datetime.strptime(b, '%Y-%m-%d')
+                                                       - datetime.strptime(a, '%Y-%m-%d')) / 2
+            pending[:0] = [(a, mid.strftime('%Y-%m-%d')), ((mid + timedelta(days=1)).strftime('%Y-%m-%d'), b)]
+            continue
+        seen, pn = 0, 1
+        while page and count:
+            try:
+                rows = _adec_rows(page)
+            except _AdecUnread as e:
+                res['failed'] = f'{a}..{b} page {pn}: {e}'
+                return res
+            seen += len(rows)
+            fields = _vt_fields(page)
+            for row in rows:
+                for day, typ, btn, vtarget, vcount in row['visits']:
+                    if not day or day < visit_from:
+                        continue
+                    if not typ.lower().startswith('routine'):
+                        res['skipped']['not a routine visit'] += 1
+                        continue
+                    if _past_deadline() or (limit_reports and state['reports'] >= limit_reports):
+                        res['cut'] = True
+                        return res
+                    with state['lock']:
+                        state['reports'] += 1
+                    res['reports'] += 1
+                    try:
+                        rep, viol = _adec_visit(session, fields, day, btn, vtarget, vcount)
+                    except (_AdecUnread, _IaUnread) as e:
+                        res['unread'][f'download: {e}'] += 1
+                        res['lost_days'].append(day)
+                        continue
+                    except Exception as e:          # noqa: BLE001 - a report the reader cannot parse
+                        res['unread'][type(e).__name__] += 1
+                        continue
+                    if not rep['form'].startswith(ADEC_FORM_TITLE):
+                        res['skipped'][f"form {rep['form'][:30] or 'none'}"] += 1
+                        continue
+                    why = _adec_unread(rep, viol, vcount)
+                    if not why and rep['day'] != day:
+                        why = "a report of another day"
+                    if why:
+                        res['unread'][why] += 1
+                        continue
+                    record, why = _adec_record(row, day, rep, viol, ADEC_URL)
+                    if record:
+                        res['records'].append(record)
+                    else:
+                        res['skipped'][why] += 1
+            if _past_deadline():
+                res['cut'] = True
+                return res
+            nxt = re.search(r"__doPostBack\(&#39;ctl00\$MainContent\$gvInspections&#39;,&#39;(Page\$%d)&#39;\)"
+                            % (pn + 1), page)
+            if not nxt:
+                break
+            data = dict(fields)
+            data['__EVENTTARGET'] = VT_FIELD_PREFIX + 'gvInspections'
+            data['__EVENTARGUMENT'] = nxt.group(1)
+            try:
+                page = _ia_post(session, data, url=ADEC_URL)
+            except _IaUnread as e:
+                res['failed'] = f'{a}..{b} page {pn + 1}: {e}'
+                return res
+            pn += 1
+        res['listed'] += seen
+        if seen != count:
+            res['failed'] = f'{a}..{b}: {seen} rows read of {count}'
+            return res
+    return res
+
+
+def fetch_alaska_dec(since_date=None, limit=None):
+    """
+    Fetch Alaska DEC's routine food establishment inspections (every place
+    outside Anchorage; see the section notes). The search filters on each
+    establishment's latest inspection, so the window [start, today] lists
+    every place inspected since start, and their routine visits from start
+    ship (from ADEC_HISTORY_START on a history read).
+    """
+    fmt = '%Y-%m-%d'
+    today = datetime.now().strftime(fmt)
+    until = min(_backfill_until('ADEC') or today, today)
+    if limit:
+        start = (datetime.now() - timedelta(days=ADEC_TEST_DAYS)).strftime(fmt)
+    else:
+        reread = (datetime.now() - timedelta(days=ADEC_REREAD_DAYS)).strftime(fmt)
+        start = min(str(since_date)[:10] if since_date else reread, reread)
+        start = max(start, ADEC_HISTORY_START)
+    log.info(f"{ADEC_GROUP}: fetching (latest inspection {start}..{until}, limit={limit})")
+    _wda_vocab()                           # the note cleaner's word list
+    jobs = _adec_chunks(start, until)
+    state = {'reports': 0, 'lock': threading.Lock()}
+    with ThreadPoolExecutor(max_workers=ADEC_WORKERS) as pool:
+        answers = list(pool.map(lambda j: _adec_job(j, start, ADEC_TEST_REPORTS if limit else 0, state), jobs))
+    results, skipped, unread, failed, cut, lost = [], collections_Counter(), collections_Counter(), [], 0, []
+    listed = reports = 0
+    for res in answers:
+        results.extend(res['records'])
+        skipped.update(res['skipped'])
+        unread.update(res['unread'])
+        lost.extend(res['lost_days'])
+        listed += res['listed']
+        reports += res['reports']
+        cut += res['cut']
+        if res['failed']:
+            failed.append(res['failed'])
+    seen, unique = set(), []
+    for r in sorted(results, key=lambda r: (r['inspection_date'], r['source_id'])):
+        if r['source_id'] in seen:
+            skipped['a report listed twice'] += 1
+            continue
+        seen.add(r['source_id'])
+        unique.append(r)
+    results = unique
+    n_unread = sum(unread.values())
+    log.info(f"{ADEC_GROUP}: {len(jobs)} searches, {listed} establishments listed, {reports} routine reports, "
+             f"{len(results)} shipped, {n_unread} unread, {len(failed)} searches failed, {cut} cut")
+    if skipped:
+        log.info(f"{ADEC_GROUP}: not shipped: " + '; '.join(f'{n} {why}' for why, n in skipped.most_common(10)))
+    if unread:
+        log.warning(f"{ADEC_GROUP}: unread reports: " + '; '.join(f'{n} {why}' for why, n in unread.most_common(6)))
+    for day in sorted(set(lost)):
+        _hold_freshness(ADEC_SOURCE, day)  # a report that did not download is read again next run
+    if failed:
+        log.warning(f"{ADEC_GROUP}: searches that did not read: " + '; '.join(failed[:5]))
+        _hold_freshness(ADEC_SOURCE, start, counted=False)
+        _set_group_status(ADEC_GROUP, 'error', f'{len(failed)} searches did not read ({failed[0]})')
+    elif n_unread >= ADEC_UNREAD_ERROR_MIN and n_unread * 10 > reports:
+        _set_group_status(ADEC_GROUP, 'error', f'{n_unread} of {reports} reports did not read')
+    elif cut and not limit:
+        _hold_freshness(ADEC_SOURCE, start, counted=False)
+        _set_group_status(ADEC_GROUP, 'skipped', f'{cut} searches cut by the deadline')
+    log.info(f"{ADEC_GROUP}: {len(results)} inspections (newest {max((r['inspection_date'] for r in results), default='none')})")
+    return results
+
+# ---------------------------------------------------------------------------
 # Iowa's SAFHER portal (the Department of Inspections, Appeals, and
 # Licensing's inspection system since 2026-10-19; an Appian portal). See the
 # CLAUDE.md invariant.
@@ -76802,6 +77453,7 @@ def main():
             (('vermont', 'burlingtonvt'), VT_GROUP, fetch_vermont),
             (('iowa', 'iowastate'), IA_GROUP, fetch_iowa),
             (('wyomingstate', 'wyag'), WDA_GROUP, fetch_wyoming_ag),
+            (('alaska', 'alaskadec', 'fairbanks', 'juneau'), ADEC_GROUP, fetch_alaska_dec),
             (('safher', 'iowasafher'), SFH_GROUP, fetch_iowa_safher),
             (('mohave', 'kingman', 'lakehavasu'), MOH_GROUP, fetch_mohave),
             (('yuma', 'yumacounty'), YUM_GROUP, fetch_yuma),
