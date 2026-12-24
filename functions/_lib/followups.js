@@ -30,6 +30,7 @@ const DATASET_URLS = new Set([
   'https://aca-prod.accela.com/NOBLECHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
   'https://aca-prod.accela.com/WARRENCNTYHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
   'https://aca-prod.accela.com/WASHINGTONCHD/Cap/CapHome.aspx?module=EnvHealth&TabName=EnvHealth',
+  'https://www2.mda.state.mi.us/MiSafe/Default',
 ]);
 // Ungraded follow-up kinds (FOLLOWUP_STATUSES in the pipeline), their label
 // and the area-record field that carries the newest one's date.

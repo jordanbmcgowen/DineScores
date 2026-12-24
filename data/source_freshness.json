@@ -1079,6 +1079,16 @@
    },
    "latest": "2026-12-10"
   },
+  "McHenry County IL": {
+   "last_run": {
+    "at": "2026-12-24",
+    "detail": "",
+    "latest": "2026-12-23",
+    "records": 175,
+    "status": "ok"
+   },
+   "latest": "2026-12-23"
+  },
   "McKinney": {
    "last_run": {
     "at": "2026-12-20",
@@ -1993,7 +2003,8 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T071133Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T074925Z_weekly.jsonl.gz",
+  "counted_notes": 3,
   "decide": [
    "hazard",
    "summary"
@@ -2004,51 +2015,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 377,
-    "regex": 775
+    "jev": 102,
+    "regex": 748
    },
    "summary": {
-    "jev": 1069,
-    "regex": 83
+    "jev": 732,
+    "regex": 118
    }
   },
-  "distinct_texts": 1059,
-  "elapsed_s": 69.2,
+  "distinct_texts": 829,
+  "elapsed_s": 76.6,
   "f_vs_regex": {
-   "agree": 562,
+   "agree": 175,
    "jev_only": 0,
-   "regex_only": 2
+   "regex_only": 0
   },
-  "lines": 1152,
-  "lines_with_judgment": 1152,
+  "lines": 850,
+  "lines_with_judgment": 850,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 0,
-   "hazard_not_asked": 72,
-   "hazard_verified_alone": 4,
-   "input_tokens": 125637,
-   "latency_max": 0.2743046283721924,
-   "latency_total": 2.2614197731018066,
-   "lines_asked": 87,
-   "lines_cached": 972,
+   "hazard_not_asked": 703,
+   "hazard_verified_alone": 6,
+   "input_tokens": 1046535,
+   "latency_max": 0.1465771198272705,
+   "latency_total": 8.25944185256958,
+   "lines_asked": 822,
+   "lines_cached": 7,
    "lines_fallback": 0,
-   "lines_judged": 87,
+   "lines_judged": 822,
    "mode": "decide",
-   "output_tokens": 32662,
+   "output_tokens": 292539,
    "questions_asked": {
     "category": 0,
-    "hazard": 15,
-    "summary": 87
+    "hazard": 119,
+    "summary": 822
    },
    "request_failures": 0,
-   "requests": 12
+   "requests": 75
   },
   "record_errors": 0,
-  "records": 1271,
-  "records_with_violations": 564,
+  "records": 175,
+  "records_with_violations": 175,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -6839,6 +6850,10 @@
   "McDonough County IL Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-14"
+  },
+  "McHenry County Department of Health (IL)": {
+   "group": "McHenry County IL",
+   "latest": "2026-12-23"
   },
   "McKinney Health Inspections": {
    "group": "McKinney",

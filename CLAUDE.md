@@ -313,6 +313,9 @@ and Alaska outside Anchorage (Fairbanks, North Pole, Wasilla, Palmer,
 Soldotna, Kenai, Homer, Juneau, Ketchikan, Sitka, Kodiak, Bethel, Nome,
 Unalaska and the villages; the Department of Environmental Conservation's
 report PDFs, routine visits since 2025, since 2026-12-24)
+and Michigan's grocery stores, supermarket delis and bakeries, meat and
+seafood counters and gas-station kitchens (the Department of Agriculture
+and Rural Development's report PDFs, visits since 2025, since 2026-12-24)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -4531,6 +4534,71 @@ read yet. The ones worth building next:
   26 graded inspections, none unread; eight counties over five days: 28
   inspections, A 14, B 8, C 2, F 4 (supermarkets cite a dozen items or
   more). Tests: `tests/test_fdacs.py` (rows in the PDF reader's shape).
+- **Michigan Agriculture (MiSafe) lists every establishment with no
+  session, but asks for inspections in a fresh session per batch: the site
+  adds each selection to the session's last.** `fetch_michigan_ag`
+  (`MIAG_`, group 'Michigan Agriculture (MDARD)', slugs `miag` / `mdard` /
+  `michigangrocery`, Sundays, 2026-12-24) reads the Department of
+  Agriculture and Rural Development's "Food Inspections Online Postings"
+  (www2.mda.state.mi.us/MiSafe, robots.txt a 404), which inspects grocery
+  and convenience stores, processors and warehouses; restaurants are the
+  local health departments'. The list: `Default?<the search form's fields,
+  CountyName>&Page=N` answers ten rows a page with no session (each
+  county's "Records found" must equal the rows read, else the county is
+  unread and the group red). The inspections: "View Inspections" posts
+  `EstablishmentResults[k].EstablishmentId` / `.Selected` for up to
+  `MIAG_BATCH` (50) ids; it needs a session that ran a search (one that
+  has not answers 500) and ADDS the post to the session's earlier
+  selections (a second batch answered the first's establishments too), so
+  every batch is a new session; every id asked must come back. Names that
+  are plainly not food made on site (liquor, wine, pharmacies, dollar
+  stores, warehouses, vending: `MIAG_EXCLUDED_NAME_RE`) are never asked.
+  The report: `Default/DisplayReport/<id>`, a PDF that opens with no
+  session (the official record), read with `_hdn_lines(with_runs=True)`.
+  Its "Establishment Description" (free text) decides scope
+  (`_miag_scope`): a deli, bakery, meat or seafood counter, a hot case,
+  roller grill or prepared food, a coffee bar ships (`MIAG_PREP_RE`);
+  packaged goods alone, processors, warehouses, wholesale, shared kitchens,
+  roasters and cottage food do not (`MIAG_NOPREP_RE`); an old record
+  ("Migrated Data from LPS and Accela Systems") or a blank one ships only
+  when the name says grocery, market, deli, bakery or a supermarket chain.
+  Each violation: the Food Code or Michigan Food Law section in its own
+  column (x under 120; 'MCL' and its section can wrap), the rule's text
+  beside it (never shipped), a repeat count far right, then "Corrected On
+  Date / Correct By Date, Cited On, Criticality, Status", "Observation:" and
+  "Correction Details:". "Cited On" is the first time the section was ever
+  cited at the place, not the visit: every listed violation is today's
+  finding, and an earlier date (or a repeat count) marks it "Repeat
+  violation."; Corrected on the visit's date marks "Corrected on site.". No
+  score is published: the department's Criticality, each section once at
+  its most severe, 100 - 5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`). A line
+  is '<Food Code|Michigan Food Law> <section>: <the observation>.
+  Corrective action: <the correction>'; observations name products
+  ("Nemo's Carrot Cakes"), so they are cleaned by `_miag_words` (people as
+  'staff', contacts cut), not the word-list cleaner, which drops such
+  sentences; `_achd_clean`'s closing-up is not used either (it takes the
+  spaces around a straight quote). A continuation page's 'Inspection Number
+  Inspection Date' header and its number line never join a citation; the
+  footer (size 8) and everything from 'Report Provided To' on (recipients,
+  inspector) are never read, nor the Person In Charge or the training
+  table's names. The evaluation comment ships as an inspector's note
+  through `_wda_clean` without sentences naming the inspector or a contact.
+  Routine visits ship graded; a Follow-Up with "No Violations Cited." is
+  the `violations_corrected` follow-up (it links the search page,
+  `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js, `SEARCH_PAGES`), any
+  other follow-up and Initial, Consultation, Investigation and Sampling
+  visits ship nothing. A report whose date is not the listed visit's, whose
+  violation has no criticality or section, or that has neither violations
+  nor "No Violations Cited" is unread (logged, never held); one that does
+  not download holds its day. Every run lists every county (about 19,000
+  establishments, three counties at a time) and reads the reports dated in
+  the window, never later than `MIAG_REREAD_DAYS` (45) ago; history from
+  `MIAG_HISTORY_START` (2025-01-01; the site holds April 2022 on). No point
+  (geocoded), `metro` ''. Live read of Kalamazoo, Bay and Luce counties
+  (2026-10-01 on): 919 establishments listed in about 70 seconds, 33
+  reports, 9 shipped (15 packaged goods only, 5 processors), none unread.
+  Tests: `tests/test_michigan_ag.py` (pages and report lines in the site's
+  layout, made-up places and people).
 - **Wisconsin's local health departments on HealthSpace are scored on the
   tier each line states, each code counted once.** `fetch_healthspace_wi`
   (`HSP_CLIENTS`, group 'HealthSpace Wisconsin', slug `healthspacewi`,
