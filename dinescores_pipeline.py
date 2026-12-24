@@ -76850,7 +76850,7 @@ def main():
             (('delcopa', 'delawarecountypa', 'upperdarby'), DCPA_GROUP, fetch_delaware_pa),
             (('champaignil', 'champaign', 'urbana'), CUPHD_GROUP, fetch_champaign_il),
             (('allegheny', 'pittsburgh', 'alleghenypa'), ACHD_GROUP, fetch_allegheny),
-            (('ohioaccela', 'franklincountyoh', 'warrencountyoh', 'trumbull', 'springfieldoh'), OHA_GROUP,
+            (('ohioaccela', 'franklincountyoh', 'warrencountyoh', 'springfieldoh'), OHA_GROUP,
              fetch_ohio_accela),
             (('yourfoodsafety', 'mahoning', 'boardman', 'greeneoh', 'xenia', 'sanduskyoh', 'fremontoh'),
              YFS_GROUP, fetch_yourfoodsafety),
