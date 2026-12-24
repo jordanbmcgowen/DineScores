@@ -431,6 +431,7 @@ class RecordsTest(unittest.TestCase):
                      total=10, red=10, date='04/16/2026')
         recs, skipped = self.records([closed, reopened, new_place], {'5': water})
         self.assertEqual([r.get('followup_status') for r in recs], [None, 'cleared_to_reopen'])
+        self.assertEqual((recs[1]['risk_score'], recs[1]['violations']), (None, []))   # the records file needs both
         follow = recs[1]
         self.assertEqual((follow['inspection_date'], follow['source_url']), ('2026-04-17', P.TPC_LOOKUP))
         self.assertIn(follow['source_url'], P.FOLLOWUP_DATASET_URLS)

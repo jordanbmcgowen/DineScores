@@ -17,6 +17,10 @@ const DATASET_URLS = new Set([
   'https://aca-prod.accela.com/ALLEGHENYCO/Cap/CapHome.aspx?module=EnvHealth&TabName=Home',
   'https://aca-prod.accela.com/TPCHD/GeneralProperty/PropertyLookUp.aspx?isFoodFacility=Y&TabName=APO',
   'https://www.lchdmo.org/permanent-food-establishments',
+  // San Joaquin County CA: a corrected re-inspection links the archive's search page; graded visits link their report
+  'https://lfweb.sjgov.org/EHD/CustomSearch.aspx?SearchName=FacilitySearch',
+  // Stanislaus County CA: a corrected reinspection or a reopening links the county's inspection page
+  'https://secure.stancounty.com/foodinspections/',
   'https://www.yourfoodsafety.com/mahoning/',
   'https://www.yourfoodsafety.com/greene/',
   'https://www.yourfoodsafety.com/sandusky/',

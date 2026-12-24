@@ -25,6 +25,12 @@ test('Monmouth County says its scanned reports are graded on the county rating',
   assert.match(note, /Satisfactory reads as an A, Conditionally Satisfactory as a C/);
 });
 
+test('Solano County says it posts major findings only', () => {
+  const note = sourceNote({ src: 'Solano County Environmental Health' });
+  assert.match(note, /only the major findings/);
+  assert.doesNotMatch(note, /violation/i);
+});
+
 test('other sources, and nothing, have no note', () => {
   assert.equal(sourceNote({ src: 'NYC Open Data' }), null);
   assert.equal(sourceNote({ src: 'toString' }), null);

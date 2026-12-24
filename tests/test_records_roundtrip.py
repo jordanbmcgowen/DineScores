@@ -70,6 +70,20 @@ class RecordsRoundTripTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     dp.read_records_json([path])
 
+    def test_a_followup_built_without_a_line_list_is_completed(self):
+        """A fetcher's follow-up with no 'violations' key (Lincoln County MO,
+        2026-12-24) must not make the run's own records file unreadable."""
+        rec = {'name': 'Taco Hut', 'address': '1 Main St', 'city': 'Troy', 'state': 'MO', 'zip': '63379',
+               'latitude': None, 'longitude': None, 'inspection_date': '2026-10-05',
+               'followup_status': 'violations_corrected', 'source': 'Example County', 'source_id': 'x_1',
+               'source_url': 'https://example.test/list', 'metro': ''}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'r.json.gz')
+            dp.write_records_json([_record(), rec], path)
+            back = dp.read_records_json([path])
+        self.assertEqual(back[1]['violations'], [])
+        self.assertIsNone(back[1]['risk_score'])
+
     def test_refuses_files_that_are_not_records(self):
         with tempfile.TemporaryDirectory() as d:
             bad = os.path.join(d, 'bad.json')

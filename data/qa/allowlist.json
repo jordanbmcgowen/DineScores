@@ -105,6 +105,68 @@
         "pattern": "Illinois Food Service Sanitation Code|Smoke[- ]Free Illinois|McHenry County Public Health Ordinance|\\ba re-?inspection (?:fee|will be)",
         "reason": "the department's administrative paragraphs (PHM_BOILER_RE), not an inspection finding"
       }
+    ],
+    "sanjoaquin": [
+      {
+        "pattern": "^CALCODE DESCRIPTION:|\\bshall be\\b.*\\(\\s*11\\d{4}|\\(11\\d{4}(?:\\.\\d+)?[,)]",
+        "reason": "the rule's own text printed under each cited item (CALCODE DESCRIPTION), never shipped; the inspector's words under OBSERVATIONS are the line"
+      },
+      {
+        "pattern": "^This is \\(.*\\) Violation|^MAJOR$|^#\\d{1,2}\\s",
+        "reason": "the item's heading and its Major / Minor line: the item number starts the shipped line and the severity is its tier"
+      },
+      {
+        "pattern": "Items listed on this report as violations|must be corrected within specified timeframe|pose an immediate threat to public health|closure of the food facility|The person in charge is responsible for ensuring|fees will be assessed at the current hourly rate",
+        "reason": "the form's printed paragraphs, on every report"
+      },
+      {
+        "pattern": "Official inspection report was (?:e-?mailed|sent|given)|To minimize person-to-person contact|Maintain (?:a )?copy of (?:the |this )?inspection report|EH Specialist|Received by|Owner/Operator|Telephone:|Name on Food Safety Certificate|@sjgov\\.org|\\(209\\) ?\\d{3}-\\d{4}",
+        "reason": "who received or sent the report, the inspector's name, phone and e-mail and the certificate holder: never read (SJQ_NOTE_BOILER_RE, _sjq_words)"
+      },
+      {
+        "pattern": "Food Program Service Request Inspection Report|Application Form|AUTHORIZATION TO RELEASE INFORMATION|BILLING ACKNOWLEDGEMENT|Plan Check/Report Review",
+        "reason": "other pages of a permit's yearly file (applications, plan checks, service requests): not inspection reports"
+      },
+      {
+        "pattern": "\\bshall\\b|\\(11\\d{4}(?:\\.\\d+)?\\s*[-,)]|^\\(?(?:11\\d{4}(?:\\.\\d+)?(?:\\([a-z0-9,]+\\))?[,)\\s]*)+$|Light fixtures in areas where|to facilitate (?:cleaning|proper food storage)|in accordance with local building|Any food (?:handler hired|facility constructed)",
+        "reason": "the rule's own text under CALCODE DESCRIPTION wraps over several lines, and only its first carries the label: a line of the code's wording ('shall') or of its section numbers is never a finding and never shipped"
+      },
+      {
+        "pattern": "--\\s*\\d+\\s*º|º\\s*Fahrenheit\\b",
+        "reason": "the temperature table's rows, two to a line on the page: they ship as one 'Temperatures recorded' note, never counted"
+      },
+      {
+        "pattern": "^Routine inspection\\b|within \\d+ days to\\s*$",
+        "reason": "the note that only names the kind of visit and its result ('Routine inspection - No major violations'), and the start of a sentence that ends in the inspector's e-mail address: never shipped (SJQ_NOTE_BOILER_RE, _sjq_words)"
+      },
+      {
+        "pattern": "test strips are available|wiping cloth bucket \\d+ ?ppm|Provide a copy of a valid \\d-year\\s*$|certificate to within \\w+ (?:days|weeks)",
+        "reason": "rows of the temperature and sanitizer table that record no temperature (strips on hand, a bucket's strength), and the two halves of a sentence that gives the inspector's e-mail address: not findings, never shipped"
+      }
+    ],
+    "solano": [
+      {
+        "pattern": "\\b11\\d{4}(?:\\.\\d+)?(?:\\([a-z0-9]+\\))?\\s*$|shall be (?:held|provided|kept|maintained)",
+        "reason": "the rule's sentence and section numbers printed with each major violation, never shipped (SLN_RULE_TAIL_RE)"
+      },
+      {
+        "pattern": "Inspection Type Descriptions|Inspection Result Descriptions|Major Violation Descriptions|A routine inspection is a site visit|A reinspection is a site visit|Under state law, major violations",
+        "reason": "the page's own help text, on every facility page"
+      }
+    ],
+    "stanislaus": [
+      {
+        "pattern": "^no significant violations?\\b|^correct (?:all )?the above\\b|\\btranslated\\b|^inspected by\\b|\\bnotice of intent\\b|\\bofficial notice\\b|\\bcall (?:der|this department|the inspector)\\b|\\bcontact (?:der|the department)\\b|\\bpost for public view\\b|\\bpenalty fees?\\b|\\bi arrived at\\b|today'?s (?:routine )?inspection is\\b|\\(209\\) ?\\d{3}-\\d{4}|\\b209-\\d{3}-\\d{4}",
+        "reason": "the department's standard closing sentences, who inspected, and contact sentences with a phone number: never shipped (STAN_NOTE_DROP_RE, _sjq_words)"
+      },
+      {
+        "pattern": "\\bcomplain\\w*\\b|\\balleg\\w+\\b|\\breporting party\\b|\\bservice request\\b",
+        "reason": "what a complaint alleged, and whether it was verified: an allegation is not a finding (what the inspector then saw is a sentence of its own and ships)"
+      },
+      {
+        "pattern": "\\bre-?inspection\\b.*\\b(?:conducted|scheduled|will be made|fee)\\b",
+        "reason": "scheduling and fee sentences about the next visit"
+      }
     ]
   },
   "fields": {
@@ -148,6 +210,24 @@
       {
         "field": "^Violation_?Text$",
         "reason": "the first line of the text is the section number and the sanitary code's own sentence ('760-1334.1 - Containers of food shall be stored above the floor ...'), never a finding and never shipped (_sfk_paragraphs); the inspector's words are the lines after it, which stay in the excerpt and are checked"
+      }
+    ],
+    "stanislaus": [
+      {
+        "field": "^sViolCorrAction$",
+        "reason": "the department's standard correction for the violation (the rule and the CalCode sections it cites): it gives the line its tier and never ships; the inspector's words (sViolDesc) are the line"
+      },
+      {
+        "field": "^(?:inspectorFirstName|inspectorLastName|inspectorDisplay|sRcvdBy|signatureImage)$",
+        "reason": "who inspected, who received the report and the signature image: never kept"
+      },
+      {
+        "field": "^(?:sName|fullAddress|sAddress|sCity|sState|sZip|sSuite|sStrDir|lStrNum|inspectionType)$",
+        "reason": "the place's name and address and the visit's type, not findings"
+      },
+      {
+        "field": "^(?:lPermitPosted|lSanPPM|lSanitizerType|lFoodSafetyCert|lFoodHandlersCardComp|lTempHotHolding|lTempRefrigHolding|lTempHotWater|lTransFatLabeling|lNumPrevViols|lNumPrevViolsCor|lNumMinorViols|lNumMajorViols)$",
+        "reason": "the form's own boxes (codes and readings typed by the inspector: 'N/A', 'See below', a temperature) and the counts, which are checked against the violations; not sentences"
       }
     ]
   },
@@ -246,6 +326,12 @@
           "end": "^Visit Date\\b"
         },
         "reason": "the inspector's published comment on the visit, below the cited items: ships as note lines, the state's instructions removed"
+      }
+    ],
+    "stanislaus": [
+      {
+        "field": "^sFoodOffNoticeComment$",
+        "reason": "the inspector's comments on the visit: they ship as note lines, less the department's standard sentences, what a complaint alleged, contact sentences and any sentence that may name a person or a product (the name filter is strict on purpose)"
       }
     ]
   },

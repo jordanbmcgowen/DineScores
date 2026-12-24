@@ -278,6 +278,16 @@ since 2026-12-24)
 and Lincoln County MO (Troy, Moscow Mills, Elsberry, Winfield, Old Monroe,
 Silex, Hawk Point; the Health Department's report PDFs on InspectHub,
 visits since January 2026, since 2026-12-24)
+and San Joaquin County CA (Stockton, Tracy, Manteca, Lodi, Lathrop, Ripon,
+Escalon, Mountain House; the Environmental Health Department's reports in
+the county's document archive, filed up to a year after the visit, visits
+since 2025, since 2026-12-24)
+and Solano County CA (Vallejo, Fairfield, Vacaville, Benicia, Dixon, Suisun
+City, Rio Vista; the county's food facility pages, each routine visit's
+major violations only, visits since 2025, since 2026-12-24)
+and Stanislaus County CA (Modesto, Turlock, Ceres, Oakdale, Riverbank,
+Patterson, Newman; the Department of Environmental Resources' own
+inspection site, visits since 2024, since 2026-12-24)
 and Pittsburgh / Allegheny County PA (Pittsburgh, McKeesport, Monroeville,
 Bethel Park, Carnegie, McKees Rocks, Sewickley; the Health Department's
 report PDFs on Accela, visits since August 2025, since 2026-12-22)
@@ -7387,6 +7397,218 @@ read yet. The ones worth building next:
   follow-ups, 2 reopenings; 42 school kitchen records. Tests:
   `tests/test_lincoln_mo.py` (form entries in the reader's shape, made-up
   places).
+- **San Joaquin County CA's inspection search is empty; its reports are in
+  the county's document archive, filed up to a year late, and a run's window
+  is the day a file last changed, not the day of a visit.**
+  `fetch_san_joaquin` (`SJQ_`, group 'San Joaquin County CA', slugs
+  `sanjoaquin` / `stockton` / `sanjoaquincounty`, Sundays, 2026-12-24). The
+  county was logged as "the public search answers no rows for any query":
+  that is the department's own lookup. Its reports are filed in the county's
+  public Laserfiche WebLink 9 archive (lfweb.sjgov.org/EHD, "Search
+  Facilities"; no robots.txt; Imperva in front, which answers the DineScores
+  user agent: a block page or 401 / 403 stops the run as 'blocked', never
+  worked around), found by searching the web for a report's own wording. **A
+  county's document archive can hold what its inspection search does not.**
+  One document per permit, file section and year ('COMPLIANCE INFO_2026'),
+  its pages every report filed for the permit that year (applications,
+  service-request reports and scanned copies among them), its fields the
+  permit number, program element, facility name, street and town.
+  `Search.aspx?dbid=0&searchcommand=` takes Laserfiche's search syntax
+  (`_sjq_command`: `{[EHD - Public]:[ProgramCode]="1600 - Food Program",
+  [File Section]="COMPLIANCE INFO", [PE]="16[1-2]*"} & {LF:Modified>=
+  "MM/DD/YYYY"}`; wildcards and character classes work in a field); 20
+  results a page, the next page a postback (`TheSearchResultsBrowser`,
+  `StartIndex:<n>`), about 6 s each. A result list can name one document
+  twice, so a search is complete when the rows read number the count it
+  states (`_sjq_listing`; read once more, then it raises).
+  `PageTextData.aspx?r=EnvironmentalHealth&i=<document>&p=<page>` answers a
+  page's text as a `<pre>` (UTF-8). A page of the department's electronic
+  "Food Program Official Inspection Report" prints its footer in one run
+  ('Page 1 of 2EHD 16-23  Rev. 09/16/2020 Food Program OIR', then the permit
+  and the day): `SJQ_FOOT_RE` is strict about that, so a scanned copy's
+  recognised text (about 3 pages in 100) never reads as a report. A report
+  is its pages 1..N in order (`_sjq_runs`), its permit the file's; it reads
+  only to the closing paragraph ("The person in charge is responsible ..."):
+  the inspector's and the recipient's names and phone come after it and are
+  never read, nor the telephone, the owner / operator or the food safety
+  certificate holder (printed among the temperatures). Each cited item of
+  California's form is '#7 <title>', 'OBSERVATIONS: <the inspector's
+  words>', 'CALCODE DESCRIPTION: <the rule>' (never shipped) and 'This is
+  (Major) Violation.' / '(Minor - Food)' / '(Minor)' or nothing; a new item
+  starts only after the one before reached its rule, so a line of the
+  inspector's words that starts '#2 door ...' stays words. No score is
+  published: Major is priority, any other citation on items 1-23 (the risk
+  factors; 23 is vermin) priority foundation, 24 on core, each item once,
+  100 - 5P - 2PF - C (Sonoma's and Santa Cruz's rule;
+  `SOURCE_TIER_SCORE_SOURCES`). A closure written in the present tense
+  ("shall remain closed until", `SJQ_CLOSED_RE`, `CCEH_CLOSED_RE`) caps at
+  65 unless it names only a fire or building work. Routine inspections ship
+  graded ('Routine', 'Routine Inspection', '001 - Routine'); a re-inspection
+  that cites nothing is the `violations_corrected` follow-up (it links the
+  search page: `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js,
+  `SEARCH_PAGES`), any other ships nothing, nor do plan checks and field
+  activity reports. A line is '<item>: <the words>'; a sentence that gives
+  an e-mail address or phone number (where to send a certificate: it names
+  the inspector) is left out, people become 'staff' (`_sjq_words`); a cited
+  item with no words ships its title (vermin in the registered wording). The
+  temperatures ship as one note that is never counted, the notes as
+  inspector's notes through Wyoming's name filter, without the department's
+  standard sentences (`SJQ_NOTE_BOILER_RE`). The place is the file's fields
+  (name, street parts, town, ZIP), never the report's own header. Program
+  elements choose what ships (`SJQ_SHIP_ELEMENTS`: restaurants and bars
+  1621-1626, food establishments without seating 1612-1614, markets with
+  food preparation 1616 / 1617 / 1619, licensed health care kitchens 1628
+  tagged; 1632, fee-exempt, only when the name names a kind); packaged-food
+  markets, vehicles and carts, home kitchens, temporary events and
+  commissaries ship nothing; a town outside the county ships nothing. **The
+  department files a visit's report weeks to a year later** (in December
+  2026 it was filing December 2025 and January 2026; 2025 has about 1,200
+  restaurant files, 2026 about 240), so the window is the day a file was
+  last modified: since_date, never later than `SJQ_REREAD_DAYS` (14) ago,
+  and every routine report in a file read ships when dated
+  `SJQ_HISTORY_START` (2025-01-01) or later, whatever its own date. The
+  county reads as late on every report and the site says so. About one file
+  in a hundred is kept as a PDF of its own ('COMPLIANCE INFO_2026 (2)', the
+  Crystal Reports original; the archive prepends a script tag to the
+  download): listed, not read yet. A file that does not read holds the
+  window start; `SJQ_OUTAGE_MIN` (12) in a row stop the run, not counted.
+  The record links the file at the report's first page
+  (`DocView.aspx?id=&dbid=0&page=`). No point (geocoded), `metro` ''. Live
+  five weeks of files (2026-11-15 on, run 2026-12-24): 310 files listed, 253
+  read, 227 reports, none unread, six minutes; 210 inspections (A 183, B 25,
+  C 1, F 1) and 2 corrected follow-ups, dated mostly November 2025 to
+  January 2026. Tests: `tests/test_san_joaquin.py` (text in the archive's
+  shape, made-up places and people).
+- **Solano County CA publishes each visit's major violations on its Accela
+  food facility page and nothing else; the roster with licence numbers is
+  the licensee lookup's export.** `fetch_solano` (`SLN_`, group 'Solano
+  County CA', slugs `solano` / `solanocounty` / `vallejo`, Sundays,
+  2026-12-24). Logged as "Accela with no public inspections": a permit's
+  record page shows none, but aca-prod.accela.com/SOLANOCO (no robots.txt)
+  has the built-in food facility page Tacoma-Pierce's reader uses
+  (`FoodFacilityInspectionDetail.aspx?LicenseeNumber=<n>&LicenseeType=
+  Business`, opens with no session: the official record link). Solano
+  attaches no report: the page lists each visit's date, type and its MAJOR
+  violations, each the form item cited ('7 Proper hot & cold holding
+  temperatures') over the inspector's words and, as a paragraph of its own
+  before or after them, the rule's sentence with its section numbers (cut:
+  `SLN_RULE_TAIL_RE`). Minor violations are not published, so a grade rests
+  on majors alone and `src/sourceNotes.js` says so on every Solano place
+  (as it does for Suffolk and Monmouth). The food facility search's own CSV
+  has no licence number; the general licensee lookup (`isLicensee=Y`,
+  licence type 'Business', every other field empty) exports every
+  Environmental Health licence with its number, name and address (4,945:
+  food, pools, wells, body art, hotels, solid waste). A food facility is
+  '<n>-16F-<k>' or 'EH-FDP-<yy>-<n>' (`SLN_LICENCE_RE`; '16V' vehicles,
+  '16R' and 'EH-CTG' home kitchens, the rest other programs); the newer
+  numbers hold trucks and caterers too, which go by name (a plate number
+  typed into the name, `SLN_EXCLUDED_NAME_RE`) and by their page (a facility
+  with a 'Mobile Food Facility ...' visit ships nothing). Only Solano
+  County towns ship (`SLN_TOWNS`: a vendor based in Sacramento or Concord
+  does not; American Canyon is Napa County's). No date filter: every run
+  exports the roster and opens every food facility (about 1,900), ten
+  visits a page, and ships the 'Routine Inspection' visits in the window;
+  follow-up and observational visits ship nothing. No score: 100 - 5 for
+  each form item with a major violation, each item once
+  (`SOURCE_TIER_SCORE_SOURCES`); a closure written in the present tense caps
+  at 65. A visit row that reads neither violations nor "No major violations
+  observed" leaves its page unread: a layout the reader does not know must
+  never read as clean. Like the other Accela sources a session opens the
+  site's home page first, a challenge or 401 / 403 is 'blocked', pages slow
+  to a crawl around midnight Pacific (a second by day, 6 to 250 s then):
+  two sessions, `SLN_MAX_MINUTES` (150), a different first facility each
+  day, `SLN_OUTAGE_MIN`, and what a short run did not open is held not
+  counted. **The same page on other Accela sites**: empty on Monterey's, no
+  food licence type on Butte's, Santa Barbara's, Humboldt's, Stanislaus's or
+  Boise's; DuPage County IL's opens by permit number through the licensee
+  lookup (type 'Food Facility') but every one of 554 sampled visits reads
+  score 0 and "No major violations observed", follow-ups too: dates and
+  types only, not built. Sample (58 facility pages, 41 places that ship):
+  74 routine visits since 2025, 16 with a major violation, A 70, B 3, F 1 (a
+  sewage backup that closed the place). Tests: `tests/test_solano.py`
+  (markup in the site's shape, made-up places).
+- **Stanislaus County CA replaced its scanned reports with an inspection
+  site whose pages read a small JSON API; a closed box with nothing cited
+  ships nothing, and only the facility closing is a closure.**
+  `fetch_stanislaus` (`STAN_`: `STN_` is Stone County MO; group 'Stanislaus
+  County CA', slugs `stanislaus` / `modesto` / `turlock`, Sundays,
+  2026-12-24). Logged as "scanned reports only": the Department of
+  Environmental Resources now has secure.stancounty.com/foodinspections (a
+  single-page app; the host serves no robots.txt and www.stancounty.com's
+  allows it), found by a web search on the dead end's name. **Search a dead
+  end's department again before calling it closed: counties replace their
+  sites.** `api/facilities?startDate=&endDate=&page=&pageSize=` lists every
+  inspection in a range of days (business id, name, street, town,
+  inspection id, day, type, closed?), at most 1,000 a search
+  (`isTruncated`): a window is read `STAN_WINDOW_DAYS` (14) at a time and a
+  cut range is halved. `api/inspections/<id>/detail` is one inspection: ZIP,
+  the form's own boxes (permit posted, sanitizer, certificates,
+  temperatures), the counts of major and minor violations, each violation
+  (`sViolDesc` the inspector's words, `sViolCorrAction` the department's
+  standard correction with the CalCode sections it cites, major?, corrected
+  on site?) and comments. It also carries the inspector's name, who received
+  the report and the signature image: dropped as soon as the answer is read,
+  never kept. Online from January 2024 (the site shows three years). No
+  score is published: a major violation is priority; a minor one priority
+  foundation when the section its correction cites belongs to one of the
+  state form's risk factor items (1-23), else core (`STAN_SECTION_ITEMS`:
+  the numeric rule Marin uses would call a permit not posted, 113978, and a
+  torn gasket, 113984, priority foundation and hot water, 114192, core; a
+  section the table does not know still takes it). One correction in four
+  is typed by hand with no section: a minor one is then read by its topic
+  (`STAN_RISK_TOPIC_RE`, which agrees with the form item on 161 of 176
+  minors that do cite a section) and counts on its own. Violations citing
+  one section count once at the most severe and ship as one line; 100 - 5P
+  - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`). A detail whose violations do not
+  number its two counts is unread (dropped, held). 'Routine' and
+  'Routine_Complaint' visits ship graded. One that cites nothing ships at
+  100 only when at least `STAN_FORM_MIN` (3) of the form's boxes are filled
+  in and its comments do not say the visit was attempted (the boxes are
+  empty on every "facility was closed" / "denied permission" visit); a
+  comment that approves a new business to operate makes it an opening
+  approval, which ships nothing. **Closures**: `bFacClosed`, or a comment or
+  correction that says the FACILITY closes ("Facility has opted to close on
+  its own due to the lack of hot water", "Facility is closed until this
+  violation is corrected"; `STAN_CLOSED_RE` needs the word: "the juice bar
+  will be voluntary closed until repairs" capped a supermarket at an F in
+  the first live read), caps at 65 on any kind of visit; one that names only
+  a missing permit, a fire or building work caps nothing; a closed box with
+  no violation ships nothing (two school kitchens had the box ticked on
+  clean visits). A reinspection that lists nothing (and whose own counts say
+  nothing is left) is the `violations_corrected` follow-up; 'Reopening
+  following DER closure', a reinspection that says the place may reopen and
+  the first clean reinspection within `CCEH_STILL_CLOSED_DAYS` of a closure
+  in the same run are `cleared_to_reopen` (they link the county's page:
+  `FOLLOWUP_DATASET_URLS`, functions/_lib/followups.js); openings, changes
+  of ownership, complaints, illness investigations, construction visits and
+  reinspections with items open ship nothing. A line is the inspector's
+  words plus "Corrected on site."; the standard correction ships only when
+  the inspector wrote nothing, never when it names pests or sewage.
+  Comments ship as inspector's notes without the department's standard
+  sentences, what a complaint alleged ("a reporting party alleging seeing
+  cockroaches" is not a finding; what the inspector then saw is a sentence
+  of its own) and sentences with a phone number or a possible name
+  (`STAN_NOTE_DROP_RE`, `_sjq_words`, `_wda_clean`). The pests of a NEGATED
+  clause are written 'pests' in lines and notes (`_stan_no_pests`, Monmouth's
+  helper): "no evidence of a cockroach infestation was observed" read as a
+  pest finding to the text rule on three records. The list has no facility
+  type: trucks, caterers, stands, fuel, liquor and tobacco shops, department
+  stores, charities and camps go by name (`STAN_EXCLUDED_NAME_RE`,
+  `STAN_CHARITY_NAME_RE`, the Indiana rules; Church's Chicken stays), a
+  person typed after the place ('<name> - <Given Surname>') is cut and a
+  permit filed under a person's name never ships; schools, senior meal sites
+  and hospitals ship tagged. Only the county's towns ship. `source_id` is
+  'stan_<business>_<inspection>'; the record links the county's page opened
+  on a search for the place and day (a search link: `SEARCH_PREFIXES`). An
+  unread detail holds its day; a 401 / 403 or challenge is 'blocked';
+  `STAN_OUTAGE_MIN` in a row stop the run, not counted. Every run re-reads
+  `STAN_REREAD_DAYS` (21). No point (geocoded), `metro` ''. Live read
+  (2026-09-15 to 12-23, run 2026-12-24): 736 inspections listed, 542 opened,
+  none unread, four minutes; 427 graded visits at 443 places (A 373, B 40,
+  C 9, F 5: four closures and one by score; two more by recorded live
+  cockroaches), 39 corrected follow-ups, 2 reopenings; 49 school kitchens.
+  Tests: `tests/test_stanislaus.py` (answers in the API's shape, made-up
+  places and people).
 - **Allegheny County PA (Pittsburgh) files one report PDF per inspection on
   Accela; the county's High / Medium / Low risk marks are the tiers and its
   placard caps.** `fetch_allegheny` (`ACHD_`, group 'Allegheny County PA',

@@ -14,6 +14,11 @@
  * text. Such a place is shown on the county's own rating (Satisfactory,
  * Conditionally Satisfactory, Unsatisfactory) with no findings.
  *
+ * Solano County CA (2026-12-24): the county's site lists each inspection's
+ * major violations only. Minor ones never reach DineScores, so a grade there
+ * rests on major findings alone and can run higher than a place's in a
+ * county that posts everything.
+ *
  * Matched on the record's source label (`src` in data.js and the API,
  * `source` in D1). Pure. Tests: node tests/test_source_notes.mjs
  */
@@ -26,6 +31,9 @@ export const SOURCE_NOTES = {
     'Monmouth County posts only the newest report for each place, and about one in five is a scanned image that DineScores cannot read. '
     + "For those places the grade follows the county's own rating: Satisfactory reads as an A, Conditionally Satisfactory as a C "
     + 'and Unsatisfactory as an F, with no findings listed.',
+  'Solano County Environmental Health':
+    'Solano County posts only the major findings from each inspection. Minor findings are not published, '
+    + 'so grades here rest on major findings alone and can run higher than in places whose health departments post everything.',
 };
 
 /** The note for a record's health department, or null. */
