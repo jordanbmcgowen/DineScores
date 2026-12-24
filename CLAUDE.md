@@ -2246,6 +2246,16 @@ read yet. The ones worth building next:
   already retries it; the hold pinned the county at 2026-09-20 for good) and
   only a NEW pending report, or `MCESD_UNREAD_ERROR_MIN` fresh unread pages,
   turns the run red; the known queue is a note on the report row.
+  A queued report the portal ANSWERS and that is still incomplete never
+  counts toward the detail breaker (`MCESD_BREAKER_TRIP`): the queue is read
+  oldest first, ahead of every fresh page, and once 25 of its reports were
+  older than the weekly window (74 queued on 2026-12-22 after a history
+  chunk found 36 more from 2025; 57 older than the window) the breaker
+  tripped before the first fresh page: a run shipped nothing and said
+  "portal blocked" while the portal answered every request (fixed
+  2026-12-24). A queued report the portal REFUSES still counts. Before
+  calling Maricopa blocked, check that the failures are downloads, not
+  the queue.
   Florida's rows with blank or unreconciled official counts work the same
   way: `pending_rejected` in its freshness entry, re-checked every run
   whatever the window, red only when new, never a hold.

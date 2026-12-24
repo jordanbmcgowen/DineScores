@@ -1222,6 +1222,38 @@ class IncompleteReportRetryTests(MaricopaTestCase):
         self.assertEqual(state['latest'], '2026-11-19')
         self.assertEqual(len(state['pending_details']), 12)
 
+    def test_queued_reports_never_trip_the_breaker(self):
+        # 2026-12-22: 74 reports were queued, 57 of them dated before the
+        # weekly window. They are read first (oldest first), each answered
+        # HTTP 200 and still incomplete, so 25 "unreadable in a row" tripped
+        # the breaker before the first fresh page: the run shipped nothing
+        # and said "portal blocked" while the portal answered every request.
+        self.fetch()                                              # queues the twelve
+        self.assertEqual(len(dp._FRESHNESS['sources'][SOURCE]['pending_details']), 12)
+        fresh = _load('inspection_INSP-055361-2026.html')
+        self.permits['FD-FRESH'] = dict(next(iter(self.permits.values())), permit='FD-FRESH',
+                                        name='Fresh Place', address='1 W Fresh St')
+        self.rows['FD-FRESH'] = [{'date': '11/19/2026', 'purpose': 'Food Routine Inspection',
+                                  'grade': 'A', 'status': 'Completed', 'priority': '1',
+                                  'permit': 'FD-FRESH', 'inspection': 'INSP-777777-2026'}]
+        self.portal.details[('FD-FRESH', 'INSP-777777-2026')] = FakeResponse(fresh)
+        dp._FRESHNESS_HOLDS.clear(); dp._GROUP_STATUS.clear(); dp._GROUP_NOTES.clear()
+        with mock.patch.object(dp, 'MCESD_BREAKER_TRIP', 3):
+            records = self.fetch(since='2026-11-01', record=False)
+        self.assertEqual([r['source_id'] for r in records], ['mcesd_FD-FRESH_INSP-777777-2026'])
+        self.assertNotEqual((dp._GROUP_STATUS.get(GROUP) or ('',))[0], 'blocked')
+        self.assertEqual(len(dp._FRESHNESS['sources'][SOURCE]['pending_details']), 12)
+        # a queued report the portal REFUSES (not an incomplete page) is a
+        # portal signal like any other refused page
+        for item in self.manifest:
+            self.portal.details[(item['permit'], item['inspection'])] = FakeResponse('Access Denied', 403)
+        dp._FRESHNESS_HOLDS.clear(); dp._GROUP_STATUS.clear(); dp._GROUP_NOTES.clear()
+        with mock.patch.object(dp, 'MCESD_BREAKER_TRIP', 3):
+            records = self.fetch(since='2026-11-01', record=False)
+        self.assertEqual(records, [])
+        self.assertEqual(dp._GROUP_STATUS[GROUP][0], 'blocked')
+        self.assertEqual(len(dp._FRESHNESS['sources'][SOURCE]['pending_details']), 12)
+
     def test_deadline_or_download_failure_cannot_remove_pending_report(self):
         self.fetch()
         before = copy.deepcopy(dp._FRESHNESS['sources'][SOURCE]['pending_details'])

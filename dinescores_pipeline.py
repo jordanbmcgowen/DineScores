@@ -15923,6 +15923,7 @@ def fetch_maricopa(since_date=None, limit=None):
     blocked = threading.Event()
     streak_lock = threading.Lock()
     streak_box = [0]
+    pending_before = set(pending)
     t0 = time.time()
 
     def work(cand):
@@ -15948,6 +15949,17 @@ def fetch_maricopa(since_date=None, limit=None):
         with streak_lock:
             if isinstance(outcome, dict):
                 streak_box[0] = 0
+            elif (outcome in MCESD_PENDING_OUTCOMES
+                  and f"{row['permit']}/{row['inspection']}" in pending_before):
+                # A report already in the queue that the portal ANSWERED and
+                # that is still incomplete says nothing about the portal. The
+                # queue is read every run, oldest first, so its reports dated
+                # before the window come ahead of every fresh page: once 25
+                # of them had piled up (74 queued on 2026-12-22, 57 older than
+                # the weekly window) the breaker tripped before the first
+                # fresh page and every run shipped nothing, reported as
+                # "portal blocked" while the portal answered every request.
+                pass
             elif outcome in ('download', 'unavailable') or outcome in MCESD_PENDING_OUTCOMES:
                 # any page that gave no inspection, a 'Not Available' one too:
                 # MCESD_BREAKER_TRIP of them in a row is the portal, not the page
@@ -15957,7 +15969,7 @@ def fetch_maricopa(since_date=None, limit=None):
         return cand, outcome
 
     dropped_ids = defaultdict(list)
-    pending_before, new_pending = set(pending), []
+    new_pending = []
     with ThreadPoolExecutor(max_workers=max(1, MCESD_DETAIL_WORKERS)) as pool:
         for cand, outcome in pool.map(work, candidates):
             d, permit, row = cand
