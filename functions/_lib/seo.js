@@ -154,7 +154,7 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 .gl{display:block;line-height:1;text-box:trim-both cap alphabetic}
 .lt{line-height:1;text-box:trim-both cap alphabetic}
 .btn-2,details.follow-d>summary.share-btn{min-height:44px;padding:0 18px}
-.sc{margin-left:6px;font-weight:600}.big{display:flex;align-items:center}.big .g{width:64px;height:64px;font-size:40px;border-radius:16px}.big .sc{font-size:20px;line-height:1;text-box:trim-both cap alphabetic;margin-left:10px}
+.sc{margin-left:6px;font-weight:600}.why{display:block;margin-top:4px;font-size:12px;line-height:16px;color:var(--mut)}.big{display:flex;align-items:center}.big .g{width:64px;height:64px;font-size:40px;border-radius:16px}.big .sc{font-size:20px;line-height:1;text-box:trim-both cap alphabetic;margin-left:10px}
 ul.cols{columns:3 200px;padding-left:18px}ul.cols li{margin:2px 0}
 footer{border-top:1px solid var(--line);font-size:14px;color:var(--mut);margin-top:32px}
 form.contact{display:grid;gap:14px;max-width:640px;margin:12px 0 8px}

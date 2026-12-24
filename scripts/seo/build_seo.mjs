@@ -39,6 +39,9 @@ import {
   evAttrs, restaurantEvParams,
 } from '../../functions/_lib/seo.js';
 import { closuresPath, WINDOW_DAYS } from '../../functions/_lib/closures.js';
+import {
+  cityTitle, cityRowsTable, leadSentence, summarizeCity, CITY_FAQ_HTML, GRADE_FAQ_HTML,
+} from '../../functions/_lib/city_page.js';
 import { ALERTS_PAGE_BODY } from '../../functions/_lib/alerts_ui.js';
 import { contactFormHtml, CONTACT_SCRIPT } from '../../functions/_lib/contact.js';
 import { GRADE_LABELS } from '../../src/gradeLabels.js';
@@ -155,7 +158,7 @@ export function loadCityAliases(file) {
   }
 }
 
-export function groupCities(records, sizes = {}, aliases = {}) {
+export function groupCities(records, sizes = {}, aliases = {}, today = new Date().toISOString().slice(0, 10)) {
   const states = new Map();
   for (const r of records) {
     const st = String(r.s || '').toUpperCase();
@@ -176,7 +179,8 @@ export function groupCities(records, sizes = {}, aliases = {}) {
       city.name = mostCommon(city.names)[0];
       delete city.names;
       city.records.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
-      city.latest = city.records[0]?.d || '';
+      // a date after today is a typing slip, never the city's newest
+      city.latest = city.records.find(r => r.d && r.d.slice(0, 10) <= today)?.d || '';
       city.indexed = city.records.length >= MIN_INDEXED_CITY;
       // spellings that slug alike, or that the alias table folds, are one
       // city here and may still be several in the sizes file
@@ -251,15 +255,11 @@ function recordEv(r, via) {
   });
 }
 
-function rowsTable(records, { showCity = false, via = 'city_page' } = {}) {
-  if (!records.length) return '<p class="mut">None in this set.</p>';
-  const rows = records.map(r => `<tr><td><a href="${esc(restaurantPath(r.i, r.n))}"${recordEv(r, via)}>${esc(displayName(r.n))}</a><br><span class="mut">${esc(r.a || '')}${showCity ? `, ${esc(r.c)}` : ''}</span></td><td>${gradeBadge(r.vg, score(r))}</td><td>${esc(formatDate(r.d, r.src))}</td></tr>`).join('\n');
-  return `<table><thead><tr><th>Restaurant</th><th>Grade</th><th>Inspected</th></tr></thead><tbody>\n${rows}\n</tbody></table>`;
-}
-
+// State and /inspections/ pages: the grade questions the city pages answer
+// too (functions/_lib/city_page.js), with the corrected F copy.
 const FAQ_HTML = `
 <h2>About these grades</h2>
-<p><strong>How is the grade worked out?</strong> Each inspection is scored 0 to 100 from what the inspector found, or from the health department's own score where it publishes one. The grade blends the last three inspections (60%, 30%, 10%): A is 90 or above, B 80 to 89, C 70 to 79 and F below 70. Live pests, droppings or sewage make it an F whatever the score, and dead or trapped pests cap it at C. <a href="/about/">More on the method</a>.</p>
+${GRADE_FAQ_HTML}
 <p><strong>Where does the data come from?</strong> Official inspection records published by the local health department, linked from every restaurant's page.</p>
 <p><strong>How current is it?</strong> DineScores refreshes every week. Some departments post their reports days or weeks after the visit.</p>`;
 
@@ -274,12 +274,34 @@ export function recentLows(city, generated) {
   return city.records.some(r => (r.vg === 'C' || r.vg === 'F') && String(r.d || '') >= since);
 }
 
+// A data.js record in the shape of a restaurants row, for the city page's
+// shared parts (functions/_lib/city_page.js). The sample drops the source
+// label from all but its newest records, so the official score's unit is
+// unknown there and the table points to the place's page instead.
+function cityRow(r) {
+  return {
+    id: r.i, name: r.n, address: r.a, zip: r.z, kind: r.k,
+    weighted_score: r.ws, risk_score: r.rs, vetted_grade: r.vg, inspection_date: r.d,
+    source: r.src || '', original_score: r.src ? r.os : null, officialUnknown: !r.src,
+  };
+}
+
+// What the reasons beside an F at 70 or more can read from the sample: its
+// summary phrases (kept only on its newest records). No results or lines.
+function sampleFacts(records) {
+  const facts = new Map();
+  for (const r of records) if (r.vg === 'F') facts.set(r.i, { summaries: r.vs || [], results: [], lines: [] });
+  return facts;
+}
+
 function cityPage(city, generated) {
-  const { name, state, records } = city;
+  const { name, state, records: all } = city;
   const sn = stateName(state);
-  const total = records.length;
-  const counts = gradeCounts(records);
-  const sources = mostCommon(records.map(r => r.src)).slice(0, 3);
+  // a date after the data's own day is a typing slip: never "newest"
+  const records = all.filter(r => !r.d || r.d.slice(0, 10) <= generated);
+  const total = all.length;
+  const counts = gradeCounts(all);
+  const sources = mostCommon(all.map(r => r.src)).slice(0, 3);
   const recent = records.slice(0, RECENT_ROWS);
   const rank = { F: 0, C: 1, B: 2, A: 3 };
   const lowest = records.filter(r => score(r) < 80 || r.vg === 'F')
@@ -290,23 +312,28 @@ function cityPage(city, generated) {
     .slice(0, LIST_ROWS);
   const oldest = records[records.length - 1]?.d || '';
   const path = cityPath(state, city.slug);
-  const title = `${name}, ${state} Restaurant Health Inspections and Grades | DineScores`;
-  const description = `Health inspection scores and grades for ${total} recently inspected restaurants in ${name}, ${sn}: ${pct(counts.A, total)}% grade A, ${pct(counts.F, total)}% F. Latest inspection ${formatDate(city.latest)}.`;
+  const title = cityTitle(name, state);
+  const description = `Health inspection scores and grades for ${total} recently inspected restaurants in ${name}, ${sn}: ${pct(counts.A, total)}% grade A, ${pct(counts.F, total)}% F. The lowest grades, with the reason for each F, and the newest results${city.latest ? `, to ${formatDate(city.latest)}` : ''}.`;
+  const facts = sampleFacts(all);
+  const rows = list => list.map(cityRow);
+  const table = (list, via) => cityRowsTable(rows(list), state, name, via, facts) || '<p class="mut">None in this set.</p>';
+  const summary = summarizeCity(rows(all), new Date(`${generated}T12:00:00Z`));
   const body = `
 <h1>${esc(name)}, ${esc(state)} restaurant health inspections</h1>
 <p class="mut">Newest inspection ${esc(formatDate(city.latest))}${sources.length ? ` &middot; Source: ${sources.map(esc).join(', ')}` : ''}</p>
+${leadSentence(summary, { name, st: state, facts })}
 <div class="card">
 <p>${city.size > total ? `DineScores holds ${city.size} restaurants and food kitchens in ${esc(name)}, ${esc(sn)}. This page lists the ${total} most recently inspected` : `DineScores has ${total} recently inspected restaurants in ${esc(name)}, ${esc(sn)}`}, inspected between ${esc(formatDate(oldest))} and ${esc(formatDate(city.latest))}. ${counts.A} (${pct(counts.A, total)}%) earned an A, ${counts.B + counts.C} (${pct(counts.B + counts.C, total)}%) a B or C, and ${counts.F} (${pct(counts.F, total)}%) an F.</p>
 <p><a href="/"${evAttrs('open_map', { via: 'city_page' })}>Open the map</a> to see every ${esc(name)} restaurant, including older inspections, and filter by grade.</p>
 ${recentLows(city, generated) ? `<p><a href="${esc(closuresPath(state, city.slug))}"${evAttrs('open_closures', { via: 'city_page', city: name, state })}>Restaurants closed or graded C or F in ${esc(name)} in the last ${WINDOW_DAYS} days</a></p>` : ''}
 </div>
 <h2>Lowest recent scores in ${esc(name)}</h2>
-${rowsTable(lowest, { via: 'city_lowest' })}
+${table(lowest, 'city_lowest')}
 <h2>Perfect recent scores in ${esc(name)}</h2>
-${rowsTable(best, { via: 'city_perfect' })}
+${table(best, 'city_perfect')}
 <h2>Most recent inspections in ${esc(name)}</h2>
-${rowsTable(recent, { via: 'city_recent' })}
-${FAQ_HTML}`;
+${table(recent, 'city_recent')}
+${CITY_FAQ_HTML}`;
   const structured = [{
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -411,7 +438,7 @@ function indexPage(states, generated, total, dbTotal = 0) {
   const body = `
 <h1>Restaurant health inspections by state and city</h1>
 <p class="mut">Updated ${esc(formatDate(generated))} &middot; ${total} recently inspected restaurants listed here, and ${aboutCount(dbTotal)} locations on the map</p>
-<p><a href="/closures/"${evAttrs('open_closures', { via: 'inspections_page' })}>Restaurant closures and failed inspections in the last ${WINDOW_DAYS} days</a></p>
+<p><a href="/closures/"${evAttrs('open_closures', { via: 'inspections_page' })}>Restaurant closures and low grades in the last ${WINDOW_DAYS} days</a></p>
 <h2>States</h2>
 <ul class="cols">${codes.map(st => `<li><a href="${esc(statePath(st))}">${esc(stateName(st))}</a> <span class="mut">(${states.get(st).size} cities)</span></li>`).join('')}</ul>
 <h2>Popular cities</h2>
@@ -792,7 +819,7 @@ function write(out, rel, content) {
 export function buildSeo({ dataFile, out, sizesFile, aliasesFile }) {
   const { records, generated } = loadData(dataFile);
   const aliases = aliasesFile ? loadCityAliases(aliasesFile) : {};
-  const states = groupCities(records, sizesFile ? loadCitySizes(sizesFile) : {}, aliases);
+  const states = groupCities(records, sizesFile ? loadCitySizes(sizesFile) : {}, aliases, generated);
   const total = [...states.values()].reduce((n, cs) => n + [...cs.values()].reduce((m, c) => m + c.records.length, 0), 0);
   const dbTotal = sizesFile ? loadDatabaseTotal(sizesFile) : 0;
 

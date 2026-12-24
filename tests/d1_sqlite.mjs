@@ -40,7 +40,8 @@ export function d1(sqlite = new DatabaseSync(':memory:')) {
       sqlite.exec('BEGIN');
       try {
         const out = [];
-        for (const s of list) out.push(await s.run());
+        // D1 answers a read in a batch with its rows, a write with its meta
+        for (const s of list) out.push(await (/^\s*(?:SELECT|WITH)\b/i.test(s.sql) ? s.all() : s.run()));
         sqlite.exec('COMMIT');
         return out;
       } catch (e) {

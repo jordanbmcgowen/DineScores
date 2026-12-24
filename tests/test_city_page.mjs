@@ -7,9 +7,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { d1, pipelineSql } from './d1_sqlite.mjs';
 import {
-  cityNames, readCityRows, summarizeCity, renderCityDbPage,
-  FULL_LIST_MAX, BIG_CITY_ROWS, LOWEST_ROWS, MIN_CITY_PLACES, CITY_SPELLINGS_MAX,
+  cityNames, readCityRows, summarizeCity, renderCityDbPage, cityTitle, streetZip, fullAddress, validDay,
+  readCityReasonFacts, FULL_LIST_MAX, BIG_CITY_ROWS, LOWEST_ROWS, MIN_CITY_PLACES, CITY_SPELLINGS_MAX, TITLE_MAX,
 } from '../functions/_lib/city_page.js';
+import { gradeReason, verdictOf, hazardOfLines, officialCell, needsReason, REASON_CHUNK } from '../functions/_lib/grade_reason.js';
 import { handleGet, onRequestGet, cityTarget } from '../functions/inspections/[[path]].js';
 import { buildSeo, stateSpellings, stateLatest, groupCities, PAGE_UPDATED } from '../scripts/seo/build_seo.mjs';
 
@@ -21,6 +22,7 @@ async function test(name, fn) {
 const NOW = new Date('2026-12-22T12:00:00Z');
 const ago = n => new Date(NOW.getTime() - n * 86400000).toISOString().slice(0, 10);
 const hex = n => n.toString(16).padStart(16, '0');
+const formatShort = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 function setup() {
   const db = d1();
@@ -277,6 +279,191 @@ await test('the build writes each state\'s spellings and true dates', () => {
   const states = groupCities(records, {}, {});
   assert.equal(stateLatest(states.get('FL')), '2026-12-01');
   assert.deepEqual(stateSpellings('FL', states.get('FL'), {}), { spellings: {}, moved: {}, small: { 'key-largo': 'Key Largo' } });
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+await test('the title is Jordan\'s, and a long town name gets the short one', () => {
+  assert.equal(cityTitle('Dallas', 'TX'), 'Dallas, TX Restaurant Health Inspection Scores: Lowest Grades and Latest Results');
+  const long = 'Dalworthington Gardens';
+  const t = cityTitle(long, 'TX');
+  assert.ok(t.length <= TITLE_MAX + 20, t);
+  assert.equal(t, 'Dalworthington Gardens, TX Restaurant Health Inspection Scores: Lowest Grades');
+  assert.ok(!cityTitle('Dallas', 'TX').includes('| DineScores'));
+});
+
+await test('every address carries its ZIP', () => {
+  assert.equal(streetZip({ address: '7927 Forest Ln Ste B', zip: '75230-1234' }), '7927 Forest Ln Ste B, 75230');
+  assert.equal(streetZip({ address: '1 Main St 75230', zip: '75230' }), '1 Main St 75230');
+  assert.equal(streetZip({ address: '1 Main St', zip: null }), '1 Main St');
+  assert.equal(fullAddress({ address: '7927 Forest Ln Ste B', zip: '75230' }, 'Dallas', 'TX'), '7927 Forest Ln Ste B, Dallas, TX 75230');
+  assert.equal(fullAddress({ address: '1 Main St', zip: '' }, 'Dallas', 'TX'), '1 Main St, Dallas, TX');
+});
+
+await test('a date after today is never the newest', () => {
+  assert.equal(validDay({ inspection_date: ago(-1) }, ago(0)), '');
+  assert.equal(validDay({ inspection_date: ago(0) }, ago(0)), ago(0));
+  const rows = [
+    { id: hex(1), name: 'Typed A Year Ahead', vetted_grade: 'F', weighted_score: 50, inspection_date: '2027-12-01' },
+    { id: hex(2), name: 'Real Newest', vetted_grade: 'A', weighted_score: 99, inspection_date: ago(2) },
+    { id: hex(3), name: 'Real Low', vetted_grade: 'C', weighted_score: 74, inspection_date: ago(9) },
+  ];
+  const c = summarizeCity(rows, NOW);
+  assert.equal(c.latest, ago(2));
+  assert.deepEqual(c.recent.map(r => r.name), ['Real Newest', 'Real Low']);
+  assert.equal(c.lead.name, 'Real Low', 'the lead skips a future-dated F');
+  const html = renderCityDbPage({ state: 'GA', slug: 'suwanee', name: 'Suwanee', rows, now: NOW });
+  assert.match(html, new RegExp(`"dateModified":"${ago(2)}"`));
+});
+
+await test('the reason beside an F at 70 or more, most serious first', () => {
+  const F = (extra) => gradeReason({ grade: 'F', score: 88, latestScore: 88, ...extra });
+  assert.equal(gradeReason({ grade: 'F', score: 55, latestScore: 55 }), null, 'under 70 the score says why');
+  assert.equal(gradeReason({ grade: 'C', score: 75 }), null);
+  assert.equal(F({ results: ['Closed by COA'] }).code, 'closure');
+  assert.equal(F({ results: ['Establishment Closed by DOHMH'] }).code, 'closure');
+  assert.equal(F({ results: ['Fail'], lines: [['pest_control', 'core', 'Observed live roaches in the dry storage']] }).code, 'pests');
+  assert.equal(F({ lines: [['pest_control', 'core', '38: 6-501.111 OBSERVED ROACHES IN THE KITCHEN']] }).code, 'pests');
+  assert.equal(F({ lines: [['plumbing', 'priority', 'Observed sewage backing up from the floor drain in the kitchen']] }).code, 'sewage');
+  assert.equal(F({ summaries: [{ text: 'Rodents or droppings found' }] }).code, 'pests');
+  assert.equal(F({ summaries: [{ text: 'Sewage backup/issue' }] }).code, 'sewage');
+  assert.equal(F({ summaries: [{ text: 'Pests found' }] }), null, 'a cited pest item with nothing seen is not live pests');
+  assert.equal(F({ lines: [['pest_control', 'core', 'One dead roach found on a glue trap']] }), null, 'dead or trapped pests only cap at C');
+  assert.equal(gradeReason({ grade: 'F', score: 77, latestScore: 62, results: ['FAILED'] }).code, 'failed');
+  assert.match(gradeReason({ grade: 'F', score: 77, latestScore: 62, results: ['FAILED'] }).text, /health department's own result/);
+  const low = gradeReason({ grade: 'F', score: 77, latestScore: 62, results: [''] });
+  assert.deepEqual(low, { code: 'low', text: 'Latest inspection scored 62' });
+  assert.equal(F({ results: ['Pass'] }), null, 'nothing to go on: no guess');
+  // a department result
+  assert.equal(verdictOf(['Fail without Closure']), 'failed');
+  assert.equal(verdictOf(['Pass w/ Conditions']), null);
+  assert.equal(verdictOf(['Conditionally Satisfactory']), null);
+  assert.equal(verdictOf(['Unsatisfactory']), 'failed');
+  assert.equal(verdictOf(['Establishment re-opened by DOHMH']), null);
+  assert.equal(verdictOf(['Cleared to reopen']), null);
+  assert.equal(verdictOf(['Not Pass']), 'failed');
+  assert.equal(hazardOfLines([['note', 'note', 'Previous mouse activity has been cleaned up and no longer shows evidence of mice.']]), null);
+  assert.equal(needsReason({ vetted_grade: 'F', weighted_score: 70 }), true);
+  assert.equal(needsReason({ vetted_grade: 'F', weighted_score: 69 }), false);
+});
+
+await test('the official score keeps its unit', () => {
+  assert.equal(officialCell('Dallas Health Dept', 93), '93');
+  assert.equal(officialCell('King County Open Data', 40), '40 penalty points');
+  assert.equal(officialCell('McKinney Health Inspections', 0), '0 demerits');
+  assert.equal(officialCell('Dallas Health Dept', null), '');
+});
+
+function seedReasons() {
+  const { db, place } = setup();
+  const visit = db.sqlite.prepare(
+    `INSERT INTO inspections (id, restaurant_id, inspection_date, risk_score, original_score, inspection_type, results, violations)
+     VALUES (?, ?, ?, ?, ?, 'Routine', ?, ?)`
+  );
+  const setRow = db.sqlite.prepare('UPDATE restaurants SET zip = ?, original_score = ?, risk_score = ?, summaries = ? WHERE id = ?');
+  const withVisit = (name, { ws, rs = ws, vg, d = ago(5), os = null, results = '', lines = [], summaries = [], zip = '30024', source } = {}) => {
+    const id = place(name, { ws, vg, d, source });
+    setRow.run(zip, os, rs, JSON.stringify(summaries), id);
+    visit.run(`${id}_v`, id, d, rs, os, results, JSON.stringify(lines));
+    // an older visit of the same place never decides the reason
+    visit.run(`${id}_old`, id, ago(400), 50, 50, 'Closed', '[]');
+    return id;
+  };
+  withVisit('Roach Corner', { ws: 91, vg: 'F', os: 93, lines: [['pest_control', 'core', '38: 6-501.111 OBSERVED ROACHES IN THE KITCHEN']] });
+  withVisit('Drain Trouble', { ws: 80, vg: 'F', os: 84, lines: [['plumbing', 'priority', 'Sewage overflowing from the floor drain near the prep sink']] });
+  withVisit('Shut Down Grill', { ws: 77, rs: 65, vg: 'F', os: 88, results: 'Closed' });
+  withVisit('Failed Taqueria', { ws: 75, rs: 62, vg: 'F', os: 62, results: 'Fail' });
+  withVisit('Low Visit Cafe', { ws: 76, rs: 64, vg: 'F', os: 64 });
+  withVisit('Mystery F', { ws: 85, vg: 'F', os: 85, lines: [['equipment', 'core', 'Clean the ice machine']] });
+  withVisit('Plain Low F', { ws: 52, vg: 'F', os: 52 });
+  withVisit('Points Place', { ws: 96, vg: 'A', os: 12, source: 'King County Open Data' });
+  withVisit('Fine Diner', { ws: 99, vg: 'A', os: 99, d: ago(1) });
+  return db;
+}
+
+await test('each shown F at 70 or more says why, read by id and index', async () => {
+  const db = seedReasons();
+  const res = await handleGet(ctx(db, '/inspections/ga/suwanee/'));
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  const row = name => html.split('<tr>').slice(1).find(t => t.includes(`>${name}</a>`)) || '';
+  assert.match(row('Roach Corner'), /Why F: Live pests or droppings recorded/);
+  assert.match(row('Drain Trouble'), /Why F: Sewage problem recorded/);
+  assert.match(row('Shut Down Grill'), /Why F: Closure recorded at its latest inspection/);
+  assert.match(row('Failed Taqueria'), /Why F: Failed inspection \(the health department&#39;s own result\)/);
+  assert.match(row('Low Visit Cafe'), /Why F: Latest inspection scored 64/);
+  assert.match(row('Mystery F'), /Why F: <a href="\/restaurant\/mystery-f-[0-9a-f]+">see its inspection<\/a>/);
+  assert.ok(!row('Plain Low F').includes('Why F'), 'an F under 70 needs no reason');
+  assert.ok(!row('Roach Corner').toLowerCase().includes('failed'), 'a pests F is never called a failed inspection');
+  // the department's own number, with its unit
+  assert.match(row('Roach Corner'), /<td>93<\/td>/);
+  assert.match(row('Points Place'), /<td>12 penalty points<\/td>/);
+  assert.match(html, /<th>DineScores grade<\/th><th>Official score<\/th>/);
+  // the ZIP in every address
+  assert.match(row('Roach Corner'), /1 Main St, 30024/);
+  // the dated lead names the lowest-graded place, its address, score and date
+  const lead = (html.match(/<p class="lead">[\s\S]*?<\/p>/) || [''])[0];
+  assert.match(lead, /^<p class="lead">As of [A-Z][a-z]{2} \d{1,2}, \d{4}, the lowest grade in Suwanee belongs to <a [^>]+>Plain Low F<\/a>, 1 Main St, Suwanee, GA 30024: an F with a DineScores score of 52, from its inspection on /);
+  assert.ok(lead.includes(`from its inspection on ${formatShort(ago(5))}.`), lead);
+  assert.ok(lead.includes('The health department&#39;s own score for that inspection was 52.'), lead);
+  // the title and the corrected copy
+  assert.match(html, /<title>Suwanee, GA Restaurant Health Inspection Scores: Lowest Grades and Latest Results<\/title>/);
+  assert.match(html, /Is a DineScores F a failed inspection\?<\/strong> No\./);
+  assert.ok(!/C 70 to 79 and F below 70/.test(html), 'the old "F below 70" line is gone');
+});
+
+await test('the reason read is bounded and fails soft', async () => {
+  const db = seedReasons();
+  const rows = await readCityRows(db, 'GA', ['Suwanee']);
+  const c = summarizeCity(rows, NOW);
+  const statements = [];
+  const spy = { prepare: sql => { statements.push(sql); return db.prepare(sql); }, batch: list => db.batch(list) };
+  const facts = await readCityReasonFacts(spy, c);
+  assert.equal(facts.size, 6, 'only the F rows at 70 or more');
+  assert.ok(statements.every(sql => /WHERE id IN|INDEXED BY idx_inspections_restaurant/.test(sql)), 'by key and index only');
+  const broken = { prepare() { throw new Error('D1 overloaded'); } };
+  assert.equal((await readCityReasonFacts(broken, c)).size, 0);
+  // still a page, with no reason it cannot back
+  const html = renderCityDbPage({ state: 'GA', slug: 'suwanee', name: 'Suwanee', rows, now: NOW, facts: new Map() });
+  assert.match(html, /Why F: Latest inspection scored 64/);
+  assert.ok(REASON_CHUNK * 2 <= 100, 'D1 takes at most 100 bound values a statement');
+});
+
+await test('no low grade in 18 months: the lead names the lowest score instead', () => {
+  const rows = [
+    { id: hex(1), name: 'Good Spot', address: '2 Elm St', zip: '30024', vetted_grade: 'B', weighted_score: 84, inspection_date: ago(10) },
+    { id: hex(2), name: 'Great Spot', address: '3 Elm St', zip: '30024', vetted_grade: 'A', weighted_score: 97, inspection_date: ago(4) },
+    { id: hex(3), name: 'Ancient F', address: '4 Elm St', zip: '30024', vetted_grade: 'F', weighted_score: 40, inspection_date: ago(800) },
+  ];
+  const html = renderCityDbPage({ state: 'GA', slug: 'suwanee', name: 'Suwanee', rows, now: NOW });
+  assert.match(html, /no place in Suwanee holds a C or an F from an inspection in the last 18 months\. The lowest score belongs to <a [^>]+>Good Spot<\/a>, 2 Elm St, Suwanee, GA 30024: a B with a DineScores score of 84/);
+});
+
+await test('the static fallback page: the same title, lead, ZIPs, reasons and official scores', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-city-static-'));
+  const rec = (i, extra = {}) => ({ i: hex(i), n: `Place ${i}`, a: `${i} Oak St`, c: 'Mart', s: 'TX', z: '76664', d: '2026-12-01', os: 95, rs: 95, ws: 95, vg: 'A', ...extra });
+  const records = [
+    rec(1, { n: 'Typo Diner', d: '2027-11-30', vg: 'A' }),
+    rec(2, { n: 'Roachy BBQ', vg: 'F', ws: 88, rs: 88, os: 88, src: 'Waco-McLennan County Public Health District', vs: [{ text: 'Roaches found', severity: 'CRITICAL' }] }),
+    rec(3, { n: 'Failing Fry', vg: 'F', ws: 74, rs: 65, os: 22, d: '2026-11-20' }),
+    rec(4, { n: 'Solid Cafe', d: '2026-11-10', src: 'Waco-McLennan County Public Health District', os: 4 }),
+  ];
+  const dataFile = path.join(dir, 'data.js');
+  fs.writeFileSync(dataFile, `// auto-generated 2026-12-22\nwindow.DATA = ${JSON.stringify(records)};`);
+  const out = path.join(dir, 'out');
+  buildSeo({ dataFile, out });
+  const html = fs.readFileSync(path.join(out, 'inspections/tx/mart/index.html'), 'utf8');
+  assert.match(html, /<title>Mart, TX Restaurant Health Inspection Scores: Lowest Grades and Latest Results<\/title>/);
+  assert.match(html, /<p class="mut">Newest inspection Dec 1, 2026/, 'a date a year ahead is not the newest');
+  assert.match(html, /<p class="lead">As of Dec 22, 2026, the lowest grade in Mart belongs to <a [^>]+>Failing Fry<\/a>, 3 Oak St, Mart, TX 76664: an F with a DineScores score of 74, from its inspection on Nov 20, 2026\. Why it is an F: latest inspection scored 65\.<\/p>/);
+  const row = name => html.split('<tr>').slice(1).find(t => t.includes(`>${name}</a>`)) || '';
+  assert.match(row('Roachy BBQ'), /Why F: Live pests or droppings recorded/);
+  assert.match(row('Roachy BBQ'), /2 Oak St, 76664/);
+  assert.match(row('Roachy BBQ'), /<td>88 demerits<\/td>/, 'a known source keeps its unit');
+  assert.match(row('Failing Fry'), /<a class="mut" href="\/restaurant\/failing-fry-[0-9a-f]+">On its page<\/a>/, 'no unit, no number');
+  assert.ok(!html.includes('C 70 to 79 and F below 70'));
+  const state = fs.readFileSync(path.join(out, 'inspections/tx/index.html'), 'utf8');
+  assert.match(state, /Is a DineScores F a failed inspection\?<\/strong> No\./);
+  assert.equal(groupCities(records, {}, {}, '2026-12-22').get('TX').get('mart').latest, '2026-12-01');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
