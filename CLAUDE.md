@@ -1335,7 +1335,21 @@ middleware.
   run in a row, then every sixth (`fail_streak` in the group's freshness
   entry, `_fail_alert`); a one-off or long-known failure is a warning, so
   the owner's failure e-mails mean something new (a county outage, MHD ban
-  windows and poison pages had made six red runs in two days). Fetchers are
+  windows and poison pages had made six red runs in two days). **Since
+  2026-12-24 a run judges only its own sources**: each outcome carries the
+  run id (`last_run.run`, from `GITHUB_RUN_ID`) and the fail and report
+  steps (and the Orange County poll's) read only that run's; they read every
+  outcome dated today before, and with four lanes and dozens of manual runs
+  a day one source's failure made every later run that day red (63 of the 79
+  red runs from 12-13 to 12-24, Maricopa's one red outcome alone in 37). A
+  group that still shipped records (a few pages unread and held, the
+  deadline cutting the tail) alerts from its fourth failing run in a row
+  (`FAIL_ALERT_STREAK_PARTIAL`, past the three-run hold give-up), one that
+  shipped nothing on its second, or at once after partial failures. A
+  history chunk (`until_date`) leaves the weekly `fail_streak` alone and is
+  red only when a source shipped nothing because it errored or refused us
+  (`_backfill_alert`); a cut chunk is a warning. Tests: `FailAlertTests` in
+  `tests/test_refresh_hardening.py`. Fetchers are
   failure-tolerant and skip rather than ship partial data (the merge
   preserves existing records). Two guards keep a blocked portal from timing
   out the whole job (which ships nothing): a run-wide MHD circuit breaker
@@ -2379,7 +2393,11 @@ read yet. The ones worth building next:
   Since 2026-11-26 a queued report does NOT also hold the window (the queue
   already retries it; the hold pinned the county at 2026-09-20 for good) and
   only a NEW pending report, or `MCESD_UNREAD_ERROR_MIN` fresh unread pages,
-  turns the run red; the known queue is a note on the report row.
+  turns the run red; the known queue is a note on the report row. Since
+  2026-12-24 only a page this reader could not read ('unread') counts: a new
+  report the county published with no tier or as 'Data Not Currently
+  Available' (one or two a week) is named in the note, not red (eight red
+  runs in a row to 12-24 for nothing anyone could do).
   A queued report the portal ANSWERS and that is still incomplete never
   counts toward the detail breaker (`MCESD_BREAKER_TRIP`): the queue is read
   oldest first, ahead of every fresh page, and once 25 of its reports were
@@ -8125,7 +8143,16 @@ read yet. The ones worth building next:
   same way (Washoe, Denver, Davis, Allegheny, the Ohio districts: their
   weekly runs of December reported no report not downloaded, their reports
   being smaller, but the same check sat in each;
-  `tests/test_accela_download.py`).
+  `tests/test_accela_download.py`). **aca-prod.accela.com is one host for
+  every agency**: on 2026-12-23/24 the Wednesday run (Denver, Allegheny and
+  the Ohio districts side by side in the pool) and other lanes' history
+  chunks left 9 to 11% of each list unopened (725 Allegheny permits, 526
+  Denver records, 2,267 Ohio licences), each a counted hold. Those three
+  readers now ask every record that did not open once more at the end, after
+  `ACCELA_REREAD_PAUSE` (120 s) with `ACCELA_REREAD_WORKERS` (2), and the
+  group's detail names the reasons ('TimeoutError 12, ConnectionError 3';
+  `_accela_read_again`, `_accela_whys`). Avoid running several Accela history
+  chunks in different lanes at the same time.
   Sample (154 files):
   119 text reports, all read, A 118, B 1; 587 cited lines.
   Tests: `tests/test_buncombe.py` (rows in the PDF reader's shape, made-up

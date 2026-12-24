@@ -431,6 +431,7 @@ jobs:
 
           STALE_DAYS = 21
           today = date.today()
+          run_id = os.environ.get('GITHUB_RUN_ID', '')
           try:
               data = json.load(open('data/source_freshness.json'))
           except FileNotFoundError:
@@ -439,7 +440,9 @@ jobs:
           rows, warnings = [], []
           for group, g in sorted(data.get('groups', {}).items()):
               run = g.get('last_run') or {}
-              ran_today = run.get('at') == today.isoformat()
+              # This run's own outcomes only (the pipeline writes the run id):
+              # a group another run read today is "not run" here.
+              ran_today = (run.get('run') == run_id) if run_id else run.get('at') == today.isoformat()
               latest = g.get('latest') or ''
               age = (today - datetime.strptime(latest, '%Y-%m-%d').date()).days if latest else None
               status = run.get('status', '-') if ran_today else f"not run (last: {run.get('status', '-')} {run.get('at', '')})"
@@ -624,7 +627,13 @@ jobs:
         # failure of this job. Since 2026-11-30 a failing group turns the run
         # red only on its second failing run in a row and every sixth after
         # (`_fail_alert` in the pipeline): a county outage or an MHD ban
-        # window e-mailed the owner every run. The rest are warnings.
+        # window e-mailed the owner every run. A group that still shipped
+        # records alerts from its fourth failing run (its holds give up after
+        # three), and a history chunk (until_date) only when a source shipped
+        # nothing because it errored (`_backfill_alert`). The rest are warnings.
+        # Only THIS run's outcomes count (the run id the pipeline writes):
+        # until 2026-12-24 every outcome dated today did, and one source's
+        # failure made every later run that day red (63 of 79 red runs).
         env:
           D1_OUTCOME: ${{ steps.d1.outcome }}
         run: |
@@ -636,21 +645,29 @@ jobs:
           except (OSError, ValueError):
               data = {}
           today = date.today().isoformat()
+          run_id = os.environ.get('GITHUB_RUN_ID', '')
           bad, quiet = [], []
           if not data.get('groups'):
               bad.append('pipeline: no source outcomes recorded (it did not reach its output phase)')
           for group, g in sorted(data.get('groups', {}).items()):
               run = g.get('last_run') or {}
-              if run.get('at') == today and run.get('status') in ('error', 'blocked', 'skipped'):
+              mine = (run.get('run') == run_id) if run_id else run.get('at') == today
+              if mine and run.get('status') in ('error', 'blocked', 'skipped'):
                   line = f"{group}: {run['status']} - {run.get('detail') or 'no records shipped'}"
                   streak = run.get('fail_streak')
-                  # The pipeline decides (`_fail_alert`): red on the second
-                  # failing run in a row, then every sixth. An outcome with
-                  # no 'alert' (no freshness file) is red as before.
-                  if run.get('alert', True):
-                      bad.append(f"{line} (failing {streak} runs in a row)" if streak else line)
+                  if run.get('backfill'):
+                      why = f"history chunk, {run.get('records', 0)} records shipped"
+                  elif streak:
+                      why = f"failing {streak} run(s) in a row"
                   else:
-                      quiet.append(f"{line} (failing {streak} run(s) in a row; not alerting this run)")
+                      why = ''
+                  # The pipeline decides (`_fail_alert`, `_backfill_alert`).
+                  # An outcome with no 'alert' (no freshness file) is red.
+                  if run.get('alert', True):
+                      bad.append(f"{line} ({why})" if why else line)
+                  else:
+                      quiet.append(f"{line} ({why}; not alerting this run)" if why else
+                                   f"{line} (not alerting this run)")
           for q in quiet:
               print(f'::warning title=Source did not refresh (known)::{q}')
           if os.environ.get('D1_OUTCOME') == 'failure':
