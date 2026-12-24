@@ -348,6 +348,10 @@ Painesville) and Geauga County OH (Chardon, Chesterland), St. Clair County
 MI (Port Huron, Fort Gratiot, Marysville, Marine City, Algonac), Van Wert
 County OH and Hardy County WV (Moorefield), each from its MyHealthDepartment
 pages, since 2026-12-24
+and Uncas Health District CT (Norwich, Montville / Uncasville, Griswold,
+Lisbon, Lebanon), Bear River Health Department UT (Logan, Brigham City,
+Tremonton, Smithfield) and Joplin MO, each from its MyHealthDepartment
+pages, since 2026-12-24
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -1825,12 +1829,7 @@ read yet. The ones worth building next:
   shipped the same day (see their invariant), as did Wisconsin DATCP,
   Benton-Franklin and six more Washington counties, San Luis Obispo
   County, Yavapai County AZ, DeKalb County IL and Johnson and Christian
-  counties MO (theirs). Sampled and NOT built: **Bear River UT** (`brhdut`,
-  Logan and Brigham City: 17 of 25 routine reports showed no line, and
-  where one does it is a library sentence printed after 'Corrective
-  Actions:' ("Food observed holding at temperatures between 42-50 degrees
-  F." on three reports, word for word), so an empty report cannot be told
-  from one nobody typed up; needs a bigger sample) and **Cass County MO**
+  counties MO (theirs). Sampled and NOT built: **Cass County MO**
   (`mo-cass-county`, Belton, Raymore, Harrisonville: no score, and none of
   the 75 lines on 21 reports cites a temperature, cross-contamination,
   sanitizer or chemical section, only floors, walls, leaks and food handler
@@ -1838,11 +1837,9 @@ read yet. The ones worth building next:
   published). Jackson County IL, McDonough / Henderson and Bureau /
   Putnam / Marshall counties IL and Somerset County NJ were sampled and
   built the same day (their invariant), Taney County MO (Branson) on
-  2026-12-01 (its own). Sampled and NOT built yet:
-  **Joplin MO** (`jhd`): 'Violation Code: S-SSS.SS – Core|Priority
-  – <title> <observation> Comments: <the observation again> Corrective
-  Actions: <advice>', two tiers only, 11 of 25 reports empty; its own
-  reader, lowest priority. The sampler's `--printables` and
+  2026-12-01 (its own). Bear River UT and Joplin MO, sampled then and
+  left out, shipped 2026-12-24 (the three-tenants invariant by the
+  permit-list one). The sampler's `--printables` and
   `--cited-printables` open a tenant's printable reports and write their
   text with names masked; Ohio's printable endpoint times out (122 s, nine
   of nine), so an Ohio report has no second look. `--slugs @directory`
@@ -8199,6 +8196,63 @@ read yet. The ones worth building next:
   which the Georgia source already reads. All of these are MyHealthDepartment
   tenants: shared lane only, never a lettered lane. Tests:
   `tests/test_mhd_permit_list.py` (a stand-in LIKE search).
+- **Uncas Health District CT, Bear River UT and Joplin MO (2026-12-24):
+  three tenants found by asking every tenant not yet read for a search
+  string, the last two with a line shape of their own.** After the
+  "empty" tenants, the rest of the portal's directory (343 tenants: 207
+  configured, 68 already asked) was asked the same way (`mhd_find` 'a'),
+  then six were sampled (thirty days, twelve reports each, run
+  51606739534). All three are in 'MHD metros (Thursday)' with no score
+  published, `clean_share_max` 0.9 and Routine visits only. **Uncas Health
+  District CT** (`uhd`, slug `uncasct`: Norwich, Montville / Uncasville,
+  Griswold, Lisbon, Bozrah, Lebanon, Voluntown): the 2022 FDA form, 'NN:
+  <the inspector's words or the portal's library sentence>' with no
+  section, so `'tiers': 'wv-form'` gives every line its form item's usual
+  tier (Jackson County IL's shape); a cited item sometimes prints only its
+  title and tier marks ('21: Proper Hot Holding Temperatures (P)'), which
+  ships as printed. Mobile units ('MFU') and seasonal classes go by permit
+  type. 11 of 12 sampled reports cite something: A 9, B 2, C 1. **Bear
+  River Health Department UT** (`brhdut`, slug `bearriverut`: Logan,
+  Brigham City, Tremonton, Smithfield; Cache, Box Elder and Rich counties):
+  left out on 2026-11-30 (17 of 25 routine reports empty). The portal
+  prints each finding AFTER the label 'Corrective Actions:' with only the
+  citation before it ('38: 6-202.15 Corrective Actions: Outer openings are
+  not protected ... back door propped open'), so `finding_text()` would
+  read the whole finding as advice: `'line_rewrite': 'brh'` (`_brh_line`)
+  drops the label when nothing but the citation precedes it, and writes
+  '(A)(2) & (B)' as '(A)(2),(B)' (the card reads a citation up to its
+  first word). The library sentence ships with the inspector's words
+  after it ("Pests are not eliminated within the facility." names no
+  pest, so only what an inspector adds can force anything). 6 of 12
+  sampled reports are empty; the lines there carry inspectors' own words,
+  so an empty report reads as a clean visit and `clean_share_max` watches
+  the share. Mobile units and catering commissaries go by permit type;
+  emissions stations, tanning and pools are other programs. **Joplin MO**
+  (`jhd`, slug `joplin`): a line is '<chapter>: <section> Type: <Corrected
+  On Site,Repeat,Violation> Violation Code: <section> – <Priority|Core> –
+  <the section's title> <the inspector's words> Comments: <the words
+  again> Corrective Actions: <advice>'. `_jhd_line` ships '<section>
+  (P|Pf|C) <the words> [Corrected on site.] [Repeat violation.] Corrective
+  Actions: <advice>': the words are the Comments box (the title runs into
+  them before it and never ships beside words: "Controlling Pests"); with
+  no Comments box the title and words ship as printed, a pest or sewage
+  title as 'Food Code <section>'. `'tiers': 'jhd-form'` reads the city's
+  own tier from the bracket `_jhd_line` writes last before the words (a
+  paragraph '(C)' before it is not a tier) and counts each SECTION once at
+  its most severe line (`_jhd_form_score`; three rusted things are three
+  lines under 4-501.11). The row's `InspectionOutcome` (Pass / Fail) goes
+  to `results` and a Fail is a C at best, a closure an F (`verdict_caps`,
+  Taney County's rule: the one sampled Fail was a single cold-holding
+  citation with a revisit due). 'Routine Re-Visit' is the follow-up and
+  ships nothing; mobile units and concession stands go by permit type, a
+  vendor's Kansas or Oklahoma address by state. 5 of 12 sampled reports
+  empty; the seven with lines score 91 to 98. Also sampled and NOT built
+  (docs/coverage-dead-ends.md): Fulton County IL (`fulton`: the rule's
+  sentence and the inspector's words run together), Lake County CA
+  (`ca-lakecounty`: one food visit in thirty days), Hampshire County WV
+  (`wv-hampshire-county`: 11 of 12 reports empty); and two leads for
+  places already covered, San Francisco's and Marin's own tenants. Tests:
+  `tests/test_small_portals_2026_12e.py`.
 - **Kankakee County IL moved to the MyHealthDepartment portal in December
   2026; the portal reader ships each row under its place's stored spelling,
   and the table that holds those spellings must be there.** The county's
