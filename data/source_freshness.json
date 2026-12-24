@@ -1037,8 +1037,8 @@
    "last_run": {
     "at": "2026-12-24",
     "detail": "",
-    "latest": "2026-12-23",
-    "records": 103,
+    "latest": "2026-12-22",
+    "records": 998,
     "status": "ok"
    },
    "latest": "2026-12-23"
@@ -2142,7 +2142,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T213424Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T215239Z_weekly.jsonl.gz",
   "counted_notes": 133,
   "decide": [
    "hazard",
@@ -2154,51 +2154,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2284,
-    "regex": 2808
+    "jev": 487,
+    "regex": 1452
    },
    "summary": {
-    "jev": 4736,
-    "regex": 356
+    "jev": 1688,
+    "regex": 251
    }
   },
-  "distinct_texts": 4746,
-  "elapsed_s": 99.4,
+  "distinct_texts": 1619,
+  "elapsed_s": 86.0,
   "f_vs_regex": {
-   "agree": 1410,
-   "jev_only": 3,
-   "regex_only": 4
+   "agree": 570,
+   "jev_only": 4,
+   "regex_only": 0
   },
-  "lines": 5092,
-  "lines_with_judgment": 5092,
+  "lines": 1939,
+  "lines_with_judgment": 1939,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
-   "hazard_changed_on_verify": 5,
-   "hazard_not_asked": 1646,
-   "hazard_verified_alone": 53,
-   "input_tokens": 5258828,
-   "latency_max": 0.4793689250946045,
-   "latency_total": 45.81309795379639,
-   "lines_asked": 3169,
-   "lines_cached": 1577,
+   "hazard_changed_on_verify": 3,
+   "hazard_not_asked": 1212,
+   "hazard_verified_alone": 70,
+   "input_tokens": 2277982,
+   "latency_max": 1.10921049118042,
+   "latency_total": 21.450582265853882,
+   "lines_asked": 1582,
+   "lines_cached": 37,
    "lines_fallback": 0,
-   "lines_judged": 3169,
+   "lines_judged": 1582,
    "mode": "decide",
-   "output_tokens": 1225339,
+   "output_tokens": 600185,
    "questions_asked": {
     "category": 0,
-    "hazard": 1523,
-    "summary": 3169
+    "hazard": 370,
+    "summary": 1582
    },
    "request_failures": 0,
-   "requests": 318
+   "requests": 202
   },
   "record_errors": 0,
-  "records": 1527,
-  "records_with_violations": 1417,
+  "records": 998,
+  "records_with_violations": 574,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
@@ -3474,6 +3474,16 @@
   "Bayfield County Health Department (WI)": {
    "group": "HealthSpace Wisconsin",
    "latest": "2026-12-01"
+  },
+  "Bear River UT Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "hold": {
+    "date": "2026-12-18",
+    "failures": {
+     "2026-12-18|C49B3A58-6A85-45FA-A3A7-83B06885D8B5": 1
+    }
+   },
+   "latest": "2026-12-17"
   },
   "Beckley-Raleigh WV Health Dept": {
    "group": "MHD West Virginia counties",
@@ -5109,6 +5119,10 @@
   "Johnson County MO Health Dept": {
    "group": "MHD metros (Thursday)",
    "latest": "2026-12-16"
+  },
+  "Joplin MO Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-22"
   },
   "Josephine County OR Health Dept": {
    "group": "MHD Oregon counties",
@@ -8264,6 +8278,10 @@
   "Umatilla County OR Health Dept": {
    "group": "MHD Oregon counties",
    "latest": "2026-12-07"
+  },
+  "Uncas Health District CT Health Dept": {
+   "group": "MHD metros (Thursday)",
+   "latest": "2026-12-22"
   },
   "Union County NC Health Dept": {
    "group": "MHD metros (Thursday)",
