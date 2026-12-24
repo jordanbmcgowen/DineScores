@@ -2591,13 +2591,102 @@ read yet. The ones worth building next:
   ids stored before the change. The dataset's own point ships when it lies
   in `AUSTIN_BOX` (`_austin_point`; 19,376 of 19,941 rows), else the Census
   geocoder places the record as before. Tests: `tests/test_austin.py`.
-- **San Antonio's portal stops at Metro Health's platform move, and a
-  failed search day no longer costs the run.** `fetch_san_antonio` (Tyler
+- **San Antonio since 2026-11-16 is read from the city's weekly
+  spreadsheets and the report PDF each row links; the city's new search
+  page hides the low scores and is not read.** Metro Health left its Tyler
+  portal on 2026-11-16 (`SA_PLATFORM_MOVED`) and San Antonio shipped
+  nothing for six weeks. `fetch_san_antonio` now splits its window: days
+  before the move go to the old portal's reader (`_sa_fetch_portal`, the
+  next invariant), days from it on to `_samh_fetch` (`SAMH_`, same group
+  `sanantonio` and source label 'San Antonio Metro Health', Sundays,
+  2026-12-24). The city publishes two things. Its new search page
+  (webapp1.sanantonio.gov/FoodEstablishmentInspections) answers by name,
+  street or ZIP, five places a page; on 2026-12-24 it showed NO inspection
+  for places whose newest visit scored 76, 80 and 81 (one of them closed by
+  order of Metro Health) while showing the 94s and 100s, and printed each
+  comment up to seven times: never read it for grades. The record is the
+  weekly "Restaurant Reports" on sa.gov (the department's Food
+  Establishment Inspections Reports page, two addresses in `SAMH_PAGES`;
+  sa.gov's robots.txt allows the page and the files): one spreadsheet a
+  week ('.../fe/<year>/<MMDD>-<MMDD>.xlsx', posted two to three weeks
+  later), a row per inspection with the establishment, 'street[, unit] San
+  Antonio, TX zip', the date and time, the council district, the total
+  score and a hyperlink to the report
+  (accelainterface.sanantonio.gov/wsEHMediaRpt/api/InspRpt/{id}: a PDF with
+  no session, no robots.txt on the host; it is the official record link and
+  the `source_id`, 'sa_<id>'). `_samh_sheet` reads the cells and the
+  links (`xl/worksheets/_rels`). The report is the Texas 47-item form, read
+  by position (`_samh_report`): the header (date, permit, establishment
+  type, the purpose's X, TOTAL/SCORE, name, street, ZIP; the contact /
+  owner, the phone and the signatures are never read) and the grid, where
+  every item carries an X under OUT, IN, NO or NA (and COS, R). **The marks
+  sit on the form's table rows, which pair a left-half item with a
+  right-half one, so a mark is not level with a one-line item's text**: a
+  mark belongs to the item, of its half, whose first line is the nearest at
+  or above it (`_samh_grid`, `SAMH_ROW_REACH`). From page 2: the
+  temperature table, the inspector's remarks, then a block per item written
+  up (its number in the margin, the words, the rule cited: a line that
+  opens with a section number, `SAMH_CITE_RE`, and all after it never
+  ship). A report is read only when all 47 items carry exactly one status
+  and the items marked OUT, at the form's weights, add up to 100 less the
+  score, which must be the spreadsheet's, as must the date when the form
+  prints one (the Date box is sometimes empty). A report that downloads
+  and does not read that way ships the city's score with no line (the
+  spreadsheet states it; counted in the log; `SAMH_UNREAD_ERROR_MIN` that
+  are most of a run raise); one that does not download holds its day;
+  `SAMH_OUTAGE_MIN` in a row stop the pass. The score is the city's
+  (`SOURCE_TIER_SOURCES`), an item's weight its line's tier. A line is 'NN:
+  <the inspector's words>' with "Corrected on site." / "Repeat violation."
+  from the grid; a short line ends its sentence, as does a line before one
+  that opens OBSERVED or ENSURE (`_samh_join`: inspectors type a line a
+  sentence, often without a full stop); the first instruction among the
+  words goes after 'Corrective action:' (`_samh_words`), so the chips and
+  the text rule read what was seen; an item marked OUT with no words ships
+  its title (`_acr_line`: pest and sewage in the registered wording). Most
+  inspectors type in capitals, where the mixed-case name filters see
+  nothing: `_samh_unname` takes out a word the plain-words list does not
+  know beside a role ('MANAGER <NAME>'), after 'SPOKE WITH' / 'EDUCATED' or
+  before 'STATED' (`_smc_unname` is not used: it read 'Manager
+  Certification' as a name). Words under an item not marked OUT, the
+  remarks without the city's fee, placard, posting and contact sentences
+  (`SAMH_REMARK_DROP_RE`, then Wyoming's name filter) and the temperatures
+  ship as inspector's notes. Remarks that say the place "is closed by
+  order of Metro Health", "is being closed due to ..." or its licence or
+  permit "is suspended" cap the visit at 65 ('Closed': `SAMH_CLOSED_RE`;
+  never "may result in ... closure", nor "was closed to the general public
+  at time of inspection", a place found shut for the day, which the first
+  trial read as a closure), unless they name only a fire or building work.
+  Routine inspections ship; another purpose ships nothing and is counted
+  by name; the city's letter grade and placard boxes are not shipped (an
+  87 printed A beside an 88 printed B). Types: warehouses, wholesalers,
+  manufacturers, caterers and commissaries ship nothing
+  (`SAMH_SKIP_TYPE_RE`), a church kitchen only when its name names a kind;
+  nursing home, hospital and school kitchens ship tagged
+  (`SAMH_TYPE_KINDS`, else by name). A report that reads as a broken form
+  is downloaded once more before it is called unread (one of 409 in the
+  trial read whole on a second copy).
+  **The id must stay the old portal's**: the name through
+  `_dfw_hole_title`, the street WITHOUT its unit (the old portal printed
+  '12656 WEST AV' where the new files print '12656 WEST AV, #B'; 53 of 57
+  sampled rows reproduce a stored id that way, the rest are new places or
+  moved suites) and the city 'San Antonio' whatever the postal town
+  (`_samh_place`). A run opens the page, every spreadsheet whose week ended
+  within `SAMH_FILE_REACH_DAYS` (70) and the reports of rows dated in its
+  window, plus every row of a spreadsheet it has not read before or whose
+  row count changed (the freshness entry's `files`: {week's first day: row
+  count}, written only by a complete run). Trial over everything posted
+  (2026-12-24: three spreadsheets, 409 reports from 2026-11-16 to 12-04,
+  four and a half minutes): all read; A 383, B 22, C 1, two closures (a
+  sewage backup, a kitchen with no working dish sink). Tests:
+  `tests/test_san_antonio_reports.py` (rows in the PDF reader's shape, a
+  workbook built in the test, made-up places and people).
+- **San Antonio's old portal stops at Metro Health's platform move, and a
+  failed search day no longer costs the run.** `_sa_fetch_portal` (Tyler
   `sanantonio-tx.healthinspections.us`) searches one day at a time (about 18
   s a day), then reads one facility page per facility listed (2 workers,
   about 1,600 an hour). Metro Health moved to a new platform on 2026-11-16
-  (`SA_PLATFORM_MOVED`): the portal lists nothing dated from then, the new
-  public search was not up on 2026-12-12, and the source-lag note says so.
+  (`SA_PLATFORM_MOVED`): the portal lists nothing dated from then, and
+  `fetch_san_antonio` sends it only the days before the move.
   On 2026-12-12 a backfill from 2025-09-01 listed 11,101 facilities over
   362 days, then one day's search failed and the whole run shipped nothing;
   now a failed day is tried once more after `SA_RETRY_PAUSE` in a fresh
