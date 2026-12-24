@@ -221,3 +221,41 @@ class SliceTest(unittest.TestCase):
         self.assertFalse(P._ERNY_SLICE_RE.match('a/3'))
         self.assertLessEqual(60 / (P.ERNY_DELAY * P.ERNY_WORKERS) * 5, 100,
                              'stay under about 100 pages in five minutes')
+
+    def test_a_slice_is_every_nth_facility_from_the_kth(self):
+        todo = list(range(10))
+        with mock.patch.dict(P.os.environ, {'FACILITY_SLICE': '1/3'}):
+            self.assertEqual(P._facility_slice(todo, 'x'), [1, 4, 7])
+        with mock.patch.dict(P.os.environ, {'ERNY_SLICE': '0/5'}):                  # its first name still reads
+            self.assertEqual(P._facility_slice(todo, 'x'), [0, 5])
+        for bad in ('', '3/3', 'a/3', '1'):
+            with mock.patch.dict(P.os.environ, {'FACILITY_SLICE': bad}):
+                self.assertEqual(P._facility_slice(todo, 'x'), todo)
+        # the n slices cover the list between them, each facility once
+        got = []
+        for k in range(4):
+            with mock.patch.dict(P.os.environ, {'FACILITY_SLICE': f'{k}/4'}):
+                got += P._facility_slice(todo, 'x')
+        self.assertEqual(sorted(got), todo)
+
+    def test_a_round_goes_on_where_the_last_run_stopped(self):
+        todo = [{'k': c} for c in 'abcdef']
+        now = P.datetime(2026, 12, 24)
+        fresh = {'sources': {'S': {'group': 'G', 'round_at': 'd'}}}
+        with mock.patch.object(P, '_FRESHNESS', fresh), mock.patch.object(P, '_backfill_until', lambda prefix='': ''):
+            self.assertEqual([p['k'] for p in P._round_order(todo, 'S', 'k', now)], list('defabc'))
+            # a facility gone from the list: the next one in order
+            fresh['sources']['S']['round_at'] = 'cc'
+            self.assertEqual([p['k'] for p in P._round_order(todo, 'S', 'k', now)], list('defabc'))
+            P._round_mark('S', 'G', 'b')
+            self.assertEqual(fresh['sources']['S']['round_at'], 'b')
+            P._round_mark('S', 'G', '')
+            self.assertNotIn('round_at', fresh['sources']['S'])
+            self.assertEqual([p['k'] for p in P._round_order(todo, 'S', 'k', now)], list('abcdef'))
+        # a history chunk starts by the calendar and leaves no mark
+        with mock.patch.object(P, '_FRESHNESS', fresh), \
+                mock.patch.object(P, '_backfill_until', lambda prefix='': '2026-12-24'):
+            k = (now.toordinal() * 997) % 6
+            self.assertEqual(P._round_order(todo, 'S', 'k', now), todo[k:] + todo[:k])
+            P._round_mark('S', 'G', 'e')
+            self.assertNotIn('round_at', fresh['sources']['S'])

@@ -171,7 +171,7 @@ class FetchTest(unittest.TestCase):
                              ('2026-03-01', 'Routine Inspection', [])],
             'EH-FDP-24-000050': [('2026-12-01', 'Mobile Food Facility Routine Inspection', [])],
         }
-        self.opened, self.broken, self.blocked = [], set(), False
+        self.opened, self.broken, self.slow, self.blocked = [], set(), set(), False
         self.window_holds, self.status = [], []
 
         class Session:
@@ -182,6 +182,8 @@ class FetchTest(unittest.TestCase):
 
             def facility(self, licence, since):
                 test.opened.append(licence)
+                if licence in test.slow:
+                    raise P.requests.exceptions.ReadTimeout('read timed out')
                 if licence in test.broken:
                     raise RuntimeError('HTTP 500')
                 return [(d, k, [(lab, P._sln_text(w)) for lab, w in m]) for d, k, m in test.pages.get(licence, [])]
@@ -212,6 +214,41 @@ class FetchTest(unittest.TestCase):
         self.broken.add('100019-16F-1')
         self.assertEqual(P.fetch_solano(since_date='2026-12-01'), [])
         self.assertEqual(self.window_holds, [(True, 'facilities')])
+
+    def test_a_page_the_server_does_not_finish_is_asked_once(self):
+        # the server was still building the page: asking again only starts its work again
+        self.slow.add('100019-16F-1')
+        self.broken.add('EH-FDP-24-000050')
+        self.assertEqual(P.fetch_solano(since_date='2026-12-01'), [])
+        self.assertEqual(self.opened.count('100019-16F-1'), 1)
+        self.assertEqual(self.opened.count('EH-FDP-24-000050'), P.SLN_TRIES)       # any other failure is retried
+        self.assertEqual(self.window_holds, [(True, 'facilities')])
+
+    def test_the_readers_own_clock_leaves_the_rest_for_the_next_run(self):
+        fresh = {'sources': {}}
+        with mock.patch.object(P, '_FRESHNESS', fresh), mock.patch.object(P, 'SLN_MAX_MINUTES', -1), \
+                mock.patch.object(P, 'SLN_WORKERS', 1), mock.patch.dict(P._GROUP_NOTES, {}, clear=True):
+            self.assertEqual(P.fetch_solano(since_date='2026-12-01'), [])
+            # not a failure: no hold, no status, a note, and a mark at the first facility not reached
+            self.assertEqual((self.opened, self.window_holds, self.status), ([], [], []))
+            self.assertEqual(fresh['sources'][P.SLN_SOURCE]['round_at'], '100019-16F-1')
+            self.assertIn(f'0 of {2 + P.SLN_MIN_FOOD} facilities reached', P._GROUP_NOTES[P.SLN_GROUP])
+        # the next run starts at the mark; going all the way round clears it
+        fresh['sources'][P.SLN_SOURCE]['round_at'] = 'EH-FDP-24-000050'
+        with mock.patch.object(P, '_FRESHNESS', fresh), mock.patch.object(P, 'SLN_WORKERS', 1):
+            recs = P.fetch_solano(since_date='2026-12-01')
+        self.assertEqual((self.opened[0], self.opened[1]), ('EH-FDP-24-000050', '100019-16F-1'))
+        self.assertEqual(len(recs), 1)
+        self.assertNotIn('round_at', fresh['sources'][P.SLN_SOURCE])
+
+    def test_a_history_chunk_reads_its_slice_to_the_runs_own_deadline(self):
+        with mock.patch.object(P, 'SLN_MAX_MINUTES', -1), \
+                mock.patch.object(P, '_backfill_until', lambda prefix='': '2026-12-24'), \
+                mock.patch.dict(P.os.environ, {'FACILITY_SLICE': '0/4'}):
+            recs = P.fetch_solano(since_date='2026-12-01')
+        self.assertEqual(len(self.opened), -(-(2 + P.SLN_MIN_FOOD) // 4))           # a quarter of the list, all of it
+        self.assertEqual([r['name'] for r in recs], ['Example Giant Hamburgers'])
+        self.assertEqual((self.window_holds, self.status), ([], []))
 
     def test_a_refusal_ships_nothing_and_a_short_roster_raises(self):
         self.blocked = True

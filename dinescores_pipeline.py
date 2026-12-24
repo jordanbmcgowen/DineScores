@@ -63557,10 +63557,57 @@ ERNY_SLOW_CODES = (405, 429)
 ERNY_RATE_PAUSE = 300
 ERNY_RATE_PAUSES = 12
 # A history load opens every facility of the list, about 9,000 pages: at this
-# pace more than one run's fetch deadline. ERNY_SLICE ('k/n', 0 <= k < n)
-# reads every n-th facility from the k-th, so n runs one after another in one
-# lane cover the list.
+# pace more than one run's fetch deadline. FACILITY_SLICE ('k/n', 0 <= k < n;
+# refresh-data.yml's `facility_slice` input, ERNY_SLICE its first name) reads
+# every n-th facility from the k-th, so n runs one after another in one lane
+# cover the list. Tacoma-Pierce County's and Solano County's readers, which
+# also open a page per facility, take it too (_facility_slice).
 _ERNY_SLICE_RE = re.compile(r'^\s*(\d+)\s*/\s*(\d+)\s*$')
+
+
+def _facility_slice(todo, group):
+    """`todo` cut to this run's slice (FACILITY_SLICE 'k/n': every n-th
+    entry from the k-th), else whole. The list must be in the same order on
+    every run, so the n slices cover it between them."""
+    m = _ERNY_SLICE_RE.match(os.environ.get('FACILITY_SLICE') or os.environ.get('ERNY_SLICE') or '')
+    if not m or not 0 <= int(m.group(1)) < int(m.group(2)):
+        return todo
+    cut = todo[int(m.group(1))::int(m.group(2))]
+    log.info(f"  {group}: slice {m.group(1)}/{m.group(2)}, {len(cut)} of {len(todo)} facilities")
+    return cut
+
+
+# A reader that opens a page per facility under a clock of its own
+# (Tacoma-Pierce County, Solano County) goes on round its list from where the
+# last run stopped: the source's freshness entry keeps `round_at`, the key
+# of the first facility that run did not reach. Until 2026-12-24 such a run
+# started where the calendar put it ((day * 997) % the list's length), so
+# two runs of one day were cut at the same place and runs three days apart
+# overlapped by half. A history chunk (an until date) and a test run do not
+# use the mark: a chunk is one slice of the list read to the run's own
+# deadline, and it starts by the calendar so a second try starts elsewhere.
+def _round_order(todo, source, key, now):
+    """`todo` (in its stable order) turned to start where this run should."""
+    if not todo:
+        return todo
+    if _backfill_until() or _FRESHNESS is None:
+        k = (now.toordinal() * 997) % len(todo)
+    else:
+        at = str((_FRESHNESS.get('sources', {}).get(source) or {}).get('round_at') or '')
+        k = next((i for i, place in enumerate(todo) if str(place[key]) >= at), 0) if at else 0
+    return todo[k:] + todo[:k]
+
+
+def _round_mark(source, group, at):
+    """Remember where this run stopped (`at`: the key of the first facility it
+    did not reach, '' when it went all the way round)."""
+    if _backfill_until() or _FRESHNESS is None:
+        return
+    entry = _FRESHNESS.setdefault('sources', {}).setdefault(source, {'group': group})
+    if at:
+        entry['round_at'] = str(at)
+    else:
+        entry.pop('round_at', None)
 _ERNY_RATE = {'pauses': 0, 'until': 0.0}
 _ERNY_RATE_LOCK = threading.Lock()
 ERNY_OUTAGE_MIN = 12
@@ -63852,10 +63899,7 @@ def fetch_erie_ny(since_date=None, limit=None):
     if not facilities:
         raise RuntimeError(f'{ERNY_GROUP}: the list read no facility; the page changed')
     todo = [row for row in facilities.values() if row[4] and row[4] >= start]
-    m = _ERNY_SLICE_RE.match(os.environ.get('ERNY_SLICE') or '')
-    if m and 0 <= int(m.group(1)) < int(m.group(2)):
-        todo = todo[int(m.group(1))::int(m.group(2))]
-        log.info(f"  {ERNY_GROUP}: slice {m.group(1)}/{m.group(2)}, {len(todo)} facilities")
+    todo = _facility_slice(todo, ERNY_GROUP)
     if limit:
         todo = todo[:max(10, min(limit, 40))]
     results, skipped, unread, failed, blocked = [], collections_Counter(), collections_Counter(), [], []
@@ -78822,11 +78866,16 @@ def fetch_mchenry(since_date=None, limit=None):
 # retried around. There is no date filter, so every run lists the permits
 # and opens every facility that ships (about 3,300), then downloads the
 # reports of the visits in its window. A facility page answers in about a
-# second by day and in ten to thirty around midnight Pacific time (measured
-# 2026-12-24, the report handler unaffected), so the pass is paced at
-# TPC_WORKERS sessions, stops at TPC_MAX_MINUTES and starts at another
-# facility each day: what a short run did not open is held, not counted, and
-# is read by the next.
+# second at its best and in ten to thirty around midnight Pacific time
+# (measured 2026-12-24, the report handler unaffected); the first history
+# chunk averaged about ten seconds a facility and opened 1,980 of 3,270 in
+# its 170 minutes. So the pass is paced at TPC_WORKERS sessions, stops at
+# TPC_MAX_MINUTES and the next run starts with the facilities it did not
+# reach (_round_order): a note on the report, never a hold or a failure
+# (a hold that never clears would widen the window, and with it the
+# reports to download, every week). A history load is split with
+# refresh-data.yml's `facility_slice` input and runs to the run's own fetch
+# deadline.
 #
 # The report is Washington's Food Establishment Inspection Report (Crystal
 # Reports; two layouts, before and after the move to Accela in 2025, read by
@@ -78913,7 +78962,8 @@ TPC_ROW_RE = re.compile(
 TPC_SHOWING_RE = re.compile(r'Showing\s+\d+-\d+\s+of\s+(\d+)')
 TPC_NO_REPORT_RE = re.compile(rb'No documents were found', re.I)
 TPC_HISTORY_START = '2025-01-01'
-TPC_REREAD_DAYS = 21              # reports are online a day after the visit; some are entered late
+TPC_REREAD_DAYS = 30              # reports are online a day after the visit; some are entered late, and a
+                                  # facility a run's clock did not reach is read a week later
 TPC_TEST_WINDOW_DAYS = 14
 TPC_WORKERS = int(os.environ.get('TPC_WORKERS', '2'))
 TPC_DELAY = float(os.environ.get('TPC_DELAY', '0.5'))
@@ -79490,19 +79540,22 @@ def fetch_tacoma_pierce(since_date=None, limit=None):
         step = max(1, len(todo) // max(5, min(limit, 40)))
         todo = todo[::step][:max(5, min(limit, 40))]
     elif todo:
-        # a run the clock cuts short starts somewhere else next time, so no
-        # facility waits behind the same ones twice
-        k = (now.toordinal() * 997) % len(todo)
-        todo = todo[k:] + todo[:k]
-    stop_at = time.time() + TPC_MAX_MINUTES * 60
+        # a run its clock cuts short is followed by one that starts with the
+        # facilities it did not reach (_round_order)
+        todo = _round_order(_facility_slice(todo, TPC_GROUP), TPC_SOURCE, 'permit', now)
+    # a history chunk is the only source of its run: the run's own fetch
+    # deadline is its clock
+    stop_at = float('inf') if _backfill_until() else time.time() + TPC_MAX_MINUTES * 60
 
     local, blocked, streak = threading.local(), [], [0]
 
     def read_permit(place):
         if blocked:
             return place, None, 'blocked'
-        if _past_deadline() or time.time() > stop_at:
+        if _past_deadline():
             return place, None, 'deadline'
+        if time.time() > stop_at:
+            return place, None, 'next run'
         if streak[0] >= TPC_OUTAGE_MIN:
             return place, None, 'outage'
         visits, why = None, ''
@@ -79557,9 +79610,20 @@ def fetch_tacoma_pierce(since_date=None, limit=None):
 
     results, failed, lost_all = [], [], []
     skipped, n_reports = collections_Counter(), 0
+    # what this reader's own clock left is read first by the next run: how
+    # the list is read, not a failure (no hold, a note)
+    later = [place['permit'] for place, got, why in answers if got is None and why == 'next run']
+    unreached = [place['permit'] for place, got, why in answers
+                 if got is None and why in ('next run', 'deadline', 'outage')]
+    if not limit and not blocked:
+        _round_mark(TPC_SOURCE, TPC_GROUP, unreached[0] if unreached else '')
+    if later:
+        _GROUP_NOTES[TPC_GROUP] = (f"{len(todo) - len(later)} of {len(todo)} facilities reached this run; "
+                                   f"the next run starts with the rest")
     for place, got, why in answers:
         if got is None:
-            failed.append((place['permit'], why))
+            if why != 'next run':
+                failed.append((place['permit'], why))
             continue
         visits, reports, lost, bad = got
         lost_all.extend(lost)
@@ -79576,7 +79640,8 @@ def fetch_tacoma_pierce(since_date=None, limit=None):
     for day, insp in lost_all:
         _hold_freshness(TPC_SOURCE, day, counted=not (blocked or _past_deadline()), key=f'report:{insp}')
     unread = sum(n for k, n in skipped.items() if k.startswith('unread') and 'no report on the site' not in k)
-    log.info(f"  {TPC_GROUP}: {len(rows)} permits listed ({dict(listed.most_common(8))}), {len(todo)} opened, "
+    log.info(f"  {TPC_GROUP}: {len(rows)} permits listed ({dict(listed.most_common(8))}), "
+             f"{len(todo) - len(failed) - len(later)} of {len(todo)} opened, "
              f"{n_reports} reports read; left out {dict(skipped.most_common(14))}")
     if unread >= TPC_UNREAD_ERROR_MIN and unread * 2 > n_reports:
         raise RuntimeError(f"{TPC_GROUP}: {unread} of {n_reports} reports unread; the report changed")
@@ -79598,7 +79663,7 @@ def fetch_tacoma_pierce(since_date=None, limit=None):
     if limit:
         results = results[-limit:]
     newest_date = max((r['inspection_date'] for r in results), default='')
-    if not limit and not failed and not lost_all and not blocked and until >= now.strftime(fmt):
+    if not limit and not failed and not later and not lost_all and not blocked and until >= now.strftime(fmt):
         _note_source_lag(TPC_GROUP, newest_date)
     log.info(f"{TPC_GROUP}: {len(results)} records (newest {newest_date or 'none'})")
     return results
@@ -80807,12 +80872,27 @@ def fetch_san_joaquin(since_date=None, limit=None, until_date=None):
 # (permits since 2021, trucks among them: they go by name and by the visit
 # type their page shows); '16V' are vehicles, '16R' and 'EH-CTG' home
 # kitchens. Each facility's page opens by number with no session.
-# No date filter: every run exports the roster and opens every food facility,
+# No date filter: every run exports the roster and opens food facilities,
 # ten visits a page, newest first, and ships the routine inspections in the
 # window. Like the other Accela sources a session opens the site's home page
-# first, a challenge or 401 / 403 stops the run as blocked, and pages slow
-# to a crawl around midnight Pacific: the pass has its own time budget,
-# starts at another facility each day and holds what it did not open.
+# first and a challenge or 401 / 403 stops the run as blocked.
+# The facility page is slow, and how slow is the facility's own: the server
+# builds every listed visit's violations before it answers. A new licence's
+# page (92 KB) answers in 1 to 7 s, an established restaurant's (200 KB, ten
+# visits) in two to four minutes, at any hour (87 pages at 08:30 UTC and 8
+# at 18:20 UTC on 2026-12-24: 120 to 262 s for the big ones; asked with a
+# 90 s timeout three times over, 57 such pages took a whole run and it
+# opened 80 of 1,930). So a page gets SLN_PAGE_TIMEOUT once (asking again
+# only starts the server's work again), and one pass over the list is about
+# 36 hours of waiting between the workers: no weekly run can make it. Each
+# run reads as far round the list as its clock allows (SLN_MAX_MINUTES),
+# starting where the last one stopped (_round_order), twice a week (the
+# Sunday and Thursday lists); a facility is read about every two weeks, and
+# the window reaches back SLN_REREAD_DAYS so a visit is still in it when its
+# facility's turn comes.
+# What the clock leaves for the next run is by design: a note, never a hold
+# or a failure. A history load is split with refresh-data.yml's
+# `facility_slice` input and runs to the run's own fetch deadline.
 # No score is published: 100 - 5 for each form item with a major violation
 # (each item once); a closure written in the present tense caps at 65 unless
 # it names only a fire or building work. Follow-up, observational and mobile
@@ -80825,17 +80905,18 @@ SLN_ROSTER = SLN_BASE + 'GeneralProperty/PropertyLookUp.aspx?isLicensee=Y&TabNam
 SLN_LOOKUP = SLN_BASE + 'GeneralProperty/PropertyLookUp.aspx?isFoodFacility=Y&TabName=APO'    # the public search page
 SLN_DETAIL = SLN_BASE + 'GeneralProperty/FoodFacilityInspectionDetail.aspx?LicenseeNumber={}&LicenseeType=Business'
 SLN_HISTORY_START = '2025-01-01'
-SLN_REREAD_DAYS = 30
+SLN_REREAD_DAYS = 75
 SLN_TEST_WINDOW_DAYS = 120
-SLN_WORKERS = 2
+SLN_WORKERS = 3
 SLN_DELAY = 0.5
 SLN_TIMEOUT = 90
+SLN_PAGE_TIMEOUT = 330       # one facility page (see the section notes)
 SLN_TRIES = 3
 SLN_MIN_ROSTER = 3000
 SLN_MIN_FOOD = 1500
 SLN_MAX_PAGES = 6
 SLN_OUTAGE_MIN = 12
-SLN_MAX_MINUTES = 150
+SLN_MAX_MINUTES = 200
 SLN_UNREAD_ERROR_MIN = 25
 SLN_LICENCE_RE = re.compile(r'^(?:\d+-16F-\d+|EH-FDP-\d{2}-\d+)$')
 SLN_TYPE_FIELD_RE = re.compile(r'<select[^>]*name="([^"]+ddlLicenseType)"')
@@ -80922,12 +81003,12 @@ class _SlnSession:
             raise RuntimeError(f"export file HTTP {c.status_code} {c.headers.get('content-type', '')[:40]}")
         return list(csv.DictReader(io.StringIO(c.content.decode('utf-8-sig', 'replace'))))
 
-    def facility(self, licence, since):
+    def facility(self, licence, since, timeout=SLN_PAGE_TIMEOUT):
         """Every visit of one facility dated `since` or later (and the page
         of older ones that ends the read): [(day, type, [(item label, the
         words)])]."""
         url = SLN_DETAIL.format(quote(licence, safe=''))
-        r = self.get(url)
+        r = self.get(url, timeout=timeout)
         if r.status_code != 200 or 'Food Facility Details' not in r.text:
             raise _SlnUnread(f'facility page HTTP {r.status_code}')
         visits, total, nxt = _sln_page(r.text)
@@ -80935,7 +81016,7 @@ class _SlnSession:
         while nxt and len(visits) < total and pages < SLN_MAX_PAGES and visits and min(v[0] for v in visits) >= since:
             d = _wash_form(r.text)
             d['__EVENTTARGET'], d['__EVENTARGUMENT'] = nxt, ''
-            r = self.post(url, d)
+            r = self.post(url, d, timeout=timeout)
             if r.status_code != 200:
                 raise _SlnUnread(f'facility page {pages + 1} HTTP {r.status_code}')
             more, _total, nxt = _sln_page(r.text)
@@ -81111,16 +81192,19 @@ def fetch_solano(since_date=None, limit=None):
         step = max(1, len(todo) // max(5, min(limit, 40)))
         todo = todo[::step][:max(5, min(limit, 40))]
     elif todo:
-        k = (now.toordinal() * 997) % len(todo)
-        todo = todo[k:] + todo[:k]
-    stop_at = time.time() + SLN_MAX_MINUTES * 60
+        todo = _round_order(_facility_slice(todo, SLN_GROUP), SLN_SOURCE, 'licence', now)
+    # a history chunk is the only source of its run: the run's own fetch
+    # deadline is its clock
+    stop_at = float('inf') if _backfill_until() else time.time() + SLN_MAX_MINUTES * 60
     local, blocked, streak = threading.local(), [], [0]
 
     def read_place(place):
         if blocked:
             return place, None, 'blocked'
-        if _past_deadline() or time.time() > stop_at:
+        if _past_deadline():
             return place, None, 'deadline'
+        if time.time() > stop_at:
+            return place, None, 'next run'
         if streak[0] >= SLN_OUTAGE_MIN:
             return place, None, 'outage'
         visits, why = None, ''
@@ -81133,22 +81217,28 @@ def fetch_solano(since_date=None, limit=None):
             except _DnvBlocked as e:
                 blocked.append(str(e))
                 return place, None, 'blocked'
+            except requests.exceptions.ReadTimeout:
+                # the server was still building the page: asking again starts it again
+                local.s, why = None, 'ReadTimeout'
+                break
             except Exception as e:                          # noqa: BLE001 - a page that does not read is retried
                 local.s, why = None, (str(e) if isinstance(e, _SlnUnread) else type(e).__name__)
                 time.sleep(2 + 3 * attempt)
         if visits is None:
-            if not why.startswith('a visit row'):
+            if not why.startswith('a visit row') and why != 'ReadTimeout':
                 streak[0] += 1
             return place, None, why
         streak[0] = 0
         return place, visits, ''
 
-    records, seen = [], set()
+    records, seen, unreached = [], set(), ''
     skipped, lost, latest = collections_Counter(), collections_Counter(), ''
     with ThreadPoolExecutor(max_workers=SLN_WORKERS) as pool:
         for place, visits, why in pool.map(read_place, todo):
             if visits is None:
                 lost[why] += 1
+                if why in ('next run', 'deadline', 'outage') and not unreached:
+                    unreached = place['licence']
                 continue
             if any(SLN_MOBILE_VISIT_RE.search(v[1]) for v in visits):
                 skipped['a mobile or temporary facility by its visits'] += 1
@@ -81174,6 +81264,16 @@ def fetch_solano(since_date=None, limit=None):
         _hold_window_start(SLN_SOURCE, start, counted=False, key='blocked')
         _set_group_status(SLN_GROUP, 'blocked', f'the site refused a facility page ({blocked[0]})')
         return []
+    # what this run's own clock left for the next run is how the list is read
+    # (the section notes), not a failure: no hold, a note
+    later = lost.pop('next run', 0)
+    if not limit:
+        _round_mark(SLN_SOURCE, SLN_GROUP, unreached)
+    if later:
+        log.info(f"  {SLN_GROUP}: {len(todo) - later} of {len(todo)} facilities reached this run; "
+                 f"the next run starts further round the list")
+        _GROUP_NOTES[SLN_GROUP] = (f"{len(todo) - later} of {len(todo)} facilities reached this run "
+                                   f"(a full round takes about two weeks of runs)")
     missing = sum(lost.values())
     if missing:
         waited = lost.get('deadline', 0) + lost.get('outage', 0)
@@ -81183,14 +81283,14 @@ def fetch_solano(since_date=None, limit=None):
             _set_group_status(SLN_GROUP, 'skipped' if not lost.get('outage') else 'error',
                               f"{missing} of {len(todo)} facilities were not opened "
                               f"({'the site stopped answering' if lost.get('outage') else 'the run ran out of time'})")
-        elif missing >= SLN_UNREAD_ERROR_MIN:
+        elif missing >= SLN_UNREAD_ERROR_MIN and missing > (len(todo) - later) // 4:
             _set_group_status(SLN_GROUP, 'error', f'{missing} facility pages did not read')
     records.sort(key=lambda r: (r['inspection_date'], r['source_id']))
     if limit and len(records) > limit:
         records = records[-limit:]
-    elif until >= now.strftime(fmt) and not missing:
+    elif until >= now.strftime(fmt) and not missing and not later:
         _note_source_lag(SLN_GROUP, latest)
-    log.info(f"{SLN_GROUP}: {len(records)} routine inspections at {len(todo) - missing} facilities opened "
+    log.info(f"{SLN_GROUP}: {len(records)} routine inspections at {len(todo) - missing - later} facilities opened "
              f"of {len(todo)} (newest {latest or 'n/a'})")
     return records
 

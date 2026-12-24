@@ -556,6 +556,34 @@ class FetchTest(unittest.TestCase):
         P.fetch_tacoma_pierce(since_date='2026-11-01')
         self.assertEqual(self.status[-1], 'blocked')
 
+    def test_the_readers_own_clock_leaves_the_rest_for_the_next_run(self):
+        # a run its own clock cuts is not a failure: no hold, no status, a note, and a mark
+        fresh = {'sources': {}}
+        with mock.patch.object(P, '_FRESHNESS', fresh), mock.patch.object(P, 'TPC_MAX_MINUTES', -1), \
+                mock.patch.object(P, 'TPC_WORKERS', 1), mock.patch.dict(P._GROUP_NOTES, {}, clear=True):
+            self.assertEqual(P.fetch_tacoma_pierce(since_date='2026-11-01'), [])
+            self.assertEqual((FakeSession.asked, self.holds, self.window_holds, self.status), ([], [], [], []))
+            self.assertEqual(fresh['sources'][P.TPC_SOURCE]['round_at'], 'FEP2026-00001')
+            self.assertIn('0 of 3 facilities reached', P._GROUP_NOTES[P.TPC_GROUP])
+        # the next run starts at the mark and, going all the way round, clears it
+        fresh['sources'][P.TPC_SOURCE]['round_at'] = 'PR0000002'
+        with mock.patch.object(P, '_FRESHNESS', fresh), mock.patch.object(P, 'TPC_WORKERS', 1):
+            recs = P.fetch_tacoma_pierce(since_date='2026-11-01')
+        self.assertEqual(FakeSession.asked, ['PR0000002', 'PR0000003', 'FEP2026-00001'])
+        self.assertEqual(len(recs), 2)
+        self.assertNotIn('round_at', fresh['sources'][P.TPC_SOURCE])
+
+    def test_a_history_chunk_reads_its_slice_to_the_runs_own_deadline(self):
+        fresh = {'sources': {}}
+        with mock.patch.object(P, '_FRESHNESS', fresh), mock.patch.object(P, 'TPC_MAX_MINUTES', -1), \
+                mock.patch.object(P, '_backfill_until', lambda prefix='': '2026-12-24'), \
+                mock.patch.dict(P.os.environ, {'FACILITY_SLICE': '1/2'}):
+            recs = P.fetch_tacoma_pierce(since_date='2026-11-01')
+        # every second facility from the second (the list is in permit order), whatever the reader's clock
+        self.assertEqual(FakeSession.asked, ['PR0000002'])
+        self.assertEqual([r['name'] for r in recs], ['Example Diner'])
+        self.assertEqual(fresh, {'sources': {}})                        # a chunk leaves no mark
+
     def test_a_short_permit_list_raises(self):
         FakeSession.permits_rows = FakeSession.permits_rows[-40:]
         with self.assertRaises(RuntimeError):
