@@ -68,12 +68,32 @@ on:
       mhd_find_purpose:
         description: Purpose filter of the mhd_find searches ('*' as a search term finds every permit)
         default: ''
+      mhd_find_sort:
+        description: Sort of the mhd_find searches, 'field:asc' or 'field:desc' (empty = the portal's own order)
+        default: ''
+      oc_sweep:
+        description: >-
+          Orange County ZIPs to try the permit sweep on (space separated; set
+          mhd_slugs to orange-county). Lists each ZIP's permits and reads a few
+          printables; ships nothing.
+        default: ''
+      oc_sweep_printables:
+        description: Printables to read per oc_sweep ZIP
+        default: '6'
       urls:
         description: >-
           Space-separated URLs to GET from each runner type (with the honest
           DineScores user agent), printing the status and the start of the
           body. Only the probe job runs these.
         default: ''
+      urls_gentle:
+        description: >-
+          With urls: instead of the burst tests, ask each URL this many times
+          on one connection, one at a time (a host that drops a burst)
+        default: ''
+      urls_gentle_pause:
+        description: Seconds between the urls_gentle requests
+        default: '1'
       relay_url:
         description: >-
           Relay to probe through instead of the live one (a branch preview's
@@ -105,6 +125,9 @@ jobs:
       FIND: ${{ inputs.mhd_find }}
       FIND_FROM: ${{ inputs.mhd_find_from }}
       FIND_PURPOSE: ${{ inputs.mhd_find_purpose }}
+      FIND_SORT: ${{ inputs.mhd_find_sort }}
+      OC_SWEEP: ${{ inputs.oc_sweep }}
+      OC_SWEEP_PRINTABLES: ${{ inputs.oc_sweep_printables }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -113,7 +136,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install requests
       - name: Sample the tenants
-        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" $( [ "$ROW_IDS" = true ] && echo --row-ids ) --find "${FIND:-}" --find-from "${FIND_FROM:-2024-01-01}" --find-purpose "${FIND_PURPOSE:-}" --out mhd_probe.json
+        run: python3 scripts/mhd_probe.py --slugs "$SLUGS" --days "$DAYS" --details "$DETAILS" --lines "${LINES:-4}" --printables "${PRINTABLES:-0}" --cited-printables "${CITED_PRINTABLES:-0}" --terms "${TERMS:-}" --end-offset "${END_OFFSET:-4}" $( [ "$ROW_IDS" = true ] && echo --row-ids ) --find "${FIND:-}" --find-from "${FIND_FROM:-2024-01-01}" --find-purpose "${FIND_PURPOSE:-}" --find-sort "${FIND_SORT:-}" --oc-sweep "${OC_SWEEP:-}" --oc-sweep-printables "${OC_SWEEP_PRINTABLES:-6}" --out mhd_probe.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -153,6 +176,8 @@ jobs:
         shell: bash
         env:
           URLS: ${{ inputs.urls }}
+          GENTLE: ${{ inputs.urls_gentle }}
+          GENTLE_PAUSE: ${{ inputs.urls_gentle_pause }}
         run: |
           for u in $URLS; do
             : > url_body.txt
@@ -160,6 +185,66 @@ jobs:
               -A 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)' "$u" || echo curl-error)
             echo "== $u: HTTP $code, $(wc -c < url_body.txt) bytes"
             head -c 600 url_body.txt | tr '\n\r' '  ' || true; echo
+            # the pipeline reads with Python, whose TLS and HTTP stack is not
+            # curl's: a host can answer one and reset the other (South
+            # Carolina's report site, 2026-12-24)
+            cat > url_probe.py <<'PY'
+          import os, ssl, sys, time, urllib.request
+          u = sys.argv[1]
+          ua = 'Mozilla/5.0 (compatible; DineScores/1.0; +https://dinescores.com)'
+          if os.environ.get('GENTLE', '').strip():
+              # one connection, one request at a time, a pause between: what a
+              # host that drops a burst still answers
+              import requests
+              n, pause = int(os.environ['GENTLE']), float(os.environ.get('GENTLE_PAUSE') or 1)
+              s, out, t0 = requests.Session(), [], time.time()
+              s.headers['User-Agent'] = ua
+              for i in range(n):
+                  try:
+                      out.append(s.get(u, timeout=(20, 40)).status_code)
+                  except Exception as e:
+                      out.append(type(e).__name__)
+                  time.sleep(pause)
+              bad = [(i, x) for i, x in enumerate(out) if x != 200]
+              print(f"   gentle: {n} requests {pause}s apart in {time.time() - t0:.0f}s: "
+                    f"{out.count(200)} answered 200; not 200: {bad[:12]}")
+              sys.exit(0)
+          for label, ctx in (('default', None), ('tls1.2', 'tls12')):
+              try:
+                  c = ssl.create_default_context()
+                  if ctx:
+                      c.maximum_version = ssl.TLSVersion.TLSv1_2
+                  r = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': ua}), timeout=60, context=c)
+                  print(f"   python ({ssl.OPENSSL_VERSION}, {label}): HTTP {r.status}, {len(r.read())} bytes")
+              except Exception as e:
+                  print(f"   python ({ssl.OPENSSL_VERSION}, {label}): {type(e).__name__}: {str(e)[:160]}")
+          # the same with the library the pipeline uses, under the honest user
+          # agent and under the browser-like one some older fetchers still
+          # send, one request at a time and six at once
+          try:
+              import requests, concurrent.futures as cf
+          except ImportError:
+              sys.exit(0)
+          chrome = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                    '(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36')
+          def one(agent):
+              try:
+                  return requests.get(u, headers={'User-Agent': agent}, timeout=(20, 40)).status_code
+              except Exception as e:
+                  return type(e).__name__
+          print('   requests, honest agent x3:', [one(ua) for _ in range(3)])
+          print('   requests, browser-like agent x3:', [one(chrome) for _ in range(3)])
+          with cf.ThreadPoolExecutor(6) as ex:
+              print('   requests, honest agent, 6 at once x18:', list(ex.map(one, [ua] * 18)))
+          print('   requests, honest agent x2 after:', [one(ua) for _ in range(2)])
+          PY
+            # the system Python and the tool cache's (the refresh job runs
+            # setup-python 3.11, which carries its own OpenSSL)
+            for py in $( [ -n "$GENTLE" ] && echo python3 || echo python3 /opt/hostedtoolcache/Python/3.11.*/x64/bin/python3 ); do
+              [ -x "$(command -v "$py" 2>/dev/null || echo "$py")" ] || continue
+              echo "   -- $py: $("$py" -c 'import sys,ssl; print(sys.version.split()[0], ssl.OPENSSL_VERSION)' 2>&1)"
+              "$py" url_probe.py "$u" || true
+            done
           done
       - name: Probe portals
         if: inputs.urls == ''

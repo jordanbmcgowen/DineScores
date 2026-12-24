@@ -1277,8 +1277,7 @@ middleware.
   somersetnj taneycountymo santacruzaz chathamct oakparkil
   montgomerycountyil tehama monroecountywi centralutah pikecountyil
   hancockcountyil clintoncountyil jaspernewtontx henrycountyil
-  navajocountyaz healthspacewi tennesseerest` (and `southcarolina` since
-  2026-12-24: its report site does not answer on Sundays)
+  navajocountyaz healthspacewi tennesseerest`
   (the 39 Ohio health districts of 2026-11-30 and three of 2026-12-02,
   fetch group 'MHD Ohio
   counties', about 1,000 detail pages a week = four or five ban windows,
@@ -1399,7 +1398,16 @@ middleware.
     2026-10-13, failing the 2026-10-18 run. Discovery follows such moves;
     the `LA_*_ITEM` constants are only the fallback when the hub search
     fails, so keep them on live items. **Austin** simply runs weeks behind
-    its own dataset.
+    its own dataset. **Cincinnati**'s dataset is rebuilt daily and has held
+    nothing after 2026-11-23: the Health Department moved its inspections to
+    CAGIS's ezTrak permit site (an Accela site), which lists licences and
+    complaint cases but no completed inspection to the public yet
+    (`CINCINNATI_MOVED_NOTE`, `docs/coverage-dead-ends.md`; checked
+    2026-12-24). **A big source that stops is usually a platform move, not a
+    quiet month**: San Antonio (2026-11-16) and Cincinnati were both found
+    by listing every source's newest inspection, weeks after they stopped.
+    Search the department's own pages for where it posts now before
+    waiting on a stale source.
   - **Self-healing windows**: weekly mode starts each group's window the day
     before its recorded latest SHIPPED inspection (`_lookback_since`)
     instead of a flat 8 days, so a lost week refetches itself. The caps
@@ -1569,6 +1577,46 @@ middleware.
   the printables unreadable, or over 90% of the read ones showing no
   violations (both need `OC_PDF_MASS_FAILURE_MIN`=20); a printable phase
   the block breaker or the deadline cut short is 'blocked'/'skipped'.
+  **The poll only ever sees visits made since it began (2026-10-07); the
+  rest of the county comes from the permit sweep** (`fetch_orange_county_sweep`,
+  `OCS_`, slug `orangecountysweep`, run by hand in the shared lane, on no
+  weekly list; 2026-12-24). On that day the site held about 3,800 of the
+  county's roughly 15,000 permits (Irvine 396 of some 1,400): a place not
+  inspected since October was simply missing. Measured with
+  `probe-sources.yml` (`mhd_find`, `mhd_find_sort`, searches only): a search
+  WITH a searchStr ignores the date filter and answers one row per PERMIT,
+  the permit's latest inspection, for every permit that matches, up to the
+  225-row cap. The searchStr is a SQL LIKE pattern over the address
+  ('street city zip': spaces read as '%', '_' as any one character; the
+  name is a separate field), so '92602' lists that ZIP's 82 permits and
+  '92780-5' the permits whose ZIP+4 starts 92780-5. A sort works with a
+  searchStr (`inspectionID`, `establishmentName`, `inspectionDate`): the
+  ascending and descending inspectionID answers are the two ends of one
+  ordering, so when they share a row they are together the whole set
+  (92780: 325 permits, checked against two other orderings on 90620), and
+  when they share none the term holds 450 or more and is split by the next
+  ZIP+4 digit ('92626-1' ...). About one row in ten has no ZIP+4; in a ZIP
+  that had to be split those are looked for in the ends of the name and
+  date orderings too (92626: 584 permits, 48 with no +4, 12 of them found
+  only there), and the log says when a ZIP may be short. The sweep asks
+  every ZIP of `OCS_ZIP_RANGES`, keeps the permits whose latest inspection
+  falls in its window (to the day before `OCS_POLL_FIRST_DAY`, and no older
+  than `OCS_MAX_AGE_DAYS`, 365: a permit not inspected for longer is most
+  likely closed), reads each one's printable with the poll's reader (old
+  printables read the same: 24 of 24 in the dry run) and ships it as the
+  poll would. A ZIP whose printables were read (`OCS_ZIP_READ_SHARE`, 0.9)
+  is remembered in the source's freshness entry (`sweep`: since, until,
+  done), so the next run starts at the first ZIP not done; another window
+  starts the sweep again. A ban of the printable endpoint is waited out
+  (`MHD_BAN_COOLDOWN`, at most `OCS_BAN_COOLDOWNS` a run); a ban that
+  outlasts them or the deadline ends the run as 'blocked' / 'skipped' with
+  the finished ZIPs kept. It never touches the sidecar and is never run
+  together with the poll (both report as the 'Orange County' group). Try it
+  on a few ZIPs without shipping anything with `probe-sources.yml`'s
+  `oc_sweep` input. Run it again with a later window if the poll ever
+  misses days: every permit's latest inspection stays listed. Tests:
+  `tests/test_orange_county_sweep.py` (a stand-in search that answers as
+  the real one does).
 - `load-d1-seeds.yml` — on push to `main` touching `data/d1_seed*.sql.gz`
   (and manual with a glob): loads the seeds that push added or changed.
   Committing a seed IS loading it; the four 2026-09-15 catch-up seeds sat
@@ -3739,16 +3787,28 @@ read yet. The ones worth building next:
   a row not answered, none read between them, stop the pass, and when the
   re-read pass finds the site down too the unread reports are held NOT
   counted (never given up for an outage) and the group goes red as "the
-  report site was not answering". **The report site does not answer on
-  Sundays, so South Carolina runs on Thursdays** (2026-12-24): both Sunday
-  runs since the reports became part of the read (2026-12-13 evening and
-  2026-12-20 morning, Eastern) met SSL and connect errors on every report
-  and shipped nothing, three weeks of the state missing while the layer
-  read fine; the same reports answered a GitHub runner in a quarter of a
-  second on Thursday 2026-12-24 (`probe-sources.yml`, `urls`).
-  `southcarolina` is on the Thursday list, not the Sunday one. A source
-  that reads two hosts can be dark while one of them answers: check on a
-  weekday before calling a report site down. Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
+  report site was not answering". **The report site drops a client that
+  asks too fast, and from 2026-12-14 to 12-24 the pass read nothing at
+  all** (830, 1,797 and 3,269 reports on three runs: three weeks with no
+  new South Carolina inspection while the layer read and the group only
+  said "the report site was not answering"). Measured 2026-12-24 from a
+  GitHub runner (`probe-sources.yml`, `urls`, which now also asks with
+  Python and has `urls_gentle`): 26 requests in a few seconds answered and
+  every one after them timed out or lost its TLS handshake, while 90 and
+  then 200 requests one at a time on one kept-open connection all answered.
+  The pass ran six workers, each on its own connection, with no pause and a
+  retry two seconds after a failure. It now asks one report at a time on one
+  connection (`SC_DETAIL_WORKERS` 1, `SC_DETAIL_DELAY` 0.5 s), under the
+  site's honest user agent (`SC_USER_AGENT`; it sent a browser's until
+  then), asks a report that was not answered again `SC_RETRY_PAUSE` (30 s)
+  later, calls the site down after `SC_OUTAGE_STREAK` (10) in a row and
+  waits `SC_REREAD_PAUSE` (300 s) before its one second pass. A week of the
+  state is about 800 reports, ten minutes. It was first put down to the
+  site not answering on Sundays and the source moved to Thursdays for a few
+  hours (PR 376): wrong, the same reports answered one runner and timed out
+  for the refresh job minutes apart on a Thursday. **When a source reads
+  nothing for a second week, ask its host one request at a time before
+  believing "the site is down".** Tests: `tests/test_florida_findings.py`, `tests/test_sc_findings.py`.
 - **South Carolina's layer leaves the town blank on about four permits in
   ten; such a place takes its ZIP's town, and the table that says so must
   be there** (2026-12-12). Until then `fetch_sc` filed every place with no

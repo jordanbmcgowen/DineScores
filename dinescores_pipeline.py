@@ -1908,7 +1908,8 @@ class _RelayFallbackSession(requests.Session):
 def _wants_portal_sources(cities):
     """True if any requested city sits behind an IP-sensitive portal."""
     portal_slugs = (set(DFW_JURISDICTIONS) | set(MHD_METRO_SLUG_GROUPS)
-                    | set(MHD_METRO_JURISDICTIONS) | {'dfw', 'vegas', 'orangecounty', 'anaheim'})
+                    | set(MHD_METRO_JURISDICTIONS)
+                    | {'dfw', 'vegas', 'orangecounty', 'anaheim', 'orangecountysweep'})
     return bool(portal_slugs & set(cities or ()))
 
 
@@ -4889,6 +4890,7 @@ SAMH_TIMEOUT = 120
 SAMH_TRIES = 3
 SAMH_FILE_REACH_DAYS = 70             # the city posts a week's file two to three weeks later
 SAMH_TEST_REPORTS = 12
+SAMH_TEST_LIMIT_MAX = 1000              # a larger `limit` is the weekly record cap, not a test run
 SAMH_UNREAD_ERROR_MIN = 20
 SAMH_OUTAGE_MIN = 10                  # reports in a row not answered: the host is down
 # the form's two columns of items: where an item's number starts, and the
@@ -5460,17 +5462,22 @@ def fetch_san_antonio(since_date=None, until_date=None, limit=None, fetch_violat
     today = datetime.now().strftime('%Y-%m-%d')
     since = str(since_date)[:10] if since_date else f'{datetime.now().year}-01-01'
     until = min(today, str(until_date)[:10]) if until_date else today
+    # main() hands every run a limit: 25 on a test run, 50,000 on a weekly
+    # one. Only the small one is a test run for the weekly reports: read as
+    # one, the first catch-up after the move (2026-12-24) asked for 12 of 409
+    # reports and shipped 11.
+    test = limit if limit and limit <= SAMH_TEST_LIMIT_MAX else None
     results = []
-    if since < SA_PLATFORM_MOVED and not (limit and until >= SA_PLATFORM_MOVED):
+    if since < SA_PLATFORM_MOVED and not (test and until >= SA_PLATFORM_MOVED):
         last_old = (datetime.strptime(SA_PLATFORM_MOVED, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
         results += _sa_fetch_portal(since_date=since, until_date=min(until, last_old), limit=limit,
                                     fetch_violations=fetch_violations)
     if until >= SA_PLATFORM_MOVED:
-        fresh, newest_file = _samh_fetch(since, until, limit=limit)
+        fresh, newest_file = _samh_fetch(since, until, limit=test)
         results += fresh
         newest = max([r['inspection_date'] for r in fresh] + [newest_file])
         _GROUP_NOTES.pop(SAMH_GROUP, None)
-        if not limit and newest:
+        if not test and newest:
             _note_source_lag(SAMH_GROUP, newest)
             if SAMH_GROUP in _GROUP_NOTES:
                 _GROUP_NOTES[SAMH_GROUP] += "; the city posts each week's spreadsheet two to three weeks later"
@@ -7256,6 +7263,31 @@ def _strip_wrapping_quotes(s):
 # HE_OutBus; the two closed places were deleted by
 # data/d1_seed_2026-12-02_cincinnati_out_of_business.sql.gz.
 CINCINNATI_OUT_OF_BUSINESS = frozenset({'closed - out of business'})
+# The dataset is rebuilt every day and has held no inspection after
+# 2026-11-23 (checked 2026-12-24): the Health Department moved its field
+# inspections to CAGIS's ezTrak site (eztrak.cagis.org, an Accela site) about
+# then. ezTrak lists the food licences and complaint cases to the public, but
+# a licence's page shows no completed inspection and its files only to the
+# signed-in licence holder (the city's licence page: "View Health inspection
+# reports (coming soon)"). Nothing to read until the city opens them, so a
+# stale Cincinnati carries this note instead of a bare STALE flag.
+CINCINNATI_MOVED_NOTE = ("the Health Department moved its inspections to its ezTrak permit site about "
+                         "2026-11-23, which shows none to the public yet")
+
+
+def _cincinnati_newest(rows):
+    """The dataset's newest inspection day: from the rows read, else asked
+    of the dataset (one small request; '' when it cannot be read)."""
+    newest = max((str(r.get('action_date') or '')[:10] for r in rows), default='')
+    if newest:
+        return newest
+    try:
+        r = requests.get(CINCINNATI_URL, params={'$select': 'max(action_date) as newest'},
+                         headers=_socrata_headers(), timeout=60)
+        r.raise_for_status()
+        return str((r.json() or [{}])[0].get('newest') or '')[:10]
+    except (requests.RequestException, ValueError, IndexError, AttributeError):
+        return ''
 
 
 def fetch_cincinnati(since_date=None, limit=None):
@@ -7269,6 +7301,11 @@ def fetch_cincinnati(since_date=None, limit=None):
     }
     rows = _socrata_fetch_pages(CINCINNATI_URL, params, limit)
     log.info(f"  Cincinnati: {len(rows)} violation-level rows")
+    if not limit:
+        _GROUP_NOTES.pop('Cincinnati', None)
+        _note_source_lag('Cincinnati', _cincinnati_newest(rows))
+        if 'Cincinnati' in _GROUP_NOTES:
+            _GROUP_NOTES['Cincinnati'] += '; ' + CINCINNATI_MOVED_NOTE
 
     by_insp = defaultdict(list)
     for rec in rows:
@@ -8585,18 +8622,32 @@ SC_REPORT_URL = 'https://pubdoc.dhec.sc.gov/inspection/{gid}.pdf'
 SC_GRADE_RISK = {'A': 95, 'B': 85, 'C': 75}      # the letter alone (no report read)
 SC_GRADE_CAP = {'A': 100, 'B': 89, 'C': 79}
 SC_CLOSURE_RISK_CAP = 65                          # 8-404.11, ceasing operations
-SC_DETAIL_WORKERS = int(os.environ.get('SC_DETAIL_WORKERS', '6'))
+# The report site drops a client that asks too fast. Measured 2026-12-24
+# from a GitHub runner (probe-sources.yml, `urls`): 26 requests in a few
+# seconds answered and every one after them timed out or lost its TLS
+# handshake, while 90 and then 200 requests one at a time on one kept-open
+# connection all answered. The pass used to run six workers, each on its own
+# connection, with no pause and a retry two seconds after a failure; from
+# 2026-12-14 on it read nothing at all (830, 1,797 and 3,269 reports on
+# three runs: three weeks with no new South Carolina inspection while the
+# layer read fine). So: one worker on one connection, SC_DETAIL_DELAY after
+# each report, the site's honest user agent, and a report that was not
+# answered is asked again SC_RETRY_PAUSE later, not at once.
+SC_DETAIL_WORKERS = int(os.environ.get('SC_DETAIL_WORKERS', '1'))
+SC_DETAIL_DELAY = float(os.environ.get('SC_DETAIL_DELAY', '0.5'))
 SC_DETAIL_ATTEMPTS = 3
-SC_REREAD_PAUSE = 60
+SC_RETRY_PAUSE = 30
+SC_REREAD_PAUSE = 300
 SC_UNREAD_ERROR_MIN = 25
-# The report site can be down for hours (2026-12-14: every one of 830
+SC_USER_AGENT = 'Mozilla/5.0 (compatible; ' + NOMINATIM_USER_AGENT + ')'
+# The report site can also be down for hours (2026-12-14: every one of 830
 # reports timed out or failed its TLS handshake from 00:54 to 05:55 UTC
 # while the layer read; the reads took five hours of the fetch deadline and
 # each failure counted toward giving the report up). SC_OUTAGE_STREAK
 # reports in a row not answered, with none read between them, mean the
-# site is down: the rest of the pass is not asked, and the reports that
-# were not answered are held without counting.
-SC_OUTAGE_STREAK = 30
+# site is not answering this run: the rest of the pass is not asked, and the
+# reports that were not answered are held without counting.
+SC_OUTAGE_STREAK = 10
 SC_SITE_DOWN = 'report site not answering'
 SC_CONNECT_TIMEOUT = 20
 SC_TIERS = {'priority': 'priority', 'priority foundation': 'priority_foundation', 'core': 'core'}
@@ -8891,9 +8942,9 @@ def _sc_read(rec, session=None):
     why = 'report not answered'
     for attempt in range(SC_DETAIL_ATTEMPTS):
         if attempt:
-            time.sleep(2 * attempt)
+            time.sleep(SC_RETRY_PAUSE * attempt)
         try:
-            r = (session or requests).get(url, headers={'User-Agent': CHROME_UA},
+            r = (session or requests).get(url, headers={'User-Agent': SC_USER_AGENT},
                                           timeout=(SC_CONNECT_TIMEOUT, 60))
         except requests.RequestException as e:
             why = f'report not answered ({type(e).__name__})'
@@ -8973,6 +9024,7 @@ def _sc_details(results):
         if s is None:
             s = local.s = requests.Session()
         rep, why = _sc_read(rec, s)
+        time.sleep(SC_DETAIL_DELAY)
         with lock:
             if rep is not None:
                 site['streak'] = 0
@@ -14298,6 +14350,266 @@ def fetch_orange_county(since_date=None, limit=None, fetch_violations=True,
              f"PDFs {poll['pdf_ok']}/{poll['pdf_tried']}, "
              f"without coordinates {sum(1 for r in out if not r.get('latitude'))})")
     return out
+
+
+# ─── ORANGE COUNTY, CA: THE PERMIT SWEEP ──────────────────────────────────
+# The daily poll above only ever sees inspections made since it began
+# (2026-10-07): a place not inspected since then is not on the site, and on
+# 2026-12-24 that was about two places in three (Irvine held 396 of some
+# 1,400). The same search API lists the rest. Measured 2026-12-24
+# (probe-sources.yml, `mhd_find`, searches only):
+#   * A query with a searchStr ignores the date filter and answers ONE ROW PER
+#     PERMIT, the permit's latest inspection, for every permit that matches,
+#     up to the 225-row cap. The searchStr is a SQL LIKE pattern over the
+#     address ('street city zip', spaces read as '%', '_' as any one
+#     character) or over the name: '92602' lists that ZIP's 82 permits,
+#     '92780-5' the permits whose ZIP+4 starts 92780-5.
+#   * A sort works with a searchStr: inspectionID ascending and descending
+#     are the two ends of one ordering, so when the two 225-row answers share
+#     a row they are together the whole set (92780: 325 permits; 92651: 247).
+#     When they share none the term holds 450 or more and is split by the
+#     next ZIP+4 digit ('92801-1' ...). About one row in ten has no +4: in a
+#     ZIP that had to be split those are looked for in the two ends of the
+#     name and date orderings as well, and a ZIP that may still be short says
+#     so in the log.
+# The sweep reads a ZIP, keeps the permits whose latest inspection falls in
+# its window (by default up to the day before the poll's first day, and no
+# older than a year: a permit not inspected for longer is most likely closed),
+# reads each one's printable exactly as the poll does and ships it. A ZIP all
+# of whose printables were read is remembered in the source's freshness entry
+# ('sweep'), so the next run starts at the first ZIP not done: the printables
+# are what takes the time (about 28 a minute), not the searches. It is run by
+# hand (`--cities orangecountysweep`, in the shared lane: it is the
+# MyHealthDepartment portal), never on a weekly list, and never touches the
+# poll's sidecar.
+OCS_SLUG = 'orangecountysweep'
+OCS_POLL_FIRST_DAY = '2026-10-07'       # the site's oldest Orange County inspection
+OCS_MAX_AGE_DAYS = 365
+OCS_ZIP_RANGES = ((90620, 90633), (90680, 90680), (90720, 90721), (90740, 90743), (92602, 92899))
+OCS_TEST_ZIPS = ('92602',)
+OCS_SORT_ASC = {'field': 'inspectionID', 'direction': 'asc'}
+OCS_SORT_DESC = {'field': 'inspectionID', 'direction': 'desc'}
+OCS_EXTRA_SORTS = tuple({'field': f, 'direction': d}
+                        for f in ('establishmentName', 'inspectionDate') for d in ('asc', 'desc'))
+OCS_SPLIT_DEPTH = 4                     # 'ZIP-dddd' is a single delivery point: no further split
+OCS_PDF_RETRY_PASSES = 1
+OCS_BAN_COOLDOWNS = int(os.environ.get('OCS_BAN_COOLDOWNS', '8'))
+OCS_ZIP_READ_SHARE = 0.9                # a ZIP is done when this share of its printables read
+OCS_MIN_ZIPS = 60                       # a whole sweep that lists fewer ZIPs with permits raises
+
+
+class _OcsUnread(Exception):
+    """A sweep search that could not be read (blocked, failed or cut)."""
+
+
+def _ocs_zips():
+    return [f'{z:05d}' for lo, hi in OCS_ZIP_RANGES for z in range(lo, hi + 1)]
+
+
+def _ocs_query(session, term, sort):
+    """{inspectionID: row} of one search (at most MHD_QUERY_CAP rows) and
+    whether it reached the cap. Raises _OcsUnread when it cannot be read."""
+    if _MHD_PORTAL_BLOCKED or _past_deadline():
+        raise _OcsUnread('blocked' if _MHD_PORTAL_BLOCKED else 'deadline')
+    time.sleep(MHD_DELAY)
+    rows = _mhd_search_all_pages(session, OC_SLUG, '', search_str=term, sort=sort,
+                                 label=f'{OC_SLUG} sweep {term!r}')
+    if rows is None:
+        raise _OcsUnread('blocked' if _MHD_PORTAL_BLOCKED else 'error')
+    found = {}
+    for row in rows:
+        key = str(row.get('inspectionID') or '').strip()
+        if key:
+            found[key] = row
+    return found, len(rows) >= MHD_QUERY_CAP
+
+
+def _ocs_term_rows(session, term, stats, depth=0):
+    """({inspectionID: row}, complete) of every permit a ZIP or ZIP+4 term
+    matches: the two ends of the inspectionID ordering, split by the next
+    ZIP+4 digit when the ends do not meet."""
+    stats['searches'] += 1
+    first, capped = _ocs_query(session, term, OCS_SORT_ASC)
+    if not capped:
+        return first, True
+    stats['searches'] += 1
+    last, _ = _ocs_query(session, term, OCS_SORT_DESC)
+    found = dict(first)
+    found.update(last)
+    if set(first) & set(last):
+        return found, True                   # the two ends overlap: under 450, all listed
+    if depth >= OCS_SPLIT_DEPTH:
+        return found, False
+    complete = True
+    joiner = '-' if depth == 0 else ''
+    for digit in '0123456789':
+        sub, ok = _ocs_term_rows(session, f'{term}{joiner}{digit}', stats, depth + 1)
+        found.update(sub)
+        complete = complete and ok
+    if depth == 0:
+        # rows with no ZIP+4 match none of the splits: look for them in the
+        # ends of two more orderings
+        before = len(found)
+        for sort in OCS_EXTRA_SORTS:
+            stats['searches'] += 1
+            try:
+                more, _ = _ocs_query(session, term, sort)
+            except _OcsUnread as e:
+                if str(e) != 'error':
+                    raise
+                more = {}                    # a sort the portal refuses: the ZIP is marked short below
+                complete = False
+            found.update(more)
+        plain = sum(1 for r in found.values() if '-' not in str(r.get('zip') or ''))
+        stats['split_zips'] += 1
+        log.info(f"  Orange County sweep {term}: split by ZIP+4, {len(found)} permits "
+                 f"({plain} with no +4, {len(found) - before} of them only in the other orderings)")
+        complete = False if not complete else None    # None: probably complete, not provable
+    return found, complete
+
+
+def _ocs_state():
+    if _FRESHNESS is None:
+        return {}
+    return dict(((_FRESHNESS.get('sources') or {}).get(OC_SOURCE) or {}).get('sweep') or {})
+
+
+def _ocs_save_state(state):
+    if _FRESHNESS is None:
+        return
+    entry = _FRESHNESS['sources'].setdefault(OC_SOURCE, {'group': OC_DISPLAY_NAME})
+    entry['sweep'] = state
+
+
+def _ocs_no_time_for(seconds):
+    """True when the fetch deadline falls within the next `seconds`."""
+    return _FETCH_DEADLINE is not None and time.time() + seconds > _FETCH_DEADLINE
+
+
+def _ocs_read_printables(records, stats):
+    """Read every record's printable (the poll's reader), waiting out a ban
+    of the printable endpoint when the deadline allows. Returns the records
+    read; the others keep '_pdf' != 'ok'."""
+    global _OC_PDF_BLOCKED
+    todo = list(records)
+    for attempt in range(OCS_PDF_RETRY_PASSES + 1 + OCS_BAN_COOLDOWNS):
+        if not todo or _MHD_PORTAL_BLOCKED or _past_deadline():
+            break
+        ok, failed, skipped = _oc_fetch_pdfs_bulk(todo)
+        stats['pdf_ok'] += ok
+        todo = [r for r in todo if r.get('_pdf') != 'ok']
+        if _OC_PDF_BLOCKED:
+            if stats['cooldowns'] >= OCS_BAN_COOLDOWNS or _ocs_no_time_for(MHD_BAN_COOLDOWN + 120):
+                stats['blocked'] = True
+                break
+            stats['cooldowns'] += 1
+            log.warning(f"  Orange County sweep: printables blocked; waiting {MHD_BAN_COOLDOWN:.0f}s "
+                        f"(cooldown {stats['cooldowns']}/{OCS_BAN_COOLDOWNS}), {len(todo)} left in this ZIP")
+            time.sleep(MHD_BAN_COOLDOWN)
+            _OC_PDF_BLOCKED = False
+            continue
+        if not failed or attempt >= OCS_PDF_RETRY_PASSES:
+            break
+    stats['pdf_failed'] += len(todo)
+    return [r for r in records if r.get('_pdf') == 'ok']
+
+
+def fetch_orange_county_sweep(since_date=None, until_date=None, limit=None):
+    """Orange County CA permits the daily poll has never seen: each permit's
+    latest inspection, when it is dated in [since_date, until_date], with
+    the findings of its printable. See the section comment."""
+    today = datetime.now()
+    until = str(until_date)[:10] if until_date else ''
+    last_day = (datetime.strptime(OCS_POLL_FIRST_DAY, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
+    until = min(until, last_day) if until else last_day
+    floor = (today - timedelta(days=OCS_MAX_AGE_DAYS)).strftime('%Y-%m-%d')
+    since = str(since_date)[:10] if since_date else floor
+    state = _ocs_state()
+    if state.get('until') != until or state.get('since') != since:
+        state = {'since': since, 'until': until, 'done': {}}
+    done = dict(state.get('done') or {})
+    zips = list(OCS_TEST_ZIPS) if limit else _ocs_zips()
+    log.info(f"Fetching Orange County permit sweep (latest inspections {since}..{until}; "
+             f"{len(zips)} ZIPs to ask, {len(done)} already done, limit={limit})")
+    session = _mhd_session()
+    stats = defaultdict(int)
+    results, short, cut = [], [], ''
+    for z in zips:
+        if z in done and not limit:
+            continue
+        if _MHD_PORTAL_BLOCKED or _past_deadline():
+            cut = 'MHD portal blocked' if _MHD_PORTAL_BLOCKED else 'fetch deadline reached'
+            break
+        try:
+            rows, complete = _ocs_term_rows(session, z, stats)
+        except _OcsUnread as e:
+            if str(e) == 'error':
+                stats['zips_unread'] += 1
+                log.warning(f"  Orange County sweep {z}: a search did not read; the ZIP is left for the next run")
+                continue
+            cut = 'MHD portal blocked' if str(e) == 'blocked' else 'fetch deadline reached'
+            break
+        if not rows:
+            done[z] = 0                      # no permit in this ZIP: not asked again in this sweep
+            continue
+        stats['zips'] += 1
+        stats['permits'] += len(rows)
+        if complete is False:
+            short.append(z)
+        cands = []
+        for row in rows.values():
+            rec = _oc_build_record(row)
+            if not rec:
+                stats['unusable'] += 1
+                continue
+            day = str(rec.get('inspection_date') or '')[:10]
+            if day > until:
+                stats['newer (the poll has them)'] += 1
+            elif day < since:
+                stats['older than the window'] += 1
+            else:
+                rec['_pdf'] = 'pending'
+                cands.append(rec)
+        cands.sort(key=lambda r: (r['inspection_date'], r['source_id']), reverse=True)
+        if limit:
+            cands = cands[:limit]
+        stats['candidates'] += len(cands)
+        read = _ocs_read_printables(cands, stats) if cands else []
+        for r in read:
+            if r.get('_result') not in OC_RESULT_RISK:
+                stats['unmapped results'] += 1
+            results.append({k: v for k, v in r.items() if not k.startswith('_')})
+        whole = not cands or len(read) >= OCS_ZIP_READ_SHARE * len(cands)
+        log.info(f"  Orange County sweep {z}: {len(rows)} permits, {len(cands)} in the window, "
+                 f"{len(read)} printables read" + ('' if whole else ' (ZIP not finished)'))
+        if whole and not limit:
+            done[z] = len(rows)              # the ZIP's permits, 0 for a ZIP with none
+        if stats.get('blocked') or (cands and _past_deadline()):
+            cut = 'printable endpoint blocked' if stats.get('blocked') else 'fetch deadline reached'
+            break
+    if not limit:
+        state['done'] = dict(sorted(done.items()))
+        _ocs_save_state(state)
+    left = [z for z in zips if z not in done]
+    with_permits = sum(1 for n in done.values() if n)
+    detail = (f"permit sweep: {stats['zips']} ZIPs read this run ({stats['searches']} searches, "
+              f"{stats['permits']} permits, {stats['candidates']} last inspected {since}..{until}), "
+              f"{len(results)} shipped, {stats['pdf_failed']} printables not read; "
+              f"{len(left)} ZIPs left")
+    if short:
+        detail += f"; may be short of permits with no ZIP+4: {', '.join(short[:8])}"
+    log.info(f"Orange County sweep: {detail}; skipped {dict((k, v) for k, v in stats.items() if ' ' in k)}")
+    if cut:
+        blocked = 'blocked' in cut
+        _set_group_status(OC_DISPLAY_NAME, 'blocked' if blocked else 'skipped', f"{cut}; {detail}")
+    elif stats['zips_unread']:
+        _set_group_status(OC_DISPLAY_NAME, 'error', f"{stats['zips_unread']} ZIP searches did not read; {detail}")
+    elif not left and not limit and with_permits < OCS_MIN_ZIPS:
+        # every ZIP asked and almost none answered: the search no longer reads a ZIP
+        _set_group_status(OC_DISPLAY_NAME, 'error', f"only {with_permits} ZIPs listed a permit; {detail}")
+    else:
+        _GROUP_NOTES[OC_DISPLAY_NAME] = detail
+    return results
 
 
 # ─── RICHARDSON (HealthTrak / Lotus Domino) ──────────────────────────────────
@@ -84493,6 +84805,29 @@ def main():
         except Exception as e:
             log.error(f"Orange County fetch failed: {e}")
             _record_group('Orange County', [], 'error', str(e))
+
+    # Orange County, CA: the permit sweep (run by hand, never with the poll:
+    # both report as the 'Orange County' group; see fetch_orange_county_sweep).
+    if OCS_SLUG in args.cities and ('orangecounty' in args.cities or 'anaheim' in args.cities):
+        log.warning("Orange County permit sweep: not run together with the poll; ask for it alone")
+    elif OCS_SLUG in args.cities and _past_deadline():
+        log.warning("Orange County permit sweep: skipped, the fetch deadline was reached")
+        _record_group(OC_DISPLAY_NAME, [], 'skipped', 'fetch deadline reached')
+    elif OCS_SLUG in args.cities:
+        try:
+            ocs_data = fetch_orange_county_sweep(since_date=args.since_date,
+                                                 until_date=_backfill_until() or None,
+                                                 limit=record_limit if args.mode == 'test' else None)
+            # The portal has no coordinates and these are places the site has
+            # never held: place them in this run (a run with an until_date
+            # leaves them to the geocode backlog, as every backfill chunk does).
+            geocode_missing_coords(ocs_data)
+            all_inspections.extend(ocs_data)
+            log.info(f"Orange County permit sweep: {len(ocs_data)} records")
+            _record_group(OC_DISPLAY_NAME, ocs_data)
+        except Exception as e:
+            log.error(f"Orange County permit sweep failed: {e}")
+            _record_group(OC_DISPLAY_NAME, [], 'error', str(e))
 
     # The MyHealthDepartment groups — the non-DFW metros (Portland, CO Front
     # Range, Utah County, Yolo, ...; one group per distinct config 'group',

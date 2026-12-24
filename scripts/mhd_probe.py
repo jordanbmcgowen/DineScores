@@ -317,7 +317,7 @@ FIND_FIELDS = ('establishmentName', 'addressLine1', 'city', 'zip', 'inspectionDa
                'programName', 'permitType', 'inspectionType', 'score', 'inspectionID')
 
 
-def probe_find(session, slug, terms, since, purpose=''):
+def probe_find(session, slug, terms, since, purpose='', sort=None):
     """Which permits a name, street or ZIP search finds, a calendar year at a
     time from `since`. A window longer than a day answers one row per permit
     (its latest inspection in the window), so each year's rows are the
@@ -334,7 +334,7 @@ def probe_find(session, slug, terms, since, purpose=''):
             rng = f"{y:%Y-%m-%d} to {end:%Y-%m-%d}"
             rows = dp._mhd_search_all_pages(session, dp._mhd_path(slug, {}), rng,
                                             search_str='' if term == '*' else term,
-                                            purpose=purpose, label=slug)
+                                            purpose=purpose, sort=sort, label=slug)
             if rows is None:
                 years[str(y.year)] = None
             else:
@@ -380,6 +380,47 @@ def probe_find_details(session, res, want, keep_lines):
     return res
 
 
+def probe_oc_sweep(session, zips, printables):
+    """Orange County's permit sweep on a few ZIPs, shipping nothing: the
+    permits each ZIP lists (fetch_orange_county_sweep's own enumeration), the
+    month of each permit's latest inspection, and a sample of the printables
+    of permits the daily poll never saw, read with the poll's reader. Counts
+    only: no business is named."""
+    out = {}
+    for z in zips:
+        stats = collections.defaultdict(int)
+        started = time.time()
+        try:
+            rows, complete = dp._ocs_term_rows(session, z, stats)
+        except dp._OcsUnread as e:
+            print(f"oc-sweep {z}: unread ({e})", flush=True)
+            out[z] = {'unread': str(e)}
+            continue
+        recs = [r for r in (dp._oc_build_record(row) for row in rows.values()) if r]
+        months = collections.Counter(r['inspection_date'][:7] for r in recs)
+        old = sorted((r for r in recs if r['inspection_date'] < dp.OCS_POLL_FIRST_DAY),
+                     key=lambda r: r['inspection_date'])
+        half = printables // 2
+        sample = (old[:half] + old[len(old) - (printables - half):]) if printables and len(old) > printables else old[:printables]
+        for r in sample:
+            r['_pdf'] = 'pending'
+        ok = failed = skipped = 0
+        if sample:
+            ok, failed, skipped = dp._oc_fetch_pdfs_bulk(sample)
+        read = [{'date': r['inspection_date'], 'result': r.get('results'), 'lines': len(r.get('violations') or []),
+                 'tiers': dict(collections.Counter(v[1] for v in (r.get('violations') or []))),
+                 'read': r.get('_pdf') == 'ok'} for r in sample]
+        out[z] = {'permits': len(rows), 'complete': complete, 'searches': stats['searches'],
+                  'seconds': round(time.time() - started), 'months': sorted(months.items()),
+                  'before_poll': len(old), 'no_plus4': sum(1 for r in rows.values() if '-' not in str(r.get('zip') or '')),
+                  'printables': {'ok': ok, 'failed': failed, 'skipped': skipped}, 'sample': read}
+        print(f"oc-sweep {z}: {len(rows)} permits (complete={complete}, {stats['searches']} searches, "
+              f"{out[z]['seconds']}s), {len(old)} last inspected before {dp.OCS_POLL_FIRST_DAY}; "
+              f"printables {ok} read, {failed} failed, {skipped} skipped; "
+              f"lines {[x['lines'] for x in read]}", flush=True)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--slugs', required=True, help='comma or space separated portal slugs')
@@ -400,15 +441,30 @@ def main(argv=None):
                          "a year at a time from --find-from")
     ap.add_argument('--find-from', default='2024-01-01')
     ap.add_argument('--find-purpose', default='', help='the purpose filter of the --find searches')
+    ap.add_argument('--find-sort', default='',
+                    help="sort of the --find searches, 'field:asc|desc' (empty = the portal's own order)")
     ap.add_argument('--row-ids', action='store_true',
                     help="also write every row's [inspectionID, date, purpose] (no names)")
+    ap.add_argument('--oc-sweep', default='',
+                    help="Orange County ZIPs to run the permit sweep's enumeration on (space separated)")
+    ap.add_argument('--oc-sweep-printables', type=int, default=6,
+                    help='printables to read per --oc-sweep ZIP, of permits the poll never saw')
     ap.add_argument('--out', default='mhd_probe.json')
     args = ap.parse_args(argv)
     slugs = [s for s in re.split(r'[,\s]+', args.slugs) if s]
     session = dp._mhd_session()
+    if args.oc_sweep.strip():
+        res = probe_oc_sweep(session, args.oc_sweep.split(), args.oc_sweep_printables)
+        with open(args.out, 'w', encoding='utf-8') as f:
+            json.dump({'oc_sweep': res}, f, separators=(",", ":"))
+        return 0
     if args.find.strip():
         terms = [t.strip() for t in args.find.split('|') if t.strip()]
-        res = [probe_find(session, slug, terms, args.find_from, args.find_purpose) for slug in slugs]
+        sort = None
+        if args.find_sort.strip():
+            field, _, direction = args.find_sort.strip().partition(':')
+            sort = {'field': field, 'direction': direction or 'asc'}
+        res = [probe_find(session, slug, terms, args.find_from, args.find_purpose, sort) for slug in slugs]
         for r in res:
             if args.details:
                 probe_find_details(session, r, args.details, args.lines)
