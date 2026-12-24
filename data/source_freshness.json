@@ -1991,15 +1991,12 @@
    "latest": "2026-12-18"
   },
   "Vermont": {
-   "fail_streak": 1,
    "last_run": {
-    "alert": false,
     "at": "2026-12-24",
-    "detail": "Vermont: 168 rows read of 179 found (2026-12-08..2026-12-24)",
-    "fail_streak": 1,
-    "latest": "",
-    "records": 0,
-    "status": "error"
+    "detail": "",
+    "latest": "2026-12-22",
+    "records": 464,
+    "status": "ok"
    },
    "latest": "2026-12-18"
   },
@@ -2141,7 +2138,7 @@
   }
  },
  "jev": {
-  "cache_file": "jev_20261224T174049Z_weekly.jsonl.gz",
+  "cache_file": "jev_20261224T174452Z_weekly.jsonl.gz",
   "counted_notes": 152,
   "decide": [
    "hazard",
@@ -2153,51 +2150,51 @@
     "regex": 0
    },
    "hazard": {
-    "jev": 2070,
-    "regex": 2512
+    "jev": 270,
+    "regex": 754
    },
    "summary": {
-    "jev": 4266,
-    "regex": 316
+    "jev": 939,
+    "regex": 85
    }
   },
-  "distinct_texts": 4330,
-  "elapsed_s": 98.0,
+  "distinct_texts": 718,
+  "elapsed_s": 81.1,
   "f_vs_regex": {
-   "agree": 1317,
-   "jev_only": 1,
+   "agree": 414,
+   "jev_only": 0,
    "regex_only": 0
   },
-  "lines": 4582,
-  "lines_with_judgment": 4582,
+  "lines": 1024,
+  "lines_with_judgment": 1024,
   "mode": "decide",
   "model": "jev-1.13.0",
   "question_set": "qs3",
   "reader": {
    "fallback_reasons": {},
    "hazard_changed_on_verify": 5,
-   "hazard_not_asked": 2229,
-   "hazard_verified_alone": 104,
-   "input_tokens": 7242863,
-   "latency_max": 0.4892578125,
-   "latency_total": 64.97975564002991,
-   "lines_asked": 4330,
-   "lines_cached": 0,
+   "hazard_not_asked": 462,
+   "hazard_verified_alone": 17,
+   "input_tokens": 894840,
+   "latency_max": 0.2805955410003662,
+   "latency_total": 13.549585819244385,
+   "lines_asked": 628,
+   "lines_cached": 90,
    "lines_fallback": 0,
-   "lines_judged": 4330,
+   "lines_judged": 628,
    "mode": "decide",
-   "output_tokens": 1688727,
+   "output_tokens": 235108,
    "questions_asked": {
     "category": 0,
-    "hazard": 2101,
-    "summary": 4330
+    "hazard": 166,
+    "summary": 628
    },
    "request_failures": 0,
-   "requests": 465
+   "requests": 70
   },
   "record_errors": 0,
-  "records": 1421,
-  "records_with_violations": 1318,
+  "records": 464,
+  "records_with_violations": 415,
   "rescored_records": 0,
   "retiered_lines": 0,
   "status": "ok"
