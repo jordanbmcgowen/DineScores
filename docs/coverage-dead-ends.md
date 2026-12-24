@@ -225,6 +225,8 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Will, Kane and Winnebago counties IL (Joliet, Aurora, Elgin, Rockford) | Nothing online: reports on request or by FOIA (Kane answers through NextRequest). | 2026-12-22 | 2027-06-22 |
 | McHenry County IL (Crystal Lake, McHenry, Woodstock) | ABS PHIMS search (central.phims.org/Mchenry/Result.aspx): a name search of three or more letters lists at most the 40 newest inspections, and each View posts back a report PDF. No list of every place, so a full read needs another way in. | 2026-12-22 | 2027-01-22 |
 | Buncombe County NC (Asheville) | Its Tyler site (buncombe-nc.healthinspections.us) answers 503 to a cloud container, to all three GitHub runner types (probe run 50982923333) and through the site's relay (2026-12-22): the site is down for everyone, not refusing us. The county's North Carolina CDP page lists nothing. | 2026-12-22 | 2027-01-22 |
+| Chelan-Douglas Health District WA (Wenatchee, East Wenatchee, Chelan) | No inspection search or results online; reports by records request only. | 2026-12-24 | 2027-03-24 |
+| Rural Nevada (DPBH Environmental Health: Elko, Fallon, Winnemucca, Ely, Pahrump; not Las Vegas, Reno or Carson City) | The state program posts no inspection results; reports by written request only. | 2026-12-24 | 2027-06-24 |
 
 ## Built after being listed here
 
@@ -302,3 +304,4 @@ agency for an extract instead (only with Jordan's go-ahead).
 | Buffalo / Erie County NY | 2026-12-22 | Listed as unreadable (`www.healthspace.com` answered 403 on 2026-12-12). It answers a cloud container and GitHub's runners again: the Department of Health's HealthSpace views list every facility, its inspections and each cited item with the inspector's words. The bare `healthspace.com` host still has an expired certificate and is never read. |
 | Branch-Hillsdale-St. Joseph MI | 2026-12-22 | Listed as not answering a cloud container: its portal (eh.bhsj.org) answers now and is a Hedgerow tenant on the agency's own host, read like Kent County's with the rows' hasInfractions flag. |
 | Florida groceries, convenience stores and bakeries (FDACS) | 2026-12-22 | Listed as refusing a cloud container (and a sign-in page to GitHub's runners). It answers the site's relay: read through it, county by county and day by day, with each visit's report PDF (Jordan's ask to try the relay on the remaining dead ends). |
+| Alaska outside Anchorage (DEC) | 2026-12-24 | adec.safefoodinspection.com (the vendor's site; dec.alaska.gov is behind DataDome and is not read): one report PDF per visit, routine visits since 2025. |

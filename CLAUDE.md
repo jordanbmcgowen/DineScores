@@ -293,6 +293,10 @@ and Florida's supermarkets, grocery and convenience stores, bakeries, meat
 markets and coffee shops (the Department of Agriculture and Consumer
 Services' inspection reports, read through the site's relay, visits since
 October 2026, since 2026-12-22)
+and Alaska outside Anchorage (Fairbanks, North Pole, Wasilla, Palmer,
+Soldotna, Kenai, Homer, Juneau, Ketchikan, Sitka, Kodiak, Bethel, Nome,
+Unalaska and the villages; the Department of Environmental Conservation's
+report PDFs, routine visits since 2025, since 2026-12-24)
 plus all of
 Maine and Vermont (since 2026-12-03: each state's own program, statewide),
 Arkansas and Rhode Island (since 2026-12-03: each state's department of
@@ -6590,6 +6594,66 @@ read yet. The ones worth building next:
   (A 118, B 5; 27 school and 3 senior kitchens), 8 that the grid and the
   entries disagreed on, read since. Tests:
   `tests/test_wyoming_ag.py` (synthetic PDFs, made-up places and people).
+- **Alaska DEC is Wyoming's site on the state's own 50-item form; the
+  site's violations link answers only for an establishment's latest
+  visit, so a past visit's findings are read from its report.**
+  `fetch_alaska_dec` (`ADEC_`, group 'Alaska DEC', slugs `alaskadec` /
+  `alaska` / `fairbanks` / `juneau`, Sundays, 2026-12-24) reads
+  adec.safefoodinspection.com (no robots.txt; the honest `IA_UA`,
+  `_ia_post` and `_vt_fields` as Iowa and Wyoming). dec.alaska.gov sits
+  behind DataDome and is never read. The Department of Environmental
+  Conservation inspects every food business outside the Municipality of
+  Anchorage (its own source): a place in Anchorage, Eagle River, Chugiak or
+  Girdwood ships nothing (`ADEC_ANCHORAGE_TOWN_RE`). The search filters on
+  each establishment's LATEST inspection with no class filter, in
+  `ADEC_CHUNK_DAYS` (12) ranges split while one fills `ADEC_SEARCH_CAP`;
+  each row lists the place's past visits too, each with a report button and
+  a "Violation(s) N" link. The latest visit's link posts back the site's
+  violations list (section, '[Title] rule', the inspector's comments after
+  '--'); a past visit's link answers the plain search page, so its
+  findings come from the report (`_adec_pdf_obs`): each cited item's block
+  starts at its '[Title]' line, the rule's paragraph runs while lines are a
+  line apart, and what follows a paragraph gap is the inspector's words (a
+  page break ends the rule when the next page starts a new sentence). On
+  the 16 sampled latest-visit findings the report's words were the list's
+  word for word on 15, the 16th one space apart. The report (Form
+  18.31.INS.01, `_adec_report`): 'Food Establishment Inspection' (body art
+  and pool reports are other forms and ship nothing), Permit ID,
+  establishment, Type of Operation, the physical location (street, then
+  'Town, AK zip': the telephone, e-mail, responsible party and person in
+  charge are never read), the purpose, the 50-item grid (risk factors 1-25
+  IN / OUT / N/O / N/A with COS and R boxes; good retail practices 26-50 an
+  X), the counts "NUMBER OF RISK FACTOR / INTERVENTIONS: N" and "... GOOD
+  RETAIL PRACTICES: N", the observations, the published comment, and the
+  visit date (the first cell of the signature row only: the names beside it
+  are never read). A report is read only when its citations number its two
+  counts, the findings number the link and are the report's sections (in
+  any order: the list's order is not the report's, `by_section`), and its
+  visit date is the listed day; a citation printed again on the next page
+  is one. Unread reports are logged, never held; one that does not
+  download holds its day. No score and no tier are published: each cited
+  item takes the usual tier of the 2017 FDA form item it stands for
+  (`ADEC_ITEM_FDA`; items 3, food worker cards, 25, 30 and 31 are core;
+  plumbing, 44, core unless the words name backflow), each item once, 100 -
+  5P - 2PF - C (`SOURCE_TIER_SCORE_SOURCES`). A line is '<item>: <the
+  inspector's words>' (contacts out, `_achd_words`, names through
+  `_wda_clean`) plus "Corrected on site." / "Repeat violation." from the
+  grid; with no words the '[Title]' (pest and sewage items in the
+  registered wording). The published comment ships as an inspector's note
+  without contact sentences. Types of operation: food service, deli /
+  takeout, tavern / bar, bakery and coffee ship; FE school food service
+  ships tagged school; church / institution kitchens only when the name
+  names a kind; labor camps (oil field and cannery camps), mobile units,
+  retail, meat markets, wholesale and processors ship nothing; vessels
+  ('F/V', 'M/V') and convenience stores by name, but lodges, Elks, Moose and
+  Legion posts ship (`ADEC_CLUB_RE`: they serve the public there). A
+  routine visit whose comment calls it a pre-operational inspection and
+  cites nothing ships nothing (`ADEC_PREOP_RE`). Every run re-reads
+  `ADEC_REREAD_DAYS` (30); history from `ADEC_HISTORY_START` (2025-01-01).
+  No point (geocoded), `metro` ''. Live month (2026-11-24 to 12-24): 157
+  establishments listed, 136 routine reports, 86 shipped (A 82, B 4; 14
+  school kitchens), none unread. Tests: `tests/test_alaska_dec.py` (rows
+  and reports in the site's layout, made-up places and people).
 - **Kitsap County WA posts every inspection on a public page per
   establishment; its score is Washington's points divided by four, and
   the site ships the points.** `fetch_kitsap` (`KIT_`, group 'Kitsap
