@@ -1365,9 +1365,10 @@ middleware.
     owner's ask: 21 backfills from several threads stood in the one
     `data-refresh` queue, days of runner time, with the scheduled refreshes
     behind them). A manual run with `until_date` may set the `lane` input to
-    a, b or c: it then runs in `data-refresh-lane-<x>`, beside the shared
-    lane and the other two, each lane one job at a time (at most four
-    refresh runs writing at once). `scripts/refresh_lane.py` refuses a lane
+    a, b, c, d or e: it then runs in `data-refresh-lane-<x>`, beside the
+    shared lane and the others, each lane one job at a time (at most six
+    refresh runs writing at once; d and e since 2026-12-24, when two threads'
+    history loads each needed a day of runs). `scripts/refresh_lane.py` refuses a lane
     for the scheduled lists and for any source whose limits are shared
     between runs: the MyHealthDepartment tenants (anything
     `_mhd_metro_keys` or `DFW_JURISDICTIONS` names, `dfw`), Las Vegas and
